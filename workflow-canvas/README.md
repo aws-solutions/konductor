@@ -75,6 +75,7 @@ npm run api:lint    # Only the API contract test
 npm run stub        # The stub API on http://127.0.0.1:5174
 npm run test:stub   # Only the stub API tests
 npm run test:e2e    # Playwright, headless Chromium, against the stub or WC_API_TARGET
+scripts/e2e-real.sh <konductor>  # Playwright against `flow view` with a stand-in kiro-cli (see below)
 npm run screenshots # Regenerate e2e/screenshots/*.png
 ```
 
@@ -438,6 +439,17 @@ each test keeps checking its own side. The files also have to match each other: 
 Every diagnostic code has a case. There is no case with a valid `prompt_file`, because the corpus has no prompt
 files. To add one, write the `.yml`, run `UPDATE_CORPUS=1 cargo test -p workflow-adapters --test corpus` in
 `workflow-engine/`, and check that the stub agrees. For a listed divergence, write the stub's answer to `<case>.json`.
+
+`scripts/e2e-real.sh <path to konductor>` runs the functional project against the real server, except 8 cases that need
+a feature the server does not have (one of slice 2 and seven of the library), and it passes only together with the
+contract catch-up. It makes a temporary project with the sample workflow and Kiro agent files, puts a stand-in
+`kiro-cli` first on the `PATH` (it waits two seconds and reports success, so a stage shows `Running`), trusts the
+workflow, starts
+`flow view hello --harness kiro-cli`, and runs Playwright with `WC_API_TARGET` and `WC_LAUNCH_CODE` set from the
+printed address, inside the 60 seconds that the code lasts. The e2e tests read the launch code from `WC_LAUNCH_CODE`
+and fall back to the stub's own code. The same tests run with `--harness fake` against a server started with
+`KONDUCTOR_LAUNCH_CODE`, but six of them then fail on purpose: they assert the harness `kiro-cli` and a stage that is
+`Running`, and the fake harness reports `fake` and finishes at once.
 
 The `editing` project (`e2e/editing`) saves over the root workflow, so it runs
 only against the stub. With `WC_API_TARGET` set it is left out of the project
