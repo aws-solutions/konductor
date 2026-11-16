@@ -129,8 +129,14 @@ impl Project {
 
     /// Starts `flow view` with `dir` as the working folder.
     fn view_in(&self, dir: &Path, args: &[&str]) -> View {
+        self.view_with_env(dir, args, &[])
+    }
+
+    /// `view_in` with more environment variables for the program.
+    fn view_with_env(&self, dir: &Path, args: &[&str], env: &[(&str, &str)]) -> View {
         let mut child = self
             .command(args)
+            .envs(env.iter().copied())
             .current_dir(dir)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -929,6 +935,32 @@ fn a_workflow_in_both_the_project_and_home_resolves_to_the_project_one_and_trust
         status, 202,
         "the project record covers the project file: {body}"
     );
+}
+
+/// The variable that sets the launch code is for the browser tests, which run on the `fake` harness. A real harness
+/// always gets a code from the random source, so a value left in the environment by habit cannot choose it.
+#[test]
+fn a_real_harness_ignores_the_launch_code_variable() {
+    use std::os::unix::fs::PermissionsExt;
+    let project = Project::new("real-code");
+    let program = project.programs.join("kiro-cli");
+    std::fs::write(&program, "#!/bin/sh\nexec sleep 1\n").unwrap();
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let chosen = "chosen-by-the-environment";
+    let view = project.view_with_env(
+        &project.root,
+        &["flow", "view", "hello-plan", "--harness", "kiro-cli"],
+        &[("KONDUCTOR_LAUNCH_CODE", chosen)],
+    );
+    assert_ne!(view.code, chosen);
+    assert_eq!(view.code.len(), 64);
+    // The fake harness takes it, which is what the browser tests rely on.
+    let fake = project.view_with_env(
+        &project.root,
+        &["flow", "view", "hello-plan", "--harness", "fake"],
+        &[("KONDUCTOR_LAUNCH_CODE", chosen)],
+    );
+    assert_eq!(fake.code, chosen);
 }
 
 #[test]
