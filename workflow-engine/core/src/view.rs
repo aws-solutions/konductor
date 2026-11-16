@@ -91,6 +91,10 @@ pub fn workflow_view(workflow: &Workflow, text: &str) -> Json {
             // The first release has one kind of stage, named by its `agent` key.
             object.insert("kind", Json::str("agent"));
             object.insert("agent", Json::str(&stage.agent));
+            // Present only when the file sets it.
+            if let Some(outcome) = &stage.outcome {
+                object.insert("outcome", Json::str(outcome));
+            }
             // The text of a prompt file is not the file's own `prompt` key.
             match (&stage.prompt_file, &stage.prompt) {
                 (Some(path), _) => object.insert("prompt_file", Json::str(path)),

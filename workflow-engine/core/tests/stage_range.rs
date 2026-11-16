@@ -120,3 +120,17 @@ fn keep_scalars_read_as_the_stub_reads_them() {
         assert_eq!(ranges(&text), want, "{tail:?}");
     }
 }
+
+#[test]
+fn a_stage_outcome_is_in_the_view_only_when_the_file_sets_it() {
+    let text = format!(
+        "{HEAD}stages:\n  - name: a\n    agent: k-developer\n    outcome: Write the plan\n  - name: b\n    agent: k-developer\n"
+    );
+    let view = checked_view(&check(&text), &text);
+    let stages = view.get("stages").and_then(|s| s.as_array()).unwrap();
+    assert_eq!(
+        stages[0].get("outcome").and_then(|o| o.as_str()),
+        Some("Write the plan")
+    );
+    assert!(stages[1].get("outcome").is_none());
+}
