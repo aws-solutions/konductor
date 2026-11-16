@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.15.0
+  version: 1.15.1
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -78,6 +78,9 @@ info:
     only adds the optional `stages[].outcome` key and field, one line saying
     what a stage should produce. Version 1.15.0 only adds the operation
     `createWorkflow`, which writes a new workflow file and makes it the root.
+    Version 1.15.1 adds nothing: a `goal` that holds a NUL character is refused
+    with 422 `bad_params`, as an empty goal is. No server could start a session
+    with such a goal, so no call that worked is refused now.
 
     **Conventions**
 
@@ -139,8 +142,8 @@ info:
     fields, types), `name` format, `name` is the root, `base_hash` format, the
     workflow text (413 over the limit, then 422 for errors), and last the state
     of the file or of the run (404, 409). The body's shape includes the
-    `params` of a run: a missing or empty `goal`, a key that is not a param
-    name, a value that is not a string, and a value over its own limit are all
+    `params` of a run: a missing or empty `goal`, a `goal` that holds a NUL
+    character, a key that is not a param name, a value that is not a string, and a value over its own limit are all
     422 `bad_params` (400 `bad_request` for a value that is not a string)
     before anything about the run is looked at. `POST /api/run` has no text in
     its body: after the body, a malformed `name` is 400 `bad_name`, a `name`
@@ -3189,7 +3192,7 @@ components:
               type: string
               minLength: 1
               maxLength: 2048
-              description: What the run should achieve, at most 2048 characters. Every stage is given it.
+              description: What the run should achieve, at most 2048 characters, with no NUL character. Every stage is given it.
     Agent:
       type: object
       required: [id, summary]
