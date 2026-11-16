@@ -65,6 +65,8 @@ use crate::cli::flow_interrupt;
 use crate::cli::output::{self, status, ColorMode};
 use crate::cli::FlowAction;
 
+mod view;
+
 /// A run halted: a stage was blocked. Also any failure while a run is under way, such as a state file that cannot be
 /// written, which is the CLI's "halted (runtime error)".
 const EXIT_HALTED: u8 = 1;
@@ -192,6 +194,24 @@ pub(crate) fn dispatch_flow(action: FlowAction, cwd: &Path, json: bool, color: C
             };
             run_workflow(&context, &name, &args, &mut ports, out, err)
         }
+        FlowAction::View {
+            name,
+            harness,
+            fake_script,
+        } => view::view(
+            view::Args {
+                name,
+                harness,
+                fake_script,
+                fake_script_env: std::env::var_os(FAKE_SCRIPT_ENV),
+            },
+            cwd,
+            home.as_deref(),
+            json,
+            color,
+            out,
+            err,
+        ),
         FlowAction::Trust { name, yes, revoke } => {
             // The record is keyed by the repository root, so `flow trust` finds the root the way `flow run` does,
             // including the refusal of a root that is the home folder: no record is kept for it.
@@ -664,38 +684,20 @@ fn run_workflow(
         );
     }
     let mut run = started.run;
-    let mut inner: Box<dyn Harness + '_> = match script {
-        Some(script) => Box::new(FakeHarness::new(script, Rc::clone(&clock))),
-        None => {
-            // Checked above, so nothing is replaced.
-            let cwd = context.project_root.to_string_lossy();
-            let prefix = output::error_prefix(context.color, "konductor flow:");
-            // One line on standard error when a session does not end well. It is not part of the run state.
-            let note = Box::new(move |line: &str| {
-                let _ = writeln!(std::io::stderr(), "{prefix} {line}");
-            });
-            match &choice {
-                HarnessChoice::Claude => Box::new(ClaudeHarness::new(
-                    &mut launcher,
-                    &claude_catalog,
-                    claude_program
-                        .as_deref()
-                        .expect("checked above: claude was found"),
-                    &cwd,
-                    note,
-                )),
-                _ => Box::new(KiroHarness::new(
-                    &mut launcher,
-                    &kiro_catalog,
-                    kiro_program
-                        .as_deref()
-                        .expect("checked above: kiro-cli was found"),
-                    &cwd,
-                    note,
-                )),
-            }
-        }
-    };
+    let mut inner = build_harness(
+        &choice,
+        script,
+        &clock,
+        &mut launcher,
+        &kiro_catalog,
+        &claude_catalog,
+        Programs {
+            kiro: kiro_program.as_deref(),
+            claude: claude_program.as_deref(),
+        },
+        context.project_root,
+        context.color,
+    );
     // The confirmation covers what was on disk when it was given. The runner reads the tool configuration files again
     // before each session, so an edit made while the summary was on screen, or by an earlier stage, does not run under
     // the old confirmation. A file that can no longer be read in full counts as a change. The gate has refused a run
@@ -747,6 +749,56 @@ fn deadline_note(group: &ProcessGroup) -> String {
     group.deadline_ms.map_or_else(String::new, |ms| {
         format!(" (its time limit ends at {})", format_timestamp(ms))
     })
+}
+
+/// The programs of the real harnesses, as found in the absolute folders of `PATH`. Only the one a run uses is read.
+struct Programs<'a> {
+    kiro: Option<&'a str>,
+    claude: Option<&'a str>,
+}
+
+/// The harness of a run. `script` is the loaded fake script, which only the `fake` harness has. A real harness starts
+/// its sessions in `project_root` and says on standard error when one does not end well. The caller has checked that
+/// the program of a real harness was found.
+#[allow(clippy::too_many_arguments)]
+fn build_harness<'a>(
+    choice: &HarnessChoice,
+    script: Option<Script>,
+    clock: &Rc<SimulatedClock>,
+    launcher: &'a mut SystemLauncher,
+    kiro_catalog: &'a FileAgentCatalog,
+    claude_catalog: &'a FileAgentCatalog,
+    programs: Programs<'_>,
+    project_root: &Path,
+    color: ColorMode,
+) -> Box<dyn Harness + 'a> {
+    match script {
+        Some(script) => Box::new(FakeHarness::new(script, Rc::clone(clock))),
+        None => {
+            let cwd = project_root.to_string_lossy();
+            let prefix = output::error_prefix(color, "konductor flow:");
+            // One line on standard error when a session does not end well. It is not part of the run state.
+            let note = Box::new(move |line: &str| {
+                let _ = writeln!(std::io::stderr(), "{prefix} {line}");
+            });
+            match choice {
+                HarnessChoice::Claude => Box::new(ClaudeHarness::new(
+                    launcher,
+                    claude_catalog,
+                    programs.claude.expect("checked above: claude was found"),
+                    &cwd,
+                    note,
+                )),
+                _ => Box::new(KiroHarness::new(
+                    launcher,
+                    kiro_catalog,
+                    programs.kiro.expect("checked above: kiro-cli was found"),
+                    &cwd,
+                    note,
+                )),
+            }
+        }
+    }
 }
 
 /// `stage plan: passed`, or `stage plan: blocked (RESULT_MISSING)`.
@@ -1698,7 +1750,7 @@ fn gate(
                     err,
                 ));
             };
-            if !confirmed(ports, &summary, hash) {
+            if !confirmed(ports, &summary, hash, true) {
                 let message = format!("The workflow `{name}` was not trusted, so nothing ran.");
                 return Err(not_trusted(&message, hash, context, out, err));
             }
@@ -1713,11 +1765,16 @@ fn gate(
 /// Shows the summary and asks the user to type the first characters of `hash`. A bare yes is not enough: a key
 /// pressed before the summary was on screen is already waiting in the input, and it must not be able to confirm what
 /// the user has not seen.
-fn confirmed(ports: &mut TrustPorts, summary: &str, hash: &str) -> bool {
+fn confirmed(ports: &mut TrustPorts, summary: &str, hash: &str, then_run: bool) -> bool {
     let code: String = hash.chars().take(CODE_LENGTH).collect();
+    let what = if then_run {
+        "Trust this workflow and run it?"
+    } else {
+        "Trust this workflow?"
+    };
     let question = format!(
-        "Trust this workflow and run it? To confirm, type {code} (the first {CODE_LENGTH} characters of the trust \
-         hash). Anything else cancels:"
+        "{what} To confirm, type {code} (the first {CODE_LENGTH} characters of the trust hash). Anything else \
+         cancels:"
     );
     ports.terminal.confirm(summary, &question, &code)
 }
@@ -1789,7 +1846,7 @@ fn trust_workflow(
         let Some(summary) = summary_text(&subject) else {
             return runtime_error("The workflow cannot be summarised.", context, out, err);
         };
-        if !confirmed(ports, &summary, hash) {
+        if !confirmed(ports, &summary, hash, true) {
             let message = format!("The workflow `{name}` was not trusted.");
             return not_trusted(&message, hash, context, out, err);
         }
@@ -2219,6 +2276,34 @@ mod tests {
             }
             self.answers.remove(0)
         }
+    }
+
+    /// `flow run` and `flow trust` start the run on a yes, so they say so. `flow view` runs nothing at that point.
+    #[test]
+    fn the_trust_question_says_it_runs_the_workflow_only_when_it_does() {
+        let home = std::env::temp_dir().join(format!("konductor-question-{}", std::process::id()));
+        std::fs::create_dir_all(&home).unwrap();
+        for (then_run, expected) in [
+            (
+                true,
+                "Trust this workflow and run it? To confirm, type 8bb804da ",
+            ),
+            (false, "Trust this workflow? To confirm, type 8bb804da "),
+        ] {
+            let mut terminal = Scripted::new(true, &[false]);
+            let mut store = FileTrustStore::new(Some(&home));
+            let mut ports = TrustPorts {
+                store: &mut store,
+                terminal: &mut terminal,
+            };
+            assert!(!confirmed(&mut ports, "summary", "8bb804da0000", then_run));
+            assert!(
+                terminal.questions[0].starts_with(expected),
+                "{}",
+                terminal.questions[0]
+            );
+        }
+        let _ = std::fs::remove_dir_all(&home);
     }
 
     const PASSING: &str = r#"{"stages": {"plan": {"reply": "KONDUCTOR_RESULT {\"status\": \"success\", \"outputs\": []}"}}}"#;
