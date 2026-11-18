@@ -50,8 +50,8 @@ pub use clock::{MonotonicClock, SimulatedClock, SystemClock};
 pub use fake_harness::{FakeHarness, FileWrite, Script};
 pub use file_source::{FileSource, Skip};
 pub use harness_choice::{
-    choose_harness, resolve_harness, HarnessChoice, HarnessRefusal, InstalledRunners,
-    FAKE_SCRIPT_ENV,
+    choose_harness, choose_view_harness, resolve_harness, HarnessChoice, HarnessRefusal,
+    InstalledRunners, FAKE_SCRIPT_ENV,
 };
 pub use kiro_harness::{kiro_args, KiroHarness};
 pub use launcher::{
