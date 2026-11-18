@@ -27,8 +27,8 @@ use workflow_adapters::run_lock::{Peek, CLAIM_FILE};
 use workflow_adapters::stop::StopMarker;
 use workflow_adapters::EventSink;
 use workflow_adapters::{
-    check_ports, FakeHarness, FileRunLock, FileRunStore, FileSource, FileTrustStore, Library, Row,
-    Scope, Script, SimulatedClock, Status, SystemClock, SystemLauncher,
+    check_ports, FakeHarness, FileRunLock, FileRunStore, FileSource, FileTrustStore, HarnessChoice,
+    Library, Row, Scope, Script, SimulatedClock, Status, SystemClock, SystemLauncher,
 };
 use workflow_core::checks::Project;
 use workflow_core::json::{self, Json};
@@ -2928,13 +2928,26 @@ fn write_run(
     started: &str,
     status: RunStatus,
 ) {
+    write_run_on(project, id, workflow, goal, started, status, "fake");
+}
+
+/// [`write_run`] for a run that `flow run` recorded as made on the harness `harness`.
+fn write_run_on(
+    project: &Path,
+    id: &str,
+    workflow: &str,
+    goal: &str,
+    started: &str,
+    status: RunStatus,
+    harness: &str,
+) {
     let mut store = FileRunStore::open(project).unwrap();
     fs::create_dir(store.runs_dir().join(id)).unwrap();
     let finished = status != RunStatus::Running;
     let run = Run {
         run_id: id.to_string(),
         workflow: workflow.to_string(),
-        harness: "fake".to_string(),
+        harness: harness.to_string(),
         goal: goal.to_string(),
         status,
         started_at: parse_timestamp(started).unwrap(),
@@ -3297,6 +3310,72 @@ fn getrun_reads_a_run_from_before_goals_were_kept_with_an_empty_goal() {
         goal_of_run(&f, "20261024-0412-aaaaa"),
         Some(Json::Str(String::new()))
     );
+}
+
+/// The values of the contract's `Harness` enum, read from `workflow-canvas/api/openapi.yaml`.
+fn contract_harnesses() -> Vec<String> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../workflow-canvas/api/openapi.yaml");
+    let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let mut lines = text.lines().skip_while(|line| *line != "    Harness:");
+    let enum_line = lines
+        .find(|line| line.trim_start().starts_with("enum:"))
+        .expect("the Harness schema has an enum");
+    enum_line
+        .trim_start()
+        .trim_start_matches("enum:")
+        .trim()
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .split(',')
+        .map(|name| name.trim().to_string())
+        .collect()
+}
+
+/// A run that `flow run` recorded on any harness, the ACP ones included, is listed and read with that harness name, and
+/// the contract's `Harness` enum names it, so a client that checks the answer against the contract accepts it.
+#[test]
+fn a_run_recorded_on_an_acp_harness_is_listed_and_read_with_a_name_the_contract_allows() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let contract = contract_harnesses();
+    let every_choice = [
+        HarnessChoice::KiroCli,
+        HarnessChoice::Claude,
+        HarnessChoice::KiroCliAcp,
+        HarnessChoice::ClaudeAcp,
+        HarnessChoice::Fake {
+            script: PathBuf::from("script"),
+        },
+    ];
+    for (n, choice) in every_choice.iter().enumerate() {
+        let id = format!("20261024-040{n}-aaaaa");
+        let started = format!("2026-10-24T04:0{n}:00Z");
+        write_run_on(
+            project,
+            &id,
+            "hello",
+            "Over a harness",
+            &started,
+            RunStatus::Passed,
+            choice.name(),
+        );
+        let listed = rows_of(&call(&f, "GET", "/api/runs", None));
+        let row = listed
+            .iter()
+            .find(|row| field(row, "run_id") == id)
+            .expect("the run is listed");
+        assert_eq!(field(row, "harness"), choice.name());
+        let read = call(&f, "GET", &format!("/api/runs/{id}"), None);
+        assert_eq!(read.status, 200, "{}", read.body);
+        let run = read.json().get("run").cloned().expect("the run");
+        assert_eq!(field(&run, "harness"), choice.name());
+        assert!(
+            contract.iter().any(|name| name == choice.name()),
+            "the contract's Harness enum {contract:?} does not name {}",
+            choice.name()
+        );
+    }
 }
 
 /// The ids and start times of `count` runs, one to a minute, from midnight of 24 October 2026.
