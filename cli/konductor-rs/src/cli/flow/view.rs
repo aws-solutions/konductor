@@ -311,6 +311,7 @@ pub(super) fn view(
         // place where there is nothing to read.
         project_root: run_root.unwrap_or_else(|_| cwd.to_path_buf()),
         harness: choice.name().to_string(),
+        konductor_version: env!("CARGO_PKG_VERSION").to_string(),
         page_dir,
         launch_code,
         entry: Arc::new(entry),

@@ -182,6 +182,17 @@ fn prepare_stream(stream: &TcpStream) -> std::io::Result<()> {
     stream.set_nonblocking(false)
 }
 
+/// The `operationId` of each operation of the contract that this server serves. The session lists them as its
+/// capabilities, so an operation that is not served is not here. A test calls each of them on its path.
+pub(super) const OPERATIONS: [&str; 6] = [
+    "createSession",
+    "getWorkflow",
+    "saveWorkflow",
+    "checkWorkflow",
+    "startRun",
+    "getRun",
+];
+
 /// What the router decided a path is.
 enum Route {
     Session,
@@ -621,6 +632,7 @@ mod tests {
             scope: Scope::Project,
             project_root: dir.join("project"),
             harness: "fake".to_string(),
+            konductor_version: "0.0.0-test".to_string(),
             page_dir: dir.join("page"),
             launch_code: "code".to_string(),
             entry: entry.clone(),
