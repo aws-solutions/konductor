@@ -394,10 +394,6 @@ KONDUCTOR_CANVAS_DIR=/path/to/workflow-canvas/dist konductor flow view hello --h
 WC_API_TARGET=http://127.0.0.1:<port> npm run dev
 ```
 
-The page of this version opens a workflow only together with the contract catch-up: until then the real server
-leaves `stage_fields` out of the answer to `GET /api/workflow`, and the page says the workflow did not load. Merge the
-two together.
-
 Open `http://127.0.0.1:5173/#<code>` with the code that `flow view` printed. The code works once, for 60 seconds. A
 workflow that you save with changes needs `konductor flow trust <name>` again before a run, and the canvas shows the
 command. For tests, `--harness fake` with `KONDUCTOR_FAKE_SCRIPT` replays scripted replies, and then
@@ -419,18 +415,17 @@ The fixtures of the stub are put into the real server: an `untrusted` root has n
 process that holds the workspace lock, a blocked stage is a fake reply that ends it badly, and a missing harness is
 one that is not on the `PATH`. A root with no file starts with a placeholder that the test removes once the server is
 up, because `flow view` of a name with no file is a usage error. Run it with `TMPDIR` set to a folder outside your home
-folder, since a scratch project there can see the agent files of the home folder above it. Of the 1082 tests, 950 pass
-and 132 are skipped (`test-support/real-server-skips.ts` names each opt-in skip and why). The skips are 12 tests that
-read the stub's clock or ids, expect the stub's harness `kiro-cli`, compare message prose or the launch window, or ask
-for `/` to be a 404 (the real server serves the page there); 3 tests of blocked reasons that the first release cannot
-produce; 3 tests of the stub's reusable launch code; and 46 tests of what the real server does not have yet:
-`listAgents` (2), `getRunEvents` (17), `listRuns` (13) and the `stage_fields` answer of the workflow view (14). 15 more
-tests need an engine feature that has not landed: 13 need the data-between-stages keys (slice 2: declared params and
-outputs), one of them because the real server takes only a goal, and 2 need the check keys (slice 3a), and the slice
-that lands removes each skip. 35 more tests are of the workflow library (`GET /api/library`, `GET /api/library/{name}`
-and `POST /api/library/{name}/copy`), which the real server does not serve yet. The last 18 are of `createWorkflow`
-(`POST /api/workflows`), which the real server does not serve yet either; the create route is a follow-up. Without the
-variable all 1082 run on the stub.
+folder, since a scratch project there can see the agent files of the home folder above it. Of the 1082 tests, 978 pass
+and 104 are skipped (`test-support/real-server-skips.ts` names each opt-in skip and why). The skips are 14 tests that
+read the stub's clock, ids or start times, expect the stub's harness `kiro-cli`, compare message prose or the launch
+window, or ask for `/` to be a 404 (the real server serves the page there); 3 tests of blocked reasons that the first
+release cannot produce; 3 tests of the stub's reusable launch code; 17 tests of `getRunEvents`; 14 tests of an engine
+feature that has not landed (12 need the data-between-stages keys, slice 2: declared params and outputs, and 2 need the
+check keys, slice 3a, and the slice that lands removes each skip); 35 tests of the workflow library (`GET
+/api/library`, `GET /api/library/{name}` and `POST /api/library/{name}/copy`); and 18 tests of `createWorkflow`
+(`POST /api/workflows`), which the real server has no route for. The server does not serve `getRunEvents`, the three
+operations of the library or `createWorkflow`, so `capabilities` lists the other 8 of the 13 operations of the
+contract, and the server answers each of those. Without the variable all 1082 run on the stub.
 
 ### The shared corpus
 
@@ -445,8 +440,7 @@ files. To add one, write the `.yml`, run `UPDATE_CORPUS=1 cargo test -p workflow
 `workflow-engine/`, and check that the stub agrees. For a listed divergence, write the stub's answer to `<case>.json`.
 
 `scripts/e2e-real.sh <path to konductor>` runs the functional project against the real server, except 8 cases that need
-a feature the server does not have (one of slice 2 and seven of the library), and it passes only together with the
-contract catch-up. It makes a temporary project with the sample workflow and Kiro agent files, puts a stand-in
+a feature the server does not have (one of slice 2 and seven of the library). It makes a temporary project with the sample workflow and Kiro agent files, puts a stand-in
 `kiro-cli` first on the `PATH` (it waits two seconds and reports success, so a stage shows `Running`), trusts the
 workflow, starts
 `flow view hello --harness kiro-cli`, and runs Playwright with `WC_API_TARGET` and `WC_LAUNCH_CODE` set from the

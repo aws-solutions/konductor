@@ -31,6 +31,9 @@ cd "$here"
 npm run build >/dev/null
 
 mkdir -p "$work/project/.konductor/workflows" "$work/project/.kiro/agents" "$work/home" "$work/fake-bin"
+# A git folder bounds the search for agent files at the project, so a folder above the temporary one, wherever TMPDIR is,
+# cannot change what the trust record covers.
+mkdir "$work/project/.git"
 node -e "import('./stub-api/core/sample.ts').then((m) => process.stdout.write(m.SAMPLE_FILES.hello))" \
   >"$work/project/.konductor/workflows/hello.yml"
 for agent in k-developer k-quality-assurance; do
