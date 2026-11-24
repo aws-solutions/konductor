@@ -85,7 +85,7 @@ impl RunStore for FileRunStore {
     fn reserve(&mut self, prefix: &str) -> Result<String, PortError> {
         for _ in 0..RESERVE_ATTEMPTS {
             let run_id = format!("{prefix}-{}", random_suffix());
-            match fs::create_dir(self.runs.join(&run_id)) {
+            match create_private_dir(&self.runs.join(&run_id)) {
                 Ok(()) => return Ok(run_id),
                 Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
                 Err(e) => return Err(io_error("could not make a folder in", &self.runs, e)),
@@ -105,7 +105,12 @@ impl RunStore for FileRunStore {
 
     fn write_state(&mut self, run_id: &str, text: &str) -> Result<(), PortError> {
         let dir = self.run_dir(run_id)?;
-        write_replacing(&dir.join(STATE_FILE), text.as_bytes())?;
+        write_replacing_with(
+            &dir.join(STATE_FILE),
+            text.as_bytes(),
+            Some(PRIVATE_FILE),
+            temp_path,
+        )?;
         remove_stale_temps(&dir);
         Ok(())
     }
@@ -230,13 +235,34 @@ pub(crate) fn read_regular(path: &Path, max: u64) -> Result<Option<String>, Port
 /// run to take the lock ends it, a run folder with no state is skipped, and the next [`FileRunStore::open`] adds a
 /// lost `.gitignore` line again.
 pub(crate) fn write_replacing(path: &Path, bytes: &[u8]) -> Result<(), PortError> {
-    write_replacing_with(path, bytes, temp_path)
+    write_replacing_with(path, bytes, None, temp_path)
 }
 
-/// [`write_replacing`] with the temp names that `temp_name` gives, so a test can choose them.
+/// The mode of a run state file: the owner reads and writes it, and nobody else. A state holds the goal of a run.
+const PRIVATE_FILE: u32 = 0o600;
+/// The mode of a run folder: only the owner enters it.
+#[cfg(unix)]
+const PRIVATE_DIR: u32 = 0o700;
+
+/// Makes a run folder that only its owner can enter. The mode applies on Unix only.
+fn create_private_dir(dir: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        fs::DirBuilder::new().mode(PRIVATE_DIR).create(dir)
+    }
+    #[cfg(not(unix))]
+    {
+        fs::create_dir(dir)
+    }
+}
+
+/// [`write_replacing`] with the temp names that `temp_name` gives, so a test can choose them. A `mode` is the mode
+/// of the new file on Unix (the process mask can only take bits away from it), and `None` leaves it to the default.
 fn write_replacing_with(
     path: &Path,
     bytes: &[u8],
+    mode: Option<u32>,
     mut temp_name: impl FnMut(&Path) -> PathBuf,
 ) -> Result<(), PortError> {
     if fs::symlink_metadata(path).is_ok_and(|meta| !meta.is_file()) {
@@ -247,7 +273,16 @@ fn write_replacing_with(
     }
     for _ in 0..TEMP_ATTEMPTS {
         let temp = temp_name(path);
-        let mut file = match OpenOptions::new().write(true).create_new(true).open(&temp) {
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        if let Some(mode) = mode {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(mode);
+        }
+        #[cfg(not(unix))]
+        let _ = mode;
+        let mut file = match options.open(&temp) {
             Ok(file) => file,
             // Left by a writer that died, or in use by one with the same PID in another PID namespace. It is left
             // alone, and another name is tried.
@@ -332,7 +367,7 @@ mod tests {
             dir.join(format!(".{STATE_FILE}.tmp-{}-1", std::process::id())),
         ];
         names.reverse();
-        write_replacing_with(&path, b"mine", |_| names.pop().unwrap()).unwrap();
+        write_replacing_with(&path, b"mine", None, |_| names.pop().unwrap()).unwrap();
         assert_eq!(fs::read_to_string(&path).unwrap(), "mine");
         assert_eq!(fs::read_to_string(&leftover).unwrap(), "theirs");
         assert!(names.is_empty());
@@ -340,6 +375,31 @@ mod tests {
         write_replacing(&path, b"again").unwrap();
         assert_eq!(fs::read_to_string(&path).unwrap(), "again");
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A run folder is made for its owner alone, and so is its state. The `.gitignore` is not private: it is a file of
+    /// the project.
+    #[cfg(unix)]
+    #[test]
+    fn a_run_folder_and_its_state_are_private_to_the_owner() {
+        use std::os::unix::fs::PermissionsExt;
+        let mode_of = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        let project =
+            std::env::temp_dir().join(format!("workflow-run-store-mode-{}", std::process::id()));
+        fs::create_dir_all(&project).unwrap();
+        let mut store = FileRunStore::open(&project).unwrap();
+        let run_id = store.reserve("20261105-1200").unwrap();
+        let dir = store.runs_dir().join(&run_id);
+        assert_eq!(mode_of(&dir), 0o700);
+        store.write_state(&run_id, "{}").unwrap();
+        assert_eq!(mode_of(&dir.join(STATE_FILE)), 0o600);
+        // A state that was written wider than that is narrowed by the next write.
+        fs::set_permissions(dir.join(STATE_FILE), fs::Permissions::from_mode(0o644)).unwrap();
+        store.write_state(&run_id, "{}").unwrap();
+        assert_eq!(mode_of(&dir.join(STATE_FILE)), 0o600);
+        let gitignore = mode_of(&project.join(".konductor/.gitignore"));
+        assert_eq!(gitignore & 0o004, 0o004, "{gitignore:o}");
+        fs::remove_dir_all(&project).unwrap();
     }
 
     #[test]
@@ -373,8 +433,8 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         let taken = dir.join("taken");
         fs::write(&taken, b"x").unwrap();
-        let error =
-            write_replacing_with(&dir.join(STATE_FILE), b"mine", |_| taken.clone()).unwrap_err();
+        let error = write_replacing_with(&dir.join(STATE_FILE), b"mine", None, |_| taken.clone())
+            .unwrap_err();
         assert!(
             error.0.contains("could not find a free temporary name"),
             "{}",
