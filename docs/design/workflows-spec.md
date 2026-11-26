@@ -76,7 +76,7 @@ defaults to the file name without `.yml` and must equal it when present (`NAME_M
 | `stages[].agent`       | name pattern                          | yes, in an agent stage |               | 1     |
 | `stages[].prompt`      | string, 1 to 32768 characters         | no                     | fallback line | 1     |
 | `stages[].prompt_file` | path; text 1 to 32768 characters      | no                     | absent        | 1     |
-| `stages[].outcome`     | string, one line, 1 to 300 characters | no                     | absent        | 2     |
+| `stages[].outcome`     | string, one line, 1 to 300 characters | no                     | absent        | 1     |
 | `stages[].outputs`     | map of name to path                   | no                     | `{}`          | 2     |
 | `stages[].done_when`   | list of check id                      | no                     | `[]`          | 3a    |
 
@@ -154,7 +154,7 @@ Files this stage must write: <outputs>.
 
 - `<N>` counts from 1 and `<M>` is the number of stages. `<earlier>` and `<later>` list the stages before and after, in
   workflow order, as `name (agent-id)` separated by `, `, or `none`.
-- The line `Stage outcome: <stage-outcome>` is slice 2. The function emits it only when the stage declares `outcome`.
+- The line `Stage outcome: <stage-outcome>` is slice 1, with the `outcome` key. The function emits it only when the stage declares `outcome`.
   A stage with no `outcome` gets the preamble without the line, byte for byte.
 - The line `Files this stage must write: <outputs>.` is slice 2 (it comes with `outputs`). The function emits it only
   when the stage declares `outputs`. `<outputs>` is the output paths in declared order, separated by `, `. A stage with
@@ -245,6 +245,80 @@ How the runner starts each runner harness. The conformance check re-tests these 
   ([Which definition wins](#harness-invocation)), and the question of a repo file that shares an id with an installed
   agent stays [deferred](#deferred-to-a-later-slice). The rule concerns only the id the stage asks for: an unrelated
   agent whose name differs from its file stem blocks nothing (D32).
+- **Agent files this build cannot read.** This list is read from `agent_catalog.rs` at the #175 head `258790f46`. Each
+  case says what the build does: **refuses** means `flow run` and `flow trust` print the summary and exit 77 with
+  `tool_config_unreadable`, whatever `--trust` or `--yes` says, while `flow check` still prints the hash;
+  **shows unreadable** means the summary names the file and says "tools: unreadable" plus the reason, the runner
+  pre-approves nothing, and the user is asked for the hash as usual. The hash covers every file under `.claude/agents/`
+  and `.kiro/agents/` in both cases. The search stops at the nearest folder that has a file for the id and does not go
+  on to a home file. A file that names the id only in its body is not a candidate.
+  - **Claude agent files** (`.md` under `.claude/agents/` and its subfolders; a link to a regular file counts as that
+    file; a byte that is not UTF-8 reads as U+FFFD, D66). The front matter opens at a first line that is `---` and ends
+    at the first `---` after it, wherever that `---` stands in its line, as Claude Code splits it (D65). "Mentions" is a
+    literal match, with the case as given, on the front matter up to that first `---`, and on that text once the
+    escapes of a double-quoted value are decoded (D61, D67). A file is an **unreadable candidate** when it mentions the
+    id in one of these forms:
+    - front matter that is not fully readable, or a `name` key that is not a plain `name:` line at column 0: a quoted
+      key, a space before the colon, flow style, an indented root mapping, a value that is empty or starts with `|`,
+      `>`, `&`, `*`, `!`, `{` or `[`, and two `name` keys;
+    - a `name` value that is an alias (`*n`), also with the alias on the next line, and an alias in an entry whose key
+      this build cannot read, when the id appears anywhere in the front matter;
+    - a double-quoted `name` value with a backslash escape (`"k\u002darchitect"`), also over several lines, and a
+      backslash before a carriage return;
+    - a plain `name:` value that is the id once it is cut at a tab before `#`;
+    - a line break other than LF or CRLF in the front matter: a lone carriage return, NEL (U+0085), LS (U+2028) or PS
+      (U+2029);
+    - an opening `---` line that this build does not take, such as one after a blank line, or `---yaml`. A leading byte
+      order mark is skipped, because Claude Code loads such a file (D85). The Kiro markdown rule below is unchanged;
+    - a `---` inside the front matter before its closing `---` line, such as `name: k-architect---` (D65);
+    - a file that cannot be read at all (not a regular file, over 1 MiB, or an error) when its file stem is the id,
+      because the name inside cannot be seen. Any other unreadable file is not looked at.
+
+    A plain `name:` value that is another agent (`k-developer-frontend`), a readable front matter with no `name`, a
+    file with no front matter, and a front matter that never mentions the id are not candidates. **Outcome:** a lone
+    unreadable candidate **shows unreadable**. A lone file that declares the id **refuses** when its file stem is not
+    `<id>`, and shows its tools when it is `<id>.md`. Two or more candidates in the folder, of any mix, **refuse**.
+  - **Claude `tools` and `memory`** (the file is a definition, and its tools are Unknown, so it **shows unreadable**
+    and never refuses): more than one `tools` key; a list that is not a plain inline or block list (`|`, `>`, `&`, `*`,
+    `!`, `{`); a `[...]` list that is not closed or has a quoted item; a parenthesis that is not closed or a comma
+    inside parentheses in a `[...]` list; an item outside `[A-Za-z0-9_*:.-]+` other than the `Agent(...)` form, such as
+    `Bash(git status)` (D31, D35); a `tools:` value with text on an indented line after it (`tools: Read` then
+    `  , Write`) (D67); and a `memory` key with a `tools` list, unless its value is a plain word of letters that is not
+    `user`, `project` or `local` (D68, D69). A list that has `*` is shown as `*` alone. An empty list pre-approves
+    nothing. No `tools` key means every tool is available and none is pre-approved. `permissionMode`, `hooks`,
+    `mcpServers` and `memory` are named on the "also sets" line.
+  - **Kiro JSON files** (`.json` under `.kiro/agents/` at any depth, dotfiles included, D69). Kiro CLI names an agent
+    by the `name` in its JSON, not by file name (D67). A file whose `name` is the id (a string) declares it, shows its
+    `allowedTools` as the tools, and shows unreadable when there is no `allowedTools` list of strings. A file whose
+    `name` differs or is not a string is not that agent. Kiro loads files that a strict JSON reader refuses, so this
+    build reads leniently (nesting to 128 levels, a repeated key that it does not read) and never shows the tools of a
+    file it cannot rely on (D66, D68). A file that is not UTF-8, does not parse, repeats `name` or `allowedTools`, or
+    holds a number that overflows an f64 (`1e999`) is an **ambiguous candidate** when its text mentions the id, as
+    written or once the JSON escapes are decoded, whatever its file name is. An `<id>.json` object with no `name` (or
+    only `Name`, or `{}`) is ambiguous too, because Kiro 3 takes the file name for the id. **Outcome:** two files that
+    declare the id, and any ambiguous candidate, **refuse**. An `<id>.json` that cannot be read and does not mention the
+    id **shows unreadable** and does not refuse. `permissions`, `hooks`, `mcpServers`, `includeMcpJson`,
+    `useLegacyMcpJson` and `toolsSettings` are named on the "also sets" line.
+  - **Kiro markdown files** (`.md` under `.kiro/agents/` at any depth, dotfiles included; Kiro 3 only, but this build
+    cannot tell which engine runs, D69). Kiro ends the front matter at the first line that starts with `---` (`----`,
+    `---x` and `--- # c` end it too, an indented ` ---` does not), so a `---` inside a line is plain text and the `name`
+    after it counts (D71). The Claude cut is not used here. The id is the front matter `name`, or the file stem when
+    there is none. A file with no front matter block is not a candidate, so the prompt file of a JSON agent
+    (`<id>.md`, `prompts/<id>.md`) is not a second declaration (D71). **Outcome:** a declared agent **shows
+    unreadable**, because this build does not read the tools of a Kiro markdown agent, and does not refuse in the
+    summary or in `flow trust` (D70). The Kiro harness refuses to start a session for it (D73). A file
+    that opens a front matter block with no `name` and the id for its stem is ambiguous, and so is one whose front
+    matter this build cannot read in full (the forms of the Claude list above, except a `---` inside the front matter, read on the Kiro cut; a byte that is not
+    UTF-8 reads as U+FFFD) and that may name
+    the id, or whose opening `---` line is in a form this build does not take: all of these **refuse**. Two files that
+    declare the id **refuse**. A file called `<id>.md` that cannot be read **shows unreadable**.
+  - **Entries the scan cannot read** are not agent forms and are listed under [Trust](#trust): a link to a folder or a
+    link that leads nowhere, a link in place of `.claude` or `.kiro`, a folder over 512 entries or 4 levels, a file over
+    1 MiB, more than 16 MiB in all, and a name that is not UTF-8. These **refuse**, `flow check` prints `trust hash:
+    none`, and no hash is given.
+
+  The install record never hides an Unreadable file ([Trust](#trust), D59). The over-claims and display gaps that the
+  last red-team pass listed are follow-up 25 and are not promised here.
 - **Which definition wins.** Claude Code documents its order when definitions share a name: managed settings, then
   `--agents`, then the project's `.claude/agents/` (the directory closest to the working directory wins), then
   `~/.claude/agents/`, then plugins ([Sources](workflows.md#sources)). The runner passes no `--agents`, so a repo
@@ -522,6 +596,33 @@ working folder's definition wins over the home folder's, as Kiro does (D42), and
 [deferred](#deferred-to-a-later-slice): whether the runner refuses a stage whose agent id a repo file shares with an
 installed agent.
 
+`flow trust` has no `--harness`, and its summary comes from the catalog that a `flow run` without `--harness` would
+use: the Kiro catalog when only a Kiro runner is recorded, the Claude catalog when only `claude` is recorded, and the
+search from the working folder otherwise. Whenever that is not the Kiro catalog, whatever the install index says, it
+builds the Kiro catalog of the project root as well, because a run with `--harness kiro-cli` needs no install record. For each agent of the workflow it compares the file that the search from the working folder picks with
+the file that the Kiro search picks. If they differ, if only one search finds a file, or if either side is ambiguous,
+it exits 77 with `tool_config_unreadable`, names both files, and records no hash, whatever `--trust` or `--yes` says.
+A file with unknown tools is not a mismatch when both searches pick it. The nearest-wins
+search can show a different file, not a superset of the Kiro files (D76; #231 is merged, squash `fa0694023`).
+Whenever the summary catalog is not the Claude catalog, whatever the index says, it makes the same check against the
+Claude catalog (the project root, the folders above it up to the git top folder, then the home folder), because a run
+with `--harness claude` needs no install record either. The two files are compared by their resolved path and not by the
+label a catalog shows. A difference, a file found by one search only, or an ambiguous side exits 77 with
+`tool_config_unreadable`, names both files and records no hash (D79, intended behavior of #232, which is open).
+
+**A nearer file that the harness may skip.** A harness can skip a file it cannot load and run a farther one, so a
+nearer file shows the summary's tools only when the harness accepts it. The rule is default-deny and applies only where
+it can matter (D80, D81). A nearer agent file is accepted whatever it holds when no farther candidate of the same id
+exists. When one exists, the nearer file must match a strict shape, one field-type table per harness, taken from the
+real binaries (claude 2.1.330, kiro-cli 3.7.1), and any form outside that shape makes the agent ambiguous: `flow run`
+and `flow trust` exit 77 with `tool_config_unreadable` and name the file and the field. A known field of the wrong type
+is such a form. For a Claude file the shape holds only when `name`, `description` and `hooks` read in a form this
+build can verify. One shared reader serves `description` and `hooks`, and an unclear form is refused with a reason
+(D84). A field that no table names stays allowed. The search walks up to the filesystem root when `$HOME` cannot be
+resolved, and a run on the Claude harness is not refused for a Kiro file that is itself ambiguous. This only tightens
+trust where a shadowed file exists. `$HOME/.mcp.json` and the settings files under `$HOME/.claude` are not in
+the hash when the project sits at or below `$HOME` ([deferred](#deferred-to-a-later-slice)).
+
 ## Diagnostics and codes
 
 A code is upper snake case. A code is never renamed or reused (D4).
@@ -783,6 +884,7 @@ needs the changes below.
   records, and on Linux the members that carry their marker (D24, D36, D122). Step 1g changes
   the wording of this rule in `openapi.yaml`.
 - **Params.** The `params` object of `RunRequest` accepts the params the workflow declares, besides `goal` (slice 2).
+  Contract 1.14.1 refuses a NUL byte in the goal, and a param that is not a string is 400, not 422 (D89).
 - **Trust.** `trust_required` joins `ErrorCode`. `POST /api/run` answers it with 409 for a project workflow that is not
   trusted. Its `fix` text names the exact command, for example `konductor flow trust hello-plan`. A Run on a loose file
   (no project root) is refused, as `flow run` refuses it. The server answers `trust_required`, and its `fix` says the
@@ -804,8 +906,15 @@ needs the changes below.
   save, down to the 413 and the 422 `invalid_workflow` diagnostics. The new file becomes the session root and starts
   untrusted, as a library copy does, so its first run answers `trust_required`. An existing name is 409 `conflict` and
   is never overwritten, and a run active anywhere in the workspace is 409 `already_running`; each refusal writes no
-  file and leaves the root where it was. The check does not require the agents the text names to be installed, so a
-  server with an empty agent catalog still creates, and the operation adds no error code of its own.
+  file and leaves the root where it was. The file is written to the project folder, `<project root>/.konductor/workflows`,
+  whatever folder the root came from, so a new file is always a project file. A session with no project folder
+  answers 409 `no_project` and writes nothing. A name that the project folder lacks and the user folder has is
+  allowed, and the new project file then wins the lookup (D5). In the contract's order of checks, `no_project` follows
+  422 `invalid_workflow` and comes with the state of the file, before `conflict` and `already_running`. A name that a
+  link, a folder or a file that is too large or not UTF-8 occupies is 409 `conflict`, and an unreadable file at the
+  chosen name answers 500 `io_error`, because it cannot be told from an occupied name and nothing is written. The
+  check does not require the agents the text names to be installed, so a server with an empty agent catalog still
+  creates. The operation adds one error code, `no_project`.
 - **Stub and tests.** The stub validator, its fixtures and the example texts in the contract change in the same change
   as the contract, so the stub never accepts or refuses a file that the contract does not.
 - **Unchanged.** The base contract matches this design on these points:
@@ -889,6 +998,26 @@ Each item has a slice or a design that owns it, and a rule until then.
   restriction of D59, that only a markdown file without a carrying key may be left out, stays, because the settings,
   MCP and hook files that install writes are shared with the user's own content. Lifting it would let the files that
   install wrote leave the hash. Not designed. The [Threats](workflows.md#threats) table records the residual risk.
+- **The agent front matter reader on the engine's YAML loader.** Decided in: D61. The reader of agent front matter is
+  hand written, and the rules of D61 stand in for a real parser. The rewrite uses `workflow_core::yaml` and a
+  key extraction, and fails closed. Until then the generated test of D61 is the check.
+- **Parked after the red-team of #175 at `2231dc412`.** Decided in: D69. Not designed. The summary can show more than
+  the harness grants when `disallowedTools` is not subtracted from `tools` (an over-show). A link to a folder under
+  `.claude/skills` is refused, so the layout `.claude/skills/foo -> ../../.agents/skills/foo` costs usability. The 512
+  entry cap refuses a tree of about 400 skills. `~/.kiro/agents` markdown files and subfolder JSON files in the home
+  folder are not checked, because it is not tested that Kiro 3 loads them. Until then the rules of [Trust](#trust)
+  hold. Stop rule: if the next red-team pass finds nothing that grants more than the summary shows, these stay parked. The
+  pass on `258790f46` found none (D72), so they stay parked. The over-claims and display gaps of that pass are follow-up 25 and
+  are not promised here.
+- **`$HOME/.mcp.json` and the Claude settings files under `$HOME/.claude` in the hash.** Decided in: D80 (follow-up
+  32). When the project sits at or below `$HOME`, Claude Code reads these files, and the trust hash does not cover
+  them. Until then the rules of [Trust](#trust) hold.
+- **Serving the workflow library on the real server.** Decided in: D75. The contract has the library list, entry and
+  copy operations (1.11.0), and the real server does not serve them yet. Until the later step that does, the
+  real-server run of the stub suite skips those cases with a reason.
+- **A scoped escape for large or linked skill assets in the config scan.** Decided in: D60. Until then the limits of
+  [Trust](#trust) hold: a link to a folder, 512 entries, depth 4, 1 MiB for a file and 16 MiB in all refuse the run with
+  the path named.
 - **Trust at stage start for real harnesses.** Owner: [step 1e](workflows-plan.md#1e-trust), which builds the check
   before each session ([Trust](#trust)) in the runner, in front of the harness port. Steps 1f-1 and 1f-2 only start
   every session through the runner. A session refused because the files changed halts the run with `SESSION_FAILED` and
