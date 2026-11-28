@@ -117,6 +117,18 @@ describe('ConsoleDock', () => {
     expect(screen.getByTestId('run-console-jump')).toBeTruthy();
   });
 
+  it('leaves the keyboard on the box of lines after the jump', () => {
+    renderDock();
+    const lines = box();
+    scrollTo(lines, 0);
+    const jump = screen.getByTestId('run-console-jump');
+    jump.focus();
+
+    fireEvent.click(jump);
+
+    expect(document.activeElement).toBe(lines);
+  });
+
   it('puts the box back on its last line and follows again', () => {
     renderDock();
     const lines = box();

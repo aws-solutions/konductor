@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import Button from '@cloudscape-design/components/button';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { CodeLines } from '../code-pane/CodeLines';
 import {
   consoleEmptyText,
@@ -35,6 +35,7 @@ export function ConsoleDock({
   const noteId = useId();
   const [following, setFollowing] = useState(true);
   const [jump, setJump] = useState(0);
+  const pane = useRef<HTMLDivElement>(null);
   const { name } = stage;
   const { lines, dropped } = dockLines(stage);
   // Another stage starts at its own last line, following again.
@@ -58,7 +59,14 @@ export function ConsoleDock({
           <Button
             variant="inline-link"
             data-testid="run-console-jump"
-            onClick={() => setJump((asked) => asked + 1)}
+            onClick={() => {
+              // The box is following again once it has jumped, which takes
+              // this control off the page. The focus goes to the box first,
+              // where the lines are, rather than to the document body.
+              const box = pane.current?.querySelector('.wf-code-scroll');
+              if (box instanceof HTMLElement) box.focus();
+              setJump((asked) => asked + 1);
+            }}
           >
             Jump to latest
           </Button>
@@ -73,7 +81,7 @@ export function ConsoleDock({
           )}
           {/* The box of lines takes its colours, its edge and its focus ring
               from this scope, which code-pane.css declares them in. */}
-          <div className="wf-code-pane">
+          <div className="wf-code-pane" ref={pane}>
             <CodeLines
               key={name}
               lines={lines}

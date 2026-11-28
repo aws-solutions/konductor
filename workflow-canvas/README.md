@@ -740,9 +740,11 @@ values that fit the contract.
   `DOCK_LINE_LIMIT` lines of that stage and says when an earlier one is not
   among them, so a long stage cannot grow the page without end. It stays on
   its last line as lines arrive, until the person scrolls up; a **Jump to
-  latest** control then appears, which puts it back and follows again. It
-  jumps with no animation, so it does not move against a reduced motion
-  setting. The dock and the Console tab read the one run the page follows,
+  latest** control then appears, which puts it back and follows again. That
+  control takes itself off the page once the box follows again, so the jump
+  moves the keyboard to the box of lines first rather than leaving it on the
+  document body. It jumps with no animation, so it does not move against a
+  reduced motion setting. The dock and the Console tab read the one run the page follows,
   fetch nothing of their own, and share one rule for what an empty console
   says. The dock's box of lines is the same code pane the tabs use, so it
   keeps that pane's colours, edge and keyboard ring.

@@ -138,6 +138,25 @@ test('stops following once the person has scrolled up, then follows again', asyn
   await expect(jump(canvas)).toHaveCount(0);
 });
 
+test('keeps the keyboard on the lines after a jump from the keyboard', async ({
+  canvas,
+}) => {
+  await ranWithLines(canvas);
+  const lines = dockLines(canvas, 'draft');
+  await lines.evaluate((box) => {
+    box.scrollTop = 0;
+  });
+  const control = jump(canvas);
+  await control.focus();
+
+  await canvas.page.keyboard.press('Enter');
+
+  // The control takes itself off the page once the box follows again, so the
+  // focus has to be somewhere a keyboard can read the lines from.
+  await expect(control).toHaveCount(0);
+  await expect(lines).toBeFocused();
+});
+
 // The box of lines takes its colours, its edge and its focus ring from the
 // shared pane scope, all of which it loses if it is mounted outside it.
 async function expectDressedAndRinged(
