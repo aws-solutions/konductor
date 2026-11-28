@@ -697,9 +697,15 @@ past runs of the workflow. The goal and other inputs start with their declared
 defaults. Run stays off until the goal and every required input have
 values that fit the contract.
 
-- The drawing is the Design drawing of the **saved** file, which is the file a
-  run uses, built by `runDrawingSpec` and drawn by `RunDrawing` through the
-  same `WorkflowCanvas`. It has no components tray, no dragging and no data
+- The drawing is the Design drawing of the file the run uses, built by
+  `runDrawingSpec` and drawn by `RunDrawing` through the same
+  `WorkflowCanvas`. The page keeps that file as it stands the moment it starts
+  a run (`useRunSource`), because the file can be saved while the run goes on
+  and a save must not relabel a run with keys it never used. A run this page
+  did not start, one it joined or took up again after a reload, has no such
+  copy: this version of the API does not give a run its own workflow, so the
+  panel shows the file as it is now and says that the run was started
+  elsewhere. It has no components tray, no dragging and no data
   handle, an output link cannot be picked or deleted on it, and the intent
   shows its `params` and `checks` counts as text rather than as controls that
   open an editor. While a run is followed, each stage card gains its state

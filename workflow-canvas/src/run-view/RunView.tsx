@@ -121,6 +121,7 @@ export function RunView({
   workflow,
   harness,
   text,
+  workflowOfThisRun = true,
   workflowName,
   reasonSentence = () => undefined,
   unsaved = false,
@@ -133,6 +134,12 @@ export function RunView({
   harness: string;
   /** The text of the saved file, for the YAML of the picked stage. */
   text: string;
+  /**
+   * Whether `workflow` and `text` are the file the run being followed
+   * started from. A run this page did not start has none here, and the panel
+   * says its keys are the file as it is now.
+   */
+  workflowOfThisRun?: boolean;
   /** The name of the open workflow, for its trust command. */
   workflowName?: string;
   /** The sentence for the reason code of a blocked stage. */
@@ -215,6 +222,7 @@ export function RunView({
         workflow={workflow}
         harness={harness}
         text={text}
+        workflowOfThisRun={workflowOfThisRun}
         run={controller.run}
         runId={controller.runId}
         progress={controller.progress}

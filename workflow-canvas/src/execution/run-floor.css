@@ -45,8 +45,11 @@
   align-items: start;
 }
 
-/* The detail of the picked stage, beside the drawing. */
-.wf-floor-stages > .wf-stage-detail,
+/*
+ * The note that stands in for the panel of a picked stage, beside the
+ * drawing. The panel itself carries its own shell, in stage-panel.css, so
+ * that a wrapper inside it cannot leave it without one.
+ */
 .wf-floor-stages > .wf-floor-note {
   padding: 12px 14px;
   border: 1px solid var(--wf-floor-edge);

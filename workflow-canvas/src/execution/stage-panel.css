@@ -3,17 +3,24 @@
 /*
  * The panel of the picked stage in Run mode, for the light and the dark mode.
  * A test (stage-panel-contrast.test.ts) checks that these colours are the
- * theme's and reach WCAG AA in both modes.
+ * theme's and reach WCAG AA in both modes. The panel carries its own shell,
+ * the surface it draws on and the edge around it, so a wrapper added inside
+ * the floor cannot leave it floating on the page.
  */
 .wf-stage-panel {
   --wf-stage-panel-bg: #ffffff;
   --wf-stage-panel-text: #16131f;
   --wf-stage-panel-text-muted: #56516a;
+  --wf-stage-panel-edge: #7a7490;
 
   display: flex;
   flex-direction: column;
   gap: 12px;
   min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--wf-stage-panel-edge);
+  border-radius: 8px;
+  background: var(--wf-stage-panel-bg);
   color: var(--wf-stage-panel-text);
 }
 
@@ -21,6 +28,7 @@
   --wf-stage-panel-bg: #171331;
   --wf-stage-panel-text: #f5f3ee;
   --wf-stage-panel-text-muted: #9c93b8;
+  --wf-stage-panel-edge: #8f86ad;
 }
 
 /* The keys of the stage, and its declared outputs, as name and value rows. */

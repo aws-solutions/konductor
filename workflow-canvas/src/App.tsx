@@ -42,6 +42,7 @@ import {
   useRunController,
   type RunViewPorts,
 } from './run-view/use-run-controller';
+import { useRunSource } from './run-view/use-run-source';
 import { useThemeMode } from './theme/use-theme-mode';
 import {
   openWorkflowName,
@@ -66,6 +67,13 @@ const LOADING_VIEWS: readonly { id: ViewId; label: string }[] = [
 ];
 
 const ACTIVE_RUN_COPY_REASON = 'A run is already active in this workspace.';
+
+// The file of a page with nothing loaded yet. The Run view is not drawn then,
+// so nothing reads it; it is one object so the run source stays still.
+const EMPTY_RUN_SOURCE = {
+  view: { name: '', intent: { outcome: '' }, stages: [] },
+  text: '',
+};
 
 // The calls of a page that has no session to run anything through. It is one
 // object for the life of the page, so the run controller holds one state for
@@ -243,6 +251,20 @@ export function App({
     ...(runMemory && nextRunPorts !== NO_RUN_PORTS ? { runMemory } : {}),
   });
   const nextRun = nextRunner.lifecycle;
+  // The file as it is saved now, which a run started from this page is held
+  // against: a save while that run goes on must not relabel it.
+  const savedSource = useMemo(
+    () =>
+      editor
+        ? { view: editor.state.saved.view, text: editor.state.saved.text }
+        : undefined,
+    [editor],
+  );
+  const runSource = useRunSource({
+    runId: nextRunner.runId,
+    startedHere: nextRunner.startedHere,
+    saved: savedSource ?? EMPTY_RUN_SOURCE,
+  });
   const saveFromHeader = useCallback(() => {
     if (!editor) return;
     const text = draftTextOf(editor.state);
@@ -288,9 +310,10 @@ export function App({
             content: (
               <RunView
                 controller={nextRunner}
-                workflow={editor.state.saved.view}
+                workflow={runSource.source.view}
                 harness={loaded.harness}
-                text={editor.state.saved.text}
+                text={runSource.source.text}
+                workflowOfThisRun={runSource.ofThisRun}
                 reasonSentence={reasonSentence}
                 unsaved={unsaved}
                 {...(workflowName === undefined ? {} : { workflowName })}

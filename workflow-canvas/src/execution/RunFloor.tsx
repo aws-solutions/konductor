@@ -19,6 +19,7 @@ function Stages({
   harness,
   runId,
   text,
+  workflowOfThisRun,
   run,
   ended,
   checks,
@@ -28,6 +29,7 @@ function Stages({
   harness: string;
   runId: string | undefined;
   text: string;
+  workflowOfThisRun: boolean;
   run: FollowedRun | undefined;
   ended: boolean;
   checks: readonly CheckRow[];
@@ -73,6 +75,7 @@ function Stages({
           workflow={workflow}
           harness={harness}
           text={text}
+          ofThisRun={workflowOfThisRun}
           runFinished={runFinished}
           checks={stageCheckRows(shown.name, checks)}
           reasonSentence={reasonSentence}
@@ -98,6 +101,7 @@ export function RunFloor({
   workflow,
   harness,
   text,
+  workflowOfThisRun = true,
   run,
   runId,
   progress,
@@ -112,6 +116,11 @@ export function RunFloor({
   harness: string;
   /** The text of the saved file, for the YAML of the picked stage. */
   text: string;
+  /**
+   * Whether `workflow` and `text` are the file the run started from. With
+   * `false` the panel says its keys are the file as it is now.
+   */
+  workflowOfThisRun?: boolean;
   /** The run as `applyRunEvents` keeps it, or `undefined` before there is one. */
   run: FollowedRun | undefined;
   /**
@@ -144,6 +153,7 @@ export function RunFloor({
           runId={runId}
           harness={harness}
           text={text}
+          workflowOfThisRun={workflowOfThisRun}
           run={run}
           ended={ended}
           checks={checks}

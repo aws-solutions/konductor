@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { AA_TEXT, contrastRatio } from '../src/theme/contrast.ts';
-import { colorsOf, type ThemeMode } from '../src/theme/tokens.ts';
+import { AA_GRAPHIC, AA_TEXT, contrastRatio } from '../src/theme/contrast.ts';
+import { colorsOf, RADIUS, type ThemeMode } from '../src/theme/tokens.ts';
 import { COLOUR_LITERAL, HEX_COLOUR, readStyleSheet } from './css-variables.ts';
 
 const sheet = readStyleSheet(
@@ -30,6 +30,18 @@ describe.each(MODES)('stage-panel.css colours in %s', (mode, v) => {
     }
   });
 
+  it('draws its own surface and an edge visible on the page', () => {
+    expect(sheet.block(LIGHT_BLOCK)).toContain(
+      'background: var(--wf-stage-panel-bg)',
+    );
+    expect(sheet.block(LIGHT_BLOCK)).toContain(
+      'border: 1px solid var(--wf-stage-panel-edge)',
+    );
+    expect(
+      contrastRatio(v['--wf-stage-panel-edge']!, colorsOf(mode).bg),
+    ).toBeGreaterThanOrEqual(AA_GRAPHIC);
+  });
+
   it('uses the colours of the theme module, and names every one it uses', () => {
     const c = colorsOf(mode);
 
@@ -37,11 +49,18 @@ describe.each(MODES)('stage-panel.css colours in %s', (mode, v) => {
       '--wf-stage-panel-bg': c.surface,
       '--wf-stage-panel-text': c.text,
       '--wf-stage-panel-text-muted': c.textMuted,
+      '--wf-stage-panel-edge': c.control,
     });
   });
 });
 
 describe('stage-panel.css', () => {
+  it('uses the small radius of the theme module for its shell', () => {
+    expect(sheet.block('.wf-stage-panel')).toContain(
+      `border-radius: ${RADIUS.small}`,
+    );
+  });
+
   it('declares its colours as 6-digit hex in the two variable blocks only', () => {
     for (const selector of [LIGHT_BLOCK, DARK_BLOCK]) {
       for (const [name, value] of Object.entries(
