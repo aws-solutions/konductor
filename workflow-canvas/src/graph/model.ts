@@ -1,5 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 
+/** Where one stage of a run is, as its card draws it. */
+export interface StageRunCard {
+  readonly state: 'pending' | 'running' | 'passed' | 'blocked';
+  /** The word for that state, as the run view says it. */
+  readonly word: string;
+  /**
+   * How much of the bar is filled, from 0 to 1. It is left out while the
+   * stage is at work: the run reports no share of a stage that is done.
+   */
+  readonly done?: number;
+  /** The last console lines of the stage, oldest first. */
+  readonly lines: readonly string[];
+  /** True when earlier lines of the stage are not held. */
+  readonly dropped?: boolean;
+  /** Why there is no line, for a stage whose `lines` are empty. */
+  readonly emptyNote?: string;
+}
+
 /** One stage to draw. */
 export interface StageSpec {
   /**
@@ -16,6 +34,8 @@ export interface StageSpec {
   outputs?: Readonly<Record<string, string>>;
   /** Check findings placed on this stage card. */
   problems?: readonly string[];
+  /** Where the stage is in the run being drawn, in Run mode. */
+  run?: StageRunCard;
 }
 
 /** The part of a workflow that can be drawn. The API view satisfies it. */
@@ -25,6 +45,8 @@ export interface WorkflowSpec {
   /** The number of declared workflow parameters. */
   paramCount?: number;
   checkCount?: number;
+  /** Nothing in the drawing can be edited, as in Run mode. */
+  readOnly?: boolean;
   stages: readonly StageSpec[];
 }
 
@@ -43,7 +65,13 @@ interface Placed {
 /** The start of the workflow: what it is meant to achieve. */
 export type IntentGraphNode = Placed & {
   type: 'intent';
-  data: { outcome: string; paramCount: number; checkCount: number };
+  data: {
+    outcome: string;
+    paramCount: number;
+    checkCount: number;
+    /** The counts are shown as text, with no control to edit them. */
+    readOnly?: true;
+  };
 };
 
 /** One unit of work, done by one agent on one harness. */
@@ -64,6 +92,8 @@ export type StageGraphNode = Placed & {
     endsRun?: true;
     /** What that stop mark shows; left out while the run may still reach it. */
     stopState?: StopMarkState;
+    /** Where the stage is in the run being drawn; left out in Design. */
+    run?: StageRunCard;
   };
 };
 

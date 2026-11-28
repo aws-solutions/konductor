@@ -70,6 +70,36 @@ describe.each(MODES)('canvas.css colours in %s', (mode, v) => {
     );
   });
 
+  it('keeps each run state word readable on a stage card', () => {
+    for (const name of [
+      '--wf-run-pending',
+      '--wf-run-working',
+      '--wf-run-passed',
+      '--wf-run-blocked',
+    ]) {
+      expect(ratio(name, '--wf-node-bg'), name).toBeGreaterThanOrEqual(AA_TEXT);
+    }
+  });
+
+  it('keeps the filled part of a run bar visible against its track', () => {
+    for (const name of [
+      '--wf-run-pending',
+      '--wf-run-working',
+      '--wf-run-passed',
+      '--wf-run-blocked',
+    ]) {
+      expect(ratio(name, '--wf-run-track'), name).toBeGreaterThanOrEqual(
+        AA_GRAPHIC,
+      );
+    }
+  });
+
+  it('keeps the console lines on a stage card readable', () => {
+    expect(
+      ratio('--wf-run-line-text', '--wf-run-line-bg'),
+    ).toBeGreaterThanOrEqual(AA_TEXT);
+  });
+
   it('keeps the card outline visible on the canvas and on the node', () => {
     expect(ratio('--wf-node-border', '--wf-canvas-bg')).toBeGreaterThanOrEqual(
       AA_GRAPHIC,
@@ -98,6 +128,13 @@ describe.each(MODES)('canvas.css colours in %s', (mode, v) => {
       '--wf-controls-bg-hover': c.infoBg,
       '--wf-canvas-dots': k.dots,
       '--wf-edge': k.edge,
+      '--wf-run-pending': c.textMuted,
+      '--wf-run-working': c.link,
+      '--wf-run-passed': c.success,
+      '--wf-run-blocked': c.error,
+      '--wf-run-track': c.border,
+      '--wf-run-line-bg': c.surfaceAlt,
+      '--wf-run-line-text': c.textMuted,
     };
 
     expect(v).toEqual(expected);

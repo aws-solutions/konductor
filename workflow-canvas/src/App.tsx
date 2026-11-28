@@ -288,6 +288,8 @@ export function App({
             content: (
               <RunView
                 controller={nextRunner}
+                workflow={editor.state.saved.view}
+                harness={loaded.harness}
                 reasonSentence={reasonSentence}
                 unsaved={unsaved}
                 {...(workflowName === undefined ? {} : { workflowName })}

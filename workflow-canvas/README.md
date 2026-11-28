@@ -15,8 +15,10 @@ a stage, rename it, edit its prompt, add a stage, delete one and save the file.
 A save changes only the values it edits and keeps every other key of the file. It shows a
 loading message, an error message or an empty message when there is nothing to
 draw. The Run view starts a run and follows it: a Goal box and a Run button,
-then how far the run has got, its stages with the detail and console of the
-one picked, and the past runs of the workflow. A blocked
+then how far the run has got, the same drawing as Design with the state, a bar
+and the last console lines of each stage on its card, the detail and console of
+the stage picked in it, and the past runs of the workflow. Nothing in that
+drawing can be edited. A blocked
 stage shows its reason, and a Run of a workflow that is not trusted opens a
 dialog with the command that trusts it. The Library view lists shipped
 workflows, opens ready entries read-only and copies one into the workflow
@@ -680,12 +682,24 @@ The code follows the split of the Run view:
 
 The view has a **Goal** box, one box for every other param the workflow
 declares, and a **Run** button. It then shows the declared checks and the run as
-it is followed: how far it has got, its stages with the detail and console of
-the one picked, and the past runs of the workflow. It draws no graph; the
-drawing is the Design view's. The goal and other inputs start with their
-declared defaults. Run stays off until the goal and every required input have
+it is followed: how far it has got, the drawing of the saved workflow with the
+state of each stage on its card, the detail and console of the stage picked in
+it, and the past runs of the workflow. The goal and other inputs start with
+their declared defaults. Run stays off until the goal and every required input have
 values that fit the contract.
 
+- The drawing is the Design drawing of the **saved** file, which is the file a
+  run uses, built by `runDrawingSpec` and drawn by `RunDrawing` through the
+  same `WorkflowCanvas`. It has no components tray, no dragging and no link
+  handle, and the intent shows its `params` and `checks` counts as text rather
+  than as controls that open an editor. While a run is followed, each stage
+  card gains its state (Queued, Running, Passed, Blocked, and Not run or Not
+  finished once the run has ended), a bar, and the last `CARD_CONSOLE_LINES`
+  of its console. The run reports a stage's state and nothing finer, so the
+  bar of a stage at work carries no figure: it slides a band across its track,
+  and stands still under `prefers-reduced-motion`. Picking a card opens that
+  stage's detail beside the drawing. Before a run the cards carry no run
+  state.
 - **Run** calls `POST /api/run` with the goal and the other input values, then
   follows the run through `GET /api/runs/{id}/events`, a long poll the server
   may hold open for `LONG_POLL_WAIT_S` seconds. Run is off from the click until

@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 export { INTENT_ID, buildGraph, stageNodeId } from './build-graph';
-export { NODE_HEIGHT, NODE_WIDTH } from './layout';
+export {
+  NODE_HEIGHT,
+  NODE_WIDTH,
+  RUN_BLOCK_HEIGHT,
+  stageCardHeight,
+} from './layout';
 export { DATA_IN, DATA_OUT, SEQUENCE_IN, SEQUENCE_OUT } from './model';
 export { withStopMarks } from './stop-marks';
 export type {
@@ -9,6 +14,7 @@ export type {
   GraphNode,
   IntentGraphNode,
   StageGraphNode,
+  StageRunCard,
   StageSpec,
   StopMarkState,
   WorkflowSpec,
