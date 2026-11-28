@@ -6,8 +6,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
+const { mkScratch } = require('./scratch.js');
 const { spawnSync } = require('node:child_process');
 const meta = require('../lib/plant/meta.js');
 
@@ -49,7 +49,7 @@ test('ALL_MOTION_TOOLS is every kind\'s motion tools, and no kind calls one of t
 });
 
 test('a metadata file with an unknown major is refused', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plant-meta-'));
+  const dir = mkScratch('plant-meta-');
   try {
     const file = path.join(dir, 'meta.json');
     fs.writeFileSync(file, JSON.stringify({ version: 'plant-meta/2', tools: [], rules: {} }));

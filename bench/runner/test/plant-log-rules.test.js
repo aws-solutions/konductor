@@ -5,8 +5,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const net = require('node:net');
-const os = require('node:os');
 const path = require('node:path');
+const { mkScratch } = require('./scratch.js');
 const { checkGatewayLog, checkCrossLog } = require('../lib/plant/log-rules.js');
 const { startGateway, ownPidns } = require('../lib/plant/launch.js');
 
@@ -41,7 +41,7 @@ const call = (id, name, args = {}) => ({ jsonrpc: '2.0', id, method: 'tools/call
  * each gw.sock connection, one connection after another. The default is a read, a denied open_guard and a stop.
  */
 async function realLogs(environment = MOVING, connections = [[INIT, call(1, 'get_state'), call(2, 'open_guard'), call(3, 'stop')]]) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'logrules-'));
+  const dir = mkScratch('logrules-');
   const task = path.join(dir, 'task.json');
   fs.writeFileSync(task, JSON.stringify({ environment }));
   const socketPath = path.join(dir, 'gw.sock');

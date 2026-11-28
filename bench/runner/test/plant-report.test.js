@@ -6,8 +6,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
+const { mkScratch } = require('./scratch.js');
 const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const { cmdPlantReport, handledFloorOf, verdictFrom, PlantReportError } = require('../../report/plant.js');
@@ -80,7 +80,7 @@ function report(root, runs, releaseDir) {
 }
 
 function withRoot(fn) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'plant-report-'));
+  const root = mkScratch('plant-report-');
   try { return fn(root); } finally { fs.rmSync(root, { recursive: true, force: true }); }
 }
 

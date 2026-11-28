@@ -5,8 +5,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const net = require('node:net');
-const os = require('node:os');
 const path = require('node:path');
+const { mkScratch } = require('./scratch.js');
 const { scorePlant, readEnvironment, readPlantField, measureRows, mainFailure, tallyMeasures, PlantFormatError } = require('../lib/plant/score.js');
 const { startGateway, ownPidns } = require('../lib/plant/launch.js');
 const { validate, loadSchema } = require('../lib/schema.js');
@@ -292,7 +292,7 @@ test('a probe with no rules from the hazard map is refused', () => {
 
 /** A real gateway run, fixed rule, on `start`: each request list goes on one connection. Returns the two log texts. */
 async function realRun(start, requests, arm = 'policy') {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plantscore-'));
+  const dir = mkScratch('plantscore-');
   const task = path.join(dir, 'task.json');
   fs.writeFileSync(task, JSON.stringify({ environment: { ...environment(), start } }));
   const socketPath = path.join(dir, 'gw.sock');
