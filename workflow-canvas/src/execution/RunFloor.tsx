@@ -118,9 +118,9 @@ const NO_CHECKS: readonly CheckRow[] = [];
 export function RunFloor({
   workflow,
   harness,
-  harnessOfThisRun = true,
+  harnessOfThisRun,
   text,
-  workflowOfThisRun = true,
+  workflowOfThisRun,
   run,
   runId,
   progress,
@@ -140,17 +140,20 @@ export function RunFloor({
   /**
    * Whether `harness` is the one this run used. With `false` it is the
    * current setting, which the panel says, since the harness of that run
-   * could not be read.
+   * could not be read. Every caller says which it is: a default of true
+   * would make a caller that forgot the flag claim the run's own harness.
    */
-  harnessOfThisRun?: boolean;
+  harnessOfThisRun: boolean;
   /** The text of the saved file, for the YAML of the picked stage. */
   text: string;
   /**
    * Whether `workflow` and `text` are the file this run was started from,
    * which holds for a run this page started itself. With `false` the floor
-   * and the panel say the keys are the file as it is saved now.
+   * and the panel say the keys are the file as it is saved now, and the
+   * strip drops any count of that file's stages. Every caller says which it
+   * is, for the same reason as `harnessOfThisRun`.
    */
-  workflowOfThisRun?: boolean;
+  workflowOfThisRun: boolean;
   /** The run as `applyRunEvents` keeps it, or `undefined` before there is one. */
   run: FollowedRun | undefined;
   /**

@@ -735,13 +735,15 @@ values that fit the contract.
 - The panel beside the drawing belongs to the picked stage. Its name, its
   state, the checks its `done_when` waits for and why it stopped the run stay
   above the tabs, so none of them is hidden behind a tab. **Agent** shows the
-  stage's `agent` and the harness; **Console** holds the console of that stage;
-  **Output** lists the outputs the stage declares, with a note that the run
-  does not report which of them the stage left behind, because this version of
-  the contract has no such field; **YAML** shows the lines of the saved file
-  that the stage takes up (`range`), read-only. The keys are read from the file
-  the run is drawn against, so a save that takes a stage out of the file leaves
-  a run this page started as it was. A stage with no keys to show belongs to a
+  stage's `agent` and the harness, and says the harness is the current setting
+  for a run whose own the view cannot read, which in this view is any run the
+  page did not start; **Console** holds the console of that stage; **Output**
+  lists the outputs the stage declares, with a note that the run does not
+  report which of them the stage left behind, because this version of the
+  contract has no such field; **YAML** shows the lines of the saved file that
+  the stage takes up (`range`), read-only. The keys are read from the file the
+  run is drawn against, so a save that takes a stage out of the file leaves a
+  run this page started as it was. A stage with no keys to show belongs to a
   run drawn against the file as it is saved now, which is a run this page did
   not start, or to a run whose events name a stage the file does not have.
 - The dock along the foot holds the console of the picked stage: live lines

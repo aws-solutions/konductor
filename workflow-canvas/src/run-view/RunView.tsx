@@ -225,6 +225,11 @@ export function RunView({
       <RunFloor
         workflow={workflow}
         harness={harness}
+        // This view is given the harness of the session it is in, and reads
+        // no run's own: for a run it did not start, that harness is the
+        // current setting and not the one the run used, which is the same
+        // thing the file it draws is.
+        harnessOfThisRun={workflowOfThisRun}
         text={text}
         workflowOfThisRun={workflowOfThisRun}
         run={controller.run}
