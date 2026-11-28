@@ -48,6 +48,7 @@ import {
   type StartNotice,
   type TrustRefused,
 } from './run-start';
+import { runStartedHere } from './run-source';
 import { runTiming } from './run-timing';
 import { useRunClock } from './use-run-clock';
 import {
@@ -89,6 +90,11 @@ export interface RunController {
   readonly checksFailure: string | undefined;
   /** Whether that text is the goal of the run being followed. */
   readonly ofThisRun: boolean;
+  /**
+   * Whether this page started the run it follows, so the file it kept at
+   * that moment is the one that run uses.
+   */
+  readonly startedHere: boolean;
   readonly canStart: boolean;
   /** Why a run cannot be started, for the button to say. */
   readonly disabledReason: string | undefined;
@@ -341,6 +347,7 @@ export function useRunController({
     checks: checkRows(declaredChecks, checks.states, stages),
     checksFailure: checks.failure,
     ofThisRun: goalIsOfThisRun(started, runFinished),
+    startedHere: runStartedHere(started),
     canStart: canStartRun(decision),
     disabledReason: startDisabledReason(decision),
     notice,

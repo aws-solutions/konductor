@@ -189,6 +189,29 @@ describe('StagePanel', () => {
     expect(screen.queryByRole('tab')).toBeNull();
   });
 
+  it('says when its keys are the file now and not the one the run used', () => {
+    render(
+      <StagePanel
+        stage={stageOf()}
+        workflow={HELLO_VIEW}
+        harness="kiro-cli"
+        text={HELLO_TEXT}
+        ofThisRun={false}
+        runFinished={false}
+        checks={[]}
+        reasonSentence={reasonSentence}
+      />,
+    );
+
+    expect(screen.getByText(/This run was started elsewhere/)).toBeTruthy();
+  });
+
+  it('claims nothing about the file when it is the one the run used', () => {
+    renderPanel();
+
+    expect(screen.queryByText(/started elsewhere/)).toBeNull();
+  });
+
   it('adds no live region of its own', () => {
     const { container } = renderPanel();
 

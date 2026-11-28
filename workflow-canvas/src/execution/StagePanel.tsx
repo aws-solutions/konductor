@@ -15,6 +15,12 @@ import './stage-panel.css';
 const NOT_IN_FILE =
   'The saved file no longer has this stage, so its keys are not shown.';
 
+// The run was started elsewhere: by another window, or before a reload. This
+// version of the API does not give a run its own workflow, so the keys below
+// are the file as it stands, which need not be the one that run used.
+const NOT_OF_THIS_RUN =
+  'These are the keys of the file as it is saved now. This run was started elsewhere, so the API cannot say which file it used.';
+
 // The contract gives a run's stages a state and nothing about their files, so
 // what a run left behind is not on the page. This says so where a person
 // would look for it.
@@ -111,6 +117,7 @@ export function StagePanel({
   workflow,
   harness,
   text,
+  ofThisRun = true,
   runFinished,
   checks,
   reasonSentence,
@@ -123,6 +130,8 @@ export function StagePanel({
   harness: string;
   /** The text of the saved file, for the stage's own lines. */
   text: string;
+  /** Whether that file is the one the run started from. */
+  ofThisRun?: boolean;
   /** Whether the run has ended. */
   runFinished: boolean;
   /** The checks this stage waits for, in the order of the file. */
@@ -139,6 +148,7 @@ export function StagePanel({
         checks={checks}
         reasonSentence={reasonSentence}
       />
+      {!ofThisRun && <p className="wf-stage-note">{NOT_OF_THIS_RUN}</p>}
       {keys === undefined ? (
         <p className="wf-stage-note">{NOT_IN_FILE}</p>
       ) : (
