@@ -110,15 +110,20 @@ export function RunFloor({
   checks = NO_CHECKS,
   reasonSentence,
 }: {
-  /** The saved workflow, which is the one a run uses. */
+  /**
+   * The workflow to draw this run against: the file kept for a run this page
+   * started, or the file as it is saved now, which `workflowOfThisRun` tells
+   * apart.
+   */
   workflow: WorkflowView;
   /** The harness that runs the stages. */
   harness: string;
   /** The text of the saved file, for the YAML of the picked stage. */
   text: string;
   /**
-   * Whether `workflow` and `text` are the file the run started from. With
-   * `false` the panel says its keys are the file as it is now.
+   * Whether `workflow` and `text` are the file this run was started from,
+   * which holds for a run this page started itself. With `false` the floor
+   * and the panel say the keys are the file as it is saved now.
    */
   workflowOfThisRun?: boolean;
   /** The run as `applyRunEvents` keeps it, or `undefined` before there is one. */

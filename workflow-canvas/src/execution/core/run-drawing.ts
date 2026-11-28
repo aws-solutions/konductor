@@ -68,10 +68,11 @@ function stageSpecOf(stage: WorkflowView['stages'][number]): StageSpec {
  * cards keep the room a run needs all the same, so the drawing never changes
  * size under a person who is watching.
  *
- * A run follows the stages of the file it was started from. A stage the run
- * does not name is drawn with no run state, which is what a file saved since
- * the run started leaves behind. The spec is read-only: nothing in the Run
- * drawing can be edited.
+ * `view` is the source the Run view draws: the file kept for a run this page
+ * started, or the file as it is saved now for a run it did not start. A stage
+ * the run does not name is drawn with no run state, which is what a file
+ * holding a stage that run never had leaves behind. The spec is read-only:
+ * nothing in the Run drawing can be edited.
  */
 export function runDrawingSpec(
   view: WorkflowView,

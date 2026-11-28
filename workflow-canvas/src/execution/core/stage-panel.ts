@@ -22,9 +22,12 @@ export interface StagePanelView {
 }
 
 /**
- * The keys of `stage` as the saved file has them, or `undefined` for a stage
- * the file does not have: a run follows the file it was started from, and a
- * save since then can have taken a stage out.
+ * The keys of `stage` as `view` has them, or `undefined` for a stage `view`
+ * does not have. `view` is the source the Run view draws: the file kept for a
+ * run this page started, which a later save cannot change, or the file as it
+ * is saved now for a run it joined or took up again, whose own file the API
+ * does not give. A stage is missing from the second when a save took it out,
+ * and from either when the run's events name a stage the file never had.
  *
  * The run reports no output of its own, so the outputs here are the ones the
  * file declares. Whether a run produced each of them is a server dependency

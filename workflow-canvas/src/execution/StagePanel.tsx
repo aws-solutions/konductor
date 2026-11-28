@@ -124,13 +124,16 @@ export function StagePanel({
 }: {
   /** The stage as `applyRunEvents` keeps it. */
   stage: FollowedStage;
-  /** The saved workflow, which the run used. */
+  /** The workflow this run is drawn against, which `ofThisRun` tells of. */
   workflow: WorkflowView;
   /** The harness that runs the stages. */
   harness: string;
   /** The text of the saved file, for the stage's own lines. */
   text: string;
-  /** Whether that file is the one the run started from. */
+  /**
+   * Whether that file is the one this run was started from. With `false` it
+   * is the file as it is saved now, which the panel says.
+   */
   ofThisRun?: boolean;
   /** Whether the run has ended. */
   runFinished: boolean;

@@ -128,7 +128,11 @@ export function RunView({
 }: {
   /** Where the run is, and the ways to act on it, as the page holds them. */
   controller: RunController;
-  /** The saved workflow, which the drawing and a run both use. */
+  /**
+   * The workflow the drawing and the run are read against: the file kept
+   * when this page asked for the run, or the file as it is saved now for a
+   * run it did not start.
+   */
   workflow: WorkflowView;
   /** The harness that runs the stages, shown on each card. */
   harness: string;
