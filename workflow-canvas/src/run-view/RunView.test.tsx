@@ -722,7 +722,13 @@ describe('RunView when the run ends without a last event', () => {
 
     await endWithoutEvent(events);
 
-    expect(screen.getByText('No live output is available.')).toBeTruthy();
+    // The console dock and the Console tab of the stage panel read the one
+    // run the page follows, so both say it.
+    expect(
+      within(screen.getByTestId('run-console-dock')).getByText(
+        'No live output is available.',
+      ),
+    ).toBeTruthy();
   });
 
   it('says what to do about the goal, not that a run is in progress', async () => {

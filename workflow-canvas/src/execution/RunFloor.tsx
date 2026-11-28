@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useMemo, useRef, useState } from 'react';
 import type { WorkflowView } from '../api/types';
+import { ConsoleDock } from './ConsoleDock';
 import { RunDrawing } from './RunDrawing';
 import { RunHistoryList } from './RunHistoryList';
 import { RunProgressStrip } from './RunProgressStrip';
@@ -57,31 +58,34 @@ function Stages({
     [workflow, run, runFinished],
   );
   return (
-    <div className="wf-floor-stages">
-      <RunDrawing
-        spec={spec}
-        harness={harness}
-        picked={shown?.name}
-        onPick={setPicked}
-      />
-      {run === undefined ? (
-        <p className="wf-floor-note">No run yet.</p>
-      ) : shown === undefined ? (
-        <p className="wf-floor-note">This run has no stages.</p>
-      ) : (
-        <StagePanel
-          key={shown.name}
-          stage={shown}
-          workflow={workflow}
+    <>
+      <div className="wf-floor-stages">
+        <RunDrawing
+          spec={spec}
           harness={harness}
-          text={text}
-          ofThisRun={workflowOfThisRun}
-          runFinished={runFinished}
-          checks={stageCheckRows(shown.name, checks)}
-          reasonSentence={reasonSentence}
+          picked={shown?.name}
+          onPick={setPicked}
         />
-      )}
-    </div>
+        {run === undefined ? (
+          <p className="wf-floor-note">No run yet.</p>
+        ) : shown === undefined ? (
+          <p className="wf-floor-note">This run has no stages.</p>
+        ) : (
+          <StagePanel
+            key={shown.name}
+            stage={shown}
+            workflow={workflow}
+            harness={harness}
+            text={text}
+            ofThisRun={workflowOfThisRun}
+            runFinished={runFinished}
+            checks={stageCheckRows(shown.name, checks)}
+            reasonSentence={reasonSentence}
+          />
+        )}
+      </div>
+      {shown && <ConsoleDock stage={shown} runFinished={runFinished} />}
+    </>
   );
 }
 

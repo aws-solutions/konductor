@@ -29,7 +29,9 @@ function isMarked(n: number, range: LineRange | undefined): boolean {
  * With `followEnd`, the box stays on its last line as lines arrive, until the
  * person scrolls up, and follows again once they scroll back to the bottom.
  * It jumps there with no animation, so it does not move against a reduced
- * motion setting.
+ * motion setting. `onFollowChange` tells the caller whether it is still
+ * following, so a control that jumps back can be offered, and a changed
+ * `jumpRequest` does that jump.
  */
 export function CodeLines({
   lines,
@@ -37,6 +39,8 @@ export function CodeLines({
   describedBy,
   marked,
   followEnd = false,
+  onFollowChange,
+  jumpRequest = 0,
 }: {
   lines: readonly CodeLine[];
   /** The name of the box for a screen reader. */
@@ -46,20 +50,36 @@ export function CodeLines({
   marked?: LineRange;
   /** Keep the box on its last line while the person has not scrolled up. */
   followEnd?: boolean;
+  /** Told whether the box is on its last line, each time that changes. */
+  onFollowChange?: (following: boolean) => void;
+  /** A changed value scrolls the box to its last line. */
+  jumpRequest?: number;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const following = useRef(true);
+  const asked = useRef(jumpRequest);
   useLayoutEffect(() => {
     const element = box.current;
-    if (followEnd && element && following.current) {
+    if (!element) return;
+    if (jumpRequest !== asked.current) {
+      asked.current = jumpRequest;
+      following.current = true;
+      onFollowChange?.(true);
+      element.scrollTop = endScrollTop(element);
+      return;
+    }
+    if (followEnd && following.current) {
       element.scrollTop = endScrollTop(element);
     }
-  }, [followEnd, lines]);
+  }, [followEnd, jumpRequest, lines, onFollowChange]);
   return (
     <div
       ref={box}
       onScroll={(event) => {
-        following.current = isAtEnd(event.currentTarget);
+        const atEnd = isAtEnd(event.currentTarget);
+        if (atEnd === following.current) return;
+        following.current = atEnd;
+        onFollowChange?.(atEnd);
       }}
       className="wf-code-scroll"
       role="region"
