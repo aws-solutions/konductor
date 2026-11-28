@@ -37,8 +37,7 @@ describe('runDurationLabel', () => {
   ])('says a run that passed in %i ms %s', (elapsedMs, text) => {
     expect(
       runDurationLabel({
-        passed: 1,
-        total: 1,
+        stages: { passed: 1, total: 1 },
         outcome: 'passed',
         elapsedMs,
       }),
@@ -47,14 +46,18 @@ describe('runDurationLabel', () => {
 
   it('says how long a run that ended with no last event took', () => {
     expect(
-      runDurationLabel({ passed: 1, total: 1, ended: true, elapsedMs: 5_000 }),
+      runDurationLabel({
+        stages: { passed: 1, total: 1 },
+        ended: true,
+        elapsedMs: 5_000,
+      }),
     ).toBe('Took 0:05');
   });
 
   it('says how long a run that still goes on has been running', () => {
-    expect(runDurationLabel({ passed: 0, total: 2, elapsedMs: 9_000 })).toBe(
-      'Running for 0:09',
-    );
+    expect(
+      runDurationLabel({ stages: { passed: 0, total: 2 }, elapsedMs: 9_000 }),
+    ).toBe('Running for 0:09');
   });
 
   it('has nothing to say before there is a run to time', () => {
@@ -98,8 +101,7 @@ describe('openedState', () => {
     goal_truncated: false,
   });
   const progress = (over: Partial<RunProgress> = {}): RunProgress => ({
-    passed: 1,
-    total: 2,
+    stages: { passed: 1, total: 2 },
     elapsedMs: 1000,
     ...over,
   });
