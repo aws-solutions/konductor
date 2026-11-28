@@ -28,6 +28,7 @@ import type { RunSummaryRow } from '../execution/core/run-history';
 import type { ReadEvents } from '../run-client/follow-run-events';
 import { runEventsPath } from '../run-client/follow-run-events';
 import type { CheckStates, ReadChecks } from '../execution/core/run-checks';
+import type { ReadRunHarness } from '../execution/core/runs-place';
 import type { RunParams } from '../run-view/run-params';
 import type { ListRuns } from '../run-view/use-run-history';
 
@@ -134,6 +135,12 @@ export interface NextPorts {
    * each thing the view draws.
    */
   readonly readChecks: ReadChecks;
+  /**
+   * The harness a run used, as `GET /api/runs/{id}` reports it. A past run
+   * is read for this one field, which the list of runs does not carry and
+   * the events of a run do not report.
+   */
+  readonly readRunHarness: ReadRunHarness;
   /** Checks a text and keeps the lines of each stage of its view. */
   readonly validate: (
     request: ValidateRequest,
@@ -341,6 +348,13 @@ function checkStatesOf(body: unknown): CheckStates {
   return Object.fromEntries(
     Object.entries(checks).map(([id, state]) => [id, textOrFail(state)]),
   );
+}
+
+// The `harness` of a run, which the contract has every run report.
+function harnessOf(body: unknown): string {
+  const run = isObject(body) ? body.run : undefined;
+  const harness = isObject(run) ? run.harness : undefined;
+  return textOrFail(harness);
 }
 
 /** The most stages a workflow may have, as the contract allows. */
@@ -601,6 +615,10 @@ export function createNextPorts(
     },
     readChecks: async (runId, signal) =>
       checkStatesOf(
+        await send(`/api/runs/${encodeURIComponent(runId)}`, {}, signal),
+      ),
+    readRunHarness: async (runId, signal) =>
+      harnessOf(
         await send(`/api/runs/${encodeURIComponent(runId)}`, {}, signal),
       ),
     validate: async (request, signal) =>

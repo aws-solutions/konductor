@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RunSummaryRow } from '../execution/core/run-history';
 
 /**
@@ -15,6 +15,16 @@ export interface RunHistoryState {
   readonly runs: readonly RunSummaryRow[];
   /** Why the last read failed; the runs then stay as they were. */
   readonly failure?: string;
+}
+
+/** The past runs, with the way to read them again. */
+export interface RunHistory extends RunHistoryState {
+  /**
+   * Reads the list again. The read in flight is dropped for it, as the next
+   * read always drops the one before it, and the same function is kept
+   * across renders, so an effect can ask for one read on the way into a view.
+   */
+  refresh(): void;
 }
 
 const EMPTY: RunHistoryState = { runs: [] };
@@ -34,11 +44,12 @@ interface Read extends RunHistoryState {
 }
 
 /**
- * Reads the past runs once, and again whenever `reread` changes, such as
- * when a run ends. A read in flight is aborted by the next one and by
- * unmounting, and no state is set after that. A failed read keeps the runs
- * that were read before it, through the same `list`; a new `list` is another
- * session, so its rows are empty until it answers.
+ * Reads the past runs once, again whenever `reread` changes, such as when a
+ * run ends, and again whenever `refresh` is called. A read in flight is
+ * aborted by the next one and by unmounting, and no state is set after that.
+ * A failed read keeps the runs that were read before it, through the same
+ * `list`; a new `list` is another session, so its rows are empty until it
+ * answers.
  */
 export function useRunHistory({
   list,
@@ -48,8 +59,10 @@ export function useRunHistory({
   readonly list: ListRuns | undefined;
   /** Any value that, when it changes, asks for a fresh read. */
   readonly reread?: unknown;
-}): RunHistoryState {
+}): RunHistory {
   const [read, setRead] = useState<Read>();
+  const [asked, setAsked] = useState(0);
+  const refresh = useCallback(() => setAsked((times) => times + 1), []);
   const latest = useRef(list);
 
   useEffect(() => {
@@ -73,10 +86,10 @@ export function useRunHistory({
         }));
       });
     return () => controller.abort();
-  }, [list, reread]);
+  }, [list, reread, asked]);
 
-  if (list === undefined || read?.list !== list) return EMPTY;
+  if (list === undefined || read?.list !== list) return { ...EMPTY, refresh };
   return read.failure === undefined
-    ? { runs: read.runs }
-    : { runs: read.runs, failure: read.failure };
+    ? { runs: read.runs, refresh }
+    : { runs: read.runs, failure: read.failure, refresh };
 }

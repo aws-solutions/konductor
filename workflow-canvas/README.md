@@ -703,22 +703,23 @@ values that fit the contract.
   for a run (`useRunSource`), because the file can be saved while the run goes
   on, and even while `POST /api/run` is still being answered, and a save must
   not relabel a run with keys it never used. A run this page did not start,
-  one it joined or took up again after a reload, has no such copy: this version of the API does not give a run its own workflow, so the
-  panel shows the file as it is now and says that the run was started
-  elsewhere. It has no components tray, no dragging and no data
-  handle, an output link cannot be picked or deleted on it, and the intent
-  shows its `params` and `checks` counts as text rather than as controls that
-  open an editor. While a run is followed, each stage card gains its state
-  (Queued, Running, Passed, Blocked, and Not run or Not finished once the run
-  has ended), a bar, and the last `CARD_CONSOLE_LINES` of its console; when an
-  earlier line is gone, the card says so beside the state rather than taking a
-  row from the newest line. The run reports a stage's state and nothing finer,
-  so the bar of a stage at work carries no figure: it slides a band across its
-  track, and under `prefers-reduced-motion` that band stops moving and stays a
-  band, because a full bar is how a finished stage reads. Picking a card opens
-  that stage's detail beside the drawing. Before a run a card says it has no
-  run yet, in the same room a run would take: the drawing never changes size
-  under a person watching it.
+  one it joined or took up again after a reload, has no such copy: this
+  version of the API does not give a run its own workflow, so the view shows
+  the file as it is now, says so above the drawing, and claims no state for a
+  stage that run's events never named. It has no components tray, no dragging
+  and no data handle, an output link cannot be picked or deleted on it, and
+  the intent shows its `params` and `checks` counts as text rather than as
+  controls that open an editor. While a run is followed, each stage card gains
+  its state (Queued, Running, Passed, Blocked, and Not run or Not finished
+  once the run has ended), a bar, and the last `CARD_CONSOLE_LINES` of its
+  console; when an earlier line is gone, the card says so beside the state
+  rather than taking a row from the newest line. The run reports a stage's
+  state and nothing finer, so the bar of a stage at work carries no figure: it
+  slides a band across its track, and under `prefers-reduced-motion` that band
+  stops moving and stays a band, because a full bar is how a finished stage
+  reads. Picking a card opens that stage's detail beside the drawing. Before a
+  run a card says it has no run yet, in the same room a run would take: the
+  drawing never changes size under a person watching it.
 - The strip above the drawing counts the stages: how many of them passed, then
   the one at work and the one that stopped the run, each only when the run has
   one. The contract allows at most one of either, so each of those counts is

@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { StageRunCard, StageSpec, WorkflowSpec } from '../../graph';
 import type { WorkflowView } from '../../api/types';
-import type { FollowedRun, FollowedStage } from './run-follow';
+import {
+  stageReported,
+  type FollowedRun,
+  type FollowedStage,
+} from './run-follow';
 import { stageStateWord } from './stage-detail';
 
 /** How many of a stage's console lines its card in the drawing shows. */
@@ -71,19 +75,25 @@ function stageSpecOf(stage: WorkflowView['stages'][number]): StageSpec {
  * `view` is the source the Run view draws: the file kept for a run this page
  * started, or the file as it is saved now for a run it did not start. A stage
  * the run does not name is drawn with no run state, which is what a file
- * holding a stage that run never had leaves behind. The spec is read-only:
- * nothing in the Run drawing can be edited.
+ * holding a stage that run never had leaves behind. With `ofThisRun` false
+ * the file is not the one the run used, so only the stages the run's events
+ * named carry a state: for the rest the page cannot tell whether they ran, or
+ * were even in that run. The spec is read-only: nothing in the Run drawing
+ * can be edited.
  */
 export function runDrawingSpec(
   view: WorkflowView,
   run: FollowedRun | undefined,
-  { runFinished = false }: { readonly runFinished?: boolean } = {},
+  {
+    runFinished = false,
+    ofThisRun = true,
+  }: { readonly runFinished?: boolean; readonly ofThisRun?: boolean } = {},
 ): WorkflowSpec {
+  const drawn = run
+    ? run.stages.filter((stage) => ofThisRun || stageReported(run, stage.name))
+    : [];
   const cards = new Map(
-    (run?.stages ?? []).map((stage) => [
-      stage.name,
-      stageRunCard(stage, runFinished),
-    ]),
+    drawn.map((stage) => [stage.name, stageRunCard(stage, runFinished)]),
   );
   return {
     name: view.name,

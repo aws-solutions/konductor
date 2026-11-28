@@ -18,7 +18,7 @@ describe('useRunHistory', () => {
   it('lists nothing without a session', () => {
     const { result } = renderHook(() => useRunHistory({ list: undefined }));
 
-    expect(result.current).toEqual({ runs: [] });
+    expect(result.current.runs).toEqual([]);
   });
 
   it('reads the runs once', async () => {

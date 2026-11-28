@@ -762,6 +762,36 @@ describe('createNextPorts, the checks of a run', () => {
   });
 });
 
+describe('createNextPorts, the harness of a run', () => {
+  const signal = () => new AbortController().signal;
+
+  it('reads the harness the run used from the run itself', async () => {
+    const { fetchFn, calls } = serverOf({
+      body: { run: { run_id: RUN_ID, harness: 'claude-code', checks: {} } },
+    });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const harness = await ports.readRunHarness(RUN_ID, signal());
+
+    expect(calls[0]?.path).toBe(`/api/runs/${RUN_ID}`);
+    expect(headerOf(calls[0])).toBe(`Bearer ${TOKEN}`);
+    expect(harness).toBe('claude-code');
+  });
+
+  it.each([
+    ['no harness at all', { run: { run_id: RUN_ID } }],
+    ['a harness that is not a string', { run: { harness: 7 } }],
+    ['no run', { harness: 'kiro-cli' }],
+  ])('refuses a reply with %s', async (_what, body) => {
+    const { fetchFn } = serverOf({ body });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    await expect(ports.readRunHarness(RUN_ID, signal())).rejects.toThrow(
+      ApiError,
+    );
+  });
+});
+
 describe('createNextPorts, the events of a run', () => {
   it('asks for the events after the sequence it was given', async () => {
     const { calls, fetchFn } = serverOf({ body: { events: [], next: 0 } });

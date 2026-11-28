@@ -205,6 +205,20 @@ describe('runDrawingSpec', () => {
     expect(spec.stages[1]?.run).toBeUndefined();
   });
 
+  it('gives only the stages the run named a state, drawn against another file', () => {
+    const run = applyRunEvents(startFollowing(['draft', 'review']), [
+      { seq: 1, type: 'stage_state', stage: 'draft', status: 'passed' },
+    ]);
+
+    const spec = runDrawingSpec(VIEW, run, {
+      runFinished: true,
+      ofThisRun: false,
+    });
+
+    expect(spec.stages[0]?.run?.word).toBe('Passed');
+    expect(spec.stages[1]?.run).toBeUndefined();
+  });
+
   it('counts no params and no checks for a file that declares none', () => {
     const spec = runDrawingSpec(
       { ...VIEW, params: undefined, intent: { outcome: 'Ship it' } },

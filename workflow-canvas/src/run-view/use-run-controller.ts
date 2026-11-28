@@ -54,7 +54,7 @@ import { useRunClock } from './use-run-clock';
 import {
   useRunHistory,
   type ListRuns,
-  type RunHistoryState,
+  type RunHistory,
 } from './use-run-history';
 import { useRunChecks } from './use-run-checks';
 import { useRunStart } from './use-run-start';
@@ -109,8 +109,8 @@ export interface RunController {
   readonly follow: FollowRunState;
   /** The run as its events have it, once there is one. */
   readonly run: FollowedRun | undefined;
-  /** The past runs, and why they could not be read. */
-  readonly history: RunHistoryState;
+  /** The past runs, why they could not be read, and the way to read again. */
+  readonly history: RunHistory;
   /** How far the run has got, once there is a run. */
   readonly progress: RunProgress | undefined;
   /** Whether the run has ended, which the stages and the console say too. */
