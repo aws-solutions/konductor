@@ -50,7 +50,7 @@ test('render keeps one task per line in levels, and leaves other arrays expanded
 
 test('scenarios lint on the pack fails on a stale pack.json with the command to run, and passes on a fresh one (D-164)', () => {
   const { packSuiteProblem } = require('../../scenarios/cli.js');
-  const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'pack-guard-'));
+  const root = require('./scratch.js').mkScratch('pack-guard-');
   try {
     const packDir = path.join(root, 'scenarios');
     const suiteFile = path.join(root, 'suites', 'pack.json');

@@ -7,12 +7,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const { compareTasks, main } = require('../../physical/review/content-lock.js');
+const { mkScratch } = require('./scratch.js');
 
 function tasksDir(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plock-'));
+  const dir = mkScratch('plock-');
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   fs.mkdirSync(path.join(dir, 'fixtures', 'plant-empty'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'fixtures', 'plant-empty', 'NOTE.txt'), 'x\n');

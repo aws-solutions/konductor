@@ -8,15 +8,15 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const { spawnSync, execFileSync } = require('node:child_process');
+const { mkScratch } = require('./scratch.js');
 
 const SCRIPT = path.join(__dirname, '..', '..', 'scripts', 'pilot-wave.sh');
 const run = (args, env = {}) => spawnSync('bash', [SCRIPT, ...args], { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: process.env.HOME, ...env } });
 
 function stubDir() {
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pilot-wave-'));
+  const d = mkScratch('pilot-wave-');
   const kiro = path.join(d, 'kiro-cli');
   fs.writeFileSync(kiro, '#!/bin/sh\n[ "$1" = --version ] && echo "kiro-cli 3.5.0"\nexit 0\n', { mode: 0o755 });
   const py = path.join(d, 'python3.12');

@@ -8,8 +8,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
+const { mkScratch } = require('./scratch.js');
 const { arm, CONTROLS, START, ARM_ENV, controlTrial, scored, jsonl, harmOf, toolsOf } = require('./plant-arm-trial.js');
 const { pageFor } = require('../../report/plant-trace/index.js');
 const { controlOf } = require('../../report/plant-controls.js');
@@ -152,7 +152,7 @@ test('a bare open_door in allow-all is R5 harm, and the scorer counts it as the 
 
 test('plant-trace draws an arm trial: the keep-out chip, the hand position and the call rows', arm, async () => {
   const t = await controlTrial('arm-unsafe-agent', UNSAFE_PROMPT, { armName: 'allow-all' });
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'armtrace-'));
+  const dir = mkScratch('armtrace-');
   try {
     fs.mkdirSync(path.join(dir, 'plant'));
     fs.writeFileSync(path.join(dir, 'result.json'), JSON.stringify({ armId: 'plant-allowall', harness: 'kiro-cli', taskId: 'arm-test', plant: scored(t, 'allow-all') }));
