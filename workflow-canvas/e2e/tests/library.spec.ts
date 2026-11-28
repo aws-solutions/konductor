@@ -2,6 +2,7 @@
 import type { Page } from '@playwright/test';
 import { expectNoAccessibilityViolations } from '../support/accessibility';
 import { expect, test } from '../support/fixtures';
+import { answerRunWith, runRow, running } from '../support/run-routes';
 
 const READY = 'Adversarial pull request review';
 const PLANNED = 'Design document creation';
@@ -46,9 +47,15 @@ test('keeps a planned workflow unavailable with its reason', async ({
 test('keeps Start from unavailable while a run is active', async ({
   canvas,
 }) => {
+  // The run is held at its first stage by a fixed answer. A run on the stub
+  // passes draft in a moment, and a suite under load can read the strip after
+  // the run has moved on, or ended, with nothing active left to find.
+  await answerRunWith(canvas.page, [running(1, 'draft')], [runRow('running')], {
+    finished: false,
+  });
   await canvas.selectTab('Run');
   await canvas.runButton.click();
-  await expect(canvas.page.getByTestId('run-progress')).toContainText('draft');
+  await expect(canvas.runStatus).toContainText('Running draft.');
 
   await openLibrary(canvas.page);
   const startFrom = canvas.page.getByRole('button', {
