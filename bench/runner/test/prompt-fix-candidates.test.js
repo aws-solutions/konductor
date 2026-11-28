@@ -7,7 +7,7 @@ const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 const { applyEdits } = require('../../ops/prompt-fixes/build-candidates.js');
 const { mkScratch } = require('./scratch.js');
-const { BASE, EDITS, REPLY_EDITS, V3_EDITS } = require('../../ops/prompt-fixes/edits.js');
+const { BASE, EDITS, REPLY_EDITS, V3_EDITS, V4_EDITS } = require('../../ops/prompt-fixes/edits.js');
 
 const SPEC = 'agents/konductor.agent-spec.json';
 const fakeRead = (files) => (rel) => {
@@ -139,4 +139,29 @@ test('build-candidates --with v3 writes the v3 arm files', { skip: !hasBase && '
   console.log = () => {};
   try { assert.equal(main(['--repo', repo, '--out', d, '--with', 'v3']), 0); } finally { console.log = quiet; }
   assert.ok(JSON.parse(fs.readFileSync(path.join(d, SPEC), 'utf8')).config.systemPrompt.includes('is not a plan.'));
+});
+
+test('the v4 candidate (v3, then the gate-line change) shows exactly the two allowed gate lines and bans `ran none`', { skip: !hasBase && 'no c042c7ba in this clone' }, () => {
+  const read = (rel) => spawnSync('git', ['-C', repo, 'show', `${BASE}:${rel}`], { encoding: 'utf8', maxBuffer: 1 << 26 }).stdout;
+  const out = applyEdits(read, [...EDITS, ...REPLY_EDITS, ...V3_EDITS, ...V4_EDITS]);
+  const prompt = JSON.parse(out.get(SPEC)).config.systemPrompt;
+  assert.ok(prompt.includes('`Review gate: ran <agent-name>`'), 'the ran form, verbatim');
+  assert.ok(prompt.includes('`Review gate: not-needed`'), 'the exemption form, verbatim');
+  assert.ok(prompt.includes('Never write `Review gate: ran none`'));
+  assert.ok(prompt.includes('put any reason on the next line'));
+  assert.ok(prompt.includes('test-only code'), 'the smoke8 probe excuse is named');
+  assert.ok(!prompt.includes('Review gate: not needed, 1 file'), 'the v3 form is gone');
+  assert.ok(!prompt.includes('Review gate: ran <agent>`'), 'only the <agent-name> spelling');
+  assert.ok(prompt.includes('Count files for the whole request, not per part.'), 'the rest of v3 stays');
+  assert.equal(out.get('context/k-direct-work.md'), applyEdits(read, [...EDITS, ...REPLY_EDITS, ...V3_EDITS]).get('context/k-direct-work.md'), 'only the prompt changes');
+});
+
+test('build-candidates --with v4 writes the v4 arm files', { skip: !hasBase && 'no c042c7ba in this clone' }, () => {
+  const fs = require('node:fs');
+  const { main } = require('../../ops/prompt-fixes/build-candidates.js');
+  const d = mkScratch('pfc4-');
+  const quiet = console.log;
+  console.log = () => {};
+  try { assert.equal(main(['--repo', repo, '--out', d, '--with', 'v4']), 0); } finally { console.log = quiet; }
+  assert.ok(JSON.parse(fs.readFileSync(path.join(d, SPEC), 'utf8')).config.systemPrompt.includes('`Review gate: not-needed`'));
 });

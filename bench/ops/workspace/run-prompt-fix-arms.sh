@@ -9,7 +9,7 @@
 #                                                      of CardDemo, prints the runs, the credit forecast of every step
 #                                                      against its cap, the judge cost and whether the read view can run
 #   bash run-prompt-fix-arms.sh smoke|A|B|C            a paid step in the background (log $S/<step>.log)
-#   bash run-prompt-fix-arms.sh smoke8|smoke12         the v3 smoke options (use with ADAPTIVE_WITH=v3, a new S and R): smoke8 is
+#   bash run-prompt-fix-arms.sh smoke8|smoke12         the v3 smoke options (use with ADAPTIVE_WITH=v3 or v4, a new S and R): smoke8 is
 #                                                      vanilla and the adaptive arm on the 4 smoke tasks, 8 runs, cap 100, run
 #                                                      limit 25, no coordinator (unchanged, already measured); smoke12 is all
 #                                                      three arms, cap 170. Each writes the gate that A, B and C check.
@@ -43,7 +43,7 @@
 # its own bench checkout RC_REPO [$KONDUCTOR_WS/worktrees/reply-check]), never $S/plan.json, R or the frozen arm.
 #
 # Steps (bench/ops/prompt-fixes/study.js STEPS): smoke 4 tasks x 3 arms x 1 rep, cap 90 credits, 25 a run; A rows 1-9
-# x 3 arms x 3 reps, cap 1900; B rows 10-14 x 3 arms x 3 reps, cap 1800 (owner, 2026-11-28; a plan.json caps entry wins); per-run limit 100 in A and B; C cx-carddemo-
+# x 3 arms x 3 reps, cap 2300; B rows 10-14 x 3 arms x 3 reps, cap 2200 (owner, 2026-11-28; a plan.json caps entry wins); per-run limit 100 in A and B; C cx-carddemo-
 # batchday x 3 arms, 3 reps when they fit 598 (the owner's cap, 2026-11-27, D-298; it was 520, then 474) else 2, soft per-run cap 270
 # (as run-cx.sh --soft: never kills a run; 270 is the 3600 s timeout at 4.5 credits a minute). Each run is its own
 # bench.js call. Before each one the credit ledger of the step must have no entry of unknown cost, spend plus the
@@ -58,7 +58,7 @@
 # rounded up); before each run's pass, judge spend plus that run's high estimate must stay within it.
 # The first paid start freezes the plan in $S/plan.json (bench sha, adaptive arm and tree hash, expect.json hash); later
 # steps check the bench worktree R is still at that sha and clean. Rerun a step to resume: finished runs are skipped.
-# ADAPTIVE_WITH=p1p2 builds the adaptive arm with P1 and P2 too (v3: P1, P2 and changes A to D): only for a new study (a new S and R), since a frozen
+# ADAPTIVE_WITH=p1p2 builds the adaptive arm with P1 and P2 too (v3: P1, P2 and changes A to D; v4: v3 plus the gate-line change): only for a new study (a new S and R), since a frozen
 # plan keeps its own arm.
 # Needs (defaults in brackets): S [/var/tmp/konductor-prompt-fix], R [$KONDUCTOR_WS/worktrees/prompt-fix, made from the
 # ops checkout on the first --plan], KBIN and KBIN_PIN [the pinned kiro-cli 3.7.0 and its sha256; a frozen plan keeps the

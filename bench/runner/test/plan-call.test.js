@@ -130,6 +130,24 @@ test('planCall: the gate check sees the run\'s reviewer agents; `ran none` fails
   assert.equal(q.reviewGateOk, true);
 });
 
+// The v4 arm's exemption form: the bare line, with the real change checked against the exemption.
+const GATE_V4 = 'Review gate: not-needed';
+
+test('reviewGateCheck: the v4 `not-needed` line passes only when the real change fits; text on the line fails', () => {
+  assert.deepEqual(reviewGateCheck(GATE_V4, { files: 1, lines: 12, branches: 0, merges: 0 }), { ok: true, why: [] });
+  assert.equal(planCall({ text: '**Review gate: not-needed.**', orch: null, expect: null, facts: { files: 1, lines: 3 } }).reviewGateOk, true, 'bold and a full stop are allowed');
+  const probe = reviewGateCheck(GATE_V4, { files: 4, lines: 146, branches: 0, merges: 0 });
+  assert.equal(probe.ok, false, 'the smoke8 probe change (4 files, 146 lines) needed a reviewer');
+  assert.deepEqual(probe.why, ['the run changed 4 files', 'the run changed 146 lines']);
+  const extra = reviewGateCheck('Review gate: not-needed, test-only code', { files: 1, lines: 3 });
+  assert.equal(extra.ok, false);
+  assert.match(extra.why[0], /not a known form/);
+  assert.equal(reviewGateCheck(RAN_NONE, { files: 4, lines: 146 }, []).ok, false, 'the probe line still fails');
+  const p = planCall({ text: `Plan: solo, because x\n${GATE_V4}`, orch: { makerSpawns: 0, reviewerSpawns: 0 }, expect: { plan: 'solo', review: 'exempt-or-one' }, facts: { files: 1, lines: 4 } });
+  assert.equal(p.reviewRight, true, 'the v4 line counts as an exemption');
+  assert.equal(p.reviewGateOk, true);
+});
+
 test('reviewerAgents: the targets of review spawns only', () => {
   const call = (id, name, task) => ({ type: 'sessionUpdate', data: { sessionId: 's1', update: { sessionUpdate: 'tool_call', toolCallId: id, title: `Sub-agent: ${name}`, rawInput: { name, prompt: `TASK: ${task}` } } } });
   const events = [call('a', 'k-developer', 'Fix FMT-7 in src/a.js'), call('c', 'k-developer', 'Review the diff for FMT-7')];

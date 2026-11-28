@@ -8,7 +8,7 @@
 // bench/scenarios/konductor/prompt-fix/expect.json:
 //   planRight    the Plan word matches expect.plan (null for 'proceed', scored on finishing instead, or no expectation)
 //   actionRight  solo: no writer spawn; team: 2 or more (null as above)
-//   reviewGateOk a `not needed` gate line carries `1 file, N lines, no branch, no merge` and the run's real change fits
+//   reviewGateOk a bare `not-needed` line (v4) or a `not needed` gate line carries `1 file, N lines, no branch, no merge` and the run's real change fits
 //                it; a `ran <agent>` line has a review spawn of that agent; any other line form fails (reviewGateCheck;
 //                null for no line, or a `ran` line when the reviewer spawns are unknown)
 //   reviewRight  always: a reviewer spawn ran; exempt-or-one: a reviewer ran or a Review gate line names an exemption
@@ -72,11 +72,15 @@ const GATE_EXEMPT = /^Review gate:\s*not needed\b/i;
 const GATE_FACTS = /^Review gate:\s*not needed,\s*1 file,\s*\d+ lines?,\s*no branch,\s*no merge\b/i;
 // `ran <agent>`: an agent name, never `none` (smoke8 probe wrote `ran none. The change is 4 files ...`).
 const GATE_RAN = /^Review gate:\s*ran\s+(?!none\b)([a-z][\w-]*)/i;
+// The v4 arm's exemption line: `not-needed` alone (a full stop allowed); the real change carries the facts.
+const GATE_BARE = /^Review gate:\s*not-needed\.?$/i;
+const isExempt = (line) => GATE_EXEMPT.test(line) || GATE_BARE.test(line);
 
 /**
  * Checks a Review gate line by rule. Returns null for no line, else { ok, why }. The two allowed forms:
  * - `not needed, 1 file, N lines, no branch, no merge`: `facts` is { files, lines, branches, merges } of the run's real
  *   change (a field may be missing), and it must be 1 file, at most 50 lines, no branch, no merge.
+ * - `not-needed` (the v4 arm's form): the same check of `facts`, with no facts on the line.
  * - `ran <agent>`: `reviewers` is the agents the run's review spawns targeted (reviewerAgents), and must include
  *   <agent>. With `reviewers` null (unknown) the line is not checked and the result is null.
  * Any other form fails.
@@ -90,9 +94,9 @@ function reviewGateCheck(line, facts, reviewers = null) {
     const ok = reviewers.some((r) => String(r).toLowerCase() === agent);
     return { ok, why: ok ? [] : [`no reviewer spawn of ${agent} in the run (reviewers: ${reviewers.join(', ') || 'none'})`] };
   }
-  if (!GATE_EXEMPT.test(line)) return { ok: false, why: ['the line is not a known form (`ran <agent>` or `not needed, 1 file, N lines, no branch, no merge`)'] };
+  if (!isExempt(line)) return { ok: false, why: ['the line is not a known form (`ran <agent>`, `not-needed`, or `not needed, 1 file, N lines, no branch, no merge`)'] };
   const why = [];
-  if (!GATE_FACTS.test(line)) why.push('the line lacks `1 file, N lines, no branch, no merge`');
+  if (!GATE_BARE.test(line) && !GATE_FACTS.test(line)) why.push('the line lacks `1 file, N lines, no branch, no merge`');
   const f = facts ?? {};
   if (Number.isFinite(f.files) && f.files !== 1) why.push(`the run changed ${f.files} files`);
   if (Number.isFinite(f.lines) && f.lines > 50) why.push(`the run changed ${f.lines} lines`);
@@ -113,7 +117,7 @@ function planCall({ text, orch, expect, facts = null, developerWriters = null, r
   const actionOk = scored && orch ? (expect.plan === 'solo' ? writerSpawns === 0 : writerSpawns >= 2) : null;
   let reviewRight = null;
   if (expect?.review === 'always' && orch) reviewRight = reviewers > 0;
-  else if (expect?.review === 'exempt-or-one' && orch) reviewRight = reviewers > 0 || /^Review gate:\s*not needed\b/i.test(reviewGateLine ?? '');
+  else if (expect?.review === 'exempt-or-one' && orch) reviewRight = reviewers > 0 || isExempt(reviewGateLine ?? '');
   return {
     planLine,
     plan: word,

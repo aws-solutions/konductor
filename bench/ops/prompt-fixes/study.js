@@ -42,10 +42,10 @@ const STEPS = {
   // to `smoke`, left out of the judge totals, and both write the gate that A, B and C check.
   smoke8: { tasks: SMOKE_TASKS, arms: ['vanilla', 'konductor-adaptive'], reps: 1, cap: 100, runLimit: 25, alt: true },
   smoke12: { tasks: SMOKE_TASKS, reps: 1, cap: 170, runLimit: 25, alt: true },
-  // A and B: the owner raised the caps to keep all three arms (2026-11-28, after smoke8 measured the costs); they were
+  // A and B: the owner raised the caps to keep all three arms (2026-11-28 ~22:10 UTC, for headroom after smoke8); they were
   // 800 and 700. A plan frozen before keeps its old caps until run-prompt-fix-arms.sh repin-plan records these.
-  A: { tasks: byRow(1, 9), reps: 3, cap: 1900, runLimit: 100 },
-  B: { tasks: byRow(10, 14), reps: 3, cap: 1800, runLimit: 100 },
+  A: { tasks: byRow(1, 9), reps: 3, cap: 2300, runLimit: 100 },
+  B: { tasks: byRow(10, 14), reps: 3, cap: 2200, runLimit: 100 },
   C: { tasks: [CX.id], reps: 3 * cxPerRep <= CX.cap ? 3 : 2, cap: CX.cap, runLimit: CX.softWorst, soft: true },
 };
 const STOP_SHARE = 0.6;

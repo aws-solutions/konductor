@@ -293,15 +293,15 @@ grun smoke8 --foreground
 { [ "$code" = 1 ] && grep -q 'has no expect.json hash (frozen before D-307); record it with: bash .* repin-plan' "$T/log"; } \
   && ok "a plan frozen with an empty expect.json hash stops the next start and names repin-plan" || bad "empty hash start (exit $code): $(tail -2 "$T/log")"
 grun repin-plan
-{ [ "$code" = 0 ] && grep -q "expectSha256: '' -> $EXP" "$T/log" && grep -q "caps.A: '800' -> 1900" "$T/log" && grep -q "caps.B: '700' -> 1800" "$T/log" \
+{ [ "$code" = 0 ] && grep -q "expectSha256: '' -> $EXP" "$T/log" && grep -q "caps.A: '800' -> 2300" "$T/log" && grep -q "caps.B: '700' -> 2200" "$T/log" \
   && grep -q 'dry run: nothing written' "$T/log" && [ "$(node -p "JSON.stringify(require('$S10/plan.json'))")" = "$plan0" ]; } \
   && ok "repin-plan without --yes shows the hash and the A and B caps and writes nothing" || bad "repin-plan dry run (exit $code): $(tail -4 "$T/log")"
 grun repin-plan --yes
 same=$(node -e '
   const [f, o, h] = process.argv.slice(1); const p = require(f); const q = JSON.parse(o);
   const { expectSha256, caps, repins, ...rest } = p; const { expectSha256: was, ...before } = q;
-  const want = [["expectSha256", "", h], ["caps.A", 800, 1900], ["caps.B", 700, 1800]];
-  const ok = JSON.stringify(rest) === JSON.stringify(before) && expectSha256 === h && JSON.stringify(caps) === JSON.stringify({ A: 1900, B: 1800 })
+  const want = [["expectSha256", "", h], ["caps.A", 800, 2300], ["caps.B", 700, 2200]];
+  const ok = JSON.stringify(rest) === JSON.stringify(before) && expectSha256 === h && JSON.stringify(caps) === JSON.stringify({ A: 2300, B: 2200 })
     && repins.length === 3 && want.every(([fd, fr, to], i) => repins[i].field === fd && repins[i].from === fr && repins[i].to === to && repins[i].approved === "owner approved 2026-11-28" && repins[i].at);
   console.log(ok ? "same" : JSON.stringify(p));' "$S10/plan.json" "$plan0" "$EXP")
 { [ "$code" = 0 ] && [ "$same" = same ]; } && ok "repin-plan --yes records the hash and the A and B caps under repins and changes no other field" || bad "repin-plan apply (exit $code, $same): $(tail -2 "$T/log")"

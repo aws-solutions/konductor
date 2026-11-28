@@ -231,6 +231,26 @@ const V3_EDITS = [
   },
 ];
 
+// The gate-line change of the v4 arm (owner, 2026-11-28; D-308), applied after V3_EDITS (build-candidates.js --with
+// v4). The smoke8 probe run changed 4 files and 146 lines, saw that the exemption did not apply, and still wrote
+// `Review gate: ran none. ... This is test-only code, and I checked it by running it.`: the v3 text gave no rule for a
+// failed exemption, so the run put its own reason in place of the reviewer. v4 names that case and allows two exact
+// lines only.
+const V4_EDITS = [
+  {
+    fix: 'E',
+    file: PROMPT,
+    before: 'Every final reply that follows a file change ends with one line: `Review gate: ran <agent>` or `Review gate: not needed, 1 file, <N> lines, no branch, no merge, checks passed`.',
+    after: 'When any part of the exemption fails, spawn the reviewer before your final reply. No other reason replaces it: not test-only code, not a check you ran yourself, not a small change. Every final reply that follows a file change has one gate line, in exactly one of these two forms: `Review gate: ran <agent-name>`, where <agent-name> is an agent you really spawned to review this change, or `Review gate: not-needed`, only when every part of the exemption holds. Never write `Review gate: ran none`, and never add text on the gate line; put any reason on the next line.',
+  },
+  {
+    fix: 'E',
+    file: PROMPT,
+    before: '- Is the `Review gate:` line there? If it says `not needed`, does it say `1 file` for the whole request and `no branch, no merge`? If not, spawn the reviewer.',
+    after: '- Is the gate line `Review gate: ran <agent-name>` for a reviewer I spawned, or `Review gate: not-needed` with the whole request at 1 file, at most 50 lines, no branch, no merge? If not, spawn the reviewer now.',
+  },
+];
+
 // The files an arm replaces or adds (cap variant ops); the docs are applied only to the test copy.
 const ARM_FILES = {
   replace: { 'context:k-direct-work': DW, 'context:k-core-rules': CORE, 'agent:konductor': 'agents/konductor.agent-spec.json' },
@@ -238,4 +258,4 @@ const ARM_FILES = {
   addTo: ['k-architect', 'k-browser', 'k-developer', 'k-media-analyzer', 'k-product-manager', 'k-quality-assurance', 'k-researcher', 'k-tpm'],
 };
 
-module.exports = { BASE, EDITS, REPLY_EDITS, V3_EDITS, ARM_FILES };
+module.exports = { BASE, EDITS, REPLY_EDITS, V3_EDITS, V4_EDITS, ARM_FILES };
