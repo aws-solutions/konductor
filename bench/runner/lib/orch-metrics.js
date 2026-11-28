@@ -16,7 +16,8 @@ const PHASES_FILE = path.join(PROFILES, 'phase-documents.json');
 const { readJson } = require('./util.js');
 
 // Bump when a field is added or a rule changes, so report/orch.js recomputes older stored records from the run directory.
-const ORCH_VERSION = 3;
+// 4: the verdict patterns read `**CRITICAL:** none.` as no finding and a bare PASS or FAIL line as a verdict (D-309).
+const ORCH_VERSION = 4;
 
 function compile(list, name, file) {
   if (!Array.isArray(list)) throw new Error(`${file}: "${name}" must be a list of patterns`);

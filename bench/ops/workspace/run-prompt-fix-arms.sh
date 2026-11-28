@@ -20,6 +20,9 @@
 #   bash run-prompt-fix-arms.sh rebook [--yes]         free: moves the bench pin to BENCH_REF when it carries the D-297
 #                                                      meter fix, and un-books runs the old v3 estimate stopped under
 #                                                      their limit (booked at measured spend, run again); --yes applies
+#   bash run-prompt-fix-arms.sh repin-plan [--yes]     free: records in a frozen plan the expect.json hash it left empty
+#                                                      (D-307) and the owner-approved A and B caps of the ops checkout's
+#                                                      study.js (D-310), each under repins; --yes applies
 #   bash run-prompt-fix-arms.sh reply-check --plan     free: builds and verifies the candidate arm (the frozen adaptive
 #                                                      arm's fixes 1 to 9 plus P1 and P2) and prints the reply check's
 #                                                      calls and caps
@@ -40,7 +43,7 @@
 # its own bench checkout RC_REPO [$KONDUCTOR_WS/worktrees/reply-check]), never $S/plan.json, R or the frozen arm.
 #
 # Steps (bench/ops/prompt-fixes/study.js STEPS): smoke 4 tasks x 3 arms x 1 rep, cap 90 credits, 25 a run; A rows 1-9
-# x 3 arms x 3 reps, cap 800; B rows 10-14 x 3 arms x 3 reps, cap 700; per-run limit 100 in A and B; C cx-carddemo-
+# x 3 arms x 3 reps, cap 1900; B rows 10-14 x 3 arms x 3 reps, cap 1800 (owner, 2026-11-28; a plan.json caps entry wins); per-run limit 100 in A and B; C cx-carddemo-
 # batchday x 3 arms, 3 reps when they fit 598 (the owner's cap, 2026-11-27, D-298; it was 520, then 474) else 2, soft per-run cap 270
 # (as run-cx.sh --soft: never kills a run; 270 is the 3600 s timeout at 4.5 credits a minute). Each run is its own
 # bench.js call. Before each one the credit ledger of the step must have no entry of unknown cost, spend plus the
@@ -61,7 +64,7 @@
 # ops checkout on the first --plan], KBIN and KBIN_PIN [the pinned kiro-cli 3.7.0 and its sha256; a frozen plan keeps the
 # pin it was frozen with, and a plan from before pins were frozen keeps 3.5.0], PY312 [mise Python 3.12], CACHE [$S/cache],
 # AWS_PROFILE_NAME [default] for the judge.
-# Test overrides: BENCH_JS, ADAPTIVE_ARM, CANDIDATE_ARM, REVIEW_KIRO_BIN, REVIEW_AUTH_DB, PANEL_MODULE, HOST_CHECK=0 (no host, login, credential or namespace check;
+# Test overrides: BENCH_JS, CAP_JS, ADAPTIVE_ARM, CANDIDATE_ARM, REVIEW_KIRO_BIN, REVIEW_AUTH_DB, PANEL_MODULE, HOST_CHECK=0 (no host, login, credential or namespace check;
 # the kiro-cli pin check always runs),
 # GIT_CHECK=0 (no worktree or pin check), NO_FETCH=1, WAIT_MAX, WAIT_STEP, HEAVY_LOCK, LITE_LOCK, OWN_LOCK.
 set -u
@@ -93,7 +96,7 @@ PLAN=$S/plan.json
 TASKS_C=$S/tasks-c
 SIGNOFF=$S/carddemo-key.signoff
 CX_KEY_REL=bench/complex/fixtures/cx-carddemo-batchday/.bench-answer-key.md
-STUDY=""; ARM_ADAPTIVE=""; ARM_HASH=""
+STUDY=""; CAPJS=""; ARM_ADAPTIVE=""; ARM_HASH=""
 CANDIDATE_ARM=${CANDIDATE_ARM:-}
 ADAPTIVE_WITH=${ADAPTIVE_WITH:-}
 RC_S=$S/reply-check
@@ -105,7 +108,7 @@ RC_SMOKE_PROMPTS=t1-bug-date-range,t12-mux-parallel-merge,t12-split-shared-file
 ARM_RC=""; RC_HASH=""; RCJS=""
 
 . "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
-usage() { echo "usage: bash $0 --plan | smoke|smoke8|smoke12|A|B|C|judge [--foreground] | sign-carddemo-key [--yes] | rebook [--yes] | reply-check [--plan|--repin [--yes]|--foreground]"; exit 64; }
+usage() { echo "usage: bash $0 --plan | smoke|smoke8|smoke12|A|B|C|judge [--foreground] | sign-carddemo-key [--yes] | rebook [--yes] | repin-plan [--yes] | reply-check [--plan|--repin [--yes]|--foreground]"; exit 64; }
 
 # under_home PATH: true when PATH (resolved through its nearest existing parent) is under HOME.
 under_home() {
@@ -266,15 +269,25 @@ plan_mode() {
   say "plan only: nothing was run or spent. Paid: bash $0 smoke"
 }
 
+EXPECT_REL=bench/scenarios/konductor/prompt-fix/expect.json
+# expect_sha: sets EXPECT_SHA to the sha256 of R's expect.json; stops when R has none. Call it after worktree: on
+# 2026-11-28 the smoke8 start hashed it before the worktree existed and froze an empty hash, which the next start would
+# read as a change (D-307).
+expect_sha() {
+  EXPECT_SHA=$(sha256sum "$R/$EXPECT_REL" 2>/dev/null | cut -d' ' -f1)
+  [ -n "$EXPECT_SHA" ] || stop "cannot hash $R/$EXPECT_REL"
+}
+
 # freeze: the first paid start writes $PLAN; later starts check the adaptive arm against it.
 freeze() {
   local sha expect
   STUDY=$R/bench/ops/prompt-fixes/study.js
-  expect=$(sha256sum "$R/bench/scenarios/konductor/prompt-fix/expect.json" | cut -d' ' -f1)
   if [ -s "$PLAN" ]; then
     sha=$(node -p "require('$PLAN').benchSha")
     worktree "$sha"
+    expect_sha; expect=$EXPECT_SHA
     ARM_ADAPTIVE=$(node -p "require('$PLAN').adaptiveArm"); ARM_HASH=$(node -p "require('$PLAN').adaptiveHash")
+    [ -n "$(node -p "require('$PLAN').expectSha256")" ] || stop "$PLAN has no expect.json hash (frozen before D-307); record it with: bash $0 repin-plan"
     [ "$(node -p "require('$PLAN').expectSha256")" = "$expect" ] || stop "expect.json changed since the plan was frozen"
     [ -d "${ARM_ADAPTIVE#konductor-adaptive=dir:}" ] || stop "the frozen adaptive arm tree is gone: ${ARM_ADAPTIVE#konductor-adaptive=dir:}"
     kiro_pin "$PLAN"
@@ -282,6 +295,7 @@ freeze() {
     return 0
   fi
   worktree ""
+  expect_sha; expect=$EXPECT_SHA
   adaptive_arm
   sha=$( [ "$GIT_CHECK" = 0 ] && echo test || git -C "$R" rev-parse HEAD )
   mkdir -p "$S"
@@ -296,14 +310,14 @@ run_cell() {
   local -a A=()
   U=$S/runs/$step/$task/$arm/r$rep
   [ -e "$U.done" ] && return 0
-  why=$(node "$STUDY" may-start "$S/runs/$step" "$step") || stop "$why"
+  why=$(node "$CAPJS" may-start "$S/runs/$step" "$step" "$(cap_of "$step")") || stop "$why"
   wait_quiet
   pin_ok
   [ "$HOST_CHECK" = 0 ] || "$KBIN" whoami >/dev/null 2>&1 || stop "Kiro login expired: run '$KBIN login', then this script again (it resumes)"
   [ "$GIT_CHECK" = 0 ] || [ "$(git -C "$R" rev-parse HEAD)" = "$(node -p "require('$PLAN').benchSha")" ] || stop "$R moved off the frozen bench pin during the step"
   read -r here unknown < <(node "$STUDY" spent "$S/runs/$step")
   limit=$(node -p "require('$STUDY').STEPS['$step'].runLimit")
-  left=$(node -p "require('$STUDY').STEPS['$step'].cap - $here")
+  left=$(node -p "$(cap_of "$step") - $here")
   case "$arm" in
     vanilla) A=(--arms vanilla) ;;
     konductor-adaptive) A=(--arms "$ARM_ADAPTIVE") ;;
@@ -322,7 +336,7 @@ run_cell() {
   if [ -f "$U/run-config.json" ]; then A+=(--resume)
   elif [ -e "$U" ]; then mkdir -p "$S/incomplete" && mv -- "$U" "$S/incomplete/$step-$task-$arm-r$rep.$(date +%s)"; fi
   mkdir -p "$(dirname "$U")"
-  say "$step $task $arm r$rep: start (step spent $here of $(node -p "require('$STUDY').STEPS['$step'].cap"), run limit $limit)"
+  say "$step $task $arm r$rep: start (step spent $here of $(cap_of "$step"), run limit $limit)"
   nice -n 10 node "${BENCH_JS:-$R/bench/runner/bench.js}" run "${A[@]}" >> "$U.log" 2>&1 || rc=$?
   say "$step $task $arm r$rep: exit $rc, step spent $(node "$STUDY" spent "$S/runs/$step" | cut -d' ' -f1)"
   case "$rc" in
@@ -342,6 +356,7 @@ paid_mode() {
     grep -qx PASS "$S/smoke.gate" 2>/dev/null || stop "the smoke gate has not passed ($(head -1 "$S/smoke.gate" 2>/dev/null || echo 'no smoke run yet')): run smoke first"
   fi
   freeze
+  set_cap_js
   if [ "$step" = C ]; then
     signed || stop "CardDemo's Pattern key ($CX_KEY_REL) is not signed off for its current bytes: read it with bash $0 sign-carddemo-key, then sign with --yes"
     tasks_c
@@ -354,7 +369,7 @@ paid_mode() {
     say "smoke gate: $g"
     [ "$g" = PASS ] || stop "the smoke gate failed; batches A, B and C will not start" ;;
   esac
-  say "step $step done: $(node "$STUDY" spent "$S/runs/$step" | cut -d' ' -f1) credits of $(node -p "require('$STUDY').STEPS['$step'].cap")"
+  say "step $step done: $(node "$STUDY" spent "$S/runs/$step" | cut -d' ' -f1) credits of $(cap_of "$step")"
 }
 
 # judge_cell U TASK PASS: one judge pass over one run dir (rubric: read view; quality: the pack, bundle view).
@@ -442,6 +457,68 @@ rebook_mode() {
     say "$st: booked $(node "$STUDY" spent "$S/runs/$st" | cut -d' ' -f1) of $(node -p "require('$STUDY').STEPS['$st'].cap") after the re-book"
   done
 }
+
+# repin_plan_mode YES: free. Records in a frozen plan what it lacks, each change under repins with the owner's approval:
+# - expectSha256, when the plan was frozen with an empty one (D-307). R must be clean and at the frozen bench pin, so
+#   its expect.json is the one the frozen runs used; with GIT_CHECK on it must equal the pin's committed blob.
+# - caps.A and caps.B, when they differ from the ops checkout's study.js (the owner raised them on 2026-11-28 to keep
+#   all three arms, D-310). The step then runs under plan.json's cap (cap_of), not the frozen pin's.
+# The bench pin, the arm, the tasks and every other cap stay. Without --yes it only says what it would do.
+repin_plan_mode() {
+  local yes=$1 sha old pinned="" st have want c
+  local -a changes=()
+  exec 9> "$OWN_LOCK"
+  flock -n 9 || stop "a prompt-fix step holds $OWN_LOCK: wait for it to end"
+  [ -s "$PLAN" ] || stop "no frozen plan in $PLAN: nothing to re-pin"
+  sha=$(node -p "require('$PLAN').benchSha")
+  worktree "$sha"
+  set_cap_js
+  old=$(node -p "require('$PLAN').expectSha256 || ''")
+  if [ -z "$old" ]; then
+    expect_sha
+    if [ "$GIT_CHECK" != 0 ]; then
+      pinned=$(git -C "$R" show "$sha:$EXPECT_REL" | sha256sum | cut -d' ' -f1)
+      [ "$pinned" = "$EXPECT_SHA" ] || stop "$R/$EXPECT_REL differs from the frozen pin ${sha:0:8}'s copy"
+    fi
+    changes+=("expectSha256" "" "$EXPECT_SHA" "D-307: freeze hashed expect.json before the worktree existed")
+  fi
+  for st in A B; do
+    have=$(cap_of "$st"); want=$(node -p "require('$CAPJS').STEPS['$st'].cap")
+    [ "$have" = "$want" ] || changes+=("caps.$st" "$have" "$want" "D-310: all three arms kept in A and B, caps raised after smoke8")
+  done
+  [ "${#changes[@]}" -gt 0 ] || { say "$PLAN already records expect.json and the A and B caps: nothing to re-pin"; return 0; }
+  for ((c = 0; c < ${#changes[@]}; c += 4)); do say "  ${changes[c]}: '${changes[c+1]}' -> ${changes[c+2]}"; done
+  if [ "$yes" != 1 ]; then
+    say "dry run: nothing written to $PLAN. The bench pin ${sha:0:8}, the arm, the tasks and the other caps stay. Apply: bash $0 repin-plan --yes"
+    return 0
+  fi
+  node -e '
+    const [f, ...ch] = process.argv.slice(1);
+    const p = JSON.parse(require("fs").readFileSync(f, "utf8"));
+    const at = new Date().toISOString();
+    p.repins = p.repins || [];
+    for (let i = 0; i < ch.length; i += 4) {
+      const [field, from, to, reason] = ch.slice(i, i + 4);
+      if (field === "expectSha256") p.expectSha256 = to;
+      else { p.caps = p.caps || {}; p.caps[field.slice(5)] = Number(to); }
+      p.repins.push({ field, from: field === "expectSha256" ? from : Number(from), to: field === "expectSha256" ? to : Number(to), at, approved: "owner approved 2026-11-28", reason });
+    }
+    require("fs").writeFileSync(f, JSON.stringify(p, null, 2) + "\n");' "$PLAN" "${changes[@]}"
+  say "plan.json re-pinned: $(( ${#changes[@]} / 4 )) change(s) under repins"
+}
+
+# set_cap_js: CAPJS is the study.js whose may-start takes a CAP (D-310): CAP_JS, else the ops checkout's, else R's. A plan
+# frozen at a pin from before D-310 has a study.js that would ignore the cap, so the cap check runs from the ops
+# checkout, as rebook's does.
+set_cap_js() {
+  CAPJS=${CAP_JS:-$OPS/bench/ops/prompt-fixes/study.js}
+  [ -f "$CAPJS" ] || CAPJS=$STUDY
+  grep -q 'may-start DIR STEP \[CAP\]' "$CAPJS" || stop "$CAPJS has no may-start CAP (D-310): update the ops checkout"
+}
+
+# cap_of STEP: the cap STEP runs under: plan.json caps[STEP] (an owner-approved raise repin-plan recorded), else the
+# step cap of R's study.js (the frozen pin's).
+cap_of() { node -p "((require('$PLAN').caps || {})['$1']) || require('$STUDY').STEPS['$1'].cap"; }
 
 # rc_arm: the reply check's candidate arm (fixes 1 to 9, then P1 and P2) from RC_REPO; sets ARM_RC and RC_HASH.
 rc_arm() {
@@ -597,7 +674,7 @@ main() {
     case "$a" in
       --plan) plan=1 ;;
       --repin) repin=1 ;;
-      smoke|smoke8|smoke12|A|B|C|judge|sign-carddemo-key|rebook|reply-check) [ -z "$mode" ] || usage; mode=$a ;;
+      smoke|smoke8|smoke12|A|B|C|judge|sign-carddemo-key|rebook|repin-plan|reply-check) [ -z "$mode" ] || usage; mode=$a ;;
       --foreground) fg=1 ;;
       --yes) yes=1 ;;
       *) usage ;;
@@ -618,6 +695,7 @@ main() {
     --plan) plan_mode; return ;;
     sign-carddemo-key) sign_mode "$yes"; return ;;
     rebook) rebook_mode "$yes"; return ;;
+    repin-plan) repin_plan_mode "$yes"; return ;;
     reply-check-plan) rc_plan_mode; return ;;
     reply-check-repin) rc_repin_mode "$yes"; return ;;
   esac

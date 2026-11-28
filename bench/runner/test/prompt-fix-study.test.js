@@ -23,7 +23,7 @@ test('cells: smoke is 4 tasks x 3 arms x 1 rep with the team task first; A is 81
 
 test('forecast: every step has runs, arms, a cap and a worst case; caps are the approved ones', () => {
   const { steps: f, judge } = forecast(path.join(tmp(), 'none'));
-  assert.deepEqual([f.smoke.cap, f.A.cap, f.B.cap, f.C.cap], [90, 800, 700, 598]);
+  assert.deepEqual([f.smoke.cap, f.A.cap, f.B.cap, f.C.cap], [90, 1900, 1800, 598], "A and B: owner, 2026-11-28 (all 3 arms)");
   assert.equal(f.B.runLimit, 100);
   assert.equal(f.A.worstCase, 81 * 100);
   assert.ok(f.smoke.total > 0 && f.smoke.arms.vanilla > 0);
@@ -60,10 +60,13 @@ test('mayStart: the 60% stop rule fires when the forecast of the cells left pass
   const d = tmp();
   ledger(path.join(d, 'a'), 490);
   const done = [{ taskId: 't1-bug-date-range', armId: 'vanilla', replicate: 1, credits: 50 }];
-  assert.match(mayStart(d, 'A', done), /stop rule/);
+  assert.match(mayStart(d, 'A', done, 800), /stop rule: 490 spent is 60% or more of the cap 800/, 'a cap given to mayStart wins over the step cap');
+  assert.equal(mayStart(d, 'A', done), null, '490 is under 60% of the step cap 1900');
+  ledger(path.join(d, 'b'), 650);
+  assert.match(mayStart(d, 'A', done), /stop rule: 1140 spent is 60% or more of the cap 1900/);
   const d2 = tmp();
   ledger(path.join(d2, 'a'), 470);
-  assert.equal(mayStart(d2, 'A', cells('A').slice(0, 80).map((c) => ({ taskId: c.task, armId: c.arm, replicate: c.rep, credits: 1 }))), null, 'one cell left at 1 credit fits');
+  assert.equal(mayStart(d2, 'A', cells('A').slice(0, 80).map((c) => ({ taskId: c.task, armId: c.arm, replicate: c.rep, credits: 1 })), 800), null, 'one cell left at 1 credit fits');
 });
 
 test('gate: PASS needs a parsed Plan line on every adaptive run and 2 writers on the team task', () => {

@@ -8,6 +8,6 @@
     "pass": ["pass", "passed", "approved", "ok", "lgtm"],
     "fail": ["fail", "failed", "blocked", "rejected", "needs_changes", "needs_rework", "needs_revision", "changes_requested", "not_approved"]
   },
-  "fail": ["\\b[1-9]\\d*\\s+(critical|important|major)\\b", "^\\W*(critical|important|major)\\W{0,4}(?!none|n/a|no )\\S"],
-  "pass": ["\\bno (critical|important|major)\\b", "\\b0 (critical|important|major)\\b", "\\b(critical|important|major):\\s*none\\b"]
+  "fail": ["\\b[1-9]\\d*\\s+(critical|important|major)\\b", "^\\W*(critical|important|major)\\b(?!\\W*(none|n/a|no\\b))\\W{0,4}\\S", "^[ \\t#>*_-]*(fail|failed)[ \\t*_]*(:.*)?$"],
+  "pass": ["\\bno (critical|important|major)\\b", "\\b0 (critical|important|major)\\b", "\\b(critical|important|major):\\s*none\\b", "^[ \\t#>*_-]*(pass|passed)[ \\t*_]*(:.*)?$"]
 }

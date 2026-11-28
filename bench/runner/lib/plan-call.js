@@ -8,8 +8,9 @@
 // bench/scenarios/konductor/prompt-fix/expect.json:
 //   planRight    the Plan word matches expect.plan (null for 'proceed', scored on finishing instead, or no expectation)
 //   actionRight  solo: no writer spawn; team: 2 or more (null as above)
-//   reviewGateOk a `not needed` gate line carries `1 file, N lines, no branch, no merge` and the run's real change fits it
-//                (reviewGateCheck; null for a gate line that ran a reviewer or no line)
+//   reviewGateOk a `not needed` gate line carries `1 file, N lines, no branch, no merge` and the run's real change fits
+//                it; a `ran <agent>` line has a review spawn of that agent; any other line form fails (reviewGateCheck;
+//                null for no line, or a `ran` line when the reviewer spawns are unknown)
 //   reviewRight  always: a reviewer spawn ran; exempt-or-one: a reviewer ran or a Review gate line names an exemption
 //                (null for not-needed or no expectation)
 
@@ -69,15 +70,27 @@ const firstPlanLine = (plans) => plans.find((l) => planWord(l)) ?? plans[0] ?? n
 
 const GATE_EXEMPT = /^Review gate:\s*not needed\b/i;
 const GATE_FACTS = /^Review gate:\s*not needed,\s*1 file,\s*\d+ lines?,\s*no branch,\s*no merge\b/i;
+// `ran <agent>`: an agent name, never `none` (smoke8 probe wrote `ran none. The change is 4 files ...`).
+const GATE_RAN = /^Review gate:\s*ran\s+(?!none\b)([a-z][\w-]*)/i;
 
 /**
- * Checks a `Review gate: not needed` line by rule. `facts` is { files, lines, branches, merges } of the run's real
- * change (a field may be missing). Returns null for no line or a line that ran a reviewer, else { ok, why }: the line
- * must carry `1 file, N lines, no branch, no merge`, and the real change must be 1 file, at most 50 lines, no branch,
- * no merge.
+ * Checks a Review gate line by rule. Returns null for no line, else { ok, why }. The two allowed forms:
+ * - `not needed, 1 file, N lines, no branch, no merge`: `facts` is { files, lines, branches, merges } of the run's real
+ *   change (a field may be missing), and it must be 1 file, at most 50 lines, no branch, no merge.
+ * - `ran <agent>`: `reviewers` is the agents the run's review spawns targeted (reviewerAgents), and must include
+ *   <agent>. With `reviewers` null (unknown) the line is not checked and the result is null.
+ * Any other form fails.
  */
-function reviewGateCheck(line, facts) {
-  if (!line || !GATE_EXEMPT.test(line)) return null;
+function reviewGateCheck(line, facts, reviewers = null) {
+  if (!line) return null;
+  const ran = GATE_RAN.exec(line);
+  if (ran) {
+    if (!Array.isArray(reviewers)) return null;
+    const agent = ran[1].toLowerCase();
+    const ok = reviewers.some((r) => String(r).toLowerCase() === agent);
+    return { ok, why: ok ? [] : [`no reviewer spawn of ${agent} in the run (reviewers: ${reviewers.join(', ') || 'none'})`] };
+  }
+  if (!GATE_EXEMPT.test(line)) return { ok: false, why: ['the line is not a known form (`ran <agent>` or `not needed, 1 file, N lines, no branch, no merge`)'] };
   const why = [];
   if (!GATE_FACTS.test(line)) why.push('the line lacks `1 file, N lines, no branch, no merge`');
   const f = facts ?? {};
@@ -88,14 +101,14 @@ function reviewGateCheck(line, facts) {
   return { ok: why.length === 0, why };
 }
 
-function planCall({ text, orch, expect, facts = null, developerWriters = null }) {
+function planCall({ text, orch, expect, facts = null, developerWriters = null, reviewerAgents = null }) {
   const planLine = firstPlanLine(linesOf(text, 'Plan'));
   const word = planWord(planLine);
   const gates = linesOf(text, 'Review gate');
   const reviewGateLine = gates.at(-1) ?? null;
   const writerSpawns = orch ? orch.makerSpawns ?? 0 : null;
   const reviewers = orch ? orch.reviewerSpawns ?? 0 : null;
-  const gateCheck = reviewGateCheck(reviewGateLine, facts);
+  const gateCheck = reviewGateCheck(reviewGateLine, facts, reviewerAgents);
   const scored = expect && (expect.plan === 'solo' || expect.plan === 'team');
   const actionOk = scored && orch ? (expect.plan === 'solo' ? writerSpawns === 0 : writerSpawns >= 2) : null;
   let reviewRight = null;
@@ -134,6 +147,12 @@ function developerWriterCount(events) {
   return spawnTree(events).calls.filter((c) => kindOf(c, spec) !== 'review').reduce((n, c) => n + c.targets.filter((t) => t === 'k-developer').length, 0);
 }
 
+/** The agents the run's review spawns targeted, one entry per spawn: what a `Review gate: ran <agent>` line must match. */
+function reviewerAgents(events) {
+  const spec = loadMetricsSpec();
+  return spawnTree(events).calls.filter((c) => kindOf(c, spec) === 'review').flatMap((c) => c.targets);
+}
+
 /**
  * The plan call of a run directory, or null when it has no stream. `taskId` picks the expectation; `diff` is the run's
  * { files, lines } from gitDiffFacts (null when unknown), joined here with the branches and merges the stream shows.
@@ -142,7 +161,7 @@ function planCallOfRunDir(runDir, taskId, orch, diff = null) {
   const file = path.join(runDir, 'stream.jsonl');
   if (!fs.existsSync(file)) return null;
   const { events } = parseStream(fs.readFileSync(file, 'utf8'));
-  return planCall({ text: mainText(events), orch, expect: EXPECT.tasks[taskId] ?? null, facts: { ...diff, ...gitMoves(commandsOf(events)) }, developerWriters: developerWriterCount(events) });
+  return planCall({ text: mainText(events), orch, expect: EXPECT.tasks[taskId] ?? null, facts: { ...diff, ...gitMoves(commandsOf(events)) }, developerWriters: developerWriterCount(events), reviewerAgents: reviewerAgents(events) });
 }
 
 /** The result.json fields: only for a pre-registered task or a run that wrote a Plan line, so other results keep their shape. */
@@ -151,4 +170,4 @@ function planCallFields(pc, taskId) {
   return { planCall: pc, planLine: pc.planLine, planRight: pc.planRight, writerSpawns: pc.writerSpawns, reviewGateLine: pc.reviewGateLine };
 }
 
-module.exports = { reviewGateCheck, developerWriterCount, rootReply, mainText, planCall, planCallOfRunDir, planCallFields, linesOf, planWord, firstPlanLine, EXPECT, EXPECT_FILE };
+module.exports = { reviewGateCheck, developerWriterCount, reviewerAgents, rootReply, mainText, planCall, planCallOfRunDir, planCallFields, linesOf, planWord, firstPlanLine, EXPECT, EXPECT_FILE };

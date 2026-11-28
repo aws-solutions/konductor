@@ -264,4 +264,62 @@ run "$S1" judge --foreground
   && [ "$(grep -c -- '^judge .*--criteria-pack quality' "$T/calls.log")" = 18 ] && grep -q -- '--judges gpt-5.6-luna,deepseek-3.2,qwen3-coder-next' "$T/calls.log" \
   && grep -q '^report ' "$T/calls.log"; } && ok "judge runs both passes on 18 runs, then the report" || bad "judge (exit $code, $(calls) calls): $(tail -3 "$T/log")"
 
+# expect.json hash (D-307) and plan caps (D-310): with the git check on and no bench worktree yet, the first start makes
+# R, then hashes its expect.json (smoke8 hashed it before R existed and froze ""). A plan frozen with "" stops the next
+# start. repin-plan lists the hash and the owner-approved A and B caps it would record (the stub pin's study.js has the
+# old 800 and 700), then --yes records them under repins and changes nothing else, and the start goes on.
+OPSR=$T/ops; RG=$T/rg; S10=$(mktemp -d /var/tmp/pfa-s10.XXXX); S11=$(mktemp -d /var/tmp/pfa-s11.XXXX)
+trap 'find "$T" "$S1" "$S2" "$S3" "$S4" "$S5" "$S6" "$S7" "$S8" "$S9" "$S10" "$S11" -mindepth 1 -delete; rmdir "$T" "$S1" "$S2" "$S3" "$S4" "$S5" "$S6" "$S7" "$S8" "$S9" "$S10" "$S11"' EXIT
+mkdir -p "$OPSR/bench/scenarios/konductor/prompt-fix" "$OPSR/bench/ops/prompt-fixes"
+echo '{"tasks":{}}' > "$OPSR/bench/scenarios/konductor/prompt-fix/expect.json"
+echo "exports.STEPS = { A: { cap: 800 }, B: { cap: 700 } };" > "$OPSR/bench/ops/prompt-fixes/study.js"
+git -C "$OPSR" init -q -b feat/bench-pilot-nk
+git -C "$OPSR" add -A
+git -C "$OPSR" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false commit -qm stub
+git -C "$OPSR" remote add origin "$OPSR"
+EXP=$(sha256sum "$OPSR/bench/scenarios/konductor/prompt-fix/expect.json" | cut -d' ' -f1)
+grun() {  # grun ARGS...: the script with the git check on, R=$RG made from $OPSR; sets code
+  code=0
+  KONDUCTOR_WS=$T/ws KONDUCTOR_OPS=$OPSR S=$S10 R=$RG KBIN=$T/kbin KBIN_PIN=$PIN CACHE=$S10/cache BENCH_JS=$T/bench.js ADAPTIVE_ARM=konductor-adaptive=dir:$T/tree \
+    CAP_JS=$REPO/bench/ops/prompt-fixes/study.js HOST_CHECK=0 GIT_CHECK=1 NO_FETCH=1 WAIT_MAX=0 HEAVY_LOCK=$T/heavy.lock LITE_LOCK=$T/lite.lock OWN_LOCK=$T/own.lock \
+    STUB_CALLS=$T/calls.log bash "$T/w/run.sh" "$@" > "$T/log" 2>&1 || code=$?
+}
+grun smoke8 --foreground
+{ [ -e "$RG/.git" ] && [ "$(node -p "require('$S10/plan.json').expectSha256")" = "$EXP" ] && ! grep -q 'sha256sum:' "$T/log"; } \
+  && ok "the first start makes the worktree, then freezes the real expect.json hash" || bad "expect hash order (plan $(node -p "require('$S10/plan.json').expectSha256" 2>/dev/null)): $(head -3 "$T/log")"
+node -e 'const f = process.argv[1]; const p = require(f); p.expectSha256 = ""; require("fs").writeFileSync(f, JSON.stringify(p, null, 2) + "\n");' "$S10/plan.json"
+plan0=$(node -p "JSON.stringify(require('$S10/plan.json'))")
+grun smoke8 --foreground
+{ [ "$code" = 1 ] && grep -q 'has no expect.json hash (frozen before D-307); record it with: bash .* repin-plan' "$T/log"; } \
+  && ok "a plan frozen with an empty expect.json hash stops the next start and names repin-plan" || bad "empty hash start (exit $code): $(tail -2 "$T/log")"
+grun repin-plan
+{ [ "$code" = 0 ] && grep -q "expectSha256: '' -> $EXP" "$T/log" && grep -q "caps.A: '800' -> 1900" "$T/log" && grep -q "caps.B: '700' -> 1800" "$T/log" \
+  && grep -q 'dry run: nothing written' "$T/log" && [ "$(node -p "JSON.stringify(require('$S10/plan.json'))")" = "$plan0" ]; } \
+  && ok "repin-plan without --yes shows the hash and the A and B caps and writes nothing" || bad "repin-plan dry run (exit $code): $(tail -4 "$T/log")"
+grun repin-plan --yes
+same=$(node -e '
+  const [f, o, h] = process.argv.slice(1); const p = require(f); const q = JSON.parse(o);
+  const { expectSha256, caps, repins, ...rest } = p; const { expectSha256: was, ...before } = q;
+  const want = [["expectSha256", "", h], ["caps.A", 800, 1900], ["caps.B", 700, 1800]];
+  const ok = JSON.stringify(rest) === JSON.stringify(before) && expectSha256 === h && JSON.stringify(caps) === JSON.stringify({ A: 1900, B: 1800 })
+    && repins.length === 3 && want.every(([fd, fr, to], i) => repins[i].field === fd && repins[i].from === fr && repins[i].to === to && repins[i].approved === "owner approved 2026-11-28" && repins[i].at);
+  console.log(ok ? "same" : JSON.stringify(p));' "$S10/plan.json" "$plan0" "$EXP")
+{ [ "$code" = 0 ] && [ "$same" = same ]; } && ok "repin-plan --yes records the hash and the A and B caps under repins and changes no other field" || bad "repin-plan apply (exit $code, $same): $(tail -2 "$T/log")"
+grun repin-plan --yes
+grep -q 'nothing to re-pin' "$T/log" && [ "$(node -p "require('$S10/plan.json').repins.length")" = 3 ] && ok "a second repin-plan records nothing" || bad "repin-plan twice: $(tail -2 "$T/log")"
+grun smoke8 --foreground
+grep -q 'frozen plan: bench' "$T/log" && ! grep -q 'expect.json' "$T/log" && ok "after repin-plan the start passes the expect.json check" || bad "start after repin-plan: $(head -3 "$T/log")"
+echo '{"tasks":{"x":1}}' > "$RG/bench/scenarios/konductor/prompt-fix/expect.json"
+node -e 'const f = process.argv[1]; const p = require(f); p.expectSha256 = ""; delete p.repins; delete p.caps; require("fs").writeFileSync(f, JSON.stringify(p, null, 2) + "\n");' "$S10/plan.json"
+grun repin-plan --yes
+{ [ "$code" = 1 ] && grep -q 'has local changes' "$T/log" && [ -z "$(node -p "require('$S10/plan.json').expectSha256")" ] && [ "$(node -p "require('$S10/plan.json').caps")" = undefined ]; } \
+  && ok "repin-plan refuses an expect.json that differs from the frozen pin and writes nothing" || bad "repin-plan changed file (exit $code): $(tail -2 "$T/log")"
+git -C "$OPSR" worktree remove --force "$RG"
+# A step runs under plan.json's cap: caps.smoke8 40 and 10 credits a run stop the third run (20 + 25 > 40).
+node -e 'const [s, d] = process.argv.slice(1); const p = require(s); p.caps = { smoke8: 40 }; require("fs").writeFileSync(d, JSON.stringify(p));' "$S1/plan.json" "$S11/plan.json"
+: > "$T/calls.log"
+STUB_CREDITS=10 run "$S11" smoke8 --foreground
+{ [ "$code" = 1 ] && grep -q 'STOP: cap: 20 spent of 40' "$T/log" && [ "$(calls)" = 2 ] && grep -q -- '--budget-credits 40 ' "$T/calls.log" && grep -q -- '--budget-credits 30 ' "$T/calls.log"; } \
+  && ok "a step runs under the plan.json cap: may-start and the bench budget both use it" || bad "plan cap (exit $code, $(calls) calls): $(tail -2 "$T/log")"
+
 [ "$fails" = 0 ] && echo "ALL PASS" || { echo "$fails FAILED"; exit 1; }

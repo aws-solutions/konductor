@@ -8,8 +8,8 @@
 //                                               the cap, the per-run limit, the worst case (runs x per-run limit), the runs
 //                                               the per-run check lets start, and the judge USD; the judge panel and cap
 //   node study.js spent DIR                     "<credits> <unknown>" from every credit-ledger.jsonl under DIR
-//   node study.js may-start DIR STEP            exit 0 when spend under DIR plus the step's per-run limit stays within
-//                                               the cap, and the 60% stop rule has not fired; else exit 1 and say why
+//   node study.js may-start DIR STEP [CAP]      exit 0 when spend under DIR plus the step's per-run limit stays within
+//                                               the cap (CAP, default the step's), and the 60% stop rule has not fired; else exit 1 and say why
 //   node study.js gate DIR                      the smoke gate over DIR: exit 0 PASS, 1 FAIL; prints the reasons
 //   node study.js rebook DIR ASIDE [--apply]   un-books estimate-fault stops under the step folder DIR (D-297; see rebook)
 //   node study.js usd-spent DIR                 USD the judge calls under DIR were charged
@@ -42,8 +42,10 @@ const STEPS = {
   // to `smoke`, left out of the judge totals, and both write the gate that A, B and C check.
   smoke8: { tasks: SMOKE_TASKS, arms: ['vanilla', 'konductor-adaptive'], reps: 1, cap: 100, runLimit: 25, alt: true },
   smoke12: { tasks: SMOKE_TASKS, reps: 1, cap: 170, runLimit: 25, alt: true },
-  A: { tasks: byRow(1, 9), reps: 3, cap: 800, runLimit: 100 },
-  B: { tasks: byRow(10, 14), reps: 3, cap: 700, runLimit: 100 },
+  // A and B: the owner raised the caps to keep all three arms (2026-11-28, after smoke8 measured the costs); they were
+  // 800 and 700. A plan frozen before keeps its old caps until run-prompt-fix-arms.sh repin-plan records these.
+  A: { tasks: byRow(1, 9), reps: 3, cap: 1900, runLimit: 100 },
+  B: { tasks: byRow(10, 14), reps: 3, cap: 1800, runLimit: 100 },
   C: { tasks: [CX.id], reps: 3 * cxPerRep <= CX.cap ? 3 : 2, cap: CX.cap, runLimit: CX.softWorst, soft: true },
 };
 const STOP_SHARE = 0.6;
@@ -146,10 +148,11 @@ function results(dir) {
 /**
  * Null when the next run of STEP may start, else the reason. The hard rule: spend plus one run's per-run limit must
  * stay within the cap (a run is killed at its limit and charged at least that). The stop rule: at 60% of the cap or
- * more, stop when spend plus the cells left at the mean cost so far of each arm would pass the cap.
+ * more, stop when spend plus the cells left at the mean cost so far of each arm would pass the cap. CAP (default the
+ * step cap) is the cap to check against: a frozen plan may carry its own (plan.json caps).
  */
-function mayStart(dir, step, done = results(dir)) {
-  const s = STEPS[step];
+function mayStart(dir, step, done = results(dir), cap = STEPS[step].cap) {
+  const s = { ...STEPS[step], cap };
   const { credits, unknown } = spent(dir);
   if (unknown) return `the credit ledger under ${dir} has ${unknown} entr(y/ies) of unknown cost; check them before a rerun`;
   if (credits + s.runLimit > s.cap) return `cap: ${credits} spent of ${s.cap}, and one more run may cost up to ${s.runLimit}`;
@@ -164,8 +167,8 @@ function mayStart(dir, step, done = results(dir)) {
 }
 
 /**
- * The smoke gate: every adaptive run wrote a Plan line naming solo or team, no `not needed` Review gate line fails the rule
- * check, and the adaptive team task spawned 2 or more k-developer writers (results from before developerWriters count
+ * The smoke gate: every adaptive run wrote a Plan line naming solo or team, no Review gate line fails the rule check
+ * (an unknown form, a `ran <agent>` with no review spawn of it, or a `not needed` the real change does not fit), and the adaptive team task spawned 2 or more k-developer writers (results from before developerWriters count
  * writerSpawns).
  */
 function gate(dir) {
@@ -250,9 +253,9 @@ function main([cmd, a, b, c]) {
   if (cmd === 'judge-may-start') { const why = judgeMayStart(a, b, Number(c)); if (why) { console.log(why); return 1; } return 0; }
   if (cmd === 'forecast') { console.log(JSON.stringify(forecast(a), null, 2)); return 0; }
   if (cmd === 'spent') { const s = spent(a); console.log(`${s.credits} ${s.unknown}`); return 0; }
-  if (cmd === 'may-start') { const why = mayStart(a, b); if (why) { console.log(why); return 1; } return 0; }
+  if (cmd === 'may-start') { const why = mayStart(a, b, undefined, c === undefined ? undefined : Number(c)); if (why) { console.log(why); return 1; } return 0; }
   if (cmd === 'gate') { const why = gate(a); console.log(why.length ? `FAIL: ${why.join('; ')}` : 'PASS'); return why.length ? 1 : 0; }
-  console.error('usage: study.js cells STEP | rebook DIR ASIDE [--apply] | forecast [RUNS] | spent DIR | usd-spent DIR | may-start DIR STEP | judge-may-start DIR TASK CAP_USD | gate DIR');
+  console.error('usage: study.js cells STEP | rebook DIR ASIDE [--apply] | forecast [RUNS] | spent DIR | usd-spent DIR | may-start DIR STEP [CAP] | judge-may-start DIR TASK CAP_USD | gate DIR');
   return 64;
 }
 

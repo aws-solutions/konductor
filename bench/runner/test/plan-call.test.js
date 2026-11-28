@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { mainText, planCall, EXPECT, reviewGateCheck, developerWriterCount } = require('../../report/plan-call.js');
+const { mainText, planCall, EXPECT, reviewGateCheck, developerWriterCount, reviewerAgents } = require('../../report/plan-call.js');
 const { parseStream } = require('../lib/stream.js');
 
 const chunk = (text, sub = false) => ({ type: 'sessionUpdate', data: { sessionId: 's1', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text }, _meta: { kiro: sub ? { kind: 'agent-subtask', agentSubtaskId: 'x' } : {} } } } });
@@ -104,6 +104,36 @@ test('reviewGateCheck: a `not needed` line must carry the facts and fit the real
   assert.equal(many.ok, false);
   assert.equal(many.why.length, 4);
   assert.equal(reviewGateCheck(GATE_OK, { branches: 0, merges: 0 }).ok, true, 'a missing file count is not a fault');
+});
+
+// smoke8 probe-e2e adaptive (2026-11-28) wrote this line; it is neither allowed form, and the check returned null (D-308).
+const RAN_NONE = 'Review gate: ran none. The change is 4 files and 146 lines, so the one-file exemption does not apply. This is test-only code, and I checked it by running it.';
+
+test('reviewGateCheck: a line of no known form fails; `ran <agent>` needs a reviewer spawn of that agent', () => {
+  const none = reviewGateCheck(RAN_NONE, { files: 4, lines: 146 }, []);
+  assert.equal(none.ok, false);
+  assert.match(none.why[0], /not a known form/);
+  assert.equal(reviewGateCheck('Review gate: skipped, tests pass', null, []).ok, false);
+  assert.deepEqual(reviewGateCheck('Review gate: ran k-developer', { files: 3 }, ['k-developer']), { ok: true, why: [] });
+  assert.deepEqual(reviewGateCheck('Review gate: ran k-developer. It found nothing CRITICAL and returned PASS.', null, ['k-developer']), { ok: true, why: [] });
+  const ghost = reviewGateCheck('Review gate: ran k-developer', { files: 3 }, []);
+  assert.equal(ghost.ok, false, 'no reviewer spawn behind the line');
+  assert.match(ghost.why[0], /no reviewer spawn of k-developer/);
+  assert.equal(reviewGateCheck('Review gate: ran k-reviewer', null, ['k-developer']).ok, false, 'the named agent must be the one spawned');
+  assert.equal(reviewGateCheck('Review gate: ran k-developer', null, null), null, 'reviewer spawns unknown: nothing to check');
+});
+
+test('planCall: the gate check sees the run\'s reviewer agents; `ran none` fails it', () => {
+  const p = planCall({ text: `Plan: solo, because x\n${RAN_NONE}`, orch: { makerSpawns: 0, reviewerSpawns: 0 }, expect: null, reviewerAgents: [] });
+  assert.equal(p.reviewGateOk, false);
+  const q = planCall({ text: 'Plan: solo, because x\nReview gate: ran k-developer', orch: { makerSpawns: 0, reviewerSpawns: 1 }, expect: null, reviewerAgents: ['k-developer'] });
+  assert.equal(q.reviewGateOk, true);
+});
+
+test('reviewerAgents: the targets of review spawns only', () => {
+  const call = (id, name, task) => ({ type: 'sessionUpdate', data: { sessionId: 's1', update: { sessionUpdate: 'tool_call', toolCallId: id, title: `Sub-agent: ${name}`, rawInput: { name, prompt: `TASK: ${task}` } } } });
+  const events = [call('a', 'k-developer', 'Fix FMT-7 in src/a.js'), call('c', 'k-developer', 'Review the diff for FMT-7')];
+  assert.deepEqual(reviewerAgents(events), ['k-developer']);
 });
 
 test('planCall: the new gate line parses, scores as an exemption and carries the check result', () => {

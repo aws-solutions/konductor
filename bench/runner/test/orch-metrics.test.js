@@ -167,6 +167,19 @@ test('the returned text is read from the result object, so a newline before VERD
   assert.deepEqual(om.reviewFlow(events, spec()).verdicts, ['fail']);
 });
 
+// Cut from the smoke8 reviewer replies (2026-11-28, /var/tmp/konductor-prompt-fix-v3/runs/smoke8): t1-bug-date-range
+// and t12-split-shared-file both ended PASS and read as fail, because the fail pattern backtracked past its `none`
+// lookahead on `**CRITICAL:** none.` and `**CRITICAL**\n- None.`, and a bare `**PASS**` was no pass word (D-309).
+test('smoke8 reviewer replies: `**CRITICAL:** none.` and `**CRITICAL**` then `- None.` are no findings; a bare **PASS** is a pass', () => {
+  const t1 = 'Use `node -e` instead.\n\n**CRITICAL:** none.\n\n**IMPORTANT:** none.\n\n**SUGGESTION**\n1. x\n\n**PASS**: the three date fixes are correct and meet every listed criterion.';
+  const split = 'Checked the line with `node -e`.\n\n**CRITICAL**\n- None.\n\n**IMPORTANT**\n- None.\n\n**SUGGESTION**\n- y\n\nNothing was committed.\n\n**PASS**';
+  const mux = 'No CRITICAL or IMPORTANT findings. I ran the suite once: 19/19 pass.\n\n## CRITICAL\nNone.\n\n## IMPORTANT\nNone.\n\nPASS';
+  for (const out of [t1, split, mux]) assert.deepEqual(flow([{ role: 'k-developer', task: 'Review the change', out }]).verdicts, ['pass'], out.slice(-40));
+  assert.deepEqual(flow([{ role: 'k-developer', task: 'Review', out: '**CRITICAL**\n- `src/a.js` drops the end date' }]).verdicts, ['fail'], 'a finding under the heading is still a fail');
+  assert.deepEqual(flow([{ role: 'k-developer', task: 'Review', out: '**CRITICAL:** none.\n\n**FAIL**' }]).verdicts, ['fail'], 'a bare FAIL is a fail');
+  assert.deepEqual(flow([{ role: 'k-developer', task: 'Review', out: '# pass 17\n# fail 0' }]).verdicts, ['unknown'], 'node --test counts are no verdict');
+});
+
 test('MAJOR counts like IMPORTANT, and a verdict word that is not listed falls back to the patterns', () => {
   assert.deepEqual(flow([{ role: 'k-developer', task: 'Review', out: '2 MAJOR findings' }]).verdicts, ['fail']);
   assert.deepEqual(flow([{ role: 'k-developer', task: 'Review', out: 'The verdict is clear. No CRITICAL or IMPORTANT findings.' }]).verdicts, ['pass']);
