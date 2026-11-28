@@ -6,6 +6,7 @@ import FormField from '@cloudscape-design/components/form-field';
 import Header from '@cloudscape-design/components/header';
 import Input from '@cloudscape-design/components/input';
 import SpaceBetween from '@cloudscape-design/components/space-between';
+import type { WorkflowView } from '../api/types';
 import type { ExecutionState } from '../execution/core';
 import { GOAL_MAX_LENGTH, goalProblem } from '../execution/core/goal';
 import { RunFloor } from '../execution/RunFloor';
@@ -103,8 +104,9 @@ function GoalPanel({
 /**
  * The Run view: a Goal box with the workflow's default goal in it, a box for
  * each param the workflow declares, a Run button, the checks of the workflow
- * with the state the run reports for each, how far the run has got, its
- * stages with the console of the one picked, and the past runs.
+ * with the state the run reports for each, how far the run has got, the
+ * drawing of the workflow with the state of each stage on its card, the
+ * console of the stage picked in it, and the past runs.
  *
  * It draws what `controller` holds and asks it to start a run; the run is
  * followed by the page, which keeps that controller whether this view is on
@@ -116,12 +118,18 @@ function GoalPanel({
  */
 export function RunView({
   controller,
+  workflow,
+  harness,
   workflowName,
   reasonSentence = () => undefined,
   unsaved = false,
 }: {
   /** Where the run is, and the ways to act on it, as the page holds them. */
   controller: RunController;
+  /** The saved workflow, which the drawing and a run both use. */
+  workflow: WorkflowView;
+  /** The harness that runs the stages, shown on each card. */
+  harness: string;
   /** The name of the open workflow, for its trust command. */
   workflowName?: string;
   /** The sentence for the reason code of a blocked stage. */
@@ -201,6 +209,8 @@ export function RunView({
         onClose={controller.closeTrust}
       />
       <RunFloor
+        workflow={workflow}
+        harness={harness}
         run={controller.run}
         runId={controller.runId}
         progress={controller.progress}

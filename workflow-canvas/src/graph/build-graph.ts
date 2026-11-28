@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { NODE_HEIGHT, NODE_WIDTH, stackDown } from './layout';
+import { NODE_HEIGHT, NODE_WIDTH, stackDown, stageCardHeight } from './layout';
 import { withStopMarks } from './stop-marks';
 import {
   DATA_IN,
@@ -39,6 +39,7 @@ function intentNode(spec: WorkflowSpec): Unplaced<IntentGraphNode> {
       outcome: spec.intent.outcome,
       paramCount: spec.paramCount ?? 0,
       checkCount: spec.checkCount ?? 0,
+      ...(spec.readOnly === true ? { readOnly: true as const } : {}),
     },
   };
 }
@@ -65,7 +66,8 @@ function stageLabel(
   const where = place ? ` (${place.at} of ${place.of})` : '';
   const summary = problemOf(stage).problem;
   const problem = summary ? `, problem: ${summary}` : '';
-  return `Stage ${stage.name}${where}, agent ${stage.agent}, harness ${harness}${problem}`;
+  const run = stage.run ? `, ${stage.run.word.toLowerCase()}` : '';
+  return `Stage ${stage.name}${where}, agent ${stage.agent}, harness ${harness}${run}${problem}`;
 }
 
 // The place of the stage, only when another stage has its name.
@@ -99,13 +101,14 @@ function stageNode(
     ariaLabel: stageLabel(stage, harness, place),
     type: 'stage',
     width: NODE_WIDTH.stage,
-    height: NODE_HEIGHT.stage,
+    height: stageCardHeight(stage.run !== undefined),
     data: {
       name: stage.name,
       agent: stage.agent,
       harness,
       ...descriptionOf(stage),
       ...problemOf(stage),
+      ...(stage.run === undefined ? {} : { run: stage.run }),
     },
   };
 }

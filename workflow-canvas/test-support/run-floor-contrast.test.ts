@@ -19,25 +19,18 @@ const MODES: [ThemeMode, Record<string, string>][] = [
 describe.each(MODES)('run-floor.css colours in %s', (mode, v) => {
   const ratio = (a: string, b: string) => contrastRatio(v[a]!, v[b]!);
 
-  it('keeps the stage text readable, picked or not', () => {
-    for (const bg of ['--wf-floor-bg', '--wf-floor-current-bg']) {
-      for (const text of ['--wf-floor-text', '--wf-floor-text-muted']) {
-        expect(ratio(text, bg), `${text} on ${bg}`).toBeGreaterThanOrEqual(
-          AA_TEXT,
-        );
-      }
+  it('keeps the text of the stage detail readable', () => {
+    for (const text of ['--wf-floor-text', '--wf-floor-text-muted']) {
+      expect(ratio(text, '--wf-floor-bg')).toBeGreaterThanOrEqual(AA_TEXT);
     }
   });
 
-  it('keeps the edges, the picked mark and the focus ring visible', () => {
+  it('keeps the edge of the stage detail visible on the page', () => {
     expect(ratio('--wf-floor-edge', '--wf-floor-bg')).toBeGreaterThanOrEqual(
       AA_GRAPHIC,
     );
     expect(
-      ratio('--wf-floor-current-edge', '--wf-floor-current-bg'),
-    ).toBeGreaterThanOrEqual(AA_GRAPHIC);
-    expect(
-      contrastRatio(v['--wf-floor-focus']!, colorsOf(mode).bg),
+      contrastRatio(v['--wf-floor-edge']!, colorsOf(mode).bg),
     ).toBeGreaterThanOrEqual(AA_GRAPHIC);
   });
 
@@ -49,9 +42,6 @@ describe.each(MODES)('run-floor.css colours in %s', (mode, v) => {
       '--wf-floor-text': c.text,
       '--wf-floor-text-muted': c.textMuted,
       '--wf-floor-edge': c.control,
-      '--wf-floor-current-bg': c.infoBg,
-      '--wf-floor-current-edge': c.link,
-      '--wf-floor-focus': c.link,
     });
   });
 });

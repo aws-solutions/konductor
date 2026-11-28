@@ -6,6 +6,16 @@ export const NODE_WIDTH = { intent: 360, stage: 300 } as const;
 export const NODE_HEIGHT = { intent: 112, stage: 108 } as const;
 /** The empty space between one node and the next. */
 export const NODE_GAP = 56;
+/**
+ * The extra height a stage card takes while a run is drawn on it: its state
+ * word, its bar and the last of its console lines.
+ */
+export const RUN_BLOCK_HEIGHT = 92;
+
+/** The height of a stage card, with the run block when a run is drawn on it. */
+export function stageCardHeight(withRun: boolean): number {
+  return NODE_HEIGHT.stage + (withRun ? RUN_BLOCK_HEIGHT : 0);
+}
 
 /**
  * Places the items in one column, in order, centred on x = 0, with `NODE_GAP`

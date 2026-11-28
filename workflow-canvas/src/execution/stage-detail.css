@@ -19,3 +19,11 @@
 .wf-stage-detail-reason {
   margin: 0;
 }
+
+/* The checks the stage waits for, one mark each, wrapping onto more lines. */
+.wf-stage-detail-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0;
+}

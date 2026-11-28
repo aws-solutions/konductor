@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { HELLO_VIEW } from '../test-support/fixtures';
 import { RunFloor } from './RunFloor';
 import {
   applyRunEvents,
@@ -8,6 +9,7 @@ import {
   type FollowedRun,
   type RunEvent,
 } from './core/run-follow';
+import type { CheckRow } from './core/run-checks';
 import type { RunSummaryRow } from './core/run-history';
 import { runProgress } from './core/run-progress';
 
@@ -53,10 +55,16 @@ const RUN_ID = '20261024-0412-a7b3c';
 
 function floor(
   run: FollowedRun | undefined,
-  { runId = RUN_ID, ended = false } = {},
+  {
+    runId = RUN_ID,
+    ended = false,
+    checks = [],
+  }: { runId?: string; ended?: boolean; checks?: readonly CheckRow[] } = {},
 ) {
   return (
     <RunFloor
+      workflow={HELLO_VIEW}
+      harness="kiro-cli"
       run={run}
       runId={run ? runId : undefined}
       progress={
@@ -66,6 +74,7 @@ function floor(
       }
       history={HISTORY}
       ended={ended}
+      checks={checks}
       reasonSentence={reasonSentence}
     />
   );
@@ -75,8 +84,12 @@ function renderFloor(run: FollowedRun | undefined, ended = false) {
   return render(floor(run, { ended }));
 }
 
-const stageButton = (name: string) =>
-  screen.getByRole('button', { name: new RegExp(`^${name}`) });
+const card = (name: string) => screen.getByTestId(`node-stage-${name}`);
+const cardText = (name: string) => card(name).textContent ?? '';
+const pickedCard = (name: string) =>
+  screen.getByRole('group', {
+    name: new RegExp(`^Stage ${name}, .*, selected$`),
+  });
 const detail = (name: string) => screen.getByRole('region', { name });
 const consoleBox = (name: string) =>
   screen.getByRole('region', { name: `Console lines of ${name}` });
@@ -93,13 +106,8 @@ describe('RunFloor when the run is over with no last event', () => {
   it('shows the stage that was running as not finished', () => {
     renderFloor(RUNNING, true);
 
-    const stages = within(
-      screen.getByRole('region', { name: 'Stages' }),
-    ).getAllByRole('button');
-    expect(stages.map((button) => button.textContent)).toEqual([
-      'draftPassed',
-      'reviewNot finished',
-    ]);
+    expect(cardText('draft')).toContain('Passed');
+    expect(cardText('review')).toContain('Not finished');
   });
 
   it('says that no more console lines can come', () => {
@@ -112,66 +120,106 @@ describe('RunFloor when the run is over with no last event', () => {
 });
 
 describe('RunFloor', () => {
-  it('shows the progress, the stages, the detail of the stage at work and the past runs', () => {
+  it('draws each stage with its state and its last console lines', () => {
     renderFloor(RUNNING);
 
     expect(screen.getByTestId('run-progress').textContent).toContain(
       'Running review. 1 of 2 stages passed.',
     );
-    const stages = within(
-      screen.getByRole('region', { name: 'Stages' }),
-    ).getAllByRole('button');
-    expect(stages.map((button) => button.textContent)).toEqual([
-      'draftPassed',
-      'reviewRunning',
-    ]);
-    expect(stageButton('review').getAttribute('aria-current')).toBe('true');
+    expect(cardText('draft')).toContain('Passed');
     expect(
-      within(consoleBox('review')).getByText('Reading PLAN.md'),
+      within(screen.getByTestId('run-lines-draft')).getByText(
+        'Reading the goal',
+      ),
+    ).toBeTruthy();
+    expect(cardText('review')).toContain('Running');
+    expect(
+      within(screen.getByTestId('run-lines-review')).getByText(
+        'Reading PLAN.md',
+      ),
     ).toBeTruthy();
     expect(screen.getByRole('list', { name: 'Past runs' })).toBeTruthy();
   });
 
-  it('shows the detail of a stage that is picked, and keeps focus on its button', () => {
+  it('draws the intent and the run-order edges, with no editing control on them', () => {
     renderFloor(RUNNING);
-    const draft = stageButton('draft');
-    draft.focus();
-    fireEvent.click(draft);
 
-    expect(draft.getAttribute('aria-current')).toBe('true');
-    expect(stageButton('review').getAttribute('aria-current')).toBeNull();
+    expect(screen.getByTestId('node-intent').textContent).toContain('params 1');
+    expect(
+      screen.queryByRole('button', { name: /edit declared parameters/ }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /edit acceptance checks/ }),
+    ).toBeNull();
+  });
+
+  it('opens the detail and the console of the stage at work', () => {
+    renderFloor(RUNNING);
+
+    expect(pickedCard('review')).toBeTruthy();
+    expect(
+      within(consoleBox('review')).getByText('Reading PLAN.md'),
+    ).toBeTruthy();
+  });
+
+  it('shows the detail of a stage that is picked in the drawing', () => {
+    renderFloor(RUNNING);
+    fireEvent.click(card('draft'));
+
+    expect(pickedCard('draft')).toBeTruthy();
     expect(detail('draft')).toBeTruthy();
     expect(
       within(consoleBox('draft')).getByText('Reading the goal'),
     ).toBeTruthy();
-    expect(document.activeElement).toBe(draft);
   });
 
   it('starts the console afresh for each stage it switches to', () => {
     renderFloor(RUNNING);
     const before = consoleBox('review');
-    fireEvent.click(stageButton('draft'));
+    fireEvent.click(card('draft'));
     const draftBox = consoleBox('draft');
-    fireEvent.click(stageButton('review'));
+    fireEvent.click(card('review'));
 
     expect(draftBox).not.toBe(before);
     expect(consoleBox('review')).not.toBe(before);
-    expect(screen.queryByText('Reading the goal')).toBeNull();
+    expect(
+      within(consoleBox('review')).queryByText('Reading the goal'),
+    ).toBeNull();
+  });
+
+  it('shows the checks the picked stage waits for', () => {
+    render(
+      floor(RUNNING, {
+        checks: [
+          {
+            id: 'readme-exists',
+            state: 'verified',
+            verified: true,
+            stages: ['review'],
+          },
+        ],
+      }),
+    );
+
+    expect(
+      within(detail('review')).getByTestId('stage-check-readme-exists')
+        .textContent,
+    ).toBe('readme-exists: Verified');
   });
 
   it('keeps the pick as the run goes on', () => {
     const { rerender } = renderFloor(RUNNING);
-    fireEvent.click(stageButton('draft'));
+    fireEvent.click(card('draft'));
     const later = applyRunEvents(RUNNING, [line(6, 'review', 2, 'More')]);
     rerender(floor(later));
 
-    expect(stageButton('draft').getAttribute('aria-current')).toBe('true');
+    expect(pickedCard('draft')).toBeTruthy();
   });
 
   it('drops the pick when the floor moves to another run', () => {
     const { rerender } = renderFloor(RUNNING);
-    fireEvent.click(stageButton('draft'));
-    expect(stageButton('draft').getAttribute('aria-current')).toBe('true');
+    fireEvent.click(card('draft'));
+    expect(pickedCard('draft')).toBeTruthy();
 
     const second = runWith([
       { seq: 1, type: 'stage_state', stage: 'draft', status: 'passed' },
@@ -179,21 +227,23 @@ describe('RunFloor', () => {
     ]);
     rerender(floor(second, { runId: '20261024-0501-b8c4d' }));
 
-    expect(stageButton('review').getAttribute('aria-current')).toBe('true');
-    expect(stageButton('draft').getAttribute('aria-current')).toBeNull();
+    expect(pickedCard('review')).toBeTruthy();
   });
 
-  it('says a run with no stages has none, and one not started yet', () => {
-    const { unmount } = renderFloor(startFollowing([]));
-
-    expect(screen.getByText('This run has no stages.')).toBeTruthy();
-    expect(screen.queryByRole('region', { name: 'Stages' })).toBeNull();
-    unmount();
-
+  it('draws the workflow before a run, with no state on its cards', () => {
     renderFloor(undefined);
+
     expect(screen.getByText('No run yet.')).toBeTruthy();
     expect(screen.queryByTestId('run-progress')).toBeNull();
+    expect(card('draft')).toBeTruthy();
+    expect(screen.queryByTestId('run-lines-draft')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Past runs' })).toBeTruthy();
+  });
+
+  it('says a run with no stages has none', () => {
+    render(floor(startFollowing([])));
+
+    expect(screen.getByText('This run has no stages.')).toBeTruthy();
   });
 
   it('shows a finished run with its blocked stage, its reason and the stages it did not run', () => {
@@ -214,10 +264,11 @@ describe('RunFloor', () => {
         exit_code: 1,
       },
     ]);
-    renderFloor(halted);
+    render(floor(halted));
 
-    expect(stageButton('draft').getAttribute('aria-current')).toBe('true');
-    expect(stageButton('review').textContent).toBe('reviewNot run');
+    expect(pickedCard('draft')).toBeTruthy();
+    expect(cardText('draft')).toContain('Blocked');
+    expect(cardText('review')).toContain('Not run');
     expect(
       within(detail('draft')).getByText('The stage ran out of time.'),
     ).toBeTruthy();
@@ -226,11 +277,16 @@ describe('RunFloor', () => {
     );
   });
 
-  it('adds no live region', () => {
+  // The drawing brings React Flow's own live region for the keys of the
+  // graph. The floor adds none of its own: the run status is announced once,
+  // elsewhere on the page.
+  it('adds no live region of its own', () => {
     const { container } = renderFloor(RUNNING);
 
     expect(
-      container.querySelector('[aria-live], [role="status"], [role="alert"]'),
+      container.querySelector(
+        '[aria-live]:not([id^="react-flow__aria-live"]), [role="status"], [role="alert"]',
+      ),
     ).toBeNull();
   });
 });

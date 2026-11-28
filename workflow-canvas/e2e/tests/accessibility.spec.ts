@@ -4,6 +4,7 @@ import { test } from '../support/fixtures';
 import {
   answerRunWith,
   blocked,
+  consoleLine,
   passed,
   refuseRunsWith,
   runFinished,
@@ -59,6 +60,25 @@ for (const [name, events] of RUN_STATES) {
     await expectNoAccessibilityViolations(canvas.page);
   });
 }
+
+test('the Run view has no axe violations with a stage at work in the dark mode', async ({
+  canvas,
+}) => {
+  await answerRunWith(
+    canvas.page,
+    [running(1, 'draft'), consoleLine(2, 'draft', 1, 'Reading the goal')],
+    undefined,
+    { finished: false },
+  );
+  await canvas.switchTheme();
+  await canvas.selectTab('Run');
+  await canvas.expectTabLoaded('Run');
+
+  await canvas.runButton.click();
+  await canvas.page.getByTestId('run-lines-draft').waitFor();
+
+  await expectNoAccessibilityViolations(canvas.page);
+});
 
 test('the Run view has no axe violations with a stopped run in the dark mode', async ({
   canvas,
