@@ -13,6 +13,7 @@ import {
 } from '../support/run-routes';
 import { saveFullPageScreenshot } from '../support/screenshots';
 import { overwriteWorkflow, SAMPLE_TEXT } from '../support/stub-workflow';
+import type { WorkflowCanvasPage } from '../support/workflow-canvas-page';
 
 // Run with `npm run screenshots`. These save the PNGs of the page views. They
 // assert only what they must to reach the state they save.
@@ -367,6 +368,50 @@ test('capture the Run view after a stage stopped the run', async ({
   await expect(canvas.runStatus).toContainText('Run halted at review.');
 
   await saveFullPageScreenshot(canvas.page, 'next-run-halted');
+});
+
+// The Runs place. The run answers with fixed replies, so the list row, the
+// stage states and the duration are the same in every capture.
+const PASSED_RUN = [
+  running(1, 'draft'),
+  passed(2, 'draft'),
+  running(3, 'review'),
+  passed(4, 'review'),
+  runPassed(5),
+];
+
+async function listPastRuns(canvas: WorkflowCanvasPage) {
+  await answerRunWith(canvas.page, PASSED_RUN, [runRow('passed')]);
+  await canvas.selectTab('Run');
+  await canvas.runButton.click();
+  await expect(canvas.page.getByTestId('run-progress')).toContainText(
+    'Run passed.',
+  );
+  await canvas.selectTab('Runs');
+  await expect(canvas.page.getByTestId('runs-row')).toHaveCount(1);
+}
+
+test('capture the Runs place', async ({ canvas }) => {
+  await listPastRuns(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-runs-list');
+});
+
+test('capture a past run on its floor', async ({ canvas }) => {
+  await listPastRuns(canvas);
+  await canvas.page.getByRole('button', { name: /^Open run / }).click();
+  await expect(canvas.page.getByTestId('runs-duration')).toContainText('Took');
+
+  await saveFullPageScreenshot(canvas.page, 'next-runs-opened');
+});
+
+test('capture a past run on its floor in the dark mode', async ({ canvas }) => {
+  await canvas.switchTheme();
+  await listPastRuns(canvas);
+  await canvas.page.getByRole('button', { name: /^Open run / }).click();
+  await expect(canvas.page.getByTestId('runs-duration')).toContainText('Took');
+
+  await saveFullPageScreenshot(canvas.page, 'next-runs-opened-dark');
 });
 
 // Editing. Each test puts the stub's workflow back afterwards (the fixture
