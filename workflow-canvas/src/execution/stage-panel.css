@@ -1,0 +1,61 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/*
+ * The panel of the picked stage in Run mode, for the light and the dark mode.
+ * A test (stage-panel-contrast.test.ts) checks that these colours are the
+ * theme's and reach WCAG AA in both modes.
+ */
+.wf-stage-panel {
+  --wf-stage-panel-bg: #ffffff;
+  --wf-stage-panel-text: #16131f;
+  --wf-stage-panel-text-muted: #56516a;
+
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  color: var(--wf-stage-panel-text);
+}
+
+:root[data-theme='dark'] .wf-stage-panel {
+  --wf-stage-panel-bg: #171331;
+  --wf-stage-panel-text: #f5f3ee;
+  --wf-stage-panel-text-muted: #9c93b8;
+}
+
+/* The keys of the stage, and its declared outputs, as name and value rows. */
+.wf-stage-keys {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.wf-stage-key {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 8px;
+  align-items: baseline;
+}
+
+.wf-stage-key dt {
+  overflow: hidden;
+  color: var(--wf-stage-panel-text-muted);
+  font: 600 10px var(--wf-font-code);
+  letter-spacing: 0.06em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+}
+
+.wf-stage-key dd {
+  margin: 0;
+  font-family: var(--wf-font-code);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.wf-stage-note {
+  margin: 0;
+  color: var(--wf-stage-panel-text-muted);
+  font-size: 12px;
+}

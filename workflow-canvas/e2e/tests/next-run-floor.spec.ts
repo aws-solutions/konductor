@@ -193,9 +193,11 @@ test('opens the detail and the console of a stage picked in the drawing', async 
     ),
   ).toBeVisible();
   await expect(canvas.stageDetail('review')).toContainText('State: Passed');
+  await canvas.stageTab('Console').click();
   await expect(canvas.stageConsole('review')).toContainText('Reading PLAN.md');
 
   await canvas.stageCard('draft').click();
+  await canvas.stageTab('Console').click();
 
   await expect(canvas.stageConsole('draft')).toContainText('Reading the goal');
 });

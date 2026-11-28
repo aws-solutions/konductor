@@ -125,12 +125,17 @@ export class WorkflowCanvasPage {
     return this.page.getByRole('region', { name, exact: true });
   }
 
-  /** The console of one stage, in its detail. */
+  /** The console of one stage, in the Console tab of its panel. */
   stageConsole(name: string): Locator {
     return this.page.getByRole('region', {
       name: `Console lines of ${name}`,
       exact: true,
     });
+  }
+
+  /** One tab of the picked stage's panel: Agent, Console, Output or YAML. */
+  stageTab(name: string): Locator {
+    return this.page.getByRole('tab', { name });
   }
 
   /** The dot on the bottom edge of a node, where its run order leaves. */

@@ -290,6 +290,7 @@ export function App({
                 controller={nextRunner}
                 workflow={editor.state.saved.view}
                 harness={loaded.harness}
+                text={editor.state.saved.text}
                 reasonSentence={reasonSentence}
                 unsaved={unsaved}
                 {...(workflowName === undefined ? {} : { workflowName })}

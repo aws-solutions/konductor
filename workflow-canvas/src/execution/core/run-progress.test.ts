@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { applyRunEvents, startFollowing, type RunEvent } from './run-follow';
 import {
   formatElapsed,
+  progressCounts,
   progressText,
   runProgress,
   type RunProgress,
@@ -203,6 +204,33 @@ describe('progressText', () => {
     ],
   ])('says where the run is with %s', (_, progress, text) => {
     expect(progressText(progress)).toBe(text);
+  });
+});
+
+describe('progressCounts', () => {
+  const base = { passed: 1, total: 3, elapsedMs: 0 };
+
+  it.each([
+    [
+      'a run with a stage at work',
+      { ...base, running: 'review' },
+      ['passed: 1 of 3 passed', 'working: 1 working'],
+    ],
+    ['a run no stage is at work in', base, ['passed: 1 of 3 passed']],
+    [
+      'a halted run',
+      { ...base, blocked: { name: 'review' }, outcome: 'halted' as const },
+      ['passed: 1 of 3 passed', 'blocked: 1 blocked'],
+    ],
+    [
+      'a passed run',
+      { ...base, passed: 3, outcome: 'passed' as const },
+      ['passed: 3 of 3 passed'],
+    ],
+  ])('counts the stages of %s', (_what, progress, expected) => {
+    expect(
+      progressCounts(progress).map((count) => `${count.id}: ${count.label}`),
+    ).toEqual(expected);
   });
 });
 

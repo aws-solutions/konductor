@@ -29,7 +29,7 @@ import {
   passed,
   running,
 } from '../test-support/held-events';
-import { HELLO_VIEW } from '../test-support/fixtures';
+import { HELLO_TEXT, HELLO_VIEW } from '../test-support/fixtures';
 import { PARAM_MAX_LENGTH } from './run-params';
 import { RunView } from './RunView';
 import type { RunLifecycle } from './run-start';
@@ -77,6 +77,7 @@ function Drawn({
       controller={controller}
       workflow={HELLO_VIEW}
       harness="kiro-cli"
+      text={HELLO_TEXT}
       {...(workflowName === undefined ? {} : { workflowName })}
       {...(reasonSentence ? { reasonSentence } : {})}
     />
@@ -1237,6 +1238,7 @@ describe('the Run view and the controller the page keeps', () => {
         controller={controller}
         workflow={HELLO_VIEW}
         harness="kiro-cli"
+        text={HELLO_TEXT}
       />
     ) : (
       <p>Another view</p>

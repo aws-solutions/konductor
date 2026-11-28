@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: Apache-2.0
+import Tabs from '@cloudscape-design/components/tabs';
+import { useMemo, useState } from 'react';
+import type { WorkflowView } from '../api/types';
+import { CodeLines } from '../code-pane/CodeLines';
+import { textLines } from '../designer-view/text-lines';
+import { ConsolePane } from './ConsolePane';
+import { StageDetail } from './StageDetail';
+import type { CheckRow } from './core/run-checks';
+import type { FollowedStage } from './core/run-follow';
+import { stagePanelView, type StagePanelView } from './core/stage-panel';
+import type { ReasonSentence } from './core/stage-detail';
+import './stage-panel.css';
+
+const NOT_IN_FILE =
+  'The saved file no longer has this stage, so its keys are not shown.';
+
+// The contract gives a run's stages a state and nothing about their files, so
+// what a run left behind is not on the page. This says so where a person
+// would look for it.
+const OUTPUT_NOT_REPORTED =
+  'The run does not report which of these the stage left behind.';
+
+function Keys({
+  rows,
+}: {
+  rows: readonly { readonly key: string; readonly value: string }[];
+}) {
+  return (
+    <dl className="wf-stage-keys">
+      {rows.map((row) => (
+        <div className="wf-stage-key" key={row.key}>
+          <dt>{row.key}</dt>
+          <dd>{row.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function AgentTab({ stage }: { stage: StagePanelView }) {
+  return (
+    <Keys
+      rows={[
+        { key: 'agent', value: stage.agent },
+        { key: 'harness', value: stage.harness },
+      ]}
+    />
+  );
+}
+
+function OutputTab({ stage }: { stage: StagePanelView }) {
+  if (stage.outputs.length === 0) {
+    return <p className="wf-stage-note">This stage declares no output.</p>;
+  }
+  return (
+    <>
+      <Keys
+        rows={stage.outputs.map((output) => ({
+          key: output.name,
+          value: output.path,
+        }))}
+      />
+      <p className="wf-stage-note">{OUTPUT_NOT_REPORTED}</p>
+    </>
+  );
+}
+
+function YamlTab({
+  name,
+  stage,
+  text,
+}: {
+  name: string;
+  stage: StagePanelView;
+  text: string;
+}) {
+  const range = stage.range;
+  const lines = useMemo(
+    () =>
+      range === undefined
+        ? []
+        : textLines(text).slice(range.line - 1, range.end_line),
+    [range, text],
+  );
+  if (lines.length === 0) {
+    return (
+      <p className="wf-stage-note">
+        The file does not say where this stage is.
+      </p>
+    );
+  }
+  return (
+    <div className="wf-code-pane">
+      <p className="wf-code-note">Read-only.</p>
+      <CodeLines lines={lines} label={`Lines of stage ${name}`} />
+    </div>
+  );
+}
+
+/**
+ * The panel of the picked stage, beside the drawing in Run mode: its name,
+ * where it is, the checks it waits for and why it stopped the run, then a tab
+ * each for its agent, its console, the outputs it declares and its lines of
+ * the saved file. Everything in it is read-only. The tabs are Cloudscape
+ * `Tabs`, as the Design view's side panel uses, so the arrow keys move
+ * between them and each panel is reachable with Tab.
+ */
+export function StagePanel({
+  stage,
+  workflow,
+  harness,
+  text,
+  runFinished,
+  checks,
+  reasonSentence,
+}: {
+  /** The stage as `applyRunEvents` keeps it. */
+  stage: FollowedStage;
+  /** The saved workflow, which the run used. */
+  workflow: WorkflowView;
+  /** The harness that runs the stages. */
+  harness: string;
+  /** The text of the saved file, for the stage's own lines. */
+  text: string;
+  /** Whether the run has ended. */
+  runFinished: boolean;
+  /** The checks this stage waits for, in the order of the file. */
+  checks: readonly CheckRow[];
+  reasonSentence: ReasonSentence;
+}) {
+  const [tab, setTab] = useState('agent');
+  const keys = stagePanelView(workflow, stage.name, harness);
+  return (
+    <section className="wf-stage-panel" data-testid="run-stage-panel">
+      <StageDetail
+        stage={stage}
+        runFinished={runFinished}
+        checks={checks}
+        reasonSentence={reasonSentence}
+      />
+      {keys === undefined ? (
+        <p className="wf-stage-note">{NOT_IN_FILE}</p>
+      ) : (
+        <Tabs
+          ariaLabel={`Stage ${stage.name}`}
+          // A narrow panel makes Cloudscape add arrows to scroll the tab
+          // strip. They are icon buttons, so they need these names.
+          i18nStrings={{
+            scrollLeftAriaLabel: 'Scroll tabs left',
+            scrollRightAriaLabel: 'Scroll tabs right',
+          }}
+          activeTabId={tab}
+          onChange={({ detail }) => setTab(detail.activeTabId)}
+          tabs={[
+            { id: 'agent', label: 'Agent', content: <AgentTab stage={keys} /> },
+            {
+              id: 'console',
+              label: 'Console',
+              contentRenderStrategy: 'eager',
+              content: <ConsolePane stage={stage} runFinished={runFinished} />,
+            },
+            {
+              id: 'output',
+              label: 'Output',
+              content: <OutputTab stage={keys} />,
+            },
+            {
+              id: 'yaml',
+              label: 'YAML',
+              content: <YamlTab name={stage.name} stage={keys} text={text} />,
+            },
+          ]}
+        />
+      )}
+    </section>
+  );
+}

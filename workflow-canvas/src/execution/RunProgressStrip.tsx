@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import {
   formatElapsed,
+  progressCounts,
   progressText,
   type RunProgress,
 } from './core/run-progress';
@@ -11,16 +12,29 @@ function share(count: number, total: number): string {
 }
 
 /**
- * One line on how far a run has got: a status sentence, a bar of the passed
- * and blocked stages, and the elapsed time. It is not a live region: the run
- * status is announced once, elsewhere on the page, so a screen reader would
- * otherwise hear each change twice. It reads the sentence and the time when
- * a person moves to them.
+ * One line on how far a run has got: a status sentence, the counts of the
+ * stages that passed, the one at work and the one that stopped the run, a bar
+ * of the passed and blocked stages, and the elapsed time. It is not a live
+ * region: the run status is announced once, elsewhere on the page, so a
+ * screen reader would otherwise hear each change twice. It reads the sentence,
+ * the counts and the time when a person moves to them.
  */
 export function RunProgressStrip({ progress }: { progress: RunProgress }) {
   return (
     <div className="wf-progress" data-testid="run-progress">
       <p className="wf-progress-summary">{progressText(progress)}</p>
+      <ul className="wf-progress-counts" role="list">
+        {progressCounts(progress).map((count) => (
+          <li
+            key={count.id}
+            className="wf-progress-count"
+            data-count={count.id}
+            data-testid={`run-count-${count.id}`}
+          >
+            {count.label}
+          </li>
+        ))}
+      </ul>
       <div className="wf-progress-bar" aria-hidden="true">
         <span
           className="wf-progress-passed"

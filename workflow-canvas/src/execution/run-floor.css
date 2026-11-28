@@ -33,9 +33,14 @@
   min-width: 0;
 }
 
+/*
+ * The drawing and, beside it, the panel of the picked stage. The panel is
+ * wide enough for its four tabs to sit side by side, so none of them hides
+ * behind the arrows that Cloudscape adds to a tab strip that overflows.
+ */
 .wf-floor-stages {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(240px, 360px);
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 420px);
   gap: 16px;
   align-items: start;
 }
