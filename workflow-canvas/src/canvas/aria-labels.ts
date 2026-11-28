@@ -28,3 +28,17 @@ export const SELECTABLE_ARIA_LABELS: Partial<AriaLabelConfig> = {
   'node.a11yDescription.ariaLiveMessage': () => '',
   'edge.a11yDescription.default': SELECTABLE,
 };
+
+const DETAIL =
+  'Workflow graph node. On a stage, press Enter or Space to show its details. Nothing in this graph can be edited.';
+
+/**
+ * Instructions for a canvas on which choosing a stage only shows what it is
+ * doing, as the Run view does. Nothing can be edited, moved or connected.
+ */
+export const DETAIL_ARIA_LABELS: Partial<AriaLabelConfig> = {
+  'node.a11yDescription.default': DETAIL,
+  'node.a11yDescription.keyboardDisabled': DETAIL,
+  'node.a11yDescription.ariaLiveMessage': () => '',
+  'edge.a11yDescription.default': DETAIL,
+};

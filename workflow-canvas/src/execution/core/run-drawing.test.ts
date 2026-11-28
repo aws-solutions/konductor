@@ -156,6 +156,7 @@ describe('runDrawingSpec', () => {
       paramCount: 1,
       checkCount: 1,
       readOnly: true,
+      runMode: true,
       stages: [
         {
           name: 'draft',

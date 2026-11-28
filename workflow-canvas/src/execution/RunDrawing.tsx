@@ -7,9 +7,9 @@ import { buildGraph, stageNodeId, type WorkflowSpec } from '../graph';
  * The drawing of the workflow in Run mode: the same cards and run-order
  * edges as Design, with the state, the bar and the last console lines of each
  * stage on its card. Nothing in it can be edited: there is no components
- * tray, no dragging and no link handle, and the intent shows its counts as
- * text. A stage can still be picked, which is what the detail beside the
- * drawing follows.
+ * tray, no dragging and no link handle, the intent shows its counts as text,
+ * and an output link is drawn but cannot be picked or deleted. A stage can
+ * still be picked, which opens its detail beside the drawing.
  */
 export function RunDrawing({
   spec,
@@ -43,6 +43,9 @@ export function RunDrawing({
       graph={graph}
       selection={{
         selectedId: picked === undefined ? undefined : stageNodeId(picked),
+        // Choosing a stage here opens what it is doing, never an editor, and
+        // the keyboard instructions of the canvas say so.
+        opens: 'detail',
         onSelect,
       }}
     />

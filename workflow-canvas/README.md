@@ -445,12 +445,20 @@ The rest wraps the core, so the rules can be tested without a browser:
   (`@xyflow/react`). Nodes cannot be moved, and run-order handles cannot be
   connected. In the Design view, dedicated data handles create output links.
   The view can be panned and zoomed with the controls. A stage can be selected,
-  with a click or with Enter or Space on the node; only the Design view draws
-  the graph. Each node can be reached with the Tab key and has a name for
-  screen readers, which ends with "selected" for the selected stage. The view
-  fits the graph again when a stage is added or deleted. The view starts zoomed out
-  far enough to show the longest workflow the API allows (40 stages), where the
-  text is small; use the zoom controls to read it. A node cuts a long name or
+  with a click or with Enter or Space on the node. The keyboard instructions
+  say what that opens, which the caller states: the keys of the stage in
+  Design, and what the stage is doing in Run. A drawing that cannot be edited
+  shows no data handle and offers no action on an output link, though it still
+  draws those links. Each node can be reached with the Tab key and has a name
+  for screen readers, which ends with "selected" for the selected stage. The
+  view fits the graph again when a stage is added or deleted. Its zoom floor
+  is derived from the tallest graph the API allows, the intent and 40 stage
+  cards with a run drawn on them (`tallestGraphHeight`), so the view always
+  starts zoomed out far enough to show a whole workflow, where the text is
+  small; use the zoom controls to read it. Every node states the size it draws
+  at, because a canvas that is not told a node's size throws away the bounds
+  of that node's ports and draws no edge from them until it has measured the
+  card again. A node cuts a long name or
   outcome short and keeps the whole text in its `title`. A mark under the last
   stage says where the run ends.
 
@@ -690,16 +698,20 @@ values that fit the contract.
 
 - The drawing is the Design drawing of the **saved** file, which is the file a
   run uses, built by `runDrawingSpec` and drawn by `RunDrawing` through the
-  same `WorkflowCanvas`. It has no components tray, no dragging and no link
-  handle, and the intent shows its `params` and `checks` counts as text rather
-  than as controls that open an editor. While a run is followed, each stage
-  card gains its state (Queued, Running, Passed, Blocked, and Not run or Not
-  finished once the run has ended), a bar, and the last `CARD_CONSOLE_LINES`
-  of its console. The run reports a stage's state and nothing finer, so the
-  bar of a stage at work carries no figure: it slides a band across its track,
-  and stands still under `prefers-reduced-motion`. Picking a card opens that
-  stage's detail beside the drawing. Before a run the cards carry no run
-  state.
+  same `WorkflowCanvas`. It has no components tray, no dragging and no data
+  handle, an output link cannot be picked or deleted on it, and the intent
+  shows its `params` and `checks` counts as text rather than as controls that
+  open an editor. While a run is followed, each stage card gains its state
+  (Queued, Running, Passed, Blocked, and Not run or Not finished once the run
+  has ended), a bar, and the last `CARD_CONSOLE_LINES` of its console; when an
+  earlier line is gone, the card says so beside the state rather than taking a
+  row from the newest line. The run reports a stage's state and nothing finer,
+  so the bar of a stage at work carries no figure: it slides a band across its
+  track, and under `prefers-reduced-motion` that band stops moving and stays a
+  band, because a full bar is how a finished stage reads. Picking a card opens
+  that stage's detail beside the drawing. Before a run a card says it has no
+  run yet, in the same room a run would take: the drawing never changes size
+  under a person watching it.
 - **Run** calls `POST /api/run` with the goal and the other input values, then
   follows the run through `GET /api/runs/{id}/events`, a long poll the server
   may hold open for `LONG_POLL_WAIT_S` seconds. Run is off from the click until

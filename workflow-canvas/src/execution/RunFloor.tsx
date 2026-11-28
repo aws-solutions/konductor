@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { WorkflowView } from '../api/types';
 import { RunDrawing } from './RunDrawing';
 import { RunHistoryList } from './RunHistoryList';
@@ -17,6 +17,7 @@ import './run-floor.css';
 function Stages({
   workflow,
   harness,
+  runId,
   run,
   ended,
   checks,
@@ -24,12 +25,23 @@ function Stages({
 }: {
   workflow: WorkflowView;
   harness: string;
+  runId: string | undefined;
   run: FollowedRun | undefined;
   ended: boolean;
   checks: readonly CheckRow[];
   reasonSentence: ReasonSentence;
 }) {
   const [picked, setPicked] = useState<string>();
+  // Runs of one workflow share stage names, so a pick of one run must not
+  // carry into the next. The pick is dropped here rather than by keying this
+  // on the run id: that would mount the drawing again, and a canvas that has
+  // to measure its cards again draws no edge between them for a frame, which
+  // a person sees as a flicker and a capture sees as a different picture.
+  const followed = useRef(runId);
+  if (followed.current !== runId) {
+    followed.current = runId;
+    if (picked !== undefined) setPicked(undefined);
+  }
   const runFinished = run?.outcome !== undefined || ended;
   const shown = run ? shownStage(run, picked) : undefined;
   // The drawing must not be rebuilt on every render: the canvas measures the
@@ -120,8 +132,8 @@ export function RunFloor({
       <div className="wf-floor-main">
         {progress && <RunProgressStrip progress={progress} />}
         <Stages
-          key={runId}
           workflow={workflow}
+          runId={runId}
           harness={harness}
           run={run}
           ended={ended}

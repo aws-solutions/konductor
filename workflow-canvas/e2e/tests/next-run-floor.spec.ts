@@ -67,7 +67,11 @@ test('draws the workflow in Run mode, with nothing on it to edit', async ({
   await expect(
     canvas.page.getByRole('region', { name: 'Components' }),
   ).toHaveCount(0);
-  await expect(canvas.stageCardLines('draft')).toHaveCount(0);
+  // The card keeps the room a run needs, and says it has none yet.
+  await expect(canvas.stageCard('draft')).toContainText('No run yet');
+  await expect(canvas.stageCardLines('draft')).toHaveText(
+    'Nothing has run yet',
+  );
 });
 
 test('moves the state of each stage on its card as the run goes', async ({
@@ -105,6 +109,71 @@ test('keeps the run-order edges drawn through the whole run', async ({
   await expect(canvas.runStatus).toContainText('Run passed.');
 
   await expect(canvas.edges).toHaveCount(2);
+});
+
+// Makes the second stage read an output of the first, so the drawing carries
+// a data edge as well as its run-order edges.
+async function linkTheStages(canvas: WorkflowCanvasPage): Promise<void> {
+  await canvas.page.route('**/api/workflow', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const reply = await route.fetch();
+    const body = (await reply.json()) as {
+      view: { stages: Record<string, unknown>[] };
+    };
+    const [first, second, ...rest] = body.view.stages;
+    await route.fulfill({
+      json: {
+        ...body,
+        view: {
+          ...body.view,
+          stages: [
+            { ...first, outputs: { design: 'DESIGN.md' } },
+            {
+              ...second,
+              prompt: 'Read {draft.design}.',
+              prompt_file: undefined,
+            },
+            ...rest,
+          ],
+        },
+      },
+    });
+  });
+  await canvas.page.reload();
+  await canvas.title.waitFor();
+}
+
+test('offers nothing to edit on the drawing: no data port and no link menu', async ({
+  canvas,
+}) => {
+  await linkTheStages(canvas);
+  await canvas.selectTab('Run');
+  // A read-only edge is a graphic, not a group a person can act on, so it is
+  // found by its label rather than by an interactive role.
+  const link = canvas.graph.locator(
+    '.react-flow__edge[aria-label="Output design from stage draft to stage review"]',
+  );
+  await expect(link).toBeAttached();
+
+  // The ports anchor the link, so they stay in place and show nothing.
+  await expect(canvas.graph.locator('.wf-data-port').first()).toBeHidden();
+  await expect(canvas.graph.locator('.wf-data-port-quiet')).toHaveCount(4);
+
+  await link.click();
+
+  await expect(
+    canvas.page.getByRole('button', { name: 'Link actions' }),
+  ).toHaveCount(0);
+});
+
+test('tells the keyboard that choosing a stage shows its details', async ({
+  canvas,
+}) => {
+  await canvas.selectTab('Run');
+
+  await expect(
+    canvas.page.locator('[id^="react-flow__node-desc"]').first(),
+  ).toContainText('show its details');
 });
 
 test('opens the detail and the console of a stage picked in the drawing', async ({
@@ -165,6 +234,21 @@ test('draws the run again after a reload, from the events alone', async ({
   );
 });
 
+// How much of its track the bar of a stage at work fills. A full track is
+// how a finished stage reads, so a working one must stay a band.
+async function barShare(canvas: WorkflowCanvasPage): Promise<number> {
+  return canvas
+    .stageCard('draft')
+    .locator('.wf-run-bar-fill')
+    .evaluate((fill) => {
+      const track = fill.parentElement;
+      return track === null
+        ? 1
+        : fill.getBoundingClientRect().width /
+            track.getBoundingClientRect().width;
+    });
+}
+
 test('holds the bar of the stage at work still when motion is reduced', async ({
   canvas,
 }) => {
@@ -173,6 +257,9 @@ test('holds the bar of the stage at work still when motion is reduced', async ({
   await expect(bar).toBeVisible();
 
   await expect(bar).toHaveCSS('animation-name', 'none');
+  const share = await barShare(canvas);
+  expect(share).toBeGreaterThan(0.1);
+  expect(share).toBeLessThan(0.8);
 });
 
 test.describe('without a motion preference', () => {
@@ -184,5 +271,7 @@ test.describe('without a motion preference', () => {
     await expect(bar).toBeVisible();
 
     await expect(bar).toHaveCSS('animation-name', 'wf-run-sweep');
+    const share = await barShare(canvas);
+    expect(share).toBeLessThan(0.8);
   });
 });
