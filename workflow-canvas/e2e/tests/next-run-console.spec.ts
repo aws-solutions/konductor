@@ -75,6 +75,21 @@ const atEnd = (lines: Locator) =>
     (box) => box.scrollHeight - box.clientHeight - box.scrollTop <= 4,
   );
 
+// Scrolls the box to its first line, as a person reading back does. The box
+// has to be taller than its window for that to move anything, so this waits
+// for the lines to be laid out, and sends the scroll event with the move: a
+// `scrollTop` written from script fires none of its own in every browser.
+async function scrollToFirstLine(lines: Locator): Promise<void> {
+  await expect(lines).toContainText('Step 40 of draft');
+  await expect
+    .poll(() => lines.evaluate((box) => box.scrollHeight > box.clientHeight))
+    .toBe(true);
+  await lines.evaluate((box) => {
+    box.scrollTop = 0;
+    box.dispatchEvent(new Event('scroll'));
+  });
+}
+
 test('follows the lines that arrive after it is already scrolling', async ({
   canvas,
 }) => {
@@ -106,12 +121,8 @@ test('stops following once the person has scrolled up, then follows again', asyn
 }) => {
   await ranWithLines(canvas);
   const lines = dockLines(canvas, 'draft');
-  await expect(lines).toContainText('Step 40 of draft');
 
-  await lines.evaluate((box) => {
-    box.scrollTop = 0;
-    box.dispatchEvent(new Event('scroll'));
-  });
+  await scrollToFirstLine(lines);
   await expect(jump(canvas)).toBeVisible();
   const held = await lines.evaluate((box) => box.scrollTop);
 
@@ -143,10 +154,9 @@ test('keeps the keyboard on the lines after a jump from the keyboard', async ({
 }) => {
   await ranWithLines(canvas);
   const lines = dockLines(canvas, 'draft');
-  await lines.evaluate((box) => {
-    box.scrollTop = 0;
-  });
+  await scrollToFirstLine(lines);
   const control = jump(canvas);
+  await expect(control).toBeVisible();
   await control.focus();
 
   await canvas.page.keyboard.press('Enter');
