@@ -1,10 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, type Locator, type Page } from '@playwright/test';
 
-/** View labels in display order, including the Library place. */
-export const TAB_NAMES = ['Design', 'Run', 'Library'] as const;
+/** View labels in display order, including the places of the top bar. */
+export const TAB_NAMES = ['Design', 'Run', 'Library', 'Runs'] as const;
 /** The label of one page view. */
 export type TabName = (typeof TAB_NAMES)[number];
+
+/** The labels of the top bar's places other than the canvas. */
+export const PLACE_NAMES = ['Library', 'Runs'] as const;
+/** The label of one such place. */
+export type PlaceName = (typeof PLACE_NAMES)[number];
+
+const isPlace = (name: TabName): name is PlaceName =>
+  (PLACE_NAMES as readonly string[]).includes(name);
 
 /** The two modes of the page. */
 export type ThemeName = 'light' | 'dark';
@@ -97,8 +105,8 @@ export class WorkflowCanvasPage {
   }
 
   tab(name: TabName): Locator {
-    return name === 'Library'
-      ? this.page.getByRole('button', { name: 'Library' })
+    return isPlace(name)
+      ? this.page.getByRole('button', { name, exact: true })
       : this.page.getByRole('tab', { name });
   }
 
@@ -172,14 +180,16 @@ export class WorkflowCanvasPage {
 
   /** Asserts `name` is the selected view and its panel is showing. */
   async expectTabShown(name: TabName): Promise<void> {
-    const canvas = this.page.getByRole('button', { name: 'Canvas' });
-    const library = this.page.getByRole('button', { name: 'Library' });
-    if (name === 'Library') {
-      await expect(library).toHaveAttribute('aria-current', 'page');
-      await expect(canvas).not.toHaveAttribute('aria-current', 'page');
-    } else {
-      await expect(canvas).toHaveAttribute('aria-current', 'page');
-      await expect(library).not.toHaveAttribute('aria-current', 'page');
+    const current = isPlace(name) ? name : 'Canvas';
+    for (const label of ['Canvas', ...PLACE_NAMES] as const) {
+      const place = this.page.getByRole('button', { name: label, exact: true });
+      if (label === current) {
+        await expect(place).toHaveAttribute('aria-current', 'page');
+      } else {
+        await expect(place).not.toHaveAttribute('aria-current', 'page');
+      }
+    }
+    if (!isPlace(name)) {
       for (const tabName of ['Design', 'Run'] as const) {
         await expect(this.tab(tabName)).toHaveAttribute(
           'aria-selected',
@@ -196,6 +206,12 @@ export class WorkflowCanvasPage {
     if (name === 'Run') await expect(this.runButton).toBeVisible();
     else if (name === 'Library') {
       await expect(this.page.getByText('Workflow Library')).toBeVisible();
+    } else if (name === 'Runs') {
+      await expect(
+        this.page.getByRole('region', {
+          name: 'Past runs of this workflow',
+        }),
+      ).toBeVisible();
     } else await this.expectWorkflowDrawn();
   }
 
