@@ -917,17 +917,17 @@ to Canvas returns to the canvas view it was left from.
   which is the one it started on, and reads nothing.
 - **A past run is drawn against the file as it is saved now.** Nothing in this
   version of the contract carries the workflow a run used: `GET /api/runs`
-  gives a run's id, start, status and goal, and its events give stage names and
-  states. So a run the page did not start itself says, above the drawing, that
-  the stages are the file as it is saved now; a stage no event of the run named
-  carries no state at all, in its card and in its panel, rather than the
-  `Not run` of a stage that was in the run and did not start; and a stage the
-  run's events name that the file no longer has is named in that note. A run
-  this page started is drawn from the file it kept at that moment, as the Run
-  view draws it, and says none of this. An immutable workflow snapshot or
-  revision on a run, which a client could read back, would let a past run be
-  drawn as it ran; that is a server dependency, and no contract or stub change
-  was made for it here.
+  gives a run's id, start, status and goal, and its events give stage names
+  and states. So a run the page did not start itself says, above the drawing,
+  that the stages are the file as it is saved now; a stage no event of the run
+  named is marked as one the run reported nothing of, in its card and in its
+  panel, rather than carrying the `Not run` of a stage that was in the run and
+  did not start; and a stage the run's events name that the file no longer has
+  is named in that note. A run this page started is drawn from the file it
+  kept at that moment, as the Run view draws it, and says none of this. An
+  immutable workflow snapshot or revision on a run, which a client could read
+  back, would let a past run be drawn as it ran; that is a server dependency,
+  and no contract or stub change was made for it here.
 - A run still going that the page is not already following has its own clock
   in this place, ticking every `RUN_TICK_MS`, so its elapsed time moves on
   through a stage that sends nothing for the twenty seconds a long poll can be
