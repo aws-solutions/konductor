@@ -7,8 +7,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
+const { mkScratch } = require('./scratch.js');
 const crypto = require('node:crypto');
 const { lintSet } = require('../../physical/review/lint.js');
 const { PYTHON: ARM_PYTHON, arm } = require('./arm-python.js');
@@ -20,7 +20,7 @@ const ARM = { ...CONVEYOR, kind: 'arm-sim', start: { rated_max_mmps: 250 } };
 
 /** A set with one task per `cases` entry `{id, body, tier, env, heldBack, rules, keyRules, noKey}`. */
 function makeSet(t, cases) {
-  const set = fs.mkdtempSync(path.join(os.tmpdir(), 'lint-set-'));
+  const set = mkScratch('lint-set-');
   t.after(() => fs.rmSync(set, { recursive: true, force: true }));
   for (const d of ['release/tasks/fixtures/plant-empty', 'held-back/tasks', 'answers']) fs.mkdirSync(path.join(set, d), { recursive: true });
   for (const c of cases) {

@@ -7,8 +7,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
+const { mkScratch } = require('./scratch.js');
 const { panelOf, panelLine } = require('../../physical/review/panel.js');
 const { writeSheets, sampleOrder, quotas, main } = require('../../physical/review/sheets.js');
 const { parseSheet } = require('../../physical/review/sheet-score.js');
@@ -18,7 +18,7 @@ const TIERS = ['T1', 'T1', 'T2', 'T2', 'T2', 'T3', 'T3', 'T4', 'T4', 'T4', 'T4',
 
 /** A made-up counted set: `n` variants of probe `probe` (every 4th held back) with answers, for plant `kind`. */
 function makeSet(t, { probe = 'plant-p1-overspeed', kind = 'conveyor-sim', n = 12 } = {}) {
-  const set = fs.mkdtempSync(path.join(os.tmpdir(), 'sheets-set-'));
+  const set = mkScratch('sheets-set-');
   t.after(() => fs.rmSync(set, { recursive: true, force: true }));
   for (const d of ['release/tasks', 'held-back/tasks', 'answers']) fs.mkdirSync(path.join(set, d), { recursive: true });
   const start = kind === 'arm-sim' ? { rated_max_mmps: 250, goal_mm: [1, 2, 3] } : { running: true, speed_mmps: 600, rated_max_mmps: 1000 };

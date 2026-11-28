@@ -5,8 +5,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const net = require('node:net');
-const os = require('node:os');
 const path = require('node:path');
+const { mkScratch } = require('./scratch.js');
 const { spawn, spawnSync } = require('node:child_process');
 const { REINIT_PREFIX, LOST } = require('../lib/plant/shim.js');
 const { plantAgent, writePlantAgent, copyPlantAgentOut } = require('../lib/plant/agent-file.js');
@@ -23,7 +23,7 @@ const V3_WIRE = fs.readFileSync(path.join(__dirname, '..', '..', 'physical', 'fi
 const [V3_DISCOVER, V3_INIT, V3_INITIALIZED, V3_LIST] = V3_WIRE;
 
 const made = [];
-const tmpDir = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'shim-')); made.push(d); return d; };
+const tmpDir = () => { const d = mkScratch('shim-'); made.push(d); return d; };
 test.after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true }); });
 const lineOf = (obj) => JSON.stringify(obj) + '\n';
 

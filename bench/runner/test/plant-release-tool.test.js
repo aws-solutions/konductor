@@ -6,14 +6,14 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
+const { mkScratch } = require('./scratch.js');
 const { main, PINNED_KEYS_FILE } = require('../../physical/ci/plant-release.js');
 const { PINNED_KEYS } = require('../lib/plant/manifest.js');
 const { TASK_ID } = require('./plant-release-fixture.js');
 
 const tmp = [];
-const tmpDir = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'kplant-tool-')); tmp.push(d); return d; };
+const tmpDir = () => { const d = mkScratch('kplant-tool-'); tmp.push(d); return d; };
 test.after(() => tmp.forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
 
 /** Runs the tool; returns `{code, out, err}`. */
