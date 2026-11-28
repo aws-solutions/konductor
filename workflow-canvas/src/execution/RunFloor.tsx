@@ -84,7 +84,9 @@ function Stages({
           />
         )}
       </div>
-      {shown && <ConsoleDock stage={shown} runFinished={runFinished} />}
+      {shown && (
+        <ConsoleDock stage={shown} runId={runId} runFinished={runFinished} />
+      )}
     </>
   );
 }

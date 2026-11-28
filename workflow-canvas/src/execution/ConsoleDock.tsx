@@ -25,10 +25,16 @@ import './console-dock.css';
  */
 export function ConsoleDock({
   stage,
+  runId,
   runFinished,
 }: {
   /** The stage as `applyRunEvents` keeps it, with its lines oldest first. */
   stage: FollowedStage;
+  /**
+   * The run the stage belongs to. Runs of one workflow share stage names, so
+   * the dock needs the run to tell one run's first stage from the next one's.
+   */
+  runId: string | undefined;
   /** Whether the run has ended, so no further line can come. */
   runFinished: boolean;
 }) {
@@ -38,10 +44,12 @@ export function ConsoleDock({
   const pane = useRef<HTMLDivElement>(null);
   const { name } = stage;
   const { lines, dropped } = dockLines(stage);
-  // Another stage starts at its own last line, following again.
+  // Another stage, and another run of the same stage, start at their own last
+  // line and follow it. Without the run, a dock scrolled up in one run would
+  // offer Jump to latest over the empty console of the next one.
   useEffect(() => {
     setFollowing(true);
-  }, [name]);
+  }, [name, runId]);
   return (
     <section
       className="wf-dock"
@@ -83,7 +91,7 @@ export function ConsoleDock({
               from this scope, which code-pane.css declares them in. */}
           <div className="wf-code-pane" ref={pane}>
             <CodeLines
-              key={name}
+              key={`${runId ?? ''}:${name}`}
               lines={lines}
               label={`Console dock of ${name}`}
               followEnd

@@ -744,10 +744,13 @@ values that fit the contract.
   control takes itself off the page once the box follows again, so the jump
   moves the keyboard to the box of lines first rather than leaving it on the
   document body. It jumps with no animation, so it does not move against a
-  reduced motion setting. The dock and the Console tab read the one run the page follows,
-  fetch nothing of their own, and share one rule for what an empty console
-  says. The dock's box of lines is the same code pane the tabs use, so it
-  keeps that pane's colours, edge and keyboard ring.
+  reduced motion setting. Another stage, and another run of the same stage,
+  start the dock at their own last line and following, so a dock scrolled up
+  in one run does not offer to jump over the empty console of the next. The
+  dock and the Console tab read the one run the page follows, fetch nothing of
+  their own, and share one rule for what an empty console says. The dock's box
+  of lines is the same code pane the tabs use, so it keeps that pane's
+  colours, edge and keyboard ring.
 - **Run** calls `POST /api/run` with the goal and the other input values, then
   follows the run through `GET /api/runs/{id}/events`, a long poll the server
   may hold open for `LONG_POLL_WAIT_S` seconds. Run is off from the click until

@@ -18,9 +18,20 @@ function stageOf(change: Partial<FollowedStage> = {}): FollowedStage {
   };
 }
 
-function renderDock(change: Partial<FollowedStage> = {}, runFinished = false) {
+const RUN = '20261024-0412-a7b3c';
+const NEXT_RUN = '20261024-0430-k2m9q';
+
+function renderDock(
+  change: Partial<FollowedStage> = {},
+  runFinished = false,
+  runId = RUN,
+) {
   return render(
-    <ConsoleDock stage={stageOf(change)} runFinished={runFinished} />,
+    <ConsoleDock
+      stage={stageOf(change)}
+      runId={runId}
+      runFinished={runFinished}
+    />,
   );
 }
 
@@ -127,6 +138,50 @@ describe('ConsoleDock', () => {
     fireEvent.click(jump);
 
     expect(document.activeElement).toBe(lines);
+  });
+
+  it('follows again in the next run of a stage of the same name', () => {
+    // Runs of one workflow share stage names, and the dock stays mounted
+    // across them, so a dock scrolled up in one run must not carry that into
+    // the next one and offer to jump over an empty console.
+    const { rerender } = renderDock();
+    scrollTo(box(), 0);
+    expect(screen.getByTestId('run-console-jump')).toBeTruthy();
+
+    rerender(
+      <ConsoleDock
+        stage={stageOf({ console: [] })}
+        runId={NEXT_RUN}
+        runFinished={false}
+      />,
+    );
+
+    expect(screen.queryByTestId('run-console-jump')).toBeNull();
+  });
+
+  it('keeps following the lines that arrive in that next run', () => {
+    const { rerender } = renderDock();
+    scrollTo(box(), 0);
+
+    rerender(
+      <ConsoleDock
+        stage={stageOf({ console: [] })}
+        runId={NEXT_RUN}
+        runFinished={false}
+      />,
+    );
+    rerender(
+      <ConsoleDock
+        stage={stageOf({ console: [{ n: 1, text: 'Reading the goal' }] })}
+        runId={NEXT_RUN}
+        runFinished={false}
+      />,
+    );
+
+    // jsdom measures an unlaid-out box as scrolled to its end, so the follow
+    // rule reads the box as following and no jump control is offered.
+    expect(screen.queryByTestId('run-console-jump')).toBeNull();
+    expect(within(box()).getByText('Reading the goal')).toBeTruthy();
   });
 
   it('puts the box back on its last line and follows again', () => {
