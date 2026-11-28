@@ -55,26 +55,34 @@ function SequenceOut() {
   );
 }
 
-function DataIn() {
+// A data port, where an output link starts or ends. A drawing that cannot be
+// edited still needs it: an output link is anchored to it, and an edge whose
+// port is gone cannot be drawn. `quiet` leaves it in place and takes away the
+// dot and the connection, so nothing offers to draw a link from it.
+function portClass(side: 'in' | 'out', quiet: boolean): string {
+  return `wf-data-port wf-data-port-${side}${quiet ? ' wf-data-port-quiet' : ''}`;
+}
+
+function DataIn({ quiet }: { quiet: boolean }) {
   return (
     <Handle
       type="target"
       position={Position.Left}
       id={DATA_IN}
-      isConnectable
-      className="wf-data-port wf-data-port-in"
+      isConnectable={!quiet}
+      className={portClass('in', quiet)}
     />
   );
 }
 
-function DataOut() {
+function DataOut({ quiet }: { quiet: boolean }) {
   return (
     <Handle
       type="source"
       position={Position.Right}
       id={DATA_OUT}
-      isConnectable
-      className="wf-data-port wf-data-port-out"
+      isConnectable={!quiet}
+      className={portClass('out', quiet)}
     />
   );
 }
@@ -227,36 +235,43 @@ function IntentControls({
  * stage has got only as its state, which the word beside it already says, so
  * a bar with no value of its own would read as an empty progress bar.
  */
-function RunBlock({ run, stage }: { run: StageRunCard; stage: string }) {
+function RunBlock({
+  run,
+  stage,
+}: {
+  run: StageRunCard | undefined;
+  stage: string;
+}) {
   return (
-    <div className="wf-run-block" data-state={run.state}>
-      <div className="wf-run-state">{run.word}</div>
+    <div className="wf-run-block" data-state={run?.state ?? 'none'}>
+      <div className="wf-run-head">
+        <span className="wf-run-state">{run?.word ?? 'No run yet'}</span>
+        {/* The box below holds CARD_CONSOLE_LINES rows and no more, so the
+            note that earlier lines are gone sits here instead of taking one
+            of them from the newest line. */}
+        {run?.dropped && run.lines.length > 0 && (
+          <span className="wf-run-dropped">earlier lines not shown</span>
+        )}
+      </div>
       <div className="wf-run-bar" aria-hidden="true">
         <span
           className="wf-run-bar-fill"
-          {...(run.done === undefined
+          {...(run?.done === undefined
             ? {}
             : { style: { width: `${run.done * 100}%` } })}
         />
       </div>
       <div className="wf-run-lines" data-testid={`run-lines-${stage}`}>
-        {run.lines.length === 0 ? (
-          <div className="wf-run-line-note">{run.emptyNote}</div>
+        {run === undefined || run.lines.length === 0 ? (
+          <div className="wf-run-line-note">
+            {run?.emptyNote ?? 'Nothing has run yet'}
+          </div>
         ) : (
-          <>
-            {run.dropped && (
-              <div className="wf-run-line-note">Earlier lines</div>
-            )}
-            {run.lines.map((text, index) => (
-              <div
-                className="wf-run-line"
-                key={`${index}-${text}`}
-                title={text}
-              >
-                {text}
-              </div>
-            ))}
-          </>
+          run.lines.map((text, index) => (
+            <div className="wf-run-line" key={`${index}-${text}`} title={text}>
+              {text}
+            </div>
+          ))
         )}
       </div>
     </div>
@@ -272,12 +287,12 @@ export function StageNode({ data }: NodeProps<FlowNode<StageGraphNode>>) {
     >
       <NodeShape
         width={NODE_WIDTH.stage}
-        height={stageCardHeight(data.run !== undefined)}
+        height={stageCardHeight(data.runBlock === true)}
         radius={NODE_RADIUS.stage}
       />
       <SequenceIn />
-      <DataIn />
-      <DataOut />
+      <DataIn quiet={data.readOnly === true} />
+      <DataOut quiet={data.readOnly === true} />
       <div
         className="wf-agent-badge"
         data-color={agentColor(data.agent)}
@@ -309,7 +324,7 @@ export function StageNode({ data }: NodeProps<FlowNode<StageGraphNode>>) {
             {data.problem}
           </div>
         )}
-        {data.run && <RunBlock run={data.run} stage={data.name} />}
+        {data.runBlock && <RunBlock run={data.run} stage={data.name} />}
       </div>
       {data.endsRun ? (
         <span className="wf-node-stop">

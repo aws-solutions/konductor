@@ -64,8 +64,9 @@ function stageSpecOf(stage: WorkflowView['stages'][number]): StageSpec {
 /**
  * The workflow as the Run view draws it: the saved file, with the state, the
  * bar and the last console lines of each stage taken from `run` when there is
- * a run to draw. Without a run the stages carry nothing of one, so the
- * drawing is the Design drawing without its editing.
+ * a run to draw. Without a run the stages carry nothing of one, and their
+ * cards keep the room a run needs all the same, so the drawing never changes
+ * size under a person who is watching.
  *
  * A run follows the stages of the file it was started from. A stage the run
  * does not name is drawn with no run state, which is what a file saved since
@@ -89,6 +90,7 @@ export function runDrawingSpec(
     paramCount: Object.keys(view.params ?? {}).length,
     checkCount: (view.intent.accept ?? []).length,
     readOnly: true,
+    runMode: true,
     stages: view.stages.map((stage) => {
       const card = cards.get(stage.name);
       return {

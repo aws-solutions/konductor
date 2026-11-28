@@ -95,20 +95,23 @@ function stageNode(
   stage: StageSpec,
   harness: string,
   place: { at: number; of: number } | undefined,
+  { readOnly, runMode }: { readOnly: boolean; runMode: boolean },
 ): Unplaced<StageGraphNode> {
   return {
     id: stageNodeId(stage.id ?? stage.name),
     ariaLabel: stageLabel(stage, harness, place),
     type: 'stage',
     width: NODE_WIDTH.stage,
-    height: stageCardHeight(stage.run !== undefined),
+    height: stageCardHeight(runMode),
     data: {
       name: stage.name,
       agent: stage.agent,
       harness,
       ...descriptionOf(stage),
       ...problemOf(stage),
+      ...(runMode ? { runBlock: true as const } : {}),
       ...(stage.run === undefined ? {} : { run: stage.run }),
+      ...(readOnly ? { readOnly: true as const } : {}),
     },
   };
 }
@@ -186,7 +189,10 @@ export function buildGraph(spec: WorkflowSpec, harness: string): CanvasGraph {
   const nodes = stackDown<UnplacedNode>([
     intentNode(spec),
     ...spec.stages.map((stage, index) =>
-      stageNode(stage, harness, placeOf(spec.stages, index)),
+      stageNode(stage, harness, placeOf(spec.stages, index), {
+        readOnly: spec.readOnly === true,
+        runMode: spec.runMode === true,
+      }),
     ),
   ]);
   const ordered = withStopMarks({ nodes, edges: chain(nodes) });

@@ -262,11 +262,29 @@
   margin-top: 8px;
 }
 
+/* The state of the stage, and what the line box below leaves out. */
+.wf-run-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  overflow: hidden;
+}
+
 .wf-run-state {
   color: var(--wf-run-pending);
   font: 600 9.5px var(--wf-font-code);
   letter-spacing: 0.12em;
   text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.wf-run-dropped {
+  overflow: hidden;
+  color: var(--wf-run-pending);
+  font: italic 9px var(--wf-font-code);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .wf-run-block[data-state='running'] .wf-run-state {
@@ -325,9 +343,13 @@
   }
 }
 
+/*
+ * With reduced motion the band stops moving and stays a band: a full fill is
+ * how a finished stage reads, which a working one must not borrow.
+ */
 @media (prefers-reduced-motion: reduce) {
   .wf-run-block[data-state='running'] .wf-run-bar-fill {
-    width: 100%;
+    margin-left: 30%;
     animation: none;
   }
 }
@@ -479,6 +501,15 @@
   background: var(--wf-port);
   box-shadow: 0 0 0 1px var(--wf-port);
   content: '';
+}
+
+/*
+ * A data port of a drawing that cannot be edited. It stays in place, because
+ * an output link is anchored to it, and shows nothing: there is no link to
+ * draw from it.
+ */
+.react-flow .wf-data-port-quiet {
+  visibility: hidden;
 }
 
 .react-flow .wf-data-port {

@@ -68,6 +68,90 @@ describe('WorkflowCanvas, on Enter and Space', () => {
   });
 });
 
+// A workflow whose second stage reads an output of the first, so the graph
+// carries a data edge as well as its run-order edges.
+const LINKED = {
+  name: 'linked',
+  intent: { outcome: 'Ship it' },
+  stages: [
+    {
+      name: 'plan',
+      agent: 'k-architect',
+      outputs: { design: 'DESIGN.md' },
+    },
+    { name: 'build', agent: 'k-developer', prompt: 'Read {plan.design}.' },
+  ],
+};
+
+const nodeDescription = () =>
+  [...document.querySelectorAll('[id^="react-flow__node-desc"]')]
+    .map((element) => element.textContent)
+    .join(' ');
+
+describe('WorkflowCanvas on a drawing that cannot be edited', () => {
+  it('shows no data port on a read-only card, and offers no connection', () => {
+    render(
+      <WorkflowCanvas
+        graph={buildGraph({ ...LINKED, readOnly: true }, 'kiro-cli')}
+        selection={{
+          selectedId: undefined,
+          opens: 'detail',
+          onSelect: vi.fn(),
+        }}
+      />,
+    );
+    const ports = document.querySelectorAll('.wf-data-port');
+
+    // The ports stay in place, because an output link is anchored to them,
+    // and every one of them is quiet.
+    expect(ports.length).toBe(4);
+    expect(document.querySelectorAll('.wf-data-port-quiet').length).toBe(4);
+    expect(document.querySelectorAll('.wf-data-port.connectable').length).toBe(
+      0,
+    );
+  });
+
+  it('shows the data ports on a drawing that can be edited', () => {
+    render(
+      <WorkflowCanvas
+        graph={buildGraph(LINKED, 'kiro-cli')}
+        selection={{ selectedId: undefined, onSelect: vi.fn() }}
+        linking={{ onDelete: vi.fn() }}
+      />,
+    );
+
+    expect(document.querySelectorAll('.wf-data-port').length).toBe(4);
+    expect(document.querySelectorAll('.wf-data-port-quiet').length).toBe(0);
+  });
+
+  it('says choosing a stage shows its details, not that it edits one', () => {
+    render(
+      <WorkflowCanvas
+        graph={buildGraph({ ...LINKED, readOnly: true }, 'kiro-cli')}
+        selection={{
+          selectedId: undefined,
+          opens: 'detail',
+          onSelect: vi.fn(),
+        }}
+      />,
+    );
+
+    expect(nodeDescription()).toContain('show its details');
+    expect(nodeDescription()).not.toContain('Properties');
+  });
+
+  it('says choosing a stage edits it when the canvas can edit', () => {
+    render(
+      <WorkflowCanvas
+        graph={buildGraph(LINKED, 'kiro-cli')}
+        selection={{ selectedId: undefined, onSelect: vi.fn() }}
+      />,
+    );
+
+    expect(nodeDescription()).toContain('edit it in Properties');
+  });
+});
+
 describe('WorkflowCanvas stage diagnostics', () => {
   it('shows the diagnostic text and includes it in the node name', () => {
     const problem = 'The reference {plan.missing} names no output.';

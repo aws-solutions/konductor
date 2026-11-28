@@ -216,6 +216,18 @@ describe('buildGraph', () => {
     ]);
   });
 
+  it('states the size of every node, so the canvas keeps its port bounds', () => {
+    const { nodes } = buildGraph(HELLO, 'kiro-cli');
+
+    // A node handed over without this loses the bounds of its ports, and the
+    // canvas then draws no edge from them until it has measured the card
+    // again. The drawing is rebuilt whenever a run moves on, so the edges
+    // would blink out through the whole run.
+    expect(nodes.map((node) => node.measured)).toEqual(
+      nodes.map((node) => ({ width: node.width, height: node.height })),
+    );
+  });
+
   it('draws a workflow with no stages as the intent on its own', () => {
     const { nodes, edges } = buildGraph({ ...HELLO, stages: [] }, 'kiro-cli');
 

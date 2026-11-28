@@ -47,6 +47,14 @@ export interface WorkflowSpec {
   checkCount?: number;
   /** Nothing in the drawing can be edited, as in Run mode. */
   readOnly?: boolean;
+  /**
+   * The drawing follows a run, so every stage card keeps the room its run
+   * state needs whether there is a run yet or not. A card that changed size
+   * would make the drawing jump, and the canvas drops the edges of a node it
+   * has to measure again, which leaves the run-order edges missing for a
+   * frame or two.
+   */
+  runMode?: boolean;
   stages: readonly StageSpec[];
 }
 
@@ -60,6 +68,12 @@ interface Placed {
   position: { x: number; y: number };
   width: number;
   height: number;
+  /**
+   * The size the card draws at, stated rather than left for the canvas to
+   * find. See `stackDown` for why a canvas that is not told it cannot draw
+   * the edges between the cards.
+   */
+  measured: { width: number; height: number };
 }
 
 /** The start of the workflow: what it is meant to achieve. */
@@ -92,15 +106,22 @@ export type StageGraphNode = Placed & {
     endsRun?: true;
     /** What that stop mark shows; left out while the run may still reach it. */
     stopState?: StopMarkState;
+    /** The card keeps the room a run needs, as it does in Run mode. */
+    runBlock?: true;
     /** Where the stage is in the run being drawn; left out in Design. */
     run?: StageRunCard;
+    /**
+     * Nothing on the card can be edited, so it draws no link handle. The
+     * drawing it belongs to says so with `WorkflowSpec.readOnly`.
+     */
+    readOnly?: true;
   };
 };
 
 export type GraphNode = IntentGraphNode | StageGraphNode;
 
 /** A node that has its content and size but is not placed yet. */
-export type Unplaced<N extends GraphNode> = Omit<N, 'position'>;
+export type Unplaced<N extends GraphNode> = Omit<N, 'position' | 'measured'>;
 
 /** Any kind of node, not placed yet. */
 export type UnplacedNode = Unplaced<IntentGraphNode> | Unplaced<StageGraphNode>;

@@ -9,6 +9,7 @@ import {
   type FollowedRun,
   type RunEvent,
 } from './core/run-follow';
+import { CARD_CONSOLE_LINES } from './core/run-drawing';
 import type { CheckRow } from './core/run-checks';
 import type { RunSummaryRow } from './core/run-history';
 import { runProgress } from './core/run-progress';
@@ -141,6 +142,32 @@ describe('RunFloor', () => {
     expect(screen.getByRole('list', { name: 'Past runs' })).toBeTruthy();
   });
 
+  it('keeps the newest console line on the card when earlier ones are cut', () => {
+    const many = runWith([
+      { seq: 1, type: 'stage_state', stage: 'draft', status: 'running' },
+      ...Array.from({ length: CARD_CONSOLE_LINES + 2 }, (_, index) =>
+        line(index + 2, 'draft', index + 1, `step ${index + 1}`),
+      ),
+    ]);
+    render(floor(many));
+    const box = screen.getByTestId('run-lines-draft');
+
+    // The box holds the last lines and nothing else: the note that earlier
+    // ones are gone must not take a row from them.
+    expect(box.children).toHaveLength(CARD_CONSOLE_LINES);
+    expect(box.lastElementChild?.textContent).toBe(
+      `step ${CARD_CONSOLE_LINES + 2}`,
+    );
+    expect(box.textContent).not.toContain('earlier lines');
+    expect(cardText('draft')).toContain('earlier lines not shown');
+  });
+
+  it('says nothing about earlier lines when every one is on the card', () => {
+    renderFloor(RUNNING);
+
+    expect(cardText('draft')).not.toContain('earlier lines');
+  });
+
   it('draws the intent and the run-order edges, with no editing control on them', () => {
     renderFloor(RUNNING);
 
@@ -236,8 +263,23 @@ describe('RunFloor', () => {
     expect(screen.getByText('No run yet.')).toBeTruthy();
     expect(screen.queryByTestId('run-progress')).toBeNull();
     expect(card('draft')).toBeTruthy();
-    expect(screen.queryByTestId('run-lines-draft')).toBeNull();
+    // The card keeps the room a run needs, and says it has none yet.
+    expect(cardText('draft')).toContain('No run yet');
+    expect(screen.getByTestId('run-lines-draft').textContent).toBe(
+      'Nothing has run yet',
+    );
     expect(screen.getByRole('heading', { name: 'Past runs' })).toBeTruthy();
+  });
+
+  it('keeps a stage card the same size before a run and during one', () => {
+    const { rerender } = renderFloor(undefined);
+    const before = card('draft').querySelector('svg')?.getAttribute('height');
+
+    rerender(floor(RUNNING));
+
+    expect(card('draft').querySelector('svg')?.getAttribute('height')).toBe(
+      before,
+    );
   });
 
   it('says a run with no stages has none', () => {
