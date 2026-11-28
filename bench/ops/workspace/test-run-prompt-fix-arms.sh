@@ -99,8 +99,8 @@ run() {  # run S ARGS...: the script with the stub overrides; sets code and writ
 }
 calls() { local n; n=$(grep -c . "$T/calls.log" 2>/dev/null) || true; echo "${n:-0}"; }
 
-S1=$(mktemp -d /var/tmp/pfa-s1.XXXX); S2=$(mktemp -d /var/tmp/pfa-s2.XXXX); S3=$(mktemp -d /var/tmp/pfa-s3.XXXX); S5=$(mktemp -d /var/tmp/pfa-s5.XXXX)
-trap 'find "$T" "$S1" "$S2" "$S3" "$S5" -mindepth 1 -delete; rmdir "$T" "$S1" "$S2" "$S3" "$S5"' EXIT
+S1=$(mktemp -d /var/tmp/pfa-s1.XXXX); S2=$(mktemp -d /var/tmp/pfa-s2.XXXX); S3=$(mktemp -d /var/tmp/pfa-s3.XXXX); S5=$(mktemp -d /var/tmp/pfa-s5.XXXX); S6=$(mktemp -d /var/tmp/pfa-s6.XXXX)
+trap 'find "$T" "$S1" "$S2" "$S3" "$S5" "$S6" -mindepth 1 -delete; rmdir "$T" "$S1" "$S2" "$S3" "$S5" "$S6"' EXIT
 
 run "$S1" --plan
 { [ "$code" = 0 ] && grep -q 'plan only: nothing was run' "$T/log" && grep -qE '^smoke +12 ' "$T/log" && grep -qE '^A +81 ' "$T/log" && [ "$(calls)" = 0 ] \
@@ -129,6 +129,11 @@ grep -q -- '--arms konductor-coordinator=c042c7ba7520a3332f1151e3f9733f7033557e6
   && ok "the frozen plan records the kiro-cli path, sha256 and version" || bad "plan kiroCli: $(node -p "JSON.stringify(require('$S1/plan.json').kiroCli)")"
 run "$S1" smoke --foreground
 [ "$code" = 0 ] && [ "$(calls)" = 12 ] && ok "a rerun skips finished runs" || bad "rerun (exit $code, $(calls) calls)"
+# smoke8 (the v3 smoke option): vanilla and the adaptive arm only, 8 runs, cap 100, and it writes the gate A needs.
+: > "$T/calls.log"
+run "$S6" smoke8 --foreground
+{ [ "$code" = 0 ] && grep -qx PASS "$S6/smoke.gate" && [ "$(calls)" = 8 ] && ! grep -q 'konductor-coordinator' "$T/calls.log" && [ "$(grep -c -- '--budget-credits 100' "$T/calls.log")" = 1 ]; } \
+  && ok "smoke8 runs 8 runs without the coordinator, starts at cap 100 and passes the gate" || bad "smoke8 (exit $code, $(calls) calls): $(tail -3 "$T/log")"
 
 # Reply check: free plan, reviewer check, paid step with stubs, rerun, and the run cap.
 : > "$T/calls.log"

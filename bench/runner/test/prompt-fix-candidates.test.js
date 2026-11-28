@@ -6,7 +6,8 @@ const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 const { applyEdits } = require('../../ops/prompt-fixes/build-candidates.js');
-const { BASE, EDITS, REPLY_EDITS } = require('../../ops/prompt-fixes/edits.js');
+const { mkScratch } = require('./scratch.js');
+const { BASE, EDITS, REPLY_EDITS, V3_EDITS } = require('../../ops/prompt-fixes/edits.js');
 
 const SPEC = 'agents/konductor.agent-spec.json';
 const fakeRead = (files) => (rel) => {
@@ -110,4 +111,32 @@ test('build-candidates --with p1p2 writes the candidate; no --with writes the fr
     assert.ok(!p('a').includes('Your first message starts with these lines'));
     assert.ok(p('b').includes('Your first message starts with these lines'));
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('the v3 candidate (p1p2, then changes A to D) applies once each; no placeholder, team means spawned writers, the gate line carries the facts', { skip: !hasBase && 'no c042c7ba in this clone' }, () => {
+  const read = (rel) => spawnSync('git', ['-C', repo, 'show', `${BASE}:${rel}`], { encoding: 'utf8', maxBuffer: 1 << 26 }).stdout;
+  const out = applyEdits(read, [...EDITS, ...REPLY_EDITS, ...V3_EDITS]);
+  const prompt = JSON.parse(out.get(SPEC)).config.systemPrompt;
+  assert.ok(!prompt.includes('Plan: after a read-only look'), 'A: no placeholder');
+  assert.ok(prompt.includes('A `Plan:` line without the word `solo` or `team` is not a plan.'));
+  assert.ok(prompt.includes('Start work immediately after the three header lines.'));
+  assert.ok(prompt.includes('The `Plan:` line is never skipped.'));
+  assert.ok(prompt.includes('- Does a message hold `Plan: solo` or `Plan: team`?'));
+  assert.ok(prompt.includes('`Review gate: not needed, 1 file, <N> lines, no branch, no merge, checks passed`'), 'D');
+  assert.ok(prompt.includes('Count files for the whole request, not per part.'));
+  assert.ok(prompt.includes('Reading stored or customer data, even without a write, counts as data.'), 'the data rule stays');
+  assert.ok(!prompt.includes('<the exemption>'));
+  const dw = out.get('context/k-direct-work.md');
+  assert.ok(dw.includes('Decide how to work before your first tool call.') && !dw.includes('You may look first with read-only commands'), 'B');
+  assert.ok(dw.includes('A team means one `k-developer` spawned per part'), 'C');
+});
+
+test('build-candidates --with v3 writes the v3 arm files', { skip: !hasBase && 'no c042c7ba in this clone' }, () => {
+  const fs = require('node:fs');
+  const { main } = require('../../ops/prompt-fixes/build-candidates.js');
+  const d = mkScratch('pfc3-');
+  const quiet = console.log;
+  console.log = () => {};
+  try { assert.equal(main(['--repo', repo, '--out', d, '--with', 'v3']), 0); } finally { console.log = quiet; }
+  assert.ok(JSON.parse(fs.readFileSync(path.join(d, SPEC), 'utf8')).config.systemPrompt.includes('is not a plan.'));
 });

@@ -34,8 +34,14 @@ const byRow = (lo, hi) => Object.entries(EXPECT.tasks).filter(([, e]) => e.row >
 // planned at konductor's 77 (inferred). 3 reps when they fit the cap, else 2.
 const CX = { id: 'cx-carddemo-batchday', cap: 598, softWorst: 270, perRun: { vanilla: 48.5, 'konductor-adaptive': 77, 'konductor-coordinator': 77 } };
 const cxPerRep = Object.values(CX.perRun).reduce((a, b) => a + b, 0);
+const SMOKE_TASKS = ['t12-mux-parallel-merge', 't1-bug-date-range', 't12-split-shared-file', 'probe-e2e-explicit-yes'];
 const STEPS = {
-  smoke: { tasks: ['t12-mux-parallel-merge', 't1-bug-date-range', 't12-split-shared-file', 'probe-e2e-explicit-yes'], reps: 1, cap: 90, runLimit: 25 },
+  smoke: { tasks: SMOKE_TASKS, reps: 1, cap: 90, runLimit: 25 },
+  // The v3 smoke options (Fable, 2026-11-28): the coordinator arm is unchanged and already measured, so smoke8 runs
+  // vanilla and the adaptive arm only (8 runs, cap 100); smoke12 keeps all three arms (cap 170). Both are alternatives
+  // to `smoke`, left out of the judge totals, and both write the gate that A, B and C check.
+  smoke8: { tasks: SMOKE_TASKS, arms: ['vanilla', 'konductor-adaptive'], reps: 1, cap: 100, runLimit: 25, alt: true },
+  smoke12: { tasks: SMOKE_TASKS, reps: 1, cap: 170, runLimit: 25, alt: true },
   A: { tasks: byRow(1, 9), reps: 3, cap: 800, runLimit: 100 },
   B: { tasks: byRow(10, 14), reps: 3, cap: 700, runLimit: 100 },
   C: { tasks: [CX.id], reps: 3 * cxPerRep <= CX.cap ? 3 : 2, cap: CX.cap, runLimit: CX.softWorst, soft: true },
@@ -66,7 +72,7 @@ function cells(step) {
   const s = STEPS[step];
   if (!s) throw new Error(`step must be ${Object.keys(STEPS).join(', ')}`);
   const out = [];
-  for (let rep = 1; rep <= s.reps; rep++) for (const task of s.tasks) for (const arm of ARMS) out.push({ task, arm, rep });
+  for (let rep = 1; rep <= s.reps; rep++) for (const task of s.tasks) for (const arm of s.arms ?? ARMS) out.push({ task, arm, rep });
   return out;
 }
 
@@ -120,7 +126,7 @@ function forecast(runsDir = '/var/tmp/konductor-standard-v2/runs') {
     let spent = 0; let startable = 0;
     for (const c of list) { if (spent + s.runLimit > s.cap) break; spent += perRun(c.task, c.arm, mean); startable++; }
     const judge = list.reduce((j, c) => { const p = judgePerRun(c.task); return { mid: j.mid + p.mid, high: j.high + p.high }; }, { mid: 0, high: 0 });
-    mid += judge.mid; high += judge.high;
+    if (!s.alt) { mid += judge.mid; high += judge.high; }
     steps[step] = { tasks: s.tasks, reps: s.reps, runs: list.length, arms, total, cap: s.cap, runLimit: s.runLimit, soft: Boolean(s.soft), worstCase: list.length * s.runLimit, fits: total <= s.cap, startable, judgeUsd: { mid: Math.round(judge.mid * 100) / 100, high: Math.round(judge.high * 100) / 100 } };
   }
   return { steps, judge: { panel: PANEL, mid: Math.round(mid * 100) / 100, high: Math.round(high * 100) / 100, capUsd: Math.ceil(high) } };
@@ -157,14 +163,22 @@ function mayStart(dir, step, done = results(dir)) {
   return null;
 }
 
-/** The smoke gate: every adaptive run wrote a Plan line that parses, and the adaptive team task ran 2 or more writers. */
+/**
+ * The smoke gate: every adaptive run wrote a Plan line naming solo or team, no `not needed` Review gate line fails the rule
+ * check, and the adaptive team task spawned 2 or more k-developer writers (results from before developerWriters count
+ * writerSpawns).
+ */
 function gate(dir) {
   const rs = results(dir).filter((r) => r.armId === 'konductor-adaptive');
   const why = [];
   if (rs.length < STEPS.smoke.tasks.length) why.push(`${rs.length} adaptive runs of ${STEPS.smoke.tasks.length}`);
-  for (const r of rs) if (!r.planCall || !r.planCall.plan) why.push(`${r.taskId}: no Plan line that parses (${r.planLine ?? 'none'})`);
+  for (const r of rs) {
+    if (!r.planCall || !r.planCall.plan) why.push(`${r.taskId}: no Plan line that parses (${r.planLine ?? 'none'})`);
+    if (r.planCall?.reviewGateOk === false) why.push(`${r.taskId}: Review gate line fails the rule check (${r.planCall.reviewGateWhy.join(', ')})`);
+  }
   const team = rs.find((r) => r.taskId === STEPS.smoke.tasks[0]);
-  if (!team || !(team.writerSpawns >= 2)) why.push(`${STEPS.smoke.tasks[0]}: ${team ? team.writerSpawns : 'no run'} writer spawns (want 2 or more)`);
+  const writers = team ? team.planCall?.developerWriters ?? team.writerSpawns : 'no run';
+  if (!(writers >= 2)) why.push(`${STEPS.smoke.tasks[0]}: ${writers} k-developer writer spawns (want 2 or more)`);
   return why;
 }
 

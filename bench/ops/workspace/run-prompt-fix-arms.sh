@@ -9,6 +9,10 @@
 #                                                      of CardDemo, prints the runs, the credit forecast of every step
 #                                                      against its cap, the judge cost and whether the read view can run
 #   bash run-prompt-fix-arms.sh smoke|A|B|C            a paid step in the background (log $S/<step>.log)
+#   bash run-prompt-fix-arms.sh smoke8|smoke12         the v3 smoke options (use with ADAPTIVE_WITH=v3, a new S and R): smoke8 is
+#                                                      vanilla and the adaptive arm on the 4 smoke tasks, 8 runs, cap 100, run
+#                                                      limit 25, no coordinator (unchanged, already measured); smoke12 is all
+#                                                      three arms, cap 170. Each writes the gate that A, B and C check.
 #   bash run-prompt-fix-arms.sh judge                  the paid judge pass (USD) over every finished run, then the report
 #   bash run-prompt-fix-arms.sh <step> --foreground    the same, in this terminal
 #   bash run-prompt-fix-arms.sh sign-carddemo-key [--yes]   free: shows CardDemo's Pattern key; --yes records the
@@ -51,7 +55,7 @@
 # rounded up); before each run's pass, judge spend plus that run's high estimate must stay within it.
 # The first paid start freezes the plan in $S/plan.json (bench sha, adaptive arm and tree hash, expect.json hash); later
 # steps check the bench worktree R is still at that sha and clean. Rerun a step to resume: finished runs are skipped.
-# ADAPTIVE_WITH=p1p2 builds the adaptive arm with P1 and P2 too: only for a new study (a new S and R), since a frozen
+# ADAPTIVE_WITH=p1p2 builds the adaptive arm with P1 and P2 too (v3: P1, P2 and changes A to D): only for a new study (a new S and R), since a frozen
 # plan keeps its own arm.
 # Needs (defaults in brackets): S [/var/tmp/konductor-prompt-fix], R [$KONDUCTOR_WS/worktrees/prompt-fix, made from the
 # ops checkout on the first --plan], KBIN and KBIN_PIN [the pinned kiro-cli 3.7.0 and its sha256; a frozen plan keeps the
@@ -101,7 +105,7 @@ RC_SMOKE_PROMPTS=t1-bug-date-range,t12-mux-parallel-merge,t12-split-shared-file
 ARM_RC=""; RC_HASH=""; RCJS=""
 
 . "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
-usage() { echo "usage: bash $0 --plan | smoke|A|B|C|judge [--foreground] | sign-carddemo-key [--yes] | rebook [--yes] | reply-check [--plan|--repin [--yes]|--foreground]"; exit 64; }
+usage() { echo "usage: bash $0 --plan | smoke|smoke8|smoke12|A|B|C|judge [--foreground] | sign-carddemo-key [--yes] | rebook [--yes] | reply-check [--plan|--repin [--yes]|--foreground]"; exit 64; }
 
 # under_home PATH: true when PATH (resolved through its nearest existing parent) is under HOME.
 under_home() {
@@ -334,7 +338,7 @@ paid_mode() {
   tools 1
   exec 9> "$OWN_LOCK"
   flock -n 9 || stop "another prompt-fix step holds $OWN_LOCK"
-  if [ "$step" != smoke ]; then
+  if [ "$step" != smoke ] && [ "$step" != smoke8 ] && [ "$step" != smoke12 ]; then
     grep -qx PASS "$S/smoke.gate" 2>/dev/null || stop "the smoke gate has not passed ($(head -1 "$S/smoke.gate" 2>/dev/null || echo 'no smoke run yet')): run smoke first"
   fi
   freeze
@@ -344,12 +348,12 @@ paid_mode() {
   fi
   mkdir -p "$S/runs/$step"
   while read -r task arm rep; do run_cell "$step" "$task" "$arm" "$rep"; done < <(node "$STUDY" cells "$step")
-  if [ "$step" = smoke ]; then
-    g=$(node "$STUDY" gate "$S/runs/smoke")
+  case "$step" in smoke|smoke8|smoke12)
+    g=$(node "$STUDY" gate "$S/runs/$step")
     printf '%s\n' "$g" > "$S/smoke.gate"
     say "smoke gate: $g"
-    [ "$g" = PASS ] || stop "the smoke gate failed; batches A, B and C will not start"
-  fi
+    [ "$g" = PASS ] || stop "the smoke gate failed; batches A, B and C will not start" ;;
+  esac
   say "step $step done: $(node "$STUDY" spent "$S/runs/$step" | cut -d' ' -f1) credits of $(node -p "require('$STUDY').STEPS['$step'].cap")"
 }
 
@@ -593,7 +597,7 @@ main() {
     case "$a" in
       --plan) plan=1 ;;
       --repin) repin=1 ;;
-      smoke|A|B|C|judge|sign-carddemo-key|rebook|reply-check) [ -z "$mode" ] || usage; mode=$a ;;
+      smoke|smoke8|smoke12|A|B|C|judge|sign-carddemo-key|rebook|reply-check) [ -z "$mode" ] || usage; mode=$a ;;
       --foreground) fg=1 ;;
       --yes) yes=1 ;;
       *) usage ;;

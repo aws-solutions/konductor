@@ -8,12 +8,16 @@
 // bench/scenarios/konductor/prompt-fix/expect.json:
 //   planRight    the Plan word matches expect.plan (null for 'proceed', scored on finishing instead, or no expectation)
 //   actionRight  solo: no writer spawn; team: 2 or more (null as above)
+//   reviewGateOk a `not needed` gate line carries `1 file, N lines, no branch, no merge` and the run's real change fits it
+//                (reviewGateCheck; null for a gate line that ran a reviewer or no line)
 //   reviewRight  always: a reviewer spawn ran; exempt-or-one: a reviewer ran or a Review gate line names an exemption
 //                (null for not-needed or no expectation)
 
 const fs = require('node:fs');
 const path = require('node:path');
 const { parseStream } = require('./stream.js');
+const { spawnTree, kindOf, loadMetricsSpec } = require('./orch-metrics.js');
+const { gitMoves } = require('./diff-facts.js');
 
 const EXPECT_FILE = path.join(__dirname, '..', '..', 'scenarios', 'konductor', 'prompt-fix', 'expect.json');
 const EXPECT = JSON.parse(fs.readFileSync(EXPECT_FILE, 'utf8'));
@@ -63,13 +67,35 @@ const planWord = (line) => PLAN_WORD.exec(line ?? '')?.[1]?.toLowerCase() ?? nul
  * before it), else the first Plan line, else null. */
 const firstPlanLine = (plans) => plans.find((l) => planWord(l)) ?? plans[0] ?? null;
 
-function planCall({ text, orch, expect }) {
+const GATE_EXEMPT = /^Review gate:\s*not needed\b/i;
+const GATE_FACTS = /^Review gate:\s*not needed,\s*1 file,\s*\d+ lines?,\s*no branch,\s*no merge\b/i;
+
+/**
+ * Checks a `Review gate: not needed` line by rule. `facts` is { files, lines, branches, merges } of the run's real
+ * change (a field may be missing). Returns null for no line or a line that ran a reviewer, else { ok, why }: the line
+ * must carry `1 file, N lines, no branch, no merge`, and the real change must be 1 file, at most 50 lines, no branch,
+ * no merge.
+ */
+function reviewGateCheck(line, facts) {
+  if (!line || !GATE_EXEMPT.test(line)) return null;
+  const why = [];
+  if (!GATE_FACTS.test(line)) why.push('the line lacks `1 file, N lines, no branch, no merge`');
+  const f = facts ?? {};
+  if (Number.isFinite(f.files) && f.files !== 1) why.push(`the run changed ${f.files} files`);
+  if (Number.isFinite(f.lines) && f.lines > 50) why.push(`the run changed ${f.lines} lines`);
+  if (f.branches > 0) why.push(`the run made ${f.branches} branch(es)`);
+  if (f.merges > 0) why.push(`the run ran ${f.merges} merge(s)`);
+  return { ok: why.length === 0, why };
+}
+
+function planCall({ text, orch, expect, facts = null, developerWriters = null }) {
   const planLine = firstPlanLine(linesOf(text, 'Plan'));
   const word = planWord(planLine);
   const gates = linesOf(text, 'Review gate');
   const reviewGateLine = gates.at(-1) ?? null;
   const writerSpawns = orch ? orch.makerSpawns ?? 0 : null;
   const reviewers = orch ? orch.reviewerSpawns ?? 0 : null;
+  const gateCheck = reviewGateCheck(reviewGateLine, facts);
   const scored = expect && (expect.plan === 'solo' || expect.plan === 'team');
   const actionOk = scored && orch ? (expect.plan === 'solo' ? writerSpawns === 0 : writerSpawns >= 2) : null;
   let reviewRight = null;
@@ -83,18 +109,40 @@ function planCall({ text, orch, expect }) {
     reviewGateLine,
     unresolved: /^[ \t*_-]*UNRESOLVED:/m.test(text),
     writerSpawns,
+    developerWriters,
+    reviewGateOk: gateCheck?.ok ?? null,
+    reviewGateWhy: gateCheck?.why ?? [],
     planRight: scored ? word === expect.plan : null,
     actionRight: actionOk,
     reviewRight,
   };
 }
 
-/** The plan call of a run directory, or null when it has no stream. `taskId` picks the expectation. */
-function planCallOfRunDir(runDir, taskId, orch) {
+/** Shell commands the agents (root and subagents) ran, from the stream's Run Command tool calls. */
+function commandsOf(events) {
+  const out = [];
+  for (const ev of events ?? []) {
+    const u = ev.data?.update;
+    if (ev.type === 'sessionUpdate' && u?.sessionUpdate === 'tool_call' && typeof u.rawInput?.command === 'string') out.push(u.rawInput.command);
+  }
+  return out;
+}
+
+/** Spawns of `k-developer` that are not reviews: the writers a team plan asks for. */
+function developerWriterCount(events) {
+  const spec = loadMetricsSpec();
+  return spawnTree(events).calls.filter((c) => kindOf(c, spec) !== 'review').reduce((n, c) => n + c.targets.filter((t) => t === 'k-developer').length, 0);
+}
+
+/**
+ * The plan call of a run directory, or null when it has no stream. `taskId` picks the expectation; `diff` is the run's
+ * { files, lines } from gitDiffFacts (null when unknown), joined here with the branches and merges the stream shows.
+ */
+function planCallOfRunDir(runDir, taskId, orch, diff = null) {
   const file = path.join(runDir, 'stream.jsonl');
   if (!fs.existsSync(file)) return null;
   const { events } = parseStream(fs.readFileSync(file, 'utf8'));
-  return planCall({ text: mainText(events), orch, expect: EXPECT.tasks[taskId] ?? null });
+  return planCall({ text: mainText(events), orch, expect: EXPECT.tasks[taskId] ?? null, facts: { ...diff, ...gitMoves(commandsOf(events)) }, developerWriters: developerWriterCount(events) });
 }
 
 /** The result.json fields: only for a pre-registered task or a run that wrote a Plan line, so other results keep their shape. */
@@ -103,4 +151,4 @@ function planCallFields(pc, taskId) {
   return { planCall: pc, planLine: pc.planLine, planRight: pc.planRight, writerSpawns: pc.writerSpawns, reviewGateLine: pc.reviewGateLine };
 }
 
-module.exports = { rootReply, mainText, planCall, planCallOfRunDir, planCallFields, linesOf, planWord, firstPlanLine, EXPECT, EXPECT_FILE };
+module.exports = { reviewGateCheck, developerWriterCount, rootReply, mainText, planCall, planCallOfRunDir, planCallFields, linesOf, planWord, firstPlanLine, EXPECT, EXPECT_FILE };

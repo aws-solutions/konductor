@@ -187,6 +187,50 @@ const REPLY_EDITS = [
   },
 ];
 
+// Changes A to D of reports/adaptive-plan-line-p12-2026-11-28.md section 5, applied after REPLY_EDITS for the v3 arm
+// (build-candidates.js --with v3). A and B: no placeholder Plan line. C: a team is spawned writers. D: the review
+// exemption counts the whole request and the gate line carries the facts.
+const V3_EDITS = [
+  {
+    fix: 'A',
+    file: PROMPT,
+    before: 'before any tool call: the mode line the core rules give (`Orchestration: auto (default)` when no hook set one), then `Plan: solo, because <signals>` or `Plan: team (<agents>), because <signals>`, then `Skills: <name>, <name>` or `Skills: none fit`. When you need a read-only look to choose, write `Plan: after a read-only look` there, and put the real `Plan:` line first in your next message, before any write or spawn.',
+    after: 'before any tool call, with no exception: the mode line the core rules give (`Orchestration: auto (default)` when no hook set one), then `Plan: solo, because <signals>` or `Plan: team (<agents>), because <signals>`, then `Skills: <name>, <name>` or `Skills: none fit`. Choose from the words of the request. If a signal is unknown, write `unknown` for it and choose from the rest. After you read the files, if your choice changes, write one `Plan changed: <new plan>, because <why>` line. A `Plan:` line without the word `solo` or `team` is not a plan.',
+  },
+  { fix: 'A', file: PROMPT, before: '- Start work immediately. No preamble, no flattery.', after: '- Start work immediately after the three header lines. No other preamble, no flattery.' },
+  { fix: 'A', file: PROMPT, before: 'Skip the line only for a question or a one-line edit.', after: 'Skip the `Skills:` line only for a question or a one-line edit. The `Plan:` line is never skipped.' },
+  {
+    fix: 'A',
+    file: PROMPT,
+    before: '- Are my `Plan:` and `Skills:` lines already in a message? If not, write them now, before the write or spawn.',
+    after: '- Does a message hold `Plan: solo` or `Plan: team`? If not, write it now, before the next tool call.',
+  },
+  {
+    fix: 'B',
+    file: DW,
+    before: 'Decide how to work before your first write or spawn. You may look first with read-only commands (`ls`, `git status --short`, open the files the request names). Then write the Plan line (Communication Style).',
+    after: 'Decide how to work before your first tool call. Write the Plan line (Communication Style) from the request alone. Reading files may change your choice; if it does, write a `Plan changed:` line.',
+  },
+  {
+    fix: 'C',
+    file: DW,
+    before: 'A request for three or more phases end to end is a team: the owner of each phase in order.',
+    after: 'A request for three or more phases end to end is a team: the owner of each phase in order. A team means one `k-developer` spawned per part, each with its own brief. When the request names where workers run (tmux windows, worktrees, branches), put that in each writer\'s brief. Do not write the fix yourself and call a script a worker.',
+  },
+  {
+    fix: 'D',
+    file: PROMPT,
+    before: 'The exemption covers one file only: two or more files, several branches, or a merge are never exempt. Reading stored or customer data, even without a write, counts as data. Every final reply that follows a file change ends with one line: `Review gate: ran <agent>` or `Review gate: not needed, <the exemption>, <diff stat>`.',
+    after: 'Count files for the whole request, not per part. The exemption needs all of these: the whole request changed 1 file, at most 50 lines, no branch or merge was made, nobody else wrote it, and build, test and lint passed. A team plan is never exempt. Reading stored or customer data, even without a write, counts as data. Every final reply that follows a file change ends with one line: `Review gate: ran <agent>` or `Review gate: not needed, 1 file, <N> lines, no branch, no merge, checks passed`.',
+  },
+  {
+    fix: 'D',
+    file: PROMPT,
+    before: '- Is the `Review gate:` line there, and does it name a reviewer or a real exemption?',
+    after: '- Is the `Review gate:` line there? If it says `not needed`, does it say `1 file` for the whole request and `no branch, no merge`? If not, spawn the reviewer.',
+  },
+];
+
 // The files an arm replaces or adds (cap variant ops); the docs are applied only to the test copy.
 const ARM_FILES = {
   replace: { 'context:k-direct-work': DW, 'context:k-core-rules': CORE, 'agent:konductor': 'agents/konductor.agent-spec.json' },
@@ -194,4 +238,4 @@ const ARM_FILES = {
   addTo: ['k-architect', 'k-browser', 'k-developer', 'k-media-analyzer', 'k-product-manager', 'k-quality-assurance', 'k-researcher', 'k-tpm'],
 };
 
-module.exports = { BASE, EDITS, REPLY_EDITS, ARM_FILES };
+module.exports = { BASE, EDITS, REPLY_EDITS, V3_EDITS, ARM_FILES };

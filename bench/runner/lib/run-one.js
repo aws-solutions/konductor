@@ -16,6 +16,7 @@ const procs = require('./procs.js');
 const sandbox = require('./sandbox.js');
 const real = require('./real.js');
 const { parseStream } = require('./stream.js');
+const { gitDiffFacts } = require('./diff-facts.js');
 const { scanStream, fixRecall, contaminationFlags, canAuditFetches } = require('./contamination.js');
 const { newConversation } = require('./autonomy.js');
 const { makeCreditMeter } = require('./credit-watch.js');
@@ -206,7 +207,7 @@ function postProcess({ acc, task, arm, ctx, outDir, runRoot, home, cwd, iso, tri
     // The prompt-fix plan call (Plan, Skills and Review gate lines, writer spawns) needs the spawn split above.
     if (acc.orch) {
       try {
-        acc.planCall = require('./plan-call.js').planCallOfRunDir(outDir, task.id, acc.orch);
+        acc.planCall = require('./plan-call.js').planCallOfRunDir(outDir, task.id, acc.orch, gitDiffFacts(cwd));
       } catch {
         acc.meta.flags.push('planCallFailed');
       }

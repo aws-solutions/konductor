@@ -1475,6 +1475,9 @@
         "reviewGateLine": { "type": ["string", "null"] },
         "unresolved": { "type": "boolean" },
         "writerSpawns": { "type": ["integer", "null"], "minimum": 0 },
+        "developerWriters": { "type": ["integer", "null"], "minimum": 0, "description": "Spawned k-developer writers (not reviews): what a team plan asks for." },
+        "reviewGateOk": { "type": ["boolean", "null"], "description": "A `Review gate: not needed` line carries `1 file, N lines, no branch, no merge` and fits the run's real change; null when no such line." },
+        "reviewGateWhy": { "type": "array", "items": { "type": "string" } },
         "planRight": { "type": ["boolean", "null"] },
         "actionRight": { "type": ["boolean", "null"] },
         "reviewRight": { "type": ["boolean", "null"] }

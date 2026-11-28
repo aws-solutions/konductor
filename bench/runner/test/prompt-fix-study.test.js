@@ -74,7 +74,37 @@ test('gate: PASS needs a parsed Plan line on every adaptive run and 2 writers on
   result(path.join(d, 't12-mux-parallel-merge'), { taskId: 't12-mux-parallel-merge', armId: 'konductor-adaptive', planLine: 'Plan: team', planCall: { plan: 'team' }, writerSpawns: 1 });
   const why = gate(d).join('; ');
   assert.match(why, /t1-bug-date-range: no Plan line/);
-  assert.match(why, /1 writer spawns/);
+  assert.match(why, /1 k-developer writer spawns/);
+});
+
+test('gate: k-developer writers count on the team task; a placeholder Plan line and a wrong Review gate line fail', () => {
+  const run = (t, planCall, writerSpawns = 0) => result(path.join(d, t), { taskId: t, armId: 'konductor-adaptive', planLine: 'Plan: x', planCall, writerSpawns });
+  const d = tmp();
+  for (const t of STEPS.smoke.tasks) run(t, { plan: 'solo', developerWriters: t === 't12-mux-parallel-merge' ? 2 : 0 });
+  assert.deepEqual(gate(d), []);
+  run('t12-mux-parallel-merge', { plan: 'team', developerWriters: 1 }, 3);
+  assert.match(gate(d).join('; '), /1 k-developer writer spawns/, 'three other spawns do not make writers');
+  run('t12-mux-parallel-merge', { plan: 'team', developerWriters: 2 });
+  run('t1-bug-date-range', { plan: null });
+  assert.match(gate(d).join('; '), /t1-bug-date-range: no Plan line/, 'the placeholder has no plan word');
+  run('t1-bug-date-range', { plan: 'solo', reviewGateOk: false, reviewGateWhy: ['the run changed 3 files'] });
+  assert.match(gate(d).join('; '), /t1-bug-date-range: Review gate line fails the rule check \(the run changed 3 files\)/);
+});
+
+test('smoke8 is vanilla and the adaptive arm on the 4 smoke tasks at cap 100; smoke12 is all three arms at cap 170; neither adds judge cost', () => {
+  const s8 = cells('smoke8');
+  assert.equal(s8.length, 8);
+  assert.ok(s8.every((c) => c.arm !== 'konductor-coordinator'));
+  assert.equal(cells('smoke12').length, 12);
+  assert.deepEqual([STEPS.smoke8.cap, STEPS.smoke8.runLimit, STEPS.smoke12.cap, STEPS.smoke12.runLimit], [100, 25, 170, 25]);
+  const none = path.join(tmp(), 'none');
+  const f = forecast(none);
+  assert.equal(f.steps.smoke8.arms['konductor-coordinator'], 0);
+  const main = ['smoke', 'A', 'B', 'C'].reduce((n, k) => n + f.steps[k].judgeUsd.mid, 0);
+  assert.ok(Math.abs(f.judge.mid - main) < 0.05, 'the judge total counts the four main steps only');
+  const d = tmp();
+  ledger(path.join(d, 'a'), 62);
+  assert.match(mayStart(d, 'smoke8', []), /stop rule/, 'the 60% stop rule is measured on cap 100');
 });
 
 // The smoke stop of 2026-11-27 (D-297): the adaptive t12 run was stopped at an estimate of 26.005 under a limit of 25 and

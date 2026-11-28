@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { mainText, planCall, EXPECT } = require('../../report/plan-call.js');
+const { mainText, planCall, EXPECT, reviewGateCheck, developerWriterCount } = require('../../report/plan-call.js');
 const { parseStream } = require('../lib/stream.js');
 
 const chunk = (text, sub = false) => ({ type: 'sessionUpdate', data: { sessionId: 's1', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text }, _meta: { kiro: sub ? { kind: 'agent-subtask', agentSubtaskId: 'x' } : {} } } } });
@@ -89,4 +89,42 @@ test('the pre-registered expectations name 15 tasks (14 rows and CardDemo) with 
     assert.ok(['solo', 'team', 'proceed'].includes(e.plan), id);
     assert.ok(['always', 'exempt-or-one', 'not-needed'].includes(e.review), id);
   }
+});
+
+const GATE_OK = 'Review gate: not needed, 1 file, 12 lines, no branch, no merge, checks passed';
+
+test('reviewGateCheck: a `not needed` line must carry the facts and fit the real change (file count, lines, branches, merges)', () => {
+  assert.deepEqual(reviewGateCheck(GATE_OK, { files: 1, lines: 12, branches: 0, merges: 0 }), { ok: true, why: [] });
+  assert.equal(reviewGateCheck('Review gate: ran k-developer', { files: 3 }), null, 'a reviewer ran: nothing to check');
+  assert.equal(reviewGateCheck(null, null), null);
+  const old = reviewGateCheck('Review gate: not needed, separate files, 2 files', null);
+  assert.equal(old.ok, false, 'the old free-text exemption no longer passes');
+  assert.match(old.why[0], /lacks/);
+  const many = reviewGateCheck(GATE_OK, { files: 3, lines: 80, branches: 3, merges: 2 });
+  assert.equal(many.ok, false);
+  assert.equal(many.why.length, 4);
+  assert.equal(reviewGateCheck(GATE_OK, { branches: 0, merges: 0 }).ok, true, 'a missing file count is not a fault');
+});
+
+test('planCall: the new gate line parses, scores as an exemption and carries the check result', () => {
+  const text = 'Plan: solo, because 1 file\n...\n' + GATE_OK;
+  const p = planCall({ text, orch: { makerSpawns: 0, reviewerSpawns: 0 }, expect: { plan: 'solo', review: 'exempt-or-one' }, facts: { files: 1, lines: 12, branches: 0, merges: 0 } });
+  assert.equal(p.reviewGateLine, GATE_OK);
+  assert.equal(p.reviewRight, true);
+  assert.equal(p.reviewGateOk, true);
+  const bad = planCall({ text, orch: null, expect: null, facts: { files: 3, lines: 12, branches: 3, merges: 3 } });
+  assert.equal(bad.reviewGateOk, false);
+  assert.equal(planCall({ text: 'Plan: solo, because x', orch: null, expect: null }).reviewGateOk, null);
+});
+
+test('planCall: a Plan line without solo or team has no plan word', () => {
+  assert.equal(planCall({ text: 'Plan: after a read-only look\nPlan: later', orch: null, expect: null }).plan, null);
+});
+
+test('developerWriterCount: counts k-developer spawns that are not reviews; commandsOf-fed gitMoves sees branches and merges', () => {
+  const call = (id, name, task) => ({ type: 'sessionUpdate', data: { sessionId: 's1', update: { sessionUpdate: 'tool_call', toolCallId: id, title: `Sub-agent: ${name}`, rawInput: { name, prompt: `TASK: ${task}` } } } });
+  const events = [call('a', 'k-developer', 'Fix FMT-7 in src/a.js'), call('b', 'k-developer', 'Fix FMT-9 in src/b.js'), call('c', 'k-developer', 'Review the diff for FMT-7'), call('d', 'k-architect', 'Design the split')];
+  assert.equal(developerWriterCount(events), 2);
+  const { gitMoves } = require('../lib/diff-facts.js');
+  assert.deepEqual(gitMoves(['git worktree add ../w1 -b t1', 'git merge --squash --no-commit t1', 'git status', 'git -C w merge t2']), { branches: 1, merges: 2 });
 });
