@@ -14,7 +14,7 @@ import {
  * as it is saved now.
  */
 export const FILE_NOT_OF_RUN =
-  'This is the workflow as it is saved now. The API does not keep the file a run used, so a stage this run never named carries no state here.';
+  'This is the workflow as it is saved now. The API does not keep the file a run used, so a stage this run never named is marked as one it reported nothing of.';
 
 // The stages the run's events named that the drawing does not have. A save
 // that took a stage out of the file leaves the run that ran it with nowhere

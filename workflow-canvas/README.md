@@ -705,10 +705,12 @@ values that fit the contract.
   not relabel a run with keys it never used. A run this page did not start,
   one it joined or took up again after a reload, has no such copy: this
   version of the API does not give a run its own workflow, so the view shows
-  the file as it is now, says so above the drawing, and claims no state for a
-  stage that run's events never named. It has no components tray, no dragging
-  and no data handle, an output link cannot be picked or deleted on it, and
-  the intent shows its `params` and `checks` counts as text rather than as
+  the file as it is now, says so above the drawing, and marks a stage that
+  run's events never named as one it reported nothing of: `Not reported`, with
+  an empty bar and no line of output, which is not the `No run yet` of a card
+  with no run behind it at all. It has no components tray, no dragging and no
+  data handle, an output link cannot be picked or deleted on it, and the
+  intent shows its `params` and `checks` counts as text rather than as
   controls that open an editor. While a run is followed, each stage card gains
   its state (Queued, Running, Passed, Blocked, and Not run or Not finished
   once the run has ended), a bar, and the last `CARD_CONSOLE_LINES` of its

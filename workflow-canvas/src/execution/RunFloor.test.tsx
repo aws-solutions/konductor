@@ -397,17 +397,38 @@ describe('RunFloor drawing a run it is not the file of', () => {
     );
   });
 
-  it('claims no state for a stage the run never named', () => {
+  it('reports no state of its own for a stage the run never named', () => {
     drawElsewhere();
 
     fireEvent.click(card('review'));
 
-    expect(cardText('review')).not.toContain('Not run');
+    const drawn = cardText('review');
+    // Neither the state of a stage that was in the run and did not start, nor
+    // the words of a page with no run: this run has been and gone.
+    for (const claim of ['Not run', 'No run yet', 'Nothing has run yet']) {
+      expect(drawn).not.toContain(claim);
+    }
+    expect(drawn).toContain('Not reported');
+    expect(drawn).toContain('No output reported');
     const shown = detail('review');
     expect(within(shown).queryByText(/^State:/)).toBeNull();
     expect(
       within(shown).getByText(/This run reported nothing for this stage/),
     ).toBeTruthy();
+  });
+
+  it('keeps the bar of such a stage empty, claiming no share of it', () => {
+    const { container } = drawElsewhere();
+
+    const block = within(card('review')).getByTestId(
+      'run-lines-review',
+    ).parentElement;
+    expect(block?.getAttribute('data-state')).toBe('unknown');
+    expect(
+      container
+        .querySelector('.wf-run-block[data-state="unknown"] .wf-run-bar-fill')
+        ?.getAttribute('style'),
+    ).toBeNull();
   });
 
   it('says nothing of the sort for a run drawn from its own file', () => {

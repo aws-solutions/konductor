@@ -50,6 +50,21 @@ export function stageRunCard(
   };
 }
 
+/**
+ * The card of a stage no event of the run named, drawn against a file that is
+ * not the run's own. The page cannot say whether the stage ran, or was even
+ * in that run, so the card says that and claims nothing: no share of its bar,
+ * and a note in place of lines it never saw. A card with no run at all says
+ * that no run has started, which about a run that has been and gone would be
+ * read as the stage not having run.
+ */
+export const UNREPORTED_RUN_CARD: StageRunCard = {
+  state: 'unknown',
+  word: 'Not reported',
+  lines: [],
+  emptyNote: 'No output reported',
+};
+
 // The drawn stage keeps the keys of the file, so Run and Design draw the same
 // card and the same output links.
 function stageSpecOf(stage: WorkflowView['stages'][number]): StageSpec {
@@ -73,13 +88,12 @@ function stageSpecOf(stage: WorkflowView['stages'][number]): StageSpec {
  * size under a person who is watching.
  *
  * `view` is the source the Run view draws: the file kept for a run this page
- * started, or the file as it is saved now for a run it did not start. A stage
- * the run does not name is drawn with no run state, which is what a file
- * holding a stage that run never had leaves behind. With `ofThisRun` false
- * the file is not the one the run used, so only the stages the run's events
- * named carry a state: for the rest the page cannot tell whether they ran, or
- * were even in that run. The spec is read-only: nothing in the Run drawing
- * can be edited.
+ * started, or the file as it is saved now for a run it did not start. With
+ * `ofThisRun` false the file is not the one the run used, so only the stages
+ * the run's events named carry a state; the rest take
+ * `UNREPORTED_RUN_CARD`, which says the run reported nothing of them rather
+ * than claiming they did not run. The spec is read-only: nothing in the Run
+ * drawing can be edited.
  */
 export function runDrawingSpec(
   view: WorkflowView,
@@ -89,11 +103,15 @@ export function runDrawingSpec(
     ofThisRun = true,
   }: { readonly runFinished?: boolean; readonly ofThisRun?: boolean } = {},
 ): WorkflowSpec {
-  const drawn = run
-    ? run.stages.filter((stage) => ofThisRun || stageReported(run, stage.name))
-    : [];
-  const cards = new Map(
-    drawn.map((stage) => [stage.name, stageRunCard(stage, runFinished)]),
+  const cards = new Map<string, StageRunCard>(
+    run === undefined
+      ? []
+      : run.stages.map((stage) => [
+          stage.name,
+          ofThisRun || stageReported(run, stage.name)
+            ? stageRunCard(stage, runFinished)
+            : UNREPORTED_RUN_CARD,
+        ]),
   );
   return {
     name: view.name,

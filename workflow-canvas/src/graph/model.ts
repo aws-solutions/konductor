@@ -2,7 +2,13 @@
 
 /** Where one stage of a run is, as its card draws it. */
 export interface StageRunCard {
-  readonly state: 'pending' | 'running' | 'passed' | 'blocked';
+  /**
+   * The state of the stage in this run. `unknown` is a stage the run named in
+   * no event, drawn against a file that is not the run's own: whether it ran,
+   * or was even in that run, is not something the page can say. A card with
+   * no run at all is another thing again, and the card says that instead.
+   */
+  readonly state: 'pending' | 'running' | 'passed' | 'blocked' | 'unknown';
   /** The word for that state, as the run view says it. */
   readonly word: string;
   /**

@@ -11,6 +11,7 @@ import {
   CARD_CONSOLE_LINES,
   runDrawingSpec,
   stageRunCard,
+  UNREPORTED_RUN_CARD,
 } from './run-drawing';
 
 const VIEW: WorkflowView = {
@@ -194,7 +195,7 @@ describe('runDrawingSpec', () => {
     ]);
   });
 
-  it('leaves a stage the run does not name without a run state', () => {
+  it('leaves a stage the run does not have without a run state', () => {
     const run = applyRunEvents(startFollowing(['draft']), [
       { seq: 1, type: 'stage_state', stage: 'draft', status: 'passed' },
     ]);
@@ -216,7 +217,11 @@ describe('runDrawingSpec', () => {
     });
 
     expect(spec.stages[0]?.run?.word).toBe('Passed');
-    expect(spec.stages[1]?.run).toBeUndefined();
+    // Not left out: an omitted card is the card of a page with no run, which
+    // says no run has started, and this run has been and gone.
+    expect(spec.stages[1]?.run).toEqual(UNREPORTED_RUN_CARD);
+    expect(spec.stages[1]?.run?.done).toBeUndefined();
+    expect(UNREPORTED_RUN_CARD.word).not.toContain('Not run');
   });
 
   it('counts no params and no checks for a file that declares none', () => {
