@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { formatElapsed, type RunProgress } from './run-progress';
 import { runStateWord, type RunSummaryRow } from './run-history';
+import type { FollowedRun } from './run-follow';
 
 /**
  * Reads the harness a run used, as `GET /api/runs/{id}` reports it. It must
@@ -38,6 +39,28 @@ export function runDurationLabel(
 /** Whether the run has ended, as the list reports its state. */
 export function hasEnded(row: RunSummaryRow | undefined): boolean {
   return row !== undefined && row.status !== 'running';
+}
+
+/**
+ * Whether any event of the run has been read. Until the first answer comes,
+ * the follower holds a run of pending stages, which is the shape of a run and
+ * not a word about this one.
+ */
+export function runReadYet(run: FollowedRun | undefined): boolean {
+  return run !== undefined && run.next > 0;
+}
+
+/**
+ * Whether the page is still waiting for the events of a run the list already
+ * has as over. Drawing the follower's pending stages for such a run would
+ * time it as one that is still going, so how far it got and how long it took
+ * wait for the events that say.
+ */
+export function waitingForRunEvents(
+  row: RunSummaryRow | undefined,
+  run: FollowedRun | undefined,
+): boolean {
+  return hasEnded(row) && !runReadYet(run);
 }
 
 /** The row of `runId` in the list, when the list has it. */

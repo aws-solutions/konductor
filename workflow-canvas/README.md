@@ -931,7 +931,11 @@ to Canvas returns to the canvas view it was left from.
 - A run still going that the page is not already following has its own clock
   in this place, ticking every `RUN_TICK_MS`, so its elapsed time moves on
   through a stage that sends nothing for the twenty seconds a long poll can be
-  held.
+  held. A run the list already has as over waits for its events before it
+  shows how far it got or how long it took: until the first answer the
+  follower holds a run of pending stages, so timing it would say a run the
+  list calls passed is still going. The clock stops for a run that cannot be
+  read at all.
 - The console lines of a past run are gone a minute after it ended, as the
   contract says, so an older run's console says that no live output is
   available. Its stage states stay, because the server keeps a run's
@@ -966,14 +970,13 @@ and a violet accent.
   `@fontsource/outfit` and `@fontsource/jetbrains-mono` packages (SIL Open
   Font License 1.1). The Latin files are bundled, so the page makes no request
   to a font site.
-- The top bar (`src/chrome/TopBar.tsx`) has the product mark and name, Library
-  and Canvas places, and the **Theme: light** / **Theme: dark** button. The
-  first visit follows the
-  system setting (`prefers-color-scheme`). Pressing the button saves the mode
-  in local storage (`src/theme/mode.ts`), and the saved mode wins from then
-  on. A page that was never switched keeps following the system, but only as it
-  was at load: a later change of the system setting, or of the choice in
-  another tab, shows after a reload.
+- The top bar (`src/chrome/TopBar.tsx`) has the product mark and name, the
+  Library, Canvas and Runs places, and the **Theme: light** / **Theme: dark**
+  button. The first visit follows the system setting (`prefers-color-scheme`).
+  Pressing the button saves the mode in local storage (`src/theme/mode.ts`),
+  and the saved mode wins from then on. A page that was never switched keeps
+  following the system, but only as it was at load: a later change of the
+  system setting, or of the choice in another tab, shows after a reload.
 - The page header has the uppercase breadcrumb `Workflows > <workflow>` (the
   page has no separate workflow index, so no crumb is a link), the workflow
   name as the title ("Workflow canvas" until one has loaded), and the Design

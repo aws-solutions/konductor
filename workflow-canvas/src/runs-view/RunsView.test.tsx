@@ -488,6 +488,65 @@ describe('RunsView, the state of the run that is opened', () => {
   });
 });
 
+describe('RunsView, a run the list already has as over', () => {
+  it('times nothing until the events of the run come', async () => {
+    const { events, waits } = drawn();
+
+    openRun(PASSED_ID);
+    await settle();
+
+    // The follower holds a run of pending stages until its first answer.
+    // Timing that would say a run the list calls passed is still going.
+    expect(screen.queryByTestId('runs-duration')).toBeNull();
+    expect(screen.queryByTestId('run-progress')).toBeNull();
+    expect(waits.pendingTicks).toBe(0);
+    expect(screen.getByTestId('runs-opened-state').textContent).toBe('Passed');
+
+    await act(async () => {
+      events.answer(
+        eventsAnswer([passed(1, 'draft'), finished(2, 'passed')], {
+          done: true,
+        }),
+      );
+    });
+
+    expect(screen.getByTestId('runs-duration').textContent).toContain('Took');
+    expect(screen.getByTestId('run-progress').textContent).toContain(
+      'Run passed.',
+    );
+  });
+
+  it('times nothing, and runs no clock, when the run cannot be read', async () => {
+    const { events, waits } = drawn();
+
+    openRun(PASSED_ID);
+    await settle();
+    while (events.waiting) {
+      await act(async () => {
+        events.drop();
+      });
+    }
+
+    expect(screen.getByTestId('runs-follow-error')).toBeTruthy();
+    expect(screen.queryByTestId('runs-duration')).toBeNull();
+    expect(waits.pendingTicks).toBe(0);
+  });
+
+  it('times a run the list has as running from its start', async () => {
+    const { events } = drawn();
+
+    openRun(LIVE_ID);
+    await settle();
+    await act(async () => {
+      events.answer(eventsAnswer([running(1, 'draft')]));
+    });
+
+    expect(screen.getByTestId('runs-duration').textContent).toContain(
+      'Running for',
+    );
+  });
+});
+
 describe('RunsView, the harness of the run that is opened', () => {
   async function openPastRun(over: Parameters<typeof drawn>[0] = {}) {
     const drawing = drawn(over);

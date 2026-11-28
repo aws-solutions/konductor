@@ -74,6 +74,26 @@ test('opens a past run on its floor, with how long it took', async ({
   ).toHaveCount(0);
 });
 
+test('reads no events again for the run the page already follows', async ({
+  canvas,
+}) => {
+  const reads: string[] = [];
+  canvas.page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (/^\/api\/runs\/[^/]+\/events$/.test(path)) reads.push(path);
+  });
+  await ranThenRuns(canvas);
+  const followed = reads.length;
+
+  await openRun(canvas, RUN_ID).click();
+  await expect(canvas.stageCard('draft')).toContainText('Passed');
+  await expect(canvas.page.getByTestId('runs-duration')).toContainText('Took');
+
+  // The floor here is drawn from the follower the page already keeps, so no
+  // second long poll goes out for the same run.
+  expect(reads.length).toBe(followed);
+});
+
 test('picks a stage of a past run and reads its console', async ({
   canvas,
 }) => {

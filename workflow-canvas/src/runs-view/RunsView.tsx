@@ -18,6 +18,7 @@ import {
   openedState,
   rowOf,
   runDurationLabel,
+  waitingForRunEvents,
   type ReadRunHarness,
 } from '../execution/core/runs-place';
 import type { ReasonSentence } from '../execution/core/stage-detail';
@@ -225,13 +226,20 @@ export function RunsView({
   const drawn = isLive ? live.source : { view: workflow, text };
   const ended = isLive ? live.ended : follow.status.kind === 'finished';
   const over = ended || run?.outcome !== undefined;
+  const row = rowOf(runs, opened);
+  // The list already has this run as over and its events have not come yet,
+  // so nothing here can say how far it got or how long it took.
+  const waiting = !isLive && waitingForRunEvents(row, run);
+  const followFailed = follow.status.kind === 'failed';
   // A run opened here has its own clock: the follower can hold one read for
   // twenty seconds, and a quiet stage renders nothing in between, so without
-  // a tick the elapsed time of a run still going would stand still.
+  // a tick the elapsed time of a run still going would stand still. A run
+  // that cannot be read has no elapsed time to move on.
   const clockNow = useRunClock({
     scheduler,
     now,
-    ticking: opened !== undefined && !isLive && !over,
+    ticking:
+      opened !== undefined && !isLive && !over && !waiting && !followFailed,
   });
   // When this place first opened the run, for a run `GET /api/runs` does not
   // name yet, whose start time is then the moment it was opened.
@@ -241,12 +249,12 @@ export function RunsView({
   }
   // A run opened here can end while the list still has it as running: this
   // place follows it, the controller that read the list does not.
-  const stillListedRunning = rowOf(runs, opened ?? '')?.status === 'running';
+  const stillListedRunning = row?.status === 'running';
   useEffect(() => {
     if (!isLive && over && stillListedRunning) refreshRuns();
   }, [isLive, over, stillListedRunning, refreshRuns]);
   const progress =
-    opened === undefined
+    opened === undefined || waiting
       ? undefined
       : isLive
         ? live.progress
@@ -261,7 +269,7 @@ export function RunsView({
   if (opened !== undefined) {
     return (
       <OpenedRun
-        row={rowOf(runs, opened)}
+        row={row}
         runId={opened}
         progress={progress}
         failure={failure}

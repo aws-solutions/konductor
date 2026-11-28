@@ -2,7 +2,15 @@
 import { describe, expect, it } from 'vitest';
 import type { RunSummaryRow } from './run-history';
 import type { RunProgress } from './run-progress';
-import { hasEnded, openedState, rowOf, runDurationLabel } from './runs-place';
+import { applyRunEvents, startFollowing } from './run-follow';
+import {
+  hasEnded,
+  openedState,
+  rowOf,
+  runDurationLabel,
+  runReadYet,
+  waitingForRunEvents,
+} from './runs-place';
 
 const rows: RunSummaryRow[] = [
   {
@@ -125,5 +133,42 @@ describe('openedState', () => {
 
   it('is nothing at all without a row or a run', () => {
     expect(openedState(undefined, undefined)).toBeUndefined();
+  });
+});
+
+describe('waitingForRunEvents', () => {
+  const pending = startFollowing(['draft', 'review']);
+  const read = applyRunEvents(pending, [
+    { seq: 1, type: 'stage_state', stage: 'draft', status: 'passed' },
+  ]);
+  const row = (status: RunSummaryRow['status']): RunSummaryRow => ({
+    run_id: '20261024-0412-a7b3c',
+    started_at: '2026-10-24T04:12:05Z',
+    status,
+    goal: 'Add a greeting',
+    goal_truncated: false,
+  });
+
+  it('knows the follower is holding a run no event has been read for', () => {
+    expect(runReadYet(undefined)).toBe(false);
+    expect(runReadYet(pending)).toBe(false);
+    expect(runReadYet(read)).toBe(true);
+  });
+
+  it('waits for the events of a run the list already has as over', () => {
+    expect(waitingForRunEvents(row('passed'), pending)).toBe(true);
+    expect(waitingForRunEvents(row('halted'), undefined)).toBe(true);
+  });
+
+  it('waits for nothing once those events have been read', () => {
+    expect(waitingForRunEvents(row('passed'), read)).toBe(false);
+  });
+
+  it('waits for nothing for a run the list has as running', () => {
+    expect(waitingForRunEvents(row('running'), pending)).toBe(false);
+  });
+
+  it('waits for nothing for a run the list does not have', () => {
+    expect(waitingForRunEvents(undefined, pending)).toBe(false);
   });
 });
