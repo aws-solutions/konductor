@@ -13,10 +13,23 @@ export interface RunTiming {
   readonly finishedAt?: number;
 }
 
-/** How far a run has got, for the progress strip. */
-export interface RunProgress {
+/** How many of a run's stages have passed, out of all the run has. */
+export interface StageCount {
   readonly passed: number;
   readonly total: number;
+}
+
+/** How far a run has got, for the progress strip. */
+export interface RunProgress {
+  /**
+   * The stages that passed out of all of them, for a run drawn from the file
+   * it used. A run read against the file as it is saved now has no count of
+   * its own: the stages of that file are not the ones the run had, so there
+   * is no total to count towards and no share of it to fill. What the events
+   * of such a run do report stands on its own: its outcome, its elapsed time,
+   * and the stage it has at work or stopped at.
+   */
+  readonly stages?: StageCount;
   /** The stage at work, if one is. */
   readonly running?: string;
   /** The stage that stopped the run, if one did. */
@@ -38,19 +51,35 @@ export interface RunProgress {
  * only events stops the clock too, or else `timing.finishedAt`. With
  * `ended`, the follower says the server has no more events for the run, so a
  * run with no `run_finished` is over all the same.
+ *
+ * `ofThisRun` says whether the stages counted are the run's own. The follower
+ * seeds them from the file the caller draws, which for a run this page did not
+ * start is the file as it is saved now: counting those stages would put a
+ * stage the run never named into the total of a run whose workflow is not
+ * known, so with `false` the progress carries no count at all.
  */
 export function runProgress(
   run: FollowedRun,
   timing: RunTiming,
   clock: Clock,
-  { ended = false }: { readonly ended?: boolean } = {},
+  {
+    ended = false,
+    ofThisRun = true,
+  }: { readonly ended?: boolean; readonly ofThisRun?: boolean } = {},
 ): RunProgress {
   const running = run.stages.find((stage) => stage.status === 'running');
   const blocked = run.stages.find((stage) => stage.status === 'blocked');
   const end = run.finishedAt ?? timing.finishedAt ?? clock();
   return {
-    passed: run.stages.filter((stage) => stage.status === 'passed').length,
-    total: run.stages.length,
+    ...(ofThisRun
+      ? {
+          stages: {
+            passed: run.stages.filter((stage) => stage.status === 'passed')
+              .length,
+            total: run.stages.length,
+          },
+        }
+      : {}),
     ...(running && !(ended && !run.outcome) ? { running: running.name } : {}),
     ...(blocked
       ? {
@@ -66,6 +95,23 @@ export function runProgress(
   };
 }
 
+/**
+ * The same progress without the count of stages, for a run drawn against a
+ * file that is not the run's own. The caller that timed the run counted the
+ * stages it was given, and the view that knows whose file those stages are
+ * drops the count rather than leaving every caller to remember.
+ */
+export function withoutStageCount(progress: RunProgress): RunProgress {
+  if (progress.stages === undefined) return progress;
+  return {
+    ...(progress.running === undefined ? {} : { running: progress.running }),
+    ...(progress.blocked === undefined ? {} : { blocked: progress.blocked }),
+    ...(progress.outcome === undefined ? {} : { outcome: progress.outcome }),
+    ...(progress.ended === undefined ? {} : { ended: progress.ended }),
+    elapsedMs: progress.elapsedMs,
+  };
+}
+
 /** One count on the progress strip. */
 export interface ProgressCount {
   readonly id: 'passed' | 'working' | 'blocked';
@@ -76,13 +122,23 @@ export interface ProgressCount {
  * The counts the progress strip shows: how many stages passed out of all of
  * them, then the stage at work and the one that stopped the run, each only
  * when the run has one. A run has at most one of either, as the contract has
- * it, so each of those counts is one.
+ * it, so each of those counts is one. A run with no count of its stages
+ * shows none: the stage at work and the one that stopped it are still the
+ * run's own, since only a stage its events named can be either.
  */
 export function progressCounts(
   progress: RunProgress,
 ): readonly ProgressCount[] {
+  const { stages } = progress;
   return [
-    { id: 'passed', label: `${progress.passed} of ${progress.total} passed` },
+    ...(stages === undefined
+      ? []
+      : [
+          {
+            id: 'passed' as const,
+            label: `${stages.passed} of ${stages.total} passed`,
+          },
+        ]),
     ...(progress.running === undefined
       ? []
       : [{ id: 'working' as const, label: '1 working' }]),
@@ -92,18 +148,30 @@ export function progressCounts(
   ];
 }
 
-/** The sentence that says where the run is, without the elapsed time. */
+/**
+ * The sentence that says where the run is, without the elapsed time. A run
+ * with no count of its stages says where it is and no more: the stages of a
+ * file that is not the run's own are nothing to count it against, and this
+ * sentence is what the page announces.
+ */
 export function progressText(progress: RunProgress): string {
-  const count = `${progress.passed} of ${progress.total} stages passed.`;
-  if (progress.outcome === 'passed') return `Run passed. ${count}`;
+  const { stages } = progress;
+  const where = whereRunIs(progress);
+  return stages === undefined
+    ? where
+    : `${where} ${stages.passed} of ${stages.total} stages passed.`;
+}
+
+function whereRunIs(progress: RunProgress): string {
+  if (progress.outcome === 'passed') return 'Run passed.';
   if (progress.outcome === 'halted') {
     const at = progress.blocked ? ` at ${progress.blocked.name}` : '';
-    return `Run halted${at}. ${count}`;
+    return `Run halted${at}.`;
   }
-  if (progress.blocked) return `Blocked at ${progress.blocked.name}. ${count}`;
-  if (progress.ended) return `The run ended. ${count}`;
-  if (progress.running) return `Running ${progress.running}. ${count}`;
-  return `Waiting for the next stage. ${count}`;
+  if (progress.blocked) return `Blocked at ${progress.blocked.name}.`;
+  if (progress.ended) return 'The run ended.';
+  if (progress.running) return `Running ${progress.running}.`;
+  return 'Waiting for the next stage.';
 }
 
 function twoDigits(value: number): string {

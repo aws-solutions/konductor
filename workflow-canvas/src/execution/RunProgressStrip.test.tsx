@@ -5,10 +5,16 @@ import type { RunProgress } from './core/run-progress';
 import { RunProgressStrip } from './RunProgressStrip';
 
 const RUNNING: RunProgress = {
-  passed: 1,
-  total: 4,
+  stages: { passed: 1, total: 4 },
   running: 'review',
   elapsedMs: 65_000,
+};
+
+// A run read against a file that is not its own: the events say it passed and
+// how long it took, and nothing about a total of stages.
+const ELSEWHERE: RunProgress = {
+  outcome: 'passed',
+  elapsedMs: 44_000,
 };
 
 describe('RunProgressStrip', () => {
@@ -42,8 +48,7 @@ describe('RunProgressStrip', () => {
     render(
       <RunProgressStrip
         progress={{
-          passed: 1,
-          total: 4,
+          stages: { passed: 1, total: 4 },
           blocked: { name: 'review', reason: 'TIMEOUT' },
           outcome: 'halted',
           elapsedMs: 0,
@@ -73,8 +78,7 @@ describe('RunProgressStrip', () => {
     render(
       <RunProgressStrip
         progress={{
-          passed: 1,
-          total: 4,
+          stages: { passed: 1, total: 4 },
           blocked: { name: 'review', reason: 'TIMEOUT' },
           outcome: 'halted',
           elapsedMs: 0,
@@ -90,9 +94,40 @@ describe('RunProgressStrip', () => {
 
   it('draws an empty bar for a run with no stages', () => {
     render(
-      <RunProgressStrip progress={{ passed: 0, total: 0, elapsedMs: 0 }} />,
+      <RunProgressStrip
+        progress={{ stages: { passed: 0, total: 0 }, elapsedMs: 0 }}
+      />,
     );
 
     expect(screen.getByTestId('run-progress-passed').style.width).toBe('0%');
+  });
+
+  it('counts and draws nothing for a run with no count of its stages', () => {
+    render(<RunProgressStrip progress={ELSEWHERE} />);
+
+    expect(screen.getByText('Run passed.')).toBeTruthy();
+    expect(screen.getByText('Elapsed 0:44')).toBeTruthy();
+    expect(screen.queryByTestId('run-count-passed')).toBeNull();
+    expect(screen.queryByTestId('run-progress-passed')).toBeNull();
+    expect(screen.queryByTestId('run-progress-blocked')).toBeNull();
+  });
+
+  it('still counts the stage such a run stopped at, which its events named', () => {
+    render(
+      <RunProgressStrip
+        progress={{
+          ...ELSEWHERE,
+          outcome: 'halted',
+          blocked: { name: 'review' },
+        }}
+      />,
+    );
+
+    expect(screen.getByText('Run halted at review.')).toBeTruthy();
+    expect(screen.getByTestId('run-count-blocked').textContent).toBe(
+      '1 blocked',
+    );
+    expect(screen.queryByTestId('run-count-passed')).toBeNull();
+    expect(screen.queryByTestId('run-progress-blocked')).toBeNull();
   });
 });

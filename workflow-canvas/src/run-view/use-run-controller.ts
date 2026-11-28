@@ -311,9 +311,14 @@ export function useRunController({
     followFailed: status === 'failed',
   };
   const timing = runTiming(runId ?? '', history.runs, seen?.at ?? ports.now());
+  // The follower seeds its stages from the file the page draws the run
+  // against. For a run this page did not start that is the file as it is
+  // saved now, so there is no total of this run's stages to count, and the
+  // sentence this view announces says where the run is and no more.
   const progress = run
     ? runProgress(run, timing, () => clockNow, {
         ended: status === 'finished',
+        ofThisRun: runStartedHere(started),
       })
     : undefined;
   const checks = useRunChecks({

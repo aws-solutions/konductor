@@ -9,7 +9,7 @@ import { StagePanel } from './StagePanel';
 import { runFileNote, shownStage } from './core/run-floor';
 import { stageReported, type FollowedRun } from './core/run-follow';
 import type { RunSummaryRow } from './core/run-history';
-import type { RunProgress } from './core/run-progress';
+import { withoutStageCount, type RunProgress } from './core/run-progress';
 import { runDrawingSpec } from './core/run-drawing';
 import { stageCheckRows, type CheckRow } from './core/run-checks';
 import type { ReasonSentence } from './core/stage-detail';
@@ -182,7 +182,13 @@ export function RunFloor({
   return (
     <div className="wf-floor">
       <div className="wf-floor-main">
-        {progress && <RunProgressStrip progress={progress} />}
+        {progress && (
+          <RunProgressStrip
+            progress={
+              workflowOfThisRun ? progress : withoutStageCount(progress)
+            }
+          />
+        )}
         {fileNote !== undefined && (
           <p className="wf-floor-note" data-testid="run-file-note">
             {fileNote}

@@ -388,6 +388,22 @@ describe('RunFloor drawing a run it is not the file of', () => {
     );
   });
 
+  it('counts no stages of the file, and fills no share of it', () => {
+    drawElsewhere();
+    const strip = screen.getByTestId('run-progress');
+
+    // The file has two stages and the run named one of them: counting the
+    // other into a total would be a claim about a run whose file is unknown.
+    expect(strip.textContent).toContain('Run passed.');
+    expect(strip.textContent).not.toContain('of 2');
+    expect(strip.textContent).not.toContain('1 of 2 passed');
+    expect(screen.queryByTestId('run-count-passed')).toBeNull();
+    expect(screen.queryByTestId('run-progress-passed')).toBeNull();
+    expect(screen.queryByTestId('run-progress-blocked')).toBeNull();
+    // What the events do report stays: the outcome and the elapsed time.
+    expect(strip.textContent).toContain('Elapsed');
+  });
+
   it('keeps the state of a stage the run did report', () => {
     drawElsewhere();
 

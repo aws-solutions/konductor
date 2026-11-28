@@ -725,7 +725,13 @@ values that fit the contract.
 - The strip above the drawing counts the stages: how many of them passed, then
   the one at work and the one that stopped the run, each only when the run has
   one. The contract allows at most one of either, so each of those counts is
-  one. It keeps the sentence and the elapsed time it already had.
+  one. It keeps the sentence and the elapsed time it already had. A run drawn
+  against the file as it is saved now has no count and no bar at all: the
+  stages of a file that is not the run's own are nothing to count it against,
+  and a share of that total would be a claim about a run whose workflow the
+  API does not keep. Its outcome, its elapsed time and the stage it has at
+  work or stopped at are its own, so those stay, and the sentence the page
+  announces drops the count with them.
 - The panel beside the drawing belongs to the picked stage. Its name, its
   state, the checks its `done_when` waits for and why it stopped the run stay
   above the tabs, so none of them is hidden behind a tab. **Agent** shows the
