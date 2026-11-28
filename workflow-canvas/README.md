@@ -699,11 +699,11 @@ values that fit the contract.
 
 - The drawing is the Design drawing of the file the run uses, built by
   `runDrawingSpec` and drawn by `RunDrawing` through the same
-  `WorkflowCanvas`. The page keeps that file as it stands the moment it starts
-  a run (`useRunSource`), because the file can be saved while the run goes on
-  and a save must not relabel a run with keys it never used. A run this page
-  did not start, one it joined or took up again after a reload, has no such
-  copy: this version of the API does not give a run its own workflow, so the
+  `WorkflowCanvas`. The page keeps that file as it stands the moment it asks
+  for a run (`useRunSource`), because the file can be saved while the run goes
+  on, and even while `POST /api/run` is still being answered, and a save must
+  not relabel a run with keys it never used. A run this page did not start,
+  one it joined or took up again after a reload, has no such copy: this version of the API does not give a run its own workflow, so the
   panel shows the file as it is now and says that the run was started
   elsewhere. It has no components tray, no dragging and no data
   handle, an output link cannot be picked or deleted on it, and the intent
@@ -730,9 +730,11 @@ values that fit the contract.
   **Output** lists the outputs the stage declares, with a note that the run
   does not report which of them the stage left behind, because this version of
   the contract has no such field; **YAML** shows the lines of the saved file
-  that the stage takes up (`range`), read-only. A run follows the file it was
-  started from, so a stage a save has since taken out of the file says that its
-  keys are not shown.
+  that the stage takes up (`range`), read-only. The keys are read from the file
+  the run is drawn against, so a save that takes a stage out of the file leaves
+  a run this page started as it was. A stage with no keys to show belongs to a
+  run drawn against the file as it is saved now, which is a run this page did
+  not start, or to a run whose events name a stage the file does not have.
 - **Run** calls `POST /api/run` with the goal and the other input values, then
   follows the run through `GET /api/runs/{id}/events`, a long poll the server
   may hold open for `LONG_POLL_WAIT_S` seconds. Run is off from the click until

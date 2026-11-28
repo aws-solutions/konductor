@@ -2,7 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import { HELLO_TEXT, HELLO_VIEW } from '../test-support/fixtures';
 import type { RunStart } from './run-start';
-import { runSourceOf, runStartedHere, type RunSource } from './run-source';
+import {
+  runSourceOf,
+  runStartedHere,
+  runStartRequested,
+  type RunSource,
+} from './run-source';
 
 const SAVED: RunSource = { view: HELLO_VIEW, text: HELLO_TEXT };
 const KEPT: RunSource = {
@@ -27,6 +32,20 @@ describe('runStartedHere', () => {
     ['a start still in flight', { kind: 'starting' } as RunStart],
   ])('says it did not start %s', (_what, start) => {
     expect(runStartedHere(start)).toBe(false);
+  });
+});
+
+describe('runStartRequested', () => {
+  it('says a start of this page is in flight', () => {
+    expect(runStartRequested({ kind: 'starting' })).toBe(true);
+  });
+
+  it.each([
+    ['a run that is going', going(false)],
+    ['no run at all', { kind: 'idle' } as RunStart],
+    ['a start that failed', { kind: 'failed', message: 'No.' } as RunStart],
+  ])('says none is in flight for %s', (_what, start) => {
+    expect(runStartRequested(start)).toBe(false);
   });
 });
 

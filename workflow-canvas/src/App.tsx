@@ -251,8 +251,10 @@ export function App({
     ...(runMemory && nextRunPorts !== NO_RUN_PORTS ? { runMemory } : {}),
   });
   const nextRun = nextRunner.lifecycle;
-  // The file as it is saved now, which a run started from this page is held
-  // against: a save while that run goes on must not relabel it.
+  // The file as it is saved now. `useRunSource` keeps a copy of it the moment
+  // this page asks for a run, and that copy is what the run is read against:
+  // a save while the start is in flight, or while the run goes on, must not
+  // relabel it.
   const savedSource = useMemo(
     () =>
       editor
@@ -262,6 +264,7 @@ export function App({
   );
   const runSource = useRunSource({
     runId: nextRunner.runId,
+    startRequested: nextRunner.startRequested,
     startedHere: nextRunner.startedHere,
     saved: savedSource ?? EMPTY_RUN_SOURCE,
   });

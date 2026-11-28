@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MODE_STORAGE_KEY } from './theme/mode';
 import { App } from './App';
@@ -70,6 +70,48 @@ describe('App, the workflow a run is read against', () => {
     const agent = screen.getByRole('tabpanel', { name: 'Agent' });
     expect(agent.textContent).toContain(RUN_AGENT);
     expect(agent.textContent).not.toContain(SAVED_AGENT);
+  });
+
+  it('keeps the file the start was asked for, not one saved while it waited', async () => {
+    const edits = acceptingEdits();
+    let answerStart: (runId: string) => void = () => undefined;
+    const next = fakeNextPorts({
+      startRun: vi.fn(
+        () =>
+          new Promise<string>((resolve) => {
+            answerStart = resolve;
+          }),
+      ),
+    });
+    render(
+      <App
+        load={settled(loaded(HELLO_DOCUMENT, undefined, edits))}
+        nextPortsFor={() => next}
+      />,
+    );
+    await screen.findByTestId('node-stage-draft');
+
+    // Ask for a run and leave the start in flight: Save is still there, and
+    // the server reads the file as it is now, not as it will be.
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Design' }));
+    fireEvent.change(screen.getByTestId('yaml-text'), {
+      target: { value: HELLO_TEXT.replace(RUN_AGENT, SAVED_AGENT) },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByTestId('node-stage-draft');
+
+    await act(async () => answerStart('20261024-0412-a7b3c'));
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+    const agent = await screen.findByRole('tabpanel', { name: 'Agent' });
+    expect(agent.textContent).toContain(RUN_AGENT);
+    expect(agent.textContent).not.toContain(SAVED_AGENT);
+    fireEvent.click(screen.getByRole('tab', { name: 'YAML' }));
+    const yaml = screen.getByRole('tabpanel', { name: 'YAML' });
+    expect(yaml.textContent).toContain(RUN_AGENT);
+    expect(yaml.textContent).not.toContain(SAVED_AGENT);
   });
 
   it('reads a run it did not start against the file as it is now, and says so', async () => {
