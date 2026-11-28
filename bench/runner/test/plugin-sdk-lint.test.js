@@ -8,7 +8,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
+const { mkScratch } = require('./scratch.js');
 const path = require('node:path');
 
 const { sdkReads, unlistedReads } = require('./sdk-reads.js');
@@ -64,7 +64,7 @@ const PLUGIN_DIRS = [
 ].filter((d) => fs.existsSync(path.join(d, 'plugin.json')));
 
 test('the scan refuses a plugin that requires runner/lib or a sibling plugin, and accepts node:, the SDK and its own files', (t) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'plugin-sdk-lint-'));
+  const root = mkScratch('plugin-sdk-lint-');
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const dir = path.join(root, 'plugins', 'x');
   fs.mkdirSync(path.join(dir, 'test'), { recursive: true });

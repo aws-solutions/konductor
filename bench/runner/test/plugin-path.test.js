@@ -7,7 +7,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
+const { mkScratch } = require('./scratch.js');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { pluginPathRoots } = require('../../core/registry.js');
@@ -17,7 +17,7 @@ const SDK = path.join(__dirname, '..', '..', 'sdk');
 
 /** A temp folder outside the repo holding the plugin folders `plugins` ({name: {file: text}}). */
 function outsideRoot(t, plugins) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'plugin-path-'));
+  const root = mkScratch('plugin-path-');
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   for (const [name, files] of Object.entries(plugins)) {
     fs.mkdirSync(path.join(root, name));

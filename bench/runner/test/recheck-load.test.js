@@ -4,7 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
+const { mkScratch } = require('./scratch.js');
 const path = require('node:path');
 const { recheck, rescoreOne } = require('../../report/recheck-load.js');
 
@@ -23,7 +23,7 @@ test('rescoreOne: the fairness rules move the needed units; what loaded is uncha
 });
 
 test('recheck: writes loadCheck.v2.json under the out dir, never beside result.json, and old and new totals per arm', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rl-'));
+  const root = mkScratch('rl-');
   try {
     const runs = path.join(root, 'runs');
     const put = (rel, r) => { fs.mkdirSync(path.join(runs, rel), { recursive: true }); fs.writeFileSync(path.join(runs, rel, 'result.json'), JSON.stringify(r)); };
