@@ -2,7 +2,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ConsoleDock } from './ConsoleDock';
-import { DOCK_LINE_LIMIT } from './core/console-dock';
+import { DOCK_LINE_LIMIT } from './core/console-lines';
 import type { FollowedStage } from './core/run-follow';
 
 function stageOf(change: Partial<FollowedStage> = {}): FollowedStage {
@@ -63,6 +63,12 @@ describe('ConsoleDock', () => {
     expect(within(box()).getByText('Reading the goal')).toBeTruthy();
     expect(within(box()).getByText('Writing README.md')).toBeTruthy();
     expect(within(dock()).queryByRole('textbox')).toBeNull();
+  });
+
+  it('keeps the box of lines inside the pane scope its colours come from', () => {
+    renderDock();
+
+    expect(box().closest('.wf-code-pane')).not.toBeNull();
   });
 
   it('says lines are left out when the stage lost an earlier one', () => {

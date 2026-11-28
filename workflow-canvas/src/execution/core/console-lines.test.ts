@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { DOCK_LINE_LIMIT, dockLines } from './console-dock';
+import { consoleEmptyText, DOCK_LINE_LIMIT, dockLines } from './console-lines';
 import type { FollowedStage } from './run-follow';
 
 function stageOf(count: number, change: Partial<FollowedStage> = {}) {
@@ -15,6 +15,33 @@ function stageOf(count: number, change: Partial<FollowedStage> = {}) {
     ...change,
   };
 }
+
+describe('consoleEmptyText', () => {
+  it.each([
+    ['a stage that has not started', 'pending' as const, false, false],
+    ['a stage at work', 'running' as const, false, false],
+  ])(
+    'says output may still come for %s',
+    (_what, status, runFinished, dropped) => {
+      expect(
+        consoleEmptyText(stageOf(0, { status, dropped }), runFinished),
+      ).toBe('No output yet.');
+    },
+  );
+
+  it.each([
+    ['the run has ended', 'running' as const, true, false],
+    ['the stage has finished', 'passed' as const, false, false],
+    ['a line was dropped', 'running' as const, false, true],
+  ])(
+    'says no live output is available once %s',
+    (_what, status, runFinished, dropped) => {
+      expect(
+        consoleEmptyText(stageOf(0, { status, dropped }), runFinished),
+      ).toBe('No live output is available.');
+    },
+  );
+});
 
 describe('dockLines', () => {
   it.each([

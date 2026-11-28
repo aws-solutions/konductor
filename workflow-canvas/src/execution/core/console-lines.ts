@@ -1,6 +1,30 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ConsoleLine, FollowedStage } from './run-follow';
 
+// A stage can still print its first line only while the run goes on and the
+// stage has not finished.
+function canStillPrint(stage: FollowedStage, runFinished: boolean): boolean {
+  return (
+    !runFinished && (stage.status === 'pending' || stage.status === 'running')
+  );
+}
+
+/**
+ * Why a console of `stage` shows no line. Lines that are gone, because the
+ * run ended over a minute ago, the server started again or the run-wide cap
+ * dropped them, are not "yet". Both consoles of a stage, the tab and the
+ * dock, read this one rule, so neither can drift into saying something the
+ * other contradicts.
+ */
+export function consoleEmptyText(
+  stage: FollowedStage,
+  runFinished: boolean,
+): string {
+  return !stage.dropped && canStillPrint(stage, runFinished)
+    ? 'No output yet.'
+    : 'No live output is available.';
+}
+
 /**
  * The most console lines the dock holds for one stage. The run as a whole is
  * capped at `CONSOLE_LINES_PER_RUN`; this bounds what one stage's dock keeps

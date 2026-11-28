@@ -2,23 +2,13 @@
 import Button from '@cloudscape-design/components/button';
 import { useEffect, useId, useState } from 'react';
 import { CodeLines } from '../code-pane/CodeLines';
-import { dockLines, DOCK_LINE_LIMIT } from './core/console-dock';
+import {
+  consoleEmptyText,
+  dockLines,
+  DOCK_LINE_LIMIT,
+} from './core/console-lines';
 import type { FollowedStage } from './core/run-follow';
 import './console-dock.css';
-
-// A stage can still print its first line only while the run goes on and the
-// stage has not finished.
-function canStillPrint(stage: FollowedStage, runFinished: boolean): boolean {
-  return (
-    !runFinished && (stage.status === 'pending' || stage.status === 'running')
-  );
-}
-
-function emptyText(stage: FollowedStage, runFinished: boolean): string {
-  return !stage.dropped && canStillPrint(stage, runFinished)
-    ? 'No output yet.'
-    : 'No live output is available.';
-}
 
 /**
  * The console of the picked stage along the foot of the Run view: its live
@@ -75,20 +65,24 @@ export function ConsoleDock({
         )}
       </div>
       {lines.length === 0 ? (
-        <p className="wf-dock-note">{emptyText(stage, runFinished)}</p>
+        <p className="wf-dock-note">{consoleEmptyText(stage, runFinished)}</p>
       ) : (
         <>
           {dropped && (
             <p className="wf-dock-note">Earlier lines are not shown.</p>
           )}
-          <CodeLines
-            key={name}
-            lines={lines}
-            label={`Console dock of ${name}`}
-            followEnd
-            onFollowChange={setFollowing}
-            jumpRequest={jump}
-          />
+          {/* The box of lines takes its colours, its edge and its focus ring
+              from this scope, which code-pane.css declares them in. */}
+          <div className="wf-code-pane">
+            <CodeLines
+              key={name}
+              lines={lines}
+              label={`Console dock of ${name}`}
+              followEnd
+              onFollowChange={setFollowing}
+              jumpRequest={jump}
+            />
+          </div>
         </>
       )}
     </section>

@@ -1,24 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useId } from 'react';
 import { CodeLines } from '../code-pane/CodeLines';
+import { consoleEmptyText } from './core/console-lines';
 import type { FollowedStage } from './core/run-follow';
-
-// A stage can still print its first line only while it has not ended and
-// the run goes on.
-function canStillPrint(stage: FollowedStage, runFinished: boolean): boolean {
-  return (
-    !runFinished && (stage.status === 'pending' || stage.status === 'running')
-  );
-}
-
-// Why no line is shown. Lines that are gone, because the run ended over a
-// minute ago, the server started again or the run-wide cap dropped them, are
-// not "yet".
-function emptyText(stage: FollowedStage, runFinished: boolean): string {
-  return !stage.dropped && canStillPrint(stage, runFinished)
-    ? 'No output yet.'
-    : 'No live output is available.';
-}
 
 /**
  * The console lines of one stage, read-only. The lines are live only: the
@@ -45,7 +29,7 @@ export function ConsolePane({
         </p>
       </div>
       {lines.length === 0 ? (
-        <p className="wf-code-note">{emptyText(stage, runFinished)}</p>
+        <p className="wf-code-note">{consoleEmptyText(stage, runFinished)}</p>
       ) : (
         <>
           {stage.dropped && (
