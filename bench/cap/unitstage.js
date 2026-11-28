@@ -19,8 +19,7 @@ const { loadConvention, loadDoseLadder, pastControlDates } = require('./frozen.j
 const { buildPairs } = require('./doseladder.js');
 const { checkDepth, judgePanel, judgmentStore, DEFAULT_REPLICATES, JUDGE_FAMILIES, CLAIM } = require('./keepprune.js');
 const { blockFromCheck } = require('./kprecord.js');
-const { createStubProvider, assertStubRun, isStubRun } = require('./stubprovider.js');
-const { STUB_SUBJECT_MODEL, STUB_JUDGES } = require('./kprun.js');
+const { createStubProvider, assertStubRun, isStubRun, STUB_SUBJECT_MODEL, STUB_JUDGES } = require('./stubprovider.js');
 const { UNIT_STAGE_KINDS, UNIT_KIND_NAMES, STAGE_OF_KIND, KIND_LABEL, UNIT_BASELINES_DIR, PAID_FRAME, listUnits, unitManifest, renderUnitMap } = require('./units.js');
 const { UNIT_KINDS, renderKindList } = require('./unitkinds.js');
 const { readJsonFile } = require('./checkedjson.js');
@@ -413,4 +412,4 @@ function cmdUnits(opts) {
   if (val(opts.out)) { fs.writeFileSync(path.resolve(val(opts.out)), text); console.log(`wrote ${path.resolve(val(opts.out))}`); } else process.stdout.write(text);
 }
 
-module.exports = { COSTS, commitOf, planUnitCalls, PILOT_SUBJECT, PILOT_JUDGES, PILOT_WRITER, baselineProblems, loadUnitBaseline, runUnitStage, rerenderUnitRecord, estimateStage, cmdUnitStage, cmdUnits };
+module.exports = { COSTS, commitOf, assertPaidRun, staleControlWhy, lostJudgmentsWhy, planUnitCalls, PILOT_SUBJECT, PILOT_JUDGES, PILOT_WRITER, baselineProblems, loadUnitBaseline, runUnitStage, rerenderUnitRecord, estimateStage, cmdUnitStage, cmdUnits };

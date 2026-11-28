@@ -71,13 +71,15 @@ const FLAGS = {
   'cap forced-prefix': ['cap', 'harness', 'base', 'out', 'repo-root', 'bench-dir'],
   'cap nudge-preview': ['tree', 'tasks', 'extra-tasks', 'json'],
   'cap nudge-check': ['run', 'json'],
-  'cap keep-prune': ['skill', 'run', 'out', 'depth', 'provider', 'subject-model', 'judges', 'replicates', 'rejudge', 'selection', 'repo-root', 'json'],
+  'cap keep-prune': ['skill', 'run', 'out', 'depth', 'provider', 'subject-model', 'judges', 'replicates', 'rejudge', 'selection', 'repo-root', 'json', 'baselines', 'signoffs', 'cap', 'ledger', 'work', 'kiro-bin', 'auth-db', 'dry-run'],
+  'cap baseline-sign': ['from', 'skill', 'by', 'yes', 'signoffs', 'repo-root'],
+  'cap baseline-freeze': ['from', 'skill', 'to', 'signoffs', 'repo-root'],
   'cap units': ['kind', 'coverage', 'out', 'repo-root', 'json', 'list'],
   'cap unit-stage': ['kind', 'unit', 'run', 'out', 'provider', 'delegation', 'estimate', 'depth', 'max-units', 'repo-root', 'cap', 'ledger', 'work', 'model', 'judges', 'kiro-bin', 'auth-db', 'dry-run', 'baselines', 'render', 'controls-only', 'role-line'],
   'cap unit-author': ['kind', 'unit', 'work', 'ledger', 'cap', 'briefs', 'out', 'kiro-bin', 'auth-db', 'repo-root', 'dry-run', 'replace', 'sign-off', 'rewrite', 'from'],
   'cap skill-author': ['skill', 'from-source', 'review-only', 'work', 'ledger', 'cap', 'out', 'kiro-bin', 'auth-db', 'repo-root', 'dry-run'],
   'cap delegation': ['agent', 'run', 'out', 'reps', 'stub-behaviour', 'requests', 'repo-root', 'json'],
-  'cap select': ['skill', 'run', 'out', 'reps', 'stub-behaviour', 'requests', 'from-run', 'write-tasks', 'repo-root', 'json', 'usage-runs'],
+  'cap select': ['skill', 'run', 'out', 'reps', 'stub-behaviour', 'requests', 'from-run', 'write-tasks', 'repo-root', 'json', 'usage-runs', 'baselines'],
   'scenarios lint': ['base', 'repo-root', 'json'],
   'scenarios prereg': ['date', 'base', 'repo-root', 'selection-only', 'accept-gaps'],
   'scenarios coverage': ['base', 'repo-root', 'selection-only', 'out', 'fail-on-hole'],
@@ -92,12 +94,12 @@ const FLAGS = {
 };
 
 // Commands whose first word selects the sub-command and therefore the flag table.
-const SUBCOMMANDS = { calibrate: ['export', 'export-reference', 'score'], scenarios: ['lint', 'coverage', 'prereg', 'pilot-table', 'ready', 'spot-review', 'emit'], cap: ['list', 'audit', 'variant', 'plan', 'draft', 'import', 'trigger', 'prune-report', 'scenarios', 'controls', 'skill-plan', 'skill-study', 'decide', 'review', 'review-import', 'criteria', 'forced-prefix', 'keep-prune', 'select', 'units', 'unit-stage', 'unit-author', 'skill-author', 'delegation', 'nudge-preview', 'nudge-check'] };
+const SUBCOMMANDS = { calibrate: ['export', 'export-reference', 'score'], scenarios: ['lint', 'coverage', 'prereg', 'pilot-table', 'ready', 'spot-review', 'emit'], cap: ['list', 'audit', 'variant', 'plan', 'draft', 'import', 'trigger', 'prune-report', 'scenarios', 'controls', 'skill-plan', 'skill-study', 'decide', 'review', 'review-import', 'criteria', 'forced-prefix', 'keep-prune', 'select', 'units', 'unit-stage', 'unit-author', 'skill-author', 'baseline-sign', 'baseline-freeze', 'delegation', 'nudge-preview', 'nudge-check'] };
 
 // Flags that never take a value, so they cannot swallow the next argument.
 const BOOLEAN_FLAGS = new Set([
   'cargo-online', 'allow-partial', 'allow-arm-drift', 'allow-claude-change', 'resume', 'resume-errors', 'allow-unisolated', 'gate-strict', 'allow-stale-pack', 'prepare-only', 'no-vanilla', 'dry-run', 'force', 'json', 'allow-small-panel', 'help', 'strict-env',
-  'init', 'public', 'verify', 'vanilla', 'allow-regex', 'all', 'update-baseline', 'write', 'credits', 'skills', 'status', 'no-patches', 'no-adjust', 'screen', 'no-default-hide', 'sample-only', 'plan', 'brief', 'full', 'instructions', 'rescore-quotes', 'reask-unquoted', 'fail-on-hole', 'stats', 'apply', 'remove-originals', 'rejudge', 'introspect', 'ids', 'late', 'controls-only', 'role-line', 'allow-mixed-pass', 'list',
+  'init', 'public', 'verify', 'vanilla', 'allow-regex', 'all', 'update-baseline', 'write', 'credits', 'skills', 'status', 'no-patches', 'no-adjust', 'screen', 'no-default-hide', 'sample-only', 'plan', 'brief', 'full', 'instructions', 'rescore-quotes', 'reask-unquoted', 'fail-on-hole', 'stats', 'apply', 'remove-originals', 'rejudge', 'introspect', 'ids', 'late', 'controls-only', 'role-line', 'allow-mixed-pass', 'list', 'yes',
 ]);
 
 // Positional arguments a command takes after its name (and subcommand): the directory of `scenarios lint DIR`.

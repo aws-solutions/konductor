@@ -171,10 +171,11 @@ function selectionProblems(s) {
  * The whole-skill gate: NO DATA, with every reason, unless a selection result is present, ran on the frozen requests
  * and on today's loaded unit, and the unit is current and mapped. Even then it is only ready for a person to read
  * beside the conditional verdicts; no rule combines them (a skill that helps only when forced is a selection fix).
- * @param {object} o { selection, unitSha256 (today's unit), staleWhy, identityWhy }
+ * @param {object} o { selection, unitSha256 (today's unit), staleWhy, identityWhy, draftWhy (the baseline is a draft) }
  */
-function wholeSkillGate({ selection, unitSha256 = null, staleWhy, identityWhy }) {
+function wholeSkillGate({ selection, unitSha256 = null, staleWhy, identityWhy, draftWhy = null }) {
   const why = [
+    draftWhy,
     selection ? null : NO_SELECTION,
     selection && !selection.frozen ? 'the selection requests are a draft, not the ones frozen in the baselines manifest' : null,
     selection && unitSha256 && selection.unitSha256 !== unitSha256 ? `the selection result was measured on another loaded unit (${selection.unitSha256.slice(0, 12)}, now ${unitSha256.slice(0, 12)})` : null,
@@ -192,11 +193,12 @@ function wholeSkillGate({ selection, unitSha256 = null, staleWhy, identityWhy })
  * @param {object|null} [o.baseline] { manifestSha256, legacy, unitSha256, source, staleWhy } from the frozen baseline
  * @param {object|null} [o.identity] { name, replacedBy, how, approvedBy, why } for a renamed or folded skill
  * @param {object|null} [o.selection] the separate selection result, or null when none was measured
+ * @param {string|null} [o.draftWhy] why the baseline is a draft (read outside bench/cap/baselines); it keeps wholeSkill NO DATA
  * @param {object|null} [o.quick] the quick block; [o.deep] the deep block (either may be null when not run)
  * @param {object} [o.scope] { kind: skill | section | rule, id, lines }
  * @param {string} [o.createdAt] ISO time
  */
-function buildRecord({ skill, unit = null, baseline = null, identity = null, selection = null, quick = null, deep = null, scope = { kind: 'skill', id: 'whole', lines: null }, createdAt = new Date().toISOString() }) {
+function buildRecord({ skill, unit = null, baseline = null, identity = null, selection = null, draftWhy = null, quick = null, deep = null, scope = { kind: 'skill', id: 'whole', lines: null }, createdAt = new Date().toISOString() }) {
   if (!['skill', 'section', 'rule'].includes(scope.kind)) throw new Error(`a keep-prune record is for a skill, a section or a rule, not ${JSON.stringify(scope.kind)}: always-loaded context is not ablatable by this design`);
   if (selection) { const p = selectionProblems(selection); if (p.length) throw new Error(`selection result: ${p.join('; ')}`); }
   const staleWhy = baseline?.staleWhy ?? null;
@@ -208,7 +210,7 @@ function buildRecord({ skill, unit = null, baseline = null, identity = null, sel
     baseline: { manifestSha256: baseline?.manifestSha256 ?? null, legacy: baseline?.legacy ?? null, unitSha256: baseline?.unitSha256 ?? null, source: baseline?.source ?? null },
     identity,
     selection,
-    wholeSkill: scope.id === 'whole' ? wholeSkillGate({ selection, unitSha256: unit?.manifestSha256 ?? null, staleWhy, identityWhy: identity?.why ?? null }) : null,
+    wholeSkill: scope.id === 'whole' ? wholeSkillGate({ selection, unitSha256: unit?.manifestSha256 ?? null, staleWhy, identityWhy: identity?.why ?? null, draftWhy }) : null,
     quick, deep,
     agree: quick && deep ? quick.verdict === deep.verdict : null,
     tokens: null,

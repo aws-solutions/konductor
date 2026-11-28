@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: Apache-2.0
+'use strict';
+
+// The owner's sign-off of a draft skill baseline and its move into the frozen folder (D-306), free:
+//   cap baseline-sign    shows one draft skill folder's files and their digest; with --by NAME --yes it records the
+//                        sign-off of those exact bytes in bench/cap/baseline-signoffs.json (the sha-pinned pattern of
+//                        run-prompt-fix-arms.sh sign-carddemo-key)
+//   cap baseline-freeze  copies a signed draft folder into bench/cap/baselines (replacing an old baseline of the same
+//                        skill) and merges its MANIFEST.json entries; it refuses unless the sign-off names the folder's
+//                        current digest, and puts everything back when the frozen folder then fails the verifier
+// The paid keep-prune run (kppaid.js) checks the same sign-off against the frozen bytes. The draft folder is left as
+// the author tool wrote it; a change means: edit the source, rebuild the draft, sign again, freeze again.
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { sha256 } = require('../runner/lib/util.js');
+const { textFlag: val, repoRootOf } = require('../runner/lib/flag-values.js');
+const { verifyBaselines, MANIFEST_NAME } = require('./baselineverify.js');
+const { BASELINES_DIR } = require('./frozen.js');
+const { readJsonFile } = require('./checkedjson.js');
+
+const SIGNOFFS_FILE = path.join(__dirname, 'baseline-signoffs.json');
+
+/**
+ * The digest of one skill folder: sha256 over a "<file> <sha256 of its bytes>" line per file, in name order. It covers
+ * the bytes on disk, not the manifest, so it is the same in the draft folder and once frozen.
+ * @returns {{ sha256: string, files: { file: string, sha256: string }[] }}
+ */
+function folderDigest(dir, skill) {
+  const folder = path.join(dir, skill);
+  if (!fs.existsSync(folder)) throw new Error(`no baseline folder for ${skill} in ${dir}`);
+  const files = fs.readdirSync(folder).sort().map((f) => ({ file: f, sha256: sha256(fs.readFileSync(path.join(folder, f))) }));
+  return { sha256: sha256(files.map((f) => `${f.file} ${f.sha256}\n`).join('')), files };
+}
+
+/** The recorded sign-offs, { <skill>: { sha256, by, date, from } }; empty when the file does not exist. */
+function readSignoffs(file = SIGNOFFS_FILE) {
+  if (!fs.existsSync(file)) return {};
+  const data = readJsonFile(file);
+  if (data?.format_version !== 1 || typeof data.signoffs !== 'object') throw new Error(`${file}: not a sign-off file (format_version 1, signoffs)`);
+  return data.signoffs;
+}
+
+/** Null when `skill` in `dir` is signed off for its current bytes; otherwise the reason it is not. */
+function signoffWhy({ dir, skill, signoffsFile = SIGNOFFS_FILE }) {
+  const entry = readSignoffs(signoffsFile)[skill];
+  if (!entry) return `the baseline of ${skill} is not signed off: the owner reads it and runs cap baseline-sign --from DIR --skill ${skill} --by NAME --yes`;
+  const now = folderDigest(dir, skill).sha256;
+  if (entry.sha256 !== now) return `the baseline of ${skill} was signed off for other bytes (signed ${entry.sha256.slice(0, 12)} by ${entry.by}, now ${now.slice(0, 12)}): sign it again`;
+  return null;
+}
+
+/** Throws unless the baselines folder `dir` passes the verifier with no problem. */
+function assertVerified(dir, skillsDir, what) {
+  const v = verifyBaselines({ dir, skillsDir });
+  if (v.problems.length) throw new Error(`${what} ${dir} fails the baseline verifier: ${v.problems.slice(0, 5).join('; ')}${v.problems.length > 5 ? `; and ${v.problems.length - 5} more` : ''}`);
+  return v;
+}
+
+/**
+ * Records the owner's sign-off of `skill` in the draft folder `from`, for its current bytes. Returns the entry.
+ * @param {object} o { from, skill, by, skillsDir, signoffsFile, date }
+ */
+function signBaseline({ from, skill, by, skillsDir, signoffsFile = SIGNOFFS_FILE, date = new Date().toISOString().slice(0, 10) }) {
+  if (!by || !String(by).trim()) throw new Error('--by NAME is required: the person who read the baseline and signs it off');
+  const v = assertVerified(from, skillsDir, 'the draft folder');
+  if (!v.skills.has(skill)) throw new Error(`no baseline folder for ${skill} in ${from}`);
+  const entry = { sha256: folderDigest(from, skill).sha256, by: String(by).trim(), date, from: path.relative(path.dirname(signoffsFile), from) || '.' };
+  const all = { ...readSignoffs(signoffsFile), [skill]: entry };
+  const sorted = Object.fromEntries(Object.keys(all).sort().map((k) => [k, all[k]]));
+  fs.writeFileSync(signoffsFile, `${JSON.stringify({ format_version: 1, signoffs: sorted }, null, 2)}\n`);
+  return entry;
+}
+
+const sortedKeys = (o) => Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]]));
+
+/** `manifest` with `skill`'s entries taken from `draft` in place of its own. */
+function mergedManifest(manifest, draft, skill) {
+  const mine = (k) => k.split('/')[0] === skill;
+  const files = sortedKeys({ ...Object.fromEntries(Object.entries(manifest.files).filter(([k]) => !mine(k))), ...Object.fromEntries(Object.entries(draft.files).filter(([k]) => mine(k))) });
+  const sources = { ...(manifest.sources ?? {}) };
+  if (draft.sources?.[skill]) sources[skill] = draft.sources[skill]; else delete sources[skill];
+  const out = { ...manifest, files };
+  if (Object.keys(sources).length) out.sources = sortedKeys(sources); else delete out.sources;
+  return out;
+}
+
+/**
+ * Copies the signed draft `skill` from `from` into `to` and merges its manifest entries. Throws, with `to` unchanged,
+ * when the draft folder fails the verifier, the sign-off is missing or for other bytes, or the frozen folder maps
+ * `skill` as an old identity; and puts `to` back when it fails the verifier afterwards.
+ * @param {object} o { from, skill, to, skillsDir, signoffsFile }
+ * @returns {{ files: number, replaced: boolean }}
+ */
+function freezeBaseline({ from, skill, to = BASELINES_DIR, skillsDir, signoffsFile = SIGNOFFS_FILE }) {
+  const draft = assertVerified(from, skillsDir, 'the draft folder');
+  if (!draft.skills.has(skill)) throw new Error(`no baseline folder for ${skill} in ${from}`);
+  const why = signoffWhy({ dir: from, skill, signoffsFile });
+  if (why) throw new Error(`not frozen: ${why}`);
+  const manifestFile = path.join(to, MANIFEST_NAME);
+  const oldManifest = fs.readFileSync(manifestFile);
+  const manifest = JSON.parse(oldManifest);
+  if (manifest.identities?.[skill]) throw new Error(`not frozen: ${MANIFEST_NAME} in ${to} maps ${skill} as an old identity; a person settles that entry first`);
+  const target = path.join(to, skill);
+  const replaced = fs.existsSync(target);
+  const backup = replaced ? fs.readdirSync(target).map((f) => [f, fs.readFileSync(path.join(target, f))]) : null;
+  fs.rmSync(target, { recursive: true, force: true });
+  fs.cpSync(path.join(from, skill), target, { recursive: true });
+  fs.writeFileSync(manifestFile, `${JSON.stringify(mergedManifest(manifest, draft.manifest, skill), null, 2)}\n`);
+  try {
+    assertVerified(to, skillsDir, 'the frozen folder');
+  } catch (e) {
+    fs.rmSync(target, { recursive: true, force: true });
+    if (backup) { fs.mkdirSync(target); for (const [f, bytes] of backup) fs.writeFileSync(path.join(target, f), bytes); }
+    fs.writeFileSync(manifestFile, oldManifest);
+    throw new Error(`not frozen, ${to} put back: ${e.message}`);
+  }
+  return { files: fs.readdirSync(target).length, replaced };
+}
+
+/** The folder and sign-off flags shared by both commands. */
+function flagsOf(opts) {
+  const skill = val(opts.skill);
+  const from = val(opts.from);
+  if (!skill || !from) throw new Error('--from DIR and --skill NAME are required');
+  return { skill, from: path.resolve(from), skillsDir: path.join(repoRootOf(opts), 'skills'), signoffsFile: val(opts.signoffs) ? path.resolve(val(opts.signoffs)) : SIGNOFFS_FILE };
+}
+
+/** `cap baseline-sign`: prints the folder's files and digest; with --by NAME --yes records the sign-off. */
+function cmdBaselineSign(opts) {
+  const f = flagsOf(opts);
+  const d = folderDigest(f.from, f.skill);
+  console.log([`${f.skill} in ${f.from}: ${d.files.length} files, digest ${d.sha256}`, ...d.files.map((x) => `  ${x.sha256.slice(0, 12)}  ${x.file}`)].join('\n'));
+  if (!opts.yes) { console.log(`read the baseline (rules, tasks, selection requests); to sign it off: cap baseline-sign --from ${val(opts.from)} --skill ${f.skill} --by NAME --yes`); return; }
+  const e = signBaseline({ from: f.from, skill: f.skill, by: val(opts.by), skillsDir: f.skillsDir, signoffsFile: f.signoffsFile });
+  console.log(`sign-off recorded in ${f.signoffsFile}: ${f.skill} ${e.sha256.slice(0, 12)} by ${e.by} on ${e.date}; cap baseline-freeze may move it`);
+}
+
+/** `cap baseline-freeze`: moves a signed draft into the frozen folder (or --to DIR). */
+function cmdBaselineFreeze(opts) {
+  const f = flagsOf(opts);
+  const to = val(opts.to) ? path.resolve(val(opts.to)) : BASELINES_DIR;
+  const r = freezeBaseline({ ...f, to });
+  console.log(`froze ${f.skill}: ${r.files} files, ${r.replaced ? 'replaced the old baseline' : 'a new baseline'} in ${to}; ${MANIFEST_NAME} merged and the verifier passes`);
+}
+
+module.exports = { SIGNOFFS_FILE, folderDigest, readSignoffs, signoffWhy, signBaseline, mergedManifest, freezeBaseline, cmdBaselineSign, cmdBaselineFreeze };

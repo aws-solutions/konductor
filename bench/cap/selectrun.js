@@ -7,6 +7,8 @@
 //                     --stub-behaviour fake, a fake model picks a skill from each request and the tree's skill index
 //   --from-run DIR    scores a finished bench run of the selection tasks (results already paid for and approved)
 //   --write-tasks DIR writes the selection tasks for a later run; running them is a paid run the owner approves first
+// --baselines DIR reads a draft folder (bench/cap/baseline-drafts) in place of bench/cap/baselines; any other folder's
+// requests are a draft, so the result can never open the whole-skill call.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -19,20 +21,21 @@ const { loadChecked } = require('./baselineformats.js');
 const { assertSkillSubject } = require('./subjectunit.js');
 const sel = require('./selection.js');
 const { catalogOf, createFakePicker } = require('./fakepicker.js');
+const { isDraftDir } = require('./kppaid.js');
 
 /**
  * The requests to run: the frozen selection.json of the skill's baseline, or a draft file.
- * @param {object} o { name, repo, baselinesDir, requestsFile }
+ * @param {object} o { name, repo, baselinesDir, requestsFile, draft (the folder is a draft: never frozen requests) }
  * @returns {{ set, sha256, frozen, unitSha256 }} `unitSha256` is today's loaded-unit hash of the skill
  */
-function requestsOf({ name, repo, baselinesDir, requestsFile }) {
+function requestsOf({ name, repo, baselinesDir, requestsFile, draft = false }) {
   const baseline = loadBaseline({ name, skillsDir: path.join(repo, 'skills'), dir: baselinesDir });
   if (requestsFile) {
     const { data } = loadChecked('selection', requestsFile, { skill: name });
     return { set: data, sha256: sel.sha256(fs.readFileSync(requestsFile)), frozen: false, unitSha256: baseline.unit.sha256 };
   }
   if (!baseline.selection) throw new Error(`${name} has no frozen selection.json in ${baselinesDir}; pass --requests FILE to score a draft (its result stays a draft)`);
-  return { set: baseline.selection.set, sha256: baseline.selection.sha256, frozen: true, unitSha256: baseline.unit.sha256 };
+  return { set: baseline.selection.set, sha256: baseline.selection.sha256, frozen: !draft, unitSha256: baseline.unit.sha256 };
 }
 
 /** The stub behaviour runStub takes: a named one, or for 'fake' a picker over the skill index of `repo`. */
@@ -54,14 +57,15 @@ function stubBehaviour(behaviour, repo) {
  * @param {number} [o.reps] stub repeats per request
  * @param {string} [o.behaviour] stub behaviour: always, never, correct, or fake (a fake model picks from the skill index)
  * @param {string} [o.requestsFile] a draft selection.json instead of the frozen one
- * @param {string} [o.baselinesDir] the frozen baselines folder
+ * @param {string} [o.baselinesDir] the baselines folder
+ * @param {boolean} [o.draft] the baselines folder is a draft, so its requests are never the frozen ones
  * @param {string} [o.measuredAt] the date to record
  * @returns {{ result, file, scored }}
  */
-function runSelect({ name, repo, outDir, runId = null, fromRun = null, reps = 3, behaviour = 'correct', requestsFile = null, baselinesDir = BASELINES_DIR, measuredAt, usageRuns = [] }) {
+function runSelect({ name, repo, outDir, runId = null, fromRun = null, reps = 3, behaviour = 'correct', requestsFile = null, baselinesDir = BASELINES_DIR, draft = false, measuredAt, usageRuns = [] }) {
   // As in kprun.js: a name with a baseline but no skill folder is checked by its identity entry in the loader.
   if (!fs.existsSync(path.join(baselinesDir, name)) || fs.existsSync(path.join(repo, 'skills', name))) assertSkillSubject({ repo, name });
-  const req = requestsOf({ name, repo, baselinesDir, requestsFile });
+  const req = requestsOf({ name, repo, baselinesDir, requestsFile, draft });
   let results;
   let source;
   let folder;
@@ -93,17 +97,19 @@ function cmdSelect(opts) {
   const repo = repoRootOf(opts);
   const requestsFile = val(opts.requests) ? path.resolve(val(opts.requests)) : null;
   const tasksDir = val(opts['write-tasks']);
+  const baselinesDir = val(opts.baselines) ? path.resolve(val(opts.baselines)) : BASELINES_DIR;
+  const draft = isDraftDir(baselinesDir);
   if (tasksDir) {
     assertSkillSubject({ repo, name });
-    const req = requestsOf({ name, repo, baselinesDir: BASELINES_DIR, requestsFile });
+    const req = requestsOf({ name, repo, baselinesDir, requestsFile, draft });
     const made = sel.writeTasks({ name, set: req.set, dir: path.resolve(tasksDir) });
-    console.log(`wrote ${made.length} selection task(s) to ${path.resolve(tasksDir)}. Running them is a paid run: it needs the owner's approval and a credit cap first.`);
+    console.log(`wrote ${made.length} selection task(s) to ${path.resolve(tasksDir)}${draft ? ` from the draft folder ${baselinesDir}` : ''}. Running them is a paid run: it needs the owner's approval and a credit cap first.`);
     return;
   }
   const reps = val(opts.reps) === undefined ? 3 : Number(val(opts.reps));
   if (!Number.isInteger(reps) || reps < 1) throw new Error('--reps takes a whole number of 1 or more');
   const r = runSelect({
-    name, repo, requestsFile, reps, behaviour: val(opts['stub-behaviour']) ?? 'correct',
+    name, repo, requestsFile, baselinesDir, draft, reps, behaviour: val(opts['stub-behaviour']) ?? 'correct',
     runId: val(opts.run) ?? null, fromRun: val(opts['from-run']) ? path.resolve(val(opts['from-run'])) : null,
     outDir: path.resolve(val(opts.out) ?? path.join(BENCH_DIR, 'out', 'keep-prune')),
     usageRuns: val(opts['usage-runs']) ? String(val(opts['usage-runs'])).split(',').filter(Boolean).map((d) => path.resolve(d)) : [],

@@ -111,10 +111,10 @@ test('one real skill, both depths: one record with a label, a suggested verdict,
   assert.ok(fs.existsSync(file.replace(/\.json$/, '.md')));
 });
 
-test('a stub run needs a stub- run id, and phase A has no live provider', (t) => {
+test('a stub run needs a stub- run id, and the only providers are the stub and kiro (cap-kp-skill.test.js)', (t) => {
   const out = tmp(t);
   assert.throws(() => runKeepPrune({ name: PILOT, repo: REPO, runId: 'pilot', outDir: out }), /stub-/);
-  assert.throws(() => runKeepPrune({ name: PILOT, repo: REPO, runId: 'stub-x', outDir: out, provider: 'live' }), /only the stub provider/);
+  assert.throws(() => runKeepPrune({ name: PILOT, repo: REPO, runId: 'stub-x', outDir: out, provider: 'live' }), /the stub provider and the paid kiro provider/);
 });
 
 test('SR-24 at both depths: an agent of unknown family is unjudged and NO DATA, never a pass', () => {

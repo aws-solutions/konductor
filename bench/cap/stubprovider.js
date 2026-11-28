@@ -26,6 +26,9 @@
 const crypto = require('node:crypto');
 
 const STUB_VERSION = 'stub';
+/** The stub's default agent and judges: a Claude agent judged by three other families, as SR-24 and the panel rule need. */
+const STUB_SUBJECT_MODEL = 'claude-sonnet-5.5';
+const STUB_JUDGES = Object.freeze(['deepseek-v3.2', 'glm-4.6', 'grok-4']);
 const STUB_RUN = /^stub(-|$)/;
 /** The phrase every stub answer carries: it marks an answer that covers the request. */
 const FULL_ANSWER_MARK = 'every point of the request is answered in order';
@@ -119,4 +122,4 @@ function createStubProvider({ ladder = null } = {}) {
   return { name: 'stub', version: STUB_VERSION, answer, writeChecklist, judge };
 }
 
-module.exports = { STUB_VERSION, FULL_ANSWER_MARK, isStubRun, assertStubRun, literalsOf, createStubProvider };
+module.exports = { STUB_VERSION, STUB_SUBJECT_MODEL, STUB_JUDGES, FULL_ANSWER_MARK, isStubRun, assertStubRun, literalsOf, createStubProvider };

@@ -4,6 +4,10 @@
 
 Each skill folder has `rules.json` (the skill's rules and the hash of the SKILL.md they came from) and two batches of 8 tasks (`tasks-<batch>.json`, with `.buckets.json` sidecars). A folder may also have `selection.json`, the requests for the selection test (`cap select`): at least 3 that should load the skill and 3 that should not, none naming it. None of the 35 has one yet; each is drafted and checked as the baseline rule in design 20.10 says.
 
+## Adding a baseline
+
+A new or rewritten baseline comes from a draft folder (`../baseline-drafts/`, made by `cap skill-author`). The owner signs the draft's exact bytes (`cap baseline-sign`, recorded in `../baseline-signoffs.json`), then `cap baseline-freeze` copies it here and merges its manifest entries. A paid `cap keep-prune --provider kiro` run checks that sign-off against the bytes here, so a baseline edited after its sign-off does not run paid. See `../baseline-drafts/README.md`.
+
 ## The check before every run
 
 `cap/baselineverify.js` is his baseline verifier, ported. `cap keep-prune` runs it on the whole folder before it reads any baseline, and one problem anywhere refuses every run. It checks:
