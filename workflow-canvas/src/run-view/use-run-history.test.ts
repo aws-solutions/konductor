@@ -45,6 +45,56 @@ describe('useRunHistory', () => {
     expect(list).toHaveBeenCalledTimes(2);
   });
 
+  it('reads them again when refresh is called', async () => {
+    const list: ListRuns = vi.fn(() => Promise.resolve(ROWS));
+    const { result } = renderHook(() => useRunHistory({ list }));
+    await act(async () => {});
+    expect(list).toHaveBeenCalledTimes(1);
+
+    await act(async () => result.current.refresh());
+
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(result.current.runs).toEqual(ROWS);
+  });
+
+  it('keeps one refresh across renders, so an effect can call it once', async () => {
+    const list: ListRuns = vi.fn(() => Promise.resolve(ROWS));
+    const { result, rerender } = renderHook(() => useRunHistory({ list }));
+    await act(async () => {});
+    const first = result.current.refresh;
+
+    rerender();
+    await act(async () => {});
+
+    expect(result.current.refresh).toBe(first);
+    expect(list).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops the read in flight when refresh asks for another', async () => {
+    const aborted: boolean[] = [];
+    const settle: ((rows: readonly RunSummaryRow[]) => void)[] = [];
+    const list: ListRuns = vi.fn((signal) => {
+      signal.addEventListener('abort', () => aborted.push(true));
+      return new Promise<readonly RunSummaryRow[]>((resolve) =>
+        settle.push(resolve),
+      );
+    });
+    const { result } = renderHook(() => useRunHistory({ list }));
+
+    await act(async () => result.current.refresh());
+
+    expect(aborted).toEqual([true]);
+    expect(list).toHaveBeenCalledTimes(2);
+
+    // The read that was dropped answers late and sets nothing; the one that
+    // replaced it is the one whose rows are shown.
+    await act(async () => settle[0]?.([row('20261024-0500-dropped')]));
+    expect(result.current.runs).toEqual([]);
+
+    await act(async () => settle[1]?.(ROWS));
+    expect(result.current.runs).toEqual(ROWS);
+  });
+
   it('does not read again while the caller asks for the same', async () => {
     const list: ListRuns = vi.fn(() => Promise.resolve(ROWS));
     const { rerender } = renderHook(() =>

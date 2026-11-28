@@ -7,6 +7,7 @@ import {
   errorFixOf,
   errorMessageOf,
   errorRunIdOf,
+  isHarness,
   isObject,
   parseIntent,
   parseRunStarted,
@@ -350,11 +351,14 @@ function checkStatesOf(body: unknown): CheckStates {
   );
 }
 
-// The `harness` of a run, which the contract has every run report.
+// The `harness` of a run, which the contract has every run report. A harness
+// the contract does not name yet is kept as it is, as the session reply's is,
+// but an empty one is no harness at all and makes the reply a bad one.
 function harnessOf(body: unknown): string {
   const run = isObject(body) ? body.run : undefined;
   const harness = isObject(run) ? run.harness : undefined;
-  return textOrFail(harness);
+  if (!isHarness(harness)) throw new ApiError(BAD_REPLY, 200);
+  return harness;
 }
 
 /** The most stages a workflow may have, as the contract allows. */

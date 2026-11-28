@@ -778,9 +778,17 @@ describe('createNextPorts, the harness of a run', () => {
     expect(harness).toBe('claude-code');
   });
 
+  it('keeps a harness the contract does not name yet', async () => {
+    const { fetchFn } = serverOf({ body: { run: { harness: 'later-cli' } } });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    expect(await ports.readRunHarness(RUN_ID, signal())).toBe('later-cli');
+  });
+
   it.each([
     ['no harness at all', { run: { run_id: RUN_ID } }],
     ['a harness that is not a string', { run: { harness: 7 } }],
+    ['an empty harness', { run: { harness: '' } }],
     ['no run', { harness: 'kiro-cli' }],
   ])('refuses a reply with %s', async (_what, body) => {
     const { fetchFn } = serverOf({ body });

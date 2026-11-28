@@ -69,4 +69,27 @@ describe('useRunHarness', () => {
 
     expect(result.current.harness).toBeUndefined();
   });
+
+  it('drops the read of the run before it, answer and all', async () => {
+    const aborted: string[] = [];
+    const settleWith: ((harness: string) => void)[] = [];
+    const read: ReadRunHarness = vi.fn((runId, signal) => {
+      signal.addEventListener('abort', () => aborted.push(runId));
+      return new Promise<string>((resolve) => settleWith.push(resolve));
+    });
+    const { result, rerender } = renderHook(useRunHarness, {
+      initialProps: { read, runId: RUN },
+    });
+
+    rerender({ read, runId: OTHER });
+    await settle();
+
+    expect(aborted).toEqual([RUN]);
+    // The dropped read answers late and leaves nothing behind.
+    await act(async () => settleWith[0]?.('kiro-cli'));
+    expect(result.current.harness).toBeUndefined();
+
+    await act(async () => settleWith[1]?.('claude-code'));
+    expect(result.current.harness).toBe('claude-code');
+  });
 });
