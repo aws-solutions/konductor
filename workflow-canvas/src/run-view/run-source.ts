@@ -21,23 +21,32 @@ export interface RunSourceState {
 }
 
 /**
- * Whether this page started the run it is following, so the file it kept at
- * that moment is the one the run uses. A run the server already had, or one
- * recalled after a reload, was started elsewhere.
+ * Whether this page started the run it is following, so the file it kept when
+ * it asked for that run is the one the run uses. A run the server already had,
+ * or one recalled after a reload, was started elsewhere.
  */
 export function runStartedHere(start: RunStart): boolean {
   return start.kind === 'going' && !start.joined;
 }
 
 /**
- * The workflow to draw a run from: the file kept when this page started the
+ * Whether a start this page asked for is in flight, so the file it reads is
+ * the one saved now. The run it becomes is drawn from that file, not from one
+ * a save lands while the server is answering.
+ */
+export function runStartRequested(start: RunStart): boolean {
+  return start.kind === 'starting';
+}
+
+/**
+ * The workflow to draw a run from: the file kept when this page asked for the
  * run, or, with none, the file as it is now.
  */
 export function runSourceOf({
   kept,
   saved,
 }: {
-  /** The file kept when the run started, when this page started it. */
+  /** The file kept when this page asked for the run, if it asked for it. */
   readonly kept: RunSource | undefined;
   /** The file as it is saved now. */
   readonly saved: RunSource;

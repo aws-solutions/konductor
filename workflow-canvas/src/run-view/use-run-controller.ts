@@ -48,7 +48,7 @@ import {
   type StartNotice,
   type TrustRefused,
 } from './run-start';
-import { runStartedHere } from './run-source';
+import { runStartedHere, runStartRequested } from './run-source';
 import { runTiming } from './run-timing';
 import { useRunClock } from './use-run-clock';
 import {
@@ -91,10 +91,15 @@ export interface RunController {
   /** Whether that text is the goal of the run being followed. */
   readonly ofThisRun: boolean;
   /**
-   * Whether this page started the run it follows, so the file it kept at
-   * that moment is the one that run uses.
+   * Whether this page started the run it follows, so the file it kept when it
+   * asked for that run is the one that run uses.
    */
   readonly startedHere: boolean;
+  /**
+   * Whether a start this page asked for is in flight, so the file to keep
+   * for the run it becomes is the one saved now.
+   */
+  readonly startRequested: boolean;
   readonly canStart: boolean;
   /** Why a run cannot be started, for the button to say. */
   readonly disabledReason: string | undefined;
@@ -348,6 +353,7 @@ export function useRunController({
     checksFailure: checks.failure,
     ofThisRun: goalIsOfThisRun(started, runFinished),
     startedHere: runStartedHere(started),
+    startRequested: runStartRequested(started),
     canStart: canStartRun(decision),
     disabledReason: startDisabledReason(decision),
     notice,
