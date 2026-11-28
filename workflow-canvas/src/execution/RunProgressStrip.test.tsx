@@ -57,6 +57,37 @@ describe('RunProgressStrip', () => {
     ).toBeTruthy();
   });
 
+  it('counts the passed stages and the one at work', () => {
+    render(<RunProgressStrip progress={RUNNING} />);
+
+    expect(screen.getByTestId('run-count-passed').textContent).toBe(
+      '1 of 4 passed',
+    );
+    expect(screen.getByTestId('run-count-working').textContent).toBe(
+      '1 working',
+    );
+    expect(screen.queryByTestId('run-count-blocked')).toBeNull();
+  });
+
+  it('counts the stage that stopped the run', () => {
+    render(
+      <RunProgressStrip
+        progress={{
+          passed: 1,
+          total: 4,
+          blocked: { name: 'review', reason: 'TIMEOUT' },
+          outcome: 'halted',
+          elapsedMs: 0,
+        }}
+      />,
+    );
+
+    expect(screen.getByTestId('run-count-blocked').textContent).toBe(
+      '1 blocked',
+    );
+    expect(screen.queryByTestId('run-count-working')).toBeNull();
+  });
+
   it('draws an empty bar for a run with no stages', () => {
     render(
       <RunProgressStrip progress={{ passed: 0, total: 0, elapsedMs: 0 }} />,

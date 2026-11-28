@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { HELLO_VIEW } from '../test-support/fixtures';
+import { HELLO_TEXT, HELLO_VIEW } from '../test-support/fixtures';
 import { RunFloor } from './RunFloor';
 import {
   applyRunEvents,
@@ -66,6 +66,7 @@ function floor(
     <RunFloor
       workflow={HELLO_VIEW}
       harness="kiro-cli"
+      text={HELLO_TEXT}
       run={run}
       runId={run ? runId : undefined}
       progress={
@@ -115,7 +116,9 @@ describe('RunFloor when the run is over with no last event', () => {
     renderFloor(runWith([]), true);
 
     expect(
-      within(detail('draft')).getByText('No live output is available.'),
+      within(
+        screen.getByRole('region', { name: 'Console of draft' }),
+      ).getByText('No live output is available.'),
     ).toBeTruthy();
   });
 });

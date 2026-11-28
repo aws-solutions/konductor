@@ -66,6 +66,32 @@ export function runProgress(
   };
 }
 
+/** One count on the progress strip. */
+export interface ProgressCount {
+  readonly id: 'passed' | 'working' | 'blocked';
+  readonly label: string;
+}
+
+/**
+ * The counts the progress strip shows: how many stages passed out of all of
+ * them, then the stage at work and the one that stopped the run, each only
+ * when the run has one. A run has at most one of either, as the contract has
+ * it, so each of those counts is one.
+ */
+export function progressCounts(
+  progress: RunProgress,
+): readonly ProgressCount[] {
+  return [
+    { id: 'passed', label: `${progress.passed} of ${progress.total} passed` },
+    ...(progress.running === undefined
+      ? []
+      : [{ id: 'working' as const, label: '1 working' }]),
+    ...(progress.blocked === undefined
+      ? []
+      : [{ id: 'blocked' as const, label: '1 blocked' }]),
+  ];
+}
+
 /** The sentence that says where the run is, without the elapsed time. */
 export function progressText(progress: RunProgress): string {
   const count = `${progress.passed} of ${progress.total} stages passed.`;

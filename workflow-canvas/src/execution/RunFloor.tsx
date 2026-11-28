@@ -4,7 +4,7 @@ import type { WorkflowView } from '../api/types';
 import { RunDrawing } from './RunDrawing';
 import { RunHistoryList } from './RunHistoryList';
 import { RunProgressStrip } from './RunProgressStrip';
-import { StageDetail } from './StageDetail';
+import { StagePanel } from './StagePanel';
 import { shownStage } from './core/run-floor';
 import type { FollowedRun } from './core/run-follow';
 import type { RunSummaryRow } from './core/run-history';
@@ -18,6 +18,7 @@ function Stages({
   workflow,
   harness,
   runId,
+  text,
   run,
   ended,
   checks,
@@ -26,6 +27,7 @@ function Stages({
   workflow: WorkflowView;
   harness: string;
   runId: string | undefined;
+  text: string;
   run: FollowedRun | undefined;
   ended: boolean;
   checks: readonly CheckRow[];
@@ -65,9 +67,12 @@ function Stages({
       ) : shown === undefined ? (
         <p className="wf-floor-note">This run has no stages.</p>
       ) : (
-        <StageDetail
+        <StagePanel
           key={shown.name}
           stage={shown}
+          workflow={workflow}
+          harness={harness}
+          text={text}
           runFinished={runFinished}
           checks={stageCheckRows(shown.name, checks)}
           reasonSentence={reasonSentence}
@@ -85,13 +90,14 @@ const NO_CHECKS: readonly CheckRow[] = [];
  * of the workflow with the state of each stage on its card, the detail and
  * console of the stage that is picked, and the past runs at the side. It
  * takes what it shows and fetches nothing. The drawing is the Design drawing
- * without its editing; picking a card in it opens that stage's detail, which
+ * without its editing; picking a card in it opens that stage's panel, which
  * comes next in the Tab order. Runs of one workflow share stage names, so the
  * pick is dropped whenever `runId` changes.
  */
 export function RunFloor({
   workflow,
   harness,
+  text,
   run,
   runId,
   progress,
@@ -104,6 +110,8 @@ export function RunFloor({
   workflow: WorkflowView;
   /** The harness that runs the stages. */
   harness: string;
+  /** The text of the saved file, for the YAML of the picked stage. */
+  text: string;
   /** The run as `applyRunEvents` keeps it, or `undefined` before there is one. */
   run: FollowedRun | undefined;
   /**
@@ -135,6 +143,7 @@ export function RunFloor({
           workflow={workflow}
           runId={runId}
           harness={harness}
+          text={text}
           run={run}
           ended={ended}
           checks={checks}

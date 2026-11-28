@@ -13,6 +13,7 @@
   --wf-progress-edge: #7a7490;
   --wf-progress-passed: #0b7a52;
   --wf-progress-blocked: #b3261e;
+  --wf-progress-working: #6236f0;
 
   display: flex;
   flex-wrap: wrap;
@@ -32,11 +33,42 @@
   --wf-progress-edge: #8f86ad;
   --wf-progress-passed: #3ddc97;
   --wf-progress-blocked: #ff8b8b;
+  --wf-progress-working: #a78bfa;
 }
 
 .wf-progress-summary {
   margin: 0;
   font-weight: 600;
+}
+
+/* The counts of the stages that passed, the one at work and the one blocked. */
+.wf-progress-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wf-progress-count {
+  padding: 1px 8px;
+  border: 1px solid var(--wf-progress-edge);
+  border-radius: 999px;
+  color: var(--wf-progress-text-muted);
+  font: 600 10px var(--wf-font-code);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.wf-progress-count[data-count='working'] {
+  border-color: var(--wf-progress-working);
+  color: var(--wf-progress-working);
+}
+
+.wf-progress-count[data-count='blocked'] {
+  border-color: var(--wf-progress-blocked);
+  color: var(--wf-progress-blocked);
 }
 
 .wf-progress-bar {

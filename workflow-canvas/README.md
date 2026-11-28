@@ -16,9 +16,10 @@ A save changes only the values it edits and keeps every other key of the file. I
 loading message, an error message or an empty message when there is nothing to
 draw. The Run view starts a run and follows it: a Goal box and a Run button,
 then how far the run has got, the same drawing as Design with the state, a bar
-and the last console lines of each stage on its card, the detail and console of
-the stage picked in it, and the past runs of the workflow. Nothing in that
-drawing can be edited. A blocked
+and the last console lines of each stage on its card, a panel for the stage
+picked in it with a tab each for its agent, its console, its outputs and its
+YAML, and the past runs of the workflow. Nothing in that drawing or panel can
+be edited. A blocked
 stage shows its reason, and a Run of a workflow that is not trusted opens a
 dialog with the command that trusts it. The Library view lists shipped
 workflows, opens ready entries read-only and copies one into the workflow
@@ -691,9 +692,9 @@ The code follows the split of the Run view:
 The view has a **Goal** box, one box for every other param the workflow
 declares, and a **Run** button. It then shows the declared checks and the run as
 it is followed: how far it has got, the drawing of the saved workflow with the
-state of each stage on its card, the detail and console of the stage picked in
-it, and the past runs of the workflow. The goal and other inputs start with
-their declared defaults. Run stays off until the goal and every required input have
+state of each stage on its card, the panel of the stage picked in it, and the
+past runs of the workflow. The goal and other inputs start with their declared
+defaults. Run stays off until the goal and every required input have
 values that fit the contract.
 
 - The drawing is the Design drawing of the **saved** file, which is the file a
@@ -712,6 +713,20 @@ values that fit the contract.
   that stage's detail beside the drawing. Before a run a card says it has no
   run yet, in the same room a run would take: the drawing never changes size
   under a person watching it.
+- The strip above the drawing counts the stages: how many of them passed, then
+  the one at work and the one that stopped the run, each only when the run has
+  one. The contract allows at most one of either, so each of those counts is
+  one. It keeps the sentence and the elapsed time it already had.
+- The panel beside the drawing belongs to the picked stage. Its name, its
+  state, the checks its `done_when` waits for and why it stopped the run stay
+  above the tabs, so none of them is hidden behind a tab. **Agent** shows the
+  stage's `agent` and the harness; **Console** holds the console of that stage;
+  **Output** lists the outputs the stage declares, with a note that the run
+  does not report which of them the stage left behind, because this version of
+  the contract has no such field; **YAML** shows the lines of the saved file
+  that the stage takes up (`range`), read-only. A run follows the file it was
+  started from, so a stage a save has since taken out of the file says that its
+  keys are not shown.
 - **Run** calls `POST /api/run` with the goal and the other input values, then
   follows the run through `GET /api/runs/{id}/events`, a long poll the server
   may hold open for `LONG_POLL_WAIT_S` seconds. Run is off from the click until

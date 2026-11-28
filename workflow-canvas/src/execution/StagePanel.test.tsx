@@ -1,0 +1,199 @@
+// SPDX-License-Identifier: Apache-2.0
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import type { WorkflowView } from '../api/types';
+import { HELLO_TEXT, HELLO_VIEW } from '../test-support/fixtures';
+import { StagePanel } from './StagePanel';
+import type { CheckRow } from './core/run-checks';
+import type { FollowedStage } from './core/run-follow';
+
+const reasonSentence = (code: string) =>
+  code === 'TIMEOUT' ? 'The stage ran out of time.' : undefined;
+
+function stageOf(change: Partial<FollowedStage> = {}): FollowedStage {
+  return {
+    name: 'draft',
+    status: 'running',
+    console: [{ n: 1, text: 'Reading the goal' }],
+    dropped: false,
+    ...change,
+  };
+}
+
+function renderPanel({
+  stage = stageOf(),
+  workflow = HELLO_VIEW,
+  text = HELLO_TEXT,
+  runFinished = false,
+  checks = [],
+}: {
+  stage?: FollowedStage;
+  workflow?: WorkflowView;
+  text?: string;
+  runFinished?: boolean;
+  checks?: readonly CheckRow[];
+} = {}) {
+  return render(
+    <StagePanel
+      stage={stage}
+      workflow={workflow}
+      harness="kiro-cli"
+      text={text}
+      runFinished={runFinished}
+      checks={checks}
+      reasonSentence={reasonSentence}
+    />,
+  );
+}
+
+const tab = (name: string) => screen.getByRole('tab', { name });
+const panel = (name: string) => screen.getByRole('tabpanel', { name });
+
+describe('StagePanel', () => {
+  it('opens on the agent of the stage, with its harness beside it', () => {
+    renderPanel();
+
+    expect(tab('Agent').getAttribute('aria-selected')).toBe('true');
+    const shown = panel('Agent');
+    expect(within(shown).getByText('k-developer')).toBeTruthy();
+    expect(within(shown).getByText('kiro-cli')).toBeTruthy();
+  });
+
+  it('keeps the name, the state and the blocked reason above the tabs', () => {
+    renderPanel({
+      stage: stageOf({ status: 'blocked', reason: 'TIMEOUT' }),
+      runFinished: true,
+    });
+    const head = screen.getByRole('region', { name: 'draft' });
+
+    expect(within(head).getByText('State:').textContent).toBe('State: Blocked');
+    expect(within(head).getByText('The stage ran out of time.')).toBeTruthy();
+  });
+
+  it('shows the checks the stage waits for above the tabs', () => {
+    renderPanel({
+      checks: [
+        {
+          id: 'readme-exists',
+          state: 'verified',
+          verified: true,
+          stages: ['draft'],
+        },
+      ],
+    });
+
+    expect(screen.getByTestId('stage-check-readme-exists').textContent).toBe(
+      'readme-exists: Verified',
+    );
+  });
+
+  it('shows the console lines of the stage under Console', () => {
+    renderPanel();
+
+    fireEvent.click(tab('Console'));
+
+    expect(within(panel('Console')).getByText('Reading the goal')).toBeTruthy();
+  });
+
+  it('says no more console lines can come once the run has ended', () => {
+    renderPanel({
+      stage: stageOf({ status: 'passed', console: [] }),
+      runFinished: true,
+    });
+
+    fireEvent.click(tab('Console'));
+
+    expect(
+      within(panel('Console')).getByText('No live output is available.'),
+    ).toBeTruthy();
+  });
+
+  it('lists the outputs the stage declares, and says the run reports none', () => {
+    const workflow: WorkflowView = {
+      ...HELLO_VIEW,
+      stages: [
+        { ...HELLO_VIEW.stages[0]!, outputs: { plan: 'PLAN.md' } },
+        ...HELLO_VIEW.stages.slice(1),
+      ],
+    };
+    renderPanel({ workflow });
+
+    fireEvent.click(tab('Output'));
+    const shown = panel('Output');
+
+    expect(within(shown).getByText('plan')).toBeTruthy();
+    expect(within(shown).getByText('PLAN.md')).toBeTruthy();
+    expect(
+      within(shown).getByText(
+        'The run does not report which of these the stage left behind.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('says so for a stage that declares no output', () => {
+    renderPanel();
+
+    fireEvent.click(tab('Output'));
+
+    expect(
+      within(panel('Output')).getByText('This stage declares no output.'),
+    ).toBeTruthy();
+  });
+
+  it('shows the lines of the stage under YAML, read-only and numbered', () => {
+    renderPanel();
+
+    fireEvent.click(tab('YAML'));
+    const lines = within(panel('YAML')).getByRole('region', {
+      name: 'Lines of stage draft',
+    });
+
+    // getByText normalizes the text of a node but not the text looked for,
+    // so these are the lines with their indent collapsed away.
+    expect(within(lines).getByText('- name: draft')).toBeTruthy();
+    expect(
+      within(lines).getByText('prompt: Write the greeting to README.md.'),
+    ).toBeTruthy();
+    expect(within(lines).queryByText('- name: review')).toBeNull();
+    expect(within(panel('YAML')).getByText('Read-only.')).toBeTruthy();
+    expect(within(panel('YAML')).queryByRole('textbox')).toBeNull();
+  });
+
+  it('says the file does not place a stage that has no lines', () => {
+    const workflow: WorkflowView = {
+      ...HELLO_VIEW,
+      stages: [
+        { ...HELLO_VIEW.stages[0]!, range: { line: 0, end_line: 0 } },
+        ...HELLO_VIEW.stages.slice(1),
+      ],
+    };
+    renderPanel({ workflow });
+
+    fireEvent.click(tab('YAML'));
+
+    expect(
+      within(panel('YAML')).getByText(
+        'The file does not say where this stage is.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('says the keys are not shown for a stage the saved file dropped', () => {
+    renderPanel({ stage: stageOf({ name: 'gone' }) });
+
+    expect(
+      screen.getByText(
+        'The saved file no longer has this stage, so its keys are not shown.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('tab')).toBeNull();
+  });
+
+  it('adds no live region of its own', () => {
+    const { container } = renderPanel();
+
+    expect(
+      container.querySelector('[aria-live], [role="status"], [role="alert"]'),
+    ).toBeNull();
+  });
+});
