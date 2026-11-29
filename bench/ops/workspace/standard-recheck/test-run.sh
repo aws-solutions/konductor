@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # test-run.sh: paid-path test for run.sh with a stub kiro-cli (no model, no keys, no spend). The bundles are built
 # from the real pinned worktree (free). Checks the dry run, the paid queue, the counted ledger, resume, the cap
-# refusal before a call, the NOJSON stop and the heavy-lock stop.
+# refusal before a call, the NOJSON stop, the heavy-lock stop and the kiro-cli pin (D-312).
 #   bash scripts/standard-recheck/test-run.sh [PIN_REPO]
 set -uo pipefail
 : "${KONDUCTOR_WS:?set KONDUCTOR_WS to the owner workspace (the launcher in <workspace>/scripts sets it)}"
@@ -20,9 +20,10 @@ if [ -n "${STUB_SUBDIR:-}" ]; then mkdir -p tasks; echo '{"tasks":{}}' > tasks/r
 echo '{"type":"result"}'
 SH
 chmod +x "$T/kiro"
+KSHA=$(sha256sum "$T/kiro" | cut -d' ' -f1)   # the stub is the pin; the D-312 cases try another
 run() { # run NAME [ARGS]
   local n=$1; shift
-  S="$T/$n" PIN_REPO="$PIN" KIRO="$T/kiro" LEDGER="$T/$n.ledger" HEAVY_LOCK="$T/heavy.lock" HOST_CHECK=0 WAIT_MAX=0 \
+  S="$T/$n" PIN_REPO="$PIN" KIRO="${KIRO_T:-$T/kiro}" KIRO_SHA="$KSHA" LEDGER="$T/$n.ledger" HEAVY_LOCK="$T/heavy.lock" HOST_CHECK=0 WAIT_MAX=0 \
     CALLS="$T/calls" bash "$HERE/run.sh" "$@" > "$T/log" 2>&1
 }
 calls() { [ -f "$T/calls" ] && wc -l < "$T/calls" | tr -d ' ' || echo 0; }
@@ -80,6 +81,12 @@ pkill -P "$HOLDER" 2>/dev/null; kill "$HOLDER" 2>/dev/null; wait "$HOLDER" 2>/de
 : > "$T/calls"; STUB_SUBDIR=1 run F; rc=$?
 [ "$rc" = 0 ] && [ "$(calls)" = 11 ] && [ "$(ls "$T/F/results" | wc -l)" = 11 ] && ! grep -q NOJSON "$T/log" && [ -f "$T/F/calls/S1/work/recheck.json" ] && [ ! -e "$T/F/calls/S1/work/tasks/recheck.json" ] && ok "tasks/recheck.json is moved and read" || { bad "subdir: rc $rc"; tail -3 "$T/log"; }
 grep -q 'recheck.json' "$HERE/prompt.md" && grep -q 'top level' "$HERE/prompt.md" && ok "prompt names the output path" || bad "prompt does not name recheck.json"
+
+# D-312: another sha256 or a bare kiro-cli name stops the paid start before any call
+: > "$T/calls"; KSHA=0000 run G; rc=$?
+[ "$rc" = 1 ] && [ "$(calls)" = 0 ] && grep -q 'is not the pinned kiro-cli' "$T/log" && [ ! -s "$T/G.ledger" ] && ok "a kiro-cli with another sha256 stops before any call" || { bad "sha mismatch: rc $rc, calls $(calls)"; tail -2 "$T/log"; }
+: > "$T/calls"; KIRO_T=kiro-cli run H; rc=$?
+[ "$rc" = 1 ] && [ "$(calls)" = 0 ] && grep -q 'no kiro-cli file at kiro-cli' "$T/log" && ok "a bare kiro-cli name (PATH) stops before any call" || { bad "bare name: rc $rc"; tail -2 "$T/log"; }
 
 [ "$fail" = 0 ] && echo "ALL PASS" || echo "SOME FAILED"
 exit "$fail"

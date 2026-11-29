@@ -19,7 +19,9 @@
 # or a held heavy lock. The results go to $S/results/<call>.json; applying them to review.recheck is a separate free
 # step for a worker.
 #
-# Overrides (env, for test-run.sh): S, PIN_REPO, KIRO, CAP, LEDGER, HEAVY_LOCK, HOST_CHECK, WAIT_MAX.
+# kiro-cli: KIRO (default the lib.sh pin, KIRO_PIN_BIN) must have sha256 KIRO_SHA (default KIRO_PIN_SHA); the paid
+# start and every call stop on any other build (D-312).
+# Overrides (env, for test-run.sh): S, PIN_REPO, KIRO, KIRO_SHA, CAP, LEDGER, HEAVY_LOCK, HOST_CHECK, WAIT_MAX.
 set -u
 : "${KONDUCTOR_WS:?set KONDUCTOR_WS to the owner workspace (the launcher in <workspace>/scripts sets it)}"
 
@@ -27,13 +29,14 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 WS=$KONDUCTOR_WS
 S=${S:-/var/tmp/konductor-standard-recheck}
 PIN_REPO=${PIN_REPO:-$WS/worktrees/recheck-std}
-KIRO=${KIRO:-kiro-cli}
 CAP=${CAP:-165}
 COUNT_MIN=15
 LEDGER=${LEDGER:-$WS/reports/standard-recheck-2026-11-23.ledger}
 HEAVY_LOCK=${HEAVY_LOCK:-/var/tmp/konductor-heavy.lock}
 WAIT_MAX=${WAIT_MAX:-3600}
-. "$(dirname "$0")/../../lib.sh"   # say, stop and fail (B-005)
+. "$(dirname "$0")/../../lib.sh"   # say, stop and fail (B-005), the kiro-cli pin (D-312)
+KIRO=${KIRO:-$KIRO_PIN_BIN}
+KIRO_SHA=${KIRO_SHA:-$KIRO_PIN_SHA}
 
 spent() { touch "$LEDGER"; awk '{ s += $3 } END { printf "%g", s + 0 }' "$LEDGER"; }
 busy() {
@@ -62,6 +65,7 @@ call() {
   BENCH_REPO=$PIN_REPO node "$HERE/bundle.js" "$w/work" "$@" > "$w/bundle.log" 2>&1 || { say "bundle failed for $name (see $w/bundle.log)"; return 3; }
   h=$(mktemp -d "$S/home.XXXXXX")
   BENCH_REPO=$PIN_REPO node "$HERE/rc-home.js" make "$h" || { say "cannot make an isolated HOME for $name"; return 3; }
+  kiro_pinned "$KIRO" "$KIRO_SHA"
   say "start $name $model: $*"
   (cd "$w/work" && HOME=$h TMPDIR=$h timeout 1200 nice -n 19 "$KIRO" chat --no-interactive --trust-all-tools --model "$model" \
     --output-format stream-json "$(cat "$HERE/prompt.md")" < /dev/null > "$w/call.out" 2> "$w/call.err") || rc=$?
@@ -106,6 +110,7 @@ main() {
     say "dry run: $n calls, at least $((n * COUNT_MIN)) counted of the $CAP cap; no model call made. Paid: bash $0"
     exit 0
   fi
+  kiro_pinned "$KIRO" "$KIRO_SHA"
   "$KIRO" whoami >/dev/null 2>&1 || stop "kiro-cli is not signed in: run '$KIRO login', then this script again"
   while read -r name model ids; do
     [ -n "$name" ] || continue

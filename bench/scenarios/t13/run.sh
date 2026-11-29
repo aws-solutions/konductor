@@ -11,7 +11,8 @@
 #   - a paid job of the owner is running (run-overnight, run-cc-compare, run-clean-fill, run-model-swap, run-nudge,
 #     pilot-wave) or the load is 4 or more, unless HOST_CHECK=0.
 # Copy or link it into $T13_AUTH as run.sh. Env: CAP (default 300), LEDGER (default $T13_AUTH/ledger.tsv, falling back to
-# the directory of this script), KIRO (kiro-cli), BENCH_REPO (the checkout whose sandbox helpers make the HOME; default:
+# the directory of this script), KIRO (default the bench/ops/lib.sh pin; it must have sha256 KIRO_SHA, default the
+# pinned one, or the call is refused: D-312), BENCH_REPO (the checkout whose sandbox helpers make the HOME; default:
 # this script's checkout), TIMEOUT (seconds, default 1500), HOST_CHECK.
 set -u
 
@@ -26,7 +27,6 @@ AUTH=${T13_AUTH:-$HERE}
 CAP=${CAP:-300}
 COUNT_MIN=15
 LEDGER=${LEDGER:-$AUTH/ledger.tsv}
-KIRO=${KIRO:-kiro-cli}
 TIMEOUT=${TIMEOUT:-1500}
 say() { echo "[t13 run $(date -u +%H:%M)] $*" >&2; }
 refuse() { say "REFUSED $(basename "$out"): $*"; echo "$*" > "$out.refused"; exit 0; }
@@ -42,10 +42,17 @@ busy() {
 rm -f "$out.refused"
 # A copy of this script in $T13_AUTH has no checkout above it: BENCH_REPO must then name one.
 [ -f "$BENCH_REPO/bench/runner/lib/sandbox.js" ] || refuse "BENCH_REPO=$BENCH_REPO is not a bench checkout; set BENCH_REPO when run.sh is a copy outside the checkout"
+. "$BENCH_REPO/bench/ops/lib.sh"   # the kiro-cli pin (D-312); its say and stop give way to this script's own
+say() { echo "[t13 run $(date -u +%H:%M)] $*" >&2; }
+stop() { refuse "$*"; }
+[ -n "${KIRO_PIN_SHA:-}" ] || refuse "$BENCH_REPO/bench/ops/lib.sh has no kiro-cli pin"
+KIRO=${KIRO:-$KIRO_PIN_BIN}
+KIRO_SHA=${KIRO_SHA:-$KIRO_PIN_SHA}
 case "$model" in *claude*|*anthropic*) refuse "model $model is a Claude family; the writer path is non-Claude" ;; esac
 left=$(awk -v s="$(spent)" -v c="$CAP" -v m="$COUNT_MIN" 'BEGIN { print (s + m > c) ? "no" : "yes" }')
 [ "$left" = yes ] || refuse "spent $(spent) counted of the $CAP cap leaves no room for one more counted call"
 why=$(busy) && refuse "$why; try again when the host is quiet"
+kiro_pinned "$KIRO" "$KIRO_SHA"
 
 mkdir -p "$cwd"
 h=$(mktemp -d "${TMPDIR:-/tmp}/t13-home.XXXXXX")
