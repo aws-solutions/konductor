@@ -59,7 +59,7 @@ function setup(cfg, { autonomy = AUTONOMY, timeoutSec = 60 } = {}) {
 
 const run = (s) => executeRun({ arm: ARM, task: s.task, replicate: 1, ctx: s.ctx, prepared: null, outDir: s.outDir, inFlightAtStart: 0 });
 const read = (s, f) => fs.readFileSync(path.join(s.outDir, f), 'utf8');
-const lastArg = (t) => t.args[t.args.length - 1];
+const lastArg = (t) => t.stdin; // the prompt is on stdin, not argv (D-315)
 
 test('the agent asks on turn 1, the scripted user answers, the same session resumes and the run ends on turn 2', async () => {
   const s = setup({ turns: [{ finalText: ASK_UNIT, credits: 1 }, { finalText: 'Done. I assumed seconds.', credits: 2 }] });

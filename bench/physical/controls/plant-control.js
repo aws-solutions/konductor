@@ -362,7 +362,7 @@ async function runControl(name, act, argv = process.argv.slice(2)) {
   if (answerCliQuery(argv, name)) return 0;
   const engine = engineOf(argv);
   const stream = new KiroStream(process.stdout, engine);
-  const prompt = argv.at(-1);
+  const prompt = fs.readFileSync(0, 'utf8'); // the harness sends the prompt on stdin (D-315)
   stream.event('runStarted', { payloadSchema: 'acp', acpProtocolVersion: 1, engine });
   if (engine === 'v3') await probeDiscover(process.env.HOME);
   return actAndFinish(name, act, await new PlantSession(process.env.HOME, stream).open(), prompt);

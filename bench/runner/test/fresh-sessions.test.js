@@ -75,8 +75,8 @@ test('Kiro CLI: session 2 is a new conversation in the same workspace, sees the 
     assert.equal(r.status, 'success', r.error);
     assert.deepEqual(validateResult(r), []);
     const [t1, t2] = [1, 2].map(s.turn);
-    assert.equal(t1.args.at(-1), noGit(s.task.prompt));
-    assert.equal(t2.args.at(-1), noGit(SECOND));
+    assert.equal(t1.stdin, noGit(s.task.prompt));
+    assert.equal(t2.stdin, noGit(SECOND));
     assert.equal(t2.args.some((a) => a.startsWith('--resume')), false, 'no resume flag: a fresh conversation');
     assert.equal(t2.cwd, t1.cwd);
     assert.equal(t2.home, t1.home);
@@ -176,7 +176,7 @@ test('a fixture with its own repository (dotgit/) gets the prompt as written: th
     write(path.join(s.task.fixtureDir, 'dotgit', 'HEAD'), 'ref: refs/heads/main\n');
     const r = await runKiro(s);
     assert.equal(r.status, 'success', r.error);
-    assert.equal(s.turn(1).args.at(-1), s.task.prompt);
-    assert.equal(s.turn(2).args.at(-1), SECOND);
+    assert.equal(s.turn(1).stdin, s.task.prompt);
+    assert.equal(s.turn(2).stdin, SECOND);
   } finally { s.cleanup(); }
 });

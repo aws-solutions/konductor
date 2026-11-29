@@ -113,8 +113,8 @@ test('Kiro CLI: the agent asks twice, each question gets its fact or the default
     assert.equal(r.completedWithoutHelp, null);
     const t2 = s.turn(2);
     assert.equal(t2.args[t2.args.indexOf('--resume-id') + 1], 's1');
-    assert.equal(t2.args[t2.args.length - 1], 'The budget is 12k a month.');
-    assert.equal(s.turn(3).args[s.turn(3).args.length - 1], 'No preference. Use your judgment.');
+    assert.equal(t2.stdin, 'The budget is 12k a month.');
+    assert.equal(s.turn(3).stdin, 'No preference. Use your judgment.');
   } finally { s.cleanup(); }
 });
 

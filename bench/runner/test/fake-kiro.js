@@ -32,7 +32,7 @@ let turn = 0;
 try { turn = fs.readdirSync(cfg.dir).filter((f) => /^started-\\d+\\.json$/.test(f)).length; } catch { /* read-only probe directory */ }
 const tc = { ...cfg, ...((cfg.turns || [])[Math.min(turn, (cfg.turns || []).length - 1)] || {}) };
 const authFile = path.join(process.env.HOME, process.platform === 'darwin' ? 'Library/Application Support/kiro-cli' : '.local/share/kiro-cli', 'data.sqlite3');
-const started = JSON.stringify({ pid: process.pid, cwd: process.cwd(), home: process.env.HOME, args, envKeys: Object.keys(process.env), authPresent: fs.existsSync(authFile), turn: turn + 1, seen: (cfg.probeFiles || []).filter((f) => fs.existsSync(f)) });
+const started = JSON.stringify({ stdin: require('tty').isatty(0) ? null : fs.readFileSync(0, 'utf8'), pid: process.pid, cwd: process.cwd(), home: process.env.HOME, args, envKeys: Object.keys(process.env), authPresent: fs.existsSync(authFile), turn: turn + 1, seen: (cfg.probeFiles || []).filter((f) => fs.existsSync(f)) });
 // startDelayMs: a slow boot on a busy host, so a short timeout can kill the agent before it writes started.json.
 if (cfg.startDelayMs) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, cfg.startDelayMs);
 try { writeAtomic(path.join(cfg.dir, 'started.json'), started); writeAtomic(path.join(cfg.dir, 'started-' + (turn + 1) + '.json'), started); } catch { /* the probe directory is read-only inside a namespace */ }

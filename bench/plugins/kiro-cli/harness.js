@@ -247,10 +247,14 @@ function installInto(home, { arm, prepared, ctx, config, outDir }) {
 
 function buildCommand({ arm, task, config, ctx, resume = null }) {
   const args = kiroArgs({ arm, task, config, resume });
+  // The prompt is kiroArgs' last argument. It goes on stdin (kiro-cli 3.7.0 reads it there with no INPUT, on v2 and v3)
+  // so it is not in /proc/<pid>/cmdline: an agent's `pkill -f 'node --test'` would match a prompt that says so (D-315).
+  const stdin = args.pop();
   return {
     file: ctx.kiroBin || 'kiro-cli',
     args,
-    display: `kiro-cli ${args.map((a) => JSON.stringify(a)).join(' ')}`,
+    stdin,
+    display: `kiro-cli ${args.map((a) => JSON.stringify(a)).join(' ')} < prompt.txt`,
   };
 }
 

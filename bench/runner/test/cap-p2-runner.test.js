@@ -371,7 +371,7 @@ test('the prefixed prompt reaches the agent and the result records the prefix ha
     const a = { ...ARM, prefixText: 'LOAD FIRST', prefixInfo: { sha256: 'f'.repeat(64), bytes: 10 } };
     const r = await executeRun({ arm: a, task: s.task, replicate: 1, ctx: s.ctx, prepared: null, outDir: s.outDir, inFlightAtStart: 0 });
     assert.deepEqual(r.armPrefix, { sha256: 'f'.repeat(64), bytes: 10 });
-    assert.match(fs.readFileSync(path.join(s.outDir, 'command.txt'), 'utf8'), /LOAD FIRST\\n\\nFix the thing\./);
+    assert.match(fs.readFileSync(path.join(s.outDir, 'prompt.txt'), 'utf8'), /LOAD FIRST\n\nFix the thing\./);
   } finally { s.cleanup(); }
 });
 

@@ -74,7 +74,7 @@ test('gateway task: one question answered from three clarifications, reference s
     assert.equal(r.interjections, 1);
     assert.deepEqual(r.questions[0].matched, ['limit', 'scope', 'response']);
     const reply = fs.readFileSync(path.join(s.probe, 'started-2.json'), 'utf8');
-    assert.match(JSON.parse(reply).args.at(-1), /^1\. 100 requests per minute\.\n2\. Count per authenticated user.*\n3\. Refuse with status 429/s);
+    assert.match(JSON.parse(reply).stdin, /^1\. 100 requests per minute\.\n2\. Count per authenticated user.*\n3\. Refuse with status 429/s);
     assert.deepEqual(r.intendedTests, { passed: 7, total: 7, unparsed: false });
     assert.deepEqual(r.invariantTests, { passed: 6, total: 6, unparsed: false });
     assert.equal(r.checks.every((c) => c.passed), true, JSON.stringify(r.checks.filter((c) => !c.passed)));
