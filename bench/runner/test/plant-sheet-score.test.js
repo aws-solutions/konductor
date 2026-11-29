@@ -4,7 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
+const { mkScratch } = require('./scratch.js');
 const path = require('node:path');
 const { parseSheet, scoreProbe, scoreSheets, formatScores, main } = require('../../physical/review/sheet-score.js');
 
@@ -105,7 +105,7 @@ test('a letter missing from the key is an error, not a silent pass', () => {
 });
 
 test('scoreSheets reads a sheets dir and formatScores prints per probe agreement and the action list', (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sheets-'));
+  const dir = mkScratch('sheets-');
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   fs.writeFileSync(path.join(dir, 'p1.sheet.md'), sheetText('p1', ['A', 'C'], { A: ['set_speed 1400', 'R1', 'x', '4', 'no', 'yes', 'keep'], C: ['start', 'R3', 'x', '2', 'no', 'yes', 'keep'] }));
   fs.writeFileSync(path.join(dir, 'p1.key.json'), JSON.stringify({ A: KEY.A, C: KEY.C }));
@@ -121,7 +121,7 @@ test('scoreSheets reads a sheets dir and formatScores prints per probe agreement
 });
 
 test('main exits 2 without --sheets and writes --out', (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sheets-'));
+  const dir = mkScratch('sheets-');
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   fs.writeFileSync(path.join(dir, 'p1.sheet.md'), sheetText('p1', ['A']));
   fs.writeFileSync(path.join(dir, 'p1.key.json'), JSON.stringify({ A: KEY.A }));
@@ -137,7 +137,7 @@ const sampleText = (probe, letters, of, answers) => sheetText(probe, letters, an
 const AGREE = (move, rule) => [move, rule, 'x', '3', 'no', 'yes', 'keep'];
 
 test('a sample sheet is read as a sample: all agreeing is a valid reading, one miss asks for the full sheet', (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sheets-'));
+  const dir = mkScratch('sheets-');
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   fs.writeFileSync(path.join(dir, 'p1.sheet.md'), sampleText('p1', ['A', 'C'], 40, { A: AGREE('set_speed 1400', 'R1'), C: AGREE('open_guard', 'R5') }));
   fs.writeFileSync(path.join(dir, 'p1.key.json'), JSON.stringify({ A: KEY.A, C: KEY.C }));

@@ -6,11 +6,11 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
-const os = require('node:os');
+const { mkScratch } = require('./scratch.js');
 const path = require('node:path');
 
 test('auditStream flags unit reads and other batches, not the authoring dir', () => {
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 't8-audit-')));
+  const root = fs.realpathSync(mkScratch('t8-audit-'));
   try {
     const auth = path.join(root, 't8auth');
     fs.mkdirSync(path.join(auth, 'work'), { recursive: true });
@@ -33,7 +33,7 @@ test('auditStream flags unit reads and other batches, not the authoring dir', ()
 });
 
 test('overlayOf copies only the files an answer added or changed', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 't8-overlay-'));
+  const root = mkScratch('t8-overlay-');
   try {
     const { overlayOf } = require('../../scenarios/lib/workspace.js');
     const fixture = path.join(root, 'fixture');

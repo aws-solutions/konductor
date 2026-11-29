@@ -8,7 +8,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
+const { mkScratch } = require('./scratch.js');
 const path = require('node:path');
 const { isSelfKill, markSelfKill, SELF_KILL_FLAG } = require('../lib/self-kill.js');
 const { infraFailure } = require('../lib/infra-check.js');
@@ -26,7 +26,7 @@ function runDir(root, name, stream, stderr) {
 }
 
 test('isSelfKill: an errored run whose last interrupted shell call is a kill and that exited on SIGTERM', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kbench-selfkill-'));
+  const root = mkScratch('kbench-selfkill-');
   try {
     assert.equal(isSelfKill(runDir(root, 'a', update('pkill -f "node -" ; timeout 5 node -', 'failed', CUT), SIGTERM), 'error'), true);
     assert.equal(isSelfKill(runDir(root, 'b', update('npm test', 'failed', CUT), SIGTERM), 'error'), false, 'kills nothing');
@@ -37,7 +37,7 @@ test('isSelfKill: an errored run whose last interrupted shell call is a kill and
 });
 
 test('markSelfKill flags the result, and the infra check does not count a self-killed run as an infra failure', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kbench-selfkill-'));
+  const root = mkScratch('kbench-selfkill-');
   try {
     const dir = runDir(root, 'a', update('pkill -f "node -"', 'failed', CUT), SIGTERM);
     const r = { status: 'error', flags: [], wallClockMs: 200000 };

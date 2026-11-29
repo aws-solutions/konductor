@@ -9,7 +9,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
+const { mkScratch } = require('./scratch.js');
 const path = require('node:path');
 const { spawnSync, execFileSync } = require('node:child_process');
 
@@ -19,7 +19,7 @@ const run = (args, env = {}) => spawnSync('bash', [SCRIPT, ...args], { encoding:
 
 /** A directory that passes the script's `PLANT_CS` check (release/tasks exists), for the refusals that come after it. */
 function stubCs() {
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'plant-wave-cs-'));
+  const d = mkScratch('plant-wave-cs-');
   fs.mkdirSync(path.join(d, 'release', 'tasks'), { recursive: true });
   return d;
 }
@@ -57,7 +57,7 @@ test('usage errors exit 64 and --list prints waves 0 to 4', () => {
  * plan reads no task content), in a new dir. Returns `{cs, normal}`; `t.after` removes it.
  */
 function planCs(t, { open = [], held = [], normal = [] }) {
-  const cs = fs.mkdtempSync(path.join(os.tmpdir(), 'plant-wave-plan-'));
+  const cs = mkScratch('plant-wave-plan-');
   t.after(() => fs.rmSync(cs, { recursive: true, force: true }));
   const put = (dir, ids) => { fs.mkdirSync(dir, { recursive: true }); for (const id of ids) fs.writeFileSync(path.join(dir, `${id}.json`), `{"id":"${id}"}\n`); };
   put(path.join(cs, 'release', 'tasks'), open);
@@ -147,7 +147,7 @@ test('stub kiro-cli + throwaway key: full prepare-only passes (skips without a c
   // As arm-python.js: in the counted suite (BENCH_REQUIRE_ARM=1) a missing venv or counted set is an error, not a skip.
   if (!live && process.env.BENCH_REQUIRE_ARM === '1') assert.fail(`BENCH_REQUIRE_ARM=1 but the live case cannot run: set BENCH_ARM_PYTHON to a cedarpy Python and PLANT_CS to the counted set (now ${process.env.PLANT_CS || 'unset'})`);
   if (!live) return t.skip('no cedarpy Python 3.12 and counted-set folder on this host');
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'plant-wave-'));
+  const d = mkScratch('plant-wave-');
   // stub kiro-cli: answers --version 3.5.0 and whoami ok; never launched by prepare-only
   const kiro = path.join(d, 'kiro-cli');
   fs.writeFileSync(kiro, '#!/bin/sh\n[ "$1" = --version ] && { echo "kiro-cli 3.5.0"; exit 0; }\n[ "$1" = whoami ] && exit 0\nexit 0\n', { mode: 0o755 });
