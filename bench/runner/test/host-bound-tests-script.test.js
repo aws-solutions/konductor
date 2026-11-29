@@ -36,14 +36,25 @@ function runScript({ unshareOk = true, tap = '', nodeCode = 0, args = [] }) {
 
 const summary = (pass, fail, skipped) => `# tests ${pass + fail + skipped}\n# pass ${pass}\n# fail ${fail}\n# skipped ${skipped}\n`;
 
-test('--list names the eight test files of D-6, and every one exists', () => {
+test('--list names the eighteen test files of D-6, and every one exists', () => {
   const r = runScript({ args: ['--list'] });
   assert.equal(r.status, 0, r.stderr);
   const files = r.stdout.trim().split('\n');
-  assert.equal(files.length, 8);
-  for (const f of ['plant-walls.test.js', 'isolate.test.js', 'judge-opencode-read.test.js', 'resume.test.js']) assert.ok(files.includes(f), f);
+  assert.equal(files.length, 18);
+  for (const f of ['plant-walls.test.js', 'isolate.test.js', 'judge-opencode-read.test.js', 'resume.test.js', 'introspect-kiro-run.test.js', 'stdio-outside-scratch.test.js']) assert.ok(files.includes(f), f);
   for (const f of files) assert.ok(fs.existsSync(path.join(BENCH, 'runner', 'test', f)), f);
   assert.equal(r.nodeArgs, null, '--list runs no test');
+});
+
+test('every runner test that skips on the unshare probe is in the list, so no sandbox test is left out (D-293)', () => {
+  const listed = new Set(runScript({ args: ['--list'] }).stdout.trim().split('\n'));
+  const dir = path.join(BENCH, 'runner', 'test');
+  const gated = fs.readdirSync(dir).filter((f) => f.endsWith('.test.js') && f !== path.basename(__filename)).filter((f) => {
+    const src = fs.readFileSync(path.join(dir, f), 'utf8');
+    return /probeUnshare|unshareBlocked/.test(src) && /\{ *skip/.test(src);
+  });
+  assert.ok(gated.length >= 10, `found ${gated.length} gated files`);
+  assert.deepEqual(gated.filter((f) => !listed.has(f)), []);
 });
 
 test('a host that refuses user namespaces stops before any test runs, and says D-6 and where to run it', () => {
