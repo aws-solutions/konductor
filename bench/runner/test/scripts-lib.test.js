@@ -6,7 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
+const { mkScratch } = require('./scratch.js');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
@@ -19,7 +19,7 @@ const { writeFields } = require(path.join(LIB, 'plant-seeds.js'));
 const { run } = require(path.join(LIB, 'sh.js'));
 
 function tmp(t) {
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'scripts-lib-'));
+  const d = mkScratch('scripts-lib-');
   t.after(() => fs.rmSync(d, { recursive: true, force: true }));
   return d;
 }

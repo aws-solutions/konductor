@@ -7,7 +7,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
-const os = require('node:os');
+const { mkScratch } = require('./scratch.js');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
@@ -15,7 +15,7 @@ const RUN = path.join(__dirname, '..', '..', 'scenarios', 't13', 'run.sh');
 const REPO = path.join(__dirname, '..', '..', '..');
 
 function setup() {
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 't13-run-')));
+  const root = fs.realpathSync(mkScratch('t13-run-'));
   const home = path.join(root, 'home');
   fs.mkdirSync(path.join(home, '.local/share/kiro-cli'), { recursive: true });
   fs.writeFileSync(path.join(home, '.local/share/kiro-cli/data.sqlite3'), 'fake sign-in');

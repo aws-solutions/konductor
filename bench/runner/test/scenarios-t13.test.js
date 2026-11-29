@@ -7,7 +7,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
-const os = require('node:os');
+const { mkScratch } = require('./scratch.js');
 const path = require('node:path');
 
 const T13 = path.join(__dirname, '..', '..', 'scenarios', 't13');
@@ -122,7 +122,7 @@ test('conversation plays the reference asks from solutions/<id>/ASKS.json and no
 });
 
 test('buildTask keeps T8 shape and adds the scripted user from the draft, or from the brief when the draft has none', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 't13-build-'));
+  const root = mkScratch('t13-build-');
   const old = process.env.T13_AUTH;
   try {
     process.env.T13_AUTH = root;

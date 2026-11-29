@@ -6,13 +6,14 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
+const { mkScratch } = require('./scratch.js');
 const path = require('node:path');
 const { readBlock, checkItem, gradeBlock } = require('../../scenarios/lib/hidden/block-key.js');
 
 const doc = (obj) => `# Report\n\ntext\n\n\`\`\`json\n{"draft": true}\n\`\`\`\n\n\`\`\`json\n${JSON.stringify(obj)}\n\`\`\`\n`;
 
 function workspace() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 't8-block-'));
+  const dir = mkScratch('t8-block-');
   fs.mkdirSync(path.join(dir, 'logs'));
   fs.writeFileSync(path.join(dir, 'logs/api.log'), ['ok one', 'pool exhausted waiting for connection', 'disk 91% full', 'pool exhausted again'].join('\n'));
   fs.writeFileSync(path.join(dir, 'metrics.txt'), 'http_errors_total\nlatency_p99_ms\n');
