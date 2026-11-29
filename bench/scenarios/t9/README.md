@@ -2,7 +2,9 @@
 
 Frontend tasks of the scenario pack: static web apps and DOM-free front-end logic, scored by hidden behaviour tests,
 hidden browser tests (headless Chromium through `bench/scenarios/lib/hidden/bench-browser.js`), seeded mutants or a
-findings key. All tools are the shared ones in `bench/scenarios/lib` with `--config bench/scenarios/t9/scenario.config.js`;
+findings key. The hidden `browser.test.js` files run only in a staged scoring dir: the runner copies `bench-browser.js`
+(and, for t9-browser-tab-regression, its regress kit) in beside them, so run in place they fail on the missing helper
+(D-317). `bench/scripts/test.sh` never lists `hidden/`; never run `node --test` in a hidden dir itself. All tools are the shared ones in `bench/scenarios/lib` with `--config bench/scenarios/t9/scenario.config.js`;
 `scenario.config.js` holds only T9's prompt wording, task builder and answer plays. The authoring record is
 `AUTHORING-LOG.md`; edits by anyone other than a task's author are in `HAND-EDITS.md`.
 
