@@ -13,6 +13,7 @@ const { countLabelledFindings } = require('./findings.js');
 const { runRealTests, scoreReal } = require('./realtests.js');
 const { addSharedHelpers } = require('./hidden-lib.js');
 const { BUILTIN_TYPES, defaultCheckTypes } = require('./check-types.js');
+const { SANDBOX_KILL_SIGNAL, shq } = require('./isolate.js');
 
 const PATTERN_FLAGS = 'im';
 const CMD_TIMEOUT_MS = 60000;
@@ -78,9 +79,17 @@ function diffPaths(actual, pristine, { allowAdditions = false } = {}) {
   return changed ? `content differs: ${changed}` : null;
 }
 
+// Same limits as a `tests` check (D-314): `timeout -s KILL` inside the sandbox kills the command's whole process
+// group, and the outer limit sends SIGKILL, because the sandbox ignores SIGTERM. A hung command once held a run 4.5 h.
 function cmdResult(root, check, opts) {
-  const wrap = opts.wrapCmd ? opts.wrapCmd(check.cmd) : { file: 'sh', args: ['-c', check.cmd] };
-  const r = spawnSync(wrap.file, wrap.args, { cwd: root, encoding: 'utf8', timeout: CMD_TIMEOUT_MS, env: opts.env });
+  const ms = opts.cmdTimeoutMs ?? CMD_TIMEOUT_MS;
+  const secs = Math.max(1, Math.ceil(ms / 1000));
+  const run = (cmd) => {
+    const wrap = opts.wrapCmd ? opts.wrapCmd(cmd) : { file: 'sh', args: ['-c', cmd] };
+    return spawnSync(wrap.file, wrap.args, { cwd: root, encoding: 'utf8', timeout: ms + 10000, killSignal: SANDBOX_KILL_SIGNAL, env: opts.env });
+  };
+  let r = run(`timeout -s KILL ${secs} sh -c ${shq(check.cmd)}`);
+  if (r.status === 127 && /timeout/.test(r.stderr || '')) r = run(check.cmd);
   const want = check.expectExit ?? 0;
   const exit = r.status === null ? -1 : r.status;
   return { passed: exit === want, detail: `exit ${exit}, expected ${want}`, exit, stderr: r.stderr || '', signal: r.signal };
@@ -217,10 +226,10 @@ function testsResult(root, check, opts) {
     const secs = Math.max(1, Math.ceil(ms / 1000));
     const run = (cmd) => {
       const w = opts.wrapCmd ? opts.wrapCmd(cmd) : { file: 'sh', args: ['-c', cmd] };
-      return spawnSync(w.file, w.args, { cwd: scratch, encoding: 'utf8', timeout: ms + 10000, killSignal: 'SIGKILL', env: opts.env ?? testEnv(), maxBuffer: 32 * 1024 * 1024 });
+      return spawnSync(w.file, w.args, { cwd: scratch, encoding: 'utf8', timeout: ms + 10000, killSignal: SANDBOX_KILL_SIGNAL, env: opts.env ?? testEnv(), maxBuffer: 32 * 1024 * 1024 });
     };
     const cmd = withPerTestTimeout(check.cmd);
-    let r = run(`timeout -s KILL ${secs} sh -c '${cmd.replace(/'/g, "'\\''")}'`);
+    let r = run(`timeout -s KILL ${secs} sh -c ${shq(cmd)}`);
     if (r.status === 127 && /timeout/.test(r.stderr || '')) r = run(cmd);
     const timedOut = r.status === 124 || r.status === 137 || (r.error && r.error.code === 'ETIMEDOUT') || r.signal === 'SIGKILL';
     if (timedOut) {
@@ -295,7 +304,7 @@ const READ_TYPES = Object.freeze({
 /**
  * Evaluates one check against `root`.
  * opts.pristineDir: pristine fixture copy, needed by fixture_unchanged.
- * opts.env / opts.wrapCmd: environment and command wrapper for `cmd` and `tests` checks.
+ * opts.env / opts.wrapCmd: environment and command wrapper for `cmd` and `tests` checks; opts.cmdTimeoutMs: limit of a `cmd` check (default CMD_TIMEOUT_MS).
  * opts.hiddenDir / opts.scratchDir / opts.testsTimeoutMs: overlay directory, scratch parent and timeout for `tests` checks.
  * opts.checkTypes: the check-type registry for types that are not built in (default: check-types.js defaultCheckTypes).
  * Returns {passed, detail}; cmd checks add {exit, stderr, signal}.

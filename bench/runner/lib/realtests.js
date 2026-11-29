@@ -9,6 +9,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { SANDBOX_KILL_SIGNAL, shq } = require('./isolate.js');
 
 const REPORTER_PATH = path.join(__dirname, 'node-test-reporter.js');
 const PYTEST_LINE = /^(\S.*?\.py::.+?) (PASSED|FAILED|ERROR|SKIPPED|XFAIL|XPASS)(?= |$)/;
@@ -54,8 +55,6 @@ function scoreReal({ results, failToPass, passToPass }) {
   const count = (ids) => ({ passed: ids.filter((id) => results.get(id) === 'pass').length, total: ids.length });
   return { failToPass: count(failToPass), passToPass: count(passToPass) };
 }
-
-const shq = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
 
 // `{reporter}` stands for the absolute path of node-test-reporter.js.
 function buildCommand(cmd, reporterPath = REPORTER_PATH) {
@@ -108,7 +107,7 @@ function runRealTests(root, spec, { overlayDir, env, wrapCmd, scratchDir } = {})
     const started = Date.now();
     const r = spawnSync(w.file, w.args, {
       cwd: scratch, encoding: 'utf8', env: { ...(env || process.env), ...(spec.env || {}) },
-      timeout: (secs + 15) * 1000, killSignal: 'SIGKILL', maxBuffer: 256 * 1024 * 1024,
+      timeout: (secs + 15) * 1000, killSignal: SANDBOX_KILL_SIGNAL, maxBuffer: 256 * 1024 * 1024,
     });
     const text = `${r.stdout || ''}\n${r.stderr || ''}`;
     const timedOut = r.status === 124 || r.status === 137 || r.signal === 'SIGKILL' || (r.error && r.error.code === 'ETIMEDOUT');

@@ -7,6 +7,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { SANDBOX_KILL_SIGNAL } = require('../isolate.js');
 const { ReleaseRefused } = require('./manifest.js');
 const { parseStream } = require('../stream.js');
 const { ALL_TOOLS } = require('./meta.js');
@@ -29,7 +30,7 @@ function runCensus({ python, agentFile, tools, env, dir, wrap = (file, args) => 
   const plantDir = path.join(dir, PLANT_DIR);
   const launcher = installForwarder(plantDir);
   const w = wrap(python, [...pythonArgs(launcher), '--census', '--tools', tools.join(','), ...(agentFile ? ['--agent-file', agentFile] : [])]);
-  const r = spawnSync(w.file, w.args, { env, cwd: dir, encoding: 'utf8', timeout: CENSUS_MS });
+  const r = spawnSync(w.file, w.args, { env, cwd: dir, encoding: 'utf8', timeout: CENSUS_MS, killSignal: SANDBOX_KILL_SIGNAL });
   releaseForwarder(plantDir);
   const census = censusOf(r.stdout ?? '');
   if (!census) throw new Error(`Strands hook census gave no census (exit ${r.status}${r.error ? `, ${r.error.message}` : ''}): ${(r.stdout ?? '').trim().slice(-500)} ${(r.stderr ?? '').trim().slice(-500)}`);

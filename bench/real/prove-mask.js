@@ -20,7 +20,7 @@ const lib = require('./lib.js');
 const mask = require('../runner/lib/real-mask.js');
 const { loadTasks, benchMask } = require('../runner/lib/tasks.js');
 const { makeIso } = require('../runner/lib/run-one.js');
-const { resolveIsolation } = require('../runner/lib/isolate.js');
+const { resolveIsolation, SANDBOX_KILL_SIGNAL } = require('../runner/lib/isolate.js');
 const { makeScratchRoot } = require('../runner/lib/sandbox.js');
 
 const list = (v) => (v ? String(v).split(',').filter(Boolean) : []);
@@ -36,7 +36,7 @@ const MARKERS = {
 
 function run(wrap, script, cwd) {
   const w = wrap ? wrap('sh', ['-c', script]) : { file: 'sh', args: ['-c', script] };
-  const r = spawnSync(w.file, w.args, { encoding: 'utf8', timeout: 90000, cwd });
+  const r = spawnSync(w.file, w.args, { encoding: 'utf8', timeout: 90000, killSignal: SANDBOX_KILL_SIGNAL, cwd });
   return { status: r.status, out: `${r.stdout || ''}${r.stderr || ''}`.trim() };
 }
 

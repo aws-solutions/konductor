@@ -9,7 +9,9 @@
 // credential paths are hidden, container-runtime sockets and other user-writable trees
 // are masked, and the capability sets are emptied before the agent starts, so it
 // cannot remount anything. --kill-child ends every process in the namespace (including
-// setsid grandchildren) when the first one exits. The network is not isolated, except with
+// setsid grandchildren) when the first one exits. The unshare parent ignores SIGTERM and SIGINT while it waits,
+// and every process in the namespace inherits that, so a timeout must send SANDBOX_KILL_SIGNAL (SIGKILL): a
+// SIGTERM is ignored and a spawnSync waits forever (D-314). The network is not isolated, except with
 // `offline`, which adds a network namespace (loopback only) for check commands that must run without one.
 //
 // On macOS, where there is no unshare, `sandbox-exec` applies a generated profile with the same
@@ -25,6 +27,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
+const SANDBOX_KILL_SIGNAL = 'SIGKILL';
 const UNSHARE_FLAGS = ['--user', '--map-root-user', '--mount', '--pid', '--fork', '--kill-child', '--mount-proc'];
 // Names relative to the real home; directories get an empty tmpfs, files /dev/null.
 // --hide and BENCH_HIDE_EXTRA add more (for example site-specific cookie or token paths).
@@ -368,7 +371,7 @@ function probeUnshare(home = os.homedir()) {
       'exit 0',
     ].join('; ');
     const w = iso.wrap('sh', ['-c', test]);
-    const r = spawnSync(w.file, w.args, { encoding: 'utf8', timeout: 20000 });
+    const r = spawnSync(w.file, w.args, { encoding: 'utf8', timeout: 20000, killSignal: SANDBOX_KILL_SIGNAL });
     const reasons = { 2: 'scratch dir not writable', 3: 'real home still writable', 4: 'tmp still writable', 5: 'capabilities not dropped' };
     if (r.status === 0) return { ok: true, reason: null };
     const why = r.error ? r.error.message : (reasons[r.status] || (r.stderr || '').trim().split('\n').pop() || `exit ${r.status}`);
@@ -397,7 +400,7 @@ function probeSandboxExec(home = os.homedir(), makeIso = makeIsolation) {
       'exit 0',
     ].join('; ');
     const w = iso.wrap('/bin/sh', ['-c', test]);
-    const r = spawnSync(w.file, w.args, { encoding: 'utf8', timeout: 20000 });
+    const r = spawnSync(w.file, w.args, { encoding: 'utf8', timeout: 20000, killSignal: SANDBOX_KILL_SIGNAL });
     const reasons = { 2: 'scratch dir not writable', 3: 'real home still writable', 4: 'tmp still writable', 5: 'masked path still readable' };
     if (r.status === 0) return { ok: true, reason: null };
     const why = r.error ? r.error.message : (reasons[r.status] || (r.stderr || '').trim().split('\n').pop() || `exit ${r.status}`);
@@ -454,5 +457,5 @@ function liveStdioDir(mode, runRoot) {
 
 module.exports = {
   liveStdioDir, makeIsolation, probeUnshare, probeSandboxExec, resolveIsolation, workingMode, autoMode, realHomes, tmpOutsideHome, writableTrees, userLocalTrees, runtimeSockets, findAnswerKeys,
-  UNSHARE_FLAGS, HIDE_IN_HOME, HIDE_CREDENTIALS_IN_HOME, describeHide, ISOLATE_MODES, COMPARABLE_MODES, isComparableMode, resultComparable,
+  UNSHARE_FLAGS, SANDBOX_KILL_SIGNAL, shq, HIDE_IN_HOME, HIDE_CREDENTIALS_IN_HOME, describeHide, ISOLATE_MODES, COMPARABLE_MODES, isComparableMode, resultComparable,
 };
