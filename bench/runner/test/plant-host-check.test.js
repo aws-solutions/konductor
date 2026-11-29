@@ -4,7 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
+const { mkScratch } = require('./scratch.js');
 const path = require('node:path');
 const { hostCheck, cmdPlantHostCheck, formatHostCheck } = require('../lib/plant/host-check.js');
 const { sha256File } = require('../lib/sandbox.js');
@@ -16,7 +16,7 @@ const POLICY = { 'policy/plant.cedar': 'permit(principal, action, resource);\n',
 
 /** A signed stub release that pins the fake Kiro CLI at `bin`, in a new dir; `t.after` removes it. */
 function fixture(t, { manifest = {} } = {}) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'phc-'));
+  const root = mkScratch('phc-');
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const bin = path.join(root, 'kiro-cli');
   fs.writeFileSync(bin, '#!/bin/sh\necho kiro-cli 9.9.9\n', { mode: 0o755 });
@@ -108,7 +108,7 @@ test('a load of 4 or more fails the load gate; wheels and out-dir refusals fail 
 
 test('the toy key fails the release gate: a toy release never counts', (t) => {
   const key = makeKey('toy');
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'phc-'));
+  const root = mkScratch('phc-');
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const rel = writeRelease(path.join(root, 'release'), { files: POLICY, key });
   const out = path.join(root, 'out');

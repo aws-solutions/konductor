@@ -6,7 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
+const { mkScratch } = require('./scratch.js');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { armIdentities, armGaps, renderGaps, aaFloorText } = require('../../scenarios/pilot-gaps.js');
@@ -45,7 +45,7 @@ test('armGaps: no A/A pair says so; one arm gives no section; a noisy gap reads 
 });
 
 test('aaFloorText and --aa: two sets of vanilla in separate dirs give the floor and the detectable gap', (t) => {
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pilot-gaps-aa-'));
+  const d = mkScratch('pilot-gaps-aa-');
   t.after(() => fs.rmSync(d, { recursive: true, force: true }));
   fs.mkdirSync(path.join(d, 'pack'));
   fs.writeFileSync(path.join(d, 'pack', 'README.md'), 'empty pack\n');
@@ -63,7 +63,7 @@ test('aaFloorText and --aa: two sets of vanilla in separate dirs give the floor 
 });
 
 test('armIdentities: two vanilla ids are one condition; a konductor arm at a commit is another', (t) => {
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pilot-gaps-'));
+  const d = mkScratch('pilot-gaps-');
   t.after(() => fs.rmSync(d, { recursive: true, force: true }));
   const put = (arm, extra) => {
     const f = path.join(d, arm, 't1', '1', 'result.json');

@@ -4,7 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
+const { mkScratch } = require('./scratch.js');
 const path = require('node:path');
 const skills = require('../lib/skills.js');
 const cc = require('../../plugins/claude-code/parse.js');
@@ -15,7 +15,7 @@ const result = (id, content, parent = null, isError = false) => ({ type: 'user',
 const body = (name, parent = null) => ({ type: 'user', parent_tool_use_id: parent, message: { role: 'user', content: [{ type: 'text', text: `Base directory for this skill: /h/.claude/skills/${name}\n\n# ${name}\nbody` }] } });
 
 function configDir() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-preload-'));
+  const dir = mkScratch('cc-preload-');
   fs.mkdirSync(path.join(dir, 'agents'));
   const skill = (n, size) => { fs.mkdirSync(path.join(dir, 'skills', n), { recursive: true }); fs.writeFileSync(path.join(dir, 'skills', n, 'SKILL.md'), 'x'.repeat(size)); };
   skill('alpha', 100);

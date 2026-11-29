@@ -7,7 +7,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
+const { mkScratch } = require('./scratch.js');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
@@ -16,7 +16,7 @@ const SCRIPT = path.join(BENCH, 'scripts', 'test.sh');
 
 /** A fake repo with one node test (`nodeBody` is its test call) and one Python test module (`pyBody`). */
 function fakeRepo(t, { nodeBody, pyBody }) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'test-entry-'));
+  const root = mkScratch('test-entry-');
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   for (const d of ['bench/runner/test', 'bench/skilleval/test', 'bench/agenteval/test', 'bench/physical/test', 'bench/scripts']) fs.mkdirSync(path.join(root, d), { recursive: true });
   const nodeTest = `const test = require('node:test');\n${nodeBody}\n`;
