@@ -5,16 +5,16 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 
 const { main } = require('../import.js');
 const lib = require('../lib/import.js');
 const { convertCheck } = require('../lib/import-checks.js');
 const { loadTasks } = require('../../runner/lib/tasks.js');
+const { mkScratch } = require('../../runner/test/scratch.js');
 
 const dirs = [];
-const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'skilleval-import-test-')); dirs.push(d); return d; };
+const tmp = () => { const d = mkScratch('skilleval-import-test-'); dirs.push(d); return d; };
 test.afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); });
 
 const put = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); };

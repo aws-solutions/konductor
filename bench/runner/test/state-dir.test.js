@@ -7,13 +7,14 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { mkScratch } = require('./scratch.js');
 
 const SCRIPTS = path.join(__dirname, '..', '..', 'scripts');
 const LIB = path.join(SCRIPTS, 'state-dir.sh');
 const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
 
 const dirs = [];
-const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'sd-test-')); dirs.push(d); return d; };
+const tmp = () => { const d = mkScratch('sd-test-'); dirs.push(d); return d; };
 // Some tests make a read-only dir ('ro', mode 500) inside their root; make every dir writable again so removal never stops on one.
 function makeWritable(dir) {
   fs.chmodSync(dir, 0o700);

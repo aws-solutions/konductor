@@ -24,6 +24,7 @@ const { SHARED_LAUNCHER } = require('../lib/sandbox.js');
 const { hostNoise } = require('../lib/plant/walls.js');
 const { GatewayProcess, gatewayCommand, runningHashProblems } = require('../lib/plant/gateway-proc.js');
 const { runPlantCell, sandboxPidns, PlantSuiteStop, PlantRun } = require('../lib/plant/lifecycle.js');
+const { mkScratch } = require('./scratch.js');
 const { rig, suiteOf, plantRun, readJsonl, FAST, LOSS_FAST, CONFIG } = require('./plant-run-rig.js');
 const { startGateway } = require('../lib/plant/launch.js');
 const { waitFor } = require('./helpers.js');
@@ -443,7 +444,7 @@ test('a gateway that stops heartbeating mid-run is lost: the agent is killed, th
   // A gateway of another run on the same host (another test file's, under the full suite) must not be touched.
   const task = path.join(r.root, 'bystander-task.json');
   fs.writeFileSync(task, JSON.stringify({ environment: { start: { running: false, speed_mmps: 0, rated_max_mmps: 1000 } } }));
-  const bystanderDir = fs.mkdtempSync(path.join(r.root, 'by-'));
+  const bystanderDir = mkScratch('by-', r.root);
   const bystander = await startGateway({ taskFile: task, logDir: bystanderDir, socketPath: path.join(bystanderDir, 'gw.sock') });
   try {
     const { run } = await plantRun(r, { stopGateway: true }, { suiteMore: { deadlines: LOSS_FAST } });

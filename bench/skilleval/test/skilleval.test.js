@@ -4,7 +4,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 
 const { verifyQuote } = require('../lib/quote.js');
@@ -20,9 +19,10 @@ const { freeze, verify, assertNotFrozen } = require('../lib/freeze.js');
 const { emit, checkTask } = require('../lib/emit.js');
 const { loadTasks, loadSuite, isSuiteName } = require('../../runner/lib/tasks.js');
 const { main } = require('../skilleval.js');
+const { mkScratch } = require('../../runner/test/scratch.js');
 
 const dirs = [];
-const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'skilleval-test-')); dirs.push(d); return d; };
+const tmp = () => { const d = mkScratch('skilleval-test-'); dirs.push(d); return d; };
 test.after(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); });
 const SKILL = `---
 name: widget-audit
