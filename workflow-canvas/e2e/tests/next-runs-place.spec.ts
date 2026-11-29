@@ -91,7 +91,7 @@ test('reads no events again for the run the page already follows', async ({
 
   // The floor here is drawn from the follower the page already keeps, so no
   // second long poll goes out for the same run.
-  expect(reads.length).toBe(followed);
+  expect(reads).toHaveLength(followed);
 });
 
 test('picks a stage of a past run and reads its console', async ({
