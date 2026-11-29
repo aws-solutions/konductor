@@ -5,7 +5,7 @@
 #
 # Env (all optional): KP_WORKSPACE (default the mate workspace), KP_WT_NAME (the wrapper's own worktree under
 # konductor-plant/.worktrees, default kp-pilot), KP_REF (a commit for this run only; default the pinned commit, see
-# kp_refresh), KP_KIRO_BIN (default the pinned kiro-cli 3.5.0 binary when present, else kiro-cli), KP_PILOT_WORK (work dir outside home, default /var/tmp/konductor-kp-pilot),
+# kp_refresh), KP_KIRO_BIN (default the bench/ops/lib.sh pin, KIRO_PIN_BIN), KP_PILOT_WORK (work dir outside home, default /var/tmp/konductor-kp-pilot),
 # KP_BASELINES (where the baseline lives between the two steps, default <workspace>/reports/kp-pilot/unit-baselines),
 # KP_LOG_ROOT (default <workspace>/reports), KP_PIN_FILE (the pinned commit, default <workspace>/reports/kp-pilot/pinned-commit),
 # KP_HEAVY_LOCK (default /var/tmp/konductor-heavy.lock).
@@ -19,9 +19,10 @@ kp_setup() {
   KP_W=${KP_WORKSPACE:-$KONDUCTOR_WS}
   KP_CLONE=$KP_W/worktrees/konductor-plant
   KP_WT=$KP_CLONE/.worktrees/${KP_WT_NAME:-kp-pilot}
-  # The kiro-cli 3.5.0 build LITE ran on, so a toolbox auto-update cannot change the stream format mid-pilot.
-  KP_BIN=${KP_KIRO_BIN:-}
-  if [ -z "$KP_BIN" ]; then KP_BIN=kiro-cli; [ -x /var/tmp/k2x2/bin/kiro-cli-3.5.0/kiro-cli ] && KP_BIN=/var/tmp/k2x2/bin/kiro-cli-3.5.0/kiro-cli; fi
+  # The pinned kiro-cli from bench/ops/lib.sh (D-312), so a toolbox auto-update cannot change the build mid-pilot;
+  # run-pilot.sh, author-baseline.sh and paidcall.js stop on any other sha256.
+  KP_BIN=${KP_KIRO_BIN:-$(sed -n 's/^KIRO_PIN_BIN=//p' "$(dirname "${BASH_SOURCE[0]}")/../lib.sh")}
+  [ -n "$KP_BIN" ] || kp_stop "bench/ops/lib.sh has no KIRO_PIN_BIN"
   KP_WORK=${KP_PILOT_WORK:-/var/tmp/konductor-kp-pilot}
   KP_BASE_DIR=${KP_BASELINES:-$KP_W/reports/kp-pilot/unit-baselines}
   KP_BASELINE=$KP_BASE_DIR/context-k-orchestrator-shared/baseline.json

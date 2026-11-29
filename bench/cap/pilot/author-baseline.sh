@@ -40,7 +40,7 @@ main() {
     shift
   done
   local -a cmd=(node "$repo/bench/runner/bench.js" cap unit-author --kind context --unit k-orchestrator-shared
-    --work "$work/author" --ledger "$work/author-ledger.jsonl" --out "$out" --kiro-bin "$bin" --repo-root "$repo")
+    --work "$work/author" --ledger "$work/author-ledger.jsonl" --out "$out" --kiro-bin "$bin" --kiro-sha "$sha" --repo-root "$repo")
   [ -n "$cap" ] && cmd+=(--cap "$cap")
   [ -n "$authdb" ] && cmd+=(--auth-db "$authdb")
   if [ "$dry" = 1 ]; then

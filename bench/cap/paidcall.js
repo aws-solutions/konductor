@@ -9,6 +9,7 @@
 // The read, the check and the reservation run under a lock on the ledger, so parallel callers cannot both pass the cap.
 // kiro-cli gets the runner's env allowlist (runner/lib/env.js), never the host env; BENCH_PAID_ENV_KEEP adds names.
 
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -24,6 +25,25 @@ const WORST_PER_CALL = 15;
 const TIMEOUT_MS = 25 * 60 * 1000;
 
 class PaidCallRefused extends Error {}
+
+/**
+ * The kiro-cli build paid calls default to (D-312), read from its one home, bench/ops/lib.sh (KIRO_PIN_BIN,
+ * KIRO_PIN_SHA). Returns { bin, sha }; throws when the file lacks either line.
+ */
+function kiroPin(libSh = path.join(__dirname, '..', 'ops', 'lib.sh')) {
+  const text = fs.readFileSync(libSh, 'utf8');
+  const bin = /^KIRO_PIN_BIN=(\S+)$/m.exec(text)?.[1];
+  const sha = /^KIRO_PIN_SHA=([0-9a-f]{64})$/m.exec(text)?.[1];
+  if (!bin || !sha) throw new Error(`${libSh} has no kiro-cli pin (KIRO_PIN_BIN, KIRO_PIN_SHA)`);
+  return { bin, sha };
+}
+
+/** Throws PaidCallRefused unless `bin` is a file whose sha256 is `sha`: a bare name on PATH or another build is refused. */
+function assertPinned(bin, sha) {
+  if (!bin.includes('/') || !fs.statSync(bin, { throwIfNoEntry: false })?.isFile()) throw new PaidCallRefused(`no kiro-cli file at ${bin} (paid calls take a path, not a name on PATH)`);
+  const got = crypto.createHash('sha256').update(fs.readFileSync(bin)).digest('hex');
+  if (got !== sha) throw new PaidCallRefused(`${bin} is not the pinned kiro-cli (sha256 ${sha.slice(0, 12)}); nothing called`);
+}
 
 /**
  * Credits counted so far in the ledger (one JSON line per call, field `counted`); 0 when the file does not exist. A
@@ -88,15 +108,26 @@ const countedOf = (real, finished) => (finished && Number.isFinite(real) ? Math.
  * @param {string} o.ledger the spend ledger file; a line is appended for every call made
  * @param {number} o.cap the hard cap in credits: a call is refused when spent + 15 would pass it
  * @param {string} o.workDir where the scratch HOME goes, outside the home folder
- * @param {string} [o.bin] the kiro-cli binary (tests point it at a stub)
+ * @param {string} [o.bin] the kiro-cli file (default the bench/ops/lib.sh pin; tests point it at a stub)
+ * @param {string} [o.sha] the sha256 `bin` must have (default the pin's); another build or a bare name is refused
  * @param {string} [o.authDb] the sign-in database copied into the scratch HOME
  * @param {string} [o.label] a name for the ledger line
- * Throws PaidCallRefused on the cap, and Error when the call ran (and was counted) but gave no finished reply.
+ * Throws PaidCallRefused on the cap or the pin, and Error when the call ran (and was counted) but gave no finished reply.
  */
-function paidCall({ model, prompt, out, ledger, cap, workDir, bin = sb.KIRO_BIN, authDb = sb.defaultAuthDb(), label = path.basename(out), timeoutMs = TIMEOUT_MS }) {
+function paidCall({ model, prompt, out, ledger, cap, workDir, bin, sha, authDb = sb.defaultAuthDb(), label = path.basename(out), timeoutMs = TIMEOUT_MS }) {
   const done = `${out}.json`;
   if (fs.existsSync(done)) return { ...JSON.parse(fs.readFileSync(done, 'utf8')), resumed: true };
   if (!(cap > 0)) throw new Error('a paid call needs a cap in credits (--cap N)');
+  const pin = bin && sha ? null : kiroPin();
+  bin = bin ?? pin.bin;
+  sha = sha ?? pin.sha;
+  try {
+    assertPinned(bin, sha);
+  } catch (e) {
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(`${out}.refused`, `${e.message}\n`);
+    throw e;
+  }
   assertOutsideHome(workDir);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   paidEnv(process.env, workDir, workDir); // refuses a bad BENCH_PAID_ENV_KEEP before anything is reserved
@@ -170,4 +201,4 @@ function paidJson(o, parse, read = jsonOf) {
   }
 }
 
-module.exports = { WORST_PER_CALL, sweepStaleHomes, PaidCallRefused, ReplyUnreadable, ledgerSpent, assertOutsideHome, countedOf, paidCall, jsonOf, paidJson };
+module.exports = { WORST_PER_CALL, kiroPin, assertPinned, sweepStaleHomes, PaidCallRefused, ReplyUnreadable, ledgerSpent, assertOutsideHome, countedOf, paidCall, jsonOf, paidJson };

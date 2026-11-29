@@ -14,6 +14,7 @@ const { paidCall, ledgerSpent, sweepStaleHomes } = require('../../cap/paidcall.j
 const { withFileLock } = require('../lib/file-lock.js');
 
 const FAKE = path.join(__dirname, 'fake-kp-kiro.js');
+const FAKE_SHA = require('node:crypto').createHash('sha256').update(fs.readFileSync(FAKE)).digest('hex');
 
 test('an unknown cost counts at the larger of 15 and the highest cost seen, never 0', () => {
   const dir = tmp();
@@ -37,7 +38,7 @@ function rig() {
   const root = tmp();
   const authDb = path.join(root, 'auth.sqlite3');
   write(authDb, 'fake');
-  return { root, paid: { cap: 1000, ledger: path.join(root, 'ledger.jsonl'), workDir: path.join(root, 'work'), bin: FAKE, authDb } };
+  return { root, paid: { cap: 1000, ledger: path.join(root, 'ledger.jsonl'), workDir: path.join(root, 'work'), bin: FAKE, sha: FAKE_SHA, authDb } };
 }
 
 test('a paid kiro-cli call gets the env allowlist, not the host env', () => {

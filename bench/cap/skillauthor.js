@@ -206,7 +206,7 @@ function cmdSkillAuthor(opts) {
   }
   const cap = Number(val(opts.cap));
   const paid = { cap, ledger: val(opts.ledger) && path.resolve(val(opts.ledger)), workDir: val(opts.work) && path.resolve(val(opts.work)),
-    ...(val(opts['kiro-bin']) ? { bin: path.resolve(val(opts['kiro-bin'])) } : {}), ...(val(opts['auth-db']) ? { authDb: path.resolve(val(opts['auth-db'])) } : {}) };
+    ...(val(opts['kiro-bin']) ? { bin: path.resolve(val(opts['kiro-bin'])) } : {}), ...(val(opts['kiro-sha']) ? { sha: val(opts['kiro-sha']) } : {}), ...(val(opts['auth-db']) ? { authDb: path.resolve(val(opts['auth-db'])) } : {}) };
   if (!(cap > 0) || !paid.ledger || !paid.workDir) throw new Error('a paid author run needs --cap N (credits), --ledger FILE and --work DIR');
   if (opts['review-only']) {
     if (!sourceFile) throw new Error('--review-only needs --from-source FILE');

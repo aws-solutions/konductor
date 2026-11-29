@@ -294,7 +294,7 @@ function cmdUnitStage(opts) {
   const judges = val(opts.judges) ? val(opts.judges).split(',').map((s) => s.trim()).filter(Boolean) : undefined;
   const paid = provider === 'kiro' ? {
     cap: Number(val(opts.cap)), ledger: val(opts.ledger) && path.resolve(val(opts.ledger)), workDir: val(opts.work) && path.resolve(val(opts.work)),
-    ...(val(opts['kiro-bin']) ? { bin: val(opts['kiro-bin']) } : {}), ...(val(opts['auth-db']) ? { authDb: path.resolve(val(opts['auth-db'])) } : {}),
+    ...(val(opts['kiro-bin']) ? { bin: val(opts['kiro-bin']) } : {}), ...(val(opts['kiro-sha']) ? { sha: val(opts['kiro-sha']) } : {}), ...(val(opts['auth-db']) ? { authDb: path.resolve(val(opts['auth-db'])) } : {}),
   } : null;
   const models = provider === 'kiro' ? { subjectModel: val(opts.model) ?? PILOT_SUBJECT, judges: judges ?? [...PILOT_JUDGES] } : {};
   const baselinesDir = val(opts.baselines) ? path.resolve(val(opts.baselines)) : UNIT_BASELINES_DIR;

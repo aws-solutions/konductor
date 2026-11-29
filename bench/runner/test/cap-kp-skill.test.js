@@ -17,6 +17,7 @@ const { signBaseline, freezeBaseline } = require('../../cap/baselinefreeze.js');
 const { SKILL_FRAME, printSkillPlan } = require('../../cap/kppaid.js');
 
 const FAKE = path.join(__dirname, 'fake-kp-kiro.js');
+const FAKE_SHA = require('node:crypto').createHash('sha256').update(fs.readFileSync(FAKE)).digest('hex');
 process.env.BENCH_PAID_ENV_KEEP = ['LOG', 'CREDITS'].map((n) => `FAKE_KP_${n}`).join(',');
 const REPO = path.resolve(__dirname, '..', '..', '..');
 const SKILLS = path.join(REPO, 'skills');
@@ -39,7 +40,7 @@ function rig({ sign = true } = {}) {
   const authDb = path.join(root, 'auth.sqlite3');
   write(authDb, 'fake');
   const log = path.join(root, 'calls.log');
-  const paid = { cap: 100000, ledger: path.join(root, 'ledger.jsonl'), workDir: path.join(root, 'work'), bin: FAKE, authDb };
+  const paid = { cap: 100000, ledger: path.join(root, 'ledger.jsonl'), workDir: path.join(root, 'work'), bin: FAKE, sha: FAKE_SHA, authDb };
   const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean) : []);
   const base = { name: SKILL, repo: REPO, baselinesDir: frozen, signoffsFile: signoffs, outDir: path.join(root, 'runs'), runId: 'kp-skill', provider: 'kiro', depth: 'quick', subjectModel: 'claude-sonnet-5.5', judges: [...PILOT_JUDGES], paid };
   return { root, drafts, frozen, signoffs, log, paid, calls, base };

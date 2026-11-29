@@ -92,7 +92,8 @@ The pilot has three steps. Steps 1 and 3 are paid and are one command each; step
   and qwen3-coder-next, gpt-5.6-luna and grok-4.7 judge. The controls run too, as in stage 1.
 
 Every call is a one-turn `kiro-cli chat` with no tools, in a scratch HOME under the work dir (outside the home folder)
-with only the sign-in copied in (`bench/cap/paidcall.js`). Before each call the ledger is read; the call counts at the
+with only the sign-in copied in (`bench/cap/paidcall.js`). The kiro-cli is the pinned file in `bench/ops/lib.sh`
+unless `--kiro-bin` and `--kiro-sha` name another; a bare name or another sha256 is refused before any call. Before each call the ledger is read; the call counts at the
 larger of 15 credits and its real credits, and it is refused when spent plus 15 would pass the cap. Every reply is
 saved, so the same command resumes after a stop or a larger cap. The run stops before its first call when the unit
 has no fresh, signed-off baseline or the panel lacks three families. The baseline can live outside the checkout

@@ -13,7 +13,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const crypto = require('node:crypto');
 const { tmp, write } = require('./helpers.js');
-const { paidCall, paidJson, ledgerSpent, assertOutsideHome, PaidCallRefused } = require('../../cap/paidcall.js');
+const { paidCall, paidJson, ledgerSpent, assertOutsideHome, PaidCallRefused, kiroPin } = require('../../cap/paidcall.js');
 const { authorUnit } = require('../../cap/unitauthor.js');
 const { runUnitStage, loadUnitBaseline, PILOT_JUDGES } = require('../../cap/unitstage.js');
 const { unitManifest } = require('../../cap/units.js');
@@ -36,7 +36,7 @@ function rig() {
   const authDb = path.join(root, 'auth.sqlite3');
   write(authDb, 'fake');
   const log = path.join(root, 'calls.log');
-  const paid = { cap: 1000, ledger: path.join(root, 'ledger.jsonl'), workDir: path.join(root, 'work'), bin: FAKE, authDb };
+  const paid = { cap: 1000, ledger: path.join(root, 'ledger.jsonl'), workDir: path.join(root, 'work'), bin: FAKE, sha: FAKE_SHA, authDb };
   const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean) : []);
   return { root, repo, paid, log, calls, cleanup: () => fs.rmSync(root, { recursive: true, force: true }) };
 }
@@ -69,6 +69,24 @@ test('a paid call counts at the larger of 15 and its real credits, resumes free,
     assert.throws(() => paidCall({ ...r.paid, cap: 49, model: 'glm-5', prompt: 'more', out }), PaidCallRefused);
     assert.match(fs.readFileSync(`${out}.refused`, 'utf8'), /spent 35 \+ worst 15 would pass the cap 49/);
     assert.equal(r.calls().length, 2, 'a refused call never starts kiro-cli');
+  } finally { r.cleanup(); }
+});
+
+test('a paid call defaults to the lib.sh kiro-cli pin and refuses another sha256 or a bare name before any reservation (D-312)', () => {
+  const pin = kiroPin();
+  assert.match(fs.readFileSync(path.join(BENCH, 'ops', 'lib.sh'), 'utf8'), new RegExp(`^KIRO_PIN_SHA=${pin.sha}$`, 'm'));
+  assert.ok(path.isAbsolute(pin.bin), 'the pin is a file path, not a name on PATH');
+  const r = rig();
+  try {
+    withEnv({ FAKE_KP_LOG: r.log }, () => {
+      for (const [over, why] of [[{ sha: '0'.repeat(64) }, /is not the pinned kiro-cli/], [{ bin: 'kiro-cli' }, /no kiro-cli file at kiro-cli/]]) {
+        const out = path.join(r.root, 'out', `pin-${Object.keys(over)[0]}`);
+        assert.throws(() => paidCall({ ...r.paid, ...over, model: 'glm-5', prompt: 'hi', out }), (e) => e instanceof PaidCallRefused && why.test(e.message));
+        assert.match(fs.readFileSync(`${out}.refused`, 'utf8'), why);
+      }
+    });
+    assert.equal(r.calls().length, 0, 'no kiro-cli ran');
+    assert.equal(ledgerSpent(r.paid.ledger), 0, 'and nothing was reserved');
   } finally { r.cleanup(); }
 });
 

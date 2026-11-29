@@ -36,7 +36,7 @@ const validated = (taskId) => (v) => {
  * Refused; a rerun reads finished calls back and calls nothing for them. A prompt whose bytes differ from its manifest
  * sha256 stops the review.
  */
-async function review({ promptsDir, out, claudeModel, capCredits, runsDir, capUsd, workDir, kiroBin, authDb, panelCaller, panel = PANEL, observed = loadObserved(), log = console.log }) {
+async function review({ promptsDir, out, claudeModel, capCredits, runsDir, capUsd, workDir, kiroBin, kiroSha, authDb, panelCaller, panel = PANEL, observed = loadObserved(), log = console.log }) {
   if (/claude|anthropic/i.test(panel.join(' '))) throw new Error('the panel must not hold a Claude model');
   if (!/claude/i.test(claudeModel)) throw new Error(`--claude ${claudeModel} is not a Claude model`);
   const m = readManifest(promptsDir);
@@ -59,7 +59,7 @@ async function review({ promptsDir, out, claudeModel, capCredits, runsDir, capUs
       const worst = Math.max(WORST_PER_CALL, highestReal(cl));
       if (spent + worst > capCredits) throw new Refused(`REFUSED Claude ${name}: ${spent} spent of the ${capCredits} cap leaves no room for its worst case ${worst}`);
       try {
-        paidJson({ model: claudeModel, prompt, out: prefix, ledger: cl, cap: capCredits - r.credits, workDir, bin: kiroBin, authDb, label: `claude ${name}` }, validated(e.taskId));
+        paidJson({ model: claudeModel, prompt, out: prefix, ledger: cl, cap: capCredits - r.credits, workDir, bin: kiroBin, sha: kiroSha, authDb, label: `claude ${name}` }, validated(e.taskId));
         done.claude++;
         log(`Claude ${name}: ok (${spent} spent before it)`);
       } catch (err) {

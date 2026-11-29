@@ -48,7 +48,7 @@ main() {
   done
   local -a cmd=(node "$repo/bench/runner/bench.js" cap unit-stage --kind context --unit k-orchestrator-shared
     --provider kiro --run "$run" --depth quick --model "$model" --judges qwen3-coder-next,gpt-5.6-luna,grok-4.7
-    --ledger "${ledger:-$work/run-ledger.jsonl}" --work "$work/scratch" --out "$work/runs" --kiro-bin "$bin" --repo-root "$repo")
+    --ledger "${ledger:-$work/run-ledger.jsonl}" --work "$work/scratch" --out "$work/runs" --kiro-bin "$bin" --kiro-sha "$sha" --repo-root "$repo")
   [ -n "$baselines" ] && cmd+=(--baselines "$baselines")
   [ -n "$only" ] && cmd+=(--controls-only)
   [ -n "$role" ] && cmd+=(--role-line)

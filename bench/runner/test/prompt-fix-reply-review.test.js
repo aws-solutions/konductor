@@ -86,7 +86,7 @@ line('runFinished', { status: 'success', stopReason: 'end_turn', finalText: text
   fs.chmodSync(f, 0o755);
   const auth = path.join(dir, 'auth.sqlite3');
   fs.writeFileSync(auth, 'fake');
-  return { bin: f, auth };
+  return { bin: f, sha: require('node:crypto').createHash('sha256').update(fs.readFileSync(f)).digest('hex'), auth };
 }
 
 /** A stub panel caller: the first judge says not-met on E1, the others met; `bad` judges reply with no JSON. */
@@ -112,7 +112,7 @@ async function setup() {
 test('review: one Claude call and three panel calls per prompt, ledgers written, a rerun calls nothing', async () => {
   const s = await setup();
   const calls = [];
-  const o = { promptsDir: s.prompts, out: s.out, claudeModel: 'claude-opus-5.5', capCredits: 300, runsDir: s.runs, capUsd: 0.5, workDir: s.work, kiroBin: s.bin, authDb: s.auth, panelCaller: stubPanel(calls), log: quiet };
+  const o = { promptsDir: s.prompts, out: s.out, claudeModel: 'claude-opus-5.5', capCredits: 300, runsDir: s.runs, capUsd: 0.5, workDir: s.work, kiroBin: s.bin, kiroSha: s.sha, authDb: s.auth, panelCaller: stubPanel(calls), log: quiet };
   const r = await rv.review(o);
   assert.equal(r.claude, 2);
   assert.equal(calls.length, 6);
@@ -127,18 +127,18 @@ test('review: the credit cap refuses the Claude call that could pass it, before 
   const s = await setup();
   const calls = [];
   // Runs spent 12; one Claude call is counted 15: 12 + 15 + 15 > 40 refuses the second.
-  await assert.rejects(rv.review({ promptsDir: s.prompts, out: s.out, claudeModel: 'claude-opus-5.5', capCredits: 40, runsDir: s.runs, capUsd: 0.5, workDir: s.work, kiroBin: s.bin, authDb: s.auth, panelCaller: stubPanel(calls), log: quiet }), /REFUSED.*Claude.*27 spent of the 40 cap/);
+  await assert.rejects(rv.review({ promptsDir: s.prompts, out: s.out, claudeModel: 'claude-opus-5.5', capCredits: 40, runsDir: s.runs, capUsd: 0.5, workDir: s.work, kiroBin: s.bin, kiroSha: s.sha, authDb: s.auth, panelCaller: stubPanel(calls), log: quiet }), /REFUSED.*Claude.*27 spent of the 40 cap/);
   assert.equal(ledgerTotal(path.join(s.out, 'claude-ledger.jsonl'), 'counted'), 15);
 });
 
 test('review: the USD cap refuses a panel call whose high estimate could pass it; a bad reply is asked once more, then marked failed', async () => {
   const s = await setup();
   const calls = [];
-  await assert.rejects(rv.review({ promptsDir: s.prompts, out: s.out, claudeModel: 'claude-opus-5.5', capCredits: 300, runsDir: s.runs, capUsd: 0.000001, workDir: s.work, kiroBin: s.bin, authDb: s.auth, panelCaller: stubPanel(calls), log: quiet }), /REFUSED.*gpt-5.6-luna.*USD 0 spent of 0.000001/);
+  await assert.rejects(rv.review({ promptsDir: s.prompts, out: s.out, claudeModel: 'claude-opus-5.5', capCredits: 300, runsDir: s.runs, capUsd: 0.000001, workDir: s.work, kiroBin: s.bin, kiroSha: s.sha, authDb: s.auth, panelCaller: stubPanel(calls), log: quiet }), /REFUSED.*gpt-5.6-luna.*USD 0 spent of 0.000001/);
   assert.equal(calls.length, 0);
   const s2 = await setup();
   const calls2 = [];
-  await rv.review({ promptsDir: s2.prompts, out: s2.out, claudeModel: 'claude-opus-5.5', capCredits: 300, runsDir: s2.runs, capUsd: 0.5, workDir: s2.work, kiroBin: s2.bin, authDb: s2.auth, panelCaller: stubPanel(calls2, { bad: ['deepseek-3.2'] }), log: quiet });
+  await rv.review({ promptsDir: s2.prompts, out: s2.out, claudeModel: 'claude-opus-5.5', capCredits: 300, runsDir: s2.runs, capUsd: 0.5, workDir: s2.work, kiroBin: s2.bin, kiroSha: s2.sha, authDb: s2.auth, panelCaller: stubPanel(calls2, { bad: ['deepseek-3.2'] }), log: quiet });
   assert.equal(calls2.filter((m) => m === 'deepseek-3.2').length, 4, 'two tries for each of the two prompts');
   assert.ok(fs.existsSync(path.join(s2.out, 'deepseek-3.2', 'candidate.t1-bug-date-range.r1.failed')));
   const usd = ledgerTotal(path.join(s2.out, 'panel-ledger.jsonl'), 'usd');
@@ -147,7 +147,7 @@ test('review: the USD cap refuses a panel call whose high estimate could pass it
 
 test('compare: both reviewers side by side, the panel majority as the verdict, every disagreement flagged', async () => {
   const s = await setup();
-  await rv.review({ promptsDir: s.prompts, out: s.out, claudeModel: 'claude-opus-5.5', capCredits: 300, runsDir: s.runs, capUsd: 0.5, workDir: s.work, kiroBin: s.bin, authDb: s.auth, panelCaller: stubPanel([]), log: quiet });
+  await rv.review({ promptsDir: s.prompts, out: s.out, claudeModel: 'claude-opus-5.5', capCredits: 300, runsDir: s.runs, capUsd: 0.5, workDir: s.work, kiroBin: s.bin, kiroSha: s.sha, authDb: s.auth, panelCaller: stubPanel([]), log: quiet });
   const md = rv.compare({ promptsDir: s.prompts, reviewsDir: s.out });
   const row = md.split('\n').find((l) => l.startsWith('| candidate.t1-bug-date-range.r1 | E1 |'));
   assert.equal(row, '| candidate.t1-bug-date-range.r1 | E1 | met | met | not-met | met | met | met |  |');
