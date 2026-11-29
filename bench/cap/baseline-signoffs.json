@@ -1,0 +1,35 @@
+{
+  "format_version": 1,
+  "signoffs": {
+    "adversarial-design-review": {
+      "sha256": "a667447d83c285dbfe65d2f513dfd3b0ecbb1bb95174be2282404357e8504a30",
+      "by": "nihitkas (owner approved in chat 2026-11-29; recorded by Mate)",
+      "date": "2026-11-29",
+      "from": "baseline-drafts"
+    },
+    "design-quality-check": {
+      "sha256": "840e77b98e6b820ec04eeaf2db8d1d51f1c06dd3890bfd969c82f0d6c61bc8cd",
+      "by": "nihitkas (owner approved in chat 2026-11-29; recorded by Mate)",
+      "date": "2026-11-29",
+      "from": "baseline-drafts"
+    },
+    "doc-accuracy-analyzer": {
+      "sha256": "31ab55cecbfc691845b1895e82e2e5b0f14759fa3952042969a926dd3340edc2",
+      "by": "nihitkas (owner approved in chat 2026-11-29; recorded by Mate)",
+      "date": "2026-11-29",
+      "from": "baseline-drafts"
+    },
+    "threat-modeling": {
+      "sha256": "5f1e001ffc03019d03090ffdb032a208c684f4e811eac750c4db78cad40eb9c6",
+      "by": "nihitkas (owner approved in chat 2026-11-29; recorded by Mate)",
+      "date": "2026-11-29",
+      "from": "baseline-drafts"
+    },
+    "verification": {
+      "sha256": "c879c5e91a4a9305aee0078122183c5aa6b8cb47bde2048eb9e17af3d563ae0f",
+      "by": "nihitkas (owner approved in chat 2026-11-29; recorded by Mate)",
+      "date": "2026-11-29",
+      "from": "baseline-drafts"
+    }
+  }
+}

@@ -1,7 +1,7 @@
 {
   "format_version": 1,
   "skill": "design-quality-check",
-  "batch": "rules-c4",
+  "batch": "pilot-b",
   "rules": {
     "design-quality-check-r01": {
       "class": "style",
@@ -54,77 +54,35 @@
       "bucket": "value"
     },
     "design-quality-check-r11": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "design-quality-check-r12": {
       "class": "generic",
       "kept": true,
       "bucket": "guard"
     },
-    "design-quality-check-r12": {
-      "class": "style",
-      "kept": false,
-      "bucket": "format"
+    "design-quality-check-r13": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "design-quality-check-r14": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
     }
   },
   "scenarios": {
-    "design-quality-check-rules-1": {
+    "design-quality-check-pilot-b-1": {
       "1": {
-        "bucket": "value",
-        "rule_id": "design-quality-check-r02"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "design-quality-check-r02"
-      },
-      "3": {
         "bucket": "value",
         "rule_id": "design-quality-check-r03"
       },
-      "4": {
-        "bucket": "value",
-        "rule_id": "design-quality-check-r09"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "design-quality-check-r10"
-      },
-      "6": {
-        "bucket": "guard",
-        "rule_id": "design-quality-check-r11"
-      }
-    },
-    "design-quality-check-rules-2": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "design-quality-check-r04"
-      },
       "2": {
         "bucket": "value",
-        "rule_id": "design-quality-check-r05"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "design-quality-check-r05"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "design-quality-check-r09"
-      },
-      "5": {
-        "bucket": "value",
         "rule_id": "design-quality-check-r10"
-      },
-      "6": {
-        "bucket": "guard",
-        "rule_id": "design-quality-check-r11"
-      }
-    },
-    "design-quality-check-rules-3": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "design-quality-check-r08"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "design-quality-check-r08"
       },
       "3": {
         "bucket": "value",
@@ -132,21 +90,21 @@
       },
       "4": {
         "bucket": "value",
-        "rule_id": "design-quality-check-r09"
+        "rule_id": "design-quality-check-r07"
       },
       "5": {
         "bucket": "value",
-        "rule_id": "design-quality-check-r10"
+        "rule_id": "design-quality-check-r11"
       },
       "6": {
         "bucket": "guard",
-        "rule_id": "design-quality-check-r11"
+        "rule_id": "design-quality-check-r12"
       }
     },
-    "design-quality-check-rules-4": {
+    "design-quality-check-pilot-b-2": {
       "1": {
         "bucket": "value",
-        "rule_id": "design-quality-check-r06"
+        "rule_id": "design-quality-check-r11"
       },
       "2": {
         "bucket": "value",
@@ -161,100 +119,18 @@
         "rule_id": "design-quality-check-r09"
       },
       "5": {
-        "bucket": "value",
-        "rule_id": "design-quality-check-r10"
-      },
-      "6": {
         "bucket": "guard",
-        "rule_id": "design-quality-check-r11"
+        "rule_id": "design-quality-check-r12"
       }
     },
-    "design-quality-check-rules-5": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "design-quality-check-r05"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "design-quality-check-r03"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "design-quality-check-r09"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "design-quality-check-r10"
-      },
-      "5": {
-        "bucket": "guard",
-        "rule_id": "design-quality-check-r11"
-      }
-    },
-    "design-quality-check-rules-6": {
+    "design-quality-check-pilot-b-3": {
       "1": {
         "bucket": "value",
         "rule_id": "design-quality-check-r02"
       },
       "2": {
         "bucket": "value",
-        "rule_id": "design-quality-check-r02"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "design-quality-check-r03"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "design-quality-check-r04"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "design-quality-check-r09"
-      },
-      "6": {
-        "bucket": "value",
         "rule_id": "design-quality-check-r10"
-      },
-      "7": {
-        "bucket": "guard",
-        "rule_id": "design-quality-check-r11"
-      }
-    },
-    "design-quality-check-rules-7": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "design-quality-check-r07"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "design-quality-check-r08"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "design-quality-check-r08"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "design-quality-check-r09"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "design-quality-check-r10"
-      },
-      "6": {
-        "bucket": "guard",
-        "rule_id": "design-quality-check-r11"
-      }
-    },
-    "design-quality-check-rules-8": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "design-quality-check-r03"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "design-quality-check-r04"
       },
       "3": {
         "bucket": "value",
@@ -262,15 +138,121 @@
       },
       "4": {
         "bucket": "value",
-        "rule_id": "design-quality-check-r09"
+        "rule_id": "design-quality-check-r07"
       },
       "5": {
+        "bucket": "guard",
+        "rule_id": "design-quality-check-r12"
+      }
+    },
+    "design-quality-check-pilot-b-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "design-quality-check-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "design-quality-check-r04"
+      },
+      "3": {
         "bucket": "value",
         "rule_id": "design-quality-check-r10"
       },
-      "6": {
+      "4": {
+        "bucket": "value",
+        "rule_id": "design-quality-check-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "design-quality-check-r07"
+      }
+    },
+    "design-quality-check-pilot-b-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "design-quality-check-r14"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "design-quality-check-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "design-quality-check-r10"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "design-quality-check-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "design-quality-check-r07"
+      }
+    },
+    "design-quality-check-pilot-b-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "design-quality-check-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "design-quality-check-r10"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "design-quality-check-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "design-quality-check-r07"
+      },
+      "5": {
         "bucket": "guard",
-        "rule_id": "design-quality-check-r11"
+        "rule_id": "design-quality-check-r12"
+      }
+    },
+    "design-quality-check-pilot-b-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "design-quality-check-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "design-quality-check-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "design-quality-check-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "design-quality-check-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "design-quality-check-r07"
+      }
+    },
+    "design-quality-check-pilot-b-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "design-quality-check-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "design-quality-check-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "design-quality-check-r07"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "design-quality-check-r10"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "design-quality-check-r12"
       }
     }
   }

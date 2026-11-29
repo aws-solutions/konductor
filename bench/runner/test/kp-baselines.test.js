@@ -65,11 +65,11 @@ function withSource(tree) {
   rehash(tree.dir, { sources: { [PILOT]: { ...src, subject_sha256: unit.sha256 } } });
 }
 
-test('33 of Michael Lin\'s 35 baselines pass the full verifier against this tree, every one with a status (K-7 retired two)', () => {
+test('36 baselines (31 of Michael Lin\'s, 5 signed pilot ones) pass the full verifier against this tree, every one with a status (K-7 retired two)', () => {
   const v = verifyBaselines({ dir: BASELINES_DIR, skillsDir: SKILLS });
   assert.deepEqual(v.problems, []);
-  assert.equal(v.skillCount, 33);
-  assert.equal(v.fileCount, 165);
+  assert.equal(v.skillCount, 36);
+  assert.equal(v.fileCount, 185);
   const status = baselineStatus({ skillsDir: SKILLS });
   const by = Object.fromEntries(status.map((s) => [s.skill, s.status]));
   // K-7 (owner yes, 2026-11-24): the folded asana-sprint-planning and adr-generator baselines are retired; the merged
@@ -79,7 +79,7 @@ test('33 of Michael Lin\'s 35 baselines pass the full verifier against this tree
   assert.equal(by['dynamodb-validation'], 'removed');
   assert.equal(by['sprint-planning'], 'stale');
   const count = (s) => status.filter((x) => x.status === s).length;
-  assert.equal(count('fresh') + count('stale') + count('folded') + count('removed'), 33);
+  assert.equal(count('fresh') + count('stale') + count('folded') + count('removed'), 36);
 });
 
 test('the verifier refuses an unlisted file, a missing listed file, invalid rules and a repeated key', (t) => {

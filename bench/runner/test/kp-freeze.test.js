@@ -29,11 +29,24 @@ function copyFolder(from, to, skills) {
   return to;
 }
 
+/** Replaces `skill` in the baselines folder `dir` by a stale one: one old batch file, listed in the manifest. */
+function makeStale(dir, skill) {
+  const m = path.join(dir, 'MANIFEST.json');
+  const man = JSON.parse(fs.readFileSync(m, 'utf8'));
+  for (const k of Object.keys(man.files)) if (k.startsWith(`${skill}/`)) delete man.files[k];
+  fs.rmSync(path.join(dir, skill), { recursive: true });
+  fs.mkdirSync(path.join(dir, skill));
+  fs.writeFileSync(path.join(dir, skill, 'tasks-rules-b5.json'), '{}');
+  man.files[`${skill}/tasks-rules-b5.json`] = require('node:crypto').createHash('sha256').update('{}').digest('hex');
+  fs.writeFileSync(m, JSON.stringify(man));
+}
+
 /** A scratch rig: a drafts copy of two pilot drafts, a frozen copy holding a fresh baseline and the stale one the draft replaces. */
 function rig() {
   const root = tmp();
   const drafts = copyFolder(path.join(CAP, 'baseline-drafts'), path.join(root, 'drafts'), [SKILL, 'verification']);
   const frozen = copyFolder(path.join(CAP, 'baselines'), path.join(root, 'frozen'), ['frontend-review', SKILL]);
+  makeStale(frozen, SKILL);
   return { root, drafts, frozen, signoffs: path.join(root, 'signoffs.json'), out: path.join(root, 'out') };
 }
 

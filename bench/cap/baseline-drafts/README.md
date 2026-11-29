@@ -4,7 +4,9 @@ These are the five pilot baselines of the skill keep-or-prune restart (2026-11-2
 
 A run reads this folder only when told to: `cap select --baselines bench/cap/baseline-drafts` and `cap keep-prune --baselines bench/cap/baseline-drafts` run the stub on a draft and write its selection tasks (`--write-tasks`). Every such result is labelled draft and can never open the whole-skill call, and a paid keep-prune run refuses this folder.
 
-A draft moves to `../baselines/` when a person who did not write it signs it off (workspace `reports/skill-baselines-pilot-2026-11-28.md`) and a second model family has checked its tasks. The two steps (D-306, both free):
+Status 2026-11-29: the owner approved all five in chat and Mate recorded it with `cap baseline-sign` (`bench/cap/baseline-signoffs.json`); `cap baseline-freeze` moved them into `../baselines/`. They stay here as the author tool wrote them, and `kp-pilot-drafts.test.js` checks the frozen copies are the signed bytes. The second-family check is still owed.
+
+A draft moves to `../baselines/` when a person who did not write it signs it off (workspace `reports/skill-baselines-pilot-2026-11-28.md`). The second-family check of its tasks (step A of the stage 1 plan) can follow. The two steps (D-306, both free):
 
 1. The owner reads the draft and signs its exact bytes: `node bench/runner/bench.js cap baseline-sign --from bench/cap/baseline-drafts --skill NAME` prints the files and their digest; adding `--by NAME --yes` records the sign-off in `../baseline-signoffs.json`.
 2. `node bench/runner/bench.js cap baseline-freeze --from bench/cap/baseline-drafts --skill NAME` copies the folder into `../baselines/` (replacing an old baseline of the skill) and merges its `MANIFEST.json` entries. It refuses without a sign-off of the current bytes, so a draft rebuilt after signing needs a new sign-off. The draft stays here as the author tool wrote it.

@@ -12,6 +12,7 @@ const path = require('node:path');
 const { filesOf } = require('../../cap/skillsource.js');
 const { verifyBaselines } = require('../../cap/baselineverify.js');
 const { BASELINES_DIR } = require('../../cap/frozen.js');
+const { signoffWhy } = require('../../cap/baselinefreeze.js');
 
 const REPO = path.resolve(__dirname, '..', '..', '..');
 const DRAFTS = path.join(REPO, 'bench', 'cap', 'baseline-drafts');
@@ -48,8 +49,10 @@ test('each pilot draft is what cap skill-author makes from its source in bench/c
   }
 });
 
-test('drafts stay out of the frozen folder until signed off', () => {
+test('each pilot baseline in the frozen folder is the signed draft, byte for byte', () => {
   assert.notEqual(DRAFTS, BASELINES_DIR);
-  const frozen = verifyBaselines({ dir: BASELINES_DIR, skillsDir: path.join(REPO, 'skills') });
-  for (const name of PILOT) assert.equal(frozen.skills.get(name)?.selection ?? null, null, `${name} has no frozen selection yet`);
+  for (const name of PILOT) {
+    assert.equal(signoffWhy({ dir: DRAFTS, skill: name }), null, `${name} is signed for the draft bytes`);
+    assert.equal(signoffWhy({ dir: BASELINES_DIR, skill: name }), null, `${name} is frozen with the signed bytes`);
+  }
 });
