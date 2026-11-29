@@ -11,6 +11,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const crypto = require('node:crypto');
 const { tmp, write } = require('./helpers.js');
 const { paidCall, paidJson, ledgerSpent, assertOutsideHome, PaidCallRefused } = require('../../cap/paidcall.js');
 const { authorUnit } = require('../../cap/unitauthor.js');
@@ -18,6 +19,7 @@ const { runUnitStage, loadUnitBaseline, PILOT_JUDGES } = require('../../cap/unit
 const { unitManifest } = require('../../cap/units.js');
 
 const FAKE = path.join(__dirname, 'fake-kp-kiro.js');
+const FAKE_SHA = crypto.createHash('sha256').update(fs.readFileSync(FAKE)).digest('hex');
 // A paid call gets only the env allowlist; the fake's own switches are let through by name.
 process.env.BENCH_PAID_ENV_KEEP = ['LOG', 'CREDITS', 'FAIL', 'NOFIX', 'BROKEN', 'BROKEN_FIRST', 'COUNTER', 'UNFINISHED', 'SEE_LEDGER', 'NO_ORACLE', 'TITLE_CASE', 'PROSE'].map((n) => `FAKE_KP_${n}`).join(',');
 const BENCH = path.join(__dirname, '..', '..');
@@ -509,12 +511,22 @@ test('the owner scripts: dry runs are free, a paid run needs --cap, and the paid
   const r = rig();
   try {
     const baselines = path.join(r.root, 'baselines');
-    const env = { KP_PILOT_WORK: path.join(r.root, 'kp'), KP_KIRO_BIN: FAKE, KP_AUTH_DB: r.paid.authDb, KP_PILOT_LOCK: path.join(r.root, 'kp.lock'), FAKE_KP_LOG: r.log,
+    const env = { KP_PILOT_WORK: path.join(r.root, 'kp'), KP_KIRO_BIN: FAKE, KP_KIRO_SHA: FAKE_SHA, KP_AUTH_DB: r.paid.authDb, KP_PILOT_LOCK: path.join(r.root, 'kp.lock'), FAKE_KP_LOG: r.log,
       KP_BASELINE_OUT: path.join(baselines, 'context-k-orchestrator-shared', 'baseline.json'), KP_BASELINES: baselines };
     const dry = script('author-baseline.sh', ['--dry-run', '--cap', '120'], env);
     assert.equal(dry.status, 0, dry.stderr);
     assert.match(dry.stdout, /at most 8 calls, worst case 120 credits at 15 per call; ledger spent 0; cap 120; the worst case fits/);
     assert.equal(script('author-baseline.sh', [], env).status, 64);
+    // D-312: a kiro-cli with another sha256, or a bare name on PATH, stops each paid path before any call.
+    for (const name of ['author-baseline.sh', 'run-pilot.sh']) {
+      const other = script(name, ['--cap', '120'], { ...env, KP_KIRO_SHA: '0000' });
+      assert.equal(other.status, 1);
+      assert.match(other.stdout, /STOP: .* is not the pinned kiro-cli/);
+      const bare = script(name, ['--cap', '120'], { ...env, KP_KIRO_BIN: 'kiro-cli' });
+      assert.equal(bare.status, 1);
+      assert.match(bare.stdout, /STOP: no kiro-cli file at kiro-cli/);
+    }
+    assert.equal(r.calls().length, 0, 'no call before the pin check passes');
     // A scratch HOME left by a killed run (with its sign-in copy) is removed before the first call.
     const stale = path.join(env.KP_PILOT_WORK, 'author', 'home-killed', '.local', 'share', 'kiro-cli');
     fs.mkdirSync(stale, { recursive: true });

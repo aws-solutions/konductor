@@ -16,11 +16,11 @@
 # default kp-pilot-1), KP_PILOT_MODEL (the agent, default claude-sonnet-5.5), KP_BASELINES (the unit baselines dir,
 # default bench/cap/unit-baselines; the baseline must be signed off), KP_PILOT_LEDGER (default <work>/run-ledger.jsonl),
 # KP_CONTROLS_ONLY (any value: run the two controls only), KP_ROLE_LINE (any value: both arms of each unit task start
-# with the role line, FW-36), KP_KIRO_BIN, KP_AUTH_DB, KP_PILOT_LOCK.
+# with the role line, FW-36), KP_KIRO_BIN and KP_KIRO_SHA (the bench/ops/lib.sh pin; D-312), KP_AUTH_DB, KP_PILOT_LOCK.
 set -euo pipefail
 
 main() {
-  local here repo dry cap work run model bin authdb lock baselines ledger only role stale=""
+  local here repo dry cap work sha run model bin authdb lock baselines ledger only role stale=""
   here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
   baselines=${KP_BASELINES:-}
   ledger=${KP_PILOT_LEDGER:-}
@@ -32,7 +32,9 @@ main() {
   work=${KP_PILOT_WORK:-/var/tmp/konductor-kp-pilot}
   run=${KP_PILOT_RUN:-kp-pilot-1}
   model=${KP_PILOT_MODEL:-claude-sonnet-5.5}
-  bin=${KP_KIRO_BIN:-kiro-cli}
+  . "$repo/bench/ops/lib.sh"   # the kiro-cli pin (D-312)
+  bin=${KP_KIRO_BIN:-$KIRO_PIN_BIN}
+  sha=${KP_KIRO_SHA:-$KIRO_PIN_SHA}
   authdb=${KP_AUTH_DB:-}
   lock=${KP_PILOT_LOCK:-/var/tmp/konductor-kp-pilot.lock}
   while [ $# -gt 0 ]; do
@@ -60,6 +62,7 @@ main() {
     echo "a paid run needs --cap N: the credits the owner approved for the pilot run" >&2
     return 64
   fi
+  kiro_pinned "$bin" "$sha"   # stops on another build or a bare name, before any call
   mkdir -p "$(dirname "$lock")"
   exec 9>"$lock"
   flock -x 9

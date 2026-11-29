@@ -12,19 +12,21 @@
 # and its real credits, and a call is refused when it could pass the cap. A rerun resumes after the last finished
 # step. On success it writes bench/cap/unit-baselines/context-k-orchestrator-shared/baseline.json for the owner to sign
 # off; with drops it writes baseline.draft.json and exits 2.
-# Env: KP_PILOT_WORK (work dir, outside the home folder; default /var/tmp/konductor-kp-pilot), KP_KIRO_BIN (default
-# kiro-cli), KP_AUTH_DB (the sign-in database to copy, default kiro-cli's own), KP_BASELINE_OUT (where baseline.json
-# goes), KP_PILOT_LOCK (one run at a time).
+# Env: KP_PILOT_WORK (work dir, outside the home folder; default /var/tmp/konductor-kp-pilot), KP_KIRO_BIN and
+# KP_KIRO_SHA (default the bench/ops/lib.sh pin; a paid run stops on another sha256 or a bare name, D-312), KP_AUTH_DB
+# (the sign-in database to copy), KP_BASELINE_OUT (where baseline.json goes), KP_PILOT_LOCK (one run at a time).
 set -euo pipefail
 
 main() {
-  local here repo dry cap work bin authdb out lock stale=""
+  local here repo dry cap work sha bin authdb out lock stale=""
   here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
   repo=$(cd "$here/../../.." && pwd)
   dry=0
   cap=""
   work=${KP_PILOT_WORK:-/var/tmp/konductor-kp-pilot}
-  bin=${KP_KIRO_BIN:-kiro-cli}
+  . "$repo/bench/ops/lib.sh"   # the kiro-cli pin (D-312)
+  bin=${KP_KIRO_BIN:-$KIRO_PIN_BIN}
+  sha=${KP_KIRO_SHA:-$KIRO_PIN_SHA}
   authdb=${KP_AUTH_DB:-}
   out=${KP_BASELINE_OUT:-$repo/bench/cap/unit-baselines/context-k-orchestrator-shared/baseline.json}
   lock=${KP_PILOT_LOCK:-/var/tmp/konductor-kp-pilot.lock}
@@ -49,6 +51,7 @@ main() {
     echo "a paid run needs --cap N: the credits the owner approved for writing the baseline" >&2
     return 64
   fi
+  kiro_pinned "$bin" "$sha"   # stops on another build or a bare name, before any call
   mkdir -p "$(dirname "$lock")"
   exec 9>"$lock"
   flock -x 9

@@ -25,8 +25,9 @@ fail=0; ok() { printf 'PASS: %s\n' "$*"; }; bad() { printf 'FAIL: %s\n' "$*"; fa
 # The pin: both steps must run on this commit, whatever the branch head is (a push between the steps changes nothing).
 printf '%s\n' "$REF" > "$T/pinned-commit"
 FAKE="$CLONE/.worktrees/$WT_NAME/bench/runner/test/fake-kp-kiro.js"
+FAKE_SHA=$(sha256sum "$SELF/../../runner/test/fake-kp-kiro.js" | cut -d" " -f1)   # the fake is the pin (D-312)
 run() {  # run <script> [args]: one wrapper with every path pointed at the scratch dir and the fake kiro-cli
-  env KP_PIN_FILE="$T/pinned-commit" KP_WT_NAME="$WT_NAME" KP_KIRO_BIN="$FAKE" KP_AUTH_DB="$T/auth.sqlite3" KP_PILOT_WORK="${TW:-$T/work}" \
+  env KP_PIN_FILE="$T/pinned-commit" KP_WT_NAME="$WT_NAME" KP_KIRO_BIN="$FAKE" KP_KIRO_SHA="$FAKE_SHA" KP_AUTH_DB="$T/auth.sqlite3" KP_PILOT_WORK="${TW:-$T/work}" \
     KP_BASELINES="$T/baselines" KP_LOG_ROOT="$T/logs" KP_PILOT_LOCK="$T/kp.lock" KP_HEAVY_LOCK="$T/heavy.lock" FAKE_KP_LOG="$T/calls" \
     BENCH_PAID_ENV_KEEP=FAKE_KP_LOG bash "$SELF/$1" "${@:2}" > "$T/out" 2>&1   # paid calls get an allowlisted env (FW-4)
 }
@@ -82,7 +83,7 @@ node -e 'const r=require(process.argv[1]);process.exit(r.quick.controls.results.
 # pilot (225 calls) the same rule gives 3,375 fails and 3,390 passes.
 TW="$T/work2" CONTROLS_CAP=3600 rerun; rc=$?   # no ladder cache here, so the controls cost 3,600 (stub, free)
 [ "$rc" = 0 ] || { bad "resume setup: controls part rc $rc"; tail -n 20 "$T/out"; }
-env KP_PILOT_WORK="$T/work2" KP_KIRO_BIN="$FAKE" KP_AUTH_DB="$T/auth.sqlite3" KP_BASELINES="$T/baselines" KP_PILOT_RUN=kp-pilot-2 \
+env KP_PILOT_WORK="$T/work2" KP_KIRO_BIN="$FAKE" KP_KIRO_SHA="$FAKE_SHA" KP_AUTH_DB="$T/auth.sqlite3" KP_BASELINES="$T/baselines" KP_PILOT_RUN=kp-pilot-2 \
   KP_PILOT_LEDGER="$T/work2/unit-ledger.jsonl" KP_PILOT_LOCK="$T/kp.lock" FAKE_KP_LOG="$T/calls" BENCH_PAID_ENV_KEEP=FAKE_KP_LOG \
   bash "$CLONE/.worktrees/$WT_NAME/bench/cap/pilot/run-pilot.sh" --cap 225 > "$T/out" 2>&1
 printf '%s\n' '{"label":"answer","model":"claude-sonnet-5.5","counted":15,"reserved":true,"at":"2026-11-23T14:53:37.883Z"}' >> "$T/work2/unit-ledger.jsonl"

@@ -22,9 +22,10 @@ fail=0; ok() { printf 'PASS: %s\n' "$*"; }; bad() { printf 'FAIL: %s\n' "$*"; fa
 : > "$T/auth.sqlite3"
 printf '%s\n' "$REF" > "$T/pinned-commit"
 FAKE="$CLONE/.worktrees/$WT_NAME/bench/runner/test/fake-kp-kiro.js"
+FAKE_SHA=$(sha256sum "$SELF/../../runner/test/fake-kp-kiro.js" | cut -d" " -f1)   # the fake is the pin (D-312)
 BL="$T/baselines/context-k-orchestrator-shared/baseline.json"
 run() {  # run <script> [args]: one wrapper with every path pointed at the scratch dir and the fake kiro-cli
-  env KP_PIN_FILE="$T/pinned-commit" KP_WT_NAME="$WT_NAME" KP_KIRO_BIN="$FAKE" KP_AUTH_DB="$T/auth.sqlite3" \
+  env KP_PIN_FILE="$T/pinned-commit" KP_WT_NAME="$WT_NAME" KP_KIRO_BIN="$FAKE" KP_KIRO_SHA="$FAKE_SHA" KP_AUTH_DB="$T/auth.sqlite3" \
     KP_PILOT_WORK="$T/work" KP_BASELINES="$T/baselines" KP_LOG_ROOT="$T/logs" KP_PILOT_LOCK="$T/kp.lock" KP_HEAVY_LOCK="$T/heavy.lock" \
     FAKE_KP_LOG="$T/calls" BENCH_PAID_ENV_KEEP=FAKE_KP_LOG,FAKE_KP_FAIL,FAKE_KP_NOFIX "$@" > "$T/out" 2>&1   # paid calls get an allowlisted env (FW-4)
 }

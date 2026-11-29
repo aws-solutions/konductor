@@ -25,13 +25,14 @@ fail=0; ok() { printf 'PASS: %s\n' "$*"; }; bad() { printf 'FAIL: %s\n' "$*"; fa
 git -C "$CLONE" worktree add -q --detach "$CLONE/.worktrees/$WT_A" "$REF"
 WT=$CLONE/.worktrees/$WT_A
 FAKE="$WT/bench/runner/test/fake-kp-kiro.js"
+FAKE_SHA=$(sha256sum "$SELF/../../runner/test/fake-kp-kiro.js" | cut -d" " -f1)   # the fake is the pin (D-312)
 KEEP=BENCH_PAID_ENV_KEEP=FAKE_KP_LOG,FAKE_KP_FAIL,FAKE_KP_NOFIX
 V1DIR="$T/v1"; V1="$V1DIR/context-k-orchestrator-shared/baseline.json"
 V2DIR="$T/v2"; V2="$V2DIR/context-k-orchestrator-shared/baseline.json"
 MARK="$T/fable-review-passed"
 calls() { [ -s "$T/calls" ] && grep -vc whoami "$T/calls" || echo 0; }
 rerun() {  # rerun [env...] -- [args]: the rerun wrapper with every path pointed at the scratch dir and the fake
-  env KP_PIN_FILE="$T/rerun-pin" KP_REF="$REF" KP_WT_NAME="$WT_B" KP_KIRO_BIN="$FAKE" KP_AUTH_DB="$T/auth.sqlite3" KP_PILOT_WORK="$T/work" \
+  env KP_PIN_FILE="$T/rerun-pin" KP_REF="$REF" KP_WT_NAME="$WT_B" KP_KIRO_BIN="$FAKE" KP_KIRO_SHA="$FAKE_SHA" KP_AUTH_DB="$T/auth.sqlite3" KP_PILOT_WORK="$T/work" \
     V2_BASELINES="$V2DIR" V2_REVIEW_MARK="$MARK" KP_LOG_ROOT="$T/logs" KP_PILOT_LOCK="$T/kp.lock" KP_HEAVY_LOCK="$T/heavy.lock" \
     FAKE_KP_LOG="$T/calls" "$KEEP" "$@" > "$T/out" 2>&1
 }
@@ -42,13 +43,13 @@ author() { env FAKE_KP_LOG="$T/setup-calls" FAKE_KP_FAIL=t14 FAKE_KP_NOFIX=t14 "
   --kind context --unit k-orchestrator-shared --work "$T/v1work" --ledger "$T/v1ledger.jsonl" --cap 120 --out "$V1" \
   --kiro-bin "$FAKE" --auth-db "$T/auth.sqlite3" --repo-root "$WT" "$@" > "$T/setup.out" 2>&1; }
 author; author --sign-off "stub owner"
-env KP_PILOT_WORK="$T/work" KP_KIRO_BIN="$FAKE" KP_AUTH_DB="$T/auth.sqlite3" KP_BASELINES="$V1DIR" KP_PILOT_RUN=kp-pilot-2 \
+env KP_PILOT_WORK="$T/work" KP_KIRO_BIN="$FAKE" KP_KIRO_SHA="$FAKE_SHA" KP_AUTH_DB="$T/auth.sqlite3" KP_BASELINES="$V1DIR" KP_PILOT_RUN=kp-pilot-2 \
   KP_PILOT_LEDGER="$T/work/unit-ledger.jsonl" KP_PILOT_LOCK="$T/kp.lock" FAKE_KP_LOG="$T/setup-calls" "$KEEP" \
   bash "$WT/bench/cap/pilot/run-pilot.sh" --cap 100000 > "$T/setup.out" 2>&1 \
   && ok "setup: a signed-off 15-task v1 and a full run kp-pilot-2 on the fake" || { bad "setup run"; tail -n 20 "$T/setup.out"; }
 rerun bash "$SELF/run-pilot-v2-rerun.sh" --plan; rc=$?
 [ "$rc" = 1 ] && grep -q "no baseline v2 at" "$T/out" && [ ! -e "$CLONE/.worktrees/$WT_B" ] && ok "no v2: it stops before any checkout or call" || { bad "no-v2 rc $rc"; tail -n 5 "$T/out"; }
-env KP_PIN_FILE="$T/rewrite-pin" KP_REF="$REF" KP_WT_NAME="$WT_A" KP_KIRO_BIN="$FAKE" KP_AUTH_DB="$T/auth.sqlite3" KP_PILOT_WORK="$T/v2work" \
+env KP_PIN_FILE="$T/rewrite-pin" KP_REF="$REF" KP_WT_NAME="$WT_A" KP_KIRO_BIN="$FAKE" KP_KIRO_SHA="$FAKE_SHA" KP_AUTH_DB="$T/auth.sqlite3" KP_PILOT_WORK="$T/v2work" \
   KP_BASELINES="$V2DIR" KP_LOG_ROOT="$T/logs" V2_LOCK="$T/v2.lock" KP_HEAVY_LOCK="$T/heavy.lock" V2_FROM="$V1" FAKE_KP_LOG="$T/setup-calls" "$KEEP" \
   bash "$SELF/run-pilot-v2-rewrite.sh" > "$T/setup.out" 2>&1 || { bad "v2 rewrite"; tail -n 20 "$T/setup.out"; }
 node -e 'const f=process.argv[1],fs=require("fs");const b=JSON.parse(fs.readFileSync(f));b.source.signedOffBy="stub owner";fs.writeFileSync(f,JSON.stringify(b,null,2))' "$V2"
