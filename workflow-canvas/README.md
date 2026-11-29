@@ -913,8 +913,11 @@ to Canvas returns to the canvas view it was left from.
   opening a run the page did not start reads `GET /api/runs/{id}` once for
   that one field (`readRunHarness`). Until that read lands, and if it fails,
   the Agent tab says the harness it shows is the current setting rather than
-  the run's. The run the page is already following keeps the session harness,
-  which is the one it started on, and reads nothing.
+  the run's. Only a run this page started itself keeps the session harness,
+  which is the one it started on, and reads nothing: a run the page follows
+  but did not start, having joined it after a 409 or taken it up again after a
+  reload, ran on whatever harness started it, so its harness is read like any
+  other run's.
 - **A past run is drawn against the file as it is saved now.** Nothing in this
   version of the contract carries the workflow a run used: `GET /api/runs`
   gives a run's id, start, status and goal, and its events give stage names

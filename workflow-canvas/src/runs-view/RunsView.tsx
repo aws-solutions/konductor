@@ -211,15 +211,22 @@ export function RunsView({
     runId: isLive ? undefined : opened,
     order,
   });
-  // The harness of a run the page did not start is the run's own, read once.
+  // The session harness is the run's own only for a run this page started
+  // itself: a run it joined after a 409, or took up again after a reload, ran
+  // on whatever harness started it, which is the run's to report. So every
+  // other run has its harness read once, the one the page follows included.
   // Until that read lands, or when it fails, the floor says the harness it
   // shows is the current setting rather than passing it off as the run's.
+  const harnessOfThePage = isLive && live.ofThisRun;
   const readHarness = useRunHarness({
     read: readRunHarness,
-    runId: isLive ? undefined : opened,
+    runId: harnessOfThePage ? undefined : opened,
   });
-  const ofThisRunHarness = isLive || readHarness.harness !== undefined;
-  const runHarness = isLive ? harness : (readHarness.harness ?? harness);
+  const ofThisRunHarness =
+    harnessOfThePage || readHarness.harness !== undefined;
+  const runHarness = harnessOfThePage
+    ? harness
+    : (readHarness.harness ?? harness);
   const run = isLive ? live.run : follow.run;
   // The live run keeps the file it started from; any other run has no file of
   // its own to be had, so it is drawn against the one saved now.

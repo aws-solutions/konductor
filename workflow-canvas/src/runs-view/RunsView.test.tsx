@@ -120,7 +120,7 @@ const openRun = (runId: string) =>
 
 const settle = () => act(async () => {});
 
-function liveRunOf(): LiveRun {
+function liveRunOf(over: Partial<LiveRun> = {}): LiveRun {
   const run: FollowedRun = applyRunEvents(startFollowing(['draft', 'review']), [
     { seq: 1, type: 'stage_state', stage: 'draft', status: 'passed' },
     { seq: 2, type: 'stage_state', stage: 'review', status: 'running' },
@@ -132,6 +132,7 @@ function liveRunOf(): LiveRun {
     ended: false,
     source: SAVED_SOURCE,
     ofThisRun: true,
+    ...over,
   };
 }
 
@@ -584,7 +585,7 @@ describe('RunsView, the harness of the run that is opened', () => {
     );
   });
 
-  it('reads no harness for the run the page is already following', async () => {
+  it('reads no harness for a run the page started and still follows', async () => {
     const { readRunHarness } = drawn({ live: liveRunOf() });
 
     openRun(LIVE_ID);
@@ -595,6 +596,41 @@ describe('RunsView, the harness of the run that is opened', () => {
     const agent = screen.getByRole('tabpanel', { name: 'Agent' });
     expect(agent.textContent).toContain(SESSION_HARNESS);
     expect(agent.textContent).not.toContain(
+      'The harness this run used could not be read',
+    );
+  });
+
+  // A run the page follows but did not start: one it joined after a 409, or
+  // took up again after a reload. It runs on whatever harness started it, so
+  // the session's is no more the run's here than it is for a past run.
+  it('reads the harness of a live run the page did not start', async () => {
+    const { readRunHarness } = drawn({
+      live: liveRunOf({ ofThisRun: false }),
+    });
+
+    openRun(LIVE_ID);
+    await settle();
+    fireEvent.click(screen.getByTestId('node-stage-draft'));
+
+    expect(readRunHarness).toHaveBeenCalledWith(LIVE_ID, expect.anything());
+    const agent = screen.getByRole('tabpanel', { name: 'Agent' });
+    expect(agent.textContent).toContain(RUN_HARNESS);
+    expect(agent.textContent).not.toContain(SESSION_HARNESS);
+  });
+
+  it('says the harness of such a run is the current setting until it is read', async () => {
+    drawn({
+      live: liveRunOf({ ofThisRun: false }),
+      readRunHarness: vi.fn(() => Promise.reject(new Error('No run.'))),
+    });
+
+    openRun(LIVE_ID);
+    await settle();
+    fireEvent.click(screen.getByTestId('node-stage-draft'));
+
+    const agent = screen.getByRole('tabpanel', { name: 'Agent' });
+    expect(agent.textContent).toContain(SESSION_HARNESS);
+    expect(agent.textContent).toContain(
       'The harness this run used could not be read',
     );
   });
