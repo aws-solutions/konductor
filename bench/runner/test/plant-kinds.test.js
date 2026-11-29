@@ -52,7 +52,7 @@ test('each kind record comes from a bench/plants/<folder>/plugin.json manifest, 
     'no kind file is left in plant_gateway/kind_files');
   assert.deepEqual(fs.readdirSync(path.join(__dirname, '..', '..', 'physical', 'schemas')).filter((f) => f.startsWith('plant-meta')), [],
     'no plant metadata file is left in physical/schemas');
-  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'plant-manifest-'));
+  const dir = require('./scratch.js').mkScratch('plant-manifest-');
   try {
     fs.copyFileSync(path.join(PLANTS_DIR, 'conveyor-sim', 'meta.json'), path.join(dir, 'meta.json'));
     fs.copyFileSync(path.join(PLANTS_DIR, 'conveyor-sim', 'kind.py'), path.join(dir, 'kind.py'));
@@ -91,7 +91,7 @@ test('a plant folder under a BENCH_PLUGIN_PATH root joins the kinds with no core
   const fs = require('node:fs');
   const { execFileSync } = require('node:child_process');
   const { PLANTS_DIR, loadPlantKinds } = require('../lib/plant/kinds.js');
-  const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'plant-root-'));
+  const root = require('./scratch.js').mkScratch('plant-root-');
   try {
     const lamp = path.join(root, 'lamp-sim');
     fs.mkdirSync(lamp);

@@ -8,7 +8,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
+const { mkScratch } = require('./scratch.js');
 const path = require('node:path');
 const P = require('../../judge/pack/index.js');
 const { tmp, write, makeBench, makeRun } = require('./helpers.js');
@@ -395,7 +395,7 @@ const solutionsDir = path.join(BENCH, 'tasks', 'solutions');
 const stubsDir = path.join(BENCH, 'tasks', 'stubs');
 
 function workspace(t, ...overlays) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'req-suite-'));
+  const dir = mkScratch('req-suite-');
   fs.cpSync(t.fixtureDir, dir, { recursive: true, filter: (p) => path.basename(p) !== ANSWER_KEY });
   for (const o of overlays) if (o) fs.cpSync(o, dir, { recursive: true });
   return dir;
@@ -415,7 +415,7 @@ for (const id of SUITE) {
   test(`${id}: every check passes on the reference solution, the untouched fixture fails, an empty workspace fails every check`, () => {
     const solved = workspace(t, path.join(solutionsDir, id));
     const fixture = workspace(t);
-    const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'req-empty-'));
+    const empty = mkScratch('req-empty-');
     try {
       t.checks.forEach((c, i) => assert.ok(run(solved, t, c), `checks[${i}] on the solution`));
       assert.ok(t.checks.some((c) => !run(fixture, t, c)));

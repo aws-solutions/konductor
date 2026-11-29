@@ -1,9 +1,6 @@
 {
   "_comment": "Raw mkdtemp / mkdtempSync calls that scratch-lint.test.js tolerates, per bench test file (DEBT D-303). It only shrinks: move a file to mkScratch and lower or drop its count.",
   "files": {
-    "runner/test/cap-exposure.test.js": 2,
-    "runner/test/cap-skillcli.test.js": 2,
-    "runner/test/plant-kinds.test.js": 2,
     "runner/test/plant-lifecycle.test.js": 1,
     "runner/test/plant-sheet-score.test.js": 3,
     "runner/test/plant-wave.test.js": 3,
@@ -11,7 +8,6 @@
     "runner/test/prompt-fix-carddemo-git.test.js": 1,
     "runner/test/prompt-fix-files-named.test.js": 1,
     "runner/test/prompt-fix-reply-review.test.js": 1,
-    "runner/test/quality-pack-sdlc.test.js": 2,
     "runner/test/scenarios-t8-stage.test.js": 2,
     "runner/test/self-kill.test.js": 2,
     "runner/test/state-dir.test.js": 1,

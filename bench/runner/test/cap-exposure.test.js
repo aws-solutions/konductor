@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { tmp } = require('./helpers.js');
+const { mkScratch } = require('./scratch.js');
 const { makeRunDir, V1 } = require('./cap-prune-helpers.js');
 const { scanRunDirs, exposureOf, tallyUsage } = require('../../cap/usage.js');
 const kiro = require('../../plugins/kiro-cli/harness.js');
@@ -89,14 +90,14 @@ test('the harness saves the entry agent\'s own file as installed-agent.json', ()
     fs.mkdirSync(path.join(home, '.kiro/agents'), { recursive: true });
     for (const name of ['konductor', 'k-developer']) fs.writeFileSync(path.join(home, '.kiro/agents', `${name}.json`), JSON.stringify({ name }));
     const saved = (arm) => {
-      const out = fs.mkdtempSync(path.join(root, 'out-'));
+      const out = mkScratch('out-', root);
       kiro.collectArtifacts(home, out, { arm });
       return JSON.parse(fs.readFileSync(path.join(out, 'installed-agent.json'), 'utf8')).name;
     };
     assert.equal(saved({ agent: 'k-developer' }), 'k-developer');
     assert.equal(saved({}), 'konductor');
     assert.equal(saved(undefined), 'konductor');
-    const none = fs.mkdtempSync(path.join(root, 'out-'));
+    const none = mkScratch('out-', root);
     kiro.collectArtifacts(path.join(root, 'empty'), none, { arm: { agent: 'k-developer' } });
     assert.equal(fs.existsSync(path.join(none, 'installed-agent.json')), false);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }

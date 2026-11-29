@@ -12,12 +12,13 @@ const { env, withRuns } = require('./cap-study-helpers.js');
 const { runStudy, loadStudy } = require('../../cap/skillstudy.js');
 const { planSkillStudy, renderPlan } = require('../../cap/skillplan.js');
 const { makeRunDir } = require('./cap-prune-helpers.js');
+const { mkScratch } = require('./scratch.js');
 
 const BENCH_JS = path.join(__dirname, '..', 'bench.js');
 
 function cli(e, args) {
-  const home = fs.mkdtempSync(path.join(e.root, 'h-'));
-  const tmp = fs.mkdtempSync(path.join(e.root, 't-'));
+  const home = mkScratch('h-', e.root);
+  const tmp = mkScratch('t-', e.root);
   return spawnSync(process.execPath, [BENCH_JS, ...args], { encoding: 'utf8', cwd: e.root, env: { PATH: process.env.PATH, HOME: home, TMPDIR: tmp, BENCH_CAP_INSTALLS_HOMES: home } });
 }
 const common = (e) => ['--base', 'v0', '--repo-root', e.repo, '--bench-dir', e.bench];
