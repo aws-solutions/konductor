@@ -24,7 +24,9 @@
 #
 # State: STATE (ledger, pin, results; default <workspace>/reports/debt-paid/JOB) and WORK (call dirs and HOMEs;
 # default /var/tmp/konductor-debt-paid/JOB, outside HOME so the call loads no workspace steering).
-# Test hooks: ROOT (both STATE and WORK), JOBS, PIN_REPO, PIN_CLEAN=0, KIRO, PAID_PAT, JOB_LOCK, HEAVY_LOCK,
+# kiro-cli: KIRO (default the lib.sh pin, KIRO_PIN_BIN) must have sha256 KIRO_SHA (default KIRO_PIN_SHA); --go and
+# every call stop on any other build (D-312).
+# Test hooks: ROOT (both STATE and WORK), JOBS, PIN_REPO, PIN_CLEAN=0, KIRO, KIRO_SHA, PAID_PAT, JOB_LOCK, HEAVY_LOCK,
 # HOST_CHECK=0 (skip the load check). Test: test-run.sh.
 set -u
 : "${KONDUCTOR_WS:?set KONDUCTOR_WS to the owner workspace (the launcher in <workspace>/scripts sets it)}"
@@ -39,7 +41,6 @@ if [ $# -gt 2 ]; then
 fi
 JOBS=${JOBS:-$HERE/jobs.txt}
 PIN_REPO=${PIN_REPO:-$WS/worktrees/debt-paid}
-KIRO=${KIRO:-kiro-cli}
 STATE=${ROOT:-$WS/reports/debt-paid/$JOB}
 WORK=${ROOT:-/var/tmp/konductor-debt-paid/$JOB}
 LEDGER=$STATE/ledger
@@ -48,7 +49,9 @@ HEAVY_LOCK=${HEAVY_LOCK:-/var/tmp/konductor-heavy.lock}
 PAID_PAT=${PAID_PAT:-run-overnight[.]sh|run-clean-fill[.]sh|run-cc-[a-z-]*[.]sh|run-model-swap|run-nudge|run-forced|run-aa-pack|run-pilot|run-fw30|pilot-wave[.]sh|plant-wave[.]sh|standard-recheck/run[.]sh|run-rest[.]sh|bench/runner/bench[.]js run|kiro-cli chat --no-interactive}
 COUNT_MIN=15
 case "$CALL_WORST" in '') CALL_WORST=$COUNT_MIN ;; *[!0-9]*|0) echo "--call-worst needs a whole number above 0"; exit 64 ;; esac
-. "$(dirname "$0")/../../lib.sh"   # say, stop and fail (B-005)
+. "$(dirname "$0")/../../lib.sh"   # say, stop and fail (B-005), the kiro-cli pin (D-312)
+KIRO=${KIRO:-$KIRO_PIN_BIN}
+KIRO_SHA=${KIRO_SHA:-$KIRO_PIN_SHA}
 prep() { BENCH_REPO=$PIN_REPO node "$HERE/prep.js" "$@"; }
 spent() { touch "$LEDGER"; awk '{ s += $3 } END { printf "%g", s + 0 }' "$LEDGER"; }
 # worst_of MODEL: the call's worst case: --call-worst, or the highest real cost in the ledger for MODEL if more.
@@ -88,6 +91,7 @@ call() {
   prompt=$(FROM=$([ "$from" = - ] || echo "$STATE/results/$from") prep prompt "$kind" "$JOB" "$name" "$w/work" "$@") || { say "prompt or bundle failed for $name"; return 3; }
   h=$(mktemp -d "$WORK/home.XXXXXX")
   BENCH_REPO=$PIN_REPO node "$HERE/../standard-recheck/rc-home.js" make "$h" || { say "cannot make an isolated HOME for $name"; return 3; }
+  kiro_pinned "$KIRO" "$KIRO_SHA"
   say "start $name $kind $model: $*"
   (cd "$w/work" && HOME=$h TMPDIR=$h timeout 2400 nice -n 19 "$KIRO" chat --no-interactive --trust-all-tools --model "$model" \
     --output-format stream-json "$prompt" < /dev/null > "$w/call.out" 2> "$w/call.err") || rc=$?
@@ -145,6 +149,7 @@ EOF
   exec 9> "$JOB_LOCK"
   flock -n 9 || stop "another debt-paid run holds $JOB_LOCK"
   why=$(busy) && stop "$why; nothing started"
+  kiro_pinned "$KIRO" "$KIRO_SHA"
   "$KIRO" whoami >/dev/null 2>&1 || stop "kiro-cli is not signed in: run '$KIRO login', then this script again"
   [ -s "$STATE/pin.txt" ] || echo "$pin" > "$STATE/pin.txt"
   while read -r _j name kind model from ids; do

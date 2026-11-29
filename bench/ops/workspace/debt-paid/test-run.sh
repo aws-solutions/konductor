@@ -20,6 +20,7 @@
 #   case 13: the D-284 recheck: three deepseek-3.2 rechecks of the three time-limit-only versions, each bundle the task's
 #            current version; the hard cap 45 stops a call whose worst case could pass it; the wrapper takes no cap or
 #            --call-worst flag
+#   case 14: a kiro-cli whose sha256 is not KIRO_SHA, or a bare name, stops --go before any call (D-312)
 set -uo pipefail
 : "${KONDUCTOR_WS:?set KONDUCTOR_WS to the owner workspace (the launcher in <workspace>/scripts sets it)}"
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -48,9 +49,10 @@ case $kind in
 esac
 SH
 chmod +x "$T/kiro"
+KSHA=$(sha256sum "$T/kiro" | cut -d' ' -f1)   # the stub is the pin; case 14 tries another
 run() { # run TAG JOB [ARGS]: one run of the engine with its state under $T/TAG
   local tag=$1; shift
-  ROOT="$T/$tag" PIN_REPO="$PIN" PIN_CLEAN=0 KIRO="$T/kiro" HEAVY_LOCK="$T/heavy.lock" HOST_CHECK=0 JOB_LOCK="$T/job.lock" \
+  ROOT="$T/$tag" PIN_REPO="$PIN" PIN_CLEAN=0 KIRO="$T/kiro" KIRO_SHA="$KSHA" HEAVY_LOCK="$T/heavy.lock" HOST_CHECK=0 JOB_LOCK="$T/job.lock" \
     PAID_PAT="${PAID_PAT:-no-such-paid-job-x9}" CALLS="$T/calls" bash "$HERE/run.sh" "$@" > "$T/log" 2>&1
 }
 calls() { [ -f "$T/calls" ] && wc -l < "$T/calls" | tr -d ' ' || echo 0; }
@@ -127,7 +129,7 @@ done
 
 # case 11
 W=$HERE/../run-debt-d275-cx-recheck.sh
-cx() { ROOT="$T/cx" PIN_REPO="$PIN" PIN_CLEAN=0 KIRO="$T/kiro" HEAVY_LOCK="$T/heavy.lock" HOST_CHECK=0 JOB_LOCK="$T/job.lock" \
+cx() { ROOT="$T/cx" PIN_REPO="$PIN" PIN_CLEAN=0 KIRO="$T/kiro" KIRO_SHA="$KSHA" HEAVY_LOCK="$T/heavy.lock" HOST_CHECK=0 JOB_LOCK="$T/job.lock" \
   PAID_PAT=no-such-paid-job-x9 CALLS="$T/calls" bash "$W" "$@" > "$T/log" 2>&1; }
 : > "$T/calls"; cx --go; rc=$?
 [ "$rc" = 64 ] && [ "$(calls)" = 0 ] && ok "D-275 --go without --cap is refused, no call" || { bad "D-275 no cap: rc $rc"; tail -2 "$T/log"; }
@@ -157,7 +159,7 @@ rm -rf "$T/cx"; : > "$T/calls"; STUB_CREDITS=22 cx --go --cap 50 --call-worst 30
 
 # case 13
 W4=$HERE/../run-debt-d284-recheck.sh
-d284() { ROOT="$T/d284" PIN_REPO="$PIN" PIN_CLEAN=0 KIRO="$T/kiro" HEAVY_LOCK="$T/heavy.lock" HOST_CHECK=0 JOB_LOCK="$T/job.lock" \
+d284() { ROOT="$T/d284" PIN_REPO="$PIN" PIN_CLEAN=0 KIRO="$T/kiro" KIRO_SHA="$KSHA" HEAVY_LOCK="$T/heavy.lock" HOST_CHECK=0 JOB_LOCK="$T/job.lock" \
   PAID_PAT=no-such-paid-job-x9 CALLS="$T/calls" bash "$W4" "$@" > "$T/log" 2>&1; }
 : > "$T/calls"; d284 --plan; rc=$?
 [ "$rc" = 0 ] && [ "$(calls)" = 0 ] && grep -q 'job D-284: .*cap 45 counted' "$T/log" && grep -q 'plan: 3 calls, at least 45 counted of the 45 cap' "$T/log" \
@@ -175,6 +177,16 @@ B4=$T/d284/calls
 rm -rf "$T/d284"; : > "$T/calls"; STUB_CREDITS=20 d284 --go; rc=$?
 [ "$rc" = 1 ] && [ "$(calls)" = 2 ] && grep -q 'REFUSED R3: spent 40 of the 45 cap leaves no room for its worst case 20' "$T/log" \
   && ok "D-284: a 20-credit call makes the next worst case 20, so the third call is refused at 40 of 45" || { bad "D-284 cap: rc $rc, calls $(calls)"; tail -2 "$T/log"; }
+
+# case 14
+rm -rf "$T/q"; : > "$T/calls"; KSHA=0000 run q D-132 --go; rc=$?
+[ "$rc" = 1 ] && [ "$(calls)" = 0 ] && grep -q 'is not the pinned kiro-cli' "$T/log" && [ ! -s "$T/q/ledger" ] \
+  && ok "a kiro-cli with another sha256 stops --go before any call" || { bad "sha mismatch: rc $rc, calls $(calls)"; tail -2 "$T/log"; }
+rm -rf "$T/q"; : > "$T/calls"
+ROOT="$T/q" PIN_REPO="$PIN" PIN_CLEAN=0 KIRO=kiro-cli HEAVY_LOCK="$T/heavy.lock" HOST_CHECK=0 JOB_LOCK="$T/job.lock" \
+  PAID_PAT=no-such-paid-job-x9 CALLS="$T/calls" bash "$HERE/run.sh" D-132 --go > "$T/log" 2>&1; rc=$?
+[ "$rc" = 1 ] && [ "$(calls)" = 0 ] && grep -q 'no kiro-cli file at kiro-cli' "$T/log" \
+  && ok "a bare kiro-cli name (PATH) stops --go before any call" || { bad "bare name: rc $rc"; tail -2 "$T/log"; }
 
 [ "$fail" = 0 ] && echo "ALL PASS" || echo "SOME FAILED"
 exit "$fail"
