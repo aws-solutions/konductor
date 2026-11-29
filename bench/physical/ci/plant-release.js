@@ -143,8 +143,13 @@ function listRelease(dir, rel = '') {
 function readFields(file) {
   let fields;
   try { fields = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { throw new ToolError(`${file}: ${e.message}`); }
+  return checkedFields(fields, file);
+}
+
+/** `fields` itself when it sets none of the fields sign computes; otherwise throws ToolError naming `where`. */
+function checkedFields(fields, where) {
   const computed = COMPUTED_FIELDS.filter((f) => f in fields);
-  if (computed.length) throw new ToolError(`${file} may not set ${computed.join(', ')}; sign computes those`);
+  if (computed.length) throw new ToolError(`${where} may not set ${computed.join(', ')}; sign computes those`);
   return fields;
 }
 
@@ -165,11 +170,12 @@ function missingFor({ releaseId, fields, paths }) {
 /**
  * Writes manifest.json and manifest.json.sig into release `dir`. `releaseId` names the release, `keyFile` is the private
  * key, `fieldsFile` holds the owner-only fields (seeds, versions.kiroCli, and any of model, window, armOrderSeed,
- * heldBackSha256, analysisCodeSha256, formats). Every other file under `dir` is listed. Returns `{keyId, sha256}`.
+ * heldBackSha256, analysisCodeSha256, formats), or `fields` itself as an object (repin). Every other file under `dir` is
+ * listed. Returns `{keyId, sha256}`.
  */
-function sign({ dir, keyFile, releaseId, fieldsFile }) {
+function sign({ dir, keyFile, releaseId, fieldsFile, fields: given }) {
   const key = readPrivateKey(keyFile);
-  const fields = fieldsFile ? readFields(fieldsFile) : {};
+  const fields = given ? checkedFields(given, 'the fields') : fieldsFile ? readFields(fieldsFile) : {};
   const paths = listRelease(dir).filter((p) => p !== MANIFEST_FILE && p !== SIGNATURE_FILE);
   const missing = missingFor({ releaseId, fields, paths });
   if (missing.length) throw new ToolError(`cannot sign; missing:\n  ${missing.join('\n  ')}`);
@@ -184,6 +190,24 @@ function sign({ dir, keyFile, releaseId, fieldsFile }) {
   fs.writeFileSync(path.join(dir, MANIFEST_FILE), bytes);
   fs.writeFileSync(path.join(dir, SIGNATURE_FILE), crypto.sign(null, bytes, key).toString('base64'));
   return { keyId, sha256: sha256Hex(bytes) };
+}
+
+/**
+ * Cuts a new release `releaseId` in `out` from the signed release `from`: every file byte for byte, every owner field
+ * (seeds, model, window and the rest) kept, only versions.kiroCli.{version, sha256} replaced (its engine stays), signed
+ * with `keyFile`. The seeds and tasks stay the same, so trials of the two releases compare. Returns `{keyId, sha256}`.
+ */
+function repin({ from, out, keyFile, releaseId, kiroVersion, kiroSha256 }) {
+  if (!/^[0-9a-f]{64}$/.test(kiroSha256 ?? '')) throw new ToolError('--kiro-sha256 must be 64 hex characters (sha256sum of the kiro-cli binary)');
+  if (!kiroVersion?.trim()) throw new ToolError('--kiro-version is needed (the first line of kiro-cli --version)');
+  if (fs.existsSync(out)) throw new ToolError(`${out} already exists; repin never writes into an existing dir`);
+  const manifestPath = path.join(from, MANIFEST_FILE);
+  if (!fs.existsSync(manifestPath)) throw new ToolError(`${from} has no ${MANIFEST_FILE}; give a signed release`);
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  const fields = Object.fromEntries(Object.entries(manifest).filter(([k]) => !COMPUTED_FIELDS.includes(k)));
+  fields.versions = { ...fields.versions, kiroCli: { ...fields.versions?.kiroCli, version: kiroVersion.trim(), sha256: kiroSha256 } };
+  fs.cpSync(from, out, { recursive: true, filter: (src) => ![MANIFEST_FILE, SIGNATURE_FILE].includes(path.relative(from, src)) });
+  return sign({ dir: out, keyFile, releaseId, fields });
 }
 
 /** Runs the runner's own intake on release `dir` against pinned-keys `file`, on a throwaway copy. Returns `{release, keyId, manifestSha256}`; throws ReleaseRefused. */
@@ -207,6 +231,7 @@ const USAGE = [
   '       plant-release.js pin --public KEYFILE_OR_PEM [--keys FILE]',
   '       plant-release.js revoke --key-id ID [--keys FILE]',
   '       plant-release.js sign --release DIR --key KEYFILE --release-id ID --fields FILE',
+  '       plant-release.js repin --from DIR --out DIR --key KEYFILE --release-id ID --kiro-version TEXT --kiro-sha256 HEX',
   '       plant-release.js verify --release DIR [--keys FILE]',
   '--keys FILE names a pinned-keys file other than the runner\'s own (for a dry run).', '',
 ].join('\n');
@@ -243,6 +268,13 @@ const COMMANDS = {
     out.write(`signed ${flags.release}\nkey id: ${done.keyId}\nmanifest SHA-256 (--plant-release-sha256): ${done.sha256}\n`);
     return 0;
   },
+  repin(args, out) {
+    const flags = parseFlags(args, ['from', 'out', 'key', 'release-id', 'kiro-version', 'kiro-sha256']);
+    requireFlags(flags, ['from', 'out', 'key', 'release-id', 'kiro-version', 'kiro-sha256']);
+    const done = repin({ from: flags.from, out: flags.out, keyFile: flags.key, releaseId: flags['release-id'], kiroVersion: flags['kiro-version'], kiroSha256: flags['kiro-sha256'] });
+    out.write(`repinned ${flags.from} to ${flags['kiro-version']} as ${flags.out}\nkey id: ${done.keyId}\nmanifest SHA-256 (--plant-release-sha256): ${done.sha256}\n`);
+    return 0;
+  },
   verify(args, out) {
     const flags = parseFlags(args, ['release', 'keys']);
     requireFlags(flags, ['release']);
@@ -270,4 +302,4 @@ function main(argv, out = process.stdout, err = process.stderr) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { main, keygen, pin, revoke, sign, verify, enclosingRepo, PINNED_KEYS_FILE, ToolError };
+module.exports = { main, keygen, pin, revoke, sign, repin, verify, enclosingRepo, PINNED_KEYS_FILE, ToolError };

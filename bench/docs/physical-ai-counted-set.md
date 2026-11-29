@@ -516,6 +516,13 @@ COUNTED_SET/tools/gate.sh --bench CHECKOUT --plant-python VENV/bin/python --set 
 `OWNER_FIELDS.json` holds the seeds (one per task, chosen by the owner), the Kiro CLI pin, the model and
 `heldBackSha256`. `COUNTED_SET/tools/make-fields.py` writes a draft with fresh random seeds for the owner to keep.
 
+**A new Kiro CLI build.** A release pins one exact Kiro CLI build, so a build that leaves the host needs a new
+release. `bash bench/ops/workspace/repin-plant-release.sh` cuts `plant-counted-r2` from the signed `plant-counted-r1`
+with only `versions.kiroCli` changed to the pinned 3.7.0 build (`bench/ops/lib.sh`, SHA-256 checked), signs it with the
+owner's key by path, verifies it and lays it out as `plant-wave.sh` reuses it (`PLANT_R=/var/tmp/plant-counted-r2`).
+`--dry-run` does the same with a throwaway key and removes it. `plant-wave.sh` without `PLANT_KBIN` now takes the pinned
+build, not the Kiro CLI on `PATH`. Whether engine v3 behaves the same on 3.7.0 is shown only by a first real trial.
+
 **Wave 0 and wave 1.** The same command; wave 1 drops the two `--isolate` flags and runs on the quiet host, where the
 runner's own checks make it counted or refuse it.
 

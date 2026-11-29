@@ -96,6 +96,7 @@ is the docs owner's page and points here.
 | `run-namespace-test.sh` | DEBT D-165: only the namespace case of `real-run.test.js` on the origin head. |
 | `run-nudge-fill.sh` | The nudge study's fill stage in one command: `--plan` (free), `--go` (the 3 budget-skipped cells, cap 60 counted credits), `--judge-plan` (free), `--judge` (those two tasks, cap USD 0.5, then the 8-task report). |
 | `run-physical-ai-wave0.sh` | Physical AI wave 0 in one command. |
+| `repin-plant-release.sh` | Cuts plant-counted-r2 from the signed plant-counted-r1 with only the Kiro CLI pin changed to 3.7.0, signs it with the owner's key. Free. |
 | `run-pilot-author.sh` | Keep-or-prune pilot step 1: writes the tasks. Paid. |
 | `run-pilot-freeze.sh` | Keep-or-prune pilot step 2: freezes the read draft. Free. |
 | `run-pilot-replace.sh` | Keep-or-prune pilot option B: replaces one task. Paid. |

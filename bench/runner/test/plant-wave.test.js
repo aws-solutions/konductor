@@ -185,3 +185,18 @@ test('wave 4 reads the freeze record held-back.sha256 in the counted set when PL
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /is not the one recorded at freeze/);
 });
+
+test('without PLANT_KBIN the release pins the one kiro-cli build, never the one on PATH, and stops when its SHA-256 differs', () => {
+  const cs = stubCs();
+  const kiro = path.join(cs, 'kiro-cli');
+  fs.writeFileSync(kiro, '#!/bin/sh\necho "kiro-cli 3.7.0"\n', { mode: 0o755 });
+  const sha = require('node:crypto').createHash('sha256').update(fs.readFileSync(kiro)).digest('hex');
+  const bad = run(['0', '--prepare-only'], { PLANT_CS: cs, PLANT_KBIN_DEFAULT: kiro, PLANT_KBIN_SHA: 'a'.repeat(64) });
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /STOP: the pinned kiro-cli .* is not the build with SHA-256 a{64}/);
+  const ok = run(['0', '--prepare-only'], { PLANT_CS: cs, PLANT_KBIN_DEFAULT: kiro, PLANT_KBIN_SHA: sha });
+  assert.doesNotMatch(ok.stderr, /pinned kiro-cli/);
+  const gone = run(['0', '--prepare-only'], { PLANT_CS: cs, PLANT_KBIN_DEFAULT: path.join(cs, 'none') });
+  assert.match(gone.stderr, /STOP: the pinned kiro-cli .* is missing/);
+  fs.rmSync(cs, { recursive: true, force: true });
+});

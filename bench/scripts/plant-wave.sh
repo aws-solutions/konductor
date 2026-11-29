@@ -20,7 +20,7 @@
 #   PLANT_CHECKOUT  a konductor checkout with bench/ (default: the repo this script sits in)
 #   PLANT_CS        the private counted-set folder holding release/ (required; no host path is assumed, D-182)
 #   PLANT_VENV      a python 3.12 with cedarpy (default: BENCH_ARM_PYTHON, then <checkout>/.venv, then python3.12 on PATH)
-#   PLANT_KBIN      the native kiro-cli binary, for the pin (default: from kiro-cli --version on PATH)
+#   PLANT_KBIN      the native kiro-cli binary, for the pin (default: the pinned 3.7.0 build in /var/tmp/k2x2/bin, SHA-256 checked)
 #   PLANT_KEY       the Ed25519 signing key (default: ~/.plant-release-key/private.pem)
 #   PLANT_R         the working dir for the cut release and the wave out dirs (default: /var/tmp/plant-counted-r1)
 #   PLANT_KEYS      a pinned-keys file for the `verify` step (default: the runner's own); the test sets a throwaway
@@ -127,6 +127,16 @@ if [ "$PLAN" = 1 ]; then
   exit 0
 fi
 
+# The kiro-cli the release pins. Without PLANT_KBIN it is the one pinned build (never the one on PATH, which the toolbox
+# updates), and a binary with another SHA-256 stops the script. PLANT_KBIN_DEFAULT and PLANT_KBIN_SHA are for tests.
+if [ -z "${PLANT_KBIN:-}" ]; then
+  NB=${PLANT_KBIN_DEFAULT:-/var/tmp/k2x2/bin/kiro-cli-3.7.0/kiro-cli}
+  [ -x "$NB" ] || stop "the pinned kiro-cli $NB is missing; set PLANT_KBIN to the native kiro-cli binary to pin another build"
+  want=${PLANT_KBIN_SHA:-0ce273779a370e22d5ea1809a373d320c64c00dba0409a0ed9e9def2ab587874}
+  case "$(sha256sum "$NB" | cut -d' ' -f1)" in "$want"*) ;; *) stop "the pinned kiro-cli $NB is not the build with SHA-256 $want" ;; esac
+else NB=$PLANT_KBIN; fi
+[ -x "$NB" ] || stop "PLANT_KBIN ($NB) is not an executable kiro-cli"
+
 if [ -z "${PLANT_VENV:-}" ]; then
   VENV=${BENCH_ARM_PYTHON:-}
   [ -n "$VENV" ] || { [ -x "$CHECKOUT/.venv/bin/python" ] && VENV=$CHECKOUT/.venv/bin/python; } || VENV=$(command -v python3.12 || true)
@@ -138,12 +148,6 @@ fi
 case "$VENV" in */shims/*) stop "PLANT_VENV is a version-manager shim ($VENV); use the real binary under .../installs/python/3.12.x/bin or a venv" ;; esac
 "$VENV" -c 'import sys; sys.exit(0 if sys.version_info[:2]==(3,12) else 1)' || stop "PLANT_VENV ($VENV) is not Python 3.12"
 "$VENV" -c 'import cedarpy' 2>/dev/null || stop "PLANT_VENV ($VENV) cannot import cedarpy: pip install cedarpy into that venv"
-
-if [ -z "${PLANT_KBIN:-}" ]; then
-  kv=$(kiro-cli --version 2>/dev/null | awk 'NR==1{print $2}' || true)
-  [ -n "$kv" ] && [ -x "$HOME/.toolbox/tools/kiro-cli/$kv/kiro-cli" ] && NB="$HOME/.toolbox/tools/kiro-cli/$kv/kiro-cli" || NB=$(command -v kiro-cli || true)
-else NB=$PLANT_KBIN; fi
-[ -n "${NB:-}" ] && [ -x "$NB" ] || stop "set PLANT_KBIN to the native kiro-cli binary (none found on PATH)"
 
 KEY=${PLANT_KEY:-$HOME/.plant-release-key/private.pem}
 R=${PLANT_R:-/var/tmp/plant-counted-r1}

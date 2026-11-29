@@ -165,3 +165,29 @@ test('revoke refuses a key that is not pinned', () => {
   const s = setup();
   assert.equal(run('revoke', '--key-id', 'f'.repeat(64), '--keys', s.keys).code, 2);
 });
+
+const repinArgs = (s, out) => ['repin', '--from', s.release, '--out', out, '--key', s.privateKey, '--release-id', 'plant-tool-test-2', '--kiro-version', 'kiro-cli 9.9.9', '--kiro-sha256', 'b'.repeat(64)];
+
+test('repin copies every file of a signed release, changes only the kiro-cli pin and the release id, and verifies', () => {
+  const s = signedRelease();
+  const out = path.join(tmpDir(), 'release2');
+  const r = run(...repinArgs(s, out));
+  assert.equal(r.code, 0, r.err);
+  assert.equal(run('verify', '--release', out, '--keys', s.keys).code, 0);
+  const was = JSON.parse(fs.readFileSync(path.join(s.release, 'manifest.json'), 'utf8'));
+  const now = JSON.parse(fs.readFileSync(path.join(out, 'manifest.json'), 'utf8'));
+  assert.equal(now.release, 'plant-tool-test-2');
+  assert.deepEqual(now.versions.kiroCli, { version: 'kiro-cli 9.9.9', sha256: 'b'.repeat(64), engine: 'v3' });
+  assert.deepEqual(now.seeds, was.seeds);
+  assert.deepEqual(now.files, was.files);
+  assert.match(r.out, /manifest SHA-256/);
+});
+
+test('repin refuses an out dir that exists, a missing base manifest and a malformed pin', () => {
+  const s = signedRelease();
+  assert.match(run(...repinArgs(s, tmpDir())).err, /already exists/);
+  const bare = setup();
+  assert.match(run(...repinArgs(bare, path.join(tmpDir(), 'o'))).err, /manifest\.json/);
+  const bad = repinArgs(s, path.join(tmpDir(), 'o2')).map((a) => (a === 'b'.repeat(64) ? 'xyz' : a));
+  assert.match(run(...bad).err, /64 hex/);
+});
