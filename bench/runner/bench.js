@@ -362,7 +362,7 @@ const USAGE = `Usage:
        exit 1 when a hook arm ran without its hook text; a cell that never started, budget skipped or with no stream and no session, is "not run", never a miss;
        an error whose last interrupted shell call is a kill and whose kiro-cli exited on SIGTERM is "agent self-kill")
   node bench/runner/bench.js cap keep-prune --skill NAME --run stub-ID [--out DIR] [--depth quick|deep|both] [--provider stub] [--subject-model ID] [--judges A,B,C] [--replicates N] [--rejudge] [--selection FILE] [--baselines DIR] [--repo-root DIR] [--json]
-  node bench/runner/bench.js cap keep-prune --skill NAME --provider kiro --run ID --cap N --ledger FILE --work DIR [--depth quick] [--subject-model ID] [--judges A,B,C] [--baselines DIR] [--signoffs FILE] [--selection FILE] [--out DIR] [--kiro-bin PATH] [--auth-db PATH] [--repo-root DIR] [--dry-run]
+  node bench/runner/bench.js cap keep-prune --skill NAME --provider kiro --run ID --cap N --ledger FILE --work DIR [--depth quick] [--subject-model ID] [--judges A,B,C] [--baselines DIR] [--signoffs FILE] [--selection FILE] [--out DIR] [--kiro-bin PATH] [--kiro-sha HEX] [--auth-db PATH] [--repo-root DIR] [--dry-run]
   node bench/runner/bench.js cap select --skill NAME (--run stub-ID [--reps N] [--stub-behaviour always|never|correct|fake] | --from-run DIR | --write-tasks DIR) [--requests FILE] [--baselines DIR] [--usage-runs DIR,DIR] [--out DIR] [--repo-root DIR] [--json]
   node bench/runner/bench.js cap baseline-sign --from DIR --skill NAME [--by NAME --yes] [--signoffs FILE] [--repo-root DIR]
   node bench/runner/bench.js cap baseline-freeze --from DIR --skill NAME [--to DIR] [--signoffs FILE] [--repo-root DIR]
@@ -372,7 +372,7 @@ const USAGE = `Usage:
        moves a signed draft into bench/cap/baselines and merges its MANIFEST.json, and refuses without that sign-off. Both free)
   node bench/runner/bench.js cap units [--kind agent|sop|context] [--coverage FILE] [--out FILE] [--repo-root DIR] [--json] [--list]
   node bench/runner/bench.js cap unit-stage --kind agent|sop|context --unit NAME --run stub-ID [--out DIR] [--provider stub] [--delegation FILE] [--repo-root DIR]
-  node bench/runner/bench.js cap unit-stage --kind agent|sop|context --unit NAME --provider kiro --run ID --cap N --ledger FILE --work DIR [--depth quick] [--model M] [--judges A,B,C] [--baselines DIR] [--controls-only] [--role-line] [--out DIR] [--kiro-bin PATH] [--auth-db PATH] [--repo-root DIR] [--dry-run]
+  node bench/runner/bench.js cap unit-stage --kind agent|sop|context --unit NAME --provider kiro --run ID --cap N --ledger FILE --work DIR [--depth quick] [--model M] [--judges A,B,C] [--baselines DIR] [--controls-only] [--role-line] [--out DIR] [--kiro-bin PATH] [--kiro-sha HEX] [--auth-db PATH] [--repo-root DIR] [--dry-run]
        (PAID: the same stage on the kiro provider, quick depth only, one-turn kiro-cli calls with no tools; the ledger is read before every call at the larger of
        15 and its real credits and a call is refused past --cap; the baseline (in --baselines, default bench/cap/unit-baselines) must be fresh and signed off
        (source.signedOffBy); a rerun of the same --run resumes and pays only calls not saved yet. --controls-only runs the two controls and not the
@@ -380,13 +380,13 @@ const USAGE = `Usage:
        agents."), so the gap measures the file and not the role; control prompts do not change. --dry-run prints the calls by section (cached and new), the worst case and what would stop the run, free)
   node bench/runner/bench.js cap unit-stage --render RECORD.json [--baselines DIR]
        (free: redraws the .md of a finished stage record with the review grades written after the run; the JSON and its readings do not change)
-  node bench/runner/bench.js cap unit-author --kind agent|sop|context --unit NAME --work DIR --ledger FILE --cap N [--briefs FILE] [--out FILE] [--replace ID] [--sign-off NAME] [--kiro-bin PATH] [--auth-db PATH] [--repo-root DIR] [--dry-run]
+  node bench/runner/bench.js cap unit-author --kind agent|sop|context --unit NAME --work DIR --ledger FILE --cap N [--briefs FILE] [--out FILE] [--replace ID] [--sign-off NAME] [--kiro-bin PATH] [--kiro-sha HEX] [--auth-db PATH] [--repo-root DIR] [--dry-run]
        (PAID: writes a unit's frozen baseline from its briefs: glm-5 writes, deepseek-3.2 reviews, one fix, then a still failing task is dropped and recorded;
        at most 8 calls, each spend-checked as above, resumable from --work. --dry-run prints the steps and the worst case, free. --replace ID: a dropped
        task's replacement, deepseek-3.2 writes and glm-5 reviews, two calls, into the draft. --sign-off NAME: free, freezes the draft into --out with source.signedOffBy)
   node bench/runner/bench.js cap skill-author --skill NAME --from-source FILE [--out DIR] [--repo-root DIR]
        (free: a hand-written skill baseline source becomes a draft folder in bench/cap/baseline-drafts, checked by the frozen verifier)
-  node bench/runner/bench.js cap skill-author --skill NAME [--from-source FILE --review-only] --work DIR --ledger FILE --cap N [--out DIR] [--kiro-bin PATH] [--auth-db PATH] [--repo-root DIR] [--dry-run]
+  node bench/runner/bench.js cap skill-author --skill NAME [--from-source FILE --review-only] --work DIR --ledger FILE --cap N [--out DIR] [--kiro-bin PATH] [--kiro-sha HEX] [--auth-db PATH] [--repo-root DIR] [--dry-run]
        (PAID: glm-5 writes the rules and two batches of 8 tasks, deepseek-3.2 reviews, one fix, then a still failing task is dropped and recorded; at most
        9 calls, spend-checked, resumable from --work. --review-only: deepseek-3.2 checks each batch of a hand-written source once and drops what fails, 2 calls)
   node bench/runner/bench.js cap unit-author --kind agent|sop|context --unit NAME --rewrite FILE --from BASELINE --out FILE --work DIR --ledger FILE --cap N [--kiro-bin PATH] [--auth-db PATH] [--repo-root DIR] [--dry-run]
