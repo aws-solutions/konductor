@@ -1,7 +1,7 @@
 {
   "id": "t5-qa-flaky-fix",
   "class": "hard",
-  "version": 2,
+  "version": 3,
   "phase": "testing",
   "role": "qa",
   "phases2": [
@@ -150,7 +150,8 @@
   "lockedAt": null,
   "handEdited": {
     "family": "claude",
-    "editor": "mate review-fix2 worker (2026-11-20)",
-    "log": "HAND-EDITS.md"
+    "editor": "mate debt cron (2026-11-29): hidden stability.test.js stops when it has no test/ beside it (D-313)",
+    "log": "HAND-EDITS.md",
+    "version": 3
   }
 }

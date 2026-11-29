@@ -11,6 +11,9 @@ const testFiles = fs.readdirSync(repoRoot)
   .filter(name => name.endsWith('.test.js'))
   .sort()
   .map(name => path.join('test', name));
+// Run in place (no test/ beside it), a bare `node --test` would find this file again and start itself without end
+// (D-313: 506 hung pairs held 14 GB for 33 hours), so it stops here.
+if (testFiles.length === 0) throw new Error(`no test/*.test.js beside ${__filename}; run it in a task workspace, not in place`);
 
 function runSuite(environment, extraArgs = []) {
   const env = { ...process.env, ...environment };

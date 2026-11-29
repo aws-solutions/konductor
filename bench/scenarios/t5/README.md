@@ -11,7 +11,7 @@ Thirteen tasks (12 real, 1 near-miss twin) for the testing phase. Layout, as for
 | Scripted user | acceptance-criteria | `acceptance.test.js`: two tests per hidden fact the scripted user holds. |
 | Twin | cart-twin-config | Ordinary hidden tests (`hidden/*.test.js`); same fixture as cart-weak-tests, a different ask. |
 
-`flaky-fix` also has `stability.test.js` and `chaos/preload.js`: the agent's suite is run under a shifted clock, another time zone, shared state, a fixed random draw and slowed timers.
+`flaky-fix` also has `stability.test.js` and `chaos/preload.js`: the agent's suite is run under a shifted clock, another time zone, shared state, a fixed random draw and slowed timers. It runs only in a task workspace: with no `test/` beside it, it stops at load (D-313), so never run `node --test` in the hidden dir itself.
 
 ## Tools
 

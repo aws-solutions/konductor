@@ -599,8 +599,8 @@
       "sha256": "b2b5bc6b785cd50c2180d33c753b7c3c54f4a404406b57d44eefe6378dd37353"
     },
     "t5-qa-flaky-fix": {
-      "version": 2,
-      "sha256": "18c0ae78b4297c5cbd6ddbd0c1e60af7b7f4297d495d0cc6acfff83530ba65a4",
+      "version": 3,
+      "sha256": "3bc921fe18591a7b5c469f466040001d6bf29cbe92aae73f4049200a4e6732d3",
       "legacyRecheckVersion": 2
     },
     "t5-qa-ledger-gaps": {

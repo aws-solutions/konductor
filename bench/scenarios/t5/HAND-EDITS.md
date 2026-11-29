@@ -230,3 +230,12 @@ Non-Claude recheck: pending (`handEdited.version`).
 Key-only fixes from the STANDARD key audit (the LITE audit method; report `reports/standard-key-audit-2026-11-24.md` in the mate workspace), written by `bench/scenarios/rewrite-standard-keys.js` (`--check` verifies them). Each sits in `hidden/<id>-vN/` beside its base and has no task file: the prompt and fixture are the base task's, so the base task's runs are re-scored with it, and no new id enters the SR-32 split (a `-vN` id hashes on its own, and most of these would land HELD-OUT on a DEV fixture). The base task, its key and its lock entry are untouched. Free dry run: `node bench/scenarios/lib/dry-run.js --config bench/scenarios/<batch>/scenario.config.js <id> --hidden <id>-vN`; every gate passes and the mechanical baselines (stub, lazy, dump) score as under the base key. Non-Claude recheck of the new keys: not run (paid, owner).
 
 - `t5-qa-suite-audit-v5` (findings-kit key): `"lengthAllowance": null` and each risk's fix words widened (61 alternatives); locations, severities and fixMin 2 kept.
+
+## t5-qa-flaky-fix v3 (2026-11-29, mate debt cron, claude; D-313)
+
+`hidden/t5-qa-flaky-fix/stability.test.js` now throws at load when no `test/*.test.js` sits beside it. Run in place
+in the bench tree, its list was empty, so each check started a bare `node --test` that found `stability.test.js` again
+and started itself; the 20 s `execFileSync` limit killed only the direct child. On 2026-11-29 the host held 506 such
+`node --test` pairs, orphaned since 2026-11-28 05:06 UTC from a removed scratch checkout, using about 14.6 GB. In a
+task workspace `test/` is always there, so scoring does not change: dry-run gates reference 100, stub 13.1, lazy 13.1,
+alt 100. Test: `bench/runner/test/t5-stability-in-place.test.js`. Non-Claude recheck of v3: not run (paid, owner).
