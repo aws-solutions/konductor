@@ -194,7 +194,7 @@ test('cost comes from the usage line, else the last reserve when the run was cut
 });
 
 test('the Bedrock keys a run was given are scrubbed from its output', () => {
-  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'st-scrub-'));
+  const dir = require('./scratch.js').mkScratch('st-scrub-');
   try {
     fs.writeFileSync(path.join(dir, 'stream.jsonl'), `{"type":"error","message":"bad key ${KEYS.AWS_SECRET_ACCESS_KEY}"}\n`);
     strands.finalize(dir, BEDROCK_CTX());

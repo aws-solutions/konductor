@@ -4,7 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
+const { mkScratch } = require('./scratch.js');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { readTrial } = require('../../report/plant-trace/load.js');
@@ -209,7 +209,7 @@ test('a Strands trace shows the run total only, not a per-step guess', () => {
 });
 
 test('plant-trace writes the page, and refuses a dir that is not a plant trial', (t) => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plant-trace-'));
+  const tmp = mkScratch('plant-trace-');
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
   const out = path.join(tmp, 'trace.html');
   const run = (...args) => spawnSync(process.execPath, [BENCH, 'plant-trace', ...args], { encoding: 'utf8' });

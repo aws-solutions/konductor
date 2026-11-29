@@ -46,8 +46,7 @@ test('run-prompt-fix-arms.sh: the stub cases pass (plan runs nothing, smoke gate
 
 test('debt-paid/run.sh and its job wrappers: every stub case passes (plans, spend guard, cap, busy refusal, families)', { timeout: 300000 }, (t) => {
   const fs = require('node:fs');
-  const os = require('node:os');
-  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'debt-paid-ws-'));
+  const ws = require('./scratch.js').mkScratch('debt-paid-ws-');
   t.after(() => fs.rmSync(ws, { recursive: true, force: true }));
   const env = { ...process.env, KONDUCTOR_WS: ws };
   for (const k of ['ROOT', 'JOBS', 'PIN_REPO', 'PAID_PAT', 'JOB_LOCK', 'HEAVY_LOCK', 'KIRO']) delete env[k];

@@ -44,7 +44,7 @@ test('resolveClaude takes a bench plant control as a control binary, and still r
   const c = cc.resolveClaude({ binOverride: bin('do-nothing') });
   assert.equal(c.control, true);
   assert.equal(c.version, 'plant-control');
-  const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'cc-ctl-'));
+  const root = require('./scratch.js').mkScratch('cc-ctl-');
   try {
     const copy = path.join(root, 'do-nothing-claude');
     fs.copyFileSync(path.join(CONTROLS, 'do-nothing-kiro'), copy);
