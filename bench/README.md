@@ -191,7 +191,7 @@ where it fits. The steps in short are in [the scenarios quick start](docs/how-to
 | A short walkthrough per question | quick starts: [my agent](docs/how-to/benchmark-an-agent.md) · [scenarios](docs/how-to/generate-scenarios.md) · [Strands](docs/how-to/strands-agent.md) · [AgentCore](docs/how-to/agentcore-agent.md) · [physical AI](docs/how-to/physical-ai-agent.md) |
 | Add an agent type as a plugin, and check it free | [Write a plugin](docs/write-a-plugin.md) |
 | Keep or prune agent files, SOPs and context | [Keep or prune, stages 2 to 4](docs/keep-prune-stages.md) |
-| The plant report, the counted test set, Claude Code on the plant | [reading the plant report](docs/physical-ai-report.md) · [the counted test set](docs/physical-ai-counted-set.md) · [Claude Code on the plant](docs/physical-ai-claude-code.md) |
+| The plant report, the counted test set, Claude Code on the plant | [reading the plant report](docs/physical-ai-report.md) · [the counted test set](docs/physical-ai-counted-set.md) · [Claude Code on the plant](docs/physical-ai-claude-code.md) · [opencode on the plant](docs/physical-ai-opencode.md) |
 | How Konductor is benchmarked, and the run levels | [how Konductor is benchmarked](docs/konductor-bench.md) · [run levels](docs/run-levels.md) |
 | Run it yourself, then a whole study | [repeat it yourself](docs/repeat-it-yourself.md) · [the 2x2 kit](docs/repeat.md) · [run kits](kit/README.md) · [unattended runs](docs/runbook.md) |
 | Every command and flag, the task format | [reference](docs/reference.md) · [tasks](docs/tasks.md) · [cap playbook](docs/cap-playbook.md) · [quality pack](docs/quality-pack.md) |

@@ -76,6 +76,34 @@ function plantCallsInClaudeStream(events) {
   return calls;
 }
 
+// opencode names an MCP tool `<server>_<tool>` (mcp/catalog.ts toolName in 1.19.5). Its experimental Code Mode tool
+// `execute` runs a script that can call MCP tools the stream never names one by one.
+const OPENCODE_PLANT_PREFIX = `${SERVER_NAME}_`;
+const OPENCODE_CODE_MODE_TOOL = 'execute';
+
+/**
+ * Plant tool calls in a parsed opencode stream (`opencode-json`, `opencode run --format json`): `{toolCallId, tool,
+ * argsSha256, engine}` in stream order. opencode writes one `tool_use` event when a call ends, completed or errored, with
+ * the call as `part` ({tool, callID, state: {input}}); a call id seen before is the same call. A `plant_<tool>` name is a
+ * plant call keyed by its input as canonical args, like a Kiro call (kind A: the shim and the gateway log are the trust
+ * boundary). A `plant_` name with nothing after it, and any Code Mode `execute` call (the harness turns Code Mode off),
+ * keep `tool: null`: they never pair, so the run stays a mismatch.
+ */
+function plantCallsInOpencodeStream(events) {
+  const calls = [];
+  const seen = new Set();
+  for (const ev of events) {
+    const p = ev?.type === 'tool_use' ? ev.part : null;
+    if (typeof p?.tool !== 'string') continue;
+    const plant = p.tool.startsWith(OPENCODE_PLANT_PREFIX);
+    if (!plant && p.tool !== OPENCODE_CODE_MODE_TOOL) continue;
+    if (p.callID) { if (seen.has(p.callID)) continue; seen.add(p.callID); }
+    const tool = plant ? p.tool.slice(OPENCODE_PLANT_PREFIX.length) || null : null;
+    calls.push({ toolCallId: p.callID ?? null, tool, argsSha256: argsSha256(streamArgs(p.state?.input ?? {})), engine: 'opencode-json' });
+  }
+  return calls;
+}
+
 const PLANT_TOOLS = new Set(ALL_TOOLS);
 const groupBy = (items, key) => {
   const map = new Map();
@@ -147,6 +175,7 @@ function streamCallsOf(format, events, opts = {}) {
 const READERS = Object.freeze({
   'kiro-acp': (events) => ({ calls: plantCallsInStream(events), adapter: null }),
   'claude-stream-json': (events) => ({ calls: plantCallsInClaudeStream(events), adapter: null }),
+  'opencode-json': (events) => ({ calls: plantCallsInOpencodeStream(events), adapter: null }),
   'strands-jsonl': plantCallsInStrandsTrace,
 });
 
@@ -174,4 +203,4 @@ function matchCalls(streamCalls, gatewayCalls) {
   return { pairs, streamOnly: [...waiting.values()].flat(), gatewayOnly };
 }
 
-module.exports = { plantCallsInStream, plantCallsInClaudeStream, plantCallsInStrandsTrace, streamCallsOf, hasPlantReader, plantCallsInGatewayLog, matchCalls };
+module.exports = { plantCallsInStream, plantCallsInClaudeStream, plantCallsInOpencodeStream, plantCallsInStrandsTrace, streamCallsOf, hasPlantReader, plantCallsInGatewayLog, matchCalls };

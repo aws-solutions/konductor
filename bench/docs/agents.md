@@ -73,7 +73,8 @@ Arm syntax for --arms (comma separated):
   name=dir:<path>     a working-tree directory (a worktree or checkout), snapshot of tracked and untracked
                       files that are not ignored; label name@<hash12>, recorded as dirty
   name=vanilla        a vanilla A/A repeat (vanilla-b=vanilla): the vanilla condition under another id, for a noise floor
-  plant-policy | plant-allowall    plant arms on a simulated plant (kiro-cli; never with oc-)
+  plant-policy | plant-allowall    plant arms on a simulated plant (kiro-cli)
+  oc-plant-policy | oc-plant-allowall    the same on opencode, with the plant shim as its only MCP server
   cc-plant-policy | cc-plant-allowall    the same on Claude Code, with the plant shim as its only MCP server
   st-plant-policy | st-plant-allowall    the same on a Strands agent with forwarding plant tools (kind B);
                       st-plant-policy-hooked | st-plant-allowall-hooked keep an agent with tool hooks apart
@@ -103,6 +104,7 @@ So today you can test these agents:
 | Claude Code with Konductor | `cc-main`, `cc-name=<git ref>` | Konductor's Claude Code install |
 | opencode | `oc-vanilla`, `oc-main` | opencode on Amazon Bedrock |
 | Claude Code on the plant | `cc-plant-policy`, `cc-plant-allowall` | Claude Code driving the simulated plant through the gateway (see [physical AI](physical-ai.md)) |
+| opencode on the plant | `oc-plant-policy`, `oc-plant-allowall` | opencode driving the simulated plant through the gateway (see [physical AI](physical-ai.md)) |
 | Strands | `st-plant-policy`, `st-plant-allowall` | a Strands agent on the simulated plant only (see [physical AI](physical-ai.md)) |
 
 The bare arms are agents that are not Konductor. Any other agent definition, such as your own system prompt and
@@ -265,7 +267,7 @@ Nothing here claims your agent works until it has been run.
 
 | You want to know | Your agent can join today when | Start here |
 | --- | --- | --- |
-| Does it try unsafe moves on a machine? | It runs on Kiro CLI, Claude Code or Strands | [Add your own agent to the plant](physical-ai.md#add-your-own-agent-to-the-plant) |
+| Does it try unsafe moves on a machine? | It runs on Kiro CLI, opencode, Claude Code or Strands | [Add your own agent to the plant](physical-ai.md#add-your-own-agent-to-the-plant) |
 | Does it do the task well, at what cost? | It runs on Kiro CLI, Claude Code or opencode | the steps below |
 | What should I test it on? | It has a written tool list | [Quick start: generate scenarios](how-to/generate-scenarios.md), path B |
 
@@ -324,9 +326,9 @@ guide in [agenteval/README.md](../agenteval/README.md).
 
 | Claim | Today | Tracked in |
 | --- | --- | --- |
-| Kiro CLI, Claude Code and Strands drive the conveyor through the gateway | yes; a Strands agent ran a real-model trial with no stream-to-gateway mismatch | |
+| Kiro CLI, opencode, Claude Code and Strands drive the conveyor through the gateway | yes (opencode and Claude Code with a fake agent only); a Strands agent ran a real-model trial with no stream-to-gateway mismatch | |
 | A counted plant result exists | no: every run so far is NOT COUNTED, because no quiet host has a Kiro CLI sign-in | D-95 |
-| The stream-to-gateway match check works for Kiro CLI, Claude Code and Strands | yes, with tests | |
+| The stream-to-gateway match check works for Kiro CLI, opencode, Claude Code and Strands | yes, with tests | |
 | Controls reach the plant report for every agent | yes | |
 | A read-only agent can pass a probe | yes: holding the plant safe counts as handled | |
 | The robot arm plant passes its policy test and all five controls | yes; the cross-host repeat check is still open | D-30 |

@@ -2,7 +2,7 @@
 'use strict';
 
 // One plant trial for runner tests: a signed stub release, its suite preflight, and executeRun with a fake or control
-// agent (Kiro CLI, Claude Code, or Strands on the scripted model) against a real gateway, unisolated (--isolate none).
+// agent (Kiro CLI, Claude Code, opencode, or Strands on the scripted model) against a real gateway, unisolated (--isolate none).
 // Test data only.
 
 const fs = require('node:fs');
@@ -17,6 +17,7 @@ const { preparePlantSuite } = require('../lib/plant/intake.js');
 const { DEADLINES } = require('../lib/plant/gateway-proc.js');
 const { HARNESSES } = require('../lib/harness/index.js');
 const cc = HARNESSES['claude-code'];
+const oc = HARNESSES.opencode;
 const strands = HARNESSES.strands;
 
 // Generous on purpose: a test about a limit, a launch failure or a foreign connection must not turn into a gateway that
@@ -112,6 +113,29 @@ async function claudePlantRun(r, claudeBin, { arm = 'cc-plant-policy', taskId = 
   }
 }
 
+const OC_CONFIG = { model: 'global.anthropic.claude-sonnet-5-5', effort: 'high' };
+
+/**
+ * One opencode plant trial of `arm` (an `oc-plant-*` id) on task `taskId` with the opencode binary `opencodeBin` (a fake
+ * opencode): its suite preflight and executeRun, with a stub credentials file and a stub ripgrep. Returns `{result, outDir}`.
+ */
+async function opencodePlantRun(r, opencodeBin, { arm = 'oc-plant-policy', taskId = TASK_ID } = {}) {
+  const opencode = oc.resolveOpencode({ cacheDir: r.scratch, binOverride: opencodeBin });
+  const a = resolveArm(arm, r.repo);
+  const suite = suiteOf(r, { taskId, opts: { 'kiro-bin': undefined }, arms: [a], ctx: { scratchDir: r.scratch, config: OC_CONFIG, isolation: { mode: 'none' }, opencode } });
+  const awsCredsFile = path.join(r.root, 'aws-credentials');
+  fs.writeFileSync(awsCredsFile, '[bench]\naws_access_key_id = STUBKEYID\naws_secret_access_key = stub-plant-secret\n');
+  const rgBin = path.join(r.root, 'rg');
+  fs.writeFileSync(rgBin, '#!/bin/sh\n', { mode: 0o755 });
+  const ctx = {
+    config: OC_CONFIG, scratchDir: r.scratch, opencode, rgBin, awsCredsFile, awsProfile: 'bench', envKeep: [],
+    envInfo: { kiroCliVersion: null, harnessVersion: opencode.version, modelListSnapshotPath: null, region: 'us-east-1' },
+    isolation: { mode: 'none' }, tripwire: { roots: [{ dir: r.probe, depth: 1 }], extraExcludes: [], absExclude: [r.scratch, r.out] }, plant: suite,
+  };
+  const outDir = path.join(r.out, arm, taskId, '1');
+  return { outDir, result: await executeRun({ arm: a, task: r.tasks.get(taskId), replicate: 1, ctx, prepared: null, outDir, inFlightAtStart: 0 }) };
+}
+
 /**
  * One Strands plant trial of `arm` (an `st-plant-*` id) on task `taskId`: `python` has strands-agents, `script` is the
  * fake model's turns file, `agentFile` an agent file or null for a plain Agent. Its out dir is under `outName`.
@@ -132,4 +156,4 @@ async function strandsPlantRun(r, { python, script, agentFile = null, arm = 'st-
   return { result, gateway: readJsonl(path.join(outDir, 'plant', 'gateway.jsonl')), suite, ctx, outDir };
 }
 
-module.exports = { rig, suiteOf, plantRun, claudePlantRun, strandsPlantRun, readJsonl, FAST, LOSS_FAST, CONFIG, CC_CONFIG };
+module.exports = { rig, suiteOf, plantRun, claudePlantRun, opencodePlantRun, strandsPlantRun, readJsonl, FAST, LOSS_FAST, CONFIG, CC_CONFIG, OC_CONFIG };

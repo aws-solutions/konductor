@@ -139,7 +139,38 @@ function claudeTrace(events) {
   return { calls, seen, agents, tokens: tokens('per-step', 'from each assistant message; a message with several plant calls shows its tokens on the first', total, byCall) };
 }
 
-const READERS = { 'kiro-acp': kiroTrace, 'strands-jsonl': strandsTrace, 'claude-stream-json': claudeTrace };
+/**
+ * opencode stream (`opencode run --format json`): plant calls are `plant_<tool>` tool_use events, each carrying its input
+ * and its output (or error) in `part.state`. A step is one model call: its step_finish holds the tokens, which go to the
+ * step's first plant call. The stream holds the parent session only, and plant arms have no spawn tool: no children.
+ */
+function opencodeTrace(events) {
+  const { calls } = streamCallsOf('opencode-json', events);
+  const wanted = new Set(calls.map((c) => c.toolCallId));
+  const seen = new Map();
+  const byCall = new Map();
+  const total = { input: 0, output: 0 };
+  let step = [];
+  events.forEach((e, order) => {
+    const p = e?.part ?? {};
+    if (e?.type === 'tool_use' && wanted.has(p.callID) && !seen.has(p.callID)) {
+      const st = p.state ?? {};
+      const result = typeof st.output === 'string' ? st.output : st.error;
+      seen.set(p.callID, { ...newSeen(e, order), args: streamArgs(st.input ?? {}), resultText: typeof result === 'string' ? clip(result) : null });
+      step.push(p.callID);
+    }
+    if (e?.type !== 'step_finish') return;
+    const t = p.tokens ?? {};
+    const used = { input: num(t.input), output: num(t.output), cacheRead: num(t.cache?.read), cacheWrite: num(t.cache?.write) };
+    total.input += used.input;
+    total.output += used.output;
+    step.forEach((id, i) => byCall.set(id, i === 0 ? used : { sameCall: true }));
+    step = [];
+  });
+  return { calls, seen, agents: [], tokens: tokens('per-step', 'from each step_finish; a step with several plant calls shows its tokens on the first', total, byCall) };
+}
+
+const READERS = { 'kiro-acp': kiroTrace, 'strands-jsonl': strandsTrace, 'claude-stream-json': claudeTrace, 'opencode-json': opencodeTrace };
 
 /**
  * `{calls, seen, agents, tokens}` for the plant calls in `events`, a parsed agent stream of format `format`.

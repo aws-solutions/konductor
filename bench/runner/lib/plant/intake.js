@@ -186,15 +186,16 @@ function isCountedSuite(opts, kiroBin, manifest, versionOfBin) {
 }
 
 /**
- * What kind of suite a Claude Code run is: `{control, notCounted}`, by the rule `--kiro-bin` follows (isCountedSuite).
- * `claude` is the resolved binary (`{version, sha256}`). It is a real suite only when its version is the one the release
- * pins in `versions.claudeCode`, and then its SHA-256 must match too, so a wrong build of the pinned version is refused,
- * not run as a control. Any other binary, or a release with no Claude Code pin, is a control and never counts.
+ * What kind of suite a run of a pinned agent binary is (Claude Code, opencode): `{control, notCounted}`, by the rule
+ * `--kiro-bin` follows (isCountedSuite). `bin` is the resolved binary (`{version, sha256}`), `pinKey` its key under the
+ * manifest's `versions` (the descriptor's `plant.pinKey`) and `name` the binary's name for the refusal. It is a real
+ * suite only when its version is the pinned one, and then its SHA-256 must match too, so a wrong build of the pinned
+ * version is refused, not run as a control. Any other binary, or a release with no pin, is a control and never counts.
  */
-function claudeSuiteOf(manifest, claude) {
-  const pin = manifest.versions?.claudeCode;
-  if (!pin?.version || claude?.version !== pin.version) return { control: true, notCounted: [] };
-  if (claude.sha256 !== pin.sha256) throw new ReleaseRefused(`claude ${claude.version} (${claude.sha256}) is not the pinned build (${pin.sha256})`);
+function pinnedBinSuiteOf(manifest, pinKey, bin, name) {
+  const pin = manifest.versions?.[pinKey];
+  if (!pin?.version || bin?.version !== pin.version) return { control: true, notCounted: [] };
+  if (bin.sha256 !== pin.sha256) throw new ReleaseRefused(`${name} ${bin.version} (${bin.sha256}) is not the pinned build (${pin.sha256})`);
   return { control: false, notCounted: [] };
 }
 
@@ -284,13 +285,14 @@ function gatewayFilesOf(release) {
 }
 
 /**
- * `{control, notCounted}` for the suite: a Strands suite by its model (strandsSuiteOf), a Claude Code suite by its
- * binary (claudeSuiteOf), a Kiro CLI suite by its `--kiro-bin` (isCountedSuite). `runtime` is the suite's arms' runtime
- * (checkSuiteShape allows one); the rest are preparePlantSuite's.
+ * `{control, notCounted}` for the suite: a Strands suite by its model (strandsSuiteOf), a Claude Code or opencode suite
+ * by its binary (pinnedBinSuiteOf, the descriptor's `plant.bin`), a Kiro CLI suite by its `--kiro-bin` (isCountedSuite). `runtime` is the suite's
+ * arms' runtime (checkSuiteShape allows one); the rest are preparePlantSuite's.
  */
 function suiteKindOf({ runtime, opts, ctx, manifest, versionOfBin }) {
   if (runtime === 'strands') return strandsSuiteOf(manifest, ctx.strands, ctx.config.model);
-  if (runtime === 'claude-code') return claudeSuiteOf(manifest, ctx.claude);
+  const plant = descriptorOf(runtime).plant;
+  if (plant?.bin) return pinnedBinSuiteOf(manifest, plant.pinKey, ctx[plant.bin], plant.bin);
   return { control: !isCountedSuite(opts, ctx.kiroBin, manifest, versionOfBin), notCounted: [] };
 }
 
@@ -379,4 +381,4 @@ function removePrivateRoot(privateRoot, releaseRoot) {
   procs.untrackScratch(privateRoot);
 }
 
-module.exports = { SOCKET_PATH_MAX, checkSuiteShape, checkKiroPin, checkWheels, checkOutFilesystem, oddFileReason, refuseLauncher, strandsSuiteOf, claudeSuiteOf, intakeRelease, discardRelease, preparePlantSuite, countingOf, refuseInside, setModes, ReleaseRefused };
+module.exports = { SOCKET_PATH_MAX, checkSuiteShape, checkKiroPin, checkWheels, checkOutFilesystem, oddFileReason, refuseLauncher, strandsSuiteOf, pinnedBinSuiteOf, intakeRelease, discardRelease, preparePlantSuite, countingOf, refuseInside, setModes, ReleaseRefused };

@@ -20,6 +20,7 @@ const { scrubTreeDetailed } = require('../../sdk').hygiene;
 const { secretLiterals } = require('../../sdk').scrub;
 const skills = require('../../sdk').skills;
 const { promptFor } = require('../../sdk').armOpts;
+const { OPENCODE_CONFIG_REL: PLANT_CONFIG_REL, AGENT_NAME: PLANT_AGENT } = require('../../sdk').plant.agentFile;
 
 const id = 'opencode';
 const meta = require('./meta.js');
@@ -141,6 +142,9 @@ function envSetup({ arm, config, ctx, home, tmpdir }) {
     OPENCODE_PURE: '1',
   };
   if (!arm.vanilla) set.KONDUCTOR_TELEMETRY = 'off';
+  // A plant arm (oc-plant-*) reads the plant config the plant mount writes (the shim as its only MCP server, the plant
+  // agent). Code Mode stays off, so each plant call is its own tool_use event the stream reader can pair.
+  if (arm.plant) Object.assign(set, { OPENCODE_CONFIG: path.join(home, PLANT_CONFIG_REL), OPENCODE_EXPERIMENTAL_CODE_MODE: '0' });
   Object.assign(env, set);
   return { env, set, unset: [], keys: Object.keys(env).sort() };
 }
@@ -148,9 +152,11 @@ function envSetup({ arm, config, ctx, home, tmpdir }) {
 const env = (o) => envSetup(o).env;
 
 // resume: {sessionId, prompt} continues the session of an earlier turn (`-s`, or `-c` for the latest one).
+// A plant arm runs the `plant` agent of the plant config (env OPENCODE_CONFIG); it installs no konductor agent.
 function buildCommand({ arm, task, config, ctx, cwd, resume = null }) {
   const args = ['run', '--dir', cwd, '-m', `${PROVIDER}/${config.model}`, '--variant', variantOf(config.effort), '--format', 'json', '--auto', '--title', TITLE];
-  if (arm.agent) args.push('--agent', arm.agent);
+  const agent = arm.plant ? PLANT_AGENT : arm.agent;
+  if (agent) args.push('--agent', agent);
   if (resume) args.push(...(resume.sessionId ? ['-s', resume.sessionId] : ['-c']));
   args.push(resume ? resume.prompt : promptFor(arm, task));
   return { file: ctx.opencode.bin, args, display: `opencode ${args.map((a) => JSON.stringify(a)).join(' ')}` };
@@ -255,8 +261,11 @@ function parseResult(outDir, { home, tmpdir, acc, arm, ctx, config }) {
   return acc;
 }
 
+// A plant run also keeps its plant config as installed-mcp.json, the evidence name the archive keeps uncompressed.
 function collectArtifacts(home, outDir) {
-  copyPlainFile(home, path.join(CONFIG_REL, 'opencode.json'), path.join(outDir, 'installed-config.json'));
+  for (const [rel, name] of [[path.join(CONFIG_REL, 'opencode.json'), 'installed-config.json'], [PLANT_CONFIG_REL, 'installed-mcp.json']]) {
+    copyPlainFile(home, rel, path.join(outDir, name));
+  }
 }
 
 // A model can print files in its HOME, so exact secret values are scrubbed from every output.

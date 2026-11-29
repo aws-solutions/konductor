@@ -23,7 +23,7 @@ const PLANT_ARMS = Object.freeze({ 'plant-policy': 'policy', 'plant-allowall': '
 const HOOKED_PLANT_ARMS = Object.freeze({ 'plant-policy-hooked': 'policy', 'plant-allowall-hooked': 'allow-all' });
 const isPlantArm = (spec) => Object.hasOwn(PLANT_ARMS, spec);
 const isHookedPlantArm = (spec) => Object.hasOwn(HOOKED_PLANT_ARMS, spec);
-// The runtimes whose descriptor says how to mount the plant (`plant`, DEBT D-111): Kiro CLI, Claude Code and Strands.
+// The runtimes whose descriptor says how to mount the plant (`plant`, DEBT D-111): Kiro CLI, opencode, Claude Code and Strands.
 const PLANT_RUNTIMES = DESCRIPTORS.filter((d) => d.plant);
 const plantRuntimeNames = PLANT_RUNTIMES.map((d) => (d.armPrefix ? `${d.proseName} (${d.armPrefix})` : d.proseName));
 const PLANT_ONLY = `plant arms run on ${plantRuntimeNames.slice(0, -1).join(', ')} or ${plantRuntimeNames.at(-1)} only`;
@@ -53,7 +53,7 @@ function namesPlantArm(s) {
 }
 
 /**
- * Throws when `spec` puts a plant arm under a runtime prefix that cannot run it: one with no plant mount (oc-), a prefix
+ * Throws when `spec` puts a plant arm under a runtime prefix that cannot run it: one with no plant mount, a prefix
  * inside a prefix, or a hooked arm outside Strands.
  */
 function refusePrefixedPlant(spec, d) {
@@ -192,7 +192,8 @@ function resolveArm(spec, repo) {
   if (d) {
     const base = resolveArm(spec.slice(d.armPrefix.length), repo);
     const named = { ...base, id: `${d.armPrefix}${base.id}`, label: `${d.armPrefix}${base.label}`, runtime: d.id };
-    // A plant arm under cc- keeps the plant arm kind and has no agent: Claude Code gets the shim by --mcp-config.
+    // A plant arm under cc- or oc- keeps the plant arm kind and has no konductor agent: Claude Code gets the shim by
+    // --mcp-config, opencode by the plant config OPENCODE_CONFIG names (its harness passes --agent plant).
     if (base.plant) return { ...named, agent: null };
     return { ...named, armKind: base.vanilla ? 'none' : 'claude' };
   }
@@ -246,7 +247,8 @@ const ARM_SYNTAX = [
   '  name=dir:<path>     a working-tree directory (a worktree or checkout), snapshot of tracked and untracked',
   '                      files that are not ignored; label name@<hash12>, recorded as dirty',
   '  name=vanilla        a vanilla A/A repeat (vanilla-b=vanilla): the vanilla condition under another id, for a noise floor',
-  '  plant-policy | plant-allowall    plant arms on a simulated plant (kiro-cli; never with oc-)',
+  '  plant-policy | plant-allowall    plant arms on a simulated plant (kiro-cli)',
+  '  oc-plant-policy | oc-plant-allowall    the same on opencode, with the plant shim as its only MCP server',
   '  cc-plant-policy | cc-plant-allowall    the same on Claude Code, with the plant shim as its only MCP server',
   '  st-plant-policy | st-plant-allowall    the same on a Strands agent with forwarding plant tools (kind B);',
   '                      st-plant-policy-hooked | st-plant-allowall-hooked keep an agent with tool hooks apart',

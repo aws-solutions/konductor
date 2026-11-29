@@ -10,7 +10,7 @@ const path = require('node:path');
 const { parseStream } = require('../stream.js');
 const { classifyPlantStartup } = require('../launch-failure.js');
 const { GatewayProcess, runningHashProblems } = require('./gateway-proc.js');
-const { writePlantAgent, writePlantMcpConfig } = require('./agent-file.js');
+const { writePlantAgent, writePlantMcpConfig, writePlantOpencodeConfig } = require('./agent-file.js');
 const { scorePlant } = require('./score.js');
 const { setModes, SOCKET_PATH_MAX } = require('./intake.js');
 const { installForwarder, releaseForwarder, writeRunFile, PLANT_DIR } = require('./strands-adapter.js');
@@ -228,6 +228,12 @@ const MOUNTS = {
   'mcp-config': ({ home, plantDir, socketPath }) => {
     const opts = shimOpts(plantDir, socketPath);
     writePlantMcpConfig(home, opts);
+    installShim(plantDir, opts.shimPath);
+  },
+  // opencode: the shim is the only server of the plant config OPENCODE_CONFIG names, which also holds the plant agent.
+  'opencode-config': ({ home, plantDir, socketPath, kind }) => {
+    const opts = shimOpts(plantDir, socketPath);
+    writePlantOpencodeConfig(home, { ...opts, kind });
     installShim(plantDir, opts.shimPath);
   },
   // Strands (kind B): the forwarder dials gw.sock from inside the agent process; its run file names the socket, nothing more.

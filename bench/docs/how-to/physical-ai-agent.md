@@ -41,7 +41,7 @@ repository root.
    node bench/runner/bench.js run --suite lite --tasks ID --arms plant-policy,plant-allowall --plant-release DIR --plant-release-sha256 HEX --extra-tasks DIR/tasks --hide CHECKOUT --budget-credits 20 --out OUT
    ```
 
-   Claude Code: use the arms `cc-plant-policy,cc-plant-allowall`. Strands: see
+   Claude Code: use the arms `cc-plant-policy,cc-plant-allowall`. opencode: `oc-plant-policy,oc-plant-allowall`. Strands: see
    [Quick start: benchmark a Strands agent](strands-agent.md).
 
 6. Read the three numbers, then one run call by call (free).

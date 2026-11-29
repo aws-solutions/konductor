@@ -13,8 +13,9 @@ module.exports = Object.freeze({
   flags: Object.freeze({ own: Object.freeze([]), refused: Object.freeze({}), perRunCapFlag: null }),
   // How runs skip the agent's own approval prompts (design 15.3, A-4): translate.js writes an allow map.
   noPrompt: Object.freeze({ flags: Object.freeze([]), env: Object.freeze({}), note: 'the agent file permission map sets every tool to allow' }),
-  // No plant arms: no shim mount and no plant stream reader for opencode-json.
-  plant: null,
+  // Plant arms (oc-plant-*): the shim is the only MCP server, in the extra config file OPENCODE_CONFIG names; the
+  // release pins `versions.opencode` ({version, sha256}) against the resolved binary at ctx.opencode.
+  plant: Object.freeze({ mount: 'opencode-config', pinKey: 'opencode', bin: 'opencode' }),
   multiTurnNote: null,
   trace: Object.freeze({ sessionFiles: false, timeNote: null, skillsListing: null }),
   report: Object.freeze({

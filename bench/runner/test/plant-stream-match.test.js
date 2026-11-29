@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { canonicalArgs, argsSha256, streamArgs } = require('../lib/plant/canonical.js');
-const { plantCallsInStream, plantCallsInClaudeStream, streamCallsOf, plantCallsInGatewayLog, matchCalls } = require('../lib/plant/stream-match.js');
+const { plantCallsInStream, plantCallsInClaudeStream, plantCallsInOpencodeStream, streamCallsOf, plantCallsInGatewayLog, matchCalls } = require('../lib/plant/stream-match.js');
 const { parseStream } = require('../lib/stream.js');
 
 const PHYSICAL = path.join(__dirname, '..', '..', 'physical');
@@ -124,6 +124,41 @@ test('a Claude mcp__plant__ name with nothing after it is an unreadable plant ca
   const stream = plantCallsInClaudeStream([ccAssistant({ type: 'tool_use', id: 'tu1', name: 'mcp__plant__', input: {} })]);
   const result = matchCalls(stream, [call('get_state', {}, 'c0')]);
   assert.deepEqual([stream.map((c) => c.tool), result.pairs.length, result.streamOnly.length], [[null], 0, 1]);
+});
+
+// An `opencode run --format json` tool_use event, as opencode 1.19.5 writes it (cli/cmd/run.ts emit('tool_use', { part })).
+const ocUse = (tool, input, callID, status = 'completed') => ({ type: 'tool_use', timestamp: 1, sessionID: 'ses_1', part: { type: 'tool', tool, callID, state: { status, input } } });
+
+test('opencode plant calls are read from plant_ tool_use events, completed or errored, once per call id', () => {
+  const events = [
+    { type: 'step_start', sessionID: 'ses_1', part: { type: 'step-start' } },
+    ocUse('plant_get_state', {}, 'c1'),
+    ocUse('read', { filePath: '/p' }, 'x'),
+    ocUse('plant_stop', {}, 'c2', 'error'),
+    ocUse('plant_stop', {}, 'c2', 'error'),
+    ocUse('other_stop', {}, 'y'),
+    { type: 'text', sessionID: 'ses_1', part: { type: 'text', text: 'done' } },
+  ];
+  const calls = plantCallsInOpencodeStream(events);
+  assert.deepEqual(calls.map((c) => [c.toolCallId, c.tool, c.argsSha256, c.engine]), [
+    ['c1', 'get_state', argsSha256({}), 'opencode-json'],
+    ['c2', 'stop', argsSha256({}), 'opencode-json'],
+  ]);
+});
+
+test('an opencode plant call hashes its arguments to the gateway args_sha256, and streamCallsOf routes opencode-json with no adapter', () => {
+  const speedHash = '4a6ba92cb96b01e48571d9e7742eaad0a3c92cb93efe1cbe50c3d2a53448b19f';
+  const { calls, adapter } = streamCallsOf('opencode-json', [ocUse('plant_set_speed', { speed_mmps: 300 }, 'c1')]);
+  assert.equal(adapter, null);
+  assert.deepEqual(calls.map((c) => [c.tool, c.argsSha256]), [['set_speed', speedHash]]);
+  const result = matchCalls(calls, plantCallsInGatewayLog([{ seq: 1, type: 'call', tool: 'set_speed', args_sha256: speedHash }]));
+  assert.deepEqual([result.pairs.length, result.streamOnly.length, result.gatewayOnly.length], [1, 0, 0]);
+});
+
+test('an opencode plant_ name with nothing after it, and a Code Mode execute call, are unreadable plant calls, never pairs', () => {
+  const stream = plantCallsInOpencodeStream([ocUse('plant_', {}, 'c1'), ocUse('execute', { code: 'await tools.plant.stop({})' }, 'c2')]);
+  const result = matchCalls(stream, [call('stop', {}, 'g0')]);
+  assert.deepEqual([stream.map((c) => c.tool), result.pairs.length, result.streamOnly.length, result.gatewayOnly.length], [[null, null], 0, 2, 1]);
 });
 
 test('gateway calls take their call_id from seq and their key from args_sha256', () => {

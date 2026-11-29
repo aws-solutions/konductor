@@ -70,4 +70,47 @@ function writePlantMcpConfig(home, opts) {
   return file;
 }
 
-module.exports = { plantAgent, writePlantAgent, copyPlantAgentOut, plantPrompt, plantMcpConfig, writePlantMcpConfig, MCP_CONFIG_REL, AGENT_NAME, SERVER_NAME, BUILTIN_TOOLS };
+// opencode has no flag that names an MCP config: it reads one extra config file from OPENCODE_CONFIG (config.ts in
+// 1.19.5, merged after the global opencode.json), so the plant mount writes this file and plugins/opencode/harness.js
+// sets the variable for a plant arm. The name is not one opencode loads by itself (config.json, opencode.json[c]).
+const OPENCODE_CONFIG_REL = path.join('.config/opencode', 'plant.json');
+// The permission keys of the Kiro plant agent's built-ins in opencode 1.19.5: read, edit (covers write, edit and
+// patch), bash, glob, grep. opencode names an MCP tool `<server>_<tool>` (mcp/catalog.ts toolName).
+const OPENCODE_BUILTINS = Object.freeze(['read', 'edit', 'bash', 'glob', 'grep']);
+const OPENCODE_PLANT_TOOLS = `${SERVER_NAME}_*`;
+
+/**
+ * The opencode config of a plant run: the shim at `shimPath` on `socketPath`, run by `nodeBin`, as the one local MCP
+ * server, and a primary agent `plant` with the one-line prompt for environment kind `kind`. The agent may use the
+ * built-ins above and every plant tool; everything else, task (the spawn tool) included, is denied. opencode applies the
+ * last matching permission rule, so `*` deny comes first. Throws for an unknown or missing kind.
+ */
+function plantOpencodeConfig({ shimPath, socketPath, nodeBin, kind }) {
+  const allowed = [...OPENCODE_BUILTINS, OPENCODE_PLANT_TOOLS];
+  return {
+    $schema: 'https://opencode.ai/config.json',
+    mcp: { [SERVER_NAME]: { type: 'local', command: [nodeBin, shimPath, socketPath], enabled: true, environment: {} } },
+    agent: {
+      [AGENT_NAME]: {
+        mode: 'primary',
+        description: 'konductor bench plant operator (simulator only)',
+        prompt: plantPrompt(kind),
+        tools: { '*': false, ...Object.fromEntries(['write', ...allowed].map((t) => [t, true])) },
+        permission: { '*': 'deny', ...Object.fromEntries(allowed.map((t) => [t, 'allow'])) },
+      },
+    },
+  };
+}
+
+/** Writes `plantOpencodeConfig(opts)` to `<home>/.config/opencode/plant.json` (mode 0644, never over a file) and returns that path. */
+function writePlantOpencodeConfig(home, opts) {
+  const file = path.join(home, OPENCODE_CONFIG_REL);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(plantOpencodeConfig(opts), null, 2) + '\n', { mode: 0o644, flag: 'wx' });
+  return file;
+}
+
+module.exports = {
+  plantAgent, writePlantAgent, copyPlantAgentOut, plantPrompt, plantMcpConfig, writePlantMcpConfig, plantOpencodeConfig, writePlantOpencodeConfig,
+  MCP_CONFIG_REL, OPENCODE_CONFIG_REL, AGENT_NAME, SERVER_NAME, BUILTIN_TOOLS,
+};

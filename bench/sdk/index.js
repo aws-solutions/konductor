@@ -30,7 +30,7 @@ module.exports = Object.freeze({
   benchApi: PLUGIN_API,
   /** Plant helpers a harness needs to drive a plant arm. */
   plant: Object.freeze({
-    agentFile: part('runner/lib/plant/agent-file.js', ['MCP_CONFIG_REL', 'SERVER_NAME', 'plantPrompt']),
+    agentFile: part('runner/lib/plant/agent-file.js', ['MCP_CONFIG_REL', 'OPENCODE_CONFIG_REL', 'AGENT_NAME', 'SERVER_NAME', 'plantPrompt']),
     strandsAdapter: part('runner/lib/plant/strands-adapter.js', ['launcherForCwd', 'pythonArgs']),
     strandsCensus: part('runner/lib/plant/strands-census.js', ['preflightStrands']),
     bedrockModels: part('physical/strands/plant_strands/bedrock_models.json', ['models', 'pricesSource', 'region']),

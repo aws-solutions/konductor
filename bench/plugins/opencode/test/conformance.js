@@ -20,4 +20,6 @@ module.exports = {
     fs.writeFileSync(awsCredsFile, '[bench]\naws_access_key_id = STUBKEYID\naws_secret_access_key = stub-secret\n');
     return { opencode: { bin, version: '1.19.5', sha256: 'x' }, awsProfile: 'bench', awsCredsFile };
   },
+  // The recorded run makes no plant call (a vanilla task); plant-kind still checks the mount, the pin and the reader.
+  plantCalls: 0,
 };

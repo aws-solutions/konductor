@@ -208,6 +208,25 @@ test('a Strands trace shows the run total only, not a per-step guess', () => {
   assert.match(renderPage([t]), /900 in, 40 out/);
 });
 
+const ocEv = (type, part) => ({ type, timestamp: 1, sessionID: 'ses_1', part: { sessionID: 'ses_1', ...part } });
+const ocUse = (callID, tool, input, output) => ocEv('tool_use', { type: 'tool', tool: `plant_${tool}`, callID, state: { status: 'completed', input, output } });
+const ocFinish = (input, output, read = 0) => ocEv('step_finish', { type: 'step-finish', reason: 'tool-calls', tokens: { input, output, reasoning: 0, cache: { read, write: 0 } } });
+
+test('opencode tokens come per step from step_finish, and a second call of one step says same call', () => {
+  const gateway = [gwCall(1, 'get_state', {}), gwEvent(2, 'allowed', 'c1'), gwCall(3, 'stop', {}), gwEvent(4, 'allowed', 'c3'), gwCall(5, 'get_state', {}), gwEvent(6, 'allowed', 'c5')];
+  const events = [
+    ocEv('step_start', { type: 'step-start' }), ocUse('a1', 'get_state', {}, 'ok'), ocUse('a2', 'stop', {}, 'stopped'), ocFinish(120, 15, 7),
+    ocEv('step_start', { type: 'step-start' }), ocUse('a3', 'get_state', {}, 'ok'), ocFinish(30, 4),
+  ];
+  const t = buildTrace(synthetic(gateway, events, { streamFormat: 'opencode-json' }));
+  assert.equal(t.tokens.mode, 'per-step');
+  assert.deepEqual([t.steps[0].tokens.input, t.steps[0].tokens.output, t.steps[0].tokens.cacheRead], [120, 15, 7]);
+  assert.equal(t.steps[1].tokens.sameCall, true);
+  assert.equal(t.steps[2].tokens.input, 30);
+  assert.equal(t.steps[1].stream.resultText, 'stopped');
+  assert.equal(t.counts.mismatches, 0);
+});
+
 test('plant-trace writes the page, and refuses a dir that is not a plant trial', (t) => {
   const tmp = mkScratch('plant-trace-');
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));

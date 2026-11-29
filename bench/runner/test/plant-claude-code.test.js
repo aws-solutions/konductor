@@ -9,6 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 const { makeFakePlantClaude } = require('./fake-plant-claude.js');
 const { TASK_ID } = require('./plant-release-fixture.js');
 const { rig, suiteOf, claudePlantRun, readJsonl, CC_CONFIG } = require('./plant-run-rig.js');
@@ -37,8 +38,8 @@ test('cc-plant-policy and cc-plant-allowall resolve to Claude Code plant arms wi
   }
 });
 
-test('the hooked plant arms stay Strands only, and opencode still has no plant arm', () => {
-  for (const spec of ['cc-plant-policy-hooked', 'oc-plant-policy', 'cc-st-plant-policy']) assert.throws(() => parseArmSpec(spec), /plant arms run on/);
+test('the hooked plant arms stay Strands only, and a prefix inside a prefix is refused (oc- is plant-opencode.test.js)', () => {
+  for (const spec of ['cc-plant-policy-hooked', 'cc-st-plant-policy']) assert.throws(() => parseArmSpec(spec), /plant arms run on/);
 });
 
 // ---- command ----
@@ -67,14 +68,20 @@ test('a Claude Code plant command without the run home is refused, so the shim c
 // ---- readers and suite shape ----
 
 test('every plant runtime has a stream reader; an unknown stream format is refused, never read as Kiro', () => {
-  for (const f of ['kiro-acp', 'claude-stream-json', 'strands-jsonl']) assert.ok(hasPlantReader(f), f);
-  assert.equal(hasPlantReader('opencode-json'), false);
-  assert.throws(() => streamCallsOf('opencode-json', []), /no plant stream reader for opencode-json/);
+  for (const f of ['kiro-acp', 'claude-stream-json', 'opencode-json', 'strands-jsonl']) assert.ok(hasPlantReader(f), f);
+  assert.equal(hasPlantReader('template-jsonl'), false);
+  assert.throws(() => streamCallsOf('template-jsonl', []), /no plant stream reader for template-jsonl/);
 });
 
 test('a plant arm whose harness has no plant stream reader is refused before the trial', () => {
-  const arm = { id: 'oc-plant-policy', runtime: 'opencode', plant: { arm: 'policy' } };
-  assert.throws(() => checkSuiteShape({ arms: [arm], tasks: [{ id: 't', environment: {} }], parallel: 1 }), (e) => e instanceof ReleaseRefused && /oc-plant-policy.*no plant stream reader/.test(e.message));
+  // Every built-in plant runtime has a reader, so a child process loads the kit's template plugin (stream
+  // template-jsonl) from BENCH_PLUGIN_PATH; the registry is read once per process.
+  const kit = path.join(__dirname, '..', '..', 'kit');
+  const script = `const { checkSuiteShape } = require(${JSON.stringify(require.resolve('../lib/plant/intake.js'))});
+try { checkSuiteShape({ arms: [{ id: 'tpl-plant-policy', runtime: 'plugin-template', plant: { arm: 'policy' } }], tasks: [{ id: 't', environment: {} }], parallel: 1 }); }
+catch (e) { console.log(e.constructor.name + ': ' + e.message); }`;
+  const r = spawnSync(process.execPath, ['-e', script], { env: { ...process.env, BENCH_PLUGIN_PATH: kit }, encoding: 'utf8' });
+  assert.match(r.stdout, /^ReleaseRefused: plant arm tpl-plant-policy: .*template-jsonl has no plant stream reader/);
 });
 
 test('a plant suite mixing runtimes is refused: one suite, one harness', () => {

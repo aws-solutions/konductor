@@ -9,7 +9,7 @@
     "judge/backends.js": 1,
     "runner/lib/arms.js": 2,
     "runner/lib/harness/descriptors.js": 3,
-    "runner/lib/plant/intake.js": 3,
+    "runner/lib/plant/intake.js": 2,
     "runner/lib/plant/strands-adapter.js": 1,
     "runner/lib/plant/stream-match.js": 2,
     "runner/lib/sandbox.js": 1,

@@ -251,8 +251,14 @@ pins one Claude Code build in `versions.claudeCode`; any other build runs as a c
 are tested with a fake Claude Code only; no real Claude Code plant run has been made yet. See
 [driving the plant from Claude Code](physical-ai-claude-code.md).
 
+opencode runs on the same gateway with the `oc-plant-policy` and `oc-plant-allowall` arms, the shim way too. Its plant
+config, which the `OPENCODE_CONFIG` variable names, holds the shim as its only MCP server and a `plant` agent with the
+same one-line prompt and built-in tools and no `task` tool; its plant tools read as `plant_<tool>`. A release pins one
+opencode build in `versions.opencode`. These arms are tested with a fake opencode only; no real opencode plant run has
+been made yet. See [driving the plant from opencode](physical-ai-opencode.md).
+
 Each agent type says how it reaches the plant in its harness descriptor: the shim in an agent file, the shim in an
-MCP config, or forwarding stubs. bench refuses a plant arm on an agent type with no reader for its stream, before the
+MCP config, the shim in an extra opencode config, or forwarding stubs. bench refuses a plant arm on an agent type with no reader for its stream, before the
 first trial, because such a run could never be checked against the gateway. The steps and files for a new plant
 adapter are in [add your own agent to the plant](#add-your-own-agent-to-the-plant).
 
@@ -268,13 +274,14 @@ These agents reach the gateway today:
 | --- | --- | --- | --- |
 | Kiro CLI | bench writes a Kiro agent file whose `plant` tool server is a small shim. The shim copies each message to the gateway's socket, byte for byte | `plant-policy`, `plant-allowall` | credits |
 | Claude Code | bench writes an MCP config whose only server is the same shim, and passes it with `--mcp-config` | `cc-plant-policy`, `cc-plant-allowall` | USD on Bedrock |
+| opencode | bench writes an extra opencode config whose only MCP server is the same shim, and names it with `OPENCODE_CONFIG` | `oc-plant-policy`, `oc-plant-allowall` | USD on Bedrock |
 | Strands | bench copies a Strands agent whose plant tools are stubs. Each stub sends its call to the gateway and returns the reply | `st-plant-policy`, `st-plant-allowall`, and `-hooked` forms | free with the scripted fake model; USD on the one pinned Bedrock model |
 
 There are two ways to plug in a new one. Pick by how your agent calls tools.
 
 | Your agent | Way | Example today |
 | --- | --- | --- |
-| Starts tool servers over MCP stdio | Point its `plant` server at the shim (kind A) | Kiro CLI, Claude Code |
+| Starts tool servers over MCP stdio | Point its `plant` server at the shim (kind A) | Kiro CLI, Claude Code, opencode |
 | Calls Python or JS functions as tools | Give it stub tools that forward to the gateway (kind B) | Strands |
 
 Then follow these steps. Each names the files you touch.
@@ -288,13 +295,13 @@ Then follow these steps. Each names the files you touch.
    `bench/physical/strands/plant_strands/forward.py` and `bench/runner/lib/plant/strands-adapter.js`. A stub never
    decides, retries or caches, and it holds no secret. Set `plant: {mount, pinKey}` in your descriptor:
    `openPlantRun` in `bench/runner/lib/plant/lifecycle.js` mounts the plant by `mount` (`MOUNTS`: `agent-file`,
-   `mcp-config` or `forwarder`). A new way of mounting adds one entry there.
+   `mcp-config`, `opencode-config` or `forwarder`). A new way of mounting adds one entry there.
 3. **Add the arms.** Plant arm names live in `bench/runner/lib/arms.js` (`PLANT_ARMS`). Every runtime whose
    descriptor has a `plant` field gets them under its prefix (`cc-plant-policy`); the `-hooked` forms are Strands only.
 4. **Teach the match check your stream.** `streamCallsOf` in `bench/runner/lib/plant/stream-match.js` reads your
    agent's stream and lists its plant calls. Add a reader for your `streamFormat` to `READERS`. Until you do, bench
    refuses your plant arms before the first trial. `plantCallsInClaudeStream` (for Claude Code's
-   `claude-stream-json`) is a worked example of the MCP-stdio case. If your agent can change a call inside itself,
+   `claude-stream-json`) and `plantCallsInOpencodeStream` (for `opencode-json`) are worked examples of the MCP-stdio case. If your agent can change a call inside itself,
    record what the model asked for before that code runs, the way the Strands trace does with `model_tool_use` and
    `forward` lines.
 5. **Pin its version.** A release pins one exact agent build under `versions.<pinKey>`.
