@@ -16,7 +16,7 @@
 //                               free: tops up early stops an older bench booked at the floor to their measured
 //                               creditSplit (D-299), in DIR/rebooked; without --apply yes it only says what it would book
 //   node reply-check.js review  --prompts DIR --out DIR --claude MODEL --cap N --runs DIR --cap-usd X --work DIR
-//                               [--kiro-bin F] [--auth-db F] [--aws-export-profile P] [--cache DIR] [--panel-module F]
+//                               [--kiro-bin F] [--kiro-sha S] [--auth-db F] [--aws-export-profile P] [--cache DIR] [--panel-module F]
 //                               PAID: per prompt, one Claude reviewer call (kiro-cli, counted at max(15, real)) and one
 //                               call per panel judge (opencode, USD); each call is checked against the ledgers first
 //   node reply-check.js compare --prompts DIR --reviews DIR [--out FILE]   free: both reviewers side by side, flagged
@@ -119,7 +119,7 @@ function main(argv, log = console.log) {
     const cap = Number(opts.cap); const capUsd = Number(opts['cap-usd']);
     if (!(cap > 0) || !(capUsd > 0)) throw new UsageError('--cap and --cap-usd must be positive numbers');
     return review({ promptsDir: opts.prompts, out: opts.out, claudeModel: opts.claude, capCredits: cap, runsDir: opts.runs, capUsd, workDir: opts.work,
-      kiroBin: opts['kiro-bin'], authDb: opts['auth-db'], panelCaller: panelCallerOf(opts), log }).then(() => 0);
+      kiroBin: opts['kiro-bin'], kiroSha: opts['kiro-sha'], authDb: opts['auth-db'], panelCaller: panelCallerOf(opts), log }).then(() => 0);
   } else if (cmd === 'compare') {
     need(opts, 'prompts', 'reviews');
     const md = compare({ promptsDir: opts.prompts, reviewsDir: opts.reviews });

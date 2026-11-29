@@ -16,7 +16,11 @@ set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 REPO=$(cd "$HERE/../../.." && pwd -P)
 T=$(mktemp -d "${KIROCREW_SCRATCH:-/tmp}/pfa.XXXX")
-trap 'find "$T" -mindepth 1 -delete; rmdir "$T"' EXIT
+DIRS=("$T")
+cleanup() { local d; for d in "${DIRS[@]}"; do find "$d" -mindepth 1 -delete; rmdir "$d"; done; }
+trap cleanup EXIT
+# sdir VAR NAME: a new /var/tmp/pfa-NAME.XXXX dir in VAR; the one EXIT trap removes every such dir (D-320).
+sdir() { local d; d=$(mktemp -d "/var/tmp/pfa-$2.XXXX"); DIRS+=("$d"); printf -v "$1" %s "$d"; }
 mkdir "$T/w" "$T/tree"
 cp "$HERE/run-prompt-fix-arms.sh" "$T/w/run.sh"
 cp "$HERE/../lib.sh" "$T/lib.sh"
@@ -77,6 +81,8 @@ line('metadata', { sessionId: 'f', meteringUsage: [{ value: 2, unit: 'credit' }]
 line('runFinished', { status: 'success', stopReason: 'end_turn', finalText: JSON.stringify({ checks: ids.map((id) => ({ id, verdict: 'met', quote: '' })), decisionInOtherWords: 'solo' }) });
 EOF
 chmod +x "$T/fake-kiro.js"
+# The review refuses a kiro-cli whose sha256 is not the one it is given (D-312), so the fake is given its own (D-320).
+FAKE_SHA=$(sha256sum "$T/fake-kiro.js" | cut -d' ' -f1)
 echo fake > "$T/auth.sqlite3"
 # The pinned kiro-cli: a script that prints its version; PIN is its sha256. kbin7 is a copy a test changes mid-step.
 printf '#!/bin/sh\necho "kiro-cli 3.7.0"\n' > "$T/kbin"; chmod +x "$T/kbin"; cp "$T/kbin" "$T/kbin7"
@@ -93,14 +99,13 @@ run() {  # run S ARGS...: the script with the stub overrides; sets code and writ
   local s=$1; shift
   code=0
   KONDUCTOR_WS=$T/ws S=$s R=$REPO KBIN=${KBIN_T:-$T/kbin} KBIN_PIN=${PIN_T:-$PIN} RC_REPO=$REPO CACHE=$s/cache BENCH_JS=$T/bench.js ADAPTIVE_ARM=konductor-adaptive=dir:$T/tree \
-    CANDIDATE_ARM=konductor-adaptive-p12=dir:$T/tree REVIEW_KIRO_BIN=$T/fake-kiro.js REVIEW_AUTH_DB=$T/auth.sqlite3 PANEL_MODULE=$T/panel.js \
+    CANDIDATE_ARM=konductor-adaptive-p12=dir:$T/tree REVIEW_KIRO_BIN=$T/fake-kiro.js REVIEW_KIRO_SHA=$FAKE_SHA REVIEW_AUTH_DB=$T/auth.sqlite3 PANEL_MODULE=$T/panel.js \
     HOST_CHECK=0 GIT_CHECK=0 NO_FETCH=1 WAIT_MAX=0 HEAVY_LOCK=$T/heavy.lock LITE_LOCK=$T/lite.lock OWN_LOCK=$T/own.lock \
     STUB_CALLS=$T/calls.log bash "$T/w/run.sh" "$@" > "$T/log" 2>&1 || code=$?
 }
 calls() { local n; n=$(grep -c . "$T/calls.log" 2>/dev/null) || true; echo "${n:-0}"; }
 
-S1=$(mktemp -d /var/tmp/pfa-s1.XXXX); S2=$(mktemp -d /var/tmp/pfa-s2.XXXX); S3=$(mktemp -d /var/tmp/pfa-s3.XXXX); S5=$(mktemp -d /var/tmp/pfa-s5.XXXX); S6=$(mktemp -d /var/tmp/pfa-s6.XXXX)
-trap 'find "$T" "$S1" "$S2" "$S3" "$S5" "$S6" -mindepth 1 -delete; rmdir "$T" "$S1" "$S2" "$S3" "$S5" "$S6"' EXIT
+sdir S1 s1; sdir S2 s2; sdir S3 s3; sdir S5 s5; sdir S6 s6
 
 run "$S1" --plan
 { [ "$code" = 0 ] && grep -q 'plan only: nothing was run' "$T/log" && grep -qE '^smoke +12 ' "$T/log" && grep -qE '^A +81 ' "$T/log" && [ "$(calls)" = 0 ] \
@@ -148,8 +153,9 @@ plan_sha=$(sha256sum "$S1/plan.json" | cut -d' ' -f1)
 run "$S1" reply-check --foreground
 RV=$S1/reply-check/reviews
 n_prompts=$(node -p "Object.keys(require('$S1/reply-check/prompts/manifest.json').entries).length" 2>/dev/null || echo 0)
-n_claude=$(find "$RV/claude-opus-5.5" -name '*.json' ! -name '*.stream.jsonl' 2>/dev/null | wc -l)
-n_panel=$(find "$RV/gpt-5.6-luna" "$RV/deepseek-3.2" "$RV/qwen3-coder-next" -name '*.json' 2>/dev/null | wc -l)
+# A missing reviews dir counts 0 and fails the check below; under pipefail a bare find would end the script silently (D-320).
+n_claude=$( { find "$RV/claude-opus-5.5" -name '*.json' ! -name '*.stream.jsonl' 2>/dev/null || true; } | wc -l)
+n_panel=$( { find "$RV/gpt-5.6-luna" "$RV/deepseek-3.2" "$RV/qwen3-coder-next" -name '*.json' 2>/dev/null || true; } | wc -l)
 { [ "$code" = 0 ] && [ "$(calls)" = 12 ] && [ "$(grep -c -- '--arms konductor-adaptive-p12=dir:.* --max-tool-calls 8' "$T/calls.log")" = 12 ] && [ "$(grep -c -- '--run-credit-limit 6 ' "$T/calls.log")" = 12 ] \
   && [ "$n_prompts" = 15 ] && [ "$n_claude" = 15 ] && [ "$n_panel" = 45 ] && grep -q 'Claude differs' "$S1/reply-check/report.md" \
   && [ "$(sha256sum "$S1/plan.json" | cut -d' ' -f1)" = "$plan_sha" ]; } \
@@ -163,8 +169,7 @@ run "$S1" reply-check --foreground
 # Early stop (D-299): the bench before the fix called a planned --max-tool-calls stop an infra failure and exited 5,
 # which stopped the step at its first run. --repin books that run at its measured creditSplit; the resumed step keeps
 # it without a rerun (bench --resume), runs the 11 left, which now exit 0, and freezes all 15 prompts.
-S6=$(mktemp -d /var/tmp/pfa-s6.XXXX)
-trap 'find "$T" "$S1" "$S2" "$S3" "$S4" "$S5" "$S6" -mindepth 1 -delete; rmdir "$T" "$S1" "$S2" "$S3" "$S4" "$S5" "$S6"' EXIT
+sdir S6 s6
 cp "$S1/plan.json" "$S6/plan.json"
 mkdir -p "$S6/runs"
 cp -r "$S1/runs/smoke" "$S6/runs/smoke"
@@ -199,8 +204,7 @@ STUB_CREDITS=35 run "$S3" smoke --foreground
 
 # Rebook (D-297): a smoke run the old v3 estimate stopped at 26 under the limit 25, while its session measured 3.29,
 # is listed by a dry run, then moved to incomplete and booked at measured spend plus one call; the next smoke run runs it.
-S4=$(mktemp -d /var/tmp/pfa-s4.XXXX)
-trap 'find "$T" "$S1" "$S2" "$S3" "$S4" "$S5" -mindepth 1 -delete; rmdir "$T" "$S1" "$S2" "$S3" "$S4" "$S5"' EXIT
+sdir S4 s4
 cp "$S1/plan.json" "$S4/plan.json"
 U4=$S4/runs/smoke/t12-mux-parallel-merge/konductor-adaptive/r1
 mkdir -p "$U4/konductor-adaptive/t12-mux-parallel-merge/1/session/sess_a"
@@ -220,8 +224,7 @@ run "$S4" smoke --foreground
 
 # Pin before every run (D-305): the binary changes during the first smoke run, so the second run must not start; a plan
 # frozen before pins were recorded ran kiro-cli 3.5.0 and stops on any other binary; the review stops too.
-S7=$(mktemp -d /var/tmp/pfa-s7.XXXX); S8=$(mktemp -d /var/tmp/pfa-s8.XXXX); S9=$(mktemp -d /var/tmp/pfa-s9.XXXX)
-trap 'find "$T" "$S1" "$S2" "$S3" "$S4" "$S5" "$S6" "$S7" "$S8" "$S9" -mindepth 1 -delete; rmdir "$T" "$S1" "$S2" "$S3" "$S4" "$S5" "$S6" "$S7" "$S8" "$S9"' EXIT
+sdir S7 s7; sdir S8 s8; sdir S9 s9
 : > "$T/calls.log"
 STUB_SWAP=$T/kbin7 STUB_SWAP_AT=1 KBIN_T=$T/kbin7 run "$S7" smoke --foreground
 { [ "$code" = 1 ] && [ "$(calls)" = 1 ] && grep -q "$T/kbin7 is not the pinned kiro-cli" "$T/log"; } \
@@ -268,8 +271,7 @@ run "$S1" judge --foreground
 # R, then hashes its expect.json (smoke8 hashed it before R existed and froze ""). A plan frozen with "" stops the next
 # start. repin-plan lists the hash and the owner-approved A and B caps it would record (the stub pin's study.js has the
 # old 800 and 700), then --yes records them under repins and changes nothing else, and the start goes on.
-OPSR=$T/ops; RG=$T/rg; S10=$(mktemp -d /var/tmp/pfa-s10.XXXX); S11=$(mktemp -d /var/tmp/pfa-s11.XXXX)
-trap 'find "$T" "$S1" "$S2" "$S3" "$S4" "$S5" "$S6" "$S7" "$S8" "$S9" "$S10" "$S11" -mindepth 1 -delete; rmdir "$T" "$S1" "$S2" "$S3" "$S4" "$S5" "$S6" "$S7" "$S8" "$S9" "$S10" "$S11"' EXIT
+OPSR=$T/ops; RG=$T/rg; sdir S10 s10; sdir S11 s11
 mkdir -p "$OPSR/bench/scenarios/konductor/prompt-fix" "$OPSR/bench/ops/prompt-fixes"
 echo '{"tasks":{}}' > "$OPSR/bench/scenarios/konductor/prompt-fix/expect.json"
 echo "exports.STEPS = { A: { cap: 800 }, B: { cap: 700 } };" > "$OPSR/bench/ops/prompt-fixes/study.js"

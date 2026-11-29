@@ -64,7 +64,7 @@
 # ops checkout on the first --plan], KBIN and KBIN_PIN [the pinned kiro-cli 3.7.0 and its sha256; a frozen plan keeps the
 # pin it was frozen with, and a plan from before pins were frozen keeps 3.5.0], PY312 [mise Python 3.12], CACHE [$S/cache],
 # AWS_PROFILE_NAME [default] for the judge.
-# Test overrides: BENCH_JS, CAP_JS, ADAPTIVE_ARM, CANDIDATE_ARM, REVIEW_KIRO_BIN, REVIEW_AUTH_DB, PANEL_MODULE, HOST_CHECK=0 (no host, login, credential or namespace check;
+# Test overrides: BENCH_JS, CAP_JS, ADAPTIVE_ARM, CANDIDATE_ARM, REVIEW_KIRO_BIN, REVIEW_KIRO_SHA [KBIN_PIN], REVIEW_AUTH_DB, PANEL_MODULE, HOST_CHECK=0 (no host, login, credential or namespace check;
 # the kiro-cli pin check always runs),
 # GIT_CHECK=0 (no worktree or pin check), NO_FETCH=1, WAIT_MAX, WAIT_STEP, HEAVY_LOCK, LITE_LOCK, OWN_LOCK.
 set -u
@@ -659,7 +659,7 @@ rc_paid_mode() {
   say "prompts: $(node -p "Object.keys(require('$RC_S/prompts/manifest.json').entries).length") frozen in $RC_S/prompts"
   pin_ok
   R1=(review --prompts "$RC_S/prompts" --out "$RC_S/reviews" --claude "$REVIEWER" --cap "$RC_CAP" --runs "$RC_S/runs" --cap-usd "$RC_USD"
-    --work "$RC_S/work" --kiro-bin "${REVIEW_KIRO_BIN:-$KBIN}" --aws-export-profile "$PROFILE" --cache "$CACHE")
+    --work "$RC_S/work" --kiro-bin "${REVIEW_KIRO_BIN:-$KBIN}" --kiro-sha "${REVIEW_KIRO_SHA:-$KBIN_PIN}" --aws-export-profile "$PROFILE" --cache "$CACHE")
   [ -n "${REVIEW_AUTH_DB:-}" ] && R1+=(--auth-db "$REVIEW_AUTH_DB")
   [ -n "${PANEL_MODULE:-}" ] && R1+=(--panel-module "$PANEL_MODULE")
   nice -n 10 node "$RCJS" "${R1[@]}" >> "$RC_S/review.log" 2>&1 || stop "the review stopped: $(tail -1 "$RC_S/review.log") (see $RC_S/review.log); rerun to resume"
