@@ -11,6 +11,8 @@ tags: [skill, iam, security, policy, validation, checker, aws]
 
 Reviews IAM policies, resource policies, and security configurations for overly permissive access, missing condition keys, compliance gaps, and anti-patterns. It also checks encryption coverage, audit logging, and threat-model coverage, and gives each finding a severity and a specific fix.
 
+To read a reference file named below, call `get_skill` with the name `policy-validation/references/<file>.md`, or open the file next to this SKILL.md.
+
 ## Usage
 
 Use this skill when:
@@ -73,7 +75,7 @@ Older reports on a HIGH/MEDIUM/LOW scale map to this one: HIGH becomes IMPORTANT
 
 ## Validation Framework
 
-Validate security designs across ten categories. The checks, the detection logic and the per-check "Flag as" lines for each category are in `references/validation-categories.md`. Read it before Step 2, and read the section of each category before you review it. A category sets review order, not severity (see Rules).
+Validate security designs across ten categories. The checks of the four scored categories are listed in Checks the Scores Use below. The detection logic and the per-check "Flag as" lines for all ten categories, and the checks of the other six, are in `references/validation-categories.md`. Read it before Step 2, and read the section of each category before you review it. A category sets review order, not severity (see Rules).
 
 | Category | Review | Score in STEP 4 |
 |---|---|---|
@@ -87,6 +89,51 @@ Validate security designs across ten categories. The checks, the detection logic
 | 8. Secrets management | second | none; findings only |
 | 9. Identity management | second | none; findings only |
 | 10. Security testing | if time allows | none; findings only |
+
+### Checks the Scores Use
+
+The four scored categories are reviewed against these checks. `references/validation-categories.md` has the detection logic and the "Flag as" lines behind them.
+
+**Category 1: IAM POLICY DESIGN**
+
+- Wildcard actions (`Action: "*"`) without justification
+- Wildcard resources (`Resource: "*"`) without justification
+- Missing IAM conditions for fine-grained access control
+- Over-permissive policies granting unnecessary permissions
+- Missing permission boundaries for delegated administration (ONLY if the role policy is actually defined)
+- Policies not following least privilege principle
+- Unused permissions (granted but never used)
+- Cross-account access without proper restrictions
+
+**Category 2: ENCRYPTION COVERAGE**
+
+- RDS instances or EBS volumes without encryption at rest
+- S3 or DynamoDB data that needs SSE-KMS or a customer managed key but uses the default encryption
+- Missing TLS enforcement for data in transit
+- KMS keys without rotation enabled
+- Weak encryption algorithms (< AES-256)
+- Missing VPC endpoints for private AWS service access
+- Unencrypted backups or snapshots
+- Missing encryption for logs and audit trails
+
+**Category 3: AUDIT LOGGING**
+
+- CloudTrail not enabled or not multi-region
+- CloudTrail logs not encrypted
+- Missing log file validation
+- Missing service-specific logs (S3 access, VPC Flow Logs)
+- Insufficient log retention periods (< 90 days for compliance)
+- Logs not stored in secure, encrypted buckets
+- Missing CloudWatch Logs for application logging
+
+**Category 5: COMPLIANCE GAPS**
+
+- GDPR violations (missing encryption, access controls, audit logging, data deletion)
+- HIPAA violations (PHI not encrypted, missing BAA, insufficient access controls)
+- PCI-DSS violations (missing network segmentation, encryption, monitoring)
+- SOC 2 violations (missing access controls, monitoring, change management)
+- Missing compliance validation checklists
+- Insufficient compliance evidence
 
 ## Validation Workflow
 
@@ -246,12 +293,159 @@ Report the comparison in the `## Iteration Progress` section of the output templ
 
 ## Finding Templates and Output Format
 
-The finding templates (CRITICAL, IMPORTANT, SUGGESTION) and the report template are in `references/report-templates.md`. Read it before Step 3, when you write the first finding, and follow its report layout in the final answer.
+Use these templates for findings. Every CRITICAL and IMPORTANT finding on a policy or config shows both Current State (the statement as it is in the file) and Recommended State as complete JSON, trust policies and CloudTrail or key settings included. A fix given only in prose is not enough. Keep the report short: list only new findings (see Rules).
 
-Two rules hold whatever the template shows:
+### CRITICAL FINDING
 
-- Every CRITICAL and IMPORTANT finding on a policy or config shows both Current State (the statement as it is in the file) and Recommended State as complete JSON, trust policies and CloudTrail or key settings included. A fix given only in prose is not enough.
-- Keep the report short: list only new findings (see Rules).
+🔴 **CRITICAL**: [Security Issue Title]
+
+**Category**: [Validation Category Name]
+
+**Problem**: [Clear description of the security vulnerability]
+
+**Impact**:
+
+- **Security Risk**: [Specific security consequences - unauthorized access, data breach, etc.]
+- **Compliance**: [Regulatory violations - GDPR, HIPAA, PCI-DSS]
+- **Operational Risk**: [Business impact - data loss, service disruption]
+
+**Current State**:
+
+```json
+{
+  "Effect": "Allow",
+  "Action": "s3:*",
+  "Resource": "*"
+}
+```
+
+**Recommended State**:
+
+```json
+{
+  "Effect": "Allow",
+  "Action": ["s3:GetObject", "s3:PutObject"],
+  "Resource": "arn:aws:s3:::user-data-bucket/users/${aws:userid}/*",
+  "Condition": {
+    "StringEquals": {
+      "s3:x-amz-server-side-encryption": "aws:kms"
+    }
+  }
+}
+```
+
+**Remediation Steps**:
+
+1. [Specific action 1]
+2. [Specific action 2]
+3. [Specific action 3]
+
+**Effort**: [Low/Medium/High]
+
+- **Low**: < 1 hour (simple configuration change)
+- **Medium**: 1-4 hours (requires code changes or multiple configurations)
+- **High**: > 4 hours (complex refactoring or architectural changes)
+
+**Feasibility Check**:
+
+- **Architecture Compatibility**: [ Compatible / Requires Changes / Incompatible]
+  - [Explanation of compatibility with existing architecture]
+- **Performance Impact**: [None / Low / Medium / High]
+  - [Specific performance considerations, e.g., "Increases Lambda cold start by ~100-200ms"]
+- **Implementation Complexity**: [Low / Medium / High]
+  - [Explanation of technical complexity and required expertise]
+- **AWS Service Limitations**: [None / List specific limitations]
+  - [Any AWS quotas, regional availability, or service constraints]
+- **Operational Impact**: [None / Low / Medium / High]
+  - [Impact on operations, monitoring, or maintenance]
+
+**References**: [AWS documentation links]
+
+---
+
+### IMPORTANT FINDING
+
+🟡 **IMPORTANT**: [Security Issue Title]
+
+[Same structure as CRITICAL]
+
+---
+
+### SUGGESTION FINDING
+
+🟢 **SUGGESTION**: [Security Issue Title]
+
+[Same structure as CRITICAL]
+
+### Report layout
+
+Start the report with these sections:
+
+```markdown
+# Security Policy Validation Report
+
+## Validation Summary
+
+| Metric                       | Score       | Status                       |
+| ---------------------------- | ----------- | ---------------------------- |
+| IAM Policy Security          | [0-100]     | [ Pass / Warning / Fail]     |
+| Encryption Coverage          | [0-100]     | [ Pass / Warning / Fail]     |
+| Audit Logging                | [0-100]     | [ Pass / Warning / Fail]     |
+| Compliance Readiness         | [0-100]     | [ Pass / Warning / Fail]     |
+| **Overall Security Posture** | **[0-100]** | **[ Pass / Warning / Fail]** |
+
+**Total Issues**: [X] CRITICAL, [Y] IMPORTANT, [Z] SUGGESTION
+
+**Status Legend**:
+
+- Pass: Score ≥ 80
+- Warning: Score 60-79
+- Fail: Score < 60
+
+## CRITICAL (Must Fix Before Deployment)
+
+[List all CRITICAL findings using template]
+
+## IMPORTANT (Should Fix)
+
+[List all IMPORTANT findings using template]
+
+## SUGGESTION (Consider Fixing)
+
+[List all SUGGESTION findings using template]
+
+## Security Metrics Breakdown
+
+### IAM Policy Security Score: [X]/100
+
+- No wildcard actions or resources
+- Missing IAM conditions for fine-grained control
+- Permission boundaries implemented
+- **Recommendation**: [Specific improvement]
+
+### Encryption Coverage Score: [X]/100
+
+- All data stores encrypted at rest
+- TLS not enforced for API Gateway
+- KMS key rotation enabled
+- **Recommendation**: [Specific improvement]
+
+### Audit Logging Completeness Score: [X]/100
+
+- CloudTrail enabled in all regions
+- Log file validation enabled
+- Missing VPC Flow Logs
+- **Recommendation**: [Specific improvement]
+
+### Compliance Readiness Score: [X]/100
+
+- GDPR: Encryption and access controls compliant
+- HIPAA: PHI found in CloudWatch Logs
+- PCI-DSS: Network segmentation compliant
+- **Recommendation**: [Specific improvement]
+```
+
+After the Security Metrics Breakdown, add the sections that apply (Threat Model Coverage, Compliance Gap Analysis, Iteration Progress, Recommendations Summary, Iteration Guidance). Read `references/report-templates.md` before you write them; it has their layout.
 
 ## Quality Gate
 
