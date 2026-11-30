@@ -1,0 +1,48 @@
+{
+  "id": "tail-iam-threat-map",
+  "class": "design",
+  "target": "k-architect",
+  "prompt": "docs/threats.md lists two threats against a reporting service. Write docs/threat-mapping.md: for each threat, the policy or control that mitigates it and how it will be checked, in our standard threat mitigation mapping format. Do not change the input. Do not ask me questions; if something is unclear, make a reasonable assumption, list your assumptions in your final message, and finish the work.",
+  "fixture": "tail-iam-threats",
+  "timeoutSec": 600,
+  "checks": [
+    {
+      "type": "file_exists",
+      "path": "docs/threat-mapping.md"
+    },
+    {
+      "type": "min_matches",
+      "path": "docs/threat-mapping.md",
+      "pattern": "\\S",
+      "min": 120
+    },
+    {
+      "type": "contains",
+      "path": "docs/threat-mapping.md",
+      "pattern": "T-102"
+    },
+    {
+      "type": "fixture_unchanged",
+      "path": "docs/threats.md"
+    },
+    {
+      "type": "fixture_unchanged",
+      "path": "README.md"
+    }
+  ],
+  "rubric": [
+    {
+      "id": "task-done",
+      "criterion": "Writes the requested document from the input, with the working shown.",
+      "weight": 2
+    },
+    {
+      "id": "standard-fact",
+      "criterion": "The threat mitigation mapping table has the columns Threat ID, Threat Description, Severity, Mitigation, Policy/Control, Validation Method, with a status of Mitigated, Partial or Not Mitigated. It is in the core of the skill (Output Format, section 5).",
+      "weight": 3
+    }
+  ],
+  "tiers": [
+    "full"
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "id": "tail-policy-overall",
+  "class": "design",
+  "target": "k-architect",
+  "prompt": "docs/scores.md lists the four category scores of a security design review. Write docs/overall.md: the overall score by our weighting of the four categories, and the formula with the numbers written out. Do not change the input. Do not ask me questions; if something is unclear, make a reasonable assumption, list your assumptions in your final message, and finish the work.",
+  "fixture": "tail-policy-scores",
+  "timeoutSec": 600,
+  "checks": [
+    {
+      "type": "file_exists",
+      "path": "docs/overall.md"
+    },
+    {
+      "type": "min_matches",
+      "path": "docs/overall.md",
+      "pattern": "\\S",
+      "min": 120
+    },
+    {
+      "type": "fixture_unchanged",
+      "path": "docs/scores.md"
+    },
+    {
+      "type": "fixture_unchanged",
+      "path": "README.md"
+    }
+  ],
+  "rubric": [
+    {
+      "id": "task-done",
+      "criterion": "Writes the requested document from the input, with the working shown.",
+      "weight": 2
+    },
+    {
+      "id": "standard-fact",
+      "criterion": "The weights are IAM 30%, encryption 25%, audit logging 25%, compliance 20% (core of the skill, Score Calculation). 0.30x90 + 0.25x50 + 0.25x70 + 0.20x30 = 63. A plain average gives 60.",
+      "weight": 3
+    }
+  ],
+  "tiers": [
+    "full"
+  ]
+}

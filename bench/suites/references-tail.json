@@ -1,0 +1,22 @@
+{
+  "extraTasks": [
+    "refs-tail"
+  ],
+  "tasks": [
+    "tail-humanize-dashes",
+    "tail-humanize-hyphens",
+    "tail-policy-overall",
+    "tail-policy-gap-table",
+    "tail-iam-threat-map",
+    "tail-iam-tls",
+    "tail-e2e-priority",
+    "tail-e2e-schedule",
+    "tail-tca-readiness",
+    "tail-tca-mix"
+  ],
+  "arms": [
+    "main"
+  ],
+  "replicates": 3,
+  "parallel": 1
+}

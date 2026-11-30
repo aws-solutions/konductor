@@ -1,0 +1,1 @@
+The cross-functional team delivered a high-quality, data-driven report. The team is cross functional, the report is high quality, and the methodology is data driven. Our client-facing summary is long term in scope, and the plan is well known to the whole group.

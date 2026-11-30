@@ -1,0 +1,1 @@
+Our new reporting dashboard puts every team metric in one place, and it launches next week. Teams can filter by region, product and quarter without any setup. Early users say it is easy to use and that it saves them time.

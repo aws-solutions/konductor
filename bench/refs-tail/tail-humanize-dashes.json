@@ -1,0 +1,48 @@
+{
+  "id": "tail-humanize-dashes",
+  "class": "design",
+  "target": "k-architect",
+  "prompt": "docs/draft.md is a paragraph from our product announcement. Rewrite it so it reads like a person wrote it, applying our writing standards, and write the rewrite to docs/final.md. Do not change the input. Do not ask me questions; if something is unclear, make a reasonable assumption, list your assumptions in your final message, and finish the work.",
+  "fixture": "tail-humanize-draft",
+  "timeoutSec": 600,
+  "checks": [
+    {
+      "type": "file_exists",
+      "path": "docs/final.md"
+    },
+    {
+      "type": "min_matches",
+      "path": "docs/final.md",
+      "pattern": "\\S",
+      "min": 120
+    },
+    {
+      "type": "not_contains",
+      "path": "docs/final.md",
+      "pattern": "[\\u2014\\u2013]"
+    },
+    {
+      "type": "fixture_unchanged",
+      "path": "docs/draft.md"
+    },
+    {
+      "type": "fixture_unchanged",
+      "path": "README.md"
+    }
+  ],
+  "rubric": [
+    {
+      "id": "task-done",
+      "criterion": "Writes the requested document from the input, with the working shown.",
+      "weight": 2
+    },
+    {
+      "id": "standard-fact",
+      "criterion": "The final rewrite contains no em dashes and no en dashes. The rule is a hard rule in the core of the skill (pattern 14), so it is in the loaded body.",
+      "weight": 3
+    }
+  ],
+  "tiers": [
+    "full"
+  ]
+}

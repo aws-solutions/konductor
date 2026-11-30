@@ -283,6 +283,7 @@ function scoreRun(runDir, ctx) {
   row.readWhere = [...new Set(reads.map((r) => r.where))];
   row.routes = { fs: reads.filter((r) => r.via !== 'get_skill').length, get_skill: reads.filter((r) => r.via === 'get_skill').length };
   row.route = routeOf(row.routes);
+  row.okRoutes = { fs: reads.filter((r) => r.via !== 'get_skill' && r.outcome === 'succeeded').length, get_skill: reads.filter((r) => r.via === 'get_skill' && r.outcome === 'succeeded').length };
 
   const artifact = readText(path.join(runDir, 'workspace', spec.artifact));
   const finalText = entries.filter((e) => e.kind === 'final').map((e) => e.text).pop() ?? '';
@@ -328,6 +329,7 @@ function armTable(rows, manifest) {
       used: use.filter((r) => r.usedReference).length, usedAmongLoaded: loaded.filter((r) => r.usedReference).length,
       readOk: use.filter((r) => r.readSucceeded > 0).length,
       routes: Object.fromEntries(['fs', 'get_skill', 'both', 'none'].map((k) => [k, use.filter((r) => r.route === k).length])),
+      okRuns: { fs: use.filter((r) => r.okRoutes.fs > 0).length, get_skill: use.filter((r) => r.okRoutes.get_skill > 0).length },
       credits: use.reduce((n, r) => n + (r.credits ?? 0), 0), wallS: use.reduce((n, r) => n + (r.wallMs ?? 0), 0) / 1000,
     });
   }

@@ -10,6 +10,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { mkScratch } = require('./scratch.js');
 
 const OPS = path.join(__dirname, '..', '..', 'ops');
 const LIB = path.join(OPS, 'lib.sh');
@@ -45,7 +46,7 @@ test('lib.sh say prints a UTC time stamp; stop says STOP and exits 1; fail print
 });
 
 test('kiro_pinned stops every paid call while study R has recorded a refused reference read, and passes without the file', () => {
-  const dir = fs.mkdtempSync(path.join(process.env.KIROCREW_SCRATCH || require('node:os').tmpdir(), 'ops-lib-refused-'));
+  const dir = mkScratch('ops-lib-refused-');
   try {
     const bin = path.join(dir, 'kiro');
     fs.writeFileSync(bin, '#!/bin/sh\nexit 0\n', { mode: 0o755 });

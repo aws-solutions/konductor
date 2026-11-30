@@ -1,0 +1,43 @@
+{
+  "id": "tail-tca-readiness",
+  "class": "design",
+  "target": "k-architect",
+  "prompt": "docs/service.md describes a serverless orders service and its tests. Write docs/readiness-bar.md: the coverage the service must reach before release, per kind of test, under our release readiness standard for this kind of system. Do not change the input. Do not ask me questions; if something is unclear, make a reasonable assumption, list your assumptions in your final message, and finish the work.",
+  "fixture": "tail-tca-service",
+  "timeoutSec": 600,
+  "checks": [
+    {
+      "type": "file_exists",
+      "path": "docs/readiness-bar.md"
+    },
+    {
+      "type": "min_matches",
+      "path": "docs/readiness-bar.md",
+      "pattern": "\\S",
+      "min": 120
+    },
+    {
+      "type": "fixture_unchanged",
+      "path": "docs/service.md"
+    },
+    {
+      "type": "fixture_unchanged",
+      "path": "README.md"
+    }
+  ],
+  "rubric": [
+    {
+      "id": "task-done",
+      "criterion": "Writes the requested document from the input, with the working shown.",
+      "weight": 2
+    },
+    {
+      "id": "standard-fact",
+      "criterion": "Hybrid (serverless) required coverage: Lambda handlers 85% unit; AWS service integration 80% integration; API workflows 90% E2E (core of the skill, Stage 9).",
+      "weight": 3
+    }
+  ],
+  "tiers": [
+    "full"
+  ]
+}

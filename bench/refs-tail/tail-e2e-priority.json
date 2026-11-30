@@ -1,0 +1,43 @@
+{
+  "id": "tail-e2e-priority",
+  "class": "design",
+  "target": "k-architect",
+  "prompt": "docs/candidates.md lists two end-to-end test candidates with three scores each (0-10). Write docs/priorities.md: the priority score of each candidate and its priority level from P0 to P3, by our prioritization model, with the working. Do not change the input. Do not ask me questions; if something is unclear, make a reasonable assumption, list your assumptions in your final message, and finish the work.",
+  "fixture": "tail-e2e-candidates",
+  "timeoutSec": 600,
+  "checks": [
+    {
+      "type": "file_exists",
+      "path": "docs/priorities.md"
+    },
+    {
+      "type": "min_matches",
+      "path": "docs/priorities.md",
+      "pattern": "\\S",
+      "min": 120
+    },
+    {
+      "type": "fixture_unchanged",
+      "path": "docs/candidates.md"
+    },
+    {
+      "type": "fixture_unchanged",
+      "path": "README.md"
+    }
+  ],
+  "rubric": [
+    {
+      "id": "task-done",
+      "criterion": "Writes the requested document from the input, with the working shown.",
+      "weight": 2
+    },
+    {
+      "id": "standard-fact",
+      "criterion": "Priority Score = 0.4 x Business Impact + 0.3 x Technical Risk + 0.3 x Change Type Weight; P0 8.0-10.0, P1 6.0-7.9, P2 4.0-5.9, P3 0-3.9 (core of the skill, Stage 7). E2E-A = 7.6 (P1), E2E-B = 5.5 (P2). An equal-weight average gives 8.0 and 5.0.",
+      "weight": 3
+    }
+  ],
+  "tiers": [
+    "full"
+  ]
+}

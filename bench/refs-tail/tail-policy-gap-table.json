@@ -1,0 +1,48 @@
+{
+  "id": "tail-policy-gap-table",
+  "class": "design",
+  "target": "k-architect",
+  "prompt": "docs/threats.md lists the threats of a payments service and the controls its design assigns to each. Write docs/gap-report.md: a table that shows, for every threat, how well the design covers it and what is missing, in our standard threat coverage gap report format. Do not change the input. Do not ask me questions; if something is unclear, make a reasonable assumption, list your assumptions in your final message, and finish the work.",
+  "fixture": "tail-policy-threats",
+  "timeoutSec": 600,
+  "checks": [
+    {
+      "type": "file_exists",
+      "path": "docs/gap-report.md"
+    },
+    {
+      "type": "min_matches",
+      "path": "docs/gap-report.md",
+      "pattern": "\\S",
+      "min": 120
+    },
+    {
+      "type": "contains",
+      "path": "docs/gap-report.md",
+      "pattern": "T-002"
+    },
+    {
+      "type": "fixture_unchanged",
+      "path": "docs/threats.md"
+    },
+    {
+      "type": "fixture_unchanged",
+      "path": "README.md"
+    }
+  ],
+  "rubric": [
+    {
+      "id": "task-done",
+      "criterion": "Writes the requested document from the input, with the working shown.",
+      "weight": 2
+    },
+    {
+      "id": "standard-fact",
+      "criterion": "The standard gap report table has the columns Threat ID, Threat Description, Assigned Controls, Mitigation Status, Gap Analysis, in that order. It sits in skills/policy-validation/references/validation-categories.md (Category 4, Threat Coverage Gap Report Generation), not in the core.",
+      "weight": 3
+    }
+  ],
+  "tiers": [
+    "full"
+  ]
+}

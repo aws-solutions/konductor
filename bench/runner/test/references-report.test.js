@@ -470,3 +470,37 @@ test('refs-report --manifest FILE scores with that manifest', () => {
   try { R.cmdRefsReport({ run: r, out, manifest: file }); } finally { console.log = logged; }
   assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'refs-report.json'), 'utf8')).table[0].routes.get_skill, 1);
 });
+
+// ---- successful reads by route (the gate of study T reads them) ----
+
+test('okRoutes counts the successful reads of a run by route; a failed get_skill try and a failed file read count for neither', () => {
+  const e = [];
+  base(e);
+  refError(e, 'skill not found: dynamodb-design/references/aws-best-practices.md');
+  readFile(e, SKILLS_PATH, FILE);
+  finish(e, 'Done.');
+  const row = score(mkRun(root(), { events: e }));
+  assert.deepEqual(row.okRoutes, { fs: 1, get_skill: 0 });
+  const f = [];
+  base(f);
+  refBody(f);
+  readFile(f, SKILLS_PATH, 'ENOENT: no such file or directory', 'failed');
+  finish(f, 'Done.');
+  assert.deepEqual(score(mkRun(root(), { events: f })).okRoutes, { fs: 0, get_skill: 1 });
+});
+
+test('the arm table has okRuns: the usable runs that read at least one file through each route', () => {
+  const r = root();
+  const a = [];
+  base(a); refBody(a); finish(a, 'Done.');
+  mkRun(r, { arm: 'refs-pr155', rep: 1, events: a });
+  const b = [];
+  base(b); readFile(b, SKILLS_PATH, FILE); finish(b, 'Done.');
+  mkRun(r, { arm: 'refs-pr155', rep: 2, events: b });
+  const c = [];
+  base(c); refBody(c); readFile(c, SKILLS_PATH, FILE); finish(c, 'Done.');
+  mkRun(r, { arm: 'refs-pr155', rep: 3, events: c });
+  const t = R.analyze([r]).table.find((x) => x.arm === 'refs-pr155');
+  assert.deepEqual(t.okRuns, { fs: 2, get_skill: 2 });
+  assert.equal(t.loaded, 3);
+});

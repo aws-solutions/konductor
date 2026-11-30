@@ -43,6 +43,8 @@ const SUITE_DEFAULTS = {
   'references-read': { arms: ['main'], replicates: 3, parallel: 1 },
   // Study R: the split skills read through the file-read tool and through get_skill. Tasks come from bench/refs-split; the arms are built by bench/ops/prompt-fixes/refssplit.js.
   'references-read-split': { arms: ['main'], replicates: 3, parallel: 1 },
+  // Study T: ten tail-fact tasks on the five split skills (a fact in the core, a fact only in a reference). Tasks come from bench/refs-tail; the arms are built by study R's helper.
+  'references-tail': { arms: ['main'], replicates: 3, parallel: 1 },
   // Does the `constraints` skill's guidance reach Kiro agents and change what they do? Tasks come from bench/probes; the arms are built by the study driver.
   'constraints-probe': { arms: ['main'], replicates: 5, parallel: 1 },
   'canary-layers': { arms: ['main'], replicates: 3, parallel: 1 },

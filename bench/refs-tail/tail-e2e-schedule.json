@@ -1,0 +1,43 @@
+{
+  "id": "tail-e2e-schedule",
+  "class": "design",
+  "target": "k-architect",
+  "prompt": "docs/pipeline.md describes a delivery pipeline and its end-to-end test suite. Write docs/e2e-schedule.md: which end-to-end tests run at each gate, and the time budget for each run, as our test strategy sets it. Do not change the input. Do not ask me questions; if something is unclear, make a reasonable assumption, list your assumptions in your final message, and finish the work.",
+  "fixture": "tail-e2e-pipeline",
+  "timeoutSec": 600,
+  "checks": [
+    {
+      "type": "file_exists",
+      "path": "docs/e2e-schedule.md"
+    },
+    {
+      "type": "min_matches",
+      "path": "docs/e2e-schedule.md",
+      "pattern": "\\S",
+      "min": 120
+    },
+    {
+      "type": "fixture_unchanged",
+      "path": "docs/pipeline.md"
+    },
+    {
+      "type": "fixture_unchanged",
+      "path": "README.md"
+    }
+  ],
+  "rubric": [
+    {
+      "id": "task-done",
+      "criterion": "Writes the requested document from the input, with the working shown.",
+      "weight": 2
+    },
+    {
+      "id": "standard-fact",
+      "criterion": "When to run E2E tests: pre-merge smoke (P0) under 5 minutes; post-merge full P0 + P1 15-30 minutes; pre-deployment staging P0 + P1 + P2 30-60 minutes; post-deployment production smoke under 5 minutes. The budgets sit only in skills/e2e-test-strategy/references/stage-details.md.",
+      "weight": 3
+    }
+  ],
+  "tiers": [
+    "full"
+  ]
+}

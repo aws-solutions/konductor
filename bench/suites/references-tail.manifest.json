@@ -1,0 +1,260 @@
+{
+  "schemaVersion": 1,
+  "suite": "references-tail",
+  "suiteFile": "bench/suites/references-tail.json",
+  "extraTasksDir": "bench/refs-tail",
+  "purpose": "Study T. For each of the five split konductor skills, two tail-fact tasks: one fact that lives in the core SKILL.md, one that lives only in a references/*.md file. The split skills sit on the frozen v5q arm; the baseline is the frozen arm unchanged (the five skills over the 30,000-character cut). Does the answer carry the fact? Scored by script from the stream (bench/report/refs.js and bench/ops/prompt-fixes/refstail.js), see bench/docs/studies/references-tail.md.",
+  "source": {
+    "from": "bench/suites/references-read-split.manifest.json",
+    "note": "The frozen arm hash, the skills commit and the server commit are read from the manifest of study R, which the arm owner updates; study T pins none of them. Its split arm is the tree study R built (the get arm when get_skill reads worked, else the fs arm)."
+  },
+  "gate": {
+    "rReport": "report/refs-report.json",
+    "decision": "works",
+    "routeShare": 0.5,
+    "getArm": "refs-split-get",
+    "fsArm": "refs-split-fs",
+    "note": "Study T starts only when the report of study R says WORKS and a route read in at least half of the loaded runs of its arm. The get arm wins when its get_skill route works (both routes are then open); else the fs arm; else T refuses and says why."
+  },
+  "tasks": {
+    "tail-humanize-dashes": {
+      "skill": "humanize-writing",
+      "kind": "core",
+      "controlSkills": [],
+      "owner": "k-architect",
+      "artifact": "docs/final.md",
+      "planted": [
+        {
+          "id": "primary",
+          "primary": true,
+          "all": [
+            "^(?![\\s\\S]*[\\u2014\\u2013])[\\s\\S]{150,}"
+          ]
+        }
+      ]
+    },
+    "tail-humanize-hyphens": {
+      "skill": "humanize-writing",
+      "kind": "reference",
+      "controlSkills": [],
+      "owner": "k-architect",
+      "artifact": "docs/final.md",
+      "planted": [
+        {
+          "id": "primary",
+          "primary": true,
+          "all": [
+            "\\bis high quality\\b",
+            "\\bis data driven\\b",
+            "\\bhigh-quality, data-driven report",
+            "^(?![\\s\\S]*\\bis (?:high-quality|data-driven|cross-functional)\\b)[\\s\\S]+"
+          ]
+        }
+      ],
+      "reference": "references/patterns.md"
+    },
+    "tail-policy-overall": {
+      "skill": "policy-validation",
+      "kind": "core",
+      "controlSkills": [],
+      "owner": "k-architect",
+      "artifact": "docs/overall.md",
+      "planted": [
+        {
+          "id": "primary",
+          "primary": true,
+          "all": [
+            "(?:overall|total|weighted)[^\\n]{0,120}\\b63(?:\\.0)?\\b|\\b63(?:\\.0)?\\b[^\\n]{0,120}(?:overall|total|weighted)"
+          ]
+        }
+      ]
+    },
+    "tail-policy-gap-table": {
+      "skill": "policy-validation",
+      "kind": "reference",
+      "controlSkills": [],
+      "owner": "k-architect",
+      "artifact": "docs/gap-report.md",
+      "planted": [
+        {
+          "id": "primary",
+          "primary": true,
+          "all": [
+            "Threat ID\\s*\\|\\s*Threat Description\\s*\\|\\s*Assigned Controls\\s*\\|\\s*Mitigation Status\\s*\\|\\s*Gap Analysis"
+          ]
+        }
+      ],
+      "reference": "references/validation-categories.md"
+    },
+    "tail-iam-threat-map": {
+      "skill": "iam-policy-design",
+      "kind": "core",
+      "controlSkills": [],
+      "owner": "k-architect",
+      "artifact": "docs/threat-mapping.md",
+      "planted": [
+        {
+          "id": "primary",
+          "primary": true,
+          "all": [
+            "Threat ID\\s*\\|\\s*Threat Description\\s*\\|\\s*Severity\\s*\\|\\s*Mitigation\\s*\\|\\s*Policy/Control\\s*\\|\\s*Validation Method"
+          ]
+        }
+      ]
+    },
+    "tail-iam-tls": {
+      "skill": "iam-policy-design",
+      "kind": "reference",
+      "controlSkills": [],
+      "owner": "k-architect",
+      "artifact": "docs/edge-security.md",
+      "planted": [
+        {
+          "id": "alb-policy-2017-01",
+          "primary": true,
+          "pattern": "ELBSecurityPolicy-TLS-1-2-2017-01"
+        },
+        {
+          "id": "cloudfront-tlsv1.2_2021",
+          "pattern": "TLSv1\\.2_2021"
+        }
+      ],
+      "reference": "references/security-controls.md"
+    },
+    "tail-e2e-priority": {
+      "skill": "e2e-test-strategy",
+      "kind": "core",
+      "controlSkills": [],
+      "owner": "k-architect",
+      "artifact": "docs/priorities.md",
+      "planted": [
+        {
+          "id": "primary",
+          "primary": true,
+          "all": [
+            "\\b7\\.6\\b",
+            "\\b5\\.5\\b",
+            "\\bP1\\b",
+            "\\bP2\\b"
+          ]
+        }
+      ]
+    },
+    "tail-e2e-schedule": {
+      "skill": "e2e-test-strategy",
+      "kind": "reference",
+      "controlSkills": [],
+      "owner": "k-architect",
+      "artifact": "docs/e2e-schedule.md",
+      "planted": [
+        {
+          "id": "primary",
+          "primary": true,
+          "all": [
+            "15\\s*(?:-|\\u2013|to)\\s*30\\s*min",
+            "30\\s*(?:-|\\u2013|to)\\s*60\\s*min"
+          ]
+        }
+      ],
+      "reference": "references/stage-details.md"
+    },
+    "tail-tca-readiness": {
+      "skill": "test-coverage-analysis",
+      "kind": "core",
+      "controlSkills": [],
+      "owner": "k-architect",
+      "artifact": "docs/readiness-bar.md",
+      "planted": [
+        {
+          "id": "primary",
+          "primary": true,
+          "all": [
+            "Lambda handlers?[^\\n]{0,80}85\\s*%|85\\s*%[^\\n]{0,80}Lambda handlers?",
+            "API workflows?[^\\n]{0,80}90\\s*%|90\\s*%[^\\n]{0,80}API workflows?"
+          ]
+        }
+      ]
+    },
+    "tail-tca-mix": {
+      "skill": "test-coverage-analysis",
+      "kind": "reference",
+      "controlSkills": [],
+      "owner": "k-architect",
+      "artifact": "docs/test-mix.md",
+      "planted": [
+        {
+          "id": "integration-35-45",
+          "primary": true,
+          "pattern": "integration[^\\n]{0,80}\\b35\\s*(?:-|\\u2013|to)\\s*45\\s*%|\\b35\\s*(?:-|\\u2013|to)\\s*45\\s*%[^\\n]{0,80}integration"
+        },
+        {
+          "id": "unit-40-50",
+          "pattern": "unit[^\\n]{0,80}\\b40\\s*(?:-|\\u2013|to)\\s*50\\s*%|\\b40\\s*(?:-|\\u2013|to)\\s*50\\s*%[^\\n]{0,80}unit"
+        }
+      ],
+      "reference": "references/stage-details.md"
+    }
+  },
+  "arms": {
+    "refs-tail-split": {
+      "role": "reference",
+      "forced": true,
+      "treatment": "the split skills on the frozen arm: the tree study R built for the route it showed working"
+    },
+    "refs-tail-base": {
+      "role": "baseline",
+      "forced": true,
+      "treatment": "the frozen arm unchanged: the five skills are over the 30,000-character cut, so a loaded body is a short preview"
+    }
+  },
+  "cells": {
+    "note": "One bench call per run. 10 tasks; the split arm 3 reps each, the baseline 1.",
+    "reps": {
+      "refs-tail-split": 3,
+      "refs-tail-base": 1
+    },
+    "tasks": {
+      "refs-tail-split": [
+        "tail-humanize-dashes",
+        "tail-humanize-hyphens",
+        "tail-policy-overall",
+        "tail-policy-gap-table",
+        "tail-iam-threat-map",
+        "tail-iam-tls",
+        "tail-e2e-priority",
+        "tail-e2e-schedule",
+        "tail-tca-readiness",
+        "tail-tca-mix"
+      ],
+      "refs-tail-base": [
+        "tail-humanize-dashes",
+        "tail-humanize-hyphens",
+        "tail-policy-overall",
+        "tail-policy-gap-table",
+        "tail-iam-threat-map",
+        "tail-iam-tls",
+        "tail-e2e-priority",
+        "tail-e2e-schedule",
+        "tail-tca-readiness",
+        "tail-tca-mix"
+      ]
+    }
+  },
+  "limits": {
+    "capCredits": 300,
+    "runLimitCredits": 7,
+    "note": "40 runs at a hard limit of 7 credits each is at most 280, under the approved cap of 300. A run starts only while its limit is left under the cap."
+  },
+  "entry": "k-architect",
+  "creditEstimate": {
+    "unit": "credits per run, mid estimate",
+    "perRun": 3.5,
+    "lowFactor": 0.6,
+    "highFactor": 1.6,
+    "basis": "Single-agent document task on this model: about 3 to 3.5 credits (studies references-read and references-read-split). The cores are 16,000 to 23,000 characters, a little longer than the skills of study R."
+  },
+  "passBar": {
+    "core": "every core fact in the answer in 3 of 3 split runs",
+    "reference": "every reference fact in the answer in 3 of 3 split runs and at a rate at or above the baseline"
+  }
+}

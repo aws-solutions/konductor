@@ -77,6 +77,14 @@ test('run-refs-split.sh: the stub cases pass (plan writes nothing, the queue wai
   assert.match(r.stdout, /ALL PASS/);
 });
 
+test('run-refs-tail.sh: the stub cases pass (plan writes nothing, the gate refuses with the reason, the waits hold no lock, 40 runs in order with the hard limit and three locks held, frozen gate choice, cap, pin, frozen hash, changed tree, refused read)', { timeout: 280000 }, () => {
+  const env = { ...process.env };
+  for (const k of ['R', 'RT', 'RR', 'S4', 'QDIR', 'QUEUE_LOCK', 'REST_LOCK', 'OWN_LOCK', 'HEAVY_LOCK', 'BENCH_JS', 'KBIN', 'KBIN_PIN', 'CACHE', 'MANIFEST', 'RMANIFEST', 'CALLS', 'POLL_S', 'QWAIT_MAX', 'WAIT_MAX', 'WAIT_STEP', 'HOST_CHECK', 'GIT_CHECK', 'REFS_REFUSED_FILE', 'QLOCK', 'RLOCK', 'TM']) delete env[k];
+  const r = spawnSync('bash', [path.join(__dirname, '..', '..', 'ops', 'workspace', 'test-run-refs-tail.sh')], { encoding: 'utf8', env, timeout: 275000 });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /ALL PASS/);
+});
+
 test('run-skill-keep-prune.sh: the stub cases pass (plans make no paid call, stage commands, caps, kiro-cli pin, lock)', { timeout: 60000 }, () => {
   const env = { ...process.env };
   for (const k of ['KP_WORK', 'KP_RUN', 'OWN_LOCK', 'BENCH_JS', 'KBIN', 'KBIN_PIN', 'CALLS']) delete env[k];
