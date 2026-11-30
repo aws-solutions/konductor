@@ -27,6 +27,7 @@ import { checkRowErrors } from '../designer-view/ChecksPanel';
 import {
   CHECK_DUPLICATE_ERROR,
   CHECK_ID_ERROR,
+  CHECK_RUN_BLANK_ERROR,
   CHECK_RUN_ERROR,
 } from '../designer/core/checks-spots';
 import { CHECK_REFERENCE_ERROR } from '../designer/core/done-when-text';
@@ -684,6 +685,7 @@ export function DesignView({
     ((refusal === CHECK_ID_ERROR ||
       refusal === CHECK_DUPLICATE_ERROR ||
       refusal === CHECK_RUN_ERROR ||
+      refusal === CHECK_RUN_BLANK_ERROR ||
       refusal === CHECK_REFERENCE_ERROR) &&
       (checkFieldFailure !== undefined || doneWhenFailure !== undefined));
   const pageRefusal = fieldRefusal ? undefined : refusal;

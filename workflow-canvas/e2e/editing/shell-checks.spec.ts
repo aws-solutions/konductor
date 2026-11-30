@@ -96,3 +96,46 @@ test('disables check and done_when controls while raw YAML is pending', async ({
   await designer.stage('draft').click();
   await expect(panel.getByRole('button', { name: 'done_when' })).toBeDisabled();
 });
+
+test('holds Save back for a blank run argument line', async ({ designer }) => {
+  await designer.page
+    .getByRole('button', { name: /checks 1, edit acceptance checks/ })
+    .click();
+  const panel = designer.page.getByRole('tabpanel', { name: 'Properties' });
+  await panel.getByRole('button', { name: 'Check kind 1' }).click();
+  await designer.page.getByRole('option', { name: 'run' }).click();
+  const run = panel.getByRole('textbox', { name: 'run', exact: true });
+  await run.fill('npm\ntest');
+  await designer.expectSaveEnabled(true);
+
+  // The blank line a stray Enter after the last argument leaves behind.
+  await run.fill('npm\ntest\n');
+
+  await expect(run).toHaveAttribute('aria-invalid', 'true');
+  expect(await describedText(run)).toContain('blank argument line');
+  await designer.expectSaveEnabled(false);
+  // The reason belongs to the field, not to the page.
+  await expect(designer.page.getByTestId('save-refused')).toHaveCount(0);
+
+  await run.fill('npm\ntest');
+  await expect(run).not.toHaveAttribute('aria-invalid', 'true');
+  await designer.expectSaveEnabled(true);
+});
+
+test('leaves an empty argument to the YAML tab', async ({ designer }) => {
+  await designer.openYaml();
+  const yaml = designer.page.getByTestId('yaml-text');
+  await yaml.fill(
+    (await yaml.inputValue()).replace(
+      '      file: README.md',
+      '      run: [npm, test, ""]',
+    ),
+  );
+  await designer.expectSaveEnabled(true);
+  await designer.save.click();
+  await designer.expectStatus('Saved');
+
+  await expect(designer.page.getByTestId('yaml-text')).toHaveValue(
+    /run: \[npm, test, ""\]/,
+  );
+});
