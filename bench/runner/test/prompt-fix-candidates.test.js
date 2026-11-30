@@ -317,3 +317,23 @@ test('applyEdits: an edit on the raw agent spec (welcomeMessage outside the prom
   assert.equal(j.clientConfig.kiroCli.welcomeMessage, 'verify results');
   assert.throws(() => applyEdits(read, [{ fix: 'd', file: SPEC, before: 'not there', after: 'x' }]), /fix d.*found 0 times/);
 });
+
+// Fable's skill-routing Changes 1 and 2 (reports/fable-skill-loading-root-cause-2026-11-30.md section 4), byte for byte; Change 3 is a
+// separate konductor PR (Rust) and is not in the arm.
+test('the v5q arm carries Fable\'s skill-routing Changes 1 and 2 and not Change 3', { skip: !hasBase && 'no c042c7ba in this clone' }, () => {
+  const read = (rel) => spawnSync('git', ['-C', repo, 'show', `${BASE}:${rel}`], { encoding: 'utf8', maxBuffer: 1 << 26 }).stdout;
+  const v5 = applyEdits(read, [...EDITS, ...REPLY_EDITS, ...V3_EDITS, ...V4_EDITS, ...SAGE_EDITS, ...V5Q_EDITS]);
+  const prompt = JSON.parse(v5.get(SPEC)).config.systemPrompt;
+  const dw = v5.get('context/k-direct-work.md');
+  assert.ok(dw.includes('otherwise follow the codebase\'s own conventions. Before your first code or test write, load `verification` and `code-review`, on any stack: follow `verification` up to your final reply, and use `code-review` on your own change before the gate line. Before design or threat-model work'), 'Change 1, the code sentence');
+  assert.ok(dw.includes('\n| code | yes, unless Verification Protocol item 2 exempts it | `code-review`, done by you |\n'), 'Change 1, the code row');
+  assert.ok(!dw.includes('| code | yes, unless Verification Protocol item 2 exempts it | none |'), 'the old code row is gone');
+  assert.ok(dw.includes('Name the same checker skill in the brief. For code, name `code-review`, plus `backend-review` or `frontend-review` under the same stack condition, and ask for a review against the codebase\'s conventions as well.'), 'Change 1, the reviewer brief');
+  assert.ok(!dw.includes('otherwise ask for a review against the codebase\'s conventions.'), 'the old brief clause is gone');
+  const bullet = '- Before a final reply that follows a file change: did I load `verification`, and `code-review` for code? If not, load them now and apply them before the reply.\n';
+  assert.ok(prompt.includes(`not a team plan? If not, spawn the reviewer now.\n${bullet}`), 'Change 2, the Self-Check bullet right after the gate bullet');
+  assert.ok(prompt.indexOf(bullet) < prompt.indexOf('- Did every spawn this turn'), 'the bullet sits before the spawn bullet');
+  assert.ok(prompt.includes('See the delegation-protocol skill for the full agent registry. Load `delegation-protocol` before your first spawn.\nLoad `verification` before your first code write and keep to it until you report done.\n'), 'Change 2, the Routing split');
+  assert.ok(!prompt.includes('and `verification` before reporting done'), 'the joined Routing sentence is gone');
+  assert.ok(!dw.includes('get_skill <sop-name>') && !prompt.includes('`k-quality-assurance` for E2E or browser test code'), 'Change 3 is not in the arm');
+});

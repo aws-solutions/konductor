@@ -10,7 +10,8 @@
 // --with v3 is p1p2 plus changes A to D of reports/adaptive-plan-line-p12-2026-11-28.md (V3_EDITS), the adaptive-v3 arm.
 // --with v4 is v3 plus the gate-line change (V4_EDITS): two exact Review gate lines, never `ran none`.
 // --with v5q is v4, then the Sage edits of the PR stack (SAGE_EDITS; an edit marked `doubt` waits for a verdict and is left out), then the quality fixes Q1, Q2, Q3, C5, L2, L3,
-// L4 and L6 (V5Q_EDITS): the tree holds the integrated work, one more round of questions, a Plan line after one look. Edits
+// L4 and L6, then Fable's skill-routing changes SR1 and SR2 (V5Q_EDITS): the tree holds the integrated work, one more round of
+// questions, a Plan line after one look, and code work loads `verification` and `code-review`. Edits
 // the Sage edits touch in other files (skills, a SOP, two context files) are written too and listed in the variant ops.
 // Writes every changed or new file under DIR at its repo path (context/..., agents/..., cli/README.md, docs/...), so DIR
 // can be a fresh directory for the arm or a checkout of c042c7ba for konductor's own tests. Prints the cap variant ops:

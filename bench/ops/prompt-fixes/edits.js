@@ -611,6 +611,40 @@ const V5Q_EDITS = [
     before: '- Does my first message open with the mode, `Plan:` and `Skills:` lines (the `Skills:` line skipped only as Communication Style allows)? If not, write them now, before the next tool call.',
     after: '- Does my first message open with the mode, `Plan:` and `Skills:` lines (the `Skills:` line skipped only as Communication Style allows)? If not, write them now, before any write, spawn or second read.',
   },
+  // Fable's skill-routing Changes 1 and 2 (reports/fable-skill-loading-root-cause-2026-11-30.md section 4), byte for byte: code work
+  // loads `verification` and `code-review` before its first write, the reviewer brief names `code-review`, and the Self-Check and
+  // Routing lines check them at done. Change 3 (the e2e SOP lookup) is a konductor Rust change and a separate PR, not in the arm.
+  {
+    fix: 'SR1',
+    file: DW,
+    before: 'otherwise follow the codebase\'s own conventions. Before design or threat-model work',
+    after: 'otherwise follow the codebase\'s own conventions. Before your first code or test write, load `verification` and `code-review`, on any stack: follow `verification` up to your final reply, and use `code-review` on your own change before the gate line. Before design or threat-model work',
+  },
+  {
+    fix: 'SR1',
+    file: DW,
+    before: '| code | yes, unless Verification Protocol item 2 exempts it | none |',
+    after: '| code | yes, unless Verification Protocol item 2 exempts it | `code-review`, done by you |',
+  },
+  {
+    fix: 'SR1',
+    file: DW,
+    before: 'Name the same checker skill in the brief, and `backend-review` or `frontend-review` for code under the same stack condition; otherwise ask for a review against the codebase\'s conventions.',
+    after: 'Name the same checker skill in the brief. For code, name `code-review`, plus `backend-review` or `frontend-review` under the same stack condition, and ask for a review against the codebase\'s conventions as well.',
+  },
+  // Fable's diff puts the bullet right after the gate bullet; the arm's Q1 bullet now sits between it and the spawn bullet.
+  {
+    fix: 'SR2',
+    file: PROMPT,
+    before: 'not a team plan? If not, spawn the reviewer now.\n',
+    after: 'not a team plan? If not, spawn the reviewer now.\n- Before a final reply that follows a file change: did I load `verification`, and `code-review` for code? If not, load them now and apply them before the reply.\n',
+  },
+  {
+    fix: 'SR2',
+    file: PROMPT,
+    before: 'Load `delegation-protocol` before your first spawn and `verification` before reporting done.',
+    after: 'Load `delegation-protocol` before your first spawn.\nLoad `verification` before your first code write and keep to it until you report done.',
+  },
 ];
 
 // The files an arm replaces or adds (cap variant ops); the docs are applied only to the test copy.

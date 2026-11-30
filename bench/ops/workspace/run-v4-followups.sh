@@ -15,7 +15,7 @@
 #   bash run-v4-followups.sh v5q --plan             free: builds and freezes the v5q arm (its only write), prints the 50 runs, the cap, the
 #                                                   forecast and the checks; no model call
 #   bash run-v4-followups.sh v5q                    PAID (credits, cap V5Q_CAP 1200; judge USD, cap V5Q_JUDGE_CAP 10): vanilla and
-#                                                   konductor-adaptive-v5q (v4 plus Q1, Q2, Q3, C5, L2, L3, L4, L6) on five tasks
+#                                                   konductor-adaptive-v5q (v4 plus Q1, Q2, Q3, C5, L2, L3, L4, L6, SR1, SR2) on five tasks
 #                                                   (backlog x6, t2 x5, t6 x5, t4 x3, t1 x3, and the Fix 1 probe x3), then the hidden-test report, the blind quality pack and a probe report
 #   bash run-v4-followups.sh l1probe --plan         free: the one probe run, the reviewer model, the cap and the checks; no write
 #   bash run-v4-followups.sh l1probe                PAID (credits, cap L1_CAP 5): one tiny task on the v5q arm with the k-developer reviewer
@@ -596,7 +596,7 @@ v5q_plan() {
   why=$(runner_why)
   v5q_arm
   n=$(node "$V5QP" cells | wc -l)
-  echo "konductor-adaptive-v5q (v4 plus Q1, Q2, Q3, C5, L2, L3, L4, L6; reviews kept, no cost change) against vanilla (free plan: builds and freezes the arm under $V5Q, no model call)"
+  echo "konductor-adaptive-v5q (v4 plus Q1, Q2, Q3, C5, L2, L3, L4, L6, SR1, SR2; reviews kept, no cost change) against vanilla (free plan: builds and freezes the arm under $V5Q, no model call)"
   while read -r task reps; do echo "  $task vanilla r1..r$reps, konductor-adaptive-v5q r1..r$reps"; done < <(node "$V5QP" tasks)
   echo "runs: $n, one bench call each, parallel 1; pinned kiro-cli $KBIN (sha256 ${KBIN_PIN:0:12}); model claude-sonnet-5.5, effort high; t6 --timeout-sec $(node "$V5QP" timeout t6-req-data-export)"
   echo "cap: $V5Q_CAP credits; hard run limits vanilla $V5Q_LIMIT_VANILLA, v5q $V5Q_LIMIT_ADAPTIVE; a run starts only with its limit left; from $(node -p "0.6 * $V5Q_CAP") credits spent, only while spent plus the runs left stay within the cap"
