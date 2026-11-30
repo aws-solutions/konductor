@@ -182,14 +182,14 @@ test('the v5q candidate (v4, then Q1, Q2, Q3, C5, L2, L3, L4 and L6) applies onc
   assert.ok(!prompt.includes('ask once more before you write. Otherwise'), 'Q3: no dangling Otherwise');
   assert.ok(prompt.includes('after at most one read-only command that lists the files and opens the ones the request names, and before any write or spawn, with the exceptions below for the `Skills:` line and for `coordinator` mode: the mode line'), 'C5');
   assert.ok(prompt.includes('Do not write `unknown` for the number of parts when the request names them.'), 'C5 unknown');
-  assert.ok(dw.includes('Decide how to work before your first write or spawn. You may look first with one read-only command') && !dw.includes('from the request alone'), 'C5b: no contradiction');
+  assert.ok(dw.includes('Decide how to work for each request before its first write or spawn. You may look first with one read-only command that lists the files and opens the ones the request names. Then write the Plan line (Communication Style). Reading more files may change your choice; if it does, write a `Plan changed:` line. An answer to your own question is part of the same request: do not write a new Plan line for it.') && !dw.includes('from the request alone'), 'Fable\'s merged plan sentence (S421.7 with C5b)');
   assert.ok(!prompt.includes('before any tool call, with no exception'), 'the v4 sentence is gone');
   assert.ok(dw.includes('build a table of every rule or requirement in the request and its documents, mark each one met, unmet or not testable with the file and line'), 'L2');
   assert.ok(dw.includes('write one test per rule first, see it fail, then write the code, unless the request rules out new tests or new files; then say so in one line.') && dw.includes('see it fail, then write the code, unless the request rules out new tests or new files for that part.'), 'L3 with its guard');
   assert.ok(prompt.includes('quote the line that supports it, from a source file or from the user\'s own words in this conversation, or mark the sentence as an assumption. A changed sentence with neither is a new finding; correct it before the re-review.'), 'L4');
   assert.ok(prompt.includes('- After the header lines and before your first write, list the decisions the files leave open. Each one is a question you ask (only when a person can answer), an assumption you name in one line, or out of scope.'), 'L6');
-  assert.ok(prompt.indexOf('A later request in the same session starts with its own `Plan:` line.') < prompt.indexOf('- After the header lines and before your first write'), 'L6 sits after the header bullet');
-  assert.ok(prompt.includes('- Does my first message open with the mode, `Plan:` and `Skills:` lines (the `Skills:` line skipped only as Communication Style allows)? If not, write them now, before the next tool call.'), 'S421.4 holds the Self-Check Plan bullet');
+  assert.ok(prompt.indexOf('on Claude Code.\n- After the header lines and before your first write') > prompt.indexOf('Skip the `Skills:` line only for a question') && prompt.indexOf('- After the header lines and before your first write') < prompt.indexOf('## Self-Check'), 'L6 sits after the Skills paragraph of the header-lines bullet, not inside it');
+  assert.ok(prompt.includes('- Does my first message open with the mode, `Plan:` and `Skills:` lines (the `Skills:` line skipped only as Communication Style allows)? If not, write them now, before any write, spawn or second read.') && !prompt.includes('write them now, before the next tool call'), 'Fable\'s merged Self-Check bullet (S421.4 with edit 14)');
   // No cost fix and no removed review: the gate line, the review table, the 50-line exemption and the re-review stay as in v4.
   const p4 = JSON.parse(v4.get(SPEC)).config.systemPrompt;
   for (const s of ['`Review gate: ran <agent-name>`', '`Review gate: not-needed`', 'one re-review of every CRITICAL or IMPORTANT finding']) assert.ok(prompt.includes(s) && p4.includes(s), s);
@@ -199,10 +199,11 @@ test('the v5q candidate (v4, then Q1, Q2, Q3, C5, L2, L3, L4 and L6) applies onc
   const afterPrompt = (e) => (e.file.endsWith('#systemPrompt') ? prompt : v5.get(e.file));
   const arm = SAGE_EDITS.filter((e) => !e.doubt);
   for (const [i, e] of SAGE_EDITS.entries()) {
-    assert.equal(Boolean(e.doubt), ['S421.6', 'S421.7'].includes(e.fix), `${e.fix}: only the two doubts Fable has not ruled on (S421.6, S421.7) are held back`);
+    assert.equal(Boolean(e.doubt), false, `${e.fix}: Fable has ruled on every doubt, so no edit is held back`);
     const has = (afterPrompt(e) ?? '').includes(e.after.trim()); // a file only a doubted edit touches is not written at all
     // A later edit may rewrite part of this edit's text (a v5q edit, or a later Sage edit whose "before" is inside this "after"); then the text is checked there.
-    const rewritten = arm.slice(arm.indexOf(e) + 1).some((x) => x.file === e.file && e.after.includes(x.before.trim())) || V5Q_EDITS.some((x) => x.file === e.file && e.after.includes(x.before.trim()));
+    const overlaps = (x) => x.file === e.file && (e.after.includes(x.before.trim()) || x.before.includes(e.after.trim()));
+    const rewritten = arm.slice(arm.indexOf(e) + 1).some(overlaps) || V5Q_EDITS.some(overlaps);
     if (!has && !e.doubt && rewritten) continue;
     assert.equal(has, !e.doubt, `${e.fix} ${e.doubt ? 'is in doubt and must not be in the arm' : 'must be in the arm'}`);
     assert.ok(i >= 0);
@@ -227,7 +228,7 @@ test('build-candidates --with v5q writes the v5q arm files', { skip: !hasBase &&
 
 // The PR stack top (konductor branch crew/mate/kv5-08-header-lines): v4 plus the Sage edits, doubts included, rebuilds every konductor file the
 // edits touch byte for byte. The arm is that plus the v5q edits, minus the edits in doubt; this test is how the equality was checked.
-const STACK_TOP = 'a4d1d3e4f6681dba47789fa6d720b2bb50730c4e';
+const STACK_TOP = 'b5f43ccf2766c3b4e556c4938a5ed2b777b1df66';
 const hasTop = spawnSync('git', ['-C', repo, 'cat-file', '-e', `${STACK_TOP}^{commit}`]).status === 0;
 test('v4 plus every Sage edit equals the PR stack top for each file the edits touch', { skip: (!hasBase || !hasTop) && 'no c042c7ba or PR stack top in this clone' }, () => {
   const read = (rel) => spawnSync('git', ['-C', repo, 'show', `${BASE}:${rel}`], { encoding: 'utf8', maxBuffer: 1 << 26 }).stdout;
@@ -264,7 +265,7 @@ test('build-candidates --with v5q writes the Sage files and puts them in the var
   assert.match(logs.join('\n'), /skill:constraints=.*skill:code-review=.*sop:k-light-ui-testing=/);
 });
 
-test('Fable\'s verdicts on the doubts: S414.3, S416.3 and S420.7 are in the arm, S415.1 is dropped and the v4 wording stays; S421.6 and S421.7 wait', { skip: !hasBase && 'no c042c7ba in this clone' }, () => {
+test('Fable\'s verdicts on the doubts: S414.3, S416.3 and S420.7 are in the arm, S415.1 and S421.6 are dropped, and S421.7 is Fable\'s merged sentence', { skip: !hasBase && 'no c042c7ba in this clone' }, () => {
   const fs = require('node:fs');
   const { main } = require('../../ops/prompt-fixes/build-candidates.js');
   const d = mkScratch('pfcv-');
@@ -282,7 +283,9 @@ test('Fable\'s verdicts on the doubts: S414.3, S416.3 and S420.7 are in the arm,
   assert.ok(!SAGE_EDITS.some((e) => e.fix === 'S415.1'), 'S415.1 is not listed');
   assert.ok(read('context/k-direct-work.md').includes('gives the parameters, or nobody can answer, do not stop at the name:'), 'the v4 wording "gives the parameters" stays');
   assert.ok(SAGE_EDITS.some((e) => e.fix === 'S415.2'), 'S415.2 to S415.5 stay');
-  for (const fix of ['S421.6', 'S421.7']) assert.ok(SAGE_EDITS.find((e) => e.fix === fix).doubt, `${fix} is not ruled yet`);
+  for (const fix of ['S415.1', 'S421.6']) assert.ok(!SAGE_EDITS.some((e) => e.fix === fix), `${fix} is not in the Sage list (dropped)`);
+  assert.ok(SAGE_EDITS.some((e) => e.fix === 'S421.7'), 'S421.7 is in the Sage list; Fable\'s merged sentence (the C5b edit) rewrites it');
+  assert.ok(SAGE_EDITS.some((e) => e.fix === 'S421.9'), 'S421.9 (the skill cap is for the header line only) is in the list');
   const err = console.error;
   console.error = () => {};
   try { assert.equal(main(['--repo', repo, '--out', mkScratch('pfcv-x-'), '--with', 'v5q-ruled']), 64, 'the ruled set is gone'); } finally { console.error = err; }

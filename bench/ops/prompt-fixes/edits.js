@@ -493,16 +493,14 @@ const SAGE_EDITS = [
     after: 'A `Plan:` line without the word `solo` or `team` is not a plan. In `coordinator` mode the hook\'s Step 1 comes first: read the rules file it names, then write the mode line, the heading line it asks for, and `Plan: team (<agents>)`. A later request in the same session starts with its own `Plan:` line.',
   },
   {
-    fix: 'S421.6',
+    fix: 'S421.9',
     file: PROMPT,
-    doubt: 'keep',
     before: 'at most 3, before you start the work.',
-    after: 'at most 3, before you start the work. The cap covers the header line; when a Direct Work rule later loads another skill, write `Skills added: <name>`.',
+    after: 'at most 3, before you start the work. The cap is for the header line only: a skill a Direct Work rule calls for later is loaded too.',
   },
   {
     fix: 'S421.7',
     file: DW,
-    doubt: 'keep',
     before: 'Decide how to work before your first tool call.',
     after: 'Decide how to work for each request before its first tool call.',
   },
@@ -554,8 +552,8 @@ const V5Q_EDITS = [
   {
     fix: 'L6',
     file: PROMPT,
-    before: 'A later request in the same session starts with its own `Plan:` line.\n',
-    after: 'A later request in the same session starts with its own `Plan:` line.\n- After the header lines and before your first write, list the decisions the files leave open. Each one is a question you ask (only when a person can answer), an assumption you name in one line, or out of scope.\n',
+    before: 'read them from `.kiro/skills/<name>/SKILL.md` on Kiro CLI or `.claude/skills/<name>/SKILL.md` on Claude Code.\n',
+    after: 'read them from `.kiro/skills/<name>/SKILL.md` on Kiro CLI or `.claude/skills/<name>/SKILL.md` on Claude Code.\n- After the header lines and before your first write, list the decisions the files leave open. Each one is a question you ask (only when a person can answer), an assumption you name in one line, or out of scope.\n',
   },
   {
     fix: 'Q1',
@@ -603,8 +601,15 @@ const V5Q_EDITS = [
   {
     fix: 'C5b',
     file: DW,
-    before: 'Decide how to work before your first tool call. Write the Plan line (Communication Style) from the request alone. Reading files may change your choice; if it does, write a `Plan changed:` line.',
-    after: 'Decide how to work before your first write or spawn. You may look first with one read-only command that lists the files and opens the ones the request names. Then write the Plan line (Communication Style). Reading more files may change your choice; if it does, write a `Plan changed:` line.',
+    before: 'Decide how to work for each request before its first tool call. Write the Plan line (Communication Style) from the request alone. Reading files may change your choice; if it does, write a `Plan changed:` line.',
+    after: 'Decide how to work for each request before its first write or spawn. You may look first with one read-only command that lists the files and opens the ones the request names. Then write the Plan line (Communication Style). Reading more files may change your choice; if it does, write a `Plan changed:` line. An answer to your own question is part of the same request: do not write a new Plan line for it.',
+  },
+  // Fable's merged Self-Check bullet (S421.4 with her pass 1 edit 14): the one read-only look C5 allows is not forbidden by "before the next tool call".
+  {
+    fix: '14',
+    file: PROMPT,
+    before: '- Does my first message open with the mode, `Plan:` and `Skills:` lines (the `Skills:` line skipped only as Communication Style allows)? If not, write them now, before the next tool call.',
+    after: '- Does my first message open with the mode, `Plan:` and `Skills:` lines (the `Skills:` line skipped only as Communication Style allows)? If not, write them now, before any write, spawn or second read.',
   },
 ];
 
