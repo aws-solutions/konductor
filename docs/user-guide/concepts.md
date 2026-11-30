@@ -153,9 +153,8 @@ A **context file** is Markdown loaded into an agent's memory *at session start* 
 active for the whole session — unlike a skill, which loads on demand. Context files are for
 rules that must never be missed.
 
-There are five today. `context/k-core-rules.md` holds the NEVER DO rules, the writing-habits
-rule, and the engineering practices, and all 11 agents load it. `context/k-specialist-rules.md` holds the specialist
-handoff rules, and the eight `k-*` specialists load it. `context/k-direct-work.md` is loaded by `konductor`;
+There are four today. `context/k-core-rules.md` holds the NEVER DO rules, the writing-habits
+rule, and the engineering practices, and all 11 agents load it. `context/k-direct-work.md` is loaded by `konductor`;
 `context/k-orchestrator-routing-rules.md` is loaded by the mux and cmux orchestrators (see
 Orchestration shapes); `context/k-orchestrator-shared.md` holds the handoff, split, denial, brief and
 capability-routing rules, and all three orchestrators load it. The routing rules file contains the coordinator rules and three `[CODE RED]`
