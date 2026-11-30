@@ -4,7 +4,7 @@ Run `stub-e2e`. Generated 2026-11-12T12:00:00.000Z. Label rules dated 2026-11-10
 
 **STUB DATA: not a measurement.** This run used the stub provider, which makes up its answers, judgments and costs. Nothing below says anything about a skill.
 
-Controls: **NONE** (the run includes no control, so the readings are not trusted).
+Controls: **NONE** (no control was read in this report, so the readings are not trusted).
 
 How to read a label: it describes one run on generated tasks under one judge panel. It is not a keep or prune verdict. `teaches conventions` is a call for a person: the model follows the skill's rules, and a neutral judge cannot say whether the team wants them. `helps quality` has no positive control yet: read it as "A's interval is above 0 on these tasks" and nothing stronger.
 
@@ -49,7 +49,7 @@ A suggested verdict is read from the same pooled A and B readings as the label. 
 
 ## Controls
 
-No control is in this run.
+No control was read in this report.
 
 ## brew-log
 

@@ -591,10 +591,10 @@ test('a run with no control is not trusted: the labels are shown with a NONE lin
   const md = report.renderReportMarkdown(summary);
   assert.match(
     md,
-    /Controls: \*\*NONE\*\* \(the run includes no control, so the readings are not trusted\)/,
+    /Controls: \*\*NONE\*\* \(no control was read in this report, so the readings are not trusted\)/,
   );
   assert.match(md, /\| `helps-skill` \| \*\*helps quality\*\* \|/);
-  assert.match(md, /No control is in this run\./);
+  assert.match(md, /No control was read in this report\./);
   assert.doesNotMatch(md, /controls: FAIL/);
 });
 

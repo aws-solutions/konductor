@@ -111,6 +111,36 @@ function writeFiles(files) {
   }
 }
 
+/** The entries of `folder` (recursively, as Dirent objects), or [] when it is missing. */
+function entriesUnder(folder, recursive) {
+  try {
+    return fs.readdirSync(folder, { recursive, withFileTypes: true });
+  } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return [];
+    throw error;
+  }
+}
+
+/**
+ * True when the run folder holds a stored answer, checklist or judgment of `skill`, whether or not `--skills` names
+ * it. The folders are those of layout.answerFile, checklistFile and judgmentFile: one folder per skill under the
+ * run folder, and under each judgment scale.
+ */
+function runHoldsData(layout, skill) {
+  const scales = entriesUnder(path.join(layout.runDir, 'judgments'), false).map(
+    (entry) => entry.name,
+  );
+  return [
+    path.join(layout.runDir, 'answers', skill),
+    path.join(layout.runDir, 'checklists', skill),
+    ...scales.map((scale) =>
+      path.join(layout.runDir, 'judgments', scale, skill),
+    ),
+  ].some((folder) =>
+    entriesUnder(folder, true).some((entry) => entry.isFile()),
+  );
+}
+
 /**
  * What the report reads of one skill: { summary, label, details, convention }. `row` is the skill's plan row.
  */
@@ -203,6 +233,34 @@ function collectReport({
   const judgeInput = createJudgeInput({ literals: [] });
   const measured = [];
   let convention = null;
+  // A run that holds data of convention-control is read with it even when --skills leaves it out. Otherwise a failing
+  // control could be left out by the command line: the controls would read NONE and the labels would be published
+  // as trusted. The control is never labeled; it only goes to the controls check, as when it is named.
+  if (
+    !skills.includes(CONVENTION_CONTROL) &&
+    runHoldsData(layout, CONVENTION_CONTROL)
+  ) {
+    const controlPlan = buildPlan({
+      layout,
+      config,
+      skills: [CONVENTION_CONTROL],
+    });
+    // The plan of the control carries its own warnings (such as a baseline note); report them as the plan of a named
+    // control would, so leaving the control out of --skills does not hide them.
+    warnings.push(...controlPlan.warnings);
+    const [controlRow] = controlPlan.skills;
+    convention = readOneSkill({
+      layout,
+      config,
+      row: controlRow,
+      judgeInput,
+      armsTmpRoot,
+      warnings,
+    }).summary;
+    warnings.push(
+      `${CONVENTION_CONTROL}: read from the run and not named in --skills, because the run holds its data and a run is trusted only when every control it holds passes`,
+    );
+  }
   for (const row of plan.skills) {
     const read = readOneSkill({
       layout,

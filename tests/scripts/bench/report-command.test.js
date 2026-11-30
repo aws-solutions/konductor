@@ -7,10 +7,12 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
 const bench = require('../../../scripts/bench/bench');
+const job = require('../../../scripts/bench/job');
 const { createLayout } = require('../../../scripts/bench/lib/layout');
 const { LABELS, VERDICTS } = require('../../../scripts/bench/lib/labels');
 const helpers = require('./helpers');
@@ -385,6 +387,252 @@ test('report: when a control fails, the line on stdout withholds the labels as r
       'utf8',
     );
     assert.match(markdown, /\| `brew-log` \| withheld \(controls: FAIL\) \|/);
+  }));
+
+/**
+ * Adds convention-control to the fixture repo at `root` as a copy of brew-log (its SKILL.md, baseline and agent
+ * declaration), so a stubbed run can judge it. The copy's rules.json and tasks file name the new skill and carry the
+ * hashes of the new files, so `plan` finds it ready. The files go where the layout of `root` puts a control, so the
+ * helper works wherever the layout keeps its control skills and baselines.
+ */
+function addDerivedControl(root) {
+  const control = 'convention-control';
+  const layout = createLayout({ root });
+  const sha = (file) =>
+    crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+  fs.cpSync(layout.skillDir('brew-log'), layout.skillDir(control), {
+    recursive: true,
+  });
+  fs.cpSync(layout.baselineDir('brew-log'), layout.baselineDir(control), {
+    recursive: true,
+  });
+  const folder = layout.baselineDir(control);
+  for (const name of fs.readdirSync(folder)) {
+    const file = path.join(folder, name);
+    fs.writeFileSync(
+      file,
+      fs.readFileSync(file, 'utf8').split('brew-log').join(control),
+    );
+  }
+  helpers.update(layout.rulesFile(control), (rules) => {
+    rules.skill_md_sha256 = sha(layout.skillMd(control));
+  });
+  helpers.update(layout.tasksFile(control, 'b1'), (tasks) => {
+    tasks.rules_sha256 = sha(layout.rulesFile(control));
+  });
+  // Where the layout has no fixed agent for a control, an agent has to declare it.
+  helpers.update(
+    path.join(root, 'agents', 'k-developer.agent-spec.json'),
+    (agent) => agent.dependencies.skills.skillNames.push(control),
+  );
+  return control;
+}
+
+/** Runs `next` and the job it names, over and over, until `next` says done: a stubbed run of `skills`. */
+async function runStubbed({ root, configFile, runId, skills }) {
+  const common = [
+    '--skills',
+    skills,
+    '--run',
+    runId,
+    '--root',
+    root,
+    '--config',
+    configFile,
+    '--provider',
+    'stub',
+    '--max-usd',
+    '30',
+  ];
+  for (let round = 0; round < 60; round += 1) {
+    const io = capture();
+    const code = await bench.main(['next', ...common], io, {});
+    assert.equal(io.errors, '', io.errors);
+    const result = JSON.parse(io.text);
+    if (result.next !== 'job') {
+      assert.equal(result.next, 'done', `next exit ${code}: ${io.text}`);
+      return;
+    }
+    const jobIo = capture();
+    assert.equal(await job.main(result.command.slice(2), jobIo), 0, jobIo.text);
+  }
+  assert.fail('the stubbed run did not finish within 60 rounds');
+}
+
+/** Runs `report` for `skills` over a stubbed run and returns the one-line result the command prints. */
+function reportStubbed({ root, configFile, runId, skills }) {
+  const io = capture();
+  const code = bench.main(
+    [
+      'report',
+      '--skills',
+      skills,
+      '--run',
+      runId,
+      '--root',
+      root,
+      '--config',
+      configFile,
+      '--provider',
+      'stub',
+    ],
+    io,
+    {},
+    { now: NOW },
+  );
+  assert.equal(code, 0, io.errors);
+  return JSON.parse(io.text);
+}
+
+test('report: a failed convention-control in the run is read though --skills leaves it out, so the labels are withheld', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const root = path.join(dir, 'repo');
+    fs.cpSync(helpers.fixtureRoot(), root, { recursive: true });
+    const control = addDerivedControl(root);
+    const configFile = path.join(dir, 'settings.json');
+    helpers.write(
+      configFile,
+      helpers.settingsWith({ subject_concurrency: 1 }),
+    );
+    const runId = 'stub-control';
+    await runStubbed({ root, configFile, runId, skills: control });
+    const reportOf = (skills) =>
+      reportStubbed({ root, configFile, runId, skills });
+    const layout = createLayout({ root, runId });
+
+    // The control, named: the stub judgments give B a gain, but A's interval is also above 0, so it fails.
+    const named = reportOf(`brew-log,${control}`);
+    assert.equal(named.controls_status, 'FAIL');
+    const namedControl = helpers.readJson(layout.reportJson).controls[control];
+    assert.equal(namedControl.status, 'FAIL');
+    assert.equal(
+      namedControl.checks.find((entry) => entry.name === 'A interval contains 0')
+        .ok,
+      false,
+    );
+    const namedWarnings = helpers.readJson(layout.reportJson).warnings;
+    assert.ok(
+      !namedWarnings.some((line) => /not named in --skills/.test(line)),
+      'a control that is named gets no warning',
+    );
+
+    // The control, left out of --skills: the run still holds its data, so it is read, fails and withholds the labels.
+    const left = reportOf('brew-log');
+    assert.equal(left.controls_status, 'FAIL');
+    assert.equal(left.labels_published, false);
+    assert.deepEqual(left.labels, { 'brew-log': 'withheld (controls: FAIL)' });
+    const leftReport = helpers.readJson(layout.reportJson);
+    assert.deepEqual(leftReport.controls[control], namedControl);
+    assert.deepEqual(
+      leftReport.skills.map((entry) => entry.skill),
+      ['brew-log'],
+      'the control is never in the label table',
+    );
+    assert.ok(
+      leftReport.warnings.some(
+        (line) =>
+          line.startsWith(`${control}: read from the run`) &&
+          /not named in --skills/.test(line),
+      ),
+      `a warning says the control was read from the run: ${leftReport.warnings}`,
+    );
+    const markdown = fs.readFileSync(layout.reportMd, 'utf8');
+    assert.match(markdown, /\*\*controls: FAIL\*\*/);
+    assert.match(markdown, /\| `brew-log` \| withheld \(controls: FAIL\) \|/);
+    assert.match(markdown, /not named in --skills/);
+  }));
+
+test('report: a convention-control that passes, left out of --skills, is read with the controls PASS, the labels shown and the warning', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const root = path.join(dir, 'repo');
+    fs.cpSync(helpers.fixtureRoot(), root, { recursive: true });
+    const control = addDerivedControl(root);
+    const configFile = path.join(dir, 'settings.json');
+    helpers.write(
+      configFile,
+      helpers.settingsWith({ subject_concurrency: 1 }),
+    );
+    const runId = 'stub-control-pass';
+    await runStubbed({ root, configFile, runId, skills: control });
+    const layout = createLayout({ root, runId });
+    // The stub judge scores the with and without answers apart on both scales, so the control would fail rule (a) of
+    // A. Give every without judgment of the outcome scale the labels of the with judgment of the same seat: the gap of
+    // A is then 0 in every task, its interval contains 0, and B keeps the gain the stub gave it.
+    const outcomeDir = path.join(
+      layout.runDir,
+      'judgments',
+      'outcome',
+      control,
+    );
+    const withoutFiles = fs
+      .readdirSync(outcomeDir, { recursive: true })
+      .filter((name) => name.endsWith('.without.json'));
+    assert.ok(withoutFiles.length > 0, 'the run holds outcome judgments');
+    for (const name of withoutFiles) {
+      const withoutFile = path.join(outcomeDir, name);
+      const withFile = withoutFile.replace(/\.without\.json$/, '.with.json');
+      const withRecord = helpers.readJson(withFile);
+      helpers.update(withoutFile, (record) => {
+        record.labels = withRecord.labels;
+        record.score = withRecord.score;
+        record.guard = withRecord.guard;
+      });
+    }
+    const reportOf = (skills) =>
+      reportStubbed({ root, configFile, runId, skills });
+
+    // The control, named: it passes and the labels are published.
+    const named = reportOf(`brew-log,${control}`);
+    assert.equal(named.controls_status, 'PASS');
+    assert.equal(named.labels_published, true);
+    assert.equal(
+      helpers.readJson(layout.reportJson).controls[control].status,
+      'PASS',
+    );
+
+    // The control, left out of --skills: read from the run, it passes, so the labels are shown, and the warning says
+    // it was read from the run.
+    const left = reportOf('brew-log');
+    assert.equal(left.controls_status, 'PASS');
+    assert.equal(left.labels_published, true);
+    assert.deepEqual(Object.keys(left.labels), ['brew-log']);
+    assert.doesNotMatch(left.labels['brew-log'], /withheld/);
+    const leftReport = helpers.readJson(layout.reportJson);
+    assert.equal(leftReport.controls[control].status, 'PASS');
+    assert.ok(
+      leftReport.warnings.some(
+        (line) =>
+          line.startsWith(`${control}: read from the run`) &&
+          /not named in --skills/.test(line),
+      ),
+      `a warning says the control was read from the run: ${leftReport.warnings}`,
+    );
+    const markdown = fs.readFileSync(layout.reportMd, 'utf8');
+    assert.match(markdown, /Controls: \*\*PASS\*\*/);
+    assert.doesNotMatch(markdown, /controls: FAIL/);
+    assert.match(markdown, /not named in --skills/);
+  }));
+
+test('report: a convention-control that the run holds no data for is not read: the controls stay NONE, with the labels shown', () =>
+  helpers.withFixtureCopy((dir) => {
+    // The control exists in the repo (skill, baseline, agent), but this run never ran it.
+    const control = addDerivedControl(dir);
+    const { code, io } = report(['--skills', 'brew-log', '--root', dir]);
+    assert.equal(code, 0, io.errors);
+    const line = JSON.parse(io.text);
+    assert.equal(line.controls_status, 'NONE');
+    assert.equal(line.labels_published, true);
+    assert.deepEqual(line.labels, { 'brew-log': 'NO DATA' });
+    const layout = createLayout({ root: dir });
+    const summary = helpers.readJson(layout.reportJson);
+    assert.deepEqual(summary.controls, {});
+    assert.ok(!summary.warnings.some((entry) => entry.includes(control)));
+    const markdown = fs.readFileSync(layout.reportMd, 'utf8');
+    assert.match(
+      markdown,
+      /Controls: \*\*NONE\*\* \(no control was read in this report, so the readings are not trusted\)/,
+    );
+    assert.match(markdown, /No control was read in this report\./);
   }));
 
 test('report: a run folder that cannot be written fails with "cannot write" (74), names report.json and leaves no temporary file', (t) => {

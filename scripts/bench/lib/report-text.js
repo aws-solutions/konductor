@@ -52,7 +52,7 @@ const formatReading = (reading) =>
 const CONTROLS_LINE = Object.freeze({
   PASS: 'every control the run includes passes',
   FAIL: 'a control failed or was not run, so the readings are not trusted',
-  NONE: 'the run includes no control, so the readings are not trusted',
+  NONE: 'no control was read in this report, so the readings are not trusted',
 });
 
 /**
@@ -61,7 +61,7 @@ const CONTROLS_LINE = Object.freeze({
  * that are not there. No control gives one line that says so.
  */
 function controlsTable(controls) {
-  if (!controls.length) return ['No control is in this run.'];
+  if (!controls.length) return ['No control was read in this report.'];
   const lines = ['| Control | Verdict | Checks |', '| --- | --- | --- |'];
   for (const [name, evaluation] of controls) {
     const checks =
