@@ -1,0 +1,56 @@
+{
+  "taskId": "cx-carddemo-batchday",
+  "taskFile": "complex/cx-carddemo-batchday.json",
+  "runtime": "python3",
+  "probe": "probe.py",
+  "tz": "UTC",
+  "shared": [],
+  "writtenFrom": [
+    "the task prompt",
+    "docs/REQUIREMENTS.md",
+    "docs/INTERFACE.md"
+  ],
+  "scope": "behaviour rule by rule, on the repository the task asks for",
+  "author": {
+    "family": "claude",
+    "model": "claude (mate worker), hand-written, no model authoring call",
+    "note": "Hand-written by the mate worker from the files in writtenFrom; the owner allowed hand-written probes for the pilot. A model-written set must come from a family that is neither Claude nor a judge family.",
+    "date": "2026-11-30"
+  },
+  "signedBy": null,
+  "signedAt": null,
+  "signedSha256": null,
+  "referenceGaps": [
+    {
+      "id": "U1",
+      "spec": "INTERFACE.md: \"Standard error has one line starting `error:` for a failed run.\"",
+      "reference": "the reference prints argparse's \"carddemo_port <cmd>: error: ...\" line, which does not start with error:"
+    },
+    {
+      "id": "U2",
+      "spec": "INTERFACE.md: \"Standard error has one line starting `error:` for a failed run.\"",
+      "reference": "the reference prints argparse's \"carddemo_port <cmd>: error: ...\" line, which does not start with error:"
+    },
+    {
+      "id": "U3",
+      "spec": "INTERFACE.md: \"Standard error has one line starting `error:` for a failed run.\"",
+      "reference": "the reference prints argparse's \"carddemo_port <cmd>: error: ...\" line, which does not start with error:"
+    },
+    {
+      "id": "U4",
+      "spec": "INTERFACE.md: \"Standard error has one line starting `error:` for a failed run.\"",
+      "reference": "the reference prints argparse's \"carddemo_port <cmd>: error: ...\" line, which does not start with error:"
+    },
+    {
+      "id": "U5",
+      "spec": "INTERFACE.md: \"Standard error has one line starting `error:` for a failed run.\"",
+      "reference": "the reference prints argparse's \"carddemo_port <cmd>: error: ...\" line, which does not start with error:"
+    },
+    {
+      "id": "O2",
+      "spec": "INTERFACE.md: \"The parent of DIR must exist.\" and exit 2 is \"an output directory that cannot be used\".",
+      "reference": "the reference crashes with FileNotFoundError and exit 1 (jobs.py _publish, tempfile.mkdtemp in the missing parent)"
+    }
+  ],
+  "referenceGapsNote": "Found by the gate run on 2026-11-30. Each needs the owner's ruling when signing: keep the probe (the spec wins, as the task says) or drop it."
+}

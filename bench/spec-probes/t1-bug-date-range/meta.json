@@ -1,0 +1,22 @@
+{
+  "taskId": "t1-bug-date-range",
+  "taskFile": "scenarios/t1/t1-bug-date-range.json",
+  "runtime": "node",
+  "probe": "probe.mjs",
+  "tz": "Europe/Berlin",
+  "shared": [],
+  "writtenFrom": [
+    "the task prompt",
+    "src/validation.js (booking fields)"
+  ],
+  "scope": "behaviour rule by rule, on the repository the task asks for",
+  "author": {
+    "family": "claude",
+    "model": "claude (mate worker), hand-written, no model authoring call",
+    "note": "Hand-written by the mate worker from the files in writtenFrom; the owner allowed hand-written probes for the pilot. A model-written set must come from a family that is neither Claude nor a judge family.",
+    "date": "2026-11-30"
+  },
+  "signedBy": null,
+  "signedAt": null,
+  "signedSha256": null
+}

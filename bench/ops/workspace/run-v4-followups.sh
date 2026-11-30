@@ -21,6 +21,9 @@
 #   bash run-v4-followups.sh l1probe                PAID (credits, cap L1_CAP 5): one tiny task on the v5q arm with the k-developer reviewer
 #                                                   on a non-Claude model (L1_MODEL, default gpt-5.6-luna), then the yes/no reading of
 #                                                   which model the reviewer ran on and whether its review was usable
+#   bash run-v4-followups.sh pairwise --plan        free: the pairs, the judge calls, the estimate, the cue check; no write
+#   bash run-v4-followups.sh pairwise               PAID (USD, cap PAIR_CAP 5, the owner sets it): blind pairwise judging,
+#                                                   konductor-adaptive against vanilla, both answer orders, 3 families
 #   add --foreground to run in this terminal; without it a paid step detaches (setsid nohup) and logs to $S/followup.log
 #   A paid step refuses at once, before it detaches, while another prompt-fix step holds $OWN_LOCK.
 #
@@ -50,6 +53,11 @@
 # the frozen v5q arm, the pinned kiro-cli, the fixed runner and the study lock, and a hard limit of L1_CAP credits. It starts only
 # when the credits already spent plus L1_CAP stay within L1_CAP. Afterwards ops/prompt-fixes/l1probe.js reads the run and prints
 # `L1 probe: YES|NO|PARTIAL|INCONCLUSIVE: why`, also saved to $FU/l1probe/result.txt; a rerun only repeats that reading.
+# pairwise (method 5 of reports/fable-konductor-quality-plan-v5-2026-11-30.md) puts both arms of each finished task and rep
+# into one run under $S/followup/pairwise/runs (bench/ops/prompt-fixes/pairwise.js build), stops unless every bundle is blind,
+# and runs bench judge --mode pairwise --baseline vanilla --judge-view bundle: every pair is asked twice with the answers
+# swapped. Before each pair: spend since the first start plus RESERVE must stay within PAIR_CAP. summary.md counts wins,
+# ties and losses over position-consistent pairs only; inconsistent pairs are listed and never scored.
 # Test overrides: S, R, BENCH_JS, HOST_CHECK=0 (no AWS, login or namespace check), GIT_CHECK=0, KBIN, KBIN_PIN, OWN_LOCK,
 # CARD_CAP, PY312, V5Q_ARM (an arm spec, so the test builds no arm), V5Q_CAP.
 set -u -o pipefail
@@ -62,6 +70,7 @@ FU=$S/followup
 LOG=$S/followup.log
 BENCH_JS=${BENCH_JS:-$R/bench/runner/bench.js}
 HELPER=$R/bench/ops/prompt-fixes/rejudge.js
+PAIRS=$R/bench/ops/prompt-fixes/pairwise.js
 STUDY=$R/bench/ops/prompt-fixes/study.js
 CACHE=${CACHE:-/tmp/b-cache}
 PROFILE=${AWS_PROFILE_NAME:-default}
@@ -69,6 +78,7 @@ PANEL=gpt-5.6-luna,deepseek-3.2,qwen3-coder-next
 BLIND_FIX=29a4d449b
 D315_FIX=52602f523
 BLIND_CAP=${BLIND_CAP:-6}
+PAIR_CAP=${PAIR_CAP:-5}
 RESERVE=${RESERVE:-1.10}
 ARMS_CAP=${ARMS_CAP:-550}
 RUN_LIMIT=${RUN_LIMIT:-100}
@@ -223,6 +233,65 @@ blind_plan() {
   echo "within the cap: $(node -p "$high <= $BLIND_CAP ? 'yes' : 'NO'")"
   if [ -z "$cued" ]; then echo "check: arm cues in the bundles: none ($n runs, every bundle blind)"; else echo "check: arm cues in the bundles: STILL PRESENT in${cued} (a paid start would stop)"; fi
   plan_checks "$BLIND_FIX" aws
+}
+
+# pair_judge_args: the bench judge flags of the pairwise pass (no budget).
+pair_judge_args() {
+  echo --judges "$PANEL" --judge-backend opencode --aws-export-profile "$PROFILE" --mode pairwise --baseline vanilla --judge-view bundle --concurrency 1
+}
+
+pair_plan() {
+  local cell n=0 live=0 high=0 out l h c cued= tmpd
+  STEP=pairwise
+  mapfile -t PCELLS < <(node "$PAIRS" pairs "$OLD")
+  echo "blind pairwise (free plan: bench judge --plan on scratch copies of each pair; nothing written under $S)"
+  echo "pairs: ${#PCELLS[@]} task and rep cells with both vanilla and konductor-adaptive finished; panel $PANEL; both answer orders"
+  echo "cap USD $PAIR_CAP (the owner sets PAIR_CAP before a paid start); reserve $RESERVE a call"
+  tmpd=$(mktemp -d "${TMPDIR:-/tmp}/pairwise-plan.XXXX")
+  for cell in "${PCELLS[@]}"; do
+    node "$PAIRS" build "$OLD" "$tmpd" "$cell" > /dev/null || { rm -rf "$tmpd"; stop "could not pair $cell"; }
+    out=$(node "$BENCH_JS" judge --run "$tmpd/$cell" $(pair_judge_args) --extra-tasks "$(extra_of "$(echo "$cell" | cut -d/ -f2)")" --plan 2>&1) || { rm -rf "$tmpd"; stop "plan failed on $cell: $(echo "$out" | tail -1)"; }
+    l=$(echo "$out" | sed -n 's/.*live calls: \([0-9]*\).*/\1/p' | tail -1)
+    live=$((live + ${l:-0}))
+    c=$(echo "$out" | grep -m1 '^arm cues: [0-9]' || true)
+    [ -z "$c" ] || cued="$cued $cell"
+    h=$(echo "$out" | sed -n 's/.*high \$\([0-9.]*\) USD.*/\1/p' | tail -1)
+    high=$(node -p "$high + ${h:-0}")
+    n=$((n + 1))
+  done
+  rm -rf "$tmpd"
+  echo "live judge calls: $live; estimate high: USD $(calc "$high") (every call at its p90)"
+  echo "within the cap: $(node -p "$high <= $PAIR_CAP ? 'yes' : 'NO'")"
+  if [ -z "$cued" ]; then echo "check: arm cues in the bundles: none ($n pairs, every bundle blind)"; else echo "check: arm cues in the bundles: STILL PRESENT in${cued} (a paid start would stop)"; fi
+  plan_checks "$BLIND_FIX" aws
+}
+
+pair_one() {
+  local cell=$1 U=$FU/pairwise/runs/$1 spent left rc=0 out
+  [ -e "$U.judged" ] && return 0
+  out=$(node "$BENCH_JS" judge --run "$U" $(pair_judge_args) --extra-tasks "$(extra_of "$(echo "$cell" | cut -d/ -f2)")" --plan 2>&1) || stop "the cue check failed on $cell: $(echo "$out" | tail -1)"
+  echo "$out" | grep -q '^arm cues: none' || stop "the bundles of $cell still carry an arm cue (D-324); nothing judged"
+  spent=$(node "$HELPER" spent "$FU/pairwise/runs" "$(since)")
+  left=$(calc "$PAIR_CAP - $spent - $RESERVE")
+  node -e "process.exit($left > 0 ? 0 : 1)" || stop "cap: USD $spent spent of $PAIR_CAP, and one more call may cost up to $RESERVE; nothing more started"
+  say "pairwise $cell: USD $spent of $PAIR_CAP, bench budget $left"
+  nice -n 10 node "$BENCH_JS" judge --run "$U" $(pair_judge_args) --extra-tasks "$(extra_of "$(echo "$cell" | cut -d/ -f2)")" \
+    --budget-usd "$left" >> "$U.judge-pairwise.log" 2>&1 || rc=$?
+  [ "$rc" = 0 ] || stop "judge exit $rc on $cell (see $U.judge-pairwise.log); rerun to resume"
+  touch "$U.judged"
+}
+
+pairwise_run() {
+  local cell
+  STEP=pairwise
+  git_checks "the blind-bundle fix D-324" "$BLIND_FIX"; host_checks
+  mapfile -t PCELLS < <(node "$PAIRS" pairs "$OLD")
+  [ "${#PCELLS[@]}" -gt 0 ] || stop "no task and rep with both arms finished under $OLD"
+  say "blind pairwise: ${#PCELLS[@]} pairs, panel $PANEL, cap USD $PAIR_CAP, reserve $RESERVE a call"
+  mkdir -p "$FU/pairwise/runs"
+  for cell in "${PCELLS[@]}"; do node "$PAIRS" build "$OLD" "$FU/pairwise/runs" "$cell" > /dev/null || stop "could not pair $cell"; pair_one "$cell"; done
+  node "$PAIRS" summary "$FU/pairwise/runs" > "$FU/pairwise/summary.md" || stop "summary failed"
+  say "judged ${#PCELLS[@]} pairs: USD $(node "$HELPER" spent "$FU/pairwise/runs" "$(since)") of $PAIR_CAP; summary: $FU/pairwise/summary.md"
 }
 
 plan_checks() {
@@ -555,19 +624,19 @@ l1probe_plan() {
 
 # lock_free: true when no other prompt-fix step holds OWN_LOCK (a probe on fd 8; the lock is let go at once).
 lock_free() { [ ! -e "$OWN_LOCK" ] || (exec 8> "$OWN_LOCK" && flock -n 8); }
-LOCK_MSG="another prompt-fix step (blind-rejudge, arms, carddemo, v5q or l1probe) holds $OWN_LOCK; nothing started. Wait for it to end (tail $LOG), then rerun"
+LOCK_MSG="another prompt-fix step (blind-rejudge, arms, carddemo, v5q, l1probe or pairwise) holds $OWN_LOCK; nothing started. Wait for it to end (tail $LOG), then rerun"
 
-usage() { echo "usage: bash $0 blind-rejudge|arms|carddemo|v5q|l1probe [--plan | --foreground]"; exit 64; }
+usage() { echo "usage: bash $0 blind-rejudge|arms|carddemo|v5q|l1probe|pairwise [--plan | --foreground]"; exit 64; }
 [ $# -ge 1 ] || usage
 CMD=$1; shift
-case "$CMD" in blind-rejudge|arms|carddemo|v5q|l1probe) ;; *) usage ;; esac
+case "$CMD" in blind-rejudge|arms|carddemo|v5q|l1probe|pairwise) ;; *) usage ;; esac
 for a in "$@"; do
   case "$a" in --plan) MODE=plan ;; --foreground) MODE=fg ;; *) usage ;; esac
 done
 case "$FU/" in "$OLD"/*) echo "follow-up output must not be under the old runs"; exit 1 ;; esac
-run_step() { case "$CMD" in arms) arms_run ;; carddemo) carddemo_run ;; v5q) v5q_run ;; l1probe) l1probe_run ;; *) blind_rejudge ;; esac; }
+run_step() { case "$CMD" in arms) arms_run ;; carddemo) carddemo_run ;; v5q) v5q_run ;; l1probe) l1probe_run ;; pairwise) pairwise_run ;; *) blind_rejudge ;; esac; }
 case "$MODE" in
-  plan) case "$CMD" in arms) arms_plan ;; carddemo) carddemo_plan ;; v5q) v5q_plan ;; l1probe) l1probe_plan ;; *) blind_plan ;; esac ;;
+  plan) case "$CMD" in arms) arms_plan ;; carddemo) carddemo_plan ;; v5q) v5q_plan ;; l1probe) l1probe_plan ;; pairwise) pair_plan ;; *) blind_plan ;; esac ;;
   fg) mkdir -p "$FU"; exec 9> "$OWN_LOCK"; flock -n 9 || stop "$LOCK_MSG"; run_step ;;
   paid)
     lock_free || { echo "STOP: $LOCK_MSG"; exit 1; }

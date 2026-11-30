@@ -5,7 +5,9 @@
 # probe task), runs the paid path with every variable bound, resumes with no call, stops at its cap; arms runs the 12 cells with
 # --timeout-sec 1200 on t6 only, stops on a wrong kiro-cli sha and at its credit cap; carddemo runs its 4 cells in order with
 # study C's flags and a hard limit of min(270, left), stops at its cap, on a wrong sha, on a failed check and while another
-# step holds the lock; the old runs are byte for byte the same.
+# step holds the lock; pairwise pairs only cells where both arms finished, judges each pair once with --mode pairwise
+# --baseline vanilla --judge-view bundle, resumes, stops at its cap and on cues, and writes nothing in --plan; the old runs
+# are byte for byte the same.
 #   bash test-run-v4-followups.sh
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -21,10 +23,18 @@ cat > "$T/bench.js" <<'EOF'
 const fs = require('fs'); const path = require('path');
 const [cmd, ...rest] = process.argv.slice(2);
 const opt = (k) => { const i = rest.indexOf('--' + k); return i < 0 ? null : rest[i + 1]; };
-fs.appendFileSync(process.env.CALLS, `${cmd} run=${opt('run')} arms=${opt('arms')} tasks=${opt('tasks')} off=${opt('replicate-offset')} timeout=${opt('timeout-sec')} budget=${opt('budget-usd') || opt('budget-credits')} limit=${opt('run-credit-limit')} mode=${opt('run-credit-limit-mode')} suite=${opt('suite')} py=${opt('python')} out=${opt('out')} plan=${rest.includes('--plan')} aam=${opt('arm-agent-model')}\n`);
+fs.appendFileSync(process.env.CALLS, `${cmd} jmode=${opt('mode')} base=${opt('baseline')} view=${opt('judge-view')} run=${opt('run')} arms=${opt('arms')} tasks=${opt('tasks')} off=${opt('replicate-offset')} timeout=${opt('timeout-sec')} budget=${opt('budget-usd') || opt('budget-credits')} limit=${opt('run-credit-limit')} mode=${opt('run-credit-limit-mode')} suite=${opt('suite')} py=${opt('python')} out=${opt('out')} plan=${rest.includes('--plan')} aam=${opt('arm-agent-model')}\n`);
 if (cmd === 'report') { fs.mkdirSync(opt('out'), { recursive: true }); fs.writeFileSync(path.join(opt('out'), 'report.md'), 'report\n'); process.exit(0); }
 if (cmd === 'judge' && rest.includes('--plan')) {
   console.log((process.env.FAKE_CUES ? 'arm cues: 1 bundle(s) still name their arm (x|t|1: Plan: solo)' : 'arm cues: none (every bundle is blind)') + '\nalready cached: 0 of 3 (free); live calls: 3\nestimated spend: low $0.01 USD (mean), high $0.02 USD (every call at its p90)');
+  process.exit(0);
+}
+if (cmd === 'judge' && opt('mode') === 'pairwise') {
+  const usd = Number(process.env.FAKE_USD || 0.5);
+  fs.mkdirSync(path.join(opt('run'), 'judge'), { recursive: true });
+  fs.appendFileSync(path.join(opt('run'), 'judge', 'credit-ledger.jsonl'), JSON.stringify({ at: new Date().toISOString(), kind: 'judge', unit: 'usd', judge: 'gpt-5.6-luna', mode: 'pairwise', credits: 0, usd, cached: false, ok: true }) + '\n');
+  const rec = (judge, verdict, positionInconsistent) => ({ kind: 'pairwise', judge, armId: 'konductor-adaptive', baselineId: 'vanilla', taskId: 't1-bug-date-range', replicate: 1, verdict, positionInconsistent });
+  fs.writeFileSync(path.join(opt('run'), 'judgments.json'), JSON.stringify({ pairwise: [rec('gpt-5.6-luna', 'win', false), rec('deepseek-3.2', 'tie', true), rec('qwen3-coder-next', 'loss', false)] }));
   process.exit(0);
 }
 if (cmd === 'judge') {
@@ -67,7 +77,7 @@ fresh() {
 snap() { (cd "$T/S" && find runs -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum); }
 run() {
   S=$T/S R=$T/R BENCH_JS=$T/bench.js HOST_CHECK=0 GIT_CHECK=0 KBIN=$T/kiro KBIN_PIN=${KBIN_PIN_T:-$KSHA} OWN_LOCK=$T/lock CACHE=$T/cache CALLS=$CALLS \
-    PY312=$T/py V5Q_ARM=${V5Q_ARM_T:-} V5Q_CAP=${V5Q_CAP_T:-1200} BLIND_CAP=${BLIND_CAP_T:-6} ARMS_CAP=${ARMS_CAP_T:-550} FAKE_CUES=${FAKE_CUES:-} FAKE_USD=${FAKE_USD:-0.5} FAKE_CREDITS=${FAKE_CREDITS:-10} FAKE_L1_MODEL=${FAKE_L1_MODEL:-} bash "$SUT" "$@" > "$T/out" 2>&1
+    PY312=$T/py V5Q_ARM=${V5Q_ARM_T:-} V5Q_CAP=${V5Q_CAP_T:-1200} BLIND_CAP=${BLIND_CAP_T:-6} PAIR_CAP=${PAIR_CAP_T:-5} ARMS_CAP=${ARMS_CAP_T:-550} FAKE_CUES=${FAKE_CUES:-} FAKE_USD=${FAKE_USD:-0.5} FAKE_CREDITS=${FAKE_CREDITS:-10} FAKE_L1_MODEL=${FAKE_L1_MODEL:-} bash "$SUT" "$@" > "$T/out" 2>&1
 }
 R_REAL=$(cd "$HERE/../../.." && pwd -P)
 mkdir -p "$T/R"; ln -s "$R_REAL/bench" "$T/R/bench"
@@ -184,7 +194,7 @@ ok
 card_fresh; exec 7> "$T/lock"; flock -n 7 || fail "test could not take the lock"
 run carddemo --plan; grep -q 'HELD by another prompt-fix step' "$T/out" || fail "plan did not see the held lock"
 run carddemo && fail "paid start ran with the lock held"
-grep -q 'another prompt-fix step (blind-rejudge, arms, carddemo, v5q or l1probe) holds' "$T/out" && ! grep -q 'started (pid' "$T/out" || fail "paid start did not refuse cleanly"
+grep -q 'another prompt-fix step (blind-rejudge, arms, carddemo, v5q, l1probe or pairwise) holds' "$T/out" && ! grep -q 'started (pid' "$T/out" || fail "paid start did not refuse cleanly"
 run carddemo --foreground && fail "foreground ran with the lock held"
 grep -q 'STOP: another prompt-fix step' "$T/out" && [ "$(cruns)" = 0 ] && [ ! -e "$T/S/followup/carddemo" ] || fail "foreground did not refuse cleanly"
 exec 7>&-
@@ -230,6 +240,46 @@ ok
 # 23. arm cues in a v5q bundle: the runs finish, the judge phase refuses before any judge call
 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q FAKE_CUES=1 run v5q --foreground
 grep -q 'D-324' "$T/out" && [ "$(cruns)" = 44 ] && [ "$(grep -c '^judge .*plan=false' "$CALLS")" = 0 ] || fail "v5q judge ran despite cues"
+# pair_fresh: fresh, plus the arm run dirs pairwise copies (OLD/BATCH/TASK/ARM/rN/ARM/TASK/1/result.json). Only t1 r1 has both
+# vanilla and konductor-adaptive; backlog has vanilla only, and cmux and the probe never pair.
+pair_fresh() {
+  local rel arm task
+  fresh
+  for rel in A/t1-bug-date-range/vanilla/r1 A/t1-bug-date-range/konductor-adaptive/r1 B/t12-parallel-backlog/vanilla/r1 A/t12-cmux-parallel-merge/vanilla/r1; do
+    arm=$(echo "$rel" | cut -d/ -f3); task=$(echo "$rel" | cut -d/ -f2)
+    mkdir -p "$T/S/runs/$rel/$arm/$task/1"; echo "{\"armId\":\"$arm\",\"taskId\":\"$task\",\"replicate\":1}" > "$T/S/runs/$rel/$arm/$task/1/result.json"
+    echo '{}' > "$T/S/runs/$rel/run-config.json"
+  done
+}
+pcalls() { grep -c '^judge jmode=pairwise .*plan=false' "$CALLS"; }
+# 30. pairwise --plan: one pair (t1 r1), plan calls on a scratch copy only, nothing written under S
+pair_fresh; before=$(snap)
+TMPDIR=$T run pairwise --plan || fail "pairwise --plan exit: $(tail -3 "$T/out")"
+grep -q 'pairs: 1 task and rep' "$T/out" && grep -q 'cap USD 5' "$T/out" && grep -q 'arm cues in the bundles: none' "$T/out" || fail "pairwise plan output"
+[ "$(snap)" = "$before" ] && [ ! -e "$T/S/followup" ] && [ "$(pcalls)" = 0 ] || fail "pairwise --plan wrote or judged"
+[ -z "$(ls -d "$T"/pairwise-plan.* 2> /dev/null)" ] || fail "pairwise --plan left its scratch copy"
+ok
+# 31. pairwise paid path: one judge call with pairwise, baseline vanilla, bundle view; both arms in the pair; no old judgments
+#     copied; the summary counts consistent pairs only; old runs unchanged
+pair_fresh; before=$(snap)
+run pairwise --foreground || fail "pairwise paid exit: $(tail -3 "$T/out")"
+[ "$(pcalls)" = 1 ] || fail "expected 1 pairwise call, got $(pcalls)"
+grep '^judge jmode=pairwise .*plan=false' "$CALLS" | grep -q 'base=vanilla view=bundle run=[^ ]*/followup/pairwise/runs/A/t1-bug-date-range/r1 ' || fail "pairwise call flags: $(grep '^judge' "$CALLS")"
+P=$T/S/followup/pairwise/runs/A/t1-bug-date-range/r1
+[ -e "$P/vanilla/t1-bug-date-range/1/result.json" ] && [ -e "$P/konductor-adaptive/t1-bug-date-range/1/result.json" ] || fail "the pair lacks an arm"
+[ ! -e "$P/judgments-quality.json" ] || fail "old judgments were copied"
+grep -q '| gpt | 1 | 0 | 0 | 0 | 0 |' "$T/S/followup/pairwise/summary.md" && grep -q '| deepseek | 0 | 0 | 0 | 1 | 0 |' "$T/S/followup/pairwise/summary.md" || fail "summary: $(cat "$T/S/followup/pairwise/summary.md")"
+[ "$(snap)" = "$before" ] || fail "old runs changed"
+ok
+# 32. pairwise resume: no call
+: > "$CALLS"; run pairwise --foreground || fail "pairwise resume exit"
+[ "$(pcalls)" = 0 ] || fail "pairwise resume judged"
+ok
+# 33. pairwise cap: a cap under the reserve stops before any call
+pair_fresh; PAIR_CAP_T=1 run pairwise --foreground; grep -q 'STOP: cap' "$T/out" && [ "$(pcalls)" = 0 ] || fail "no pairwise cap stop"
+ok
+# 34. pairwise cues left: the paid path refuses before any judge call
+pair_fresh; FAKE_CUES=1 run pairwise --foreground; grep -q 'D-324' "$T/out" && [ "$(pcalls)" = 0 ] || fail "pairwise judged despite cues"
 ok
 # 24. l1probe --plan: the arm, the reviewer and its model, cap 5, the checks; writes nothing and starts no run
 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; before=$(snap)

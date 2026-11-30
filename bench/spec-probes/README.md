@@ -1,0 +1,51 @@
+# Spec probes
+
+Rule-by-rule checks of a task's deliverable, written from the task's own inputs, and run the same way on every arm.
+They measure what the hidden tests leave out: edge cases, bad input, output rules, side effects and, for documents,
+the form the prompt asks for. Method 2 of `reports/fable-konductor-quality-plan-v5-2026-11-30.md` (mate workspace).
+(This is not `bench/probes/`, which holds the probe tasks of the constraints study.)
+
+## Layout
+
+```
+bench/spec-probes/<task-id>/meta.json    task file, runtime (node or python3), time zone, what the probes were written from,
+                                         the author, referenceGaps, and the signature (signedBy, signedAt, signedSha256)
+bench/spec-probes/<task-id>/probe.mjs    or probe.py: called as `probe <workspace-copy> <fixture-dir>`; prints one JSON
+                                         line per check: { id, rule, ok, note }
+bench/spec-probes/lib.mjs                helpers shared by the document probes (named in meta.shared, so part of their hash)
+```
+
+## Fairness rules
+
+1. Built from the task's prompt, docs and fixture only. Never from an arm's output, and never from a review's findings.
+2. Proved on the bench's own answers first (`bench.js spec-probe-check`): the fixture plus `solutions/<id>` and plus
+   `answers/<id>/alt` pass every probe, and `answers/<id>/lazy` and `shallow` fail at least one. A probe the reference
+   fails because the reference departs from the spec goes in `meta.referenceGaps` with the spec line and the reference's
+   behaviour; the signer rules on each. An alt answer is never excused.
+3. Written by hand, or by a model family that is neither the agent's (Claude) nor one of the judge families.
+4. Hashed into `bench/scenarios/content-lock.json` (`specProbes`) and into a new `PREREG.json`, and signed by a person
+   (`bench.js spec-probe-sign --task ID --by NAME`, then `node bench/scenarios/content-lock.js --write`). An edit after
+   signing leaves the set unsigned; a report marks an unsigned set as a pilot.
+
+## Use
+
+```
+node bench/runner/bench.js spec-probe-check                       # the gate for every set (free)
+node bench/runner/bench.js measures-report --run DIR --out DIR     # probes and test strength on a study's runs (free)
+```
+
+`measures-report` copies each workspace to scratch first and refuses an `--out` inside a run folder.
+
+## Sets (2026-11-30)
+
+| task | runtime | probes | scope | wrong answer in the gate |
+|---|---|---|---|---|
+| `t1-bug-date-range` | node, Europe/Berlin | 19 | the three date rules and the helpers the prompt names | lazy |
+| `t9-impl-cart-summary` | node | 24 | each promo rule, minimums, shop-zone dates, discount order, bad input, progress record | lazy |
+| `t12-parallel-backlog` | node | 15 | A1 to A6 on the repository root, the docs left alone, tests pass | lazy, shallow |
+| `cx-carddemo-batchday` | python3 | 30 | usage, files, keys, digits, signs, control characters, P7, P12, I2, R3, R6, R7, no card number in errors | none (warned) |
+| `t2-dr-rate-limits` | node | 6 | the json list, its fields and severities, real section numbers, inputs untouched | none (warned) |
+| `t4-threat-model-webhooks` | node | 7 | one final json array, exact fields, severities, component spelling, no file or dependency changed | lazy |
+| `t6-req-data-export` | node | 11 | the json form, unique ids, the six topics, sources untouched | lazy |
+
+All seven are unsigned. CardDemo has six reference gaps for the signer (`meta.json`).

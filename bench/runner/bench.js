@@ -161,6 +161,18 @@ const USAGE = `Usage:
        the canary token; sandbox errno 38 runs, which are excluded from every rate; and the DECISION rows with fixed thresholds. Writes probe-report.md, probe-report.json,
        probe-runs.jsonl and judge-queue.json to --out. --scoring takes a scoring profile for the checks quality column; --arms-file or --canary-token-file gives the exact canary token.
        See bench/docs/studies/constraints-probe.md)
+  node bench/runner/bench.js spec-probe-check [--task ID] [--bench-dir DIR] [--json]
+       (the fairness gate of the spec probes in bench/spec-probes/<task-id>/, with no model call: each set runs on scratch copies of the task's fixture plus
+       solutions/<id> and plus answers/<id>/alt, which must pass every probe, and plus answers/<id>/lazy and shallow, which must fail at least one; probes the
+       reference fails because the reference departs from the spec are listed in meta.json referenceGaps for the signer. Prints each set's hash and whether a
+       person signed it. Exit 1 when a set fails its gate)
+  node bench/runner/bench.js spec-probe-sign --task ID --by NAME [--bench-dir DIR]
+       (a person signs one probe set after reading every probe against its rule: refuses a set that fails its gate, then writes the signer, the date and the
+       hash into meta.json. A later edit of the set leaves it unsigned. Then record the new hash with the content-lock write: see bench/spec-probes/README.md)
+  node bench/runner/bench.js measures-report --run DIR[,DIR...] --out DIR [--task ID[,ID]]
+       (quality measures with no model call, per run and per task and arm: the hidden tests from result.json, the task's spec probes, and test strength: the
+       arm's own tests run against the bench's wrong answers (answers/<id>/lazy, shallow: caught or missed) and its independent correct answer (alt: accepts or
+       brittle). Every workspace is copied to scratch first; --out must not be inside a run folder. Writes measures.md and measures.json)
   node bench/runner/bench.js canary-report --run DIR[,DIR...] --layers-file FILE --out DIR
        (scores the runs of the canary-layers suite from stream.jsonl, with no model call: per layer token (core rules, system prompt, skill index, skill body, SOP body, routing context),
        per entry agent and per task, the share of runs where the token showed in a tool result (direct) or in the model's own text or calls (inferred), next to whether the agent spec
@@ -551,6 +563,9 @@ const DISPATCH = {
   trace: (opts) => evalCommands.cmdTrace(opts),
   'refs-report': (opts) => require('../report/refs.js').cmdRefsReport(opts),
   'probe-report': (opts) => require('../report/probes.js').cmdProbeReport(opts),
+  'spec-probe-check': (opts) => require('../report/spec-probes.js').cmdSpecProbeCheck(opts),
+  'spec-probe-sign': (opts) => require('../report/spec-probes.js').cmdSpecProbeSign(opts),
+  'measures-report': (opts) => require('../report/measures.js').cmdMeasuresReport(opts),
   'canary-report': (opts) => require('../report/canary-layers.js').cmdCanaryReport(opts),
   'plant-report': (opts) => require('../report/plant.js').cmdPlantReport(opts),
   'plant-trace': (opts) => require('../report/plant-trace/index.js').cmdPlantTrace(opts),

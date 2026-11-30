@@ -16,6 +16,12 @@ const FILE = 'PREREG.json';
 const SCHEMA_VERSION = 1;
 
 const { sha256 } = require('../runner/lib/util.js');
+const { lockEntries } = require('../report/spec-probes.js');
+
+/** The spec probe sets of the locked tasks, [{ id, sha256, signedBy }] sorted by id; [] when none (the record then has no specProbes key). */
+function probeSection(ids, probes = lockEntries()) {
+  return ids.filter((id) => probes[id]).sort().map((id) => ({ id, ...probes[id] }));
+}
 
 /** JSON with sorted object keys, so a hash does not depend on key order. */
 function canonical(v) {
@@ -49,7 +55,8 @@ function buildPrereg(dir, { date, gates = null }) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) throw new Error('the freeze date must be YYYY-MM-DD');
   const tasks = taskEntries(dir);
   if (!tasks.length) throw new Error(`no task files under ${dir}`);
-  const record = { schemaVersion: SCHEMA_VERSION, frozenAt: date, tasks, split: splitSection(tasks.map((t) => t.id)), protocol: PROTOCOL, ...(gates ? { gates } : {}) };
+  const probes = probeSection(tasks.map((t) => t.id));
+  const record = { schemaVersion: SCHEMA_VERSION, frozenAt: date, tasks, split: splitSection(tasks.map((t) => t.id)), protocol: PROTOCOL, ...(probes.length ? { specProbes: probes } : {}), ...(gates ? { gates } : {}) };
   return { ...record, lockHash: lockHashOf(record) };
 }
 
@@ -112,6 +119,15 @@ function checkPrereg(file, dir) {
     else if (n.sha256 !== t.sha256) problems.push(`${id}: the task file changed since the lock${n.version === t.version ? ' (same version)' : ` (version ${t.version} to ${n.version})`}`);
   }
   for (const id of now.keys()) if (!locked.has(id)) problems.push(`${id}: a task file that is not in the lock`);
+  if (p.specProbes) {
+    const cur = lockEntries();
+    for (const e of p.specProbes) {
+      const c = cur[e.id];
+      if (!c) problems.push(`${e.id}: its spec probe set is locked but gone`);
+      else if (c.sha256 !== e.sha256) problems.push(`${e.id}: the spec probe set changed since the lock`);
+      else if (c.signedBy !== e.signedBy) problems.push(`${e.id}: the spec probe signer changed since the lock (${e.signedBy} to ${c.signedBy})`);
+    }
+  }
   return problems;
 }
 
@@ -147,4 +163,4 @@ function requirePrereg(opts, { taskIds, extraDirs }) {
   return checkRun(path.resolve(opts.prereg), { taskIds, extraDirs });
 }
 
-module.exports = { requirePrereg, FILE, buildPrereg, freezePrereg, freezeGates, checkPrereg, checkRun, readPrereg, verifyRecord, splitSection, canonical, lockHashOf };
+module.exports = { requirePrereg, FILE, probeSection, buildPrereg, freezePrereg, freezeGates, checkPrereg, checkRun, readPrereg, verifyRecord, splitSection, canonical, lockHashOf };
