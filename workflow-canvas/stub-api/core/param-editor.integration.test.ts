@@ -207,6 +207,120 @@ describe('parameter editing through check and save', () => {
     );
   });
 
+  it('clears a default to a missing key, so a run asks for the value again', () => {
+    const text = [
+      'format: konductor/1',
+      'name: hello',
+      'version: 0.1.0',
+      'intent:',
+      '  outcome: Add a greeting',
+      'params:',
+      '  env:',
+      '    default: prod',
+      '    required: true',
+      'stages:',
+      '  - name: draft',
+      '    agent: k-developer',
+      '',
+    ].join('\n');
+    const opened = checkWorkflowText(text, 'hello');
+    expect(opened.view?.params?.env).toMatchObject({ default: 'prod' });
+    let state = reduce(undefined, {
+      type: 'open',
+      document: { ...HELLO_DOCUMENT, text, view: opened.view! },
+    })!;
+    const env = state.draft.params.find((param) => param.name === 'env')!;
+
+    state = reduce(state, {
+      type: 'set-param',
+      id: env.id,
+      change: { default: '' },
+    })!;
+    const written = textOf(state)!;
+
+    expect(written).toBe(text.replace('    default: prod\n', ''));
+    const checked = checkWorkflowText(written, 'hello');
+    expect(checked.errors).toBe(0);
+    expect(checked.view?.params?.env?.default).toBeUndefined();
+  });
+
+  it('removes the last declaration without leaving a params key the server refuses', () => {
+    const text = [
+      'format: konductor/1',
+      'name: hello',
+      'version: 0.1.0',
+      'intent:',
+      '  outcome: Add a greeting',
+      'params:',
+      '  topic: {}',
+      'stages:',
+      '  - name: draft',
+      '    agent: k-developer',
+      '',
+    ].join('\n');
+    const opened = checkWorkflowText(text, 'hello');
+    let state = reduce(undefined, {
+      type: 'open',
+      document: { ...HELLO_DOCUMENT, text, view: opened.view! },
+    })!;
+    const topic = state.draft.params.find((param) => param.name === 'topic')!;
+
+    state = reduce(state, { type: 'remove-param', id: topic.id })!;
+    const written = textOf(state)!;
+
+    expect(written).toBe(text.replace('params:\n  topic: {}\n', ''));
+    const checked = checkWorkflowText(written, 'hello');
+    expect(checked.errors).toBe(0);
+    expect(checked.view?.params).toBeUndefined();
+  });
+
+  const HEAD_LINES = [
+    'format: konductor/1',
+    'name: hello',
+    'version: 0.1.0',
+    'intent:',
+    '  outcome: Add a greeting',
+  ];
+  const STAGE_LINES = [
+    'stages:',
+    '  - name: draft',
+    '    agent: k-developer',
+    '',
+  ];
+
+  it.each([
+    ['a blank line', [''], ['']],
+    ['a comment', ['  # keep this note'], ['params: {}', '  # keep this note']],
+  ])(
+    'removes the last declaration with %s under the params key, and the server takes it',
+    (_name, filler, head) => {
+      const text = [
+        ...HEAD_LINES,
+        'params:',
+        '  topic: {}',
+        ...filler,
+        ...STAGE_LINES,
+      ].join('\n');
+      const opened = checkWorkflowText(text, 'hello');
+      expect(opened.errors).toBe(0);
+      let state = reduce(undefined, {
+        type: 'open',
+        document: { ...HELLO_DOCUMENT, text, view: opened.view! },
+      })!;
+      const topic = state.draft.params.find((param) => param.name === 'topic')!;
+
+      state = reduce(state, { type: 'remove-param', id: topic.id })!;
+      const written = textOf(state)!;
+
+      expect(written).toBe([...HEAD_LINES, ...head, ...STAGE_LINES].join('\n'));
+      const checked = checkWorkflowText(written, 'hello');
+      expect(checked.diagnostics.map((one) => one.code)).not.toContain(
+        'WRONG_TYPE',
+      );
+      expect(checked.errors).toBe(0);
+    },
+  );
+
   it('returns a write blocker for a YAML-shaped parameter name', () => {
     const text =
       'format: konductor/1\nname: hello\nversion: 0.1.0\nintent:\n  outcome: Add a greeting\nparams:\n  old: {}\nstages:\n  - name: draft\n    agent: k-developer\n';

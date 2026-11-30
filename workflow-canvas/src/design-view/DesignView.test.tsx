@@ -817,6 +817,48 @@ describe('DesignView, the Properties tab', () => {
     expect(screen.queryByTestId('save-refused')).toBeNull();
   });
 
+  // The chip is part of the drawing, which shows the edits a save writes, so
+  // an undo of the text alone must not move it away from the panel.
+  it('keeps the params chip with the panel rows and what Save writes after an undo', async () => {
+    const { edits } = drawn();
+    await settle();
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'params 1, edit declared parameters',
+        }),
+      );
+    });
+    await settle();
+    await act(async () => {
+      fireEvent.click(button('Add parameter'));
+    });
+    await settle();
+    expect(
+      screen.getByRole('button', {
+        name: 'params 2, edit declared parameters',
+      }),
+    ).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(button('Undo'));
+    });
+    await settle();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'params 2, edit declared parameters',
+      }),
+    ).toBeTruthy();
+    expect(
+      within(panelOf('Properties')).getAllByRole('textbox', { name: 'name' }),
+    ).toHaveLength(2);
+    await act(async () => {
+      fireEvent.click(button('Save'));
+    });
+    expect(edits.save.mock.calls[0]?.[0] ?? '').toContain('param_1');
+  });
+
   // The keys of the file as it was loaded, and which of them can be edited:
   // the same form answers both.
   it('shows the keys the file has before anything is edited and leaves writable keys editable', async () => {
@@ -972,7 +1014,7 @@ describe('DesignView, undo and redo', () => {
 
     expect(panelOf('YAML').textContent).toContain('name: draft');
     expect(screen.getByTestId('earlier-text-note').textContent).toContain(
-      'current stage edits, which Save writes',
+      'current edits, which Save writes',
     );
 
     await act(async () => {
