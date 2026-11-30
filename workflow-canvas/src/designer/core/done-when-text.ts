@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import { scalar } from './scalar-text';
+import { flowScalar } from './scalar-text';
+import { entryOf, stringsOf, writtenAs } from './source-readback';
 import {
   scalarSequencePatches,
   scalarSequenceSource,
@@ -7,7 +8,6 @@ import {
 } from './source-sequence';
 import type { Written } from './stage-text';
 import {
-  applyPatches,
   hasComment,
   hasMapComments,
   insertMapPair,
@@ -45,7 +45,7 @@ function doneWhenSpot(text: string, map: YAMLMap): DoneWhenSpot {
   const pair = uniquePair(map, 'done_when');
   if (pair === 'duplicate') return { map, reason: DUPLICATE_SOURCE };
   if (!pair) return { map };
-  const sequence = scalarSequenceSource(text, pair.value);
+  const sequence = scalarSequenceSource(text, pair);
   if (!sequence) return { map, reason: METADATA };
   return {
     map,
@@ -90,9 +90,29 @@ function insertionPatch(
       text,
       spot.map,
       'done_when',
-      `[${values.map(scalar).join(', ')}]`,
+      `[${values.map(flowScalar).join(', ')}]`,
     ) ?? LAYOUT
   );
+}
+
+// The `done_when` ids of every stage as the written text reads them, in file
+// order. A stage with no `done_when` key waits for nothing.
+function readDoneWhen(value: unknown): string[][] | undefined {
+  const stages = entryOf(value, 'stages');
+  if (!Array.isArray(stages)) return undefined;
+  const read: string[][] = [];
+  for (const stage of stages) {
+    if (entryOf(stage, 'name') === undefined) return undefined;
+    const ids = entryOf(stage, 'done_when');
+    if (ids === undefined) {
+      read.push([]);
+      continue;
+    }
+    const strings = stringsOf(ids);
+    if (!strings) return undefined;
+    read.push(strings);
+  }
+  return read;
 }
 
 export function doneWhenEditBlocker(
@@ -144,5 +164,6 @@ export function withDoneWhen(
     }
     patches.push(...(changed.patches ?? []));
   }
-  return { ok: true, text: applyPatches(text, patches) };
+  const want = requests.map(({ values }) => [...values]);
+  return writtenAs(text, patches, want, readDoneWhen, LAYOUT);
 }
