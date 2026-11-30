@@ -32,8 +32,8 @@ export type NodeId = (typeof NODE_IDS)[number];
  */
 export const NODE_NAMES = [
   'Intent: Add a greeting to the README',
-  'Stage draft, agent k-developer, harness kiro-cli, selected',
-  'Stage review, agent k-quality-assurance, harness kiro-cli',
+  'Stage draft, step 1 of 2, agent k-developer, harness kiro-cli, selected',
+  'Stage review, step 2 of 2, agent k-quality-assurance, harness kiro-cli',
 ] as const;
 
 /**

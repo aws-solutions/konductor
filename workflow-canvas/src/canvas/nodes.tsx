@@ -22,7 +22,8 @@ import {
   spreadStroke,
 } from './card-shape';
 import { StopMark } from '../canvas-parts/StopMark';
-import { agentColor, agentInitials } from './agent-badge';
+import { agentColor } from './agent-badge';
+import { AgentGlyph, agentKindLabel } from './agent-icon';
 
 type FlowNode<N extends { type: string; data: Record<string, unknown> }> = Node<
   N['data'],
@@ -293,12 +294,19 @@ export function StageNode({ data }: NodeProps<FlowNode<StageGraphNode>>) {
       <SequenceIn />
       <DataIn quiet={data.readOnly === true} />
       <DataOut quiet={data.readOnly === true} />
+      {/* The step is in the node's accessible name, so the badge is a
+          visual repeat of it rather than a second thing to read. */}
+      <div className="wf-stage-step" aria-hidden="true">
+        {data.step}
+      </div>
       <div
         className="wf-agent-badge"
         data-color={agentColor(data.agent)}
+        data-kind={agentKindLabel(data.agent)}
+        title={`${agentKindLabel(data.agent)}: ${data.agent}`}
         aria-hidden="true"
       >
-        {agentInitials(data.agent)}
+        <AgentGlyph agent={data.agent} />
       </div>
       <div className="wf-stage-copy">
         <div className="wf-node-title" title={data.name}>

@@ -49,19 +49,48 @@ describe('buildGraph', () => {
     });
   });
 
-  it('gives each stage its name, its agent and the harness', () => {
+  it('gives each stage its name, its agent, the harness and its step', () => {
     const stages = buildGraph(HELLO, 'kiro-cli').nodes.filter(
       (node) => node.type === 'stage',
     );
 
     expect(stages.map((node) => node.data)).toEqual([
-      { name: 'draft', agent: 'k-developer', harness: 'kiro-cli' },
+      {
+        name: 'draft',
+        agent: 'k-developer',
+        harness: 'kiro-cli',
+        step: 1,
+        steps: 2,
+      },
       {
         name: 'review',
         agent: 'k-quality-assurance',
         harness: 'kiro-cli',
+        step: 2,
+        steps: 2,
         endsRun: true,
       },
+    ]);
+  });
+
+  it('numbers the stages in run order, counting from one', () => {
+    const stages = buildGraph(
+      {
+        name: 'three',
+        intent: { outcome: 'x' },
+        stages: [
+          { name: 'a', agent: 'k-developer' },
+          { name: 'b', agent: 'k-developer' },
+          { name: 'c', agent: 'k-developer' },
+        ],
+      },
+      'kiro-cli',
+    ).nodes.filter((node) => node.type === 'stage');
+
+    expect(stages.map((node) => [node.data.step, node.data.steps])).toEqual([
+      [1, 3],
+      [2, 3],
+      [3, 3],
     ]);
   });
 
@@ -135,7 +164,7 @@ describe('buildGraph', () => {
 
       expect(draft?.data).toMatchObject({ harness });
       expect(draft?.ariaLabel).toBe(
-        `Stage draft, agent k-developer, harness ${harness}`,
+        `Stage draft, step 1 of 2, agent k-developer, harness ${harness}`,
       );
     },
   );
@@ -145,8 +174,8 @@ describe('buildGraph', () => {
 
     expect(nodes.map((node) => node.ariaLabel)).toEqual([
       'Intent: Add a greeting to the README',
-      'Stage draft, agent k-developer, harness kiro-cli',
-      'Stage review, agent k-quality-assurance, harness kiro-cli',
+      'Stage draft, step 1 of 2, agent k-developer, harness kiro-cli',
+      'Stage review, step 2 of 2, agent k-quality-assurance, harness kiro-cli',
     ]);
   });
 
@@ -301,9 +330,9 @@ describe('buildGraph, for stages that share a name', () => {
 
     expect(graph.nodes.map((node) => node.ariaLabel)).toEqual([
       'Intent: x',
-      'Stage review (1 of 3), agent k-developer, harness kiro-cli',
-      'Stage review (2 of 3), agent k-developer, harness kiro-cli',
-      'Stage ship, agent k-developer, harness kiro-cli',
+      'Stage review, step 1 of 3, agent k-developer, harness kiro-cli',
+      'Stage review, step 2 of 3, agent k-developer, harness kiro-cli',
+      'Stage ship, step 3 of 3, agent k-developer, harness kiro-cli',
     ]);
   });
 });

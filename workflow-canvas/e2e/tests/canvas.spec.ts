@@ -36,9 +36,12 @@ test('shows the intent, then each stage with its agent and harness, then where t
   await expect(canvas.node('node-intent')).toContainText(
     'Add a greeting to the README',
   );
-  await expect(
-    canvas.node('node-stage-draft').locator('.wf-agent-badge'),
-  ).toHaveText('DE');
+  // The badge is the glyph of the agent's kind and carries no text: the
+  // agent id is read from the line under the stage name.
+  const badge = canvas.node('node-stage-draft').locator('.wf-agent-badge');
+  await expect(badge).toHaveText('');
+  await expect(badge).toHaveAttribute('data-kind', 'Code');
+  await expect(badge.locator('.wf-agent-glyph')).toBeVisible();
   await expect(canvas.node('node-stage-draft')).toContainText('draft');
   await expect(canvas.node('node-stage-draft')).toContainText(
     'Add the greeting to README.md',

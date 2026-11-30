@@ -1,18 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { AGENT_BADGE_COLORS, agentColor, agentInitials } from './agent-badge';
-
-describe('agentInitials', () => {
-  it.each([
-    ['k-developer', 'DE'],
-    ['k-quality-assurance', 'QA'],
-    ['custom-agent', 'CA'],
-    ['x', 'XX'],
-    ['', '??'],
-  ])('turns %j into %s', (agent, initials) => {
-    expect(agentInitials(agent)).toBe(initials);
-  });
-});
+import { AGENT_BADGE_COLORS, agentColor } from './agent-badge';
 
 describe('agentColor', () => {
   it('returns the same palette index for the same id', () => {

@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { AA_TEXT, contrastRatio } from '../src/theme/contrast.ts';
-import { AGENT_BADGES, WHITE, type ThemeMode } from '../src/theme/tokens.ts';
+import { AA_GRAPHIC, AA_TEXT, contrastRatio } from '../src/theme/contrast.ts';
+import {
+  AGENT_BADGES,
+  RADIUS,
+  WHITE,
+  type ThemeMode,
+} from '../src/theme/tokens.ts';
 import { readStyleSheet } from './css-variables.ts';
 
 const palette = readStyleSheet(
@@ -27,5 +32,23 @@ for (const mode of ['light', 'dark'] as const satisfies readonly ThemeMode[]) {
         );
       }
     });
+
+    // The glyph of the agent's kind is a shape rather than text, so it is
+    // held to the 3:1 of a meaningful graphic on every badge colour it can
+    // sit on. It is stroked in the badge's own text colour.
+    it('keeps the kind glyph visible on every badge colour', () => {
+      for (const color of AGENT_BADGES) {
+        expect(contrastRatio(WHITE, color), color).toBeGreaterThanOrEqual(
+          AA_GRAPHIC,
+        );
+      }
+      expect(card).toContain('stroke: currentcolor');
+    });
   });
 }
+
+describe('the components tray', () => {
+  it('keeps the card radius on a row, where a button would be a pill', () => {
+    expect(tray).toContain(`border-radius: ${RADIUS.card} !important`);
+  });
+});

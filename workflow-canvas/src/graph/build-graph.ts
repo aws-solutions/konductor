@@ -57,24 +57,20 @@ function problemOf(
   };
 }
 
-// Two stages with one name read alike, so each says its place in the list.
+// Every stage says where it comes in run order, which is the number its card
+// carries. Two stages may share a name, and the step tells those apart too.
 function stageLabel(
   stage: StageSpec,
   harness: string,
-  place: { at: number; of: number } | undefined,
+  place: { step: number; steps: number },
 ): string {
-  const where = place ? ` (${place.at} of ${place.of})` : '';
   const summary = problemOf(stage).problem;
   const problem = summary ? `, problem: ${summary}` : '';
   const run = stage.run ? `, ${stage.run.word.toLowerCase()}` : '';
-  return `Stage ${stage.name}${where}, agent ${stage.agent}, harness ${harness}${run}${problem}`;
-}
-
-// The place of the stage, only when another stage has its name.
-function placeOf(stages: readonly StageSpec[], index: number) {
-  const name = stages[index]?.name;
-  const shared = stages.filter((stage) => stage.name === name).length > 1;
-  return shared ? { at: index + 1, of: stages.length } : undefined;
+  return (
+    `Stage ${stage.name}, step ${place.step} of ${place.steps}, ` +
+    `agent ${stage.agent}, harness ${harness}${run}${problem}`
+  );
 }
 
 function descriptionOf(
@@ -94,7 +90,7 @@ function descriptionOf(
 function stageNode(
   stage: StageSpec,
   harness: string,
-  place: { at: number; of: number } | undefined,
+  place: { step: number; steps: number },
   { readOnly, runMode }: { readOnly: boolean; runMode: boolean },
 ): Unplaced<StageGraphNode> {
   return {
@@ -107,6 +103,8 @@ function stageNode(
       name: stage.name,
       agent: stage.agent,
       harness,
+      step: place.step,
+      steps: place.steps,
       ...descriptionOf(stage),
       ...problemOf(stage),
       ...(runMode ? { runBlock: true as const } : {}),
@@ -189,10 +187,15 @@ export function buildGraph(spec: WorkflowSpec, harness: string): CanvasGraph {
   const nodes = stackDown<UnplacedNode>([
     intentNode(spec),
     ...spec.stages.map((stage, index) =>
-      stageNode(stage, harness, placeOf(spec.stages, index), {
-        readOnly: spec.readOnly === true,
-        runMode: spec.runMode === true,
-      }),
+      stageNode(
+        stage,
+        harness,
+        { step: index + 1, steps: spec.stages.length },
+        {
+          readOnly: spec.readOnly === true,
+          runMode: spec.runMode === true,
+        },
+      ),
     ),
   ]);
   const ordered = withStopMarks({ nodes, edges: chain(nodes) });

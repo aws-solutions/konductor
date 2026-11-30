@@ -1,13 +1,20 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
+/*
+ * A tray row is a card, not a control, so it keeps the card radius while the
+ * buttons of the page are pills. The radius is the `card` of theme/tokens.ts,
+ * which a test holds it to.
+ */
 .wf-component-row {
   position: relative;
   min-height: 58px;
   padding-left: 50px !important;
+  border-radius: 12px !important;
   text-align: left;
 }
 
-.wf-component-row::before {
+/* The glyph of the agent's kind, in the same rounded square as the card. */
+.wf-component-face {
   position: absolute;
   top: 11px;
   left: 10px;
@@ -18,8 +25,19 @@
   border-radius: 8px;
   background: var(--wf-component-color, var(--wf-agent-5));
   color: var(--wf-agent-text);
-  font: 600 9px var(--wf-font-code);
-  content: attr(data-agent-initials);
+}
+
+.wf-component-face .wf-agent-glyph {
+  width: 21px;
+  height: 21px;
+}
+
+@media (forced-colors: active) {
+  .wf-component-face {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
 }
 
 .wf-component-copy {

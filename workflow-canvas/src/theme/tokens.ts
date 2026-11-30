@@ -87,9 +87,9 @@ export const LIGHT: Colors = {
   infoBg: '#efebff',
 };
 
-/** Dark mode: deep violet surfaces with lavender accents. */
+/** Dark mode: near-black ground under deep violet surfaces. */
 export const DARK: Colors = {
-  bg: '#0b0a12',
+  bg: '#08080c',
   field: '#100e1a',
   surface: '#171331',
   surfaceAlt: '#1c1740',
@@ -180,8 +180,17 @@ export const FONT_TEXT =
 export const FONT_CODE =
   "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
 
-/** The corner radius of cards and panels, of controls, and of small parts. */
-export const RADIUS = { card: '12px', control: '10px', small: '8px' } as const;
+/**
+ * The corner radius of cards and panels, of controls, and of small parts.
+ * `pill` is fully rounded: every button of the page takes it, filled or
+ * outlined.
+ */
+export const RADIUS = {
+  card: '12px',
+  control: '10px',
+  small: '8px',
+  pill: '999px',
+} as const;
 
 /** The logo of the top bar: a violet square with a white K. */
 export const LOGO_DATA_URI = `data:image/svg+xml;utf8,${encodeURIComponent(
@@ -303,9 +312,9 @@ function borderTokens(): Tokens {
 }
 
 function shapeTokens(): Tokens {
-  const { card, control, small } = RADIUS;
+  const { card, control, small, pill } = RADIUS;
   return {
-    borderRadiusButton: control,
+    borderRadiusButton: pill,
     borderRadiusInput: control,
     borderRadiusContainer: card,
     borderRadiusDropdown: card,

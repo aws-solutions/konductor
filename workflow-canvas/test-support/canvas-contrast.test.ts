@@ -94,6 +94,18 @@ describe.each(MODES)('canvas.css colours in %s', (mode, v) => {
     }
   });
 
+  it('keeps the run-order number and its edge visible on a stage card', () => {
+    expect(ratio('--wf-step-text', '--wf-step-bg')).toBeGreaterThanOrEqual(
+      AA_TEXT,
+    );
+    expect(ratio('--wf-step-border', '--wf-node-bg')).toBeGreaterThanOrEqual(
+      AA_GRAPHIC,
+    );
+    expect(ratio('--wf-step-border', '--wf-step-bg')).toBeGreaterThanOrEqual(
+      AA_GRAPHIC,
+    );
+  });
+
   it('keeps the console lines on a stage card readable', () => {
     expect(
       ratio('--wf-run-line-text', '--wf-run-line-bg'),
@@ -120,6 +132,9 @@ describe.each(MODES)('canvas.css colours in %s', (mode, v) => {
       '--wf-intent-border': mode === 'dark' ? c.link : c.fill,
       '--wf-intent-text': WHITE,
       '--wf-port': c.success,
+      '--wf-step-bg': c.surfaceAlt,
+      '--wf-step-border': c.control,
+      '--wf-step-text': c.text,
       '--wf-text': c.text,
       '--wf-text-muted': c.textMuted,
       '--wf-focus': c.link,
