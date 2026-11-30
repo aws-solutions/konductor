@@ -11,8 +11,8 @@ module.exports = Object.freeze({
   needs: Object.freeze([]),
   callerNeeds: Object.freeze([]),
   modes: Object.freeze(['rubric', 'pairwise', 'graded', 'pack']),
-  prepare({ runDir, result, fixtureDir, limits, redactions }) {
-    const bundle = buildBundle({ runDir, result, fixtureDir, limits, redactions });
+  prepare({ runDir, result, fixtureDir, limits, redactions, finalText }) {
+    const bundle = buildBundle({ runDir, result, fixtureDir, limits, redactions, ...(finalText ? { finalText } : {}) });
     return { bundle, promptText: bundle.text };
   },
   call: (caller, req) => caller(req),

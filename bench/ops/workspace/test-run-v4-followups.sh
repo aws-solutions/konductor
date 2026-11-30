@@ -19,10 +19,10 @@ cat > "$T/bench.js" <<'EOF'
 const fs = require('fs'); const path = require('path');
 const [cmd, ...rest] = process.argv.slice(2);
 const opt = (k) => { const i = rest.indexOf('--' + k); return i < 0 ? null : rest[i + 1]; };
-fs.appendFileSync(process.env.CALLS, `${cmd} run=${opt('run')} arms=${opt('arms')} tasks=${opt('tasks')} off=${opt('replicate-offset')} timeout=${opt('timeout-sec')} budget=${opt('budget-usd') || opt('budget-credits')} out=${opt('out')}\n`);
+fs.appendFileSync(process.env.CALLS, `${cmd} run=${opt('run')} arms=${opt('arms')} tasks=${opt('tasks')} off=${opt('replicate-offset')} timeout=${opt('timeout-sec')} budget=${opt('budget-usd') || opt('budget-credits')} out=${opt('out')} plan=${rest.includes('--plan')}\n`);
 if (cmd === 'report') { fs.mkdirSync(opt('out'), { recursive: true }); fs.writeFileSync(path.join(opt('out'), 'report.md'), 'report\n'); process.exit(0); }
 if (cmd === 'judge' && rest.includes('--plan')) {
-  console.log('already cached: 0 of 3 (free); live calls: 3\nestimated spend: low $0.01 USD (mean), high $0.02 USD (every call at its p90)');
+  console.log((process.env.FAKE_CUES ? 'arm cues: 1 bundle(s) still name their arm (x|t|1: Plan: solo)' : 'arm cues: none (every bundle is blind)') + '\nalready cached: 0 of 3 (free); live calls: 3\nestimated spend: low $0.01 USD (mean), high $0.02 USD (every call at its p90)');
   process.exit(0);
 }
 if (cmd === 'judge') {
@@ -56,7 +56,7 @@ fresh() {
 snap() { (cd "$T/S" && find runs -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum); }
 run() {
   S=$T/S R=$T/R BENCH_JS=$T/bench.js HOST_CHECK=0 GIT_CHECK=0 KBIN=$T/kiro KBIN_PIN=${KBIN_PIN_T:-$KSHA} OWN_LOCK=$T/lock CACHE=$T/cache CALLS=$CALLS \
-    BLIND_CAP=${BLIND_CAP_T:-6} ARMS_CAP=${ARMS_CAP_T:-550} FAKE_USD=${FAKE_USD:-0.5} FAKE_CREDITS=${FAKE_CREDITS:-10} bash "$SUT" "$@" > "$T/out" 2>&1
+    BLIND_CAP=${BLIND_CAP_T:-6} ARMS_CAP=${ARMS_CAP_T:-550} FAKE_CUES=${FAKE_CUES:-} FAKE_USD=${FAKE_USD:-0.5} FAKE_CREDITS=${FAKE_CREDITS:-10} bash "$SUT" "$@" > "$T/out" 2>&1
 }
 R_REAL=$(cd "$HERE/../../.." && pwd -P)
 mkdir -p "$T/R"; ln -s "$R_REAL/bench" "$T/R/bench"
@@ -70,7 +70,7 @@ ok
 # 2. blind paid path: 2 runs judged (vanilla and adaptive of A and B and C, not cmux, probe or coordinator), old runs unchanged
 fresh; before=$(snap)
 run blind-rejudge --foreground || fail "blind paid exit"
-n=$(grep -c '^judge ' "$CALLS"); [ "$n" = 4 ] || fail "expected 4 judge calls (vanilla t1, adaptive t1, backlog, carddemo), got $n"
+n=$(grep -c '^judge .*plan=false' "$CALLS"); [ "$n" = 4 ] || fail "expected 4 judge calls (vanilla t1, adaptive t1, backlog, carddemo), got $n"
 ! grep -E 'cmux|probe|coordinator' "$CALLS" || fail "a run that is not vanilla or adaptive was judged"
 grep -q '^report ' "$CALLS" || fail "no report"
 [ "$(snap)" = "$before" ] || fail "old runs changed"
@@ -78,11 +78,17 @@ grep -q '^report ' "$CALLS" || fail "no report"
 ok
 # 3. rerun resumes with no call
 : > "$CALLS"; run blind-rejudge --foreground || fail "blind resume exit"
-[ "$(grep -c '^judge ' "$CALLS")" = 0 ] || fail "resume called the judge"
+[ "$(grep -c '^judge .*plan=false' "$CALLS")" = 0 ] || fail "resume called the judge"
 ok
 # 4. blind cap: stops before a call that could pass it
 fresh; BLIND_CAP_T=1.5 FAKE_USD=0.5 run blind-rejudge --foreground; grep -q 'STOP: cap' "$T/out" || fail "no cap stop"
-[ "$(grep -c '^judge ' "$CALLS")" -lt 4 ] || fail "the cap did not hold"
+[ "$(grep -c '^judge .*plan=false' "$CALLS")" -lt 4 ] || fail "the cap did not hold"
+ok
+# 4b. cues left: the plan says so and the paid path refuses before any copy or call
+fresh; FAKE_CUES=1 run blind-rejudge --plan; grep -q 'STILL PRESENT' "$T/out" || fail "plan did not report the cues"
+fresh; FAKE_CUES=1 run blind-rejudge --foreground; grep -q 'D-324' "$T/out" || fail "paid path did not refuse on cues"
+[ "$(grep -c '^judge .*plan=false' "$CALLS")" = 0 ] || fail "a judge call was made despite cues"
+[ ! -e "$T/S/followup/blind/runs" ] || fail "runs were copied despite cues"
 ok
 # 5. arms --plan writes nothing and names the 12 runs
 fresh; before=$(snap)

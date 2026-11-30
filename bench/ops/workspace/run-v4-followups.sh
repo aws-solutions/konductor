@@ -101,6 +101,18 @@ host_checks() {
   aws sts get-caller-identity --profile "$PROFILE" > /dev/null 2>&1 || stop "AWS profile $PROFILE is missing or expired; refresh it and rerun"
 }
 
+# cue_check: stops unless every bundle of the runs is blind (bench judge --plan prints `arm cues: none` or the count). No model call.
+cue_check() {
+  local rel out bad=0
+  for rel in "${RUNS[@]}"; do
+    out=$(node "$BENCH_JS" judge --run "$OLD/$rel" --judges "$PANEL" --judge-backend opencode --aws-export-profile "$PROFILE" \
+      --extra-tasks "$(extra_of "$(echo "$rel" | cut -d/ -f2)")" --criteria-pack quality --concurrency 1 --plan 2>&1) || stop "the cue check failed on $rel: $(echo "$out" | tail -1)"
+    echo "$out" | grep -q '^arm cues: none' || { say "arm cues still in the bundle of $rel: $(echo "$out" | grep -m1 '^arm cues')"; bad=$((bad + 1)); }
+  done
+  [ "$bad" = 0 ] || stop "$bad of ${#RUNS[@]} bundles still carry an arm cue (D-324); the blind rejudge does not start"
+  say "arm cue check: all ${#RUNS[@]} bundles are blind"
+}
+
 blind_one() {
   local U=$FU/blind/runs/$1 task spent left rc=0
   [ -e "$U.judged" ] && return 0
@@ -122,6 +134,7 @@ blind_rejudge() {
   mapfile -t RUNS < <(finished_runs)
   n=${#RUNS[@]}
   [ "$n" -gt 0 ] || stop "no finished v4 run under $OLD"
+  cue_check
   say "blind rejudge: $n runs, panel $PANEL, cap USD $BLIND_CAP, reserve $RESERVE a call"
   for rel in "${RUNS[@]}"; do copy_run "$rel"; blind_one "$rel"; done
   say "judged $n runs: USD $(node "$HELPER" spent "$FU/blind/runs" "$(since)") of $BLIND_CAP"
@@ -132,7 +145,7 @@ blind_rejudge() {
 }
 
 blind_plan() {
-  local rel n=0 live=0 high=0 out h l
+  local rel n=0 live=0 high=0 out h l c cued=
   STEP=blind
   mapfile -t RUNS < <(finished_runs)
   echo "blind quality rejudge (free plan: bench judge --plan on each old run, read only; nothing written)"
@@ -142,12 +155,15 @@ blind_plan() {
       --extra-tasks "$(extra_of "$(echo "$rel" | cut -d/ -f2)")" --criteria-pack quality --concurrency 1 --plan 2>&1) || stop "plan failed on $rel: $(echo "$out" | tail -1)"
     l=$(echo "$out" | sed -n 's/.*live calls: \([0-9]*\).*/\1/p' | tail -1)
     live=$((live + ${l:-0}))
+    c=$(echo "$out" | grep -m1 '^arm cues: [0-9]' || true)
+    [ -z "$c" ] || cued="$cued $rel"
     h=$(echo "$out" | sed -n 's/.*high \$\([0-9.]*\) USD.*/\1/p' | tail -1)
     high=$(node -p "$high + ${h:-0}")
     n=$((n + 1))
   done
   echo "live judge calls: $live (the rest come from the cache); estimate high: USD $(calc "$high") (every call at its p90)"
   echo "within the cap: $(node -p "$high <= $BLIND_CAP ? 'yes' : 'NO'")"
+  if [ -z "$cued" ]; then echo "check: arm cues in the bundles: none ($n runs, every bundle blind)"; else echo "check: arm cues in the bundles: STILL PRESENT in${cued} (a paid start would stop)"; fi
   plan_checks "$BLIND_FIX" aws
 }
 

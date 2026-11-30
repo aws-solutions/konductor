@@ -102,6 +102,33 @@ test('the pass writes judgments-quality.json and leaves judgments.json byte-iden
   } finally { cleanup(s.root); }
 });
 
+test('the pass refuses to start, with no judge call, when a bundle still names its arm (D-324)', async () => {
+  const s = setup({ specs: [
+    { arm: 'vanilla', task: 'd1', files: { 'docs/design.md': DESIGN } },
+    { arm: 'other', task: 'd1', files: { 'docs/design.md': `${DESIGN_PLAIN}\nReview gate: ran none\n` } },
+  ] });
+  try {
+    const caller = stub();
+    await assert.rejects(() => runPackJudging({ ...common(s), caller }), /not blind: 1 of 2 .*other\|d1\|1/s);
+    assert.equal(caller.calls.length, 0);
+    assert.equal(readQuality(s.runDir), null);
+  } finally { cleanup(s.root); }
+});
+
+test('the quality pack bundle leaves the agent\'s own account out, the same placeholder for every arm', async () => {
+  const s = setup({ specs: [
+    { arm: 'vanilla', task: 'd1', finalText: 'Written.', files: { 'docs/design.md': DESIGN } },
+    { arm: 'other', task: 'd1', finalText: 'Orchestration: auto (default)\nA reviewer found two issues.\nReview gate: ran k-architect', files: { 'docs/design.md': DESIGN } },
+  ] });
+  try {
+    const caller = stub();
+    await runPackJudging({ ...common(s), caller });
+    const texts = [...new Set(caller.calls.map((c) => c.prompt.replace(/^[\s\S]*?## Final assistant text\n/, '').split('\n')[0]))];
+    assert.deepEqual(texts, ['(not shown: this pass judges the files and the diff)']);
+    assert.ok(caller.calls.every((c) => !/reviewer|Review gate|auto \(default\)/.test(c.prompt)));
+  } finally { cleanup(s.root); }
+});
+
 test('a design run is judged on the design, scenario and written-content criteria; the others are n/a with reasons', async () => {
   const s = setup();
   try {

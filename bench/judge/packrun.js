@@ -20,6 +20,7 @@ const { judgeOnce, notJudgedReason, runKey, estimateSpend } = require('./run.js'
 const { mergeRecords, addSpend } = require('./merge.js');
 const { writeAtomic } = require('../runner/lib/owned.js');
 const pack = require('./pack/index.js');
+const { assertBlind } = require('./markers.js');
 
 const FILE = 'judgments-quality.json';
 
@@ -45,7 +46,7 @@ function planPack({ run, tasks, benchDir, limits, explicitLimits = {}, redaction
     const view = viewOf(chooseViewId({ flag: judgeView, task }));
     checkViewModes(view, ['pack']);
     if (part) checkViewBackend(view, part);
-    const input = view.prepare({ runDir: r.dir, result: r.result, fixtureDir: task.fixtureDir, limits: effectiveLimits(task, limits, explicitLimits), redactions });
+    const input = view.prepare({ runDir: r.dir, result: r.result, fixtureDir: task.fixtureDir, limits: effectiveLimits(task, limits, explicitLimits), redactions, finalText: 'hidden' });
     const { bundle } = input;
     const app = pack.applicability(thePack, task, bundle.files, { deleted: bundle.deleted });
     const count = (st) => app.criteria.filter((c) => c.status === st).length;
@@ -53,6 +54,9 @@ function planPack({ run, tasks, benchDir, limits, explicitLimits = {}, redaction
   }
   return { plan, notJudged, calls: plan.reduce((n, p) => n + p.calls, 0) };
 }
+
+/** `{ armId, taskId, replicate, markers }` of every planned run: what its bundle still shows of its arm (markers.js). */
+const cuesOf = (plan) => plan.map((p) => ({ armId: p.run.armId, taskId: p.run.taskId, replicate: p.run.replicate, markers: p.bundle.meta.armMarkers ?? [] }));
 
 const judgedItemsOf = (p) => p.app.criteria.filter((c) => c.status === 'judged').map((c) => c.criterion);
 
@@ -108,6 +112,7 @@ async function runPackJudging(o) {
   const study = o.ledger ?? openLedger({ dir: path.join(run.dir, 'judge', 'quality-pack'), budget: usdMode ? budgetUsd : budgetCredits, budgetUnit: usdMode ? 'usd' : 'credits' });
 
   const { plan, notJudged, calls: plannedCalls } = planPack({ run, tasks, benchDir, limits, explicitLimits, redactions, thePack, judges, judgeView: o.judgeView ?? null, part });
+  assertBlind(cuesOf(plan));
   for (const view of new Set(plan.map((p) => p.view))) checkViewCaller(view, o.caller);
   for (const n of notJudged) log(`not judged ${runKey(n)}: ${n.reason}`);
   log(`quality pack ${thePack.id} (revision ${thePack.revision}): ${plan.length} run(s), ${plannedCalls} judge call(s) planned (${plan.filter((p) => p.calls).length} run(s) x ${judges.length} judge(s)); the other criteria are scored without a call`);
@@ -188,4 +193,4 @@ function mergeAndWrite(run, prev, { thePack, judges, backend, usdMode, limits, s
   return out;
 }
 
-module.exports = { runPackJudging, planPack, describePackPlan, readQuality, FILE };
+module.exports = { runPackJudging, planPack, describePackPlan, readQuality, cuesOf, FILE };

@@ -49,8 +49,8 @@ test('a vanilla and an adaptive final text of the same work give the same bundle
 test('only the final text is stripped; prose and file contents are left alone', () => {
   const { text } = bundleOf('We made a plan: first the fix, then the tests.\nDone.');
   assert.match(text, /We made a plan: first the fix/);
-  assert.equal(stripProtocolLines('Plan: x\nkeep\n'), 'keep');
-  assert.equal(stripProtocolLines('**Plan:** x\n- Skills: y\nkeep'), 'keep');
+  assert.equal(stripProtocolLines('Plan: solo, because small.\nkeep\n'), 'keep');
+  assert.equal(stripProtocolLines('**Plan:** docs/plan.md\n- Skills: y\nkeep'), '**Plan:** docs/plan.md\n- Skills: y\nkeep', 'only konductor\'s own form goes');
 });
 
 test('the sentences that explain a Review gate line go with it, up to the next blank line', () => {

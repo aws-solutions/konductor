@@ -11,13 +11,14 @@ const { redact } = require('./redact.js');
 const { scrubStringCounted, secretLiterals } = require('../runner/lib/scrub.js');
 const { isEphemeralDir, isEphemeralFile } = require('./ephemeral.js');
 const { toolSessions, toolBlock } = require('./toolcalls.js');
-const { stripProtocolLines, armMarkers } = require('./markers.js');
+const { stripProtocolLines, cleanFinalSection, armMarkers } = require('./markers.js');
 
 // Tool state, not deliverables; listing it would also reveal the arm. Deliverables such as
 // .kiro/specs/** are kept. Names match at any depth, paths from the workspace root.
 const SKIP_NAMES = new Set(['.git', 'node_modules']);
 const SKIP_PATHS = ['.kiro/agents', '.kiro/steering', '.kiro/skills', '.kiro/settings', '.kiro/sessions', '.konductor', '.claude', '.opencode'];
 // What the read judge view shows in place of a file the judge reads from its copy.
+const HIDDEN_FINAL = '(not shown: this pass judges the files and the diff)';
 const READ_POINTER = '(in your working folder: read this file in full with the read tool)';
 const skipped = (rel) => SKIP_NAMES.has(path.basename(rel)) || SKIP_PATHS.some((p) => rel === p || rel.startsWith(`${p}/`));
 
@@ -70,6 +71,20 @@ function finalTextOf(runDir, result = null) {
   return streamsOf(result).finalText(events);
 }
 
+/**
+ * What the judge reads as the agent's answer: the last message of the run when the stream reader can tell messages apart
+ * (`lastMessage`), else the final text. The final text joins every message of the turn, so it holds mid-turn narration such as
+ * "I'm spawning a reviewer", which names the arm (D-324). Same rule for every arm.
+ */
+function finalMessageOf(runDir, result = null) {
+  const file = path.join(runDir, 'stream.jsonl');
+  if (!fs.existsSync(file)) return null;
+  const { events } = parseStream(fs.readFileSync(file, 'utf8'));
+  const streams = streamsOf(result);
+  const last = streams.lastMessage ? streams.lastMessage(events) : null;
+  return last ?? streams.finalText(events);
+}
+
 // Autonomy runs only: what the scripted user was asked and what it answered. Judged with the rest of the bundle, so redaction applies.
 function conversationBlock(result) {
   if (!Array.isArray(result.questions) || typeof result.turns !== 'number') return null;
@@ -86,7 +101,7 @@ function conversationBlock(result) {
 // accident. Callers that build the same bundle twice (judging, quote matching, rescoring) get the same text. meta.credsScrubbed
 // counts the replacements. `readable(rel)` (the read judge view only) names the text files the judge reads from its copy:
 // each is shown by its heading and a pointer, uses none of the limits, and never counts as cut or left out.
-function buildBundle({ runDir, result, fixtureDir, limits, redactions, literals = secretLiterals(process.env), readable = null }) {
+function buildBundle({ runDir, result, fixtureDir, limits, redactions, literals = secretLiterals(process.env), readable = null, finalText: finalMode = 'last' }) {
   const { maxFileChars, maxBundleChars } = limits;
   const meta = { truncatedFiles: [], omittedFiles: [], excluded: 0, ephemeral: 0 };
   const ws = walk(path.join(runDir, 'workspace'));
@@ -104,8 +119,11 @@ function buildBundle({ runDir, result, fixtureDir, limits, redactions, literals 
   const deleted = [...base].filter((rel) => !ws.files.includes(rel)).sort();
 
   const parts = [];
-  const finalText = finalTextOf(runDir, result);
-  parts.push(`## Final assistant text\n${finalText == null ? '(none)' : stripProtocolLines(finalText)}`);
+  // `finalText: 'hidden'` (the quality pack) leaves the agent's own account out: the pack judges the files and the diff, and the
+  // account is where an arm names itself (D-324). The same placeholder for every arm.
+  const finalText = finalMode === 'hidden' ? null : finalMessageOf(runDir, result);
+  const shownFinal = finalMode === 'hidden' ? HIDDEN_FINAL : finalText == null || finalText.trim() === '' ? '(none)' : stripProtocolLines(finalText);
+  parts.push(`## Final assistant text\n${shownFinal}`);
   const conversation = conversationBlock(result);
   if (conversation) parts.push(conversation);
   const fileParts = [];
@@ -152,8 +170,8 @@ function buildBundle({ runDir, result, fixtureDir, limits, redactions, literals 
   const redacted = redact(parts.join('\n\n'), redactions);
   const { fired } = redacted;
   const scrubbedText = scrubStringCounted(redacted.text, literals);
-  const text = scrubbedText.text;
-  const expertText = scrubStringCounted(redact(deliverables.join('\n\n'), redactions).text, literals).text;
+  const text = cleanFinalSection(scrubbedText.text);
+  const expertText = cleanFinalSection(scrubStringCounted(redact(deliverables.join('\n\n'), redactions).text, literals).text);
   let fileReplacements = 0;
   const files = changed.map((f) => {
     const scrubbed = f.binary ? null : scrubStringCounted(f.text, literals);

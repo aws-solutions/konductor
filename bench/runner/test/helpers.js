@@ -48,12 +48,19 @@ function mkResult(o = {}) {
 // specs: [{arm, task, rep, finalText, files, ...resultOverrides}]
 function makeRun(runDir, benchDir, specs, config = {}) {
   for (const s of specs) {
-    const { arm, task = 't1', rep = 1, finalText = 'done', files = {}, ...over } = s;
+    const { arm, task = 't1', rep = 1, finalText = 'done', files = {}, segments = null, ...over } = s;
     const dir = path.join(runDir, arm, task, String(rep));
     write(path.join(dir, 'result.json'), JSON.stringify(mkResult({ armId: arm, armLabel: arm, taskId: task, replicate: rep, ...over })));
+    // `segments`: the agent's messages in order, each followed by a tool call, as the kiro-cli stream has them (the last one has none).
+    const upd = (u) => ({ type: 'sessionUpdate', data: { sessionId: 's1', update: u } });
+    const chunks = (segments ?? []).flatMap((t, i) => [
+      ...[t.slice(0, Math.ceil(t.length / 2)), t.slice(Math.ceil(t.length / 2))].map((x) => upd({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: x } })),
+      ...(i < segments.length - 1 ? [upd({ sessionUpdate: 'tool_call', toolCallId: `t${i}` }), upd({ sessionUpdate: 'tool_call_update', toolCallId: `t${i}`, status: 'completed' })] : []),
+    ]);
     const events = [
       { type: 'sessionUpdate', data: { update: { sessionUpdate: 'tool_call', toolCallId: 'x', _meta: { kiro: { toolName: 'subagent' } } } } },
-      { type: 'runFinished', data: { status: 'success', finalText } },
+      ...chunks,
+      { type: 'runFinished', data: { status: 'success', finalText: segments ? segments.join('\n') : finalText } },
     ];
     write(path.join(dir, 'stream.jsonl'), events.map((e) => JSON.stringify(e)).join('\n') + '\n');
     for (const f of ['a.txt', 'b.txt']) write(path.join(dir, 'workspace', f), fs.readFileSync(path.join(benchDir, 'fixtures/fx', f), 'utf8'));

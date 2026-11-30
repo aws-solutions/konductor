@@ -26,6 +26,7 @@ const REASK_WORST_USD = 0.05;
 const { writeAtomic } = require('../runner/lib/owned.js');
 const { DEFAULT_BACKEND, OPENCODE_BACKEND, checkBackend, planSalt } = require('./backends.js');
 const { mergeRecords, addSpend } = require('./merge.js');
+const { assertBlind } = require('./markers.js');
 const { loadObserved, estimateFromObserved } = require('./observed-cost.js');
 const { EXCLUSION_CLASS, SCRUB_CAUSE_CLASS, RUBRIC_POLICY, exclusionClassOfRun, exclusionClassOfReason } = require('./exclusion.js');
 
@@ -138,6 +139,7 @@ function prepareJudging(o) {
     inputs.set(runKey(r), input);
     bundles.set(runKey(r), input.bundle);
   }
+  assertBlind(judged.map((r) => ({ armId: r.armId, taskId: r.taskId, replicate: r.replicate, markers: bundles.get(runKey(r)).meta?.armMarkers ?? [] })));
   const byKey = new Map(judged.map((r) => [runKey(r), r]));
   const revisions = new Map(judged.map((r) => [r.taskId, taskRevision(tasks.get(r.taskId))]));
 

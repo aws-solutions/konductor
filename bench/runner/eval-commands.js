@@ -19,7 +19,7 @@ const { rescoreQuotes, formatRescore } = require('../judge/rescore.js');
 const { checkRule } = require('../judge/views.js');
 const { DEFAULT_JUDGE_QUOTE_RULE, JUDGE_QUOTE_RULES, RULE_TEXT } = require('../judge/quote.js');
 const { loadPack } = require('../judge/pack/index.js');
-const { runPackJudging, describePackPlan, FILE } = require('../judge/packrun.js');
+const { runPackJudging, describePackPlan, cuesOf, FILE } = require('../judge/packrun.js');
 const { exportSheet, scoreLabels, scorePackLabels, formatCalibration, formatPackCalibration } = require('../judge/calibrate.js');
 const { exportReferenceSheet } = require('../judge/calibrate-reference.js');
 const { loadRun, loadRuns } = require('./lib/load-run.js');
@@ -326,6 +326,8 @@ async function cmdJudgePack(opts, { runDir, benchDir, run, judges, small }) {
     console.log(backendLine(opts, chosen, judges));
     for (const p of d.plan) console.log(`${p.run.armId}|${p.run.taskId}|${p.run.replicate}: ${p.judged} judged, ${p.auto} counted by program, ${p.absent} scored fail (artifact not produced), ${p.na} n/a`);
     for (const n of d.notJudged) console.log(`${n.armId}|${n.taskId}|${n.replicate}: not judged (${n.reason})`);
+    const cued = cuesOf(d.plan).filter((c) => c.markers.length);
+    console.log(cued.length ? `arm cues: ${cued.length} bundle(s) still name their arm (${cued.slice(0, 3).map((c) => `${c.armId}|${c.taskId}|${c.replicate}: ${c.markers[0]}`).join('; ')}); a paid pass would refuse to start` : 'arm cues: none (every bundle is blind)');
     console.log(`pack ${thePack.id} revision ${thePack.revision}: ${d.calls} judge call(s) for ${d.plan.filter((p) => p.calls).length} run(s) x ${judges.length} judge(s) (${judges.join(', ')})`);
     console.log(planTail(d));
     return;

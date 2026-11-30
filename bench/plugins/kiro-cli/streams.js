@@ -69,7 +69,31 @@ function loadOrderEvent(ev, at, { add, fail, write, calls }) {
 // its helpers with the answer parsing; move them here with those helpers when skills.js is split.
 const skills = () => require('../../sdk').skills;
 
+/**
+ * The agent's last message: the text chunks after its last tool event, from the session that wrote the last chunk (a
+ * sub-agent's chunks, if the stream has them, are not the agent's). Null when the stream has no text chunk, so the caller
+ * falls back to the final text; an empty string when the run ended on a tool call.
+ */
+function lastMessage(events) {
+  const chunks = [];
+  const owner = (ev) => ev.data?.sessionId ?? null;
+  for (const ev of events) {
+    const u = ev?.type === 'sessionUpdate' ? ev.data?.update : null;
+    if (!u) continue;
+    if (u.sessionUpdate === 'agent_message_chunk') chunks.push({ session: owner(ev), text: u.content?.text ?? '' });
+    else if (u.sessionUpdate === 'tool_call' || u.sessionUpdate === 'tool_call_update') chunks.push({ session: owner(ev), tool: true });
+  }
+  if (!chunks.some((c) => !c.tool)) return null;
+  const lastText = [...chunks].reverse().find((c) => !c.tool);
+  const mine = chunks.filter((c) => c.session === lastText.session);
+  let from = mine.length;
+  while (from > 0 && !mine[from - 1].tool) from--;
+  const tail = mine.slice(from).map((c) => c.text).join('');
+  return mine[mine.length - 1].tool ? '' : tail;
+}
+
 module.exports = {
+  lastMessage,
   finalText: (events) => aggregateStream(events).finalText,
   timeline: (events) => require('../../sdk').trace.kiroTimeline(events),
   stopEvent,
