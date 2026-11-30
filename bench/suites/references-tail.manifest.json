@@ -31,7 +31,8 @@
             "^(?![\\s\\S]*[\\u2014\\u2013])[\\s\\S]{150,}"
           ]
         }
-      ]
+      ],
+      "baseline": "hint"
     },
     "tail-humanize-hyphens": {
       "skill": "humanize-writing",
@@ -51,7 +52,8 @@
           ]
         }
       ],
-      "reference": "references/patterns.md"
+      "reference": "references/patterns.md",
+      "baseline": "hint"
     },
     "tail-policy-overall": {
       "skill": "policy-validation",
@@ -156,7 +158,8 @@
           ]
         }
       ],
-      "reference": "references/stage-details.md"
+      "reference": "references/stage-details.md",
+      "baseline": "hint"
     },
     "tail-tca-readiness": {
       "skill": "test-coverage-analysis",
@@ -173,7 +176,8 @@
             "API workflows?[^\\n]{0,80}90\\s*%|90\\s*%[^\\n]{0,80}API workflows?"
           ]
         }
-      ]
+      ],
+      "baseline": "hint"
     },
     "tail-tca-mix": {
       "skill": "test-coverage-analysis",
@@ -255,6 +259,7 @@
   },
   "passBar": {
     "core": "every core fact in the answer in 3 of 3 split runs",
-    "reference": "every reference fact in the answer in 3 of 3 split runs and at a rate at or above the baseline"
+    "reference": "every reference fact in the answer in 3 of 3 split runs and at a rate at or above the baseline",
+    "hintOnly": "Four tasks carry a fact a model may know without the skill (no dashes, the predicate-hyphen rule, 85/90% coverage, 15-30 and 30-60 minutes). They are judged on the split arm alone, 3 of 3; the single baseline run is printed as a hint only, because it is too few runs to compare."
   }
 }

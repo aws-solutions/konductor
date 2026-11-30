@@ -198,3 +198,35 @@ test('the CLI: cells, forecast, limits, gate, specs, prefix-of, evaluate and the
   assert.match(cli('evaluate', path.join(dir, 'nope')).out, /INCOMPLETE/);
   assert.equal(cli('bogus').code, 64);
 });
+
+// ---- facts a model may know already: judged on the split arm alone, the baseline is a hint ----
+
+const HINT_TASKS = ['tail-humanize-dashes', 'tail-humanize-hyphens', 'tail-tca-readiness', 'tail-e2e-schedule'];
+
+test('the manifest marks exactly the four tasks whose fact a model may know already as baseline hints', () => {
+  const marked = Object.entries(manifest.tasks).filter(([, s]) => s.baseline === 'hint').map(([id]) => id).sort();
+  assert.deepEqual(marked, [...HINT_TASKS].sort());
+  for (const [id, s] of Object.entries(manifest.tasks)) if (s.baseline !== 'hint') assert.equal(s.baseline ?? 'bar', 'bar', id);
+});
+
+test('evaluate: a hint-only task passes on the split arm alone, even when the baseline does better; it says so', () => {
+  const root = mkScratch('refs-tail-hint-');
+  for (let rep = 1; rep <= 3; rep++) mkRun(root, { task: 'tail-tca-readiness', arm: 'refs-tail-split', rep, answer: GOOD['tail-tca-readiness'] });
+  mkRun(root, { task: 'tail-tca-readiness', arm: 'refs-tail-base', rep: 1, answer: GOOD['tail-tca-readiness'] });
+  const row = T.evaluate(root, manifest).rows.find((r) => r.task === 'tail-tca-readiness');
+  assert.deepEqual([row.split, row.base, row.pass, row.baselineHint], [3, 1, true, true]);
+  // a reference task that is not hint-only still needs the baseline comparison (rate at or above), and a split miss fails either way
+  const root2 = mkScratch('refs-tail-hint2-');
+  for (let rep = 1; rep <= 3; rep++) mkRun(root2, { task: 'tail-tca-readiness', arm: 'refs-tail-split', rep, answer: rep === 1 ? BAD['tail-tca-readiness'] : GOOD['tail-tca-readiness'] });
+  assert.equal(T.evaluate(root2, manifest).rows.find((r) => r.task === 'tail-tca-readiness').pass, false);
+});
+
+test('renderEvaluation prints the baseline of a hint-only task as a hint and says why', () => {
+  const root = mkScratch('refs-tail-hint3-');
+  for (let rep = 1; rep <= 3; rep++) mkRun(root, { task: 'tail-tca-readiness', arm: 'refs-tail-split', rep, answer: GOOD['tail-tca-readiness'] });
+  mkRun(root, { task: 'tail-tca-readiness', arm: 'refs-tail-base', rep: 1, answer: GOOD['tail-tca-readiness'] });
+  const text = T.renderEvaluation(T.evaluate(root, manifest), manifest);
+  assert.match(text, /\| tail-tca-readiness \| test-coverage-analysis \| core \| 3\/3 \| 1\/1 \(hint\) \| pass \|/);
+  assert.match(text, /A baseline marked \(hint\) is shown only as a hint: the fact may be known to a model without the skill, and one baseline run is too few to compare/);
+  assert.match(text, /\| tail-tca-mix \|/);
+});

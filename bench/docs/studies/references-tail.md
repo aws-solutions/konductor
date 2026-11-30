@@ -43,7 +43,7 @@ The choice is frozen in `/var/tmp/konductor-refs-tail/gate.txt` at the first sta
 
 ## The pass bar
 
-Read with `node bench/ops/prompt-fixes/refstail.js evaluate RUNS` (the script writes it to `report/tail-report.md`): a **core fact** passes when the answer carries it in 3 of 3 split runs; a **reference fact** passes when it is in 3 of 3 split runs and at a rate at or above the baseline's. The verdict is `PASS` only when all ten tasks pass; otherwise it names the tasks below the bar, or says `INCOMPLETE` while a task has fewer than 3 usable split runs. With a single baseline run per task a baseline rate is 0 or 1; read the table, not the percentage.
+Read with `node bench/ops/prompt-fixes/refstail.js evaluate RUNS` (the script writes it to `report/tail-report.md`): a **core fact** passes when the answer carries it in 3 of 3 split runs; a **reference fact** passes when it is in 3 of 3 split runs and at a rate at or above the baseline's. The verdict is `PASS` only when all ten tasks pass; otherwise it names the tasks below the bar, or says `INCOMPLETE` while a task has fewer than 3 usable split runs. With a single baseline run per task a baseline rate is 0 or 1, so the comparison is weak. Four tasks carry a fact a model may know without the skill: `tail-humanize-dashes` (no dashes), `tail-humanize-hyphens` (the predicate-hyphen rule), `tail-tca-readiness` (85% and 90% coverage) and `tail-e2e-schedule` (15-30 and 30-60 minutes). They are marked `baseline: hint` in the manifest and judged on the split arm alone, 3 of 3; the report prints their baseline as `(hint)` and says so. Read the table, not the percentage.
 
 ## Stop and fix
 

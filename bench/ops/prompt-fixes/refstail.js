@@ -13,6 +13,7 @@
 //   node refstail.js refused RUNS          one line per refused reference read under RUNS (exit 1 when there is one)
 //   node refstail.js evaluate RUNS         the pass-bar reading of the finished runs (free)
 // The frozen arm hash, the skills commit and the server commit are those of study R's manifest, which the arm owner keeps up to date; T pins none.
+// A task with `baseline: 'hint'` is judged on the split arm alone; its single baseline run is printed as a hint.
 // Study T's own arms are not built here: its split arm is a tree study R already built and checked.
 
 const fs = require('node:fs');
@@ -82,8 +83,9 @@ function evaluate(runsDir, m = loadManifest()) {
     const split3 = s.filter((r) => r.usedReference).length;
     const base3 = b.filter((r) => r.usedReference).length;
     const complete = s.length >= need;
-    const rateOk = !b.length || split3 / (s.length || 1) >= base3 / b.length;
-    return { task, skill: spec.skill, kind: spec.kind, splitRuns: s.length, split: split3, baseRuns: b.length, base: base3, complete, pass: complete && split3 === s.length && (spec.kind === 'core' || rateOk) };
+    const baselineHint = spec.baseline === 'hint';
+    const rateOk = baselineHint || !b.length || split3 / (s.length || 1) >= base3 / b.length;
+    return { task, skill: spec.skill, kind: spec.kind, splitRuns: s.length, split: split3, baseRuns: b.length, base: base3, baselineHint, complete, pass: complete && split3 === s.length && (spec.kind === 'core' || rateOk) };
   });
   const pending = out.filter((r) => !r.complete).length;
   const failed = out.filter((r) => r.complete && !r.pass);
@@ -94,8 +96,8 @@ function evaluate(runsDir, m = loadManifest()) {
 
 function renderEvaluation(ev) {
   const L = ['# Study T: tail facts on the split skills', '', ev.verdict, '', '| task | skill | kind | split runs with the fact | baseline runs with the fact | bar |', '|---|---|---|---:|---:|---|'];
-  for (const r of ev.rows) L.push(`| ${r.task} | ${r.skill} | ${r.kind} | ${r.split}/${r.splitRuns} | ${r.base}/${r.baseRuns} | ${!r.complete ? 'not yet' : r.pass ? 'pass' : 'below'} |`);
-  L.push('', 'Bar: a core fact in every split run; a reference fact in every split run and at a rate at or above the baseline.');
+  for (const r of ev.rows) L.push(`| ${r.task} | ${r.skill} | ${r.kind} | ${r.split}/${r.splitRuns} | ${r.base}/${r.baseRuns}${r.baselineHint ? ' (hint)' : ''} | ${!r.complete ? 'not yet' : r.pass ? 'pass' : 'below'} |`);
+  L.push('', 'Bar: a core fact in every split run; a reference fact in every split run and at a rate at or above the baseline.', '', 'A baseline marked (hint) is shown only as a hint: the fact may be known to a model without the skill, and one baseline run is too few to compare. Those tasks are judged on the split arm alone, 3 of 3.');
   return L.join('\n');
 }
 
