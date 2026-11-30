@@ -14,9 +14,10 @@ RUN dnf -y install nodejs22 python3.12 util-linux git tar gzip shadow-utils && d
 RUN python3.12 -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir cedarpy==4.12.2 \
  && /opt/venv/bin/python -c 'import cedarpy'
 
-# The owner's uid, so the bind-mounted wave dir stays the owner's.
+# The owner's uid, so the bind-mounted wave dir stays the owner's. -l: with a large uid (10361404 on the dev host)
+# useradd would write a sparse lastlog of uid x 292 bytes, about 3 GB, which docker stores in full in the layer.
 ARG UID=1000
-RUN useradd -m -u "${UID}" bench
+RUN useradd -l -m -u "${UID}" bench
 USER bench
 WORKDIR /home/bench
 ENV TMPDIR=/tmp

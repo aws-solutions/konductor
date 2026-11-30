@@ -67,4 +67,9 @@ qh print > "$T/print.txt"
 grep -q 'docker run' "$T/print.txt" || fail "print shows no docker run line"
 [ ! -s "$T/docker.log" ] || fail "print ran docker"
 echo "case 4 ok: print"
+
+# 5. the image user is made with useradd -l: the owner's uid is large (10361404 on the dev host), and without -l useradd
+# writes a sparse lastlog of uid x 292 bytes (about 3 GB), which docker stores in full in the image layer
+grep -Eq '^RUN useradd (-l|--no-log-init) ' "$HERE/Dockerfile" || fail "the Dockerfile useradd lacks -l: $(grep useradd "$HERE/Dockerfile")"
+echo "case 5 ok: no lastlog in the image"
 echo "all quiet-host cases passed"

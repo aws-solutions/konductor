@@ -11,9 +11,9 @@ No agent starts a container or a cloud machine.
 | --- | --- |
 | no listeners | its own network namespace (docker's default bridge); nothing runs in it but the wave |
 | the sandbox | `--security-opt seccomp=unconfined` and `systempaths=unconfined`, so `unshare` can make its namespaces and a fresh `/proc` |
-| an out dir on its own filesystem | the wave dir `/var/tmp/plant-counted-r1` is a bind mount; home and `/tmp` are on the container's own layer |
+| an out dir on its own filesystem | the wave dir (`QH_R`, now `/var/tmp/plant-counted-r2`) is bind-mounted at `/var/tmp/plant-counted-r1`; home and `/tmp` are on the container's own layer, a different device. Limit: the mount is still the host's root disk, so the check passes on device numbers, not on a separate disk |
 | the same release and seeds as wave 0 | the same wave dir is mounted, so `plant-wave.sh` reuses the signed release |
-| the pinned Kiro CLI | the host's native kiro-cli 3.5.0 is mounted read-only, so its SHA-256 is the pin |
+| the pinned Kiro CLI | the pinned native kiro-cli 3.7.0 (`/var/tmp/k2x2/bin/kiro-cli-3.7.0/kiro-cli`, the pin of `plant-counted-r2`) is mounted read-only, so its SHA-256 is the pin |
 
 What it does not do: it publishes no port, uses no host network, PID or IPC namespace, is not privileged, and sets
 `no-new-privileges`. Risk line: the two security options loosen the container's own guard so that bench's sandbox can
@@ -26,6 +26,7 @@ Steps (about 1 to 2 hours, most of it the image build and the login):
 export QH_CHECKOUT=<a konductor worktree of feat/bench-pilot-nk for the run>     # not the ops checkout
 export QH_CS=<workspace>/plant-counted-set
 export QH_NORMAL=<workspace>/plant-release-r2/tasks
+export QH_R=/var/tmp/plant-counted-r2                                    # the wave dir with the signed release (default r1)
 export QH_KIRO=<the native kiro-cli binary whose sha256 the release pins>  # `print` and `start` stop when it is another build
 bash $QH_CHECKOUT/bench/ops/quiet-host/quiet-host.sh print     # free: shows every docker command
 bash $QH_CHECKOUT/bench/ops/quiet-host/quiet-host.sh build     # about 5 minutes
@@ -54,7 +55,7 @@ The free test of the script runs with a stub docker and starts nothing: `bash be
 | 1 | Launch Amazon Linux 2023, t3.large, 30 GB root plus a 20 GB second volume, in the owner's own account. No inbound rule; reach it with SSM Session Manager only |
 | 2 | Mount the second volume at `/var/tmp/plant-counted-r1` (the out dir must not share a disk with home) |
 | 3 | `sudo systemctl stop sshd chronyd` for the run (sshd on `0.0.0.0:22` and chronyd on `127.0.0.1:323` count as listeners) |
-| 4 | Install Node 22, Python 3.12 and a venv with `cedarpy==4.12.2`; copy the kiro-cli 3.5.0 binary, the checkout, the counted set, the plant-r2 tasks and the wave dir (`release/`, `release.sha256`, `fields.json`) |
+| 4 | Install Node 22, Python 3.12 and a venv with `cedarpy==4.12.2`; copy the pinned kiro-cli 3.7.0 binary, the checkout, the counted set, the plant-r2 tasks and the wave dir (`release/`, `release.sha256`, `fields.json`) |
 | 5 | `kiro-cli login`, then `unshare -Urm true && echo sandbox-ok` and `plant-host-check` until YES |
 | 6 | Run the waves as below with the `PLANT_*` variables pointing at those copies; copy the out dirs back; terminate the instance |
 
