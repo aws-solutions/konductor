@@ -92,7 +92,7 @@ After generating any artifact (design doc, implementation guide, specification):
 | User-facing text                                          | `ui-text-validation`                                 |
 | Work plan or task breakdown                               | `plan-review`                                        |
 
-The orchestrator's Verification Protocol decides who reviews and when. If the brief or the Direct Work rules name a different checker for the artifact, use that one. `doc-accuracy-analyzer` already sends AWS claims in a design doc to `aws-service-validator`, so run that one directly only for AWS claims outside a design doc. If no checker skill is available for the artifact, say so in the evidence and name what you checked instead.
+The orchestrator's Verification Protocol decides who reviews and when. If the brief or the Direct Work rules name a different checker for the artifact, use that one, except for a Kiro requirements.md or bugfix.md: its checker is the Quality Gate in `kiro-requirements-generation`, even when Direct Work names `user-story-writing`. `doc-accuracy-analyzer` already sends AWS claims in a design doc to `aws-service-validator`, so run that one directly only for AWS claims outside a design doc. If no checker skill is available for the artifact, say so in the evidence and name what you checked instead.
 
 ## When You Cannot Verify
 
