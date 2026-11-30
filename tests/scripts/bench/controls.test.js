@@ -517,6 +517,188 @@ test('stubbed run of the dose ladder: checklists, reading A, and a report that e
     assert.match(changed.summary.controls.ladder.missing.join(' '), /D0/);
   }));
 
+test('report: a failed dose ladder in the run is read though --skills leaves it out, so the labels are withheld', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const root = controlRoot(dir);
+    const run = 'stub-ladder-left-out';
+    const layout = createLayout({ root, runId: run });
+    const { done } = await runToDone(stubArgs(root, DOSE_LADDER, run));
+    assert.equal(done.status, 'done');
+    // The ladder's folders in the run: its checklists and its reading A judgments, under the item names. No subject
+    // run, so no answers.
+    assert.deepEqual(
+      fs.readdirSync(path.join(layout.runDir, 'checklists')).sort(),
+      ITEMS,
+    );
+    assert.deepEqual(
+      fs.readdirSync(path.join(layout.runDir, 'judgments', 'outcome')).sort(),
+      ITEMS,
+    );
+
+    // Named: the stub judge scores both authored answers alike, so the gap is flat and the ladder fails.
+    const named = report(stubArgs(root, DOSE_LADDER, run), layout);
+    assert.equal(named.summary.controls.ladder.status, 'FAIL');
+    assert.ok(
+      !named.summary.warnings.some((line) => /not named in --skills/.test(line)),
+      'a ladder that is named gets no warning',
+    );
+
+    // Left out of --skills: the run holds its data, so the ladder is read, fails and withholds the labels.
+    const left = report(stubArgs(root, helpers.SKILL, run), layout);
+    assert.equal(left.line.controls_status, 'FAIL');
+    assert.equal(left.line.labels_published, false);
+    assert.deepEqual(left.line.labels, {
+      [helpers.SKILL]: 'withheld (controls: FAIL)',
+    });
+    assert.deepEqual(left.summary.controls.ladder, named.summary.controls.ladder);
+    assert.deepEqual(
+      left.summary.skills.map((entry) => entry.skill),
+      [helpers.SKILL],
+      'the ladder items are never in the label table',
+    );
+    assert.ok(
+      left.summary.warnings.some(
+        (line) =>
+          line.startsWith('dose-ladder: read from the run') &&
+          /not named in --skills/.test(line),
+      ),
+      `a warning says the ladder was read from the run: ${left.summary.warnings}`,
+    );
+    const markdown = fs.readFileSync(layout.reportMd, 'utf8');
+    assert.match(markdown, /\*\*controls: FAIL\*\*/);
+    assert.match(
+      markdown,
+      new RegExp(`\\| \`${helpers.SKILL}\` \\| withheld \\(controls: FAIL\\) \\|`),
+    );
+  }));
+
+test('report: a dose ladder in the repo that the run holds no data of is not read: the controls stay NONE, with the labels shown', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const root = controlRoot(dir);
+    const run = 'stub-no-ladder-data';
+    const layout = createLayout({ root, runId: run });
+    const { line, summary } = report(stubArgs(root, helpers.SKILL, run), layout);
+    assert.equal(fs.existsSync(layout.ladderFile), true);
+    assert.equal(line.controls_status, 'NONE');
+    assert.equal(line.labels_published, true);
+    assert.deepEqual(line.labels, { [helpers.SKILL]: 'NO DATA' });
+    assert.deepEqual(summary.controls, {});
+    assert.ok(!summary.warnings.some((entry) => entry.includes('dose-ladder')));
+  }));
+
+test('report: a run that holds ladder data and a ladder that fails its audit is a usage error (64), not a report with the control left out', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const root = controlRoot(dir);
+    const run = 'stub-ladder-broken';
+    const layout = createLayout({ root, runId: run });
+    await runToDone(stubArgs(root, DOSE_LADDER, run));
+    // A `find` that no longer occurs in the baseline answer: the audit refuses the ladder.
+    helpers.update(layout.ladderFile, (ladder) => {
+      const [defect] = ladder.tasks[0].defects;
+      if (Array.isArray(defect.edits)) defect.edits[0].find = 'zzz not in answer';
+      else defect.find = 'zzz not in answer';
+    });
+    const io = capture();
+    const code = bench.main(
+      [
+        'report',
+        '--skills',
+        helpers.SKILL,
+        '--run',
+        run,
+        '--root',
+        root,
+        '--provider',
+        'stub',
+      ],
+      io,
+      {},
+      { now: () => 0 },
+    );
+    assert.equal(code, 64, io.errors);
+    assert.match(
+      io.errors,
+      /the run holds data of the dose ladder, which cannot be read: the dose ladder .* fails its audit/,
+    );
+    assert.equal(io.text, '');
+    assert.equal(fs.existsSync(layout.reportJson), false, 'nothing is written');
+  }));
+
+test('report: a run that holds ladder data and a ladder file that is missing or not JSON is a usage error (64), not NONE with the labels published', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const root = controlRoot(dir);
+    const run = 'stub-ladder-unreadable';
+    const layout = createLayout({ root, runId: run });
+    await runToDone(stubArgs(root, DOSE_LADDER, run));
+    const reportOnly = () => {
+      const io = capture();
+      const code = bench.main(
+        [
+          'report',
+          '--skills',
+          helpers.SKILL,
+          '--run',
+          run,
+          '--root',
+          root,
+          '--provider',
+          'stub',
+        ],
+        io,
+        {},
+        { now: () => 0 },
+      );
+      return { code, io };
+    };
+    // Without the ladder file there are no item names to look for, so the run's folders are judged by name: the
+    // checklists and judgments the ladder run stored sit under `fixture-d0`, ... and hold files.
+    fs.rmSync(layout.ladderFile);
+    for (const [state, prepare] of [
+      ['missing', () => {}],
+      ['not JSON', () => helpers.write(layout.ladderFile, '{ not json')],
+    ]) {
+      prepare();
+      const { code, io } = reportOnly();
+      assert.equal(code, 64, `${state}: ${io.errors}`);
+      assert.match(
+        io.errors,
+        /the run holds data of the dose ladder, which cannot be read: the dose ladder .* cannot be read/,
+        state,
+      );
+      assert.equal(io.text, '', state);
+      assert.equal(
+        fs.existsSync(layout.reportJson),
+        false,
+        `${state}: nothing is written`,
+      );
+      assert.equal(fs.existsSync(layout.reportMd), false, state);
+    }
+  }));
+
+test('report: a missing ladder file and a run with no ladder data: the controls stay NONE, with the labels shown', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const root = controlRoot(dir);
+    const run = 'stub-no-ladder-file';
+    const layout = createLayout({ root, runId: run });
+    fs.rmSync(layout.ladderFile);
+    // Folders that look a little like ladder items but are not: an empty folder named as an item holds no file, and a
+    // folder with a file whose name is not `fixture-d` and digits is not a ladder item.
+    const empty = path.join(layout.runDir, 'checklists', 'fixture-d0', 'set');
+    const other = path.join(layout.runDir, 'judgments', 'outcome', 'fixture-dx');
+    fs.mkdirSync(empty, { recursive: true });
+    fs.mkdirSync(other, { recursive: true });
+    helpers.write(path.join(other, 'a.json'), '{}');
+    const { line, summary } = report(
+      stubArgs(root, helpers.SKILL, run),
+      layout,
+    );
+    assert.equal(line.controls_status, 'NONE');
+    assert.equal(line.labels_published, true);
+    assert.deepEqual(line.labels, { [helpers.SKILL]: 'NO DATA' });
+    assert.deepEqual(summary.controls, {});
+    assert.ok(!summary.warnings.some((entry) => entry.includes('dose-ladder')));
+  }));
+
 test('stubbed run of convention-control: every job of a skill runs, and the report reads it as a control, not a label', () =>
   helpers.withTmpAsync(async (dir) => {
     const root = controlRoot(dir);
