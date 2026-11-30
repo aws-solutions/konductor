@@ -834,3 +834,76 @@ async fn get_skill_returns_not_found_for_installed_skill_excluded_by_name_filter
     );
     drop(guard);
 }
+
+/// `get_skill` on a name that is no skill but is a declared SOP returns
+/// that SOP's body (the one `prompts/get` serves), over the real binary
+/// with both `--skills-dir` and `--agent-sop-paths`. A skill name still
+/// wins, and a name that is neither is still `skill not found`.
+#[tokio::test]
+async fn get_skill_falls_back_to_a_declared_sop_body() {
+    const SOP_BODY: &str = "# k-plan\n\nStep 1: plan.\n";
+    let base = fresh_skills_dir("sop-fallback");
+    let guard = TempDirGuard(base.clone());
+    let skills_root = base.join("skills");
+    let sop_root = base.join("sops");
+    std::fs::create_dir_all(&sop_root).expect("create SOP dir");
+    write_skill_file(&skills_root, "verification", "A skill", "skill body.\n");
+    let sop_path = sop_root.join("k-plan.sop.md");
+    std::fs::write(&sop_path, SOP_BODY).expect("write SOP");
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_skill-lookup-mcp"))
+        .arg("--skills-dir")
+        .arg(&skills_root)
+        .arg("--agent-sop-paths")
+        .arg(&sop_root)
+        .env_remove("HOME")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .spawn()
+        .expect("failed to spawn skill-lookup-mcp");
+    let mut stdin = child.stdin.take().expect("child stdin not piped");
+    let mut reader = BufReader::new(child.stdout.take().expect("child stdout not piped"));
+    complete_handshake(&mut stdin, &mut reader).await;
+
+    let sop = call_get_skill(
+        &mut stdin,
+        &mut reader,
+        2,
+        serde_json::json!({"name": "k-plan"}),
+    )
+    .await;
+    assert_eq!(expect_success_body(&sop), SOP_BODY);
+
+    let skill = call_get_skill(
+        &mut stdin,
+        &mut reader,
+        3,
+        serde_json::json!({"name": "verification"}),
+    )
+    .await;
+    assert!(expect_success_body(&skill).contains("skill body."));
+
+    let neither = call_get_skill(
+        &mut stdin,
+        &mut reader,
+        4,
+        serde_json::json!({"name": "k-verify"}),
+    )
+    .await;
+    let (code, message) = expect_error(&neither);
+    assert_eq!(code, INVALID_PARAMS, "{message:?}");
+    assert!(message.starts_with("skill not found: k-verify"));
+
+    drop(stdin);
+    let status = timeout(IO_TIMEOUT, child.wait())
+        .await
+        .expect("timed out waiting for skill-lookup-mcp to exit")
+        .expect("failed to wait on child process");
+    assert!(
+        status.success(),
+        "skill-lookup-mcp did not exit cleanly: {status:?}"
+    );
+    drop(guard);
+}

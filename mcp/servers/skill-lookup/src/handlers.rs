@@ -29,7 +29,9 @@ use skill_lookup_core::{
     model::Provenance,
 };
 
-use crate::sops::SopIndex;
+use std::path::PathBuf;
+
+use crate::sops::{SopIndex, SopRecord};
 use crate::MAX_SKILL_BODY_BYTES;
 
 /// One `find_skills` result record — metadata only, per the tool's output
@@ -343,7 +345,9 @@ fn edit_distance(a: &str, b: &str) -> usize {
 fn get_skill_tool() -> Tool {
     Tool::new(
         "get_skill",
-        "Fetch the full body (including frontmatter) of one skill by exact, case-insensitive name.",
+        "Fetch the full body (including frontmatter) of one skill by exact, case-insensitive name. \
+         When no skill has that name, returns the body of the agent SOP of that name instead \
+         (the same body prompts/get returns), so an SOP's steps can be read with this tool.",
         json!({
             "type": "object",
             "properties": {
@@ -463,8 +467,12 @@ impl SkillLookupServer {
     /// Handles `get_skill`: exact-name lookup, then a fresh disk read of
     /// the body (never cached — every `get_skill` call re-reads the
     /// file fresh from disk, mirrored in the
-    /// doc comment on this tool's schema). Three distinct,
-    /// non-overlapping failure signals:
+    /// doc comment on this tool's schema). When the skill index has no
+    /// such name and the name is not hidden by `--skill-name-filter`, a
+    /// declared SOP of that name answers instead, read by `read_sop_body`
+    /// exactly as `prompts/get` reads it (containment re-check, same size
+    /// guards and errors). Three distinct, non-overlapping failure
+    /// signals for a skill:
     ///   - unknown name: `InvalidParams`, `"skill not found: <name>"`,
     ///     plus either a note that `--skill-name-filter` hides an
     ///     existing skill or up to three close names, never both (see
@@ -500,8 +508,22 @@ impl SkillLookupServer {
                 &format!("get_skill: name={name:?} hit={}", found.is_some()),
             );
         }
-        let record =
-            found.ok_or_else(|| McpErrorData::invalid_params(self.skill_not_found(name), None))?;
+        let Some(record) = found else {
+            // Not a skill: a declared SOP of that name answers instead, with the body `prompts/get`
+            // returns, so an agent can read an SOP's steps with the one tool it has. A name the
+            // `--skill-name-filter` hides keeps its filter message.
+            let hidden = self.index.is_filtered_out(name);
+            if let Some(sop) = self.sops.get(name).filter(|_| !hidden) {
+                let (resolved, content) = read_sop_body(sop, name)?;
+                return Ok(json_result(&GetSkillResponse {
+                    name: sop.name.clone(),
+                    size_bytes: content.len() as u64,
+                    content,
+                    path: resolved.display().to_string(),
+                }));
+            }
+            return Err(McpErrorData::invalid_params(self.skill_not_found(name), None));
+        };
 
         // First guard: stat the file fresh. Catches grew-after-scan
         // *without* reading the body — the whole point of the ceiling.
@@ -636,67 +658,75 @@ impl SkillLookupServer {
         let record = self.sops.get(name).ok_or_else(|| {
             McpErrorData::invalid_params(format!("prompt not found: {name}"), None)
         })?;
-
-        // Re-verify the stored (canonical, in-root at scan time) path
-        // still resolves inside the root it was indexed under, before
-        // reading. The SOP index has no `reload` tool (unlike the skill
-        // index), so without this re-check a symlink swapped in at
-        // `record.path` after startup would re-open the arbitrary-file-
-        // read hole scan-time containment closed — `get_skill` can omit
-        // this precisely because a reload re-validates the skill index.
-        // Reading `resolved` (not `record.path`) also means a swapped
-        // symlink is followed only after this containment gate, never
-        // before it.
-        let resolved = std::fs::canonicalize(&record.path).map_err(|e| {
-            McpErrorData::internal_error(format!("SOP file unreadable: {name}: {e}"), None)
-        })?;
-        if !resolved.starts_with(&record.root) {
-            return Err(McpErrorData::invalid_params(
-                format!("SOP file resolves outside its --agent-sop-paths root: {name}"),
-                None,
-            ));
-        }
-        // Residual TOCTOU: a swap landing between this canonicalize and
-        // the metadata/read below could still slip a symlink past the
-        // check (metadata follows symlinks). The window is microseconds
-        // and requires write access to the configured root; it is the
-        // same bounded-and-accepted race the size guards note, narrower
-        // than get_skill (which has no get-time re-check at all).
-
-        // First guard: stat the file fresh. Catches a grew-after-startup
-        // file *without* reading the body — the point of the ceiling.
-        let metadata = std::fs::metadata(&resolved).map_err(|e| {
-            McpErrorData::internal_error(format!("SOP file unreadable: {name}: {e}"), None)
-        })?;
-        if metadata.len() > MAX_SKILL_BODY_BYTES {
-            return Err(sop_too_large_error(
-                &record.name,
-                metadata.len(),
-                "stat size",
-            ));
-        }
-
-        let content = std::fs::read_to_string(&resolved).map_err(|e| {
-            McpErrorData::internal_error(format!("SOP file unreadable: {name}: {e}"), None)
-        })?;
-
-        // Second guard, backstop only: catches the file growing in the
-        // narrow window between the stat above and this read. Free (no
-        // extra I/O); this residual TOCTOU gap is bounded and accepted,
-        // exactly as in `get_skill`.
-        if content.len() as u64 > MAX_SKILL_BODY_BYTES {
-            return Err(sop_too_large_error(
-                &record.name,
-                content.len() as u64,
-                "post-read size",
-            ));
-        }
-
+        let (_resolved, content) = read_sop_body(record, name)?;
         Ok(GetPromptResult::new(vec![PromptMessage::new_text(
             Role::User,
             content,
         )]))
     }
+}
+
+/// Reads one indexed SOP's body for `prompts/get` and for `get_skill`'s
+/// SOP fallback, so both callers share one containment check and one
+/// size guard. Returns the resolved path and the body. `name` is the
+/// requested name, used in the error messages.
+fn read_sop_body(record: &SopRecord, name: &str) -> Result<(PathBuf, String), McpError> {
+    // Re-verify the stored (canonical, in-root at scan time) path
+    // still resolves inside the root it was indexed under, before
+    // reading. The SOP index has no `reload` tool (unlike the skill
+    // index), so without this re-check a symlink swapped in at
+    // `record.path` after startup would re-open the arbitrary-file-
+    // read hole scan-time containment closed — `get_skill` can omit
+    // this precisely because a reload re-validates the skill index.
+    // Reading `resolved` (not `record.path`) also means a swapped
+    // symlink is followed only after this containment gate, never
+    // before it.
+    let resolved = std::fs::canonicalize(&record.path).map_err(|e| {
+        McpErrorData::internal_error(format!("SOP file unreadable: {name}: {e}"), None)
+    })?;
+    if !resolved.starts_with(&record.root) {
+        return Err(McpErrorData::invalid_params(
+            format!("SOP file resolves outside its --agent-sop-paths root: {name}"),
+            None,
+        ));
+    }
+    // Residual TOCTOU: a swap landing between this canonicalize and
+    // the metadata/read below could still slip a symlink past the
+    // check (metadata follows symlinks). The window is microseconds
+    // and requires write access to the configured root; it is the
+    // same bounded-and-accepted race the size guards note, narrower
+    // than get_skill (which has no get-time re-check at all).
+
+    // First guard: stat the file fresh. Catches a grew-after-startup
+    // file *without* reading the body — the point of the ceiling.
+    let metadata = std::fs::metadata(&resolved).map_err(|e| {
+        McpErrorData::internal_error(format!("SOP file unreadable: {name}: {e}"), None)
+    })?;
+    if metadata.len() > MAX_SKILL_BODY_BYTES {
+        return Err(sop_too_large_error(
+            &record.name,
+            metadata.len(),
+            "stat size",
+        ));
+    }
+
+    let content = std::fs::read_to_string(&resolved).map_err(|e| {
+        McpErrorData::internal_error(format!("SOP file unreadable: {name}: {e}"), None)
+    })?;
+
+    // Second guard, backstop only: catches the file growing in the
+    // narrow window between the stat above and this read. Free (no
+    // extra I/O); this residual TOCTOU gap is bounded and accepted,
+    // exactly as in `get_skill`.
+    if content.len() as u64 > MAX_SKILL_BODY_BYTES {
+        return Err(sop_too_large_error(
+            &record.name,
+            content.len() as u64,
+            "post-read size",
+        ));
+    }
+
+    Ok((resolved, content))
 }
 
 /// Derives the `(tool_name, skill_name, errorCode)` counter key for one
@@ -1357,6 +1387,54 @@ mod tool_handlers {
         assert_eq!(body["name"], "alpha");
         assert!(body["content"].as_str().unwrap().contains("name: alpha"));
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn get_skill_falls_back_to_a_declared_sop_with_the_prompts_get_body() {
+        let skills = temp_dir("get-skill-sop-fallback-skills");
+        let sop_dir = temp_dir("get-skill-sop-fallback-sops");
+        write_sop(&sop_dir, "k-plan", "Step 1: plan.\n");
+        let server = server_with_sops(&skills, &sop_dir);
+        let result = server.get_skill(&args(&[("name", "K-Plan")])).unwrap();
+        let body = json_content(&result);
+        assert_eq!(body["name"], "k-plan");
+        assert_eq!(body["content"], "Step 1: plan.\n");
+        assert_eq!(body["size_bytes"], 14);
+        let path = body["path"].as_str().unwrap();
+        assert!(path.ends_with("k-plan.sop.md"));
+        let prompt = server.get_prompt_by_name("k-plan").unwrap();
+        assert_eq!(prompt.messages.len(), 1);
+        let _ = fs::remove_dir_all(&skills);
+        let _ = fs::remove_dir_all(&sop_dir);
+    }
+
+    #[test]
+    fn get_skill_prefers_a_skill_over_an_sop_of_the_same_name() {
+        let skills = temp_dir("get-skill-sop-shadow-skills");
+        let sop_dir = temp_dir("get-skill-sop-shadow-sops");
+        write_skill(&skills, "shared", "the skill", &[]);
+        write_sop(&sop_dir, "shared", "the SOP body\n");
+        let result = server_with_sops(&skills, &sop_dir)
+            .get_skill(&args(&[("name", "shared")]))
+            .unwrap();
+        let body = json_content(&result);
+        assert!(body["content"].as_str().unwrap().contains("name: shared"));
+        let _ = fs::remove_dir_all(&skills);
+        let _ = fs::remove_dir_all(&sop_dir);
+    }
+
+    #[test]
+    fn get_skill_with_neither_a_skill_nor_an_sop_is_still_not_found() {
+        let skills = temp_dir("get-skill-sop-none-skills");
+        let sop_dir = temp_dir("get-skill-sop-none-sops");
+        write_sop(&sop_dir, "k-plan", "body\n");
+        let err = server_with_sops(&skills, &sop_dir)
+            .get_skill(&args(&[("name", "k-verify")]))
+            .unwrap_err();
+        assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS);
+        assert!(err.message.contains("skill not found: k-verify"));
+        let _ = fs::remove_dir_all(&skills);
+        let _ = fs::remove_dir_all(&sop_dir);
     }
 
     #[test]

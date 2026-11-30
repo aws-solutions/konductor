@@ -92,6 +92,9 @@ reference.
 - After a document fix and before the re-review, each sentence the fix changed is checked against
   a source line or the user's own words, or marked as an assumption; one with neither is corrected
   first (all three orchestrators).
+- The skill-lookup MCP server's `get_skill` returns a declared agent SOP's body when no skill has
+  the requested name, so an agent can read an SOP's steps with the tool it has. konductor sends
+  E2E or browser test code to `k-quality-assurance` for review.
 
 ## [2.0.0] - 2026-11-25
 
