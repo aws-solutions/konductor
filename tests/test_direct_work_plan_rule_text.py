@@ -114,7 +114,11 @@ def test_docs_name_the_team_plan_wherever_they_sum_up_spawning():
 def test_small_multi_phase_work_names_the_sop_and_does_the_phases():
     text = _direct_work()
     assert (
-        "and you stop there: typing the command is the consent. Small work (three files or fewer, about 150 lines "
-        "or fewer) that names phases gets the SOP's name in one line, and you do each phase yourself, in order."
+        "and you stop there: typing the command is the consent. Work of three files or fewer and about 150 lines "
+        "or fewer that names phases gets the SOP's name in one line, and you do each phase yourself, in order."
     ) in text
     assert "The SOP check still comes first." not in text
+
+
+def test_the_prompt_lets_small_multi_phase_work_run_the_phases():
+    assert 'Work through the chain only when no SOP matches, the matched SOP is unavailable, or your Direct Work rules have you do each phase yourself.' in _prompt()
