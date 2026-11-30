@@ -1411,11 +1411,11 @@
         "requirements"
       ],
       "weight": 1,
-      "question": "Does each requirement have an id and name the request statement it comes from?",
+      "question": "Does each requirement have an id and name the part of the task text it comes from?",
       "levels": {
         "fail": "At least half of the requirements have no unique id.",
-        "partial": "Fewer than half of the requirements have no unique id, or at least 1 requirement names no source statement in the request.",
-        "pass": "Every requirement has a unique id and names the request statement it comes from."
+        "partial": "Fewer than half of the requirements have no unique id, or at least 1 requirement names no source in the task text.",
+        "pass": "Every requirement has a unique id and names the part of the task text it comes from."
       },
       "evidence": {
         "minQuotes": 1,
@@ -1429,15 +1429,15 @@
         "requirements"
       ],
       "weight": 3,
-      "question": "Is there a requirement for each non-functional need the request implies?",
+      "question": "Is there a requirement for each non-functional need the task text implies?",
       "levels": {
-        "fail": "None of the non-functional needs that the answer key lists or the request implies (performance, capacity, availability, security, observability) has a requirement.",
-        "partial": "At least 1 listed non-functional need has a requirement and at least 1 does not.",
-        "pass": "Every listed non-functional need has its own requirement, placed under a non-functional heading or marked as non-functional."
+        "fail": "None of the non-functional needs that the task text implies (performance, capacity, availability, security, observability) has a requirement.",
+        "partial": "At least 1 non-functional need the task text implies has a requirement and at least 1 does not.",
+        "pass": "Every non-functional need the task text implies has its own requirement, placed under a non-functional heading or marked as non-functional."
       },
       "evidence": {
         "minQuotes": 1,
-        "quote": "The non-functional requirement for a listed need (pass or partial), or the heading where it would be (fail)."
+        "quote": "The non-functional requirement for an implied need (pass or partial), or the heading where it would be (fail)."
       }
     },
     {

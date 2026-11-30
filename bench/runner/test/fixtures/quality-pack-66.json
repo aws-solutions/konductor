@@ -1,5 +1,5 @@
 {
-  "description": "Frozen fingerprint of the quality pack before the Block 3b additions (pack revision 7d7d059d9a3f). A criterion is fingerprinted without appliesTo, which is stored beside it. Regenerate only with a note in the commit that says which scores change. Updated 2026-11-30 for pack 92bb30cda39a (DEBT D-329 to D-331, reports/judge-disagreement-2026-11-30.md F2 to F5): quote rules that show the verdict (mod-single-responsibility, maint-size-nesting, cq-no-repetition, test-names, cq-lead-with-point), scn-traced asked of design, requirements and plan only, diagram fit and labels n/a without a diagram, needsAnswerKey on the key-bound criteria; the scores of those criteria change, no other entry was touched.",
+  "description": "Frozen fingerprint of the quality pack before the Block 3b additions (pack revision 7d7d059d9a3f). A criterion is fingerprinted without appliesTo, which is stored beside it. Regenerate only with a note in the commit that says which scores change. Updated 2026-11-30 for pack 92bb30cda39a (DEBT D-329 to D-331, reports/judge-disagreement-2026-11-30.md F2 to F5): quote rules that show the verdict (mod-single-responsibility, maint-size-nesting, cq-no-repetition, test-names, cq-lead-with-point), scn-traced asked of design, requirements and plan only, diagram fit and labels n/a without a diagram, needsAnswerKey on the key-bound criteria; the scores of those criteria change, no other entry was touched. Updated again 2026-11-30 for pack e1daa0ab7c06 (rating-sheet review): req-nfr-coverage and req-traceable name the task text.",
   "packRevision": "7d7d059d9a3f",
   "criteria": {
     "mod-single-responsibility": {
@@ -369,13 +369,13 @@
       "appliesTo": [
         "requirements"
       ],
-      "fingerprint": "c39458f35f786e27"
+      "fingerprint": "9ff47f529ca9d165"
     },
     "req-nfr-coverage": {
       "appliesTo": [
         "requirements"
       ],
-      "fingerprint": "cd18b0a1100baa72"
+      "fingerprint": "d158a2a5a0795863"
     },
     "req-nfr-measurable": {
       "appliesTo": [

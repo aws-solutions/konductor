@@ -140,8 +140,10 @@ test('the old revision is kept, hashes to its name and is listed with what chang
   assert.equal(old.revision, OLD_REV);
   assert.notEqual(pack.revision, OLD_REV);
   const log = P.packRevisions('quality');
-  assert.deepEqual(log.map((x) => x.revision).slice(-2), [OLD_REV, pack.revision]);
-  assert.match(log.at(-1).changes, /D-329/);
+  assert.equal(log[0].revision, OLD_REV);
+  assert.equal(log.at(-1).revision, pack.revision, 'a pack change adds an entry to criteria/revisions/quality-revisions.json');
+  assert.match(log.find((x) => x.revision === '92bb30cda39a').changes, /D-329/);
+  for (const e of log.slice(0, -1)) assert.equal(P.loadPackRevision('quality', e.revision).revision, e.revision);
   assert.match(P.revisionLabel('quality', OLD_REV), /^0dc896b670c7 \(2026-11-30/);
   assert.throws(() => P.loadPackRevision('quality', 'ffffffffffff'), /no kept revision/);
 });

@@ -10,6 +10,11 @@
 
 const { DEFAULT_REDACTIONS, compileRedactions } = require('./redact.js');
 
+// A work-log line of a tool only konductor's install has: in study v4, 22 of 37 adaptive blind bundles showed
+// `- Tool Load: ...` and no vanilla bundle did (rating-sheet review 2026-11-30). toolcalls.js leaves these calls out.
+const ARM_TOOL_NAMES = ['Tool Load', 'load_resource', 'get_skill_placeholder', 'job_cancel'];
+const ARM_TOOL = new RegExp(`^[ \\t]*- (?:${ARM_TOOL_NAMES.join('|')}):`, 'm');
+
 // A tagged line may carry markdown emphasis or a list bullet: `**Review gate:** ran x`, `- UNRESOLVED: y`.
 const LEAD = '[ \\t]*(?:[-*>]\\s+)?[*_`]*';
 // Header lines that a vanilla agent could write for another reason are matched in konductor's own form only: bare, and `Plan:`
@@ -97,6 +102,8 @@ function stripProtocolLines(text) {
  */
 function armMarkers(text, { prose = false } = {}) {
   const found = [];
+  const tool = ARM_TOOL.exec(text);
+  if (tool) found.push(`konductor-only tool: ${tool[0].trim().slice(0, 40)}`);
   for (const re of prose ? [...LEFTOVER, STRAY_COLON] : LEFTOVER) {
     const m = new RegExp(re.source, re.flags.replace('g', '')).exec(text);
     if (m) found.push(m[0].trim().slice(0, 60));
@@ -120,4 +127,4 @@ function assertBlind(items) {
   throw new Error(`judge bundles are not blind: ${bad.length} of ${items.length} still carry an arm cue (${shown}). Fix judge/markers.js; no judge call was made.`);
 }
 
-module.exports = { stripProtocolLines, cleanFinalSection, armMarkers, assertBlind };
+module.exports = { ARM_TOOL_NAMES, stripProtocolLines, cleanFinalSection, armMarkers, assertBlind };

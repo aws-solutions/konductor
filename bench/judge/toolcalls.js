@@ -13,6 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { parseStream } = require('../runner/lib/stream.js');
 const { streamsOf } = require('../runner/lib/harness/streams.js');
+const { ARM_TOOL_NAMES } = require('./markers.js');
 
 const INPUT_CHARS = 300;
 // Test output puts its summary at the end, so a long result keeps more of its tail than its head.
@@ -42,7 +43,8 @@ function resultOf(result) {
 // in the run's scratch HOME) shows which arm ran and is no part of the task, so it is left out, as the bundle leaves those
 // directories out of the changed files. `.kiro/specs` is a deliverable and stays.
 const TOOLING = /\.kiro(?:\/(?!specs(?:[/"'\s]|$))|["'\s]|$)|\.(?:konductor|claude|opencode)(?:[/\s"']|$)|SKILL\.md|skill::|\/r-[A-Za-z0-9]+\/home(?:\/|["'\s]|$)/i;
-const TOOLING_TOOLS = new Set(['load_resource']);
+// The konductor-only tools by stream name and by display name (the kiro-cli stream shows load_resource as 'Tool Load').
+const TOOLING_TOOLS = new Set(ARM_TOOL_NAMES);
 const armTooling = (e) => TOOLING_TOOLS.has(e.tool) || TOOLING.test(JSON.stringify(e.input ?? {}));
 
 function entryText(e) {
@@ -90,4 +92,4 @@ function toolBlock(sessions, room) {
   return { text: `${heading}\n[not shown: bundle limit reached]`, calls, shown: 0 };
 }
 
-module.exports = { toolSessions, toolBlock };
+module.exports = { toolSessions, toolBlock, armTooling };

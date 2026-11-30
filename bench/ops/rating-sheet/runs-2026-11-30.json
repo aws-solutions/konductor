@@ -22,5 +22,13 @@
     "A/t9-impl-cart-summary/konductor-adaptive/r3",
     "A/t1-bug-date-range/vanilla/r3",
     "A/t1-bug-date-range/konductor-adaptive/r1"
-  ]
+  ],
+  "skip": {
+    "B/t12-split-three-modules/vanilla/r3": {
+      "criteria": [
+        "test-rule-would-fail"
+      ],
+      "why": "the rules are in docs/specs, which the bundle does not show (rating-sheet review 2026-11-30); dropping the criterion is a smaller change than adding the spec files"
+    }
+  }
 }

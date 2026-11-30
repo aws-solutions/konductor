@@ -2,6 +2,7 @@
   "about": "Revisions of the quality pack (criteria/quality-pack.json), oldest first. The last entry is the shipped pack; every earlier one that records still name is kept here as quality-REVISION.json and must hash to its name (judge/pack/load.js loadPackRevision). A change to the pack adds an entry.",
   "revisions": [
     { "revision": "0dc896b670c7", "date": "2026-11-30", "changes": "the pack of the prompt-fix v4 blind rejudge, before D-329 to D-331" },
-    { "revision": "92bb30cda39a", "date": "2026-11-30", "changes": "D-329, D-330, D-331: artifact type from the task phase; answer-key, diagram and scenario criteria n/a without their input; quote rules that show the verdict; judge rules count before choosing a level and keep evidence to copied text (pinned by judgeRulesSha256)" }
+    { "revision": "92bb30cda39a", "date": "2026-11-30", "changes": "D-329, D-330, D-331: artifact type from the task phase; answer-key, diagram and scenario criteria n/a without their input; quote rules that show the verdict; judge rules count before choosing a level and keep evidence to copied text (pinned by judgeRulesSha256)" },
+    { "revision": "e1daa0ab7c06", "date": "2026-11-30", "changes": "rating-sheet review: req-nfr-coverage and req-traceable name the task text instead of an answer key or a request the reader cannot see" }
   ]
 }
