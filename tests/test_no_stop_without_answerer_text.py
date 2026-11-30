@@ -41,7 +41,7 @@ def test_no_reply_channel_only_when_nobody_can_answer():
     text = _direct_work()
     assert (
         "run the SOP's steps as that team; when nobody can answer, pass `reply_channel_available=false` "
-        "and an explicit `output_dir` where the SOP has them."
+        "and an `output_dir` other than the default (for example `.konductor/<task-slug>/`) where the SOP has them."
     ) in text
     assert "as that team, with `reply_channel_available=false`" not in text
 
