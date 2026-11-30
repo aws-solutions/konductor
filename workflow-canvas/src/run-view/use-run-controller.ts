@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { WorkflowChecks } from '../api/types';
 import { goalProblem } from '../execution/core/goal';
 import type { RunMemory, Scheduler } from '../execution/core/ports';
@@ -48,7 +48,13 @@ import {
   type StartNotice,
   type TrustRefused,
 } from './run-start';
-import { runStartedHere, runStartRequested } from './run-source';
+import {
+  runStartedHere,
+  runStartRequested,
+  type RunSource,
+  type RunSourceState,
+} from './run-source';
+import { useRunSource } from './use-run-source';
 import { runTiming } from './run-timing';
 import { useRunClock } from './use-run-clock';
 import {
@@ -91,15 +97,12 @@ export interface RunController {
   /** Whether that text is the goal of the run being followed. */
   readonly ofThisRun: boolean;
   /**
-   * Whether this page started the run it follows, so the file it kept when it
-   * asked for that run is the one that run uses.
+   * The workflow the run being followed uses: the file kept the moment this
+   * page asked for that run, or the file as it is saved now for a run it did
+   * not start. The run is read and drawn against it, stage order included, so
+   * a save while the run goes on cannot relabel it.
    */
-  readonly startedHere: boolean;
-  /**
-   * Whether a start this page asked for is in flight, so the file to keep
-   * for the run it becomes is the one saved now.
-   */
-  readonly startRequested: boolean;
+  readonly runSource: RunSourceState;
   readonly canStart: boolean;
   /** Why a run cannot be started, for the button to say. */
   readonly disabledReason: string | undefined;
@@ -181,6 +184,10 @@ interface Typed {
  * the past runs and the clock of the elapsed time, with the ways to type a
  * goal, fill in the declared params and start a run.
  *
+ * It keeps the file the moment a run is asked for and follows the run against
+ * that copy, so the run's stage order and the file a view draws are the ones
+ * the run was started from and a save cannot relabel either.
+ *
  * The page holds this, not the view that draws it, so a run goes on while a
  * person looks at something else: the only follower of a run must not be
  * taken off the page by a change of tab. `ports` are the calls of one
@@ -189,15 +196,20 @@ interface Typed {
  * reads are `undefined` are a page with no session: nothing is read.
  */
 export function useRunController({
-  stages,
+  saved,
   goalDefault,
   params: paramsState = PARAMS_LOADING,
   declaredChecks,
   ports,
   runMemory,
 }: {
-  /** The stages of the workflow, in run order. */
-  readonly stages: readonly string[];
+  /**
+   * The workflow file as it is saved now. A copy of it is kept the moment
+   * this page asks for a run, and that copy is what the run is followed
+   * against, so a save while the run goes on changes neither the stage order
+   * the events are replayed in nor the file the view draws.
+   */
+  readonly saved: RunSource;
   /** The `params.goal.default` of the workflow, when it declares one. */
   readonly goalDefault?: string;
   /**
@@ -268,6 +280,19 @@ export function useRunController({
     ...(runMemory ? { memory: runMemory } : {}),
   });
   const runId = followedRunId(started);
+  const runSource = useRunSource({
+    runId,
+    startRequested: runStartRequested(started),
+    startedHere: runStartedHere(started),
+    saved,
+  });
+  // The run order of the file the run uses, not of the file as it is saved
+  // now: renaming a stage and saving mid-run must not move the run's events
+  // onto a stage it never had.
+  const stages = useMemo(
+    () => runSource.source.view.stages.map((stage) => stage.name),
+    [runSource.source],
+  );
   const follow = useFollowRun({
     readEvents: ports.readEvents,
     scheduler: ports.scheduler,
@@ -357,8 +382,7 @@ export function useRunController({
     checks: checkRows(declaredChecks, checks.states, stages),
     checksFailure: checks.failure,
     ofThisRun: goalIsOfThisRun(started, runFinished),
-    startedHere: runStartedHere(started),
-    startRequested: runStartRequested(started),
+    runSource,
     canStart: canStartRun(decision),
     disabledReason: startDisabledReason(decision),
     notice,

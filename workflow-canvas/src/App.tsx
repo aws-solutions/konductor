@@ -42,7 +42,6 @@ import {
   useRunController,
   type RunViewPorts,
 } from './run-view/use-run-controller';
-import { useRunSource } from './run-view/use-run-source';
 import { useThemeMode } from './theme/use-theme-mode';
 import {
   openWorkflowName,
@@ -208,12 +207,16 @@ export function App({
     reload: document?.hash,
   });
   const runs = opened?.runs;
-  const stageNames = useMemo(
+  // The file as it is saved now. The run controller keeps a copy of it the
+  // moment this page asks for a run, and that copy is what the run is
+  // followed and drawn against: a save while the start is in flight, or while
+  // the run goes on, must not relabel it.
+  const savedSource = useMemo(
     () =>
-      (saved?.ok ? (saved.workflow.document.view?.stages ?? []) : []).map(
-        (stage) => stage.name,
-      ),
-    [saved],
+      editor
+        ? { view: editor.state.saved.view, text: editor.state.saved.text }
+        : undefined,
+    [editor],
   );
   // The calls the Run view follows a run through, which belong to the
   // workflow that loaded: another workflow is another object, and the
@@ -236,7 +239,7 @@ export function App({
   // The page follows the run, not the view that draws it: a person who looks
   // at Design must not take the only follower off the page.
   const nextRunner = useRunController({
-    stages: stageNames,
+    saved: savedSource ?? EMPTY_RUN_SOURCE,
     ...(next.extras.goalDefault === undefined
       ? {}
       : { goalDefault: next.extras.goalDefault }),
@@ -251,23 +254,7 @@ export function App({
     ...(runMemory && nextRunPorts !== NO_RUN_PORTS ? { runMemory } : {}),
   });
   const nextRun = nextRunner.lifecycle;
-  // The file as it is saved now. `useRunSource` keeps a copy of it the moment
-  // this page asks for a run, and that copy is what the run is read against:
-  // a save while the start is in flight, or while the run goes on, must not
-  // relabel it.
-  const savedSource = useMemo(
-    () =>
-      editor
-        ? { view: editor.state.saved.view, text: editor.state.saved.text }
-        : undefined,
-    [editor],
-  );
-  const runSource = useRunSource({
-    runId: nextRunner.runId,
-    startRequested: nextRunner.startRequested,
-    startedHere: nextRunner.startedHere,
-    saved: savedSource ?? EMPTY_RUN_SOURCE,
-  });
+  const runSource = nextRunner.runSource;
   const saveFromHeader = useCallback(() => {
     if (!editor) return;
     const text = draftTextOf(editor.state);

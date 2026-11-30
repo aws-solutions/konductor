@@ -699,10 +699,13 @@ values that fit the contract.
 
 - The drawing is the Design drawing of the file the run uses, built by
   `runDrawingSpec` and drawn by `RunDrawing` through the same
-  `WorkflowCanvas`. The page keeps that file as it stands the moment it asks
-  for a run (`useRunSource`), because the file can be saved while the run goes
-  on, and even while `POST /api/run` is still being answered, and a save must
-  not relabel a run with keys it never used. A run this page did not start,
+  `WorkflowCanvas`. The run controller keeps that file as it stands the moment
+  it asks for a run (`useRunSource`), because the file can be saved while the
+  run goes on, and even while `POST /api/run` is still being answered, and a
+  save must not relabel a run with keys it never used. The run is followed
+  against the kept copy as well as drawn from it: the order its events are
+  replayed in is that file's stage order, so renaming a stage and saving
+  leaves the run's own stages and the counts above them alone. A run this page did not start,
   one it joined or took up again after a reload, has no such copy: this
   version of the API does not give a run its own workflow, so the view shows
   the file as it is now, says so above the drawing, and marks a stage that
@@ -743,7 +746,10 @@ values that fit the contract.
   contract has no such field; **YAML** shows the lines of the saved file that
   the stage takes up (`range`), read-only. The keys are read from the file the
   run is drawn against, so a save that takes a stage out of the file leaves a
-  run this page started as it was. A stage with no keys to show belongs to a
+  run this page started as it was. The tab chosen stays chosen as the run moves
+  from stage to stage: with no card picked the panel follows the stage at work,
+  and someone watching **Console** keeps it without choosing it again. A stage
+  with no keys to show belongs to a
   run drawn against the file as it is saved now, which is a run this page did
   not start, or to a run whose events name a stage the file does not have.
 - The dock along the foot holds the console of the picked stage: live lines
