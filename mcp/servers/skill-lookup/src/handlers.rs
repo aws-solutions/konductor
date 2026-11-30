@@ -522,7 +522,10 @@ impl SkillLookupServer {
                     path: resolved.display().to_string(),
                 }));
             }
-            return Err(McpErrorData::invalid_params(self.skill_not_found(name), None));
+            return Err(McpErrorData::invalid_params(
+                self.skill_not_found(name),
+                None,
+            ));
         };
 
         // First guard: stat the file fresh. Catches grew-after-scan
@@ -1582,7 +1585,9 @@ mod tool_handlers {
         }
         .get_skill(&args(&[("name", "code-review")]))
         .unwrap_err();
-        assert!(err.message.ends_with("the server's --skill-name-filter excludes it)"));
+        assert!(err
+            .message
+            .ends_with("the server's --skill-name-filter excludes it)"));
         let _ = fs::remove_dir_all(&base);
     }
 
