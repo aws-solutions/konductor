@@ -47,3 +47,19 @@ def test_konductor_prompt_drops_the_light_ui_exception_and_the_todo_block():
     prompt = _spec("konductor")["config"]["systemPrompt"]
     assert "## Direct-Execution Exception" not in prompt
     assert "## TODO Tracking" not in prompt
+
+
+def test_the_routing_row_is_the_whole_light_ui_rule_for_coordinator_konductor():
+    # konductor in coordinator mode has no prompt carve-out left, so this row must keep the shell-state steps.
+    routing = (ROOT / "context" / "k-orchestrator-routing-rules.md").read_text(encoding="utf-8")
+    row = next(line for line in routing.splitlines() if line.startswith("| `k-light-ui-testing` SOP, Steps 1, 3, 5, and 7"))
+    assert "run in your own shell so the steps share state" in row
+    assert "for `konductor` in `coordinator` mode this row is the whole rule" in row
+    for name in ("konductor-mux-orchestrator", "konductor-cmux-orchestrator"):
+        assert "## Direct-Execution Exception: `k-light-ui-testing`" in _spec(name)["config"]["systemPrompt"], name
+
+
+def test_specialist_rules_name_the_core_rule_they_point_at():
+    rules = (ROOT / "context" / "k-specialist-rules.md").read_text(encoding="utf-8")
+    assert "a core rule 9 confirmation" in rules
+    assert "a rule 9 confirmation" not in rules.replace("a core rule 9 confirmation", "")

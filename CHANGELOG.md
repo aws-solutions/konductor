@@ -51,6 +51,9 @@ reference.
 - Before reviewing, checking or writing a design doc, konductor loads the skill the request's
   words point to: `adversarial-design-review`, `design-quality-check`, `doc-accuracy-analyzer` or
   `system-design-patterns`.
+- The Specialist handoffs rules move from `context/k-core-rules.md` to a new
+  `context/k-specialist-rules.md`, which only the eight `k-*` specialists load. konductor's prompt
+  drops the `k-light-ui-testing` direct-execution exception and the TODO Tracking block.
 
 ## [2.0.0] - 2026-11-25
 
