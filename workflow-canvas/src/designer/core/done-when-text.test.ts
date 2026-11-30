@@ -84,31 +84,43 @@ describe('withDoneWhen scalar sequence edits', () => {
     );
     expect(removed).toBe(BLOCK);
   });
+  // An emptied list goes on the key's line. A `[]` of its own would sit at the
+  // column of the dashes, which is the key's column in the compact style.
+  const CLEARED = BLOCK.replace('done_when:\n      - old', 'done_when: []');
+
   it.each([
-    ['LF', BLOCK, BLOCK.replace('      - old', '      []')],
-    [
-      'CRLF',
-      BLOCK.replaceAll('\n', '\r\n'),
-      BLOCK.replace('      - old', '      []').replaceAll('\n', '\r\n'),
-    ],
-    [
-      'BOM',
-      `\uFEFF${BLOCK}`,
-      `\uFEFF${BLOCK.replace('      - old', '      []')}`,
-    ],
-    [
-      'no final newline',
-      BLOCK.slice(0, -1),
-      BLOCK.replace('      - old', '      []').slice(0, -1),
-    ],
+    ['LF', BLOCK, CLEARED],
+    ['CRLF', BLOCK.replaceAll('\n', '\r\n'), CLEARED.replaceAll('\n', '\r\n')],
+    ['BOM', `\uFEFF${BLOCK}`, `\uFEFF${CLEARED}`],
+    ['no final newline', BLOCK.slice(0, -1), CLEARED.slice(0, -1)],
+    ['compact dashes', BLOCK.replace('      - old', '    - old'), CLEARED],
   ])(
     'clears the final block list with %s bytes preserved',
     (_, text, expected) => {
-      expect(value(withDoneWhen(text, [request([])], new Set(['old'])))).toBe(
-        expected,
+      const cleared = value(
+        withDoneWhen(text, [request([])], new Set(['old'])),
       );
+
+      expect(cleared).toBe(expected);
+      expect(parse(cleared).stages[0].done_when).toEqual([]);
     },
   );
+
+  it('clears a list that another key follows', () => {
+    const text = BLOCK.replace(
+      '    done_when:\n      - old\n',
+      '    done_when:\n    - old\n    agent: k-architect\n',
+    ).replace('    agent: k-architect\n    done_when', '    done_when');
+
+    const cleared = value(withDoneWhen(text, [request([])], new Set(['old'])));
+
+    expect(cleared).toContain('    done_when: []\n    agent: k-architect\n');
+    expect(parse(cleared).stages[0]).toEqual({
+      name: 'plan',
+      agent: 'k-architect',
+      done_when: [],
+    });
+  });
 });
 
 describe('withDoneWhen insertion and refusals', () => {
@@ -121,6 +133,30 @@ describe('withDoneWhen insertion and refusals', () => {
       withDoneWhen(text, [request(['old'], [])], new Set(['old'])),
     );
     expect(written).toBe(`${text}\n    done_when: [old]`);
+  });
+
+  it('adds a missing list after a stage whose last value is a block scalar', () => {
+    const text = BLOCK.replace(
+      '    done_when:\n      - old\n',
+      '    prompt: |\n      Write a plan.\n',
+    );
+
+    const written = value(
+      withDoneWhen(text, [request(['old'], [])], new Set(['old'])),
+    );
+
+    expect(written).toBe(
+      text.replace(
+        '      Write a plan.\n',
+        '      Write a plan.\n    done_when: [old]\n',
+      ),
+    );
+    expect(parse(written).stages[0]).toEqual({
+      name: 'plan',
+      agent: 'k-architect',
+      prompt: 'Write a plan.\n',
+      done_when: ['old'],
+    });
   });
 
   it('rejects an id that names no acceptance check', () => {
