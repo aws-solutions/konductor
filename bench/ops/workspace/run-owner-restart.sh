@@ -13,16 +13,17 @@
 #     2. stops study R, then the old queue (TERM, then checks they are gone)
 #     3. fast-forwards both checkouts to this commit (`git merge --ff-only`; no force, no stash, no reset)
 #     4. runs the new queue's and study R's --plan and stops on a failed check or a hash other than the pass 6 hash
-#     5. starts the queue, then study R, then study T when its script exists; each detaches and waits
+#     5. starts the queue and waits (at most QSTART_WAIT s) until its log shows `queue: start`, so study R never reads the old
+#        queue's summary with no queue running (it would stop at once); then study R, then study T when its script exists
 #     6. prints what runs and what waits; one line per event in $RESTART_LOG
 # Test overrides (each needs a test RESTART_LOCK): RESTART_LOG, V5P4, REFS, SELF, PASS6_COMMIT, QUEUE_PAT, REFS_PAT, QLOG, RLOG,
-# ARMCHECK, KBIN, KBIN_SHA, STOP_WAIT.
+# ARMCHECK, KBIN, KBIN_SHA, STOP_WAIT, QSTART_WAIT.
 set -u -o pipefail
 
 WS=/local/home/nihitkas/.kiro/crew/workspace-member-mate
 REAL_LOCK=/var/tmp/konductor-owner-restart.lock
 if [ -z "${RESTART_LOCK:-}" ] || [ "$RESTART_LOCK" = "$REAL_LOCK" ]; then
-  for v in RESTART_LOG V5P4 REFS SELF PASS6_COMMIT QUEUE_PAT REFS_PAT QLOG RLOG ARMCHECK KBIN KBIN_SHA STOP_WAIT; do
+  for v in RESTART_LOG V5P4 REFS SELF PASS6_COMMIT QUEUE_PAT REFS_PAT QLOG RLOG ARMCHECK KBIN KBIN_SHA STOP_WAIT QSTART_WAIT; do
     if [ -n "${!v:-}" ]; then echo "refusing: $v is set (a test override) but RESTART_LOCK is not a test lock" >&2; exit 2; fi
   done
 fi
@@ -43,6 +44,7 @@ ARMCHECK=${ARMCHECK:-}
 KBIN=${KBIN:-/var/tmp/k2x2/bin/kiro-cli-3.7.0/kiro-cli}
 KBIN_SHA=${KBIN_SHA:-0ce273779a370e22d5ea1809a373d320c64c00dba0409a0ed9e9def2ab587874}
 STOP_WAIT=${STOP_WAIT:-60}
+QSTART_WAIT=${QSTART_WAIT:-120}
 W=bench/ops/workspace
 STUDY_T=$W/run-study-t.sh
 PLAN=0
@@ -118,6 +120,16 @@ plan_ok() {
   say "$name --plan: ok"
 }
 
+# wait_queue_start FROM: the queue log has a `queue: start` line after its first FROM lines, within QSTART_WAIT seconds.
+wait_queue_start() {
+  local from=$1 n=0
+  until tail -n +"$((from + 1))" "$QLOG" 2> /dev/null | grep -q 'queue: start'; do
+    n=$((n + 1)); [ "$n" -le "$QSTART_WAIT" ] || stop "the new owner queue did not log 'queue: start' within $QSTART_WAIT s (see $QLOG); study R not started"
+    sleep 1
+  done
+  say "owner queue logged queue: start"
+}
+
 start() {
   local name=$1 dir=$2 script=$3 out
   out=$(clean_env bash "$dir/$script" 2>&1) || stop "$name did not start: $(echo "$out" | tail -1)"
@@ -125,7 +137,7 @@ start() {
 }
 
 restart() {
-  local qpid rpid h
+  local qpid rpid h qlines
   exec 9> "$RESTART_LOCK"
   flock -n 9 || { echo "another restart holds $RESTART_LOCK"; exit 1; }
   TARGET=$(git -C "$SELF" rev-parse HEAD)
@@ -147,7 +159,9 @@ restart() {
   plan_ok "owner queue" "$V5P4" "$W/run-owner-queue.sh" "must freeze as ${PASS6_HASH:0:12}"
   plan_ok "study R" "$REFS" "$W/run-refs-split.sh" "variant hash ${PASS6_HASH:0:12}"
   if [ -f "$REFS/$STUDY_T" ]; then plan_ok "study T" "$REFS" "$STUDY_T" ""; fi
+  qlines=$(wc -l < "$QLOG" 2> /dev/null || echo 0)
   start "owner queue" "$V5P4" "$W/run-owner-queue.sh"
+  wait_queue_start "$qlines"
   start "study R" "$REFS" "$W/run-refs-split.sh"
   if [ -f "$REFS/$STUDY_T" ]; then start "study T" "$REFS" "$STUDY_T"; else say "study T: not built ($STUDY_T); start it by hand when it exists"; fi
   say "now: the owner queue waits for the study chain, then runs its 9 steps on arm ${PASS6_HASH:0:12}; study R waits for the queue; study T (if started) waits for R. Watch: tail -f /var/tmp/konductor-owner-queue.log"

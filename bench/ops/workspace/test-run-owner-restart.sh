@@ -42,6 +42,7 @@ if [ "${1:-}" = --plan ]; then
   exit 0
 fi
 echo "$n start $*" >> "$T/calls"
+[ "$n" = run-owner-queue ] && [ ! -e "$T/queue-silent" ] && echo "[$(date -u +%H:%M)] queue: start (R x at y)" >> "$T/qlog"
 echo "$n started (pid 4242)"
 EOF
   chmod +x "$1"
@@ -53,10 +54,11 @@ mk_origin() {
   A=$(git -C "$T/origin" rev-parse HEAD)
   for s in run-owner-queue run-refs-split; do stub "$T/origin/bench/ops/workspace/$s.sh"; done
   [ "${WITH_T:-0}" = 1 ] && stub "$T/origin/bench/ops/workspace/run-study-t.sh"
+  git clone -q "$T/origin" "$T/refs"; git -C "$T/refs" checkout -q --detach "$A"
   echo b > "$T/origin/f"; G -C "$T/origin" add -A; G -C "$T/origin" commit -qm B
   B=$(git -C "$T/origin" rev-parse HEAD)
-  for d in v5p4 refs self; do git clone -q "$T/origin" "$T/$d"; done
-  git -C "$T/v5p4" checkout -q --detach "$A"; git -C "$T/refs" checkout -q --detach "$A"; git -C "$T/self" checkout -q --detach "$B"
+  for d in v5p4 self; do git clone -q "$T/origin" "$T/$d"; done
+  git -C "$T/v5p4" checkout -q --detach "$A"; git -C "$T/self" checkout -q --detach "$B"
 }
 # fake_job NAME LOG LINE: a waiting job (a bash process named like the real one, with only a sleep child) whose log ends with LINE.
 fake_job() {
@@ -68,7 +70,7 @@ fake_job() {
 }
 fresh() {
   for p in "${pids[@]}"; do kill "$p" 2>/dev/null; pkill -P "$p" 2>/dev/null; done; pids=()
-  rm -f "$T/calls" "$T/restart.log" "$T/qlog" "$T/rlog" "$T"/plan-bad-* "$T/aws-expired"; : > "$T/calls"
+  rm -f "$T/calls" "$T/restart.log" "$T/qlog" "$T/rlog" "$T"/plan-bad-* "$T/aws-expired" "$T/queue-silent"; : > "$T/calls"
   echo "$HASH" > "$T/hash"
   mk_origin
   fake_job run-owner-queue.sh "$T/qlog" '[2026-11-30T18:50] waiting for the study chain (x held); checking every 300 s'
@@ -78,7 +80,7 @@ fresh() {
 run() {
   PATH=$T/bin:$PATH RESTART_LOCK=$T/restart.lock RESTART_LOG=$T/restart.log V5P4=$T/v5p4 REFS=$T/refs SELF=$T/self PASS6_COMMIT=$B \
     QUEUE_PAT="$T/jobs/run-owner-queue.sh --foreground" REFS_PAT="$T/jobs/run-refs-split.sh --foreground" QLOG=$T/qlog RLOG=$T/rlog \
-    ARMCHECK="cat $T/hash" KBIN=$T/kiro KBIN_SHA=$KSHA STOP_WAIT=5 bash "$SUT" "$@" > "$T/out" 2>&1
+    ARMCHECK="cat $T/hash" KBIN=$T/kiro KBIN_SHA=$KSHA STOP_WAIT=5 QSTART_WAIT=3 bash "$SUT" "$@" > "$T/out" 2>&1
 }
 alive() { local n=0 p; for p in "${pids[@]}"; do kill -0 "$p" 2>/dev/null && n=$((n + 1)); done; echo "$n"; }
 head_of() { git -C "$T/$1" rev-parse HEAD; }
@@ -126,5 +128,17 @@ ok
 # 8. no waiting job at all (already stopped): it moves, checks and starts
 fresh; for p in "${pids[@]}"; do kill "$p"; pkill -P "$p"; done; sleep 0.5; run || fail "no jobs exit"
 grep -q 'owner queue: not running' "$T/restart.log" && grep -q 'run-owner-queue start' "$T/calls" || fail "no jobs"
+ok
+# 9. the refs checkout is another clone that lacks the target until it fetches: the restart fetches, then fast-forwards
+fresh; ! git -C "$T/refs" cat-file -e "$B^{commit}" 2> /dev/null || fail "test setup: refs already has B"
+run || fail "restart with a refs clone that lacks the target: $(tail -2 "$T/out")"
+[ "$(head_of refs)" = "$B" ] || fail "refs not moved"
+ok
+# 10. R starts only after the new queue's log shows 'queue: start'; a queue that never logs it stops the restart before R starts
+fresh; run || fail "restart exit"
+[ "$(grep -n 'queue: start' "$T/qlog" | tail -1 | cut -d: -f1)" -gt 0 ] && grep -q 'owner queue logged queue: start' "$T/restart.log" || fail "no queue start wait: $(cat "$T/restart.log")"
+[ "$(grep -n 'owner queue logged' "$T/restart.log" | cut -d: -f1)" -lt "$(grep -n 'started study R' "$T/restart.log" | cut -d: -f1)" ] || fail "R started before the queue logged its start"
+fresh; touch "$T/queue-silent"; run && fail "the restart went on without the queue's start line"
+grep -q 'STOP: the new owner queue did not log .queue: start. within 3 s' "$T/restart.log" && ! grep -q 'run-refs-split start' "$T/calls" || fail "silent queue: $(cat "$T/restart.log")"
 ok
 echo "ALL PASS ($pass cases)"
