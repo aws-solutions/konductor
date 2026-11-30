@@ -38,8 +38,9 @@ reference.
 
 ### Changed
 
-- konductor in `auto` mode now chooses per task between working alone and a team of spawned
-  `k-developer` writers, and says which in a `Plan:` line. Small work stays solo; two or more
+- konductor in `auto` mode now chooses per task between working alone and a team (one spawned
+  `k-developer` per independent part, or the owner of each phase in order), and says which in a
+  `Plan:` line. Small work stays solo; two or more
   sizable independent parts, or three or more phases end to end, make a team.
 - konductor stops to ask only when a person can answer: at an SOP name (unless the request says go
   ahead or gives the parameters), for a missing tool (it takes the closest alternative and says so in a `Plan changed:`
@@ -56,9 +57,13 @@ reference.
   drops the `k-light-ui-testing` direct-execution exception and the TODO Tracking block.
 - konductor's 50-line review exemption counts the whole request (one file, at most 50 lines, no
   branch or merge, no other writer, nothing touching auth, secrets, data or infrastructure, checks
-  passed); a team plan is never exempt. Every final reply after a file change ends with `Review
-  gate: ran <agent-name>` or `Review gate: not-needed`. The mux and cmux orchestrators keep their
-  own exemption wording.
+  passed); a team plan is never exempt. Every final reply after a file change carries one gate line,
+  `Review gate: ran <agent-name>` or `Review gate: not-needed`. The mux and cmux orchestrators keep
+  their own exemption wording.
+- konductor's Mid-Conversation Self-Check is now the Self-Check. It runs before the first write or
+  spawn, before the final reply and every 5 messages. Its bullet on spawning against the Direct Work
+  rules is replaced by one that checks the work against the `Plan:` line, and it checks the gate
+  line.
 - At the review ceiling an orchestrator no longer stops: it finishes the other artifacts, leaves
   the blocked one as it is, and ends its final reply with `UNRESOLVED:`, each open finding and
   each artifact that depends on it, asking only when a person can answer. The `constraints` and

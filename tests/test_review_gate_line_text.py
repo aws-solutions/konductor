@@ -65,6 +65,6 @@ def test_the_self_check_runs_at_the_three_moments():
         "- Does what I did match my Plan line? If not, is there a `Plan changed:` line?",
         "- Is the gate line `Review gate: ran <agent-name>` for a reviewer I spawned, or `Review gate: not-needed` "
         "with the whole request at 1 file, at most 50 lines, no branch, no merge, no auth, secrets, data or "
-        "infrastructure? If not, spawn the reviewer now.",
+        "infrastructure, nobody else wrote it, checks passed, not a team plan? If not, spawn the reviewer now.",
     ):
         assert bullet in prompt
