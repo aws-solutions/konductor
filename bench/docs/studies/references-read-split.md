@@ -23,7 +23,7 @@ The prompts never mention references, skills or files in a skill folder; they as
 
 ## Arms
 
-All arms are the **frozen v5q arm** (variant hash `e0f63c70b90d`, frozen by the owner queue, never rebuilt or written here) with changes on a copy:
+All arms are the **frozen v5q arm** (variant hash `128d88c721cb`, frozen by the owner queue, never rebuilt or written here) with changes on a copy:
 
 | Arm | Role | What it is |
 |---|---|---|

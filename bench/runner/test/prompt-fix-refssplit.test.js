@@ -150,7 +150,7 @@ test('checkArms: intact trees pass; a changed arm tree, a changed frozen base, o
 
 test('the frozen arm must carry the approved hash: another variant hash is refused before any copy', () => {
   assert.equal(R.checkBase({ variantHash: manifest.source.baseArmHash }, manifest.source), '');
-  assert.match(R.checkBase({ variantHash: 'a'.repeat(64) }, manifest.source), /frozen v5q arm is aaaaaaaaaaaa, not e0f63c70b90d/);
+  assert.match(R.checkBase({ variantHash: 'a'.repeat(64) }, manifest.source), /frozen v5q arm is aaaaaaaaaaaa, not 128d88c721cb/);
   assert.match(R.checkBase(null, manifest.source), /no frozen v5q plan/);
 });
 
@@ -221,7 +221,7 @@ test('the CLI: check-base, build-arms, check-arms, spec, prefixes and refused', 
   assert.match(cli('check-base', plan).out, /no frozen v5q plan/);
   assert.equal(cli('check-base', plan).code, 1);
   fs.writeFileSync(path.join(plan, 'plan.json'), JSON.stringify({ arm: frozen, variantHash: 'b'.repeat(64) }));
-  assert.match(cli('check-base', plan).out, /not e0f63c70b90d/);
+  assert.match(cli('check-base', plan).out, /not 128d88c721cb/);
   fs.writeFileSync(path.join(plan, 'plan.json'), JSON.stringify({ arm: frozen, variantHash: manifest.source.baseArmHash }));
   assert.deepEqual(cli('check-base', plan), { code: 0, out: '' });
   assert.equal(cli('frozen-arm', plan).out.trim(), frozen);

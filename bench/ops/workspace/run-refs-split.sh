@@ -19,7 +19,7 @@
 # bench run, a free heavy lock and a load under 4, and runs. It never touches the owner queue's files, and the owner queue never sees a lock
 # of this script while it waits, so a queue step is never refused because of it.
 #
-# The arm is the frozen v5q arm (/var/tmp/konductor-prompt-fix-v4/followup/v5q, variant hash e0f63c70b90d) plus the five split skills; the frozen
+# The arm is the frozen v5q arm (/var/tmp/konductor-prompt-fix-v4/followup/v5q, variant hash 128d88c721cb) plus the five split skills; the frozen
 # tree is read, never written, so its hash does not change. The tree and the plan of the v5q arm are never rebuilt here.
 #
 # Stop and fix. When any run shows a refused reference read, this script writes $RR/REFUSED with the verbatim message and stops. It starts no
