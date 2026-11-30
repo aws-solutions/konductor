@@ -122,6 +122,16 @@ exec 7>&-
 wait "$qpid" || fail "queue after the wait: $(tail -3 "$T/out")"
 grep -q 'waiting for the study chain' "$T/q.log" && grep -q 'study chain ended' "$T/q.log" && [ "$(order)" = "$FULL" ] || fail "wait: $(cat "$T/q.log")"
 ok
+# 10b. a queue that started on one arm and waits on the chain while its checkout moves to a new arm (pass 6): when the chain
+#      ends, the free freeze builds the new arm, the hash check fails and the queue stops before any paid step
+fresh; exec 7> "$T/rest.lock"; flock -n 7 || fail "test could not take the rest lock"
+(exec 7>&-; run --foreground) & qpid=$!
+sleep 2; echo 1111222233334444aaaa > "$T/hash"
+exec 7>&-
+wait "$qpid" && fail "a queue whose arm moved exited 0"
+[ "$(order)" = 'run-v4-followups-v5q' ] && grep -q 'STOP: the frozen v5q arm is 1111222233334444aaaa, not e0f63c70b90d' "$T/q.log" || fail "moved arm: $(order) $(cat "$T/q.log")"
+[ "$(tail -n 1 "$T/Q/summary.txt")" = 'queue: stopped' ] && ! ls "$T/Q"/*.done > /dev/null 2>&1 || fail "moved arm summary: $(cat "$T/Q/summary.txt")"
+ok
 # 11. a second queue refuses while one runs (the queue lock)
 fresh; exec 6> "$T/queue.lock"; flock -n 6 || fail "test could not take the queue lock"
 run --foreground && fail "a second queue ran"
