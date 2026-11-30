@@ -80,7 +80,9 @@ reference.
   the parts are copied in merge order with the tests rerun). The reviewer gets the user's request
   quoted in full. konductor never writes `unknown` for parts the request names, and checks before
   its final reply that the tree holds every result the request names; with nobody to answer, a
-  hard-to-undo change waits and the reply ends with the question.
+  hard-to-undo change waits and the reply ends with the question. Bringing a team's parts into the
+  tree, or a merge the request names, never waits, and a real change is never a commit unless the
+  user asks.
 - A review SUGGESTION that says a requirement of the request is unmet now counts as IMPORTANT, so
   it is fixed instead of only listed (all three orchestrators, and step 3 of the
   `delegation-protocol` skill).
