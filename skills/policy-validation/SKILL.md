@@ -173,7 +173,7 @@ The four scored categories are reviewed against these checks. `references/valida
 For each issue found:
 
 - Apply the Rules: separate gaps from justified design decisions, and skip what the design already documents
-- Read `references/report-templates.md` before you write the first finding
+- Use the templates in Finding Templates and Output Format below for each finding
 - Describe the security problem clearly
 - Explain the impact (security risk, compliance violation, operational risk)
 - Provide specific remediation steps
@@ -315,7 +315,7 @@ Category-Level Improvements:
 - Compliance Readiness: Previous [X]/100 → Current [Y]/100 ([+/-Z]%)
 ```
 
-Report the comparison in the `## Iteration Progress` section of the output template.
+Report the comparison in the `## Iteration Progress` section (its layout is in `references/report-templates.md`).
 
 ## Finding Templates and Output Format
 

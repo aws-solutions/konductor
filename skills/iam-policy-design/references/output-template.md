@@ -1,6 +1,6 @@
 # Output template for iam-policy-design
 
-Read this file before writing the final design in `SKILL.md`. It is the structure of the output. The Design Completeness Checklist and the Quality Gate stay in `SKILL.md`.
+Read this file before you write the Security Controls section in `SKILL.md`. It holds a filled-in layout of each section that Output Format in `SKILL.md` lists. The Design Completeness Checklist and the Quality Gate stay in `SKILL.md`.
 
 ## Output Format
 
