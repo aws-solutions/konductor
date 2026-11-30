@@ -41,7 +41,7 @@ def test_no_reply_channel_only_when_nobody_can_answer():
     text = _direct_work()
     assert (
         "run the SOP's steps as that team; when nobody can answer, pass `reply_channel_available=false` "
-        "and an explicit `output_dir` where the SOP has them."
+        "and an `output_dir` other than the default (for example `.konductor/<task-slug>/`) where the SOP has them."
     ) in text
     assert "as that team, with `reply_channel_available=false`" not in text
 
@@ -80,6 +80,6 @@ def test_nobody_can_answer_is_defined_and_never_inferred():
     assert (
         "## Who can answer\n\nNobody can answer only when the request or the project's own instructions say no one "
         "will reply (for example a CI job or a script); never infer it from tone or urgency, or from a user saying "
-        "they are stepping away. Every rule that changes course when nobody can answer uses this test."
+        "they are stepping away unless they also say no one will reply. Every rule that changes course when nobody can answer uses this test."
     ) in core
     assert "Nobody can answer has the meaning `k-core-rules.md` gives it." in _direct_work()
