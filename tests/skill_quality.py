@@ -3,8 +3,10 @@
 
 Checks each skill for: frontmatter `name` matching its directory; a description
 with an activation condition and a length window; line and byte ceilings; no
-unclosed code fence; and link, bare-path and `references/` integrity. Sizes over a threshold must be
-carried by tests/skill-quality-baseline.json, which may only shrink.
+unclosed code fence; link, bare-path and `references/` integrity; and a JSON-escaped
+size under ESCAPED_CHARS_LIMIT for SKILL.md and every reference file. Sizes over a
+threshold must be carried by tests/skill-quality-baseline.json, which may only shrink.
+The escaped-size limit has no baseline entries: split the file instead.
 
 Needs PyYAML. Without it, run: uvx --with pyyaml pytest -q tests/
 
@@ -33,6 +35,9 @@ BASELINE_PATH = Path(__file__).resolve().parent / "skill-quality-baseline.json"
 DIMENSIONS = ("bytes", "description_chars", "lines")
 DEFAULT_THRESHOLDS = {"bytes": 32768, "description_chars": 512, "lines": 500}
 DEFAULT_TOLERANCE = {"bytes": 1024, "description_chars": 50, "lines": 50}
+# A tool result carries a skill body as a JSON string, and Kiro CLI cuts a result at 30,000
+# characters, so the escaped length (quotes and newlines count double) is what a reader gets.
+ESCAPED_CHARS_LIMIT = 30000
 DESCRIPTION_MIN_CHARS = 60
 DESCRIPTION_MIN_WORDS = 8
 
@@ -131,6 +136,15 @@ class BaselineError(ValueError):
 def count_lines(text: str) -> int:
     """Same value as `wc -l`: newline characters, nothing else."""
     return text.count("\n")
+
+
+def escaped_length(text: str) -> int:
+    """Length of `text` as the body of a JSON string, without the surrounding quotes.
+
+    Counts with ASCII escaping (a character such as an em dash is 6), the larger of the two
+    ways a host can serialize, so a file that passes here passes under either.
+    """
+    return len(json.dumps(text)) - 2
 
 
 def split_frontmatter(text: str) -> tuple[str, list[str], int]:
@@ -285,7 +299,34 @@ def check_skill_content(skill_dir: Path) -> SkillReport:
     _check_links(report, skill_dir, unfenced, body_start)
     _check_bare_paths(report, skill_dir, unfenced, body_start)
     _check_references(report, skill_dir, text, unfenced, body_start)
+    _check_escaped_size(report, skill_dir, text)
     return report
+
+
+def _check_escaped_size(report: SkillReport, skill_dir: Path, text: str) -> None:
+    """Fail SKILL.md or a reference file whose JSON-escaped text passes ESCAPED_CHARS_LIMIT."""
+    texts = {"SKILL.md": text}
+    references = skill_dir / "references"
+    if references.is_dir() and not references.is_symlink():
+        for entry in sorted(references.glob("*.md")):
+            try:
+                texts[f"references/{entry.name}"] = entry.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue  # the references checks report unreadable entries
+    lengths = {name: escaped_length(body) for name, body in texts.items()}
+    report.metrics["escaped_chars"] = lengths["SKILL.md"]
+    report.metrics["escaped_chars_max"] = max(lengths.values())
+    for name, length in lengths.items():
+        if length > ESCAPED_CHARS_LIMIT:
+            advice = (
+                "split it into two reference files, each with its own read cue"
+                if name != "SKILL.md"
+                else "move catalogs and templates to references/ files, each with a read cue"
+            )
+            report.fail(
+                "size",
+                f"{name} is {length} chars JSON-escaped, over the {ESCAPED_CHARS_LIMIT} a tool result carries: {advice}",
+            )
 
 
 def _check_name(report: SkillReport, name: str) -> None:
@@ -558,11 +599,11 @@ def _scorecard() -> int:
         metrics = check_skill_content(skill_dir).metrics or {d: 0 for d in DIMENSIONS}
         rows.append((skill_dir.name, metrics, skill_dir.name in baselined))
     rows.sort(key=lambda row: row[1]["bytes"], reverse=True)
-    print(f"{'name':<40} {'lines':>6} {'bytes':>7} {'desc':>5}  baselined")
+    print(f"{'name':<40} {'lines':>6} {'bytes':>7} {'escaped':>7} {'max file':>8} {'desc':>5}  baselined")
     for name, metrics, flagged in rows:
         print(
             f"{name:<40} {metrics['lines']:>6} {metrics['bytes']:>7} "
-            f"{metrics['description_chars']:>5}  {'yes' if flagged else ''}"
+            f"{metrics.get('escaped_chars', 0):>7} {metrics.get('escaped_chars_max', 0):>8} {metrics['description_chars']:>5}  {'yes' if flagged else ''}"
         )
     return 0
 
