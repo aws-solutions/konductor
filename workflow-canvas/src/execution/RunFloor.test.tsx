@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { HELLO_VIEW } from '../test-support/fixtures';
+import { HELLO_TEXT, HELLO_VIEW } from '../test-support/fixtures';
 import { RunFloor } from './RunFloor';
 import {
   applyRunEvents,
@@ -66,6 +66,7 @@ function floor(
     <RunFloor
       workflow={HELLO_VIEW}
       harness="kiro-cli"
+      text={HELLO_TEXT}
       run={run}
       runId={run ? runId : undefined}
       progress={
@@ -94,6 +95,7 @@ const pickedCard = (name: string) =>
 const detail = (name: string) => screen.getByRole('region', { name });
 const consoleBox = (name: string) =>
   screen.getByRole('region', { name: `Console lines of ${name}` });
+const stageTab = (name: string) => screen.getByRole('tab', { name });
 
 describe('RunFloor when the run is over with no last event', () => {
   it('says the run ended instead of naming a stage at work', () => {
@@ -115,7 +117,9 @@ describe('RunFloor when the run is over with no last event', () => {
     renderFloor(runWith([]), true);
 
     expect(
-      within(detail('draft')).getByText('No live output is available.'),
+      within(
+        screen.getByRole('region', { name: 'Console of draft' }),
+      ).getByText('No live output is available.'),
     ).toBeTruthy();
   });
 });
@@ -241,6 +245,21 @@ describe('RunFloor', () => {
     rerender(floor(later));
 
     expect(pickedCard('draft')).toBeTruthy();
+  });
+
+  it('keeps the chosen tab as the run moves on to the next stage', () => {
+    const atDraft = runWith([
+      { seq: 1, type: 'stage_state', stage: 'draft', status: 'running' },
+      line(2, 'draft', 1, 'Reading the goal'),
+    ]);
+    const { rerender } = renderFloor(atDraft);
+    fireEvent.click(stageTab('Console'));
+
+    rerender(floor(RUNNING));
+
+    expect(pickedCard('review')).toBeTruthy();
+    expect(stageTab('Console').getAttribute('aria-selected')).toBe('true');
+    expect(stageTab('Agent').getAttribute('aria-selected')).toBe('false');
   });
 
   it('drops the pick when the floor moves to another run', () => {

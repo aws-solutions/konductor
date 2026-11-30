@@ -29,7 +29,11 @@ import {
   passed,
   running,
 } from '../test-support/held-events';
-import { HELLO_VIEW } from '../test-support/fixtures';
+import {
+  HELLO_TEXT,
+  HELLO_VIEW,
+  savedSourceOf,
+} from '../test-support/fixtures';
 import { PARAM_MAX_LENGTH } from './run-params';
 import { RunView } from './RunView';
 import type { RunLifecycle } from './run-start';
@@ -64,7 +68,7 @@ function Drawn({
   onRunState?: (state: RunLifecycle) => void;
 }) {
   const controller = useRunController({
-    stages,
+    saved: savedSourceOf(stages),
     ...(goalDefault === undefined ? {} : { goalDefault }),
     params: paramsState ?? { kind: 'ready', declared: declaredParams ?? [] },
     ...(declaredChecks === undefined ? {} : { declaredChecks }),
@@ -77,6 +81,7 @@ function Drawn({
       controller={controller}
       workflow={HELLO_VIEW}
       harness="kiro-cli"
+      text={HELLO_TEXT}
       {...(workflowName === undefined ? {} : { workflowName })}
       {...(reasonSentence ? { reasonSentence } : {})}
     />
@@ -1227,7 +1232,7 @@ describe('the Run view and the controller the page keeps', () => {
   // when a person looks at the Design view and comes back.
   function Page({ shown, ports }: { shown: boolean; ports: RunViewPorts }) {
     const controller = useRunController({
-      stages: STAGES,
+      saved: savedSourceOf(STAGES),
       goalDefault: GOAL_DEFAULT,
       params: { kind: 'ready', declared: [] },
       ports,
@@ -1237,6 +1242,7 @@ describe('the Run view and the controller the page keeps', () => {
         controller={controller}
         workflow={HELLO_VIEW}
         harness="kiro-cli"
+        text={HELLO_TEXT}
       />
     ) : (
       <p>Another view</p>

@@ -28,6 +28,18 @@ describe.each(MODES)('run-progress.css colours in %s', (mode, v) => {
     ).toBeGreaterThanOrEqual(AA_TEXT);
   });
 
+  it('keeps each count readable, and its edge visible', () => {
+    for (const name of [
+      '--wf-progress-text-muted',
+      '--wf-progress-working',
+      '--wf-progress-blocked',
+    ]) {
+      expect(ratio(name, '--wf-progress-bg'), name).toBeGreaterThanOrEqual(
+        AA_TEXT,
+      );
+    }
+  });
+
   it('keeps the bar and its parts visible', () => {
     expect(
       ratio('--wf-progress-edge', '--wf-progress-bg'),
@@ -50,6 +62,7 @@ describe.each(MODES)('run-progress.css colours in %s', (mode, v) => {
       '--wf-progress-edge': c.control,
       '--wf-progress-passed': c.success,
       '--wf-progress-blocked': c.error,
+      '--wf-progress-working': c.link,
     });
   });
 });

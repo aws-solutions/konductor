@@ -88,21 +88,14 @@ describe('StageDetail', () => {
     ).toBeTruthy();
   });
 
-  it('shows the console of the stage', () => {
+  it('leaves the console to the tabs beside it', () => {
     renderDetail();
-    const lines = within(detail()).getByRole('region', {
-      name: 'Console lines of draft',
-    });
-
-    expect(within(lines).getByText('Reading the goal')).toBeTruthy();
-  });
-
-  it('passes on that the run finished, so the console says its lines are gone', () => {
-    renderDetail({ status: 'passed', console: [] }, true);
 
     expect(
-      within(detail()).getByText('No live output is available.'),
-    ).toBeTruthy();
+      within(detail()).queryByRole('region', {
+        name: 'Console lines of draft',
+      }),
+    ).toBeNull();
   });
 
   it('renders markup in a reason or a name as plain text', () => {

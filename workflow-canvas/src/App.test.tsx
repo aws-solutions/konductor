@@ -1,12 +1,26 @@
 // SPDX-License-Identifier: Apache-2.0
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MODE_STORAGE_KEY } from './theme/mode';
 import { App } from './App';
-import { HELLO_DOCUMENT, failed, loaded } from './test-support/fixtures';
+import {
+  HELLO_DOCUMENT,
+  HELLO_TEXT,
+  failed,
+  loaded,
+} from './test-support/fixtures';
+import { acceptingEdits } from './test-support/fake-edits';
 import { createSwapRisk } from './launch/swap-guard';
 import { ApiError } from './api/api';
+import { RunAlreadyActive } from './execution/core';
 import { COPY_UNCERTAIN_CODE } from './next-ui/next-http';
+import {
+  HeldEvents,
+  eventsAnswer,
+  passed,
+  running,
+} from './test-support/held-events';
+import type { NextPorts } from './next-ui/next-http';
 import { fakeNextPorts } from './test-support/next-ports';
 import type { LoadResult } from './workflow/load-workflow';
 
@@ -21,6 +35,158 @@ afterEach(() => {
   window.localStorage.clear();
   delete document.documentElement.dataset.theme;
   document.documentElement.style.colorScheme = '';
+});
+
+// The agent the sample gives the first stage, and the one a save changes it
+// to while a run is still going.
+const RUN_AGENT = 'k-developer';
+const SAVED_AGENT = 'k-architect';
+
+describe('App, the workflow a run is read against', () => {
+  async function startARunThenSave() {
+    const edits = acceptingEdits();
+    const next = fakeNextPorts();
+    render(
+      <App
+        load={settled(loaded(HELLO_DOCUMENT, undefined, edits))}
+        nextPortsFor={() => next}
+      />,
+    );
+    await screen.findByTestId('node-stage-draft');
+
+    // Start a run, which the page then follows.
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    await screen.findByTestId('run-stage-panel');
+
+    // Change the agent of that same stage and save, while the run goes on.
+    fireEvent.click(screen.getByRole('tab', { name: 'Design' }));
+    fireEvent.change(screen.getByTestId('yaml-text'), {
+      target: { value: HELLO_TEXT.replace(RUN_AGENT, SAVED_AGENT) },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByTestId('node-stage-draft');
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+    return { edits };
+  }
+
+  it('keeps the run on the file it started from when a save changes a stage', async () => {
+    const { edits } = await startARunThenSave();
+
+    expect(edits.save).toHaveBeenCalled();
+    const agent = screen.getByRole('tabpanel', { name: 'Agent' });
+    expect(agent.textContent).toContain(RUN_AGENT);
+    expect(agent.textContent).not.toContain(SAVED_AGENT);
+  });
+
+  it('counts the run against the file it started from when a save renames a stage', async () => {
+    const edits = acceptingEdits();
+    const events = new HeldEvents();
+    const next = fakeNextPorts({
+      readEvents: events.readEvents as NextPorts['readEvents'],
+    });
+    render(
+      <App
+        load={settled(loaded(HELLO_DOCUMENT, undefined, edits))}
+        nextPortsFor={() => next}
+      />,
+    );
+    await screen.findByTestId('node-stage-draft');
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    await screen.findByTestId('run-stage-panel');
+    await act(async () =>
+      events.answer(eventsAnswer([passed(1, 'draft'), running(2, 'review')])),
+    );
+
+    // Rename the stage the run has already passed, and save while it runs.
+    fireEvent.click(screen.getByRole('tab', { name: 'Design' }));
+    fireEvent.change(screen.getByTestId('yaml-text'), {
+      target: { value: HELLO_TEXT.replace('name: draft', 'name: plan') },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByTestId('node-stage-plan');
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+
+    expect(screen.getByTestId('node-stage-draft').textContent).toContain(
+      'Passed',
+    );
+    expect(screen.queryByTestId('node-stage-plan')).toBeNull();
+    expect(screen.getByTestId('run-progress').textContent).toContain('1 of 2');
+  });
+
+  it('keeps the file the start was asked for, not one saved while it waited', async () => {
+    const edits = acceptingEdits();
+    let answerStart: (runId: string) => void = () => undefined;
+    const next = fakeNextPorts({
+      startRun: vi.fn(
+        () =>
+          new Promise<string>((resolve) => {
+            answerStart = resolve;
+          }),
+      ),
+    });
+    render(
+      <App
+        load={settled(loaded(HELLO_DOCUMENT, undefined, edits))}
+        nextPortsFor={() => next}
+      />,
+    );
+    await screen.findByTestId('node-stage-draft');
+
+    // Ask for a run and leave the start in flight: Save is still there, and
+    // the server reads the file as it is now, not as it will be.
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Design' }));
+    fireEvent.change(screen.getByTestId('yaml-text'), {
+      target: { value: HELLO_TEXT.replace(RUN_AGENT, SAVED_AGENT) },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByTestId('node-stage-draft');
+
+    await act(async () => answerStart('20261024-0412-a7b3c'));
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+    const agent = await screen.findByRole('tabpanel', { name: 'Agent' });
+    expect(agent.textContent).toContain(RUN_AGENT);
+    expect(agent.textContent).not.toContain(SAVED_AGENT);
+    fireEvent.click(screen.getByRole('tab', { name: 'YAML' }));
+    const yaml = screen.getByRole('tabpanel', { name: 'YAML' });
+    expect(yaml.textContent).toContain(RUN_AGENT);
+    expect(yaml.textContent).not.toContain(SAVED_AGENT);
+  });
+
+  it('reads a run it did not start against the file as it is now, and says so', async () => {
+    const next = fakeNextPorts({
+      listRuns: vi.fn(() =>
+        Promise.resolve([
+          {
+            run_id: '20261024-0412-a7b3c',
+            started_at: '2026-10-24T04:12:05Z',
+            status: 'running' as const,
+            goal: 'Started elsewhere',
+            goal_truncated: false,
+          },
+        ]),
+      ),
+      startRun: vi.fn(() =>
+        Promise.reject(
+          new RunAlreadyActive('A run is going.', '20261024-0412-a7b3c'),
+        ),
+      ),
+    });
+    render(
+      <App load={settled(loaded(HELLO_DOCUMENT))} nextPortsFor={() => next} />,
+    );
+    await screen.findByTestId('node-stage-draft');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    const panel = await screen.findByTestId('run-stage-panel');
+
+    expect(panel.textContent).toContain('This run was started elsewhere');
+  });
 });
 
 describe('App', () => {

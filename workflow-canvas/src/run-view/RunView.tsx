@@ -105,8 +105,8 @@ function GoalPanel({
  * The Run view: a Goal box with the workflow's default goal in it, a box for
  * each param the workflow declares, a Run button, the checks of the workflow
  * with the state the run reports for each, how far the run has got, the
- * drawing of the workflow with the state of each stage on its card, the
- * console of the stage picked in it, and the past runs.
+ * drawing of the workflow with the state of each stage on its card, the panel
+ * of the stage picked in it, and the past runs.
  *
  * It draws what `controller` holds and asks it to start a run; the run is
  * followed by the page, which keeps that controller whether this view is on
@@ -120,16 +120,30 @@ export function RunView({
   controller,
   workflow,
   harness,
+  text,
+  workflowOfThisRun = true,
   workflowName,
   reasonSentence = () => undefined,
   unsaved = false,
 }: {
   /** Where the run is, and the ways to act on it, as the page holds them. */
   controller: RunController;
-  /** The saved workflow, which the drawing and a run both use. */
+  /**
+   * The workflow the drawing and the run are read against: the file kept
+   * when this page asked for the run, or the file as it is saved now for a
+   * run it did not start.
+   */
   workflow: WorkflowView;
   /** The harness that runs the stages, shown on each card. */
   harness: string;
+  /** The text of the saved file, for the YAML of the picked stage. */
+  text: string;
+  /**
+   * Whether `workflow` and `text` are the file the run being followed
+   * started from. A run this page did not start has none here, and the panel
+   * says its keys are the file as it is now.
+   */
+  workflowOfThisRun?: boolean;
   /** The name of the open workflow, for its trust command. */
   workflowName?: string;
   /** The sentence for the reason code of a blocked stage. */
@@ -211,6 +225,8 @@ export function RunView({
       <RunFloor
         workflow={workflow}
         harness={harness}
+        text={text}
+        workflowOfThisRun={workflowOfThisRun}
         run={controller.run}
         runId={controller.runId}
         progress={controller.progress}
