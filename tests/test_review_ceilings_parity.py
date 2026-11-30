@@ -195,12 +195,14 @@ def test_pass_clause_is_scoped_to_the_tasks_own_output_or_the_fix():
     assert "Pass: no CRITICAL or IMPORTANT. " not in item
 
 
-def test_stop_is_scoped_to_the_artifact_and_what_depends_on_it():
+def test_an_open_finding_is_delivered_as_unresolved_not_a_stop():
     item = _item_6("konductor")
     assert (
-        "blocks done: " + STOP_SCOPE_WORDING + " and on what depends on it, finish or report "
-        "the independent artifacts, and report the finding to the user as unresolved."
+        "blocks done as a clean pass: finish the other artifacts, leave the artifact as it is, and end your final "
+        "reply with `UNRESOLVED:` and each open finding with its location. When a person can answer, ask them. "
+        "When nobody can, do not stop."
     ) in item
+    assert STOP_SCOPE_WORDING not in item
     assert "instead of proceeding" not in item
 
 
