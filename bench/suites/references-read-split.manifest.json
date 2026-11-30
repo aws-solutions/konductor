@@ -9,7 +9,7 @@
     "mainSha": "53abb95be1a17f12a6d8fcdac8d1ebce379558b4",
     "skillsSha": "b4b33cf752546c3682c8a0c75a858ca9bfdac56d",
     "serverSha": "b9b7ff858a0a285848eb16cabe324c3f2736f150",
-    "baseArmHash": "128d88c721cb31beb8d668225cf37278d9e8fa1f2e3e27d352dead22bf83b510",
+    "baseArmHash": "9d4b704dec8349d4c538b009648915922ae9f2bf397039ecdc83eae414ae9c6e",
     "skills": ["humanize-writing", "policy-validation", "iam-policy-design", "e2e-test-strategy", "test-coverage-analysis"]
   },
   "tasks": {

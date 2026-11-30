@@ -39,7 +39,7 @@ git -C "$T/R" init -q && git -C "$T/R" add -A && git -C "$T/R" -c user.email=t@t
 printf '#!/bin/sh\nexit 0\n' > "$T/kiro"; chmod +x "$T/kiro"
 KSHA=$(sha256sum "$T/kiro" | cut -d' ' -f1)
 printf '#!/bin/sh\n[ -e %s/aws-expired ] && exit 255\nexit 0\n' "$T" > "$T/bin/aws"; chmod +x "$T/bin/aws"
-GOOD=128d88c721cb31beb8d668225cf37278d9e8fa1f2e3e27d352dead22bf83b510
+GOOD=9d4b704dec8349d4c538b009648915922ae9f2bf397039ecdc83eae414ae9c6e
 
 fresh() {
   rm -rf "$T/S" "$T/Q" "$T/q.log" "$T/calls" "$T"/fail-* "$T/aws-expired"; mkdir -p "$T/S"
@@ -55,7 +55,7 @@ FULL='run-v4-followups-v5q run-pack-rejudge---foreground run-explain-probe- run-
 
 # 1. --plan: the order and the caps, nothing written, no step called
 fresh; run --plan || fail "--plan exit"
-for s in 'pack rejudge' 'USD 4' 'explain probe' 'USD 1' 'pairwise' 'USD 5' 'l1probe' 'skillprobe' '270 credits' 'planonly' '30 credits' 'v5q' '1200 credits and USD 10' 'carddemo' '400 credits' 'D-334' '90 counted credits' '128d88c721cb'; do
+for s in 'pack rejudge' 'USD 4' 'explain probe' 'USD 1' 'pairwise' 'USD 5' 'l1probe' 'skillprobe' '270 credits' 'planonly' '30 credits' 'v5q' '1200 credits and USD 10' 'carddemo' '400 credits' 'D-334' '90 counted credits' '9d4b704dec83'; do
   grep -q "$s" "$T/out" || fail "--plan lacks '$s'"
 done
 [ ! -e "$T/Q" ] && [ ! -e "$T/q.log" ] && [ "$(calls)" = 0 ] || fail "--plan wrote or ran"
@@ -129,7 +129,7 @@ fresh; exec 7> "$T/rest.lock"; flock -n 7 || fail "test could not take the rest 
 sleep 2; echo 1111222233334444aaaa > "$T/hash"
 exec 7>&-
 wait "$qpid" && fail "a queue whose arm moved exited 0"
-[ "$(order)" = 'run-v4-followups-v5q' ] && grep -q 'STOP: the frozen v5q arm is 1111222233334444aaaa, not 128d88c721cb' "$T/q.log" || fail "moved arm: $(order) $(cat "$T/q.log")"
+[ "$(order)" = 'run-v4-followups-v5q' ] && grep -q 'STOP: the frozen v5q arm is 1111222233334444aaaa, not 9d4b704dec83' "$T/q.log" || fail "moved arm: $(order) $(cat "$T/q.log")"
 [ "$(tail -n 1 "$T/Q/summary.txt")" = 'queue: stopped' ] && ! ls "$T/Q"/*.done > /dev/null 2>&1 || fail "moved arm summary: $(cat "$T/Q/summary.txt")"
 ok
 # 10c. the early judge steps hold their lock when a step comes up: the queue waits, then re-reads the done mark and skips the step

@@ -18,7 +18,7 @@ pass=0
 fail() { echo "FAIL: $*"; echo "--- out"; cat "$T/out" 2>/dev/null; echo "--- log"; cat "$T/restart.log" 2>/dev/null; echo "--- calls"; cat "$T/calls" 2>/dev/null; exit 1; }
 ok() { pass=$((pass + 1)); }
 G() { git -c user.email=t@t -c user.name=t "$@"; }
-HASH=128d88c721cb31beb8d668225cf37278d9e8fa1f2e3e27d352dead22bf83b510
+HASH=9d4b704dec8349d4c538b009648915922ae9f2bf397039ecdc83eae414ae9c6e
 mkdir -p "$T/bin"
 printf '#!/bin/sh\nexit 0\n' > "$T/kiro"; chmod +x "$T/kiro"; KSHA=$(sha256sum "$T/kiro" | cut -d' ' -f1)
 printf '#!/bin/sh\n[ -e %s/aws-expired ] && exit 255\nexit 0\n' "$T" > "$T/bin/aws"; chmod +x "$T/bin/aws"
@@ -84,7 +84,7 @@ fresh() {
   sleep 0.5
 }
 run() {
-  PATH=$T/bin:$PATH RESTART_LOCK=$T/restart.lock RESTART_LOG=$T/restart.log V5P4=$T/v5p4 REFS=$T/refs SELF=$T/self PASS6_COMMIT=$B \
+  PATH=$T/bin:$PATH RESTART_LOCK=$T/restart.lock RESTART_LOG=$T/restart.log V5P4=$T/v5p4 REFS=$T/refs SELF=$T/self PASS_COMMIT=$B \
     QUEUE_PAT="$T/jobs/run-owner-queue.sh --foreground" REFS_PAT="$T/jobs/run-refs-split.sh --foreground" QLOG=$T/qlog RLOG=$T/rlog \
     ARMCHECK="bash $T/armcheck.sh" QDIR=$T/Q KBIN=$T/kiro KBIN_SHA=$KSHA STOP_WAIT=5 QSTART_WAIT=3 EARLY_LOCK=$T/early.lock bash "$SUT" "$@" > "$T/out" 2>&1
 }
@@ -112,7 +112,7 @@ ok
 fresh; echo x > "$T/refs/dirty"; run && fail "ran with a dirty tree"
 grep -q "REFUSED: $T/refs has local changes" "$T/out" && [ "$(alive)" = 2 ] || fail "dirty"
 fresh; echo e0f63c70b90d0141c110df1cb73411480967f81ddbd183fab548c49ca5209593 > "$T/hash"; run && fail "ran with the old arm"
-grep -q 'REFUSED: the arm builds as e0f63c70b90d, not the pass 6 arm 128d88c721cb' "$T/out" && [ "$(alive)" = 2 ] || fail "arm"
+grep -q 'REFUSED: the arm builds as e0f63c70b90d, not the pass 7 arm 9d4b704dec83' "$T/out" && [ "$(alive)" = 2 ] || fail "arm"
 fresh; touch "$T/aws-expired"; run && fail "ran with expired AWS"
 grep -q 'REFUSED: AWS profile default is expired' "$T/out" && [ "$(alive)" = 2 ] || fail "aws"
 ok

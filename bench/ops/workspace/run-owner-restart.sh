@@ -1,32 +1,32 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# run-owner-restart.sh: the owner's one command to move the waiting jobs onto the pass 6 arm (reports/v5q-pass6-2026-11-30.md).
-# Run it only after Fable has checked the pass 6 arm. It spends nothing itself and has no cap: the queue and the studies keep their
+# run-owner-restart.sh: the owner's one command to move the waiting jobs onto the pass 7 arm (reports/v5q-pass6-2026-11-30.md).
+# Run it only after Fable has checked the pass 7 arm. It spends nothing itself and has no cap: the queue and the studies keep their
 # own caps and wait for the study chain and their locks as before.
 #
 #   bash run-owner-restart.sh --plan   free: what it would stop, move, check and start; writes nothing, stops nothing
 #   bash run-owner-restart.sh          the restart, in this order, stopping at the first problem:
 #     1. checks, before anything is stopped: the old owner queue and study R are each either not running or WAITING (their only
 #        child is `sleep` and their log ends with their wait line), never mid-step; worktrees/v5p4 and worktrees/refs-split are
-#        clean and fast-forward to this script's own commit, which holds pass 6; the arm built from this commit (the free
-#        `v5q --plan` in a scratch folder) is the pass 6 hash; the kiro-cli pin; the AWS profile for the judge steps
+#        clean and fast-forward to this script's own commit, which holds pass 7; the arm built from this commit (the free
+#        `v5q --plan` in a scratch folder) is the pass 7 hash; the kiro-cli pin; the AWS profile for the judge steps
 #     2. stops study R, then the old queue: right before each TERM it checks again that the job still only waits (the arm build
 #        takes minutes), and stops at once, saying what is stopped and what is not, when one has moved on; then it checks they
 #        are gone, and moves a leftover queue summary.txt aside so a new study R does not read it and stop
 #     3. fast-forwards both checkouts to this commit (`git merge --ff-only`; no force, no stash, no reset)
-#     4. runs the new queue's and study R's --plan and stops on a failed check or a hash other than the pass 6 hash
+#     4. runs the new queue's and study R's --plan and stops on a failed check or a hash other than the pass 7 hash
 #     5. starts the queue and waits (at most QSTART_WAIT s) until its log shows `queue: start`, so study R never reads the old
 #        queue's summary with no queue running (it would stop at once); then study R; then study T (approved, cap 300, gated on R:
 #        it runs only if R's report shows models read a reference) when its script exists and its own --plan is ok
 #     6. prints what runs and what waits; one line per event in $RESTART_LOG
-# Test overrides (each needs a test RESTART_LOCK): RESTART_LOG, V5P4, REFS, SELF, PASS6_COMMIT, QUEUE_PAT, REFS_PAT, QLOG, RLOG,
+# Test overrides (each needs a test RESTART_LOCK): RESTART_LOG, V5P4, REFS, SELF, PASS_COMMIT, QUEUE_PAT, REFS_PAT, QLOG, RLOG,
 # ARMCHECK, KBIN, KBIN_SHA, STOP_WAIT, QSTART_WAIT, QDIR, EARLY_LOCK.
 set -u -o pipefail
 
 WS=/local/home/nihitkas/.kiro/crew/workspace-member-mate
 REAL_LOCK=/var/tmp/konductor-owner-restart.lock
 if [ -z "${RESTART_LOCK:-}" ] || [ "$RESTART_LOCK" = "$REAL_LOCK" ]; then
-  for v in RESTART_LOG V5P4 REFS SELF PASS6_COMMIT QUEUE_PAT REFS_PAT QLOG RLOG ARMCHECK KBIN KBIN_SHA STOP_WAIT QSTART_WAIT QDIR EARLY_LOCK; do
+  for v in RESTART_LOG V5P4 REFS SELF PASS_COMMIT QUEUE_PAT REFS_PAT QLOG RLOG ARMCHECK KBIN KBIN_SHA STOP_WAIT QSTART_WAIT QDIR EARLY_LOCK; do
     if [ -n "${!v:-}" ]; then echo "refusing: $v is set (a test override) but RESTART_LOCK is not a test lock" >&2; exit 2; fi
   done
 fi
@@ -37,8 +37,8 @@ RESTART_LOG=${RESTART_LOG:-/var/tmp/konductor-owner-restart.log}
 SELF=${SELF:-$(cd "$HERE/../../.." && pwd -P)}
 V5P4=${V5P4:-$WS/worktrees/v5p4}
 REFS=${REFS:-$WS/worktrees/refs-split}
-PASS6_COMMIT=${PASS6_COMMIT:-995e6e20f7f9669b58c3e3a7b9486ffc1d7b0d0f}
-PASS6_HASH=128d88c721cb31beb8d668225cf37278d9e8fa1f2e3e27d352dead22bf83b510
+PASS_COMMIT=${PASS_COMMIT:-ee4a22e265234d01a7f647879c0e011205802f8e}
+PASS_HASH=9d4b704dec8349d4c538b009648915922ae9f2bf397039ecdc83eae414ae9c6e
 QUEUE_PAT=${QUEUE_PAT:-worktrees/v5p4/bench/ops/workspace/run-owner-queue.sh --foreground}
 REFS_PAT=${REFS_PAT:-worktrees/refs-split/bench/ops/workspace/run-refs-split.sh --foreground}
 QLOG=${QLOG:-/var/tmp/konductor-owner-queue.log}
@@ -122,12 +122,12 @@ pin_ok() { [ -x "$KBIN" ] && [ "$(sha256sum "$KBIN" | cut -d' ' -f1)" = "$KBIN_S
 
 clean_env() { env -i HOME="$HOME" PATH="$PATH" USER="${USER:-}" LOGNAME="${LOGNAME:-}" LANG="${LANG:-C.UTF-8}" KONDUCTOR_WS="$WS" "$@"; }
 
-# plan_ok NAME DIR SCRIPT HASHLINE: the step's --plan passes: exit 0, no "check: ...: NO", and HASHLINE (if any) names the pass 6 hash.
+# plan_ok NAME DIR SCRIPT HASHLINE: the step's --plan passes: exit 0, no "check: ...: NO", and HASHLINE (if any) names the pass 7 hash.
 plan_ok() {
   local name=$1 dir=$2 script=$3 want=$4 out
   out=$(clean_env bash "$dir/$script" --plan 2>&1) || stop "$name --plan failed: $(echo "$out" | tail -1)"
   echo "$out" | grep -q '^check: .*: NO' && stop "$name --plan has a failed check: $(echo "$out" | grep '^check: .*: NO' | head -1)"
-  [ -z "$want" ] || echo "$out" | grep -qF -- "$want" || stop "$name --plan does not name the pass 6 arm ${PASS6_HASH:0:12}"
+  [ -z "$want" ] || echo "$out" | grep -qF -- "$want" || stop "$name --plan does not name the pass 7 arm ${PASS_HASH:0:12}"
   say "$name --plan: ok"
 }
 
@@ -154,7 +154,7 @@ restart() {
   TARGET=$(git -C "$SELF" rev-parse HEAD)
   say "restart: start (target $TARGET)"
   if [ -e "$EARLY_LOCK" ] && ! flock -n "$EARLY_LOCK" true 2> /dev/null; then refuse "the early judge steps run ($EARLY_LOCK held); they run from worktrees/v5p4, so restart after they end"; fi
-  git -C "$SELF" merge-base --is-ancestor "$PASS6_COMMIT" "$TARGET" || refuse "this checkout ($TARGET) does not hold the pass 6 commit $PASS6_COMMIT"
+  git -C "$SELF" merge-base --is-ancestor "$PASS_COMMIT" "$TARGET" || refuse "this checkout ($TARGET) does not hold the pass 7 commit $PASS_COMMIT"
   check_job "study R" "$REFS_PAT" "$RLOG" "waiting for the owner queue"; rpid=$JOB_PID
   check_job "owner queue" "$QUEUE_PAT" "$QLOG" "waiting for the study chain"; qpid=$JOB_PID
   for m in l1probe skillprobe planonly v5q; do
@@ -164,8 +164,8 @@ restart() {
   pin_ok || refuse "$KBIN is not the pinned kiro-cli 3.7.0"
   aws sts get-caller-identity --profile default > /dev/null 2>&1 || refuse "AWS profile default is expired or missing; sign in (mwinit, keep-creds-fresh.sh) and run this again"
   h=$(arm_hash)
-  [ "$h" = "$PASS6_HASH" ] || refuse "the arm builds as ${h:0:12}, not the pass 6 arm ${PASS6_HASH:0:12}"
-  say "checks: ok (arm ${PASS6_HASH:0:12})"
+  [ "$h" = "$PASS_HASH" ] || refuse "the arm builds as ${h:0:12}, not the pass 7 arm ${PASS_HASH:0:12}"
+  say "checks: ok (arm ${PASS_HASH:0:12})"
   stop_job "study R" "$rpid" "$RLOG" "waiting for the owner queue" ""
   stop_job "owner queue" "$qpid" "$QLOG" "waiting for the study chain" "${rpid:+study R}"
   if [ -e "$QDIR/summary.txt" ] && [ ! -e "$QDIR/v5q.done" ]; then
@@ -174,8 +174,8 @@ restart() {
   git -C "$V5P4" merge --ff-only -q "$TARGET" || stop "fast-forward of $V5P4 failed"
   git -C "$REFS" merge --ff-only -q "$TARGET" || stop "fast-forward of $REFS failed"
   say "moved $V5P4 and $REFS to $(git -C "$SELF" rev-parse --short HEAD)"
-  plan_ok "owner queue" "$V5P4" "$W/run-owner-queue.sh" "must freeze as ${PASS6_HASH:0:12}"
-  plan_ok "study R" "$REFS" "$W/run-refs-split.sh" "variant hash ${PASS6_HASH:0:12}"
+  plan_ok "owner queue" "$V5P4" "$W/run-owner-queue.sh" "must freeze as ${PASS_HASH:0:12}"
+  plan_ok "study R" "$REFS" "$W/run-refs-split.sh" "variant hash ${PASS_HASH:0:12}"
   qlines=$(wc -l < "$QLOG" 2> /dev/null || echo 0)
   start "owner queue" "$V5P4" "$W/run-owner-queue.sh"
   wait_queue_start "$qlines"
@@ -183,7 +183,7 @@ restart() {
   if [ ! -f "$REFS/$STUDY_T" ]; then say "study T: not built ($STUDY_T); start it by hand when it exists"
   elif t_out=$(clean_env bash "$REFS/$STUDY_T" --plan 2>&1) && ! echo "$t_out" | grep -q '^check: .*: NO'; then start "study T" "$REFS" "$STUDY_T"
   else say "study T: NOT started (its --plan is not ok: $(echo "$t_out" | grep '^check: .*: NO' | head -1)); the queue and study R run; start T by hand once its plan is ok: bash $REFS/$STUDY_T"; fi
-  say "now: the owner queue waits for the study chain, then runs its 9 steps on arm ${PASS6_HASH:0:12}; study R waits for the queue; study T (if started) waits for R. Watch: tail -f /var/tmp/konductor-owner-queue.log"
+  say "now: the owner queue waits for the study chain, then runs its 9 steps on arm ${PASS_HASH:0:12}; study R waits for the queue; study T (if started) waits for R. Watch: tail -f /var/tmp/konductor-owner-queue.log"
 }
 
 plan() {
@@ -191,7 +191,7 @@ plan() {
   PLAN=1
   TARGET=$(git -C "$SELF" rev-parse HEAD)
   echo "owner restart (free plan: nothing stopped, moved or started)"
-  echo "target: this checkout at $TARGET ($(git -C "$SELF" merge-base --is-ancestor "$PASS6_COMMIT" "$TARGET" && echo "holds pass 6" || echo "does NOT hold pass 6"))"
+  echo "target: this checkout at $TARGET ($(git -C "$SELF" merge-base --is-ancestor "$PASS_COMMIT" "$TARGET" && echo "holds pass 7" || echo "does NOT hold pass 7"))"
   for p in "study R|$REFS_PAT|$RLOG|waiting for the owner queue" "owner queue|$QUEUE_PAT|$QLOG|waiting for the study chain"; do
     IFS='|' read -r name pat log line <<< "$p"
     JOB_PID=$(pids_of "$pat" | head -1)
@@ -202,8 +202,8 @@ plan() {
   for d in "$V5P4" "$REFS"; do
     echo "would fast-forward $d from $(git -C "$d" rev-parse --short HEAD) to $(git -C "$SELF" rev-parse --short HEAD) ($([ -z "$(git -C "$d" status --porcelain)" ] && echo clean || echo "DIRTY: a restart would refuse"))"
   done
-  echo "would check: the arm builds as ${PASS6_HASH:0:12} (free v5q --plan in a scratch folder), the kiro-cli pin, the AWS profile, then both new --plan outputs"
-  echo "would start: bash $V5P4/$W/run-owner-queue.sh (the owner queue: waits for the study chain, then its 9 steps on arm ${PASS6_HASH:0:12})"
+  echo "would check: the arm builds as ${PASS_HASH:0:12} (free v5q --plan in a scratch folder), the kiro-cli pin, the AWS profile, then both new --plan outputs"
+  echo "would start: bash $V5P4/$W/run-owner-queue.sh (the owner queue: waits for the study chain, then its 9 steps on arm ${PASS_HASH:0:12})"
   echo "then, after its log shows 'queue: start': bash $REFS/$W/run-refs-split.sh (study R: waits for the queue to finish all 9 steps)"
   if [ -f "$SELF/$STUDY_T" ]; then
     echo "then, after R: bash $REFS/$STUDY_T (study T, only if its --plan is ok)"
