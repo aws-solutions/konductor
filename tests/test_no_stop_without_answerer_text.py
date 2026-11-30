@@ -76,7 +76,10 @@ def test_an_ambiguous_task_asks_only_when_a_wrong_guess_costs():
 
 
 def test_nobody_can_answer_is_defined_and_never_inferred():
+    core = (ROOT / "context" / "k-core-rules.md").read_text(encoding="utf-8")
     assert (
-        "Nobody can answer only when the request or the project's own instructions say no one will reply (for "
-        "example a CI job or a script); never infer it from tone or urgency."
-    ) in _direct_work()
+        "## Who can answer\n\nNobody can answer only when the request or the project's own instructions say no one "
+        "will reply (for example a CI job or a script); never infer it from tone or urgency, or from a user saying "
+        "they are stepping away. Every rule that changes course when nobody can answer uses this test."
+    ) in core
+    assert "Nobody can answer has the meaning `k-core-rules.md` gives it." in _direct_work()
