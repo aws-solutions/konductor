@@ -2,13 +2,15 @@
 'use strict';
 
 // Per-arm run options: `--arm-prefix name=FILE` (text put in front of the task prompt), `--arm-agent name=AGENT`
-// (the agent an arm starts in) and `--arm-config name=key.path=value` (keys for the arm's ~/.konductor/config.yml, see
-// arm-config.js). All are recorded in run-config.json; the prefix by hash and size only.
+// (the agent an arm starts in), `--arm-agent-model name=AGENT:MODEL[;AGENT:MODEL]` (installed agents that keep their own
+// model instead of the pinned one: the L1 probe of a reviewer on another model family) and `--arm-config
+// name=key.path=value` (keys for the arm's ~/.konductor/config.yml, see arm-config.js). All are recorded in run-config.json;
+// the prefix by hash and size only.
 
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { runtimeOf, descriptorOf, supporting, joinNames } = require('./harness/runtime.js');
+const { runtimeOf, descriptorOf, supporting, joinNames, DEFAULT_RUNTIME } = require('./harness/runtime.js');
 
 // konductor reads orchestration.mode for this agent only (MODE_AGENT in cli/konductor-rs/src/cli/orchestration_hook.rs).
 const MODE_AGENT = 'konductor';
@@ -16,6 +18,7 @@ const MODE_AGENT = 'konductor';
 // One argv string is capped near 128 KiB on Linux; the prefix plus the prompt must fit in it.
 const MAX_PREFIX_BYTES = 90000;
 const AGENT_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+const MODEL_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/;
 
 /** `a=X,b=Y` -> Map(a -> X, b -> Y). A name may appear once. */
 function parsePairs(value, flag) {
@@ -65,6 +68,23 @@ function applyArmOptions(arms, opts) {
     arm.agentOverride = agent;
     armAgent[name] = agent;
   }
+  const armAgentModels = {};
+  for (const [name, spec] of parsePairs(opts['arm-agent-model'], 'arm-agent-model')) {
+    const arm = armNamed(arms, name, 'arm-agent-model');
+    if (arm.vanilla) throw new Error(`--arm-agent-model: arm "${name}" is vanilla and vanilla has no installed agents`);
+    if (runtimeOf(arm) !== DEFAULT_RUNTIME) throw new Error(`--arm-agent-model: arm "${name}" is not a ${descriptorOf(DEFAULT_RUNTIME).proseName} arm; it applies to kiro-cli arms only`);
+    const models = {};
+    for (const item of spec.split(';').filter(Boolean)) {
+      const [agent, model, ...extra] = item.split(':');
+      if (!agent || !model || extra.length) throw new Error(`--arm-agent-model takes name=AGENT:MODEL[;AGENT:MODEL], got "${item}"`);
+      if (!AGENT_RE.test(agent)) throw new Error(`--arm-agent-model: "${agent}" is not a valid agent name`);
+      if (!MODEL_RE.test(model)) throw new Error(`--arm-agent-model: "${model}" is not a valid model id`);
+      if (agent in models) throw new Error(`--arm-agent-model names agent "${agent}" twice`);
+      models[agent] = model;
+    }
+    arm.agentModels = models;
+    armAgentModels[name] = models;
+  }
   const armConfig = {};
   for (const [name, config] of require('./arm-config.js').parseArmConfig(opts['arm-config'])) {
     const arm = armNamed(arms, name, 'arm-config');
@@ -75,7 +95,7 @@ function applyArmOptions(arms, opts) {
     arm.armConfig = config;
     armConfig[name] = config;
   }
-  return { armPrefix, armAgent, armConfig };
+  return { armPrefix, armAgent, armAgentModels, armConfig };
 }
 
 /** The prompt of the first turn: the arm's prefix, the oracle skills block, the forced-load block, then the task prompt, each after a blank line. */

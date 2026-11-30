@@ -1,0 +1,8 @@
+{
+  "extraTasks": ["ops/prompt-fixes/l1-probe/tasks"],
+  "tasks": ["l1-reviewer-probe"],
+  "arms": ["vanilla"],
+  "replicates": 1,
+  "parallel": 1,
+  "judges": []
+}

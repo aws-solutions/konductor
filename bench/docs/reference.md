@@ -417,7 +417,10 @@ starting an agent). The engine is recorded as `agentEngine` in `run-config.json`
 - After install, `model` in every `~/.kiro/agents/*.json` is rewritten to the pinned model
   (`modelNormalized`, `rewrittenAgents`). A parent session on another model (for example after a
   safety refusal) sets `modelMismatch` and status `error`. Subagent sessions record no model; the pin
-  was checked by billing. Order: replicate-major, seeded shuffle of (task, arm) pairs (`--seed`); a
+  was checked by billing. `--arm-agent-model ARM=AGENT:MODEL[;AGENT:MODEL]` is the one opt-out: that installed agent keeps
+  MODEL (an agent the arm does not install is an error), every other agent is still pinned, and run-config and
+  result.json record it as `armAgentModels`. The reviewer's reasoning blocks in `sub-executions/*.jsonl` carry
+  `reasoningModelId`, which `ops/prompt-fixes/l1probe.js` reads to show which model a subagent ran on. Order: replicate-major, seeded shuffle of (task, arm) pairs (`--seed`); a
   budget stop skips whole later replicates when the next is projected to overshoot.
 
 ## opencode harness

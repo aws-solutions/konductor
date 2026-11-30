@@ -178,15 +178,21 @@ function installInto(home, prepared, agentEngine) {
 
 // Old releases pin older models in their agent specs. Rewrites `model` in every installed
 // agent so subagents run on the benchmark model. Returns the agents that changed.
-function normalizeAgentModels(home, model) {
+// `keep` ({ agent: model }, from --arm-agent-model) sets those agents to their own model instead of the pinned one; a kept
+// agent that is not installed throws, so a typo cannot leave a Claude reviewer in a run that was meant to test another family.
+function normalizeAgentModels(home, model, keep = {}) {
   const dir = path.join(home, '.kiro/agents');
   const rewritten = [];
   if (!fs.existsSync(dir)) return rewritten;
+  for (const agent of Object.keys(keep)) {
+    if (!fs.existsSync(path.join(dir, `${agent}.json`))) throw new Error(`--arm-agent-model: agent "${agent}" is not installed by this arm`);
+  }
   for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.json')).sort()) {
     const file = path.join(dir, f);
     const spec = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (spec.model === model) continue;
-    spec.model = model;
+    const want = keep[f.replace(/\.json$/, '')] ?? model;
+    if (spec.model === want) continue;
+    spec.model = want;
     fs.writeFileSync(file, JSON.stringify(spec, null, 2) + '\n');
     rewritten.push(f.replace(/\.json$/, ''));
   }

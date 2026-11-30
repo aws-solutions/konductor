@@ -201,6 +201,7 @@ function buildResult({ arm, task, replicate, config, exec, agg, session, usage =
     oracle: oracleResult(arm, task),
     // Only on a forced arm's runs, so every other result keeps exactly the fields it always had.
     ...(forcedLoadResult(arm, task) ? { forcedLoad: forcedLoadResult(arm, task) } : {}),
+    armAgentModels: arm.agentModels ?? null,
     armConfig: arm.armConfig ?? null,
     // Only on a pre-registered prompt-fix task or a run that wrote a Plan line (plan-call.js).
     ...require('./plan-call.js').planCallFields(planCall, task.id),

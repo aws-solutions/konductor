@@ -314,7 +314,7 @@ function resolveRunArms({ opts, suite, tasks, repo, benchDir, profile }) {
     // The repeat runs under the same conditions as the arm it repeats, so it takes that arm's prefix, entry agent and config.
     const twin = arms.find((a) => a.id === aa.twin);
     const copy = resolveArm(aa.spec, repo);
-    for (const k of ['prefixText', 'prefixInfo', 'agent', 'agentOverride', 'armConfig', 'oracle', 'forcedLoad']) if (twin[k] !== undefined) copy[k] = twin[k];
+    for (const k of ['prefixText', 'prefixInfo', 'agent', 'agentOverride', 'armConfig', 'agentModels', 'oracle', 'forcedLoad']) if (twin[k] !== undefined) copy[k] = twin[k];
     arms.push(copy);
     armIds.push(copy.id);
   }
@@ -447,7 +447,7 @@ function buildRunConfig({ flags, built, paths }) {
     suite: suite.name, harness: runtimes[0], armIds, taskIds: tasks.map((t) => t.id), replicates, parallel, maxAuthFailures, timeoutSecOverride: timeoutOverride, [isUsd ? 'budgetUsd' : 'budgetCredits']: budgetCredits, censoredFloor, seed,
     pairOrder, fillBudget,
     profile: profile ? { name: profile.name, aaArm: aa?.spec ? { arm: arms.at(-1).id, repeats: aa.twin } : null } : null,
-    runCreditLimit, ...(runCreditLimitMode === 'soft' ? { runCreditLimitMode } : {}), extraTasks: extraDirs, stopOn, maxToolCalls, armPrefix: armOpts.armPrefix, armAgent: armOpts.armAgent, armConfig: armOpts.armConfig, oracleSkills: armOpts.oracle, forcedMustLoad: armOpts.forcedMustLoad,
+    runCreditLimit, ...(runCreditLimitMode === 'soft' ? { runCreditLimitMode } : {}), extraTasks: extraDirs, stopOn, maxToolCalls, armPrefix: armOpts.armPrefix, armAgent: armOpts.armAgent, armAgentModels: armOpts.armAgentModels, armConfig: armOpts.armConfig, oracleSkills: armOpts.oracle, forcedMustLoad: armOpts.forcedMustLoad,
     isolationGates: { installs: ctx.installsGate.dirs, claudeRules: 'an empty rules file in a scratch CLAUDE_CONFIG_DIR (Claude Code runs)' },
     variants: variants.map((v) => ({ ...v })),
     python: pythonPin,

@@ -35,7 +35,7 @@ const USAGE = `Usage:
        [--env-keep NAME,NAME] [--tripwire-exclude PATH,PATH] [--tripwire-depth N] [--tripwire-dir DIR,DIR]
        [--kiro-bin PATH] [--bench-dir DIR] [--repo-root DIR] [--real-cache DIR] [--prepare-only]
        [--extra-tasks DIR,DIR] [--prereg FILE] [--level lite|standard|full [--level-since FILE]] [--suites-dir DIR] [--run-credit-limit X [--run-credit-limit-mode hard|soft]] [--auth-db FILE] [--arm-prefix name=FILE,...] [--arm-agent name=AGENT,...]
-       [--arm-config name=key.path=value[;key.path=value],...] [--oracle-skills [ARM,ARM]] [--oracle-manifest FILE] [--forced-must-load ARM,ARM]
+       [--arm-agent-model name=AGENT:MODEL[;AGENT:MODEL],...] [--arm-config name=key.path=value[;key.path=value],...] [--oracle-skills [ARM,ARM]] [--oracle-manifest FILE] [--forced-must-load ARM,ARM]
        [--stop-on first-capability|first-load|end_turn] [--max-tool-calls N] [--profile quick|detailed] [--max-auth-failures N] [--timeout-sec N]
        [--plant-release DIR --plant-release-sha256 HEX] [--plant-python PATH] [--python PATH] [--strands-python PATH] [--strands-agent FILE] [--introspect]
        (--profile quick runs 1 to 3 replicates (default 2) and labels a result under 3 runs anecdotal. --profile detailed runs at least 5 replicates (default 5),
@@ -88,7 +88,7 @@ const USAGE = `Usage:
        a run that ends over X gets creditLimitExceeded, a warning in runner.log and creditLimitWarning in result.json, and runs to its natural end)
        (--auth-db is the kiro-cli auth database each run's scratch HOME gets a copy of, default the standard location under HOME)
        (--arm-prefix puts the text of FILE (at most 90000 bytes) in front of the task prompt of that arm; run-config records its sha256 and size.
-       --arm-agent starts that arm in AGENT instead of its default agent. --arm-config writes keys into that arm's scratch ~/.konductor/config.yml after the
+       --arm-agent starts that arm in AGENT instead of its default agent. --arm-agent-model lets an installed AGENT of a konductor arm keep MODEL instead of the pinned --model (the install rewrites every agent's model otherwise; an agent the arm does not install is an error; run-config and result.json record it). --arm-config writes keys into that arm's scratch ~/.konductor/config.yml after the
        install, for example --arm-config orch-coord=orchestration.mode=coordinator (orchestration.mode takes auto or coordinator and applies to the konductor entry agent only; vanilla, opencode and Strands (st-) arms refuse the flag; run-config
        and result.json record it). --stop-on kills the run at the first skills-server call, subagent call
        or end of turn (first-capability), or at the first get_skill, subagent call or end of turn (first-load); the run is flagged earlyStopped, is a result

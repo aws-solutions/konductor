@@ -21,7 +21,7 @@ cat > "$T/bench.js" <<'EOF'
 const fs = require('fs'); const path = require('path');
 const [cmd, ...rest] = process.argv.slice(2);
 const opt = (k) => { const i = rest.indexOf('--' + k); return i < 0 ? null : rest[i + 1]; };
-fs.appendFileSync(process.env.CALLS, `${cmd} run=${opt('run')} arms=${opt('arms')} tasks=${opt('tasks')} off=${opt('replicate-offset')} timeout=${opt('timeout-sec')} budget=${opt('budget-usd') || opt('budget-credits')} limit=${opt('run-credit-limit')} mode=${opt('run-credit-limit-mode')} suite=${opt('suite')} py=${opt('python')} out=${opt('out')} plan=${rest.includes('--plan')}\n`);
+fs.appendFileSync(process.env.CALLS, `${cmd} run=${opt('run')} arms=${opt('arms')} tasks=${opt('tasks')} off=${opt('replicate-offset')} timeout=${opt('timeout-sec')} budget=${opt('budget-usd') || opt('budget-credits')} limit=${opt('run-credit-limit')} mode=${opt('run-credit-limit-mode')} suite=${opt('suite')} py=${opt('python')} out=${opt('out')} plan=${rest.includes('--plan')} aam=${opt('arm-agent-model')}\n`);
 if (cmd === 'report') { fs.mkdirSync(opt('out'), { recursive: true }); fs.writeFileSync(path.join(opt('out'), 'report.md'), 'report\n'); process.exit(0); }
 if (cmd === 'judge' && rest.includes('--plan')) {
   console.log((process.env.FAKE_CUES ? 'arm cues: 1 bundle(s) still name their arm (x|t|1: Plan: solo)' : 'arm cues: none (every bundle is blind)') + '\nalready cached: 0 of 3 (free); live calls: 3\nestimated spend: low $0.01 USD (mean), high $0.02 USD (every call at its p90)');
@@ -36,6 +36,15 @@ if (cmd === 'judge') {
 if (cmd === 'run') {
   const out = opt('out'); fs.mkdirSync(out, { recursive: true });
   fs.writeFileSync(path.join(out, 'run-config.json'), '{}');
+  if (opt('tasks') === 'l1-reviewer-probe') {
+    // The L1 probe's finished run: a reviewer subagent on FAKE_L1_MODEL with a well-formed review.
+    const d = path.join(out, 'konductor-adaptive-v5q', 'l1-reviewer-probe', '1'); const s = path.join(d, 'session', 's1');
+    fs.mkdirSync(path.join(s, 'sub-executions'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'result.json'), JSON.stringify({ armAgentModels: { 'k-developer': 'gpt-5.6-luna' } }));
+    const ev = (payload) => JSON.stringify({ payload });
+    fs.writeFileSync(path.join(s, 'messages.jsonl'), [ev({ type: 'sub_agent_start', subSessionId: 'sub1', subAgentName: 'k-developer' }), ev({ type: 'sub_agent_complete', subSessionId: 'sub1', status: 'completed', response: 'FAIL\nIMPORTANT: a trailing hyphen is kept (spec rule 3).' })].join('\n') + '\n');
+    fs.writeFileSync(path.join(s, 'sub-executions', 'sub1.jsonl'), ev({ type: 'assistant', reasoningModelId: 'qdev::' + (process.env.FAKE_L1_MODEL || 'gpt-5.6-luna') }) + '\n');
+  }
   fs.appendFileSync(path.join(out, 'credit-ledger.jsonl'), JSON.stringify({ at: new Date().toISOString(), kind: 'run', unit: 'credits', credits: Number(process.env.FAKE_CREDITS || 10), cached: false, ok: true }) + '\n');
 }
 EOF
@@ -58,7 +67,7 @@ fresh() {
 snap() { (cd "$T/S" && find runs -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum); }
 run() {
   S=$T/S R=$T/R BENCH_JS=$T/bench.js HOST_CHECK=0 GIT_CHECK=0 KBIN=$T/kiro KBIN_PIN=${KBIN_PIN_T:-$KSHA} OWN_LOCK=$T/lock CACHE=$T/cache CALLS=$CALLS \
-    PY312=$T/py V5Q_ARM=${V5Q_ARM_T:-} V5Q_CAP=${V5Q_CAP_T:-1200} BLIND_CAP=${BLIND_CAP_T:-6} ARMS_CAP=${ARMS_CAP_T:-550} FAKE_CUES=${FAKE_CUES:-} FAKE_USD=${FAKE_USD:-0.5} FAKE_CREDITS=${FAKE_CREDITS:-10} bash "$SUT" "$@" > "$T/out" 2>&1
+    PY312=$T/py V5Q_ARM=${V5Q_ARM_T:-} V5Q_CAP=${V5Q_CAP_T:-1200} BLIND_CAP=${BLIND_CAP_T:-6} ARMS_CAP=${ARMS_CAP_T:-550} FAKE_CUES=${FAKE_CUES:-} FAKE_USD=${FAKE_USD:-0.5} FAKE_CREDITS=${FAKE_CREDITS:-10} FAKE_L1_MODEL=${FAKE_L1_MODEL:-} bash "$SUT" "$@" > "$T/out" 2>&1
 }
 R_REAL=$(cd "$HERE/../../.." && pwd -P)
 mkdir -p "$T/R"; ln -s "$R_REAL/bench" "$T/R/bench"
@@ -175,7 +184,7 @@ ok
 card_fresh; exec 7> "$T/lock"; flock -n 7 || fail "test could not take the lock"
 run carddemo --plan; grep -q 'HELD by another prompt-fix step' "$T/out" || fail "plan did not see the held lock"
 run carddemo && fail "paid start ran with the lock held"
-grep -q 'another prompt-fix step (blind-rejudge, arms, carddemo or v5q) holds' "$T/out" && ! grep -q 'started (pid' "$T/out" || fail "paid start did not refuse cleanly"
+grep -q 'another prompt-fix step (blind-rejudge, arms, carddemo, v5q or l1probe) holds' "$T/out" && ! grep -q 'started (pid' "$T/out" || fail "paid start did not refuse cleanly"
 run carddemo --foreground && fail "foreground ran with the lock held"
 grep -q 'STOP: another prompt-fix step' "$T/out" && [ "$(cruns)" = 0 ] && [ ! -e "$T/S/followup/carddemo" ] || fail "foreground did not refuse cleanly"
 exec 7>&-
@@ -221,5 +230,38 @@ ok
 # 23. arm cues in a v5q bundle: the runs finish, the judge phase refuses before any judge call
 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q FAKE_CUES=1 run v5q --foreground
 grep -q 'D-324' "$T/out" && [ "$(cruns)" = 44 ] && [ "$(grep -c '^judge .*plan=false' "$CALLS")" = 0 ] || fail "v5q judge ran despite cues"
+ok
+# 24. l1probe --plan: the arm, the reviewer and its model, cap 5, the checks; writes nothing and starts no run
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; before=$(snap)
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q run l1probe --plan || fail "l1probe --plan exit"
+grep -q 'k-developer on gpt-5.6-luna' "$T/out" && grep -q 'cap: 5 credits' "$T/out" && grep -q 'l1-reviewer-probe' "$T/out" && grep -q 'kiro-cli pin: ok' "$T/out" && grep -q "$T/lock: free" "$T/out" || fail "l1probe --plan lacks parts: $(cat "$T/out")"
+[ "$(snap)" = "$before" ] && [ ! -e "$T/S/followup" ] && [ "$(cruns)" = 0 ] || fail "l1probe --plan wrote or ran"
+ok
+# 25. l1probe paid path: one run with --arm-agent-model k-developer:gpt-5.6-luna, hard limit 5 and budget 5, the v5q arm; the analysis says YES
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q FAKE_CREDITS=2 run l1probe --foreground || fail "l1probe paid exit: $(tail -3 "$T/out")"
+[ "$(cruns)" = 1 ] || fail "expected 1 l1probe run, got $(cruns)"
+grep '^run ' "$CALLS" | grep -q 'arms=konductor-adaptive-v5q=dir:/x/v5q tasks=l1-reviewer-probe .*budget=5 limit=5 mode=hard suite=complex .*aam=konductor-adaptive-v5q=k-developer:gpt-5.6-luna' || fail "l1probe flags: $(grep '^run ' "$CALLS")"
+grep -q 'L1 probe: YES' "$T/out" && grep -q 'L1 probe: YES' "$T/S/followup/l1probe/result.txt" || fail "l1probe analysis: $(tail -5 "$T/out")"
+ok
+# 26. l1probe resume: no second run, the analysis is printed again
+: > "$CALLS"; V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q run l1probe --foreground || fail "l1probe resume exit"
+[ "$(cruns)" = 0 ] && grep -q 'L1 probe: YES' "$T/out" || fail "l1probe resume"
+ok
+# 27. a reviewer that ran on Claude is a NO, said plainly, and the step still ends cleanly
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q FAKE_L1_MODEL=claude-sonnet-5.5 run l1probe --foreground || fail "l1probe NO exit"
+grep -q 'L1 probe: NO: the reviewer ran on claude-sonnet-5.5' "$T/out" || fail "l1probe NO text"
+ok
+# 28. the cap: 3 credits already spent plus the 5 a run may cost passes 5, so no run starts
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; mkdir -p "$T/S/followup/l1probe/run"
+echo '{"kind":"run","unit":"credits","credits":3,"cached":false,"ok":true}' > "$T/S/followup/l1probe/run/credit-ledger.jsonl"
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q run l1probe --foreground; grep -q 'STOP: cap: 3 credits spent of 5' "$T/out" && [ "$(cruns)" = 0 ] || fail "l1probe cap: $(tail -2 "$T/out")"
+ok
+# 29. wrong kiro-cli sha and a held lock: no run
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q KBIN_PIN_T=deadbeef run l1probe --foreground
+grep -q 'not the pinned kiro-cli' "$T/out" && [ "$(cruns)" = 0 ] || fail "l1probe ran with a wrong pin"
+exec 7> "$T/lock"; flock -n 7 || fail "test could not take the lock"
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q run l1probe && fail "l1probe start ran with the lock held"
+grep -q 'STOP: another prompt-fix step' "$T/out" && [ "$(cruns)" = 0 ] || fail "l1probe start did not refuse cleanly"
+exec 7>&-
 ok
 echo "ALL PASS ($pass cases)"

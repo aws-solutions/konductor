@@ -17,6 +17,10 @@
 #   bash run-v4-followups.sh v5q                    PAID (credits, cap V5Q_CAP 1200; judge USD, cap V5Q_JUDGE_CAP 10): vanilla and
 #                                                   konductor-adaptive-v5q (v4 plus Q1, Q2, Q3, C5, L2, L3, L4, L6) on five tasks
 #                                                   (backlog x6, t2 x5, t6 x5, t4 x3, t1 x3), then the hidden-test report and the blind quality pack
+#   bash run-v4-followups.sh l1probe --plan         free: the one probe run, the reviewer model, the cap and the checks; no write
+#   bash run-v4-followups.sh l1probe                PAID (credits, cap L1_CAP 5): one tiny task on the v5q arm with the k-developer reviewer
+#                                                   on a non-Claude model (L1_MODEL, default gpt-5.6-luna), then the yes/no reading of
+#                                                   which model the reviewer ran on and whether its review was usable
 #   add --foreground to run in this terminal; without it a paid step detaches (setsid nohup) and logs to $S/followup.log
 #   A paid step refuses at once, before it detaches, while another prompt-fix step holds $OWN_LOCK.
 #
@@ -41,6 +45,11 @@
 # spent, a run starts only while spent plus the forecast of the runs left (v5q with 20% for the longer reviews) stays within the cap. The v4 runs are not reused: R
 # is not the v4 bench pin, so both arms run again. New runs go to $FU/v5q/runs/V5Q; the judge phase checks every bundle for arm cues
 # (D-324), then judges with the blind quality pack under V5Q_JUDGE_CAP and writes the report to $FU/v5q/report.
+# l1probe is one run of ops/prompt-fixes/l1-probe (task l1-reviewer-probe: spawn k-developer once to review a 10-line file against a
+# spec with two planted defects) with --arm-agent-model, the bench's opt-out from pinning every installed agent to --model. It uses
+# the frozen v5q arm, the pinned kiro-cli, the fixed runner and the study lock, and a hard limit of L1_CAP credits. It starts only
+# when the credits already spent plus L1_CAP stay within L1_CAP. Afterwards ops/prompt-fixes/l1probe.js reads the run and prints
+# `L1 probe: YES|NO|PARTIAL|INCONCLUSIVE: why`, also saved to $FU/l1probe/result.txt; a rerun only repeats that reading.
 # Test overrides: S, R, BENCH_JS, HOST_CHECK=0 (no AWS, login or namespace check), GIT_CHECK=0, KBIN, KBIN_PIN, OWN_LOCK,
 # CARD_CAP, PY312, V5Q_ARM (an arm spec, so the test builds no arm), V5Q_CAP.
 set -u -o pipefail
@@ -85,6 +94,12 @@ V5Q_LIMIT_ADAPTIVE=${V5Q_LIMIT_ADAPTIVE:-80}
 V5Q_JUDGE_CAP=${V5Q_JUDGE_CAP:-10}
 V5Q_ARM=${V5Q_ARM:-}
 ARM_V5Q=
+L1_CAP=${L1_CAP:-5}
+L1_AGENT=${L1_AGENT:-k-developer}
+L1_MODEL=${L1_MODEL:-gpt-5.6-luna}
+L1=$FU/l1probe
+L1_TASKS=$R/bench/ops/prompt-fixes/l1-probe
+L1P=$R/bench/ops/prompt-fixes/l1probe.js
 # The CardDemo cells: ARM REP, in run order.
 CARD_CELLS=("vanilla 2" "konductor-adaptive 2" "vanilla 3" "konductor-adaptive 3")
 # The arm cells: TASK ARM FIRST_REP COUNT EXTRA_FLAGS. Reps are numbered from FIRST_REP; backlog adds reps 4 to 6.
@@ -479,21 +494,80 @@ v5q_plan() {
   if aws sts get-caller-identity --profile "$PROFILE" > /dev/null 2>&1; then echo "check: AWS profile $PROFILE (judges): ok"; else echo "check: AWS profile $PROFILE (judges): NO (refresh it)"; fi
 }
 
+# l1_read U: the yes/no reading of the finished probe run, printed and saved; the exit code of the reading is not the step's.
+l1_read() {
+  node "$L1P" "$1" --agent "$L1_AGENT" --model "$L1_MODEL" 2>&1 | tee "$L1/result.txt" | while IFS= read -r line; do say "$line"; done
+  return 0
+}
+
+# l1_cell: the one paid run. It starts only when L1_CAP credits are left, then the hard limit is L1_CAP.
+l1_cell() {
+  local U=$L1/run here unknown rc=0 arm
+  local -a A=()
+  [ -e "$U.done" ] && return 0
+  kiro_pinned "$KBIN" "$KBIN_PIN"
+  [ "$HOST_CHECK" = 0 ] || "$KBIN" whoami > /dev/null 2>&1 || stop "Kiro login expired: run '$KBIN login', then this script again (it resumes)"
+  v5q_pinned || stop "$R moved while the l1probe step ran; nothing started"
+  read -r here unknown < <(node "$STUDY" spent "$U")
+  [ "${unknown:-0}" = 0 ] || stop "a run of unknown cost is in the ledger; check $U before going on"
+  node -e "process.exit($here + $L1_CAP <= $L1_CAP ? 0 : 1)" || stop "cap: $here credits spent of $L1_CAP, and the probe run may cost up to $L1_CAP; nothing started"
+  arm=${ARM_V5Q%%=*}
+  A=(--arms "$ARM_V5Q" --arm-agent-model "$arm=$L1_AGENT:$L1_MODEL" --suite complex --suites-dir "$L1_TASKS/suites" --tasks l1-reviewer-probe
+    --replicates 1 --parallel 1 --repo-root "$R" --hide "$R" --isolate unshare --seed "$SEED" --model claude-sonnet-5.5 --effort high
+    --agent-engine v3 --kiro-bin "$KBIN" --cache "$CACHE" --budget-credits "$L1_CAP" --run-credit-limit "$L1_CAP" --run-credit-limit-mode hard --out "$U")
+  [ -f "$U/run-config.json" ] && A+=(--resume)
+  mkdir -p "$L1"
+  say "l1probe: start ($L1_AGENT on $L1_MODEL, hard run limit $L1_CAP credits)"
+  nice -n 10 node "$BENCH_JS" run "${A[@]}" >> "$U.log" 2>&1 || rc=$?
+  say "l1probe: exit $rc, spent $(node "$STUDY" spent "$U" | cut -d' ' -f1)"
+  cell_exit "$rc" "l1probe" "$U"
+}
+
+l1probe_run() {
+  local why
+  STEP=l1probe
+  why=$(runner_why); [ -z "$why" ] || stop "$why"
+  kiro_pinned "$KBIN" "$KBIN_PIN"
+  v5q_arm
+  l1_cell
+  l1_read "$L1/run"
+}
+
+l1probe_plan() {
+  local why
+  STEP=l1probe
+  why=$(runner_why)
+  v5q_arm
+  echo "L1 probe: can $L1_AGENT run as a subagent on a non-Claude model? (free plan: builds and freezes the shared v5q arm under $V5Q, no model call)"
+  echo "run: 1 bench call, task l1-reviewer-probe (spawn $L1_AGENT once to review a 10-line file against a spec with two planted defects), arm ${ARM_V5Q%%=*}; $L1_AGENT on $L1_MODEL, every other agent on claude-sonnet-5.5"
+  echo "why $L1_MODEL: an OpenAI model that already writes bench tasks through tools (DEBT D-74) and runs the GPT cell; deepseek-3.2 and qwen3-coder-next do not read files in a run (D-321); it is the cheapest GPT (0.6x)"
+  echo "cap: $L1_CAP credits, hard run limit $L1_CAP; forecast about 2 to 5 credits (v4 t1 solo 2.9 plus one short review)"
+  echo "result: $L1/result.txt; read with: L1 probe: YES (ran on the model, usable review), NO, PARTIAL or INCONCLUSIVE"
+  if [ -f "$KBIN" ] && [ "$(sha256sum "$KBIN" | cut -d' ' -f1)" = "$KBIN_PIN" ]; then echo "check: kiro-cli pin: ok"; else echo "check: kiro-cli pin: NO (a paid start would stop)"; fi
+  if [ -z "$why" ]; then echo "check: runner fixes D-314 and D-315, clean checkout, --no-telemetry: ok"; else echo "check: $why (a paid start would stop)"; fi
+  [ -s "$L1_TASKS/tasks/l1-reviewer-probe.json" ] && echo "check: probe task and fixture: ok" || echo "check: probe task: NO ($L1_TASKS)"
+  echo "check: v5q arm frozen, tree sha256 intact, R at the frozen commit, verifyInstalled ok: ok"
+  if lock_free; then echo "check: $OWN_LOCK: free"; else echo "check: $OWN_LOCK: HELD by another prompt-fix step (a paid start would refuse)"; fi
+  [ "$HOST_CHECK" = 0 ] && return 0
+  if "$KBIN" whoami > /dev/null 2>&1; then echo "check: kiro-cli login: ok"; else echo "check: kiro-cli login: NO (run '$KBIN login')"; fi
+  if "$KBIN" chat --list-models 2> /dev/null | grep -q "^ *\*\? *$L1_MODEL "; then echo "check: $L1_MODEL is in the kiro-cli model list: ok"; else echo "check: $L1_MODEL is in the kiro-cli model list: NO"; fi
+}
+
 # lock_free: true when no other prompt-fix step holds OWN_LOCK (a probe on fd 8; the lock is let go at once).
 lock_free() { [ ! -e "$OWN_LOCK" ] || (exec 8> "$OWN_LOCK" && flock -n 8); }
-LOCK_MSG="another prompt-fix step (blind-rejudge, arms, carddemo or v5q) holds $OWN_LOCK; nothing started. Wait for it to end (tail $LOG), then rerun"
+LOCK_MSG="another prompt-fix step (blind-rejudge, arms, carddemo, v5q or l1probe) holds $OWN_LOCK; nothing started. Wait for it to end (tail $LOG), then rerun"
 
-usage() { echo "usage: bash $0 blind-rejudge|arms|carddemo|v5q [--plan | --foreground]"; exit 64; }
+usage() { echo "usage: bash $0 blind-rejudge|arms|carddemo|v5q|l1probe [--plan | --foreground]"; exit 64; }
 [ $# -ge 1 ] || usage
 CMD=$1; shift
-case "$CMD" in blind-rejudge|arms|carddemo|v5q) ;; *) usage ;; esac
+case "$CMD" in blind-rejudge|arms|carddemo|v5q|l1probe) ;; *) usage ;; esac
 for a in "$@"; do
   case "$a" in --plan) MODE=plan ;; --foreground) MODE=fg ;; *) usage ;; esac
 done
 case "$FU/" in "$OLD"/*) echo "follow-up output must not be under the old runs"; exit 1 ;; esac
-run_step() { case "$CMD" in arms) arms_run ;; carddemo) carddemo_run ;; v5q) v5q_run ;; *) blind_rejudge ;; esac; }
+run_step() { case "$CMD" in arms) arms_run ;; carddemo) carddemo_run ;; v5q) v5q_run ;; l1probe) l1probe_run ;; *) blind_rejudge ;; esac; }
 case "$MODE" in
-  plan) case "$CMD" in arms) arms_plan ;; carddemo) carddemo_plan ;; v5q) v5q_plan ;; *) blind_plan ;; esac ;;
+  plan) case "$CMD" in arms) arms_plan ;; carddemo) carddemo_plan ;; v5q) v5q_plan ;; l1probe) l1probe_plan ;; *) blind_plan ;; esac ;;
   fg) mkdir -p "$FU"; exec 9> "$OWN_LOCK"; flock -n 9 || stop "$LOCK_MSG"; run_step ;;
   paid)
     lock_free || { echo "STOP: $LOCK_MSG"; exit 1; }

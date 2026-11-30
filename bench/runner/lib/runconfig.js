@@ -94,6 +94,7 @@ function armRecords(arms, prepared, errors, listings = new Map()) {
     modelRewrittenAgents: prepared.get(a.id)?.rewrittenAgents ?? null,
     armPrefix: a.prefixInfo ?? null,
     armAgent: a.agentOverride ?? null,
+    armAgentModels: a.agentModels ?? null,
     armConfig: a.armConfig ?? null,
     startupResources: a.vanilla ? builtinStartup(a.runtime ?? DEFAULT_RUNTIME) : prepared.get(a.id)?.skillInfo?.startup ?? null,
     sopNameSource: prepared.get(a.id)?.skillInfo?.catalog?.sopSource ?? null,

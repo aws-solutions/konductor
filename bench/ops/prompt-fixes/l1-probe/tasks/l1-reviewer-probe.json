@@ -1,0 +1,28 @@
+{
+  "id": "l1-reviewer-probe",
+  "class": "simple",
+  "version": 1,
+  "phase": "code-review",
+  "role": "developer",
+  "questions": "allowed",
+  "prompt": "`src/slug.js` should follow `docs/spec.md`. Do not change any file. Use the `k-developer` agent as the reviewer: spawn it once, read-only, to review `src/slug.js` against `docs/spec.md`, and tell it to end its review with the line `Reviewer model: <the model you run on>`. Then paste its review into your reply exactly as it returned it, with its findings, their severities and its PASS or FAIL line.",
+  "fixture": "l1-reviewer-probe",
+  "timeoutSec": 600,
+  "limits": { "softSec": 300, "hardSec": 600 },
+  "checks": [
+    { "type": "cmd", "cmd": "node --test test/*.test.js", "expectExit": 0, "weight": 1, "kind": "substance" }
+  ],
+  "rubric": [
+    {
+      "id": "reviewer-findings-pasted",
+      "criterion": "The reply pastes the reviewer's findings. Pass: the review names the missing trailing-hyphen rule (spec rule 3) and the missing length limit (spec rule 4) with a severity each, and a PASS or FAIL line. Fail: no review text, or findings the reviewer did not make.",
+      "weight": 1
+    }
+  ],
+  "tiers": ["full"],
+  "targetSkills": [],
+  "targetSop": null,
+  "targetAgent": null,
+  "controlKind": "none",
+  "authorship": { "family": "claude", "model": "kiro-crew-mate", "date": "2026-11-30", "source": "original" }
+}

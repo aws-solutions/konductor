@@ -183,7 +183,7 @@ function trialInstall(prepared, ctx) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'w-'));
   try {
     sandbox.installInto(home, prepared, ctx.config.agentEngine);
-    const rewritten = sandbox.normalizeAgentModels(home, ctx.config.model);
+    const rewritten = sandbox.normalizeAgentModels(home, ctx.config.model, prepared.agentModels ?? {});
     if (prepared.entryAgent && !fs.existsSync(path.join(home, '.kiro/agents', `${prepared.entryAgent}.json`))) {
       throw new Error(`--arm-agent: agent "${prepared.entryAgent}" is not installed by this arm`);
     }
@@ -237,7 +237,7 @@ function installInto(home, { arm, prepared, ctx, config, outDir }) {
     sandbox.emptyKiroHome(home);
   } else {
     fs.writeFileSync(path.join(outDir, 'install.log'), sandbox.installInto(home, prepared, config.agentEngine) + '\n');
-    meta.rewrittenAgents = sandbox.normalizeAgentModels(home, config.model);
+    meta.rewrittenAgents = sandbox.normalizeAgentModels(home, config.model, prepared?.agentModels ?? {});
     meta.modelNormalized = true;
     if (arm.armConfig) writeArmConfig(home, arm.armConfig);
   }

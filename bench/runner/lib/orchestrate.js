@@ -220,6 +220,7 @@ function prepareAll({ arms, ctx, log, allowPartial = false }) {
       const harness = harnessFor(arm);
       const p = harness.prepareArm(arm, ctx);
       p.entryAgent = arm.agentOverride ?? null;
+      p.agentModels = arm.agentModels ?? null;
       p.rewrittenAgents = harness.trialInstall(p, ctx);
       (ctx.skillInfo ??= new Map()).set(arm.id, p.skillInfo ?? null);
       noteListing(arm, p, ctx, log);
