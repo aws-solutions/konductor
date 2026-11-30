@@ -47,12 +47,29 @@ export const CHECK_ID_ERROR =
   'A check id must start with a lowercase letter or digit and contain only lowercase letters, digits or hyphens, up to 64 characters.';
 export const CHECK_DUPLICATE_ERROR = 'Check ids must be unique.';
 export const CHECK_RUN_ERROR = 'A run check needs at least one argument.';
+export const CHECK_RUN_BLANK_ERROR =
+  'A run check cannot have a blank argument line. Remove the empty line, or edit the arguments in the YAML tab to pass an empty one.';
 export const CHECK_ORDER_ERROR = 'Acceptance checks cannot be reordered here.';
 export const CHECK_COMMENTS_REASON =
   'This check collection contains comments, so rows cannot be added or removed here. Change the rows in the YAML tab.';
 
 export const checkIdError = (id: string): string | undefined =>
   NAME.test(id) ? undefined : CHECK_ID_ERROR;
+
+/**
+ * Why the arguments of a run check cannot be written as they are. A blank
+ * line in the form is an empty argv element that the check would really run
+ * with, so the writer refuses it as it refuses an empty list, and the form
+ * reads its row error from here: one rule, so the two cannot drift. An
+ * argument that is meant to be empty goes in through the YAML tab, which
+ * writes the whole file and does not use this writer.
+ */
+export function checkRunError(run: readonly string[]): string | undefined {
+  if (run.length === 0) return CHECK_RUN_ERROR;
+  return run.some((argument) => argument.trim() === '')
+    ? CHECK_RUN_BLANK_ERROR
+    : undefined;
+}
 
 const LAYOUT =
   'The checks use a layout the editor cannot keep byte for byte. Change them in the YAML tab.';
@@ -372,9 +389,11 @@ export function withAcceptanceChecks(
   if (new Set(checks.map(({ id }) => id)).size !== checks.length) {
     return { ok: false, reason: CHECK_DUPLICATE_ERROR };
   }
-  if (checks.some((check) => check.kind === 'run' && check.run.length === 0)) {
-    return { ok: false, reason: CHECK_RUN_ERROR };
-  }
+  const runFailure = checks
+    .filter((check) => check.kind === 'run')
+    .map(({ run }) => checkRunError(run))
+    .find((reason) => reason !== undefined);
+  if (runFailure !== undefined) return { ok: false, reason: runFailure };
   const spot = acceptanceSpot(text);
   if (typeof spot === 'string' || spot.reason) {
     return {
