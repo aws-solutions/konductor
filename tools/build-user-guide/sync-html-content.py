@@ -52,6 +52,9 @@ def _chip(text):
 # Each entry: (label, old, new). `old` must appear exactly once unless `count` is
 # given. Sourced from agents/*.agent-spec.json, agent-sops/, skills/, cli/README.md.
 EDITS = [
+    # ---- contributing: k-specialist-rules.md (count chained; row appended) ----
+    ('contributing: eight files', 'Seven files control seven different things.', 'Eight files control eight different things.'),
+    ('contributing: specialist rules row', '{ k: "context/k-core-rules.md", v: "Rules every agent must follow, NEVER DO rules, writing habits, and engineering practices, loaded at session start for every agent" },', '{ k: "context/k-core-rules.md", v: "Rules every agent must follow, NEVER DO rules, writing habits, and engineering practices, loaded at session start for every agent" },\n          { k: "context/k-specialist-rules.md", v: "What a k-* specialist does at a handoff: specialist handoff rules, loaded at session start for the eight k-* specialists" },'),
     # ---- context files: k-specialist-rules.md (chained: current text -> new) ----
     ('concepts context file paragraph: names k-specialist-rules.md',
      'There are four today. <span style="font-family:\'JetBrains Mono\',monospace;font-size:13px;color:var(--tx)">context/k-core-rules.md</span> holds the NEVER DO rules, the writing-habits rule, and the engineering practices, and all 11 agents load it. <span style="font-family:\'JetBrains Mono\',monospace;font-size:13px;color:var(--tx)">context/k-direct-work.md</span> is loaded by konductor; <span style="font-family:\'JetBrains Mono\',monospace;font-size:13px;color:var(--tx)">context/k-orchestrator-routing-rules.md</span> is loaded by the mux and cmux orchestrators; <span style="font-family:\'JetBrains Mono\',monospace;font-size:13px;color:var(--tx)">context/k-orchestrator-shared.md</span> holds the handoff, split, denial and brief rules, and all three orchestrators load it. The routing rules file contains',
@@ -291,7 +294,7 @@ EDITS = [
     ('troubleshooting context count',
      'it should report 2 registered.',
      'it should report 4 registered.'),
-    ("contributing: seven files", "Five files control five different things.", "Seven files control seven different things."),
+    ("contributing: seven files", "Five files control five different things.", "Eight files control eight different things."),
     ("contributing: core rules row",
      '{ k: "context/k-core-rules.md", v: "Rules every agent must follow, NEVER DO rules and writing habits, loaded at session start for every agent" }',
      '{ k: "context/k-core-rules.md", v: "Rules every agent must follow, NEVER DO rules, writing habits, and engineering practices, loaded at session start for every agent" }'),

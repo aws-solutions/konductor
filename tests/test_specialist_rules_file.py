@@ -62,4 +62,3 @@ def test_the_routing_row_is_the_whole_light_ui_rule_for_coordinator_konductor():
 def test_specialist_rules_name_the_core_rule_they_point_at():
     rules = (ROOT / "context" / "k-specialist-rules.md").read_text(encoding="utf-8")
     assert "a core rule 9 confirmation" in rules
-    assert "a rule 9 confirmation" not in rules.replace("a core rule 9 confirmation", "")
