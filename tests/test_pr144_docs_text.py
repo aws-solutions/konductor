@@ -144,7 +144,7 @@ def test_bundles_and_guide_no_longer_describe_a_read_only_dispatcher():
     hits = [(rel, phrase) for rel in pages for phrase in READ_ONLY_DISPATCHER_PHRASES if phrase in _read(rel)]
     assert hits == []
     for rel in ("docs/index.html", "docs/site/user-guide.html"):
-        assert "HUB: SINGLE WRITER" in _read(rel), rel
+        assert "HUB: SOLO OR TEAM" in _read(rel), rel
         assert "Under this SOP the orchestrator coordinates; each phase runs in the agent the SOP names." in _read(rel), rel
         assert "The mux and cmux orchestrators are dispatchers by design" in _read(rel), rel
         assert "the mux and cmux orchestrators hand file edits and shell commands to" in _read(rel), rel
