@@ -749,6 +749,12 @@ fn read_sop_body(record: &SopRecord, name: &str) -> Result<(PathBuf, String), Mc
 ///   cases, `find_skills`/`reload_skills` argument-validation failures):
 ///   a closed, per-failure-shape `errorCode` derived from the `McpError`
 ///   variant, never the error's own `Display`/message text.
+///
+/// `get_skill`'s SOP fallback is counted like a skill: a hit is a
+/// successful `get_skill` under the SOP's name, and a failed SOP read
+/// takes the per-failure-shape arm above. The counters do not tell an
+/// SOP read from a skill read. shortcut: accepted for now; add a closed
+/// SOP marker to the key if the counters ever need to separate them.
 fn record_tool_call(
     counters: &skill_lookup_core::telemetry::ToolCallCounters,
     tool_name: &str,
@@ -1552,6 +1558,40 @@ mod tool_handlers {
     // `code-review` is filtered out of an agent whose index still holds
     // `adversarial-code-review` and its pass skills, every one of which
     // contains the requested name as a substring.
+    #[test]
+    fn get_skill_filtered_out_skill_does_not_fall_back_to_an_sop_of_that_name() {
+        // `--skill-name-filter` and `--agent-sop-filter` are separate flags, so an SOP of a
+        // filtered skill's name can be indexed; the filter message must still win.
+        let names = ["code-review", "adversarial-code-review"];
+        let base = temp_dir("get-skill-filtered-sop");
+        let skills_root = base.join(".konductor").join("skills");
+        let sop_dir = base.join("sops");
+        fs::create_dir_all(&skills_root).unwrap();
+        fs::create_dir_all(&sop_dir).unwrap();
+        for name in names {
+            write_skill(&skills_root, name, "d", &[]);
+        }
+        write_manifest_marking_installed(&base, &names);
+        write_sop(&sop_dir, "code-review", "SOP body\n");
+        let (index, _diag, filtered_out, _excluded) = SkillIndex::build(
+            vec![ResolvedDir::managed(&skills_root)],
+            Some("adversarial-*".to_string()),
+        );
+        assert_eq!(filtered_out, 1);
+        let (sops, _messages) = SopIndex::build(&[sop_dir.clone()], &None);
+
+        let err = SkillLookupServer {
+            index,
+            sops,
+            tool_call_counters: None,
+            initialized: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        }
+        .get_skill(&args(&[("name", "code-review")]))
+        .unwrap_err();
+        assert!(err.message.ends_with("the server's --skill-name-filter excludes it)"));
+        let _ = fs::remove_dir_all(&base);
+    }
+
     #[test]
     fn get_skill_filtered_out_name_reports_the_filter_and_suggests_nothing() {
         let names = [

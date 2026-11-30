@@ -17,6 +17,14 @@ def test_e2e_and_browser_test_code_goes_to_quality_assurance():
     ) in prompt
 
 
+def test_the_mux_orchestrators_route_test_code_the_same_way():
+    for name in ("konductor-mux-orchestrator", "konductor-cmux-orchestrator"):
+        spec = json.loads((ROOT / "agents" / f"{name}.agent-spec.json").read_text(encoding="utf-8"))
+        assert (
+            "then spawn `k-developer` for code review (`k-quality-assurance` for E2E or browser test code)."
+        ) in spec["config"]["systemPrompt"], name
+
+
 def test_quality_assurance_declares_the_e2e_skills():
     spec = json.loads((ROOT / "agents" / "k-quality-assurance.agent-spec.json").read_text(encoding="utf-8"))
     names = spec["dependencies"]["skills"]["skillNames"]
