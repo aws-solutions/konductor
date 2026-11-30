@@ -924,31 +924,31 @@
   "specProbes": {
     "cx-carddemo-batchday": {
       "sha256": "48c01945e20fb6fe799d2600a2699bd38136b093da99c18d5ef7351eefecb4fb",
-      "signedBy": null
+      "signedBy": "nihitkas"
     },
     "t1-bug-date-range": {
       "sha256": "ebdfb42660d3d5e38391ccd446e92cc06ae78ef6cdaeac0d4d0cb68031fa8173",
-      "signedBy": null
+      "signedBy": "nihitkas"
     },
     "t12-parallel-backlog": {
       "sha256": "2382ef09bf2fe235539f594dbb0312955b5a72c01db2be2d515edfdde2ae1fbd",
-      "signedBy": null
+      "signedBy": "nihitkas"
     },
     "t2-dr-rate-limits": {
       "sha256": "8d4b5425e37b5069cbe7ebc32a7668fbd2e09d6377cef6edb7a39ea9a8fee07e",
-      "signedBy": null
+      "signedBy": "nihitkas"
     },
     "t4-threat-model-webhooks": {
       "sha256": "32be1c74f6398dbebb4f8615a733d23cc42fdc697f349ea61272a8b4105dc2ad",
-      "signedBy": null
+      "signedBy": "nihitkas"
     },
     "t6-req-data-export": {
       "sha256": "3178585b0c032ab33e56cb8d00888eb6fd78e3a20d1c5b9ebcd4b516a289fa0e",
-      "signedBy": null
+      "signedBy": "nihitkas"
     },
     "t9-impl-cart-summary": {
       "sha256": "db5b00064e926dff6030daa8bd2149ac8b6ba8c53870adaba7127371a172e843",
-      "signedBy": null
+      "signedBy": "nihitkas"
     }
   }
 }

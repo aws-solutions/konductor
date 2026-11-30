@@ -17,7 +17,7 @@
     "note": "Hand-written by the mate worker from the files in writtenFrom; the owner allowed hand-written probes for the pilot. A model-written set must come from a family that is neither Claude nor a judge family.",
     "date": "2026-11-30"
   },
-  "signedBy": null,
-  "signedAt": null,
-  "signedSha256": null
+  "signedBy": "nihitkas",
+  "signedAt": "2026-11-30",
+  "signedSha256": "db5b00064e926dff6030daa8bd2149ac8b6ba8c53870adaba7127371a172e843"
 }
