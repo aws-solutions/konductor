@@ -11,6 +11,7 @@ const { redact } = require('./redact.js');
 const { scrubStringCounted, secretLiterals } = require('../runner/lib/scrub.js');
 const { isEphemeralDir, isEphemeralFile } = require('./ephemeral.js');
 const { toolSessions, toolBlock } = require('./toolcalls.js');
+const { stripProtocolLines, armMarkers } = require('./markers.js');
 
 // Tool state, not deliverables; listing it would also reveal the arm. Deliverables such as
 // .kiro/specs/** are kept. Names match at any depth, paths from the workspace root.
@@ -103,7 +104,8 @@ function buildBundle({ runDir, result, fixtureDir, limits, redactions, literals 
   const deleted = [...base].filter((rel) => !ws.files.includes(rel)).sort();
 
   const parts = [];
-  parts.push(`## Final assistant text\n${finalTextOf(runDir, result) ?? '(none)'}`);
+  const finalText = finalTextOf(runDir, result);
+  parts.push(`## Final assistant text\n${finalText == null ? '(none)' : stripProtocolLines(finalText)}`);
   const conversation = conversationBlock(result);
   if (conversation) parts.push(conversation);
   const fileParts = [];
@@ -159,6 +161,8 @@ function buildBundle({ runDir, result, fixtureDir, limits, redactions, literals 
     return { rel: f.rel, created: f.created, binary: Boolean(f.binary), text: scrubbed?.text ?? null, orig: f.orig };
   });
   meta.credsScrubbed = { text: scrubbedText.count, files: fileReplacements };
+  // The colon check reads the final text and conversation only; a file's own code may start a line with a colon.
+  meta.armMarkers = [...new Set([...armMarkers(text), ...armMarkers(text.split('\n## Files created or changed')[0], { prose: true })])];
   // changed and deleted name the workspace files the bundle was built from, so a reader can tell later whether they moved.
   // `files` carries the file texts, credential-scrubbed but not redacted, for local analysis (the quality pack's gating and diff); it is never sent to a judge as is.
   return { text, expertText, fired, meta, changed: changed.map((f) => f.rel), deleted, files };
