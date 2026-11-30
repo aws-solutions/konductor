@@ -80,6 +80,6 @@ def test_nobody_can_answer_is_defined_and_never_inferred():
     assert (
         "## Who can answer\n\nNobody can answer only when the request or the project's own instructions say no one "
         "will reply (for example a CI job or a script); never infer it from tone or urgency, or from a user saying "
-        "they are stepping away. Every rule that changes course when nobody can answer uses this test."
+        "they are stepping away unless they also say no one will reply. Every rule that changes course when nobody can answer uses this test."
     ) in core
     assert "Nobody can answer has the meaning `k-core-rules.md` gives it." in _direct_work()

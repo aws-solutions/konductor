@@ -34,7 +34,7 @@ When a house rule overrides a default a reviewer enforces, list the finding with
 
 ## Who can answer
 
-Nobody can answer only when the request or the project's own instructions say no one will reply (for example a CI job or a script); never infer it from tone or urgency, or from a user saying they are stepping away. Every rule that changes course when nobody can answer uses this test.
+Nobody can answer only when the request or the project's own instructions say no one will reply (for example a CI job or a script); never infer it from tone or urgency, or from a user saying they are stepping away unless they also say no one will reply. Every rule that changes course when nobody can answer uses this test.
 
 ## Orchestration mode
 
