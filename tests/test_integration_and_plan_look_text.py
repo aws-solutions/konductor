@@ -56,3 +56,9 @@ def test_the_end_state_check_never_skips_the_integration_or_commits():
         "Bringing a team's parts into the tree as your Direct Work rules describe, or a merge the request names in "
         "its own words, is never left undone, and a real change is never a commit unless the user asks."
     ) in spec["config"]["systemPrompt"]
+
+
+def test_a_named_merge_is_not_the_part_left_undone():
+    prompt = json.loads((ROOT / "agents" / "konductor.agent-spec.json").read_text(encoding="utf-8"))["config"]["systemPrompt"]
+    assert '(for example "published" when the request names no target)' in prompt
+    assert "leave the costly or irreversible part undone (a merge the request names is not that part)" in prompt
