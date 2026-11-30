@@ -242,6 +242,15 @@ says that the workspace already has an active run. The server also refuses a
 copy in that state with 409 `already_running` and the active `run_id`; it creates
 no file and does not move the session root.
 
+The text the stub serves for `library/k-adversarial-pull-request-review` is
+the real recipe ported from `agent-sops/k-adversarial-pull-request-review.sop.md`.
+It lives in
+[`workflow-engine/library/k-adversarial-pull-request-review.yml`](../workflow-engine/library/k-adversarial-pull-request-review.yml),
+and `stub-api/core/library-review.ts` embeds that file's text the way the
+engine will embed it in its binary. `stub-api/core/library-review.test.ts`
+fails if the two copies drift apart, so edit the file and copy it across in
+the same change.
+
 The page calls `GET /api/library`, `GET /api/library/{name}` and
 `POST /api/library/{name}/copy`. The local stub serves the first ready entry,
 `library/k-adversarial-pull-request-review`, plus planned examples. A successful

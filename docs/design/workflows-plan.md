@@ -427,6 +427,16 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
 - **Demo:** you can run the shipped review workflow (`library/k-adversarial-pull-request-review`) on a diff and get the
   report file.
 - **Already in the PoC:** the SOP exists in `agent-sops/` (verified). Nothing is built into the binary.
+- **Done so far:** the port is written, as `workflow-engine/library/k-adversarial-pull-request-review.yml`. Its
+  stages are ingest, the three review passes in sequence, reuse, validate, filter and verdict, with the params,
+  outputs and checks above. The canvas stub serves its text for the Library's ready entry, which is how it is
+  exercised today, and a test holds the embedded copy byte-identical to the file.
+  `core/tests/library_review_port.rs` holds every SOP step to a stage or to a written reason for leaving it out, and
+  holds each stage prompt to a golden file. Left for the engine: build the file into the binary under
+  `library/<name>`, reach it from the lookup, raise `BUILD_SLICE` past 3a so the file's `params.<name>`,
+  `stages[].outcome`, `stages[].outputs` and `stages[].done_when` are honored rather than reported as
+  `NOT_SUPPORTED_BY_THIS_BUILD`, and run it on the fake and the real harnesses. The golden files then gain the
+  `Stage outcome:` and `Files this stage must write:` lines of slice 2 and are regenerated.
 
 ## Slices not in the first release
 
