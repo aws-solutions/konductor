@@ -93,7 +93,7 @@ kiro-cli chat --agent konductor
 You are now talking to the orchestrator. In the default `auto` mode it does the work itself, in this one session, and spawns a
 fresh `k-*` reviewer when a phase closes (a lookup, a listing or a one-file change of at most 50 lines that builds, tests and lints clean needs none, reported with the diff stat); it spawns a specialist to do work only for a tool, skill or
 SOP it lacks or for parallel work on disjoint files. In `coordinator` mode it hands every change to a specialist.
-The exemption counts the whole request, and every reply after a file change ends with a `Review gate:` line.
+The exemption counts the whole request, and every final reply after a file change carries a `Review gate:` line.
 
 **Checkpoint.** Ask it a question about itself. Questions about orchestration are answered directly
 rather than delegated:

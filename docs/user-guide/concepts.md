@@ -173,7 +173,7 @@ rather than doing them themselves.
 
 `konductor` ships in its adaptive shape: for small work it reads, writes and runs commands itself; for work with independent parts or several phases it hands the parts to specialists. Either way it spawns a
 fresh `k-*` reviewer when a phase closes (a lookup, a listing or a one-file change of at most 50 lines that builds, tests and lints clean needs none, reported with the diff stat). The exemption counts the whole request: a change across files, a branch or merge, or a team plan
-is never exempt, and every reply after a file change ends with a `Review gate:` line naming the reviewer or `not-needed`.
+is never exempt, and every final reply after a file change carries a `Review gate:` line naming the reviewer or `not-needed`.
 This shape is the `auto` orchestration mode, the default.
 The coordinator shape, where the orchestrator never writes and every change goes to a specialist, is
 what `konductor-mux-orchestrator` and `konductor-cmux-orchestrator` use, and what `konductor` uses

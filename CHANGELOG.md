@@ -57,9 +57,13 @@ reference.
   drops the `k-light-ui-testing` direct-execution exception and the TODO Tracking block.
 - konductor's 50-line review exemption counts the whole request (one file, at most 50 lines, no
   branch or merge, no other writer, nothing touching auth, secrets, data or infrastructure, checks
-  passed); a team plan is never exempt. Every final reply after a file change ends with `Review
-  gate: ran <agent-name>` or `Review gate: not-needed`. The mux and cmux orchestrators keep their
-  own exemption wording.
+  passed); a team plan is never exempt. Every final reply after a file change carries one gate line,
+  `Review gate: ran <agent-name>` or `Review gate: not-needed`. The mux and cmux orchestrators keep
+  their own exemption wording.
+- konductor's Mid-Conversation Self-Check is now the Self-Check. It runs before the first write or
+  spawn, before the final reply and every 5 messages. Its bullet on spawning against the Direct Work
+  rules is replaced by one that checks the work against the `Plan:` line, and it checks the gate
+  line.
 
 ## [2.0.0] - 2026-11-25
 
