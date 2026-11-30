@@ -103,7 +103,8 @@ reference.
 - The skill-lookup MCP server's `get_skill` returns a declared agent SOP's body when no skill has
   the requested name, so an agent can read an SOP's steps with the tool it has. konductor and the
   mux and cmux orchestrators send E2E or browser test code to `k-quality-assurance` for review; a
-  diff with both app code and tests is split between the two reviewers, and the gate line names both.
+  diff with both app code and E2E or browser tests is split between the two reviewers, and
+  konductor's gate line names both.
 - konductor now loads `verification` and `code-review` before its first code or test write, on any
   stack, and keeps to them until its final reply. The gate table's code row names `code-review` as
   the checker konductor runs itself, a reviewer brief for code names `code-review` as well as the
