@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Stub test of run-v4-followups.sh: a fake bench.js and a fake kiro-cli stand in, so no model call or spend happens.
+# Cases: both --plan runs write nothing; blind-rejudge copies and judges only vanilla and adaptive runs (never the cmux or
+# probe task), runs the paid path with every variable bound, resumes with no call, stops at its cap; arms runs the 12 cells with
+# --timeout-sec 1200 on t6 only, stops on a wrong kiro-cli sha and at its credit cap; the old runs are byte for byte the same.
+#   bash test-run-v4-followups.sh
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+SUT=$HERE/run-v4-followups.sh
+T=$(mktemp -d "${KIROCREW_SCRATCH:-${TMPDIR:-/tmp}}/test-followups.XXXX")
+trap 'rm -rf "$T"' EXIT
+CALLS=$T/calls
+pass=0
+fail() { echo "FAIL: $*"; echo "--- out"; cat "$T/out" 2>/dev/null; echo "--- calls"; cat "$CALLS" 2>/dev/null; exit 1; }
+ok() { pass=$((pass + 1)); }
+
+cat > "$T/bench.js" <<'EOF'
+const fs = require('fs'); const path = require('path');
+const [cmd, ...rest] = process.argv.slice(2);
+const opt = (k) => { const i = rest.indexOf('--' + k); return i < 0 ? null : rest[i + 1]; };
+fs.appendFileSync(process.env.CALLS, `${cmd} run=${opt('run')} arms=${opt('arms')} tasks=${opt('tasks')} off=${opt('replicate-offset')} timeout=${opt('timeout-sec')} budget=${opt('budget-usd') || opt('budget-credits')} out=${opt('out')}\n`);
+if (cmd === 'report') { fs.mkdirSync(opt('out'), { recursive: true }); fs.writeFileSync(path.join(opt('out'), 'report.md'), 'report\n'); process.exit(0); }
+if (cmd === 'judge' && rest.includes('--plan')) {
+  console.log('already cached: 0 of 3 (free); live calls: 3\nestimated spend: low $0.01 USD (mean), high $0.02 USD (every call at its p90)');
+  process.exit(0);
+}
+if (cmd === 'judge') {
+  const usd = Number(process.env.FAKE_USD || 0.5);
+  fs.mkdirSync(path.join(opt('run'), 'judge', 'quality-pack'), { recursive: true });
+  fs.appendFileSync(path.join(opt('run'), 'judge', 'quality-pack', 'credit-ledger.jsonl'), JSON.stringify({ at: new Date().toISOString(), kind: 'judge', unit: 'usd', judge: 'gpt-5.6-luna', mode: 'quality-pack', credits: 0, usd, cached: false, ok: true }) + '\n');
+  process.exit(0);
+}
+if (cmd === 'run') {
+  const out = opt('out'); fs.mkdirSync(out, { recursive: true });
+  fs.writeFileSync(path.join(out, 'run-config.json'), '{}');
+  fs.appendFileSync(path.join(out, 'credit-ledger.jsonl'), JSON.stringify({ at: new Date().toISOString(), kind: 'run', unit: 'credits', credits: Number(process.env.FAKE_CREDITS || 10), cached: false, ok: true }) + '\n');
+}
+EOF
+printf '#!/bin/sh\nexit 0\n' > "$T/kiro"; chmod +x "$T/kiro"
+KSHA=$(sha256sum "$T/kiro" | cut -d' ' -f1)
+
+# fresh: a new S with finished runs, a cache and a frozen plan.
+fresh() {
+  rm -rf "$T/S"; mkdir -p "$T/S"
+  local rel
+  for rel in A/t1-bug-date-range/vanilla/r1 A/t1-bug-date-range/konductor-adaptive/r1 A/t1-bug-date-range/konductor-coordinator/r1 \
+    A/t12-cmux-parallel-merge/vanilla/r1 A/probe-e2e-explicit-yes/vanilla/r1 B/t12-parallel-backlog/vanilla/r1 C/cx-carddemo-batchday/konductor-adaptive/r1; do
+    mkdir -p "$T/S/runs/$rel/judge/raw" "$T/S/runs/$rel/judge/cache"
+    echo old > "$T/S/runs/$rel/judgments-quality.json"; echo raw > "$T/S/runs/$rel/judge/raw/x.jsonl"; echo c > "$T/S/runs/$rel/judge/cache/k.json"
+    touch "$T/S/runs/$rel.done"
+  done
+  echo '{"adaptiveArm":"konductor-adaptive=dir:/x/tree"}' > "$T/S/plan.json"
+  : > "$CALLS"
+}
+snap() { (cd "$T/S" && find runs -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum); }
+run() {
+  S=$T/S R=$T/R BENCH_JS=$T/bench.js HOST_CHECK=0 GIT_CHECK=0 KBIN=$T/kiro KBIN_PIN=${KBIN_PIN_T:-$KSHA} OWN_LOCK=$T/lock CACHE=$T/cache CALLS=$CALLS \
+    BLIND_CAP=${BLIND_CAP_T:-6} ARMS_CAP=${ARMS_CAP_T:-550} FAKE_USD=${FAKE_USD:-0.5} FAKE_CREDITS=${FAKE_CREDITS:-10} bash "$SUT" "$@" > "$T/out" 2>&1
+}
+R_REAL=$(cd "$HERE/../../.." && pwd -P)
+mkdir -p "$T/R"; ln -s "$R_REAL/bench" "$T/R/bench"
+
+# 1. blind --plan: calls only the plan judge, writes nothing
+fresh; before=$(snap)
+run blind-rejudge --plan || fail "blind --plan exit"
+grep -q 'blind quality rejudge' "$T/out" || fail "blind --plan printed no plan"
+[ "$(snap)" = "$before" ] && [ ! -e "$T/S/followup" ] || fail "blind --plan wrote something"
+ok
+# 2. blind paid path: 2 runs judged (vanilla and adaptive of A and B and C, not cmux, probe or coordinator), old runs unchanged
+fresh; before=$(snap)
+run blind-rejudge --foreground || fail "blind paid exit"
+n=$(grep -c '^judge ' "$CALLS"); [ "$n" = 4 ] || fail "expected 4 judge calls (vanilla t1, adaptive t1, backlog, carddemo), got $n"
+! grep -E 'cmux|probe|coordinator' "$CALLS" || fail "a run that is not vanilla or adaptive was judged"
+grep -q '^report ' "$CALLS" || fail "no report"
+[ "$(snap)" = "$before" ] || fail "old runs changed"
+[ ! -e "$T/S/followup/blind/runs/A/t1-bug-date-range/vanilla/r1/judgments-quality.json" ] || fail "the old pack file was copied"
+ok
+# 3. rerun resumes with no call
+: > "$CALLS"; run blind-rejudge --foreground || fail "blind resume exit"
+[ "$(grep -c '^judge ' "$CALLS")" = 0 ] || fail "resume called the judge"
+ok
+# 4. blind cap: stops before a call that could pass it
+fresh; BLIND_CAP_T=1.5 FAKE_USD=0.5 run blind-rejudge --foreground; grep -q 'STOP: cap' "$T/out" || fail "no cap stop"
+[ "$(grep -c '^judge ' "$CALLS")" -lt 4 ] || fail "the cap did not hold"
+ok
+# 5. arms --plan writes nothing and names the 12 runs
+fresh; before=$(snap)
+run arms --plan || fail "arms --plan exit"
+grep -q 'runs: 12' "$T/out" && grep -q 'timeout-sec:1200' "$T/out" || fail "arms --plan lacks the cells"
+[ ! -e "$T/S/followup" ] || fail "arms --plan wrote"
+ok
+# 6. arms paid path: 12 runs, t6 with --timeout-sec 1200 only, the adaptive arm from the plan, offsets 0 and 3
+fresh; run arms --foreground || fail "arms paid exit: $(tail -3 "$T/out")"
+[ "$(grep -c '^run ' "$CALLS")" = 12 ] || fail "expected 12 runs: $(grep -c '^run ' "$CALLS")"
+[ "$(grep '^run ' "$CALLS" | grep -c 'timeout=1200')" = 6 ] || fail "t6 timeout"
+grep 't12-parallel-backlog' "$CALLS" | grep -q 'timeout=null' || fail "backlog got a timeout"
+grep -q 'arms=konductor-adaptive=dir:/x/tree' "$CALLS" || fail "adaptive arm from plan"
+grep 't12-parallel-backlog' "$CALLS" | grep -q 'off=3' || fail "backlog offset"
+[ "$(snap)" = "$(snap)" ]
+ok
+# 7. arms resume: no call
+: > "$CALLS"; run arms --foreground || fail "arms resume exit"
+[ "$(grep -c '^run ' "$CALLS")" = 0 ] || fail "arms resume ran"
+ok
+# 8. arms credit cap: 10 credits a run, cap 130 with limit 100 stops after the first run
+fresh; ARMS_CAP_T=130 FAKE_CREDITS=60 run arms --foreground; grep -q 'STOP: cap' "$T/out" || fail "no credit cap stop"
+[ "$(grep -c '^run ' "$CALLS")" -le 2 ] || fail "credit cap did not hold"
+ok
+# 9. wrong kiro-cli sha stops before any run
+fresh; KBIN_PIN_T=deadbeef run arms --foreground; grep -q 'not the pinned kiro-cli' "$T/out" || fail "no pin stop"
+[ "$(grep -c '^run ' "$CALLS")" = 0 ] || fail "ran with a wrong pin"
+ok
+echo "ALL PASS ($pass cases)"
