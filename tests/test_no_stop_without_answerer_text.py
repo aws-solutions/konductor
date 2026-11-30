@@ -69,4 +69,14 @@ def test_an_ambiguous_task_asks_only_when_a_wrong_guess_costs():
     prompt = _prompt()
     assert "- If a task is ambiguous, ask ONE clarifying question. Do not guess." not in prompt
     assert "Otherwise pick the most likely reading, say it in one line, and go on." in prompt
-    assert "If nobody can answer, do not stop to ask." in prompt
+    assert (
+        "If nobody can answer, do not stop to ask: do the parts that do not depend on the answer, leave the costly "
+        "or irreversible part undone, and end with the question."
+    ) in prompt
+
+
+def test_nobody_can_answer_is_defined_and_never_inferred():
+    assert (
+        "Nobody can answer only when the session is non-interactive (CI, a script, `--no-interactive`) or the "
+        "request says no one will reply; never infer it from tone or urgency."
+    ) in _direct_work()
