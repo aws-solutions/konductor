@@ -12,6 +12,8 @@ import {
 } from '../test-support/held-events';
 import type { CheckStates, ReadChecks } from '../execution/core/run-checks';
 import { UNFOLLOWED_RUN_REASON } from './run-start';
+import { savedSourceOf } from '../test-support/fixtures';
+import type { RunSource } from './run-source';
 import { useRunController, type RunViewPorts } from './use-run-controller';
 
 const RUN_ID = '20261024-0412-a7b3c';
@@ -35,7 +37,7 @@ function following(over: Partial<RunViewPorts> = {}) {
   };
   const { result } = renderHook(() =>
     useRunController({
-      stages: STAGES,
+      saved: savedSourceOf(STAGES),
       params: { kind: 'ready', declared: [] },
       ports,
     }),
@@ -338,5 +340,79 @@ describe('useRunController, how often it reads the checks of a run', () => {
     following({ readChecks: held.read });
 
     expect(held.calls).toHaveLength(0);
+  });
+});
+
+describe('useRunController, a save while the run goes on', () => {
+  // The controller as the page holds it, with the saved file it is given
+  // changeable, as a save changes it under a run.
+  function followingSaved(stages: readonly string[]) {
+    const events = new HeldEvents();
+    const ports: RunViewPorts = {
+      start: vi.fn(() => Promise.resolve(RUN_ID)),
+      readEvents: events.readEvents,
+      listRuns: vi.fn(() => Promise.resolve([])),
+      readChecks: vi.fn(() => Promise.resolve({})),
+      scheduler: new EventWaits(),
+      now: () => NOW,
+    };
+    const { result, rerender } = renderHook(
+      ({ saved }: { saved: RunSource }) =>
+        useRunController({
+          saved,
+          params: { kind: 'ready', declared: [] },
+          ports,
+        }),
+      { initialProps: { saved: savedSourceOf(stages) } },
+    );
+    return {
+      events,
+      result,
+      started: async () => {
+        await act(async () => result.current.startRun());
+      },
+      saveAs: async (renamed: readonly string[]) => {
+        await act(async () => rerender({ saved: savedSourceOf(renamed) }));
+      },
+    };
+  }
+
+  const names = (run: { stages: readonly { name: string }[] } | undefined) =>
+    run?.stages.map((stage) => stage.name);
+
+  it('follows the run against the file it was started from', async () => {
+    const { events, result, started, saveAs } = followingSaved([
+      'draft',
+      'review',
+    ]);
+    await started();
+    await act(async () =>
+      events.answer(eventsAnswer([passed(1, 'draft'), running(2, 'review')])),
+    );
+
+    // The save renames draft to plan, which the run never had.
+    await saveAs(['plan', 'review']);
+
+    expect(names(result.current.run)).toEqual(['draft', 'review']);
+    expect(result.current.run?.stages[0]?.status).toBe('passed');
+    expect(result.current.progress?.passed).toBe(1);
+    expect(result.current.progress?.total).toBe(2);
+    expect(result.current.progress?.running).toBe('review');
+    expect(names(result.current.runSource.source.view)).toEqual([
+      'draft',
+      'review',
+    ]);
+  });
+
+  it('draws the file as it is saved now until a run is asked for', async () => {
+    const { result, saveAs } = followingSaved(['draft', 'review']);
+
+    await saveAs(['plan', 'review']);
+
+    expect(names(result.current.runSource.source.view)).toEqual([
+      'plan',
+      'review',
+    ]);
+    expect(result.current.runSource.ofThisRun).toBe(false);
   });
 });
