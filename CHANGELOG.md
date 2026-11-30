@@ -89,7 +89,8 @@ reference.
 - konductor asks what the files cannot settle, one decision per question and one question per
   line, and asks once more if a decision stays open. It guesses and goes on only when a wrong guess
   is cheap to undo. Before its first write it lists the decisions the files leave open, each as a
-  question, a named assumption, or out of scope.
+  question, a named assumption, or out of scope; this list is the one exception to the no-preamble
+  rule, and it is skipped when the files leave nothing open.
 
 ## [2.0.0] - 2026-11-25
 
