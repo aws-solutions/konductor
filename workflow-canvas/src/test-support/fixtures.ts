@@ -9,6 +9,7 @@ import type {
 } from '../api/types';
 import type { EditPort } from '../designer/core';
 import type { RunPort } from '../execution/core';
+import type { RunSource } from '../run-view/run-source';
 import type { LoadResult } from '../workflow/load-workflow';
 
 /**
@@ -85,6 +86,23 @@ export const HELLO_TEXT = [
 
 /** The hash that the server gives that text; a test only needs it to differ. */
 export const HELLO_HASH = 'a'.repeat(64);
+
+/**
+ * The saved file a run controller keeps, with the stages named in run order.
+ * The text is the file above unless the caller gives its own.
+ */
+export function savedSourceOf(
+  stages: readonly string[],
+  text: string = HELLO_TEXT,
+): RunSource {
+  return {
+    view: {
+      ...HELLO_VIEW,
+      stages: stages.map((name) => stageViewOf(name, 'k-developer')),
+    },
+    text,
+  };
+}
 
 /** The keys of a stage that a client may edit, as the stub serves them. */
 export const HELLO_STAGE_FIELDS: StageFields = {
