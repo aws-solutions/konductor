@@ -14,7 +14,7 @@ count. Omitted categories and kinds count as 0. Prints one JSON object with each
 the deductions behind it, the overall score (the weighted sum, rounded half up to a whole number),
 its formula and its status. A bad input exits 64 and names what is wrong on stderr.
 
-The points are the STEP 4 rubric in SKILL.md and the status bands are the report template's legend.
+The points are the STEP 4 rubric in SKILL.md and the status bands are the report layout's legend in SKILL.md.
 tests/test_policy_validation_score.py fails when SKILL.md and this file disagree.
 """
 import argparse
@@ -61,7 +61,7 @@ RUBRIC = {
 }
 # Integer percents: the weighted sum is exact in integers, where 0.30 and 0.25 as floats are not.
 WEIGHT_PCT = {"iam": 30, "encryption": 25, "audit": 25, "compliance": 20}
-# The report template's Status Legend: Pass at 80 and up, Warning from 60, Fail below.
+# The Status Legend in the report layout in SKILL.md: Pass at 80 and up, Warning from 60, Fail below.
 PASS_MIN, WARNING_MIN = 80, 60
 # SKILL.md Interpretation: (lowest score, label), best first.
 TIERS = [

@@ -79,11 +79,10 @@ def test_tiers_match_skill_md():
         assert re.search(rf"\*\*{floor}-\d+\*\*: {re.escape(label)}\b", SKILL_MD), label
 
 
-def test_status_legend_matches_the_report_template():
-    text = (SKILL_DIR / "references" / "report-templates.md").read_text(encoding="utf-8")
-    assert f"Pass: Score \u2265 {score_mod.PASS_MIN}" in text
-    assert f"Warning: Score {score_mod.WARNING_MIN}-{score_mod.PASS_MIN - 1}" in text
-    assert f"Fail: Score < {score_mod.WARNING_MIN}" in text
+def test_status_legend_matches_the_report_layout_in_skill_md():
+    assert f"Pass: Score \u2265 {score_mod.PASS_MIN}" in SKILL_MD
+    assert f"Warning: Score {score_mod.WARNING_MIN}-{score_mod.PASS_MIN - 1}" in SKILL_MD
+    assert f"Fail: Score < {score_mod.WARNING_MIN}" in SKILL_MD
 
 
 def test_skill_md_states_the_rounding_rule():
