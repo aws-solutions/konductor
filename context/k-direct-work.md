@@ -16,7 +16,7 @@ SOP check, on every request. A request for a multi-phase workflow, or for a proc
 | `k-comprehensive-search`            | 3      | search the codebase and external docs thoroughly for a pattern or concept        |
 | `k-adversarial-pull-request-review` | 8      | run an adversarial review of a diff or pull request after standard review        |
 
-Review happens at phase gates. When a phase ends, spawn the reviewer your Verification Protocol names, once, on that phase's whole output. Under a team plan the phase ends when you have integrated the parts, and the one reviewer reads the combined result.
+Review happens at phase gates. When a phase ends, spawn the reviewer your Verification Protocol names, once, on that phase's whole output (two for a diff with both app code and E2E or browser tests, as Verification Protocol item 1 says). Under a team plan the phase ends when you have integrated the parts, and the one reviewer reads the combined result.
 
 | The phase made | Gate review? | If not, run this checker skill instead |
 | --- | --- | --- |

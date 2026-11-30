@@ -13,7 +13,7 @@ def test_e2e_and_browser_test_code_goes_to_quality_assurance():
     prompt = spec["config"]["systemPrompt"]
     assert (
         "`k-developer` for code (review the git diff yourself first), `k-quality-assurance` for E2E or browser "
-        "test code (a diff with both is split: each reviews only its own files),"
+        "test code (a diff with both is split: each reviews its own files and may read the others for context),"
     ) in prompt
 
 
@@ -22,7 +22,7 @@ def test_the_mux_orchestrators_route_test_code_the_same_way():
         spec = json.loads((ROOT / "agents" / f"{name}.agent-spec.json").read_text(encoding="utf-8"))
         assert (
             "then spawn `k-developer` for code review (`k-quality-assurance` for E2E or browser test code; a diff "
-            "with both is split, each reviewing only its own files)."
+            "with both is split, each reviewing its own files and reading the others for context)."
         ) in spec["config"]["systemPrompt"], name
 
 
@@ -30,3 +30,14 @@ def test_quality_assurance_declares_the_e2e_skills():
     spec = json.loads((ROOT / "agents" / "k-quality-assurance.agent-spec.json").read_text(encoding="utf-8"))
     names = spec["dependencies"]["skills"]["skillNames"]
     assert any("e2e" in name for name in names), names
+
+
+def test_a_split_diff_gets_two_reviewers_and_names_both_in_the_gate_line():
+    prompt = json.loads((ROOT / "agents" / "konductor.agent-spec.json").read_text(encoding="utf-8"))["config"]["systemPrompt"]
+    assert "spawn a fresh reviewer, once, for everything under review:" in prompt
+    assert "(two names, comma-separated, for a diff split between two reviewers)" in prompt
+    direct = (ROOT / "context" / "k-direct-work.md").read_text(encoding="utf-8")
+    assert (
+        "once, on that phase's whole output (two for a diff with both app code and E2E or browser tests, as "
+        "Verification Protocol item 1 says)."
+    ) in direct
