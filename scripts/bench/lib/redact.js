@@ -185,6 +185,7 @@ module.exports = {
   DEFAULT_MAX_CHARS,
   MIN_LITERAL,
   KNOWN_EXAMPLES,
+  RULES,
   newCanary,
   cutAtCodePoint,
   createRedactor,

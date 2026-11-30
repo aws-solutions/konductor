@@ -34,6 +34,7 @@ test('the fixed paths, with run data under bench/out/<run-id> and the ledger out
     [RUN_LAYOUT.ledgerFile, 'bench/out/ledger.jsonl'],
     [RUN_LAYOUT.reportJson, 'bench/out/r1/report.json'],
     [RUN_LAYOUT.reportMd, 'bench/out/r1/report.md'],
+    [RUN_LAYOUT.jobsDir, 'bench/out/r1/jobs'],
     [RUN_LAYOUT.skillMd('s'), 'skills/s/SKILL.md'],
     [RUN_LAYOUT.skillDir('s'), 'skills/s'],
     [RUN_LAYOUT.agentsDir, 'agents'],
@@ -48,6 +49,14 @@ test('the fixed paths, with run data under bench/out/<run-id> and the ledger out
     [
       RUN_LAYOUT.checklistFile('s', 'b1', 't-1'),
       'bench/out/r1/checklists/s/b1/t-1.json',
+    ],
+    [
+      RUN_LAYOUT.subjectRunDir('s', 'b1', 't-1', 'with'),
+      'bench/out/r1/raw/s/b1/t-1.with',
+    ],
+    [
+      RUN_LAYOUT.subjectRunDir('s', 'b1', 't-1', 'without'),
+      'bench/out/r1/raw/s/b1/t-1.without',
     ],
     [
       RUN_LAYOUT.judgmentFile('items', 's', 'b1', 't-1', 'xai', 'with'),
@@ -147,6 +156,21 @@ const NAME_POSITIONS = [
     'task id',
     /unsafe task id/,
     (layout, name) => layout.checklistFile('s', 'b1', name),
+  ],
+  [
+    'skill',
+    /unsafe skill/,
+    (layout, name) => layout.subjectRunDir(name, 'b1', 't', 'with'),
+  ],
+  [
+    'batch',
+    /unsafe batch/,
+    (layout, name) => layout.subjectRunDir('s', name, 't', 'with'),
+  ],
+  [
+    'task id',
+    /unsafe task id/,
+    (layout, name) => layout.subjectRunDir('s', 'b1', name, 'without'),
   ],
   [
     'skill',
@@ -396,6 +420,10 @@ test('every refusal is a LayoutError, so a caller can tell it from a bug', () =>
 test('an arm or scale outside the known values is refused', () => {
   assert.throws(
     () => RUN_LAYOUT.answerFile('s', 'b1', 't', 'both'),
+    /arm must be one of with, without/,
+  );
+  assert.throws(
+    () => RUN_LAYOUT.subjectRunDir('s', 'b1', 't', 'with2'),
     /arm must be one of with, without/,
   );
   assert.throws(

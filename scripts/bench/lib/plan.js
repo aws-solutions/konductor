@@ -21,19 +21,28 @@
  * The spend ledger (lib/ledger.js) is read, never written: its total and live reservations are shown, and a plan
  * whose pending p90 cost would take the ledger past total_cap_usd is refused. max_usd is counted
  * as the ledger counts it: the run's settled spend and live reservations (ledger rows with this run id) plus the
- * pending p90 cost, which is what the ledger reserves, so a resumed run cannot pass `plan` and then be refused by the
- * ledger.
+ * pending p90 cost. The p90 is what the plan checks, and the ledger reserves a subject call at its p90, but a judge or
+ * checklist writer call with token prices in the cost profile at its ceiling (call-ceiling.js: the prompt and the
+ * output limit at the model's prices), which is higher. Only the calls in flight hold that ceiling, so the plan does
+ * not price every pending call at it (that would refuse runs the ledger accepts); instead it warns when the room left
+ * below a limit is smaller than what one such call reserves above its p90, because the ledger can then stop the run near
+ * its end while the spend is still below the limit.
  *
  * Not in the offline plan, and said so in its output: the credential check and the Bedrock model list.
  * They belong to stage 1 of a run.
  * A done call here means its output file exists; whether that file is stale is checked where
- * the file's format is defined.
+ * the file's format is defined. One exception: a judgment whose other arm's answer cannot be used (stored as not
+ * loaded, or recorded as not eligible or refused) is not counted, because the judge job does not make it.
+ * The sibling-arm skip reads the other arm's stored judgment status as is, without checking that it is current, so
+ * after an input changes `plan` may count one call per seat too few until the judge job re-plans; the job's own
+ * projection is exact.
  */
 'use strict';
 
 const fs = require('fs');
 const { ARMS, LayoutError } = require('./layout');
 const { seatsOf, rubricWriterModel } = require('./config');
+const { callCeiling, judgeMaxOutputTokens } = require('./call-ceiling');
 const {
   callCost,
   defaultProfile,
@@ -50,6 +59,10 @@ const {
 } = require('./baseline');
 const { resolveAgent, AgentSpecError } = require('./skills');
 const { readLedger, checkLimits, LedgerError } = require('./ledger');
+const { readJsonFile } = require('./read-file');
+
+/** Judgment statuses that leave the answer of that arm unusable for its seat (judge-job.js STATUS_INELIGIBLE, STATUS_REFUSED). */
+const UNUSABLE_JUDGMENT_STATUSES = new Set(['ineligible', 'refused']);
 
 const createTally = () => ({ done: 0, total: 0 });
 const createCallTallies = () => ({
@@ -172,7 +185,30 @@ const createCounter = (tallies, pendingByModel) => (kind, file, model) => {
   else pendingByModel[kind][model] = (pendingByModel[kind][model] || 0) + 1;
 };
 
-/** Counts the calls of one task: two subject runs, a judge call per seat and answer for each reading, one checklist. */
+/** The `status` of the JSON record in `file`, or null when there is none or it cannot be read. */
+function storedStatus(file) {
+  try {
+    const record = readJsonFile(file);
+    return record !== null && typeof record === 'object' ? record.status : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * True when the answer of `arm` cannot be used for one seat's judgments of a reading: the answer is stored as not
+ * loaded (pairs.js), or that arm's judgment is recorded as not eligible or refused (judge-job.js). The judge job then
+ * makes no judgment of the other arm for that seat, because the seat could never count, so it is no call here either.
+ */
+const armUnusable = ({ layout, skill, batch, id }, arm, judgmentFile) =>
+  storedStatus(layout.answerFile(skill, batch, id, arm)) === 'not_loaded' ||
+  UNUSABLE_JUDGMENT_STATUSES.has(storedStatus(judgmentFile));
+
+/**
+ * Counts the calls of one task: two subject runs, a judge call per seat and answer for each reading, one checklist.
+ * A judgment is no call, unless its file is already there, when its own answer is stored as not loaded (the judge job
+ * never judges it) or its other arm cannot be used (armUnusable).
+ */
 function countTaskCalls(
   { layout, seats, config },
   { skill, batch, id },
@@ -185,22 +221,31 @@ function countTaskCalls(
       layout.answerFile(skill, batch, id, arm),
       config.models.subject,
     );
+  const where = { layout, skill, batch, id };
   // Each answer is judged on its own: one call per seat and arm.
   for (const seat of seats) {
-    const judgeModel = config.models.judges[seat];
-    for (const arm of ARMS) {
-      if (readB)
-        countCall(
-          'judgeB',
-          layout.judgmentFile('items', skill, batch, id, seat, arm),
-          judgeModel,
-        );
-      if (readA)
-        countCall(
-          'judgeA',
-          layout.judgmentFile('outcome', skill, batch, id, seat, arm),
-          judgeModel,
-        );
+    for (const [kind, scale, read] of [
+      ['judgeB', 'items', readB],
+      ['judgeA', 'outcome', readA],
+    ]) {
+      if (!read) continue;
+      const files = Object.fromEntries(
+        ARMS.map((arm) => [
+          arm,
+          layout.judgmentFile(scale, skill, batch, id, seat, arm),
+        ]),
+      );
+      for (const arm of ARMS) {
+        const other = ARMS.find((entry) => entry !== arm);
+        if (
+          !fs.existsSync(files[arm]) &&
+          (storedStatus(layout.answerFile(skill, batch, id, arm)) ===
+            'not_loaded' ||
+            armUnusable(where, other, files[other]))
+        )
+          continue;
+        countCall(kind, files[arm], config.models.judges[seat]);
+      }
     }
   }
   if (readA)
@@ -343,6 +388,52 @@ function pricePending(
     }
   return cost;
 }
+/**
+ * The largest amount one pending judge or checklist writer call reserves in the ledger above its p90, as
+ * { usd, label, model, ceilingUsd, p90Usd }, or null when no pending call has token prices (it is then reserved at
+ * its p90). The ceiling is figured for an empty prompt, so it is a floor: a real prompt reserves more.
+ */
+function largestReservationMargin({ config, costProfile, pendingByModel }) {
+  let largest = null;
+  for (const kind of ['judgeB', 'judgeA', 'writer'])
+    for (const model of Object.keys(pendingByModel[kind])) {
+      const label = CALL_LABEL[kind];
+      const reserved = callCeiling({
+        config,
+        callKind: label,
+        modelId: model,
+        prompt: '',
+        maxOutputTokens: judgeMaxOutputTokens(config, { modelId: model }),
+        costProfile,
+      });
+      if (!reserved.ceiling) continue;
+      const p90Usd = callCost(config, label, model, costProfile).p90;
+      const usd = reserved.usd - p90Usd;
+      if (usd > MONEY_EPSILON && (largest === null || usd > largest.usd))
+        largest = { usd, label, model, ceilingUsd: reserved.usd, p90Usd };
+    }
+  return largest;
+}
+
+/**
+ * The warning for a plan that passes its limits at the p90 but leaves less room than one call reserves above its p90,
+ * or null. `rooms` holds the room below each limit, `max` below max_usd and `total` below total_cap_usd (Infinity when
+ * the ledger cannot say). The smaller room is the one the ledger meets first, so the text names that limit, and only
+ * raising that one helps. For N calls at once the room must be N x the margin, so the raise needed is the margin less
+ * the room for the first call and one more margin for each further call.
+ */
+function describeReservationMargin(margin, rooms) {
+  const room = Math.min(rooms.max, rooms.total);
+  if (margin === null || room + MONEY_EPSILON >= margin.usd) return null;
+  const limit =
+    Math.abs(rooms.max - rooms.total) <= MONEY_EPSILON
+      ? 'max_usd and total_cap_usd'
+      : rooms.total < rooms.max
+        ? 'total_cap_usd'
+        : 'max_usd';
+  return `cost: the ledger reserves a ${margin.label} call at its ceiling, not its p90 (${margin.model}: at least ${formatMoney(margin.ceilingUsd, 3)} against a p90 of ${formatMoney(margin.p90Usd, 3)}); this plan leaves ${formatMoney(room, 3)} below ${limit}, so the ledger can stop the run near its end while the spend is still below it; raise ${limit} by at least ${formatMoney(margin.usd - room, 3)} to run one call at a time, and by ${formatMoney(margin.usd, 3)} more for each further call that runs at once`;
+}
+
 const sumCalls = (calls, kinds) =>
   kinds.reduce(
     (sums, kind) => ({
@@ -521,6 +612,16 @@ function buildPlan({ layout, config, skills, costProfile = defaultProfile() }) {
     ledgerHit,
   });
   const noHistoryWarning = describeNoHistory(context.noHistory);
+  const marginWarning =
+    refused.length === 0
+      ? describeReservationMargin(largestReservationMargin(context), {
+          max: config.max_usd - (runUsd + pendingP90Usd),
+          total: ledger
+            ? config.total_cap_usd -
+              (ledger.total_usd + ledger.reserved_usd + pendingP90Usd)
+            : Infinity,
+        })
+      : null;
   return {
     run_id: layout.runId,
     max_usd: config.max_usd,
@@ -548,6 +649,7 @@ function buildPlan({ layout, config, skills, costProfile = defaultProfile() }) {
       ),
       ...warnings,
       ...(noHistoryWarning ? [noHistoryWarning] : []),
+      ...(marginWarning ? [marginWarning] : []),
     ],
     refused,
     ok: refused.length === 0,

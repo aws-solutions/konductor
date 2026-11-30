@@ -11,14 +11,17 @@
  * The known settings are the key structure of this package's own bench/config.example.json, not of the `--root`
  * repository. The settings file must have every known setting: a missing one is refused by name, and so is a
  * setting the example does not have, so a typo cannot pass silently. In overrides, objects merge key by key and
- * arrays replace. `models.judges` is an open map: it may hold any seat name, and in overrides a seat set to null is
- * removed.
+ * arrays replace. `models.judges`, `judge_timeout_ms_by_seat`, `judge_max_output_tokens_by_seat` and
+ * `judge_concurrency_by_seat` are open maps: they may hold any key, and in overrides a key set to null is removed.
+ * `judge_max_output_tokens` is one number for every judge; `judge_max_output_tokens_by_seat` gives the seats that
+ * need another number.
  */
 'use strict';
 
 const path = require('path');
 const { readJsonFile, JsonFileError } = require('./read-file');
 const { SEAT_NAME } = require('./names');
+const { profileIds } = require('./runner');
 const { REPO_ROOT } = require('./layout');
 
 /** The committed example: every setting at its default. Its key structure is the list of known settings. */
@@ -37,7 +40,16 @@ const shellQuote = (text) => `'${String(text).replace(/'/g, `'\\''`)}'`;
 const missingConfigMessage = (file, example = EXAMPLE_CONFIG_FILE) =>
   `${file} not found: run cp ${shellQuote(example)} ${shellQuote(file)}, then edit it`;
 
-const OPEN_MAPS = new Set(['models.judges']);
+const OPEN_MAPS = new Set([
+  'models.judges',
+  'judge_timeout_ms_by_seat',
+  'judge_max_output_tokens_by_seat',
+  'judge_concurrency_by_seat',
+]);
+// The output limit of a judge call, in tokens: opencode.js writes it into the model entry and prices the reservation
+// with it. Below 256 a reply cannot hold a verdict; 128000 is the largest output limit a pinned model has.
+const MIN_OUTPUT_TOKENS = 256;
+const MAX_OUTPUT_TOKENS = 128000;
 // Top-level settings this version does not have, each with the message a settings file that sets one gets in place
 // of the generic "unknown setting".
 const REPLACED_SETTINGS = Object.freeze({
@@ -48,6 +60,10 @@ const REPLACED_SETTINGS = Object.freeze({
   agent_for: 'removed: the agent comes from the agent specs',
   needs_tools: 'removed: not in the MVP',
 });
+// More parallel subject runs than this would mostly meet provider throttling, and each holds a claude process.
+const MAX_SUBJECT_CONCURRENCY = 32;
+// The same ceiling for the judge calls of one seat: each call holds an opencode process.
+const MAX_JUDGE_CONCURRENCY = 32;
 const isPlainObject = (value) =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -168,6 +184,65 @@ function validateSettings(config, errors) {
   if (config.aws_profile !== null)
     checkNonEmptyString(config.aws_profile, 'aws_profile');
   checkNonEmptyString(config.aws_region, 'aws_region');
+  const checkTimeout = (value, settingPath) => {
+    if (!Number.isInteger(value) || value < 1000 || value > 3600000)
+      errors.push(
+        `${settingPath}: must be a whole number of milliseconds from 1000 to 3600000`,
+      );
+  };
+  checkTimeout(config.judge_timeout_ms, 'judge_timeout_ms');
+  for (const [seat, timeoutMs] of Object.entries(
+    config.judge_timeout_ms_by_seat,
+  )) {
+    // A seat that is not in models.judges is a typo or a leftover; it would be ignored without a word.
+    if (!Object.hasOwn(config.models.judges, seat))
+      errors.push(
+        `judge_timeout_ms_by_seat.${seat}: no such judge seat in models.judges (remove the entry)`,
+      );
+    checkTimeout(timeoutMs, `judge_timeout_ms_by_seat.${seat}`);
+  }
+  const checkOutputTokens = (value, settingPath) => {
+    if (
+      !Number.isInteger(value) ||
+      value < MIN_OUTPUT_TOKENS ||
+      value > MAX_OUTPUT_TOKENS
+    )
+      errors.push(
+        `${settingPath}: must be a whole number of tokens from ${MIN_OUTPUT_TOKENS} to ${MAX_OUTPUT_TOKENS}`,
+      );
+  };
+  checkOutputTokens(config.judge_max_output_tokens, 'judge_max_output_tokens');
+  for (const [seat, tokens] of Object.entries(
+    config.judge_max_output_tokens_by_seat,
+  )) {
+    // A seat that is not in models.judges is a typo or a leftover; it would be ignored without a word.
+    if (!Object.hasOwn(config.models.judges, seat))
+      errors.push(
+        `judge_max_output_tokens_by_seat.${seat}: no such judge seat in models.judges (remove the entry)`,
+      );
+    checkOutputTokens(tokens, `judge_max_output_tokens_by_seat.${seat}`);
+  }
+  const checkJudgeConcurrency = (value, settingPath) => {
+    if (!Number.isInteger(value) || value < 1 || value > MAX_JUDGE_CONCURRENCY)
+      errors.push(
+        `${settingPath}: must be a whole number from 1 to ${MAX_JUDGE_CONCURRENCY}`,
+      );
+  };
+  checkJudgeConcurrency(config.judge_concurrency, 'judge_concurrency');
+  if (!isPlainObject(config.judge_concurrency_by_seat))
+    errors.push(
+      'judge_concurrency_by_seat: must be an object of seat concurrencies',
+    );
+  else
+    for (const [seat, width] of Object.entries(
+      config.judge_concurrency_by_seat,
+    )) {
+      if (!Object.hasOwn(config.models.judges, seat))
+        errors.push(
+          `judge_concurrency_by_seat.${seat}: no such judge seat in models.judges (remove the entry)`,
+        );
+      checkJudgeConcurrency(width, `judge_concurrency_by_seat.${seat}`);
+    }
   for (const [callKind, price] of Object.entries(
     config.estimate_usd_per_call,
   )) {
@@ -176,6 +251,18 @@ function validateSettings(config, errors) {
         `estimate_usd_per_call.${callKind}: must be a number, 0 or more`,
       );
   }
+  if (!profileIds().includes(config.runner_profile))
+    errors.push(
+      `runner_profile: must be one of ${profileIds().join(', ')}, got ${JSON.stringify(config.runner_profile)}`,
+    );
+  if (
+    !Number.isInteger(config.subject_concurrency) ||
+    config.subject_concurrency < 1 ||
+    config.subject_concurrency > MAX_SUBJECT_CONCURRENCY
+  )
+    errors.push(
+      `subject_concurrency: must be a whole number from 1 to ${MAX_SUBJECT_CONCURRENCY}`,
+    );
 }
 
 const deepFreeze = (object) => {
@@ -250,6 +337,12 @@ function rubricWriterModel(config) {
 /** Judge seat names in config order. */
 const seatsOf = (config) => Object.keys(config.models.judges);
 
+/** Judge calls one seat may have running at once: judge_concurrency_by_seat[seat], else judge_concurrency. */
+function judgeConcurrency(config, seat) {
+  const bySeat = config.judge_concurrency_by_seat || {};
+  return Object.hasOwn(bySeat, seat) ? bySeat[seat] : config.judge_concurrency;
+}
+
 module.exports = {
   EXAMPLE_CONFIG_FILE,
   ConfigError,
@@ -257,4 +350,5 @@ module.exports = {
   loadConfig,
   rubricWriterModel,
   seatsOf,
+  judgeConcurrency,
 };

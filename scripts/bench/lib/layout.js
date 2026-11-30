@@ -10,11 +10,14 @@
  *   bench/baselines/<skill>/rules.json            frozen rules
  *   bench/baselines/<skill>/tasks-<batch>.json    frozen tasks, one file per batch
  *   bench/baselines/<skill>/tasks-<batch>.buckets.json
- *   bench/out/ledger.jsonl                        spend ledger, shared by every run (git-ignored)
+ *   bench/out/ledger.jsonl                        spend ledger, shared by every run (git-ignored); a stub run
+ *                                                 keeps its own in bench/out/<run-id>/ (stub-provider.js)
  *   bench/out/<run-id>/report.json, report.md     run output (git-ignored)
  *   bench/out/<run-id>/answers/<skill>/<batch>/<task>.<with|without>.json
+ *   bench/out/<run-id>/raw/<skill>/<batch>/<task>.<with|without>/raw.jsonl     subject event log
  *   bench/out/<run-id>/checklists/<skill>/<batch>/<task>.json              request-only checklist
  *   bench/out/<run-id>/judgments/<items|outcome>/<skill>/<batch>/<task>.<seat>.<with|without>.json
+ *   bench/out/<run-id>/jobs/<job>.<skills>.log, .pid               job logs and pid files (job-dir.js)
  *
  * The baseline, exclusions, ledger and report paths are fixed. The layout under
  * bench/out/<run-id>/ for answers, checklists and judgments is chosen here; code that writes those
@@ -50,6 +53,14 @@ const RESERVED_RUN_IDS = Object.freeze(['ledger.jsonl', 'ledger.jsonl.lock']);
 const ARMS = Object.freeze(['with', 'without']);
 /** `items` is reading B (the rules checklist), `outcome` is reading A (the request-only checklist). */
 const SCALES = Object.freeze(['items', 'outcome']);
+/**
+ * The control skills: benchmark-owned skills that no agent declares. A control skill is selected by name, like a
+ * skill, and the arms add it to the agent's `with` arm (arms.js). The list is fixed here, not read from disk, and
+ * the arm builder (arms.js isControlSkill) installs only a folder with one of these names, so a folder under any
+ * other name in scripts/bench/skills/ is never installed in place of the skill of the same name.
+ */
+const CONTROL_SKILLS = Object.freeze(['convention-control']);
+const isControlName = (skill) => CONTROL_SKILLS.includes(skill);
 
 // The name rule is shared with the file-format validators (names.js), so a task id or batch name
 // they accept is one this layout accepts.
@@ -122,6 +133,8 @@ function createLayout({ root = REPO_ROOT, runId = DEFAULT_RUN_ID } = {}) {
     runDir,
     reportJson: path.join(runDir, 'report.json'),
     reportMd: path.join(runDir, 'report.md'),
+    /** The private job folder: the logs and pid files of the jobs started for this run (job-dir.js). */
+    jobsDir: path.join(runDir, 'jobs'),
 
     skillDir: (skill) =>
       path.join(root, 'skills', requireSafeSegment('skill', skill)),
@@ -149,6 +162,12 @@ function createLayout({ root = REPO_ROOT, runId = DEFAULT_RUN_ID } = {}) {
       path.join(
         taskTree('checklists', skill, batch),
         `${requireSafeSegment('task id', taskId)}.json`,
+      ),
+    /** The folder of one subject run: its raw event log, and nothing else, so the secret sweep scans only that run. */
+    subjectRunDir: (skill, batch, taskId, arm) =>
+      path.join(
+        taskTree('raw', skill, batch),
+        `${requireSafeSegment('task id', taskId)}.${requireOneOf('arm', arm, ARMS)}`,
       ),
     judgmentFile: (scale, skill, batch, taskId, seat, arm) => {
       const dir = path.join(
@@ -187,6 +206,8 @@ module.exports = {
   DEFAULT_RUN_ID,
   ARMS,
   SCALES,
+  CONTROL_SKILLS,
+  isControlName,
   LayoutError,
   createLayout,
 };
