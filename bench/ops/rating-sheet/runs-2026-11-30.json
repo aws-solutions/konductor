@@ -30,5 +30,32 @@
       ],
       "why": "the rules are in docs/specs, which the bundle does not show (rating-sheet review 2026-11-30); dropping the criterion is a smaller change than adding the spec files"
     }
+  },
+  "roots": {
+    "blind": "/var/tmp/konductor-prompt-fix-v4/followup/blind/runs",
+    "v4": "/var/tmp/konductor-prompt-fix-v4/runs"
+  },
+  "additions": {
+    "about": "Added 2026-11-30 (owner, tasks chosen by Fable): one run per arm and task by the rule of the first 20 (most judge splits, ties in seeded order), skipping a run with an arm cue or over maxMinutes; every judged criterion is rated; the pair is placed in a seeded order after the first 20 items. probe-e2e-explicit-yes was not in the blind rejudge, so it comes from the v4 runs.",
+    "seed": 20261130,
+    "maxMinutes": 40,
+    "tasks": [
+      {
+        "task": "probe-e2e-explicit-yes",
+        "root": "v4",
+        "batch": "A",
+        "pending": "the pack (e1daa0ab7c06) declares no artifact type for this task (class sop, no taskArtifacts entry), so it has no judged criterion; owner decision: declare tests in taskArtifacts (a new pack revision) or drop it"
+      },
+      {
+        "task": "t4-threat-model-webhooks",
+        "root": "blind",
+        "batch": "A"
+      },
+      {
+        "task": "t12-parallel-backlog",
+        "root": "blind",
+        "batch": "B"
+      }
+    ]
   }
 }

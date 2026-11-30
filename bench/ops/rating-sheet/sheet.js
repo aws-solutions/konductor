@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// The person's rating sheet for the quality pack (reports/judge-disagreement-2026-11-30.md section 7): 20 blind runs, the
+// The person's rating sheet for the quality pack (reports/judge-disagreement-2026-11-30.md section 7): 20 blind runs plus the
+// added tasks of the run list (one run per arm and task, every judged criterion), the
 // criteria to rate with their anchors and quote rule, and an empty row per criterion (verdict, quote, reason, minutes).
 // The judges' verdicts and the arm are not in the sheet; key.json maps each item back. Criteria come from the shipped pack:
 // in a run whose artifact types the pack revision changed (t2, t6 after D-329) every judged criterion, elsewhere only those
@@ -22,6 +23,34 @@ const { loadRedactions } = require('../../judge/redact.js');
 
 // A rater may say the bundle does not show enough to rate; the agreement leaves that out of the count (score.js).
 const VERDICT_CHOICES = ['pass', 'partial', 'fail', 'cannot tell'];
+// Sheet-only cue: in study v4 only konductor runs called read_file. The judges' log keeps it (both arms may call it); the sheet has no log.
+const SHEET_CUE = /^[ \t]*- read_file:/m;
+
+const readSpec = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+
+/** Whether any of `criteria` grades against the answer key (its text names the key or its Pattern key, or it needs one). */
+const usesAnswerKey = (criteria) => criteria.some((c) => c.needsAnswerKey || /answer key|pattern key/i.test(JSON.stringify([c.question, c.levels, c.evidence])));
+
+/**
+ * One run of a task and arm, by the rule of the first 20 items: the most judge splits first, ties in the seeded order.
+ * `runs`: `[{ run, splits, minutes, cue }]`. A run with an arm cue or over `maxMinutes` is skipped with the reason; when every
+ * blind run is too long, the shortest is taken and `overLimit` says so. Throws when no run is blind.
+ */
+function pickRun(runs, { seed, maxMinutes }) {
+  const ranked = seededShuffle(runs, seed).sort((a, b) => b.splits - a.splits);
+  const skipped = [];
+  for (const r of ranked) {
+    if (r.cue.length) { skipped.push({ run: r.run, why: 'arm cue' }); continue; }
+    if (r.minutes > maxMinutes) { skipped.push({ run: r.run, why: 'too long' }); continue; }
+    return { pick: r, skipped, overLimit: false };
+  }
+  const blind = ranked.filter((r) => !r.cue.length).sort((a, b) => a.minutes - b.minutes);
+  if (!blind.length) throw new Error(`no blind run among ${runs.map((r) => r.run).join(', ')}`);
+  return { pick: blind[0], skipped, overLimit: true };
+}
+
+/** The two arms' items of one task in a seeded order, so the arm cannot be read from the position. */
+const pairOrder = (pair, seed, salt) => seededShuffle(pair, seed + [...String(salt)].reduce((n, ch) => n + ch.charCodeAt(0), 0));
 
 /**
  * The criteria a person rates in one run: every judged one when `all`, else the judged ones the judges split on, less
@@ -58,13 +87,13 @@ function sheetMarkdown({ pack, items }) {
     ['| item | characters | ratings | minutes |', '|---|---|---|---|', ...stats.map((s) => `| ${s.itemId} | ${s.chars} | ${s.ratings} | ${s.minutes} |`)].join('\n'),
   ].join('\n\n');
   const body = items.map((it) => {
-    const cue = armMarkers(it.bundle);
+    const cue = cuesOf(it.bundle);
     if (cue.length) throw new Error(`${it.itemId}: arm cue in the bundle (${cue[0]}); the sheet would not be blind`);
     const crits = it.criteria.map((id) => byId.get(id));
     return [
       `## ${it.itemId}`,
       `Task given to the agent:\n\n> ${it.taskPrompt.replace(/\n/g, '\n> ')}`,
-      ...(it.answerKey ? [`Answer key (for checking statements only):\n\n${fence(it.answerKey)}`] : []),
+      ...(it.answerKey && usesAnswerKey(crits) ? [`Answer key (for checking statements only):\n\n${fence(it.answerKey)}`] : []),
       `Criteria:\n\n${crits.map((c) => criterionMarkdown({ id: c.id, dimension: c.dimension, question: c.question, levels: c.levels, quote: c.evidence.quote })).join('\n') || '(none)'}`,
       `Your verdict for each: ${VERDICT_CHOICES.join(', ')}.`,
       ['| criterion | your verdict | quote | reason | minutes |', '|---|---|---|---|---|', ...crits.map((c) => `| ${c.id} |  |  |  |  |`)].join('\n'),
@@ -75,6 +104,9 @@ function sheetMarkdown({ pack, items }) {
   return `${[head, ...body].join('\n\n---\n\n')}\n`;
 }
 
+/** What in a sheet bundle names the arm: the judges' cue check plus the sheet-only read_file line. */
+const cuesOf = (bundle) => [...armMarkers(bundle), ...(SHEET_CUE.test(bundle) ? ['read_file work-log line'] : [])];
+
 /** Ids the stored judges did not all give the same verdict. */
 function disputedOf(quality) {
   const by = new Map();
@@ -82,29 +114,80 @@ function disputedOf(quality) {
   return new Set([...by].filter(([, s]) => s.size > 1).map(([id]) => id));
 }
 
+/**
+ * The sheet item of the run in `dir` (without its id), and its key entry. `all` rates every judged criterion; otherwise
+ * every one when the pack changed the run's artifact types, else the disputed ones. The answer key is kept only when a
+ * rated criterion grades against it.
+ */
+function draftItem(dir, pack, { extraDirs, all = false, skip = [] }) {
+  const { quality, plan: p } = openRun(dir, pack, { extraDirs });
+  const judged = p.app.criteria.filter((c) => c.status === 'judged').map((c) => c.criterion.id);
+  const before = quality.records[0]?.artifacts?.declared ?? [];
+  const every = all || before.join(',') !== p.app.declared.join(',');
+  const disputed = disputedOf(quality);
+  const criteria = sheetCriteria({ judged, disputed, all: every, skip });
+  const byId = new Map(pack.criteria.map((c) => [c.id, c]));
+  const answerKey = usesAnswerKey(criteria.map((id) => byId.get(id))) ? readAnswerKey(p.task.fixtureDir) : null;
+  const item = { taskPrompt: p.task.prompt, answerKey, bundle: dropWorkLog(p.input.promptText), changes: P.redactedChanges(p.app.stats, loadRedactions()), criteria };
+  return { item, splits: disputed.size, key: { armId: p.run.armId, taskId: p.run.taskId, replicate: p.run.replicate, allCriteria: every } };
+}
+
+/** The run directories `r1`, `r2` ... of one task and arm under `base`, relative to `root`. */
+const repsOf = (root, base) => (fs.existsSync(path.join(root, base)) ? fs.readdirSync(path.join(root, base)).filter((d) => /^r\d+$/.test(d) && fs.statSync(path.join(root, base, d)).isDirectory()).sort().map((d) => `${base}/${d}`) : []);
+
+/**
+ * The added tasks (`spec.additions`): per task one run of each arm by `pickRun`, the pair in a seeded order, every judged
+ * criterion rated. Returns `[{ item, key, note }]` in sheet order; `note` says what was skipped or over the time limit.
+ */
+function additionItems(spec, pack, extraDirs) {
+  const add = spec.additions;
+  const out = [];
+  for (const t of add?.tasks ?? []) {
+    if (t.pending) continue;
+    const root = spec.roots[t.root];
+    const pair = [];
+    for (const arm of ['vanilla', 'konductor-adaptive']) {
+      const cands = repsOf(root, `${t.batch}/${t.task}/${arm}`).map((rel) => {
+        const d = draftItem(path.join(root, rel), pack, { extraDirs, all: true });
+        const [st] = itemStats([{ itemId: 'x', ...d.item }]);
+        return { run: rel, splits: d.splits, minutes: st.minutes, cue: cuesOf(d.item.bundle), draft: d };
+      });
+      if (cands.length && cands.every((c) => !c.draft.item.criteria.length)) throw new Error(`${t.task}: the pack judges no criterion of this task (it declares no artifact type); mark it pending or declare it in the pack`);
+      const got = pickRun(cands, { seed: add.seed, maxMinutes: add.maxMinutes });
+      const note = [...got.skipped.map((s) => `a run skipped (${s.why})`), ...(got.overLimit ? [`every run is over ${add.maxMinutes} minutes; the shortest is used`] : [])];
+      pair.push({ item: got.pick.draft.item, key: { root, run: got.pick.run, ...got.pick.draft.key }, task: t.task, note });
+    }
+    out.push(...pairOrder(pair, add.seed, t.task));
+  }
+  return out;
+}
+
 function build({ root, runsFile, extraDirs }) {
   const pack = P.loadPack('quality');
-  const spec = JSON.parse(fs.readFileSync(runsFile, 'utf8'));
+  const spec = readSpec(runsFile);
   const order = seededShuffle(spec.runs, spec.seed);
   const items = [];
+  const notes = [];
   const key = { pack: pack.revision, root, items: {} };
   order.forEach((rel, i) => {
-    const { quality, plan: p } = openRun(path.join(root, rel), pack, { extraDirs });
-    const judged = p.app.criteria.filter((c) => c.status === 'judged').map((c) => c.criterion.id);
-    const before = quality.records[0]?.artifacts?.declared ?? [];
-    const all = before.join(',') !== p.app.declared.join(',');
+    const d = draftItem(path.join(root, rel), pack, { extraDirs, skip: spec.skip?.[rel]?.criteria ?? [] });
     const itemId = `item-${String(i + 1).padStart(2, '0')}`;
-    const skip = spec.skip?.[rel]?.criteria ?? [];
-    items.push({ itemId, taskPrompt: p.task.prompt, answerKey: readAnswerKey(p.task.fixtureDir), bundle: dropWorkLog(p.input.promptText), changes: P.redactedChanges(p.app.stats, loadRedactions()), criteria: sheetCriteria({ judged, disputed: disputedOf(quality), all, skip }) });
-    key.items[itemId] = { run: rel, armId: p.run.armId, taskId: p.run.taskId, replicate: p.run.replicate, allCriteria: all };
+    items.push({ itemId, ...d.item });
+    key.items[itemId] = { run: rel, ...d.key };
   });
-  return { pack, items, key };
+  for (const a of additionItems(spec, pack, extraDirs)) {
+    const itemId = `item-${String(items.length + 1).padStart(2, '0')}`;
+    items.push({ itemId, ...a.item });
+    key.items[itemId] = a.key;
+    notes.push({ itemId, task: a.task, note: a.note });
+  }
+  return { pack, items, key, notes };
 }
 
 function main(argv) {
   const [root, runsFile, outDir, mdPath] = argv;
   const i = argv.indexOf('--extra');
-  const { pack, items, key } = build({ root, runsFile, extraDirs: i < 0 ? [] : [argv[i + 1]] });
+  const { pack, items, key, notes } = build({ root, runsFile, extraDirs: i < 0 ? [] : [argv[i + 1]] });
   fs.mkdirSync(outDir, { recursive: true });
   const labels = items.map((it) => ({ itemId: it.itemId, labels: Object.fromEntries(it.criteria.map((id) => [id, { verdict: null, quote: '', reason: '', minutes: null }])) }));
   fs.writeFileSync(path.join(outDir, 'sheet.json'), `${JSON.stringify({ schemaVersion: 1, pack: pack.revision, verdictChoices: VERDICT_CHOICES, items: labels }, null, 2)}\n`);
@@ -112,6 +195,7 @@ function main(argv) {
   const keyFile = k < 0 ? path.join(outDir, 'key.json') : argv[k + 1];
   fs.writeFileSync(keyFile, `${JSON.stringify(key, null, 2)}\n`);
   fs.writeFileSync(mdPath, sheetMarkdown({ pack, items }));
+  for (const n of notes) console.log(`${n.itemId} (${n.task}): ${n.note.join('; ') || 'first-ranked run'}`);
   console.log(`rating sheet: ${items.length} items, ${items.reduce((n, it) => n + it.criteria.length, 0)} ratings, pack ${pack.revision}; ${mdPath}, ${outDir}/sheet.json, key ${keyFile}`);
   return 0;
 }
@@ -120,4 +204,4 @@ if (require.main === module) {
   try { process.exit(main(process.argv.slice(2))); } catch (e) { console.error(`rating sheet: ${e.message}`); process.exit(1); }
 }
 
-module.exports = { VERDICT_CHOICES, sheetCriteria, dropWorkLog, itemStats, sheetMarkdown, disputedOf, build };
+module.exports = { VERDICT_CHOICES, readSpec, usesAnswerKey, pickRun, pairOrder, sheetCriteria, dropWorkLog, itemStats, sheetMarkdown, disputedOf, build };

@@ -41,7 +41,7 @@ function main([dir, keyFile]) {
   const key = JSON.parse(fs.readFileSync(keyFile ?? path.join(dir, 'key.json'), 'utf8'));
   const records = {};
   for (const [itemId, k] of Object.entries(key.items)) {
-    const q = JSON.parse(fs.readFileSync(path.join(key.root, k.run, 'judgments-quality.json'), 'utf8'));
+    const q = JSON.parse(fs.readFileSync(path.join(k.root ?? key.root, k.run, 'judgments-quality.json'), 'utf8'));
     records[itemId] = q.records.filter((r) => r.packRevision === sheet.pack && !r.judgeError);
   }
   const s = scoreSheet({ sheet, records });
