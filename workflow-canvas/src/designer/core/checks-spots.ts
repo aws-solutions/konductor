@@ -56,6 +56,21 @@ export const CHECK_COMMENTS_REASON =
 export const checkIdError = (id: string): string | undefined =>
   NAME.test(id) ? undefined : CHECK_ID_ERROR;
 
+/**
+ * Why the arguments of a run check cannot be written as they are. A blank
+ * line in the form is an empty argv element that the check would really run
+ * with, so the writer refuses it as it refuses an empty list, and the form
+ * reads its row error from here: one rule, so the two cannot drift. An
+ * argument that is meant to be empty goes in through the YAML tab, which
+ * writes the whole file and does not use this writer.
+ */
+export function checkRunError(run: readonly string[]): string | undefined {
+  if (run.length === 0) return CHECK_RUN_ERROR;
+  return run.some((argument) => argument.trim() === '')
+    ? CHECK_RUN_BLANK_ERROR
+    : undefined;
+}
+
 const LAYOUT =
   'The checks use a layout the editor cannot keep byte for byte. Change them in the YAML tab.';
 const METADATA =
@@ -374,9 +389,11 @@ export function withAcceptanceChecks(
   if (new Set(checks.map(({ id }) => id)).size !== checks.length) {
     return { ok: false, reason: CHECK_DUPLICATE_ERROR };
   }
-  if (checks.some((check) => check.kind === 'run' && check.run.length === 0)) {
-    return { ok: false, reason: CHECK_RUN_ERROR };
-  }
+  const runFailure = checks
+    .filter((check) => check.kind === 'run')
+    .map(({ run }) => checkRunError(run))
+    .find((reason) => reason !== undefined);
+  if (runFailure !== undefined) return { ok: false, reason: runFailure };
   const spot = acceptanceSpot(text);
   if (typeof spot === 'string' || spot.reason) {
     return {

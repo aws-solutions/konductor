@@ -7,11 +7,7 @@ import SpaceBetween from '@cloudscape-design/components/space-between';
 import Textarea from '@cloudscape-design/components/textarea';
 import { useLayoutEffect, useRef } from 'react';
 import type { DraftCheck } from '../designer/core/draft';
-import {
-  CHECK_RUN_BLANK_ERROR,
-  CHECK_RUN_ERROR,
-  checkIdError,
-} from '../designer/core/checks-spots';
+import { checkIdError, checkRunError } from '../designer/core/checks-spots';
 import { pathValueError } from './OutputsPanel';
 
 /** Field errors for one acceptance-check row. */
@@ -21,15 +17,10 @@ export interface CheckRowErrors {
   readonly run?: string;
 }
 
-// A blank line in the box is an empty argument, which the check would really
-// run with: pressing Enter after the last argument would otherwise save
-// `run: [npm, test, ""]`. An argument that is meant to be empty goes in
-// through the YAML tab.
+// The writer's own rule, so the field says exactly what a save would refuse.
 function runError(run: readonly string[]): { readonly run?: string } {
-  if (run.length === 0) return { run: CHECK_RUN_ERROR };
-  return run.some((argument) => argument.trim() === '')
-    ? { run: CHECK_RUN_BLANK_ERROR }
-    : {};
+  const reason = checkRunError(run);
+  return reason === undefined ? {} : { run: reason };
 }
 
 /** Field errors for every check row, keyed by stable row key. */
