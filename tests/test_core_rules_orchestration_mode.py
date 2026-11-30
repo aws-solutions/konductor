@@ -48,7 +48,7 @@ def test_section_gives_the_default_statement():
 
 
 def test_section_body_is_small():
-    # 914 bytes measured after the sentence on how `auto` chooses solo or team.
+    # 929 bytes measured after the per-request Plan line sentence.
     assert len(_section_body().encode()) <= 940
 
 
