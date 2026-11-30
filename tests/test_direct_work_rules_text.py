@@ -195,7 +195,7 @@ def test_parallel_parts_reach_the_user_branch_only_by_agreement_or_uncommitted()
     assert "integrated tree" in direct
     assert "may commit its part on its own worktree branch" in direct
     assert "propose the split to the user first when the user is waiting" in direct
-    assert "merge the parts in uncommitted (always, when nobody can answer) " + UNCOMMITTED_MERGE.removeprefix("uncommitted ") in direct
+    assert "merge the parts in " + UNCOMMITTED_MERGE + ". When nobody can answer, always merge them this way." in direct
     assert "part of the parallel work the user agreed to" not in direct
     assert "Commit only when the user asks" in direct
     protocol = (ROOT / "skills" / "delegation-protocol" / "SKILL.md").read_text(encoding="utf-8")
