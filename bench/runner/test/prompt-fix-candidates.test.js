@@ -178,9 +178,9 @@ test('the v5q candidate (v4, then Q1, Q2, Q3, C5, L2, L3, L4 and L6) applies onc
   assert.ok(prompt.includes('never simulate it silently: when a person can answer and the change is hard to undo, ask one question; otherwise make the real change and say in one line what you changed and why. A request only for a plan, a proposal or a review does not change the tree.'), 'Q1 ask path and plan-only guard');
   assert.ok(prompt.indexOf('- Before your final reply: does the working tree') < prompt.indexOf('- Did every spawn this turn'), 'Q1 bullet sits before the spawn bullet');
   assert.ok(prompt.includes('A SUGGESTION that says a requirement of the request is unmet is IMPORTANT.'), 'Q2');
-  assert.ok(prompt.includes('- If a task is ambiguous and a wrong guess would be costly or hard to undo, and a person can answer, ask what the files cannot settle: one decision per question, one question per line. If the answers leave a decision open, ask once more before you write. When you do not ask, pick the most likely reading, say it in one line, and go on. If nobody can answer, do not stop to ask.'), 'Q3');
+  assert.ok(prompt.includes('- If a task is ambiguous and a wrong guess would be costly or hard to undo, and a person can answer, ask what the files cannot settle: one decision per question, one question per line. If the answers leave a decision open, ask once more before you write. When you do not ask, pick the most likely reading, say it in one line, and go on. If nobody can answer, do not stop to ask: do the parts that do not depend on the answer, leave the costly or irreversible part undone, and end with the question.'), 'Q3 (Fable\'s text, then S415.7\'s last sentence)');
   assert.ok(!prompt.includes('ask once more before you write. Otherwise'), 'Q3: no dangling Otherwise');
-  assert.ok(prompt.includes('after at most one read-only command that lists the files and opens the ones the request names, and before any write or spawn, with the one exception below for the `Skills:` line: the mode line'), 'C5');
+  assert.ok(prompt.includes('after at most one read-only command that lists the files and opens the ones the request names, and before any write or spawn, with the exceptions below for the `Skills:` line and for `coordinator` mode: the mode line'), 'C5');
   assert.ok(prompt.includes('Do not write `unknown` for the number of parts when the request names them.'), 'C5 unknown');
   assert.ok(dw.includes('Decide how to work before your first write or spawn. You may look first with one read-only command') && !dw.includes('from the request alone'), 'C5b: no contradiction');
   assert.ok(!prompt.includes('before any tool call, with no exception'), 'the v4 sentence is gone');
@@ -188,7 +188,7 @@ test('the v5q candidate (v4, then Q1, Q2, Q3, C5, L2, L3, L4 and L6) applies onc
   assert.ok(dw.includes('write one test per rule first, see it fail, then write the code, unless the request rules out new tests or new files; then say so in one line.') && dw.includes('see it fail, then write the code, unless the request rules out new tests or new files for that part.'), 'L3 with its guard');
   assert.ok(prompt.includes('quote the line that supports it, from a source file or from the user\'s own words in this conversation, or mark the sentence as an assumption. A changed sentence with neither is a new finding; correct it before the re-review.'), 'L4');
   assert.ok(prompt.includes('- After the header lines and before your first write, list the decisions the files leave open. Each one is a question you ask (only when a person can answer), an assumption you name in one line, or out of scope.'), 'L6');
-  assert.ok(prompt.indexOf('is not a plan.') < prompt.indexOf('- After the header lines and before your first write'), 'L6 sits after the header bullet');
+  assert.ok(prompt.indexOf('A later request in the same session starts with its own `Plan:` line.') < prompt.indexOf('- After the header lines and before your first write'), 'L6 sits after the header bullet');
   assert.ok(prompt.includes('- Does my first message open with the mode, `Plan:` and `Skills:` lines (the `Skills:` line skipped only as Communication Style allows)? If not, write them now, before the next tool call.'), 'S421.4 holds the Self-Check Plan bullet');
   // No cost fix and no removed review: the gate line, the review table, the 50-line exemption and the re-review stay as in v4.
   const p4 = JSON.parse(v4.get(SPEC)).config.systemPrompt;
@@ -197,18 +197,21 @@ test('the v5q candidate (v4, then Q1, Q2, Q3, C5, L2, L3, L4 and L6) applies onc
   assert.ok(dw.includes('Two or more independent parts that each have about 40 lines or 2 files or more are a team'), 'C4 not applied');
   // The Sage edits: every one that is not in doubt is in the arm, every one in doubt waits for Fable.
   const afterPrompt = (e) => (e.file.endsWith('#systemPrompt') ? prompt : v5.get(e.file));
-  for (const e of SAGE_EDITS) {
-    assert.equal(Boolean(e.doubt), false, `${e.fix}: Fable ruled on every doubt, so no edit is held back`);
+  const arm = SAGE_EDITS.filter((e) => !e.doubt);
+  for (const [i, e] of SAGE_EDITS.entries()) {
+    assert.equal(Boolean(e.doubt), ['S421.6', 'S421.7'].includes(e.fix), `${e.fix}: only the two doubts Fable has not ruled on (S421.6, S421.7) are held back`);
     const has = (afterPrompt(e) ?? '').includes(e.after.trim()); // a file only a doubted edit touches is not written at all
-    // An edit that a later edit rewrote (S421.1 by C5) is checked by its own text elsewhere; the rest must be present or, in doubt, absent.
-    if (e.fix === 'S421.1' || e.fix === 'S414.2' || e.fix === 'S414.4') continue;
+    // A later edit may rewrite part of this edit's text (a v5q edit, or a later Sage edit whose "before" is inside this "after"); then the text is checked there.
+    const rewritten = arm.slice(arm.indexOf(e) + 1).some((x) => x.file === e.file && e.after.includes(x.before.trim())) || V5Q_EDITS.some((x) => x.file === e.file && e.after.includes(x.before.trim()));
+    if (!has && !e.doubt && rewritten) continue;
     assert.equal(has, !e.doubt, `${e.fix} ${e.doubt ? 'is in doubt and must not be in the arm' : 'must be in the arm'}`);
+    assert.ok(i >= 0);
   }
   assert.ok(dw.includes('Anything else is solo. A team of parts means one `k-developer` spawned per part, each with its own brief. Each brief tells the writer'), 'S414.2 then L3 team');
   assert.ok(dw.includes('Under a team plan you write nothing but the integration: you brief, merge the parts, resolve conflicts and rerun the checks. Integrating means the working tree ends with every part in it.'), 'S414.4 then Q1');
-  assert.ok(prompt.includes('before any write or spawn, with the one exception below for the `Skills:` line: the mode line'), 'S421.1 then C5');
+  assert.ok(prompt.includes('before any write or spawn, with the exceptions below for the `Skills:` line and for `coordinator` mode: the mode line'), 'S421.1 then C5');
   assert.ok(dw.includes('when the user asks for one, when the SOP names one, or when a later phase of this task will build it'), 'C1 not applied');
-  assert.equal(v5.get('context/k-core-rules.md'), v4.get('context/k-core-rules.md'), 'core rules unchanged');
+  assert.equal(v5.get('context/k-core-rules.md'), v4.get('context/k-core-rules.md').replace('and your first reply says which in the Plan line (Communication Style).', 'and the first reply to each request says which in the Plan line (Communication Style).'), 'core rules change only by S421.8');
   assert.equal(v5.get('context/k-specialist-rules.md'), v4.get('context/k-specialist-rules.md').replace('It never stands in for a rule 9 confirmation', 'It never stands in for a core rule 9 confirmation'), 'specialist rules change only by S418.1');
 });
 
@@ -224,7 +227,7 @@ test('build-candidates --with v5q writes the v5q arm files', { skip: !hasBase &&
 
 // The PR stack top (konductor branch crew/mate/kv5-08-header-lines): v4 plus the Sage edits, doubts included, rebuilds every konductor file the
 // edits touch byte for byte. The arm is that plus the v5q edits, minus the edits in doubt; this test is how the equality was checked.
-const STACK_TOP = 'd70764bc5ff44604bf3f649bdfb39e9d0b9ea6a5';
+const STACK_TOP = 'a4d1d3e4f6681dba47789fa6d720b2bb50730c4e';
 const hasTop = spawnSync('git', ['-C', repo, 'cat-file', '-e', `${STACK_TOP}^{commit}`]).status === 0;
 test('v4 plus every Sage edit equals the PR stack top for each file the edits touch', { skip: (!hasBase || !hasTop) && 'no c042c7ba or PR stack top in this clone' }, () => {
   const read = (rel) => spawnSync('git', ['-C', repo, 'show', `${BASE}:${rel}`], { encoding: 'utf8', maxBuffer: 1 << 26 }).stdout;
@@ -261,7 +264,7 @@ test('build-candidates --with v5q writes the Sage files and puts them in the var
   assert.match(logs.join('\n'), /skill:constraints=.*skill:code-review=.*sop:k-light-ui-testing=/);
 });
 
-test('Fable\'s verdicts on the four doubts: S414.3, S416.3 and S420.7 are in the arm, S415.1 is dropped and the v4 wording stays', { skip: !hasBase && 'no c042c7ba in this clone' }, () => {
+test('Fable\'s verdicts on the doubts: S414.3, S416.3 and S420.7 are in the arm, S415.1 is dropped and the v4 wording stays; S421.6 and S421.7 wait', { skip: !hasBase && 'no c042c7ba in this clone' }, () => {
   const fs = require('node:fs');
   const { main } = require('../../ops/prompt-fixes/build-candidates.js');
   const d = mkScratch('pfcv-');
@@ -273,11 +276,13 @@ test('Fable\'s verdicts on the four doubts: S414.3, S416.3 and S420.7 are in the
   for (const fix of ['S414.3', 'S416.3', 'S420.7']) {
     const e = SAGE_EDITS.find((x) => x.fix === fix);
     const text = e.file.endsWith('#systemPrompt') ? prompt : read(e.file);
-    assert.ok(text.includes(e.after.trim()), `${fix} is in the arm`);
+    const probe = fix === 'S416.3' ? 'Use the first row that matches. The triggers of the "another document" row' : e.after.trim();
+    assert.ok(text.includes(probe), `${fix} is in the arm`);
   }
   assert.ok(!SAGE_EDITS.some((e) => e.fix === 'S415.1'), 'S415.1 is not listed');
   assert.ok(read('context/k-direct-work.md').includes('gives the parameters, or nobody can answer, do not stop at the name:'), 'the v4 wording "gives the parameters" stays');
   assert.ok(SAGE_EDITS.some((e) => e.fix === 'S415.2'), 'S415.2 to S415.5 stay');
+  for (const fix of ['S421.6', 'S421.7']) assert.ok(SAGE_EDITS.find((e) => e.fix === fix).doubt, `${fix} is not ruled yet`);
   const err = console.error;
   console.error = () => {};
   try { assert.equal(main(['--repo', repo, '--out', mkScratch('pfcv-x-'), '--with', 'v5q-ruled']), 64, 'the ruled set is gone'); } finally { console.error = err; }
@@ -293,4 +298,18 @@ test('build-candidates refuses a written installed file the variant ops would le
     console.log = () => {};
     try { assert.equal(main(['--repo', repo, '--out', mkScratch('pfcu-'), '--with', set]), 0, `${set} writes only mapped files`); } finally { console.log = quiet; }
   }
+});
+
+test('applyEdits: an edit on the raw agent spec (welcomeMessage outside the prompt) and a prompt edit on the same spec both land', () => {
+  const spec = `${JSON.stringify({ name: 'konductor', config: { systemPrompt: 'plan one' }, clientConfig: { kiroCli: { welcomeMessage: 'track progress across a TODO list, verify results' } } }, null, 2)}\n`;
+  const read = fakeRead({ [SPEC]: spec });
+  const out = applyEdits(read, [
+    { fix: 'a', file: `${SPEC}#systemPrompt`, before: 'plan one', after: 'plan two' },
+    { fix: 'b', file: SPEC, before: 'track progress across a TODO list, verify', after: 'verify' },
+    { fix: 'c', file: `${SPEC}#systemPrompt`, before: 'plan two', after: 'plan three' },
+  ]);
+  const j = JSON.parse(out.get(SPEC));
+  assert.equal(j.config.systemPrompt, 'plan three');
+  assert.equal(j.clientConfig.kiroCli.welcomeMessage, 'verify results');
+  assert.throws(() => applyEdits(read, [{ fix: 'd', file: SPEC, before: 'not there', after: 'x' }]), /fix d.*found 0 times/);
 });

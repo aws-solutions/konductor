@@ -33,6 +33,7 @@ const SETS = {
 const USAGE = 'usage: build-candidates.js --repo R --out DIR [--json] [--with p1p2|v3|v4|v5q]';
 
 const PROMPT_KEY = '#systemPrompt';
+const SPEC_FILE = /\.agent-spec\.json$/;
 
 function onlyOnce(text, needle, fix, label) {
   const first = text.indexOf(needle);
@@ -43,12 +44,15 @@ function onlyOnce(text, needle, fix, label) {
 
 /**
  * Applies `edits` in order. `read(rel)` returns a base file's text. Returns a Map of repo path to new text, for every
- * file an edit touched or created. A `<spec>#systemPrompt` file edits that agent spec's config.systemPrompt string.
+ * file an edit touched or created. A `<spec>#systemPrompt` file edits that agent spec's config.systemPrompt string; a plain
+ * `<spec>.agent-spec.json` file edits the spec's JSON text (2-space layout, as it is written back), for text outside the prompt.
  */
 function applyEdits(read, edits) {
   const texts = new Map();
   const specs = new Map();
+  const spec = (rel) => { if (!specs.has(rel)) specs.set(rel, JSON.parse(read(rel))); return specs.get(rel); };
   const get = (file) => {
+    if (SPEC_FILE.test(file)) return `${JSON.stringify(spec(file), null, 2)}\n`;
     if (file.endsWith(PROMPT_KEY)) {
       const rel = file.slice(0, -PROMPT_KEY.length);
       if (!specs.has(rel)) specs.set(rel, JSON.parse(read(rel)));
@@ -58,7 +62,8 @@ function applyEdits(read, edits) {
     return texts.get(file);
   };
   const set = (file, text) => {
-    if (file.endsWith(PROMPT_KEY)) specs.get(file.slice(0, -PROMPT_KEY.length)).config.systemPrompt = text;
+    if (SPEC_FILE.test(file)) specs.set(file, JSON.parse(text));
+    else if (file.endsWith(PROMPT_KEY)) specs.get(file.slice(0, -PROMPT_KEY.length)).config.systemPrompt = text;
     else texts.set(file, text);
   };
   for (const e of edits) {

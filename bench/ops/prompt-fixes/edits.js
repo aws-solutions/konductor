@@ -289,6 +289,18 @@ const SAGE_EDITS = [
     after: 'or merge the parts in uncommitted (for example `git merge --squash --no-commit` from each worktree branch), leaving HEAD unchanged so the user decides what to commit. When nobody can answer, always merge them this way.',
   },
   {
+    fix: 'S414.6',
+    file: DW,
+    before: 'With no git, give each its own directory or file list, and check afterwards that no file was touched twice.',
+    after: 'With no git, or with uncommitted changes in a git repo, give each its own directory or file list in this tree, and check afterwards that no file was touched twice.',
+  },
+  {
+    fix: 'S414.7',
+    file: DW,
+    before: 'propose the split to the user first when the user is waiting, or merge the parts in uncommitted',
+    after: 'propose the split to the user first when the user is waiting, so commits from the parallel work land on their branch only with their agreement, or merge the parts in uncommitted',
+  },
+  {
     fix: 'S415.2',
     file: DW,
     before: 'Put the values on the command as named arguments and restate them;',
@@ -313,6 +325,18 @@ const SAGE_EDITS = [
     after: 'Stop and ask only when every alternative would change what the user asked for or cost something they did not approve, and a person can answer. When nobody can answer and no alternative fits, do the parts you can and end with what is missing.',
   },
   {
+    fix: 'S415.6',
+    file: DW,
+    before: 'Stop only when a person can answer.',
+    after: 'Stop only when a person can answer. Nobody can answer only when the session is non-interactive (CI, a script, `--no-interactive`) or the request says no one will reply; never infer it from tone or urgency.',
+  },
+  {
+    fix: 'S415.7',
+    file: PROMPT,
+    before: 'If nobody can answer, do not stop to ask.',
+    after: 'If nobody can answer, do not stop to ask: do the parts that do not depend on the answer, leave the costly or irreversible part undone, and end with the question.',
+  },
+  {
     fix: 'S416.1',
     file: PROMPT,
     before: 'any CRITICAL or IMPORTANT finding you would reject goes to the user first, quoted, with your reason, and blocks done until they answer.',
@@ -329,6 +353,18 @@ const SAGE_EDITS = [
     file: DW,
     before: '| a data model, schema or deployment configuration that does none of the "always" things | not by itself | as above |\n\n',
     after: '| a data model, schema or deployment configuration that does none of the "always" things | not by itself | as above |\n\nUse the first row that matches. The triggers of the "another document" row (the user asks, the SOP names one, a later phase builds it) also apply to the "not by itself" row.\n\n',
+  },
+  {
+    fix: 'S416.4',
+    file: DW,
+    before: '| not by itself | as above |',
+    after: '| not by itself | `design-evaluation` for a data model or schema; none for a deployment configuration |',
+  },
+  {
+    fix: 'S418.4',
+    file: 'agents/konductor.agent-spec.json',
+    before: 'through the software development lifecycle, track progress across a TODO list, verify results with evidence,',
+    after: 'through the software development lifecycle, verify results with evidence,',
   },
   {
     fix: 'S418.1',
@@ -361,6 +397,12 @@ const SAGE_EDITS = [
     after: 'with the whole request at 1 file, at most 50 lines, no branch, no merge, no auth, secrets, data or infrastructure? If not, spawn the reviewer now.',
   },
   {
+    fix: 'S419.3',
+    file: PROMPT,
+    before: 'no auth, secrets, data or infrastructure? If not, spawn the reviewer now.',
+    after: 'no auth, secrets, data or infrastructure, nobody else wrote it, checks passed, not a team plan? If not, spawn the reviewer now.',
+  },
+  {
     fix: 'S420.1',
     file: PROMPT,
     before: 'no partial completion, except the stop Review ceilings requires.',
@@ -385,6 +427,12 @@ const SAGE_EDITS = [
     after: 'a finding it leaves open is listed under `UNRESOLVED:`, never dropped.',
   },
   {
+    fix: 'S420.8',
+    file: DW,
+    before: 'move on when it passes, stop and report as item 6 says,',
+    after: 'move on when it passes; otherwise leave it under `UNRESOLVED:` as item 6 says,',
+  },
+  {
     fix: 'S420.5',
     file: 'skills/constraints/SKILL.md',
     before: 'carried over or new, or caused by the fix, blocks done until the user decides.',
@@ -403,10 +451,22 @@ const SAGE_EDITS = [
     after: 'remains, do not fix it again: leave it as it is and report it under `UNRESOLVED:` with root cause analysis, and ask the user when a person can answer. This is the same bound an orchestrator applies under Review ceilings;',
   },
   {
+    fix: 'S420.9',
+    file: 'skills/delegation-protocol/SKILL.md',
+    before: 'Item 6 says what blocks done, what is listed as pre-existing,',
+    after: 'Item 6 says what keeps the task from closing as a clean pass (listed under `UNRESOLVED:`), what is listed as pre-existing,',
+  },
+  {
+    fix: 'S420.10',
+    file: 'agent-sops/k-delegate.sop.md',
+    before: 'item 6 says what blocks done and what is listed as pre-existing,',
+    after: 'item 6 says what keeps the task from closing as a clean pass (listed under `UNRESOLVED:`) and what is listed as pre-existing,',
+  },
+  {
     fix: 'S421.1',
     file: PROMPT,
     before: 'before any tool call, with no exception: the mode line',
-    after: 'before any tool call, with the one exception below for the `Skills:` line: the mode line',
+    after: 'before any tool call, with the exceptions below for the `Skills:` line and for `coordinator` mode: the mode line',
   },
   {
     fix: 'S421.2',
@@ -425,6 +485,32 @@ const SAGE_EDITS = [
     file: PROMPT,
     before: '- Does a message hold `Plan: solo` or `Plan: team`? If not, write it now, before the next tool call.',
     after: '- Does my first message open with the mode, `Plan:` and `Skills:` lines (the `Skills:` line skipped only as Communication Style allows)? If not, write them now, before the next tool call.',
+  },
+  {
+    fix: 'S421.5',
+    file: PROMPT,
+    before: 'A `Plan:` line without the word `solo` or `team` is not a plan.',
+    after: 'A `Plan:` line without the word `solo` or `team` is not a plan. In `coordinator` mode the hook\'s Step 1 comes first: read the rules file it names, then write the mode line, the heading line it asks for, and `Plan: team (<agents>)`. A later request in the same session starts with its own `Plan:` line.',
+  },
+  {
+    fix: 'S421.6',
+    file: PROMPT,
+    doubt: 'keep',
+    before: 'at most 3, before you start the work.',
+    after: 'at most 3, before you start the work. The cap covers the header line; when a Direct Work rule later loads another skill, write `Skills added: <name>`.',
+  },
+  {
+    fix: 'S421.7',
+    file: DW,
+    doubt: 'keep',
+    before: 'Decide how to work before your first tool call.',
+    after: 'Decide how to work for each request before its first tool call.',
+  },
+  {
+    fix: 'S421.8',
+    file: CORE,
+    before: 'and your first reply says which in the Plan line (Communication Style).',
+    after: 'and the first reply to each request says which in the Plan line (Communication Style).',
   },
 ];
 
@@ -468,8 +554,8 @@ const V5Q_EDITS = [
   {
     fix: 'L6',
     file: PROMPT,
-    before: 'A `Plan:` line without the word `solo` or `team` is not a plan.\n',
-    after: 'A `Plan:` line without the word `solo` or `team` is not a plan.\n- After the header lines and before your first write, list the decisions the files leave open. Each one is a question you ask (only when a person can answer), an assumption you name in one line, or out of scope.\n',
+    before: 'A later request in the same session starts with its own `Plan:` line.\n',
+    after: 'A later request in the same session starts with its own `Plan:` line.\n- After the header lines and before your first write, list the decisions the files leave open. Each one is a question you ask (only when a person can answer), an assumption you name in one line, or out of scope.\n',
   },
   {
     fix: 'Q1',
@@ -496,16 +582,17 @@ const V5Q_EDITS = [
     after: 'List SUGGESTIONs for the user; never put them in a fix brief. A SUGGESTION that says a requirement of the request is unmet is IMPORTANT.',
   },
   {
+    // Fable's replacement bullet ends with "If nobody can answer, do not stop to ask."; Sage edit S415.7 rewrites that sentence, so this edit stops before it.
     fix: 'Q3',
     file: PROMPT,
-    before: 'If a task is ambiguous and a wrong guess would be costly or hard to undo, ask ONE clarifying question. Otherwise pick the most likely reading, say it in one line, and go on. If nobody can answer, do not stop to ask.',
-    after: 'If a task is ambiguous and a wrong guess would be costly or hard to undo, and a person can answer, ask what the files cannot settle: one decision per question, one question per line. If the answers leave a decision open, ask once more before you write. When you do not ask, pick the most likely reading, say it in one line, and go on. If nobody can answer, do not stop to ask.',
+    before: 'If a task is ambiguous and a wrong guess would be costly or hard to undo, ask ONE clarifying question. Otherwise pick the most likely reading, say it in one line, and go on.',
+    after: 'If a task is ambiguous and a wrong guess would be costly or hard to undo, and a person can answer, ask what the files cannot settle: one decision per question, one question per line. If the answers leave a decision open, ask once more before you write. When you do not ask, pick the most likely reading, say it in one line, and go on.',
   },
   {
     fix: 'C5',
     file: PROMPT,
-    before: 'before any tool call, with the one exception below for the `Skills:` line: the mode line',
-    after: 'after at most one read-only command that lists the files and opens the ones the request names, and before any write or spawn, with the one exception below for the `Skills:` line: the mode line',
+    before: 'before any tool call, with the exceptions below for the `Skills:` line and for `coordinator` mode: the mode line',
+    after: 'after at most one read-only command that lists the files and opens the ones the request names, and before any write or spawn, with the exceptions below for the `Skills:` line and for `coordinator` mode: the mode line',
   },
   {
     fix: 'C5',
@@ -525,7 +612,7 @@ const V5Q_EDITS = [
 const ARM_FILES = {
   replace: { 'context:k-direct-work': DW, 'context:k-core-rules': CORE, 'agent:konductor': 'agents/konductor.agent-spec.json' },
   // Replaced only when an edit set touches them (build-candidates.js drops the ids whose file no edit wrote): the Sage edits.
-  replaceMore: { 'context:k-orchestrator-shared': 'context/k-orchestrator-shared.md', 'context:k-orchestrator-routing-rules': 'context/k-orchestrator-routing-rules.md', 'skill:constraints': 'skills/constraints/SKILL.md', 'skill:code-review': 'skills/code-review/SKILL.md', 'sop:k-light-ui-testing': 'agent-sops/k-light-ui-testing.sop.md' },
+  replaceMore: { 'context:k-orchestrator-shared': 'context/k-orchestrator-shared.md', 'context:k-orchestrator-routing-rules': 'context/k-orchestrator-routing-rules.md', 'skill:constraints': 'skills/constraints/SKILL.md', 'skill:code-review': 'skills/code-review/SKILL.md', 'skill:delegation-protocol': 'skills/delegation-protocol/SKILL.md', 'sop:k-delegate': 'agent-sops/k-delegate.sop.md', 'sop:k-light-ui-testing': 'agent-sops/k-light-ui-testing.sop.md' },
   add: { 'context:k-specialist-rules': 'context/k-specialist-rules.md' },
   addTo: ['k-architect', 'k-browser', 'k-developer', 'k-media-analyzer', 'k-product-manager', 'k-quality-assurance', 'k-researcher', 'k-tpm'],
 };
