@@ -142,7 +142,7 @@ OTHER_DOCUMENT_ROW = (
 CODE_ROW = "| code | yes, unless Verification Protocol item 2 exempts it | none |"
 NOT_BY_ITSELF_ROW = (
     '| a data model, schema or deployment configuration that does none of the "always" things | not by itself '
-    "| as above |"
+    "| `design-evaluation` for a data model or schema; none for a deployment configuration |"
 )
 
 
