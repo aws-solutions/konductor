@@ -120,6 +120,7 @@ V5Q_LIMIT_VANILLA=${V5Q_LIMIT_VANILLA:-30}
 V5Q_LIMIT_ADAPTIVE=${V5Q_LIMIT_ADAPTIVE:-80}
 V5Q_JUDGE_CAP=${V5Q_JUDGE_CAP:-10}
 V5Q_ARM=${V5Q_ARM:-}
+V5Q_WITH=${V5Q_WITH:-v5q}
 ARM_V5Q=
 PO_CAP=${PO_CAP:-30}
 PO_LIMIT=${PO_LIMIT:-10}
@@ -496,9 +497,9 @@ v5q_arm() {
   local why
   if [ -n "$V5Q_ARM" ]; then ARM_V5Q=$V5Q_ARM; return 0; fi
   if [ ! -s "$V5Q/plan.json" ]; then
-    build_arm "$R" "$V5Q/arm" konductor-adaptive-v5q v5q
+    build_arm "$R" "$V5Q/arm" konductor-adaptive-v5q "$V5Q_WITH"
     node "$V5QP" freeze "$V5Q" "$BUILT_ARM" "$BUILT_HASH" "$(git -C "$R" rev-parse HEAD)" "$KSHA" || stop "cannot freeze the v5q arm"
-    say "v5q arm built and frozen: $BUILT_ARM (variantHash ${BUILT_HASH:0:12}, verifyInstalled ok)"
+    say "v5q arm built from edit set $V5Q_WITH and frozen: $BUILT_ARM (variantHash ${BUILT_HASH:0:12}, verifyInstalled ok)"
   fi
   why=$(node "$V5QP" check "$V5Q") || stop "$why"
   v5q_pinned || stop "$R is not at the commit the v5q arm was frozen at ($(node "$V5QP" get "$V5Q" benchSha | cut -c1-9)); check it out again, or delete $V5Q to rebuild before any run"

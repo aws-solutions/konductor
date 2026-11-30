@@ -198,7 +198,7 @@ test('the v5q candidate (v4, then Q1, Q2, Q3, C5, L2, L3, L4 and L6) applies onc
   // The Sage edits: every one that is not in doubt is in the arm, every one in doubt waits for Fable.
   const afterPrompt = (e) => (e.file.endsWith('#systemPrompt') ? prompt : v5.get(e.file));
   for (const e of SAGE_EDITS) {
-    assert.equal(e.doubt === true, ['S414.3', 'S415.1', 'S416.3', 'S420.7'].includes(e.fix), `${e.fix}: doubt flag`);
+    assert.equal(Boolean(e.doubt), ['S414.3', 'S416.3', 'S420.7'].includes(e.fix), `${e.fix}: doubt flag (S415.1 was dropped by Fable and is not listed)`);
     const has = (afterPrompt(e) ?? '').includes(e.after.trim()); // a file only a doubted edit touches is not written at all
     // An edit that a later edit rewrote (S421.1 by C5) is checked by its own text elsewhere; the rest must be present or, in doubt, absent.
     if (e.fix === 'S421.1' || e.fix === 'S414.2' || e.fix === 'S414.4') continue;
@@ -224,7 +224,7 @@ test('build-candidates --with v5q writes the v5q arm files', { skip: !hasBase &&
 
 // The PR stack top (konductor branch crew/mate/kv5-08-header-lines): v4 plus the Sage edits, doubts included, rebuilds every konductor file the
 // edits touch byte for byte. The arm is that plus the v5q edits, minus the edits in doubt; this test is how the equality was checked.
-const STACK_TOP = '1392f01402a34484b89811591b405b38d059772a';
+const STACK_TOP = 'd70764bc5ff44604bf3f649bdfb39e9d0b9ea6a5';
 const hasTop = spawnSync('git', ['-C', repo, 'cat-file', '-e', `${STACK_TOP}^{commit}`]).status === 0;
 test('v4 plus every Sage edit equals the PR stack top for each file the edits touch', { skip: (!hasBase || !hasTop) && 'no c042c7ba or PR stack top in this clone' }, () => {
   const read = (rel) => spawnSync('git', ['-C', repo, 'show', `${BASE}:${rel}`], { encoding: 'utf8', maxBuffer: 1 << 26 }).stdout;
@@ -258,4 +258,28 @@ test('build-candidates --with v5q writes the Sage files and puts them in the var
   assert.ok(fs.existsSync(path.join(d, 'skills/constraints/SKILL.md')) && fs.existsSync(path.join(d, 'context/k-orchestrator-routing-rules.md')));
   assert.ok(!fs.existsSync(path.join(d, 'skills/code-review/SKILL.md')), 'S420.7 is in doubt: the code-review skill stays as in v4');
   assert.match(logs.join('\n'), /skill:constraints=.*sop:k-light-ui-testing=/);
+});
+
+test('the v5q-ruled set adds the three doubted edits Fable ruled keep (S414.3, S416.3, S420.7) and nothing else', { skip: !hasBase && 'no c042c7ba in this clone' }, () => {
+  const fs = require('node:fs');
+  const { main } = require('../../ops/prompt-fixes/build-candidates.js');
+  const run = (set) => {
+    const d = mkScratch(`pfcr-${set}-`);
+    const quiet = console.log;
+    console.log = () => {};
+    try { assert.equal(main(['--repo', repo, '--out', d, '--with', set]), 0); } finally { console.log = quiet; }
+    return d;
+  };
+  const plain = run('v5q');
+  const ruled = run('v5q-ruled');
+  const read = (d, f) => fs.readFileSync(path.join(d, f), 'utf8');
+  assert.ok(!fs.existsSync(path.join(plain, 'skills/code-review/SKILL.md')) && fs.existsSync(path.join(ruled, 'skills/code-review/SKILL.md')), 'S420.7 only in the ruled set');
+  for (const e of SAGE_EDITS.filter((x) => x.doubt)) {
+    const text = e.file.endsWith('#systemPrompt') ? JSON.parse(read(ruled, 'agents/konductor.agent-spec.json')).config.systemPrompt : read(ruled, e.file);
+    assert.ok(text.includes(e.after.trim()), `${e.fix} is in the ruled set`);
+  }
+  assert.equal(read(plain, 'context/k-core-rules.md'), read(ruled, 'context/k-core-rules.md'));
+  const err = console.error;
+  console.error = () => {};
+  try { assert.equal(main(['--repo', repo, '--out', mkScratch('pfcr-x-'), '--with', 'v5q-nope']), 64); } finally { console.error = err; }
 });

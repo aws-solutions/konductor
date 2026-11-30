@@ -251,10 +251,11 @@ const V4_EDITS = [
   },
 ];
 
-// The Sage edits (reports/sage-edits-for-v5q-2026-11-30.md, written by chat-196 after the Code Review Sage passes on the konductor
+// The Sage edits (reports/sage-edits-for-v5q-2026-11-30.md version 2, written by chat-196 after the Code Review Sage passes on the konductor
 // PRs #414 to #421): every change to installed text beyond the v4 arm, in PR order, byte for byte. The v5q set applies them after V4_EDITS
-// and before V5Q_EDITS, except an edit marked `doubt: true`: chat-196 doubts it, so it waits for Fable's ruling and the arm does not carry
-// it. The edits to konductor-mux-orchestrator and konductor-cmux-orchestrator are left out: the bench installs neither, and their v4
+// and before V5Q_EDITS. An edit with `doubt: 'keep'` was a doubt of chat-196's that Fable ruled on (keep): the v5q set leaves it out
+// until the conductor says it is in, and the v5q-ruled set applies it. S415.1, the fourth doubt, was dropped by Fable and is not listed.
+// The edits to konductor-mux-orchestrator and konductor-cmux-orchestrator are left out: the bench installs neither, and their v4
 // Fix 9 text is not in the v4 arm, so the S420 'before' texts are not there.
 const SAGE_EDITS = [
   {
@@ -272,7 +273,7 @@ const SAGE_EDITS = [
   {
     fix: 'S414.3',
     file: DW,
-    doubt: true,
+    doubt: 'keep',
     before: 'What the user says wins ("work alone", "use agents").',
     after: 'What the user says wins ("work alone", "use agents"). When the SOP check stops at an SOP\'s command, write `Plan: solo, because the SOP runs from its command` and stop there.',
   },
@@ -287,13 +288,6 @@ const SAGE_EDITS = [
     file: DW,
     before: 'or merge the parts in uncommitted (always, when nobody can answer) (for example `git merge --squash --no-commit` from each worktree branch), leaving HEAD unchanged so the user decides what to commit.',
     after: 'or merge the parts in uncommitted (for example `git merge --squash --no-commit` from each worktree branch), leaving HEAD unchanged so the user decides what to commit. When nobody can answer, always merge them this way.',
-  },
-  {
-    fix: 'S415.1',
-    file: DW,
-    doubt: true,
-    before: 'If the request already says to go ahead, gives the parameters, or nobody can answer, do not stop at the name:',
-    after: 'If the request already says to go ahead, or nobody can answer, do not stop at the name:',
   },
   {
     fix: 'S415.2',
@@ -334,7 +328,7 @@ const SAGE_EDITS = [
   {
     fix: 'S416.3',
     file: DW,
-    doubt: true,
+    doubt: 'keep',
     before: '| a data model, schema or deployment configuration that does none of the "always" things | not by itself | as above |\n\n',
     after: '| a data model, schema or deployment configuration that does none of the "always" things | not by itself | as above |\n\nUse the first row that matches. The triggers of the "another document" row (the user asks, the SOP names one, a later phase builds it) also apply to the "not by itself" row.\n\n',
   },
@@ -407,7 +401,7 @@ const SAGE_EDITS = [
   {
     fix: 'S420.7',
     file: 'skills/code-review/SKILL.md',
-    doubt: true,
+    doubt: 'keep',
     before: 'remains, stop and escalate to the user with root cause analysis. This is the same bound an orchestrator applies under Review ceilings;',
     after: 'remains, do not fix it again: leave it as it is and report it under `UNRESOLVED:` with root cause analysis, and ask the user when a person can answer. This is the same bound an orchestrator applies under Review ceilings;',
   },
