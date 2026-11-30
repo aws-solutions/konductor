@@ -24,6 +24,7 @@ import {
 import { StopMark } from '../canvas-parts/StopMark';
 import { agentColor } from './agent-badge';
 import { AgentGlyph, agentKindLabel } from './agent-icon';
+import { DATA_IN_HINT, DATA_OUT_HINT } from './port-hints';
 
 type FlowNode<N extends { type: string; data: Record<string, unknown> }> = Node<
   N['data'],
@@ -72,6 +73,7 @@ function DataIn({ quiet }: { quiet: boolean }) {
       id={DATA_IN}
       isConnectable={!quiet}
       className={portClass('in', quiet)}
+      {...(quiet ? {} : { title: DATA_IN_HINT })}
     />
   );
 }
@@ -84,6 +86,7 @@ function DataOut({ quiet }: { quiet: boolean }) {
       id={DATA_OUT}
       isConnectable={!quiet}
       className={portClass('out', quiet)}
+      {...(quiet ? {} : { title: DATA_OUT_HINT })}
     />
   );
 }

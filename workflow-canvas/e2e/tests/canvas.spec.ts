@@ -314,8 +314,8 @@ test('turns off every stage insertion path at 40 stages', async ({ page }) => {
       .getByRole('region', { name: 'Components' })
       .getByRole('button', { name: /k-developer\b/ }),
   ).toBeDisabled();
-  await expect(page.getByTestId('component-limit-reason')).toHaveText(
-    'A workflow has at most 40 stages.',
+  await expect(page.getByTestId('tray-hint')).toHaveText(
+    'A recipe has at most 40 stages.',
   );
 });
 

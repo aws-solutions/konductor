@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: Apache-2.0
+
+/**
+ * What the dots on the sides of a stage card are for. A dot is as easy to
+ * miss as a tray card is, so each one says on hover what dragging it does, in
+ * the same shape of words as the hint of the tray.
+ */
+export const DATA_OUT_HINT =
+  'Drag onto a later stage, or use Link output to...';
+
+/** What the dot an output arrives at is for. */
+export const DATA_IN_HINT = 'Drop an output here to give it to this stage';
+
+/** The one line that says what to do with a card of the components tray. */
+export const DRAG_HINT = 'Drag onto the drawing, or press Enter';

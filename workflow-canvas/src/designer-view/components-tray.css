@@ -1,5 +1,22 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
+/* The one line that says what to do with a card. */
+.wf-tray-hint {
+  margin: 0 0 8px;
+  color: var(--wf-color-text-muted);
+  font: 11px/1.4 var(--wf-font-code);
+}
+
+/*
+ * A tray that cannot add a stage stays on the page: the cards are the only
+ * sign that a recipe is something to build from, so they are greyed rather
+ * than taken away. The cards grey themselves, so what is left is to say why,
+ * which the hint does in the page's own text colour.
+ */
+.wf-tray[data-dead='true'] .wf-tray-hint {
+  color: var(--wf-color-text);
+}
+
 /*
  * A tray row is a card, not a control, so it keeps the card radius while the
  * buttons of the page are pills. The radius is the `card` of theme/tokens.ts,
@@ -8,9 +25,42 @@
 .wf-component-row {
   position: relative;
   min-height: 58px;
+  padding-right: 26px !important;
   padding-left: 50px !important;
   border-radius: 12px !important;
   text-align: left;
+  cursor: grab;
+}
+
+.wf-component-row[disabled],
+.wf-component-row[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+/* The grip: two columns of dots, as a card that can be dragged carries. */
+.wf-component-grip {
+  position: absolute;
+  top: 50%;
+  right: 9px;
+  width: 7px;
+  height: 17px;
+  background-image: radial-gradient(
+    circle at center,
+    var(--wf-color-text-muted) 1px,
+    transparent 1.1px
+  );
+  background-size: 4px 5px;
+  transform: translateY(-50%);
+}
+
+@media (forced-colors: active) {
+  .wf-component-grip {
+    background-image: radial-gradient(
+      circle at center,
+      CanvasText 1px,
+      transparent 1.1px
+    );
+  }
 }
 
 /* The glyph of the agent's kind, in the same rounded square as the card. */

@@ -103,6 +103,25 @@ describe('the dark ground', () => {
 });
 
 describe('APP_THEME', () => {
+  it('keeps the words of a disabled control readable', () => {
+    for (const name of [
+      'colorTextButtonNormalDisabled',
+      'colorTextButtonPrimaryDisabled',
+      'colorTextInteractiveDisabled',
+      'colorTextButtonIconDisabled',
+    ] as const) {
+      const token = APP_THEME.tokens[name] as { light: string; dark: string };
+      for (const mode of MODES) {
+        const c = colorsOf(mode);
+        for (const area of [c.surface, c.bg]) {
+          expect(contrastRatio(token[mode], area), name).toBeGreaterThanOrEqual(
+            AA_TEXT,
+          );
+        }
+      }
+    }
+  });
+
   it('draws every button as a pill, filled or outlined', () => {
     expect(APP_THEME.tokens.borderRadiusButton).toBe(RADIUS.pill);
   });

@@ -187,6 +187,13 @@ function Findings({ diagnostics }: { diagnostics: readonly Finding[] }) {
   );
 }
 
+/**
+ * What the greyed tray of a read-only recipe says. A recipe opened from the
+ * Library cannot be edited where it stands, so the tray says the way on
+ * instead of only saying no.
+ */
+const START_FROM_RECIPE = 'Start from this recipe to edit it';
+
 /** The flow check as the pill on the floor bar words it. */
 const CHECK_WORDS: Readonly<Record<DraftStatus, string>> = {
   unchecked: 'Not checked yet',
@@ -686,7 +693,7 @@ export function DesignView({
   const insertDisabledReason =
     insertionBlocker(state) ??
     (!canAddStage(state.draft)
-      ? `A workflow has at most ${MAX_STAGES} stages.`
+      ? `A recipe has at most ${MAX_STAGES} stages.`
       : undefined);
   const insertAgent = useCallback(
     (index: number, agent: string) => {
@@ -1148,8 +1155,9 @@ export function DesignView({
               agents={agents}
               disabled={insertDisabledReason !== undefined}
               disabledReason={
-                insertDisabledReason ?? 'A stage can be added to this workflow.'
+                insertDisabledReason ?? 'A stage can be added to this recipe.'
               }
+              {...(editable ? {} : { note: START_FROM_RECIPE })}
               onAdd={(agent) => insertAgent(state.draft.stages.length, agent)}
             />
           </SpaceBetween>
