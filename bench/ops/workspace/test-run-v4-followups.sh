@@ -210,22 +210,22 @@ run carddemo --foreground && fail "foreground ran with the lock held"
 grep -q 'STOP: another prompt-fix step' "$T/out" && [ "$(cruns)" = 0 ] && [ ! -e "$T/S/followup/carddemo" ] || fail "foreground did not refuse cleanly"
 exec 7>&-
 ok
-# 17. v5q --plan: 44 runs, cap 1200, the forecast, t6 at 1200 s, checks ok, lock free; writes nothing and calls nothing
+# 17. v5q --plan: 50 runs (the Fix 1 probe included), cap 1200, the forecast, t6 at 1200 s, checks ok, lock free; writes nothing and calls nothing
 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; before=$(snap)
 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q run v5q --plan || fail "v5q --plan exit"
-grep -q 'runs: 44' "$T/out" && grep -q 'cap: 1200 credits' "$T/out" && grep -q 'total 840.2 (973.9)' "$T/out" && grep -q 't6 --timeout-sec 1200' "$T/out" || fail "v5q --plan lacks runs, cap or forecast: $(cat "$T/out")"
+grep -q 'runs: 50' "$T/out" && grep -q 'probe-e2e-explicit-yes vanilla r1..r3' "$T/out" && grep -q 'cap: 1200 credits' "$T/out" && grep -q 'total 873.2 (1012.3)' "$T/out" && grep -q 't6 --timeout-sec 1200' "$T/out" || fail "v5q --plan lacks runs, cap or forecast: $(cat "$T/out")"
 grep -q 'kiro-cli pin: ok' "$T/out" && grep -q "$T/lock: free" "$T/out" && grep -q 'v5q arm frozen' "$T/out" || fail "v5q --plan checks"
 [ "$(snap)" = "$before" ] && [ ! -e "$T/S/followup" ] && [ "$(cruns)" = 0 ] || fail "v5q --plan wrote or ran"
 ok
-# 18. v5q paid path: 44 runs in pair order, t6 alone gets --timeout-sec 1200, hard limits 30 (vanilla) and 80, the v5q arm; then 44 cue
-#     checks, 44 judge calls and one report; old runs unchanged
+# 18. v5q paid path: 50 runs in pair order, t6 alone gets --timeout-sec 1200, hard limits 30 (vanilla) and 80, the v5q arm; then 44 cue
+#     checks, 44 judge calls (the probe runs are scored by their own checks, never judged), one report and one probe report; old runs unchanged
 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; before=$(snap)
 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q FAKE_USD=0.1 run v5q --foreground || fail "v5q paid exit: $(tail -3 "$T/out")"
-[ "$(cruns)" = 44 ] || fail "expected 44 v5q runs, got $(cruns)"
+[ "$(cruns)" = 50 ] || fail "expected 50 v5q runs, got $(cruns)"
 [ "$(grep '^run ' "$CALLS" | grep -c 'tasks=t6-req-data-export .*timeout=1200')" = 10 ] && [ "$(grep '^run ' "$CALLS" | grep -c 'timeout=1200')" = 10 ] || fail "t6 timeout"
-[ "$(grep '^run ' "$CALLS" | sed -n 's/.* limit=\([0-9.]*\) mode=hard.*/\1/p' | sort | uniq -c | sed "s/^ *//" | paste -sd" ")" = "22 30 22 80" ] || fail "hard limits: $(grep '^run ' "$CALLS" | head -2)"
+[ "$(grep '^run ' "$CALLS" | sed -n 's/.* limit=\([0-9.]*\) mode=hard.*/\1/p' | sort | uniq -c | sed "s/^ *//" | paste -sd" ")" = "25 30 25 80" ] || fail "hard limits: $(grep '^run ' "$CALLS" | head -2)"
 [ "$(grep '^run ' "$CALLS" | head -4 | sed -n 's/.*arms=\([^ ]*\) .*/\1/p' | paste -sd' ')" = "vanilla konductor-adaptive-v5q=dir:/x/v5q vanilla konductor-adaptive-v5q=dir:/x/v5q" ] || fail "arm order"
-[ "$(grep -c '^judge .*plan=true' "$CALLS")" = 44 ] && [ "$(grep -c '^judge .*plan=false' "$CALLS")" = 44 ] && grep -q '^report ' "$CALLS" || fail "judge phase"
+[ "$(grep -c '^judge .*plan=true' "$CALLS")" = 44 ] && [ "$(grep -c '^judge .*plan=false' "$CALLS")" = 44 ] && [ "$(grep -c '^report ' "$CALLS")" = 2 ] && ! grep '^judge ' "$CALLS" | grep -q 'probe-e2e-explicit-yes' && grep '^report ' "$CALLS" | grep -q 'out=.*/report-probe' || fail "judge phase"
 [ "$(snap)" = "$before" ] || fail "old runs changed"
 ok
 # 19. v5q resume: no call
@@ -250,7 +250,7 @@ exec 7>&-
 ok
 # 23. arm cues in a v5q bundle: the runs finish, the judge phase refuses before any judge call
 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q FAKE_CUES=1 run v5q --foreground
-grep -q 'D-324' "$T/out" && [ "$(cruns)" = 44 ] && [ "$(grep -c '^judge .*plan=false' "$CALLS")" = 0 ] || fail "v5q judge ran despite cues"
+grep -q 'D-324' "$T/out" && [ "$(cruns)" = 50 ] && [ "$(grep -c '^judge .*plan=false' "$CALLS")" = 0 ] || fail "v5q judge ran despite cues"
 ok
 # pair_fresh: fresh, plus the arm run dirs pairwise copies (OLD/BATCH/TASK/ARM/rN/ARM/TASK/1/result.json). Only t1 r1 has both
 # vanilla and konductor-adaptive; backlog has vanilla only, and cmux and the probe never pair.

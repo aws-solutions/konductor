@@ -12,11 +12,11 @@
 #   bash run-v4-followups.sh carddemo --plan        free: the 4 CardDemo runs, the cap, the forecast, the checks; no write
 #   bash run-v4-followups.sh carddemo               PAID (credits, cap CARD_CAP 400): cx-carddemo-batchday reps 2 and 3,
 #                                                   vanilla and konductor-adaptive (no coordinator), as study C ran rep 1
-#   bash run-v4-followups.sh v5q --plan             free: builds and freezes the v5q arm (its only write), prints the 44 runs, the cap, the
+#   bash run-v4-followups.sh v5q --plan             free: builds and freezes the v5q arm (its only write), prints the 50 runs, the cap, the
 #                                                   forecast and the checks; no model call
 #   bash run-v4-followups.sh v5q                    PAID (credits, cap V5Q_CAP 1200; judge USD, cap V5Q_JUDGE_CAP 10): vanilla and
 #                                                   konductor-adaptive-v5q (v4 plus Q1, Q2, Q3, C5, L2, L3, L4, L6) on five tasks
-#                                                   (backlog x6, t2 x5, t6 x5, t4 x3, t1 x3), then the hidden-test report and the blind quality pack
+#                                                   (backlog x6, t2 x5, t6 x5, t4 x3, t1 x3, and the Fix 1 probe x3), then the hidden-test report, the blind quality pack and a probe report
 #   bash run-v4-followups.sh l1probe --plan         free: the one probe run, the reviewer model, the cap and the checks; no write
 #   bash run-v4-followups.sh l1probe                PAID (credits, cap L1_CAP 5): one tiny task on the v5q arm with the k-developer reviewer
 #                                                   on a non-Claude model (L1_MODEL, default gpt-5.6-luna), then the yes/no reading of
@@ -45,7 +45,7 @@
 # task copy with R's hidden tests and the signed CardDemo key. Before each run: left = CARD_CAP - credits spent; the run gets a
 # hard limit of min(CARD_RUN_LIMIT 270, left), so the cap holds even if the run goes long, and it starts only when left is at
 # least what the same arm's rep 1 cost in study C (a smaller limit would only cut it). New runs go to $S/followup/carddemo/runs.
-# v5q runs the 44 cells of ops/prompt-fixes/v5q-plan.js (per task and rep, vanilla then v5q) as study C's runner does: R must hold
+# v5q runs the 50 cells of ops/prompt-fixes/v5q-plan.js (per task and rep, vanilla then v5q) as study C's runner does: R must hold
 # D-314 and D-315 and install konductor with --no-telemetry, the arm tree is frozen with its sha256 and R must stay on the commit it
 # was frozen at, the pinned kiro-cli sha is checked before every run, and each run gets a hard limit (vanilla V5Q_LIMIT_VANILLA 30,
 # v5q V5Q_LIMIT_ADAPTIVE 80). A run starts only when its limit is left under V5Q_CAP, so the cap holds. Once 60% of the cap is
@@ -120,6 +120,7 @@ V5Q_LIMIT_VANILLA=${V5Q_LIMIT_VANILLA:-30}
 V5Q_LIMIT_ADAPTIVE=${V5Q_LIMIT_ADAPTIVE:-80}
 V5Q_JUDGE_CAP=${V5Q_JUDGE_CAP:-10}
 V5Q_ARM=${V5Q_ARM:-}
+V5Q_PROBE=probe-e2e-explicit-yes
 ARM_V5Q=
 PO_CAP=${PO_CAP:-30}
 PO_LIMIT=${PO_LIMIT:-10}
@@ -548,11 +549,23 @@ v5q_cell() {
   hard_run "$V5Q/runs" V5Q "$task" "$arm" "$rep" "$V5Q_CAP" "$lim" "${extra[@]}"
 }
 
+# v5q_probe_report: the Fix 1 probe runs (never judged) get their own report, scored by the task's own checks; a failure is said, not fatal.
+v5q_probe_report() {
+  local probes
+  probes=$(find "$V5Q/runs/V5Q/$V5Q_PROBE" -name 'r*.done' 2> /dev/null | sed 's#\.done$##' | sort | paste -sd, -)
+  [ -n "$probes" ] || return 0
+  if node "$BENCH_JS" report --run "$probes" --baseline vanilla --extra-tasks "$(extra_of x)" --out "$V5Q/report-probe" > "$V5Q/report-probe.log" 2>&1; then
+    say "probe report (Fix 1, scored by its checks): $V5Q/report-probe/report.md"
+  else
+    say "the probe report failed (see $V5Q/report-probe.log); the probe runs are in $V5Q/runs/V5Q/$V5Q_PROBE"
+  fi
+}
+
 # v5q_judge: every finished v5q run gets the cue check, then the blind quality pack within V5Q_JUDGE_CAP, then one report.
 v5q_judge() {
   local rel runs
   STEP=v5q
-  mapfile -t RUNS < <(find "$V5Q/runs" -name 'r*.done' 2> /dev/null | sed "s#^$V5Q/runs/##; s#\.done\$##" | sort)
+  mapfile -t RUNS < <(find "$V5Q/runs" -name 'r*.done' 2> /dev/null | sed "s#^$V5Q/runs/##; s#\.done\$##" | grep -v "/$V5Q_PROBE/" | sort)
   [ "${#RUNS[@]}" -gt 0 ] || stop "no finished v5q run under $V5Q/runs"
   host_checks
   cue_check "$V5Q/runs"
@@ -562,6 +575,7 @@ v5q_judge() {
   node "$BENCH_JS" report --run "$runs" --baseline vanilla --extra-tasks "$(extra_of x)" --criteria-pack quality \
     --out "$V5Q/report" > "$V5Q/report.log" 2>&1 || stop "report failed (see $V5Q/report.log)"
   say "report: $V5Q/report/report.md"
+  v5q_probe_report
 }
 
 v5q_run() {
@@ -586,7 +600,7 @@ v5q_plan() {
   echo "runs: $n, one bench call each, parallel 1; pinned kiro-cli $KBIN (sha256 ${KBIN_PIN:0:12}); model claude-sonnet-5.5, effort high; t6 --timeout-sec $(node "$V5QP" timeout t6-req-data-export)"
   echo "cap: $V5Q_CAP credits; hard run limits vanilla $V5Q_LIMIT_VANILLA, v5q $V5Q_LIMIT_ADAPTIVE; a run starts only with its limit left; from $(node -p "0.6 * $V5Q_CAP") credits spent, only while spent plus the runs left stay within the cap"
   echo "forecast at the v4 means (v5q at the v4 adaptive rate): $(node "$V5QP" forecast) credits"
-  echo "judge: blind quality pack, panel $PANEL, cap USD $V5Q_JUDGE_CAP, reserve $RESERVE a call; the cue check (D-324) runs first"
+  echo "judge: blind quality pack, panel $PANEL, cap USD $V5Q_JUDGE_CAP, reserve $RESERVE a call; the cue check (D-324) runs first; the $V5Q_PROBE runs are not judged (the Fix 1 probe: Fix 1 and S415.2 to S415.7, scored by its own checks, own report)"
   echo "new runs: $V5Q/runs/V5Q (the v4 runs are not reused: R is not the v4 bench pin)"
   if [ -f "$KBIN" ] && [ "$(sha256sum "$KBIN" | cut -d' ' -f1)" = "$KBIN_PIN" ]; then echo "check: kiro-cli pin: ok"; else echo "check: kiro-cli pin: NO (a paid start would stop)"; fi
   if [ -z "$why" ]; then echo "check: runner fixes D-314 and D-315, clean checkout, --no-telemetry: ok"; else echo "check: $why (a paid start would stop)"; fi

@@ -13,8 +13,10 @@
 //   node v5q-plan.js check DIR              exit 0 when DIR/plan.json exists and the arm tree still has the frozen hash; else 1 and why
 //   node v5q-plan.js get DIR FIELD          prints one plan.json field
 // The tasks and reps are the owner's set of 2026-11-30 (reports/fable-konductor-quality-plan-v5-2026-11-30.md section 4, t9
-// left out until its wording fix, t1 the no-regression control); t6 runs with 1200 s so reviews are not cut. The means come
-// from reports/fable-konductor-improvements-v4-2026-11-30.md, section 3.
+// left out until its wording fix, t1 the no-regression control); t6 runs with 1200 s so reviews are not cut. probe-e2e-explicit-yes
+// is the Fix 1 probe (Fable's whole-stack review, 2026-11-30): the only task where the SOP stop rules (Fix 1, S415.2 to S415.7) can
+// show, scored by its own checks. The means come from reports/fable-konductor-improvements-v4-2026-11-30.md, section 3 (the probe's
+// from its table: vanilla 2.1, adaptive 8.9).
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -31,6 +33,7 @@ const TASKS = [
   { id: 't6-req-data-export', reps: 5, vanilla: 7.5, adaptive: 34.3, timeoutSec: 1200 },
   { id: 't4-threat-model-webhooks', reps: 3, vanilla: 5.2, adaptive: 30.3 },
   { id: 't1-bug-date-range', reps: 3, vanilla: 1.7, adaptive: 2.9 },
+  { id: 'probe-e2e-explicit-yes', reps: 3, vanilla: 2.1, adaptive: 8.9 },
 ];
 
 /** The runs in order: for each task and rep, vanilla then v5, so a stop leaves whole pairs. */
