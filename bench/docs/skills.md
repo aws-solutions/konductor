@@ -42,6 +42,14 @@ node bench/runner/bench.js cap audit --base dir:. --out /tmp/audit-mine
 node bench/runner/bench.js cap prune-report --base main --runs RUNS --out /tmp/prune
 ```
 
+After a skill is split into a core file and `references/`, check that every quote its frozen baseline rules take from
+the skill is still in the loaded unit (free, reads files only). A quote that moved into a reference is reported as
+moved; one that is gone fails:
+
+```bash
+node bench/scripts/split-check.js --skills-dir DIR/skills --skill policy-validation
+```
+
 `cap audit` writes `cap-audit.md` and exits 1 on an error finding, which is a finding, not a crash.
 `cap prune-report` gives each skill a class (HARMS, RELOCATE, PRUNE, FIX, KEEP, NEEDS DATA) and a TRIM flag for a
 skill that is very large or very close to a neighbour. FIX means offered but never loaded: look at the description.
