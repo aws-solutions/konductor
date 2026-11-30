@@ -14,7 +14,6 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CORE_RULES = REPO_ROOT / "context" / "k-core-rules.md"
-SPECIALIST_RULES = REPO_ROOT / "context" / "k-specialist-rules.md"
 DELEGATION_PROTOCOL = REPO_ROOT / "skills" / "delegation-protocol" / "SKILL.md"
 K_DELEGATE_SOP = REPO_ROOT / "agent-sops" / "k-delegate.sop.md"
 ORCHESTRATORS = ("konductor", "konductor-mux-orchestrator", "konductor-cmux-orchestrator")
@@ -104,9 +103,9 @@ def test_rule_4_excludes_only_rule_9_and_irreversible_actions(name):
 
 
 def test_consumer_sentence_excludes_only_rule_9_and_irreversible_actions():
-    text = _read(SPECIALIST_RULES)
+    text = _read(CORE_RULES)
     assert (
-        "It never stands in for a core rule 9 confirmation or an irreversible action (a delete, force push, "
+        "It never stands in for a rule 9 confirmation or an irreversible action (a delete, force push, "
         "deploy, or permission change): ask the user when you can reach them, and otherwise return without acting."
     ) in text
 
