@@ -59,6 +59,10 @@ reference.
   passed); a team plan is never exempt. Every final reply after a file change ends with `Review
   gate: ran <agent-name>` or `Review gate: not-needed`. The mux and cmux orchestrators keep their
   own exemption wording.
+- At the review ceiling an orchestrator no longer stops: it finishes the other artifacts, leaves
+  the blocked one as it is, and ends its final reply with `UNRESOLVED:`, each open finding and
+  each artifact that depends on it, asking only when a person can answer. The `constraints` and
+  `code-review` skills say the same.
 
 ## [2.0.0] - 2026-11-25
 
