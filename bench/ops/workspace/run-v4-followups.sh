@@ -9,7 +9,11 @@
 #   bash run-v4-followups.sh arms --plan            free: the runs, the credit forecast, the checks; no write
 #   bash run-v4-followups.sh arms                   PAID (credits, cap ARMS_CAP 550): t6-req-data-export with a 1200 s limit and
 #                                                   t12-parallel-backlog with 3 more reps, vanilla and konductor-adaptive
+#   bash run-v4-followups.sh carddemo --plan        free: the 4 CardDemo runs, the cap, the forecast, the checks; no write
+#   bash run-v4-followups.sh carddemo               PAID (credits, cap CARD_CAP 400): cx-carddemo-batchday reps 2 and 3,
+#                                                   vanilla and konductor-adaptive (no coordinator), as study C ran rep 1
 #   add --foreground to run in this terminal; without it a paid step detaches (setsid nohup) and logs to $S/followup.log
+#   A paid step refuses at once, before it detaches, while another prompt-fix step holds $OWN_LOCK.
 #
 # blind-rejudge copies each finished vanilla and adaptive run of A, B and C (not the cmux task, not the probe) into
 # $S/followup/blind/runs without judgments*.json and judge/raw, and judges the copy. The judge cache comes along, so a bundle
@@ -20,7 +24,13 @@
 # a run. t6 gets --timeout-sec 1200 for both arms (v4 used 600 s, which cut the adaptive runs during their last review).
 # Before each run: credits spent plus the per-run limit (100) must stay within ARMS_CAP. New runs go to $S/followup/arms/runs;
 # they are scored by their hidden tests; a quality pack pass on them is a separate, small judge call (about USD 0.6).
-# Test overrides: S, R, BENCH_JS, HOST_CHECK=0 (no AWS, login or namespace check), GIT_CHECK=0, KBIN, KBIN_PIN, OWN_LOCK.
+# carddemo runs like study C (suite complex from $S/tasks-c, --timeout-sec 3600, Python 3.12) in the order vanilla r2,
+# adaptive r2, vanilla r3, adaptive r3, so a stop leaves whole pairs. It needs R to hold D-314 and D-315, the frozen arm, the
+# task copy with R's hidden tests and the signed CardDemo key. Before each run: left = CARD_CAP - credits spent; the run gets a
+# hard limit of min(CARD_RUN_LIMIT 270, left), so the cap holds even if the run goes long, and it starts only when left is at
+# least what the same arm's rep 1 cost in study C (a smaller limit would only cut it). New runs go to $S/followup/carddemo/runs.
+# Test overrides: S, R, BENCH_JS, HOST_CHECK=0 (no AWS, login or namespace check), GIT_CHECK=0, KBIN, KBIN_PIN, OWN_LOCK,
+# CARD_CAP, PY312.
 set -u -o pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
@@ -46,6 +56,16 @@ OWN_LOCK=${OWN_LOCK:-/var/tmp/konductor-prompt-fix.lock}
 KBIN=${KBIN:-/var/tmp/k2x2/bin/kiro-cli-3.7.0/kiro-cli}
 KBIN_PIN=${KBIN_PIN:-0ce273779a370e22d5ea1809a373d320c64c00dba0409a0ed9e9def2ab587874}
 SEED=${SEED:-20261127}
+D314_FIX=0edff505f
+CARD_CAP=${CARD_CAP:-400}
+CARD_RUN_LIMIT=${CARD_RUN_LIMIT:-270}
+CARD_TASK=cx-carddemo-batchday
+TASKS_C=$S/tasks-c
+SIGNOFF=$S/carddemo-key.signoff
+CX_KEY_REL=bench/complex/fixtures/cx-carddemo-batchday/.bench-answer-key.md
+PY312=${PY312:-}
+# The CardDemo cells: ARM REP, in run order.
+CARD_CELLS=("vanilla 2" "konductor-adaptive 2" "vanilla 3" "konductor-adaptive 3")
 # The arm cells: TASK ARM FIRST_REP COUNT EXTRA_FLAGS. Reps are numbered from FIRST_REP; backlog adds reps 4 to 6.
 CELLS=(
   "t6-req-data-export vanilla 1 3 --timeout-sec:1200"
@@ -245,19 +265,112 @@ arms_plan() {
   [ -s "$S/plan.json" ] && echo "check: frozen v4 plan: ok" || echo "check: frozen v4 plan: NO"
 }
 
-usage() { echo "usage: bash $0 blind-rejudge|arms [--plan | --foreground]"; exit 64; }
+# card_floor ARM: credits the same arm's rep 1 cost in study C; a CardDemo run starts only with at least this much left.
+card_floor() {
+  local d=$OLD/C/$CARD_TASK/$1/r1
+  [ -d "$d" ] || stop "no study C rep 1 at $d to size the run from"
+  node "$STUDY" spent "$d" | cut -d' ' -f1
+}
+
+# card_why: empty when every free CardDemo check passes, else the first failure (no stop, so --plan can print it).
+card_why() {
+  local fix want got arm
+  if [ "$GIT_CHECK" != 0 ]; then
+    for fix in "$D314_FIX" "$D315_FIX"; do git -C "$R" merge-base --is-ancestor "$fix" HEAD 2> /dev/null || { echo "$R does not hold the runner fix $fix (D-314, D-315)"; return; }; done
+    [ -z "$(git -C "$R" status --porcelain)" ] || { echo "$R has local changes: use a clean checkout"; return; }
+  fi
+  grep -q -- "'--no-telemetry'" "$R/bench/runner/lib/sandbox.js" || { echo "the bench runner in $R does not install konductor with --no-telemetry"; return; }
+  [ -s "$S/plan.json" ] || { echo "no frozen v4 plan at $S/plan.json"; return; }
+  arm=$(node -p "require('$S/plan.json').adaptiveArm")
+  [ -d "${arm#*=dir:}" ] || { echo "the frozen adaptive arm tree ${arm#*=dir:} is missing"; return; }
+  [ -s "$TASKS_C/manifest.json" ] || { echo "no study C task copy at $TASKS_C"; return; }
+  want=$(node -e "console.log(require('$R/bench/ops/prompt-fixes/carddemo-git.js').treeHash('$R/bench/complex/hidden/$CARD_TASK'))")
+  got=$(node -p "require('$TASKS_C/manifest.json').hashes.hidden")
+  [ "$want" = "$got" ] || { echo "$TASKS_C holds other hidden tests than $R"; return; }
+  [ -s "$SIGNOFF" ] && [ "$(cut -d' ' -f1 "$SIGNOFF")" = "$(sha256sum "$R/$CX_KEY_REL" | cut -d' ' -f1)" ] || { echo "the CardDemo Pattern key is not signed off for its current bytes ($SIGNOFF)"; return; }
+  [ -x "$PY312" ] || { echo "no Python 3.12: set PY312"; return; }
+}
+
+# find_py312: sets PY312 to the newest mise Python 3.12 unless it is set (study C ran its hidden tests on it).
+find_py312() { [ -n "$PY312" ] || PY312=$(ls -d "$HOME"/.local/share/mise/installs/python/3.12.*/bin/python3.12 2> /dev/null | sort -V | tail -1); }
+
+# card_cell ARM REP: one paid CardDemo run after the pin, login and cap checks.
+card_cell() {
+  local arm=$1 rep=$2 U here unknown left limit floor rc=0
+  local -a A=()
+  U=$FU/carddemo/runs/$CARD_TASK/$arm/r$rep
+  [ -e "$U.done" ] && return 0
+  kiro_pinned "$KBIN" "$KBIN_PIN"
+  [ "$HOST_CHECK" = 0 ] || "$KBIN" whoami > /dev/null 2>&1 || stop "Kiro login expired: run '$KBIN login', then this script again (it resumes)"
+  read -r here unknown < <(node "$STUDY" spent "$FU/carddemo/runs")
+  [ "${unknown:-0}" = 0 ] || stop "a run of unknown cost is in the ledger; check $FU/carddemo/runs before going on"
+  left=$(calc "$CARD_CAP - $here")
+  limit=$(node -p "Math.min($CARD_RUN_LIMIT, $left)")
+  floor=$(card_floor "$arm")
+  node -e "process.exit($left >= $floor ? 0 : 1)" || stop "cap: $here credits spent of $CARD_CAP; $left left is under the $floor credits $arm rep 1 cost in study C, so $arm r$rep does not start"
+  # shellcheck disable=SC2207
+  A=($(arm_flags "$arm"))
+  A+=(--suite complex --suites-dir "$TASKS_C/suites" --timeout-sec 3600 --tasks "$CARD_TASK" --replicates 1 --replicate-offset $((rep - 1))
+    --parallel 1 --repo-root "$R" --hide "$R" --isolate unshare --seed "$SEED" --model claude-sonnet-5.5 --effort high --agent-engine v3
+    --kiro-bin "$KBIN" --cache "$CACHE" --budget-credits "$left" --run-credit-limit "$limit" --run-credit-limit-mode hard --python "$PY312" --out "$U")
+  [ -f "$U/run-config.json" ] && A+=(--resume)
+  mkdir -p "$(dirname "$U")"
+  say "$CARD_TASK $arm r$rep: start (spent $here of $CARD_CAP credits, hard run limit $limit)"
+  nice -n 10 node "$BENCH_JS" run "${A[@]}" >> "$U.log" 2>&1 || rc=$?
+  say "$CARD_TASK $arm r$rep: exit $rc, spent $(node "$STUDY" spent "$FU/carddemo/runs" | cut -d' ' -f1)"
+  case "$rc" in
+    0) touch "$U.done" ;;
+    3) stop "bench credit guard stopped $arm r$rep (exit 3)" ;;
+    6) stop "login failures (exit 6): run '$KBIN login', then this script again" ;;
+    *) stop "bench exit $rc on $arm r$rep (see $U.log); rerun to resume" ;;
+  esac
+}
+
+carddemo_run() {
+  local c why arm rep
+  find_py312
+  why=$(card_why); [ -z "$why" ] || stop "$why"
+  kiro_pinned "$KBIN" "$KBIN_PIN"
+  for c in "${CARD_CELLS[@]}"; do read -r arm rep <<< "$c"; card_cell "$arm" "$rep"; done
+  say "carddemo done: $(node "$STUDY" spent "$FU/carddemo/runs" | cut -d' ' -f1) credits of $CARD_CAP"
+}
+
+carddemo_plan() {
+  local c arm rep why fv fa
+  find_py312
+  fv=$(card_floor vanilla); fa=$(card_floor konductor-adaptive)
+  echo "CardDemo batchday reps 2 and 3, vanilla and konductor-adaptive (free plan: nothing written, no model call)"
+  for c in "${CARD_CELLS[@]}"; do read -r arm rep <<< "$c"; echo "  $CARD_TASK $arm r$rep"; done
+  echo "runs: ${#CARD_CELLS[@]}, one bench call each, parallel 1; suite complex from $TASKS_C, --timeout-sec 3600; pinned kiro-cli $KBIN (sha256 ${KBIN_PIN:0:12}); model claude-sonnet-5.5, effort high"
+  echo "cap: $CARD_CAP credits; each run gets a hard limit of min($CARD_RUN_LIMIT, credits left) and starts only with its arm's study C rep 1 cost left (vanilla $fv, adaptive $fa)"
+  echo "forecast from study C rep 1: 2 x ($fv + $fa) = $(calc "2 * ($fv + $fa)") credits"
+  echo "new runs: $FU/carddemo/runs (the study C runs are never written)"
+  if [ -f "$KBIN" ] && [ "$(sha256sum "$KBIN" | cut -d' ' -f1)" = "$KBIN_PIN" ]; then echo "check: kiro-cli pin: ok"; else echo "check: kiro-cli pin: NO (a paid start would stop)"; fi
+  why=$(card_why)
+  if [ -z "$why" ]; then echo "check: runner fixes D-314 and D-315, --no-telemetry, frozen arm, task copy, signed key, Python 3.12: ok"; else echo "check: $why (a paid start would stop)"; fi
+  if lock_free; then echo "check: $OWN_LOCK: free"; else echo "check: $OWN_LOCK: HELD by another prompt-fix step (a paid start would refuse)"; fi
+  [ "$HOST_CHECK" = 0 ] && return 0
+  if "$KBIN" whoami > /dev/null 2>&1; then echo "check: kiro-cli login: ok"; else echo "check: kiro-cli login: NO (run '$KBIN login')"; fi
+}
+
+# lock_free: true when no other prompt-fix step holds OWN_LOCK (a probe on fd 8; the lock is let go at once).
+lock_free() { [ ! -e "$OWN_LOCK" ] || (exec 8> "$OWN_LOCK" && flock -n 8); }
+LOCK_MSG="another prompt-fix step (blind-rejudge or arms) holds $OWN_LOCK; nothing started. Wait for it to end (tail $LOG), then rerun"
+
+usage() { echo "usage: bash $0 blind-rejudge|arms|carddemo [--plan | --foreground]"; exit 64; }
 [ $# -ge 1 ] || usage
 CMD=$1; shift
-case "$CMD" in blind-rejudge|arms) ;; *) usage ;; esac
+case "$CMD" in blind-rejudge|arms|carddemo) ;; *) usage ;; esac
 for a in "$@"; do
   case "$a" in --plan) MODE=plan ;; --foreground) MODE=fg ;; *) usage ;; esac
 done
 case "$FU/" in "$OLD"/*) echo "follow-up output must not be under the old runs"; exit 1 ;; esac
-run_step() { if [ "$CMD" = arms ]; then arms_run; else blind_rejudge; fi; }
+run_step() { case "$CMD" in arms) arms_run ;; carddemo) carddemo_run ;; *) blind_rejudge ;; esac; }
 case "$MODE" in
-  plan) if [ "$CMD" = arms ]; then arms_plan; else blind_plan; fi ;;
-  fg) mkdir -p "$FU"; exec 9> "$OWN_LOCK"; flock -n 9 || stop "another prompt-fix step holds $OWN_LOCK"; run_step ;;
+  plan) case "$CMD" in arms) arms_plan ;; carddemo) carddemo_plan ;; *) blind_plan ;; esac ;;
+  fg) mkdir -p "$FU"; exec 9> "$OWN_LOCK"; flock -n 9 || stop "$LOCK_MSG"; run_step ;;
   paid)
+    lock_free || { echo "STOP: $LOCK_MSG"; exit 1; }
     mkdir -p "$FU"
     FU_CHILD=1 setsid nohup bash "$0" "$CMD" --foreground >> "$LOG" 2>&1 < /dev/null &
     echo "$CMD started (pid $!). Watch: tail -f $LOG" ;;

@@ -52,7 +52,7 @@ test('run-rejudge-v4.sh: the stub cases pass (plan, pick, resume, fewer than two
   assert.match(r.stdout, /ALL PASS/);
 });
 
-test('run-v4-followups.sh: the stub cases pass (plans write nothing, blind rejudge scope and resume, arm cells, caps, kiro-cli pin)', { timeout: 100000 }, () => {
+test('run-v4-followups.sh: the stub cases pass (plans write nothing, blind rejudge scope and resume, arm and carddemo cells, caps, kiro-cli pin, lock)', { timeout: 100000 }, () => {
   const env = { ...process.env };
   for (const k of ['S', 'R', 'BENCH_JS', 'BLIND_CAP', 'ARMS_CAP', 'RESERVE', 'RUN_LIMIT', 'KBIN', 'KBIN_PIN', 'OWN_LOCK', 'CACHE', 'FAKE_USD', 'FAKE_CREDITS']) delete env[k];
   const r = spawnSync('bash', [path.join(__dirname, '..', '..', 'ops', 'workspace', 'test-run-v4-followups.sh')], { encoding: 'utf8', env, timeout: 95000 });

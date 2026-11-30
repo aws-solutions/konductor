@@ -3,7 +3,9 @@
 # Stub test of run-v4-followups.sh: a fake bench.js and a fake kiro-cli stand in, so no model call or spend happens.
 # Cases: both --plan runs write nothing; blind-rejudge copies and judges only vanilla and adaptive runs (never the cmux or
 # probe task), runs the paid path with every variable bound, resumes with no call, stops at its cap; arms runs the 12 cells with
-# --timeout-sec 1200 on t6 only, stops on a wrong kiro-cli sha and at its credit cap; the old runs are byte for byte the same.
+# --timeout-sec 1200 on t6 only, stops on a wrong kiro-cli sha and at its credit cap; carddemo runs its 4 cells in order with
+# study C's flags and a hard limit of min(270, left), stops at its cap, on a wrong sha, on a failed check and while another
+# step holds the lock; the old runs are byte for byte the same.
 #   bash test-run-v4-followups.sh
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -19,7 +21,7 @@ cat > "$T/bench.js" <<'EOF'
 const fs = require('fs'); const path = require('path');
 const [cmd, ...rest] = process.argv.slice(2);
 const opt = (k) => { const i = rest.indexOf('--' + k); return i < 0 ? null : rest[i + 1]; };
-fs.appendFileSync(process.env.CALLS, `${cmd} run=${opt('run')} arms=${opt('arms')} tasks=${opt('tasks')} off=${opt('replicate-offset')} timeout=${opt('timeout-sec')} budget=${opt('budget-usd') || opt('budget-credits')} out=${opt('out')} plan=${rest.includes('--plan')}\n`);
+fs.appendFileSync(process.env.CALLS, `${cmd} run=${opt('run')} arms=${opt('arms')} tasks=${opt('tasks')} off=${opt('replicate-offset')} timeout=${opt('timeout-sec')} budget=${opt('budget-usd') || opt('budget-credits')} limit=${opt('run-credit-limit')} mode=${opt('run-credit-limit-mode')} suite=${opt('suite')} py=${opt('python')} out=${opt('out')} plan=${rest.includes('--plan')}\n`);
 if (cmd === 'report') { fs.mkdirSync(opt('out'), { recursive: true }); fs.writeFileSync(path.join(opt('out'), 'report.md'), 'report\n'); process.exit(0); }
 if (cmd === 'judge' && rest.includes('--plan')) {
   console.log((process.env.FAKE_CUES ? 'arm cues: 1 bundle(s) still name their arm (x|t|1: Plan: solo)' : 'arm cues: none (every bundle is blind)') + '\nalready cached: 0 of 3 (free); live calls: 3\nestimated spend: low $0.01 USD (mean), high $0.02 USD (every call at its p90)');
@@ -37,7 +39,7 @@ if (cmd === 'run') {
   fs.appendFileSync(path.join(out, 'credit-ledger.jsonl'), JSON.stringify({ at: new Date().toISOString(), kind: 'run', unit: 'credits', credits: Number(process.env.FAKE_CREDITS || 10), cached: false, ok: true }) + '\n');
 }
 EOF
-printf '#!/bin/sh\nexit 0\n' > "$T/kiro"; chmod +x "$T/kiro"
+printf '#!/bin/sh\nexit 0\n' > "$T/kiro"; chmod +x "$T/kiro"; cp "$T/kiro" "$T/py"
 KSHA=$(sha256sum "$T/kiro" | cut -d' ' -f1)
 
 # fresh: a new S with finished runs, a cache and a frozen plan.
@@ -56,7 +58,7 @@ fresh() {
 snap() { (cd "$T/S" && find runs -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum); }
 run() {
   S=$T/S R=$T/R BENCH_JS=$T/bench.js HOST_CHECK=0 GIT_CHECK=0 KBIN=$T/kiro KBIN_PIN=${KBIN_PIN_T:-$KSHA} OWN_LOCK=$T/lock CACHE=$T/cache CALLS=$CALLS \
-    BLIND_CAP=${BLIND_CAP_T:-6} ARMS_CAP=${ARMS_CAP_T:-550} FAKE_CUES=${FAKE_CUES:-} FAKE_USD=${FAKE_USD:-0.5} FAKE_CREDITS=${FAKE_CREDITS:-10} bash "$SUT" "$@" > "$T/out" 2>&1
+    PY312=$T/py BLIND_CAP=${BLIND_CAP_T:-6} ARMS_CAP=${ARMS_CAP_T:-550} FAKE_CUES=${FAKE_CUES:-} FAKE_USD=${FAKE_USD:-0.5} FAKE_CREDITS=${FAKE_CREDITS:-10} bash "$SUT" "$@" > "$T/out" 2>&1
 }
 R_REAL=$(cd "$HERE/../../.." && pwd -P)
 mkdir -p "$T/R"; ln -s "$R_REAL/bench" "$T/R/bench"
@@ -116,5 +118,66 @@ ok
 # 9. wrong kiro-cli sha stops before any run
 fresh; KBIN_PIN_T=deadbeef run arms --foreground; grep -q 'not the pinned kiro-cli' "$T/out" || fail "no pin stop"
 [ "$(grep -c '^run ' "$CALLS")" = 0 ] || fail "ran with a wrong pin"
+ok
+
+# card_fresh: fresh, plus what carddemo needs: study C rep 1 ledgers (vanilla 75, adaptive 120), the task copy with R's hidden
+# tests, the signed key and a plan whose adaptive arm tree exists.
+card_fresh() {
+  local arm c
+  fresh
+  for c in vanilla:75 konductor-adaptive:120; do
+    arm=${c%%:*}; mkdir -p "$T/S/runs/C/cx-carddemo-batchday/$arm/r1"
+    echo "{\"kind\":\"run\",\"unit\":\"credits\",\"credits\":${c#*:},\"cached\":false,\"ok\":true}" > "$T/S/runs/C/cx-carddemo-batchday/$arm/r1/credit-ledger.jsonl"
+  done
+  mkdir -p "$T/S/tasks-c/suites" "$T/arm-tree"
+  node -e "const h = require('$R_REAL/bench/ops/prompt-fixes/carddemo-git.js').treeHash('$R_REAL/bench/complex/hidden/cx-carddemo-batchday'); console.log(JSON.stringify({ hashes: { hidden: h } }))" > "$T/S/tasks-c/manifest.json"
+  echo "$(sha256sum "$R_REAL/bench/complex/fixtures/cx-carddemo-batchday/.bench-answer-key.md" | cut -d' ' -f1) 2026-11-28T00:00Z owner" > "$T/S/carddemo-key.signoff"
+  echo "{\"adaptiveArm\":\"konductor-adaptive=dir:$T/arm-tree\"}" > "$T/S/plan.json"
+}
+cruns() { grep -c '^run ' "$CALLS"; }
+# 10. carddemo --plan: 4 runs, cap 400, forecast 2 x (75 + 120), checks ok, lock free; writes nothing
+card_fresh; before=$(snap)
+run carddemo --plan || fail "carddemo --plan exit"
+grep -q 'runs: 4' "$T/out" && grep -q 'cap: 400 credits' "$T/out" && grep -q '= 390 credits' "$T/out" || fail "carddemo --plan lacks runs, cap or forecast"
+grep -q 'Python 3.12: ok' "$T/out" && grep -q 'kiro-cli pin: ok' "$T/out" && grep -q "$T/lock: free" "$T/out" || fail "carddemo --plan checks"
+[ "$(snap)" = "$before" ] && [ ! -e "$T/S/followup" ] && [ "$(cruns)" = 0 ] || fail "carddemo --plan wrote or ran"
+ok
+# 11. carddemo paid path: vanilla r2, adaptive r2, vanilla r3, adaptive r3, as study C ran (complex suite, 3600 s, Python 3.12),
+#     a hard limit of min(270, left), the frozen arm; no coordinator; old runs unchanged
+card_fresh; before=$(snap)
+FAKE_CREDITS=50 run carddemo --foreground || fail "carddemo paid exit: $(tail -3 "$T/out")"
+[ "$(cruns)" = 4 ] || fail "expected 4 carddemo runs, got $(cruns)"
+[ "$(grep '^run ' "$CALLS" | sed -n 's#.*out=[^ ]*/carddemo/runs/cx-carddemo-batchday/\([^ ]*\) .*#\1#p' | paste -sd' ')" = "vanilla/r2 konductor-adaptive/r2 vanilla/r3 konductor-adaptive/r3" ] || fail "carddemo order"
+[ "$(grep '^run ' "$CALLS" | grep -c 'tasks=cx-carddemo-batchday .*timeout=3600 .*mode=hard suite=complex py=')" = 4 ] || fail "carddemo flags"
+[ "$(grep '^run ' "$CALLS" | sed -n 's/.* off=\([0-9]*\) .* limit=\([0-9.]*\) .*/\1:\2/p' | paste -sd' ')" = "1:270 1:270 2:270 2:250" ] || fail "offsets or limits: $(grep '^run ' "$CALLS")"
+grep -q "arms=konductor-adaptive=dir:$T/arm-tree" "$CALLS" || fail "adaptive arm from plan"
+! grep -q coordinator "$CALLS" || fail "a coordinator run"
+[ "$(snap)" = "$before" ] || fail "old runs changed"
+ok
+# 12. carddemo resume: no call
+: > "$CALLS"; run carddemo --foreground || fail "carddemo resume exit"
+[ "$(cruns)" = 0 ] || fail "carddemo resume ran"
+ok
+# 13. carddemo cap: 150 a run gives limits 270, 250, 100, then 50 left is under the adaptive 120 and the step stops
+card_fresh; FAKE_CREDITS=150 run carddemo --foreground; grep -q 'STOP: cap: 450 credits spent of 400' "$T/out" || fail "no carddemo cap stop"
+[ "$(grep '^run ' "$CALLS" | sed -n 's/.* limit=\([0-9.]*\) .*/\1/p' | paste -sd' ')" = "270 250 100" ] || fail "carddemo limits under the cap: $(grep '^run ' "$CALLS")"
+ok
+# 14. wrong kiro-cli sha stops before any carddemo run
+card_fresh; KBIN_PIN_T=deadbeef run carddemo --foreground; grep -q 'not the pinned kiro-cli' "$T/out" || fail "no carddemo pin stop"
+[ "$(cruns)" = 0 ] || fail "carddemo ran with a wrong pin"
+ok
+# 15. a check that fails (key not signed for its bytes) stops before any run, and --plan names it
+card_fresh; echo "deadbeef x owner" > "$T/S/carddemo-key.signoff"
+run carddemo --plan; grep -q 'not signed off' "$T/out" || fail "plan did not name the unsigned key"
+run carddemo --foreground; grep -q 'STOP: the CardDemo Pattern key' "$T/out" && [ "$(cruns)" = 0 ] || fail "ran with an unsigned key"
+ok
+# 16. another step holds the lock: --plan says so; the paid start refuses at once (before detaching), and so does --foreground
+card_fresh; exec 7> "$T/lock"; flock -n 7 || fail "test could not take the lock"
+run carddemo --plan; grep -q 'HELD by another prompt-fix step' "$T/out" || fail "plan did not see the held lock"
+run carddemo && fail "paid start ran with the lock held"
+grep -q 'another prompt-fix step (blind-rejudge or arms) holds' "$T/out" && ! grep -q 'started (pid' "$T/out" || fail "paid start did not refuse cleanly"
+run carddemo --foreground && fail "foreground ran with the lock held"
+grep -q 'STOP: another prompt-fix step' "$T/out" && [ "$(cruns)" = 0 ] && [ ! -e "$T/S/followup/carddemo" ] || fail "foreground did not refuse cleanly"
+exec 7>&-
 ok
 echo "ALL PASS ($pass cases)"
