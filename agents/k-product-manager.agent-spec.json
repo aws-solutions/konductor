@@ -28,7 +28,7 @@
       ]
     },
     "context": {
-      "contextNames": ["k-core-rules.md", "k-specialist-rules.md"]
+      "contextNames": ["k-core-rules.md"]
     },
     "mcpRegistry": {},
     "agentSops": {
