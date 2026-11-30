@@ -109,6 +109,10 @@ struct CollisionReport {
 /// classification out of sync with the text it's actually matching.
 const SKILL_NOT_FOUND_PREFIX: &str = "skill not found: ";
 const SKILL_UNREADABLE_PREFIX: &str = "skill file unreadable: ";
+/// Every `get_skill` error about a reference file of a skill that was found starts with this (not
+/// found, name not allowed, resolves outside, unreadable), so the counters can keep the skill name
+/// for them. A test pins each message to it.
+const REFERENCE_ERROR_PREFIX: &str = "reference ";
 const TOO_LARGE_MARKER: &str = "too large";
 
 /// Rejects any key in `args` not present in `allowed`, naming every
@@ -658,6 +662,15 @@ impl SkillLookupServer {
             return Err(outside());
         }
         let metadata = std::fs::metadata(&resolved).map_err(unreadable)?;
+        // A directory or a FIFO named `x.md` is not a reference: refuse it before a read can block.
+        // Residual TOCTOU, as in `get_prompt_by_name`: a swap between this check and the read is
+        // bounded and accepted, and containment was checked on the canonical path just above.
+        if !metadata.is_file() {
+            return Err(McpErrorData::invalid_params(
+                format!("reference not found: {shown} (not a regular file)"),
+                None,
+            ));
+        }
         if metadata.len() > MAX_SKILL_BODY_BYTES {
             return Err(reference_too_large_error(
                 &shown,
@@ -880,7 +893,10 @@ fn record_tool_call(
     let skill_name_arg = || {
         args.get("name")
             .and_then(|v| v.as_str())
-            .map(|name| name.split('/').next().unwrap_or(name).to_string())
+            .map(|name| match reference_form(name) {
+                Some((skill, _)) => skill.to_string(),
+                None => name.to_string(),
+            })
     };
 
     match result {
@@ -932,6 +948,7 @@ fn record_tool_call(
             // arm's own convention) for those.
             let name_was_resolved = tool_name == "get_skill"
                 && (err.message.starts_with(SKILL_UNREADABLE_PREFIX)
+                    || err.message.starts_with(REFERENCE_ERROR_PREFIX)
                     || err.message.contains(TOO_LARGE_MARKER));
             let skill_name = if name_was_resolved {
                 skill_name_arg()
@@ -2039,18 +2056,19 @@ mod tool_handlers {
         )
         .unwrap();
         let srv = server(&dir);
-        if srv.index.get("alpha/references/guide.md").is_none() {
-            // The scanner does not index a slash in a name: the case cannot arise.
-            let _ = fs::remove_dir_all(&dir);
-            return;
-        }
+        assert!(
+            srv.index.get("alpha/references/guide.md").is_some(),
+            "the scanner indexes a name with a slash; if that changes, rewrite this test to pin the refusal"
+        );
         let result = srv
             .get_skill(&args(&[("name", "alpha/references/guide.md")]))
             .unwrap();
-        assert!(json_content(&result)["content"]
+        let content = json_content(&result)["content"]
             .as_str()
             .unwrap()
-            .contains("Skill body."));
+            .to_string();
+        assert!(content.contains("Skill body."));
+        assert!(!content.contains("reference body"));
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -2128,6 +2146,7 @@ mod tool_handlers {
             "alpha/references/..",
             "alpha/references/guide.md/",
             "alpha/references/a\\b.md",
+            "alpha/references/a\0b.md",
         ] {
             let err = srv.get_skill(&args(&[("name", name)])).unwrap_err();
             assert_eq!(
@@ -2187,6 +2206,113 @@ mod tool_handlers {
         assert!(!err.message.contains("secret"));
         let _ = fs::remove_dir_all(&dir);
         let _ = fs::remove_dir_all(&outside);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn get_skill_reference_folder_that_is_a_symlink_out_of_the_skill_is_refused() {
+        let dir = temp_dir("get-skill-reference-folder-symlink");
+        write_skill(&dir, "alpha", "first", &[]);
+        let outside = temp_dir("get-skill-reference-folder-symlink-outside");
+        fs::write(outside.join("guide.md"), "outside\n").unwrap();
+        std::os::unix::fs::symlink(&outside, dir.join("alpha").join("references")).unwrap();
+        let err = server(&dir)
+            .get_skill(&args(&[("name", "alpha/references/guide.md")]))
+            .unwrap_err();
+        assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS);
+        assert!(
+            err.message.contains("resolves outside"),
+            "got: {}",
+            err.message
+        );
+        assert!(!err.message.contains("outside\n"));
+        let _ = fs::remove_dir_all(&dir);
+        let _ = fs::remove_dir_all(&outside);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn get_skill_reference_symlinked_to_a_file_beside_references_is_refused() {
+        // Inside the skill is not enough: the file must be inside references/.
+        let dir = temp_dir("get-skill-reference-up-symlink");
+        write_skill(&dir, "alpha", "first", &[]);
+        write_reference(&dir, "alpha", "guide.md", "x\n");
+        std::os::unix::fs::symlink(
+            dir.join("alpha").join("SKILL.md"),
+            dir.join("alpha").join("references").join("up.md"),
+        )
+        .unwrap();
+        let err = server(&dir)
+            .get_skill(&args(&[("name", "alpha/references/up.md")]))
+            .unwrap_err();
+        assert!(
+            err.message.contains("resolves outside"),
+            "got: {}",
+            err.message
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn get_skill_reference_that_is_a_directory_is_refused_not_an_internal_error() {
+        let dir = temp_dir("get-skill-reference-directory");
+        write_skill(&dir, "alpha", "first", &[]);
+        fs::create_dir_all(dir.join("alpha").join("references").join("sub.md")).unwrap();
+        let err = server(&dir)
+            .get_skill(&args(&[("name", "alpha/references/sub.md")]))
+            .unwrap_err();
+        assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS);
+        assert!(
+            err.message.contains("not a regular file"),
+            "got: {}",
+            err.message
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn get_skill_reference_that_is_a_fifo_is_refused_without_blocking() {
+        let dir = temp_dir("get-skill-reference-fifo");
+        write_skill(&dir, "alpha", "first", &[]);
+        write_reference(&dir, "alpha", "guide.md", "x\n");
+        let fifo = dir.join("alpha").join("references").join("pipe.md");
+        let made = std::process::Command::new("mkfifo").arg(&fifo).status();
+        if !matches!(made, Ok(status) if status.success()) {
+            // No mkfifo on this machine: nothing to test.
+            let _ = fs::remove_dir_all(&dir);
+            return;
+        }
+        let err = server(&dir)
+            .get_skill(&args(&[("name", "alpha/references/pipe.md")]))
+            .unwrap_err();
+        assert!(
+            err.message.contains("not a regular file"),
+            "got: {}",
+            err.message
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn every_reference_error_for_a_found_skill_starts_with_the_reference_prefix() {
+        let dir = temp_dir("get-skill-reference-prefix");
+        write_skill(&dir, "alpha", "first", &[]);
+        write_reference(&dir, "alpha", "guide.md", "x\n");
+        let srv = server(&dir);
+        for name in [
+            "alpha/references/missing.md",
+            "alpha/references/../SKILL.md",
+            "alpha/references/a\0b.md",
+        ] {
+            let err = srv.get_skill(&args(&[("name", name)])).unwrap_err();
+            assert!(
+                err.message.starts_with(REFERENCE_ERROR_PREFIX),
+                "{name:?}: got {}",
+                err.message
+            );
+        }
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[cfg(unix)]
@@ -2712,7 +2838,7 @@ mod telemetry_counters {
         std::fs::write(refs.join("big.md"), "x".repeat(1024 * 1024 + 1)).unwrap();
         let (server, counters) = server_with_counters(&dir);
 
-        for file in ["guide.md", "big.md"] {
+        for file in ["guide.md", "big.md", "nope.md"] {
             let mut args = serde_json::Map::new();
             args.insert(
                 "name".to_string(),
@@ -2733,7 +2859,8 @@ mod telemetry_counters {
                 Some("demo".to_string()),
                 Some("mcp.invalid_params")
             )),
-            Some(&1)
+            Some(&2),
+            "the too-large file and the missing file both count under the skill: {snap:?}"
         );
         assert!(
             snap.keys()
