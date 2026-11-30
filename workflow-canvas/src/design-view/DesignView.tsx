@@ -97,7 +97,7 @@ export type StageFieldsByKind = Readonly<
 >;
 
 const EARLIER_TEXT_NOTE =
-  'YAML shows an earlier version of the stage edits. The drawing and Properties show the current stage edits, which Save writes; press Redo to come back.';
+  'YAML shows an earlier version of the edits. The drawing and Properties show the current edits, which Save writes; press Redo to come back.';
 
 const STATUS_WORDS: Readonly<Record<DraftStatus, string>> = {
   unchecked: 'Not checked yet',
@@ -290,7 +290,7 @@ export function DesignView({
   // what the places of the stages are read for.
   const [sent, setSent] = useState<string>();
   const sentText = submittedText ?? sent;
-  const history = useEditHistory(savedText, state.draft.params.length);
+  const history = useEditHistory(savedText);
   const draft = useYamlDraft({
     initialText: savedText,
     name: state.saved.name,
@@ -320,8 +320,8 @@ export function DesignView({
   useEffect(() => {
     if (held.current === loaded) return;
     held.current = loaded;
-    reset(savedText, state.draft.params.length);
-  }, [loaded, savedText, reset, state.draft.params.length]);
+    reset(savedText);
+  }, [loaded, savedText, reset]);
   // The draft opens its text unchecked, so the keys of a stage are read from
   // a check of the file as it was loaded, and where each stage of the draft
   // came from in that same file is read beside it.
@@ -348,13 +348,9 @@ export function DesignView({
   // can write, so undo always lands on one.
   useEffect(() => {
     if (written !== undefined) {
-      record(
-        written,
-        rawText === undefined ? 'stages' : 'text',
-        state.draft.params.length,
-      );
+      record(written, rawText === undefined ? 'stages' : 'text');
     }
-  }, [rawText, record, state.draft.params.length, written]);
+  }, [rawText, record, written]);
   useEffect(() => edit(history.text), [edit, history.text]);
 
   const answer = draft.answer;
@@ -380,13 +376,12 @@ export function DesignView({
   // of this draft only while no stage was added, deleted or moved since.
   const ofNow = answer?.view ? answer : undefined;
   const checked = ofNow ?? draft.lastGood ?? opened.answer;
-  const shownParamCount = history.paramCount ?? state.draft.params.length;
   const stageProblems = useMemo(() => problemsOfDraft(state), [state]);
   const spec = useMemo(
     () => ({
       name: state.saved.view.name,
       intent: state.saved.view.intent,
-      paramCount: shownParamCount,
+      paramCount: state.draft.params.length,
       checkCount: (state.draft.checks ?? []).length,
       stages: state.draft.stages.map((stage) => {
         const from = state.bases.indexOf(stage.id);
@@ -409,9 +404,9 @@ export function DesignView({
     [
       stageProblems,
       state.bases,
+      state.draft.params.length,
       state.draft.stages,
       state.saved.view,
-      shownParamCount,
       state.draft.checks,
     ],
   );
