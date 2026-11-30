@@ -54,6 +54,11 @@ reference.
 - The Specialist handoffs rules move from `context/k-core-rules.md` to a new
   `context/k-specialist-rules.md`, which only the eight `k-*` specialists load. konductor's prompt
   drops the `k-light-ui-testing` direct-execution exception and the TODO Tracking block.
+- konductor's 50-line review exemption counts the whole request (one file, at most 50 lines, no
+  branch or merge, no other writer, nothing touching auth, secrets, data or infrastructure, checks
+  passed); a team plan is never exempt. Every final reply after a file change ends with `Review
+  gate: ran <agent-name>` or `Review gate: not-needed`. The mux and cmux orchestrators keep their
+  own exemption wording.
 
 ## [2.0.0] - 2026-11-25
 
