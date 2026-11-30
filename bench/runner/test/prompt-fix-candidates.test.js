@@ -367,3 +367,25 @@ test('the v5q arm carries the conflict fixes V5Q-F1, F2 and F3 byte for byte, an
   assert.ok(SAGE_EDITS.find((e) => e.fix === 'S421.4').after.includes('before any write, spawn or second read'), 'S421.4 is the merged bullet');
   for (const fix of ['S415.1', 'S421.6']) assert.ok(!SAGE_EDITS.some((e) => e.fix === fix), `${fix} stays out`);
 });
+
+// PR-S1 (konductor branch crew/mate/kv5-16-skill-routing) carries SR1 and SR2 on top of PR-S2 (kv5-15-get-skill-sop, Fable's Change 3).
+// The whole arm equals its head for every installed file the edits touch; the one allowed difference is Change 3's routing clause in
+// Verification Protocol item 1, which the arm leaves out (Change 3 is not in the arm; its get_skill SOP fallback is Rust, not text).
+const PR_S1 = '6bfe022ba';
+const hasS1 = spawnSync('git', ['-C', repo, 'cat-file', '-e', `${PR_S1}^{commit}`]).status === 0;
+const CHANGE3_CLAUSE = ' `k-quality-assurance` for E2E or browser test code,';
+test('the whole v5q arm equals the PR-S1 head, except Change 3\'s routing clause', { skip: (!hasBase || !hasS1) && 'no c042c7ba or PR-S1 head in this clone' }, () => {
+  const read = (rel) => spawnSync('git', ['-C', repo, 'show', `${BASE}:${rel}`], { encoding: 'utf8', maxBuffer: 1 << 26 }).stdout;
+  const arm = [...EDITS, ...REPLY_EDITS, ...V3_EDITS, ...V4_EDITS, ...SAGE_EDITS.filter((e) => !e.doubt), ...V5Q_EDITS];
+  const out = applyEdits(read, arm);
+  const docs = new Set(['cli/README.md', 'docs/user-guide/concepts.md']);
+  const touched = [...new Set(arm.map((e) => e.file.replace('#systemPrompt', '')))].filter((f) => !docs.has(f));
+  for (const rel of touched) {
+    const top = spawnSync('git', ['-C', repo, 'show', `${PR_S1}:${rel}`], { encoding: 'utf8', maxBuffer: 1 << 26 }).stdout;
+    if (rel !== SPEC) { assert.equal(out.get(rel), top, `${rel} equals PR-S1`); continue; }
+    const pr = JSON.parse(top);
+    assert.equal(pr.config.systemPrompt.split(CHANGE3_CLAUSE).length, 2, 'the Change 3 clause is in PR-S1 once');
+    pr.config.systemPrompt = pr.config.systemPrompt.replace(CHANGE3_CLAUSE, '');
+    assert.deepEqual(JSON.parse(out.get(rel)), pr, `${rel} equals PR-S1 without the Change 3 clause`);
+  }
+});
