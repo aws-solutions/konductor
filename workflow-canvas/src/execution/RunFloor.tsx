@@ -5,7 +5,7 @@ import { ConsoleDock } from './ConsoleDock';
 import { RunDrawing } from './RunDrawing';
 import { RunHistoryList } from './RunHistoryList';
 import { RunProgressStrip } from './RunProgressStrip';
-import { StagePanel } from './StagePanel';
+import { StagePanel, STAGE_PANEL_FIRST_TAB } from './StagePanel';
 import { shownStage } from './core/run-floor';
 import type { FollowedRun } from './core/run-follow';
 import type { RunSummaryRow } from './core/run-history';
@@ -37,6 +37,12 @@ function Stages({
   reasonSentence: ReasonSentence;
 }) {
   const [picked, setPicked] = useState<string>();
+  // The chosen tab is held here, above the key of the panel below: with no
+  // stage picked the panel follows the stage at work, so a tab held inside it
+  // would drop back to Agent every time the run moved on, and someone who
+  // opened Console to watch a live run would have to choose it again at each
+  // stage.
+  const [tab, setTab] = useState(STAGE_PANEL_FIRST_TAB);
   // Runs of one workflow share stage names, so a pick of one run must not
   // carry into the next. The pick is dropped here rather than by keying this
   // on the run id: that would mount the drawing again, and a canvas that has
@@ -81,6 +87,8 @@ function Stages({
             runFinished={runFinished}
             checks={stageCheckRows(shown.name, checks)}
             reasonSentence={reasonSentence}
+            tab={tab}
+            onTab={setTab}
           />
         )}
       </div>
@@ -101,7 +109,8 @@ const NO_CHECKS: readonly CheckRow[] = [];
  * takes what it shows and fetches nothing. The drawing is the Design drawing
  * without its editing; picking a card in it opens that stage's panel, which
  * comes next in the Tab order. Runs of one workflow share stage names, so the
- * pick is dropped whenever `runId` changes.
+ * pick is dropped whenever `runId` changes. The tab chosen in the panel is
+ * held here, so it stays chosen as the run moves from stage to stage.
  */
 export function RunFloor({
   workflow,

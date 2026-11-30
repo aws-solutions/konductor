@@ -1,14 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { useState, type ComponentProps } from 'react';
 import { describe, expect, it } from 'vitest';
 import type { WorkflowView } from '../api/types';
 import { HELLO_TEXT, HELLO_VIEW } from '../test-support/fixtures';
-import { StagePanel } from './StagePanel';
+import { StagePanel, STAGE_PANEL_FIRST_TAB } from './StagePanel';
 import type { CheckRow } from './core/run-checks';
 import type { FollowedStage } from './core/run-follow';
 
 const reasonSentence = (code: string) =>
   code === 'TIMEOUT' ? 'The stage ran out of time.' : undefined;
+
+/** The panel with the chosen tab held above it, as the run floor holds it. */
+function Panel(
+  props: Omit<ComponentProps<typeof StagePanel>, 'tab' | 'onTab'>,
+) {
+  const [tab, setTab] = useState(STAGE_PANEL_FIRST_TAB);
+  return <StagePanel {...props} tab={tab} onTab={setTab} />;
+}
 
 function stageOf(change: Partial<FollowedStage> = {}): FollowedStage {
   return {
@@ -34,7 +43,7 @@ function renderPanel({
   checks?: readonly CheckRow[];
 } = {}) {
   return render(
-    <StagePanel
+    <Panel
       stage={stage}
       workflow={workflow}
       harness="kiro-cli"
@@ -191,7 +200,7 @@ describe('StagePanel', () => {
 
   it('says when its keys are the file now and not the one the run used', () => {
     render(
-      <StagePanel
+      <Panel
         stage={stageOf()}
         workflow={HELLO_VIEW}
         harness="kiro-cli"

@@ -95,6 +95,7 @@ const pickedCard = (name: string) =>
 const detail = (name: string) => screen.getByRole('region', { name });
 const consoleBox = (name: string) =>
   screen.getByRole('region', { name: `Console lines of ${name}` });
+const stageTab = (name: string) => screen.getByRole('tab', { name });
 
 describe('RunFloor when the run is over with no last event', () => {
   it('says the run ended instead of naming a stage at work', () => {
@@ -244,6 +245,21 @@ describe('RunFloor', () => {
     rerender(floor(later));
 
     expect(pickedCard('draft')).toBeTruthy();
+  });
+
+  it('keeps the chosen tab as the run moves on to the next stage', () => {
+    const atDraft = runWith([
+      { seq: 1, type: 'stage_state', stage: 'draft', status: 'running' },
+      line(2, 'draft', 1, 'Reading the goal'),
+    ]);
+    const { rerender } = renderFloor(atDraft);
+    fireEvent.click(stageTab('Console'));
+
+    rerender(floor(RUNNING));
+
+    expect(pickedCard('review')).toBeTruthy();
+    expect(stageTab('Console').getAttribute('aria-selected')).toBe('true');
+    expect(stageTab('Agent').getAttribute('aria-selected')).toBe('false');
   });
 
   it('drops the pick when the floor moves to another run', () => {
