@@ -40,10 +40,9 @@ reference.
 
 - konductor in `auto` mode now chooses per task between working alone and a team (one spawned
   `k-developer` per independent part, or the owner of each phase in order), and says which in a
-  `Plan:` line. Small work stays solo; two or more
-  sizable independent parts, or three or more phases end to end, make a team. Small work stays solo
-  even when it names three or more phases: konductor names the SOP in one line and does each phase
-  itself, in order.
+  `Plan:` line. Two or more sizable independent parts, or three or more phases end to end, make a
+  team. Work of three files or fewer and about 150 lines or fewer stays solo even when it names
+  three or more phases: konductor names the SOP in one line and does each phase itself, in order.
 - konductor stops to ask only when a person can answer: at an SOP name (unless the request says go
   ahead or gives the parameters), for a missing tool (it takes the closest alternative and says so
   in a `Plan changed:` line), and for an ambiguous task where a wrong guess would be costly. Nobody
