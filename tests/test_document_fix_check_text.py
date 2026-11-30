@@ -7,9 +7,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SENTENCE = (
-    "After you fix a document, and before the re-review, check each sentence the fix changed: quote the line that "
-    "supports it, from a source file or from the user's own words in this conversation, or mark the sentence as an "
-    "assumption. A changed sentence with neither is a new finding; correct it before the re-review."
+    "When a document is fixed, whoever makes the fix checks each sentence it changed before the re-review: quote "
+    "the line that supports it, from a source file or from the user's own words in this conversation, or mark the "
+    "sentence as an assumption, and correct a sentence with neither. A fix brief to the document's owner asks for "
+    "this check; when the fix returns, confirm each changed sentence has a quote or an assumption mark."
 )
 
 
