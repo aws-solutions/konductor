@@ -58,9 +58,19 @@
 # and runs bench judge --mode pairwise --baseline vanilla --judge-view bundle: every pair is asked twice with the answers
 # swapped. Before each pair: spend since the first start plus RESERVE must stay within PAIR_CAP. summary.md counts wins,
 # ties and losses over position-consistent pairs only; inconsistent pairs are listed and never scored.
-# Test overrides: S, R, BENCH_JS, HOST_CHECK=0 (no AWS, login or namespace check), GIT_CHECK=0, KBIN, KBIN_PIN, OWN_LOCK,
+# Test overrides (each needs a test OWN_LOCK, D-332; LOCK_TRACE records every lock opened): S, R, BENCH_JS, HOST_CHECK=0 (no AWS, login or namespace check), GIT_CHECK=0, KBIN, KBIN_PIN, OWN_LOCK,
 # CARD_CAP, PY312, V5Q_ARM (an arm spec, so the test builds no arm), V5Q_CAP.
 set -u -o pipefail
+
+# A stub test sets S, R, BENCH_JS, KBIN, HOST_CHECK=0 or GIT_CHECK=0. It must also set its own OWN_LOCK: with the default it
+# would take the owner's real study lock, and a paid step the owner starts meanwhile refuses (DEBT D-332, 2026-11-30).
+REAL_LOCK=/var/tmp/konductor-prompt-fix.lock
+if [ -z "${OWN_LOCK:-}" ] || [ "$OWN_LOCK" = "$REAL_LOCK" ]; then
+  for v in S R BENCH_JS KBIN; do
+    if [ -n "${!v:-}" ]; then echo "refusing: $v is set (a test override) but OWN_LOCK is not a test lock; set OWN_LOCK too (D-332)" >&2; exit 2; fi
+  done
+  if [ "${HOST_CHECK:-1}" = 0 ] || [ "${GIT_CHECK:-1}" = 0 ]; then echo "refusing: HOST_CHECK=0 or GIT_CHECK=0 (a test override) without a test OWN_LOCK (D-332)" >&2; exit 2; fi
+fi
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 R=${R:-$(cd "$HERE/../../.." && pwd -P)}
@@ -83,7 +93,7 @@ RESERVE=${RESERVE:-1.10}
 ARMS_CAP=${ARMS_CAP:-550}
 RUN_LIMIT=${RUN_LIMIT:-100}
 HOST_CHECK=${HOST_CHECK:-1}; GIT_CHECK=${GIT_CHECK:-1}
-OWN_LOCK=${OWN_LOCK:-/var/tmp/konductor-prompt-fix.lock}
+OWN_LOCK=${OWN_LOCK:-$REAL_LOCK}
 KBIN=${KBIN:-/var/tmp/k2x2/bin/kiro-cli-3.7.0/kiro-cli}
 KBIN_PIN=${KBIN_PIN:-0ce273779a370e22d5ea1809a373d320c64c00dba0409a0ed9e9def2ab587874}
 SEED=${SEED:-20261127}
@@ -623,7 +633,10 @@ l1probe_plan() {
 }
 
 # lock_free: true when no other prompt-fix step holds OWN_LOCK (a probe on fd 8; the lock is let go at once).
-lock_free() { [ ! -e "$OWN_LOCK" ] || (exec 8> "$OWN_LOCK" && flock -n 8); }
+# LOCK_TRACE (tests only): a file that gets the path of every lock this script opens, so a test can prove it never opened
+# the real one (D-332).
+trace_lock() { [ -z "${LOCK_TRACE:-}" ] || echo "$OWN_LOCK" >> "$LOCK_TRACE"; }
+lock_free() { [ ! -e "$OWN_LOCK" ] || { trace_lock; (exec 8> "$OWN_LOCK" && flock -n 8); }; }
 LOCK_MSG="another prompt-fix step (blind-rejudge, arms, carddemo, v5q, l1probe or pairwise) holds $OWN_LOCK; nothing started. Wait for it to end (tail $LOG), then rerun"
 
 usage() { echo "usage: bash $0 blind-rejudge|arms|carddemo|v5q|l1probe|pairwise [--plan | --foreground]"; exit 64; }
@@ -637,7 +650,7 @@ case "$FU/" in "$OLD"/*) echo "follow-up output must not be under the old runs";
 run_step() { case "$CMD" in arms) arms_run ;; carddemo) carddemo_run ;; v5q) v5q_run ;; l1probe) l1probe_run ;; pairwise) pairwise_run ;; *) blind_rejudge ;; esac; }
 case "$MODE" in
   plan) case "$CMD" in arms) arms_plan ;; carddemo) carddemo_plan ;; v5q) v5q_plan ;; l1probe) l1probe_plan ;; pairwise) pair_plan ;; *) blind_plan ;; esac ;;
-  fg) mkdir -p "$FU"; exec 9> "$OWN_LOCK"; flock -n 9 || stop "$LOCK_MSG"; run_step ;;
+  fg) mkdir -p "$FU"; trace_lock; exec 9> "$OWN_LOCK"; flock -n 9 || stop "$LOCK_MSG"; run_step ;;
   paid)
     lock_free || { echo "STOP: $LOCK_MSG"; exit 1; }
     mkdir -p "$FU"

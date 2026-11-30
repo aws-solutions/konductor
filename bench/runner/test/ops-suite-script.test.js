@@ -55,7 +55,7 @@ test('run-rejudge-v4.sh: the stub cases pass (plan, pick, resume, fewer than two
 // 34 stub cases (v5q, l1probe and pairwise added on 2026-11-30) take about 130 s on the bench host, so the limit is 200 s.
 test('run-v4-followups.sh: the stub cases pass (plans write nothing, blind rejudge scope and resume, arm and carddemo cells, caps, kiro-cli pin, lock, v5q, l1probe, pairwise)', { timeout: 200000 }, () => {
   const env = { ...process.env };
-  for (const k of ['S', 'R', 'BENCH_JS', 'BLIND_CAP', 'PAIR_CAP', 'ARMS_CAP', 'RESERVE', 'RUN_LIMIT', 'KBIN', 'KBIN_PIN', 'OWN_LOCK', 'CACHE', 'FAKE_USD', 'FAKE_CREDITS']) delete env[k];
+  for (const k of ['S', 'R', 'BENCH_JS', 'BLIND_CAP', 'PAIR_CAP', 'ARMS_CAP', 'LOCK_TRACE', 'RESERVE', 'RUN_LIMIT', 'KBIN', 'KBIN_PIN', 'OWN_LOCK', 'CACHE', 'FAKE_USD', 'FAKE_CREDITS']) delete env[k];
   const r = spawnSync('bash', [path.join(__dirname, '..', '..', 'ops', 'workspace', 'test-run-v4-followups.sh')], { encoding: 'utf8', env, timeout: 195000 });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /ALL PASS/);

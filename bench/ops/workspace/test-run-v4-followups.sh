@@ -5,7 +5,7 @@
 # probe task), runs the paid path with every variable bound, resumes with no call, stops at its cap; arms runs the 12 cells with
 # --timeout-sec 1200 on t6 only, stops on a wrong kiro-cli sha and at its credit cap; carddemo runs its 4 cells in order with
 # study C's flags and a hard limit of min(270, left), stops at its cap, on a wrong sha, on a failed check and while another
-# step holds the lock; pairwise pairs only cells where both arms finished, judges each pair once with --mode pairwise
+# step holds the lock; a test override without its own OWN_LOCK refuses, and no case touches the real lock (D-332); pairwise pairs only cells where both arms finished, judges each pair once with --mode pairwise
 # --baseline vanilla --judge-view bundle, resumes, stops at its cap and on cues, and writes nothing in --plan; the old runs
 # are byte for byte the same.
 #   bash test-run-v4-followups.sh
@@ -14,6 +14,9 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 SUT=$HERE/run-v4-followups.sh
 T=$(mktemp -d "${KIROCREW_SCRATCH:-${TMPDIR:-/tmp}}/test-followups.XXXX")
 trap 'rm -rf "$T"' EXIT
+# The owner's real study lock: no case may open it (D-332). The script writes every lock path it opens to LOCK_TRACE.
+REAL_LOCK=/var/tmp/konductor-prompt-fix.lock
+LOCKS=$T/locks-opened
 CALLS=$T/calls
 pass=0
 fail() { echo "FAIL: $*"; echo "--- out"; cat "$T/out" 2>/dev/null; echo "--- calls"; cat "$CALLS" 2>/dev/null; exit 1; }
@@ -76,7 +79,7 @@ fresh() {
 }
 snap() { (cd "$T/S" && find runs -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum); }
 run() {
-  S=$T/S R=$T/R BENCH_JS=$T/bench.js HOST_CHECK=0 GIT_CHECK=0 KBIN=$T/kiro KBIN_PIN=${KBIN_PIN_T:-$KSHA} OWN_LOCK=$T/lock CACHE=$T/cache CALLS=$CALLS \
+  S=$T/S R=$T/R BENCH_JS=$T/bench.js HOST_CHECK=0 GIT_CHECK=0 KBIN=$T/kiro KBIN_PIN=${KBIN_PIN_T:-$KSHA} OWN_LOCK=$T/lock LOCK_TRACE=$LOCKS CACHE=$T/cache CALLS=$CALLS \
     PY312=$T/py V5Q_ARM=${V5Q_ARM_T:-} V5Q_CAP=${V5Q_CAP_T:-1200} BLIND_CAP=${BLIND_CAP_T:-6} PAIR_CAP=${PAIR_CAP_T:-5} ARMS_CAP=${ARMS_CAP_T:-550} FAKE_CUES=${FAKE_CUES:-} FAKE_USD=${FAKE_USD:-0.5} FAKE_CREDITS=${FAKE_CREDITS:-10} FAKE_L1_MODEL=${FAKE_L1_MODEL:-} bash "$SUT" "$@" > "$T/out" 2>&1
 }
 R_REAL=$(cd "$HERE/../../.." && pwd -P)
@@ -240,6 +243,7 @@ ok
 # 23. arm cues in a v5q bundle: the runs finish, the judge phase refuses before any judge call
 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q FAKE_CUES=1 run v5q --foreground
 grep -q 'D-324' "$T/out" && [ "$(cruns)" = 44 ] && [ "$(grep -c '^judge .*plan=false' "$CALLS")" = 0 ] || fail "v5q judge ran despite cues"
+ok
 # pair_fresh: fresh, plus the arm run dirs pairwise copies (OLD/BATCH/TASK/ARM/rN/ARM/TASK/1/result.json). Only t1 r1 has both
 # vanilla and konductor-adaptive; backlog has vanilla only, and cmux and the probe never pair.
 pair_fresh() {
@@ -313,5 +317,20 @@ exec 7> "$T/lock"; flock -n 7 || fail "test could not take the lock"
 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q run l1probe && fail "l1probe start ran with the lock held"
 grep -q 'STOP: another prompt-fix step' "$T/out" && [ "$(cruns)" = 0 ] || fail "l1probe start did not refuse cleanly"
 exec 7>&-
+ok
+# 35. a test override without a test OWN_LOCK refuses before anything runs, so the real lock is never taken (D-332).
+#     It uses an unknown step name: if the guard were broken, the script would stop at usage (exit 64) before any lock.
+fresh
+for ov in "S=$T/S" "R=$T/R" "BENCH_JS=$T/bench.js" "KBIN=$T/kiro" "HOST_CHECK=0" "GIT_CHECK=0"; do
+  env -u OWN_LOCK "$ov" CALLS=$CALLS bash "$SUT" no-such-step > "$T/out" 2>&1; rc=$?
+  [ "$rc" = 2 ] && grep -q 'D-332' "$T/out" || fail "$ov without OWN_LOCK did not refuse (exit $rc)"
+  env "$ov" OWN_LOCK="$REAL_LOCK" CALLS=$CALLS bash "$SUT" no-such-step > "$T/out" 2>&1; rc=$?
+  [ "$rc" = 2 ] && grep -q 'D-332' "$T/out" || fail "$ov with the real lock path did not refuse (exit $rc)"
+done
+ok
+# 36. every lock any case opened was the test lock, never the owner's real one, and the trace saw opens at all
+[ -s "$LOCKS" ] || fail "no lock open was traced (LOCK_TRACE not wired)"
+! grep -qxF "$REAL_LOCK" "$LOCKS" || fail "a case opened the real lock $REAL_LOCK"
+[ -z "$(grep -vxF "$T/lock" "$LOCKS")" ] || fail "a case opened another lock: $(grep -vxF "$T/lock" "$LOCKS" | sort -u | head -3)"
 ok
 echo "ALL PASS ($pass cases)"
