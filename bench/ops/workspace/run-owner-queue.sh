@@ -188,7 +188,7 @@ plan() {
     i=$((i + 1)); state=todo; [ -e "$(mark_of "$name")" ] && state=done
     echo "  $i. $name: $cap ($state) -- $cmd"
   done <<< "$STEPS"
-  echo "v5q arm: must freeze as ${ARM_HASH:0:12} (now: $(frozen_hash || true))"
+  echo "v5q arm: must freeze as ${ARM_HASH:0:12} (now: $(frozen_hash || echo "not frozen yet; the queue freezes it"))"
   echo "stops: the first failed step; an expired AWS profile before a judge step; a wrong arm hash or kiro-cli sha; a load of 4 or more for $LOAD_WAIT_MAX checks before D-334"
   echo "log: $QLOG (one line per event); summary: $QDIR/summary.txt"
   if pin_ok; then echo "check: kiro-cli pin: ok"; else echo "check: kiro-cli pin: NO (the queue would stop)"; fi
