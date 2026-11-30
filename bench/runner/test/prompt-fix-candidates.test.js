@@ -228,11 +228,12 @@ test('build-candidates --with v5q writes the v5q arm files', { skip: !hasBase &&
 
 // The PR stack top (konductor branch crew/mate/kv5-08-header-lines): v4 plus the Sage edits, doubts included, rebuilds every konductor file the
 // edits touch byte for byte. The arm is that plus the v5q edits, minus the edits in doubt; this test is how the equality was checked.
-const STACK_TOP = 'b5f43ccf2766c3b4e556c4938a5ed2b777b1df66';
+const STACK_TOP = 'cde21a860dcf503b6860f4ebd27d365b5bd37c8f';
 const hasTop = spawnSync('git', ['-C', repo, 'cat-file', '-e', `${STACK_TOP}^{commit}`]).status === 0;
-test('v4 plus every Sage edit equals the PR stack top for each file the edits touch', { skip: (!hasBase || !hasTop) && 'no c042c7ba or PR stack top in this clone' }, () => {
+test('v4 plus every Sage edit and Fable\'s merged Self-Check bullet equals the PR stack top for each file the edits touch', { skip: (!hasBase || !hasTop) && 'no c042c7ba or PR stack top in this clone' }, () => {
   const read = (rel) => spawnSync('git', ['-C', repo, 'show', `${BASE}:${rel}`], { encoding: 'utf8', maxBuffer: 1 << 26 }).stdout;
-  const out = applyEdits(read, [...EDITS, ...REPLY_EDITS, ...V3_EDITS, ...V4_EDITS, ...SAGE_EDITS]);
+  // The stack top carries Fable's merged Self-Check bullet (S421.4 with edit 14), which the arm applies as the v5q edit '14'.
+  const out = applyEdits(read, [...EDITS, ...REPLY_EDITS, ...V3_EDITS, ...V4_EDITS, ...SAGE_EDITS, V5Q_EDITS.find((e) => e.fix === '14')]);
   const touched = [...new Set(SAGE_EDITS.map((e) => e.file.replace('#systemPrompt', '')))];
   for (const rel of touched) {
     const top = spawnSync('git', ['-C', repo, 'show', `${STACK_TOP}:${rel}`], { encoding: 'utf8', maxBuffer: 1 << 26 }).stdout;
