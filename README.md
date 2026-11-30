@@ -245,7 +245,7 @@ for the full fallback chain.
 `konductor` is where you start. It does the work in your session and brings in one fresh specialist
 reviewer at each phase gate; it spawns a specialist to do work only for a tool, skill or SOP it lacks
 or for work it splits into a team (one writer per independent part, or the owner of each phase for a
-request of three or more phases). A failed review gets one fix and one re-review; a CRITICAL or IMPORTANT finding still open after that is reported to you. On Kiro CLI it trusts only reads, so
+request of three or more phases; small work stays solo, even across phases). A failed review gets one fix and one re-review; a CRITICAL or IMPORTANT finding still open after that is reported to you. On Kiro CLI it trusts only reads, so
 each write and shell command asks you first; widen `allowedTools` in your agent config if you want
 fewer prompts.
 
