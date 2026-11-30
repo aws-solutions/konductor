@@ -14,6 +14,7 @@ import type { ReasonSentence } from '../execution/core/stage-detail';
 import { TrustDialog } from '../execution/TrustDialog';
 import { MessageText } from '../workflow/MessageText';
 import { ChecksPanel } from './ChecksPanel';
+import { FollowAlerts } from './FollowAlerts';
 import { ParamFields } from './ParamFields';
 import type { ParamBox } from './run-params';
 import { startsOnEnter, type TrustRefused } from './run-start';
@@ -179,34 +180,12 @@ export function RunView({
           <MessageText text={notice.message} />
         </Alert>
       )}
-      {follow.status.kind === 'failed' && (
-        <Alert
-          type="error"
-          header="The run is no longer followed."
-          data-testid="run-follow-error"
-          action={
-            <Button
-              disabled={!controller.canFollowAgain}
-              onClick={controller.followAgain}
-            >
-              Follow again
-            </Button>
-          }
-        >
-          <MessageText text={follow.status.message} /> The run may still be
-          going on the server. Follow it again to read on from where this page
-          stopped, or reload the page.
-        </Alert>
-      )}
-      {follow.status.kind === 'session_lost' && (
-        <Alert
-          type="error"
-          header="The server no longer knows this session."
-          data-testid="run-session-error"
-        >
-          <MessageText text={follow.status.message} />
-        </Alert>
-      )}
+      <FollowAlerts
+        status={follow.status}
+        place="run"
+        canFollowAgain={controller.canFollowAgain}
+        onFollowAgain={controller.followAgain}
+      />
       {history.failure !== undefined && (
         <Alert type="warning" data-testid="run-history-error">
           {history.failure}

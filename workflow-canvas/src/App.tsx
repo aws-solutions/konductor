@@ -38,6 +38,7 @@ import { oneCheck } from './next-ui/one-check';
 import { useNextData, type NextData } from './next-ui/use-next-data';
 import { PARAMS_LOADING, type ParamsState } from './run-view/run-params';
 import { RunView } from './run-view/RunView';
+import { RunsView } from './runs-view/RunsView';
 import {
   useRunController,
   type RunViewPorts,
@@ -51,8 +52,16 @@ import {
 } from './workflow/load-workflow';
 import { WorkflowGate } from './workflow/WorkflowGate';
 
-type ViewId = 'designer' | 'execution' | 'library';
-type CanvasView = Exclude<ViewId, 'library'>;
+type ViewId = 'designer' | 'execution' | 'library' | 'runs';
+type CanvasView = Extract<ViewId, 'designer' | 'execution'>;
+
+/** The places of the top bar that are not the canvas. */
+const OTHER_PLACES = { library: 'Library', runs: 'Runs' } as const;
+
+/** Whether a view is one of those places rather than a canvas view. */
+function isPlace(view: ViewId): view is keyof typeof OTHER_PLACES {
+  return Object.hasOwn(OTHER_PLACES, view);
+}
 
 /** The canvas views before either can draw. */
 const LOADING_CANVAS_VIEWS: readonly { id: CanvasView; label: string }[] = [
@@ -63,6 +72,7 @@ const LOADING_CANVAS_VIEWS: readonly { id: CanvasView; label: string }[] = [
 const LOADING_VIEWS: readonly { id: ViewId; label: string }[] = [
   ...LOADING_CANVAS_VIEWS,
   { id: 'library', label: 'Library' },
+  { id: 'runs', label: 'Runs' },
 ];
 
 const ACTIVE_RUN_COPY_REASON = 'A run is already active in this workspace.';
@@ -107,7 +117,9 @@ function dataFailures(next: NextData): readonly string[] {
  * Root component: the product bar and places, then the page header with the
  * breadcrumb, workflow name, Design and Run switch, state, flow check and
  * Save control, then the selected view. Design and Run use the loaded
- * workflow, while Library lists shipped workflows through the same session.
+ * workflow, Library lists shipped workflows through the same session, and
+ * Runs lists the past runs of the loaded workflow and draws the floor of the
+ * one that is opened.
  *
  * `nextPortsFor` gives the views the calls they need beyond the session's
  * own. The page, not the view that draws it, follows a run, so a change of
@@ -348,6 +360,39 @@ export function App({
         <WorkflowGate result={result}>{() => null}</WorkflowGate>
       ),
   };
+  const runsView: PageView<ViewId> = {
+    id: 'runs',
+    label: 'Runs',
+    content:
+      nextPorts && editor && loaded && source ? (
+        <RunsView
+          runs={nextRunner.history.runs}
+          failure={nextRunner.history.failure}
+          refreshRuns={nextRunner.history.refresh}
+          workflow={editor.state.saved.view}
+          harness={loaded.harness}
+          text={editor.state.saved.text}
+          readEvents={nextPorts.readEvents}
+          readRunHarness={nextPorts.readRunHarness}
+          scheduler={scheduler}
+          now={() => Date.now()}
+          live={{
+            runId: nextRunner.runId,
+            run: nextRunner.run,
+            progress: nextRunner.progress,
+            ended: nextRunner.ended,
+            source: runSource.source,
+            ofThisRun: runSource.ofThisRun,
+            status: nextRunner.follow.status,
+            canFollowAgain: nextRunner.canFollowAgain,
+            followAgain: nextRunner.followAgain,
+          }}
+          reasonSentence={reasonSentence}
+        />
+      ) : (
+        <WorkflowGate result={result}>{() => null}</WorkflowGate>
+      ),
+  };
   const views: PageView<ViewId>[] = copyBlocked
     ? LOADING_VIEWS.map((blockedView) => ({
         ...blockedView,
@@ -357,7 +402,7 @@ export function App({
           </Alert>
         ),
       }))
-    : [...workflowViews, libraryView];
+    : [...workflowViews, libraryView, runsView];
   useEffect(
     () => swapRisk?.set({ draft: unsaved, run: nextRun.active }),
     [swapRisk, unsaved, nextRun.active],
@@ -366,10 +411,11 @@ export function App({
     <>
       <TopBar
         mode={mode}
-        place={view === 'library' ? 'library' : 'canvas'}
-        onPlace={(place) =>
-          setView(place === 'library' ? 'library' : canvasView)
-        }
+        place={isPlace(view) ? view : 'canvas'}
+        onPlace={(place) => {
+          setLibraryAnnouncement('');
+          setView(place === 'canvas' ? canvasView : place);
+        }}
         onToggle={toggleMode}
       />
       <AppLayout
@@ -383,14 +429,14 @@ export function App({
             defaultPadding
             breadcrumbs={
               <Breadcrumbs
-                workflowName={view === 'library' ? 'Library' : workflowName}
+                workflowName={isPlace(view) ? OTHER_PLACES[view] : workflowName}
               />
             }
             header={
               <Header
                 variant="h1"
                 actions={
-                  view !== 'library' ? (
+                  !isPlace(view) ? (
                     <PageHeaderActions
                       views={workflowViews}
                       active={view}
@@ -408,8 +454,8 @@ export function App({
                   ) : undefined
                 }
               >
-                {view === 'library'
-                  ? 'Library'
+                {isPlace(view)
+                  ? OTHER_PLACES[view]
                   : (workflowName ?? 'Workflow canvas')}
               </Header>
             }

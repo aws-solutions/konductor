@@ -1,0 +1,93 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/*
+ * The Runs place: the list of past runs and the head of the one that is
+ * opened, for the light and the dark mode. A test
+ * (runs-view-contrast.test.ts) checks that these colours are the theme's and
+ * reach WCAG AA in both modes.
+ */
+.wf-runs {
+  --wf-runs-bg: #ffffff;
+  --wf-runs-border: #e0dad0;
+  --wf-runs-text: #16131f;
+  --wf-runs-text-muted: #56516a;
+  --wf-runs-running: #6236f0;
+  --wf-runs-passed: #0b7a52;
+  --wf-runs-halted: #b3261e;
+
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--wf-runs-text);
+}
+
+:root[data-theme='dark'] .wf-runs {
+  --wf-runs-bg: #171331;
+  --wf-runs-border: #2a2450;
+  --wf-runs-text: #f5f3ee;
+  --wf-runs-text-muted: #9c93b8;
+  --wf-runs-running: #a78bfa;
+  --wf-runs-passed: #3ddc97;
+  --wf-runs-halted: #ff8b8b;
+}
+
+.wf-runs-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--wf-runs-bg);
+  list-style: none;
+}
+
+.wf-runs-row,
+.wf-runs-opened-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.wf-runs-row {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--wf-runs-border);
+}
+
+.wf-runs-row:last-child {
+  border-bottom: 0;
+}
+
+.wf-runs-row .wf-runs-id {
+  flex: 1 1 200px;
+}
+
+.wf-runs-state {
+  font-weight: 600;
+}
+
+.wf-runs-running {
+  color: var(--wf-runs-running);
+}
+
+.wf-runs-passed {
+  color: var(--wf-runs-passed);
+}
+
+.wf-runs-halted {
+  color: var(--wf-runs-halted);
+}
+
+/* A run whose events stop without saying how it ended: no outcome to colour. */
+.wf-runs-ended {
+  color: var(--wf-runs-text-muted);
+}
+
+.wf-runs-id {
+  font-family: var(--wf-font-code);
+}
+
+.wf-runs-muted {
+  margin: 0;
+  color: var(--wf-runs-text-muted);
+}

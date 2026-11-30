@@ -4,7 +4,7 @@ A browser UI for designing and running Konductor workflows. This folder is an
 independent npm project (Vite, React, TypeScript, Cloudscape) and is not part
 of the agent package or the CLI.
 
-The top bar has Library and Canvas places. Canvas has Design and Run views,
+The top bar has Library, Canvas and Runs places. Canvas has Design and Run views,
 picked with a switch in the page header. The Design view loads the workflow
 from the API and draws it: the intent and each stage in list order. A stage
 card shows its name, agent and harness, plus its outcome or first prompt line.
@@ -23,7 +23,8 @@ workflow. Nothing in that drawing, panel or dock can be edited. A blocked
 stage shows its reason, and a Run of a workflow that is not trusted opens a
 dialog with the command that trusts it. The Library view lists shipped
 workflows, opens ready entries read-only and copies one into the workflow
-folder. The contract, the stub that serves it and the tests around both are in
+folder. The Runs place lists the past runs of the open workflow and draws the
+floor of the one that is opened. The contract, the stub that serves it and the tests around both are in
 this folder.
 
 ## Layout
@@ -881,6 +882,84 @@ The code follows the ports-and-adapters split of the graph:
   the only follower of a run, and `RunView` draws what it holds. The Design
   and Run views share `WorkflowGate` (loading, error and empty states).
 
+## The Runs place
+
+**Runs** in the top bar is a place of its own, beside Library and Canvas. It
+lists the past runs of the open workflow, newest first, with the state, the id
+and the start time of each, and an **Open** control per row. Opening one shows
+its floor: the same drawing, stage panel and console dock as the Run view, for
+that run. **All runs** goes back to the list. Leaving the place and coming back
+to Canvas returns to the canvas view it was left from.
+
+- The list is `GET /api/runs` as `useRunController` reads it. The place reads
+  it again on the way in, and again when a run opened here ends while the list
+  still has it running: that list holds the runs of other windows too, so a
+  run started or ended elsewhere would otherwise stay as the page last read
+  it. The page also re-reads it whenever its own run changes state.
+- **Open** and **All runs** each take away the control that was pressed, so the
+  focus moves with the screen: the opened run's region takes it on the way in,
+  and that row's **Open** control takes it back on the way out, or the list
+  itself when a fresh read of `GET /api/runs` no longer has the row. A unit
+  test and an e2e test assert each move.
+- A run opened here is read through `GET /api/runs/{id}/events` from the first
+  event, which is how the page takes a run up again after a reload. The run the
+  page is already following is not read a second time: its state comes straight
+  from the follower in `App`. An e2e test and a unit test both assert that no
+  read is made for it. That follower's state comes with it, so an opened live
+  run whose reads stopped shows the same **no longer followed** or **session**
+  alert as the Run view, with the same **Follow again**: both places draw them
+  from `FollowAlerts`. A run this place follows itself keeps its own wording,
+  since it says the reads stopped here.
+- The head of an opened run takes its state from that run's own events, and
+  falls back to the row of the list only until the first of them is read. The
+  list is read again when a run ends, and a read that failed would otherwise
+  leave the head saying `Running` beside a floor that says the run passed; the
+  warning for that failed read is shown in the opened run too. A run whose
+  events stop without a `run_finished` says `Ended`, which is all that is
+  known of it.
+- **The harness of a past run is the run's own.** `GET /api/runs` carries no
+  harness and the events of a run report none, but `Run.harness` does, so
+  opening a run the page did not start reads `GET /api/runs/{id}` once for
+  that one field (`readRunHarness`). Until that read lands, and if it fails,
+  the Agent tab says the harness it shows is the current setting rather than
+  the run's. Only a run this page started itself keeps the session harness,
+  which is the one it started on, and reads nothing: a run the page follows
+  but did not start, having joined it after a 409 or taken it up again after a
+  reload, ran on whatever harness started it, so its harness is read like any
+  other run's.
+- **A past run is drawn against the file as it is saved now.** Nothing in this
+  version of the contract carries the workflow a run used: `GET /api/runs`
+  gives a run's id, start, status and goal, and its events give stage names
+  and states. So a run the page did not start itself says, above the drawing,
+  that the stages are the file as it is saved now; a stage no event of the run
+  named is marked as one the run reported nothing of, in its card and in its
+  panel, rather than carrying the `Not run` of a stage that was in the run and
+  did not start; and a stage the run's events name that the file no longer has
+  is named in that note. A run this page started is drawn from the file it
+  kept at that moment, as the Run view draws it, and says none of this. An
+  immutable workflow snapshot or revision on a run, which a client could read
+  back, would let a past run be drawn as it ran; that is a server dependency,
+  and no contract or stub change was made for it here.
+- A run still going that the page is not already following has its own clock
+  in this place, ticking every `RUN_TICK_MS`, so its elapsed time moves on
+  through a stage that sends nothing for the twenty seconds a long poll can be
+  held. A run the list already has as over waits for its events before it
+  shows how far it got or how long it took: until the first answer the
+  follower holds a run of pending stages, so timing it would say a run the
+  list calls passed is still going. The clock stops for a run that cannot be
+  read at all.
+- The console lines of a past run are gone a minute after it ended, as the
+  contract says, so an older run's console says that no live output is
+  available. Its stage states stay, because the server keeps a run's
+  `stage_state` and `run_finished` events past that minute.
+- **Duration is not in the list.** `RunSummary` in `api/openapi.yaml` carries
+  `started_at` and no end, and reading `GET /api/runs/{id}` once per row would
+  be one request per run, up to 200. So the list says to open a run to see how
+  long it took, and the opened run shows it, timed from the `run_finished`
+  event of that run. A `finished_at` (or a duration) on `RunSummary` would let
+  the list show it; that is a server dependency, and no contract or stub change
+  was made for it here.
+
 ## Theme
 
 The page uses a warm paper palette in light mode and deep violet surfaces in
@@ -903,14 +982,13 @@ and a violet accent.
   `@fontsource/outfit` and `@fontsource/jetbrains-mono` packages (SIL Open
   Font License 1.1). The Latin files are bundled, so the page makes no request
   to a font site.
-- The top bar (`src/chrome/TopBar.tsx`) has the product mark and name, Library
-  and Canvas places, and the **Theme: light** / **Theme: dark** button. The
-  first visit follows the
-  system setting (`prefers-color-scheme`). Pressing the button saves the mode
-  in local storage (`src/theme/mode.ts`), and the saved mode wins from then
-  on. A page that was never switched keeps following the system, but only as it
-  was at load: a later change of the system setting, or of the choice in
-  another tab, shows after a reload.
+- The top bar (`src/chrome/TopBar.tsx`) has the product mark and name, the
+  Library, Canvas and Runs places, and the **Theme: light** / **Theme: dark**
+  button. The first visit follows the system setting (`prefers-color-scheme`).
+  Pressing the button saves the mode in local storage (`src/theme/mode.ts`),
+  and the saved mode wins from then on. A page that was never switched keeps
+  following the system, but only as it was at load: a later change of the
+  system setting, or of the choice in another tab, shows after a reload.
 - The page header has the uppercase breadcrumb `Workflows > <workflow>` (the
   page has no separate workflow index, so no crumb is a link), the workflow
   name as the title ("Workflow canvas" until one has loaded), and the Design
@@ -1020,7 +1098,10 @@ saved with unsaved edits (`next-design-editing.png`, and
 after the run passed (`next-run-passed.png`, and
 `next-run-passed-dark.png` in the dark theme), after a stage stopped the run
 (`next-run-halted.png`) and with the trust dialog open
-(`next-run-trust-required.png`). Pull request descriptions embed these files,
+(`next-run-trust-required.png`). The Runs place is saved as its list
+(`next-runs-list.png`) and with a past run opened on its floor
+(`next-runs-opened.png`, and `next-runs-opened-dark.png` in the dark theme).
+Pull request descriptions embed these files,
 so regenerate and commit them when the UI changes.
 
 Only that script writes the PNGs. It uses its own config,

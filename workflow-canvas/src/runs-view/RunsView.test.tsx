@@ -1,0 +1,900 @@
+// SPDX-License-Identifier: Apache-2.0
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  applyRunEvents,
+  startFollowing,
+  type FollowedRun,
+} from '../execution/core/run-follow';
+import type { WorkflowView } from '../api/types';
+import type { RunSummaryRow } from '../execution/core/run-history';
+import { runProgress } from '../execution/core/run-progress';
+import {
+  DURATION_NOT_IN_LIST,
+  type ReadRunHarness,
+} from '../execution/core/runs-place';
+import { STATE_NOT_REPORTED } from '../execution/core/stage-detail';
+import {
+  EventWaits,
+  HeldEvents,
+  eventsAnswer,
+  finished,
+  passed,
+  running,
+} from '../test-support/held-events';
+import { HELLO_TEXT, HELLO_VIEW, stageViewOf } from '../test-support/fixtures';
+import type { FollowStatus } from '../run-client/use-follow-run';
+import { RunsView, type LiveRun } from './RunsView';
+
+const PASSED_ID = '20261024-0412-a7b3c';
+const LIVE_ID = '20261024-0430-k2m9q';
+// Six seconds after the started_at of the passed row below.
+const NOW = Date.parse('2026-10-24T04:12:11Z');
+
+const RUNS: RunSummaryRow[] = [
+  {
+    run_id: PASSED_ID,
+    started_at: '2026-10-24T04:12:05Z',
+    status: 'passed',
+    goal: 'Add a greeting',
+    goal_truncated: false,
+  },
+  {
+    run_id: LIVE_ID,
+    started_at: '2026-10-24T04:30:11Z',
+    status: 'running',
+    goal: 'Add another greeting',
+    goal_truncated: false,
+  },
+];
+
+const SAVED_SOURCE = { view: HELLO_VIEW, text: HELLO_TEXT };
+
+const FOLLOWING: FollowStatus = { kind: 'following' };
+
+const NO_LIVE_RUN: LiveRun = {
+  runId: undefined,
+  run: undefined,
+  progress: undefined,
+  ended: false,
+  source: SAVED_SOURCE,
+  ofThisRun: false,
+  status: FOLLOWING,
+  canFollowAgain: false,
+  followAgain: () => {},
+};
+
+/** One `console` event of a run, as the API sends it. */
+const consoleAt = (seq: number, stage: string, text: string) => ({
+  seq,
+  type: 'console',
+  stage,
+  n: 1,
+  text,
+});
+
+// The harness of a past run, as `GET /api/runs/{id}` reports it. The session
+// of these tests runs on another one.
+const RUN_HARNESS = 'claude-code';
+const SESSION_HARNESS = 'kiro-cli';
+
+const reasonSentence = (code: string) =>
+  code === 'TIMEOUT' ? 'The stage ran out of time.' : undefined;
+
+function drawn({
+  runs = RUNS,
+  failure,
+  live = NO_LIVE_RUN,
+  events = new HeldEvents(),
+  refreshRuns = vi.fn(),
+  workflow = HELLO_VIEW,
+  waits = new EventWaits(),
+  now = () => NOW,
+  readRunHarness = vi.fn(() => Promise.resolve(RUN_HARNESS)),
+}: {
+  runs?: readonly RunSummaryRow[];
+  failure?: string;
+  live?: LiveRun;
+  events?: HeldEvents;
+  refreshRuns?: () => void;
+  workflow?: WorkflowView;
+  waits?: EventWaits;
+  now?: () => number;
+  readRunHarness?: ReadRunHarness | undefined;
+} = {}) {
+  const view = (shown: readonly RunSummaryRow[]) => (
+    <RunsView
+      runs={shown}
+      {...(failure === undefined ? {} : { failure })}
+      refreshRuns={refreshRuns}
+      workflow={workflow}
+      harness={SESSION_HARNESS}
+      text={HELLO_TEXT}
+      readEvents={events.readEvents}
+      readRunHarness={readRunHarness}
+      scheduler={waits}
+      now={now}
+      live={live}
+      reasonSentence={reasonSentence}
+    />
+  );
+  const { rerender } = render(view(runs));
+  return {
+    events,
+    refreshRuns,
+    waits,
+    readRunHarness,
+    /** Draws again with another list, as a read of `GET /api/runs` does. */
+    listAgain: (shown: readonly RunSummaryRow[]) => rerender(view(shown)),
+  };
+}
+
+const openRun = (runId: string) =>
+  fireEvent.click(screen.getByRole('button', { name: `Open run ${runId}` }));
+
+const settle = () => act(async () => {});
+
+function liveRunOf(over: Partial<LiveRun> = {}): LiveRun {
+  const run: FollowedRun = applyRunEvents(startFollowing(['draft', 'review']), [
+    { seq: 1, type: 'stage_state', stage: 'draft', status: 'passed' },
+    { seq: 2, type: 'stage_state', stage: 'review', status: 'running' },
+  ]);
+  return {
+    runId: LIVE_ID,
+    run,
+    progress: runProgress(run, { startedAt: 0 }, () => 65_000),
+    ended: false,
+    source: SAVED_SOURCE,
+    ofThisRun: true,
+    status: FOLLOWING,
+    canFollowAgain: false,
+    followAgain: () => {},
+    ...over,
+  };
+}
+
+describe('RunsView, the list', () => {
+  it('lists the runs newest first, with the state, the id and the start time', () => {
+    drawn();
+    const rows = screen.getAllByTestId('runs-row');
+
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.textContent).toContain(LIVE_ID);
+    expect(rows[0]?.textContent).toContain('Running');
+    expect(rows[0]?.textContent).toContain('2026-10-24 04:30:11 UTC');
+    expect(rows[1]?.textContent).toContain(PASSED_ID);
+    expect(rows[1]?.textContent).toContain('Passed');
+  });
+
+  it('says where the duration is, since the list does not carry it', () => {
+    drawn();
+
+    expect(screen.getByTestId('runs-duration-note').textContent).toBe(
+      DURATION_NOT_IN_LIST,
+    );
+  });
+
+  it('says a workflow with no run has none, and reads nothing', () => {
+    const { events } = drawn({ runs: [] });
+
+    expect(screen.getByText('No runs yet.')).toBeTruthy();
+    expect(screen.queryByTestId('runs-duration-note')).toBeNull();
+    expect(events.calls).toEqual([]);
+  });
+
+  it('says why the list could not be read', () => {
+    drawn({ failure: 'The runs could not be read.' });
+
+    expect(screen.getByTestId('runs-error').textContent).toContain(
+      'The runs could not be read.',
+    );
+  });
+});
+
+describe('RunsView, a run that is opened', () => {
+  it('reads that run from its first event and draws its floor', async () => {
+    const { events } = drawn();
+
+    openRun(PASSED_ID);
+    await settle();
+
+    expect(events.calls).toEqual([{ runId: PASSED_ID, after: 0 }]);
+    await act(async () => {
+      events.answer(
+        eventsAnswer(
+          [passed(1, 'draft'), passed(2, 'review'), finished(3, 'passed')],
+          { done: true },
+        ),
+      );
+    });
+
+    expect(screen.getByTestId('node-stage-draft').textContent).toContain(
+      'Passed',
+    );
+    expect(screen.getByTestId('run-progress').textContent).toContain(
+      'Run passed.',
+    );
+  });
+
+  it('says how long the run took, from its own last event', async () => {
+    const { events } = drawn();
+
+    openRun(PASSED_ID);
+    await settle();
+    await act(async () => {
+      events.answer(
+        eventsAnswer([passed(1, 'draft'), finished(2, 'passed')], {
+          done: true,
+        }),
+      );
+    });
+
+    // The run started at 04:12:05 and its run_finished says 04:12:05.
+    expect(screen.getByTestId('runs-duration').textContent).toBe('Took 0:00');
+  });
+
+  it('leaves out the column of past runs, since the place is the list', async () => {
+    const { events } = drawn();
+
+    openRun(PASSED_ID);
+    await settle();
+    await act(async () => {
+      events.answer(eventsAnswer([passed(1, 'draft')], { done: true }));
+    });
+
+    expect(screen.queryByRole('heading', { name: 'Past runs' })).toBeNull();
+  });
+
+  it('comes back to the list, and reads nothing more', async () => {
+    const { events } = drawn();
+    openRun(PASSED_ID);
+    await settle();
+    await act(async () => {
+      events.answer(eventsAnswer([passed(1, 'draft')], { done: true }));
+    });
+    const read = events.calls.length;
+
+    fireEvent.click(screen.getByRole('button', { name: 'All runs' }));
+
+    expect(screen.getAllByTestId('runs-row')).toHaveLength(2);
+    expect(events.calls.length).toBe(read);
+  });
+
+  it('takes the run the page already follows from it, without reading again', async () => {
+    const { events } = drawn({ live: liveRunOf() });
+
+    openRun(LIVE_ID);
+    await settle();
+
+    expect(events.calls).toEqual([]);
+    expect(screen.getByTestId('node-stage-draft').textContent).toContain(
+      'Passed',
+    );
+    expect(screen.getByTestId('node-stage-review').textContent).toContain(
+      'Running',
+    );
+    expect(screen.getByTestId('runs-duration').textContent).toBe(
+      'Running for 1:05',
+    );
+  });
+
+  it('says a run that could not be read is not shown', async () => {
+    const { events } = drawn();
+
+    openRun(PASSED_ID);
+    await settle();
+    while (events.waiting) {
+      await act(async () => {
+        events.drop();
+      });
+    }
+
+    expect(screen.getByTestId('runs-follow-error').textContent).toContain(
+      'The run could not be read again here.',
+    );
+  });
+
+  it('picks a stage of the opened run in its drawing', async () => {
+    const { events } = drawn();
+    openRun(PASSED_ID);
+    await settle();
+    await act(async () => {
+      events.answer(
+        eventsAnswer(
+          [
+            passed(1, 'draft'),
+            running(2, 'review'),
+            consoleAt(3, 'review', 'Reading'),
+          ],
+          { done: true },
+        ),
+      );
+    });
+
+    fireEvent.click(screen.getByTestId('node-stage-draft'));
+
+    expect(
+      within(screen.getByRole('region', { name: 'draft' })).getByText('State:')
+        .textContent,
+    ).toBe('State: Passed');
+  });
+
+  it('adds no live region of its own', async () => {
+    const { events } = drawn();
+    openRun(PASSED_ID);
+    await settle();
+    await act(async () => {
+      events.answer(eventsAnswer([passed(1, 'draft')], { done: true }));
+    });
+
+    expect(
+      document.querySelector(
+        '[aria-live]:not([id^="react-flow__aria-live"]), [role="status"], [role="alert"]',
+      ),
+    ).toBeNull();
+  });
+});
+
+describe('RunsView, where the keyboard lands', () => {
+  // Open and All runs each take away the control that was pressed, so the
+  // focus has to be put on what replaced it.
+  it('focuses the opened run when a row is opened', async () => {
+    drawn();
+
+    openRun(PASSED_ID);
+    await settle();
+
+    expect(document.activeElement).toBe(
+      screen.getByRole('region', { name: `Run ${PASSED_ID}` }),
+    );
+  });
+
+  it('gives the focus back to the row that was opened on All runs', async () => {
+    drawn();
+    openRun(PASSED_ID);
+    await settle();
+
+    fireEvent.click(screen.getByRole('button', { name: 'All runs' }));
+    await settle();
+
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: `Open run ${PASSED_ID}` }),
+    );
+  });
+
+  it('focuses the list when the row that was opened is no longer in it', async () => {
+    const { listAgain } = drawn();
+    openRun(PASSED_ID);
+    await settle();
+    listAgain(RUNS.filter((run) => run.run_id !== PASSED_ID));
+
+    fireEvent.click(screen.getByRole('button', { name: 'All runs' }));
+    await settle();
+
+    expect(document.activeElement).toBe(
+      screen.getByRole('region', { name: 'Past runs of this workflow' }),
+    );
+  });
+});
+
+describe('RunsView and the reads it makes', () => {
+  it('reads no run until one is opened', async () => {
+    const { events } = drawn();
+
+    await settle();
+
+    expect(events.calls).toEqual([]);
+  });
+
+  it('reads another run when the opened one changes', async () => {
+    const { events } = drawn();
+    openRun(PASSED_ID);
+    await settle();
+    await act(async () => {
+      events.answer(eventsAnswer([passed(1, 'draft')], { done: true }));
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'All runs' }));
+    openRun(LIVE_ID);
+    await settle();
+
+    // An answer that says the run finished can still lack its last events,
+    // so the follower of the first run may read once more. What matters here
+    // is which runs were read, and that each started from its first event.
+    expect([...new Set(events.calls.map((call) => call.runId))]).toEqual([
+      PASSED_ID,
+      LIVE_ID,
+    ]);
+    expect(events.calls.filter((call) => call.after === 0)).toEqual([
+      { runId: PASSED_ID, after: 0 },
+      { runId: LIVE_ID, after: 0 },
+    ]);
+  });
+});
+
+// The file as a later save left it: the stage the run ran is gone, the one
+// that is left runs another agent, and a third stage has been added.
+const SAVED_SINCE: WorkflowView = {
+  ...HELLO_VIEW,
+  stages: [
+    { ...HELLO_VIEW.stages[1]!, agent: 'k-architect' },
+    stageViewOf('release', 'k-developer'),
+  ],
+};
+
+describe('RunsView, a run drawn against the file saved now', () => {
+  it('says the file is not the run own, and names the stages it lost', async () => {
+    const { events } = drawn({ workflow: SAVED_SINCE });
+
+    openRun(PASSED_ID);
+    await settle();
+    await act(async () => {
+      events.answer(
+        eventsAnswer(
+          [passed(1, 'draft'), passed(2, 'review'), finished(3, 'passed')],
+          { done: true },
+        ),
+      );
+    });
+
+    const note = screen.getByTestId('run-file-note').textContent ?? '';
+    expect(note).toContain('workflow as it is saved now');
+    expect(note).toContain('The API does not keep the file a run used');
+    expect(note).toContain(
+      'This run also reported stages the file no longer has: draft.',
+    );
+  });
+
+  it('claims no state for a stage the run never named', async () => {
+    const { events } = drawn({ workflow: SAVED_SINCE });
+
+    openRun(PASSED_ID);
+    await settle();
+    await act(async () => {
+      events.answer(
+        eventsAnswer([passed(1, 'review'), finished(2, 'passed')], {
+          done: true,
+        }),
+      );
+    });
+
+    fireEvent.click(screen.getByTestId('node-stage-release'));
+
+    const panel = screen.getByRole('region', { name: 'release' });
+    expect(within(panel).queryByText(/^State:/)).toBeNull();
+    expect(within(panel).getByText(STATE_NOT_REPORTED)).toBeTruthy();
+    // Nor does its card in the drawing carry the Not run of a stage that was
+    // in the run and did not start.
+    expect(screen.getByTestId('node-stage-release').textContent).not.toContain(
+      'Not run',
+    );
+    expect(screen.getByTestId('node-stage-review').textContent).toContain(
+      'Passed',
+    );
+  });
+
+  it('keeps the file of the run the page started, and claims it', async () => {
+    drawn({ live: liveRunOf(), workflow: SAVED_SINCE });
+
+    openRun(LIVE_ID);
+    await settle();
+
+    expect(screen.queryByTestId('run-file-note')).toBeNull();
+    // The floor is drawn from the file the live run started from, which still
+    // has the stage a later save took out.
+    expect(screen.getByTestId('node-stage-draft').textContent).toContain(
+      'Passed',
+    );
+  });
+});
+
+describe('RunsView, the state of the run that is opened', () => {
+  it('says what the events of the run say, not a list row left behind', async () => {
+    // The list still has the run as running and could not be read again, as
+    // a failed refresh leaves it.
+    const { events } = drawn({
+      runs: [RUNS[1]!],
+      failure: 'The past runs could not be read.',
+    });
+
+    openRun(LIVE_ID);
+    await settle();
+    await act(async () => {
+      events.answer(
+        eventsAnswer([passed(1, 'draft'), finished(2, 'passed')], {
+          done: true,
+        }),
+      );
+    });
+
+    expect(screen.getByTestId('runs-opened-state').textContent).toBe('Passed');
+    expect(screen.getByTestId('runs-duration').textContent).toContain('Took');
+  });
+
+  it('says the list could not be read while a run is open', async () => {
+    drawn({ failure: 'The past runs could not be read.' });
+
+    openRun(PASSED_ID);
+    await settle();
+
+    expect(screen.getByTestId('runs-error').textContent).toContain(
+      'The past runs could not be read.',
+    );
+  });
+
+  it('says a run whose events stopped without an outcome has ended', async () => {
+    const { events } = drawn({ runs: [RUNS[1]!] });
+
+    openRun(LIVE_ID);
+    await settle();
+    // No `run_finished` comes: the server has no more events for this run,
+    // which is all the page can say about how it ended.
+    while (events.waiting) {
+      await act(async () => {
+        events.answer(eventsAnswer([passed(1, 'draft')], { done: true }));
+      });
+    }
+
+    expect(screen.getByTestId('runs-opened-state').textContent).toBe('Ended');
+  });
+
+  it('falls back to the row of the list before any event is read', async () => {
+    drawn();
+
+    openRun(PASSED_ID);
+    await settle();
+
+    expect(screen.getByTestId('runs-opened-state').textContent).toBe('Passed');
+  });
+});
+
+describe('RunsView, a run the list already has as over', () => {
+  it('times nothing until the events of the run come', async () => {
+    const { events, waits } = drawn();
+
+    openRun(PASSED_ID);
+    await settle();
+
+    // The follower holds a run of pending stages until its first answer.
+    // Timing that would say a run the list calls passed is still going.
+    expect(screen.queryByTestId('runs-duration')).toBeNull();
+    expect(screen.queryByTestId('run-progress')).toBeNull();
+    expect(waits.pendingTicks).toBe(0);
+    expect(screen.getByTestId('runs-opened-state').textContent).toBe('Passed');
+
+    await act(async () => {
+      events.answer(
+        eventsAnswer([passed(1, 'draft'), finished(2, 'passed')], {
+          done: true,
+        }),
+      );
+    });
+
+    expect(screen.getByTestId('runs-duration').textContent).toContain('Took');
+    expect(screen.getByTestId('run-progress').textContent).toContain(
+      'Run passed.',
+    );
+  });
+
+  it('times nothing, and runs no clock, when the run cannot be read', async () => {
+    const { events, waits } = drawn();
+
+    openRun(PASSED_ID);
+    await settle();
+    while (events.waiting) {
+      await act(async () => {
+        events.drop();
+      });
+    }
+
+    expect(screen.getByTestId('runs-follow-error')).toBeTruthy();
+    expect(screen.queryByTestId('runs-duration')).toBeNull();
+    expect(waits.pendingTicks).toBe(0);
+  });
+
+  it('times a run the list has as running from its start', async () => {
+    const { events } = drawn();
+
+    openRun(LIVE_ID);
+    await settle();
+    await act(async () => {
+      events.answer(eventsAnswer([running(1, 'draft')]));
+    });
+
+    expect(screen.getByTestId('runs-duration').textContent).toContain(
+      'Running for',
+    );
+  });
+});
+
+describe('RunsView, the harness of the run that is opened', () => {
+  async function openPastRun(over: Parameters<typeof drawn>[0] = {}) {
+    const drawing = drawn(over);
+    openRun(PASSED_ID);
+    await settle();
+    await act(async () => {
+      drawing.events.answer(
+        eventsAnswer([passed(1, 'draft'), finished(2, 'passed')], {
+          done: true,
+        }),
+      );
+    });
+    fireEvent.click(screen.getByTestId('node-stage-draft'));
+    return drawing;
+  }
+
+  it('shows the harness that run used, not the one of this session', async () => {
+    const { readRunHarness } = await openPastRun();
+
+    const agent = screen.getByRole('tabpanel', { name: 'Agent' });
+    expect(agent.textContent).toContain(RUN_HARNESS);
+    expect(agent.textContent).not.toContain(SESSION_HARNESS);
+    expect(readRunHarness).toHaveBeenCalledWith(PASSED_ID, expect.anything());
+  });
+
+  it('says the harness is the current setting when the run read failed', async () => {
+    await openPastRun({
+      readRunHarness: vi.fn(() => Promise.reject(new Error('No run.'))),
+    });
+
+    const agent = screen.getByRole('tabpanel', { name: 'Agent' });
+    expect(agent.textContent).toContain(SESSION_HARNESS);
+    expect(agent.textContent).toContain(
+      'The harness this run used could not be read',
+    );
+  });
+
+  it('reads no harness for a run the page started and still follows', async () => {
+    const { readRunHarness } = drawn({ live: liveRunOf() });
+
+    openRun(LIVE_ID);
+    await settle();
+    fireEvent.click(screen.getByTestId('node-stage-draft'));
+
+    expect(readRunHarness).not.toHaveBeenCalled();
+    const agent = screen.getByRole('tabpanel', { name: 'Agent' });
+    expect(agent.textContent).toContain(SESSION_HARNESS);
+    expect(agent.textContent).not.toContain(
+      'The harness this run used could not be read',
+    );
+  });
+
+  // A run the page follows but did not start: one it joined after a 409, or
+  // took up again after a reload. It runs on whatever harness started it, so
+  // the session's is no more the run's here than it is for a past run.
+  it('reads the harness of a live run the page did not start', async () => {
+    const { readRunHarness } = drawn({
+      live: liveRunOf({ ofThisRun: false }),
+    });
+
+    openRun(LIVE_ID);
+    await settle();
+    fireEvent.click(screen.getByTestId('node-stage-draft'));
+
+    expect(readRunHarness).toHaveBeenCalledWith(LIVE_ID, expect.anything());
+    const agent = screen.getByRole('tabpanel', { name: 'Agent' });
+    expect(agent.textContent).toContain(RUN_HARNESS);
+    expect(agent.textContent).not.toContain(SESSION_HARNESS);
+  });
+
+  it('says the harness of such a run is the current setting until it is read', async () => {
+    drawn({
+      live: liveRunOf({ ofThisRun: false }),
+      readRunHarness: vi.fn(() => Promise.reject(new Error('No run.'))),
+    });
+
+    openRun(LIVE_ID);
+    await settle();
+    fireEvent.click(screen.getByTestId('node-stage-draft'));
+
+    const agent = screen.getByRole('tabpanel', { name: 'Agent' });
+    expect(agent.textContent).toContain(SESSION_HARNESS);
+    expect(agent.textContent).toContain(
+      'The harness this run used could not be read',
+    );
+  });
+});
+
+describe('RunsView, the clock of an opened run', () => {
+  it('ticks the duration of a run still going while no event arrives', async () => {
+    let clock = NOW;
+    const { events, waits } = drawn({ now: () => clock });
+
+    openRun(PASSED_ID);
+    await settle();
+    await act(async () => {
+      events.answer(eventsAnswer([running(1, 'draft')]));
+    });
+    expect(screen.getByTestId('runs-duration').textContent).toBe(
+      'Running for 0:06',
+    );
+
+    clock = NOW + 4_000;
+    await act(async () => {
+      waits.passSecond();
+    });
+
+    expect(screen.getByTestId('runs-duration').textContent).toBe(
+      'Running for 0:10',
+    );
+  });
+
+  it('stops the clock once the run has ended', async () => {
+    const { events, waits } = drawn();
+
+    openRun(PASSED_ID);
+    await settle();
+    await act(async () => {
+      events.answer(eventsAnswer([running(1, 'draft')]));
+    });
+    expect(waits.pendingTicks).toBe(1);
+
+    await act(async () => {
+      events.answer(
+        eventsAnswer([passed(2, 'draft'), finished(3, 'passed')], {
+          done: true,
+        }),
+      );
+    });
+
+    expect(waits.pendingTicks).toBe(0);
+  });
+});
+
+describe('RunsView and the list it was given', () => {
+  it('reads the runs again when the place is opened', () => {
+    const { refreshRuns } = drawn();
+
+    expect(refreshRuns).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads them again when an opened run ends that the list has running', async () => {
+    const { events, refreshRuns } = drawn();
+
+    openRun(LIVE_ID);
+    await settle();
+    expect(refreshRuns).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      events.answer(
+        eventsAnswer([passed(1, 'draft'), finished(2, 'passed')], {
+          done: true,
+        }),
+      );
+    });
+
+    expect(refreshRuns).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads them no more for a run the list already has finished', async () => {
+    const { events, refreshRuns } = drawn();
+
+    openRun(PASSED_ID);
+    await settle();
+    await act(async () => {
+      events.answer(
+        eventsAnswer([passed(1, 'draft'), finished(2, 'passed')], {
+          done: true,
+        }),
+      );
+    });
+
+    expect(refreshRuns).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('RunsView with no session', () => {
+  it('reads nothing and still lists the runs it was given', async () => {
+    render(
+      <RunsView
+        runs={RUNS}
+        refreshRuns={vi.fn()}
+        workflow={HELLO_VIEW}
+        harness={SESSION_HARNESS}
+        text={HELLO_TEXT}
+        readEvents={undefined}
+        readRunHarness={undefined}
+        scheduler={new EventWaits()}
+        now={() => NOW}
+        live={NO_LIVE_RUN}
+        reasonSentence={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByTestId('runs-row')).toHaveLength(2);
+
+    openRun(PASSED_ID);
+    await settle();
+
+    expect(screen.getByTestId('node-stage-draft')).toBeTruthy();
+  });
+});
+
+describe('RunsView, the page follower of the live run', () => {
+  const FAILED: FollowStatus = {
+    kind: 'failed',
+    message: 'The server stopped answering.',
+  };
+  const SESSION_LOST: FollowStatus = {
+    kind: 'session_lost',
+    message: 'The session is no longer known.',
+  };
+
+  it('says the opened live run is no longer followed, and offers Follow again', async () => {
+    const followAgain = vi.fn();
+    drawn({
+      live: liveRunOf({
+        status: FAILED,
+        canFollowAgain: true,
+        followAgain,
+      }),
+    });
+
+    openRun(LIVE_ID);
+    await settle();
+
+    const alert = screen.getByTestId('runs-follow-error');
+    expect(alert.textContent).toContain('The run is no longer followed.');
+    expect(alert.textContent).toContain('The server stopped answering.');
+    fireEvent.click(
+      within(alert).getByRole('button', { name: 'Follow again' }),
+    );
+    expect(followAgain).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves Follow again off while the page cannot take it up again', async () => {
+    const followAgain = vi.fn();
+    drawn({
+      live: liveRunOf({ status: FAILED, canFollowAgain: false, followAgain }),
+    });
+
+    openRun(LIVE_ID);
+    await settle();
+
+    const button = within(screen.getByTestId('runs-follow-error')).getByRole(
+      'button',
+      { name: 'Follow again' },
+    );
+    fireEvent.click(button);
+
+    expect(followAgain).not.toHaveBeenCalled();
+  });
+
+  it('says the server no longer knows the session', async () => {
+    drawn({ live: liveRunOf({ status: SESSION_LOST }) });
+
+    openRun(LIVE_ID);
+    await settle();
+
+    expect(screen.getByTestId('runs-session-error').textContent).toContain(
+      'The server no longer knows this session.',
+    );
+    expect(screen.queryByTestId('runs-follow-error')).toBeNull();
+  });
+
+  it('says nothing while the page is still following the run', async () => {
+    drawn({ live: liveRunOf() });
+
+    openRun(LIVE_ID);
+    await settle();
+
+    expect(screen.queryByTestId('runs-follow-error')).toBeNull();
+    expect(screen.queryByTestId('runs-session-error')).toBeNull();
+  });
+
+  it('keeps its own follower reason for a run the page does not follow', async () => {
+    const { events } = drawn({ live: liveRunOf({ status: FAILED }) });
+
+    openRun(PASSED_ID);
+    await settle();
+    while (events.waiting) {
+      await act(async () => {
+        events.drop();
+      });
+    }
+
+    expect(screen.getByTestId('runs-follow-error').textContent).toContain(
+      'The run could not be read again here.',
+    );
+  });
+});

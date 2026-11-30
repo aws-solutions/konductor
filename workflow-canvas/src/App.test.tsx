@@ -755,10 +755,39 @@ describe('App', () => {
     expect(
       within(places).getByRole('button', { name: 'Library' }),
     ).toBeTruthy();
+    expect(within(places).getByRole('button', { name: 'Runs' })).toBeTruthy();
     expect(themeButton('light').textContent).toBe('Theme: light');
     expect(themeButton('light').getAttribute('aria-label')).toBe(
       'Theme: light. Switch to dark',
     );
+  });
+
+  it('opens the Runs place, with its own breadcrumb and no view switch', async () => {
+    render(<App load={settled(loaded(HELLO_DOCUMENT))} nextPortsFor={ports} />);
+    await screen.findByTestId('node-stage-draft');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Runs' }));
+
+    expect(
+      screen.getByRole('region', { name: 'Past runs of this workflow' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Runs');
+    expect(screen.queryByRole('tab', { name: 'Design' })).toBeNull();
+    const trail = screen.getByRole('navigation', { name: 'Breadcrumbs' });
+    expect(within(trail).getByText('Runs')).toBeTruthy();
+  });
+
+  it('comes back to the canvas view it left from', async () => {
+    render(<App load={settled(loaded(HELLO_DOCUMENT))} nextPortsFor={ports} />);
+    await screen.findByTestId('node-stage-draft');
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Runs' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Canvas' }));
+
+    expect(
+      screen.getByRole('tab', { name: 'Run' }).getAttribute('aria-selected'),
+    ).toBe('true');
   });
 
   it('shows the breadcrumb Workflows > the open workflow, with no dead link', async () => {

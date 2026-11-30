@@ -7,9 +7,9 @@ import { viewTabId } from './ModeSwitch';
 export const TOP_BAR_ID = 'wf-top-bar';
 
 /** A place in the workflow shell. */
-export type ShellPlace = 'library' | 'canvas';
+export type ShellPlace = 'library' | 'canvas' | 'runs';
 
-/** The product bar with its two places and theme control. */
+/** The product bar with its places and theme control. */
 export function TopBar({
   mode,
   place,
@@ -42,6 +42,14 @@ export function TopBar({
           onClick={() => onPlace('canvas')}
         >
           Canvas
+        </button>
+        <button
+          type="button"
+          id={viewTabId('runs')}
+          aria-current={place === 'runs' ? 'page' : undefined}
+          onClick={() => onPlace('runs')}
+        >
+          Runs
         </button>
       </nav>
       <button
