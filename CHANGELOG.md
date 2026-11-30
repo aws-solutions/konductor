@@ -54,6 +54,10 @@ reference.
 - `verification` now names the tasks a user types in its description, has an evidence table by change type,
   a table of the checker skill for each artifact, and a "When You Cannot Verify" rule: with no tests, or
   tests that cannot run, say so and never write "tests pass" without output from the session.
+- Review loops stop after 3 rounds in `adversarial-design-review`, `design-quality-check`, `plan-review` and the
+  maker-checker loop in `verification`, and list what is left open; an SOP's own round limit still wins. Steps in
+  `design-impact-review`, `trade-off-evaluator`, `docx-conversion`, `external-research` and
+  `agents-md-authoring` now say what to do when a step fails.
 
 ## [2.0.0] - 2026-11-25
 

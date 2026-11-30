@@ -1,7 +1,7 @@
 ---
 name: design-quality-check
 description: 'Scores a design doc for writing quality, structure and KISS/YAGNI. Use when asked if a doc is ready for review. Triggers: "check doc quality", "slop detection", "is this doc ready". Not for writing or restructuring (use design-doc-guidelines).'
-version: 1.0.2
+version: 1.0.3
 tags: [skill, design, quality, slop-detection, completeness, clarity, checker]
 ---
 
@@ -79,6 +79,8 @@ Do NOT use when:
 | 1     | 3 or more IMPORTANT issues plus one or more missing sections | Rewrite required            |
 
 **Quality gate:** Score ≥ 3 required to advance to adversarial review. Score < 3 blocks advancement and requires revision.
+
+**Round cap:** when an SOP drives the loop, its own round limit and stop handling win; the cap below applies when you run the skill on its own. Score one doc at most 3 times: the first score and two re-scores after revisions. Count the rounds you run on one doc in this session. A caller that starts a fresh reviewer each round passes the round number; with none given, treat the run as round 1. If the score is still below 3 after the third scoring, stop. List the open IMPORTANT issues under "Left for the author" with what would close each one, and report that the doc is still below the gate.
 
 ## Pitfalls
 

@@ -1,7 +1,7 @@
 ---
 name: plan-review
 description: Critical review of work plans against 4 criteria (clarity, verifiability, context completeness, big picture) with 1-5 star rating and BLOCKED/OKAY/SHIP IT verdicts. Use when evaluating implementation plans, task breakdowns, or work breakdowns before execution.
-version: 1.0.0
+version: 1.0.1
 tags: [skill, review, plan, quality-gate, evaluation, tpm]
 ---
 
@@ -126,6 +126,8 @@ Any issue in this table makes the affected criterion a Fail.
 4. Identify blocking issues — distinguish "nice to have" from "must fix"
 5. Calculate overall rating using the scoring formula
 6. Write verdict using the appropriate format (SHIP IT, OKAY or BLOCKED)
+
+On its own, review one plan at most 3 times: the first review and two re-reviews after revisions. When an orchestrator runs you under review ceilings (one fix, one re-review), they win. If the plan is still BLOCKED at the cap, say the cap was reached and list the open items under Blocking Issues with the fix each needs.
 
 ## Rating System
 
