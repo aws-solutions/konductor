@@ -111,7 +111,9 @@ const SKILL_NOT_FOUND_PREFIX: &str = "skill not found: ";
 const SKILL_UNREADABLE_PREFIX: &str = "skill file unreadable: ";
 /// Every `get_skill` error about a reference file of a skill that was found starts with this (not
 /// found, name not allowed, resolves outside, unreadable), so the counters can keep the skill name
-/// for them. A test pins each message to it.
+/// for them. A test pins every refusal a unit test can reach to it. Two are not covered: an
+/// unreadable file (needs a permission change that does not hold for root) and a too-large file,
+/// which keeps the shared `too large` marker instead.
 const REFERENCE_ERROR_PREFIX: &str = "reference ";
 const TOO_LARGE_MARKER: &str = "too large";
 
@@ -535,7 +537,8 @@ impl SkillLookupServer {
     /// reference file instead (`get_skill_reference`). Its refusals (not found, name not allowed,
     /// resolves outside the references folder, not a regular file) are `InvalidParams`, an
     /// unreadable file is `InternalError`, and every message starts with `REFERENCE_ERROR_PREFIX`
-    /// (an unknown skill part is the ordinary "skill not found").
+    /// (an unknown skill part is the ordinary "skill not found", and a too-large file uses the
+    /// shared too-large message).
     ///
     /// The index entry is left in place either way — it's a startup
     /// snapshot, not mutated by a per-call I/O failure; only
@@ -945,7 +948,9 @@ fn record_tool_call(
             // or became unreadable after `self.index.get(name)` already
             // succeeded) and "too large" (ditto, caught by the stat or
             // post-read size guard) both occur strictly after a
-            // successful lookup -- the name WAS resolved. The sentinel
+            // successful lookup -- the name WAS resolved. So does every
+            // refusal for a reference file of a found skill (its message
+            // starts with `REFERENCE_ERROR_PREFIX`). The sentinel
             // exists specifically for the
             // pre-lookup, attacker-arbitrary case above; it never
             // intended to hide real diagnostic signal (which skill has
