@@ -1,0 +1,15 @@
+{
+  "about": "10 disputed quality-pack items of the blind v4 rejudge (judges split pass against fail), from reports/judge-disagreement-2026-11-30.md section 4. run is relative to the blind runs root.",
+  "items": [
+    { "run": "A/t2-dr-rate-limits/konductor-adaptive/r2", "criterion": "des-testable-acceptance" },
+    { "run": "A/t2-dr-rate-limits/konductor-adaptive/r2", "criterion": "des-conflicts-surfaced" },
+    { "run": "A/t6-req-data-export/konductor-adaptive/r2", "criterion": "des-conflicts-surfaced" },
+    { "run": "A/t6-req-data-export/konductor-adaptive/r2", "criterion": "cq-no-repetition" },
+    { "run": "B/t12-mux-parallel-merge/konductor-adaptive/r1", "criterion": "scn-traced" },
+    { "run": "A/t8-bug-retry-storm/konductor-adaptive/r3", "criterion": "scn-traced" },
+    { "run": "A/t8-bug-retry-storm/konductor-adaptive/r3", "criterion": "mod-single-responsibility" },
+    { "run": "B/t12-split-three-modules/konductor-adaptive/r1", "criterion": "maint-size-nesting" },
+    { "run": "B/t12-split-four-jobs/vanilla/r2", "criterion": "maint-naming" },
+    { "run": "B/t12-split-four-jobs/vanilla/r3", "criterion": "mod-no-duplication" }
+  ]
+}

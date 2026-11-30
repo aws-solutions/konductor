@@ -113,6 +113,7 @@ is the docs owner's page and points here.
 | `run-reruns.sh` | Reruns of the pilot waves whose keys changed. |
 | `run-rejudge-v4.sh` | Re-judge of the prompt-fix v4 rubric pass (D-321): `--plan` (free) prints the checks, the probe and the caps; the paid start probes qwen3-coder-next, deepseek-3.2, glm-5 and minimax-m2.5 on 4 v4 runs in the read view (cap USD 10), picks the two non-gpt families that read at least 90% of the runs (else stops), then re-judges all v4 runs with gpt-5.6-luna and those two (cap USD 20) into `$S/rejudge`, never writing `$S/runs` or `$S/report`, and rebuilds the report into `$S/report-rejudge`. Paid. |
 | `run-v4-followups.sh` | The follow-ups of the prompt-fix v4 judging review, owner terminal only: `blind-rejudge` (USD), `arms` (credits), `carddemo` (credits), `v5q` (credits plus USD), `l1probe` (one run, cap 5 credits: a k-developer reviewer on a non-Claude model, read as YES, NO, PARTIAL or INCONCLUSIVE) and `pairwise` (USD, cap PAIR_CAP 5: blind pairwise, konductor-adaptive against vanilla, both orders, position-consistent pairs only): vanilla against konductor-adaptive-v5q on backlog x6, t2 x5, t6 x5 (1200 s), t4 x3 and t1 x3, cap 1200, hard run limits 30 and 80, a stop at 60% when the forecast passes the cap, then the cue check, the blind quality pack and the report. Each step has `--plan` (free). |
+| `run-explain-probe.sh` | The explain probe of `reports/judge-disagreement-2026-11-30.md`, owner terminal only: `--plan` (free) prints the 21 calls (10 disputed quality-pack items in 7 blind runs, 3 judges), the estimate from the runs' own ledgers and the checks; the paid start (cap USD 1.00, reserve 0.03 before each call, prompt-fix lock) has each judge answer its items again on the exact bundle it saw, with a reason per verdict, into `$S/followup/explain`, never writing the blind runs. Paid. |
 | `run-standard-claude.sh` | STANDARD Claude Code step with this host's paths. |
 | `run-carddemo-next.sh` | The next two paid CardDemo steps in one command: refresh launchers, wait for load under 4, the non-Claude recheck, then batchday step 1. Paid. |
 | `run-standard-judge.sh` | STANDARD judge pass with this host's paths. |
@@ -238,3 +239,10 @@ owner workspace; konductor's own source is never edited, the arm carries the tex
 | `l1-probe/` | The probe's task (`l1-reviewer-probe`: spawn `k-developer` once to review a 10-line file against a spec with two planted defects), its fixture, and the `complex` suite file that runs it with `--suites-dir`. Not part of any other suite. |
 | `rejudge.js spent\|max-call\|probe` | The free half of `workspace/run-rejudge-v4.sh`: USD spent since its first start (copied ledgers keep old lines), the dearest call of given judges, and the probe summary per judge (runs read in full, tool calls, scored) with the pick of two reading families. |
 | `pairwise.js pairs\|build\|summary` | The free half of `workspace/run-v4-followups.sh pairwise`: the task and rep cells where both vanilla and konductor-adaptive finished, one run per cell holding both arms (no old judgments), and the summary of the blind pairwise pass by family, judge and task, counting position-consistent pairs only. |
+
+## Judge explain probe (`bench/ops/judge-explain/`)
+
+| File | What it does |
+| --- | --- |
+| `explain.js plan\|run` | The probe's code: finds the cached pack prompt behind each stored blind-rejudge record, cuts it to the chosen criteria (refusing a changed anchor) and asks for `reason` beside verdict and evidence; `run` stops before any call once spent plus the reserve passes the cap and resumes without repeating a call, and writes `replies.jsonl`, the ledger and `explain.md`. |
+| `items-2026-11-30.json` | The 10 disputed items the probe asks about. |
