@@ -24,7 +24,11 @@ describe('a canvas drawn with stop marks', () => {
   it('draws one mark only, on the stage that ends the run', () => {
     drawn();
 
-    expect(screen.getAllByRole('img')).toHaveLength(1);
+    // The map of the drawing is named for a screen reader too, so the count
+    // is of the marks alone.
+    expect(
+      screen.getAllByRole('img', { name: /^The run ends after/ }),
+    ).toHaveLength(1);
   });
 
   it('shows the state of the mark once the stage has passed', () => {

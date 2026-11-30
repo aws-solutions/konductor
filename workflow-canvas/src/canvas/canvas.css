@@ -21,6 +21,9 @@
   --wf-step-bg: #faf8f4;
   --wf-step-border: #7a7490;
   --wf-step-text: #16131f;
+  --wf-check-warning: #8a5a00;
+  --wf-minimap-bg: #faf8f4;
+  --wf-minimap-node: #7a7490;
   --wf-text: #16131f;
   --wf-text-muted: #56516a;
   --wf-controls-bg: #ffffff;
@@ -34,6 +37,8 @@
   --wf-run-line-bg: #faf8f4;
   --wf-run-line-text: #56516a;
 
+  display: flex;
+  flex-direction: column;
   position: relative;
   border-radius: 12px;
   background: var(--wf-canvas-bg);
@@ -60,6 +65,9 @@
   --wf-step-bg: #1c1740;
   --wf-step-border: #8f86ad;
   --wf-step-text: #f5f3ee;
+  --wf-check-warning: #f5b454;
+  --wf-minimap-bg: #1c1740;
+  --wf-minimap-node: #8f86ad;
   --wf-text: #f5f3ee;
   --wf-text-muted: #9c93b8;
   --wf-controls-bg: #171331;
@@ -78,6 +86,35 @@
   color: var(--wf-text-muted);
 }
 
+/* The drawing sits under the floor bar and keeps its own height. */
+.wf-canvas-flow {
+  position: relative;
+  flex: none;
+}
+
+/* The map of the whole drawing, in the bottom right corner of the floor. */
+.wf-canvas .react-flow__minimap {
+  border: 1px solid var(--wf-node-border);
+  border-radius: 10px;
+  background: var(--wf-minimap-bg);
+}
+
+.wf-canvas .react-flow__minimap-node {
+  fill: var(--wf-minimap-node);
+  stroke: none;
+}
+
+@media (forced-colors: active) {
+  .wf-canvas .react-flow__minimap {
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  .wf-canvas .react-flow__minimap-node {
+    fill: CanvasText;
+  }
+}
+
 .wf-link-menu {
   position: absolute;
   top: 12px;
@@ -94,9 +131,22 @@
   stroke: var(--wf-port);
 }
 
+/* The name of an output rides its link as a small pill. */
 .wf-canvas .react-flow__edge.wf-data-edge .react-flow__edge-text {
   fill: var(--wf-port);
-  font-weight: 700;
+  font: 700 10px var(--wf-font-code);
+}
+
+.wf-canvas .react-flow__edge.wf-data-edge .react-flow__edge-textbg {
+  fill: var(--wf-node-bg);
+  stroke: var(--wf-port);
+  stroke-width: 1px;
+}
+
+.wf-canvas
+  .react-flow__edge.wf-data-edge:is(.selected, :focus-visible)
+  .react-flow__edge-textbg {
+  stroke: var(--wf-focus);
 }
 
 .wf-canvas

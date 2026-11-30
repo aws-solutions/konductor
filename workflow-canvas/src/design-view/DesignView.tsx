@@ -2,9 +2,7 @@
 import Alert from '@cloudscape-design/components/alert';
 import Button from '@cloudscape-design/components/button';
 import SpaceBetween from '@cloudscape-design/components/space-between';
-import StatusIndicator, {
-  type StatusIndicatorProps,
-} from '@cloudscape-design/components/status-indicator';
+import StatusIndicator from '@cloudscape-design/components/status-indicator';
 import {
   useCallback,
   useEffect,
@@ -14,6 +12,7 @@ import {
   useState,
 } from 'react';
 import { WorkflowCanvas, type CanvasSelection } from '../canvas/WorkflowCanvas';
+import type { FloorCheck } from '../canvas/FloorBar';
 import {
   DesignerLayout,
   type LayoutStage,
@@ -76,7 +75,7 @@ import type { DraftStage } from '../designer/core/draft';
 import type { Editor } from '../designer/use-editor';
 import type { LoadedWorkflow } from '../workflow/load-workflow';
 import type { Scheduler } from '../execution/core/ports';
-import { buildGraph, stageNodeId } from '../graph';
+import { buildGraph, stageNodeId, type CanvasGraph } from '../graph';
 import '../execution/announcements.css';
 import './design-view.css';
 import {
@@ -109,24 +108,6 @@ interface LinkRequest {
 
 const EARLIER_TEXT_NOTE =
   'YAML shows an earlier version of the edits. The drawing and Properties show the current edits, which Save writes; press Redo to come back.';
-
-const STATUS_WORDS: Readonly<Record<DraftStatus, string>> = {
-  unchecked: 'Not checked yet',
-  waiting: 'Waiting to check',
-  checking: 'Checking',
-  valid: 'The text is valid',
-  invalid: 'The text has problems',
-  failed: 'The text could not be checked',
-};
-
-const STATUS_KIND: Readonly<Record<DraftStatus, StatusIndicatorProps.Type>> = {
-  unchecked: 'pending',
-  waiting: 'pending',
-  checking: 'in-progress',
-  valid: 'success',
-  invalid: 'warning',
-  failed: 'error',
-};
 
 const count = (n: number) => n.toLocaleString('en-US');
 
@@ -206,20 +187,32 @@ function Findings({ diagnostics }: { diagnostics: readonly Finding[] }) {
   );
 }
 
-function CheckLine({
-  status,
-  failure,
-}: {
-  status: DraftStatus;
-  failure: string | undefined;
-}) {
-  return (
-    <div data-testid="yaml-check-status">
-      <StatusIndicator type={STATUS_KIND[status]}>
-        {failure ?? STATUS_WORDS[status]}
-      </StatusIndicator>
-    </div>
-  );
+/** The flow check as the pill on the floor bar words it. */
+const CHECK_WORDS: Readonly<Record<DraftStatus, string>> = {
+  unchecked: 'Not checked yet',
+  waiting: 'Waiting to check',
+  checking: 'Checking',
+  valid: 'Flow valid',
+  invalid: 'Flow needs fixes',
+  failed: 'Check failed',
+};
+
+/** The colour the pill takes for a check state. */
+function checkTone(status: DraftStatus): FloorCheck['tone'] {
+  if (status === 'valid') return 'valid';
+  if (status === 'invalid' || status === 'failed') return 'invalid';
+  return 'pending';
+}
+
+/** What the recipe holds, as the floor bar says it. */
+function floorSummary(graph: CanvasGraph): string {
+  const stages = graph.nodes.filter((node) => node.type === 'stage').length;
+  const links = graph.edges.filter((edge) => edge.output !== undefined).length;
+  return [
+    'recipe',
+    `${stages} ${stages === 1 ? 'stage' : 'stages'}`,
+    `${links} ${links === 1 ? 'output link' : 'output links'}`,
+  ].join(' \u00b7 ');
 }
 
 function shortcutKeyOf(event: globalThis.KeyboardEvent): ShortcutKey {
@@ -969,9 +962,6 @@ export function DesignView({
             on the page. A save still keeps them.
           </Alert>
         )}
-        {!controlsInPageHeader && (
-          <CheckLine status={draft.status} failure={draft.failure} />
-        )}
         <EditAlerts state={state} onReload={editor.reload} />
         <div
           ref={findingsRef}
@@ -991,6 +981,30 @@ export function DesignView({
             <WorkflowCanvas
               graph={graph}
               selection={selection}
+              floor={{
+                file: state.saved.name,
+                summary: floorSummary(graph),
+                check: {
+                  text: draft.failure ?? CHECK_WORDS[draft.status],
+                  tone: checkTone(draft.status),
+                },
+                undo: {
+                  disabled:
+                    !editable ||
+                    !history.canUndo ||
+                    (undoAdopts && blocked !== undefined),
+                  ...(editable ? {} : { disabledReason: READ_ONLY_REASON }),
+                  onClick: onUndo,
+                },
+                redo: {
+                  disabled:
+                    !editable ||
+                    !history.canRedo ||
+                    (redoAdopts && blocked !== undefined),
+                  ...(editable ? {} : { disabledReason: READ_ONLY_REASON }),
+                  onClick: onRedo,
+                },
+              }}
               linking={{
                 onLink: linkStages,
                 onDelete: deleteLink,
@@ -1130,32 +1144,6 @@ export function DesignView({
             >
               Add {nextStageName(state.draft)}
             </Button>
-            <SpaceBetween direction="horizontal" size="xs">
-              <Button
-                iconName="undo"
-                disabled={
-                  !editable ||
-                  !history.canUndo ||
-                  (undoAdopts && blocked !== undefined)
-                }
-                disabledReason={editable ? undefined : READ_ONLY_REASON}
-                onClick={onUndo}
-              >
-                Undo
-              </Button>
-              <Button
-                iconName="redo"
-                disabled={
-                  !editable ||
-                  !history.canRedo ||
-                  (redoAdopts && blocked !== undefined)
-                }
-                disabledReason={editable ? undefined : READ_ONLY_REASON}
-                onClick={onRedo}
-              >
-                Redo
-              </Button>
-            </SpaceBetween>
             <ComponentsTray
               agents={agents}
               disabled={insertDisabledReason !== undefined}

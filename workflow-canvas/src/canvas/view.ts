@@ -6,6 +6,31 @@ export const CANVAS_HEIGHT = 560;
 /** The share of the canvas left empty on each side when the graph is fitted. */
 export const FIT_PADDING = 0.12;
 
+/** The size of the map of the whole drawing, in pixels. */
+export const MINIMAP_SIZE = { width: 148, height: 104 } as const;
+
+/** The gap the map keeps from the edges of the drawing pane, in pixels. */
+const MINIMAP_MARGIN = 15;
+
+/**
+ * The room the map of the drawing takes in the bottom right corner, with the
+ * gap that keeps a card clear of it. A fit leaves this much on the right, so
+ * no card, and no data port of one, ends up under the map.
+ */
+export const MINIMAP_GUTTER =
+  MINIMAP_SIZE.width + MINIMAP_MARGIN + MINIMAP_MARGIN;
+
+/** How a fit places the drawing: the share on three sides, the map's room on the right. */
+export const FIT_OPTIONS = {
+  padding: {
+    top: FIT_PADDING,
+    bottom: FIT_PADDING,
+    left: FIT_PADDING,
+    right: `${MINIMAP_GUTTER}px`,
+  },
+  maxZoom: 1,
+} as const;
+
 /**
  * The zoom at which a graph `graphHeight` pixels tall fits the canvas, with
  * the padding the fit leaves above and below it.

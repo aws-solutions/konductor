@@ -13,14 +13,10 @@ import {
 import { Breadcrumbs } from './chrome/Breadcrumbs';
 import './chrome/chrome.css';
 import { ModePanels, type PageView } from './chrome/ModeSwitch';
-import {
-  PageHeaderActions,
-  type FlowCheckPill,
-} from './chrome/PageHeaderActions';
+import { PageHeaderActions } from './chrome/PageHeaderActions';
 import { TOP_BAR_ID, TopBar } from './chrome/TopBar';
 import { DesignView } from './design-view/DesignView';
 import { isDirty, textOf as draftTextOf } from './designer/core';
-import type { DraftStatus } from './designer-view/yaml-draft';
 import { useEditor } from './designer/use-editor';
 import { useLeaveGuard } from './designer/use-leave-guard';
 import { useSettled } from './designer/use-settled';
@@ -208,9 +204,6 @@ export function App({
   const [view, setView] = useState<ViewId>('designer');
   const [canvasView, setCanvasView] = useState<CanvasView>('designer');
   const [submittedText, setSubmittedText] = useState<string>();
-  const [flowCheck, setFlowCheck] = useState<FlowCheckPill>({
-    status: 'unchecked',
-  });
   const [copyBlocked, setCopyBlocked] = useState<string>();
   const [libraryAnnouncement, setLibraryAnnouncement] = useState('');
   const workflowName = openWorkflowName(saved);
@@ -274,17 +267,6 @@ export function App({
     setSubmittedText(text);
     editor.save();
   }, [editor]);
-  const updateFlowCheck = useCallback(
-    (status: DraftStatus, failure: string | undefined) => {
-      setFlowCheck((current) => {
-        if (current.status === status && current.failure === failure) {
-          return current;
-        }
-        return failure === undefined ? { status } : { status, failure };
-      });
-    },
-    [],
-  );
   const workflowViews: PageView<CanvasView>[] =
     editor && nextPorts && runs && loaded && checks && source
       ? [
@@ -302,7 +284,6 @@ export function App({
                 agents={next.agents}
                 submittedText={submittedText}
                 controlsInPageHeader
-                onCheckChange={updateFlowCheck}
               />
             ),
           },
@@ -442,7 +423,6 @@ export function App({
                       active={view}
                       state={copyBlocked ? undefined : editor?.state}
                       running={nextRun.active}
-                      check={flowCheck}
                       focusRequest={copyBlocked ? 2 : copied ? 1 : 0}
                       onView={(nextView) => {
                         setLibraryAnnouncement('');

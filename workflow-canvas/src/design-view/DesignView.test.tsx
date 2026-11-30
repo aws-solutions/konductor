@@ -640,14 +640,14 @@ describe('DesignView, the YAML tab', () => {
   });
 
   // One answer says both where the check got to and which lines it names.
-  it('says the text is valid and marks the lines of the picked stage', async () => {
+  it('says the flow is valid and marks the lines of the picked stage', async () => {
     const { scheduler } = drawn();
     await openProperties();
     await typeInto(nameInput(), 'drafting');
     await checkNow(scheduler);
 
     expect(screen.getByTestId('yaml-check-status').textContent).toContain(
-      'The text is valid',
+      'Flow valid',
     );
     await openYaml();
 
