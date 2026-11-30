@@ -18,8 +18,8 @@ draw. The Run view starts a run and follows it: a Goal box and a Run button,
 then how far the run has got, the same drawing as Design with the state, a bar
 and the last console lines of each stage on its card, a panel for the stage
 picked in it with a tab each for its agent, its console, its outputs and its
-YAML, and the past runs of the workflow. Nothing in that drawing or panel can
-be edited. A blocked
+YAML, the console of that stage docked along the foot, and the past runs of the
+workflow. Nothing in that drawing, panel or dock can be edited. A blocked
 stage shows its reason, and a Run of a workflow that is not trusted opens a
 dialog with the command that trusts it. The Library view lists shipped
 workflows, opens ready entries read-only and copies one into the workflow
@@ -740,6 +740,22 @@ values that fit the contract.
   work, and someone watching **Console** keeps it without choosing it again. A stage with no keys to show belongs to a
   run drawn against the file as it is saved now, which is a run this page did
   not start, or to a run whose events name a stage the file does not have.
+- The dock along the foot holds the console of the picked stage: live lines
+  only, read-only, with nothing to type into. It keeps at most
+  `DOCK_LINE_LIMIT` lines of that stage and says when an earlier one is not
+  among them, so a long stage cannot grow the page without end. It stays on
+  its last line as lines arrive, until the person scrolls up; a **Jump to
+  latest** control then appears, which puts it back and follows again. That
+  control takes itself off the page once the box follows again, so the jump
+  moves the keyboard to the box of lines first rather than leaving it on the
+  document body. It jumps with no animation, so it does not move against a
+  reduced motion setting. Another stage, and another run of the same stage,
+  start the dock at their own last line and following, so a dock scrolled up
+  in one run does not offer to jump over the empty console of the next. The
+  dock and the Console tab read the one run the page follows, fetch nothing of
+  their own, and share one rule for what an empty console says. The dock's box
+  of lines is the same code pane the tabs use, so it keeps that pane's
+  colours, edge and keyboard ring.
 - **Run** calls `POST /api/run` with the goal and the other input values, then
   follows the run through `GET /api/runs/{id}/events`, a long poll the server
   may hold open for `LONG_POLL_WAIT_S` seconds. Run is off from the click until
