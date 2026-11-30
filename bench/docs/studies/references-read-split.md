@@ -54,7 +54,7 @@ The decision rules are those of [references-read](references-read.md), applied t
 
 ## Stop and fix
 
-If any run shows a **refused** reference read, the script writes `$RR/REFUSED` with the verbatim message and **stops**. It starts no further run and refuses to start again while the file exists. Studies S, F and T must not run until the cause is fixed (the install has to grant read access to the skills root) and the file is removed by hand. Any other failed run also stops the script; a rerun resumes at the first run without a `.done` mark.
+If any run shows a **refused** reference read, the script writes `$RR/REFUSED` with the verbatim message and **stops**. It starts no further run and refuses to start again while the file exists. Studies S, F, T and K must not run until the cause is fixed (the install has to grant read access to the skills root) and the file is removed by hand. The guard is in code: `kiro_pinned` in `bench/ops/lib.sh`, which every paid script calls before a paid call, stops while the file exists (path from `REFS_REFUSED_FILE`, default `/var/tmp/konductor-refs-split/REFUSED`), so a script written later for S, F, T or K from this checkout cannot start. The lib test pins the guard; a paid script that does not call `kiro_pinned` must check the file itself. Any other failed run also stops the script; a rerun resumes at the first run without a `.done` mark.
 
 ## Run it
 
@@ -66,7 +66,7 @@ bash bench/ops/workspace/run-refs-split.sh --prepare-only    # builds and trial-
 bash bench/ops/workspace/run-refs-split.sh                   # PAID: detaches, waits for the owner queue, then runs; tail -f the log it prints
 ```
 
-The paid start waits, **holding no lock**, while the owner queue holds `/var/tmp/konductor-owner-queue.lock` or the study chain holds its lock, checking every 5 minutes. It starts only when the queue has marked v5q done (`/var/tmp/konductor-owner-queue/v5q.done`); a queue that stopped before v5q stops it. Only then it takes the study lock `/var/tmp/konductor-prompt-fix.lock`, waits for no other bench run, a free heavy lock and a load under 4, and runs. It never edits the owner queue's files or the frozen v5q tree.
+The paid start waits, **holding no lock**, while the owner queue holds `/var/tmp/konductor-owner-queue.lock` or the study chain holds its lock, checking every 5 minutes. It starts only when the queue summary ends with `queue: all 9 steps done` and v5q is marked done (`/var/tmp/konductor-owner-queue/`); a queue that ended any other way stops it, because a queue that has to be run again must finish first and must not be restarted while this study runs. It then holds the queue's lock for the whole study, so a queue started meanwhile stops at its own `flock`. It takes the study lock `/var/tmp/konductor-prompt-fix.lock`, waits for no other bench run, a free heavy lock and a load under 4, and runs. It never edits the owner queue's files or the frozen v5q tree.
 
 Run it from a clean checkout of the bench branch that holds the runner fixes (D-314, D-315), not from the checkout the owner queue runs in. After the last run it writes `$RR/report/refs-report.md` with `node bench/runner/bench.js refs-report --run $RR/runs --out $RR/report --manifest bench/suites/references-read-split.manifest.json` (free). `RR` is `/var/tmp/konductor-refs-split`.
 

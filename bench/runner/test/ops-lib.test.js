@@ -44,6 +44,26 @@ test('lib.sh say prints a UTC time stamp; stop says STOP and exits 1; fail print
   assert.equal(failed.stdout, 'FAIL: case 2\n');
 });
 
+test('kiro_pinned stops every paid call while study R has recorded a refused reference read, and passes without the file', () => {
+  const dir = fs.mkdtempSync(path.join(process.env.KIROCREW_SCRATCH || require('node:os').tmpdir(), 'ops-lib-refused-'));
+  try {
+    const bin = path.join(dir, 'kiro');
+    fs.writeFileSync(bin, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    const sha = require('node:crypto').createHash('sha256').update(fs.readFileSync(bin)).digest('hex');
+    const marker = path.join(dir, 'REFUSED');
+    const call = () => spawnSync('sh', ['-c', `. "${LIB}"; kiro_pinned "${bin}" "${sha}"; echo went`], { encoding: 'utf8', env: { ...process.env, REFS_REFUSED_FILE: marker } });
+    const clear = call();
+    assert.equal(clear.status, 0, clear.stdout);
+    assert.match(clear.stdout, /went/);
+    fs.writeFileSync(marker, 'refused\n');
+    const blocked = call();
+    assert.equal(blocked.status, 1);
+    assert.match(blocked.stdout, /STOP: study R recorded a refused reference read/);
+    assert.doesNotMatch(blocked.stdout, /went/);
+    assert.ok(blocked.stdout.includes(marker), 'names the file to remove');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('no ops script keeps a copy of a lib.sh helper line, and each one that sources lib.sh names a path that exists (B-005)', () => {
   const helpers = fs.readFileSync(LIB, 'utf8').split('\n').filter((l) => /^(say|stop|fail)\(\) \{/.test(l));
   assert.equal(helpers.length, 3, 'lib.sh defines say, stop and fail on one line each');

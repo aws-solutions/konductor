@@ -41,7 +41,8 @@ cat > "$T/bench.js" <<'EOF'
 const fs = require('fs'); const path = require('path');
 const [cmd, ...rest] = process.argv.slice(2);
 const opt = (k) => { const i = rest.indexOf('--' + k); return i < 0 ? null : rest[i + 1]; };
-fs.appendFileSync(process.env.CALLS, `${cmd} suite=${opt('suite')} tasks=${opt('tasks')} arms=${opt('arms')} agent=${opt('arm-agent')} prefix=${opt('arm-prefix')} off=${opt('replicate-offset')} budget=${opt('budget-credits')} limit=${opt('run-credit-limit')} mode=${opt('run-credit-limit-mode')} kiro=${opt('kiro-bin')} prep=${rest.includes('--prepare-only')} out=${opt('out')} manifest=${opt('manifest')}\n`);
+const qheld = process.env.QLOCK && require('child_process').spawnSync('flock', ['-n', process.env.QLOCK, 'true']).status !== 0;
+fs.appendFileSync(process.env.CALLS, `${cmd} qheld=${qheld ? 'yes' : 'no'} suite=${opt('suite')} tasks=${opt('tasks')} arms=${opt('arms')} agent=${opt('arm-agent')} prefix=${opt('arm-prefix')} off=${opt('replicate-offset')} budget=${opt('budget-credits')} limit=${opt('run-credit-limit')} mode=${opt('run-credit-limit-mode')} kiro=${opt('kiro-bin')} prep=${rest.includes('--prepare-only')} out=${opt('out')} manifest=${opt('manifest')}\n`);
 if (cmd === 'refs-report') { fs.mkdirSync(opt('out'), { recursive: true }); fs.writeFileSync(path.join(opt('out'), 'refs-report.md'), '# report\n\n## DECISION\n\nWORKS: stub\n'); process.exit(0); }
 if (cmd === 'run' && !rest.includes('--prepare-only')) {
   const out = opt('out'); fs.mkdirSync(out, { recursive: true });
@@ -75,10 +76,10 @@ mkdir -p "$FROZEN_TREE/context" "$FROZEN_TREE/mcp/servers/skill-lookup/src" "$FR
 for s in $SK; do mkdir -p "$FROZEN_TREE/skills/$s"; echo "v5q $s" > "$FROZEN_TREE/skills/$s/SKILL.md"; done
 echo "v5q rules" > "$FROZEN_TREE/context/k-core-rules.md"; echo old > "$FROZEN_TREE/mcp/servers/skill-lookup/src/handlers.rs"; echo o > "$FROZEN_TREE/skills/other/SKILL.md"
 freeze() { rm -rf "$S4/followup/v5q"; node "$BENCH_REAL/ops/prompt-fixes/v5q-plan.js" freeze "$S4/followup/v5q" "konductor-adaptive-v5q=dir:$FROZEN_TREE" "${1:-$HASH}" abc def; }
-fresh() { rm -rf "$RR" "$S4" "$QDIR" "$T/lock" "$T/qlock" "$T/rest.lock" "$T/heavy"; mkdir -p "$S4" "$QDIR"; : > "$CALLS"; freeze; touch "$QDIR/v5q.done"; }
+fresh() { rm -rf "$RR" "$S4" "$QDIR" "$T/lock" "$T/qlock" "$T/rest.lock" "$T/heavy"; mkdir -p "$S4" "$QDIR"; : > "$CALLS"; freeze; touch "$QDIR/v5q.done"; printf 'ok pack rejudge\nok v5q\nok D-334 recheck (90 counted credits)\nqueue: all 9 steps done\n' > "$QDIR/summary.txt"; }
 run() {
   R=$REPO RR=$RR S4=$S4 QDIR=$QDIR QUEUE_LOCK=$T/qlock REST_LOCK=$T/rest.lock OWN_LOCK=$T/lock HEAVY_LOCK=$T/heavy BENCH_JS=$T/bench.js KBIN=$T/kiro \
-    KBIN_PIN=${KBIN_PIN_T:-$KSHA} CACHE=$T/cache MANIFEST=$T/manifest.json HOST_CHECK=0 GIT_CHECK=0 POLL_S=${POLL_T:-0} QWAIT_MAX=${QWAIT_T:-2} WAIT_MAX=0 WAIT_STEP=0 CALLS=$CALLS \
+    KBIN_PIN=${KBIN_PIN_T:-$KSHA} CACHE=$T/cache MANIFEST=$T/manifest.json HOST_CHECK=0 GIT_CHECK=0 POLL_S=${POLL_T:-0} QWAIT_MAX=${QWAIT_T:-2} WAIT_MAX=0 WAIT_STEP=0 CALLS=$CALLS QLOCK=$T/qlock REFS_REFUSED_FILE=$T/no-such-refused \
     FAKE_CREDITS=${FAKE_CREDITS:-3} FAKE_REFUSE=${FAKE_REFUSE:-} FAKE_EXIT=${FAKE_EXIT:-0} bash "$SUT" "$@" > "$T/out" 2>&1
 }
 snap() { (cd "$1" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum) 2>/dev/null; }
@@ -141,17 +142,28 @@ flock -n "$T/lock" true && flock -n "$T/rest.lock" true || fail "the waiting scr
 (flock -n 8 && echo got) 8> "$T/qlock" > /dev/null 2>&1; true
 wait "$QPID2"; sleep 2.5
 wait "$WPID"
-grep -q 'the owner queue is over and v5q is done: starting' "$T/wait.out" && [ "$(nruns)" = 19 ] || fail "the waiting script did not start when the queue ended: $(tail -3 "$T/wait.out")"
+grep -q 'the owner queue is over, all 9 steps done: starting' "$T/wait.out" && [ "$(nruns)" = 19 ] || fail "the waiting script did not start when the queue ended: $(tail -3 "$T/wait.out")"
 wait "$QPID" 2>/dev/null
 ok
 
-# 6. a queue that stopped before v5q (summary, no v5q.done) stops it; a queue that never started stops it after its checks
-fresh; rm -f "$QDIR/v5q.done"; echo "ok pack rejudge" > "$QDIR/summary.txt"; echo "queue: stopped" >> "$QDIR/summary.txt"
-run --foreground; [ $? = 1 ] || fail "stopped queue should stop"
-grep -q 'the owner queue ended before v5q was done' "$T/out" && [ "$(nruns)" = 0 ] || fail "stopped queue message"
-fresh; rm -f "$QDIR/v5q.done"
+# 6. a queue that did not finish all 9 steps stops it, even with v5q done (a restarted queue would collide with the study);
+#    a queue that never started stops it after its checks; a finished queue's lock is held by the study while it runs
+fresh; printf 'ok pack rejudge\nok v5q\nFAILED carddemo (400 credits)\nqueue: stopped\n' > "$QDIR/summary.txt"
+run --foreground; [ $? = 1 ] || fail "a queue that stopped after v5q should still stop it"
+grep -q 'the owner queue ended without finishing all 9 steps' "$T/out" && grep -q 'queue: stopped' "$T/out" && [ "$(nruns)" = 0 ] || fail "stopped queue message: $(tail -2 "$T/out")"
+fresh; rm -f "$QDIR/v5q.done"; echo "queue: stopped" > "$QDIR/summary.txt"
+run --foreground; [ $? = 1 ] || fail "stopped queue (before v5q) should stop"
+grep -q 'the owner queue ended without finishing all 9 steps' "$T/out" && [ "$(nruns)" = 0 ] || fail "stopped before v5q message"
+fresh; rm -f "$QDIR/v5q.done" "$QDIR/summary.txt"
 QWAIT_T=2 run --foreground; [ $? = 1 ] || fail "not started queue should stop"
 grep -q 'the owner queue is notstarted after 2 checks' "$T/out" && [ "$(nruns)" = 0 ] || fail "not started queue message"
+fresh; run --foreground || fail "finished queue exit"
+[ "$(nruns)" = 19 ] && [ "$(grep '^run ' "$CALLS" | grep -c 'qheld=yes')" = 19 ] || fail "the study did not hold the queue lock during its runs"
+flock -n "$T/qlock" true || fail "the queue lock was not released at the end"
+# a queue that starts again while the study runs refuses at once (its own flock -n on the same file)
+fresh; ( flock -x 9; sleep 4 ) 9> "$T/qlock" & QP=$!; sleep 0.5
+run --foreground; [ $? = 1 ] || fail "a queue that holds its lock must stop the study"
+wait "$QP"
 ok
 
 # 7. a wrong kiro-cli sha, a frozen arm with another hash, a missing frozen arm, a held study lock: nothing starts

@@ -68,7 +68,6 @@ RUNS=$RR/runs
 MODE=paid
 
 say() { if [ "${RS_CHILD:-0}" = 1 ] || [ ! -d "$RR" ]; then echo "[$(date -u +%H:%M)] $*"; else echo "[$(date -u +%H:%M)] $*" | tee -a "$LOG"; fi; }
-stop() { say "STOP: $*"; exit 1; }
 calc() { node -p "Math.round(($1) * 10000) / 10000"; }
 limits() { node "$H" limits; }
 cap_of() { limits | cut -d' ' -f1; }
@@ -80,12 +79,12 @@ queue_running() {
   { [ -e "$REST_LOCK" ] && ! flock -n "$REST_LOCK" true 2> /dev/null; } && return 0
   return 1
 }
-# queue_state: running, finished (v5q done), stopped (ended before v5q) or notstarted.
+# queue_state: running, finished (the summary says all 9 steps done and v5q is marked done), stopped (a summary that says anything else) or notstarted.
 queue_state() {
   if queue_running; then echo running; return; fi
-  [ -e "$QDIR/v5q.done" ] && { echo finished; return; }
-  [ -s "$QDIR/summary.txt" ] && { echo stopped; return; }
-  echo notstarted
+  [ -s "$QDIR/summary.txt" ] || { echo notstarted; return; }
+  [ -e "$QDIR/v5q.done" ] && [ "$(tail -n 1 "$QDIR/summary.txt")" = "queue: all 9 steps done" ] && { echo finished; return; }
+  echo stopped
 }
 
 # runner_why: empty when R holds the fixed runner (D-314, D-315, a clean checkout, --no-telemetry), else the first failure.
@@ -130,14 +129,14 @@ wait_quiet() {
   done
 }
 
-# wait_queue: waits, holding no lock, until the owner queue has finished with v5q done. Stops when the queue ended before v5q.
+# wait_queue: waits, holding no lock, until the owner queue is over with all 9 steps done. Stops when the queue ended any other way.
 wait_queue() {
   local n=0 state
   while true; do
     state=$(queue_state)
     case "$state" in
-      finished) say "the owner queue is over and v5q is done: starting"; return 0 ;;
-      stopped) stop "the owner queue ended before v5q was done ($QDIR/summary.txt); fix it and run the queue again, then this script. Nothing started" ;;
+      finished) say "the owner queue is over, all 9 steps done: starting"; return 0 ;;
+      stopped) stop "the owner queue ended without finishing all 9 steps ($QDIR/summary.txt ends with '$(tail -n 1 "$QDIR/summary.txt")'); fix the failed step and run the queue again until it ends with 'queue: all 9 steps done', then this script. Nothing started" ;;
     esac
     [ "$n" = 0 ] || [ $((n % 12)) = 0 ] && say "waiting for the owner queue ($state; $QUEUE_LOCK, $REST_LOCK); checking every ${POLL_S}s"
     n=$((n + 1))
@@ -236,6 +235,8 @@ run_study() {
   kiro_pinned "$KBIN" "$KBIN_PIN"
   why=$(runner_why); [ -z "$why" ] || stop "$why"
   wait_queue
+  # Hold the queue's lock for the whole study: a queue started again meanwhile (its steps would collide with the runs here) stops at once on its own flock.
+  exec 6> "$QUEUE_LOCK"; flock -n 6 || stop "the owner queue started again ($QUEUE_LOCK); nothing started"
   exec 9> "$OWN_LOCK"; flock -n 9 || stop "another prompt-fix step holds $OWN_LOCK; nothing started. Wait for it to end, then rerun"
   say "study R: start (R $(git -C "$R" rev-parse --short HEAD 2> /dev/null), cap $(cap_of) credits, hard run limit $(lim_of) a run)"
   build_arms
@@ -252,7 +253,7 @@ plan() {
   echo "forecast: $(node "$H" forecast)"
   echo "arms: the frozen v5q arm (variant hash $(node -p "require('$MANIFEST').source.baseArmHash.slice(0, 12)")) plus the five split skills; refs-split-fs keeps the arm's own server (file-read route only), refs-split-get adds the bottom PR's server (get_skill reads references too); refs-split-readable shares the fs tree; refs-split-base is the frozen arm unchanged"
   echo "cap: $(cap_of) credits, hard run limit $(lim_of) each; a run starts only with its limit left under the cap; there is no cap flag"
-  echo "waits for: the owner queue ($QUEUE_LOCK, $REST_LOCK; now $(queue_state)), checking every ${POLL_S}s, holding no lock; starts only when $QDIR/v5q.done exists"
+  echo "waits for: the owner queue ($QUEUE_LOCK, $REST_LOCK; now $(queue_state)), checking every ${POLL_S}s, holding no lock; starts only when $QDIR/summary.txt ends with \"queue: all 9 steps done\" (and v5q is marked done)"
   echo "stops: a refused reference read (writes $RR/REFUSED; no S, F or T before it is fixed), the first failed run, a wrong kiro-cli sha, a changed arm tree, a frozen arm with another hash, a cap that would pass"
   echo "report: $RR/report/refs-report.md (bench.js refs-report --manifest, free)"
   if [ -e "$RR/REFUSED" ]; then echo "check: $RR/REFUSED: PRESENT (a start would stop)"; else echo "check: no refused read recorded: ok"; fi

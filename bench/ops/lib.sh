@@ -15,7 +15,10 @@ fail() { echo "FAIL: $*"; exit 1; }
 KIRO_PIN_BIN=/var/tmp/k2x2/bin/kiro-cli-3.7.0/kiro-cli
 KIRO_PIN_SHA=0ce273779a370e22d5ea1809a373d320c64c00dba0409a0ed9e9def2ab587874
 # kiro_pinned BIN SHA: stops unless BIN is an executable file whose sha256 is SHA. Call it before every paid call.
+# It also stops while study R (workspace/run-refs-split.sh) has recorded a refused reference read: the file REFS_REFUSED_FILE holds the message.
+# No later paid study (S, F, T, K) may start until the install is fixed and the file is removed by hand.
 kiro_pinned() {
+  [ ! -e "${REFS_REFUSED_FILE:-/var/tmp/konductor-refs-split/REFUSED}" ] || stop "study R recorded a refused reference read (${REFS_REFUSED_FILE:-/var/tmp/konductor-refs-split/REFUSED}); fix the install and remove that file by hand first; no further paid call"
   [ -f "$1" ] && [ -x "$1" ] || stop "no kiro-cli file at $1 (paid engines take a path, not a name on PATH)"
   [ "$(sha256sum "$1" | cut -d' ' -f1)" = "$2" ] || stop "$1 is not the pinned kiro-cli (sha256 $(printf %.12s "$2")); nothing started"
 }
