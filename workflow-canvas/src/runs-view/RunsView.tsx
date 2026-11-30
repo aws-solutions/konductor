@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import Alert from '@cloudscape-design/components/alert';
-import Button from '@cloudscape-design/components/button';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import Button, { type ButtonProps } from '@cloudscape-design/components/button';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Ref,
+} from 'react';
 import type { WorkflowView } from '../api/types';
 import type { Scheduler } from '../execution/core/ports';
 import { RunFloor } from '../execution/RunFloor';
@@ -47,9 +54,12 @@ export interface LiveRun {
 
 function Row({
   run,
+  openRef,
   onOpen,
 }: {
   run: RunSummaryRow;
+  /** Held by the place, so Open takes the focus back from the opened run. */
+  openRef: Ref<ButtonProps.Ref>;
   onOpen: (runId: string) => void;
 }) {
   return (
@@ -62,6 +72,7 @@ function Row({
         {startedText(run.started_at)}
       </time>
       <Button
+        ref={openRef}
         ariaLabel={`Open run ${run.run_id}`}
         onClick={() => onOpen(run.run_id)}
       >
@@ -77,6 +88,7 @@ function OpenedRun({
   progress,
   failure,
   children,
+  regionRef,
   onBack,
 }: {
   row: RunSummaryRow | undefined;
@@ -85,6 +97,8 @@ function OpenedRun({
   /** Why the list of runs could not be read, if that happened. */
   failure: string | undefined;
   children: React.ReactNode;
+  /** Held by the place, which moves the focus here when the run is opened. */
+  regionRef: Ref<HTMLElement>;
   onBack: () => void;
 }) {
   const duration = runDurationLabel(progress);
@@ -93,7 +107,12 @@ function OpenedRun({
   // beside a floor that says the run passed.
   const state = openedState(progress, row);
   return (
-    <section className="wf-runs wf-runs-opened" aria-label={`Run ${runId}`}>
+    <section
+      ref={regionRef}
+      tabIndex={-1}
+      className="wf-runs wf-runs-opened"
+      aria-label={`Run ${runId}`}
+    >
       <div className="wf-runs-opened-head">
         <Button iconName="arrow-left" onClick={onBack}>
           All runs
@@ -150,6 +169,10 @@ function OpenedRun({
  * A past run is drawn against the file as it is saved now. This version of
  * the API keeps no workflow for a run, so the floor says that of any run
  * this page did not start itself.
+ *
+ * Open and All runs each take away the control that was pressed, so the focus
+ * moves with the screen: to the opened run's region on the way in, and back to
+ * that row's Open button on the way out.
  */
 export function RunsView({
   runs,
@@ -192,6 +215,38 @@ export function RunsView({
 }) {
   const [opened, setOpened] = useState<string>();
   const rows = historyRows(runs);
+  // Opening a run swaps the list for its floor, and All runs swaps it back, so
+  // the control that was pressed is gone by the time the next screen is drawn.
+  // The focus is moved to what took its place, or else the keyboard is left on
+  // the document body and a screen reader says nothing about the change.
+  const openedRegion = useRef<HTMLElement>(null);
+  const listRegion = useRef<HTMLElement>(null);
+  const openButtons = useRef(new Map<string, ButtonProps.Ref>());
+  const moveFocus = useRef<
+    { readonly to: 'opened' } | { readonly to: 'row'; readonly runId: string }
+  >(undefined);
+  useLayoutEffect(() => {
+    const pending = moveFocus.current;
+    if (!pending) return;
+    moveFocus.current = undefined;
+    if (pending.to === 'opened') {
+      openedRegion.current?.focus();
+      return;
+    }
+    // A list read can drop the row that was opened, and the region it would
+    // have been in then takes the focus instead of nothing taking it.
+    const button = openButtons.current.get(pending.runId);
+    if (button) button.focus();
+    else listRegion.current?.focus();
+  });
+  const open = (runId: string) => {
+    moveFocus.current = { to: 'opened' };
+    setOpened(runId);
+  };
+  const back = (runId: string) => {
+    moveFocus.current = { to: 'row', runId };
+    setOpened(undefined);
+  };
   // This place is mounted when it is opened and dropped when it is left, and
   // `GET /api/runs` lists the runs of other windows too, so the list is read
   // again on the way in rather than left as the page last read it.
@@ -280,7 +335,8 @@ export function RunsView({
         runId={opened}
         progress={progress}
         failure={failure}
-        onBack={() => setOpened(undefined)}
+        regionRef={openedRegion}
+        onBack={() => back(opened)}
       >
         {follow.status.kind === 'failed' && (
           <Alert type="error" data-testid="runs-follow-error">
@@ -303,7 +359,12 @@ export function RunsView({
     );
   }
   return (
-    <section className="wf-runs" aria-label="Past runs of this workflow">
+    <section
+      ref={listRegion}
+      tabIndex={-1}
+      className="wf-runs"
+      aria-label="Past runs of this workflow"
+    >
       {failure !== undefined && (
         <Alert type="warning" data-testid="runs-error">
           {failure}
@@ -318,7 +379,15 @@ export function RunsView({
           </p>
           <ol className="wf-runs-list" role="list">
             {rows.map((run) => (
-              <Row key={run.run_id} run={run} onOpen={setOpened} />
+              <Row
+                key={run.run_id}
+                run={run}
+                openRef={(button) => {
+                  if (button) openButtons.current.set(run.run_id, button);
+                  else openButtons.current.delete(run.run_id);
+                }}
+                onOpen={open}
+              />
             ))}
           </ol>
         </>

@@ -896,6 +896,11 @@ to Canvas returns to the canvas view it was left from.
   still has it running: that list holds the runs of other windows too, so a
   run started or ended elsewhere would otherwise stay as the page last read
   it. The page also re-reads it whenever its own run changes state.
+- **Open** and **All runs** each take away the control that was pressed, so the
+  focus moves with the screen: the opened run's region takes it on the way in,
+  and that row's **Open** control takes it back on the way out, or the list
+  itself when a fresh read of `GET /api/runs` no longer has the row. A unit
+  test and an e2e test assert each move.
 - A run opened here is read through `GET /api/runs/{id}/events` from the first
   event, which is how the page takes a run up again after a reload. The run the
   page is already following is not read a second time: its state comes straight

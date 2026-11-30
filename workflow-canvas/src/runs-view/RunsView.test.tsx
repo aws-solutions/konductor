@@ -96,9 +96,9 @@ function drawn({
   now?: () => number;
   readRunHarness?: ReadRunHarness | undefined;
 } = {}) {
-  render(
+  const view = (shown: readonly RunSummaryRow[]) => (
     <RunsView
-      runs={runs}
+      runs={shown}
       {...(failure === undefined ? {} : { failure })}
       refreshRuns={refreshRuns}
       workflow={workflow}
@@ -110,9 +110,17 @@ function drawn({
       now={now}
       live={live}
       reasonSentence={reasonSentence}
-    />,
+    />
   );
-  return { events, refreshRuns, waits, readRunHarness };
+  const { rerender } = render(view(runs));
+  return {
+    events,
+    refreshRuns,
+    waits,
+    readRunHarness,
+    /** Draws again with another list, as a read of `GET /api/runs` does. */
+    listAgain: (shown: readonly RunSummaryRow[]) => rerender(view(shown)),
+  };
 }
 
 const openRun = (runId: string) =>
@@ -315,6 +323,48 @@ describe('RunsView, a run that is opened', () => {
         '[aria-live]:not([id^="react-flow__aria-live"]), [role="status"], [role="alert"]',
       ),
     ).toBeNull();
+  });
+});
+
+describe('RunsView, where the keyboard lands', () => {
+  // Open and All runs each take away the control that was pressed, so the
+  // focus has to be put on what replaced it.
+  it('focuses the opened run when a row is opened', async () => {
+    drawn();
+
+    openRun(PASSED_ID);
+    await settle();
+
+    expect(document.activeElement).toBe(
+      screen.getByRole('region', { name: `Run ${PASSED_ID}` }),
+    );
+  });
+
+  it('gives the focus back to the row that was opened on All runs', async () => {
+    drawn();
+    openRun(PASSED_ID);
+    await settle();
+
+    fireEvent.click(screen.getByRole('button', { name: 'All runs' }));
+    await settle();
+
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: `Open run ${PASSED_ID}` }),
+    );
+  });
+
+  it('focuses the list when the row that was opened is no longer in it', async () => {
+    const { listAgain } = drawn();
+    openRun(PASSED_ID);
+    await settle();
+    listAgain(RUNS.filter((run) => run.run_id !== PASSED_ID));
+
+    fireEvent.click(screen.getByRole('button', { name: 'All runs' }));
+    await settle();
+
+    expect(document.activeElement).toBe(
+      screen.getByRole('region', { name: 'Past runs of this workflow' }),
+    );
   });
 });
 

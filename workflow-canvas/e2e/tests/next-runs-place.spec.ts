@@ -116,6 +116,26 @@ test('comes back to the list of runs', async ({ canvas }) => {
   await expect(canvas.page.getByTestId('runs-row')).toHaveCount(1);
 });
 
+test('puts the keyboard on the run it opened', async ({ canvas }) => {
+  await ranThenRuns(canvas);
+
+  await openRun(canvas, RUN_ID).click();
+
+  await expect(
+    canvas.page.getByRole('region', { name: `Run ${RUN_ID}` }),
+  ).toBeFocused();
+});
+
+test('gives the keyboard back to the row it came from', async ({ canvas }) => {
+  await ranThenRuns(canvas);
+  await openRun(canvas, RUN_ID).click();
+  await expect(canvas.stageCard('draft')).toBeVisible();
+
+  await canvas.page.getByRole('button', { name: 'All runs' }).click();
+
+  await expect(openRun(canvas, RUN_ID)).toBeFocused();
+});
+
 test('says a workflow with no run has none', async ({ canvas }) => {
   // The page reads the list of runs as it loads, so the answer is in place
   // before the reload rather than after the first read.
