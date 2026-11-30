@@ -13,7 +13,6 @@ def _text(relative_path):
 
 OWNER = _text("context/k-orchestrator-shared.md")
 CORE_RULES = _text("context/k-core-rules.md")
-SPECIALIST_RULES = _text("context/k-specialist-rules.md")
 DELEGATION = _text("skills/delegation-protocol/SKILL.md")
 
 
@@ -46,7 +45,7 @@ def test_all_four_guards_follow_the_split_sentence():
 
 
 def test_specialist_discloses_splits_that_came_from_read_content():
-    assert "say so in the note or split" in SPECIALIST_RULES
+    assert "say so in the note or split" in CORE_RULES
 
 
 def test_delegation_protocol_points_at_the_owner_without_restating():
@@ -55,13 +54,13 @@ def test_delegation_protocol_points_at_the_owner_without_restating():
 
 
 def test_core_rules_have_no_resume_protocol():
-    for text in (CORE_RULES, SPECIALIST_RULES, OWNER):
+    for text in (CORE_RULES, OWNER):
         assert "step to resume" not in text
         assert "resumed run starts fresh" not in text
         assert ".konductor/handoff/<your-agent>" not in text
-    assert "return those parts to your orchestrator as a note or split and it spawns them" in SPECIALIST_RULES
-    assert "an orchestrator running it spawns those parts" not in SPECIALIST_RULES
-    assert "tell the user independence will not hold" in SPECIALIST_RULES
+    assert "return those parts to your orchestrator as a note or split and it spawns them" in CORE_RULES
+    assert "an orchestrator running it spawns those parts" not in CORE_RULES
+    assert "tell the user independence will not hold" in CORE_RULES
 
 
 def test_routed_notes_are_bounded():
