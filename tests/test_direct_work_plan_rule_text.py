@@ -43,7 +43,10 @@ def test_a_team_is_spawned_writers_not_a_script():
 def test_team_writers_own_disjoint_files_with_or_without_git():
     text = _direct_work()
     assert "Under a team plan each writer owns files no other writer touches." in text
-    assert "With no git, give each its own directory or file list, and check afterwards that no file was touched twice." in text
+    assert (
+        "With no git, or with uncommitted changes in a git repo, give each its own directory or file list in this "
+        "tree, and check afterwards that no file was touched twice."
+    ) in text
     assert (
         "Under a team plan you write nothing but the integration: you brief, merge the parts, resolve conflicts "
         "and rerun the checks."
