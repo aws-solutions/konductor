@@ -1,0 +1,26 @@
+{
+  "about": "The 20 blind-rejudge runs of the person's rating sheet (reports/judge-disagreement-2026-11-30.md section 7): per task and arm the run with the most judge splits, which over-samples hard items on purpose. Paths are relative to the blind runs root.",
+  "seed": 20261130,
+  "runs": [
+    "A/t2-dr-rate-limits/vanilla/r1",
+    "A/t2-dr-rate-limits/vanilla/r2",
+    "A/t2-dr-rate-limits/konductor-adaptive/r2",
+    "A/t2-dr-rate-limits/konductor-adaptive/r3",
+    "A/t6-req-data-export/vanilla/r2",
+    "A/t6-req-data-export/vanilla/r3",
+    "A/t6-req-data-export/konductor-adaptive/r1",
+    "A/t6-req-data-export/konductor-adaptive/r2",
+    "A/t8-bug-retry-storm/vanilla/r2",
+    "A/t8-bug-retry-storm/konductor-adaptive/r2",
+    "B/t12-split-four-jobs/vanilla/r1",
+    "B/t12-split-four-jobs/konductor-adaptive/r3",
+    "B/t12-split-three-modules/vanilla/r3",
+    "B/t12-split-three-modules/konductor-adaptive/r3",
+    "B/t12-mux-parallel-merge/vanilla/r3",
+    "B/t12-mux-parallel-merge/konductor-adaptive/r3",
+    "A/t9-impl-cart-summary/vanilla/r2",
+    "A/t9-impl-cart-summary/konductor-adaptive/r3",
+    "A/t1-bug-date-range/vanilla/r3",
+    "A/t1-bug-date-range/konductor-adaptive/r1"
+  ]
+}
