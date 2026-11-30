@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SPECIALIST_RULES = (ROOT / "context" / "k-specialist-rules.md").read_text(encoding="utf-8")
+CORE_RULES = (ROOT / "context" / "k-core-rules.md").read_text(encoding="utf-8")
 SENTENCE = (
     "An SOP your brief names that you declare is yours to run: read its installed file "
     "(`sop-<name>/SKILL.md` in your skills directory, `~/.claude/skills/` on Claude Code; "
@@ -17,8 +17,8 @@ SENTENCE = (
 
 
 def _specialist_handoffs() -> str:
-    match = re.search(r"^## Specialist handoffs\n(.*?)(?=^## |\Z)", SPECIALIST_RULES, re.S | re.M)
-    assert match, "context/k-specialist-rules.md has no Specialist handoffs section"
+    match = re.search(r"^## Specialist handoffs\n(.*?)(?=^## )", CORE_RULES, re.S | re.M)
+    assert match, "context/k-core-rules.md has no Specialist handoffs section"
     return match.group(1)
 
 
