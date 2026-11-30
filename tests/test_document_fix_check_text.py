@@ -13,7 +13,11 @@ SENTENCE = (
 )
 
 
-def test_every_orchestrator_checks_fix_changed_sentences():
+def test_every_orchestrator_checks_fix_changed_sentences_inside_item_6():
+    # Right after the fix clause, so the check stays between the one fix and the re-review.
     for name in ("konductor", "konductor-mux-orchestrator", "konductor-cmux-orchestrator"):
         spec = json.loads((ROOT / "agents" / f"{name}.agent-spec.json").read_text(encoding="utf-8"))
-        assert SENTENCE in spec["config"]["systemPrompt"], name
+        prompt = spec["config"]["systemPrompt"]
+        assert "(Orchestration Rules rule 5 counts the failed fix). " + SENTENCE in prompt, name
+        item_6 = next(line for line in prompt.splitlines() if line.startswith("6. Review ceilings."))
+        assert SENTENCE in item_6, name
