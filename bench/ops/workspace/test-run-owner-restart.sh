@@ -12,7 +12,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 SUT=$HERE/run-owner-restart.sh
 T=$(mktemp -d "${KIROCREW_SCRATCH:-${TMPDIR:-/tmp}}/test-owner-restart.XXXX")
 pids=()
-cleanup() { for p in "${pids[@]}"; do kill "$p" 2>/dev/null; pkill -P "$p" 2>/dev/null; done; rm -rf "$T"; }
+cleanup() { for p in "${pids[@]}"; do kill "$p" 2>/dev/null; pkill -P "$p" 2>/dev/null; done; [ -s "$T/kids" ] && kill $(cat "$T/kids") 2>/dev/null; rm -rf "$T"; }
 trap cleanup EXIT
 pass=0
 fail() { echo "FAIL: $*"; echo "--- out"; cat "$T/out" 2>/dev/null; echo "--- log"; cat "$T/restart.log" 2>/dev/null; echo "--- calls"; cat "$T/calls" 2>/dev/null; exit 1; }
@@ -50,6 +50,8 @@ if [ "${1:-}" = --plan ]; then
 fi
 echo "$n start $*" >> "$T/calls"
 [ "$n" = run-owner-queue ] && [ ! -e "$T/queue-silent" ] && echo "[$(date -u +%H:%M)] queue: start (R x at y)" >> "$T/qlog"
+# A started job lives on detached, as the real queue and studies do: it keeps every fd it was given.
+sleep 30 > /dev/null 2>&1 < /dev/null & echo $! >> "$T/kids"
 echo "$n started (pid 4242)"
 EOF
   chmod +x "$1"
@@ -193,5 +195,10 @@ grep -q 'REFUSED: study T already has runs' "$T/out" && [ "$(alive)" = 2 ] || fa
 ok
 # 20. the gap message names the arm the old queue runs on: the pass 6 arm
 grep -q 'on the pass 6 arm 128d88c721cb' "$SUT" && ! grep -q 'e0f63c70b90d' "$SUT" || fail "gap message arm"
+ok
+# 21. the jobs it started (detached, still alive) do not hold the restart lock: a second restart is not refused as "another restart"
+fresh; run || fail "first restart exit"
+[ -s "$T/kids" ] && kill -0 $(tail -n 1 "$T/kids") || fail "test setup: no live started job"
+run; ! grep -q 'another restart holds' "$T/out" || fail "a started job holds the restart lock: $(cat "$T/out")"
 ok
 echo "ALL PASS ($pass cases)"

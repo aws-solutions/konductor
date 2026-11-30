@@ -116,7 +116,7 @@ arm_hash() {
   if [ -n "$ARMCHECK" ]; then $ARMCHECK; return; fi
   s=$(mktemp -d /var/tmp/konductor-owner-restart-arm.XXXXXX) || return 1
   env -i HOME="$HOME" PATH="$PATH" USER="${USER:-}" LANG="${LANG:-C.UTF-8}" KONDUCTOR_WS="$WS" S="$s" OWN_LOCK="$s.lock" \
-    nice -n 10 bash "$SELF/$W/run-v4-followups.sh" v5q --plan > "$s.log" 2>&1 || { echo "v5q --plan failed (see $s.log)"; return 1; }
+    nice -n 10 bash "$SELF/$W/run-v4-followups.sh" v5q --plan > "$s.log" 2>&1 9>&- || { echo "v5q --plan failed (see $s.log)"; return 1; }
   h=$(node -p "require('$s/followup/v5q/plan.json').variantHash" 2> /dev/null)
   rm -rf -- "$s" "$s.lock"
   echo "$h"
@@ -124,7 +124,8 @@ arm_hash() {
 
 pin_ok() { [ -x "$KBIN" ] && [ "$(sha256sum "$KBIN" | cut -d' ' -f1)" = "$KBIN_SHA" ]; }
 
-clean_env() { env -i HOME="$HOME" PATH="$PATH" USER="${USER:-}" LOGNAME="${LOGNAME:-}" LANG="${LANG:-C.UTF-8}" KONDUCTOR_WS="$WS" "$@"; }
+# 9>&-: no child gets the restart lock fd; the queue and the studies live on detached, and an inherited fd would hold the lock for them.
+clean_env() { env -i HOME="$HOME" PATH="$PATH" USER="${USER:-}" LOGNAME="${LOGNAME:-}" LANG="${LANG:-C.UTF-8}" KONDUCTOR_WS="$WS" "$@" 9>&-; }
 
 # plan_ok NAME DIR SCRIPT HASHLINE: the step's --plan passes: exit 0, no "check: ...: NO", and HASHLINE (if any) names the pass 7 hash.
 plan_ok() {
