@@ -22,15 +22,19 @@ T=$T
 EOF
   cat >> "$T/R/bench/ops/workspace/$s.sh" <<'EOF'
 n=$(basename "$0" .sh)
-echo "$n $* caps=PACK:${PACK_CAP:-} EXPLAIN:${EXPLAIN_CAP:-} PAIR:${PAIR_CAP:-} OWN_LOCK:${OWN_LOCK:-} S:${S:-}" >> "$T/calls"
+echo "$n $* caps=PACK:${PACK_CAP:-} EXPLAIN:${EXPLAIN_CAP:-} PAIR:${PAIR_CAP:-} OWN_LOCK:${OWN_LOCK:-} S:${S:-} LOADMAX:${JUDGE_LOAD_MAX:-} PAUSELOG:${JUDGE_PAUSE_LOG:-} NICE:$(nice)" >> "$T/calls"
 [ -e "$T/fail-$n" ] && { echo "STOP: stub failure"; exit 1; }
 exit 0
 EOF
 done
 printf '#!/bin/sh\n[ -e %s/aws-expired ] && exit 255\nexit 0\n' "$T" > "$T/bin/aws"; chmod +x "$T/bin/aws"
+# R is a git checkout whose owner queue waits for this script's lock (the pass 7 queue); the queue log names R's head.
+echo '# the queue waits while /var/tmp/konductor-judge-early.lock is held' > "$T/R/bench/ops/workspace/run-owner-queue.sh"
+git -C "$T/R" init -q && git -C "$T/R" add -A && git -C "$T/R" -c user.email=t@t -c user.name=t commit -qm stub || fail "git init"
+RHEAD=$(git -C "$T/R" rev-parse --short HEAD)
 fresh() {
   rm -rf "$T/Q" "$T/calls" "$T/early.log" "$T"/fail-* "$T/aws-expired"; mkdir -p "$T/Q"; : > "$T/calls"
-  echo '[2026-11-30T22:42] waiting for the study chain (x held); checking every 300 s' > "$T/qlog"
+  printf '%s\n' "[2026-12-01T01:00] queue: start (R $T/R at $RHEAD)" '[2026-12-01T01:00] waiting for the study chain (x held); checking every 300 s' > "$T/qlog"
 }
 hold_chain() { exec 7> "$T/rest.lock"; flock -n 7 || fail "test could not take the rest lock"; }
 free_chain() { exec 7>&-; }
@@ -49,7 +53,9 @@ ok
 # 2. the three steps in order, each with its own cap in a clean environment, and the queue's done marks after each
 fresh; PACK_CAP=40 PAIR_CAP=50 run --foreground || fail "exit: $(tail -3 "$T/out")"
 [ "$(order)" = 'run-pack-rejudge run-explain-probe run-v4-followups' ] || fail "order: $(order)"
-grep -q '^run-pack-rejudge --foreground caps=PACK:4 EXPLAIN: PAIR: OWN_LOCK: S:$' "$T/calls" && grep -q '^run-explain-probe  caps=PACK: EXPLAIN:1.00 PAIR: OWN_LOCK: S:$' "$T/calls" && grep -q '^run-v4-followups pairwise --foreground caps=PACK: EXPLAIN: PAIR:5 OWN_LOCK: S:$' "$T/calls" || fail "caps: $(cat "$T/calls")"
+grep -q '^run-pack-rejudge --foreground caps=PACK:4 EXPLAIN: PAIR: OWN_LOCK: S: ' "$T/calls" && grep -q '^run-explain-probe  caps=PACK: EXPLAIN:1.00 PAIR: OWN_LOCK: S: ' "$T/calls" && grep -q '^run-v4-followups pairwise --foreground caps=PACK: EXPLAIN: PAIR:5 OWN_LOCK: S: ' "$T/calls" || fail "caps: $(cat "$T/calls")"
+# the timing rule: every step at nice 19, and its judge calls pause while the load is 4 or more, logged to the early log
+[ "$(grep -c "LOADMAX:4 PAUSELOG:$T/early.log NICE:19$" "$T/calls")" = 3 ] || fail "nice or load gate: $(cat "$T/calls")"
 for m in pack-rejudge explain-probe pairwise; do [ -e "$T/Q/$m.done" ] || fail "no $m.done"; done
 [ "$(grep -c ': ok$' "$T/early.log")" = 3 ] && grep -q 'all 3 judge steps done' "$T/early.log" || fail "log: $(cat "$T/early.log")"
 ok
@@ -70,6 +76,12 @@ fresh; echo '[2026-12-01T03:00] pack rejudge (USD 4): start' >> "$T/qlog"; run -
 [ ! -s "$T/calls" ] && grep -q 'REFUSED: the owner queue is not waiting' "$T/out" || fail "queue busy"
 fresh; run --cap 9; [ $? = 64 ] && [ ! -s "$T/calls" ] || fail "an extra flag was not refused"
 env -u EARLY_LOCK R=$T/R bash "$SUT" --plan > "$T/out" 2>&1; [ $? = 2 ] && grep -q 'test override' "$T/out" || fail "override without a test lock"
+ok
+# 6b. the running queue is not the pass 7 queue (it started at another head, or its script has no early-lock wait): refuse
+fresh; printf '%s\n' '[2026-11-30T22:42] queue: start (R x at 294938f2e)' '[2026-11-30T22:42] waiting for the study chain (x held); checking every 300 s' > "$T/qlog"
+run --foreground && fail "ran beside a queue that does not wait for this script"
+[ ! -s "$T/calls" ] && grep -q 'REFUSED: the running owner queue started at 294938f2e, not at the head of' "$T/out" || fail "old queue: $(cat "$T/out")"
+fresh; run --plan; grep -q 'order: run this after the pass 7 restart' "$T/out" && grep -q 'owner queue: the pass 7 version' "$T/out" || fail "--plan order: $(cat "$T/out")"
 ok
 # 7. the chain is not running (rest.lock free): the queue runs these itself, so refuse
 free_chain; fresh; run --foreground && fail "ran with the chain over"

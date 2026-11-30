@@ -20,13 +20,13 @@
 #        it runs only if R's report shows models read a reference) when its script exists and its own --plan is ok
 #     6. prints what runs and what waits; one line per event in $RESTART_LOG
 # Test overrides (each needs a test RESTART_LOCK): RESTART_LOG, V5P4, REFS, SELF, PASS6_COMMIT, QUEUE_PAT, REFS_PAT, QLOG, RLOG,
-# ARMCHECK, KBIN, KBIN_SHA, STOP_WAIT, QSTART_WAIT, QDIR.
+# ARMCHECK, KBIN, KBIN_SHA, STOP_WAIT, QSTART_WAIT, QDIR, EARLY_LOCK.
 set -u -o pipefail
 
 WS=/local/home/nihitkas/.kiro/crew/workspace-member-mate
 REAL_LOCK=/var/tmp/konductor-owner-restart.lock
 if [ -z "${RESTART_LOCK:-}" ] || [ "$RESTART_LOCK" = "$REAL_LOCK" ]; then
-  for v in RESTART_LOG V5P4 REFS SELF PASS6_COMMIT QUEUE_PAT REFS_PAT QLOG RLOG ARMCHECK KBIN KBIN_SHA STOP_WAIT QSTART_WAIT QDIR; do
+  for v in RESTART_LOG V5P4 REFS SELF PASS6_COMMIT QUEUE_PAT REFS_PAT QLOG RLOG ARMCHECK KBIN KBIN_SHA STOP_WAIT QSTART_WAIT QDIR EARLY_LOCK; do
     if [ -n "${!v:-}" ]; then echo "refusing: $v is set (a test override) but RESTART_LOCK is not a test lock" >&2; exit 2; fi
   done
 fi
@@ -43,6 +43,7 @@ QUEUE_PAT=${QUEUE_PAT:-worktrees/v5p4/bench/ops/workspace/run-owner-queue.sh --f
 REFS_PAT=${REFS_PAT:-worktrees/refs-split/bench/ops/workspace/run-refs-split.sh --foreground}
 QLOG=${QLOG:-/var/tmp/konductor-owner-queue.log}
 QDIR=${QDIR:-/var/tmp/konductor-owner-queue}
+EARLY_LOCK=${EARLY_LOCK:-/var/tmp/konductor-judge-early.lock}
 RLOG=${RLOG:-/var/tmp/konductor-refs-split/refs-split.log}
 ARMCHECK=${ARMCHECK:-}
 KBIN=${KBIN:-/var/tmp/k2x2/bin/kiro-cli-3.7.0/kiro-cli}
@@ -152,6 +153,7 @@ restart() {
   flock -n 9 || { echo "another restart holds $RESTART_LOCK"; exit 1; }
   TARGET=$(git -C "$SELF" rev-parse HEAD)
   say "restart: start (target $TARGET)"
+  if [ -e "$EARLY_LOCK" ] && ! flock -n "$EARLY_LOCK" true 2> /dev/null; then refuse "the early judge steps run ($EARLY_LOCK held); they run from worktrees/v5p4, so restart after they end"; fi
   git -C "$SELF" merge-base --is-ancestor "$PASS6_COMMIT" "$TARGET" || refuse "this checkout ($TARGET) does not hold the pass 6 commit $PASS6_COMMIT"
   check_job "study R" "$REFS_PAT" "$RLOG" "waiting for the owner queue"; rpid=$JOB_PID
   check_job "owner queue" "$QUEUE_PAT" "$QLOG" "waiting for the study chain"; qpid=$JOB_PID

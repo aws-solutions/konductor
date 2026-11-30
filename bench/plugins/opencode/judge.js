@@ -118,7 +118,7 @@ function cacheSaltOf(model) {
 function makeOpencodeCaller({
   bin, credsFile = null, credentials = null, awsProfile = 'bench', region = 'us-east-1', timeoutMs, version = null, sha256 = null, scratchRoot = os.tmpdir(), rawDir = null,
   maxAttempts = 6, backoffMs = 2000, maxBackoffMs = 60000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), maxAuthFailures = 3,
-  isolation = { mode: 'none' }, isolate = sdk.isolate.makeIsolation,
+  isolation = { mode: 'none' }, isolate = sdk.isolate.makeIsolation, loadGate = () => sdk.loadGate.waitForLoadFromEnv(),
 }) {
   const isolated = isolation.mode === 'unshare' || isolation.mode === 'sandbox-exec';
   const noIsolation = () => isolation.reason ?? `isolation mode ${isolation.mode}`;
@@ -144,7 +144,9 @@ function makeOpencodeCaller({
 
   // One try, in its own scratch HOME. Returns {text, ...usage} or {error, throttled?}. With `readCopy` ({ files, sha }),
   // the files are written to the working folder and the call runs as a read-view call (READ_TOOLS, under isolation).
+  // `loadGate` runs before each try: off unless JUDGE_LOAD_MAX is set (bench/runner/lib/load-gate.js), then no call starts while the host load is at or over it.
   async function attempt(m, model, prompt, readCopy = null) {
+    await loadGate();
     if (readCopy && !isolated) return { text: '', credits: 0, latencyMs: 0, error: `the read judge view needs OS isolation with the credentials file hidden (--isolate unshare or sandbox-exec); this caller has none: ${noIsolation()}` };
     const root = fs.mkdtempSync(path.join(scratchRoot, 'jdg-oc-'));
     procs.trackScratch(root);

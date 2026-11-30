@@ -45,6 +45,7 @@ module.exports = Object.freeze({
   isolationGates: part('runner/lib/isolation-gates.js', ['ensureEmptyClaudeRules']),
   judgePrompt: part('judge/system-prompt.js', ['JUDGE_SYSTEM_PROMPT', 'systemPromptSha256']),
   judgeReadCopy: part('judge/view/read-copy.js', ['instructionFilesAbove', 'writeCopy']),
+  loadGate: part('runner/lib/load-gate.js', ['waitForLoadFromEnv']),
   orchMetrics: part('runner/lib/orch-metrics.js', ['orchMetrics', 'orchMetricsOfRunDir']),
   owned: part('runner/lib/owned.js', ['writeAtomic']),
   procs: part('runner/lib/procs.js', ['trackScratch', 'untrackScratch']),

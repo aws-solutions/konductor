@@ -15,8 +15,12 @@
 # The steps make judge calls only (one local `opencode run` at a time, on Amazon Bedrock); no kiro-cli and no bench run. Each step takes
 # the prompt-fix study lock itself, which neither the study chain nor the Claude Code kit uses. No cap flag: the caps are the queue's
 # own (a test checks they are the same strings), in a clean environment (env -i), so an exported cap never reaches a step.
-# It refuses unless the study chain still holds $REST_LOCK (when the chain is over, the queue runs these steps itself) and the queue's
-# log ends with its wait line (the queue has not started a step). Before each step: the chain still runs, and the AWS profile is
+# Order: run it after the pass 7 restart. It refuses unless the running owner queue is the pass 7 one, the one that waits while this
+# script's lock is held and then re-reads the done mark (its log's last `queue: start` names the head of R, and R's queue script has
+# that wait), so a chain that ends mid-step never starts the same step twice. It refuses unless the study chain still holds $REST_LOCK
+# (when the chain is over, the queue runs these steps itself) and the queue's log ends with its wait line (it has not started a step).
+# Timing rule (the owner's, read strictly): every step runs at nice 19, and with JUDGE_LOAD_MAX=4 each of its judge calls waits to
+# start while the host load is 4 or more (bench/runner/lib/load-gate.js); each pause is logged to $EARLY_LOG. Before each step: the chain still runs, and the AWS profile is
 # fresh, else it stops cleanly (no retry). The first failed step stops it. A step whose done mark exists is skipped.
 # Test overrides (each needs a test EARLY_LOCK): R, QDIR, QLOG, REST_LOCK, EARLY_LOG.
 set -u -o pipefail
@@ -47,6 +51,14 @@ refuse() { echo "REFUSED: $*; nothing run"; exit 1; }
 mark_of() { echo "$QDIR/$(echo "$1" | tr ' ' '-').done"; }
 chain_running() { [ -e "$REST_LOCK" ] && ! flock -n "$REST_LOCK" true 2> /dev/null; }
 queue_waiting() { [ ! -e "$QLOG" ] || tail -n 1 "$QLOG" | grep -q 'waiting for the study chain'; }
+# queue_start_head: the head the running queue started at (its log's last `queue: start (R ... at <head>)`), or empty.
+queue_start_head() { grep 'queue: start (R ' "$QLOG" 2> /dev/null | tail -n 1 | sed -n 's/.* at \([0-9a-f]*\))$/\1/p'; }
+# queue_is_pass7: the running queue started at R's head, and R's queue script waits for this script's lock.
+queue_is_pass7() {
+  local h
+  h=$(queue_start_head)
+  [ -n "$h" ] && [ "$h" = "$(git -C "$R" rev-parse --short HEAD 2> /dev/null)" ] && grep -q 'konductor-judge-early.lock' "$W/run-owner-queue.sh" 2> /dev/null
+}
 # The same clean environment the steps get, so a stale AWS variable in the owner's shell neither passes nor fails this check.
 aws_ok() { env -i HOME="$HOME" PATH="$PATH" aws sts get-caller-identity --profile "$PROFILE" > /dev/null 2>&1; }
 
@@ -58,9 +70,9 @@ run_step() {
   chain_running || stop "the study chain ended before $name; the queue runs it now"
   aws_ok || stop "AWS profile $PROFILE is expired or missing before $name; refresh it (keep-creds-fresh.sh or aws login), then run this again; done steps are skipped"
   read -r -a A <<< "$cmd"
-  read -r -a E <<< "HOME=$HOME PATH=$PATH USER=${USER:-} LOGNAME=${LOGNAME:-} LANG=${LANG:-C.UTF-8} KONDUCTOR_WS=$WS $envs"
+  read -r -a E <<< "HOME=$HOME PATH=$PATH USER=${USER:-} LOGNAME=${LOGNAME:-} LANG=${LANG:-C.UTF-8} KONDUCTOR_WS=$WS JUDGE_LOAD_MAX=4 JUDGE_PAUSE_LOG=$EARLY_LOG $envs"
   say "$name ($cap): start"
-  env -i "${E[@]}" nice -n 10 bash "$W/${A[0]}" "${A[@]:1}" >> "$out" 2>&1 || rc=$?
+  env -i "${E[@]}" nice -n 19 bash "$W/${A[0]}" "${A[@]:1}" >> "$out" 2>&1 || rc=$?
   [ "$rc" = 0 ] || { say "$name ($cap): FAILED (exit $rc); see $out"; exit 1; }
   touch "$(mark_of "$name")"
   say "$name ($cap): ok"
@@ -69,6 +81,7 @@ run_step() {
 checks() {
   chain_running || refuse "the study chain is not running ($REST_LOCK is free); the owner queue runs these steps itself"
   queue_waiting || refuse "the owner queue is not waiting (last log line: $(tail -n 1 "$QLOG")); it runs these steps itself"
+  queue_is_pass7 || refuse "the running owner queue started at $(queue_start_head), not at the head of $R ($(git -C "$R" rev-parse --short HEAD 2> /dev/null)) with the early-lock wait; run the pass 7 restart (run-owner-restart.sh) first"
 }
 
 run_all() {
@@ -85,6 +98,9 @@ run_all() {
 plan() {
   local name cap envs cmd
   echo "judge steps early (free plan: nothing written, nothing run)"
+  echo "order: run this after the pass 7 restart (run-owner-restart.sh), never before: the queue must wait for this script's lock"
+  if queue_is_pass7; then echo "owner queue: the pass 7 version (started at $(queue_start_head), waits for the early lock)"; else echo "owner queue: NOT the pass 7 version (started at $(queue_start_head)); it would refuse"; fi
+  echo "timing: each step at nice 19; each judge call waits while the load is 4 or more, and every pause is logged to $EARLY_LOG"
   while IFS='|' read -r name cap envs cmd; do
     echo "  $name: $cap ($([ -e "$(mark_of "$name")" ] && echo done || echo todo)) -- $cmd in $W; done mark $(mark_of "$name")"
   done <<< "$STEPS"

@@ -86,7 +86,7 @@ fresh() {
 run() {
   PATH=$T/bin:$PATH RESTART_LOCK=$T/restart.lock RESTART_LOG=$T/restart.log V5P4=$T/v5p4 REFS=$T/refs SELF=$T/self PASS6_COMMIT=$B \
     QUEUE_PAT="$T/jobs/run-owner-queue.sh --foreground" REFS_PAT="$T/jobs/run-refs-split.sh --foreground" QLOG=$T/qlog RLOG=$T/rlog \
-    ARMCHECK="bash $T/armcheck.sh" QDIR=$T/Q KBIN=$T/kiro KBIN_SHA=$KSHA STOP_WAIT=5 QSTART_WAIT=3 bash "$SUT" "$@" > "$T/out" 2>&1
+    ARMCHECK="bash $T/armcheck.sh" QDIR=$T/Q KBIN=$T/kiro KBIN_SHA=$KSHA STOP_WAIT=5 QSTART_WAIT=3 EARLY_LOCK=$T/early.lock bash "$SUT" "$@" > "$T/out" 2>&1
 }
 alive() { local n=0 p; for p in "${pids[@]}"; do kill -0 "$p" 2>/dev/null && n=$((n + 1)); done; echo "$n"; }
 head_of() { git -C "$T/$1" rev-parse HEAD; }
@@ -172,5 +172,11 @@ ok
 # 16. study T's --plan is not ok: the queue and R start, T does not, and the log says so
 WITH_T=1 fresh; touch "$T/plan-bad-run-study-t"; run || fail "restart with a bad T plan exit"
 grep -q 'run-refs-split start' "$T/calls" && ! grep -q 'run-study-t start' "$T/calls" && grep -q 'study T: NOT started' "$T/restart.log" || fail "bad T: $(cat "$T/restart.log")"
+ok
+# 17. the early judge steps run (their lock is held): refuse before anything is stopped or moved
+fresh; exec 5> "$T/early.lock"; flock -n 5 || fail "test could not take the early lock"
+run && fail "restarted while the early judge steps run"
+grep -q 'REFUSED: the early judge steps run' "$T/out" && [ "$(alive)" = 2 ] && [ "$(head_of v5p4)" = "$A" ] || fail "early lock: $(cat "$T/out")"
+exec 5>&-
 ok
 echo "ALL PASS ($pass cases)"

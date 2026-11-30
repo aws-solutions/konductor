@@ -343,3 +343,15 @@ test('the caller describes itself for judgments.json', () => {
     assert.deepEqual(info.models(['glm-5'])['glm-5'], { bedrockModelId: 'zai.glm-5', agent: 'judge', temperature: 0, temperatureApplied: true });
   } finally { s.cleanup(); }
 });
+
+test('every try waits at the load gate first (JUDGE_LOAD_MAX in the env; run-judge-steps-early.sh), and no opencode call starts before it returns', async () => {
+  const s = setup();
+  try {
+    const order = [];
+    const caller = s.mk({ loadGate: async () => { order.push(`gate:${s.calls().length}`); } });
+    const r = await caller({ model: 'deepseek-3.2', prompt: RUBRIC_PROMPT });
+    assert.equal(r.error, undefined, r.error);
+    assert.deepEqual(order, ['gate:0'], 'the gate ran once, before the one call');
+    assert.equal(s.calls().length, 1);
+  } finally { s.cleanup(); }
+});
