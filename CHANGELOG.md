@@ -63,6 +63,9 @@ reference.
   the blocked one as it is, and ends its final reply with `UNRESOLVED:`, each open finding and
   each artifact that depends on it, asking only when a person can answer. The `constraints` and
   `code-review` skills say the same.
+- konductor's first message opens with the mode line, a `Plan:` line and a `Skills:` line naming
+  the skills it loads with the runtime's skill tool (at most 3), or `Skills: none fit`. The
+  `Skills:` line is skipped only for a question or a one-line edit.
 
 ## [2.0.0] - 2026-11-25
 

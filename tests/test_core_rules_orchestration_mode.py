@@ -117,7 +117,8 @@ def test_newest_block_sets_the_mode():
 
 
 FIRST_REPLY_BULLET = (
-    "- Your first message starts with these lines, in this order, before any tool call, with no exception: "
+    "- Your first message starts with these lines, in this order, before any tool call, with the one "
+    "exception below for the `Skills:` line: "
     "the mode line the core rules give (`Orchestration: auto (default)` when no hook set one), then "
     "`Plan: solo, because <signals>` or `Plan: team (<agents>), because <signals>`, then "
     "`Skills: <name>, <name>` or `Skills: none fit`."

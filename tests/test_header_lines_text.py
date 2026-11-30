@@ -30,15 +30,26 @@ def test_the_plan_line_is_chosen_from_the_request_and_never_skipped():
 def test_the_skills_line_names_skills_by_their_trigger_words():
     style = _style()
     assert "Choose from the skill list by its trigger words and by the words of the task." in style
-    assert "Load each skill you name with `get_skill`, at most 3, before you start the work." in style
+    assert (
+        "Load each skill you name with your skill tool (`get_skill` on Kiro CLI), at most 3, before you start the work."
+    ) in style
     assert "Skip the `Skills:` line only for a question or a one-line edit." in style
-    assert "Workspace skills named `ws-*` also count; read them from `.kiro/skills/<name>/SKILL.md`." in style
+    assert (
+        "Workspace skills named `ws-*` also count; read them from `.kiro/skills/<name>/SKILL.md` on Kiro CLI or "
+        "`.claude/skills/<name>/SKILL.md` on Claude Code."
+    ) in style
 
 
 def test_the_skills_rule_is_stated_once():
     prompt = _prompt()
     assert prompt.count("Choose from the skill list by its trigger words") == 1
-    assert "Before your first write or spawn, put one line in your reply: `Skills:" not in prompt
+    assert prompt.count("`Skills: none fit`") == 1
+
+
+def test_the_header_rule_names_its_one_exception():
+    style = _style()
+    assert "before any tool call, with the one exception below for the `Skills:` line: the mode line" in style
+    assert "with no exception" not in style
 
 
 def test_direct_work_points_at_the_header_lines():

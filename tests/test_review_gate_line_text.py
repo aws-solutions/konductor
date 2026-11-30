@@ -7,7 +7,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CARVE_OUT = "auth, secrets, data or infrastructure"
-PLAN_BULLET = "- Does a message hold `Plan: solo` or `Plan: team`? If not, write it now, before the next tool call."
+PLAN_BULLET = (
+    "- Does my first message open with the mode, `Plan:` and `Skills:` lines (the `Skills:` line skipped only as "
+    "Communication Style allows)? If not, write them now, before the next tool call."
+)
 
 
 def _prompt():
