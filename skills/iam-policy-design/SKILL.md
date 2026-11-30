@@ -11,6 +11,8 @@ tags: [skill, iam, security, policy, aws, least-privilege]
 
 Generates IAM policies, resource-based policies, and security configurations from system design and threat model inputs. Applies least-privilege access, condition keys, and AWS security best practices. Beyond policies, it covers KMS encryption, audit logging (CloudTrail, service logs, VPC Flow Logs), security monitoring (CloudWatch, GuardDuty, Security Hub), threat-model and compliance checks (GDPR, HIPAA, PCI-DSS, SOC 2, ISO 27001), and CDK or CloudFormation code for the controls.
 
+To read a reference file named below, call `get_skill` with the name `iam-policy-design/references/<file>.md`, or open the file next to this SKILL.md.
+
 ## Usage
 
 Use this skill when:
@@ -266,7 +268,18 @@ Each row is a policy line that looks fine and the line that replaces it. The acc
 
 ## Output Format
 
-Generate the design in the structure of `references/output-template.md`. Read it before you write the output. Its sections run from Executive Summary through Security Controls, Threat Mitigation Mapping and Compliance Validation to Implementation Code and Security Testing Recommendations. Close with the Design Completeness Checklist below.
+Generate the design with these sections, in this order. `references/output-template.md` holds a filled-in layout of each one (the example tables, policy JSON and control lists); read it before you write the Security Controls section.
+
+1. **Executive Summary**: 2-3 sentences on the security approach, the key policies, the primary controls, and how they meet the requirements.
+2. **Security Context**: System Overview (AWS services, data classification, compliance frameworks, threat model, region, account structure) and an Actors and Roles table (Actor, AWS Principal, Access Level, Justification).
+3. **IAM Policies**: for each identity-based policy, Purpose, Principals, Permissions, the policy JSON, Justification, and the Trust Policy JSON. For each resource-based policy, Resource, Purpose, the policy JSON and Justification.
+4. **Security Controls**: Encryption (at rest, in transit, key management), Audit Logging (CloudTrail, service-specific logs, retention), Monitoring and Alerting (GuardDuty, Security Hub, CloudWatch alarms, automated remediation) and Network Security (security groups, VPC endpoints, WAF).
+5. **Threat Mitigation Mapping**: a table of Threat ID, Threat Description, Severity, Mitigation, Policy/Control and Validation Method, with a status of Mitigated, Partial or Not Mitigated.
+6. **Compliance Validation**: for each framework, each requirement with its control or its gap, then the Compliance Gap, Remediation, Effort, Priority and Citation (from `references/compliance-checklists.md`).
+7. **Implementation Code**: production-ready CDK (TypeScript) or CloudFormation (YAML) for every control: IAM roles with inline policies, KMS keys with key policies, S3 buckets with encryption and policies, CloudTrail, GuardDuty and Security Hub, VPC endpoints and CloudWatch alarms.
+8. **Security Testing Recommendations**: IAM policy validation, encryption testing, audit logging validation, compliance scanning, penetration testing and monitoring validation.
+
+End with a note that the security team should review the design before production, that every IAM policy should be tested with the IAM Policy Simulator, and that compliance should be validated with Security Hub and AWS Config.
 
 ## Design Completeness Checklist
 

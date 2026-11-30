@@ -8,16 +8,8 @@ Validate security designs across these categories:
 
 ### CATEGORY 1: IAM POLICY DESIGN (review first)
 
-Check for:
+The checks are in the Checks the Scores Use section of `SKILL.md`.
 
-- Wildcard actions (`Action: "*"`) without justification
-- Wildcard resources (`Resource: "*"`) without justification
-- Missing IAM conditions for fine-grained access control
-- Over-permissive policies granting unnecessary permissions
-- Missing permission boundaries for delegated administration (ONLY if the role policy is actually defined)
-- Policies not following least privilege principle
-- Unused permissions (granted but never used)
-- Cross-account access without proper restrictions
 
 **Wildcard Action Detection Logic**:
 
@@ -51,16 +43,8 @@ Score the category with the IAM Policy Security Score in STEP 4.
 
 ### CATEGORY 2: ENCRYPTION COVERAGE (review first)
 
-Check for:
+The checks are in the Checks the Scores Use section of `SKILL.md`.
 
-- RDS instances or EBS volumes without encryption at rest
-- S3 or DynamoDB data that needs SSE-KMS or a customer managed key but uses the default encryption
-- Missing TLS enforcement for data in transit
-- KMS keys without rotation enabled
-- Weak encryption algorithms (< AES-256)
-- Missing VPC endpoints for private AWS service access
-- Unencrypted backups or snapshots
-- Missing encryption for logs and audit trails
 
 **Data Store Encryption Detection**:
 
@@ -101,15 +85,8 @@ Check for:
 
 ### CATEGORY 3: AUDIT LOGGING (review second)
 
-Check for:
+The checks are in the Checks the Scores Use section of `SKILL.md`.
 
-- CloudTrail not enabled or not multi-region
-- CloudTrail logs not encrypted
-- Missing log file validation
-- Missing service-specific logs (S3 access, VPC Flow Logs)
-- Insufficient log retention periods (< 90 days for compliance)
-- Logs not stored in secure, encrypted buckets
-- Missing CloudWatch Logs for application logging
 
 **CloudTrail Multi-Region Validation**:
 
@@ -214,14 +191,8 @@ Check for:
 
 ### CATEGORY 5: COMPLIANCE GAPS (review first)
 
-Check for:
+The checks are in the Checks the Scores Use section of `SKILL.md`.
 
-- GDPR violations (missing encryption, access controls, audit logging, data deletion)
-- HIPAA violations (PHI not encrypted, missing BAA, insufficient access controls)
-- PCI-DSS violations (missing network segmentation, encryption, monitoring)
-- SOC 2 violations (missing access controls, monitoring, change management)
-- Missing compliance validation checklists
-- Insufficient compliance evidence
 
 When the user or the design under review names a compliance framework, or the design handles regulated data (PHI, cardholder data, personal data of people in the EU), open the `iam-policy-design` skill's `iam-policy-design/references/compliance-checklists.md` for the GDPR, HIPAA, PCI-DSS, and SOC 2 controls, the checks to run, when to flag CRITICAL, and the citations to give. Skills install side by side, so it sits next to this skill's directory. If it is not there, use these minimums for each framework the design names or whose regulated data it handles, and say in the report that the full checklist was unavailable:
 

@@ -11,6 +11,8 @@ tags: [skill, e2e-testing, test-strategy, quality-assurance, planning]
 
 Generates a prioritized E2E test strategy based on test gap analysis, user stories, and system architecture. Produces a test matrix with P0 (critical path), P1 (core features), P2 (edge cases), and P3 (nice-to-have) classifications.
 
+To read a reference file named below, call `get_skill` with the name `e2e-test-strategy/references/<file>.md`, or open the file next to this SKILL.md.
+
 ## Usage
 
 Use this skill when:
