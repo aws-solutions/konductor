@@ -68,3 +68,34 @@ def test_docs_describe_the_adaptive_shape():
     assert "chooses per task whether to work alone or use specialists" in readme
     assert "`konductor` ships in its adaptive shape" in concepts
     assert "single-writer shape" not in concepts
+
+
+TEAM_CLAUSE = (
+    "only for a tool, skill or SOP it lacks or for work it splits into a team (one writer per independent "
+    "part, or the owner of each phase for a request of three or more phases"
+)
+SPAWN_SUMMARY_PAGES = (
+    "README.md",
+    "docs/user-guide/concepts.md",
+    "docs/user-guide/quick-start.md",
+    "docs/user-guide/use-cases/plan-and-verify-work.md",
+    "docs/index.html",
+    "docs/site/user-guide.html",
+)
+
+
+def test_docs_name_the_team_plan_wherever_they_sum_up_spawning():
+    for rel in SPAWN_SUMMARY_PAGES:
+        text = " ".join((ROOT / rel).read_text(encoding="utf-8").split())
+        assert TEAM_CLAUSE in text, rel
+        assert "or for parallel work on disjoint files" not in text, rel
+        assert "or for independent work on disjoint files" not in text, rel
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "`auto`, the default, is the adaptive shape described" in readme
+    assert "single-writer shape" not in readme
+    agents = (ROOT / "docs" / "user-guide" / "agents.md").read_text(encoding="utf-8")
+    assert "| `konductor` | Works solo or with a team. Does the work, reviews at each phase gate. |" in agents
+    for rel in ("docs/index.html", "docs/site/user-guide.html"):
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        assert "HUB: SOLO OR TEAM" in text, rel
+        assert "SINGLE WRITER" not in text and "Single writer." not in text, rel
