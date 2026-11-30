@@ -134,7 +134,8 @@ steps, since there is no PR to post to.
 
 After completing a task, run a self-review cycle:
 
-1. **Capture diff**: `git diff main...HEAD` for the full diff of changes
+1. **Capture diff**: `git diff main...HEAD` for committed work, plus `git diff HEAD` and `git status --short`
+   for uncommitted and untracked changes; with no git, list the files you changed and read each in full
 2. **Review**: apply the Review Checklist below to your own changes
 3. **Fix once**: fix every CRITICAL and IMPORTANT finding, then re-run build and tests
 4. **Re-review once**: review every CRITICAL and IMPORTANT finding from step 2, plus what the fix changed and what depends on it. If a CRITICAL or IMPORTANT in your own changes, or one your fix caused in what depends on them, remains, do not fix it again: leave it as it is and report it under `UNRESOLVED:` with root cause analysis, and ask the user when a person can answer. This is the same bound an orchestrator applies under Review ceilings; a finding in code you did not add or change, and your fix did not cause, is listed for the user as pre-existing, not fixed.
