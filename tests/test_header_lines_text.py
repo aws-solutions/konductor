@@ -66,6 +66,10 @@ def test_each_request_gets_its_own_plan_line():
     assert "A later request in the same session starts with its own `Plan:` line." in _style()
 
 
+def test_the_skill_cap_covers_the_header_line_only():
+    assert "The cap is for the header line only: a skill a Direct Work rule calls for later is loaded too." in _style()
+
+
 def test_no_second_skills_line_kind():
     # The judge cleaner (bench judge/markers.js) strips only `Skills:` lines; a `Skills added:` line would stay in
     # the judge text and fail the blind-bundle cue check.
