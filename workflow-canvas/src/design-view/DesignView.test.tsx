@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { useMemo } from 'react';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { StageView, WorkflowDocument } from '../api/types';
+import { PARAM_NAME_ERROR } from '../designer/core/param-text';
 import type { StageFieldRule } from '../designer-view/field-rules';
 import type { CheckAnswer, ValidateRequest } from '../designer-view/yaml-draft';
 import { useEditor, type Editor } from '../designer/use-editor';
@@ -783,6 +784,81 @@ describe('DesignView, the Properties tab', () => {
     );
   });
 
+  it('associates and announces one invalid parameter name error', async () => {
+    drawn();
+    await settle();
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'params 1, edit declared parameters',
+        }),
+      );
+    });
+    await settle();
+    await act(async () => {
+      fireEvent.click(button('Add parameter'));
+    });
+    const names = within(panelOf('Properties')).getAllByRole('textbox', {
+      name: 'name',
+    });
+
+    await typeInto(names[1]!, 'topic: {description: injected} #');
+    await settle();
+
+    const input = names[1]!;
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    const described = (input.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent)
+      .join(' ');
+    expect(described).toContain(PARAM_NAME_ERROR);
+    const live = screen.getByTestId('designer-live').textContent ?? '';
+    expect(live.split(PARAM_NAME_ERROR).length - 1).toBe(1);
+    expect(screen.queryByTestId('save-refused')).toBeNull();
+  });
+
+  // The chip is part of the drawing, which shows the edits a save writes, so
+  // an undo of the text alone must not move it away from the panel.
+  it('keeps the params chip with the panel rows and what Save writes after an undo', async () => {
+    const { edits } = drawn();
+    await settle();
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'params 1, edit declared parameters',
+        }),
+      );
+    });
+    await settle();
+    await act(async () => {
+      fireEvent.click(button('Add parameter'));
+    });
+    await settle();
+    expect(
+      screen.getByRole('button', {
+        name: 'params 2, edit declared parameters',
+      }),
+    ).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(button('Undo'));
+    });
+    await settle();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'params 2, edit declared parameters',
+      }),
+    ).toBeTruthy();
+    expect(
+      within(panelOf('Properties')).getAllByRole('textbox', { name: 'name' }),
+    ).toHaveLength(2);
+    await act(async () => {
+      fireEvent.click(button('Save'));
+    });
+    expect(edits.save.mock.calls[0]?.[0] ?? '').toContain('param_1');
+  });
+
   // The keys of the file as it was loaded, and which of them can be edited:
   // the same form answers both.
   it('shows the keys the file has before anything is edited and leaves writable keys editable', async () => {
@@ -938,7 +1014,7 @@ describe('DesignView, undo and redo', () => {
 
     expect(panelOf('YAML').textContent).toContain('name: draft');
     expect(screen.getByTestId('earlier-text-note').textContent).toContain(
-      'current stage edits, which Save writes',
+      'current edits, which Save writes',
     );
 
     await act(async () => {

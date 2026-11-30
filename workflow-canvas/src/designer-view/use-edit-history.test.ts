@@ -76,7 +76,7 @@ describe('useEditHistory', () => {
     expect(result.current.text).toBe('v0');
   });
 
-  it('keeps at most the limit of earlier texts', () => {
+  it('keeps the texts within the history limit', () => {
     const { result } = renderHistory();
     act(() => {
       for (let i = 1; i <= EDIT_HISTORY_LIMIT + 3; i += 1) {

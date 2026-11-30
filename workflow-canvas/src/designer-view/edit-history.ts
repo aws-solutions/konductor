@@ -30,7 +30,11 @@ export interface EditHistory {
 
 /** A history with `text` and nothing to undo or redo. */
 export function startHistory(text: string): EditHistory {
-  return { past: [], current: { text, kind: 'stages' }, future: [] };
+  return {
+    past: [],
+    current: { text, kind: 'stages' },
+    future: [],
+  };
 }
 
 /**
