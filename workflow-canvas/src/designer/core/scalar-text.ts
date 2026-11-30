@@ -27,3 +27,20 @@ export function quoted(value: string): string {
 export function scalar(value: string): string {
   return PLAIN.test(value) && !NOT_TEXT.test(value) ? value : quoted(value);
 }
+
+// Characters that cut a plain scalar short inside `[...]` or `{...}`: `,`
+// separates the items, `]` and `}` close the collection, `[` and `{` open
+// another, `:` makes a pair and `#` starts a comment. A plain scalar also
+// loses a space at either end. `PLAIN` already rules most of these out
+// anywhere, and `,` is the one it allows, so `print(1, 2)` would read back as
+// two values.
+const FLOW_BREAKS = /[,[\]{}:#]|^\s|\s$/;
+
+/**
+ * The value as YAML text for a flow collection, where a plain scalar ends at
+ * the first `, ` or bracket. A value that could split is double-quoted, so it
+ * reads back as the one value it was written for.
+ */
+export function flowScalar(value: string): string {
+  return FLOW_BREAKS.test(value) ? quoted(value) : scalar(value);
+}

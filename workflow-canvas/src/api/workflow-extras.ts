@@ -4,6 +4,7 @@ import {
   booleanOf,
   fail,
   objectOf,
+  parseCheck as parseEditableCheck,
   stringOf,
   type Json,
 } from './parse';
@@ -162,23 +163,13 @@ function parseParams(view: Json): {
   return declared.length > 0 ? { params: declared } : {};
 }
 
-// One check of `intent.accept`. The contract requires exactly one of `file`
-// and `run`, and a `run` of at least one word, so a check with both keys,
-// with neither, or with an empty `run` is a reply this page does not
-// understand rather than a declaration to draw.
+// One check of `intent.accept`. `parse.ts` holds the contract rule, so a
+// check with both keys, with neither, or with an empty `run` is a reply this
+// page does not understand rather than a declaration to draw. The Run view
+// needs only the id and which of the two fields the check has.
 function parseCheck(value: unknown): CheckDeclaration {
-  const check = objectOf(value);
-  const id = stringOf(check.id);
-  const byFile = Object.hasOwn(check, 'file');
-  const byRun = Object.hasOwn(check, 'run');
-  if (byFile === byRun) fail();
-  if (byFile) {
-    stringOf(check.file);
-    return { id, kind: 'file' };
-  }
-  const argv = arrayOf(check.run).map(stringOf);
-  if (argv.length < 1) fail();
-  return { id, kind: 'run' };
+  const check = parseEditableCheck(value);
+  return { id: check.id, kind: check.file === undefined ? 'run' : 'file' };
 }
 
 // The checks of `intent.accept`, and the ids each stage's `done_when` names.
