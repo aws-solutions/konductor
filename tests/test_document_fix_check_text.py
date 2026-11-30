@@ -10,7 +10,8 @@ SENTENCE = (
     "When a document is fixed, whoever makes the fix checks each sentence it changed before the re-review: quote "
     "the line that supports it, from a source file or from the user's own words in this conversation, or mark the "
     "sentence as an assumption, and correct a sentence with neither. A fix brief to the document's owner asks for "
-    "this check; when the fix returns, confirm each changed sentence has a quote or an assumption mark."
+    "this check and quotes the user's words the changed sentences may rest on; when the fix returns, confirm each "
+    "changed sentence has a quote or an assumption mark, and give the re-review any that has neither as a finding."
 )
 
 
