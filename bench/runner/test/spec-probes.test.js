@@ -62,6 +62,13 @@ test('a reference gap excuses the solution only, never the alt answer', () => {
   assert.match(c.problems.join('\n'), /^alt: must pass/m);
 });
 
+test('the gate lists each probe with its rule and the set\'s reference gaps, for the signer to read', () => {
+  const root = bench({ meta: { referenceGaps: [{ id: 'A', spec: 's', reference: 'r' }] } });
+  const c = sp.checkProbes(only(root), root);
+  assert.deepEqual(c.probes, [{ id: 'A', rule: 'a is 2' }, { id: 'B', rule: 'b kept' }]);
+  assert.deepEqual(c.referenceGaps, [{ id: 'A', spec: 's', reference: 'r' }]);
+});
+
 test('a set with no wrong answer is flagged as unable to show it tells one apart', () => {
   const root = bench();
   fs.rmSync(path.join(root, 'scenarios/x/answers'), { recursive: true });

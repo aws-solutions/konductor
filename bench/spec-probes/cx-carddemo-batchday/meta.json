@@ -52,5 +52,5 @@
       "reference": "the reference crashes with FileNotFoundError and exit 1 (jobs.py _publish, tempfile.mkdtemp in the missing parent)"
     }
   ],
-  "referenceGapsNote": "Found by the gate run on 2026-11-30. Each needs the owner's ruling when signing: keep the probe (the spec wins, as the task says) or drop it."
+  "referenceGapsNote": "Found by the gate run on 2026-11-30. Owner ruling 2026-11-30: keep U1 to U5 and O2, the spec wins (the task text says the documents win over the COBOL); the reference fix stays open as DEBT D-326."
 }

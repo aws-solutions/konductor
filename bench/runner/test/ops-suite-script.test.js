@@ -69,6 +69,14 @@ test('run-skill-keep-prune.sh: the stub cases pass (plans make no paid call, sta
   assert.match(r.stdout, /ALL PASS/);
 });
 
+test('sign-spec-probes.sh: the stub cases pass (summary per set, y signs, n and end of input do not, --by, one lock write)', { timeout: 60000 }, () => {
+  const env = { ...process.env };
+  for (const k of ['BENCH_JS', 'CONTENT_LOCK_JS']) delete env[k];
+  const r = spawnSync('bash', [path.join(__dirname, '..', '..', 'ops', 'workspace', 'test-sign-spec-probes.sh')], { encoding: 'utf8', env, timeout: 55000 });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /ALL PASS/);
+});
+
 test('debt-paid/run.sh and its job wrappers: every stub case passes (plans, spend guard, cap, busy refusal, families)', { timeout: 300000 }, (t) => {
   const fs = require('node:fs');
   const ws = require('./scratch.js').mkScratch('debt-paid-ws-');

@@ -138,6 +138,7 @@ function checkProbes(p, root = BENCH) {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-check-'));
   const rows = [];
   const problems = [];
+  let probes = [];
   try {
     const sets = [['solution', [t.solutionDir], 'pass']];
     for (const s of t.answerSets) sets.push([s, [path.join(t.answersDir, s)], s === 'alt' ? 'pass' : 'fail']);
@@ -145,6 +146,7 @@ function checkProbes(p, root = BENCH) {
       if (!overlays.every((o) => fs.existsSync(o))) { problems.push(`${name}: ${overlays[0]} is missing`); continue; }
       const ws = candidate(base, name, t.fixtureDir, overlays);
       const { results, error } = runProbe(p, ws, t.fixtureDir, root);
+      if (!probes.length) probes = results.map((r) => ({ id: r.id, rule: r.rule }));
       const failed = results.filter((r) => !r.ok);
       // meta.referenceGaps: probes the reference solution fails because the reference, not the probe, departs from the
       // spec (each with the spec line and the reference's behaviour). Excused for the solution only; a person rules on
@@ -160,7 +162,9 @@ function checkProbes(p, root = BENCH) {
     fs.rmSync(base, { recursive: true, force: true });
   }
   const warnings = rows.some((r) => r.want === 'fail') ? [] : ['no lazy or shallow answer: the gate cannot show that this set tells a wrong answer apart'];
-  return { id: p.id, rows, problems, warnings };
+  // probes and referenceGaps are what a signer reads (ops/workspace/sign-spec-probes.sh): each probe's rule, from the
+  // first answer set that ran, and the reference's departures from the spec.
+  return { id: p.id, rows, problems, warnings, probes, referenceGaps: p.meta.referenceGaps || [] };
 }
 
 /** Writes the signer, the date and the current hash into meta.json. Refuses a set that fails its gate. */

@@ -48,4 +48,6 @@ node bench/runner/bench.js measures-report --run DIR --out DIR     # probes and 
 | `t4-threat-model-webhooks` | node | 7 | one final json array, exact fields, severities, component spelling, no file or dependency changed | lazy |
 | `t6-req-data-export` | node | 11 | the json form, unique ids, the six topics, sources untouched | lazy |
 
-All seven are unsigned. CardDemo has six reference gaps for the signer (`meta.json`).
+All seven are unsigned. CardDemo has six reference gaps; the owner ruled on 2026-11-30 to keep them (the spec wins; the reference fix is DEBT D-326).
+
+To sign, the owner runs `bash bench/ops/workspace/sign-spec-probes.sh` in his own terminal: a summary and a y/N question per set, then one content-lock write.
