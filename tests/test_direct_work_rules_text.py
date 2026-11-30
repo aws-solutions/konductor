@@ -363,7 +363,7 @@ def test_self_review_covers_uncommitted_work_and_test_code_gets_the_qa_skills():
     review = " ".join((ROOT / "skills" / "code-review" / "SKILL.md").read_text(encoding="utf-8").split())
     assert (
         "1. **Capture diff**: `git diff main...HEAD` for committed work, plus `git diff HEAD` for uncommitted "
-        "changes; read each untracked (`??` in `git status --short`) file in full; with no git, list the files you "
+        "changes; read in full each untracked file `git ls-files --others --exclude-standard` lists; with no git, list the files you "
         "changed and read each in full"
     ) in review
     assert (
