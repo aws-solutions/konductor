@@ -292,6 +292,44 @@ describe('withParams', () => {
     });
   });
 
+  it.each([
+    ['LF', '\n', true],
+    ['CRLF', '\r\n', true],
+    ['no final newline', '\n', false],
+  ])(
+    'drops the params key when the last declaration is removed (%s)',
+    (_name, eol, finalEol) => {
+      const head = ['params:', '  env:', '    default: prod'];
+      const tail = ['stages:', '  - name: draft', '    agent: k-developer'];
+      const text = [...head, ...tail].join(eol) + (finalEol ? eol : '');
+
+      expect(withParams(text, [], true)).toEqual({
+        ok: true,
+        text: tail.join(eol) + (finalEol ? eol : ''),
+      });
+    },
+  );
+
+  it('drops the params key of a trailing block when the last declaration is removed', () => {
+    const text =
+      'stages:\n  - name: draft\n    agent: k-developer\nparams:\n  env: {}';
+
+    expect(withParams(text, [], true)).toEqual({
+      ok: true,
+      text: 'stages:\n  - name: draft\n    agent: k-developer',
+    });
+  });
+
+  it('keeps the params key when a comment stays under it', () => {
+    const text =
+      'params:\n  env: {}\n  # end params\nstages:\n  - name: draft\n    agent: k-developer\n';
+
+    expect(withParams(text, [], true)).toEqual({
+      ok: true,
+      text: text.replace('  env: {}\n', ''),
+    });
+  });
+
   it('refuses a source-backed row when no params source plan exists', () => {
     const text =
       'format: konductor/1\nstages:\n  - name: draft\n    agent: k-developer\n';

@@ -386,7 +386,8 @@ export function paramsInPlaceBlocker(
 
 /**
  * Writes changed parameter ranges while preserving every byte the change does
- * not touch. An emptied `description` or `default` loses its line.
+ * not touch. An emptied `description` or `default` loses its line, and the
+ * last declaration removed takes the `params:` key with it.
  */
 export function withParams(
   text: string,
@@ -438,8 +439,13 @@ export function withParams(
     if (typeof edited === 'string') return { ok: false, reason: edited };
     appendLines(body, [...item.lead, ...edited], plan.eol);
   }
+  // A `params:` key with nothing under it is YAML null, which the server
+  // refuses, so the last declaration takes the key with it. Lines left under
+  // the key keep it, since they would otherwise read as part of the file.
+  const keyLines =
+    body.length === 0 && plan.rest.length === 0 ? plan.key : plan.key + 1;
   const output = [
-    ...plan.lines.slice(0, plan.key + 1),
+    ...plan.lines.slice(0, keyLines),
     ...body,
     ...plan.rest,
     ...plan.lines.slice(plan.next),
