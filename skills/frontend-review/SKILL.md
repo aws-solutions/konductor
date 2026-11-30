@@ -1,7 +1,7 @@
 ---
 name: frontend-review
-description: Reviews frontend code changes for Cloudscape compliance, React Hook Form patterns, TypeScript type safety, and test quality. Use after implementing frontend changes to catch issues before code review. Produces CRITICAL/IMPORTANT/SUGGESTION findings.
-version: 1.1.0
+description: Reviews frontend changes for Cloudscape compliance, React Hook Form patterns, TypeScript type safety and test quality. Use after implementing frontend changes, before code review. Produces CRITICAL/IMPORTANT/SUGGESTION findings. Not for backend code (use backend-review).
+version: 1.1.1
 tags: [skill, frontend, code-review, react, typescript, cloudscape, checker]
 ---
 

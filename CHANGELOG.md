@@ -130,6 +130,13 @@ reference.
   other file change. Its self-review also reads uncommitted and untracked files, and a brief for
   E2E or browser test code names the framework's test skill instead of `code-review`.
 
+### Changed
+
+- 21 skill descriptions now end with "Not for X (use Y)" naming the closest neighbor, among them
+  `backend-review` and `frontend-review`, `mux-dispatch` and `cmux-dispatch`, `design-doc-guidelines` and
+  `design-quality-check`, and `infra-validation`, `policy-validation` and `smithy-validation`, so the text a
+  model chooses from says where each skill stops.
+
 ## [2.0.0] - 2026-11-25
 
 ### Upgrade notes

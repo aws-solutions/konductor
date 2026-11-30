@@ -1,7 +1,7 @@
 ---
 name: frontend-development
-description: Implements frontend changes for React/TypeScript apps built on the AWS Cloudscape Design System. Use when fixing type safety issues, form patterns, component extraction, or adding UI features. Uses Cloudscape components only, never native HTML.
-version: 1.1.0
+description: Implements frontend changes in React/TypeScript apps on the AWS Cloudscape Design System, using Cloudscape components only. Use when fixing type safety, form patterns or component extraction, or adding UI features. Not for backend code (use backend-development).
+version: 1.1.1
 tags: [skill, frontend, react, typescript, cloudscape, forms, implementation]
 ---
 
