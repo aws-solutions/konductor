@@ -52,6 +52,7 @@ is the docs owner's page and points here.
 | `debt-paid/jobs.txt` | The seven paid debt jobs (D-132, D-167, D-123, D-159, D-137, D-275, D-284): each job's cap and its calls (name, kind, model, the writer a recheck reads, tasks). |
 | `debt-paid/own-pin.sh` | Sourced by the D-275 and D-284 wrappers: points the job at its own checkout and moves it to the branch head while the job has spent nothing and the checkout is clean. Free. |
 | `debt-paid/prep.js` | Helpers of `debt-paid/run.sh`: each call's prompt and bundle (the map step's template, the recheck bundle, a new task's batch author prompt), its result and its real credits. Free. |
+| `debt-paid/apply-recheck.js` | Free. Records a recheck job's results in `review.recheck` (family, model, date, items, the task's current `version`) for each task whose four items pass; a task with a fail is not recorded and not ruled: its fails go to the scenario's `HAND-EDITS.md` for Fable. Default is a plan. `families` checks that the reviewer is neither the task's author family, its editor family nor Claude. |
 | `debt-paid/prompts/cx-recheck.md` | The D-275 recheck prompt: hidden tests and goldens of a CardDemo task against its rules, interface and COBOL; a list of mismatches in `recheck.json`. |
 | `debt-paid/prompts/D-123-W1.md` | The D-123 writer brief: an env-free shared limiter in `t5-qa-flaky-fix`. |
 | `debt-paid/prompts/D-137-W1.md` | What the dropped `t1-refactor-permission-boundary` drafts got wrong, added to its T1 author prompt. |
@@ -78,6 +79,7 @@ is the docs owner's page and points here.
 | `run-debt-d132-map.sh` | D-132: glm-5 maps the two CV-E held-out T8 tasks. Paid (cap 30 counted); `--plan` is free. |
 | `run-debt-d137-refactor.sh` | D-137: deepseek-3.2 writes the two T1 refactor tasks again from their briefs, each with a glm-5 recheck. Paid (cap 60 counted); `--plan` is free. |
 | `run-debt-d284-recheck.sh` | D-284: deepseek-3.2 rechecks the three time-limit-only versions (t8-bug-retry-storm v4, t9-browser-tab-regression v3, t9-bug-tabs-focus v2). Paid with `--go`, hard cap 45 counted (no `--cap` or `--call-worst` flag); `--plan` is free. Its own checkout `worktrees/d284-recheck` (`debt-paid/own-pin.sh`). |
+| `run-debt-d334-recheck.sh` | D-334: four non-Claude rechecks (deepseek-3.2, glm-5, qwen3-coder-next, deepseek-3.2; 3, 3, 3 and 1 tasks) of the current version of the ten LITE tasks the gate blocks as hand-edited with no recheck. `--plan` (default) is free and checks the families; `--go --cap N` is paid and needs the owner's own cap (plan suggests 90). |
 | `run-debt-d275-cx-recheck.sh` | D-275 and D-276: gpt-5.6-luna, deepseek-3.2 and glm-5 each recheck `cx-carddemo-port` and `cx-carddemo-batchday` (6 calls). Paid (plan default cap 105 counted); `--plan` is free; `--go` needs `--cap N`. |
 | `run-debt-d159-rewrite.sh` | D-159: qwen3-coder-next rewrites `t3-db-order-history` and its key, then a gpt-5.6-luna recheck. Paid (cap 75 counted); `--plan` is free. |
 | `run-debt-d167-remap.sh` | D-167: glm-5 re-maps the 12 coverage-gap stage 1 tasks from the filled catalogue. Paid (cap 180 counted); `--plan` is free. |

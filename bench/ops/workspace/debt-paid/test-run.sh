@@ -61,7 +61,7 @@ counted() { awk '{ s += $3 } END { printf "%g", s + 0 }' "$1"; }
 bash -n "$HERE/run.sh" && ok "bash -n clean" || bad syntax
 
 # case 1
-for want in 'D-132 2 30 30' 'D-167 12 180 180' 'D-123 2 30 30' 'D-159 2 30 75' 'D-137 4 60 60' 'D-275 6 90 105' 'D-284 3 45 45'; do
+for want in 'D-132 2 30 30' 'D-167 12 180 180' 'D-123 2 30 30' 'D-159 2 30 75' 'D-137 4 60 60' 'D-275 6 90 105' 'D-284 3 45 45' 'D-334 4 60 90'; do
   read -r job n floor cap <<<"$want"
   : > "$T/calls"; run p1 "$job" --plan; rc=$?
   [ "$rc" = 0 ] && [ "$(calls)" = 0 ] && grep -q "plan: $n calls, at least $floor counted of the $cap cap" "$T/log" && [ ! -s "$T/p1/ledger" ] \
@@ -177,6 +177,21 @@ B4=$T/d284/calls
 rm -rf "$T/d284"; : > "$T/calls"; STUB_CREDITS=20 d284 --go; rc=$?
 [ "$rc" = 1 ] && [ "$(calls)" = 2 ] && grep -q 'REFUSED R3: spent 40 of the 45 cap leaves no room for its worst case 20' "$T/log" \
   && ok "D-284: a 20-credit call makes the next worst case 20, so the third call is refused at 40 of 45" || { bad "D-284 cap: rc $rc, calls $(calls)"; tail -2 "$T/log"; }
+
+# case 13b: D-334, the ten blocked LITE tasks in four calls of 3, 3, 3 and 1
+W5=$HERE/../run-debt-d334-recheck.sh
+d334() { ROOT="$T/d334" PIN_REPO="$PIN" PIN_CLEAN=0 KIRO="$T/kiro" KIRO_SHA="$KSHA" HEAVY_LOCK="$T/heavy.lock" HOST_CHECK=0 JOB_LOCK="$T/job.lock" \
+  PAID_PAT=no-such-paid-job-x9 CALLS="$T/calls" bash "$W5" "$@" > "$T/log" 2>&1; }
+: > "$T/calls"; d334 --plan; rc=$?
+[ "$rc" = 0 ] && [ "$(calls)" = 0 ] && [ "$(grep -c ': ok$' "$T/log")" = 10 ] && ! grep -q CLASH "$T/log" && grep -q 'plan: 4 calls, at least 60 counted of the 90 cap' "$T/log" \
+  && ok "D-334 --plan: ten tasks with a reviewer of another family, 4 calls under the 90 cap, no call" || { bad "D-334 plan: rc $rc"; tail -4 "$T/log"; }
+: > "$T/calls"; d334 --go; rc=$?
+[ "$rc" = 64 ] && [ "$(calls)" = 0 ] && ok "D-334 --go needs the owner's own --cap" || bad "D-334 --go without --cap: rc $rc"
+: > "$T/calls"; d334 --go --cap 90; rc=$?
+B5=$T/d334/calls
+[ "$rc" = 0 ] && [ "$(calls)" = 4 ] && [ "$(counted "$T/d334/ledger")" = 60 ] && [ "$(grep -c 'deepseek-3.2 recheck' "$T/calls")" = 2 ] \
+  && [ "$(ls "$B5/Q1/work/tasks" | wc -l)" = 3 ] && [ "$(ls "$B5/Q4/work/tasks" | wc -l)" = 1 ] && [ -e "$B5/Q2/work/tasks/t1-bug-event-listeners/edits.md" ] \
+  && ok "D-334: four rechecks, 3+3+3+1 tasks, each bundle with its edits, 60 counted" || { bad "D-334 go: rc $rc, calls $(calls), ledger $(cat "$T/d334/ledger" 2>/dev/null)"; tail -3 "$T/log"; }
 
 # case 14
 rm -rf "$T/q"; : > "$T/calls"; KSHA=0000 run q D-132 --go; rc=$?
