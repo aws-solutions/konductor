@@ -90,6 +90,9 @@ reference.
 - When code has rules or requirements in the request or its documents, konductor (or each writer
   under a team plan) writes one failing test per rule first, unless the request rules out new
   tests or new files.
+- After a document fix and before the re-review, each sentence the fix changed is checked against
+  a source line or the user's own words, or marked as an assumption; one with neither is corrected
+  first (all three orchestrators).
 
 ## [2.0.0] - 2026-11-25
 
