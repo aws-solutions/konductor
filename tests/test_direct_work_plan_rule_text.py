@@ -92,12 +92,16 @@ def test_docs_name_the_team_plan_wherever_they_sum_up_spawning():
     for rel in SPAWN_SUMMARY_PAGES:
         text = " ".join((ROOT / rel).read_text(encoding="utf-8").split())
         assert TEAM_CLAUSE in text, rel
+        assert "small work stays solo, even across phases" in text, rel
         assert "or for parallel work on disjoint files" not in text, rel
         assert "or for independent work on disjoint files" not in text, rel
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "`auto`, the default, is the adaptive shape described" in readme
     concepts = (ROOT / "docs" / "user-guide" / "concepts.md").read_text(encoding="utf-8")
-    assert "spawns specialists for tools it lacks or for a team (one writer per part, or each phase's owner in order)." in concepts
+    assert (
+        "spawns specialists for tools it lacks or for a team (one writer per part, or each phase's owner in order; "
+        "small work stays solo, even across phases)."
+    ) in concepts
     assert "single-writer shape" not in readme
     agents = (ROOT / "docs" / "user-guide" / "agents.md").read_text(encoding="utf-8")
     assert "| `konductor` | Works solo or with a team. Does the work, reviews at each phase gate. |" in agents
