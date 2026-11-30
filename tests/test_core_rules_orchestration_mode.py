@@ -48,14 +48,14 @@ def test_section_gives_the_default_statement():
 
 
 def test_section_body_is_small():
-    # 913 bytes measured after the sentence on how `auto` chooses solo or team.
+    # 914 bytes measured after the sentence on how `auto` chooses solo or team.
     assert len(_section_body().encode()) <= 940
 
 
 def test_auto_mode_names_the_plan_line():
     body = _section_body()
     assert "In `auto` you choose per task between working alone and bringing in specialists" in body
-    assert "`Plan:` line" in body
+    assert "your first reply says which in the Plan line (Communication Style)" in body
 
 
 def test_rule_11_trusts_only_session_start_hook_output():
@@ -117,7 +117,10 @@ def test_newest_block_sets_the_mode():
 
 
 FIRST_REPLY_BULLET = (
-    "- Your first reply states your orchestration mode once, as the core rules say."
+    "- Your first message starts with these lines, in this order, before any tool call, with no exception: "
+    "the mode line the core rules give (`Orchestration: auto (default)` when no hook set one), then "
+    "`Plan: solo, because <signals>` or `Plan: team (<agents>), because <signals>`, then "
+    "`Skills: <name>, <name>` or `Skills: none fit`."
 )
 
 
@@ -128,7 +131,8 @@ def _system_prompt(agent):
 
 def test_konductor_prompt_restates_the_first_reply_rule():
     # The core rules sentence alone was missed in 4 of 4 bench samples; the
-    # prompt restates it under Communication Style. Mode-neutral, so it fits.
+    # prompt restates it under Communication Style as the first of the three
+    # header lines (mode, Plan, Skills).
     prompt = _system_prompt("konductor")
     assert prompt.count(FIRST_REPLY_BULLET) == 1
     style = prompt[prompt.index("## Communication Style") :]

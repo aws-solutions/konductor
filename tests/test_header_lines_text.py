@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: Apache-2.0
+"""konductor's first message opens with three header lines (mode, Plan, Skills), chosen from the words of the request,
+and the Plan line changes only through a `Plan changed:` line."""
+
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def _prompt():
+    spec = json.loads((ROOT / "agents" / "konductor.agent-spec.json").read_text(encoding="utf-8"))
+    return spec["config"]["systemPrompt"]
+
+
+def _style():
+    prompt = _prompt()
+    return prompt[prompt.index("## Communication Style") :].split("\n## ")[0]
+
+
+def test_the_plan_line_is_chosen_from_the_request_and_never_skipped():
+    style = _style()
+    assert "Choose from the words of the request. If a signal is unknown, write `unknown` for it and choose from the rest." in style
+    assert "write one `Plan changed: <new plan>, because <why>` line" in style
+    assert "A `Plan:` line without the word `solo` or `team` is not a plan." in style
+    assert "The `Plan:` line is never skipped." in style
+    assert "- Start work immediately after the three header lines. No other preamble, no flattery." in style
+
+
+def test_the_skills_line_names_skills_by_their_trigger_words():
+    style = _style()
+    assert "Choose from the skill list by its trigger words and by the words of the task." in style
+    assert "Load each skill you name with `get_skill`, at most 3, before you start the work." in style
+    assert "Skip the `Skills:` line only for a question or a one-line edit." in style
+    assert "Workspace skills named `ws-*` also count; read them from `.kiro/skills/<name>/SKILL.md`." in style
+
+
+def test_the_skills_rule_is_stated_once():
+    prompt = _prompt()
+    assert prompt.count("Choose from the skill list by its trigger words") == 1
+    assert "Before your first write or spawn, put one line in your reply: `Skills:" not in prompt
+
+
+def test_direct_work_points_at_the_header_lines():
+    text = (ROOT / "context" / "k-direct-work.md").read_text(encoding="utf-8")
+    assert (
+        "Decide how to work before your first tool call. Write the Plan line (Communication Style) from the request "
+        "alone. Reading files may change your choice; if it does, write a `Plan changed:` line."
+    ) in text
