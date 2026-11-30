@@ -23,8 +23,9 @@ def test_small_work_is_solo_and_parts_or_phases_make_a_team():
     assert "Two or more independent parts that each have about 40 lines or 2 files or more are a team" in text
     assert "A request for three or more phases end to end is a team: the owner of each phase in order. Anything else is solo." in text
     assert (
-        "Anything else is solo. When small work also names three or more phases, small wins: it stays solo, and "
-        "you do each phase yourself, in order."
+        "Anything else is solo. When work of three files or fewer and about 150 lines or fewer names three or "
+        "more phases, size wins: it stays solo, and you do each phase yourself, in order. The SOP check still "
+        "comes first."
     ) in text
     assert "Risk does not make a team; it decides the review." in text
     assert 'What the user says wins ("work alone", "use agents").' in text
