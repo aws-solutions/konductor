@@ -484,7 +484,7 @@ const SAGE_EDITS = [
     fix: 'S421.4',
     file: PROMPT,
     before: '- Does a message hold `Plan: solo` or `Plan: team`? If not, write it now, before the next tool call.',
-    after: '- Does my first message open with the mode, `Plan:` and `Skills:` lines (the `Skills:` line skipped only as Communication Style allows)? If not, write them now, before the next tool call.',
+    after: '- Does my first message open with the mode, `Plan:` and `Skills:` lines (the `Skills:` line skipped only as Communication Style allows)? If not, write them now, before any write, spawn or second read.',
   },
   {
     fix: 'S421.5',
@@ -522,7 +522,7 @@ const SAGE_EDITS = [
 // reviewer checks the request rule by rule; L3 tests from the spec before code; L4 each sentence a document fix changed is
 // checked against its source; L6 every open decision is a question, a named assumption or out of scope. No cost-cutting
 // change (C1, C2, C4, C6) and no review removed. Fable's review (reports/fable-v5q-review-2026-11-30.md) changed L3, L4, L6,
-// the Q1 Self-Check bullet and Q3. Fable's edit 14 (the Self-Check Plan bullet) is not applied: S421.4 rewrites that bullet first. C5b is not in Fable's text: the v4 plan rule in k-direct-work.md says "from
+// the Q1 Self-Check bullet and Q3. Fable's edit 14 (the Self-Check Plan bullet) is not a v5q edit: the Sage file's S421.4 carries her merged bullet. C5b is not in Fable's text: the v4 plan rule in k-direct-work.md says "from
 // the request alone", which C5 would contradict, so it moves to the same one-look wording.
 const V5Q_EDITS = [
   {
@@ -604,12 +604,26 @@ const V5Q_EDITS = [
     before: 'Decide how to work for each request before its first tool call. Write the Plan line (Communication Style) from the request alone. Reading files may change your choice; if it does, write a `Plan changed:` line.',
     after: 'Decide how to work for each request before its first write or spawn. You may look first with one read-only command that lists the files and opens the ones the request names. Then write the Plan line (Communication Style). Reading more files may change your choice; if it does, write a `Plan changed:` line. An answer to your own question is part of the same request: do not write a new Plan line for it.',
   },
-  // Fable's merged Self-Check bullet (S421.4 with her pass 1 edit 14): the one read-only look C5 allows is not forbidden by "before the next tool call".
+  // The three conflict fixes of reports/sage-v5q-arm-text-findings-2026-11-30.md version 2 (PRs #423, #424, #425), byte for byte, in its
+  // order: an unattended run leaves a hard-to-undo change undone (F1), a SUGGESTION naming an unmet requirement may go in a fix brief (F3,
+  // so Q2 holds for spawned fixes), and Q3's "most likely reading" covers only a cheap guess (F2).
   {
-    fix: '14',
+    fix: 'V5Q-F1',
     file: PROMPT,
-    before: '- Does my first message open with the mode, `Plan:` and `Skills:` lines (the `Skills:` line skipped only as Communication Style allows)? If not, write them now, before the next tool call.',
-    after: '- Does my first message open with the mode, `Plan:` and `Skills:` lines (the `Skills:` line skipped only as Communication Style allows)? If not, write them now, before any write, spawn or second read.',
+    before: 'when a person can answer and the change is hard to undo, ask one question; otherwise make the real change and say in one line what you changed and why.',
+    after: 'when a person can answer and the change is hard to undo, ask one question; when nobody can answer and the change is hard to undo, leave it undone and end with the question; otherwise make the real change and say in one line what you changed and why.',
+  },
+  {
+    fix: 'V5Q-F3',
+    file: 'skills/delegation-protocol/SKILL.md',
+    before: 'Never put SUGGESTIONs in a fix brief.',
+    after: 'Never put SUGGESTIONs in a fix brief, except one that says a requirement of the request is unmet: that one is IMPORTANT.',
+  },
+  {
+    fix: 'V5Q-F2',
+    file: PROMPT,
+    before: 'When you do not ask, pick the most likely reading, say it in one line, and go on.',
+    after: 'When you do not ask and a wrong guess is cheap to undo, pick the most likely reading, say it in one line, and go on.',
   },
   // Fable's skill-routing Changes 1 and 2 (reports/fable-skill-loading-root-cause-2026-11-30.md section 4), byte for byte: code work
   // loads `verification` and `code-review` before its first write, the reviewer brief names `code-review`, and the Self-Check and

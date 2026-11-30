@@ -175,10 +175,10 @@ test('the v5q candidate (v4, then Q1, Q2, Q3, C5, L2, L3, L4 and L6) applies onc
   assert.ok(dw.includes('Integrating means the working tree ends with every part in it.') && dw.includes('A copy on a scratch folder is a check, not a merge.'), 'Q1 integrate');
   assert.ok(dw.includes('the user\'s request quoted in full, your acceptance criteria') && dw.includes('check the end state against the request itself'), 'Q1 brief');
   assert.ok(prompt.includes('- Before your final reply: does the working tree hold every result the request names, in the request\'s own words'), 'Q1 self-check');
-  assert.ok(prompt.includes('never simulate it silently: when a person can answer and the change is hard to undo, ask one question; otherwise make the real change and say in one line what you changed and why. A request only for a plan, a proposal or a review does not change the tree.'), 'Q1 ask path and plan-only guard');
+  assert.ok(prompt.includes('never simulate it silently: when a person can answer and the change is hard to undo, ask one question; when nobody can answer and the change is hard to undo, leave it undone and end with the question; otherwise make the real change and say in one line what you changed and why. A request only for a plan, a proposal or a review does not change the tree.'), 'Q1 ask path with V5Q-F1, and the plan-only guard');
   assert.ok(prompt.indexOf('- Before your final reply: does the working tree') < prompt.indexOf('- Did every spawn this turn'), 'Q1 bullet sits before the spawn bullet');
   assert.ok(prompt.includes('A SUGGESTION that says a requirement of the request is unmet is IMPORTANT.'), 'Q2');
-  assert.ok(prompt.includes('- If a task is ambiguous and a wrong guess would be costly or hard to undo, and a person can answer, ask what the files cannot settle: one decision per question, one question per line. If the answers leave a decision open, ask once more before you write. When you do not ask, pick the most likely reading, say it in one line, and go on. If nobody can answer, do not stop to ask: do the parts that do not depend on the answer, leave the costly or irreversible part undone, and end with the question.'), 'Q3 (Fable\'s text, then S415.7\'s last sentence)');
+  assert.ok(prompt.includes('- If a task is ambiguous and a wrong guess would be costly or hard to undo, and a person can answer, ask what the files cannot settle: one decision per question, one question per line. If the answers leave a decision open, ask once more before you write. When you do not ask and a wrong guess is cheap to undo, pick the most likely reading, say it in one line, and go on. If nobody can answer, do not stop to ask: do the parts that do not depend on the answer, leave the costly or irreversible part undone, and end with the question.'), 'Q3 (Fable\'s text with V5Q-F2, then S415.7\'s last sentence)');
   assert.ok(!prompt.includes('ask once more before you write. Otherwise'), 'Q3: no dangling Otherwise');
   assert.ok(prompt.includes('after at most one read-only command that lists the files and opens the ones the request names, and before any write or spawn, with the exceptions below for the `Skills:` line and for `coordinator` mode: the mode line'), 'C5');
   assert.ok(prompt.includes('Do not write `unknown` for the number of parts when the request names them.'), 'C5 unknown');
@@ -226,14 +226,13 @@ test('build-candidates --with v5q writes the v5q arm files', { skip: !hasBase &&
   assert.ok(JSON.parse(fs.readFileSync(path.join(d, SPEC), 'utf8')).config.systemPrompt.includes('is IMPORTANT.'));
 });
 
-// The PR stack top (konductor branch crew/mate/kv5-08-header-lines): v4 plus the Sage edits, doubts included, rebuilds every konductor file the
-// edits touch byte for byte. The arm is that plus the v5q edits, minus the edits in doubt; this test is how the equality was checked.
+// The Sage PR stack top (konductor branch crew/mate/kv5-08-header-lines): v4 plus the Sage edits, doubts included, rebuilds every konductor
+// file the edits touch byte for byte. S421.4 is Fable's merged Self-Check bullet.
 const STACK_TOP = 'cde21a860dcf503b6860f4ebd27d365b5bd37c8f';
 const hasTop = spawnSync('git', ['-C', repo, 'cat-file', '-e', `${STACK_TOP}^{commit}`]).status === 0;
-test('v4 plus every Sage edit and Fable\'s merged Self-Check bullet equals the PR stack top for each file the edits touch', { skip: (!hasBase || !hasTop) && 'no c042c7ba or PR stack top in this clone' }, () => {
+test('v4 plus every Sage edit equals the Sage PR stack top for each file the edits touch', { skip: (!hasBase || !hasTop) && 'no c042c7ba or PR stack top in this clone' }, () => {
   const read = (rel) => spawnSync('git', ['-C', repo, 'show', `${BASE}:${rel}`], { encoding: 'utf8', maxBuffer: 1 << 26 }).stdout;
-  // The stack top carries Fable's merged Self-Check bullet (S421.4 with edit 14), which the arm applies as the v5q edit '14'.
-  const out = applyEdits(read, [...EDITS, ...REPLY_EDITS, ...V3_EDITS, ...V4_EDITS, ...SAGE_EDITS, V5Q_EDITS.find((e) => e.fix === '14')]);
+  const out = applyEdits(read, [...EDITS, ...REPLY_EDITS, ...V3_EDITS, ...V4_EDITS, ...SAGE_EDITS]);
   const touched = [...new Set(SAGE_EDITS.map((e) => e.file.replace('#systemPrompt', '')))];
   for (const rel of touched) {
     const top = spawnSync('git', ['-C', repo, 'show', `${STACK_TOP}:${rel}`], { encoding: 'utf8', maxBuffer: 1 << 26 }).stdout;
@@ -336,4 +335,35 @@ test('the v5q arm carries Fable\'s skill-routing Changes 1 and 2 and not Change 
   assert.ok(prompt.includes('See the delegation-protocol skill for the full agent registry. Load `delegation-protocol` before your first spawn.\nLoad `verification` before your first code write and keep to it until you report done.\n'), 'Change 2, the Routing split');
   assert.ok(!prompt.includes('and `verification` before reporting done'), 'the joined Routing sentence is gone');
   assert.ok(!dw.includes('get_skill <sop-name>') && !prompt.includes('`k-quality-assurance` for E2E or browser test code'), 'Change 3 is not in the arm');
+});
+
+// The Q/L PR stack top (konductor branch crew/mate/kv5-14-l4, PRs #423 to #428 with the conflict fixes V5Q-F1 to F3): the whole arm except
+// Fable's skill-routing edits SR1 and SR2 rebuilds every installed file the edits touch. SR1 and SR2 join it when their PR (PR-S1) opens.
+const QL_TOP = '4372d3b4b7d30320bc0ae43d5fbb1e6fbcd570b2';
+const hasQl = spawnSync('git', ['-C', repo, 'cat-file', '-e', `${QL_TOP}^{commit}`]).status === 0;
+test('the v5q arm without SR1 and SR2 equals the Q/L PR stack top for each installed file the edits touch', { skip: (!hasBase || !hasQl) && 'no c042c7ba or Q/L stack top in this clone' }, () => {
+  const read = (rel) => spawnSync('git', ['-C', repo, 'show', `${BASE}:${rel}`], { encoding: 'utf8', maxBuffer: 1 << 26 }).stdout;
+  const arm = [...EDITS, ...REPLY_EDITS, ...V3_EDITS, ...V4_EDITS, ...SAGE_EDITS.filter((e) => !e.doubt), ...V5Q_EDITS.filter((e) => !e.fix.startsWith('SR'))];
+  const out = applyEdits(read, arm);
+  const docs = new Set(['cli/README.md', 'docs/user-guide/concepts.md']);
+  const touched = [...new Set(arm.map((e) => e.file.replace('#systemPrompt', '')))].filter((f) => !docs.has(f));
+  assert.ok(touched.includes('skills/delegation-protocol/SKILL.md'));
+  for (const rel of touched) {
+    const top = spawnSync('git', ['-C', repo, 'show', `${QL_TOP}:${rel}`], { encoding: 'utf8', maxBuffer: 1 << 26 }).stdout;
+    if (rel.endsWith('.json')) assert.deepEqual(JSON.parse(out.get(rel)), JSON.parse(top), `${rel} equals the Q/L stack top`);
+    else assert.equal(out.get(rel), top, `${rel} equals the Q/L stack top`);
+  }
+});
+
+test('the v5q arm carries the conflict fixes V5Q-F1, F2 and F3 byte for byte, and the merged Self-Check bullet comes from S421.4', { skip: !hasBase && 'no c042c7ba in this clone' }, () => {
+  const read = (rel) => spawnSync('git', ['-C', repo, 'show', `${BASE}:${rel}`], { encoding: 'utf8', maxBuffer: 1 << 26 }).stdout;
+  const v5 = applyEdits(read, [...EDITS, ...REPLY_EDITS, ...V3_EDITS, ...V4_EDITS, ...SAGE_EDITS.filter((e) => !e.doubt), ...V5Q_EDITS]);
+  const prompt = JSON.parse(v5.get(SPEC)).config.systemPrompt;
+  const dp = v5.get('skills/delegation-protocol/SKILL.md');
+  assert.ok(prompt.includes('ask one question; when nobody can answer and the change is hard to undo, leave it undone and end with the question; otherwise make the real change'), 'V5Q-F1');
+  assert.ok(dp.includes('Never put SUGGESTIONs in a fix brief, except one that says a requirement of the request is unmet: that one is IMPORTANT.'), 'V5Q-F3');
+  assert.ok(prompt.includes('When you do not ask and a wrong guess is cheap to undo, pick the most likely reading, say it in one line, and go on.'), 'V5Q-F2');
+  assert.ok(!V5Q_EDITS.some((e) => e.fix === '14'), 'edit 14 is gone: S421.4 carries the merged bullet');
+  assert.ok(SAGE_EDITS.find((e) => e.fix === 'S421.4').after.includes('before any write, spawn or second read'), 'S421.4 is the merged bullet');
+  for (const fix of ['S415.1', 'S421.6']) assert.ok(!SAGE_EDITS.some((e) => e.fix === fix), `${fix} stays out`);
 });
