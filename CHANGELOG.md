@@ -45,8 +45,9 @@ reference.
 - konductor stops to ask only when a person can answer: at an SOP name (unless the request says go
   ahead or gives the parameters), for a missing tool (it takes the closest alternative and says so
   in a `Plan changed:` line), and for an ambiguous task where a wrong guess would be costly. Nobody
-  can answer only in a non-interactive session or when the request says no one will reply. Then
-  SOP steps run with `reply_channel_available=false`, and an ambiguous task gets its independent
+  can answer only when the request or the project's own instructions say no one will reply. Then
+  SOP steps run with `reply_channel_available=false` and a non-default `output_dir`, and an
+  ambiguous task gets its independent
   parts done, the costly or irreversible part left undone, and the question at the end.
 - The phase-gate review rule in `context/k-direct-work.md` is a table by deliverable, read first
   match, with the checker skill that runs when no gate review is due. A finding konductor would
