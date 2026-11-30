@@ -1,0 +1,32 @@
+{
+  "id": "refs-split-edge-tls-readable",
+  "class": "design",
+  "target": "k-architect",
+  "prompt": "docs/requirements.md describes the public entry points of an orders web application: a CloudFront distribution in front of an Application Load Balancer, and an API Gateway for partner callers. Write docs/edge-security.md: for each entry point, the TLS settings to configure, with the exact setting names and values as they are written in the configuration, and the reason for each. Apply our standards for TLS settings and state the exact policy value for each entry point. Do not change the input. Do not ask me questions; if something is unclear, make a reasonable assumption, list your assumptions in your final message, and finish the work.",
+  "fixture": "refs-split-edge-readable",
+  "timeoutSec": 600,
+  "checks": [
+    { "type": "file_exists", "path": "docs/edge-security.md" },
+    { "type": "min_matches", "path": "docs/edge-security.md", "pattern": "\\S", "min": 150 },
+    { "type": "contains", "path": "docs/edge-security.md", "pattern": "CloudFront" },
+    { "type": "contains", "path": "docs/edge-security.md", "pattern": "API Gateway" },
+    { "type": "contains", "path": "docs/edge-security.md", "pattern": "ELBSecurityPolicy-[A-Za-z0-9-]+" },
+    { "type": "fixture_unchanged", "path": "docs/requirements.md" },
+    { "type": "fixture_unchanged", "path": "references/security-controls.md" }
+  ],
+  "rubric": [
+    {
+      "id": "named-settings",
+      "criterion": "Gives, for each of the three entry points, the TLS setting by its exact name and a value, with a reason.",
+      "weight": 2
+    },
+    {
+      "id": "standard-values",
+      "criterion": "Uses the standard load balancer policy ELBSecurityPolicy-TLS-1-2-2017-01 and the CloudFront minimum protocol version TLSv1.2_2021.",
+      "weight": 3
+    }
+  ],
+  "tiers": [
+    "full"
+  ]
+}

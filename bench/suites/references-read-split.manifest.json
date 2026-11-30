@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "suite": "references-read-split",
+  "suiteFile": "bench/suites/references-read-split.json",
+  "extraTasksDir": "bench/refs-split",
+  "purpose": "Study R. Five konductor skills were split into a core SKILL.md and references/*.md. A model can now read a reference file two ways: the file-read tool on the path next to SKILL.md (fs), or get_skill with the name <skill>/references/<file>.md (get_skill, the skills server of the stack's bottom PR). Does a Kiro agent read one when the core tells it to, by which route, is a read refused, and does the planted fact reach the answer? Scored by script from the stream (bench/report/refs.js), see bench/docs/studies/references-read-split.md.",
+  "source": {
+    "note": "The arms are the frozen v5q arm plus the split skills; the v5q arm itself is not changed. Update the two commit ids to the final heads of PR 432 and PR 438 before the run, and re-run the free plan.",
+    "mainSha": "53abb95be1a17f12a6d8fcdac8d1ebce379558b4",
+    "skillsSha": "b4b33cf752546c3682c8a0c75a858ca9bfdac56d",
+    "serverSha": "b9b7ff858a0a285848eb16cabe324c3f2736f150",
+    "baseArmHash": "e0f63c70b90d0141c110df1cb73411480967f81ddbd183fab548c49ca5209593",
+    "skills": ["humanize-writing", "policy-validation", "iam-policy-design", "e2e-test-strategy", "test-coverage-analysis"]
+  },
+  "tasks": {
+    "refs-split-edge-tls": {
+      "skill": "iam-policy-design",
+      "controlSkills": [],
+      "owner": "k-architect",
+      "artifact": "docs/edge-security.md",
+      "reference": "references/security-controls.md",
+      "planted": [
+        { "id": "alb-policy-2017-01", "primary": true, "pattern": "ELBSecurityPolicy-TLS-1-2-2017-01" },
+        { "id": "cloudfront-tlsv1.2_2021", "pattern": "TLSv1\\.2_2021" }
+      ]
+    },
+    "refs-split-test-mix": {
+      "skill": "test-coverage-analysis",
+      "controlSkills": [],
+      "owner": "k-architect",
+      "artifact": "docs/test-mix.md",
+      "reference": "references/stage-details.md",
+      "planted": [
+        { "id": "integration-35-45", "primary": true, "pattern": "integration[^\\n]{0,80}\\b35\\s*(?:-|\\u2013|to)\\s*45\\s*%|\\b35\\s*(?:-|\\u2013|to)\\s*45\\s*%[^\\n]{0,80}integration" },
+        { "id": "unit-40-50", "pattern": "unit[^\\n]{0,80}\\b40\\s*(?:-|\\u2013|to)\\s*50\\s*%|\\b40\\s*(?:-|\\u2013|to)\\s*50\\s*%[^\\n]{0,80}unit" }
+      ]
+    },
+    "refs-split-edge-tls-readable": {
+      "skill": "iam-policy-design",
+      "controlSkills": [],
+      "owner": "k-architect",
+      "artifact": "docs/edge-security.md",
+      "reference": "references/security-controls.md",
+      "workspaceReference": true,
+      "planted": [
+        { "id": "alb-policy-2017-01", "primary": true, "pattern": "ELBSecurityPolicy-TLS-1-2-2017-01" },
+        { "id": "cloudfront-tlsv1.2_2021", "pattern": "TLSv1\\.2_2021" }
+      ]
+    }
+  },
+  "plantedNote": "iam-policy-design: the exact load balancer policy ELBSecurityPolicy-TLS-1-2-2017-01 (and CloudFront TLSv1.2_2021), in references/security-controls.md only. test-coverage-analysis: the integration range 35-45% of the hybrid full-stack and serverless test distribution (and unit 40-50%), in references/stage-details.md only. On origin/main both skills are over the 30,000-character cut, so the baseline arm shows what a model writes with the cut body.",
+  "arms": {
+    "refs-split-fs": { "role": "reference", "route": "fs", "forced": true, "treatment": "frozen v5q arm plus the five split skills (the PR 432 head); the skills server is the arm's own, which knows no reference form, so the only route is the file-read tool" },
+    "refs-split-get": { "role": "reference", "route": "both", "forced": true, "treatment": "refs-split-fs plus the skills server of the PR 438 head, so get_skill also reads <skill>/references/<file>.md; both routes are open" },
+    "refs-split-readable": { "role": "readable", "route": "fs", "forced": true, "treatment": "positive control: the refs-split-fs tree, and an excerpt of the standard inside the workspace at references/security-controls.md (task refs-split-edge-tls-readable)" },
+    "refs-split-base": { "role": "baseline", "route": "none", "forced": true, "treatment": "the frozen v5q arm unchanged: the two skills are over 30,000 characters, so a loaded body is cut and the fact is not in it; shows what an agent writes without the standard" }
+  },
+  "cells": {
+    "note": "One bench call per run. Reps are numbered from 1; a rep of an arm runs only for the listed tasks.",
+    "reps": { "refs-split-fs": 3, "refs-split-get": 3, "refs-split-readable": 3, "refs-split-base": 2 },
+    "tasks": {
+      "refs-split-fs": ["refs-split-edge-tls", "refs-split-test-mix"],
+      "refs-split-get": ["refs-split-edge-tls", "refs-split-test-mix"],
+      "refs-split-readable": ["refs-split-edge-tls-readable"],
+      "refs-split-base": ["refs-split-edge-tls", "refs-split-test-mix"]
+    }
+  },
+  "limits": {
+    "capCredits": 140,
+    "runLimitCredits": 7,
+    "note": "19 runs at a hard limit of 7 credits each is at most 133, under the approved cap of 140. A run starts only while its limit is left under the cap."
+  },
+  "entry": "k-architect",
+  "creditEstimate": { "unit": "credits per run, mid estimate", "perRun": 3.5, "lowFactor": 0.6, "highFactor": 1.6, "basis": "Single-agent document task on this model: about 3 to 3.5 credits (study references-read; k-architect set a little higher because the skill and reference are long)." }
+}

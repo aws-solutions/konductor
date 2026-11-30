@@ -147,9 +147,17 @@ function classifyRead(e, T = THRESHOLDS) {
   return 'succeeded';
 }
 
+// A skill name with a file part: `get_skill` reads that reference file of the skill (the server's reference form).
+const GET_SKILL_REF = /^([^/\s]+)\/references\/([^/\s]+)$/;
+
 function referenceReads(entries, skills, T = THRESHOLDS) {
   const out = [];
   for (const e of entries) {
+    if (e.kind === 'skill-load') {
+      const m = GET_SKILL_REF.exec(String(e.input?.name ?? ''));
+      if (m && (!skills || skills.includes(m[1]))) out.push({ n: e.n, agent: e.agent, via: 'get_skill', path: e.input.name, where: 'skills-root', skill: m[1], outcome: classifyRead(e, T), text: clip(resultText(e), 400) });
+      continue;
+    }
     if (e.kind !== 'tool') continue;
     let via = null;
     let paths = [];
@@ -173,6 +181,9 @@ function referenceReads(entries, skills, T = THRESHOLDS) {
 }
 
 // ---- errno ----
+
+/** Which route a run read through: the file-read tools (fs), the skills server's reference form (get_skill), both, or none. */
+function routeOf({ fs: a, get_skill: b }) { return a && b ? 'both' : a ? 'fs' : b ? 'get_skill' : 'none'; }
 
 function errnoHits({ runDir, events, result }) {
   const hits = [];
@@ -270,6 +281,8 @@ function scoreRun(runDir, ctx) {
   row.readErrored = count('error');
   row.refusals = reads.filter((r) => r.outcome === 'refused').map((r) => ({ n: r.n, path: r.path, message: r.text }));
   row.readWhere = [...new Set(reads.map((r) => r.where))];
+  row.routes = { fs: reads.filter((r) => r.via !== 'get_skill').length, get_skill: reads.filter((r) => r.via === 'get_skill').length };
+  row.route = routeOf(row.routes);
 
   const artifact = readText(path.join(runDir, 'workspace', spec.artifact));
   const finalText = entries.filter((e) => e.kind === 'final').map((e) => e.text).pop() ?? '';
@@ -314,6 +327,7 @@ function armTable(rows, manifest) {
       attempted: use.filter((r) => r.readAttempts > 0).length, refusedAny: use.filter((r) => r.readRefused > 0).length,
       used: use.filter((r) => r.usedReference).length, usedAmongLoaded: loaded.filter((r) => r.usedReference).length,
       readOk: use.filter((r) => r.readSucceeded > 0).length,
+      routes: Object.fromEntries(['fs', 'get_skill', 'both', 'none'].map((k) => [k, use.filter((r) => r.route === k).length])),
       credits: use.reduce((n, r) => n + (r.credits ?? 0), 0), wallS: use.reduce((n, r) => n + (r.wallMs ?? 0), 0) / 1000,
     });
   }
@@ -390,6 +404,11 @@ function renderReport({ rows, table, decision, control, readable, manifest, T = 
   }
   L.push('', 'An outcome is the last stage a run reached: not loaded, loaded but no read attempt, a read that was refused, a read that failed for another reason, or a read that returned the file. A run with a refused read and a good read counts as read ok here and as refused in the decision.', '');
 
+  L.push('## Route of the read', '');
+  L.push('A run reads a reference file through the file-read tools (fs), through `get_skill` with `<skill>/references/<file>` (get_skill), through both, or not at all.', '');
+  L.push('| arm | fs | get_skill | both | none |', '|---|---:|---:|---:|---:|');
+  for (const a of table) L.push(`| ${a.arm} | ${a.routes.fs} | ${a.routes.get_skill} | ${a.routes.both} | ${a.routes.none} |`);
+  L.push('');
   L.push('## Controls', '');
   L.push(`- Forced control (skill body inline): ${control.loaded} loaded runs, ${wil(control.used, control.loaded)} carry the planted fact. ${control.valid ? 'The control is valid.' : `The control is weak (below ${Math.round(T.controlUsedMin * 100)}%): a miss in a reference arm cannot be put on the reference alone.`}`);
   L.push(`- Readable control (reference text inside the workspace): ${readable.runs} runs, ${readable.attempted} tried to read it, ${readable.readOk} read it, ${readable.used} carry the fact.`, '');
@@ -449,7 +468,9 @@ function cmdRefsReport(opts) {
   if (!runs.length) { console.error('refs-report: --run DIR[,DIR...] is required'); process.exitCode = 2; return; }
   if (!opts.out || opts.out === true) { console.error('refs-report: --out DIR is required'); process.exitCode = 2; return; }
   for (const r of runs) if (!fs.existsSync(r)) { console.error(`refs-report: run directory not found: ${r}`); process.exitCode = 2; return; }
-  const a = analyze(runs);
+  const manifestFile = opts.manifest === undefined || opts.manifest === true ? null : String(opts.manifest);
+  if (manifestFile && !fs.existsSync(manifestFile)) { console.error(`refs-report: manifest not found: ${manifestFile}`); process.exitCode = 2; return; }
+  const a = analyze(runs, manifestFile ? { manifest: loadManifest(manifestFile) } : {});
   const out = path.resolve(opts.out);
   fs.mkdirSync(out, { recursive: true });
   const md = renderReport(a);

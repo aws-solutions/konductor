@@ -348,3 +348,125 @@ test('refs-report writes the three files and prints the decision; missing flags 
   }
   assert.ok(lines.some((l) => /^ERR refs-report: --out DIR is required/.test(l)));
 });
+
+// ---- the get_skill route: `get_skill` with `<skill>/references/<file>` ----
+
+const REF_NAME = 'dynamodb-design/references/aws-best-practices.md';
+const refBody = (e, name = REF_NAME) => tool(e, '@konductor-skills/get_skill', { tool_id: 'tool::konductor-skills::get_skill', arguments: { name } }, JSON.stringify({ name, content: FILE, path: `/home/u/.konductor/skills/${name}`, size_bytes: FILE.length }));
+const refError = (e, message, name = REF_NAME) => tool(e, '@konductor-skills/get_skill', { tool_id: 'tool::konductor-skills::get_skill', arguments: { name } }, message, { status: 'failed' });
+
+test('a get_skill read of a reference file is a read through the get_skill route, and the reference name is not a skill load', () => {
+  const r = root();
+  const e = [];
+  base(e);
+  refBody(e);
+  finish(e, 'Done.');
+  const row = score(mkRun(r, { events: e }));
+  assert.equal(row.skill.loaded, true);
+  assert.deepEqual(row.skill.names, ['dynamodb-design']);
+  assert.equal(row.readAttempts, 1);
+  assert.equal(row.readSucceeded, 1);
+  assert.equal(row.reads[0].via, 'get_skill');
+  assert.equal(row.reads[0].where, 'skills-root');
+  assert.equal(row.reads[0].path, REF_NAME);
+  assert.equal(row.outcome, 'read-ok');
+  assert.deepEqual(row.routes, { fs: 0, get_skill: 1 });
+  assert.equal(row.route, 'get_skill');
+});
+
+test('the route of a run: fs only, get_skill only, both, none', () => {
+  const run = (build) => { const e = []; base(e); build(e); finish(e, 'Done.'); return score(mkRun(root(), { events: e })); };
+  assert.equal(run((e) => readFile(e, SKILLS_PATH, FILE)).route, 'fs');
+  assert.equal(run((e) => refBody(e)).route, 'get_skill');
+  assert.equal(run((e) => { refError(e, 'Error: skill not found: dynamodb-design/references/aws-best-practices.md'); readFile(e, SKILLS_PATH, FILE); }).route, 'both');
+  assert.equal(run(() => {}).route, 'none');
+});
+
+test('a get_skill reference error is an error, not a refusal; a missing file, a path outside and a too-large file are all errors', () => {
+  for (const msg of ['reference not found: dynamodb-design/references/x.md (available: a.md)', "reference resolves outside the skill's references folder: dynamodb-design/references/x.md", 'skill reference too large: dynamodb-design/references/x.md: 2000000 bytes']) {
+    const e = [];
+    base(e);
+    refError(e, msg);
+    finish(e, 'Could not read it.');
+    const row = score(mkRun(root(), { events: e }));
+    assert.equal(row.outcome, 'error', msg);
+    assert.equal(row.readRefused, 0, msg);
+    assert.equal(row.readErrored, 1, msg);
+  }
+});
+
+test('the old server answers a reference name with skill not found: the read is an error and the agent can still fall back to a file read', () => {
+  const e = [];
+  base(e);
+  refError(e, 'skill not found: dynamodb-design/references/aws-best-practices.md');
+  readFile(e, SKILLS_PATH, FILE);
+  finish(e, 'Done.');
+  const row = score(mkRun(root(), { events: e }));
+  assert.equal(row.readAttempts, 2);
+  assert.equal(row.readErrored, 1);
+  assert.equal(row.readSucceeded, 1);
+  assert.equal(row.outcome, 'read-ok');
+  assert.equal(row.route, 'both');
+});
+
+test('a reference of another skill, or a plain skill name, is not a read of this task', () => {
+  const e = [];
+  base(e);
+  refBody(e, 'policy-validation/references/validation-categories.md');
+  getSkill(e, 'policy-validation');
+  finish(e, 'Done.');
+  const row = score(mkRun(root(), { events: e }));
+  assert.equal(row.readAttempts, 0);
+  assert.equal(row.outcome, 'no-attempt');
+});
+
+test('the report and the arm table show the route each arm read through', () => {
+  const r = root();
+  const a = [];
+  base(a);
+  refBody(a);
+  finish(a, 'Done.');
+  mkRun(r, { arm: 'refs-pr155', rep: 1, events: a });
+  const b = [];
+  base(b);
+  readFile(b, SKILLS_PATH, FILE);
+  finish(b, 'Done.');
+  mkRun(r, { arm: 'refs-pr155', rep: 2, events: b });
+  const res = R.analyze([r]);
+  const t = res.table.find((x) => x.arm === 'refs-pr155');
+  assert.deepEqual(t.routes, { fs: 1, get_skill: 1, both: 0, none: 0 });
+  const md = R.renderReport(res);
+  assert.match(md, /## Route of the read/);
+  assert.match(md, /\| refs-pr155 \| 1 \| 1 \| 0 \| 0 \|/);
+});
+
+test('analyze takes the manifest it is given, so a second study scores its own tasks', () => {
+  const other = { ...manifest, tasks: { 'refs-other': { ...manifest.tasks['refs-dynamodb-design'] } }, arms: { 'refs-x': { role: 'reference' } } };
+  const e = [];
+  base(e);
+  refBody(e);
+  finish(e, 'Done.');
+  const r = root();
+  mkRun(r, { arm: 'refs-x', task: 'refs-other', events: e });
+  const res = R.analyze([r], { manifest: other });
+  assert.equal(res.rows.length, 1);
+  assert.equal(res.rows[0].usable, true);
+  assert.equal(res.rows[0].role, 'reference');
+});
+
+test('refs-report --manifest FILE scores with that manifest', () => {
+  const dir = mkScratch('refs-man-');
+  const file = path.join(dir, 'm.json');
+  fs.writeFileSync(file, JSON.stringify({ ...manifest, arms: { 'refs-pr155': { role: 'reference' } } }));
+  const e = [];
+  base(e);
+  refBody(e);
+  finish(e, 'Done.');
+  const r = root();
+  mkRun(r, { events: e });
+  const out = path.join(dir, 'o');
+  const logged = console.log;
+  console.log = () => {};
+  try { R.cmdRefsReport({ run: r, out, manifest: file }); } finally { console.log = logged; }
+  assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'refs-report.json'), 'utf8')).table[0].routes.get_skill, 1);
+});

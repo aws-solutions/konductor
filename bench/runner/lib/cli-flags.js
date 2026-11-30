@@ -21,7 +21,7 @@ const FLAGS = {
   ],
   explain: ['run', 'arm', 'task', 'rep', 'brief', 'scoring', 'bench-dir', 'extra-tasks'],
   trace: ['run', 'arm', 'task', 'rep', 'format', 'full', 'instructions', 'repo-root'],
-  'refs-report': ['run', 'out'],
+  'refs-report': ['run', 'out', 'manifest'],
   'probe-report': ['run', 'out', 'scoring', 'arms-file', 'canary-token-file'],
   'spec-probe-check': ['task', 'bench-dir', 'json'],
   'spec-probe-sign': ['task', 'by', 'bench-dir'],

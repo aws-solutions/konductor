@@ -3,7 +3,7 @@
 /**
  * bench.js - benchmark runner for Konductor on kiro-cli or opencode (run, judge, recheck, backfill, report, compare, calibrate).
  *
- *   node bench/runner/bench.js run --suite lite|full|hard|real|autonomy|pilot|cap|requirements|rootcause|references-read|constraints-probe|canary-layers|pack [--arms a,b] [--tasks id,id]
+ *   node bench/runner/bench.js run --suite lite|full|hard|real|autonomy|pilot|cap|requirements|rootcause|references-read|references-read-split|constraints-probe|canary-layers|pack [--arms a,b] [--tasks id,id]
  *        [--replicates N] [--parallel N] [--budget-credits X] [--out DIR]
  *   node bench/runner/bench.js list-arms [--arms a,b] [--repo-root DIR]
  *   node bench/runner/bench.js contrast --run DIR [--base ARM] [--head a,b]
@@ -27,7 +27,7 @@ const { BOOLEAN_FLAGS, COMMANDS: COMMAND_NAMES, checkArgs } = require('./lib/cli
 const cleanup = require('./lib/cleanup-cmd.js');
 
 const USAGE = `Usage:
-  node bench/runner/bench.js run --suite lite|full|hard|real|autonomy|pilot|cap|requirements|rootcause|references-read|constraints-probe|canary-layers|pack [--arms a,b,c] [--tasks id,id]
+  node bench/runner/bench.js run --suite lite|full|hard|real|autonomy|pilot|cap|requirements|rootcause|references-read|references-read-split|constraints-probe|canary-layers|pack [--arms a,b,c] [--tasks id,id]
        [--replicates N] [--replicate-offset N] [--resume [--resume-errors]] [--parallel N] [--budget-credits X] [--out DIR]
        [--pair-order konductor-first|shuffle] [--fill-skipped X]
        [--model ID] [--effort LEVEL] [--agent-engine v2|v3] [--cache DIR] [--cargo-target DIR] [--cargo-online]
@@ -118,7 +118,7 @@ const USAGE = `Usage:
        [--redact-file FILE] [--judge-timeout-sec N] [--bench-dir DIR] [--allow-small-panel] [--kiro-bin PATH]
        [--isolate auto|unshare|sandbox-exec|none] [--hide DIR,DIR] [--auth-db FILE] [--extra-tasks DIR,DIR] [--profile quick|detailed]
        [--judge-backend kiro|opencode] [--budget-usd X] [--aws-creds-file FILE | --aws-export-profile NAME] [--aws-profile bench] [--aws-region us-east-1] [--opencode-bin PATH] [--cache DIR]
-       [--criteria-pack quality] [--plan] [--quote-match lenient|strict] [--rescore-quotes] [--reask-unquoted] [--judge-view bundle|read]
+       [--criteria-pack quality] [--pack-reason] [--plan] [--quote-match lenient|strict] [--rescore-quotes] [--reask-unquoted] [--judge-view bundle|read]
        (--judge-view picks how the judge sees every run of the pass and wins over a task's judgeView; bundle, the default, pastes one block of text;
        read gives the judge a copy of the deliverables to read with read-only tools, opencode backend under OS isolation only. See bench/docs/reference.md)
        (--aws-export-profile NAME takes the opencode backend's credentials from aws configure export-credentials --profile NAME instead of a file and asks again when fewer than
@@ -151,7 +151,7 @@ const USAGE = `Usage:
        brief and what came back, files written, credits and time per turn, and a header with the entry agent, skills listed against loaded, the spawn tree, wall time,
        credits, flags and what the run directory cannot show. --full prints briefs, results and thoughts in full. --instructions adds, for each skill load and
        delegation, the installed instruction lines that mention it (read from the arm's commit in --repo-root, default this repository), marked INFERRED. Kiro and Claude Code runs)
-  node bench/runner/bench.js refs-report --run DIR[,DIR...] --out DIR
+  node bench/runner/bench.js refs-report --run DIR[,DIR...] --out DIR [--manifest FILE]
        (scores the runs of the references-read suite from stream.jsonl, with no model call: per arm, how many runs loaded the skill, tried to read a references/ file, were refused,
        failed or read it, and whether the planted fact reached the answer, with Wilson 95% intervals; the verbatim refusal messages; sandbox errno 38 runs, which are excluded
        from every rate; and a DECISION with fixed thresholds. Writes refs-report.md, refs-report.json and refs-runs.jsonl to --out. See bench/docs/studies/references-read.md)

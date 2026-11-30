@@ -1,0 +1,15 @@
+{
+  "extraTasks": [
+    "refs-split"
+  ],
+  "tasks": [
+    "refs-split-edge-tls",
+    "refs-split-test-mix",
+    "refs-split-edge-tls-readable"
+  ],
+  "arms": [
+    "main"
+  ],
+  "replicates": 3,
+  "parallel": 1
+}
