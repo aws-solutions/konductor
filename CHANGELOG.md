@@ -84,8 +84,9 @@ reference.
   it is fixed instead of only listed (all three orchestrators, and step 3 of the
   `delegation-protocol` skill).
 - konductor asks what the files cannot settle, one decision per question and one question per
-  line, and asks once more if a decision stays open. Before its first write it lists the decisions
-  the files leave open, each as a question, a named assumption, or out of scope.
+  line, and asks once more if a decision stays open. It guesses and goes on only when a wrong guess
+  is cheap to undo. Before its first write it lists the decisions the files leave open, each as a
+  question, a named assumption, or out of scope.
 
 ## [2.0.0] - 2026-11-25
 
