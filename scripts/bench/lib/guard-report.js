@@ -14,10 +14,11 @@
  *   per task   each task's MET rate with minus its MET rate without, in the bucket, pooled over the task's items and
  *              counted judgments. Each task is one point. Mean, 95% t interval and 95% paired bootstrap interval
  *              over the tasks (gap-stats.js).
- *   guard      the guard bucket only: both MET rates, `loss` (the with rate is below the without rate, compared
- *              before rounding, so two rates that print the same can still be a loss) and the per-task gap with its
- *              intervals. A batch with no guard item (a skill with no `generic` rule) has no guard reading and
- *              prints "no guard data".
+ *   guard      the guard bucket only: both MET rates, `loss` (the 95% t interval of the per-task guard gap lies
+ *              wholly below 0: its unrounded upper end is below 0, the rule `harm` uses in labels.js; with fewer than
+ *              2 tasks with a guard rate in both arms there is no interval and `loss` is false) and the per-task gap
+ *              with its intervals. A batch with no guard item (a skill with no `generic` rule) has no guard reading
+ *              and prints "no guard data".
  *
  * Which judgments count. The same tasks and seats as the task gap of reading B (judge-job.js taskGaps and
  * judge-scale.js aggregateTask), so the guard figure is never read from a task the reading leaves out:
@@ -59,7 +60,7 @@ const DEFINITIONS = Object.freeze({
     'MET labels / all labels of the bucket, pooled over its items and the counted judge seats; PARTIAL counts as not met',
   per_task_gap:
     'per task: MET rate with minus MET rate without in the bucket; mean over the counted tasks with a 95% t interval (df = tasks - 1) and a 95% paired bootstrap interval',
-  loss: 'true when the guard MET rate with the skill is below the rate without it, compared before rounding, so two rates that print the same can still be a loss',
+  loss: 'true when the 95% t interval of the per-task guard gap lies wholly below 0 (its upper end, compared before rounding, is below 0); false when the interval contains 0 or there are fewer than 2 tasks with a guard rate in both arms, so it has no interval',
   guard:
     'shown beside the label and changes nothing; a batch with no guard item prints "no guard data"',
 });
@@ -244,7 +245,8 @@ function bucketGap(taskTallies, bucket) {
 
 /**
  * The guard reading of one batch from its bucket tallies and guard gap. `data` is false when no counted task has a
- * guard item; then every figure is null and `note` is "no guard data".
+ * guard item; then every figure is null and `note` is "no guard data". `loss` is true only when the unrounded 95% t
+ * interval of the guard gap is below 0 at its upper end; it is false when the interval contains 0 or is null.
  */
 function guardReading(guardTallies, guardItems, guardGap, tasksCounted) {
   if (!guardItems) {
@@ -270,8 +272,14 @@ function guardReading(guardTallies, guardItems, guardGap, tasksCounted) {
     items: guardItems,
     with_rate: round4(withExact),
     without_rate: round4(withoutExact),
-    // Decided on the exact rates, not the rounded ones shown, so two rates that print the same can still be a loss.
-    loss: withExact < withoutExact,
+    // A loss needs the whole 95% t interval of the per-task guard gap below 0, the rule `harm` uses in labels.js.
+    // Comparing the two pooled rates alone flagged a noisy dip as a loss in about half of the batches where the skill
+    // has no effect, though the interval contained 0. With fewer than 2 tasks with a guard rate in both arms there is
+    // no interval, so there is no loss: one task cannot show a drop apart from noise. The unrounded end is read, so an
+    // upper end of -0.00004 is a loss though it prints as 0.
+    loss: Array.isArray(guardGap && guardGap.t_interval_exact)
+      ? guardGap.t_interval_exact[1] < 0
+      : false,
     gap: guardGap,
   };
 }
@@ -363,7 +371,8 @@ function buildBatchEntry({ skill, batch, tasks, problems = [] }) {
  * The whole guard report from collectBatches output. Pure. Returns
  *   { version, definitions, skills: { [skill]: { batches: { [batch]: entry } } }, loss: [{ skill, batch }] }
  * with the skills and batches in key order: input order, except that a name that is a whole number (a batch `9`)
- * comes first, in numeric order, as for any object. `loss` lists every batch whose guard reading has `loss: true`.
+ * comes first, in numeric order, as for any object. `loss` lists every batch whose guard reading has `loss: true`
+ * (the guard gap interval wholly below 0).
  */
 function buildGuardReport(batches) {
   if (!Array.isArray(batches)) throw new TypeError('batches must be an array');

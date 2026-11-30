@@ -188,15 +188,18 @@ test('pin: one value, one format and one guard item; B averages all three, the g
     scoreJudgment({ scale: 'items', text: replyOf(items), arm, buckets });
   const scoredWith = scoredOf('with', [M, M, X]);
   const scoredWithout = scoredOf('without', [X, X, M]);
-  const jobs = SEATS.flatMap((seat) =>
-    [scoredWith, scoredWithout].map((scored) =>
-      doneJob(
-        't1',
-        armRecord(seat, scored.arm, scored.labels, {
-          score: scored.score,
-          guard: scored.guard,
-        }),
-        { buckets },
+  // Two tasks with the same labels: the guard loss needs the interval of the per-task gap, which needs 2 tasks.
+  const jobs = ['t1', 't2'].flatMap((taskId) =>
+    SEATS.flatMap((seat) =>
+      [scoredWith, scoredWithout].map((scored) =>
+        doneJob(
+          taskId,
+          armRecord(seat, scored.arm, scored.labels, {
+            score: scored.score,
+            guard: scored.guard,
+          }),
+          { buckets },
+        ),
       ),
     ),
   );
@@ -208,16 +211,23 @@ test('pin: one value, one format and one guard item; B averages all three, the g
     Math.abs(gapRow.gap - 4 / 3) < 1e-12,
     'B is positive: the value and format items count',
   );
-  // The guard reading sees item 3 only: with 0 of 3 labels met, without 3 of 3. A loss, while B went up.
+  // The guard reading sees item 3 only: with 0 of 3 labels met, without 3 of 3. Both tasks have a guard gap of -1, so
+  // its interval is [-1, -1], wholly below 0: a loss, while B went up.
   const entry = entryOf(reportOf(jobs));
-  assert.equal(entry.guard.items, 1);
+  assert.equal(entry.guard.items, 2, 'one guard item in each of the 2 tasks');
   assert.deepEqual(
     [entry.guard.with_rate, entry.guard.without_rate, entry.guard.loss],
     [0, 1, true],
   );
   assert.equal(entry.guard.gap.mean_gap, -1);
-  assert.deepEqual(entry.per_task.value.per_task, [{ task_id: 't1', gap: 1 }]);
-  assert.deepEqual(entry.per_task.format.per_task, [{ task_id: 't1', gap: 1 }]);
+  assert.deepEqual(entry.per_task.value.per_task, [
+    { task_id: 't1', gap: 1 },
+    { task_id: 't2', gap: 1 },
+  ]);
+  assert.deepEqual(entry.per_task.format.per_task, [
+    { task_id: 't1', gap: 1 },
+    { task_id: 't2', gap: 1 },
+  ]);
 });
 
 test('finished valid judgments only: failed, refused and other-scale records are ignored, wrong-length labels are listed', () => {
@@ -497,13 +507,16 @@ test('per-task gaps: each task is one point, pooled over its items and seats, wi
   );
 });
 
-test('guard loss: with below without is a loss; equal or above is not; a PARTIAL is not a MET', () => {
+test('guard loss: with below without in every task is a loss; equal or above is not; a PARTIAL is not a MET', () => {
+  // Two tasks with the same labels: the loss reads the interval of the per-task gap, which needs 2 tasks.
   const run = (guardWith, guardWithout) =>
     reportOf(
-      taskJobs(
-        't1',
-        labelsOf([M, M, M], guardWith, [M]),
-        labelsOf([M, M, M], guardWithout, [M]),
+      ['t1', 't2'].flatMap((taskId) =>
+        taskJobs(
+          taskId,
+          labelsOf([M, M, M], guardWith, [M]),
+          labelsOf([M, M, M], guardWithout, [M]),
+        ),
       ),
     );
   const lost = run([M, X], [M, M]);
@@ -526,9 +539,10 @@ test('guard loss: with below without is a loss; equal or above is not; a PARTIAL
   );
 });
 
-test('guard loss is decided on the exact rates, so two rates that print the same can still be a loss', () => {
-  // One task, 100 guard items, 1000 seats: 100000 labels per arm. with 66661 MET, without 66662: both rates
-  // print as 0.6666, yet with is below without.
+test('guard loss is decided on the unrounded interval, so a gap that prints as 0 can still be a loss', () => {
+  // Two identical tasks, each with 100 guard items and 1000 seats: 100000 labels per arm. with 66661 MET, without
+  // 66662: both rates print as 0.6666, and each task's gap is -0.00001. The two gaps are equal, so the interval is
+  // that point: its upper end is below 0, but prints as -0.
   const itemCount = 100;
   const seatCount = 1000;
   const labelRows = (metCount) => {
@@ -541,8 +555,8 @@ test('guard loss is decided on the exact rates, so two rates that print the same
   };
   const withRows = labelRows(66661);
   const withoutRows = labelRows(66662);
-  const task = {
-    task_id: 't1',
+  const task = (taskId) => ({
+    task_id: taskId,
     buckets: Array(itemCount).fill('guard'),
     counted: true,
     invalid: null,
@@ -551,21 +565,108 @@ test('guard loss is decided on the exact rates, so two rates that print the same
       seat: `seat-${j}`,
       labels: { with: row, without: withoutRows[j] },
     })),
-  };
+  });
   const entry = guardReport.buildBatchEntry({
     skill: SKILL,
     batch: BATCH,
-    tasks: [task],
+    tasks: [task('t1'), task('t2')],
   });
-  assert.equal(entry.buckets.guard.with.met, 66661);
-  assert.equal(entry.buckets.guard.without.met, 66662);
+  assert.equal(entry.buckets.guard.with.met, 2 * 66661);
+  assert.equal(entry.buckets.guard.without.met, 2 * 66662);
   assert.equal(entry.guard.with_rate, 0.6666);
   assert.equal(
     entry.guard.with_rate,
     entry.guard.without_rate,
     'the shown rates are equal',
   );
+  assert.ok(
+    !(entry.guard.gap.t_interval[1] < 0),
+    'the shown upper end is not below 0',
+  );
+  assert.ok(entry.guard.gap.t_interval_exact[1] < 0);
   assert.equal(entry.guard.loss, true);
+});
+
+test('guard loss: a drop in the pooled guard rate whose interval contains 0 is not a loss', () => {
+  // Per-task guard gaps -1, +0.5, -0.5, +0.5, -1: the pooled rate with the skill is under the rate without it, but
+  // the tasks disagree. Mean -0.3, sd 0.758, t(4) half-width 0.941: the 95% t interval is -1.24 to 0.64.
+  const guardOf = (metCount) => [
+    ...Array(metCount).fill(M),
+    ...Array(2 - metCount).fill(X),
+  ];
+  const tasks = [
+    ['t1', 0, 2], // gap -1
+    ['t2', 2, 1], // gap +0.5
+    ['t3', 0, 1], // gap -0.5
+    ['t4', 1, 0], // gap +0.5
+    ['t5', 0, 2], // gap -1
+  ];
+  const jobs = tasks.flatMap(([id, withMet, withoutMet]) =>
+    taskJobs(
+      id,
+      labelsOf([M, M, M], guardOf(withMet), [M]),
+      labelsOf([M, M, M], guardOf(withoutMet), [M]),
+    ),
+  );
+  const entry = entryOf(reportOf(jobs));
+  // 3 of 10 guard labels met with the skill, 6 of 10 without: a drop in the pooled rate.
+  assert.deepEqual(
+    [entry.guard.with_rate, entry.guard.without_rate],
+    [0.3, 0.6],
+  );
+  assert.ok(entry.guard.gap.mean_gap < 0);
+  const [low, high] = entry.guard.gap.t_interval_exact;
+  assert.ok(low < 0 && high > 0, `the interval ${low}..${high} contains 0`);
+  assert.equal(entry.guard.loss, false);
+  assert.deepEqual(reportOf(jobs).loss, []);
+});
+
+test('guard loss: a clear drop, every task below 0 with a spread, is a loss', () => {
+  // Per-task guard gaps -1, -0.5, -1, -0.5: mean -0.75, sd 0.2887, t(3) interval -0.75 +- 0.4600, upper end -0.29.
+  const guardOf = (metCount) => [
+    ...Array(metCount).fill(M),
+    ...Array(2 - metCount).fill(X),
+  ];
+  const jobs = [
+    ['t1', 0, 2],
+    ['t2', 1, 2],
+    ['t3', 0, 2],
+    ['t4', 1, 2],
+  ].flatMap(([id, withMet, withoutMet]) =>
+    taskJobs(
+      id,
+      labelsOf([M, M, M], guardOf(withMet), [M]),
+      labelsOf([M, M, M], guardOf(withoutMet), [M]),
+    ),
+  );
+  const report = reportOf(jobs);
+  const entry = entryOf(report);
+  assert.ok(entry.guard.with_rate < entry.guard.without_rate);
+  assert.ok(entry.guard.gap.t_interval_exact[1] < 0);
+  assert.equal(entry.guard.loss, true);
+  assert.deepEqual(report.loss, [{ skill: SKILL, batch: BATCH }]);
+});
+
+test('guard loss: with fewer than 2 tasks with a guard rate in both arms there is no interval, so even a full drop is not a loss', () => {
+  // One task: with 0 of 2 guard labels met, without 2 of 2. The rates drop, the gap is -1, and there is no interval.
+  const report = reportOf(
+    taskJobs(
+      't1',
+      labelsOf([M, M, M], [X, X], [M]),
+      labelsOf([M, M, M], [M, M], [M]),
+    ),
+  );
+  const entry = entryOf(report);
+  assert.equal(entry.tasks_counted, 1);
+  assert.deepEqual(
+    [entry.guard.with_rate, entry.guard.without_rate],
+    [0, 1],
+  );
+  assert.equal(entry.guard.gap.mean_gap, -1);
+  assert.equal(entry.guard.gap.t_interval_exact, null);
+  assert.equal(entry.guard.data, true);
+  assert.equal(entry.guard.loss, false);
+  assert.deepEqual(report.loss, []);
 });
 
 test('a skill with no generic rule has no guard items and prints "no guard data"; so does a batch with no counted task', () => {
@@ -592,13 +693,15 @@ test('a skill with no generic rule has no guard items and prints "no guard data"
 
 test('the report keeps skills and batches apart, in input order, and names every loss batch', () => {
   const lossLabels = labelsOf([M, M, M], [X, X], [M]);
+  // Two tasks per batch: the loss reads the interval of the per-task gap, which needs 2 tasks.
+  const twoTasks = (withLabels, options) =>
+    ['t1', 't2'].flatMap((taskId) =>
+      taskJobs(taskId, withLabels, ALL_MET, options),
+    );
   const jobs = [
-    ...taskJobs('t1', lossLabels, ALL_MET, {
-      skill: 'pantry-note',
-      batch: 'b2',
-    }),
-    ...taskJobs('t1', ALL_MET, ALL_MET),
-    ...taskJobs('t1', lossLabels, ALL_MET, { batch: 'b2' }),
+    ...twoTasks(lossLabels, { skill: 'pantry-note', batch: 'b2' }),
+    ...twoTasks(ALL_MET),
+    ...twoTasks(lossLabels, { batch: 'b2' }),
   ];
   const report = reportOf(jobs);
   assert.equal(report.version, guardReport.GUARD_REPORT_VERSION);
