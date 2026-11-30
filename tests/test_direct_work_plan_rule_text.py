@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The Direct Work plan rule: `konductor` in `auto` mode picks solo or team per task, says which in a `Plan:` line,
+and a team is spawned writers, one per part."""
+
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def _direct_work():
+    return (ROOT / "context" / "k-direct-work.md").read_text(encoding="utf-8")
+
+
+def _prompt():
+    spec = json.loads((ROOT / "agents" / "konductor.agent-spec.json").read_text(encoding="utf-8"))
+    return spec["config"]["systemPrompt"]
+
+
+def test_small_work_is_solo_and_parts_or_phases_make_a_team():
+    text = _direct_work()
+    assert "Small work is always solo: one part, or three files or fewer and about 150 lines or fewer." in text
+    assert "Two or more independent parts that each have about 40 lines or 2 files or more are a team" in text
+    assert "A request for three or more phases end to end is a team: the owner of each phase in order." in text
+    assert "Risk does not make a team; it decides the review." in text
+    assert 'What the user says wins ("work alone", "use agents").' in text
+
+
+def test_a_team_is_spawned_writers_not_a_script():
+    text = _direct_work()
+    assert "A team means one `k-developer` spawned per part, each with its own brief." in text
+    assert "Do not write the fix yourself and call a script a worker." in text
+    assert "spawn a specialist in two cases only: your plan is `team`, or a step needs" in text
+
+
+def test_team_writers_own_disjoint_files_with_or_without_git():
+    text = _direct_work()
+    assert "Under a team plan each writer owns files no other writer touches." in text
+    assert "With no git, give each its own directory or file list, and check afterwards that no file was touched twice." in text
+    assert "Under a team plan you do not write; you brief, integrate and check." in text
+    assert "Under a solo plan you are the only writer, so stage only the paths you changed." in text
+
+
+def test_the_prompt_asks_for_the_plan_line_after_the_sop_check():
+    assert "Run your Direct Work rules' SOP check on every request before you start or route any work. Then write your Plan line." in _prompt()
+
+
+def test_docs_describe_the_adaptive_shape():
+    readme = (ROOT / "cli" / "README.md").read_text(encoding="utf-8")
+    concepts = (ROOT / "docs" / "user-guide" / "concepts.md").read_text(encoding="utf-8")
+    assert "chooses per task whether to work alone or use specialists" in readme
+    assert "`konductor` ships in its adaptive shape" in concepts
+    assert "single-writer shape" not in concepts
