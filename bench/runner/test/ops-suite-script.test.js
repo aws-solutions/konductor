@@ -44,6 +44,14 @@ test('run-prompt-fix-arms.sh: the stub cases pass (plan runs nothing, smoke gate
   assert.match(r.stdout, /ALL PASS/);
 });
 
+test('run-rejudge-v4.sh: the stub cases pass (plan, pick, resume, fewer than two readers, caps, refusals, old outputs unchanged)', { timeout: 60000 }, () => {
+  const env = { ...process.env };
+  for (const k of ['S', 'BENCH_JS', 'KONDUCTOR_WS', 'PROBE_RUNS', 'PROBE_CAP', 'REJUDGE_CAP', 'PROBE_RESERVE', 'REST_LOG', 'OWN_LOCK', 'CACHE', 'FAKE_MODES', 'FAKE_USD']) delete env[k];
+  const r = spawnSync('bash', [path.join(__dirname, '..', '..', 'ops', 'workspace', 'test-run-rejudge-v4.sh')], { encoding: 'utf8', env, timeout: 55000 });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /ALL PASS/);
+});
+
 test('debt-paid/run.sh and its job wrappers: every stub case passes (plans, spend guard, cap, busy refusal, families)', { timeout: 300000 }, (t) => {
   const fs = require('node:fs');
   const ws = require('./scratch.js').mkScratch('debt-paid-ws-');
