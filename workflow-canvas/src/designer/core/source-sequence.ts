@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { scalar } from './scalar-text';
+import { flowScalar, scalar } from './scalar-text';
 import {
   afterLine,
   columnOf,
@@ -7,7 +7,9 @@ import {
   hasComment,
   isSeq,
   lineStart,
+  nodeEnd,
   textScalar,
+  type Pair,
   type SourcePatch,
 } from './yaml-source';
 
@@ -19,6 +21,13 @@ export interface ScalarSequenceItem {
 export interface ScalarSequenceSource {
   readonly flow: boolean;
   readonly close: number;
+  /**
+   * The offset just past the key the sequence is the value of. An emptied
+   * block sequence is written there, as `key: []`, since a `[]` of its own on
+   * the line of the dashes sits at the key's column in the compact style and
+   * reads as the next key rather than as the value.
+   */
+  readonly keyEnd: number;
   readonly indent: string;
   readonly items: readonly ScalarSequenceItem[];
   readonly hasComments: boolean;
@@ -31,16 +40,20 @@ export interface SequencePatchResult {
 
 export function scalarSequenceSource(
   text: string,
-  value: unknown,
+  pair: Pair,
 ): ScalarSequenceSource | undefined {
+  const value = pair.value;
   if (!isSeq(value) || !value.range || value.anchor || value.tag) {
     return undefined;
   }
+  const keyEnd = nodeEnd(pair.key);
+  if (keyEnd === 0) return undefined;
   const items = value.items.map(textScalar);
   if (items.some((item) => item === undefined)) return undefined;
   return {
     flow: value.flow === true,
     close: value.range[1] - 1,
+    keyEnd,
     indent: ' '.repeat(columnOf(text, value.range[0])),
     items: items as readonly ScalarSequenceItem[],
     hasComments:
@@ -77,12 +90,13 @@ export function scalarSequencePatches(
   const structural = oldMiddle.length !== newMiddle.length;
   if (structural && source.hasComments) return { structuralComment: true };
   const patches: SourcePatch[] = [];
+  const write = source.flow ? flowScalar : scalar;
   for (let index = 0; index < paired; index += 1) {
     const item = source.items[prefix + index]!;
     patches.push({
       start: item.range[0],
       end: item.range[1],
-      text: scalar(newMiddle[index]!),
+      text: write(newMiddle[index]!),
     });
   }
   const removed = oldMiddle.length - paired;
@@ -93,20 +107,21 @@ export function scalarSequencePatches(
     const lastItem = source.items[last]!;
     const next = source.items[last + 1];
     if (source.items.length === removed) {
-      const end = source.flow
-        ? lastItem.range[1]
-        : afterLine(text, lastItem.range[1]);
-      const atEofWithoutBreak =
-        !source.flow && end === text.length && !/[\r\n]$/.test(text);
-      patches.push({
-        start: source.flow
-          ? firstItem.range[0]
-          : lineStart(text, firstItem.range[0]),
-        end,
-        text: source.flow
-          ? ''
-          : `${source.indent}[]${atEofWithoutBreak ? '' : eolOf(text)}`,
-      });
+      if (source.flow) {
+        patches.push({
+          start: firstItem.range[0],
+          end: lastItem.range[1],
+          text: '',
+        });
+      } else {
+        const end = afterLine(text, lastItem.range[1]);
+        const atEofWithoutBreak = end === text.length && !/[\r\n]$/.test(text);
+        patches.push({
+          start: source.keyEnd,
+          end,
+          text: `: []${atEofWithoutBreak ? '' : eolOf(text)}`,
+        });
+      }
     } else if (source.flow) {
       patches.push(
         next
@@ -125,7 +140,7 @@ export function scalarSequencePatches(
       });
     }
   }
-  const added = newMiddle.slice(paired).map(scalar);
+  const added = newMiddle.slice(paired).map(write);
   if (added.length > 0) {
     const next = source.items[prefix + paired];
     if (next) {

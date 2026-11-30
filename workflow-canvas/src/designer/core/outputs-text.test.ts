@@ -355,3 +355,75 @@ describe('output blocker isolation', () => {
     expect(outputEditBlocker(text, 1)).toBeUndefined();
   });
 });
+
+describe('withOutputs quotes a path a flow map would split', () => {
+  it.each([
+    ['an added row', 'docs/a, b.md'],
+    ['a path with a brace', 'docs/{a}.md'],
+  ])('quotes %s', (_, path) => {
+    const text = stage('    outputs: {design: DESIGN.md}\n');
+
+    const written = value(write(text, [design, { name: 'more', path }]));
+
+    expect(written).toBe(
+      stage(`    outputs: {design: DESIGN.md, more: "${path}"}\n`),
+    );
+    expect(parse(written).stages[0].outputs).toEqual({
+      design: 'DESIGN.md',
+      more: path,
+    });
+  });
+
+  it('quotes a changed path in a flow map', () => {
+    const text = stage('    outputs: {design: DESIGN.md}\n');
+
+    const written = value(write(text, [{ name: 'design', path: 'a, b.md' }]));
+
+    expect(written).toBe(stage('    outputs: {design: "a, b.md"}\n'));
+    expect(parse(written).stages[0].outputs).toEqual({ design: 'a, b.md' });
+  });
+
+  it('quotes a path in a flow map inserted into a flow stage', () => {
+    const text = `${head()}  - {name: plan, agent: k-architect}\n`;
+
+    const written = value(
+      write(text, [{ name: 'design', path: 'a, b.md' }], {}),
+    );
+
+    expect(written).toBe(
+      `${head()}  - {name: plan, agent: k-architect, outputs: {design: "a, b.md"}}\n`,
+    );
+    expect(parse(written).stages[0].outputs).toEqual({ design: 'a, b.md' });
+  });
+
+  it('leaves a comma plain in a block map, where it cannot split', () => {
+    const text = stage('    outputs:\n      design: DESIGN.md\n');
+
+    expect(value(write(text, [{ name: 'design', path: 'a, b.md' }]))).toBe(
+      stage('    outputs:\n      design: a, b.md\n'),
+    );
+  });
+});
+
+describe('withOutputs after the range fixes', () => {
+  it('inserts outputs after a stage whose last value is a block scalar', () => {
+    const text = `${head()}  - name: plan\n    agent: k-architect\n    prompt: |\n      Write it.\n  - name: build\n    agent: k-developer\n`;
+
+    const written = withOutputs(text, [
+      { outputs: [design], before: {} },
+      { outputs: [], before: {} },
+    ]);
+
+    expect(written.ok).toBe(true);
+    if (!written.ok) throw new Error(written.reason);
+    expect(written.text).toBe(
+      `${head()}  - name: plan\n    agent: k-architect\n    prompt: |\n      Write it.\n    outputs:\n      design: DESIGN.md\n  - name: build\n    agent: k-developer\n`,
+    );
+    expect(parse(written.text).stages[0]).toEqual({
+      name: 'plan',
+      agent: 'k-architect',
+      prompt: 'Write it.\n',
+      outputs: { design: 'DESIGN.md' },
+    });
+  });
+});
