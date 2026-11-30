@@ -85,6 +85,8 @@ reference.
 - konductor asks what the files cannot settle, one decision per question and one question per
   line, and asks once more if a decision stays open. Before its first write it lists the decisions
   the files leave open, each as a question, a named assumption, or out of scope.
+- konductor's reviewer brief asks for a table of every rule or requirement in the request and its
+  documents, each marked met, unmet or not testable with the file and line.
 
 ## [2.0.0] - 2026-11-25
 
