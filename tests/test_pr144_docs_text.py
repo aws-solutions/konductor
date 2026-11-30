@@ -83,7 +83,8 @@ def test_readme_says_konductor_does_the_work():
     readme = _flat("docs/user-guide/README.md")
     assert (
         "and it does the work itself, spawns a specialist when a step needs a tool, skill or SOP it lacks "
-        "or when it splits the work into a team, and has a fresh specialist review each phase against stated criteria."
+        "or when it splits the work into a team (small work stays solo, even across phases), and has a fresh "
+        "specialist review each phase against stated criteria."
     ) in readme
     assert "routes each piece of work to the specialist that owns it" not in readme
 
