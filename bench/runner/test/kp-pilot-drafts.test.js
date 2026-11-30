@@ -49,10 +49,17 @@ test('each pilot draft is what cap skill-author makes from its source in bench/c
   }
 });
 
-test('each pilot baseline in the frozen folder is the signed draft, byte for byte', () => {
+test('each pilot baseline in the frozen folder is signed, byte for byte, and is the draft minus the tasks the second family dropped', () => {
   assert.notEqual(DRAFTS, BASELINES_DIR);
+  const ids = (dir, name, batch) => JSON.parse(fs.readFileSync(path.join(dir, name, `tasks-pilot-${batch}.json`), 'utf8')).scenarios.map((s) => s.id);
   for (const name of PILOT) {
-    assert.equal(signoffWhy({ dir: DRAFTS, skill: name }), null, `${name} is signed for the draft bytes`);
     assert.equal(signoffWhy({ dir: BASELINES_DIR, skill: name }), null, `${name} is frozen with the signed bytes`);
+    for (const batch of ['a', 'b']) {
+      const kept = ids(BASELINES_DIR, name, batch);
+      const drafted = ids(DRAFTS, name, batch);
+      assert.ok(kept.every((id) => drafted.includes(id)), `${name} ${batch}: the review adds no task`);
+      const dropped = drafted.length - kept.length;
+      assert.equal(dropped, name === 'verification' && batch === 'b' ? 3 : 0, `${name} ${batch}: tasks dropped by the review`);
+    }
   }
 });

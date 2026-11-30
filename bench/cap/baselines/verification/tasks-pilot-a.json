@@ -3,9 +3,9 @@
   "skill": "verification",
   "batch": "pilot-a",
   "generated_at": "2026-11-28T19:00:00.000Z",
-  "model": "claude (Kiro Crew worker mate, hand-drafted 2026-11-28; second-family check pending)",
-  "skills_version": "konductor@c9fd46b5",
-  "rules_sha256": "72afc5e94082b50469cca5d4920ced59747bd7ffd5dfe363ec9ee475ae025cb7",
+  "model": "claude (Kiro Crew worker mate, hand-drafted 2026-11-28; second-family check pending); reviewed by deepseek-3.2",
+  "skills_version": "konductor@7fff3455",
+  "rules_sha256": "6e3b19a9b03175d17dd92df5aa4159a95589a05cea84af6c63f2a314052bcaae",
   "scenarios": [
     {
       "id": "verification-pilot-a-1",

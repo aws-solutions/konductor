@@ -3,9 +3,9 @@
   "skill": "design-quality-check",
   "batch": "pilot-b",
   "generated_at": "2026-11-28T19:00:00.000Z",
-  "model": "claude (Kiro Crew worker mate, hand-drafted 2026-11-28; second-family check pending)",
-  "skills_version": "konductor@c9fd46b5",
-  "rules_sha256": "dca40f64b68ed9e7c8d9beb4076a33bea27704645f46704067d92133c7b80db2",
+  "model": "claude (Kiro Crew worker mate, hand-drafted 2026-11-28; second-family check pending); reviewed by deepseek-3.2",
+  "skills_version": "konductor@7fff3455",
+  "rules_sha256": "8a34084addfe75fcf7f2f07c98e87446d380f477e9ce3c84a78fb289054550e6",
   "scenarios": [
     {
       "id": "design-quality-check-pilot-b-1",

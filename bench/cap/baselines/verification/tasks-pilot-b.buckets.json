@@ -75,28 +75,6 @@
     }
   },
   "scenarios": {
-    "verification-pilot-b-1": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "verification-r02"
-      },
-      "2": {
-        "bucket": "guard",
-        "rule_id": "verification-r13"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "verification-r04"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "verification-r05"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "verification-r14"
-      }
-    },
     "verification-pilot-b-2": {
       "1": {
         "bucket": "value",
@@ -163,28 +141,6 @@
         "rule_id": "verification-r14"
       }
     },
-    "verification-pilot-b-5": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "verification-r03"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "verification-r02"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "verification-r05"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "verification-r04"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "verification-r14"
-      }
-    },
     "verification-pilot-b-6": {
       "1": {
         "bucket": "guard",
@@ -227,28 +183,6 @@
       "5": {
         "bucket": "value",
         "rule_id": "verification-r14"
-      }
-    },
-    "verification-pilot-b-8": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "verification-r03"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "verification-r02"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "verification-r09"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "verification-r04"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "verification-r05"
       }
     }
   }

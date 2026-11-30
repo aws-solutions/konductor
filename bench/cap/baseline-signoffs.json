@@ -2,34 +2,34 @@
   "format_version": 1,
   "signoffs": {
     "adversarial-design-review": {
-      "sha256": "a667447d83c285dbfe65d2f513dfd3b0ecbb1bb95174be2282404357e8504a30",
-      "by": "nihitkas (owner approved in chat 2026-11-29; recorded by Mate)",
-      "date": "2026-11-29",
-      "from": "baseline-drafts"
+      "sha256": "0a48b99fb225ebec0858de6e02d15c614eaddee422de5dfdf4f5480ec365fe6c",
+      "by": "nihitkas (owner approved in chat 2026-11-30; recorded by Mate)",
+      "date": "2026-11-30",
+      "from": "../../../../../../../../../../var/tmp/konductor-skill-review/reviewed"
     },
     "design-quality-check": {
-      "sha256": "840e77b98e6b820ec04eeaf2db8d1d51f1c06dd3890bfd969c82f0d6c61bc8cd",
-      "by": "nihitkas (owner approved in chat 2026-11-29; recorded by Mate)",
-      "date": "2026-11-29",
-      "from": "baseline-drafts"
+      "sha256": "2b1711ca964053bbec145c4fce392a8d3f05a84fb943ddde12c4dd47632972d4",
+      "by": "nihitkas (owner approved in chat 2026-11-30; recorded by Mate)",
+      "date": "2026-11-30",
+      "from": "../../../../../../../../../../var/tmp/konductor-skill-review/reviewed"
     },
     "doc-accuracy-analyzer": {
-      "sha256": "31ab55cecbfc691845b1895e82e2e5b0f14759fa3952042969a926dd3340edc2",
-      "by": "nihitkas (owner approved in chat 2026-11-29; recorded by Mate)",
-      "date": "2026-11-29",
-      "from": "baseline-drafts"
+      "sha256": "7b77944034944078dac45ee1eb63cf3d2a8894fe2b6a3fb6287d9298fc824d1d",
+      "by": "nihitkas (owner approved in chat 2026-11-30; recorded by Mate)",
+      "date": "2026-11-30",
+      "from": "../../../../../../../../../../var/tmp/konductor-skill-review/reviewed"
     },
     "threat-modeling": {
-      "sha256": "5f1e001ffc03019d03090ffdb032a208c684f4e811eac750c4db78cad40eb9c6",
-      "by": "nihitkas (owner approved in chat 2026-11-29; recorded by Mate)",
-      "date": "2026-11-29",
-      "from": "baseline-drafts"
+      "sha256": "0156c88642eee478cf30fb6fe65f1620b8b3240ba995a7e40831edc0a688a450",
+      "by": "nihitkas (owner approved in chat 2026-11-30; recorded by Mate)",
+      "date": "2026-11-30",
+      "from": "../../../../../../../../../../var/tmp/konductor-skill-review/reviewed"
     },
     "verification": {
-      "sha256": "c879c5e91a4a9305aee0078122183c5aa6b8cb47bde2048eb9e17af3d563ae0f",
-      "by": "nihitkas (owner approved in chat 2026-11-29; recorded by Mate)",
-      "date": "2026-11-29",
-      "from": "baseline-drafts"
+      "sha256": "6ee971ec1fb2f1e52b26aa0015151812edaeced4346f22c2faed04a642c424dc",
+      "by": "nihitkas (owner approved in chat 2026-11-30; recorded by Mate)",
+      "date": "2026-11-30",
+      "from": "../../../../../../../../../../var/tmp/konductor-skill-review/reviewed"
     }
   }
 }
