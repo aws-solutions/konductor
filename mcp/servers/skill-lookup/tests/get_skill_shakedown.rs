@@ -901,15 +901,28 @@ async fn get_skill_refuses_reference_paths_that_leave_the_references_folder_over
     with_server_over(dir, |mut stdin, mut reader| async move {
         complete_handshake(&mut stdin, &mut reader).await;
 
-        for (id, name) in [
-            (2, "split-skill/references/../private.md"),
+        for (id, name, expected_prefix) in [
+            (
+                2,
+                "split-skill/references/../private.md",
+                "reference name not allowed",
+            ),
             (
                 3,
                 "split-skill/references/../../other-skill/references/theirs.md",
+                "reference name not allowed",
             ),
-            (4, "split-skill/references/sub/catalog.md"),
-            (5, "split-skill/references/catalog.txt"),
-            (6, "/etc/passwd"),
+            (
+                4,
+                "split-skill/references/sub/catalog.md",
+                "reference name not allowed",
+            ),
+            (
+                5,
+                "split-skill/references/catalog.txt",
+                "reference name not allowed",
+            ),
+            (6, "/etc/passwd", "skill not found"),
         ] {
             let response = call_get_skill(
                 &mut stdin,
@@ -920,9 +933,12 @@ async fn get_skill_refuses_reference_paths_that_leave_the_references_folder_over
             .await;
             let (code, message) = expect_error(&response);
             assert_eq!(code, INVALID_PARAMS, "{name}: {message:?}");
-            assert!(!message.contains("private") || message.contains("not allowed"));
             assert!(
-                !message.contains("theirs\n"),
+                message.starts_with(expected_prefix),
+                "{name}: expected a message starting {expected_prefix:?}, got {message:?}"
+            );
+            assert!(
+                !message.contains("private\n") && !message.contains("theirs\n"),
                 "{name}: leaked content: {message:?}"
             );
         }
