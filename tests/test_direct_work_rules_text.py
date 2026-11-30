@@ -362,10 +362,11 @@ def test_read_only_git_skips_submodule_working_trees():
 def test_self_review_covers_uncommitted_work_and_test_code_gets_the_qa_skills():
     review = " ".join((ROOT / "skills" / "code-review" / "SKILL.md").read_text(encoding="utf-8").split())
     assert (
-        "1. **Capture diff**: `git diff main...HEAD` for committed work, plus `git diff HEAD` and `git status "
-        "--short` for uncommitted and untracked changes; with no git, list the files you changed and read each in full"
+        "1. **Capture diff**: `git diff main...HEAD` for committed work, plus `git diff HEAD` for uncommitted "
+        "changes; read each untracked (`??` in `git status --short`) file in full; with no git, list the files you "
+        "changed and read each in full"
     ) in review
     assert (
-        "For E2E or browser test code reviewed by `k-quality-assurance`, name `e2e-test-strategy` and the framework's "
-        "skill (`playwright-test-implementation` or `cypress-test-implementation`) instead."
+        "For E2E or browser test code reviewed by `k-quality-assurance`, name the framework's skill "
+        "(`playwright-test-implementation` or `cypress-test-implementation`) instead."
     ) in _direct_work()
