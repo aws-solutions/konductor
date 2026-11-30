@@ -72,13 +72,12 @@ reference.
   `code-review` skills say the same.
 - konductor's first message opens with the mode line, a `Plan:` line and a `Skills:` line naming
   the skills it loads with the runtime's skill tool (at most 3), or `Skills: none fit`. The
-  `Skills:` line is skipped only for a question or a one-line edit. The plan is chosen from the
-  request before any tool call; a change after reading is a `Plan changed:` line, and each later
+  `Skills:` line is skipped only for a question or a one-line edit. The plan is chosen after at
+  most one read-only look and before any write or spawn; a change after reading is a `Plan changed:` line, and each later
   request gets its own `Plan:` line.
 - Under a team plan, integrating means the working tree ends with every part in it (with no git,
   the parts are copied in merge order with the tests rerun). The reviewer gets the user's request
-  quoted in full. konductor writes its header lines after at most one read-only look, never writes
-  `unknown` for parts the request names, and checks before its final reply that the tree holds
+  quoted in full. konductor never writes `unknown` for parts the request names, and checks before its final reply that the tree holds
   every result the request names.
 
 ## [2.0.0] - 2026-11-25
