@@ -129,6 +129,20 @@ def test_stack_skills_load_only_when_the_project_uses_the_stack():
     assert "review against the codebase's conventions" in text
 
 
+
+def test_code_work_loads_verification_and_code_review_on_any_stack():
+    text = _direct_work()
+    assert (
+        "Before your first code or test write, load `verification` and `code-review`, on any stack: follow "
+        "`verification` up to your final reply, and use `code-review` on your own change before the gate line."
+    ) in text
+    assert (
+        "Name the same checker skill in the brief. For code, name `code-review`, plus `backend-review` or "
+        "`frontend-review` under the same stack condition, and ask for a review against the codebase's "
+        "conventions as well."
+    ) in text
+    assert "otherwise ask for a review against the codebase's conventions" not in text
+
 ALWAYS_ROW = (
     "| a threat model; a design for authentication, authorization or credential handling; a design that "
     "exposes a service or data across a network boundary; a design that handles personal or sensitive data "
@@ -139,7 +153,7 @@ OTHER_DOCUMENT_ROW = (
     "or when a later phase of this task will build it | `design-evaluation` for a design or threat model, "
     "`plan-review` for a plan or work breakdown, `user-story-writing` for requirements |"
 )
-CODE_ROW = "| code | yes, unless Verification Protocol item 2 exempts it | none |"
+CODE_ROW = "| code | yes, unless Verification Protocol item 2 exempts it | `code-review`, done by you |"
 NOT_BY_ITSELF_ROW = (
     '| a data model, schema or deployment configuration that does none of the "always" things | not by itself '
     "| `design-evaluation` for a data model or schema; none for a deployment configuration |"
