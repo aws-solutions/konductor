@@ -14,7 +14,8 @@ Q3 = (
 )
 L6 = (
     "- After the header lines and before your first write, list the decisions the files leave open. Each one is a "
-    "question you ask (only when a person can answer), an assumption you name in one line, or out of scope."
+    "question you ask (only when a person can answer), an assumption you name in one line, or out of scope. This "
+    "list is the one exception to the no-preamble rule above; when the files leave nothing open, skip it."
 )
 
 
