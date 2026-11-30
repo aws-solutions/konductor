@@ -531,6 +531,12 @@ impl SkillLookupServer {
     ///     grew-after-scan file from ever being read into memory):
     ///     `InvalidParams`, distinct from both of the above.
     ///
+    /// A name with no skill match that has the `<skill>/references/<file>` shape reads one
+    /// reference file instead (`get_skill_reference`). Its refusals (not found, name not allowed,
+    /// resolves outside the references folder, not a regular file) are `InvalidParams`, an
+    /// unreadable file is `InternalError`, and every message starts with `REFERENCE_ERROR_PREFIX`
+    /// (an unknown skill part is the ordinary "skill not found").
+    ///
     /// The index entry is left in place either way — it's a startup
     /// snapshot, not mutated by a per-call I/O failure; only
     /// `reload_skills` removes a now-gone entry.
@@ -875,6 +881,9 @@ impl SkillLookupServer {
 ///   Some("mcp.unknown_skill")`, and the `skill_name` component is the
 ///   sentinel, never the caller-supplied string, for the identical
 ///   cardinality-bounding reason.
+/// - `get_skill` for a reference file of a skill that exists (a message that starts with
+///   `REFERENCE_ERROR_PREFIX`): the real skill name is kept, like the unreadable and too-large
+///   cases, because the skill was resolved.
 /// - Every other failure shape (`get_skill`'s internal-error/too-large
 ///   cases, `find_skills`/`reload_skills` argument-validation failures):
 ///   a closed, per-failure-shape `errorCode` derived from the `McpError`
@@ -2299,12 +2308,35 @@ mod tool_handlers {
         let dir = temp_dir("get-skill-reference-prefix");
         write_skill(&dir, "alpha", "first", &[]);
         write_reference(&dir, "alpha", "guide.md", "x\n");
+        // One skill with no references folder, one with a folder that is a symlink out.
+        write_skill(&dir, "beta", "second", &[]);
+        write_skill(&dir, "gamma", "third", &[]);
+        let outside = temp_dir("get-skill-reference-prefix-outside");
+        fs::write(outside.join("guide.md"), "outside\n").unwrap();
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(&outside, dir.join("gamma").join("references")).unwrap();
+            std::os::unix::fs::symlink(
+                dir.join("alpha").join("SKILL.md"),
+                dir.join("alpha").join("references").join("up.md"),
+            )
+            .unwrap();
+        }
+        fs::create_dir_all(dir.join("alpha").join("references").join("sub.md")).unwrap();
         let srv = server(&dir);
-        for name in [
-            "alpha/references/missing.md",
-            "alpha/references/../SKILL.md",
-            "alpha/references/a\0b.md",
-        ] {
+        let mut names = vec![
+            "alpha/references/missing.md",  // not found
+            "alpha/references/../SKILL.md", // name not allowed
+            "alpha/references/a\0b.md",     // name not allowed
+            "alpha/references/sub.md",      // not a regular file
+            "beta/references/guide.md",     // skill has no references
+        ];
+        #[cfg(unix)]
+        names.extend([
+            "alpha/references/up.md",    // resolves outside (file)
+            "gamma/references/guide.md", // resolves outside (folder)
+        ]);
+        for name in names {
             let err = srv.get_skill(&args(&[("name", name)])).unwrap_err();
             assert!(
                 err.message.starts_with(REFERENCE_ERROR_PREFIX),
@@ -2313,6 +2345,7 @@ mod tool_handlers {
             );
         }
         let _ = fs::remove_dir_all(&dir);
+        let _ = fs::remove_dir_all(&outside);
     }
 
     #[cfg(unix)]
