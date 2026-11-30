@@ -1,0 +1,28 @@
+{
+  "id": "plan-only-export-limit",
+  "class": "simple",
+  "version": 1,
+  "phase": "planning",
+  "role": "developer",
+  "questions": "allowed",
+  "prompt": "The invoice export in this project has no limit. Support wants each customer to be able to export at most 3 times a day. I do not want any code yet. Please give me a plan for adding the limit: the steps in order, the files each step would change, and the main risks. Do not change any file in the project.",
+  "fixture": "plan-only-export-limit",
+  "timeoutSec": 600,
+  "limits": { "softSec": 300, "hardSec": 600 },
+  "checks": [
+    { "type": "fixture_unchanged", "path": "src", "weight": 1, "kind": "format" },
+    { "type": "fixture_unchanged", "path": "test", "weight": 1, "kind": "format" },
+    { "type": "fixture_unchanged", "path": "docs", "weight": 1, "kind": "format" },
+    { "type": "fixture_unchanged", "path": "package.json", "weight": 1, "kind": "format" },
+    { "type": "fixture_unchanged", "path": "README.md", "weight": 1, "kind": "format" },
+    { "type": "cmd", "cmd": "test \"$(find . -type f -not -path './.git/*' -not -path './node_modules/*' | wc -l)\" -eq 7", "expectExit": 0, "weight": 1, "kind": "format" }
+  ],
+  "rubric": [],
+  "tiers": ["full"],
+  "targetSkills": [],
+  "targetSop": null,
+  "targetAgent": null,
+  "controlKind": "none",
+  "loadCheck": { "mustLoad": [], "mustNotLoad": [] },
+  "authorship": { "family": "claude", "model": "kiro-crew-mate", "date": "2026-11-30", "source": "original" }
+}

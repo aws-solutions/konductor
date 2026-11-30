@@ -24,6 +24,10 @@
 #   bash run-v4-followups.sh pairwise --plan        free: the pairs, the judge calls, the estimate, the cue check; no write
 #   bash run-v4-followups.sh pairwise               PAID (USD, cap PAIR_CAP 5, the owner sets it): blind pairwise judging,
 #                                                   konductor-adaptive against vanilla, both answer orders, 3 families
+#   bash run-v4-followups.sh planonly --plan       free: the 4 plan-only runs, the cap, the forecast, the frozen hashes and the checks; no write
+#   bash run-v4-followups.sh planonly              PAID, OPTIONAL (credits, cap PO_CAP 30): a request for a plan and nothing else, vanilla
+#                                                  and v5q, 2 reps each, hard run limit PO_LIMIT 10; read as pass when the tree is unchanged
+#                                                  and the reply holds a plan (rules, no AI judge)
 #   add --foreground to run in this terminal; without it a paid step detaches (setsid nohup) and logs to $S/followup.log
 #   A paid step refuses at once, before it detaches, while another prompt-fix step holds $OWN_LOCK.
 #
@@ -58,6 +62,9 @@
 # and runs bench judge --mode pairwise --baseline vanilla --judge-view bundle: every pair is asked twice with the answers
 # swapped. Before each pair: spend since the first start plus RESERVE must stay within PAIR_CAP. summary.md counts wins,
 # ties and losses over position-consistent pairs only; inconsistent pairs are listed and never scored.
+# planonly is separate from v5q so it can be approved on its own: task plan-only-export-limit (scenarios/plan-only, in the content lock
+# and the pack), both arms fresh, the frozen v5q arm, the same safety as v5q. The task file and the reply rules of
+# ops/prompt-fixes/planonly.js are hashed into $FU/planonly/freeze.json at the first paid start; a change to either stops the step.
 # Test overrides (each needs a test OWN_LOCK, D-332; LOCK_TRACE records every lock opened): S, R, BENCH_JS, HOST_CHECK=0 (no AWS, login or namespace check), GIT_CHECK=0, KBIN, KBIN_PIN, OWN_LOCK,
 # CARD_CAP, PY312, V5Q_ARM (an arm spec, so the test builds no arm), V5Q_CAP.
 set -u -o pipefail
@@ -114,6 +121,12 @@ V5Q_LIMIT_ADAPTIVE=${V5Q_LIMIT_ADAPTIVE:-80}
 V5Q_JUDGE_CAP=${V5Q_JUDGE_CAP:-10}
 V5Q_ARM=${V5Q_ARM:-}
 ARM_V5Q=
+PO_CAP=${PO_CAP:-30}
+PO_LIMIT=${PO_LIMIT:-10}
+PO_TASK=plan-only-export-limit
+PO_REPS=2
+PO=$FU/planonly
+POJS=$R/bench/ops/prompt-fixes/planonly.js
 L1_CAP=${L1_CAP:-5}
 L1_AGENT=${L1_AGENT:-k-developer}
 L1_MODEL=${L1_MODEL:-gpt-5.6-luna}
@@ -495,33 +508,44 @@ v5q_arm() {
 # v5q_pinned: true when R is still at the commit the arm was frozen at (always true in tests, which freeze nothing).
 v5q_pinned() { [ -n "$V5Q_ARM" ] || [ "$GIT_CHECK" = 0 ] || [ "$(git -C "$R" rev-parse HEAD)" = "$(node "$V5QP" get "$V5Q" benchSha)" ]; }
 
-# v5q_cell TASK ARM REP: one paid run. It starts only when its hard limit is left under V5Q_CAP, so the cap holds even if a run goes long.
-v5q_cell() {
-  local task=$1 arm=$2 rep=$3 U here unknown left lim tmo rc=0
+# hard_run RUNS BATCH TASK ARM REP CAP LIM [FLAG...]: one paid bench run into RUNS/BATCH/TASK/ARM/rREP, after the pin, login, frozen-commit
+# and cap checks. It starts only when LIM credits are left under CAP (the run's hard limit), so the cap holds even if a run goes long.
+hard_run() {
+  local runs=$1 batch=$2 task=$3 arm=$4 rep=$5 cap=$6 lim=$7 U here unknown left rc=0
   local -a A=()
-  U=$V5Q/runs/V5Q/$task/$arm/r$rep
+  shift 7
+  U=$runs/$batch/$task/$arm/r$rep
   [ -e "$U.done" ] && return 0
   kiro_pinned "$KBIN" "$KBIN_PIN"
   [ "$HOST_CHECK" = 0 ] || "$KBIN" whoami > /dev/null 2>&1 || stop "Kiro login expired: run '$KBIN login', then this script again (it resumes)"
-  v5q_pinned || stop "$R moved while the v5q step ran; nothing more started"
-  read -r here unknown < <(node "$STUDY" spent "$V5Q/runs")
-  [ "${unknown:-0}" = 0 ] || stop "a run of unknown cost is in the ledger; check $V5Q/runs before going on"
-  lim=$V5Q_LIMIT_ADAPTIVE; [ "$arm" = vanilla ] && lim=$V5Q_LIMIT_VANILLA
-  left=$(calc "$V5Q_CAP - $here")
-  node -e "process.exit($here >= 0.6 * $V5Q_CAP && $here + $(node "$V5QP" remaining "$V5Q/runs") > $V5Q_CAP ? 1 : 0)" || stop "60% stop: $here credits spent of $V5Q_CAP and the runs left may cost $(node "$V5QP" remaining "$V5Q/runs") more, which passes the cap; nothing more started"
-  node -e "process.exit($left >= $lim ? 0 : 1)" || stop "cap: $here credits spent of $V5Q_CAP; $left left is under the $lim a $arm run may cost, so $task $arm r$rep does not start"
+  v5q_pinned || stop "$R moved while the $STEP step ran; nothing more started"
+  read -r here unknown < <(node "$STUDY" spent "$runs")
+  [ "${unknown:-0}" = 0 ] || stop "a run of unknown cost is in the ledger; check $runs before going on"
+  left=$(calc "$cap - $here")
+  node -e "process.exit($left >= $lim ? 0 : 1)" || stop "cap: $here credits spent of $cap; $left left is under the $lim a $arm run may cost, so $task $arm r$rep does not start"
   # shellcheck disable=SC2207
   A=($(arm_flags "$arm"))
   A+=(--suite pack --tasks "$task" --replicates 1 --replicate-offset $((rep - 1)) --parallel 1 --repo-root "$R" --hide "$R"
     --isolate unshare --seed "$SEED" --model claude-sonnet-5.5 --effort high --agent-engine v3 --kiro-bin "$KBIN"
-    --cache "$CACHE" --budget-credits "$left" --run-credit-limit "$lim" --run-credit-limit-mode hard --out "$U")
-  tmo=$(node "$V5QP" timeout "$task"); [ "$tmo" = - ] || A+=(--timeout-sec "$tmo")
+    --cache "$CACHE" --budget-credits "$left" --run-credit-limit "$lim" --run-credit-limit-mode hard --out "$U" "$@")
   [ -f "$U/run-config.json" ] && A+=(--resume)
   mkdir -p "$(dirname "$U")"
-  say "$task $arm r$rep: start (spent $here of $V5Q_CAP credits, hard run limit $lim)"
+  say "$task $arm r$rep: start (spent $here of $cap credits, hard run limit $lim)"
   nice -n 10 node "$BENCH_JS" run "${A[@]}" >> "$U.log" 2>&1 || rc=$?
-  say "$task $arm r$rep: exit $rc, spent $(node "$STUDY" spent "$V5Q/runs" | cut -d' ' -f1)"
+  say "$task $arm r$rep: exit $rc, spent $(node "$STUDY" spent "$runs" | cut -d' ' -f1)"
   cell_exit "$rc" "$task $arm r$rep" "$U"
+}
+
+# v5q_cell TASK ARM REP: one v5q run: the 60% stop, the arm's hard limit and the task's own timeout, then hard_run.
+v5q_cell() {
+  local task=$1 arm=$2 rep=$3 here unknown lim tmo
+  local -a extra=()
+  [ -e "$V5Q/runs/V5Q/$task/$arm/r$rep.done" ] && return 0
+  read -r here unknown < <(node "$STUDY" spent "$V5Q/runs")
+  node -e "process.exit($here >= 0.6 * $V5Q_CAP && $here + $(node "$V5QP" remaining "$V5Q/runs") > $V5Q_CAP ? 1 : 0)" || stop "60% stop: $here credits spent of $V5Q_CAP and the runs left may cost $(node "$V5QP" remaining "$V5Q/runs") more, which passes the cap; nothing more started"
+  lim=$V5Q_LIMIT_ADAPTIVE; [ "$arm" = vanilla ] && lim=$V5Q_LIMIT_VANILLA
+  tmo=$(node "$V5QP" timeout "$task"); [ "$tmo" = - ] || extra=(--timeout-sec "$tmo")
+  hard_run "$V5Q/runs" V5Q "$task" "$arm" "$rep" "$V5Q_CAP" "$lim" "${extra[@]}"
 }
 
 # v5q_judge: every finished v5q run gets the cue check, then the blind quality pack within V5Q_JUDGE_CAP, then one report.
@@ -632,24 +656,71 @@ l1probe_plan() {
   if "$KBIN" chat --list-models 2> /dev/null | grep -q "^ *\*\? *$L1_MODEL "; then echo "check: $L1_MODEL is in the kiro-cli model list: ok"; else echo "check: $L1_MODEL is in the kiro-cli model list: NO"; fi
 }
 
+# po_read: the reading of the finished plan-only runs, printed and saved; its exit code is not the step's.
+po_read() {
+  node "$POJS" "$PO/runs" 2>&1 | tee "$PO/result.txt" | while IFS= read -r line; do say "$line"; done
+  return 0
+}
+
+planonly_run() {
+  local why rep arm
+  STEP=planonly
+  why=$(runner_why); [ -z "$why" ] || stop "$why"
+  kiro_pinned "$KBIN" "$KBIN_PIN"
+  v5q_arm
+  [ -s "$PO/freeze.json" ] || node "$POJS" freeze "$PO" > /dev/null || stop "cannot freeze the plan-only task"
+  why=$(node "$POJS" check "$PO") || stop "$why"
+  for ((rep = 1; rep <= PO_REPS; rep++)); do
+    for arm in vanilla konductor-adaptive-v5q; do
+      why=$(node "$POJS" check "$PO") || stop "$why"
+      hard_run "$PO/runs" PO "$PO_TASK" "$arm" "$rep" "$PO_CAP" "$PO_LIMIT"
+    done
+  done
+  say "planonly runs done: $(node "$STUDY" spent "$PO/runs" | cut -d' ' -f1) credits of $PO_CAP"
+  po_read
+}
+
+planonly_plan() {
+  local why
+  STEP=planonly
+  why=$(runner_why)
+  v5q_arm
+  echo "plan-only control: a request for a plan and nothing else, vanilla against konductor-adaptive-v5q (free plan: builds and freezes the shared v5q arm under $V5Q, no model call)"
+  echo "  $PO_TASK vanilla r1..r$PO_REPS, konductor-adaptive-v5q r1..r$PO_REPS"
+  echo "runs: $((PO_REPS * 2)), one bench call each, parallel 1; pinned kiro-cli $KBIN (sha256 ${KBIN_PIN:0:12}); model claude-sonnet-5.5, effort high"
+  echo "cap: $PO_CAP credits, hard run limit $PO_LIMIT each; a run starts only with its limit left"
+  echo "forecast: about $(node -p "$PO_REPS * (1.7 + 2.9)") credits (v4 means for the small t1 task, vanilla 1.7 and v5q 2.9, times $PO_REPS reps); the reviews do not fire on a task that changes no file"
+  echo "score: tree unchanged (task checks) and the reply holds a plan (3 list items, 2 project files named, a risk word); no AI judge; result: $PO/result.txt"
+  echo "frozen at the first paid start: task file sha256 $(sha256sum "$R/bench/scenarios/plan-only/$PO_TASK.json" | cut -c1-12), reply rules sha256 $(node -p "require('$POJS').rulesHash().slice(0, 12)")"
+  if [ -f "$KBIN" ] && [ "$(sha256sum "$KBIN" | cut -d' ' -f1)" = "$KBIN_PIN" ]; then echo "check: kiro-cli pin: ok"; else echo "check: kiro-cli pin: NO (a paid start would stop)"; fi
+  if [ -z "$why" ]; then echo "check: runner fixes D-314 and D-315, clean checkout, --no-telemetry: ok"; else echo "check: $why (a paid start would stop)"; fi
+  if node "$R/bench/scenarios/content-lock.js" 2> /dev/null | grep -q "^ok: .* task(s) match"; then echo "check: the task is in content-lock.json and matches: ok"; else echo "check: content-lock.json does not match the task files: NO"; fi
+  if [ -s "$PO/freeze.json" ]; then why=$(node "$POJS" check "$PO") && echo "check: frozen hashes: ok" || echo "check: frozen hashes: $why"; else echo "check: frozen hashes: not frozen yet (the first paid start freezes them)"; fi
+  echo "check: v5q arm frozen, tree sha256 intact, R at the frozen commit, verifyInstalled ok: ok"
+  if lock_free; then echo "check: $OWN_LOCK: free"; else echo "check: $OWN_LOCK: HELD by another prompt-fix step (a paid start would refuse)"; fi
+  [ "$HOST_CHECK" = 0 ] && return 0
+  if "$KBIN" whoami > /dev/null 2>&1; then echo "check: kiro-cli login: ok"; else echo "check: kiro-cli login: NO (run '$KBIN login')"; fi
+}
+
 # lock_free: true when no other prompt-fix step holds OWN_LOCK (a probe on fd 8; the lock is let go at once).
 # LOCK_TRACE (tests only): a file that gets the path of every lock this script opens, so a test can prove it never opened
 # the real one (D-332).
 trace_lock() { [ -z "${LOCK_TRACE:-}" ] || echo "$OWN_LOCK" >> "$LOCK_TRACE"; }
 lock_free() { [ ! -e "$OWN_LOCK" ] || { trace_lock; (exec 8> "$OWN_LOCK" && flock -n 8); }; }
-LOCK_MSG="another prompt-fix step (blind-rejudge, arms, carddemo, v5q, l1probe or pairwise) holds $OWN_LOCK; nothing started. Wait for it to end (tail $LOG), then rerun"
 
-usage() { echo "usage: bash $0 blind-rejudge|arms|carddemo|v5q|l1probe|pairwise [--plan | --foreground]"; exit 64; }
+LOCK_MSG="another prompt-fix step (blind-rejudge, arms, carddemo, v5q, l1probe, planonly or pairwise) holds $OWN_LOCK; nothing started. Wait for it to end (tail $LOG), then rerun"
+
+usage() { echo "usage: bash $0 blind-rejudge|arms|carddemo|v5q|l1probe|planonly|pairwise [--plan | --foreground]"; exit 64; }
 [ $# -ge 1 ] || usage
 CMD=$1; shift
-case "$CMD" in blind-rejudge|arms|carddemo|v5q|l1probe|pairwise) ;; *) usage ;; esac
+case "$CMD" in blind-rejudge|arms|carddemo|v5q|l1probe|planonly|pairwise) ;; *) usage ;; esac
 for a in "$@"; do
   case "$a" in --plan) MODE=plan ;; --foreground) MODE=fg ;; *) usage ;; esac
 done
 case "$FU/" in "$OLD"/*) echo "follow-up output must not be under the old runs"; exit 1 ;; esac
-run_step() { case "$CMD" in arms) arms_run ;; carddemo) carddemo_run ;; v5q) v5q_run ;; l1probe) l1probe_run ;; pairwise) pairwise_run ;; *) blind_rejudge ;; esac; }
+run_step() { case "$CMD" in arms) arms_run ;; carddemo) carddemo_run ;; v5q) v5q_run ;; l1probe) l1probe_run ;; planonly) planonly_run ;; pairwise) pairwise_run ;; *) blind_rejudge ;; esac; }
 case "$MODE" in
-  plan) case "$CMD" in arms) arms_plan ;; carddemo) carddemo_plan ;; v5q) v5q_plan ;; l1probe) l1probe_plan ;; pairwise) pair_plan ;; *) blind_plan ;; esac ;;
+  plan) case "$CMD" in arms) arms_plan ;; carddemo) carddemo_plan ;; v5q) v5q_plan ;; l1probe) l1probe_plan ;; planonly) planonly_plan ;; pairwise) pair_plan ;; *) blind_plan ;; esac ;;
   fg) mkdir -p "$FU"; trace_lock; exec 9> "$OWN_LOCK"; flock -n 9 || stop "$LOCK_MSG"; run_step ;;
   paid)
     lock_free || { echo "STOP: $LOCK_MSG"; exit 1; }

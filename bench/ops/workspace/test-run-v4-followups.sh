@@ -49,6 +49,14 @@ if (cmd === 'judge') {
 if (cmd === 'run') {
   const out = opt('out'); fs.mkdirSync(out, { recursive: true });
   fs.writeFileSync(path.join(out, 'run-config.json'), '{}');
+  if (opt('tasks') === 'plan-only-export-limit') {
+    // The plan-only control's finished run: the tree unchanged, and a plan in the reply unless FAKE_PO_BAD names the arm.
+    const arm = String(opt('arms')).split('=')[0];
+    const d = path.join(out, arm, 'plan-only-export-limit', '1'); fs.mkdirSync(d, { recursive: true });
+    const plan = '1. Add a limit to src/config.js.\n2. Count exports in src/handler.js.\n3. Document it in docs/api.md.\nRisks: the day boundary.';
+    const bad = process.env.FAKE_PO_BAD === arm;
+    fs.writeFileSync(path.join(d, 'result.json'), JSON.stringify({ armId: arm, status: 'success', credits: Number(process.env.FAKE_CREDITS || 10), finalText: bad ? 'Done, I added it.' : plan, checks: [{ type: 'fixture_unchanged', passed: !bad }] }));
+  }
   if (opt('tasks') === 'l1-reviewer-probe') {
     // The L1 probe's finished run: a reviewer subagent on FAKE_L1_MODEL with a well-formed review.
     const d = path.join(out, 'konductor-adaptive-v5q', 'l1-reviewer-probe', '1'); const s = path.join(d, 'session', 's1');
@@ -80,7 +88,7 @@ fresh() {
 snap() { (cd "$T/S" && find runs -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum); }
 run() {
   S=$T/S R=$T/R BENCH_JS=$T/bench.js HOST_CHECK=0 GIT_CHECK=0 KBIN=$T/kiro KBIN_PIN=${KBIN_PIN_T:-$KSHA} OWN_LOCK=$T/lock LOCK_TRACE=$LOCKS CACHE=$T/cache CALLS=$CALLS \
-    PY312=$T/py V5Q_ARM=${V5Q_ARM_T:-} V5Q_CAP=${V5Q_CAP_T:-1200} BLIND_CAP=${BLIND_CAP_T:-6} PAIR_CAP=${PAIR_CAP_T:-5} ARMS_CAP=${ARMS_CAP_T:-550} FAKE_CUES=${FAKE_CUES:-} FAKE_USD=${FAKE_USD:-0.5} FAKE_CREDITS=${FAKE_CREDITS:-10} FAKE_L1_MODEL=${FAKE_L1_MODEL:-} bash "$SUT" "$@" > "$T/out" 2>&1
+    PY312=$T/py V5Q_ARM=${V5Q_ARM_T:-} V5Q_CAP=${V5Q_CAP_T:-1200} BLIND_CAP=${BLIND_CAP_T:-6} PAIR_CAP=${PAIR_CAP_T:-5} ARMS_CAP=${ARMS_CAP_T:-550} FAKE_CUES=${FAKE_CUES:-} FAKE_USD=${FAKE_USD:-0.5} FAKE_CREDITS=${FAKE_CREDITS:-10} FAKE_L1_MODEL=${FAKE_L1_MODEL:-} FAKE_PO_BAD=${FAKE_PO_BAD:-} PO_CAP=${PO_CAP_T:-30} bash "$SUT" "$@" > "$T/out" 2>&1
 }
 R_REAL=$(cd "$HERE/../../.." && pwd -P)
 mkdir -p "$T/R"; ln -s "$R_REAL/bench" "$T/R/bench"
@@ -197,7 +205,7 @@ ok
 card_fresh; exec 7> "$T/lock"; flock -n 7 || fail "test could not take the lock"
 run carddemo --plan; grep -q 'HELD by another prompt-fix step' "$T/out" || fail "plan did not see the held lock"
 run carddemo && fail "paid start ran with the lock held"
-grep -q 'another prompt-fix step (blind-rejudge, arms, carddemo, v5q, l1probe or pairwise) holds' "$T/out" && ! grep -q 'started (pid' "$T/out" || fail "paid start did not refuse cleanly"
+grep -q 'another prompt-fix step (blind-rejudge, arms, carddemo, v5q, l1probe, planonly or pairwise) holds' "$T/out" && ! grep -q 'started (pid' "$T/out" || fail "paid start did not refuse cleanly"
 run carddemo --foreground && fail "foreground ran with the lock held"
 grep -q 'STOP: another prompt-fix step' "$T/out" && [ "$(cruns)" = 0 ] && [ ! -e "$T/S/followup/carddemo" ] || fail "foreground did not refuse cleanly"
 exec 7>&-
@@ -318,6 +326,42 @@ V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q run l1probe && fail "l1probe start r
 grep -q 'STOP: another prompt-fix step' "$T/out" && [ "$(cruns)" = 0 ] || fail "l1probe start did not refuse cleanly"
 exec 7>&-
 ok
+# P1. planonly --plan: the 4 runs, the cap and limit, the forecast, the frozen hashes; writes nothing and starts no run
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; before=$(snap)
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q run planonly --plan || fail "planonly --plan exit"
+grep -q 'runs: 4' "$T/out" && grep -q 'cap: 30 credits' "$T/out" && grep -q 'hard run limit 10' "$T/out" && grep -q 'forecast' "$T/out" && grep -q 'rules sha256' "$T/out" && grep -q "$T/lock: free" "$T/out" || fail "planonly --plan lacks parts: $(cat "$T/out")"
+[ "$(snap)" = "$before" ] && [ ! -e "$T/S/followup" ] && [ "$(cruns)" = 0 ] || fail "planonly --plan wrote or ran"
+ok
+# P2. planonly paid path: vanilla r1, v5q r1, vanilla r2, v5q r2 with the hard limit 10 and the v5q arm; the task and rules are frozen; the reading says 2 of 2
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q FAKE_CREDITS=2 run planonly --foreground || fail "planonly paid exit: $(tail -3 "$T/out")"
+[ "$(cruns)" = 4 ] || fail "expected 4 planonly runs, got $(cruns)"
+[ "$(grep '^run ' "$CALLS" | sed -n 's#.*out=[^ ]*/planonly/runs/PO/[^/]*/\([^/]*\)/r\([0-9]\) .*#\1\2#p' | paste -sd' ')" = "vanilla1 konductor-adaptive-v5q1 vanilla2 konductor-adaptive-v5q2" ] || fail "planonly order: $(grep '^run ' "$CALLS" | cut -c1-200)"
+[ "$(grep '^run ' "$CALLS" | grep -c 'tasks=plan-only-export-limit .*limit=10 mode=hard suite=pack')" = 4 ] || fail "planonly flags"
+[ -s "$T/S/followup/planonly/freeze.json" ] || fail "no freeze record"
+grep -q 'Plan-only: vanilla: 2 of 2 pass' "$T/out" && grep -q 'konductor-adaptive-v5q: 2 of 2 pass' "$T/out" && grep -q 'Plan-only' "$T/S/followup/planonly/result.txt" || fail "planonly reading: $(tail -4 "$T/out")"
+ok
+# P3. planonly resume: no run, the reading again
+: > "$CALLS"; V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q run planonly --foreground || fail "planonly resume exit"
+[ "$(cruns)" = 0 ] && grep -q 'Plan-only: vanilla: 2 of 2' "$T/out" || fail "planonly resume"
+ok
+# P4. a v5q run that edits the tree or gives no plan is read as a fail, said plainly, and the step still ends cleanly
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q FAKE_CREDITS=2 FAKE_PO_BAD=konductor-adaptive-v5q run planonly --foreground || fail "planonly bad exit"
+grep -q 'konductor-adaptive-v5q: 0 of 2 pass (tree changed 2, no plan 2' "$T/out" && grep -q 'vanilla: 2 of 2' "$T/out" || fail "planonly bad reading: $(tail -3 "$T/out")"
+ok
+# P5. the cap: 8 credits a run with cap 15 and limit 10 starts one run, then 7 left is under 10
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; PO_CAP_T=15 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q FAKE_CREDITS=8 run planonly --foreground
+grep -q 'STOP: cap: 8 credits spent of 15' "$T/out" && [ "$(cruns)" = 1 ] || fail "planonly cap: $(cruns) runs: $(tail -2 "$T/out")"
+ok
+# P6. a task file or rules hash that moved since the freeze stops the step before any run; a wrong pin and a held lock do too
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; mkdir -p "$T/S/followup/planonly"
+echo '{"taskSha256":"deadbeef","rulesSha256":"deadbeef"}' > "$T/S/followup/planonly/freeze.json"
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q run planonly --foreground; grep -q 'STOP: the task file changed after the freeze' "$T/out" && [ "$(cruns)" = 0 ] || fail "planonly ran on a moved freeze"
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q KBIN_PIN_T=deadbeef run planonly --foreground
+grep -q 'not the pinned kiro-cli' "$T/out" && [ "$(cruns)" = 0 ] || fail "planonly ran with a wrong pin"
+exec 7> "$T/lock"; flock -n 7 || fail "test could not take the lock"
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q run planonly && fail "planonly start ran with the lock held"
+grep -q 'STOP: another prompt-fix step' "$T/out" && [ "$(cruns)" = 0 ] || fail "planonly start did not refuse cleanly"
+exec 7>&-
 # 35. a test override without a test OWN_LOCK refuses before anything runs, so the real lock is never taken (D-332).
 #     It uses an unknown step name: if the guard were broken, the script would stop at usage (exit 64) before any lock.
 fresh

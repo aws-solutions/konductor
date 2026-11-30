@@ -259,7 +259,8 @@ const V4_EDITS = [
 // requirement is IMPORTANT; Q3 ask every open question, one more round; C5 the Plan line follows one read-only look; L2 the
 // reviewer checks the request rule by rule; L3 tests from the spec before code; L4 each sentence a document fix changed is
 // checked against its source; L6 every open decision is a question, a named assumption or out of scope. No cost-cutting
-// change (C1, C2, C4, C6) and no review removed. C5b is not in Fable's text: the v4 plan rule in k-direct-work.md says "from
+// change (C1, C2, C4, C6) and no review removed. Fable's review (reports/fable-v5q-review-2026-11-30.md) changed L3, L4, L6,
+// the Q1 Self-Check bullet and Q3, and added edit 14 (the Self-Check Plan bullet). C5b is not in Fable's text: the v4 plan rule in k-direct-work.md says "from
 // the request alone", which C5 would contradict, so it moves to the same one-look wording.
 const V5Q_EDITS = [
   {
@@ -272,25 +273,25 @@ const V5Q_EDITS = [
     fix: 'L3',
     file: DW,
     before: 'When the plan is solo, you do every step yourself, in this one session, so the context you build up is the context the work uses.',
-    after: 'When the plan is solo, you do every step yourself, in this one session, so the context you build up is the context the work uses. When the work is code and the request or its documents list rules or requirements, write one test per rule first, see it fail, then write the code.',
+    after: 'When the plan is solo, you do every step yourself, in this one session, so the context you build up is the context the work uses. When the work is code and the request or its documents list rules or requirements, write one test per rule first, see it fail, then write the code, unless the request rules out new tests or new files; then say so in one line.',
   },
   {
     fix: 'L3',
     file: DW,
     before: 'A team means one `k-developer` spawned per part, each with its own brief.',
-    after: 'A team means one `k-developer` spawned per part, each with its own brief. Each brief tells the writer to write one test per rule of its part first, see it fail, then write the code.',
+    after: 'A team means one `k-developer` spawned per part, each with its own brief. Each brief tells the writer to write one test per rule of its part first, see it fail, then write the code, unless the request rules out new tests or new files for that part.',
   },
   {
     fix: 'L4',
     file: PROMPT,
     before: '(Orchestration Rules rule 5 counts the failed fix).',
-    after: '(Orchestration Rules rule 5 counts the failed fix). After you fix a document, and before the re-review, check each sentence the fix changed: quote the source line that supports it. A changed sentence with no source is a new finding; correct it before the re-review.',
+    after: '(Orchestration Rules rule 5 counts the failed fix). After you fix a document, and before the re-review, check each sentence the fix changed: quote the line that supports it, from a source file or from the user\'s own words in this conversation, or mark the sentence as an assumption. A changed sentence with neither is a new finding; correct it before the re-review.',
   },
   {
     fix: 'L6',
     file: PROMPT,
-    before: 'If nobody can answer, do not stop to ask.\n',
-    after: 'If nobody can answer, do not stop to ask.\n- Before you write, list the decisions the files leave open. Each one is a question you ask, an assumption you name in one line, or out of scope.\n',
+    before: 'A `Plan:` line without the word `solo` or `team` is not a plan.\n',
+    after: 'A `Plan:` line without the word `solo` or `team` is not a plan.\n- After the header lines and before your first write, list the decisions the files leave open. Each one is a question you ask (only when a person can answer), an assumption you name in one line, or out of scope.\n',
   },
   {
     fix: 'Q1',
@@ -308,7 +309,7 @@ const V5Q_EDITS = [
     fix: 'Q1',
     file: PROMPT,
     before: '- Did every spawn this turn, including `agent()` calls in a `Workflow`, follow rule 4a?',
-    after: '- Does the working tree now hold every result the request names, in the request\'s own words ("merged into the repository", "on main", "in place")? If a word could mean a real change or a dry run, do the real change and say so in one line.\n- Did every spawn this turn, including `agent()` calls in a `Workflow`, follow rule 4a?',
+    after: '- Before your final reply: does the working tree hold every result the request names, in the request\'s own words ("merged into the repository", "on main", "in place")? If a word could mean a real change or a dry run (for example "merged" in a folder that is not a git repository), never simulate it silently: when a person can answer and the change is hard to undo, ask one question; otherwise make the real change and say in one line what you changed and why. A request only for a plan, a proposal or a review does not change the tree.\n- Did every spawn this turn, including `agent()` calls in a `Workflow`, follow rule 4a?',
   },
   {
     fix: 'Q2',
@@ -319,8 +320,8 @@ const V5Q_EDITS = [
   {
     fix: 'Q3',
     file: PROMPT,
-    before: 'If a task is ambiguous and a wrong guess would be costly or hard to undo, ask ONE clarifying question.',
-    after: 'If a task is ambiguous and a wrong guess would be costly or hard to undo, and a person can answer, ask what the files cannot settle: one decision per question, one question per line. If the answers leave a decision open, ask once more before you write.',
+    before: 'If a task is ambiguous and a wrong guess would be costly or hard to undo, ask ONE clarifying question. Otherwise pick the most likely reading, say it in one line, and go on. If nobody can answer, do not stop to ask.',
+    after: 'If a task is ambiguous and a wrong guess would be costly or hard to undo, and a person can answer, ask what the files cannot settle: one decision per question, one question per line. If the answers leave a decision open, ask once more before you write. When you do not ask, pick the most likely reading, say it in one line, and go on. If nobody can answer, do not stop to ask.',
   },
   {
     fix: 'C5',
@@ -339,6 +340,12 @@ const V5Q_EDITS = [
     file: DW,
     before: 'Decide how to work before your first tool call. Write the Plan line (Communication Style) from the request alone. Reading files may change your choice; if it does, write a `Plan changed:` line.',
     after: 'Decide how to work before your first write or spawn. You may look first with one read-only command that lists the files and opens the ones the request names. Then write the Plan line (Communication Style). Reading more files may change your choice; if it does, write a `Plan changed:` line.',
+  },
+  {
+    fix: '14',
+    file: PROMPT,
+    before: '- Does a message hold `Plan: solo` or `Plan: team`? If not, write it now, before the next tool call.',
+    after: '- Does a message hold `Plan: solo` or `Plan: team`? If not, write it now, before any write, spawn or second read.',
   },
 ];
 
