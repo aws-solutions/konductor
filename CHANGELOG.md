@@ -77,8 +77,9 @@ reference.
   request gets its own `Plan:` line.
 - Under a team plan, integrating means the working tree ends with every part in it (with no git,
   the parts are copied in merge order with the tests rerun). The reviewer gets the user's request
-  quoted in full. konductor never writes `unknown` for parts the request names, and checks before its final reply that the tree holds
-  every result the request names.
+  quoted in full. konductor never writes `unknown` for parts the request names, and checks before
+  its final reply that the tree holds every result the request names; with nobody to answer, a
+  hard-to-undo change waits and the reply ends with the question.
 - A review SUGGESTION that says a requirement of the request is unmet now counts as IMPORTANT, so
   it is fixed instead of only listed (all three orchestrators).
 
