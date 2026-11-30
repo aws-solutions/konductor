@@ -260,9 +260,12 @@ test('build-candidates --with v5q writes the Sage files and puts them in the var
   const quiet = console.log;
   console.log = (x) => logs.push(x);
   try { assert.equal(main(['--repo', repo, '--out', d, '--with', 'v5q']), 0); } finally { console.log = quiet; }
-  assert.ok(fs.existsSync(path.join(d, 'skills/constraints/SKILL.md')) && fs.existsSync(path.join(d, 'context/k-orchestrator-routing-rules.md')));
+  assert.ok(fs.existsSync(path.join(d, 'skills/constraints/SKILL.md')));
+  assert.ok(!fs.existsSync(path.join(d, 'context/k-orchestrator-routing-rules.md')), 'S418.2 was its only edit, and #418 left the stack');
   assert.ok(fs.existsSync(path.join(d, 'skills/code-review/SKILL.md')), 'S420.7 (Fable: keep) changes the code-review skill');
-  assert.match(logs.join('\n'), /skill:constraints=.*skill:code-review=.*sop:k-light-ui-testing=/);
+  assert.match(logs.join('\n'), /skill:constraints=.*skill:code-review=/);
+  // #418 left the stack: its S418.3 edit was the only one on the light-UI SOP, so the v5q arm no longer replaces it, and adds no context file.
+  assert.ok(!/sop:k-light-ui-testing=|--add|--to-agent/.test(logs.join('\n')) && !fs.existsSync(path.join(d, 'context/k-specialist-rules.md')));
 });
 
 test('Fable\'s verdicts on the doubts: S414.3, S416.3 and S420.7 are in the arm, S415.1 and S421.6 are dropped, and S421.7 is Fable\'s merged sentence', { skip: !hasBase && 'no c042c7ba in this clone' }, () => {
