@@ -36,10 +36,14 @@ const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const avg = (xs) => (xs.length ? mean(xs) : null);
 
 function tally(records) {
-  const t = { win: 0, tie: 0, loss: 0, positionInconsistent: 0, errors: 0 };
+  // win, tie and loss pool every pair, an inconsistent pair counting as a tie; the consistent* counts leave inconsistent pairs out (D-328).
+  const t = { win: 0, tie: 0, loss: 0, positionInconsistent: 0, errors: 0, consistentWin: 0, consistentTie: 0, consistentLoss: 0 };
   for (const r of records) {
     if (r.judgeError || !r.verdict) t.errors++;
-    else t[r.verdict]++;
+    else {
+      t[r.verdict]++;
+      if (!r.positionInconsistent) t[`consistent${r.verdict[0].toUpperCase()}${r.verdict.slice(1)}`]++;
+    }
     if (r.positionInconsistent) t.positionInconsistent++;
   }
   return t;

@@ -1878,6 +1878,7 @@
    "variant": null,
    "armPrefix": null,
    "oracle": null,
+   "armAgentModels": null,
    "armConfig": null
   },
   "oc": {
@@ -2001,6 +2002,7 @@
    "variant": null,
    "armPrefix": null,
    "oracle": null,
+   "armAgentModels": null,
    "armConfig": null
   }
  }

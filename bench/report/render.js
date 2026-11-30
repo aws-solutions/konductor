@@ -79,7 +79,7 @@ function hiddenCell(c) {
 function pairCell(c) {
   if (!c.pairwise) return '-';
   const t = c.pairwise.total;
-  return `${t.win}/${t.tie}/${t.loss}${t.positionInconsistent ? ` (${t.positionInconsistent} pos-inconsistent)` : ''}${t.errors ? ` (${t.errors} err)` : ''}`;
+  return `${t.win}/${t.tie}/${t.loss}${t.positionInconsistent ? ` (${t.positionInconsistent} pos-inconsistent; consistent only ${t.consistentWin}/${t.consistentTie}/${t.consistentLoss})` : ''}${t.errors ? ` (${t.errors} err)` : ''}`;
 }
 
 // The hidden-tests column sits right after "pass" and appears only when some arm in the scope has scores.

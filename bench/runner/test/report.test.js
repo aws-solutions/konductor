@@ -9,6 +9,7 @@ const { tmp, makeBench, makeRun, addTask, writeJudgments } = require('./helpers.
 const { loadRun } = require('../../report/load.js');
 const { loadTasks } = require('../../runner/lib/tasks.js');
 const { buildReport } = require('../../report/aggregate.js');
+const { summarize } = require('../../ops/prompt-fixes/pairwise.js');
 const { medianCI, median } = require('../../report/stats.js');
 const { renderMarkdown } = require('../../report/render.js');
 
@@ -141,8 +142,23 @@ test('pairwise tallies are per judge and pooled, and absent for the baseline arm
   try {
     assert.equal(r.report.arms.vanilla.overall.pairwise, null);
     const p = r.report.arms.k.overall.pairwise;
-    assert.deepEqual(p.byJudge.j1, { win: 1, tie: 1, loss: 0, positionInconsistent: 1, errors: 1 });
+    assert.deepEqual(p.byJudge.j1, { win: 1, tie: 1, loss: 0, positionInconsistent: 1, errors: 1, consistentWin: 1, consistentTie: 0, consistentLoss: 0 });
     assert.deepEqual(p.total, p.byJudge.j1);
+  } finally { done(r.root); }
+});
+
+test('D-328: the pairwise column and pairwise.js summarize count the same position-consistent pairs; the pooled tie count stays', () => {
+  const rec = (rep, verdict, pi) => ({ judge: 'j1', arm: 'konductor-adaptive', rep, task: 't1', verdict, pi });
+  const r = build([{ arm: 'vanilla', rep: 1 }, { arm: 'konductor-adaptive', rep: 1 }], {
+    judgments: { judges: ['j1'], pairwise: [rec(1, 'win'), rec(2, 'tie', true), rec(3, 'loss'), rec(4, 'tie')] },
+  });
+  try {
+    const t = r.report.arms['konductor-adaptive'].overall.pairwise.total;
+    assert.deepEqual([t.win, t.tie, t.loss, t.positionInconsistent], [1, 2, 1, 1], 'the old counts: the inconsistent pair is a tie');
+    assert.deepEqual([t.consistentWin, t.consistentTie, t.consistentLoss], [1, 1, 1]);
+    const s = summarize(r.runDir).byJudge.j1;
+    assert.deepEqual([s.win, s.tie, s.loss, s.inconsistent], [t.consistentWin, t.consistentTie, t.consistentLoss, t.positionInconsistent]);
+    assert.match(renderMarkdown(r.report), /1\/2\/1 \(1 pos-inconsistent; consistent only 1\/1\/1\)/);
   } finally { done(r.root); }
 });
 

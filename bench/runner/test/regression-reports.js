@@ -5,7 +5,9 @@
 // The golden files were produced with the code from before the Claude Code harness was added, so a test that
 // renders the same runs with the current code and compares proves existing results still report the same.
 // One planned change since (D-238, 2026-11-23): the opencode verdict and orchestrator-pass text say USD at list price,
-// not credits. Regenerate with `JSON.stringify(produce(benchRoot), null, 1)` only for a change like that, and say so.
+// not credits. A second one (c8063822f, 2026-11-30): every built result carries `armAgentModels: null` (--arm-agent-model);
+// the golden had missed it, so this test failed on a clean checkout until it was regenerated (2026-12-01, the only new key).
+// Regenerate with `JSON.stringify(produce(benchRoot), null, 1)` only for a change like that, and say so.
 
 const fs = require('node:fs');
 const path = require('node:path');
