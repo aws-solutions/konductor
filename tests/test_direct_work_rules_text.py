@@ -179,8 +179,8 @@ def test_a_document_phase_without_the_gate_review_still_runs_its_checker_skill()
 
 def test_a_team_plan_gets_one_review_on_the_integrated_result():
     assert (
-        "Under a team plan the phase ends when you have integrated the parts, and the one reviewer reads the "
-        "combined result."
+        "Under a team plan the phase ends when you have integrated the parts, and the reviewer (two for a split "
+        "diff) reads the combined result."
     ) in _direct_work()
 
 

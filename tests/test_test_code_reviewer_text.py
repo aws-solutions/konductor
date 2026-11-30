@@ -41,3 +41,11 @@ def test_a_split_diff_gets_two_reviewers_and_names_both_in_the_gate_line():
         "once, on that phase's whole output (two for a diff with both app code and E2E or browser tests, as "
         "Verification Protocol item 1 says)."
     ) in direct
+
+
+def test_team_integration_and_shared_briefs_allow_the_split_diff():
+    direct = " ".join((ROOT / "context" / "k-direct-work.md").read_text(encoding="utf-8").split())
+    assert "and the reviewer (two for a split diff) reads the combined result" in direct
+    assert "and brief the reviewer (each of the two for a split diff) on the combined diff." in direct
+    prompt = json.loads((ROOT / "agents" / "konductor.agent-spec.json").read_text(encoding="utf-8"))["config"]["systemPrompt"]
+    assert "share the reviewer brief item 1 describes (one per reviewer for a split diff)." in prompt
