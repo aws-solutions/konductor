@@ -22,6 +22,12 @@ HASH=128d88c721cb31beb8d668225cf37278d9e8fa1f2e3e27d352dead22bf83b510
 mkdir -p "$T/bin"
 printf '#!/bin/sh\nexit 0\n' > "$T/kiro"; chmod +x "$T/kiro"; KSHA=$(sha256sum "$T/kiro" | cut -d' ' -f1)
 printf '#!/bin/sh\n[ -e %s/aws-expired ] && exit 255\nexit 0\n' "$T" > "$T/bin/aws"; chmod +x "$T/bin/aws"
+# The arm check stub: prints the hash; with gap-queue or gap-refs it also moves that job on, as if it left its wait during the build.
+cat > "$T/armcheck.sh" <<EOF
+[ -e $T/gap-queue ] && echo '[19:10] study chain ended; last line of its log: all done' >> $T/qlog
+[ -e $T/gap-refs ] && echo '[19:10] the owner queue is over: starting' >> $T/rlog
+cat $T/hash
+EOF
 
 # The fake origin: commit A (the old trees), commit B (pass 6, with the stub scripts the restart runs).
 stub() { # stub NAME: a step script that answers --plan with the lines the restart reads, and logs a start
@@ -70,7 +76,7 @@ fake_job() {
 }
 fresh() {
   for p in "${pids[@]}"; do kill "$p" 2>/dev/null; pkill -P "$p" 2>/dev/null; done; pids=()
-  rm -f "$T/calls" "$T/restart.log" "$T/qlog" "$T/rlog" "$T"/plan-bad-* "$T/aws-expired" "$T/queue-silent"; : > "$T/calls"
+  rm -f "$T/calls" "$T/restart.log" "$T/qlog" "$T/rlog" "$T"/plan-bad-* "$T/aws-expired" "$T/queue-silent" "$T/gap-queue" "$T/gap-refs"; rm -rf "$T/Q"; mkdir -p "$T/Q"; : > "$T/calls"
   echo "$HASH" > "$T/hash"
   mk_origin
   fake_job run-owner-queue.sh "$T/qlog" '[2026-11-30T18:50] waiting for the study chain (x held); checking every 300 s'
@@ -80,7 +86,7 @@ fresh() {
 run() {
   PATH=$T/bin:$PATH RESTART_LOCK=$T/restart.lock RESTART_LOG=$T/restart.log V5P4=$T/v5p4 REFS=$T/refs SELF=$T/self PASS6_COMMIT=$B \
     QUEUE_PAT="$T/jobs/run-owner-queue.sh --foreground" REFS_PAT="$T/jobs/run-refs-split.sh --foreground" QLOG=$T/qlog RLOG=$T/rlog \
-    ARMCHECK="cat $T/hash" KBIN=$T/kiro KBIN_SHA=$KSHA STOP_WAIT=5 QSTART_WAIT=3 bash "$SUT" "$@" > "$T/out" 2>&1
+    ARMCHECK="bash $T/armcheck.sh" QDIR=$T/Q KBIN=$T/kiro KBIN_SHA=$KSHA STOP_WAIT=5 QSTART_WAIT=3 bash "$SUT" "$@" > "$T/out" 2>&1
 }
 alive() { local n=0 p; for p in "${pids[@]}"; do kill -0 "$p" 2>/dev/null && n=$((n + 1)); done; echo "$n"; }
 head_of() { git -C "$T/$1" rev-parse HEAD; }
@@ -140,5 +146,31 @@ fresh; run || fail "restart exit"
 [ "$(grep -n 'owner queue logged' "$T/restart.log" | cut -d: -f1)" -lt "$(grep -n 'started study R' "$T/restart.log" | cut -d: -f1)" ] || fail "R started before the queue logged its start"
 fresh; touch "$T/queue-silent"; run && fail "the restart went on without the queue's start line"
 grep -q 'STOP: the new owner queue did not log .queue: start. within 3 s' "$T/restart.log" && ! grep -q 'run-refs-split start' "$T/calls" || fail "silent queue: $(cat "$T/restart.log")"
+ok
+# 11. the chain ends in the gap (the queue leaves its wait during the arm build): R was stopped, the queue is not; it says so and moves nothing
+fresh; touch "$T/gap-queue"; run && fail "went on after the queue left its wait"
+grep -q 'STOP: study R is stopped, but the owner queue is no longer waiting' "$T/restart.log" && [ "$(alive)" = 1 ] && kill -0 "${pids[0]}" && [ "$(head_of v5p4)" = "$A" ] && ! grep -q ' start' "$T/calls" || fail "gap queue: $(cat "$T/restart.log")"
+grep -q 'restart study R by hand after the queue' "$T/restart.log" || fail "gap queue: no hint for R"
+ok
+# 12. R leaves its wait during the arm build: nothing is stopped
+fresh; touch "$T/gap-refs"; run && fail "went on after R left its wait"
+grep -q 'REFUSED: study R is not waiting' "$T/out" && [ "$(alive)" = 2 ] || fail "gap refs: $(cat "$T/out")"
+ok
+# 13. a leftover summary.txt without v5q.done is moved aside after the old queue stops, so a new R does not read it and stop
+fresh; echo 'queue: stopped' > "$T/Q/summary.txt"; run || fail "restart with a leftover summary"
+[ ! -e "$T/Q/summary.txt" ] && ls "$T/Q"/summary.txt.before-restart-* > /dev/null 2>&1 && grep -q 'moved the old queue summary' "$T/restart.log" || fail "summary not moved: $(ls "$T/Q")"
+ok
+# 14. the old queue already finished a step on the old arm (a v5q-arm done mark): refuse before anything stops
+fresh; touch "$T/Q/l1probe.done"; run && fail "ran with an old-arm step done"
+grep -q 'REFUSED: the old queue already finished l1probe' "$T/out" && [ "$(alive)" = 2 ] || fail "done mark: $(cat "$T/out")"
+ok
+# 15. --plan names the exact commands it starts, and with study T built, T's own --plan line and its gate
+WITH_T=1 fresh; run --plan || fail "--plan with T"
+grep -q "would start: bash $T/v5p4/bench/ops/workspace/run-owner-queue.sh" "$T/out" && grep -q "then, after its log shows 'queue: start': bash $T/refs/bench/ops/workspace/run-refs-split.sh" "$T/out" || fail "--plan start lines: $(cat "$T/out")"
+grep -q "then, after R: bash $T/refs/bench/ops/workspace/run-study-t.sh" "$T/out" && grep -q 'study T --plan: study T plan' "$T/out" && grep -q 'gate: T runs only if R' "$T/out" || fail "--plan T lines: $(cat "$T/out")"
+ok
+# 16. study T's --plan is not ok: the queue and R start, T does not, and the log says so
+WITH_T=1 fresh; touch "$T/plan-bad-run-study-t"; run || fail "restart with a bad T plan exit"
+grep -q 'run-refs-split start' "$T/calls" && ! grep -q 'run-study-t start' "$T/calls" && grep -q 'study T: NOT started' "$T/restart.log" || fail "bad T: $(cat "$T/restart.log")"
 ok
 echo "ALL PASS ($pass cases)"
