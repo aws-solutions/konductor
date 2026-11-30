@@ -43,9 +43,11 @@ reference.
   `Plan:` line. Small work stays solo; two or more
   sizable independent parts, or three or more phases end to end, make a team.
 - konductor stops to ask only when a person can answer: at an SOP name (unless the request says go
-  ahead or gives the parameters), for a missing tool (it takes the closest alternative and says so in a `Plan changed:`
-  line), and for an ambiguous task where a wrong guess would be costly. SOP steps run with
-  `reply_channel_available=false` only when nobody can answer.
+  ahead or gives the parameters), for a missing tool (it takes the closest alternative and says so
+  in a `Plan changed:` line), and for an ambiguous task where a wrong guess would be costly. Nobody
+  can answer only in a non-interactive session or when the request says no one will reply. Then
+  SOP steps run with `reply_channel_available=false`, and an ambiguous task gets its independent
+  parts done, the costly or irreversible part left undone, and the question at the end.
 
 ## [2.0.0] - 2026-11-25
 
