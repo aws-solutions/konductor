@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CARVE_OUT = "auth, secrets, data or infrastructure"
 PLAN_BULLET = (
     "- Does my first message open with the mode, `Plan:` and `Skills:` lines (the `Skills:` line skipped only as "
-    "Communication Style allows)? If not, write them now, before the next tool call."
+    "Communication Style allows)? If not, write them now, before any write, spawn or second read."
 )
 
 
