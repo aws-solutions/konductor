@@ -37,6 +37,7 @@ T=$T
 EOF
   cat >> "$1" <<'EOF'
 n=$(basename "$0" .sh)
+echo "$n ${1:-start} $0" >> "$T/where"
 if [ "${1:-}" = --plan ]; then
   echo "$n $1" >> "$T/calls"
   [ -e "$T/plan-bad-$n" ] && { echo "check: kiro-cli pin: NO"; exit 0; }
@@ -54,7 +55,7 @@ EOF
   chmod +x "$1"
 }
 mk_origin() {
-  rm -rf "$T/origin" "$T/v5p4" "$T/refs" "$T/self"
+  rm -rf "$T/origin" "$T/v5p4" "$T/refs" "$T/self" "$T/tail"
   G init -q -b feat/bench-pilot-nk "$T/origin"
   mkdir -p "$T/origin/bench/ops/workspace"; echo a > "$T/origin/f"; G -C "$T/origin" add -A; G -C "$T/origin" commit -qm A
   A=$(git -C "$T/origin" rev-parse HEAD)
@@ -63,8 +64,8 @@ mk_origin() {
   git clone -q "$T/origin" "$T/refs"; git -C "$T/refs" checkout -q --detach "$A"
   echo b > "$T/origin/f"; G -C "$T/origin" add -A; G -C "$T/origin" commit -qm B
   B=$(git -C "$T/origin" rev-parse HEAD)
-  for d in v5p4 self; do git clone -q "$T/origin" "$T/$d"; done
-  git -C "$T/v5p4" checkout -q --detach "$A"; git -C "$T/self" checkout -q --detach "$B"
+  for d in v5p4 self tail; do git clone -q "$T/origin" "$T/$d"; done
+  git -C "$T/v5p4" checkout -q --detach "$A"; git -C "$T/self" checkout -q --detach "$B"; git -C "$T/tail" checkout -q --detach "$A"
 }
 # fake_job NAME LOG LINE: a waiting job (a bash process named like the real one, with only a sleep child) whose log ends with LINE.
 fake_job() {
@@ -76,7 +77,7 @@ fake_job() {
 }
 fresh() {
   for p in "${pids[@]}"; do kill "$p" 2>/dev/null; pkill -P "$p" 2>/dev/null; done; pids=()
-  rm -f "$T/calls" "$T/restart.log" "$T/qlog" "$T/rlog" "$T"/plan-bad-* "$T/aws-expired" "$T/queue-silent" "$T/gap-queue" "$T/gap-refs"; rm -rf "$T/Q"; mkdir -p "$T/Q"; : > "$T/calls"
+  rm -f "$T/calls" "$T/restart.log" "$T/qlog" "$T/rlog" "$T"/plan-bad-* "$T/aws-expired" "$T/queue-silent" "$T/gap-queue" "$T/gap-refs" "$T/where"; rm -rf "$T/Q" "$T/tail-runs"; mkdir -p "$T/Q"; : > "$T/calls"
   echo "$HASH" > "$T/hash"
   mk_origin
   fake_job run-owner-queue.sh "$T/qlog" '[2026-11-30T18:50] waiting for the study chain (x held); checking every 300 s'
@@ -86,7 +87,7 @@ fresh() {
 run() {
   PATH=$T/bin:$PATH RESTART_LOCK=$T/restart.lock RESTART_LOG=$T/restart.log V5P4=$T/v5p4 REFS=$T/refs SELF=$T/self PASS_COMMIT=$B \
     QUEUE_PAT="$T/jobs/run-owner-queue.sh --foreground" REFS_PAT="$T/jobs/run-refs-split.sh --foreground" QLOG=$T/qlog RLOG=$T/rlog \
-    ARMCHECK="bash $T/armcheck.sh" QDIR=$T/Q KBIN=$T/kiro KBIN_SHA=$KSHA STOP_WAIT=5 QSTART_WAIT=3 EARLY_LOCK=$T/early.lock bash "$SUT" "$@" > "$T/out" 2>&1
+    ARMCHECK="bash $T/armcheck.sh" QDIR=$T/Q KBIN=$T/kiro KBIN_SHA=$KSHA STOP_WAIT=5 QSTART_WAIT=3 EARLY_LOCK=$T/early.lock TAIL=$T/tail TAIL_RUNS=$T/tail-runs bash "$SUT" "$@" > "$T/out" 2>&1
 }
 alive() { local n=0 p; for p in "${pids[@]}"; do kill -0 "$p" 2>/dev/null && n=$((n + 1)); done; echo "$n"; }
 head_of() { git -C "$T/$1" rev-parse HEAD; }
@@ -167,7 +168,7 @@ ok
 # 15. --plan names the exact commands it starts, and with study T built, T's own --plan line and its gate
 WITH_T=1 fresh; run --plan || fail "--plan with T"
 grep -q "would start: bash $T/v5p4/bench/ops/workspace/run-owner-queue.sh" "$T/out" && grep -q "then, after its log shows 'queue: start': bash $T/refs/bench/ops/workspace/run-refs-split.sh" "$T/out" || fail "--plan start lines: $(cat "$T/out")"
-grep -q "then, after R: bash $T/refs/bench/ops/workspace/run-study-t.sh" "$T/out" && grep -q 'study T --plan: study T plan' "$T/out" && grep -q 'gate: T runs only if R' "$T/out" || fail "--plan T lines: $(cat "$T/out")"
+grep -q "then, after R: bash $T/tail/bench/ops/workspace/run-study-t.sh" "$T/out" && grep -q 'study T --plan: study T plan' "$T/out" && grep -q 'gate: T runs only if R' "$T/out" || fail "--plan T lines: $(cat "$T/out")"
 ok
 # 16. study T's --plan is not ok: the queue and R start, T does not, and the log says so
 WITH_T=1 fresh; touch "$T/plan-bad-run-study-t"; run || fail "restart with a bad T plan exit"
@@ -178,5 +179,19 @@ fresh; exec 5> "$T/early.lock"; flock -n 5 || fail "test could not take the earl
 run && fail "restarted while the early judge steps run"
 grep -q 'REFUSED: the early judge steps run' "$T/out" && [ "$(alive)" = 2 ] && [ "$(head_of v5p4)" = "$A" ] || fail "early lock: $(cat "$T/out")"
 exec 5>&-
+ok
+# 18. study T runs from its own checkout worktrees/refs-tail: the restart fast-forwards it too, and T's --plan and its start both come from it
+WITH_T=1 fresh; run || fail "restart with T exit"
+[ "$(head_of tail)" = "$B" ] || fail "refs-tail not moved"
+[ "$(grep '^run-study-t' "$T/where" | awk '{ print $3 }' | sort -u)" = "$T/tail/bench/ops/workspace/run-study-t.sh" ] && [ "$(grep -c '^run-study-t' "$T/where")" = 2 ] || fail "T not from one checkout: $(cat "$T/where")"
+ok
+# 19. a dirty refs-tail, or a T that already has a run folder, refuses before anything is stopped or moved
+WITH_T=1 fresh; echo x > "$T/tail/dirty"; run && fail "ran with a dirty refs-tail"
+grep -q "REFUSED: $T/tail has local changes" "$T/out" && [ "$(alive)" = 2 ] && [ "$(head_of v5p4)" = "$A" ] || fail "dirty tail: $(cat "$T/out")"
+WITH_T=1 fresh; mkdir -p "$T/tail-runs/x"; run && fail "ran with a T run folder"
+grep -q 'REFUSED: study T already has runs' "$T/out" && [ "$(alive)" = 2 ] || fail "T runs: $(cat "$T/out")"
+ok
+# 20. the gap message names the arm the old queue runs on: the pass 6 arm
+grep -q 'on the pass 6 arm 128d88c721cb' "$SUT" && ! grep -q 'e0f63c70b90d' "$SUT" || fail "gap message arm"
 ok
 echo "ALL PASS ($pass cases)"
