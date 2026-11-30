@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// bench/ops/prompt-fixes/refstail.js, the free helper of study T (run-refs-tail.sh): the 40 cells and their forecast, the gate that reads the
+// bench/ops/prompt-fixes/refstail.js, the free helper of study T (run-study-t.sh): the 40 cells and their forecast, the gate that reads the
 // report of study R, the arm specs (study R's trees and the frozen arm), the refused-read check and the pass-bar reading of the runs.
 // A synthetic report and synthetic streams stand in. No model call.
 

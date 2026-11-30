@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# run-refs-tail.sh: study T, do the split skills still give the model every fact, the ones in the core and the ones only in a reference file
+# run-study-t.sh: study T, do the split skills still give the model every fact, the ones in the core and the ones only in a reference file
 # (bench/docs/studies/references-tail.md). Owner terminal only; the owner approved cap 300 credits, to run after the owner queue and after study R
 # (run-refs-split.sh), and only if study R shows that models read references.
 #
-#   bash run-refs-tail.sh --plan           free, writes nothing: the 40 runs and their cost, the cap and the hard run limit, what it waits for, the gate and every check
-#   bash run-refs-tail.sh                  PAID: detaches (setsid nohup) and logs to $LOG; waits, then runs. --foreground: this terminal
+#   bash run-study-t.sh --plan           free, writes nothing: the 40 runs and their cost, the cap and the hard run limit, what it waits for, the gate and every check
+#   bash run-study-t.sh                  PAID: detaches (setsid nohup) and logs to $LOG; waits, then runs. --foreground: this terminal
 #
 # The 40 runs: 10 tail-fact tasks (for each of the five split skills one fact that lives in the core SKILL.md and one that lives only in a
 # references file; e2e-test-strategy and test-coverage-analysis included), 3 runs of each on the split arm and 1 on the baseline (the frozen arm
@@ -217,7 +217,7 @@ refs_run() {
 run_study() {
   local why choice rarm task arm rep
   mkdir -p "$RT"
-  exec 7> "$RT/wait.lock"; flock -n 7 || stop "another run-refs-tail.sh is waiting or running ($RT/wait.lock)"
+  exec 7> "$RT/wait.lock"; flock -n 7 || stop "another run-study-t.sh is waiting or running ($RT/wait.lock)"
   [ ! -e "$REFUSED" ] || stop "$REFUSED exists: a refused read stopped the studies; fix the install, then remove it by hand"
   kiro_pinned "$KBIN" "$KBIN_PIN"
   why=$(runner_why); [ -z "$why" ] || stop "$why"
@@ -281,7 +281,7 @@ case "$MODE" in
   fg) mkdir -p "$RT"; run_study ;;
   paid)
     mkdir -p "$RT"
-    if (exec 7> "$RT/wait.lock" && flock -n 7); then :; else echo "another run-refs-tail.sh is waiting or running ($RT/wait.lock); nothing started"; exit 1; fi
+    if (exec 7> "$RT/wait.lock" && flock -n 7); then :; else echo "another run-study-t.sh is waiting or running ($RT/wait.lock); nothing started"; exit 1; fi
     RT_CHILD=1 setsid nohup bash "$0" --foreground >> "$LOG" 2>&1 < /dev/null &
     echo "study T started (pid $!): it waits for the owner queue and study R, checks the gate, then runs. Watch: tail -f $LOG" ;;
 esac

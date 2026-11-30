@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Stub test of run-refs-tail.sh (study T): a fake bench.js, a fake kiro-cli and stand-ins for the owner queue, the frozen v5q arm and study R's folder
+# Stub test of run-study-t.sh (study T): a fake bench.js, a fake kiro-cli and stand-ins for the owner queue, the frozen v5q arm and study R's folder
 # (its report, its arm trees and its lock) replace the real ones, so no model call or spend happens. Cases: --plan writes nothing; the gate refuses and says
 # why when study R is not WORKS or no route read; the paid path waits holding no lock for the queue and for study R, then runs the 40 cells in order with
 # the hard limit, the arm specs of the chosen route, the prefix, and the queue, study R and study locks held; the gate choice is frozen; resume calls
 # nothing; the cap, the kiro-cli sha, a frozen arm with another hash, a changed arm tree, a held study lock and a refused read stop it; no case touches a
 # real lock or the real shared REFUSED file.
-#   bash test-run-refs-tail.sh
+#   bash test-run-study-t.sh
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
-SUT=$HERE/run-refs-tail.sh
+SUT=$HERE/run-study-t.sh
 BENCH_REAL=$(cd "$HERE/../.." && pwd -P)
 T=$(mktemp -d "${KIROCREW_SCRATCH:-${TMPDIR:-/tmp}}/test-refs-tail.XXXX")
 trap 'rm -rf "$T"' EXIT

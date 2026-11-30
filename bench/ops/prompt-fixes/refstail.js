@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// Free helper of study T (bench/ops/workspace/run-refs-tail.sh, bench/docs/studies/references-tail.md). No model call; reads files only.
+// Free helper of study T (bench/ops/workspace/run-study-t.sh, bench/docs/studies/references-tail.md). No model call; reads files only.
 //   node refstail.js cells                 one "task arm rep" line per run, in run order
 //   node refstail.js forecast              runs, mid and high credits, the worst case at the hard run limit, and the cap
 //   node refstail.js limits | entry | base-hash | skill-of TASK
