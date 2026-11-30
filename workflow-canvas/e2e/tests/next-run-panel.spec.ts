@@ -123,9 +123,10 @@ test('follows the pick in the drawing with the panel of that stage', async ({
   await canvas.stageCard('review').click();
 
   await expect(canvas.stageDetail('review')).toContainText('State: Passed');
-  await expect(tabPanel(canvas, 'Agent')).toContainText('k-quality-assurance');
-  await tab(canvas, 'YAML').click();
+  // The tab that was chosen stays chosen, on the stage now picked.
   await expect(tabPanel(canvas, 'YAML')).toContainText('- name: review');
+  await tab(canvas, 'Agent').click();
+  await expect(tabPanel(canvas, 'Agent')).toContainText('k-quality-assurance');
 });
 
 test('the run panel has no axe violations in either mode', async ({
