@@ -26,11 +26,11 @@ def _prompt():
 def test_sop_check_stops_only_when_a_person_can_answer():
     text = _direct_work()
     assert "Stop only when a person can answer." in text
+    # "gives the parameters" stays (bench: konductor stopped when it should not, never the other way).
     assert (
-        "If the request already says to go ahead, or nobody can answer, do not stop at the name: "
+        "If the request already says to go ahead, gives the parameters, or nobody can answer, do not stop at the name: "
         "do the task now, use the SOP's steps as your checklist, and say in one line why you did not stop."
     ) in text
-    assert "gives the parameters, or nobody can answer" not in text
 
 
 def test_parameters_go_on_the_command_only_when_konductor_stops():
