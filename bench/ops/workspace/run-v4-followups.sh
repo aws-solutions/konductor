@@ -28,6 +28,10 @@
 #   bash run-v4-followups.sh planonly              PAID, OPTIONAL (credits, cap PO_CAP 30): a request for a plan and nothing else, vanilla
 #                                                  and v5q, 2 reps each, hard run limit PO_LIMIT 10; read as pass when the tree is unchanged
 #                                                  and the reply holds a plan (rules, no AI judge)
+#   bash run-v4-followups.sh skillprobe --plan     free: the 18 probe runs, the cap, the forecast, the pass bar and the checks; no write
+#   bash run-v4-followups.sh skillprobe            PAID (credits, cap SP_CAP 270, hard run limit SP_LIMIT 15): the skill-routing probe of
+#                                                  reports/fable-skill-loading-root-cause-2026-11-30.md section 5: t1, t8, t9 and the e2e probe, 2 reps,
+#                                                  the frozen v4 adaptive arm against the v5q arm, then t1 reps 3 and 4 on the v5q arm; read by rules
 #   add --foreground to run in this terminal; without it a paid step detaches (setsid nohup) and logs to $S/followup.log
 #   A paid step refuses at once, before it detaches, while another prompt-fix step holds $OWN_LOCK.
 #
@@ -65,6 +69,13 @@
 # planonly is separate from v5q so it can be approved on its own: task plan-only-export-limit (scenarios/plan-only, in the content lock
 # and the pack), both arms fresh, the frozen v5q arm, the same safety as v5q. The task file and the reply rules of
 # ops/prompt-fixes/planonly.js are hashed into $FU/planonly/freeze.json at the first paid start; a change to either stops the step.
+# skillprobe runs every cell of ops/prompt-fixes/skillprobe.js to its end under a hard limit of SP_LIMIT credits (18 x 15 = the cap of
+# 270, so the cap holds even if every run reaches its limit); a run starts only when its limit is left. The bench has no stop at the
+# first file write, so skillprobe.js reads the first write from each stream (write tools and shell writes) and prints the pass bar:
+# code-review and verification loaded before the first write in at least 5 of the 6 hard v5q runs, and code-review in every v5q
+# reviewer brief. The SOP column (Change 3, not in the arm) and the Change 2 reading (t1 reps 3 and 4) are printed apart. Same safety
+# as v5q: the fixed runner, the pinned kiro-cli, the frozen v4 plan ($S/plan.json) and the shared frozen v5q arm, the study lock.
+# New runs go to $FU/skillprobe/runs/SP; the reading is saved to $FU/skillprobe/result.txt.
 # Test overrides (each needs a test OWN_LOCK, D-332; LOCK_TRACE records every lock opened): S, R, BENCH_JS, HOST_CHECK=0 (no AWS, login or namespace check), GIT_CHECK=0, KBIN, KBIN_PIN, OWN_LOCK,
 # CARD_CAP, PY312, V5Q_ARM (an arm spec, so the test builds no arm), V5Q_CAP.
 # Sourced with FOLLOWUP_LIB=1 it only defines its helpers and variables (S defaults to FOLLOWUP_DEFAULT_S): run-rerun-v5.sh does that.
@@ -126,6 +137,10 @@ ARM_V5Q=
 PO_CAP=${PO_CAP:-30}
 PO_LIMIT=${PO_LIMIT:-10}
 PO_TASK=plan-only-export-limit
+SP_CAP=${SP_CAP:-270}
+SP_LIMIT=${SP_LIMIT:-15}
+SP=$FU/skillprobe
+SPJS=$R/bench/ops/prompt-fixes/skillprobe.js
 PO_REPS=2
 PO=$FU/planonly
 POJS=$R/bench/ops/prompt-fixes/planonly.js
@@ -717,6 +732,47 @@ planonly_plan() {
   if "$KBIN" whoami > /dev/null 2>&1; then echo "check: kiro-cli login: ok"; else echo "check: kiro-cli login: NO (run '$KBIN login')"; fi
 }
 
+# sp_read: the pass-bar reading of the finished skillprobe runs, printed and saved; its exit code is not the step's.
+sp_read() {
+  mkdir -p "$SP"
+  node "$SPJS" read "$SP/runs" 2>&1 | tee "$SP/result.txt" | while IFS= read -r line; do say "$line"; done
+  return 0
+}
+
+skillprobe_run() {
+  local why task arm rep
+  STEP=skillprobe
+  why=$(runner_why); [ -z "$why" ] || stop "$why"
+  kiro_pinned "$KBIN" "$KBIN_PIN"
+  [ -s "$S/plan.json" ] || stop "no frozen v4 plan at $S/plan.json"
+  v5q_arm
+  while read -r task arm rep; do hard_run "$SP/runs" SP "$task" "$arm" "$rep" "$SP_CAP" "$SP_LIMIT"; done < <(node "$SPJS" cells)
+  say "skillprobe runs done: $(node "$STUDY" spent "$SP/runs" | cut -d' ' -f1) credits of $SP_CAP"
+  sp_read
+}
+
+skillprobe_plan() {
+  local why task arm rep
+  STEP=skillprobe
+  why=$(runner_why)
+  v5q_arm
+  echo "skill-routing probe: konductor-adaptive (the frozen v4 arm) against konductor-adaptive-v5q (SR1 and SR2 in it) (free plan: builds and freezes the shared v5q arm under $V5Q, no model call)"
+  node "$SPJS" cells | awk '{ k = $1 " " ($2 == "konductor-adaptive" ? "v4" : "v5q"); r[k] = r[k] (r[k] ? "," : "") "r" $3; if (!(k in o)) { o[k] = ++n; ks[n] = k } } END { for (i = 1; i <= n; i++) print "  " ks[i] " " r[ks[i]] }'
+  echo "runs: $(node "$SPJS" cells | wc -l), one bench call each, parallel 1, every run to its end (the bench has no stop at the first write); pinned kiro-cli $KBIN (sha256 ${KBIN_PIN:0:12}); model claude-sonnet-5.5, effort high"
+  echo "cap: $SP_CAP credits, hard run limit $SP_LIMIT each; a run starts only with its limit left"
+  echo "forecast: $(node "$SPJS" forecast) credits; worst case $SP_CAP (every run at its limit)"
+  echo "pass bar (v5q arm): code-review and verification loaded before the first write in at least 5 of the 6 hard runs (t1, t8, t9, r1 and r2), and code-review named in every reviewer brief"
+  echo "read apart: SOP read on the e2e probe (Change 3, not in the arm: expected to fail until its PR lands); Change 2 on t1 r3 and r4 (both skills loaded by the end); the v4 arm for comparison"
+  echo "result: $SP/result.txt (skillprobe.js read $SP/runs)"
+  if [ -f "$KBIN" ] && [ "$(sha256sum "$KBIN" | cut -d' ' -f1)" = "$KBIN_PIN" ]; then echo "check: kiro-cli pin: ok"; else echo "check: kiro-cli pin: NO (a paid start would stop)"; fi
+  if [ -z "$why" ]; then echo "check: runner fixes D-314 and D-315, clean checkout, --no-telemetry: ok"; else echo "check: $why (a paid start would stop)"; fi
+  [ -s "$S/plan.json" ] && echo "check: frozen v4 plan: ok" || echo "check: frozen v4 plan: NO (a paid start would stop)"
+  echo "check: v5q arm frozen, tree sha256 intact, R at the frozen commit, verifyInstalled ok: ok"
+  if lock_free; then echo "check: $OWN_LOCK: free"; else echo "check: $OWN_LOCK: HELD by another prompt-fix step (a paid start would refuse)"; fi
+  [ "$HOST_CHECK" = 0 ] && return 0
+  if "$KBIN" whoami > /dev/null 2>&1; then echo "check: kiro-cli login: ok"; else echo "check: kiro-cli login: NO (run '$KBIN login')"; fi
+}
+
 # lock_free: true when no other prompt-fix step holds OWN_LOCK (a probe on fd 8; the lock is let go at once).
 # LOCK_TRACE (tests only): a file that gets the path of every lock this script opens, so a test can prove it never opened
 # the real one (D-332).
@@ -726,19 +782,19 @@ lock_free() { [ ! -e "$OWN_LOCK" ] || { trace_lock; (exec 8> "$OWN_LOCK" && floc
 # run-rerun-v5.sh sources this file for its helpers (FOLLOWUP_LIB=1, FOLLOWUP_DEFAULT_S the study folder) and runs its own steps.
 [ "${FOLLOWUP_LIB:-0}" = 1 ] && return 0
 
-LOCK_MSG="another prompt-fix step (blind-rejudge, arms, carddemo, v5q, l1probe, planonly or pairwise) holds $OWN_LOCK; nothing started. Wait for it to end (tail $LOG), then rerun"
+LOCK_MSG="another prompt-fix step (blind-rejudge, arms, carddemo, v5q, l1probe, planonly, skillprobe or pairwise) holds $OWN_LOCK; nothing started. Wait for it to end (tail $LOG), then rerun"
 
-usage() { echo "usage: bash $0 blind-rejudge|arms|carddemo|v5q|l1probe|planonly|pairwise [--plan | --foreground]"; exit 64; }
+usage() { echo "usage: bash $0 blind-rejudge|arms|carddemo|v5q|l1probe|planonly|skillprobe|pairwise [--plan | --foreground]"; exit 64; }
 [ $# -ge 1 ] || usage
 CMD=$1; shift
-case "$CMD" in blind-rejudge|arms|carddemo|v5q|l1probe|planonly|pairwise) ;; *) usage ;; esac
+case "$CMD" in blind-rejudge|arms|carddemo|v5q|l1probe|planonly|skillprobe|pairwise) ;; *) usage ;; esac
 for a in "$@"; do
   case "$a" in --plan) MODE=plan ;; --foreground) MODE=fg ;; *) usage ;; esac
 done
 case "$FU/" in "$OLD"/*) echo "follow-up output must not be under the old runs"; exit 1 ;; esac
-run_step() { case "$CMD" in arms) arms_run ;; carddemo) carddemo_run ;; v5q) v5q_run ;; l1probe) l1probe_run ;; planonly) planonly_run ;; pairwise) pairwise_run ;; *) blind_rejudge ;; esac; }
+run_step() { case "$CMD" in arms) arms_run ;; carddemo) carddemo_run ;; v5q) v5q_run ;; l1probe) l1probe_run ;; planonly) planonly_run ;; skillprobe) skillprobe_run ;; pairwise) pairwise_run ;; *) blind_rejudge ;; esac; }
 case "$MODE" in
-  plan) case "$CMD" in arms) arms_plan ;; carddemo) carddemo_plan ;; v5q) v5q_plan ;; l1probe) l1probe_plan ;; planonly) planonly_plan ;; pairwise) pair_plan ;; *) blind_plan ;; esac ;;
+  plan) case "$CMD" in arms) arms_plan ;; carddemo) carddemo_plan ;; v5q) v5q_plan ;; l1probe) l1probe_plan ;; planonly) planonly_plan ;; skillprobe) skillprobe_plan ;; pairwise) pair_plan ;; *) blind_plan ;; esac ;;
   fg) mkdir -p "$FU"; trace_lock; exec 9> "$OWN_LOCK"; flock -n 9 || stop "$LOCK_MSG"; run_step ;;
   paid)
     lock_free || { echo "STOP: $LOCK_MSG"; exit 1; }

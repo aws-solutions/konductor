@@ -7,7 +7,8 @@
 # study C's flags and a hard limit of min(270, left), stops at its cap, on a wrong sha, on a failed check and while another
 # step holds the lock; a test override without its own OWN_LOCK refuses, and no case touches the real lock (D-332); pairwise pairs only cells where both arms finished, judges each pair once with --mode pairwise
 # --baseline vanilla --judge-view bundle, resumes, stops at its cap and on cues, and writes nothing in --plan; the old runs
-# are byte for byte the same.
+# are byte for byte the same; skillprobe --plan writes nothing, its 18 runs go v4 then v5q with a hard limit of 15, it resumes, stops at
+# its cap, on a wrong sha and on a held lock, and saves its reading.
 #   bash test-run-v4-followups.sh
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -88,7 +89,7 @@ fresh() {
 snap() { (cd "$T/S" && find runs -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum); }
 run() {
   S=$T/S R=$T/R BENCH_JS=$T/bench.js HOST_CHECK=0 GIT_CHECK=0 KBIN=$T/kiro KBIN_PIN=${KBIN_PIN_T:-$KSHA} OWN_LOCK=$T/lock LOCK_TRACE=$LOCKS CACHE=$T/cache CALLS=$CALLS \
-    PY312=$T/py V5Q_ARM=${V5Q_ARM_T:-} V5Q_CAP=${V5Q_CAP_T:-1200} BLIND_CAP=${BLIND_CAP_T:-6} PAIR_CAP=${PAIR_CAP_T:-5} ARMS_CAP=${ARMS_CAP_T:-550} FAKE_CUES=${FAKE_CUES:-} FAKE_USD=${FAKE_USD:-0.5} FAKE_CREDITS=${FAKE_CREDITS:-10} FAKE_L1_MODEL=${FAKE_L1_MODEL:-} FAKE_PO_BAD=${FAKE_PO_BAD:-} PO_CAP=${PO_CAP_T:-30} bash "$SUT" "$@" > "$T/out" 2>&1
+    PY312=$T/py V5Q_ARM=${V5Q_ARM_T:-} V5Q_CAP=${V5Q_CAP_T:-1200} BLIND_CAP=${BLIND_CAP_T:-6} PAIR_CAP=${PAIR_CAP_T:-5} ARMS_CAP=${ARMS_CAP_T:-550} FAKE_CUES=${FAKE_CUES:-} FAKE_USD=${FAKE_USD:-0.5} FAKE_CREDITS=${FAKE_CREDITS:-10} FAKE_L1_MODEL=${FAKE_L1_MODEL:-} FAKE_PO_BAD=${FAKE_PO_BAD:-} PO_CAP=${PO_CAP_T:-30} SP_CAP=${SP_CAP_T:-270} bash "$SUT" "$@" > "$T/out" 2>&1
 }
 R_REAL=$(cd "$HERE/../../.." && pwd -P)
 mkdir -p "$T/R"; ln -s "$R_REAL/bench" "$T/R/bench"
@@ -205,7 +206,7 @@ ok
 card_fresh; exec 7> "$T/lock"; flock -n 7 || fail "test could not take the lock"
 run carddemo --plan; grep -q 'HELD by another prompt-fix step' "$T/out" || fail "plan did not see the held lock"
 run carddemo && fail "paid start ran with the lock held"
-grep -q 'another prompt-fix step (blind-rejudge, arms, carddemo, v5q, l1probe, planonly or pairwise) holds' "$T/out" && ! grep -q 'started (pid' "$T/out" || fail "paid start did not refuse cleanly"
+grep -q 'another prompt-fix step (blind-rejudge, arms, carddemo, v5q, l1probe, planonly, skillprobe or pairwise) holds' "$T/out" && ! grep -q 'started (pid' "$T/out" || fail "paid start did not refuse cleanly"
 run carddemo --foreground && fail "foreground ran with the lock held"
 grep -q 'STOP: another prompt-fix step' "$T/out" && [ "$(cruns)" = 0 ] && [ ! -e "$T/S/followup/carddemo" ] || fail "foreground did not refuse cleanly"
 exec 7>&-
@@ -362,6 +363,35 @@ exec 7> "$T/lock"; flock -n 7 || fail "test could not take the lock"
 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q run planonly && fail "planonly start ran with the lock held"
 grep -q 'STOP: another prompt-fix step' "$T/out" && [ "$(cruns)" = 0 ] || fail "planonly start did not refuse cleanly"
 exec 7>&-
+# SP1. skillprobe --plan: 18 runs, cap 270, hard limit 15, the forecast and the pass bar; writes nothing and starts no run
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; before=$(snap)
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q run skillprobe --plan || fail "skillprobe --plan exit"
+grep -q 'runs: 18' "$T/out" && grep -q 'cap: 270 credits' "$T/out" && grep -q 'hard run limit 15' "$T/out" && grep -q 'forecast: v4 ' "$T/out" && grep -q 'worst case 270' "$T/out" || fail "skillprobe --plan lacks runs, cap or forecast: $(cat "$T/out")"
+grep -q 'pass bar' "$T/out" && grep -q 'SOP read' "$T/out" && grep -q 'kiro-cli pin: ok' "$T/out" && grep -q 'frozen v4 plan: ok' "$T/out" && grep -q "$T/lock: free" "$T/out" || fail "skillprobe --plan checks: $(cat "$T/out")"
+[ "$(snap)" = "$before" ] && [ ! -e "$T/S/followup" ] && [ "$(cruns)" = 0 ] || fail "skillprobe --plan wrote or ran"
+ok
+# SP2. skillprobe paid path: 18 runs, v4 then patched per task and rep, then t1 r3 and r4 patched; hard limit 15 each; the reading is saved
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q FAKE_CREDITS=5 run skillprobe --foreground || fail "skillprobe paid exit: $(tail -3 "$T/out")"
+[ "$(cruns)" = 18 ] || fail "expected 18 skillprobe runs, got $(cruns)"
+[ "$(grep '^run ' "$CALLS" | head -2 | sed -n 's/.*arms=\([^ ]*\) .*/\1/p' | paste -sd' ')" = "konductor-adaptive=dir:/x/tree konductor-adaptive-v5q=dir:/x/v5q" ] || fail "skillprobe arm order"
+[ "$(grep '^run ' "$CALLS" | grep -c 'limit=15 mode=hard suite=pack')" = 18 ] || fail "skillprobe flags: $(grep '^run ' "$CALLS" | head -1)"
+[ "$(grep '^run ' "$CALLS" | tail -2 | sed -n 's/.*tasks=\([^ ]*\) off=\([0-9]\) .*/\1:\2/p' | paste -sd' ')" = "t1-bug-date-range:2 t1-bug-date-range:3" ] || fail "skillprobe t1 full reps"
+grep -q 'skillprobe: INCOMPLETE' "$T/out" && grep -q 'skillprobe:' "$T/S/followup/skillprobe/result.txt" || fail "skillprobe reading: $(tail -4 "$T/out")"
+ok
+# SP3. skillprobe resume: no run, the reading again
+: > "$CALLS"; V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q run skillprobe --foreground || fail "skillprobe resume exit"
+[ "$(cruns)" = 0 ] && grep -q 'skillprobe:' "$T/out" || fail "skillprobe resume"
+ok
+# SP4. the cap: 16 credits a run with cap 30 starts one run, then 14 left is under the limit 15; a wrong pin and a held lock stop it
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; SP_CAP_T=30 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q FAKE_CREDITS=16 run skillprobe --foreground
+grep -q 'STOP: cap: 16 credits spent of 30' "$T/out" && [ "$(cruns)" = 1 ] || fail "skillprobe cap: $(cruns) runs: $(tail -2 "$T/out")"
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q KBIN_PIN_T=deadbeef run skillprobe --foreground
+grep -q 'not the pinned kiro-cli' "$T/out" && [ "$(cruns)" = 0 ] || fail "skillprobe ran with a wrong pin"
+exec 7> "$T/lock"; flock -n 7 || fail "test could not take the lock"
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q run skillprobe && fail "skillprobe start ran with the lock held"
+grep -q 'STOP: another prompt-fix step' "$T/out" && [ "$(cruns)" = 0 ] || fail "skillprobe start did not refuse cleanly"
+exec 7>&-
+ok
 # 35. a test override without a test OWN_LOCK refuses before anything runs, so the real lock is never taken (D-332).
 #     It uses an unknown step name: if the guard were broken, the script would stop at usage (exit 64) before any lock.
 fresh
