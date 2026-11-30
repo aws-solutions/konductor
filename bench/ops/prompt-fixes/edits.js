@@ -527,7 +527,7 @@ const V5Q_EDITS = [
 const ARM_FILES = {
   replace: { 'context:k-direct-work': DW, 'context:k-core-rules': CORE, 'agent:konductor': 'agents/konductor.agent-spec.json' },
   // Replaced only when an edit set touches them (build-candidates.js drops the ids whose file no edit wrote): the Sage edits.
-  replaceMore: { 'context:k-orchestrator-shared': 'context/k-orchestrator-shared.md', 'context:k-orchestrator-routing-rules': 'context/k-orchestrator-routing-rules.md', 'skill:constraints': 'skills/constraints/SKILL.md', 'sop:k-light-ui-testing': 'agent-sops/k-light-ui-testing.sop.md' },
+  replaceMore: { 'context:k-orchestrator-shared': 'context/k-orchestrator-shared.md', 'context:k-orchestrator-routing-rules': 'context/k-orchestrator-routing-rules.md', 'skill:constraints': 'skills/constraints/SKILL.md', 'skill:code-review': 'skills/code-review/SKILL.md', 'sop:k-light-ui-testing': 'agent-sops/k-light-ui-testing.sop.md' },
   add: { 'context:k-specialist-rules': 'context/k-specialist-rules.md' },
   addTo: ['k-architect', 'k-browser', 'k-developer', 'k-media-analyzer', 'k-product-manager', 'k-quality-assurance', 'k-researcher', 'k-tpm'],
 };

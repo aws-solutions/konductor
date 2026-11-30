@@ -107,6 +107,15 @@ function variantArgs(out, written = []) {
   return ['--replace', join({ ...ARM_FILES.replace, ...more }), '--add', join(ARM_FILES.add), '--to-agent', ARM_FILES.addTo.join(',')];
 }
 
+// Files the edits write that are docs for konductor's own tests, not installed (cap variant never gets them).
+const DOC_FILES = new Set(['cli/README.md', 'docs/user-guide/concepts.md']);
+
+/** The written files that no variant op carries: a new edit on a file the arm does not replace would be lost without a word. */
+function unmappedFiles(written) {
+  const mapped = new Set([...Object.values(ARM_FILES.replace), ...Object.values(ARM_FILES.replaceMore), ...Object.values(ARM_FILES.add)]);
+  return written.filter((f) => !mapped.has(f) && !DOC_FILES.has(f));
+}
+
 function main(argv) {
   const opt = {};
   for (let i = 0; i < argv.length; i++) {
@@ -119,6 +128,8 @@ function main(argv) {
   const edits = opt.with ? [...EDITS, ...SETS[opt.with]] : EDITS;
   let files;
   try { files = applyEdits(gitRead(opt.repo, BASE), edits); } catch (e) { console.error(`STOP: ${e.message}`); return 1; }
+  const lost = unmappedFiles([...files.keys()]);
+  if (lost.length) { console.error(`STOP: the edits write ${lost.join(', ')}, which no cap variant op replaces or adds (ARM_FILES in edits.js); the arm would not carry the edit`); return 1; }
   const out = path.resolve(opt.out);
   const written = [];
   for (const [rel, text] of [...files].sort()) {
@@ -138,4 +149,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { applyEdits, variantArgs, main };
+module.exports = { applyEdits, variantArgs, unmappedFiles, main };

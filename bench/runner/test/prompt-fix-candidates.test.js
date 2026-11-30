@@ -245,6 +245,7 @@ test('variantArgs: a file only the Sage edits write (ARM_FILES.replaceMore) is r
   const w = ['skills/constraints/SKILL.md', 'agent-sops/k-light-ui-testing.sop.md', 'context/k-orchestrator-shared.md', 'context/k-orchestrator-routing-rules.md'];
   assert.deepEqual(replaced(variantArgs('/o', w)).slice(3).sort(), ['context:k-orchestrator-routing-rules', 'context:k-orchestrator-shared', 'skill:constraints', 'sop:k-light-ui-testing']);
   assert.ok(variantArgs('/o', w)[1].includes('skill:constraints=/o/skills/constraints/SKILL.md'));
+  assert.ok(variantArgs('/o', ['skills/code-review/SKILL.md'])[1].includes('skill:code-review=/o/skills/code-review/SKILL.md'), 'the ruled set writes the code-review skill (S420.7)');
 });
 
 test('build-candidates --with v5q writes the Sage files and puts them in the variant ops', { skip: !hasBase && 'no c042c7ba in this clone' }, () => {
@@ -282,4 +283,16 @@ test('the v5q-ruled set adds the three doubted edits Fable ruled keep (S414.3, S
   const err = console.error;
   console.error = () => {};
   try { assert.equal(main(['--repo', repo, '--out', mkScratch('pfcr-x-'), '--with', 'v5q-nope']), 64); } finally { console.error = err; }
+});
+
+test('build-candidates refuses a written installed file the variant ops would leave out, so an edit cannot be dropped silently', { skip: !hasBase && 'no c042c7ba in this clone' }, () => {
+  const { unmappedFiles } = require('../../ops/prompt-fixes/build-candidates.js');
+  assert.deepEqual(unmappedFiles(['skills/constraints/SKILL.md', 'cli/README.md', 'docs/user-guide/concepts.md', 'context/k-specialist-rules.md']), []);
+  assert.deepEqual(unmappedFiles(['skills/other/SKILL.md', 'context/k-new.md']), ['skills/other/SKILL.md', 'context/k-new.md']);
+  for (const set of ['v5q', 'v5q-ruled']) {
+    const { main } = require('../../ops/prompt-fixes/build-candidates.js');
+    const quiet = console.log;
+    console.log = () => {};
+    try { assert.equal(main(['--repo', repo, '--out', mkScratch('pfcu-'), '--with', set]), 0, `${set} writes only mapped files`); } finally { console.log = quiet; }
+  }
 });
