@@ -38,7 +38,8 @@ right specialist, checks what comes back, and sends it back for fixes when it fa
   hand-carrying artifacts between chats.
 - ✅ **Every phase gets checked.** Code, and documents a later phase implements or you ask to have
   reviewed, pass one fresh reviewer; a standalone design, plan or requirements document passes its
-  checker skill; a one-file change of at most 50 lines passes by build, test and lint, reported with the diff stat.
+  checker skill; a one-file change of at most 50 lines passes by build, test and lint, reported with the diff stat
+  (`konductor` also runs its own `code-review` pass on it).
   `konductor` counts that one file for the whole request and puts a `Review gate:` line in
   each final reply after a file change. Code touching auth, secrets,
   data or infrastructure, every threat model, and a document that designs authentication,

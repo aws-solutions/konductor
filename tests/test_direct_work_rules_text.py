@@ -129,7 +129,6 @@ def test_stack_skills_load_only_when_the_project_uses_the_stack():
     assert "review against the codebase's conventions" in text
 
 
-
 def test_code_work_loads_verification_and_code_review_on_any_stack():
     text = _direct_work()
     assert (
@@ -142,6 +141,7 @@ def test_code_work_loads_verification_and_code_review_on_any_stack():
         "conventions as well."
     ) in text
     assert "otherwise ask for a review against the codebase's conventions" not in text
+
 
 ALWAYS_ROW = (
     "| a threat model; a design for authentication, authorization or credential handling; a design that "

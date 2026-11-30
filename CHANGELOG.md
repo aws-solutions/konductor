@@ -102,8 +102,9 @@ reference.
   stack, and keeps to them until its final reply. The gate table's code row names `code-review` as
   the checker konductor runs itself, a reviewer brief for code names `code-review` as well as the
   stack review skill, a new Self-Check bullet asks whether both were loaded before a final reply
-  that follows a file change, and the Routing line now loads `verification` before the first code
-  write instead of only before reporting done.
+  that follows a file change, and the Routing line loads `verification` before the first code
+  write, in place of the old before-reporting-done rule; the new Self-Check bullet catches any
+  other file change.
 
 ## [2.0.0] - 2026-11-25
 
