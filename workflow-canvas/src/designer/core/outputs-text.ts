@@ -4,14 +4,14 @@ import {
   type OutputPairSpot,
   type OutputsSpot,
 } from './outputs-spots';
-import { scalar } from './scalar-text';
+import { flowScalar, scalar } from './scalar-text';
+import { entryOf, stringEntriesOf, writtenAs } from './source-readback';
 import {
   sourceRowMatches,
   sourceRowPatches,
   type SourceRowMatch,
 } from './source-rows';
 import {
-  applyPatches,
   columnOf,
   eolOf,
   insertMapPair,
@@ -47,8 +47,10 @@ export function outputNameError(name: string): string | undefined {
 const LAYOUT_REASON =
   'The outputs of this stage use a layout the editor cannot keep byte for byte. Change them in the YAML tab.';
 
-const rowText = ({ name, path }: OutputToWrite) =>
-  `${scalar(name)}: ${scalar(path)}`;
+// A name passes `OUTPUT_NAME`, so it is always a plain scalar. A path is not
+// checked that way and is quoted in a flow map, where a `, ` would split it.
+const rowText = ({ name, path }: OutputToWrite, flow: boolean) =>
+  `${scalar(name)}: ${flow ? flowScalar(path) : scalar(path)}`;
 
 function same(
   outputs: readonly OutputToWrite[],
@@ -73,6 +75,7 @@ function editPatches(
   outputs: readonly OutputToWrite[],
   pairs: readonly OutputPairSpot[],
   matches: readonly SourceRowMatch[],
+  flow: boolean,
 ): SourcePatch[] {
   return matches.flatMap(({ current, source }) => {
     const output = outputs[current]!;
@@ -89,7 +92,7 @@ function editPatches(
             {
               start: pair.value[0],
               end: pair.value[1],
-              text: scalar(output.path),
+              text: flow ? flowScalar(output.path) : scalar(output.path),
             },
           ]),
     ];
@@ -120,11 +123,14 @@ function editMap(
     source: spot,
     matches,
     currentCount: outputs.length,
-    render: (current) => rowText(outputs[current]!),
+    render: (current) => rowText(outputs[current]!, spot.flow),
     commentReason: OUTPUT_COMMENTS_REASON,
   });
   if (typeof structural === 'string') return structural;
-  return [...editPatches(outputs, spot.rows, matches), ...structural];
+  return [
+    ...editPatches(outputs, spot.rows, matches, spot.flow),
+    ...structural,
+  ];
 }
 
 function insertOutputs(
@@ -135,7 +141,8 @@ function insertOutputs(
   if (outputs.length === 0) return undefined;
   if (spot.stage.flow && spot.stageHasComments) return OUTPUT_COMMENTS_REASON;
   const eol = eolOf(text);
-  const rows = outputs.map(rowText);
+  const flow = spot.stage.flow === true;
+  const rows = outputs.map((output) => rowText(output, flow));
   const first = textScalar(spot.stage.items[0]?.key);
   if (!first) return LAYOUT_REASON;
   const indent = ' '.repeat(columnOf(text, first.range[0]));
@@ -143,6 +150,28 @@ function insertOutputs(
     ? `{${rows.join(', ')}}`
     : `${eol}${rows.map((row) => `${indent}  ${row}`).join(eol)}`;
   return insertMapPair(text, spot.stage, 'outputs', value) ?? LAYOUT_REASON;
+}
+
+/** The name and path of each output, in order, for the read-back guard. */
+type OutputEntries = readonly (readonly [string, string])[];
+
+const entriesOf = (outputs: readonly OutputToWrite[]): OutputEntries =>
+  outputs.map(({ name, path }) => [name, path] as const);
+
+// The outputs of every stage as the written text reads them, in file order. A
+// stage with no `outputs` key has no entries; anything else that is not a
+// record of paths is a write that did not land as it was meant to.
+function readOutputs(value: unknown): OutputEntries[] | undefined {
+  const stages = entryOf(value, 'stages');
+  if (!Array.isArray(stages)) return undefined;
+  const read: OutputEntries[] = [];
+  for (const stage of stages) {
+    if (entryOf(stage, 'name') === undefined) return undefined;
+    const entries = stringEntriesOf(entryOf(stage, 'outputs'));
+    if (!entries) return undefined;
+    read.push(entries);
+  }
+  return read;
 }
 
 export function outputEditBlocker(
@@ -205,5 +234,6 @@ export function withOutputs(
     if (typeof edited === 'string') return { ok: false, reason: edited };
     patches.push(...edited);
   }
-  return { ok: true, text: applyPatches(text, patches) };
+  const want = requested.map(({ outputs }) => entriesOf(outputs));
+  return writtenAs(text, patches, want, readOutputs, LAYOUT_REASON);
 }
