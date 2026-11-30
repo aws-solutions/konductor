@@ -1552,12 +1552,6 @@ mod tool_handlers {
         .unwrap();
     }
 
-    // A filtered-out name is the one case where the server already knows
-    // which skill was asked for, so a close name can only name a different
-    // one. It is also where the suggestions went wrong on the real specs:
-    // `code-review` is filtered out of an agent whose index still holds
-    // `adversarial-code-review` and its pass skills, every one of which
-    // contains the requested name as a substring.
     #[test]
     fn get_skill_filtered_out_skill_does_not_fall_back_to_an_sop_of_that_name() {
         // `--skill-name-filter` and `--agent-sop-filter` are separate flags, so an SOP of a
@@ -1592,6 +1586,12 @@ mod tool_handlers {
         let _ = fs::remove_dir_all(&base);
     }
 
+    // A filtered-out name is the one case where the server already knows
+    // which skill was asked for, so a close name can only name a different
+    // one. It is also where the suggestions went wrong on the real specs:
+    // `code-review` is filtered out of an agent whose index still holds
+    // `adversarial-code-review` and its pass skills, every one of which
+    // contains the requested name as a substring.
     #[test]
     fn get_skill_filtered_out_name_reports_the_filter_and_suggests_nothing() {
         let names = [
