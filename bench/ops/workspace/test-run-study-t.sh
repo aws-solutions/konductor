@@ -161,7 +161,7 @@ grep -q 'study R ended without a report' "$T/out" && [ "$(nruns)" = 0 ] || fail 
 fresh; printf 'ok v5q\nFAILED carddemo (400 credits)\nqueue: stopped\n' > "$QDIR/summary.txt"; run --foreground; [ $? = 1 ] || fail "stopped queue should stop"
 grep -q 'the owner queue ended without finishing all 9 steps' "$T/out" && [ "$(nruns)" = 0 ] || fail "stopped queue"
 fresh; echo refused > "$T/refused"; run --foreground; [ $? = 1 ] || fail "a recorded refusal should stop"
-grep -q 'REFUSED\|refused reference read is recorded\|refused read' "$T/out" && [ "$(nruns)" = 0 ] || fail "recorded refusal"
+grep -q 'a refused read stopped the studies' "$T/out" && [ "$(nruns)" = 0 ] && [ ! -e "$RT/gate.txt" ] || fail "recorded refusal (a WORKS report must not open the gate): $(tail -2 "$T/out")"
 run --plan; grep -q 'PRESENT (a start would stop)' "$T/out" || fail "plan did not show the marker"
 ok
 

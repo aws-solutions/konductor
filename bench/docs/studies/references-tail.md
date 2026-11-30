@@ -31,7 +31,7 @@ The frozen arm hash, the skills commit and the server commit are read from study
 
 ## The gate
 
-Study T starts only when study R's report (`/var/tmp/konductor-refs-split/report/refs-report.json`) says **WORKS** and a route read in at least half of the loaded runs of its arm (`okRuns` of the arm table, per route). The rule, in `bench/ops/prompt-fixes/refstail.js` (`gate`), in order:
+Study T starts only when study R's report (`/var/tmp/konductor-refs-split/report/refs-report.json`) says **WORKS** and a route read in at least half of the loaded runs of its arm (`okRuns` of the arm table, per route). The gate lives in `run-study-t.sh` itself, not in the restart script. It has two parts: no REFUSED file exists (checked before the waits, in the gate decision and before every run), and study R's report says models read a reference. The second part, in `bench/ops/prompt-fixes/refstail.js` (`gate`), in order:
 
 1. The report must exist. If not, T waits (it never starts before R has run).
 2. `decision.key` must be `works`. Any other decision (`mixed`, `refused`, `no-follow`, `inconclusive`) closes the gate; T refuses and prints R's own decision text and why a tail-fact run would only measure a missing file.

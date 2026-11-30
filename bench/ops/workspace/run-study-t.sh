@@ -161,6 +161,8 @@ wait_ready() {
 decide_gate() {
   local out
   mkdir -p "$RT"
+  # The gate has two parts, both in this script: no REFUSED file, and study R's report says models read a reference.
+  [ ! -e "$REFUSED" ] || { echo "study T refused by its gate: a refused reference read is recorded ($REFUSED)" > "$RT/GATE_REFUSED"; stop "the gate is closed: a refused reference read is recorded ($REFUSED); fix the install and remove that file by hand first"; }
   [ -s "$RT/gate.txt" ] && return 0
   out=$(node "$H" gate "$RREPORT") || { echo "study T refused by its gate: $out" > "$RT/GATE_REFUSED"; stop "the gate is closed: $out"; }
   echo "$out" > "$RT/gate.txt"
