@@ -22,6 +22,10 @@ def test_small_work_is_solo_and_parts_or_phases_make_a_team():
     assert "Small work is always solo: one part, or three files or fewer and about 150 lines or fewer." in text
     assert "Two or more independent parts that each have about 40 lines or 2 files or more are a team" in text
     assert "A request for three or more phases end to end is a team: the owner of each phase in order. Anything else is solo." in text
+    assert (
+        "Anything else is solo. When work of three files or fewer and about 150 lines or fewer names three or "
+        "more phases, size wins: it stays solo, and you do each phase yourself, in order."
+    ) in text
     assert "Risk does not make a team; it decides the review." in text
     assert 'What the user says wins ("work alone", "use agents").' in text
 
@@ -101,3 +105,12 @@ def test_docs_name_the_team_plan_wherever_they_sum_up_spawning():
         text = (ROOT / rel).read_text(encoding="utf-8")
         assert "HUB: SOLO OR TEAM" in text, rel
         assert "SINGLE WRITER" not in text and "Single writer." not in text, rel
+
+
+def test_small_multi_phase_work_names_the_sop_and_does_the_phases():
+    text = _direct_work()
+    assert (
+        "and you stop there: typing the command is the consent. Small work (three files or fewer, about 150 lines "
+        "or fewer) that names phases gets the SOP's name in one line, and you do each phase yourself, in order."
+    ) in text
+    assert "The SOP check still comes first." not in text

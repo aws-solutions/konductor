@@ -48,3 +48,17 @@ def test_the_plan_line_follows_one_read_only_look():
     assert "after at most one read-only command that lists the files and opens the ones the request names" in prompt
     assert "Do not write `unknown` for the number of parts when the request names them." in prompt
     assert "An answer to your own question is part of the same request: do not write a new Plan line for it." in _direct_work()
+
+
+def test_the_end_state_check_never_skips_the_integration_or_commits():
+    spec = json.loads((ROOT / "agents" / "konductor.agent-spec.json").read_text(encoding="utf-8"))
+    assert (
+        "Bringing a team's parts into the tree as your Direct Work rules describe, or a merge the request names in "
+        "its own words, is never left undone, and a real change is never a commit unless the user asks."
+    ) in spec["config"]["systemPrompt"]
+
+
+def test_a_named_merge_is_not_the_part_left_undone():
+    prompt = json.loads((ROOT / "agents" / "konductor.agent-spec.json").read_text(encoding="utf-8"))["config"]["systemPrompt"]
+    assert '(for example "published" when the request names no target)' in prompt
+    assert "leave the costly or irreversible part undone (a merge the request names is not that part)" in prompt

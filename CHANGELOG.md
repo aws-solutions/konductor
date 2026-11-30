@@ -45,8 +45,9 @@ reference.
 - konductor stops to ask only when a person can answer: at an SOP name (unless the request says go
   ahead or gives the parameters), for a missing tool (it takes the closest alternative and says so
   in a `Plan changed:` line), and for an ambiguous task where a wrong guess would be costly. Nobody
-  can answer only in a non-interactive session or when the request says no one will reply. Then
-  SOP steps run with `reply_channel_available=false`, and an ambiguous task gets its independent
+  can answer only when the request or the project's own instructions say no one will reply. Then
+  SOP steps run with `reply_channel_available=false` and a non-default `output_dir`, and an
+  ambiguous task gets its independent
   parts done, the costly or irreversible part left undone, and the question at the end.
 - The phase-gate review rule in `context/k-direct-work.md` is a table by deliverable, read first
   match, with the checker skill that runs when no gate review is due. A finding konductor would
@@ -79,7 +80,9 @@ reference.
   the parts are copied in merge order with the tests rerun). The reviewer gets the user's request
   quoted in full. konductor never writes `unknown` for parts the request names, and checks before
   its final reply that the tree holds every result the request names; with nobody to answer, a
-  hard-to-undo change waits and the reply ends with the question.
+  hard-to-undo change waits and the reply ends with the question. Bringing a team's parts into the
+  tree, or a merge the request names, never waits, and a real change is never a commit unless the
+  user asks.
 - A review SUGGESTION that says a requirement of the request is unmet now counts as IMPORTANT, so
   it is fixed instead of only listed (all three orchestrators, and step 3 of the
   `delegation-protocol` skill).

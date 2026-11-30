@@ -30,7 +30,7 @@ SOP_LIMIT_WORDING = "An SOP's own fix scope and limit on fix rounds win"
 SOP_LIMIT_POINTER_WORDING = "fix scope and round limit win"
 OLD_SOP_LIMIT_WORDING = "limit on fix rounds wins"
 POINTER_WORDING = "Review ceilings (Verification Protocol item 6"
-RULE_5_ENDING = "no partial completion, except an artifact Review ceilings leaves under `UNRESOLVED:`."
+RULE_5_ENDING = "no partial completion, except an artifact Review ceilings leaves under `UNRESOLVED:` and what depends on it while you wait for the user's answer."
 BREAKER_SENTENCE = (
     "For review findings the breaker applies only after the user asks for more fixes on an artifact "
     "Review ceilings left under `UNRESOLVED:`."
@@ -79,9 +79,6 @@ def test_mirrors_carry_the_four_pinned_clauses():
     for rel in MIRRORS:
         text = (ROOT / rel).read_text()
         assert "UNRESOLVED:" in text, rel
-        # sync-html-content.py keeps the old sentence as the `old` side of its chained edit.
-        if rel == "tools/build-user-guide/sync-html-content.py":
-            text = text.replace("blocks done, and the orchestrator stops and reports it to you", "")
         assert "stops and reports" not in text, rel
         for wording in (BLOCK_WORDING, PREEXISTING_WORDING, PREDATES_WORDING, OWN_OUTPUT_WORDING, OPEN_WORDING):
             assert wording in text, (rel, wording)
@@ -203,9 +200,10 @@ def test_pass_clause_is_scoped_to_the_tasks_own_output_or_the_fix():
 def test_an_open_finding_is_delivered_as_unresolved_not_a_stop():
     item = _item_6("konductor")
     assert (
-        "keeps the task from closing as a clean pass: finish the other artifacts, leave the artifact as it is, and "
-        "end your final reply with `UNRESOLVED:`, each open finding with its location, and each artifact that "
-        "depends on it. When a person can answer, ask them. When nobody can, do not stop."
+        "keeps the task from closing as a clean pass: leave the artifact as it is and finish the artifacts that do "
+        "not depend on it. When a person can answer, ask them before you build what depends on it. When nobody can, "
+        "build that too and do not stop. End your final reply with `UNRESOLVED:`, each open finding with its "
+        "location, and each artifact that depends on it."
     ) in item
     assert STOP_SCOPE_WORDING not in item
     assert "instead of proceeding" not in item
