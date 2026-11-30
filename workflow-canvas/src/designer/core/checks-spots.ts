@@ -47,6 +47,8 @@ export const CHECK_ID_ERROR =
   'A check id must start with a lowercase letter or digit and contain only lowercase letters, digits or hyphens, up to 64 characters.';
 export const CHECK_DUPLICATE_ERROR = 'Check ids must be unique.';
 export const CHECK_RUN_ERROR = 'A run check needs at least one argument.';
+export const CHECK_RUN_BLANK_ERROR =
+  'A run check cannot have a blank argument line. Remove the empty line, or edit the arguments in the YAML tab to pass an empty one.';
 export const CHECK_ORDER_ERROR = 'Acceptance checks cannot be reordered here.';
 export const CHECK_COMMENTS_REASON =
   'This check collection contains comments, so rows cannot be added or removed here. Change the rows in the YAML tab.';
