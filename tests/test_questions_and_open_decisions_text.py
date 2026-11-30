@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """konductor asks what the files cannot settle, one decision per question, with one more round when a decision stays
-open, and lists the open decisions before its first write. The list sits after the clarifying-question bullet, not
-inside the header-lines bullet."""
+open, and lists the open decisions before its first write. The list follows the header-lines bullet and its Skills
+paragraph, not inside them."""
 
 import json
 from pathlib import Path
@@ -29,10 +29,11 @@ def test_questions_ask_one_decision_each_and_allow_one_more_round():
     assert "ask ONE clarifying question" not in prompt
 
 
-def test_open_decisions_are_listed_after_the_question_bullet():
+def test_open_decisions_are_listed_after_the_header_lines_rule():
+    # After the Skills paragraph, so the header-lines bullet and its Skills rules stay whole.
     prompt = _prompt()
     assert L6 in prompt
     lines = prompt.splitlines()
     i = lines.index(L6)
-    assert lines[i - 1].startswith("- If a task is ambiguous")
-    assert lines[i + 1].startswith("- Your first message starts with these lines")
+    assert lines[i - 1].endswith("`.claude/skills/<name>/SKILL.md` on Claude Code.")
+    assert lines[i + 1] == "" and lines[i + 2] == "## Self-Check"
