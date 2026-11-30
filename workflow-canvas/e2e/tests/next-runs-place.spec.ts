@@ -286,3 +286,36 @@ test('the Runs place has no axe violations in either mode', async ({
 
   await expectNoAccessibilityViolations(canvas.page);
 });
+
+test('says an opened live run is no longer followed, and follows it again', async ({
+  canvas,
+}) => {
+  await answerRunWith(canvas.page, WHOLE_RUN, [runRow('running')]);
+  // A refused events read ends the follower the page keeps, with no retry.
+  let refuse = true;
+  await canvas.page.route('**/api/runs/*/events*', (route) =>
+    refuse
+      ? route.fulfill({ status: 400, json: { error: 'The read was refused.' } })
+      : route.fulfill({
+          json: { events: WHOLE_RUN, next: 6, finished: true },
+        }),
+  );
+  await canvas.selectTab('Run');
+  await canvas.runButton.click();
+  await expect(canvas.page.getByTestId('run-follow-error')).toContainText(
+    'The read was refused.',
+  );
+
+  await canvas.selectTab('Runs');
+  await openRun(canvas, RUN_ID).click();
+
+  const alert = canvas.page.getByTestId('runs-follow-error');
+  await expect(alert).toContainText('The run is no longer followed.');
+  await expect(alert).toContainText('The read was refused.');
+
+  refuse = false;
+  await alert.getByRole('button', { name: 'Follow again' }).click();
+
+  await expect(alert).toHaveCount(0);
+  await expect(canvas.stageCard('review')).toContainText('Passed');
+});

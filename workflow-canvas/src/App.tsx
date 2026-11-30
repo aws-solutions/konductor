@@ -383,6 +383,9 @@ export function App({
             ended: nextRunner.ended,
             source: runSource.source,
             ofThisRun: runSource.ofThisRun,
+            status: nextRunner.follow.status,
+            canFollowAgain: nextRunner.canFollowAgain,
+            followAgain: nextRunner.followAgain,
           }}
           reasonSentence={reasonSentence}
         />

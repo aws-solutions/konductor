@@ -30,7 +30,9 @@ import {
 } from '../execution/core/runs-place';
 import type { ReasonSentence } from '../execution/core/stage-detail';
 import type { ReadEvents } from '../run-client/follow-run-events';
+import type { FollowStatus } from '../run-client/use-follow-run';
 import { useFollowRun } from '../run-client/use-follow-run';
+import { FollowAlerts } from '../run-view/FollowAlerts';
 import type { RunSource } from '../run-view/run-source';
 import { runTiming } from '../run-view/run-timing';
 import { useRunClock } from '../run-view/use-run-clock';
@@ -50,6 +52,17 @@ export interface LiveRun {
    * this page started itself.
    */
   readonly ofThisRun: boolean;
+  /**
+   * Where the page's own follower of that run got to. This place reads no
+   * events for it, so a follow that failed or lost its session is only known
+   * here through this, and without it an opened live run would go on showing
+   * the state it was last read in with nothing to say the reads had stopped.
+   */
+  readonly status: FollowStatus;
+  /** Whether the page can take its following of that run up again. */
+  readonly canFollowAgain: boolean;
+  /** Takes the page's following of that run up again. */
+  readonly followAgain: () => void;
 }
 
 function Row({
@@ -338,10 +351,22 @@ export function RunsView({
         regionRef={openedRegion}
         onBack={() => back(opened)}
       >
-        {follow.status.kind === 'failed' && (
-          <Alert type="error" data-testid="runs-follow-error">
-            {follow.status.message} The run could not be read again here.
-          </Alert>
+        {/* The live run is followed by the page, so its failure and its way
+            back to following come from there, in the words the Run view uses.
+            Any other run is read by the follower above. */}
+        {isLive ? (
+          <FollowAlerts
+            status={live.status}
+            place="runs"
+            canFollowAgain={live.canFollowAgain}
+            onFollowAgain={live.followAgain}
+          />
+        ) : (
+          follow.status.kind === 'failed' && (
+            <Alert type="error" data-testid="runs-follow-error">
+              {follow.status.message} The run could not be read again here.
+            </Alert>
+          )
         )}
         <RunFloor
           workflow={drawn.view}

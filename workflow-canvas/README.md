@@ -905,7 +905,11 @@ to Canvas returns to the canvas view it was left from.
   event, which is how the page takes a run up again after a reload. The run the
   page is already following is not read a second time: its state comes straight
   from the follower in `App`. An e2e test and a unit test both assert that no
-  read is made for it.
+  read is made for it. That follower's state comes with it, so an opened live
+  run whose reads stopped shows the same **no longer followed** or **session**
+  alert as the Run view, with the same **Follow again**: both places draw them
+  from `FollowAlerts`. A run this place follows itself keeps its own wording,
+  since it says the reads stopped here.
 - The head of an opened run takes its state from that run's own events, and
   falls back to the row of the list only until the first of them is read. The
   list is read again when a run ends, and a read that failed would otherwise

@@ -23,6 +23,7 @@ import {
   running,
 } from '../test-support/held-events';
 import { HELLO_TEXT, HELLO_VIEW, stageViewOf } from '../test-support/fixtures';
+import type { FollowStatus } from '../run-client/use-follow-run';
 import { RunsView, type LiveRun } from './RunsView';
 
 const PASSED_ID = '20261024-0412-a7b3c';
@@ -49,6 +50,8 @@ const RUNS: RunSummaryRow[] = [
 
 const SAVED_SOURCE = { view: HELLO_VIEW, text: HELLO_TEXT };
 
+const FOLLOWING: FollowStatus = { kind: 'following' };
+
 const NO_LIVE_RUN: LiveRun = {
   runId: undefined,
   run: undefined,
@@ -56,6 +59,9 @@ const NO_LIVE_RUN: LiveRun = {
   ended: false,
   source: SAVED_SOURCE,
   ofThisRun: false,
+  status: FOLLOWING,
+  canFollowAgain: false,
+  followAgain: () => {},
 };
 
 /** One `console` event of a run, as the API sends it. */
@@ -140,6 +146,9 @@ function liveRunOf(over: Partial<LiveRun> = {}): LiveRun {
     ended: false,
     source: SAVED_SOURCE,
     ofThisRun: true,
+    status: FOLLOWING,
+    canFollowAgain: false,
+    followAgain: () => {},
     ...over,
   };
 }
@@ -798,5 +807,94 @@ describe('RunsView with no session', () => {
     await settle();
 
     expect(screen.getByTestId('node-stage-draft')).toBeTruthy();
+  });
+});
+
+describe('RunsView, the page follower of the live run', () => {
+  const FAILED: FollowStatus = {
+    kind: 'failed',
+    message: 'The server stopped answering.',
+  };
+  const SESSION_LOST: FollowStatus = {
+    kind: 'session_lost',
+    message: 'The session is no longer known.',
+  };
+
+  it('says the opened live run is no longer followed, and offers Follow again', async () => {
+    const followAgain = vi.fn();
+    drawn({
+      live: liveRunOf({
+        status: FAILED,
+        canFollowAgain: true,
+        followAgain,
+      }),
+    });
+
+    openRun(LIVE_ID);
+    await settle();
+
+    const alert = screen.getByTestId('runs-follow-error');
+    expect(alert.textContent).toContain('The run is no longer followed.');
+    expect(alert.textContent).toContain('The server stopped answering.');
+    fireEvent.click(
+      within(alert).getByRole('button', { name: 'Follow again' }),
+    );
+    expect(followAgain).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves Follow again off while the page cannot take it up again', async () => {
+    const followAgain = vi.fn();
+    drawn({
+      live: liveRunOf({ status: FAILED, canFollowAgain: false, followAgain }),
+    });
+
+    openRun(LIVE_ID);
+    await settle();
+
+    const button = within(screen.getByTestId('runs-follow-error')).getByRole(
+      'button',
+      { name: 'Follow again' },
+    );
+    fireEvent.click(button);
+
+    expect(followAgain).not.toHaveBeenCalled();
+  });
+
+  it('says the server no longer knows the session', async () => {
+    drawn({ live: liveRunOf({ status: SESSION_LOST }) });
+
+    openRun(LIVE_ID);
+    await settle();
+
+    expect(screen.getByTestId('runs-session-error').textContent).toContain(
+      'The server no longer knows this session.',
+    );
+    expect(screen.queryByTestId('runs-follow-error')).toBeNull();
+  });
+
+  it('says nothing while the page is still following the run', async () => {
+    drawn({ live: liveRunOf() });
+
+    openRun(LIVE_ID);
+    await settle();
+
+    expect(screen.queryByTestId('runs-follow-error')).toBeNull();
+    expect(screen.queryByTestId('runs-session-error')).toBeNull();
+  });
+
+  it('keeps its own follower reason for a run the page does not follow', async () => {
+    const { events } = drawn({ live: liveRunOf({ status: FAILED }) });
+
+    openRun(PASSED_ID);
+    await settle();
+    while (events.waiting) {
+      await act(async () => {
+        events.drop();
+      });
+    }
+
+    expect(screen.getByTestId('runs-follow-error').textContent).toContain(
+      'The run could not be read again here.',
+    );
   });
 });
