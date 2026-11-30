@@ -18,13 +18,33 @@ const LEFTOVER = [HEADER_LINE, new RegExp(`^${LEAD}UNRESOLVED[*_\`]*[ \\t]*:`, '
 const STRAY_COLON = /^[ \t]*:[ \t]/m;
 const ARM_WORDS = compileRedactions(DEFAULT_REDACTIONS);
 
+const GATE = new RegExp(`^${LEAD}Review gate[*_\`]*[ \\t]*:`, 'i');
+const PROTOCOL_START = new RegExp(`^${LEAD}(?:Orchestration|Plan changed|Plan|Skills|Review gate|UNRESOLVED)[*_\`]*[ \\t]*:`, 'i');
+
+/**
+ * The lines that explain a `Review gate:` line (an agent writes why a review was skipped on the lines after it) go with
+ * it, up to a blank line or the next protocol line. Only this line takes its continuation: the header lines at the top are
+ * followed by the answer itself, with no blank line between.
+ */
+function dropGateReasons(text) {
+  const out = [];
+  let skipping = false;
+  for (const line of text.split('\n')) {
+    if (GATE.test(line)) { skipping = true; continue; }
+    if (skipping && line.trim() !== '' && !PROTOCOL_START.test(line)) continue;
+    skipping = false;
+    out.push(line);
+  }
+  return out.join('\n');
+}
+
 /**
  * `text` without konductor's protocol lines. The result has no blank lines at its start or end and no run of more than one
  * blank line, so nothing shows where a line was. shortcut: a plain `Plan:` line a vanilla agent wrote itself is removed
  * too, since the rule is the same for every arm; revisit if vanilla runs start to carry such lines.
  */
 function stripProtocolLines(text) {
-  return String(text)
+  return dropGateReasons(String(text))
     .replace(HEADER_LINE, '')
     .replace(UNRESOLVED_LABEL, '$1')
     .replace(/\n{3,}/g, '\n\n')

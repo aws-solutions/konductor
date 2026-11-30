@@ -909,7 +909,7 @@ node bench/tasks/validate-tasks.js --only-extra --extra-tasks DIR/NAME/tasks
   names, skill, SOP, steering, maker-checker, delegation, versions) are deleted, not replaced by a
   marker; deliverable paths stay. `--redact-file` adds rules; the rules that fired are recorded.
   Konductor's protocol lines in the final text (`Orchestration:`, `Plan:`, `Plan changed:`, `Skills:`, `Review gate:`;
-  `UNRESOLVED:` loses only its label) are removed from every arm the same way, leaving no blank gap or stray colon
+  `UNRESOLVED:` loses only its label; the lines that explain a `Review gate:` go with it) are removed from every arm the same way, leaving no blank gap or stray colon
   (`judge/markers.js`). `meta.armMarkers` of the bundle lists anything that still names the arm; it is empty for a clean bundle.
 - Rubric mode scores each criterion pass/partial/fail (1/0.5/0, weighted, 0..1). A verdict whose evidence quote is not found in the
   output drops one level (`evidenceDowngraded`); "(nothing in the output)" counts as not found. Each criterion records `verdictRaw` (the judge's)

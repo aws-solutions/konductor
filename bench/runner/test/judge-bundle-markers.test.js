@@ -53,6 +53,15 @@ test('only the final text is stripped; prose and file contents are left alone', 
   assert.equal(stripProtocolLines('**Plan:** x\n- Skills: y\nkeep'), 'keep');
 });
 
+test('the sentences that explain a Review gate line go with it, up to the next blank line', () => {
+  const vanilla = bundleOf(`${BODY}`);
+  const adaptive = bundleOf(`${HEADER}${BODY}\n\nReview gate: not-needed\nThe exemption does not hold: I changed 2 files and no reviewer was spawned.\nTests pass.`);
+  assert.equal(adaptive.text, vanilla.text);
+  assert.deepEqual(adaptive.meta.armMarkers, []);
+  assert.equal(stripProtocolLines('Plan: solo\nSkills: none\nBody line one.\nBody line two.'), 'Body line one.\nBody line two.', 'header lines do not take the body');
+  assert.equal(stripProtocolLines('Body.\n\nReview gate: ran k-developer\n\nTrailer.'), 'Body.\n\nTrailer.');
+});
+
 test('armMarkers flags a protocol line or a stray colon left in a bundle text', () => {
   assert.deepEqual(armMarkers('## Final assistant text\nok\n'), []);
   assert.ok(armMarkers('ok\nReview gate: ran none\n').length >= 1);
