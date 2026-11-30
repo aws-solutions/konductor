@@ -320,15 +320,60 @@ describe('withParams', () => {
     });
   });
 
-  it('keeps the params key when a comment stays under it', () => {
-    const text =
-      'params:\n  env: {}\n  # end params\nstages:\n  - name: draft\n    agent: k-developer\n';
+  it.each([
+    ['LF', '\n', true],
+    ['CRLF', '\r\n', true],
+    ['no final newline', '\n', false],
+  ])(
+    'drops the params key and keeps a blank line left under it (%s)',
+    (_name, eol, finalEol) => {
+      const lines = [
+        'params:',
+        '  topic: {}',
+        '',
+        'stages:',
+        '  - name: draft',
+        '    agent: k-developer',
+      ];
+      const text = lines.join(eol) + (finalEol ? eol : '');
 
-    expect(withParams(text, [], true)).toEqual({
-      ok: true,
-      text: text.replace('  env: {}\n', ''),
-    });
-  });
+      expect(withParams(text, [], true)).toEqual({
+        ok: true,
+        text: lines.slice(2).join(eol) + (finalEol ? eol : ''),
+      });
+    },
+  );
+
+  it.each([
+    ['LF', '\n', true],
+    ['CRLF', '\r\n', true],
+    ['no final newline', '\n', false],
+  ])(
+    'writes an empty mapping when a comment stays under the params key (%s)',
+    (_name, eol, finalEol) => {
+      const lines = [
+        'params: # run inputs',
+        '  topic: {}',
+        '  # keep this note',
+        'stages:',
+        '  - name: draft',
+        '    agent: k-developer',
+      ];
+      const text = lines.join(eol) + (finalEol ? eol : '');
+      const expected = [
+        'params: {} # run inputs',
+        '  # keep this note',
+        'stages:',
+        '  - name: draft',
+        '    agent: k-developer',
+      ];
+
+      expect(withParams(text, [], true)).toEqual({
+        ok: true,
+        text: expected.join(eol) + (finalEol ? eol : ''),
+      });
+    },
+  );
 
   it('refuses a source-backed row when no params source plan exists', () => {
     const text =
