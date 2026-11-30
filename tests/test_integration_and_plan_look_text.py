@@ -53,6 +53,6 @@ def test_the_plan_line_follows_one_read_only_look():
 def test_the_end_state_check_never_skips_the_integration_or_commits():
     spec = json.loads((ROOT / "agents" / "konductor.agent-spec.json").read_text(encoding="utf-8"))
     assert (
-        "Bringing a team's parts into the tree as your Direct Work rules describe is never left undone, and a real "
-        "change is never a commit unless the user asks."
+        "Bringing a team's parts into the tree as your Direct Work rules describe, or a merge the request names in "
+        "its own words, is never left undone, and a real change is never a commit unless the user asks."
     ) in spec["config"]["systemPrompt"]
