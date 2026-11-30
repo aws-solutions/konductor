@@ -18,6 +18,8 @@ export function CodeText({
   label,
   describedBy,
   readOnly = false,
+  testId = 'yaml-text',
+  wrap = 'off',
   onChange,
 }: {
   text: string;
@@ -27,6 +29,13 @@ export function CodeText({
   describedBy?: string;
   /** Shown and readable but not editable, as while a save is going on. */
   readOnly?: boolean;
+  /** How a test finds this box, for a page that shows more than one. */
+  testId?: string;
+  /**
+   * `soft` wraps a long line instead of scrolling sideways, for a text that
+   * is read rather than edited: nothing of it is then out of sight.
+   */
+  wrap?: 'off' | 'soft';
   onChange: (text: string) => void;
 }) {
   const id = useId();
@@ -37,15 +46,17 @@ export function CodeText({
       </label>
       <textarea
         id={id}
-        className="wf-code-area"
+        className={
+          wrap === 'soft' ? 'wf-code-area wf-code-area-soft' : 'wf-code-area'
+        }
         value={text}
         readOnly={readOnly}
         spellCheck={false}
         autoCapitalize="off"
         autoCorrect="off"
-        wrap="off"
+        wrap={wrap}
         aria-describedby={describedBy}
-        data-testid="yaml-text"
+        data-testid={testId}
         onChange={(event) => onChange(event.target.value)}
       />
     </div>

@@ -189,6 +189,31 @@ opens the new workflow only when the root is the name it asked for with the
 text it sent; anything else blocks editing and running until the page is
 reloaded, exactly as a Library copy does.
 
+## The New recipe wizard
+
+A recipe is a workflow file: the word the UI uses for one.
+
+**New recipe**, in the Library view's header, opens a wizard of two steps.
+Step 1 takes the recipe name, the outcome of the run, and a starter recipe.
+Step 2 shows the file it will create, the recipe it will write as read-only
+text, and a note that a new recipe starts untrusted with the
+`konductor flow trust` command for it; **Cancel**, **Previous** and
+**Create** are its controls. Create opens the new recipe in Design, ready to
+edit, save and run.
+
+The starter recipes are the page's own, not the server's. Each uses only the
+keys of this release and runs its stages in sequence: **Blank** has one stage,
+**Draft then review** has two, and **Build, test and fix** has three that pass
+a test report from one stage to the next through `outputs` and a
+`{test.report}` reference, with an `intent.accept` check on the file that a
+stage waits for in `done_when`. A stage names the agent its starter asks for
+when `GET /api/agents` lists it, and the first agent of that list otherwise,
+so a new recipe never names an agent the run cannot find. The text shown in
+step 2 is the text the create sends, so what is approved is what is written.
+
+**New recipe** stays focusable but unavailable while a run is active, with the
+same reason as **Start from**.
+
 ## The Library
 
 The **Library** view lists workflows shipped by the server. Ready entries open
@@ -1137,6 +1162,11 @@ after the run passed (`next-run-passed.png`, and
 Pull request descriptions embed these files,
 so regenerate and commit them when the UI changes.
 
+The New recipe wizard is saved on its details step
+(`next-new-workflow-details.png`) and on its review step
+(`next-new-workflow-review.png`, and `next-new-workflow-review-dark.png` in
+the dark theme).
+
 Only that script writes the PNGs. It uses its own config,
 `playwright.screenshots.config.ts`, so `npm run test:e2e`, a bare
 `npx playwright test` and editor integrations never touch committed files.
@@ -1152,6 +1182,9 @@ arm64 host draws the dimmed page in the tiles next to the dialog one level of
 colour off from CI, which runs on x86-64. The committed file is the one CI
 draws, so on an arm64 host take it from the `screenshots` artifact of a CI run
 instead of committing your own.
+
+The three New recipe captures have a dialog open too, so the same rule holds
+for them.
 
 The comparison is byte-exact, so CI fails if a committed screenshot differs by
 even one byte. After a toolchain bump (Playwright, Chromium, fonts or Node), run

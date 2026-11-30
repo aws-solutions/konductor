@@ -26,8 +26,8 @@ import { timerScheduler } from '../execution/timer-scheduler';
 import { ROOT_UNCERTAIN_CODE, type NextPorts } from '../next-ui/next-http';
 import { useEditor } from '../designer/use-editor';
 import type { LoadedWorkflow } from '../workflow/load-workflow';
-
-const NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
+import { nameErrorOf } from './name-rule';
+import { NewWorkflowDialog } from './NewWorkflowDialog';
 
 function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error && error.message !== ''
@@ -45,16 +45,16 @@ function EntryCard({
   onOpen,
   onStart,
   openRef,
-  copyDisabledReason,
+  activeRunReason,
 }: {
   entry: LibraryEntry;
   onOpen: () => void;
   onStart: () => void;
   openRef: (button: ButtonProps.Ref | null) => void;
-  copyDisabledReason?: string;
+  activeRunReason?: string;
 }) {
   const planned = entry.status === 'planned';
-  const startDisabledReason = entry.waits ?? copyDisabledReason;
+  const startDisabledReason = entry.waits ?? activeRunReason;
   const actions = (
     <SpaceBetween direction="horizontal" size="xs">
       <Button
@@ -145,23 +145,24 @@ export function LibraryView({
   ports,
   workflow,
   agents,
-  onCopy,
-  onCopyUncertain,
+  onRootMoved,
+  onRootUncertain,
   onAnnounce,
-  copyDisabledReason,
-  beforeCopy = () => true,
+  activeRunReason,
+  beforeRootMove = () => true,
   scheduler = timerScheduler,
 }: {
   ports: NextPorts;
   workflow: LoadedWorkflow;
   agents: readonly { readonly id: string; readonly summary: string }[];
-  onCopy: (document: WorkflowDocument) => void;
-  onCopyUncertain: (message: string) => void;
+  onRootMoved: (document: WorkflowDocument) => void;
+  onRootUncertain: (message: string) => void;
   onAnnounce: (message: string) => void;
-  copyDisabledReason?: string;
-  beforeCopy?: () => boolean;
+  activeRunReason?: string;
+  beforeRootMove?: () => boolean;
   scheduler?: Scheduler;
 }) {
+  const agentIds = useMemo(() => agents.map((agent) => agent.id), [agents]);
   const [read, setRead] = useState<LibraryState>();
   const list: LibraryState =
     read?.ports === ports ? read : { ports, phase: 'loading' };
@@ -174,9 +175,14 @@ export function LibraryView({
   const [copyName, setCopyName] = useState('');
   const [copyFailure, setCopyFailure] = useState<string>();
   const [saving, setSaving] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [createFailure, setCreateFailure] = useState<string>();
+  const [createSaving, setCreateSaving] = useState(false);
   const detailRequest = useRef<AbortController | undefined>(undefined);
   const copyRequest = useRef(false);
+  const createRequest = useRef(false);
   const backButton = useRef<ButtonProps.Ref>(null);
+  const newButton = useRef<ButtonProps.Ref>(null);
   const entryButtons = useRef(new Map<string, ButtonProps.Ref>());
   const restoreFocus = useRef<string | undefined>(undefined);
 
@@ -241,26 +247,21 @@ export function LibraryView({
 
   const startFrom = useCallback(
     (entry: LibraryEntry) => {
-      if (copyDisabledReason !== undefined) return;
+      if (activeRunReason !== undefined) return;
       setCopying(entry);
       setCopyName(copyNameOf(entry));
       setCopyFailure(undefined);
     },
-    [copyDisabledReason],
+    [activeRunReason],
   );
-  const nameError =
-    copyName === ''
-      ? 'Enter a workflow name.'
-      : NAME_PATTERN.test(copyName)
-        ? undefined
-        : 'Use 1 to 64 lowercase letters, numbers, or hyphens, starting with a letter or number.';
+  const nameError = nameErrorOf(copyName, 'Enter a workflow name.');
   function createCopy() {
     if (
       !copying ||
       nameError ||
-      copyDisabledReason !== undefined ||
+      activeRunReason !== undefined ||
       copyRequest.current ||
-      !beforeCopy()
+      !beforeRootMove()
     )
       return;
     copyRequest.current = true;
@@ -271,11 +272,11 @@ export function LibraryView({
       .then((document) => {
         setCopying(undefined);
         onAnnounce(`${copyName} created and opened.`);
-        onCopy(document);
+        onRootMoved(document);
       })
       .catch((error: unknown) => {
         if (error instanceof ApiError && error.code === ROOT_UNCERTAIN_CODE) {
-          onCopyUncertain(error.message);
+          onRootUncertain(error.message);
         } else {
           setCopyFailure(messageOf(error, 'The workflow was not copied.'));
         }
@@ -283,6 +284,43 @@ export function LibraryView({
       .finally(() => {
         copyRequest.current = false;
         setSaving(false);
+      });
+  }
+
+  function closeWizard() {
+    setCreating(false);
+    setCreateFailure(undefined);
+    newButton.current?.focus();
+  }
+
+  function createWorkflow(name: string, text: string) {
+    if (
+      activeRunReason !== undefined ||
+      createRequest.current ||
+      !beforeRootMove()
+    ) {
+      return;
+    }
+    createRequest.current = true;
+    setCreateSaving(true);
+    setCreateFailure(undefined);
+    void ports
+      .createWorkflow(name, text)
+      .then((document) => {
+        setCreating(false);
+        onAnnounce(`${name} created and opened.`);
+        onRootMoved(document);
+      })
+      .catch((error: unknown) => {
+        if (error instanceof ApiError && error.code === ROOT_UNCERTAIN_CODE) {
+          onRootUncertain(error.message);
+        } else {
+          setCreateFailure(messageOf(error, 'The recipe was not created.'));
+        }
+      })
+      .finally(() => {
+        createRequest.current = false;
+        setCreateSaving(false);
       });
   }
 
@@ -308,8 +346,8 @@ export function LibraryView({
                   </Button>
                   <Button
                     variant="primary"
-                    disabled={copyDisabledReason !== undefined}
-                    disabledReason={copyDisabledReason}
+                    disabled={activeRunReason !== undefined}
+                    disabledReason={activeRunReason}
                     onClick={() => startFrom(opened.entry)}
                   >
                     Start from
@@ -335,7 +373,25 @@ export function LibraryView({
           </SpaceBetween>
         ) : (
           <SpaceBetween size="m">
-            <Header variant="h2">Workflow Library</Header>
+            <Header
+              variant="h2"
+              actions={
+                <Button
+                  ref={newButton}
+                  variant="primary"
+                  disabled={activeRunReason !== undefined}
+                  disabledReason={activeRunReason}
+                  onClick={() => {
+                    setCreateFailure(undefined);
+                    setCreating(true);
+                  }}
+                >
+                  New recipe
+                </Button>
+              }
+            >
+              Workflow Library
+            </Header>
             {list.phase === 'failed' && (
               <Alert type="error">{list.message}</Alert>
             )}
@@ -352,7 +408,7 @@ export function LibraryView({
                 <EntryCard
                   key={entry.name}
                   entry={entry}
-                  copyDisabledReason={copyDisabledReason}
+                  activeRunReason={activeRunReason}
                   onOpen={() => open(entry)}
                   onStart={() => startFrom(entry)}
                   openRef={(button) => {
@@ -362,6 +418,16 @@ export function LibraryView({
                 />
               ))}
           </SpaceBetween>
+        )}
+        {creating && (
+          <NewWorkflowDialog
+            agents={agentIds}
+            saving={createSaving}
+            failure={createFailure}
+            createDisabledReason={activeRunReason}
+            onDismiss={closeWizard}
+            onCreate={createWorkflow}
+          />
         )}
         <Modal
           visible={copying !== undefined}
@@ -378,9 +444,9 @@ export function LibraryView({
                   variant="primary"
                   loading={saving}
                   disabled={
-                    nameError !== undefined || copyDisabledReason !== undefined
+                    nameError !== undefined || activeRunReason !== undefined
                   }
-                  disabledReason={copyDisabledReason}
+                  disabledReason={activeRunReason}
                   onClick={createCopy}
                 >
                   Create copy
