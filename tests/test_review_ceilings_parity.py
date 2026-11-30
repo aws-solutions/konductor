@@ -203,9 +203,10 @@ def test_pass_clause_is_scoped_to_the_tasks_own_output_or_the_fix():
 def test_an_open_finding_is_delivered_as_unresolved_not_a_stop():
     item = _item_6("konductor")
     assert (
-        "keeps the task from closing as a clean pass: finish the other artifacts, leave the artifact as it is, and "
-        "end your final reply with `UNRESOLVED:`, each open finding with its location, and each artifact that "
-        "depends on it. When a person can answer, ask them. When nobody can, do not stop."
+        "keeps the task from closing as a clean pass: leave the artifact as it is and finish the artifacts that do "
+        "not depend on it. When a person can answer, ask them before you build what depends on it. When nobody can, "
+        "build that too and do not stop. End your final reply with `UNRESOLVED:`, each open finding with its "
+        "location, and each artifact that depends on it."
     ) in item
     assert STOP_SCOPE_WORDING not in item
     assert "instead of proceeding" not in item
