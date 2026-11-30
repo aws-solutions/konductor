@@ -38,6 +38,8 @@ def test_the_self_check_asks_whether_the_tree_holds_the_named_results():
     prompt = _prompt()
     assert "- Before your final reply: does the working tree hold every result the request names" in prompt
     assert "never simulate it silently" in prompt
+    # With nobody to answer, a hard-to-undo change waits, as the no-stop rule says.
+    assert "when nobody can answer and the change is hard to undo, leave it undone and end with the question;" in prompt
     assert "A request only for a plan, a proposal or a review does not change the tree." in prompt
 
 
