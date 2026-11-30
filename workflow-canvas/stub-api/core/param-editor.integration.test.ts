@@ -207,6 +207,43 @@ describe('parameter editing through check and save', () => {
     );
   });
 
+  it('clears a default to a missing key, so a run asks for the value again', () => {
+    const text = [
+      'format: konductor/1',
+      'name: hello',
+      'version: 0.1.0',
+      'intent:',
+      '  outcome: Add a greeting',
+      'params:',
+      '  env:',
+      '    default: prod',
+      '    required: true',
+      'stages:',
+      '  - name: draft',
+      '    agent: k-developer',
+      '',
+    ].join('\n');
+    const opened = checkWorkflowText(text, 'hello');
+    expect(opened.view?.params?.env).toMatchObject({ default: 'prod' });
+    let state = reduce(undefined, {
+      type: 'open',
+      document: { ...HELLO_DOCUMENT, text, view: opened.view! },
+    })!;
+    const env = state.draft.params.find((param) => param.name === 'env')!;
+
+    state = reduce(state, {
+      type: 'set-param',
+      id: env.id,
+      change: { default: '' },
+    })!;
+    const written = textOf(state)!;
+
+    expect(written).toBe(text.replace('    default: prod\n', ''));
+    const checked = checkWorkflowText(written, 'hello');
+    expect(checked.errors).toBe(0);
+    expect(checked.view?.params?.env?.default).toBeUndefined();
+  });
+
   it('returns a write blocker for a YAML-shaped parameter name', () => {
     const text =
       'format: konductor/1\nname: hello\nversion: 0.1.0\nintent:\n  outcome: Add a greeting\nparams:\n  old: {}\nstages:\n  - name: draft\n    agent: k-developer\n';

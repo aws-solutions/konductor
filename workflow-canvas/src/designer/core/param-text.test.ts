@@ -204,6 +204,94 @@ describe('withParams', () => {
     });
   });
 
+  it('removes the line of an emptied field and keeps the others', () => {
+    const text = [
+      'params:',
+      '  env:',
+      '    description: Target # keep',
+      '    default: prod',
+      '    required: true',
+      'stages:',
+      '  - name: draft',
+      '    agent: k-developer',
+      '',
+    ].join('\n');
+    const env = {
+      name: 'env',
+      description: 'Target',
+      default: 'prod',
+      required: true,
+    };
+
+    expect(withParams(text, [changed(env, 0, { default: '' })])).toEqual({
+      ok: true,
+      text: text.replace('    default: prod\n', ''),
+    });
+  });
+
+  it.each([
+    ['LF', '\n', true],
+    ['CRLF', '\r\n', true],
+    ['no final newline', '\n', false],
+  ])(
+    'writes an empty mapping when the last field is emptied (%s)',
+    (_name, eol, finalEol) => {
+      const lines = [
+        'params:',
+        '  env: # note',
+        '    default: prod',
+        'stages:',
+        '  - name: draft',
+        '    agent: k-developer',
+      ];
+      const text = lines.join(eol) + (finalEol ? eol : '');
+      const expected =
+        lines
+          .filter((line) => !line.startsWith('    default:'))
+          .map((line) =>
+            line.startsWith('  env:') ? '  env: {} # note' : line,
+          )
+          .join(eol) + (finalEol ? eol : '');
+
+      expect(
+        withParams(text, [
+          changed({ name: 'env', default: 'prod' }, 0, { default: '' }),
+        ]),
+      ).toEqual({ ok: true, text: expected });
+    },
+  );
+
+  it('keeps a comment of the declaration when its last field is emptied', () => {
+    const text =
+      'params:\n  env:\n    # why prod\n    default: prod\nstages:\n  - name: draft\n    agent: k-developer\n';
+
+    expect(
+      withParams(text, [
+        changed({ name: 'env', default: 'prod' }, 0, { default: '' }),
+      ]),
+    ).toEqual({
+      ok: true,
+      text: 'params:\n  env: {}\n    # why prod\nstages:\n  - name: draft\n    agent: k-developer\n',
+    });
+  });
+
+  it('keeps a field the same edit adds when another is emptied', () => {
+    const text =
+      'params:\n  env:\n    default: prod\nstages:\n  - name: draft\n    agent: k-developer\n';
+
+    expect(
+      withParams(text, [
+        changed({ name: 'env', default: 'prod' }, 0, {
+          default: '',
+          required: true,
+        }),
+      ]),
+    ).toEqual({
+      ok: true,
+      text: text.replace('    default: prod\n', '    required: true\n'),
+    });
+  });
+
   it('refuses a source-backed row when no params source plan exists', () => {
     const text =
       'format: konductor/1\nstages:\n  - name: draft\n    agent: k-developer\n';

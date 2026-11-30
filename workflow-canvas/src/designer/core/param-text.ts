@@ -320,6 +320,9 @@ function editItem(
     };
   }
   const additions: Line[] = [];
+  // An emptied text field loses its line rather than writing `""`: an empty
+  // default satisfies a required param on a run, so the two are not the same.
+  const removed = new Set<number>();
   for (const key of ['description', 'default', 'required'] as const) {
     const beforeValue =
       key === 'required' ? (before.required ?? false) : (before[key] ?? '');
@@ -329,6 +332,10 @@ function editItem(
     const value =
       key === 'required' ? String(param.required) : scalar(param[key]);
     if (field) {
+      if (key !== 'required' && param[key] === '') {
+        removed.add(field.line);
+        continue;
+      }
       const line = lines[field.line]!;
       lines[field.line] = {
         ...line,
@@ -336,6 +343,20 @@ function editItem(
       };
     } else if (key === 'required' ? param.required : param[key] !== '') {
       additions.push({ text: `${fieldIndent}${key}: ${value}`, eol });
+    }
+  }
+  if (removed.size > 0) {
+    const left = [...item.fields.values()].filter(
+      (field) => !removed.has(field.line),
+    );
+    lines = lines.filter((_, index) => !removed.has(index));
+    if (left.length === 0 && additions.length === 0) {
+      const header = lines[0]!;
+      const colon = header.text.indexOf(':');
+      lines[0] = {
+        ...header,
+        text: `${header.text.slice(0, colon + 1)} {}${header.text.slice(colon + 1)}`,
+      };
     }
   }
   if (additions.length === 0) return lines;
@@ -363,7 +384,10 @@ export function paramsInPlaceBlocker(
   return typeof plan === 'string' ? plan : undefined;
 }
 
-/** Writes changed parameter ranges while preserving every other byte. */
+/**
+ * Writes changed parameter ranges while preserving every byte the change does
+ * not touch. An emptied `description` or `default` loses its line.
+ */
 export function withParams(
   text: string,
   params: readonly ParamToWrite[],
