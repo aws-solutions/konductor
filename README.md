@@ -243,7 +243,8 @@ for the full fallback chain.
 
 `konductor` is where you start. It does the work in your session and brings in one fresh specialist
 reviewer at each phase gate; it spawns a specialist to do work only for a tool, skill or SOP it lacks
-or for parallel work on disjoint files. A failed review gets one fix and one re-review; a CRITICAL or IMPORTANT finding still open after that is reported to you. On Kiro CLI it trusts only reads, so
+or for work it splits into a team (one writer per independent part, or the owner of each phase for a
+request of three or more phases). A failed review gets one fix and one re-review; a CRITICAL or IMPORTANT finding still open after that is reported to you. On Kiro CLI it trusts only reads, so
 each write and shell command asks you first; widen `allowedTools` in your agent config if you want
 fewer prompts.
 
@@ -294,7 +295,7 @@ See [What each agent can do to your machine](docs/user-guide/agents.md#what-each
 
 ### Orchestration mode
 
-`konductor` runs in one of two modes. `auto`, the default, is the single-writer shape described
+`konductor` runs in one of two modes. `auto`, the default, is the adaptive shape described
 above. `coordinator` makes `konductor` read-only: it hands every change to a specialist and checks
 the result, the way the mux and cmux orchestrators work. There is no command for this setting; edit
 your user config by hand:
