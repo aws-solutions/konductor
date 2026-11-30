@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Stub test of run-owner-queue.sh: stub step scripts, a stub aws and a stub kiro-cli stand in, so no model call or spend happens.
+# Cases: --plan prints the order and caps and writes nothing; any other flag is refused; a test override without a test lock
+# refuses; the paid path waits for the study chain's lock, freezes and checks the v5q arm, runs the nine steps in order with
+# the approved caps (an owner shell's exported cap is ignored) and the D-334 --plan before --go --cap 90; a rerun skips every
+# done step; a failed step stops the queue; an expired AWS profile stops it before a judge step; a wrong arm hash or kiro-cli
+# sha stops it; a high load stops it before D-334; the summary and the one-line log say what happened.
+#   bash test-run-owner-queue.sh
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+SUT=$HERE/run-owner-queue.sh
+T=$(mktemp -d "${KIROCREW_SCRATCH:-${TMPDIR:-/tmp}}/test-owner-queue.XXXX")
+trap 'rm -rf "$T"' EXIT
+pass=0
+fail() { echo "FAIL: $*"; echo "--- out"; cat "$T/out" 2>/dev/null; echo "--- log"; cat "$T/q.log" 2>/dev/null; echo "--- calls"; cat "$T/calls" 2>/dev/null; exit 1; }
+ok() { pass=$((pass + 1)); }
+
+# A fake repo R (a clean git checkout) with stub step scripts that log their name, arguments and caps to $T/calls.
+mkdir -p "$T/R/bench/ops/workspace" "$T/bin"
+for s in run-v4-followups.sh run-pack-rejudge.sh run-explain-probe.sh run-debt-d334-recheck.sh; do
+  cat > "$T/R/bench/ops/workspace/$s" <<EOF
+#!/usr/bin/env bash
+T=$T
+EOF
+  cat >> "$T/R/bench/ops/workspace/$s" <<'EOF'
+name=$(basename "$0" .sh)
+echo "$name $* caps=PACK:${PACK_CAP:-} EXPLAIN:${EXPLAIN_CAP:-} PAIR:${PAIR_CAP:-} CARD:${CARD_CAP:-}/${CARD_RUN_LIMIT:-} L1:${L1_CAP:-} SP:${SP_CAP:-}/${SP_LIMIT:-} PO:${PO_CAP:-}/${PO_LIMIT:-} V5Q:${V5Q_CAP:-}/${V5Q_JUDGE_CAP:-}/${V5Q_LIMIT_VANILLA:-}/${V5Q_LIMIT_ADAPTIVE:-} S:${S:-} OWN_LOCK:${OWN_LOCK:-} WS:${KONDUCTOR_WS:-}" >> "$T/calls"
+key="$name-${1:-}"
+if [ "$name $1 $2" = "run-v4-followups v5q --plan" ]; then
+  mkdir -p "$T/S/followup/v5q"; echo "{\"variantHash\":\"$(cat "$T/hash")\"}" > "$T/S/followup/v5q/plan.json"
+fi
+[ -e "$T/fail-$key" ] && { echo "STOP: stub failure"; exit 1; }
+exit 0
+EOF
+  chmod +x "$T/R/bench/ops/workspace/$s"
+done
+git -C "$T/R" init -q && git -C "$T/R" add -A && git -C "$T/R" -c user.email=t@t -c user.name=t commit -qm stub || fail "git init"
+printf '#!/bin/sh\nexit 0\n' > "$T/kiro"; chmod +x "$T/kiro"
+KSHA=$(sha256sum "$T/kiro" | cut -d' ' -f1)
+printf '#!/bin/sh\n[ -e %s/aws-expired ] && exit 255\nexit 0\n' "$T" > "$T/bin/aws"; chmod +x "$T/bin/aws"
+GOOD=e0f63c70b90d0141c110df1cb73411480967f81ddbd183fab548c49ca5209593
+
+fresh() {
+  rm -rf "$T/S" "$T/Q" "$T/q.log" "$T/calls" "$T"/fail-* "$T/aws-expired"; mkdir -p "$T/S"
+  echo "$GOOD" > "$T/hash"; echo "0.50 0.40 0.30 1/100 1" > "$T/load"; : > "$T/calls"
+}
+run() {
+  PATH=$T/bin:$PATH QUEUE_LOCK=$T/queue.lock R=$T/R S=$T/S QDIR=$T/Q QLOG=$T/q.log REST_LOCK=$T/rest.lock POLL_S=${POLL_T:-1} \
+    KBIN=$T/kiro KBIN_SHA=${KBIN_SHA_T:-$KSHA} LOAD_FILE=$T/load LOAD_WAIT_MAX=${LOAD_MAX_T:-2} bash "$SUT" "$@" > "$T/out" 2>&1
+}
+calls() { grep -c . "$T/calls"; }
+order() { awk '{ a = $2; if (a ~ /^caps=/) a = ""; print $1 "-" a }' "$T/calls" | paste -sd' ' -; }
+FULL='run-v4-followups-v5q run-pack-rejudge---foreground run-explain-probe- run-v4-followups-pairwise run-v4-followups-l1probe run-v4-followups-skillprobe run-v4-followups-planonly run-v4-followups-v5q run-v4-followups-carddemo run-debt-d334-recheck---plan run-debt-d334-recheck---go'
+
+# 1. --plan: the order and the caps, nothing written, no step called
+fresh; run --plan || fail "--plan exit"
+for s in 'pack rejudge' 'USD 4' 'explain probe' 'USD 1' 'pairwise' 'USD 5' 'l1probe' 'skillprobe' '270 credits' 'planonly' '30 credits' 'v5q' '1200 credits and USD 10' 'carddemo' '400 credits' 'D-334' '90 counted credits' 'e0f63c70b90d'; do
+  grep -q "$s" "$T/out" || fail "--plan lacks '$s'"
+done
+[ ! -e "$T/Q" ] && [ ! -e "$T/q.log" ] && [ "$(calls)" = 0 ] || fail "--plan wrote or ran"
+ok
+# 2. a cap flag or any other argument is refused; no step called
+fresh; run --cap 500; [ $? = 64 ] && [ "$(calls)" = 0 ] || fail "an extra flag was not refused"
+fresh; run --foreground --cap 9; [ $? = 64 ] && [ "$(calls)" = 0 ] || fail "--foreground --cap was not refused"
+ok
+# 3. a test override without a test QUEUE_LOCK refuses before anything (the owner's real queue lock is never taken)
+for ov in "R=$T/R" "S=$T/S" "QDIR=$T/Q" "KBIN=$T/kiro" "POLL_S=1" "REST_LOCK=$T/x"; do
+  env -u QUEUE_LOCK "$ov" bash "$SUT" --plan > "$T/out" 2>&1; rc=$?
+  [ "$rc" = 2 ] && grep -q 'test override' "$T/out" || fail "$ov without QUEUE_LOCK did not refuse (exit $rc)"
+done
+ok
+# 4. the paid path: every step once, in order, with the approved caps; an exported owner cap does not leak in
+fresh; V5Q_CAP=5000 SP_CAP=999 PACK_CAP=40 run --foreground || fail "paid exit: $(tail -3 "$T/out")"
+[ "$(order)" = "$FULL" ] || fail "order: $(order)"
+grep -q '^run-pack-rejudge --foreground caps=PACK:4 ' "$T/calls" || fail "pack cap"
+grep -q '^run-explain-probe  caps=PACK: EXPLAIN:1.00 ' "$T/calls" || fail "explain cap"
+grep -q '^run-v4-followups pairwise --foreground caps=.*PAIR:5 ' "$T/calls" || fail "pairwise cap"
+grep -q '^run-v4-followups l1probe --foreground caps=.*L1:5 ' "$T/calls" || fail "l1probe cap"
+grep -q '^run-v4-followups skillprobe --foreground caps=.*SP:270/15 ' "$T/calls" || fail "skillprobe cap"
+grep -q '^run-v4-followups planonly --foreground caps=.*PO:30/10 ' "$T/calls" || fail "planonly cap"
+grep -q '^run-v4-followups v5q --foreground caps=.*V5Q:1200/10/30/80 ' "$T/calls" || fail "v5q cap: $(grep 'v5q --foreground' "$T/calls")"
+grep -q '^run-v4-followups carddemo --foreground caps=.*CARD:400/270 ' "$T/calls" || fail "carddemo cap"
+grep -q '^run-debt-d334-recheck --go --cap 90 caps=' "$T/calls" || fail "d334 cap"
+! grep -q '5000\|999\|PACK:40' "$T/calls" || fail "an exported cap leaked into a step"
+! grep -q "S:$T/S\|OWN_LOCK:[^ ]" "$T/calls" || fail "a test override leaked into a step"
+grep -q 'WS:/' "$T/calls" || fail "KONDUCTOR_WS not passed"
+[ "$(grep -c ': ok$' "$T/q.log")" = 9 ] && grep -q 'queue: all 9 steps done' "$T/q.log" || fail "log lines: $(cat "$T/q.log")"
+[ "$(grep -c '^ok ' "$T/Q/summary.txt")" = 9 ] || fail "summary: $(cat "$T/Q/summary.txt")"
+ok
+# 5. a rerun skips every done step and calls nothing
+: > "$T/calls"; run --foreground || fail "rerun exit"
+[ "$(calls)" = 0 ] && [ "$(grep -c ': skipped (done)' "$T/q.log")" = 9 ] || fail "rerun: $(calls) calls"
+ok
+# 6. a failed step stops the queue: nothing after it runs, the log and summary say where, the exit is not 0
+fresh; touch "$T/fail-run-v4-followups-skillprobe"; run --foreground && fail "a failed step exited 0"
+[ "$(order)" = 'run-v4-followups-v5q run-pack-rejudge---foreground run-explain-probe- run-v4-followups-pairwise run-v4-followups-l1probe run-v4-followups-skillprobe' ] || fail "after a failure: $(order)"
+grep -q 'skillprobe (270 credits, 15 a run): FAILED (exit 1)' "$T/q.log" && grep -q '^FAILED skillprobe' "$T/Q/summary.txt" && grep -q '^not run planonly' "$T/Q/summary.txt" || fail "failure lines: $(cat "$T/q.log")"
+# and the rerun resumes at the failed step
+rm -f "$T/fail-run-v4-followups-skillprobe"; : > "$T/calls"; run --foreground || fail "resume exit"
+[ "$(order)" = 'run-v4-followups-v5q run-v4-followups-skillprobe run-v4-followups-planonly run-v4-followups-v5q run-v4-followups-carddemo run-debt-d334-recheck---plan run-debt-d334-recheck---go' ] || fail "resume order: $(order)"
+ok
+# 7. an expired AWS profile stops the queue before the first judge step, with one clear line and no retry
+fresh; touch "$T/aws-expired"; run --foreground && fail "expired AWS exited 0"
+[ "$(order)" = 'run-v4-followups-v5q' ] && grep -q 'STOP: AWS profile default is expired or missing before pack rejudge' "$T/q.log" || fail "aws stop: $(order) $(cat "$T/q.log")"
+ok
+# 8. a wrong arm hash or a wrong kiro-cli sha stops the queue before any paid step
+fresh; echo 99525e679f17aaaa > "$T/hash"; run --foreground && fail "wrong arm exited 0"
+[ "$(order)" = 'run-v4-followups-v5q' ] && grep -q 'STOP: the frozen v5q arm is 99525e679f17' "$T/q.log" || fail "arm stop: $(cat "$T/q.log")"
+fresh; KBIN_SHA_T=deadbeef run --foreground && fail "wrong pin exited 0"
+[ "$(calls)" = 0 ] && grep -q 'STOP: .* is not the pinned kiro-cli' "$T/q.log" || fail "pin stop: $(cat "$T/q.log")"
+ok
+# 9. a load of 4 or more before D-334 waits LOAD_WAIT_MAX polls, then stops (D-334 refuses at that load)
+fresh; echo "7.10 6.00 5.00 1/100 1" > "$T/load"; run --foreground && fail "high load exited 0"
+! grep -q 'd334-recheck --go' "$T/calls" && grep -q 'STOP: the load stayed at 4 or more' "$T/q.log" || fail "load stop: $(cat "$T/q.log")"
+ok
+# 10. the study chain holds its lock: the queue waits, logs it once, and goes on when the lock is free
+fresh; exec 7> "$T/rest.lock"; flock -n 7 || fail "test could not take the rest lock"
+(exec 7>&-; run --foreground) & qpid=$!
+sleep 3; [ "$(calls)" = 0 ] || fail "a step ran while the chain held its lock"
+exec 7>&-
+wait "$qpid" || fail "queue after the wait: $(tail -3 "$T/out")"
+grep -q 'waiting for the study chain' "$T/q.log" && grep -q 'study chain ended' "$T/q.log" && [ "$(order)" = "$FULL" ] || fail "wait: $(cat "$T/q.log")"
+ok
+# 11. a second queue refuses while one runs (the queue lock)
+fresh; exec 6> "$T/queue.lock"; flock -n 6 || fail "test could not take the queue lock"
+run --foreground && fail "a second queue ran"
+[ "$(calls)" = 0 ] && grep -q 'another owner queue' "$T/out" || fail "second queue: $(cat "$T/out")"
+exec 6>&-
+ok
+echo "ALL PASS ($pass cases)"
