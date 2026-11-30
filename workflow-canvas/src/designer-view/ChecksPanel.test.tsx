@@ -3,7 +3,11 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import type { DraftCheck } from '../designer/core/draft';
-import { ChecksPanel } from './ChecksPanel';
+import {
+  CHECK_RUN_BLANK_ERROR,
+  CHECK_RUN_ERROR,
+} from '../designer/core/checks-spots';
+import { ChecksPanel, checkRowErrors } from './ChecksPanel';
 
 const CHECKS: DraftCheck[] = [
   { key: 'c1', id: 'exists', kind: 'file', file: 'PLAN.md', run: [] },
@@ -157,5 +161,61 @@ describe('ChecksPanel focus', () => {
         screen.getByRole('button', { name: 'Add check' }),
       ),
     );
+  });
+});
+
+describe('ChecksPanel blank run arguments', () => {
+  const runOf = (run: readonly string[]) =>
+    [{ ...CHECKS[1]!, run }] as DraftCheck[];
+
+  it.each([
+    ['a trailing blank line', ['npm', 'test', '']],
+    ['a leading blank line', ['', 'npm', 'test']],
+    ['a blank line between arguments', ['npm', '', 'test']],
+    ['a line of spaces', ['npm', '  ']],
+  ])('reports %s as a row error', (_, run) => {
+    render(
+      <ChecksPanel
+        checks={runOf(run)}
+        onChange={() => {}}
+        onAdd={() => {}}
+        onRemove={() => {}}
+      />,
+    );
+    const field = screen.getByRole('textbox', { name: /^run$/ });
+
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(describedText(field)).toContain(CHECK_RUN_BLANK_ERROR);
+  });
+
+  it('reports an empty box as a missing argument, not a blank one', () => {
+    render(
+      <ChecksPanel
+        checks={runOf([])}
+        onChange={() => {}}
+        onAdd={() => {}}
+        onRemove={() => {}}
+      />,
+    );
+    const field = screen.getByRole('textbox', { name: /^run$/ });
+
+    expect(describedText(field)).toContain(CHECK_RUN_ERROR);
+    expect(describedText(field)).not.toContain(CHECK_RUN_BLANK_ERROR);
+  });
+
+  it('leaves a run of real arguments without an error', () => {
+    expect(checkRowErrors(runOf(['npm', 'run', 'test']))).toEqual({ c2: {} });
+  });
+
+  it('flags the blank line typing Enter leaves after the last argument', () => {
+    render(<Harness initial={runOf(['npm', 'test'])} />);
+    const field = screen.getByRole('textbox', { name: /^run$/ });
+    expect(describedText(field)).not.toContain(CHECK_RUN_BLANK_ERROR);
+
+    fireEvent.change(field, { target: { value: 'npm\ntest\n' } });
+
+    const flagged = screen.getByRole('textbox', { name: /^run$/ });
+    expect(flagged.getAttribute('aria-invalid')).toBe('true');
+    expect(describedText(flagged)).toContain(CHECK_RUN_BLANK_ERROR);
   });
 });
