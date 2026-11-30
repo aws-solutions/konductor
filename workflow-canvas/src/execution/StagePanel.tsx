@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import Tabs from '@cloudscape-design/components/tabs';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import type { WorkflowView } from '../api/types';
 import { CodeLines } from '../code-pane/CodeLines';
 import { textLines } from '../designer-view/text-lines';
@@ -11,6 +11,9 @@ import type { FollowedStage } from './core/run-follow';
 import { stagePanelView, type StagePanelView } from './core/stage-panel';
 import type { ReasonSentence } from './core/stage-detail';
 import './stage-panel.css';
+
+/** The tab a panel opens on, for the caller that holds which one is chosen. */
+export const STAGE_PANEL_FIRST_TAB = 'agent';
 
 const NOT_IN_FILE =
   'The saved file no longer has this stage, so its keys are not shown.';
@@ -111,6 +114,10 @@ function YamlTab({
  * the saved file. Everything in it is read-only. The tabs are Cloudscape
  * `Tabs`, as the Design view's side panel uses, so the arrow keys move
  * between them and each panel is reachable with Tab.
+ *
+ * Which tab is chosen belongs to the caller, not here: the panel is mounted
+ * again for each stage, so a tab held here would drop back to Agent every
+ * time the run moved on.
  */
 export function StagePanel({
   stage,
@@ -121,6 +128,8 @@ export function StagePanel({
   runFinished,
   checks,
   reasonSentence,
+  tab,
+  onTab,
 }: {
   /** The stage as `applyRunEvents` keeps it. */
   stage: FollowedStage;
@@ -140,8 +149,11 @@ export function StagePanel({
   /** The checks this stage waits for, in the order of the file. */
   checks: readonly CheckRow[];
   reasonSentence: ReasonSentence;
+  /** The chosen tab, which the caller holds so it outlives this panel. */
+  tab: string;
+  /** Told the tab a person chose. */
+  onTab: (tab: string) => void;
 }) {
-  const [tab, setTab] = useState('agent');
   const keys = stagePanelView(workflow, stage.name, harness);
   return (
     <section className="wf-stage-panel" data-testid="run-stage-panel">
@@ -164,7 +176,7 @@ export function StagePanel({
             scrollRightAriaLabel: 'Scroll tabs right',
           }}
           activeTabId={tab}
-          onChange={({ detail }) => setTab(detail.activeTabId)}
+          onChange={({ detail }) => onTab(detail.activeTabId)}
           tabs={[
             { id: 'agent', label: 'Agent', content: <AgentTab stage={keys} /> },
             {
