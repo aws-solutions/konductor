@@ -133,6 +133,12 @@ test('run-explain-probe.sh: --plan writes nothing, the paid path runs a stub jud
   const under = spawnSync('bash', [sh], { env: { ...env, OUT: path.join(root, 'x') }, encoding: 'utf8' });
   assert.notEqual(under.status, 0);
   assert.match(under.stderr, /must not be under/);
+  // D-332: a test override without a test lock is refused before any lock or step.
+  const noLock = { ...env };
+  delete noLock.OWN_LOCK;
+  const refused = spawnSync('bash', [sh, '--plan'], { env: noLock, encoding: 'utf8' });
+  assert.equal(refused.status, 2);
+  assert.match(refused.stderr, /refusing: ROOT is set/);
 });
 
 test('the committed item list names 10 items of the blind rejudge and pack criteria that exist', () => {

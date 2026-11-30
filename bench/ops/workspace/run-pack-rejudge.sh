@@ -16,6 +16,15 @@
 # Test overrides: S, R, BENCH_JS, HOST_CHECK=0, GIT_CHECK=0, OWN_LOCK, PACK_REV, PACK_CAP.
 set -u -o pipefail
 
+# A test override needs a test OWN_LOCK, so a stub run never takes the owner's real study lock (DEBT D-332).
+REAL_LOCK=/var/tmp/konductor-prompt-fix.lock
+if [ -z "${OWN_LOCK:-}" ] || [ "$OWN_LOCK" = "$REAL_LOCK" ]; then
+  for v in S R BENCH_JS; do
+    if [ -n "${!v:-}" ]; then echo "refusing: $v is set (a test override) but OWN_LOCK is not a test lock; set OWN_LOCK too (D-332)" >&2; exit 2; fi
+  done
+  if [ "${HOST_CHECK:-1}" = 0 ] || [ "${GIT_CHECK:-1}" = 0 ]; then echo "refusing: HOST_CHECK=0 or GIT_CHECK=0 (a test override) without a test OWN_LOCK (D-332)" >&2; exit 2; fi
+fi
+
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 R=${R:-$(cd "$HERE/../../.." && pwd -P)}
 S=${S:-/var/tmp/konductor-prompt-fix-v4}
@@ -30,7 +39,7 @@ PANEL=gpt-5.6-luna,deepseek-3.2,qwen3-coder-next
 PROFILE=${AWS_PROFILE_NAME:-default}
 PACK_CAP=${PACK_CAP:-4}
 PACK_RESERVE=${PACK_RESERVE:-0.20}
-OWN_LOCK=${OWN_LOCK:-/var/tmp/konductor-prompt-fix.lock}
+OWN_LOCK=${OWN_LOCK:-$REAL_LOCK}
 HOST_CHECK=${HOST_CHECK:-1}; GIT_CHECK=${GIT_CHECK:-1}
 TASKS_C=$S/tasks-c/tasks
 

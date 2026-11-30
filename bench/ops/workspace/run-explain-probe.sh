@@ -14,6 +14,15 @@
 # Test overrides: R, ROOT, OUT, ITEMS (an item list file), OWN_LOCK, HOST_CHECK=0 (no AWS check), EXPLAIN_JUDGE_CMD (a stub judge).
 set -u -o pipefail
 
+# A test override needs a test OWN_LOCK, so a stub run never takes the owner's real study lock (DEBT D-332).
+REAL_LOCK=/var/tmp/konductor-prompt-fix.lock
+if [ -z "${OWN_LOCK:-}" ] || [ "$OWN_LOCK" = "$REAL_LOCK" ]; then
+  for v in R ROOT OUT ITEMS EXPLAIN_JUDGE_CMD; do
+    if [ -n "${!v:-}" ]; then echo "refusing: $v is set (a test override) but OWN_LOCK is not a test lock; set OWN_LOCK too (D-332)" >&2; exit 2; fi
+  done
+  if [ "${HOST_CHECK:-1}" = 0 ]; then echo "refusing: HOST_CHECK=0 (a test override) without a test OWN_LOCK (D-332)" >&2; exit 2; fi
+fi
+
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 R=${R:-$(cd "$HERE/../../.." && pwd -P)}
 ROOT=${ROOT:-/var/tmp/konductor-prompt-fix-v4/followup/blind/runs}
@@ -21,7 +30,7 @@ OUT=${OUT:-/var/tmp/konductor-prompt-fix-v4/followup/explain}
 EXPLAIN_CAP=${EXPLAIN_CAP:-1.00}
 RESERVE=${RESERVE:-0.03}
 PROFILE=${AWS_PROFILE_NAME:-default}
-OWN_LOCK=${OWN_LOCK:-/var/tmp/konductor-prompt-fix.lock}
+OWN_LOCK=${OWN_LOCK:-$REAL_LOCK}
 HOST_CHECK=${HOST_CHECK:-1}
 JS=$R/bench/ops/judge-explain/explain.js
 ITEMS=${ITEMS:-$R/bench/ops/judge-explain/items-2026-11-30.json}

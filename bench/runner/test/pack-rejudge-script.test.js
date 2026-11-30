@@ -100,3 +100,15 @@ test('the cap stops before a run that could pass it; a wrong pin and a held lock
   assert.match(held.stdout, /holds/);
   assert.equal(calls(c.env).length, 0);
 });
+
+test('a test override without a test lock is refused before any lock or step (D-332)', () => {
+  const { env } = setup();
+  for (const lock of [undefined, '/var/tmp/konductor-prompt-fix.lock']) {
+    const e = { ...env, OWN_LOCK: lock };
+    if (lock === undefined) delete e.OWN_LOCK;
+    const r = run(e, ['--plan']);
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.match(r.stderr, /refusing: S is set/);
+  }
+  assert.equal(calls(env).length, 0);
+});
