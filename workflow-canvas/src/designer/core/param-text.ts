@@ -268,6 +268,15 @@ function generated(
       ];
 }
 
+/** The line with an empty mapping written after its key, before any comment. */
+function withEmptyMap(line: Line): Line {
+  const colon = line.text.indexOf(':');
+  return {
+    ...line,
+    text: `${line.text.slice(0, colon + 1)} {}${line.text.slice(colon + 1)}`,
+  };
+}
+
 function appendLines(
   target: Line[],
   added: readonly Line[],
@@ -296,6 +305,9 @@ function editItem(
     };
   }
   const additions: Line[] = [];
+  // An emptied text field loses its line rather than writing `""`: an empty
+  // default satisfies a required param on a run, so the two are not the same.
+  const removed = new Set<number>();
   for (const key of ['description', 'default', 'required'] as const) {
     const beforeValue =
       key === 'required' ? (before.required ?? false) : (before[key] ?? '');
@@ -305,6 +317,10 @@ function editItem(
     const value =
       key === 'required' ? String(param.required) : scalar(param[key]);
     if (field) {
+      if (key !== 'required' && param[key] === '') {
+        removed.add(field.line);
+        continue;
+      }
       const line = lines[field.line]!;
       lines[field.line] = {
         ...line,
@@ -312,6 +328,15 @@ function editItem(
       };
     } else if (key === 'required' ? param.required : param[key] !== '') {
       additions.push({ text: `${fieldIndent}${key}: ${value}`, eol });
+    }
+  }
+  if (removed.size > 0) {
+    const left = [...item.fields.values()].filter(
+      (field) => !removed.has(field.line),
+    );
+    lines = lines.filter((_, index) => !removed.has(index));
+    if (left.length === 0 && additions.length === 0) {
+      lines[0] = withEmptyMap(lines[0]!);
     }
   }
   if (additions.length === 0) return lines;
@@ -339,7 +364,12 @@ export function paramsInPlaceBlocker(
   return typeof plan === 'string' ? plan : undefined;
 }
 
-/** Writes changed parameter ranges while preserving every other byte. */
+/**
+ * Writes changed parameter ranges while preserving every byte the change does
+ * not touch. An emptied `description` or `default` loses its line, and the
+ * last declaration removed takes the `params:` key with it, or leaves it as
+ * `params: {}` where a comment under the key has to stay.
+ */
 export function withParams(
   text: string,
   params: readonly ParamToWrite[],
@@ -390,8 +420,16 @@ export function withParams(
     if (typeof edited === 'string') return { ok: false, reason: edited };
     appendLines(body, [...item.lead, ...edited], plan.eol);
   }
+  // A `params:` key with nothing under it is YAML null, which the server
+  // refuses, so the last declaration takes the key with it. Blank lines left
+  // under the key stay where they are; a comment there has to keep an indented
+  // line above it, so the key stays as an empty mapping.
+  const emptied = body.length === 0;
+  const keptComment = plan.rest.some((line) => line.text.trim() !== '');
+  const keyLine = plan.lines[plan.key]!;
   const output = [
-    ...plan.lines.slice(0, plan.key + 1),
+    ...plan.lines.slice(0, plan.key),
+    ...(emptied ? (keptComment ? [withEmptyMap(keyLine)] : []) : [keyLine]),
     ...body,
     ...plan.rest,
     ...plan.lines.slice(plan.next),
