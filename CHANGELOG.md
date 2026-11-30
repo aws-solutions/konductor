@@ -80,6 +80,8 @@ reference.
   quoted in full. konductor writes its header lines after at most one read-only look, never writes
   `unknown` for parts the request names, and checks before its final reply that the tree holds
   every result the request names.
+- A review SUGGESTION that says a requirement of the request is unmet now counts as IMPORTANT, so
+  it is fixed instead of only listed (all three orchestrators).
 
 ## [2.0.0] - 2026-11-25
 
