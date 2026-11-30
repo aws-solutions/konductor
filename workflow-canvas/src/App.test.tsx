@@ -14,6 +14,13 @@ import { createSwapRisk } from './launch/swap-guard';
 import { ApiError } from './api/api';
 import { RunAlreadyActive } from './execution/core';
 import { COPY_UNCERTAIN_CODE } from './next-ui/next-http';
+import {
+  HeldEvents,
+  eventsAnswer,
+  passed,
+  running,
+} from './test-support/held-events';
+import type { NextPorts } from './next-ui/next-http';
 import { fakeNextPorts } from './test-support/next-ports';
 import type { LoadResult } from './workflow/load-workflow';
 
@@ -70,6 +77,42 @@ describe('App, the workflow a run is read against', () => {
     const agent = screen.getByRole('tabpanel', { name: 'Agent' });
     expect(agent.textContent).toContain(RUN_AGENT);
     expect(agent.textContent).not.toContain(SAVED_AGENT);
+  });
+
+  it('counts the run against the file it started from when a save renames a stage', async () => {
+    const edits = acceptingEdits();
+    const events = new HeldEvents();
+    const next = fakeNextPorts({
+      readEvents: events.readEvents as NextPorts['readEvents'],
+    });
+    render(
+      <App
+        load={settled(loaded(HELLO_DOCUMENT, undefined, edits))}
+        nextPortsFor={() => next}
+      />,
+    );
+    await screen.findByTestId('node-stage-draft');
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    await screen.findByTestId('run-stage-panel');
+    await act(async () =>
+      events.answer(eventsAnswer([passed(1, 'draft'), running(2, 'review')])),
+    );
+
+    // Rename the stage the run has already passed, and save while it runs.
+    fireEvent.click(screen.getByRole('tab', { name: 'Design' }));
+    fireEvent.change(screen.getByTestId('yaml-text'), {
+      target: { value: HELLO_TEXT.replace('name: draft', 'name: plan') },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByTestId('node-stage-plan');
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+
+    expect(screen.getByTestId('node-stage-draft').textContent).toContain(
+      'Passed',
+    );
+    expect(screen.queryByTestId('node-stage-plan')).toBeNull();
+    expect(screen.getByTestId('run-progress').textContent).toContain('1 of 2');
   });
 
   it('keeps the file the start was asked for, not one saved while it waited', async () => {
