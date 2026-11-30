@@ -58,7 +58,7 @@ fresh() {
 snap() { (cd "$T/S" && find runs -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum); }
 run() {
   S=$T/S R=$T/R BENCH_JS=$T/bench.js HOST_CHECK=0 GIT_CHECK=0 KBIN=$T/kiro KBIN_PIN=${KBIN_PIN_T:-$KSHA} OWN_LOCK=$T/lock CACHE=$T/cache CALLS=$CALLS \
-    PY312=$T/py BLIND_CAP=${BLIND_CAP_T:-6} ARMS_CAP=${ARMS_CAP_T:-550} FAKE_CUES=${FAKE_CUES:-} FAKE_USD=${FAKE_USD:-0.5} FAKE_CREDITS=${FAKE_CREDITS:-10} bash "$SUT" "$@" > "$T/out" 2>&1
+    PY312=$T/py V5Q_ARM=${V5Q_ARM_T:-} V5Q_CAP=${V5Q_CAP_T:-1200} BLIND_CAP=${BLIND_CAP_T:-6} ARMS_CAP=${ARMS_CAP_T:-550} FAKE_CUES=${FAKE_CUES:-} FAKE_USD=${FAKE_USD:-0.5} FAKE_CREDITS=${FAKE_CREDITS:-10} bash "$SUT" "$@" > "$T/out" 2>&1
 }
 R_REAL=$(cd "$HERE/../../.." && pwd -P)
 mkdir -p "$T/R"; ln -s "$R_REAL/bench" "$T/R/bench"
@@ -175,9 +175,51 @@ ok
 card_fresh; exec 7> "$T/lock"; flock -n 7 || fail "test could not take the lock"
 run carddemo --plan; grep -q 'HELD by another prompt-fix step' "$T/out" || fail "plan did not see the held lock"
 run carddemo && fail "paid start ran with the lock held"
-grep -q 'another prompt-fix step (blind-rejudge or arms) holds' "$T/out" && ! grep -q 'started (pid' "$T/out" || fail "paid start did not refuse cleanly"
+grep -q 'another prompt-fix step (blind-rejudge, arms, carddemo or v5q) holds' "$T/out" && ! grep -q 'started (pid' "$T/out" || fail "paid start did not refuse cleanly"
 run carddemo --foreground && fail "foreground ran with the lock held"
 grep -q 'STOP: another prompt-fix step' "$T/out" && [ "$(cruns)" = 0 ] && [ ! -e "$T/S/followup/carddemo" ] || fail "foreground did not refuse cleanly"
 exec 7>&-
+ok
+# 17. v5q --plan: 44 runs, cap 1200, the forecast, t6 at 1200 s, checks ok, lock free; writes nothing and calls nothing
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; before=$(snap)
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q run v5q --plan || fail "v5q --plan exit"
+grep -q 'runs: 44' "$T/out" && grep -q 'cap: 1200 credits' "$T/out" && grep -q 'total 840.2 (973.9)' "$T/out" && grep -q 't6 --timeout-sec 1200' "$T/out" || fail "v5q --plan lacks runs, cap or forecast: $(cat "$T/out")"
+grep -q 'kiro-cli pin: ok' "$T/out" && grep -q "$T/lock: free" "$T/out" && grep -q 'v5q arm frozen' "$T/out" || fail "v5q --plan checks"
+[ "$(snap)" = "$before" ] && [ ! -e "$T/S/followup" ] && [ "$(cruns)" = 0 ] || fail "v5q --plan wrote or ran"
+ok
+# 18. v5q paid path: 44 runs in pair order, t6 alone gets --timeout-sec 1200, hard limits 30 (vanilla) and 80, the v5q arm; then 44 cue
+#     checks, 44 judge calls and one report; old runs unchanged
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; before=$(snap)
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q FAKE_USD=0.1 run v5q --foreground || fail "v5q paid exit: $(tail -3 "$T/out")"
+[ "$(cruns)" = 44 ] || fail "expected 44 v5q runs, got $(cruns)"
+[ "$(grep '^run ' "$CALLS" | grep -c 'tasks=t6-req-data-export .*timeout=1200')" = 10 ] && [ "$(grep '^run ' "$CALLS" | grep -c 'timeout=1200')" = 10 ] || fail "t6 timeout"
+[ "$(grep '^run ' "$CALLS" | sed -n 's/.* limit=\([0-9.]*\) mode=hard.*/\1/p' | sort | uniq -c | sed "s/^ *//" | paste -sd" ")" = "22 30 22 80" ] || fail "hard limits: $(grep '^run ' "$CALLS" | head -2)"
+[ "$(grep '^run ' "$CALLS" | head -4 | sed -n 's/.*arms=\([^ ]*\) .*/\1/p' | paste -sd' ')" = "vanilla konductor-adaptive-v5q=dir:/x/v5q vanilla konductor-adaptive-v5q=dir:/x/v5q" ] || fail "arm order"
+[ "$(grep -c '^judge .*plan=true' "$CALLS")" = 44 ] && [ "$(grep -c '^judge .*plan=false' "$CALLS")" = 44 ] && grep -q '^report ' "$CALLS" || fail "judge phase"
+[ "$(snap)" = "$before" ] || fail "old runs changed"
+ok
+# 19. v5q resume: no call
+: > "$CALLS"; V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q run v5q --foreground || fail "v5q resume exit"
+[ "$(grep -c '^run \|^judge .*plan=false' "$CALLS")" = 0 ] || fail "v5q resume called the bench"
+ok
+# 20. v5q cap: a run starts only with its hard limit left (100 - 40 = 60 is under the v5q 80), so one pair stops at the vanilla run
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; V5Q_CAP_T=100 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q FAKE_CREDITS=40 run v5q --foreground
+grep -q 'STOP: cap: 40 credits spent of 100' "$T/out" && [ "$(cruns)" = 1 ] || fail "v5q cap: $(cruns) runs: $(tail -2 "$T/out")"
+ok
+# 21. v5q 60% stop: at 100 credits a run the 720 mark passes after run 8, and the runs left would pass the cap
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q FAKE_CREDITS=100 run v5q --foreground
+grep -q 'STOP: 60% stop: 800 credits spent of 1200' "$T/out" && [ "$(cruns)" = 8 ] || fail "v5q 60% stop: $(cruns) runs: $(tail -2 "$T/out")"
+ok
+# 22. wrong kiro-cli sha stops before any v5q run; a held lock refuses before anything starts
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q KBIN_PIN_T=deadbeef run v5q --foreground
+grep -q 'not the pinned kiro-cli' "$T/out" && [ "$(cruns)" = 0 ] || fail "v5q ran with a wrong pin"
+exec 7> "$T/lock"; flock -n 7 || fail "test could not take the lock"
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q run v5q && fail "v5q paid start ran with the lock held"
+grep -q 'STOP: another prompt-fix step' "$T/out" && [ "$(cruns)" = 0 ] || fail "v5q start did not refuse cleanly"
+exec 7>&-
+ok
+# 23. arm cues in a v5q bundle: the runs finish, the judge phase refuses before any judge call
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q FAKE_CUES=1 run v5q --foreground
+grep -q 'D-324' "$T/out" && [ "$(cruns)" = 44 ] && [ "$(grep -c '^judge .*plan=false' "$CALLS")" = 0 ] || fail "v5q judge ran despite cues"
 ok
 echo "ALL PASS ($pass cases)"

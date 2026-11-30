@@ -57,7 +57,6 @@ MODE=paid
 . "$HERE/../lib.sh"
 # The detached child's stdout is the log already; a foreground run also writes it.
 say() { if [ "${REJ_CHILD:-0}" = 1 ]; then echo "[$(date -u +%H:%M)] $*"; else echo "[$(date -u +%H:%M)] $*" | tee -a "$LOG"; fi; }
-stop() { say "STOP: $*"; exit 1; }
 
 # calc EXPR: EXPR in node, rounded to 1/10000.
 calc() { node -p "Math.round(($1) * 10000) / 10000"; }

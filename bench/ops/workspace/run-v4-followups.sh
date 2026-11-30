@@ -12,6 +12,11 @@
 #   bash run-v4-followups.sh carddemo --plan        free: the 4 CardDemo runs, the cap, the forecast, the checks; no write
 #   bash run-v4-followups.sh carddemo               PAID (credits, cap CARD_CAP 400): cx-carddemo-batchday reps 2 and 3,
 #                                                   vanilla and konductor-adaptive (no coordinator), as study C ran rep 1
+#   bash run-v4-followups.sh v5q --plan             free: builds and freezes the v5q arm (its only write), prints the 44 runs, the cap, the
+#                                                   forecast and the checks; no model call
+#   bash run-v4-followups.sh v5q                    PAID (credits, cap V5Q_CAP 1200; judge USD, cap V5Q_JUDGE_CAP 10): vanilla and
+#                                                   konductor-adaptive-v5q (v4 plus Q1, Q2, Q3, C5, L2, L3, L4, L6) on five tasks
+#                                                   (backlog x6, t2 x5, t6 x5, t4 x3, t1 x3), then the hidden-test report and the blind quality pack
 #   add --foreground to run in this terminal; without it a paid step detaches (setsid nohup) and logs to $S/followup.log
 #   A paid step refuses at once, before it detaches, while another prompt-fix step holds $OWN_LOCK.
 #
@@ -29,8 +34,15 @@
 # task copy with R's hidden tests and the signed CardDemo key. Before each run: left = CARD_CAP - credits spent; the run gets a
 # hard limit of min(CARD_RUN_LIMIT 270, left), so the cap holds even if the run goes long, and it starts only when left is at
 # least what the same arm's rep 1 cost in study C (a smaller limit would only cut it). New runs go to $S/followup/carddemo/runs.
+# v5q runs the 44 cells of ops/prompt-fixes/v5q-plan.js (per task and rep, vanilla then v5q) as study C's runner does: R must hold
+# D-314 and D-315 and install konductor with --no-telemetry, the arm tree is frozen with its sha256 and R must stay on the commit it
+# was frozen at, the pinned kiro-cli sha is checked before every run, and each run gets a hard limit (vanilla V5Q_LIMIT_VANILLA 30,
+# v5q V5Q_LIMIT_ADAPTIVE 80). A run starts only when its limit is left under V5Q_CAP, so the cap holds. Once 60% of the cap is
+# spent, a run starts only while spent plus the forecast of the runs left (v5q with 20% for the longer reviews) stays within the cap. The v4 runs are not reused: R
+# is not the v4 bench pin, so both arms run again. New runs go to $FU/v5q/runs/V5Q; the judge phase checks every bundle for arm cues
+# (D-324), then judges with the blind quality pack under V5Q_JUDGE_CAP and writes the report to $FU/v5q/report.
 # Test overrides: S, R, BENCH_JS, HOST_CHECK=0 (no AWS, login or namespace check), GIT_CHECK=0, KBIN, KBIN_PIN, OWN_LOCK,
-# CARD_CAP, PY312.
+# CARD_CAP, PY312, V5Q_ARM (an arm spec, so the test builds no arm), V5Q_CAP.
 set -u -o pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
@@ -64,6 +76,15 @@ TASKS_C=$S/tasks-c
 SIGNOFF=$S/carddemo-key.signoff
 CX_KEY_REL=bench/complex/fixtures/cx-carddemo-batchday/.bench-answer-key.md
 PY312=${PY312:-}
+KSHA=c042c7ba7520a3332f1151e3f9733f7033557e65
+V5Q=$FU/v5q
+V5QP=$R/bench/ops/prompt-fixes/v5q-plan.js
+V5Q_CAP=${V5Q_CAP:-1200}
+V5Q_LIMIT_VANILLA=${V5Q_LIMIT_VANILLA:-30}
+V5Q_LIMIT_ADAPTIVE=${V5Q_LIMIT_ADAPTIVE:-80}
+V5Q_JUDGE_CAP=${V5Q_JUDGE_CAP:-10}
+V5Q_ARM=${V5Q_ARM:-}
+ARM_V5Q=
 # The CardDemo cells: ARM REP, in run order.
 CARD_CELLS=("vanilla 2" "konductor-adaptive 2" "vanilla 3" "konductor-adaptive 3")
 # The arm cells: TASK ARM FIRST_REP COUNT EXTRA_FLAGS. Reps are numbered from FIRST_REP; backlog adds reps 4 to 6.
@@ -77,8 +98,8 @@ STEP=
 MODE=paid
 
 . "$HERE/../lib.sh"
+. "$HERE/../arm-build.sh"
 say() { if [ "${FU_CHILD:-0}" = 1 ]; then echo "[$(date -u +%H:%M)] $*"; else echo "[$(date -u +%H:%M)] $*" | tee -a "$LOG"; fi; }
-stop() { say "STOP: $*"; exit 1; }
 calc() { node -p "Math.round(($1) * 10000) / 10000"; }
 
 # since: the time of the first paid start of this step; copied ledgers keep the old pass's lines, and spend counts only lines after it.
@@ -121,29 +142,31 @@ host_checks() {
   aws sts get-caller-identity --profile "$PROFILE" > /dev/null 2>&1 || stop "AWS profile $PROFILE is missing or expired; refresh it and rerun"
 }
 
-# cue_check: stops unless every bundle of the runs is blind (bench judge --plan prints `arm cues: none` or the count). No model call.
+# cue_check ROOT: stops unless every bundle of the runs under ROOT (RUNS, as ROOT-relative paths) is blind (bench judge --plan
+# prints `arm cues: none` or the count). No model call.
 cue_check() {
   local rel out bad=0
   for rel in "${RUNS[@]}"; do
-    out=$(node "$BENCH_JS" judge --run "$OLD/$rel" --judges "$PANEL" --judge-backend opencode --aws-export-profile "$PROFILE" \
+    out=$(node "$BENCH_JS" judge --run "$1/$rel" --judges "$PANEL" --judge-backend opencode --aws-export-profile "$PROFILE" \
       --extra-tasks "$(extra_of "$(echo "$rel" | cut -d/ -f2)")" --criteria-pack quality --concurrency 1 --plan 2>&1) || stop "the cue check failed on $rel: $(echo "$out" | tail -1)"
     echo "$out" | grep -q '^arm cues: none' || { say "arm cues still in the bundle of $rel: $(echo "$out" | grep -m1 '^arm cues')"; bad=$((bad + 1)); }
   done
-  [ "$bad" = 0 ] || stop "$bad of ${#RUNS[@]} bundles still carry an arm cue (D-324); the blind rejudge does not start"
+  [ "$bad" = 0 ] || stop "$bad of ${#RUNS[@]} bundles still carry an arm cue (D-324); the judge pass does not start"
   say "arm cue check: all ${#RUNS[@]} bundles are blind"
 }
 
-blind_one() {
-  local U=$FU/blind/runs/$1 task spent left rc=0
+# judge_one ROOT REL CAP: the quality pack on ROOT/REL (REL is BATCH/TASK/ARM/rN) within CAP USD for all of ROOT, the spend counted since STEP began.
+judge_one() {
+  local U=$1/$2 task spent left rc=0
   [ -e "$U.judged" ] && return 0
-  task=$(echo "$1" | cut -d/ -f2)
-  spent=$(node "$HELPER" spent "$FU/blind/runs" "$(since)")
-  left=$(calc "$BLIND_CAP - $spent - $RESERVE")
-  node -e "process.exit($left > 0 ? 0 : 1)" || stop "cap: USD $spent spent of $BLIND_CAP, and one more call may cost up to $RESERVE; nothing more started"
-  say "blind judge $1: USD $spent of $BLIND_CAP, bench budget $left"
+  task=$(echo "$2" | cut -d/ -f2)
+  spent=$(node "$HELPER" spent "$1" "$(since)")
+  left=$(calc "$3 - $spent - $RESERVE")
+  node -e "process.exit($left > 0 ? 0 : 1)" || stop "cap: USD $spent spent of $3, and one more call may cost up to $RESERVE; nothing more started"
+  say "judge $2: USD $spent of $3, bench budget $left"
   nice -n 10 node "$BENCH_JS" judge --run "$U" --judges "$PANEL" --judge-backend opencode --aws-export-profile "$PROFILE" \
     --extra-tasks "$(extra_of "$task")" --criteria-pack quality --budget-usd "$left" --concurrency 1 >> "$U.judge-quality.log" 2>&1 || rc=$?
-  [ "$rc" = 0 ] || stop "judge exit $rc on $1 (see $U.judge-quality.log); rerun to resume"
+  [ "$rc" = 0 ] || stop "judge exit $rc on $2 (see $U.judge-quality.log); rerun to resume"
   touch "$U.judged"
 }
 
@@ -154,9 +177,9 @@ blind_rejudge() {
   mapfile -t RUNS < <(finished_runs)
   n=${#RUNS[@]}
   [ "$n" -gt 0 ] || stop "no finished v4 run under $OLD"
-  cue_check
+  cue_check "$OLD"
   say "blind rejudge: $n runs, panel $PANEL, cap USD $BLIND_CAP, reserve $RESERVE a call"
-  for rel in "${RUNS[@]}"; do copy_run "$rel"; blind_one "$rel"; done
+  for rel in "${RUNS[@]}"; do copy_run "$rel"; judge_one "$FU/blind/runs" "$rel" "$BLIND_CAP"; done
   say "judged $n runs: USD $(node "$HELPER" spent "$FU/blind/runs" "$(since)") of $BLIND_CAP"
   runs=$(printf "$FU/blind/runs/%s\n" "${RUNS[@]}" | paste -sd, -)
   node "$BENCH_JS" report --run "$runs" --baseline vanilla --extra-tasks "$(extra_of x),$S/tasks-c/tasks" --criteria-pack quality \
@@ -201,7 +224,18 @@ arm_flags() {
   case "$1" in
     vanilla) echo "--arms vanilla" ;;
     konductor-adaptive) echo "--arms $(node -p "require('$S/plan.json').adaptiveArm")" ;;
+    konductor-adaptive-v5q) echo "--arms $ARM_V5Q" ;;
     *) stop "unknown arm $1" ;;
+  esac
+}
+
+# cell_exit RC LABEL U: the bench exit code of one run: 0 marks it done, anything else stops the step with a hint.
+cell_exit() {
+  case "$1" in
+    0) touch "$3.done" ;;
+    3) stop "bench credit guard stopped $2 (exit 3)" ;;
+    6) stop "login failures (exit 6): run '$KBIN login', then this script again" ;;
+    *) stop "bench exit $1 on $2 (see $3.log); rerun to resume" ;;
   esac
 }
 
@@ -229,12 +263,7 @@ arm_cell() {
   # shellcheck disable=SC2086
   nice -n 10 node "$BENCH_JS" run "${A[@]}" >> "$U.log" 2>&1 || rc=$?
   say "$task $arm r$rep: exit $rc"
-  case "$rc" in
-    0) touch "$U.done" ;;
-    3) stop "bench credit guard stopped $task $arm r$rep (exit 3)" ;;
-    6) stop "login failures (exit 6): run '$KBIN login', then this script again" ;;
-    *) stop "bench exit $rc on $task $arm r$rep (see $U.log); rerun to resume" ;;
-  esac
+  cell_exit "$rc" "$task $arm r$rep" "$U"
 }
 
 arms_run() {
@@ -272,14 +301,20 @@ card_floor() {
   node "$STUDY" spent "$d" | cut -d' ' -f1
 }
 
-# card_why: empty when every free CardDemo check passes, else the first failure (no stop, so --plan can print it).
-card_why() {
-  local fix want got arm
+# runner_why: empty when R holds the fixed runner (D-314, D-315, a clean checkout, --no-telemetry), else the first failure.
+runner_why() {
+  local fix
   if [ "$GIT_CHECK" != 0 ]; then
     for fix in "$D314_FIX" "$D315_FIX"; do git -C "$R" merge-base --is-ancestor "$fix" HEAD 2> /dev/null || { echo "$R does not hold the runner fix $fix (D-314, D-315)"; return; }; done
     [ -z "$(git -C "$R" status --porcelain)" ] || { echo "$R has local changes: use a clean checkout"; return; }
   fi
-  grep -q -- "'--no-telemetry'" "$R/bench/runner/lib/sandbox.js" || { echo "the bench runner in $R does not install konductor with --no-telemetry"; return; }
+  grep -q -- "'--no-telemetry'" "$R/bench/runner/lib/sandbox.js" || echo "the bench runner in $R does not install konductor with --no-telemetry"
+}
+
+# card_why: empty when every free CardDemo check passes, else the first failure (no stop, so --plan can print it).
+card_why() {
+  local want got arm
+  arm=$(runner_why); [ -z "$arm" ] || { echo "$arm"; return; }
   [ -s "$S/plan.json" ] || { echo "no frozen v4 plan at $S/plan.json"; return; }
   arm=$(node -p "require('$S/plan.json').adaptiveArm")
   [ -d "${arm#*=dir:}" ] || { echo "the frozen adaptive arm tree ${arm#*=dir:} is missing"; return; }
@@ -318,12 +353,7 @@ card_cell() {
   say "$CARD_TASK $arm r$rep: start (spent $here of $CARD_CAP credits, hard run limit $limit)"
   nice -n 10 node "$BENCH_JS" run "${A[@]}" >> "$U.log" 2>&1 || rc=$?
   say "$CARD_TASK $arm r$rep: exit $rc, spent $(node "$STUDY" spent "$FU/carddemo/runs" | cut -d' ' -f1)"
-  case "$rc" in
-    0) touch "$U.done" ;;
-    3) stop "bench credit guard stopped $arm r$rep (exit 3)" ;;
-    6) stop "login failures (exit 6): run '$KBIN login', then this script again" ;;
-    *) stop "bench exit $rc on $arm r$rep (see $U.log); rerun to resume" ;;
-  esac
+  cell_exit "$rc" "$arm r$rep" "$U"
 }
 
 carddemo_run() {
@@ -353,21 +383,117 @@ carddemo_plan() {
   if "$KBIN" whoami > /dev/null 2>&1; then echo "check: kiro-cli login: ok"; else echo "check: kiro-cli login: NO (run '$KBIN login')"; fi
 }
 
+# v5q_arm: sets ARM_V5Q to the frozen v5q arm. The first call builds it (build-candidates.js --with v5q, cap variant, verifyInstalled) from
+# R's edits and freezes it with the tree's sha256 and R's commit; later calls check both. V5Q_ARM stands in for it in tests.
+v5q_arm() {
+  local why
+  if [ -n "$V5Q_ARM" ]; then ARM_V5Q=$V5Q_ARM; return 0; fi
+  if [ ! -s "$V5Q/plan.json" ]; then
+    build_arm "$R" "$V5Q/arm" konductor-adaptive-v5q v5q
+    node "$V5QP" freeze "$V5Q" "$BUILT_ARM" "$BUILT_HASH" "$(git -C "$R" rev-parse HEAD)" "$KSHA" || stop "cannot freeze the v5q arm"
+    say "v5q arm built and frozen: $BUILT_ARM (variantHash ${BUILT_HASH:0:12}, verifyInstalled ok)"
+  fi
+  why=$(node "$V5QP" check "$V5Q") || stop "$why"
+  v5q_pinned || stop "$R is not at the commit the v5q arm was frozen at ($(node "$V5QP" get "$V5Q" benchSha | cut -c1-9)); check it out again, or delete $V5Q to rebuild before any run"
+  ARM_V5Q=$(node "$V5QP" get "$V5Q" arm)
+}
+
+# v5q_pinned: true when R is still at the commit the arm was frozen at (always true in tests, which freeze nothing).
+v5q_pinned() { [ -n "$V5Q_ARM" ] || [ "$GIT_CHECK" = 0 ] || [ "$(git -C "$R" rev-parse HEAD)" = "$(node "$V5QP" get "$V5Q" benchSha)" ]; }
+
+# v5q_cell TASK ARM REP: one paid run. It starts only when its hard limit is left under V5Q_CAP, so the cap holds even if a run goes long.
+v5q_cell() {
+  local task=$1 arm=$2 rep=$3 U here unknown left lim tmo rc=0
+  local -a A=()
+  U=$V5Q/runs/V5Q/$task/$arm/r$rep
+  [ -e "$U.done" ] && return 0
+  kiro_pinned "$KBIN" "$KBIN_PIN"
+  [ "$HOST_CHECK" = 0 ] || "$KBIN" whoami > /dev/null 2>&1 || stop "Kiro login expired: run '$KBIN login', then this script again (it resumes)"
+  v5q_pinned || stop "$R moved while the v5q step ran; nothing more started"
+  read -r here unknown < <(node "$STUDY" spent "$V5Q/runs")
+  [ "${unknown:-0}" = 0 ] || stop "a run of unknown cost is in the ledger; check $V5Q/runs before going on"
+  lim=$V5Q_LIMIT_ADAPTIVE; [ "$arm" = vanilla ] && lim=$V5Q_LIMIT_VANILLA
+  left=$(calc "$V5Q_CAP - $here")
+  node -e "process.exit($here >= 0.6 * $V5Q_CAP && $here + $(node "$V5QP" remaining "$V5Q/runs") > $V5Q_CAP ? 1 : 0)" || stop "60% stop: $here credits spent of $V5Q_CAP and the runs left may cost $(node "$V5QP" remaining "$V5Q/runs") more, which passes the cap; nothing more started"
+  node -e "process.exit($left >= $lim ? 0 : 1)" || stop "cap: $here credits spent of $V5Q_CAP; $left left is under the $lim a $arm run may cost, so $task $arm r$rep does not start"
+  # shellcheck disable=SC2207
+  A=($(arm_flags "$arm"))
+  A+=(--suite pack --tasks "$task" --replicates 1 --replicate-offset $((rep - 1)) --parallel 1 --repo-root "$R" --hide "$R"
+    --isolate unshare --seed "$SEED" --model claude-sonnet-5.5 --effort high --agent-engine v3 --kiro-bin "$KBIN"
+    --cache "$CACHE" --budget-credits "$left" --run-credit-limit "$lim" --run-credit-limit-mode hard --out "$U")
+  tmo=$(node "$V5QP" timeout "$task"); [ "$tmo" = - ] || A+=(--timeout-sec "$tmo")
+  [ -f "$U/run-config.json" ] && A+=(--resume)
+  mkdir -p "$(dirname "$U")"
+  say "$task $arm r$rep: start (spent $here of $V5Q_CAP credits, hard run limit $lim)"
+  nice -n 10 node "$BENCH_JS" run "${A[@]}" >> "$U.log" 2>&1 || rc=$?
+  say "$task $arm r$rep: exit $rc, spent $(node "$STUDY" spent "$V5Q/runs" | cut -d' ' -f1)"
+  cell_exit "$rc" "$task $arm r$rep" "$U"
+}
+
+# v5q_judge: every finished v5q run gets the cue check, then the blind quality pack within V5Q_JUDGE_CAP, then one report.
+v5q_judge() {
+  local rel runs
+  STEP=v5q
+  mapfile -t RUNS < <(find "$V5Q/runs" -name 'r*.done' 2> /dev/null | sed "s#^$V5Q/runs/##; s#\.done\$##" | sort)
+  [ "${#RUNS[@]}" -gt 0 ] || stop "no finished v5q run under $V5Q/runs"
+  host_checks
+  cue_check "$V5Q/runs"
+  for rel in "${RUNS[@]}"; do judge_one "$V5Q/runs" "$rel" "$V5Q_JUDGE_CAP"; done
+  say "judged ${#RUNS[@]} runs: USD $(node "$HELPER" spent "$V5Q/runs" "$(since)") of $V5Q_JUDGE_CAP"
+  runs=$(printf "$V5Q/runs/%s\n" "${RUNS[@]}" | paste -sd, -)
+  node "$BENCH_JS" report --run "$runs" --baseline vanilla --extra-tasks "$(extra_of x)" --criteria-pack quality \
+    --out "$V5Q/report" > "$V5Q/report.log" 2>&1 || stop "report failed (see $V5Q/report.log)"
+  say "report: $V5Q/report/report.md"
+}
+
+v5q_run() {
+  local why task arm rep
+  STEP=v5q
+  why=$(runner_why); [ -z "$why" ] || stop "$why"
+  kiro_pinned "$KBIN" "$KBIN_PIN"
+  v5q_arm
+  while read -r task arm rep; do v5q_cell "$task" "$arm" "$rep"; done < <(node "$V5QP" cells)
+  say "v5q runs done: $(node "$STUDY" spent "$V5Q/runs" | cut -d' ' -f1) credits of $V5Q_CAP"
+  v5q_judge
+}
+
+v5q_plan() {
+  local task reps why n
+  STEP=v5q
+  why=$(runner_why)
+  v5q_arm
+  n=$(node "$V5QP" cells | wc -l)
+  echo "konductor-adaptive-v5q (v4 plus Q1, Q2, Q3, C5, L2, L3, L4, L6; reviews kept, no cost change) against vanilla (free plan: builds and freezes the arm under $V5Q, no model call)"
+  while read -r task reps; do echo "  $task vanilla r1..r$reps, konductor-adaptive-v5q r1..r$reps"; done < <(node "$V5QP" tasks)
+  echo "runs: $n, one bench call each, parallel 1; pinned kiro-cli $KBIN (sha256 ${KBIN_PIN:0:12}); model claude-sonnet-5.5, effort high; t6 --timeout-sec $(node "$V5QP" timeout t6-req-data-export)"
+  echo "cap: $V5Q_CAP credits; hard run limits vanilla $V5Q_LIMIT_VANILLA, v5q $V5Q_LIMIT_ADAPTIVE; a run starts only with its limit left; from $(node -p "0.6 * $V5Q_CAP") credits spent, only while spent plus the runs left stay within the cap"
+  echo "forecast at the v4 means (v5q at the v4 adaptive rate): $(node "$V5QP" forecast) credits"
+  echo "judge: blind quality pack, panel $PANEL, cap USD $V5Q_JUDGE_CAP, reserve $RESERVE a call; the cue check (D-324) runs first"
+  echo "new runs: $V5Q/runs/V5Q (the v4 runs are not reused: R is not the v4 bench pin)"
+  if [ -f "$KBIN" ] && [ "$(sha256sum "$KBIN" | cut -d' ' -f1)" = "$KBIN_PIN" ]; then echo "check: kiro-cli pin: ok"; else echo "check: kiro-cli pin: NO (a paid start would stop)"; fi
+  if [ -z "$why" ]; then echo "check: runner fixes D-314 and D-315, clean checkout, --no-telemetry: ok"; else echo "check: $why (a paid start would stop)"; fi
+  echo "check: v5q arm frozen, tree sha256 intact, R at the frozen commit, verifyInstalled ok: ok"
+  if lock_free; then echo "check: $OWN_LOCK: free"; else echo "check: $OWN_LOCK: HELD by another prompt-fix step (a paid start would refuse)"; fi
+  [ "$HOST_CHECK" = 0 ] && return 0
+  if "$KBIN" whoami > /dev/null 2>&1; then echo "check: kiro-cli login: ok"; else echo "check: kiro-cli login: NO (run '$KBIN login')"; fi
+  if aws sts get-caller-identity --profile "$PROFILE" > /dev/null 2>&1; then echo "check: AWS profile $PROFILE (judges): ok"; else echo "check: AWS profile $PROFILE (judges): NO (refresh it)"; fi
+}
+
 # lock_free: true when no other prompt-fix step holds OWN_LOCK (a probe on fd 8; the lock is let go at once).
 lock_free() { [ ! -e "$OWN_LOCK" ] || (exec 8> "$OWN_LOCK" && flock -n 8); }
-LOCK_MSG="another prompt-fix step (blind-rejudge or arms) holds $OWN_LOCK; nothing started. Wait for it to end (tail $LOG), then rerun"
+LOCK_MSG="another prompt-fix step (blind-rejudge, arms, carddemo or v5q) holds $OWN_LOCK; nothing started. Wait for it to end (tail $LOG), then rerun"
 
-usage() { echo "usage: bash $0 blind-rejudge|arms|carddemo [--plan | --foreground]"; exit 64; }
+usage() { echo "usage: bash $0 blind-rejudge|arms|carddemo|v5q [--plan | --foreground]"; exit 64; }
 [ $# -ge 1 ] || usage
 CMD=$1; shift
-case "$CMD" in blind-rejudge|arms|carddemo) ;; *) usage ;; esac
+case "$CMD" in blind-rejudge|arms|carddemo|v5q) ;; *) usage ;; esac
 for a in "$@"; do
   case "$a" in --plan) MODE=plan ;; --foreground) MODE=fg ;; *) usage ;; esac
 done
 case "$FU/" in "$OLD"/*) echo "follow-up output must not be under the old runs"; exit 1 ;; esac
-run_step() { case "$CMD" in arms) arms_run ;; carddemo) carddemo_run ;; *) blind_rejudge ;; esac; }
+run_step() { case "$CMD" in arms) arms_run ;; carddemo) carddemo_run ;; v5q) v5q_run ;; *) blind_rejudge ;; esac; }
 case "$MODE" in
-  plan) case "$CMD" in arms) arms_plan ;; carddemo) carddemo_plan ;; *) blind_plan ;; esac ;;
+  plan) case "$CMD" in arms) arms_plan ;; carddemo) carddemo_plan ;; v5q) v5q_plan ;; *) blind_plan ;; esac ;;
   fg) mkdir -p "$FU"; exec 9> "$OWN_LOCK"; flock -n 9 || stop "$LOCK_MSG"; run_step ;;
   paid)
     lock_free || { echo "STOP: $LOCK_MSG"; exit 1; }

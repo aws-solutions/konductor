@@ -4,11 +4,13 @@
 
 // Builds the konductor-adaptive candidate files from konductor c042c7ba and the edits in edits.js. Free: reads git,
 // writes files only.
-//   node build-candidates.js --repo R --out DIR [--json] [--with p1p2|v3|v4]
+//   node build-candidates.js --repo R --out DIR [--json] [--with p1p2|v3|v4|v5q]
 // --with p1p2 adds the reply-check edits P1 and P2 (edits.js REPLY_EDITS) after fixes 1 to 9: the candidate arm of
 // reports/adaptive-prompt-cap-check-2026-11-27.md. Without it the files are the frozen konductor-adaptive arm's.
 // --with v3 is p1p2 plus changes A to D of reports/adaptive-plan-line-p12-2026-11-28.md (V3_EDITS), the adaptive-v3 arm.
 // --with v4 is v3 plus the gate-line change (V4_EDITS): two exact Review gate lines, never `ran none`.
+// --with v5q is v4 plus the quality fixes Q1, Q2, Q3, C5, L2, L3, L4 and L6 (V5Q_EDITS): the tree holds the integrated work, one more round of
+// questions, a Plan line after one look.
 // Writes every changed or new file under DIR at its repo path (context/..., agents/..., cli/README.md, docs/...), so DIR
 // can be a fresh directory for the arm or a checkout of c042c7ba for konductor's own tests. Prints the cap variant ops:
 // --replace ID=FILE for each changed installed file, --add for the new context file, and --to-agent.
@@ -18,11 +20,16 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
-const { BASE, EDITS, REPLY_EDITS, V3_EDITS, V4_EDITS, ARM_FILES } = require('./edits.js');
+const { BASE, EDITS, REPLY_EDITS, V3_EDITS, V4_EDITS, V5Q_EDITS, ARM_FILES } = require('./edits.js');
 
 // The edit sets --with may add.
-const SETS = { p1p2: REPLY_EDITS, v3: [...REPLY_EDITS, ...V3_EDITS], v4: [...REPLY_EDITS, ...V3_EDITS, ...V4_EDITS] };
-const USAGE = 'usage: build-candidates.js --repo R --out DIR [--json] [--with p1p2|v3|v4]';
+const SETS = {
+  p1p2: REPLY_EDITS,
+  v3: [...REPLY_EDITS, ...V3_EDITS],
+  v4: [...REPLY_EDITS, ...V3_EDITS, ...V4_EDITS],
+  v5q: [...REPLY_EDITS, ...V3_EDITS, ...V4_EDITS, ...V5Q_EDITS],
+};
+const USAGE = 'usage: build-candidates.js --repo R --out DIR [--json] [--with p1p2|v3|v4|v5q]';
 
 const PROMPT_KEY = '#systemPrompt';
 

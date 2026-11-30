@@ -251,6 +251,97 @@ const V4_EDITS = [
   },
 ];
 
+// The quality fixes of the v5q arm (owner, 2026-11-30), applied after V4_EDITS (build-candidates.js --with v5q).
+// Q1 (with L5), Q2, Q3 and C5: reports/fable-konductor-improvements-v4-2026-11-30.md, "The changes as text". L2, L3, L4 and
+// L6: reports/fable-konductor-quality-plan-v5-2026-11-30.md section 3; where that report gives a quoted rule its words are
+// used, the placement and joining sentences are written here and listed in reports/v5-build-2026-11-30.md.
+// Q1 the working tree holds the integrated work and the reviewer sees the request; Q2 a SUGGESTION that names an unmet
+// requirement is IMPORTANT; Q3 ask every open question, one more round; C5 the Plan line follows one read-only look; L2 the
+// reviewer checks the request rule by rule; L3 tests from the spec before code; L4 each sentence a document fix changed is
+// checked against its source; L6 every open decision is a question, a named assumption or out of scope. No cost-cutting
+// change (C1, C2, C4, C6) and no review removed. C5b is not in Fable's text: the v4 plan rule in k-direct-work.md says "from
+// the request alone", which C5 would contradict, so it moves to the same one-look wording.
+const V5Q_EDITS = [
+  {
+    fix: 'L2',
+    file: DW,
+    before: 'Tell the reviewer to write nothing in the repository and to return findings by severity and a PASS line, never a question.',
+    after: 'Tell the reviewer to write nothing in the repository and to return findings by severity and a PASS line, never a question. Tell it to build a table of every rule or requirement in the request and its documents, mark each one met, unmet or not testable with the file and line, and to treat a rule it cannot find as a finding.',
+  },
+  {
+    fix: 'L3',
+    file: DW,
+    before: 'When the plan is solo, you do every step yourself, in this one session, so the context you build up is the context the work uses.',
+    after: 'When the plan is solo, you do every step yourself, in this one session, so the context you build up is the context the work uses. When the work is code and the request or its documents list rules or requirements, write one test per rule first, see it fail, then write the code.',
+  },
+  {
+    fix: 'L3',
+    file: DW,
+    before: 'A team means one `k-developer` spawned per part, each with its own brief.',
+    after: 'A team means one `k-developer` spawned per part, each with its own brief. Each brief tells the writer to write one test per rule of its part first, see it fail, then write the code.',
+  },
+  {
+    fix: 'L4',
+    file: PROMPT,
+    before: '(Orchestration Rules rule 5 counts the failed fix).',
+    after: '(Orchestration Rules rule 5 counts the failed fix). After you fix a document, and before the re-review, check each sentence the fix changed: quote the source line that supports it. A changed sentence with no source is a new finding; correct it before the re-review.',
+  },
+  {
+    fix: 'L6',
+    file: PROMPT,
+    before: 'If nobody can answer, do not stop to ask.\n',
+    after: 'If nobody can answer, do not stop to ask.\n- Before you write, list the decisions the files leave open. Each one is a question you ask, an assumption you name in one line, or out of scope.\n',
+  },
+  {
+    fix: 'Q1',
+    file: DW,
+    before: 'Under a team plan you do not write; you brief, integrate and check.',
+    after: 'Under a team plan you do not write; you brief, integrate and check. Integrating means the working tree ends with every part in it. With no git, copy each part\'s files into the tree in merge order and rerun the tests after each one. A copy on a scratch folder is a check, not a merge.',
+  },
+  {
+    fix: 'Q1',
+    file: DW,
+    before: 'The brief: the paths, the acceptance criteria and the user\'s stated constraints, not your reasoning.',
+    after: 'The brief: the paths, the user\'s request quoted in full, your acceptance criteria and the user\'s stated constraints, not your reasoning. Ask the reviewer to check the end state against the request itself, not only against your criteria.',
+  },
+  {
+    fix: 'Q1',
+    file: PROMPT,
+    before: '- Did every spawn this turn, including `agent()` calls in a `Workflow`, follow rule 4a?',
+    after: '- Does the working tree now hold every result the request names, in the request\'s own words ("merged into the repository", "on main", "in place")? If a word could mean a real change or a dry run, do the real change and say so in one line.\n- Did every spawn this turn, including `agent()` calls in a `Workflow`, follow rule 4a?',
+  },
+  {
+    fix: 'Q2',
+    file: PROMPT,
+    before: 'List SUGGESTIONs for the user; never put them in a fix brief.',
+    after: 'List SUGGESTIONs for the user; never put them in a fix brief. A SUGGESTION that says a requirement of the request is unmet is IMPORTANT.',
+  },
+  {
+    fix: 'Q3',
+    file: PROMPT,
+    before: 'If a task is ambiguous and a wrong guess would be costly or hard to undo, ask ONE clarifying question.',
+    after: 'If a task is ambiguous and a wrong guess would be costly or hard to undo, and a person can answer, ask what the files cannot settle: one decision per question, one question per line. If the answers leave a decision open, ask once more before you write.',
+  },
+  {
+    fix: 'C5',
+    file: PROMPT,
+    before: 'before any tool call, with no exception: the mode line',
+    after: 'after at most one read-only command that lists the files and opens the ones the request names, and before any write or spawn: the mode line',
+  },
+  {
+    fix: 'C5',
+    file: PROMPT,
+    before: 'If a signal is unknown, write `unknown` for it and choose from the rest.',
+    after: 'If a signal is unknown, write `unknown` for it and choose from the rest. Do not write `unknown` for the number of parts when the request names them.',
+  },
+  {
+    fix: 'C5b',
+    file: DW,
+    before: 'Decide how to work before your first tool call. Write the Plan line (Communication Style) from the request alone. Reading files may change your choice; if it does, write a `Plan changed:` line.',
+    after: 'Decide how to work before your first write or spawn. You may look first with one read-only command that lists the files and opens the ones the request names. Then write the Plan line (Communication Style). Reading more files may change your choice; if it does, write a `Plan changed:` line.',
+  },
+];
+
 // The files an arm replaces or adds (cap variant ops); the docs are applied only to the test copy.
 const ARM_FILES = {
   replace: { 'context:k-direct-work': DW, 'context:k-core-rules': CORE, 'agent:konductor': 'agents/konductor.agent-spec.json' },
@@ -258,4 +349,4 @@ const ARM_FILES = {
   addTo: ['k-architect', 'k-browser', 'k-developer', 'k-media-analyzer', 'k-product-manager', 'k-quality-assurance', 'k-researcher', 'k-tpm'],
 };
 
-module.exports = { BASE, EDITS, REPLY_EDITS, V3_EDITS, V4_EDITS, ARM_FILES };
+module.exports = { BASE, EDITS, REPLY_EDITS, V3_EDITS, V4_EDITS, V5Q_EDITS, ARM_FILES };

@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: Apache-2.0
+# build_arm and under_home, the konductor arm builder two ops scripts share (run-prompt-fix-arms.sh, run-v4-followups.sh).
+# Sourced after lib.sh, never run. bash only. The caller sets KSHA (the konductor base commit) and CACHE before it calls build_arm.
+
+# under_home PATH: true when PATH (resolved through its nearest existing parent) is under HOME.
+under_home() {
+  local real home
+  home=$(realpath -m -- "$HOME"); real=$(realpath -m -- "$1")
+  case "$real/" in "$home"/*) return 0 ;; esac
+  return 1
+}
+
+# build_arm REPO DIR NAME [WITH]: builds the candidate files from REPO's edits (WITH: an extra edit set of
+# build-candidates.js) and their cap variant under DIR (with --verify, free); sets BUILT_ARM (NAME=dir:...) and BUILT_HASH.
+build_arm() {
+  local repo=$1 dir=$2 name=$3 with=${4:-} out json vargs
+  local -a extra=()
+  [ -n "$with" ] && extra=(--with "$with")
+  mkdir -p "$dir/candidates" "$dir/variants"
+  json=$(node "$repo/bench/ops/prompt-fixes/build-candidates.js" --repo "$repo" --out "$dir/candidates" --json "${extra[@]}") || stop "the candidate edits did not apply to $KSHA"
+  mapfile -t vargs < <(printf '%s' "$json" | node -e 'for (const a of JSON.parse(require("fs").readFileSync(0, "utf8")).variantArgs) console.log(a)')
+  out=$(nice -n 10 node "$repo/bench/runner/bench.js" cap variant --scratch "$dir/variants" --base "$KSHA" "${vargs[@]}" \
+    --agent-engine v3 --cache "$CACHE" --repo-root "$repo" --json --verify 2> "$dir/variants/variant.log") \
+    || stop "cap variant or its verify failed; see $dir/variants/variant.log"
+  read -r BUILT_ARM BUILT_HASH < <(printf '%s' "$out" | node -e 'const j=JSON.parse(require("fs").readFileSync(0,"utf8")); if (!j.verify || !j.verify.ok) process.exit(1); console.log(process.argv[1] + "=dir:" + j.dir, j.meta.variantHash)' "$name") \
+    || stop "verifyInstalled failed; see $dir/variants/variant.log"
+  under_home "${BUILT_ARM#*=dir:}" && stop "the arm $name is under HOME"
+  return 0
+}

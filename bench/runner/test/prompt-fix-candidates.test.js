@@ -7,7 +7,7 @@ const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 const { applyEdits } = require('../../ops/prompt-fixes/build-candidates.js');
 const { mkScratch } = require('./scratch.js');
-const { BASE, EDITS, REPLY_EDITS, V3_EDITS, V4_EDITS } = require('../../ops/prompt-fixes/edits.js');
+const { BASE, EDITS, REPLY_EDITS, V3_EDITS, V4_EDITS, V5Q_EDITS } = require('../../ops/prompt-fixes/edits.js');
 
 const SPEC = 'agents/konductor.agent-spec.json';
 const fakeRead = (files) => (rel) => {
@@ -164,4 +164,42 @@ test('build-candidates --with v4 writes the v4 arm files', { skip: !hasBase && '
   console.log = () => {};
   try { assert.equal(main(['--repo', repo, '--out', d, '--with', 'v4']), 0); } finally { console.log = quiet; }
   assert.ok(JSON.parse(fs.readFileSync(path.join(d, SPEC), 'utf8')).config.systemPrompt.includes('`Review gate: not-needed`'));
+});
+
+test('the v5q candidate (v4, then Q1, Q2, Q3, C5, L2, L3, L4 and L6) applies once each and changes only what the quality fixes name', { skip: !hasBase && 'no c042c7ba in this clone' }, () => {
+  const read = (rel) => spawnSync('git', ['-C', repo, 'show', `${BASE}:${rel}`], { encoding: 'utf8', maxBuffer: 1 << 26 }).stdout;
+  const v4 = applyEdits(read, [...EDITS, ...REPLY_EDITS, ...V3_EDITS, ...V4_EDITS]);
+  const v5 = applyEdits(read, [...EDITS, ...REPLY_EDITS, ...V3_EDITS, ...V4_EDITS, ...V5Q_EDITS]);
+  const prompt = JSON.parse(v5.get(SPEC)).config.systemPrompt;
+  const dw = v5.get('context/k-direct-work.md');
+  assert.ok(dw.includes('Integrating means the working tree ends with every part in it.') && dw.includes('A copy on a scratch folder is a check, not a merge.'), 'Q1 integrate');
+  assert.ok(dw.includes('the user\'s request quoted in full, your acceptance criteria') && dw.includes('check the end state against the request itself'), 'Q1 brief');
+  assert.ok(prompt.includes('- Does the working tree now hold every result the request names'), 'Q1 self-check');
+  assert.ok(prompt.includes('A SUGGESTION that says a requirement of the request is unmet is IMPORTANT.'), 'Q2');
+  assert.ok(prompt.includes('one decision per question, one question per line. If the answers leave a decision open, ask once more before you write.'), 'Q3');
+  assert.ok(prompt.includes('after at most one read-only command that lists the files and opens the ones the request names, and before any write or spawn: the mode line'), 'C5');
+  assert.ok(prompt.includes('Do not write `unknown` for the number of parts when the request names them.'), 'C5 unknown');
+  assert.ok(dw.includes('Decide how to work before your first write or spawn. You may look first with one read-only command') && !dw.includes('from the request alone'), 'C5b: no contradiction');
+  assert.ok(!prompt.includes('before any tool call, with no exception'), 'the v4 sentence is gone');
+  assert.ok(dw.includes('build a table of every rule or requirement in the request and its documents, mark each one met, unmet or not testable with the file and line'), 'L2');
+  assert.ok(dw.includes('write one test per rule first, see it fail, then write the code.') && dw.includes('Each brief tells the writer to write one test per rule of its part first'), 'L3');
+  assert.ok(prompt.includes('quote the source line that supports it. A changed sentence with no source is a new finding'), 'L4');
+  assert.ok(prompt.includes('- Before you write, list the decisions the files leave open. Each one is a question you ask, an assumption you name in one line, or out of scope.'), 'L6');
+  // No cost fix and no removed review: the gate line, the review table, the 50-line exemption and the re-review stay as in v4.
+  const p4 = JSON.parse(v4.get(SPEC)).config.systemPrompt;
+  for (const s of ['`Review gate: ran <agent-name>`', '`Review gate: not-needed`', 'one re-review of every CRITICAL or IMPORTANT finding', 'The exemption needs all of these']) assert.ok(prompt.includes(s) && p4.includes(s), s);
+  assert.ok(dw.includes('Two or more independent parts that each have about 40 lines or 2 files or more are a team'), 'C4 not applied');
+  assert.ok(dw.includes('when the user asks for one, when the SOP names one, or when a later phase of this task will build it'), 'C1 not applied');
+  assert.equal(v5.get('context/k-core-rules.md'), v4.get('context/k-core-rules.md'), 'core rules unchanged');
+  assert.equal(v5.get('context/k-specialist-rules.md'), v4.get('context/k-specialist-rules.md'), 'specialist rules unchanged');
+});
+
+test('build-candidates --with v5q writes the v5q arm files', { skip: !hasBase && 'no c042c7ba in this clone' }, () => {
+  const fs = require('node:fs');
+  const { main } = require('../../ops/prompt-fixes/build-candidates.js');
+  const d = mkScratch('pfc5-');
+  const quiet = console.log;
+  console.log = () => {};
+  try { assert.equal(main(['--repo', repo, '--out', d, '--with', 'v5q']), 0); } finally { console.log = quiet; }
+  assert.ok(JSON.parse(fs.readFileSync(path.join(d, SPEC), 'utf8')).config.systemPrompt.includes('is IMPORTANT.'));
 });
