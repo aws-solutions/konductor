@@ -251,6 +251,192 @@ const V4_EDITS = [
   },
 ];
 
+// The Sage edits (reports/sage-edits-for-v5q-2026-11-30.md, written by chat-196 after the Code Review Sage passes on the konductor
+// PRs #414 to #421): every change to installed text beyond the v4 arm, in PR order, byte for byte. The v5q set applies them after V4_EDITS
+// and before V5Q_EDITS, except an edit marked `doubt: true`: chat-196 doubts it, so it waits for Fable's ruling and the arm does not carry
+// it. The edits to konductor-mux-orchestrator and konductor-cmux-orchestrator are left out: the bench installs neither, and their v4
+// Fix 9 text is not in the v4 arm, so the S420 'before' texts are not there.
+const SAGE_EDITS = [
+  {
+    fix: 'S414.1',
+    file: PROMPT,
+    before: 'Then write your Plan line.',
+    after: 'Then write your Plan line when your Direct Work rules ask for one.',
+  },
+  {
+    fix: 'S414.2',
+    file: DW,
+    before: 'A request for three or more phases end to end is a team: the owner of each phase in order. A team means one `k-developer` spawned per part, each with its own brief.',
+    after: 'A request for three or more phases end to end is a team: the owner of each phase in order. Anything else is solo. A team of parts means one `k-developer` spawned per part, each with its own brief.',
+  },
+  {
+    fix: 'S414.3',
+    file: DW,
+    doubt: true,
+    before: 'What the user says wins ("work alone", "use agents").',
+    after: 'What the user says wins ("work alone", "use agents"). When the SOP check stops at an SOP\'s command, write `Plan: solo, because the SOP runs from its command` and stop there.',
+  },
+  {
+    fix: 'S414.4',
+    file: DW,
+    before: 'Under a team plan you do not write; you brief, integrate and check.',
+    after: 'Under a team plan you write nothing but the integration: you brief, merge the parts, resolve conflicts and rerun the checks.',
+  },
+  {
+    fix: 'S414.5',
+    file: DW,
+    before: 'or merge the parts in uncommitted (always, when nobody can answer) (for example `git merge --squash --no-commit` from each worktree branch), leaving HEAD unchanged so the user decides what to commit.',
+    after: 'or merge the parts in uncommitted (for example `git merge --squash --no-commit` from each worktree branch), leaving HEAD unchanged so the user decides what to commit. When nobody can answer, always merge them this way.',
+  },
+  {
+    fix: 'S415.1',
+    file: DW,
+    doubt: true,
+    before: 'If the request already says to go ahead, gives the parameters, or nobody can answer, do not stop at the name:',
+    after: 'If the request already says to go ahead, or nobody can answer, do not stop at the name:',
+  },
+  {
+    fix: 'S415.2',
+    file: DW,
+    before: 'Put the values on the command as named arguments and restate them;',
+    after: 'When you stop at the name, put the values on the command as named arguments and restate them;',
+  },
+  {
+    fix: 'S415.3',
+    file: DW,
+    before: 'run the SOP\'s steps as that team, with `reply_channel_available=false` where the SOP has it.',
+    after: 'run the SOP\'s steps as that team; when nobody can answer, pass `reply_channel_available=false` where the SOP has it.',
+  },
+  {
+    fix: 'S415.4',
+    file: 'context/k-orchestrator-shared.md',
+    before: 'If no row covers it, say so plainly and offer an alternative (manual steps, an external tool, a feature request).',
+    after: 'If no row covers it, say so plainly and offer an alternative (manual steps, an external tool, a feature request). `konductor` in `auto` mode follows the missing-tool rule in its Direct Work rules instead.',
+  },
+  {
+    fix: 'S415.5',
+    file: DW,
+    before: 'Stop and ask only when every alternative would change what the user asked for or cost something they did not approve, and a person can answer.',
+    after: 'Stop and ask only when every alternative would change what the user asked for or cost something they did not approve, and a person can answer. When nobody can answer and no alternative fits, do the parts you can and end with what is missing.',
+  },
+  {
+    fix: 'S416.1',
+    file: PROMPT,
+    before: 'any CRITICAL or IMPORTANT finding you would reject goes to the user first, quoted, with your reason, and blocks done until they answer.',
+    after: 'any CRITICAL or IMPORTANT finding you would reject goes to the user first, quoted, with your reason, and blocks done until they answer. When nobody can answer, list it in your final reply with your reason instead.',
+  },
+  {
+    fix: 'S416.2',
+    file: DW,
+    before: 'a finding you would reject goes to the user first when a person can answer, and otherwise goes in your final reply with your reason.',
+    after: 'a finding you would reject goes to the user first, as Verification Protocol item 3 says, and when nobody can answer it goes in your final reply with your reason.',
+  },
+  {
+    fix: 'S416.3',
+    file: DW,
+    doubt: true,
+    before: '| a data model, schema or deployment configuration that does none of the "always" things | not by itself | as above |\n\n',
+    after: '| a data model, schema or deployment configuration that does none of the "always" things | not by itself | as above |\n\nUse the first row that matches. The triggers of the "another document" row (the user asks, the SOP names one, a later phase builds it) also apply to the "not by itself" row.\n\n',
+  },
+  {
+    fix: 'S418.1',
+    file: 'context/k-specialist-rules.md',
+    before: 'It never stands in for a rule 9 confirmation',
+    after: 'It never stands in for a core rule 9 confirmation',
+  },
+  {
+    fix: 'S418.2',
+    file: 'context/k-orchestrator-routing-rules.md',
+    before: 'Your prompt\'s Direct-Execution Exception gives the details.',
+    after: 'The mux and cmux prompts\' Direct-Execution Exception gives the details; for `konductor` in `coordinator` mode this row is the whole rule.',
+  },
+  {
+    fix: 'S418.3',
+    file: 'agent-sops/k-light-ui-testing.sop.md',
+    before: 'Today `konductor`, `konductor-mux-orchestrator`, and `konductor-cmux-orchestrator` all register it, and all three carry the Steps 1/3/5/7 shared-shell-state carve-out this SOP depends on.',
+    after: 'Today `konductor`, `konductor-mux-orchestrator`, and `konductor-cmux-orchestrator` all register it. The mux and cmux orchestrators carry the Steps 1/3/5/7 shared-shell-state carve-out this SOP depends on in their prompts; `konductor` runs those steps itself under its Direct Work rules in `auto` mode, and under the `k-light-ui-testing` row of `context/k-orchestrator-routing-rules.md` in `coordinator` mode.',
+  },
+  {
+    fix: 'S419.1',
+    file: PROMPT,
+    before: 'The exemption needs all of these: the whole request changed 1 file, at most 50 lines, no branch or merge was made, nobody else wrote it, and build, test and lint passed.',
+    after: 'For a file change, the exemption needs all of these: the whole request changed 1 file, at most 50 lines, no branch or merge was made, nobody else wrote it, it does not touch auth, secrets, data or infrastructure, and build, test and lint passed.',
+  },
+  {
+    fix: 'S419.2',
+    file: PROMPT,
+    before: 'with the whole request at 1 file, at most 50 lines, no branch, no merge? If not, spawn the reviewer now.',
+    after: 'with the whole request at 1 file, at most 50 lines, no branch, no merge, no auth, secrets, data or infrastructure? If not, spawn the reviewer now.',
+  },
+  {
+    fix: 'S420.1',
+    file: PROMPT,
+    before: 'no partial completion, except the stop Review ceilings requires.',
+    after: 'no partial completion, except an artifact Review ceilings leaves under `UNRESOLVED:`.',
+  },
+  {
+    fix: 'S420.2',
+    file: PROMPT,
+    before: 'For review findings the breaker applies only after the user chooses to continue past a Review ceilings stop.',
+    after: 'For review findings the breaker applies only after the user asks for more fixes on an artifact Review ceilings left under `UNRESOLVED:`.',
+  },
+  {
+    fix: 'S420.3',
+    file: PROMPT,
+    before: 'blocks done as a clean pass: finish the other artifacts, leave the artifact as it is, and end your final reply with `UNRESOLVED:` and each open finding with its location.',
+    after: 'keeps the task from closing as a clean pass: finish the other artifacts, leave the artifact as it is, and end your final reply with `UNRESOLVED:`, each open finding with its location, and each artifact that depends on it.',
+  },
+  {
+    fix: 'S420.4',
+    file: PROMPT,
+    before: 'a finding it leaves open is reported to the user as unresolved, never dropped.',
+    after: 'a finding it leaves open is listed under `UNRESOLVED:`, never dropped.',
+  },
+  {
+    fix: 'S420.5',
+    file: 'skills/constraints/SKILL.md',
+    before: 'carried over or new, or caused by the fix, blocks done until the user decides.',
+    after: 'carried over or new, or caused by the fix, keeps the task from closing as a clean pass: the artifact is left as it is and listed under `UNRESOLVED:` with each open finding, and the user decides when a person can answer.',
+  },
+  {
+    fix: 'S420.6',
+    file: 'skills/constraints/SKILL.md',
+    before: 'a CRITICAL or IMPORTANT finding you would reject in triage also blocks done until the user rules on it.',
+    after: 'a CRITICAL or IMPORTANT finding you would reject in triage also blocks done until the user rules on it; when nobody can answer, it is listed in the final reply with your reason.',
+  },
+  {
+    fix: 'S420.7',
+    file: 'skills/code-review/SKILL.md',
+    doubt: true,
+    before: 'remains, stop and escalate to the user with root cause analysis. This is the same bound an orchestrator applies under Review ceilings;',
+    after: 'remains, do not fix it again: leave it as it is and report it under `UNRESOLVED:` with root cause analysis, and ask the user when a person can answer. This is the same bound an orchestrator applies under Review ceilings;',
+  },
+  {
+    fix: 'S421.1',
+    file: PROMPT,
+    before: 'before any tool call, with no exception: the mode line',
+    after: 'before any tool call, with the one exception below for the `Skills:` line: the mode line',
+  },
+  {
+    fix: 'S421.2',
+    file: PROMPT,
+    before: 'Load each skill you name with `get_skill`, at most 3, before you start the work.',
+    after: 'Load each skill you name with your skill tool (`get_skill` on Kiro CLI), at most 3, before you start the work.',
+  },
+  {
+    fix: 'S421.3',
+    file: PROMPT,
+    before: 'read them from `.kiro/skills/<name>/SKILL.md`.',
+    after: 'read them from `.kiro/skills/<name>/SKILL.md` on Kiro CLI or `.claude/skills/<name>/SKILL.md` on Claude Code.',
+  },
+  {
+    fix: 'S421.4',
+    file: PROMPT,
+    before: '- Does a message hold `Plan: solo` or `Plan: team`? If not, write it now, before the next tool call.',
+    after: '- Does my first message open with the mode, `Plan:` and `Skills:` lines (the `Skills:` line skipped only as Communication Style allows)? If not, write them now, before the next tool call.',
+  },
+];
+
 // The quality fixes of the v5q arm (owner, 2026-11-30), applied after V4_EDITS (build-candidates.js --with v5q).
 // Q1 (with L5), Q2, Q3 and C5: reports/fable-konductor-improvements-v4-2026-11-30.md, "The changes as text". L2, L3, L4 and
 // L6: reports/fable-konductor-quality-plan-v5-2026-11-30.md section 3; where that report gives a quoted rule its words are
@@ -260,7 +446,7 @@ const V4_EDITS = [
 // reviewer checks the request rule by rule; L3 tests from the spec before code; L4 each sentence a document fix changed is
 // checked against its source; L6 every open decision is a question, a named assumption or out of scope. No cost-cutting
 // change (C1, C2, C4, C6) and no review removed. Fable's review (reports/fable-v5q-review-2026-11-30.md) changed L3, L4, L6,
-// the Q1 Self-Check bullet and Q3, and added edit 14 (the Self-Check Plan bullet). C5b is not in Fable's text: the v4 plan rule in k-direct-work.md says "from
+// the Q1 Self-Check bullet and Q3. Fable's edit 14 (the Self-Check Plan bullet) is not applied: S421.4 rewrites that bullet first. C5b is not in Fable's text: the v4 plan rule in k-direct-work.md says "from
 // the request alone", which C5 would contradict, so it moves to the same one-look wording.
 const V5Q_EDITS = [
   {
@@ -278,8 +464,8 @@ const V5Q_EDITS = [
   {
     fix: 'L3',
     file: DW,
-    before: 'A team means one `k-developer` spawned per part, each with its own brief.',
-    after: 'A team means one `k-developer` spawned per part, each with its own brief. Each brief tells the writer to write one test per rule of its part first, see it fail, then write the code, unless the request rules out new tests or new files for that part.',
+    before: 'A team of parts means one `k-developer` spawned per part, each with its own brief.',
+    after: 'A team of parts means one `k-developer` spawned per part, each with its own brief. Each brief tells the writer to write one test per rule of its part first, see it fail, then write the code, unless the request rules out new tests or new files for that part.',
   },
   {
     fix: 'L4',
@@ -296,8 +482,8 @@ const V5Q_EDITS = [
   {
     fix: 'Q1',
     file: DW,
-    before: 'Under a team plan you do not write; you brief, integrate and check.',
-    after: 'Under a team plan you do not write; you brief, integrate and check. Integrating means the working tree ends with every part in it. With no git, copy each part\'s files into the tree in merge order and rerun the tests after each one. A copy on a scratch folder is a check, not a merge.',
+    before: 'Under a team plan you write nothing but the integration: you brief, merge the parts, resolve conflicts and rerun the checks.',
+    after: 'Under a team plan you write nothing but the integration: you brief, merge the parts, resolve conflicts and rerun the checks. Integrating means the working tree ends with every part in it. With no git, copy each part\'s files into the tree in merge order and rerun the tests after each one. A copy on a scratch folder is a check, not a merge.',
   },
   {
     fix: 'Q1',
@@ -326,8 +512,8 @@ const V5Q_EDITS = [
   {
     fix: 'C5',
     file: PROMPT,
-    before: 'before any tool call, with no exception: the mode line',
-    after: 'after at most one read-only command that lists the files and opens the ones the request names, and before any write or spawn: the mode line',
+    before: 'before any tool call, with the one exception below for the `Skills:` line: the mode line',
+    after: 'after at most one read-only command that lists the files and opens the ones the request names, and before any write or spawn, with the one exception below for the `Skills:` line: the mode line',
   },
   {
     fix: 'C5',
@@ -341,19 +527,15 @@ const V5Q_EDITS = [
     before: 'Decide how to work before your first tool call. Write the Plan line (Communication Style) from the request alone. Reading files may change your choice; if it does, write a `Plan changed:` line.',
     after: 'Decide how to work before your first write or spawn. You may look first with one read-only command that lists the files and opens the ones the request names. Then write the Plan line (Communication Style). Reading more files may change your choice; if it does, write a `Plan changed:` line.',
   },
-  {
-    fix: '14',
-    file: PROMPT,
-    before: '- Does a message hold `Plan: solo` or `Plan: team`? If not, write it now, before the next tool call.',
-    after: '- Does a message hold `Plan: solo` or `Plan: team`? If not, write it now, before any write, spawn or second read.',
-  },
 ];
 
 // The files an arm replaces or adds (cap variant ops); the docs are applied only to the test copy.
 const ARM_FILES = {
   replace: { 'context:k-direct-work': DW, 'context:k-core-rules': CORE, 'agent:konductor': 'agents/konductor.agent-spec.json' },
+  // Replaced only when an edit set touches them (build-candidates.js drops the ids whose file no edit wrote): the Sage edits.
+  replaceMore: { 'context:k-orchestrator-shared': 'context/k-orchestrator-shared.md', 'context:k-orchestrator-routing-rules': 'context/k-orchestrator-routing-rules.md', 'skill:constraints': 'skills/constraints/SKILL.md', 'sop:k-light-ui-testing': 'agent-sops/k-light-ui-testing.sop.md' },
   add: { 'context:k-specialist-rules': 'context/k-specialist-rules.md' },
   addTo: ['k-architect', 'k-browser', 'k-developer', 'k-media-analyzer', 'k-product-manager', 'k-quality-assurance', 'k-researcher', 'k-tpm'],
 };
 
-module.exports = { BASE, EDITS, REPLY_EDITS, V3_EDITS, V4_EDITS, V5Q_EDITS, ARM_FILES };
+module.exports = { BASE, EDITS, REPLY_EDITS, V3_EDITS, V4_EDITS, SAGE_EDITS, V5Q_EDITS, ARM_FILES };

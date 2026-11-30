@@ -9,8 +9,9 @@
 // reports/adaptive-prompt-cap-check-2026-11-27.md. Without it the files are the frozen konductor-adaptive arm's.
 // --with v3 is p1p2 plus changes A to D of reports/adaptive-plan-line-p12-2026-11-28.md (V3_EDITS), the adaptive-v3 arm.
 // --with v4 is v3 plus the gate-line change (V4_EDITS): two exact Review gate lines, never `ran none`.
-// --with v5q is v4 plus the quality fixes Q1, Q2, Q3, C5, L2, L3, L4 and L6 (V5Q_EDITS): the tree holds the integrated work, one more round of
-// questions, a Plan line after one look.
+// --with v5q is v4, then the Sage edits of the PR stack that are not in doubt (SAGE_EDITS), then the quality fixes Q1, Q2, Q3, C5, L2, L3,
+// L4 and L6 (V5Q_EDITS): the tree holds the integrated work, one more round of questions, a Plan line after one look. Edits
+// the Sage edits touch in other files (skills, a SOP, two context files) are written too and listed in the variant ops.
 // Writes every changed or new file under DIR at its repo path (context/..., agents/..., cli/README.md, docs/...), so DIR
 // can be a fresh directory for the arm or a checkout of c042c7ba for konductor's own tests. Prints the cap variant ops:
 // --replace ID=FILE for each changed installed file, --add for the new context file, and --to-agent.
@@ -20,14 +21,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
-const { BASE, EDITS, REPLY_EDITS, V3_EDITS, V4_EDITS, V5Q_EDITS, ARM_FILES } = require('./edits.js');
+const { BASE, EDITS, REPLY_EDITS, V3_EDITS, V4_EDITS, SAGE_EDITS, V5Q_EDITS, ARM_FILES } = require('./edits.js');
 
 // The edit sets --with may add.
 const SETS = {
   p1p2: REPLY_EDITS,
   v3: [...REPLY_EDITS, ...V3_EDITS],
   v4: [...REPLY_EDITS, ...V3_EDITS, ...V4_EDITS],
-  v5q: [...REPLY_EDITS, ...V3_EDITS, ...V4_EDITS, ...V5Q_EDITS],
+  v5q: [...REPLY_EDITS, ...V3_EDITS, ...V4_EDITS, ...SAGE_EDITS.filter((e) => !e.doubt), ...V5Q_EDITS],
 };
 const USAGE = 'usage: build-candidates.js --repo R --out DIR [--json] [--with p1p2|v3|v4|v5q]';
 
@@ -96,9 +97,11 @@ function gitRead(repo, sha) {
  * The cap variant arguments for the files written under `out`. Each flag is given once with comma-joined values:
  * the bench option parser keeps only the last of a repeated flag (DEBT D-294).
  */
-function variantArgs(out) {
+function variantArgs(out, written = []) {
   const join = (m) => Object.entries(m).map(([id, rel]) => `${id}=${path.join(out, rel)}`).join(',');
-  return ['--replace', join(ARM_FILES.replace), '--add', join(ARM_FILES.add), '--to-agent', ARM_FILES.addTo.join(',')];
+  // The extra replaced files (ARM_FILES.replaceMore) go in only when an edit wrote them.
+  const more = Object.fromEntries(Object.entries(ARM_FILES.replaceMore).filter(([, rel]) => written.includes(rel)));
+  return ['--replace', join({ ...ARM_FILES.replace, ...more }), '--add', join(ARM_FILES.add), '--to-agent', ARM_FILES.addTo.join(',')];
 }
 
 function main(argv) {
@@ -121,7 +124,7 @@ function main(argv) {
     fs.writeFileSync(dest, text);
     written.push({ file: rel, sha256: crypto.createHash('sha256').update(text).digest('hex') });
   }
-  const result = { base: BASE, edits: edits.length, with: opt.with ?? null, written, variantArgs: variantArgs(out) };
+  const result = { base: BASE, edits: edits.length, with: opt.with ?? null, written, variantArgs: variantArgs(out, written.map((w) => w.file)) };
   if (opt.json) console.log(JSON.stringify(result, null, 2));
   else {
     for (const w of written) console.log(`wrote ${w.file} ${w.sha256.slice(0, 12)}`);
