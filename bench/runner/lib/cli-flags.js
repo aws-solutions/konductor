@@ -74,7 +74,7 @@ const FLAGS = {
   'cap forced-prefix': ['cap', 'harness', 'base', 'out', 'repo-root', 'bench-dir'],
   'cap nudge-preview': ['tree', 'tasks', 'extra-tasks', 'json'],
   'cap nudge-check': ['run', 'json'],
-  'cap keep-prune': ['skill', 'run', 'out', 'depth', 'provider', 'subject-model', 'judges', 'replicates', 'rejudge', 'selection', 'repo-root', 'json', 'baselines', 'signoffs', 'cap', 'ledger', 'work', 'kiro-bin', 'kiro-sha', 'auth-db', 'dry-run'],
+  'cap keep-prune': ['skill', 'run', 'out', 'depth', 'provider', 'subject-model', 'judges', 'replicates', 'rejudge', 'selection', 'repo-root', 'json', 'baselines', 'signoffs', 'cap', 'ledger', 'work', 'kiro-bin', 'kiro-sha', 'auth-db', 'dry-run', 'controls-only'],
   'cap baseline-sign': ['from', 'skill', 'by', 'yes', 'signoffs', 'repo-root'],
   'cap baseline-freeze': ['from', 'skill', 'to', 'signoffs', 'repo-root'],
   'cap units': ['kind', 'coverage', 'out', 'repo-root', 'json', 'list'],

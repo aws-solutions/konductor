@@ -374,7 +374,7 @@ const USAGE = `Usage:
        exit 1 when a hook arm ran without its hook text; a cell that never started, budget skipped or with no stream and no session, is "not run", never a miss;
        an error whose last interrupted shell call is a kill and whose kiro-cli exited on SIGTERM is "agent self-kill")
   node bench/runner/bench.js cap keep-prune --skill NAME --run stub-ID [--out DIR] [--depth quick|deep|both] [--provider stub] [--subject-model ID] [--judges A,B,C] [--replicates N] [--rejudge] [--selection FILE] [--baselines DIR] [--repo-root DIR] [--json]
-  node bench/runner/bench.js cap keep-prune --skill NAME --provider kiro --run ID --cap N --ledger FILE --work DIR [--depth quick] [--subject-model ID] [--judges A,B,C] [--baselines DIR] [--signoffs FILE] [--selection FILE] [--out DIR] [--kiro-bin PATH] [--kiro-sha HEX] [--auth-db PATH] [--repo-root DIR] [--dry-run]
+  node bench/runner/bench.js cap keep-prune --skill NAME --provider kiro --run ID --cap N --ledger FILE --work DIR [--depth quick] [--subject-model ID] [--judges A,B,C] [--baselines DIR] [--signoffs FILE] [--selection FILE] [--out DIR] [--kiro-bin PATH] [--kiro-sha HEX] [--auth-db PATH] [--repo-root DIR] [--controls-only] [--dry-run]
   node bench/runner/bench.js cap select --skill NAME (--run stub-ID [--reps N] [--stub-behaviour always|never|correct|fake] | --from-run DIR | --write-tasks DIR) [--requests FILE] [--baselines DIR] [--usage-runs DIR,DIR] [--out DIR] [--repo-root DIR] [--json]
   node bench/runner/bench.js cap baseline-sign --from DIR --skill NAME [--by NAME --yes] [--signoffs FILE] [--repo-root DIR]
   node bench/runner/bench.js cap baseline-freeze --from DIR --skill NAME [--to DIR] [--signoffs FILE] [--repo-root DIR]

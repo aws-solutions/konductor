@@ -122,3 +122,31 @@ test('the paid skill run goes through the real pipeline on the fake, stops at th
   withLog(r, () => runKeepPrune(r.base));
   assert.equal(r.calls().length, made, 'a rerun of the same run id makes no call');
 });
+
+test('controls only: the free plan counts the two controls and no skill call, and the flag is accepted', (t) => {
+  const r = rig();
+  t.after(() => fs.rmSync(r.root, { recursive: true, force: true }));
+  const out = withLog(r, () => printed(() => printSkillPlan({ ...r.base, paid: { ...r.paid, cap: 3600 }, draft: false, controlsOnly: true })));
+  assert.match(out, /controls only/);
+  assert.match(out, /convention control: 120 calls, 0 cached \(free\), 120 new, 1,800 counted/);
+  assert.match(out, /dose ladder: 120 calls, 0 cached \(free\), 120 new, 1,800 counted/);
+  assert.match(out, /the skill: 0 calls/);
+  assert.match(out, /at most 3,600 counted credits; cap 3,600.*: fits/);
+  assert.equal(r.calls().length, 0);
+});
+
+test('controls only, paid on the fake: the control calls and no skill call, a hard stop at the cap, and the full run after it pays only the skill', { timeout: 600000 }, (t) => {
+  const r = rig();
+  t.after(() => fs.rmSync(r.root, { recursive: true, force: true }));
+  withLog(r, () => assert.throws(() => runKeepPrune({ ...r.base, controlsOnly: true, paid: { ...r.paid, cap: 45 } }), PaidCallRefused));
+  assert.equal(r.calls().length, 3, 'three calls fit a 45 credit cap at 15 each');
+  const first = withLog(r, () => runKeepPrune({ ...r.base, controlsOnly: true }));
+  const controls = r.calls().length;
+  assert.ok(controls > 3 && controls <= 240, 'the two controls make at most their 240 planned calls (the fake log skips repeats of one prompt)');
+  assert.equal(ledgerSpent(r.paid.ledger), controls * 15, 'every paid call is counted at 15');
+  assert.ok(first.record.quick.noData.some((x) => /the unit was not run/.test(x)));
+  withLog(r, () => runKeepPrune(r.base));
+  const added = r.calls().length - controls;
+  assert.ok(added > 0 && added <= 240, 'the full run reuses the saved control replies and pays only the skill calls');
+  assert.equal(ledgerSpent(r.paid.ledger), r.calls().length * 15);
+});

@@ -40,7 +40,7 @@ function paidSkillStops({ name, baseline, baselinesDir, draft, signoffsFile = SI
  * The calls a paid quick run of `baseline` would make, by section (convention, ladder, skill), each { calls, cached,
  * new }; a call is cached when its saved reply is under `<outDir>/<runId>/calls`, so a rerun pays only the new ones.
  */
-function planSkillCalls({ baseline, runId, outDir, subjectModel, judges, writerModel = PILOT_WRITER }) {
+function planSkillCalls({ baseline, runId, outDir, subjectModel, judges, writerModel = PILOT_WRITER, controlsOnly = false }) {
   const convention = loadConvention();
   const ladder = loadDoseLadder();
   const convPrompts = new Set(convention.batches.flatMap((b) => b.tasks.map((t) => t.prompt)));
@@ -50,7 +50,7 @@ function planSkillCalls({ baseline, runId, outDir, subjectModel, judges, writerM
     ? (convPrompts.has(request) ? 'convention' : 'skill')
     : (convIds.has(taskId) ? 'convention' : ladderIds.has(taskId) ? 'ladder' : 'skill'));
   const { provider, tally } = createPlanProvider({ callsDir: path.join(outDir, runId, 'calls'), writerModel, frame: SKILL_FRAME, sectionOf });
-  checkDepth({ depth: 'quick', subject: baseline, convention, ladder, provider, subjectModel, judges: [...judges], bWaiting: baseline.bWaiting, store: judgmentStore(null) });
+  checkDepth({ depth: 'quick', subject: baseline, convention, ladder, provider, subjectModel, judges: [...judges], bWaiting: baseline.bWaiting, store: judgmentStore(null), controlsOnly });
   const zero = { calls: 0, cached: 0, new: 0 };
   return { convention: tally.convention ?? zero, ladder: tally.ladder ?? zero, skill: tally.skill ?? zero };
 }
@@ -61,16 +61,16 @@ const fmt = (n) => n.toLocaleString('en-US');
  * The free plan of one skill's paid quick run (`cap keep-prune --provider kiro --dry-run`): the calls by section, the
  * counted credits at 15 per call against the ledger and the cap, and anything that would stop the run. Makes no call.
  */
-function printSkillPlan({ name, repo, runId, outDir, paid, baselinesDir, draft, signoffsFile, subjectModel, judges }) {
+function printSkillPlan({ name, repo, runId, outDir, paid, baselinesDir, draft, signoffsFile, subjectModel, judges, controlsOnly = false }) {
   const baseline = loadBaseline({ name, skillsDir: path.join(repo, 'skills'), dir: baselinesDir });
   const panel = judgePanel({ subjectModel, judges });
-  const plan = planSkillCalls({ baseline, runId, outDir, subjectModel, judges });
+  const plan = planSkillCalls({ baseline, runId, outDir, subjectModel, judges, controlsOnly });
   const tasks = baseline.batches.reduce((n, b) => n + b.tasks.length, 0);
   const spent = paid.ledger ? ledgerSpent(paid.ledger) : 0;
   const line = (label, t) => `  ${label}: ${t.calls} calls, ${t.cached} cached (free), ${t.new} new, ${fmt(t.new * WORST_PER_CALL)} counted at ${WORST_PER_CALL} per call`;
   const counted = (plan.convention.new + plan.ladder.new + plan.skill.new) * WORST_PER_CALL;
   const lines = [
-    `dry run, no call made: ${name} at quick depth, agent ${subjectModel}, judges ${panel.seats.join(', ') || 'none seated'}${draft ? ' (draft folder)' : ''}`,
+    `dry run, no call made: ${name} at quick depth, agent ${subjectModel}, judges ${panel.seats.join(', ') || 'none seated'}${draft ? ' (draft folder)' : ''}${controlsOnly ? ', controls only (the skill is not run)' : ''}`,
     `tasks: ${tasks}; a reading needs ${minCounted(tasks)} of them counted`,
     `run ${runId}, by section:`, line('convention control', plan.convention), line('dose ladder', plan.ladder), line('the skill', plan.skill),
     `  this step: at most ${fmt(counted)} counted credits; cap ${Number.isFinite(paid.cap) ? fmt(paid.cap) : '(none given)'}, ledger ${paid.ledger ?? '(none given)'} spent ${spent}: ${spent + counted <= paid.cap ? 'fits' : 'does not fit'}`,

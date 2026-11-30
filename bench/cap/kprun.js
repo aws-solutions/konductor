@@ -60,9 +60,11 @@ function provenanceOf(baseline, repo) {
  * @param {string} [o.baselinesDir] the baselines folder
  * @param {boolean} [o.draft] the baselines folder is a draft: the whole-skill call stays NO DATA, and a paid run refuses
  * @param {string} [o.signoffsFile] the owner's sign-offs (baselinefreeze.js), which a paid run checks
+ * @param {boolean} [o.controlsOnly] run the convention control and the dose ladder only; the skill's own calls are left for a
+ *   later run of the same run id, which reuses the saved control replies and pays only the skill
  * @returns {{ record, file, markdown }}
  */
-function runKeepPrune({ name, repo, runId, outDir, depth = 'both', provider = 'stub', paid = null, subjectModel = STUB_SUBJECT_MODEL, judges = STUB_JUDGES, replicates = DEFAULT_REPLICATES, rejudge = false, selection = null, baselinesDir = BASELINES_DIR, draft = false, signoffsFile = SIGNOFFS_FILE, createdAt }) {
+function runKeepPrune({ name, repo, runId, outDir, depth = 'both', provider = 'stub', paid = null, subjectModel = STUB_SUBJECT_MODEL, judges = STUB_JUDGES, replicates = DEFAULT_REPLICATES, rejudge = false, selection = null, baselinesDir = BASELINES_DIR, draft = false, signoffsFile = SIGNOFFS_FILE, controlsOnly = false, createdAt }) {
   if (!PROVIDERS.includes(provider)) throw new Error(`provider ${JSON.stringify(provider)} is not available: skills have the stub provider and the paid kiro provider`);
   if (!DEPTH_CHOICES[depth]) throw new Error(`--depth takes quick, deep or both (got ${JSON.stringify(depth)})`);
   const isPaid = provider === 'kiro';
@@ -88,7 +90,7 @@ function runKeepPrune({ name, repo, runId, outDir, depth = 'both', provider = 's
   const blocks = { quick: null, deep: null };
   for (const d of DEPTH_CHOICES[depth]) {
     const before = isPaid ? ledgerSpent(paid.ledger) : 0;
-    const check = checkDepth({ depth: d, subject: baseline, convention: loadConvention(), ladder, provider: model, subjectModel, judges, bWaiting: baseline.bWaiting, subjectNoData, store, replicates, rejudge, stopOnControlFail: isPaid });
+    const check = checkDepth({ depth: d, subject: baseline, convention: loadConvention(), ladder, provider: model, subjectModel, judges, bWaiting: baseline.bWaiting, subjectNoData, store, replicates, rejudge, stopOnControlFail: isPaid, controlsOnly });
     blocks[d] = blockFromCheck(check, { commit, runId, provider: model.name, replicates: d === 'deep' ? replicates : null, bWaiting: baseline.bWaiting });
     if (isPaid) {
       // Credits as the ledger counts them (each call at the larger of 15 and its real credits); kiro-cli bills no USD.
@@ -132,6 +134,7 @@ function cmdKeepPrune(opts) {
     signoffsFile: val(opts.signoffs) ? path.resolve(val(opts.signoffs)) : SIGNOFFS_FILE,
     outDir: path.resolve(val(opts.out) ?? path.join(BENCH_DIR, 'out', 'keep-prune')), depth: val(opts.depth) ?? (isPaid ? 'quick' : 'both'),
     subjectModel: val(opts['subject-model']) ?? (isPaid ? PILOT_SUBJECT : STUB_SUBJECT_MODEL), judges,
+    controlsOnly: Boolean(opts['controls-only']),
     replicates, rejudge: Boolean(opts.rejudge), selection: selectionFile ? readJsonFile(path.resolve(selectionFile)) : null,
   };
   if (opts['dry-run']) {
