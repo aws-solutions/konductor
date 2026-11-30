@@ -23,9 +23,10 @@ test('shows the top bar, the breadcrumb and the title of the page', async ({
     canvas.page.getByRole('navigation', { name: 'Places' }),
   ).toBeVisible();
   await expect(canvas.themeButton).toBeVisible();
-  await expect(canvas.breadcrumbs).toContainText('Workflows');
+  await expect(canvas.breadcrumbs).toContainText('Recipes');
   await expect(canvas.breadcrumbs).toContainText('hello');
-  await expect(canvas.title).toHaveText('hello');
+  await expect(canvas.title).toContainText('Add a greeting to the README');
+  await expect(canvas.title.locator('.wf-title-file')).toHaveText('hello');
 });
 
 test('self-hosts the fonts of the theme', async ({ canvas }) => {
@@ -164,9 +165,7 @@ async function expectSwitchInHeader(
 ) {
   // The Design view has a tab list of its own, so the switch is the one named
   // for the views of the page.
-  const list = canvas.page.getByRole('tablist', {
-    name: 'Workflow canvas views',
-  });
+  const list = canvas.page.getByRole('tablist', { name: 'Recipe views' });
   const [title, switcher] = await Promise.all([
     canvas.title.boundingBox(),
     list.boundingBox(),

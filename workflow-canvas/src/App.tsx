@@ -14,6 +14,7 @@ import { Breadcrumbs } from './chrome/Breadcrumbs';
 import './chrome/chrome.css';
 import { ModePanels, type PageView } from './chrome/ModeSwitch';
 import { PageHeaderActions } from './chrome/PageHeaderActions';
+import { PageTitle } from './chrome/PageTitle';
 import { TOP_BAR_ID, TopBar } from './chrome/TopBar';
 import { DesignView } from './design-view/DesignView';
 import { isDirty, textOf as draftTextOf } from './designer/core';
@@ -260,6 +261,10 @@ export function App({
   });
   const nextRun = nextRunner.lifecycle;
   const runSource = nextRunner.runSource;
+  // The stages the run counts, which it has only for a run drawn from the
+  // file it used. The progress strip follows the same rule, so the count in
+  // the header and the bar below it appear and vanish together.
+  const runTally = nextRunner.progress?.stages;
   const saveFromHeader = useCallback(() => {
     if (!editor) return;
     const text = draftTextOf(editor.state);
@@ -423,6 +428,9 @@ export function App({
                       active={view}
                       state={copyBlocked ? undefined : editor?.state}
                       running={nextRun.active}
+                      {...(view === 'execution' && runTally
+                        ? { tally: runTally }
+                        : {})}
                       focusRequest={copyBlocked ? 2 : copied ? 1 : 0}
                       onView={(nextView) => {
                         setLibraryAnnouncement('');
@@ -434,9 +442,14 @@ export function App({
                   ) : undefined
                 }
               >
-                {isPlace(view)
-                  ? OTHER_PLACES[view]
-                  : (workflowName ?? 'Workflow canvas')}
+                {isPlace(view) ? (
+                  OTHER_PLACES[view]
+                ) : (
+                  <PageTitle
+                    outcome={editor?.state.saved.view.intent.outcome ?? ''}
+                    file={workflowName ?? 'Workflow canvas'}
+                  />
+                )}
               </Header>
             }
           >

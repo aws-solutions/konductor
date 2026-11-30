@@ -67,6 +67,17 @@
   align-self: flex-end;
 }
 
+/*
+ * The tabs of the side panel are set in the code font, small and spaced, so
+ * they read as the labels of a panel rather than as page navigation. The
+ * colours and the underline of the chosen tab stay Cloudscape's.
+ */
+.wf-layout-side-body [role='tab'] {
+  font: 500 10.5px var(--wf-font-code);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
 .wf-layout-note {
   margin: 0;
   color: var(--wf-layout-text-muted);

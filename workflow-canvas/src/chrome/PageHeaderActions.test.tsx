@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { openDocument, type SaveState } from '../designer/core';
 import { HELLO_DOCUMENT } from '../test-support/fixtures';
@@ -13,19 +13,31 @@ const VIEWS: readonly PageView<View>[] = [
   { id: 'execution', label: 'Run', content: null },
 ];
 
-function renderHeader(save: SaveState, running = false) {
+function drawHeader(
+  over: Partial<Parameters<typeof PageHeaderActions<View>>[0]> = {},
+) {
   const opened = openDocument(HELLO_DOCUMENT);
   if (!opened) throw new Error('The fixture must be editable.');
+  const onView = vi.fn();
   render(
     <PageHeaderActions
       views={VIEWS}
       active="designer"
-      state={{ ...opened, save }}
-      running={running}
-      onView={vi.fn()}
+      state={{ ...opened, save: { phase: 'idle' } }}
+      running={false}
+      onView={onView}
       onSave={vi.fn()}
+      {...over}
     />,
   );
+  return { onView };
+}
+
+function renderHeader(save: SaveState, running = false) {
+  drawHeader({
+    state: { ...openDocument(HELLO_DOCUMENT)!, save },
+    running,
+  });
   return screen.getByTestId('save-status');
 }
 
@@ -41,5 +53,38 @@ describe('PageHeaderActions workflow state', () => {
     expect(renderHeader({ phase: 'reloading' }, true).textContent).toBe(
       'Running',
     );
+  });
+});
+
+describe('PageHeaderActions, the Run control', () => {
+  it('opens the Run view rather than starting a run from the header', () => {
+    const { onView } = drawHeader();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Run/ }));
+
+    expect(onView).toHaveBeenCalledWith('execution');
+  });
+
+  it('is not offered while the Run view is the one shown', () => {
+    drawHeader({ active: 'execution' });
+
+    expect(screen.queryByRole('button', { name: /^Run/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+});
+
+describe('PageHeaderActions, the run count', () => {
+  it('counts the stages that passed out of all the run has', () => {
+    drawHeader({ active: 'execution', tally: { passed: 2, total: 5 } });
+
+    expect(screen.getByTestId('run-tally').textContent).toBe(
+      '2/5stages passed',
+    );
+  });
+
+  it('shows no count for a run with none of its own', () => {
+    drawHeader({ active: 'execution' });
+
+    expect(screen.queryByTestId('run-tally')).toBeNull();
   });
 });

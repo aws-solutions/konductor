@@ -290,13 +290,16 @@ describe('App', () => {
     ).toBeTruthy();
   });
 
-  it('titles the page with the name of the loaded workflow', async () => {
+  it('titles the page with the outcome of the recipe and its file name', async () => {
     render(<App load={settled(loaded(HELLO_DOCUMENT))} nextPortsFor={ports} />);
 
     const main = screen.getByRole('main');
-    expect(
-      await within(main).findByRole('heading', { level: 1, name: 'hello' }),
-    ).toBeTruthy();
+    const title = await within(main).findByRole('heading', {
+      level: 1,
+      name: /Add a greeting to the README/,
+    });
+
+    expect(title.querySelector('.wf-title-file')?.textContent).toBe('hello');
   });
 
   it('keeps "Workflow canvas" as the title when the load failed', async () => {
@@ -560,7 +563,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create copy' }));
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'review-copy' }),
+      await screen.findByRole('heading', { level: 1, name: /review-copy/ }),
     ).toBeTruthy();
     const designTab = screen.getByRole('tab', { name: 'Design' });
     expect(designTab.getAttribute('aria-selected')).toBe('true');
@@ -667,7 +670,7 @@ describe('App', () => {
       }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Create copy' }));
-    await screen.findByRole('heading', { level: 1, name: 'review-copy' });
+    await screen.findByRole('heading', { level: 1, name: /review-copy/ });
     expect(screen.getByTestId('run-live-status').textContent).toBe(
       'k-adversarial-pull-request-review-copy created and opened.',
     );
@@ -790,13 +793,13 @@ describe('App', () => {
     ).toBe('true');
   });
 
-  it('shows the breadcrumb Workflows > the open workflow, with no dead link', async () => {
+  it('shows the breadcrumb Recipes > the open recipe, with no dead link', async () => {
     render(<App load={settled(loaded(HELLO_DOCUMENT))} nextPortsFor={ports} />);
 
     const trail = await screen.findByRole('navigation', {
       name: 'Breadcrumbs',
     });
-    expect(within(trail).getByText('Workflows')).toBeTruthy();
+    expect(within(trail).getByText('Recipes')).toBeTruthy();
     expect(
       (await within(trail).findByText('hello')).closest('[aria-current]'),
     ).toBeTruthy();

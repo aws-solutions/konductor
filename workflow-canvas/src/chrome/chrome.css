@@ -128,7 +128,11 @@
   padding-block: 16px 24px;
 }
 
-/* The trail above the title. */
+/* The small label above the title. */
+.wf-crumbs-row {
+  display: flex;
+}
+
 .wf-crumbs {
   display: flex;
   flex-wrap: wrap;
@@ -143,12 +147,66 @@
   list-style: none;
 }
 
+.wf-crumb-divider {
+  opacity: 0.6;
+}
+
+/*
+ * In the dark theme the label is the one place the page uses a gradient. The
+ * light theme keeps it plain, so the page stays calm there.
+ */
+:root[data-theme='dark'] .wf-crumbs {
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--wf-label-gradient-from),
+    var(--wf-label-gradient-to)
+  );
+  color: var(--wf-label-gradient-text);
+}
+
 .wf-page-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* The outcome of the recipe, with the name of its file beside it. */
+.wf-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.wf-title-file {
+  color: var(--wf-color-text-muted);
+  font: 500 14px var(--wf-font-code);
+}
+
+/* How far the run has got, in the page header while Run is shown. */
+.wf-run-tally {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0 4px 0 0;
+  text-align: right;
+}
+
+.wf-run-tally b {
+  color: var(--wf-color-text);
+  font: 600 22px/1 var(--wf-font-text);
+  letter-spacing: -0.03em;
+}
+
+.wf-run-tally span {
+  color: var(--wf-color-text-muted);
+  font: 9.5px var(--wf-font-code);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .wf-state-pill,

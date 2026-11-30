@@ -7,6 +7,7 @@ import {
   colorsOf,
   FONT_CODE,
   FONT_TEXT,
+  LABEL_GRADIENT,
   type ThemeMode,
 } from './tokens';
 
@@ -21,6 +22,9 @@ const BAND_VARIABLES = {
   '--wf-band-warning': BAND.warning,
   '--wf-font-text': FONT_TEXT,
   '--wf-font-code': FONT_CODE,
+  '--wf-label-gradient-from': LABEL_GRADIENT.from,
+  '--wf-label-gradient-to': LABEL_GRADIENT.to,
+  '--wf-label-gradient-text': LABEL_GRADIENT.text,
 } as const;
 
 function modeVariables(mode: ThemeMode) {

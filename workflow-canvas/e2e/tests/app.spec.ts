@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test } from '../support/fixtures';
 
-test('loads with the workflow name as the title in the main landmark', async ({
+test('loads with the outcome as the title in the main landmark', async ({
   canvas,
 }) => {
   await expect(canvas.main).toBeVisible();
-  await expect(canvas.title).toHaveText('hello');
+  await expect(canvas.title).toContainText('Add a greeting to the README');
+  await expect(canvas.title.locator('.wf-title-file')).toHaveText('hello');
   await expect(canvas.page).toHaveTitle('Workflow canvas');
 });
 
