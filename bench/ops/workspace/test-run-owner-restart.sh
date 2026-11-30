@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Stub test of run-owner-restart.sh: fake waiting jobs, fake git checkouts of a fake origin, stub queue and study scripts, a stub
+# aws and kiro-cli, and a stub arm check, so no model call, no spend and no real process is touched.
+# Cases: --plan writes nothing and stops nothing; a job that is not waiting (a child other than sleep, or a last log line that is
+# not a wait line) makes it refuse before it stops anything; a dirty tree, a wrong arm hash or an expired AWS profile refuses
+# before it stops anything; the full path stops R then the queue, fast-forwards both trees, checks both --plan outputs, starts
+# the queue, then R, then T when its script exists; any other argument is refused; a test override needs a test lock.
+#   bash test-run-owner-restart.sh
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+SUT=$HERE/run-owner-restart.sh
+T=$(mktemp -d "${KIROCREW_SCRATCH:-${TMPDIR:-/tmp}}/test-owner-restart.XXXX")
+pids=()
+cleanup() { for p in "${pids[@]}"; do kill "$p" 2>/dev/null; pkill -P "$p" 2>/dev/null; done; rm -rf "$T"; }
+trap cleanup EXIT
+pass=0
+fail() { echo "FAIL: $*"; echo "--- out"; cat "$T/out" 2>/dev/null; echo "--- log"; cat "$T/restart.log" 2>/dev/null; echo "--- calls"; cat "$T/calls" 2>/dev/null; exit 1; }
+ok() { pass=$((pass + 1)); }
+G() { git -c user.email=t@t -c user.name=t "$@"; }
+HASH=128d88c721cb31beb8d668225cf37278d9e8fa1f2e3e27d352dead22bf83b510
+mkdir -p "$T/bin"
+printf '#!/bin/sh\nexit 0\n' > "$T/kiro"; chmod +x "$T/kiro"; KSHA=$(sha256sum "$T/kiro" | cut -d' ' -f1)
+printf '#!/bin/sh\n[ -e %s/aws-expired ] && exit 255\nexit 0\n' "$T" > "$T/bin/aws"; chmod +x "$T/bin/aws"
+
+# The fake origin: commit A (the old trees), commit B (pass 6, with the stub scripts the restart runs).
+stub() { # stub NAME: a step script that answers --plan with the lines the restart reads, and logs a start
+  cat > "$1" <<EOF
+#!/usr/bin/env bash
+T=$T
+EOF
+  cat >> "$1" <<'EOF'
+n=$(basename "$0" .sh)
+if [ "${1:-}" = --plan ]; then
+  echo "$n $1" >> "$T/calls"
+  [ -e "$T/plan-bad-$n" ] && { echo "check: kiro-cli pin: NO"; exit 0; }
+  case "$n" in
+    run-owner-queue) echo "v5q arm: must freeze as $(cut -c1-12 "$T/hash") (now: not frozen yet)"; echo "check: kiro-cli pin: ok"; echo "check: x clean: yes"; echo "check: AWS profile default: ok" ;;
+    run-refs-split) echo "arms: the frozen v5q arm (variant hash $(cut -c1-12 "$T/hash")) plus the five split skills"; echo "check: kiro-cli pin: ok"; echo "check: no frozen v5q arm at x (the owner queue freezes it) (a paid start would stop)" ;;
+    *) echo "study T plan"; echo "check: kiro-cli pin: ok" ;;
+  esac
+  exit 0
+fi
+echo "$n start $*" >> "$T/calls"
+echo "$n started (pid 4242)"
+EOF
+  chmod +x "$1"
+}
+mk_origin() {
+  rm -rf "$T/origin" "$T/v5p4" "$T/refs" "$T/self"
+  G init -q -b feat/bench-pilot-nk "$T/origin"
+  mkdir -p "$T/origin/bench/ops/workspace"; echo a > "$T/origin/f"; G -C "$T/origin" add -A; G -C "$T/origin" commit -qm A
+  A=$(git -C "$T/origin" rev-parse HEAD)
+  for s in run-owner-queue run-refs-split; do stub "$T/origin/bench/ops/workspace/$s.sh"; done
+  [ "${WITH_T:-0}" = 1 ] && stub "$T/origin/bench/ops/workspace/run-study-t.sh"
+  echo b > "$T/origin/f"; G -C "$T/origin" add -A; G -C "$T/origin" commit -qm B
+  B=$(git -C "$T/origin" rev-parse HEAD)
+  for d in v5p4 refs self; do git clone -q "$T/origin" "$T/$d"; done
+  git -C "$T/v5p4" checkout -q --detach "$A"; git -C "$T/refs" checkout -q --detach "$A"; git -C "$T/self" checkout -q --detach "$B"
+}
+# fake_job NAME LOG LINE: a waiting job (a bash process named like the real one, with only a sleep child) whose log ends with LINE.
+fake_job() {
+  local name=$1 log=$2 line=$3
+  mkdir -p "$T/jobs"
+  printf '#!/usr/bin/env bash\nsleep 300\n' > "$T/jobs/$name"
+  echo "$line" >> "$log"
+  bash "$T/jobs/$name" --foreground & pids+=("$!")
+}
+fresh() {
+  for p in "${pids[@]}"; do kill "$p" 2>/dev/null; pkill -P "$p" 2>/dev/null; done; pids=()
+  rm -f "$T/calls" "$T/restart.log" "$T/qlog" "$T/rlog" "$T"/plan-bad-* "$T/aws-expired"; : > "$T/calls"
+  echo "$HASH" > "$T/hash"
+  mk_origin
+  fake_job run-owner-queue.sh "$T/qlog" '[2026-11-30T18:50] waiting for the study chain (x held); checking every 300 s'
+  fake_job run-refs-split.sh "$T/rlog" '[21:21] waiting for the owner queue (running; x); checking every 300s'
+  sleep 0.5
+}
+run() {
+  PATH=$T/bin:$PATH RESTART_LOCK=$T/restart.lock RESTART_LOG=$T/restart.log V5P4=$T/v5p4 REFS=$T/refs SELF=$T/self PASS6_COMMIT=$B \
+    QUEUE_PAT="$T/jobs/run-owner-queue.sh --foreground" REFS_PAT="$T/jobs/run-refs-split.sh --foreground" QLOG=$T/qlog RLOG=$T/rlog \
+    ARMCHECK="cat $T/hash" KBIN=$T/kiro KBIN_SHA=$KSHA STOP_WAIT=5 bash "$SUT" "$@" > "$T/out" 2>&1
+}
+alive() { local n=0 p; for p in "${pids[@]}"; do kill -0 "$p" 2>/dev/null && n=$((n + 1)); done; echo "$n"; }
+head_of() { git -C "$T/$1" rev-parse HEAD; }
+
+# 1. --plan: names both jobs as waiting, the trees and their targets, the checks and the starts; stops nothing, moves nothing, starts nothing
+fresh; run --plan || fail "--plan exit"
+grep -q 'owner queue: pid [0-9]* waiting' "$T/out" && grep -q 'study R: pid [0-9]* waiting' "$T/out" && grep -q "would fast-forward $T/v5p4" "$T/out" && grep -q 'study T: not built' "$T/out" || fail "--plan text"
+[ "$(alive)" = 2 ] && [ "$(head_of v5p4)" = "$A" ] && [ ! -s "$T/calls" ] && [ ! -e "$T/restart.log" ] || fail "--plan stopped, moved, started or logged"
+ok
+# 2. any argument but --plan is refused; a test override without a test lock refuses
+fresh; run --cap 999; [ $? = 64 ] && [ "$(alive)" = 2 ] || fail "an extra flag was not refused"
+env -u RESTART_LOCK V5P4=$T/v5p4 bash "$SUT" --plan > "$T/out" 2>&1; [ $? = 2 ] && grep -q 'test override' "$T/out" || fail "override without a test lock"
+ok
+# 3. a job that is not waiting: a child that is not sleep, or a last log line that is not a wait line; nothing stopped or moved
+fresh; echo '[19:00] pack rejudge (USD 4): start' >> "$T/qlog"; run && fail "ran with the queue mid-step"
+grep -q 'REFUSED: owner queue is not waiting' "$T/out" && [ "$(alive)" = 2 ] && [ "$(head_of v5p4)" = "$A" ] || fail "mid-step log"
+fresh; printf '#!/usr/bin/env bash\nnode -e "setTimeout(()=>{},300000)"\n' > "$T/jobs/busy.sh"; kill "${pids[1]}"; pkill -P "${pids[1]}"
+cp "$T/jobs/busy.sh" "$T/jobs/run-refs-split.sh"; bash "$T/jobs/run-refs-split.sh" --foreground & pids[1]=$!; sleep 0.5
+run && fail "ran with study R running a child"
+grep -q 'REFUSED: study R is not waiting' "$T/out" && [ "$(head_of refs)" = "$A" ] || fail "busy child: $(cat "$T/out")"
+ok
+# 4. a dirty tree, a wrong arm hash or an expired AWS profile refuses before anything is stopped
+fresh; echo x > "$T/refs/dirty"; run && fail "ran with a dirty tree"
+grep -q "REFUSED: $T/refs has local changes" "$T/out" && [ "$(alive)" = 2 ] || fail "dirty"
+fresh; echo e0f63c70b90d0141c110df1cb73411480967f81ddbd183fab548c49ca5209593 > "$T/hash"; run && fail "ran with the old arm"
+grep -q 'REFUSED: the arm builds as e0f63c70b90d, not the pass 6 arm 128d88c721cb' "$T/out" && [ "$(alive)" = 2 ] || fail "arm"
+fresh; touch "$T/aws-expired"; run && fail "ran with expired AWS"
+grep -q 'REFUSED: AWS profile default is expired' "$T/out" && [ "$(alive)" = 2 ] || fail "aws"
+ok
+# 5. the full path: R then the queue stopped, both trees fast-forwarded, both plans checked, the queue then R started; T skipped (not built)
+fresh; run || fail "restart exit: $(tail -3 "$T/out")"
+[ "$(alive)" = 0 ] && [ "$(head_of v5p4)" = "$B" ] && [ "$(head_of refs)" = "$B" ] || fail "not stopped or not moved"
+[ "$(paste -sd' ' "$T/calls")" = 'run-owner-queue --plan run-refs-split --plan run-owner-queue start  run-refs-split start ' ] || fail "calls: $(paste -sd'|' "$T/calls")"
+grep -q 'stopped study R' "$T/restart.log" && grep -q 'stopped owner queue' "$T/restart.log" && grep -q 'study T: not built' "$T/restart.log" && grep -q 'now: ' "$T/out" || fail "log: $(cat "$T/restart.log")"
+[ "$(grep -n 'stopped study R' "$T/restart.log" | cut -d: -f1)" -lt "$(grep -n 'stopped owner queue' "$T/restart.log" | cut -d: -f1)" ] || fail "R must stop before the queue"
+ok
+# 6. with study T built, it is planned and started after R
+WITH_T=1 fresh; run || fail "restart with T exit"
+[ "$(tail -n 1 "$T/calls")" = 'run-study-t start ' ] && grep -q '^run-study-t --plan$' "$T/calls" || fail "T: $(paste -sd'|' "$T/calls")"
+ok
+# 7. a failed check in a new --plan stops before any start (the jobs are already stopped; the log says what to do)
+fresh; touch "$T/plan-bad-run-refs-split"; run && fail "started after a failed plan"
+! grep -q ' start' "$T/calls" && grep -q 'STOP: study R --plan has a failed check' "$T/restart.log" || fail "plan check: $(cat "$T/restart.log")"
+ok
+# 8. no waiting job at all (already stopped): it moves, checks and starts
+fresh; for p in "${pids[@]}"; do kill "$p"; pkill -P "$p"; done; sleep 0.5; run || fail "no jobs exit"
+grep -q 'owner queue: not running' "$T/restart.log" && grep -q 'run-owner-queue start' "$T/calls" || fail "no jobs"
+ok
+echo "ALL PASS ($pass cases)"
