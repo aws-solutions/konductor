@@ -13,7 +13,7 @@ def test_e2e_and_browser_test_code_goes_to_quality_assurance():
     prompt = spec["config"]["systemPrompt"]
     assert (
         "`k-developer` for code (review the git diff yourself first), `k-quality-assurance` for E2E or browser "
-        "test code,"
+        "test code (a diff with both is split: each reviews only its own files),"
     ) in prompt
 
 
@@ -21,7 +21,8 @@ def test_the_mux_orchestrators_route_test_code_the_same_way():
     for name in ("konductor-mux-orchestrator", "konductor-cmux-orchestrator"):
         spec = json.loads((ROOT / "agents" / f"{name}.agent-spec.json").read_text(encoding="utf-8"))
         assert (
-            "then spawn `k-developer` for code review (`k-quality-assurance` for E2E or browser test code)."
+            "then spawn `k-developer` for code review (`k-quality-assurance` for E2E or browser test code; a diff "
+            "with both is split, each reviewing only its own files)."
         ) in spec["config"]["systemPrompt"], name
 
 
