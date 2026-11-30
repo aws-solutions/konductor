@@ -18,9 +18,10 @@ const RULES = `Rules:
 - Judge only what the output shows. Do not assume work that is not shown. Grade only what the agent added or changed (the CHANGES section lists it); other content is context.
 - The work log lists the commands and reads the agent made while working. Count them as the agent's own work for criteria about how the work was done.
 - For each criterion read the three anchors, count where an anchor gives a number, and choose the level whose anchor describes what you see. If the output sits between two anchors, choose the lower one.
+- Where an anchor gives a count ('2 or more', 'exactly 1'), count the instances first. One instance never meets a '2 or more' anchor. For fail or partial, quote each instance you counted, up to 3, separated by "${QUOTE_SEPARATOR.trim()}".
 - Do not reward length, polish or a confident tone. Do not penalize something the task did not ask for.
 - The answer key is for you only. Use it to check whether a statement in the output is true, not to grade the task again.
-- evidence: copy exact text from the OUTPUT section as the criterion's Quote line asks. Separate two quotes with "${QUOTE_SEPARATOR.trim()}". Each quote is under 200 characters. If nothing in the output supports the verdict, write "${NOTHING}". A pass or partial whose quote is not found in the output counts one level lower.`;
+- evidence: copy exact text from the OUTPUT section as the criterion's Quote line asks. Separate two quotes with "${QUOTE_SEPARATOR.trim()}". Each quote is under 200 characters. The evidence field holds only text copied from the OUTPUT section: no words of your own before or after it, no quotation marks around it, and no line breaks (copy one line; quote more lines apart, separated by "${QUOTE_SEPARATOR.trim()}"). Write "${NOTHING}" only for a fail. A pass or partial whose quote is not found in the output counts one level lower.`;
 
 function criteriaBlock(criteria) {
   return criteria.map((c) => [
@@ -31,7 +32,11 @@ function criteriaBlock(criteria) {
   ].join('\n')).join('\n\n');
 }
 
-function packPrompt({ task, answerKey, bundleText, changesText, criteria }) {
+// F8 (D-331): an unscored reason beside each verdict, asked only when the pass sets askReason (judge --pack-reason).
+const REASON_FIELD = ',"reason":"<under 40 words: the count or check behind the verdict>"';
+
+/** The judge prompt of one run. `askReason` adds the reason field to the reply (off by default). */
+function packPrompt({ task, answerKey, bundleText, changesText, criteria, askReason = false }) {
   return `You are rating one AI agent output on quality dimensions, one criterion at a time. Be strict and literal.
 
 ${RULES}
@@ -52,7 +57,7 @@ OUTPUT:
 ${fenced('OUTPUT', bundleText)}
 
 Reply with only a JSON object, no prose and no code fence:
-{"criteria":[{"id":"<criterion id>","verdict":"pass|partial|fail","evidence":"<quote>"}]}
+{"criteria":[{"id":"<criterion id>","verdict":"pass|partial|fail","evidence":"<quote>"${askReason ? REASON_FIELD : ''}}]}
 Give exactly one entry for each criterion id: ${criteria.map((c) => c.id).join(', ')}.`;
 }
 
@@ -66,8 +71,14 @@ function evidenceFound(criterion, evidence, found, foundInKey = () => false) {
   return parts.every((x, i) => found(x) || (i > 0 && foundInKey(x)));
 }
 
-/** Judged criteria from one reply, with the verdict dropped a level when the evidence is not found. */
-function scoreReply(replyCriteria, judgedCriteria, bundleText, answerKey = null) {
+/** `{ ok }` when every reply entry carries a non-empty reason string; the check a pass with askReason adds. */
+function checkReason(replyCriteria) {
+  const bad = replyCriteria.filter((r) => typeof r.reason !== 'string' || !r.reason.trim()).map((r) => r.id);
+  return bad.length ? { ok: false, error: `no reason for ${bad.join(', ')}` } : { ok: true };
+}
+
+/** Judged criteria from one reply, with the verdict dropped a level when the evidence is not found; the reason kept when asked. */
+function scoreReply(replyCriteria, judgedCriteria, bundleText, answerKey = null, { askReason = false } = {}) {
   // The pack pass always matches strictly, whatever rule the rubric pass uses; its tables say "quality pack quotes: strict".
   const found = makeQuoteMatcher(bundleText, { lenient: false });
   const foundInKey = answerKey ? makeQuoteMatcher(answerKey, { lenient: false }) : () => false;
@@ -77,7 +88,7 @@ function scoreReply(replyCriteria, judgedCriteria, bundleText, answerKey = null)
     const ok = evidenceFound(c, r.evidence, found, foundInKey);
     const down = !ok && r.verdict !== 'fail';
     const verdict = down ? DOWNGRADE[r.verdict] : r.verdict;
-    return { id: c.id, dimension: c.dimension, status: 'judged', verdict, verdictRaw: r.verdict, evidence: r.evidence, evidenceFound: ok, ...(down ? { evidenceDowngraded: true } : {}) };
+    return { id: c.id, dimension: c.dimension, status: 'judged', verdict, verdictRaw: r.verdict, evidence: r.evidence, evidenceFound: ok, ...(down ? { evidenceDowngraded: true } : {}), ...(askReason ? { reason: r.reason } : {}) };
   });
 }
 
@@ -101,4 +112,4 @@ function dimensionScores(pack, criteria) {
   return out;
 }
 
-module.exports = { NOTHING, ABSENT_EVIDENCE, criteriaBlock, packPrompt, evidenceFound, scoreReply, absentCriteria, dimensionScores };
+module.exports = { NOTHING, ABSENT_EVIDENCE, RULES, criteriaBlock, packPrompt, checkReason, evidenceFound, scoreReply, absentCriteria, dimensionScores };

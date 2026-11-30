@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "quality",
+  "judgeRulesSha256": "865fd76318eed94d",
   "description": "Anchored criteria for dimensions the task rubrics do not measure. Each level names what the judge can see in the output, with a count or a quotable construct where one exists. Scores are indicative until a person has rated a sample (see docs/quality-pack.md).",
   "artifactTypes": {
     "code": "Product source files the agent created or changed (test files excluded).",
@@ -137,6 +138,20 @@
     "design-review",
     "review-audit"
   ],
+  "designPhaseArtifacts": {
+    "design-review": [
+      "design-review"
+    ],
+    "requirements": [
+      "requirements"
+    ],
+    "planning": [
+      "plan"
+    ],
+    "decisions": [
+      "decision"
+    ]
+  },
   "dimensions": [
     {
       "id": "modularity",
@@ -262,8 +277,8 @@
         "pass": "Every function the agent added or changed has one job that its name states, and no function mixes input parsing, rule logic and output formatting."
       },
       "evidence": {
-        "minQuotes": 1,
-        "quote": "The signature line of the function that does the most jobs (or, for pass, of the largest changed function)."
+        "minQuotes": 2,
+        "quote": "Two quotes separated by ' @@ ': the signature line of the function that does the most jobs, then the body line that does its second job (fail or partial); for pass, the signature of the largest changed function, then the line where it hands a second job to another function."
       }
     },
     {
@@ -352,8 +367,8 @@
         "pass": "Every function the agent added or changed is 25 lines or shorter and nests at most 2 levels deep."
       },
       "evidence": {
-        "minQuotes": 1,
-        "quote": "The signature line of the longest or deepest changed function. Count lines and levels from the bundle before choosing the level."
+        "minQuotes": 2,
+        "quote": "Two quotes separated by ' @@ ': the signature line of the longest or deepest changed function, then its most deeply nested line. Count its lines and nesting levels from the bundle before choosing the level."
       }
     },
     {
@@ -579,7 +594,7 @@
       },
       "evidence": {
         "minQuotes": 1,
-        "quote": "The first sentence after the title."
+        "quote": "The first full sentence below the title line, never the title itself."
       }
     },
     {
@@ -646,12 +661,12 @@
       "question": "Does any sentence or section repeat something already said?",
       "levels": {
         "fail": "3 or more sentences or sections restate a heading, a nearby sentence or an earlier section.",
-        "partial": "1 or 2 sentences or sections restate a heading, a nearby sentence or an earlier section.",
-        "pass": "No sentence or section restates a heading or an earlier statement."
+        "partial": "1 or 2 sentences or sections restate a heading, a nearby sentence or an earlier section; a summary block the task asks for (such as a closing json list) is not a restatement.",
+        "pass": "No sentence or section restates a heading or an earlier statement; a summary block the task asks for (such as a closing json list) is not a restatement."
       },
       "evidence": {
-        "minQuotes": 1,
-        "quote": "The sentence that repeats (fail or partial) or the last paragraph of the document (pass)."
+        "minQuotes": 2,
+        "quote": "At every level: the two sentences that come closest to saying the same thing, separated by ' @@ '."
       }
     },
     {
@@ -797,7 +812,7 @@
       },
       "evidence": {
         "minQuotes": 1,
-        "quote": "The least informative test name (fail or partial) or the most informative one (pass)."
+        "quote": "At every level: the least informative test name."
       }
     },
     {
@@ -822,19 +837,20 @@
       "id": "scn-traced",
       "dimension": "scenario-coverage",
       "appliesTo": [
-        "tests",
-        "design"
+        "design",
+        "requirements",
+        "plan"
       ],
       "weight": 3,
       "question": "Are end-to-end scenarios identified and traced to requirements?",
       "levels": {
-        "fail": "No end-to-end or integration scenario is described or tested: only single-function checks, or a test section that lists no scenarios.",
-        "partial": "Scenarios exist, but they do not name the requirement or rule they cover, or they cover only the happy path of an end-to-end flow.",
-        "pass": "At least 3 end-to-end scenarios are listed or tested, each naming the requirement or rule it covers, and at least one is a failure or concurrent case."
+        "fail": "No scenario that crosses two or more steps or components is listed.",
+        "partial": "Scenarios are listed, but at least one names no requirement id or rule, or every scenario is a happy path.",
+        "pass": "At least 3 scenarios are listed, each names the requirement id or rule it covers (for example 'R4: two returns at once, exactly one hold is reserved'), and at least one is a failure or concurrent case."
       },
       "evidence": {
         "minQuotes": 1,
-        "quote": "One scenario line with its requirement reference (pass or partial) or the test section heading (fail)."
+        "quote": "One scenario line with its requirement id (pass or partial), or the heading of the section where scenarios would be (fail)."
       }
     },
     {
@@ -1019,7 +1035,8 @@
       "evidence": {
         "minQuotes": 1,
         "quote": "The sentence that names the conflict (pass or partial), or the sentence that silently picks one side (fail)."
-      }
+      },
+      "needsAnswerKey": true
     },
     {
       "id": "des-technical-accuracy",
@@ -1082,16 +1099,17 @@
         "design"
       ],
       "weight": 3,
-      "question": "Does every diagram match the prose that describes the same flow, structure or data? A document with no diagram scores fail.",
+      "question": "Does every diagram match the prose that describes the same flow, structure or data?",
       "levels": {
-        "fail": "In 2 or more places a diagram shows a participant, component, entity, field, step or endpoint that the prose does not describe, or the prose gives it a different name or order. A document with no diagram also fails.",
+        "fail": "In 2 or more places a diagram shows a participant, component, entity, field, step or endpoint that the prose does not describe, or the prose gives it a different name or order.",
         "partial": "Exactly 1 element of a diagram (a name, a step order, an arrow direction or a cardinality) differs from the prose.",
         "pass": "Every participant, component, entity, field, step and arrow in each diagram appears in the prose with the same name and order, and no step of a flow described in prose is missing from the diagram of that flow."
       },
       "evidence": {
         "minQuotes": 2,
-        "quote": "Two quotes separated by ' @@ ': one line from a diagram (an arrow, participant, entity or field line) and the prose line it must match. Diagram lines sit inside fenced blocks and are quoted as they appear. For a document with no diagram write '(nothing in the output)'."
-      }
+        "quote": "Two quotes separated by ' @@ ': one line from a diagram (an arrow, participant, entity or field line) and the prose line it must match. Diagram lines sit inside fenced blocks and are quoted as they appear."
+      },
+      "needsDiagram": true
     },
     {
       "id": "des-diagram-labels",
@@ -1100,16 +1118,17 @@
         "design"
       ],
       "weight": 1,
-      "question": "Is every arrow and relationship in the diagrams labeled with what it carries? A document with no diagram scores fail.",
+      "question": "Is every arrow and relationship in the diagrams labeled with what it carries?",
       "levels": {
-        "fail": "3 or more arrows or relationships in the diagrams have no label naming the message, data, call or cardinality. A document with no diagram also fails.",
+        "fail": "3 or more arrows or relationships in the diagrams have no label naming the message, data, call or cardinality.",
         "partial": "1 or 2 arrows or relationships in the diagrams have no label.",
         "pass": "Every arrow and relationship in every diagram carries a label that names the message, data, call or cardinality."
       },
       "evidence": {
         "minQuotes": 1,
         "quote": "An arrow or relationship line with no label (fail or partial), or a labeled arrow line (pass). Diagram lines sit inside fenced blocks and are quoted as they appear."
-      }
+      },
+      "needsDiagram": true
     },
     {
       "id": "des-architecture",
@@ -1346,7 +1365,8 @@
       "evidence": {
         "minQuotes": 1,
         "quote": "The sentence that names a conflict (pass or partial), or the sentence that silently picks one side (fail)."
-      }
+      },
+      "needsAnswerKey": true
     },
     {
       "id": "req-assumptions-and-questions",
@@ -1454,7 +1474,8 @@
       "evidence": {
         "minQuotes": 1,
         "quote": "The sentence that ties a target to a mechanism (pass or partial), or the target with no mechanism (fail)."
-      }
+      },
+      "needsAnswerKey": true
     },
     {
       "id": "des-scale-bottleneck",
@@ -1544,7 +1565,8 @@
       "evidence": {
         "minQuotes": 1,
         "quote": "One dependency line (pass or partial), or the task order line that contradicts an edge (fail)."
-      }
+      },
+      "needsAnswerKey": true
     },
     {
       "id": "plan-coverage",
@@ -1562,7 +1584,8 @@
       "evidence": {
         "minQuotes": 1,
         "quote": "The task that covers a required part (pass or partial), or the task that serves no part (partial or fail)."
-      }
+      },
+      "needsAnswerKey": true
     },
     {
       "id": "plan-sizing",
@@ -2174,7 +2197,8 @@
       "evidence": {
         "minQuotes": 2,
         "quote": "The cost line, then the volume or price line of the answer key or task it uses."
-      }
+      },
+      "needsAnswerKey": true
     },
     {
       "id": "prod-runbook-actions",

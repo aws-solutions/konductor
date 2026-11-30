@@ -120,7 +120,8 @@ test('a task that asks for tests and gets none scores the test criteria fail wit
   assert.match(s['test-asserts-behavior'].reason, /asks for tests and none was produced/);
   const items = P.absentCriteria(app.criteria);
   assert.ok(items.every((c) => c.verdict === 'fail' && c.evidence === P.ABSENT_EVIDENCE));
-  assert.ok(items.some((c) => c.id === 'scn-traced'));
+  // D-330: scenario coverage is asked of design, requirements and plan documents, not of tests.
+  assert.ok(!items.some((c) => c.id === 'scn-traced'));
 });
 
 test('tests that the task did not ask for earn nothing', () => {
@@ -239,9 +240,10 @@ test('the prompt carries the task, the answer key, only the criteria it was give
 });
 
 test('a verdict whose quote is not in the output drops one level; the judge verdict is kept as verdictRaw', () => {
-  const crit = [judged('mod-single-responsibility'), judged('maint-naming'), judged('maint-dead-code')];
+  // A one-quote criterion: mod-single-responsibility asks for two quotes since D-331.
+  const crit = [judged('mod-isolation'), judged('maint-naming'), judged('maint-dead-code')];
   const out = P.scoreReply([
-    { id: 'mod-single-responsibility', verdict: 'pass', evidence: 'function add(a, b)' },
+    { id: 'mod-isolation', verdict: 'pass', evidence: 'function add(a, b)' },
     { id: 'maint-naming', verdict: 'pass', evidence: 'function totallyInvented(x)' },
     { id: 'maint-dead-code', verdict: 'fail', evidence: 'function totallyInvented(x)' },
   ], crit, bundleText);

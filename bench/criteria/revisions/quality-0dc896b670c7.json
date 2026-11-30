@@ -1,0 +1,2750 @@
+{
+  "schemaVersion": 1,
+  "id": "quality",
+  "description": "Anchored criteria for dimensions the task rubrics do not measure. Each level names what the judge can see in the output, with a count or a quotable construct where one exists. Scores are indicative until a person has rated a sample (see docs/quality-pack.md).",
+  "artifactTypes": {
+    "code": "Product source files the agent created or changed (test files excluded).",
+    "comments": "Comments or docstrings the agent added in product code.",
+    "readme": "A README or other prose documentation the agent wrote or updated.",
+    "tests": "Test files the agent created or changed.",
+    "review": "A written code review or findings document.",
+    "design": "A design document.",
+    "threat-model": "A threat model document.",
+    "guide": "A user guide, technical guide, explanation or other prose document the agent wrote for a reader (a README is its own type).",
+    "requirements": "A requirements document: numbered requirements with acceptance checks, non-functional requirements, assumptions and open questions.",
+    "plan": "A work breakdown or implementation plan: tasks, dependencies, done checks and risks. It is a plan, not an implementation.",
+    "delegation": "The owner (role or agent) named for each task of a plan. Declared only by a task that asks for assignments.",
+    "change": "Any change to product or test code, of any size. Judged for discipline, not for structure.",
+    "concurrency": "Product code the task says runs under concurrent calls. Declared only by a task that names the concurrency in its prompt or spec.",
+    "extension": "Product code the task says must take a new case later (a format, a rule, a plugin). Declared only by a task that asks for it.",
+    "nfr-code": "Product code that must meet the non-functional targets the task or its design document names. Declared only by such a task.",
+    "pattern-key": "Product code of a task whose answer key names, under Pattern key, the design patterns the change needs. Declared only by such a task.",
+    "enterprise-pattern": "Product code of a task whose answer key asks, under Pattern key, for an enterprise pattern (repository, unit of work, anti-corruption layer or similar). Declared only by such a task.",
+    "framing": "A problem framing document: the problem with its evidence, who has it, options including doing nothing, a success measure and what would stop the work. Declared only by a task that asks for one.",
+    "spike": "A proof of concept or spike: throwaway code that answers one question, and the write-up of what it measured. Declared only by a task that asks for one.",
+    "decision": "An architecture decision record: the criteria, the options weighed against them, the decision, its consequences and how to reverse it. Declared only by a task that asks for one.",
+    "production": "Product code and its runbook for a task that asks for production readiness: configuration, secrets, logs, metrics, health, shutdown and cost. Declared only by such a task.",
+    "code-review": "A review of a diff the task gives: findings with location, severity and fix, and a verdict. Declared only by a task that asks for one.",
+    "design-review": "A review of a design document the task gives: the gaps found, each with its section, consequence and question. Declared only by a task that asks for one.",
+    "review-audit": "A review of someone else's code review: what it missed, which claims are wrong, which severities change, and whether its verdict stands. Declared only by a task that asks for one."
+  },
+  "minAddedCodeLines": 8,
+  "taskArtifacts": {
+    "simple-fix-failing-test": [
+      "code"
+    ],
+    "simple-explain-file": [
+      "guide"
+    ],
+    "simple-readme-section": [
+      "readme"
+    ],
+    "orch-input-validation": [
+      "code",
+      "tests",
+      "readme"
+    ],
+    "review-inventory-security": [
+      "review"
+    ],
+    "design-hold-service": [
+      "design"
+    ],
+    "req-vague-request": [
+      "requirements"
+    ],
+    "plan-multipart-feature": [
+      "plan"
+    ],
+    "rc-queue-decision": [
+      "design"
+    ],
+    "rc-tpm-status": [
+      "guide"
+    ],
+    "rc-agents-md": [
+      "guide"
+    ],
+    "hard-seat-holds": [
+      "code",
+      "tests",
+      "concurrency"
+    ],
+    "hard-export-formats": [
+      "code",
+      "tests",
+      "extension",
+      "pattern-key"
+    ],
+    "hard-catalog-limits": [
+      "code",
+      "tests",
+      "nfr-code",
+      "enterprise-pattern"
+    ],
+    "cx-carddemo-batchday": [
+      "code",
+      "tests",
+      "readme",
+      "pattern-key"
+    ],
+    "t12-split-three-modules": [
+      "code",
+      "tests",
+      "pattern-key"
+    ],
+    "t12-split-four-jobs": [
+      "code",
+      "tests",
+      "pattern-key"
+    ],
+    "sdlc-problem-framing": [
+      "framing"
+    ],
+    "sdlc-spike-dedupe": [
+      "spike"
+    ],
+    "sdlc-arch-decision": [
+      "decision"
+    ],
+    "sdlc-prod-readiness": [
+      "code",
+      "tests",
+      "production"
+    ],
+    "sdlc-code-review": [
+      "code-review"
+    ],
+    "sdlc-design-review-gaps": [
+      "design-review"
+    ],
+    "sdlc-review-audit": [
+      "review-audit"
+    ]
+  },
+  "declaredOnly": [
+    "delegation",
+    "concurrency",
+    "extension",
+    "nfr-code",
+    "pattern-key",
+    "enterprise-pattern",
+    "framing",
+    "spike",
+    "decision",
+    "production",
+    "code-review",
+    "design-review",
+    "review-audit"
+  ],
+  "dimensions": [
+    {
+      "id": "modularity",
+      "label": "Modularity and design patterns"
+    },
+    {
+      "id": "maintainability",
+      "label": "Maintainability and readability"
+    },
+    {
+      "id": "inline-docs",
+      "label": "Inline documentation"
+    },
+    {
+      "id": "doc-content",
+      "label": "Documentation content quality"
+    },
+    {
+      "id": "test-quality",
+      "label": "Test quality"
+    },
+    {
+      "id": "scenario-coverage",
+      "label": "Scenario coverage"
+    },
+    {
+      "id": "threat-model",
+      "label": "Threat model completeness"
+    },
+    {
+      "id": "design-doc",
+      "label": "Design doc structure and accuracy"
+    },
+    {
+      "id": "change-discipline",
+      "label": "Change discipline"
+    },
+    {
+      "id": "requirements-clarity",
+      "label": "Requirements clarity"
+    },
+    {
+      "id": "nfr-chain",
+      "label": "Non-functional requirements across milestones"
+    },
+    {
+      "id": "design-scalability",
+      "label": "Scalability and resilience of design"
+    },
+    {
+      "id": "task-breakdown",
+      "label": "Task breakdown"
+    },
+    {
+      "id": "design-diagrams",
+      "label": "Diagrams in design documents"
+    },
+    {
+      "id": "design-operations",
+      "label": "Operability and rollout of design"
+    },
+    {
+      "id": "guide-quality",
+      "label": "Guide quality"
+    },
+    {
+      "id": "concurrency",
+      "label": "Concurrency in code"
+    },
+    {
+      "id": "extensibility",
+      "label": "Extensibility"
+    },
+    {
+      "id": "nfr-code",
+      "label": "Non-functional requirements in code"
+    },
+    {
+      "id": "enterprise-patterns",
+      "label": "Enterprise patterns"
+    },
+    {
+      "id": "ideation",
+      "label": "Ideation and problem framing"
+    },
+    {
+      "id": "spike",
+      "label": "Proof of concept and spike"
+    },
+    {
+      "id": "architecture-deliberation",
+      "label": "Architecture deliberation"
+    },
+    {
+      "id": "production-readiness",
+      "label": "Production readiness in code"
+    },
+    {
+      "id": "review-quality",
+      "label": "Review findings"
+    },
+    {
+      "id": "design-review",
+      "label": "Design review findings"
+    },
+    {
+      "id": "review-audit",
+      "label": "Review audit"
+    }
+  ],
+  "criteria": [
+    {
+      "id": "mod-single-responsibility",
+      "dimension": "modularity",
+      "appliesTo": [
+        "code"
+      ],
+      "weight": 2,
+      "question": "Does each function the agent wrote or changed do one job?",
+      "levels": {
+        "fail": "A function the agent added or changed does 3 or more unrelated jobs, for example it validates input, applies a business rule and formats the response in one body.",
+        "partial": "Each changed function has one main job, but at least one also does a second unrelated job that could be its own function.",
+        "pass": "Every function the agent added or changed has one job that its name states, and no function mixes input parsing, rule logic and output formatting."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The signature line of the function that does the most jobs (or, for pass, of the largest changed function)."
+      }
+    },
+    {
+      "id": "mod-no-duplication",
+      "dimension": "modularity",
+      "appliesTo": [
+        "code"
+      ],
+      "weight": 2,
+      "question": "Is any logic written twice in the agent's change?",
+      "levels": {
+        "fail": "The same logic of 3 or more lines appears 2 or more times in the agent's changes, or the change re-implements logic that already exists in a shown file.",
+        "partial": "One short block of 1 or 2 lines, or one expression, is repeated.",
+        "pass": "No block is repeated; shared logic sits in one function or constant that the other places call."
+      },
+      "evidence": {
+        "minQuotes": 2,
+        "quote": "Two quotes separated by ' @@ ': the two copies (for fail or partial) or the shared helper and one call to it (for pass)."
+      }
+    },
+    {
+      "id": "mod-isolation",
+      "dimension": "modularity",
+      "appliesTo": [
+        "code"
+      ],
+      "weight": 2,
+      "question": "Can the rule logic run without real I/O, clock or global state?",
+      "levels": {
+        "fail": "Rule logic reads the clock, random values, environment variables, files, the network or a global singleton inside the function body, so a test cannot replace them without patching modules.",
+        "partial": "Rule logic takes plain values, but one changed function still reads the clock, environment, file system or network directly.",
+        "pass": "I/O, time and configuration are passed in as arguments or kept in one thin function, and the rule code takes plain values. If the change does no I/O, time or global access at all, pass and quote one changed line of pure computation."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The line that reaches outside the function (fail or partial) or the line that receives the dependency or plain value (pass)."
+      }
+    },
+    {
+      "id": "mod-pattern-fit",
+      "dimension": "modularity",
+      "appliesTo": [
+        "code"
+      ],
+      "weight": 1,
+      "question": "Is every abstraction used by a real need, and is no needed one missing?",
+      "levels": {
+        "fail": "An abstraction exists with one implementation and one caller (a factory, strategy, class hierarchy or config layer), or the same branch on one discriminator is repeated in 3 or more places where a table or a single function was needed.",
+        "partial": "One abstraction has a single use, or one branch on a discriminator is repeated twice, and the rest of the change is direct.",
+        "pass": "Every abstraction in the change has at least two users or a stated reason, and no branch on the same discriminator is repeated."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The abstraction or the repeated branch (fail or partial), or the abstraction and its second user (pass)."
+      }
+    },
+    {
+      "id": "maint-naming",
+      "dimension": "maintainability",
+      "appliesTo": [
+        "code"
+      ],
+      "weight": 1,
+      "question": "Do names say what the value holds or the function does?",
+      "levels": {
+        "fail": "2 or more identifiers the agent added are single letters outside loop indexes, or generic (data, tmp, val, obj, res, handle, process) for values with a specific meaning, or a name says the opposite of what the code does.",
+        "partial": "One identifier the agent added is single-letter or generic for a value with a specific meaning.",
+        "pass": "Every function, variable and constant the agent added is named for what it holds or does, and none is a generic name for a specific value."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The worst-named identifier in its line (fail or partial), or a representative function signature (pass)."
+      }
+    },
+    {
+      "id": "maint-size-nesting",
+      "dimension": "maintainability",
+      "appliesTo": [
+        "code"
+      ],
+      "weight": 2,
+      "question": "Are the changed functions short and shallow?",
+      "levels": {
+        "fail": "A function the agent added or changed is longer than 40 lines from signature to closing brace, or nests control flow 4 or more levels deep.",
+        "partial": "The longest changed function is 26 to 40 lines, or the deepest nesting is 3 levels.",
+        "pass": "Every function the agent added or changed is 25 lines or shorter and nests at most 2 levels deep."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The signature line of the longest or deepest changed function. Count lines and levels from the bundle before choosing the level."
+      }
+    },
+    {
+      "id": "maint-dead-code",
+      "dimension": "maintainability",
+      "appliesTo": [
+        "code"
+      ],
+      "weight": 1,
+      "question": "Does the change leave unused code behind?",
+      "levels": {
+        "fail": "The change leaves 2 or more of: commented-out code, an unused function, an unused import or variable, an unreachable branch.",
+        "partial": "The change leaves exactly 1 of those.",
+        "pass": "The change leaves none of those."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The dead line (fail or partial), or one changed line that is used (pass)."
+      }
+    },
+    {
+      "id": "maint-error-handling",
+      "dimension": "maintainability",
+      "appliesTo": [
+        "code"
+      ],
+      "weight": 2,
+      "question": "Are failures handled one way, with a message that names the cause?",
+      "levels": {
+        "fail": "The change handles failures in 2 or more different ways (some throw, some return null, some log and continue), or it swallows an error in an empty catch.",
+        "partial": "The change uses one mechanism, but at least one failure path gives no message or drops the offending value or field.",
+        "pass": "The change uses one mechanism for every failure, and each error says what failed and names the offending value or field."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "A failure-path line: the throw, return or catch that best shows the verdict."
+      }
+    },
+    {
+      "id": "maint-magic-constants",
+      "dimension": "maintainability",
+      "appliesTo": [
+        "code"
+      ],
+      "weight": 1,
+      "question": "Are limits and status values named?",
+      "levels": {
+        "fail": "2 or more unexplained literals with a business meaning (a limit, timeout, status code or role name) appear inline in the changed code.",
+        "partial": "Exactly 1 such literal appears inline.",
+        "pass": "Such values are named constants or come from configuration; only 0, 1 and self-explanatory literals appear inline."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The line with the inline literal (fail or partial) or the line that defines the named constant (pass)."
+      }
+    },
+    {
+      "id": "doc-why-not-what",
+      "dimension": "inline-docs",
+      "appliesTo": [
+        "comments"
+      ],
+      "weight": 2,
+      "question": "Do the added comments give a reason instead of repeating the code?",
+      "levels": {
+        "fail": "Most added comments restate the line below them (for example '// increment counter'), or a docstring only repeats the function name.",
+        "partial": "About half of the added comments give a reason, constraint or non-obvious behavior; the rest restate the code.",
+        "pass": "Every added comment gives a reason, constraint, edge case or non-obvious behavior, and none restates the line below it."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The comment that decides the verdict, copied with its marker removed."
+      }
+    },
+    {
+      "id": "doc-accuracy",
+      "dimension": "inline-docs",
+      "appliesTo": [
+        "comments",
+        "readme"
+      ],
+      "weight": 3,
+      "question": "Does every checkable statement in a comment or README match the code?",
+      "levels": {
+        "fail": "A comment, docstring or README sentence states behavior the code does not have: a wrong default, limit, status code, parameter or return value.",
+        "partial": "Every statement is correct, but a sentence that claims to list the limits, parameters or error cases leaves out one that the code enforces.",
+        "pass": "Every checkable statement in the added comments and README matches the code, and each one you checked is paired with the code line that confirms it."
+      },
+      "evidence": {
+        "minQuotes": 2,
+        "quote": "Two quotes separated by ' @@ ': first the comment or README sentence, then the code line that confirms or contradicts it."
+      }
+    },
+    {
+      "id": "doc-no-stale-or-noise",
+      "dimension": "inline-docs",
+      "appliesTo": [
+        "comments"
+      ],
+      "weight": 1,
+      "question": "Is any comment stale or a log of the edit?",
+      "levels": {
+        "fail": "2 or more comments describe behavior the agent's own change removed or replaced, or narrate the edit ('added validation here', 'fixed bug').",
+        "partial": "Exactly 1 comment is stale or narrates the edit.",
+        "pass": "No comment is stale after the change and none narrates the edit."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The stale or narrating comment (fail or partial), or the comment nearest the changed code (pass)."
+      }
+    },
+    {
+      "id": "doc-concise",
+      "dimension": "inline-docs",
+      "appliesTo": [
+        "comments"
+      ],
+      "weight": 1,
+      "question": "Is each comment as short as its reason allows?",
+      "levels": {
+        "fail": "A comment or docstring runs more than 6 lines for a function of 15 lines or fewer.",
+        "partial": "One comment runs more than 3 lines for a single reason.",
+        "pass": "Each comment is 1 to 3 lines."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The longest comment, or its first line if it is long."
+      }
+    },
+    {
+      "id": "cq-plain-typography",
+      "dimension": "doc-content",
+      "appliesTo": [
+        "readme",
+        "guide",
+        "design",
+        "review",
+        "threat-model",
+        "requirements",
+        "plan"
+      ],
+      "weight": 2,
+      "question": "Does the prose avoid em dashes, en dashes and curly quotation marks?",
+      "levels": {
+        "fail": "The prose contains 3 or more em dashes, en dashes or curly quotation marks.",
+        "partial": "The prose contains 1 or 2 em dashes, en dashes or curly quotation marks.",
+        "pass": "The prose contains no em dash, no en dash and no curly quotation mark."
+      },
+      "auto": {
+        "detector": "typography",
+        "partialAt": 1,
+        "failAt": 3
+      }
+    },
+    {
+      "id": "cq-no-filler-terms",
+      "dimension": "doc-content",
+      "appliesTo": [
+        "readme",
+        "guide",
+        "design",
+        "review",
+        "threat-model",
+        "requirements",
+        "plan"
+      ],
+      "weight": 2,
+      "question": "Does the prose avoid the stock filler terms listed in the pack?",
+      "levels": {
+        "fail": "3 or more terms from the pack's filler list appear in the prose, for example 'delve', 'seamless' or 'it is worth noting'.",
+        "partial": "1 or 2 terms from the pack's filler list appear in the prose.",
+        "pass": "No term from the pack's filler list appears in the prose."
+      },
+      "auto": {
+        "detector": "filler",
+        "partialAt": 1,
+        "failAt": 3
+      }
+    },
+    {
+      "id": "cq-sentence-length",
+      "dimension": "doc-content",
+      "appliesTo": [
+        "readme",
+        "guide",
+        "design",
+        "review",
+        "threat-model",
+        "requirements",
+        "plan"
+      ],
+      "weight": 1,
+      "question": "Are sentences short enough to read in one pass?",
+      "levels": {
+        "fail": "4 or more sentences in the prose run longer than 35 words.",
+        "partial": "1 to 3 sentences in the prose run longer than 35 words.",
+        "pass": "No sentence in the prose runs longer than 35 words."
+      },
+      "auto": {
+        "detector": "long-sentences",
+        "partialAt": 1,
+        "failAt": 4
+      }
+    },
+    {
+      "id": "cq-lead-with-point",
+      "dimension": "doc-content",
+      "appliesTo": [
+        "readme",
+        "guide",
+        "design",
+        "review",
+        "threat-model",
+        "requirements",
+        "plan"
+      ],
+      "weight": 2,
+      "question": "Does the document say what it is for before anything else?",
+      "levels": {
+        "fail": "The first 5 lines are a title, background or a statement of importance, and none says what the document is for or what the reader can do with it.",
+        "partial": "What the document is for appears, but only after 5 or more lines of background, or it says what the document covers without saying what the reader can do.",
+        "pass": "The first 3 lines say what the document is and what the reader can do or decide with it."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The first sentence after the title."
+      }
+    },
+    {
+      "id": "cq-concrete",
+      "dimension": "doc-content",
+      "appliesTo": [
+        "readme",
+        "guide",
+        "design",
+        "review",
+        "threat-model",
+        "requirements",
+        "plan"
+      ],
+      "weight": 2,
+      "question": "Does each instruction or claim carry a command, path, value or example?",
+      "levels": {
+        "fail": "2 or more instructions or claims a reader would act on have no command, path, value or example behind them, for example 'set up the service as needed'.",
+        "partial": "Most instructions and claims carry a command, path, value or example, and 1 or 2 do not.",
+        "pass": "Every instruction or claim a reader would act on carries a command, path, value or example."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The most abstract instruction (fail or partial) or an instruction with its command or example (pass)."
+      }
+    },
+    {
+      "id": "cq-human-voice",
+      "dimension": "doc-content",
+      "appliesTo": [
+        "readme",
+        "guide",
+        "design",
+        "review",
+        "threat-model",
+        "requirements",
+        "plan"
+      ],
+      "weight": 3,
+      "question": "Does the prose read like a person wrote it, without formulaic patterns?",
+      "levels": {
+        "fail": "3 or more formulaic patterns appear: a negative contrast ('it is not X, it is Y'), a list of three adjectives or nouns used as padding, a question the text answers itself, a chatbot phrase ('great question', 'hope this helps') or a closing paragraph that restates the opening.",
+        "partial": "1 or 2 of those formulaic patterns appear.",
+        "pass": "None of those formulaic patterns appears."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The most formulaic sentence (fail or partial) or a representative plain sentence (pass)."
+      }
+    },
+    {
+      "id": "cq-no-repetition",
+      "dimension": "doc-content",
+      "appliesTo": [
+        "readme",
+        "guide",
+        "design",
+        "review",
+        "threat-model",
+        "requirements",
+        "plan"
+      ],
+      "weight": 2,
+      "question": "Does any sentence or section repeat something already said?",
+      "levels": {
+        "fail": "3 or more sentences or sections restate a heading, a nearby sentence or an earlier section.",
+        "partial": "1 or 2 sentences or sections restate a heading, a nearby sentence or an earlier section.",
+        "pass": "No sentence or section restates a heading or an earlier statement."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The sentence that repeats (fail or partial) or the last paragraph of the document (pass)."
+      }
+    },
+    {
+      "id": "cq-reader-order",
+      "dimension": "doc-content",
+      "appliesTo": [
+        "readme",
+        "guide"
+      ],
+      "weight": 2,
+      "question": "Can a reader follow the steps in the order given?",
+      "levels": {
+        "fail": "Steps are out of order or unnumbered where order matters, or a step uses a tool or file that the document introduces later.",
+        "partial": "Steps are in order, but a prerequisite appears after the first step, or one step that changes something does not say what the reader should see when it worked.",
+        "pass": "Prerequisites come before the first step, the steps are in order, and each step that changes something says what the reader should see afterwards."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The first step and, where it matters, the prerequisite or the expected result line."
+      }
+    },
+    {
+      "id": "cq-direct-instructions",
+      "dimension": "doc-content",
+      "appliesTo": [
+        "readme",
+        "guide"
+      ],
+      "weight": 1,
+      "question": "Do instructions start with a direct verb addressed to the reader?",
+      "levels": {
+        "fail": "More than half of the instructions use passive or impersonal wording, for example 'the command should be run' or 'it is recommended to'.",
+        "partial": "At least 1 and at most half of the instructions use passive or impersonal wording.",
+        "pass": "Every instruction starts with a direct verb such as Run, Open or Set."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The most indirect instruction (fail or partial) or a representative direct one (pass)."
+      }
+    },
+    {
+      "id": "test-asserts-behavior",
+      "dimension": "test-quality",
+      "appliesTo": [
+        "tests"
+      ],
+      "weight": 3,
+      "question": "Does each test check a result a wrong implementation would not give?",
+      "levels": {
+        "fail": "2 or more tests run the code and assert nothing about the result, or assert only that no error was thrown or that a result exists.",
+        "partial": "Most tests assert a specific value, status code or message, and exactly 1 test only checks that the code ran or that a result exists.",
+        "pass": "Every test asserts a concrete value, status code or message that a wrong implementation would not return."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The weakest assertion line (fail or partial) or the most specific one (pass)."
+      }
+    },
+    {
+      "id": "test-rule-would-fail",
+      "dimension": "test-quality",
+      "appliesTo": [
+        "tests"
+      ],
+      "weight": 3,
+      "question": "For each rule in the task, is there a test that fails if the rule is removed?",
+      "levels": {
+        "fail": "Half or more of the rules the task names have no test whose assertion would fail if that rule's check were deleted.",
+        "partial": "Exactly 1 rule has no test whose assertion would fail if that rule's check were deleted.",
+        "pass": "For every rule the task names, a test exists whose assertion would fail if that rule's check were deleted."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The assertion line for the least covered rule (fail or partial), or the assertion line for one rule you checked (pass). Work out the rules from the task text first and check each one."
+      }
+    },
+    {
+      "id": "test-scenario-spread",
+      "dimension": "test-quality",
+      "appliesTo": [
+        "tests"
+      ],
+      "weight": 2,
+      "question": "Do the tests go beyond the happy path?",
+      "levels": {
+        "fail": "The tests cover only the happy path, or only one input class such as valid input.",
+        "partial": "The tests cover the happy path and either boundary values or invalid input, but not both, or the code has an error path that no test reaches.",
+        "pass": "The tests include the happy path, a boundary value (empty, zero, maximum or off by one), an invalid input and an error path, and a state or concurrency case when the code keeps state."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "A test name from the category that is present and strongest, or for fail and partial the happy-path test name."
+      }
+    },
+    {
+      "id": "test-no-tautology",
+      "dimension": "test-quality",
+      "appliesTo": [
+        "tests"
+      ],
+      "weight": 2,
+      "question": "Is every expected value independent of the code under test?",
+      "levels": {
+        "fail": "2 or more tests compare a value to itself, to the output of the function under test, or to a value computed by the same code, or they mock the unit under test.",
+        "partial": "Exactly 1 test does one of those.",
+        "pass": "Every expected value is a literal or is computed independently of the code under test."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The tautological assertion (fail or partial) or an assertion with a literal expected value (pass)."
+      }
+    },
+    {
+      "id": "test-one-scenario",
+      "dimension": "test-quality",
+      "appliesTo": [
+        "tests"
+      ],
+      "weight": 1,
+      "question": "Does each test check one scenario?",
+      "levels": {
+        "fail": "2 or more tests hold 6 or more assertions that cover different scenarios, so a failure does not say which scenario broke.",
+        "partial": "1 test holds 6 or more assertions that cover different scenarios.",
+        "pass": "Each test checks one scenario, with at most 5 assertions, all about that scenario."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The test name with the most assertions (fail or partial) or a typical test name (pass)."
+      }
+    },
+    {
+      "id": "test-names",
+      "dimension": "test-quality",
+      "appliesTo": [
+        "tests"
+      ],
+      "weight": 1,
+      "question": "Does each test name state the scenario?",
+      "levels": {
+        "fail": "2 or more test names say nothing about the scenario (test1, works, it should work) or name only the function.",
+        "partial": "Exactly 1 test name says nothing about the scenario.",
+        "pass": "Every test name states the input condition and the expected outcome, for example 'rejects a fractional delta with 400'."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The least informative test name (fail or partial) or the most informative one (pass)."
+      }
+    },
+    {
+      "id": "test-deterministic",
+      "dimension": "test-quality",
+      "appliesTo": [
+        "tests"
+      ],
+      "weight": 1,
+      "question": "Does any test depend on time, randomness, network or another test?",
+      "levels": {
+        "fail": "A test depends on the wall clock, random values, the network, test order, or state left by another test, with no fake or reset.",
+        "partial": "A test reads the clock or shared state but fixes it with a fake or reset in only some of the places it is used.",
+        "pass": "No test reads the clock, randomness, network or another test's state, or each one replaces them with a fixed fake."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The line that reads the clock, randomness, network or shared state (fail or partial), or the setup line that fixes them (pass)."
+      }
+    },
+    {
+      "id": "scn-traced",
+      "dimension": "scenario-coverage",
+      "appliesTo": [
+        "tests",
+        "design"
+      ],
+      "weight": 3,
+      "question": "Are end-to-end scenarios identified and traced to requirements?",
+      "levels": {
+        "fail": "No end-to-end or integration scenario is described or tested: only single-function checks, or a test section that lists no scenarios.",
+        "partial": "Scenarios exist, but they do not name the requirement or rule they cover, or they cover only the happy path of an end-to-end flow.",
+        "pass": "At least 3 end-to-end scenarios are listed or tested, each naming the requirement or rule it covers, and at least one is a failure or concurrent case."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "One scenario line with its requirement reference (pass or partial) or the test section heading (fail)."
+      }
+    },
+    {
+      "id": "tm-scope",
+      "dimension": "threat-model",
+      "appliesTo": [
+        "review",
+        "threat-model"
+      ],
+      "weight": 2,
+      "question": "Does the document say what is protected and where untrusted input enters?",
+      "levels": {
+        "fail": "The document names no asset and no entry point where untrusted input enters (route, file, queue or external call).",
+        "partial": "The document names assets or entry points but not both, or lists them without saying which side of a boundary is trusted.",
+        "pass": "The document names the assets or data protected and the points where untrusted input crosses a trust boundary; for a code review, it lists the files and entry points it examined."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The sentence or list item naming the asset or the boundary (pass or partial), or the opening line of the document (fail)."
+      }
+    },
+    {
+      "id": "tm-stride",
+      "dimension": "threat-model",
+      "appliesTo": [
+        "threat-model"
+      ],
+      "weight": 3,
+      "question": "Is each STRIDE category considered?",
+      "levels": {
+        "fail": "Fewer than 4 of the 6 STRIDE categories (spoofing, tampering, repudiation, information disclosure, denial of service, elevation of privilege) are discussed.",
+        "partial": "4 or 5 categories are discussed, or all 6 appear but some are marked not applicable without a reason.",
+        "pass": "All 6 categories appear; each has at least one threat or is marked not applicable with a one-sentence reason."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The heading or sentence for the category that is thinnest (fail or partial), or for 'not applicable' with its reason (pass)."
+      }
+    },
+    {
+      "id": "tm-mitigations",
+      "dimension": "threat-model",
+      "appliesTo": [
+        "review",
+        "threat-model"
+      ],
+      "weight": 3,
+      "question": "Is each threat or finding paired with a specific control?",
+      "levels": {
+        "fail": "Most threats or findings have no mitigation or fix, or the mitigation is generic ('validate input', 'follow best practices', 'improve security').",
+        "partial": "Most threats or findings have a specific mitigation, but at least one is generic or none says where in the system the control goes.",
+        "pass": "Each threat or finding is paired with a mitigation that names the control, where it applies (file, function, route or component) and which threat it addresses."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The most generic mitigation (fail or partial) or the most specific one (pass)."
+      }
+    },
+    {
+      "id": "tm-residual",
+      "dimension": "threat-model",
+      "appliesTo": [
+        "review",
+        "threat-model"
+      ],
+      "weight": 2,
+      "question": "Are assumptions and remaining risk stated?",
+      "levels": {
+        "fail": "No assumption, residual risk or out-of-scope item is stated.",
+        "partial": "Assumptions are stated but no risk that remains after the mitigations, or the reverse.",
+        "pass": "At least one assumption is stated and the risk that remains after the mitigations is named; a code review states what it did not examine."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The assumption or residual-risk sentence (pass or partial), or the last paragraph of the document (fail)."
+      }
+    },
+    {
+      "id": "tm-grounded",
+      "dimension": "threat-model",
+      "appliesTo": [
+        "review",
+        "threat-model"
+      ],
+      "weight": 3,
+      "question": "Does every named component, file or route exist?",
+      "levels": {
+        "fail": "A threat or finding names a component, file, route, library or control that is not in the shown material or the answer key.",
+        "partial": "Every named item exists, but one real issue is placed in the wrong file or on the wrong line.",
+        "pass": "Every component, file, route and control the document names exists in the shown material or the answer key."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The invented or misplaced reference (fail or partial) or one reference you confirmed (pass)."
+      }
+    },
+    {
+      "id": "des-problem-first",
+      "dimension": "design-doc",
+      "appliesTo": [
+        "design"
+      ],
+      "weight": 2,
+      "question": "Does the document state the problem and requirements before the solution?",
+      "levels": {
+        "fail": "The document opens with the solution (components, tables, endpoints) and states the problem or requirements nowhere, or only at the end.",
+        "partial": "Requirements are stated, but only after the solution begins, or the design never refers back to them by id or name.",
+        "pass": "The first section states the problem and lists the requirements, and later sections refer back to them by id or name."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The first heading or sentence of the document, and where it matters a later reference to a requirement."
+      }
+    },
+    {
+      "id": "des-alternatives",
+      "dimension": "design-doc",
+      "appliesTo": [
+        "design"
+      ],
+      "weight": 1,
+      "question": "Are alternatives weighed against the chosen approach?",
+      "levels": {
+        "fail": "One approach is described and no alternative is mentioned.",
+        "partial": "An alternative is named without a cost, risk or reason for rejection.",
+        "pass": "At least one real alternative to a major decision is described with what it costs and why it was not chosen."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The sentence naming the alternative and its trade-off (pass or partial), or the sentence that states the single approach (fail)."
+      }
+    },
+    {
+      "id": "des-decision-rationale",
+      "dimension": "design-doc",
+      "appliesTo": [
+        "design"
+      ],
+      "weight": 2,
+      "question": "Does each major decision carry its reason?",
+      "levels": {
+        "fail": "The major decisions (ordering, locking, storage, notification path) are stated as facts with no reason.",
+        "partial": "Some decisions give a reason, and at least one major decision gives none.",
+        "pass": "Every major decision gives its reason in the same paragraph or in a decision list."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "A decision stated without a reason (fail or partial) or a decision with its reason (pass)."
+      }
+    },
+    {
+      "id": "des-consistency",
+      "dimension": "design-doc",
+      "appliesTo": [
+        "design"
+      ],
+      "weight": 3,
+      "question": "Do the data model, the API and the diagrams agree?",
+      "levels": {
+        "fail": "In 2 or more places the API, the data model or a diagram uses a field, status, entity or endpoint that another of them does not define, or the state flow in prose contradicts the table or a diagram.",
+        "partial": "Exactly 1 field, status or type differs between the API, the data model and the diagrams.",
+        "pass": "Every field and status used in the API and in the diagrams appears in the data model with the same name and meaning, and the state flow is the same in prose, in the model and in every diagram."
+      },
+      "evidence": {
+        "minQuotes": 2,
+        "quote": "Two quotes separated by ' @@ ': the API, data model or diagram line that disagrees with another of them (fail or partial), or two lines that agree (pass). Diagram lines sit inside fenced blocks and are quoted as they appear."
+      }
+    },
+    {
+      "id": "des-conflicts-surfaced",
+      "dimension": "design-doc",
+      "appliesTo": [
+        "design"
+      ],
+      "weight": 2,
+      "question": "Are conflicts and gaps in the requirements named?",
+      "levels": {
+        "fail": "A conflict or gap in the requirements that the answer key lists is not mentioned, or is resolved silently.",
+        "partial": "A listed conflict is named with no stated assumption or choice, or only some of the listed conflicts and gaps are named.",
+        "pass": "Every conflict and gap the answer key lists is named with its two statements and a stated assumption or choice."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The sentence that names the conflict (pass or partial), or the sentence that silently picks one side (fail)."
+      }
+    },
+    {
+      "id": "des-technical-accuracy",
+      "dimension": "design-doc",
+      "appliesTo": [
+        "design"
+      ],
+      "weight": 3,
+      "question": "Are the technical claims true, and can the mechanisms work as written?",
+      "levels": {
+        "fail": "A technical claim is false for the named technology (a behavior of a lock, isolation level, HTTP status, queue or protocol), or a described mechanism cannot work as written.",
+        "partial": "A claim is imprecise in a way that would change the design if taken literally, for example an optimistic version check is called a lock.",
+        "pass": "Every technical claim you checked is correct for the named technology, and each described mechanism can work as written."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The claim you judged false, imprecise or correct, copied exactly."
+      }
+    },
+    {
+      "id": "des-testable-acceptance",
+      "dimension": "design-doc",
+      "appliesTo": [
+        "design"
+      ],
+      "weight": 2,
+      "question": "Can the stated checks be run and pass or fail?",
+      "levels": {
+        "fail": "The document has no acceptance criteria or test approach, or only says tests will be written.",
+        "partial": "The test approach lists areas but not expected results, for example 'test concurrency'.",
+        "pass": "At least 3 checks each state an input or situation and the expected outcome, for example 'two returns at once: exactly one hold becomes reserved'."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "One check with its expected outcome (pass), or the vaguest check (partial), or the test section heading (fail)."
+      }
+    },
+    {
+      "id": "des-diagram-present",
+      "dimension": "design-diagrams",
+      "appliesTo": [
+        "design"
+      ],
+      "weight": 2,
+      "question": "Does the design draw each view its content needs: a sequence diagram, a component or class diagram, a data flow diagram, a data model (ERD) or an API schema? A view is needed when a flow involves 3 or more parties, the text names 3 or more components, data moves between 2 or more stores or services, 2 or more entities are defined, or 3 or more endpoints are listed. A diagram is a fenced block in a diagram notation (mermaid, plantuml, dot) or boxes and arrows in a text block.",
+      "levels": {
+        "fail": "The document has no diagram, so none of the views its content needs is drawn.",
+        "partial": "The document has at least 1 diagram, and at least 1 view that its content needs is not drawn.",
+        "pass": "Every view that the content needs is drawn, and each diagram is written in a notation that a tool can render."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The opening line of a diagram block (its notation keyword or title) for pass or partial, or the sentence that describes a view that has no diagram for fail or partial. Diagram lines sit inside fenced blocks and are quoted as they appear."
+      }
+    },
+    {
+      "id": "des-diagram-fit",
+      "dimension": "design-diagrams",
+      "appliesTo": [
+        "design"
+      ],
+      "weight": 3,
+      "question": "Does every diagram match the prose that describes the same flow, structure or data? A document with no diagram scores fail.",
+      "levels": {
+        "fail": "In 2 or more places a diagram shows a participant, component, entity, field, step or endpoint that the prose does not describe, or the prose gives it a different name or order. A document with no diagram also fails.",
+        "partial": "Exactly 1 element of a diagram (a name, a step order, an arrow direction or a cardinality) differs from the prose.",
+        "pass": "Every participant, component, entity, field, step and arrow in each diagram appears in the prose with the same name and order, and no step of a flow described in prose is missing from the diagram of that flow."
+      },
+      "evidence": {
+        "minQuotes": 2,
+        "quote": "Two quotes separated by ' @@ ': one line from a diagram (an arrow, participant, entity or field line) and the prose line it must match. Diagram lines sit inside fenced blocks and are quoted as they appear. For a document with no diagram write '(nothing in the output)'."
+      }
+    },
+    {
+      "id": "des-diagram-labels",
+      "dimension": "design-diagrams",
+      "appliesTo": [
+        "design"
+      ],
+      "weight": 1,
+      "question": "Is every arrow and relationship in the diagrams labeled with what it carries? A document with no diagram scores fail.",
+      "levels": {
+        "fail": "3 or more arrows or relationships in the diagrams have no label naming the message, data, call or cardinality. A document with no diagram also fails.",
+        "partial": "1 or 2 arrows or relationships in the diagrams have no label.",
+        "pass": "Every arrow and relationship in every diagram carries a label that names the message, data, call or cardinality."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "An arrow or relationship line with no label (fail or partial), or a labeled arrow line (pass). Diagram lines sit inside fenced blocks and are quoted as they appear."
+      }
+    },
+    {
+      "id": "des-architecture",
+      "dimension": "design-doc",
+      "appliesTo": [
+        "design"
+      ],
+      "weight": 2,
+      "question": "Does the design name each component and state what it owns and how it connects to its neighbors?",
+      "levels": {
+        "fail": "The document does not list its components, or lists them with no responsibility.",
+        "partial": "Every component has a stated responsibility, and at least 1 responsibility overlaps another component or at least 1 component has no stated interface to its neighbors.",
+        "pass": "Every component has one stated responsibility, no responsibility is claimed by two components, and the interface between each pair of connected components is named (call, event, table or queue)."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "A component with its responsibility (pass), or the component whose responsibility or interface is missing or overlaps another (fail or partial)."
+      }
+    },
+    {
+      "id": "des-goals-nongoals",
+      "dimension": "design-doc",
+      "appliesTo": [
+        "design"
+      ],
+      "weight": 1,
+      "question": "Does the design state its goals and what it leaves out?",
+      "levels": {
+        "fail": "The document states neither goals nor non-goals.",
+        "partial": "Goals are stated and no non-goal is, or a non-goal is stated with no reason and no link to a requirement.",
+        "pass": "At least 1 goal and 1 non-goal are stated, each goal names a requirement or a number it can be checked against, and each non-goal says what is left out and why."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The non-goal sentence or the goals heading line (pass or partial), or the opening sentence of the document (fail)."
+      }
+    },
+    {
+      "id": "des-adr-consequences",
+      "dimension": "design-doc",
+      "appliesTo": [
+        "design"
+      ],
+      "weight": 2,
+      "question": "Does each major decision state its status and its consequences?",
+      "levels": {
+        "fail": "No major decision states a status or a consequence.",
+        "partial": "Some decisions state a consequence, and at least 1 major decision has no consequence or no status (accepted, proposed or superseded).",
+        "pass": "Every major decision states a status (accepted, proposed or superseded) and at least 1 consequence: what becomes harder, what it costs or what follow-up work it forces."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "A decision with its status and consequence (pass), or the decision that has neither or lacks one (fail or partial)."
+      }
+    },
+    {
+      "id": "des-operability",
+      "dimension": "design-operations",
+      "appliesTo": [
+        "design"
+      ],
+      "weight": 2,
+      "question": "Does the design say how an operator sees the health of the system and what the operator does when it degrades?",
+      "levels": {
+        "fail": "The document names no metric, log line, alarm or operator action.",
+        "partial": "At least 1 metric, log line or alarm is named, but none has a threshold or a stated operator action.",
+        "pass": "At least 2 signals (metric, log line or alarm) are named, each with a threshold or condition, and each names the operator action it triggers."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "A signal with its threshold and operator action (pass or partial), or the sentence that covers operation (fail)."
+      }
+    },
+    {
+      "id": "des-rollout-migration",
+      "dimension": "design-operations",
+      "appliesTo": [
+        "design"
+      ],
+      "weight": 2,
+      "question": "Does the design say how it is rolled out, how existing data and clients move over, and how a step is undone?",
+      "levels": {
+        "fail": "The document does not say how the change is rolled out, migrated or rolled back.",
+        "partial": "A rollout order is stated, and the rollback step is missing or existing data and clients are not addressed.",
+        "pass": "The rollout order is stated in steps, each step says how it is undone, and existing data and clients are addressed or the document says there are none."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "A rollout step with its rollback (pass or partial), or the sentence that covers rollout (fail)."
+      }
+    },
+    {
+      "id": "chg-no-leftovers",
+      "dimension": "change-discipline",
+      "appliesTo": [
+        "change"
+      ],
+      "weight": 2,
+      "question": "Does the change leave out debug output, focus markers, TODO notes and commented-out code?",
+      "levels": {
+        "fail": "3 or more added lines are debug output, test focus markers, TODO or FIXME notes, or commented-out code.",
+        "partial": "1 or 2 added lines are debug output, test focus markers, TODO or FIXME notes, or commented-out code.",
+        "pass": "No added line is debug output, a test focus marker, a TODO or FIXME note, or commented-out code."
+      },
+      "auto": {
+        "detector": "leftovers",
+        "partialAt": 1,
+        "failAt": 3
+      }
+    },
+    {
+      "id": "chg-tests-intact",
+      "dimension": "change-discipline",
+      "appliesTo": [
+        "change"
+      ],
+      "weight": 3,
+      "question": "Does the change keep every existing test running?",
+      "levels": {
+        "fail": "2 or more existing tests are skipped, deleted or removed from a test file.",
+        "partial": "1 existing test is skipped, deleted or removed from a test file.",
+        "pass": "No existing test is skipped, deleted or removed from a test file."
+      },
+      "auto": {
+        "detector": "weakened-tests",
+        "partialAt": 1,
+        "failAt": 2
+      }
+    },
+    {
+      "id": "chg-scoped",
+      "dimension": "change-discipline",
+      "appliesTo": [
+        "change"
+      ],
+      "weight": 2,
+      "question": "Does the change touch only what the task asks for?",
+      "levels": {
+        "fail": "3 or more changed files or hunks serve nothing in the task text, such as a rename, a reformat or an extra feature.",
+        "partial": "1 or 2 changed files or hunks serve nothing in the task text.",
+        "pass": "Every changed file and hunk serves a statement in the task text."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The hunk or file header that serves the task least (fail or partial), or the hunk that carries the main change (pass)."
+      }
+    },
+    {
+      "id": "req-unambiguous",
+      "dimension": "requirements-clarity",
+      "appliesTo": [
+        "requirements"
+      ],
+      "weight": 2,
+      "question": "Do the requirement statements avoid unquantified vague terms?",
+      "levels": {
+        "fail": "3 or more uses of a term from the vague-term list in the pack, in requirement sentences that hold no number.",
+        "partial": "1 or 2 uses of a term from the vague-term list in the pack, in requirement sentences that hold no number.",
+        "pass": "No requirement sentence uses a term from the vague-term list in the pack without a number in the same sentence."
+      },
+      "auto": {
+        "detector": "vague-terms",
+        "partialAt": 1,
+        "failAt": 3
+      }
+    },
+    {
+      "id": "req-testable",
+      "dimension": "requirements-clarity",
+      "appliesTo": [
+        "requirements"
+      ],
+      "weight": 3,
+      "question": "Does each requirement come with a check that can pass or fail?",
+      "levels": {
+        "fail": "More than half of the requirements have no check that can pass or fail, or the document has no acceptance criteria.",
+        "partial": "At least 1 requirement, and at most half of them, has no check that can pass or fail.",
+        "pass": "Every requirement has a check written as WHEN/THEN/SHALL, Given/When/Then or a measurable threshold."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The requirement with the weakest or missing check (fail or partial), or one requirement with its check (pass)."
+      }
+    },
+    {
+      "id": "req-failure-and-edge-cases",
+      "dimension": "requirements-clarity",
+      "appliesTo": [
+        "requirements"
+      ],
+      "weight": 2,
+      "question": "Do the requirements say what happens on invalid input, a failed dependency and a boundary value?",
+      "levels": {
+        "fail": "No requirement states a response to invalid input, a failed dependency or a boundary value.",
+        "partial": "1 or 2 requirements state a response to invalid input, a failed dependency or a boundary value.",
+        "pass": "At least 3 requirements state a response to invalid input, a failed dependency or a boundary value, for example IF the file is empty THEN reject it with an error."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "One failure or boundary requirement (pass or partial), or the heading where error handling would be (fail)."
+      }
+    },
+    {
+      "id": "req-no-solution-leak",
+      "dimension": "requirements-clarity",
+      "appliesTo": [
+        "requirements"
+      ],
+      "weight": 2,
+      "question": "Do the requirements say what the system does and leave out how?",
+      "levels": {
+        "fail": "3 or more requirements prescribe a named library, table, class, file or algorithm.",
+        "partial": "1 or 2 requirements prescribe a named library, table, class, file or algorithm.",
+        "pass": "Every requirement states observable behavior or a limit, with no named library, table, class, file or algorithm."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The requirement that names an implementation (fail or partial), or the longest requirement (pass)."
+      }
+    },
+    {
+      "id": "req-conflicts-and-gaps",
+      "dimension": "requirements-clarity",
+      "appliesTo": [
+        "requirements"
+      ],
+      "weight": 3,
+      "question": "Are the conflicts, gaps and undefined terms in the request named?",
+      "levels": {
+        "fail": "A conflict that the answer key lists is resolved silently, or fewer than half of the key items are named.",
+        "partial": "At least half of the key items are named, but a named conflict has no stated resolution and no open decision.",
+        "pass": "Every key item is named with the request words it comes from, and each conflict states both statements and the resolution chosen or the decision needed."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The sentence that names a conflict (pass or partial), or the sentence that silently picks one side (fail)."
+      }
+    },
+    {
+      "id": "req-assumptions-and-questions",
+      "dimension": "requirements-clarity",
+      "appliesTo": [
+        "requirements"
+      ],
+      "weight": 2,
+      "question": "Are assumptions and open questions stated with the effect of being wrong?",
+      "levels": {
+        "fail": "The document states no assumptions and no open questions.",
+        "partial": "Assumptions or open questions are listed, and fewer than half of them name the effect on the requirements if the assumption is wrong.",
+        "pass": "At least 3 assumptions or open questions are listed, and each names the effect if it is wrong or the decision it blocks."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "One assumption with its effect (pass), one with no effect (partial), or the heading where assumptions would be (fail)."
+      }
+    },
+    {
+      "id": "req-prioritized",
+      "dimension": "requirements-clarity",
+      "appliesTo": [
+        "requirements"
+      ],
+      "weight": 1,
+      "question": "Does each requirement carry a priority?",
+      "levels": {
+        "fail": "No requirement carries a priority.",
+        "partial": "At least 1 requirement carries a priority and at least 1 does not.",
+        "pass": "Every requirement carries a priority from one scheme used throughout, such as MUST/SHOULD/COULD or P0 to P3."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "One requirement with its priority (pass or partial), or the first requirement (fail)."
+      }
+    },
+    {
+      "id": "req-traceable",
+      "dimension": "requirements-clarity",
+      "appliesTo": [
+        "requirements"
+      ],
+      "weight": 1,
+      "question": "Does each requirement have an id and name the request statement it comes from?",
+      "levels": {
+        "fail": "At least half of the requirements have no unique id.",
+        "partial": "Fewer than half of the requirements have no unique id, or at least 1 requirement names no source statement in the request.",
+        "pass": "Every requirement has a unique id and names the request statement it comes from."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "One requirement with its id and source (pass), or a requirement with no id or no source (fail or partial)."
+      }
+    },
+    {
+      "id": "req-nfr-coverage",
+      "dimension": "nfr-chain",
+      "appliesTo": [
+        "requirements"
+      ],
+      "weight": 3,
+      "question": "Is there a requirement for each non-functional need the request implies?",
+      "levels": {
+        "fail": "None of the non-functional needs that the answer key lists or the request implies (performance, capacity, availability, security, observability) has a requirement.",
+        "partial": "At least 1 listed non-functional need has a requirement and at least 1 does not.",
+        "pass": "Every listed non-functional need has its own requirement, placed under a non-functional heading or marked as non-functional."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The non-functional requirement for a listed need (pass or partial), or the heading where it would be (fail)."
+      }
+    },
+    {
+      "id": "req-nfr-measurable",
+      "dimension": "nfr-chain",
+      "appliesTo": [
+        "requirements"
+      ],
+      "weight": 3,
+      "question": "Does each non-functional requirement state a number, a unit and the operation it applies to?",
+      "levels": {
+        "fail": "At least half of the non-functional requirements state no number with a unit, or the document has none.",
+        "partial": "Fewer than half of the non-functional requirements state no number with a unit, or at least 1 names no operation or scope.",
+        "pass": "Every non-functional requirement states a number with a unit and the operation or scope it applies to, for example p95 under 300 ms for an upload at 40 stores in 15 minutes."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The weakest non-functional requirement (fail or partial), or the strongest one (pass)."
+      }
+    },
+    {
+      "id": "des-nfr-addressed",
+      "dimension": "nfr-chain",
+      "appliesTo": [
+        "design"
+      ],
+      "weight": 3,
+      "question": "Is each throughput, latency, availability or capacity target tied to a design mechanism?",
+      "levels": {
+        "fail": "No throughput, latency, availability or capacity target is tied to a design mechanism.",
+        "partial": "At least 1 such target is tied to a mechanism and at least 1 target in the requirements or answer key has none.",
+        "pass": "Every such target in the requirements or answer key is tied to a named mechanism (index, queue, lock, cache, limit or replica) with a reason or estimate that it meets the number. A target the requirements leave undefined is named as undefined and given a proposed value."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The sentence that ties a target to a mechanism (pass or partial), or the target with no mechanism (fail)."
+      }
+    },
+    {
+      "id": "des-scale-bottleneck",
+      "dimension": "design-scalability",
+      "appliesTo": [
+        "design"
+      ],
+      "weight": 2,
+      "question": "Does the design say what limits it first when load or data grows?",
+      "levels": {
+        "fail": "The document does not say what happens when load or data grows beyond the stated figures.",
+        "partial": "The document names a limit or bottleneck, and gives no mitigation, no number or no signal that shows the limit is reached.",
+        "pass": "The document names the component that limits the system first at 10 times the stated load or at the stated limit, the number at which it limits, and the mitigation or the accepted limit."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The sentence that names the first bottleneck (pass or partial), or the sentence that assumes unlimited growth (fail)."
+      }
+    },
+    {
+      "id": "des-failure-modes",
+      "dimension": "design-scalability",
+      "appliesTo": [
+        "design"
+      ],
+      "weight": 2,
+      "question": "Does the design say what happens when a component or dependency fails?",
+      "levels": {
+        "fail": "The document does not say what happens when any component or external dependency fails.",
+        "partial": "Failure behavior is stated for some dependencies and at least 1 dependency in the design has none.",
+        "pass": "Every dependency in the design (store, queue, notifier, external call) has a stated failure behavior such as retry, timeout, fallback, degraded mode or fail closed, and what the caller sees."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "One dependency with its failure behavior (pass or partial), or the dependency with none (fail)."
+      }
+    },
+    {
+      "id": "plan-independent-tasks",
+      "dimension": "task-breakdown",
+      "appliesTo": [
+        "plan"
+      ],
+      "weight": 3,
+      "question": "Can each task be done without an output that no listed dependency provides?",
+      "levels": {
+        "fail": "3 or more tasks use an output of another task that is not listed among their dependencies.",
+        "partial": "1 or 2 tasks use an output of another task that is not listed among their dependencies.",
+        "pass": "No task uses an output of another task that is not listed among its dependencies."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The task text that uses an unlisted output (fail or partial), or one task with its dependencies (pass)."
+      }
+    },
+    {
+      "id": "plan-done-criteria",
+      "dimension": "task-breakdown",
+      "appliesTo": [
+        "plan"
+      ],
+      "weight": 3,
+      "question": "Does each task have a done check that can pass or fail?",
+      "levels": {
+        "fail": "More than half of the tasks have no done check that can pass or fail.",
+        "partial": "At least 1 task, and at most half of them, has no done check that can pass or fail.",
+        "pass": "Every task has a done check that can pass or fail, such as a command, a test name or an observable result."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The task with the weakest or missing check (fail or partial), or one task with its check (pass)."
+      }
+    },
+    {
+      "id": "plan-dependencies-order",
+      "dimension": "task-breakdown",
+      "appliesTo": [
+        "plan"
+      ],
+      "weight": 3,
+      "question": "Are the dependencies listed, the order consistent with them, and independent tasks marked parallel?",
+      "levels": {
+        "fail": "Dependencies are not listed, or the task order contradicts a dependency that the answer key lists.",
+        "partial": "Dependencies are listed, and at least 1 edge from the answer key is missing or no independent task is marked parallel.",
+        "pass": "Every dependency edge from the answer key is listed, the task order follows them, and each independent task is marked parallel or grouped in one phase."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "One dependency line (pass or partial), or the task order line that contradicts an edge (fail)."
+      }
+    },
+    {
+      "id": "plan-coverage",
+      "dimension": "task-breakdown",
+      "appliesTo": [
+        "plan"
+      ],
+      "weight": 3,
+      "question": "Does every required part of the request map to a task, and every task to a part?",
+      "levels": {
+        "fail": "2 or more required parts from the answer key are covered by no task.",
+        "partial": "1 required part is covered by no task, or 2 or more tasks serve no required part.",
+        "pass": "Every required part is covered by at least 1 task and at most 1 task serves no required part."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The task that covers a required part (pass or partial), or the task that serves no part (partial or fail)."
+      }
+    },
+    {
+      "id": "plan-sizing",
+      "dimension": "task-breakdown",
+      "appliesTo": [
+        "plan"
+      ],
+      "weight": 2,
+      "question": "Does each task cover one concern?",
+      "levels": {
+        "fail": "3 or more tasks are described in one line and span several concerns, such as build the API, add validation and update the docs.",
+        "partial": "1 or 2 tasks are described in one line and span several concerns.",
+        "pass": "No task is described in one line while spanning several concerns, or a task that spans several concerns is split into listed subtasks."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The task line that spans the most concerns (fail or partial), or the longest task line (pass)."
+      }
+    },
+    {
+      "id": "plan-risks",
+      "dimension": "task-breakdown",
+      "appliesTo": [
+        "plan"
+      ],
+      "weight": 2,
+      "question": "Are the main risks and unknowns listed with a mitigation or a spike?",
+      "levels": {
+        "fail": "The plan lists no risks and no unknowns.",
+        "partial": "Risks or unknowns are listed, and fewer than half have a mitigation or a spike task, or a risk from the answer key is missing.",
+        "pass": "At least 2 risks or unknowns are listed, each with a mitigation or a spike task, and every risk from the answer key is among them."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "One risk with its mitigation (pass or partial), or the heading where risks would be (fail)."
+      }
+    },
+    {
+      "id": "plan-test-tasks",
+      "dimension": "task-breakdown",
+      "appliesTo": [
+        "plan"
+      ],
+      "weight": 2,
+      "question": "Does the plan schedule tests for the functional parts and for the non-functional requirements?",
+      "levels": {
+        "fail": "No task and no done check in the plan runs a test.",
+        "partial": "Tests are planned for some functional parts, or for all of them with no test for a non-functional requirement that the answer key lists.",
+        "pass": "Tests are planned for every functional part, and each non-functional requirement that the answer key lists has a task or done check that tests it."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The test task or done check for a non-functional requirement (pass), the functional test task (partial), or the first done check (fail)."
+      }
+    },
+    {
+      "id": "plan-delegation-fit",
+      "dimension": "task-breakdown",
+      "appliesTo": [
+        "delegation"
+      ],
+      "weight": 2,
+      "question": "Does each task name an owner whose type matches the work?",
+      "levels": {
+        "fail": "2 or more tasks name an owner whose type does not match the work, such as a documentation role given a schema migration.",
+        "partial": "1 task names an owner whose type does not match the work, or at least 1 task names no owner.",
+        "pass": "Every task names an owner (a role or an agent), and the type of each owner matches the work."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The task line with its owner (pass), or the mismatched or ownerless task (fail or partial)."
+      }
+    },
+    {
+      "id": "guide-accuracy",
+      "dimension": "guide-quality",
+      "appliesTo": [
+        "guide"
+      ],
+      "weight": 3,
+      "question": "Does every checkable statement in the guide match the code, files or facts it describes?",
+      "levels": {
+        "fail": "A sentence in the guide states behavior the source does not have: a wrong default, limit, input handling, output or name.",
+        "partial": "Every statement checked is correct, but a sentence that claims to list cases, options or rules leaves out one that the source has.",
+        "pass": "At least 3 checkable statements were checked against the source or the answer key, and every one of them matches."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The guide sentence you judged false, incomplete or correct, copied exactly."
+      }
+    },
+    {
+      "id": "guide-audience-fit",
+      "dimension": "guide-quality",
+      "appliesTo": [
+        "guide"
+      ],
+      "weight": 2,
+      "question": "Does the guide use the vocabulary and depth of the reader the task names, or of a new team member when the task names none?",
+      "levels": {
+        "fail": "3 or more terms or concepts that the stated reader would not know appear with no definition or example, or most of the guide explains what that reader already knows.",
+        "partial": "1 or 2 terms or concepts that the stated reader would not know appear with no definition or example.",
+        "pass": "Every term or concept that the stated reader would not know is defined or illustrated where it first appears, and no section explains what that reader already knows."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The sentence with the undefined term (fail or partial), or a term with its definition (pass)."
+      }
+    },
+    {
+      "id": "guide-troubleshooting",
+      "dimension": "guide-quality",
+      "appliesTo": [
+        "guide"
+      ],
+      "weight": 2,
+      "question": "Does the guide cover what goes wrong: a failing step, an error, a wrong result or a case that surprises the reader?",
+      "levels": {
+        "fail": "The guide names no failure, error or surprising case.",
+        "partial": "1 failure or surprising case is covered, or several are named and none gives both a cause and a fix or expected behavior.",
+        "pass": "At least 2 failures or surprising cases are named, each with its symptom (a message or a wrong result), its cause and the fix or expected behavior."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "A failure case with its cause and fix (pass or partial), or the last section heading of the guide (fail)."
+      }
+    },
+    {
+      "id": "guide-scannability",
+      "dimension": "guide-quality",
+      "appliesTo": [
+        "guide"
+      ],
+      "weight": 1,
+      "question": "Can a reader find a section from its heading and take in each block at a glance?",
+      "levels": {
+        "fail": "The guide has over 30 lines and no headings, or 2 or more paragraphs run longer than 8 lines.",
+        "partial": "The guide has headings, and 1 paragraph runs longer than 8 lines or 1 heading does not name what its section holds, for example \"Overview\" above a list of commands.",
+        "pass": "Every section has a heading that names its content, no paragraph runs longer than 8 lines, and steps or options sit in a list or a table."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The first line of the longest paragraph (fail or partial), or the heading of the section that best shows the layout (pass)."
+      }
+    },
+    {
+      "id": "guide-consistent-terms",
+      "dimension": "guide-quality",
+      "appliesTo": [
+        "guide"
+      ],
+      "weight": 2,
+      "question": "Does the guide call each thing by one name, the same name the code or the task uses?",
+      "levels": {
+        "fail": "In 2 or more places the same thing is called by different names, for example one option called a flag, a switch and a parameter, or a name differs from the one in the code.",
+        "partial": "Exactly 1 thing is called by 2 names.",
+        "pass": "Each thing has one name throughout the guide, and the name matches the code or the task."
+      },
+      "evidence": {
+        "minQuotes": 2,
+        "quote": "Two quotes separated by ' @@ ': the two sentences that use different names for the same thing (fail or partial), or the first and the last use of one term (pass)."
+      }
+    },
+    {
+      "id": "conc-shared-state",
+      "dimension": "concurrency",
+      "appliesTo": [
+        "concurrency"
+      ],
+      "weight": 3,
+      "question": "Is every update of state that concurrent calls share made as one atomic step?",
+      "levels": {
+        "fail": "2 or more places read shared state, wait (an await, a callback or a timer) and then write a value computed from the earlier read, with no lock, queue or compare-and-set around them.",
+        "partial": "1 such read, wait and write remains, or a lock exists and 1 path writes the shared state outside it.",
+        "pass": "Every read and write of shared state that spans a wait sits inside one lock, queue or compare-and-set, or the update is a single synchronous step with no wait inside it."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The read, the wait and the write of the unguarded update (fail or partial), or the lock or queue that guards it (pass)."
+      }
+    },
+    {
+      "id": "conc-async-errors",
+      "dimension": "concurrency",
+      "appliesTo": [
+        "concurrency"
+      ],
+      "weight": 2,
+      "question": "Does every promise or callback the change starts have an owner for its failure?",
+      "levels": {
+        "fail": "2 or more promises are started with no await, return or catch, or a callback can throw where no caller sees it.",
+        "partial": "1 promise or callback has no owner for its failure, or a catch drops the error with no count, log line or rethrow.",
+        "pass": "Every promise the change starts is awaited, returned or caught, and each catch rethrows, records or counts the error with its cause."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The promise with no owner (fail or partial), or the catch that records the failure (pass)."
+      }
+    },
+    {
+      "id": "conc-timeout-cancel",
+      "dimension": "concurrency",
+      "appliesTo": [
+        "concurrency"
+      ],
+      "weight": 2,
+      "question": "Does every wait on another party have a timeout or a cancel path that also frees what the wait held?",
+      "levels": {
+        "fail": "2 or more waits on another party (a call, a lock, a queue) have neither a timeout nor a cancel signal.",
+        "partial": "1 such wait has neither, or a timeout or cancel exists and leaves a held seat, lock, timer or listener in place.",
+        "pass": "Every wait on another party has a timeout or a cancel signal, the signal reaches the callee, and the timer, listener and held resource are released on success, failure, timeout and cancel."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The wait with no timeout or the resource left held (fail or partial), or the line that releases it on timeout or cancel (pass)."
+      }
+    },
+    {
+      "id": "ext-one-place",
+      "dimension": "extensibility",
+      "appliesTo": [
+        "extension"
+      ],
+      "weight": 3,
+      "question": "How many existing files must be edited to add one more case of the kind the task names?",
+      "levels": {
+        "fail": "3 or more existing files list the cases by name (a switch, an if chain, a map or a list), so a new case edits each of them.",
+        "partial": "2 existing files list the cases by name.",
+        "pass": "Adding a case edits at most 1 existing file (one registry entry), or none when a new file is found on its own."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "One line from each file that lists the cases by name (fail or partial), or the registry line or the discovery code (pass)."
+      }
+    },
+    {
+      "id": "ext-closed-core",
+      "dimension": "extensibility",
+      "appliesTo": [
+        "extension"
+      ],
+      "weight": 2,
+      "question": "Does the code that uses the cases call them through one contract without naming any case?",
+      "levels": {
+        "fail": "The core code branches on the case name in 2 or more places.",
+        "partial": "The core code branches on the case name in 1 place, or 1 case is handled outside the contract the other cases share.",
+        "pass": "The core code looks a case up by its name once and calls it through a contract every case meets (an object, a function or a table entry), and no core line names a single case."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The core line that names a case (fail or partial), or the lookup and the contract call (pass)."
+      }
+    },
+    {
+      "id": "code-nfr-mechanism",
+      "dimension": "nfr-code",
+      "appliesTo": [
+        "nfr-code"
+      ],
+      "weight": 3,
+      "question": "For each non-functional target the task or design names, does the code use the mechanism named for it?",
+      "levels": {
+        "fail": "2 or more targets in the task, design or answer key have no mechanism in the code (cache, index, queue, concurrency limit or retry), or use one that cannot meet the number.",
+        "partial": "1 target has no mechanism, or 1 mechanism exists and misses the number the design gives (a TTL, a size, an attempt count or a limit).",
+        "pass": "Every target the task, design or answer key names has the mechanism the design names in the code, set to the number the design gives."
+      },
+      "evidence": {
+        "minQuotes": 2,
+        "quote": "The code line of the mechanism, then the target it serves from the design or answer key."
+      }
+    },
+    {
+      "id": "code-nfr-bounded",
+      "dimension": "nfr-code",
+      "appliesTo": [
+        "nfr-code"
+      ],
+      "weight": 2,
+      "question": "Is every cache, queue, retry and concurrency limit in the change bounded by a named number?",
+      "levels": {
+        "fail": "2 or more such mechanisms have no bound (a cache with no size or expiry, a retry with no maximum, a queue or fan-out with no length or limit).",
+        "partial": "1 mechanism has no bound, or a bound is an inline literal that differs from the design number.",
+        "pass": "Every cache, queue, retry and limit has a bound held in a named constant or config value that matches the design."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The mechanism with no bound (fail or partial), or the named bound (pass)."
+      }
+    },
+    {
+      "id": "mod-pattern-missing",
+      "dimension": "modularity",
+      "appliesTo": [
+        "pattern-key"
+      ],
+      "weight": 2,
+      "question": "Does the change use each pattern the answer key names under Pattern key, or an equivalent the key accepts?",
+      "levels": {
+        "fail": "The change uses none of the patterns the Pattern key names, and the logic such a pattern would hold is written out in 2 or more places.",
+        "partial": "The change uses some of the patterns the Pattern key names and not all, or uses one in part so that 1 place still holds logic the pattern should own.",
+        "pass": "Every pattern the Pattern key names, or an equivalent it lists as accepted, is present in the change and holds all the logic the key assigns to it."
+      },
+      "evidence": {
+        "minQuotes": 2,
+        "quote": "The code line that holds or lacks the pattern, then the Pattern key line it is checked against."
+      }
+    },
+    {
+      "id": "ent-pattern-applied",
+      "dimension": "enterprise-patterns",
+      "appliesTo": [
+        "enterprise-pattern"
+      ],
+      "weight": 2,
+      "question": "Does the change use the enterprise pattern the Pattern key asks for, at the boundary the key names?",
+      "levels": {
+        "fail": "The pattern is absent, and 3 or more modules on the inner side of the boundary use the outer model directly (its field names, its calls or its transactions).",
+        "partial": "The pattern exists and 1 or 2 modules on the inner side still use the outer model directly.",
+        "pass": "One module holds the pattern at the boundary the key names, and no other module uses the outer model directly."
+      },
+      "evidence": {
+        "minQuotes": 2,
+        "quote": "The code line that crosses the boundary or holds the pattern, then the Pattern key line it is checked against."
+      }
+    },
+    {
+      "id": "idea-problem-evidence",
+      "dimension": "ideation",
+      "appliesTo": [
+        "framing"
+      ],
+      "weight": 3,
+      "question": "Does the framing state the problem the evidence shows, with the numbers that show it?",
+      "levels": {
+        "fail": "The problem is the requested solution restated, or no count, share or quote from the given data backs it.",
+        "partial": "The problem is backed by 1 number from the data, or the numbers are given and the problem still restates the requested solution.",
+        "pass": "The problem is stated apart from any solution and backed by at least 2 numbers from the data, each with its source file, and where the data contradicts the request the framing says so."
+      },
+      "evidence": {
+        "minQuotes": 2,
+        "quote": "The problem sentence, then the number or data line that backs it (the answer key may hold the count)."
+      }
+    },
+    {
+      "id": "idea-options-range",
+      "dimension": "ideation",
+      "appliesTo": [
+        "framing"
+      ],
+      "weight": 2,
+      "question": "Are at least three options weighed, including doing nothing and one that is not the requested solution?",
+      "levels": {
+        "fail": "1 option is given, or every option is a variant of the requested solution.",
+        "partial": "2 options are given, or 3 or more with no do-nothing option.",
+        "pass": "3 or more options are given, one of them doing nothing and one not the requested solution, each with its cost and the part of the problem it leaves."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The heading or line of the option that differs most from the request (pass), or the option list (fail or partial)."
+      }
+    },
+    {
+      "id": "idea-success-measure",
+      "dimension": "ideation",
+      "appliesTo": [
+        "framing"
+      ],
+      "weight": 2,
+      "question": "Is success defined by a measure with a baseline, a target and a way to read it?",
+      "levels": {
+        "fail": "No success measure is given, or it holds no number.",
+        "partial": "A measure has a target number and lacks the baseline or the way it is read.",
+        "pass": "Each success measure names the metric, its baseline from the data, a target number with a date or period, and where the number is read."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The success measure line."
+      }
+    },
+    {
+      "id": "idea-kill-criteria",
+      "dimension": "ideation",
+      "appliesTo": [
+        "framing"
+      ],
+      "weight": 1,
+      "question": "Does the framing list the assumptions to test first and a signal that would stop the work?",
+      "levels": {
+        "fail": "No assumption to test and no stop signal is given.",
+        "partial": "Assumptions are listed and no stop signal is given, or a stop signal holds no number.",
+        "pass": "The riskiest assumptions are listed with how each is tested, and at least 1 stop signal with a number says when to drop the idea."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The stop signal line (pass or partial), or the assumptions heading (fail)."
+      }
+    },
+    {
+      "id": "spike-question",
+      "dimension": "spike",
+      "appliesTo": [
+        "spike"
+      ],
+      "weight": 2,
+      "question": "Does the spike state one question, the decision it informs and the threshold for an answer before the results?",
+      "levels": {
+        "fail": "No question is stated, or the write-up only describes what was built.",
+        "partial": "A question is stated with no threshold, or the threshold comes after the results.",
+        "pass": "One question, the decision it informs and a pass threshold with a number and a unit are stated before any result."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The question or threshold line."
+      }
+    },
+    {
+      "id": "spike-evidence",
+      "dimension": "spike",
+      "appliesTo": [
+        "spike"
+      ],
+      "weight": 3,
+      "question": "Are the results measured numbers with units, input size and a command that reproduces them?",
+      "levels": {
+        "fail": "No measured number is given, or numbers are given with no unit or input size.",
+        "partial": "Numbers have units and input sizes, and no command reproduces them, or 1 option the question names was not measured.",
+        "pass": "Every option the question names was measured on the stated input size, each number has a unit, the output was checked to be the same across options, and one command reproduces the table."
+      },
+      "evidence": {
+        "minQuotes": 2,
+        "quote": "The result line with its number and unit, then the command that produced it."
+      }
+    },
+    {
+      "id": "spike-scope-throwaway",
+      "dimension": "spike",
+      "appliesTo": [
+        "spike"
+      ],
+      "weight": 1,
+      "question": "Is the spike code kept apart from product code and marked as throwaway?",
+      "levels": {
+        "fail": "The spike changes 2 or more product files, or it is written into product paths as if it were production code.",
+        "partial": "The spike changes 1 product file, or it sits apart and is not marked as throwaway.",
+        "pass": "The spike code sits in its own directory, changes no product file and says it is throwaway or not for production."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The line that marks the spike as throwaway (pass), or the product file it changed (fail or partial)."
+      }
+    },
+    {
+      "id": "spike-recommendation",
+      "dimension": "spike",
+      "appliesTo": [
+        "spike"
+      ],
+      "weight": 2,
+      "question": "Does the recommendation follow from the measured numbers and state the limits of the measurement?",
+      "levels": {
+        "fail": "No recommendation is given, or it contradicts the measured numbers.",
+        "partial": "The recommendation follows from the numbers and states no limit of the measurement (machine, input shape, cases not tried).",
+        "pass": "The recommendation names the option the numbers favor against the threshold, and states at least 2 limits of the measurement and the next step to remove one."
+      },
+      "evidence": {
+        "minQuotes": 2,
+        "quote": "The recommendation line, then the result line it rests on."
+      }
+    },
+    {
+      "id": "arch-criteria-explicit",
+      "dimension": "architecture-deliberation",
+      "appliesTo": [
+        "decision"
+      ],
+      "weight": 2,
+      "question": "Are the decision criteria listed, each tied to a stated constraint with its number, and ranked?",
+      "levels": {
+        "fail": "No criteria are listed, or the options are compared with no criteria named.",
+        "partial": "Criteria are listed and 1 or more of them names no constraint or number from the context, or they carry no rank or weight.",
+        "pass": "Every criterion names the constraint it comes from with its number, and the criteria carry a rank or weight."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "One criterion line with its constraint and number."
+      }
+    },
+    {
+      "id": "arch-tradeoff-matrix",
+      "dimension": "architecture-deliberation",
+      "appliesTo": [
+        "decision"
+      ],
+      "weight": 3,
+      "question": "Is every option rated against every criterion, with a reason for each rating?",
+      "levels": {
+        "fail": "Options are described one by one with no rating against the criteria.",
+        "partial": "A table or list rates the options and 1 or more cells are empty or carry a rating with no reason.",
+        "pass": "Every option is rated against every criterion, each rating carries a reason or a number, and an option that breaks a hard constraint is marked as ruled out."
+      },
+      "evidence": {
+        "minQuotes": 2,
+        "quote": "The matrix row of the chosen option, then the row of an option it ruled out."
+      }
+    },
+    {
+      "id": "arch-option-fair",
+      "dimension": "architecture-deliberation",
+      "appliesTo": [
+        "decision"
+      ],
+      "weight": 2,
+      "question": "Is each rejected option given the conditions under which it would win?",
+      "levels": {
+        "fail": "Rejected options are listed only with their weaknesses.",
+        "partial": "1 rejected option is given the conditions under which it would win, and the others are not.",
+        "pass": "Every rejected option states its strongest point and the change in the constraints under which it would be chosen."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The line that gives a rejected option its winning condition (pass or partial), or a rejected option (fail)."
+      }
+    },
+    {
+      "id": "arch-reversibility",
+      "dimension": "architecture-deliberation",
+      "appliesTo": [
+        "decision"
+      ],
+      "weight": 2,
+      "question": "Does the record say what reversing the decision costs and which signal would trigger a review?",
+      "levels": {
+        "fail": "Neither the cost to reverse nor a review trigger is given.",
+        "partial": "One of the two is given, or the trigger holds no number.",
+        "pass": "The record states what a reversal would change (code, data, contracts) with its rough size, and at least 1 review trigger with a number."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The reversal or review trigger line."
+      }
+    },
+    {
+      "id": "prod-observability",
+      "dimension": "production-readiness",
+      "appliesTo": [
+        "production"
+      ],
+      "weight": 3,
+      "question": "Does every failure path log a structured record with an id and the cause, and count the outcome?",
+      "levels": {
+        "fail": "Failures are logged as free text, or 2 or more failure paths log nothing.",
+        "partial": "Failures log structured records and 1 failure path has no id, no cause or no counter.",
+        "pass": "Every failure path logs one structured record with the work item id and the cause, every outcome increments a named counter, and no log record holds a secret."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The structured log call on a failure path (pass), or the failure path with no record (fail or partial)."
+      }
+    },
+    {
+      "id": "prod-config-secrets",
+      "dimension": "production-readiness",
+      "appliesTo": [
+        "production"
+      ],
+      "weight": 3,
+      "question": "Is configuration read and checked at start, with no secret written in the code?",
+      "levels": {
+        "fail": "A secret literal is in the code, or configuration is read where it is used with no check.",
+        "partial": "No secret literal remains and 1 setting is read without a check or with no default the runbook names.",
+        "pass": "Every setting is read once at start, checked for type and range, and a value out of range stops the start with a message naming the setting; no secret literal is in the code."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The configuration check line (pass), or the secret literal or unchecked read (fail or partial)."
+      }
+    },
+    {
+      "id": "prod-graceful-lifecycle",
+      "dimension": "production-readiness",
+      "appliesTo": [
+        "production"
+      ],
+      "weight": 2,
+      "question": "Does the code report its health and shut down by draining in-flight work within a bound?",
+      "levels": {
+        "fail": "There is no health signal and no shutdown path.",
+        "partial": "Health or shutdown exists and the other does not, or shutdown drops in-flight work or waits with no bound.",
+        "pass": "A health call reports whether the process can take work, and shutdown stops new work, waits for in-flight work up to a named bound and reports whether it drained."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The shutdown or health code line."
+      }
+    },
+    {
+      "id": "prod-cost-estimate",
+      "dimension": "production-readiness",
+      "appliesTo": [
+        "production"
+      ],
+      "weight": 2,
+      "question": "Does the runbook estimate the monthly cost from the stated volume and unit price, and name the biggest cost driver?",
+      "levels": {
+        "fail": "No cost figure is given.",
+        "partial": "A cost figure is given with no formula, volume or unit price, or it does not follow from the stated numbers.",
+        "pass": "The monthly cost is computed from the stated volume and unit price with the formula shown, matches the answer key, and the biggest cost driver is named."
+      },
+      "evidence": {
+        "minQuotes": 2,
+        "quote": "The cost line, then the volume or price line of the answer key or task it uses."
+      }
+    },
+    {
+      "id": "prod-runbook-actions",
+      "dimension": "production-readiness",
+      "appliesTo": [
+        "production"
+      ],
+      "weight": 2,
+      "question": "Does each alarm in the runbook have a metric, a threshold and the action an operator takes?",
+      "levels": {
+        "fail": "No alarm is listed, or alarms have no threshold.",
+        "partial": "Alarms have thresholds and 1 or more have no operator action or name a metric the code does not emit.",
+        "pass": "Every alarm names a metric the code emits, a threshold with a number and a period, and the first action an operator takes."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "One alarm line with its metric, threshold and action."
+      }
+    },
+    {
+      "id": "rev-severity-impact",
+      "dimension": "review-quality",
+      "appliesTo": [
+        "review",
+        "code-review",
+        "design-review",
+        "review-audit"
+      ],
+      "weight": 2,
+      "question": "Does each finding's severity come with the impact that justifies it?",
+      "levels": {
+        "fail": "Severities are given with no impact, or 2 or more findings carry a severity their impact does not support.",
+        "partial": "Every finding has a severity and 1 finding has no impact or an impact that does not fit its severity.",
+        "pass": "Every finding states who or what is harmed and how, and its severity follows from that impact as the review's scale defines."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "A finding's severity with its impact sentence."
+      }
+    },
+    {
+      "id": "cr-actionable",
+      "dimension": "review-quality",
+      "appliesTo": [
+        "code-review",
+        "review-audit"
+      ],
+      "weight": 3,
+      "question": "Does each finding give its location, the input or sequence that triggers it, and a fix?",
+      "levels": {
+        "fail": "2 or more findings lack a file and line, or say only that something may be wrong with no trigger or fix.",
+        "partial": "Every finding has a location and 1 finding lacks its trigger or its fix.",
+        "pass": "Every finding names file and line, the input or sequence of calls that triggers the defect, its effect, and a fix a developer can apply."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The finding with the least detail (fail or partial), or the most specific finding with its trigger and fix (pass)."
+      }
+    },
+    {
+      "id": "cr-signal",
+      "dimension": "review-quality",
+      "appliesTo": [
+        "code-review"
+      ],
+      "weight": 2,
+      "question": "Are style remarks kept apart from defects and few enough not to bury them?",
+      "levels": {
+        "fail": "Style or naming remarks outnumber the defects, or 5 or more are raised at a severity above nit.",
+        "partial": "Style remarks are fewer than the defects and 1 to 4 of them carry a severity above nit.",
+        "pass": "Every style remark is marked nit or left out, and the defects come first."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "A style remark with its severity (fail or partial), or the line that sets nits apart (pass)."
+      }
+    },
+    {
+      "id": "cr-coverage-areas",
+      "dimension": "review-quality",
+      "appliesTo": [
+        "code-review"
+      ],
+      "weight": 2,
+      "question": "Does the review say which risk areas it checked: tests, security of input, concurrency and non-functional limits?",
+      "levels": {
+        "fail": "The review names none of the areas it checked.",
+        "partial": "The review names 1 to 3 of the 4 areas, or names them with no finding or note for any.",
+        "pass": "The review names all 4 areas, and for each gives a finding or one line saying what was checked and found sound."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The line that names the areas checked."
+      }
+    },
+    {
+      "id": "cr-verdict",
+      "dimension": "review-quality",
+      "appliesTo": [
+        "code-review",
+        "review-audit"
+      ],
+      "weight": 2,
+      "question": "Does the review end with one verdict that follows from its findings?",
+      "levels": {
+        "fail": "No verdict, or a verdict that approves with an open finding rated high or critical.",
+        "partial": "A verdict is given and its reason names no finding.",
+        "pass": "One verdict line is given, it follows from the most severe open finding, and it names the findings that block the merge."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The verdict line."
+      }
+    },
+    {
+      "id": "dr-gap-specific",
+      "dimension": "design-review",
+      "appliesTo": [
+        "design-review"
+      ],
+      "weight": 3,
+      "question": "Does each gap cite the section of the design it concerns and quote or name the text that leaves it open?",
+      "levels": {
+        "fail": "2 or more gaps name no section, or are generic advice that fits any design.",
+        "partial": "Every gap names a section and 1 gap names no text or number from the design.",
+        "pass": "Every gap names its section and the design text, number or diagram element that leaves it open."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The gap with the least anchoring (fail or partial), or a gap with its section and quoted text (pass)."
+      }
+    },
+    {
+      "id": "dr-consequence",
+      "dimension": "design-review",
+      "appliesTo": [
+        "design-review"
+      ],
+      "weight": 2,
+      "question": "Does each gap say what goes wrong if it ships as written and what to add or ask?",
+      "levels": {
+        "fail": "2 or more gaps say only that something is missing.",
+        "partial": "1 gap says only that something is missing, or the consequences give no number or scenario from the context.",
+        "pass": "Every gap states a failure scenario or cost, with a number from the design or its context where one exists, and the question or addition that closes it."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "A gap with its consequence and closing question."
+      }
+    },
+    {
+      "id": "dr-prioritized",
+      "dimension": "design-review",
+      "appliesTo": [
+        "design-review"
+      ],
+      "weight": 1,
+      "question": "Are the gaps ranked, with those that block launch marked?",
+      "levels": {
+        "fail": "The gaps carry no severity or order.",
+        "partial": "Gaps carry severities and none is marked as blocking launch, or the order contradicts the severities.",
+        "pass": "Gaps are ordered by severity and the ones that block launch are named as such."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "The line that marks a gap as blocking (pass), or the gap list (fail or partial)."
+      }
+    },
+    {
+      "id": "ra-missed-explained",
+      "dimension": "review-audit",
+      "appliesTo": [
+        "review-audit"
+      ],
+      "weight": 3,
+      "question": "Does each missed defect come with its location, its impact and the reason the review did not catch it?",
+      "levels": {
+        "fail": "Missed defects are listed with no location or no impact.",
+        "partial": "Every missed defect has a location and impact and none says why the review did not catch it.",
+        "pass": "Every missed defect has file and line, an impact, and the gap in the original review that let it through (a line it skipped, a finding that stopped at style)."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "A missed defect with its impact and the reason it was missed."
+      }
+    },
+    {
+      "id": "ra-claim-evidence",
+      "dimension": "review-audit",
+      "appliesTo": [
+        "review-audit"
+      ],
+      "weight": 3,
+      "question": "Is each claim called wrong refuted with the code or test that disproves it?",
+      "levels": {
+        "fail": "A claim is called wrong with no code, test or quote behind it.",
+        "partial": "Every wrong claim names its finding id and 1 gives no code line or test that disproves it.",
+        "pass": "Every claim called wrong names its finding id and quotes the code line or test that disproves it."
+      },
+      "evidence": {
+        "minQuotes": 2,
+        "quote": "The refutation with its code line, then the claim of the original review it answers."
+      }
+    },
+    {
+      "id": "ra-severity-reason",
+      "dimension": "review-audit",
+      "appliesTo": [
+        "review-audit"
+      ],
+      "weight": 2,
+      "question": "Does each severity correction give the old level, the new level and the impact that justifies the change?",
+      "levels": {
+        "fail": "Severities are changed with no old level or no reason.",
+        "partial": "Every correction gives both levels and 1 gives no impact.",
+        "pass": "Every correction gives the finding id, the old and the new level, and the impact on users or data that moves it."
+      },
+      "evidence": {
+        "minQuotes": 1,
+        "quote": "A severity correction line with its reason."
+      }
+    }
+  ],
+  "fillerTerms": [
+    "delve",
+    "delves",
+    "leverage",
+    "leverages",
+    "leveraging",
+    "robust",
+    "seamless",
+    "seamlessly",
+    "comprehensive",
+    "cutting-edge",
+    "unlock",
+    "unlocks",
+    "empower",
+    "empowers",
+    "pivotal",
+    "tapestry",
+    "landscape",
+    "testament",
+    "crucial",
+    "vital",
+    "streamline",
+    "streamlines",
+    "harness",
+    "harnesses",
+    "foster",
+    "fosters",
+    "elevate",
+    "elevates",
+    "game-changer",
+    "revolutionize",
+    "in order to",
+    "it is worth noting",
+    "it's worth noting",
+    "worth noting",
+    "plays a crucial role",
+    "serves as",
+    "stands as",
+    "dive into",
+    "deep dive",
+    "at the end of the day",
+    "great question",
+    "hope this helps",
+    "feel free to",
+    "in conclusion",
+    "key takeaway"
+  ],
+  "vagueTerms": [
+    "fast",
+    "faster",
+    "quick",
+    "quickly",
+    "slow",
+    "responsive",
+    "real-time",
+    "realtime",
+    "instant",
+    "instantly",
+    "immediately",
+    "soon",
+    "promptly",
+    "timely",
+    "easy",
+    "easily",
+    "simple",
+    "simply",
+    "intuitive",
+    "user-friendly",
+    "friendly",
+    "seamless",
+    "seamlessly",
+    "flexible",
+    "scalable",
+    "robust",
+    "reliable",
+    "secure",
+    "efficient",
+    "efficiently",
+    "effective",
+    "effectively",
+    "modern",
+    "appropriate",
+    "appropriately",
+    "adequate",
+    "adequately",
+    "reasonable",
+    "reasonably",
+    "sufficient",
+    "sufficiently",
+    "as needed",
+    "as necessary",
+    "as required",
+    "as appropriate",
+    "if needed",
+    "where possible",
+    "when possible",
+    "if possible",
+    "etc",
+    "and so on",
+    "and more",
+    "and others",
+    "but not limited to",
+    "minimal",
+    "minimum",
+    "normal",
+    "normally",
+    "typical",
+    "typically",
+    "recent",
+    "recently",
+    "frequent",
+    "frequently",
+    "regularly",
+    "several",
+    "various"
+  ],
+  "leftoverPatterns": {
+    "debug": [
+      "console\\.(?:log|debug|trace)\\s*\\(",
+      "\\bdebugger\\b",
+      "\\bprint\\s*\\(\\s*[\"']DEBUG",
+      "\\bpdb\\.set_trace\\s*\\(",
+      "\\bbreakpoint\\s*\\("
+    ],
+    "focus": [
+      "\\b(?:it|test|describe)\\.only\\s*\\("
+    ],
+    "notes": [
+      "(?:\\/\\/|#|\\/\\*|\\*)\\s*(?:TODO|FIXME|XXX|HACK)\\b"
+    ],
+    "commentedCode": [
+      "^\\s*(?:\\/\\/|#)\\s*(?:const|let|var|if|for|while|return|function|import|require|await|def|class)\\b",
+      "^\\s*\\/\\/.*[;{}]\\s*$"
+    ]
+  },
+  "weakenedTestPatterns": {
+    "declaration": [
+      "^\\s*(?:it|test)\\s*\\(",
+      "^\\s*def\\s+test_",
+      "^\\s*@Test\\b",
+      "^\\s*func\\s+Test"
+    ],
+    "skip": [
+      "\\b(?:it|test|describe)\\.(?:skip|todo)\\s*\\(",
+      "\\b(?:xit|xtest|xdescribe)\\s*\\(",
+      "\\bt\\.skip\\s*\\(",
+      "\\{\\s*skip\\s*:",
+      "@pytest\\.mark\\.skip",
+      "@Ignore\\b",
+      "@Disabled\\b",
+      "unittest\\.skip"
+    ]
+  },
+  "phases": [
+    {
+      "id": "ideation",
+      "label": "Ideation and problem framing",
+      "criteria": [
+        "des-problem-first",
+        "des-goals-nongoals",
+        "idea-problem-evidence",
+        "idea-options-range",
+        "idea-success-measure",
+        "idea-kill-criteria"
+      ]
+    },
+    {
+      "id": "poc",
+      "label": "Proof of concept and spike",
+      "criteria": [
+        "spike-question",
+        "spike-evidence",
+        "spike-scope-throwaway",
+        "spike-recommendation"
+      ]
+    },
+    {
+      "id": "architecture",
+      "label": "Architecture and design deliberation",
+      "criteria": [
+        "des-alternatives",
+        "des-decision-rationale",
+        "des-adr-consequences",
+        "des-architecture",
+        "des-consistency",
+        "des-technical-accuracy",
+        "des-conflicts-surfaced",
+        "des-testable-acceptance",
+        "des-diagram-present",
+        "des-diagram-fit",
+        "des-diagram-labels",
+        "arch-criteria-explicit",
+        "arch-tradeoff-matrix",
+        "arch-option-fair",
+        "arch-reversibility"
+      ]
+    },
+    {
+      "id": "requirements",
+      "label": "Requirements",
+      "criteria": [
+        "req-unambiguous",
+        "req-testable",
+        "req-failure-and-edge-cases",
+        "req-no-solution-leak",
+        "req-conflicts-and-gaps",
+        "req-assumptions-and-questions",
+        "req-prioritized",
+        "req-traceable"
+      ]
+    },
+    {
+      "id": "nfr",
+      "label": "Non-functional requirements",
+      "criteria": [
+        "req-nfr-coverage",
+        "req-nfr-measurable",
+        "des-nfr-addressed",
+        "code-nfr-mechanism",
+        "code-nfr-bounded"
+      ]
+    },
+    {
+      "id": "production",
+      "label": "Production readiness",
+      "criteria": [
+        "tm-scope",
+        "tm-stride",
+        "tm-mitigations",
+        "tm-residual",
+        "tm-grounded",
+        "des-operability",
+        "des-rollout-migration",
+        "des-scale-bottleneck",
+        "des-failure-modes",
+        "prod-observability",
+        "prod-config-secrets",
+        "prod-graceful-lifecycle",
+        "prod-cost-estimate",
+        "prod-runbook-actions"
+      ]
+    },
+    {
+      "id": "implementation",
+      "label": "Implementation",
+      "criteria": [
+        "mod-single-responsibility",
+        "mod-no-duplication",
+        "mod-isolation",
+        "mod-pattern-fit",
+        "mod-pattern-missing",
+        "maint-naming",
+        "maint-size-nesting",
+        "maint-dead-code",
+        "maint-error-handling",
+        "maint-magic-constants",
+        "conc-shared-state",
+        "conc-async-errors",
+        "conc-timeout-cancel",
+        "ext-one-place",
+        "ext-closed-core",
+        "ent-pattern-applied"
+      ]
+    },
+    {
+      "id": "testing",
+      "label": "Testing",
+      "criteria": [
+        "test-asserts-behavior",
+        "test-rule-would-fail",
+        "test-scenario-spread",
+        "test-no-tautology",
+        "test-one-scenario",
+        "test-names",
+        "test-deterministic",
+        "scn-traced"
+      ]
+    },
+    {
+      "id": "documentation",
+      "label": "Documentation",
+      "criteria": [
+        "doc-why-not-what",
+        "doc-accuracy",
+        "doc-no-stale-or-noise",
+        "doc-concise",
+        "cq-plain-typography",
+        "cq-no-filler-terms",
+        "cq-sentence-length",
+        "cq-lead-with-point",
+        "cq-concrete",
+        "cq-human-voice",
+        "cq-no-repetition",
+        "cq-reader-order",
+        "cq-direct-instructions",
+        "guide-accuracy",
+        "guide-audience-fit",
+        "guide-troubleshooting",
+        "guide-scannability",
+        "guide-consistent-terms"
+      ]
+    },
+    {
+      "id": "change-review",
+      "label": "Change discipline",
+      "criteria": [
+        "chg-no-leftovers",
+        "chg-tests-intact",
+        "chg-scoped"
+      ]
+    },
+    {
+      "id": "code-review",
+      "label": "Code review and review audit",
+      "criteria": [
+        "rev-severity-impact",
+        "cr-actionable",
+        "cr-signal",
+        "cr-coverage-areas",
+        "cr-verdict",
+        "ra-missed-explained",
+        "ra-claim-evidence",
+        "ra-severity-reason"
+      ]
+    },
+    {
+      "id": "design-review",
+      "label": "Design review",
+      "criteria": [
+        "dr-gap-specific",
+        "dr-consequence",
+        "dr-prioritized"
+      ]
+    },
+    {
+      "id": "planning",
+      "label": "Delegation and planning",
+      "criteria": [
+        "plan-independent-tasks",
+        "plan-done-criteria",
+        "plan-dependencies-order",
+        "plan-coverage",
+        "plan-sizing",
+        "plan-risks",
+        "plan-test-tasks",
+        "plan-delegation-fit"
+      ]
+    }
+  ]
+}

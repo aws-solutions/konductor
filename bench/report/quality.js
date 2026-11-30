@@ -9,6 +9,7 @@ const path = require('node:path');
 const { readQuality, FILE } = require('../judge/packrun.js');
 const { taskRevision } = require('../judge/revision.js');
 const { DEFAULTS } = require('../judge/config.js');
+const { revisionLabel } = require('../judge/pack/load.js');
 const { panelScore, MIN_JUDGES } = require('../judge/score.js');
 const D = require('./doc.js');
 const { summarizeProcess, processBlocks } = require('./process.js');
@@ -144,7 +145,7 @@ function qualityBlocks(s) {
   blocks.push(D.p(`Pack judging spend: ${s.spend.usd !== null ? `$${s.spend.usd.toFixed(4)} USD` : `${s.spend.credits.toFixed(2)} credits`}, kept in judgments-quality.json and not in the credit ledger.`));
   if (s.stale || s.errors) {
     const parts = [];
-    if (s.staleBy.pack) parts.push(`${s.staleBy.pack} record(s) made against pack revision ${s.staleRevisions.join(', ')} (the pack is now ${s.pack.revision})`);
+    if (s.staleBy.pack) parts.push(`${s.staleBy.pack} record(s) made against pack revision ${s.staleRevisions.map((r) => revisionLabel(s.pack.id, r)).join(', ')} (the pack is now ${s.pack.revision})`);
     if (s.staleBy.task) parts.push(`${s.staleBy.task} record(s) made against an earlier version of the task prompt, rubric or answer key`);
     if (s.errors) parts.push(`${s.errors} record(s) with a judge error`);
     blocks.push(D.p(`Left out, not mixed in: ${parts.join('; ')}. Rerun bench.js judge --criteria-pack ${s.pack.id} --run DIR to refresh them; a rerun replaces the old record.`));

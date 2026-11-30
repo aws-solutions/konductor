@@ -23,6 +23,9 @@ const PACK_SCHEMA = {
     minAddedCodeLines: { type: 'integer', minimum: 0 },
     taskArtifacts: { type: 'object' },
     declaredOnly: { type: 'array', items: { type: 'string' } },
+    designPhaseArtifacts: { type: 'object' },
+    // The first 16 hex of sha256 of the judge RULES in ask.js, so a change to the rules is a new pack revision too.
+    judgeRulesSha256: { type: 'string', pattern: '^[0-9a-f]{16}$' },
     phases: { type: 'array', items: { type: 'object', required: ['id', 'label', 'criteria'], properties: { id: { type: 'string', pattern: '^[a-z][a-z0-9-]*$' }, label: { type: 'string', minLength: 1 }, criteria: { type: 'array', minItems: 1, items: { type: 'string' } } } } },
     artifactTypes: { type: 'object' },
     dimensions: { type: 'array', minItems: 1, items: { type: 'object', required: ['id', 'label'], properties: { id: { type: 'string' }, label: { type: 'string' } } } },
@@ -40,6 +43,8 @@ const PACK_SCHEMA = {
           question: { type: 'string', minLength: 1 },
           levels: { type: 'object', required: LEVELS, properties: { fail: { type: 'string' }, partial: { type: 'string' }, pass: { type: 'string' } } },
           evidence: { type: 'object', required: ['minQuotes', 'quote'], properties: { minQuotes: { enum: [1, 2] }, quote: { type: 'string', minLength: 1 } } },
+          needsAnswerKey: { type: 'boolean' },
+          needsDiagram: { type: 'boolean' },
           auto: { type: 'object', required: ['detector', 'partialAt', 'failAt'], properties: { detector: { enum: ['typography', 'filler', 'long-sentences', 'vague-terms', 'leftovers', 'weakened-tests'] }, partialAt: { type: 'integer', minimum: 1 }, failAt: { type: 'integer', minimum: 1 } } },
         },
       },
@@ -106,6 +111,10 @@ function validatePack(pack) {
     if (!Array.isArray(list)) out.push(`taskArtifacts.${task} must be an array`);
     else for (const t of list) if (!types.has(t)) out.push(`taskArtifacts.${task}: "${t}" is not an artifact type of the pack`);
   }
+  for (const [phase, list] of Object.entries(pack.designPhaseArtifacts || {})) {
+    if (!Array.isArray(list)) out.push(`designPhaseArtifacts.${phase} must be an array`);
+    else for (const t of list) if (!types.has(t)) out.push(`designPhaseArtifacts.${phase}: "${t}" is not an artifact type of the pack`);
+  }
   return out;
 }
 
@@ -146,6 +155,35 @@ function packRevision(pack) {
   return crypto.createHash('sha256').update(JSON.stringify(rest)).digest('hex').slice(0, 12);
 }
 
+const REVISIONS_DIR = path.join(PACK_DIR, 'revisions');
+
+/** The revision log of pack `name`: `[{ revision, date, changes }]`, oldest first; the last entry is the shipped pack. */
+function packRevisions(name = 'quality', dir = REVISIONS_DIR) {
+  const file = path.join(dir, `${name}-revisions.json`);
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).revisions : [];
+}
+
+/** "0dc896b670c7 (2026-11-30: what changed)" for a report line, or the bare revision when the log does not list it. */
+function revisionLabel(name, revision, dir = REVISIONS_DIR) {
+  const e = packRevisions(name, dir).find((x) => x.revision === revision);
+  return e ? `${revision} (${e.date}: ${e.changes})` : revision;
+}
+
+/**
+ * Pack `name` as it was at `revision`: the shipped pack when that is its revision, else the copy kept in
+ * criteria/revisions, which must still hash to its name. Lets a report or a re-score read the anchors an old record was made against.
+ */
+function loadPackRevision(name, revision, { packDir = PACK_DIR, dir = REVISIONS_DIR } = {}) {
+  const now = loadPack(name, packDir);
+  if (now.revision === revision) return now;
+  const file = path.join(dir, `${name}-${revision}.json`);
+  if (!/^[0-9a-f]{12}$/.test(String(revision)) || !fs.existsSync(file)) throw new Error(`pack ${name}: no kept revision ${revision} (expected ${file})`);
+  const pack = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const got = packRevision(pack);
+  if (got !== revision) throw new Error(`${file} hashes to ${got}, not ${revision}`);
+  return { ...pack, revision };
+}
+
 /**
  * Problems with the Pattern key a task's answer key must hold for its declared pattern types. `declared` is the task's
  * artifact types; `answerKey` the text of the fixture's answer key (null when there is none). A task that declares
@@ -160,4 +198,4 @@ function patternKeyProblems(declared, answerKey) {
   return wants.filter(([, label]) => !new RegExp(`^- ${label}: \\S`, 'm').test(section)).map(([t, label]) => `declares ${t} but its Pattern key has no "- ${label}:" line`);
 }
 
-module.exports = { PACK_DIR, LEVELS, VAGUE, validatePack, loadPack, packRevision, patternKeyProblems };
+module.exports = { PACK_DIR, LEVELS, VAGUE, validatePack, loadPack, packRevision, packRevisions, revisionLabel, loadPackRevision, patternKeyProblems };

@@ -48,7 +48,7 @@ function planPack({ run, tasks, benchDir, limits, explicitLimits = {}, redaction
     if (part) checkViewBackend(view, part);
     const input = view.prepare({ runDir: r.dir, result: r.result, fixtureDir: task.fixtureDir, limits: effectiveLimits(task, limits, explicitLimits), redactions, finalText: 'hidden' });
     const { bundle } = input;
-    const app = pack.applicability(thePack, task, bundle.files, { deleted: bundle.deleted });
+    const app = pack.applicability(thePack, task, bundle.files, { deleted: bundle.deleted, answerKey: readAnswerKey(task.fixtureDir) });
     const count = (st) => app.criteria.filter((c) => c.status === st).length;
     plan.push({ run: r, task, view, input, bundle, app, judged: count('judged'), auto: count('auto'), absent: count('absent'), na: count('na'), calls: count('judged') ? judges.length : 0 });
   }
@@ -60,9 +60,15 @@ const cuesOf = (plan) => plan.map((p) => ({ armId: p.run.armId, taskId: p.run.ta
 
 const judgedItemsOf = (p) => p.app.criteria.filter((c) => c.status === 'judged').map((c) => c.criterion);
 
-function packPromptOf(p, redactions) {
-  return pack.packPrompt({ task: p.task, answerKey: readAnswerKey(p.task.fixtureDir), bundleText: p.input.promptText, changesText: pack.redactedChanges(p.app.stats, redactions), criteria: judgedItemsOf(p) });
+function packPromptOf(p, redactions, askReason = false) {
+  return pack.packPrompt({ task: p.task, answerKey: readAnswerKey(p.task.fixtureDir), bundleText: p.input.promptText, changesText: pack.redactedChanges(p.app.stats, redactions), criteria: judgedItemsOf(p), askReason });
 }
+
+/** The reply check of a pack call: the rubric shape, and with askReason a reason on every entry. */
+const packCheck = (items, askReason) => (v) => {
+  const r = validateRubricReply(v, items);
+  return r.ok && askReason ? { ...pack.checkReason(r.criteria), criteria: r.criteria } : r;
+};
 
 /** planPack plus what the CLI needs to show before a pass: backend, calls served by the cache, and the estimated spend. */
 function describePackPlan(o) {
@@ -77,8 +83,8 @@ function describePackPlan(o) {
   const liveBy = new Map(judges.map((judge) => [judge, { judge, kind: 'pack', live: 0, promptChars: 0 }]));
   for (const p of base.plan.filter((x) => x.calls)) {
     const items = judgedItemsOf(p);
-    const prompt = packPromptOf(p, redactions);
-    const accept = (text) => { const parsed = parseJsonReply(text); return parsed.ok && validateRubricReply(parsed.value, items).ok; };
+    const prompt = packPromptOf(p, redactions, Boolean(o.askReason));
+    const accept = (text) => { const parsed = parseJsonReply(text); return parsed.ok && packCheck(items, Boolean(o.askReason))(parsed.value).ok; };
     for (const judge of judges) {
       if (Buffer.byteLength(prompt) > maxPromptBytes) tooLarge++;
       else if (hasCachedReply(cacheDir, { model: judge, prompt, salt, accept, parts: p.view.cacheParts(p.input) })) cached++;
@@ -93,6 +99,8 @@ async function runPackJudging(o) {
   if (o.plan) throw new Error('runPackJudging makes model calls and cannot honor --plan; call describePackPlan instead');
   const { runDir, benchDir, extraDirs = [], judges, concurrency, budgetCredits, budgetUsd = null, limits, explicitLimits = {}, redactions, log = () => {} } = o;
   const thePack = o.pack;
+  // F8: the reason field is off unless the pass asks for it (judge --pack-reason); records say whether it was asked.
+  const askReason = Boolean(o.askReason);
   const { backend, usdMode, part } = checkBackend({ backend: o.backend, budgetCredits, budgetUsd }, o.backendRegistry);
   const run = loadRun(runDir);
   const earlier = readQuality(run.dir);
@@ -128,8 +136,8 @@ async function runPackJudging(o) {
   const worker = async ({ judge, p }) => {
     const judgedItems = judgedItemsOf(p);
     if (!judgedItems.length) return { skipped: true, calls: [], parseFailures: 0 };
-    const prompt = packPromptOf(p, redactions);
-    const out = await judgeOnce({ caller: callerOf(p), model: judge, prompt, maxPromptBytes, check: (v) => validateRubricReply(v, judgedItems) });
+    const prompt = packPromptOf(p, redactions, askReason);
+    const out = await judgeOnce({ caller: callerOf(p), model: judge, prompt, maxPromptBytes, check: packCheck(judgedItems, askReason) });
     const live = out.calls.filter((c) => !c.cached).reduce((s, c) => s + (c.credits ?? 0), 0);
     const liveUsd = out.calls.filter((c) => !c.cached).reduce((s, c) => s + (c.usd || 0), 0);
     spent += live; spentUsd += liveUsd;
@@ -150,11 +158,11 @@ async function runPackJudging(o) {
     const out = outs[i];
     const items = p.app.criteria;
     const judgedItems = items.filter((c) => c.status === 'judged').map((c) => c.criterion);
-    const replied = out.error || out.skipped ? [] : pack.scoreReply(out.value.criteria, judgedItems, p.bundle.text, readAnswerKey(p.task.fixtureDir));
+    const replied = out.error || out.skipped ? [] : pack.scoreReply(out.value.criteria, judgedItems, p.bundle.text, readAnswerKey(p.task.fixtureDir), { askReason });
     const criteria = [...replied, ...pack.absentCriteria(items), ...pack.autoCriteria(thePack, items)];
     const failed = Boolean(out.error);
     return {
-      judge, armId: p.run.armId, taskId: p.run.taskId, replicate: p.run.replicate, judgeView: p.view.id,
+      judge, armId: p.run.armId, taskId: p.run.taskId, replicate: p.run.replicate, judgeView: p.view.id, ...(askReason ? { reasonAsked: true } : {}),
       taskRevision: taskRevision(p.task), packRevision: thePack.revision,
       artifacts: { declared: p.app.declared, present: Object.entries(p.app.state).filter(([, v]) => v.s === 'present').map(([k]) => k) },
       criteria: failed ? [...pack.absentCriteria(items), ...pack.autoCriteria(thePack, items)] : criteria,

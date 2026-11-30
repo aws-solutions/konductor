@@ -33,7 +33,8 @@ function declaredArtifacts(pack, task) {
   const out = [];
   const prompt = String(task.prompt || '');
   if (task.class === 'review') out.push('review');
-  if (task.class === 'design') out.push('design');
+  // A design-class task asks for what its phase names (a design review, requirements, a plan); class alone said design (D-329).
+  if (task.class === 'design') out.push(...(pack.designPhaseArtifacts?.[task.phase] ?? ['design']));
   if (['orchestration', 'hard', 'complex', 'real', 'autonomy'].includes(task.class)) out.push('code');
   if (task.class !== 'review' && task.class !== 'design' && MENTIONS_TESTS.test(prompt) && out.includes('code')) out.push('tests');
   if (/\bREADME\b/.test(prompt) && !FORBIDS_README.test(prompt) && out.includes('code')) out.push('readme');
@@ -88,12 +89,32 @@ function artifactStates(pack, task, files, { deleted = [] } = {}) {
   return { declared: [...declared], state, stats, haveOf, deletedTests: deleted.filter(isTestPath) };
 }
 
-/** Per criterion: judged (some applicable artifact is present), absent (asked for and not produced: scored fail) or na with a reason. */
+// A diagram: a fenced block in a diagram notation, or a fenced text block with 2 or more lines of boxes and arrows.
+const NOTATION = /^(?:mermaid|plantuml|puml|dot|graphviz)\b/i;
+const DIAGRAM_BODY = /^\s*(?:@startuml|digraph\b|graph\s+(?:TD|LR|TB|RL|BT)\b|sequenceDiagram|classDiagram|erDiagram|flowchart\b)/;
+const ARROW_LINE = /(?:-{1,2}>|<-{1,2}|={1,2}>|\+-{3,}\+|[\u2500-\u257f])/;
+
+/** Whether markdown `text` holds a diagram block. */
+function hasDiagram(text) {
+  const blocks = [...String(text).matchAll(/^\s*(```|~~~)([^\n]*)\n([\s\S]*?)^\s*\1\s*$/gm)];
+  return blocks.some(([, , info, body]) => NOTATION.test(info.trim()) || DIAGRAM_BODY.test(body) || (!info.trim() || /^(?:text|txt|ascii)$/i.test(info.trim())) && body.split('\n').filter((l) => ARROW_LINE.test(l)).length >= 2);
+}
+
+/**
+ * Per criterion: judged (some applicable artifact is present), absent (asked for and not produced: scored fail) or na with a reason.
+ * `extra.answerKey` is the task's answer key text, null when it has none (undefined: not known, as before D-330). A criterion
+ * marked needsAnswerKey is n/a without one, and one marked needsDiagram is n/a when no present document holds a diagram.
+ */
 function applicability(pack, task, files, extra = {}) {
   const art = artifactStates(pack, task, files, extra);
+  const drawn = (c) => c.appliesTo.some((t) => art.state[t]?.s === 'present' && (art.haveOf[t] ?? []).some((f) => hasDiagram(f.text)));
   const decide = (c) => {
     const states = c.appliesTo.map((t) => art.state[t]);
-    if (states.some((x) => x.s === 'present')) return { status: c.auto ? 'auto' : 'judged' };
+    if (states.some((x) => x.s === 'present')) {
+      if (c.needsAnswerKey && extra.answerKey === null) return { status: 'na', reason: 'the task has no answer key to grade against' };
+      if (c.needsDiagram && !drawn(c)) return { status: 'na', reason: 'the document has no diagram' };
+      return { status: c.auto ? 'auto' : 'judged' };
+    }
     const gone = states.find((x) => x.s === 'absent');
     if (gone) return { status: 'absent', reason: gone.reason };
     const undeclared = [...new Set(c.appliesTo.filter((t) => art.state[t].s === 'undeclared').map((t) => art.state[t].label ?? t))];
@@ -115,4 +136,4 @@ function autoTextFor(art, criterion) {
   return proseOf(art.stats, [...rels], { tables: source === 'prose-tables' });
 }
 
-module.exports = { isTestPath, isCode, isReadme, declaredArtifacts, artifactStates, applicability };
+module.exports = { isTestPath, isCode, isReadme, hasDiagram, declaredArtifacts, artifactStates, applicability };

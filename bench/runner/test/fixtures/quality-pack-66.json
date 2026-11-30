@@ -1,12 +1,12 @@
 {
-  "description": "Frozen fingerprint of the quality pack before the Block 3b additions (pack revision 7d7d059d9a3f). A criterion is fingerprinted without appliesTo, which is stored beside it. Regenerate only with a note in the commit that says which scores change.",
+  "description": "Frozen fingerprint of the quality pack before the Block 3b additions (pack revision 7d7d059d9a3f). A criterion is fingerprinted without appliesTo, which is stored beside it. Regenerate only with a note in the commit that says which scores change. Updated 2026-11-30 for pack 92bb30cda39a (DEBT D-329 to D-331, reports/judge-disagreement-2026-11-30.md F2 to F5): quote rules that show the verdict (mod-single-responsibility, maint-size-nesting, cq-no-repetition, test-names, cq-lead-with-point), scn-traced asked of design, requirements and plan only, diagram fit and labels n/a without a diagram, needsAnswerKey on the key-bound criteria; the scores of those criteria change, no other entry was touched.",
   "packRevision": "7d7d059d9a3f",
   "criteria": {
     "mod-single-responsibility": {
       "appliesTo": [
         "code"
       ],
-      "fingerprint": "bdd8b3e039eb3b1f"
+      "fingerprint": "483b0ab4730519dd"
     },
     "mod-no-duplication": {
       "appliesTo": [
@@ -36,7 +36,7 @@
       "appliesTo": [
         "code"
       ],
-      "fingerprint": "65ca9c5f650bae75"
+      "fingerprint": "c4c565adfb9042f1"
     },
     "maint-dead-code": {
       "appliesTo": [
@@ -127,7 +127,7 @@
         "requirements",
         "plan"
       ],
-      "fingerprint": "df3787e7b5dfb6bb"
+      "fingerprint": "1422c67b757533ba"
     },
     "cq-concrete": {
       "appliesTo": [
@@ -163,7 +163,7 @@
         "requirements",
         "plan"
       ],
-      "fingerprint": "17f0faeff9be1ef0"
+      "fingerprint": "894b711707a6fba2"
     },
     "cq-reader-order": {
       "appliesTo": [
@@ -213,7 +213,7 @@
       "appliesTo": [
         "tests"
       ],
-      "fingerprint": "df04adf2e13753ef"
+      "fingerprint": "0f874cac59a67a67"
     },
     "test-deterministic": {
       "appliesTo": [
@@ -223,10 +223,11 @@
     },
     "scn-traced": {
       "appliesTo": [
-        "tests",
-        "design"
+        "design",
+        "requirements",
+        "plan"
       ],
-      "fingerprint": "437f0935fa31dd99"
+      "fingerprint": "3d97633178fe2d7d"
     },
     "tm-scope": {
       "appliesTo": [
@@ -290,7 +291,7 @@
       "appliesTo": [
         "design"
       ],
-      "fingerprint": "e292a893445c2769"
+      "fingerprint": "58aa5c99dd0a1e32"
     },
     "des-technical-accuracy": {
       "appliesTo": [
@@ -350,7 +351,7 @@
       "appliesTo": [
         "requirements"
       ],
-      "fingerprint": "1d4cb8c59680257d"
+      "fingerprint": "cbc00ab51a21016d"
     },
     "req-assumptions-and-questions": {
       "appliesTo": [
@@ -386,7 +387,7 @@
       "appliesTo": [
         "design"
       ],
-      "fingerprint": "3277fa61a5372bf4"
+      "fingerprint": "ac49dea28449ba15"
     },
     "des-scale-bottleneck": {
       "appliesTo": [
@@ -416,13 +417,13 @@
       "appliesTo": [
         "plan"
       ],
-      "fingerprint": "00b0984ebd0b005f"
+      "fingerprint": "bb702a3bac34a02d"
     },
     "plan-coverage": {
       "appliesTo": [
         "plan"
       ],
-      "fingerprint": "d275e048da915a75"
+      "fingerprint": "c125a159c18d20ca"
     },
     "plan-sizing": {
       "appliesTo": [

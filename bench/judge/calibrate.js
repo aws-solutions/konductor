@@ -12,6 +12,7 @@ const { effectiveLimits } = require('./config.js');
 const { percentAgreement, cohenKappa, spearman } = require('./agreement.js');
 const packLib = require('./pack/index.js');
 const { readQuality } = require('./packrun.js');
+const { readAnswerKey } = require('./revision.js');
 const { notJudgedReason } = require('./run.js');
 
 const VERDICTS = ['pass', 'partial', 'fail'];
@@ -97,7 +98,7 @@ function exportSheet({ runDir, benchDir, n, seed, limits, explicitLimits = {}, r
 
 // The pack part of a sheet item: the criteria a person rates (the ones a judge is asked), with labels left empty.
 function packItem(thePack, task, built, redactions) {
-  const app = packLib.applicability(thePack, task, built.files, { deleted: built.deleted });
+  const app = packLib.applicability(thePack, task, built.files, { deleted: built.deleted, answerKey: readAnswerKey(task.fixtureDir) });
   const asked = app.criteria.filter((c) => c.status === 'judged').map((c) => c.criterion);
   return {
     id: thePack.id, revision: thePack.revision,

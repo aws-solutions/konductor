@@ -218,6 +218,7 @@ async function cmdJudge(opts) {
     if (opts['quote-match'] !== undefined) throw new Error('--quote-match does not apply with --criteria-pack: the pack pass always matches quotes strictly');
     return cmdJudgePack(opts, { runDir, benchDir, run, judges, small });
   }
+  if (opts['pack-reason']) throw new Error('--pack-reason applies with --criteria-pack only');
   const profile = optionalProfile(opts.profile);
   const modes = String(opts.mode || (profile ? profile.judging.modes.join(',') : 'rubric,pairwise')).split(',');
   if (modes.some((m) => !JUDGE_MODES.includes(m))) throw new Error(`--mode takes ${JUDGE_MODES.join(', ')}`);
@@ -321,8 +322,8 @@ async function cmdJudgePack(opts, { runDir, benchDir, run, judges, small }) {
   const redactions = loadRedactions(opts['redact-file']);
   if (opts.plan) {
     const chosen = judgeBackendOf(opts, judges);
-    const d = describePackPlan({ run, tasks: loadTasks(benchDir, { extraDirs: extraDirsOf(opts) }), benchDir, limits, explicitLimits, redactions, thePack, judges, backend: chosen.backend, judgeView: judgeViewOf(opts) });
-    console.log(`judge plan for ${runDir}: quality pack ${thePack.id}, revision ${thePack.revision}`);
+    const d = describePackPlan({ run, tasks: loadTasks(benchDir, { extraDirs: extraDirsOf(opts) }), benchDir, limits, explicitLimits, redactions, thePack, judges, backend: chosen.backend, judgeView: judgeViewOf(opts), askReason: Boolean(opts['pack-reason']) });
+    console.log(`judge plan for ${runDir}: quality pack ${thePack.id}, revision ${thePack.revision}${opts['pack-reason'] ? ', with a reason per verdict (--pack-reason)' : ''}`);
     console.log(backendLine(opts, chosen, judges));
     for (const p of d.plan) console.log(`${p.run.armId}|${p.run.taskId}|${p.run.replicate}: ${p.judged} judged, ${p.auto} counted by program, ${p.absent} scored fail (artifact not produced), ${p.na} n/a`);
     for (const n of d.notJudged) console.log(`${n.armId}|${n.taskId}|${n.replicate}: not judged (${n.reason})`);
@@ -342,7 +343,7 @@ async function cmdJudgePack(opts, { runDir, benchDir, run, judges, small }) {
       budgetCredits: opts['budget-credits'] === undefined ? null : numOpt(opts, 'budget-credits', null),
       budgetUsd: opts['budget-usd'] === undefined ? null : numOpt(opts, 'budget-usd', null),
       backend, ...(backendInfo ? { backendInfo } : {}), ...(caller.cacheSalt ? { cacheSalt: caller.cacheSalt } : {}),
-      limits, explicitLimits, redactions, log,
+      limits, explicitLimits, redactions, log, askReason: Boolean(opts['pack-reason']),
     });
   } finally {
     removeHandlers();

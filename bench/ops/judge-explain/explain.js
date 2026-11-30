@@ -14,7 +14,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { criteriaBlock, evidenceFound } = require('../../judge/pack/ask.js');
-const { loadPack } = require('../../judge/pack/load.js');
+const { loadPackRevision } = require('../../judge/pack/load.js');
 const { parseJsonReply } = require('../../judge/validate.js');
 const { judgeOnce } = require('../../judge/run.js');
 const { maxPromptBytes } = require('../../judge/config.js');
@@ -27,6 +27,13 @@ const PACK_HEAD = 'You are rating one AI agent output on quality dimensions';
 const REPLY_HEAD = '\n\nReply with only a JSON object';
 const VERDICTS = new Set(['pass', 'partial', 'fail']);
 const round4 = (x) => Math.round(x * 10000) / 10000;
+
+/** The pack revision the items' stored records were made against (kept in criteria/revisions), so the anchors match the cached prompts. */
+function packOfItems(root, items) {
+  const revs = new Set(items.map((it) => JSON.parse(fs.readFileSync(path.join(root, it.run, 'judgments-quality.json'), 'utf8')).pack.revision));
+  if (revs.size !== 1) throw new Error(`the items were judged against ${revs.size} pack revisions (${[...revs].join(', ')}); want 1`);
+  return loadPackRevision('quality', [...revs][0]);
+}
 
 const readItems = (file = ITEMS_FILE) => JSON.parse(fs.readFileSync(file, 'utf8')).items;
 
@@ -139,7 +146,7 @@ function writeTable(out) {
  * (the OUT ledger) plus `reserve` must stay within `cap`, else the pass stops. Returns `{ done, stopped, spent }`.
  */
 async function run({ root, items, judges = PANEL, out, cap, reserve, caller, log = console.log }) {
-  const thePack = loadPack();
+  const thePack = packOfItems(root, items);
   const crit = new Map(thePack.criteria.map((c) => [c.id, c]));
   fs.mkdirSync(out, { recursive: true });
   const ledger = openLedger({ dir: out, budgetUnit: 'usd' });
@@ -177,7 +184,7 @@ async function run({ root, items, judges = PANEL, out, cap, reserve, caller, log
 }
 
 function plan(root, items) {
-  const thePack = loadPack();
+  const thePack = packOfItems(root, items);
   const crit = new Map(thePack.criteria.map((c) => [c.id, c]));
   const calls = planCalls(root, items);
   // Build every prompt now, so a missing cache entry or a changed anchor shows in the free step.

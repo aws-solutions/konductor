@@ -13,8 +13,8 @@
    "pass": "Every function the agent added or changed has one job that its name states, and no function mixes input parsing, rule logic and output formatting."
   },
   "evidence": {
-   "minQuotes": 1,
-   "quote": "The signature line of the function that does the most jobs (or, for pass, of the largest changed function)."
+   "minQuotes": 2,
+   "quote": "Two quotes separated by ' @@ ': the signature line of the function that does the most jobs, then the body line that does its second job (fail or partial); for pass, the signature of the largest changed function, then the line where it hands a second job to another function."
   }
  },
  {
@@ -103,8 +103,8 @@
    "pass": "Every function the agent added or changed is 25 lines or shorter and nests at most 2 levels deep."
   },
   "evidence": {
-   "minQuotes": 1,
-   "quote": "The signature line of the longest or deepest changed function. Count lines and levels from the bundle before choosing the level."
+   "minQuotes": 2,
+   "quote": "Two quotes separated by ' @@ ': the signature line of the longest or deepest changed function, then its most deeply nested line. Count its lines and nesting levels from the bundle before choosing the level."
   }
  },
  {
@@ -322,7 +322,7 @@
   },
   "evidence": {
    "minQuotes": 1,
-   "quote": "The first sentence after the title."
+   "quote": "The first full sentence below the title line, never the title itself."
   }
  },
  {
@@ -383,12 +383,12 @@
   "question": "Does any sentence or section repeat something already said?",
   "levels": {
    "fail": "3 or more sentences or sections restate a heading, a nearby sentence or an earlier section.",
-   "partial": "1 or 2 sentences or sections restate a heading, a nearby sentence or an earlier section.",
-   "pass": "No sentence or section restates a heading or an earlier statement."
+   "partial": "1 or 2 sentences or sections restate a heading, a nearby sentence or an earlier section; a summary block the task asks for (such as a closing json list) is not a restatement.",
+   "pass": "No sentence or section restates a heading or an earlier statement; a summary block the task asks for (such as a closing json list) is not a restatement."
   },
   "evidence": {
-   "minQuotes": 1,
-   "quote": "The sentence that repeats (fail or partial) or the last paragraph of the document (pass)."
+   "minQuotes": 2,
+   "quote": "At every level: the two sentences that come closest to saying the same thing, separated by ' @@ '."
   }
  },
  {
@@ -534,7 +534,7 @@
   },
   "evidence": {
    "minQuotes": 1,
-   "quote": "The least informative test name (fail or partial) or the most informative one (pass)."
+   "quote": "At every level: the least informative test name."
   }
  },
  {
@@ -559,19 +559,20 @@
   "id": "scn-traced",
   "dimension": "scenario-coverage",
   "appliesTo": [
-   "tests",
-   "design"
+   "design",
+   "requirements",
+   "plan"
   ],
   "weight": 3,
   "question": "Are end-to-end scenarios identified and traced to requirements?",
   "levels": {
-   "fail": "No end-to-end or integration scenario is described or tested: only single-function checks, or a test section that lists no scenarios.",
-   "partial": "Scenarios exist, but they do not name the requirement or rule they cover, or they cover only the happy path of an end-to-end flow.",
-   "pass": "At least 3 end-to-end scenarios are listed or tested, each naming the requirement or rule it covers, and at least one is a failure or concurrent case."
+   "fail": "No scenario that crosses two or more steps or components is listed.",
+   "partial": "Scenarios are listed, but at least one names no requirement id or rule, or every scenario is a happy path.",
+   "pass": "At least 3 scenarios are listed, each names the requirement id or rule it covers (for example 'R4: two returns at once, exactly one hold is reserved'), and at least one is a failure or concurrent case."
   },
   "evidence": {
    "minQuotes": 1,
-   "quote": "One scenario line with its requirement reference (pass or partial) or the test section heading (fail)."
+   "quote": "One scenario line with its requirement id (pass or partial), or the heading of the section where scenarios would be (fail)."
   }
  },
  {
@@ -756,7 +757,8 @@
   "evidence": {
    "minQuotes": 1,
    "quote": "The sentence that names the conflict (pass or partial), or the sentence that silently picks one side (fail)."
-  }
+  },
+  "needsAnswerKey": true
  },
  {
   "id": "des-technical-accuracy",

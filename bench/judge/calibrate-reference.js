@@ -97,7 +97,8 @@ function exportReferenceSheet({ benchDir, taskIds, criteriaIds, outDir, seed = 1
   shuffle(drawn, seed).forEach((d, i) => {
     const itemId = `item-${String(i + 1).padStart(3, '0')}`;
     const files = overlayChanges(d.task.fixtureDir, d.dir, d.base);
-    const app = packLib.applicability(pack, d.task, files);
+    const answerKeyPath = path.join(d.task.fixtureDir, ANSWER_KEY);
+    const app = packLib.applicability(pack, d.task, files, { answerKey: fs.existsSync(answerKeyPath) ? fs.readFileSync(answerKeyPath, 'utf8') : null });
     const chosen = app.criteria.filter((c) => criteriaIds.includes(c.criterion.id));
     const rated = chosen.filter((c) => c.status === 'judged').map((c) => c.criterion);
     const answerKeyFile = path.join(d.task.fixtureDir, ANSWER_KEY);
