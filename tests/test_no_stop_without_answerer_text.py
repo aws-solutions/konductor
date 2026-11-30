@@ -71,7 +71,7 @@ def test_an_ambiguous_task_asks_only_when_a_wrong_guess_costs():
     assert "When you do not ask and a wrong guess is cheap to undo, pick the most likely reading, say it in one line, and go on." in prompt
     assert (
         "If nobody can answer, do not stop to ask: do the parts that do not depend on the answer, leave the costly "
-        "or irreversible part undone, and end with the question."
+        "or irreversible part undone (a merge the request names is not that part), and end with the question."
     ) in prompt
 
 
