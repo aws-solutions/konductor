@@ -29,6 +29,7 @@ import {
   passed,
   running,
 } from '../test-support/held-events';
+import { HELLO_VIEW } from '../test-support/fixtures';
 import { PARAM_MAX_LENGTH } from './run-params';
 import { RunView } from './RunView';
 import type { RunLifecycle } from './run-start';
@@ -74,11 +75,17 @@ function Drawn({
   return (
     <RunView
       controller={controller}
+      workflow={HELLO_VIEW}
+      harness="kiro-cli"
       {...(workflowName === undefined ? {} : { workflowName })}
       {...(reasonSentence ? { reasonSentence } : {})}
     />
   );
 }
+
+// A live region of the view's own. The drawing brings React Flow's, which
+// announces the keys of the graph and is not the page's run announcer.
+const OWN_LIVE_REGION = '[aria-live]:not([id^="react-flow__aria-live"])';
 
 const RUN_ID = '20261024-0412-a7b3c';
 const STAGES = ['draft', 'review'];
@@ -398,7 +405,7 @@ describe('RunView when a run starts', () => {
 
     await press();
 
-    expect(screen.getByRole('button', { name: /draft/ }).textContent).toContain(
+    expect(screen.getByTestId('node-stage-draft').textContent).toContain(
       'Queued',
     );
   });
@@ -528,7 +535,7 @@ describe('RunView while a run goes on', () => {
 
     await answer(events, eventsAnswer([running(1, 'draft')]));
 
-    expect(document.querySelector('[aria-live]')).toBeNull();
+    expect(document.querySelector(OWN_LIVE_REGION)).toBeNull();
   });
 });
 
@@ -619,7 +626,7 @@ describe('RunView after a reload', () => {
       'Run passed.',
     );
     expect(screen.queryByText('No run yet.')).toBeNull();
-    expect(screen.getByRole('button', { name: /draft/ })).toBeTruthy();
+    expect(screen.getByTestId('node-stage-draft')).toBeTruthy();
     expect(screen.getAllByTestId('run-history-row')).toHaveLength(1);
   });
 
@@ -703,7 +710,7 @@ describe('RunView when the run ends without a last event', () => {
 
     await endWithoutEvent(events);
 
-    expect(screen.getByRole('button', { name: /draft/ }).textContent).toContain(
+    expect(screen.getByTestId('node-stage-draft').textContent).toContain(
       'Not finished',
     );
   });
@@ -1225,7 +1232,15 @@ describe('the Run view and the controller the page keeps', () => {
       params: { kind: 'ready', declared: [] },
       ports,
     });
-    return shown ? <RunView controller={controller} /> : <p>Another view</p>;
+    return shown ? (
+      <RunView
+        controller={controller}
+        workflow={HELLO_VIEW}
+        harness="kiro-cli"
+      />
+    ) : (
+      <p>Another view</p>
+    );
   }
 
   function opened() {
@@ -1387,7 +1402,7 @@ describe('RunView, the checks the workflow declares', () => {
     drawn({ declaredChecks: DECLARED });
     await settle();
 
-    expect(document.querySelectorAll('[aria-live]')).toHaveLength(0);
+    expect(document.querySelectorAll(OWN_LIVE_REGION)).toHaveLength(0);
   });
 });
 
@@ -1592,7 +1607,7 @@ describe('RunView when a run is refused because the workflow is not trusted', ()
 
     await press();
 
-    expect(document.querySelector('[aria-live]')).toBeNull();
+    expect(document.querySelector(OWN_LIVE_REGION)).toBeNull();
   });
 
   it('shows the fix alone when the command is not one this page offers', async () => {

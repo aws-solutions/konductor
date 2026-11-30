@@ -1,98 +1,78 @@
 // SPDX-License-Identifier: Apache-2.0
-import { useId, useState } from 'react';
-import { CheckState } from './CheckState';
+import { useMemo, useRef, useState } from 'react';
+import type { WorkflowView } from '../api/types';
+import { RunDrawing } from './RunDrawing';
 import { RunHistoryList } from './RunHistoryList';
 import { RunProgressStrip } from './RunProgressStrip';
 import { StageDetail } from './StageDetail';
 import { shownStage } from './core/run-floor';
-import type { FollowedRun, FollowedStage } from './core/run-follow';
+import type { FollowedRun } from './core/run-follow';
 import type { RunSummaryRow } from './core/run-history';
 import type { RunProgress } from './core/run-progress';
+import { runDrawingSpec } from './core/run-drawing';
 import { stageCheckRows, type CheckRow } from './core/run-checks';
-import { stageStateWord, type ReasonSentence } from './core/stage-detail';
+import type { ReasonSentence } from './core/stage-detail';
 import './run-floor.css';
 
-function StageButton({
-  stage,
-  current,
-  runFinished,
-  checks,
-  onPick,
-}: {
-  stage: FollowedStage;
-  current: boolean;
-  runFinished: boolean;
-  /** The checks this stage waits for, in the order of the file. */
-  checks: readonly CheckRow[];
-  onPick: () => void;
-}) {
-  return (
-    <li>
-      <button
-        type="button"
-        className="wf-floor-stage"
-        aria-current={current ? 'true' : undefined}
-        onClick={onPick}
-      >
-        <span className="wf-floor-stage-name">{stage.name}</span>
-        <span className="wf-floor-stage-state">
-          {stageStateWord(stage.status, runFinished)}
-        </span>
-        {checks.length > 0 && (
-          <span className="wf-floor-stage-checks">
-            {checks.map((check) => (
-              <CheckState key={check.id} check={check} inStage />
-            ))}
-          </span>
-        )}
-      </button>
-    </li>
-  );
-}
-
 function Stages({
+  workflow,
+  harness,
+  runId,
   run,
   ended,
   checks,
   reasonSentence,
 }: {
-  run: FollowedRun;
+  workflow: WorkflowView;
+  harness: string;
+  runId: string | undefined;
+  run: FollowedRun | undefined;
   ended: boolean;
   checks: readonly CheckRow[];
   reasonSentence: ReasonSentence;
 }) {
-  const listId = useId();
   const [picked, setPicked] = useState<string>();
-  const runFinished = run.outcome !== undefined || ended;
-  const shown = shownStage(run, picked);
-  if (shown === undefined) {
-    return <p className="wf-floor-note">This run has no stages.</p>;
+  // Runs of one workflow share stage names, so a pick of one run must not
+  // carry into the next. The pick is dropped here rather than by keying this
+  // on the run id: that would mount the drawing again, and a canvas that has
+  // to measure its cards again draws no edge between them for a frame, which
+  // a person sees as a flicker and a capture sees as a different picture.
+  const followed = useRef(runId);
+  if (followed.current !== runId) {
+    followed.current = runId;
+    if (picked !== undefined) setPicked(undefined);
   }
+  const runFinished = run?.outcome !== undefined || ended;
+  const shown = run ? shownStage(run, picked) : undefined;
+  // The drawing must not be rebuilt on every render: the canvas measures the
+  // ports of a card it is given afresh, and until it has, it draws no edge
+  // between the cards. A run ticks the clock of the page every second, so a
+  // spec built each time would leave the drawing without its edges.
+  const spec = useMemo(
+    () => runDrawingSpec(workflow, run, { runFinished }),
+    [workflow, run, runFinished],
+  );
   return (
     <div className="wf-floor-stages">
-      <section aria-labelledby={listId}>
-        <h2 className="wf-floor-title" id={listId}>
-          Stages
-        </h2>
-        <ol className="wf-floor-list" role="list">
-          {run.stages.map((stage) => (
-            <StageButton
-              key={stage.name}
-              stage={stage}
-              current={stage.name === shown.name}
-              runFinished={runFinished}
-              checks={stageCheckRows(stage.name, checks)}
-              onPick={() => setPicked(stage.name)}
-            />
-          ))}
-        </ol>
-      </section>
-      <StageDetail
-        key={shown.name}
-        stage={shown}
-        runFinished={runFinished}
-        reasonSentence={reasonSentence}
+      <RunDrawing
+        spec={spec}
+        harness={harness}
+        picked={shown?.name}
+        onPick={setPicked}
       />
+      {run === undefined ? (
+        <p className="wf-floor-note">No run yet.</p>
+      ) : shown === undefined ? (
+        <p className="wf-floor-note">This run has no stages.</p>
+      ) : (
+        <StageDetail
+          key={shown.name}
+          stage={shown}
+          runFinished={runFinished}
+          checks={stageCheckRows(shown.name, checks)}
+          reasonSentence={reasonSentence}
+        />
+      )}
     </div>
   );
 }
@@ -101,14 +81,17 @@ function Stages({
 const NO_CHECKS: readonly CheckRow[] = [];
 
 /**
- * The run as it is followed: how far it has got across the top, its stages
- * with the detail and console of the one picked, and the past runs at the
- * side. It takes what it shows and fetches nothing. Each stage is a button
- * in the Tab order; picking one keeps focus on it, and the detail of that
- * stage comes next in the Tab order. Runs of one workflow share stage
- * names, so the pick is dropped whenever `runId` changes.
+ * The run as it is followed: how far it has got across the top, the drawing
+ * of the workflow with the state of each stage on its card, the detail and
+ * console of the stage that is picked, and the past runs at the side. It
+ * takes what it shows and fetches nothing. The drawing is the Design drawing
+ * without its editing; picking a card in it opens that stage's detail, which
+ * comes next in the Tab order. Runs of one workflow share stage names, so the
+ * pick is dropped whenever `runId` changes.
  */
 export function RunFloor({
+  workflow,
+  harness,
   run,
   runId,
   progress,
@@ -117,6 +100,10 @@ export function RunFloor({
   checks = NO_CHECKS,
   reasonSentence,
 }: {
+  /** The saved workflow, which is the one a run uses. */
+  workflow: WorkflowView;
+  /** The harness that runs the stages. */
+  harness: string;
   /** The run as `applyRunEvents` keeps it, or `undefined` before there is one. */
   run: FollowedRun | undefined;
   /**
@@ -134,8 +121,8 @@ export function RunFloor({
    */
   ended?: boolean;
   /**
-   * The checks the run reports, so each stage shows the ones its `done_when`
-   * waits for. A view with none shows no mark.
+   * The checks the run reports, so the picked stage shows the ones its
+   * `done_when` waits for. A view with none shows no mark.
    */
   checks?: readonly CheckRow[];
   reasonSentence: ReasonSentence;
@@ -144,17 +131,15 @@ export function RunFloor({
     <div className="wf-floor">
       <div className="wf-floor-main">
         {progress && <RunProgressStrip progress={progress} />}
-        {run ? (
-          <Stages
-            key={runId}
-            run={run}
-            ended={ended}
-            checks={checks}
-            reasonSentence={reasonSentence}
-          />
-        ) : (
-          <p className="wf-floor-note">No run yet.</p>
-        )}
+        <Stages
+          workflow={workflow}
+          runId={runId}
+          harness={harness}
+          run={run}
+          ended={ended}
+          checks={checks}
+          reasonSentence={reasonSentence}
+        />
       </div>
       <div className="wf-floor-side">
         <RunHistoryList runs={history} />

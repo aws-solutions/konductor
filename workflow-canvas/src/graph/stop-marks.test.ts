@@ -28,6 +28,7 @@ function stage(name: string): GraphNode {
     position: place,
     width: 280,
     height: 72,
+    measured: { width: 280, height: 72 },
     data: { name, agent: 'k-developer', harness: 'kiro-cli' },
   };
 }

@@ -9,8 +9,10 @@ import {
   NODE_WIDTH,
   SEQUENCE_IN,
   SEQUENCE_OUT,
+  stageCardHeight,
   type IntentGraphNode,
   type StageGraphNode,
+  type StageRunCard,
 } from '../graph';
 import {
   FOCUS_GAP,
@@ -53,26 +55,34 @@ function SequenceOut() {
   );
 }
 
-function DataIn() {
+// A data port, where an output link starts or ends. A drawing that cannot be
+// edited still needs it: an output link is anchored to it, and an edge whose
+// port is gone cannot be drawn. `quiet` leaves it in place and takes away the
+// dot and the connection, so nothing offers to draw a link from it.
+function portClass(side: 'in' | 'out', quiet: boolean): string {
+  return `wf-data-port wf-data-port-${side}${quiet ? ' wf-data-port-quiet' : ''}`;
+}
+
+function DataIn({ quiet }: { quiet: boolean }) {
   return (
     <Handle
       type="target"
       position={Position.Left}
       id={DATA_IN}
-      isConnectable
-      className="wf-data-port wf-data-port-in"
+      isConnectable={!quiet}
+      className={portClass('in', quiet)}
     />
   );
 }
 
-function DataOut() {
+function DataOut({ quiet }: { quiet: boolean }) {
   return (
     <Handle
       type="source"
       position={Position.Right}
       id={DATA_OUT}
-      isConnectable
-      className="wf-data-port wf-data-port-out"
+      isConnectable={!quiet}
+      className={portClass('out', quiet)}
     />
   );
 }
@@ -139,6 +149,17 @@ const PARAM_BUTTON_STYLE = {
   },
 };
 
+// The counts of a drawing that cannot be edited. They read the same as the
+// chips that open the editors, without offering a control that does nothing.
+function IntentCounts({ params, checks }: { params: number; checks: number }) {
+  return (
+    <div className="wf-intent-counts">
+      <span>checks {checks}</span>
+      <span>params {params}</span>
+    </div>
+  );
+}
+
 /** The start of the workflow: the outcome it is for, with a run order out. */
 export function IntentNode({ data }: NodeProps<FlowNode<IntentGraphNode>>) {
   return (
@@ -152,6 +173,26 @@ export function IntentNode({ data }: NodeProps<FlowNode<IntentGraphNode>>) {
       <div className="wf-node-intent-outcome" title={data.outcome}>
         {data.outcome}
       </div>
+      {data.readOnly ? (
+        <IntentCounts params={data.paramCount} checks={data.checkCount} />
+      ) : (
+        <IntentControls params={data.paramCount} checks={data.checkCount} />
+      )}
+      <SequenceOut />
+    </div>
+  );
+}
+
+// The chips that open the parameter and acceptance-check editors.
+function IntentControls({
+  params,
+  checks,
+}: {
+  params: number;
+  checks: number;
+}) {
+  return (
+    <>
       <Box
         className="wf-intent-params-position"
         display="inline-block"
@@ -160,12 +201,12 @@ export function IntentNode({ data }: NodeProps<FlowNode<IntentGraphNode>>) {
         <Button
           variant="normal"
           style={PARAM_BUTTON_STYLE}
-          ariaLabel={`params ${data.paramCount}, edit declared parameters`}
+          ariaLabel={`params ${params}, edit declared parameters`}
           nativeButtonAttributes={{
             className: 'wf-intent-params-control nodrag nopan nowheel nokey',
           }}
         >
-          params {data.paramCount}
+          params {params}
         </Button>
       </Box>
       <Box
@@ -176,15 +217,63 @@ export function IntentNode({ data }: NodeProps<FlowNode<IntentGraphNode>>) {
         <Button
           variant="normal"
           style={PARAM_BUTTON_STYLE}
-          ariaLabel={`checks ${data.checkCount}, edit acceptance checks`}
+          ariaLabel={`checks ${checks}, edit acceptance checks`}
           nativeButtonAttributes={{
             className: 'wf-intent-checks-control nodrag nopan nowheel nokey',
           }}
         >
-          checks {data.checkCount}
+          checks {checks}
         </Button>
       </Box>
-      <SequenceOut />
+    </>
+  );
+}
+
+/**
+ * Where a stage of a run has got: the state word, a bar and the last of the
+ * stage's console lines. The bar is decorative: the run reports how far a
+ * stage has got only as its state, which the word beside it already says, so
+ * a bar with no value of its own would read as an empty progress bar.
+ */
+function RunBlock({
+  run,
+  stage,
+}: {
+  run: StageRunCard | undefined;
+  stage: string;
+}) {
+  return (
+    <div className="wf-run-block" data-state={run?.state ?? 'none'}>
+      <div className="wf-run-head">
+        <span className="wf-run-state">{run?.word ?? 'No run yet'}</span>
+        {/* The box below holds CARD_CONSOLE_LINES rows and no more, so the
+            note that earlier lines are gone sits here instead of taking one
+            of them from the newest line. */}
+        {run?.dropped && run.lines.length > 0 && (
+          <span className="wf-run-dropped">earlier lines not shown</span>
+        )}
+      </div>
+      <div className="wf-run-bar" aria-hidden="true">
+        <span
+          className="wf-run-bar-fill"
+          {...(run?.done === undefined
+            ? {}
+            : { style: { width: `${run.done * 100}%` } })}
+        />
+      </div>
+      <div className="wf-run-lines" data-testid={`run-lines-${stage}`}>
+        {run === undefined || run.lines.length === 0 ? (
+          <div className="wf-run-line-note">
+            {run?.emptyNote ?? 'Nothing has run yet'}
+          </div>
+        ) : (
+          run.lines.map((text, index) => (
+            <div className="wf-run-line" key={`${index}-${text}`} title={text}>
+              {text}
+            </div>
+          ))
+        )}
+      </div>
     </div>
   );
 }
@@ -198,12 +287,12 @@ export function StageNode({ data }: NodeProps<FlowNode<StageGraphNode>>) {
     >
       <NodeShape
         width={NODE_WIDTH.stage}
-        height={NODE_HEIGHT.stage}
+        height={stageCardHeight(data.runBlock === true)}
         radius={NODE_RADIUS.stage}
       />
       <SequenceIn />
-      <DataIn />
-      <DataOut />
+      <DataIn quiet={data.readOnly === true} />
+      <DataOut quiet={data.readOnly === true} />
       <div
         className="wf-agent-badge"
         data-color={agentColor(data.agent)}
@@ -235,6 +324,7 @@ export function StageNode({ data }: NodeProps<FlowNode<StageGraphNode>>) {
             {data.problem}
           </div>
         )}
+        {data.runBlock && <RunBlock run={data.run} stage={data.name} />}
       </div>
       {data.endsRun ? (
         <span className="wf-node-stop">

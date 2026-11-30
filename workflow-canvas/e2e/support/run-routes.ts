@@ -33,6 +33,14 @@ export const running = (seq: number, stage: string): RunEventBody => ({
   status: 'running',
 });
 
+/** One `console` event: line `n` of the standard output of a stage. */
+export const consoleLine = (
+  seq: number,
+  stage: string,
+  n: number,
+  text: string,
+): RunEventBody => ({ seq, type: 'console', stage, n, text });
+
 /** The `stage_state` event of a stage that stopped the run. */
 export const blocked = (
   seq: number,

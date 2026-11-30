@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { NODE_HEIGHT, NODE_WIDTH } from '../src/graph';
+import { CARD_CONSOLE_LINES } from '../src/execution/core/run-drawing.ts';
 import {
   BORDER_WIDTH,
   FOCUS_GAP,
@@ -59,6 +60,23 @@ const cssRule = (selector: string) =>
   new RegExp(`${selector.replace(/[.:]/g, '\\$&')} \\{([^}]*)\\}`).exec(
     css,
   )?.[1] ?? '';
+
+describe('the console lines of a run card', () => {
+  const box = cssRule('.wf-run-lines');
+  const px = (name: string) =>
+    Number(new RegExp(`${name}:\\s*([\\d.]+)px`).exec(box)?.[1] ?? NaN);
+
+  it('is tall enough for every line it is given, and cuts the rest', () => {
+    const rows = px('height');
+    const lineHeight = px('line-height');
+    const padding = 2 * px('padding');
+
+    expect(rows).toBeGreaterThanOrEqual(
+      CARD_CONSOLE_LINES * lineHeight + padding,
+    );
+    expect(box).toContain('overflow: hidden');
+  });
+});
 
 describe('the port dots', () => {
   const handle = cssRule('.react-flow .wf-port');

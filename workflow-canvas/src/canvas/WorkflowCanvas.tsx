@@ -27,7 +27,11 @@ import {
 import { DATA_IN, DATA_OUT, type CanvasGraph, type GraphEdge } from '../graph';
 import './canvas.css';
 import { AGENT_DRAG_TYPE } from './agent-drag';
-import { READ_ONLY_ARIA_LABELS, SELECTABLE_ARIA_LABELS } from './aria-labels';
+import {
+  DETAIL_ARIA_LABELS,
+  READ_ONLY_ARIA_LABELS,
+  SELECTABLE_ARIA_LABELS,
+} from './aria-labels';
 import { DataLoopEdge } from './DataLoopEdge';
 import { FitWhenGrown } from './FitWhenGrown';
 import { IntentNode, StageNode } from './nodes';
@@ -53,10 +57,19 @@ const EDGE_OPTIONS: DefaultEdgeOptions = {
   },
 };
 
+/** What choosing a stage leads to, which the keyboard instructions say. */
+export type SelectionOpens = 'properties' | 'detail';
+
 /** Which stage is selected and what to do when another one is chosen. */
 export interface CanvasSelection {
   /** The id of the selected node. */
   selectedId: string | undefined;
+  /**
+   * What choosing a stage opens: the keys of the stage to edit, or, on a
+   * drawing that cannot be edited, what the stage is doing. It defaults to
+   * `properties`, as the Design view's does.
+   */
+  opens?: SelectionOpens;
   /**
    * Called with the id of the stage node that was clicked, or chosen with
    * Enter or Space, also when it is the selected one already.
@@ -147,9 +160,15 @@ export function WorkflowCanvas({
   const onChecks = selection?.onChecks;
   const root = useRef<HTMLDivElement>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string>();
-  const selectedLink = graph.edges.find(
-    (edge) => edge.id === selectedEdgeId && edge.output !== undefined,
-  );
+  // A data edge can be picked, and so acted on, only on a canvas that links.
+  // A drawing without `linking` has nothing to do with one, so it must not
+  // offer the edge menu or a Delete link action that could only do nothing.
+  const links = linking !== undefined;
+  const selectedLink = links
+    ? graph.edges.find(
+        (edge) => edge.id === selectedEdgeId && edge.output !== undefined,
+      )
+    : undefined;
   const deleteReason = useCallback(
     (edge: GraphEdge | undefined) =>
       edge?.output
@@ -186,7 +205,7 @@ export function WorkflowCanvas({
   const edges = useMemo(
     () =>
       graph.edges.map((edge) =>
-        edge.output
+        edge.output && links
           ? {
               ...edge,
               className: 'wf-data-edge',
@@ -197,12 +216,13 @@ export function WorkflowCanvas({
             }
           : {
               ...edge,
+              ...(edge.output ? { className: 'wf-data-edge' } : {}),
               deletable: false,
               focusable: false,
               selectable: false,
             },
       ),
-    [deleteReason, graph.edges, selectedEdgeId],
+    [deleteReason, graph.edges, links, selectedEdgeId],
   );
   const nodes = useMemo(
     () => (onSelect ? markSelectable(graph.nodes, selectedId) : graph.nodes),
@@ -342,15 +362,27 @@ export function WorkflowCanvas({
     },
     [graph.edges, removeLink],
   );
-  const onEdgeClick = useCallback((_event: MouseEvent, edge: Edge) => {
-    setSelectedEdgeId(edge.id);
-  }, []);
-  const onEdgeContextMenu = useCallback((event: MouseEvent, edge: Edge) => {
-    event.preventDefault();
-    setSelectedEdgeId(edge.id);
-  }, []);
+  const onEdgeClick = useCallback(
+    (_event: MouseEvent, edge: Edge) => {
+      if (links) setSelectedEdgeId(edge.id);
+    },
+    [links],
+  );
+  const onEdgeContextMenu = useCallback(
+    (event: MouseEvent, edge: Edge) => {
+      if (!links) return;
+      event.preventDefault();
+      setSelectedEdgeId(edge.id);
+    },
+    [links],
+  );
 
   const selectedDeleteReason = deleteReason(selectedLink);
+  const ariaLabels = !onSelect
+    ? READ_ONLY_ARIA_LABELS
+    : selection?.opens === 'detail'
+      ? DETAIL_ARIA_LABELS
+      : SELECTABLE_ARIA_LABELS;
 
   return (
     <div
@@ -399,9 +431,7 @@ export function WorkflowCanvas({
         onEdgeClick={onEdgeClick}
         onEdgeContextMenu={onEdgeContextMenu}
         onNodesChange={onNodesChange}
-        ariaLabelConfig={
-          onSelect ? SELECTABLE_ARIA_LABELS : READ_ONLY_ARIA_LABELS
-        }
+        ariaLabelConfig={ariaLabels}
         zoomOnScroll={false}
         preventScrolling={false}
         minZoom={MIN_ZOOM}

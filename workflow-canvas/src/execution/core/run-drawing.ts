@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: Apache-2.0
+import type { StageRunCard, StageSpec, WorkflowSpec } from '../../graph';
+import type { WorkflowView } from '../../api/types';
+import type { FollowedRun, FollowedStage } from './run-follow';
+import { stageStateWord } from './stage-detail';
+
+/** How many of a stage's console lines its card in the drawing shows. */
+export const CARD_CONSOLE_LINES = 3;
+
+// How much of a stage's bar is filled. The run reports a stage's state and
+// nothing finer, so a stage at work has no share of its own and its bar is
+// left without one.
+function doneOf(stage: FollowedStage): number | undefined {
+  if (stage.status === 'pending') return 0;
+  if (stage.status === 'running') return undefined;
+  return 1;
+}
+
+// Why a stage's card shows no line. A stage can still print its first line
+// only while the run goes on and the stage has not finished; past that, and
+// for lines the server or the run-wide cap dropped, none is coming.
+function emptyNoteOf(stage: FollowedStage, runFinished: boolean): string {
+  const canStillPrint =
+    !runFinished && (stage.status === 'pending' || stage.status === 'running');
+  return !stage.dropped && canStillPrint ? 'No output yet' : 'No output held';
+}
+
+/** Where one stage of a run is, as its card in the drawing shows it. */
+export function stageRunCard(
+  stage: FollowedStage,
+  runFinished: boolean,
+): StageRunCard {
+  const done = doneOf(stage);
+  const held = stage.console.slice(-CARD_CONSOLE_LINES);
+  const dropped = stage.dropped || stage.console.length > held.length;
+  const lines = held.map(({ text }) => text);
+  return {
+    state: stage.status,
+    word: stageStateWord(stage.status, runFinished),
+    ...(done === undefined ? {} : { done }),
+    lines,
+    ...(dropped ? { dropped: true as const } : {}),
+    ...(lines.length === 0
+      ? { emptyNote: emptyNoteOf(stage, runFinished) }
+      : {}),
+  };
+}
+
+// The drawn stage keeps the keys of the file, so Run and Design draw the same
+// card and the same output links.
+function stageSpecOf(stage: WorkflowView['stages'][number]): StageSpec {
+  return {
+    name: stage.name,
+    agent: stage.agent,
+    ...(stage.outcome === undefined ? {} : { outcome: stage.outcome }),
+    ...(stage.prompt === undefined ? {} : { prompt: stage.prompt }),
+    ...(stage.prompt_file === undefined
+      ? {}
+      : { prompt_file: stage.prompt_file }),
+    ...(stage.outputs === undefined ? {} : { outputs: stage.outputs }),
+  };
+}
+
+/**
+ * The workflow as the Run view draws it: the saved file, with the state, the
+ * bar and the last console lines of each stage taken from `run` when there is
+ * a run to draw. Without a run the stages carry nothing of one, and their
+ * cards keep the room a run needs all the same, so the drawing never changes
+ * size under a person who is watching.
+ *
+ * A run follows the stages of the file it was started from. A stage the run
+ * does not name is drawn with no run state, which is what a file saved since
+ * the run started leaves behind. The spec is read-only: nothing in the Run
+ * drawing can be edited.
+ */
+export function runDrawingSpec(
+  view: WorkflowView,
+  run: FollowedRun | undefined,
+  { runFinished = false }: { readonly runFinished?: boolean } = {},
+): WorkflowSpec {
+  const cards = new Map(
+    (run?.stages ?? []).map((stage) => [
+      stage.name,
+      stageRunCard(stage, runFinished),
+    ]),
+  );
+  return {
+    name: view.name,
+    intent: { outcome: view.intent.outcome },
+    paramCount: Object.keys(view.params ?? {}).length,
+    checkCount: (view.intent.accept ?? []).length,
+    readOnly: true,
+    runMode: true,
+    stages: view.stages.map((stage) => {
+      const card = cards.get(stage.name);
+      return {
+        ...stageSpecOf(stage),
+        ...(card === undefined ? {} : { run: card }),
+      };
+    }),
+  };
+}

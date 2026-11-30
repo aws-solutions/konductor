@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Locator } from '@playwright/test';
 import { STUB_LAUNCH_CODE } from '../../playwright.shared';
+import { MIN_ZOOM } from '../../src/canvas/view';
 import { expect, test } from '../support/fixtures';
+import {
+  answerRunWith,
+  passed,
+  runPassed,
+  runRow,
+} from '../support/run-routes';
 import { sharedSession } from '../support/session';
 import {
   NODE_IDS,
@@ -204,6 +211,24 @@ function workflowOf(count: number) {
   };
 }
 
+/**
+ * Asserts the fit chose its own zoom rather than being stopped by the floor.
+ * A graph too tall for the floor is drawn clamped at it, which is what the
+ * floor being derived from the tallest allowed graph prevents.
+ */
+async function expectFitNotClamped(canvas: WorkflowCanvasPage) {
+  const scale = await canvas.page.evaluate(() => {
+    const viewport = document.querySelector<HTMLElement>(
+      '.react-flow__viewport',
+    );
+    return Number(
+      /scale\(([\d.]+)\)/.exec(viewport?.style.transform ?? '')?.[1] ?? '0',
+    );
+  });
+
+  expect(scale).toBeGreaterThan(MIN_ZOOM);
+}
+
 /** Asserts that every node of the graph lies inside the canvas. */
 async function expectEveryNodeInCanvas(canvas: WorkflowCanvasPage) {
   const area = await canvas.graph.boundingBox();
@@ -234,6 +259,38 @@ test('fits every node of a workflow of 40 stages in the canvas', async ({
 
   await expect(canvas.graph.locator('.react-flow__node')).toHaveCount(41);
   await expectEveryNodeInCanvas(canvas);
+});
+
+test('fits every node of a 40-stage run in the canvas, run cards and all', async ({
+  page,
+}) => {
+  await page.route('**/api/session', (route) =>
+    route.fulfill({ json: sharedSession() }),
+  );
+  await page.route('**/api/workflow', (route) =>
+    route.fulfill({ json: workflowOf(40) }),
+  );
+  // Every stage passes, so each of the 40 cards carries a run block, which
+  // is the tallest the drawing ever gets.
+  const events = [
+    ...Array.from({ length: 40 }, (_, index) =>
+      passed(index + 1, `s${index + 1}`),
+    ),
+    runPassed(41),
+  ];
+  await answerRunWith(page, events, [runRow('passed')]);
+  const canvas = new WorkflowCanvasPage(page);
+  await canvas.open(STUB_LAUNCH_CODE);
+  await canvas.selectTab('Run');
+  // This workflow declares no goal of its own, so Run needs one typed.
+  await canvas.goal.fill('Run every stage');
+  await canvas.runButton.click();
+  await expect(canvas.runStatus).toContainText('Run passed.');
+  await expect(canvas.stageCardLines('s40')).toBeVisible();
+
+  await expect(canvas.graph.locator('.react-flow__node')).toHaveCount(41);
+  await expectEveryNodeInCanvas(canvas);
+  await expectFitNotClamped(canvas);
 });
 
 test('turns off every stage insertion path at 40 stages', async ({ page }) => {

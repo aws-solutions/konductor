@@ -1,5 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 
+/** Where one stage of a run is, as its card draws it. */
+export interface StageRunCard {
+  readonly state: 'pending' | 'running' | 'passed' | 'blocked';
+  /** The word for that state, as the run view says it. */
+  readonly word: string;
+  /**
+   * How much of the bar is filled, from 0 to 1. It is left out while the
+   * stage is at work: the run reports no share of a stage that is done.
+   */
+  readonly done?: number;
+  /** The last console lines of the stage, oldest first. */
+  readonly lines: readonly string[];
+  /** True when earlier lines of the stage are not held. */
+  readonly dropped?: boolean;
+  /** Why there is no line, for a stage whose `lines` are empty. */
+  readonly emptyNote?: string;
+}
+
 /** One stage to draw. */
 export interface StageSpec {
   /**
@@ -16,6 +34,8 @@ export interface StageSpec {
   outputs?: Readonly<Record<string, string>>;
   /** Check findings placed on this stage card. */
   problems?: readonly string[];
+  /** Where the stage is in the run being drawn, in Run mode. */
+  run?: StageRunCard;
 }
 
 /** The part of a workflow that can be drawn. The API view satisfies it. */
@@ -25,6 +45,16 @@ export interface WorkflowSpec {
   /** The number of declared workflow parameters. */
   paramCount?: number;
   checkCount?: number;
+  /** Nothing in the drawing can be edited, as in Run mode. */
+  readOnly?: boolean;
+  /**
+   * The drawing follows a run, so every stage card keeps the room its run
+   * state needs whether there is a run yet or not. A card that changed size
+   * would make the drawing jump, and the canvas drops the edges of a node it
+   * has to measure again, which leaves the run-order edges missing for a
+   * frame or two.
+   */
+  runMode?: boolean;
   stages: readonly StageSpec[];
 }
 
@@ -38,12 +68,24 @@ interface Placed {
   position: { x: number; y: number };
   width: number;
   height: number;
+  /**
+   * The size the card draws at, stated rather than left for the canvas to
+   * find. See `stackDown` for why a canvas that is not told it cannot draw
+   * the edges between the cards.
+   */
+  measured: { width: number; height: number };
 }
 
 /** The start of the workflow: what it is meant to achieve. */
 export type IntentGraphNode = Placed & {
   type: 'intent';
-  data: { outcome: string; paramCount: number; checkCount: number };
+  data: {
+    outcome: string;
+    paramCount: number;
+    checkCount: number;
+    /** The counts are shown as text, with no control to edit them. */
+    readOnly?: true;
+  };
 };
 
 /** One unit of work, done by one agent on one harness. */
@@ -64,13 +106,22 @@ export type StageGraphNode = Placed & {
     endsRun?: true;
     /** What that stop mark shows; left out while the run may still reach it. */
     stopState?: StopMarkState;
+    /** The card keeps the room a run needs, as it does in Run mode. */
+    runBlock?: true;
+    /** Where the stage is in the run being drawn; left out in Design. */
+    run?: StageRunCard;
+    /**
+     * Nothing on the card can be edited, so it draws no link handle. The
+     * drawing it belongs to says so with `WorkflowSpec.readOnly`.
+     */
+    readOnly?: true;
   };
 };
 
 export type GraphNode = IntentGraphNode | StageGraphNode;
 
 /** A node that has its content and size but is not placed yet. */
-export type Unplaced<N extends GraphNode> = Omit<N, 'position'>;
+export type Unplaced<N extends GraphNode> = Omit<N, 'position' | 'measured'>;
 
 /** Any kind of node, not placed yet. */
 export type UnplacedNode = Unplaced<IntentGraphNode> | Unplaced<StageGraphNode>;

@@ -110,6 +110,29 @@ export class WorkflowCanvasPage {
     return this.graph.getByTestId(id);
   }
 
+  /** The card of the stage named `name`, whatever the workflow drawn. */
+  stageCard(name: string): Locator {
+    return this.graph.getByTestId(`node-stage-${name}`);
+  }
+
+  /** The console lines that a stage's card shows while a run is drawn. */
+  stageCardLines(name: string): Locator {
+    return this.graph.getByTestId(`run-lines-${name}`);
+  }
+
+  /** The detail of the stage that the run floor shows beside the drawing. */
+  stageDetail(name: string): Locator {
+    return this.page.getByRole('region', { name, exact: true });
+  }
+
+  /** The console of one stage, in its detail. */
+  stageConsole(name: string): Locator {
+    return this.page.getByRole('region', {
+      name: `Console lines of ${name}`,
+      exact: true,
+    });
+  }
+
   /** The dot on the bottom edge of a node, where its run order leaves. */
   outPort(id: NodeId): Locator {
     return this.node(id).locator('.wf-port-out');
