@@ -306,3 +306,155 @@ describe('withAcceptanceChecks validation and refusals', () => {
     );
   });
 });
+
+describe('withAcceptanceChecks quotes what a flow collection would split', () => {
+  it('quotes a run argument holding a comma', () => {
+    const text = `${HEAD}  accept:\n    - id: old\n      run: [npm, test]\nstages:\n  - name: plan\n    agent: k-architect\n`;
+
+    const written = value(
+      withAcceptanceChecks(text, [
+        runCheck('old', ['python3', '-c', 'print(1, 2)'], 0),
+      ]),
+    );
+
+    expect(written).toBe(
+      `${HEAD}  accept:\n    - id: old\n      run: [python3, "-c", "print(1, 2)"]\nstages:\n  - name: plan\n    agent: k-architect\n`,
+    );
+    expect(parse(written).intent.accept[0].run).toEqual([
+      'python3',
+      '-c',
+      'print(1, 2)',
+    ]);
+  });
+
+  it('quotes a run argument in an added row', () => {
+    const written = value(
+      withAcceptanceChecks(BLOCK, [
+        fileCheck('old', 'OLD.md', 0),
+        runCheck('two', ['sh', '-c', 'a, b']),
+      ]),
+    );
+
+    expect(parse(written).intent.accept[1].run).toEqual(['sh', '-c', 'a, b']);
+  });
+
+  it('quotes a file path in a flow row', () => {
+    const text = `${HEAD}  accept:\n    - {id: old, file: OLD.md}\nstages:\n  - name: plan\n    agent: k-architect\n`;
+
+    const written = value(
+      withAcceptanceChecks(text, [fileCheck('old', 'a, b.md', 0)]),
+    );
+
+    expect(written).toContain('{id: old, file: "a, b.md"}');
+    expect(parse(written).intent.accept[0].file).toBe('a, b.md');
+  });
+
+  it('leaves a comma plain in a block file value, where it cannot split', () => {
+    const written = value(
+      withAcceptanceChecks(BLOCK, [fileCheck('old', 'a, b.md', 0)]),
+    );
+
+    expect(written).toContain('      file: a, b.md\n');
+  });
+});
+
+describe('withAcceptanceChecks on a block sequence of flow rows', () => {
+  const FLOW_ROWS = `${HEAD}  accept:\n    - {id: readme, file: README.md}\nstages:\n  - name: plan\n    agent: k-architect\n`;
+
+  it('adds a row after the closing brace of the one before it', () => {
+    const written = value(
+      withAcceptanceChecks(FLOW_ROWS, [
+        fileCheck('readme', 'README.md', 0),
+        fileCheck('tests', 'T.md'),
+      ]),
+    );
+
+    expect(written).toBe(
+      `${HEAD}  accept:\n    - {id: readme, file: README.md}\n    - id: tests\n      file: T.md\nstages:\n  - name: plan\n    agent: k-architect\n`,
+    );
+    expect(parse(written).intent.accept).toEqual([
+      { id: 'readme', file: 'README.md' },
+      { id: 'tests', file: 'T.md' },
+    ]);
+  });
+
+  it('removes every row without leaving the brace behind', () => {
+    const written = value(withAcceptanceChecks(FLOW_ROWS, []));
+
+    expect(written).toBe(
+      `${HEAD}  accept:\n    []\nstages:\n  - name: plan\n    agent: k-architect\n`,
+    );
+    expect(parse(written).intent.accept).toEqual([]);
+  });
+
+  it('switches the kind of a flow row without leaving the bracket behind', () => {
+    const text = `${HEAD}  accept:\n    - {id: old, run: [npm, test]}\nstages:\n  - name: plan\n    agent: k-architect\n`;
+
+    const written = value(
+      withAcceptanceChecks(text, [fileCheck('old', 'OLD.md', 0)]),
+    );
+
+    expect(written).toContain('{id: old, file: OLD.md}');
+    expect(parse(written).intent.accept).toEqual([
+      { id: 'old', file: 'OLD.md' },
+    ]);
+  });
+});
+
+describe('withAcceptanceChecks where the field shares the line of the dash', () => {
+  const DASH_FIELD = `${HEAD}  accept:\n    - file: README.md\n      id: readme\nstages:\n  - name: plan\n    agent: k-architect\n`;
+
+  it('keeps the dash when the kind switches', () => {
+    const written = value(
+      withAcceptanceChecks(DASH_FIELD, [
+        runCheck('readme', ['npm', 'test'], 0),
+      ]),
+    );
+
+    expect(written).toBe(
+      `${HEAD}  accept:\n    - run: [npm, test]\n      id: readme\nstages:\n  - name: plan\n    agent: k-architect\n`,
+    );
+    expect(parse(written).intent.accept).toEqual([
+      { id: 'readme', run: ['npm', 'test'] },
+    ]);
+  });
+
+  it('switches a run on the dash line back to a file', () => {
+    const text = `${HEAD}  accept:\n    - run: [npm, test]\n      id: readme\nstages:\n  - name: plan\n    agent: k-architect\n`;
+
+    const written = value(
+      withAcceptanceChecks(text, [fileCheck('readme', 'README.md', 0)]),
+    );
+
+    expect(written).toBe(DASH_FIELD);
+  });
+});
+
+describe('withAcceptanceChecks after a block outcome', () => {
+  it('inserts accept on its own line after a block scalar outcome', () => {
+    const text = `format: konductor/1\nname: hello\nversion: 0.1.0\nintent:\n  outcome: |\n    Ship it.\nstages:\n  - name: plan\n    agent: k-architect\n`;
+
+    const written = value(
+      withAcceptanceChecks(text, [fileCheck('readme', 'README.md')]),
+    );
+
+    expect(written).toBe(
+      `format: konductor/1\nname: hello\nversion: 0.1.0\nintent:\n  outcome: |\n    Ship it.\n  accept:\n    - id: readme\n      file: README.md\nstages:\n  - name: plan\n    agent: k-architect\n`,
+    );
+    expect(parse(written).intent).toEqual({
+      outcome: 'Ship it.\n',
+      accept: [{ id: 'readme', file: 'README.md' }],
+    });
+  });
+});
+
+describe('withAcceptanceChecks reads its own writing back', () => {
+  it('refuses a clear that would put [] at the column of the key', () => {
+    const text = `${HEAD}  accept:\n  - id: old\n    file: OLD.md\nstages:\n  - name: plan\n    agent: k-architect\n`;
+
+    expect(withAcceptanceChecks(text, [])).toEqual({
+      ok: false,
+      reason: expect.stringContaining('YAML tab'),
+    });
+  });
+});

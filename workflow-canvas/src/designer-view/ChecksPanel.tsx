@@ -8,13 +8,28 @@ import Textarea from '@cloudscape-design/components/textarea';
 import { useLayoutEffect, useRef } from 'react';
 import type { DraftCheck } from '../designer/core/draft';
 import { pathValueError } from '../designer/core/link-validation';
-import { CHECK_RUN_ERROR, checkIdError } from '../designer/core/checks-spots';
+import {
+  CHECK_RUN_BLANK_ERROR,
+  CHECK_RUN_ERROR,
+  checkIdError,
+} from '../designer/core/checks-spots';
 
 /** Field errors for one acceptance-check row. */
 export interface CheckRowErrors {
   readonly id?: string;
   readonly file?: string;
   readonly run?: string;
+}
+
+// A blank line in the box is an empty argument, which the check would really
+// run with: pressing Enter after the last argument would otherwise save
+// `run: [npm, test, ""]`. An argument that is meant to be empty goes in
+// through the YAML tab.
+function runError(run: readonly string[]): { readonly run?: string } {
+  if (run.length === 0) return { run: CHECK_RUN_ERROR };
+  return run.some((argument) => argument.trim() === '')
+    ? { run: CHECK_RUN_BLANK_ERROR }
+    : {};
 }
 
 /** Field errors for every check row, keyed by stable row key. */
@@ -35,9 +50,7 @@ export function checkRowErrors(
         ...(check.kind === 'file' && pathValueError(check.file)
           ? { file: pathValueError(check.file) }
           : {}),
-        ...(check.kind === 'run' && check.run.length === 0
-          ? { run: CHECK_RUN_ERROR }
-          : {}),
+        ...(check.kind === 'run' ? runError(check.run) : {}),
       },
     ]),
   );
