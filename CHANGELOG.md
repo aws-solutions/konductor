@@ -58,6 +58,9 @@ reference.
   maker-checker loop in `verification`, and list what is left open; an SOP's own round limit still wins. Steps in
   `design-impact-review`, `trade-off-evaluator`, `docx-conversion`, `external-research` and
   `agents-md-authoring` now say what to do when a step fails.
+- `design-quality-check` and `policy-validation` ship a `scripts/score.py` that turns finding counts into
+  the score, so a score is no longer added up by hand. `iam-policy-design`, `policy-validation` and
+  `infra-validation` gain a table of wrong and right examples.
 
 ## [2.0.0] - 2026-11-25
 

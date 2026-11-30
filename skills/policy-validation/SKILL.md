@@ -1,7 +1,7 @@
 ---
 name: policy-validation
 description: Validates IAM policies and security controls against AWS best practices. Use before deployment to detect overly permissive permissions, missing conditions and compliance gaps. Produces prioritized findings with fixes. Not for a whole CDK or CloudFormation stack (use infra-validation).
-version: 1.1.2
+version: 1.1.3
 tags: [skill, iam, security, policy, validation, checker, aws]
 ---
 
@@ -71,6 +71,18 @@ The per-check "Flag as" lines follow this mapping. When a check and this list di
 
 Older reports on a HIGH/MEDIUM/LOW scale map to this one: HIGH becomes IMPORTANT unless the finding is on the CRITICAL list above, and MEDIUM and LOW become SUGGESTION. If the reader expects that older scale, say so once in the summary (IMPORTANT = High).
 
+## Common Mistakes
+
+| Wrong | Right |
+| --- | --- |
+| "`AdminRole` has no permission boundary", when the design only lists the role in a table | Skip it. A role with no policy document has nothing to check (see Rules) |
+| Rating a check CRITICAL because its category heading says "review first" | Take the severity from Severity Mapping. The heading sets review order only |
+| Calling a cross-account trust "conditioned" because it has `aws:SecureTransport` | Transport and time conditions do not limit who can assume the role. Rate it CRITICAL |
+| Fixing `s3:*` by deleting the statement | Scope the actions and resources down to what the access pattern needs, and keep the access |
+| Repeating the design's own "Compliance Gaps Identified" table | Reference it, check that it is accurate, and add only the gaps it misses |
+| A fix in prose: "add an ExternalId" | Recommended State as complete JSON with the condition. Mark an `ExternalId` you made up as an assumption |
+| Overall score as the plain average of the four scores | The weighted sum from `scripts/score.py`, written out in the report |
+
 ## Validation Framework
 
 Validate security designs across ten categories. The checks, the detection logic and the per-check "Flag as" lines for each category are in `references/validation-categories.md`. Read it before Step 2, and read the section of each category before you review it. A category sets review order, not severity (see Rules).
@@ -123,7 +135,21 @@ For each issue found:
 
 ### STEP 4: Calculate Security Metrics Using Structured Scoring Rubric
 
-Calculate scores using the following rubric:
+Calculate scores using the following rubric. Count the findings of each kind, then run the score script. It applies the rubric below and the weights after it, so a score is never added up by hand:
+
+```bash
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"
+PROJECT="" CHECKOUT=""
+[ -n "$ROOT" ] && [ -f "$ROOT/.konductor/manifest" ] && PROJECT="$ROOT/.konductor/skills/policy-validation"
+[ -n "$ROOT" ] && grep -qs '"name": *"konductor"' "$ROOT/.claude-plugin/marketplace.json" && CHECKOUT="$ROOT/skills/policy-validation"
+for d in "${CLAUDE_SKILL_DIR}" "${SKILLS_HOME:-$HOME/.konductor/skills}/policy-validation" "$PROJECT" "$CHECKOUT"; do
+  [ -n "$d" ] && [ -f "$d/scripts/score.py" ] && { python3 "$d/scripts/score.py" --counts '{"iam": {"<kind>": <N>}, "audit": {"<kind>": <N>}}'; break; }
+done
+```
+
+Replace each `<kind>` with a kind name and each `<N>` with its count. Run the script with `--kinds` to list every kind with the bullet below it stands for and its points. A flat kind (a bullet with no "per" or "each") deducts once however many roles or resources it hits, so do not multiply its count yourself. For the SUGGESTION compliance bullet, count a gap under `suggestion_gap`, or under `minor_documentation_gap` when it is only minor missing documentation, never both.
+
+The script prints each category score with the deductions behind it, the overall score, the formula to write out, and the status. The overall score is the weighted sum below, rounded half up to a whole number. If the loop prints nothing (the script or `python3` is missing), score by hand from the lists below and say in the report that the scores were computed by hand. If the script prints an `error:` line, read it and correct the counts; the loop hides the script's exit status, so the `error:` line is the signal.
 
 #### **IAM Policy Security Score (0-100)**
 
@@ -188,7 +214,7 @@ Overall Score = (IAM Policy Score × 0.30) +
                 (Compliance Score × 0.20)
 ```
 
-Write the sum out in the report with each category score, for example `0.30×40 + 0.25×60 + 0.25×25 + 0.20×75 = 48`, and list the deductions behind each category score. Keep all four weights when the user names no compliance framework: score Compliance Readiness from the gaps this review found instead of dropping it and re-weighting the rest.
+Write the sum out in the report with each category score, for example `0.30x40 + 0.25x60 + 0.25x25 + 0.20x75 = 48`, and list the deductions behind each category score. Keep all four weights when the user names no compliance framework: score Compliance Readiness from the gaps this review found instead of dropping it and re-weighting the rest.
 
 **Interpretation**:
 

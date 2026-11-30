@@ -1,7 +1,7 @@
 ---
 name: infra-validation
 description: Validates AWS CDK and CloudFormation code against AWS best practices and Well-Architected principles. Use before deploying infrastructure changes. Flags security vulnerabilities, cost issues and compliance gaps. Not for a review of IAM policies alone (use policy-validation).
-version: 1.1.1
+version: 1.1.2
 tags: [skill, infrastructure, cdk, cloudformation, validation, security, aws]
 ---
 
@@ -117,6 +117,16 @@ Use the same CRITICAL, IMPORTANT and SUGGESTION scale as the Quality Gate:
 - **SUGGESTION** is for cost, performance and code-quality improvements.
 
 If you would hedge a rating with "arguably", use the lower tier.
+
+Common rating and reporting mistakes:
+
+| Wrong | Right |
+| --- | --- |
+| Three findings for one public bucket: block public access, TLS and the policy | One CRITICAL finding with all three changes in its fix |
+| `"Resource": "*"` on `sts:GetCallerIdentity` rated CRITICAL | Not a finding: wildcard resources are acceptable for service-level actions |
+| A function with no alarm rated CRITICAL because the stack is production | IMPORTANT. Operational gaps stay IMPORTANT even in production |
+| A cross-account trust rated IMPORTANT because it has an `aws:SecureTransport` condition | CRITICAL. Transport and time conditions do not limit who can assume the role |
+| A fix described in a sentence | A Before and an After snippet in the language of the code under review |
 
 ### CRITICAL (Must Fix)
 

@@ -1,7 +1,7 @@
 ---
 name: design-quality-check
 description: 'Scores a design doc for writing quality, structure and KISS/YAGNI. Use when asked if a doc is ready for review. Triggers: "check doc quality", "slop detection", "is this doc ready". Not for writing or restructuring (use design-doc-guidelines).'
-version: 1.0.3
+version: 1.0.4
 tags: [skill, design, quality, slop-detection, completeness, clarity, checker]
 ---
 
@@ -53,12 +53,19 @@ Do NOT use when:
 
    Flag unjustified complexity as `yagni_violation`.
 
-5. **Score** - Compute overall score 1-5:
-   - 5: No issues
-   - 4: Only SUGGESTION issues (≤3)
-   - 3: SUGGESTION issues (>3) or IMPORTANT issues (1-2)
-   - 2: IMPORTANT issues (3+), no missing required sections
-   - 1: IMPORTANT issues (3+) AND one or more missing sections (structural gaps)
+5. **Score** - Count the IMPORTANT issues (`missing_section` issues included), the SUGGESTION issues and the missing sections, then run the score script. It applies the Rubric table below, so the bands live in one place:
+
+   ```bash
+   ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"
+   PROJECT="" CHECKOUT=""
+   [ -n "$ROOT" ] && [ -f "$ROOT/.konductor/manifest" ] && PROJECT="$ROOT/.konductor/skills/design-quality-check"
+   [ -n "$ROOT" ] && grep -qs '"name": *"konductor"' "$ROOT/.claude-plugin/marketplace.json" && CHECKOUT="$ROOT/skills/design-quality-check"
+   for d in "${CLAUDE_SKILL_DIR}" "${SKILLS_HOME:-$HOME/.konductor/skills}/design-quality-check" "$PROJECT" "$CHECKOUT"; do
+     [ -n "$d" ] && [ -f "$d/scripts/score.py" ] && { python3 "$d/scripts/score.py" --important <N> --suggestion <N> --missing-sections <N>; break; }
+   done
+   ```
+
+   Replace each `<N>` with its count. It prints, for example, `{"score": 3, "gate": "Advance with revision notes", "advance": true, ...}`. If the loop prints nothing (the script or `python3` is missing), read the Rubric table, score by hand, and say in the output that the score was computed by hand. If the script prints an `error:` line, read it and correct the counts; the loop hides the script's exit status, so the `error:` line is the signal.
 
 6. **Output** - Return:
 

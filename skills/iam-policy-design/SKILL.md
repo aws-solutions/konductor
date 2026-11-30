@@ -1,7 +1,7 @@
 ---
 name: iam-policy-design
 description: 'Generates least-privilege IAM policies and security controls for AWS. Use when writing an IAM role, S3 bucket, or KMS key policy, a permission boundary, or an SCP, or when asked for least-privilege access for a service.'
-version: 1.0.1
+version: 1.0.2
 tags: [skill, iam, security, policy, aws, least-privilege]
 ---
 
@@ -249,6 +249,20 @@ Templates for a customer-managed-key S3 bucket policy, a KMS key resource policy
 ## Encryption, Logging, Threats and Compliance Detail
 
 The detail behind STEP 4 and the compliance step is in `references/security-controls.md`: KMS key configuration, encryption at rest and in transit, VPC endpoints, CloudTrail and service logging, CloudWatch alarms, GuardDuty and Security Hub, log retention, the threat-to-control mapping workflow with examples, and the compliance gap workflow. Read it when you design STEP 4, and again when a threat model is an input.
+
+## Common Mistakes
+
+Each row is a policy line that looks fine and the line that replaces it. The account ID is a documentation example. The trust, `iam:PassRole`, confused-deputy and KMS-administrator rows apply AWS guidance (the AWS MCP server's IAM skill that STEP 3 loads, and the KMS key policy documentation); the confused-deputy keys apply to services that pass them, so check the service's documentation. The first and fifth rows restate the least-privilege and TLS rules above.
+
+| Wrong | Right | Why |
+| --- | --- | --- |
+| `"Action": "s3:*", "Resource": "*"` | `"Action": ["s3:GetObject", "s3:PutObject"], "Resource": "arn:aws:s3:::example-bucket/uploads/*"` | Names the actions the role needs and the objects it touches |
+| Trust policy `"Principal": {"AWS": "arn:aws:iam::111122223333:root"}` with no `Condition` | Name the caller: `"Principal": {"AWS": "arn:aws:iam::111122223333:role/<caller>"}`. Add `"Condition": {"StringEquals": {"sts:ExternalId": "<value>"}}` only when a third party assumes the role, and `aws:PrincipalOrgID` only when any member of your organization may | `:root` trusts every principal in that account that may call `sts:AssumeRole`. A condition on `:root` does not narrow that to one caller: `sts:ExternalId` guards against a confused third party, and `aws:PrincipalOrgID` admits the whole organization |
+| `"Action": "iam:PassRole", "Resource": "*"` | `"Resource": "arn:aws:iam::111122223333:role/app-task-role"` and `"Condition": {"StringEquals": {"iam:PassedToService": "ecs-tasks.amazonaws.com"}}` | Limits which role can be passed, and to which service |
+| Service role trust `"Principal": {"Service": "events.amazonaws.com"}` with no `Condition` | Add `"Condition": {"ArnLike": {"aws:SourceArn": "arn:aws:events:us-east-1:111122223333:rule/example-rule"}, "StringEquals": {"aws:SourceAccount": "111122223333"}}` | Stops another account's resource from using the service to act as the role (confused deputy) |
+| A bucket policy that only allows, and leaves TLS to the client | Add a `Deny` with `"Condition": {"Bool": {"aws:SecureTransport": "false"}}` | A deny enforces TLS. An allow cannot |
+| `kms:*` for the application role in the key policy | `kms:Decrypt` and `kms:GenerateDataKey` only | The application needs to use the key, not manage it |
+| Key administrators with `kms:*`, or with management actions and `kms:Decrypt` | Management actions such as `kms:Create*`, `kms:Describe*`, `kms:Enable*` and `kms:Put*`, with no `kms:Decrypt`. Alert on `kms:PutKeyPolicy` and `kms:CreateGrant` | An administrator who can also decrypt breaks the separation of duties, and one who can change the key policy can grant themselves access, so watch those calls |
 
 ## Output Format
 
