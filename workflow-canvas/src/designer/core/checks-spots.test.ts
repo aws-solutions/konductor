@@ -5,7 +5,10 @@ import {
   CHECK_COMMENTS_REASON,
   CHECK_DUPLICATE_ERROR,
   CHECK_ORDER_ERROR,
+  CHECK_RUN_BLANK_ERROR,
+  CHECK_RUN_ERROR,
   checkCollectionBlocker,
+  checkRunError,
   withAcceptanceChecks,
   type CheckToWrite,
 } from './checks-spots';
@@ -457,4 +460,46 @@ describe('withAcceptanceChecks reads its own writing back', () => {
       reason: expect.stringContaining('YAML tab'),
     });
   });
+});
+
+describe('withAcceptanceChecks refuses a blank run argument', () => {
+  it.each([
+    ['a trailing blank line', ['npm', 'test', '']],
+    ['a leading blank line', ['', 'npm', 'test']],
+    ['a blank line between arguments', ['npm', '', 'test']],
+    ['a line of spaces', ['npm', '  ']],
+  ])('refuses %s without changing a byte', (_, run) => {
+    expect(withAcceptanceChecks(BLOCK, [runCheck('old', run, 0)])).toEqual({
+      ok: false,
+      reason: CHECK_RUN_BLANK_ERROR,
+    });
+  });
+
+  it('still names the empty list as a missing argument, not a blank one', () => {
+    expect(withAcceptanceChecks(BLOCK, [runCheck('old', [], 0)])).toEqual({
+      ok: false,
+      reason: CHECK_RUN_ERROR,
+    });
+  });
+
+  it('writes a run of real arguments', () => {
+    const written = value(
+      withAcceptanceChecks(BLOCK, [runCheck('old', ['npm', 'test'], 0)]),
+    );
+
+    expect(parse(written).intent.accept).toEqual([
+      { id: 'old', run: ['npm', 'test'] },
+    ]);
+  });
+
+  it.each([
+    ['no arguments', [], CHECK_RUN_ERROR],
+    ['a blank argument', ['npm', ''], CHECK_RUN_BLANK_ERROR],
+    ['real arguments', ['npm', 'test'], undefined],
+  ])(
+    'checkRunError names %s for the form and the writer alike',
+    (_, run, reason) => {
+      expect(checkRunError(run)).toBe(reason);
+    },
+  );
 });
