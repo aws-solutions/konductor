@@ -3,7 +3,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { evaluate, scorecard, rate, agreementOf, THRESHOLDS } = require('../../report/diligence.js');
+const { evaluate, scorecard, rate, agreementOf, THRESHOLDS, scoredByFamilyOf } = require('../../report/diligence.js');
 
 // A study in which every criterion passes. Each test breaks one fact.
 function good(over = {}) {
@@ -56,6 +56,28 @@ test('judge coverage: all pass, over 90% warn, under 90% fail, unjudged are list
   assert.equal(status(good({ judging: j(['a/t#1']) }), 'coverage'), 'WARN');
   assert.equal(status(good({ judging: j(['a/t#1', 'a/t#2', 'a/t#3']) }), 'coverage'), 'FAIL');
   assert.match(by(evaluate(good({ judging: j(['a/t1#2']) })), 'coverage').value, /a\/t1#2/);
+});
+
+// The prompt-fix v4 pass: three families on the panel, but qwen scored 5 and deepseek 60 of 137 runs, so the rubric
+// rested on gpt alone while the families row said PASS. A family under the share no longer counts, and the pass is invalid.
+test('judge panel: a family that scored under the set share of runs does not count, and the judge pass is marked invalid', () => {
+  const p = (scoredByFamily) => ({ judging: { ...good().judging, families: ['gpt', 'deepseek', 'qwen'], scoredByFamily } });
+  const v4 = p({ gpt: { scored: 136, expected: 137 }, deepseek: { scored: 60, expected: 137 }, qwen: { scored: 5, expected: 137 } });
+  const c = by(evaluate(good(v4)), 'families');
+  assert.equal(c.status, 'FAIL');
+  assert.match(c.value, /^judge pass invalid: 1 of 3 families scored >= 90% of runs; deepseek 60 of 137 \(44%\), qwen 5 of 137 \(4%\)/);
+  assert.equal(scorecard(good(v4)).rating, 'anecdotal');
+  const edge = p({ gpt: { scored: 9, expected: 10 }, deepseek: { scored: 9, expected: 10 }, qwen: { scored: 9, expected: 10 } });
+  assert.equal(status(good(edge), 'families'), 'PASS', '90% is enough');
+  assert.equal(status(good(p({ gpt: { scored: 9, expected: 10 }, deepseek: { scored: 9, expected: 10 }, qwen: { scored: 8, expected: 10 } })), 'families'), 'FAIL');
+  assert.equal(THRESHOLDS.familyScoredMin, 0.9);
+});
+
+test('scoredByFamilyOf counts, per panel family, the expected runs with a scored rubric record; errors and unscored runs do not count', () => {
+  const rec = (judge, rep, over = {}) => ({ judge, armId: 'a', taskId: 't', replicate: rep, judgeError: null, score: 80, ...over });
+  const expected = [1, 2, 3].map((rep) => ({ arm: 'a', task: 't', rep }));
+  const recs = [rec('gpt-5.6-luna', 1), rec('gpt-5.6-luna', 2), rec('gpt-5.6-luna', 3), rec('deepseek-3.2', 1), rec('deepseek-3.2', 2, { judgeError: 'read view: not every line was read', score: null }), rec('qwen3-coder-next', 1, { score: null })];
+  assert.deepEqual(scoredByFamilyOf(recs, expected, ['gpt-5.6-luna', 'deepseek-3.2', 'qwen3-coder-next']), { gpt: { scored: 3, expected: 3 }, deepseek: { scored: 1, expected: 3 }, qwen: { scored: 0, expected: 3 } });
 });
 
 test('judge panel: three families pass, two warn, a Claude judge fails', () => {

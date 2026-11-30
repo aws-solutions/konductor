@@ -20,9 +20,9 @@ module.exports = Object.freeze({
   async call(caller, req, input) {
     const r = await caller({ ...req, readCopy: { files: copyOf(input), sha: input.copy.sha } });
     if (r.error) return r;
-    const { record } = auditReads(r.readTrace, copyOf(input));
+    const { record } = auditReads(r.readTrace, copyOf(input), r.text);
     return record ? { ...r, viewRecord: { view: 'read', copySha: input.copy.sha, ...record } } : r;
   },
-  audit: (r, input) => auditReads(r.readTrace, copyOf(input)).error ?? null,
+  audit: (r, input) => auditReads(r.readTrace, copyOf(input), r.text).error ?? null,
   cacheParts: (input) => ['view:read', `copy:${input.copy.sha}`],
 });

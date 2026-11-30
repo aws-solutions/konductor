@@ -65,11 +65,23 @@ const splitLines = (text) => {
   return l;
 };
 
+// deepseek-3.2's own tool-call markup. In the v4 pass it often wrote it as reply text after a first batch of reads, so the
+// calls never ran and the turn ended (reports/judge-read-failure-2026-11-30.md).
+const TOOL_MARKUP = /<｜DSML｜|<\|DSML\|/;
+
+/** Why a reply that missed lines is not scored: no tool call at all, tool-call markup written as text, or the gaps. */
+function missedError(trace, files, missing, text) {
+  if (!trace.tools.length) return `read view: the judge made no tool call; it answered without reading the copy (${files.length} files); the judgment is not scored`;
+  const gaps = `not every line was read: ${missing.join(', ')}; the judgment is not scored`;
+  return TOOL_MARKUP.test(String(text ?? '')) ? `read view: the judge wrote tool-call markup (DSML) as reply text instead of calling a tool; ${gaps}` : `read view: ${gaps}`;
+}
+
 /**
- * Audits `trace` against the copy `files` ([{ rel, text }]). Returns { error } when the reply must not be scored, else
- * { record }: the read order (each file once, first read first), the step count and the tool call count.
+ * Audits `trace` against the copy `files` ([{ rel, text }]); `text` is the judge's reply, used only to name why lines were
+ * missed. Returns { error } when the reply must not be scored, else { record }: the read order (each file once, first read
+ * first), the step count and the tool call count.
  */
-function auditReads(trace, files) {
+function auditReads(trace, files, text = '') {
   if (!trace || !Array.isArray(trace.tools) || !Array.isArray(trace.dirs)) return { error: 'read view: the backend returned no record of the judge\'s reads' };
   const byRel = new Map(files.map((f) => [f.rel, { rel: f.rel, lines: splitLines(f.text) }]));
   const seen = new Map();
@@ -86,7 +98,7 @@ function auditReads(trace, files) {
     // An empty file has no line to cover; one completed read of it counts.
   }
   const missing = unreadRanges([...byRel.values()], seen);
-  if (missing.length) return { error: `read view: not every line was read: ${missing.join(', ')}; the judgment is not scored` };
+  if (missing.length) return { error: missedError(trace, files, missing, text) };
   return { record: { order, steps: trace.steps ?? null, toolCalls: trace.tools.length } };
 }
 

@@ -51,7 +51,9 @@ generated from the code.
 
 bench refuses a verdict, and states why, when any of these holds: fewer than 12 of every 16 tasks were scored (the
 floor scales with the task count and rounds up), a judgment is stale, a baseline was frozen on another version of
-the thing under test, a control failed, or fewer than three judge families sat.
+the thing under test, a control failed, or fewer than three judge families sat. A family that sat but scored under
+90% of the runs (for example, it failed the read view's audit) does not count: the scorecard's families row is FAIL,
+"judge pass invalid", and names each short family with its count.
 
 ## The plant: fixed rules, no judge
 

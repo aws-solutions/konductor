@@ -23,6 +23,8 @@ const THRESHOLDS = {
   headroomShare: 0.25, ceiling: 95,
   failureShareFail: 0.2,
   coverageFail: 0.9,
+  // A panel family counts toward familiesMin only when it scored at least this share of the runs that need a rubric.
+  familyScoredMin: 0.9,
   aaCostRel: 0.15, aaQualityPts: 5, sameDayHours: 24,
 };
 
@@ -66,6 +68,17 @@ function agreementOf(records) {
 }
 
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+
+/**
+ * Per panel family: how many of the `expected` rows (runs that need a rubric) it scored, i.e. has a rubric record with no
+ * judgeError and a finite score. `judges` names the panel, so a family that scored nothing still shows as 0.
+ */
+function scoredByFamilyOf(rubricRecs, expected, judges) {
+  const ok = new Set(rubricRecs.filter((r) => !r.judgeError && finite(r.score)).map((r) => `${familyOf(r.judge)}|${r.armId}|${r.taskId}|${r.replicate}`));
+  const out = {};
+  for (const fam of [...new Set(judges.map(familyOf))]) out[fam] = { scored: expected.filter((r) => ok.has(`${fam}|${r.arm}|${r.task}|${r.rep}`)).length, expected: expected.length };
+  return out;
+}
 
 /** Per judge: criteria, quotes lowered under the lenient rule in use, and under strict. Only a lenient report shows it; a strict report is the earlier page. */
 function quotesOf(recs, strictRecs, rule) {
@@ -183,7 +196,7 @@ function collectFacts({ run, tasks, rows, ctx, report, skipped = 0, baseline, we
     controls: { positive: taskIds.filter((id) => tasks.get(id)?.control === 'positive').length, negative: taskIds.filter((id) => tasks.get(id)?.control === 'negative').length },
     judging: {
       present: Boolean(j), backends: j ? (j.backends ?? [j.backend ?? 'kiro']) : [], judges, families: j?.panel?.families ?? families(judges), claude: judges.filter((x) => familyOf(x) === 'claude'),
-      expected: expected.length, unjudged, rubricTasks: taskIds.filter(needsRubric).length,
+      expected: expected.length, unjudged, rubricTasks: taskIds.filter(needsRubric).length, scoredByFamily: scoredByFamilyOf(rubricRecs, expected, judges),
       parseFailures: [...rubricRecs, ...pairRecs].reduce((n, r) => n + (r.parseFailures || 0), 0),
       pairwise: { run: (j?.modes || []).includes('pairwise'), records: pairRecs.length, bothOrders: pairRecs.filter((r) => Array.isArray(r.orderings) && r.orderings.length === 2 && r.orderings.every(Boolean)).length },
       agreement: agreementOf(rubricRecs), quotes, truncated: [...rubricRecs, ...pairRecs].filter((r) => (r.truncatedFiles || []).length).length, stale,
@@ -221,6 +234,27 @@ function provenanceOf(run, cfgs) {
 
 // ---- rules ----
 
+/**
+ * The families row. A panel of familiesMin families whose members did not all score enough runs is FAIL, "judge pass
+ * invalid": the run rubric would otherwise rest on fewer families than the rule asks while the row said PASS. Facts
+ * without `scoredByFamily` (older callers) are judged on the panel alone.
+ */
+function familiesCriterion(jg, t) {
+  const label = 'Judge families and Claude exclusion';
+  const threshold = `>= ${t.familiesMin} families, each scoring >= ${pct(t.familyScoredMin)} of runs; no Claude judge`;
+  const claude = jg.claude.length ? `; Claude judge: ${jg.claude.join(', ')}` : '';
+  const panel = `${jg.families.length} family(ies): ${jg.families.join(', ') || 'none'}${claude}`;
+  if (jg.claude.length) return C('families', label, true, 'FAIL', panel, threshold);
+  if (jg.families.length < t.familiesMin) return C('families', label, true, 'WARN', panel, threshold);
+  const by = Object.entries(jg.scoredByFamily ?? {});
+  const short = by.filter(([, v]) => v.expected > 0 && v.scored / v.expected < t.familyScoredMin);
+  if (!short.length) return C('families', label, true, 'PASS', panel, threshold);
+  const enough = jg.families.length - short.length;
+  if (enough >= t.familiesMin) return C('families', label, true, 'PASS', `${panel}; short: ${short.map(([f, v]) => `${f} ${v.scored} of ${v.expected}`).join(', ')}`, threshold);
+  const list = short.map(([f, v]) => `${f} ${v.scored} of ${v.expected} (${pct(v.scored / v.expected)})`).join(', ');
+  return C('families', label, true, 'FAIL', `judge pass invalid: ${enough} of ${jg.families.length} families scored >= ${pct(t.familyScoredMin)} of runs; ${list}`, threshold);
+}
+
 function evaluate(f, t = THRESHOLDS) {
   const out = [];
   const add = (c) => out.push(c);
@@ -246,8 +280,7 @@ function evaluate(f, t = THRESHOLDS) {
   } else {
     const share = jg.expected ? (jg.expected - jg.unjudged.length) / jg.expected : 1;
     add(C('coverage', 'Judge coverage', true, jg.unjudged.length === 0 ? 'PASS' : share >= t.coverageFail ? 'WARN' : 'FAIL', `${jg.expected - jg.unjudged.length} of ${jg.expected} runs judged by all ${jg.judges.length} judge(s)${jg.unjudged.length ? `; unjudged: ${jg.unjudged.slice(0, 8).join(', ')}${jg.unjudged.length > 8 ? ` and ${jg.unjudged.length - 8} more` : ''}` : ''}`, 'every run judged by every judge'));
-    const famOk = jg.families.length >= t.familiesMin;
-    add(C('families', 'Judge families and Claude exclusion', true, jg.claude.length ? 'FAIL' : famOk ? 'PASS' : 'WARN', `${jg.families.length} family(ies): ${jg.families.join(', ') || 'none'}${jg.claude.length ? `; Claude judge: ${jg.claude.join(', ')}` : ''}`, `>= ${t.familiesMin} families, no Claude judge`));
+    add(familiesCriterion(jg, t));
     const a = jg.agreement;
     if (!a) add(C('agreement', 'Judge agreement', true, jg.judges.length < 2 ? 'N/A' : 'WARN', `${jg.judges.length < 2 ? 'one judge' : 'no overlapping criteria'}${quotesText(jg.quotes)}`, `within-one >= ${t.withinOneMin} and exact >= ${t.exactMin}`));
     else add(C('agreement', 'Judge agreement', true, a.withinOne >= t.withinOneMin && a.exact >= t.exactMin ? 'PASS' : a.withinOne < t.withinOneFail ? 'FAIL' : 'WARN', `exact ${pct(a.exact)}, within one level ${pct(a.withinOne)} over ${a.pairs} criterion pair(s)${quotesText(jg.quotes)}`, `within-one >= ${t.withinOneMin} and exact >= ${t.exactMin}; FAIL under ${t.withinOneFail} within-one`));
@@ -342,4 +375,4 @@ function scorecard(facts, t = THRESHOLDS) {
   return { rating, criteria, counts: { PASS: count('PASS'), WARN: count('WARN'), FAIL: count('FAIL'), 'N/A': count('N/A') }, blockers: blockers.map((c) => ({ id: c.id, label: c.label, status: c.status, value: c.value })), thresholds: t };
 }
 
-module.exports = { collectFacts, aaPairsOf, evaluate, rate, scorecard, THRESHOLDS, agreementOf };
+module.exports = { collectFacts, aaPairsOf, evaluate, rate, scorecard, THRESHOLDS, agreementOf, scoredByFamilyOf };

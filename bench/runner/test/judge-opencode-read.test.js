@@ -200,6 +200,17 @@ test('a judge that skips lines, reads outside the copy or globs above it is not 
   }
 });
 
+test('fake judges that reproduce the v4 failures: qwen answers with no tool call, deepseek writes DSML markup as text', async () => {
+  for (const [mode, re] of [['noread', /the judge made no tool call; it answered without reading the copy \(2 files\)/], ['readdsml', /tool-call markup \(DSML\) as reply text.*b\.txt \(never read\)/]]) {
+    const s = pass(mode, { files: { 'a.txt': 'fixed\n', 'b.txt': 'two\n' } });
+    try {
+      const j = await s.go();
+      assert.match(j.rubric[0].judgeError, re, mode);
+      assert.equal(j.rubric[0].score, null);
+    } finally { s.cleanup(); }
+  }
+});
+
 test('a page past the 50 KB read cap counts only the lines that fit, so a file read in 2000-line pages of long lines is not scored', async () => {
   const s = pass('readall', { files: { 'wide.txt': `${Array.from({ length: 1000 }, () => 'y'.repeat(100)).join('\n')}\n` } });
   try {

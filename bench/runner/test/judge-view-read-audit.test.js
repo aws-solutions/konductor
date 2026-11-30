@@ -42,3 +42,13 @@ test('a read returns at most limit lines and stops before 50 KB; offset counts f
   const wide = Array.from({ length: 3 }, () => 'w'.repeat(MAX_READ_BYTES / 2));
   assert.deepEqual(linesOfRead(wide, {}), [1]);
 });
+
+// The two failures of the prompt-fix v4 pass (reports/judge-read-failure-2026-11-30.md): qwen3-coder-next answered with
+// no tool call at all, and deepseek-3.2 read some files and then wrote its tool-call markup as reply text.
+test('a judge that calls no tool, or writes tool-call markup as text, gets an error that names that cause', () => {
+  assert.match(auditReads(trace([]), FILES).error, /^read view: the judge made no tool call; it answered without reading the copy \(2 files\); the judgment is not scored$/);
+  const dsml = auditReads(trace([read('a.txt')]), FILES, '<｜DSML｜function_calls<｜DSML｜function_calls{"criteria":[]}');
+  assert.match(dsml.error, /^read view: the judge wrote tool-call markup \(DSML\) as reply text instead of calling a tool; not every line was read: empty\.txt \(never read\)/);
+  assert.match(auditReads(trace([read('a.txt')]), FILES, '{"criteria":[]}').error, /^read view: not every line was read: empty\.txt/);
+  assert.equal(auditReads(trace([read('a.txt'), read('empty.txt')]), FILES, '<｜DSML｜function_calls{}').error, undefined, 'markup after a full read does not void it');
+});

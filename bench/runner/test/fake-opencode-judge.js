@@ -5,7 +5,8 @@
 // stdin, the reply is a JSON event stream) and `db` (one session row per run, kept in the run's own XDG data dir).
 // Every `run` is recorded in <dir>/call-N.json (`dir: null` records nothing: a call under real OS isolation cannot write outside its scratch root). Behavior per call comes from fake-opencode-judge.config.json next to the script:
 // `mode` for all calls, or `modes[i]` for call i + 1. Modes: good, prose, crash, throttle, auth, sleep, tool, empty, wrongmodel, leak, nodb, twosteps,
-// and the read modes below (readall, readhalf, readout, readbash, readglobout), which end with the good reply.
+// and the read modes below (readall, readhalf, readout, readbash, readglobout, readdsml), which end with the good reply.
+// noread is the good reply with no tool call (what qwen3-coder-next did in the v4 read view).
 // `compaction: {messages, parts}` is what the compaction query of `db` returns; `dbFails` makes every `db` call fail.
 
 const fs = require('node:fs');
@@ -87,7 +88,9 @@ if (mode === 'leak') { console.error(fs.readFileSync(credFile, 'utf8')); finish(
 if (mode === 'wrongmodel') { finish(goodReply(), 'some.other-model'); process.exit(0); }
 // Read modes: tool_use events as opencode 1.19.5 emits them (part.state.input: filePath, offset, limit), one step each.
 // readall reads every file of the working folder in 2000-line pages; readhalf reads one line of each; readout reads a
-// path outside the folder; readbash uses bash; readglobout globs above the folder. cfg.absPaths gives absolute paths.
+// path outside the folder; readbash uses bash; readglobout globs above the folder; readdsml reads the first file only and
+// then writes deepseek's tool-call markup as reply text before the JSON (deepseek-3.2 in the v4 read view).
+// cfg.absPaths gives absolute paths.
 const tool = (name, input, status = 'completed') => {
   out({ type: 'step_start', part: { type: 'step-start' } });
   out({ type: 'tool_use', part: { type: 'tool', tool: name, state: { status, input } } });
@@ -97,7 +100,7 @@ const files = () => listTree(process.cwd()).filter((e) => e.type === 'file').map
 const where = (rel) => (cfg.absPaths ? path.join(args[args.indexOf('--dir') + 1], rel) : rel);
 if (/^read/.test(mode)) {
   tool('glob', { pattern: '**/*' });
-  for (const rel of files()) {
+  for (const rel of mode === 'readdsml' ? files().slice(0, 1) : files()) {
     const lines = fs.readFileSync(rel, 'utf8').split('\\n').length;
     if (mode === 'readhalf') { tool('read', { filePath: where(rel), offset: 1, limit: 1 }); continue; }
     for (let off = 1; off <= Math.max(1, lines); off += 2000) tool('read', { filePath: where(rel), offset: off, limit: 2000 });
@@ -107,7 +110,7 @@ if (/^read/.test(mode)) {
   if (mode === 'readbash') tool('bash', { command: 'cat ~/.aws/credentials' });
 }
 
-finish(goodReply(), modelId);
+finish(mode === 'readdsml' ? '\\n<｜DSML｜function_calls<｜DSML｜function_calls' + goodReply() : goodReply(), modelId);
 `;
 
 function makeFakeOpencodeJudge(binDir, config) {
