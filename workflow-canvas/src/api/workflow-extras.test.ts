@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import { ApiError } from './api';
-import { BAD_REPLY } from './parse';
+import { BAD_REPLY, parseIntent } from './parse';
 import type { StageFieldRule } from '../designer-view/field-rules';
 import { parseWorkflowExtras, type StageField } from './workflow-extras';
 
@@ -312,4 +312,45 @@ describe('parseWorkflowExtras, the declared checks', () => {
 
     expect(() => parseWorkflowExtras(given)).toThrow(ApiError);
   });
+});
+
+describe('one check-contract rule for both readers', () => {
+  const accept = (check: unknown) => [check];
+  const extrasOf = (check: unknown) => {
+    const view = body().view;
+    return parseWorkflowExtras(
+      body({
+        view: { ...view, intent: { ...view.intent, accept: accept(check) } },
+      }),
+    );
+  };
+
+  it.each([
+    ['a check with no id', { file: 'README.md' }],
+    ['a check with neither file nor run', { id: 'readme' }],
+    ['a check with both', { id: 'readme', file: 'R.md', run: ['make'] }],
+    ['an empty run', { id: 'tests', run: [] }],
+    ['a run that is not a list', { id: 'tests', run: 'make test' }],
+    ['a file that is not a string', { id: 'readme', file: 7 }],
+  ])('both readers refuse %s', (_, check) => {
+    expect(() =>
+      parseIntent({ outcome: 'Ship it.', accept: accept(check) }),
+    ).toThrow(ApiError);
+    expect(() => extrasOf(check)).toThrow(ApiError);
+  });
+
+  it.each([
+    ['file', { id: 'readme', file: 'README.md' }],
+    ['run', { id: 'tests', run: ['make', 'test'] }],
+  ])(
+    'both readers take a %s check, and the kind matches the key',
+    (kind, check) => {
+      expect(
+        parseIntent({ outcome: 'Ship it.', accept: accept(check) }).accept,
+      ).toEqual(accept(check));
+      expect(extrasOf(check).checks?.declared).toEqual([
+        { id: (check as { id: string }).id, kind },
+      ]);
+    },
+  );
 });
