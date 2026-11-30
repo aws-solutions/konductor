@@ -53,9 +53,10 @@ W=bench/ops/workspace
 STUDY_T=$W/run-study-t.sh
 PLAN=0
 
+# lib.sh gives stop (say "STOP: ..." then exit 1); the say below replaces its say, so stop logs through it.
+. "$HERE/../lib.sh"
 say() { echo "[$(date -u +%Y-%m-%dT%H:%M)] $*"; [ "$PLAN" = 1 ] || echo "[$(date -u +%Y-%m-%dT%H:%M)] $*" >> "$RESTART_LOG"; }
 refuse() { say "REFUSED: $*; nothing was stopped, moved or started"; exit 1; }
-stop() { say "STOP: $*"; exit 1; }
 
 # pids_of PATTERN: the processes whose command line has PATTERN, one per line (this script left out).
 pids_of() { pgrep -f -- "$1" | grep -vx "$$" || true; }
