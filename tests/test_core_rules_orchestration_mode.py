@@ -55,7 +55,7 @@ def test_section_body_is_small():
 def test_auto_mode_names_the_plan_line():
     body = _section_body()
     assert "In `auto` you choose per task between working alone and bringing in specialists" in body
-    assert "your first reply says which in the Plan line (Communication Style)" in body
+    assert "the first reply to each request says which in the Plan line (Communication Style)" in body
 
 
 def test_rule_11_trusts_only_session_start_hook_output():
@@ -117,8 +117,8 @@ def test_newest_block_sets_the_mode():
 
 
 FIRST_REPLY_BULLET = (
-    "- Your first message starts with these lines, in this order, before any tool call, with the one "
-    "exception below for the `Skills:` line: "
+    "- Your first message starts with these lines, in this order, before any tool call, with the "
+    "exceptions below for the `Skills:` line and for `coordinator` mode: "
     "the mode line the core rules give (`Orchestration: auto (default)` when no hook set one), then "
     "`Plan: solo, because <signals>` or `Plan: team (<agents>), because <signals>`, then "
     "`Skills: <name>, <name>` or `Skills: none fit`."

@@ -70,7 +70,9 @@ reference.
   `code-review` skills say the same.
 - konductor's first message opens with the mode line, a `Plan:` line and a `Skills:` line naming
   the skills it loads with the runtime's skill tool (at most 3), or `Skills: none fit`. The
-  `Skills:` line is skipped only for a question or a one-line edit.
+  `Skills:` line is skipped only for a question or a one-line edit. The plan is chosen from the
+  request before any tool call; a change after reading is a `Plan changed:` line, a skill loaded
+  later is a `Skills added:` line, and each later request gets its own `Plan:` line.
 
 ## [2.0.0] - 2026-11-25
 

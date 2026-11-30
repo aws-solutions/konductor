@@ -46,15 +46,36 @@ def test_the_skills_rule_is_stated_once():
     assert prompt.count("`Skills: none fit`") == 1
 
 
-def test_the_header_rule_names_its_one_exception():
+def test_the_header_rule_names_its_exceptions():
     style = _style()
-    assert "before any tool call, with the one exception below for the `Skills:` line: the mode line" in style
+    assert (
+        "before any tool call, with the exceptions below for the `Skills:` line and for `coordinator` mode: "
+        "the mode line"
+    ) in style
     assert "with no exception" not in style
+
+
+def test_coordinator_mode_reads_the_rules_file_first_and_plans_a_team():
+    assert (
+        "In `coordinator` mode the hook's Step 1 comes first: read the rules file it names, then write the mode "
+        "line, the heading line it asks for, and `Plan: team (<agents>)`."
+    ) in _style()
+
+
+def test_each_request_gets_its_own_plan_line():
+    assert "A later request in the same session starts with its own `Plan:` line." in _style()
+
+
+def test_a_skill_loaded_after_the_header_is_named():
+    assert (
+        "The cap covers the header line; when a Direct Work rule later loads another skill, write "
+        "`Skills added: <name>`."
+    ) in _style()
 
 
 def test_direct_work_points_at_the_header_lines():
     text = (ROOT / "context" / "k-direct-work.md").read_text(encoding="utf-8")
     assert (
-        "Decide how to work before your first tool call. Write the Plan line (Communication Style) from the request "
-        "alone. Reading files may change your choice; if it does, write a `Plan changed:` line."
+        "Decide how to work for each request before its first tool call. Write the Plan line (Communication Style) "
+        "from the request alone. Reading files may change your choice; if it does, write a `Plan changed:` line."
     ) in text
