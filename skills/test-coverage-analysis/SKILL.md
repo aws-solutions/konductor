@@ -11,6 +11,8 @@ tags: [skill, testing, coverage, gap-analysis, quality-assurance]
 
 Compares implementation code against existing test suites to identify missing test scenarios. Maps tests to acceptance criteria and generates specific recommendations for additional tests needed.
 
+To read a reference file named below, call `get_skill` with the name `test-coverage-analysis/references/<file>.md`, or open the file next to this SKILL.md.
+
 ## Scope and fallback
 
 **Applies to:** assessing test coverage or release readiness across a codebase's test suite.
