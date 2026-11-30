@@ -89,18 +89,21 @@ reference.
 - konductor asks what the files cannot settle, one decision per question and one question per
   line, and asks once more if a decision stays open. It guesses and goes on only when a wrong guess
   is cheap to undo. Before its first write it lists the decisions the files leave open, each as a
-  question, a named assumption, or out of scope.
+  question, a named assumption, or out of scope; this list is the one exception to the no-preamble
+  rule, and it is skipped when the files leave nothing open.
 - konductor's reviewer brief asks for a table of every rule or requirement in the request and its
   documents, each marked met, unmet or not testable with the file and line.
 - When code has rules or requirements in the request or its documents, konductor (or each writer
   under a team plan) writes one failing test per rule first, unless the request rules out new
   tests or new files.
-- After a document fix and before the re-review, each sentence the fix changed is checked against
-  a source line or the user's own words, or marked as an assumption; one with neither is corrected
-  first (all three orchestrators).
+- After a document fix and before the re-review, whoever made the fix checks each sentence it
+  changed against a source line or the user's own words (also when quoted in its fix brief), or
+  marks it as an assumption, and corrects one with neither; the orchestrator confirms each and gives
+  the re-review any that has neither (all three orchestrators).
 - The skill-lookup MCP server's `get_skill` returns a declared agent SOP's body when no skill has
   the requested name, so an agent can read an SOP's steps with the tool it has. konductor and the
-  mux and cmux orchestrators send E2E or browser test code to `k-quality-assurance` for review.
+  mux and cmux orchestrators send E2E or browser test code to `k-quality-assurance` for review; a
+  diff with both app code and tests is split between the two reviewers, and the gate line names both.
 
 ## [2.0.0] - 2026-11-25
 
