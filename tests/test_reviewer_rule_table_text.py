@@ -7,9 +7,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def test_the_reviewer_checks_the_request_rule_by_rule():
+def _brief_paragraph():
     text = (ROOT / "context" / "k-direct-work.md").read_text(encoding="utf-8")
-    assert (
-        "Tell it to build a table of every rule or requirement in the request and its documents, mark each one met, "
-        "unmet or not testable with the file and line, and to treat a rule it cannot find as a finding."
-    ) in text
+    return next(p for p in text.split("\n\n") if p.startswith("The brief:"))
+
+
+def test_the_reviewer_checks_the_request_rule_by_rule():
+    brief = _brief_paragraph()
+    for phrase in (
+        "build a table of every rule or requirement in the request and its documents",
+        "mark each one met, unmet or not testable with the file and line",
+        "treat a rule it cannot find as a finding",
+    ):
+        assert phrase in brief, phrase
