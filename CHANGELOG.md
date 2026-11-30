@@ -36,6 +36,13 @@ reference.
   check runs in one `python3` call per write. An interpreter failure during the check is reported as
   an environment problem.
 
+### Added
+
+- `get_skill` can read a reference file of a skill with the name `<skill>/references/<file>.md`, in the
+  same response shape and under the same size limit. A name that leaves the skill's `references/` folder,
+  by `..` or a symlink, is refused. Before this a model that loaded a skill had no tool to read the
+  reference files the skill names.
+
 ## [2.0.0] - 2026-11-25
 
 ### Upgrade notes
