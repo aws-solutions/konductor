@@ -32,6 +32,8 @@ All arms are the **frozen v5q arm** (variant hash `e0f63c70b90d`, frozen by the 
 | `refs-split-readable` | readable control | the `refs-split-fs` tree, with the reference excerpt inside the workspace (task `refs-split-edge-tls-readable`). Shows whether the pointer is followed at all. |
 | `refs-split-base` | baseline | the frozen arm unchanged. The two skills are over 30,000 characters, so a loaded body is cut and the fact is not in it. Shows what an agent writes without the standard. |
 
+The read cue is the one each core carries, as written. In benchmark runs a model did not open a saved tool result on its own (19 of 19 loads of `humanize-writing`), so the study tests whether a model reads a reference at all: neither the prompts nor the forced-load prefix mention references or files, and a test pins that.
+
 Every run starts with the forced-load prefix of the task's skill ("load the skill with `get_skill` first and follow it") so the skill reliably loads and the study measures the read, not the choice of skill. The entry agent is `k-architect`.
 
 ## Cells and cost

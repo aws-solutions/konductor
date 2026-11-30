@@ -163,6 +163,7 @@ test('prefixFor writes one forced-load prefix per task skill, named by the skill
   for (const [skill, f] of Object.entries(files)) {
     assert.ok(read(f).includes(`"${skill}"`) || read(f).includes(skill), skill);
     assert.match(read(f), /get_skill/);
+    assert.doesNotMatch(read(f), /reference|references\/|file/i, 'the prefix must not tell the model to read a reference');
   }
 });
 
