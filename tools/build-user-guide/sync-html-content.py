@@ -126,8 +126,8 @@ EDITS = [
     ('concepts context file paragraph', 'There are two today. <span style="font-family:\'JetBrains Mono\',monospace;font-size:13px;color:var(--tx)">context/k-core-rules.md</span> holds the NEVER DO rules, the writing-habits rule, and the engineering practices, and all 11 agents load it. <span style="font-family:\'JetBrains Mono\',monospace;font-size:13px;color:var(--tx)">context/k-orchestrator-routing-rules.md</span> is loaded by all three orchestrators. The routing rules file contains', 'There are four today. <span style="font-family:\'JetBrains Mono\',monospace;font-size:13px;color:var(--tx)">context/k-core-rules.md</span> holds the NEVER DO rules, the writing-habits rule, and the engineering practices, and all 11 agents load it. <span style="font-family:\'JetBrains Mono\',monospace;font-size:13px;color:var(--tx)">context/k-direct-work.md</span> is loaded by konductor; <span style="font-family:\'JetBrains Mono\',monospace;font-size:13px;color:var(--tx)">context/k-orchestrator-routing-rules.md</span> is loaded by the mux and cmux orchestrators; <span style="font-family:\'JetBrains Mono\',monospace;font-size:13px;color:var(--tx)">context/k-orchestrator-shared.md</span> holds the handoff, split, denial and brief rules, and all three orchestrators load it. The routing rules file contains'),
     # ---- solo-or-team shape: konductor does the work itself or with a team (R4-144.c) ----
     ("quick-start step 3: konductor does the work itself in auto",
-     "You are now talking to the orchestrator. In the default auto mode it does the work itself, in this one session, and spawns a fresh k-* reviewer when a phase closes (a lookup, a listing or a one-file change of at most 50 lines that builds, tests and lints clean needs none, reported with the diff stat); it spawns a specialist to do work only for a tool, skill or SOP it lacks or for parallel work on disjoint files. In coordinator mode it hands every change to a specialist.</p>",
-     "You are now talking to the orchestrator. In the default auto mode it does the work itself, in this one session, and spawns a fresh k-* reviewer when a phase closes (a lookup, a listing or a one-file change of at most 50 lines that builds, tests and lints clean needs none, reported with the diff stat); it spawns a specialist to do work only for a tool, skill or SOP it lacks or for work it splits into a team (one writer per independent part, or the owner of each phase for a request of three or more phases). In coordinator mode it hands every change to a specialist.</p>"),
+     "You are now talking to the orchestrator. In the default auto mode it does the work itself, in this one session, and spawns a fresh k-* reviewer when a phase closes (a lookup, a listing or a one-file change of at most 50 lines that builds, tests and lints clean needs none, reported with the diff stat); it spawns a specialist to do work only for a tool, skill or SOP it lacks or for work it splits into a team (one writer per independent part, or the owner of each phase for a request of three or more phases). In coordinator mode it hands every change to a specialist.</p>",
+     "You are now talking to the orchestrator. In the default auto mode it does the work itself, in this one session, and spawns a fresh k-* reviewer when a phase closes (a lookup, a listing or a one-file change of at most 50 lines that builds, tests and lints clean needs none, reported with the diff stat); it spawns a specialist to do work only for a tool, skill or SOP it lacks or for work it splits into a team (one writer per independent part, or the owner of each phase for a request of three or more phases; small work stays solo, even across phases). In coordinator mode it hands every change to a specialist.</p>"),
     ("concepts context paragraph: coordinator rules, not a routing table",
      "The routing rules file contains the capability-to-agent routing table and three",
      "The routing rules file contains the coordinator rules and three"),
@@ -162,7 +162,8 @@ EDITS = [
     ("use-cases chain: konductor runs the steps itself",
      "So when you run this chain through " + _code("konductor") + ", it reads, synthesises, writes the files"
      + " and runs the " + _code("git diff") + ", build and test commands itself, as its direct-work rules allow;"
-     + " it spawns a specialist only for a tool, skill or SOP it lacks or for independent work on disjoint files ("
+     + " it spawns a specialist only for a tool, skill or SOP it lacks or for work it splits into a team (one writer"
+     + " per independent part, or the owner of each phase for a request of three or more phases; "
      + _code("k-researcher") + " for parallel research), and a fresh reviewer when a phase closes."
      + " Through the mux or cmux orchestrator the same steps execute in whichever specialist it delegates to: "
      + _code("k-developer") + " for implementation and shell work, " + _code("k-researcher")
@@ -170,7 +171,7 @@ EDITS = [
      "So when you run this chain through " + _code("konductor") + ", it reads, synthesises, writes the files"
      + " and runs the " + _code("git diff") + ", build and test commands itself, as its direct-work rules allow;"
      + " it spawns a specialist only for a tool, skill or SOP it lacks or for work it splits into a team (one writer"
-     + " per independent part, or the owner of each phase for a request of three or more phases; "
+     + " per independent part, or the owner of each phase for a request of three or more phases; " + "small work stays solo, even across phases; "
      + _code("k-researcher") + " for parallel research), and a fresh reviewer when a phase closes."
      + " Through the mux or cmux orchestrator the same steps execute in whichever specialist it delegates to: "
      + _code("k-developer") + " for implementation and shell work, " + _code("k-researcher")
