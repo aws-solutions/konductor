@@ -71,6 +71,14 @@ make_gate() {
   else node "$STD_HELPER" plan "$R" "$COST" > "$out" || stop "the STANDARD task gate failed"; fi
 }
 
+# reduced_lite STEP: prints why LITE may not run when the gate skips a task (DEBT D-334: the owner will not run a reduced LITE); else nothing.
+reduced_lite() {
+  local n
+  [ "$1" = lite ] || return 0
+  n=$(gate_js "(g.skipped || []).length")
+  [ "$n" = 0 ] || echo "the LITE gate skips $n of $(gate_js "g.run.length + (g.skipped || []).length") tasks (D-334): a reduced LITE is not run; recheck them first (run-debt-d334-recheck.sh)"
+}
+
 # gate_for STEP: sets GATE_FILE: the frozen gate when there is one, else a fresh temp one (only a paid start freezes it).
 gate_for() {
   local name; name=$(gate_name "$1")
@@ -193,6 +201,7 @@ refusals() {
     [ -x "$PY312" ] || echo "no Python 3.12: set PY312"
     [ "$HOST_CHECK" = 0 ] || "$KBIN" whoami > /dev/null 2>&1 || echo "kiro-cli login: run '$KBIN login'"
   fi
+  if [ "$step" = lite ]; then gate_for "$step"; reduced_lite "$step"; fi
   case "$step" in
     standard-b) [ -e "$RR/standard-a.finished" ] || echo "standard-a is not finished: standard-b starts only after it, and only when it is clean" ;;
     claude-b) [ -e "$RR/claude-a.finished" ] || echo "claude-a is not finished: claude-b starts only after it, and only when it is clean" ;;
@@ -260,7 +269,9 @@ run_step() {
     [ -x "$CLAUDE_BIN" ] || stop "no claude binary: set CLAUDE_BIN"
   fi
   v5q_arm
-  gate_for "$step"; freeze_gate "$step"
+  gate_for "$step"
+  why=$(reduced_lite "$step"); [ -z "$why" ] || stop "$why"
+  freeze_gate "$step"
   case "$step" in
     standard-b) [ -e "$RR/standard-a.finished" ] || stop "standard-a is not finished; standard-b starts only after it"; clean_check "standard-a" "vanilla,${ARM_V5Q%%=*}" "$RR/standard-a" ;;
     claude-b) [ -e "$RR/claude-a.finished" ] || stop "claude-a is not finished; claude-b starts only after it"; clean_check "claude-a" "cc-vanilla,cc-${ARM_V5Q%%=*}" "$RR/claude-a" ;;

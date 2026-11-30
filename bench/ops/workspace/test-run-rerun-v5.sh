@@ -49,11 +49,13 @@ cat > "$T/gate.json" <<'EOF'
  "batches":{"t1":{"tasks":["t1-bug-date-range"],"expected":1.4},"t2":{"tasks":["t2-dr-rate-limits"],"expected":7}}}
 EOF
 
+# The same gate with nothing skipped: what LITE needs once D-334 is closed.
+sed '/"skipped"/d' "$T/gate.json" > "$T/gate-full.json"
 fresh() { rm -rf "$T/S"; : > "$CALLS"; rm -f "$T/lock"; }
 snap() { (cd "$T" && [ -d S ] && find S -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum) 2>/dev/null; }
 run() {
   S=$T/S R=$T/R BENCH_JS=$T/bench.js HOST_CHECK=0 GIT_CHECK=0 KBIN=$T/kiro KBIN_PIN=${KBIN_PIN_T:-$KSHA} OWN_LOCK=$T/lock CACHE=$T/cache CALLS=$CALLS \
-    PY312=$T/py V5Q_ARM=konductor-adaptive-v5q=dir:/x/v5q GATE_LITE=$T/gate.json GATE_STD=$T/gate.json STAGE_JS=$T/stage.js CLAUDE_BIN=$T/claude \
+    PY312=$T/py V5Q_ARM=konductor-adaptive-v5q=dir:/x/v5q GATE_LITE=${GATE_LITE_T:-$T/gate.json} GATE_STD=$T/gate.json STAGE_JS=$T/stage.js CLAUDE_BIN=$T/claude \
     HEAVY_LOCK=$T/heavy WAIT_MAX=0 WAIT_STEP=0 FAKE_CREDITS=${FAKE_CREDITS:-10} FAKE_CC_USD=${FAKE_CC_USD:-1} FAKE_USD=${FAKE_USD:-0.5} FAKE_STAGE_BAD=${FAKE_STAGE_BAD:-} \
     CAP=${CAP_T:-} JUDGE_CAP=${JUDGE_CAP_T:-} CC_AWS_PROFILE=${CC_T:-} bash "$SUT" "$@" > "$T/out" 2>&1
 }
@@ -67,6 +69,11 @@ run lite --plan || fail "lite --plan exit"
 grep -q '^lite: 12 runs' "$T/out" && grep -q 'proposed cap:' "$T/out" && grep -q 'hard run limit:' "$T/out" && grep -q 'skipped t9-x' "$T/out" || fail "lite --plan lacks runs, cap, limit or skipped task"
 grep -q 'no cap approved' "$T/out" || fail "lite --plan did not list the missing cap"
 [ ! -e "$T/S" ] && [ ! -s "$CALLS" ] || fail "lite --plan wrote or called the bench"
+ok
+# 1b. a LITE gate that skips a task is refused (D-334): the plan lists it, the paid step starts nothing
+grep -q 'a reduced LITE is not run' "$T/out" || fail "lite --plan did not refuse the skipped task"
+fresh; CAP_T=900 run lite --foreground
+grep -q 'a reduced LITE is not run' "$T/out" && [ "$(cruns)" = 0 ] || fail "a reduced LITE ran"
 ok
 # 2. paid standard-a: 4 runs, vanilla then v5q per task, hard mode, limits, python, kiro pin path, the frozen gate and a finished mark
 fresh; CAP_T=500 run standard-a --foreground || fail "standard-a exit: $(tail -3 "$T/out")"
@@ -106,7 +113,7 @@ CAP_T=500 run standard-b --foreground || fail "standard-b exit: $(tail -3 "$T/ou
 [ "$(cruns)" = 4 ] && grep '^run ' "$CALLS" | grep -q 'off=1 ' || fail "standard-b: $(cruns) runs"
 ok
 # 8. lite: 3 reps of 4 runs, offsets 0 to 2, a clean check between reps
-fresh; CAP_T=900 run lite --foreground || fail "lite exit: $(tail -3 "$T/out")"
+fresh; GATE_LITE_T=$T/gate-full.json CAP_T=900 run lite --foreground || fail "lite exit: $(tail -3 "$T/out")"
 [ "$(cruns)" = 12 ] && grep -q 'off=2 ' "$CALLS" || fail "lite runs: $(cruns)"
 ok
 # 9. claude-a: needs CC_AWS_PROFILE; passes claude's flags, the USD 8 run budget, the guard of what the cap leaves; prefix cc- on both arms
@@ -126,13 +133,13 @@ fresh; run standard-a --prepare-only || fail "prepare-only exit"
 [ "$(grep -c 'prep=true' "$CALLS")" = 1 ] && [ "$(cruns)" = 0 ] || fail "prepare-only"
 ok
 # 12. judge-lite: --plan writes nothing and asks for a cap; with the runs done, one judge call per run, once, within the cap; then the report
-fresh; CAP_T=900 run lite --foreground; : > "$CALLS"
+fresh; GATE_LITE_T=$T/gate-full.json CAP_T=900 run lite --foreground; : > "$CALLS"
 run judge-lite --plan || fail "judge --plan exit"
 grep -q 'runs finished now: 12 of 12' "$T/out" && grep -q 'no judge cap approved' "$T/out" || fail "judge --plan"
 JUDGE_CAP_T=20 run judge-lite --foreground || fail "judge exit: $(tail -3 "$T/out")"
 [ "$(grep -c '^judge .*plan=false' "$CALLS")" = 12 ] && grep -q '^report .*baseline=vanilla' "$CALLS" || fail "judge calls: $(grep -c '^judge' "$CALLS")"
 : > "$CALLS"; JUDGE_CAP_T=20 run judge-lite --foreground; [ "$(grep -c '^judge .*plan=false' "$CALLS")" = 0 ] || fail "judge resume called the judge"
-fresh; CAP_T=900 run lite --foreground; : > "$CALLS"
+fresh; GATE_LITE_T=$T/gate-full.json CAP_T=900 run lite --foreground; : > "$CALLS"
 JUDGE_CAP_T=2 FAKE_USD=0.5 run judge-lite --foreground; grep -q 'STOP: cap' "$T/out" && [ "$(grep -c '^judge .*plan=false' "$CALLS")" -lt 12 ] || fail "judge cap"
 ok
 # 13. a test override without its own lock, and an old study folder, refuse
