@@ -82,6 +82,9 @@ reference.
   every result the request names.
 - A review SUGGESTION that says a requirement of the request is unmet now counts as IMPORTANT, so
   it is fixed instead of only listed (all three orchestrators).
+- konductor asks what the files cannot settle, one decision per question and one question per
+  line, and asks once more if a decision stays open. Before its first write it lists the decisions
+  the files leave open, each as a question, a named assumption, or out of scope.
 
 ## [2.0.0] - 2026-11-25
 
