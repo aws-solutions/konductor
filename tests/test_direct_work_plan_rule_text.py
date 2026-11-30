@@ -21,14 +21,21 @@ def test_small_work_is_solo_and_parts_or_phases_make_a_team():
     text = _direct_work()
     assert "Small work is always solo: one part, or three files or fewer and about 150 lines or fewer." in text
     assert "Two or more independent parts that each have about 40 lines or 2 files or more are a team" in text
-    assert "A request for three or more phases end to end is a team: the owner of each phase in order." in text
+    assert "A request for three or more phases end to end is a team: the owner of each phase in order. Anything else is solo." in text
     assert "Risk does not make a team; it decides the review." in text
     assert 'What the user says wins ("work alone", "use agents").' in text
 
 
+def test_a_reply_that_stops_at_an_sop_command_still_has_a_plan_line():
+    assert (
+        "When the SOP check stops at an SOP's command, write `Plan: solo, because the SOP runs from its command` "
+        "and stop there."
+    ) in _direct_work()
+
+
 def test_a_team_is_spawned_writers_not_a_script():
     text = _direct_work()
-    assert "A team means one `k-developer` spawned per part, each with its own brief." in text
+    assert "A team of parts means one `k-developer` spawned per part, each with its own brief." in text
     assert "Do not write the fix yourself and call a script a worker." in text
     assert "spawn a specialist in two cases only: your plan is `team`, or a step needs" in text
 
@@ -37,12 +44,19 @@ def test_team_writers_own_disjoint_files_with_or_without_git():
     text = _direct_work()
     assert "Under a team plan each writer owns files no other writer touches." in text
     assert "With no git, give each its own directory or file list, and check afterwards that no file was touched twice." in text
-    assert "Under a team plan you do not write; you brief, integrate and check." in text
+    assert (
+        "Under a team plan you write nothing but the integration: you brief, merge the parts, resolve conflicts "
+        "and rerun the checks."
+    ) in text
     assert "Under a solo plan you are the only writer, so stage only the paths you changed." in text
 
 
 def test_the_prompt_asks_for_the_plan_line_after_the_sop_check():
-    assert "Run your Direct Work rules' SOP check on every request before you start or route any work. Then write your Plan line." in _prompt()
+    # Mode-neutral: in coordinator mode the Direct Work rules are not loaded, so the prompt points at them.
+    assert (
+        "Run your Direct Work rules' SOP check on every request before you start or route any work. "
+        "Then write your Plan line when your Direct Work rules ask for one."
+    ) in _prompt()
 
 
 def test_docs_describe_the_adaptive_shape():
