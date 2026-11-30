@@ -31,6 +31,7 @@ export function fakeNextPorts(over: Partial<NextPorts> = {}): NextPorts {
     listRuns: vi.fn(() => Promise.resolve([])),
     startRun: vi.fn(() => Promise.resolve('20261024-0412-a7b3c')),
     readChecks: vi.fn(() => Promise.resolve({})),
+    readRunHarness: vi.fn(() => Promise.resolve('kiro-cli')),
     readEvents: vi.fn(
       () => new Promise<never>(() => undefined),
     ) as unknown as NextPorts['readEvents'],

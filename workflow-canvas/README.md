@@ -706,38 +706,50 @@ values that fit the contract.
   against the kept copy as well as drawn from it: the order its events are
   replayed in is that file's stage order, so renaming a stage and saving
   leaves the run's own stages and the counts above them alone. A run this page did not start,
-  one it joined or took up again after a reload, has no such copy: this version of the API does not give a run its own workflow, so the
-  panel shows the file as it is now and says that the run was started
-  elsewhere. It has no components tray, no dragging and no data
-  handle, an output link cannot be picked or deleted on it, and the intent
-  shows its `params` and `checks` counts as text rather than as controls that
-  open an editor. While a run is followed, each stage card gains its state
-  (Queued, Running, Passed, Blocked, and Not run or Not finished once the run
-  has ended), a bar, and the last `CARD_CONSOLE_LINES` of its console; when an
-  earlier line is gone, the card says so beside the state rather than taking a
-  row from the newest line. The run reports a stage's state and nothing finer,
-  so the bar of a stage at work carries no figure: it slides a band across its
-  track, and under `prefers-reduced-motion` that band stops moving and stays a
-  band, because a full bar is how a finished stage reads. Picking a card opens
-  that stage's detail beside the drawing. Before a run a card says it has no
-  run yet, in the same room a run would take: the drawing never changes size
-  under a person watching it.
+  one it joined or took up again after a reload, has no such copy: this
+  version of the API does not give a run its own workflow, so the view shows
+  the file as it is now, says so above the drawing, and marks a stage that
+  run's events never named as one it reported nothing of: `Not reported`, with
+  an empty bar and no line of output, which is not the `No run yet` of a card
+  with no run behind it at all. It has no components tray, no dragging and no
+  data handle, an output link cannot be picked or deleted on it, and the
+  intent shows its `params` and `checks` counts as text rather than as
+  controls that open an editor. While a run is followed, each stage card gains
+  its state (Queued, Running, Passed, Blocked, and Not run or Not finished
+  once the run has ended), a bar, and the last `CARD_CONSOLE_LINES` of its
+  console; when an earlier line is gone, the card says so beside the state
+  rather than taking a row from the newest line. The run reports a stage's
+  state and nothing finer, so the bar of a stage at work carries no figure: it
+  slides a band across its track, and under `prefers-reduced-motion` that band
+  stops moving and stays a band, because a full bar is how a finished stage
+  reads. Picking a card opens that stage's detail beside the drawing. Before a
+  run a card says it has no run yet, in the same room a run would take: the
+  drawing never changes size under a person watching it.
 - The strip above the drawing counts the stages: how many of them passed, then
   the one at work and the one that stopped the run, each only when the run has
   one. The contract allows at most one of either, so each of those counts is
-  one. It keeps the sentence and the elapsed time it already had.
+  one. It keeps the sentence and the elapsed time it already had. A run drawn
+  against the file as it is saved now has no count and no bar at all: the
+  stages of a file that is not the run's own are nothing to count it against,
+  and a share of that total would be a claim about a run whose workflow the
+  API does not keep. Its outcome, its elapsed time and the stage it has at
+  work or stopped at are its own, so those stay, and the sentence the page
+  announces drops the count with them.
 - The panel beside the drawing belongs to the picked stage. Its name, its
   state, the checks its `done_when` waits for and why it stopped the run stay
   above the tabs, so none of them is hidden behind a tab. **Agent** shows the
-  stage's `agent` and the harness; **Console** holds the console of that stage;
-  **Output** lists the outputs the stage declares, with a note that the run
-  does not report which of them the stage left behind, because this version of
-  the contract has no such field; **YAML** shows the lines of the saved file
-  that the stage takes up (`range`), read-only. The keys are read from the file
-  the run is drawn against, so a save that takes a stage out of the file leaves
-  a run this page started as it was. The tab chosen stays chosen as the run
-  moves from stage to stage: with no card picked the panel follows the stage at
-  work, and someone watching **Console** keeps it without choosing it again. A stage with no keys to show belongs to a
+  stage's `agent` and the harness, and says the harness is the current setting
+  for a run whose own the view cannot read, which in this view is any run the
+  page did not start; **Console** holds the console of that stage; **Output**
+  lists the outputs the stage declares, with a note that the run does not
+  report which of them the stage left behind, because this version of the
+  contract has no such field; **YAML** shows the lines of the saved file that
+  the stage takes up (`range`), read-only. The keys are read from the file the
+  run is drawn against, so a save that takes a stage out of the file leaves a
+  run this page started as it was. The tab chosen stays chosen as the run moves
+  from stage to stage: with no card picked the panel follows the stage at work,
+  and someone watching **Console** keeps it without choosing it again. A stage
+  with no keys to show belongs to a
   run drawn against the file as it is saved now, which is a run this page did
   not start, or to a run whose events name a stage the file does not have.
 - The dock along the foot holds the console of the picked stage: live lines

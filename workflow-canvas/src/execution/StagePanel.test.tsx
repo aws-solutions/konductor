@@ -35,18 +35,21 @@ function renderPanel({
   text = HELLO_TEXT,
   runFinished = false,
   checks = [],
+  harnessOfThisRun = true,
 }: {
   stage?: FollowedStage;
   workflow?: WorkflowView;
   text?: string;
   runFinished?: boolean;
   checks?: readonly CheckRow[];
+  harnessOfThisRun?: boolean;
 } = {}) {
   return render(
     <Panel
       stage={stage}
       workflow={workflow}
       harness="kiro-cli"
+      harnessOfThisRun={harnessOfThisRun}
       text={text}
       runFinished={runFinished}
       checks={checks}
@@ -54,6 +57,9 @@ function renderPanel({
     />,
   );
 }
+
+const HARNESS_IS_CURRENT =
+  'The harness this run used could not be read, so the one above is the current setting.';
 
 const tab = (name: string) => screen.getByRole('tab', { name });
 const panel = (name: string) => screen.getByRole('tabpanel', { name });
@@ -66,6 +72,20 @@ describe('StagePanel', () => {
     const shown = panel('Agent');
     expect(within(shown).getByText('k-developer')).toBeTruthy();
     expect(within(shown).getByText('kiro-cli')).toBeTruthy();
+  });
+
+  it('says nothing about the harness when it is the one the run used', () => {
+    renderPanel();
+
+    expect(within(panel('Agent')).queryByText(HARNESS_IS_CURRENT)).toBeNull();
+  });
+
+  it('says the harness is the current setting when it is not the run own', () => {
+    renderPanel({ harnessOfThisRun: false });
+    const shown = panel('Agent');
+
+    expect(within(shown).getByText('kiro-cli')).toBeTruthy();
+    expect(within(shown).getByText(HARNESS_IS_CURRENT)).toBeTruthy();
   });
 
   it('keeps the name, the state and the blocked reason above the tabs', () => {

@@ -24,7 +24,7 @@ const stage = (name: string, status: FollowedStage['status']): FollowedStage =>
   ({ name, status, console: [], dropped: false }) as FollowedStage;
 
 const followed = (...stages: FollowedStage[]): FollowedRun =>
-  ({ stages, next: 0, consoleOrder: [] }) as FollowedRun;
+  ({ stages, reported: [], next: 0, consoleOrder: [] }) as FollowedRun;
 
 describe('checkRows', () => {
   it('lists the declared checks in the order of the file', () => {

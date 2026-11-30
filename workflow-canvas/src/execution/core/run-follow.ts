@@ -83,6 +83,12 @@ export interface RunOutcome {
 export interface FollowedRun {
   /** The stages in run order. */
   readonly stages: readonly FollowedStage[];
+  /**
+   * The stages the events have named, in the order they first named them. A
+   * name that `startFollowing` was not given is kept here too, which is how
+   * a run read against a file it did not use shows that drift.
+   */
+  readonly reported: readonly string[];
   /** Set once the `run_finished` event is read. */
   readonly outcome?: RunOutcome;
   /**
@@ -105,9 +111,26 @@ export function startFollowing(order: readonly string[]): FollowedRun {
       console: [],
       dropped: false,
     })),
+    reported: [],
     next: 0,
     consoleOrder: [],
   };
+}
+
+/** Whether any event of `run` named the stage `name`. */
+export function stageReported(run: FollowedRun, name: string): boolean {
+  return run.reported.includes(name);
+}
+
+/**
+ * The stages the events named that the run is not drawn with, in the order
+ * they were first named. A run drawn from the file it ran has none; a run
+ * drawn from a file saved since it ran has the stages that save took out.
+ */
+export function strayStages(run: FollowedRun): readonly string[] {
+  return run.reported.filter(
+    (name) => !run.stages.some((stage) => stage.name === name),
+  );
 }
 
 function isStageState(event: RunEvent): event is StageStateEvent {
@@ -164,9 +187,15 @@ function addLine(run: FollowedRun, event: ConsoleEvent): FollowedRun {
   );
 }
 
+function withReported(run: FollowedRun, name: string): FollowedRun {
+  return run.reported.includes(name)
+    ? run
+    : { ...run, reported: [...run.reported, name] };
+}
+
 function applyOne(run: FollowedRun, event: RunEvent): FollowedRun {
   if (isStageState(event)) {
-    return withStage(run, event.stage, (stage) => ({
+    return withStage(withReported(run, event.stage), event.stage, (stage) => ({
       name: stage.name,
       status: event.status,
       console: stage.console,
@@ -174,7 +203,7 @@ function applyOne(run: FollowedRun, event: RunEvent): FollowedRun {
       ...(event.reason === undefined ? {} : { reason: event.reason }),
     }));
   }
-  if (isConsole(event)) return addLine(run, event);
+  if (isConsole(event)) return addLine(withReported(run, event.stage), event);
   if (isRunFinished(event)) {
     const finishedAt = timestampMs(event.at);
     return {
@@ -192,8 +221,10 @@ function applyOne(run: FollowedRun, event: RunEvent): FollowedRun {
  * that resumes from an earlier `after` changes nothing twice. A `seq` may be
  * skipped when a finished run is read after the server's 60-second grace for
  * console lines, or after the server restarts. An event of an unknown type,
- * for a stage the run does not have, or after the end of the run moves `next`
- * and changes nothing else.
+ * or one after the end of the run, moves `next` and changes nothing else. An
+ * event for a stage the run does not have moves `next` and names the stage in
+ * `reported`, so a run drawn from a file that no longer has that stage can
+ * say so.
  */
 export function applyRunEvents(
   run: FollowedRun,

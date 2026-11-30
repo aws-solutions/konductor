@@ -24,6 +24,12 @@ const NOT_IN_FILE =
 const NOT_OF_THIS_RUN =
   'These are the keys of the file as it is saved now. This run was started elsewhere, so the API cannot say which file it used.';
 
+// The harness of this run could not be read, so the one shown is the setting
+// of the session this page is in. Saying which it is keeps a run that was not
+// started here from being read as a run of the harness in use now.
+const HARNESS_NOT_OF_RUN =
+  'The harness this run used could not be read, so the one above is the current setting.';
+
 // The contract gives a run's stages a state and nothing about their files, so
 // what a run left behind is not on the page. This says so where a person
 // would look for it.
@@ -47,14 +53,25 @@ function Keys({
   );
 }
 
-function AgentTab({ stage }: { stage: StagePanelView }) {
+function AgentTab({
+  stage,
+  harnessOfThisRun,
+}: {
+  stage: StagePanelView;
+  harnessOfThisRun: boolean;
+}) {
   return (
-    <Keys
-      rows={[
-        { key: 'agent', value: stage.agent },
-        { key: 'harness', value: stage.harness },
-      ]}
-    />
+    <>
+      <Keys
+        rows={[
+          { key: 'agent', value: stage.agent },
+          { key: 'harness', value: stage.harness },
+        ]}
+      />
+      {!harnessOfThisRun && (
+        <p className="wf-stage-note">{HARNESS_NOT_OF_RUN}</p>
+      )}
+    </>
   );
 }
 
@@ -123,8 +140,10 @@ export function StagePanel({
   stage,
   workflow,
   harness,
+  harnessOfThisRun = true,
   text,
   ofThisRun = true,
+  reported = true,
   runFinished,
   checks,
   reasonSentence,
@@ -137,6 +156,11 @@ export function StagePanel({
   workflow: WorkflowView;
   /** The harness that runs the stages. */
   harness: string;
+  /**
+   * Whether `harness` is the one this run used. With `false` the Agent tab
+   * says it is the current setting of the session instead.
+   */
+  harnessOfThisRun?: boolean;
   /** The text of the saved file, for the stage's own lines. */
   text: string;
   /**
@@ -144,6 +168,8 @@ export function StagePanel({
    * is the file as it is saved now, which the panel says.
    */
   ofThisRun?: boolean;
+  /** Whether an event of the run named this stage, for `StageDetail`. */
+  reported?: boolean;
   /** Whether the run has ended. */
   runFinished: boolean;
   /** The checks this stage waits for, in the order of the file. */
@@ -160,6 +186,7 @@ export function StagePanel({
       <StageDetail
         stage={stage}
         runFinished={runFinished}
+        reported={reported}
         checks={checks}
         reasonSentence={reasonSentence}
       />
@@ -178,7 +205,13 @@ export function StagePanel({
           activeTabId={tab}
           onChange={({ detail }) => onTab(detail.activeTabId)}
           tabs={[
-            { id: 'agent', label: 'Agent', content: <AgentTab stage={keys} /> },
+            {
+              id: 'agent',
+              label: 'Agent',
+              content: (
+                <AgentTab stage={keys} harnessOfThisRun={harnessOfThisRun} />
+              ),
+            },
             {
               id: 'console',
               label: 'Console',

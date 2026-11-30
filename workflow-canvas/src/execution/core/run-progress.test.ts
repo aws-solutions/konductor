@@ -6,6 +6,7 @@ import {
   progressCounts,
   progressText,
   runProgress,
+  withoutStageCount,
   type RunProgress,
 } from './run-progress';
 
@@ -29,8 +30,7 @@ describe('runProgress', () => {
     ]);
 
     expect(runProgress(run, { startedAt: START }, clockAt(42_000))).toEqual({
-      passed: 1,
-      total: 3,
+      stages: { passed: 1, total: 3 },
       running: 'review',
       elapsedMs: 42_000,
     });
@@ -62,8 +62,7 @@ describe('runProgress', () => {
         clockAt(60_000),
       ),
     ).toEqual({
-      passed: 1,
-      total: 3,
+      stages: { passed: 1, total: 3 },
       blocked: { name: 'review', reason: 'CHECK_FAILED' },
       outcome: 'halted',
       elapsedMs: 9_000,
@@ -168,8 +167,57 @@ describe('runProgress with the run over and no last event', () => {
   });
 });
 
+describe('runProgress of a run drawn against another file', () => {
+  it('counts no stages of a file that is not the run own', () => {
+    const run = runOf([
+      ...DRAFT_PASSED,
+      { seq: 3, type: 'stage_state', stage: 'review', status: 'running' },
+    ]);
+
+    const progress = runProgress(run, { startedAt: START }, clockAt(42_000), {
+      ofThisRun: false,
+    });
+
+    expect(progress).not.toHaveProperty('stages');
+    expect(progress).toEqual({ running: 'review', elapsedMs: 42_000 });
+  });
+
+  it('keeps the outcome, the elapsed time and the stage it stopped at', () => {
+    const run = runOf([
+      ...DRAFT_PASSED,
+      {
+        seq: 3,
+        type: 'stage_state',
+        stage: 'review',
+        status: 'blocked',
+        reason: 'CHECK_FAILED',
+      },
+      {
+        seq: 4,
+        type: 'run_finished',
+        at: '1970-01-01T00:16:49Z',
+        status: 'halted',
+        exit_code: 1,
+      },
+    ]);
+
+    expect(
+      runProgress(run, { startedAt: START }, clockAt(60_000), {
+        ofThisRun: false,
+      }),
+    ).toEqual({
+      blocked: { name: 'review', reason: 'CHECK_FAILED' },
+      outcome: 'halted',
+      elapsedMs: 9_000,
+    });
+  });
+});
+
 describe('progressText', () => {
-  const base: RunProgress = { passed: 1, total: 3, elapsedMs: 0 };
+  const base: RunProgress = {
+    stages: { passed: 1, total: 3 },
+    elapsedMs: 0,
+  };
 
   it.each<[string, RunProgress, string]>([
     [
@@ -199,7 +247,7 @@ describe('progressText', () => {
     ],
     [
       'a passed run',
-      { ...base, passed: 3, outcome: 'passed' },
+      { ...base, stages: { passed: 3, total: 3 }, outcome: 'passed' },
       'Run passed. 3 of 3 stages passed.',
     ],
   ])('says where the run is with %s', (_, progress, text) => {
@@ -207,8 +255,31 @@ describe('progressText', () => {
   });
 });
 
+describe('progressText of a run with no count of its stages', () => {
+  it.each<[string, RunProgress, string]>([
+    ['a passed run', { outcome: 'passed', elapsedMs: 0 }, 'Run passed.'],
+    [
+      'a halted run',
+      { outcome: 'halted', blocked: { name: 'review' }, elapsedMs: 0 },
+      'Run halted at review.',
+    ],
+    ['a stage at work', { running: 'review', elapsedMs: 0 }, 'Running review.'],
+    [
+      'a run that is over with no last event',
+      { ended: true, elapsedMs: 0 },
+      'The run ended.',
+    ],
+    ['a run between stages', { elapsedMs: 0 }, 'Waiting for the next stage.'],
+  ])('says where the run is and no more for %s', (_what, progress, text) => {
+    expect(progressText(progress)).toBe(text);
+  });
+});
+
 describe('progressCounts', () => {
-  const base = { passed: 1, total: 3, elapsedMs: 0 };
+  const base: RunProgress = {
+    stages: { passed: 1, total: 3 },
+    elapsedMs: 0,
+  };
 
   it.each([
     [
@@ -224,7 +295,7 @@ describe('progressCounts', () => {
     ],
     [
       'a passed run',
-      { ...base, passed: 3, outcome: 'passed' as const },
+      { ...base, stages: { passed: 3, total: 3 }, outcome: 'passed' as const },
       ['passed: 3 of 3 passed'],
     ],
   ])('counts the stages of %s', (_what, progress, expected) => {
@@ -245,5 +316,51 @@ describe('formatElapsed', () => {
     [-5_000, '0:00'],
   ])('writes %i ms as %s', (ms, text) => {
     expect(formatElapsed(ms)).toBe(text);
+  });
+});
+
+describe('progressCounts of a run with no count of its stages', () => {
+  it('counts no passed stages, since there is no total to count them in', () => {
+    expect(progressCounts({ outcome: 'passed', elapsedMs: 0 })).toEqual([]);
+  });
+
+  it.each<[string, RunProgress, string[]]>([
+    [
+      'the stage at work',
+      { running: 'review', elapsedMs: 0 },
+      ['working: 1 working'],
+    ],
+    [
+      'the stage that stopped it',
+      { blocked: { name: 'review' }, outcome: 'halted', elapsedMs: 0 },
+      ['blocked: 1 blocked'],
+    ],
+  ])('still counts %s, which its events named', (_what, progress, expected) => {
+    expect(
+      progressCounts(progress).map((count) => `${count.id}: ${count.label}`),
+    ).toEqual(expected);
+  });
+});
+
+describe('withoutStageCount', () => {
+  it('drops the count and keeps every other fact of the run', () => {
+    const progress: RunProgress = {
+      stages: { passed: 1, total: 2 },
+      blocked: { name: 'review', reason: 'TIMEOUT' },
+      outcome: 'halted',
+      elapsedMs: 44_000,
+    };
+
+    expect(withoutStageCount(progress)).toEqual({
+      blocked: { name: 'review', reason: 'TIMEOUT' },
+      outcome: 'halted',
+      elapsedMs: 44_000,
+    });
+  });
+
+  it('leaves a progress that has no count as it is', () => {
+    const progress: RunProgress = { outcome: 'passed', elapsedMs: 0 };
+
+    expect(withoutStageCount(progress)).toBe(progress);
   });
 });

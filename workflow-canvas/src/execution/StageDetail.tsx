@@ -6,6 +6,7 @@ import type { FollowedStage } from './core/run-follow';
 import {
   blockedText,
   stageStateWord,
+  STATE_NOT_REPORTED,
   type ReasonSentence,
 } from './core/stage-detail';
 import './stage-detail.css';
@@ -21,6 +22,7 @@ const NO_CHECKS: readonly CheckRow[] = [];
 export function StageDetail({
   stage,
   runFinished,
+  reported = true,
   checks = NO_CHECKS,
   reasonSentence,
 }: {
@@ -28,6 +30,12 @@ export function StageDetail({
   stage: FollowedStage;
   /** Whether the run has ended. */
   runFinished: boolean;
+  /**
+   * Whether the state shown is this run's. With `false` no state is shown:
+   * the run named nothing for the stage and the file is not the run's own,
+   * so the pending state it carries says nothing about the run.
+   */
+  reported?: boolean;
   /** The checks this stage waits for, in the order of the file. */
   checks?: readonly CheckRow[];
   /** Gives the sentence for a reason code, as the run view says it. */
@@ -40,9 +48,13 @@ export function StageDetail({
       <h2 className="wf-stage-detail-title" id={headingId}>
         {stage.name}
       </h2>
-      <p className="wf-stage-detail-state">
-        State: <strong>{stageStateWord(stage.status, runFinished)}</strong>
-      </p>
+      {reported ? (
+        <p className="wf-stage-detail-state">
+          State: <strong>{stageStateWord(stage.status, runFinished)}</strong>
+        </p>
+      ) : (
+        <p className="wf-stage-detail-state">{STATE_NOT_REPORTED}</p>
+      )}
       {checks.length > 0 && (
         <p className="wf-stage-detail-checks">
           {checks.map((check) => (

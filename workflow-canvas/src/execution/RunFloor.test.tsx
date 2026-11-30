@@ -60,13 +60,25 @@ function floor(
     runId = RUN_ID,
     ended = false,
     checks = [],
-  }: { runId?: string; ended?: boolean; checks?: readonly CheckRow[] } = {},
+    workflowOfThisRun = true,
+    harness = 'kiro-cli',
+    harnessOfThisRun = true,
+  }: {
+    runId?: string;
+    ended?: boolean;
+    checks?: readonly CheckRow[];
+    workflowOfThisRun?: boolean;
+    harness?: string;
+    harnessOfThisRun?: boolean;
+  } = {},
 ) {
   return (
     <RunFloor
       workflow={HELLO_VIEW}
-      harness="kiro-cli"
+      harness={harness}
+      harnessOfThisRun={harnessOfThisRun}
       text={HELLO_TEXT}
+      workflowOfThisRun={workflowOfThisRun}
       run={run}
       runId={run ? runId : undefined}
       progress={
@@ -348,6 +360,135 @@ describe('RunFloor', () => {
       container.querySelector(
         '[aria-live]:not([id^="react-flow__aria-live"]), [role="status"], [role="alert"]',
       ),
+    ).toBeNull();
+  });
+});
+
+// A run the page did not start: it ran a stage the file no longer has, and
+// never named one of the stages the file now carries.
+const ELSEWHERE = applyRunEvents(startFollowing(['draft', 'review']), [
+  { seq: 1, type: 'stage_state', stage: 'draft', status: 'passed' },
+  { seq: 2, type: 'stage_state', stage: 'plan', status: 'passed' },
+  {
+    seq: 3,
+    type: 'run_finished',
+    at: '2026-10-24T04:12:23Z',
+    status: 'passed',
+    exit_code: 0,
+  },
+]);
+
+describe('RunFloor drawing a run it is not the file of', () => {
+  const drawElsewhere = (over = {}) =>
+    render(
+      floor(ELSEWHERE, {
+        workflowOfThisRun: false,
+        harness: 'claude-code',
+        ...over,
+      }),
+    );
+
+  it('says above the drawing that the stages are the file saved now', () => {
+    drawElsewhere();
+
+    const note = screen.getByTestId('run-file-note').textContent ?? '';
+    expect(note).toContain('the workflow as it is saved now');
+    expect(note).toContain('The API does not keep the file a run used');
+  });
+
+  it('names the stage the run reported that the file no longer has', () => {
+    drawElsewhere();
+
+    expect(screen.getByTestId('run-file-note').textContent).toContain(
+      'stages the file no longer has: plan',
+    );
+  });
+
+  it('counts no stages of the file, and fills no share of it', () => {
+    drawElsewhere();
+    const strip = screen.getByTestId('run-progress');
+
+    // The file has two stages and the run named one of them: counting the
+    // other into a total would be a claim about a run whose file is unknown.
+    expect(strip.textContent).toContain('Run passed.');
+    expect(strip.textContent).not.toContain('of 2');
+    expect(strip.textContent).not.toContain('1 of 2 passed');
+    expect(screen.queryByTestId('run-count-passed')).toBeNull();
+    expect(screen.queryByTestId('run-progress-passed')).toBeNull();
+    expect(screen.queryByTestId('run-progress-blocked')).toBeNull();
+    // What the events do report stays: the outcome and the elapsed time.
+    expect(strip.textContent).toContain('Elapsed');
+  });
+
+  it('keeps the state of a stage the run did report', () => {
+    drawElsewhere();
+
+    expect(cardText('draft')).toContain('Passed');
+    expect(within(detail('draft')).getByText('State:').textContent).toBe(
+      'State: Passed',
+    );
+  });
+
+  it('reports no state of its own for a stage the run never named', () => {
+    drawElsewhere();
+
+    fireEvent.click(card('review'));
+
+    const drawn = cardText('review');
+    // Neither the state of a stage that was in the run and did not start, nor
+    // the words of a page with no run: this run has been and gone.
+    for (const claim of ['Not run', 'No run yet', 'Nothing has run yet']) {
+      expect(drawn).not.toContain(claim);
+    }
+    expect(drawn).toContain('Not reported');
+    expect(drawn).toContain('No output reported');
+    const shown = detail('review');
+    expect(within(shown).queryByText(/^State:/)).toBeNull();
+    expect(
+      within(shown).getByText(/This run reported nothing for this stage/),
+    ).toBeTruthy();
+  });
+
+  it('keeps the bar of such a stage empty, claiming no share of it', () => {
+    const { container } = drawElsewhere();
+
+    const block = within(card('review')).getByTestId(
+      'run-lines-review',
+    ).parentElement;
+    expect(block?.getAttribute('data-state')).toBe('unknown');
+    expect(
+      container
+        .querySelector('.wf-run-block[data-state="unknown"] .wf-run-bar-fill')
+        ?.getAttribute('style'),
+    ).toBeNull();
+  });
+
+  it('says nothing of the sort for a run drawn from its own file', () => {
+    render(floor(ELSEWHERE));
+
+    expect(screen.queryByTestId('run-file-note')).toBeNull();
+    expect(within(detail('draft')).getByText('State:').textContent).toBe(
+      'State: Passed',
+    );
+  });
+
+  it('shows the harness it is given, and says when it is not the run own', () => {
+    drawElsewhere({ harnessOfThisRun: false });
+    const agent = screen.getByRole('tabpanel', { name: 'Agent' });
+
+    expect(within(agent).getByText('claude-code')).toBeTruthy();
+    expect(
+      within(agent).getByText(/The harness this run used could not be read/),
+    ).toBeTruthy();
+  });
+
+  it('says nothing about the harness when it is the run own', () => {
+    drawElsewhere();
+    const agent = screen.getByRole('tabpanel', { name: 'Agent' });
+
+    expect(within(agent).getByText('claude-code')).toBeTruthy();
+    expect(
+      within(agent).queryByText(/The harness this run used could not be read/),
     ).toBeNull();
   });
 });

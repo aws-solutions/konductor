@@ -157,6 +157,92 @@ describe('App, the workflow a run is read against', () => {
     expect(yaml.textContent).not.toContain(SAVED_AGENT);
   });
 
+  const HARNESS_IS_CURRENT = /The harness this run used could not be read/;
+  const OTHER_RUN = '20261024-0412-a7b3c';
+
+  // A run the server already had, which this page joins through a 409.
+  function joinedPorts() {
+    return fakeNextPorts({
+      listRuns: vi.fn(() =>
+        Promise.resolve([
+          {
+            run_id: OTHER_RUN,
+            started_at: '2026-10-24T04:12:05Z',
+            status: 'running' as const,
+            goal: 'Started elsewhere',
+            goal_truncated: false,
+          },
+        ]),
+      ),
+      startRun: vi.fn(() =>
+        Promise.reject(new RunAlreadyActive('A run is going.', OTHER_RUN)),
+      ),
+    });
+  }
+
+  // The run this page kept across a reload, which it takes up again.
+  const recalling = () => ({
+    recall: () => OTHER_RUN,
+    remember: () => undefined,
+    forget: () => undefined,
+  });
+
+  async function agentTabOf(panel: HTMLElement) {
+    fireEvent.click(within(panel).getByRole('tab', { name: 'Agent' }));
+    return within(panel).getByRole('tabpanel', { name: 'Agent' });
+  }
+
+  it('says the harness of a run it joined is the current setting', async () => {
+    const next = joinedPorts();
+    render(
+      <App load={settled(loaded(HELLO_DOCUMENT))} nextPortsFor={() => next} />,
+    );
+    await screen.findByTestId('node-stage-draft');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    const panel = await screen.findByTestId('run-stage-panel');
+
+    const agent = await agentTabOf(panel);
+    expect(within(agent).getByText('kiro-cli')).toBeTruthy();
+    expect(within(agent).getByText(HARNESS_IS_CURRENT)).toBeTruthy();
+  });
+
+  it('says the same of a run it took up again after a reload', async () => {
+    const next = fakeNextPorts();
+    render(
+      <App
+        load={settled(loaded(HELLO_DOCUMENT))}
+        runMemory={recalling()}
+        nextPortsFor={() => next}
+      />,
+    );
+    await screen.findByTestId('node-stage-draft');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+    const panel = await screen.findByTestId('run-stage-panel');
+
+    expect(next.startRun).not.toHaveBeenCalled();
+    const agent = await agentTabOf(panel);
+    expect(within(agent).getByText(HARNESS_IS_CURRENT)).toBeTruthy();
+  });
+
+  it('says nothing of the harness of a run it started itself', async () => {
+    const next = fakeNextPorts();
+    render(
+      <App load={settled(loaded(HELLO_DOCUMENT))} nextPortsFor={() => next} />,
+    );
+    await screen.findByTestId('node-stage-draft');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    const panel = await screen.findByTestId('run-stage-panel');
+
+    const agent = await agentTabOf(panel);
+    expect(within(agent).getByText('kiro-cli')).toBeTruthy();
+    expect(within(agent).queryByText(HARNESS_IS_CURRENT)).toBeNull();
+  });
+
   it('reads a run it did not start against the file as it is now, and says so', async () => {
     const next = fakeNextPorts({
       listRuns: vi.fn(() =>

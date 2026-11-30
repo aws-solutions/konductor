@@ -6,10 +6,10 @@ import { RunDrawing } from './RunDrawing';
 import { RunHistoryList } from './RunHistoryList';
 import { RunProgressStrip } from './RunProgressStrip';
 import { StagePanel, STAGE_PANEL_FIRST_TAB } from './StagePanel';
-import { shownStage } from './core/run-floor';
-import type { FollowedRun } from './core/run-follow';
+import { runFileNote, shownStage } from './core/run-floor';
+import { stageReported, type FollowedRun } from './core/run-follow';
 import type { RunSummaryRow } from './core/run-history';
-import type { RunProgress } from './core/run-progress';
+import { withoutStageCount, type RunProgress } from './core/run-progress';
 import { runDrawingSpec } from './core/run-drawing';
 import { stageCheckRows, type CheckRow } from './core/run-checks';
 import type { ReasonSentence } from './core/stage-detail';
@@ -18,6 +18,7 @@ import './run-floor.css';
 function Stages({
   workflow,
   harness,
+  harnessOfThisRun,
   runId,
   text,
   workflowOfThisRun,
@@ -28,6 +29,7 @@ function Stages({
 }: {
   workflow: WorkflowView;
   harness: string;
+  harnessOfThisRun: boolean;
   runId: string | undefined;
   text: string;
   workflowOfThisRun: boolean;
@@ -55,13 +57,21 @@ function Stages({
   }
   const runFinished = run?.outcome !== undefined || ended;
   const shown = run ? shownStage(run, picked) : undefined;
+  // A stage carries a state of this run when the run named it, or when the
+  // file drawn is the one the run used and its pending stages are the run's.
+  const shownReported =
+    workflowOfThisRun || (run && shown ? stageReported(run, shown.name) : true);
   // The drawing must not be rebuilt on every render: the canvas measures the
   // ports of a card it is given afresh, and until it has, it draws no edge
   // between the cards. A run ticks the clock of the page every second, so a
   // spec built each time would leave the drawing without its edges.
   const spec = useMemo(
-    () => runDrawingSpec(workflow, run, { runFinished }),
-    [workflow, run, runFinished],
+    () =>
+      runDrawingSpec(workflow, run, {
+        runFinished,
+        ofThisRun: workflowOfThisRun,
+      }),
+    [workflow, run, runFinished, workflowOfThisRun],
   );
   return (
     <>
@@ -82,8 +92,10 @@ function Stages({
             stage={shown}
             workflow={workflow}
             harness={harness}
+            harnessOfThisRun={harnessOfThisRun}
             text={text}
             ofThisRun={workflowOfThisRun}
+            reported={shownReported}
             runFinished={runFinished}
             checks={stageCheckRows(shown.name, checks)}
             reasonSentence={reasonSentence}
@@ -115,8 +127,9 @@ const NO_CHECKS: readonly CheckRow[] = [];
 export function RunFloor({
   workflow,
   harness,
+  harnessOfThisRun,
   text,
-  workflowOfThisRun = true,
+  workflowOfThisRun,
   run,
   runId,
   progress,
@@ -133,14 +146,23 @@ export function RunFloor({
   workflow: WorkflowView;
   /** The harness that runs the stages. */
   harness: string;
+  /**
+   * Whether `harness` is the one this run used. With `false` it is the
+   * current setting, which the panel says, since the harness of that run
+   * could not be read. Every caller says which it is: a default of true
+   * would make a caller that forgot the flag claim the run's own harness.
+   */
+  harnessOfThisRun: boolean;
   /** The text of the saved file, for the YAML of the picked stage. */
   text: string;
   /**
    * Whether `workflow` and `text` are the file this run was started from,
    * which holds for a run this page started itself. With `false` the floor
-   * and the panel say the keys are the file as it is saved now.
+   * and the panel say the keys are the file as it is saved now, and the
+   * strip drops any count of that file's stages. Every caller says which it
+   * is, for the same reason as `harnessOfThisRun`.
    */
-  workflowOfThisRun?: boolean;
+  workflowOfThisRun: boolean;
   /** The run as `applyRunEvents` keeps it, or `undefined` before there is one. */
   run: FollowedRun | undefined;
   /**
@@ -150,8 +172,12 @@ export function RunFloor({
   runId: string | undefined;
   /** How far the run has got, from `runProgress`. */
   progress: RunProgress | undefined;
-  /** The past runs, as `GET /api/runs` lists them. */
-  history: readonly RunSummaryRow[];
+  /**
+   * The past runs, as `GET /api/runs` lists them, for the column beside the
+   * drawing. Without it that column is left out, as the Runs place does,
+   * where the list is the place itself.
+   */
+  history?: readonly RunSummaryRow[];
   /**
    * The run is over although no `run_finished` event said how it ended, as
    * the follower can report. Nothing is then shown as still at work.
@@ -164,14 +190,27 @@ export function RunFloor({
   checks?: readonly CheckRow[];
   reasonSentence: ReasonSentence;
 }) {
+  const fileNote = runFileNote(run, workflowOfThisRun);
   return (
     <div className="wf-floor">
       <div className="wf-floor-main">
-        {progress && <RunProgressStrip progress={progress} />}
+        {progress && (
+          <RunProgressStrip
+            progress={
+              workflowOfThisRun ? progress : withoutStageCount(progress)
+            }
+          />
+        )}
+        {fileNote !== undefined && (
+          <p className="wf-floor-note" data-testid="run-file-note">
+            {fileNote}
+          </p>
+        )}
         <Stages
           workflow={workflow}
           runId={runId}
           harness={harness}
+          harnessOfThisRun={harnessOfThisRun}
           text={text}
           workflowOfThisRun={workflowOfThisRun}
           run={run}
@@ -180,9 +219,11 @@ export function RunFloor({
           reasonSentence={reasonSentence}
         />
       </div>
-      <div className="wf-floor-side">
-        <RunHistoryList runs={history} />
-      </div>
+      {history !== undefined && (
+        <div className="wf-floor-side">
+          <RunHistoryList runs={history} />
+        </div>
+      )}
     </div>
   );
 }

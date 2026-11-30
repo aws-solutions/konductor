@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { StageDetail } from './StageDetail';
 import type { FollowedStage } from './core/run-follow';
+import { STATE_NOT_REPORTED } from './core/stage-detail';
 
 function stageOf(change: Partial<FollowedStage> = {}): FollowedStage {
   return {
@@ -27,6 +28,17 @@ function renderDetail(
     <StageDetail
       stage={stageOf(change)}
       runFinished={runFinished}
+      reasonSentence={reasonSentence}
+    />,
+  );
+}
+
+function renderUnreported(change: Partial<FollowedStage> = {}) {
+  return render(
+    <StageDetail
+      stage={stageOf(change)}
+      runFinished
+      reported={false}
       reasonSentence={reasonSentence}
     />,
   );
@@ -110,5 +122,22 @@ describe('StageDetail', () => {
 
     expect(container.querySelector('img')).toBeNull();
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(hostile);
+  });
+});
+
+describe('StageDetail of a stage the run did not report', () => {
+  it('says so instead of the state the stage carries', () => {
+    renderUnreported({ status: 'pending' });
+
+    expect(within(detail()).queryByText(/^State:/)).toBeNull();
+    expect(within(detail()).getByText(STATE_NOT_REPORTED)).toBeTruthy();
+  });
+
+  it('still names the stage, so the panel beside it has a heading', () => {
+    renderUnreported({ status: 'pending' });
+
+    expect(
+      within(detail()).getByRole('heading', { level: 2 }).textContent,
+    ).toBe('draft');
   });
 });

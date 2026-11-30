@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { RunStartUnsure } from '../execution/core';
+import { RunAlreadyActive, RunStartUnsure } from '../execution/core';
 import {
   EventWaits,
   HeldEvents,
@@ -106,6 +106,41 @@ describe('useRunController, what it tells the page', () => {
 
     expect(result.current.lifecycle.error).toBeUndefined();
     expect(result.current.lifecycle.status).toContain('draft');
+  });
+});
+
+// The page announces this sentence. A run this page started is drawn from the
+// file it kept, so counting its stages is the run's own count; a run it joined
+// is drawn against the file as it is saved now, whose stages are not that
+// run's to count.
+describe('useRunController, the sentence the page announces', () => {
+  it('counts the stages of a run it started itself', async () => {
+    const { events, result, started } = following();
+    await started();
+
+    await act(async () => {
+      events.answer(eventsAnswer([passed(1, 'draft'), finished(2, 'passed')]));
+    });
+
+    expect(result.current.lifecycle.status).toBe(
+      'Run passed. 1 of 2 stages passed.',
+    );
+  });
+
+  it('counts no stages of a run the server already had', async () => {
+    const { events, result, started } = following({
+      start: vi.fn(() =>
+        Promise.reject(new RunAlreadyActive('A run is going.', RUN_ID)),
+      ),
+    });
+    await started();
+
+    await act(async () => {
+      events.answer(eventsAnswer([passed(1, 'draft'), finished(2, 'passed')]));
+    });
+
+    expect(result.current.lifecycle.status).toBe('Run passed.');
+    expect(result.current.lifecycle.status).not.toContain('of 2');
   });
 });
 
@@ -395,8 +430,7 @@ describe('useRunController, a save while the run goes on', () => {
 
     expect(names(result.current.run)).toEqual(['draft', 'review']);
     expect(result.current.run?.stages[0]?.status).toBe('passed');
-    expect(result.current.progress?.passed).toBe(1);
-    expect(result.current.progress?.total).toBe(2);
+    expect(result.current.progress?.stages).toEqual({ passed: 1, total: 2 });
     expect(result.current.progress?.running).toBe('review');
     expect(names(result.current.runSource.source.view)).toEqual([
       'draft',

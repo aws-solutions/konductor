@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { shownStage } from './run-floor';
-import type { FollowedRun, FollowedStage } from './run-follow';
+import { FILE_NOT_OF_RUN, runFileNote, shownStage } from './run-floor';
+import {
+  applyRunEvents,
+  startFollowing,
+  type FollowedRun,
+  type FollowedStage,
+} from './run-follow';
 
 const stage = (
   name: string,
@@ -10,6 +15,9 @@ const stage = (
 
 const runOf = (...stages: FollowedStage[]): FollowedRun => ({
   stages,
+  reported: stages
+    .filter((one) => one.status !== 'pending')
+    .map((one) => one.name),
   next: 0,
   consoleOrder: [],
 });
@@ -39,5 +47,34 @@ describe('shownStage', () => {
       'a',
     );
     expect(shownStage(runOf(), undefined)).toBeUndefined();
+  });
+});
+
+describe('runFileNote', () => {
+  const run = applyRunEvents(startFollowing(['review']), [
+    { seq: 1, type: 'stage_state', stage: 'review', status: 'passed' },
+    { seq: 2, type: 'stage_state', stage: 'draft', status: 'passed' },
+  ]);
+
+  it('says nothing of a run drawn from the file it ran', () => {
+    expect(runFileNote(run, true)).toBeUndefined();
+  });
+
+  it('says nothing before there is a run to draw', () => {
+    expect(runFileNote(undefined, false)).toBeUndefined();
+  });
+
+  it('says the file is the one saved now, and names the stages it lost', () => {
+    expect(runFileNote(run, false)).toBe(
+      `${FILE_NOT_OF_RUN} This run also reported stages the file no longer has: draft.`,
+    );
+  });
+
+  it('names no stage when the file has every stage the run reported', () => {
+    const ofThisFile = applyRunEvents(startFollowing(['review']), [
+      { seq: 1, type: 'stage_state', stage: 'review', status: 'passed' },
+    ]);
+
+    expect(runFileNote(ofThisFile, false)).toBe(FILE_NOT_OF_RUN);
   });
 });

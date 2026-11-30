@@ -31,6 +31,15 @@ export function stageStateWord(
 }
 
 /**
+ * What stands where a stage's state would, for a stage no event of the run
+ * named while the run is read against a file it did not use. Whether such a
+ * stage ran, or was in that run at all, is not something the page can know:
+ * this version of the API keeps no workflow for a past run.
+ */
+export const STATE_NOT_REPORTED =
+  'This run reported nothing for this stage, and the API does not keep the file it used.';
+
+/**
  * Why a blocked stage stopped the run: the sentence for its reason, or the
  * code itself when the sentence is not known, as a later release may add
  * codes. `undefined` for a stage that is not blocked.

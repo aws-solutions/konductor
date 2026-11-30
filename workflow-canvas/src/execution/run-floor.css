@@ -66,6 +66,11 @@
   min-width: 0;
 }
 
+/* Without the column of past runs, the drawing takes the whole width. */
+.wf-floor:not(:has(.wf-floor-side)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 @media (max-width: 720px) {
   .wf-floor,
   .wf-floor-stages {

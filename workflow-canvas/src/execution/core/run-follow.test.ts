@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   applyRunEvents,
   CONSOLE_LINES_PER_RUN,
+  stageReported,
   startFollowing,
+  strayStages,
   type FollowedRun,
   type RunEvent,
 } from './run-follow';
@@ -53,6 +55,7 @@ describe('startFollowing', () => {
         { name: 'draft', status: 'pending', console: [], dropped: false },
         { name: 'review', status: 'pending', console: [], dropped: false },
       ],
+      reported: [],
       next: 0,
       consoleOrder: [],
     });
@@ -78,6 +81,7 @@ describe('applyRunEvents', () => {
           dropped: false,
         },
       ],
+      reported: ['draft', 'review'],
       outcome: { status: 'passed', exitCode: 0 },
       finishedAt: Date.parse('2026-10-24T04:12:23Z'),
       next: 7,
@@ -172,14 +176,33 @@ describe('applyRunEvents', () => {
     expect(run.next).toBe(3);
   });
 
-  it('ignores an event for a stage the run does not have', () => {
+  it('draws nothing for a stage the run does not have, but names it', () => {
     const run = follow([
       { seq: 1, type: 'stage_state', stage: 'other', status: 'running' },
       { seq: 2, type: 'console', stage: 'other', n: 1, text: 'stray' },
     ]);
 
     expect(run.stages).toEqual(startFollowing(ORDER).stages);
+    expect(strayStages(run)).toEqual(['other']);
     expect(run.next).toBe(2);
+  });
+
+  it('names each stage its events report once, in the order they came', () => {
+    const run = follow([
+      { seq: 1, type: 'stage_state', stage: 'review', status: 'running' },
+      { seq: 2, type: 'console', stage: 'review', n: 1, text: 'first' },
+      { seq: 3, type: 'stage_state', stage: 'draft', status: 'running' },
+    ]);
+
+    expect(run.reported).toEqual(['review', 'draft']);
+    expect(stageReported(run, 'draft')).toBe(true);
+  });
+
+  it('names no stage of a run no event has been read for', () => {
+    const run = startFollowing(ORDER);
+
+    expect(stageReported(run, 'draft')).toBe(false);
+    expect(strayStages(run)).toEqual([]);
   });
 
   it('changes nothing after the run has finished', () => {
