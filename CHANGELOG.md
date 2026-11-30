@@ -36,6 +36,25 @@ reference.
   check runs in one `python3` call per write. An interpreter failure during the check is reported as
   an environment problem.
 
+### Changed
+
+- konductor in `auto` mode now chooses per task between working alone and a team of spawned
+  `k-developer` writers, and says which in a `Plan:` line. Small work stays solo; two or more
+  sizable independent parts, or three or more phases end to end, make a team.
+- konductor stops to ask only when a person can answer: at an SOP name (unless the request says go
+  ahead), for a missing tool (it takes the closest alternative and says so in a `Plan changed:`
+  line), and for an ambiguous task where a wrong guess would be costly. SOP steps run with
+  `reply_channel_available=false` only when nobody can answer.
+- The phase-gate review rule in `context/k-direct-work.md` is a table by deliverable, read first
+  match, with the checker skill that runs when no gate review is due. A finding konductor would
+  reject goes to the user first, and into the final reply with the reason when nobody can answer.
+- Before reviewing, checking or writing a design doc, konductor loads the skill the request's
+  words point to: `adversarial-design-review`, `design-quality-check`, `doc-accuracy-analyzer` or
+  `system-design-patterns`.
+- The Specialist handoffs rules move from `context/k-core-rules.md` to a new
+  `context/k-specialist-rules.md`, which only the eight `k-*` specialists load. konductor's prompt
+  drops the `k-light-ui-testing` direct-execution exception and the TODO Tracking block.
+
 ## [2.0.0] - 2026-11-25
 
 ### Upgrade notes
