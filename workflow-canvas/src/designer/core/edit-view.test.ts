@@ -9,6 +9,7 @@ import {
 } from '../../test-support/fixtures';
 import { reduce } from './edit-reducer';
 import { openDocument, type EditEvent, type EditState } from './edit-state';
+import { CHECK_RUN_BLANK_ERROR } from './checks-spots';
 import { listedOf, problemsFor } from './problems';
 import {
   canSave,
@@ -18,6 +19,7 @@ import {
   saveBlocker,
   saveStatus,
   textOf,
+  writeBlocker,
   writtenOf,
 } from './edit-view';
 
@@ -253,6 +255,33 @@ describe('saveBlocker', () => {
   it('is nothing for a change that was not found wrong', () => {
     expect(saveBlocker(run(AGENT_CHANGE))).toBeUndefined();
     expect(canSave(run(AGENT_CHANGE))).toBe(true);
+  });
+
+  // The form marks a blank argument line invalid; Save has to agree, or it
+  // would persist an empty argv element the check would really run with.
+  const BLANK_RUN: EditEvent = {
+    type: 'set-check',
+    key: 'c1',
+    check: { id: 'readme-exists', kind: 'run', file: '', run: ['npm', ''] },
+  };
+
+  it('holds Save back for a blank run argument, and lets the YAML tab write it', () => {
+    const state = run(BLANK_RUN);
+
+    expect(writeBlocker(state)).toBe(CHECK_RUN_BLANK_ERROR);
+    expect(saveBlocker(state)).toBe(CHECK_RUN_BLANK_ERROR);
+    expect(canSave(state)).toBe(false);
+
+    const raw = reduce(state, {
+      type: 'set-text',
+      text: HELLO_TEXT.replace(
+        '    - id: readme-exists\n      file: README.md',
+        '    - id: readme-exists\n      run: [npm, ""]',
+      ),
+    })!;
+
+    expect(writeBlocker(raw)).toBeUndefined();
+    expect(canSave(raw)).toBe(true);
   });
 
   it('says to fix the problems when the check of the draft found errors', () => {
