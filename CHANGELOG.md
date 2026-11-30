@@ -87,6 +87,9 @@ reference.
   the files leave open, each as a question, a named assumption, or out of scope.
 - konductor's reviewer brief asks for a table of every rule or requirement in the request and its
   documents, each marked met, unmet or not testable with the file and line.
+- When code has rules or requirements in the request or its documents, konductor (or each writer
+  under a team plan) writes one failing test per rule first, unless the request rules out new
+  tests or new files.
 
 ## [2.0.0] - 2026-11-25
 
