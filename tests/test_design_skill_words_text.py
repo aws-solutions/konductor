@@ -23,7 +23,7 @@ def test_each_design_doc_skill_has_its_trigger_words():
 
 def test_konductor_declares_and_ships_each_named_skill():
     spec = json.loads((ROOT / "agents" / "konductor.agent-spec.json").read_text(encoding="utf-8"))
-    raw = json.dumps(spec)
+    declared = spec["dependencies"]["skills"]["skillNames"]
     for name in SKILLS:
         assert (ROOT / "skills" / name / "SKILL.md").is_file()
-        assert f'"{name}"' in raw
+        assert name in declared, name
