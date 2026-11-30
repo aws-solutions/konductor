@@ -142,7 +142,7 @@ OTHER_DOCUMENT_ROW = (
 CODE_ROW = "| code | yes, unless Verification Protocol item 2 exempts it | none |"
 NOT_BY_ITSELF_ROW = (
     '| a data model, schema or deployment configuration that does none of the "always" things | not by itself '
-    "| as above |"
+    "| `design-evaluation` for a data model or schema; none for a deployment configuration |"
 )
 
 
@@ -210,7 +210,7 @@ def test_parallel_parts_reach_the_user_branch_only_by_agreement_or_uncommitted()
     direct = _direct_work()
     assert "integrated tree" in direct
     assert "may commit its part on its own worktree branch" in direct
-    assert "propose the split to the user first when the user is waiting" in direct
+    assert "propose the split to the user first when the user is waiting, " + AGREED_SPLIT in direct
     assert "merge the parts in " + UNCOMMITTED_MERGE + ". When nobody can answer, always merge them this way." in direct
     assert "part of the parallel work the user agreed to" not in direct
     assert "Commit only when the user asks" in direct

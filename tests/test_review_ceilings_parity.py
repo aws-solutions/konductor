@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ORCHESTRATORS = ["konductor", "konductor-mux-orchestrator", "konductor-cmux-orchestrator"]
 ITEM_6_RE = re.compile(r"^6\. Review ceilings\..*$", re.MULTILINE)
-STOP_WORDING = "carried over or new"
+BLOCK_WORDING = "carried over or new"
 PREEXISTING_WORDING = "pre-existing"
 PREDATES_WORDING = "code the task did not add or change"
 OWN_OUTPUT_WORDING = "in the task's own output"
@@ -68,7 +68,7 @@ def test_item_6_is_identical_in_all_orchestrators():
 
 
 def test_item_6_keys_the_block_on_the_re_review_result():
-    assert STOP_WORDING in _item_6("konductor")
+    assert BLOCK_WORDING in _item_6("konductor")
 
 
 def test_item_6_lists_pre_existing_findings():
@@ -79,8 +79,11 @@ def test_mirrors_carry_the_four_pinned_clauses():
     for rel in MIRRORS:
         text = (ROOT / rel).read_text()
         assert "UNRESOLVED:" in text, rel
-        assert "stops and reports" not in text.replace("blocks done, and the orchestrator stops and reports it to you", ""), rel
-        for wording in (STOP_WORDING, PREEXISTING_WORDING, PREDATES_WORDING, OWN_OUTPUT_WORDING, OPEN_WORDING):
+        # sync-html-content.py keeps the old sentence as the `old` side of its chained edit.
+        if rel == "tools/build-user-guide/sync-html-content.py":
+            text = text.replace("blocks done, and the orchestrator stops and reports it to you", "")
+        assert "stops and reports" not in text, rel
+        for wording in (BLOCK_WORDING, PREEXISTING_WORDING, PREDATES_WORDING, OWN_OUTPUT_WORDING, OPEN_WORDING):
             assert wording in text, (rel, wording)
         assert NOT_IN_FIX_BRIEF_WORDING in text, rel
         assert FIX_CAUSED_QUALIFIER_WORDING in text, rel
@@ -240,7 +243,7 @@ def test_code_review_skill_matches_review_ceilings():
 def test_direct_work_refers_to_review_ceilings_once():
     text = (ROOT / "context/k-direct-work.md").read_text()
     assert text.count("Verification Protocol item 6") == 1
-    assert STOP_WORDING not in text
+    assert BLOCK_WORDING not in text
     assert "list what item 6 calls pre-existing" in text
     # The pointer governs the scope; the mirror does not paraphrase it.
     assert "one re-check or re-review as item 6 scopes it" in text
@@ -278,3 +281,13 @@ def test_the_code_review_skill_delivers_instead_of_stopping():
     text = (ROOT / "skills/code-review/SKILL.md").read_text()
     assert "report it under `UNRESOLVED:` with root cause analysis" in text
     assert "stop and escalate to the user" not in text
+
+
+def test_direct_work_and_the_pointers_name_the_unresolved_delivery():
+    direct = (ROOT / "context/k-direct-work.md").read_text()
+    assert "move on when it passes; otherwise leave it under `UNRESOLVED:` as item 6 says" in direct
+    assert "stop and report as item 6 says" not in direct
+    for rel in POINTER_FILES:
+        text = (ROOT / rel).read_text()
+        assert "keeps the task from closing as a clean pass (listed under `UNRESOLVED:`)" in text, rel
+        assert "says what blocks done" not in text, rel
