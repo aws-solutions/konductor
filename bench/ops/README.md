@@ -98,6 +98,7 @@ is the docs owner's page and points here.
 | `run-nudge-fill.sh` | The nudge study's fill stage in one command: `--plan` (free), `--go` (the 3 budget-skipped cells, cap 60 counted credits), `--judge-plan` (free), `--judge` (those two tasks, cap USD 0.5, then the 8-task report). |
 | `run-physical-ai-wave0.sh` | Physical AI wave 0 in one command. |
 | `repin-plant-release.sh` | Cuts plant-counted-r2 from the signed plant-counted-r1 with only the Kiro CLI pin changed to 3.7.0, signs it with the owner's key. Free. |
+| `run-plant-wave1.sh` | The owner's one command for counted plant wave 1 (70 trials, cap 45) inside the quiet-host container: `--plan` is free; the paid run refuses while another step holds /var/tmp/konductor-prompt-fix.lock, checks the kiro-cli pin on host and in the container, the quiet-host check, and spend so far plus 15 against the cap. Results in /var/tmp/plant-counted-r2/out-wave1; ledger /var/tmp/plant-wave1-spend.tsv. |
 | `post-restart-plant-check.sh` | Free check after a host restart: `bench plant-host-check` on plant-counted-r2 (quiet or not, each failed check), then `plant-wave.sh 0 --prepare-only`, the wave costs and the paid wave 1 command with its cap. Logs to /var/tmp/post-restart-plant-check.log. |
 | `run-skill-review.sh` | Skill keep-or-prune stage 1 step A: deepseek-3.2 checks the 5 signed pilot baselines. Paid, cap 150. |
 | `run-pilot-author.sh` | Keep-or-prune pilot step 1: writes the tasks. Paid. |
@@ -151,6 +152,7 @@ is the docs owner's page and points here.
 | `test-sign-arm-r2.sh` | Test of `sign-arm-r2.sh` with a throwaway key. Free. |
 | `test-strands-counted-trial.sh` | Paid-path test of `strands-counted-trial.sh` with stubs. Free. |
 | `test-wave0-paid-path.sh` | Regression test of `run-physical-ai-wave0.sh` on its paid path. Free. |
+| `test-run-plant-wave1.sh` | Stub test of `run-plant-wave1.sh` with a stub docker: `--plan`, each refusal, the paid path, the ledger. Free. |
 | `test-post-restart-plant-check.sh` | Stub test of `post-restart-plant-check.sh` (quiet and not-quiet host, each refusal, the cap from `--plan`). Free. |
 
 ## Scripts from `<workspace>/reports/next-experiment-2026-11-22/` (`bench/ops/next-experiment-2026-11-22/`)
