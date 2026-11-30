@@ -66,11 +66,10 @@ def test_each_request_gets_its_own_plan_line():
     assert "A later request in the same session starts with its own `Plan:` line." in _style()
 
 
-def test_a_skill_loaded_after_the_header_is_named():
-    assert (
-        "The cap covers the header line; when a Direct Work rule later loads another skill, write "
-        "`Skills added: <name>`."
-    ) in _style()
+def test_no_second_skills_line_kind():
+    # The judge cleaner (bench judge/markers.js) strips only `Skills:` lines; a `Skills added:` line would stay in
+    # the judge text and fail the blind-bundle cue check.
+    assert "Skills added" not in _style()
 
 
 def test_direct_work_points_at_the_header_lines():
