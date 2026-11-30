@@ -187,6 +187,12 @@ d334() { ROOT="$T/d334" PIN_REPO="$PIN" PIN_CLEAN=0 KIRO="$T/kiro" KIRO_SHA="$KS
   && ok "D-334 --plan: ten tasks with a reviewer of another family, 4 calls under the 90 cap, no call" || { bad "D-334 plan: rc $rc"; tail -4 "$T/log"; }
 : > "$T/calls"; d334 --go; rc=$?
 [ "$rc" = 64 ] && [ "$(calls)" = 0 ] && ok "D-334 --go needs the owner's own --cap" || bad "D-334 --go without --cap: rc $rc"
+: > "$T/calls"; d334 --go --cap 91; rc=$?
+[ "$rc" = 64 ] && [ "$(calls)" = 0 ] && ok "D-334 --go refuses a cap above the approved 90" || bad "D-334 --cap 91: rc $rc"
+: > "$T/calls"; flock -x "$T/job.lock" sleep 60 & HOLDER=$!; sleep 0.3
+d334 --go --cap 90; rc=$?
+pkill -P "$HOLDER" 2>/dev/null; kill "$HOLDER" 2>/dev/null; wait "$HOLDER" 2>/dev/null
+[ "$rc" = 1 ] && [ "$(calls)" = 0 ] && grep -q 'STOP: another debt-paid run holds' "$T/log" && ok "D-334 --go with the shared paid lock held: refused, no call" || { bad "D-334 lock: rc $rc"; tail -2 "$T/log"; }
 : > "$T/calls"; d334 --go --cap 90; rc=$?
 B5=$T/d334/calls
 [ "$rc" = 0 ] && [ "$(calls)" = 4 ] && [ "$(counted "$T/d334/ledger")" = 60 ] && [ "$(grep -c 'deepseek-3.2 recheck' "$T/calls")" = 2 ] \

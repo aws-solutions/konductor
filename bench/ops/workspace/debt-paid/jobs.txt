@@ -64,8 +64,8 @@ D-284 R3 recheck deepseek-3.2 - t9-bug-tabs-focus
 
 # D-334: the ten LITE tasks the gate blocks as hand-edited with no recheck of their current version (rubric criteria and
 # anchors, the no-git prompt line, fix keywords; 2026-11-22). Four calls of 3, 3, 3 and 1 tasks, each by a non-Claude family
-# that is neither the task's author nor its editor (apply-recheck.js families checks it); no writer, so FROM is -. Owner cap: not yet approved
-# (proposed 90 = 4 calls at the 21 worst case, rounded up). A fail is listed for Fable, not ruled: apply-recheck.js.
+# that is neither the task's author nor its editor (apply-recheck.js families checks it); no writer, so FROM is -. Owner cap: 90, approved 2026-11-30
+# (90 = 4 calls at the 21 worst case, rounded up). A fail is listed for Fable, not ruled: apply-recheck.js.
 cap D-334 90
 D-334 Q1 recheck deepseek-3.2 - t1-impl-job-retry t5-qa-checkout-strategy t5-qa-sync-strategy
 D-334 Q2 recheck glm-5 - t1-bug-event-listeners t1-ref-esm-migrate t6-req-field-inspections

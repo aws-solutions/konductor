@@ -6,7 +6,7 @@
 # Four calls (deepseek-3.2, glm-5, qwen3-coder-next, deepseek-3.2), each by a family that is neither the task's author nor its
 # editor. --plan (the default) is free: it checks the families, builds every bundle and prompt, and prints the calls and the
 # cap. --go is PAID and needs your own cap, in counted credits (15 per call or its real credits, whichever is more); the
-# job stops before the call that could pass it. Nothing is approved yet: the plan suggests 90.
+# job stops before the call that could pass it. The owner approved 90 on 2026-11-30; a higher --cap is refused.
 #   bash run-debt-d334-recheck.sh [--plan]
 #   bash run-debt-d334-recheck.sh --go --cap 90 [--call-worst N]
 # After the calls, a worker applies the results (free): `node debt-paid/apply-recheck.js REPO jobs.txt D-334 RESULTS --write`
@@ -26,8 +26,9 @@ while [ $# -gt 0 ]; do
   shift
 done
 if [ "$MODE" = --go ]; then
-  case "$CAP" in ''|*[!0-9]*) echo "--go needs --cap N, N a whole number of counted credits (the plan suggests 90)"; exit 64 ;; esac
+  case "$CAP" in ''|*[!0-9]*) echo "--go needs --cap N, N a whole number of counted credits (the owner approved 90)"; exit 64 ;; esac
   [ "$CAP" -ge 15 ] || { echo "--cap $CAP leaves no room for one 15-credit call"; exit 64; }
+  [ "$CAP" -le 90 ] || { echo "--cap $CAP is above the 90 the owner approved (2026-11-30); a higher cap needs a new approval"; exit 64; }
 fi
 : "${KONDUCTOR_WS:?set KONDUCTOR_WS to the owner workspace (the launcher in <workspace>/scripts sets it)}"
 . "$HERE/debt-paid/own-pin.sh"
