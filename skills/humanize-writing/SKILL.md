@@ -15,6 +15,8 @@ This skill rewrites text to strip out the statistical tells of LLM-generated wri
 
 **Scope.** This skill applies to any content writing, not just prose essays or articles: design documents, code comments and docstrings (edit these in place; the surrounding code and string literals are out of scope), user guides, technical guides, README files, PR/CR descriptions, user story documents, and business case documents.
 
+To read a reference file named below, call `get_skill` with the name `humanize-writing/references/<file>.md`, or open the file next to this SKILL.md.
+
 ## Your Task
 
 When given text to humanize:
