@@ -66,8 +66,11 @@ test('edits, adds, saves and removes workflow parameters', async ({
   await defaults.first().fill('Ship the change');
   await panel.getByRole('button', { name: 'Add parameter' }).click();
   await expectChipInsideIntent(designer.page, 2);
+  // Undo moves the YAML text back; the drawing and Properties keep the edits
+  // a save writes, so the chip stays with the rows the panel lists.
   await designer.page.getByRole('button', { name: 'Undo' }).click();
-  await expectChipInsideIntent(designer.page, 1);
+  await expect(names).toHaveCount(2);
+  await expectChipInsideIntent(designer.page, 2);
   await designer.page.getByRole('button', { name: 'Redo' }).click();
   await expectChipInsideIntent(designer.page, 2);
 
@@ -125,7 +128,8 @@ test('edits, adds, saves and removes workflow parameters', async ({
   await panel.getByRole('button', { name: 'Remove parameter' }).nth(1).click();
   await expectChipInsideIntent(designer.page, 1);
   await designer.page.getByRole('button', { name: 'Undo' }).click();
-  await expectChipInsideIntent(designer.page, 2);
+  await expect(names).toHaveCount(1);
+  await expectChipInsideIntent(designer.page, 1);
   await designer.page.getByRole('button', { name: 'Redo' }).click();
   await expectChipInsideIntent(designer.page, 1);
   await designer.save.click();

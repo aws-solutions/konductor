@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import { scalar } from './scalar-text';
+import { flowScalar, scalar } from './scalar-text';
+import { entryOf, stringsOf, writtenAs } from './source-readback';
 import {
   scalarSequencePatches,
   scalarSequenceSource,
@@ -15,9 +16,7 @@ import {
 import type { Written } from './stage-text';
 import {
   afterLine,
-  applyPatches,
   columnOf,
-  contentEnd,
   eolOf,
   hasComment,
   hasMapComments,
@@ -28,6 +27,8 @@ import {
   parseDocument,
   textScalar,
   uniquePair,
+  valueEnd,
+  type Pair,
   type SourcePatch,
   type TextScalar,
   type YAMLMap,
@@ -46,6 +47,8 @@ export const CHECK_ID_ERROR =
   'A check id must start with a lowercase letter or digit and contain only lowercase letters, digits or hyphens, up to 64 characters.';
 export const CHECK_DUPLICATE_ERROR = 'Check ids must be unique.';
 export const CHECK_RUN_ERROR = 'A run check needs at least one argument.';
+export const CHECK_RUN_BLANK_ERROR =
+  'A run check cannot have a blank argument line. Remove the empty line, or edit the arguments in the YAML tab to pass an empty one.';
 export const CHECK_ORDER_ERROR = 'Acceptance checks cannot be reordered here.';
 export const CHECK_COMMENTS_REASON =
   'This check collection contains comments, so rows cannot be added or removed here. Change the rows in the YAML tab.';
@@ -67,7 +70,8 @@ interface CheckSpot extends SourceRow {
   readonly flow: boolean;
   readonly fieldStart: number;
   readonly fieldEnd: number;
-  readonly fieldIndent: string;
+  /** What goes in front of the key when the field is rewritten. */
+  readonly fieldPrefix: string;
   readonly hasComments: boolean;
 }
 
@@ -102,14 +106,20 @@ function checkSpot(
   if (fields.length !== 1) return LAYOUT;
   const id = textScalar(idPair.value);
   const kind = filePair && filePair !== 'duplicate' ? 'file' : 'run';
-  const pair = fields[0]!;
+  const pair = fields[0]! as Pair;
   const key = textScalar(pair.key);
   const field =
-    kind === 'file'
-      ? textScalar(pair.value)
-      : scalarSequenceSource(text, pair.value);
+    kind === 'file' ? textScalar(pair.value) : scalarSequenceSource(text, pair);
   if (!id || !key || !field) return METADATA;
-  const rowEnd = flowSequence ? value.range[1] : contentEnd(value);
+  // A flow row ends after its closing brace, where `contentEnd` stops at the
+  // last scalar inside it and a new row would land between the two.
+  const rowEnd = valueEnd(value);
+  const keyLineStart = lineStart(text, key.range[0]);
+  // `- file: README.md` puts the field on the line of the dash, so a patch
+  // from the start of that line would take the dash with it.
+  const sharesDashLine = !/^[ \t]*$/.test(
+    text.slice(keyLineStart, key.range[0]),
+  );
   return {
     id,
     kind,
@@ -118,10 +128,13 @@ function checkSpot(
     start: flowSequence ? value.range[0] : lineStart(text, value.range[0]),
     contentEnd: rowEnd,
     lineStart: lineStart(text, value.range[0]),
-    lineEnd: flowSequence ? value.range[1] : afterLine(text, rowEnd),
-    fieldStart: value.flow ? key.range[0] : lineStart(text, key.range[0]),
-    fieldEnd: contentEnd(pair.value),
-    fieldIndent: ' '.repeat(columnOf(text, key.range[0])),
+    lineEnd: flowSequence ? rowEnd : afterLine(text, rowEnd),
+    fieldStart: value.flow || sharesDashLine ? key.range[0] : keyLineStart,
+    fieldEnd: valueEnd(pair.value),
+    fieldPrefix:
+      value.flow || sharesDashLine
+        ? ''
+        : ' '.repeat(columnOf(text, key.range[0])),
     hasComments:
       hasComment(value) ||
       value.items.some(
@@ -171,16 +184,21 @@ function acceptanceSpot(text: string): AcceptanceSpot | string {
   };
 }
 
+// The `run` list is always written in flow form, so its arguments are quoted
+// where a plain scalar would split on a `, ` or a bracket. A `file` path only
+// needs that when the row itself is flow.
+const fieldText = (check: CheckToWrite, flow: boolean) =>
+  check.kind === 'file'
+    ? `file: ${flow ? flowScalar(check.file) : scalar(check.file)}`
+    : `run: [${check.run.map(flowScalar).join(', ')}]`;
+
 function renderCheck(
   check: CheckToWrite,
   flow: boolean,
   indent: string,
   eol: string,
 ): string {
-  const value =
-    check.kind === 'file'
-      ? `file: ${scalar(check.file)}`
-      : `run: [${check.run.map(scalar).join(', ')}]`;
+  const value = fieldText(check, flow);
   return flow
     ? `{id: ${scalar(check.id)}, ${value}}`
     : `- id: ${scalar(check.id)}${eol}${indent}  ${value}`;
@@ -200,16 +218,10 @@ function checkFieldPatches(
     });
   }
   if (check.kind !== spot.kind) {
-    const value =
-      check.kind === 'file'
-        ? scalar(check.file)
-        : `[${check.run.map(scalar).join(', ')}]`;
     patches.push({
       start: spot.fieldStart,
       end: spot.fieldEnd,
-      text: spot.flow
-        ? `${check.kind}: ${value}`
-        : `${spot.fieldIndent}${check.kind}: ${value}`,
+      text: `${spot.fieldPrefix}${fieldText(check, spot.flow)}`,
     });
     return patches;
   }
@@ -219,7 +231,7 @@ function checkFieldPatches(
       patches.push({
         start: value.range[0],
         end: value.range[1],
-        text: scalar(check.file),
+        text: spot.flow ? flowScalar(check.file) : scalar(check.file),
       });
     }
     return patches;
@@ -304,6 +316,36 @@ function insertedPatch(
   return insertMapPair(text, spot.map, 'accept', value) ?? LAYOUT;
 }
 
+/** One check as the read-back guard compares it: its id and its one field. */
+type WantedCheck = readonly [
+  string,
+  'file' | 'run',
+  string | readonly string[],
+];
+
+const wanted = (check: CheckToWrite): WantedCheck =>
+  check.kind === 'file'
+    ? [check.id, 'file', check.file]
+    : [check.id, 'run', check.run];
+
+// The checks of `intent.accept` as the written text reads them, in file order.
+function readChecks(value: unknown): WantedCheck[] | undefined {
+  const accept = entryOf(entryOf(value, 'intent'), 'accept');
+  if (accept === undefined) return [];
+  if (!Array.isArray(accept)) return undefined;
+  const read: WantedCheck[] = [];
+  for (const item of accept) {
+    const id = entryOf(item, 'id');
+    const file = entryOf(item, 'file');
+    const run = stringsOf(entryOf(item, 'run'));
+    if (typeof id !== 'string') return undefined;
+    if (typeof file === 'string') read.push([id, 'file', file]);
+    else if (run) read.push([id, 'run', run]);
+    else return undefined;
+  }
+  return read;
+}
+
 export function checkCollectionBlocker(
   text: string,
   collection: 'accept',
@@ -348,5 +390,5 @@ export function withAcceptanceChecks(
   if (typeof changed === 'string') return { ok: false, reason: changed };
   const patches =
     changed === undefined ? [] : Array.isArray(changed) ? changed : [changed];
-  return { ok: true, text: applyPatches(text, patches) };
+  return writtenAs(text, patches, checks.map(wanted), readChecks, LAYOUT);
 }
