@@ -41,7 +41,7 @@ def test_no_reply_channel_only_when_nobody_can_answer():
     text = _direct_work()
     assert (
         "run the SOP's steps as that team; when nobody can answer, pass `reply_channel_available=false` "
-        "where the SOP has it."
+        "and an explicit `output_dir` where the SOP has them."
     ) in text
     assert "as that team, with `reply_channel_available=false`" not in text
 
@@ -77,6 +77,6 @@ def test_an_ambiguous_task_asks_only_when_a_wrong_guess_costs():
 
 def test_nobody_can_answer_is_defined_and_never_inferred():
     assert (
-        "Nobody can answer only when the session is non-interactive (CI, a script, `--no-interactive`) or the "
-        "request says no one will reply; never infer it from tone or urgency."
+        "Nobody can answer only when the request or the project's own instructions say no one will reply (for "
+        "example a CI job or a script); never infer it from tone or urgency."
     ) in _direct_work()
