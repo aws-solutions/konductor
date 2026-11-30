@@ -1,7 +1,7 @@
 ---
 name: app-discovery
-version: 1.0.1
-description: 'Use before writing E2E tests or a test plan, or when asked to crawl a deployed web app: maps its pages, controls and form rules into a discovery report. Loads dom-inspection for form rules.'
+version: 1.0.2
+description: Use before writing E2E tests or a test plan, or to crawl a deployed web app. Maps its pages, controls and form rules into a discovery report, loading dom-inspection for form rules. Not for ranking tests (use e2e-test-strategy).
 tags: [discovery, browser, dom, testing, playwright, app-inspection]
 ---
 

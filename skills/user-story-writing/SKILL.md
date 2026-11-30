@@ -1,7 +1,7 @@
 ---
 name: user-story-writing
-description: 'Use when asked for user stories, epics or acceptance criteria, or to turn a feature idea into backlog items, even with no requirements doc. INVEST; MVP 10-15 stories, full 30-40.'
-version: 1.1.1
+description: Use when asked for user stories, epics or acceptance criteria, or to turn a feature idea into backlog items, even with no requirements doc. INVEST; MVP 10-15 stories, full 30-40. Not for requirements.md (use kiro-requirements-generation).
+version: 1.1.2
 tags: [skill, user-stories, agile, invest, acceptance-criteria, requirements]
 ---
 

@@ -45,6 +45,13 @@ reference.
   needs each one. `tests/skill_quality.py` now fails any SKILL.md or reference file over that limit,
   with no baseline entries.
 
+### Changed
+
+- 21 skill descriptions now end with "Not for X (use Y)" naming the closest neighbor, among them
+  `backend-review` and `frontend-review`, `mux-dispatch` and `cmux-dispatch`, `design-doc-guidelines` and
+  `design-quality-check`, and `infra-validation`, `policy-validation` and `smithy-validation`, so the text a
+  model chooses from says where each skill stops.
+
 ## [2.0.0] - 2026-11-25
 
 ### Upgrade notes
