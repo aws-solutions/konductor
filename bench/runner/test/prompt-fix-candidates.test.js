@@ -198,7 +198,7 @@ test('the v5q candidate (v4, then Q1, Q2, Q3, C5, L2, L3, L4 and L6) applies onc
   // The Sage edits: every one that is not in doubt is in the arm, every one in doubt waits for Fable.
   const afterPrompt = (e) => (e.file.endsWith('#systemPrompt') ? prompt : v5.get(e.file));
   for (const e of SAGE_EDITS) {
-    assert.equal(Boolean(e.doubt), ['S414.3', 'S416.3', 'S420.7'].includes(e.fix), `${e.fix}: doubt flag (S415.1 was dropped by Fable and is not listed)`);
+    assert.equal(Boolean(e.doubt), false, `${e.fix}: Fable ruled on every doubt, so no edit is held back`);
     const has = (afterPrompt(e) ?? '').includes(e.after.trim()); // a file only a doubted edit touches is not written at all
     // An edit that a later edit rewrote (S421.1 by C5) is checked by its own text elsewhere; the rest must be present or, in doubt, absent.
     if (e.fix === 'S421.1' || e.fix === 'S414.2' || e.fix === 'S414.4') continue;
@@ -257,39 +257,37 @@ test('build-candidates --with v5q writes the Sage files and puts them in the var
   console.log = (x) => logs.push(x);
   try { assert.equal(main(['--repo', repo, '--out', d, '--with', 'v5q']), 0); } finally { console.log = quiet; }
   assert.ok(fs.existsSync(path.join(d, 'skills/constraints/SKILL.md')) && fs.existsSync(path.join(d, 'context/k-orchestrator-routing-rules.md')));
-  assert.ok(!fs.existsSync(path.join(d, 'skills/code-review/SKILL.md')), 'S420.7 is in doubt: the code-review skill stays as in v4');
-  assert.match(logs.join('\n'), /skill:constraints=.*sop:k-light-ui-testing=/);
+  assert.ok(fs.existsSync(path.join(d, 'skills/code-review/SKILL.md')), 'S420.7 (Fable: keep) changes the code-review skill');
+  assert.match(logs.join('\n'), /skill:constraints=.*skill:code-review=.*sop:k-light-ui-testing=/);
 });
 
-test('the v5q-ruled set adds the three doubted edits Fable ruled keep (S414.3, S416.3, S420.7) and nothing else', { skip: !hasBase && 'no c042c7ba in this clone' }, () => {
+test('Fable\'s verdicts on the four doubts: S414.3, S416.3 and S420.7 are in the arm, S415.1 is dropped and the v4 wording stays', { skip: !hasBase && 'no c042c7ba in this clone' }, () => {
   const fs = require('node:fs');
   const { main } = require('../../ops/prompt-fixes/build-candidates.js');
-  const run = (set) => {
-    const d = mkScratch(`pfcr-${set}-`);
-    const quiet = console.log;
-    console.log = () => {};
-    try { assert.equal(main(['--repo', repo, '--out', d, '--with', set]), 0); } finally { console.log = quiet; }
-    return d;
-  };
-  const plain = run('v5q');
-  const ruled = run('v5q-ruled');
-  const read = (d, f) => fs.readFileSync(path.join(d, f), 'utf8');
-  assert.ok(!fs.existsSync(path.join(plain, 'skills/code-review/SKILL.md')) && fs.existsSync(path.join(ruled, 'skills/code-review/SKILL.md')), 'S420.7 only in the ruled set');
-  for (const e of SAGE_EDITS.filter((x) => x.doubt)) {
-    const text = e.file.endsWith('#systemPrompt') ? JSON.parse(read(ruled, 'agents/konductor.agent-spec.json')).config.systemPrompt : read(ruled, e.file);
-    assert.ok(text.includes(e.after.trim()), `${e.fix} is in the ruled set`);
+  const d = mkScratch('pfcv-');
+  const quiet = console.log;
+  console.log = () => {};
+  try { assert.equal(main(['--repo', repo, '--out', d, '--with', 'v5q']), 0); } finally { console.log = quiet; }
+  const read = (f) => fs.readFileSync(path.join(d, f), 'utf8');
+  const prompt = JSON.parse(read('agents/konductor.agent-spec.json')).config.systemPrompt;
+  for (const fix of ['S414.3', 'S416.3', 'S420.7']) {
+    const e = SAGE_EDITS.find((x) => x.fix === fix);
+    const text = e.file.endsWith('#systemPrompt') ? prompt : read(e.file);
+    assert.ok(text.includes(e.after.trim()), `${fix} is in the arm`);
   }
-  assert.equal(read(plain, 'context/k-core-rules.md'), read(ruled, 'context/k-core-rules.md'));
+  assert.ok(!SAGE_EDITS.some((e) => e.fix === 'S415.1'), 'S415.1 is not listed');
+  assert.ok(read('context/k-direct-work.md').includes('gives the parameters, or nobody can answer, do not stop at the name:'), 'the v4 wording "gives the parameters" stays');
+  assert.ok(SAGE_EDITS.some((e) => e.fix === 'S415.2'), 'S415.2 to S415.5 stay');
   const err = console.error;
   console.error = () => {};
-  try { assert.equal(main(['--repo', repo, '--out', mkScratch('pfcr-x-'), '--with', 'v5q-nope']), 64); } finally { console.error = err; }
+  try { assert.equal(main(['--repo', repo, '--out', mkScratch('pfcv-x-'), '--with', 'v5q-ruled']), 64, 'the ruled set is gone'); } finally { console.error = err; }
 });
 
 test('build-candidates refuses a written installed file the variant ops would leave out, so an edit cannot be dropped silently', { skip: !hasBase && 'no c042c7ba in this clone' }, () => {
   const { unmappedFiles } = require('../../ops/prompt-fixes/build-candidates.js');
   assert.deepEqual(unmappedFiles(['skills/constraints/SKILL.md', 'cli/README.md', 'docs/user-guide/concepts.md', 'context/k-specialist-rules.md']), []);
   assert.deepEqual(unmappedFiles(['skills/other/SKILL.md', 'context/k-new.md']), ['skills/other/SKILL.md', 'context/k-new.md']);
-  for (const set of ['v5q', 'v5q-ruled']) {
+  for (const set of ['v5q']) {
     const { main } = require('../../ops/prompt-fixes/build-candidates.js');
     const quiet = console.log;
     console.log = () => {};
