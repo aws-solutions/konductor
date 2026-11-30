@@ -296,6 +296,9 @@ function editItem(
     };
   }
   const additions: Line[] = [];
+  // An emptied text field loses its line rather than writing `""`: an empty
+  // default satisfies a required param on a run, so the two are not the same.
+  const removed = new Set<number>();
   for (const key of ['description', 'default', 'required'] as const) {
     const beforeValue =
       key === 'required' ? (before.required ?? false) : (before[key] ?? '');
@@ -305,6 +308,10 @@ function editItem(
     const value =
       key === 'required' ? String(param.required) : scalar(param[key]);
     if (field) {
+      if (key !== 'required' && param[key] === '') {
+        removed.add(field.line);
+        continue;
+      }
       const line = lines[field.line]!;
       lines[field.line] = {
         ...line,
@@ -312,6 +319,20 @@ function editItem(
       };
     } else if (key === 'required' ? param.required : param[key] !== '') {
       additions.push({ text: `${fieldIndent}${key}: ${value}`, eol });
+    }
+  }
+  if (removed.size > 0) {
+    const left = [...item.fields.values()].filter(
+      (field) => !removed.has(field.line),
+    );
+    lines = lines.filter((_, index) => !removed.has(index));
+    if (left.length === 0 && additions.length === 0) {
+      const header = lines[0]!;
+      const colon = header.text.indexOf(':');
+      lines[0] = {
+        ...header,
+        text: `${header.text.slice(0, colon + 1)} {}${header.text.slice(colon + 1)}`,
+      };
     }
   }
   if (additions.length === 0) return lines;
@@ -339,7 +360,11 @@ export function paramsInPlaceBlocker(
   return typeof plan === 'string' ? plan : undefined;
 }
 
-/** Writes changed parameter ranges while preserving every other byte. */
+/**
+ * Writes changed parameter ranges while preserving every byte the change does
+ * not touch. An emptied `description` or `default` loses its line, and the
+ * last declaration removed takes the `params:` key with it.
+ */
 export function withParams(
   text: string,
   params: readonly ParamToWrite[],
@@ -390,8 +415,13 @@ export function withParams(
     if (typeof edited === 'string') return { ok: false, reason: edited };
     appendLines(body, [...item.lead, ...edited], plan.eol);
   }
+  // A `params:` key with nothing under it is YAML null, which the server
+  // refuses, so the last declaration takes the key with it. Lines left under
+  // the key keep it, since they would otherwise read as part of the file.
+  const keyLines =
+    body.length === 0 && plan.rest.length === 0 ? plan.key : plan.key + 1;
   const output = [
-    ...plan.lines.slice(0, plan.key + 1),
+    ...plan.lines.slice(0, keyLines),
     ...body,
     ...plan.rest,
     ...plan.lines.slice(plan.next),
