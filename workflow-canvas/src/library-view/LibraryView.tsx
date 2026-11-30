@@ -23,7 +23,7 @@ import type { LibraryEntry, WorkflowDocument } from '../api/types';
 import { DesignView } from '../design-view/DesignView';
 import type { Scheduler } from '../execution/core';
 import { timerScheduler } from '../execution/timer-scheduler';
-import { COPY_UNCERTAIN_CODE, type NextPorts } from '../next-ui/next-http';
+import { ROOT_UNCERTAIN_CODE, type NextPorts } from '../next-ui/next-http';
 import { useEditor } from '../designer/use-editor';
 import type { LoadedWorkflow } from '../workflow/load-workflow';
 
@@ -274,7 +274,7 @@ export function LibraryView({
         onCopy(document);
       })
       .catch((error: unknown) => {
-        if (error instanceof ApiError && error.code === COPY_UNCERTAIN_CODE) {
+        if (error instanceof ApiError && error.code === ROOT_UNCERTAIN_CODE) {
           onCopyUncertain(error.message);
         } else {
           setCopyFailure(messageOf(error, 'The workflow was not copied.'));

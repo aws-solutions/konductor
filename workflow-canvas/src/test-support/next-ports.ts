@@ -28,6 +28,9 @@ export function fakeNextPorts(over: Partial<NextPorts> = {}): NextPorts {
     listLibrary: vi.fn(() => Promise.resolve([])),
     getLibrary: vi.fn(() => Promise.reject(new Error('No library entry.'))),
     copyLibrary: vi.fn(() => Promise.reject(new Error('No library copy.'))),
+    createWorkflow: vi.fn(() =>
+      Promise.reject(new Error('No workflow was created.')),
+    ),
     listRuns: vi.fn(() => Promise.resolve([])),
     startRun: vi.fn(() => Promise.resolve('20261024-0412-a7b3c')),
     readChecks: vi.fn(() => Promise.resolve({})),

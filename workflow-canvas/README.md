@@ -88,6 +88,7 @@ canvas calls. It covers these operations:
 | `POST /api/session`             | `createSession`       | Exchange the launch code for a token    |
 | `GET /api/workflow`             | `getWorkflow`         | Load a workflow                         |
 | `PUT /api/workflow`             | `saveWorkflow`        | Save a workflow                         |
+| `POST /api/workflows`           | `createWorkflow`      | Create a workflow and open it           |
 | `GET /api/library`              | `listLibrary`         | List shipped workflows                  |
 | `GET /api/library/{name}`       | `getLibraryWorkflow`  | Open a shipped workflow read-only       |
 | `POST /api/library/{name}/copy` | `copyLibraryWorkflow` | Copy a shipped workflow                 |
@@ -167,6 +168,28 @@ know, and requests with a field the contract does not name are refused.
   and `run`.
 
 CI runs it on each pull request, and `npm test` includes it.
+
+## Creating a workflow
+
+`POST /api/workflows` writes `<name>.yml` in the workflow folder and makes it
+the root of this session, as a Library copy does, and the new file starts
+untrusted. The body carries the `name` and, optionally, the `text` to write.
+A text is held to the rules of a save: it must pass the same check as
+`POST /api/validate` with no errors, a `name` key in it must equal the `name`
+asked for, and it is refused with the same 413 and the same 422
+`invalid_workflow` diagnostics. With no text the server writes the smallest
+valid workflow: the `format`, the `name`, a `version`, a placeholder
+`intent.outcome` and one stage with a `name` and the first agent that
+`GET /api/agents` lists.
+
+The refusals come in this order: the body, the text, a name the folder already
+has (409 `conflict`, never overwritten), and a run active anywhere in the
+workspace (409 `already_running`, which names that run). Each one writes no
+file and leaves the root where it was. If a create gets no reply, a 408, 429
+or 5xx, or an unreadable 200 response, the page reads `GET /api/workflow` and
+opens the new workflow only when the root is the name it asked for with the
+text it sent; anything else blocks editing and running until the page is
+reloaded, exactly as a Library copy does.
 
 ## The Library
 
