@@ -67,6 +67,7 @@
 # ops/prompt-fixes/planonly.js are hashed into $FU/planonly/freeze.json at the first paid start; a change to either stops the step.
 # Test overrides (each needs a test OWN_LOCK, D-332; LOCK_TRACE records every lock opened): S, R, BENCH_JS, HOST_CHECK=0 (no AWS, login or namespace check), GIT_CHECK=0, KBIN, KBIN_PIN, OWN_LOCK,
 # CARD_CAP, PY312, V5Q_ARM (an arm spec, so the test builds no arm), V5Q_CAP.
+# Sourced with FOLLOWUP_LIB=1 it only defines its helpers and variables (S defaults to FOLLOWUP_DEFAULT_S): run-rerun-v5.sh does that.
 set -u -o pipefail
 
 # A stub test sets S, R, BENCH_JS, KBIN, HOST_CHECK=0 or GIT_CHECK=0. It must also set its own OWN_LOCK: with the default it
@@ -81,7 +82,7 @@ fi
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 R=${R:-$(cd "$HERE/../../.." && pwd -P)}
-S=${S:-/var/tmp/konductor-prompt-fix-v4}
+S=${S:-${FOLLOWUP_DEFAULT_S:-/var/tmp/konductor-prompt-fix-v4}}
 OLD=$S/runs
 FU=$S/followup
 LOG=$S/followup.log
@@ -721,6 +722,9 @@ planonly_plan() {
 # the real one (D-332).
 trace_lock() { [ -z "${LOCK_TRACE:-}" ] || echo "$OWN_LOCK" >> "$LOCK_TRACE"; }
 lock_free() { [ ! -e "$OWN_LOCK" ] || { trace_lock; (exec 8> "$OWN_LOCK" && flock -n 8); }; }
+
+# run-rerun-v5.sh sources this file for its helpers (FOLLOWUP_LIB=1, FOLLOWUP_DEFAULT_S the study folder) and runs its own steps.
+[ "${FOLLOWUP_LIB:-0}" = 1 ] && return 0
 
 LOCK_MSG="another prompt-fix step (blind-rejudge, arms, carddemo, v5q, l1probe, planonly or pairwise) holds $OWN_LOCK; nothing started. Wait for it to end (tail $LOG), then rerun"
 

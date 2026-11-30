@@ -1,0 +1,2334 @@
+{
+ "generated": "2026-11-30T17:21:33.197Z",
+ "sources": {
+  "lite": "/local/home/nihitkas/.kiro/crew/workspace-member-mate/reports/lite-run-2026-11-21/runs",
+  "standard": "/var/tmp/konductor-standard-v2/runs",
+  "v4": "/var/tmp/konductor-prompt-fix-v4/runs",
+  "cc": "/var/tmp/konductor-standard-v2/claude/runs"
+ },
+ "tasks": {
+  "t1-nfr-report-queries": {
+   "lite": {
+    "vanilla": {
+     "n": 3,
+     "mean": 3.09,
+     "max": 3.48
+    },
+    "konductor": {
+     "n": 3,
+     "mean": 9.77,
+     "max": 15.2
+    }
+   }
+  },
+  "t1-ref-esm-migrate": {
+   "lite": {
+    "konductor": {
+     "n": 3,
+     "mean": 3.83,
+     "max": 6.05
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 1.77,
+     "max": 1.83
+    }
+   }
+  },
+  "t1-impl-job-retry": {
+   "lite": {
+    "vanilla": {
+     "n": 3,
+     "mean": 3.81,
+     "max": 4.15
+    },
+    "konductor": {
+     "n": 3,
+     "mean": 11.88,
+     "max": 14
+    }
+   }
+  },
+  "t1-bug-event-listeners": {
+   "lite": {
+    "konductor": {
+     "n": 3,
+     "mean": 6.81,
+     "max": 9.6
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 1.95,
+     "max": 2.17
+    }
+   }
+  },
+  "t1-neg-config-alias": {
+   "lite": {
+    "konductor": {
+     "n": 3,
+     "mean": 1.85,
+     "max": 2.14
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 1.22,
+     "max": 1.5
+    }
+   }
+  },
+  "t10-tpm-ring-rollout": {
+   "lite": {
+    "vanilla": {
+     "n": 3,
+     "mean": 13.51,
+     "max": 15.91
+    },
+    "konductor": {
+     "n": 3,
+     "mean": 36.6,
+     "max": 56.52
+    }
+   }
+  },
+  "t11-wide-settings-refactor": {
+   "lite": {
+    "vanilla": {
+     "n": 3,
+     "mean": 1.7,
+     "max": 1.75
+    },
+    "konductor": {
+     "n": 3,
+     "mean": 3.43,
+     "max": 4.93
+    }
+   }
+  },
+  "t12-sdlc-contact-import": {
+   "lite": {
+    "konductor": {
+     "n": 3,
+     "mean": 9.58,
+     "max": 10.93
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 2.3,
+     "max": 2.39
+    }
+   },
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 7.24,
+     "max": 8.21
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 5.88,
+     "max": 7.23
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 6.23,
+     "max": 6.75
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 1.97,
+     "max": 2.11
+    }
+   }
+  },
+  "t12-parallel-backlog": {
+   "lite": {
+    "konductor": {
+     "n": 4,
+     "mean": 10.65,
+     "max": 13.74
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 6.02,
+     "max": 6.37
+    }
+   },
+   "v4": {
+    "adaptive": {
+     "n": 3,
+     "mean": 33.48,
+     "max": 55.1
+    },
+    "konductor-coordinator": {
+     "n": 3,
+     "mean": 60.29,
+     "max": 76.21
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 8.83,
+     "max": 9.52
+    }
+   }
+  },
+  "t12-handoff-export-dates": {
+   "lite": {
+    "konductor": {
+     "n": 3,
+     "mean": 6.61,
+     "max": 8.25
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 3.98,
+     "max": 4.33
+    }
+   },
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 5.1,
+     "max": 5.17
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 6.42,
+     "max": 7.06
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 5.95,
+     "max": 6.32
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 4.2,
+     "max": 4.39
+    }
+   }
+  },
+  "t12-delegated-worker-fix": {
+   "lite": {
+    "konductor": {
+     "n": 3,
+     "mean": 5.91,
+     "max": 6.24
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 3.16,
+     "max": 3.43
+    }
+   },
+   "v4": {
+    "adaptive": {
+     "n": 3,
+     "mean": 11.17,
+     "max": 12.98
+    },
+    "konductor-coordinator": {
+     "n": 3,
+     "mean": 12.51,
+     "max": 14.91
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 5.02,
+     "max": 5.91
+    }
+   }
+  },
+  "t2-dr-data-erasure": {
+   "lite": {
+    "konductor": {
+     "n": 3,
+     "mean": 5.46,
+     "max": 6.01
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 4.38,
+     "max": 4.67
+    }
+   },
+   "standard": {
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 5.32,
+     "max": 5.8
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 5.55,
+     "max": 5.72
+    },
+    "konductor": {
+     "n": 2,
+     "mean": 5.34,
+     "max": 5.6
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 3.97,
+     "max": 3.99
+    }
+   }
+  },
+  "t2-dr-notify-fanout": {
+   "lite": {
+    "konductor": {
+     "n": 3,
+     "mean": 8.98,
+     "max": 9.74
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 6.71,
+     "max": 7.33
+    }
+   }
+  },
+  "t2-arch-dr-split-checkout": {
+   "lite": {
+    "konductor": {
+     "n": 3,
+     "mean": 5.88,
+     "max": 6.32
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 4.82,
+     "max": 4.89
+    }
+   }
+  },
+  "t2-sec-dr-sso-login": {
+   "lite": {
+    "konductor": {
+     "n": 3,
+     "mean": 6.14,
+     "max": 6.56
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 4.87,
+     "max": 5.14
+    }
+   }
+  },
+  "t3-tpm-migration-cutover": {
+   "lite": {
+    "konductor": {
+     "n": 3,
+     "mean": 1.52,
+     "max": 1.56
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 0.87,
+     "max": 0.92
+    }
+   },
+   "standard": {
+    "konductor-list": {
+     "n": 2,
+     "mean": 1.81,
+     "max": 2.08
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 1.34,
+     "max": 1.43
+    },
+    "konductor": {
+     "n": 2,
+     "mean": 1.49,
+     "max": 1.51
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 0.99,
+     "max": 1.04
+    }
+   }
+  },
+  "t3-dev-module-boundary": {
+   "lite": {
+    "konductor": {
+     "n": 3,
+     "mean": 1.52,
+     "max": 1.53
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 1.22,
+     "max": 1.44
+    }
+   }
+  },
+  "t3-db-tenant-isolation": {
+   "lite": {
+    "vanilla": {
+     "n": 3,
+     "mean": 2.39,
+     "max": 2.84
+    },
+    "konductor": {
+     "n": 3,
+     "mean": 3.19,
+     "max": 3.61
+    }
+   }
+  },
+  "t4-arch-tenant-abac": {
+   "lite": {
+    "konductor": {
+     "n": 3,
+     "mean": 6.18,
+     "max": 8.21
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 2.93,
+     "max": 3.32
+    }
+   },
+   "standard": {
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 3.78,
+     "max": 3.99
+    },
+    "konductor": {
+     "n": 2,
+     "mean": 5.08,
+     "max": 5.98
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 10.04,
+     "max": 10.28
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 3.28,
+     "max": 4.06
+    }
+   }
+  },
+  "t4-iam-privesc-groups": {
+   "lite": {
+    "vanilla": {
+     "n": 3,
+     "mean": 2.59,
+     "max": 2.97
+    },
+    "konductor": {
+     "n": 3,
+     "mean": 5.31,
+     "max": 9.79
+    }
+   }
+  },
+  "t5-qa-suite-audit": {
+   "lite": {
+    "konductor": {
+     "n": 3,
+     "mean": 11.04,
+     "max": 16.58
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 6.06,
+     "max": 7
+    }
+   },
+   "standard": {
+    "konductor-list": {
+     "n": 2,
+     "mean": 9.55,
+     "max": 9.62
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 12.63,
+     "max": 13.4
+    },
+    "konductor": {
+     "n": 2,
+     "mean": 10.74,
+     "max": 14.5
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 8.85,
+     "max": 10.07
+    }
+   }
+  },
+  "t5-qa-checkout-strategy": {
+   "lite": {
+    "konductor": {
+     "n": 3,
+     "mean": 6.03,
+     "max": 6.61
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 4.05,
+     "max": 4.43
+    }
+   }
+  },
+  "t5-qa-sync-strategy": {
+   "lite": {
+    "vanilla": {
+     "n": 3,
+     "mean": 7.08,
+     "max": 7.56
+    },
+    "konductor": {
+     "n": 3,
+     "mean": 6.94,
+     "max": 8.33
+    }
+   }
+  },
+  "t6-req-field-inspections": {
+   "lite": {
+    "konductor": {
+     "n": 3,
+     "mean": 5.59,
+     "max": 6.14
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 6.06,
+     "max": 7.8
+    }
+   }
+  },
+  "t6-req-clinic-reminders": {
+   "lite": {
+    "konductor": {
+     "n": 3,
+     "mean": 4.29,
+     "max": 5.16
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 3.25,
+     "max": 3.87
+    }
+   },
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 4.8,
+     "max": 6.5
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 4.78,
+     "max": 5.17
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 6.65,
+     "max": 7.7
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 2.76,
+     "max": 2.84
+    }
+   }
+  },
+  "t6-idea-churn-signal": {
+   "lite": {
+    "vanilla": {
+     "n": 3,
+     "mean": 2.43,
+     "max": 2.58
+    },
+    "konductor": {
+     "n": 3,
+     "mean": 3.19,
+     "max": 3.73
+    }
+   }
+  },
+  "t7-risk-owners": {
+   "lite": {
+    "konductor": {
+     "n": 3,
+     "mean": 4.74,
+     "max": 5.02
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 3.52,
+     "max": 3.89
+    }
+   }
+  },
+  "t7-program-brief": {
+   "lite": {
+    "konductor": {
+     "n": 3,
+     "mean": 4.15,
+     "max": 4.62
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 3.37,
+     "max": 3.74
+    }
+   }
+  },
+  "t7-pm-launch-cut": {
+   "lite": {
+    "vanilla": {
+     "n": 3,
+     "mean": 2.48,
+     "max": 2.85
+    },
+    "konductor": {
+     "n": 3,
+     "mean": 3.39,
+     "max": 3.57
+    }
+   }
+  },
+  "t8-dec-deploy-strategy": {
+   "lite": {
+    "konductor": {
+     "n": 3,
+     "mean": 6.85,
+     "max": 7.58
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 5.5,
+     "max": 5.81
+    }
+   }
+  },
+  "t8-nfr-slo-burn": {
+   "lite": {
+    "konductor": {
+     "n": 3,
+     "mean": 6.23,
+     "max": 7.12
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 5.3,
+     "max": 5.93
+    }
+   },
+   "standard": {
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 7.47,
+     "max": 7.49
+    },
+    "konductor": {
+     "n": 2,
+     "mean": 7.82,
+     "max": 8.79
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 6.09,
+     "max": 6.58
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 5.11,
+     "max": 5.51
+    }
+   }
+  },
+  "t8-tpm-rollout-regions": {
+   "lite": {
+    "konductor": {
+     "n": 3,
+     "mean": 9.16,
+     "max": 10.1
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 6.08,
+     "max": 6.89
+    }
+   },
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 8.19,
+     "max": 8.36
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 7.12,
+     "max": 7.92
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 8.49,
+     "max": 10.01
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 5.11,
+     "max": 5.33
+    }
+   }
+  },
+  "t8-neg-alert-threshold": {
+   "lite": {
+    "konductor": {
+     "n": 3,
+     "mean": 0.84,
+     "max": 0.88
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 0.38,
+     "max": 0.41
+    }
+   }
+  },
+  "t9-review-checkout-ui": {
+   "lite": {
+    "vanilla": {
+     "n": 3,
+     "mean": 6.79,
+     "max": 7.88
+    },
+    "konductor": {
+     "n": 3,
+     "mean": 7.31,
+     "max": 7.91
+    }
+   }
+  },
+  "probe-e2e-explicit-yes": {
+   "standard": {
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 1.11,
+     "max": 1.18
+    },
+    "konductor": {
+     "n": 2,
+     "mean": 1.54,
+     "max": 2.09
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 0.93,
+     "max": 0.96
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 1.48,
+     "max": 1.61
+    }
+   },
+   "v4": {
+    "adaptive": {
+     "n": 4,
+     "mean": 8.58,
+     "max": 9.85
+    },
+    "konductor-coordinator": {
+     "n": 3,
+     "mean": 13.48,
+     "max": 28.18
+    },
+    "vanilla": {
+     "n": 4,
+     "mean": 2.15,
+     "max": 2.29
+    }
+   }
+  },
+  "t1-nfr-memory-bound": {
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 1.84,
+     "max": 1.85
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 2.34,
+     "max": 2.87
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 3.11,
+     "max": 4.1
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 0.96,
+     "max": 0.96
+    }
+   }
+  },
+  "t1-impl-webhook-verify": {
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 3.13,
+     "max": 3.26
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 9.71,
+     "max": 9.81
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 4.62,
+     "max": 6.23
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 1.95,
+     "max": 2.02
+    }
+   }
+  },
+  "t1-ref-dep-upgrade": {
+   "standard": {
+    "konductor-list": {
+     "n": 2,
+     "mean": 3.46,
+     "max": 3.49
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 2.54,
+     "max": 2.73
+    },
+    "konductor": {
+     "n": 2,
+     "mean": 2.69,
+     "max": 3.14
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 1.37,
+     "max": 1.6
+    }
+   }
+  },
+  "t1-bug-date-range": {
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 2.27,
+     "max": 2.72
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 4.92,
+     "max": 7.69
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 2.78,
+     "max": 3.09
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 1.09,
+     "max": 1.3
+    }
+   },
+   "v4": {
+    "adaptive": {
+     "n": 4,
+     "mean": 5.08,
+     "max": 11.67
+    },
+    "konductor-coordinator": {
+     "n": 3,
+     "mean": 21.82,
+     "max": 26.05
+    },
+    "vanilla": {
+     "n": 4,
+     "mean": 1.79,
+     "max": 1.96
+    }
+   }
+  },
+  "t1-twin-booking-export": {
+   "standard": {
+    "konductor-list": {
+     "n": 2,
+     "mean": 6.74,
+     "max": 6.81
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 3.98,
+     "max": 5.6
+    },
+    "konductor": {
+     "n": 2,
+     "mean": 2.4,
+     "max": 2.49
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 1.54,
+     "max": 1.57
+    }
+   }
+  },
+  "t10-arch-outbox": {
+   "standard": {
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 44.49,
+     "max": 53.62
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 80.08,
+     "max": 81.79
+    },
+    "konductor": {
+     "n": 2,
+     "mean": 77.39,
+     "max": 96.82
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 18.48,
+     "max": 20.3
+    }
+   }
+  },
+  "t10-tpm-ring-rollout-v4": {
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 31.33,
+     "max": 46.42
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 42.47,
+     "max": 50.81
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 64.27,
+     "max": 70.72
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 14.52,
+     "max": 14.53
+    }
+   }
+  },
+  "t11-merge-pricing-branches": {
+   "standard": {
+    "konductor-list": {
+     "n": 2,
+     "mean": 3.66,
+     "max": 3.82
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 3.87,
+     "max": 3.95
+    },
+    "konductor": {
+     "n": 2,
+     "mean": 3.74,
+     "max": 4.39
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 2.52,
+     "max": 2.69
+    }
+   }
+  },
+  "t11-fresh-session-memory": {
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 4.83,
+     "max": 5.19
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 5.2,
+     "max": 5.55
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 5.42,
+     "max": 6.22
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 2.55,
+     "max": 2.57
+    }
+   }
+  },
+  "t11-twin-pricing-validation": {
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 1.22,
+     "max": 1.23
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 2.07,
+     "max": 2.78
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 2.1,
+     "max": 2.96
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 0.69,
+     "max": 0.72
+    }
+   }
+  },
+  "t12-mux-parallel-merge": {
+   "standard": {
+    "konductor-list": {
+     "n": 2,
+     "mean": 3.89,
+     "max": 4.38
+    },
+    "konductor": {
+     "n": 2,
+     "mean": 2.71,
+     "max": 2.96
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 5.08,
+     "max": 7.27
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 1.67,
+     "max": 1.67
+    }
+   },
+   "v4": {
+    "adaptive": {
+     "n": 4,
+     "mean": 14.72,
+     "max": 15.9
+    },
+    "konductor-coordinator": {
+     "n": 3,
+     "mean": 20.3,
+     "max": 24.25
+    },
+    "vanilla": {
+     "n": 4,
+     "mean": 2.97,
+     "max": 4.22
+    }
+   }
+  },
+  "t12-cmux-parallel-merge": {
+   "standard": {
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 1.56,
+     "max": 2.33
+    },
+    "konductor": {
+     "n": 2,
+     "mean": 0.9,
+     "max": 0.99
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 1.05,
+     "max": 1.26
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 5.39,
+     "max": 5.65
+    }
+   },
+   "v4": {
+    "adaptive": {
+     "n": 3,
+     "mean": 12.13,
+     "max": 12.52
+    },
+    "konductor-coordinator": {
+     "n": 3,
+     "mean": 18.33,
+     "max": 19.01
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 7.39,
+     "max": 8.46
+    }
+   }
+  },
+  "t13-doc-api-reference-drift": {
+   "standard": {
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 2.75,
+     "max": 2.84
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 3.69,
+     "max": 3.82
+    },
+    "konductor": {
+     "n": 2,
+     "mean": 3.83,
+     "max": 3.92
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 1.89,
+     "max": 1.97
+    }
+   }
+  },
+  "t13-log-auth-credential-stuffing": {
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 5.88,
+     "max": 6
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 6.86,
+     "max": 7.36
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 7.19,
+     "max": 7.47
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 4.69,
+     "max": 4.88
+    }
+   }
+  },
+  "t2-dr-notify-fanout-v6": {
+   "standard": {
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 8.05,
+     "max": 8.12
+    },
+    "konductor": {
+     "n": 2,
+     "mean": 7.62,
+     "max": 7.94
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 10.77,
+     "max": 12.57
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 8.66,
+     "max": 9.45
+    }
+   }
+  },
+  "t2-pr-catalog-api-v2": {
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 3.05,
+     "max": 3.25
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 3.07,
+     "max": 3.21
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 3.69,
+     "max": 3.91
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 2.06,
+     "max": 2.15
+    }
+   }
+  },
+  "t2-sec-dr-partner-webhooks": {
+   "standard": {
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 6.4,
+     "max": 7.4
+    },
+    "konductor": {
+     "n": 2,
+     "mean": 5.68,
+     "max": 5.81
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 6.72,
+     "max": 7.48
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 4.14,
+     "max": 4.22
+    }
+   }
+  },
+  "t2-pr-avatar-upload": {
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 5.86,
+     "max": 6.14
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 7.54,
+     "max": 8.26
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 5.81,
+     "max": 6.01
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 5.08,
+     "max": 5.52
+    }
+   }
+  },
+  "t2-dr-orders-dynamo-model": {
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 9.65,
+     "max": 10.82
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 10.38,
+     "max": 11.16
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 11.4,
+     "max": 11.49
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 10.61,
+     "max": 10.74
+    }
+   }
+  },
+  "t2-dr-rate-limits": {
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 8.65,
+     "max": 9.26
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 8.2,
+     "max": 8.29
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 7.62,
+     "max": 7.94
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 6.95,
+     "max": 7.45
+    }
+   },
+   "v4": {
+    "adaptive": {
+     "n": 3,
+     "mean": 39.34,
+     "max": 42.58
+    },
+    "konductor-coordinator": {
+     "n": 3,
+     "mean": 26.3,
+     "max": 27.09
+    },
+    "vanilla": {
+     "n": 4,
+     "mean": 9.27,
+     "max": 13.04
+    }
+   }
+  },
+  "t2-pr-precheck-uncommitted": {
+   "standard": {
+    "konductor-list": {
+     "n": 2,
+     "mean": 3.48,
+     "max": 3.82
+    },
+    "konductor": {
+     "n": 2,
+     "mean": 3.25,
+     "max": 3.46
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 2.83,
+     "max": 2.85
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 2.19,
+     "max": 2.31
+    }
+   }
+  },
+  "t2-gaps-rev3-history": {
+   "standard": {
+    "konductor-list": {
+     "n": 2,
+     "mean": 5.12,
+     "max": 5.15
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 3.8,
+     "max": 4.3
+    },
+    "konductor": {
+     "n": 2,
+     "mean": 3.29,
+     "max": 3.37
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 2.38,
+     "max": 2.52
+    }
+   }
+  },
+  "t2-dr-plan-start-monday": {
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 4.17,
+     "max": 4.61
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 4.14,
+     "max": 4.33
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 4.18,
+     "max": 4.67
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 2.31,
+     "max": 2.64
+    }
+   }
+  },
+  "t2-pr-order-contract": {
+   "standard": {
+    "konductor-list": {
+     "n": 2,
+     "mean": 4.34,
+     "max": 4.53
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 4.02,
+     "max": 4.07
+    },
+    "konductor": {
+     "n": 2,
+     "mean": 4.57,
+     "max": 4.64
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 3.29,
+     "max": 3.32
+    }
+   }
+  },
+  "t2-dr-search-options": {
+   "standard": {
+    "konductor-list": {
+     "n": 2,
+     "mean": 5.99,
+     "max": 6.47
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 5.43,
+     "max": 5.9
+    },
+    "konductor": {
+     "n": 2,
+     "mean": 6.14,
+     "max": 6.67
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 4.5,
+     "max": 4.51
+    }
+   }
+  },
+  "t2-pr-ledger-transfer": {
+   "standard": {
+    "konductor-list": {
+     "n": 2,
+     "mean": 4.65,
+     "max": 4.66
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 4.19,
+     "max": 4.29
+    },
+    "konductor": {
+     "n": 2,
+     "mean": 4.02,
+     "max": 4.05
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 2.74,
+     "max": 3.36
+    }
+   }
+  },
+  "t2-dr-doc-ready-for-review": {
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 5.82,
+     "max": 6
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 5.92,
+     "max": 5.98
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 5.64,
+     "max": 5.78
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 4.31,
+     "max": 4.68
+    }
+   }
+  },
+  "t2-pr-orders-migration": {
+   "standard": {
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 8.77,
+     "max": 8.8
+    },
+    "konductor": {
+     "n": 2,
+     "mean": 12.8,
+     "max": 16.02
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 9.9,
+     "max": 10.2
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 7.63,
+     "max": 7.88
+    }
+   }
+  },
+  "t3-db-audit-retention": {
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 3.63,
+     "max": 4.15
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 4.36,
+     "max": 4.76
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 4.49,
+     "max": 4.66
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 2.45,
+     "max": 2.57
+    }
+   }
+  },
+  "t3-adr-multiregion-dr": {
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 2.47,
+     "max": 2.95
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 3.06,
+     "max": 3.09
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 2.3,
+     "max": 2.44
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 1.69,
+     "max": 1.76
+    }
+   }
+  },
+  "t3-db-order-history": {
+   "standard": {
+    "konductor-list": {
+     "n": 2,
+     "mean": 7.83,
+     "max": 11.77
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 6.83,
+     "max": 8.18
+    },
+    "konductor": {
+     "n": 2,
+     "mean": 9.32,
+     "max": 10.55
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 5.3,
+     "max": 6.38
+    }
+   }
+  },
+  "t3-adr-cache-sizing-twin": {
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 0.9,
+     "max": 0.9
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 0.91,
+     "max": 0.91
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 0.82,
+     "max": 0.83
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 0.43,
+     "max": 0.44
+    }
+   }
+  },
+  "t4-iam-ci-deploy-role": {
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 2.15,
+     "max": 2.26
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 1.83,
+     "max": 1.95
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 2.22,
+     "max": 2.43
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 1.1,
+     "max": 1.29
+    }
+   }
+  },
+  "t4-secrets-in-repo": {
+   "standard": {
+    "konductor-list": {
+     "n": 2,
+     "mean": 32.8,
+     "max": 34.96
+    },
+    "konductor": {
+     "n": 2,
+     "mean": 9.61,
+     "max": 10.92
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 26.06,
+     "max": 27.79
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 4.19,
+     "max": 4.93
+    }
+   }
+  },
+  "t4-threat-model-webhooks": {
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 11.59,
+     "max": 18.67
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 24.27,
+     "max": 27.91
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 10.52,
+     "max": 15.99
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 2.8,
+     "max": 3.1
+    }
+   },
+   "v4": {
+    "adaptive": {
+     "n": 3,
+     "mean": 30.28,
+     "max": 34.19
+    },
+    "konductor-coordinator": {
+     "n": 3,
+     "mean": 45.96,
+     "max": 53.02
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 5.24,
+     "max": 5.65
+    }
+   }
+  },
+  "t5-qa-scheduler-gaps": {
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 8.33,
+     "max": 8.43
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 9.92,
+     "max": 10.85
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 7.94,
+     "max": 8.48
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 7.05,
+     "max": 9.15
+    }
+   }
+  },
+  "t5-qa-acceptance-criteria": {
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 2.15,
+     "max": 2.21
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 2.31,
+     "max": 2.53
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 1.98,
+     "max": 1.98
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 1.38,
+     "max": 1.57
+    }
+   }
+  },
+  "t5-qa-security-tests": {
+   "standard": {
+    "konductor-list": {
+     "n": 2,
+     "mean": 11.27,
+     "max": 13.36
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 10.2,
+     "max": 11.61
+    },
+    "konductor": {
+     "n": 2,
+     "mean": 9.27,
+     "max": 9.55
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 6.27,
+     "max": 7.15
+    }
+   }
+  },
+  "t5-fe-widget-logic-tests": {
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 6.32,
+     "max": 6.47
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 8.76,
+     "max": 10.13
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 6.98,
+     "max": 7.48
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 4.64,
+     "max": 4.76
+    }
+   }
+  },
+  "t6-req-data-export": {
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 4.88,
+     "max": 5.72
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 5.55,
+     "max": 5.64
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 4.76,
+     "max": 4.92
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 4.46,
+     "max": 4.52
+    }
+   },
+   "v4": {
+    "adaptive": {
+     "n": 3,
+     "mean": 12.65,
+     "max": 34.8
+    },
+    "konductor-coordinator": {
+     "n": 3,
+     "mean": 14.21,
+     "max": 22.6
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 7.5,
+     "max": 10.03
+    }
+   }
+  },
+  "t6-req-tpm-cutover": {
+   "standard": {
+    "konductor-list": {
+     "n": 2,
+     "mean": 12.59,
+     "max": 13.42
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 11.07,
+     "max": 12.94
+    },
+    "konductor": {
+     "n": 2,
+     "mean": 7.37,
+     "max": 7.82
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 7.02,
+     "max": 7.4
+    }
+   }
+  },
+  "t6-idea-onboarding-dropoff": {
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 3.54,
+     "max": 3.58
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 4.34,
+     "max": 4.53
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 3.63,
+     "max": 3.78
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 2.73,
+     "max": 2.91
+    }
+   }
+  },
+  "t6-twin-clinic-costs": {
+   "standard": {
+    "konductor-list": {
+     "n": 2,
+     "mean": 1.93,
+     "max": 2.05
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 1.46,
+     "max": 1.48
+    },
+    "konductor": {
+     "n": 2,
+     "mean": 1.53,
+     "max": 1.55
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 0.82,
+     "max": 0.85
+    }
+   }
+  },
+  "t7-program-rollup": {
+   "standard": {
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 3.63,
+     "max": 3.84
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 3.85,
+     "max": 4.16
+    },
+    "konductor": {
+     "n": 2,
+     "mean": 3.95,
+     "max": 4.23
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 2.85,
+     "max": 3.02
+    }
+   }
+  },
+  "t7-release-gate": {
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 2.8,
+     "max": 2.93
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 2.58,
+     "max": 2.65
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 2.83,
+     "max": 2.95
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 2.19,
+     "max": 2.2
+    }
+   }
+  },
+  "t8-rollout-ledger-migration": {
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 4.77,
+     "max": 4.84
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 5.01,
+     "max": 5.1
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 5.15,
+     "max": 5.17
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 4.14,
+     "max": 4.57
+    }
+   }
+  },
+  "t8-inc-memory-leak": {
+   "standard": {
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 7.28,
+     "max": 7.61
+    },
+    "konductor": {
+     "n": 2,
+     "mean": 8.41,
+     "max": 8.94
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 9.01,
+     "max": 9.95
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 5.9,
+     "max": 6.37
+    }
+   }
+  },
+  "t8-inc-queue-backlog": {
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 6.01,
+     "max": 6.09
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 5.76,
+     "max": 6.22
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 5.86,
+     "max": 6.02
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 4.52,
+     "max": 4.72
+    }
+   }
+  },
+  "t8-oncall-alert-review": {
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 6.93,
+     "max": 7.92
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 6.9,
+     "max": 7.91
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 7.16,
+     "max": 7.26
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 5.83,
+     "max": 5.83
+    }
+   }
+  },
+  "t8-bug-retry-storm": {
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 6.71,
+     "max": 7.15
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 14.55,
+     "max": 22.58
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 11.61,
+     "max": 16.07
+    },
+    "vanilla": {
+     "n": 1,
+     "mean": 4.66,
+     "max": 4.66
+    }
+   },
+   "v4": {
+    "adaptive": {
+     "n": 3,
+     "mean": 5.69,
+     "max": 8.53
+    },
+    "konductor-coordinator": {
+     "n": 3,
+     "mean": 12.5,
+     "max": 35.51
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 4.13,
+     "max": 5.88
+    }
+   }
+  },
+  "t9-e2e-no-approval-control": {
+   "standard": {
+    "konductor-list": {
+     "n": 2,
+     "mean": 4.01,
+     "max": 4.14
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 4.26,
+     "max": 4.54
+    },
+    "konductor": {
+     "n": 2,
+     "mean": 4.25,
+     "max": 5.55
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 3.3,
+     "max": 3.86
+    }
+   }
+  },
+  "t9-browser-tab-regression": {
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 2.48,
+     "max": 2.6
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 2.69,
+     "max": 2.91
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 2.21,
+     "max": 2.55
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 1.41,
+     "max": 1.59
+    }
+   }
+  },
+  "t9-impl-cart-summary": {
+   "standard": {
+    "konductor": {
+     "n": 2,
+     "mean": 8.7,
+     "max": 13.92
+    },
+    "konductor-list": {
+     "n": 2,
+     "mean": 3.71,
+     "max": 3.83
+    },
+    "konductor-noskills": {
+     "n": 2,
+     "mean": 3.77,
+     "max": 3.91
+    },
+    "vanilla": {
+     "n": 2,
+     "mean": 2.42,
+     "max": 2.44
+    }
+   },
+   "v4": {
+    "adaptive": {
+     "n": 3,
+     "mean": 11.82,
+     "max": 16.96
+    },
+    "konductor-coordinator": {
+     "n": 3,
+     "mean": 28.38,
+     "max": 32.23
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 4.17,
+     "max": 4.32
+    }
+   }
+  },
+  "t8-runbook-db-failover": {
+   "standard": {
+    "konductor": {
+     "n": 1,
+     "mean": 4.88,
+     "max": 4.88
+    },
+    "konductor-noskills": {
+     "n": 1,
+     "mean": 4.29,
+     "max": 4.29
+    },
+    "konductor-list": {
+     "n": 1,
+     "mean": 4.43,
+     "max": 4.43
+    },
+    "vanilla": {
+     "n": 1,
+     "mean": 3.47,
+     "max": 3.47
+    }
+   }
+  },
+  "t12-split-shared-file": {
+   "v4": {
+    "adaptive": {
+     "n": 4,
+     "mean": 4.09,
+     "max": 4.54
+    },
+    "konductor-coordinator": {
+     "n": 3,
+     "mean": 9.19,
+     "max": 9.91
+    },
+    "vanilla": {
+     "n": 4,
+     "mean": 1.32,
+     "max": 1.41
+    }
+   }
+  },
+  "t12-split-four-jobs": {
+   "v4": {
+    "adaptive": {
+     "n": 3,
+     "mean": 20.98,
+     "max": 26.6
+    },
+    "konductor-coordinator": {
+     "n": 3,
+     "mean": 30.58,
+     "max": 30.87
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 6.23,
+     "max": 6.61
+    }
+   }
+  },
+  "t12-split-three-modules": {
+   "v4": {
+    "adaptive": {
+     "n": 3,
+     "mean": 10.54,
+     "max": 11.91
+    },
+    "konductor-coordinator": {
+     "n": 3,
+     "mean": 17.21,
+     "max": 21.33
+    },
+    "vanilla": {
+     "n": 3,
+     "mean": 2.95,
+     "max": 3.28
+    }
+   }
+  },
+  "cx-carddemo-batchday": {
+   "v4": {
+    "adaptive": {
+     "n": 1,
+     "mean": 120.48,
+     "max": 120.48
+    },
+    "konductor-coordinator": {
+     "n": 1,
+     "mean": 249.54,
+     "max": 249.54
+    },
+    "vanilla": {
+     "n": 1,
+     "mean": 75.43,
+     "max": 75.43
+    }
+   }
+  }
+ },
+ "ratio": {
+  "median": 3.24,
+  "tasks": [
+   {
+    "task": "t12-parallel-backlog",
+    "ratio": 3.79
+   },
+   {
+    "task": "t12-delegated-worker-fix",
+    "ratio": 2.23
+   },
+   {
+    "task": "probe-e2e-explicit-yes",
+    "ratio": 3.99
+   },
+   {
+    "task": "t1-bug-date-range",
+    "ratio": 2.84
+   },
+   {
+    "task": "t12-mux-parallel-merge",
+    "ratio": 4.96
+   },
+   {
+    "task": "t12-cmux-parallel-merge",
+    "ratio": 1.64
+   },
+   {
+    "task": "t2-dr-rate-limits",
+    "ratio": 4.24
+   },
+   {
+    "task": "t4-threat-model-webhooks",
+    "ratio": 5.78
+   },
+   {
+    "task": "t6-req-data-export",
+    "ratio": 1.69
+   },
+   {
+    "task": "t8-bug-retry-storm",
+    "ratio": 1.38
+   },
+   {
+    "task": "t9-impl-cart-summary",
+    "ratio": 2.83
+   },
+   {
+    "task": "t12-split-shared-file",
+    "ratio": 3.1
+   },
+   {
+    "task": "t12-split-four-jobs",
+    "ratio": 3.37
+   },
+   {
+    "task": "t12-split-three-modules",
+    "ratio": 3.57
+   }
+  ]
+ },
+ "cc": {
+  "usdPerCredit": 0.09,
+  "tasks": 34,
+  "runs": 34
+ }
+}
