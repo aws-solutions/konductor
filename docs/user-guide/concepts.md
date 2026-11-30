@@ -153,8 +153,9 @@ A **context file** is Markdown loaded into an agent's memory *at session start* 
 active for the whole session — unlike a skill, which loads on demand. Context files are for
 rules that must never be missed.
 
-There are four today. `context/k-core-rules.md` holds the NEVER DO rules, the writing-habits
-rule, and the engineering practices, and all 11 agents load it. `context/k-direct-work.md` is loaded by `konductor`;
+There are five today. `context/k-core-rules.md` holds the NEVER DO rules, the writing-habits
+rule, and the engineering practices, and all 11 agents load it. `context/k-specialist-rules.md` holds the specialist
+handoff rules, and the eight `k-*` specialists load it. `context/k-direct-work.md` is loaded by `konductor`;
 `context/k-orchestrator-routing-rules.md` is loaded by the mux and cmux orchestrators (see
 Orchestration shapes); `context/k-orchestrator-shared.md` holds the handoff, split, denial, brief and
 capability-routing rules, and all three orchestrators load it. The routing rules file contains the coordinator rules and three `[CODE RED]`
@@ -171,7 +172,9 @@ rather than doing them themselves.
 ## Orchestration shapes
 
 `konductor` ships in its adaptive shape: for small work it reads, writes and runs commands itself; for work with independent parts or several phases it hands the parts to specialists. Either way it spawns a
-fresh `k-*` reviewer when a phase closes (a lookup, a listing or a one-file change of at most 50 lines that builds, tests and lints clean needs none, reported with the diff stat). This shape is the `auto` orchestration mode, the default.
+fresh `k-*` reviewer when a phase closes (a lookup, a listing or a one-file change of at most 50 lines that builds, tests and lints clean needs none, reported with the diff stat). The exemption counts the whole request: a change across files, a branch or merge, or a team plan
+is never exempt, and every reply after a file change ends with a `Review gate:` line naming the reviewer or `not-needed`.
+This shape is the `auto` orchestration mode, the default.
 The coordinator shape, where the orchestrator never writes and every change goes to a specialist, is
 what `konductor-mux-orchestrator` and `konductor-cmux-orchestrator` use, and what `konductor` uses
 in the `coordinator` mode. Set the mode by hand in your user config; there is no command for it:
@@ -219,7 +222,7 @@ A **delegation** is not a casual instruction — it is a fixed 7-section format 
 ```
 
 After the specialist returns, the orchestrator runs a verification checklist. If a check
-fails, it re-delegates, **up to 2 fix cycles** (`k-delegate` step 8). A review finding gets one fix, a fresh build and test run for code, and one re-review of every first-review CRITICAL or IMPORTANT finding plus the fix and what depends on it; a first-review finding in the task's own output still open, or any CRITICAL or IMPORTANT finding the re-review reports in the task's own output, carried over or new, or caused by the fix, blocks done as a clean pass: the orchestrator finishes the other artifacts, leaves that artifact as it is, ends its final reply with `UNRESOLVED:` and each open finding with its location, and asks you when you can answer; a finding in code the task did not add or change, and the fix did not cause, is listed for you as pre-existing, not put in the fix brief. An SOP's own fix scope and limit on fix rounds win; a finding it leaves open is reported to you as unresolved, never dropped. An artifact that passed review is not reviewed again unless it changes. When `konductor` made the artifact itself or merged a parallel writer's part into it, a CRITICAL or IMPORTANT finding it would reject goes to you first and blocks done until you answer.
+fails, it re-delegates, **up to 2 fix cycles** (`k-delegate` step 8). A review finding gets one fix, a fresh build and test run for code, and one re-review of every first-review CRITICAL or IMPORTANT finding plus the fix and what depends on it; a first-review finding in the task's own output still open, or any CRITICAL or IMPORTANT finding the re-review reports in the task's own output, carried over or new, or caused by the fix, keeps the task from closing as a clean pass: the orchestrator finishes the other artifacts, leaves that artifact as it is, ends its final reply with `UNRESOLVED:`, each open finding with its location and each artifact that depends on it, and asks you when you can answer; a finding in code the task did not add or change, and the fix did not cause, is listed for you as pre-existing, not put in the fix brief. An SOP's own fix scope and limit on fix rounds win; a finding it leaves open is listed under `UNRESOLVED:`, never dropped. An artifact that passed review is not reviewed again unless it changes. When `konductor` made the artifact itself or merged a parallel writer's part into it, a CRITICAL or IMPORTANT finding it would reject goes to you first and blocks done until you answer; when nobody can answer, it is listed in the final reply with the reason.
 
 ## Maker-checker
 

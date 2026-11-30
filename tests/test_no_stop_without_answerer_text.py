@@ -11,6 +11,13 @@ def _direct_work():
     return (ROOT / "context" / "k-direct-work.md").read_text(encoding="utf-8")
 
 
+def _konductor_context():
+    """Every context file konductor loads, joined: a rule there applies to konductor too."""
+    spec = json.loads((ROOT / "agents" / "konductor.agent-spec.json").read_text(encoding="utf-8"))
+    names = spec["dependencies"]["context"]["contextNames"]
+    return "\n".join((ROOT / "context" / name).read_text(encoding="utf-8") for name in names)
+
+
 def _prompt():
     spec = json.loads((ROOT / "agents" / "konductor.agent-spec.json").read_text(encoding="utf-8"))
     return spec["config"]["systemPrompt"]
@@ -20,18 +27,42 @@ def test_sop_check_stops_only_when_a_person_can_answer():
     text = _direct_work()
     assert "Stop only when a person can answer." in text
     assert (
-        "If the request already says to go ahead, gives the parameters, or nobody can answer, do not stop at the name: "
+        "If the request already says to go ahead, or nobody can answer, do not stop at the name: "
         "do the task now, use the SOP's steps as your checklist, and say in one line why you did not stop."
     ) in text
-    assert "with `reply_channel_available=false` where the SOP has it" in text
+    assert "gives the parameters, or nobody can answer" not in text
+
+
+def test_parameters_go_on_the_command_only_when_konductor_stops():
+    assert "When you stop at the name, put the values on the command as named arguments and restate them;" in _direct_work()
+
+
+def test_no_reply_channel_only_when_nobody_can_answer():
+    text = _direct_work()
+    assert (
+        "run the SOP's steps as that team; when nobody can answer, pass `reply_channel_available=false` "
+        "where the SOP has it."
+    ) in text
+    assert "as that team, with `reply_channel_available=false`" not in text
 
 
 def test_a_missing_tool_is_a_plan_change_not_a_stop():
     text = _direct_work()
-    assert "say so plainly and offer an alternative" not in text
     assert "then do the closest thing you can do now" in text
     assert "say so in a `Plan changed:` line" in text
     assert "Stop and ask only when every alternative would change what the user asked for" in text
+    assert "When nobody can answer and no alternative fits, do the parts you can and end with what is missing." in text
+
+
+def test_the_shared_missing_capability_rule_defers_to_direct_work_for_konductor():
+    shared = (ROOT / "context" / "k-orchestrator-shared.md").read_text(encoding="utf-8")
+    assert "`konductor` in `auto` mode follows the missing-tool rule in its Direct Work rules instead." in shared
+    context = _konductor_context()
+    assert "say so plainly and offer an alternative" not in context.replace(
+        "say so plainly and offer an alternative (manual steps, an external tool, a feature request). "
+        "`konductor` in `auto` mode follows the missing-tool rule in its Direct Work rules instead.",
+        "",
+    )
 
 
 def test_an_ambiguous_task_asks_only_when_a_wrong_guess_costs():

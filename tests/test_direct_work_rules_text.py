@@ -139,6 +139,7 @@ OTHER_DOCUMENT_ROW = (
     "or when a later phase of this task will build it | `design-evaluation` for a design or threat model, "
     "`plan-review` for a plan or work breakdown, `user-story-writing` for requirements |"
 )
+CODE_ROW = "| code | yes, unless Verification Protocol item 2 exempts it | none |"
 NOT_BY_ITSELF_ROW = (
     '| a data model, schema or deployment configuration that does none of the "always" things | not by itself '
     "| as above |"
@@ -147,6 +148,10 @@ NOT_BY_ITSELF_ROW = (
 
 def _review_table_rows():
     return [line for line in _direct_work().splitlines() if line.startswith("| ") and "---" not in line]
+
+
+def test_code_gets_the_gate_review_unless_item_2_exempts_it():
+    assert CODE_ROW in _review_table_rows()
 
 
 def test_threat_models_and_auth_network_or_sensitive_data_designs_always_get_the_gate_review():
@@ -181,8 +186,19 @@ def test_a_team_plan_gets_one_review_on_the_integrated_result():
 
 def test_a_rejected_finding_goes_in_the_reply_when_nobody_can_answer():
     assert (
-        "a finding you would reject goes to the user first when a person can answer, and otherwise goes in your "
-        "final reply with your reason"
+        "a finding you would reject goes to the user first, as Verification Protocol item 3 says, and when nobody "
+        "can answer it goes in your final reply with your reason"
+    ) in _direct_work()
+    prompt = json.loads((ROOT / "agents" / "konductor.agent-spec.json").read_text(encoding="utf-8"))["config"]["systemPrompt"]
+    assert (
+        "and blocks done until they answer. When nobody can answer, list it in your final reply with your reason instead."
+    ) in prompt
+
+
+def test_the_review_table_is_read_first_match_with_shared_triggers():
+    assert (
+        'Use the first row that matches. The triggers of the "another document" row (the user asks, the SOP names '
+        'one, a later phase builds it) also apply to the "not by itself" row.'
     ) in _direct_work()
 
 
@@ -195,7 +211,7 @@ def test_parallel_parts_reach_the_user_branch_only_by_agreement_or_uncommitted()
     assert "integrated tree" in direct
     assert "may commit its part on its own worktree branch" in direct
     assert "propose the split to the user first when the user is waiting" in direct
-    assert "merge the parts in uncommitted (always, when nobody can answer) " + UNCOMMITTED_MERGE.removeprefix("uncommitted ") in direct
+    assert "merge the parts in " + UNCOMMITTED_MERGE + ". When nobody can answer, always merge them this way." in direct
     assert "part of the parallel work the user agreed to" not in direct
     assert "Commit only when the user asks" in direct
     protocol = (ROOT / "skills" / "delegation-protocol" / "SKILL.md").read_text(encoding="utf-8")
