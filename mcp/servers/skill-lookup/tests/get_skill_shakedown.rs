@@ -834,3 +834,163 @@ async fn get_skill_returns_not_found_for_installed_skill_excluded_by_name_filter
     );
     drop(guard);
 }
+
+/// Writes `<skills_root>/<skill>/references/<file>`.
+fn write_reference_file(skills_root: &Path, skill: &str, file: &str, body: &str) {
+    let refs = skills_root.join(skill).join("references");
+    std::fs::create_dir_all(&refs).expect("create references dir");
+    std::fs::write(refs.join(file), body).expect("write reference file");
+}
+
+#[tokio::test]
+async fn get_skill_reads_a_reference_file_over_stdio_and_a_skill_name_still_works() {
+    let dir = fresh_skills_dir("reference-round-trip");
+    write_skill_file(
+        &dir,
+        "split-skill",
+        "A skill with a reference",
+        "Core body.\n",
+    );
+    let reference = "# Catalog\n\nSpecial: caf\u{e9} \"quotes\" \\backslash\\\nSecond line.\n";
+    write_reference_file(&dir, "split-skill", "catalog.md", reference);
+
+    with_server_over(dir, |mut stdin, mut reader| async move {
+        complete_handshake(&mut stdin, &mut reader).await;
+
+        let skill = call_get_skill(
+            &mut stdin,
+            &mut reader,
+            2,
+            serde_json::json!({"name": "split-skill"}),
+        )
+        .await;
+        assert!(expect_success_body(&skill).contains("Core body."));
+
+        let response = call_get_skill(
+            &mut stdin,
+            &mut reader,
+            3,
+            serde_json::json!({"name": "SPLIT-skill/references/catalog.md"}),
+        )
+        .await;
+        assert_eq!(expect_success_body(&response), reference);
+        let text = response["result"]["content"][0]["text"].as_str().unwrap();
+        let body: serde_json::Value = serde_json::from_str(text).unwrap();
+        assert_eq!(body["name"], "split-skill/references/catalog.md");
+        assert_eq!(body["size_bytes"], reference.len());
+
+        drop(stdin);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn get_skill_refuses_reference_paths_that_leave_the_references_folder_over_stdio() {
+    let dir = fresh_skills_dir("reference-refused");
+    write_skill_file(
+        &dir,
+        "split-skill",
+        "A skill with a reference",
+        "Core body.\n",
+    );
+    write_reference_file(&dir, "split-skill", "catalog.md", "ok\n");
+    std::fs::write(dir.join("split-skill").join("private.md"), "private\n").unwrap();
+    write_skill_file(&dir, "other-skill", "Another skill", "Other body.\n");
+    write_reference_file(&dir, "other-skill", "theirs.md", "theirs\n");
+
+    with_server_over(dir, |mut stdin, mut reader| async move {
+        complete_handshake(&mut stdin, &mut reader).await;
+
+        for (id, name, expected_prefix) in [
+            (
+                2,
+                "split-skill/references/../private.md",
+                "reference name not allowed",
+            ),
+            (
+                3,
+                "split-skill/references/../../other-skill/references/theirs.md",
+                "reference name not allowed",
+            ),
+            (
+                4,
+                "split-skill/references/sub/catalog.md",
+                "reference name not allowed",
+            ),
+            (
+                5,
+                "split-skill/references/catalog.txt",
+                "reference name not allowed",
+            ),
+            (6, "/etc/passwd", "skill not found"),
+        ] {
+            let response = call_get_skill(
+                &mut stdin,
+                &mut reader,
+                id,
+                serde_json::json!({"name": name}),
+            )
+            .await;
+            let (code, message) = expect_error(&response);
+            assert_eq!(code, INVALID_PARAMS, "{name}: {message:?}");
+            assert!(
+                message.starts_with(expected_prefix),
+                "{name}: expected a message starting {expected_prefix:?}, got {message:?}"
+            );
+            assert!(
+                !message.contains("private\n") && !message.contains("theirs\n"),
+                "{name}: leaked content: {message:?}"
+            );
+        }
+
+        let missing = call_get_skill(
+            &mut stdin,
+            &mut reader,
+            7,
+            serde_json::json!({"name": "split-skill/references/nope.md"}),
+        )
+        .await;
+        let (code, message) = expect_error(&missing);
+        assert_eq!(code, INVALID_PARAMS);
+        assert!(message.starts_with("reference not found: split-skill/references/nope.md"));
+        assert!(message.contains("catalog.md"), "{message:?}");
+
+        drop(stdin);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn get_skill_oversized_reference_is_rejected_over_stdio() {
+    let dir = fresh_skills_dir("reference-oversized");
+    write_skill_file(
+        &dir,
+        "split-skill",
+        "A skill with a reference",
+        "Core body.\n",
+    );
+    let padding = "x".repeat((MAX_SKILL_BODY_BYTES as usize) + 1);
+    write_reference_file(&dir, "split-skill", "big.md", &padding);
+
+    with_server_over(dir, |mut stdin, mut reader| async move {
+        complete_handshake(&mut stdin, &mut reader).await;
+
+        let response = call_get_skill(
+            &mut stdin,
+            &mut reader,
+            2,
+            serde_json::json!({"name": "split-skill/references/big.md"}),
+        )
+        .await;
+        let (code, message) = expect_error(&response);
+        assert_eq!(code, INVALID_PARAMS);
+        assert!(message.contains("too large"), "{message:?}");
+        assert!(
+            message.contains(&MAX_SKILL_BODY_BYTES.to_string()),
+            "{message:?}"
+        );
+
+        drop(stdin);
+    })
+    .await;
+}
