@@ -288,9 +288,11 @@ export function DesignerLayout({
       )}
       {onStageMove && (
         <SpaceBetween direction="horizontal" size="xs">
+          {/* A reason here means no move can happen at all, so the button
+              says it is unavailable instead of refusing after the press. */}
           <Button
             iconName="angle-up"
-            disabled={moveUpDisabled}
+            disabled={moveUpDisabled || moveDisabledReason !== undefined}
             {...(moveDisabledReason === undefined
               ? {}
               : { disabledReason: moveDisabledReason })}
@@ -300,7 +302,7 @@ export function DesignerLayout({
           </Button>
           <Button
             iconName="angle-down"
-            disabled={moveDownDisabled}
+            disabled={moveDownDisabled || moveDisabledReason !== undefined}
             {...(moveDisabledReason === undefined
               ? {}
               : { disabledReason: moveDisabledReason })}

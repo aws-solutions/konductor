@@ -111,7 +111,9 @@ test('refuses a move that would leave a stage reading a later stage', async ({
 
   const refused = designer.page.getByTestId('move-refused');
   await expect(refused).toContainText('`review` reads `{draft.notes}`');
-  await expect(refused).toContainText('only the outputs of a stage before it');
+  await expect(refused).toContainText(
+    'its own outputs and those of a stage before it',
+  );
   expect(await order(designer)).toEqual(['draft', 'review']);
 });
 

@@ -58,15 +58,44 @@ describe('orderBlocker', () => {
 
     expect(reason).toContain('`review` reads `{draft.notes}`');
     expect(reason).toContain('come after it');
-    expect(reason).toContain('only the outputs of a stage before it');
+    expect(reason).toContain('its own outputs and those of a stage before it');
   });
 
-  it('refuses a stage that would read its own output', () => {
-    const reason = orderBlocker([
-      stage('s1', 'draft', 'Read {draft.notes}.', [{ name: 'notes' }]),
+  // Where the stage a reference names sits, relative to the stage that reads
+  // it, and whether that order may stand. The format allows a reference to
+  // the same stage or to an earlier one, so only a later one is refused, and
+  // a name no stage has is nobody's business here.
+  it.each([
+    ['its own output', 0, true],
+    ['the output of an earlier stage', -1, true],
+    ['the output of a later stage', 1, false],
+    ['the output of a stage that was removed', undefined, true],
+  ])('allows a stage that reads %s: %s', (_what, offset, allowed) => {
+    const reader = stage('s2', 'review', 'Read {source.notes}.', [
+      { name: 'notes' },
     ]);
+    const self = { ...reader, prompt: 'Read {review.notes}.' };
+    const source = stage('s1', 'source', '', [{ name: 'notes' }]);
+    const stages =
+      offset === 0
+        ? [self]
+        : offset === -1
+          ? [source, reader]
+          : offset === 1
+            ? [reader, source]
+            : [reader];
 
-    expect(reason).toContain('be that same stage');
+    expect(orderBlocker(stages) === undefined).toBe(allowed);
+  });
+
+  it('keeps a self-reference out of the way of moving another stage', () => {
+    const reads = stage('s1', 'draft', 'Read {draft.notes}.', [
+      { name: 'notes' },
+    ]);
+    const other = stage('s2', 'review');
+
+    expect(orderBlocker([reads, other])).toBeUndefined();
+    expect(orderBlocker([other, reads])).toBeUndefined();
   });
 
   it('ignores a reference to an output no stage declares', () => {

@@ -200,6 +200,33 @@ describe('DesignerLayout', () => {
     ]);
   });
 
+  it.each([
+    ['without a reason, at the ends of the order only', undefined, false],
+    ['with a reason, whatever the place', 'The text is typed over.', true],
+  ])('offers the move buttons %s', (_what, moveDisabledReason, bothOff) => {
+    render(
+      <DesignerLayout
+        drawing={<p>The drawing</p>}
+        yaml={{ file: 'hello.yml', text: TEXT }}
+        stage={{ ...STAGE, name: 'middle' }}
+        agents={AGENTS}
+        onStageChange={() => {}}
+        onStageMove={() => {}}
+        {...(moveDisabledReason === undefined ? {} : { moveDisabledReason })}
+      >
+        <p>The components</p>
+      </DesignerLayout>,
+    );
+    fireEvent.click(tab('Properties'));
+    const off = (name: string) =>
+      within(shownPanel())
+        .getByRole('button', { name })
+        .getAttribute('aria-disabled') === 'true';
+
+    expect(off('Move up')).toBe(bothOff);
+    expect(off('Move down')).toBe(bothOff);
+  });
+
   it('says to pick a stage when none is picked', () => {
     renderLayout(undefined);
     fireEvent.click(tab('Properties'));
