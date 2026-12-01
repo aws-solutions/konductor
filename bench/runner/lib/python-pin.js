@@ -45,17 +45,22 @@ const byVersion = (a, b) => {
 };
 
 /**
- * The fallbacks under `home` that do not depend on PATH, as [cmd, source]: the mise shim, then the python<want> of the
- * newest Kiro Crew runtime. A terminal opened before a Kiro Crew update keeps the removed runtime's bin on PATH, so
+ * The fallbacks under `home` that do not depend on PATH, as [cmd, source]: the mise shim, the newest mise install of
+ * <want>, then the python<want> of the newest Kiro Crew runtime. A terminal opened before a Kiro Crew update keeps the removed runtime's bin on PATH, so
  * python<want> is gone there and python3 is the system one (2026-12-01).
  */
 function homeFallbacks(home, want) {
   if (!home) return [];
+  const newestIn = (dir, keep) => {
+    try { return fs.readdirSync(dir).filter((v) => /^\d+(\.\d+)*$/.test(v) && keep(v)).sort(byVersion).at(-1); } catch { return undefined; }
+  };
   const out = [[path.join(home, '.local', 'share', 'mise', 'shims', `python${want}`), 'mise shim']];
+  // The shim answers "not currently active" outside a dir that activates python, so the install itself comes next.
+  const mise = path.join(home, '.local', 'share', 'mise', 'installs', 'python');
+  const inst = newestIn(mise, (v) => v === want || v.startsWith(`${want}.`));
+  if (inst) out.push([path.join(mise, inst, 'bin', `python${want}`), `mise install ${inst}`]);
   const root = path.join(home, '.local', 'state', 'kirocrew-internal', 'runtime');
-  let versions = [];
-  try { versions = fs.readdirSync(root).filter((v) => /^\d+(\.\d+)*$/.test(v)).sort(byVersion); } catch { /* no runtime */ }
-  const newest = versions.at(-1);
+  const newest = newestIn(root, () => true);
   if (newest) out.push([path.join(root, newest, `python${want}`, 'bin', `python${want}`), `Kiro Crew runtime ${newest}`]);
   return out;
 }

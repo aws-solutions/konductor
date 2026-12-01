@@ -56,7 +56,7 @@ test('resolvePython takes --python, then BENCH_PYTHON, then python3.12, then pyt
   assert.match(r.tried.join(';'), /3\.11\.2/);
 });
 
-test('after PATH: the mise shim, then the newest Kiro Crew runtime python3.12 under HOME; the version must still match', (t) => {
+test('after PATH: the mise shim, the newest mise install, then the newest Kiro Crew runtime python3.12 under HOME; the version must still match', (t) => {
   // A terminal opened before a Kiro Crew update keeps the removed runtime's bin on PATH: python3.12 is gone there
   // and python3 is the system 3.9 (2026-12-01, the Claude Code arms at r2 t5).
   const d = setup(t);
@@ -70,16 +70,25 @@ test('after PATH: the mise shim, then the newest Kiro Crew runtime python3.12 un
   assert.equal(r.executable, newest, 'the newest runtime by version (0.14.0.5 above 0.13.1.2 and 0.9.1)');
   assert.equal(r.source, 'Kiro Crew runtime 0.14.0.5');
   assert.match(r.tried.join('; '), /python3: 3\.9\.25; .*mise\/shims\/python3\.12: not found; .*0\.14\.0\.5\/python3\.12\/bin\/python3\.12: 3\.12\.15$/);
+  // A mise install of 3.12 (the newest 3.12.x), which works where the shim says "not currently active".
+  const inst = (v) => fakePython(path.join(home, '.local', 'share', 'mise', 'installs', 'python', v, 'bin'), 'python3.12', v);
+  inst('3.12.9');
+  const install = inst('3.12.15');
+  fakePython(path.join(home, '.local', 'share', 'mise', 'installs', 'python', '3.13.1', 'bin'), 'python3.13', '3.13.1');
+  r = resolvePython({ env, want: '3.12' });
+  assert.equal(r.executable, install);
+  assert.equal(r.source, 'mise install 3.12.15');
   const shim = fakePython(path.join(home, '.local', 'share', 'mise', 'shims'), 'python3.12', '3.12.15');
   r = resolvePython({ env, want: '3.12' });
   assert.equal(r.executable, shim);
   assert.equal(r.source, 'mise shim');
+  fs.rmSync(path.join(home, '.local', 'share', 'mise', 'installs'), { recursive: true });
   // A fallback of another version is skipped, not taken.
   fakePython(path.join(home, '.local', 'share', 'mise', 'shims'), 'python3.12', '3.11.9');
   rt('0.14.0.5', '3.13.0');
   r = resolvePython({ env, want: '3.12' });
   assert.equal(r.executable, null);
-  assert.match(r.tried.join('; '), /shims\/python3\.12: 3\.11\.9; .*0\.14\.0\.5\/python3\.12\/bin\/python3\.12: 3\.13\.0$/, 'only the newest runtime is tried');
+  assert.match(r.tried.join('; '), /shims\/python3\.12: 3\.11\.9; [^;]*0\.14\.0\.5\/python3\.12\/bin\/python3\.12: 3\.13\.0$/, 'only the newest runtime is tried');
   // PATH still wins when it has a 3.12.
   const onPath = fakePython(path.join(d.root, 'pathpy'), 'python3.12', '3.12.15');
   r = resolvePython({ env: { ...env, PATH: `${path.dirname(onPath)}:${d.sys}` }, want: '3.12' });
