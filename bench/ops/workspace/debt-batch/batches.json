@@ -1,14 +1,129 @@
 {
-  "about": "The paid debt batches P1 to P8 the owner signed on 2026-12-01 (reports/debt-signoff-pack-2026-12-01.md, table A1), in run order. Each owner script (run-debt-pN.sh) reads its fixed caps here; no script has a cap flag. A batch waits for the owner queue, study R and study T to end and for the batch before it to finish. credits are counted credits (every paid call at least 15); usd is judge or Claude Code spend.",
+  "about": "The paid debt batches P1 to P7 the owner signed on 2026-12-01 (reports/debt-signoff-pack-2026-12-01.md, table A1), in run order. Each owner script (run-debt-pN.sh) reads its fixed caps here; no script has a cap flag. A batch waits for the owner queue, study R and study T to end and for the batch before it to finish. credits are counted credits (every paid call at least 15); usd is judge or Claude Code spend. Ruled 2026-12-01: P7 is the FW-30 rewrite only (D-224, cap 120): the 8,760 pilot ran on 2026-11-23 and waits for a person's sign-off, and D-172 stage 2 needs a new plan and cap. P8 is dropped (Fable): its LITE part is the approved LITE rerun, which closes D-78, D-160 and D-161.",
   "signed": "2026-12-01",
   "batches": [
-    { "id": "P1", "title": "small judge checks", "rows": ["D-141", "D-277"], "caps": { "usd": 1 }, "hours": 0.25, "host": "the D-277 step needs user namespaces (unshare)", "needs": ["aws"], "script": "run-debt-p1.sh" },
-    { "id": "P2", "title": "Claude Code check", "rows": ["D-56", "D-124", "D-34"], "caps": { "usd": 5 }, "hours": 0.75, "host": "load under 4, no other bench run", "needs": ["aws"], "script": "run-debt-p2.sh" },
-    { "id": "P3", "title": "second writers", "rows": ["D-81", "D-102", "D-115"], "caps": { "credits": 575 }, "hours": 2, "host": "load under 4, no other paid job", "needs": ["kiro"], "script": "run-debt-p3.sh" },
-    { "id": "P4", "title": "plant counted run", "rows": ["D-11", "D-128", "D-195"], "caps": { "credits": 45, "usd": 1 }, "hours": 3, "host": "quiet host (bench plant-host-check says YES)", "needs": ["kiro", "aws"], "script": "run-debt-p4.sh" },
-    { "id": "P5", "title": "T13 authoring", "rows": ["D-255"], "caps": { "credits": 360 }, "hours": 1.5, "host": "load under 4, no other paid job", "needs": ["kiro"], "script": "run-debt-p5.sh" },
-    { "id": "P6", "title": "arm counted set", "rows": ["D-251"], "caps": { "credits": 1000, "usd": 2 }, "hours": 5, "host": "load under 4, no other paid job", "needs": ["kiro", "aws"], "script": "run-debt-p6.sh" },
-    { "id": "P7", "title": "keep-prune pilot", "rows": ["D-172", "D-224"], "caps": { "credits": 8880 }, "capParts": { "D-172": 8760, "D-224": 120 }, "hours": 10, "host": "load under 4, no other paid job", "needs": ["kiro"], "script": "run-debt-p7.sh" },
-    { "id": "P8", "title": "forced-skills replicates and the A/A pack run (the LITE part is the owner's approved LITE rerun)", "rows": ["D-231", "D-232", "D-78", "D-160", "D-161"], "caps": { "credits": 1200, "usd": 3 }, "capParts": { "D-231": 480, "D-232": 720 }, "hours": 12, "host": "load under 4, no other bench run", "needs": ["kiro", "aws"], "script": "run-debt-p8.sh" }
+    {
+      "id": "P1",
+      "title": "small judge checks",
+      "rows": [
+        "D-141",
+        "D-277"
+      ],
+      "caps": {
+        "usd": 1
+      },
+      "hours": 0.25,
+      "host": "the D-277 step needs user namespaces (unshare)",
+      "needs": [
+        "aws"
+      ],
+      "script": "run-debt-p1.sh"
+    },
+    {
+      "id": "P2",
+      "title": "Claude Code check",
+      "rows": [
+        "D-56",
+        "D-124",
+        "D-34"
+      ],
+      "caps": {
+        "usd": 5
+      },
+      "hours": 0.75,
+      "host": "load under 4, no other bench run",
+      "needs": [
+        "aws"
+      ],
+      "script": "run-debt-p2.sh"
+    },
+    {
+      "id": "P3",
+      "title": "second writers",
+      "rows": [
+        "D-81",
+        "D-102",
+        "D-115"
+      ],
+      "caps": {
+        "credits": 575
+      },
+      "hours": 2,
+      "host": "load under 4, no other paid job",
+      "needs": [
+        "kiro"
+      ],
+      "script": "run-debt-p3.sh"
+    },
+    {
+      "id": "P4",
+      "title": "plant counted run",
+      "rows": [
+        "D-11",
+        "D-128",
+        "D-195"
+      ],
+      "caps": {
+        "credits": 45,
+        "usd": 1
+      },
+      "hours": 3,
+      "host": "quiet host (bench plant-host-check says YES)",
+      "needs": [
+        "kiro",
+        "aws"
+      ],
+      "script": "run-debt-p4.sh"
+    },
+    {
+      "id": "P5",
+      "title": "T13 authoring",
+      "rows": [
+        "D-255"
+      ],
+      "caps": {
+        "credits": 360
+      },
+      "hours": 1.5,
+      "host": "load under 4, no other paid job",
+      "needs": [
+        "kiro"
+      ],
+      "script": "run-debt-p5.sh"
+    },
+    {
+      "id": "P6",
+      "title": "arm counted set",
+      "rows": [
+        "D-251"
+      ],
+      "caps": {
+        "credits": 1000,
+        "usd": 2
+      },
+      "hours": 5,
+      "host": "load under 4, no other paid job",
+      "needs": [
+        "kiro",
+        "aws"
+      ],
+      "script": "run-debt-p6.sh"
+    },
+    {
+      "id": "P7",
+      "title": "FW-30 pilot task rewrite",
+      "rows": [
+        "D-224"
+      ],
+      "caps": {
+        "credits": 120
+      },
+      "hours": 1,
+      "host": "load under 4, no other paid job",
+      "needs": [
+        "kiro"
+      ],
+      "script": "run-debt-p7.sh"
+    }
   ]
 }

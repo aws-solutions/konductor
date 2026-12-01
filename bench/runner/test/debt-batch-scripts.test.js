@@ -356,6 +356,53 @@ test('P6: --plan lists the four prep items and their state; a start stops on the
   assert.equal(calls(env).length, 0);
 });
 
+// ---- P7 ----
+
+// A fake run-fw30-rewrite.sh: one CALLS line, one ledger pair of FAKE_COUNTED (default 30), exit FAKE_EXIT.
+const FAKE_FW30 = `#!/bin/sh
+echo "fw30 args=$* cap=$FW30_CAP work=$KP_PILOT_WORK plan=false" >> "$CALLS"
+mkdir -p "$KP_PILOT_WORK"
+echo '{"label":"author","counted":15,"reserved":true}' >> "$KP_PILOT_WORK/author-ledger.jsonl"
+echo "{\\"label\\":\\"author\\",\\"counted\\":$((\${FAKE_COUNTED:-30} - 15))}" >> "$KP_PILOT_WORK/author-ledger.jsonl"
+exit \${FAKE_EXIT:-0}
+`;
+
+function p7World() {
+  const w = world();
+  fs.mkdirSync(path.join(w.env.DBROOT, 'P6'), { recursive: true });
+  fs.writeFileSync(path.join(w.env.DBROOT, 'P6', 'done'), '');
+  const f = path.join(w.d, 'fw30.sh');
+  fs.writeFileSync(f, FAKE_FW30);
+  fs.chmodSync(f, 0o755);
+  return { ...w, env: { ...w.env, FW30_SH: f, FW30_WORK: path.join(w.d, 'fw30'), KONDUCTOR_WS: w.d } };
+}
+
+test('P7: --plan is the FW-30 rewrite only, cap 120, and says the 8,760 pilot is not spent again', () => {
+  const { env } = p7World();
+  const r = run('run-debt-p7.sh', env, ['--plan']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /rows: D-224/);
+  assert.match(r.stdout, /cap .*: 120 counted credits, USD 0/);
+  assert.match(r.stdout, /step fw30: the FW-30 rewrite .*at most 8 calls/);
+  assert.match(r.stdout, /not in this batch: D-172/);
+  assert.equal(calls(env).length, 0);
+});
+
+test('P7: one FW-30 run with the cap left, its ledger counted; a dropped task (exit 2) still ends the batch; resumes with no call', () => {
+  const { env } = p7World();
+  const r = run('run-debt-p7.sh', { ...env, FAKE_EXIT: '2' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(calls(env)[0], new RegExp(`^fw30 args= cap=120 work=${env.FW30_WORK} `));
+  assert.match(r.stdout, /batch P7: done; spent 30 counted credits/);
+  assert.match(fs.readFileSync(path.join(env.DBROOT, 'P7', 'fw30.log'), 'utf8'), /some tasks were dropped/);
+  assert.equal(run('run-debt-p7.sh', env).status, 0);
+  assert.equal(calls(env).length, 1);
+  const f = p7World();
+  const s = run('run-debt-p7.sh', { ...f.env, FAKE_EXIT: '1' });
+  assert.notEqual(s.status, 0);
+  assert.match(s.stdout, /fw30: exit 1/);
+});
+
 test('P2: a run does not start when the cap left is under its USD 2 limit, and no claude binary stops it', () => {
   const { env } = world();
   fs.mkdirSync(path.join(env.DBROOT, 'P1'), { recursive: true });

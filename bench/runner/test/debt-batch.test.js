@@ -11,11 +11,12 @@ const path = require('node:path');
 const { mkScratch } = require('./scratch.js');
 const B = require('../../ops/workspace/debt-batch/batch.js');
 
-test('the eight signed batches, in order, with the caps the owner signed on 2026-12-01', () => {
+test('the seven signed batches (P8 dropped 2026-12-01), in order, with the caps the owner signed on 2026-12-01', () => {
   const bs = B.load();
-  assert.deepEqual(bs.map((b) => b.id), ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8']);
-  assert.deepEqual(bs.map((b) => [b.caps.credits ?? 0, b.caps.usd ?? 0]), [[0, 1], [0, 5], [575, 0], [45, 1], [360, 0], [1000, 2], [8880, 0], [1200, 3]]);
-  assert.equal(B.capOf('P7', 'credits'), 8760 + 120);
+  assert.deepEqual(bs.map((b) => b.id), ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7']);
+  assert.deepEqual(bs.map((b) => [b.caps.credits ?? 0, b.caps.usd ?? 0]), [[0, 1], [0, 5], [575, 0], [45, 1], [360, 0], [1000, 2], [120, 0]]);
+  // P7 is FW-30 only: the 8,760 pilot ran on 2026-11-23 and is not spent again.
+  assert.equal(B.capOf('P7', 'credits'), 120);
   assert.equal(B.prevOf('P1'), '-');
   assert.equal(B.prevOf('P5'), 'P4');
   for (const b of bs) assert.ok(b.rows.length && b.rows.every((r) => /^D-\d+$/.test(r)), b.id);
@@ -34,11 +35,8 @@ test('each batch script sets its own BATCH and sources the shared lib (scripts a
   }
 });
 
-test('P8 holds no LITE run: the LITE rerun the owner approved covers D-78, D-160 and D-161, so it is never paid twice', () => {
-  const p8 = B.batchOf('P8');
-  assert.deepEqual(p8.capParts, { 'D-231': 480, 'D-232': 720 });
-  assert.equal(p8.caps.credits, 1200);
-  assert.match(p8.title, /LITE part is the owner's approved LITE rerun/);
+test('P8 is dropped: the approved LITE rerun covers D-78, D-160 and D-161, so nothing is paid twice', () => {
+  assert.throws(() => B.batchOf('P8'), /no batch P8/);
 });
 
 test('spent: a paid kiro line counts at least 15, a judge line its usd, a Claude Code run its charged USD, a cached or older line nothing', () => {
@@ -65,7 +63,7 @@ test('the plan table lists every batch in order with its cap, time, host, plan c
   const t = B.table(root);
   assert.match(t, /^\| # \| batch \| rows \| hard cap \| time \| host \| plan \| state \|/);
   assert.match(t, /\| 1 \| P1 small judge checks \| D-141, D-277 \| USD 1 \| 0.25 h \|.*\| `run-debt-p1.sh --plan` \| done \|/);
-  assert.match(t, /\| 7 \| P7 keep-prune pilot \|.*\| 8,880 counted \|/);
-  assert.match(t, /\| 8 \| P8 .*\| not started \|$/m);
-  assert.match(t, /\| all \| 20 rows \| 12,060 counted \+ USD 12 \|/);
+  assert.match(t, /\| 7 \| P7 FW-30 pilot task rewrite \| D-224 \| 120 counted \|/);
+  assert.match(t, /\| 7 \| P7 .*\| not started \|$/m);
+  assert.match(t, /\| all \| 14 rows \| 2,100 counted \+ USD 9 \|/);
 });
