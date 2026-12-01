@@ -52,7 +52,7 @@ reference.
   parts done, the costly or irreversible part left undone, and the question at the end. An SOP run
   ends at a step the SOP itself blocks when nobody can answer (such as `k-full-sdlc`'s
   feature-split and spec approvals), with that step named in the reply. Team parts land
-  uncommitted by applying each worktree branch's diff with `git diff --binary HEAD...<branch> |
+  uncommitted by applying, from the repository root, each worktree branch's diff with `git diff --binary HEAD...<branch> |
   git apply --index --3way`, which works on a dirty index, where a second `git merge --squash`
   refuses.
 - The phase-gate review rule in `context/k-direct-work.md` is a table by deliverable, read first
