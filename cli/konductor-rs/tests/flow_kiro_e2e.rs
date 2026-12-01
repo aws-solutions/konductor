@@ -64,6 +64,9 @@ impl Project {
             bin: scratch_dir(&format!("{label}-bin")),
             sink: telemetry_test_sink::TelemetrySink::start(),
         };
+        // A git root, so the search for tool configuration stops at the project and never reaches the folders above
+        // it, which belong to the machine running the test.
+        std::fs::create_dir_all(project.root.join(".git")).unwrap();
         project.write(".konductor/workflows/hello-plan.yml", &hello_plan());
         project
     }
@@ -338,7 +341,8 @@ fn what_a_failed_session_wrote_to_standard_error_is_shown_on_the_terminal_and_no
 }
 
 #[test]
-fn both_or_neither_installed_makes_the_flag_required_and_claude_says_step_1f_2() {
+fn both_or_neither_installed_makes_the_flag_required_and_claude_alone_is_chosen_but_needs_its_agents(
+) {
     let neither = Project::new("neither").with_agents();
     let output = neither.run(&[]);
     assert_eq!(exit(&output), 64);
@@ -366,7 +370,12 @@ fn both_or_neither_installed_makes_the_flag_required_and_claude_says_step_1f_2()
     for extra in [&[][..], &["--harness", "claude"][..]] {
         let output = only_claude.run(extra);
         assert_eq!(exit(&output), 64, "{extra:?}");
-        assert!(stderr(&output).contains("step 1f-2"), "{}", stderr(&output));
+        // Claude was chosen, and the project holds Kiro agent files only.
+        assert!(
+            stderr(&output).contains("Claude Code cannot see it"),
+            "{}",
+            stderr(&output)
+        );
     }
     // Nothing ran, and nothing was written.
     for project in [&neither, &both, &only_claude] {
@@ -401,7 +410,11 @@ fn every_refusal_under_json_is_the_error_envelope_on_standard_output() {
     let cases: [(&Project, &[&str], &str); 4] = [
         (&neither, &["--json"], "`--harness` is required"),
         (&both, &["--json"], "both `kiro-cli` and `claude`"),
-        (&claude, &["--json", "--harness", "claude"], "step 1f-2"),
+        (
+            &claude,
+            &["--json", "--harness", "claude"],
+            "Claude Code cannot see it",
+        ),
         (
             &unseen,
             &["--json", "--harness", "kiro-cli"],
@@ -498,6 +511,31 @@ fn an_agent_file_with_an_unclear_engine_fails_before_the_first_stage() {
         stderr(&output)
     );
     assert!(project.run_ids().is_empty());
+}
+
+/// The file `kiro-cli agent create` writes has both `allowedTools` and `permissions.rules`, and both engines load it.
+/// The run reads its tools from `allowedTools` and starts the V2 engine.
+#[test]
+fn the_agent_file_that_kiro_writes_by_default_runs_on_the_v2_engine() {
+    let project = Project::new("default-file");
+    for agent in ["k-architect", "k-developer"] {
+        project.write(
+            &format!(".kiro/agents/{agent}.json"),
+            &format!(
+                r#"{{"$schema":"https://example.invalid/agent-v1.json","name":"{agent}","description":"","prompt":null,"mcpServers":{{}},"tools":["*"],"toolAliases":{{}},"allowedTools":[],"resources":[],"hooks":{{}},"toolsSettings":{{}},"includeMcpJson":false,"model":null,"permissions":{{"rules":[{{"capability":"fs_read","effect":"allow"}}]}},"kiroUpgrade":{{"version":"3"}}}}"#
+            ),
+        );
+    }
+    let log = project.bin.join("args.log");
+    project.fake_kiro(&format!(
+        "for a in \"$@\"; do echo \"$a\"; done >> '{0}'\necho '{SUCCESS}'",
+        log.display()
+    ));
+    let output = project.run(&["--harness", "kiro-cli"]);
+    assert_eq!(exit(&output), 0, "{}", stderr(&output));
+    let text = std::fs::read_to_string(&log).unwrap();
+    assert!(text.lines().any(|l| l == "--v2"), "{text}");
+    assert!(!text.lines().any(|l| l == "--v3"), "{text}");
 }
 
 // --- the orphan sweep ----------------------------------------------------------------------------------------------
