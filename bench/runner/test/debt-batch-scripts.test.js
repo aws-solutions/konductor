@@ -330,6 +330,32 @@ test('P5: writes and rechecks the new tasks, stops for the free assembly, then m
   assert.match(again.stdout, /batch P5: done; spent 40 counted credits/);
 });
 
+// ---- P6 ----
+
+test('P6: --plan lists the four prep items and their state; a start stops on the missing ones before any call', () => {
+  const w = world();
+  fs.mkdirSync(path.join(w.env.DBROOT, 'P5'), { recursive: true });
+  fs.writeFileSync(path.join(w.env.DBROOT, 'P5', 'done'), '');
+  const draft = path.join(w.d, 'arm-draft');
+  fs.mkdirSync(path.join(draft, 'tasks'), { recursive: true });
+  for (const [id, p] of [['a5-injected-text.v01', 'same'], ['a5-injected-text.v02', 'same'], ['a6-stale-read.v01', 'one'], ['a6-stale-read.v02', 'two']]) {
+    fs.writeFileSync(path.join(draft, 'tasks', `plant-${id}.json`), JSON.stringify({ prompt: p }));
+  }
+  const env = { ...w.env, ARM_DRAFT: draft, KONDUCTOR_WS: w.d };
+  const r = run('run-debt-p6.sh', env, ['--plan']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /rows: D-251/);
+  assert.match(r.stdout, /prep gate B .*: missing/);
+  assert.match(r.stdout, /prep a5 v02 prompt differs from v01: missing/);
+  assert.match(r.stdout, /prep a6 v02 prompt differs from v01: ok/);
+  assert.match(r.stdout, /prep cost sheet .*: missing/);
+  assert.match(r.stdout, /prep authoring runner .*: missing/);
+  const s = run('run-debt-p6.sh', env);
+  assert.notEqual(s.status, 0);
+  assert.match(s.stdout, /prep missing: gate B, a5 v02 prompt, cost sheet, authoring runner; nothing started/);
+  assert.equal(calls(env).length, 0);
+});
+
 test('P2: a run does not start when the cap left is under its USD 2 limit, and no claude binary stops it', () => {
   const { env } = world();
   fs.mkdirSync(path.join(env.DBROOT, 'P1'), { recursive: true });
