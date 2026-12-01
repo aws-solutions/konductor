@@ -65,6 +65,11 @@ reference.
   maker-checker loop in `verification`, and list what is left open; an SOP's own round limit still wins. Steps in
   `design-impact-review`, `trade-off-evaluator`, `docx-conversion`, `external-research` and
   `agents-md-authoring` now say what to do when a step fails.
+- konductor in `auto` mode now chooses per task between working alone and a team (one spawned
+  `k-developer` per independent part, or the owner of each phase in order), and says which in a
+  `Plan:` line. Two or more sizable independent parts, or three or more phases end to end, make a
+  team. Work of three files or fewer and about 150 lines or fewer stays solo even when it names
+  three or more phases: konductor names the SOP in one line and does each phase itself, in order.
 
 ## [2.0.0] - 2026-11-25
 
