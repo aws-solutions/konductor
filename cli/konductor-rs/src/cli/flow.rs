@@ -22,11 +22,11 @@
 // `library/<name>` names a shipped workflow, and none exist yet.
 //
 // Harness: `--harness` takes `kiro-cli`, `claude` or `fake`. Without it the one runner harness that the install index
-// records is used (`flow_harness.rs` reads the index). `claude` is a usage error until step 1f-2. A stage whose agent
-// Kiro CLI cannot see is a usage error (exit 64) before the first stage and before the trust question.
+// records is used (`flow_harness.rs` reads the index). A stage whose agent the harness cannot see is a usage error (exit
+// 64) before the first stage and before the trust question.
 //
-// Interrupts: on Kiro CLI, SIGINT, SIGTERM and SIGHUP end the running session's process group through the launcher and
-// halt the run (`flow_interrupt.rs`). The command exits 1 like any halted run.
+// Interrupts: on Kiro CLI and on Claude Code, SIGINT, SIGTERM and SIGHUP end the running session's process group
+// through the launcher and halt the run (`flow_interrupt.rs`). The command exits 1 like any halted run.
 //
 // Trust: a project workflow, and any workflow in a repository that has tool configuration files, runs only after
 // the user confirmed its trust hash. The hash is made from the bytes the loader parsed (`workflow_core::trust`). The
@@ -42,13 +42,15 @@ use std::sync::Arc;
 
 use workflow_adapters::process::current_owner;
 use workflow_adapters::{
-    config_folders, find_program, resolve_harness, scan_repo_config, FakeHarness, FileAgentCatalog,
-    FileRunLock, FileRunStore, FileTrustStore, Found, HarnessChoice, InstalledFiles, KiroHarness,
-    Located, Lookup, Scope, Script, SimulatedClock, Skip, Skipped, StdTerminal, SystemLauncher,
-    FAKE_SCRIPT_ENV, NO_TIMEOUT_WARNING,
+    config_folders, find_program, record_root, resolve_harness, scan_repo_config, ClaudeHarness,
+    FakeHarness, FileAgentCatalog, FileRunLock, FileRunStore, FileTrustStore, Found, HarnessChoice,
+    InstalledFiles, KiroHarness, Located, Lookup, Scope, Script, SimulatedClock, Skip, Skipped,
+    StdTerminal, SystemLauncher, FAKE_SCRIPT_ENV, NO_TIMEOUT_WARNING,
 };
 use workflow_core::json::Json;
-use workflow_core::ports::{Harness, ProcessGroup, RunLock, Terminal, TrustStore};
+use workflow_core::ports::{
+    AgentCatalog, Harness, ProcessGroup, RunLock, Runner, Terminal, TrustStore,
+};
 use workflow_core::run::{Run, RunStatus, StageState, StageStatus};
 use workflow_core::runner::{execute, prepare, start, GuardedHarness, StartError, SweepResult};
 use workflow_core::time::format_timestamp;
@@ -58,7 +60,7 @@ use workflow_core::trust::{
 };
 use workflow_core::{check_text, parse_reference, Checked, Reference, ReferenceError};
 
-use crate::cli::flow_harness::{check_kiro_agents, installed_runners};
+use crate::cli::flow_harness::{check_claude_agents, check_kiro_agents, installed_runners};
 use crate::cli::flow_interrupt;
 use crate::cli::output::{self, status, ColorMode};
 use crate::cli::FlowAction;
@@ -96,7 +98,7 @@ enum Command {
 /// What one run of a `flow` command needs besides the name. The folders are passed in so tests can point at scratch
 /// ones.
 struct Context<'a> {
-    /// The current directory. The tool configuration is searched from here up to the git root, because a harness
+    /// The current directory. The tool configuration is searched from here up to the git root (the filesystem root when there is none), because a harness
     /// started by the run loads what is in the folders on that path.
     cwd: &'a Path,
     /// The folder with `.konductor/`, where workflows, runs and the install manifest are kept.
@@ -513,6 +515,9 @@ fn run_workflow(
     let kiro_catalog = FileAgentCatalog::new(context.project_root, context.home);
     let kiro_program =
         find_program(&["kiro-cli"], None).and_then(|path| path.to_str().map(str::to_string));
+    let claude_program =
+        find_program(&["claude"], None).and_then(|path| path.to_str().map(str::to_string));
+    let claude_catalog = claude_catalog(context);
     let script = match &choice {
         HarnessChoice::Fake { script } => match Script::load(script) {
             Ok(script) => Some(script),
@@ -523,7 +528,7 @@ fn run_workflow(
         },
         // A stage whose agent the harness cannot see fails before the first stage, and before the trust question: the
         // user has to change the install or the folder, so nothing is shown that cannot run.
-        HarnessChoice::KiroCli => {
+        HarnessChoice::KiroCli | HarnessChoice::Claude => {
             // A session starts in the project root, which a path that is not UTF-8 cannot be given to the launcher as.
             if context.project_root.to_str().is_none() {
                 return usage_error(
@@ -533,18 +538,29 @@ fn run_workflow(
                     err,
                 );
             }
-            if let Err(message) = check_kiro_agents(
-                &prepared.workflow.stages,
-                &kiro_catalog,
-                context.project_root,
-                context.home,
-            ) {
+            let stages = &prepared.workflow.stages;
+            let visible = if choice == HarnessChoice::Claude {
+                check_claude_agents(stages, &claude_catalog, context.project_root, context.home)
+            } else {
+                check_kiro_agents(stages, &kiro_catalog, context.project_root, context.home)
+            };
+            if let Err(message) = visible {
                 return usage_error(&message, context, out, err);
             }
-            // `kiro-cli` is looked for in the absolute folders of `PATH` only, as `timeout` is. A relative or empty entry
+            // The program is looked for in the absolute folders of `PATH` only, as `timeout` is. A relative or empty entry
             // (`PATH=/usr/bin:` or `:.`) would let a file in the repository stand in for it, and the trust hash covers
             // tool configuration files, not programs.
-            if kiro_program.is_none() {
+            if choice == HarnessChoice::Claude && claude_program.is_none() {
+                return usage_error(
+                    "`claude` was not found in an absolute folder of `PATH`. A relative or empty `PATH` entry is not \
+                     searched, so a file in the project cannot stand in for it. Install Claude Code or fix `PATH`, then \
+                     run the workflow again.",
+                    context,
+                    out,
+                    err,
+                );
+            }
+            if choice == HarnessChoice::KiroCli && kiro_program.is_none() {
                 return usage_error(
                     "`kiro-cli` was not found in an absolute folder of `PATH`. A relative or empty `PATH` entry is not \
                      searched, so a file in the project cannot stand in for it. Install Kiro CLI or fix `PATH`, then run \
@@ -558,11 +574,7 @@ fn run_workflow(
         }
     };
 
-    let catalog = match &choice {
-        HarnessChoice::Fake { .. } => agent_catalog(context),
-        HarnessChoice::KiroCli => kiro_catalog.clone(),
-    };
-    let assessment = assess(context, &checked, &found, &catalog);
+    let assessment = run_assessment(context, &checked, &found, &choice);
     let subject = Subject {
         name: &name,
         checked: &checked,
@@ -580,10 +592,10 @@ fn run_workflow(
     let mut lock = FileRunLock::new(context.project_root);
     let owner = current_owner();
     let clock = Rc::new(SimulatedClock::default());
-    // From here on a Ctrl-C, SIGTERM or SIGHUP does not end this process by itself on Kiro CLI: it ends the session's
+    // From here on a Ctrl-C, SIGTERM or SIGHUP does not end this process by itself on a real harness: it ends the session's
     // group through the launcher and halts the run. The fake harness starts no process, so it keeps the default.
     let interrupt = Arc::new(AtomicBool::new(false));
-    if matches!(choice, HarnessChoice::KiroCli) {
+    if matches!(choice, HarnessChoice::KiroCli | HarnessChoice::Claude) {
         if let Err(error) = flow_interrupt::watch(&interrupt) {
             let message =
                 format!("Interrupts cannot be handled, so the run was not started: {error}");
@@ -662,15 +674,26 @@ fn run_workflow(
             let note = Box::new(move |line: &str| {
                 let _ = writeln!(std::io::stderr(), "{prefix} {line}");
             });
-            Box::new(KiroHarness::new(
-                &mut launcher,
-                &kiro_catalog,
-                kiro_program
-                    .as_deref()
-                    .expect("checked above: kiro-cli was found"),
-                &cwd,
-                note,
-            ))
+            match &choice {
+                HarnessChoice::Claude => Box::new(ClaudeHarness::new(
+                    &mut launcher,
+                    &claude_catalog,
+                    claude_program
+                        .as_deref()
+                        .expect("checked above: claude was found"),
+                    &cwd,
+                    note,
+                )),
+                _ => Box::new(KiroHarness::new(
+                    &mut launcher,
+                    &kiro_catalog,
+                    kiro_program
+                        .as_deref()
+                        .expect("checked above: kiro-cli was found"),
+                    &cwd,
+                    note,
+                )),
+            }
         }
     };
     // The confirmation covers what was on disk when it was given. The runner reads the tool configuration files again
@@ -1055,23 +1078,194 @@ fn halt_message(needed: bool, stage: &str, found: &str, name: &str) -> String {
     )
 }
 
+/// What `flow run` assesses for `choice`: the summary catalog of that harness, and the agents that another search would
+/// read as another file.
+fn run_assessment(
+    context: &Context,
+    checked: &Checked,
+    found: &Found,
+    choice: &HarnessChoice,
+) -> Assessment {
+    let summary = Summary::of_run(choice);
+    let mut assessment = assess(context, checked, found, &summary.catalog(context));
+    // The record this run may make covers the file of every real harness, not only the one that runs now. The fake
+    // harness is for tests, runs no agent and is never a default, so it keeps the search from the current folder.
+    if !matches!(choice, HarnessChoice::Fake { .. }) {
+        add_cross_mismatches(context, checked, &mut assessment.ambiguous_agents, summary);
+    }
+    if *choice == HarnessChoice::Claude {
+        // The summary above is the Claude catalog. The search from the current folder is compared as well, because
+        // the hash scan starts there, so a file nearer to it is never left unshown.
+        add_claude_mismatches(
+            &mut assessment.ambiguous_agents,
+            checked,
+            context,
+            &agent_catalog(context),
+            context.cwd,
+        );
+    }
+    assessment
+}
+
 /// The agent catalog of the fake harness and of `flow check`: the working folder, the folders above it up to the git
-/// root, then the home folder. Kiro CLI does not search that way, so a run on it uses a catalog of its own.
+/// root (the filesystem root when there is none), then the home folder. Kiro CLI does not search that way, so a run on it uses a catalog of its own.
 fn agent_catalog(context: &Context) -> FileAgentCatalog {
     let folders = config_folders(context.cwd, context.home);
     FileAgentCatalog::new(context.cwd, context.home)
         .with_folders_above(folders.get(1..).unwrap_or_default())
 }
 
+/// The catalog of a run on Claude Code, which starts its session in the project root: the project root, the folders
+/// above it up to the git top folder, or the filesystem root when there is none (the nearest definition wins), then the
+/// home folder.
+fn claude_catalog(context: &Context) -> FileAgentCatalog {
+    FileAgentCatalog::new(context.project_root, context.home).with_folders_above(
+        config_folders(context.project_root, context.home)
+            .get(1..)
+            .unwrap_or_default(),
+    )
+}
+
+/// Marks as ambiguous each agent of the workflow for which the search that built the summary (`summary`, whose first
+/// folder is `summary_base`) and the search Claude Code makes from the project root find different files, so the file the
+/// user confirms is the file that runs. Files are compared by their resolved path and not by the label a catalog shows,
+/// which is relative for the first folder searched and absolute for a folder above it. Where the two searches pick the
+/// same file, nothing is added.
+fn add_claude_mismatches(
+    ambiguous: &mut Vec<AmbiguousAgent>,
+    checked: &Checked,
+    context: &Context,
+    summary: &FileAgentCatalog,
+    summary_base: &Path,
+) {
+    let Some(workflow) = checked.workflow.as_ref() else {
+        return;
+    };
+    let claude = claude_catalog(context);
+    let pick = |catalog: &FileAgentCatalog, agent: &str| {
+        catalog
+            .definitions(agent)
+            .into_iter()
+            .find(|d| d.runner == Runner::Claude)
+    };
+    let mut seen: Vec<&str> = Vec::new();
+    for stage in &workflow.stages {
+        let agent = stage.agent.as_str();
+        if seen.contains(&agent) {
+            continue;
+        }
+        seen.push(agent);
+        let shown = pick(summary, agent);
+        let runs = pick(&claude, agent);
+        let same_file = match (&shown, &runs) {
+            (None, None) => true,
+            (Some(a), Some(b)) => {
+                !a.ambiguous
+                    && !b.ambiguous
+                    && kiro_file_path(summary_base, context.home, &a.file)
+                        == kiro_file_path(context.project_root, context.home, &b.file)
+            }
+            _ => false,
+        };
+        if same_file {
+            continue;
+        }
+        let name = |d: &Option<workflow_core::ports::AgentDefinition>, base: &Path| {
+            d.as_ref().map_or_else(
+                || "no file".to_string(),
+                |d| {
+                    let path = kiro_file_path(base, context.home, &d.file);
+                    format!(
+                        "`{}`",
+                        workflow_core::trust::plain(&short_path(context, &path))
+                    )
+                },
+            )
+        };
+        ambiguous.push(AmbiguousAgent {
+            agent: agent.to_string(),
+            reason: format!(
+                "Claude Code file {}, summary file {}",
+                name(&runs, context.project_root),
+                name(&shown, summary_base)
+            ),
+        });
+    }
+}
+
 /// The catalog for `flow trust`, which has no `--harness`: the one a `flow run` without it would use. When that is not
 /// the Kiro catalog (no index, only `claude`, both runners, or neither), it is the search from the current folder. That
 /// search shows the nearest file of each agent, which can be another file than the one Kiro CLI runs, and a run with
-/// `--harness kiro-cli` needs no install record, so [`add_kiro_mismatches`] compares the two for every agent in all of
-/// those cases.
+/// `--harness kiro-cli` or `--harness claude` needs no install record, so [`add_kiro_mismatches`] and
+/// [`add_claude_mismatches`] compare it with the catalog of each run for every agent, whatever the index says.
 fn trust_catalog(context: &Context) -> FileAgentCatalog {
-    match resolve_harness(None, installed_runners(context.home), None, None) {
-        Ok(HarnessChoice::KiroCli) => FileAgentCatalog::new(context.project_root, context.home),
-        _ => agent_catalog(context),
+    Summary::of_trust(context).catalog(context)
+}
+
+/// The search that builds the trust summary, and with it the files the user is shown before a record is made.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Summary {
+    /// The project root and the home folder, which is where Kiro CLI looks.
+    Kiro,
+    /// The project root, the folders above it up to the git top folder (or the filesystem root), and the home folder, as
+    /// Claude Code looks.
+    Claude,
+    /// The working folder, the folders above it, and the home folder.
+    Cwd,
+}
+
+impl Summary {
+    /// The summary of `flow trust`, which has no `--harness`: the one a `flow run` without it would use.
+    fn of_trust(context: &Context) -> Summary {
+        match resolve_harness(None, installed_runners(context.home), None, None) {
+            Ok(HarnessChoice::KiroCli) => Summary::Kiro,
+            Ok(HarnessChoice::Claude) => Summary::Claude,
+            _ => Summary::Cwd,
+        }
+    }
+
+    /// The summary of `flow run` with `choice`.
+    fn of_run(choice: &HarnessChoice) -> Summary {
+        match choice {
+            HarnessChoice::KiroCli => Summary::Kiro,
+            HarnessChoice::Claude => Summary::Claude,
+            HarnessChoice::Fake { .. } => Summary::Cwd,
+        }
+    }
+
+    fn catalog(self, context: &Context) -> FileAgentCatalog {
+        match self {
+            Summary::Kiro => FileAgentCatalog::new(context.project_root, context.home),
+            Summary::Claude => claude_catalog(context),
+            Summary::Cwd => agent_catalog(context),
+        }
+    }
+
+    /// The folder that the labels of the catalog are below: its first folder searched.
+    fn base<'a>(self, context: &'a Context) -> &'a Path {
+        match self {
+            Summary::Kiro | Summary::Claude => context.project_root,
+            Summary::Cwd => context.cwd,
+        }
+    }
+}
+
+/// The one rule for every record, whichever path makes it (`flow trust`, `flow trust --yes`, and the confirmation in
+/// `flow run`): a trust record is made only when the summary shows the file that each harness would read for each agent.
+/// The hash is the same whichever catalog built the summary, and a later `flow run --harness kiro-cli` or `--harness
+/// claude` needs no install record, so the summary is compared with the search of each harness it was not built from.
+fn add_cross_mismatches(
+    context: &Context,
+    checked: &Checked,
+    ambiguous: &mut Vec<AmbiguousAgent>,
+    summary: Summary,
+) {
+    let (catalog, base) = (summary.catalog(context), summary.base(context));
+    if summary != Summary::Kiro {
+        add_kiro_mismatches(context, checked, ambiguous, &catalog, base);
+    }
+    if summary != Summary::Claude {
+        add_claude_mismatches(ambiguous, checked, context, &catalog, base);
     }
 }
 
@@ -1109,19 +1303,18 @@ fn short_path(context: &Context, path: &Path) -> String {
 /// summary did not show. For each agent of the workflow, the file of the one search must be the file of the other. When
 /// they differ, or either side is ambiguous, the trust record is refused. The check is the one
 /// `FileAgentCatalog::kiro_agent` gives the run, so the two cannot drift apart.
-fn add_kiro_mismatches(context: &Context, checked: &Checked, ambiguous: &mut Vec<AmbiguousAgent>) {
-    let resolved_to_kiro = matches!(
-        resolve_harness(None, installed_runners(context.home), None, None),
-        Ok(HarnessChoice::KiroCli)
-    );
+fn add_kiro_mismatches(
+    context: &Context,
+    checked: &Checked,
+    ambiguous: &mut Vec<AmbiguousAgent>,
+    nearest: &FileAgentCatalog,
+    nearest_base: &Path,
+) {
     let Some(workflow) = checked.workflow.as_ref() else {
         return;
     };
-    if resolved_to_kiro {
-        return;
-    }
     use workflow_core::ports::{AgentCatalog, Runner};
-    let nearest = agent_catalog(context);
+    // `nearest` is the catalog the summary was built from, and `nearest_base` the folder its labels are below.
     let kiro = FileAgentCatalog::new(context.project_root, context.home);
     let mut seen: Vec<&str> = Vec::new();
     for stage in &workflow.stages {
@@ -1136,7 +1329,10 @@ fn add_kiro_mismatches(context: &Context, checked: &Checked, ambiguous: &mut Vec
             .filter(|d| d.runner == Runner::KiroCli)
             .collect();
         let from_root = kiro.kiro_agent(agent);
-        if from_cwd.is_empty() && from_root.is_none() {
+        // A later Kiro run that finds no file stops at "Kiro CLI cannot see it" before any trust question, so no record
+        // of it is used, and a Kiro file that is unreadable on its own is refused by its own run. Only a file that Kiro
+        // finds, that is readable, and that the summary does not show, can differ.
+        if from_root.is_none() || from_root.as_ref().is_some_and(|r| r.definition.ambiguous) {
             continue;
         }
         // A file with unknown tools is not a mismatch when both searches pick it: the summary then says the tools are
@@ -1146,7 +1342,7 @@ fn add_kiro_mismatches(context: &Context, checked: &Checked, ambiguous: &mut Vec
             ([one], Some(root)) => {
                 !unclear(one)
                     && !unclear(&root.definition)
-                    && kiro_file_path(context.cwd, context.home, &one.file)
+                    && kiro_file_path(nearest_base, context.home, &one.file)
                         == kiro_file_path(context.project_root, context.home, &root.definition.file)
             }
             _ => false,
@@ -1165,7 +1361,7 @@ fn add_kiro_mismatches(context: &Context, checked: &Checked, ambiguous: &mut Vec
             from_cwd
                 .iter()
                 .map(|d| {
-                    let path = kiro_file_path(context.cwd, context.home, &d.file);
+                    let path = kiro_file_path(nearest_base, context.home, &d.file);
                     format!(
                         "`{}`",
                         workflow_core::trust::plain(&short_path(context, &path))
@@ -1316,15 +1512,12 @@ fn summary_text(subject: &Subject) -> Option<String> {
     }))
 }
 
-/// The record's key for this repository: its canonical git root, the same root the config scan uses (a git root equal
-/// to the home folder does not count). With no git root it is the current directory. A run from a subfolder and a run
-/// from the root share one record.
+/// The record's key for this repository: its record root (`record_root`), which is the canonical git root, where a git
+/// root equal to the home folder does not count, and the current directory when there is no git root. It is not the
+/// outermost folder of the search chain, which without a git root goes up to the filesystem root. A run from a
+/// subfolder and a run from the root share one record, and two projects without a git root have two.
 fn repo_key(context: &Context) -> Result<String, String> {
-    // `config_folders` ends with the outermost folder searched: the git root, or the project root when there is none.
-    let folders = config_folders(context.cwd, context.home);
-    let outermost = folders.last().map_or(context.cwd, PathBuf::as_path);
-    let root = std::fs::canonicalize(outermost)
-        .map_err(|e| format!("The repository root cannot be resolved: {e}."))?;
+    let root = record_root(context.cwd, context.home);
     root.to_str().map(str::to_string).ok_or_else(|| {
         "The repository root is not valid UTF-8, so it cannot key a trust record.".to_string()
     })
@@ -1416,7 +1609,7 @@ fn refuse_ambiguous_agent(
         listed.push_str(&format!(
             " Agent `{}`: {}.",
             workflow_core::trust::plain(&entry.agent),
-            workflow_core::trust::plain(&entry.reason)
+            workflow_core::trust::plain_long(&entry.reason)
         ));
     }
     let message = format!(
@@ -1548,7 +1741,12 @@ fn trust_workflow(
         return EXIT_WORKFLOW_ERRORS;
     }
     let mut assessment = assess(context, &checked, &found, &trust_catalog(context));
-    add_kiro_mismatches(context, &checked, &mut assessment.ambiguous_agents);
+    add_cross_mismatches(
+        context,
+        &checked,
+        &mut assessment.ambiguous_agents,
+        Summary::of_trust(context),
+    );
     let subject = Subject {
         name: &name,
         checked: &checked,
@@ -1704,6 +1902,9 @@ mod tests {
                     .as_nanos()
             ));
             fs::create_dir_all(dir.join(".konductor/workflows")).unwrap();
+            // The folder is a git root, so the search for tool configuration stops here and never reaches the folders
+            // above it, which are the machine's and not the test's.
+            fs::create_dir_all(dir.join(".git")).unwrap();
             let home = dir.join("home");
             fs::create_dir_all(home.join(".konductor/workflows")).unwrap();
             Scratch(dir, home)
@@ -2210,7 +2411,7 @@ mod tests {
         fs::create_dir_all(scratch.1.join(".claude/agents")).unwrap();
         fs::write(
             scratch.1.join(".claude/agents/k-architect.md"),
-            "---\nname: k-architect\ntools: Read, WebFetch\n---\nBody\n",
+            "---\nname: k-architect\ndescription: d\ntools: Read, WebFetch\n---\nBody\n",
         )
         .unwrap();
         let mut terminal = Scripted::new(true, &[false]);
@@ -2237,7 +2438,7 @@ mod tests {
         fs::create_dir_all(scratch.1.join(".claude/agents/team")).unwrap();
         fs::write(
             scratch.1.join(".claude/agents/team/k-architect.md"),
-            "---\nname: k-architect\ntools: Bash(git status)\npermissionMode: bypassPermissions\n---\n",
+            "---\nname: k-architect\ndescription: d\ntools: Bash(git status)\npermissionMode: bypassPermissions\n---\n",
         )
         .unwrap();
         fs::create_dir_all(scratch.0.join(".kiro/agents")).unwrap();
@@ -2534,6 +2735,7 @@ mod tests {
         ];
         for (index_label, strategies) in indexes {
             let only_kiro = strategies == ["kiro-cli-v2"];
+            let only_claude = strategies == ["claude"];
             for scenario in ["below", "above", "same-from-below", "same-from-root"] {
                 let scratch = Scratch::new("trust-class");
                 fs::create_dir_all(scratch.0.join(".git")).unwrap();
@@ -2599,7 +2801,10 @@ mod tests {
                 let store_written = FileTrustStore::new(Some(&scratch.1))
                     .path()
                     .is_some_and(|path| path.exists());
-                if differ && !only_kiro {
+                // With only Claude installed the summary is built from the Claude search, which starts at the project
+                // root, so a file in a folder below it is not shown and the Kiro file that runs is.
+                let summary_is_kiros = only_kiro || (only_claude && scenario == "below");
+                if differ && !summary_is_kiros {
                     // Refused, both files named, nothing recorded, no summary shown.
                     assert_eq!(code, EXIT_NOT_TRUSTED, "{row}: {text}");
                     assert!(text.contains(nearest_label), "{row}: {text}");
@@ -2609,7 +2814,11 @@ mod tests {
                 } else {
                     // The searches agree, or the catalog is the Kiro one: the summary shows the file that runs.
                     assert_eq!(code, 0, "{row}: {text}");
-                    let runs = if only_kiro { kiro_text } else { nearest_text };
+                    let runs = if summary_is_kiros {
+                        kiro_text
+                    } else {
+                        nearest_text
+                    };
                     assert!(
                         shown.contains(&format!("runs without asking: {runs}")),
                         "{row}: {shown}"
@@ -2618,6 +2827,882 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Writes the Claude agent file `k-architect.md` below `base` with the one tool `tools`.
+    fn write_claude_agent(base: &Path, tools: &str) {
+        let dir = base.join(".claude/agents");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(
+            dir.join("k-architect.md"),
+            format!("---\nname: k-architect\ndescription: x\ntools: {tools}\n---\nBody.\n"),
+        )
+        .unwrap();
+    }
+
+    /// The class, for Claude: the file that the trust summary shows can differ from the file that a later `flow run
+    /// --harness claude` reads while a trust record is made, or a harmless layout is refused. `flow run --harness
+    /// claude` needs no install record, and the trust hash is the same whichever catalog built the summary. `flow
+    /// trust` has no `--harness`, and it looks for no program, so the PATH does not matter here (the matching walk of
+    /// `flow run`, with a stub `claude` in an absolute folder, is in `tests/flow_claude_e2e.rs`).
+    ///
+    /// | install index                                  | `flow trust` catalog                    |
+    /// | ---------------------------------------------- | --------------------------------------- |
+    /// | none, only claude, only kiro, both, another    | Kiro (only kiro), Claude (only claude), else the search from the current folder |
+    ///
+    /// | place                   | cwd      | project root | agent files                  | the run reads | record? |
+    /// | ----------------------- | -------- | ------------ | ---------------------------- | ------------- | ------- |
+    /// | project root            | root     | root         | root (Bash)                  | Bash          | yes     |
+    /// | below, only at the root | root/pkg | root         | root (Bash)                  | Bash          | yes     |
+    /// | below, one that shadows | root/pkg | root         | root (Bash), root/pkg (Read) | Bash          | no      |
+    /// | above the project root  | root/app | root/app     | root (Bash), none below      | Bash          | yes, except only kiro |
+    /// | home only               | root     | root         | home (Grep)                  | Grep          | yes     |
+    ///
+    /// Whatever the row: a record is made only when the summary shows the file the run reads, and a layout where one
+    /// file serves both searches is never refused.
+    #[test]
+    fn flow_trust_never_records_a_file_that_a_claude_run_would_not_read_whatever_the_install_index_says(
+    ) {
+        let indexes: [(&str, &[&str]); 5] = [
+            ("no index", &[]),
+            ("only claude", &["claude"]),
+            ("only kiro", &["kiro-cli-v2"]),
+            ("both", &["kiro-cli-v2", "claude"]),
+            ("a strategy of neither", &["something-else"]),
+        ];
+        for (index_label, strategies) in indexes {
+            let only_kiro = strategies == ["kiro-cli-v2"];
+            for place in ["root", "below-same", "below-shadow", "above", "home"] {
+                let scratch = Scratch::new("trust-claude-class");
+                fs::create_dir_all(scratch.0.join(".git")).unwrap();
+                install_runners(&scratch, strategies);
+                let (cwd, project, shadow_tool, must_record) = match place {
+                    "root" => {
+                        scratch.write("plan.yml", VALID);
+                        write_claude_agent(&scratch.0, "Bash");
+                        (scratch.0.clone(), scratch.0.clone(), None, true)
+                    }
+                    "below-same" => {
+                        scratch.write("plan.yml", VALID);
+                        write_claude_agent(&scratch.0, "Bash");
+                        (scratch.0.join("pkg"), scratch.0.clone(), None, true)
+                    }
+                    "below-shadow" => {
+                        scratch.write("plan.yml", VALID);
+                        write_claude_agent(&scratch.0, "Bash");
+                        write_claude_agent(&scratch.0.join("pkg"), "Read");
+                        (
+                            scratch.0.join("pkg"),
+                            scratch.0.clone(),
+                            Some("Read"),
+                            false,
+                        )
+                    }
+                    "above" => {
+                        let app = scratch.0.join("app");
+                        fs::create_dir_all(app.join(".konductor/workflows")).unwrap();
+                        fs::write(app.join(".konductor/workflows/plan.yml"), VALID).unwrap();
+                        write_claude_agent(&scratch.0, "Bash");
+                        (app.clone(), app, None, !only_kiro)
+                    }
+                    _ => {
+                        scratch.write("plan.yml", VALID);
+                        write_claude_agent(&scratch.1, "Grep");
+                        (scratch.0.clone(), scratch.0.clone(), None, true)
+                    }
+                };
+                fs::create_dir_all(&cwd).unwrap();
+                let row = format!("{index_label} / {place}");
+                // The file a `flow run --harness claude` reads: the project root search, whatever the folder it
+                // started in.
+                let run_context = Context {
+                    cwd: &project,
+                    project_root: &project,
+                    home: Some(&scratch.1),
+                    json: false,
+                    color: ColorMode::disabled(),
+                };
+                let run_tool = {
+                    use workflow_core::ports::{AgentCatalog, AgentTools, Runner};
+                    match claude_catalog(&run_context)
+                        .definitions("k-architect")
+                        .into_iter()
+                        .find(|d| d.runner == Runner::Claude)
+                        .map(|d| d.tools)
+                    {
+                        Some(AgentTools::Listed(tools)) => {
+                            tools.first().cloned().unwrap_or_default()
+                        }
+                        other => panic!("{row}: the run reads {other:?}"),
+                    }
+                };
+                let (code, shown, text) = trust_from(&scratch, &cwd, &project);
+                let recorded = FileTrustStore::new(Some(&scratch.1))
+                    .path()
+                    .is_some_and(|path| path.exists());
+                if must_record {
+                    assert_eq!(code, 0, "{row}: {text}");
+                }
+                if recorded {
+                    // The summary shows the file the run reads, and not the file that only the other search finds.
+                    assert!(
+                        shown.contains(&run_tool),
+                        "{row}: {run_tool} not in {shown}"
+                    );
+                    if let Some(other) = shadow_tool {
+                        assert!(!shown.contains(other), "{row}: {other} shown: {shown}");
+                    }
+                } else {
+                    assert_ne!(code, 0, "{row}: {text}");
+                    assert!(
+                        shown.is_empty(),
+                        "{row}: a summary was shown for a refused record"
+                    );
+                }
+            }
+        }
+    }
+
+    /// The class once more, along a second axis: how the record is made. A record covers a file that the confirmed
+    /// summary did not show when a harness other than the one that made it reads another file, because the trust hash
+    /// is the same whichever catalog built the summary.
+    ///
+    /// | axis                          | values |
+    /// | ----------------------------- | ------ |
+    /// | install index                 | none, only claude, only kiro, both, another strategy |
+    /// | how the record is made        | `flow trust`; `flow trust --yes`; the confirmation in `flow run --harness kiro-cli`; the same with `--harness claude`; the same with no harness (the one the index picks, when it picks one) |
+    /// | later use                     | a run with each harness: it reads the Kiro file and the Claude file the layout has |
+    ///
+    /// | layout (project root P)                                                            | Kiro reads | Claude reads |
+    /// | ---------------------------------------------------------------------------------- | ---------- | ------------ |
+    /// | `above`: Kiro file in P, Claude file in the git top T above P (the named example)   | P file     | T file       |
+    /// | `agree`: both files in P                                                           | P file     | P file       |
+    /// | `claude only`, `kiro only`: one file in P                                           | -          | P file; P file / - |
+    ///
+    /// A record is made only when the summary that was confirmed shows each file a later run would read, and a layout
+    /// where the searches agree is never refused. `flow trust --yes` shows no summary, so it must give the code that
+    /// the question gives. The test starts no program, so it needs neither `claude` nor `kiro-cli` on the PATH; the
+    /// matching walk with a stub in an absolute folder is in `tests/flow_claude_e2e.rs`.
+    #[test]
+    fn a_trust_record_never_covers_a_file_that_a_later_run_of_either_harness_reads_and_the_summary_did_not_show(
+    ) {
+        use workflow_core::ports::{AgentCatalog, AgentTools, Runner};
+        let indexes: [(&str, &[&str]); 5] = [
+            ("no index", &[]),
+            ("only claude", &["claude"]),
+            ("only kiro", &["kiro-cli-v2"]),
+            ("both", &["kiro-cli-v2", "claude"]),
+            ("a strategy of neither", &["something-else"]),
+        ];
+        let first_tool = |tools: AgentTools| match tools {
+            AgentTools::Listed(tools) => tools.first().cloned().unwrap_or_default(),
+            other => panic!("{other:?}"),
+        };
+        for (index_label, strategies) in indexes {
+            for layout in ["above", "agree", "claude only", "kiro only"] {
+                for way in [
+                    "trust",
+                    "trust --yes",
+                    "run kiro",
+                    "run claude",
+                    "run no harness",
+                ] {
+                    let scratch = Scratch::new("trust-record-class");
+                    fs::create_dir_all(scratch.0.join(".git")).unwrap();
+                    install_runners(&scratch, strategies);
+                    let project = if layout == "above" {
+                        let app = scratch.0.join("app");
+                        fs::create_dir_all(app.join(".konductor/workflows")).unwrap();
+                        fs::write(app.join(".konductor/workflows/plan.yml"), VALID).unwrap();
+                        write_agent(&app, "fs_read");
+                        write_claude_agent(&scratch.0, "Bash");
+                        app
+                    } else {
+                        scratch.write("plan.yml", VALID);
+                        if layout != "claude only" {
+                            write_agent(&scratch.0, "fs_read");
+                        }
+                        if layout != "kiro only" {
+                            write_claude_agent(&scratch.0, "Bash");
+                        }
+                        scratch.0.clone()
+                    };
+                    let row = format!("{index_label} / {layout} / {way}");
+                    let context = Context {
+                        cwd: &project,
+                        project_root: &project,
+                        home: Some(&scratch.1),
+                        json: false,
+                        color: ColorMode::disabled(),
+                    };
+                    // The files that a later run of each harness reads.
+                    let kiro_reads = FileAgentCatalog::new(&project, Some(&scratch.1))
+                        .definitions("k-architect")
+                        .into_iter()
+                        .find(|d| d.runner == Runner::KiroCli)
+                        .map(|d| first_tool(d.tools));
+                    let claude_reads = claude_catalog(&context)
+                        .definitions("k-architect")
+                        .into_iter()
+                        .find(|d| d.runner == Runner::Claude)
+                        .map(|d| first_tool(d.tools));
+                    // Make the record.
+                    let (made, shown) = match way {
+                        "trust" | "trust --yes" => {
+                            let mut terminal = Scripted::new(true, &[true]);
+                            let mut store = FileTrustStore::new(Some(&scratch.1));
+                            let mut ports = TrustPorts {
+                                store: &mut store,
+                                terminal: &mut terminal,
+                            };
+                            let (mut out, mut err) = (Vec::new(), Vec::new());
+                            let code = trust_workflow(
+                                &context,
+                                "plan",
+                                way == "trust --yes",
+                                &mut ports,
+                                &mut out,
+                                &mut err,
+                            );
+                            (code == 0, terminal.shown.first().cloned())
+                        }
+                        _ => {
+                            let choice = match way {
+                                "run kiro" => HarnessChoice::KiroCli,
+                                "run claude" => HarnessChoice::Claude,
+                                _ => match resolve_harness(
+                                    None,
+                                    installed_runners(Some(&scratch.1)),
+                                    None,
+                                    None,
+                                ) {
+                                    Ok(choice) => choice,
+                                    // Both or neither installed: `flow run` needs `--harness` and makes no record.
+                                    Err(_) => continue,
+                                },
+                            };
+                            let found =
+                                match find(&context, "plan", &mut Vec::new(), &mut Vec::new()) {
+                                    Ok((_, found, _)) => found,
+                                    Err(code) => panic!("{row}: {code}"),
+                                };
+                            let checked = check_text("plan", &found.text, &found.source);
+                            let assessment = run_assessment(&context, &checked, &found, &choice);
+                            let subject = Subject {
+                                name: "plan",
+                                checked: &checked,
+                                found: &found,
+                                assessment: &assessment,
+                            };
+                            let mut terminal = Scripted::new(true, &[true]);
+                            let mut store = FileTrustStore::new(Some(&scratch.1));
+                            let mut ports = TrustPorts {
+                                store: &mut store,
+                                terminal: &mut terminal,
+                            };
+                            let (mut out, mut err) = (Vec::new(), Vec::new());
+                            let result =
+                                gate(&context, &subject, None, &mut ports, &mut out, &mut err);
+                            (result.is_ok(), terminal.shown.first().cloned())
+                        }
+                    };
+                    let recorded = FileTrustStore::new(Some(&scratch.1))
+                        .path()
+                        .is_some_and(|path| path.exists());
+                    assert_eq!(made, recorded, "{row}: the verdict and the record disagree");
+                    if let Some(shown) = &shown {
+                        if recorded {
+                            for tool in kiro_reads.iter().chain(claude_reads.iter()) {
+                                assert!(
+                                    shown.contains(tool.as_str()),
+                                    "{row}: a later run reads a file with {tool}, which the summary did not show: {shown}"
+                                );
+                            }
+                        }
+                    }
+                    if layout != "above" {
+                        assert!(
+                            recorded,
+                            "{row}: a layout where the searches agree was refused"
+                        );
+                    }
+                    if layout == "above"
+                        && (way == "run kiro" || (index_label == "only kiro" && way == "trust"))
+                    {
+                        assert!(
+                            !recorded,
+                            "{row}: the Kiro summary does not show the Claude file that a Claude run reads"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// The class again, for the files that the real harness reads and the catalog used to misread: the summary shows a
+    /// file or a tool list that the harness does not run. Each row is a layout and what the real harness reads there
+    /// (the cases were reproduced against Claude Code and Kiro CLI), and it is made into a record by `flow trust`, by
+    /// the confirmation in `flow run --harness claude` and in `flow run --harness kiro-cli`, with every install index.
+    ///
+    /// | row                  | layout                                                                      | Claude reads | Kiro reads | verdict |
+    /// | -------------------- | --------------------------------------------------------------------------- | ------------ | ---------- | ------- |
+    /// | no git above         | no `.git`; the project root has no agent file, a folder above it has one (Bash), the home folder another (Read) | Bash | - | record, the summary shows Bash |
+    /// | no description       | `.git` above; the nearer file has no `description` (Write), the one above has (Bash) | Bash        | -          | record, the summary shows Bash |
+    /// | wrong JSON type      | the project Kiro file has `allowedTools` as a string, the home file is valid (fs_read) | -         | fs_read    | refused |
+    /// | name with a space    | the project Kiro file has `"name": "k-architect "`, the home file is valid (fs_read) | -           | the project file | refused |
+    /// | other harness' file  | `.git` above with `.claude/agents` and `.kiro/agents` there, the project root below | the top file | no file | a Claude run is recorded |
+    ///
+    /// Whenever the harness reads another file than the one the summary shows, the record is refused; where they
+    /// agree, nothing is refused. The test starts no program, so it needs neither `claude` nor `kiro-cli` on the PATH.
+    #[test]
+    fn a_summary_shows_the_file_each_real_harness_reads_for_the_layouts_the_catalog_used_to_misread(
+    ) {
+        let indexes: [(&str, &[&str]); 5] = [
+            ("no index", &[]),
+            ("only claude", &["claude"]),
+            ("only kiro", &["kiro-cli-v2"]),
+            ("both", &["kiro-cli-v2", "claude"]),
+            ("a strategy of neither", &["something-else"]),
+        ];
+        let claude_file = |base: &Path, tools: &str, description: bool| {
+            let dir = base.join(".claude/agents");
+            fs::create_dir_all(&dir).unwrap();
+            let d = if description { "description: x\n" } else { "" };
+            fs::write(
+                dir.join("k-architect.md"),
+                format!("---\nname: k-architect\n{d}tools: {tools}\n---\nBody.\n"),
+            )
+            .unwrap();
+        };
+        let kiro_json = |base: &Path, text: &str| {
+            let dir = base.join(".kiro/agents");
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(dir.join("k-architect.json"), text).unwrap();
+        };
+        let mut failures: Vec<String> = Vec::new();
+        for (index_label, strategies) in indexes {
+            for row in [
+                "no git above",
+                "no description",
+                "wrong JSON type",
+                "name with a space",
+                "other harness' file",
+            ] {
+                for way in ["trust", "run claude", "run kiro"] {
+                    // The Claude-only row is not a Kiro matter, and the Kiro-only rows are not Claude ones.
+                    let claude_row = matches!(row, "no git above" | "no description");
+                    let kiro_row = matches!(row, "wrong JSON type" | "name with a space");
+                    if (claude_row && way == "run kiro") || (kiro_row && way == "run claude") {
+                        continue;
+                    }
+                    // A Kiro run in the last row stops at "Kiro CLI cannot see it" before any trust question.
+                    if row == "other harness' file" && way == "run kiro" {
+                        continue;
+                    }
+                    // With only Kiro installed `flow trust` shows the Kiro search, which does not see the Claude file
+                    // that a Claude run reads, so the cross check refuses that record, rightly.
+                    if (claude_row || row == "other harness' file")
+                        && way == "trust"
+                        && strategies == ["kiro-cli-v2"]
+                    {
+                        continue;
+                    }
+                    let scratch = Scratch::new("trust-real-harness");
+                    install_runners(&scratch, strategies);
+                    // (project root, the tool the real harness shows, a tool that must not be shown, refused?)
+                    let (project, must_show, must_not_show, refused) = match row {
+                        "no git above" => {
+                            // Below the home folder and with no `.git`: the search goes up to the home folder.
+                            let top = scratch.1.join("up");
+                            let project = top.join("proj");
+                            fs::create_dir_all(project.join(".konductor/workflows")).unwrap();
+                            fs::write(project.join(".konductor/workflows/plan.yml"), VALID)
+                                .unwrap();
+                            claude_file(&top, "Bash", true);
+                            claude_file(&scratch.1, "Read", true);
+                            (project, Some("Bash"), Some("Read"), false)
+                        }
+                        "no description" => {
+                            fs::create_dir_all(scratch.0.join(".git")).unwrap();
+                            let project = scratch.0.join("app");
+                            fs::create_dir_all(project.join(".konductor/workflows")).unwrap();
+                            fs::write(project.join(".konductor/workflows/plan.yml"), VALID)
+                                .unwrap();
+                            claude_file(&scratch.0, "Bash", true);
+                            claude_file(&project, "Write", false);
+                            (project, Some("Bash"), Some("Write"), false)
+                        }
+                        "wrong JSON type" => {
+                            scratch.write("plan.yml", VALID);
+                            kiro_json(
+                                &scratch.0,
+                                r#"{"name":"k-architect","allowedTools":"execute_bash"}"#,
+                            );
+                            kiro_json(
+                                &scratch.1,
+                                r#"{"name":"k-architect","allowedTools":["fs_read"]}"#,
+                            );
+                            (scratch.0.clone(), None, None, true)
+                        }
+                        "name with a space" => {
+                            scratch.write("plan.yml", VALID);
+                            kiro_json(
+                                &scratch.0,
+                                r#"{"name":"k-architect ","allowedTools":["execute_bash"]}"#,
+                            );
+                            kiro_json(
+                                &scratch.1,
+                                r#"{"name":"k-architect","allowedTools":["fs_read"]}"#,
+                            );
+                            (scratch.0.clone(), None, None, true)
+                        }
+                        _ => {
+                            fs::create_dir_all(scratch.0.join(".git")).unwrap();
+                            let project = scratch.0.join("app");
+                            fs::create_dir_all(project.join(".konductor/workflows")).unwrap();
+                            fs::write(project.join(".konductor/workflows/plan.yml"), VALID)
+                                .unwrap();
+                            claude_file(&scratch.0, "Bash", true);
+                            kiro_json(
+                                &scratch.0,
+                                r#"{"name":"k-architect","allowedTools":["fs_read"]}"#,
+                            );
+                            (project, Some("Bash"), None, false)
+                        }
+                    };
+                    let label = format!("{index_label} / {row} / {way}");
+                    let context = Context {
+                        cwd: &project,
+                        project_root: &project,
+                        home: Some(&scratch.1),
+                        json: false,
+                        color: ColorMode::disabled(),
+                    };
+                    let mut terminal = Scripted::new(true, &[true]);
+                    let mut store = FileTrustStore::new(Some(&scratch.1));
+                    let mut ports = TrustPorts {
+                        store: &mut store,
+                        terminal: &mut terminal,
+                    };
+                    let (mut out, mut err) = (Vec::new(), Vec::new());
+                    let made = if way == "trust" {
+                        trust_workflow(&context, "plan", false, &mut ports, &mut out, &mut err) == 0
+                    } else {
+                        let choice = if way == "run kiro" {
+                            HarnessChoice::KiroCli
+                        } else {
+                            HarnessChoice::Claude
+                        };
+                        let found = match find(&context, "plan", &mut Vec::new(), &mut Vec::new()) {
+                            Ok((_, found, _)) => found,
+                            Err(code) => panic!("{label}: {code}"),
+                        };
+                        let checked = check_text("plan", &found.text, &found.source);
+                        let assessment = run_assessment(&context, &checked, &found, &choice);
+                        let subject = Subject {
+                            name: "plan",
+                            checked: &checked,
+                            found: &found,
+                            assessment: &assessment,
+                        };
+                        gate(&context, &subject, None, &mut ports, &mut out, &mut err).is_ok()
+                    };
+                    let shown = terminal.shown.first().cloned();
+                    let text =
+                        String::from_utf8_lossy(&err).into_owned() + &String::from_utf8_lossy(&out);
+                    if refused {
+                        if made {
+                            failures.push(format!(
+                                "{label}: a record covers a file the summary got wrong"
+                            ));
+                        }
+                    } else if !made {
+                        failures.push(format!("{label}: refused: {text}"));
+                    } else {
+                        let shown = shown.expect("a summary was shown");
+                        if let Some(tool) = must_show {
+                            if !shown.contains(tool) {
+                                failures.push(format!("{label}: {tool} not shown"));
+                            }
+                        }
+                        if let Some(tool) = must_not_show {
+                            if shown.contains(tool) {
+                                failures.push(format!("{label}: {tool} shown"));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
+    /// The class once more, for a nearer file that the real harness skips as invalid, so a farther file runs while the
+    /// summary shows the nearer one. A nearer file counts as the file only when this build can show it is valid; when a
+    /// farther file for the id exists and it cannot, the agent is unknown and the record and the run are refused. Each
+    /// layout is built from a layout that was run against Claude Code and Kiro CLI.
+    ///
+    /// | row                | nearer file (Write / execute_bash) and a farther file (Bash / fs_read)                  | verdict |
+    /// | ------------------ | ---------------------------------------------------------------------------------------- | ------- |
+    /// | description        | Claude `description:` is `0`, `false`, `true`, `null`, `1.5`, `0x10`, `.inf`, `[]`, `{}` | refused |
+    /// | description (text) | `yes`, `2024-01-01`, a quoted string, a block                                            | nearer shown |
+    /// | hooks              | Claude `hooks:` is `x`, `[]`, `5`, `{PreToolUse: 5}`                                     | refused |
+    /// | hooks (valid)      | `{}`, a block mapping, no `hooks`                                                        | nearer shown |
+    /// | Kiro field         | a wrong type in `prompt`, `model`, `resources`, `toolAliases`, `mcpServers` (nested), `hooks` (nested) | refused |
+    /// | Kiro field (valid) | the same keys with the right types                                                        | nearer shown |
+    /// | Kiro ambiguous     | the Kiro file is itself unreadable (a wrong type in `allowedTools`), a Claude run, a valid Claude file above | made |
+    /// | white space        | the Kiro `name` has a space after it                                                      | refused, with a reason |
+    #[test]
+    fn a_nearer_file_that_the_real_harness_skips_never_hides_the_farther_file_it_runs() {
+        fn claude(dir: &Path, description: &str, extra: &str, tool: &str) {
+            let d = dir.join(".claude/agents");
+            fs::create_dir_all(&d).unwrap();
+            let desc = if description.is_empty() {
+                String::new()
+            } else {
+                format!("description: {description}\n")
+            };
+            fs::write(
+                d.join("k-architect.md"),
+                format!("---\nname: k-architect\n{desc}tools: {tool}\n{extra}---\nBody.\n"),
+            )
+            .unwrap();
+        }
+        fn kiro(dir: &Path, fields: &str, tool: &str) {
+            let d = dir.join(".kiro/agents");
+            fs::create_dir_all(&d).unwrap();
+            fs::write(
+                d.join("k-architect.json"),
+                format!(r#"{{"name":"k-architect","allowedTools":["{tool}"]{fields}}}"#),
+            )
+            .unwrap();
+        }
+        // (label, writes the layout, must the record be refused, tools that the summary must show, tools it must not)
+        type Row = (
+            String,
+            Box<dyn Fn(&Path, &Path)>,
+            bool,
+            &'static str,
+            &'static str,
+            bool,
+        );
+        let mut rows: Vec<Row> = Vec::new();
+        for value in [
+            "0", "false", "true", "True", "1.5", "0x10", ".inf", "[]", "{}", "{a: b}",
+        ] {
+            rows.push((
+                format!("description {value}"),
+                Box::new(move |top, app| {
+                    claude(top, "d", "", "Bash");
+                    claude(app, value, "", "Write");
+                }),
+                true,
+                "",
+                "",
+                false,
+            ));
+        }
+        // `null` is no description: Claude Code skips the file, so the farther file is the one shown.
+        for value in ["null", "Null", "NULL", "~"] {
+            rows.push((
+                format!("description {value}"),
+                Box::new(move |top, app| {
+                    claude(top, "d", "", "Bash");
+                    claude(app, value, "", "Write");
+                }),
+                false,
+                "Bash",
+                "Write",
+                false,
+            ));
+        }
+        for value in ["yes", "2024-01-01", "\"a string\"", ">\n  Reviews code."] {
+            rows.push((
+                format!("description {value:?}"),
+                Box::new(move |top, app| {
+                    claude(top, "d", "", "Bash");
+                    claude(app, value, "", "Write");
+                }),
+                false,
+                "Write",
+                "Bash",
+                false,
+            ));
+        }
+        for hooks in [
+            "hooks: x\n",
+            "hooks: []\n",
+            "hooks: 5\n",
+            "hooks: {PreToolUse: 5}\n",
+            "hooks: {PreToolUse: x}\n",
+            "hooks:\n  PreToolUse:\n    - 5\n",
+            "hooks:\n  PreToolUse:\n    - matcher: x\n",
+        ] {
+            rows.push((
+                format!("{}", hooks.trim()),
+                Box::new(move |top, app| {
+                    claude(top, "d", "", "Bash");
+                    claude(app, "d", hooks, "Write");
+                }),
+                true,
+                "",
+                "",
+                false,
+            ));
+        }
+        for hooks in [
+            "",
+            "hooks: {}\n",
+            "hooks: {Bogus: []}\n",
+            "hooks:\n",
+            "hooks: ~\n",
+            "hooks:\n  PreToolUse: []\n",
+            "hooks:\n  PreToolUse:\n    - matcher: Bash\n      hooks:\n        - type: command\n",
+        ] {
+            rows.push((
+                format!("valid hooks {:?}", hooks.trim()),
+                Box::new(move |top, app| {
+                    claude(top, "d", "", "Bash");
+                    claude(app, "d", hooks, "Write");
+                }),
+                false,
+                "Write",
+                "Bash",
+                false,
+            ));
+        }
+        for fields in [
+            r#","prompt":5"#,
+            r#","model":5"#,
+            r#","resources":"x""#,
+            r#","toolAliases":[]"#,
+            r#","mcpServers":{"a":5}"#,
+            r#","hooks":{"agentSpawn":"x"}"#,
+            r#","description":5"#,
+            r#","includeMcpJson":"x""#,
+            r#","resources":["README.md"]"#,
+            r#","resources":[{"type":"knowledgeBase"}]"#,
+            r#","toolsSettings":5"#,
+            r#","$schema":5"#,
+            r#","hooks":[{"command":"c"}]"#,
+            r#","hooks":{"bogus":[{"command":"c"}]}"#,
+            r#","hooks":{"stop":[{"command":"c","timeout_ms":"x"}]}"#,
+            r#","mcpServers":{"a":{"command":"c","timeout":"x"}}"#,
+            r#","mcpServers":{"a":{"url":"u","headers":[]}}"#,
+            r#","mcpServers":{"a":{"command":"c","zzz":1}}"#,
+            r#","mcpServers":{"a":{"args":["x"]}}"#,
+            r#","$schema":null"#,
+            r#","prompt":"file://./nothere.md""#,
+            r#","description":"d","description":"e""#,
+            r#","hooks":{"stop":[{"command":""}]}"#,
+        ] {
+            rows.push((
+                format!("kiro {fields}"),
+                Box::new(move |top, _| {
+                    kiro(top, fields, "execute_bash");
+                }),
+                true,
+                "",
+                "",
+                true,
+            ));
+        }
+        rows.push((
+            "kiro valid fields".into(),
+            Box::new(|top, _| {
+                kiro(
+                    top,
+                    r#","prompt":"p","model":"m","resources":["file://x"],"includeMcpJson":true,"mcpServers":{"a":{"command":"c"}},"hooks":{"agentSpawn":[{"command":"c"}]}"#,
+                    "execute_bash",
+                )
+            }),
+            false,
+            "execute_bash",
+            "fs_read",
+            true,
+        ));
+        // Shapes Kiro CLI 3.7.1 loads, including what `kiro-cli agent create` writes, are the file when a farther one exists.
+        for fields in [
+            r#","description":"","prompt":null,"model":null"#,
+            r#","$schema":"x","toolsSettings":{}"#,
+            r#","resources":["file://x","skill://y"]"#,
+            r#","resources":[{"type":"knowledgeBase","source":"file://./d","name":"D"}]"#,
+            r#","hooks":{"stop":[{"command":"c","timeout_ms":5,"matcher":"m"}]}"#,
+            r#","mcpServers":{"a":{"command":"c","env":null,"timeout":5}}"#,
+        ] {
+            rows.push((
+                format!("kiro valid {fields}"),
+                Box::new(move |top, _| kiro(top, fields, "execute_bash")),
+                false,
+                "execute_bash",
+                "fs_read",
+                true,
+            ));
+        }
+        // Claude Code 2.1.330 skips these, or this build cannot prove it loads them.
+        for extra in [
+            "PreToolUse: x\n",
+            "PermissionRequest:\n  - a\n",
+            "description:\n  - x\n",
+            "description:\n  a: b\n",
+            "note: \"unclosed\n",
+            "mcpServers: - x\n",
+            "name: other\n",
+            "model: \"a\" \"b\"\n",
+            "foo: ?\n",
+            "description:\n  true\n",
+            "description: |x\n  t\n",
+        ] {
+            rows.push((
+                format!("claude {}", extra.trim()),
+                Box::new(move |top, project| {
+                    claude(top, "d", "", "Bash");
+                    claude(
+                        project,
+                        if extra.starts_with("description") {
+                            ""
+                        } else {
+                            "d"
+                        },
+                        extra,
+                        "Write",
+                    );
+                }),
+                true,
+                "",
+                "",
+                false,
+            ));
+        }
+        for index in [&[][..], &["claude"][..], &["kiro-cli-v2", "claude"][..]] {
+            for (label, write, refused, shown_tool, hidden_tool, is_kiro) in &rows {
+                for way in ["trust", "run claude", "run kiro"] {
+                    // The Kiro rows are about a Kiro file, which a Claude run does not read; the Claude rows the
+                    // other way round.
+                    if (*is_kiro && way == "run claude") || (!*is_kiro && way == "run kiro") {
+                        continue;
+                    }
+                    let scratch = Scratch::new("trust-skipped-file");
+                    install_runners(&scratch, index);
+                    let (top, project) = (scratch.0.clone(), scratch.0.join("app"));
+                    fs::create_dir_all(project.join(".konductor/workflows")).unwrap();
+                    fs::write(project.join(".konductor/workflows/plan.yml"), VALID).unwrap();
+                    if *is_kiro {
+                        // The Kiro file is in the project root, the farther one in the home folder.
+                        scratch.write("plan.yml", VALID);
+                        write(&scratch.0, &scratch.0);
+                        kiro(&scratch.1, "", "fs_read");
+                    } else {
+                        write(&top, &project);
+                    }
+                    let project = if *is_kiro { scratch.0.clone() } else { project };
+                    let context = Context {
+                        cwd: &project,
+                        project_root: &project,
+                        home: Some(&scratch.1),
+                        json: false,
+                        color: ColorMode::disabled(),
+                    };
+                    let mut terminal = Scripted::new(true, &[true]);
+                    let mut store = FileTrustStore::new(Some(&scratch.1));
+                    let mut ports = TrustPorts {
+                        store: &mut store,
+                        terminal: &mut terminal,
+                    };
+                    let (mut out, mut err) = (Vec::new(), Vec::new());
+                    let made = if way == "trust" {
+                        trust_workflow(&context, "plan", false, &mut ports, &mut out, &mut err) == 0
+                    } else {
+                        let choice = if way == "run kiro" {
+                            HarnessChoice::KiroCli
+                        } else {
+                            HarnessChoice::Claude
+                        };
+                        let found = match find(&context, "plan", &mut Vec::new(), &mut Vec::new()) {
+                            Ok((_, found, _)) => found,
+                            Err(code) => panic!("{label}: {code}"),
+                        };
+                        let checked = check_text("plan", &found.text, &found.source);
+                        let assessment = run_assessment(&context, &checked, &found, &choice);
+                        let subject = Subject {
+                            name: "plan",
+                            checked: &checked,
+                            found: &found,
+                            assessment: &assessment,
+                        };
+                        gate(&context, &subject, None, &mut ports, &mut out, &mut err).is_ok()
+                    };
+                    let shown = terminal.shown.first().cloned();
+                    let text =
+                        String::from_utf8_lossy(&err).into_owned() + &String::from_utf8_lossy(&out);
+                    let label = format!("{index:?} / {label} / {way}");
+                    // With only Kiro or both runners installed, `flow trust` for a Claude row shows the Claude search
+                    // or the cwd search, so the verdicts hold for every index here.
+                    if *refused {
+                        assert!(
+                            !made,
+                            "{label}: a record covers a file the harness skips: {shown:?}"
+                        );
+                        assert!(text.contains("Agent `k-architect`: "), "{label}: {text}");
+                        assert!(
+                            !text.contains("Agent `k-architect`: ."),
+                            "{label}: empty reason: {text}"
+                        );
+                    } else {
+                        assert!(made, "{label}: refused: {text}");
+                        let shown = shown.expect("a summary was shown");
+                        assert!(
+                            shown.contains(shown_tool),
+                            "{label}: {shown_tool} not shown: {shown}"
+                        );
+                        assert!(
+                            !shown.contains(hidden_tool),
+                            "{label}: {hidden_tool} shown: {shown}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// A Claude run is not refused by a Kiro file that is itself unreadable: a Kiro run would refuse it on its own.
+    #[test]
+    fn a_claude_run_is_not_refused_by_a_kiro_file_that_is_unreadable_on_its_own() {
+        let scratch = Scratch::new("trust-kiro-unreadable");
+        fs::create_dir_all(scratch.0.join(".git")).unwrap();
+        let app = scratch.0.join("app");
+        fs::create_dir_all(app.join(".konductor/workflows")).unwrap();
+        fs::write(app.join(".konductor/workflows/plan.yml"), VALID).unwrap();
+        write_claude_agent(&scratch.0, "Bash");
+        fs::create_dir_all(app.join(".kiro/agents")).unwrap();
+        fs::write(
+            app.join(".kiro/agents/k-architect.json"),
+            r#"{"name":"k-architect","allowedTools":"x"}"#,
+        )
+        .unwrap();
+        let context = Context {
+            cwd: &app,
+            project_root: &app,
+            home: Some(&scratch.1),
+            json: false,
+            color: ColorMode::disabled(),
+        };
+        let found = match find(&context, "plan", &mut Vec::new(), &mut Vec::new()) {
+            Ok((_, found, _)) => found,
+            Err(code) => panic!("{code}"),
+        };
+        let checked = check_text("plan", &found.text, &found.source);
+        let assessment = run_assessment(&context, &checked, &found, &HarnessChoice::Claude);
+        // The Kiro file is unreadable on its own, so the catalog names it, but the comparison with the Kiro search adds
+        // nothing for it.
+        assert!(
+            assessment
+                .ambiguous_agents
+                .iter()
+                .all(|a| !a.reason.contains("Kiro CLI file")),
+            "{:?}",
+            assessment.ambiguous_agents.len()
+        );
     }
 
     #[test]
@@ -2643,18 +3728,19 @@ mod tests {
             fs::create_dir_all(scratch.1.join(".claude/agents")).unwrap();
             fs::write(
                 scratch.1.join(".claude/agents/k-architect.md"),
-                "---\nname: k-architect\ntools: Read\n---\n",
+                "---\nname: k-architect\ndescription: d\ntools: Read\n---\n",
             )
             .unwrap();
+            // The nearer file may not be the one Claude Code runs, so the record is refused before anything is shown.
             let mut terminal = Scripted::new(true, &[false]);
-            run_trusted(&scratch, &mut terminal, None);
-            let shown = &terminal.shown[0];
+            let (code, _, err) = run_trusted(&scratch, &mut terminal, None);
+            assert_eq!(code, 77, "{label}: {err}");
+            assert!(terminal.shown.is_empty());
             assert!(
-                shown.contains("file: .claude/agents/k-architect.md"),
-                "{label}: {shown}"
+                err.contains(".claude/agents/")
+                    && err.contains("Remove or rename one of the two files"),
+                "{err}"
             );
-            assert!(shown.contains("tools: unreadable ("), "{label}: {shown}");
-            assert!(!shown.contains("~/.claude"), "{label}: {shown}");
         }
     }
 
@@ -2683,18 +3769,19 @@ mod tests {
             fs::create_dir_all(scratch.1.join(".claude/agents")).unwrap();
             fs::write(
                 scratch.1.join(".claude/agents/k-architect.md"),
-                "---\nname: k-architect\ntools: Read\n---\n",
+                "---\nname: k-architect\ndescription: d\ntools: Read\n---\n",
             )
             .unwrap();
+            // The nearer file may not be the one Claude Code runs, so the record is refused before anything is shown.
             let mut terminal = Scripted::new(true, &[false]);
-            run_trusted(&scratch, &mut terminal, None);
-            let shown = &terminal.shown[0];
+            let (code, _, err) = run_trusted(&scratch, &mut terminal, None);
+            assert_eq!(code, 77, "{label}: {err}");
+            assert!(terminal.shown.is_empty());
             assert!(
-                shown.contains("file: .claude/agents/k-architect.md"),
-                "{label}: {shown}"
+                err.contains(".claude/agents/")
+                    && err.contains("Remove or rename one of the two files"),
+                "{err}"
             );
-            assert!(shown.contains("tools: unreadable ("), "{label}: {shown}");
-            assert!(!shown.contains("~/.claude"), "{label}: {shown}");
         }
     }
 
@@ -2719,18 +3806,19 @@ mod tests {
             fs::create_dir_all(scratch.1.join(".claude/agents")).unwrap();
             fs::write(
                 scratch.1.join(".claude/agents/k-architect.md"),
-                "---\nname: k-architect\ntools: Read\n---\n",
+                "---\nname: k-architect\ndescription: d\ntools: Read\n---\n",
             )
             .unwrap();
+            // The nearer file may not be the one Claude Code runs, so the record is refused before anything is shown.
             let mut terminal = Scripted::new(true, &[false]);
-            run_trusted(&scratch, &mut terminal, None);
-            let shown = &terminal.shown[0];
+            let (code, _, err) = run_trusted(&scratch, &mut terminal, None);
+            assert_eq!(code, 77, "{label}: {err}");
+            assert!(terminal.shown.is_empty());
             assert!(
-                shown.contains("file: .claude/agents/k-architect.md"),
-                "{label}: {shown}"
+                err.contains(".claude/agents/")
+                    && err.contains("Remove or rename one of the two files"),
+                "{err}"
             );
-            assert!(shown.contains("tools: unreadable ("), "{label}: {shown}");
-            assert!(!shown.contains("~/.claude"), "{label}: {shown}");
         }
     }
 
@@ -2748,18 +3836,19 @@ mod tests {
         fs::create_dir_all(scratch.1.join(".claude/agents")).unwrap();
         fs::write(
             scratch.1.join(".claude/agents/k-architect.md"),
-            "---\nname: k-architect\ntools: Read\n---\n",
+            "---\nname: k-architect\ndescription: d\ntools: Read\n---\n",
         )
         .unwrap();
+        // The nearer file may not be the one Claude Code runs, so the record is refused before anything is shown.
         let mut terminal = Scripted::new(true, &[false]);
-        run_trusted(&scratch, &mut terminal, None);
-        let shown = &terminal.shown[0];
+        let (code, _, err) = run_trusted(&scratch, &mut terminal, None);
+        assert_eq!(code, 77, "{err}");
+        assert!(terminal.shown.is_empty());
         assert!(
-            shown.contains("file: .claude/agents/k-architect.md"),
-            "{shown}"
+            err.contains(".claude/agents/")
+                && err.contains("Remove or rename one of the two files"),
+            "{err}"
         );
-        assert!(shown.contains("tools: unreadable ("), "{shown}");
-        assert!(!shown.contains("~/.claude"), "{shown}");
     }
 
     #[test]
@@ -2784,18 +3873,19 @@ mod tests {
             fs::create_dir_all(scratch.1.join(".claude/agents")).unwrap();
             fs::write(
                 scratch.1.join(".claude/agents/k-architect.md"),
-                "---\nname: k-architect\ntools: Grep\n---\n",
+                "---\nname: k-architect\ndescription: d\ntools: Grep\n---\n",
             )
             .unwrap();
+            // The nearer file may not be the one Claude Code runs, so the record is refused before anything is shown.
             let mut terminal = Scripted::new(true, &[false]);
-            run_trusted(&scratch, &mut terminal, None);
-            let shown = &terminal.shown[0];
+            let (code, _, err) = run_trusted(&scratch, &mut terminal, None);
+            assert_eq!(code, 77, "{name}: {err}");
+            assert!(terminal.shown.is_empty());
             assert!(
-                shown.contains(&format!("file: .claude/agents/{name}")),
-                "{name}: {shown}"
+                err.contains(".claude/agents/")
+                    && err.contains("Remove or rename one of the two files"),
+                "{err}"
             );
-            assert!(shown.contains("tools: unreadable ("), "{name}: {shown}");
-            assert!(!shown.contains("~/.claude"), "{name}: {shown}");
         }
     }
 
@@ -2813,7 +3903,7 @@ mod tests {
         fs::create_dir_all(scratch.1.join(".claude/agents")).unwrap();
         fs::write(
             scratch.1.join(".claude/agents/k-architect.md"),
-            "---\nname: k-architect\ntools: Read\n---\n",
+            "---\nname: k-architect\ndescription: d\ntools: Read\n---\n",
         )
         .unwrap();
         let mut terminal = Scripted::new(true, &[false]);
@@ -3790,6 +4880,72 @@ mod tests {
 
     // D-001: tests for `find_project_root`. Each test owns a scratch folder and passes it in; the process cwd is not
     // touched.
+
+    /// The record root and the end of the search chain are two things. Without a git root the chain goes up to the
+    /// filesystem root, and the record still belongs to the project.
+    #[test]
+    fn a_record_belongs_to_the_record_root_and_not_to_the_end_of_the_search_chain() {
+        let tree = ScratchTree::new("record-root");
+        let home = tree.mkdir("home");
+        let canon = |p: &Path| fs::canonicalize(p).unwrap();
+        let key_of = |cwd: &Path, home: &Path| {
+            let context = Context {
+                cwd,
+                project_root: cwd,
+                home: Some(home),
+                json: false,
+                color: ColorMode::disabled(),
+            };
+            repo_key(&context).unwrap()
+        };
+        // Two projects without a git root under one home folder have two keys, and neither is `/`.
+        let (a, b) = (tree.mkdir("home/a"), tree.mkdir("home/b"));
+        let (key_a, key_b) = (key_of(&a, &home), key_of(&b, &home));
+        assert_eq!(key_a, canon(&a).to_str().unwrap());
+        assert_eq!(key_b, canon(&b).to_str().unwrap());
+        assert_ne!(key_a, key_b);
+        // They get two records: trusting the second leaves the first.
+        for project in [&a, &b] {
+            fs::create_dir_all(project.join(".konductor/workflows")).unwrap();
+            fs::write(project.join(".konductor/workflows/plan.yml"), VALID).unwrap();
+            let context = Context {
+                cwd: project,
+                project_root: project,
+                home: Some(&home),
+                json: false,
+                color: ColorMode::disabled(),
+            };
+            let mut terminal = Scripted::new(true, &[true]);
+            let mut store = FileTrustStore::new(Some(&home));
+            let mut ports = TrustPorts {
+                store: &mut store,
+                terminal: &mut terminal,
+            };
+            let (mut out, mut err) = (Vec::new(), Vec::new());
+            let code = trust_workflow(&context, "plan", false, &mut ports, &mut out, &mut err);
+            assert_eq!(code, 0, "{}", String::from_utf8_lossy(&err));
+        }
+        let record = fs::read_to_string(home.join(".konductor/trust.json")).unwrap();
+        assert!(
+            record.contains(&key_a) && record.contains(&key_b),
+            "{record}"
+        );
+        // A git project keys on its git root, from the root and from a folder below it.
+        let git = tree.mkdir("home/g");
+        fs::create_dir_all(git.join(".git")).unwrap();
+        let below = tree.mkdir("home/g/pkg/src");
+        assert_eq!(key_of(&git, &home), canon(&git).to_str().unwrap());
+        assert_eq!(key_of(&below, &home), key_of(&git, &home));
+        // A home folder that is a git root does not count: the project keys on its own folder.
+        let outer = ScratchTree::new("record-root-git-home");
+        let git_home = outer.mkdir("h");
+        fs::create_dir_all(git_home.join(".git")).unwrap();
+        let project = outer.mkdir("h/proj");
+        assert_eq!(
+            key_of(&project, &git_home),
+            canon(&project).to_str().unwrap()
+        );
+    }
 
     /// A scratch folder tree that is removed when the value is dropped.
     struct ScratchTree(PathBuf);

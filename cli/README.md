@@ -57,9 +57,8 @@ of failing.
   Defaults to `$HOME` when omitted, same as `install --target`.
 
 The CLI utility handles setup, content build, lifecycle, and diagnostics, and it checks,
-shows and runs workflow files with [`flow`](#flow). `flow run` runs stages on Kiro CLI, and
-the `claude` harness arrives in a later release (the [test-only `fake` harness](#the-fake-harness-test-only) runs no
-agent). Other SDLC work with real agents is still
+shows and runs workflow files with [`flow`](#flow). `flow run` runs stages on Kiro CLI or Claude Code (the
+[test-only `fake` harness](#the-fake-harness-test-only) runs no agent). Other SDLC work with real agents is still
 driven by the Konductor Kiro agent.
 `verify-run` does not run a workflow either: it only checks the session file of a
 finished or running one.
@@ -906,7 +905,8 @@ rather than re-implementing any validation.
 | `index_status`      | Compares `~/.konductor/installs`'s cached status for the target against that target's real manifest status - catches an install/update interrupted between the two writes. |
 | `orchestration`     | `orchestration.mode` in `~/.konductor/config.yml` is `auto`, `coordinator` or unset; a project-file value is reported as ignored (`warn` when it differs from the mode sessions run, `info` when it matches). Per installed harness, the session-start hook is wired, its `konductor` binary is executable, and its `--install-root` is this target; under `coordinator`, the persona files are installed and load within the hook's output budget (`failed` when the digest is over budget or the install path too long), and an install root outside your home that is not a git checkout root is `warn`, since a session started in a subdirectory of it falls back to `auto`. A missing piece is `failed` under `coordinator` and `warn` otherwise. A hook entry not in the form `install` writes is `warn` with its command shown. |
 | `cli_version`       | Machine-wide, runs exactly once even under `--all`. Compares the running `konductor` binary's own version against the latest published GitHub release. `warn` severity only when stale - never `failed`, never affects `doctor`'s own exit code. |
-| `kiro_cli_version`  | Machine-wide, runs exactly once even under `--all`. Runs `kiro-cli --version` (stopped after 5 seconds) and compares it with the lowest version that `flow run` was checked on. `warn` when the version is lower or cannot be read, `info` when `kiro-cli` is not on `PATH`. Never `failed`, never affects `doctor`'s own exit code. It uses no network, so `--no-version-check` does not skip it. A later release adds a row for each runner tool it supports. |
+| `kiro_cli_version`  | Machine-wide, runs exactly once even under `--all`. Runs `kiro-cli --version` (stopped after 5 seconds) and compares it with the lowest version that `flow run` was checked on. `warn` when the version is lower or cannot be read, `info` when `kiro-cli` is not on `PATH`. Never `failed`, never affects `doctor`'s own exit code. It uses no network, so `--no-version-check` does not skip it. |
+| `claude_version`    | The same check for Claude Code: machine-wide, once even under `--all`, runs `claude --version` (stopped after 5 seconds) and compares the first three numbers with the lowest version that `flow run` was checked on. `warn` when it is lower or cannot be read, `info` when `claude` is not on `PATH`, never `failed`, never affects `doctor`'s exit code, and `--no-version-check` does not skip it. |
 | `content_version`   | Per-target, runs once per tracked target under `--all`. Compares that target's recorded content version (`agent_version` in `install-info.json`) against the latest published release. Fully independent of `cli_version` - no shared check name, summary line, or comparison logic. |
 
 A few forward-looking checks (`gitignore`, `provider_model_access`, `role_allowlists`)
@@ -1135,8 +1135,7 @@ directory or anything bigger is treated as not there, and a link is never follow
   `--harness` takes `kiro-cli`, `claude` or `fake`. Without it, `flow run` uses the one runner harness that
   `~/.konductor/installs` records as installed, whatever the install's target: `kiro-cli-v2` and `kiro-v3` mean
   `kiro-cli`, and `claude` means `claude`. With both installed, or neither, `--harness` is required and leaving it out
-  is a usage error (exit `64`). `claude` is a usage error too until step 1f-2 adds it, whether it is named or the only
-  one installed. `fake` is for tests (see [the `fake` harness](#the-fake-harness-test-only)) and is never a default: it runs no agent and replays the reply, exit status and
+  is a usage error (exit `64`). `fake` is for tests (see [the `fake` harness](#the-fake-harness-test-only)) and is never a default: it runs no agent and replays the reply, exit status and
   duration that a JSON script gives for each stage. The script is named by `--fake-script <path>` or by
   `KONDUCTOR_FAKE_SCRIPT`, and the flag wins. Without one, `--harness fake` is a usage error. `--fake-script` is left
   out of `--help` because it is for tests. The script format is described in
@@ -1174,6 +1173,30 @@ directory or anything bigger is treated as not there, and a link is never follow
   found, the session runs directly, `flow run` prints one `warning:` line on stderr at the start, and the limit lasts
   only while the owner does: after a SIGKILL of the owner the session has no limit until the next run ends it.
 
+  On `claude`, each stage is one headless session, `claude -p "<prompt>" --output-format json --agent <id>
+  --allowedTools "<rule>,<rule>"`, started in the project root. `--agent` runs the session as the stage's agent, with
+  its prompt, model and `tools`, and the `tools` list also caps which tools the session has. The prompt comes right
+  after `-p`, so `--allowedTools` cannot take it as a rule. `--allowedTools` gets one rule for each tool in the agent's
+  `tools` key, so every tool the agent makes available runs without asking: `Agent(a, b)` becomes `Agent(a),Agent(b)`,
+  and `Agent` and `mcp__server__*` pass through. A tool name that holds anything but letters, digits and `_ * : . -`, or
+  that starts with `-`, an `Agent()` with no names, and a `tools` key that cannot be read give no `--allowedTools` at
+  all, with one line on stderr. So does an agent with no `tools` key (every tool is available and none is approved) and
+  an empty list. The runner passes no permission mode and no flag that skips permission checks, so a call that neither
+  the flag nor your settings allow is denied, and your settings can still deny a tool in `tools`. The final message is
+  the `result` field of the JSON reply. A reply that is not JSON, or has no `result`, gives an empty final message and
+  one line on stderr, and the exit status decides: not 0 is `SESSION_FAILED`, and 0 is `RESULT_MISSING`. The runner
+  keeps the first 64 KiB and the last 16 MiB of the output. `result` comes before the usage and denied-call fields, so
+  when a reply is longer than 16 MiB and has lost its start, a session that exited 0 is read from the first 64 KiB: its
+  top-level `result` string is used. If no complete `result` is in that head, the reply reads as above, and the stderr
+  line says the output was truncated. A session that exited with another status stays a failure whatever the head holds.
+  To go back, set `keep_head_bytes` to 0 in `claude_harness.rs` and drop the head scan. A reply with `"is_error": true`
+  is `SESSION_FAILED` whatever the exit status, with its text on stderr. A failed session also shows the last 4 KiB of
+  its standard error under the failure line, as on `kiro-cli`. Claude Code looks for `.claude/agents` in the project
+  root, in each folder above it up to the git top folder (the nearest wins), and then in your home folder, and the
+  catalog that checks the stages looks in the same places and in the same order. If a stage's agent is in none of them,
+  `flow run` exits `64` before the first stage, in the same way as on `kiro-cli`, and a Kiro agent file of the same name
+  does not count. The catalog finds the agent by its `name`, as Claude Code does (see Trust below).
+
   The run state is `.konductor/runs/<run-id>/state.json` under the project root, replaced whole at each change. While a
   session runs the state also holds `session_group`, its process group and the start time of that group's leader, and
   the next state write after the session ends removes it. `flow run` makes sure `.konductor/.gitignore` has the line
@@ -1182,8 +1205,8 @@ directory or anything bigger is treated as not there, and a link is never follow
   its start time (UTC, to the second) and the run id, and a second `flow run` exits `75` with a message that names that
   PID. The lock ends when its process ends, however it ends, so a run that such a process left `running` reads as
   `halted` on the next start. A session has its own process group, so a Ctrl-C in the terminal, a SIGTERM or a SIGHUP
-  reaches the owner and not the session. On `kiro-cli`, the owner handles SIGINT, SIGQUIT (Ctrl-\), SIGTERM and SIGHUP while the run is active:
-  it prints one line that it is stopping the session, sends the terminate signal to the session's whole group, waits 10
+  reaches the owner and not the session. On `kiro-cli` and on `claude`, the owner handles SIGINT, SIGQUIT (Ctrl-\), SIGTERM and SIGHUP while the run is
+  active: it prints one line that it is stopping the session, sends the terminate signal to the session's whole group, waits 10
   seconds, kills what is left, marks the stage `blocked` with `SESSION_FAILED`, writes the run as `halted` and exits `1`,
   the same code as any halted run. There is no separate interrupted status. A second signal while the session is being
   ended is ignored. A signal
@@ -1221,19 +1244,23 @@ Kiro steering and skill files are text for the model. They start nothing and pre
 covered. A hook in a settings file is covered by its command line, and the script it runs only when that script is under
 `.claude/hooks/`.
 
-The folders searched are the current directory and each folder above it up to the git root, and a git root that is your
-home folder does not widen the search. Files that `konductor install` recorded in the repository's
-`.konductor/manifest`, with the hash the install gave them and unchanged since, are left out, but only when the install
-index in your home folder lists the repository as an install target, and only a markdown file whose front matter is
-readable and has none of `hooks`, `mcpServers`, `permissionMode`, `tools`, `allowedTools`, `allowed-tools` or `memory`.
-Every other file is counted, whatever the manifest says: the settings and MCP files, the files under `.claude/hooks/`
-and `.kiro/agents/`, a script or any other file under the covered folders (a skill can pre-approve a script with
-`allowed-tools`), and a markdown file whose front matter has one of those keys or cannot be read. The reason is that the
-manifest is a file in the repository, so a repository that is already an install target could ship its own and vouch for
-its own hook or script. The install index keeps no hash for each file yet. A hash for each file in the index in your
-home folder is the follow-up that lifts this restriction. The list is taken when the run starts and is not read again,
-so a stage that edits the manifest cannot hide a file it adds, and the check before each stage counts files by the same
-rule.
+The folders searched are the current directory and each folder above it up to the git root. With no git root, and a home
+folder known, they are every folder above it up to the filesystem root, because Claude Code reads the agents and the
+`.mcp.json` of those folders too, including the ones above your home folder; your home folder itself is never one of
+them, and a git root that is your home folder ends the search below it. A home folder that does not exist counts as one,
+and the search still goes up. The paths in the trust hash are relative to the record root, which is the git root, or
+the current directory when there is none, so a project hashes the same wherever it sits. A folder above the record root
+shows with one `..` per level. Files that `konductor install` recorded in the repository's `.konductor/manifest`, with
+the hash the install gave them and unchanged since, are left out, but only when the install index in your home folder
+lists the repository as an install target, and only a markdown file whose front matter is readable and has none of
+`hooks`, `mcpServers`, `permissionMode`, `tools`, `allowedTools`, `allowed-tools` or `memory`. Every other file is
+counted, whatever the manifest says: the settings and MCP files, the files under `.claude/hooks/` and `.kiro/agents/`, a
+script or any other file under the covered folders (a skill can pre-approve a script with `allowed-tools`), and a
+markdown file whose front matter has one of those keys or cannot be read. The reason is that the manifest is a file in
+the repository, so a repository that is already an install target could ship its own and vouch for its own hook or
+script. The install index keeps no hash for each file yet. A hash for each file in the index in your home folder is the
+follow-up that lifts this restriction. The list is taken when the run starts and is not read again, so a stage that
+edits the manifest cannot hide a file it adds, and the check before each stage counts files by the same rule.
 
 `flow run` shows the summary and asks on a terminal. The summary has the workflow's name, path and trust hash, each
 agent with the tools the runner lets it run without asking (the `allowedTools` of a Kiro agent file, or the `tools` of a
@@ -1273,6 +1300,50 @@ agent of the workflow, the file that search finds with the file Kiro finds, beca
 kiro-cli` needs no install record and runs the Kiro file under the same trust hash. If they differ, or either is
 ambiguous, `flow trust` exits `77` with `tool_config_unreadable` and names both files and records
 nothing, because the nearest file is not a superset of the files Kiro could run.
+
+For `flow run` on `claude`, the summary, the check for an ambiguous agent and the session use one search, the one Claude
+Code makes: the project root, each folder above it up to the git top folder (the nearest wins), then your home folder.
+The hash scan starts at your current folder. If the search from your current folder would pick a different file for a
+stage's agent, `flow run` exits `77` with the code `tool_config_unreadable` and names the agent. The trust hash is the
+same whichever harness built the summary, and neither `flow run --harness kiro-cli` nor `--harness claude` needs an
+install record. So every way of making or accepting a record (`flow trust`, `flow trust --yes`, the confirmation in
+`flow run`, and a hash given with `--trust`) compares the search that built the summary with the search of the other
+harness, whatever `~/.konductor/installs` says, and refuses with `77` and `tool_config_unreadable`, naming both files,
+when a harness would read a file that the summary did not show. The searches are compared by the file they pick, not by
+the label they show, so an agent that only the project root has is not refused when you start in a folder below it.
+
+Each harness skips an agent file it rejects and runs the next file for the id, which matters only when a farther file
+for the id exists (another searched folder, or your home folder). A lone nearer file is the agent, whatever it holds.
+When a farther file exists, the nearer file is the agent only if it matches a shape that was observed to load on the
+real harness (Claude Code 2.1.330, Kiro CLI 3.7.1). Anything else, an empty or non-JSON `.kiro/agents/<id>.json` too, is
+ambiguous: `flow run` and `flow trust` exit `77` with `tool_config_unreadable`, naming the file, the field and the
+farther file, and saying to remove or rename one of the two files. To reverse it, remove or rename one of the two files.
+For Kiro CLI the shapes are: `name` and `$schema` (strings), `description`, `prompt`, `model`, `welcomeMessage` and
+`keyboardShortcut` (string or `null`), `includeMcpJson` and `useLegacyMcpJson` (booleans), `tools` and `allowedTools`
+(lists of strings), `toolAliases` (an object of strings), `toolsSettings` (an object), `resources` (strings that start
+with `file://` or `skill://`, and `knowledgeBase` objects with a string `source` and `name`), `hooks` (the events
+`agentSpawn`, `userPromptSubmit`, `preToolUse`, `postToolUse` and `stop`, each a list of objects with a non-empty string
+`command`, and optional whole-number `timeout_ms`, `max_output_size` and `cache_ttl_seconds`), and `mcpServers` (objects
+with at least one of `command`, `url` and `type`, and otherwise `args`, `env`, `timeout`, `disabled`, `disabledTools`,
+`headers` and `oauth`). `null` loads only where listed as string or `null`. A `prompt` that starts with `file://` must
+name a regular file that reads as UTF-8, relative to the folder of the agent file or absolute. A key that an object of
+these shapes repeats is refused, while the maps (`toolAliases`, `toolsSettings`, the server map, `env`, `headers` and the
+event map of `hooks`) may repeat one. A V3 file (with `permissions` and no `allowedTools`) must have `permissions.rules`
+as a list of rules with a string `capability` and an `effect` of `allow`, `deny` or `ask`, and may have `hooks` as a list
+of objects with a string `name` and `trigger`, an `action` of type `command` with a non-empty `command`, and optional
+`timeout` and `matcher`, as the shipped V3 files write them. A V3 file may also have a `null` `$schema` and a server with
+only `args`, which the V3 engine loads. The file that `kiro-cli agent create` writes has both `allowedTools` and
+`permissions`, and both engines load it, so the run starts the V2 engine for it. The V3 loader was not fuzzed. For Claude
+Code, the front matter (with or without a leading byte order mark) must be simple valid YAML: one plain `key: value` per
+line, closed quotes with only the escapes YAML has, a block scalar whose lines are all indented as much as its first,
+no `: ` inside a plain value, no repeated key and no control character. The `description` must be text. It may be on
+the next line, and in a block scalar every line is text, a line that starts with `#` included, but a value on the next
+line that is `true`, a number, a list item or a mapping is not text. `null`, `~` and an empty value are no description,
+and Claude Code skips the file. `hooks` must be empty or in block style with a `hooks` list in each entry, and a
+top-level `PreToolUse` or `PermissionRequest` must be empty. Flow-style `hooks` with content are refused when a farther
+file exists. Every other field is ignored by the harness and by this build, whatever it holds. Kiro CLI trims the
+`name`, so a name with spaces around it is the agent, and with a farther file the agent is unknown too. A Kiro file that
+Kiro CLI would not find, or that is unreadable on its own, never refuses a Claude run.
 
 Kiro identifies an agent by the `name` in its JSON, not by the file name: the agent is the `.kiro/agents/**/*.json`
 file, in a subfolder too, whose `name` is the id (a string). Kiro 3 also loads `.md` files at any depth under
@@ -1359,7 +1430,7 @@ never need trust.
 
 Exit codes: `0` when the workflow has no errors (for `flow run`, when the run passed), `1` when a run halted, `64` for a
 usage error (a bad name, `library/<name>`, a name that matches no file, a bad `flow run` input, no `--harness` when
-none or both runner harnesses are installed, `claude` before it arrives, or a stage agent that Kiro CLI cannot see),
+none or both runner harnesses are installed, or a stage agent that the harness cannot see),
 `65` when the workflow has errors, `74` when the trust record cannot be kept or changed (no usable home folder, a file
 error, or a record that is damaged or from a newer Konductor; a record that cannot be read only trusts nothing), or when
 `flow run` or `flow trust` needs `HOME` and it is unset or not an absolute path, `75` when the workspace lock refuses
@@ -1648,13 +1719,14 @@ like any other usage error.
     own logic and reporting per-check ok/info/failed/stale status with remediation
     guidance
   - `flow check` and `flow show` reading workflow files through the `workflow-engine/` crates
-  - `flow run` running a workflow on `kiro-cli` (Kiro CLI V2 and V3), or on the `fake` harness, which is for tests,
+  - `flow run` running a workflow on `kiro-cli` (Kiro CLI V2 and V3), on `claude` (Claude Code), or on the `fake`
+    harness, which is for tests,
     with its run state in `.konductor/runs/` and one run at a time per workspace
   - `verify-run` checking a SOP session file against its gate boundaries and
     reporting one exit code, including exit code 2 for an unresolved gating finding
   - `metrics` reporting local token and credit usage of Konductor sessions per harness
 - **Not yet started:** the run-engine/conductor (which will read/write
-  `.konductor/run-state.json`-shaped documents), and `flow run` on `claude`.
+  `.konductor/run-state.json`-shaped documents).
 
 ## Current limitations
 
