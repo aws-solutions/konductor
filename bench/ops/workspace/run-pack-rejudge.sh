@@ -47,7 +47,10 @@ R=${R:-$(cd "$HERE/../../.." && pwd -P)}
 S=${S:-/var/tmp/konductor-prompt-fix-v4}
 PACK_REV=${PACK_REV:-7a4704facfda}
 CAP_A=4; CAP_B=6
-if [ "$STEP" = A ]; then STUDY=v4; CAP=${PACK_CAP:-$CAP_A}; OTHER="step B has USD $CAP_B"; else STUDY=v5q; CAP=${PACK_CAP:-$CAP_B}; OTHER="step A has USD $CAP_A"; fi
+# min A B: the smaller number; NaN unless A is a number above 0, so a test PACK_CAP can only lower a cap (N1).
+min() { node -p "const a = Number(process.argv[1]); a > 0 ? Math.min(a, $2) : NaN" "$1"; }
+if [ "$STEP" = A ]; then STUDY=v4; CAP=$(min "${PACK_CAP:-$CAP_A}" "$CAP_A"); OTHER="step B has USD $CAP_B"; else STUDY=v5q; CAP=$(min "${PACK_CAP:-$CAP_B}" "$CAP_B"); OTHER="step A has USD $CAP_A"; fi
+[ "$CAP" != NaN ] || { echo "refusing: PACK_CAP=${PACK_CAP:-} is not a number above 0" >&2; exit 2; }
 PACK_RESERVE=0.20
 SRC_V4=$S/followup/blind/runs
 SRC_V5Q=$S/followup/v5q/runs
@@ -71,6 +74,10 @@ OWN_LOCK=${OWN_LOCK:-$REAL_LOCK}
 HOST_CHECK=${HOST_CHECK:-1}; GIT_CHECK=${GIT_CHECK:-1}
 POLL_S=${POLL_S:-300}; QWAIT_MAX=${QWAIT_MAX:-0}
 TASKS_C=$S/tasks-c/tasks
+# A test OWN_LOCK is for stub runs only: a paid or foreground start with the real bench.js must hold the study lock (N1).
+if [ "$MODE" != plan ] && [ "$OWN_LOCK" != "$REAL_LOCK" ] && [ "$BENCH_JS" -ef "$R/bench/runner/bench.js" ]; then
+  echo "refusing: a test OWN_LOCK ($OWN_LOCK) with the real bench.js; a paid run holds the study lock $REAL_LOCK (D-332)" >&2; exit 2
+fi
 
 . "$HERE/../lib.sh"
 say() { if [ "${PR_CHILD:-0}" = 1 ] || [ ! -d "$(dirname "$LOG")" ]; then echo "[$(date -u +%H:%M)] $*"; else echo "[$(date -u +%H:%M)] $*" | tee -a "$LOG"; fi; }
@@ -204,6 +211,9 @@ paid() {
   checks
   PANEL=$(panel_ok) || stop "the panel file fails its check: $PANEL. Nothing started"
   same_panel
+  if [ ! -s "$OUT/started-at-$STEP" ] && { [ -s "$CHARGES" ] || [ -n "$(find "$OUT/runs/$STUDY" -name '*.judged' 2> /dev/null | head -1)" ]; }; then
+    stop "$OUT/started-at-$STEP is missing but step $STEP has judged before ($CHARGES or a .judged mark); a new start time would give it a fresh USD $CAP. Nothing started"
+  fi
   [ -s "$PANEL_SHA" ] || panel_sha > "$PANEL_SHA"
   mapfile -t RUNS < <(runs)
   [ "${#RUNS[@]}" -gt 0 ] || stop "no $STUDY run to judge"

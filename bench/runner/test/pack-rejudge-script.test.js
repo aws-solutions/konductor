@@ -191,6 +191,34 @@ test('F2: a bench budget exit is a partial end; any other bench failure stays a 
   assert.ok(!fs.existsSync(path.join(e.out, 'unjudged-A.txt')));
 });
 
+test('N1: a test PACK_CAP can only lower a step cap; a lost started-at never gives a step a fresh cap', () => {
+  const { env, out } = setup();
+  const hi = run({ ...env, PACK_CAP: '50' }, ['A', '--foreground']);
+  assert.equal(hi.status, 0, hi.stdout + hi.stderr);
+  assert.match(judged(env)[0], /budget=3\.8/, 'PACK_CAP 50 stays at the USD 4 of step A');
+  assert.match(run({ ...env, PACK_CAP: '50' }, ['B', '--plan']).stdout, /cap USD 6 /);
+  assert.equal(run({ ...env, PACK_CAP: 'x' }, ['A', '--plan']).status, 2);
+  fs.unlinkSync(path.join(out, 'started-at-A'));
+  const again = run(env, ['A', '--foreground']);
+  assert.notEqual(again.status, 0);
+  assert.match(again.stdout, /started-at-A is missing but step A has judged/);
+  const c = setup();
+  fs.mkdirSync(c.out, { recursive: true });
+  fs.writeFileSync(path.join(c.out, 'charges-A.txt'), '0.3\n');
+  assert.match(run(c.env, ['A', '--foreground']).stdout, /started-at-A is missing but step A has judged/);
+  assert.equal(judged(c.env).length, 0);
+});
+
+test('N1: a test OWN_LOCK runs only a stub bench: with the real bench.js a paid or foreground start is refused', () => {
+  const { env } = setup();
+  const real = { ...env };
+  delete real.BENCH_JS;
+  const r = run(real, ['A', '--foreground']);
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /refusing: a test OWN_LOCK .* with the real bench\.js/);
+  assert.equal(run(real, ['A']).status, 2);
+});
+
 test('a wrong pin and a held lock refuse at once; a test override without a test lock is refused (D-332)', () => {
   const b = setup();
   const pin = run({ ...b.env, PACK_REV: 'ffffffffffff' }, ['A', '--foreground']);
