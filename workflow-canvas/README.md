@@ -171,7 +171,8 @@ CI runs it on each pull request, and `npm test` includes it.
 ## The Library
 
 The **Library** view lists workflows shipped by the server. Ready entries open
-read-only with the same Design drawing and YAML pane as a workflow file. **Start
+read-only with the same Design drawing and YAML pane as a workflow file, and
+with the components tray greyed, saying to start from the recipe to edit it. **Start
 from** asks for a workflow name, copies the entry into the workflow folder, and
 opens the copy in Design so it can be edited, saved and run. Planned entries
 show what they are waiting for and cannot be opened or copied. A ready shipped
@@ -445,7 +446,8 @@ The rest wraps the core, so the rules can be tested without a browser:
   their messages). Once there is one, the Design and Run views draw it (next section).
 - `canvas/` draws the graph with [React Flow](https://reactflow.dev)
   (`@xyflow/react`). Nodes cannot be moved, and run-order handles cannot be
-  connected. In the Design view, dedicated data handles create output links.
+  connected. In the Design view, dedicated data handles create output links,
+  and each one says on hover what dragging it does.
   The view can be panned and zoomed with the controls, fitted again with
   **Fit** on the floor bar, and read as a whole on the map in its bottom right
   corner. A fit leaves the map's room free on the right, so no card and no
@@ -477,8 +479,19 @@ the drawing rather than over it, so no card is hidden behind it.
 The view has three columns. The left column keeps Add stage above a
 Components tray; Undo and Redo sit on the floor bar, with the rest of the
 controls of the drawing. The tray lists the agents from the server and can be
-filtered. Press Enter on an agent to add it at the end, or drag it onto the
-drawing to insert a stage between cards or at the end. The drawing in the
+filtered. One line above the cards says what to do with one, **Drag onto the
+drawing, or press Enter**, and every card carries a grip and the same line as
+its tooltip and its description. Press Enter on an agent to add it at the end,
+or drag it onto the drawing to insert a stage between cards or at the end.
+While a card is dragged, a line across the gap between two cards, or under the
+last one, says where the new stage would land.
+
+A tray that cannot add a stage stays on the page, greyed, with that line
+saying why instead. On a read-only recipe it says **Start from this recipe to
+edit it**: the cards are the only sign that a recipe is something to build
+from, so taking them away would leave nothing to say so. The words of a
+disabled control keep the muted text colour, which reaches AA on the page and
+on a card, so a greyed card still names its agent. The drawing in the
 middle shows the intent and each stage. The intent's `params` chip opens the
 parameter declarations in the side panel, where you can edit their names,
 descriptions, defaults and required state. The `goal` parameter stays present.
