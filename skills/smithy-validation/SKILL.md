@@ -1,7 +1,7 @@
 ---
 name: smithy-validation
-description: Validates Smithy API models for quality, best practices and production readiness. Use before implementation to catch structural, naming, security and code generation issues. Produces prioritized findings with fixes. Not for writing a new model (use smithy-modeling).
-version: 1.1.1
+description: Validates Smithy API models for quality, best practices, and production readiness. Use before implementation to catch structural, naming, security, and code generation issues. Produces prioritized findings with specific fixes.
+version: 1.1.0
 tags: [skill, smithy, api-design, validation, checker, code-review]
 ---
 

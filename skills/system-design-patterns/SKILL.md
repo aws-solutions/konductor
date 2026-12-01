@@ -1,7 +1,7 @@
 ---
 name: system-design-patterns
-description: Use when writing a system design doc for a new service or feature (components, data model, API, errors, tests), by interview or from requirements. Adds NFRs and threat model input. Not for the Smithy API model (use smithy-modeling).
-version: 1.1.2
+description: 'Use when writing a system design doc for a new service or feature (components, data model, API, errors, tests), by interview or from requirements. Adds NFRs and threat model input.'
+version: 1.1.1
 tags: [skill, system-design, architecture, interview, requirements]
 ---
 

@@ -1,7 +1,7 @@
 ---
 name: kiro-task-generation
-description: 'Generates a Kiro IDE tasks.md: a numbered checkbox task list with requirement references. Use when turning an approved requirements.md or bugfix.md plus design.md into a Kiro tasks.md, spec step 3, before implementation. Not for design.md (use kiro-design-generation).'
-version: 1.2.1
+description: 'Generates a Kiro IDE tasks.md: a numbered checkbox task list with requirement references. Use when turning an approved requirements.md or bugfix.md plus design.md into a Kiro tasks.md, spec step 3, before implementation.'
+version: 1.2.0
 tags: [skill, kiro, specs, tasks, implementation-plan, spec-driven-development]
 ---
 

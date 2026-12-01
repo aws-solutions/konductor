@@ -54,20 +54,6 @@ reference.
 
 ### Changed
 
-- 21 skill descriptions now end with "Not for X (use Y)" naming the closest neighbor, among them
-  `backend-review` and `frontend-review`, `mux-dispatch` and `cmux-dispatch`, `design-doc-guidelines` and
-  `design-quality-check`, and `infra-validation`, `policy-validation` and `smithy-validation`, so the text a
-  model chooses from says where each skill stops.
-- `verification` now names the tasks a user types in its description, has an evidence table by change type,
-  a table of the checker skill for each artifact, and a "When You Cannot Verify" rule: with no tests, or
-  tests that cannot run, say so and never write "tests pass" without output from the session.
-- Review loops stop after 3 rounds in `adversarial-design-review`, `design-quality-check`, `plan-review` and the
-  maker-checker loop in `verification`, and list what is left open; an SOP's own round limit still wins. Steps in
-  `design-impact-review`, `trade-off-evaluator`, `docx-conversion`, `external-research` and
-  `agents-md-authoring` now say what to do when a step fails.
-- `design-quality-check` and `policy-validation` ship a `scripts/score.py` that turns finding counts into
-  the score, so a score is no longer added up by hand. `iam-policy-design`, `policy-validation` and
-  `infra-validation` gain a table of wrong and right examples.
 - konductor in `auto` mode now chooses per task between working alone and a team (one spawned
   `k-developer` per independent part, or the owner of each phase in order), and says which in a
   `Plan:` line. Two or more sizable independent parts, or three or more phases end to end, make a
@@ -143,6 +129,19 @@ reference.
   write, in place of the old before-reporting-done rule; the new Self-Check bullet catches any
   other file change. Its self-review also reads uncommitted and untracked files, and a brief for
   E2E or browser test code names the framework's test skill instead of `code-review`.
+
+### Changed
+
+- `verification` now names the tasks a user types in its description, has an evidence table by change type,
+  a table of the checker skill for each artifact, and a "When You Cannot Verify" rule: with no tests, or
+  tests that cannot run, say so and never write "tests pass" without output from the session.
+- Review loops stop after 3 rounds in `adversarial-design-review`, `design-quality-check`, `plan-review` and the
+  maker-checker loop in `verification`, and list what is left open; an SOP's own round limit still wins. Steps in
+  `design-impact-review`, `trade-off-evaluator`, `docx-conversion`, `external-research` and
+  `agents-md-authoring` now say what to do when a step fails.
+- `design-quality-check` and `policy-validation` ship a `scripts/score.py` that turns finding counts into
+  the score, so a score is no longer added up by hand. `iam-policy-design`, `policy-validation` and
+  `infra-validation` gain a table of wrong and right examples.
 
 ## [2.0.0] - 2026-11-25
 
