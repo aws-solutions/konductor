@@ -544,28 +544,37 @@ test('P2: a run does not start when the cap left is under its USD 2 limit, and n
 
 // ---- CC and OC: the Claude Code and OpenCode plant checks ----
 
-// A fake plant check: one CALLS line (its args and the env the batch passes), one USD ledger line of FAKE_USD under its
-// log root, as the real check leaves its trial files there.
-const FAKE_CHECK = `#!/bin/sh
-echo "check args=$* bin=\${CC_CLAUDE_BIN:-$OC_OPENCODE_BIN} checkout=\${PLANT_CHECKOUT:-$OC_CHECKOUT} ws=\${CC_WORKSPACE:-$OC_WORKSPACE} profile=\${CC_AWS_PROFILE:-$OC_AWS_PROFILE} creds=$OC_AWS_CREDS plan=false" >> "$CALLS"
+// A fake plant check: one CALLS line (its args and the env the batch passes, LEAK to show a shell variable does not get
+// through), one USD ledger line of `usd` under its log root, as the real check leaves its trial files there. The batch
+// starts the check with a clean environment (env -i), so the calls file, the spend and the exit code are written in.
+const fakeCheck = (callsFile, { usd = 0.4, exit = 0 } = {}) => `#!/bin/sh
+echo "check args=$* bin=\${CC_CLAUDE_BIN:-$OC_OPENCODE_BIN} checkout=\${PLANT_CHECKOUT:-$OC_CHECKOUT} ws=\${CC_WORKSPACE:-$OC_WORKSPACE} profile=\${CC_AWS_PROFILE:-$OC_AWS_PROFILE} creds=$OC_AWS_CREDS rg=$OC_RG_BIN leak=$LEAK plan=false" >> '${callsFile}'
 d=\${CC_WORKSPACE:-$OC_WORKSPACE}/reports/check-x/run
 mkdir -p "$d"
-echo '{"at":"'$(date -u +%Y-%m-%dT%H:%M:%S.000Z)'","kind":"run","unit":"usd","usd":'\${FAKE_USD:-0.4}'}' >> "$d/credit-ledger.jsonl"
-exit \${FAKE_EXIT:-0}
+echo '{"at":"'$(date -u +%Y-%m-%dT%H:%M:%S.000Z)'","kind":"run","unit":"usd","usd":${usd}}' >> "$d/credit-ledger.jsonl"
+exit ${exit}
 `;
 const OC_TRUE = { OPENCODE_BIN: '/bin/true', OPENCODE_SHA: CC_TRUE.CLAUDE_SHA };
 
-/** A world with the batch before `id` done and a fake plant check as CC_CHECK_SH and OC_CHECK_SH. */
-function plantWorld(before) {
+/**
+ * A world with the batch before done, a fake plant check as CC_CHECK_SH and OC_CHECK_SH, and a fake rg first on PATH.
+ * @param {string} [before] - the batch to mark done
+ * @param {object} [check] - fakeCheck's usd and exit
+ */
+function plantWorld(before, check) {
   const w = world();
   if (before) {
     fs.mkdirSync(path.join(w.env.DBROOT, before), { recursive: true });
     fs.writeFileSync(path.join(w.env.DBROOT, before, 'done'), '');
   }
-  const check = path.join(w.d, 'check.sh');
-  fs.writeFileSync(check, FAKE_CHECK);
-  fs.chmodSync(check, 0o755);
-  return { ...w, env: { ...w.env, CC_CHECK_SH: check, OC_CHECK_SH: check, OC_RG_BIN: '/bin/true', ...CC_TRUE, ...OC_TRUE } };
+  const file = path.join(w.d, 'check.sh');
+  fs.writeFileSync(file, fakeCheck(w.env.CALLS, check));
+  fs.chmodSync(file, 0o755);
+  const bin = path.join(w.d, 'bin');
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, 'rg'), '#!/bin/sh\nexit 0\n');
+  fs.chmodSync(path.join(bin, 'rg'), 0o755);
+  return { ...w, rg: path.join(bin, 'rg'), env: { ...w.env, PATH: `${bin}:${process.env.PATH}`, CC_CHECK_SH: file, OC_CHECK_SH: file, ...CC_TRUE, ...OC_TRUE } };
 }
 
 test('CC and OC: --plan prints the fixed USD 2 cap, the batch each waits for, the binary pin and the free dry run; no kiro-cli', () => {
@@ -580,6 +589,10 @@ test('CC and OC: --plan prints the fixed USD 2 cap, the batch each waits for, th
     assert.match(r.stdout, /step check: .*2 trials.*USD 1 a trial, USD 2 in all/);
     assert.match(r.stdout, /free dry run first .*--dry-run/);
     assert.doesNotMatch(r.stdout, /kiro-cli/);
+    // The scripts pin the release by its manifest sha256; they do not check its signature themselves (Fable).
+    assert.match(r.stdout, /release \/var\/tmp\/\S+: sha pinned [0-9a-f]{12}/);
+    assert.doesNotMatch(r.stdout, /signed (arm |plant )?release/);
+    if (id === 'OC') assert.match(r.stdout, /trial watch: oc-trial-watch.js kills a trial once its stream's step costs reach USD 1/);
     assert.ok(!fs.existsSync(env.DBROOT));
   }
 });
@@ -595,25 +608,49 @@ test('CC: waits for P4, then runs the Claude Code plant check once with the pinn
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const c = calls(env);
   assert.equal(c.length, 1);
-  assert.equal(c[0], `check args= bin=/bin/true checkout=${REPO} ws=${path.join(env.DBROOT, 'CC')} profile=default creds= plan=false`);
+  assert.equal(c[0], `check args= bin=/bin/true checkout=${REPO} ws=${path.join(env.DBROOT, 'CC')} profile=default creds= rg= leak= plan=false`);
   assert.match(fs.readFileSync(path.join(env.DBROOT, 'CC', 'run.log'), 'utf8'), /batch CC: done; spent 0 counted credits and USD 0.4/);
   assert.equal(run('run-cc-plant.sh', env).status, 0);
   assert.equal(calls(env).length, 1);
 });
 
-test('OC: waits for CC, then runs the OpenCode plant check once with the pinned opencode and the profile\'s credentials file', () => {
+test('OC: waits for CC, then runs the OpenCode plant check once with the pinned opencode, rg from PATH and the profile\'s credentials file', () => {
   const norg = plantWorld('CC');
-  const n = run('run-oc-plant.sh', { ...norg.env, OC_RG_BIN: '/nonexistent/rg' });
+  const bare = process.env.PATH.split(':').filter((d) => !fs.existsSync(path.join(d, 'rg'))).join(':');
+  const n = run('run-oc-plant.sh', { ...norg.env, PATH: bare });
   assert.notEqual(n.status, 0);
-  assert.match(n.stdout, /no ripgrep: put rg on PATH or set OC_RG_BIN/);
+  assert.match(n.stdout, /no ripgrep: put rg on PATH/);
   assert.equal(calls(norg.env).length, 0);
-  const { env } = plantWorld('CC');
+  const { env, rg } = plantWorld('CC');
   const r = run('run-oc-plant.sh', env);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const c = calls(env);
   assert.equal(c.length, 1);
-  assert.equal(c[0], `check args= bin=/bin/true checkout=${REPO} ws=${path.join(env.DBROOT, 'OC')} profile=default creds=${process.env.HOME}/.aws/credentials plan=false`);
+  assert.equal(c[0], `check args= bin=/bin/true checkout=${REPO} ws=${path.join(env.DBROOT, 'OC')} profile=default creds=${process.env.HOME}/.aws/credentials rg=${rg} leak= plan=false`);
   assert.ok(fs.existsSync(path.join(env.DBROOT, 'OC', 'done')));
+});
+
+test('CC and OC: a check variable set in the shell is refused, and any other shell variable never reaches the check (Fable)', () => {
+  const vars = {
+    'run-cc-plant.sh': ['PLANT_VENV', 'PLANT_FFI', 'ARM_RELEASE', 'ARM_SHA', 'CC_TASK', 'CC_HEAVY_LOCK', 'CC_OUT_ROOT', 'CC_WORKSPACE', 'PLANT_CHECKOUT', 'CC_CLAUDE_BIN', 'CC_AWS_PROFILE'],
+    'run-oc-plant.sh': ['PLANT_VENV', 'PLANT_FFI', 'OC_RELEASE', 'OC_RELEASE_SHA', 'OC_TASK', 'OC_HEAVY_LOCK', 'OC_OUT_ROOT', 'OC_WORKSPACE', 'OC_CHECKOUT', 'OC_OPENCODE_BIN', 'OC_AWS_PROFILE', 'OC_AWS_CREDS', 'OC_RG_BIN'],
+  };
+  for (const [script, names] of Object.entries(vars)) {
+    for (const v of names) {
+      // Refused even under a test lock, before any wait, lock or step: a stale OC_RELEASE_SHA cannot move the release pin.
+      const { env } = plantWorld(script === 'run-cc-plant.sh' ? 'P4' : 'CC');
+      for (const args of [['--plan'], []]) {
+        const g = run(script, { ...env, [v]: 'stale' }, args);
+        assert.equal(g.status, 2, `${script} ${v} ${args}`);
+        assert.match(g.stderr, new RegExp(`refusing: ${v} is set in this shell`));
+      }
+      assert.equal(calls(env).length, 0, `${script} ${v}`);
+      assert.ok(!fs.existsSync(env.DBROOT + '/' + (script === 'run-cc-plant.sh' ? 'CC' : 'OC')), `${script} ${v}`);
+    }
+    const { env } = plantWorld(script === 'run-cc-plant.sh' ? 'P4' : 'CC');
+    assert.equal(run(script, { ...env, LEAK: 'yes' }).status, 0);
+    assert.match(calls(env)[0], / leak= plan=false$/);
+  }
 });
 
 test('CC and OC: a binary off its pin, a refused read or a failed check stops the batch; a test override needs a test lock', () => {
@@ -627,8 +664,8 @@ test('CC and OC: a binary off its pin, a refused read or a failed check stops th
     fs.writeFileSync(ref.env.REFS_REFUSED_FILE, 'refused\n');
     assert.notEqual(run(script, ref.env).status, 0);
     assert.equal(calls(ref.env).length, 0);
-    const bad = plantWorld(before);
-    const f = run(script, { ...bad.env, FAKE_EXIT: '1' });
+    const bad = plantWorld(before, { exit: 1 });
+    const f = run(script, bad.env);
     assert.notEqual(f.status, 0);
     assert.match(f.stdout, /check: exit 1/);
     assert.ok(!fs.existsSync(path.join(bad.env.DBROOT, path.basename(script) === 'run-cc-plant.sh' ? 'CC' : 'OC', 'done')));

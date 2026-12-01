@@ -120,6 +120,18 @@ claude_pinned() { bin_pinned "$CLAUDE_BIN" "$CLAUDE_SHA"; }
 bin_pin_line() {
   if bin_pinned "$2" "$3"; then echo "check: $1 pin $2: ok"; elif [ -x "$2" ]; then echo "check: $1 pin: NO ($2 is not sha256 ${3:0:12}; a paid start would stop)"; else echo "check: no $1 binary at $2 (a paid start would stop)"; fi
 }
+# db_refuse_env VAR...: exits 2 while any VAR is set in this shell, test lock or not. A batch that runs a check script
+# names the variables that script reads; the batch passes the check its own values only (db_clean_run), so a stale one
+# in the owner's shell (an OC_RELEASE_SHA, say) is refused rather than ignored in silence (Fable, 2026-12-01).
+db_refuse_env() {
+  local v
+  for v in "$@"; do
+    if [ -n "${!v:-}" ]; then echo "refusing: $v is set in this shell; the check takes only what batch $BATCH passes it (unset $v)" >&2; exit 2; fi
+  done
+}
+# db_clean_run [NAME=VALUE...] CMD...: CMD with an empty environment but PATH, HOME, USER, LOGNAME and LANG from this
+# shell and the NAME=VALUE words given, so no other shell variable reaches it.
+db_clean_run() { env -i PATH="$PATH" HOME="$HOME" USER="${USER:-}" LOGNAME="${LOGNAME:-${USER:-}}" LANG="${LANG:-C.UTF-8}" "$@"; }
 # bin_pin_ok NAME FILE SHA: stops unless FILE is the pinned build.
 bin_pin_ok() {
   [ -x "$2" ] || stop "no $1 binary at '$2' (the pinned build)"

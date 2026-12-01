@@ -3,9 +3,11 @@
 #
 # run-oc-plant-check.sh -- the first REAL OpenCode plant check (DEBT D-341, docs/physical-ai-opencode.md, Still open).
 # PAID: two trials on Bedrock with opencode 1.19.5, one oc-plant-allowall and one oc-plant-policy, on one conveyor task
-# of the signed release plant-counted-r2, on opencode's default model, with --budget-usd 2. opencode has no per-run cap
-# flag (its descriptor's perRunCapFlag is null), so USD 1 a trial is the plan, not a hard limit: bench starts the second
-# trial only while the charged spend plus the largest run so far stays within USD 2, and a started trial runs to its end.
+# of the release plant-counted-r2 (sha pinned: its manifest sha256 must match; bench verifies the signature), on opencode's
+# default model, with --budget-usd 2. opencode has no per-run cap flag (its descriptor's perRunCapFlag is null), so
+# oc-trial-watch.js runs beside bench and stops a trial once its stream's step costs reach USD 1 (a cost is known when a
+# step ends, so one step can pass USD 1 before the stop); bench starts the second trial only while the charged spend
+# plus the largest run so far stays within USD 2. The watcher's stops are in watch.log beside the verdict.
 #
 # It checks, from each trial's own files (oc-plant-verdict.js): the trial completed with zero stream-to-gateway
 # mismatches; installed-mcp.json mounts the plant shim as mcp.plant; every plant call is plant_<tool> and the count is
@@ -22,7 +24,7 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 . "$HERE/../lib.sh"
-DRY=0; for a in "$@"; do case "$a" in --dry-run) DRY=1 ;; -h|--help) sed -n '2,21p' "$0"; exit 0 ;; *) echo "unknown arg $a" >&2; exit 64 ;; esac; done
+DRY=0; for a in "$@"; do case "$a" in --dry-run) DRY=1 ;; -h|--help) sed -n '2,23p' "$0"; exit 0 ;; *) echo "unknown arg $a" >&2; exit 64 ;; esac; done
 
 CHECKOUT=${OC_CHECKOUT:-$(git -C "$HERE" rev-parse --show-toplevel)}
 W=${OC_WORKSPACE:-${KONDUCTOR_WS:?set KONDUCTOR_WS (or OC_WORKSPACE) to the folder the logs go under}}
@@ -39,8 +41,8 @@ TS=$(date -u +%Y%m%d-%H%M%S)
 LOGDIR="$W/reports/oc-plant-check-$TS$([ "$DRY" = 1 ] && echo -dry || true)"
 
 [ -f "$CHECKOUT/bench/runner/bench.js" ] || stop "no bench at $CHECKOUT (set OC_CHECKOUT)"
-[ -f "$RELEASE/manifest.json.sig" ] || stop "no signed plant release at $RELEASE"
-[ "$(sha256sum "$RELEASE/manifest.json" | cut -d' ' -f1)" = "$RELEASE_SHA" ] || stop "$RELEASE is not the release $RELEASE_SHA"
+[ -f "$RELEASE/manifest.json.sig" ] || stop "no plant release with a manifest signature at $RELEASE"
+[ "$(sha256sum "$RELEASE/manifest.json" | cut -d' ' -f1)" = "$RELEASE_SHA" ] || stop "$RELEASE is not the sha-pinned release $RELEASE_SHA"
 [ -f "$RELEASE/tasks/$TASK.json" ] || stop "no task $TASK in the release"
 LD_LIBRARY_PATH="$FFI" "$VENV/bin/python" -c 'import cedarpy' 2>/dev/null || stop "the plant venv $VENV lacks cedarpy"
 RG=${OC_RG_BIN:-$(command -v rg || true)}
@@ -73,6 +75,12 @@ if [ "$DRY" = 0 ]; then   # a paid run never overlaps another heavy job; the dry
   flock -x 9
 fi
 
+# The per-trial USD cap: the watcher stops a trial at USD 1 of step costs. It must be up before any trial starts.
+node "$HERE/oc-trial-watch.js" "$OUT" "$RUN_CAP_USD" > "$LOGDIR/watch.log" 2>&1 &
+WATCH_PID=$!
+sleep 1
+kill -0 "$WATCH_PID" 2>/dev/null || stop "the trial watcher did not start (see $LOGDIR/watch.log); no trial started"
+
 LD_LIBRARY_PATH="$FFI" TMPDIR=/tmp nice -n 19 \
   node "$CHECKOUT/bench/runner/bench.js" run --suite lite --tasks "$TASK" --arms oc-plant-allowall,oc-plant-policy \
     --opencode-bin "$OPENCODE" --rg-bin "$RG" --aws-creds-file "$CREDS" --aws-profile "$PROFILE" --budget-usd "$TOTAL_CAP_USD" \
@@ -80,7 +88,9 @@ LD_LIBRARY_PATH="$FFI" TMPDIR=/tmp nice -n 19 \
     --hide "$CHECKOUT" --python "$VENV/bin/python" --plant-python "$VENV/bin/python" \
     --isolate none --allow-unisolated --parallel 1 --replicates 1 --out "$OUT" > "$LOGDIR/bench.log" 2>&1 || true
 
+kill "$WATCH_PID" 2>/dev/null || true
 set +e
+grep '^stopped ' "$LOGDIR/watch.log" | sed 's/^/trial watch: /'
 node "$HERE/oc-plant-verdict.js" "$OUT" "$TASK" "$RUN_CAP_USD" $([ "$DRY" = 1 ] && echo --dry) | tee "$LOGDIR/verdict.txt"
 rc=${PIPESTATUS[0]}
 set -e
