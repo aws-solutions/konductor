@@ -101,7 +101,7 @@ test('reports a workflow name clash without closing the dialog', async ({
     .getByRole('button', { name: `Start from ${READY}` })
     .click();
   const dialog = canvas.page.getByRole('dialog');
-  await dialog.getByLabel('Workflow name').fill('hello');
+  await dialog.getByLabel('Recipe name').fill('hello');
   await dialog.getByRole('button', { name: 'Create copy' }).click();
 
   await expect(dialog).toContainText(
@@ -118,7 +118,7 @@ test('shows an empty Library explicitly', async ({ canvas }) => {
   await canvas.page.getByRole('button', { name: 'Library' }).click();
 
   await expect(
-    canvas.page.getByText('No shipped workflows are available.'),
+    canvas.page.getByText('No shipped recipes are available.'),
   ).toBeVisible();
 });
 

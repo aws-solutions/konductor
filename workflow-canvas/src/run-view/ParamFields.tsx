@@ -7,7 +7,7 @@ import type { ParamBox } from './run-params';
 const REQUIRED = 'A value is needed to run.';
 
 const TAKES_DEFAULT =
-  'Left empty, the run takes the value the workflow declares.';
+  'Left empty, the run takes the value the recipe declares.';
 
 const OPTIONAL = 'Optional.';
 

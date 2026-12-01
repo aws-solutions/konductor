@@ -335,7 +335,7 @@ describe('startNotice', () => {
     const notice = startNotice({ kind: 'unsure', message: 'No answer came.' });
 
     expect(notice?.message).toBe(
-      'No answer came. Reload the page to see whether it is going; starting another run may run the workflow twice.',
+      'No answer came. Reload the page to see whether it is going; starting another run may run the recipe twice.',
     );
   });
 

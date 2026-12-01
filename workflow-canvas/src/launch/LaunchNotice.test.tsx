@@ -35,7 +35,7 @@ describe('LaunchNotice', () => {
     act(() => source.set('The launch code is not valid.'));
 
     expect(screen.getByRole('alert').textContent).toContain(
-      'The launch code is not valid. The open workflow is unchanged.',
+      'The launch code is not valid. The open recipe is unchanged.',
     );
   });
 

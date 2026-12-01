@@ -1016,7 +1016,7 @@ export function DesignView({
           ref={findingsRef}
           tabIndex={-1}
           role="region"
-          aria-label="Workflow findings"
+          aria-label="Recipe findings"
         >
           <Findings diagnostics={visibleFindings} />
         </div>
@@ -1198,9 +1198,7 @@ export function DesignView({
             }));
           }}
           deleteDisabled={frozen !== undefined || !canRemoveStage(state.draft)}
-          deleteDisabledReason={
-            frozen ?? 'A workflow needs at least one stage.'
-          }
+          deleteDisabledReason={frozen ?? 'A recipe needs at least one stage.'}
         >
           <SpaceBetween size="s">
             {!controlsInPageHeader && (

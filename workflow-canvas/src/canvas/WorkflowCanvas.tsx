@@ -162,8 +162,9 @@ function markDrop(root: HTMLElement, index?: number): void {
 }
 
 /**
- * Draws a workflow graph. The view can be panned and zoomed, but nodes
- * cannot be moved. With `linking`, stage data ports can be connected and
+ * Draws the graph of a recipe. The view can be panned and zoomed. The canvas
+ * moves no node itself; with `reorder`, a card is dragged by its grip to
+ * change the order of the stages. With `linking`, stage data ports can be connected and
  * selected data edges can be deleted. With `selection`, a stage can be chosen
  * by a click, Enter or Space; without it the canvas is read-only. Each node
  * can be reached with the Tab key, which also brings it into view.
@@ -445,7 +446,7 @@ export function WorkflowCanvas({
           ref={root}
           className="wf-canvas"
           role="region"
-          aria-label="Workflow graph"
+          aria-label="Recipe graph"
           onClick={onClick}
           onKeyDown={onKeyDown}
           onDragOver={onDragOver}

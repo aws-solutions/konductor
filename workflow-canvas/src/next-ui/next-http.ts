@@ -61,7 +61,7 @@ const SESSION_UNKNOWN =
  */
 export const ROOT_UNCERTAIN_CODE = 'root_uncertain';
 const COPY_UNCERTAIN =
-  "The copy may have been created, but the server's current workflow could not be confirmed. Reload the page before editing or running anything.";
+  "The copy may have been created, but the server's current recipe could not be confirmed. Reload the page before editing or running anything.";
 const CREATE_UNCERTAIN =
   "The recipe may have been created, but the server's current recipe could not be confirmed. Reload the page before editing or running anything.";
 

@@ -201,7 +201,7 @@ describe('saveDraft', () => {
     const port = edits({ save: vi.fn().mockRejectedValue('boom') });
 
     expect(await save(port)).toEqual([
-      { type: 'failed', message: 'The workflow was not saved.' },
+      { type: 'failed', message: 'The recipe was not saved.' },
     ]);
   });
 });

@@ -8,7 +8,7 @@ import { WorkflowGate } from './WorkflowGate';
 function gate(result: LoadResult) {
   return (
     <WorkflowGate result={result}>
-      {() => <div role="region" aria-label="Workflow graph" />}
+      {() => <div role="region" aria-label="Recipe graph" />}
     </WorkflowGate>
   );
 }
@@ -16,11 +16,11 @@ function gate(result: LoadResult) {
 describe('WorkflowGate', () => {
   it('draws a new canvas when the workflow is replaced, so it is fitted again', () => {
     const { rerender } = render(gate(loaded(HELLO_DOCUMENT)));
-    const before = screen.getByRole('region', { name: 'Workflow graph' });
+    const before = screen.getByRole('region', { name: 'Recipe graph' });
 
     rerender(gate(loaded(HELLO_DOCUMENT)));
 
-    expect(screen.getByRole('region', { name: 'Workflow graph' })).not.toBe(
+    expect(screen.getByRole('region', { name: 'Recipe graph' })).not.toBe(
       before,
     );
   });
@@ -28,10 +28,10 @@ describe('WorkflowGate', () => {
   it('keeps the canvas while the same result is drawn again', () => {
     const result = loaded(HELLO_DOCUMENT);
     const { rerender } = render(gate(result));
-    const before = screen.getByRole('region', { name: 'Workflow graph' });
+    const before = screen.getByRole('region', { name: 'Recipe graph' });
 
     rerender(gate(result));
 
-    expect(screen.getByRole('region', { name: 'Workflow graph' })).toBe(before);
+    expect(screen.getByRole('region', { name: 'Recipe graph' })).toBe(before);
   });
 });

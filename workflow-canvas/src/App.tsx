@@ -112,8 +112,8 @@ function dataFailures(next: NextData): readonly string[] {
 
 /**
  * Root component: the product bar and places, then the page header with the
- * breadcrumb, workflow name, Design and Run switch, state, flow check and
- * Save control, then the selected view. Design and Run use the loaded
+ * label, the outcome of the recipe with its file name, the Design and Run
+ * switch, the state, Save and Run, then the selected view. Design and Run use the loaded
  * workflow, Library lists shipped workflows through the same session, and
  * Runs lists the past runs of the loaded workflow and draws the floor of the
  * one that is opened.

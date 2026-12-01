@@ -292,7 +292,7 @@ describe('saveBlocker', () => {
       diagnostics: [error('stages[0].agent')],
     });
 
-    expect(saveBlocker(state)).toBe('Fix the problems in the workflow first.');
+    expect(saveBlocker(state)).toBe('Fix the problems in the recipe first.');
   });
 
   it('does not count a finding of the draft before the change', () => {
@@ -321,17 +321,17 @@ describe('saveBlocker', () => {
     const open = openDocument({ ...HELLO_DOCUMENT, readOnly: true });
     const state = reduce(open, AGENT_CHANGE);
 
-    expect(state && saveBlocker(state)).toBe('The workflow is read-only.');
+    expect(state && saveBlocker(state)).toBe('The recipe is read-only.');
   });
 
   it.each([
-    ['saving', [{ type: 'save' }], 'The workflow is being saved.'],
+    ['saving', [{ type: 'save' }], 'The recipe is being saved.'],
     [
       'a conflict',
       [{ type: 'save' }, { type: 'conflict' }],
       'The file changed on disk. Reload it first.',
     ],
-    ['reloading', [{ type: 'reload' }], 'The workflow is being loaded again.'],
+    ['reloading', [{ type: 'reload' }], 'The recipe is being loaded again.'],
   ] as const)('says why not during %s', (_, events, reason) => {
     expect(saveBlocker(run(AGENT_CHANGE, ...events))).toBe(reason);
   });

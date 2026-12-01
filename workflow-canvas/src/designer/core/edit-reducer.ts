@@ -56,7 +56,7 @@ import {
 import { checkOf } from './problems';
 
 const NOT_EDITABLE =
-  'The workflow on the server can no longer be edited here. Fix the file and reload the page.';
+  'The recipe on the server can no longer be edited here. Fix the file and reload the page.';
 
 // A change of the draft: a new revision, and a finished save is old news.
 // A read-only workflow takes no change.

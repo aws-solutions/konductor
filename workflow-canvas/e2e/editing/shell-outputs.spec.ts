@@ -156,7 +156,7 @@ test('shows every bad output reference on the stage card and accessible name', a
     .getByRole('button', { name: 'Show 2 findings for stage review' })
     .click();
   const findings = designer.page.getByRole('region', {
-    name: 'Workflow findings',
+    name: 'Recipe findings',
   });
   await expect(findings).toBeFocused();
   await expect(findings).toContainText('draft.missing');

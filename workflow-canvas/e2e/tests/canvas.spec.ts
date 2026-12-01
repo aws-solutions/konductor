@@ -403,7 +403,7 @@ test('reaches each node with the Tab key and names it', async ({ canvas }) => {
 
     await expect(node).toBeFocused();
     await expect(node).toHaveAccessibleName(name);
-    await expect(node).toHaveAccessibleDescription(/^Workflow graph node\./);
+    await expect(node).toHaveAccessibleDescription(/^Recipe graph node\./);
     await expect(node.locator('.wf-focus-ring')).toBeVisible();
   }
 });
@@ -442,7 +442,7 @@ test('shows an error when the launch code is wrong', async ({ page }) => {
 
   await canvas.open('not-the-launch-code');
 
-  await expect(page.getByText('The workflow did not load')).toBeVisible();
+  await expect(page.getByText('The recipe did not load')).toBeVisible();
   await expect(page.getByText('The launch code is not valid.')).toBeVisible();
   await expect(canvas.graph).toHaveCount(0);
   await expect(canvas.runLiveStatus).toHaveText('');
@@ -455,7 +455,7 @@ test('explains what to do when the address has no launch code', async ({
 
   await canvas.open();
 
-  await expect(page.getByText('The workflow did not load')).toBeVisible();
+  await expect(page.getByText('The recipe did not load')).toBeVisible();
   await expect(page.getByText(/no launch code in the address/)).toBeVisible();
   await expect(
     page.getByText(/Start flow view again and open the address it prints/),

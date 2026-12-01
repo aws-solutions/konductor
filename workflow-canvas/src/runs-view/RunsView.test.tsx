@@ -372,7 +372,7 @@ describe('RunsView, where the keyboard lands', () => {
     await settle();
 
     expect(document.activeElement).toBe(
-      screen.getByRole('region', { name: 'Past runs of this workflow' }),
+      screen.getByRole('region', { name: 'Past runs of this recipe' }),
     );
   });
 });
@@ -438,7 +438,7 @@ describe('RunsView, a run drawn against the file saved now', () => {
     });
 
     const note = screen.getByTestId('run-file-note').textContent ?? '';
-    expect(note).toContain('workflow as it is saved now');
+    expect(note).toContain('recipe as it is saved now');
     expect(note).toContain('The API does not keep the file a run used');
     expect(note).toContain(
       'This run also reported stages the file no longer has: draft.',

@@ -34,7 +34,7 @@ bare(
 
     await new WorkflowCanvasPage(page).open('any-launch-code');
 
-    await expect(page.getByText('The workflow did not load')).toBeVisible();
+    await expect(page.getByText('The recipe did not load')).toBeVisible();
     await expect(page.getByText('The server answered 502.')).toBeVisible();
     await expect(page.getByText(NEXT_AFTER_STOP)).toBeVisible();
   },
@@ -85,7 +85,7 @@ test('says what to do when the server is down as the changes are saved', async (
 
   await save.click();
 
-  const alert = page.getByText('The workflow was not saved').locator('..');
+  const alert = page.getByText('The recipe was not saved').locator('..');
   await expect(alert).toContainText('The server answered 502.');
   await expect(alert).toContainText(NEXT_AFTER_STOP);
   await expect(designer.name).toHaveValue('drafting');

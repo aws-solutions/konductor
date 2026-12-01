@@ -1413,7 +1413,7 @@ describe('DesignView, what went wrong with a save', () => {
     await changeThenSave();
 
     const alerts = screen.getByTestId('edit-alerts');
-    expect(alerts.textContent).toContain('The workflow was not saved');
+    expect(alerts.textContent).toContain('The recipe was not saved');
     expect(alerts.textContent).toContain('The server said no.');
   });
 
@@ -1491,7 +1491,7 @@ describe('DesignView, what went wrong with a save', () => {
         .find((one) => one.getElement() === save)
         ?.findDisabledReason()
         ?.getElement().textContent,
-    ).toContain('Fix the problems in the workflow first.');
+    ).toContain('Fix the problems in the recipe first.');
 
     await press('Redo');
     await settle();
@@ -1845,7 +1845,7 @@ describe('DesignView, many problems in the text', () => {
       fireEvent.click(action);
     });
     expect(document.activeElement).toBe(
-      screen.getByLabelText('Workflow findings'),
+      screen.getByLabelText('Recipe findings'),
     );
     expect(findingItems()).toHaveLength(FINDINGS_PER_PAGE);
   });

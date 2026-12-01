@@ -206,7 +206,7 @@ describe('LibraryView', () => {
     subject({ listLibrary: vi.fn(() => Promise.resolve([])) });
 
     expect(
-      await screen.findByText('No shipped workflows are available.'),
+      await screen.findByText('No shipped recipes are available.'),
     ).toBeTruthy();
   });
 
@@ -265,7 +265,7 @@ describe('LibraryView', () => {
       screen.getByRole('button', { name: `Start from ${READY.title}` }),
     );
     const dialog = screen.getByRole('dialog');
-    const input = within(dialog).getByLabelText('Workflow name');
+    const input = within(dialog).getByLabelText('Recipe name');
 
     fireEvent.change(input, { target: { value: 'Bad Name' } });
     expect(

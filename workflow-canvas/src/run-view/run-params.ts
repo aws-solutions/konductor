@@ -37,7 +37,7 @@ export function declaredParamsOf(
 const NO_DECLARED: readonly ParamDeclaration[] = [];
 
 const STILL_READING =
-  'The inputs this workflow takes are still being read from the server.';
+  'The inputs this recipe takes are still being read from the server.';
 
 /**
  * Why the params stop a run while the page has not been told what they are,

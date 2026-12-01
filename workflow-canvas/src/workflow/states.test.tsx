@@ -20,11 +20,11 @@ describe('workflow states', () => {
     );
 
     expect(
-      screen.getByText('The workflow file has errors, so it cannot be drawn.'),
+      screen.getByText('The recipe file has errors, so it cannot be drawn.'),
     ).toBeTruthy();
     expect(
       within(
-        screen.getByRole('list', { name: 'Problems in the workflow file' }),
+        screen.getByRole('list', { name: 'Problems in the recipe file' }),
       ).getByText('Line 2: Missing key: intent'),
     ).toBeTruthy();
   });
@@ -45,7 +45,7 @@ describe('workflow states', () => {
     );
 
     const list = screen.getByRole('list', {
-      name: 'Problems in the workflow file',
+      name: 'Problems in the recipe file',
     });
     expect(list.textContent).toBe('Line 2: The mapping needs the key intent.');
     expect(list.querySelector('code')?.textContent).toBe('intent');
@@ -75,7 +75,7 @@ describe('workflow states', () => {
     );
 
     const list = screen.getByRole('list', {
-      name: 'Problems in the workflow file',
+      name: 'Problems in the recipe file',
     });
     expect(within(list).getByText('The file is empty')).toBeTruthy();
     expect(list.textContent).not.toContain('Line');
@@ -93,7 +93,7 @@ describe('workflow states', () => {
     render(<EmptyState hasFile diagnostics={[repeated, repeated]} />);
 
     const list = screen.getByRole('list', {
-      name: 'Problems in the workflow file',
+      name: 'Problems in the recipe file',
     });
     expect(
       within(list).getAllByText('Line 3: Unknown key: owner'),

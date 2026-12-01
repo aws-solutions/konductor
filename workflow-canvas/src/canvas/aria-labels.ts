@@ -2,7 +2,7 @@
 import type { AriaLabelConfig } from '@xyflow/react';
 
 const READ_ONLY =
-  'Read-only workflow graph. Nodes cannot be moved, selected or edited. Use the zoom controls to change the view.';
+  'Read-only recipe graph. Nodes cannot be moved, selected or edited. Use the zoom controls to change the view.';
 
 /**
  * Replaces the instructions of React Flow, which describe an editable graph,
@@ -16,7 +16,7 @@ export const READ_ONLY_ARIA_LABELS: Partial<AriaLabelConfig> = {
 };
 
 const SELECTABLE =
-  'Workflow graph node. On a stage, press Enter or Space to edit it in Properties. The intent and the end cannot be edited.';
+  'Recipe graph node. On a stage, press Enter or Space to edit it in Properties. The intent and the end cannot be edited.';
 
 /**
  * Instructions for a canvas on which a stage can be selected. Nothing else
@@ -30,7 +30,7 @@ export const SELECTABLE_ARIA_LABELS: Partial<AriaLabelConfig> = {
 };
 
 const DETAIL =
-  'Workflow graph node. On a stage, press Enter or Space to show its details. Nothing in this graph can be edited.';
+  'Recipe graph node. On a stage, press Enter or Space to show its details. Nothing in this graph can be edited.';
 
 /**
  * Instructions for a canvas on which choosing a stage only shows what it is

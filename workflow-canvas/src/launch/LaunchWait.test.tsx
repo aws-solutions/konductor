@@ -100,7 +100,7 @@ describe('LaunchWait', () => {
     });
 
     expect(screen.queryByTestId('launch-wait')).toBeNull();
-    expect(screen.getByText('The workflow did not load')).toBeTruthy();
+    expect(screen.getByText('The recipe did not load')).toBeTruthy();
     expect(screen.getByText(/The trade was stopped/)).toBeTruthy();
   });
 
@@ -131,7 +131,7 @@ describe('LaunchWait', () => {
     await act(() => vi.advanceTimersByTimeAsync(120_000));
 
     expect(screen.queryByTestId('launch-wait')).toBeNull();
-    expect(screen.getByText('The workflow did not load')).toBeTruthy();
+    expect(screen.getByText('The recipe did not load')).toBeTruthy();
     expect(screen.getByText(/may have used it/)).toBeTruthy();
   });
 });

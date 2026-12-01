@@ -372,7 +372,7 @@ describe('App', () => {
     {
       when: 'the workflow file is missing',
       document: { ...HELLO_DOCUMENT, text: null, hash: null, view: null },
-      shown: 'The workflow has no file yet.',
+      shown: 'The recipe has no file yet.',
     },
     {
       when: 'the workflow file is not valid',
@@ -488,12 +488,12 @@ describe('App', () => {
       finish = resolve;
     });
     render(<App load={pending} nextPortsFor={ports} />);
-    expect(screen.getByText('Loading the workflow')).toBeTruthy();
+    expect(screen.getByText('Loading the recipe')).toBeTruthy();
 
     finish(loaded(HELLO_DOCUMENT));
 
     expect(await screen.findByTestId('node-stage-draft')).toBeTruthy();
-    expect(screen.queryByText('Loading the workflow')).toBeNull();
+    expect(screen.queryByText('Loading the recipe')).toBeNull();
   });
 
   it('draws the workflow on the Design view', async () => {
@@ -742,7 +742,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Design' }));
 
     expect(screen.getByTestId('node-stage-draft')).toBeTruthy();
-    expect(screen.queryByText('Loading the workflow')).toBeNull();
+    expect(screen.queryByText('Loading the recipe')).toBeNull();
   });
 
   it('shows the product, places and theme control in the top bar', () => {
@@ -772,7 +772,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Runs' }));
 
     expect(
-      screen.getByRole('region', { name: 'Past runs of this workflow' }),
+      screen.getByRole('region', { name: 'Past runs of this recipe' }),
     ).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Runs');
     expect(screen.queryByRole('tab', { name: 'Design' })).toBeNull();

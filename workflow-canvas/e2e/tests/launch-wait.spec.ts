@@ -15,7 +15,7 @@ test('says it is still waiting, and stopping ends in an error that names the nex
   page,
 }) => {
   await openAgainstSilentServer(page);
-  await expect(page.getByText('Loading the workflow')).toBeVisible();
+  await expect(page.getByText('Loading the recipe')).toBeVisible();
   await expect(page.getByTestId('launch-wait')).toHaveCount(0);
 
   await page.clock.fastForward(5_000);
@@ -24,7 +24,7 @@ test('says it is still waiting, and stopping ends in an error that names the nex
   );
   await page.getByRole('button', { name: 'Stop waiting' }).click();
 
-  await expect(page.getByText('The workflow did not load')).toBeVisible();
+  await expect(page.getByText('The recipe did not load')).toBeVisible();
   await expect(page.getByText(/may have used the launch code/)).toBeVisible();
   await expect(page.getByTestId('launch-wait')).toHaveCount(0);
 });
@@ -34,7 +34,7 @@ test('ends in the same error at the hard limit', async ({ page }) => {
 
   await page.clock.fastForward(121_000);
 
-  await expect(page.getByText('The workflow did not load')).toBeVisible();
+  await expect(page.getByText('The recipe did not load')).toBeVisible();
   await expect(page.getByText(/may have used it/)).toBeVisible();
 });
 

@@ -210,7 +210,7 @@ export function LibraryView({
           setRead({
             ports,
             phase: 'failed',
-            message: messageOf(error, 'The workflow library did not load.'),
+            message: messageOf(error, 'The recipe library did not load.'),
           });
         }
       });
@@ -234,7 +234,7 @@ export function LibraryView({
           if (controller.signal.aborted) return;
           setOpened({
             entry,
-            failure: messageOf(error, 'The library workflow did not load.'),
+            failure: messageOf(error, 'The library recipe did not load.'),
           });
         })
         .finally(() => {
@@ -254,7 +254,7 @@ export function LibraryView({
     },
     [activeRunReason],
   );
-  const nameError = nameErrorOf(copyName, 'Enter a workflow name.');
+  const nameError = nameErrorOf(copyName, 'Enter a recipe name.');
   function createCopy() {
     if (
       !copying ||
@@ -278,7 +278,7 @@ export function LibraryView({
         if (error instanceof ApiError && error.code === ROOT_UNCERTAIN_CODE) {
           onRootUncertain(error.message);
         } else {
-          setCopyFailure(messageOf(error, 'The workflow was not copied.'));
+          setCopyFailure(messageOf(error, 'The recipe was not copied.'));
         }
       })
       .finally(() => {
@@ -359,7 +359,7 @@ export function LibraryView({
             </Header>
             {opened.failure && <Alert type="error">{opened.failure}</Alert>}
             {!opened.document && !opened.failure && (
-              <StatusIndicator type="loading">Opening workflow</StatusIndicator>
+              <StatusIndicator type="loading">Opening recipe</StatusIndicator>
             )}
             {opened.document && (
               <LibraryPreview
@@ -390,7 +390,7 @@ export function LibraryView({
                 </Button>
               }
             >
-              Workflow Library
+              Recipe Library
             </Header>
             {list.phase === 'failed' && (
               <Alert type="error">{list.message}</Alert>
@@ -400,7 +400,7 @@ export function LibraryView({
             )}
             {list.phase === 'loaded' && list.entries.length === 0 && (
               <Box color="text-status-inactive">
-                No shipped workflows are available.
+                No shipped recipes are available.
               </Box>
             )}
             {list.phase === 'loaded' &&
@@ -433,7 +433,7 @@ export function LibraryView({
           visible={copying !== undefined}
           onDismiss={() => !saving && setCopying(undefined)}
           closeAriaLabel="Close the dialog"
-          header="Start from this workflow"
+          header="Start from this recipe"
           footer={
             <Box float="right">
               <SpaceBetween direction="horizontal" size="xs">
@@ -457,7 +457,7 @@ export function LibraryView({
         >
           <SpaceBetween size="m">
             {copyFailure && <Alert type="error">{copyFailure}</Alert>}
-            <FormField label="Workflow name" errorText={nameError}>
+            <FormField label="Recipe name" errorText={nameError}>
               <Input
                 value={copyName}
                 disabled={saving}

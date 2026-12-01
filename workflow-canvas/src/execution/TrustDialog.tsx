@@ -26,7 +26,7 @@ function TrustModal({
       visible={trust.closed !== true}
       onDismiss={close}
       closeAriaLabel="Close the dialog"
-      header="Trust the workflow to run it"
+      header="Trust the recipe to run it"
       data-testid="trust-dialog"
       footer={
         <Box float="right">
@@ -44,8 +44,8 @@ function TrustModal({
       <SpaceBetween size="m">
         <Box data-testid="trust-intro">
           {command !== undefined
-            ? 'The workflow is not trusted, so it did not run. Run the command in a terminal and answer its question, then press Run again. This page cannot trust a workflow.'
-            : 'The workflow is not trusted, so it did not run. Trust it as the message below says, then press Run again. This page cannot trust a workflow.'}
+            ? 'The recipe is not trusted, so it did not run. Run the command in a terminal and answer its question, then press Run again. This page cannot trust a recipe.'
+            : 'The recipe is not trusted, so it did not run. Trust it as the message below says, then press Run again. This page cannot trust a recipe.'}
         </Box>
         {/* A fix with no command to offer shows as plain text, so nothing in
             it looks like a command that is ready to paste. */}

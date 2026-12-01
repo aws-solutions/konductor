@@ -218,15 +218,15 @@ same reason as **Start from**.
 
 ## The Library
 
-The **Library** view lists workflows shipped by the server. Ready entries open
-read-only with the same Design drawing and YAML pane as a workflow file, and
+The **Library** view lists recipes shipped by the server. Ready entries open
+read-only with the same Design drawing and YAML pane as a recipe file, and
 with the components tray greyed, saying to start from the recipe to edit it. **Start
-from** asks for a workflow name, copies the entry into the workflow folder, and
+from** asks for a recipe name, copies the entry into the recipe folder, and
 opens the copy in Design so it can be edited, saved and run. Planned entries
 show what they are waiting for and cannot be opened or copied. A ready shipped
 source omits the top-level `name` key. The lookup id supplies its name, and the
 copy gets the name entered in **Start from** without rewriting the YAML. A valid
-empty response says that no shipped workflows are available. The contract
+empty response says that no shipped recipes are available. The contract
 allows at most 100 entries, 120 characters per title, and 240 characters per
 summary or planned reason.
 
@@ -255,8 +255,8 @@ the same change.
 The page calls `GET /api/library`, `GET /api/library/{name}` and
 `POST /api/library/{name}/copy`. The local stub serves the first ready entry,
 `library/k-adversarial-pull-request-review`, plus planned examples. A successful
-copy moves the session root to the new project workflow, which starts untrusted.
-Save, check, and run requests name the workflow the page shows; a stale page
+copy moves the session root to the new project recipe, which starts untrusted.
+Save, check, and run requests name the recipe the page shows; a stale page
 gets 403 `read_only_workflow`, changes nothing, and must reload. The Library
 runs against the stub until the workflow server implements those routes.
 
@@ -409,7 +409,7 @@ does not start it, and the same tests call that server instead.
 ## The canvas
 
 `src/graph/` is the core of the canvas. `buildGraph(workflow, harness)` turns
-the workflow view into nodes (the intent and one per stage) and edges
+the recipe view into nodes (the intent and one per stage) and edges
 (one from each node to the next, from the bottom edge of a node to the top
 edge of the next), placed in one column, and marks each stage that no other
 stage follows with the mark that says the run ends there (`withStopMarks`). It imports
@@ -446,21 +446,21 @@ The rest wraps the core, so the rules can be tested without a browser:
   instruction. With the stub, which stands in for `flow view`, start the stub
   again.
 - `launch/launch-code.ts` and `workflow/` take the launch code from the
-  address and load the workflow. `loadWorkflow` never rejects: it returns
+  address and load the recipe. `loadWorkflow` never rejects: it returns
   `{ ok: true, workflow }` or `{ ok: false, message }`. `createWorkflowSource`
   starts the first load once, before React renders, because a launch code
   works once and strict mode runs effects twice. Pasting a launch address into
   the open tab does not reload the page: when the fragment is shaped like a
   launch code (16 to 256 characters, no whitespace; the API sets no alphabet)
-  the page opens a session with it and changes to the new workflow only if
-  that works, and fits the graph to it. A refused code leaves the workflow on
+  the page opens a session with it and changes to the new recipe only if
+  that works, and fits the graph to it. A refused code leaves the recipe on
   the page. A short anchor such as `#top` changes nothing; a longer one is
   offered as a code and refused. When several codes are in flight, the latest
   one that works wins.
 - `launch/session-memory.ts` is the port through which the page keeps its
   session (the token and the harness, never the launch code) in the session
   storage of its tab. A load with no code in the address uses it, so a reload
-  resumes the open workflow although the code is spent. A code in the address
+  resumes the open recipe although the code is spent. A code in the address
   that fails (a spent one) falls back to the kept session with a notice that
   says why, and its error is shown as the page's only if that fails too. The
   session of a code in the address is kept as soon as the code opens it, in
@@ -468,12 +468,12 @@ The rest wraps the core, so the rules can be tested without a browser:
   that fails can be retried by a reload. A 401 on the kept token, on any call
   (the server was started again), clears it and tells the user to start
   `flow view` again (an address works once). A pasted code replaces the kept session only once
-  the workflow of that code is on the page. Until then its session waits under
+  the recipe of that code is on the page. Until then its session waits under
   a second key as the pending one, and a reload tries it before the kept
   session, so a pasted address whose first load failed is not lost. A session
   that answers after a newer one was kept is neither kept nor held. A pending
   session that fails to load stays until the server refuses it (a 401) or a
-  newer session replaces it. Showing a workflow keeps its session and clears
+  newer session replaces it. Showing a recipe keeps its session and clears
   the pending one.
   The token lasts for the life of the tab, including copies made by Duplicate
   tab or `window.open`, and a browser may restore it with the tab. Script on the
@@ -495,10 +495,10 @@ The rest wraps the core, so the rules can be tested without a browser:
   have used the code and to get a new launch code from the terminal that
   printed the launch address. A reload does not retry the trade, since the
   code is removed from the address. A late answer after the
-  notice appeared still opens the workflow. A pasted code is not cancellable:
-  the workflow or error already on the page stays, and the 120 seconds end the
+  notice appeared still opens the recipe. A pasted code is not cancellable:
+  the recipe or error already on the page stays, and the 120 seconds end the
   trade.
-- `workflow/WorkflowGate.tsx` shows the result before there is a workflow to
+- `workflow/WorkflowGate.tsx` shows the result before there is a recipe to
   draw: loading, error, or empty (no file yet, or a file with errors, with
   their messages). Once there is one, the Design and Run views draw it (next section).
 - `canvas/` draws the graph with [React Flow](https://reactflow.dev)
@@ -520,7 +520,7 @@ The rest wraps the core, so the rules can be tested without a browser:
   view fits the graph again when a stage is added or deleted. Its zoom floor
   is derived from the tallest graph the API allows, the intent and 40 stage
   cards with a run drawn on them (`tallestGraphHeight`), so the view always
-  starts zoomed out far enough to show a whole workflow, where the text is
+  starts zoomed out far enough to show a whole recipe, where the text is
   small; use the zoom controls to read it. Every node states the size it draws
   at, because a canvas that is not told a node's size throws away the bounds
   of that node's ports and draws no edge from them until it has measured the
@@ -555,7 +555,7 @@ middle shows the intent and each stage. The intent's `params` chip opens the
 parameter declarations in the side panel, where you can edit their names,
 descriptions, defaults and required state. The `goal` parameter stays present.
 The side column has two panes: **YAML**, the text of
-the workflow to type over, and **Properties**. The page header holds Save and
+the recipe to type over, and **Properties**. The page header holds Save and
 the saved or unsaved state; the flow check is on the floor bar. Properties groups the
 editable stage fields (`name`, `agent` and `prompt`) above the other
 server-listed fields, which stay read-only. `outcome` is included there when
@@ -608,7 +608,7 @@ including when the editor already holds a different raw text.
   cannot move the items of the file in place, in which case its own reason is
   given. Undo takes a move back like any other edit.
 - **Delete stage** removes the stage, selects the one before it (or the next,
-  for the first) and moves focus to its name. A workflow keeps at least one
+  for the first) and moves focus to its name. A recipe keeps at least one
   stage, so it is off for the last.
 - Choosing a stage by its node (click, or Enter or Space) selects it and moves
   focus to its name. Enter or Space on the stage that is already selected also
@@ -724,7 +724,7 @@ breaks.
   text to copy: the alert offers no **Copy my version** for it, and the load
   replaces it with nothing kept. Note such a change down before loading the
   file again.
-- **A read-only workflow** (the server says `read_only`) can be looked at, and
+- **A read-only recipe** (the server says `read_only`) can be looked at, and
   a stage can be selected. Its name and agent cannot be changed. Prompt fields
   and YAML stay readable and copyable but cannot be changed. **Add stage**,
   **Delete stage**, **Save**, **Undo**, **Redo**, and their shortcuts are off.
@@ -780,11 +780,11 @@ The code follows the split of the Run view:
 
 ## The Run view
 
-The view has a **Goal** box, one box for every other param the workflow
+The view has a **Goal** box, one box for every other param the recipe
 declares, and a **Run** button. It then shows the declared checks and the run as
-it is followed: how far it has got, the drawing of the saved workflow with the
+it is followed: how far it has got, the drawing of the saved recipe with the
 state of each stage on its card, the panel of the stage picked in it, and the
-past runs of the workflow. The goal and other inputs start with their declared
+past runs of the recipe. The goal and other inputs start with their declared
 defaults. Run stays off until the goal and every required input have
 values that fit the contract.
 
@@ -798,7 +798,7 @@ values that fit the contract.
   replayed in is that file's stage order, so renaming a stage and saving
   leaves the run's own stages and the counts above them alone. A run this page did not start,
   one it joined or took up again after a reload, has no such copy: this
-  version of the API does not give a run its own workflow, so the view shows
+  version of the API does not give a run its own recipe, so the view shows
   the file as it is now, says so above the drawing, and marks a stage that
   run's events never named as one it reported nothing of: `Not reported`, with
   an empty bar and no line of output, which is not the `No run yet` of a card
@@ -827,7 +827,7 @@ values that fit the contract.
   one. It keeps the sentence and the elapsed time it already had. A run drawn
   against the file as it is saved now has no count and no bar at all: the
   stages of a file that is not the run's own are nothing to count it against,
-  and a share of that total would be a claim about a run whose workflow the
+  and a share of that total would be a claim about a run whose recipe the
   API does not keep. Its outcome, its elapsed time and the stage it has at
   work or stopped at are its own, so those stay, and the sentence the page
   announces drops the count with them.
@@ -887,7 +887,7 @@ values that fit the contract.
   new run.
 - Pasting another launch address into the open tab lets go of the run: the
   page stops following it, shows no run and forgets its id. The run goes on at
-  its server. The Goal box and Run belong to the workflow that is open.
+  its server. The Goal box and Run belong to the recipe that is open.
 - A failed call is tried again after `RETRY_FIRST_MS`, doubling to
   `RETRY_MAX_MS`, until `MAX_FAILURES_IN_A_ROW` have failed in a row; then the
   follower gives up and the alert offers **Follow again**, which reads on from
@@ -908,7 +908,7 @@ values that fit the contract.
   `done_when`. A failed check-state read leaves the declarations visible and
   shows a warning; it does not poll the whole run.
 - While Design has changes that are not saved, a note at the top of the Run
-  view says that a run uses the saved workflow, so the draft is not what runs.
+  view says that a run uses the saved recipe, so the draft is not what runs.
 - Each stage of the run is a button in the Tab order. Picking one shows its
   detail next in the Tab order: where it is, why it stopped the run when it is
   blocked, and its console lines. The lines are live only, as the server drops
@@ -929,7 +929,7 @@ values that fit the contract.
   `konductor flow trust hello`, with **Copy**, which copies the command, and
   **Run again**, which asks for the same run with the goal and other inputs of
   the refused start. The command and **Copy** show only when the command is
-  `konductor flow trust` and the name of the workflow on the page, since the
+  `konductor flow trust` and the name of the recipe on the page, since the
   text comes from the server and is meant for a terminal; for any other `fix`
   the dialog shows the sentence alone, as plain text. The page never grants
   trust: the person runs the command in a terminal. A save that changes the
@@ -944,10 +944,10 @@ values that fit the contract.
   open. A failed stage is a result, not an error, so it has no alert. A start
   that gets no answer, or is accepted in a reply the page cannot read, says
   that it is not known whether the run started and asks for a reload, since a
-  second start could run the workflow twice. The goal is one line: line breaks
+  second start could run the recipe twice. The goal is one line: line breaks
   in the default become spaces, and Enter that ends an input method
   composition starts no run.
-- A workflow can be saved while a run goes on. The run works from the file as
+- A recipe can be saved while a run goes on. The run works from the file as
   it was saved when it started, so its stages can differ from the ones the
   Design view now draws; the stages of the run are the ones listed here.
 - A run goes on while the Design view is open, because the page follows it,
@@ -980,7 +980,7 @@ The code follows the ports-and-adapters split of the graph:
 ## The Runs place
 
 **Runs** in the top bar is a place of its own, beside Library and Canvas. It
-lists the past runs of the open workflow, newest first, with the state, the id
+lists the past runs of the open recipe, newest first, with the state, the id
 and the start time of each, and an **Open** control per row. Opening one shows
 its floor: the same drawing, stage panel and console dock as the Run view, for
 that run. **All runs** goes back to the list. Leaving the place and coming back
