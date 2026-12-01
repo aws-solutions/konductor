@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { useMemo } from 'react';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { StageView, WorkflowDocument } from '../api/types';
+import { CHECK_REFERENCE_ERROR } from '../designer/core/done-when-text';
 import { OUTPUT_NAME_ERROR } from '../designer/core/outputs-text';
 import { PARAM_NAME_ERROR } from '../designer/core/param-text';
 import type { StageFieldRule } from '../designer-view/field-rules';
@@ -289,6 +290,32 @@ const badAnswer: CheckAnswer = {
     },
   ],
 };
+
+// A loaded file whose `done_when` names a check that is not declared. The
+// reference cannot be resolved, so the panel holds an error from the moment
+// the file opens, without anyone having typed anything.
+const STALE_DONE_WHEN: WorkflowDocument = {
+  ...HELLO_DOCUMENT,
+  text: HELLO_TEXT.replace(
+    '    agent: k-developer\n',
+    '    agent: k-developer\n    done_when:\n      - gone-check\n',
+  ),
+  view: {
+    ...HELLO_DOCUMENT.view!,
+    stages: [
+      { ...HELLO_DOCUMENT.view!.stages[0]!, done_when: ['gone-check'] },
+      HELLO_DOCUMENT.view!.stages[1]!,
+    ],
+  },
+};
+
+// A check that refuses any text holding a data reference, so a drawn link is
+// a link that breaks the flow and a stage renamed to this is a rename that
+// breaks it. Anything else comes back valid.
+const breaksTheFlow = async (request: ValidateRequest) =>
+  request.text.includes('{draft.') || request.text.includes('Not A Name')
+    ? badAnswer
+    : goodAnswer(request.text);
 
 function Harness({
   document: workflow = HELLO_DOCUMENT,
@@ -743,6 +770,65 @@ describe('DesignView, the YAML tab', () => {
 
     // Once the field is right again, the check that was held back is said.
     await typeInto(outputField('Output name 1'), 'notes');
+    await checkNow(scheduler);
+
+    expect(live()).toBe('Flow valid');
+  });
+
+  // The hold is on the check that answers the same edit, not on the error
+  // standing. A wrong value left in a field used to silence every check after
+  // it, so an edit elsewhere got no answer at all.
+  // The reviewer's case: a field error nobody has touched since must not take
+  // the answer away from the edit that comes after it. The hold used to be on
+  // the error standing, so one wrong value silenced every later check.
+  it('answers a later edit while an untouched field error stands', async () => {
+    const scheduler = new FakeScheduler();
+    render(
+      <Harness
+        document={STALE_DONE_WHEN}
+        edits={acceptingEdits()}
+        scheduler={scheduler}
+        validate={vi.fn(breaksTheFlow)}
+      />,
+    );
+    const live = () => screen.getByTestId('designer-live').textContent ?? '';
+    await settle();
+
+    // The file opens with the error, which is the answer to opening it.
+    expect(live()).toBe(CHECK_REFERENCE_ERROR);
+
+    await openProperties();
+    await typeInto(nameInput(), 'Not A Name');
+    await checkNow(scheduler);
+
+    // The reference is still unresolved and the panel still shows its error.
+    // The check answers the rename, so the rename is what gets answered.
+    expect(live()).toBe('Flow needs fixes');
+    expect(panelOf('Properties').textContent).toContain(CHECK_REFERENCE_ERROR);
+  });
+
+  // Not one check let through and then silence again: the error holds nothing
+  // after its own edit, so every later check is spoken while it stands.
+  it('goes on answering edits while a done_when names a check that is gone', async () => {
+    const scheduler = new FakeScheduler();
+    render(
+      <Harness
+        document={STALE_DONE_WHEN}
+        edits={acceptingEdits()}
+        scheduler={scheduler}
+        validate={vi.fn(breaksTheFlow)}
+      />,
+    );
+    const live = () => screen.getByTestId('designer-live').textContent ?? '';
+    await settle();
+    await openProperties();
+
+    await typeInto(nameInput(), 'Not A Name');
+    await checkNow(scheduler);
+
+    expect(live()).toBe('Flow needs fixes');
+
+    await typeInto(nameInput(), 'drafting');
     await checkNow(scheduler);
 
     expect(live()).toBe('Flow valid');
