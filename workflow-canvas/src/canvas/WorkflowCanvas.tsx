@@ -503,7 +503,11 @@ export function WorkflowCanvas({
                 variant={BackgroundVariant.Dots}
                 color="var(--wf-canvas-dots)"
               />
-              <Controls showInteractive={false} />
+              {/* No fit button here: the floor bar's Fit is the one fit
+                  control. React Flow's own button takes this component's
+                  `fitViewOptions`, which would leave out the map's gutter
+                  and put the last card's right port back under the map. */}
+              <Controls showInteractive={false} showFitView={false} />
               {/* The map shows where the view sits and is not operated: React
                   Flow draws it as an image no key can reach, so panning and
                   zooming it would be for pointers only. The zoom controls and

@@ -189,3 +189,20 @@ describe('WorkflowCanvas stage diagnostics', () => {
     expect(onProblems).toHaveBeenLastCalledWith('stage-plan');
   });
 });
+
+describe('WorkflowCanvas corner controls', () => {
+  // Two fit controls would behave differently: React Flow's own button takes
+  // this component's `fitViewOptions`, so it fits without the map's gutter and
+  // can put the last card's right port back under the map.
+  it('leaves Fit to the floor bar and keeps only the zoom buttons', () => {
+    const { container } = render(<WorkflowCanvas graph={GRAPH} />);
+    const controls = container.querySelector('.react-flow__controls')!;
+
+    expect(controls.querySelector('.react-flow__controls-fitview')).toBeNull();
+    expect(
+      [...controls.querySelectorAll('button')].map((button) =>
+        button.getAttribute('aria-label'),
+      ),
+    ).toEqual(['Zoom In', 'Zoom Out']);
+  });
+});
