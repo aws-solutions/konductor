@@ -98,7 +98,9 @@ const LEFT_OUT: &[(&str, &str)] = &[(
 )];
 
 fn repo_file(relative: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(relative)
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join(relative)
 }
 
 fn port_text() -> String {
@@ -112,7 +114,9 @@ fn sop_text() -> String {
 }
 
 fn golden(name: &str) -> String {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden").join(name);
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/golden")
+        .join(name);
     fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()))
 }
 
@@ -132,16 +136,24 @@ fn text_of(node: &Node, key: &str) -> Option<String> {
 fn stages_of(text: &str) -> Vec<Stage> {
     let map = SourceMap::new(text);
     let loaded = load(text, &map);
-    assert!(!loaded.is_unreadable(), "the port is not readable YAML: {:#?}", loaded.problems);
+    assert!(
+        !loaded.is_unreadable(),
+        "the port is not readable YAML: {:#?}",
+        loaded.problems
+    );
     let root = loaded.root.expect("the port has a root node");
-    let Node::Map(root) = &root else { panic!("the root of the port is a mapping") };
+    let Node::Map(root) = &root else {
+        panic!("the root of the port is a mapping")
+    };
     let stages = root
         .entries
         .iter()
         .find(|entry| entry.key.text == "stages")
         .map(|entry| &entry.value)
         .expect("the port declares stages");
-    let Node::Seq(stages) = stages else { panic!("`stages` is a list") };
+    let Node::Seq(stages) = stages else {
+        panic!("`stages` is a list")
+    };
     stages
         .items
         .iter()
@@ -159,14 +171,18 @@ fn outputs_of(text: &str, stage: &str) -> Vec<(String, String)> {
     let map = SourceMap::new(text);
     let loaded = load(text, &map);
     let root = loaded.root.expect("the port has a root node");
-    let Node::Map(root) = &root else { panic!("the root of the port is a mapping") };
+    let Node::Map(root) = &root else {
+        panic!("the root of the port is a mapping")
+    };
     let stages = root
         .entries
         .iter()
         .find(|entry| entry.key.text == "stages")
         .map(|entry| &entry.value)
         .expect("the port declares stages");
-    let Node::Seq(stages) = stages else { panic!("`stages` is a list") };
+    let Node::Seq(stages) = stages else {
+        panic!("`stages` is a list")
+    };
     for item in &stages.items {
         if text_of(item, "name").as_deref() != Some(stage) {
             continue;
@@ -177,7 +193,9 @@ fn outputs_of(text: &str, stage: &str) -> Vec<(String, String)> {
             .iter()
             .find(|entry| entry.key.text == "outputs")
             .map(|entry| &entry.value);
-        let Some(Node::Map(outputs)) = outputs else { return Vec::new() };
+        let Some(Node::Map(outputs)) = outputs else {
+            return Vec::new();
+        };
         return outputs
             .entries
             .iter()
@@ -209,7 +227,10 @@ fn sop_steps(markdown: &str) -> Vec<String> {
     markdown
         .lines()
         .filter_map(|line| line.strip_prefix("### "))
-        .filter_map(|head| head.split_once(". ").map(|(number, _)| number.trim().to_string()))
+        .filter_map(|head| {
+            head.split_once(". ")
+                .map(|(number, _)| number.trim().to_string())
+        })
         .filter(|number| number.chars().all(|c| c.is_ascii_digit() || c == '.'))
         .collect()
 }
@@ -227,19 +248,29 @@ fn every_step_of_the_sop_reaches_a_stage_or_is_left_out_with_a_reason() {
             .collect();
         let left_out = LEFT_OUT.iter().find(|(number, _)| number == step);
         match (mapped.is_empty(), left_out) {
-            (true, None) => panic!("step {step} of the SOP is in no stage and is not listed as left out"),
-            (false, Some(_)) => panic!("step {step} is both mapped to {mapped:?} and listed as left out"),
+            (true, None) => {
+                panic!("step {step} of the SOP is in no stage and is not listed as left out")
+            }
+            (false, Some(_)) => {
+                panic!("step {step} is both mapped to {mapped:?} and listed as left out")
+            }
             _ => {}
         }
         if let Some((_, reason)) = left_out {
-            assert!(reason.len() > 40, "step {step} needs a reason worth reading");
+            assert!(
+                reason.len() > 40,
+                "step {step} needs a reason worth reading"
+            );
         }
     }
 }
 
 #[test]
 fn every_stage_of_the_port_does_a_step_of_the_sop() {
-    let names: Vec<String> = stages_of(&port_text()).into_iter().map(|stage| stage.name).collect();
+    let names: Vec<String> = stages_of(&port_text())
+        .into_iter()
+        .map(|stage| stage.name)
+        .collect();
     for name in &names {
         assert!(
             STAGE_OF_STEP.iter().any(|(_, stage)| stage == name),
@@ -247,7 +278,10 @@ fn every_stage_of_the_port_does_a_step_of_the_sop() {
         );
     }
     for (step, stage) in STAGE_OF_STEP {
-        assert!(names.iter().any(|name| name == stage), "step {step} names the missing stage {stage}");
+        assert!(
+            names.iter().any(|name| name == stage),
+            "step {step} names the missing stage {stage}"
+        );
     }
 }
 
@@ -255,10 +289,16 @@ fn every_stage_of_the_port_does_a_step_of_the_sop() {
 fn the_steps_the_port_maps_are_the_steps_the_sop_has() {
     let steps = sop_steps(&sop_text());
     for (step, stage) in STAGE_OF_STEP {
-        assert!(steps.iter().any(|have| have == step), "{stage} maps step {step}, which the SOP does not have");
+        assert!(
+            steps.iter().any(|have| have == step),
+            "{stage} maps step {step}, which the SOP does not have"
+        );
     }
     for (step, _) in LEFT_OUT {
-        assert!(steps.iter().any(|have| have == step), "step {step} is left out but the SOP does not have it");
+        assert!(
+            steps.iter().any(|have| have == step),
+            "step {step} is left out but the SOP does not have it"
+        );
     }
 }
 
@@ -269,11 +309,24 @@ fn the_generators_and_the_checker_are_different_agents() {
         .map(|stage| (stage.name, stage.agent))
         .collect();
 
-    for pass in ["review-security", "review-integrity", "review-schema", "review-reuse"] {
-        assert_eq!(agents.get(pass).map(String::as_str), Some("k-developer"), "{pass} is a generator pass");
+    for pass in [
+        "review-security",
+        "review-integrity",
+        "review-schema",
+        "review-reuse",
+    ] {
+        assert_eq!(
+            agents.get(pass).map(String::as_str),
+            Some("k-developer"),
+            "{pass} is a generator pass"
+        );
     }
     for judge in ["validate", "filter", "verdict"] {
-        assert_eq!(agents.get(judge).map(String::as_str), Some("k-architect"), "{judge} judges findings");
+        assert_eq!(
+            agents.get(judge).map(String::as_str),
+            Some("k-architect"),
+            "{judge} judges findings"
+        );
     }
 }
 
@@ -282,7 +335,11 @@ fn no_stage_goes_to_an_agent_that_cannot_write_its_findings() {
     // `k-researcher` is the one shipped agent with no shell or file-write tool on either harness, so a review stage
     // cannot use it: the stage has to leave its findings in a file.
     for stage in stages_of(&port_text()) {
-        assert_ne!(stage.agent, "k-researcher", "the stage {} must write a file", stage.name);
+        assert_ne!(
+            stage.agent, "k-researcher",
+            "the stage {} must write a file",
+            stage.name
+        );
     }
 }
 
@@ -399,11 +456,21 @@ fn ingest_hands_the_change_itself_to_the_stages_that_judge_it() {
         ingest.contains("Write the change itself to {ingest.diff}"),
         "ingest must write the change itself, not only its shape",
     );
-    for form in ["as they are, every changed line kept", "the diff of that range", "the diff of those paths"] {
-        assert!(ingest.contains(form), "ingest must say what it writes for the input form: {form}");
+    for form in [
+        "as they are, every changed line kept",
+        "the diff of that range",
+        "the diff of those paths",
+    ] {
+        assert!(
+            ingest.contains(form),
+            "ingest must say what it writes for the input form: {form}"
+        );
     }
     assert!(
-        outputs_of(&text, "ingest").contains(&("diff".to_string(), "adversarial-review/change.diff".to_string())),
+        outputs_of(&text, "ingest").contains(&(
+            "diff".to_string(),
+            "adversarial-review/change.diff".to_string()
+        )),
         "ingest must declare the output that carries the change",
     );
 
@@ -418,7 +485,11 @@ fn ingest_hands_the_change_itself_to_the_stages_that_judge_it() {
     // the run does not give it.
     for stage in stages.iter().filter(|stage| stage.name != "ingest") {
         assert!(
-            !stage.prompt.clone().unwrap_or_default().contains("{run.diff_input}"),
+            !stage
+                .prompt
+                .clone()
+                .unwrap_or_default()
+                .contains("{run.diff_input}"),
             "the stage {} cannot read the run's input; it reads {DIFF_REFERENCE}",
             stage.name,
         );
@@ -471,7 +542,8 @@ fn the_status_of_every_lens_reaches_the_verdict() {
         "the checker must not turn a fully rejected pass into a missing one",
     );
     assert!(
-        prompt_of("filter").contains("dropping a pass's findings here is not the same as that pass not running"),
+        prompt_of("filter")
+            .contains("dropping a pass's findings here is not the same as that pass not running"),
         "the filter must not turn a dropped pass into a missing one",
     );
 
@@ -510,19 +582,30 @@ fn every_pass_writes_its_findings_file_whatever_happens() {
     for (stage, lens) in PASS_STATUS_OF {
         let prompt = prompt_of(stage);
         let output = outputs_of(&text, stage);
-        assert_eq!(output.len(), 1, "the pass {stage} declares one findings file");
+        assert_eq!(
+            output.len(),
+            1,
+            "the pass {stage} declares one findings file"
+        );
         assert!(
-            prompt.contains(&format!("Write {{{stage}.findings}} before you finish, whatever happens")),
+            prompt.contains(&format!(
+                "Write {{{stage}.findings}} before you finish, whatever happens"
+            )),
             "the pass {stage} must leave its declared output even when it cannot complete",
         );
         for line in [
             format!("`Pass status: {lens} ran`"),
             format!("`Pass status: {lens} could not complete (<reason>)`"),
         ] {
-            assert!(prompt.contains(&line), "the pass {stage} must be able to write {line}");
+            assert!(
+                prompt.contains(&line),
+                "the pass {stage} must be able to write {line}"
+            );
         }
         assert!(
-            prompt.contains("A pass that ran and found nothing writes `ran` with no finding under it"),
+            prompt.contains(
+                "A pass that ran and found nothing writes `ran` with no finding under it"
+            ),
             "the pass {stage} must not report finding nothing as not running",
         );
     }
@@ -530,7 +613,9 @@ fn every_pass_writes_its_findings_file_whatever_happens() {
     // The checker falls back to the same status lines, so a reuse pass that could not write the carried line does
     // not cost the review the statuses of the lenses before it.
     assert!(
-        prompt_of("validate").contains("reading each lens's status from the `Pass status:` line of its findings file"),
+        prompt_of("validate").contains(
+            "reading each lens's status from the `Pass status:` line of its findings file"
+        ),
         "the checker must rebuild the line from the passes' own status lines",
     );
 
@@ -560,12 +645,17 @@ fn the_report_check_holds_whatever_output_file_says() {
         "the verdict must always write the file the check names",
     );
     assert!(
-        verdict.contains("When {run.output_file} names another path, write the same report there as well"),
+        verdict.contains(
+            "When {run.output_file} names another path, write the same report there as well"
+        ),
         "the verdict must also write where the run asked",
     );
     assert_eq!(
         outputs_of(&text, "verdict"),
-        vec![("report".to_string(), "adversarial-review-report.md".to_string())],
+        vec![(
+            "report".to_string(),
+            "adversarial-review-report.md".to_string()
+        )],
         "the declared output is the fixed path the check names",
     );
 }
@@ -574,8 +664,16 @@ fn the_report_check_holds_whatever_output_file_says() {
 fn every_stage_authors_its_own_prompt() {
     for stage in stages_of(&port_text()) {
         let prompt = stage.prompt.unwrap_or_default();
-        assert!(prompt.len() > 80, "the stage {} needs a prompt of its own", stage.name);
-        assert!(stage.prompt_file.is_none(), "the stage {} embeds its prompt", stage.name);
+        assert!(
+            prompt.len() > 80,
+            "the stage {} needs a prompt of its own",
+            stage.name
+        );
+        assert!(
+            stage.prompt_file.is_none(),
+            "the stage {} embeds its prompt",
+            stage.name
+        );
     }
 }
 
@@ -588,7 +686,11 @@ fn the_stage_prompts_match_their_golden_files() {
 
     for (index, stage) in stages.iter().enumerate() {
         let name = format!("library-review-{}-{}.txt", index + 1, stage.name);
-        assert_eq!(stage_prompt(&goal, &outcome, &stages, index), golden(&name), "{name}");
+        assert_eq!(
+            stage_prompt(&goal, &outcome, &stages, index),
+            golden(&name),
+            "{name}"
+        );
     }
 }
 
