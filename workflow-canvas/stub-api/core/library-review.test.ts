@@ -116,9 +116,21 @@ describe('the shipped review workflow', () => {
     );
 
     expect(byName.get('ingest')?.outputs).toEqual({
+      diff: 'adversarial-review/change.diff',
       changes: 'adversarial-review/changes.md',
       context: 'adversarial-review/context.md',
     });
+    // Every stage that judges the change reads the change itself, not a
+    // summary of it: no later stage is given the run's input.
+    for (const stage of [
+      'review-security',
+      'review-integrity',
+      'review-schema',
+      'review-reuse',
+      'validate',
+    ]) {
+      expect(byName.get(stage)?.prompt).toContain('{ingest.diff}');
+    }
     for (const pass of ['security', 'integrity', 'schema', 'reuse']) {
       expect(byName.get(`review-${pass}`)?.outputs).toEqual({
         findings: `adversarial-review/findings-${pass}.md`,

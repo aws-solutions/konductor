@@ -217,8 +217,12 @@ a test report from one stage to the next through `outputs` and a
 `{test.report}` reference, with an `intent.accept` check on the file that a
 stage waits for in `done_when`. A stage names the agent its starter asks for
 when `GET /api/agents` lists it, and the first agent of that list otherwise,
-so a new recipe never names an agent the run cannot find. The text shown in
-step 2 is the text the create sends, so what is approved is what is written.
+so a new recipe never names an agent the run cannot find. A server that lists
+no agent at all has none to put in a recipe, so the wizard refuses to create
+one and says so with the same words and the same `konductor install`
+guidance that `POST /api/workflows` gives a create of its own. The text shown
+in step 2 is the text the create sends, so what is approved is what is
+written.
 
 A refusal from the server stays on the review step, so the name or the starter
 can be changed and tried again. It goes as soon as any detail changes, because
