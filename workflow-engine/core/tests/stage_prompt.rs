@@ -28,6 +28,7 @@ fn stage(name: &str, agent: &str, prompt: Option<&str>) -> Stage {
     Stage {
         name: name.to_string(),
         agent: agent.to_string(),
+        outcome: None,
         prompt: prompt.map(str::to_string),
         prompt_file: None,
     }
@@ -103,4 +104,65 @@ fn the_prompt_has_no_final_newline_and_no_outputs_line() {
         assert!(!prompt.ends_with('\n'));
         assert!(!prompt.contains("Files this stage must write"));
     }
+}
+
+fn with_outcome(mut stage: Stage, outcome: &str) -> Stage {
+    stage.outcome = Some(outcome.to_string());
+    stage
+}
+
+fn outcome_stages(prompt: Option<&str>) -> [Stage; 2] {
+    [
+        with_outcome(
+            stage("design", "k-architect", prompt),
+            "  The design is written.\r\n",
+        ),
+        stage("build", "k-developer", Some("Build it.")),
+    ]
+}
+
+#[test]
+fn a_stage_with_an_outcome_and_an_authored_prompt_gets_the_stage_outcome_line() {
+    let stages = outcome_stages(Some("Design it."));
+    assert_eq!(
+        stage_prompt("Write it.", "Done.", &stages, 0),
+        golden("stage-outcome-authored.txt")
+    );
+}
+
+#[test]
+fn a_stage_with_an_outcome_and_no_prompt_gets_the_stage_outcome_line_and_the_fallback() {
+    let stages = outcome_stages(None);
+    assert_eq!(
+        stage_prompt("Write it.", "Done.", &stages, 0),
+        golden("stage-outcome-fallback.txt")
+    );
+}
+
+#[test]
+fn a_stage_without_an_outcome_keeps_the_preamble_byte_for_byte() {
+    let stages = outcome_stages(Some("Design it."));
+    let prompt = stage_prompt("Write it.", "Done.", &stages, 1);
+    assert!(!prompt.contains("Stage outcome"));
+    assert!(prompt
+        .starts_with("Goal: Write it.\nWorkflow outcome: Done.\n\nYou are stage 2 of 2: build.\n"));
+    // The hello-plan goldens, which have no stage outcome, still hold (see the tests above).
+}
+
+#[test]
+fn the_runner_path_writes_the_stage_outcome_line_in_each_of_the_three_cases() {
+    let authored = outcome_stages(Some("Design it."));
+    assert_eq!(
+        runner_prompt("Write it.", "Done.", &authored, 0),
+        golden("stage-outcome-authored-runner.txt")
+    );
+    let fallback = outcome_stages(None);
+    assert_eq!(
+        runner_prompt("Write it.", "Done.", &fallback, 0),
+        golden("stage-outcome-fallback-runner.txt")
+    );
+    let none = outcome_stages(Some("Design it."));
+    let full = runner_prompt("Write it.", "Done.", &none, 1);
+    assert!(!full.contains("Stage outcome"));
+    assert!(full.ends_with(workflow_core::prompt::RESULT_ENDING));
 }
