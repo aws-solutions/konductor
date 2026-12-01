@@ -51,6 +51,9 @@ impl Project {
             home: scratch_dir(&format!("{label}-home")),
             sink: telemetry_test_sink::TelemetrySink::start(),
         };
+        // A git root, so the search for tool configuration stops at the project and never reaches the folders above
+        // it, which belong to the machine running the test.
+        std::fs::create_dir_all(project.root.join(".git")).unwrap();
         project.write(".konductor/workflows/hello-plan.yml", &hello_plan());
         project.write("script.json", SCRIPT);
         project
@@ -867,7 +870,7 @@ fn a_prompt_file_that_cannot_be_read_is_a_workflow_error_and_exits_65_with_no_ha
     assert!(!project.ran());
 }
 
-const AGENT_A: &str = "---\nname: k-architect\ntools: Read\n---\nBody\n";
+const AGENT_A: &str = "---\nname: k-architect\ndescription: d\ntools: Read\n---\nBody\n";
 
 fn assert_agent_refused(project: &Project, label: &str) {
     // `flow check` still prints the hash, because the files are readable.
@@ -938,8 +941,8 @@ fn an_unrelated_mismatched_agent_file_blocks_nothing() {
 #[test]
 fn a_tools_list_that_is_unreadable_does_not_refuse_and_the_hash_follows_the_bytes() {
     let project = Project::new("agent-tools");
-    let readable = "---\nname: k-architect\ntools: Bash\n---\n";
-    let unreadable = "---\nname: k-architect\ntools: Bash(git status)\n---\n";
+    let readable = "---\nname: k-architect\ndescription: d\ntools: Bash\n---\n";
+    let unreadable = "---\nname: k-architect\ndescription: d\ntools: Bash(git status)\n---\n";
     project.write(".claude/agents/k-architect.md", readable);
     let before = project.hash("hello-plan");
     project.write(".claude/agents/k-architect.md", unreadable);
