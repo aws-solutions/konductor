@@ -14,7 +14,7 @@ const { mkScratch } = require('./scratch.js');
 
 const OPS = path.join(__dirname, '..', '..', 'ops');
 const MAKE = path.join(OPS, 'make-launchers.sh');
-const SOURCED = new Set(['kp-pilot-lib.sh', 'standard-kit-env.sh']);
+const SOURCED = new Set(['kp-pilot-lib.sh']);
 
 /** Every file under bench/ops that gets a launcher, relative to bench/ops. */
 function versioned() {

@@ -31,9 +31,6 @@ shows whether it fits.
 | Keep-or-prune pilot rerun on baseline v2 (after the rewrite, its review and sign-off) | `run-pilot-v2-rerun.sh` | 215 new calls, about 33 real credits | 3,240 counted (`UNIT_CAP`) |
 | CardDemo recheck, both tasks (D-275, D-276) | `debt-paid/run.sh D-275 --go --cap N` | 6 calls, about 10 real credits (not measured; bundles are larger than the STANDARD ones) | 105 counted (plan default; the owner sets `--cap`) |
 | STANDARD gate rechecks | `standard-recheck/run.sh` | 7 calls, about 10 real credits | 105 counted |
-| STANDARD stages A and B | `run-standard-v1.sh` (once per stage) | about 707 real credits a stage | 800 real credits a stage |
-| STANDARD judges | `run-standard-judge.sh` | about USD 5 | USD 15 |
-| STANDARD on Claude Code, 15 tasks | `run-standard-claude.sh` | about USD 20 | USD 1 a run, USD 30 in all |
 | First real Claude Code plant check | `run-cc-plant-check-v2.sh` | 2 trials | USD 1 a trial, USD 2 in all |
 | One counted Strands plant trial | `strands-counted-trial.sh --cap-usd N` | one trial on the pinned Bedrock model | the `N` you approve |
 

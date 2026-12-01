@@ -117,13 +117,9 @@ is the docs owner's page and points here.
 | `run-debt-p7.sh` | Paid batch P7 (owner sign-off 2026-12-01, cap 120 counted): the FW-30 rewrite of the keep-prune pilot tasks only (D-224, run-fw30-rewrite.sh with the cap left); the 8,760 pilot is not spent again; free `--plan` |
 | `run-skill-keep-prune.sh` | Skill keep-or-prune stage 1, step B (paid; the owner approves each cap first): `controls` (the two controls, 240 calls, default cap 3600), `skill NAME` (one skill after the controls) and `first` (both for adversarial-design-review, cap 7200). Every paid call counts 15 credits and the ledger is read before each call; only the pinned kiro-cli (sha256 checked); `--plan` is free; refuses while another bench step holds the lock. |
 | `run-pack-rejudge.sh` | The blind quality-pack rejudge on the fixed pack (D-329 to D-331), owner terminal only: `--plan` (free) prints the 74 blind runs, the live judge calls, the estimate from the blind pass's ledgers, the cue check and the checks; the paid start (hard cap `PACK_CAP` USD 4, `PACK_RESERVE` 0.20 before each run, prompt-fix lock, pack pinned by `PACK_REV`, clean checkout) detaches, copies each blind run without its judgments into `$S/followup/pack-REV/runs`, judges it and builds the report. Paid. |
-| `run-standard-claude.sh` | STANDARD Claude Code step with this host's paths. |
-| `run-standard-judge.sh` | STANDARD judge pass with this host's paths. |
 | `run-standard-quality-pack.sh` | Quality-dimensions judge pass over every judged STANDARD v2 unit, then the report with the pack. Paid (USD cap); `--plan` is free. |
-| `run-standard-v1.sh` | STANDARD run with this host's paths. |
 | `sign-arm-r2.sh` | Signs arm release plant-arm-r2 in one command. Free. |
 | `sign-arm-release.sh` | Signs the arm release in one command. |
-| `standard-kit-env.sh` | This host's paths for the STANDARD wrappers. Sourced, not run. |
 | `standard-recheck/bundle.js` | Builds one recheck work dir that holds several tasks. |
 | `standard-recheck/prompt.md` | The recheck prompt: four questions per task. |
 | `standard-recheck/queue.txt` | The recheck call queue: name, model and tasks per line. |
