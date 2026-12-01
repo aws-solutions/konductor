@@ -525,6 +525,63 @@ describe('App', () => {
     expect(within(panel).getByLabelText('Goal')).toBeTruthy();
   });
 
+  it('names what is opening in the unsaved-changes question', async () => {
+    const next = fakeNextPorts({
+      listLibrary: async () => [
+        {
+          name: 'library/k-adversarial-pull-request-review',
+          title: 'Adversarial pull request review',
+          summary: 'Review a pull request.',
+          status: 'ready',
+        },
+      ],
+    });
+    const asked: string[] = [];
+    const confirm = vi
+      .spyOn(window, 'confirm')
+      .mockImplementation((message?: string) => {
+        asked.push(String(message));
+        return false;
+      });
+    render(
+      <App
+        load={settled(loaded(HELLO_DOCUMENT, undefined, acceptingEdits()))}
+        nextPortsFor={() => next}
+      />,
+    );
+    await screen.findByTestId('node-stage-draft');
+    // An unsaved edit, so the page has something to ask about.
+    fireEvent.change(screen.getByTestId('yaml-text'), {
+      target: { value: `${HELLO_TEXT}# a change of my own\n` },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Library' }));
+
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Start from Adversarial pull request review',
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Create copy' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'New recipe' }));
+    const wizard = screen.getByRole('dialog', { name: /New recipe: Step/ });
+    fireEvent.change(within(wizard).getByLabelText('Recipe name'), {
+      target: { value: 'my-recipe' },
+    });
+    fireEvent.change(within(wizard).getByLabelText('Outcome'), {
+      target: { value: 'Ship the change' },
+    });
+    fireEvent.click(within(wizard).getByRole('button', { name: 'Next' }));
+    fireEvent.click(within(wizard).getByRole('button', { name: 'Create' }));
+
+    expect(asked).toEqual([
+      'Opening the copy drops unsaved changes. Continue?',
+      'Opening the new recipe drops unsaved changes. Continue?',
+    ]);
+    confirm.mockRestore();
+  });
+
   it('opens a library copy in Design as an editable workflow', async () => {
     const copy = {
       ...HELLO_DOCUMENT,
