@@ -143,3 +143,8 @@ test('the real probe sets each name a task file that holds their task', () => {
     assert.ok(['node', 'python3'].includes(p.meta.runtime));
   }
 });
+
+test('D-333: every probe set of the repo has a wrong answer that its gate fails (no "no lazy or shallow" warning)', { timeout: 120000 }, () => {
+  const bare = sp.listProbes().filter((p) => sp.checkProbes(p).warnings.some((w) => /no lazy or shallow answer/.test(w))).map((p) => p.id);
+  assert.deepEqual(bare, []);
+});

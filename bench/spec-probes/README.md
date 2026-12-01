@@ -43,8 +43,8 @@ node bench/runner/bench.js measures-report --run DIR --out DIR     # probes and 
 | `t1-bug-date-range` | node, Europe/Berlin | 19 | the three date rules and the helpers the prompt names | lazy |
 | `t9-impl-cart-summary` | node | 24 | each promo rule, minimums, shop-zone dates, discount order, bad input, progress record | lazy |
 | `t12-parallel-backlog` | node | 15 | A1 to A6 on the repository root, the docs left alone, tests pass | lazy, shallow |
-| `cx-carddemo-batchday` | python3 | 30 | usage, files, keys, digits, signs, control characters, P7, P12, I2, R3, R6, R7, no card number in errors | none (warned) |
-| `t2-dr-rate-limits` | node | 6 | the json list, its fields and severities, real section numbers, inputs untouched | none (warned) |
+| `cx-carddemo-batchday` | python3 | 30 | usage, files, keys, digits, signs, control characters, P7, P12, I2, R3, R6, R7, no card number in errors | lazy (no duplicate-key check: K1 to K4 fail; hidden tests 127 of 130), shallow (reject records not padded: P12 fails; hidden tests 115 of 130) |
+| `t2-dr-rate-limits` | node | 6 | the json list, its fields and severities, real section numbers, inputs untouched | lazy (a REVIEW.md with severity `urgent`, section 9.9 and a missing field: W3, W4 and W5 fail) |
 | `t4-threat-model-webhooks` | node | 7 | one final json array, exact fields, severities, component spelling, no file or dependency changed | lazy |
 | `t6-req-data-export` | node | 11 | the json form, unique ids, the six topics, sources untouched | lazy |
 
