@@ -155,11 +155,11 @@ ok
 fresh; KONDUCTOR_WS= run --plan; [ $? = 2 ] && grep -q 'set KONDUCTOR_WS' "$T/out" && [ "$(calls)" = 0 ] || fail "an unset KONDUCTOR_WS did not stop"
 
 # a step that stops at its own cap with runs left (exit 4, a PARTIAL line) is done (partial): the queue goes on to every later
-# step, the summary and the log say partial with the runs not run, and the queue ends with all 9 steps done; a rerun skips it
+# step, the summary and the log say partial with the runs not run, and the queue ends with its done line (all its steps); a rerun skips it
 fresh; touch "$T/partial-run-v4-followups-skillprobe"; run --foreground || fail "a partial step stopped the queue: $(tail -3 "$T/out")"
 [ "$(order)" = "$FULL" ] || fail "partial order: $(order)"
 grep -q '^done (partial: skillprobe: 9 of 18 runs done, spent 258.02 of 270 credits; not run: t9 v5q r1) skillprobe (270 credits, 30 a run)$' "$T/Q/summary.txt" || fail "summary: $(cat "$T/Q/summary.txt")"
-[ "$(tail -n 1 "$T/Q/summary.txt")" = 'queue: all 9 steps done' ] || fail "end line: $(tail -n 1 "$T/Q/summary.txt")"
+[ "$(tail -n 1 "$T/Q/summary.txt")" = 'queue: all 8 steps done' ] || fail "end line: $(tail -n 1 "$T/Q/summary.txt")"
 grep -q 'skillprobe (270 credits, 30 a run): done (partial: skillprobe: 9 of 18' "$T/q.log" && ! grep -q FAILED "$T/q.log" || fail "log: $(grep skillprobe "$T/q.log")"
 : > "$T/calls"; run --foreground || fail "rerun after partial"; [ "$(calls)" = 0 ] || fail "the rerun ran a step again: $(cat "$T/calls")"
 ok

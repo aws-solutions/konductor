@@ -136,15 +136,6 @@ refused_stop() {
   stop "a reference read was refused: no further run; fix the install first, then remove $REFUSED by hand"
 }
 
-# study_partial REPORT: after a cap stop, puts the PARTIAL line on top of REPORT and ends the study with it (exit 4).
-study_partial() {
-  local line
-  [ -n "$CAP_STOP" ] || return 0
-  line="study T stopped at its cap: $(done_count "$RUNS") of $(node "$H" cells | wc -l) runs done, spent $(node "$STUDY" spent "$RUNS" | cut -d' ' -f1) of $(cap_of) credits; not run: $(node "$H" cells | cells_left "$RUNS")"
-  { echo "> PARTIAL: $line"; echo; cat "$1"; } > "$1.part" && mv "$1.part" "$1"
-  partial_end "$line"
-}
-
 # refs_run TASK ARM REP: one paid run into $RUNS/TASK/ARM/rREP after every check; it starts only when its hard limit is left under the cap.
 refs_run() {
   local task=$1 arm=$2 rep=$3 U here unknown left need cap lim spec agent pre rc=0 why
@@ -213,7 +204,7 @@ run_study() {
   node "$H" evaluate "$RUNS" > "$RT/report/tail-report.md" || stop "the evaluation failed"
   say "report: $RT/report/tail-report.md ($(sed -n 3p "$RT/report/tail-report.md"))"
   # A cap stop ends the study partial (as planned): the report covers the runs that finished and says so on its first line.
-  study_partial "$RT/report/tail-report.md"
+  study_partial T "$RT/report/tail-report.md"
 }
 
 plan() {

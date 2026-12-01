@@ -56,3 +56,14 @@ wait_quiet() {
     say "waiting: $why (waited ${waited}s)"; sleep "$WAIT_STEP"; waited=$((waited + WAIT_STEP))
   done
 }
+
+# study_partial NAME REPORT: after a cap stop (CAP_STOP, set by cap_stop in ../lib.sh), puts the PARTIAL line on top of the
+# study's REPORT (runs done of all, spend of the cap, runs not run) and ends the study with it (exit 4, a planned partial
+# end). Without a cap stop it does nothing. Reads the caller's RUNS, H, STUDY and cap_of.
+study_partial() {
+  local line
+  [ -n "$CAP_STOP" ] || return 0
+  line="study $1 stopped at its cap: $(done_count "$RUNS") of $(node "$H" cells | wc -l) runs done, spent $(node "$STUDY" spent "$RUNS" | cut -d' ' -f1) of $(cap_of) credits; not run: $(node "$H" cells | cells_left "$RUNS")"
+  { echo "> PARTIAL: $line"; echo; cat "$2"; } > "$2.part" && mv "$2.part" "$2"
+  partial_end "$line"
+}
