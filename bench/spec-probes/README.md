@@ -30,8 +30,8 @@ bench/spec-probes/lib.mjs                helpers shared by the document probes (
 ## Use
 
 ```
-node bench/runner/bench.js spec-probe-check                       # the gate for every set (free)
-node bench/runner/bench.js measures-report --run DIR --out DIR     # probes and test strength on a study's runs (free)
+node bench/bench.js spec-probe-check                       # the gate for every set (free)
+node bench/bench.js measures-report --run DIR --out DIR     # probes and test strength on a study's runs (free)
 ```
 
 `measures-report` copies each workspace to scratch first and refuses an `--out` inside a run folder.

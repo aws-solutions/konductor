@@ -161,15 +161,15 @@ const USAGE = `Usage:
        the canary token; sandbox errno 38 runs, which are excluded from every rate; and the DECISION rows with fixed thresholds. Writes probe-report.md, probe-report.json,
        probe-runs.jsonl and judge-queue.json to --out. --scoring takes a scoring profile for the checks quality column; --arms-file or --canary-token-file gives the exact canary token.
        See bench/docs/studies/constraints-probe.md)
-  node bench/runner/bench.js spec-probe-check [--task ID] [--bench-dir DIR] [--json]
+  node bench/bench.js spec-probe-check [--task ID] [--bench-dir DIR] [--json]
        (the fairness gate of the spec probes in bench/spec-probes/<task-id>/, with no model call: each set runs on scratch copies of the task's fixture plus
        solutions/<id> and plus answers/<id>/alt, which must pass every probe, and plus answers/<id>/lazy and shallow, which must fail at least one; probes the
        reference fails because the reference departs from the spec are listed in meta.json referenceGaps for the signer. Prints each set's hash and whether a
        person signed it. Exit 1 when a set fails its gate)
-  node bench/runner/bench.js spec-probe-sign --task ID --by NAME [--bench-dir DIR]
+  node bench/bench.js spec-probe-sign --task ID --by NAME [--bench-dir DIR]
        (a person signs one probe set after reading every probe against its rule: refuses a set that fails its gate, then writes the signer, the date and the
        hash into meta.json. A later edit of the set leaves it unsigned. Then record the new hash with the content-lock write: see bench/spec-probes/README.md)
-  node bench/runner/bench.js measures-report --run DIR[,DIR...] --out DIR [--task ID[,ID]]
+  node bench/bench.js measures-report --run DIR[,DIR...] --out DIR [--task ID[,ID]]
        (quality measures with no model call, per run and per task and arm: the hidden tests from result.json, the task's spec probes, and test strength: the
        arm's own tests run against the bench's wrong answers (answers/<id>/lazy, shallow: caught or missed) and its independent correct answer (alt: accepts or
        brittle). Every workspace is copied to scratch first; --out must not be inside a run folder. Writes measures.md and measures.json)
@@ -574,9 +574,6 @@ const DISPATCH = {
   trace: (opts) => evalCommands.cmdTrace(opts),
   'refs-report': (opts) => require('../report/refs.js').cmdRefsReport(opts),
   'probe-report': (opts) => require('../report/probes.js').cmdProbeReport(opts),
-  'spec-probe-check': (opts) => require('../report/spec-probes.js').cmdSpecProbeCheck(opts),
-  'spec-probe-sign': (opts) => require('../report/spec-probes.js').cmdSpecProbeSign(opts),
-  'measures-report': (opts) => require('../report/measures.js').cmdMeasuresReport(opts),
   'canary-report': (opts) => require('../report/canary-layers.js').cmdCanaryReport(opts),
   'plant-report': (opts) => require('../report/plant.js').cmdPlantReport(opts),
   'plant-trace': (opts) => require('../report/plant-trace/index.js').cmdPlantTrace(opts),
@@ -592,14 +589,24 @@ const DISPATCH = {
   archive: (opts) => cleanup.cmdArchive(opts),
 };
 
-async function main(argv) {
+/**
+ * Runs one bench command. `dispatch` is the name-to-function table: this file's own DISPATCH by default, or the
+ * merged table of bench/bench.js, which adds the report-side commands a runner file may not load (D-342).
+ * An accepted command missing from `dispatch` exits 2 with the entry that runs it.
+ */
+async function main(argv, dispatch = DISPATCH) {
   const [cmd, ...rest] = argv;
   if (cmd === '--help' || cmd === '-h' || cmd === 'help') { console.log(USAGE); return; }
   const opts = parseArgs(rest);
   if (opts.help !== undefined && COMMAND_NAMES.includes(cmd)) { console.log(USAGE); return; }
   const problem = COMMAND_NAMES.includes(cmd) ? checkArgs(cmd, opts) : null;
   if (problem) { console.error(`bench: ${problem}`); process.exitCode = 2; return; }
-  if (Object.hasOwn(DISPATCH, cmd)) return DISPATCH[cmd](opts);
+  if (Object.hasOwn(dispatch, cmd)) return dispatch[cmd](opts);
+  if (COMMAND_NAMES.includes(cmd)) {
+    console.error(`bench: ${cmd} runs from the top entry: node bench/bench.js ${cmd} ...`);
+    process.exitCode = 2;
+    return;
+  }
   console.error(USAGE);
   process.exitCode = cmd ? 2 : 0;
 }

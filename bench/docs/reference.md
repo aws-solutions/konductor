@@ -9,7 +9,9 @@ and reports cost, quality and run-to-run noise. It is plain Node, with no instal
 Known open debt in the bench code is tracked in [DEBT.md](../DEBT.md).
 To repeat the 2x2 study, or a run level, from the scripts in this repository, see [repeat.md](repeat.md) and [kit/README.md](../kit/README.md).
 
-Every command `bench.js` takes (generated from `--help`):
+Every command `bench.js` takes (generated from `--help`). Run them with `node bench/runner/bench.js`, except
+`spec-probe-check`, `spec-probe-sign` and `measures-report`, which run with `node bench/bench.js`: their code is in
+`report/`, which a `runner/` file may not load (DEBT D-342). `node bench/bench.js` also runs every other command.
 
 <!-- gen:commands -->
 `run`, `judge`, `explain`, `trace`, `refs-report`, `probe-report`, `spec-probe-check`, `spec-probe-sign`, `measures-report`, `canary-report`, `plant-trace`, `plant-policy-test`, `plant-host-check`, `plant-report`, `report`, `report-2x2`, `contrast`, `pr-plan`, `recheck`, `gc`, `archive`, `backfill`, `compare`, `skills`, `scenarios lint`, `scenarios prereg`, `scenarios coverage`, `scenarios pilot-table`, `scenarios ready`, `scenarios spot-review`, `scenarios emit`, `cap list`, `cap audit`, `cap variant`, `cap plan`, `cap draft`, `cap import`, `cap scenarios`, `cap forced-prefix`, `cap nudge-preview`, `cap nudge-check`, `cap keep-prune`, `cap select`, `cap baseline-sign`, `cap baseline-freeze`, `cap units`, `cap unit-stage`, `cap unit-author`, `cap skill-author`, `cap delegation`, `cap unit-baselines`, `cap controls`, `cap trigger`, `cap prune-report`, `cap skill-plan`, `cap skill-study`, `cap decide`, `cap review`, `cap review-import`, `cap criteria`, `calibrate`, `plugins`, `list-arms`

@@ -13,7 +13,7 @@ set -u -o pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 R=$(cd "$HERE/../../.." && pwd -P)
-BENCH_JS=${BENCH_JS:-$R/bench/runner/bench.js}
+BENCH_JS=${BENCH_JS:-$R/bench/bench.js}
 CONTENT_LOCK_JS=${CONTENT_LOCK_JS:-$R/bench/scenarios/content-lock.js}
 
 BY=${USER:-}

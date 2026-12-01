@@ -10,7 +10,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { tmp, write, makeBench, makeRun } = require('./helpers.js');
-const { parseArgs, DISPATCH } = require('../bench.js');
+const { parseArgs, DISPATCH: RUNNER_DISPATCH } = require('../bench.js');
+// The top entry merges the runner's table with the report-side commands (D-342); together they run every command.
+const { DISPATCH, REPORT_DISPATCH } = require('../../bench.js');
 const { FLAGS, BOOLEAN_FLAGS, checkArgs, COMMANDS } = require('../lib/cli-flags.js');
 
 const BENCH_JS = path.join(__dirname, '..', 'bench.js');
@@ -42,6 +44,17 @@ test('the command table covers exactly the documented commands', () => {
 test('the dispatch table runs exactly the commands the flag table accepts, so no accepted command falls through to usage (B-016)', () => {
   assert.deepEqual(Object.keys(DISPATCH).sort(), [...COMMANDS].sort());
   for (const [name, run] of Object.entries(DISPATCH)) assert.equal(typeof run, 'function', name);
+  assert.deepEqual(Object.keys(RUNNER_DISPATCH).filter((n) => Object.hasOwn(REPORT_DISPATCH, n)), [], 'a command is wired in both entries');
+});
+
+test('runner/bench.js points a report-side command to the top entry and exits 2 without running it (D-342)', () => {
+  const s = sandbox();
+  for (const cmd of Object.keys(REPORT_DISPATCH)) {
+    const r = s.cli([cmd]);
+    assert.equal(r.status, 2, cmd);
+    assert.match(r.stderr, new RegExp(`node bench/bench\\.js ${cmd}`), cmd);
+  }
+  untouched(s);
 });
 
 test('cap and scenarios each run exactly the subcommands the flag table accepts, from one name-to-function table (B-016)', () => {
@@ -61,7 +74,8 @@ test('every command and every cap and scenarios subcommand has a usage line and 
     for (const sub of Object.keys(require(file).SUB_DISPATCH)) names.push(`${cmd} ${sub}`);
   }
   for (const name of names) {
-    assert.ok(USAGE.includes(`node bench/runner/bench.js ${name}`), `usage has no line for "${name}"`);
+    const entry = Object.hasOwn(REPORT_DISPATCH, name) ? 'bench/bench.js' : 'bench/runner/bench.js';
+    assert.ok(USAGE.includes(`node ${entry} ${name}`), `usage has no line for "${name}" on ${entry}`);
     assert.ok(reference.includes(name), `reference.md does not name "${name}"`);
   }
 });
@@ -194,12 +208,13 @@ test('calibrate takes exactly one subcommand; the flags of the other subcommand 
 
 test('every flag in the usage text is accepted, and every accepted flag is in the usage text', () => {
   const usage = spawnSync(process.execPath, [BENCH_JS, 'run', '--help'], { env: { PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, HOME: tmp() }, encoding: 'utf8' }).stdout;
-  const blocks = usage.split(/\n(?=  node bench\/runner\/bench\.js )/).filter((b) => b.startsWith('  node bench/runner/bench.js '));
+  const entry = String.raw`node bench/(?:runner/)?bench\.js `; // the runner entry or the top entry (D-342)
+  const blocks = usage.split(new RegExp(String.raw`\n(?=  ${entry})`)).filter((b) => new RegExp(`^  ${entry}`).test(b));
   const documented = {};
   // Built from the subcommand table, longest name first so `review-import` is tried before `review`.
   const { SUBCOMMANDS } = require('../lib/cli-flags.js');
   const subs = Object.entries(SUBCOMMANDS).map(([cmd, names]) => `${cmd} (?:${[...names].sort((a, b) => b.length - a.length).join('|')})`);
-  const head = new RegExp(`^ {2}node bench/runner/bench\\.js (${subs.join('|')}|[a-z0-9-]+)`);
+  const head = new RegExp(`^ {2}${entry}(${subs.join('|')}|[a-z0-9-]+)`);
   for (const b of blocks) {
     const m = b.match(head);
     const key = m[1];

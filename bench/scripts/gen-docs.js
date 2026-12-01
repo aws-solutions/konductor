@@ -54,7 +54,7 @@ const GENERATORS = {
 
   commands: () => {
     const names = new Set();
-    for (const m of cli('--help').matchAll(/^ {2}node bench\/runner\/bench\.js ([a-z0-9-]+(?: (?!-)[a-z0-9-]+)?)/gm)) {
+    for (const m of cli('--help').matchAll(/^ {2}node bench\/(?:runner\/)?bench\.js ([a-z0-9-]+(?: (?!-)[a-z0-9-]+)?)/gm)) {
       const [cmd, sub] = m[1].split(' ');
       names.add(['cap', 'scenarios'].includes(cmd) && sub ? `${cmd} ${sub}` : cmd);
     }
