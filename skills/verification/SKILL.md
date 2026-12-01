@@ -107,7 +107,7 @@ These are NOT verification:
 - "Tests should pass" — not evidence. Execute them and show output.
 - Skipping verification because "it's a small change" — all changes need evidence.
 - Deleting failing tests instead of fixing code — fix the code, never delete the test.
-- Presenting an artifact without running the checker — always run maker-checker first.
+- Presenting an artifact without running its checker from the table, or without saying which checker has not run or that none applies — run maker-checker first.
 - Writing "tests pass" when the tests could not run, or running only part of the suite — say what ran and what did not.
 
 ## Self-Validation Checklist
