@@ -27,7 +27,8 @@
 #     carried ledger line under the new runs folder holds it (study.js counts it in spent and leaves it out of largest).
 #  3. The queue's ARM_HASH and study R's manifest baseArmHash in the moved checkouts must be the pass 8 hash NEW_HASH, or nothing
 #     starts; the queue then freezes the new arm itself and stops on any other hash.
-# Until the pass 8 arm is rebuilt and agreed, NEW_HASH, NEW_Q and NEW_T are placeholders and the restart refuses.
+# NEW_HASH is the pass 8 arm 57e487c3199a (built 2026-12-01 from the stack top 265a3e274, PR 430); NEW_Q and NEW_T hold it. The
+# owner runs this only after Fable's AGREE FREEZE of that hash; set to PENDING, the restart refuses.
 # Test overrides (each needs a test OWN_LOCK, D-332): RA_QSTART_WAIT, RA_OLD, RA_OLD_T, RA_NEW_Q, RA_NEW_T, RA_NEW_HASH, RA_FU,
 # and lib.sh's (QDIR, QUEUE_LOCK, RR, RT, DBROOT, HOST_CHECK, GIT_CHECK).
 set -u -o pipefail
@@ -40,10 +41,10 @@ WS=${KONDUCTOR_WS:-}
 QSTART_WAIT=${RA_QSTART_WAIT:-120}
 OLD_Q=${RA_OLD:-f06f2f9bfa817c9469b8e7c5ff9319ff3c74dd7a}
 OLD_T=${RA_OLD_T:-7e1755fd0f727cd61fb29f5d4e83df3526daaeb2}
-NEW_Q=${RA_NEW_Q:-PENDING}
-NEW_T=${RA_NEW_T:-PENDING}
+NEW_Q=${RA_NEW_Q:-bf7912d0202c931242ea52ed5eec9afcef7a788f}
+NEW_T=${RA_NEW_T:-195b38f235a57ca1b23e724c127161e41f6496d7}
 OLD_HASH=9d4b704dec8349d4c538b009648915922ae9f2bf397039ecdc83eae414ae9c6e
-NEW_HASH=${RA_NEW_HASH:-PENDING}
+NEW_HASH=${RA_NEW_HASH:-57e487c3199ad3fe0cd61337c1f8f6695682dc688e7de167b32b8bb9f938e420}
 FU=${RA_FU:-/var/tmp/konductor-prompt-fix-v4/followup}
 V5Q=$FU/v5q
 SPR=$FU/skillprobe/runs
