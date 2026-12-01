@@ -27,7 +27,10 @@ def test_html_edit_table_carries_card_and_troubleshooting_strings():
 
 def test_readme_review_rule_matches_direct_work():
     readme = " ".join(_read("README.md").split())
-    assert "documents a later phase implements or you ask to have reviewed, pass one fresh reviewer" in readme
+    assert (
+        "documents a later phase implements or you ask to have reviewed, pass one fresh reviewer (two for a diff "
+        "with both app code and E2E or browser tests)"
+    ) in readme
     assert "a standalone design, plan or requirements document passes its checker skill" in readme
     direct = _read("context/k-direct-work.md")
     assert "when the user asks for one" in direct and "`design-evaluation` for a design or threat model" in direct

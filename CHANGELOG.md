@@ -63,6 +63,76 @@ reference.
   `Plan:` line. Two or more sizable independent parts, or three or more phases end to end, make a
   team. Work of three files or fewer and about 150 lines or fewer stays solo even when it names
   three or more phases: konductor names the SOP in one line and does each phase itself, in order.
+- konductor stops to ask only when a person can answer: at an SOP name (unless the request says go
+  ahead or gives the parameters), for a missing tool (it takes the closest alternative and says so
+  in a `Plan changed:` line), and for an ambiguous task where a wrong guess would be costly. Nobody
+  can answer only when the request or the project's own instructions say no one will reply. Then
+  SOP steps run with `reply_channel_available=false` and a non-default `output_dir`, and an
+  ambiguous task gets its independent
+  parts done, the costly or irreversible part left undone, and the question at the end. An SOP run
+  ends at a step the SOP itself blocks when nobody can answer (such as `k-full-sdlc`'s
+  feature-split and spec approvals), with that step named in the reply. Team parts land
+  uncommitted by applying, from the repository root, each worktree branch's diff with `git diff --binary HEAD...<branch> |
+  git apply --index --3way`, which works on a dirty index, where a second `git merge --squash`
+  refuses.
+- The phase-gate review rule in `context/k-direct-work.md` is a table by deliverable, read first
+  match, with the checker skill that runs when no gate review is due. A finding konductor would
+  reject goes to the user first, and into the final reply with the reason when nobody can answer.
+- Before reviewing, checking or writing a design doc, konductor loads the skill the request's
+  words point to: `adversarial-design-review`, `design-quality-check`, `doc-accuracy-analyzer` or
+  `system-design-patterns`.
+- konductor's 50-line review exemption counts the whole request (one file, at most 50 lines, no
+  branch or merge, no other writer, nothing touching auth, secrets, data or infrastructure, checks
+  passed); a team plan is never exempt. Every final reply after a file change carries one gate line,
+  `Review gate: ran <agent-name>` or `Review gate: not-needed`. The mux and cmux orchestrators keep
+  their own exemption wording.
+- konductor's Mid-Conversation Self-Check is now the Self-Check. It runs before the first write or
+  spawn, before the final reply and every 5 messages. Its bullet on spawning against the Direct Work
+  rules is replaced by one that checks the work against the `Plan:` line, and it checks the gate
+  line.
+- At the review ceiling an orchestrator no longer stops: it finishes the other artifacts, leaves
+  the blocked one as it is, and ends its final reply with `UNRESOLVED:`, each open finding and
+  each artifact that depends on it, asking only when a person can answer. The `constraints` and
+  `code-review` skills say the same.
+- konductor's first message opens with the mode line, a `Plan:` line and a `Skills:` line naming
+  the skills it loads with the runtime's skill tool (at most 3), or `Skills: none fit`. The
+  `Skills:` line is skipped only for a question or a one-line edit. The plan is chosen after at
+  most one read-only look and before any write or spawn; a change after reading is a `Plan changed:` line, and each later
+  request gets its own `Plan:` line.
+- Under a team plan, integrating means the working tree ends with every part in it (with no git,
+  the parts are copied in merge order with the tests rerun). The reviewer gets the user's request
+  quoted in full. konductor never writes `unknown` for parts the request names, and checks before
+  its final reply that the tree holds every result the request names; with nobody to answer, a
+  hard-to-undo change waits and the reply ends with the question. Bringing a team's parts into the
+  tree, or a merge the request names, never waits, and a real change is never a commit unless the
+  user asks.
+- A review SUGGESTION that says a requirement of the request is unmet now counts as IMPORTANT, so
+  it is fixed instead of only listed (all three orchestrators, and step 3 of the
+  `delegation-protocol` skill).
+- konductor asks what the files cannot settle, one decision per question and one question per
+  line, and asks once more if a decision stays open. It guesses and goes on only when a wrong guess
+  is cheap to undo. Before its first write it lists the decisions the files leave open, each as a
+  question, a named assumption, or out of scope; this list is the one exception to the no-preamble
+  rule, and it is skipped when the files leave nothing open.
+- konductor's reviewer brief asks for a table of every rule or requirement in the request and its
+  documents, each marked met, unmet or not testable with the file and line.
+- After a document fix and before the re-review, whoever made the fix checks each sentence it
+  changed against a source line or the user's own words (also when quoted in its fix brief), or
+  marks it as an assumption, and corrects one with neither; the orchestrator confirms each and gives
+  the re-review any that has neither (all three orchestrators).
+- The skill-lookup MCP server's `get_skill` returns a declared agent SOP's body when no skill has
+  the requested name, so an agent can read an SOP's steps with the tool it has. konductor and the
+  mux and cmux orchestrators send E2E or browser test code to `k-quality-assurance` for review; a
+  diff with both app code and E2E or browser tests is split between the two reviewers, and
+  konductor's gate line names both.
+- konductor now loads `verification` and `code-review` before its first code or test write, on any
+  stack, and keeps to them until its final reply. The gate table's code row names `code-review` as
+  the checker konductor runs itself, a reviewer brief for code names `code-review` as well as the
+  stack review skill, a new Self-Check bullet asks whether both were loaded before a final reply
+  that follows a file change, and the Routing line loads `verification` before the first code
+  write, in place of the old before-reporting-done rule; the new Self-Check bullet catches any
+  other file change. Its self-review also reads uncommitted and untracked files, and a brief for
+  E2E or browser test code names the framework's test skill instead of `code-review`.
 
 ## [2.0.0] - 2026-11-25
 

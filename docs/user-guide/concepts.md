@@ -62,7 +62,7 @@ Konductor ships 11. Three are orchestrators (coordinators); eight are specialist
 
 | Agent | What it does |
 | --- | --- |
-| `konductor` | The main entry point. Does the work itself and spawns one reviewer per phase gate; spawns specialists for tools it lacks or for a team (one writer per part, or each phase's owner in order; small work stays solo, even across phases). |
+| `konductor` | The main entry point. Does the work itself and spawns one reviewer per phase gate (two for a diff with both app code and E2E or browser tests); spawns specialists for tools it lacks or for a team (one writer per part, or each phase's owner in order; small work stays solo, even across phases). |
 | `konductor-mux-orchestrator` | Same coordination, but dispatches specialists into parallel tmux or zellij terminal panes. |
 | `konductor-cmux-orchestrator` | Same coordination, but dispatches specialists into parallel cmux surfaces. |
 | `k-product-manager` | User stories, requirements, decision research, sprint planning. |
@@ -171,7 +171,9 @@ rather than doing them themselves.
 ## Orchestration shapes
 
 `konductor` ships in its adaptive shape: for small work it reads, writes and runs commands itself; for work with independent parts or several phases it hands the parts to specialists. Either way it spawns a
-fresh `k-*` reviewer when a phase closes (a lookup, a listing or a one-file change of at most 50 lines that builds, tests and lints clean needs none, reported with the diff stat). This shape is the `auto` orchestration mode, the default.
+fresh `k-*` reviewer when a phase closes (a lookup, a listing or a one-file change of at most 50 lines that builds, tests and lints clean needs none, reported with the diff stat). The exemption counts the whole request: a change across files, a branch or merge, or a team plan
+is never exempt, and every final reply after a file change carries a `Review gate:` line naming the reviewer or `not-needed`.
+This shape is the `auto` orchestration mode, the default.
 The coordinator shape, where the orchestrator never writes and every change goes to a specialist, is
 what `konductor-mux-orchestrator` and `konductor-cmux-orchestrator` use, and what `konductor` uses
 in the `coordinator` mode. Set the mode by hand in your user config; there is no command for it:
@@ -190,7 +192,10 @@ stays until you edit the file again. A session-start hook that `install` wires r
 
 The first reply of every `konductor` session states the mode: `Orchestration: coordinator`,
 `Orchestration: auto (default)`, or `Orchestration: auto (fallback: <reason>)` when the hook could
-not apply `coordinator`. `Orchestration: auto (default)` with `coordinator` set means no hook
+not apply `coordinator`. Two more header lines follow it: `Plan: solo` or `Plan: team (<agents>)`
+with the reasons, and `Skills:` with the skills it loads (or `Skills: none fit`). The `Skills:`
+line is skipped only for a question or a one-line edit, and each later request gets its own
+`Plan:` line. `Orchestration: auto (default)` with `coordinator` set means no hook
 output arrived; run `konductor doctor`, then see
 [Troubleshooting](troubleshooting.md#9-the-first-reply-says-orchestration-auto-but-i-set-coordinator).
 Kiro CLI v3 and Claude Code installed with `konductor install` are supported; the Claude Code plugin does not wire the hook, so coordinator mode is not available there. The hook acts only for the install that wired it; see [where the hook may point](../../cli/README.md#orchestration-mode). Kiro CLI v2 is not: the hook is wired there but untested,
@@ -219,7 +224,7 @@ A **delegation** is not a casual instruction — it is a fixed 7-section format 
 ```
 
 After the specialist returns, the orchestrator runs a verification checklist. If a check
-fails, it re-delegates, **up to 2 fix cycles** (`k-delegate` step 8). A review finding gets one fix, a fresh build and test run for code, and one re-review of every first-review CRITICAL or IMPORTANT finding plus the fix and what depends on it; a first-review finding in the task's own output still open, or any CRITICAL or IMPORTANT finding the re-review reports in the task's own output, carried over or new, or caused by the fix, blocks done, and the orchestrator stops and reports it to you; a finding in code the task did not add or change, and the fix did not cause, is listed for you as pre-existing, not put in the fix brief. An SOP's own fix scope and limit on fix rounds win; a finding it leaves open is reported to you as unresolved, never dropped. An artifact that passed review is not reviewed again unless it changes. When `konductor` made the artifact itself or merged a parallel writer's part into it, a CRITICAL or IMPORTANT finding it would reject goes to you first and blocks done until you answer.
+fails, it re-delegates, **up to 2 fix cycles** (`k-delegate` step 8). A review finding gets one fix, a fresh build and test run for code, and one re-review of every first-review CRITICAL or IMPORTANT finding plus the fix and what depends on it; a first-review finding in the task's own output still open, or any CRITICAL or IMPORTANT finding the re-review reports in the task's own output, carried over or new, or caused by the fix, keeps the task from closing as a clean pass: the orchestrator leaves that artifact as it is, finishes the artifacts that do not depend on it, asks you before it builds what depends on it when you can answer, and ends its final reply with `UNRESOLVED:`, each open finding with its location and each artifact that depends on it; a finding in code the task did not add or change, and the fix did not cause, is listed for you as pre-existing, not put in the fix brief. An SOP's own fix scope and limit on fix rounds win; a finding it leaves open is listed under `UNRESOLVED:`, never dropped. An artifact that passed review is not reviewed again unless it changes. When `konductor` made the artifact itself or merged a parallel writer's part into it, a CRITICAL or IMPORTANT finding it would reject goes to you first and blocks done until you answer; when nobody can answer, it is listed in the final reply with the reason.
 
 ## Maker-checker
 
