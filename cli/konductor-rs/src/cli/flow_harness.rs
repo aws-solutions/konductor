@@ -350,6 +350,7 @@ mod tests {
         let stage = |agent: &str| Stage {
             name: "plan".to_string(),
             agent: agent.to_string(),
+            outcome: None,
             prompt: None,
             prompt_file: None,
         };
