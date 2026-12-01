@@ -32,6 +32,8 @@ printf '#!/bin/sh\n[ -e %s/aws-expired ] && exit 255\nexit 0\n' "$T" > "$T/bin/a
 echo '# the queue waits while /var/tmp/konductor-judge-early.lock is held' > "$T/R/bench/ops/workspace/run-owner-queue.sh"
 git -C "$T/R" init -q && git -C "$T/R" add -A && git -C "$T/R" -c user.email=t@t -c user.name=t commit -qm stub || fail "git init"
 RHEAD=$(git -C "$T/R" rev-parse --short HEAD)
+# A later commit on R (a fix that came after the queue started): the queue's own start commit still has the early-lock wait.
+echo fix > "$T/R/fix.txt"; git -C "$T/R" add fix.txt && git -C "$T/R" -c user.email=t@t -c user.name=t commit -qm fix || fail "git fix commit"
 fresh() {
   rm -rf "$T/Q" "$T/calls" "$T/early.log" "$T"/fail-* "$T/aws-expired"; mkdir -p "$T/Q"; : > "$T/calls"
   printf '%s\n' "[2026-12-01T01:00] queue: start (R $T/R at $RHEAD)" '[2026-12-01T01:00] waiting for the study chain (x held); checking every 300 s' > "$T/qlog"
@@ -80,8 +82,20 @@ ok
 # 6b. the running queue is not the pass 7 queue (it started at another head, or its script has no early-lock wait): refuse
 fresh; printf '%s\n' '[2026-11-30T22:42] queue: start (R x at 294938f2e)' '[2026-11-30T22:42] waiting for the study chain (x held); checking every 300 s' > "$T/qlog"
 run --foreground && fail "ran beside a queue that does not wait for this script"
-[ ! -s "$T/calls" ] && grep -q 'REFUSED: the running owner queue started at 294938f2e, not at the head of' "$T/out" || fail "old queue: $(cat "$T/out")"
+[ ! -s "$T/calls" ] && grep -q 'REFUSED: the running owner queue started at 294938f2e, which is not in' "$T/out" || fail "old queue: $(cat "$T/out")"
+# a queue that started at a commit of R whose queue script has no early-lock wait: refuse
+MAINB=$(git -C "$T/R" rev-parse --abbrev-ref HEAD); git -C "$T/R" checkout -q -b nowait
+printf 'no wait here\n' > "$T/R/bench/ops/workspace/run-owner-queue.sh"; git -C "$T/R" -c user.email=t@t -c user.name=t commit -qam nowait; NOWAIT=$(git -C "$T/R" rev-parse --short HEAD)
+git -C "$T/R" checkout -q "$MAINB"
+fresh; printf '%s\n' "[2026-11-30T22:42] queue: start (R x at $NOWAIT)" '[2026-11-30T22:42] waiting for the study chain (x held); checking every 300 s' > "$T/qlog"
+run --foreground && fail "ran beside a queue whose script has no early-lock wait"
+[ ! -s "$T/calls" ] && grep -q "REFUSED: the running owner queue started at $NOWAIT" "$T/out" || fail "no-wait queue: $(cat "$T/out")"
 fresh; run --plan; grep -q 'order: run this after the pass 7 restart' "$T/out" && grep -q 'owner queue: the pass 7 version' "$T/out" || fail "--plan order: $(cat "$T/out")"
+ok
+# 6c. the queue started at an older commit of R (R holds a later fix): it is the pass 7 queue, so the steps run from R
+fresh; [ "$RHEAD" != "$(git -C "$T/R" rev-parse --short HEAD)" ] || fail "test setup: R did not move past the queue start"
+run --foreground || fail "refused a queue that started at an older commit of R: $(cat "$T/out")"
+[ "$(awk '{ print $1 }' "$T/calls" | paste -sd' ' -)" = 'run-pack-rejudge run-explain-probe run-v4-followups' ] || fail "6c calls: $(cat "$T/calls")"
 ok
 # 7. the chain is not running (rest.lock free): the queue runs these itself, so refuse
 free_chain; fresh; run --foreground && fail "ran with the chain over"

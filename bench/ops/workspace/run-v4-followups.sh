@@ -253,7 +253,7 @@ blind_rejudge() {
 }
 
 blind_plan() {
-  local rel n=0 live=0 high=0 out h l c cued=
+  local rel n=0 live=0 high=0 out h l cued=
   STEP=blind
   mapfile -t RUNS < <(finished_runs)
   echo "blind quality rejudge (free plan: bench judge --plan on each old run, read only; nothing written)"
@@ -263,8 +263,7 @@ blind_plan() {
       --extra-tasks "$(extra_of "$(echo "$rel" | cut -d/ -f2)")" --criteria-pack quality --concurrency 1 --plan 2>&1) || stop "plan failed on $rel: $(echo "$out" | tail -1)"
     l=$(echo "$out" | sed -n 's/.*live calls: \([0-9]*\).*/\1/p' | tail -1)
     live=$((live + ${l:-0}))
-    c=$(echo "$out" | grep -m1 '^arm cues: [0-9]' || true)
-    [ -z "$c" ] || cued="$cued $rel"
+    echo "$out" | grep -q '^arm cues: none' || cued="$cued $rel"
     h=$(echo "$out" | sed -n 's/.*high \$\([0-9.]*\) USD.*/\1/p' | tail -1)
     high=$(node -p "$high + ${h:-0}")
     n=$((n + 1))
@@ -281,7 +280,7 @@ pair_judge_args() {
 }
 
 pair_plan() {
-  local cell n=0 live=0 high=0 out l h c cued= tmpd
+  local cell n=0 live=0 high=0 out l h cued= tmpd
   STEP=pairwise
   mapfile -t PCELLS < <(node "$PAIRS" pairs "$OLD")
   echo "blind pairwise (free plan: bench judge --plan on scratch copies of each pair; nothing written under $S)"
@@ -293,8 +292,8 @@ pair_plan() {
     out=$(node "$BENCH_JS" judge --run "$tmpd/$cell" $(pair_judge_args) --extra-tasks "$(extra_of "$(echo "$cell" | cut -d/ -f2)")" --plan 2>&1) || { rm -rf "$tmpd"; stop "plan failed on $cell: $(echo "$out" | tail -1)"; }
     l=$(echo "$out" | sed -n 's/.*live calls: \([0-9]*\).*/\1/p' | tail -1)
     live=$((live + ${l:-0}))
-    c=$(echo "$out" | grep -m1 '^arm cues: [0-9]' || true)
-    [ -z "$c" ] || cued="$cued $cell"
+    # The same test the paid step uses: only an explicit "arm cues: none" line counts as blind (D-324).
+    echo "$out" | grep -q '^arm cues: none' || cued="$cued $cell"
     h=$(echo "$out" | sed -n 's/.*high \$\([0-9.]*\) USD.*/\1/p' | tail -1)
     high=$(node -p "$high + ${h:-0}")
     n=$((n + 1))

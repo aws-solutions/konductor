@@ -30,7 +30,8 @@ const opt = (k) => { const i = rest.indexOf('--' + k); return i < 0 ? null : res
 fs.appendFileSync(process.env.CALLS, `${cmd} jmode=${opt('mode')} base=${opt('baseline')} view=${opt('judge-view')} run=${opt('run')} arms=${opt('arms')} tasks=${opt('tasks')} off=${opt('replicate-offset')} timeout=${opt('timeout-sec')} budget=${opt('budget-usd') || opt('budget-credits')} limit=${opt('run-credit-limit')} mode=${opt('run-credit-limit-mode')} suite=${opt('suite')} py=${opt('python')} out=${opt('out')} plan=${rest.includes('--plan')} aam=${opt('arm-agent-model')}\n`);
 if (cmd === 'report') { fs.mkdirSync(opt('out'), { recursive: true }); fs.writeFileSync(path.join(opt('out'), 'report.md'), 'report\n'); process.exit(0); }
 if (cmd === 'judge' && rest.includes('--plan')) {
-  console.log((process.env.FAKE_CUES ? 'arm cues: 1 bundle(s) still name their arm (x|t|1: Plan: solo)' : 'arm cues: none (every bundle is blind)') + '\nalready cached: 0 of 3 (free); live calls: 3\nestimated spend: low $0.01 USD (mean), high $0.02 USD (every call at its p90)');
+  // FAKE_NO_CUE_LINE: a plan that prints no cue line at all (bench judge --plan before 2026-12-01 in pairwise mode).
+  console.log((process.env.FAKE_NO_CUE_LINE ? 'judge plan' : process.env.FAKE_CUES ? 'arm cues: 1 bundle(s) still name their arm (x|t|1: Plan: solo)' : 'arm cues: none (every bundle is blind)') + '\nalready cached: 0 of 3 (free); live calls: 3\nestimated spend: low $0.01 USD (mean), high $0.02 USD (every call at its p90)');
   process.exit(0);
 }
 if (cmd === 'judge' && opt('mode') === 'pairwise') {
@@ -89,7 +90,7 @@ fresh() {
 snap() { (cd "$T/S" && find runs -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum); }
 run() {
   S=$T/S R=$T/R BENCH_JS=$T/bench.js HOST_CHECK=0 GIT_CHECK=0 KBIN=$T/kiro KBIN_PIN=${KBIN_PIN_T:-$KSHA} OWN_LOCK=$T/lock LOCK_TRACE=$LOCKS CACHE=$T/cache CALLS=$CALLS \
-    PY312=$T/py V5Q_ARM=${V5Q_ARM_T:-} V5Q_CAP=${V5Q_CAP_T:-1200} BLIND_CAP=${BLIND_CAP_T:-6} PAIR_CAP=${PAIR_CAP_T:-5} ARMS_CAP=${ARMS_CAP_T:-550} FAKE_CUES=${FAKE_CUES:-} FAKE_USD=${FAKE_USD:-0.5} FAKE_CREDITS=${FAKE_CREDITS:-10} FAKE_L1_MODEL=${FAKE_L1_MODEL:-} FAKE_PO_BAD=${FAKE_PO_BAD:-} PO_CAP=${PO_CAP_T:-30} SP_CAP=${SP_CAP_T:-270} bash "$SUT" "$@" > "$T/out" 2>&1
+    PY312=$T/py V5Q_ARM=${V5Q_ARM_T:-} V5Q_CAP=${V5Q_CAP_T:-1200} BLIND_CAP=${BLIND_CAP_T:-6} PAIR_CAP=${PAIR_CAP_T:-5} ARMS_CAP=${ARMS_CAP_T:-550} FAKE_CUES=${FAKE_CUES:-} FAKE_NO_CUE_LINE=${FAKE_NO_CUE_LINE:-} FAKE_USD=${FAKE_USD:-0.5} FAKE_CREDITS=${FAKE_CREDITS:-10} FAKE_L1_MODEL=${FAKE_L1_MODEL:-} FAKE_PO_BAD=${FAKE_PO_BAD:-} PO_CAP=${PO_CAP_T:-30} SP_CAP=${SP_CAP_T:-270} bash "$SUT" "$@" > "$T/out" 2>&1
 }
 R_REAL=$(cd "$HERE/../../.." && pwd -P)
 mkdir -p "$T/R"; ln -s "$R_REAL/bench" "$T/R/bench"
@@ -271,6 +272,11 @@ TMPDIR=$T run pairwise --plan || fail "pairwise --plan exit: $(tail -3 "$T/out")
 grep -q 'pairs: 1 task and rep' "$T/out" && grep -q 'cap USD 5' "$T/out" && grep -q 'arm cues in the bundles: none' "$T/out" || fail "pairwise plan output"
 [ "$(snap)" = "$before" ] && [ ! -e "$T/S/followup" ] && [ "$(pcalls)" = 0 ] || fail "pairwise --plan wrote or judged"
 [ -z "$(ls -d "$T"/pairwise-plan.* 2> /dev/null)" ] || fail "pairwise --plan left its scratch copy"
+ok
+# 31b. a pairwise plan with no cue line is not read as blind: --plan says the cues are still present, the paid path judges nothing
+pair_fresh; FAKE_NO_CUE_LINE=1 TMPDIR=$T run pairwise --plan; grep -q 'arm cues in the bundles: STILL PRESENT' "$T/out" || fail "no cue line read as blind by --plan: $(cat "$T/out")"
+pair_fresh; FAKE_NO_CUE_LINE=1 run pairwise --foreground && fail "the paid pairwise ran without a cue line"
+grep -q 'D-324' "$T/out" && [ "$(pcalls)" = 0 ] || fail "no cue line: $(tail -2 "$T/out")"
 ok
 # 31. pairwise paid path: one judge call with pairwise, baseline vanilla, bundle view; both arms in the pair; no old judgments
 #     copied; the summary counts consistent pairs only; old runs unchanged

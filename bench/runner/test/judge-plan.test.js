@@ -83,8 +83,24 @@ test('judge --plan counts pairwise and graded calls as two orderings per non-bas
     assert.match(all.stdout, /calls: 18 \(rubric 6, pairwise 6, graded 6\)/);
     const dflt = cli(s, []);
     assert.match(dflt.stdout, /calls: 12 \(rubric 6, pairwise 6, graded 0\)/);
+    // The pairwise step of run-v4-followups.sh reads this line before a paid start (D-324): every mode prints it, not only the pack.
+    for (const out of [pair.stdout, graded.stdout, dflt.stdout]) assert.match(out, /^arm cues: none \(every bundle is blind\)$/m);
     assertUntouched(s);
   } finally { cleanup(s.root); }
+});
+
+test('judge --plan in pairwise mode refuses, with no arm-cues-none line, when a bundle still names its arm', () => {
+  const root = tmp();
+  try {
+    const bench = makeBench(path.join(root, 'bench'));
+    const runDir = makeRun(path.join(root, 'run'), bench, ['vanilla', 'other'].map((arm) => ({ arm, task: 't1', finalText: `${arm} done`, files: { 'notes.md': arm === 'other' ? 'Review gate: ran k-developer\n' : 'done\n' } })), { taskIds: ['t1'] });
+    const r = spawnSync(process.execPath, [BENCH_JS, 'judge', '--run', runDir, '--bench-dir', bench, '--judges', JUDGES.join(','), '--judge-cmd', 'false', '--mode', 'pairwise', '--plan'], {
+      encoding: 'utf8', env: { PATH: process.env.PATH, HOME: tmp(), TMPDIR: process.env.TMPDIR },
+    });
+    assert.notEqual(r.status, 0, r.stdout);
+    assert.match(r.stderr + r.stdout, /not blind/);
+    assert.doesNotMatch(r.stdout, /^arm cues: none/m);
+  } finally { cleanup(root); }
 });
 
 test('judge --plan with the quality pack prints the backend line and invokes no backend', () => {

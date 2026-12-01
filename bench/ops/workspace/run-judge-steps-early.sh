@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # run-judge-steps-early.sh: run the owner queue's three judge-only steps now, while the study chain (the Claude Code arms) still runs
-# and the queue waits for it (reports/judge-steps-early-2026-11-30.md). Each step runs through its own script in worktrees/v5p4 (the
-# queue's own checkout and code), with the cap the queue gives it, and leaves the queue's own done mark, so the queue skips it later.
+# and the queue waits for it (reports/judge-steps-early-2026-11-30.md). Each step runs through its own script in this script's checkout
+# (one that holds the commit the queue started at), with the cap the queue gives it, and leaves the queue's own done mark, so the queue
+# skips it later.
 #
 #   bash run-judge-steps-early.sh --plan         free: the steps, the caps, the done marks and the checks; writes nothing, runs nothing
 #   bash run-judge-steps-early.sh                PAID (USD, the three approved caps): detaches (setsid nohup); watch $EARLY_LOG
@@ -33,7 +34,9 @@ if [ -z "${EARLY_LOCK:-}" ] || [ "$EARLY_LOCK" = "$REAL_LOCK" ]; then
   done
 fi
 EARLY_LOCK=${EARLY_LOCK:-$REAL_LOCK}
-R=${R:-$WS/worktrees/v5p4}
+# The steps run from this script's own checkout, so a judge-side fix that came after the queue started is used (the arm is not
+# involved: the three steps only judge). The queue's checkout, worktrees/v5p4, is never moved by this script.
+R=${R:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd -P)}
 QDIR=${QDIR:-/var/tmp/konductor-owner-queue}
 QLOG=${QLOG:-/var/tmp/konductor-owner-queue.log}
 REST_LOCK=${REST_LOCK:-/var/tmp/konductor-prompt-fix-v4/rest.lock}
@@ -53,11 +56,13 @@ chain_running() { [ -e "$REST_LOCK" ] && ! flock -n "$REST_LOCK" true 2> /dev/nu
 queue_waiting() { [ ! -e "$QLOG" ] || tail -n 1 "$QLOG" | grep -q 'waiting for the study chain'; }
 # queue_start_head: the head the running queue started at (its log's last `queue: start (R ... at <head>)`), or empty.
 queue_start_head() { grep 'queue: start (R ' "$QLOG" 2> /dev/null | tail -n 1 | sed -n 's/.* at \([0-9a-f]*\))$/\1/p'; }
-# queue_is_pass7: the running queue started at R's head, and R's queue script waits for this script's lock.
+# queue_is_pass7: the running queue started at a commit R holds (R's head or before it), and the queue script of that very commit
+# waits for this script's lock, so the running queue re-reads each done mark this script writes.
 queue_is_pass7() {
   local h
   h=$(queue_start_head)
-  [ -n "$h" ] && [ "$h" = "$(git -C "$R" rev-parse --short HEAD 2> /dev/null)" ] && grep -q 'konductor-judge-early.lock' "$W/run-owner-queue.sh" 2> /dev/null
+  [ -n "$h" ] && git -C "$R" merge-base --is-ancestor "$h" HEAD 2> /dev/null \
+    && git -C "$R" show "$h:bench/ops/workspace/run-owner-queue.sh" 2> /dev/null | grep -q 'konductor-judge-early.lock'
 }
 # The same clean environment the steps get, so a stale AWS variable in the owner's shell neither passes nor fails this check.
 aws_ok() { env -i HOME="$HOME" PATH="$PATH" aws sts get-caller-identity --profile "$PROFILE" > /dev/null 2>&1; }
@@ -81,7 +86,7 @@ run_step() {
 checks() {
   chain_running || refuse "the study chain is not running ($REST_LOCK is free); the owner queue runs these steps itself"
   queue_waiting || refuse "the owner queue is not waiting (last log line: $(tail -n 1 "$QLOG")); it runs these steps itself"
-  queue_is_pass7 || refuse "the running owner queue started at $(queue_start_head), not at the head of $R ($(git -C "$R" rev-parse --short HEAD 2> /dev/null)) with the early-lock wait; run the pass 7 restart (run-owner-restart.sh) first"
+  queue_is_pass7 || refuse "the running owner queue started at $(queue_start_head), which is not in $R ($(git -C "$R" rev-parse --short HEAD 2> /dev/null)) or has no early-lock wait; run the pass 7 restart (run-owner-restart.sh) first"
 }
 
 run_all() {

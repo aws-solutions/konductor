@@ -311,6 +311,9 @@ function printJudgePlan(opts, { runDir, benchDir, judges, modes, baseline }) {
   console.log(`calls: ${d.calls} (rubric ${d.byMode.rubric}, pairwise ${d.byMode.pairwise}, graded ${d.byMode.graded}) = ${judges.length} judge(s) x the runs and modes above`);
   console.log(d.cuts.length ? `bundle cuts: ${d.cuts.length} of ${d.runs} run(s)` : 'bundle cuts: none');
   for (const c of d.cuts) console.log(`  ${c.key}: truncatedFiles ${c.truncatedFiles.join(', ') || '-'}; omittedFiles ${c.omittedFiles.join(', ') || '-'}`);
+  // planJudging builds every bundle and refuses (assertBlind) when one still names its arm, so reaching here means none does. The
+  // line is the same one the pack plan prints; the paid pairwise step reads it before it spends (D-324).
+  console.log('arm cues: none (every bundle is blind)');
   console.log(planTail(d));
 }
 
