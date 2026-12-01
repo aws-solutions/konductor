@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import type { Agent } from '../core/agents.ts';
 import type { Clock } from '../core/clock.ts';
 import { ApiError } from '../core/errors.ts';
 import { RunSimulator } from '../core/runs.ts';
@@ -38,6 +39,8 @@ export interface StubOptions {
   behavior?: Behavior;
   /** Replaces the sample shipped library in tests. */
   library?: readonly ShippedWorkflow[];
+  /** Replaces the agent catalog in tests, including an empty one. */
+  agents?: readonly Agent[];
   /** How a long poll waits. The default is a timer on the real clock. */
   pause?: (ms: number) => Promise<void>;
 }
@@ -62,6 +65,7 @@ export async function startStub(
     root,
     behavior: options.behavior ?? FIXTURES[root]?.behavior,
     library: options.library,
+    agents: options.agents,
     store: new WorkflowStore(options.files ?? SAMPLE_FILES),
     runs: new RunSimulator({
       clock,
