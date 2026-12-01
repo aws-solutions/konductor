@@ -46,6 +46,7 @@ fi
 WS=$KONDUCTOR_WS
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+. "$HERE/../lib.sh"
 QUEUE_LOCK=${QUEUE_LOCK:-$REAL_QUEUE_LOCK}
 TESTING=0; [ "$QUEUE_LOCK" = "$REAL_QUEUE_LOCK" ] || TESTING=1
 R=${R:-$(cd "$HERE/../../.." && pwd -P)}
@@ -186,7 +187,7 @@ run_queue() {
   while IFS='|' read -r name kind cap envs cmd; do
     run_step "$name" "$kind" "$cap" "$envs" "$cmd" || exit 1
   done <<< "$STEPS"
-  END_LINE='queue: all 8 steps done'
+  END_LINE=$(queue_done_line "$(printf '%s\n' "$STEPS" | grep -c .)")
   say "$END_LINE"
 }
 

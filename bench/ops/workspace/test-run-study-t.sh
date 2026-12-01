@@ -73,7 +73,7 @@ fs.writeFileSync('$RR/report/refs-report.json', JSON.stringify({ decision: { key
 }
 fresh() {
   rm -rf "$RR" "$RT" "$S4" "$QDIR" "$T/lock" "$T/qlock" "$T/rest.lock" "$T/heavy" "$T/refused"; mkdir -p "$S4" "$QDIR"; : > "$CALLS"
-  freeze; touch "$QDIR/v5q.done"; printf 'ok v5q\nok D-334 recheck (90 counted credits)\nqueue: all 9 steps done\n' > "$QDIR/summary.txt"
+  freeze; touch "$QDIR/v5q.done"; printf 'ok v5q\nok D-334 recheck (90 counted credits)\nqueue: all 8 steps done\n' > "$QDIR/summary.txt"
   write_r
 }
 run() {
@@ -159,7 +159,7 @@ ok
 fresh; rm -rf "$RR/report"; run --foreground; [ $? = 1 ] || fail "R without a report should stop"
 grep -q 'study R ended without a report' "$T/out" && [ "$(nruns)" = 0 ] || fail "R stopped message"
 fresh; printf 'ok v5q\nFAILED carddemo (400 credits)\nqueue: stopped\n' > "$QDIR/summary.txt"; run --foreground; [ $? = 1 ] || fail "stopped queue should stop"
-grep -q 'the owner queue ended without finishing all 9 steps' "$T/out" && [ "$(nruns)" = 0 ] || fail "stopped queue"
+grep -q 'the owner queue ended without finishing all its steps' "$T/out" && [ "$(nruns)" = 0 ] || fail "stopped queue"
 fresh; echo refused > "$T/refused"; run --foreground; [ $? = 1 ] || fail "a recorded refusal should stop"
 grep -q 'a refused read stopped the studies' "$T/out" && [ "$(nruns)" = 0 ] && [ ! -e "$RT/gate.txt" ] || fail "recorded refusal (a WORKS report must not open the gate): $(tail -2 "$T/out")"
 run --plan; grep -q 'PRESENT (a start would stop)' "$T/out" || fail "plan did not show the marker"

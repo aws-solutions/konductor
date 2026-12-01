@@ -58,7 +58,7 @@ bash bench/ops/workspace/run-study-t.sh --plan    # the 40 runs and their cost, 
 bash bench/ops/workspace/run-study-t.sh           # PAID: detaches, waits, checks the gate, then runs; tail -f the log it prints
 ```
 
-The paid start waits, **holding no lock**, while the owner queue holds its lock or the study chain holds its lock, until the queue summary ends with `queue: all 9 steps done` and v5q is marked done, and until study R has finished with its report. A queue that ended any other way, a study R that ended without a report, or a recorded refusal stops it. Then it takes the queue lock, study R's wait lock (so neither can start again meanwhile) and the study lock `/var/tmp/konductor-prompt-fix.lock`, waits for no other bench run, a free heavy lock and a load under 4, and runs. It never edits the owner queue's files, the frozen v5q tree or study R's folder.
+The paid start waits, **holding no lock**, while the owner queue holds its lock or the study chain holds its lock, until the queue summary ends with `queue: all N steps done` (N is the queue's step count, 8 since 2026-12-01) and v5q is marked done, and until study R has finished with its report. A queue that ended any other way, a study R that ended without a report, or a recorded refusal stops it. Then it takes the queue lock, study R's wait lock (so neither can start again meanwhile) and the study lock `/var/tmp/konductor-prompt-fix.lock`, waits for no other bench run, a free heavy lock and a load under 4, and runs. It never edits the owner queue's files, the frozen v5q tree or study R's folder.
 
 Run it from a clean checkout of the bench branch that holds the runner fixes (D-314, D-315), not from the checkout the owner queue or study R runs in.
 

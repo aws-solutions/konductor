@@ -20,7 +20,7 @@
 # manifest ($RMANIFEST), which the arm owner keeps current; none is pinned here.
 #
 # Waits, holding no lock (checking every POLL_S seconds): the owner queue and the study chain must be over, the queue summary ending with
-# "queue: all 9 steps done" and v5q marked done, and study R must have finished with its report. A queue that ended any other way, or a study R that
+# "queue: all N steps done" (any N) and v5q marked done, and study R must have finished with its report. A queue that ended any other way, or a study R that
 # ended without a report, stops this script; a refused read recorded by either study stops it. Only then it takes the queue lock, study R's wait lock
 # (so neither can start again meanwhile) and the study lock $OWN_LOCK, and holds them to the end; it then waits for no other bench run, a free heavy lock
 # and a load under 4. It never edits the owner queue's files, the frozen v5q tree or study R's folder.
@@ -95,13 +95,13 @@ r_state() {
   echo notstarted
 }
 
-# wait_ready: waits, holding no lock, until the owner queue is over (all 9 steps done) and study R has finished with its report.
+# wait_ready: waits, holding no lock, until the owner queue is over (all its steps done) and study R has finished with its report.
 wait_ready() {
   local n=0 q r
   while true; do
     q=$(queue_state); r=$(r_state)
     [ "$r" != refused ] || stop "a refused reference read is recorded ($REFUSED); fix the install and remove that file by hand first. Nothing started"
-    [ "$q" != stopped ] || stop "the owner queue ended without finishing all 9 steps ($QDIR/summary.txt ends with '$(tail -n 1 "$QDIR/summary.txt")'); finish it first. Nothing started"
+    [ "$q" != stopped ] || stop "the owner queue ended without finishing all its steps ($QDIR/summary.txt ends with '$(tail -n 1 "$QDIR/summary.txt")'); finish it first. Nothing started"
     if [ "$q" = finished ]; then
       case "$r" in
         done) say "the owner queue is over and study R has its report: checking the gate"; return 0 ;;
@@ -213,7 +213,7 @@ plan() {
   echo "cap: $(cap_of) credits, hard run limit $(lim_of) each; a run starts only with its limit left under the cap; there is no cap flag"
   echo "arms: the split skills on the frozen v5q arm (variant hash $(node "$H" base-hash | cut -c1-12), from study R's manifest, not pinned here): study R's get arm if its get_skill route read, else its fs arm; the baseline is the frozen arm unchanged"
   q=$(queue_state); r=$(r_state)
-  echo "waits for (holding no lock, every ${POLL_S}s): the owner queue over with all 9 steps done (now $q) and study R's report $RREPORT (now $r)"
+  echo "waits for (holding no lock, every ${POLL_S}s): the owner queue over with all its steps done (now $q) and study R's report $RREPORT (now $r)"
   if [ -s "$RT/gate.txt" ]; then
     echo "gate: frozen at the first start: $(cat "$RT/gate.txt")"
   elif [ -s "$RREPORT" ]; then

@@ -83,14 +83,14 @@ commits_why() {
   done
 }
 
-# wait_queue: waits, holding no lock, until the owner queue is over with all 9 steps done. Stops when the queue ended any other way.
+# wait_queue: waits, holding no lock, until the owner queue is over with all its steps done. Stops when the queue ended any other way.
 wait_queue() {
   local n=0 state
   while true; do
     state=$(queue_state)
     case "$state" in
-      finished) say "the owner queue is over, all 9 steps done: starting"; return 0 ;;
-      stopped) stop "the owner queue ended without finishing all 9 steps ($QDIR/summary.txt ends with '$(tail -n 1 "$QDIR/summary.txt")'); fix the failed step and run the queue again until it ends with 'queue: all 9 steps done', then this script. Nothing started" ;;
+      finished) say "the owner queue is over, all its steps done: starting"; return 0 ;;
+      stopped) stop "the owner queue ended without finishing all its steps ($QDIR/summary.txt ends with '$(tail -n 1 "$QDIR/summary.txt")'); fix the failed step and run the queue again until it ends with 'queue: all N steps done', then this script. Nothing started" ;;
     esac
     [ "$n" = 0 ] || [ $((n % 12)) = 0 ] && say "waiting for the owner queue ($state; $QUEUE_LOCK, $REST_LOCK); checking every ${POLL_S}s"
     n=$((n + 1))
@@ -210,7 +210,7 @@ plan() {
   echo "forecast: $(node "$H" forecast)"
   echo "arms: the frozen v5q arm (variant hash $(node -p "require('$MANIFEST').source.baseArmHash.slice(0, 12)")) plus the five split skills; refs-split-fs keeps the arm's own server (file-read route only), refs-split-get adds the bottom PR's server (get_skill reads references too); refs-split-readable shares the fs tree; refs-split-base is the frozen arm unchanged"
   echo "cap: $(cap_of) credits, hard run limit $(lim_of) each; a run starts only with its limit left under the cap; there is no cap flag"
-  echo "waits for: the owner queue ($QUEUE_LOCK, $REST_LOCK; now $(queue_state)), checking every ${POLL_S}s, holding no lock; starts only when $QDIR/summary.txt ends with \"queue: all 9 steps done\" (and v5q is marked done)"
+  echo "waits for: the owner queue ($QUEUE_LOCK, $REST_LOCK; now $(queue_state)), checking every ${POLL_S}s, holding no lock; starts only when $QDIR/summary.txt ends with \"queue: all N steps done\", any N (and v5q is marked done)"
   echo "stops: a refused reference read (writes $RR/REFUSED; no S, F or T before it is fixed), the first failed run, a wrong kiro-cli sha, a changed arm tree, a frozen arm with another hash, a cap that would pass"
   echo "report: $RR/report/refs-report.md (bench.js refs-report --manifest, free)"
   if [ -e "$RR/REFUSED" ]; then echo "check: $RR/REFUSED: PRESENT (a start would stop)"; else echo "check: no refused read recorded: ok"; fi

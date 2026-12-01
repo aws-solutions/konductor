@@ -11,6 +11,16 @@ stop() { say "STOP: $*"; exit 1; }
 # fail MSG...: "FAIL: MSG" on stdout, then exit 1 (the stub tests' failure line).
 fail() { echo "FAIL: $*"; exit 1; }
 
+# queue_done_line N: the owner queue's last summary line after all its N steps ended ok (run-owner-queue.sh writes it).
+queue_done_line() { echo "queue: all $1 steps done"; }
+# is_queue_done LINE: true when LINE is a queue_done_line of any step count, so a waiter never pins the queue's length
+# (Fable's Q1, 2026-12-01: the queue went from 9 steps to 8). POSIX: a case pattern in place of bash's [[ =~ ]].
+is_queue_done() {
+  case "$1" in "queue: all "*" steps done") ;; *) return 1 ;; esac
+  set -- "${1#queue: all }"; set -- "${1% steps done}"
+  case "$1" in '' | *[!0-9]*) return 1 ;; esac
+}
+
 # measured_of FILE MODEL KIND SIZE: the measured worst case of one call (debt-paid/measured.txt lines: MODEL KIND SIZE WORST)
 # of MODEL, KIND and SIZE (small or large); without a line for the model, the highest of that kind and size; without one,
 # the highest of that kind; else 0. Used by debt-paid/run.sh and run-judge-panel-test.sh.

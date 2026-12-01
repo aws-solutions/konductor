@@ -5,7 +5,7 @@
 #
 # What every batch does, in this order (the pattern of run-study-t.sh):
 #   1. its cap is fixed in batches.json; there is no cap flag;
-#   2. it waits, holding no lock, until the owner queue is over (all 9 steps done), study R has its report, study T has
+#   2. it waits, holding no lock, until the owner queue is over (all its steps done), study R has its report, study T has
 #      its report or a gate refusal, and the batch before it (batches.json order) is done; anything that ended another way stops it;
 #   3. it stops on a refused reference read (the shared REFUSED file), a kiro-cli that is not the pinned build, an expired
 #      AWS profile or kiro login, or a checkout with local changes;
@@ -57,7 +57,7 @@ held() { [ -e "$1" ] && ! flock -n "$1" true 2> /dev/null; }
 queue_state() {
   if held "$QUEUE_LOCK" || held "$REST_LOCK"; then echo running; return; fi
   [ -s "$QDIR/summary.txt" ] || { echo notstarted; return; }
-  [ "$(tail -n 1 "$QDIR/summary.txt")" = "queue: all 9 steps done" ] && { echo finished; return; }
+  is_queue_done "$(tail -n 1 "$QDIR/summary.txt")" && { echo finished; return; }
   echo stopped
 }
 r_state() {
@@ -90,7 +90,7 @@ db_wait_ready() {
   while true; do
     [ ! -e "$REFUSED" ] || stop "a refused reference read is recorded ($REFUSED); fix the install and remove that file by hand first. Nothing started"
     q=$(queue_state); r=$(r_state); t=$(t_state); p=$(prev_state)
-    [ "$q" != stopped ] || stop "the owner queue ended without finishing all 9 steps ($QDIR/summary.txt ends with '$(tail -n 1 "$QDIR/summary.txt")'); finish it first. Nothing started"
+    [ "$q" != stopped ] || stop "the owner queue ended without finishing all its steps ($QDIR/summary.txt ends with '$(tail -n 1 "$QDIR/summary.txt")'); finish it first. Nothing started"
     [ "$r" != stopped ] || stop "study R ended without a report ($RR); finish or fix it first. Nothing started"
     [ "$t" != stopped ] || stop "study T ended without a report or a gate refusal ($RT); finish or fix it first. Nothing started"
     [ "$p" != stopped ] || stop "batch $(bj prev "$BATCH") stopped before it was done ($DBROOT/$(bj prev "$BATCH")); finish it first. Nothing started"

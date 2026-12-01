@@ -27,11 +27,11 @@ process.exit(Number(process.env.FAKE_EXIT || 0));
 `;
 
 /** A fake world: queue, R and T folders in the state given, a fake bench, a test lock. */
-function world({ queue = 'finished', r = 'done', t = 'done' } = {}) {
+function world({ queue = 'finished', r = 'done', t = 'done', steps = 8 } = {}) {
   const d = mkScratch('debt-scripts-');
   const qdir = path.join(d, 'queue');
   fs.mkdirSync(qdir);
-  if (queue !== 'notstarted') fs.writeFileSync(path.join(qdir, 'summary.txt'), queue === 'finished' ? 'x ok\nqueue: all 9 steps done\n' : 'x FAILED\nqueue: stopped at x\n');
+  if (queue !== 'notstarted') fs.writeFileSync(path.join(qdir, 'summary.txt'), queue === 'finished' ? `x ok\nqueue: all ${steps} steps done\n` : 'x FAILED\nqueue: stopped at x\n');
   const rr = path.join(d, 'rr');
   fs.mkdirSync(path.join(rr, 'report'), { recursive: true });
   if (r === 'done') fs.writeFileSync(path.join(rr, 'report', 'refs-report.json'), '{}');
@@ -89,13 +89,22 @@ test('lib: a cap flag is refused; the cap comes only from batches.json', () => {
 });
 
 test('lib: waits holding no lock while the queue, R or T is not over, and stops on one that ended another way', () => {
-  for (const [state, want] of [[{ queue: 'notstarted' }, /still waiting after 2 checks \(owner queue: notstarted/], [{ queue: 'stopped' }, /owner queue ended without finishing all 9 steps/],
+  for (const [state, want] of [[{ queue: 'notstarted' }, /still waiting after 2 checks \(owner queue: notstarted/], [{ queue: 'stopped' }, /owner queue ended without finishing all its steps/],
     [{ r: 'stopped' }, /study R ended without a report/], [{ t: 'notstarted' }, /still waiting after 2 checks .*study T: notstarted/]]) {
     const { env } = world(state);
     const r = run('run-debt-p1.sh', env);
     assert.notEqual(r.status, 0);
     assert.match(r.stdout, want);
     assert.equal(paid(env).length, 0);
+  }
+});
+
+test('Q1: a queue that ended with all its steps done lets the batch start, whether it had 8 steps or 9', () => {
+  for (const steps of [8, 9]) {
+    const { env } = world({ steps });
+    const r = run('run-debt-p1.sh', env);
+    assert.equal(r.status, 0, `${steps} steps: ${r.stdout}${r.stderr}`);
+    assert.ok(paid(env).length > 0, `${steps} steps: the batch judged`);
   }
 });
 

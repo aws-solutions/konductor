@@ -13,11 +13,11 @@ queue_running() {
   return 1
 }
 
-# queue_state: running, finished (the summary ends with all 9 steps done and v5q is marked done), stopped (a summary that says anything else) or notstarted.
+# queue_state: running, finished (the summary ends with "queue: all N steps done", any N, and v5q is marked done), stopped (a summary that says anything else) or notstarted.
 queue_state() {
   if queue_running; then echo running; return; fi
   [ -s "$QDIR/summary.txt" ] || { echo notstarted; return; }
-  [ -e "$QDIR/v5q.done" ] && [ "$(tail -n 1 "$QDIR/summary.txt")" = "queue: all 9 steps done" ] && { echo finished; return; }
+  [ -e "$QDIR/v5q.done" ] && is_queue_done "$(tail -n 1 "$QDIR/summary.txt")" && { echo finished; return; }
   echo stopped
 }
 

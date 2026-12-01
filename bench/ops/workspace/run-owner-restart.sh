@@ -196,7 +196,7 @@ restart() {
   if [ ! -f "$TAIL/$STUDY_T" ]; then say "study T: not built ($TAIL/$STUDY_T); start it by hand when it exists"
   elif t_out=$(clean_env bash "$TAIL/$STUDY_T" --plan 2>&1) && ! echo "$t_out" | grep -q '^check: .*: NO'; then start "study T" "$TAIL" "$STUDY_T"
   else say "study T: NOT started (its --plan is not ok: $(echo "$t_out" | grep '^check: .*: NO' | head -1)); the queue and study R run; start T by hand once its plan is ok: bash $TAIL/$STUDY_T"; fi
-  say "now: the owner queue waits for the study chain, then runs its 9 steps on arm ${PASS_HASH:0:12}; study R waits for the queue; study T (if started) waits for R. Watch: tail -f /var/tmp/konductor-owner-queue.log"
+  say "now: the owner queue waits for the study chain, then runs its steps on arm ${PASS_HASH:0:12}; study R waits for the queue; study T (if started) waits for R. Watch: tail -f /var/tmp/konductor-owner-queue.log"
 }
 
 plan() {
@@ -216,8 +216,8 @@ plan() {
     echo "would fast-forward $d from $(git -C "$d" rev-parse --short HEAD) to $(git -C "$SELF" rev-parse --short HEAD) ($([ -z "$(git -C "$d" status --porcelain)" ] && echo clean || echo "DIRTY: a restart would refuse"))"
   done
   echo "would check: the arm builds as ${PASS_HASH:0:12} (free v5q --plan in a scratch folder), the kiro-cli pin, the AWS profile, then both new --plan outputs"
-  echo "would start: bash $V5P4/$W/run-owner-queue.sh (the owner queue: waits for the study chain, then its 9 steps on arm ${PASS_HASH:0:12})"
-  echo "then, after its log shows 'queue: start': bash $REFS/$W/run-refs-split.sh (study R: waits for the queue to finish all 9 steps)"
+  echo "would start: bash $V5P4/$W/run-owner-queue.sh (the owner queue: waits for the study chain, then its steps on arm ${PASS_HASH:0:12})"
+  echo "then, after its log shows 'queue: start': bash $REFS/$W/run-refs-split.sh (study R: waits for the queue to finish all its steps)"
   if [ -f "$SELF/$STUDY_T" ]; then
     echo "then, after R: bash $TAIL/$STUDY_T (study T, from its own checkout, only if its --plan there is ok after the fast-forward)"
     echo "study T --plan: $(clean_env bash "$SELF/$STUDY_T" --plan 2>&1 | head -1)"

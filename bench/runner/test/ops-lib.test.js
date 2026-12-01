@@ -68,6 +68,15 @@ test('kiro_pinned stops every paid call while study R has recorded a refused ref
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('Q1: queue_done_line names the step count; is_queue_done takes any count and nothing else; no waiter checks a literal count', () => {
+  assert.equal(sh('queue_done_line 8').stdout, 'queue: all 8 steps done\n');
+  for (const n of [8, 9]) assert.equal(sh(`is_queue_done "$(queue_done_line ${n})"`).status, 0, `${n} steps`);
+  for (const bad of ['queue: stopped at x', 'queue: all steps done', 'queue: all x steps done', 'queue: all 9 steps done!', ' queue: all 9 steps done', '']) {
+    assert.equal(sh(`is_queue_done '${bad}'`).status, 1, bad);
+  }
+  for (const rel of opsScripts()) assert.doesNotMatch(fs.readFileSync(path.join(OPS, rel), 'utf8'), /= "queue: all [0-9]+ steps done"/, rel);
+});
+
 test('no ops script keeps a copy of a lib.sh helper line, and each one that sources lib.sh names a path that exists (B-005)', () => {
   const helpers = fs.readFileSync(LIB, 'utf8').split('\n').filter((l) => /^(say|stop|fail)\(\) \{/.test(l));
   assert.equal(helpers.length, 3, 'lib.sh defines say, stop and fail on one line each');
