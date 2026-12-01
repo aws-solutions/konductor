@@ -1,6 +1,6 @@
 ---
 name: verification
-description: 'Use when you fix a bug, add a feature or refactor, and before saying it is done: run tests before and after, show the output, run the checker skill. Covers TDD, test-first, spec-first and maker-checker. Not for reviewing someone else''s diff (use code-review).'
+description: 'Use when you fix a bug, add a feature or refactor, and before saying it is done: run tests before and after and show the output. Run the checker your orchestrator names, or say which one has not run. Covers TDD, test-first, spec-first and maker-checker. Not for reviewing someone else''s diff (use code-review).'
 version: 1.0.3
 tags: [skill, behavioral, verification, tdd, evidence, quality]
 ---
@@ -17,7 +17,9 @@ Load this skill before you say a task with a testable outcome is done, and befor
 
 ## TDD Workflow
 
-For code changes, follow these phases in order. Do not skip phases. For a document or infrastructure change with no test to write, keep SPEC, then build or validate the change instead of RED, GREEN and REFACTOR, then run VERIFY if the repo has tests that cover the change, and go to EVIDENCE. For a refactor, which keeps behavior, skip RED and GREEN: run the existing tests before and after the change and show both outputs. If no existing test covers the code you change, write a test for its current behavior first, or say in the reply that the refactor is unverified for that code.
+For code changes, follow these phases in order. Do not skip phases. For a document or infrastructure change with no test to write, keep SPEC, then build or validate the change instead of RED, GREEN and REFACTOR, then run VERIFY if the repo has tests that cover the change, and go to EVIDENCE.
+
+**Refactor.** A refactor keeps behavior, so skip RED and GREEN. Run the existing tests before and after the change and show both outputs. If no test covers the code you change, first write a test for its current behavior, or say in the reply that the refactor is unverified for that code.
 
 1. **SPEC** — Define success criteria before implementation. What must be true when done?
 2. **RED** — Write a failing test. Run it. Confirm it FAILS. Show the output.
@@ -46,7 +48,7 @@ For code changes, follow these phases in order. Do not skip phases. For a docume
 | Phase    | Action             | Required Evidence                       |
 | -------- | ------------------ | --------------------------------------- |
 | Build    | Run build command  | Exit code 0, no errors in output        |
-| Test     | Execute test suite | All tests pass (full output shown)      |
+| Test     | Execute test suite | All tests pass (full output shown), or the reply names what could not run (see When You Cannot Verify) |
 | Artifact | Generate document  | The named checker passes, or the reply names it as still to run, or says none applies |
 | Manual   | Test the feature   | Describe exactly what was observed      |
 
