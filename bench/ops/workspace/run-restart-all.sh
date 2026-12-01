@@ -16,6 +16,10 @@
 # The queue goes first and this script waits until it holds its lock, so no waiter reads the old 'queue: stopped' summary.
 # It refuses when a paid step runs now (a bench.js run or the Claude Code kit), when PATH names a removed Kiro Crew
 # runtime, when a checkout is not at its pin or not clean, or when a launcher is missing.
+# Second restart (2026-12-01 17:08 UTC: the queue stopped on skillprobe's own cap): the checkouts move from 8e3c1470f and
+# f85074435 to the cap-stop fix (a step that stops at its cap with runs left ends partial, exit 4, and the queue goes on).
+# Every waiter must expect the queue's own step count (all 9 at these pins; Fable's Q1): ra_steps_why checks it at the
+# commits the jobs will run, and debt-batches and plant-runs are not moved.
 # Before anything starts (Fable 2026-12-01: rebuild the arm first, restart once):
 #  1. Three checkouts move by `git merge --ff-only` only, each from the commit its job stopped on to the commit that holds the
 #     D-347 fix (a run killed at its hard credit limit is a result; a run starts only while the credits left cover the larger of
@@ -39,10 +43,10 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 . "$HERE/debt-batch/lib.sh"
 WS=${KONDUCTOR_WS:-}
 QSTART_WAIT=${RA_QSTART_WAIT:-120}
-OLD_Q=${RA_OLD:-f06f2f9bfa817c9469b8e7c5ff9319ff3c74dd7a}
-OLD_T=${RA_OLD_T:-7e1755fd0f727cd61fb29f5d4e83df3526daaeb2}
-NEW_Q=${RA_NEW_Q:-8e3c1470fd9b9ea79a5b29ffe28cd6197623310e}
-NEW_T=${RA_NEW_T:-f85074435d36f6488f97699ce5ed89e2d1975c75}
+OLD_Q=${RA_OLD:-8e3c1470fd9b9ea79a5b29ffe28cd6197623310e}
+OLD_T=${RA_OLD_T:-f85074435d36f6488f97699ce5ed89e2d1975c75}
+NEW_Q=${RA_NEW_Q:-cdfca5eb7377ececb07b131d300269bb79584687}
+NEW_T=${RA_NEW_T:-e2ca5e400a777378284dbba727461ab1d2c2dd60}
 OLD_HASH=9d4b704dec8349d4c538b009648915922ae9f2bf397039ecdc83eae414ae9c6e
 NEW_HASH=${RA_NEW_HASH:-57e487c3199ad3fe0cd61337c1f8f6695682dc688e7de167b32b8bb9f938e420}
 FU=${RA_FU:-/var/tmp/konductor-prompt-fix-v4/followup}
@@ -109,6 +113,37 @@ arm_pins_of() {
   echo "$(sed -n 's/^ARM_HASH=//p' "$WS/$1/bench/ops/workspace/run-owner-queue.sh" 2> /dev/null) $(node -p "require('$WS/$1/bench/suites/references-read-split.manifest.json').source.baseArmHash" 2> /dev/null)"
 }
 
+# ra_steps_of CHECKOUT COMMIT: the owner queue's step count in CHECKOUT's run-owner-queue.sh at COMMIT (its STEPS lines).
+ra_steps_of() {
+  git -C "$WS/$1" show "$2:bench/ops/workspace/run-owner-queue.sh" 2> /dev/null \
+    | awk "/^STEPS='/ { f = 1 } f { n++ } f && /'\$/ && !/^STEPS='\$/ { print n; exit }"
+}
+# ra_waits_of CHECKOUT COMMIT: the end lines CHECKOUT's waiters wait for at COMMIT ("queue: all N steps done", or "any" when
+# they read it with is_queue_done, Q1), one a line.
+ra_waits_of() {
+  local f
+  for f in run-refs-split.sh run-study-t.sh debt-batch/lib.sh refs-study-lib.sh; do
+    git -C "$WS/$1" show "$2:bench/ops/workspace/$f" 2> /dev/null | grep -o 'queue: all [0-9]* steps done\|is_queue_done' | sed 's/^is_queue_done$/any/'
+  done | sort -u
+}
+# ra_steps_why: empty when the queue's step count at the commit it will run is the count every checkout's waiters wait for
+# (at the commit each will run: a move's target, else its HEAD); else why not. Nothing may mix a queue of 8 with waiters of 9.
+ra_steps_why() {
+  local n co at w bad=
+  n=$(ra_steps_of worktrees/v5p4 "$NEW_Q")
+  [ -n "$n" ] || { [ "$GIT_CHECK" = 0 ] && return 0; echo "no STEPS in run-owner-queue.sh at ${NEW_Q:0:9}"; return; }
+  for co in worktrees/v5p4 worktrees/refs-split worktrees/refs-tail worktrees/debt-batches worktrees/plant-runs; do
+    at=$(awk -v c="$co" '$1 == c { print $3 }' <<< "$MOVES"); [ -n "$at" ] || at=HEAD
+    # A move's target may not be fetched into that checkout yet: fetch its branch (refs only; nothing moves here).
+    git -C "$WS/$co" cat-file -e "$at^{commit}" 2> /dev/null || git -C "$WS/$co" fetch -q origin "$(awk -v c="$co" '$1 == c { print $4 }' <<< "$MOVES")" 2> /dev/null
+    [ -n "$(ra_waits_of "$co" "$at")" ] || { [ "$GIT_CHECK" = 0 ] || [ ! -d "$WS/$co" ] || bad="$bad $co has no readable wait at ${at:0:9}"; continue; }
+    for w in $(ra_waits_of "$co" "$at" | sed 's/^queue: all \([0-9]*\) steps done$/\1/'); do
+      [ "$w" = any ] || [ "$w" = "$n" ] || bad="$bad $co waits for $w"
+    done
+  done
+  [ -z "$bad" ] || echo "the queue at ${NEW_Q:0:9} has $n steps, but$bad"
+}
+
 # ra_move_why: empty when every move is done or may be done now and the arm folders are as expected; else why not.
 ra_move_why() {
   local co from to br job head h
@@ -124,6 +159,7 @@ ra_move_why() {
     held "$(ra_job_lock "$job")" && { echo "the $job job holds its lock: $co is not moved while it runs"; return; }
     [ ! -e "$(ra_job_runs "$job")" ] || { echo "study $job has runs ($(ra_job_runs "$job")): $co is not moved under them"; return; }
   done <<< "$MOVES"
+  ra_steps_why
   h=$(rec variantHash)
   [ -z "$h" ] || [ "$h" = "$OLD_HASH" ] || [ "$h" = "$NEW_HASH" ] || { echo "the frozen v5q arm is $h, neither the old ${OLD_HASH:0:12} nor the new ${NEW_HASH:0:12}"; return; }
   if [ "$h" = "$OLD_HASH" ]; then
@@ -164,16 +200,22 @@ ra_plan() {
   local name co s kind why
   why=$(why_not)
   echo "restart all (free plan: nothing started)"
-  local co from to br job left
+  local co from to br job left n at
   if ra_pending; then echo "  pass 8 arm: not rebuilt and agreed yet; the restart refuses until its hash and commits are set"; fi
   while read -r co from to br job; do
-    if [ "$(git -C "$WS/$co" rev-parse HEAD 2> /dev/null)" = "$to" ]; then echo "  $co: at ${to:0:9}"; else echo "  $co: would move ${from:0:9} -> ${to:0:9} by fast-forward (the D-347 fix and the pass 8 arm ${NEW_HASH:0:12})"; fi
+    if [ "$(git -C "$WS/$co" rev-parse HEAD 2> /dev/null)" = "$to" ]; then echo "  $co: at ${to:0:9}"; else echo "  $co: would move ${from:0:9} -> ${to:0:9} by fast-forward (the D-347 and cap-stop fixes, the arm ${NEW_HASH:0:12})"; fi
   done <<< "$MOVES"
   left=$(node -p "Math.round((270 - 112.16) * 100) / 100")
   if [ "$(rec variantHash)" = "$OLD_HASH" ]; then
     echo "  v5q: the old frozen arm ${OLD_HASH:0:12} ($V5Q) and the skillprobe runs made on it ($SPR: 7 runs, 112.16 credits) move aside, kept as a record, not deleted"
   fi
-  echo "  skillprobe: starts fresh on the new arm (all 18 runs); the 112.16 credits spent on the old arm stay counted against its approved 270, so $left are left, at 30 a run (owner 2026-12-01, was 15): 5 runs are sure to start, the rest only while earlier runs cost less; no spend past 270"
+  if [ "$(rec variantHash)" = "$OLD_HASH" ]; then
+    echo "  skillprobe: starts fresh on the new arm (all 18 runs); the 112.16 credits spent on the old arm stay counted against its approved 270, so $left are left, at 30 a run (owner 2026-12-01, was 15): 5 runs are sure to start, the rest only while earlier runs cost less; no spend past 270"
+  else
+    echo "  skillprobe: resumes on the frozen arm: $(find "$SPR" -name 'r*.done' 2> /dev/null | wc -l) of 18 runs done, $(node "$HERE/../prompt-fixes/study.js" spent "$SPR" 2> /dev/null | cut -d' ' -f1) of 270 credits spent; a run starts only while its worst case fits, else the step ends partial (exit 4) and the queue goes on"
+  fi
+  n=$(ra_steps_of worktrees/v5p4 "$NEW_Q")
+  echo "  queue steps: ${n:-unknown} at ${NEW_Q:0:9}; the waiters wait for: $(for co in worktrees/v5p4 worktrees/refs-split worktrees/refs-tail worktrees/debt-batches worktrees/plant-runs; do at=$(awk -v c="$co" '$1 == c { print $3 }' <<< "$MOVES"); printf '%s %s; ' "${co#worktrees/}" "$(ra_waits_of "$co" "${at:-HEAD}" | sed 's/^queue: all \([0-9]*\) steps done$/\1/' | paste -sd/ -)"; done)"
   while read -r name co s kind; do
     case "$(job_state "$name" "$kind")" in
       running) echo "  $name: running or waiting: skipped" ;;

@@ -822,12 +822,15 @@ const git = (cwd, ...a) => spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user
  * A local origin: the old commit (the queue's arm pins `h-old` in run-owner-queue.sh and study R's manifest) and, on branch
  * crew/mate/v5p4-d347, the new one (both pin `h-new`). worktrees/v5p4, refs-split and refs-tail are clones checked out at `at`.
  */
-function raRepos(d, ws, at) {
+function raRepos(d, ws, at, { steps = 9, waits = 9 } = {}) {
   const origin = path.join(d, 'origin');
   const pin = (h) => {
     fs.mkdirSync(path.join(origin, 'bench', 'ops', 'workspace'), { recursive: true });
     fs.mkdirSync(path.join(origin, 'bench', 'suites'), { recursive: true });
-    fs.writeFileSync(path.join(origin, 'bench', 'ops', 'workspace', 'run-owner-queue.sh'), `ARM_HASH=${h}\n`);
+    // The queue's step list and study R's wait for its end line, so restart-all can check the two agree (Q1).
+    const list = Array.from({ length: steps }, (_, i) => `s${i}|arm|x|-|x.sh`).join('\n');
+    fs.writeFileSync(path.join(origin, 'bench', 'ops', 'workspace', 'run-owner-queue.sh'), `ARM_HASH=${h}\nSTEPS='${list}'\n`);
+    fs.writeFileSync(path.join(origin, 'bench', 'ops', 'workspace', 'run-refs-split.sh'), `[ "$(tail -n 1 s)" = "queue: all ${waits} steps done" ]\n`);
     fs.writeFileSync(path.join(origin, 'bench', 'suites', 'references-read-split.manifest.json'), JSON.stringify({ source: { baseArmHash: h } }));
   };
   fs.mkdirSync(origin);
@@ -852,10 +855,10 @@ function raRepos(d, ws, at) {
 }
 const head = (v) => git(v, 'rev-parse', 'HEAD').stdout.trim();
 
-function raWorld({ queueTakesLock = true, at = 'new', frozen = 'h-new' } = {}) {
+function raWorld({ queueTakesLock = true, at = 'new', frozen = 'h-new', steps = 9, waits = 9 } = {}) {
   const w = world({ queue: 'stopped', r: 'notstarted', t: 'notstarted' });
   const ws = path.join(w.d, 'ws');
-  const repo = raRepos(w.d, ws, at);
+  const repo = raRepos(w.d, ws, at, { steps, waits });
   const fu = path.join(w.d, 'followup');
   fs.mkdirSync(path.join(fu, 'v5q'), { recursive: true });
   fs.writeFileSync(path.join(fu, 'v5q', 'plan.json'), JSON.stringify({ arm: 'konductor-adaptive-v5q', variantHash: frozen }));
@@ -896,6 +899,18 @@ test('restart-all: starts the queue first and waits for its lock, then R, T, P1 
     assert.match(r.stdout, /queue: holds its lock[\s\S]*OC: running or waiting: skipped[\s\S]*restart done/);
     assert.match(r.stdout, /P3: done: skipped/);
   } finally { oc.kill(); }
+});
+
+test('restart-all: the queue step count and every waiter agree (Q1), or nothing starts: a queue of 8 with waiters of 9 refuses', () => {
+  const ok = raWorld();
+  const p = run('run-restart-all.sh', ok.env, ['--plan']);
+  assert.match(p.stdout, /queue steps: 9 at \S+; the waiters wait for: v5p4 9; refs-split 9; refs-tail 9; /);
+  const bad = raWorld({ steps: 8, waits: 9 });
+  const q = run('run-restart-all.sh', bad.env, ['--plan']);
+  assert.match(q.stdout, /check: the queue at \S+ has 8 steps, but worktrees\/v5p4 waits for 9 worktrees\/refs-split waits for 9 worktrees\/refs-tail waits for 9 \(the restart would stop\)/);
+  const r = run('run-restart-all.sh', bad.env, []);
+  assert.notEqual(r.status, 0);
+  assert.equal(calls(bad.env).length, 0);
 });
 
 test('restart-all: no job after the queue starts when the queue does not take its lock', () => {
