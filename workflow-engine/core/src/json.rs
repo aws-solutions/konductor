@@ -182,6 +182,9 @@ pub struct Lenient {
     /// The keys that the top-level object has more than once, each listed once per repeat. The value of such a key is
     /// the last one. A key repeated deeper in the value is not listed.
     pub repeated_keys: Vec<String>,
+    /// Every key that an object repeats, at any depth, as the keys leading to it, the repeated key last. An array on
+    /// the way is `[]`.
+    pub repeated_paths: Vec<Vec<String>>,
 }
 
 /// Like [`parse`], for reading a file that another program loads, so that this reader does not refuse what that
@@ -189,10 +192,13 @@ pub struct Lenient {
 /// decides what a repeat of a top-level key means, and a repeat deeper in the value is ignored.
 pub fn parse_lenient(text: &str) -> Result<Lenient, ParseError> {
     let mut parser = Parser::new(text, MAX_LENIENT_DEPTH, true);
-    parser.finish().map(|(value, repeated_keys)| Lenient {
-        value,
-        repeated_keys,
-    })
+    parser
+        .finish()
+        .map(|(value, repeated_keys, repeated_paths)| Lenient {
+            value,
+            repeated_keys,
+            repeated_paths,
+        })
 }
 
 struct Parser<'a> {
@@ -203,6 +209,9 @@ struct Parser<'a> {
     /// key is recorded), and a number too large for an f64 is refused.
     allow_repeats: bool,
     repeated: Vec<String>,
+    /// The keys on the way to the value being read, and where each repeated key was.
+    path: Vec<String>,
+    repeated_paths: Vec<Vec<String>>,
 }
 
 impl<'a> Parser<'a> {
@@ -213,16 +222,23 @@ impl<'a> Parser<'a> {
             max_depth,
             allow_repeats,
             repeated: Vec::new(),
+            path: Vec::new(),
+            repeated_paths: Vec::new(),
         }
     }
 
     /// The one value of the text, and the top-level keys it repeats.
-    fn finish(&mut self) -> Result<(Json, Vec<String>), ParseError> {
+    #[allow(clippy::type_complexity)]
+    fn finish(&mut self) -> Result<(Json, Vec<String>, Vec<Vec<String>>), ParseError> {
         self.skip_space();
         let value = self.value(0)?;
         self.skip_space();
         if self.at == self.bytes.len() {
-            Ok((value, std::mem::take(&mut self.repeated)))
+            Ok((
+                value,
+                std::mem::take(&mut self.repeated),
+                std::mem::take(&mut self.repeated_paths),
+            ))
         } else {
             Err(ParseError::Syntax)
         }
@@ -286,12 +302,18 @@ impl<'a> Parser<'a> {
             self.skip_space();
             self.expect(b':')?;
             self.skip_space();
-            let value = self.value(depth)?;
+            self.path.push(key.clone());
+            let value = self.value(depth);
+            self.path.pop();
+            let value = value?;
             let repeated_key = key.clone();
             if map.insert(key, value).is_some() {
                 if !self.allow_repeats {
                     return Err(ParseError::DuplicateKey);
                 }
+                let mut at = self.path.clone();
+                at.push(repeated_key.clone());
+                self.repeated_paths.push(at);
                 // `depth` is 1 for the top-level object.
                 if depth == 1 {
                     self.repeated.push(repeated_key);
@@ -322,7 +344,10 @@ impl<'a> Parser<'a> {
         }
         loop {
             self.skip_space();
-            items.push(self.value(depth)?);
+            self.path.push("[]".to_string());
+            let item = self.value(depth);
+            self.path.pop();
+            items.push(item?);
             self.skip_space();
             match self.peek() {
                 Some(b',') => self.at += 1,
