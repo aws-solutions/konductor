@@ -173,24 +173,15 @@ CI runs it on each pull request, and `npm test` includes it.
 
 `POST /api/workflows` writes `<name>.yml` in the workflow folder and makes it
 the root of this session, as a Library copy does, and the new file starts
-untrusted. The body carries the `name` and, optionally, the `text` to write.
-A text is held to the rules of a save: it must pass the same check as
+untrusted. The body carries the `name` and the `text` to write, both required.
+The text is held to the rules of a save: it must pass the same check as
 `POST /api/validate` with no errors, a `name` key in it must equal the `name`
 asked for, and it is refused with the same 413 and the same 422
-`invalid_workflow` diagnostics. With no text the server writes the smallest
-valid workflow: the `format`, the `name`, a `version`, a placeholder
-`intent.outcome` and one stage with a `name` and the first agent that
-`GET /api/agents` lists.
+`invalid_workflow` diagnostics. The check does not require the agents the text
+names to be installed, so a server with an empty agent catalog still creates.
 
-A server with no agent to name cannot write that file, because its one stage
-has to name an installed agent, so a create with no text is refused with 409
-`no_agents` and a `fix` that says how to install them. A create that carries
-its own text is unaffected: the text names its own agents, and the check does
-not require them to be installed.
-
-The refusals come in this order: the body, the text, an empty agent catalog
-for a create with no text (409 `no_agents`), a name the folder already has
-(409 `conflict`, never overwritten), and a run active anywhere in the
+The refusals come in this order: the body, the text, a name the folder already
+has (409 `conflict`, never overwritten), and a run active anywhere in the
 workspace (409 `already_running`, which names that run). Each one writes no
 file and leaves the root where it was. If a create gets no reply, a 408, 429
 or 5xx, or an unreadable 200 response, the page reads `GET /api/workflow` and

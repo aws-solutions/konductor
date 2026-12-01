@@ -2,11 +2,6 @@
 /** Calls the create route over HTTP and checks every answer. */
 import { describe, expect, it } from 'vitest';
 import { isName, MAX_TEXT_BYTES } from '../core/contract.ts';
-import {
-  DEFAULT_OUTCOME,
-  firstAgent,
-  newWorkflowText,
-} from '../core/new-workflow.ts';
 import { DEFAULT_STAGE_MS } from '../core/runs.ts';
 import { expectContract, expectError } from '../test-support/contract.ts';
 import { useStub } from '../test-support/harness.ts';
@@ -22,6 +17,17 @@ stages:
     agent: k-developer
   - name: review
     agent: k-quality-assurance
+`;
+
+/** A one-stage workflow that passes the check, for a name under test. */
+const oneStage = (name: string) => `format: konductor/1
+name: ${name}
+version: 0.1.0
+intent:
+  outcome: The change is reviewed
+stages:
+  - name: agent-1
+    agent: k-developer
 `;
 
 describe('POST /api/workflows with a text of its own', () => {
@@ -110,56 +116,10 @@ describe('POST /api/workflows with a text of its own', () => {
   });
 });
 
-describe('POST /api/workflows with no text', () => {
-  const stub = useStub();
-
-  it('writes the smallest valid workflow and opens it', async () => {
-    const reply = await stub().client.post(PATH, { name: 'my-workflow' });
-
-    expectContract(reply, 'POST', PATH);
-    expect(reply.status).toBe(200);
-    expect(reply.body).toMatchObject({
-      name: 'my-workflow',
-      text: newWorkflowText('my-workflow'),
-      read_only: false,
-      diagnostics: [],
-      view: {
-        name: 'my-workflow',
-        intent: { outcome: DEFAULT_OUTCOME },
-        stages: [{ name: 'agent-1', kind: 'agent', agent: firstAgent() }],
-      },
-    });
-  });
-
-  it('names the first agent that GET /api/agents lists', async () => {
-    const agents = await stub().client.get('/api/agents');
-    const first = (agents.body as { agents: { id: string }[] }).agents[0]!;
-
-    const reply = await stub().client.post(PATH, { name: 'my-workflow' });
-
-    expect(reply.body).toMatchObject({
-      view: { stages: [{ agent: first.id }] },
-    });
-  });
-});
-
-describe('POST /api/workflows with no agent to name', () => {
+describe('POST /api/workflows on a server with no agent installed', () => {
   const stub = useStub({ agents: [] });
 
-  it('refuses a create with no text and says how to fix it', async () => {
-    const reply = await stub().client.post(PATH, { name: 'my-workflow' });
-
-    expectError(reply, 409, 'no_agents');
-    expect(reply.body).toMatchObject({
-      fix: expect.stringContaining('konductor install'),
-    });
-    expect(await stub().client.get('/api/workflow')).toMatchObject({
-      status: 200,
-      body: { name: 'hello' },
-    });
-  });
-
-  it('still creates from a text of the caller own, which names its agents', async () => {
+  it('creates from the text, which names its own agents', async () => {
     const reply = await stub().client.post(PATH, {
       name: 'two-stages',
       text: TWO_STAGES,
@@ -188,7 +148,10 @@ describe('POST /api/workflows when the workspace is busy', () => {
     expect(started.status).toBe(202);
     const runId = (started.body as { run_id: string }).run_id;
 
-    const refused = await stub().client.post(PATH, { name: 'my-workflow' });
+    const refused = await stub().client.post(PATH, {
+      name: 'my-workflow',
+      text: oneStage('my-workflow'),
+    });
     expectError(refused, 409, 'already_running');
     expect(refused.body).toMatchObject({ run_id: runId });
     expect(await stub().client.get('/api/workflow')).toMatchObject({
@@ -198,7 +161,10 @@ describe('POST /api/workflows when the workspace is busy', () => {
 
     stub().clock.advance(2 * DEFAULT_STAGE_MS);
     expect(
-      await stub().client.post(PATH, { name: 'my-workflow' }),
+      await stub().client.post(PATH, {
+        name: 'my-workflow',
+        text: oneStage('my-workflow'),
+      }),
     ).toMatchObject({ status: 200, body: { name: 'my-workflow' } });
   });
 });
@@ -208,7 +174,10 @@ describe('POST /api/workflows on a name it cannot use', () => {
 
   it('never overwrites an existing workflow', async () => {
     expectError(
-      await stub().client.post(PATH, { name: 'hello' }),
+      await stub().client.post(PATH, {
+        name: 'hello',
+        text: oneStage('hello'),
+      }),
       409,
       'conflict',
     );
@@ -222,15 +191,23 @@ describe('POST /api/workflows on a name it cannot use', () => {
     'reuses the workflow name rule for %j',
     async (name) => {
       expect(isName(name)).toBe(false);
-      expectError(await stub().client.post(PATH, { name }), 400, 'bad_name');
+      expectError(
+        await stub().client.post(PATH, { name, text: oneStage('my-workflow') }),
+        400,
+        'bad_name',
+      );
     },
   );
 
   it.each([
-    ['no name', {}],
-    ['a name that is not a string', { name: 7 }],
+    ['no name', { text: oneStage('my-workflow') }],
+    ['no text', { name: 'my-workflow' }],
+    ['a name that is not a string', { name: 7, text: oneStage('my-workflow') }],
     ['a text that is not a string', { name: 'my-workflow', text: 7 }],
-    ['an unknown field', { name: 'my-workflow', extra: true }],
+    [
+      'an unknown field',
+      { name: 'my-workflow', text: oneStage('my-workflow'), extra: true },
+    ],
   ])('refuses a body with %s', async (_kind, body) => {
     expectError(await stub().client.post(PATH, body), 400, 'bad_request');
   });
