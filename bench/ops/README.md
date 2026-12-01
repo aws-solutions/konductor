@@ -54,6 +54,10 @@ is the docs owner's page and points here.
 | `debt-paid/prep.js` | Helpers of `debt-paid/run.sh`: each call's prompt and bundle (the map step's template, the recheck bundle, a new task's batch author prompt), its result and its real credits. Free. |
 | `debt-paid/apply-recheck.js` | Free. Records a recheck job's results in `review.recheck` (family, model, date, items, the task's current `version`) for each task whose four items pass; a task with a fail is not recorded and not ruled: its fails go to the scenario's `HAND-EDITS.md` for Fable. Default is a plan. `families` checks that the reviewer is neither the task's author family, its editor family nor Claude. |
 | `debt-paid/prompts/cx-recheck.md` | The D-275 recheck prompt: hidden tests and goldens of a CardDemo task against its rules, interface and COBOL; a list of mismatches in `recheck.json`. |
+| `debt-paid/measured.txt` | The highest measured cost of a debt-paid call by model, kind and bundle size: each call's worst case in `debt-paid/run.sh`. |
+| `debt-paid/prompts/D-81.md` | The D-81 second-author brief: a `tests` check for a probe task. |
+| `debt-paid/prompts/D-102.md` | The D-102 second-author brief: a shallow answer that is not a copy of the empty one. |
+| `debt-paid/prompts/D-115.md` | The D-115 second-author brief: the testing task's mutant kit. |
 | `debt-paid/prompts/D-123-W1.md` | The D-123 writer brief: an env-free shared limiter in `t5-qa-flaky-fix`. |
 | `debt-paid/prompts/D-137-W1.md` | What the dropped `t1-refactor-permission-boundary` drafts got wrong, added to its T1 author prompt. |
 | `debt-paid/prompts/D-137-W2.md` | What the dropped `t1-refactor-logging-migration` draft got wrong, added to its T1 author prompt. |
@@ -68,6 +72,9 @@ is the docs owner's page and points here.
 | `lite-rejudge-gap.js` | The judged gap per task, first pass against the re-judge. Free. |
 | `rebuild-arm-venv.sh` | Checks (`--check`) or rebuilds the arm venv on a Python 3.12 outside the Kiro Crew runtime, with the pinned wheels; keeps the old one as `.broken`. Free; downloads wheels. |
 | `run-arm-test-on-head.sh` | Runs `arm-signed-release-test-v2.sh` on the current origin head. |
+| `run-judge-steps-early.sh` | Runs the owner queue's three judge-only steps early, each through its own script and the queue's cap, leaving the queue's done marks. Paid; `--plan` is free. |
+| `run-owner-queue.sh` | The owner's one command for the paid steps approved on 2026-11-30: waits for the study chain, then each step through its own script, lock and cap. Paid; `--plan` is free. |
+| `run-owner-restart.sh` | The owner's one command to move the waiting queue and studies onto the pass 7 arm. Spends nothing itself; `--plan` is free. |
 | `run-cc-plant-check-v2.sh` | The first real Claude Code plant check. Paid. |
 | `run-cc-plant.sh` | Paid batch CC (D-340, cap USD 2 in `debt-batch/batches.json`), after P4: `run-cc-plant-check-v2.sh` once with the pinned claude, through `debt-batch/lib.sh`'s waits, stops and locks; `--plan` is free. |
 | `run-oc-plant-check.sh` | The first real OpenCode plant check: one `oc-plant-allowall` and one `oc-plant-policy` trial on one conveyor task, `--budget-usd 2`. Paid; `--dry-run` (the scripted opencode control) is free. |
@@ -135,6 +142,9 @@ is the docs owner's page and points here.
 | `test-lite-helper-skipped.sh` | Stub test of `lite-helper.js` (D-160). Free. |
 | `test-lite-v2-fill.sh` | Test of the LITE v2 budget and fill rules. Free. |
 | `test-rebuild-arm-venv.sh` | Stub test of `rebuild-arm-venv.sh` with a fake Python; no download. Free. |
+| `test-run-judge-steps-early.sh` | Stub test of `run-judge-steps-early.sh`. Free. |
+| `test-run-owner-queue.sh` | Stub test of `run-owner-queue.sh`. Free. |
+| `test-run-owner-restart.sh` | Stub test of `run-owner-restart.sh`. Free. |
 | `test-run-cc-plant-check-v2.sh` | Paid-path test of `run-cc-plant-check-v2.sh`. Free. |
 | `test-run-standard-quality-pack.sh` | Stub test of `run-standard-quality-pack.sh`. Free. |
 | `test-run-prompt-fix-arms.sh` | Stub test of `run-prompt-fix-arms.sh` with a fake bench.js: plan, smoke gate, coordinator config, run limit, resume, cap, batch C sign-off and soft caps, rebook, the expect.json hash after the worktree exists, repin-plan (hash and caps, dry run, apply, refusal) and the plan.json cap, judge cap and passes, the reply check (plan, reviewer check, stub reviewers, rerun, run cap), and the kiro-cli pin (a wrong pin, the pin frozen in plan.json, a change mid-step or before the review, a plan from before pins were frozen). Free. |
