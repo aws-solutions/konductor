@@ -71,6 +71,7 @@ is the docs owner's page and points here.
 | `lite-rejudge-estimate.js` | Free cost estimate for `run-lite-rejudge.sh --plan`. |
 | `lite-rejudge-gap.js` | The judged gap per task, first pass against the re-judge. Free. |
 | `rebuild-arm-venv.sh` | Checks (`--check`) or rebuilds the arm venv on a Python 3.12 outside the Kiro Crew runtime, with the pinned wheels; keeps the old one as `.broken`. Free; downloads wheels. |
+| `refs-study-lib.sh` | The helpers study R (`run-refs-split.sh`) and study T (`run-study-t.sh`) share: the owner queue state, the runner and frozen-arm checks, the quiet-host wait and `calc`. Sourced, not run; each script sets `BASE_JS` first (D-336). |
 | `run-arm-test-on-head.sh` | Runs `arm-signed-release-test-v2.sh` on the current origin head. |
 | `run-judge-steps-early.sh` | Runs the owner queue's three judge-only steps early, each through its own script and the queue's cap, leaving the queue's done marks. Paid; `--plan` is free. Each runs from its own checkout, so the owner line names it: `KONDUCTOR_OPS=<workspace>/worktrees/<checkout> bash <workspace>/scripts/run-judge-steps-early.sh` (the launcher sets KONDUCTOR_WS, D-343). |
 | `run-owner-queue.sh` | The owner's one command for the paid steps approved on 2026-11-30: waits for the study chain, then each step through its own script, lock and cap. Paid; `--plan` is free. Each runs from its own checkout, so the owner line names it: `KONDUCTOR_OPS=<workspace>/worktrees/<checkout> bash <workspace>/scripts/run-owner-queue.sh` (the launcher sets KONDUCTOR_WS, D-343). |

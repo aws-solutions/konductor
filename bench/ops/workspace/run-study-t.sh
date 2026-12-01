@@ -44,6 +44,7 @@ fi
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 . "$HERE/../lib.sh"
+. "$HERE/refs-study-lib.sh"
 R=${R:-$(cd "$HERE/../../.." && pwd -P)}
 RT=${RT:-/var/tmp/konductor-refs-tail}
 RR=${RR:-/var/tmp/konductor-refs-split}
@@ -68,6 +69,7 @@ D315_FIX=52602f523
 LOG=$RT/refs-tail.log
 H=$R/bench/ops/prompt-fixes/refstail.js
 HS=$R/bench/ops/prompt-fixes/refssplit.js
+BASE_JS=$HS
 STUDY=$R/bench/ops/prompt-fixes/study.js
 V5QP=$R/bench/ops/prompt-fixes/v5q-plan.js
 MANIFEST=${MANIFEST:-$R/bench/suites/references-tail.manifest.json}
@@ -81,23 +83,9 @@ RREPORT=$RR/report/refs-report.json
 MODE=paid
 
 say() { if [ "${RT_CHILD:-0}" = 1 ] || [ ! -d "$RT" ]; then echo "[$(date -u +%H:%M)] $*"; else echo "[$(date -u +%H:%M)] $*" | tee -a "$LOG"; fi; }
-calc() { node -p "Math.round(($1) * 10000) / 10000"; }
 cap_of() { node "$H" limits | cut -d' ' -f1; }
 lim_of() { node "$H" limits | cut -d' ' -f2; }
 
-# queue_running: the owner queue (or study R, which holds the same lock) or the study chain holds its lock now.
-queue_running() {
-  { [ -e "$QUEUE_LOCK" ] && ! flock -n "$QUEUE_LOCK" true 2> /dev/null; } && return 0
-  { [ -e "$REST_LOCK" ] && ! flock -n "$REST_LOCK" true 2> /dev/null; } && return 0
-  return 1
-}
-# queue_state: running, finished (the summary ends with all 9 steps done and v5q is marked done), stopped or notstarted.
-queue_state() {
-  if queue_running; then echo running; return; fi
-  [ -s "$QDIR/summary.txt" ] || { echo notstarted; return; }
-  [ -e "$QDIR/v5q.done" ] && [ "$(tail -n 1 "$QDIR/summary.txt")" = "queue: all 9 steps done" ] && { echo finished; return; }
-  echo stopped
-}
 # r_state: refused (the shared file exists), running (study R holds its wait lock), done (its report is written), stopped (runs but no report) or notstarted.
 r_state() {
   [ -e "$REFUSED" ] && { echo refused; return; }
@@ -105,40 +93,6 @@ r_state() {
   [ -s "$RREPORT" ] && { echo done; return; }
   [ -d "$RR/runs" ] && { echo stopped; return; }
   echo notstarted
-}
-
-# runner_why: empty when R holds the fixed runner (D-314, D-315, a clean checkout, --no-telemetry), else the first failure.
-runner_why() {
-  local fix
-  if [ "$GIT_CHECK" != 0 ]; then
-    for fix in "$D314_FIX" "$D315_FIX"; do git -C "$R" merge-base --is-ancestor "$fix" HEAD 2> /dev/null || { echo "$R does not hold the runner fix $fix (D-314, D-315)"; return; }; done
-    [ -z "$(git -C "$R" status --porcelain)" ] || { echo "$R has local changes: use a clean checkout"; return; }
-  fi
-  grep -q -- "'--no-telemetry'" "$R/bench/runner/lib/sandbox.js" || echo "the bench runner in $R does not install konductor with --no-telemetry"
-}
-
-# base_why: empty when the owner queue froze the v5q arm with the hash study R's manifest names and its tree is intact, else why not.
-base_why() {
-  local why
-  [ -s "$V5Q/plan.json" ] || { echo "no frozen v5q arm at $V5Q/plan.json (the owner queue freezes it)"; return; }
-  why=$(node "$HS" check-base "$V5Q") || { echo "$why"; return; }
-  node "$V5QP" check "$V5Q" || true
-}
-
-# quiet_why: empty when the host is free for one run, else why not.
-quiet_why() {
-  flock -n "$HEAVY_LOCK" true 2> /dev/null || { echo "the heavy lock $HEAVY_LOCK is held"; return 0; }
-  [ "$HOST_CHECK" = 0 ] && return 0
-  pgrep -f 'bench/runner/bench[.]js run' > /dev/null && { echo "another bench.js run is running"; return 0; }
-  awk -v l="$(cut -d' ' -f1 /proc/loadavg)" 'BEGIN { exit !(l >= 4) }' && echo "load $(cut -d' ' -f1 /proc/loadavg) is 4 or more"
-  return 0
-}
-wait_quiet() {
-  local waited=0 why
-  while why=$(quiet_why); [ -n "$why" ]; do
-    [ "$waited" -lt "$WAIT_MAX" ] || stop "$why for ${waited}s; nothing more started; rerun this command later (it resumes)"
-    say "waiting: $why (waited ${waited}s)"; sleep "$WAIT_STEP"; waited=$((waited + WAIT_STEP))
-  done
 }
 
 # wait_ready: waits, holding no lock, until the owner queue is over (all 9 steps done) and study R has finished with its report.

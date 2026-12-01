@@ -3,9 +3,8 @@
   "note": "Helper names defined in more than one ops workspace script (stub tests excepted). Counts only shrink.",
   "names": {
     "aws_ok": 3,
-    "base_why": 2,
     "busy": 4,
-    "calc": 6,
+    "calc": 5,
     "call": 2,
     "cap_of": 3,
     "chain_running": 2,
@@ -21,9 +20,8 @@
     "pin_ok": 3,
     "plan": 7,
     "prepare_only": 2,
-    "queue_running": 2,
-    "queue_state": 3,
-    "quiet_why": 3,
+    "queue_state": 2,
+    "quiet_why": 2,
     "r_state": 2,
     "refs_run": 2,
     "refuse": 2,
@@ -31,13 +29,13 @@
     "run_cell": 2,
     "run_step": 4,
     "run_study": 2,
-    "runner_why": 3,
+    "runner_why": 2,
     "say": 14,
     "since": 4,
     "spent": 3,
     "spent_of": 6,
     "stop": 8,
     "summary": 2,
-    "wait_quiet": 7
+    "wait_quiet": 6
   }
 }
