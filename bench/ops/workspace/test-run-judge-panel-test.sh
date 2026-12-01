@@ -122,7 +122,10 @@ rm -f "$STORED/A/t1/konductor-adaptive/r1/BUDGET-STOP"
 [ "$rc" = 4 ] && [ "$(paid)" = 2 ] || fail "budget stop: rc $rc, $(paid) paid"
 head -n 1 "$S/followup/panel-test-e1daa0ab7c06/table.md" | grep -q '^PARTIAL: 1 of 3 items; not run: item-02, item-03 (bench judge reached its --budget-usd' || fail "budget table: $(head -n 1 "$S/followup/panel-test-e1daa0ab7c06/table.md")"
 grep -q '| glm-5 | glm | candidate | 2 | ' "$S/followup/panel-test-e1daa0ab7c06/table.md" || fail "the table does not hold item-01 alone: $(grep glm-5 "$S/followup/panel-test-e1daa0ab7c06/table.md")"
-fresh; touch "$STORED/A/t1/konductor-adaptive/r1/CALLER-STOP"; run --foreground; rc=$?
+# (the item's log already holds a guard line from an earlier run: only this run's part of the log is read)
+fresh; touch "$STORED/A/t1/konductor-adaptive/r1/CALLER-STOP"
+mkdir -p "$OUT/A/t1/konductor-adaptive"; echo 'usd guard: HARD STOP, this command spent past 100% of --budget-usd (an earlier run)' > "$OUT/A/t1/konductor-adaptive/r1.judge-quality.log"
+run --foreground; rc=$?
 rm -f "$STORED/A/t1/konductor-adaptive/r1/CALLER-STOP"; BEFORE=$(snapshot)
 [ "$rc" = 1 ] && grep -q 'STOP: item-02: judge exit 3' "$T/out" || fail "a stopped caller is not a real error: rc $rc"
 ok

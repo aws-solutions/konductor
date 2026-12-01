@@ -116,7 +116,7 @@ jp_checks() {
 }
 
 judge_item() {
-  local id=$1 run=$2 U=$OUT/$2 w left anchor rc=0
+  local id=$1 run=$2 U=$OUT/$2 w left anchor at rc=0
   [ -e "$U.judged" ] && { say "$id: done before, skipped"; return 0; }
   db_quiet judge
   jp_checks
@@ -126,11 +126,13 @@ judge_item() {
   # A cap stop is a planned partial end (Fable, 2026-12-01): the items judged so far get their table, the rest are named.
   if ! node -e "process.exit($left >= $w ? 0 : 1)"; then cap_stop "cap: USD $(counted) counted of $CAP, and $id may cost up to $w; nothing more started"; return "$CAP_PARTIAL_EXIT"; fi
   copy_run_clean "$STORED/$run" "$U"
+  at=$(stat -c %s "$U.judge-quality.log" 2> /dev/null || echo 0)
   say "$id: judge (counted USD $(counted) of $CAP, worst case $w; cached third judge $anchor)"
   db_clean_run KONDUCTOR_WS="$KONDUCTOR_WS" JUDGE_LOAD_MAX=4 JUDGE_PAUSE_LOG="$LOG" nice -n 19 node "$BENCH_JS" judge --run "$U" --judges "$CANDIDATES,$anchor" $(jp_judge_args) --budget-usd "$left" >> "$U.judge-quality.log" 2>&1 || rc=$?
   # bench judge exits 3 on its --budget-usd guard (a cap stop: the item is not marked judged, so the table leaves it out) and on a
   # stopped caller (repeated credential failures: a real error).
-  if [ "$rc" = 3 ] && grep -q 'usd guard: HARD STOP' "$U.judge-quality.log"; then cap_stop "bench judge reached its --budget-usd $left on $id; that item is not counted"; return "$CAP_PARTIAL_EXIT"; fi
+  # Only this run's part of the log counts: a guard line left by an earlier run must not turn a real exit 3 into a cap stop.
+  if [ "$rc" = 3 ] && tail -c +$((at + 1)) "$U.judge-quality.log" | grep -q 'usd guard: HARD STOP'; then cap_stop "bench judge reached its --budget-usd $left on $id; that item is not counted"; return "$CAP_PARTIAL_EXIT"; fi
   [ "$rc" = 0 ] || stop "$id: judge exit $rc (see the item's .judge-quality.log under $OUT); rerun to resume"
   touch "$U.judged"
 }
