@@ -18,7 +18,7 @@ pass=0
 fail() { echo "FAIL: $*"; echo "--- out"; cat "$T/out" 2>/dev/null; echo "--- log"; cat "$T/restart.log" 2>/dev/null; echo "--- calls"; cat "$T/calls" 2>/dev/null; exit 1; }
 ok() { pass=$((pass + 1)); }
 G() { git -c user.email=t@t -c user.name=t "$@"; }
-HASH=57e487c3199ad3fe0cd61337c1f8f6695682dc688e7de167b32b8bb9f938e420
+HASH=e978eb0f999a1ed9de04ca3468ebbdb07b79f879e71b7f6b5252b6b79f4be8d0
 mkdir -p "$T/bin"
 printf '#!/bin/sh\nexit 0\n' > "$T/kiro"; chmod +x "$T/kiro"; KSHA=$(sha256sum "$T/kiro" | cut -d' ' -f1)
 printf '#!/bin/sh\n[ -e %s/aws-expired ] && exit 255\nexit 0\n' "$T" > "$T/bin/aws"; chmod +x "$T/bin/aws"
@@ -115,7 +115,7 @@ ok
 fresh; echo x > "$T/refs/dirty"; run && fail "ran with a dirty tree"
 grep -q "REFUSED: $T/refs has local changes" "$T/out" && [ "$(alive)" = 2 ] || fail "dirty"
 fresh; echo e0f63c70b90d0141c110df1cb73411480967f81ddbd183fab548c49ca5209593 > "$T/hash"; run && fail "ran with the old arm"
-grep -q 'REFUSED: the arm builds as e0f63c70b90d, not the pass 8 arm 57e487c3199a' "$T/out" && [ "$(alive)" = 2 ] || fail "arm"
+grep -q 'REFUSED: the arm builds as e0f63c70b90d, not the pass 9 arm e978eb0f999a' "$T/out" && [ "$(alive)" = 2 ] || fail "arm"
 fresh; touch "$T/aws-expired"; run && fail "ran with expired AWS"
 grep -q 'REFUSED: AWS profile default is expired' "$T/out" && [ "$(alive)" = 2 ] || fail "aws"
 ok
