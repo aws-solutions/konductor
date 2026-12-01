@@ -32,6 +32,7 @@ if [ "$name $1 $2" = "run-v4-followups v5q --plan" ]; then
   mkdir -p "$T/S/followup/v5q"; echo "{\"variantHash\":\"$(cat "$T/hash")\"}" > "$T/S/followup/v5q/plan.json"
 fi
 [ -e "$T/fail-$key" ] && { echo "STOP: stub failure"; exit 1; }
+[ -e "$T/partial-$key" ] && [ "${2:-}" = --foreground ] && { echo "[17:08] CAP STOP: cap: 258.02 credits spent of 270"; echo "[17:08] PARTIAL: $1: 9 of 18 runs done, spent 258.02 of 270 credits; not run: t9 v5q r1"; exit 4; }
 exit 0
 EOF
   chmod +x "$T/R/bench/ops/workspace/$s"
@@ -43,7 +44,7 @@ printf '#!/bin/sh\n[ -e %s/aws-expired ] && exit 255\nexit 0\n' "$T" > "$T/bin/a
 GOOD=57e487c3199ad3fe0cd61337c1f8f6695682dc688e7de167b32b8bb9f938e420
 
 fresh() {
-  rm -rf "$T/S" "$T/Q" "$T/q.log" "$T/calls" "$T"/fail-* "$T/aws-expired"; mkdir -p "$T/S"
+  rm -rf "$T/S" "$T/Q" "$T/q.log" "$T/calls" "$T"/fail-* "$T"/partial-* "$T/aws-expired"; mkdir -p "$T/S"
   echo "$GOOD" > "$T/hash"; echo "0.50 0.40 0.30 1/100 1" > "$T/load"; : > "$T/calls"
 }
 run() {
@@ -147,5 +148,14 @@ fresh; exec 6> "$T/queue.lock"; flock -n 6 || fail "test could not take the queu
 run --foreground && fail "a second queue ran"
 [ "$(calls)" = 0 ] && grep -q 'another owner queue' "$T/out" || fail "second queue: $(cat "$T/out")"
 exec 6>&-
+ok
+# a step that stops at its own cap with runs left (exit 4, a PARTIAL line) is done (partial): the queue goes on to every later
+# step, the summary and the log say partial with the runs not run, and the queue ends with all 9 steps done; a rerun skips it
+fresh; touch "$T/partial-run-v4-followups-skillprobe"; run --foreground || fail "a partial step stopped the queue: $(tail -3 "$T/out")"
+[ "$(order)" = "$FULL" ] || fail "partial order: $(order)"
+grep -q '^done (partial: skillprobe: 9 of 18 runs done, spent 258.02 of 270 credits; not run: t9 v5q r1) skillprobe (270 credits, 30 a run)$' "$T/Q/summary.txt" || fail "summary: $(cat "$T/Q/summary.txt")"
+[ "$(tail -n 1 "$T/Q/summary.txt")" = 'queue: all 9 steps done' ] || fail "end line: $(tail -n 1 "$T/Q/summary.txt")"
+grep -q 'skillprobe (270 credits, 30 a run): done (partial: skillprobe: 9 of 18' "$T/q.log" && ! grep -q FAILED "$T/q.log" || fail "log: $(grep skillprobe "$T/q.log")"
+: > "$T/calls"; run --foreground || fail "rerun after partial"; [ "$(calls)" = 0 ] || fail "the rerun ran a step again: $(cat "$T/calls")"
 ok
 echo "ALL PASS ($pass cases)"

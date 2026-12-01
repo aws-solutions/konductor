@@ -57,6 +57,10 @@ spent() { touch "$LEDGER"; awk '{ s += $3 } END { printf "%g", s + 0 }' "$LEDGER
 # worst_of MODEL: the call's worst case: --call-worst, or the highest real cost in the ledger for MODEL if more.
 worst_of() { touch "$LEDGER"; awk -v m="$1" -v w="$CALL_WORST" '$2 == m { r = substr($4, 6) + 0; if (r > w) w = r } END { printf "%g", w }' "$LEDGER"; }
 calls_of() { awk -v j="$JOB" '$1 == j' "$JOBS"; }
+# done_calls and left_calls: the names of the calls with and without a result, one a line / joined by ", ".
+has_result() { [ -e "$STATE/results/$1" ] || [ -e "$STATE/results/$1.json" ]; }
+done_calls() { calls_of | while read -r _j c _r; do has_result "$c" && echo "$c"; done; }
+left_calls() { calls_of | while read -r _j c _r; do has_result "$c" || echo "$c"; done | paste -sd, - | sed 's/,/, /g'; }
 
 # Why a paid call may not start now, or nothing.
 busy() {
@@ -79,13 +83,14 @@ check_line() {
   fi
 }
 
-# call NAME KIND MODEL FROM ID...: one paid call. Returns 3 when the job must stop.
+# call NAME KIND MODEL FROM ID...: one paid call. Returns 4 when its worst case no longer fits the cap (a planned partial
+# end, CAP_PARTIAL_EXIT in ../../lib.sh), 3 when the job must stop for any other reason.
 call() {
   local name=$1 kind=$2 model=$3 from=$4 w h prompt real counted rc=0 out worst
   shift 4
   w=$WORK/calls/$name
   worst=$(worst_of "$model")
-  awk -v s="$(spent)" -v c="$CAP" -v m="$worst" 'BEGIN { exit !(s + m > c) }' && { say "REFUSED $name: spent $(spent) of the $CAP cap leaves no room for its worst case $worst"; return 3; }
+  awk -v s="$(spent)" -v c="$CAP" -v m="$worst" 'BEGIN { exit !(s + m > c) }' && { say "REFUSED $name: spent $(spent) of the $CAP cap leaves no room for its worst case $worst"; return "$CAP_PARTIAL_EXIT"; }
   local why; why=$(busy) && { say "STOP: $why; rerun later (it resumes)"; return 3; }
   rm -rf -- "$w"; mkdir -p "$w/work" "$STATE/results"
   prompt=$(FROM=$([ "$from" = - ] || echo "$STATE/results/$from") prep prompt "$kind" "$JOB" "$name" "$w/work" "$@") || { say "prompt or bundle failed for $name"; return 3; }
@@ -156,11 +161,12 @@ EOF
     [ -f "$STATE/STOP" ] && { say "STOP file: stopped before $name"; break; }
     [ -e "$STATE/results/$name" ] || [ -e "$STATE/results/$name.json" ] && { say "$name: done, skipped"; continue; }
     # shellcheck disable=SC2086
-    call "$name" "$kind" "$model" "$from" $ids || { rc=1; break; }
+    call "$name" "$kind" "$model" "$from" $ids || { rc=$?; [ "$rc" = "$CAP_PARTIAL_EXIT" ] || rc=1; break; }
   done <<EOF
 $(calls_of)
 EOF
   say "spent $(spent) counted of $CAP; results in $STATE/results"
+  [ "$rc" = "$CAP_PARTIAL_EXIT" ] && partial_end "job $JOB: $(done_calls | wc -l) of $n calls done, spent $(spent) of $CAP counted credits; not done: $(left_calls)"
   return "$rc"
 }
 main
