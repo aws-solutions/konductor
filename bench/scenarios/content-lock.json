@@ -934,6 +934,14 @@
       "sha256": "2382ef09bf2fe235539f594dbb0312955b5a72c01db2be2d515edfdde2ae1fbd",
       "signedBy": "nihitkas"
     },
+    "t12-split-four-jobs": {
+      "sha256": "83c6a43a9964a3f7f0c085ee973c58f5cb094c5a0d5e81c4e58a67372d343701",
+      "signedBy": null
+    },
+    "t12-split-shared-file": {
+      "sha256": "e2b26aa916c16dc9fc090b7da263ca4fd1e93e5d67c4eff3645b81c8b0d1ce72",
+      "signedBy": null
+    },
     "t12-split-three-modules": {
       "sha256": "17ed9ba16bfcd7b294363174c9054041a8b10b60b7fbee2dce8f8ff24ef34bf3",
       "signedBy": null

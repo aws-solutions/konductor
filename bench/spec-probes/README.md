@@ -48,6 +48,8 @@ node bench/runner/bench.js measures-report --run DIR --out DIR     # probes and 
 | `t4-threat-model-webhooks` | node | 7 | one final json array, exact fields, severities, component spelling, no file or dependency changed | lazy |
 | `t6-req-data-export` | node | 11 | the json form, unique ids, the six topics, sources untouched | lazy |
 | `t12-split-three-modules` | node | 33 | slugify, roman and word-stats rule by rule from the three specs, the exported names, one test file per helper, specs left alone | lazy (slugify only), shallow (stubs) |
+| `t12-split-shared-file` | node | 19 | FMT-7 accounting style, FMT-9 long dates (also in other time zones), the two CHANGELOG lines, a test per ticket, nothing else touched | lazy, shallow |
+| `t12-split-four-jobs` | node | 28 | interest, dormant, late-fee and statement rule by rule from the four docs, UTC day counts across a clock change, a test for every step | lazy, shallow |
 
 The first seven were signed by the owner on 2026-11-30; a set added later is unsigned until he signs it (`sign-spec-probes.sh`). CardDemo has six reference gaps; the owner ruled on 2026-11-30 to keep them (the spec wins; the reference fix is DEBT D-326).
 

@@ -1,0 +1,22 @@
+{
+  "taskId": "t12-split-shared-file",
+  "taskFile": "scenarios/t12/t12-split-shared-file.json",
+  "runtime": "node",
+  "probe": "probe.mjs",
+  "tz": "UTC",
+  "shared": [
+    "lib.mjs"
+  ],
+  "writtenFrom": [
+    "the task prompt",
+    "docs/tickets/FMT-7.md",
+    "docs/tickets/FMT-9.md"
+  ],
+  "scope": "behaviour of both tickets, the CHANGELOG lines, a test per ticket, nothing else touched",
+  "author": {
+    "family": "claude",
+    "model": "claude (mate worker), hand-written, no model authoring call",
+    "note": "Hand-written by the mate worker from the files in writtenFrom; the owner allowed hand-written probes for the pilot. A model-written set must come from a family that is neither Claude nor a judge family.",
+    "date": "2026-12-01"
+  }
+}

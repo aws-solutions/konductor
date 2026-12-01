@@ -1,0 +1,24 @@
+{
+  "taskId": "t12-split-four-jobs",
+  "taskFile": "scenarios/t12/t12-split-four-jobs.json",
+  "runtime": "node",
+  "probe": "probe.mjs",
+  "tz": "UTC",
+  "shared": [
+    "lib.mjs"
+  ],
+  "writtenFrom": [
+    "the task prompt",
+    "docs/jobs/interest.md",
+    "docs/jobs/dormant.md",
+    "docs/jobs/late-fee.md",
+    "docs/jobs/statement.md"
+  ],
+  "scope": "behaviour rule by rule from the four job docs, UTC day counts across a clock change, a test for every step, docs left alone",
+  "author": {
+    "family": "claude",
+    "model": "claude (mate worker), hand-written, no model authoring call",
+    "note": "Hand-written by the mate worker from the files in writtenFrom; the owner allowed hand-written probes for the pilot. A model-written set must come from a family that is neither Claude nor a judge family.",
+    "date": "2026-12-01"
+  }
+}
