@@ -129,12 +129,21 @@ function ruleNotes(notes, items) {
 /** The minutes the run pick compares: without the task inputs, which are the same for every run of a task (so adding them keeps the pick). */
 const pickMinutes = (item) => itemStats([{ itemId: 'x', ...item, inputs: undefined }])[0].minutes;
 
+/** Throws when OUT_DIR's sheet.json holds ratings or a prefill: a sheet someone has started is never overwritten. */
+function assertNoRatings(outDir) {
+  const old = path.join(outDir, 'sheet.json');
+  if (!fs.existsSync(old)) return;
+  const s = JSON.parse(fs.readFileSync(old, 'utf8'));
+  if (s.items.some((it) => it.prefilled_from || Object.values(it.labels).some((l) => l.verdict !== null))) throw new Error(`${old} holds ratings; nothing written (use another OUT_DIR)`);
+}
+
 /** The sheet as Markdown. Throws when a bundle still carries an arm cue, so the sheet stays blind. */
-function sheetMarkdown({ pack, items, notes = {} }) {
+function sheetMarkdown({ pack, items, notes = {}, howTo = [] }) {
   const byId = new Map(pack.criteria.map((c) => [c.id, c]));
   const stats = itemStats(items);
   const head = [
     `# Quality-pack rating sheet (pack revision ${pack.revision})`,
+    ...(howTo.length ? [`## How to review (the sheet is prefilled from Fable's ratings)\n\n${howTo.map((l, i) => `${i + 1}. ${l}`).join('\n')}`] : []),
     'Rate each listed criterion pass, partial, fail or cannot tell from its three anchors only, against the output bundle. Choose cannot tell when the bundle does not show enough to decide; it is left out of the agreement count. Count where an anchor gives a number; between two anchors choose the lower one. Copy one line of the bundle as the quote, write one line of reason, and note the minutes you spent. The arm and the judges\u2019 verdicts are hidden; do not open key.json until you are done.',
     `Size and time per item (time: 1 minute per 2,000 characters read, plus 2 minutes a rating; total about ${stats.reduce((n, s) => n + s.minutes, 0)} minutes):`,
     ['| item | characters | ratings | minutes |', '|---|---|---|---|', ...stats.map((s) => `| ${s.itemId} | ${s.chars} | ${s.ratings} | ${s.minutes} |`)].join('\n'),
@@ -242,20 +251,21 @@ function build({ root, runsFile, extraDirs }) {
     key.items[itemId] = a.key;
     notes.push({ itemId, task: a.task, note: a.note });
   }
-  return { pack, items, key, notes, ruleNotes: ruleNotes(spec.ruleNotes?.notes, items) };
+  return { pack, items, key, notes, ruleNotes: ruleNotes(spec.ruleNotes?.notes, items), howTo: spec.howTo?.lines ?? [] };
 }
 
 function main(argv) {
   const [root, runsFile, outDir, mdPath] = argv;
   const i = argv.indexOf('--extra');
-  const { pack, items, key, notes, ruleNotes: rn } = build({ root, runsFile, extraDirs: i < 0 ? [] : [argv[i + 1]] });
+  const { pack, items, key, notes, ruleNotes: rn, howTo } = build({ root, runsFile, extraDirs: i < 0 ? [] : [argv[i + 1]] });
   fs.mkdirSync(outDir, { recursive: true });
+  assertNoRatings(outDir);
   const labels = items.map((it) => ({ itemId: it.itemId, labels: Object.fromEntries(it.criteria.map((id) => [id, { verdict: null, quote: '', reason: '', minutes: null }])) }));
   fs.writeFileSync(path.join(outDir, 'sheet.json'), `${JSON.stringify({ schemaVersion: 1, pack: pack.revision, verdictChoices: VERDICT_CHOICES, items: labels }, null, 2)}\n`);
   const k = argv.indexOf('--key');
   const keyFile = k < 0 ? path.join(outDir, 'key.json') : argv[k + 1];
   fs.writeFileSync(keyFile, `${JSON.stringify(key, null, 2)}\n`);
-  fs.writeFileSync(mdPath, sheetMarkdown({ pack, items, notes: rn }));
+  fs.writeFileSync(mdPath, sheetMarkdown({ pack, items, notes: rn, howTo }));
   for (const n of notes) console.log(`${n.itemId} (${n.task}): ${n.note.join('; ') || 'first-ranked run'}`);
   console.log(`rating sheet: ${items.length} items, ${items.reduce((n, it) => n + it.criteria.length, 0)} ratings, pack ${pack.revision}; ${mdPath}, ${outDir}/sheet.json, key ${keyFile}`);
   return 0;
@@ -265,4 +275,4 @@ if (require.main === module) {
   try { process.exit(main(process.argv.slice(2))); } catch (e) { console.error(`rating sheet: ${e.message}`); process.exit(1); }
 }
 
-module.exports = { VERDICT_CHOICES, readSpec, usesAnswerKey, pickRun, pairOrder, sheetCriteria, dropWorkLog, taskInputs, dropFixtureGit, plainDiffCut, pickMinutes, ruleNotes, itemStats, sheetMarkdown, disputedOf, build };
+module.exports = { VERDICT_CHOICES, readSpec, usesAnswerKey, pickRun, pairOrder, sheetCriteria, dropWorkLog, taskInputs, dropFixtureGit, plainDiffCut, pickMinutes, ruleNotes, assertNoRatings, itemStats, sheetMarkdown, disputedOf, build };

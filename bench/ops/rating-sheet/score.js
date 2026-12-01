@@ -4,21 +4,65 @@
 
 // Judge against person on a filled rating sheet (sheet.js): per judge, agreement and Cohen's kappa over the criteria the
 // person rated pass, partial or fail. "cannot tell" and blank ratings are counted apart and never paired.
-//   node score.js SHEET_DIR [KEY]   reads SHEET_DIR/sheet.json and KEY (default SHEET_DIR/key.json), and each item's judgments-quality.json
+//   node score.js SHEET_DIR [KEY]               reads SHEET_DIR/sheet.json and KEY (default SHEET_DIR/key.json), and each item's
+//                                               judgments-quality.json; a prefilled sheet must have every item reviewed first
+//   node score.js SHEET_DIR --status            free, no key: items reviewed, ratings changed from the prefill, items left
+//   node score.js SHEET_DIR --prefill FILE      writes sheet.json from another rater's filled sheet (FILE, only read), after
+//                                               keeping the empty one as sheet.empty.json; refused when sheet.json holds ratings
 // Only records made against the sheet's pack revision are paired; the runs are only read.
+// Prefill (owner decision 2026-12-01): the owner reviews Fable's blind ratings instead of rating from blank. Each item gets
+// prefilled_from and reviewed (false); each rating keeps the prefill's own value in fable_value, so a changed verdict shows.
 
 const fs = require('node:fs');
 const path = require('node:path');
 const { percentAgreement, cohenKappa } = require('../../judge/agreement.js');
 
 const RATED = new Set(['pass', 'partial', 'fail']);
+const PREFILL_NOTE = 'prefilled from an AI (Fable), reviewed by the owner';
+
+/**
+ * The owner's sheet from the empty `sheet` and Fable's filled `fable` sheet (same pack, items and criteria). Owner minutes start
+ * blank: Fable's minutes stay in fable_value. Throws on any mismatch, and when `sheet` already holds a rating.
+ */
+function prefillSheet(sheet, fable) {
+  if (fable.pack !== sheet.pack) throw new Error(`the Fable sheet is on pack ${fable.pack}, not the sheet's ${sheet.pack}`);
+  if (sheet.items.some((it) => Object.values(it.labels).some((l) => l.verdict !== null))) throw new Error('sheet.json already holds ratings; nothing written');
+  const items = sheet.items.map((it) => {
+    const f = fable.items.find((x) => x.itemId === it.itemId);
+    if (!f) throw new Error(`${it.itemId} is not rated in the Fable sheet`);
+    if (Object.keys(f.labels).sort().join() !== Object.keys(it.labels).sort().join()) throw new Error(`${it.itemId}: criteria differ from the Fable sheet`);
+    const labels = Object.fromEntries(Object.keys(it.labels).map((id) => {
+      const { verdict, quote, reason, minutes } = f.labels[id];
+      return [id, { verdict, quote, reason, minutes: null, fable_value: { verdict, quote, reason, minutes } }];
+    }));
+    return { itemId: it.itemId, prefilled_from: 'fable', reviewed: false, labels };
+  });
+  return { ...sheet, rater: PREFILL_NOTE, items };
+}
+
+/** `{ reviewed, total, unreviewed, ratings, changed: [{ itemId, criterion, fable, owner }] }` of a prefilled sheet. */
+function reviewStatus(sheet) {
+  const changed = [];
+  let ratings = 0;
+  for (const it of sheet.items) {
+    for (const [id, l] of Object.entries(it.labels)) {
+      ratings++;
+      if (l.fable_value && l.verdict !== l.fable_value.verdict) changed.push({ itemId: it.itemId, criterion: id, fable: l.fable_value.verdict, owner: l.verdict });
+    }
+  }
+  const unreviewed = sheet.items.filter((it) => it.reviewed !== true).map((it) => it.itemId);
+  return { reviewed: sheet.items.length - unreviewed.length, total: sheet.items.length, unreviewed, ratings, changed };
+}
+
+const isPrefilled = (sheet) => sheet.items.some((it) => it.prefilled_from);
 
 /**
  * `sheet`: the filled sheet.json; `records`: item id -> that run's judge records. Returns
- * `{ rated, cannotTell, blank, judges: { judge: { n, agreement, kappa } } }`.
+ * `{ rated, cannotTell, blank, judges: { judge: { n, agreement, kappa } }, prefill }`; `prefill` is
+ * `{ from, changed, ratings }` for a prefilled sheet (how many ratings the person changed), else null.
  */
 function scoreSheet({ sheet, records }) {
-  const out = { rated: 0, cannotTell: 0, blank: 0, judges: {} };
+  const out = { rated: 0, cannotTell: 0, blank: 0, judges: {}, prefill: null };
   const pairs = {};
   for (const it of sheet.items) {
     for (const [id, label] of Object.entries(it.labels)) {
@@ -33,19 +77,52 @@ function scoreSheet({ sheet, records }) {
     }
   }
   for (const [judge, ps] of Object.entries(pairs)) out.judges[judge] = { n: ps.length, agreement: percentAgreement(ps), kappa: cohenKappa(ps) };
+  if (isPrefilled(sheet)) {
+    const r = reviewStatus(sheet);
+    out.prefill = { from: sheet.items.find((it) => it.prefilled_from).prefilled_from, changed: r.changed.length, ratings: r.ratings };
+  }
   return out;
 }
 
-function main([dir, keyFile]) {
-  const sheet = JSON.parse(fs.readFileSync(path.join(dir, 'sheet.json'), 'utf8'));
-  const key = JSON.parse(fs.readFileSync(keyFile ?? path.join(dir, 'key.json'), 'utf8'));
+const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+const writeJson = (file, v) => fs.writeFileSync(file, `${JSON.stringify(v, null, 2)}\n`);
+
+function printStatus(sheet) {
+  const r = reviewStatus(sheet);
+  console.log(`items reviewed: ${r.reviewed} of ${r.total}`);
+  console.log(`ratings changed from Fable's: ${r.changed.length} of ${r.ratings}`);
+  for (const c of r.changed) console.log(`  ${c.itemId} ${c.criterion}: ${c.fable} -> ${c.owner ?? '(blank)'}`);
+  console.log(`still unreviewed: ${r.unreviewed.join(', ') || 'none'}`);
+}
+
+function main(argv) {
+  const [dir] = argv;
+  const file = path.join(dir, 'sheet.json');
+  if (argv[1] === '--prefill') {
+    const backup = path.join(dir, 'sheet.empty.json');
+    if (fs.existsSync(backup)) throw new Error(`${backup} exists: the sheet was prefilled before; nothing written`);
+    const sheet = readJson(file);
+    const out = prefillSheet(sheet, readJson(argv[2]));
+    writeJson(backup, sheet);
+    writeJson(file, out);
+    console.log(`prefilled ${out.items.length} items from ${argv[2]}; the empty sheet is kept as ${backup}`);
+    return 0;
+  }
+  const sheet = readJson(file);
+  if (argv[1] === '--status') { printStatus(sheet); return 0; }
+  if (isPrefilled(sheet)) {
+    const { unreviewed, total } = reviewStatus(sheet);
+    if (unreviewed.length) throw new Error(`${unreviewed.length} of ${total} items are not reviewed yet (${unreviewed.join(', ')}): no agreement table until every item has "reviewed": true`);
+  }
+  const key = readJson(argv[1] ?? path.join(dir, 'key.json'));
   const records = {};
   for (const [itemId, k] of Object.entries(key.items)) {
-    const q = JSON.parse(fs.readFileSync(path.join(k.root ?? key.root, k.run, 'judgments-quality.json'), 'utf8'));
+    const q = readJson(path.join(k.root ?? key.root, k.run, 'judgments-quality.json'));
     records[itemId] = q.records.filter((r) => r.packRevision === sheet.pack && !r.judgeError);
   }
   const s = scoreSheet({ sheet, records });
   console.log(`rated ${s.rated}, cannot tell ${s.cannotTell} (left out), blank ${s.blank}; pack ${sheet.pack}`);
+  if (s.prefill) console.log(`prefilled from ${s.prefill.from}: the owner changed ${s.prefill.changed} of ${s.prefill.ratings} ratings (read the agreement with that in mind)`);
   for (const [j, v] of Object.entries(s.judges)) console.log(`  ${j}: n=${v.n} agreement=${v.agreement?.toFixed(2)} kappa=${v.kappa === null ? 'n/a' : v.kappa.toFixed(2)}`);
   if (!Object.keys(s.judges).length) console.log('  no judge record on this pack revision yet: run the pack rejudge first');
   return 0;
@@ -55,4 +132,4 @@ if (require.main === module) {
   try { process.exit(main(process.argv.slice(2))); } catch (e) { console.error(`rating score: ${e.message}`); process.exit(1); }
 }
 
-module.exports = { scoreSheet };
+module.exports = { scoreSheet, prefillSheet, reviewStatus, PREFILL_NOTE };

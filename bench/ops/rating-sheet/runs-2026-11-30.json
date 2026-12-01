@@ -141,5 +141,16 @@
         "reason": "The task did not ask for priorities or scenarios, rate it anyway"
       }
     ]
+  },
+  "howTo": {
+    "about": "Owner decision 2026-12-01: the owner reviews Fable's blind ratings (prefilled into sheet.json by score.js --prefill) instead of rating from blank; the empty sheet is kept as sheet.empty.json.",
+    "lines": [
+      "Read each item here; edit `reports/rating-sheet-2026-11-30/sheet.json`, which holds Fable's verdict, quote and reason for every rating.",
+      "Rate the answers yourself: if you can, form your own view of an item before you read Fable's verdict and her notes.",
+      "Where you disagree, change `verdict` (and `quote`, `reason`, `minutes`); never edit `fable_value`, which keeps Fable's rating.",
+      "`cannot tell` stays allowed when the bundle does not show enough to decide.",
+      "When you have read an item and agree, or have changed what you disagree with, set its `\"reviewed\": true`.",
+      "Check progress with `node /local/home/nihitkas/.kiro/crew/workspace-member-mate/worktrees/ops/bench/ops/rating-sheet/score.js /local/home/nihitkas/.kiro/crew/workspace-member-mate/reports/rating-sheet-2026-11-30 --status`; the agreement table runs only when all 24 items are reviewed."
+    ]
   }
 }
