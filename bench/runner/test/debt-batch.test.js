@@ -13,11 +13,13 @@ const B = require('../../ops/workspace/debt-batch/batch.js');
 
 test('the seven signed batches (P8 dropped 2026-12-01), in order, with the caps the owner signed on 2026-12-01, then the two plant checks', () => {
   const bs = B.load();
-  assert.deepEqual(bs.map((b) => b.id), ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'CC', 'OC']);
-  assert.deepEqual(bs.map((b) => [b.caps.credits ?? 0, b.caps.usd ?? 0]), [[0, 1], [0, 5], [575, 0], [45, 1], [360, 0], [1000, 2], [120, 0], [0, 2], [0, 2]]);
+  assert.deepEqual(bs.map((b) => b.id), ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'CC', 'OC', 'CA']);
+  assert.deepEqual(bs.map((b) => [b.caps.credits ?? 0, b.caps.usd ?? 0]), [[0, 1], [0, 5], [575, 0], [45, 1], [360, 0], [1000, 2], [120, 0], [0, 2], [0, 2], [0, 180]]);
   // The plant checks name the batch they wait for ('after'); appending them leaves P1 to P7 and their order as signed.
   assert.equal(B.prevOf('CC'), 'P4');
   assert.equal(B.prevOf('OC'), 'CC');
+  // CA resumes the STANDARD Claude Code arms (approved stage cap USD 180, of which stage 2 had spent 105.10) after P4.
+  assert.equal(B.prevOf('CA'), 'P4');
   // P7 is FW-30 only: the 8,760 pilot ran on 2026-11-23 and is not spent again.
   assert.equal(B.capOf('P7', 'credits'), 120);
   assert.equal(B.prevOf('P1'), '-');
@@ -70,5 +72,6 @@ test('the plan table lists every batch in order with its cap, time, host, plan c
   assert.match(t, /\| 7 \| P7 .*\| not started \|$/m);
   assert.match(t, /\| 8 \| CC Claude Code plant check \| D-340 \| USD 2 \|.*\| `run-cc-plant.sh --plan` \| not started \|/);
   assert.match(t, /\| 9 \| OC OpenCode plant check \| D-341 \| USD 2 \|.*\| `run-oc-plant.sh --plan` \| not started \|/);
-  assert.match(t, /\| all \| 16 rows \| 2,100 counted \+ USD 13 \|/);
+  assert.match(t, /\| 10 \| CA Claude Code arms resume \| D-346 \| USD 180 \|.*\| `run-cc-arms-resume.sh --plan` \| not started \|/);
+  assert.match(t, /\| all \| 17 rows \| 2,100 counted \+ USD 193 \|/);
 });

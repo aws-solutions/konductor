@@ -121,7 +121,7 @@ function realCopy() {
   fs.mkdirSync(path.join(ops, 'workspace'), { recursive: true });
   fs.copyFileSync(path.join(WS, '..', 'lib.sh'), path.join(ops, 'lib.sh'));
   for (const f of ['debt-batch', 'debt-paid']) fs.cpSync(path.join(WS, f), path.join(ops, 'workspace', f), { recursive: true });
-  for (const f of fs.readdirSync(WS).filter((n) => /^run-(debt-p\d|cc-plant|oc-plant)\.sh$/.test(n))) fs.copyFileSync(path.join(WS, f), path.join(ops, 'workspace', f));
+  for (const f of fs.readdirSync(WS).filter((n) => /^run-(debt-p\d|cc-plant|oc-plant|cc-arms-resume)\.sh$/.test(n))) fs.copyFileSync(path.join(WS, f), path.join(ops, 'workspace', f));
   const lib = path.join(ops, 'workspace', 'debt-batch', 'lib.sh');
   let s = fs.readFileSync(lib, 'utf8');
   for (const [a, b] of [['/var/tmp/konductor-debt', `${d}/debt`], ['/var/tmp/konductor-prompt-fix.lock', `${d}/own.lock`], ['/var/tmp/konductor-owner-queue.lock', `${d}/queue.lock`],
@@ -137,8 +137,8 @@ function realCopy() {
   return { d, ws: path.join(ops, 'workspace') };
 }
 
-// The batches and their scripts, P1 to P7 and the two plant checks (CC, OC).
-const SCRIPTS = { P1: 'run-debt-p1.sh', P2: 'run-debt-p2.sh', P3: 'run-debt-p3.sh', P4: 'run-debt-p4.sh', P5: 'run-debt-p5.sh', P6: 'run-debt-p6.sh', P7: 'run-debt-p7.sh', CC: 'run-cc-plant.sh', OC: 'run-oc-plant.sh' };
+// The batches and their scripts, P1 to P7, the two plant checks (CC, OC) and the Claude Code arms resume (CA).
+const SCRIPTS = { P1: 'run-debt-p1.sh', P2: 'run-debt-p2.sh', P3: 'run-debt-p3.sh', P4: 'run-debt-p4.sh', P5: 'run-debt-p5.sh', P6: 'run-debt-p6.sh', P7: 'run-debt-p7.sh', CC: 'run-cc-plant.sh', OC: 'run-oc-plant.sh', CA: 'run-cc-arms-resume.sh' };
 
 test('lib: the real detached start of P1 to P7, CC and OC passes the D-332 guard in its child and reaches the wait loop', async () => {
   const { d, ws } = realCopy();
@@ -677,5 +677,90 @@ test('CC and OC: a binary off its pin, a refused read or a failed check stops th
       assert.equal(g.status, 2, `${script} ${v}`);
       assert.match(g.stderr, new RegExp(`refusing: ${v} is set`));
     }
+  }
+});
+
+// ---- CA: the STANDARD Claude Code arms resumed from r2 t5 (2026-12-01: Python 3.12 lost in an old terminal) ----
+
+/**
+ * A world with P4 done, a fake study dir (CC_DIR) holding a stub kit and helper, a fake Python 3.12 and the fake claude.
+ * The stub kit records its arguments and the environment the batch gave it; the stub helper's usd-spent prints `spent`.
+ */
+function caWorld({ spent = 105.1023, exit = 0, py = '3.12.15' } = {}) {
+  const w = world();
+  fs.mkdirSync(path.join(w.env.DBROOT, 'P4'), { recursive: true });
+  fs.writeFileSync(path.join(w.env.DBROOT, 'P4', 'done'), '');
+  const cc = path.join(w.d, 'standard-v2');
+  fs.mkdirSync(path.join(cc, 'kit'), { recursive: true });
+  fs.writeFileSync(path.join(cc, 'kit', 'helper.js'), `if (process.argv[2] === 'usd-spent') console.log(${spent});\n`);
+  fs.writeFileSync(path.join(cc, 'kit', 'claude-standard.sh'), `echo "kit args=$* S=$S R=$R profile=$CC_AWS_PROFILE cap=$CC_STAGE_CAP_USD run=$RUN_CAP_USD py=$BENCH_PYTHON claude=$CC_CLAUDE_BIN leak=$LEAK plan=false" >> '${w.env.CALLS}'\nexit ${exit}\n`);
+  const pyFile = path.join(w.d, 'py312');
+  fs.writeFileSync(pyFile, `#!/bin/sh\necho "${pyFile}"\necho "${py}"\n`, { mode: 0o755 });
+  const ccR = path.join(w.d, 'standard');
+  fs.mkdirSync(ccR);
+  return { ...w, cc, ccR, py: pyFile, env: { ...w.env, CC_DIR: cc, CC_R: ccR, CC_PYTHON: pyFile, ...CC_TRUE } };
+}
+
+test('CA: --plan prints the stage 2 spend against the USD 180 cap, the Python 3.12 it would pin and what it waits for', () => {
+  const { env, py } = caWorld();
+  const r = run('run-cc-arms-resume.sh', env, ['--plan']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /^batch CA: Claude Code arms resume/);
+  assert.match(r.stdout, /cap .*no cap flag\): 0 counted credits, USD 180/);
+  assert.match(r.stdout, /batch P4 done \(now done\)/);
+  assert.match(r.stdout, /stage 2 spent USD 105\.1023 of 180; USD 74\.8977 left, so batches start while USD 8 \(one run\) fits/);
+  assert.match(r.stdout, new RegExp(`check: Python 3\\.12: ${py} \\(3\\.12\\.15, from --python\\)`));
+  assert.match(r.stdout, /check: claude pin \/bin\/true: ok/);
+  assert.match(r.stdout, /the old chain's three paid debt batches \(rechecks, writers, maps\) are not run: P1 to P7 replace them/);
+  assert.doesNotMatch(r.stdout, /kiro-cli/);
+  assert.equal(calls(env).length, 0);
+});
+
+test('CA: after P4 it runs the kit once with the approved caps, BENCH_PYTHON and the pinned claude in a clean env; resumes with no call', () => {
+  const { env, cc, ccR, py } = caWorld();
+  const r = run('run-cc-arms-resume.sh', { ...env, LEAK: 'yes' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const c = calls(env);
+  assert.equal(c.length, 1);
+  assert.equal(c[0], `kit args= S=${cc} R=${ccR} profile=default cap=180 run=8 py=${py} claude=/bin/true leak= plan=false`);
+  assert.match(fs.readFileSync(path.join(env.DBROOT, 'CA', 'run.log'), 'utf8'), /python: .*py312 \(3\.12\.15, from --python\)/);
+  assert.equal(run('run-cc-arms-resume.sh', env).status, 0);
+  assert.equal(calls(env).length, 1);
+});
+
+test('CA: no start when one more run could pass USD 180, with no Python 3.12, off the claude pin, or on a failed kit', () => {
+  const full = caWorld({ spent: 172.5 });
+  const f = run('run-cc-arms-resume.sh', full.env);
+  assert.notEqual(f.status, 0);
+  assert.match(f.stdout, /stage 2 spent USD 172\.5 of 180: one more run may cost USD 8; nothing started/);
+  assert.equal(calls(full.env).length, 0);
+  const old = caWorld({ py: '3.9.25' });
+  const o = run('run-cc-arms-resume.sh', old.env);
+  assert.notEqual(o.status, 0);
+  assert.match(o.stdout, /no Python 3\.12 found .*3\.9\.25.*; nothing started/);
+  assert.equal(calls(old.env).length, 0);
+  const pin = caWorld();
+  const p = run('run-cc-arms-resume.sh', { ...pin.env, CLAUDE_SHA: '0000' });
+  assert.match(p.stdout, /\/bin\/true is not the pinned claude \(sha256 0000\); nothing started/);
+  assert.equal(calls(pin.env).length, 0);
+  const bad = caWorld({ exit: 1 });
+  const b = run('run-cc-arms-resume.sh', bad.env);
+  assert.notEqual(b.status, 0);
+  assert.match(b.stdout, /kit: exit 1/);
+  assert.ok(!fs.existsSync(path.join(bad.env.DBROOT, 'CA', 'done')));
+});
+
+test('CA: its test overrides need a test lock, and a kit variable set in the shell is refused', () => {
+  for (const v of ['CC_DIR', 'CC_KIT', 'CC_R', 'CC_PYTHON']) {
+    const g = spawnSync('bash', [path.join(WS, 'run-cc-arms-resume.sh'), '--plan'], { env: { ...process.env, [v]: 'x' }, encoding: 'utf8' });
+    assert.equal(g.status, 2, v);
+    assert.match(g.stderr, new RegExp(`refusing: ${v} is set`));
+  }
+  for (const v of ['BENCH_PYTHON', 'CC_STAGE_CAP_USD', 'RUN_CAP_USD', 'CC_ARMS', 'CC_STAGES', 'STAGES', 'CC_ISOLATE', 'CC_CLAUDE_BIN', 'CC_AWS_PROFILE', 'HELPER', 'S']) {
+    const { env } = caWorld();
+    const g = run('run-cc-arms-resume.sh', { ...env, [v]: 'stale' });
+    assert.equal(g.status, 2, v);
+    assert.match(g.stderr, new RegExp(`refusing: ${v} is set in this shell`));
+    assert.equal(calls(env).length, 0, v);
   }
 });

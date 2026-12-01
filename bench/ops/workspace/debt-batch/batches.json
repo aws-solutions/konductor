@@ -1,5 +1,5 @@
 {
-  "about": "The paid debt batches P1 to P7 the owner signed on 2026-12-01 (reports/debt-signoff-pack-2026-12-01.md, table A1), in run order. Each owner script (run-debt-pN.sh) reads its fixed caps here; no script has a cap flag. A batch waits for the owner queue, study R and study T to end and for the batch before it to finish. credits are counted credits (every paid call at least 15); usd is judge or Claude Code spend. Ruled 2026-12-01: P7 is the FW-30 rewrite only (D-224, cap 120): the 8,760 pilot ran on 2026-11-23 and waits for a person's sign-off, and D-172 stage 2 needs a new plan and cap. P8 is dropped (Fable): its LITE part is the approved LITE rerun, which closes D-78, D-160 and D-161. Added 2026-12-01 (item it_cc3b48b4): CC and OC, the first real Claude Code and OpenCode plant checks (USD 2 each, 2 trials of at most USD 1), at the end so P1 to P7 keep their order; 'after' names the batch each waits for (CC after P4, OC after CC).",
+  "about": "The paid debt batches P1 to P7 the owner signed on 2026-12-01 (reports/debt-signoff-pack-2026-12-01.md, table A1), in run order. Each owner script (run-debt-pN.sh) reads its fixed caps here; no script has a cap flag. A batch waits for the owner queue, study R and study T to end and for the batch before it to finish. credits are counted credits (every paid call at least 15); usd is judge or Claude Code spend. Ruled 2026-12-01: P7 is the FW-30 rewrite only (D-224, cap 120): the 8,760 pilot ran on 2026-11-23 and waits for a person's sign-off, and D-172 stage 2 needs a new plan and cap. P8 is dropped (Fable): its LITE part is the approved LITE rerun, which closes D-78, D-160 and D-161. Added 2026-12-01 (item it_cc3b48b4): CC and OC, the first real Claude Code and OpenCode plant checks (USD 2 each, 2 trials of at most USD 1), at the end so P1 to P7 keep their order; 'after' names the batch each waits for (CC after P4, OC after CC). Added 2026-12-01 (item it_0df4ab63): CA, the STANDARD Claude Code arms resumed from r2 t5 after the Python 3.12 refusal, with the approved stage cap USD 180 (the kit counts the stage's own spend, USD 105.10 at the stop) and USD 8 a run, after P4; the old chain's three paid debt batches stay out (P1 to P7 replace them).",
   "signed": "2026-12-01",
   "batches": [
     {
@@ -158,6 +158,23 @@
       ],
       "script": "run-oc-plant.sh",
       "after": "CC"
+    },
+    {
+      "id": "CA",
+      "title": "Claude Code arms resume",
+      "rows": [
+        "D-346"
+      ],
+      "caps": {
+        "usd": 180
+      },
+      "hours": 10,
+      "host": "load under 4, no other bench run, user namespaces (the kit runs --isolate unshare)",
+      "needs": [
+        "aws"
+      ],
+      "script": "run-cc-arms-resume.sh",
+      "after": "P4"
     }
   ]
 }
