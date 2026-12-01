@@ -152,4 +152,9 @@ test('largest: the largest charge of one run under DIR (charged, else credits), 
   fs.mkdirSync(path.join(d, 'b'), { recursive: true });
   fs.writeFileSync(path.join(d, 'b', 'credit-ledger.jsonl'), [{ kind: 'run', credits: 26.885 }, { kind: 'run', credits: null, charged: 15.204, censored: true }, { kind: 'judge', unit: 'usd', usd: 40 }].map((e) => JSON.stringify(e)).join('\n'));
   assert.equal(largest(d), 26.885);
+  // A carried line (the spend of runs moved aside with an old arm, still counted) is no one run's charge.
+  fs.mkdirSync(path.join(d, 'carried'), { recursive: true });
+  fs.writeFileSync(path.join(d, 'carried', 'credit-ledger.jsonl'), `${JSON.stringify({ kind: 'run', unit: 'credits', credits: 112.16, charged: 112.16, carried: true })}\n`);
+  assert.equal(largest(d), 26.885);
+  assert.equal(spent(d).credits, 163.75, "the carried spend still counts against the cap");
 });
