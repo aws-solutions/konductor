@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expectNoAccessibilityViolations } from '../support/accessibility';
 import { expect, test } from '../support/editing-fixtures';
 
@@ -10,6 +10,17 @@ async function describedText(input: Locator): Promise<string> {
       .filter(Boolean)
       .map((id) => document.getElementById(id)?.textContent ?? '')
       .join(' '),
+  );
+}
+
+// The flow check is announced through the same live region as these errors,
+// and a complete output row rewrites the text, which starts a check. Waiting
+// for that check to settle before the next keystroke leaves each step of the
+// test reading the announcement of its own edit.
+async function expectSettledCheck(page: Page): Promise<void> {
+  await expect(page.getByTestId('yaml-check-status')).not.toHaveAttribute(
+    'data-check',
+    'pending',
   );
 }
 
@@ -104,6 +115,7 @@ test('announces the same output error for each edited field', async ({
   const firstPath = panel.getByRole('textbox', { name: 'Output path 1' });
   await firstName.fill('first');
   await firstPath.fill('FIRST.md');
+  await expectSettledCheck(designer.page);
   await firstPath.fill('../first');
   await expect(live).toContainText('Use a relative path');
 
@@ -117,6 +129,7 @@ test('announces the same output error for each edited field', async ({
 
   await firstPath.fill('FIRST.md');
   await secondPath.fill('SECOND.md');
+  await expectSettledCheck(designer.page);
   await firstName.fill('Bad_First');
   await expect(live).toContainText('An output name must start');
   await expectReannouncement(live, () => secondName.fill('Bad_Second'));
@@ -128,6 +141,7 @@ test('announces the same output error for each edited field', async ({
   const reviewPath = panel.getByRole('textbox', { name: 'Output path 1' });
   await reviewName.fill('review-file');
   await reviewPath.fill('REVIEW.md');
+  await expectSettledCheck(designer.page);
   await expectReannouncement(live, () => reviewName.fill('Bad_Review'));
   await expect(live).toContainText('An output name must start');
 });
