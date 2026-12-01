@@ -29,9 +29,17 @@ function judgedRuns(root) {
   return out.sort();
 }
 
-/** The re-score of one run: per judge the dimension sums of what stands, and per dimension how many criteria wait for a call. */
+/** The re-score of the run in `dir`, read with openRun; see rescoreOpened. */
 function rescoreRun(dir, oldPacks, newPack, opts) {
-  const { quality, plan } = openRun(dir, newPack, opts);
+  return rescoreOpened(openRun(dir, newPack, opts), oldPacks, newPack);
+}
+
+/**
+ * The re-score of one opened run (`{ quality, plan }` as openRun returns it), with no file read. `oldPacks(revision)` gives
+ * the pack a stored record was judged with. Returns per judge the dimension sums of what stands, per dimension the most
+ * criteria any one judge waits on for a call, and the kept, dropped and needs-call counts over all judges.
+ */
+function rescoreOpened({ quality, plan }, oldPacks, newPack) {
   const items = plan.app.criteria;
   const fresh = new Map([...P.autoCriteria(newPack, items), ...P.absentCriteria(items)].map((c) => [c.id, c]));
   const judges = {};
@@ -76,4 +84,4 @@ if (require.main === module) {
   try { process.exit(main(process.argv.slice(2))); } catch (e) { console.error(`rescore: ${e.message}`); process.exit(1); }
 }
 
-module.exports = { judgedRuns, rescoreRun, formatTable };
+module.exports = { judgedRuns, rescoreRun, rescoreOpened, formatTable };
