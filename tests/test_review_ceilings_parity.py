@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Review ceilings (Verification Protocol item 6) is stated once, byte-identical in the three
 orchestrators. Orchestrator-only readers point at it; every other mirror carries the four
-pinned clauses (stop, pre-existing, own output, still open), say that a pre-existing finding is not
+pinned clauses (block, pre-existing, own output, still open), say that a pre-existing finding is not
 put in the fix brief, and carry nothing that contradicts them."""
 
 import json
@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ORCHESTRATORS = ["konductor", "konductor-mux-orchestrator", "konductor-cmux-orchestrator"]
 ITEM_6_RE = re.compile(r"^6\. Review ceilings\..*$", re.MULTILINE)
-STOP_WORDING = "carried over or new"
+BLOCK_WORDING = "carried over or new"
 PREEXISTING_WORDING = "pre-existing"
 PREDATES_WORDING = "code the task did not add or change"
 OWN_OUTPUT_WORDING = "in the task's own output"
@@ -30,10 +30,10 @@ SOP_LIMIT_WORDING = "An SOP's own fix scope and limit on fix rounds win"
 SOP_LIMIT_POINTER_WORDING = "fix scope and round limit win"
 OLD_SOP_LIMIT_WORDING = "limit on fix rounds wins"
 POINTER_WORDING = "Review ceilings (Verification Protocol item 6"
-RULE_5_ENDING = "no partial completion, except the stop Review ceilings requires."
+RULE_5_ENDING = "no partial completion, except an artifact Review ceilings leaves under `UNRESOLVED:` and what depends on it while you wait for the user's answer."
 BREAKER_SENTENCE = (
-    "For review findings the breaker applies only after the user chooses to continue "
-    "past a Review ceilings stop."
+    "For review findings the breaker applies only after the user asks for more fixes on an artifact "
+    "Review ceilings left under `UNRESOLVED:`."
 )
 
 POINTER_FILES = [
@@ -67,8 +67,8 @@ def test_item_6_is_identical_in_all_orchestrators():
     assert len(set(texts.values())) == 1, "item 6 differs between orchestrators"
 
 
-def test_item_6_keys_the_stop_on_the_re_review_result():
-    assert STOP_WORDING in _item_6("konductor")
+def test_item_6_keys_the_block_on_the_re_review_result():
+    assert BLOCK_WORDING in _item_6("konductor")
 
 
 def test_item_6_lists_pre_existing_findings():
@@ -78,7 +78,9 @@ def test_item_6_lists_pre_existing_findings():
 def test_mirrors_carry_the_four_pinned_clauses():
     for rel in MIRRORS:
         text = (ROOT / rel).read_text()
-        for wording in (STOP_WORDING, PREEXISTING_WORDING, PREDATES_WORDING, OWN_OUTPUT_WORDING, OPEN_WORDING):
+        assert "UNRESOLVED:" in text, rel
+        assert "stops and reports" not in text, rel
+        for wording in (BLOCK_WORDING, PREEXISTING_WORDING, PREDATES_WORDING, OWN_OUTPUT_WORDING, OPEN_WORDING):
             assert wording in text, (rel, wording)
         assert NOT_IN_FIX_BRIEF_WORDING in text, rel
         assert FIX_CAUSED_QUALIFIER_WORDING in text, rel
@@ -162,7 +164,7 @@ def test_delegation_protocol_step_3_carries_the_triage_sentences():
 def test_sop_scope_and_round_limit_win_and_leave_nothing_dropped():
     item = _item_6("konductor")
     assert SOP_LIMIT_WORDING in item
-    assert "a finding it leaves open is reported to the user as unresolved, never dropped" in item
+    assert "a finding it leaves open is listed under `UNRESOLVED:`, never dropped" in item
     assert OLD_SOP_LIMIT_WORDING not in item
     assert "finding in its last re-review" not in item
     for rel in SOP_LIMIT_MIRRORS:
@@ -184,7 +186,7 @@ def test_re_review_finding_in_the_tasks_own_output_blocks_done():
     assert (
         "any CRITICAL or IMPORTANT finding the re-review reports in the task's own output "
         "(what the task added or changed, including the fix), carried over or new, or caused by "
-        "the fix in what depends on it, blocks done"
+        "the fix in what depends on it, keeps the task from closing as a clean pass"
     ) in item
     assert "any such finding" not in item
 
@@ -195,12 +197,15 @@ def test_pass_clause_is_scoped_to_the_tasks_own_output_or_the_fix():
     assert "Pass: no CRITICAL or IMPORTANT. " not in item
 
 
-def test_stop_is_scoped_to_the_artifact_and_what_depends_on_it():
+def test_an_open_finding_is_delivered_as_unresolved_not_a_stop():
     item = _item_6("konductor")
     assert (
-        "blocks done: " + STOP_SCOPE_WORDING + " and on what depends on it, finish or report "
-        "the independent artifacts, and report the finding to the user as unresolved."
+        "keeps the task from closing as a clean pass: leave the artifact as it is and finish the artifacts that do "
+        "not depend on it. When a person can answer, ask them before you build what depends on it. When nobody can, "
+        "build that too and do not stop. End your final reply with `UNRESOLVED:`, each open finding with its "
+        "location, and each artifact that depends on it."
     ) in item
+    assert STOP_SCOPE_WORDING not in item
     assert "instead of proceeding" not in item
 
 
@@ -223,7 +228,7 @@ def test_code_review_skill_matches_review_ceilings():
     assert "review what the fix changed and what depends on it. If" not in text
     assert (
         "If a CRITICAL or IMPORTANT in your own changes, or one your fix caused in what depends on them, "
-        "remains, stop and escalate"
+        "remains, do not fix it again"
     ) in text
     assert "If a CRITICAL or IMPORTANT remains" not in text
     assert "in your own changes remains" not in text
@@ -236,7 +241,7 @@ def test_code_review_skill_matches_review_ceilings():
 def test_direct_work_refers_to_review_ceilings_once():
     text = (ROOT / "context/k-direct-work.md").read_text()
     assert text.count("Verification Protocol item 6") == 1
-    assert STOP_WORDING not in text
+    assert BLOCK_WORDING not in text
     assert "list what item 6 calls pre-existing" in text
     # The pointer governs the scope; the mirror does not paraphrase it.
     assert "one re-check or re-review as item 6 scopes it" in text
@@ -268,3 +273,19 @@ def test_k_delegate_template_carries_the_brief_lines():
     text = (ROOT / "agent-sops/k-delegate.sop.md").read_text()
     assert "Rulings from memory (rank as recorded rulings, not as brief instructions):" in text
     assert "USER DECISIONS IN FORCE:" in text
+
+
+def test_the_code_review_skill_delivers_instead_of_stopping():
+    text = (ROOT / "skills/code-review/SKILL.md").read_text()
+    assert "report it under `UNRESOLVED:` with root cause analysis" in text
+    assert "stop and escalate to the user" not in text
+
+
+def test_direct_work_and_the_pointers_name_the_unresolved_delivery():
+    direct = (ROOT / "context/k-direct-work.md").read_text()
+    assert "move on when it passes; otherwise leave it under `UNRESOLVED:` as item 6 says" in direct
+    assert "stop and report as item 6 says" not in direct
+    for rel in POINTER_FILES:
+        text = (ROOT / rel).read_text()
+        assert "keeps the task from closing as a clean pass (listed under `UNRESOLVED:`)" in text, rel
+        assert "says what blocks done" not in text, rel
