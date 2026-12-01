@@ -55,8 +55,9 @@ reference.
 ### Changed
 
 - `verification` now names the tasks a user types in its description, has an evidence table by change type,
-  a table of the checker skill for each artifact, and a "When You Cannot Verify" rule: with no tests, or
-  tests that cannot run, say so and never write "tests pass" without output from the session.
+  runs the checker the orchestrator names (and says which one is still to run when it cannot), and has a
+  "When You Cannot Verify" rule: with no tests, or tests that cannot run, say so and never write "tests pass"
+  without output from the session.
 - konductor in `auto` mode now chooses per task between working alone and a team (one spawned
   `k-developer` per independent part, or the owner of each phase in order), and says which in a
   `Plan:` line. Two or more sizable independent parts, or three or more phases end to end, make a

@@ -47,7 +47,7 @@ For code changes, follow these phases in order. Do not skip phases. For a docume
 | -------- | ------------------ | --------------------------------------- |
 | Build    | Run build command  | Exit code 0, no errors in output        |
 | Test     | Execute test suite | All tests pass (full output shown)      |
-| Artifact | Generate document  | Corresponding checker skill scores PASS, or the artifact is not in the checker table and the evidence says so |
+| Artifact | Generate document  | The named checker passes, or the reply names it as still to run, or says none applies |
 | Manual   | Test the feature   | Describe exactly what was observed      |
 
 ### Evidence by change type
@@ -58,7 +58,7 @@ For code changes, follow these phases in order. Do not skip phases. For a docume
 | Feature         | New tests pass, the full suite passes, the build passes             |
 | Refactor        | The same tests, covering the changed code, pass before and after    |
 | Config or infra | The validate or plan command and its output                         |
-| Document        | The matching checker skill's result (see Maker-Checker Integration) |
+| Document        | The named checker's result (see Maker-Checker Integration)          |
 
 ### Evidence Format
 
@@ -72,28 +72,12 @@ For code changes, follow these phases in order. Do not skip phases. For a docume
 
 ## Maker-Checker Integration
 
-After generating an artifact (a design doc, a plan, a policy, infrastructure code, an API model or user-facing text; the table below lists them):
+After generating an artifact (a design doc, a plan, a policy, infrastructure code, an API model or user-facing text):
 
-1. Run the checker skill for the artifact, using the table below
-2. Checker must score PASS before presenting to user, unless the artifact is not in the table below and the evidence says so, or its checker is one your skill tool does not list and your reply names it as still to run (see below the table)
+1. Run the checker that your orchestrator's Verification Protocol or the Direct Work rules name for the artifact.
+2. The checker must pass before you present the artifact: no CRITICAL or IMPORTANT finding, or the pass verdict the checker defines. If your skill tool does not list that checker, do not present the artifact as verified; say in your reply which checker still has to run. If no checker applies, say so in the evidence and name what you checked instead.
 3. If checker finds CRITICAL issues — fix them, re-run checker, then present
 4. Include checker score in evidence
-
-| You made                                                  | Run this checker                                     |
-| --------------------------------------------------------- | ---------------------------------------------------- |
-| Design doc, any draft: writing quality, then claims       | `design-quality-check`, then `doc-accuracy-analyzer` |
-| Design doc, final, before implementation                  | also `design-evaluation`                             |
-| Threat model, final, before implementation                | `design-evaluation`                                  |
-| User stories                                              | `user-story-writing`                                 |
-| A Kiro requirements.md or bugfix.md                       | the Quality Gate in `kiro-requirements-generation`   |
-| Claims about AWS features or limits, outside a design doc | `aws-service-validator`                              |
-| IAM or resource policy                                    | `policy-validation`                                  |
-| CDK or CloudFormation code                                | `infra-validation`                                   |
-| Smithy API model                                          | `smithy-validation`                                  |
-| User-facing text                                          | `ui-text-validation`                                 |
-| Work plan or task breakdown                               | `plan-review`                                        |
-
-The orchestrator's Verification Protocol decides who reviews and when. If the brief or the Direct Work rules name a different checker for the artifact, use that one, except for a Kiro requirements.md or bugfix.md: its checker is the Quality Gate in `kiro-requirements-generation`, even when Direct Work names `user-story-writing`. That gate has no score: report its CRITICAL and IMPORTANT findings, and count it as PASS when there are none. `doc-accuracy-analyzer` already sends AWS claims in a design doc to `aws-service-validator`, so run that one directly only for AWS claims outside a design doc. If the table names a checker your skill tool does not list, the artifact is not checked yet: an orchestrator spawns the specialist that declares the checker (the artifact owners in its Verification Protocol), and a specialist does not present the artifact as verified and says in its reply which checker still has to run. Only for an artifact the table does not cover, say in the evidence that it has no checker and name what you checked instead.
 
 ## When You Cannot Verify
 
@@ -108,7 +92,7 @@ These are NOT verification:
 - "Tests should pass" — not evidence. Execute them and show output.
 - Skipping verification because "it's a small change" — all changes need evidence.
 - Deleting failing tests instead of fixing code — fix the code, never delete the test.
-- Presenting an artifact without running its checker from the table, or without saying which checker has not run or that none applies — run maker-checker first.
+- Presenting an artifact as verified without its checker passing, or without saying which checker has not run or that none applies — run maker-checker first.
 - Writing "tests pass" when the tests could not run, or running only part of the suite — say what ran and what did not.
 
 ## Self-Validation Checklist
@@ -143,7 +127,7 @@ These patterns produce wrong conclusions:
 - Task declared complete with no evidence provided, except a gap named in the reply as When You Cannot Verify says
 - Test output not shown when tests were claimed to pass
 - Failing tests deleted or skipped instead of code being fixed
-- Artifact presented to user without checker validation, unless the artifact is not in the checker table and the evidence says so, or the reply names a checker your skill tool does not list as still to run
+- Artifact presented as verified without checker validation, unless the reply names the checker still to run or says none applies
 
 **IMPORTANT (must fix before proceeding):**
 
