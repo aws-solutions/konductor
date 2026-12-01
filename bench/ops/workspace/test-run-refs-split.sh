@@ -172,7 +172,7 @@ ok
 fresh; KBIN_PIN_T=deadbeef run --foreground; [ $? = 1 ] || fail "wrong sha should stop"
 grep -q 'is not the pinned kiro-cli' "$T/out" && [ "$(nruns)" = 0 ] || fail "wrong sha"
 fresh; freeze "$(printf 'a%.0s' $(seq 64))"; run --foreground; [ $? = 1 ] || fail "wrong arm hash should stop"
-grep -q 'the frozen v5q arm is aaaaaaaaaaaa, not 9d4b704dec83' "$T/out" && [ "$(nruns)" = 0 ] || fail "wrong arm hash: $(tail -2 "$T/out")"
+grep -q 'the frozen v5q arm is aaaaaaaaaaaa, not 57e487c3199a' "$T/out" && [ "$(nruns)" = 0 ] || fail "wrong arm hash: $(tail -2 "$T/out")"
 fresh; rm -rf "$S4/followup"; run --foreground; [ $? = 1 ] || fail "missing frozen arm should stop"
 grep -q 'no frozen v5q arm' "$T/out" && [ "$(nruns)" = 0 ] || fail "missing frozen arm"
 fresh; ( flock -x 9; sleep 4 ) 9> "$T/lock" & HP=$!; sleep 0.5

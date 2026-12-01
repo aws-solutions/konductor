@@ -42,8 +42,8 @@ test('the v5q set leaves #418 out (Fix 6 and S418.1 to S418.4), so the arm adds 
 
 const repo = path.join(__dirname, '..', '..', '..');
 const has = (sha) => spawnSync('git', ['-C', repo, 'cat-file', '-e', `${sha}^{commit}`]).status === 0;
-test('the whole v5q arm (pass 7) equals the stack top 8fbe77b32 for every installed file the arm writes, and writes no k-specialist-rules.md', { skip: (!has(BASE) || !has(se.STACK_TOP)) && 'no c042c7ba or stack top here' }, () => {
-  assert.equal(se.STACK_TOP.slice(0, 9), '8fbe77b32');
+test('the whole v5q arm (pass 8) equals the stack top 265a3e274 (PR 430) for every installed file the arm writes, and writes no k-specialist-rules.md', { skip: (!has(BASE) || !has(se.STACK_TOP)) && 'no c042c7ba or stack top here' }, () => {
+  assert.equal(se.STACK_TOP.slice(0, 9), '265a3e274');
   const read = (rel) => spawnSync('git', ['-C', repo, 'show', `${BASE}:${rel}`], { encoding: 'utf8', maxBuffer: 1 << 26 }).stdout;
   const out = applyEdits(read, armEdits('v5q'));
   assert.ok(!out.has('context/k-specialist-rules.md'));
