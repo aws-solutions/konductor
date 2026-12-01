@@ -41,6 +41,13 @@ function readSignoffs(file = SIGNOFFS_FILE) {
   return data.signoffs;
 }
 
+/** Adds or replaces the sign-off `entry` under `key` in `signoffsFile` (keys sorted). A unit baseline uses the same file (unitbaselines.js). */
+function writeSignoff({ signoffsFile = SIGNOFFS_FILE, key, entry }) {
+  const all = { ...readSignoffs(signoffsFile), [key]: entry };
+  const sorted = Object.fromEntries(Object.keys(all).sort().map((k) => [k, all[k]]));
+  fs.writeFileSync(signoffsFile, `${JSON.stringify({ format_version: 1, signoffs: sorted }, null, 2)}\n`);
+}
+
 /** Null when `skill` in `dir` is signed off for its current bytes; otherwise the reason it is not. */
 function signoffWhy({ dir, skill, signoffsFile = SIGNOFFS_FILE }) {
   const entry = readSignoffs(signoffsFile)[skill];
@@ -66,9 +73,7 @@ function signBaseline({ from, skill, by, skillsDir, signoffsFile = SIGNOFFS_FILE
   const v = assertVerified(from, skillsDir, 'the draft folder');
   if (!v.skills.has(skill)) throw new Error(`no baseline folder for ${skill} in ${from}`);
   const entry = { sha256: folderDigest(from, skill).sha256, by: String(by).trim(), date, from: path.relative(path.dirname(signoffsFile), from) || '.' };
-  const all = { ...readSignoffs(signoffsFile), [skill]: entry };
-  const sorted = Object.fromEntries(Object.keys(all).sort().map((k) => [k, all[k]]));
-  fs.writeFileSync(signoffsFile, `${JSON.stringify({ format_version: 1, signoffs: sorted }, null, 2)}\n`);
+  writeSignoff({ signoffsFile, key: skill, entry });
   return entry;
 }
 
@@ -144,4 +149,4 @@ function cmdBaselineFreeze(opts) {
   console.log(`froze ${f.skill}: ${r.files} files, ${r.replaced ? 'replaced the old baseline' : 'a new baseline'} in ${to}; ${MANIFEST_NAME} merged and the verifier passes`);
 }
 
-module.exports = { SIGNOFFS_FILE, folderDigest, readSignoffs, signoffWhy, signBaseline, mergedManifest, freezeBaseline, cmdBaselineSign, cmdBaselineFreeze };
+module.exports = { SIGNOFFS_FILE, folderDigest, readSignoffs, writeSignoff, signoffWhy, signBaseline, mergedManifest, freezeBaseline, cmdBaselineSign, cmdBaselineFreeze };

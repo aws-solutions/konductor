@@ -72,6 +72,19 @@ session reads it. That is an audit finding, and needs no measurement.
   stream code, and scores precision and recall with the trigger scorer. A request handed to another agent is a miss,
   and that agent is named. `cap unit-stage --delegation FILE` keeps the result in the agent's record, beside the
   effect and never combined with it.
+- The live side of the delegation test is built and free (`bench/cap/delegationrun.js`, since 2026-12-01). The paid run
+  itself is the existing `cap trigger --cap agent:NAME --mode live`, which ends each run at the first delegation.
+  `cap delegation --write-queries FILE` (or `--write-tasks DIR`) writes the request set as the queries (delegate is
+  `load`) that command reads, `--from-run DIR` reads a finished run folder into the same delegation result the stub
+  writes (a request with no readable run left is an error, never a miss), and `--plan [--agent NAME] [--reps N]
+  [--run-credit-limit N]` counts the runs (requests x reps) and the worst case at a hard per-run limit and prints the
+  command. A stub writes the runner's folder layout, so the reader is tested on what a real run leaves behind
+  (`cap-delegation-live.test.js`).
+- `cap unit-baselines` checks every folder in `bench/cap/unit-baselines/` with the stage 1 code: the briefs (2 batches
+  of 8), an agent's request set, a baseline's tasks (each one a brief's, 3 to 5 rubric items, no prompt that names the
+  unit, a dropped task recorded, signed off), and the stage 1 scan for credentials and home paths in every file.
+  `--sign --kind K --unit NAME --by NAME --yes` pins the folder's digest in `cap/baseline-signoffs.json` (key `kind:name`,
+  the file stage 1 uses), so a later change to any file of the folder is a problem (`cap-unit-baselines.test.js`).
 - `bench/runner/test/cap-units.test.js`, `cap-unitstage.test.js`, `cap-unitrecord.test.js` and
   `cap-delegation.test.js` cover all of these.
 
@@ -170,7 +183,7 @@ has not signed it.
 2. A deep-depth paid provider. The paid provider answers in one turn, so it runs quick depth only; deep depth needs
    full sessions per replicate.
 3. A live delegation run: the stub test reads streams the stub wrote; a live one needs the orchestrator to run each
-   request (paid). The request sets exist as drafts since 2026-11-28 (`unit-baselines/agent-<name>/delegation.json`,
+   request (paid; `cap delegation --plan` counts it, and `cap trigger --mode live` runs it, see above). The request sets exist as drafts since 2026-11-28 (`unit-baselines/agent-<name>/delegation.json`,
    4 requests to delegate and 4 to keep away for each of the 8 agents, written by one model, no reviewer): a second
    family has to review them and a person sign off (`reviewedBy`) before a result reads as frozen
    (`cap-delegation-sets.test.js`).

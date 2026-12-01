@@ -49,7 +49,8 @@ const { writeControls, controlPlan, evaluateControls } = require('./controls.js'
 const { cmdSkillPlan, cmdSkillStudy, cmdDecide, cmdCriteria } = require('./skillcli.js');
 const { cmdKeepPrune } = require('./kprun.js');
 const { cmdUnits, cmdUnitStage } = require('./unitstage.js');
-const { cmdDelegation } = require('./delegation.js');
+const { cmdDelegation } = require('./delegationrun.js');
+const { cmdUnitBaselines } = require('./unitbaselines.js');
 const { cmdUnitAuthor } = require('./unitauthor.js');
 const { cmdSkillAuthor } = require('./skillauthor.js');
 const { cmdSelect } = require('./selectrun.js');
@@ -741,7 +742,7 @@ const SUB_DISPATCH = {
   'review-import': cmdReviewImport, criteria: cmdCriteria, 'forced-prefix': cmdForcedPrefix, 'keep-prune': cmdKeepPrune,
   select: cmdSelect, units: cmdUnits, 'unit-stage': cmdUnitStage, 'unit-author': cmdUnitAuthor, 'skill-author': cmdSkillAuthor,
   'baseline-sign': cmdBaselineSign, 'baseline-freeze': cmdBaselineFreeze,
-  delegation: cmdDelegation, 'nudge-preview': cmdNudgePreview, 'nudge-check': cmdNudgeCheck,
+  delegation: cmdDelegation, 'unit-baselines': cmdUnitBaselines, 'nudge-preview': cmdNudgePreview, 'nudge-check': cmdNudgeCheck,
 };
 const SUBCOMMANDS = Object.keys(SUB_DISPATCH);
 

@@ -127,12 +127,10 @@ function delegationProblems(d) {
 }
 
 /**
- * The delegation test of one agent on the stub, written to `<outDir>/<runId>/delegation/<agent>.json`.
- * Refuses an entry agent (no orchestrator delegates to it), an unreachable one, a run id that is not stub, and a
- * request set with problems. Returns { result, file }.
+ * The agent unit and its checked request set: { unit, file, set }. Refuses an entry agent (no orchestrator delegates to
+ * it), an unreachable one, a missing request file, and a request set with problems.
  */
-function runDelegation({ repo, agent, runId, outDir, reps = 3, behaviour = 'correct', requestsFile = null, baselinesDir = UNIT_BASELINES_DIR }) {
-  assertStubRun(runId);
+function loadRequests({ repo, agent, requestsFile = null, baselinesDir = UNIT_BASELINES_DIR }) {
   const unit = listUnits({ repo, kind: 'agent', baselinesDir }).find((u) => u.name === agent);
   if (!unit) throw new Error(`no agent named ${agent} in ${repo}`);
   if (unit.entry || /^unreachable/.test(unit.status)) throw new Error(`${agent}: ${unit.status}`);
@@ -141,6 +139,16 @@ function runDelegation({ repo, agent, runId, outDir, reps = 3, behaviour = 'corr
   const set = readJsonFile(file);
   const problems = requestProblems(set, agent);
   if (problems.length) throw new Error(`${file}: ${problems.join('; ')}`);
+  return { unit, file, set };
+}
+
+/**
+ * The delegation test of one agent on the stub, written to `<outDir>/<runId>/delegation/<agent>.json`.
+ * Refuses a run id that is not stub, and whatever loadRequests refuses. Returns { result, file }.
+ */
+function runDelegation({ repo, agent, runId, outDir, reps = 3, behaviour = 'correct', requestsFile = null, baselinesDir = UNIT_BASELINES_DIR }) {
+  assertStubRun(runId);
+  const { unit, file, set } = loadRequests({ repo, agent, requestsFile, baselinesDir });
   const dir = path.join(outDir, runId, 'delegation', agent);
   const scored = scoreDelegation(runStub({ agent, set, runId, dir, reps, behaviour }), agent);
   const result = delegationResult({ scored, set, setSha256: sha256(fs.readFileSync(file)), unitSha256: unit.sha256, source: runId });
@@ -163,4 +171,4 @@ function cmdDelegation(opts) {
   console.log(`${agent}: delegation precision ${result.precision ?? 'n/a (never delegated)'}, recall ${result.recall}, over ${result.runs} stub runs; ${result.frozen ? 'reviewed' : 'draft'} requests. Wrote ${file} (stub data: never a measurement)`);
 }
 
-module.exports = { cmdDelegation, STUB_BEHAVIOURS, OTHER_AGENT, requestProblems, stubStream, readStream, runStub, scoreDelegation, delegationResult, delegationProblems, runDelegation };
+module.exports = { cmdDelegation, STUB_BEHAVIOURS, OTHER_AGENT, requestProblems, stubStream, readStream, runStub, scoreDelegation, delegationResult, delegationProblems, loadRequests, runDelegation };

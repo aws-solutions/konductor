@@ -10,7 +10,7 @@
  *   node bench/runner/bench.js pr-plan --ref name=ref|name=dir:path [--ref ...] [--base v1.2.0] [--suite lite|real|hard|autonomy|pilot]
  *   node bench/runner/bench.js gc [--apply] | archive --run DIR [--apply]   (reclaim what the bench made; dry run by default)
  *   node bench/runner/bench.js scenarios lint|coverage|prereg|pilot-table|ready|spot-review|emit ...   (the scenario pack's authoring tools; free, no credits)
- *   node bench/runner/bench.js cap list|audit|variant|plan|draft|import|trigger|prune-report|scenarios|controls|skill-plan|skill-study|decide|review|review-import|criteria|forced-prefix|keep-prune|select|units|unit-stage|unit-author|skill-author|baseline-sign|baseline-freeze|delegation ...   (capability benchmarking; draft, trigger and live runs cost credits)
+ *   node bench/runner/bench.js cap list|audit|variant|plan|draft|import|trigger|prune-report|scenarios|controls|skill-plan|skill-study|decide|review|review-import|criteria|forced-prefix|keep-prune|select|units|unit-stage|unit-author|skill-author|baseline-sign|baseline-freeze|delegation|unit-baselines ...   (capability benchmarking; draft, trigger and live runs cost credits)
  *
  * Every run executes in a scratch HOME and a fresh cwd with an allowlisted
  * environment, optionally inside a read-only mount namespace. See bench/docs/reference.md.
@@ -405,6 +405,17 @@ const USAGE = `Usage:
        (PAID: a new version of a frozen baseline with the tasks of --rewrite written again (its families, one batch, one fix, then drop and record; at
        most 4 calls); every other task is copied unchanged and --out has no sign-off. --dry-run prints the steps and the worst case, free)
   node bench/runner/bench.js cap delegation --agent NAME --run stub-ID [--stub-behaviour always|never|correct|other] [--requests FILE] [--reps N] [--out DIR] [--repo-root DIR] [--json]
+  node bench/runner/bench.js cap delegation --plan [--agent NAME] [--reps N] [--run-credit-limit N] [--requests FILE] [--repo-root DIR] [--json]
+  node bench/runner/bench.js cap delegation --agent NAME (--write-queries FILE | --write-tasks DIR | --from-run DIR [--out DIR] [--json]) [--requests FILE] [--repo-root DIR]
+       (free: the live side of stage 2's selection test. --plan counts the runs (requests x reps, default 3) and the worst case at a hard per-run credit limit (default 15) for one
+       agent or all, and prints the live cap trigger command; --write-queries and --write-tasks write the request set as the queries file or the trigger tasks that run reads;
+       --from-run reads a finished run folder into the same delegation result the stub writes. The paid run itself is cap trigger on agent:NAME in live mode)
+  node bench/runner/bench.js cap unit-baselines [--dir DIR] [--signoffs FILE] [--repo-root DIR] [--json]
+  node bench/runner/bench.js cap unit-baselines --sign --kind agent|sop|context --unit NAME [--by NAME --yes] [--dir DIR] [--signoffs FILE] [--repo-root DIR]
+       (free: checks every unit baseline folder in cap/unit-baselines against the tree: briefs (2 batches of 8, unique ids), an agent's request set, a baseline's tasks (each
+       one a brief's, 3 to 5 rubric items, no prompt naming the unit, 2 batches of 8 with a dropped task recorded, signed off) and the stage 1 scan for credentials and home
+       paths in every file; exits 1 on a problem. --sign shows the folder's digest, and with --by NAME --yes pins it in baseline-signoffs.json (key kind:name), so a later
+       change to any file of the folder is a problem)
   node bench/runner/bench.js cap unit-stage --estimate [--kind agent|sop|context] [--depth quick|deep|both] [--max-units N] [--repo-root DIR]
        (free: keep-or-prune stages 2 to 4. units lists the agent files, SOPs and always-loaded context with their drop arm and selection test; unit-stage runs
        one unit through the stage 1 pipeline on the stub provider, or prints a stage's dry-run cost in credits and USD; delegation is stage 2's selection
