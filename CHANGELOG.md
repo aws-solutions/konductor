@@ -77,6 +77,10 @@ reference.
   spawn, before the final reply and every 5 messages. Its bullet on spawning against the Direct Work
   rules is replaced by one that checks the work against the `Plan:` line, and it checks the gate
   line.
+- At the review ceiling an orchestrator no longer stops: it finishes the other artifacts, leaves
+  the blocked one as it is, and ends its final reply with `UNRESOLVED:`, each open finding and
+  each artifact that depends on it, asking only when a person can answer. The `constraints` and
+  `code-review` skills say the same.
 
 ## [2.0.0] - 2026-11-25
 
