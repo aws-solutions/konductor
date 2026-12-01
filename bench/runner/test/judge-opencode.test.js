@@ -33,13 +33,16 @@ function setup(config = {}, opts = {}) {
 }
 
 test('each logical panel id maps to its Bedrock id, agent and temperature setting', () => {
-  assert.deepEqual(Object.keys(OPENCODE_MODELS).sort(), ['deepseek-3.2', 'glm-5', 'gpt-5.6-luna', 'minimax-m2.5', 'qwen3-coder-next']);
+  assert.deepEqual(Object.keys(OPENCODE_MODELS).sort(), ['deepseek-3.2', 'glm-5', 'gpt-5.6-luna', 'kimi-k2.5', 'minimax-m2.5', 'mistral-large-3', 'qwen3-coder-next']);
   const m = (l) => { const x = opencodeModel(l); return [x.bedrockId, x.agent, x.temperature]; };
   assert.deepEqual(m('gpt-5.6-luna'), ['global.openai.gpt-5.6-luna', 'judge-notemp', null]);
   assert.deepEqual(m('deepseek-3.2'), ['deepseek.v3.2', 'judge', 0]);
   assert.deepEqual(m('glm-5'), ['zai.glm-5', 'judge', 0]);
   assert.deepEqual(m('qwen3-coder-next'), ['qwen.qwen3-coder-next', 'judge', 0]);
   assert.deepEqual(m('minimax-m2.5'), ['minimax.minimax-m2.5', 'judge', 0]);
+  // The second panel test's candidates (owner 2026-12-02): the ids opencode 1.19.5 lists as amazon-bedrock/<id>.
+  assert.deepEqual(m('kimi-k2.5'), ['moonshotai.kimi-k2.5', 'judge', 0]);
+  assert.deepEqual(m('mistral-large-3'), ['mistral.mistral-large-3-675b-instruct', 'judge', 0]);
 });
 
 test('a judge with no Bedrock mapping is refused with the known ids, and a raw Bedrock id points to the logical id', () => {
@@ -145,6 +148,8 @@ test('compaction and pruning are off for every judge call, in the config and in 
 test('the context limits match the Bedrock model cards for minimax-m2.5 and qwen3-coder-next', () => {
   assert.equal(OPENCODE_MODELS['minimax-m2.5'].limit.context, 196000);
   assert.equal(OPENCODE_MODELS['qwen3-coder-next'].limit.context, 256000);
+  assert.equal(OPENCODE_MODELS['kimi-k2.5'].limit.context, 256000);
+  assert.equal(OPENCODE_MODELS['mistral-large-3'].limit.context, 256000);
 });
 
 test('a call whose database holds a compaction summary or part is an error "compacted", never a reply', async () => {

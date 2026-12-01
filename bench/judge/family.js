@@ -17,6 +17,7 @@ const MODEL_FAMILIES = Object.freeze({
   'glm-5': 'glm', 'glm-4.6': 'glm', 'zai.glm-5': 'glm',
   'qwen3-coder-next': 'qwen', 'qwen3-coder': 'qwen', 'qwen.qwen3-coder-next': 'qwen',
   'minimax-m2.5': 'minimax', 'minimax.minimax-m2.5': 'minimax',
+  'kimi-k2.5': 'kimi', 'moonshotai.kimi-k2.5': 'kimi', 'mistral-large-3': 'mistral', 'mistral.mistral-large-3-675b-instruct': 'mistral',
   'us.meta.llama4-maverick': 'llama', 'llama-4-scout': 'llama',
   'grok-4': 'grok', 'kimi-k2': 'kimi', 'amazon.nova-pro': 'nova', 'gemini-2.5-pro': 'gemini', 'mistral-large': 'mistral',
 });

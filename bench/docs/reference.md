@@ -987,6 +987,8 @@ Panel ids stay the logical names, so the family rules (never Claude, never the s
 | glm-5 | zai.glm-5 | 0 |
 | qwen3-coder-next | qwen.qwen3-coder-next | 0 (us-east-1 only) |
 | minimax-m2.5 | minimax.minimax-m2.5 | 0 |
+| kimi-k2.5 | moonshotai.kimi-k2.5 | 0 |
+| mistral-large-3 | mistral.mistral-large-3-675b-instruct | 0 |
 
 A raw Bedrock id is refused as a judge name (its family would read differently); an id with no mapping is refused before any call.
 
