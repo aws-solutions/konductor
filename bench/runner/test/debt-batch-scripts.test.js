@@ -947,7 +947,7 @@ test('restart-all refuses, starting nothing, while a paid step runs, on a PATH n
   assert.match(g.stderr, /refusing: RA_QSTART_WAIT is set/);
 });
 
-// The old arm's skillprobe runs: 7 done cells and a ledger of 112.16 credits under followup/skillprobe/runs.
+// The old arm's skillprobe runs: one done cell and a ledger of 112.16 credits under followup/skillprobe/runs.
 function oldSkillprobe(fu) {
   const d = path.join(fu, 'skillprobe', 'runs', 'SP', 't1', 'a', 'r1');
   fs.mkdirSync(d, { recursive: true });
@@ -955,24 +955,24 @@ function oldSkillprobe(fu) {
   fs.writeFileSync(path.join(fu, 'skillprobe', 'runs', 'SP', 't1', 'a', 'r1.done'), '');
 }
 
-test('restart-all: the three checkouts fast-forward to the pass 8 commit, the old arm and its skillprobe runs move aside with their spend carried, then the queue starts', () => {
+test('restart-all: the three checkouts fast-forward to the pass 9 commit, the pass 8 arm and its skillprobe runs move aside with their spend carried, then the queue starts', () => {
   const { env, repo, fu } = raWorld({ at: 'old', frozen: 'h-x' });
-  // The frozen arm is the old one: 9d4b704dec83 (the script's own constant).
-  fs.writeFileSync(path.join(fu, 'v5q', 'plan.json'), JSON.stringify({ variantHash: '9d4b704dec8349d4c538b009648915922ae9f2bf397039ecdc83eae414ae9c6e' }));
+  // The frozen arm is the old one: pass 8, 57e487c3199a (the script's own constant).
+  fs.writeFileSync(path.join(fu, 'v5q', 'plan.json'), JSON.stringify({ variantHash: '57e487c3199ad3fe0cd61337c1f8f6695682dc688e7de167b32b8bb9f938e420' }));
   oldSkillprobe(fu);
   const plan = run('run-restart-all.sh', env, ['--plan']);
   assert.match(plan.stdout, new RegExp(`worktrees/refs-tail: would move ${repo.old.slice(0, 9)} -> ${repo.neu.slice(0, 9)} by fast-forward`));
-  assert.match(plan.stdout, /v5q: the old frozen arm 9d4b704dec83 \(\S+\) and the skillprobe runs made on it \(\S+: 7 runs, 112\.16 credits\) move aside, kept as a record, not deleted/);
-  assert.match(plan.stdout, /skillprobe: starts fresh on the new arm \(all 18 runs\); the 112\.16 credits spent on the old arm stay counted against its approved 270, so 157\.84 are left, at 30 a run .*5 runs are sure to start.*no spend past 270/);
+  assert.match(plan.stdout, /v5q: the old frozen arm 57e487c3199a \(\S+\) and the skillprobe runs made on it \(\S+: 1 runs done, 112\.16 credits\) move aside, kept as a record, not deleted/);
+  assert.match(plan.stdout, /skillprobe: starts fresh on the new arm \(all 18 runs\); the 112\.16 credits spent so far stay counted against its approved 270, so 157\.84 are left, at 30 a run: 5 runs are sure to start, the rest only while earlier runs cost less; no spend past 270/);
   assert.equal(head(repo.dirs.v5p4), repo.old, '--plan moves nothing');
   assert.ok(fs.existsSync(path.join(fu, 'v5q', 'plan.json')));
   const r = run('run-restart-all.sh', env, []);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   for (const v of Object.values(repo.dirs)) assert.equal(head(v), repo.neu);
   assert.ok(!fs.existsSync(path.join(fu, 'v5q')));
-  assert.ok(fs.existsSync(path.join(fu, 'v5q.old-9d4b704dec83', 'plan.json')), 'the old arm is kept');
-  assert.ok(fs.existsSync(path.join(fu, 'skillprobe', 'runs.old-9d4b704dec83', 'SP', 't1', 'a', 'r1.done')), 'the old runs are kept');
-  const carried = JSON.parse(fs.readFileSync(path.join(fu, 'skillprobe', 'runs', 'carried-9d4b704dec83', 'credit-ledger.jsonl'), 'utf8'));
+  assert.ok(fs.existsSync(path.join(fu, 'v5q.old-57e487c3199a', 'plan.json')), 'the old arm is kept');
+  assert.ok(fs.existsSync(path.join(fu, 'skillprobe', 'runs.old-57e487c3199a', 'SP', 't1', 'a', 'r1.done')), 'the old runs are kept');
+  const carried = JSON.parse(fs.readFileSync(path.join(fu, 'skillprobe', 'runs', 'carried-57e487c3199a', 'credit-ledger.jsonl'), 'utf8'));
   assert.equal(carried.charged, 112.16);
   assert.equal(carried.carried, true);
   assert.match(r.stdout, /112\.16 credits carried against skillprobe's 270/);
@@ -983,7 +983,7 @@ test('restart-all refuses, moving and starting nothing: placeholders, the queue 
   const ph = raWorld({ at: 'old' });
   const p = run('run-restart-all.sh', { ...ph.env, RA_NEW_HASH: 'PENDING' }, []);
   assert.notEqual(p.status, 0);
-  assert.match(p.stdout, /the pass 8 arm is not rebuilt and agreed yet .*the queue stays stopped; nothing started/);
+  assert.match(p.stdout, /the new arm is not rebuilt and agreed yet .*the queue stays stopped; nothing started/);
   assert.equal(head(ph.repo.dirs.v5p4), ph.repo.old);
   const held = raWorld({ at: 'old' });
   const l = spawnSync('bash', ['-c', `flock '${held.env.QUEUE_LOCK}' sleep 3 & sleep 0.3; bash '${path.join(WS, 'run-restart-all.sh')}'`], { env: held.env, encoding: 'utf8' });
@@ -995,7 +995,7 @@ test('restart-all refuses, moving and starting nothing: placeholders, the queue 
   assert.match(rs.stdout, /study R has runs .*: worktrees\/refs-split is not moved under them/);
   assert.equal(head(rr.repo.dirs['refs-split']), rr.repo.old);
   const other = raWorld({ at: 'new', frozen: 'h-other' });
-  assert.match(run('run-restart-all.sh', other.env, []).stdout, /the frozen v5q arm is h-other, neither the old 9d4b704dec83 nor the new h-new/);
+  assert.match(run('run-restart-all.sh', other.env, []).stdout, /the frozen v5q arm is h-other, neither the old 57e487c3199a nor the new h-new/);
   const wrong = raWorld({ at: 'new' });
   const w2 = run('run-restart-all.sh', { ...wrong.env, RA_NEW_HASH: 'h-third' }, []);
   assert.match(w2.stdout, /worktrees\/v5p4 is at \S+ but pins arm 'h-new h-new', not h-third twice/);

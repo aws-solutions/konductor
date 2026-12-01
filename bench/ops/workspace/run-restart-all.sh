@@ -23,15 +23,15 @@
 # Before anything starts (Fable 2026-12-01: rebuild the arm first, restart once):
 #  1. Three checkouts move by `git merge --ff-only` only, each from the commit its job stopped on to the commit that holds the
 #     D-347 fix (a run killed at its hard credit limit is a result; a run starts only while the credits left cover the larger of
-#     its limit and the largest charge seen; skillprobe 30 a run, owner 2026-12-01, total 270) and the pass 8 arm hash:
+#     its limit and the largest charge seen; skillprobe 30 a run, owner 2026-12-01, total 270) and the frozen arm hash:
 #     worktrees/v5p4 and worktrees/refs-split to NEW_Q (branch crew/mate/v5p4-d347), worktrees/refs-tail to NEW_T (branch
 #     crew/mate/refs-tail-d347). A checkout moves only while its job holds no lock, and R or T only while it has no runs.
 #  2. The old frozen v5q arm (followup/v5q, 9d4b704dec83) and the skillprobe runs made on it move aside, kept as a record, never
 #     deleted. Skillprobe starts fresh on the new arm, but the spend of the old runs stays counted against its approved 270: a
 #     carried ledger line under the new runs folder holds it (study.js counts it in spent and leaves it out of largest).
-#  3. The queue's ARM_HASH and study R's manifest baseArmHash in the moved checkouts must be the pass 8 hash NEW_HASH, or nothing
+#  3. The queue's ARM_HASH and study R's manifest baseArmHash in the moved checkouts must be the new hash NEW_HASH, or nothing
 #     starts; the queue then freezes the new arm itself and stops on any other hash.
-# NEW_HASH is the pass 8 arm 57e487c3199a (built 2026-12-01 from the stack top 265a3e274, PR 430); NEW_Q and NEW_T hold it. The
+# NEW_HASH is the pass 9 arm e978eb0f999a (built 2026-12-01 from the stack top 289ceaabc, PR 430; pass 8 57e487c3199a is retired and moves aside); NEW_Q and NEW_T hold it. The
 # owner runs this only after Fable's AGREE FREEZE of that hash; set to PENDING, the restart refuses.
 # Test overrides (each needs a test OWN_LOCK, D-332): RA_QSTART_WAIT, RA_OLD, RA_OLD_T, RA_NEW_Q, RA_NEW_T, RA_NEW_HASH, RA_FU,
 # and lib.sh's (QDIR, QUEUE_LOCK, RR, RT, DBROOT, HOST_CHECK, GIT_CHECK).
@@ -45,10 +45,11 @@ WS=${KONDUCTOR_WS:-}
 QSTART_WAIT=${RA_QSTART_WAIT:-120}
 OLD_Q=${RA_OLD:-8e3c1470fd9b9ea79a5b29ffe28cd6197623310e}
 OLD_T=${RA_OLD_T:-f85074435d36f6488f97699ce5ed89e2d1975c75}
-NEW_Q=${RA_NEW_Q:-cdfca5eb7377ececb07b131d300269bb79584687}
-NEW_T=${RA_NEW_T:-e2ca5e400a777378284dbba727461ab1d2c2dd60}
-OLD_HASH=9d4b704dec8349d4c538b009648915922ae9f2bf397039ecdc83eae414ae9c6e
-NEW_HASH=${RA_NEW_HASH:-57e487c3199ad3fe0cd61337c1f8f6695682dc688e7de167b32b8bb9f938e420}
+NEW_Q=${RA_NEW_Q:-040d3a11421bec977b8df348076ec448505cbb16}
+NEW_T=${RA_NEW_T:-ec7496e32bbe5456790dbcae9a41fc8a3cbe67fb}
+# OLD_HASH: the arm frozen now, which moves aside (pass 8; the earlier arm 9d4b704dec83 moved aside in the first restart).
+OLD_HASH=57e487c3199ad3fe0cd61337c1f8f6695682dc688e7de167b32b8bb9f938e420
+NEW_HASH=${RA_NEW_HASH:-e978eb0f999a1ed9de04ca3468ebbdb07b79f879e71b7f6b5252b6b79f4be8d0}
 FU=${RA_FU:-/var/tmp/konductor-prompt-fix-v4/followup}
 V5Q=$FU/v5q
 SPR=$FU/skillprobe/runs
@@ -147,7 +148,7 @@ ra_steps_why() {
 # ra_move_why: empty when every move is done or may be done now and the arm folders are as expected; else why not.
 ra_move_why() {
   local co from to br job head h
-  ra_pending && { echo "the pass 8 arm is not rebuilt and agreed yet (its hash and commits are placeholders): the queue stays stopped"; return; }
+  ra_pending && { echo "the new arm is not rebuilt and agreed yet (its hash and commits are placeholders): the queue stays stopped"; return; }
   while read -r co from to br job; do
     head=$(git -C "$WS/$co" rev-parse HEAD 2> /dev/null)
     [ -z "$(git -C "$WS/$co" status --porcelain 2> /dev/null)" ] || { echo "$co has local changes"; return; }
@@ -200,17 +201,16 @@ ra_plan() {
   local name co s kind why
   why=$(why_not)
   echo "restart all (free plan: nothing started)"
-  local co from to br job left n at
-  if ra_pending; then echo "  pass 8 arm: not rebuilt and agreed yet; the restart refuses until its hash and commits are set"; fi
+  local co from to br job left n at spent
+  if ra_pending; then echo "  new arm: not rebuilt and agreed yet; the restart refuses until its hash and commits are set"; fi
   while read -r co from to br job; do
     if [ "$(git -C "$WS/$co" rev-parse HEAD 2> /dev/null)" = "$to" ]; then echo "  $co: at ${to:0:9}"; else echo "  $co: would move ${from:0:9} -> ${to:0:9} by fast-forward (the D-347 and cap-stop fixes, the arm ${NEW_HASH:0:12})"; fi
   done <<< "$MOVES"
-  left=$(node -p "Math.round((270 - 112.16) * 100) / 100")
+  spent=$(node "$HERE/../prompt-fixes/study.js" spent "$SPR" 2> /dev/null | cut -d' ' -f1); spent=${spent:-0}
+  left=$(node -p "Math.round((270 - $spent) * 100) / 100")
   if [ "$(rec variantHash)" = "$OLD_HASH" ]; then
-    echo "  v5q: the old frozen arm ${OLD_HASH:0:12} ($V5Q) and the skillprobe runs made on it ($SPR: 7 runs, 112.16 credits) move aside, kept as a record, not deleted"
-  fi
-  if [ "$(rec variantHash)" = "$OLD_HASH" ]; then
-    echo "  skillprobe: starts fresh on the new arm (all 18 runs); the 112.16 credits spent on the old arm stay counted against its approved 270, so $left are left, at 30 a run (owner 2026-12-01, was 15): 5 runs are sure to start, the rest only while earlier runs cost less; no spend past 270"
+    echo "  v5q: the old frozen arm ${OLD_HASH:0:12} ($V5Q) and the skillprobe runs made on it ($SPR: $(find "$SPR" -name 'r*.done' 2> /dev/null | wc -l) runs done, $spent credits) move aside, kept as a record, not deleted"
+    echo "  skillprobe: starts fresh on the new arm (all 18 runs); the $spent credits spent so far stay counted against its approved 270, so $left are left, at 30 a run: $(node -p "Math.max(0, Math.floor($left / 30))") runs are sure to start, the rest only while earlier runs cost less; no spend past 270"
   else
     echo "  skillprobe: resumes on the frozen arm: $(find "$SPR" -name 'r*.done' 2> /dev/null | wc -l) of 18 runs done, $(node "$HERE/../prompt-fixes/study.js" spent "$SPR" 2> /dev/null | cut -d' ' -f1) of 270 credits spent; a run starts only while its worst case fits, else the step ends partial (exit 4) and the queue goes on"
   fi
