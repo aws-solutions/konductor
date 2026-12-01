@@ -228,7 +228,8 @@ A file of stages and `file` checks that runs in the runner and opens in the canv
   and a starter; step 2 shows the file name, the text it will write and the trust command, and creates it. The new file
   opens in Design. The starters belong to the page, not to the server.
 - **API rows:** `createWorkflow` (`POST /api/workflows`): the name and, optionally, the text to write, held to the
-  rules of a save. The new file becomes the session root and starts untrusted, as a library copy does.
+  rules of a save. The new file becomes the session root and starts untrusted, as a library copy does. It adds one
+  error code, `no_agents`, for a create with no text on a server that has no agent to put in the file.
 - **Engine:** none for the stub. The canvas server of 1g serves the same call.
 - **Tests:** unit: the text each starter writes, against the validator, for an outcome that needs quoting and one at
   the character limit; the create call of the client, including the read-back when its reply is lost. Functional: the
@@ -429,14 +430,18 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
 - **Already in the PoC:** the SOP exists in `agent-sops/` (verified). Nothing is built into the binary.
 - **Done so far:** the port is written, as `workflow-engine/library/k-adversarial-pull-request-review.yml`. Its
   stages are ingest, the three review passes in sequence, reuse, validate, filter and verdict, with the params,
-  outputs and checks above. The canvas stub serves its text for the Library's ready entry, which is how it is
-  exercised today, and a test holds the embedded copy byte-identical to the file.
-  `core/tests/library_review_port.rs` holds every SOP step to a stage or to a written reason for leaving it out, and
-  holds each stage prompt to a golden file. Left for the engine: build the file into the binary under
-  `library/<name>`, reach it from the lookup, raise `BUILD_SLICE` past 3a so the file's `params.<name>`,
-  `stages[].outcome`, `stages[].outputs` and `stages[].done_when` are honored rather than reported as
+  outputs and checks above. Each review stage loads the skill the SOP gives it, named in its prompt because the
+  format has no key for a skill, and the checker runs `adversarial-code-review` in Validator Mode; the skill, not
+  the prompt, is the authority on what a pass looks for. No stage declares `outcome`: which slice owns that key is
+  settled elsewhere, so the port does without it. The canvas stub serves the port's text for the Library's ready
+  entry, which is how it is exercised today, and a test holds the embedded copy byte-identical to the file.
+  `core/tests/library_review_port.rs` holds every SOP step to a stage or to a written reason for leaving it out,
+  holds each review stage to its skill, holds every stage to marking what it reads as content under review, and
+  holds each stage prompt to a golden file. It touches no engine source. Left for the engine: build the file into
+  the binary under `library/<name>`, reach it from the lookup, raise `BUILD_SLICE` past 3a so the file's
+  `params.<name>`, `stages[].outputs` and `stages[].done_when` are honored rather than reported as
   `NOT_SUPPORTED_BY_THIS_BUILD`, and run it on the fake and the real harnesses. The golden files then gain the
-  `Stage outcome:` and `Files this stage must write:` lines of slice 2 and are regenerated.
+  `Files this stage must write:` line of slice 2 and are regenerated.
 
 ## Slices not in the first release
 
