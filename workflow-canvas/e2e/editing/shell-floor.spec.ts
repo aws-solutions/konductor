@@ -54,6 +54,42 @@ test('counts an output link in the summary', async ({ designer }) => {
   );
 });
 
+test('leaves the map to look at, with the view changed from the keyboard', async ({
+  designer,
+}) => {
+  const map = designer.graph.getByRole('img', {
+    name: 'Map of the whole drawing',
+  });
+  await expect(map).toBeVisible();
+  // The map is only looked at: nothing inside it takes focus, so it asks for
+  // no keys of its own.
+  expect(
+    await map.evaluate(
+      (node) =>
+        (node.hasAttribute('tabindex') ? 1 : 0) +
+        node.querySelectorAll('[tabindex], button').length,
+    ),
+  ).toBe(0);
+
+  // The view is changed by key instead: the zoom controls and Fit take focus,
+  // and Enter works them.
+  const zoomIn = designer.graph.getByRole('button', { name: /zoom in/i });
+  await zoomIn.focus();
+  await expect(zoomIn).toBeFocused();
+  await designer.page.keyboard.press('Enter');
+  await expect(designer.stage('draft')).toBeVisible();
+
+  const fit = designer.page
+    .getByTestId('floor-bar')
+    .getByRole('button', { name: 'Fit' });
+  await fit.focus();
+  await expect(fit).toBeFocused();
+  await designer.page.keyboard.press('Enter');
+
+  await expect(designer.stage('draft')).toBeVisible();
+  await expect(designer.stage('review')).toBeVisible();
+});
+
 test('shows the map of the drawing and fits the view', async ({ designer }) => {
   await expect(
     designer.graph.getByRole('img', { name: 'Map of the whole drawing' }),

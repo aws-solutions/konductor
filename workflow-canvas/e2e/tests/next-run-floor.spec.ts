@@ -74,6 +74,24 @@ test('draws the workflow in Run mode, with nothing on it to edit', async ({
   );
 });
 
+test('reads the file and what it holds above the run drawing, with Fit', async ({
+  canvas,
+}) => {
+  await canvas.selectTab('Run');
+  const bar = canvas.page.getByTestId('floor-bar');
+
+  await expect(bar).toContainText('hello');
+  await expect(canvas.page.getByTestId('floor-summary')).toHaveText(
+    'recipe · 2 stages · 0 output links',
+  );
+  await expect(bar.getByRole('button', { name: 'Fit' })).toBeVisible();
+  await expect(bar.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+  await expect(bar.getByRole('button', { name: 'Redo' })).toHaveCount(0);
+  // The flow check reads the text being edited in Design, which this view
+  // does not hold.
+  await expect(canvas.page.getByTestId('yaml-check-status')).toHaveCount(0);
+});
+
 test('moves the state of each stage on its card as the run goes', async ({
   canvas,
 }) => {

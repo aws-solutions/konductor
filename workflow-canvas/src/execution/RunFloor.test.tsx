@@ -350,6 +350,22 @@ describe('RunFloor', () => {
     );
   });
 
+  it('puts the file, what it holds and Fit above the drawing, with nothing to edit', () => {
+    renderFloor(RUNNING);
+    const bar = screen.getByTestId('floor-bar');
+
+    expect(bar.textContent).toContain('hello');
+    expect(screen.getByTestId('floor-summary').textContent).toBe(
+      'recipe · 2 stages · 0 output links',
+    );
+    expect(within(bar).getByRole('button', { name: 'Fit' })).toBeTruthy();
+    expect(within(bar).queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(within(bar).queryByRole('button', { name: 'Redo' })).toBeNull();
+    // The check reads the text being edited in Design, which no run view
+    // holds, so the pill is not drawn here.
+    expect(screen.queryByTestId('yaml-check-status')).toBeNull();
+  });
+
   // The drawing brings React Flow's own live region for the keys of the
   // graph. The floor adds none of its own: the run status is announced once,
   // elsewhere on the page.

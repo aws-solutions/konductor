@@ -12,7 +12,7 @@ import {
   useState,
 } from 'react';
 import { WorkflowCanvas, type CanvasSelection } from '../canvas/WorkflowCanvas';
-import type { FloorCheck } from '../canvas/FloorBar';
+import { floorSummary, type FloorCheck } from '../canvas/FloorBar';
 import {
   DesignerLayout,
   type LayoutStage,
@@ -75,7 +75,7 @@ import type { DraftStage } from '../designer/core/draft';
 import type { Editor } from '../designer/use-editor';
 import type { LoadedWorkflow } from '../workflow/load-workflow';
 import type { Scheduler } from '../execution/core/ports';
-import { buildGraph, stageNodeId, type CanvasGraph } from '../graph';
+import { buildGraph, stageNodeId } from '../graph';
 import '../execution/announcements.css';
 import './design-view.css';
 import {
@@ -204,16 +204,12 @@ function checkTone(status: DraftStatus): FloorCheck['tone'] {
   return 'pending';
 }
 
-/** What the recipe holds, as the floor bar says it. */
-function floorSummary(graph: CanvasGraph): string {
-  const stages = graph.nodes.filter((node) => node.type === 'stage').length;
-  const links = graph.edges.filter((edge) => edge.output !== undefined).length;
-  return [
-    'recipe',
-    `${stages} ${stages === 1 ? 'stage' : 'stages'}`,
-    `${links} ${links === 1 ? 'output link' : 'output links'}`,
-  ].join(' \u00b7 ');
-}
+/** The check states that end a check, and so are worth announcing. */
+const SETTLED_CHECKS: ReadonlySet<DraftStatus> = new Set([
+  'valid',
+  'invalid',
+  'failed',
+]);
 
 function shortcutKeyOf(event: globalThis.KeyboardEvent): ShortcutKey {
   return {
@@ -514,6 +510,18 @@ export function DesignView({
       count: count + 1,
     }));
   }, [outputFieldFailures]);
+  const checkWords = draft.failure ?? CHECK_WORDS[draft.status];
+  // Every keystroke puts the check back to waiting and then checking, so only
+  // the state that ends a check is said, and only when it is not the state
+  // already announced. The pill itself is no live region, which leaves this
+  // the one place a check is announced from.
+  const announcedCheck = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!SETTLED_CHECKS.has(draft.status)) return;
+    if (announcedCheck.current === checkWords) return;
+    announcedCheck.current = checkWords;
+    setAnnouncement(({ count }) => ({ text: checkWords, count: count + 1 }));
+  }, [checkWords, draft.status]);
   const announcedCheckFailure = useRef<string | undefined>(undefined);
   useEffect(() => {
     const failure = checkFieldFailure ?? doneWhenFailure;
@@ -985,7 +993,7 @@ export function DesignView({
                 file: state.saved.name,
                 summary: floorSummary(graph),
                 check: {
-                  text: draft.failure ?? CHECK_WORDS[draft.status],
+                  text: checkWords,
                   tone: checkTone(draft.status),
                 },
                 undo: {

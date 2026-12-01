@@ -62,6 +62,14 @@ const CONTENT_BOUNDARY: &str =
 /// The output of `ingest` that carries the change itself, which every stage that judges the change must read.
 const DIFF_REFERENCE: &str = "{ingest.diff}";
 
+/// The line that says which lenses ran. A lens that found nothing and a lens that never ran are different things,
+/// and only a findings list cannot tell them apart, so the status travels on its own line from the reuse pass to the
+/// verdict.
+const PASSES_RUN: &str = "`Passes run:";
+
+/// The stages that write, carry or read that line, in the order they do it.
+const CARRIES_PASS_STATUS: &[&str] = &["review-reuse", "validate", "filter", "verdict"];
+
 /// The stages that judge the change, rather than work derived from it.
 const JUDGES_THE_CHANGE: &[&str] = &[
     "review-security",
@@ -405,6 +413,99 @@ fn ingest_hands_the_change_itself_to_the_stages_that_judge_it() {
             stage.name,
         );
     }
+}
+
+#[test]
+fn the_status_of_every_lens_reaches_the_verdict() {
+    let text = port_text();
+    let stages = stages_of(&text);
+    let prompt_of = |name: &str| {
+        stages
+            .iter()
+            .find(|stage| stage.name == name)
+            .unwrap_or_else(|| panic!("the port has a stage {name}"))
+            .prompt
+            .clone()
+            .unwrap_or_default()
+    };
+
+    for stage in CARRIES_PASS_STATUS {
+        assert!(
+            prompt_of(stage).contains(PASSES_RUN),
+            "the stage {stage} must carry the line that says which lenses ran",
+        );
+    }
+
+    // The reuse pass writes it, in a shape the stages after it can copy.
+    let reuse = prompt_of("review-reuse");
+    for part in [
+        "Passes run: security <status>, integrity <status>, schema <status>, reuse <status>",
+        "`ran` for a pass that left its findings file, whether or not it found anything",
+        "MISSING (<reason>)",
+        "An empty findings file is a lens that ran and found nothing; it is never MISSING",
+    ] {
+        assert!(reuse.contains(part), "the reuse pass must say: {part}");
+    }
+
+    // The two stages between it and the verdict copy it rather than judging from what is left.
+    for stage in ["validate", "filter"] {
+        assert!(
+            prompt_of(stage).contains("word for word"),
+            "the stage {stage} must copy the line unchanged",
+        );
+    }
+    assert!(
+        prompt_of("validate").contains("Rejecting every finding of a pass leaves that pass `ran`"),
+        "the checker must not turn a fully rejected pass into a missing one",
+    );
+    assert!(
+        prompt_of("filter").contains("dropping a pass's findings here is not the same as that pass not running"),
+        "the filter must not turn a dropped pass into a missing one",
+    );
+
+    // The verdict decides from the line, and the three states it can read are each given their consequence.
+    let verdict = prompt_of("verdict");
+    for rule in [
+        "That line is the only thing that says so",
+        "a lens with no surviving finding ran and found nothing, or had everything it found rejected, and either way it is not missing",
+        "Treat the line itself as missing, and every lens with it, if {filter.findings} has none",
+        "if any lens on that line is MISSING, the review is incomplete",
+        "hold the verdict at APPROVE WITH COMMENTS where it would have been APPROVE, leave REQUEST CHANGES as it is",
+        "name every missing lens with its reason",
+    ] {
+        assert!(verdict.contains(rule), "the verdict must say: {rule}");
+    }
+    assert!(
+        !verdict.contains("A pass that left no findings is a lens that never ran"),
+        "the verdict must not read a missing lens out of an empty findings list",
+    );
+}
+
+#[test]
+fn the_report_check_holds_whatever_output_file_says() {
+    let text = port_text();
+    let verdict = stages_of(&text)
+        .into_iter()
+        .find(|stage| stage.name == "verdict")
+        .expect("the port has a verdict stage")
+        .prompt
+        .unwrap_or_default();
+
+    // The declared output and the check name one fixed path, because the format defines no reference in either, so
+    // the stage writes that file every time and copies it where the run asked.
+    assert!(
+        verdict.contains("Write the report to {verdict.report}. That is the file this stage is judged by, so it is always written, whatever {run.output_file} says."),
+        "the verdict must always write the file the check names",
+    );
+    assert!(
+        verdict.contains("When {run.output_file} names another path, write the same report there as well"),
+        "the verdict must also write where the run asked",
+    );
+    assert_eq!(
+        outputs_of(&text, "verdict"),
+        vec![("report".to_string(), "adversarial-review-report.md".to_string())],
+        "the declared output is the fixed path the check names",
+    );
 }
 
 #[test]
