@@ -130,6 +130,12 @@ reference.
   other file change. Its self-review also reads uncommitted and untracked files, and a brief for
   E2E or browser test code names the framework's test skill instead of `code-review`.
 
+### Changed
+
+- `verification` now names the tasks a user types in its description, has an evidence table by change type,
+  a table of the checker skill for each artifact, and a "When You Cannot Verify" rule: with no tests, or
+  tests that cannot run, say so and never write "tests pass" without output from the session.
+
 ## [2.0.0] - 2026-11-25
 
 ### Upgrade notes
