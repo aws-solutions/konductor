@@ -93,7 +93,7 @@ stop_job() {
   [ -n "$pid" ] || return 0
   if ! waiting "$pid" "$log" "$line"; then
     [ -n "$stopped" ] || refuse "$name is not waiting any more (pid $pid; last log line: $(tail -n 1 "$log" 2> /dev/null))"
-    stop "$stopped is stopped, but the $name is no longer waiting (pid $pid; last log line: $(tail -n 1 "$log" 2> /dev/null)). Nothing else was changed: the $name runs on in its old checkout, on the pass 6 arm 128d88c721cb; stop it with kill $pid if that is not wanted. Checkouts not moved. Then restart study R by hand after the queue: bash $REFS/$W/run-refs-split.sh"
+    stop "$stopped is stopped, but the $name is no longer waiting (pid $pid; last log line: $(tail -n 1 "$log" 2> /dev/null)). Nothing else was changed: the $name runs on in its old checkout, on the old arm 9d4b704dec83; stop it with kill $pid if that is not wanted. Checkouts not moved. Then restart study R by hand after the queue: bash $REFS/$W/run-refs-split.sh"
   fi
   pkill -TERM -P "$pid" 2> /dev/null; kill -TERM "$pid" 2> /dev/null
   while kill -0 "$pid" 2> /dev/null; do

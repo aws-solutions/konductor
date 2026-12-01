@@ -195,7 +195,7 @@ WITH_T=1 fresh; mkdir -p "$T/tail-runs/x"; run && fail "ran with a T run folder"
 grep -q 'REFUSED: study T already has runs' "$T/out" && [ "$(alive)" = 2 ] || fail "T runs: $(cat "$T/out")"
 ok
 # 20. the gap message names the arm the old queue runs on: the pass 6 arm
-grep -q 'on the pass 6 arm 128d88c721cb' "$SUT" && ! grep -q 'e0f63c70b90d' "$SUT" || fail "gap message arm"
+grep -q 'on the old arm 9d4b704dec83' "$SUT" && ! grep -q -e 'e0f63c70b90d' -e '128d88c721cb' "$SUT" || fail "gap message arm"
 ok
 # 21. the jobs it started (detached, still alive) do not hold the restart lock: a second restart is not refused as "another restart"
 fresh; run || fail "first restart exit"
