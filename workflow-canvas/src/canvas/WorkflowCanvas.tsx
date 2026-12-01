@@ -504,6 +504,10 @@ export function WorkflowCanvas({
                 color="var(--wf-canvas-dots)"
               />
               <Controls showInteractive={false} />
+              {/* The map shows where the view sits and is not operated: React
+                  Flow draws it as an image no key can reach, so panning and
+                  zooming it would be for pointers only. The zoom controls and
+                  Fit stay the one path to the view. */}
               <MiniMap
                 style={MINIMAP_SIZE}
                 ariaLabel="Map of the whole drawing"
@@ -512,8 +516,6 @@ export function WorkflowCanvas({
                 maskColor="transparent"
                 maskStrokeColor="var(--wf-focus)"
                 maskStrokeWidth={3}
-                pannable
-                zoomable
               />
             </ReactFlow>
           </div>
