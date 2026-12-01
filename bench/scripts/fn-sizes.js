@@ -117,6 +117,18 @@ function over(files, limit) {
   return out.sort((a, b) => b.lines - a.lines);
 }
 
+/**
+ * The shrink-only baseline rule of the size lint. `now` is over()'s list for one limit, `baseline` the functions that limit
+ * tolerates ([{ file, name }]). Returns `fresh`: functions over the limit that the baseline does not list (they fail), and
+ * `stale`: listed functions no longer over it or gone (they fail too, so the list only shrinks).
+ */
+function againstBaseline(now, baseline) {
+  const key = (r) => `${r.file} ${r.name}`;
+  const allowed = new Set(baseline.map(key));
+  const found = new Set(now.map(key));
+  return { fresh: now.filter((r) => !allowed.has(key(r))), stale: baseline.filter((b) => !found.has(key(b))) };
+}
+
 if (require.main === module) {
   const args = process.argv.slice(2);
   const i = args.indexOf('--over');
@@ -125,4 +137,4 @@ if (require.main === module) {
   for (const r of over(files, limit)) console.log(`${r.lines}\t${r.file}:${r.line}\t${r.name}`);
 }
 
-module.exports = { functionSizes, benchFiles, over, blank };
+module.exports = { functionSizes, benchFiles, over, againstBaseline, blank };

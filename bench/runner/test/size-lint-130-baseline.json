@@ -1,0 +1,45 @@
+{
+  "_comment": "Functions over 130 lines that size-lint.test.js tolerates (owner, 2026-12-01; DEBT D-339). Made by bench/scripts/fn-sizes.js --over 130, not by hand. It only shrinks: split a function under 130 lines, then remove its entry. lines is the count when it was listed, for reading only.",
+  "functions": [
+    {
+      "file": "report/verdict.js",
+      "name": "buildVerdict",
+      "lines": 149
+    },
+    {
+      "file": "plugins/opencode/judge.js",
+      "name": "makeOpencodeCaller",
+      "lines": 146
+    },
+    {
+      "file": "runner/lib/run-cmd.js",
+      "name": "cmdRun",
+      "lines": 145
+    },
+    {
+      "file": "judge/run.js",
+      "name": "runJudging",
+      "lines": 144
+    },
+    {
+      "file": "runner/lib/result.js",
+      "name": "buildResult",
+      "lines": 144
+    },
+    {
+      "file": "runner/lib/introspect/report.js",
+      "name": "renderReport",
+      "lines": 136
+    },
+    {
+      "file": "cap/sanitize.js",
+      "name": "createSanitizer",
+      "lines": 134
+    },
+    {
+      "file": "plugins/claude-code/parse.js",
+      "name": "aggregateEvents",
+      "lines": 134
+    }
+  ]
+}

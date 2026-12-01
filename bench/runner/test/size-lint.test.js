@@ -1,18 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// Size lint (FW-25): no non-test bench function over 150 lines, except the ones in size-lint-baseline.json. The
-// baseline only shrinks: a new long function fails, and so does a listed one that is now short or gone (remove it).
-// The scanner (bench/scripts/fn-sizes.js) is checked on small sources first.
+// Size lint (FW-25): two limits, each with its own baseline of the functions it tolerates. No non-test bench function over 150
+// lines beyond size-lint-baseline.json, and none over 130 beyond size-lint-130-baseline.json. Each baseline only shrinks: a new
+// long function fails, and so does a listed one that is now short or gone (remove it). The scanner (bench/scripts/fn-sizes.js)
+// and the baseline rule are checked on small sources first.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { functionSizes, benchFiles, over } = require('../../scripts/fn-sizes.js');
+const { functionSizes, benchFiles, over, againstBaseline } = require('../../scripts/fn-sizes.js');
 
-const LIMIT = 150;
-const BASELINE = path.join(__dirname, 'size-lint-baseline.json');
+const LIMITS = [
+  { limit: 150, baseline: path.join(__dirname, 'size-lint-baseline.json') },
+  { limit: 130, baseline: path.join(__dirname, 'size-lint-130-baseline.json') },
+];
 const body = (n) => Array.from({ length: n }, (_, i) => `  x += ${i};`).join('\n');
 
 test('fn-sizes: counts head to closing brace for each function form', () => {
@@ -44,14 +47,27 @@ test('fn-sizes: the file list leaves out tests and task content', () => {
   assert.ok(!files.some((f) => /(^|\/)(test|fixtures|hidden|solutions|answers)\//.test(f) || f.endsWith('.test.js')));
 });
 
-test(`size lint: no bench function over ${LIMIT} lines beyond the baseline, and the baseline only shrinks`, () => {
-  const baseline = JSON.parse(fs.readFileSync(BASELINE, 'utf8')).functions;
-  const key = (r) => `${r.file} ${r.name}`;
-  const now = over(benchFiles(), LIMIT);
-  const allowed = new Set(baseline.map(key));
-  const fresh = now.filter((r) => !allowed.has(key(r)));
-  assert.deepEqual(fresh.map((r) => `${r.file}:${r.line} ${r.name} (${r.lines} lines)`), [], 'split these into named steps');
-  const found = new Set(now.map(key));
-  const stale = baseline.filter((b) => !found.has(key(b)));
-  assert.deepEqual(stale.map(key), [], 'these are now under the limit: remove them from size-lint-baseline.json');
+test('the 130 limit on a small source: a 131-line function is over it, a 130-line one is not, and the 150 limit lets both pass', () => {
+  const sizes = functionSizes(['function long() {', body(129), '}', 'function edge() {', body(128), '}'].join('\n'));
+  assert.deepEqual(sizes.map((s) => [s.name, s.lines]), [['long', 131], ['edge', 130]]);
+  assert.deepEqual(sizes.filter((s) => s.lines > 130).map((s) => s.name), ['long']);
+  assert.deepEqual(sizes.filter((s) => s.lines > 150), []);
 });
+
+test('againstBaseline: a function over the limit not in the baseline is fresh; a listed one now short or gone is stale', () => {
+  const now = [{ file: 'a.js', name: 'kept', line: 1, lines: 140 }, { file: 'b.js', name: 'added', line: 9, lines: 131 }];
+  const baseline = [{ file: 'a.js', name: 'kept' }, { file: 'c.js', name: 'split' }];
+  const r = againstBaseline(now, baseline);
+  assert.deepEqual(r.fresh.map((x) => x.name), ['added']);
+  assert.deepEqual(r.stale.map((x) => x.name), ['split']);
+  assert.deepEqual(againstBaseline(now.slice(0, 1), baseline.slice(0, 1)), { fresh: [], stale: [] });
+});
+
+for (const { limit, baseline: file } of LIMITS) {
+  test(`size lint: no bench function over ${limit} lines beyond ${path.basename(file)}, and that baseline only shrinks`, () => {
+    const baseline = JSON.parse(fs.readFileSync(file, 'utf8')).functions;
+    const { fresh, stale } = againstBaseline(over(benchFiles(), limit), baseline);
+    assert.deepEqual(fresh.map((r) => `${r.file}:${r.line} ${r.name} (${r.lines} lines)`), [], 'split these into named steps');
+    assert.deepEqual(stale.map((b) => `${b.file} ${b.name}`), [], `these are now under ${limit} lines or gone: remove them from ${path.basename(file)}`);
+  });
+}
