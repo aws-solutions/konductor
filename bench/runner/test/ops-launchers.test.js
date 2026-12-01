@@ -132,3 +132,37 @@ test('a file that is not a launcher is refused without --replace, and a rerun ov
   const again = make(ws, stub);
   assert.equal(again.status, 0, again.stdout);
 });
+
+// The three owner scripts that take the workspace from KONDUCTOR_WS and stop (exit 2) without it (DEBT D-343).
+const OWNER = ['workspace/run-owner-queue.sh', 'workspace/run-owner-restart.sh', 'workspace/run-judge-steps-early.sh'];
+
+test('named files: only their launchers are written, and a name that is not versioned is refused', (t) => {
+  const { ws, stub } = setUp(t);
+  const r = make(ws, stub, ...OWNER);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(fs.readdirSync(path.join(ws, 'scripts')).sort(), OWNER.map((rel) => path.basename(rel)).sort());
+  const bad = make(ws, stub, 'workspace/run-not-there.sh');
+  assert.equal(bad.status, 2);
+  assert.match(bad.stderr, /not a versioned file under bench\/ops: workspace\/run-not-there\.sh/);
+});
+
+test('the owner launchers set KONDUCTOR_WS, so the real queue, restart and early-judge scripts pass their D-343 stop', (t) => {
+  const { ws } = setUp(t);
+  // KONDUCTOR_OPS names the checkout each script runs from (its own, as the owner command lines say); here this repo.
+  const repo = path.resolve(OPS, '..', '..');
+  const r = spawnSync('bash', [MAKE, ws, ...OWNER], { env: { ...process.env, KONDUCTOR_OPS: repo }, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const env = { ...process.env, KONDUCTOR_OPS: repo };
+  delete env.KONDUCTOR_WS;
+  for (const rel of OWNER) {
+    // Without the launcher the script stops at once for want of KONDUCTOR_WS.
+    const bare = spawnSync('bash', [path.join(OPS, rel), '--no-such-flag'], { env, encoding: 'utf8' });
+    assert.equal(bare.status, 2, rel);
+    assert.match(bare.stderr, /STOP: set KONDUCTOR_WS/, rel);
+    // Through the launcher it gets past that stop to its own argument check (exit 64), which runs nothing.
+    const s = spawnSync('bash', [destOf(ws, rel), '--no-such-flag'], { env, encoding: 'utf8' });
+    assert.equal(s.status, 64, `${rel}: ${s.stdout}${s.stderr}`);
+    assert.doesNotMatch(s.stderr, /KONDUCTOR_WS/, rel);
+    assert.match(s.stdout, /usage: bash \S+\/bench\/ops\/workspace\/\S+ \[--plan/, rel);
+  }
+});

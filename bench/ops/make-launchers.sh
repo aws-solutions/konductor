@@ -9,7 +9,8 @@
 # a .js launcher runs it with node; any other file (JSON, prompt, queue) becomes a symlink to the versioned copy.
 # The versioned scripts read the workspace from KONDUCTOR_WS, so no committed file names a host path.
 # Launchers run the copy in KONDUCTOR_OPS (default <ws>/worktrees/ops, a checkout of feat/bench-pilot-nk).
-# Usage: bench/ops/make-launchers.sh <workspace> [--replace|--check]
+# Usage: bench/ops/make-launchers.sh <workspace> [--replace|--check] [REL...]
+#   REL...      write only these launchers (paths under bench/ops, e.g. workspace/run-owner-queue.sh); default all.
 #   --replace   overwrite a file that is not yet a launcher (back it up first); without it such a file is refused.
 #   --check     write nothing; exit 1 when a workspace owner script is a plain file, not a launcher (see below).
 #               bench/scripts/test.sh runs it when KONDUCTOR_WS is set, so the counted suite catches a drifting copy.
@@ -18,15 +19,21 @@
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
-WS=${1:?usage: make-launchers.sh <workspace> [--replace|--check]}
+WS=${1:?usage: make-launchers.sh <workspace> [--replace|--check] [REL...]}
+shift
 REPLACE=0
 CHECK=0
-case "${2:-}" in
-  --replace) REPLACE=1 ;;
-  --check) CHECK=1 ;;
-  '') ;;
-  *) echo "usage: make-launchers.sh <workspace> [--replace|--check]" >&2; exit 2 ;;
-esac
+ONLY=()   # REL...: write the launchers of these files only (paths under bench/ops, e.g. workspace/run-owner-queue.sh)
+for a in "$@"; do
+  case "$a" in
+    --replace) REPLACE=1 ;;
+    --check) CHECK=1 ;;
+    workspace/*|next-experiment-2026-11-22/*)
+      [ -f "$HERE/$a" ] || { echo "not a versioned file under bench/ops: $a" >&2; exit 2; }
+      ONLY+=("$a") ;;
+    *) echo "usage: make-launchers.sh <workspace> [--replace|--check] [REL...]" >&2; exit 2 ;;
+  esac
+done
 # Workspace files that are not versioned on purpose: the docs owner's index, and the credential refresher (it names an
 # AWS account and role).
 LOCAL_ONLY=' scripts/README.md scripts/keep-creds-fresh.sh '
@@ -99,5 +106,9 @@ if [ "$CHECK" = 1 ]; then
   exit "$status"
 fi
 
-while IFS= read -r rel; do write_one "$rel"; done < <(cd "$HERE" && find workspace next-experiment-2026-11-22 -type f | sort)
+if [ "${#ONLY[@]}" -gt 0 ]; then
+  for rel in "${ONLY[@]}"; do write_one "$rel"; done
+else
+  while IFS= read -r rel; do write_one "$rel"; done < <(cd "$HERE" && find workspace next-experiment-2026-11-22 -type f | sort)
+fi
 exit "$status"
