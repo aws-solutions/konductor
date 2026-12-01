@@ -196,7 +196,7 @@ impl<'a> Builder<'a> {
                     let start = self.byte(span.start.index());
                     self.furthest = self.byte(span.end.index());
                     self.skip_document()?;
-                    let end = self.furthest.max(start);
+                    let end = self.after_line_break(self.furthest.max(start));
                     self.problems.push(Problem::new(
                         Code::YamlUnsupported,
                         &[],
@@ -288,11 +288,13 @@ impl<'a> Builder<'a> {
     fn enter(&mut self, span: &ParserSpan, path: &[Seg], depth: usize) -> Result<usize, Stop> {
         let depth = depth + 1;
         if depth > MAX_YAML_DEPTH {
-            let at = self.byte(span.start.index());
+            // The contract reports the whole node that is too deep, so read to its end without going into it.
+            let begin = self.byte(span.start.index());
+            let end = self.end_of_open_collection(begin)?;
             self.problems.push(Problem::new(
                 Code::YamlUnsupported,
                 path,
-                Span::new(at, at + 1),
+                Span::new(begin, end),
                 format!("The YAML is nested more than {MAX_YAML_DEPTH} levels deep."),
             ));
             return Err(Stop);
@@ -452,6 +454,34 @@ impl<'a> Builder<'a> {
 
     /// The end of a collection. A flow collection ends after its closing bracket. A block collection ends where its
     /// last child ends. The end event of a flow collection can run on over a comment, so only its first byte is used.
+    /// Reads the rest of a collection whose start event is already read, at byte `begin`, and gives where it ends.
+    fn end_of_open_collection(&mut self, begin: usize) -> Result<usize, Stop> {
+        let mut open = 1usize;
+        let mut last_child_end: Option<usize> = None;
+        loop {
+            let (event, span) = self.next()?;
+            match event {
+                Event::SequenceStart(..) | Event::MappingStart(..) => open += 1,
+                Event::SequenceEnd | Event::MappingEnd => {
+                    open -= 1;
+                    if open == 0 {
+                        let end = self.collection_end(begin, &span, last_child_end);
+                        self.furthest = self.furthest.max(end);
+                        return Ok(end);
+                    }
+                    let closing = self.byte(span.start.index());
+                    if matches!(self.text.as_bytes().get(closing), Some(b']' | b'}')) {
+                        last_child_end = Some(closing + 1);
+                    }
+                }
+                Event::Scalar(..) | Event::Alias(_) => {
+                    last_child_end = Some(self.byte(span.end.index()));
+                }
+                _ => {}
+            }
+        }
+    }
+
     fn collection_end(
         &self,
         begin: usize,
@@ -464,7 +494,33 @@ impl<'a> Builder<'a> {
         if opens_flow && closes_flow {
             closing + 1
         } else {
-            last_child_end.map_or(begin, |end| end.max(begin))
+            let end = last_child_end.map_or(begin, |end| end.max(begin));
+            self.after_line_break(end)
+        }
+    }
+
+    /// The canvas contract puts the end of a block collection after the line break that ends its last line, so that a
+    /// collection that is the whole text ends at the start of the line after it. Only white space and a comment can lie
+    /// between the end of the last child and that line break. Text with no line break there, or an `end` that is
+    /// already at the start of a line, keeps `end`.
+    fn after_line_break(&self, end: usize) -> usize {
+        let bytes = self.text.as_bytes();
+        if end == 0 || matches!(bytes.get(end - 1), Some(b'\n' | b'\r')) {
+            return end;
+        }
+        match bytes[end.min(bytes.len())..]
+            .iter()
+            .position(|b| matches!(b, b'\n' | b'\r'))
+        {
+            Some(offset) => {
+                let at = end + offset;
+                if bytes[at] == b'\r' && bytes.get(at + 1) == Some(&b'\n') {
+                    at + 2
+                } else {
+                    at + 1
+                }
+            }
+            None => end,
         }
     }
 

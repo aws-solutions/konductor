@@ -187,6 +187,7 @@ fn stage(name: &str, agent: &str) -> Stage {
     Stage {
         name: name.to_string(),
         agent: agent.to_string(),
+        outcome: None,
         prompt: Some(format!("Do {name}.")),
         prompt_file: None,
     }
