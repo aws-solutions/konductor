@@ -62,7 +62,7 @@ Konductor ships 11. Three are orchestrators (coordinators); eight are specialist
 
 | Agent | What it does |
 | --- | --- |
-| `konductor` | The main entry point. Does the work itself and spawns one reviewer per phase gate; spawns specialists for tools it lacks or for a team (one writer per part, or each phase's owner in order; small work stays solo, even across phases). |
+| `konductor` | The main entry point. Does the work itself and spawns one reviewer per phase gate (two for a diff with both app code and E2E or browser tests); spawns specialists for tools it lacks or for a team (one writer per part, or each phase's owner in order; small work stays solo, even across phases). |
 | `konductor-mux-orchestrator` | Same coordination, but dispatches specialists into parallel tmux or zellij terminal panes. |
 | `konductor-cmux-orchestrator` | Same coordination, but dispatches specialists into parallel cmux surfaces. |
 | `k-product-manager` | User stories, requirements, decision research, sprint planning. |

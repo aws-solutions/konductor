@@ -107,6 +107,11 @@ reference.
   changed against a source line or the user's own words (also when quoted in its fix brief), or
   marks it as an assumption, and corrects one with neither; the orchestrator confirms each and gives
   the re-review any that has neither (all three orchestrators).
+- The skill-lookup MCP server's `get_skill` returns a declared agent SOP's body when no skill has
+  the requested name, so an agent can read an SOP's steps with the tool it has. konductor and the
+  mux and cmux orchestrators send E2E or browser test code to `k-quality-assurance` for review; a
+  diff with both app code and E2E or browser tests is split between the two reviewers, and
+  konductor's gate line names both.
 
 ## [2.0.0] - 2026-11-25
 
