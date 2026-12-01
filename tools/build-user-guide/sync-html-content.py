@@ -124,19 +124,19 @@ EDITS = [
      'search/read, region list, and regional availability.'),
     # ---- every agent loads context/k-core-rules.md ---------------------------
     ('concepts context file paragraph', 'There are two today. <span style="font-family:\'JetBrains Mono\',monospace;font-size:13px;color:var(--tx)">context/k-core-rules.md</span> holds the NEVER DO rules, the writing-habits rule, and the engineering practices, and all 11 agents load it. <span style="font-family:\'JetBrains Mono\',monospace;font-size:13px;color:var(--tx)">context/k-orchestrator-routing-rules.md</span> is loaded by all three orchestrators. The routing rules file contains', 'There are four today. <span style="font-family:\'JetBrains Mono\',monospace;font-size:13px;color:var(--tx)">context/k-core-rules.md</span> holds the NEVER DO rules, the writing-habits rule, and the engineering practices, and all 11 agents load it. <span style="font-family:\'JetBrains Mono\',monospace;font-size:13px;color:var(--tx)">context/k-direct-work.md</span> is loaded by konductor; <span style="font-family:\'JetBrains Mono\',monospace;font-size:13px;color:var(--tx)">context/k-orchestrator-routing-rules.md</span> is loaded by the mux and cmux orchestrators; <span style="font-family:\'JetBrains Mono\',monospace;font-size:13px;color:var(--tx)">context/k-orchestrator-shared.md</span> holds the handoff, split, denial and brief rules, and all three orchestrators load it. The routing rules file contains'),
-    # ---- single-writer shape: konductor does the work itself (R4-144.c) ----
+    # ---- solo-or-team shape: konductor does the work itself or with a team (R4-144.c) ----
     ("quick-start step 3: konductor does the work itself in auto",
-     "You are now talking to the orchestrator. It does the work itself, in this one session, and spawns a fresh k-* reviewer when a phase closes (a lookup, a listing or a one-file change of at most 50 lines that builds, tests and lints clean needs none, reported with the diff stat); it spawns a specialist to do work only for a tool, skill or SOP it lacks or for parallel work on disjoint files.</p>",
-     "You are now talking to the orchestrator. In the default auto mode it does the work itself, in this one session, and spawns a fresh k-* reviewer when a phase closes (a lookup, a listing or a one-file change of at most 50 lines that builds, tests and lints clean needs none, reported with the diff stat); it spawns a specialist to do work only for a tool, skill or SOP it lacks or for parallel work on disjoint files. In coordinator mode it hands every change to a specialist.</p>"),
+     "You are now talking to the orchestrator. In the default auto mode it does the work itself, in this one session, and spawns a fresh k-* reviewer when a phase closes (a lookup, a listing or a one-file change of at most 50 lines that builds, tests and lints clean needs none, reported with the diff stat); it spawns a specialist to do work only for a tool, skill or SOP it lacks or for work it splits into a team (one writer per independent part, or the owner of each phase for a request of three or more phases). In coordinator mode it hands every change to a specialist.</p>",
+     "You are now talking to the orchestrator. In the default auto mode it does the work itself, in this one session, and spawns a fresh k-* reviewer when a phase closes (a lookup, a listing or a one-file change of at most 50 lines that builds, tests and lints clean needs none, reported with the diff stat); it spawns a specialist to do work only for a tool, skill or SOP it lacks or for work it splits into a team (one writer per independent part, or the owner of each phase for a request of three or more phases; small work stays solo, even across phases). In coordinator mode it hands every change to a specialist.</p>"),
     ("concepts context paragraph: coordinator rules, not a routing table",
      "The routing rules file contains the capability-to-agent routing table and three",
      "The routing rules file contains the coordinator rules and three"),
     ("concepts hub caption: direct-work rules are always active",
      "Hub-and-spoke: you talk only to konductor; routing rules are always active;",
      "Hub-and-spoke: you talk only to konductor; its direct-work rules are always active;"),
-    ("concepts hub diagram: single-writer label",
-     "HUB — READ-ONLY</div>",
-     "HUB: SINGLE WRITER</div>"),
+    ("concepts hub diagram: solo-or-team label",
+     "HUB: SINGLE WRITER</div>",
+     "HUB: SOLO OR TEAM</div>"),
     ("concepts hub diagram: direct-work rules box",
      "color:var(--tx)\">context/ routing rules</div>",
      "color:var(--tx)\">context/ direct-work rules</div>"),
@@ -160,13 +160,18 @@ EDITS = [
      'alone; in Claude Code it is granted <code style="font-family:\'JetBrains Mono\',monospace;font-size:.87em;color:var(--tx)">Bash</code>, <code style="font-family:\'JetBrains Mono\',monospace;font-size:.87em;color:var(--tx)">Write</code> and <code style="font-family:\'JetBrains Mono\',monospace;font-size:.87em;color:var(--tx)">Edit</code> alongside <code style="font-family:\'JetBrains Mono\',monospace;font-size:.87em;color:var(--tx)">Read</code>, <code style="font-family:\'JetBrains Mono\',monospace;font-size:.87em;color:var(--tx)">Glob</code>, <code style="font-family:\'JetBrains Mono\',monospace;font-size:.87em;color:var(--tx)">Grep</code>, <code style="font-family:\'JetBrains Mono\',monospace;font-size:.87em;color:var(--tx)">WebFetch</code>, <code style="font-family:\'JetBrains Mono\',monospace;font-size:.87em;color:var(--tx)">WebSearch</code>, <code style="font-family:\'JetBrains Mono\',monospace;font-size:.87em;color:var(--tx)">TodoWrite</code>, <code style="font-family:\'JetBrains Mono\',monospace;font-size:.87em;color:var(--tx)">Workflow</code>, <code style="font-family:\'JetBrains Mono\',monospace;font-size:.87em;color:var(--tx)">Skill</code>, <code style="font-family:\'JetBrains Mono\',monospace;font-size:.87em;color:var(--tx)">SendMessage</code>, and an <code style="font-family:\'JetBrains Mono\',monospace;font-size:.87em;color:var(--tx)">Agent(...)</code> tool scoped to the eight specialists, and uses them as its direct-work rules allow. For the mux and cmux orchestrators only the routing rules stop them, so the dispatcher behaviour you see there is a convention rather than a wall.</p>',
      'and read-only aws-mcp lookups; in Claude Code it is granted <code style="font-family:\'JetBrains Mono\',monospace;font-size:.87em;color:var(--tx)">Bash</code>, <code style="font-family:\'JetBrains Mono\',monospace;font-size:.87em;color:var(--tx)">Write</code> and <code style="font-family:\'JetBrains Mono\',monospace;font-size:.87em;color:var(--tx)">Edit</code> alongside <code style="font-family:\'JetBrains Mono\',monospace;font-size:.87em;color:var(--tx)">Read</code>, <code style="font-family:\'JetBrains Mono\',monospace;font-size:.87em;color:var(--tx)">Glob</code>, <code style="font-family:\'JetBrains Mono\',monospace;font-size:.87em;color:var(--tx)">Grep</code>, <code style="font-family:\'JetBrains Mono\',monospace;font-size:.87em;color:var(--tx)">WebFetch</code>, <code style="font-family:\'JetBrains Mono\',monospace;font-size:.87em;color:var(--tx)">WebSearch</code>, <code style="font-family:\'JetBrains Mono\',monospace;font-size:.87em;color:var(--tx)">TodoWrite</code>, <code style="font-family:\'JetBrains Mono\',monospace;font-size:.87em;color:var(--tx)">Workflow</code>, <code style="font-family:\'JetBrains Mono\',monospace;font-size:.87em;color:var(--tx)">Skill</code>, <code style="font-family:\'JetBrains Mono\',monospace;font-size:.87em;color:var(--tx)">SendMessage</code>, and an <code style="font-family:\'JetBrains Mono\',monospace;font-size:.87em;color:var(--tx)">Agent(...)</code> tool scoped to the eight specialists, and uses them as its direct-work rules allow. For the mux and cmux orchestrators only the routing rules stop them, so the dispatcher behaviour you see there is a convention rather than a wall.</p>'),
     ("use-cases chain: konductor runs the steps itself",
-     "So when you run this chain \"via the orchestrator\", the orchestrator reads, synthesises, and routes."
-     + " The file writes, " + _code("git diff") + " calls, and build and test commands execute through"
-     + " whichever specialist it delegates to — " + _code("k-developer") + " for implementation and shell work, "
-     + _code("k-researcher") + " for parallel research, " + _code("k-architect") + " for escalations.</p>",
      "So when you run this chain through " + _code("konductor") + ", it reads, synthesises, writes the files"
      + " and runs the " + _code("git diff") + ", build and test commands itself, as its direct-work rules allow;"
-     + " it spawns a specialist only for a tool, skill or SOP it lacks or for independent work on disjoint files ("
+     + " it spawns a specialist only for a tool, skill or SOP it lacks or for work it splits into a team (one writer"
+     + " per independent part, or the owner of each phase for a request of three or more phases; "
+     + _code("k-researcher") + " for parallel research), and a fresh reviewer when a phase closes."
+     + " Through the mux or cmux orchestrator the same steps execute in whichever specialist it delegates to: "
+     + _code("k-developer") + " for implementation and shell work, " + _code("k-researcher")
+     + " for parallel research, " + _code("k-architect") + " for escalations.</p>",
+     "So when you run this chain through " + _code("konductor") + ", it reads, synthesises, writes the files"
+     + " and runs the " + _code("git diff") + ", build and test commands itself, as its direct-work rules allow;"
+     + " it spawns a specialist only for a tool, skill or SOP it lacks or for work it splits into a team (one writer"
+     + " per independent part, or the owner of each phase for a request of three or more phases; " + "small work stays solo, even across phases; "
      + _code("k-researcher") + " for parallel research), and a fresh reviewer when a phase closes."
      + " Through the mux or cmux orchestrator the same steps execute in whichever specialist it delegates to: "
      + _code("k-developer") + " for implementation and shell work, " + _code("k-researcher")
@@ -757,8 +762,8 @@ ROSTER = [
      '"rows":[{"k":"konductor","v":"71 · 2"},{"k":"k-architect","v":"37 · 2"},{"k":"k-developer","v":"27 · 4"},{"k":"k-product-manager","v":"16 · 1"},{"k":"k-tpm","v":"14 · 1"},{"k":"k-quality-assurance","v":"13 · 2"},{"k":"konductor-cmux-orchestrator","v":"11 · 1"},{"k":"konductor-mux-orchestrator","v":"11 · 1"},{"k":"k-researcher","v":"9 · 2"},{"k":"k-browser","v":"5 · 4"},{"k":"k-media-analyzer","v":"2 · 1"}]'),
     # at-a-glance cards
     ('card konductor',
-     'Single writer. Does the work, reviews at each phase gate. claude-sonnet-5.5 · 25 skills · 11 SOPs · aws-mcp',
-     'Single writer. Does the work, reviews at each phase gate. claude-sonnet-5.5 · 71 skills · 11 SOPs · aws-mcp'),
+     'Single writer. Does the work, reviews at each phase gate. claude-sonnet-5.5 · 71 skills · 11 SOPs · aws-mcp',
+     'Works solo or with a team. Does the work, reviews at each phase gate. claude-sonnet-5.5 · 71 skills · 11 SOPs · aws-mcp'),
     ("card mux", 'Coordinator. Delegates every change, dispatching into tmux/zellij panes. claude-sonnet-5.5 · 10 skills · 10 SOPs',
      'Coordinator. Delegates every change, dispatching into tmux/zellij panes. claude-sonnet-5.5 · 11 skills · 10 SOPs'),
     ("card cmux", 'Coordinator. Delegates every change, dispatching into cmux surfaces. claude-sonnet-5.5 · 10 skills · 10 SOPs',
