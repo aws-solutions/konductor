@@ -1,6 +1,6 @@
 ---
 name: verification
-description: 'Use when you fix a bug, add a feature or refactor, and before saying it is done: run tests before and after and show the output. Run the checker your orchestrator names, or say which one has not run. Covers TDD, test-first, spec-first and maker-checker. Not for reviewing someone else''s diff (use code-review).'
+description: 'Use when you fix a bug, add a feature or refactor, and before saying it is done: run tests before and after and show the output. Run the checker the Verification Protocol names, or say which one has not run. Covers TDD, test-first, spec-first and maker-checker. Not for reviewing someone else''s diff (use code-review).'
 version: 1.0.3
 tags: [skill, behavioral, verification, tdd, evidence, quality]
 ---
@@ -17,7 +17,7 @@ Load this skill before you say a task with a testable outcome is done, and befor
 
 ## TDD Workflow
 
-For code changes, follow these phases in order. Do not skip phases. For a document or infrastructure change with no test to write, keep SPEC, then build or validate the change instead of RED, GREEN and REFACTOR, then run VERIFY if the repo has tests that cover the change, and go to EVIDENCE.
+For code changes, follow these phases in order. Do not skip phases, except as the Refactor paragraph below says. For a document or infrastructure change with no test to write, keep SPEC, then build or validate the change instead of RED, GREEN and REFACTOR, then run VERIFY if the repo has tests that cover the change, and go to EVIDENCE.
 
 **Refactor.** A refactor keeps behavior, so skip RED and GREEN. Run the existing tests before and after the change and show both outputs. If no test covers the code you change, first write a test for its current behavior, or say in the reply that the refactor is unverified for that code.
 
@@ -70,6 +70,7 @@ For code changes, follow these phases in order. Do not skip phases. For a docume
 - **Exit code:** 0
 - **Output:** [paste relevant output]
 - **Result:** PASS / FAIL
+- **Not verified:** [what could not run or is not covered, or "nothing"]
 ```
 
 ## Maker-Checker Integration
@@ -79,7 +80,7 @@ After generating an artifact (a design doc, a plan, a policy, infrastructure cod
 1. Run the checker that your orchestrator's Verification Protocol or the Direct Work rules name for the artifact.
 2. The checker must pass before you present the artifact: no CRITICAL or IMPORTANT finding, or the pass verdict the checker defines, or item 3 stopped the loop. If your skill tool does not list that checker, do not present the artifact as verified: an orchestrator spawns the reviewer the Direct Work rules name, and a specialist says in its reply which checker still has to run. If no checker applies, say so in the evidence and name what you checked instead.
 3. If the checker does not pass (CRITICAL or IMPORTANT findings, or a failing score or verdict such as a score below 3 or BLOCKED), fix and re-run. When an SOP drives the artifact's review loop and sets its own limit, that limit and its stop handling win, as in the checker skills. When no SOP drives the loop, or the SOP sets no limit, run each checker at most 3 times in total: one run and two re-runs after fixes. Only failing runs count. A checker's own round cap counts toward this limit. If it still does not pass after the third run, stop: present the artifact with each open finding under "Left for the author" and what would close it, and do not report PASS. When no SOP limit applies and the orchestrator's rules treat a checker's findings as review findings (Direct Work does), the review ceilings in its Verification Protocol win: one fix and one re-check.
-4. Include checker score in evidence
+4. Include the checker's verdict in the evidence
 
 ## When You Cannot Verify
 
