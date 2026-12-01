@@ -1,7 +1,7 @@
 ---
 name: verification
-description: 'Use when you fix a bug, add a feature or refactor, and before saying it is done: run tests before and after, show the output, run the checker skill. Covers TDD, test-first and maker-checker. Not for reviewing someone else''s diff (use code-review).'
-version: 1.0.2
+description: 'Use before saying a change is done: run tests before and after, show the commands and output, and run the matching checker skill. Covers TDD, test-first, spec-first and maker-checker.'
+version: 1.0.1
 tags: [skill, behavioral, verification, tdd, evidence, quality]
 ---
 
@@ -13,7 +13,7 @@ Evidence collection protocol that ensures no task is declared complete without p
 
 ## Usage
 
-Load this skill before you say a task with a testable outcome is done, and before you start it when you are asked to fix a bug, add a feature, refactor, or implement a ticket: code, build artifacts, generated documents, or infrastructure changes.
+Load this skill before declaring a task with a testable outcome done: code, build artifacts, generated documents, or infrastructure changes.
 
 ## TDD Workflow
 
@@ -47,18 +47,8 @@ For code changes, follow these phases in order. Do not skip phases. For a docume
 | -------- | ------------------ | --------------------------------------- |
 | Build    | Run build command  | Exit code 0, no errors in output        |
 | Test     | Execute test suite | All tests pass (full output shown)      |
-| Artifact | Generate document  | Corresponding checker skill scores PASS, or the artifact is not in the checker table and the evidence says so |
+| Artifact | Generate document  | Corresponding checker skill scores PASS |
 | Manual   | Test the feature   | Describe exactly what was observed      |
-
-### Evidence by change type
-
-| Change          | Evidence                                                            |
-| --------------- | ------------------------------------------------------------------- |
-| Bug fix         | A test or command that fails before the fix and passes after it     |
-| Feature         | New tests pass, the full suite passes, the build passes             |
-| Refactor        | The same tests pass before and after, unchanged                     |
-| Config or infra | The validate or plan command and its output                         |
-| Document        | The matching checker skill's result (see Maker-Checker Integration) |
 
 ### Evidence Format
 
@@ -74,29 +64,10 @@ For code changes, follow these phases in order. Do not skip phases. For a docume
 
 After generating any artifact (design doc, implementation guide, specification):
 
-1. Run the checker skill for the artifact, using the table below
-2. Checker must score PASS before presenting to user, unless the artifact is not in the table below and the evidence says so
+1. Run the corresponding checker skill automatically
+2. Checker must score PASS before presenting to user
 3. If checker finds CRITICAL issues — fix them, re-run checker, then present
 4. Include checker score in evidence
-
-| You made                                                  | Run this checker                                     |
-| --------------------------------------------------------- | ---------------------------------------------------- |
-| Design doc: writing quality, then claims                  | `design-quality-check`, then `doc-accuracy-analyzer` |
-| Design or threat model, when the design phase closes      | `design-evaluation`                                  |
-| User stories                                              | `user-story-writing`                                 |
-| A Kiro requirements.md or bugfix.md                       | the Quality Gate in `kiro-requirements-generation`   |
-| Claims about AWS features or limits, outside a design doc | `aws-service-validator`                              |
-| IAM or resource policy                                    | `policy-validation`                                  |
-| CDK or CloudFormation code                                | `infra-validation`                                   |
-| Smithy API model                                          | `smithy-validation`                                  |
-| User-facing text                                          | `ui-text-validation`                                 |
-| Work plan or task breakdown                               | `plan-review`                                        |
-
-The orchestrator's Verification Protocol decides who reviews and when. If the brief or the Direct Work rules name a different checker for the artifact, use that one, except for a Kiro requirements.md or bugfix.md: its checker is the Quality Gate in `kiro-requirements-generation`, even when Direct Work names `user-story-writing`. `doc-accuracy-analyzer` already sends AWS claims in a design doc to `aws-service-validator`, so run that one directly only for AWS claims outside a design doc. If the table names a checker your skill tool does not list, the artifact is not checked yet: an orchestrator spawns the specialist that declares the checker (the artifact owners in its Verification Protocol), and a specialist does not present the artifact as verified and says in its reply which checker still has to run. Only for an artifact the table does not cover, say in the evidence that it has no checker and name what you checked instead.
-
-## When You Cannot Verify
-
-If the repo has no tests, or they cannot run here (no runtime, a missing service or credential, a setup that also fails without your change), say so in your reply. A setup your change broke, such as a new import or collection error, is a failure to fix, not a reason you cannot verify. Name what you checked instead: a build, a type check, a linter, a manual run with its output, or a read of the changed code path. Write what is still unverified. Never write "tests pass" without output you ran in this session. Do not add a test framework to the repo unless the user asked for one: write the failing check as a command or a manual run and show its output. Report the work as done but unverified for the named gap, not as blocked.
 
 ## Anti-Patterns
 
@@ -108,7 +79,6 @@ These are NOT verification:
 - Skipping verification because "it's a small change" — all changes need evidence.
 - Deleting failing tests instead of fixing code — fix the code, never delete the test.
 - Presenting an artifact without running the checker — always run maker-checker first.
-- Writing "tests pass" when the tests could not run, or running only part of the suite — say what ran and what did not.
 
 ## Self-Validation Checklist
 
@@ -142,14 +112,13 @@ These patterns produce wrong conclusions:
 - Task declared complete with no evidence provided
 - Test output not shown when tests were claimed to pass
 - Failing tests deleted or skipped instead of code being fixed
-- Artifact presented to user without checker validation, unless the artifact is not in the checker table and the evidence says so
+- Artifact presented to user without checker validation
 
 **IMPORTANT (must fix before proceeding):**
 
 - Evidence provided but incomplete (e.g., exit code shown but output omitted)
 - TDD phase skipped on a code change (e.g., jumped from SPEC to GREEN without RED)
 - Manual test described vaguely ("it works") instead of specific observations
-- No-test or could-not-run case not stated: the reply must say what was not verified
 
 **SUGGESTION:**
 
