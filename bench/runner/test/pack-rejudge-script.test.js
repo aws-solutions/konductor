@@ -130,6 +130,16 @@ test('panel check (N3): panel.js re-scores the sheet from the records itself; ty
   assert.match(problems(file), /not a score\.js --save file/, 'a hand-typed summary is refused');
 });
 
+test('panel keep bar: a judge may pass at most 15 points more of the cells than the owner, whatever its kappa', () => {
+  const t = mkScratch('panel-pass-');
+  const file = path.join(t, 'panel.json');
+  writePanel(t, file, { lenient: { 'glm-5': 5 } });
+  assert.match(problems(file), /glm-5: passes 67% of the cells, 17 points above the owner's 50%; the keep bar is 15/);
+  assert.doesNotMatch(problems(file), /kappa/, 'its kappa (0.67) alone would keep it');
+  writePanel(t, file, { lenient: { 'glm-5': 4 } });
+  assert.deepEqual(panelProblems(...panelOf(file)), [], '13 points above passes');
+});
+
 test('panel check (N4): the panel test result, then the calibration, then the panel; records only from the e1daa0ab7c06 copies', () => {
   const t = mkScratch('panel-n4-');
   const file = path.join(t, 'panel.json');
@@ -249,7 +259,8 @@ test('F2: a bench budget exit is a partial end; any other bench failure stays a 
   const p = setup();
   const r = run({ ...p.env, FAKE_FAIL_AT: '2', FAKE_FAIL: 'budget' }, ['A', '--foreground']);
   assert.equal(r.status, 3, r.stdout + r.stderr);
-  assert.match(r.stdout, /partial: 1 of 3 judged, USD [\d.]+ spent, rerun resumes/);
+  assert.match(r.stdout, /partial: 1 of 3 judged, USD [\d.]+ spent; cap reached; the unjudged runs stay unjudged unless the owner approves more USD/);
+  assert.doesNotMatch(r.stdout, /rerun resumes/);
   const half = path.join(p.out, 'runs', 'v4', 'A', 't1', 'vanilla', 'r1');
   assert.ok(!fs.existsSync(path.join(half, 'judgments-quality.json')), 'score.js never reads the half-written file');
   assert.equal(fs.readFileSync(path.join(half, 'judgments-quality.partial.json'), 'utf8'), '{"half":true}');

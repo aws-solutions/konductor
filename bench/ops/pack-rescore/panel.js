@@ -14,6 +14,7 @@
 // (score.js calibrate) and uses only those numbers, never the ones in the file: 30 cells, and per judge a kappa of KAPPA_MIN or
 // more, which the panel file states to 2 decimals. Every records root must lie under S/followup/pack-CAL_PACK*/runs or the
 // panel test's own runs folder, so the kappas come from the judging the panel test checked.
+// Keep bar on lenience: a judge may pass at most PASS_ABOVE_MAX points more of the paired cells than the owner.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -22,6 +23,8 @@ const { calibrate } = require('../rating-sheet/score.js');
 
 const CELLS = 30;
 const KAPPA_MIN = 0.4;
+// The keep bar's lenience limit: a judge passes at most this many points more of the paired cells than the owner does.
+const PASS_ABOVE_MAX = 15;
 const CAL_PACK = 'e1daa0ab7c06';
 const SAVED = ['sheetDir', 'key', 'recordsFrom'];
 
@@ -64,6 +67,9 @@ function calibrationProblems(panel, judges, fileMtimeMs, stat, read) {
     const mine = own.s.judges[j]?.kappa;
     if (typeof mine !== 'number') { out.push(`${j}: no kappa on the re-scored calibration`); continue; }
     if (mine < KAPPA_MIN) out.push(`${j}: kappa ${mine.toFixed(2)} is under ${KAPPA_MIN}`);
+    const { passRate, ownerPassRate } = own.s.judges[j];
+    const above = Math.round((passRate - ownerPassRate) * 100);
+    if ((passRate - ownerPassRate) * 100 > PASS_ABOVE_MAX + 1e-9) out.push(`${j}: passes ${Math.round(passRate * 100)}% of the cells, ${above} points above the owner's ${Math.round(ownerPassRate * 100)}%; the keep bar is ${PASS_ABOVE_MAX}`);
     if (typeof k !== 'number' || Math.abs(k - mine) > 0.005) out.push(`${j}: kappa ${k ?? 'none'} does not match the re-scored ${mine.toFixed(2)}`);
   }
   return out;

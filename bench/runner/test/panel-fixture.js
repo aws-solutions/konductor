@@ -17,10 +17,11 @@ const ago = (file, s) => { const d = new Date(Date.now() - s * 1000); fs.utimesS
 
 /**
  * Writes the calibration under `t`. `cells`: how many of the 30 cells the owner rated (the rest blank); `low`: judges that
- * give the opposite verdict on every cell; `remembered`: how many first cells carry a "remembered" reason; `root`: the
+ * give the opposite verdict on every cell; `lenient`: judge -> how many owner fails it passes instead; `remembered`: how many first cells carry a "remembered" reason; `root`: the
  * folder name under S/followup that holds the judge records. Returns `{ cal, table, root }`.
  */
-function calibrationFixture(t, { cells = 30, low = [], remembered = 0, root = `pack-${CAL_PACK}-q2` } = {}) {
+function calibrationFixture(t, { cells = 30, low = [], lenient = {}, remembered = 0, root = `pack-${CAL_PACK}-q2` } = {}) {
+  const passed = Object.fromEntries(Object.keys(lenient).map((j) => [j, 0]));
   const fu = path.join(t, 'S', 'followup');
   const table = path.join(fu, `panel-test-${CAL_PACK}`, 'table.md');
   fs.mkdirSync(path.dirname(table), { recursive: true });
@@ -41,7 +42,13 @@ function calibrationFixture(t, { cells = 30, low = [], remembered = 0, root = `p
     const run = `A/t${i + 1}/vanilla/r1`;
     key.items[itemId] = { run };
     const flip = (v) => (v === 'pass' ? 'fail' : 'pass');
-    const records = JUDGES.map((judge) => ({ judge, packRevision: CAL_PACK, criteria: IDS.map((id) => ({ id, status: 'judged', verdict: low.includes(judge) ? flip(labels[id].verdict) : labels[id].verdict ?? 'pass' })) }));
+    // A lenient judge passes its first lenient[judge] cells that the owner failed.
+    const verdictOf = (judge, v) => {
+      if (low.includes(judge)) return flip(v);
+      if (v === 'fail' && passed[judge] < (lenient[judge] ?? 0)) { passed[judge]++; return 'pass'; }
+      return v ?? 'pass';
+    };
+    const records = JUDGES.map((judge) => ({ judge, packRevision: CAL_PACK, criteria: IDS.map((id) => ({ id, status: 'judged', verdict: verdictOf(judge, labels[id].verdict) })) }));
     fs.mkdirSync(path.join(runs, run), { recursive: true });
     fs.writeFileSync(path.join(runs, run, 'judgments-quality.json'), JSON.stringify({ records }));
   }

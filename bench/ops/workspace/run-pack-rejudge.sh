@@ -21,7 +21,7 @@
 # A partial end (F2, N2): a cap stop, or a bench judge budget exit (exit 3, "usd guard: HARD STOP"), reports only the tasks
 # whose every arm and rep is judged, in $OUT/report-STUDY.PARTIAL (report.md, report.json, report.html and charts marked
 # PARTIAL; never report-STUDY/), lists every other run in $OUT/unjudged-STEP.txt (one per line; a judged run of an unwhole
-# task marked "unpaired"), prints "partial: N of M judged, USD X spent" with "cap reached; ..." or "rerun resumes", and exits 3.
+# task marked "unpaired"), prints "partial: N of M judged, USD X spent" and "cap reached; ..." (both ends), and exits 3.
 # A failed run's judgments-quality.json becomes judgments-quality.partial.json. Any other bench failure is an error ("judge
 # exit RC on RUN", exit 1). A rerun resumes (a judged run has a .judged mark); a full end removes the PARTIAL report.
 # Caps (N1): a test PACK_CAP can only lower the step's cap; a step whose started-at-STEP is gone after it judged is refused;
@@ -199,11 +199,11 @@ report_of() {
   say "report: $dir/report.md"
 }
 
-# partial_end RC: a report of the whole tasks only (every arm and rep judged; runs go in TASK/ARM order, so a stop mid-task
+# partial_end: a report of the whole tasks only (every arm and rep judged; runs go in TASK/ARM order, so a stop mid-task
 # leaves one arm judged and --baseline vanilla must not compare it), in report-STUDY.PARTIAL, marked PARTIAL; every other
 # run in unjudged-STEP.txt (a judged run of an unwhole task marked "unpaired"); the partial line; exit 3 ("partial, not a failure").
 partial_end() {
-  local rel whole=() why
+  local rel whole=()
   local -A open=()
   for rel in "${RUNS[@]}"; do [ -e "$OUT/runs/$rel.judged" ] || open[${rel%/*/*}]=1; done
   rm -rf "$PARTIAL_DIR"
@@ -217,8 +217,7 @@ partial_end() {
     report_of "$PARTIAL_DIR" "${whole[@]}"
     node "$PARTIAL_JS" "$PARTIAL_DIR" "${#whole[@]}" "${#RUNS[@]}" "$UNJUDGED" || stop "marking $PARTIAL_DIR PARTIAL failed"
   fi
-  if [ "$1" = 3 ]; then why='; cap reached; the unjudged runs stay unjudged unless the owner approves more USD'; else why=', rerun resumes'; fi
-  say "partial: $(find "$OUT/runs/$STUDY" -name '*.judged' | wc -l) of ${#RUNS[@]} judged, USD $(step_spent) spent$why"
+  say "partial: $(find "$OUT/runs/$STUDY" -name '*.judged' | wc -l) of ${#RUNS[@]} judged, USD $(step_spent) spent; cap reached; the unjudged runs stay unjudged unless the owner approves more USD"
   exit 3
 }
 
@@ -239,7 +238,7 @@ paid() {
   for rel in "${RUNS[@]}"; do
     copy_run_clean "$(src_of "$rel")" "$OUT/runs/$rel"
     rc=0; judge_one "$rel" || rc=$?
-    [ "$rc" = 0 ] || partial_end "$rc"
+    [ "$rc" = 0 ] || partial_end
   done
   say "step $STEP judged ${#RUNS[@]} runs: USD $(step_spent) of $CAP"
   report_of "$OUT/report-$STUDY" "${RUNS[@]}"

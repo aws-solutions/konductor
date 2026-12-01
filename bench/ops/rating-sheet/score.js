@@ -80,7 +80,8 @@ function recordsFile(key, k, pack, recordsRoot = null) {
 /**
  * `sheet`: the filled sheet.json; `records`: item id -> that run's judge records. A rated cell whose reason starts with
  * "remembered" (the owner recalled Fable's verdict) is counted in `remembered` and never paired. Returns
- * `{ rated, cannotTell, blank, remembered, judges: { judge: { n, agreement, kappa, passRate } }, prefill }`; passRate is the share of the
+ * `{ rated, cannotTell, blank, remembered, judges: { judge: { n, agreement, kappa, passRate, ownerPassRate } }, prefill }`;
+ * ownerPassRate is the person's pass share on the same paired cells; passRate is the share of the
  * judge's paired verdicts that are pass; `prefill` is `{ from, changed, ratings }` for a prefilled sheet (how many ratings the person changed), else null.
  */
 function scoreSheet({ sheet, records }) {
@@ -100,7 +101,8 @@ function scoreSheet({ sheet, records }) {
     }
   }
   for (const [judge, ps] of Object.entries(pairs)) {
-    out.judges[judge] = { n: ps.length, agreement: percentAgreement(ps), kappa: cohenKappa(ps), passRate: ps.filter((p) => p[1] === 'pass').length / ps.length };
+    const share = (i) => ps.filter((p) => p[i] === 'pass').length / ps.length;
+    out.judges[judge] = { n: ps.length, agreement: percentAgreement(ps), kappa: cohenKappa(ps), passRate: share(1), ownerPassRate: share(0) };
   }
   if (isPrefilled(sheet)) {
     const r = reviewStatus(sheet);
