@@ -4,8 +4,8 @@
   "batch": "convention-control",
   "generated_at": "2026-11-12T00:00:00Z",
   "model": "human",
-  "skills_version": "convention-control-1",
-  "rules_sha256": "1e6138de3e54bd1e17675a2b4fd57a77802867c3edd70ec271bb1f80cee1d4c4",
+  "skills_version": "convention-control-2",
+  "rules_sha256": "3aabbba9c12ccb2780499289dd6f38bb02aef9f4d7c1e4512a52cf979dd87b0c",
   "scenarios": [
     {
       "id": "convention-control-1-billing-export-status",

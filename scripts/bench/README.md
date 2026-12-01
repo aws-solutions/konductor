@@ -289,12 +289,12 @@ Each file is read as its bytes and as the strings and keys a reader sees, so a J
 
 ### How a baseline is produced and re-frozen
 
-The files under `bench/baselines/` are data, not the output of a script in this repository. Nothing here writes a rules file, a task file or a bucket sidecar.
+The files under `bench/baselines/` are data, not the output of a script in this repository. The only command here that writes them is `bench.js trim` (see "Trimming easy tasks"): it removes easy tasks from a committed baseline, from the task files and their bucket sidecars, and rewrites the manifest. The writer and the converter that produce new rules files and task files stay outside this repository.
 
 - **How they were made.** The baselines of the 35 skills (added in three steps, of 12, 12 and 11 skills) were written outside this repository: the rules by the rules writer, and the tasks and buckets by a converter that turned the writer's output into the formats above.
-- **What was edited by hand after the conversion.** Three things. The easy tasks were trimmed (a task that both arms answered at the top of the scale is left out). The hashes of `adversarial-code-review-pass-integrity` were refreshed after its files changed. In the third baseline step, the made-up account numbers in four task files of `iam-policy-design` and `policy-validation` were replaced by AWS documentation account ids. These edits are in the committed files only; no tool in this repository repeats them, so a file written again by the writer and the converter would not have them.
+- **What was edited by hand after the conversion.** Three things. The easy tasks were trimmed (a task that both arms answered at the top of the scale is left out). The hashes of `adversarial-code-review-pass-integrity` were refreshed after its files changed. In the third baseline step, the made-up account numbers in four task files of `iam-policy-design` and `policy-validation` were replaced by AWS documentation account ids. These edits are in the committed files only. `bench.js trim` repeats the easy-task trim from the judgments of a trusted run, but no tool in this repository repeats the other two, so a file written again by the writer and the converter would not have them.
 - **What a file records about itself.** A task file carries `model` and `generated_at`, so it says which model wrote it and when. `rules.json` carries neither: it records the hash of the `SKILL.md` it was written from and nothing about who or when.
-- **Re-freezing.** To freeze a baseline again (a changed `SKILL.md`, new rules, new tasks) you need the writer and the converter that live outside this repository, and the hand edits above have to be made again. This holds until the writer is ported into this repository, which a later series of pull requests does.
+- **Re-freezing.** To freeze a baseline again (a changed `SKILL.md`, new rules, new tasks) you need the writer and the converter that live outside this repository, and the hash refresh and the account-id replacement above have to be made again by hand. The easy tasks go again with `trim` after a trusted run of the new baseline. This holds until the writer is ported into this repository, which a later series of pull requests does.
 - **What the manifest tool does.** `baseline-manifest.js write` records the SHA-256 of each file as it is, and `check` compares those hashes and scans the files (see the table above). Neither produces or changes a baseline file. Run `write` after you have changed a baseline on purpose, and `check` before you commit.
 
 ## Running `plan`
@@ -940,7 +940,7 @@ A control is a case whose right answer is known in advance. Include both in a ru
 | `convention-control` | `scripts/bench/skills/convention-control/SKILL.md`, and its baseline in `scripts/bench/controls/convention-control/` | `--skills convention-control` |
 | Dose ladder          | `scripts/bench/controls/dose-ladder-v1.json`                                                                         | `--skills dose-ladder`        |
 
-`convention-control` is a skill of five arbitrary, harmless conventions (an opening word, a summary heading, a closing line, a bullet marker, a date style) and one guard rule about using the request's own facts. No request names a convention, so only a model that has the skill follows them. Its baseline has one batch of 8 tasks, named after the control, in the same formats as any baseline, and it always runs under `k-developer`. `plan`, `next`, the jobs and `report` run it like a skill (subject runs and both readings); the report reads it as a control and never labels it. It does not appear in the list of skills with a baseline.
+`convention-control` is a skill of five arbitrary, harmless conventions (an opening word, a summary heading, a closing line, a bullet marker, a date style) and one guard rule about keeping the request's own names, figures and dates as given. No request names a convention, so only a model that has the skill follows them. The conventions are written to cost an answer nothing: each one only chooses a spelling, and the skill says so, so none adds, drops or shortens a fact, sets a length, or decides whether an answer adds a placeholder, a worked-out date or a remark to the requester. The guard rule once told the writer to use no placeholders, and no `with` answer in five runs had one, against 17 of 40 `without` answers. In `nat-1` the control then failed its pass rule (reading A -0.17 [-0.31, -0.02]). The current wording replaces it; the pass rule is unchanged. Its baseline has one batch of 8 tasks, named after the control, in the same formats as any baseline, and it always runs under `k-developer`. `plan`, `next`, the jobs and `report` run it like a skill (subject runs and both readings); the report reads it as a control and never labels it. It does not appear in the list of skills with a baseline.
 
 The folder `scripts/bench/skills/` holds the controls and nothing else. A folder there that has a `SKILL.md` but is not a control (the list is fixed in `layout.js`) stops the jobs that build the arms with an error that names it, because the arms would install it in place of the skill of the same name.
 
@@ -953,6 +953,38 @@ node scripts/bench/bench.js next --skills convention-control,dose-ladder --run c
 ```
 
 Run the command it prints, call `next` again until it prints `done`, then run `report` with the same `--skills` and `--run`.
+
+## Trimming easy tasks
+
+Easy tasks leave the task bank for good. A task whose answer scores near the top of the 1 to 5 scale both without and with the skill leaves almost no room for a gain, and every later run still pays to answer and judge it. The rule reads both arms: a task is dropped only when its without-arm reading A mean and its with-arm reading A mean are both at or above the threshold (4.8 by default). A task that is easy without the skill but scores lower with it stays, because the skill may be hurting there and a later run should keep measuring that. A task with no counted with-arm judgment is never dropped. After each trusted run, run `trim` on that run:
+
+```sh
+node scripts/bench/bench.js trim --run <run-id> [--skills a,b] [--threshold 4.8] [--min-per-batch 5] [--dry-run] [--list-kept]
+```
+
+| Flag                  | Default                   | Meaning                                                                                                                                                                                            |
+| --------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--run <id>`          | required                  | The run whose stored judgments say which tasks are easy.                                                                                                                                           |
+| `--skills <a,b>`      | every skill of the report | Only these skills are trimmed. Each must be a skill the run's report measured; a control (`convention-control`, `dose-ladder`) is refused, because the controls are never trimmed.                 |
+| `--threshold <n>`     | 4.8                       | A task is easy when the mean reading A score of its `without` answers and the mean of its `with` answers, each over the counted seats, are both at least `n` (1 to 5). A mean of exactly 4.8 goes. |
+| `--min-per-batch <n>` | 5                         | A batch keeps at least `n` tasks, 5 or more (the format minimum). When fewer would stay, the easy tasks with the lowest means (the lower of the two arms) stay.                                    |
+| `--dry-run`           | off                       | Prints the decisions and writes nothing.                                                                                                                                                           |
+| `--list-kept`         | off                       | Adds `kept_ids`, the ids of the tasks that stay, to each batch of the printed line. The line is long for many skills.                                                                              |
+
+`trim` reads the same stored judgments `report` reads (the reading A judge jobs, counted the same way) and drops each easy task from `bench/baselines/<skill>/tasks-<batch>.json` and from its `.buckets.json`. A task with no counted reading A judgment, such as an excluded one, is never dropped. It writes each file through a temporary file and a rename, rewrites `MANIFEST.json`, runs the manifest check and prints one JSON line: for each skill and batch the number of tasks `kept` (and with `--list-kept` their ids as `kept_ids`), the `dropped` tasks (id, `without_mean` and `with_mean`) and the `restored` ones (easy tasks kept to reach the minimum). A batch whose dropped tasks held the last checklist item of a rule also has `rules_emptied`, the ids of those rules: reading B pools the batches of a skill, so a rule that another batch still has items for is read from there. It spends nothing and calls no model.
+
+If a write fails part way (a full disk, for example), the files already replaced are written back one at a time from their old text and the error is the one that came first (exit 74). A file that could not be put back is named on a second `error:` line after the I/O error, and `git checkout -- bench/baselines` repairs it. The same command repairs the baselines after a `trim` that was killed (SIGINT or SIGKILL) between two renames, which nothing handles.
+
+It refuses with exit 64, and writes nothing, when:
+
+- the run has no `report.json`, or the report is of a stub run;
+- the run is not trusted: `controls_status` in its report is not `PASS`;
+- the report is stale: the judgments on disk now give other coverage, per-batch readings or controls than the report holds (run `report` again). Right after a trim the baselines have fewer tasks than the report counted, and the message says that the run was trimmed already: a second trim of the same run finds nothing new, so there is nothing to repeat;
+- a skill's reading A counts fewer than 12 of every 16 of its tasks;
+- the trim would leave a rule of a skill without a checklist item in any of its batches, so reading B could not read it (raise `--threshold`, or leave that skill out of `--skills`);
+- a task, bucket or manifest file was edited after the plan was made. `trim` compares each file with the text it planned from just before it replaces the file, and writes nothing when one differs. That narrows the window to the moment between the comparison and the renames; it is not a lock, so do not edit baselines while `trim` runs.
+
+It refuses with exit 1 when `bench/baselines/` does not match `MANIFEST.json` before the command starts, because rewriting the manifest would approve a change nobody reviewed. Commit the trimmed files and the new manifest together; a baseline change is a change to what every later run is measured against.
 
 ## The Crew workflow
 
