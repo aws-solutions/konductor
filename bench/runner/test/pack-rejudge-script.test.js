@@ -15,6 +15,7 @@ const { mkScratch } = require('./scratch.js');
 const { loadPack } = require('../../judge/pack/load.js');
 const { callStats, estimateOf } = require('../../ops/pack-rescore/estimate.js');
 const { panelProblems } = require('../../ops/pack-rescore/panel.js');
+const { calibrationFixture, writePanelFile, ago } = require('./panel-fixture.js');
 
 const WSD = path.join(__dirname, '..', '..', 'ops', 'workspace');
 const SH = path.join(WSD, 'run-pack-rejudge.sh');
@@ -52,13 +53,11 @@ const mkRun = (d) => {
   fs.writeFileSync(path.join(d, 'judge', 'quality-pack', 'credit-ledger.jsonl'), `${JSON.stringify({ at: '2026-11-30T04:00:00.000Z', kind: 'judge', usd: 0.01, cached: false })}\n${JSON.stringify({ at: '2026-11-30T04:00:01.000Z', kind: 'judge', usd: 0.03, cached: false })}\n`);
 };
 
-/** A calibration of the owner's 30 blind cells and a panel drawn from it, the panel written after it. */
-function writePanel(t, file, { judges = PANEL, kappa = 0.5, cells = 30, signedBy = 'owner', pack = REV } = {}) {
-  const cal = path.join(t, 'calibration-blind30.json');
-  fs.writeFileSync(cal, JSON.stringify({ pack: 'e1daa0ab7c06', cells, rated: cells, judges: Object.fromEntries(judges.map((j) => [j, { n: cells, agreement: 0.7, kappa }])) }));
-  const past = new Date(Date.now() - 60000);
-  fs.utimesSync(cal, past, past);
-  fs.writeFileSync(file, JSON.stringify({ pack, judges, chosenAt: new Date().toISOString(), signedBy, calibration: cal, kappa: Object.fromEntries(judges.map((j) => [j, kappa])) }));
+/** A real calibration of the owner's 30 blind cells (score.js --save) and a panel drawn from it, written after it. */
+function writePanel(t, file, { judges = PANEL, signedBy = 'owner', pack = REV, ...fx } = {}) {
+  const f = calibrationFixture(t, fx);
+  writePanelFile(file, f, { judges, pack, signedBy });
+  return f;
 }
 
 /** Three blind v4 runs; v5q with two finished runs, one unfinished run and one probe run. */
@@ -88,22 +87,59 @@ test('estimate: mean and dearest of the live past calls, worst at 1.5 times the 
   assert.throws(() => callStats([]), /no live judge call/);
 });
 
-test('panel check (F3): drawn from the owner\'s 30 blind cells, every kappa 0.4 or more, signed by the owner, three families, none Claude', () => {
+const panelOf = (file) => [JSON.parse(fs.readFileSync(file, 'utf8')), { pack: REV, fileMtimeMs: fs.statSync(file).mtimeMs }];
+const problems = (file) => panelProblems(...panelOf(file)).join('; ');
+/** Rewrites the calibration file with `fn` and keeps its old time, as a hand edit would try to. */
+const editCal = (fx, fn) => { const c = JSON.parse(fs.readFileSync(fx.cal, 'utf8')); fs.writeFileSync(fx.cal, JSON.stringify(fn(c))); ago(fx.cal, 120); };
+
+test('panel check (F3): signed by the owner, three families, none Claude, each kappa 0.4 or more', () => {
   const t = mkScratch('panel-');
   const file = path.join(t, 'panel.json');
   writePanel(t, file);
-  const p = JSON.parse(fs.readFileSync(file, 'utf8'));
-  const at = { pack: REV, fileMtimeMs: fs.statSync(file).mtimeMs };
+  const [p, at] = panelOf(file);
   assert.deepEqual(panelProblems(p, at), []);
   assert.match(panelProblems({ ...p, signedBy: undefined }, at).join(), /signed by the owner/);
   assert.match(panelProblems({ ...p, calibration: undefined }, at).join(), /calibration/);
-  assert.match(panelProblems({ ...p, kappa: { ...p.kappa, 'glm-5': 0.39 } }, at).join(), /glm-5: kappa 0\.39 is under 0\.4|glm-5: kappa .* does not match/);
   assert.match(panelProblems({ ...p, judges: ['gpt-5.6-luna', 'claude-sonnet-5.5', 'glm-5'] }, at).join(), /Claude-family judge/);
   assert.match(panelProblems(p, { ...at, fileMtimeMs: 0 }).join(), /older than its calibration/);
   writePanel(t, file, { cells: 24 });
-  assert.match(panelProblems(JSON.parse(fs.readFileSync(file, 'utf8')), { pack: REV, fileMtimeMs: fs.statSync(file).mtimeMs }).join(), /30 cells \(has 24\)/);
-  writePanel(t, file, { kappa: 0.3 });
-  assert.match(panelProblems(JSON.parse(fs.readFileSync(file, 'utf8')), { pack: REV, fileMtimeMs: fs.statSync(file).mtimeMs }).join(), /kappa 0\.3 is under 0\.4/);
+  assert.match(problems(file), /30 cells \(has 24\)/);
+  writePanel(t, file, { low: ['glm-5'] });
+  assert.match(problems(file), /glm-5: kappa -1\.00 is under 0\.4/);
+});
+
+test('panel check (N3): panel.js re-scores the sheet from the records itself; typed or hand-made numbers are refused', () => {
+  const t = mkScratch('panel-n3-');
+  const file = path.join(t, 'panel.json');
+  const fx = writePanel(t, file);
+  const [p, at] = panelOf(file);
+  assert.match(panelProblems({ ...p, kappa: { ...p.kappa, 'glm-5': 0.39 } }, at).join(), /glm-5: kappa 0\.39 does not match the re-scored 1\.00/);
+  const low = writePanel(t, file, { low: ['glm-5'] });
+  editCal(low, (c) => ({ ...c, judges: { ...c.judges, 'glm-5': { ...c.judges['glm-5'], kappa: 0.9 } } }));
+  writePanelFile(file, low, { judges: PANEL, pack: REV, kappa: { 'glm-5': 0.9 } });
+  assert.match(problems(file), /glm-5: kappa -1\.00 is under 0\.4/, 'the file\'s own kappa is never trusted');
+  writePanel(t, file);
+  editCal(fx, (c) => ({ ...c, pack: '7a4704facfda' }));
+  assert.match(problems(file), /calibration is on pack 7a4704facfda, not e1daa0ab7c06/);
+  writePanel(t, file);
+  editCal(fx, (c) => ({ ...c, prefill: { from: 'fable' } }));
+  assert.match(problems(file), /prefill/);
+  writePanel(t, file);
+  fs.writeFileSync(fx.cal, JSON.stringify({ pack: 'e1daa0ab7c06', cells: 30, rated: 30, prefill: null, judges: Object.fromEntries(PANEL.map((j) => [j, { n: 30, agreement: 0.9, kappa: 0.8 }])) }));
+  ago(fx.cal, 120);
+  assert.match(problems(file), /not a score\.js --save file/, 'a hand-typed summary is refused');
+});
+
+test('panel check (N4): the panel test result, then the calibration, then the panel; records only from the e1daa0ab7c06 copies', () => {
+  const t = mkScratch('panel-n4-');
+  const file = path.join(t, 'panel.json');
+  const fx = writePanel(t, file);
+  const [p, at] = panelOf(file);
+  assert.match(panelProblems({ ...p, panelTest: undefined }, at).join(), /panelTest names no panel test result/);
+  fs.utimesSync(fx.table, new Date(), new Date());
+  assert.match(problems(file), /the calibration is older than its panel test result/);
+  writePanel(t, file, { root: 'elsewhere' });
+  assert.match(problems(file), /records from .*elsewhere\/runs, not under .*pack-e1daa0ab7c06\*\/runs/);
 });
 
 test('--plan of each step writes nothing; step A is v4 at USD 4, step B is v5q at USD 6; no cap flag, a step is required', () => {

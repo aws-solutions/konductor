@@ -69,3 +69,19 @@ test('the checker compares the owner with another rater\'s sheet, reads a record
   assert.equal(cal.judges['sheet:fable'].n, 1);
   assert.equal(cal.cells, 2, 'cells: the rated and cannot-tell cells, which panel.js needs to be 30');
 });
+
+test('N3: --save keeps the evidence (sheetDir, key, recordsFrom) and leaves remembered cells out of the kappa', () => {
+  const { calibrationFixture } = require('./panel-fixture.js');
+  const t = mkScratch('blind30-n3-');
+  const fx = calibrationFixture(t, { remembered: 4 });
+  assert.match(fx.stdout, /remembered 4 \(left out of the kappa\)/);
+  const cal = JSON.parse(fs.readFileSync(fx.cal, 'utf8'));
+  assert.equal(cal.sheetDir, path.join(t, 'blind30'));
+  assert.equal(cal.key, path.join(t, 'blind30', 'key.json'));
+  assert.deepEqual(cal.recordsFrom, [fx.root]);
+  assert.equal(cal.remembered, 4);
+  assert.equal(cal.cells, 30, 'a remembered cell is still one of the owner\'s 30 cells');
+  assert.equal(cal.rated, 26);
+  assert.equal(cal.judges['glm-5'].n, 26, 'the kappa pairs only the cells not remembered');
+  assert.equal(cal.prefill, null);
+});

@@ -2,35 +2,69 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// The judge panel of a pack rejudge, drawn from the owner's 30 blind cells (Fable's rulings 2026-12-01: step 4, and F3 of
-// AGREE WITH A LIMIT). The owner writes the panel file from the calibration that rating-sheet/score.js --save wrote:
+// The judge panel of a pack rejudge, drawn from the owner's 30 blind cells (Fable's rulings 2026-12-01: step 4, F3, N3, N4).
+// The owner writes the panel file from the calibration that rating-sheet/score.js --save wrote:
 //   { "pack": "<revision>", "judges": ["a", "b", "c"], "chosenAt": "<ISO time>", "signedBy": "owner",
+//     "panelTest": "<the panel test result, S/followup/panel-test-e1daa0ab7c06/table.md>",
 //     "calibration": "<path of the blind30 score file>", "kappa": { "a": 0.52, "b": 0.47, "c": 0.41 } }
 //   node panel.js check FILE PACK   prints the judges, comma-separated, or the problems (exit 1)
 // The rules: three judges of three known families, none of the Claude family (the agent is Claude), on the pinned pack; signed
-// by the owner; a calibration file of the owner's 30 cells, older than the panel file (so the panel cannot come first); and per
-// judge a kappa of KAPPA_MIN or more that matches the calibration.
+// by the owner; the panel test result older than the calibration, the calibration older than the panel file. The calibration
+// must be score.js's own file on pack CAL_PACK with no prefill. panel.js re-scores its sheetDir from its records itself
+// (score.js calibrate) and uses only those numbers, never the ones in the file: 30 cells, and per judge a kappa of KAPPA_MIN or
+// more, which the panel file states to 2 decimals. Every records root must lie under S/followup/pack-CAL_PACK*/runs or the
+// panel test's own runs folder, so the kappas come from the judging the panel test checked.
 
 const fs = require('node:fs');
+const path = require('node:path');
 const { familyOf } = require('../../judge/family.js');
+const { calibrate } = require('../rating-sheet/score.js');
 
 const CELLS = 30;
 const KAPPA_MIN = 0.4;
+const CAL_PACK = 'e1daa0ab7c06';
+const SAVED = ['sheetDir', 'key', 'recordsFrom'];
 
-/** Problems of the calibration file named by `panel`, and of each judge's kappa against it. */
+const under = (p, dir) => { const r = path.relative(dir, p); return r === '' || (!r.startsWith('..') && !path.isAbsolute(r)); };
+
+/** Problems of the records roots `from`: each must lie under S/followup/pack-CAL_PACK* /runs or the panel test's runs. */
+function rootProblems(from, panelTest) {
+  const pt = path.dirname(path.resolve(panelTest));
+  const followup = path.dirname(pt);
+  const inCopy = (r) => { const [top, runs] = path.relative(followup, r).split(path.sep); return under(r, followup) && top.startsWith(`pack-${CAL_PACK}`) && runs === 'runs'; };
+  return from.filter((r) => !under(r, path.join(pt, 'runs')) && !inCopy(r))
+    .map((r) => `the calibration has records from ${r}, not under ${followup}/pack-${CAL_PACK}*/runs or ${pt}/runs`);
+}
+
+/** Problems of the panel test, the calibration named by `panel`, their order, and each judge's re-scored kappa. */
 function calibrationProblems(panel, judges, fileMtimeMs, stat, read) {
-  const t = panel?.calibration ? stat(panel.calibration) : null;
-  if (!t) return ['calibration names no calibration file on disk (the owner\'s blind30 score file)'];
   const out = [];
+  const pt = panel?.panelTest ? stat(panel.panelTest) : null;
+  if (!pt) out.push('panelTest names no panel test result on disk');
+  else if (path.basename(path.dirname(panel.panelTest)) !== `panel-test-${CAL_PACK}`) out.push(`panelTest ${panel.panelTest} is not in a panel-test-${CAL_PACK} folder`);
+  const t = panel?.calibration ? stat(panel.calibration) : null;
+  if (!t) return [...out, 'calibration names no calibration file on disk (the owner\'s blind30 score file)'];
   if (fileMtimeMs !== undefined && t.mtimeMs > fileMtimeMs) out.push('the panel file is older than its calibration');
+  if (pt && pt.mtimeMs > t.mtimeMs) out.push('the calibration is older than its panel test result');
   const cal = read(panel.calibration);
-  if (cal?.cells !== CELLS) out.push(`the calibration must hold the owner's ${CELLS} cells (has ${cal?.cells ?? 'none'})`);
+  const missing = SAVED.filter((k) => cal?.[k] === undefined);
+  if (missing.length) return [...out, `the calibration is not a score.js --save file (no ${missing.join(', ')}): a hand-typed summary is refused`];
+  if (cal.pack !== CAL_PACK) out.push(`the calibration is on pack ${cal.pack}, not ${CAL_PACK}`);
+  if (cal.prefill !== null) out.push('the calibration comes from a prefilled sheet (prefill is not null); a panel needs the owner\'s blind ratings');
+  let own;
+  try { own = calibrate(cal.sheetDir, { keyFile: cal.key, recordsRoot: cal.recordsRoot ?? null }); } catch (e) { return [...out, `the calibration cannot be re-scored: ${e.message}`]; }
+  if (own.sheet.pack !== CAL_PACK) out.push(`the calibration sheet is on pack ${own.sheet.pack}, not ${CAL_PACK}`);
+  if (own.s.prefill !== null) out.push('the calibration sheet is prefilled; a panel needs the owner\'s blind ratings');
+  if ([...own.from].sort().join() !== [...cal.recordsFrom].sort().join()) out.push('the calibration\'s recordsFrom differs from the records it re-scores from');
+  if (pt) out.push(...rootProblems(own.from, panel.panelTest));
+  const cells = own.s.rated + own.s.cannotTell + own.s.remembered;
+  if (cells !== CELLS) out.push(`the calibration must hold the owner's ${CELLS} cells (has ${cells})`);
   for (const j of judges) {
     const k = panel?.kappa?.[j];
-    const c = cal?.judges?.[j]?.kappa;
-    if (typeof k !== 'number') { out.push(`${j}: no kappa in the panel file`); continue; }
-    if (k < KAPPA_MIN) out.push(`${j}: kappa ${k} is under ${KAPPA_MIN}`);
-    if (c !== k) out.push(`${j}: kappa ${k} does not match the calibration (${c ?? 'none'})`);
+    const mine = own.s.judges[j]?.kappa;
+    if (typeof mine !== 'number') { out.push(`${j}: no kappa on the re-scored calibration`); continue; }
+    if (mine < KAPPA_MIN) out.push(`${j}: kappa ${mine.toFixed(2)} is under ${KAPPA_MIN}`);
+    if (typeof k !== 'number' || Math.abs(k - mine) > 0.005) out.push(`${j}: kappa ${k ?? 'none'} does not match the re-scored ${mine.toFixed(2)}`);
   }
   return out;
 }

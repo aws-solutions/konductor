@@ -11,7 +11,9 @@
 //                                               keeping the empty one as sheet.empty.json; refused when sheet.json holds ratings
 // Flags of the agreement table: --records-root DIR reads each run's judgments-quality.json under DIR (a re-scored copy);
 // --versus-sheet FILE adds another rater's filled sheet as one more "judge" (the key's `origin` maps a cell item to that
-// sheet's item); --save FILE writes { source, pack, judges, cells, rated } for report --judge-calibration and panel.js.
+// sheet's item); --save FILE writes { source, pack, judges, cells, rated, remembered, prefill, sheetDir, key, recordsRoot,
+// recordsFrom } for report --judge-calibration and pack-rescore/panel.js, which re-scores sheetDir from recordsFrom itself.
+// A cell whose reason starts with "remembered" (the owner recalled Fable's verdict) is left out of the kappa and counted.
 // Only records made against the sheet's pack revision are paired; the runs are only read. A pack rejudge writes its records
 // into a copy of the runs beside the blind root (run-pack-rejudge.sh: <S>/followup/pack-<rev>/runs), so that copy is read
 // first when it exists, else the key's root.
@@ -24,6 +26,7 @@ const { percentAgreement, cohenKappa } = require('../../judge/agreement.js');
 
 const RATED = new Set(['pass', 'partial', 'fail']);
 const PREFILL_NOTE = 'prefilled from an AI (Fable), reviewed by the owner';
+const REMEMBERED = /^remembered/i;
 
 /**
  * The owner's sheet from the empty `sheet` and Fable's filled `fable` sheet (same pack, items and criteria). Owner minutes start
@@ -75,16 +78,18 @@ function recordsFile(key, k, pack, recordsRoot = null) {
 }
 
 /**
- * `sheet`: the filled sheet.json; `records`: item id -> that run's judge records. Returns
- * `{ rated, cannotTell, blank, judges: { judge: { n, agreement, kappa, passRate } }, prefill }`; passRate is the share of the
+ * `sheet`: the filled sheet.json; `records`: item id -> that run's judge records. A rated cell whose reason starts with
+ * "remembered" (the owner recalled Fable's verdict) is counted in `remembered` and never paired. Returns
+ * `{ rated, cannotTell, blank, remembered, judges: { judge: { n, agreement, kappa, passRate } }, prefill }`; passRate is the share of the
  * judge's paired verdicts that are pass; `prefill` is `{ from, changed, ratings }` for a prefilled sheet (how many ratings the person changed), else null.
  */
 function scoreSheet({ sheet, records }) {
-  const out = { rated: 0, cannotTell: 0, blank: 0, judges: {}, prefill: null };
+  const out = { rated: 0, cannotTell: 0, blank: 0, remembered: 0, judges: {}, prefill: null };
   const pairs = {};
   for (const it of sheet.items) {
     for (const [id, label] of Object.entries(it.labels)) {
       const v = label?.verdict ?? null;
+      if (v !== null && REMEMBERED.test(String(label.reason ?? '').trim())) { out.remembered++; continue; }
       if (v === 'cannot tell') { out.cannotTell++; continue; }
       if (!RATED.has(v)) { out.blank++; continue; }
       out.rated++;
@@ -106,6 +111,33 @@ function scoreSheet({ sheet, records }) {
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 const writeJson = (file, v) => fs.writeFileSync(file, `${JSON.stringify(v, null, 2)}\n`);
+
+/**
+ * Scores the sheet in `dir` against the judge records its key `keyFile` names: under `recordsRoot` when given, else each
+ * item's run (the pack rejudge's copy first, see recordsFile). `versusSheet` adds another rater's filled sheet as a judge.
+ * Throws while a reviewed-flag sheet has an item not reviewed. Returns `{ sheet, s: scoreSheet(...), from }`, `from` the
+ * resolved roots the records came from. Used by main and by pack-rescore/panel.js, which re-scores a saved calibration.
+ */
+function calibrate(dir, { keyFile, recordsRoot = null, versusSheet = null }) {
+  const sheet = readJson(path.join(dir, 'sheet.json'));
+  if (needsReview(sheet)) {
+    const { unreviewed, total } = reviewStatus(sheet);
+    if (unreviewed.length) throw new Error(`${unreviewed.length} of ${total} items are not reviewed yet (${unreviewed.join(', ')}): no agreement table until every item has "reviewed": true`);
+  }
+  const key = readJson(keyFile);
+  const other = versusSheet ? readJson(versusSheet) : null;
+  if (other && other.pack !== sheet.pack) throw new Error(`the other sheet is on pack ${other.pack}, not ${sheet.pack}`);
+  const records = {};
+  const from = new Set();
+  for (const [itemId, k] of Object.entries(key.items)) {
+    const f = recordsFile(key, k, sheet.pack, recordsRoot);
+    from.add(path.resolve(f, '..', '..', '..', '..', '..'));
+    records[itemId] = readJson(f).records.filter((r) => r.packRevision === sheet.pack && !r.judgeError);
+    const o = other?.items.find((it) => it.itemId === (k.origin ?? itemId));
+    if (o) records[itemId].push({ judge: `sheet:${other.rater ?? 'other'}`.split(' ')[0], criteria: Object.entries(o.labels).filter(([, l]) => RATED.has(l.verdict)).map(([id, l]) => ({ id, status: 'judged', verdict: l.verdict })) });
+  }
+  return { sheet, s: scoreSheet({ sheet, records }), from: [...from] };
+}
 
 function printStatus(sheet) {
   const r = reviewStatus(sheet);
@@ -130,29 +162,19 @@ function main(argv) {
     console.log(`prefilled ${out.items.length} items from ${argv[2]}; the empty sheet is kept as ${backup}`);
     return 0;
   }
-  const sheet = readJson(file);
-  if (argv[1] === '--status') { printStatus(sheet); return 0; }
-  if (needsReview(sheet)) {
-    const { unreviewed, total } = reviewStatus(sheet);
-    if (unreviewed.length) throw new Error(`${unreviewed.length} of ${total} items are not reviewed yet (${unreviewed.join(', ')}): no agreement table until every item has "reviewed": true`);
-  }
+  if (argv[1] === '--status') { printStatus(readJson(file)); return 0; }
   const flag = (name) => { const i = argv.indexOf(name); return i < 0 ? null : argv[i + 1]; };
-  const key = readJson(argv[1] && !argv[1].startsWith('--') ? argv[1] : path.join(dir, 'key.json'));
-  const other = flag('--versus-sheet') ? readJson(flag('--versus-sheet')) : null;
-  const records = {};
-  const from = new Set();
-  for (const [itemId, k] of Object.entries(key.items)) {
-    const f = recordsFile(key, k, sheet.pack, flag('--records-root'));
-    from.add(path.dirname(path.dirname(path.dirname(path.dirname(path.dirname(f))))));
-    records[itemId] = readJson(f).records.filter((r) => r.packRevision === sheet.pack && !r.judgeError);
-    const o = other?.items.find((it) => it.itemId === (k.origin ?? itemId));
-    if (o) records[itemId].push({ judge: `sheet:${other.rater ?? 'other'}`.split(' ')[0], criteria: Object.entries(o.labels).filter(([, l]) => RATED.has(l.verdict)).map(([id, l]) => ({ id, status: 'judged', verdict: l.verdict })) });
+  const keyFile = argv[1] && !argv[1].startsWith('--') ? argv[1] : path.join(dir, 'key.json');
+  const { sheet, s, from } = calibrate(dir, { keyFile, recordsRoot: flag('--records-root'), versusSheet: flag('--versus-sheet') });
+  console.log(`judge records from: ${from.join(', ')}`);
+  if (flag('--save')) {
+    writeJson(flag('--save'), {
+      source: `${sheet.rater ?? 'the owner'}'s rating sheet ${path.resolve(dir)}`, pack: sheet.pack, judges: s.judges,
+      cells: s.rated + s.cannotTell + s.remembered, rated: s.rated, remembered: s.remembered, prefill: s.prefill,
+      sheetDir: path.resolve(dir), key: path.resolve(keyFile), recordsRoot: flag('--records-root') && path.resolve(flag('--records-root')), recordsFrom: from,
+    });
   }
-  if (other && other.pack !== sheet.pack) throw new Error(`the other sheet is on pack ${other.pack}, not ${sheet.pack}`);
-  console.log(`judge records from: ${[...from].join(', ')}`);
-  const s = scoreSheet({ sheet, records });
-  if (flag('--save')) writeJson(flag('--save'), { source: `${sheet.rater ?? 'the owner'}'s rating sheet ${path.resolve(dir)}`, pack: sheet.pack, judges: s.judges, cells: s.rated + s.cannotTell, rated: s.rated, prefill: s.prefill });
-  console.log(`rated ${s.rated}, cannot tell ${s.cannotTell} (left out), blank ${s.blank}; pack ${sheet.pack}`);
+  console.log(`rated ${s.rated}, cannot tell ${s.cannotTell} (left out), remembered ${s.remembered} (left out of the kappa), blank ${s.blank}; pack ${sheet.pack}`);
   if (s.prefill) console.log(`prefilled from ${s.prefill.from}: the owner changed ${s.prefill.changed} of ${s.prefill.ratings} ratings (read the agreement with that in mind)`);
   for (const [j, v] of Object.entries(s.judges)) console.log(`  ${j}: n=${v.n} agreement=${v.agreement?.toFixed(2)} kappa=${v.kappa === null ? 'n/a' : v.kappa.toFixed(2)}`);
   if (!Object.keys(s.judges).length) console.log('  no judge record on this pack revision yet: run the pack rejudge first');
@@ -163,4 +185,4 @@ if (require.main === module) {
   try { process.exit(main(process.argv.slice(2))); } catch (e) { console.error(`rating score: ${e.message}`); process.exit(1); }
 }
 
-module.exports = { scoreSheet, prefillSheet, reviewStatus, recordsFile, PREFILL_NOTE };
+module.exports = { scoreSheet, calibrate, prefillSheet, reviewStatus, recordsFile, PREFILL_NOTE, REMEMBERED };
