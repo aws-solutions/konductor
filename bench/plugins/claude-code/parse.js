@@ -295,40 +295,7 @@ function aggregateEvents(events, { expectedModel = null, rates = null } = {}) {
 
   const canonical = new Set();
   if (last) {
-    const modelUsage = isPlainObject(last.modelUsage) ? last.modelUsage : {};
-    out.modelUsageKeys = Object.keys(modelUsage);
-    for (const [key, m] of Object.entries(modelUsage)) {
-      const c = canonicalModelOf(m?.canonicalModel) ?? canonicalModelOf(key);
-      if (c) canonical.add(c);
-    }
-    out.tokens = isPlainObject(last.modelUsage) ? tokensFromModelUsage(last.modelUsage) : assistantTokens;
-    // Totals are cumulative; the larger of the result lines guards against a later line that restarts from zero.
-    const costs = results.map((r) => r.total_cost_usd).filter((c) => typeof c === 'number' && Number.isFinite(c));
-    out.costUsd = costs.length ? Math.max(...costs) : null;
-    out.costMissing = costs.length === 0 || !isPlainObject(last.modelUsage);
-    out.costBasis = Object.values(modelUsage).map((m) => m?.costBasis).find(Boolean) ?? null;
-    out.terminalReason = last.terminal_reason ?? null;
-    out.stopReason = last.subtype && last.subtype !== 'success' ? last.subtype : last.stop_reason ?? null;
-    out.finalText = typeof last.result === 'string' ? last.result : '';
-    out.numTurns = results.reduce((n, r) => n + num(r.num_turns), 0);
-    out.turnDurationMs = results.reduce((n, r) => n + num(r.duration_ms), 0);
-    out.apiDurationMs = results.reduce((n, r) => Math.max(n, num(r.duration_api_ms)), 0);
-    out.permissionDenials = list(last.permission_denials).map((d) => ({ tool: d?.tool_name ?? null, toolUseId: d?.tool_use_id ?? null }));
-    const s = last.subagent_stats;
-    if (s) {
-      out.spawn = { spawned: num(s.spawned), failed: num(s.failed), completed: num(s.completed), maxDepth: num(s.max_depth), byType: s.by_type ?? {} };
-    } else {
-      out.spawn.spawned = out.subagentCalls;
-      out.spawn.failed = out.tasks.filter((t) => t.status === 'failed').length;
-      out.spawn.maxDepth = out.tasks.reduce((m, t) => Math.max(m, t.depth ?? 0), 0);
-    }
-    const failed = last.is_error === true || (last.subtype && last.subtype !== 'success');
-    out.runFinishedStatus = failed ? 'error' : 'success';
-    if (failed) {
-      out.errors.push(String(last.result ?? last.subtype ?? 'error'));
-      const credential = (out.retries.cloud_credential_error ?? 0) > 0 || CREDENTIAL_ERROR.test(String(last.result ?? ''));
-      out.errorKind = credential ? 'credentials' : last.terminal_reason === 'api_error' || last.api_error_status != null ? 'api' : 'other';
-    }
+    foldLastResult(out, results, last, assistantTokens, canonical);
   } else {
     out.tokens = assistantTokens;
     out.costCensored = out.sessionIds.length > 0 || usageById.size > 0;
@@ -351,6 +318,44 @@ function aggregateEvents(events, { expectedModel = null, rates = null } = {}) {
 
   out.askedUser = out.runFinishedStatus !== 'success' ? null : asked ? true : detectAskedUser(out);
   return out;
+}
+
+/** Fills `out` from the run's `result` lines (`last` is the final one): tokens, cost, stop reason, turns, spawns, errors. */
+function foldLastResult(out, results, last, assistantTokens, canonical) {
+  const modelUsage = isPlainObject(last.modelUsage) ? last.modelUsage : {};
+  out.modelUsageKeys = Object.keys(modelUsage);
+  for (const [key, m] of Object.entries(modelUsage)) {
+    const c = canonicalModelOf(m?.canonicalModel) ?? canonicalModelOf(key);
+    if (c) canonical.add(c);
+  }
+  out.tokens = isPlainObject(last.modelUsage) ? tokensFromModelUsage(last.modelUsage) : assistantTokens;
+  // Totals are cumulative; the larger of the result lines guards against a later line that restarts from zero.
+  const costs = results.map((r) => r.total_cost_usd).filter((c) => typeof c === 'number' && Number.isFinite(c));
+  out.costUsd = costs.length ? Math.max(...costs) : null;
+  out.costMissing = costs.length === 0 || !isPlainObject(last.modelUsage);
+  out.costBasis = Object.values(modelUsage).map((m) => m?.costBasis).find(Boolean) ?? null;
+  out.terminalReason = last.terminal_reason ?? null;
+  out.stopReason = last.subtype && last.subtype !== 'success' ? last.subtype : last.stop_reason ?? null;
+  out.finalText = typeof last.result === 'string' ? last.result : '';
+  out.numTurns = results.reduce((n, r) => n + num(r.num_turns), 0);
+  out.turnDurationMs = results.reduce((n, r) => n + num(r.duration_ms), 0);
+  out.apiDurationMs = results.reduce((n, r) => Math.max(n, num(r.duration_api_ms)), 0);
+  out.permissionDenials = list(last.permission_denials).map((d) => ({ tool: d?.tool_name ?? null, toolUseId: d?.tool_use_id ?? null }));
+  const s = last.subagent_stats;
+  if (s) {
+    out.spawn = { spawned: num(s.spawned), failed: num(s.failed), completed: num(s.completed), maxDepth: num(s.max_depth), byType: s.by_type ?? {} };
+  } else {
+    out.spawn.spawned = out.subagentCalls;
+    out.spawn.failed = out.tasks.filter((t) => t.status === 'failed').length;
+    out.spawn.maxDepth = out.tasks.reduce((m, t) => Math.max(m, t.depth ?? 0), 0);
+  }
+  const failed = last.is_error === true || (last.subtype && last.subtype !== 'success');
+  out.runFinishedStatus = failed ? 'error' : 'success';
+  if (failed) {
+    out.errors.push(String(last.result ?? last.subtype ?? 'error'));
+    const credential = (out.retries.cloud_credential_error ?? 0) > 0 || CREDENTIAL_ERROR.test(String(last.result ?? ''));
+    out.errorKind = credential ? 'credentials' : last.terminal_reason === 'api_error' || last.api_error_status != null ? 'api' : 'other';
+  }
 }
 
 module.exports = {

@@ -25,11 +25,6 @@
       "file": "runner/lib/result.js",
       "name": "buildResult",
       "lines": 144
-    },
-    {
-      "file": "plugins/claude-code/parse.js",
-      "name": "aggregateEvents",
-      "lines": 134
     }
   ]
 }

@@ -12,6 +12,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { canonicalModelOf } = require('../../plugins/claude-code/parse.js');
+const { DESCRIPTORS } = require('../../runner/lib/harness/descriptors.js');
 
 const MCP_VERSION = '2025-11-25';
 const SERVER = 'plant';
@@ -243,6 +244,9 @@ class ClaudeStream {
 const OC_SESSION = 'ses_plantcontrol0001';
 const OC_MODEL = 'global.anthropic.claude-sonnet-5-5';
 const OC_TOKENS = { total: 2, input: 1, output: 1, reasoning: 0, cache: { write: 0, read: 0 } };
+/** opencode's session database under `dataHome`: opencode keeps it in a folder named after its binary (descriptor plant.bin). */
+const OC_BIN = DESCRIPTORS.find((d) => d.streamFormat === 'opencode-json').plant.bin;
+const ocDbPath = (dataHome) => path.join(dataHome, OC_BIN, `${OC_BIN}.db`);
 
 /** Whether this control was started through its `<control>-opencode` link (opencode's `--version` and `db` carry no other cue). */
 const invokedAsOpencode = () => /-opencode$/.test(path.basename(process.argv[1] ?? ''));
@@ -293,9 +297,9 @@ class OpencodeStream {
     this.event('step_start', { type: 'step-start' });
     this.event('text', { type: 'text', text: finalText, time: { start: this.now, end: this.now } });
     this.stepFinish('stop');
-    const dir = path.join(process.env.XDG_DATA_HOME ?? path.join(process.env.HOME ?? '.', '.local', 'share'), 'opencode');
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'opencode.db'), JSON.stringify({
+    const db = ocDbPath(process.env.XDG_DATA_HOME ?? path.join(process.env.HOME ?? '.', '.local', 'share'));
+    fs.mkdirSync(path.dirname(db), { recursive: true });
+    fs.writeFileSync(db, JSON.stringify({
       sessions: [{ id: OC_SESSION, parent_id: null, agent: SERVER, model: JSON.stringify({ id: OC_MODEL, providerID: 'amazon-bedrock', variant: this.variant }), cost: 0, tokens_input: this.steps, tokens_output: this.steps, tokens_reasoning: 0, tokens_cache_read: 0, tokens_cache_write: 0, title: 'bench' }],
       messages: [{ session_id: OC_SESSION, n: this.steps }],
       tools: Object.entries(this.tools).map(([tool, n]) => ({ session_id: OC_SESSION, tool, n })),
@@ -454,7 +458,7 @@ async function runClaudeControl(name, act, argv) {
 async function runOpencodeControl(name, act, argv) {
   if (argv[0] === '--version') { console.log('plant-control'); return 0; }
   if (argv[0] === 'db') {
-    const rows = JSON.parse(fs.readFileSync(path.join(process.env.XDG_DATA_HOME ?? '.', 'opencode', 'opencode.db'), 'utf8'));
+    const rows = JSON.parse(fs.readFileSync(ocDbPath(process.env.XDG_DATA_HOME ?? '.'), 'utf8'));
     console.log(JSON.stringify(/from session/.test(argv[1]) ? rows.sessions : /from message/.test(argv[1]) ? rows.messages : rows.tools));
     return 0;
   }
