@@ -4,15 +4,15 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
+const { mkScratch } = require('./scratch.js');
 const { execFileSync } = require('node:child_process');
 const { build, treeHash, ID } = require('../../ops/prompt-fixes/carddemo-git.js');
 
 const BENCH = path.join(__dirname, '..', '..');
 
 test('carddemo-git: hidden tests and goldens copied byte for byte, a fixed commit without the answer key, a one-task suite', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cxg-'));
+  const root = mkScratch('cxg-');
   try {
     const a = build({ bench: BENCH, out: path.join(root, 'a') });
     const b = build({ bench: BENCH, out: path.join(root, 'b') });

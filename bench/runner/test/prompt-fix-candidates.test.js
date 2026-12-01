@@ -96,9 +96,8 @@ test('the reply-check candidate (fixes 1 to 9, then P1 and P2) applies once each
 
 test('build-candidates --with p1p2 writes the candidate; no --with writes the frozen arm; an unknown set is a usage error', { skip: !hasBase && 'no c042c7ba in this clone' }, () => {
   const fs = require('node:fs');
-  const os = require('node:os');
   const { main } = require('../../ops/prompt-fixes/build-candidates.js');
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pfc-'));
+  const d = mkScratch('pfc-');
   try {
     const quiet = console.log;
     console.log = () => {};

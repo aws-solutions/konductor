@@ -8,13 +8,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { mkScratch } = require('./scratch.js');
 const rc = require('../../ops/prompt-fixes/reply-check.js');
 const rv = require('../../ops/prompt-fixes/reply-review.js');
 
 const TASK = 't1-bug-date-range';
-const made = [];
-const tmp = () => { const d = fs.mkdtempSync(path.join('/var/tmp', 'rcr-')); made.push(d); return d; };
-test.after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true }); });
+const tmp = () => mkScratch('rcr-', '/var/tmp');
 const upd = (update) => ({ type: 'sessionUpdate', data: { sessionId: 's1', update } });
 const say = (text) => upd({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } });
 const tool = (title, kind, rawInput) => upd({ sessionUpdate: 'tool_call', toolCallId: 'run_1', title, kind, rawInput });
