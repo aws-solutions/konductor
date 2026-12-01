@@ -182,6 +182,15 @@ refused_stop() {
   stop "a reference read was refused: no further run; fix the install first, then remove $REFUSED by hand"
 }
 
+# study_partial REPORT: after a cap stop, puts the PARTIAL line on top of REPORT and ends the study with it (exit 4).
+study_partial() {
+  local line
+  [ -n "$CAP_STOP" ] || return 0
+  line="study T stopped at its cap: $(done_count "$RUNS") of $(node "$H" cells | wc -l) runs done, spent $(node "$STUDY" spent "$RUNS" | cut -d' ' -f1) of $(cap_of) credits; not run: $(node "$H" cells | cells_left "$RUNS")"
+  { echo "> PARTIAL: $line"; echo; cat "$1"; } > "$1.part" && mv "$1.part" "$1"
+  partial_end "$line"
+}
+
 # refs_run TASK ARM REP: one paid run into $RUNS/TASK/ARM/rREP after every check; it starts only when its hard limit is left under the cap.
 refs_run() {
   local task=$1 arm=$2 rep=$3 U here unknown left need cap lim spec agent pre rc=0 why
@@ -200,7 +209,7 @@ refs_run() {
   # A run can be charged past its limit (engine v3 meters at turn ends), so the next one needs the larger of the limit and the
   # largest charge seen in this study; the cap then holds (D-347, Fable 2026-12-01).
   need=$(node -p "Math.max($lim, $(node "$STUDY" largest "$RUNS"))")
-  node -e "process.exit($left >= $need ? 0 : 1)" || stop "cap: $here credits spent of $cap; $left left is under the $need a run may cost (the larger of its limit $lim and the largest charge seen, $(node "$STUDY" largest "$RUNS")), so $task $arm r$rep does not start"
+  node -e "process.exit($left >= $need ? 0 : 1)" || { cap_stop "cap: $here credits spent of $cap; $left left is under the $need a run may cost (the larger of its limit $lim and the largest charge seen, $(node "$STUDY" largest "$RUNS")), so $task $arm r$rep does not start"; return "$CAP_PARTIAL_EXIT"; }
   wait_quiet
   spec=$(grep "^$arm=" "$RT/specs.txt") || stop "no arm spec for $arm in $RT/specs.txt"
   agent=$(node "$H" entry)
@@ -244,11 +253,13 @@ run_study() {
   [ -s "$RT/specs.txt" ] || node "$H" specs "$RR" "$rarm" > "$RT/specs.txt" || stop "no arm specs: $(cat "$RT/specs.txt")"
   node "$H" prefixes "$RT" > /dev/null || stop "writing the forced-load prefixes failed"
   say "study T: start (R $(git -C "$R" rev-parse --short HEAD 2> /dev/null), cap $(cap_of) credits, hard run limit $(lim_of) a run)"
-  while read -r task arm rep; do refs_run "$task" "$arm" "$rep"; done < <(node "$H" cells)
+  while read -r task arm rep; do refs_run "$task" "$arm" "$rep" || break; done < <(node "$H" cells)
   say "study T: runs done, $(node "$STUDY" spent "$RUNS" | cut -d' ' -f1) credits of $(cap_of)"
   mkdir -p "$RT/report"
   node "$H" evaluate "$RUNS" > "$RT/report/tail-report.md" || stop "the evaluation failed"
   say "report: $RT/report/tail-report.md ($(sed -n 3p "$RT/report/tail-report.md"))"
+  # A cap stop ends the study partial (as planned): the report covers the runs that finished and says so on its first line.
+  study_partial "$RT/report/tail-report.md"
 }
 
 plan() {

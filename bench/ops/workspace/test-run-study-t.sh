@@ -166,12 +166,15 @@ run --plan; grep -q 'PRESENT (a start would stop)' "$T/out" || fail "plan did no
 ok
 
 # 8. cap: 30 credits a run, cap 300 and limit 7: ten runs start (300 spent leaves 0, under the 7 needed), the eleventh does not
-fresh; FAKE_CREDITS=30 run --foreground; [ $? = 1 ] || fail "cap run should stop"
+fresh; FAKE_CREDITS=30 run --foreground; [ $? = 4 ] || fail "cap run should end partial (exit 4)"
 [ "$(nruns)" = 10 ] && grep -q 'cap: .* credits spent of 300' "$T/out" || fail "cap stop: $(nruns) runs; $(tail -2 "$T/out")"
 # 8b. 40 credits a run, past the limit 7 (D-347): the larger of the limit and the largest charge seen must be left, so 7 runs
 #     start (280 spent, 20 left under 40) and the cap of 300 holds; the limit alone would start an eighth and spend 320.
-fresh; FAKE_CREDITS=40 run --foreground; [ $? = 1 ] || fail "cap run should stop"
+fresh; FAKE_CREDITS=40 run --foreground; [ $? = 4 ] || fail "cap run should end partial (exit 4)"
 [ "$(nruns)" = 7 ] && grep -q 'cap: 280 credits spent of 300; 20 left is under the 40 a run may cost (the larger of its limit 7 and the largest charge seen, 40)' "$T/out" || fail "largest-charge stop: $(nruns) runs; $(tail -2 "$T/out")"
+# a cap stop is a planned partial end: the report of the 7 finished runs is written with a PARTIAL first line and the runs not run
+grep -q 'PARTIAL: study T stopped at its cap: 7 of [0-9]* runs done, spent 280 of 300 credits; not run: ' "$T/out" || fail "no PARTIAL line: $(tail -3 "$T/out")"
+head -n 1 "$RT/report/tail-report.md" | grep -q '^> PARTIAL: study T stopped at its cap: 7 of ' || fail "the report does not say PARTIAL on top: $(head -n 2 "$RT/report/tail-report.md")"
 ok
 
 # 9. a wrong kiro-cli sha, a frozen arm with another hash, a missing frozen arm, a changed study R tree, a held study lock: nothing starts
