@@ -680,6 +680,29 @@ describe('the New recipe wizard on its own', () => {
     expect(onCreate).toHaveBeenCalledWith('my-workflow', shown);
   });
 
+  it('refuses to create when the server lists no agent', () => {
+    const { onCreate } = wizardOnly({ agents: [] });
+
+    // The sentence is in the alert and again in the hidden text the disabled
+    // Create button points at, so both steps are asked for all of them.
+    const reason = 'There is no agent for the first stage of a new recipe.';
+    expect(within(only()).getAllByText(reason).length).toBeGreaterThan(0);
+    expect(
+      within(only()).getByText(
+        'Install the agents with `konductor install`, then try again.',
+      ),
+    ).toBeTruthy();
+
+    onlyDetails();
+    onlyPress('Next');
+
+    expect(within(only()).getAllByText(reason).length).toBeGreaterThan(0);
+    const create = within(only()).getByRole('button', { name: 'Create' });
+    expect(create.getAttribute('aria-disabled')).toBe('true');
+    onlyPress('Create');
+    expect(onCreate).not.toHaveBeenCalled();
+  });
+
   it('shows the refusal it is given, and says when a detail changes', () => {
     const { onCandidateEdited } = wizardOnly({
       failure: 'A workflow with this name already exists.',

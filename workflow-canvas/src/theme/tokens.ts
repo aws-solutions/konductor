@@ -120,7 +120,11 @@ export const DARK: Colors = {
   infoBg: '#1f1a44',
 };
 
-/** Stable background colours for agent initial tiles. */
+/**
+ * Stable background colours for the agent badges: the rounded tile behind a
+ * stage's kind glyph, on a card and in the tray. The glyph is drawn in white,
+ * so each colour here is held to 3:1 against it in both themes.
+ */
 export const AGENT_BADGES = [
   '#3659c9',
   '#7239a8',
