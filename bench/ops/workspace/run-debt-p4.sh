@@ -14,7 +14,11 @@
 #            plan is 70 trials and cap 45, a fresh out dir). This batch already holds the prompt-fix lock, so the wave takes a
 #            lock of its own here ($DB/wave1.lock), and its spend ledger is this batch's ($DB/wave1-spend.tsv).
 #   strands  strands-counted-trial.sh --cap-usd <the USD left, 1 at first>: one counted Strands trial (D-195). It stops unless
-#            its three gates pass (user namespaces, load under 4, a quiet host). Its "cost USD" line is this batch's USD spend.
+#            its three gates pass (user namespaces, load under 4, a quiet host). Each attempt's output streams to
+#            $DB/strands-attempt-<time>.log. Its USD spend is read from the trial's own run ledger (the folder its "logs:" line
+#            names, <dir>/run/**/credit-ledger.jsonl), else its "cost USD" line, else the whole USD left, and is recorded with the
+#            attempt's name in $DB/strands-usd. A rerun is refused while an attempt that printed its PAID line has no record
+#            (Fable, 2026-12-01): read its cost from the trial's ledger and record it first.
 #   read     free: $DB/read.txt, the pointers a worker reads after: D-11 (the trial's costUsd against the bill) and D-128 (p7's
 #            per-variant spread in the wave 1 report).
 set -u -o pipefail
@@ -41,14 +45,28 @@ container_up() { "$W1_DOCKER" container inspect -f '{{.State.Running}}' konducto
 
 wave1() { W1_LOCK=$DB/wave1.lock W1_LEDGER=$DB/wave1-spend.tsv W1_DOCKER=$W1_DOCKER W1_R=$W1_R bash "$WAVE1_SH"; }
 
-# strands: the trial; a run that reached its PAID line records its cost (the cap left when it printed none).
+# unrecorded: the first attempt log with a PAID line and no line in strands-usd, or nothing.
+unrecorded() {
+  local f
+  for f in "$DB"/strands-attempt-*.log; do
+    [ -e "$f" ] && grep -q '^PAID:' "$f" || continue
+    grep -qF " $(basename "$f")" "$DB/strands-usd" 2> /dev/null || { basename "$f"; return; }
+  done
+}
+
+# strands: the trial, its output streamed to an attempt log; an attempt that reached its PAID line records its USD.
 strands() {
-  local out rc=0 cap cost
+  local rc=0 cap cost logs a
   cap=$(left_of usd)
-  out=$(bash "$STRANDS_SH" --cap-usd "$cap" 2>&1) || rc=$?
-  printf '%s\n' "$out"
-  cost=$(printf '%s\n' "$out" | sed -n 's/.*cost USD \([0-9.]*\).*/\1/p' | tail -n 1)
-  if printf '%s\n' "$out" | grep -q '^PAID:'; then echo "${cost:-$cap}" >> "$DB/strands-usd"; fi
+  a=$DB/strands-attempt-$(date -u +%Y%m%dT%H%M%S).log
+  bash "$STRANDS_SH" --cap-usd "$cap" 2>&1 | tee "$a"
+  rc=${PIPESTATUS[0]}
+  grep -q '^PAID:' "$a" || return "$rc"
+  logs=$(sed -n 's/^logs: //p' "$a" | tail -n 1)
+  cost=
+  [ -n "$logs" ] && [ -d "$logs/run" ] && cost=$(bj spent "$logs/run" 1970-01-01T00:00:00Z | cut -d' ' -f2)
+  case "$cost" in ''|0) cost=$(sed -n 's/.*cost USD \([0-9.]*\).*/\1/p' "$a" | tail -n 1) ;; esac
+  echo "${cost:-$cap} $(basename "$a")" >> "$DB/strands-usd"
   return "$rc"
 }
 
@@ -80,7 +98,11 @@ batch_run() {
   export KONDUCTOR_WS
   [ -e "$DB/steps/wave1.done" ] || { need_left credits "$WAVE_WORST" "the wave 1 call"; db_quiet; }
   db_step wave1 wave1
-  [ -e "$DB/steps/strands.done" ] || need_left usd 0.01 "the Strands trial"
+  if [ ! -e "$DB/steps/strands.done" ]; then
+    local u; u=$(unrecorded)
+    [ -z "$u" ] || stop "a Strands trial started ($u has its PAID line) and its spend is not recorded: read its USD from the trial's run ledger (the 'logs:' folder in $DB/$u, run/**/credit-ledger.jsonl), then add the line '<usd> $u' to $DB/strands-usd and rerun; nothing started"
+    need_left usd 0.01 "the Strands trial"
+  fi
   db_step strands strands
   db_step read read_step
 }

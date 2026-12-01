@@ -12,11 +12,11 @@
 #   4. it holds the owner queue lock and the prompt-fix study lock from then to its end, so no queue or study starts beside it;
 #   5. each step runs once (a done mark per step), the first failure stops the batch, and a rerun resumes.
 # Test overrides (each needs a test OWN_LOCK, D-332): R, DBROOT, QDIR, QUEUE_LOCK, REST_LOCK, RR, RT, BENCH_JS, KBIN, KBIN_PIN,
-# POLL_S, QWAIT_MAX, WAIT_MAX, WAIT_STEP, HEAVY_LOCK, REFS_REFUSED_FILE, BATCHES, ENGINE, PAID_ROOT, JOBS, PIN_REPO (P3), WAVE1_SH, STRANDS_SH, W1_DOCKER, W1_R (P4), T13_DIR (P5), ARM_DRAFT (P6), FW30_SH, FW30_WORK (P7), HOST_CHECK=0, GIT_CHECK=0.
+# POLL_S, QWAIT_MAX, WAIT_MAX, WAIT_STEP, HEAVY_LOCK, REFS_REFUSED_FILE, BATCHES, ENGINE, PAID_ROOT, JOBS, PIN_REPO (P3), WAVE1_SH, STRANDS_SH, W1_DOCKER, W1_R (P4), T13_DIR (P5), ARM_DRAFT (P6), FW30_SH, FW30_WORK (P7), CLAUDE_BIN, CLAUDE_SHA, CC_MODEL (P2), HOST_CHECK=0, GIT_CHECK=0.
 
 DB_REAL_LOCK=/var/tmp/konductor-prompt-fix.lock
 if [ -z "${OWN_LOCK:-}" ] || [ "$OWN_LOCK" = "$DB_REAL_LOCK" ]; then
-  for v in R DBROOT QDIR QUEUE_LOCK REST_LOCK RR RT BENCH_JS KBIN KBIN_PIN POLL_S QWAIT_MAX WAIT_MAX WAIT_STEP HEAVY_LOCK REFS_REFUSED_FILE BATCHES ENGINE PAID_ROOT JOBS PIN_REPO WAVE1_SH STRANDS_SH W1_DOCKER W1_R T13_DIR ARM_DRAFT FW30_SH FW30_WORK; do
+  for v in R DBROOT QDIR QUEUE_LOCK REST_LOCK RR RT BENCH_JS KBIN KBIN_PIN POLL_S QWAIT_MAX WAIT_MAX WAIT_STEP HEAVY_LOCK REFS_REFUSED_FILE BATCHES ENGINE PAID_ROOT JOBS PIN_REPO WAVE1_SH STRANDS_SH W1_DOCKER W1_R T13_DIR ARM_DRAFT FW30_SH FW30_WORK CLAUDE_BIN CLAUDE_SHA CC_MODEL; do
     if [ -n "${!v:-}" ]; then echo "refusing: $v is set (a test override) but OWN_LOCK is not a test lock (D-332)" >&2; exit 2; fi
   done
   if [ "${HOST_CHECK:-1}" = 0 ] || [ "${GIT_CHECK:-1}" = 0 ]; then echo "refusing: HOST_CHECK=0 or GIT_CHECK=0 (a test override) without a test OWN_LOCK (D-332)" >&2; exit 2; fi
@@ -197,12 +197,17 @@ db_run() {
 }
 
 # The debt-paid engine (debt-paid/run.sh), for a batch made of its jobs (P3, P5): the batch sets DB_JOBS (the jobs in order) and
-# DB_WORST (each call's worst case), and defines spent_of() { engine_spent "$1"; } so its spend is the jobs' ledgers.
+# DB_WORST (the per-call floor passed as --call-worst), and defines spent_of() { engine_spent "$1"; } so its spend is the jobs'
+# ledgers. Every job needs a 'measured JOB' line in jobs.txt: the engine then takes each call's worst case from measured.txt
+# (the highest measured cost by model, kind and bundle size) and refuses a call whose worst case does not fit the job cap.
 DB_PAID=$(cd "$DB_HERE/../debt-paid" && pwd -P)
 ENGINE=${ENGINE:-$DB_PAID/run.sh}
 JOBS_FILE=${JOBS:-$DB_PAID/jobs.txt}
 job_cap() { awk -v j="$1" '$1 == "cap" && $2 == j { print $3 }' "$JOBS_FILE"; }
 job_calls() { awk -v j="$1" '$1 == j' "$JOBS_FILE"; }
+job_measured() { awk -v j="$1" '$1 == "measured" && $2 == j { f = 1 } END { exit !f }' "$JOBS_FILE"; }
+# unmeasured: the jobs with no 'measured JOB' line, space-separated (empty when all have one).
+unmeasured() { local j; for j in $DB_JOBS; do job_measured "$j" || printf '%s ' "$j"; done; }
 paid_root() { echo "${PAID_ROOT:-${KONDUCTOR_WS:-}/reports/debt-paid}"; }
 # engine_spent UNIT: the counted credits of the jobs' ledgers ("NAME MODEL COUNTED ..."); the engine spends no USD.
 engine_spent() {
@@ -231,6 +236,7 @@ engine_plan_job() {
 }
 engine_plan_checks() {
   engine_caps_line || true
+  if [ -z "$(unmeasured)" ]; then echo "check: measured worst cases (debt-paid/measured.txt) for $DB_JOBS: ok"; else echo "check: no 'measured' line for $(unmeasured)(a paid start would stop)"; fi
   if for j in $DB_JOBS; do job_calls "$j"; done | awk '{ print $4 }' | grep -qiE 'claude|anthropic'; then echo "check: a Claude model in the jobs (the engine would stop)"; else echo "check: no Claude model: ok"; fi
   if [ -n "${KONDUCTOR_WS:-}" ]; then echo "check: KONDUCTOR_WS $KONDUCTOR_WS: ok"; else echo "check: KONDUCTOR_WS is not set (the launcher in <workspace>/scripts sets it; a paid start would stop)"; fi
   echo "the engine's own free plan of a job (it builds every bundle and prompt): KONDUCTOR_WS=<workspace> bash debt-paid/run.sh $(echo "$DB_JOBS" | cut -d' ' -f1) --plan"
@@ -240,6 +246,7 @@ engine_start() {
   : "${KONDUCTOR_WS:?set KONDUCTOR_WS to the owner workspace (the launcher in <workspace>/scripts sets it)}"
   export KONDUCTOR_WS JOBS=$JOBS_FILE
   engine_caps_line > /dev/null || stop "$(engine_caps_line)"
+  [ -z "$(unmeasured)" ] || stop "no 'measured' line in $JOBS_FILE for $(unmeasured): each call's worst case must come from measured.txt; nothing started"
 }
 # engine_step JOB: the cap and host check, then the job as one step.
 engine_step() {

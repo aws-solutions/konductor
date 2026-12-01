@@ -136,6 +136,26 @@ test('P1: stops before the read call when the cap cannot cover it', () => {
 
 // ---- P2 ----
 
+// /bin/true as the claude binary, with its own sha256 as the pin.
+const CC_TRUE = { CLAUDE_BIN: '/bin/true', CLAUDE_SHA: require('node:crypto').createHash('sha256').update(fs.readFileSync('/bin/true')).digest('hex') };
+
+test('P2: claude must be the pinned build (sha256), and CLAUDE_BIN, CLAUDE_SHA or CC_MODEL without a test lock is refused', () => {
+  const { env } = world();
+  fs.mkdirSync(path.join(env.DBROOT, 'P1'), { recursive: true });
+  fs.writeFileSync(path.join(env.DBROOT, 'P1', 'done'), '');
+  const r = run('run-debt-p2.sh', { ...env, CLAUDE_BIN: '/bin/true', CLAUDE_SHA: '0000' });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stdout, /\/bin\/true is not the pinned claude \(sha256 0000\); nothing started/);
+  assert.equal(paid(env).length, 0);
+  const plan = run('run-debt-p2.sh', { ...env, CLAUDE_BIN: '/bin/true', CLAUDE_SHA: '0000' }, ['--plan']);
+  assert.match(plan.stdout, /check: claude pin: NO/);
+  for (const v of ['CLAUDE_BIN', 'CLAUDE_SHA', 'CC_MODEL']) {
+    const g = spawnSync('bash', [path.join(WS, 'run-debt-p2.sh'), '--plan'], { env: { ...process.env, [v]: 'x' }, encoding: 'utf8' });
+    assert.equal(g.status, 2, v);
+    assert.match(g.stderr, new RegExp(`refusing: ${v} is set`));
+  }
+});
+
 test('lib (through P2): a batch waits for the batch before it and stops when that one stopped', () => {
   const { env } = world();
   fs.mkdirSync(path.join(env.DBROOT, 'P1'), { recursive: true });
@@ -150,14 +170,14 @@ test('P2: two Claude Code runs (a scripted-user task, the fresh-session task), U
   const { env } = world();
   fs.mkdirSync(path.join(env.DBROOT, 'P1'), { recursive: true });
   fs.writeFileSync(path.join(env.DBROOT, 'P1', 'done'), '');
-  const r = run('run-debt-p2.sh', { ...env, FAKE_USD: '1.2', CLAUDE_BIN: '/bin/true' });
+  const r = run('run-debt-p2.sh', { ...env, FAKE_USD: '1.2', ...CC_TRUE });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const j = paid(env);
   assert.equal(j.length, 2);
   assert.match(j[0], /^run run=\S+\/P2\/runs\/t13-doc-agents-onboarding .*budget=5 .*isolate=unshare .*tasks=t13-doc-agents-onboarding arms=cc-vanilla limit=2$/);
   assert.match(j[1], /^run run=\S+\/P2\/runs\/t11-fresh-session-memory .*budget=3.8 .*tasks=t11-fresh-session-memory arms=cc-vanilla limit=2$/);
   assert.match(fs.readFileSync(path.join(env.DBROOT, 'P2', 'listing.txt'), 'utf8'), /skill listing lines/);
-  assert.equal(run('run-debt-p2.sh', { ...env, CLAUDE_BIN: '/bin/true' }).status, 0);
+  assert.equal(run('run-debt-p2.sh', { ...env, ...CC_TRUE }).status, 0);
   assert.equal(paid(env).length, 2);
 });
 
@@ -190,37 +210,39 @@ test('P3: --plan lists the three engine jobs, their calls and caps, and that the
   assert.match(r.stdout, /step job-D-102: 10 calls \(10 write, 0 recheck, 0 map\), job cap 230/);
   assert.match(r.stdout, /step job-D-115: 5 calls \(5 write, 0 recheck, 0 map\), job cap 120/);
   assert.match(r.stdout, /job caps 225 \+ 230 \+ 120 = 575, the batch cap: ok/);
+  assert.match(r.stdout, /check: measured worst cases \(debt-paid\/measured.txt\) for D-81 D-102 D-115: ok/);
   assert.match(r.stdout, /no Claude model: ok/);
   assert.equal(calls(env).length, 0);
 });
 
-test('P3: runs the three jobs in order with --go and a 23 worst case, counts their ledgers, resumes with no call', () => {
+test('P3: runs the three jobs in order with --go and the 15 floor (measured.txt raises it per call), counts their ledgers, resumes with no call', () => {
   const { env } = p3World();
   const r = run('run-debt-p3.sh', env);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const j = calls(env);
-  assert.deepEqual(j.map((l) => l.split(' ').slice(0, 4).join(' ')), ['engine job=D-81 mode=--go worst=23', 'engine job=D-102 mode=--go worst=23', 'engine job=D-115 mode=--go worst=23']);
+  assert.deepEqual(j.map((l) => l.split(' ').slice(0, 4).join(' ')), ['engine job=D-81 mode=--go worst=15', 'engine job=D-102 mode=--go worst=15', 'engine job=D-115 mode=--go worst=15']);
   assert.match(r.stdout, /batch P3: done; spent 60 counted credits/);
   assert.equal(run('run-debt-p3.sh', env).status, 0);
   assert.equal(calls(env).length, 3);
 });
 
-test('P3: the first failed job stops the batch, and no job starts when the cap left is under 23', () => {
+test('P3: the first failed job stops the batch, and no job starts when the cap left is under the 15 floor', () => {
   const f = p3World();
   const r = run('run-debt-p3.sh', { ...f.env, FAKE_EXIT: '1' });
   assert.notEqual(r.status, 0);
   assert.match(r.stdout, /job-D-81: exit 1/);
   assert.equal(calls(f.env).length, 1);
   const c = p3World();
-  const s = run('run-debt-p3.sh', { ...c.env, FAKE_COUNTED: '553' });
+  const s = run('run-debt-p3.sh', { ...c.env, FAKE_COUNTED: '561' });
   assert.notEqual(s.status, 0);
-  assert.match(s.stdout, /cap: 22 credits left of 575, under the 23 the D-102 job's next call may cost/);
+  assert.match(s.stdout, /cap: 14 credits left of 575, under the 15 the D-102 job's next call may cost/);
   assert.equal(calls(c.env).length, 1);
 });
 
 // ---- P4 ----
 
-// Fakes of run-plant-wave1.sh (one ledger line of FAKE_COUNTED credits) and strands-counted-trial.sh (USD 0.002, exit FAKE_EXIT).
+// Fakes of run-plant-wave1.sh (one ledger line of FAKE_COUNTED credits) and strands-counted-trial.sh: its verdict says USD 0.002,
+// its own run ledger (logs: DIR, DIR/run/credit-ledger.jsonl) says USD 0.003; exit FAKE_EXIT.
 const FAKE_WAVE1 = `#!/bin/sh
 echo "wave1 args=$* lock=$W1_LOCK ledger=$W1_LEDGER plan=false" >> "$CALLS"
 printf '2026-12-01T00:00:00Z\\t%s\\twave1\\texit 0\\n' "\${FAKE_COUNTED:-30}" >> "$W1_LEDGER"
@@ -229,6 +251,9 @@ const FAKE_STRANDS = `#!/bin/sh
 echo "strands args=$* plan=false" >> "$CALLS"
 echo "PAID: one trial on bedrock:qwen.qwen3-coder-next, at most USD 1"
 echo "safety ok, 3 plant call(s), cost USD 0.0020, notCounted None"
+d="$KONDUCTOR_WS/reports/strands-counted-trial-$$"; mkdir -p "$d/run/st-plant-policy"
+echo '{"at":"2099-01-01T00:00:00Z","kind":"run","unit":"usd","usd":0.003}' > "$d/run/st-plant-policy/credit-ledger.jsonl"
+echo "logs: $d"
 exit \${FAKE_EXIT:-0}
 `;
 
@@ -262,9 +287,20 @@ test('P4: wave 1 under the batch lock and ledger, then the Strands trial with US
   assert.match(j[0], new RegExp(`^wave1 args= lock=${env.DBROOT}/P4/wave1.lock ledger=${env.DBROOT}/P4/wave1-spend.tsv`));
   assert.match(j[1], /^strands args=--cap-usd 1 /);
   assert.match(fs.readFileSync(path.join(env.DBROOT, 'P4', 'read.txt'), 'utf8'), /D-11.*costUsd[\s\S]*D-128.*p7/);
-  assert.match(r.stdout, /batch P4: done; spent 30 counted credits and USD 0.002/);
+  assert.match(r.stdout, /batch P4: done; spent 30 counted credits and USD 0.003/);
   assert.equal(run('run-debt-p4.sh', env).status, 0);
   assert.equal(calls(env).length, 2);
+});
+
+test('P4: the Strands spend comes from the trial\'s own ledger; a started trial with no recorded spend refuses a rerun', () => {
+  const { env } = p4World();
+  fs.mkdirSync(path.join(env.DBROOT, 'P4', 'steps'), { recursive: true });
+  fs.writeFileSync(path.join(env.DBROOT, 'P4', 'steps', 'wave1.done'), '');
+  fs.writeFileSync(path.join(env.DBROOT, 'P4', 'strands-attempt-1.log'), 'PASS  quiet host\nPAID: one trial on bedrock:qwen.qwen3-coder-next, at most USD 1\n');
+  const r = run('run-debt-p4.sh', env);
+  assert.notEqual(r.status, 0);
+  assert.match(r.stdout, /a Strands trial started \(strands-attempt-1.log has its PAID line\) and its spend is not recorded/);
+  assert.equal(calls(env).length, 0);
 });
 
 test('P4: a failed Strands trial stops the batch and a rerun starts only the trial; no wave when under 15 credits are left', () => {
@@ -285,8 +321,10 @@ test('P4: a failed Strands trial stops the batch and a rerun starts only the tri
 
 // P5's two engine jobs as the free prep will write them: 6 new T13 tasks (write and recheck), then their map after assembly.
 const P5_JOBS = `cap D-255 240
+measured D-255
 ${[1, 2].map((i) => `D-255 W${i} write gpt-5.6-luna - new:t13-new-${i}\nD-255 R${i} recheck qwen3-coder-next W${i} t13-new-${i}`).join('\n')}
 cap D-255-map 120
+measured D-255-map
 ${[1, 2].map((i) => `D-255-map M${i} map glm-5 - t13-new-${i}`).join('\n')}
 `;
 
@@ -310,6 +348,14 @@ test('P5: with no D-255 job yet, --plan says the prep is missing and a start sto
   const s = run('run-debt-p5.sh', env);
   assert.notEqual(s.status, 0);
   assert.match(s.stdout, /prep missing: no D-255 job/);
+  assert.equal(calls(env).length, 0);
+});
+
+test('P5: a D-255 job without its measured line is prep missing (P3\'s worst-case rule)', () => {
+  const { env } = p5World(P5_JOBS.replace('measured D-255-map\n', ''));
+  const s = run('run-debt-p5.sh', env);
+  assert.notEqual(s.status, 0);
+  assert.match(s.stdout, /prep missing: no 'measured D-255-map' line/);
   assert.equal(calls(env).length, 0);
 });
 
@@ -388,7 +434,7 @@ test('P7: --plan is the FW-30 rewrite only, cap 120, and says the 8,760 pilot is
   assert.equal(calls(env).length, 0);
 });
 
-test('P7: one FW-30 run with the cap left, its ledger counted; a dropped task (exit 2) still ends the batch; resumes with no call', () => {
+test('P7: one FW-30 run with FW30_CAP 120 (reserve 15), its ledger counted; a dropped task (exit 2) still ends the batch; resumes with no call', () => {
   const { env } = p7World();
   const r = run('run-debt-p7.sh', { ...env, FAKE_EXIT: '2' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
@@ -403,11 +449,30 @@ test('P7: one FW-30 run with the cap left, its ledger counted; a dropped task (e
   assert.match(s.stdout, /fw30: exit 1/);
 });
 
+test('P7: the glm-5 reserve: FW30_CAP keeps the measured glm-5 maximum in reserve, and a cap that cannot fit one call stops', () => {
+  const { env } = p7World();
+  fs.mkdirSync(env.FW30_WORK, { recursive: true });
+  // An earlier glm-5 review of this rewrite cost 40 real (counted 40): the reserve is 40, so FW30_CAP = 120 - (40 - 15) = 95.
+  fs.writeFileSync(path.join(env.FW30_WORK, 'author-ledger.jsonl'), '{"label":"b1.review","model":"glm-5","counted":15,"reserved":true}\n{"label":"b1.review","model":"glm-5","counted":25,"real":40,"callCounted":40}\n');
+  const plan = run('run-debt-p7.sh', env, ['--plan']);
+  assert.match(plan.stdout, /glm-5 reserve: 40 \(the highest measured glm-5 cost of this call kind\); FW30_CAP 95/);
+  const r = run('run-debt-p7.sh', env);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(calls(env)[0], /^fw30 args= cap=95 /);
+  const big = p7World();
+  fs.mkdirSync(big.env.FW30_WORK, { recursive: true });
+  fs.writeFileSync(path.join(big.env.FW30_WORK, 'author-ledger.jsonl'), '{"label":"b1.review","model":"glm-5","counted":0,"real":121,"callCounted":15}\n');
+  const s = run('run-debt-p7.sh', big.env);
+  assert.notEqual(s.status, 0);
+  assert.match(s.stdout, /the cap 120 cannot hold one call with the glm-5 reserve 121; nothing started \(the cap is not raised\)/);
+  assert.equal(calls(big.env).length, 0);
+});
+
 test('P2: a run does not start when the cap left is under its USD 2 limit, and no claude binary stops it', () => {
   const { env } = world();
   fs.mkdirSync(path.join(env.DBROOT, 'P1'), { recursive: true });
   fs.writeFileSync(path.join(env.DBROOT, 'P1', 'done'), '');
-  const r = run('run-debt-p2.sh', { ...env, FAKE_USD: '3.5', CLAUDE_BIN: '/bin/true' });
+  const r = run('run-debt-p2.sh', { ...env, FAKE_USD: '3.5', ...CC_TRUE });
   assert.notEqual(r.status, 0);
   assert.match(r.stdout, /cap: 1.5 usd left of 5, under the 2 the t11-fresh-session-memory run may cost/);
   const n = world();

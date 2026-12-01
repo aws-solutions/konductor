@@ -1,0 +1,18 @@
+# The highest measured cost of a debt-paid call, by model, kind and bundle size, rounded up: a call's worst case in run.sh
+# (Fable's review of the P3 batch, 2026-12-01). run.sh takes the largest of this figure, --call-worst (default 15) and the
+# highest real cost its own ledger holds for the model. A model with no line for its kind and size takes the highest line
+# of that kind and size. A bundle is large at LARGE_KB (default 500) KB or more; a recheck whose writer has not run yet
+# counts as large. Add a line when a call costs more than its line says.
+#   MODEL KIND SIZE WORST  where it was measured
+glm-5 recheck large 111            D-275 C3, 110.061 real on the 688 KB CardDemo bundle (2026-11-27)
+glm-5 recheck small 17             t9 review of t9-impl-combobox, 16.16 (AUTHORING-LOG)
+deepseek-3.2 recheck large 23      D-275 C5, 22.685 on the 1,272 KB CardDemo bundle
+deepseek-3.2 recheck small 16      t8 review of seven tasks in one call, 15.19 (AUTHORING-LOG)
+gpt-5.6-luna recheck large 15      D-275 C4, 7.783
+gpt-5.6-luna recheck small 15      t6 review, 3.41
+qwen3-coder-next recheck small 15  t9 review cut at its abort limit, 15.0
+deepseek-3.2 write small 51        t1-impl-env-expand author call, 50.99 (AUTHORING-LOG)
+qwen3-coder-next write small 18    t10-dev-audit-trail author call, 17.4 (AUTHORING-LOG)
+gpt-5.6-luna write small 15        t13-doc-agents-onboarding author call, 10.58 (AUTHORING-LOG)
+glm-5 map small 15                 every glm-5 map call, 0.22 to 0.26 (AUTHORING-LOG)
+glm-5 unit-author small 15         kp-pilot author-ledger.jsonl, glm-5 one-turn no-tool unit-author calls 0.18 to 0.20 (2026-11-23); read by run-debt-p7.sh

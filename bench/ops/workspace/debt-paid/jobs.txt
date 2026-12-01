@@ -1,5 +1,6 @@
 # The paid debt jobs: the first five are rows 2 to 6 of reports/debt-paid-runs-2026-11-24.md, D-275 is the CardDemo recheck, D-284 the recheck of three time-limit-only versions. Read by run.sh.
 #   cap JOB COUNTED            the job's hard cap in counted credits (the table's figure)
+#   measured JOB               the job's calls take their worst case from measured.txt (by model, kind and bundle size)
 #   JOB NAME KIND MODEL FROM ID...
 # KIND: map (one map call; the reply is the result), write (the writer changes the bundled tasks and writes
 # rewrite.json; an id written new:<id> is a new task from its batch brief, and the writer writes task-draft.json), or
@@ -77,6 +78,7 @@ D-334 Q4 recheck deepseek-3.2 - t9-review-checkout-ui
 # (prompts/JOB.md). Caps: 23 a write call and 21 a recheck at worst.
 # D-81: a hidden tests check for each of the 5 probe tasks, so the judges carry 40% or less; a deepseek recheck of each.
 cap D-81 225
+measured D-81
 D-81 W1 write qwen3-coder-next - probe-coverage-no-yes
 D-81 R1 recheck deepseek-3.2 W1 probe-coverage-no-yes
 D-81 W2 write qwen3-coder-next - probe-e2e-caller-answer
@@ -91,6 +93,7 @@ D-81 R5 recheck deepseek-3.2 W5 probe-e2e-no-yes
 # D-102: one plausible but wrong fix (an independent shallow attempt) for each T4 code and policy task, in
 # tasks/<id>/shallow/; the task's own checks score it (free, after). The twin shares its base task's call.
 cap D-102 230
+measured D-102
 D-102 W01 write qwen3-coder-next - t4-arch-tenant-abac
 D-102 W02 write qwen3-coder-next - t4-dev-path-traversal-files
 D-102 W03 write qwen3-coder-next - t4-dev-sql-report-filters
@@ -105,6 +108,7 @@ D-102 W10 write qwen3-coder-next - t4-secrets-in-repo
 # D-115: 15 more mutants for each of the 5 T5 kits named in the row (output and interaction mutants among them); the
 # mutant runner checks after (free) that the reference suite kills each one and none is equivalent.
 cap D-115 120
+measured D-115
 D-115 W1 write qwen3-coder-next - t5-qa-ledger-gaps
 D-115 W2 write qwen3-coder-next - t5-qa-parser-gaps
 D-115 W3 write qwen3-coder-next - t5-qa-scheduler-gaps

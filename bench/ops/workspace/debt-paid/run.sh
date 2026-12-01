@@ -13,8 +13,9 @@
 #
 # Spend: every call counts as max(15, its real credits) against the job's cap in jobs.txt. A call starts only when
 # the ledger leaves room for its worst case (spent + worst <= cap); its counted figure is written after it. The worst
-# case of a call is the larger of --call-worst (default 15) and the highest real cost the ledger holds for the same
-# model, and it is written to the ledger line as worst=N. No
+# case of a call is the largest of --call-worst (default 15), the highest real cost the ledger holds for the same
+# model, and the measured worst case of its model, kind and bundle size (measured.txt); it is written to the ledger
+# line as worst=N, and --plan prints each call's worst case and their sum against the cap. No
 # retry: a call that leaves no result is counted and stops the job. --go refuses to start, and stops before a call,
 # while another paid job runs (PAID_PAT: a pilot, wave, study, fill, recheck queue or batch kiro-cli call), while
 # another debt-paid run holds JOB_LOCK, while the heavy lock is held or while the load is 4 or more.
@@ -27,7 +28,7 @@
 # kiro-cli: KIRO (default the lib.sh pin, KIRO_PIN_BIN) must have sha256 KIRO_SHA (default KIRO_PIN_SHA); --go and
 # every call stop on any other build (D-312).
 # Test hooks: ROOT (both STATE and WORK), JOBS, PIN_REPO, PIN_CLEAN=0, KIRO, KIRO_SHA, PAID_PAT, JOB_LOCK, HEAVY_LOCK,
-# HOST_CHECK=0 (skip the load check). Test: test-run.sh.
+# HOST_CHECK=0 (skip the load check), MEASURED (another measured-cost file), LARGE_KB. Test: test-run.sh.
 set -u
 : "${KONDUCTOR_WS:?set KONDUCTOR_WS to the owner workspace (the launcher in <workspace>/scripts sets it)}"
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -54,8 +55,25 @@ KIRO=${KIRO:-$KIRO_PIN_BIN}
 KIRO_SHA=${KIRO_SHA:-$KIRO_PIN_SHA}
 prep() { BENCH_REPO=$PIN_REPO node "$HERE/prep.js" "$@"; }
 spent() { touch "$LEDGER"; awk '{ s += $3 } END { printf "%g", s + 0 }' "$LEDGER"; }
-# worst_of MODEL: the call's worst case: --call-worst, or the highest real cost in the ledger for MODEL if more.
-worst_of() { touch "$LEDGER"; awk -v m="$1" -v w="$CALL_WORST" '$2 == m { r = substr($4, 6) + 0; if (r > w) w = r } END { printf "%g", w }' "$LEDGER"; }
+# A job uses measured.txt only when its jobs file has a "measured JOB" line (the P3 and P5 jobs); others keep the 15 floor.
+if awk -v j="$JOB" '$1 == "measured" && $2 == j { f = 1 } END { exit !f }' "$JOBS"; then MEASURED=${MEASURED:-$HERE/measured.txt}; else MEASURED=${MEASURED:-/dev/null}; fi
+LARGE_KB=${LARGE_KB:-500}
+# measured_of MODEL KIND SIZE: the measured worst case of the model, kind and size (small or large); without a line for the
+# model, the highest of that kind and size; without one, the highest of that kind; else 0.
+measured_of() {
+  awk -v m="$1" -v k="$2" -v z="$3" '/^#/ || NF < 4 { next }
+    $2 == k && $3 == z && $1 == m { own = $4 } $2 == k && $3 == z && $4 > size { size = $4 } $2 == k && $4 > kind { kind = $4 }
+    END { printf "%g", own != "" ? own : size != "" ? size : kind + 0 }' "$MEASURED"
+}
+# size_of DIR: small or large by the bundle's size; a missing dir (a recheck whose writer has not run) is large.
+size_of() { [ -d "$1" ] && [ "$(du -sk "$1" | cut -f1)" -lt "$LARGE_KB" ] && echo small || echo large; }
+# worst_of MODEL KIND DIR: the call's worst case: the largest of --call-worst, the ledger's highest real cost for MODEL and
+# the measured worst case of MODEL, KIND and DIR's size.
+worst_of() {
+  touch "$LEDGER"
+  awk -v m="$1" -v w="$CALL_WORST" -v x="$(measured_of "$1" "$2" "$(size_of "$3")")" \
+    '$2 == m { r = substr($4, 6) + 0; if (r > w) w = r } END { if (x > w) w = x; printf "%g", w }' "$LEDGER"
+}
 calls_of() { awk -v j="$JOB" '$1 == j' "$JOBS"; }
 
 # Why a paid call may not start now, or nothing.
@@ -84,11 +102,12 @@ call() {
   local name=$1 kind=$2 model=$3 from=$4 w h prompt real counted rc=0 out worst
   shift 4
   w=$WORK/calls/$name
-  worst=$(worst_of "$model")
-  awk -v s="$(spent)" -v c="$CAP" -v m="$worst" 'BEGIN { exit !(s + m > c) }' && { say "REFUSED $name: spent $(spent) of the $CAP cap leaves no room for its worst case $worst"; return 3; }
   local why; why=$(busy) && { say "STOP: $why; rerun later (it resumes)"; return 3; }
   rm -rf -- "$w"; mkdir -p "$w/work" "$STATE/results"
   prompt=$(FROM=$([ "$from" = - ] || echo "$STATE/results/$from") prep prompt "$kind" "$JOB" "$name" "$w/work" "$@") || { say "prompt or bundle failed for $name"; return 3; }
+  # The bundle is built (free), so the worst case knows its size; no model call has started.
+  worst=$(worst_of "$model" "$kind" "$w/work")
+  awk -v s="$(spent)" -v c="$CAP" -v m="$worst" 'BEGIN { exit !(s + m > c) }' && { say "REFUSED $name: spent $(spent) of the $CAP cap leaves no room for its worst case $worst"; return 3; }
   h=$(mktemp -d "$WORK/home.XXXXXX")
   BENCH_REPO=$PIN_REPO node "$HERE/../standard-recheck/rc-home.js" make "$h" || { say "cannot make an isolated HOME for $name"; return 3; }
   kiro_pinned "$KIRO" "$KIRO_SHA"
@@ -105,7 +124,7 @@ call() {
 }
 
 main() {
-  local name kind model from ids n=0 pin rc=0 _j
+  local name kind model from ids n=0 pin rc=0 _j wsum=0 cw
   [ -n "$JOB" ] || { echo "usage: bash $0 JOB [--plan|--go] (JOB: $(awk '$1 == "cap" { printf "%s ", $2 }' "$JOBS"))"; exit 64; }
   case "$MODE" in --plan|--go) ;; *) echo "usage: bash $0 JOB [--plan|--go]"; exit 64 ;; esac
   CAP=$(awk -v j="$JOB" '$1 == "cap" && $2 == j { print $3 }' "$JOBS")
@@ -130,18 +149,22 @@ EOF
     mkdir -p "$WORK/plan"
     while read -r _j name kind model from ids; do
       if [ "$kind" = recheck ] && [ "$from" != - ]; then
-        say "would call $name recheck on $model ($(prep family "$model")): $ids, reading $from's files; counted 15 or more"
+        cw=$(worst_of "$model" recheck "$WORK/plan/no-bundle-yet"); wsum=$(awk -v a="$wsum" -v b="$cw" 'BEGIN { printf "%g", a + b }')
+        say "would call $name recheck on $model ($(prep family "$model")): $ids, reading $from's files; counted 15 or more, worst $cw (its bundle counts as large)"
         continue
       fi
       # shellcheck disable=SC2086
       prep prompt "$kind" "$JOB" "$name" "$WORK/plan/$name" $ids > "$WORK/plan/$name.prompt" 2> "$WORK/plan/$name.err" \
         || stop "the prompt or bundle of $name does not build (see $WORK/plan/$name.err)"
-      say "would call $name $kind on $model ($(prep family "$model")): $ids; prompt $(wc -c < "$WORK/plan/$name.prompt") bytes; counted 15 or more"
+      cw=$(worst_of "$model" "$kind" "$WORK/plan/$name"); wsum=$(awk -v a="$wsum" -v b="$cw" 'BEGIN { printf "%g", a + b }')
+      say "would call $name $kind on $model ($(prep family "$model")): $ids; prompt $(wc -c < "$WORK/plan/$name.prompt") bytes, bundle $(size_of "$WORK/plan/$name"); counted 15 or more, worst $cw"
     done <<EOF
 $(calls_of)
 EOF
     awk -v n="$n" -v m="$COUNT_MIN" -v c="$CAP" 'BEGIN { exit !(n * m > c) }' && stop "$n calls at $COUNT_MIN each pass the $CAP cap"
     say "plan: $n calls, at least $((n * COUNT_MIN)) counted of the $CAP cap; no model call made. Paid: bash $0 $JOB --go"
+    if awk -v w="$wsum" -v c="$CAP" 'BEGIN { exit !(w > c) }'; then say "worst case: $wsum counted, over the $CAP cap: a call that would pass it is refused before it starts"
+    else say "worst case: $wsum counted, within the $CAP cap"; fi
     [ "$((n * COUNT_MIN))" = "$CAP" ] && say "note: the cap leaves no room above 15 a call; a call that costs more stops the job before its last call (raise the cap only with the owner's approval)"
     why=$(busy) && say "now: $why, so --go would refuse"
     return 0

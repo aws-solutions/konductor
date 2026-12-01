@@ -21,6 +21,10 @@
 #            current version; the hard cap 45 stops a call whose worst case could pass it; the wrapper takes no cap or
 #            --call-worst flag
 #   case 14: a kiro-cli whose sha256 is not KIRO_SHA, or a bare name, stops --go before any call (D-312)
+#   case 15: measured.txt sets a call's worst case by model, kind and bundle size: a glm-5 recheck of the large CardDemo
+#            bundle has worst 111 (D-275's 110.061) and is refused under cap 100 before it starts, and runs under cap 130;
+#            a deepseek-3.2 recheck of a small bundle has worst 16; --plan prints each worst case and their sum
+#            (only a job with a 'measured JOB' line in its jobs file uses measured.txt; the others keep the 15 floor)
 set -uo pipefail
 : "${KONDUCTOR_WS:?set KONDUCTOR_WS to the owner workspace (the launcher in <workspace>/scripts sets it)}"
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -208,6 +212,19 @@ ROOT="$T/q" PIN_REPO="$PIN" PIN_CLEAN=0 KIRO=kiro-cli HEAVY_LOCK="$T/heavy.lock"
   PAID_PAT=no-such-paid-job-x9 CALLS="$T/calls" bash "$HERE/run.sh" D-132 --go > "$T/log" 2>&1; rc=$?
 [ "$rc" = 1 ] && [ "$(calls)" = 0 ] && grep -q 'no kiro-cli file at kiro-cli' "$T/log" \
   && ok "a bare kiro-cli name (PATH) stops --go before any call" || { bad "bare name: rc $rc"; tail -2 "$T/log"; }
+
+# case 15
+printf 'cap Z 100\nmeasured Z\nZ C1 recheck glm-5 - cx-carddemo-port\nZ C2 recheck deepseek-3.2 - t9-browser-tab-regression\n' > "$T/jobs-m.txt"
+: > "$T/calls"; JOBS="$T/jobs-m.txt" run mz Z --plan; rc=$?
+[ "$rc" = 0 ] && grep -q 'C1 recheck on glm-5.*bundle large; counted 15 or more, worst 111' "$T/log" && grep -q 'C2 recheck on deepseek-3.2.*bundle small; counted 15 or more, worst 16' "$T/log" \
+  && grep -q 'worst case: 127 counted, over the 100 cap' "$T/log" && ok "plan: worst 111 for a large glm-5 recheck, 16 for a small deepseek one, sum 127" || { bad "measured plan: rc $rc"; tail -4 "$T/log"; }
+: > "$T/calls"; JOBS="$T/jobs-m.txt" run mg Z --go; rc=$?
+[ "$rc" = 1 ] && [ "$(calls)" = 0 ] && grep -q 'REFUSED C1: spent 0 of the 100 cap leaves no room for its worst case 111' "$T/log" && [ ! -s "$T/mg/ledger" ] \
+  && ok "cap 100 refuses the glm-5 recheck (worst 111) before it starts" || { bad "measured refuse: rc $rc, calls $(calls)"; tail -3 "$T/log"; }
+sed -i 's/^cap Z 100$/cap Z 130/' "$T/jobs-m.txt"
+: > "$T/calls"; JOBS="$T/jobs-m.txt" run mh Z --go; rc=$?
+[ "$(calls)" = 2 ] && [ "$rc" = 0 ] && grep -q '^C1 glm-5 15 .* worst=111 ' "$T/mh/ledger" && grep -q '^C2 deepseek-3.2 15 .* worst=16 ' "$T/mh/ledger" \
+  && ok "cap 130: both run, worst=111 and worst=16 in the ledger" || { bad "measured go: rc $rc, calls $(calls), ledger $(cat "$T/mh/ledger" 2>/dev/null)"; tail -3 "$T/log"; }
 
 [ "$fail" = 0 ] && echo "ALL PASS" || echo "SOME FAILED"
 exit "$fail"
