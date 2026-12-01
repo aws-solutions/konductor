@@ -430,14 +430,16 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
 - **Already in the PoC:** the SOP exists in `agent-sops/` (verified). Nothing is built into the binary.
 - **Done so far:** the port is written, as `workflow-engine/library/k-adversarial-pull-request-review.yml`. Its
   stages are ingest, the three review passes in sequence, reuse, validate, filter and verdict, with the params,
-  outputs and checks above. Each review stage loads the skill the SOP gives it, named in its prompt because the
+  outputs and checks above. Only `ingest` is given `diff_input`; it writes the change itself to a declared output
+  that every stage judging the change reads, because a stage is its own session and cannot read a param of the run. Each review stage loads the skill the SOP gives it, named in its prompt because the
   format has no key for a skill, and the checker runs `adversarial-code-review` in Validator Mode; the skill, not
   the prompt, is the authority on what a pass looks for. No stage declares `outcome`: which slice owns that key is
   settled elsewhere, so the port does without it. The canvas stub serves the port's text for the Library's ready
   entry, which is how it is exercised today, and a test holds the embedded copy byte-identical to the file.
   `core/tests/library_review_port.rs` holds every SOP step to a stage or to a written reason for leaving it out,
-  holds each review stage to its skill, holds every stage to marking what it reads as content under review, and
-  holds each stage prompt to a golden file. It touches no engine source. Left for the engine: build the file into
+  holds each review stage to its skill, holds the handoff of the change from ingest to every stage that judges it,
+  holds every stage to one sentence marking everything it reads as content under review, and holds each stage
+  prompt to a golden file. It touches no engine source. Left for the engine: build the file into
   the binary under `library/<name>`, reach it from the lookup, raise `BUILD_SLICE` past 3a so the file's
   `params.<name>`, `stages[].outputs` and `stages[].done_when` are honored rather than reported as
   `NOT_SUPPORTED_BY_THIS_BUILD`, and run it on the fake and the real harnesses. The golden files then gain the
