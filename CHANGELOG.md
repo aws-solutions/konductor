@@ -132,10 +132,6 @@ reference.
 
 ### Changed
 
-- 21 skill descriptions now end with "Not for X (use Y)" naming the closest neighbor, among them
-  `backend-review` and `frontend-review`, `mux-dispatch` and `cmux-dispatch`, `design-doc-guidelines` and
-  `design-quality-check`, and `infra-validation`, `policy-validation` and `smithy-validation`, so the text a
-  model chooses from says where each skill stops.
 - `verification` now names the tasks a user types in its description, has an evidence table by change type,
   a table of the checker skill for each artifact, and a "When You Cannot Verify" rule: with no tests, or
   tests that cannot run, say so and never write "tests pass" without output from the session.

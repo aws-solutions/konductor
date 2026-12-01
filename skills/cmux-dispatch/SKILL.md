@@ -1,6 +1,6 @@
 ---
 name: cmux-dispatch
-description: Delegates tasks to parallel agent sessions via cmux, handling pane creation, readiness polling, prompt delivery and completion notice. Use when cmux is running and the work should show in its own pane, or to delegate to a specific agent. Claude Code panes skip permission prompts. Not for tmux or zellij (use mux-dispatch).
+description: Delegates tasks to parallel agent sessions via cmux. Use when cmux is running and the work should be visible in its own pane, or to delegate to a specific agent. Claude Code panes skip permission prompts. Handles pane creation, readiness polling, prompt delivery, and completion notice.
 ---
 
 # cmux Dispatch

@@ -1,7 +1,7 @@
 ---
 name: infra-validation
-description: Validates AWS CDK and CloudFormation code against AWS best practices and Well-Architected principles. Use before deploying infrastructure changes. Flags security vulnerabilities, cost issues and compliance gaps. Not for a review of IAM policies alone (use policy-validation).
-version: 1.1.1
+description: Validates AWS CDK and CloudFormation code against AWS best practices and Well-Architected principles. Use before deploying infrastructure changes. Flags security vulnerabilities, cost issues, and compliance gaps.
+version: 1.1.0
 tags: [skill, infrastructure, cdk, cloudformation, validation, security, aws]
 ---
 
