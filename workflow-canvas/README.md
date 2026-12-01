@@ -182,8 +182,15 @@ valid workflow: the `format`, the `name`, a `version`, a placeholder
 `intent.outcome` and one stage with a `name` and the first agent that
 `GET /api/agents` lists.
 
-The refusals come in this order: the body, the text, a name the folder already
-has (409 `conflict`, never overwritten), and a run active anywhere in the
+A server with no agent to name cannot write that file, because its one stage
+has to name an installed agent, so a create with no text is refused with 409
+`no_agents` and a `fix` that says how to install them. A create that carries
+its own text is unaffected: the text names its own agents, and the check does
+not require them to be installed.
+
+The refusals come in this order: the body, the text, an empty agent catalog
+for a create with no text (409 `no_agents`), a name the folder already has
+(409 `conflict`, never overwritten), and a run active anywhere in the
 workspace (409 `already_running`, which names that run). Each one writes no
 file and leaves the root where it was. If a create gets no reply, a 408, 429
 or 5xx, or an unreadable 200 response, the page reads `GET /api/workflow` and
@@ -213,8 +220,13 @@ when `GET /api/agents` lists it, and the first agent of that list otherwise,
 so a new recipe never names an agent the run cannot find. The text shown in
 step 2 is the text the create sends, so what is approved is what is written.
 
+A refusal from the server stays on the review step, so the name or the starter
+can be changed and tried again. It goes as soon as any detail changes, because
+it was about the recipe it was given and not the one being typed.
+
 **New recipe** stays focusable but unavailable while a run is active, with the
-same reason as **Start from**.
+same reason as **Start from**. Opening a new recipe over unsaved changes asks
+first, in the words of what is opening.
 
 ## The Library
 

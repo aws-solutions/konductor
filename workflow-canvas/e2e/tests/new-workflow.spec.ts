@@ -78,17 +78,24 @@ test('holds the details step until the name and the outcome are right', async ({
   await expect(next).toBeEnabled();
 });
 
-test('reports a workflow name clash without leaving the review', async ({
+test('reports a name clash, and drops it once the name changes', async ({
   canvas,
 }) => {
   const wizard = await openWizard(canvas.page);
   await fillDetails(canvas.page, 'hello', 'Ship the change safely');
   await wizard.getByRole('button', { name: 'Create' }).click();
 
-  await expect(
-    wizard.getByText('A workflow with this name already exists.'),
-  ).toBeVisible();
+  const clash = wizard.getByText('A workflow with this name already exists.');
+  await expect(clash).toBeVisible();
   await expect(wizard.getByTestId('new-workflow-yaml')).toBeVisible();
+
+  // The refusal was about `hello`; another name is a different question.
+  await wizard.getByRole('button', { name: 'Previous' }).click();
+  await wizard.getByLabel('Recipe name').fill('wizard-free-name');
+  await wizard.getByRole('button', { name: 'Next' }).click();
+
+  await expect(clash).toBeHidden();
+  await expect(wizard.getByText('wizard-free-name.yml')).toBeVisible();
 });
 
 test('keeps New recipe unavailable while a run is active', async ({

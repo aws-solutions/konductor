@@ -2,6 +2,7 @@
 import { stringify } from 'yaml';
 import { AGENTS, type Agent } from './agents.ts';
 import { FORMAT, SUGGESTED_VERSION } from './contract.ts';
+import { ApiError } from './errors.ts';
 
 /**
  * The name of the one stage a new workflow starts with. It follows the
@@ -20,12 +21,17 @@ export const DEFAULT_OUTCOME = 'Say what this workflow should achieve';
 /**
  * The agent the first stage names: the first agent of `GET /api/agents`, so a
  * new file always names an agent the server has, and a client can tell which
- * one it will be before it asks.
+ * one it will be before it asks. With no agent to name there is no file to
+ * write, which the contract answers with `no_agents`.
  */
 export function firstAgent(agents: readonly Agent[] = AGENTS): string {
   const agent = agents[0]?.id;
   if (agent === undefined) {
-    throw new Error('the agent catalog is empty, so no stage can name one');
+    throw new ApiError(
+      'no_agents',
+      'There is no agent for the first stage of a new workflow.',
+      { fix: 'Install the agents with `konductor install`, then try again.' },
+    );
   }
   return agent;
 }

@@ -48,8 +48,10 @@ describe('the text of a new workflow', () => {
     expect(firstAgent()).toBe(AGENTS[0]?.id);
   });
 
-  it('refuses to write a stage when the catalog is empty', () => {
-    expect(() => firstAgent([])).toThrow(/catalog is empty/);
+  it('refuses to name a stage when the catalog is empty', () => {
+    expect(() => firstAgent([])).toThrow(
+      expect.objectContaining({ code: 'no_agents' }),
+    );
   });
 
   describe.each(OUTCOMES)('with %s', (_label, outcome) => {

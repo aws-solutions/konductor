@@ -20,6 +20,7 @@ export const STATUS_BY_CODE: Record<ErrorCode, number> = {
   already_running: 409,
   harness_unavailable: 409,
   trust_required: 409,
+  no_agents: 409,
   too_large: 413,
   invalid_workflow: 422,
   bad_params: 422,

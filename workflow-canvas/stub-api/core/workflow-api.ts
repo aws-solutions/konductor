@@ -18,7 +18,7 @@ import {
   type LibraryEntry,
   type ShippedWorkflow,
 } from './library.ts';
-import { newWorkflowText } from './new-workflow.ts';
+import { firstAgent, newWorkflowText } from './new-workflow.ts';
 import type {
   CheckResult,
   Run,
@@ -49,6 +49,11 @@ export interface WorkflowApiOptions {
   /** How a run of the root is answered. The default is a run that passes. */
   behavior?: Behavior;
   library?: readonly ShippedWorkflow[];
+  /**
+   * The agents the server has. `listAgents` reports them and a create with no
+   * text names the first of them, so the two always answer from one list.
+   */
+  agents?: readonly Agent[];
 }
 
 /**
@@ -61,6 +66,7 @@ export class WorkflowApi {
   private readonly runs: RunSimulator;
   private readonly behavior: Behavior;
   private readonly library: readonly ShippedWorkflow[];
+  private readonly agents: readonly Agent[];
   /**
    * The hash of the root file when the stub started, which stands for the
    * user's confirmation in a terminal: a root that is not `untrusted` begins
@@ -76,6 +82,7 @@ export class WorkflowApi {
     this.runs = options.runs;
     this.behavior = options.behavior ?? {};
     this.library = options.library ?? SHIPPED_LIBRARY;
+    this.agents = options.agents ?? AGENTS;
     this.trustedHash = this.behavior.untrusted
       ? undefined
       : this.store.read(this.root)?.hash;
@@ -243,7 +250,10 @@ export class WorkflowApi {
    */
   createWorkflow(name: string, text?: string): WorkflowDocument {
     if (!isName(name)) throw badName();
-    if (text === undefined) return this.adopt(name, newWorkflowText(name));
+    if (text === undefined) {
+      const first = firstAgent(this.agents);
+      return this.adopt(name, newWorkflowText(name, undefined, first));
+    }
     const check = checkText(text, name);
     if (!check.view) throw invalidWorkflow(check);
     return this.adopt(name, text);
@@ -300,7 +310,7 @@ export class WorkflowApi {
   }
 
   listAgents(): { agents: Agent[] } {
-    return { agents: [...AGENTS] };
+    return { agents: [...this.agents] };
   }
 
   getRun(runId: string): Run {
