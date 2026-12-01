@@ -4,7 +4,7 @@
 
 The skill benchmark measures whether a skill in `skills/` makes an agent's answers better. For each skill it takes a fixed set of tasks (realistic requests) and has an agent answer each one twice: once with the skill and once without it. Judge models then score each answer on its own, without being told which one it is. The gap between the two scores says whether the skill helped, changed nothing, or made answers worse.
 
-This guide covers what exists today: the vocabulary, the formats of the frozen baseline files (written by a model, checked before use) and the exclusions file, where files live, and the offline `plan` command that checks the files and estimates the cost. Running the tasks and judging the answers are added in a later PR.
+This guide covers the vocabulary, the formats of the frozen baseline files (written by a model, checked before use) and the exclusions file, where files live, the offline `plan` command that checks the files and estimates the cost, and the jobs, the driver and the reports that run and read a benchmark. To run one, start with the Quickstart.
 
 ## How a run works
 
@@ -14,6 +14,44 @@ This guide covers what exists today: the vocabulary, the formats of the frozen b
 4. A report compares the two arms.
 
 `plan` shows what steps 2 to 4 would do and cost, for the skills you pick. It makes no network or model call and writes no file.
+
+## Quickstart
+
+You need Node 22 or newer, the `claude` and `opencode` CLIs on `PATH`, and an AWS profile with Bedrock access. Each job exports short-lived credentials from that profile itself. Run every command from the repository root.
+
+1. Make the settings file, then set `aws_profile` in it (left null, `AWS_PROFILE` is used). See Settings and cost.
+
+   ```sh
+   cp bench/config.example.json bench/config.json
+   ```
+
+2. See what a run would do and cost. This is offline and spends nothing:
+
+   ```sh
+   node scripts/bench/bench.js plan --skills convention-control --max-usd 30
+   ```
+
+3. Run it. In Kiro Crew, launch the workflow (see The Crew workflow). Without Crew, this loop does the same: it asks `next` for the next job, runs the command `next` prints, and stops at `done`, at a `stop` or at a job that does not exit 0. It then writes the report. It is PAID unless `--provider stub` is in `OPTS`.
+
+   ```sh
+   SKILLS=convention-control RUN=r1 MAX_USD=30 MAX_MINUTES=120 OPTS=
+   START=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+   while LINE=$(node scripts/bench/bench.js next --skills "$SKILLS" --run "$RUN" --max-usd "$MAX_USD" \
+     --max-minutes "$MAX_MINUTES" --started-at "$START" $OPTS); do
+     echo "$LINE"
+     case "$LINE" in *'"next":"done"'*) break ;; esac
+     printf '%s' "$LINE" | node -e 'const c = JSON.parse(require("fs").readFileSync(0, "utf8")).command;
+   process.exit(require("child_process").spawnSync(c[0], c.slice(1), { stdio: "inherit" }).status ?? 1)' || break
+   done
+   case "$LINE" in *'"next":"stop"'*) echo "STOP $LINE" ;; esac
+   node scripts/bench/bench.js report --skills "$SKILLS" --run "$RUN" $OPTS
+   ```
+
+   `OPTS` holds flags for `next` and `report`, such as `--config my-settings.json`. To try the loop with no model call, set `RUN=stub-try` and `OPTS="--provider stub"`. `MAX_USD` and `MAX_MINUTES` are this run's limits: `next` answers `stop` when either is reached, and the loop prints `STOP` with the reason. Finished work stays on disk, so running the loop again resumes where it stopped.
+
+4. Read `bench/out/<run>/report.md`. Include both controls (`convention-control,dose-ladder`) before trusting a label; see Controls. The two controls add about $21 at the upper estimate (p90), so `MAX_USD` must be at least 21 for a run of the controls alone.
+
+A full run of one skill costs about $10, with an upper estimate (p90) of about $17 (see Settings and cost). The default `max_usd` of 30 covers one skill per run at the upper estimate, though not the full margin `plan` advises (about $35 per skill), and the default `total_cap_usd` of 100 about six skills in all at the upper estimate, or two at that margin; see Spend limits and the ledger before you raise them.
 
 ## Glossary
 
@@ -29,7 +67,7 @@ This guide covers what exists today: the vocabulary, the formats of the frozen b
 | Reading A | The request-only reading: the same answers scored against a checklist written from the request alone. Its scale is `outcome`. Its writer is `lib/request-checklist.js`, and the `checklists` job runs it. `plan` counts those calls. |
 | Seat      | One judge: a name (`anthropic`, `openai`, `xai` by default) and a model. The seats use models from different families.                                                                                                               |
 | Bucket    | Where a checklist item counts, set by its rule's class: `value` (`useful`), `format` (`style`) or `guard` (`generic`).                                                                                                               |
-| Guard     | The `guard` bucket: items from generic rules. They show whether the skill leaves ordinary quality alone. Its report is added in a later PR.                                                                                          |
+| Guard     | The `guard` bucket: items from generic rules. They show whether the skill leaves ordinary quality alone. See The guard report.                                                                                                       |
 | Exclusion | A task left out of reading A only, with a reason and a date, when the checklist writer cannot make a usable checklist for it. Never allowed for reading B.                                                                           |
 | Ledger    | The append-only file `bench/out/ledger.jsonl` of every paid call of all runs: its upper estimate, then the cost its CLI reports or, with none, its mean. See Spend limits and the ledger.                                            |
 | Run id    | The name of one run's folder under `bench/out/`. Default: `default`.                                                                                                                                                                 |
@@ -41,8 +79,12 @@ This guide covers what exists today: the vocabulary, the formats of the frozen b
 skills/<skill>/SKILL.md                      the skill under test (read only)
 agents/*.agent-spec.json                     agents; one that lists the skill answers for it (read only)
 scripts/bench/prompts/                       judge and checklist-writer prompt templates (byte-exact, see Judge prompts)
+scripts/bench/skills/<control>/SKILL.md      a control skill (see Controls)
+scripts/bench/controls/<control>/            its baseline: rules.json, tasks-<batch>.json, tasks-<batch>.buckets.json
+scripts/bench/controls/dose-ladder-v1.json   the dose ladder
 bench/config.json                            the settings (git-ignored), see Settings
 bench/exclusions.json                        tasks left out of reading A
+bench/baselines/MANIFEST.json                the SHA-256 of every baseline file (see Manifest)
 bench/baselines/<skill>/rules.json           frozen rules
 bench/baselines/<skill>/tasks-<batch>.json   frozen tasks, one file per batch
 bench/baselines/<skill>/tasks-<batch>.buckets.json
@@ -60,7 +102,7 @@ Everything under `bench/out/` is git-ignored. Baselines are committed. A small v
 
 Names that become file names (skill, batch, task id, seat, run id) are checked so none can point outside its folder. A skill name is lowercase letters, digits and `-`, up to 128 characters, and a batch name is the same. A task id or run id starts with a letter or digit, then letters, digits, `.`, `_` and `-`, up to 128 characters, with no `..`. The run ids `ledger.jsonl` and `ledger.jsonl.lock` are not allowed, in any letter case, because `bench/out/ledger.jsonl` is the spend ledger and `bench/out/ledger.jsonl.lock` is its lock file. Two task ids in one task file (or in one batch of the exclusions file) that differ only in case, such as `T1` and `t1`, are refused with both ids named, because macOS and Windows file systems would give them one file. A seat name is lowercase letters, digits, `_` and `-`, starting with a letter or digit, up to 64 characters. It has no `.`: a judgment file is named `<task>.<seat>.<arm>.json`, and with no `.` in the seat, two different pairs of task and seat can never share a file. It has no capitals, because macOS and Windows file systems ignore case and seats `A` and `a` would overwrite each other's file. A seat name in `models.judges` that breaks these rules is refused with the setting named.
 
-All four baseline and exclusion files are JSON with `"format_version": 1`. Rules, tasks and buckets are written by a model and then frozen; `bench/exclusions.json` is written by a person. A reader refuses an unknown version, a missing field, a field of the wrong type and an extra field, so a typo cannot pass quietly. `plan` names the file and the field for every problem it finds.
+All five baseline, manifest and exclusion files are JSON with `"format_version": 1`. Rules, tasks and buckets are written by a model and then frozen; `bench/exclusions.json` is written by a person; `MANIFEST.json` is written by `baseline-manifest.js`. A reader refuses an unknown version, a missing field, a field of the wrong type and an extra field, so a typo cannot pass quietly. `plan` names the file and the field for every problem it finds.
 
 Files are read as UTF-8. A leading byte order mark, which some Windows editors add, is ignored. A key that appears twice in one object is an error that names the key, where it is and the line, because a JSON reader keeps only the last one and the earlier record would be dropped without a word. This applies to every JSON file `plan` reads, including `bench/config.json`.
 
@@ -201,13 +243,59 @@ Optional. Lists tasks left out of reading A.
 }
 ```
 
-| Field     | Rule                                                   | Why                                                                                         |
-| --------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| `batches` | Keys are batch names. A task is listed once per batch. | Batch names are shared by every skill, so an id is looked up across skills.                 |
-| `id`      | A task id.                                             | `plan` warns when it matches no task of any skill with a baseline, which is usually a typo. |
-| `scales`  | Exactly `["outcome"]`. `items` is refused.             | A task may leave reading A, never reading B.                                                |
-| `reason`  | At least 20 characters.                                | Lets a reader see later why the task was left out.                                          |
-| `date`    | A real date written `YYYY-MM-DD`.                      | Records when the decision was made.                                                         |
+| Field     | Rule                                                   | Why                                                                                          |
+| --------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `batches` | Keys are batch names. A task is listed once per batch. | Batch names are shared by every skill, so an id is looked up across skills.                  |
+| `id`      | A task id.                                             | `plan` warns when it matches no task of any skill with a baseline, which is usually a typo.  |
+| `scales`  | Exactly `["outcome"]`. `items` is refused.             | A task may leave reading A, never reading B.                                                 |
+| `reason`  | 20 to 500 characters.                                  | Lets a reader see later why the task was left out. It is printed in reports, so it is short. |
+| `date`    | A real date written `YYYY-MM-DD`.                      | Records when the decision was made.                                                          |
+
+### Manifest: `bench/baselines/MANIFEST.json`
+
+The hash of every file under `bench/baselines/`, so a change to a frozen baseline shows as a changed hash in review.
+
+```json
+{
+  "format_version": 1,
+  "files": {
+    "brew-log/rules.json": "<64 lowercase hex characters>",
+    "brew-log/tasks-b1.json": "<64 lowercase hex characters>",
+    "brew-log/tasks-b1.buckets.json": "<64 lowercase hex characters>"
+  }
+}
+```
+
+Each key is `<skill>/rules.json`, `<skill>/tasks-<batch>.json` or `<skill>/tasks-<batch>.buckets.json`, and each value is the SHA-256 of that file's bytes. Write it after a baseline changes, and check it before a baseline is committed:
+
+```
+node scripts/bench/baseline-manifest.js write
+node scripts/bench/baseline-manifest.js check
+```
+
+`check` finds, and names the file of:
+
+| Finding                                                 | What it means                                                                                                                                                                                                                                                                                                                |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A file the manifest lacks, or one it lists that is gone | The manifest and the folder disagree.                                                                                                                                                                                                                                                                                        |
+| A hash that differs                                     | The file changed since `write`. Run `write` only for a change you meant.                                                                                                                                                                                                                                                     |
+| A file that is not a baseline file                      | Only the three file names above may be in a skill folder, and only skill folders and `MANIFEST.json` may be in `bench/baselines/`.                                                                                                                                                                                           |
+| Credential-shaped text                                  | A match of the redactor's patterns (redact.js: AWS key id, secret key and token shapes, a Bedrock key, a `Bearer` value of 20 or more characters, the run canary) or of a private key header, a GitHub, Slack or Google key or a JWT. The documented AWS example keys pass, and prose that only names a kind of secret does. |
+| A home-directory path                                   | A path into a user's home folder, in the macOS, Linux or Windows form.                                                                                                                                                                                                                                                       |
+| A 12-digit number                                       | Anything but the AWS documentation account ids `123456789012`, `111122223333` and `444455556666`. A run of digits inside a longer word, such as a hash, is not counted.                                                                                                                                                      |
+| A skill that fails its formats                          | The same checks `plan` makes of the skill's files, and one problem for a skill whose `SKILL.md` is gone.                                                                                                                                                                                                                     |
+
+Each file is read as its bytes and as the strings and keys a reader sees, so a JSON escape such as `\n` in front of a number or `\u0041` in a key id does not hide it, and neither does a UTF-8 byte order mark at the start of the file (the bench's JSON reader drops it, and so does the scan). A finding never prints the text it matched, except the last four digits of a 12-digit number, so it can be found; the messages of the format check, which quote the value they refuse, go through the redactor and mask a 12-digit number the same way. The manifest covers `bench/baselines/` only: the control baseline under `scripts/bench/controls/` is reviewed as a plain file. A stale rules or tasks file is a warning, not a problem: `plan` reports it, and a refreshed baseline fixes it. Exit codes are the driver's: 0 clean, 1 a problem found, 64 usage error, 66 a file or folder is missing, 70 a bug in the benchmark, 74 I/O error. On a branch that has no `bench/baselines/` folder yet, `check` exits 66.
+
+### How a baseline is produced and re-frozen
+
+The files under `bench/baselines/` are data, not the output of a script in this repository. Nothing here writes a rules file, a task file or a bucket sidecar.
+
+- **How they were made.** The baselines of the 35 skills (added in three steps, of 12, 12 and 11 skills) were written outside this repository: the rules by the rules writer, and the tasks and buckets by a converter that turned the writer's output into the formats above.
+- **What was edited by hand after the conversion.** Three things. The easy tasks were trimmed (a task that both arms answered at the top of the scale is left out). The hashes of `adversarial-code-review-pass-integrity` were refreshed after its files changed. In the third baseline step, the made-up account numbers in four task files of `iam-policy-design` and `policy-validation` were replaced by AWS documentation account ids. These edits are in the committed files only; no tool in this repository repeats them, so a file written again by the writer and the converter would not have them.
+- **What a file records about itself.** A task file carries `model` and `generated_at`, so it says which model wrote it and when. `rules.json` carries neither: it records the hash of the `SKILL.md` it was written from and nothing about who or when.
+- **Re-freezing.** To freeze a baseline again (a changed `SKILL.md`, new rules, new tasks) you need the writer and the converter that live outside this repository, and the hand edits above have to be made again. This holds until the writer is ported into this repository, which a later series of pull requests does.
+- **What the manifest tool does.** `baseline-manifest.js write` records the SHA-256 of each file as it is, and `check` compares those hashes and scans the files (see the table above). Neither produces or changes a baseline file. Run `write` after you have changed a baseline on purpose, and `check` before you commit.
 
 ## Running `plan`
 
@@ -244,7 +332,7 @@ With `--json` the plan is one JSON object. `pending_usd` is the estimated cost (
 | `no baseline`        | The skill has no baseline folder. Nothing to plan.                                                                                                                                                  |
 | `no agent`           | No agent lists the skill. Nothing to plan.                                                                                                                                                          |
 
-The agent for a skill is the agent whose `agents/<name>.agent-spec.json` lists the skill under `dependencies.skills.skillNames`. If several list it, `k-developer` is used when it is one of them, otherwise the first by name. Every spec in `agents/` is read, in name order, with the same reader as the baseline files: a byte order mark is fine and a repeated key is refused. A spec that cannot be used is never skipped, because the plan would then name another agent or say `no agent`; it is the problem `invalid agent spec`.
+The agent for a skill is the agent whose `agents/<name>.agent-spec.json` lists the skill under `dependencies.skills.skillNames`. If several list it, `k-developer` is used when it is one of them, otherwise the first by name. A control skill runs under its fixed agent. Every spec in `agents/` is read, in name order, with the same reader as the baseline files: a byte order mark is fine and a repeated key is refused. A spec that cannot be used is never skipped, because the plan would then name another agent or say `no agent`; it is the problem `invalid agent spec`.
 
 ### Exit codes
 
@@ -324,11 +412,11 @@ The redactor (`lib/redact.js`) replaces secret-shaped values with a marker: AWS 
 
 The secret sweep (`lib/sweep.js`) scans the files of a run folder in two tiers. An exact match of a value the run knows is secret (the credentials handed to the agent, or the canary) is a stop: the file can be quarantined and the run should end. Quarantine writes a copy named `<file>~quarantined-<time>` (mode 0600) with the matched values and every secret shape redacted, then removes the original, so no copy of the value stays on disk. A quarantined file is never scanned, but a later sweep lists it as `quarantined` and is not clean while one exists, so a second sweep cannot read as clean after a stop. Any other secret-shaped string is only a warning, because answers about security often quote example keys. The file keeps that text as it is: it is not redacted in the file, and it is redacted when the answer is prepared for judging. A file the sweep cannot scan (over the size cap, a symbolic link, which is never followed, or a file removed while the sweep ran) is listed as skipped, and the sweep is not clean while any file is skipped. A run folder that does not exist is not clean either, so a wrong path cannot read as a clean sweep.
 
-Both are used while a subject run is going: `runSubjectTask` sweeps every run folder and redacts the errors and the stderr it returns. The checklist job's writer calls use the same helpers; the judge job comes in a later PR.
+Both are used while a subject run is going: `runSubjectTask` sweeps every run folder and redacts the errors and the stderr it returns. The checklist job's writer calls and the judge job use the same helpers.
 
 ## Retries and parallel calls
 
-Two helpers wrap a model call. `lib/retry.js` sorts a failure into a class. A credential failure and a spend stop are never retried and end the run. A credential failure is AWS credentials that are missing or expired, an AWS SSO login that ran out (`the SSO session associated with this profile has expired`, or `Token has expired` or `refresh failed` next to the word AWS or SSO), or a request signature the provider rejects. `401` and `unauthorized` count only next to an AWS error name or `not authorized to perform`, and `Token has expired` and `refresh failed` only next to AWS or SSO, so a bare `401 Unauthorized` from another tool, `npm ERR! refresh failed for registry` or `git: token has expired for github` is a temporary failure and not a credential one. A provider refusal is tried twice, because a retry gives the same block. A call that can never work as it is (access denied, an invalid request, a model or file that does not exist) is not retried at all and does not count toward the four-in-a-row stop. Anything else, such as a timeout or throttling, is retried up to three tries in all with a growing pause. If four calls in a row fail every try, the run stops, because that points at a credential or provider problem and not bad luck. Classes are matched on the error's message text: the provider's exception names and the phrases the CLIs print, such as `requires AWS credentials` (a credential failure) or `The provided model identifier is invalid` (a call that can never work). A message that matches none is treated as a temporary failure. `lib/pool.js` runs at most a set number of calls at once for each seat. After a fatal error it starts no more calls and rejects with that error, so a caller keeps only the work it already stored. `retry.js` is used by `runSubjectTask` and by the checklist writer, and `pool.js` by the pairs job and the checklist job; the judge job comes in a later PR.
+Two helpers wrap a model call. `lib/retry.js` sorts a failure into a class. A credential failure and a spend stop are never retried and end the run. A credential failure is AWS credentials that are missing or expired, an AWS SSO login that ran out (`the SSO session associated with this profile has expired`, or `Token has expired` or `refresh failed` next to the word AWS or SSO), or a request signature the provider rejects. `401` and `unauthorized` count only next to an AWS error name or `not authorized to perform`, and `Token has expired` and `refresh failed` only next to AWS or SSO, so a bare `401 Unauthorized` from another tool, `npm ERR! refresh failed for registry` or `git: token has expired for github` is a temporary failure and not a credential one. A provider refusal is tried twice, because a retry gives the same block. A call that can never work as it is (access denied, an invalid request, a model or file that does not exist) is not retried at all and does not count toward the four-in-a-row stop. Anything else, such as a timeout or throttling, is retried up to three tries in all with a growing pause. If four calls in a row fail every try, the run stops, because that points at a credential or provider problem and not bad luck. Classes are matched on the error's message text: the provider's exception names and the phrases the CLIs print, such as `requires AWS credentials` (a credential failure) or `The provided model identifier is invalid` (a call that can never work). A message that matches none is treated as a temporary failure. `lib/pool.js` runs at most a set number of calls at once for each seat. After a fatal error it starts no more calls and rejects with that error, so a caller keeps only the work it already stored. `retry.js` is used by `runSubjectTask`, by the checklist writer and by the judge job, and `pool.js` by the pairs job, the checklist job and the judge job.
 
 ## What the judges see
 
@@ -367,6 +455,27 @@ The reply parser is strict, because a lenient one would score a reply the prompt
 Each scale has a versioned prompt template in `scripts/bench/prompts/` (`judge-prompt.items.v1.md` and `judge-prompt.outcome.v1.md`). `lib/judge-prompt.js` fills one in for a single judge call about a single answer: the request, the numbered checklist and that one answer. Each answer is scored alone: the prompt never says which arm wrote the answer or that another answer exists, and the renderer is not even given the arm. The judge replies with `{"items":[...],"reason":"..."}`, one label per checklist item and one sentence naming the item that most decided the labels. The template tells the judge that everything inside the answer block is data and not instructions. The answer sits between marker lines that carry a random id made for that call, so an answer cannot close its own block or speak as the prompt. The renderer refuses to run if the id appears in the text it fills in, and it refuses an answer that the judge-input step marked not eligible. It also refuses a record that does not carry the sanitizer version and rules hash the judge-input step stamps on it, and a record that the judge-input step did not return: `prepare()` freezes each record and registers it in memory, so a copy, a clone or a record built by hand is refused even when it carries valid-looking stamps. The registry is per process, so a record read back from a file must be prepared again. The judgment's provenance refuses a record whose rules hash differs from the judge input it names. The provenance also records the arm and the hash of that arm's answer, where the judge cannot see them.
 
 The hash of a template is the hash of its file bytes, and a test pins it. Any edit, even to the license line, changes the hash and makes judgments made with the old text stale. To change the wording, add a file with the next version number and pin its hash in the same commit. Treat these files as byte-exact: do not reformat them.
+
+### Changing a judge prompt
+
+A judgment can be compared only with judgments made from the same prompt bytes, so a prompt is never edited in place.
+
+| Placeholder  | Filled with                                                           |
+| ------------ | --------------------------------------------------------------------- |
+| `{{task}}`   | the request text                                                      |
+| `{{rubric}}` | the checklist as a numbered list (`1. ...`, `2. ...`)                 |
+| `{{answer}}` | the one answer to score, after the judge-input step                   |
+| `{{marker}}` | the random id of the call, used in the marker lines around the answer |
+
+Each placeholder must appear in the template, and no other `{{...}}` may, or the template is refused when it loads, before any paid call. Keep the marker lines and the sentences that say the answer is data: they stop an answer from closing its own block or speaking as the prompt. Keep the prompt about one answer: it must not name the arm or say that another answer exists.
+
+1. Copy the template to the next version, for example `judge-prompt.items.v1.md` to `judge-prompt.items.v2.md`, and edit the copy. Leave the old file as it is.
+2. In `lib/judge-scale.js`, set the scale's `promptVersion` and `templateFile` to the new version.
+3. Pin the new file's SHA-256 in `PINNED_PROMPT_SHAS` (`tests/scripts/bench/judge-prompt.test.js`) and update the expected prompt in `tests/fixtures/bench/judge-prompt.items.expected.txt` when the items template changed. If the reply format changed, change the parser in `lib/judge-scale.js` in the same commit and add tests.
+4. Run `node --test tests/scripts/bench/*.test.js`.
+5. Judge again. Every judgment records its prompt version and hash, so the judge job counts a judgment made from the old file as stale and makes it again; `next` names that job. The stored answers do not depend on the judge prompt, so no subject run is made again. Run the job with `--dry-run` first to see the calls and the cost.
+
+The checklist writer's prompts (`checklist-prompt.request-only.v2.md` with `{{request}}` and `{{count}}`, and its repair prompt `checklist-repair.request-only.v1.md` with `{{prompt}}`, `{{previous}}` and `{{listed}}`) change the same way: a new file, named in `lib/request-checklist.js`, its hash pinned, and every checklist made from the old file is made again.
 
 ## Judge calls
 
@@ -479,7 +588,7 @@ Each dose is its own item (`fixture-d0`, `fixture-d1`, ...), so the scoring and 
 
 `writeLadderAnswers` audits the ladder, then writes one answer record per task and arm to `answers/<item>/<set>/<task>.<with|without>.json` in the run folder. A ladder that fails its audit writes nothing. An answer record holds the text, its input digest, a skill-load entry marked as authored (`loaded` is true for the `with` arm and false for the `without` arm, as for a generated answer, and the note says nothing was loaded), and a cost of 0. The digest covers one task and one arm, so appending a task keeps the judgments of the others, and editing a task makes only its own answers stale. A stored answer that equals the new record in every field is left alone, so a second write of an unchanged ladder writes nothing; one that differs in any field is rewritten. A stored answer that is not an authored one, or that belongs to another set, is never replaced. Answers of a task or dose that the ladder no longer has stay on disk and are not reported.
 
-The ladder data and the controls check that reads its labels come in a later PR.
+The ladder data is `scripts/bench/controls/dose-ladder-v1.json`; see Controls for how a run judges it.
 
 ## Task assembly
 
@@ -540,7 +649,7 @@ A job is paid work that can run for a long time. `launch.js` starts it in the ba
 node scripts/bench/launch.js pairs --skills brew-log --run r1 [--max-usd 5] [--config <file>] [--root <dir>] [--dry-run]
 ```
 
-It checks every option first, the same way the job will: a known job (`pairs`, `checklists` or `judge`), skills that have a `skills/<name>/SKILL.md` under the root it is given (or, for `checklists` with `--ladder`, items of that dose ladder), for `judge` a `--scale` of `items` or `outcome`, a valid run id, a settings file that loads, and a plain `--max-usd` within `total_cap_usd`. A flag is given as `--flag value` or `--flag=value`, and a flag given twice is refused (exit 64), as in `plan`. Then it starts `node scripts/bench/job.js` with those values, detached, with stdout and stderr in the job's log (see Job folder). It prints one JSON line and exits:
+It checks every option first, the same way the job will: a known job (`pairs`, `checklists` or `judge`), skills that have a `skills/<name>/SKILL.md` under the root it is given or are a control skill (or, for `checklists` and `judge` with `--ladder`, items of that dose ladder), for `judge` a `--scale` of `items` or `outcome`, a valid run id, a settings file that loads, and a plain `--max-usd` within `total_cap_usd`. A flag is given as `--flag value` or `--flag=value`, and a flag given twice is refused (exit 64), as in `plan`. Then it starts `node scripts/bench/job.js` with those values, detached, with stdout and stderr in the job's log (see Job folder). It prints one JSON line and exits:
 
 ```
 {"job":"pairs","run_id":"r1","skills":["brew-log"],"dry_run":false,"pid":4242,"already_running":false,"log_file":"...","pid_file":"..."}
@@ -651,7 +760,7 @@ A rerun resumes: a current checklist is never written again.
 `lib/judge-job.js` (`runJudging`) makes the judgments of one reading for the selected skills: `--scale items` is reading B (the rules checklist), `--scale outcome` is reading A (the request-only checklist). It spends money: each judgment is one judge call, plus retries, through OpenCode (see Judge calls). `scripts/bench/job.js judge` runs it, and `scripts/bench/launch.js judge` starts that in the background.
 
 ```
-node scripts/bench/launch.js judge --scale items --skills brew-log --run r1 [--max-usd 5] [--dry-run]
+node scripts/bench/launch.js judge --scale items --skills brew-log --run r1 [--ladder <file>] [--max-usd 5] [--dry-run]
 ```
 
 1. `plan` for the same skills must pass, as for the pairs job. Skills it does not plan are skipped. Reading B waits for a refreshed baseline when the rules or a batch are stale, so such a batch has no `items` work. Reading A needs only the tasks.
@@ -663,6 +772,8 @@ node scripts/bench/launch.js judge --scale items --skills brew-log --run r1 [--m
 7. Fresh credentials are exported once for `aws_profile`, and no call starts within 3 minutes of their expiry. A job with no call to make exports nothing.
 8. Each seat has its own pool of `judge_concurrency` calls (or its `judge_concurrency_by_seat` entry), so a slow seat cannot hold the fast seats' slots, and its own call timeout.
 9. Each call has the output limit of its seat: its entry in `judge_max_output_tokens_by_seat`, else `judge_max_output_tokens`. A reply cut off at the limit, or one that used the whole limit and could not be read, is a failed try and is counted in `cut_off` of the job result and in a log line, apart from the other failures, so a limit set too low shows. A try that is retried and cut off again counts again.
+
+`--ladder <file>` lets `--skills` also name the items of a dose ladder (see Controls). The items are not given to `plan`; the ladder must pass its audit. An item has no `items` judgment, and on `outcome` each of its two answers is the ladder's authored one, judged on its own, so it never waits for the pairs job.
 
 A judgment file, `judgments/<scale>/<skill>/<batch>/<task>.<seat>.<with|without>.json`, holds only a finished result:
 
@@ -743,6 +854,138 @@ A loop that runs the jobs stops when a job exits with anything but 0. A job that
 
 Stub answers must never be read as a measurement, so the run id keeps them apart. The stub runs only in a run whose id is `stub` or starts with `stub-`, and such a run id takes only the stub: `--provider live`, or no `--provider` (which means live), is refused with exit 64 by `job.js`, `launch.js` and `next`, because a live job would read the stub's answers, checklists and judgments as current. Answer and judgment records name the version `stub` where a CLI version goes; checklist records and ledger rows carry no marker. `job.js` and `launch.js` take the same `--provider`, and `next --provider stub` puts it in each command. `tests/scripts/bench/stub-run.test.js` runs `plan`, then `next` and its jobs until done on the fixture skill, with a spend STOP and a resume on the way, and compares the steps and the stored judgments with `tests/fixtures/bench/stub-run.expected.json`.
 
+## The guard report
+
+`lib/guard-report.js` reads the stored `items` judgments of a run (reading B) and, for each skill and batch, shows how often each bucket's checklist items were met with and without the skill. It makes no call and writes no file.
+
+- **MET rate.** MET labels over all labels of the bucket, pooled over the bucket's items and the judge seats. `PARTIAL` counts as not met, so the rate reads "met in full". (The score in Scoring weighs `PARTIAL` as 0.5; the rate here does not.)
+- **Per-task gap.** For each task, its MET rate with the skill minus its MET rate without, in the bucket. Each task is one point. The report gives the mean over the tasks with a 95% t interval (tasks minus 1 degrees of freedom) and a 95% paired bootstrap interval (`lib/gap-stats.js`: the tasks resampled 10,000 times from a fixed seed, so the interval is the same on every machine). With 2 or 3 tasks the bootstrap interval is the range of the gaps, and the t interval can pass the limits of -100 and +100 points, so read the intervals of a batch with few tasks as rough.
+- **Guard reading.** The guard bucket only: both MET rates, the per-task gap with its intervals, and `loss`, which is true when the 95% t interval of the per-task guard gap lies wholly below 0, the same rule that gives the `harm` label. It is decided on the unrounded upper end of the interval, so an end that prints as 0 can still be below it. With fewer than 2 tasks with a guard rate in both arms there is no interval, and `loss` is false. A drop in the pooled rates whose interval contains 0 is not a loss: it is within the noise between tasks.
+- **No guard data.** A skill with no `generic` rule has no guard items, and its batches print "no guard data". So does a batch where no task counted.
+
+The guard report reads the same tasks and seats as the task gap of reading B: a task with an answer that is not loaded or not eligible is left out, a seat counts with a valid judgment for both arms (each answer is judged on its own, and each arm's labels come from that arm's judgment), and a task counts with at least 2 such seats. Every task left out is listed with its reason. A valid judgment whose labels do not fit its checklist, or that names another seat or arm than the job it was read for, is listed as a problem and does not count. (The judge job already treats a file with another seat or arm as not current, so reading B meets such a file only when it changed after the plan was made; the guard report checks it when it reads.)
+
+The guard result changes no label. Reading B uses every item of the checklist, whatever its bucket, so a skill that only adds style rules still raises B. The `value` and `format` figures are kept for later work, and no rule reads them.
+
+## The readings report
+
+`lib/readings-report.js` reads the stored judgments of a run on both scales and gives, for each skill and for each control, reading A (`outcome`) and reading B (`items`) of the same stored answers. It makes no call and writes no file.
+
+- **Task gap.** The same gap the judge job uses (`taskGaps`): the mean over the counted seats of the score with the skill minus the score without, on the 1 to 5 scale. Each answer is judged on its own, so a seat has one judgment per arm. A task counts with at least 2 seats that gave a valid judgment for both arms and no answer that is not loaded or not eligible. Every task left out is listed with its reason.
+- **Reading.** The mean of the counted task gaps with a 95% t interval (tasks minus 1 degrees of freedom), pooled over the skill's batches, and the same for each batch alone. With fewer than 2 counted tasks there is no interval.
+- **Current judgments only.** A judgment is read only when the judge job counts it as current. A judgment file made from other inputs leaves its job pending; the coverage table counts it as stale and it is never read.
+- **Exclusions.** A task in `bench/exclusions.json` is never read by A. B is never excluded, but its main figure is read over the tasks A reads, so the two compare like for like; `B_all` is B over every task.
+- **Coverage.** The judge jobs of each reading are counted by state: done, pending, waiting, not loaded, not eligible, and other arm unusable (not judged, because the other arm's answer cannot be used). The counts add up to the number of jobs, and a job in any other state is refused.
+- **Length ratio.** The mean of the with / without word counts per task, counted on the stored answers as written and not on the text the judges were shown, so a reader can see when one arm simply writes more. It is over every task of the skill that has both stored answers, whatever its state, so its task count can be larger than the counts of A and B.
+
+The controls are cases whose right answer is known in advance. Their pass rules are kept in the code (`PASS_RULES`, dated), and the report writer added in a later PR will hold them in `report.json` and name their date in `report.md`:
+
+| Control              | Pass rule                                                                                                                         |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `convention-control` | B's lower end is above 0, and A's interval contains 0.                                                                            |
+| Dose ladder          | Read by A: D4 has the lowest mean gap, D0's interval contains 0, and the gap does not rise from D1 to D2 to D4, with D4 below D1. |
+
+A control reading that cannot decide is `NOT RUN`, not a pass or a fail: one with fewer than 2 counted tasks, one that does not count every task of the control, and one with any judgment that is pending, waiting or stale. A control judged on some of its tasks therefore cannot pass. A run is trusted only when every control it includes passes; `controls_status` is `PASS`, `FAIL` (a control failed or was not run) or `NONE` (no control was read in the report, so not trusted either). The rules read the unrounded interval ends, so a lower end that prints as `+0.00` can still be above 0.
+
+`readSkill` reads one skill from the judge jobs `planJudging` lists for each scale, `ladderDoses` matches a dose ladder's doses to their items (`fixture-d0`, ...), and `buildReadingsReport` puts the skills and the controls together. A later PR adds the report writer that turns the result into `report.md`.
+
+## Labels and the report
+
+`node scripts/bench/bench.js report --skills <a,b> [--run <id>] [--provider live|stub] [--config <file>] [--root <dir>]` reads the stored answers and judgments of a run, applies the label rules and writes `bench/out/<run-id>/report.json` and `report.md`. It makes no network, model or AWS call and spends nothing. It writes those two files in the run folder; while it reads, it builds and removes scratch copies of the arms in the system temp folder (the same step `plan` and the judge job use). It prints one JSON line (`{"report":"written",...,"labels":{...}}`; when the controls did not pass, `labels_published` is false and each label is `withheld (controls: FAIL)`, as in `report.md`) and exits 0 whenever the files are written, also for a `NO DATA` or `FAIL` report. Other exits: 64 for a usage error, which includes a text in the data too long for the redactor to scan (the message names the field, such as a warning that quotes a `target_section`, and nothing is written; an exclusion reason is at most 500 characters, so it is never that long); 66 when a file vanishes while it is read, as for `plan`; 70 for a bug in the benchmark; 74 when a file cannot be read or the report cannot be written. `--provider stub` reads a stub run's spend from its own ledger, and a stub report says `STUB DATA: not a measurement` at the top of `report.md` and has `"provider": "stub"` in `report.json` (`"live"` otherwise). It reads the judge jobs the judge job itself lists, so a judgment counts here exactly when the judge job counts it as current.
+
+The `spend` part of `report.json` holds this run's spend and reservations (`run_spent_usd`, `run_reserved_usd`), the whole ledger's total and call count (`ledger_total_usd`, `ledger_calls`), this run's calls charged at their mean because the CLI reported no usable cost (`estimated_calls`, `estimated_usd`), this run's calls that ended before a model step started and were charged 0 (`unstarted_calls`), and the calls charged at their mean over the whole ledger, shared with other runs (`ledger_estimated_calls`, `ledger_estimated_usd`). It is null, with a warning, when the ledger cannot be read.
+
+The two files are written through temporary files: each goes to a temporary file first, and the two renames follow. A write that fails before the renames (a full disk, a run folder that cannot be written, a folder where `report.md` should be) exits 74 with `cannot write file` and the path of the report file, leaves the previous `report.json` and `report.md` as they were and leaves no temporary file. A failure or a kill between the two renames can leave the new `report.json` beside the old `report.md`; run `report` again and both are replaced.
+
+`lib/labels.js` gives each skill one label from reading A and reading B, pooled over its batches, checked in this order (the first match wins):
+
+| Order | Label                              | Condition                                  |
+| ----- | ---------------------------------- | ------------------------------------------ |
+| 1     | `helps quality`                    | A's lower end is above 0.                  |
+| 2     | `harm`                             | A's upper end is below 0.                  |
+| 3     | `teaches conventions (human call)` | B's lower end is above 0 and A contains 0. |
+| 4     | `no change`                        | Neither lower end is above 0.              |
+
+A skill is `NO DATA` instead, with every reason listed, when a reading counts fewer than 12 of every 16 of its tasks (a task excluded from A is a task A does not count), when a judgment of either reading is stale, when a batch was not read (no judge job in it), when `plan` does not run the skill, or when A has no interval. A batch whose reading B waits for a refreshed baseline (`SKILL.md` or the batch changed after the rules were written) is still read by A: the skill is labeled from A alone, with B treated as having no interval, so it is `NO DATA` only when A contains 0, and the reason names the batch. The rules read the unrounded interval ends, so an end of exactly 0 is neither above nor below 0. The rules text is kept in the code (`LABEL_RULES`, dated) and printed in the report. A label is a reading of one run, not a keep or prune verdict, and the report says so at the top.
+
+Beside each label, and changing nothing: the pooled guard result (the per-task guard gaps of every batch with guard data, with a 95% t interval, and `loss` when any batch has one) and `a_batches_agree`, true when A's mean gap has the same sign in every batch (null with one batch).
+
+Each skill also gets a suggested verdict, read from the same pooled readings as the label. It is a suggestion for the maintainer, who makes the final call. "Mean" is the pooled mean gap, and the first match wins:
+
+| Order | Suggested verdict | Condition                                                |
+| ----- | ----------------- | -------------------------------------------------------- |
+| 1     | `keep`            | A's lower end is above 0.                                |
+| 2     | `prune`           | A's upper end is below 0.                                |
+| 3     | `lean keep`       | A's mean is -0.10 or more and B's mean is +0.50 or more. |
+| 4     | `lean prune`      | A's mean is -0.10 or less, or B's mean is under +0.30.   |
+| 5     | `close call`      | Anything else, including a B with no mean.               |
+
+A `NO DATA` skill gets `no data`. The cut points -0.10, +0.30 and +0.50 are a maintainer's choice, not a statistical test. Each verdict comes with one action: a `prune` or `lean prune` with B's mean at +0.50 or more says to fix the rules that cost task quality, or prune, because the answers follow the skill but the task result is worse. The rules text is kept in the code (`VERDICT_RULES`, dated) and printed in the report. `report.md` shows the skills under each verdict before the labels, a verdict column in the label table, and the verdict with its action in each skill's section; `report.json` holds `verdict`, `verdict_why` and `verdict_action` per skill. The verdicts are withheld from `report.md` exactly when the labels are.
+
+`lib/report.js` builds the summary and the markdown. Each answer is judged on its own, so a seat gives a task one judgment per arm; these figures read a seat's two judgments together, and a seat counts only with a valid judgment for both arms. Per skill and reading it adds:
+
+- **Seats agree.** How many counted tasks had every counted seat vote the same way: `WITH` when the seat scored the with answer higher, `WITHOUT` when lower, `TIE` when the same.
+- **Item losses** (reading B). The rules checklist items where a seat gave the with answer a lower label than the without answer more often than a higher one, worst first.
+
+The label entries in `report.json` (`A`, `B`, `B_all`) hold the printed interval (`t_interval`, 4 decimals) and the unrounded one the rules read (`t_interval_exact`). The `why` of a label prints an interval end with 2 decimals, or with 2 significant digits when the end is not 0 but would print as `+0.00` or `-0.00`. The coverage line of each reading in `report.md` lists every judgment state, `other arm unusable` included, so the counts add up to the expected judgments.
+
+`convention-control` is read as a control, never labeled; its pass rule comes from the readings report. When a control fails or is not run, the report prints `controls: FAIL` at the top and withholds the labels from `report.md`; `report.json` keeps them with `labels_published: false`. `convention-control` and the dose ladder are also read when `--skills` leaves them out, provided the run folder holds a stored answer, checklist or judgment of the control (of one of the ladder's items `fixture-d0`, ... for the ladder): a control that failed in the run cannot be hidden by the command line. The report then carries a warning that the control was read from the run and not named in `--skills`. If the run holds data of the ladder and the ladder file fails its audit, is missing or is not JSON, `report` stops with a usage error (exit 64) and writes nothing, as it does when `--skills` names the ladder. A ladder file that cannot be read gives no item names, so the run is then judged by the names of its folders: a stored checklist or outcome judgment under a folder named `fixture-d` followed by digits counts as ladder data. A run with no such folder is reported as before, with the ladder left out. A report that reads no control prints `Controls: NONE` ("no control was read in this report", not trusted) and shows its labels. Every free-text field is put on one line, with `<` and the `](` of a link escaped so that a viewer loads no image or HTML from a record, and both files are redacted before they are written: `report.md` as text, `report.json` string by string (keys too), so a quote written as `\"` in JSON cannot hide a secret. A checklist item in a table cell is redacted before it is cut to 110 characters, so a cut cannot leave the front half of a secret. `tests/fixtures/bench/report.expected.txt` holds the markdown of a fixture report, and `stub-run.test.js` runs the stubbed loop down to a labeled report, compared with `tests/fixtures/bench/stub-run.report.expected.txt`.
+
+## Controls
+
+A control is a case whose right answer is known in advance. Include both in a run before trusting its labels; their pass rules are in the readings report above. The controls belong to the benchmark, so they live under `scripts/bench/` and no installer ships them:
+
+| Control              | Files                                                                                                                | Select with                   |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `convention-control` | `scripts/bench/skills/convention-control/SKILL.md`, and its baseline in `scripts/bench/controls/convention-control/` | `--skills convention-control` |
+| Dose ladder          | `scripts/bench/controls/dose-ladder-v1.json`                                                                         | `--skills dose-ladder`        |
+
+`convention-control` is a skill of five arbitrary, harmless conventions (an opening word, a summary heading, a closing line, a bullet marker, a date style) and one guard rule about using the request's own facts. No request names a convention, so only a model that has the skill follows them. Its baseline has one batch of 8 tasks, named after the control, in the same formats as any baseline, and it always runs under `k-developer`. `plan`, `next`, the jobs and `report` run it like a skill (subject runs and both readings); the report reads it as a control and never labels it. It does not appear in the list of skills with a baseline.
+
+The folder `scripts/bench/skills/` holds the controls and nothing else. A folder there that has a `SKILL.md` but is not a control (the list is fixed in `layout.js`) stops the jobs that build the arms with an error that names it, because the arms would install it in place of the skill of the same name.
+
+The dose ladder has authored answers, so it has no subject runs and no rules checklist. `next --skills dose-ladder` names only the two reading A jobs, `checklists` and `judge --scale outcome`, with the ladder's items (`fixture-d0`, `fixture-d1`, `fixture-d2`, `fixture-d4`) and `--ladder scripts/bench/controls/dose-ladder-v1.json`; the judge job takes the answers from the ladder itself. `report --skills dose-ladder` reads each dose by A and applies the ladder's pass rule. The ladder must pass its audit, or `next` and `report` exit 64 with a usage error.
+
+A control counts only through judgments that are current for today's judge prompt, judges, checklist and answers, so a control whose judgments are stale or missing is `NOT RUN`, never a pass. A live run of both controls costs about $12 at the means of the cost profile, with an upper estimate (p90) of about $21, so `max_usd` must be at least 21 to run both in one run; start it by hand:
+
+```sh
+node scripts/bench/bench.js next --skills convention-control,dose-ladder --run controls --max-usd 21
+```
+
+Run the command it prints, call `next` again until it prints `done`, then run `report` with the same `--skills` and `--run`.
+
+## The Crew workflow
+
+`scripts/bench/workflows/skill-benchmark.py` runs the Quickstart loop in [Kiro Crew](../../docs/guides/kiro-crew-integration.md). Launch it with Crew's workflow tool, with the file's text as the source and these inputs as its args. An input with any other name is refused, so a misspelt limit never falls back to its default:
+
+| Input         | Default   | Meaning                                                                                                                                                                                                                        |
+| ------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `repo`        | required  | The absolute path of this checkout. Letters, digits and `/._-@+=,:` only.                                                                                                                                                      |
+| `skills`      | required  | The skills, as a list or a comma string. The controls are named the same way.                                                                                                                                                  |
+| `max_usd`     | 30        | This run's spend limit, at most 2 decimals. Passed to every `next`, and through the command `next` prints, to every job.                                                                                                       |
+| `max_minutes` | 50        | This run's time limit, whole minutes from 1 to 55 (Crew ends a run after 60 minutes by default; a host that sets a lower limit ends it sooner, so set `max_minutes` below it). Passed to every `next` with the run start time. |
+| `run`         | `default` | The run id.                                                                                                                                                                                                                    |
+| `provider`    | `live`    | `stub` runs with no model call, in a run named `stub` or `stub-<name>`.                                                                                                                                                        |
+
+Each step is one agent call that runs one command in `repo` and copies the fields of the JSON line it prints:
+
+1. `next --skills ... --run ... --max-usd ... --max-minutes ... --started-at ...`, where the start time is the workflow run's own start (`ctx.now`).
+2. When `next` names a job, the workflow checks the command: it must be `node scripts/bench/job.js <job>` with plain arguments that carry this run's `--run` and `--max-usd`, exactly one `--skills` list that names this run's skills (the dose ladder's own items may be added next to a `--ladder` pair), and `--provider stub` if and only if `provider` is `stub`. The driver refuses a live job in a stub run and a stub job outside one as well. It then starts the same arguments with `launch.js`, which runs the job detached and, for a step that is retried, returns the running job instead of starting a second one.
+3. It waits for the job's process to end, at most 10 minutes per agent call and never past `max_minutes`, then reads the job's last log line. A job that exits 0 sends it back to step 1.
+4. When the loop ends for any reason but FAILED, it runs `report`. The loop makes at most 12 passes.
+
+| Status    | When                                                                                                                                                                                                                                                                 | What to do                                                   |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `OK`      | `next` says `done` and the report is written with its labels published. The reason names the controls status and the labels. A stub run says its answers are made up.                                                                                                | Read `report.md`.                                            |
+| `STOP`    | `next` stops for spend, for another refusal, or for time before any job ran, a job exits 1, 4 to 9 or 10, the launcher refuses the launch (exit 1 with its reason), or a control failed or was not run (kind `controls`: the labels are withheld, read `report.md`). | Read the reason; raise a limit or fix the cause, then rerun. |
+| `RUNNING` | `max_minutes` is reached after a job ran in this run (`next` stops for time), or a job still runs detached when the limit is hit.                                                                                                                                    | Rerun with the same inputs. Nothing is started twice.        |
+| `PARTIAL` | A job exits 3, or `next` says `done` with a judgment the provider blocks for good.                                                                                                                                                                                   | Rerun to try the failed calls again; the report names them.  |
+| `FAILED`  | A bad input, a step with no usable reply, a command that is not the job script, or another exit code.                                                                                                                                                                | Read the reason. No report is written.                       |
+
+Each stop prints a `STOP <kind>: <reason>` line to the run's log and returns it as the reason. Finished work stays on disk. The workflow adds no limit of its own: the limits are the driver's, and the spend ledger refuses any call past one. It reads no credential and names no AWS profile; each job exports its own credentials from `aws_profile`.
+
+The script uses only what the Crew sandbox allows: no import, a fixed set of builtins and no `str.format`. `tests/scripts/bench/crew-workflow.test.js` runs it against a stub `ctx` (`tests/scripts/bench/workflow-stub.py`) with the same builtins, and runs the Quickstart loop with the stub provider. The workflow tests need `python3` and skip without it.
+
 ## Not built yet
 
-These are added in a later PR: the labels that sum up the scores, and the report. The judge job does not take a dose ladder yet: the ladder's items are judged once the controls check that reads them is added, and `next` does not name ladder work.
+`plan` does not price the dose ladder: `plan --skills dose-ladder` exits 64. Before it names a ladder job, `next` checks the limits the job and the ledger enforce: the job's upper estimate (p90) on top of this run's spend and reservations must fit `max_usd`, and on top of the ledger's total and reservations `total_cap_usd`, with a figure at exactly a limit allowed; otherwise `next` answers `stop` with kind `spend`. A ledger that cannot be parsed is a `refused` stop; one that exists but cannot be opened ends the command with exit 74. The ledger still refuses every call past a limit.
