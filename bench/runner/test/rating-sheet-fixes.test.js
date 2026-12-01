@@ -59,6 +59,23 @@ test('the run pick of an added task reads the time without the task inputs, so a
   assert.equal(pickMinutes(item), pickMinutes({ ...item, inputs: undefined }));
 });
 
+test('Fable\'s rule notes (2026-12-01): one line under each listed criterion of each listed item, the rule text unchanged', () => {
+  const { ruleNotes } = require('../../ops/rating-sheet/sheet.js');
+  const spec = readSpec(RUNS);
+  const want = { 'mod-no-duplication': ['item-03', 'item-20'], 'rev-severity-impact': ['item-05', 'item-07'], 'dr-consequence': ['item-05', 'item-07'],
+    'req-traceable': ['item-09', 'item-12', 'item-16', 'item-17'], 'req-prioritized': ['item-09', 'item-12', 'item-16', 'item-17'], 'scn-traced': ['item-09', 'item-12', 'item-16', 'item-17'] };
+  assert.deepEqual(Object.fromEntries(spec.ruleNotes.notes.map((n) => [n.criterion, n.items])), want);
+  const items = [{ itemId: 'item-03', taskPrompt: 'x', bundle: 'y', changes: '', criteria: ['mod-no-duplication', 'maint-naming'] }];
+  const notes = ruleNotes(spec.ruleNotes.notes.filter((n) => n.criterion === 'mod-no-duplication').map((n) => ({ ...n, items: ['item-03'] })), items);
+  const md = sheetMarkdown({ pack, items, notes });
+  const line = 'Rate this rule as written; it is the one the judges used. A copy the task or key accepts, such as a helper each module must own, still fails here. A fix is queued for the next pack.';
+  assert.equal(md.split(line).length, 2);
+  const crit = md.slice(md.indexOf('**mod-no-duplication**'), md.indexOf('**maint-naming**'));
+  assert.ok(crit.includes(line));
+  assert.ok(crit.includes(pack.criteria.find((c) => c.id === 'mod-no-duplication').levels.fail), 'the rule text stays as written');
+  assert.throws(() => ruleNotes([{ criterion: 'scn-traced', items: ['item-03'], reason: 'r' }], items), /item-03 does not rate scn-traced/);
+});
+
 test('the sheet shows the task inputs before the changes, counts them in the time, and cue-checks them', () => {
   const item = { itemId: 'item-01', taskPrompt: 'Do the tickets.', inputs: '### docs/tickets/A.md\nfix the cart\n', bundle: 'done', changes: '', criteria: ['maint-naming'] };
   const md = sheetMarkdown({ pack, items: [item] });

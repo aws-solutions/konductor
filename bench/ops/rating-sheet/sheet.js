@@ -110,11 +110,27 @@ const itemStats = (items) => items.map((it) => {
   return { itemId: it.itemId, chars, ratings: it.criteria.length, minutes: Math.ceil(chars / 2000) + 2 * it.criteria.length };
 });
 
+/**
+ * `{ itemId: { criterionId: line } }` from the run list's rule notes (`[{ criterion, items, reason }]`): the line a rater reads
+ * under a rule that stays as written for this sheet (Fable, 2026-12-01). Throws when a listed item does not rate the criterion.
+ */
+function ruleNotes(notes, items) {
+  const out = {};
+  for (const n of notes ?? []) {
+    for (const id of n.items) {
+      const it = items.find((x) => x.itemId === id);
+      if (!it || !it.criteria.includes(n.criterion)) throw new Error(`${id} does not rate ${n.criterion}`);
+      (out[id] ??= {})[n.criterion] = `Rate this rule as written; it is the one the judges used. ${n.reason}. A fix is queued for the next pack.`;
+    }
+  }
+  return out;
+}
+
 /** The minutes the run pick compares: without the task inputs, which are the same for every run of a task (so adding them keeps the pick). */
 const pickMinutes = (item) => itemStats([{ itemId: 'x', ...item, inputs: undefined }])[0].minutes;
 
 /** The sheet as Markdown. Throws when a bundle still carries an arm cue, so the sheet stays blind. */
-function sheetMarkdown({ pack, items }) {
+function sheetMarkdown({ pack, items, notes = {} }) {
   const byId = new Map(pack.criteria.map((c) => [c.id, c]));
   const stats = itemStats(items);
   const head = [
@@ -131,7 +147,11 @@ function sheetMarkdown({ pack, items }) {
       `## ${it.itemId}`,
       `Task given to the agent:\n\n> ${it.taskPrompt.replace(/\n/g, '\n> ')}`,
       ...(it.answerKey && usesAnswerKey(crits) ? [`Answer key (for checking statements only):\n\n${fence(it.answerKey)}`] : []),
-      `Criteria:\n\n${crits.map((c) => criterionMarkdown({ id: c.id, dimension: c.dimension, question: c.question, levels: c.levels, quote: c.evidence.quote })).join('\n') || '(none)'}`,
+      `Criteria:\n\n${crits.map((c) => {
+        const md = criterionMarkdown({ id: c.id, dimension: c.dimension, question: c.question, levels: c.levels, quote: c.evidence.quote });
+        const note = notes[it.itemId]?.[c.id];
+        return note ? `${md}\n  - note: ${note}` : md;
+      }).join('\n') || '(none)'}`,
       `Your verdict for each: ${VERDICT_CHOICES.join(', ')}.`,
       ['| criterion | your verdict | quote | reason | minutes |', '|---|---|---|---|---|', ...crits.map((c) => `| ${c.id} |  |  |  |  |`)].join('\n'),
       ...(it.inputs ? [`Files the task points to (from the starting folder, unchanged; not part of the agent's work):\n\n${fence(it.inputs)}`] : []),
@@ -222,20 +242,20 @@ function build({ root, runsFile, extraDirs }) {
     key.items[itemId] = a.key;
     notes.push({ itemId, task: a.task, note: a.note });
   }
-  return { pack, items, key, notes };
+  return { pack, items, key, notes, ruleNotes: ruleNotes(spec.ruleNotes?.notes, items) };
 }
 
 function main(argv) {
   const [root, runsFile, outDir, mdPath] = argv;
   const i = argv.indexOf('--extra');
-  const { pack, items, key, notes } = build({ root, runsFile, extraDirs: i < 0 ? [] : [argv[i + 1]] });
+  const { pack, items, key, notes, ruleNotes: rn } = build({ root, runsFile, extraDirs: i < 0 ? [] : [argv[i + 1]] });
   fs.mkdirSync(outDir, { recursive: true });
   const labels = items.map((it) => ({ itemId: it.itemId, labels: Object.fromEntries(it.criteria.map((id) => [id, { verdict: null, quote: '', reason: '', minutes: null }])) }));
   fs.writeFileSync(path.join(outDir, 'sheet.json'), `${JSON.stringify({ schemaVersion: 1, pack: pack.revision, verdictChoices: VERDICT_CHOICES, items: labels }, null, 2)}\n`);
   const k = argv.indexOf('--key');
   const keyFile = k < 0 ? path.join(outDir, 'key.json') : argv[k + 1];
   fs.writeFileSync(keyFile, `${JSON.stringify(key, null, 2)}\n`);
-  fs.writeFileSync(mdPath, sheetMarkdown({ pack, items }));
+  fs.writeFileSync(mdPath, sheetMarkdown({ pack, items, notes: rn }));
   for (const n of notes) console.log(`${n.itemId} (${n.task}): ${n.note.join('; ') || 'first-ranked run'}`);
   console.log(`rating sheet: ${items.length} items, ${items.reduce((n, it) => n + it.criteria.length, 0)} ratings, pack ${pack.revision}; ${mdPath}, ${outDir}/sheet.json, key ${keyFile}`);
   return 0;
@@ -245,4 +265,4 @@ if (require.main === module) {
   try { process.exit(main(process.argv.slice(2))); } catch (e) { console.error(`rating sheet: ${e.message}`); process.exit(1); }
 }
 
-module.exports = { VERDICT_CHOICES, readSpec, usesAnswerKey, pickRun, pairOrder, sheetCriteria, dropWorkLog, taskInputs, dropFixtureGit, plainDiffCut, pickMinutes, itemStats, sheetMarkdown, disputedOf, build };
+module.exports = { VERDICT_CHOICES, readSpec, usesAnswerKey, pickRun, pairOrder, sheetCriteria, dropWorkLog, taskInputs, dropFixtureGit, plainDiffCut, pickMinutes, ruleNotes, itemStats, sheetMarkdown, disputedOf, build };

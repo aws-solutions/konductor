@@ -82,5 +82,64 @@
         "why": "the design, API page, decisions, diagram and prototype the threat model must cite"
       }
     }
+  },
+  "ruleNotes": {
+    "about": "Fable ruled 2026-12-01: the six rules stay as written for this sheet, which measures owner-vs-judge agreement on pack e1daa0ab7c06; a one-line note under the criterion says why it may feel harsh. The fix waits for the next pack (DEBT D-345).",
+    "notes": [
+      {
+        "criterion": "mod-no-duplication",
+        "items": [
+          "item-03",
+          "item-20"
+        ],
+        "reason": "A copy the task or key accepts, such as a helper each module must own, still fails here"
+      },
+      {
+        "criterion": "rev-severity-impact",
+        "items": [
+          "item-05",
+          "item-07"
+        ],
+        "reason": "The count anchors are strict on long reviews"
+      },
+      {
+        "criterion": "dr-consequence",
+        "items": [
+          "item-05",
+          "item-07"
+        ],
+        "reason": "The count anchors are strict on long reviews"
+      },
+      {
+        "criterion": "req-traceable",
+        "items": [
+          "item-09",
+          "item-12",
+          "item-16",
+          "item-17"
+        ],
+        "reason": "Trace to task text only"
+      },
+      {
+        "criterion": "req-prioritized",
+        "items": [
+          "item-09",
+          "item-12",
+          "item-16",
+          "item-17"
+        ],
+        "reason": "The task did not ask for priorities or scenarios, rate it anyway"
+      },
+      {
+        "criterion": "scn-traced",
+        "items": [
+          "item-09",
+          "item-12",
+          "item-16",
+          "item-17"
+        ],
+        "reason": "The task did not ask for priorities or scenarios, rate it anyway"
+      }
+    ]
   }
 }
