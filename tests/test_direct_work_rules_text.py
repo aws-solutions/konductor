@@ -216,7 +216,7 @@ def test_the_review_table_is_read_first_match_with_shared_triggers():
     ) in _direct_work()
 
 
-UNCOMMITTED_MERGE = "uncommitted (for example `git diff --binary HEAD...<branch> | git apply --index --3way` for each worktree branch, resolving any conflict before the next part), leaving HEAD unchanged so the user decides what to commit"
+UNCOMMITTED_MERGE = "uncommitted (for example, from the repository root, `git diff --binary HEAD...<branch> | git apply --index --3way` for each worktree branch, resolving any conflict before the next part), leaving HEAD unchanged so the user decides what to commit"
 AGREED_SPLIT = "so commits from the parallel work land on their branch only with their agreement"
 
 
