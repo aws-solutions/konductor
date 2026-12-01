@@ -98,8 +98,10 @@ export function starterOf(id: string): Starter {
 
 // The agent a stage names: the one the starter asks for when the server lists
 // it, else the first agent the server does list, so a new file never names an
-// agent the run cannot find. With no list to go on, the starter's own choice
-// stands.
+// agent the run cannot find. An empty list leaves the starter's own choice in
+// the text that is drawn for review, and the wizard refuses to create from it
+// for the reason the server would give: a server with no agent has none to
+// put in the file.
 function agentIn(wanted: string, agents: readonly string[]): string {
   if (agents.length === 0 || agents.includes(wanted)) return wanted;
   return agents[0]!;
