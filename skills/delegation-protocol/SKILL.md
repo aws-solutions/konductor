@@ -145,7 +145,7 @@ agent infer or default to a location: a silent default is what causes two
 agents, from the same task or different tasks, to collide in the same tree.
 The write agent itself provisions or reuses the named target using its own
 shell/file tools — not the orchestrator — on either runtime.
-A parallel writer may commit its part on its own worktree branch before it returns. The agent that owns the integration tree brings every parallel part into it in one of two ways: the split was proposed to the user first, so commits from the parallel work land on their branch only with their agreement, or the parts are merged in uncommitted (for example `git merge --squash --no-commit` from each worktree branch), leaving HEAD unchanged so the user decides what to commit; it then reruns build and tests there before the review. For the mux and cmux orchestrators that agent is `k-developer`, for `konductor` it is `konductor`.
+A parallel writer may commit its part on its own worktree branch before it returns. The agent that owns the integration tree brings every parallel part into it in one of two ways: the split was proposed to the user first, so commits from the parallel work land on their branch only with their agreement, or the parts are merged in uncommitted (for example `git diff --binary HEAD...<branch> | git apply --index --3way` for each worktree branch, resolving any conflict before the next part), leaving HEAD unchanged so the user decides what to commit; it then reruns build and tests there before the review. For the mux and cmux orchestrators that agent is `k-developer`, for `konductor` it is `konductor`.
 
 Parallel write agents MUST own disjoint files. An orchestrator that
 writes in the same session counts as one of them. Before spawning two or

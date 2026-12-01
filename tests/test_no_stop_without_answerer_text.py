@@ -80,3 +80,16 @@ def test_nobody_can_answer_is_defined_and_never_inferred():
         "Nobody can answer only when the request or the project's own instructions say no one will reply (for "
         "example a CI job or a script); never infer it from tone or urgency."
     ) in _direct_work()
+
+
+def test_an_unattended_sop_run_ends_at_the_step_the_sop_blocks():
+    assert (
+        "A step the SOP itself marks BLOCKED when nobody can answer (such as the feature-split and spec approvals "
+        "in `k-full-sdlc`) is where the run ends: finish the steps before it, and name that step and what it waits "
+        "for at the end of your reply, in the `UNRESOLVED:` list when there is one."
+    ) in _direct_work()
+    prompt = json.loads((ROOT / "agents" / "konductor.agent-spec.json").read_text(encoding="utf-8"))
+    assert (
+        "Finish the whole task (an SOP run ends at the step the SOP marks BLOCKED when nobody can answer, as your "
+        "Direct Work SOP check says); no partial completion"
+    ) in prompt["config"]["systemPrompt"]
