@@ -124,7 +124,9 @@ function decideBatch(entries, { threshold, minPerBatch }) {
     with_mean: round4(entry.withMean),
   });
   return {
-    kept: entries.filter((entry) => !gone.has(entry.id)).map((e) => e.id),
+    kept: entries
+      .filter((entry) => !gone.has(entry.id))
+      .map((entry) => entry.id),
     dropped: entries.filter((entry) => gone.has(entry.id)).map(view),
     restored: entries.filter((entry) => restored.includes(entry)).map(view),
   };
