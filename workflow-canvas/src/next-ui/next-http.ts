@@ -55,10 +55,15 @@ const NO_SESSION =
 const SESSION_UNKNOWN =
   'The server no longer knows this session. It may have been started again. Start `flow view` again and open the address it prints. An address works once.';
 
-/** Internal code for a copy whose committed root cannot be confirmed. */
-export const COPY_UNCERTAIN_CODE = 'copy_uncertain';
+/**
+ * Internal code for a call that moves the session root, a copy or a create,
+ * whose committed root cannot be confirmed. It is made here and never sent.
+ */
+export const ROOT_UNCERTAIN_CODE = 'root_uncertain';
 const COPY_UNCERTAIN =
   "The copy may have been created, but the server's current workflow could not be confirmed. Reload the page before editing or running anything.";
+const CREATE_UNCERTAIN =
+  "The recipe may have been created, but the server's current recipe could not be confirmed. Reload the page before editing or running anything.";
 
 /** The status that says the server no longer knows the session. */
 const SESSION_LOST_STATUS = 401;
@@ -114,6 +119,15 @@ export interface NextPorts {
   readonly copyLibrary: (
     name: string,
     as: string,
+    signal?: AbortSignal,
+  ) => Promise<WorkflowDocument>;
+  /**
+   * Creates a workflow with this name and text, as
+   * `POST /api/workflows` does, and resolves to it as the new root.
+   */
+  readonly createWorkflow: (
+    name: string,
+    text: string,
     signal?: AbortSignal,
   ) => Promise<WorkflowDocument>;
   readonly listRuns: ListRuns;
@@ -212,7 +226,10 @@ function libraryOf(body: unknown): LibraryEntry[] {
 
 const LIBRARY_HASH = /^[0-9a-f]{64}$/;
 
-function libraryDocumentOf(
+// A workflow document that must be the one the call asked for: the name it
+// was asked for, the read-only state that call answers with, and a text, hash
+// and view that a page can open.
+function checkedDocumentOf(
   body: unknown,
   name: string,
   readOnly: boolean,
@@ -520,6 +537,49 @@ export function createNextPorts(
       errorFixOf(body),
     );
   };
+  const jsonPost = (body: unknown): RequestInit => ({
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  /**
+   * A call that moves the session root: a library copy, or a create. A reply
+   * that never came, or one this page cannot read, may still have written the
+   * file, so the page reads the root back and opens it only when the root is
+   * the workflow it asked for with the bytes it asked for. Anything else, or
+   * either read failing, leaves the page to be reloaded.
+   */
+  const moveRoot = async (
+    as: string,
+    call: () => Promise<unknown>,
+    wantedText: () => Promise<string>,
+    uncertain: string,
+    signal: AbortSignal | undefined,
+  ): Promise<WorkflowDocument> => {
+    try {
+      return checkedDocumentOf(await call(), as, false);
+    } catch (error) {
+      if (
+        !(error instanceof ApiError) ||
+        (error.status !== 200 && !canRetryStatus(error.status))
+      ) {
+        throw error;
+      }
+      try {
+        const root = checkedDocumentOf(
+          await send('/api/workflow', {}, signal),
+          as,
+          false,
+        );
+        if (root.text !== (await wantedText())) {
+          throw new ApiError(BAD_REPLY, 200);
+        }
+        return root;
+      } catch {
+        throw new ApiError(uncertain, 200, ROOT_UNCERTAIN_CODE);
+      }
+    }
+  };
   return {
     loadExtras: async (signal) =>
       parseWorkflowExtras(await send('/api/workflow', {}, signal)),
@@ -528,49 +588,41 @@ export function createNextPorts(
     listLibrary: async (signal) =>
       libraryOf(await send('/api/library', {}, signal)),
     getLibrary: async (name, signal) =>
-      libraryDocumentOf(
+      checkedDocumentOf(
         await send(`/api/library/${encodeURIComponent(name)}`, {}, signal),
         name,
         true,
       ),
-    copyLibrary: async (name, as, signal) => {
-      try {
-        const body = await send(
-          `/api/library/${encodeURIComponent(name)}/copy`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ as }),
-          },
-          signal,
-        );
-        return libraryDocumentOf(body, as, false);
-      } catch (error) {
-        if (
-          !(error instanceof ApiError) ||
-          (error.status !== 200 && !canRetryStatus(error.status))
-        ) {
-          throw error;
-        }
-        try {
-          const root = libraryDocumentOf(
-            await send('/api/workflow', {}, signal),
-            as,
-            false,
-          );
-          const source = libraryDocumentOf(
+    copyLibrary: (name, as, signal) =>
+      moveRoot(
+        as,
+        () =>
+          send(
+            `/api/library/${encodeURIComponent(name)}/copy`,
+            jsonPost({ as }),
+            signal,
+          ),
+        async () => {
+          const source = checkedDocumentOf(
             await send(`/api/library/${encodeURIComponent(name)}`, {}, signal),
             name,
             true,
           );
-          // Another tab's unedited copy is safe because it has the source bytes.
-          if (root.text !== source.text) throw new ApiError(BAD_REPLY, 200);
-          return root;
-        } catch {
-          throw new ApiError(COPY_UNCERTAIN, 200, COPY_UNCERTAIN_CODE);
-        }
-      }
-    },
+          // Another tab's unedited copy is safe: it has the source bytes.
+          // `checkedDocumentOf` has already refused a source with no text.
+          return source.text ?? '';
+        },
+        COPY_UNCERTAIN,
+        signal,
+      ),
+    createWorkflow: (name, text, signal) =>
+      moveRoot(
+        name,
+        () => send('/api/workflows', jsonPost({ name, text }), signal),
+        () => Promise.resolve(text),
+        CREATE_UNCERTAIN,
+        signal,
+      ),
     listRuns: async (signal) => runsOf(await send('/api/runs', {}, signal)),
     startRun: async (name, params, signal) => {
       try {

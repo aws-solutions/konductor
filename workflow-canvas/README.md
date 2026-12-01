@@ -88,6 +88,7 @@ canvas calls. It covers these operations:
 | `POST /api/session`             | `createSession`       | Exchange the launch code for a token    |
 | `GET /api/workflow`             | `getWorkflow`         | Load a workflow                         |
 | `PUT /api/workflow`             | `saveWorkflow`        | Save a workflow                         |
+| `POST /api/workflows`           | `createWorkflow`      | Create a workflow and open it           |
 | `GET /api/library`              | `listLibrary`         | List shipped workflows                  |
 | `GET /api/library/{name}`       | `getLibraryWorkflow`  | Open a shipped workflow read-only       |
 | `POST /api/library/{name}/copy` | `copyLibraryWorkflow` | Copy a shipped workflow                 |
@@ -168,6 +169,53 @@ know, and requests with a field the contract does not name are refused.
 
 CI runs it on each pull request, and `npm test` includes it.
 
+## Creating a workflow
+
+`POST /api/workflows` writes `<name>.yml` in the workflow folder and makes it
+the root of this session, as a Library copy does, and the new file starts
+untrusted. The body carries the `name` and, optionally, the `text` to write.
+A text is held to the rules of a save: it must pass the same check as
+`POST /api/validate` with no errors, a `name` key in it must equal the `name`
+asked for, and it is refused with the same 413 and the same 422
+`invalid_workflow` diagnostics. With no text the server writes the smallest
+valid workflow: the `format`, the `name`, a `version`, a placeholder
+`intent.outcome` and one stage with a `name` and the first agent that
+`GET /api/agents` lists.
+
+The refusals come in this order: the body, the text, a name the folder already
+has (409 `conflict`, never overwritten), and a run active anywhere in the
+workspace (409 `already_running`, which names that run). Each one writes no
+file and leaves the root where it was. If a create gets no reply, a 408, 429
+or 5xx, or an unreadable 200 response, the page reads `GET /api/workflow` and
+opens the new workflow only when the root is the name it asked for with the
+text it sent; anything else blocks editing and running until the page is
+reloaded, exactly as a Library copy does.
+
+## The New recipe wizard
+
+A recipe is a workflow file: the word the UI uses for one.
+
+**New recipe**, in the Library view's header, opens a wizard of two steps.
+Step 1 takes the recipe name, the outcome of the run, and a starter recipe.
+Step 2 shows the file it will create, the recipe it will write as read-only
+text, and a note that a new recipe starts untrusted with the
+`konductor flow trust` command for it; **Cancel**, **Previous** and
+**Create** are its controls. Create opens the new recipe in Design, ready to
+edit, save and run.
+
+The starter recipes are the page's own, not the server's. Each uses only the
+keys of this release and runs its stages in sequence: **Blank** has one stage,
+**Draft then review** has two, and **Build, test and fix** has three that pass
+a test report from one stage to the next through `outputs` and a
+`{test.report}` reference, with an `intent.accept` check on the file that a
+stage waits for in `done_when`. A stage names the agent its starter asks for
+when `GET /api/agents` lists it, and the first agent of that list otherwise,
+so a new recipe never names an agent the run cannot find. The text shown in
+step 2 is the text the create sends, so what is approved is what is written.
+
+**New recipe** stays focusable but unavailable while a run is active, with the
+same reason as **Start from**.
+
 ## The Library
 
 The **Library** view lists workflows shipped by the server. Ready entries open
@@ -194,6 +242,15 @@ reloaded. A non-retryable 4xx refusal is shown without a reconciliation read.
 says that the workspace already has an active run. The server also refuses a
 copy in that state with 409 `already_running` and the active `run_id`; it creates
 no file and does not move the session root.
+
+The text the stub serves for `library/k-adversarial-pull-request-review` is
+the real recipe ported from `agent-sops/k-adversarial-pull-request-review.sop.md`.
+It lives in
+[`workflow-engine/library/k-adversarial-pull-request-review.yml`](../workflow-engine/library/k-adversarial-pull-request-review.yml),
+and `stub-api/core/library-review.ts` embeds that file's text the way the
+engine will embed it in its binary. `stub-api/core/library-review.test.ts`
+fails if the two copies drift apart, so edit the file and copy it across in
+the same change.
 
 The page calls `GET /api/library`, `GET /api/library/{name}` and
 `POST /api/library/{name}/copy`. The local stub serves the first ready entry,
@@ -1152,6 +1209,11 @@ after the run passed (`next-run-passed.png`, and
 Pull request descriptions embed these files,
 so regenerate and commit them when the UI changes.
 
+The New recipe wizard is saved on its details step
+(`next-new-workflow-details.png`) and on its review step
+(`next-new-workflow-review.png`, and `next-new-workflow-review-dark.png` in
+the dark theme).
+
 Only that script writes the PNGs. It uses its own config,
 `playwright.screenshots.config.ts`, so `npm run test:e2e`, a bare
 `npx playwright test` and editor integrations never touch committed files.
@@ -1167,6 +1229,9 @@ arm64 host draws the dimmed page in the tiles next to the dialog one level of
 colour off from CI, which runs on x86-64. The committed file is the one CI
 draws, so on an arm64 host take it from the `screenshots` artifact of a CI run
 instead of committing your own.
+
+The three New recipe captures have a dialog open too, so the same rule holds
+for them.
 
 The comparison is byte-exact, so CI fails if a committed screenshot differs by
 even one byte. After a toolchain bump (Playwright, Chromium, fonts or Node), run

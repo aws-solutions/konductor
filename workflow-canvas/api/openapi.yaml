@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.14.0
+  version: 1.15.0
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -76,7 +76,8 @@ info:
     adds `already_running` to the copy operation. It carries the active
     `run_id`; no file is created and the root does not move. Version 1.14.0
     only adds the optional `stages[].outcome` key and field, one line saying
-    what a stage should produce.
+    what a stage should produce. Version 1.15.0 only adds: the operation
+    `createWorkflow`, which writes a new workflow file and makes it the root.
 
     **Conventions**
 
@@ -581,6 +582,7 @@ paths:
                   - listLibrary
                   - getLibraryWorkflow
                   - copyLibraryWorkflow
+                  - createWorkflow
                 limits:
                   text_bytes: 262144
                   stages: 40
@@ -916,6 +918,157 @@ paths:
                   value:
                     error: The file no longer exists.
                     code: conflict
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '422':
+          $ref: '#/components/responses/InvalidWorkflow'
+        '500':
+          $ref: '#/components/responses/StorageFailure'
+  /api/workflows:
+    post:
+      operationId: createWorkflow
+      summary: Create a workflow
+      description: |
+        Creates `<name>.yml` in the workflow folder and makes it the root of
+        this session. The answer is the ordinary, editable workflow document
+        that the page can open without another launch-code exchange, as a
+        library copy's is, and the new file starts untrusted.
+
+        `text` is the file to write. It is held to the rules of
+        `PUT /api/workflow`: it must pass the same check as
+        `POST /api/validate` with no errors, a `name` key in it must equal
+        `name`, and it is refused with the same 413 and the same 422
+        `invalid_workflow` diagnostics. A client that has no text of its own
+        leaves it out, and the server writes the smallest valid workflow: the
+        `format`, the `name`, a `version`, a placeholder `intent.outcome` and
+        one stage with a `name` and the first agent that `GET /api/agents`
+        lists.
+
+        The refusals come in this order: the body (400), the text (413, then
+        422), a name the workflow folder already has (409 `conflict`, never
+        overwritten), and a run active anywhere in the workspace (409
+        `already_running`, which names that run). Each one writes no file and
+        leaves the root where it was.
+      tags: [Workflow]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateWorkflowRequest'
+            examples:
+              withText:
+                summary: Create the file from a text the client built
+                value:
+                  name: review-this-change
+                  text: "format: konductor/1\nname: review-this-change\nversion: 0.1.0\nintent:\n  outcome: The change is reviewed and the review notes are written down\nstages:\n  - name: draft\n    agent: k-developer\n    outcome: Write the review notes\n    prompt: Review the change and what you found.\n  - name: review\n    agent: k-quality-assurance\n    prompt: Check the review notes for anything they missed.\n"
+              default:
+                summary: Create the file the server's own starting workflow
+                value:
+                  name: my-workflow
+      responses:
+        '200':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: The new workflow, now the root of the session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NewWorkflowDocument'
+              example:
+                name: review-this-change
+                text: "format: konductor/1\nname: review-this-change\nversion: 0.1.0\nintent:\n  outcome: The change is reviewed and the review notes are written down\nstages:\n  - name: draft\n    agent: k-developer\n    outcome: Write the review notes\n    prompt: Review the change and what you found.\n  - name: review\n    agent: k-quality-assurance\n    prompt: Check the review notes for anything they missed.\n"
+                hash: fab00f7907a9358c3b300d9ce4f420fc5b1d8162e86c3d3503e06af2b7a33837
+                read_only: false
+                view:
+                  format: konductor/1
+                  version: 0.1.0
+                  name: review-this-change
+                  intent:
+                    outcome: The change is reviewed and the review notes are written down
+                  stages:
+                    - name: draft
+                      kind: agent
+                      agent: k-developer
+                      outcome: Write the review notes
+                      prompt: Review the change and what you found.
+                      range: { line: 7, end_line: 10 }
+                    - name: review
+                      kind: agent
+                      agent: k-quality-assurance
+                      prompt: Check the review notes for anything they missed.
+                      range: { line: 11, end_line: 13 }
+                diagnostics: []
+                stage_fields:
+                  agent:
+                    - key: name
+                      type: name
+                      required: true
+                      max_length: 64
+                      pattern: '^[a-z0-9][a-z0-9-]{0,63}$'
+                      reserved: [start, end, run, halt]
+                    - key: agent
+                      type: name
+                      required: true
+                      max_length: 64
+                      pattern: '^[a-z0-9][a-z0-9-]{0,63}$'
+                    - key: prompt
+                      type: text
+                      required: false
+                      min_length: 1
+                      max_length: 32768
+                      excludes: [prompt_file]
+                    - key: prompt_file
+                      type: path
+                      required: false
+                      pattern: '^(?![A-Za-z]:)(?!/)(?:(?!\.{1,2}(?:/|$))[^\\/\x00-\x1f\x7f-\x9f]+)(?:/(?!\.{1,2}(?:/|$))[^\\/\x00-\x1f\x7f-\x9f]+)*$'
+                      excludes: [prompt]
+                    - key: outcome
+                      type: text
+                      required: false
+                      min_length: 1
+                      max_length: 300
+                      pattern: '^[^\r\n]*$'
+        '400':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: The body is malformed, or `name` is not a valid name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                malformed:
+                  $ref: '#/components/examples/BadRequestError'
+                badName:
+                  $ref: '#/components/examples/BadNameError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowedPost'
+        '409':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: The workflow folder has this name, or a run is active.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                conflict:
+                  value:
+                    error: A workflow with this name already exists.
+                    code: conflict
+                busy:
+                  value:
+                    error: A run is already active in this workspace.
+                    code: already_running
+                    run_id: 20261024-0412-a7b3c
         '413':
           $ref: '#/components/responses/TooLarge'
         '422':
@@ -2370,6 +2523,18 @@ components:
       properties:
         as:
           $ref: '#/components/schemas/Name'
+    CreateWorkflowRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          $ref: '#/components/schemas/Name'
+        text:
+          type: string
+          description: |
+            The file to write, held to the rules of a save. Left out to get
+            the server's own starting workflow.
     Name:
       type: string
       pattern: '^[a-z0-9][a-z0-9-]{0,63}$'
@@ -2755,6 +2920,23 @@ components:
               $ref: '#/components/schemas/Hash'
             read_only:
               const: true
+            view:
+              $ref: '#/components/schemas/WorkflowView'
+    NewWorkflowDocument:
+      description: An editable workflow, just created, that became the session root.
+      allOf:
+        - $ref: '#/components/schemas/WorkflowDocumentFields'
+        - type: object
+          required: [name]
+          properties:
+            name:
+              $ref: '#/components/schemas/Name'
+            text:
+              type: string
+            hash:
+              $ref: '#/components/schemas/Hash'
+            read_only:
+              const: false
             view:
               $ref: '#/components/schemas/WorkflowView'
     LibraryCopyDocument:

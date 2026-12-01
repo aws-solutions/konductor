@@ -18,6 +18,7 @@ import {
   type LibraryEntry,
   type ShippedWorkflow,
 } from './library.ts';
+import { newWorkflowText } from './new-workflow.ts';
 import type {
   CheckResult,
   Run,
@@ -232,7 +233,31 @@ export class WorkflowApi {
   copyLibrary(name: string, as: string): WorkflowDocument {
     if (!isName(as)) throw badName();
     const source = this.loadLibrary(name);
-    if (this.store.read(as)) {
+    return this.adopt(as, source.text);
+  }
+
+  /**
+   * Creates a workflow and makes it this session's root. A text of the
+   * caller's own is held to the rules of a save and is refused with the same
+   * diagnostics; without one the file gets the smallest valid workflow.
+   */
+  createWorkflow(name: string, text?: string): WorkflowDocument {
+    if (!isName(name)) throw badName();
+    if (text === undefined) return this.adopt(name, newWorkflowText(name));
+    const check = checkText(text, name);
+    if (!check.view) throw invalidWorkflow(check);
+    return this.adopt(name, text);
+  }
+
+  /**
+   * Writes a new file and moves the session root to it, which is what a copy
+   * and a create both do. The refusals come in the contract's order: a name
+   * that exists, then a run that is active. Either one writes nothing and
+   * leaves the root where it was. The new file starts untrusted, so its first
+   * run asks for the trust command.
+   */
+  private adopt(name: string, text: string): WorkflowDocument {
+    if (this.store.read(name)) {
       throw new ApiError(
         'conflict',
         'A workflow with this name already exists.',
@@ -247,9 +272,9 @@ export class WorkflowApi {
         { run_id: active },
       );
     }
-    this.store.save(as, source.text, null);
+    this.store.save(name, text, null);
     this.trustedHash = undefined;
-    this.root = as;
+    this.root = name;
     return this.loadWorkflow(undefined);
   }
 

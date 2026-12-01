@@ -126,3 +126,15 @@ export const readRunRequest = object<{
 export const readLibraryCopyRequest = object<{ as: string }>({
   as: string,
 });
+
+/**
+ * Reads the name of a workflow to create, with the text to write in it. The
+ * text is optional: without it the server writes its own starting file.
+ */
+export const readCreateWorkflowRequest = object<{
+  name: string;
+  text: string | undefined;
+}>({
+  name: string,
+  text: optional(string),
+});
