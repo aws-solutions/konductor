@@ -36,12 +36,37 @@ function needsPython(task) {
   return PY_WORDS.test(JSON.stringify(task.checks ?? [])) || PY_WORDS.test(JSON.stringify(task.realEntry?.test ?? null));
 }
 
+/** Compares dotted versions ('0.14.0.5' after '0.13.1.2') number by number. */
+const byVersion = (a, b) => {
+  const x = a.split('.').map(Number);
+  const y = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) - (y[i] ?? 0);
+  return 0;
+};
+
 /**
- * The first candidate whose version matches `want`: `--python`, then BENCH_PYTHON, then python<want> and python3 on PATH.
- * Returns { executable, version, source, tried } with executable null when none matched.
+ * The fallbacks under `home` that do not depend on PATH, as [cmd, source]: the mise shim, then the python<want> of the
+ * newest Kiro Crew runtime. A terminal opened before a Kiro Crew update keeps the removed runtime's bin on PATH, so
+ * python<want> is gone there and python3 is the system one (2026-12-01).
+ */
+function homeFallbacks(home, want) {
+  if (!home) return [];
+  const out = [[path.join(home, '.local', 'share', 'mise', 'shims', `python${want}`), 'mise shim']];
+  const root = path.join(home, '.local', 'state', 'kirocrew-internal', 'runtime');
+  let versions = [];
+  try { versions = fs.readdirSync(root).filter((v) => /^\d+(\.\d+)*$/.test(v)).sort(byVersion); } catch { /* no runtime */ }
+  const newest = versions.at(-1);
+  if (newest) out.push([path.join(root, newest, `python${want}`, 'bin', `python${want}`), `Kiro Crew runtime ${newest}`]);
+  return out;
+}
+
+/**
+ * The first candidate whose version matches `want`: `--python`, then BENCH_PYTHON, then python<want> and python3 on PATH,
+ * then the fallbacks under HOME (homeFallbacks). Returns { executable, version, source, tried } with executable null when
+ * none matched; `source` names the candidate that won (run-cmd.js logs it).
  */
 function resolvePython({ flag = null, env = process.env, want = DEFAULT_WANT } = {}) {
-  const candidates = [[flag, '--python'], [env.BENCH_PYTHON, 'BENCH_PYTHON'], [`python${want}`, 'PATH'], ['python3', 'PATH']].filter(([c]) => c);
+  const candidates = [[flag, '--python'], [env.BENCH_PYTHON, 'BENCH_PYTHON'], [`python${want}`, 'PATH'], ['python3', 'PATH'], ...homeFallbacks(env.HOME, want)].filter(([c]) => c);
   const tried = [];
   for (const [cmd, source] of candidates) {
     const p = probe(cmd, env);

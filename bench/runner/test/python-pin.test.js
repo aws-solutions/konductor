@@ -56,6 +56,37 @@ test('resolvePython takes --python, then BENCH_PYTHON, then python3.12, then pyt
   assert.match(r.tried.join(';'), /3\.11\.2/);
 });
 
+test('after PATH: the mise shim, then the newest Kiro Crew runtime python3.12 under HOME; the version must still match', (t) => {
+  // A terminal opened before a Kiro Crew update keeps the removed runtime's bin on PATH: python3.12 is gone there
+  // and python3 is the system 3.9 (2026-12-01, the Claude Code arms at r2 t5).
+  const d = setup(t);
+  const home = path.join(d.root, 'home');
+  const env = { PATH: d.sys, HOME: home };
+  const rt = (v, py) => fakePython(path.join(home, '.local', 'state', 'kirocrew-internal', 'runtime', v, 'python3.12', 'bin'), 'python3.12', py);
+  rt('0.9.1', '3.12.2');
+  const newest = rt('0.14.0.5', '3.12.15');
+  rt('0.13.1.2', '3.12.9');
+  let r = resolvePython({ env, want: '3.12' });
+  assert.equal(r.executable, newest, 'the newest runtime by version (0.14.0.5 above 0.13.1.2 and 0.9.1)');
+  assert.equal(r.source, 'Kiro Crew runtime 0.14.0.5');
+  assert.match(r.tried.join('; '), /python3: 3\.9\.25; .*mise\/shims\/python3\.12: not found; .*0\.14\.0\.5\/python3\.12\/bin\/python3\.12: 3\.12\.15$/);
+  const shim = fakePython(path.join(home, '.local', 'share', 'mise', 'shims'), 'python3.12', '3.12.15');
+  r = resolvePython({ env, want: '3.12' });
+  assert.equal(r.executable, shim);
+  assert.equal(r.source, 'mise shim');
+  // A fallback of another version is skipped, not taken.
+  fakePython(path.join(home, '.local', 'share', 'mise', 'shims'), 'python3.12', '3.11.9');
+  rt('0.14.0.5', '3.13.0');
+  r = resolvePython({ env, want: '3.12' });
+  assert.equal(r.executable, null);
+  assert.match(r.tried.join('; '), /shims\/python3\.12: 3\.11\.9; .*0\.14\.0\.5\/python3\.12\/bin\/python3\.12: 3\.13\.0$/, 'only the newest runtime is tried');
+  // PATH still wins when it has a 3.12.
+  const onPath = fakePython(path.join(d.root, 'pathpy'), 'python3.12', '3.12.15');
+  r = resolvePython({ env: { ...env, PATH: `${path.dirname(onPath)}:${d.sys}` }, want: '3.12' });
+  assert.equal(r.executable, onPath);
+  assert.equal(r.source, 'PATH');
+});
+
 test('pinPython puts a python3 link to the 3.12 interpreter first on PATH and records it', (t) => {
   const d = setup(t);
   const shim = fakePython(d.shim, 'python3.12', '3.12.15');
