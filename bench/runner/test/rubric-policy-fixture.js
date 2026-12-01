@@ -4,7 +4,10 @@
 // A small judged study with runs kept out of judging, built on disk, and the report outputs read from it. The legacy
 // snapshot in fixtures/rubric-policy-legacy.snapshot.json was taken from this study with the code from before the
 // rubric policy existed, and taken again on 2026-11-18 with three judges for the SR-24 median rule (every judge gives
-// a run the same score, so only the judge list and the "median of judges" label changed).
+// a run the same score, so only the judge list and the "median of judges" label changed). Taken again on 2026-12-01
+// (DEBT D-350) for two later report changes that apply to a legacy study too: the pairwise tally gained consistentWin,
+// consistentTie and consistentLoss (D-328, all 0 here), and the families row FAILs "judge pass invalid" when a family
+// scored under 90% of runs (D-321), which adds one clause to the verdict. The markdown and compare text did not change.
 
 const fs = require('node:fs');
 const path = require('node:path');
