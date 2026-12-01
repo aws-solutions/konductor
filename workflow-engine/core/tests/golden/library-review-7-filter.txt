@@ -1,0 +1,10 @@
+Goal: Review the change for information disclosure, data integrity and schema risks.
+Workflow outcome: The change is reviewed for security, integrity, schema and reuse risks, and a verdict with the surviving findings is written down
+
+You are stage 7 of 8: filter.
+Earlier stages: ingest (k-developer), review-security (k-developer), review-integrity (k-developer), review-schema (k-developer), review-reuse (k-developer), validate (k-architect).
+Later stages: verdict (k-architect).
+Anything earlier stages produced is in the workspace files.
+All file paths are relative to the project root.
+
+Read {validate.verdicts} and write only its KEEP findings to {filter.findings}, each with the severity, the file and line, the problem, the fix and the pass it came from, in the words it already has. Then record in the same file how many findings the checker rejected, with the reason for each, and that filtering against earlier review rounds was unavailable here because no mapping for it exists. That is not the same as there having been no earlier matches; do not write that there were none. Change no finding's words and add none.

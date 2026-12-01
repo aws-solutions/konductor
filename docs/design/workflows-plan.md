@@ -218,6 +218,25 @@ A file of stages and `file` checks that runs in the runner and opens in the canv
   theme and the Playwright tests. Their stage writer writes only `name` and `agent` for a changed stage, and their test
   fixtures use the base format (a one-line `intent`, no `format` or `version`), so they change with 1b.
 
+### 1b-1: Creating a workflow from the canvas
+
+- **Why now:** the page opens the workflow it was launched on, or a copy of a Library entry, so nothing in it starts a
+  second workflow, and no call of the contract writes one.
+- **YAML keys:** none new. A created file holds the slice 1 keys, with `stages[].outputs`, `stages[].done_when` and
+  `intent.accept` where the starter it was made from uses them.
+- **Canvas:** a **New recipe** button in the Library header opens a two-step wizard. Step 1 takes the name, the outcome
+  and a starter; step 2 shows the file name, the text it will write and the trust command, and creates it. The new file
+  opens in Design. The starters belong to the page, not to the server.
+- **API rows:** `createWorkflow` (`POST /api/workflows`): the name and, optionally, the text to write, held to the
+  rules of a save. The new file becomes the session root and starts untrusted, as a library copy does.
+- **Engine:** none for the stub. The canvas server of 1g serves the same call.
+- **Tests:** unit: the text each starter writes, against the validator, for an outcome that needs quoting and one at
+  the character limit; the create call of the client, including the read-back when its reply is lost. Functional: the
+  stub's HTTP tests for the call. Playwright: create, edit, save, reload and run on the stub; a name that already
+  exists; the button while a run is active; axe on both steps in both themes.
+- **Demo:** you can make a new workflow in the browser, with two or three stages already in it, and run it.
+- **Already in the PoC:** nothing. The page had no way to create a workflow (verified).
+
 ### 1c: Format and checks in Rust
 
 - **Why now:** it is the base of every other engine step, and it needs no canvas.
@@ -408,6 +427,16 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
 - **Demo:** you can run the shipped review workflow (`library/k-adversarial-pull-request-review`) on a diff and get the
   report file.
 - **Already in the PoC:** the SOP exists in `agent-sops/` (verified). Nothing is built into the binary.
+- **Done so far:** the port is written, as `workflow-engine/library/k-adversarial-pull-request-review.yml`. Its
+  stages are ingest, the three review passes in sequence, reuse, validate, filter and verdict, with the params,
+  outputs and checks above. The canvas stub serves its text for the Library's ready entry, which is how it is
+  exercised today, and a test holds the embedded copy byte-identical to the file.
+  `core/tests/library_review_port.rs` holds every SOP step to a stage or to a written reason for leaving it out, and
+  holds each stage prompt to a golden file. Left for the engine: build the file into the binary under
+  `library/<name>`, reach it from the lookup, raise `BUILD_SLICE` past 3a so the file's `params.<name>`,
+  `stages[].outcome`, `stages[].outputs` and `stages[].done_when` are honored rather than reported as
+  `NOT_SUPPORTED_BY_THIS_BUILD`, and run it on the fake and the real harnesses. The golden files then gain the
+  `Stage outcome:` and `Files this stage must write:` lines of slice 2 and are regenerated.
 
 ## Slices not in the first release
 

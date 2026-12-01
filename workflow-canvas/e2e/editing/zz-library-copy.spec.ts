@@ -22,6 +22,8 @@ test('copies a library workflow, edits it, and saves the copy', async ({
 
   await canvas.page.getByRole('tab', { name: 'Run' }).click();
   await canvas.page.getByLabel('Goal').fill('Review this change');
+  // The shipped review workflow needs the change to review.
+  await canvas.page.getByLabel('diff_input').fill('main...HEAD');
   await canvas.page.getByRole('button', { name: 'Run', exact: true }).click();
   const trust = canvas.page.getByTestId('trust-dialog');
   await expect(trust).toBeVisible();
@@ -32,14 +34,20 @@ test('copies a library workflow, edits it, and saves the copy', async ({
 
   await canvas.page.getByRole('tab', { name: 'Design' }).click();
   await canvas.page.getByRole('tab', { name: 'Properties' }).click();
-  const properties = canvas.page.getByRole('tabpanel', { name: 'Properties' });
-  await properties.getByLabel('name', { exact: true }).fill('collect-input');
+  // The prompt, not the stage name: later stages name this one's outputs, so
+  // renaming it alone would leave those references pointing at nothing and
+  // the editor would refuse the save.
+  await canvas.page
+    .getByRole('textbox', { name: 'prompt', exact: true })
+    .fill('Read the change and write down what it touches.');
   await canvas.page.getByRole('button', { name: 'Save' }).click();
   await expect(canvas.page.getByTestId('save-status')).toContainText('Saved');
 
   await canvas.page.reload();
   await expect(canvas.title).toHaveText('library-e2e-copy');
+  await expect(canvas.page.getByTestId('node-stage-ingest')).toBeVisible();
+  await canvas.page.getByRole('tab', { name: 'Properties' }).click();
   await expect(
-    canvas.page.getByTestId('node-stage-collect-input'),
-  ).toBeVisible();
+    canvas.page.getByRole('textbox', { name: 'prompt', exact: true }),
+  ).toHaveValue('Read the change and write down what it touches.');
 });

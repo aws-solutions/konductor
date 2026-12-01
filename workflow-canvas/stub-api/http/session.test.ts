@@ -28,6 +28,7 @@ describe('POST /api/session', () => {
         'createSession',
         'getWorkflow',
         'saveWorkflow',
+        'createWorkflow',
         'listLibrary',
         'getLibraryWorkflow',
         'copyLibraryWorkflow',
