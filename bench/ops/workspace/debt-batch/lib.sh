@@ -40,7 +40,6 @@ BENCH_JS=${BENCH_JS:-$R/bench/runner/bench.js}
 KBIN=${KBIN:-$KIRO_PIN_BIN}
 KBIN_PIN=${KBIN_PIN:-$KIRO_PIN_SHA}
 REFUSED=${REFS_REFUSED_FILE:-/var/tmp/konductor-refs-split/REFUSED}
-export REFS_REFUSED_FILE=$REFUSED
 PROFILE=${AWS_PROFILE_NAME:-default}
 HOST_CHECK=${HOST_CHECK:-1}; GIT_CHECK=${GIT_CHECK:-1}
 POLL_S=${POLL_S:-300}; QWAIT_MAX=${QWAIT_MAX:-0}
@@ -185,6 +184,9 @@ db_plan_checks() {
 db_run() {
   mkdir -p "$DB"
   exec 7> "$DB/wait.lock"; flock -n 7 || stop "another run-debt for $BATCH is waiting or running ($DB/wait.lock)"
+  # Exported here, in the process that runs the batch, never at source time: the detached start's child inherits the
+  # environment, and a REFS_REFUSED_FILE it did not set itself would trip the D-332 guard (the 2026-12-01 start of P1 to P4).
+  export REFS_REFUSED_FILE=$REFUSED
   db_checks
   db_wait_ready
   exec 6> "$QUEUE_LOCK"; flock -n 6 || stop "the owner queue started again ($QUEUE_LOCK); nothing started"

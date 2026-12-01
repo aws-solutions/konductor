@@ -110,6 +110,53 @@ test('lib: study T ended by its gate refusal counts as over; a refused reference
   assert.equal(paid(w.env).length, 0);
 });
 
+// The real detached start (no argument, no test override, no test lock) of every batch: its child must pass the D-332 guard
+// and reach the wait loop. The owner's start of 2026-12-01 died there because lib.sh exported REFS_REFUSED_FILE to the child.
+// A copy of the scripts whose built-in paths point into a scratch dir stands in, so no override variable is set and no real
+// state, lock or paid call is touched; the queue is not started, so each child waits once and stops.
+function realCopy() {
+  const d = mkScratch('debt-real-');
+  const root = path.join(d, 'repo');
+  const ops = path.join(root, 'bench', 'ops');
+  fs.mkdirSync(path.join(ops, 'workspace'), { recursive: true });
+  fs.copyFileSync(path.join(WS, '..', 'lib.sh'), path.join(ops, 'lib.sh'));
+  for (const f of ['debt-batch', 'debt-paid']) fs.cpSync(path.join(WS, f), path.join(ops, 'workspace', f), { recursive: true });
+  for (const f of fs.readdirSync(WS).filter((n) => /^run-debt-p\d\.sh$/.test(n))) fs.copyFileSync(path.join(WS, f), path.join(ops, 'workspace', f));
+  const lib = path.join(ops, 'workspace', 'debt-batch', 'lib.sh');
+  let s = fs.readFileSync(lib, 'utf8');
+  for (const [a, b] of [['/var/tmp/konductor-debt', `${d}/debt`], ['/var/tmp/konductor-prompt-fix.lock', `${d}/own.lock`], ['/var/tmp/konductor-owner-queue.lock', `${d}/queue.lock`],
+    ['/var/tmp/konductor-owner-queue', `${d}/queue`], ['/var/tmp/konductor-prompt-fix-v4/rest.lock', `${d}/rest.lock`], ['/var/tmp/konductor-refs-split', `${d}/rr`],
+    ['/var/tmp/konductor-refs-tail', `${d}/rt`], ['/var/tmp/konductor-heavy.lock', `${d}/heavy.lock`],
+    ['HOST_CHECK=${HOST_CHECK:-1}; GIT_CHECK=${GIT_CHECK:-1}', 'HOST_CHECK=${HOST_CHECK:-0}; GIT_CHECK=${GIT_CHECK:-0}'],
+    ['POLL_S=${POLL_S:-300}; QWAIT_MAX=${QWAIT_MAX:-0}', 'POLL_S=${POLL_S:-0}; QWAIT_MAX=${QWAIT_MAX:-1}']]) {
+    assert.ok(s.includes(a), a);
+    s = s.split(a).join(b);
+  }
+  fs.writeFileSync(lib, s);
+  fs.mkdirSync(path.join(d, 'queue'));
+  return { d, ws: path.join(ops, 'workspace') };
+}
+
+test('lib: the real detached start of P1 to P7 passes the D-332 guard in its child and reaches the wait loop', async () => {
+  const { d, ws } = realCopy();
+  const env = { PATH: process.env.PATH, HOME: process.env.HOME, KONDUCTOR_WS: d };
+  for (const id of [1, 2, 3, 4, 5, 6, 7]) {
+    const r = spawnSync('bash', [path.join(ws, `run-debt-p${id}.sh`)], { env, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, new RegExp(`batch P${id} started \\(pid \\d+\\)`));
+  }
+  for (const id of [1, 2, 3, 4, 5, 6, 7]) {
+    const log = path.join(d, 'debt', `P${id}`, 'run.log');
+    let text = '';
+    for (let i = 0; i < 200 && !/still waiting after 1 checks/.test(text); i++) {
+      await new Promise((ok) => setTimeout(ok, 100));
+      text = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';
+    }
+    assert.doesNotMatch(text, /refusing:/, `P${id}: ${text}`);
+    assert.match(text, /still waiting after 1 checks \(owner queue: notstarted/, `P${id}: ${text}`);
+  }
+});
+
 // ---- P1 ----
 
 test('P1: builds the 9 reference runs and the read probe, judges both within USD 1, then resumes with no call', () => {
