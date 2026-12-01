@@ -70,6 +70,16 @@ const PASSES_RUN: &str = "`Passes run:";
 /// The stages that write, carry or read that line, in the order they do it.
 const CARRIES_PASS_STATUS: &[&str] = &["review-reuse", "validate", "filter", "verdict"];
 
+/// Each pass and the lens it names in its own status line. A declared output that is absent blocks its stage and a
+/// blocked stage halts the run, so a pass that could not complete has to leave the file anyway and say so in it:
+/// otherwise the run stops before the verdict can cap the review and name the lens.
+const PASS_STATUS_OF: &[(&str, &str)] = &[
+    ("review-security", "security"),
+    ("review-integrity", "integrity"),
+    ("review-schema", "schema"),
+    ("review-reuse", "reuse"),
+];
+
 /// The stages that judge the change, rather than work derived from it.
 const JUDGES_THE_CHANGE: &[&str] = &[
     "review-security",
@@ -436,13 +446,15 @@ fn the_status_of_every_lens_reaches_the_verdict() {
         );
     }
 
-    // The reuse pass writes it, in a shape the stages after it can copy.
+    // The reuse pass writes it, in a shape the stages after it can copy, reading each status from the pass itself.
     let reuse = prompt_of("review-reuse");
     for part in [
         "Passes run: security <status>, integrity <status>, schema <status>, reuse <status>",
-        "`ran` for a pass that left its findings file, whether or not it found anything",
-        "MISSING (<reason>)",
-        "An empty findings file is a lens that ran and found nothing; it is never MISSING",
+        "Take each lens's status from the `Pass status:` line of its own findings file",
+        "`ran` where that line says the pass ran",
+        "MISSING (<reason>)` carrying that line's own reason where it says the pass could not complete",
+        "A findings file that is absent, or that has no `Pass status:` line, is `MISSING (no status line)`",
+        "An empty findings file under a `ran` line is a lens that ran and found nothing; it is never MISSING",
     ] {
         assert!(reuse.contains(part), "the reuse pass must say: {part}");
     }
@@ -478,6 +490,56 @@ fn the_status_of_every_lens_reaches_the_verdict() {
     assert!(
         !verdict.contains("A pass that left no findings is a lens that never ran"),
         "the verdict must not read a missing lens out of an empty findings list",
+    );
+}
+
+#[test]
+fn every_pass_writes_its_findings_file_whatever_happens() {
+    let text = port_text();
+    let stages = stages_of(&text);
+    let prompt_of = |name: &str| {
+        stages
+            .iter()
+            .find(|stage| stage.name == name)
+            .unwrap_or_else(|| panic!("the port has a stage {name}"))
+            .prompt
+            .clone()
+            .unwrap_or_default()
+    };
+
+    for (stage, lens) in PASS_STATUS_OF {
+        let prompt = prompt_of(stage);
+        let output = outputs_of(&text, stage);
+        assert_eq!(output.len(), 1, "the pass {stage} declares one findings file");
+        assert!(
+            prompt.contains(&format!("Write {{{stage}.findings}} before you finish, whatever happens")),
+            "the pass {stage} must leave its declared output even when it cannot complete",
+        );
+        for line in [
+            format!("`Pass status: {lens} ran`"),
+            format!("`Pass status: {lens} could not complete (<reason>)`"),
+        ] {
+            assert!(prompt.contains(&line), "the pass {stage} must be able to write {line}");
+        }
+        assert!(
+            prompt.contains("A pass that ran and found nothing writes `ran` with no finding under it"),
+            "the pass {stage} must not report finding nothing as not running",
+        );
+    }
+
+    // The checker falls back to the same status lines, so a reuse pass that could not write the carried line does
+    // not cost the review the statuses of the lenses before it.
+    assert!(
+        prompt_of("validate").contains("reading each lens's status from the `Pass status:` line of its findings file"),
+        "the checker must rebuild the line from the passes' own status lines",
+    );
+
+    // And the verdict says what a MISSING lens on that line means, so the gate is on the statuses themselves.
+    assert!(
+        prompt_of("verdict").contains(
+            "a lens the line marks MISSING is one whose own pass said it could not complete, or whose status never reached this line"
+        ),
+        "the verdict must tie its gate to the pass statuses",
     );
 }
 
