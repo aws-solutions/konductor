@@ -154,7 +154,7 @@ function largest(dir) {
     for (const line of text.split('\n')) {
       let e;
       try { e = JSON.parse(line); } catch { continue; }
-      if (e?.kind !== 'run' || e.unit === 'usd') continue;
+      if (e?.kind !== 'run' || e.unit === 'usd' || e.carried) continue;
       const v = [e.charged, e.credits].find(Number.isFinite);
       if (v !== undefined) max = Math.max(max, v);
     }
