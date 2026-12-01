@@ -61,9 +61,19 @@ Two caveats apply to the remote path regardless: GitHub API rate limiting, and S
 integrity only — there is no GPG or sigstore provenance check.
 
 **SOPs are installed.** `install`'s phase list (`cli/konductor-rs/src/cli/install/phases.rs`) runs
-`SopInstallPhase`, which copies every `.sop.md` verbatim into `<target>/.konductor/sops/`. On
-Claude Code each one is additionally converted into `<target>/.claude/skills/sop-<name>/SKILL.md`,
-a slash-invokable skill with `disable-model-invocation: true` — so `/sop-<name>` reaches it.
+`SopInstallPhase`. On Kiro CLI it copies every `.sop.md` verbatim into `<target>/.konductor/sops/`
+and converts each into `<target>/.kiro/skills/sop-<name>/SKILL.md`. On Claude Code (`--harness
+claude`, and the plugin's `skills/` directory) it writes only the converted
+`<target>/.claude/skills/sop-<name>/SKILL.md`; there is no `.sop.md` copy. A Kiro install into a
+target that already has `.claude/` also writes the Claude skills. The Claude Code skill is one that
+both you (`/sop-<name>`) and Claude (its `Skill` tool) can invoke, the same reach the
+`.kiro/skills/sop-<name>/SKILL.md` copy has on Kiro CLI. The three SOPs that commit and
+push, open pull requests, or act on a live app (`k-e2e-test-generation`, `k-full-sdlc`,
+`k-light-ui-testing`) carry `disable-model-invocation: true`, so Claude cannot start them through its
+`Skill` tool. You start them with `/sop-<name>`. `k-full-sdlc`, which you start yourself, also
+runs the other two when you say yes to its UI test question in Step 9.
+Kiro CLI has no per-SOP setting for this, so there the model can load those three too; their
+behavior differs by runtime on purpose.
 Context files install too, into `<target>/.kiro/context/`.
 
 `konductor help [COMMAND]` prints help for a command, and `--help` works at every level.
@@ -421,15 +431,16 @@ Every agent declares `context/k-core-rules.md`. The three orchestrators also dec
 
 | Entry | Declared by | Definition |
 | --- | --- | --- |
-| `aws-mcp` | `konductor`, `k-architect`, `k-developer` | `command: uvx`, args `mcp-proxy-for-aws-cli==1.7.0`, `https://aws-mcp.us-east-1.api.aws/mcp`, `--metadata`, `AWS_REGION=us-east-1`, `--skip-auth` |
+| `aws-mcp` | `konductor`, `k-architect`, `k-developer` | `command: uvx`, args `mcp-proxy-for-aws-cli==2.0.0`, `https://aws-mcp.us-east-1.api.aws/mcp`, `--metadata`, `AWS_REGION=us-east-1`, `--skip-auth` |
 | `playwright-mcp` | `k-browser` | args `-y`, `@playwright/mcp@latest` |
 
 `konductor synth --claude-bundled-mcp-servers aws-mcp` (what `make synth` and the release build
 run) writes the `aws-mcp` entry into the Claude Code and Kiro CLI agent files, so `konductor`,
-`k-architect` and `k-developer` launch it themselves. `k-architect` and `k-developer` request all its
-tools (`mcp__aws-mcp__*` in Claude Code, `@aws-mcp` in Kiro CLI). `konductor` requests only five
-read-only `aws-mcp` tools: `aws___retrieve_skill`, `aws___search_documentation`,
-`aws___read_documentation`, `aws___list_regions` and `aws___get_regional_availability`.
+`k-architect` and `k-developer` launch it themselves. `k-architect` and `k-developer` request the
+eight known `aws-mcp` tools by name (`mcp__aws-mcp__<tool>` in Claude Code, `@aws-mcp/<tool>` in
+Kiro CLI). `konductor` requests only five read-only `aws-mcp` tools: `aws___retrieve_skill`,
+`aws___search_documentation`, `aws___read_documentation`, `aws___list_regions` and
+`aws___get_regional_availability`.
 `playwright-mcp` is not bundled: `k-browser` requests its tools (`mcp__playwright-mcp__*` in Claude
 Code, `@playwright-mcp` in Kiro CLI) and you configure the server yourself.
 

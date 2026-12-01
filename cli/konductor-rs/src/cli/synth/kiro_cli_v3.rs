@@ -398,8 +398,13 @@ impl HarnessTransformer for KiroCliV3Transformer {
                 let kiro = with_registry_mcp_servers(kiro, &agent.dependencies.mcp_registry);
                 let declared: Vec<&str> =
                     skill_names_from_dependencies(&agent.dependencies.skills).collect();
-                let prompt = skill_index::kiro_skill_block(&agent.name, &declared, &model.skills)
-                    .map(|block| skill_index::append_block(&agent.config.system_prompt, &block));
+                let prompt = skill_index::kiro_skill_block(
+                    &agent.name,
+                    &declared,
+                    &model.skills,
+                    skill_index::KiroEngine::V3,
+                )
+                .map(|block| skill_index::append_block(&agent.config.system_prompt, &block));
                 let mut file = render_agent_file(
                     &agent.name,
                     &agent.config,
@@ -3161,7 +3166,7 @@ mod tests {
         McpServerDef {
             command: Some("uvx".to_string()),
             args: vec![
-                "mcp-proxy-for-aws-cli==1.7.0".to_string(),
+                "mcp-proxy-for-aws-cli==2.0.0".to_string(),
                 "https://aws-mcp.us-east-1.api.aws/mcp".to_string(),
             ],
             url: None,
@@ -3202,7 +3207,7 @@ mod tests {
         assert_eq!(
             file["mcpServers"]["aws-mcp"]["args"],
             serde_json::json!([
-                "mcp-proxy-for-aws-cli==1.7.0",
+                "mcp-proxy-for-aws-cli==2.0.0",
                 "https://aws-mcp.us-east-1.api.aws/mcp"
             ])
         );

@@ -268,13 +268,13 @@ fn expect_error(response: &serde_json::Value) -> (i64, &str) {
     (code, message)
 }
 
-/// The JSON-RPC error code rmcp 2.1.0 uses for `ErrorCode::INVALID_PARAMS`
-/// (confirmed in `rmcp-2.1.0/src/model.rs`: `pub const INVALID_PARAMS:
+/// The JSON-RPC error code rmcp 3.11.0 uses for `ErrorCode::INVALID_PARAMS`
+/// (confirmed in `rmcp-3.11.0/src/model.rs`: `pub const INVALID_PARAMS:
 /// Self = Self(-32602);` -- standard JSON-RPC 2.0 "Invalid params").
 const INVALID_PARAMS: i64 = -32602;
 
-/// The JSON-RPC error code rmcp 2.1.0 uses for `ErrorCode::INTERNAL_ERROR`
-/// (confirmed in `rmcp-2.1.0/src/model.rs`: `pub const INTERNAL_ERROR:
+/// The JSON-RPC error code rmcp 3.11.0 uses for `ErrorCode::INTERNAL_ERROR`
+/// (confirmed in `rmcp-3.11.0/src/model.rs`: `pub const INTERNAL_ERROR:
 /// Self = Self(-32603);` -- standard JSON-RPC 2.0 "Internal error").
 const INTERNAL_ERROR: i64 = -32603;
 
@@ -799,7 +799,11 @@ async fn get_skill_returns_not_found_for_installed_skill_excluded_by_name_filter
     .await;
     let (code, message) = expect_error(&dropped);
     assert_eq!(code, INVALID_PARAMS, "{message:?}");
-    assert_eq!(message, "skill not found: drop-me");
+    assert_eq!(
+        message,
+        "skill not found: drop-me (the skill exists but is not available to this agent: \
+         the server's --skill-name-filter excludes it)"
+    );
 
     let kept = call_get_skill(
         &mut stdin,

@@ -38,8 +38,10 @@ right specialist, checks what comes back, and sends it back for fixes when it fa
   hand-carrying artifacts between chats.
 - ✅ **Every phase gets checked.** Code, and documents a later phase implements or you ask to have
   reviewed, pass one fresh reviewer; a standalone design, plan or requirements document passes its
-  checker skill; a one-file change of at most 50 lines passes by build, test and lint, reported with the diff stat. Anything touching auth, secrets,
-  data or infrastructure, and every threat model, gets the reviewer. Failed checks get one fix and one re-review.
+  checker skill; a one-file change of at most 50 lines passes by build, test and lint, reported with the diff stat. Code touching auth, secrets,
+  data or infrastructure, every threat model, and a document that designs authentication,
+  authorization or credential handling, exposes a service or data across a network boundary, or
+  handles personal or sensitive data get the reviewer. Failed checks get one fix and one re-review.
 - 🧠 **Expertise built in.** 79 skills and 19 step-by-step workflows (SOPs) cover threat models,
   IAM policies, DynamoDB design, code review, E2E testing and more.
 - 🪶 **No infrastructure.** Agents are configuration (prompts, skills, SOPs) that your Kiro or
@@ -178,7 +180,7 @@ See [`cli/README.md`](cli/README.md#getting-started) for prerequisites and a ful
 straight from GitHub. It's a third install path, alongside the install script and a source build.
 
 1. In Kiro, open the Powers panel and choose **Add Custom Power** → **Import power from GitHub**.
-2. Enter `https://github.com/aws-solutions/konductor/tree/v1.2.0/powers/konductor`.
+2. Enter `https://github.com/aws-solutions/konductor/tree/v2.0.0/powers/konductor`.
 3. Choose **Install**. This registers the Power's manifest; onboarding itself runs separately, the first time you invoke it (step 4 below).
 4. Either say "konductor", "install konductor", or "set up konductor" in a chat session, or use the Try-power action in the installed Powers list. Both trigger the same onboarding skill.
 
@@ -266,9 +268,23 @@ tools, AWS API calls included, without asking. On Claude Code,
 `KONDUCTOR_DISPATCH_PERMISSION_MODE` (or the plugin's `dispatch_permission_mode` option) decides:
 `interactive` (the default) asks you in the pane, `headless` runs without prompts and denies what
 your permission settings don't allow, and the opt-in `bypass` skips every permission check (see
-[What the Claude Code plugin runs](#what-the-claude-code-plugin-runs)). Use the multiplexer
-orchestrators only in a workspace and with AWS credentials you are willing to let an agent act on.
-With
+[What the Claude Code plugin runs](#what-the-claude-code-plugin-runs)). The exception on Claude Code
+is the three AWS MCP tools that act on AWS: `aws___run_script`, `aws___get_presigned_url` and
+`aws___get_tasks`. `konductor install --harness claude` puts an ask rule for each in the settings
+file it installs into. An ask rule holds in every mode, `bypass` included: an `interactive` pane
+asks you, and a `headless` or `bypass` pane cannot call them. That file applies to every pane for
+the default `$HOME` install (`~/.claude/settings.json`), but only to panes running in the target
+project for a `--target` install (`<target>/.claude/settings.json`). The rules, and the allow rules
+for the five read-only AWS MCP tools, apply to every Claude Code session using that settings file,
+not only Konductor's agents: Claude Code has no per-agent permission settings. `konductor uninstall`
+removes the entries install added and keeps yours. No ask rule is written for a Claude Code plugin
+install, when that settings file cannot be written (install still succeeds and ends by printing the
+rules to add by hand), or for a tool one of your own entries already covers. For a plugin install,
+add `mcp__plugin_konductor_aws-mcp__<tool>` for each of the three to `permissions.ask` yourself (see
+[Install from the Claude plugin marketplace](docs/user-guide/tasks/install-claude-plugin-marketplace.md)
+and [What each agent can do to your machine](docs/user-guide/agents.md#what-each-agent-can-do-to-your-machine)).
+Use the multiplexer orchestrators only in a workspace and with AWS credentials you are willing to
+let an agent act on. With
 `konductor`, Claude Code specialists follow your `~/.claude/settings.json`; on Kiro CLI,
 `k-developer`, `k-architect` and `k-quality-assurance` already run shell commands without asking.
 See [What each agent can do to your machine](docs/user-guide/agents.md#what-each-agent-can-do-to-your-machine).
@@ -445,7 +461,8 @@ mkdir -p .konductor && curl -fsSL https://raw.githubusercontent.com/aws-solution
 ### 🔌 Integrations
 
 AWS MCP comes pre-wired for `konductor`, `k-architect` and `k-developer` on Claude Code and Kiro
-CLI, launched through `mcp-proxy-for-aws-cli==1.7.0`. You need `uvx`. Without it the server fails to
+CLI, launched through `mcp-proxy-for-aws-cli==2.0.0`. You need `uvx`. The proxy needs Python 3.11 to 3.14; `uvx`
+downloads a compatible one if none is installed. Without `uvx` the server fails to
 start and the agents work without AWS lookups. The agents start the proxy with `--skip-auth`, so
 documentation search and skills work without AWS credentials; calls that act on an account still
 need them. `k-architect` and `k-developer` get the full server, including AWS API tools, so scope
@@ -524,7 +541,7 @@ own; servers such as Playwright MCP are yours to configure.
   unless telemetry is off. See [Data Collection](#data-collection) for what is sent and how to turn
   it off.
 - **The bundled AWS MCP server.** `.mcp.json` launches
-  `uvx mcp-proxy-for-aws-cli==1.7.0 https://aws-mcp.us-east-1.api.aws/mcp --metadata AWS_REGION=us-east-1`.
+  `uvx mcp-proxy-for-aws-cli==2.0.0 https://aws-mcp.us-east-1.api.aws/mcp --metadata AWS_REGION=us-east-1`.
   `uvx` downloads that pinned package on first use. The proxy connects to the managed AWS MCP
   endpoint `aws-mcp.us-east-1.api.aws` with the AWS credentials in your environment, which lets
   `k-architect` and `k-developer` read AWS documentation and call AWS APIs.

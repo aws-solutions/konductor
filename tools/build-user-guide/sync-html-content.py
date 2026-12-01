@@ -97,17 +97,30 @@ EDITS = [
      "├── skills/                       79 skills (<name>/SKILL.md"),
     # ---- aws-mcp: pinned, and synth bundles it into Claude Code and Kiro CLI agents ----
     ('reference MCP registry note: synth bundles aws-mcp',
-     'note":"MCP registry entries — aws-mcp (konductor, k-architect, k-developer): command uvx, args mcp-proxy-for-aws-cli==1.7.0, https://aws-mcp.us-east-1.api.aws/mcp, --metadata, AWS_REGION=us-east-1, --skip-auth.'
-     ' playwright-mcp (k-browser): args -y, @playwright/mcp@latest. In Claude Code k-architect, k-developer and k-browser request the corresponding tools via the globs mcp__aws-mcp__* and mcp__playwright-mcp__* rather than launching the servers themselves.'
-     ' konductor requests only five read-only aws-mcp tools: aws___retrieve_skill, aws___search_documentation, aws___read_documentation, aws___list_regions and aws___get_regional_availability.',
-     'note":"MCP registry entries — aws-mcp (konductor, k-architect, k-developer): command uvx, args mcp-proxy-for-aws-cli==1.7.0, https://aws-mcp.us-east-1.api.aws/mcp, --metadata, AWS_REGION=us-east-1, --skip-auth.'
+     'note":"MCP registry entries — aws-mcp (konductor, k-architect, k-developer): command uvx, args mcp-proxy-for-aws-cli==2.0.0, https://aws-mcp.us-east-1.api.aws/mcp, --metadata, AWS_REGION=us-east-1, --skip-auth. playwright-mcp (k-browser): args -y, @playwright/mcp@latest. konductor synth --claude-bundled-mcp-servers aws-mcp (what make synth and the release build run) writes the aws-mcp entry into the Claude Code and Kiro CLI agent files, so konductor, k-architect and k-developer launch it themselves. k-architect and k-developer request all its tools (mcp__aws-mcp__* in Claude Code, @aws-mcp in Kiro CLI). konductor requests only five read-only aws-mcp tools: aws___retrieve_skill, aws___search_documentation, aws___read_documentation, aws___list_regions and aws___get_regional_availability. playwright-mcp is not bundled: k-browser requests its tools (mcp__playwright-mcp__* in Claude Code, @playwright-mcp in Kiro CLI) and you configure the server yourself.',
+     'note":"MCP registry entries — aws-mcp (konductor, k-architect, k-developer): command uvx, args mcp-proxy-for-aws-cli==2.0.0, https://aws-mcp.us-east-1.api.aws/mcp, --metadata, AWS_REGION=us-east-1, --skip-auth.'
      ' playwright-mcp (k-browser): args -y, @playwright/mcp@latest. konductor synth --claude-bundled-mcp-servers aws-mcp (what make synth and the release build run) writes the aws-mcp entry into the Claude Code and Kiro CLI agent files, so konductor, k-architect and k-developer launch it themselves.'
-     ' k-architect and k-developer request all its tools (mcp__aws-mcp__* in Claude Code, @aws-mcp in Kiro CLI). konductor requests only five read-only aws-mcp tools: aws___retrieve_skill, aws___search_documentation, aws___read_documentation, aws___list_regions and aws___get_regional_availability.'
+     ' k-architect and k-developer request the eight known aws-mcp tools by name (such as mcp__aws-mcp__aws___search_documentation in Claude Code and @aws-mcp/aws___search_documentation in Kiro CLI). konductor requests only five read-only aws-mcp tools: aws___retrieve_skill, aws___search_documentation, aws___read_documentation, aws___list_regions and aws___get_regional_availability.'
      ' playwright-mcp is not bundled: k-browser requests its tools (mcp__playwright-mcp__* in Claude Code, @playwright-mcp in Kiro CLI) and you configure the server yourself.'),
+    # ---- k-architect and k-developer name the known aws-mcp tools -----------
+    ("concepts: k-architect per-runtime tool lists",
+     'lists tools as ' + _mono('["@builtin", "subagent", "@aws-mcp"]')
+     + ', while the Claude Code configuration lists '
+     + _mono('["Read", "Write", "Edit", "Bash", "Glob", "Grep", "WebFetch", "WebSearch", "TodoWrite", "mcp__aws-mcp__*"]')
+     + '.',
+     'lists tools as ' + _mono('@builtin') + ' plus the eight known aws-mcp tools by name (such as '
+     + _mono('@aws-mcp/aws___search_documentation') + '), while the Claude Code configuration lists '
+     + _mono('["Read", "Write", "Edit", "Bash", "Glob", "Grep", "WebFetch", "WebSearch", "TodoWrite", "Skill"]')
+     + ' plus the same eight (such as ' + _mono('mcp__aws-mcp__aws___search_documentation') + ').'),
+    ("install claude: aws-mcp tools by name",
+     ' via the glob ' + _mono('mcp__aws-mcp__*') + '.',
+     ' by name, the eight known ones, such as '
+     + _mono('mcp__aws-mcp__aws___search_documentation')
+     + ', so a tool the hosted server adds later is not granted until it is classified.'),
     ("architect card: pinned aws-mcp",
      'MCP: aws-mcp, launched via uvx mcp-proxy-for-aws@latest — allowedTools grants documentation '
      'search/read, region list, and regional availability.',
-     'MCP: aws-mcp, launched via uvx mcp-proxy-for-aws-cli==1.7.0 — allowedTools grants documentation '
+     'MCP: aws-mcp, launched via uvx mcp-proxy-for-aws-cli==2.0.0 — allowedTools grants documentation '
      'search/read, region list, and regional availability.'),
     # ---- every agent loads context/k-core-rules.md ---------------------------
     ('concepts context file paragraph', 'There are two today. <span style="font-family:\'JetBrains Mono\',monospace;font-size:13px;color:var(--tx)">context/k-core-rules.md</span> holds the NEVER DO rules, the writing-habits rule, and the engineering practices, and all 11 agents load it. <span style="font-family:\'JetBrains Mono\',monospace;font-size:13px;color:var(--tx)">context/k-orchestrator-routing-rules.md</span> is loaded by all three orchestrators. The routing rules file contains', 'There are four today. <span style="font-family:\'JetBrains Mono\',monospace;font-size:13px;color:var(--tx)">context/k-core-rules.md</span> holds the NEVER DO rules, the writing-habits rule, and the engineering practices, and all 11 agents load it. <span style="font-family:\'JetBrains Mono\',monospace;font-size:13px;color:var(--tx)">context/k-direct-work.md</span> is loaded by konductor; <span style="font-family:\'JetBrains Mono\',monospace;font-size:13px;color:var(--tx)">context/k-orchestrator-routing-rules.md</span> is loaded by the mux and cmux orchestrators; <span style="font-family:\'JetBrains Mono\',monospace;font-size:13px;color:var(--tx)">context/k-orchestrator-shared.md</span> holds the handoff, split, denial and brief rules, and all three orchestrators load it. The routing rules file contains'),
@@ -341,10 +354,7 @@ EDITS = [
     # double-quoted JS string in the bundle's `data-dc-script` block, which
     # `dc-runtime` compiles with `new Function()`.
     ("ag-access intro para",
-     'paras: ["This is the table to check before you let an agent loose on a repository. '
-     '\\"Write\\" means the agent can create or modify files; \\"shell\\" means it can run '
-     'commands. Kiro CLI values come from clientConfig.kiroCli.allowedTools (fs_write, shell); '
-     'Claude Code values from clientConfig.claudeCli.tools (Write/Edit, Bash)."]',
+     'paras: ["This is the table to check before you let an agent loose on a repository. \\"Write\\" means the agent can create or modify files; \\"shell\\" means it can run commands.", "The two runtimes draw the line in different places. Kiro CLI has two lists: tools is what the agent may use, and reaching for it prompts you; allowedTools is the subset that is pre-approved and runs silently. Every agent here declares @builtin, which carries fs_write and shell, so no agent is incapable of either — the difference is whether it asks first.", "Claude Code has one list. clientConfig.claudeCli.tools is the ceiling: a tool absent from it cannot be used at all. Whether a granted tool prompts is decided by your own ~/.claude/settings.json, which sorts calls into allow, ask, and deny.", "These rows describe agents started by konductor. konductor-mux-orchestrator and konductor-cmux-orchestrator start each specialist with permission checks off (--dangerously-skip-permissions on Claude Code, --trust-all-tools on Kiro CLI), so under them every granted tool runs without asking, MCP tools included. On Claude Code, deny rules in your settings.json still block, and an ask rule denies the call, because each specialist runs with -p and can\'t prompt. Add deny rules for anything a dispatched agent must never do."]',
      'paras: ["This is the table to check before you let an agent loose on a repository. '
      '\\"Write\\" means the agent can create or modify files; \\"shell\\" means it can run '
      'commands.", "The two runtimes draw the line in different places. Kiro CLI has two lists: '
@@ -355,12 +365,27 @@ EDITS = [
      'tool absent from it cannot be used at all. Whether a granted tool prompts is decided by '
      'your own ~/.claude/settings.json, which sorts calls into allow, ask, and deny.", "These '
      'rows describe agents started by konductor. konductor-mux-orchestrator and '
-     'konductor-cmux-orchestrator start each specialist with permission checks off '
-     '(--dangerously-skip-permissions on Claude Code, --trust-all-tools on Kiro CLI), so under '
-     'them every granted tool runs without asking, MCP tools included. On Claude Code, deny rules '
-     'in your settings.json still block, and an ask rule denies the call, because each specialist '
-     'runs with -p and can\'t prompt. Add deny rules for anything a dispatched agent must never '
-     'do."]'),
+     'konductor-cmux-orchestrator start each specialist in its own pane. On Kiro CLI it runs with '
+     '--trust-all-tools, so every granted tool runs without asking, MCP tools included. On Claude '
+     'Code, KONDUCTOR_DISPATCH_PERMISSION_MODE (or the plugin\'s dispatch_permission_mode option) '
+     'decides: interactive, the default, asks you in the pane; headless runs with -p, accepts file '
+     'edits and denies any other call that would prompt unless your permissions.allow allows it; '
+     'and the opt-in bypass runs with --dangerously-skip-permissions, for isolated environments '
+     'only. In headless and bypass, deny rules in your settings.json still block, and an ask rule '
+     'denies the call, because the child runs with -p and can\'t prompt. konductor install '
+     '--harness claude sets an ask rule for each AWS MCP tool that acts on AWS (aws___run_script, '
+     'aws___get_presigned_url and aws___get_tasks) in the settings file it installs into. An '
+     'interactive pane that file applies to asks you before each call, and a headless or bypass '
+     'pane cannot call them: every pane for the default $HOME install, and only panes running in '
+     'the target project for a --target install. These rules apply to every Claude Code '
+     'session using that settings file, not only Konductor\'s agents, because Claude Code has no '
+     'per-agent permission settings. No ask rule is written for a Claude '
+     'Code plugin install (add them yourself), when the settings file cannot be written (install '
+     'still succeeds and ends by printing the rules to add by hand), or for a tool one of your own '
+     'deny rules covers or one of your allow entries names exactly (a broad allow such as '
+     'mcp__aws-mcp__* does not count). Calls to these tools need a person to approve them; '
+     'run that work from konductor or an interactive pane. Add deny rules for anything a '
+     'dispatched agent must never do."]'),
     ("ag-access rows",
      '          { k: "konductor", v: "no / no · YES / YES" },\n'
      '          { k: "konductor-mux-orchestrator", v: "no / YES · YES / YES" },\n'
@@ -622,6 +647,13 @@ EDITS = [
     ("faq: kiro-spec-workflow output",
      '{ k: "kiro-spec-workflow", v: ".kiro/specs/<feature-name>/ \u2014 three files" },',
      '{ k: "kiro-spec-workflow", v: ".kiro/specs/<feature-name>/: three spec files and .config.kiro" },'),
+    ("k-verify flow: CDK step waits for trust",
+     '"Only if CDK code is present: cdk ls → cdk diff → cdk synth, flagging unexpected stack changes."',
+     '"Only if CDK code is present, and only once you confirm the app is trusted: cdk ls and cdk synth --strict, then cdk diff only on request, flagging unexpected stack changes."'),
+    ("k-verify know: CDK trust gate",
+     '{ title: "The final checklist is all-or-nothing.", body: "Seven items: success criteria met, build passes, tests pass, lint passes, manual verification complete, no regressions, documentation updated if applicable. Any failure means the task is not complete." }',
+     '{ title: "The final checklist is all-or-nothing.", body: "Seven items: success criteria met, build passes, tests pass, lint passes, manual verification complete, no regressions, documentation updated if applicable. Any failure means the task is not complete." },\n'
+     '          { title: "CDK commands wait for your confirmation; build, test and lint do not.", body: "cdk synth, cdk ls and cdk diff all run the CDK app\'s own code, and cdk diff also reads the deployed stack, so the SOP runs none of them until you confirm the CDK app is trusted to run where the agent is working. A CDK app the agent created in the same session, or one you say you own, counts as confirmed. Editing a checkout under review does not make it trusted, so the agent asks first. Once you confirm, it runs cdk ls and cdk synth --strict. If you have not named credentials, it runs both with --no-lookups and reports a missing-context failure as not run (needs a context lookup). It runs cdk diff only when you also ask for a check against the deployed stack, and it runs cdk diff and any context lookup only with the credentials you name. Without confirmation it validates an existing cdk.out/ template or reads the stacks, and reports all three commands as not run. It never deploys, bootstraps or creates a change set. Steps 2 to 4 already run the checkout\'s code, so what this gate adds is that nothing reaches an AWS account without your confirmation and the credentials you name." }'),
 ]
 
 _PREREQ_MONO = "<span style=\"font-family:'JetBrains Mono',monospace;font-size:12.5px;color:var(--tx)\">{}</span>"
@@ -652,7 +684,7 @@ _AWS_MCP_KIRO_CONFIG = """{
     "aws-mcp": {
       "command": "uvx",
       "args": [
-        "mcp-proxy-for-aws-cli==1.7.0",
+        "mcp-proxy-for-aws-cli==2.0.0",
         "https://aws-mcp.us-east-1.api.aws/mcp",
         "--metadata",
         "AWS_REGION=us-east-1",
@@ -753,7 +785,7 @@ ROSTER = [
      '      sec("faq-mode", "Coordinator mode", "How do I make konductor hand every change to a specialist?", {\n        paras: ["Set the coordinator orchestration mode by hand in ~/.konductor/config.yml. There is no command for it. Only that file is read; a value in a project\'s .konductor/config.yml is ignored, and konductor doctor reports it. The next konductor session picks it up, with no reinstall.", "The first reply of every konductor session states the mode. It should read Orchestration: coordinator. Orchestration: auto (default) with coordinator set means no session-start hook output arrived: run konductor doctor, then see Troubleshooting 9.", "The hook acts only for the install that wired it; see Orchestration mode in cli/README.md for where it may point."],\n        bullets: ["Kiro CLI v3 and Claude Code installed with konductor install: supported. The Claude Code plugin does not wire the hook, so coordinator mode is not available there yet.", "Kiro CLI v2: not supported. The hook is wired but untested there, and a session it does not reach runs as auto."],\n        code: "# ~/.konductor/config.yml\\norchestration:\\n  mode: coordinator   # or auto (the default)", codeLang: "YAML" }),\n      sec("faq-data", "Is my data sent anywhere?"'),
     ('troubleshooting 9: coordinator mode not applied',
      'code: "cat ~/.konductor/config.yml" })\n    ]\n  },\n  help: {',
-     'code: "cat ~/.konductor/config.yml" }),\n      sec("t-9", "9: coordinator mode not applied", "9. The first reply says Orchestration: auto but I set coordinator", {\n        paras: ["SYMPTOM: ~/.konductor/config.yml sets orchestration.mode: coordinator, but the first reply of a konductor session reads Orchestration: auto (default) or Orchestration: auto (fallback: ...), and konductor writes files itself.", "CAUSE: Orchestration: auto (default) with coordinator set means no session-start hook output arrived. Either the harness did not deliver it, or the hook did not recognise the session as a konductor session from a Konductor install and printed nothing. Orchestration: auto (fallback: <reason>) means the hook ran but could not apply coordinator; the reason names why. Either way the session runs as auto. After a resume, Orchestration: auto without (default) means the mode was changed to auto since the session started.", "FIX: Run konductor doctor and fix what its orchestration row names."],\n        bullets: ["The value must be exactly auto or coordinator, in ~/.konductor/config.yml. A project .konductor/config.yml value is ignored; doctor reports it.", "Installed as the Claude Code plugin? The plugin does not wire the hook, so coordinator mode is not available there. konductor doctor and konductor update apply to CLI installs only.", "A missing hook or rules file: run konductor update.", "Orchestration: auto (fallback: the install at <path> owns the konductor session but its session-start hook is not wired ...): a nearer Konductor install owns the session and its own hook is missing for this harness. Run konductor update in the path the line names. konductor doctor under coordinator runs the same persona load as the hook, so it reports an over-budget digest as failed and an install root outside your home that is not a git checkout root as warn.", "doctor passes but the line still does not arrive: check that the session runs the konductor agent of the install doctor checked, then check the harness. Kiro CLI v3 and Claude Code installed with konductor install are supported. Kiro CLI v2 is not; its hook is wired but untested, so use v3 or Claude Code for coordinator sessions.", "On Kiro CLI v3 the rules may not come back after /compact. A coordinator session that starts writing files itself after a compaction has lost them; start a new session."],\n        code: "konductor doctor" })\n    ]\n  },\n  help: {'),
+     'code: "cat ~/.konductor/config.yml" }),\n      sec("t-9", "9: coordinator mode not applied", "9. The first reply says Orchestration: auto but I set coordinator", {\n        paras: ["SYMPTOM: ~/.konductor/config.yml sets orchestration.mode: coordinator, but the first reply of a konductor session reads Orchestration: auto (default) or Orchestration: auto (fallback: ...), and konductor writes files itself.", "CAUSE: Orchestration: auto (default) with coordinator set means no session-start hook output arrived. Either the harness did not deliver it, or the hook did not recognise the session as a konductor session from a Konductor install and printed nothing. Orchestration: auto (fallback: <reason>) means the hook ran but could not apply coordinator; the reason names why. Either way the session runs as auto. After a resume, Orchestration: auto without (default) means the mode was changed to auto since the session started.", "FIX: Run konductor doctor and fix what its orchestration row names."],\n        bullets: ["The value must be exactly auto or coordinator, in ~/.konductor/config.yml. A project .konductor/config.yml value is ignored; doctor reports it.", "Installed as the Claude Code plugin? The plugin does not wire the hook, so coordinator mode is not available there. konductor doctor and konductor update apply to CLI installs only.", "A missing hook or rules file: run konductor update.", "Orchestration: auto (fallback: the install at <path> owns the agent of this session but its session-start hook is not wired ...): a nearer Konductor install owns the session and its own hook is missing for this harness. Run konductor update in the path the line names. konductor doctor under coordinator runs the same persona load as the hook, so it reports an over-budget digest as failed and an install root outside your home that is not a git checkout root as warn.", "doctor passes but the line still does not arrive: check that the session runs the konductor agent of the install doctor checked, then check the harness. Kiro CLI v3 and Claude Code installed with konductor install are supported. Kiro CLI v2 is not; its hook is wired but untested, so use v3 or Claude Code for coordinator sessions.", "On Kiro CLI v3 the rules may not come back after /compact. A coordinator session that starts writing files itself after a compaction has lost them; start a new session."],\n        code: "konductor doctor" })\n    ]\n  },\n  help: {'),
     ('concepts: digest is hook output',
      'rather than doing them themselves.</p>\n          </section>\n\n          <section id="c-delegation"',
      'rather than doing them themselves.</p>\n            <p style="margin:20px 0 0;font-size:16px;line-height:1.75;color:var(--mu)"><span style="font-family:\'JetBrains Mono\',monospace;font-size:13px;color:var(--tx)">context/k-coordinator-digest.md</span> also lives in <span style="font-family:\'JetBrains Mono\',monospace;font-size:13px;color:var(--tx)">context/</span>, but no agent loads it: the session-start hook prints it into a coordinator session. In that mode konductor also reads the routing rules file (see the FAQ entry Coordinator mode).</p>\n          </section>\n\n          <section id="c-delegation"'),
@@ -841,7 +873,8 @@ ROSTER = [
     ("prerequisites integrations: aws-mcp needs",
      _PREREQ_UVX + " installed, plus AWS credentials in " + _PREREQ_CREDS
      + " or environment variables. Both agents work without credentials, just without AWS lookups.</div>",
-     _PREREQ_UVX + " installed. Documentation search and skills work without AWS credentials; calls that"
+     _PREREQ_UVX + " installed. The proxy needs Python 3.11 to 3.14; " + _PREREQ_UVX + " downloads a compatible one if"
+     " none is installed. Documentation search and skills work without AWS credentials; calls that"
      " act on an AWS account need credentials in " + _PREREQ_CREDS + " or environment variables.</div>"),
     ("install-kiro-cli integrations: intro",
      "Two are pre-configured in the agent specs and need only their local dependency.</p>",
@@ -857,8 +890,9 @@ ROSTER = [
      + _mono("--skip-auth") + ", documentation search and skills work without AWS credentials. Configure"
      " credentials in " + _mono("~/.aws/credentials") + " or environment variables only for calls that"
      " act on an AWS account.</p>",
-     _mono("k-developer") + ". Install " + _mono("uvx") + ". Their agent files carry an " + _mono("aws-mcp")
-     + " entry in " + _mono("mcpServers") + ", launched via " + _mono("uvx mcp-proxy-for-aws-cli==1.7.0")
+     _mono("k-developer") + ". Install " + _mono("uvx") + ". The proxy needs Python 3.11 to 3.14; "
+     + _mono("uvx") + " downloads a compatible one if none is installed. Their agent files carry an " + _mono("aws-mcp")
+     + " entry in " + _mono("mcpServers") + ", launched via " + _mono("uvx mcp-proxy-for-aws-cli==2.0.0")
      + " with " + _mono("--skip-auth") + ", so you do not add it to your own MCP config. Without "
      + _mono("uvx") + " the server fails to start and the agents still work, just without AWS lookups."
      " The first start downloads the proxy through " + _mono("uvx") + ", which can delay the agent's"
