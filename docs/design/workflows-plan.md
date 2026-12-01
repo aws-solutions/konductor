@@ -433,7 +433,12 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   outputs and checks above. Only `ingest` is given `diff_input`; it writes the change itself to a declared output
   that every stage judging the change reads, because a stage is its own session and cannot read a param of the run.
   Which lenses ran travels from the reuse pass to the verdict on one `Passes run:` line, since a lens that found
-  nothing and a lens that never ran are different things and only the first may be approved. The verdict always
+  nothing and a lens that never ran are different things and only the first may be approved. Each pass writes its
+  findings file whatever happens, with its own status on the first line, so a lens that could not complete leaves
+  the declared output its stage is judged by instead of blocking the stage and halting the run before the verdict
+  can cap it; the reuse pass reads those status lines to build the `Passes run:` line. A session that dies without
+  writing anything still blocks its stage, which is what the re-spawn of the SOP needs the retry and
+  continue-after-block semantics of a later slice for. The verdict always
   writes the report to its declared output, which is the file the check names, and copies it to `output_file` when
   that names another path, so the check holds for any value of it. Each review stage loads the skill the SOP gives it, named in its prompt because the
   format has no key for a skill, and the checker runs `adversarial-code-review` in Validator Mode; the skill, not
@@ -446,7 +451,9 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   prompt to a golden file. It touches no engine source. Left for the engine: build the file into
   the binary under `library/<name>`, reach it from the lookup, raise `BUILD_SLICE` past 3a so the file's
   `params.<name>`, `stages[].outputs` and `stages[].done_when` are honored rather than reported as
-  `NOT_SUPPORTED_BY_THIS_BUILD`, and run it on the fake and the real harnesses. The golden files then gain the
+  `NOT_SUPPORTED_BY_THIS_BUILD`, and run it on the fake and the real harnesses, including a run where one lens
+  reports that it could not complete and the report comes out incomplete, and one where a lens's session dies,
+  which needs the retry and continue-after-block semantics of a later slice. The golden files then gain the
   `Files this stage must write:` line of slice 2 and are regenerated.
 
 ## Slices not in the first release
