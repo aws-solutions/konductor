@@ -77,8 +77,8 @@ For code changes, follow these phases in order. Do not skip phases. For a docume
 After generating an artifact (a design doc, a plan, a policy, infrastructure code, an API model or user-facing text):
 
 1. Run the checker that your orchestrator's Verification Protocol or the Direct Work rules name for the artifact.
-2. The checker must pass before you present the artifact: no CRITICAL or IMPORTANT finding, or the pass verdict the checker defines. If your skill tool does not list that checker, do not present the artifact as verified; say in your reply which checker still has to run. If no checker applies, say so in the evidence and name what you checked instead.
-3. If checker finds CRITICAL issues — fix them, re-run checker, then present
+2. The checker must pass before you present the artifact: no CRITICAL or IMPORTANT finding, or the pass verdict the checker defines. If your skill tool does not list that checker, do not present the artifact as verified: an orchestrator spawns the reviewer the Direct Work rules name, and a specialist says in its reply which checker still has to run. If no checker applies, say so in the evidence and name what you checked instead.
+3. If the checker does not pass, fix its findings, re-run it, then present.
 4. Include checker score in evidence
 
 ## When You Cannot Verify
