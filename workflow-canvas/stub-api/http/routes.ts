@@ -9,6 +9,7 @@ import { badName } from '../core/errors.ts';
 import type { WorkflowApi } from '../core/workflow-api.ts';
 import {
   readCheckRequest,
+  readCreateWorkflowRequest,
   readLibraryCopyRequest,
   readRunRequest,
   readSaveRequest,
@@ -115,6 +116,19 @@ export function buildRoutes(
           id: 'saveWorkflow',
           secured: true,
           handle: ({ body }) => ok(api.saveWorkflow(readSaveRequest(body))),
+        },
+      },
+    },
+    {
+      pattern: /^\/api\/workflows$/,
+      operations: {
+        POST: {
+          id: 'createWorkflow',
+          secured: true,
+          handle: ({ body }) => {
+            const { name, text } = readCreateWorkflowRequest(body);
+            return ok(api.createWorkflow(name, text));
+          },
         },
       },
     },

@@ -1,0 +1,238 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The shipped review workflow, ported from `agent-sops/k-adversarial-pull-request-review.sop.md`.
+//!
+//! The port uses keys of slices 2 and 3a (`params.<name>`, `stages[].outcome`, `stages[].outputs`,
+//! `stages[].done_when`), which this build does not know yet, so `check_text` reports each of them as
+//! `NOT_SUPPORTED_BY_THIS_BUILD` and gives back no workflow. These tests therefore read the file with the YAML
+//! loader and hold it to what can be held at slice 1: that the SOP's steps all reach a stage, that the personas stay
+//! apart, and that the stage prompts are the ones in the golden files. Building the file into the binary, raising
+//! `BUILD_SLICE` and running the port end to end are the engine's own steps.
+
+mod common;
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use common::MemorySource;
+use workflow_core::diagnostic::Code;
+use workflow_core::model::Stage;
+use workflow_core::source_map::SourceMap;
+use workflow_core::yaml::{load, Node};
+use workflow_core::{check_text, stage_prompt};
+
+const NAME: &str = "k-adversarial-pull-request-review";
+
+/// Each step of the SOP, by its heading number, and the stage that does it.
+const STAGE_OF_STEP: &[(&str, &str)] = &[
+    ("0", "ingest"),
+    ("1", "ingest"),
+    ("2", "review-security"),
+    ("2", "review-integrity"),
+    ("2", "review-schema"),
+    ("3", "review-reuse"),
+    ("4", "validate"),
+    ("5", "filter"),
+    ("6", "verdict"),
+];
+
+/// Each step the port leaves out, and why. A step is here or in `STAGE_OF_STEP`, never in neither.
+const LEFT_OUT: &[(&str, &str)] = &[(
+    "0.5",
+    "Loading the prior review state is a documented no-op in Konductor: no mapping to a pull request's earlier \
+     review threads exists, so there is nothing for a stage to load. The ingest stage records that the filtering \
+     is unavailable, which the SOP asks for in place of it.",
+)];
+
+fn repo_file(relative: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(relative)
+}
+
+fn port_text() -> String {
+    let path = repo_file("library/k-adversarial-pull-request-review.yml");
+    fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()))
+}
+
+fn sop_text() -> String {
+    let path = repo_file("../agent-sops/k-adversarial-pull-request-review.sop.md");
+    fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()))
+}
+
+fn golden(name: &str) -> String {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden").join(name);
+    fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()))
+}
+
+/// The value of a key of a mapping, as its scalar text.
+fn text_of(node: &Node, key: &str) -> Option<String> {
+    let Node::Map(map) = node else { return None };
+    map.entries
+        .iter()
+        .find(|entry| entry.key.text == key && !entry.duplicate)
+        .and_then(|entry| match &entry.value {
+            Node::Scalar(scalar) => Some(scalar.text.clone()),
+            _ => None,
+        })
+}
+
+/// The stages of the port as slice 1 knows a stage: its name, its agent and its authored prompt.
+fn stages_of(text: &str) -> Vec<Stage> {
+    let map = SourceMap::new(text);
+    let loaded = load(text, &map);
+    assert!(!loaded.is_unreadable(), "the port is not readable YAML: {:#?}", loaded.problems);
+    let root = loaded.root.expect("the port has a root node");
+    let Node::Map(root) = &root else { panic!("the root of the port is a mapping") };
+    let stages = root
+        .entries
+        .iter()
+        .find(|entry| entry.key.text == "stages")
+        .map(|entry| &entry.value)
+        .expect("the port declares stages");
+    let Node::Seq(stages) = stages else { panic!("`stages` is a list") };
+    stages
+        .items
+        .iter()
+        .map(|item| Stage {
+            name: text_of(item, "name").expect("a stage has a name"),
+            agent: text_of(item, "agent").expect("a stage has an agent"),
+            prompt: text_of(item, "prompt"),
+            prompt_file: text_of(item, "prompt_file"),
+        })
+        .collect()
+}
+
+/// The goal the port runs with when the run gives none: the default of `params.goal`.
+fn default_goal(text: &str) -> String {
+    text.lines()
+        .skip_while(|line| !line.starts_with("params:"))
+        .find_map(|line| line.trim().strip_prefix("default: ").map(str::to_string))
+        .expect("params.goal declares a default")
+}
+
+fn outcome(text: &str) -> String {
+    text.lines()
+        .find_map(|line| line.trim().strip_prefix("outcome: ").map(str::to_string))
+        .expect("the intent declares an outcome")
+}
+
+/// The numbered steps of the SOP, as `## Steps` heads them: `### 0.5. Load Prior Review State`.
+fn sop_steps(markdown: &str) -> Vec<String> {
+    markdown
+        .lines()
+        .filter_map(|line| line.strip_prefix("### "))
+        .filter_map(|head| head.split_once(". ").map(|(number, _)| number.trim().to_string()))
+        .filter(|number| number.chars().all(|c| c.is_ascii_digit() || c == '.'))
+        .collect()
+}
+
+#[test]
+fn every_step_of_the_sop_reaches_a_stage_or_is_left_out_with_a_reason() {
+    let steps = sop_steps(&sop_text());
+    assert!(steps.len() >= 7, "the SOP has numbered steps: {steps:?}");
+
+    for step in &steps {
+        let mapped: Vec<&str> = STAGE_OF_STEP
+            .iter()
+            .filter(|(number, _)| number == step)
+            .map(|(_, stage)| *stage)
+            .collect();
+        let left_out = LEFT_OUT.iter().find(|(number, _)| number == step);
+        match (mapped.is_empty(), left_out) {
+            (true, None) => panic!("step {step} of the SOP is in no stage and is not listed as left out"),
+            (false, Some(_)) => panic!("step {step} is both mapped to {mapped:?} and listed as left out"),
+            _ => {}
+        }
+        if let Some((_, reason)) = left_out {
+            assert!(reason.len() > 40, "step {step} needs a reason worth reading");
+        }
+    }
+}
+
+#[test]
+fn every_stage_of_the_port_does_a_step_of_the_sop() {
+    let names: Vec<String> = stages_of(&port_text()).into_iter().map(|stage| stage.name).collect();
+    for name in &names {
+        assert!(
+            STAGE_OF_STEP.iter().any(|(_, stage)| stage == name),
+            "the stage {name} does no step of the SOP",
+        );
+    }
+    for (step, stage) in STAGE_OF_STEP {
+        assert!(names.iter().any(|name| name == stage), "step {step} names the missing stage {stage}");
+    }
+}
+
+#[test]
+fn the_steps_the_port_maps_are_the_steps_the_sop_has() {
+    let steps = sop_steps(&sop_text());
+    for (step, stage) in STAGE_OF_STEP {
+        assert!(steps.iter().any(|have| have == step), "{stage} maps step {step}, which the SOP does not have");
+    }
+    for (step, _) in LEFT_OUT {
+        assert!(steps.iter().any(|have| have == step), "step {step} is left out but the SOP does not have it");
+    }
+}
+
+#[test]
+fn the_generators_and_the_checker_are_different_agents() {
+    let agents: BTreeMap<String, String> = stages_of(&port_text())
+        .into_iter()
+        .map(|stage| (stage.name, stage.agent))
+        .collect();
+
+    for pass in ["review-security", "review-integrity", "review-schema", "review-reuse"] {
+        assert_eq!(agents.get(pass).map(String::as_str), Some("k-developer"), "{pass} is a generator pass");
+    }
+    for judge in ["validate", "filter", "verdict"] {
+        assert_eq!(agents.get(judge).map(String::as_str), Some("k-architect"), "{judge} judges findings");
+    }
+}
+
+#[test]
+fn no_stage_goes_to_an_agent_that_cannot_write_its_findings() {
+    // `k-researcher` is the one shipped agent with no shell or file-write tool on either harness, so a review stage
+    // cannot use it: the stage has to leave its findings in a file.
+    for stage in stages_of(&port_text()) {
+        assert_ne!(stage.agent, "k-researcher", "the stage {} must write a file", stage.name);
+    }
+}
+
+#[test]
+fn every_stage_authors_its_own_prompt() {
+    for stage in stages_of(&port_text()) {
+        let prompt = stage.prompt.unwrap_or_default();
+        assert!(prompt.len() > 80, "the stage {} needs a prompt of its own", stage.name);
+        assert!(stage.prompt_file.is_none(), "the stage {} embeds its prompt", stage.name);
+    }
+}
+
+#[test]
+fn the_stage_prompts_match_their_golden_files() {
+    let text = port_text();
+    let stages = stages_of(&text);
+    let goal = default_goal(&text);
+    let outcome = outcome(&text);
+
+    for (index, stage) in stages.iter().enumerate() {
+        let name = format!("library-review-{}-{}.txt", index + 1, stage.name);
+        assert_eq!(stage_prompt(&goal, &outcome, &stages, index), golden(&name), "{name}");
+    }
+}
+
+#[test]
+fn this_build_refuses_the_port_only_for_the_keys_of_slices_2_and_3a() {
+    let text = port_text();
+    let checked = check_text(NAME, &text, &MemorySource::default());
+
+    let unexpected: Vec<&str> = checked
+        .diagnostics
+        .iter()
+        .filter(|d| d.code != Code::NotSupportedByThisBuild)
+        .map(|d| d.code.as_str())
+        .collect();
+    assert_eq!(unexpected, Vec::<&str>::new(), "{:#?}", checked.diagnostics);
+    assert!(
+        !checked.diagnostics.is_empty(),
+        "this build is at slice 1, so the port's later keys are still refused; raise BUILD_SLICE and delete this test",
+    );
+}

@@ -111,6 +111,7 @@ pub const KEY_TABLE: &[KeyEntry] = &[
     kind("stages[].agent", S1),
     key("stages[].prompt", S1),
     key("stages[].prompt_file", S1),
+    key("stages[].outcome", S2),
     key("stages[].outputs", S2),
     key("stages[].done_when", S3A),
     kind("stages[].run", S3B),
