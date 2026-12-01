@@ -527,15 +527,15 @@ v5q_arm() {
 # v5q_pinned: true when R is still at the commit the arm was frozen at (always true in tests, which freeze nothing).
 v5q_pinned() { [ -n "$V5Q_ARM" ] || [ "$GIT_CHECK" = 0 ] || [ "$(git -C "$R" rev-parse HEAD)" = "$(node "$V5QP" get "$V5Q" benchSha)" ]; }
 
-# worst_of RUNS LIM: what the next run under RUNS may cost: the larger of LIM and the largest charge seen there.
-worst_of() { node -p "Math.max($2, $(node "$STUDY" largest "$1"))"; }
+# hard_worst RUNS LIM: what the next run under RUNS may cost: the larger of LIM and the largest charge seen there.
+hard_worst() { node -p "Math.max($2, $(node "$STUDY" largest "$1"))"; }
 
 # sp_fit: one line: how many of the skillprobe runs left are sure to start under SP_CAP at the worst case each, and which may
 # not. A cell with a done mark is not left; one whose result is already written (a stop the bench resumes) costs nothing more.
 sp_fit() {
   local task arm rep U here worst left n=0 sure=0 rest=""
   read -r here _ < <(node "$STUDY" spent "$SP/runs")
-  worst=$(worst_of "$SP/runs" "$SP_LIMIT")
+  worst=$(hard_worst "$SP/runs" "$SP_LIMIT")
   left=$(calc "$SP_CAP - $here")
   while read -r task arm rep; do
     U=$SP/runs/SP/$task/$arm/r$rep
@@ -563,7 +563,7 @@ hard_run() {
   left=$(calc "$cap - $here")
   # A run can be charged past its limit (engine v3 meters at turn ends), so the next one needs the larger of its limit and the
   # largest charge seen in this step; the cap is then never passed by more than one run beyond the largest seen (D-347).
-  need=$(worst_of "$runs" "$lim")
+  need=$(hard_worst "$runs" "$lim")
   node -e "process.exit($left >= $need ? 0 : 1)" || stop "cap: $here credits spent of $cap; $left left is under the $need a $arm run may cost (the larger of its limit $lim and the largest charge seen, $(node "$STUDY" largest "$runs")), so $task $arm r$rep does not start"
   # shellcheck disable=SC2207
   A=($(arm_flags "$arm"))
