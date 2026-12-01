@@ -334,7 +334,7 @@ EDITS = [
      'REACH FOR IT: You are moving from requirements into design and want the architect to start from something structured. · DECLARED BY',
      'REACH FOR IT: Requirements and stories already exist and you are handing them to the architect. With no requirements yet, write user stories first. · DECLARED BY'),
     ("skills catalog: verification row",
-     '"k":"verification","v":"Use when you fix a bug, add a feature or refactor, and before saying it is done: run tests before and after, show the output, run the checker skill. Covers TDD, test-first, spec-first and maker-checker. Not for reviewing someone else\'s diff (use code-review).',
+     '"k":"verification","v":"Evidence-collection protocol: run the work, show the command and output, and run the matching checker skill. Covers TDD and the maker-checker pattern.',
      '"k":"verification","v":"Use when you fix a bug, add a feature or refactor, and before saying it is done: run tests before and after and show the output. Run the checker your orchestrator names, or say which one has not run. Covers TDD, test-first, spec-first and maker-checker. Not for reviewing someone else\'s diff (use code-review).'),
     ("skills catalog: verification reach",
      'REACH FOR IT: Before calling any code, build, document or infrastructure task done. Orchestrators carry it, and on Claude Code it is preloaded into k-architect, k-developer and k-quality-assurance subagents. · DECLARED BY: architect, developer, QA, all 3 orchestrators',
