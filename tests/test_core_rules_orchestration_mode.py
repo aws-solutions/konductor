@@ -48,8 +48,14 @@ def test_section_gives_the_default_statement():
 
 
 def test_section_body_is_small():
-    # 726 bytes measured after the "newest block sets the mode" sentence.
-    assert len(_section_body().encode()) <= 750
+    # 913 bytes measured after the sentence on how `auto` chooses solo or team.
+    assert len(_section_body().encode()) <= 940
+
+
+def test_auto_mode_names_the_plan_line():
+    body = _section_body()
+    assert "In `auto` you choose per task between working alone and bringing in specialists" in body
+    assert "`Plan:` line" in body
 
 
 def test_rule_11_trusts_only_session_start_hook_output():
