@@ -72,7 +72,7 @@ For code changes, follow these phases in order. Do not skip phases. For a docume
 
 ## Maker-Checker Integration
 
-After generating any artifact (design doc, implementation guide, specification):
+After generating an artifact (a design doc, a plan, a policy, infrastructure code, an API model or user-facing text; the table below lists them):
 
 1. Run the checker skill for the artifact, using the table below
 2. Checker must score PASS before presenting to user, unless the artifact is not in the table below and the evidence says so, or its checker is one your skill tool does not list and your reply names it as still to run (see below the table)
@@ -104,7 +104,7 @@ If the repo has no tests, or they cannot run here (no runtime, a missing service
 These are NOT verification:
 
 - "I believe this works" — not evidence. Run it.
-- "The code looks correct" — not evidence. Compile it.
+- "The code looks correct" — not evidence. Compile it, unless nothing can build or run here and the reply names that gap (see When You Cannot Verify).
 - "Tests should pass" — not evidence. Execute them and show output.
 - Skipping verification because "it's a small change" — all changes need evidence.
 - Deleting failing tests instead of fixing code — fix the code, never delete the test.
@@ -140,7 +140,7 @@ These patterns produce wrong conclusions:
 
 **CRITICAL (immediate stop):**
 
-- Task declared complete with no evidence provided
+- Task declared complete with no evidence provided, except a gap named in the reply as When You Cannot Verify says
 - Test output not shown when tests were claimed to pass
 - Failing tests deleted or skipped instead of code being fixed
 - Artifact presented to user without checker validation, unless the artifact is not in the checker table and the evidence says so, or the reply names a checker your skill tool does not list as still to run
