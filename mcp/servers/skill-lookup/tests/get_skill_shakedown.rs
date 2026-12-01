@@ -835,6 +835,79 @@ async fn get_skill_returns_not_found_for_installed_skill_excluded_by_name_filter
     drop(guard);
 }
 
+/// `get_skill` on a name that is no skill but is a declared SOP returns
+/// that SOP's body (the one `prompts/get` serves), over the real binary
+/// with both `--skills-dir` and `--agent-sop-paths`. A skill name still
+/// wins, and a name that is neither is still `skill not found`.
+#[tokio::test]
+async fn get_skill_falls_back_to_a_declared_sop_body() {
+    const SOP_BODY: &str = "# k-plan\n\nStep 1: plan.\n";
+    let base = fresh_skills_dir("sop-fallback");
+    let guard = TempDirGuard(base.clone());
+    let skills_root = base.join("skills");
+    let sop_root = base.join("sops");
+    std::fs::create_dir_all(&sop_root).expect("create SOP dir");
+    write_skill_file(&skills_root, "verification", "A skill", "skill body.\n");
+    let sop_path = sop_root.join("k-plan.sop.md");
+    std::fs::write(&sop_path, SOP_BODY).expect("write SOP");
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_skill-lookup-mcp"))
+        .arg("--skills-dir")
+        .arg(&skills_root)
+        .arg("--agent-sop-paths")
+        .arg(&sop_root)
+        .env_remove("HOME")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .spawn()
+        .expect("failed to spawn skill-lookup-mcp");
+    let mut stdin = child.stdin.take().expect("child stdin not piped");
+    let mut reader = BufReader::new(child.stdout.take().expect("child stdout not piped"));
+    complete_handshake(&mut stdin, &mut reader).await;
+
+    let sop = call_get_skill(
+        &mut stdin,
+        &mut reader,
+        2,
+        serde_json::json!({"name": "k-plan"}),
+    )
+    .await;
+    assert_eq!(expect_success_body(&sop), SOP_BODY);
+
+    let skill = call_get_skill(
+        &mut stdin,
+        &mut reader,
+        3,
+        serde_json::json!({"name": "verification"}),
+    )
+    .await;
+    assert!(expect_success_body(&skill).contains("skill body."));
+
+    let neither = call_get_skill(
+        &mut stdin,
+        &mut reader,
+        4,
+        serde_json::json!({"name": "k-verify"}),
+    )
+    .await;
+    let (code, message) = expect_error(&neither);
+    assert_eq!(code, INVALID_PARAMS, "{message:?}");
+    assert!(message.starts_with("skill not found: k-verify"));
+
+    drop(stdin);
+    let status = timeout(IO_TIMEOUT, child.wait())
+        .await
+        .expect("timed out waiting for skill-lookup-mcp to exit")
+        .expect("failed to wait on child process");
+    assert!(
+        status.success(),
+        "skill-lookup-mcp did not exit cleanly: {status:?}"
+    );
+    drop(guard);
+}
+
 /// Writes `<skills_root>/<skill>/references/<file>`.
 fn write_reference_file(skills_root: &Path, skill: &str, file: &str, body: &str) {
     let refs = skills_root.join(skill).join("references");
@@ -993,4 +1066,141 @@ async fn get_skill_oversized_reference_is_rejected_over_stdio() {
         drop(stdin);
     })
     .await;
+}
+
+/// The SOP fallback and the reference-file form work together on one server: a skill, one of its
+/// reference files and a declared SOP all answer `get_skill`, and a reference name whose skill part
+/// is an SOP (no skill of that name) is still `skill not found`, not the SOP body.
+#[tokio::test]
+async fn get_skill_serves_a_skill_its_reference_and_a_declared_sop_together() {
+    const SOP_BODY: &str = "# k-plan\n\nStep 1: plan.\n";
+    const REF_BODY: &str = "# Checklist\n\nCheck the diff.\n";
+    let base = fresh_skills_dir("sop-and-reference");
+    let guard = TempDirGuard(base.clone());
+    let skills_root = base.join("skills");
+    let sop_root = base.join("sops");
+    std::fs::create_dir_all(&sop_root).expect("create SOP dir");
+    write_skill_file(&skills_root, "verification", "A skill", "skill body.\n");
+    write_reference_file(&skills_root, "verification", "checklist.md", REF_BODY);
+    std::fs::write(sop_root.join("k-plan.sop.md"), SOP_BODY).expect("write SOP");
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_skill-lookup-mcp"))
+        .arg("--skills-dir")
+        .arg(&skills_root)
+        .arg("--agent-sop-paths")
+        .arg(&sop_root)
+        .env_remove("HOME")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .spawn()
+        .expect("failed to spawn skill-lookup-mcp");
+    let mut stdin = child.stdin.take().expect("child stdin not piped");
+    let mut reader = BufReader::new(child.stdout.take().expect("child stdout not piped"));
+    complete_handshake(&mut stdin, &mut reader).await;
+
+    let skill = call_get_skill(
+        &mut stdin,
+        &mut reader,
+        2,
+        serde_json::json!({"name": "verification"}),
+    )
+    .await;
+    assert!(expect_success_body(&skill).contains("skill body."));
+
+    let reference = call_get_skill(
+        &mut stdin,
+        &mut reader,
+        3,
+        serde_json::json!({"name": "verification/references/checklist.md"}),
+    )
+    .await;
+    assert_eq!(expect_success_body(&reference), REF_BODY);
+
+    let sop = call_get_skill(
+        &mut stdin,
+        &mut reader,
+        4,
+        serde_json::json!({"name": "k-plan"}),
+    )
+    .await;
+    assert_eq!(expect_success_body(&sop), SOP_BODY);
+
+    let sop_as_skill = call_get_skill(
+        &mut stdin,
+        &mut reader,
+        5,
+        serde_json::json!({"name": "k-plan/references/checklist.md"}),
+    )
+    .await;
+    let (code, message) = expect_error(&sop_as_skill);
+    assert_eq!(code, INVALID_PARAMS, "{message:?}");
+    assert!(
+        message.starts_with("skill not found: k-plan"),
+        "{message:?}"
+    );
+
+    drop(stdin);
+    let status = timeout(IO_TIMEOUT, child.wait())
+        .await
+        .expect("timed out waiting for skill-lookup-mcp to exit")
+        .expect("failed to wait on child process");
+    assert!(
+        status.success(),
+        "skill-lookup-mcp did not exit cleanly: {status:?}"
+    );
+    drop(guard);
+}
+
+/// A skill and a declared SOP with the same name: `get_skill` returns the skill body, so the SOP
+/// fallback never hides a skill.
+#[tokio::test]
+async fn get_skill_prefers_a_skill_over_a_declared_sop_of_the_same_name() {
+    const SOP_BODY: &str = "# k-plan\n\nStep 1: plan.\n";
+    let base = fresh_skills_dir("skill-wins-over-sop");
+    let guard = TempDirGuard(base.clone());
+    let skills_root = base.join("skills");
+    let sop_root = base.join("sops");
+    std::fs::create_dir_all(&sop_root).expect("create SOP dir");
+    write_skill_file(&skills_root, "k-plan", "A skill", "skill body.\n");
+    std::fs::write(sop_root.join("k-plan.sop.md"), SOP_BODY).expect("write SOP");
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_skill-lookup-mcp"))
+        .arg("--skills-dir")
+        .arg(&skills_root)
+        .arg("--agent-sop-paths")
+        .arg(&sop_root)
+        .env_remove("HOME")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .spawn()
+        .expect("failed to spawn skill-lookup-mcp");
+    let mut stdin = child.stdin.take().expect("child stdin not piped");
+    let mut reader = BufReader::new(child.stdout.take().expect("child stdout not piped"));
+    complete_handshake(&mut stdin, &mut reader).await;
+
+    let both = call_get_skill(
+        &mut stdin,
+        &mut reader,
+        2,
+        serde_json::json!({"name": "k-plan"}),
+    )
+    .await;
+    let body = expect_success_body(&both);
+    assert!(body.contains("skill body."), "{body:?}");
+    assert!(!body.contains("Step 1: plan."), "{body:?}");
+
+    drop(stdin);
+    let status = timeout(IO_TIMEOUT, child.wait())
+        .await
+        .expect("timed out waiting for skill-lookup-mcp to exit")
+        .expect("failed to wait on child process");
+    assert!(
+        status.success(),
+        "skill-lookup-mcp did not exit cleanly: {status:?}"
+    );
+    drop(guard);
 }
