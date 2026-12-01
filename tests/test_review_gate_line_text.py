@@ -71,3 +71,16 @@ def test_the_self_check_runs_at_the_three_moments():
         "infrastructure, nobody else wrote it, checks passed, not a team plan? If not, spawn the reviewer now.",
     ):
         assert bullet in prompt
+
+
+def test_the_self_check_and_routing_lines_hold_the_code_skills_to_done():
+    prompt = _prompt()
+    assert (
+        "spawn the reviewer now.\n- Before a final reply that follows a file change: did I load `verification`, "
+        "and `code-review` for code? If not, load them now and apply them before the reply.\n"
+    ) in prompt
+    assert (
+        "Load `delegation-protocol` before your first spawn.\n"
+        "Load `verification` before your first code write and keep to it until you report done."
+    ) in prompt
+    assert "and `verification` before reporting done" not in prompt

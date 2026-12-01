@@ -37,8 +37,10 @@ right specialist, checks what comes back, and sends it back for fixes when it fa
 - 🎼 **One request, the whole lifecycle.** Requirements, design, code, tests and docs, without
   hand-carrying artifacts between chats.
 - ✅ **Every phase gets checked.** Code, and documents a later phase implements or you ask to have
-  reviewed, pass one fresh reviewer (two for a diff with both app code and E2E or browser tests); a standalone design, plan or requirements document passes its
-  checker skill; a one-file change of at most 50 lines passes by build, test and lint, reported with the diff stat.
+  reviewed, pass one fresh reviewer (two for a diff with both app code and E2E or browser tests); a
+  standalone design, plan or requirements document passes its checker skill; a one-file change of at
+  most 50 lines passes by build, test and lint, reported with the diff stat
+  (`konductor` also runs its own `code-review` pass on it).
   `konductor` counts that one file for the whole request and puts a `Review gate:` line in
   each final reply after a file change. Code touching auth, secrets,
   data or infrastructure, every threat model, and a document that designs authentication,
