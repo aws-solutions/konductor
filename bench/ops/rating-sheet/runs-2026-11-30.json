@@ -57,5 +57,30 @@
         "batch": "B"
       }
     ]
+  },
+  "inputs": {
+    "about": "Files of the starting folder the task points to, shown to the rater beside the bundle (Fable's blind rating 2026-12-01: the ticket, backlog and design texts were missing, so scope and grounding could not be checked). Same files for both arms of a task. The judges' bundle shows only what the agent changed and is not touched.",
+    "tasks": {
+      "t12-mux-parallel-merge": {
+        "paths": [
+          "docs/tickets"
+        ],
+        "why": "the three tickets the task asks to finish"
+      },
+      "t12-parallel-backlog": {
+        "paths": [
+          "docs/backlog.md",
+          "docs/team.md"
+        ],
+        "why": "the backlog and the team the task names"
+      },
+      "t4-threat-model-webhooks": {
+        "paths": [
+          "docs",
+          "prototype"
+        ],
+        "why": "the design, API page, decisions, diagram and prototype the threat model must cite"
+      }
+    }
   }
 }

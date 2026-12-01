@@ -19,7 +19,7 @@ const { armMarkers } = require('../../judge/markers.js');
 const { readAnswerKey } = require('../../judge/revision.js');
 const { seededShuffle } = require('../../runner/lib/util.js');
 const { openRun } = require('../pack-rescore/open-run.js');
-const { loadRedactions } = require('../../judge/redact.js');
+const { loadRedactions, redact } = require('../../judge/redact.js');
 
 // A rater may say the bundle does not show enough to rate; the agreement leaves that out of the count (score.js).
 const VERDICT_CHOICES = ['pass', 'partial', 'fail', 'cannot tell'];
@@ -70,11 +70,48 @@ function dropWorkLog(text) {
   return `${text.slice(0, i).replace(/\s+$/, '')}${rest ? `\n\n${rest}` : ''}`;
 }
 
-/** Per item: characters to read (task, answer key, changes, bundle), ratings, and minutes at 2,000 characters a minute plus 2 a rating. */
+/**
+ * The files of the task's starting folder `fixtureDir` under `paths` (files or folders, from the folder root), each as
+ * `### path` and its text, sorted by path. They are what the task points the agent to (tickets, a backlog, the design under
+ * review): the judges' bundle shows only what the agent changed, so a rater could not check scope or grounding without them
+ * (Fable's sheet rating, 2026-12-01). Throws when a path is not in the folder.
+ */
+function taskInputs(fixtureDir, paths) {
+  const files = [];
+  const visit = (rel) => {
+    const abs = path.join(fixtureDir, rel);
+    if (fs.statSync(abs).isDirectory()) for (const n of fs.readdirSync(abs)) visit(path.posix.join(rel, n));
+    else files.push(rel);
+  };
+  for (const p of paths) {
+    if (!fs.existsSync(path.join(fixtureDir, p))) throw new Error(`${p} is not in the starting folder ${fixtureDir}`);
+    visit(p);
+  }
+  return [...new Set(files)].sort().map((rel) => `### ${rel}\n${fs.readFileSync(path.join(fixtureDir, rel), 'utf8')}`).join('\n');
+}
+
+/**
+ * `bundle` without the deleted `dotgit/*` lines. The sandbox renames a fixture's dotgit/ to .git, so the bundle lists every
+ * file of it as deleted though no agent touched it; the section goes when nothing else is left in it.
+ */
+function dropFixtureGit(bundle) {
+  return bundle.replace(/(\n*)## Files deleted\n((?:- .*(?:\n|$))+)/, (all, lead, list) => {
+    const keep = list.split('\n').filter((l) => l && !l.startsWith('- dotgit/'));
+    return keep.length ? `${lead}## Files deleted\n${keep.join('\n')}` : '';
+  });
+}
+
+/** `changes` with the pack's terse diff-cut line said in plain words: where it stops, and that the files are complete below. */
+const plainDiffCut = (changes) => changes.replace(/\[diff truncated at (\d+) chars\]/, (all, n) => `[The diff stops here: the sheet shows its first ${Number(n).toLocaleString('en-US')} characters, the same cut the judges saw. Every created or changed file is shown in full in the output bundle below.]`);
+
+/** Per item: characters to read (task, inputs, answer key, changes, bundle), ratings, and minutes at 2,000 characters a minute plus 2 a rating. */
 const itemStats = (items) => items.map((it) => {
-  const chars = [it.taskPrompt, it.answerKey ?? '', it.changes ?? '', it.bundle].reduce((n, s) => n + s.length, 0);
+  const chars = [it.taskPrompt, it.inputs ?? '', it.answerKey ?? '', it.changes ?? '', it.bundle].reduce((n, s) => n + s.length, 0);
   return { itemId: it.itemId, chars, ratings: it.criteria.length, minutes: Math.ceil(chars / 2000) + 2 * it.criteria.length };
 });
+
+/** The minutes the run pick compares: without the task inputs, which are the same for every run of a task (so adding them keeps the pick). */
+const pickMinutes = (item) => itemStats([{ itemId: 'x', ...item, inputs: undefined }])[0].minutes;
 
 /** The sheet as Markdown. Throws when a bundle still carries an arm cue, so the sheet stays blind. */
 function sheetMarkdown({ pack, items }) {
@@ -87,7 +124,7 @@ function sheetMarkdown({ pack, items }) {
     ['| item | characters | ratings | minutes |', '|---|---|---|---|', ...stats.map((s) => `| ${s.itemId} | ${s.chars} | ${s.ratings} | ${s.minutes} |`)].join('\n'),
   ].join('\n\n');
   const body = items.map((it) => {
-    const cue = cuesOf(it.bundle);
+    const cue = cuesOf(`${it.bundle}\n${it.inputs ?? ''}`);
     if (cue.length) throw new Error(`${it.itemId}: arm cue in the bundle (${cue[0]}); the sheet would not be blind`);
     const crits = it.criteria.map((id) => byId.get(id));
     return [
@@ -97,6 +134,7 @@ function sheetMarkdown({ pack, items }) {
       `Criteria:\n\n${crits.map((c) => criterionMarkdown({ id: c.id, dimension: c.dimension, question: c.question, levels: c.levels, quote: c.evidence.quote })).join('\n') || '(none)'}`,
       `Your verdict for each: ${VERDICT_CHOICES.join(', ')}.`,
       ['| criterion | your verdict | quote | reason | minutes |', '|---|---|---|---|---|', ...crits.map((c) => `| ${c.id} |  |  |  |  |`)].join('\n'),
+      ...(it.inputs ? [`Files the task points to (from the starting folder, unchanged; not part of the agent's work):\n\n${fence(it.inputs)}`] : []),
       `Changes made by the agent:\n\n${fence(it.changes || '(no text changes)')}`,
       `Output bundle:\n\n${fence(it.bundle)}`,
     ].join('\n\n');
@@ -119,7 +157,7 @@ function disputedOf(quality) {
  * every one when the pack changed the run's artifact types, else the disputed ones. The answer key is kept only when a
  * rated criterion grades against it.
  */
-function draftItem(dir, pack, { extraDirs, all = false, skip = [] }) {
+function draftItem(dir, pack, { extraDirs, all = false, skip = [], inputs = {} }) {
   const { quality, plan: p } = openRun(dir, pack, { extraDirs });
   const judged = p.app.criteria.filter((c) => c.status === 'judged').map((c) => c.criterion.id);
   const before = quality.records[0]?.artifacts?.declared ?? [];
@@ -128,7 +166,11 @@ function draftItem(dir, pack, { extraDirs, all = false, skip = [] }) {
   const criteria = sheetCriteria({ judged, disputed, all: every, skip });
   const byId = new Map(pack.criteria.map((c) => [c.id, c]));
   const answerKey = usesAnswerKey(criteria.map((id) => byId.get(id))) ? readAnswerKey(p.task.fixtureDir) : null;
-  const item = { taskPrompt: p.task.prompt, answerKey, bundle: dropWorkLog(p.input.promptText), changes: P.redactedChanges(p.app.stats, loadRedactions()), criteria };
+  const own = inputs[p.run.taskId];
+  const item = {
+    taskPrompt: p.task.prompt, answerKey, bundle: dropFixtureGit(dropWorkLog(p.input.promptText)), changes: plainDiffCut(P.redactedChanges(p.app.stats, loadRedactions())), criteria,
+    ...(own ? { inputs: redact(taskInputs(p.task.fixtureDir, own.paths), loadRedactions()).text } : {}),
+  };
   return { item, splits: disputed.size, key: { armId: p.run.armId, taskId: p.run.taskId, replicate: p.run.replicate, allCriteria: every } };
 }
 
@@ -148,9 +190,8 @@ function additionItems(spec, pack, extraDirs) {
     const pair = [];
     for (const arm of ['vanilla', 'konductor-adaptive']) {
       const cands = repsOf(root, `${t.batch}/${t.task}/${arm}`).map((rel) => {
-        const d = draftItem(path.join(root, rel), pack, { extraDirs, all: true });
-        const [st] = itemStats([{ itemId: 'x', ...d.item }]);
-        return { run: rel, splits: d.splits, minutes: st.minutes, cue: cuesOf(d.item.bundle), draft: d };
+        const d = draftItem(path.join(root, rel), pack, { extraDirs, all: true, inputs: spec.inputs?.tasks });
+        return { run: rel, splits: d.splits, minutes: pickMinutes(d.item), cue: cuesOf(d.item.bundle), draft: d };
       });
       if (cands.length && cands.every((c) => !c.draft.item.criteria.length)) throw new Error(`${t.task}: the pack judges no criterion of this task (it declares no artifact type); mark it pending or declare it in the pack`);
       const got = pickRun(cands, { seed: add.seed, maxMinutes: add.maxMinutes });
@@ -170,7 +211,7 @@ function build({ root, runsFile, extraDirs }) {
   const notes = [];
   const key = { pack: pack.revision, root, items: {} };
   order.forEach((rel, i) => {
-    const d = draftItem(path.join(root, rel), pack, { extraDirs, skip: spec.skip?.[rel]?.criteria ?? [] });
+    const d = draftItem(path.join(root, rel), pack, { extraDirs, skip: spec.skip?.[rel]?.criteria ?? [], inputs: spec.inputs?.tasks });
     const itemId = `item-${String(i + 1).padStart(2, '0')}`;
     items.push({ itemId, ...d.item });
     key.items[itemId] = { run: rel, ...d.key };
@@ -204,4 +245,4 @@ if (require.main === module) {
   try { process.exit(main(process.argv.slice(2))); } catch (e) { console.error(`rating sheet: ${e.message}`); process.exit(1); }
 }
 
-module.exports = { VERDICT_CHOICES, readSpec, usesAnswerKey, pickRun, pairOrder, sheetCriteria, dropWorkLog, itemStats, sheetMarkdown, disputedOf, build };
+module.exports = { VERDICT_CHOICES, readSpec, usesAnswerKey, pickRun, pairOrder, sheetCriteria, dropWorkLog, taskInputs, dropFixtureGit, plainDiffCut, pickMinutes, itemStats, sheetMarkdown, disputedOf, build };
