@@ -11,8 +11,10 @@
 //                                               keeping the empty one as sheet.empty.json; refused when sheet.json holds ratings
 // Flags of the agreement table: --records-root DIR reads each run's judgments-quality.json under DIR (a re-scored copy);
 // --versus-sheet FILE adds another rater's filled sheet as one more "judge" (the key's `origin` maps a cell item to that
-// sheet's item); --save FILE writes { source, pack, judges, cells, rated, remembered, prefill, sheetDir, key, recordsRoot,
-// recordsFrom } for report --judge-calibration and pack-rescore/panel.js, which re-scores sheetDir from recordsFrom itself.
+// sheet's item); --sheet NAME reads SHEET_DIR/NAME instead of sheet.json (sheet-fable.json: Fable's own ratings, the panel's
+// calibration source since 2026-12-02); --save FILE writes { source, pack, judges, cells, rated, remembered, prefill, sheetDir,
+// sheetFile, key, recordsRoot, recordsFrom } for report --judge-calibration and pack-rescore/panel.js, which re-scores
+// sheetDir/sheetFile from recordsFrom itself.
 // A cell whose reason starts with "remembered" (the owner recalled Fable's verdict) is left out of the kappa and counted.
 // Only records made against the sheet's pack revision are paired; the runs are only read. A pack rejudge writes its records
 // into a copy of the runs beside the blind root (run-pack-rejudge.sh: <S>/followup/pack-<rev>/runs), so that copy is read
@@ -120,8 +122,8 @@ const writeJson = (file, v) => fs.writeFileSync(file, `${JSON.stringify(v, null,
  * Throws while a reviewed-flag sheet has an item not reviewed. Returns `{ sheet, s: scoreSheet(...), from }`, `from` the
  * resolved roots the records came from. Used by main and by pack-rescore/panel.js, which re-scores a saved calibration.
  */
-function calibrate(dir, { keyFile, recordsRoot = null, versusSheet = null }) {
-  const sheet = readJson(path.join(dir, 'sheet.json'));
+function calibrate(dir, { keyFile, recordsRoot = null, versusSheet = null, sheetFile = 'sheet.json' }) {
+  const sheet = readJson(path.join(dir, sheetFile));
   if (needsReview(sheet)) {
     const { unreviewed, total } = reviewStatus(sheet);
     if (unreviewed.length) throw new Error(`${unreviewed.length} of ${total} items are not reviewed yet (${unreviewed.join(', ')}): no agreement table until every item has "reviewed": true`);
@@ -167,13 +169,15 @@ function main(argv) {
   if (argv[1] === '--status') { printStatus(readJson(file)); return 0; }
   const flag = (name) => { const i = argv.indexOf(name); return i < 0 ? null : argv[i + 1]; };
   const keyFile = argv[1] && !argv[1].startsWith('--') ? argv[1] : path.join(dir, 'key.json');
-  const { sheet, s, from } = calibrate(dir, { keyFile, recordsRoot: flag('--records-root'), versusSheet: flag('--versus-sheet') });
+  const sheetFile = flag('--sheet') ?? 'sheet.json';
+  if (path.basename(sheetFile) !== sheetFile) throw new Error(`--sheet takes a file name in ${dir}, not a path: ${sheetFile}`);
+  const { sheet, s, from } = calibrate(dir, { keyFile, recordsRoot: flag('--records-root'), versusSheet: flag('--versus-sheet'), sheetFile });
   console.log(`judge records from: ${from.join(', ')}`);
   if (flag('--save')) {
     writeJson(flag('--save'), {
       source: `${sheet.rater ?? 'the owner'}'s rating sheet ${path.resolve(dir)}`, pack: sheet.pack, judges: s.judges,
       cells: s.rated + s.cannotTell + s.remembered, rated: s.rated, remembered: s.remembered, prefill: s.prefill,
-      sheetDir: path.resolve(dir), key: path.resolve(keyFile), recordsRoot: flag('--records-root') && path.resolve(flag('--records-root')), recordsFrom: from,
+      sheetDir: path.resolve(dir), sheetFile, key: path.resolve(keyFile), recordsRoot: flag('--records-root') && path.resolve(flag('--records-root')), recordsFrom: from,
     });
   }
   console.log(`rated ${s.rated}, cannot tell ${s.cannotTell} (left out), remembered ${s.remembered} (left out of the kappa), blank ${s.blank}; pack ${sheet.pack}`);

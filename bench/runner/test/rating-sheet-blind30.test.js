@@ -76,12 +76,13 @@ test('N3: --save keeps the evidence (sheetDir, key, recordsFrom) and leaves reme
   const fx = calibrationFixture(t, { remembered: 4 });
   assert.match(fx.stdout, /remembered 4 \(left out of the kappa\)/);
   const cal = JSON.parse(fs.readFileSync(fx.cal, 'utf8'));
-  assert.equal(cal.sheetDir, path.join(t, 'blind30'));
-  assert.equal(cal.key, path.join(t, 'blind30', 'key.json'));
+  assert.equal(cal.sheetDir, path.join(t, 'reference'));
+  assert.equal(cal.sheetFile, 'sheet-fable.json');
+  assert.equal(cal.key, path.join(t, 'reference', 'key.json'));
   assert.deepEqual(cal.recordsFrom, [fx.root]);
   assert.equal(cal.remembered, 4);
-  assert.equal(cal.cells, 30, 'a remembered cell is still one of the owner\'s 30 cells');
-  assert.equal(cal.rated, 26);
-  assert.equal(cal.judges['glm-5'].n, 26, 'the kappa pairs only the cells not remembered');
+  assert.equal(cal.cells, 235, 'a remembered cell is still one of the 235 cells');
+  assert.equal(cal.rated, 231);
+  assert.equal(cal.judges['glm-5'].n, 231, 'the kappa pairs only the cells not remembered');
   assert.equal(cal.prefill, null);
 });

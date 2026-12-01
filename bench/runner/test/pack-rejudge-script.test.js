@@ -53,7 +53,7 @@ const mkRun = (d) => {
   fs.writeFileSync(path.join(d, 'judge', 'quality-pack', 'credit-ledger.jsonl'), `${JSON.stringify({ at: '2026-11-30T04:00:00.000Z', kind: 'judge', usd: 0.01, cached: false })}\n${JSON.stringify({ at: '2026-11-30T04:00:01.000Z', kind: 'judge', usd: 0.03, cached: false })}\n`);
 };
 
-/** A real calibration of the owner's 30 blind cells (score.js --save) and a panel drawn from it, written after it. */
+/** A real calibration on Fable's 235 rated cells (score.js --sheet sheet-fable.json --save) and a panel drawn from it, written after it. */
 function writePanel(t, file, { judges = PANEL, signedBy = 'owner', pack = REV, ...fx } = {}) {
   const f = calibrationFixture(t, fx);
   writePanelFile(file, f, { judges, pack, signedBy });
@@ -103,7 +103,7 @@ test('panel check (F3): signed by the owner, three families, none Claude, each k
   assert.match(panelProblems({ ...p, judges: ['gpt-5.6-luna', 'claude-sonnet-5.5', 'glm-5'] }, at).join(), /Claude-family judge/);
   assert.match(panelProblems(p, { ...at, fileMtimeMs: 0 }).join(), /older than its calibration/);
   writePanel(t, file, { cells: 24 });
-  assert.match(problems(file), /30 cells \(has 24\)/);
+  assert.match(problems(file), /Fable's 235 rated cells \(has 24\)/);
   writePanel(t, file, { low: ['glm-5'] });
   assert.match(problems(file), /glm-5: kappa -1\.00 is under 0\.4/);
 });
@@ -130,14 +130,26 @@ test('panel check (N3): panel.js re-scores the sheet from the records itself; ty
   assert.match(problems(file), /not a score\.js --save file/, 'a hand-typed summary is refused');
 });
 
-test('panel keep bar: a judge may pass at most 15 points more of the cells than the owner, whatever its kappa', () => {
+test('panel keep bar: a judge may pass at most 15 points more of the cells than the reference, whatever its kappa', () => {
   const t = mkScratch('panel-pass-');
   const file = path.join(t, 'panel.json');
-  writePanel(t, file, { lenient: { 'glm-5': 5 } });
-  assert.match(problems(file), /glm-5: passes 67% of the cells, 17 points above the owner's 50%; the keep bar is 15/);
-  assert.doesNotMatch(problems(file), /kappa/, 'its kappa (0.67) alone would keep it');
-  writePanel(t, file, { lenient: { 'glm-5': 4 } });
+  writePanel(t, file, { lenient: { 'glm-5': 40 } });
+  assert.match(problems(file), /glm-5: passes 67% of the cells, 17 points above the reference's 50%; the keep bar is 15/);
+  assert.doesNotMatch(problems(file), /kappa/, 'its kappa alone would keep it');
+  writePanel(t, file, { lenient: { 'glm-5': 30 } });
   assert.deepEqual(panelProblems(...panelOf(file)), [], '13 points above passes');
+});
+
+test('panel calibration source (owner 2026-12-02): Fable\'s sheet-fable.json; a calibration on another sheet is refused', () => {
+  const t = mkScratch('panel-src-');
+  const file = path.join(t, 'panel.json');
+  const fx = writePanel(t, file);
+  assert.deepEqual(problems(file), '');
+  editCal(fx, (c) => ({ ...c, sheetFile: 'sheet.json' }));
+  assert.match(problems(file), /the calibration reads sheet\.json, not Fable's sheet-fable\.json/);
+  const { CAL_SHEET, CAL_RATED } = require('../../ops/pack-rescore/panel.js');
+  assert.deepEqual([CAL_SHEET, CAL_RATED], ['sheet-fable.json', 235]);
+  assert.match(fs.readFileSync(require.resolve('../../ops/pack-rescore/panel.js'), 'utf8'), /THE REFERENCE IS A CLAUDE-FAMILY RATER/);
 });
 
 test('panel check (N4): the panel test result, then the calibration, then the panel; records only from the e1daa0ab7c06 copies', () => {
