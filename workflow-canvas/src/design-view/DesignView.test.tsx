@@ -725,6 +725,36 @@ describe('DesignView, the YAML tab', () => {
     ).toBeNull();
   });
 
+  // Two edits that both leave the flow valid are two answers, so each one is
+  // announced: the words repeat, the event does not.
+  it('announces every settled check, including one that repeats the last words', async () => {
+    const { scheduler } = drawn();
+    const said = () => screen.getByTestId('designer-live').textContent ?? '';
+    const node = () =>
+      screen.getByTestId('designer-live').querySelector('span');
+    await openProperties();
+
+    await typeInto(nameInput(), 'drafting');
+    await checkNow(scheduler);
+
+    expect(said()).toBe('Flow valid');
+    const first = node();
+
+    await typeInto(nameInput(), 'drafting-again');
+
+    // The check is running again, which says nothing of its own and leaves
+    // the last answer where it was.
+    expect(said()).toBe('Flow valid');
+    expect(node()).toBe(first);
+
+    await checkNow(scheduler);
+
+    // The same words, a new announcement: the node carrying them is replaced,
+    // which is what a screen reader reads out again.
+    expect(said()).toBe('Flow valid');
+    expect(node()).not.toBe(first);
+  });
+
   // The field error and the check share the one live region, and the check
   // settles a moment after the keystroke that caused the error. The error is
   // the answer to what the person just did, so it stays.
