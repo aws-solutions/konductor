@@ -186,9 +186,9 @@ test('P3: --plan lists the three engine jobs, their calls and caps, and that the
   const r = run('run-debt-p3.sh', env, ['--plan']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /rows: D-81 D-102 D-115/);
-  assert.match(r.stdout, /step job-D-81: 10 calls \(5 write, 5 recheck\), job cap 225/);
-  assert.match(r.stdout, /step job-D-102: 10 calls \(10 write, 0 recheck\), job cap 230/);
-  assert.match(r.stdout, /step job-D-115: 5 calls \(5 write, 0 recheck\), job cap 120/);
+  assert.match(r.stdout, /step job-D-81: 10 calls \(5 write, 5 recheck, 0 map\), job cap 225/);
+  assert.match(r.stdout, /step job-D-102: 10 calls \(10 write, 0 recheck, 0 map\), job cap 230/);
+  assert.match(r.stdout, /step job-D-115: 5 calls \(5 write, 0 recheck, 0 map\), job cap 120/);
   assert.match(r.stdout, /job caps 225 \+ 230 \+ 120 = 575, the batch cap: ok/);
   assert.match(r.stdout, /no Claude model: ok/);
   assert.equal(calls(env).length, 0);
@@ -279,6 +279,55 @@ test('P4: a failed Strands trial stops the batch and a rerun starts only the tri
   assert.notEqual(s.status, 0);
   assert.match(s.stdout, /cap: 14 credits left of 45, under the 15 the wave 1 call may cost/);
   assert.equal(calls(c.env).length, 0);
+});
+
+// ---- P5 ----
+
+// P5's two engine jobs as the free prep will write them: 6 new T13 tasks (write and recheck), then their map after assembly.
+const P5_JOBS = `cap D-255 240
+${[1, 2].map((i) => `D-255 W${i} write gpt-5.6-luna - new:t13-new-${i}\nD-255 R${i} recheck qwen3-coder-next W${i} t13-new-${i}`).join('\n')}
+cap D-255-map 120
+${[1, 2].map((i) => `D-255-map M${i} map glm-5 - t13-new-${i}`).join('\n')}
+`;
+
+function p5World(jobs = P5_JOBS) {
+  const w = p3World();
+  fs.mkdirSync(path.join(w.env.DBROOT, 'P4'), { recursive: true });
+  fs.writeFileSync(path.join(w.env.DBROOT, 'P4', 'done'), '');
+  const jf = path.join(w.d, 'jobs.txt');
+  fs.writeFileSync(jf, jobs);
+  const t13 = path.join(w.d, 't13');
+  fs.mkdirSync(t13);
+  return { ...w, env: { ...w.env, JOBS: jf, T13_DIR: t13 } };
+}
+
+test('P5: with no D-255 job yet, --plan says the prep is missing and a start stops before any call', () => {
+  const { env } = p5World('cap D-81 225\n');
+  const r = run('run-debt-p5.sh', env, ['--plan']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /rows: D-255/);
+  assert.match(r.stdout, /prep missing: no D-255 job in .*jobs.txt/);
+  const s = run('run-debt-p5.sh', env);
+  assert.notEqual(s.status, 0);
+  assert.match(s.stdout, /prep missing: no D-255 job/);
+  assert.equal(calls(env).length, 0);
+});
+
+test('P5: writes and rechecks the new tasks, stops for the free assembly, then maps them on the rerun', () => {
+  const { env } = p5World();
+  const plan = run('run-debt-p5.sh', env, ['--plan']);
+  assert.match(plan.stdout, /step job-D-255: 4 calls \(2 write, 2 recheck, 0 map\), job cap 240/);
+  assert.match(plan.stdout, /step job-D-255-map: 2 calls \(0 write, 0 recheck, 2 map\), job cap 120/);
+  assert.match(plan.stdout, /job caps 240 \+ 120 = 360, the batch cap: ok/);
+  const r = run('run-debt-p5.sh', env);
+  assert.notEqual(r.status, 0);
+  assert.match(r.stdout, /not assembled yet: t13-new-1 t13-new-2/);
+  assert.deepEqual(calls(env).map((l) => l.split(' ')[1]), ['job=D-255']);
+  for (const i of [1, 2]) fs.writeFileSync(path.join(env.T13_DIR, `t13-new-${i}.json`), '{}');
+  const again = run('run-debt-p5.sh', env);
+  assert.equal(again.status, 0, again.stdout + again.stderr);
+  assert.deepEqual(calls(env).map((l) => l.split(' ')[1]), ['job=D-255', 'job=D-255-map']);
+  assert.match(again.stdout, /batch P5: done; spent 40 counted credits/);
 });
 
 test('P2: a run does not start when the cap left is under its USD 2 limit, and no claude binary stops it', () => {

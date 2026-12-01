@@ -12,11 +12,11 @@
 #   4. it holds the owner queue lock and the prompt-fix study lock from then to its end, so no queue or study starts beside it;
 #   5. each step runs once (a done mark per step), the first failure stops the batch, and a rerun resumes.
 # Test overrides (each needs a test OWN_LOCK, D-332): R, DBROOT, QDIR, QUEUE_LOCK, REST_LOCK, RR, RT, BENCH_JS, KBIN, KBIN_PIN,
-# POLL_S, QWAIT_MAX, WAIT_MAX, WAIT_STEP, HEAVY_LOCK, REFS_REFUSED_FILE, BATCHES, ENGINE, PAID_ROOT, JOBS, PIN_REPO (P3), WAVE1_SH, STRANDS_SH, W1_DOCKER, W1_R (P4), HOST_CHECK=0, GIT_CHECK=0.
+# POLL_S, QWAIT_MAX, WAIT_MAX, WAIT_STEP, HEAVY_LOCK, REFS_REFUSED_FILE, BATCHES, ENGINE, PAID_ROOT, JOBS, PIN_REPO (P3), WAVE1_SH, STRANDS_SH, W1_DOCKER, W1_R (P4), T13_DIR (P5), HOST_CHECK=0, GIT_CHECK=0.
 
 DB_REAL_LOCK=/var/tmp/konductor-prompt-fix.lock
 if [ -z "${OWN_LOCK:-}" ] || [ "$OWN_LOCK" = "$DB_REAL_LOCK" ]; then
-  for v in R DBROOT QDIR QUEUE_LOCK REST_LOCK RR RT BENCH_JS KBIN KBIN_PIN POLL_S QWAIT_MAX WAIT_MAX WAIT_STEP HEAVY_LOCK REFS_REFUSED_FILE BATCHES ENGINE PAID_ROOT JOBS PIN_REPO WAVE1_SH STRANDS_SH W1_DOCKER W1_R; do
+  for v in R DBROOT QDIR QUEUE_LOCK REST_LOCK RR RT BENCH_JS KBIN KBIN_PIN POLL_S QWAIT_MAX WAIT_MAX WAIT_STEP HEAVY_LOCK REFS_REFUSED_FILE BATCHES ENGINE PAID_ROOT JOBS PIN_REPO WAVE1_SH STRANDS_SH W1_DOCKER W1_R T13_DIR; do
     if [ -n "${!v:-}" ]; then echo "refusing: $v is set (a test override) but OWN_LOCK is not a test lock (D-332)" >&2; exit 2; fi
   done
   if [ "${HOST_CHECK:-1}" = 0 ] || [ "${GIT_CHECK:-1}" = 0 ]; then echo "refusing: HOST_CHECK=0 or GIT_CHECK=0 (a test override) without a test OWN_LOCK (D-332)" >&2; exit 2; fi
@@ -194,6 +194,57 @@ db_run() {
   batch_run
   touch "$DB/done"
   say "batch $BATCH: done; spent $(spent_of credits) counted credits and USD $(spent_of usd)"
+}
+
+# The debt-paid engine (debt-paid/run.sh), for a batch made of its jobs (P3, P5): the batch sets DB_JOBS (the jobs in order) and
+# DB_WORST (each call's worst case), and defines spent_of() { engine_spent "$1"; } so its spend is the jobs' ledgers.
+DB_PAID=$(cd "$DB_HERE/../debt-paid" && pwd -P)
+ENGINE=${ENGINE:-$DB_PAID/run.sh}
+JOBS_FILE=${JOBS:-$DB_PAID/jobs.txt}
+job_cap() { awk -v j="$1" '$1 == "cap" && $2 == j { print $3 }' "$JOBS_FILE"; }
+job_calls() { awk -v j="$1" '$1 == j' "$JOBS_FILE"; }
+paid_root() { echo "${PAID_ROOT:-${KONDUCTOR_WS:-}/reports/debt-paid}"; }
+# engine_spent UNIT: the counted credits of the jobs' ledgers ("NAME MODEL COUNTED ..."); the engine spends no USD.
+engine_spent() {
+  local j f n=0
+  [ "$1" = usd ] && { echo 0; return; }
+  for j in $DB_JOBS; do
+    f=$(paid_root)/$j/ledger
+    [ -s "$f" ] && n=$(calc "$n + $(awk '{ s += $3 } END { printf "%g", s + 0 }' "$f")")
+  done
+  echo "$n"
+}
+# engine_caps_line: the job caps and whether they add up to the batch cap (exit 1 when not).
+engine_caps_line() {
+  local j sum=0 parts=
+  for j in $DB_JOBS; do sum=$((sum + $(job_cap "$j"))); parts="$parts${parts:+ + }$(job_cap "$j")"; done
+  if [ "$sum" = "$(bj cap "$BATCH" credits)" ]; then echo "job caps $parts = $sum, the batch cap: ok"; else echo "job caps $parts = $sum, NOT the batch cap $(bj cap "$BATCH" credits)"; return 1; fi
+}
+# engine_job JOB: one job on its own checkout ($KONDUCTOR_WS/worktrees/<batch>-<job>); a subshell, so each job sets its own PIN_REPO.
+engine_job() (
+  . "$DB_PAID/own-pin.sh"
+  own_pin "$1" "$KONDUCTOR_WS/worktrees/$(echo "$BATCH-$1" | tr 'A-Z' 'a-z')"
+  bash "$ENGINE" "$1" --go --call-worst "$DB_WORST"
+)
+engine_plan_job() {
+  echo "step job-$1: $(job_calls "$1" | wc -l) calls ($(job_calls "$1" | awk '$3 == "write"' | wc -l) write, $(job_calls "$1" | awk '$3 == "recheck"' | wc -l) recheck, $(job_calls "$1" | awk '$3 == "map"' | wc -l) map), job cap $(job_cap "$1"), on $(job_calls "$1" | awk '{ print $4 }' | sort -u | paste -sd, -): bash debt-paid/run.sh $1 --go --call-worst $DB_WORST"
+}
+engine_plan_checks() {
+  engine_caps_line || true
+  if for j in $DB_JOBS; do job_calls "$j"; done | awk '{ print $4 }' | grep -qiE 'claude|anthropic'; then echo "check: a Claude model in the jobs (the engine would stop)"; else echo "check: no Claude model: ok"; fi
+  if [ -n "${KONDUCTOR_WS:-}" ]; then echo "check: KONDUCTOR_WS $KONDUCTOR_WS: ok"; else echo "check: KONDUCTOR_WS is not set (the launcher in <workspace>/scripts sets it; a paid start would stop)"; fi
+  echo "the engine's own free plan of a job (it builds every bundle and prompt): KONDUCTOR_WS=<workspace> bash debt-paid/run.sh $(echo "$DB_JOBS" | cut -d' ' -f1) --plan"
+}
+# engine_start: what every engine batch checks before its first job.
+engine_start() {
+  : "${KONDUCTOR_WS:?set KONDUCTOR_WS to the owner workspace (the launcher in <workspace>/scripts sets it)}"
+  export KONDUCTOR_WS JOBS=$JOBS_FILE
+  engine_caps_line > /dev/null || stop "$(engine_caps_line)"
+}
+# engine_step JOB: the cap and host check, then the job as one step.
+engine_step() {
+  [ -e "$DB/steps/job-$1.done" ] || { need_left credits "$DB_WORST" "the $1 job's next call"; db_quiet; }
+  db_step "job-$1" engine_job "$1"
 }
 
 # db_main ARGS: --plan (free), --foreground, or no argument (detaches with setsid nohup and logs to $LOG).
