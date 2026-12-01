@@ -94,6 +94,21 @@ test('the sheet builder never overwrites a sheet.json that holds ratings or a pr
   assert.throws(() => assertNoRatings(d), /holds ratings; nothing written/);
 });
 
+test('the agreement reads the pack rejudge\'s copy of a run (followup/pack-<rev>/runs, as run-pack-rejudge.sh writes it) before the key\'s blind root', () => {
+  const { recordsFile } = require('../../ops/rating-sheet/score.js');
+  const d = mkScratch('sheet-records-');
+  const blind = path.join(d, 'followup', 'blind', 'runs');
+  const rejudged = path.join(d, 'followup', 'pack-p1', 'runs');
+  const q = (rev) => JSON.stringify({ records: [{ judge: 'j', packRevision: rev, criteria: [] }] });
+  for (const [root, rev] of [[blind, 'p0'], [rejudged, 'p1']]) {
+    fs.mkdirSync(path.join(root, 'A', 't', 'vanilla', 'r1'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'A', 't', 'vanilla', 'r1', 'judgments-quality.json'), q(rev));
+  }
+  const key = { root: blind, items: { 'item-01': { run: 'A/t/vanilla/r1' } } };
+  assert.equal(recordsFile(key, key.items['item-01'], 'p1'), path.join(rejudged, 'A/t/vanilla/r1', 'judgments-quality.json'));
+  assert.equal(recordsFile(key, key.items['item-01'], 'p0'), path.join(blind, 'A/t/vanilla/r1', 'judgments-quality.json'), 'no rejudge on that pack: the key root');
+});
+
 test('the agreement result carries the number of ratings the owner changed from Fable\'s', () => {
   const s = prefillSheet(EMPTY, FABLE);
   for (const it of s.items) it.reviewed = true;

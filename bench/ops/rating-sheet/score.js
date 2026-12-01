@@ -9,7 +9,9 @@
 //   node score.js SHEET_DIR --status            free, no key: items reviewed, ratings changed from the prefill, items left
 //   node score.js SHEET_DIR --prefill FILE      writes sheet.json from another rater's filled sheet (FILE, only read), after
 //                                               keeping the empty one as sheet.empty.json; refused when sheet.json holds ratings
-// Only records made against the sheet's pack revision are paired; the runs are only read.
+// Only records made against the sheet's pack revision are paired; the runs are only read. A pack rejudge writes its records
+// into a copy of the runs beside the blind root (run-pack-rejudge.sh: <S>/followup/pack-<rev>/runs), so that copy is read
+// first when it exists, else the key's root.
 // Prefill (owner decision 2026-12-01): the owner reviews Fable's blind ratings instead of rating from blank. Each item gets
 // prefilled_from and reviewed (false); each rating keeps the prefill's own value in fable_value, so a changed verdict shows.
 
@@ -55,6 +57,16 @@ function reviewStatus(sheet) {
 }
 
 const isPrefilled = (sheet) => sheet.items.some((it) => it.prefilled_from);
+
+/**
+ * The judgments-quality.json to read for key item `k` on pack `pack`: the pack rejudge's copy
+ * (`<root>/../../pack-<pack>/runs/<run>`) when it exists, else the run under the key's root.
+ */
+function recordsFile(key, k, pack) {
+  const root = k.root ?? key.root;
+  const copy = path.join(root, '..', '..', `pack-${pack}`, 'runs', k.run, 'judgments-quality.json');
+  return fs.existsSync(copy) ? copy : path.join(root, k.run, 'judgments-quality.json');
+}
 
 /**
  * `sheet`: the filled sheet.json; `records`: item id -> that run's judge records. Returns
@@ -116,10 +128,13 @@ function main(argv) {
   }
   const key = readJson(argv[1] ?? path.join(dir, 'key.json'));
   const records = {};
+  const from = new Set();
   for (const [itemId, k] of Object.entries(key.items)) {
-    const q = readJson(path.join(k.root ?? key.root, k.run, 'judgments-quality.json'));
-    records[itemId] = q.records.filter((r) => r.packRevision === sheet.pack && !r.judgeError);
+    const f = recordsFile(key, k, sheet.pack);
+    from.add(path.dirname(path.dirname(path.dirname(path.dirname(path.dirname(f))))));
+    records[itemId] = readJson(f).records.filter((r) => r.packRevision === sheet.pack && !r.judgeError);
   }
+  console.log(`judge records from: ${[...from].join(', ')}`);
   const s = scoreSheet({ sheet, records });
   console.log(`rated ${s.rated}, cannot tell ${s.cannotTell} (left out), blank ${s.blank}; pack ${sheet.pack}`);
   if (s.prefill) console.log(`prefilled from ${s.prefill.from}: the owner changed ${s.prefill.changed} of ${s.prefill.ratings} ratings (read the agreement with that in mind)`);
@@ -132,4 +147,4 @@ if (require.main === module) {
   try { process.exit(main(process.argv.slice(2))); } catch (e) { console.error(`rating score: ${e.message}`); process.exit(1); }
 }
 
-module.exports = { scoreSheet, prefillSheet, reviewStatus, PREFILL_NOTE };
+module.exports = { scoreSheet, prefillSheet, reviewStatus, recordsFile, PREFILL_NOTE };
