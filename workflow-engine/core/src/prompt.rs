@@ -17,7 +17,8 @@ Use \"failure\" as the status if you could not do the work. List each file you w
 /// The shared text of stage `current` (an index into `stages`): the fixed preamble, then the authored prompt or the
 /// fallback line. Line ends become `\n`, surrounding white space is trimmed, and there is no final newline.
 ///
-/// Slice 1 has no `outputs`, so the line `Files this stage must write: ...` is never part of it.
+/// A stage that declares `outcome` gets the line `Stage outcome: <outcome>` right after the workflow outcome. Slice 1
+/// has no `outputs`, so the line `Files this stage must write: ...` is never part of it.
 ///
 /// # Panics
 ///
@@ -30,9 +31,16 @@ pub fn stage_prompt(goal: &str, outcome: &str, stages: &[Stage], current: usize)
         .map(normalize)
         .filter(|text| !text.is_empty())
         .unwrap_or_else(|| FALLBACK_PROMPT.to_string());
-    let lines = [
+    let mut lines = vec![
         format!("Goal: {}", normalize(goal)),
         format!("Workflow outcome: {}", normalize(outcome)),
+    ];
+    // The line comes with the `outcome` key: a stage that declares one gets it, and a stage that does not gets the
+    // preamble without it, byte for byte.
+    if let Some(stage_outcome) = &stage.outcome {
+        lines.push(format!("Stage outcome: {}", normalize(stage_outcome)));
+    }
+    lines.extend([
         String::new(),
         format!(
             "You are stage {} of {}: {}.",
@@ -46,7 +54,7 @@ pub fn stage_prompt(goal: &str, outcome: &str, stages: &[Stage], current: usize)
         "All file paths are relative to the project root.".to_string(),
         String::new(),
         authored,
-    ];
+    ]);
     lines.join("\n")
 }
 

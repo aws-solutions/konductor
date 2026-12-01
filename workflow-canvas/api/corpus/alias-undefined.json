@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "YAML_UNSUPPORTED",
+      "column": 4,
+      "end_column": 9,
+      "end_line": 6,
+      "file": "alias-undefined.yml",
+      "line": 6,
+      "path": "z",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

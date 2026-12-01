@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "MISSING_KEY",
+      "column": 75,
+      "end_column": 87,
+      "end_line": 1,
+      "file": "missing-outcome-flow.yml",
+      "line": 1,
+      "path": "intent",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

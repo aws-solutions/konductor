@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "YAML_SYNTAX",
+      "column": 16,
+      "end_column": 16,
+      "end_line": 5,
+      "file": "control-char.yml",
+      "line": 5,
+      "path": "",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

@@ -1,0 +1,224 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The shared conformance corpus: every `.yml` in `workflow-canvas/api/corpus/` is checked, and the result must equal
+//! the `.json` next to it. The stub's test suite reads the same folder, so a difference between the two loaders on a
+//! case fails one of the two suites. A case where they differ on purpose is listed in `KNOWN_DIVERGENCES`, with the
+//! stub's answer in `<case>.json` and this loader's answer in `<case>.rust.json`.
+//!
+//! Set `UPDATE_CORPUS=1` to write the `.json` files from this loader (and the `.rust.json` files of the listed
+//! divergences). Read the diff before it is committed: a disagreement with the stub is a bug in one of them.
+
+use std::fs;
+use std::path::PathBuf;
+
+use workflow_core::json::{self, Json};
+use workflow_core::view::check_response;
+use workflow_core::{check_text, WorkflowSource};
+
+fn corpus_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../workflow-canvas/api/corpus")
+}
+
+/// What the corpus compares: the counts, the summary, every diagnostic without its message, and the view. The message
+/// is prose for a person, and each loader words it its own way.
+fn comparable(response: &Json) -> Json {
+    let mut out = Json::object();
+    for key in ["errors", "warnings", "infos", "summary", "view"] {
+        out.insert(key, response.get(key).cloned().unwrap());
+    }
+    let diagnostics = response
+        .get("diagnostics")
+        .and_then(Json::as_array)
+        .unwrap()
+        .iter()
+        .map(|d| {
+            let mut d = d.clone();
+            if let Json::Object(map) = &mut d {
+                map.remove("message");
+            }
+            d
+        })
+        .collect();
+    out.insert("diagnostics", Json::Array(diagnostics));
+    out
+}
+
+/// A source with no files: the corpus has no prompt files, because the stub reads none.
+struct NoFiles;
+
+impl WorkflowSource for NoFiles {
+    fn workflow_bytes(&self, _: &str) -> Option<Vec<u8>> {
+        None
+    }
+    fn prompt_file_bytes(&self, _: &str) -> Option<Vec<u8>> {
+        None
+    }
+}
+
+/// The cases where the two loaders differ on purpose. The stub on integration reads the data-between-stages and check
+/// keys; the Rust loader answers NOT_SUPPORTED_BY_THIS_BUILD until slices 2 and 3a land. The fixture holds the stub's
+/// answer. Each case must keep differing: `listed_divergences_still_diverge` fails when the Rust loader catches up, so
+/// the entry is removed then and the case is held to the fixture like any other.
+const KNOWN_DIVERGENCES: &[(&str, &str)] = &[
+    (
+        "check-both",
+        "the stub reads the `run` check key; the Rust loader answers NOT_SUPPORTED_BY_THIS_BUILD until slice 3a",
+    ),
+    (
+        "check-both-flow",
+        "the stub reads the `run` check key; the Rust loader answers NOT_SUPPORTED_BY_THIS_BUILD until slice 3a",
+    ),
+    (
+        "later-keys",
+        "the stub reads the `outputs` key; the Rust loader answers NOT_SUPPORTED_BY_THIS_BUILD until slice 2",
+    ),
+    (
+        "param-slice-2",
+        "the stub reads params other than `goal`; the Rust loader answers NOT_SUPPORTED_BY_THIS_BUILD until slice 2",
+    ),
+    (
+        "anchor",
+        "an anchor on a collection: the contract gives no position for it, and the two parsers start the range differently",
+    ),
+    (
+        "alias-undefined",
+        "a `*` reference to an anchor that is not defined: the Rust parser calls it a syntax error, the stub's an alias",
+    ),
+    (
+        "anchor-on-value",
+        "the position of an anchor on a value: the Rust loader starts at the `&`, the stub at the value",
+    ),
+    (
+        "tagged",
+        "the position of a tag on a value: the Rust loader starts at the `!`, the stub at the value",
+    ),
+    (
+        "tab-indent",
+        "the column of the syntax error for a tab in the indentation: the two parsers give different columns",
+    ),
+    (
+        "nbsp",
+        "the line of the syntax error for a no-break space where a space belongs: the two parsers give different lines",
+    ),
+    (
+        "stage-empty-flow",
+        "two findings at one place: the contract gives no order between MISSING_KEY and STAGE_KIND_MISSING",
+    ),
+];
+
+fn is_divergence(name: &str) -> bool {
+    KNOWN_DIVERGENCES.iter().any(|(case, _)| *case == name)
+}
+
+/// The names of the files in the corpus folder with this ending, without the ending.
+fn stems(suffix: &str, not_suffix: Option<&str>) -> std::collections::BTreeSet<String> {
+    fs::read_dir(corpus_dir())
+        .expect("the corpus folder")
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .filter(|name| {
+            name.ends_with(suffix) && not_suffix.is_none_or(|other| !name.ends_with(other))
+        })
+        .map(|name| name[..name.len() - suffix.len()].to_string())
+        .collect()
+}
+
+fn rust_answer(name: &str, text: &str) -> Json {
+    comparable(&check_response(&check_text(name, text, &NoFiles), text))
+}
+
+#[test]
+fn every_case_of_the_corpus_gives_its_expected_result() {
+    let update = std::env::var_os("UPDATE_CORPUS").is_some();
+    let mut cases: Vec<PathBuf> = fs::read_dir(corpus_dir())
+        .expect("the corpus folder")
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|e| e == "yml"))
+        .collect();
+    cases.sort();
+    assert!(cases.len() > 50, "the corpus has {} cases", cases.len());
+    let mut wrong = Vec::new();
+    for path in cases {
+        let name = path.file_stem().unwrap().to_str().unwrap().to_string();
+        let bytes = fs::read(&path).unwrap();
+        let text = String::from_utf8(bytes).expect("a corpus file is UTF-8");
+        let actual = rust_answer(&name, &text);
+        // The fixture of a listed divergence holds the stub's answer. This loader's own answer is next to it.
+        let (expected_path, held_to) = if is_divergence(&name) {
+            (corpus_dir().join(format!("{name}.rust.json")), "rust.json")
+        } else {
+            (path.with_extension("json"), "json")
+        };
+        if update {
+            fs::write(&expected_path, format!("{}\n", actual.pretty())).unwrap();
+            continue;
+        }
+        let expected = fs::read_to_string(&expected_path)
+            .unwrap_or_else(|_| panic!("{name}.{held_to} is missing"));
+        if json::parse(&expected).expect("expected JSON") != actual {
+            wrong.push(name);
+        }
+    }
+    assert!(wrong.is_empty(), "these cases differ: {wrong:?}");
+}
+
+#[test]
+fn listed_divergences_still_diverge() {
+    let mut caught_up = Vec::new();
+    for (name, _reason) in KNOWN_DIVERGENCES {
+        let yml = corpus_dir().join(format!("{name}.yml"));
+        let text = fs::read_to_string(&yml).unwrap_or_else(|_| panic!("{name}.yml is missing"));
+        let expected = fs::read_to_string(corpus_dir().join(format!("{name}.json")))
+            .unwrap_or_else(|_| panic!("{name}.json is missing"));
+        if json::parse(&expected).expect("expected JSON") == rust_answer(name, &text) {
+            caught_up.push(*name);
+        }
+    }
+    assert!(
+        caught_up.is_empty(),
+        "these listed divergences are gone, so remove them from KNOWN_DIVERGENCES: {caught_up:?}"
+    );
+}
+
+/// A `.yml` with no `.json` is a case the stub's test would fail on, and a `.json` with no `.yml` is never read.
+/// A `.rust.json` exists for each listed divergence and for nothing else.
+#[test]
+fn the_files_of_the_corpus_match_each_other() {
+    let cases = stems(".yml", None);
+    assert_eq!(
+        cases,
+        stems(".json", Some(".rust.json")),
+        "the .yml and .json files differ"
+    );
+    let listed: std::collections::BTreeSet<String> = KNOWN_DIVERGENCES
+        .iter()
+        .map(|(name, _)| name.to_string())
+        .collect();
+    assert_eq!(
+        listed,
+        stems(".rust.json", None),
+        "the .rust.json files differ from KNOWN_DIVERGENCES"
+    );
+    assert!(listed.is_subset(&cases), "a listed divergence has no .yml");
+}
+
+#[test]
+fn every_diagnostic_code_is_in_the_corpus() {
+    let mut seen = std::collections::BTreeSet::new();
+    for entry in fs::read_dir(corpus_dir()).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_some_and(|e| e == "json")
+            && !path.to_string_lossy().ends_with(".rust.json")
+        {
+            let value = json::parse(&fs::read_to_string(&path).unwrap()).unwrap();
+            for d in value.get("diagnostics").and_then(Json::as_array).unwrap() {
+                seen.insert(d.get("code").and_then(Json::as_str).unwrap().to_string());
+            }
+        }
+    }
+    for code in workflow_core::Code::ALL {
+        assert!(
+            seen.contains(code.as_str()),
+            "no case has {}",
+            code.as_str()
+        );
+    }
+}
