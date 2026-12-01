@@ -875,6 +875,114 @@ describe('DesignView, the YAML tab', () => {
     expect(live()).toBe('Flow valid');
   });
 
+  // A second wrong value in the same field says the same thing about the same
+  // field, so nothing is announced again. The check behind that keystroke
+  // still answers that edit, so it must not take the error's place: the hold
+  // follows the field, not the words.
+  it('keeps an output error when the same field goes wrong twice', async () => {
+    const { scheduler } = drawn();
+    const live = () => screen.getByTestId('designer-live').textContent ?? '';
+    await openProperties();
+    await act(async () => {
+      fireEvent.click(button('Add output'));
+    });
+    const outputField = (name: string) =>
+      within(panelOf('Properties')).getByRole('textbox', { name });
+    await typeInto(outputField('Output name 1'), 'notes');
+    await typeInto(outputField('Output path 1'), 'notes.md');
+
+    await typeInto(outputField('Output name 1'), 'Bad');
+
+    expect(live()).toBe(OUTPUT_NAME_ERROR);
+
+    // Wrong again, in the same field, before the check settles.
+    await typeInto(outputField('Output name 1'), 'Bad_Name');
+    await checkNow(scheduler);
+
+    expect(live()).toBe(OUTPUT_NAME_ERROR);
+  });
+
+  it('keeps a parameter name error when the same field goes wrong twice', async () => {
+    const { scheduler } = drawn();
+    const live = () => screen.getByTestId('designer-live').textContent ?? '';
+    await settle();
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'params 1, edit declared parameters',
+        }),
+      );
+    });
+    await settle();
+    await act(async () => {
+      fireEvent.click(button('Add parameter'));
+    });
+    const paramName = () =>
+      within(panelOf('Properties')).getAllByRole('textbox', {
+        name: 'name',
+      })[1]!;
+
+    await typeInto(paramName(), 'Bad Name');
+
+    expect(live()).toBe(PARAM_NAME_ERROR);
+
+    await typeInto(paramName(), 'Bad Name 2');
+    await checkNow(scheduler);
+
+    expect(live()).toBe(PARAM_NAME_ERROR);
+  });
+
+  it('keeps a check id error when the same field goes wrong twice', async () => {
+    const { scheduler } = drawn();
+    const live = () => screen.getByTestId('designer-live').textContent ?? '';
+    await settle();
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'checks 1, edit acceptance checks',
+        }),
+      );
+    });
+    await settle();
+    const checkId = () =>
+      within(panelOf('Properties')).getByRole('textbox', {
+        name: 'Check id 1',
+      });
+
+    await typeInto(checkId(), 'Bad_Id');
+    const said = live();
+
+    expect(said).not.toBe('');
+    expect(said).not.toBe('Flow valid');
+
+    await typeInto(checkId(), 'Bad_Id2');
+    await checkNow(scheduler);
+
+    expect(live()).toBe(said);
+  });
+
+  // The done_when control only offers declared checks, so the panel cannot
+  // leave a reference unresolved twice. `setDoneWhen` is the call it makes,
+  // and an unresolved key is what the hold has to cover.
+  it('keeps a done_when error when the same field goes wrong twice', async () => {
+    const { scheduler, editorOf } = drawn();
+    const live = () => screen.getByTestId('designer-live').textContent ?? '';
+    await settle();
+
+    await act(async () => {
+      editorOf().setDoneWhen('s1', ['gone']);
+    });
+
+    expect(live()).toBe(CHECK_REFERENCE_ERROR);
+
+    await act(async () => {
+      editorOf().setDoneWhen('s1', ['gone-as-well']);
+    });
+    await checkNow(scheduler);
+
+    expect(live()).toBe(CHECK_REFERENCE_ERROR);
+  });
+
   it('lists what the check found wrong with the text', async () => {
     const { scheduler } = drawn({ answers: [badAnswer] });
     await openProperties();
