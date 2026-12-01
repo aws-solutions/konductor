@@ -36,6 +36,15 @@ reference.
   check runs in one `python3` call per write. An interpreter failure during the check is reported as
   an environment problem.
 
+### Fixed
+
+- The skills `humanize-writing`, `policy-validation`, `iam-policy-design`, `e2e-test-strategy` and
+  `test-coverage-analysis` were larger than the 30,000 JSON-escaped characters a tool result
+  carries, so a model loading one got a short preview and worked from memory. Each now has a core
+  file of 16,000 to 23,500 JSON-escaped characters, with its catalogs, templates and stage detail
+  in `references/` and a read cue at the step that needs each one. `tests/skill_quality.py` now
+  fails any SKILL.md or reference file over that limit, with no baseline entries.
+
 ### Added
 
 - `get_skill` can read a reference file of a skill with the name `<skill>/references/<file>.md`, in the

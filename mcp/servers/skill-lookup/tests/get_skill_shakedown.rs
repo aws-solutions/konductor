@@ -1136,7 +1136,10 @@ async fn get_skill_serves_a_skill_its_reference_and_a_declared_sop_together() {
     .await;
     let (code, message) = expect_error(&sop_as_skill);
     assert_eq!(code, INVALID_PARAMS, "{message:?}");
-    assert!(message.starts_with("skill not found: k-plan"), "{message:?}");
+    assert!(
+        message.starts_with("skill not found: k-plan"),
+        "{message:?}"
+    );
 
     drop(stdin);
     let status = timeout(IO_TIMEOUT, child.wait())
