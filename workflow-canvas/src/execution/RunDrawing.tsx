@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useCallback, useMemo } from 'react';
+import { floorSummary } from '../canvas/FloorBar';
 import { WorkflowCanvas } from '../canvas/WorkflowCanvas';
 import { buildGraph, stageNodeId, type WorkflowSpec } from '../graph';
 
@@ -10,6 +11,11 @@ import { buildGraph, stageNodeId, type WorkflowSpec } from '../graph';
  * tray, no dragging and no link handle, the intent shows its counts as text,
  * and an output link is drawn but cannot be picked or deleted. A stage can
  * still be picked, which opens its detail beside the drawing.
+ *
+ * The floor bar above it reads the file and what it holds and offers Fit.
+ * Undo and Redo are left out because there is no draft to step, and so is the
+ * flow check: it checks the text being edited in Design, which neither Run
+ * nor the Runs place holds.
  */
 export function RunDrawing({
   spec,
@@ -41,6 +47,7 @@ export function RunDrawing({
   return (
     <WorkflowCanvas
       graph={graph}
+      floor={{ file: spec.name, summary: floorSummary(graph) }}
       selection={{
         selectedId: picked === undefined ? undefined : stageNodeId(picked),
         // Choosing a stage here opens what it is doing, never an editor, and

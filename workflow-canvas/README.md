@@ -524,8 +524,10 @@ The rest wraps the core, so the rules can be tested without a browser:
   and each one says on hover what dragging it does.
   The view can be panned and zoomed with the controls, fitted again with
   **Fit** on the floor bar, and read as a whole on the map in its bottom right
-  corner. A fit leaves the map's room free on the right, so no card and no
-  data dot of one ends up under it. A stage can be selected,
+  corner. The map is only read: React Flow draws it as an image no key can
+  reach, so it takes neither a pan nor a zoom and the controls and Fit stay
+  the one way to change the view. A fit leaves the map's room free on the
+  right, so no card and no data dot of one ends up under it. A stage can be selected,
   with a click or with Enter or Space on the node. The keyboard instructions
   say what that opens, which the caller states: the keys of the stage in
   Design, and what the stage is doing in Run. A drawing that cannot be edited
@@ -548,7 +550,16 @@ The rest wraps the core, so the rules can be tested without a browser:
 A bar across the top of the floor carries the controls of the drawing: the
 file and what the recipe holds (`recipe · 2 stages · 0 output links`) on the
 left, then **Undo**, **Redo**, the flow-check pill and **Fit**. It sits above
-the drawing rather than over it, so no card is hidden behind it.
+the drawing rather than over it, so no card is hidden behind it. The pill is
+no live region of its own: the view announces each check that settles
+(`Flow valid`, `Flow needs fixes`, or why the check failed) through its one
+live region, and says nothing while a keystroke puts the check back to
+waiting.
+
+The Run view and the Runs place draw the same bar with the file, what the
+recipe holds and **Fit**. Undo and Redo are left out there because there is no
+draft to step, and so is the pill: the flow check reads the text being edited
+in Design, which neither view holds.
 
 The view has three columns. The left column keeps Add stage above a
 Components tray; Undo and Redo sit on the floor bar, with the rest of the

@@ -431,7 +431,11 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
 - **Done so far:** the port is written, as `workflow-engine/library/k-adversarial-pull-request-review.yml`. Its
   stages are ingest, the three review passes in sequence, reuse, validate, filter and verdict, with the params,
   outputs and checks above. Only `ingest` is given `diff_input`; it writes the change itself to a declared output
-  that every stage judging the change reads, because a stage is its own session and cannot read a param of the run. Each review stage loads the skill the SOP gives it, named in its prompt because the
+  that every stage judging the change reads, because a stage is its own session and cannot read a param of the run.
+  Which lenses ran travels from the reuse pass to the verdict on one `Passes run:` line, since a lens that found
+  nothing and a lens that never ran are different things and only the first may be approved. The verdict always
+  writes the report to its declared output, which is the file the check names, and copies it to `output_file` when
+  that names another path, so the check holds for any value of it. Each review stage loads the skill the SOP gives it, named in its prompt because the
   format has no key for a skill, and the checker runs `adversarial-code-review` in Validator Mode; the skill, not
   the prompt, is the authority on what a pass looks for. No stage declares `outcome`: which slice owns that key is
   settled elsewhere, so the port does without it. The canvas stub serves the port's text for the Library's ready
