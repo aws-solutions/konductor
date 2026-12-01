@@ -67,4 +67,5 @@ test('the checker compares the owner with another rater\'s sheet, reads a record
   assert.equal(cal.pack, 'p1');
   assert.equal(cal.judges.j.n, 2);
   assert.equal(cal.judges['sheet:fable'].n, 1);
+  assert.equal(cal.cells, 2, 'cells: the rated and cannot-tell cells, which panel.js needs to be 30');
 });

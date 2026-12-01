@@ -2,18 +2,41 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// The judge panel of a pack rejudge, chosen after the panel test (Fable's ruling 2026-12-01, step 4: calibration of the
-// candidate judges against the owner's ratings). The panel file is written by hand or by the calibration step:
-//   { "pack": "<revision>", "judges": ["a", "b", "c"], "chosenAt": "<ISO time>", "panelTest": "<path of the panel test result>" }
+// The judge panel of a pack rejudge, drawn from the owner's 30 blind cells (Fable's rulings 2026-12-01: step 4, and F3 of
+// AGREE WITH A LIMIT). The owner writes the panel file from the calibration that rating-sheet/score.js --save wrote:
+//   { "pack": "<revision>", "judges": ["a", "b", "c"], "chosenAt": "<ISO time>", "signedBy": "owner",
+//     "calibration": "<path of the blind30 score file>", "kappa": { "a": 0.52, "b": 0.47, "c": 0.41 } }
 //   node panel.js check FILE PACK   prints the judges, comma-separated, or the problems (exit 1)
-// The rules: three judges of three known families, none of the Claude family (the agent is Claude), on the pinned pack, and
-// a panel test result that exists and is older than the panel file, so the panel cannot be written before its test.
+// The rules: three judges of three known families, none of the Claude family (the agent is Claude), on the pinned pack; signed
+// by the owner; a calibration file of the owner's 30 cells, older than the panel file (so the panel cannot come first); and per
+// judge a kappa of KAPPA_MIN or more that matches the calibration.
 
 const fs = require('node:fs');
 const { familyOf } = require('../../judge/family.js');
 
+const CELLS = 30;
+const KAPPA_MIN = 0.4;
+
+/** Problems of the calibration file named by `panel`, and of each judge's kappa against it. */
+function calibrationProblems(panel, judges, fileMtimeMs, stat, read) {
+  const t = panel?.calibration ? stat(panel.calibration) : null;
+  if (!t) return ['calibration names no calibration file on disk (the owner\'s blind30 score file)'];
+  const out = [];
+  if (fileMtimeMs !== undefined && t.mtimeMs > fileMtimeMs) out.push('the panel file is older than its calibration');
+  const cal = read(panel.calibration);
+  if (cal?.cells !== CELLS) out.push(`the calibration must hold the owner's ${CELLS} cells (has ${cal?.cells ?? 'none'})`);
+  for (const j of judges) {
+    const k = panel?.kappa?.[j];
+    const c = cal?.judges?.[j]?.kappa;
+    if (typeof k !== 'number') { out.push(`${j}: no kappa in the panel file`); continue; }
+    if (k < KAPPA_MIN) out.push(`${j}: kappa ${k} is under ${KAPPA_MIN}`);
+    if (c !== k) out.push(`${j}: kappa ${k} does not match the calibration (${c ?? 'none'})`);
+  }
+  return out;
+}
+
 /** Problems of `panel` (parsed file) for `pack`; `stat(path)` gives `{ mtimeMs }` or null. Empty when it may be used. */
-function panelProblems(panel, { pack, fileMtimeMs, stat = (p) => (fs.existsSync(p) ? fs.statSync(p) : null) }) {
+function panelProblems(panel, { pack, fileMtimeMs, stat = (p) => (fs.existsSync(p) ? fs.statSync(p) : null), read = (p) => JSON.parse(fs.readFileSync(p, 'utf8')) }) {
   const out = [];
   if (panel?.pack !== pack) out.push(`the panel is for pack ${panel?.pack}, not the pinned ${pack}`);
   const judges = Array.isArray(panel?.judges) ? panel.judges : [];
@@ -25,9 +48,8 @@ function panelProblems(panel, { pack, fileMtimeMs, stat = (p) => (fs.existsSync(
   });
   if (new Set(fams.filter(Boolean)).size !== fams.filter(Boolean).length) out.push('two judges share a family');
   if (!panel?.chosenAt || !Number.isFinite(Date.parse(panel.chosenAt))) out.push('chosenAt is missing or not a time');
-  const t = panel?.panelTest ? stat(panel.panelTest) : null;
-  if (!t) out.push('panelTest names no panel test result on disk');
-  else if (fileMtimeMs !== undefined && t.mtimeMs > fileMtimeMs) out.push('the panel file is older than its panel test result');
+  if (panel?.signedBy !== 'owner') out.push(`the panel must be signed by the owner (signedBy is ${panel?.signedBy ?? 'missing'})`);
+  out.push(...calibrationProblems(panel, judges, fileMtimeMs, stat, read));
   return out;
 }
 

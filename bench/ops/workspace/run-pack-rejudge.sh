@@ -1,26 +1,30 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# run-pack-rejudge.sh: the one blind quality-pack rejudge of study v4 and v5q on the frozen pack 7a4704facfda (Fable's AGREE
-# FREEZE, 2026-12-01; owner approved a cap of about USD 4 to 10, top of the range). Owner terminal only.
+# run-pack-rejudge.sh: the one blind quality-pack rejudge of study v4 and v5q on the frozen pack 7a4704facfda, in two steps
+# (Fable's AGREE FREEZE and AGREE WITH A LIMIT F2, F3, F5, 2026-12-01; owner approved USD 10 in all). Owner terminal only.
 #
-#   bash run-pack-rejudge.sh --plan        free: the runs of both studies, the live judge calls, the estimate from the last blind
-#                                          pass's ledgers, the panel state, the cue check and every check; no write
-#   bash run-pack-rejudge.sh               PAID (USD, one hard cap of USD 10 for both studies together): detaches (setsid nohup),
-#                                          logs to $LOG, waits holding no lock, then judges
-#   bash run-pack-rejudge.sh --foreground  the same in this terminal
+#   bash run-pack-rejudge.sh A|B --plan        free: the step's runs, the live judge calls, the estimate from the last blind
+#                                              pass's ledgers, the panel state, the cue check and every check; no write
+#   bash run-pack-rejudge.sh A|B               PAID: detaches (setsid nohup), logs to $LOG, waits holding no lock, then judges
+#   bash run-pack-rejudge.sh A|B --foreground  the same in this terminal
 #
-# The panel is CHOSEN LATER, by the panel test (Fable's step 4): the paid step waits until $PANEL_FILE exists and passes
-# ops/pack-rescore/panel.js (three judges of three families, none Claude, on the pinned pack, written after its panel test),
-# and until study v5q is over (its report exists). It stops at once on a refused reference read (REFUSED), a panel file
-# that fails the check, a pack in R that does not hash to the pin, a dirty checkout or an expired AWS profile.
-# Runs: every blind v4 run ($SRC_V4) and every finished v5q run ($SRC_V5Q, the never-judged probe task left out), each copied
-# into $OUT/runs/<study>/... without judgments*.json or judge/raw and judged there; the sources are only read. Before each run
-# the USD spent since the first start plus PACK_RESERVE must stay within the cap; bench judge gets the rest as --budget-usd.
-# A rerun resumes (a judged run has a .judged mark). The judging holds OWN_LOCK, the lock of the prompt-fix study steps.
-# One report per study ($OUT/report-v4, $OUT/report-v5q). The bundles are cue-checked by bench judge (arms stay blind); the
-# rating-sheet key is never read here.
-# Test overrides (each needs a test OWN_LOCK, D-332): S, R, BENCH_JS, HOST_CHECK=0, GIT_CHECK=0, PACK_REV, PACK_CAP, PANEL_FILE,
-# POLL_S, QWAIT_MAX, REFS_REFUSED_FILE.
+# Step A judges study v4 under a fixed cap of USD 4; it waits until $PANEL_FILE passes ops/pack-rescore/panel.js (three
+# judges of three families, none Claude, on the pinned pack, signed by the owner, drawn from the owner's 30 blind cells with
+# every kappa 0.4 or more), and records the panel file's sha256 in $OUT/panel-A.sha256. Step B judges study v5q under a fixed
+# cap of USD 6; it waits until study v5q is over (its report exists) and stops unless the panel file is the one step A used.
+# No cap flag. Each step stops at once on a refused reference read (REFUSED), a panel file that fails the check, a pack in R
+# that does not hash to the pin, a dirty checkout or an expired AWS profile.
+# Runs: every blind v4 run ($SRC_V4), every finished v5q run ($SRC_V5Q, the never-judged probe task left out), each copied into
+# $OUT/runs/<study>/... without judgments*.json or judge/raw and judged there; the sources are only read. The step's spend is
+# the USD under its own study folder since the step's first start. Before each run, the spend plus the reserve (the largest
+# charge of one run so far in this step, at least PACK_RESERVE) must leave the reserve again as the run's --budget-usd.
+# A partial end (F2): a cap stop, or a bench judge budget exit (exit 3, "usd guard: HARD STOP"), writes $OUT/unjudged-STEP.txt
+# (one run id per line), the report of the judged runs headed "> PARTIAL", prints "partial: N of M judged, USD X spent,
+# rerun resumes" and exits 3. Any other bench failure is an error ("judge exit RC on RUN", exit 1). A rerun resumes (a judged
+# run has a .judged mark). The judging holds OWN_LOCK, the lock of the prompt-fix study steps. One report per study
+# ($OUT/report-v4, $OUT/report-v5q). The bundles are cue-checked by bench judge (arms stay blind); no answer key is read here.
+# Test overrides (each needs a test OWN_LOCK, D-332): S, R, BENCH_JS, HOST_CHECK=0, GIT_CHECK=0, PACK_REV, PACK_CAP (the step's
+# cap), PANEL_FILE, POLL_S, QWAIT_MAX, REFS_REFUSED_FILE.
 set -u -o pipefail
 
 # A test override needs a test OWN_LOCK, so a stub run never takes the owner's real study lock (DEBT D-332).
@@ -32,19 +36,29 @@ if [ -z "${OWN_LOCK:-}" ] || [ "$OWN_LOCK" = "$REAL_LOCK" ]; then
   if [ "${HOST_CHECK:-1}" = 0 ] || [ "${GIT_CHECK:-1}" = 0 ]; then echo "refusing: HOST_CHECK=0 or GIT_CHECK=0 (a test override) without a test OWN_LOCK (D-332)" >&2; exit 2; fi
 fi
 
+usage() { echo "usage: bash $0 A|B [--plan | --foreground]  (step A: v4, USD 4; step B: v5q, USD 6; the caps are fixed; there is no cap flag)"; exit 64; }
+STEP=${1:-}
+case "$STEP" in A | B) ;; *) usage ;; esac
+MODE=paid
+case "$#:${2:-}" in 1:) ;; 2:--plan) MODE=plan ;; 2:--foreground) MODE=fg ;; *) usage ;; esac
+
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 R=${R:-$(cd "$HERE/../../.." && pwd -P)}
 S=${S:-/var/tmp/konductor-prompt-fix-v4}
 PACK_REV=${PACK_REV:-7a4704facfda}
-PACK_CAP=${PACK_CAP:-10}
+CAP_A=4; CAP_B=6
+if [ "$STEP" = A ]; then STUDY=v4; CAP=${PACK_CAP:-$CAP_A}; OTHER="step B has USD $CAP_B"; else STUDY=v5q; CAP=${PACK_CAP:-$CAP_B}; OTHER="step A has USD $CAP_A"; fi
 PACK_RESERVE=0.20
 SRC_V4=$S/followup/blind/runs
 SRC_V5Q=$S/followup/v5q/runs
 V5Q_DONE=$S/followup/v5q/report/report.md
 V5Q_PROBE=probe-e2e-explicit-yes
 OUT=$S/followup/pack-$PACK_REV
-LOG=$S/followup/pack-$PACK_REV.log
+LOG=$S/followup/pack-$PACK_REV-$STEP.log
 PANEL_FILE=${PANEL_FILE:-$OUT/panel.json}
+PANEL_SHA=$OUT/panel-A.sha256
+UNJUDGED=$OUT/unjudged-$STEP.txt
+CHARGES=$OUT/charges-$STEP.txt
 REFUSED=${REFS_REFUSED_FILE:-/var/tmp/konductor-refs-split/REFUSED}
 BENCH_JS=${BENCH_JS:-$R/bench/runner/bench.js}
 SPENT_JS=$R/bench/ops/prompt-fixes/rejudge.js
@@ -64,16 +78,26 @@ calc() { node -p "Math.round(($1) * 10000) / 10000"; }
 lock_free() { [ ! -e "$OWN_LOCK" ] || (exec 8> "$OWN_LOCK" && flock -n 8); }
 LOCK_MSG="another prompt-fix step holds $OWN_LOCK; nothing started. Wait for it to end, then rerun"
 
-# runs: v4/BATCH/TASK/ARM/rN and v5q/V5Q/TASK/ARM/rN, one per line (a v5q run only when it is done, never the probe task).
+# runs: the step's runs, one per line: v4/BATCH/TASK/ARM/rN, or v5q/V5Q/TASK/ARM/rN (a v5q run only when it is done, never the probe).
 runs() {
-  find "$SRC_V4" -mindepth 4 -maxdepth 4 -type d -name 'r[0-9]*' 2> /dev/null | sed "s#^$SRC_V4/#v4/#" | sort
-  find "$SRC_V5Q" -mindepth 4 -maxdepth 4 -name 'r[0-9]*.done' 2> /dev/null | sed "s#^$SRC_V5Q/#v5q/#; s#\.done\$##" | grep -v "/$V5Q_PROBE/" | sort
+  if [ "$STUDY" = v4 ]; then find "$SRC_V4" -mindepth 4 -maxdepth 4 -type d -name 'r[0-9]*' 2> /dev/null | sed "s#^$SRC_V4/#v4/#" | sort
+  else find "$SRC_V5Q" -mindepth 4 -maxdepth 4 -name 'r[0-9]*.done' 2> /dev/null | sed "s#^$SRC_V5Q/#v5q/#; s#\.done\$##" | grep -v "/$V5Q_PROBE/" | sort; fi
 }
 src_of() { case "$1" in v4/*) echo "$SRC_V4/${1#v4/}" ;; v5q/*) echo "$SRC_V5Q/${1#v5q/}" ;; esac; }
 extra_of() { pack_extra_tasks "$R" "$TASKS_C"; }
 pack_rev() { quality_pack_rev "$R"; }
-since() { local f=$OUT.started-at; [ -s "$f" ] || date -u +%Y-%m-%dT%H:%M:%S.000Z > "$f"; cat "$f"; }
+since() { local f=$OUT/started-at-$STEP; [ -s "$f" ] || date -u +%Y-%m-%dT%H:%M:%S.000Z > "$f"; cat "$f"; }
+step_spent() { node "$SPENT_JS" spent "$OUT/runs/$STUDY" "$(since)"; }
 panel_ok() { node "$PANEL_JS" check "$PANEL_FILE" "$PACK_REV" 2>&1; }
+panel_sha() { sha256sum "$PANEL_FILE" | cut -d' ' -f1; }
+# run_reserve: the largest charge of one run so far in this step (from $CHARGES, so a rerun keeps it), at least PACK_RESERVE.
+run_reserve() { node -p "Math.max($PACK_RESERVE, ...require('fs').readFileSync(0, 'utf8').split(/\s+/).filter(Boolean).map(Number))" < <(cat "$CHARGES" 2> /dev/null); }
+
+# same_panel: stops unless the panel file is the one step A recorded (step B always; step A once it has recorded it).
+same_panel() {
+  if [ ! -s "$PANEL_SHA" ]; then [ "$STEP" = A ] || stop "step A has not recorded its panel ($PANEL_SHA); run step A first. Nothing started"; return 0; fi
+  [ "$(panel_sha)" = "$(cat "$PANEL_SHA")" ] || stop "the panel file changed since step A ($PANEL_FILE no longer has the sha256 in $PANEL_SHA); both steps use one panel. Nothing started"
+}
 
 checks() {
   [ ! -e "$REFUSED" ] || stop "a refused reference read is recorded ($REFUSED); fix the install and remove that file by hand first. Nothing started"
@@ -87,10 +111,13 @@ judge_args() { echo --judges "$1" --judge-backend opencode --aws-export-profile 
 plan() {
   local rel out l live=0 cued= n=0 panel judges
   mapfile -t RUNS < <(runs)
+  echo "step $STEP: study $STUDY, ${#RUNS[@]} runs; cap USD $CAP (fixed; no cap flag; $OTHER, USD $((CAP_A + CAP_B)) in all)"
   if panel=$(panel_ok); then judges=$panel; echo "panel: $panel (from $PANEL_FILE)"; else judges=$STAND_IN; echo "panel: NOT CHOSEN YET ($PANEL_FILE: $panel); the calls below are counted with three stand-in judges; a paid start waits for the panel file"; fi
-  echo "pack rejudge (free plan: bench judge --plan on each run, read only; nothing written)"
-  echo "runs: $(printf '%s\n' "${RUNS[@]}" | grep -c '^v4/') v4 (under $SRC_V4), $(printf '%s\n' "${RUNS[@]}" | grep -c '^v5q/') v5q (finished, under $SRC_V5Q, probe left out); pack $PACK_REV; output $OUT/runs"
-  [ -s "$V5Q_DONE" ] && echo "study v5q: over (report at $V5Q_DONE)" || echo "study v5q: NOT OVER (no $V5Q_DONE); a paid start waits for it"
+  echo "pack rejudge (free plan: bench judge --plan on each run, read only; nothing written); pack $PACK_REV; output $OUT/runs/$STUDY"
+  if [ "$STEP" = B ]; then
+    [ -s "$V5Q_DONE" ] && echo "study v5q: over (report at $V5Q_DONE)" || echo "study v5q: NOT OVER (no $V5Q_DONE); a paid start waits for it"
+    [ -s "$PANEL_SHA" ] && echo "panel of step A: recorded ($PANEL_SHA)" || echo "panel of step A: NOT RECORDED (a paid start would stop; run step A first)"
+  fi
   for rel in "${RUNS[@]}"; do
     out=$(node "$BENCH_JS" judge --run "$(src_of "$rel")" $(judge_args "$judges") --plan 2>&1) || stop "plan failed on $rel: $(echo "$out" | tail -1)"
     echo "$out" | grep -q "revision $PACK_REV" || stop "bench judge --plan on $rel does not use pack $PACK_REV"
@@ -101,7 +128,7 @@ plan() {
   done
   echo "judge calls: $live ($n runs x 3 judges, runs with nothing to ask left out)"
   echo "estimate: $(node "$EST_JS" "$SRC_V4" "$live") (USD, from the last blind pass's own ledgers; the new panel's prices may differ)"
-  echo "cap: USD $PACK_CAP for the whole rejudge, both studies together (fixed; no cap flag), reserve USD $PACK_RESERVE before each run"
+  echo "reserve: USD $PACK_RESERVE before the first run, then the largest charge of one run so far"
   if [ -z "$cued" ]; then echo "check: arm cues in the bundles: none"; else echo "check: arm cues: STILL PRESENT in${cued} (a paid start would stop)"; fi
   if [ -e "$REFUSED" ]; then echo "check: $REFUSED: PRESENT (a start would stop)"; else echo "check: no refused read recorded: ok"; fi
   if [ "$(pack_rev)" = "$PACK_REV" ]; then echo "check: pack in R hashes to the pinned $PACK_REV: yes"; else echo "check: pack in R hashes to $(pack_rev), not $PACK_REV (a paid start would stop)"; fi
@@ -111,16 +138,18 @@ plan() {
   if aws sts get-caller-identity --profile "$PROFILE" > /dev/null 2>&1; then echo "check: AWS profile $PROFILE: ok"; else echo "check: AWS profile $PROFILE: NO (refresh it)"; fi
 }
 
-# wait_for_panel: holding no lock, until the panel file passes its check and study v5q is over; stops on a refused read or a bad panel.
+# wait_for_panel: holding no lock, until the panel file passes its check (and, for step B, is step A's and study v5q is over);
+# stops on a refused read, a bad panel or a changed panel.
 wait_for_panel() {
   local n=0 why panel
   while true; do
     [ ! -e "$REFUSED" ] || stop "a refused reference read is recorded ($REFUSED); fix the install and remove that file by hand first. Nothing started"
     why=
-    if [ ! -e "$PANEL_FILE" ]; then why="no panel file yet ($PANEL_FILE; the panel test chooses it)"
+    if [ ! -e "$PANEL_FILE" ]; then why="no panel file yet ($PANEL_FILE; the owner draws it from the blind30 calibration)"
     elif ! panel=$(panel_ok); then stop "the panel file fails its check: $panel. Nothing started"
+    else same_panel
     fi
-    [ -n "$why" ] || [ -s "$V5Q_DONE" ] || why="study v5q is not over (no $V5Q_DONE)"
+    [ -n "$why" ] || [ "$STEP" = A ] || [ -s "$V5Q_DONE" ] || why="study v5q is not over (no $V5Q_DONE)"
     [ -z "$why" ] && return 0
     [ "$n" = 0 ] || [ $((n % 12)) = 0 ] && say "waiting: $why; checking every ${POLL_S}s"
     n=$((n + 1))
@@ -129,43 +158,66 @@ wait_for_panel() {
   done
 }
 
+# judge_one REL: 0 judged, 3 a partial end (the cap, or bench judge's own budget exit); any other failure stops (exit 1).
 judge_one() {
-  local U=$OUT/runs/$1 spent left rc=0
+  local U=$OUT/runs/$1 spent res left at rc=0
   [ -e "$U.judged" ] && return 0
-  spent=$(node "$SPENT_JS" spent "$OUT/runs" "$(since)")
-  left=$(calc "$PACK_CAP - $spent - $PACK_RESERVE")
-  node -e "process.exit($left > 0 ? 0 : 1)" || stop "cap: USD $spent spent of $PACK_CAP, and one more run may cost up to $PACK_RESERVE; nothing more started"
-  say "judge $1: USD $spent of $PACK_CAP"
+  spent=$(step_spent); res=$(run_reserve)
+  left=$(calc "$CAP - $spent - $res")
+  if node -e "process.exit($left >= $res ? 1 : 0)"; then say "cap: USD $spent spent of $CAP, and one more run may cost up to $res and run over its budget by as much; nothing more started"; return 3; fi
+  say "judge $1: USD $spent of $CAP (reserve $res)"
+  at=$(stat -c %s "$U.judge-quality.log" 2> /dev/null || echo 0)
   nice -n 10 node "$BENCH_JS" judge --run "$U" $(judge_args "$PANEL") --budget-usd "$left" >> "$U.judge-quality.log" 2>&1 || rc=$?
-  [ "$rc" = 0 ] || stop "judge exit $rc on $1 (see $U.judge-quality.log); rerun to resume"
-  touch "$U.judged"
+  node "$SPENT_JS" spent "$U" "$(since)" >> "$CHARGES"
+  [ "$rc" = 0 ] && { touch "$U.judged"; return 0; }
+  if [ "$rc" = 3 ] && tail -c +$((at + 1)) "$U.judge-quality.log" | grep -q 'usd guard: HARD STOP'; then say "bench judge stopped on its budget on $1"; return 3; fi
+  stop "judge exit $rc on $1 (see $U.judge-quality.log); rerun to resume"
 }
 
+# report_of STUDY REL...: one report of the given runs of STUDY.
 report_of() {
   local study=$1 csv
-  csv=$(printf '%s\n' "${RUNS[@]}" | grep "^$study/" | sed "s#^#$OUT/runs/#" | paste -sd, -)
+  shift
+  csv=$(printf '%s\n' "$@" | grep "^$study/" | sed "s#^#$OUT/runs/#" | paste -sd, -)
   [ -n "$csv" ] || return 0
   node "$BENCH_JS" report --run "$csv" --baseline vanilla --extra-tasks "$(extra_of)" --criteria-pack quality --out "$OUT/report-$study" > "$OUT/report-$study.log" 2>&1 || stop "report $study failed (see $OUT/report-$study.log)"
   say "report: $OUT/report-$study/report.md"
 }
 
+# partial_end: unjudged-STEP.txt, the PARTIAL report of the judged runs, the partial line, exit 3 ("partial, not a failure").
+partial_end() {
+  local rel done=() md=$OUT/report-$STUDY/report.md
+  : > "$UNJUDGED"
+  for rel in "${RUNS[@]}"; do if [ -e "$OUT/runs/$rel.judged" ]; then done+=("$rel"); else echo "$rel" >> "$UNJUDGED"; fi; done
+  if [ "${#done[@]}" -gt 0 ]; then
+    report_of "$STUDY" "${done[@]}"
+    { echo "> PARTIAL: ${#done[@]} of ${#RUNS[@]} runs judged; the rest are listed in $UNJUDGED; a rerun resumes"; echo; cat "$md"; } > "$md.part" && mv "$md.part" "$md"
+  fi
+  say "partial: ${#done[@]} of ${#RUNS[@]} judged, USD $(step_spent) spent, rerun resumes"
+  exit 3
+}
+
 paid() {
-  local rel
+  local rel rc
   mkdir -p "$OUT/runs"
   exec 9> "$OWN_LOCK"; flock -n 9 || stop "$LOCK_MSG"
   checks
   PANEL=$(panel_ok) || stop "the panel file fails its check: $PANEL. Nothing started"
+  same_panel
+  [ -s "$PANEL_SHA" ] || panel_sha > "$PANEL_SHA"
   mapfile -t RUNS < <(runs)
-  [ "${#RUNS[@]}" -gt 0 ] || stop "no run under $SRC_V4 or $SRC_V5Q"
-  say "pack rejudge: ${#RUNS[@]} runs (v4 and v5q), pack $PACK_REV, panel $PANEL, cap USD $PACK_CAP"
-  for rel in "${RUNS[@]}"; do copy_run_clean "$(src_of "$rel")" "$OUT/runs/$rel"; judge_one "$rel"; done
-  say "judged ${#RUNS[@]} runs: USD $(node "$SPENT_JS" spent "$OUT/runs" "$(since)") of $PACK_CAP"
-  report_of v4
-  report_of v5q
+  [ "${#RUNS[@]}" -gt 0 ] || stop "no $STUDY run to judge"
+  say "step $STEP: ${#RUNS[@]} runs of study $STUDY, pack $PACK_REV, panel $PANEL, cap USD $CAP"
+  for rel in "${RUNS[@]}"; do
+    copy_run_clean "$(src_of "$rel")" "$OUT/runs/$rel"
+    rc=0; judge_one "$rel" || rc=$?
+    [ "$rc" = 0 ] || partial_end
+  done
+  rm -f "$UNJUDGED"
+  say "step $STEP judged ${#RUNS[@]} runs: USD $(step_spent) of $CAP"
+  report_of "$STUDY" "${RUNS[@]}"
 }
 
-MODE=paid
-case "$#:${1:-}" in 0:) ;; 1:--plan) MODE=plan ;; 1:--foreground) MODE=fg ;; *) echo "usage: bash $0 [--plan | --foreground]  (the cap is fixed at USD 10; there is no cap flag)"; exit 64 ;; esac
 [ -d "$SRC_V4" ] || stop "no blind runs at $SRC_V4"
 case "$MODE" in
   plan) plan ;;
@@ -174,6 +226,6 @@ case "$MODE" in
     [ ! -e "$REFUSED" ] || stop "a refused reference read is recorded ($REFUSED); nothing started"
     checks
     mkdir -p "$(dirname "$LOG")"
-    PR_CHILD=1 setsid nohup bash "$0" --foreground >> "$LOG" 2>&1 < /dev/null &
-    echo "pack rejudge started (pid $!): it waits for the panel file and the end of study v5q, then judges. Watch: tail -f $LOG" ;;
+    PR_CHILD=1 setsid nohup bash "$0" "$STEP" --foreground >> "$LOG" 2>&1 < /dev/null &
+    echo "step $STEP started (pid $!): it waits for the panel file$([ "$STEP" = B ] && echo ", step A's panel and the end of study v5q"), then judges. Watch: tail -f $LOG" ;;
 esac

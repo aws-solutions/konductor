@@ -11,7 +11,7 @@
 //                                               keeping the empty one as sheet.empty.json; refused when sheet.json holds ratings
 // Flags of the agreement table: --records-root DIR reads each run's judgments-quality.json under DIR (a re-scored copy);
 // --versus-sheet FILE adds another rater's filled sheet as one more "judge" (the key's `origin` maps a cell item to that
-// sheet's item); --save FILE writes { source, pack, judges } for report --judge-calibration.
+// sheet's item); --save FILE writes { source, pack, judges, cells, rated } for report --judge-calibration and panel.js.
 // Only records made against the sheet's pack revision are paired; the runs are only read. A pack rejudge writes its records
 // into a copy of the runs beside the blind root (run-pack-rejudge.sh: <S>/followup/pack-<rev>/runs), so that copy is read
 // first when it exists, else the key's root.
@@ -151,7 +151,7 @@ function main(argv) {
   if (other && other.pack !== sheet.pack) throw new Error(`the other sheet is on pack ${other.pack}, not ${sheet.pack}`);
   console.log(`judge records from: ${[...from].join(', ')}`);
   const s = scoreSheet({ sheet, records });
-  if (flag('--save')) writeJson(flag('--save'), { source: `${sheet.rater ?? 'the owner'}'s rating sheet ${path.resolve(dir)}`, pack: sheet.pack, judges: s.judges, rated: s.rated, prefill: s.prefill });
+  if (flag('--save')) writeJson(flag('--save'), { source: `${sheet.rater ?? 'the owner'}'s rating sheet ${path.resolve(dir)}`, pack: sheet.pack, judges: s.judges, cells: s.rated + s.cannotTell, rated: s.rated, prefill: s.prefill });
   console.log(`rated ${s.rated}, cannot tell ${s.cannotTell} (left out), blank ${s.blank}; pack ${sheet.pack}`);
   if (s.prefill) console.log(`prefilled from ${s.prefill.from}: the owner changed ${s.prefill.changed} of ${s.prefill.ratings} ratings (read the agreement with that in mind)`);
   for (const [j, v] of Object.entries(s.judges)) console.log(`  ${j}: n=${v.n} agreement=${v.agreement?.toFixed(2)} kappa=${v.kappa === null ? 'n/a' : v.kappa.toFixed(2)}`);

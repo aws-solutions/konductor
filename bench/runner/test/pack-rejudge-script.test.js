@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// Stub test of ops/workspace/run-pack-rejudge.sh, the one blind rejudge of v4 and v5q on the frozen pack: a fake bench.js
-// stands in, so no model call or spend happens. The plan writes nothing; the paid step waits, holding no lock, for a panel
-// file that passes its check and for the end of study v5q; then it copies, judges within one USD 10 cap and reports per study,
-// and resumes with no call. It stops on a bad panel, a refused read, its cap, a wrong pin and a held lock; the sources stay
-// byte for byte the same; there is no cap flag; and the real detached start reaches the wait loop (D-332).
+// Stub test of ops/workspace/run-pack-rejudge.sh, the blind rejudge on the frozen pack in two steps (Fable, 2026-12-01):
+// step A judges v4 under USD 4 once the panel is chosen; step B judges v5q under USD 6 after the v5q report, with the same
+// panel file as step A. A fake bench.js stands in, so no model call or spend happens. A cap stop or a bench budget exit is one
+// "partial" end (exit 3, unjudged.txt, a PARTIAL report); any other bench failure stays an error. No cap flag; D-332.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -27,10 +26,16 @@ const FAKE_BENCH = `const fs = require('fs'); const path = require('path');
 const [cmd, ...rest] = process.argv.slice(2);
 const opt = (k) => { const i = rest.indexOf('--' + k); return i < 0 ? null : rest[i + 1]; };
 fs.appendFileSync(process.env.CALLS, cmd + ' ' + (opt('run') || '') + ' plan=' + rest.includes('--plan') + ' budget=' + opt('budget-usd') + ' judges=' + opt('judges') + ' out=' + opt('out') + '\\n');
-if (cmd === 'report') { fs.mkdirSync(opt('out'), { recursive: true }); fs.writeFileSync(path.join(opt('out'), 'report.md'), 'r\\n'); process.exit(0); }
+if (cmd === 'report') { fs.mkdirSync(opt('out'), { recursive: true }); fs.writeFileSync(path.join(opt('out'), 'report.md'), '# report\\n'); process.exit(0); }
 if (rest.includes('--plan')) { console.log('judge plan: quality pack quality, revision ' + process.env.REV + '\\narm cues: none (every bundle is blind)\\nalready cached: 0 of 3 (free); live calls: 3'); process.exit(0); }
 const d = path.join(opt('run'), 'judge', 'quality-pack'); fs.mkdirSync(d, { recursive: true });
 fs.appendFileSync(path.join(d, 'credit-ledger.jsonl'), JSON.stringify({ at: new Date().toISOString(), kind: 'judge', unit: 'usd', judge: 'gpt-5.6-luna', usd: Number(process.env.FAKE_USD || 0.02), cached: false, ok: true }) + '\\n');
+const n = Number(fs.readFileSync(process.env.CALLS, 'utf8').split('\\n').filter((l) => l.startsWith('judge ') && l.includes('plan=false')).length);
+if (process.env.FAKE_FAIL_AT && n === Number(process.env.FAKE_FAIL_AT)) {
+  if (process.env.FAKE_FAIL === 'budget') console.error('usd guard: HARD STOP, this command spent past 100% of --budget-usd; no further call started');
+  else console.error('Error: opencode exited 1');
+  process.exit(process.env.FAKE_FAIL === 'budget' ? 3 : 1);
+}
 `;
 
 const mkRun = (d) => {
@@ -41,33 +46,35 @@ const mkRun = (d) => {
   fs.writeFileSync(path.join(d, 'judge', 'quality-pack', 'credit-ledger.jsonl'), `${JSON.stringify({ at: '2026-11-30T04:00:00.000Z', kind: 'judge', usd: 0.01, cached: false })}\n${JSON.stringify({ at: '2026-11-30T04:00:01.000Z', kind: 'judge', usd: 0.03, cached: false })}\n`);
 };
 
-/** Two blind v4 runs, and v5q with two finished runs, one unfinished run and one probe run. */
-function setup({ panel = null, v5qDone = false } = {}) {
+/** A calibration of the owner's 30 blind cells and a panel drawn from it, the panel written after it. */
+function writePanel(t, file, { judges = PANEL, kappa = 0.5, cells = 30, signedBy = 'owner', pack = REV } = {}) {
+  const cal = path.join(t, 'calibration-blind30.json');
+  fs.writeFileSync(cal, JSON.stringify({ pack: 'e1daa0ab7c06', cells, rated: cells, judges: Object.fromEntries(judges.map((j) => [j, { n: cells, agreement: 0.7, kappa }])) }));
+  const past = new Date(Date.now() - 60000);
+  fs.utimesSync(cal, past, past);
+  fs.writeFileSync(file, JSON.stringify({ pack, judges, chosenAt: new Date().toISOString(), signedBy, calibration: cal, kappa: Object.fromEntries(judges.map((j) => [j, kappa])) }));
+}
+
+/** Three blind v4 runs; v5q with two finished runs, one unfinished run and one probe run. */
+function setup({ panel = true, v5qDone = false } = {}) {
   const t = mkScratch('pack-rejudge-');
   const S = path.join(t, 'S');
-  for (const rel of ['A/t1/vanilla/r1', 'A/t1/konductor-adaptive/r1']) mkRun(path.join(S, 'followup', 'blind', 'runs', rel));
+  for (const rel of ['A/t1/vanilla/r1', 'A/t1/konductor-adaptive/r1', 'A/t2/vanilla/r1']) mkRun(path.join(S, 'followup', 'blind', 'runs', rel));
   const v5q = path.join(S, 'followup', 'v5q', 'runs', 'V5Q');
   for (const rel of ['t8/vanilla/r1', 't8/konductor-adaptive-v5q/r1', 't9/vanilla/r1', 'probe-e2e-explicit-yes/vanilla/r1']) mkRun(path.join(v5q, rel));
   for (const rel of ['t8/vanilla/r1', 't8/konductor-adaptive-v5q/r1', 'probe-e2e-explicit-yes/vanilla/r1']) fs.writeFileSync(path.join(v5q, `${rel}.done`), '');
   if (v5qDone) { fs.mkdirSync(path.join(S, 'followup', 'v5q', 'report'), { recursive: true }); fs.writeFileSync(path.join(S, 'followup', 'v5q', 'report', 'report.md'), 'r\n'); }
   fs.writeFileSync(path.join(t, 'bench.js'), FAKE_BENCH);
   const panelFile = path.join(t, 'panel.json');
-  if (panel) writePanel(t, panelFile, panel);
+  if (panel) writePanel(t, panelFile);
   const env = { ...process.env, S, R: REPO, BENCH_JS: path.join(t, 'bench.js'), CALLS: path.join(t, 'calls'), REV, PACK_REV: REV, HOST_CHECK: '0', GIT_CHECK: '0', OWN_LOCK: path.join(t, 'lock'), PANEL_FILE: panelFile, POLL_S: '0', QWAIT_MAX: '1', REFS_REFUSED_FILE: path.join(t, 'REFUSED') };
+  delete env.PACK_CAP;
   const snapshot = () => execFileSync('bash', ['-c', `cd "${path.join(S, 'followup')}" && find blind v5q -type f -exec sha256sum {} + | sort`]).toString();
   return { t, S, env, snapshot, out: path.join(S, 'followup', `pack-${REV}`) };
 }
 
-function writePanel(t, file, judges, pack = REV) {
-  const result = path.join(t, 'panel-test.json');
-  fs.writeFileSync(result, '{}');
-  const past = new Date(Date.now() - 60000);
-  fs.utimesSync(result, past, past);
-  fs.writeFileSync(file, JSON.stringify({ pack, judges, chosenAt: new Date().toISOString(), panelTest: result }));
-}
-
 const run = (env, args = []) => spawnSync('bash', [SH, ...args], { env, encoding: 'utf8' });
-const calls = (env) => (fs.existsSync(env.CALLS) ? fs.readFileSync(env.CALLS, 'utf8').trim().split('\n') : []);
+const calls = (env) => (fs.existsSync(env.CALLS) ? fs.readFileSync(env.CALLS, 'utf8').trim().split('\n').filter(Boolean) : []);
 const judged = (env) => calls(env).filter((l) => l.startsWith('judge ') && l.includes('plan=false'));
 
 test('estimate: mean and dearest of the live past calls, worst at 1.5 times the dearest', () => {
@@ -75,103 +82,133 @@ test('estimate: mean and dearest of the live past calls, worst at 1.5 times the 
   assert.throws(() => callStats([]), /no live judge call/);
 });
 
-test('panel check: three judges of three families, none Claude, on the pinned pack, written after its panel test', () => {
+test('panel check (F3): drawn from the owner\'s 30 blind cells, every kappa 0.4 or more, signed by the owner, three families, none Claude', () => {
   const t = mkScratch('panel-');
-  const test0 = path.join(t, 'r.json');
-  fs.writeFileSync(test0, '{}');
-  const stat = (p) => (fs.existsSync(p) ? fs.statSync(p) : null);
-  const ok = { pack: 'p', judges: PANEL, chosenAt: '2026-12-02T00:00:00Z', panelTest: test0 };
-  assert.deepEqual(panelProblems(ok, { pack: 'p', fileMtimeMs: Date.now() + 1000, stat }), []);
-  assert.match(panelProblems({ ...ok, judges: ['gpt-5.6-luna', 'claude-sonnet-5.5', 'glm-5'] }, { pack: 'p', stat }).join(), /Claude-family judge/);
-  assert.match(panelProblems({ ...ok, judges: ['gpt-5.6-luna', 'glm-5'] }, { pack: 'p', stat }).join(), /3 judges \(has 2\)/);
-  assert.match(panelProblems({ ...ok, judges: ['deepseek-3.2', 'deepseek-3.2', 'glm-5'] }, { pack: 'p', stat }).join(), /share a family/);
-  assert.match(panelProblems(ok, { pack: 'q', stat }).join(), /not the pinned q/);
-  assert.match(panelProblems({ ...ok, panelTest: path.join(t, 'none') }, { pack: 'p', stat }).join(), /no panel test result/);
-  assert.match(panelProblems(ok, { pack: 'p', fileMtimeMs: 0, stat }).join(), /older than its panel test/);
+  const file = path.join(t, 'panel.json');
+  writePanel(t, file);
+  const p = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const at = { pack: REV, fileMtimeMs: fs.statSync(file).mtimeMs };
+  assert.deepEqual(panelProblems(p, at), []);
+  assert.match(panelProblems({ ...p, signedBy: undefined }, at).join(), /signed by the owner/);
+  assert.match(panelProblems({ ...p, calibration: undefined }, at).join(), /calibration/);
+  assert.match(panelProblems({ ...p, kappa: { ...p.kappa, 'glm-5': 0.39 } }, at).join(), /glm-5: kappa 0\.39 is under 0\.4|glm-5: kappa .* does not match/);
+  assert.match(panelProblems({ ...p, judges: ['gpt-5.6-luna', 'claude-sonnet-5.5', 'glm-5'] }, at).join(), /Claude-family judge/);
+  assert.match(panelProblems(p, { ...at, fileMtimeMs: 0 }).join(), /older than its calibration/);
+  writePanel(t, file, { cells: 24 });
+  assert.match(panelProblems(JSON.parse(fs.readFileSync(file, 'utf8')), { pack: REV, fileMtimeMs: fs.statSync(file).mtimeMs }).join(), /30 cells \(has 24\)/);
+  writePanel(t, file, { kappa: 0.3 });
+  assert.match(panelProblems(JSON.parse(fs.readFileSync(file, 'utf8')), { pack: REV, fileMtimeMs: fs.statSync(file).mtimeMs }).join(), /kappa 0\.3 is under 0\.4/);
 });
 
-test('--plan writes nothing and prints both studies, the panel not chosen yet, the calls, the cap and the checks', () => {
-  const { env, out, snapshot } = setup();
+test('--plan of each step writes nothing; step A is v4 at USD 4, step B is v5q at USD 6; no cap flag, a step is required', () => {
+  const { env, out, snapshot } = setup({ panel: false });
   const before = snapshot();
-  const r = run(env, ['--plan']);
-  assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.match(r.stdout, /panel: NOT CHOSEN YET/);
-  assert.match(r.stdout, /runs: 2 v4 .*, 2 v5q \(finished, .* probe left out\)/);
-  assert.match(r.stdout, /study v5q: NOT OVER/);
-  assert.match(r.stdout, /judge calls: 12 \(4 runs/);
-  assert.match(r.stdout, /cap: USD 10 for the whole rejudge, both studies together \(fixed; no cap flag\)/);
-  assert.match(r.stdout, /check: pack in R hashes to the pinned/);
+  const a = run(env, ['A', '--plan']);
+  assert.equal(a.status, 0, a.stdout + a.stderr);
+  assert.match(a.stdout, /step A: study v4, 3 runs; cap USD 4 \(fixed; no cap flag; step B has USD 6, USD 10 in all\)/);
+  assert.match(a.stdout, /panel: NOT CHOSEN YET/);
+  assert.match(a.stdout, /judge calls: 9 \(3 runs/);
+  const b = run(env, ['B', '--plan']);
+  assert.match(b.stdout, /step B: study v5q, 2 runs; cap USD 6/);
+  assert.match(b.stdout, /study v5q: NOT OVER/);
   assert.ok(!fs.existsSync(out));
   assert.equal(snapshot(), before);
-  assert.match(run({ ...env }, ['--cap', '5']).stdout, /there is no cap flag/);
+  assert.equal(run(env, ['A', '--cap', '5']).status, 64);
+  assert.equal(run(env, ['--plan']).status, 64);
 });
 
-test('the paid step waits holding no lock for the panel file and the end of v5q, and stops on a bad panel or a refused read', () => {
-  const a = setup({ v5qDone: true });
-  const w = run(a.env, ['--foreground']);
-  assert.notEqual(w.status, 0);
-  assert.match(w.stdout, /still waiting after 1 checks \(no panel file yet/);
-  const b = setup({ panel: PANEL });
-  assert.match(run(b.env, ['--foreground']).stdout, /still waiting after 1 checks \(study v5q is not over/);
-  const c = setup({ panel: ['gpt-5.6-luna', 'claude-sonnet-5.5', 'glm-5'], v5qDone: true });
-  assert.match(run(c.env, ['--foreground']).stdout, /the panel file fails its check: .*Claude-family judge/);
-  const d = setup({ panel: PANEL, v5qDone: true });
-  fs.writeFileSync(d.env.REFS_REFUSED_FILE, 'x\n');
-  assert.match(run(d.env, ['--foreground']).stdout, /refused reference read/);
-  for (const x of [a, b, c, d]) assert.equal(judged(x.env).length, 0);
-});
-
-test('with the panel and v5q over: both studies copied without judgments, judged by the chosen panel in one cap, two reports, resume', () => {
-  const { env, out, snapshot } = setup({ panel: PANEL, v5qDone: true });
+test('step A waits for the panel, stops on a bad panel or a refused read, then judges v4 only, reports and records the panel', () => {
+  const w = setup({ panel: false });
+  assert.match(run(w.env, ['A', '--foreground']).stdout, /still waiting after 1 checks \(no panel file yet/);
+  const bad = setup({ panel: false });
+  writePanel(bad.t, bad.env.PANEL_FILE, { signedBy: 'fable' });
+  assert.match(run(bad.env, ['A', '--foreground']).stdout, /the panel file fails its check: .*signed by the owner/);
+  const ref = setup();
+  fs.writeFileSync(ref.env.REFS_REFUSED_FILE, 'x\n');
+  assert.match(run(ref.env, ['A', '--foreground']).stdout, /refused reference read/);
+  for (const x of [w, bad, ref]) assert.equal(judged(x.env).length, 0);
+  const { env, out, snapshot } = setup();
   const before = snapshot();
-  const r = run(env, ['--foreground']);
+  const r = run(env, ['A', '--foreground']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  const j = judged(env);
-  assert.equal(j.length, 4);
-  assert.ok(j.every((l) => l.includes(`judges=${PANEL.join(',')}`)));
-  assert.match(j[0], /budget=9\.8/);
-  assert.match(j[3], /budget=9\.74/, 'one cap shared by both studies');
-  assert.ok(fs.existsSync(path.join(out, 'runs/v4/A/t1/vanilla/r1.judged')));
-  assert.ok(fs.existsSync(path.join(out, 'runs/v5q/V5Q/t8/vanilla/r1.judged')));
-  assert.ok(!fs.existsSync(path.join(out, 'runs/v5q/V5Q/t9')), 'an unfinished v5q run is not judged');
-  assert.ok(!fs.existsSync(path.join(out, 'runs/v5q/V5Q/probe-e2e-explicit-yes')), 'the probe is never judged');
-  assert.ok(!fs.existsSync(path.join(out, 'runs/v4/A/t1/vanilla/r1/judgments-quality.json')));
-  assert.ok(!fs.existsSync(path.join(out, 'runs/v4/A/t1/vanilla/r1/judge/raw')));
-  assert.ok(fs.existsSync(path.join(out, 'report-v4', 'report.md')) && fs.existsSync(path.join(out, 'report-v5q', 'report.md')));
-  assert.equal(run(env, ['--foreground']).status, 0);
-  assert.equal(judged(env).length, 4);
+  assert.equal(judged(env).length, 3);
+  assert.ok(judged(env).every((l) => l.includes(`judges=${PANEL.join(',')}`) && l.includes('/runs/v4/')));
+  assert.match(judged(env)[0], /budget=3\.8/);
+  assert.ok(fs.existsSync(path.join(out, 'report-v4', 'report.md')));
+  assert.ok(fs.existsSync(path.join(out, 'panel-A.sha256')));
+  assert.equal(run(env, ['A', '--foreground']).status, 0);
+  assert.equal(judged(env).length, 3, 'a rerun makes no call');
   assert.equal(snapshot(), before);
 });
 
-test('the cap stops before a run that could pass it; a wrong pin and a held lock refuse at once', () => {
-  const a = setup({ panel: PANEL, v5qDone: true });
-  const r = run({ ...a.env, PACK_CAP: '0.25', FAKE_USD: '0.1' }, ['--foreground']);
-  assert.notEqual(r.status, 0);
-  assert.match(r.stdout, /cap: USD 0\.1 spent of 0\.25/);
-  const b = setup({ panel: PANEL, v5qDone: true });
-  const pin = run({ ...b.env, PACK_REV: 'ffffffffffff' }, ['--foreground']);
-  assert.notEqual(pin.status, 0);
-  assert.match(pin.stdout, /the panel is for pack .* not the pinned ffffffffffff|not the pinned ffffffffffff/);
-  assert.equal(judged(b.env).length, 0);
-  const c = setup({ panel: PANEL, v5qDone: true });
-  const held = spawnSync('bash', ['-c', `exec 9> "$OWN_LOCK"; flock 9; bash ${SH} --foreground; exit $?`], { env: c.env, encoding: 'utf8' });
-  assert.notEqual(held.status, 0);
-  assert.match(held.stdout, /holds/);
-  assert.equal(judged(c.env).length, 0);
+test('step B needs step A\'s panel unchanged and the v5q report, judges v5q only (no probe, no unfinished run) within USD 6', () => {
+  const x = setup({ v5qDone: true });
+  assert.match(run(x.env, ['B', '--foreground']).stdout, /step A has not recorded its panel/);
+  assert.equal(run(x.env, ['A', '--foreground']).status, 0);
+  writePanel(x.t, x.env.PANEL_FILE, { judges: ['gpt-5.6-luna', 'qwen3-coder-next', 'glm-5'] });
+  assert.match(run(x.env, ['B', '--foreground']).stdout, /the panel file changed since step A/);
+  const y = setup();
+  assert.equal(run(y.env, ['A', '--foreground']).status, 0);
+  assert.match(run(y.env, ['B', '--foreground']).stdout, /still waiting after 1 checks \(study v5q is not over/);
+  fs.mkdirSync(path.join(y.S, 'followup', 'v5q', 'report'), { recursive: true });
+  fs.writeFileSync(path.join(y.S, 'followup', 'v5q', 'report', 'report.md'), 'r\n');
+  const b = run(y.env, ['B', '--foreground']);
+  assert.equal(b.status, 0, b.stdout + b.stderr);
+  const v5q = judged(y.env).filter((l) => l.includes('/runs/v5q/'));
+  assert.equal(v5q.length, 2);
+  assert.match(v5q[0], /budget=5\.8/, 'step B has its own USD 6');
+  assert.ok(fs.existsSync(path.join(y.out, 'report-v5q', 'report.md')));
 });
 
-test('a test override without a test lock is refused before any lock or step (D-332)', () => {
+test('F2: a cap stop is one partial end: exit 3, unjudged.txt, a PARTIAL report of the judged runs, and the partial line', () => {
+  const { env, out } = setup();
+  const r = run({ ...env, PACK_CAP: '0.65', FAKE_USD: '0.3' }, ['A', '--foreground']);
+  assert.equal(r.status, 3, r.stdout + r.stderr);
+  assert.match(r.stdout, /partial: 1 of 3 judged, USD 0\.3 spent, rerun resumes/);
+  assert.deepEqual(fs.readFileSync(path.join(out, 'unjudged-A.txt'), 'utf8').trim().split('\n').length, 2);
+  assert.match(fs.readFileSync(path.join(out, 'report-v4', 'report.md'), 'utf8'), /^> PARTIAL: 1 of 3 runs judged/);
+  assert.doesNotMatch(r.stdout, /judge exit/);
+});
+
+test('F2: the per-run reserve is the largest charge seen in one run, at least 0.20', () => {
   const { env } = setup();
+  const r = run({ ...env, FAKE_USD: '0.3' }, ['A', '--foreground']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const b = judged(env).map((l) => l.match(/budget=([\d.]+)/)[1]);
+  assert.deepEqual(b, ['3.8', '3.4', '3.1'], 'reserve 0.20 first, then 0.3 (the dearest run so far)');
+});
+
+test('F2: a bench budget exit is a partial end; any other bench failure stays a real error', () => {
+  const p = setup();
+  const r = run({ ...p.env, FAKE_FAIL_AT: '2', FAKE_FAIL: 'budget' }, ['A', '--foreground']);
+  assert.equal(r.status, 3, r.stdout + r.stderr);
+  assert.match(r.stdout, /partial: 1 of 3 judged/);
+  const e = setup();
+  const x = run({ ...e.env, FAKE_FAIL_AT: '2', FAKE_FAIL: 'other' }, ['A', '--foreground']);
+  assert.equal(x.status, 1, x.stdout + x.stderr);
+  assert.match(x.stdout, /judge exit 1 on v4\/A\/t1\//);
+  assert.doesNotMatch(x.stdout, /partial:/);
+  assert.ok(!fs.existsSync(path.join(e.out, 'unjudged-A.txt')));
+});
+
+test('a wrong pin and a held lock refuse at once; a test override without a test lock is refused (D-332)', () => {
+  const b = setup();
+  const pin = run({ ...b.env, PACK_REV: 'ffffffffffff' }, ['A', '--foreground']);
+  assert.notEqual(pin.status, 0);
+  assert.match(pin.stdout, /not the pinned ffffffffffff/);
+  const c = setup();
+  const held = spawnSync('bash', ['-c', `exec 9> "$OWN_LOCK"; flock 9; bash ${SH} A --foreground; exit $?`], { env: c.env, encoding: 'utf8' });
+  assert.notEqual(held.status, 0);
+  assert.match(held.stdout, /holds/);
+  for (const x of [b, c]) assert.equal(judged(x.env).length, 0);
   for (const v of ['S', 'PANEL_FILE', 'PACK_CAP', 'REFS_REFUSED_FILE']) {
-    const e = { PATH: process.env.PATH, HOME: process.env.HOME, [v]: env[v] ?? '1' };
-    const r = run(e, ['--plan']);
+    const r = run({ PATH: process.env.PATH, HOME: process.env.HOME, [v]: '1' }, ['A', '--plan']);
     assert.equal(r.status, 2, v);
     assert.match(r.stderr, new RegExp(`refusing: ${v} is set`));
   }
-  assert.equal(calls(env).length, 0);
 });
 
-test('the real detached start (no override, no test lock) reaches the wait loop in its child', async () => {
+test('the real detached start of step A (no override, no test lock) reaches the wait loop in its child', async () => {
   const d = mkScratch('pack-rejudge-real-');
   const ops = path.join(d, 'bench', 'ops');
   fs.mkdirSync(path.join(ops, 'workspace'), { recursive: true });
@@ -186,10 +223,10 @@ test('the real detached start (no override, no test lock) reaches the wait loop 
   }
   fs.writeFileSync(path.join(ops, 'workspace', 'run-pack-rejudge.sh'), s);
   mkRun(path.join(d, 'S', 'followup', 'blind', 'runs', 'A', 't1', 'vanilla', 'r1'));
-  const r = spawnSync('bash', [path.join(ops, 'workspace', 'run-pack-rejudge.sh')], { env: { PATH: process.env.PATH, HOME: process.env.HOME }, encoding: 'utf8' });
+  const r = spawnSync('bash', [path.join(ops, 'workspace', 'run-pack-rejudge.sh'), 'A'], { env: { PATH: process.env.PATH, HOME: process.env.HOME }, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.match(r.stdout, /pack rejudge started \(pid \d+\)/);
-  const log = path.join(d, 'S', 'followup', `pack-${REV}.log`);
+  assert.match(r.stdout, /step A started \(pid \d+\)/);
+  const log = path.join(d, 'S', 'followup', `pack-${REV}-A.log`);
   let text = '';
   for (let i = 0; i < 200 && !/still waiting after 1 checks/.test(text); i++) {
     await new Promise((ok) => setTimeout(ok, 100));
