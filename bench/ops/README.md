@@ -188,24 +188,11 @@ Their data (prefixes, runs, judgments) stays in that reports folder; the scripts
 | `cc-team-reuse.js` | Helper of `run-cc-team.sh`: checks the saved Claude Code study is at the new arm's setup (bench commit, claude version, model, seed, effort, replicates, isolation, run cap, arms, all runs a success) and prints each task's saved cc-konductor USD, the expected USD and the judge estimate. Free. |
 | `model-swap-summary.js` | Skill-load table of `run-model-swap.sh` per model and arm (task skill loaded, loaded whole, preview only, `find_skills`, "no skill fits", model mismatch), read with `cap nudge-check`'s reader. Free. |
 | `model-swap-judge.js` | Helpers of `run-model-swap-judge.sh`: cells that ran, the judge copy with the arm renamed `konductor-opus` (only some replicates with KEEP, for the fill), and the USD estimate from the LITE judge pass. Free. |
-| `run-model-swap-judge.sh` | Judge pass of `run-model-swap.sh`'s natural stage: only the 22 Opus runs, non-Claude panel; the Sonnet konductor and vanilla judgments of the LITE pass are reused. Then `report --baseline vanilla` and `--baseline konductor`. Paid (USD, cap 2); `--plan` is free. `--fill` judges only the fill cells of `run-model-swap.sh --fill` (cap USD 0.3), then both reports over the first pass and the fill. |
-| `run-model-swap.sh` | Is low skill use a Sonnet 5.5 trait? The plain konductor arm on Opus 5.5 (8 tasks x 3, cap 400), optional list-hook arm on Opus (4 x 3, cap 220) and Fable 5.1 (4 x 2, cap 400), against the reused Sonnet LITE and nudge cells. Paid per stage (`--go --stage S`); the default `--plan` and `--summary` are free. `--fill --go` runs only t1-nfr-report-queries reps 2 and 3, the cells the 400 cap left (cap 138 counted credits); `--fill --plan` is free. |
 | `run-forced-aa-r2.sh` | Resume of `run-forced-aa.sh` with the budget fix. Paid. |
-| `run-forced-aa.sh` | The forced-skills experiment's two new arms on the frozen LITE bench. Paid. |
-| `run-forced-judge.sh` | Judge pass of the forced-skills run. Paid (USD). |
-| `run-forced-small-judge.sh` | Judge pass of the focused forced run. Paid (USD). |
-| `run-forced-small.sh` | Focused follow-up of the forced run. Paid. |
-| `run-nudge-judge.sh` | Judge pass of the nudge-arm run. Paid (USD). `--fill` judges only the fill-stage tasks (cap USD 0.5). |
-| `run-nudge.sh` | The nudge-arm run. Paid. `--fill` runs only the 3 cells the 450 cap left budget skipped (cap 60 counted credits); `--fill --plan` is free. |
 | `nudge-fill.js` | Fill sets (cells, cells still to run, counted spend at the larger of 15 and each call's credits) for `run-nudge.sh --fill` (set nudge) and `run-model-swap.sh --fill` (set model-swap). Free. |
 | `rescore-table.js` | The per-run TSV `rescore-cc.sh` writes: saved, before and after code scores and hidden counts, with the frozen bench's `scenarios/lib/score.js`. Free. |
 | `lib.sh` | The spend and host helpers the paid run scripts here source (`budget_for`, `worst_case`, `wait_host`, `ledger_spent`; D-242). Sourced, never run. |
 | `test-run-aa-pack-stub.sh` | Test of `run-aa-pack.sh`'s paid path with a stub bench. Free. |
-| `test-run-forced-small-stub.sh` | Test of `run-forced-small.sh`'s paid path with a stub bench. Free. |
-| `test-run-model-swap-stub.sh` | Test of `run-model-swap.sh` (plan, paid path, resume, hook miss, counted-credit guard, the `--fill` plan, run, outside-set stop and cap) and of `model-swap-summary.js` with a stub bench. Free. |
-| `test-run-model-swap-judge-stub.sh` | Test of `run-model-swap-judge.sh` and `model-swap-judge.js` (plan, paid path, arm rename, resume, USD gate, cap refusal, `--fill` gate, copy of the fill cells only, fill cap) with a stub bench. Free. |
-| `test-run-nudge-stub.sh` | Test of `run-nudge.sh`'s paid path with a stub bench, and of its `--fill` stage (plan, the 3 cells only, 60 cap, cells outside the stage, done tasks). Free. The suite runs it where `KONDUCTOR_WS`, the frozen runner, the pinned kiro-cli and the built arms exist. |
-| `test-run-nudge-judge-fill.sh` | Test of `run-nudge-judge.sh --fill`'s guards (no .done, cap over USD 0.5). Free. |
 
 ## Refactor regression net (`bench/ops/refactor-regression/`)
 

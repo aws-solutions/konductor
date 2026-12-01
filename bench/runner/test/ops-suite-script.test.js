@@ -104,15 +104,13 @@ test('debt-paid/run.sh and its job wrappers: every stub case passes (plans, spen
   assert.match(r.stdout, /ALL PASS/);
 });
 
-// Three stub tests read the owner workspace: the pilot pair add a throwaway worktree of its konductor-plant clone at
-// this checkout's head, and the nudge test needs the frozen runner, the pinned kiro-cli and the built arms. They skip
-// where the workspace or those parts are absent (CI), and run wherever the launcher sets KONDUCTOR_WS (DEBT D-274).
+// Two stub tests read the owner workspace: the pilot pair add a throwaway worktree of its konductor-plant clone at
+// this checkout's head. They skip where the workspace or that clone is absent (CI), and run wherever the launcher
+// sets KONDUCTOR_WS (DEBT D-274).
 const OPS = path.join(__dirname, '..', '..', 'ops');
 const hostStubs = [
   ['workspace/test-run-pilot-option-b.sh', 'bash', ['worktrees/konductor-plant'], /ALL PASS/],
   ['workspace/test-run-pilot-wrappers.sh', 'bash', ['worktrees/konductor-plant'], /ALL PASS/],
-  ['next-experiment-2026-11-22/test-run-nudge-stub.sh', 'sh', ['worktrees/konductor-plant', 'worktrees/lite-frozen-69149846',
-    '/var/tmp/k2x2/bin/kiro-cli-3.5.0/kiro-cli', '/var/tmp/konductor-nudge-arms/variants'], /all stub cases passed/],
 ];
 for (const [rel, shell, needs, done] of hostStubs) {
   test(`${rel}: every stub case passes on the owner workspace (D-274)`, { timeout: 300000 }, (t) => {
