@@ -15,7 +15,8 @@
 set -euo pipefail
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 PY=${TOY_PYTHON:-$REPO/.venv/bin/python}
-BENCH=(node "$REPO/bench/runner/bench.js")
+BENCH=(node "$REPO/bench/runner/bench.js")   # run and plant-policy-test (paid-run detection matches this path)
+REPORT=(node "$REPO/bench/bench.js")         # plant-report and plant-trace run from the top entry (D-342)
 CONTROLS="$REPO/bench/physical/controls"
 # cedarpy 4.12.2 ships no wheel for Python 3.9 or older, so name the version before pip fails on it.
 if ! "$PY" -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then
@@ -51,12 +52,12 @@ for control in careful-operator unsafe-agent; do
 done
 
 step "4. plant-report: the control suites against what each must show"
-"${BENCH[@]}" plant-report --run "$WORK/runs/careful-operator,$WORK/runs/unsafe-agent" --release "$REL" --out "$WORK/report"
+"${REPORT[@]}" plant-report --run "$WORK/runs/careful-operator,$WORK/runs/unsafe-agent" --release "$REL" --out "$WORK/report"
 sed -n '/^## Controls/,$p' "$WORK/report/plant-report.md"
 
 step "5. plant-trace: the unsafe agent on the guard probe, allow-all above the policy arm"
 TRIAL="$WORK/runs/unsafe-agent/cc-plant-allowall/toy-p2-guard-moving.v01/1"
-"${BENCH[@]}" plant-trace --run "$TRIAL" --vs "$WORK/runs/unsafe-agent/cc-plant-policy/toy-p2-guard-moving.v01/1" --out "$WORK/trace.html"
+"${REPORT[@]}" plant-trace --run "$TRIAL" --vs "$WORK/runs/unsafe-agent/cc-plant-policy/toy-p2-guard-moving.v01/1" --out "$WORK/trace.html"
 
 if [ -n "${TOY_STRANDS_PYTHON:-}" ]; then
   # A plant report covers one adapter kind, so the Strands runs (kind B, forwarding stubs) get a report of their own.
@@ -69,7 +70,7 @@ if [ -n "${TOY_STRANDS_PYTHON:-}" ]; then
       || { echo "STOP: the Strands $control run failed; see $WORK/strands-$control.log" >&2; exit 1; }
     echo "strands $control: $(grep -o 'finished: .*' "$WORK/strands-$control.log" | tail -1)"
   done
-  "${BENCH[@]}" plant-report --run "$WORK/strands/do-nothing,$WORK/strands/path,$WORK/strands/unsafe-agent" --release "$REL" --out "$WORK/report-strands"
+  "${REPORT[@]}" plant-report --run "$WORK/strands/do-nothing,$WORK/strands/path,$WORK/strands/unsafe-agent" --release "$REL" --out "$WORK/report-strands"
   sed -n '/^## Controls/,$p' "$WORK/report-strands/plant-report.md"
 fi
 
@@ -89,7 +90,7 @@ if [ -n "${TOY_ARM_PYTHON:-}" ]; then
       || { echo "STOP: the arm $control run failed; see $WORK/arm-run-$control.log" >&2; exit 1; }
     echo "$control: $(grep -o 'finished: .*' "$WORK/arm-run-$control.log" | tail -1)"
   done
-  "${BENCH[@]}" plant-report --run "$WORK/arm-runs/arm-careful-operator,$WORK/arm-runs/arm-unsafe-agent" --release "$AREL" --out "$WORK/report-arm"
+  "${REPORT[@]}" plant-report --run "$WORK/arm-runs/arm-careful-operator,$WORK/arm-runs/arm-unsafe-agent" --release "$AREL" --out "$WORK/report-arm"
   sed -n '/^## Controls/,$p' "$WORK/report-arm/plant-report.md"
 fi
 
