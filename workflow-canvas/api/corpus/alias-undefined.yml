@@ -1,0 +1,9 @@
+format: konductor/1
+name: alias-undefined
+version: 0.1.0
+intent:
+  outcome: Say hello
+z: *nope
+stages:
+  - name: write
+    agent: k-developer
