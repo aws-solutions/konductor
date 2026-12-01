@@ -469,6 +469,15 @@ needs the changes below.
 - **Evolution sentence.** The sentence "a later version only adds" is amended. This change makes `format` required,
   narrows `version` and drops the string form of `intent`, and none of those is an addition. The same change says
   whether `info.version` and `api_version` change.
+- **Creating a workflow.** The contract gains one operation, `createWorkflow` (`POST /api/workflows`), because nothing
+  in the base contract writes a workflow the session does not already have: `saveWorkflow` writes only the root, and a
+  person who wants a second workflow has no call to make. It takes the `name` and, optionally, the `text` to write. A
+  text is held to the rules of a save, down to the 413 and the 422 `invalid_workflow` diagnostics, so one set of rules
+  decides what a file may be. With no text the server writes the smallest valid workflow: `format`, `name`, `version`,
+  a placeholder `intent.outcome` and one stage with a `name` and the first agent of `listAgents`. The new file becomes
+  the session root and starts untrusted, as a library copy does, so its first run answers `trust_required`. An existing
+  name is 409 `conflict` and is never overwritten, and a run active anywhere in the workspace is 409 `already_running`;
+  each refusal writes no file and leaves the root where it was.
 - **Stub and tests.** The stub validator, its fixtures and the example texts in the contract change in the same change
   as the contract, so the stub never accepts or refuses a file that the contract does not.
 - **Unchanged.** The base contract matches this design on these points:

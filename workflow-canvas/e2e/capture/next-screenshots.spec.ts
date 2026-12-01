@@ -37,6 +37,48 @@ test('capture the Library list in the dark mode', async ({ canvas }) => {
   await saveFullPageScreenshot(canvas.page, 'next-library-dark');
 });
 
+// The wizard's two steps, with the same details typed into both, so the
+// review shows the file that those details write.
+async function openNewRecipe(canvas: WorkflowCanvasPage) {
+  await canvas.selectTab('Library');
+  await canvas.page.getByRole('button', { name: 'New recipe' }).click();
+  const wizard = canvas.page.getByRole('dialog', {
+    name: /New recipe: Step/,
+  });
+  await wizard.getByLabel('Recipe name').fill('review-this-change');
+  await wizard
+    .getByLabel('Outcome')
+    .fill('The change is reviewed and the review notes are written down');
+  await wizard.getByRole('radio', { name: /Draft then review/ }).check();
+  return wizard;
+}
+
+test('capture the New recipe details step', async ({ canvas }) => {
+  const wizard = await openNewRecipe(canvas);
+  await expect(wizard.getByText('New recipe: Step 1')).toBeVisible();
+
+  await saveFullPageScreenshot(canvas.page, 'next-new-workflow-details');
+});
+
+test('capture the New recipe review step', async ({ canvas }) => {
+  const wizard = await openNewRecipe(canvas);
+  await wizard.getByRole('button', { name: 'Next' }).click();
+  await expect(wizard.getByText('review-this-change.yml')).toBeVisible();
+
+  await saveFullPageScreenshot(canvas.page, 'next-new-workflow-review');
+});
+
+test('capture the New recipe review step in the dark mode', async ({
+  canvas,
+}) => {
+  await canvas.switchTheme();
+  const wizard = await openNewRecipe(canvas);
+  await wizard.getByRole('button', { name: 'Next' }).click();
+  await expect(wizard.getByText('review-this-change.yml')).toBeVisible();
+
+  await saveFullPageScreenshot(canvas.page, 'next-new-workflow-review-dark');
+});
+
 test('capture a read-only Library workflow', async ({ canvas }) => {
   await canvas.selectTab('Library');
   await canvas.page

@@ -3,6 +3,7 @@
 import { isMap } from 'yaml';
 import { MAX_TEXT_BYTES } from './contract.ts';
 import { ApiError } from './errors.ts';
+import { REVIEW_TEXT } from './library-review.ts';
 import { entriesOf, parseDocuments } from './yaml-subset.ts';
 import { checkWorkflowText } from './validator.ts';
 
@@ -27,25 +28,6 @@ export type ShippedWorkflow = LibraryRow &
     | { status: 'ready'; text: string; waits?: never }
     | { status: 'planned'; waits: string; text?: never }
   );
-
-const REVIEW_TEXT = `format: konductor/1
-version: 0.1.0
-intent:
-  outcome: Review a pull request for security, integrity, and schema risks
-stages:
-  - name: ingest
-    agent: k-researcher
-    prompt: Read the pull request diff and identify the changed contracts.
-  - name: review-security
-    agent: k-developer
-    prompt: Review the changes for information disclosure and authorization gaps.
-  - name: review-integrity
-    agent: k-quality-assurance
-    prompt: Review mutations for atomicity, ordering, and idempotency gaps.
-  - name: consolidate
-    agent: k-developer
-    prompt: Validate the findings and write one prioritized review.
-`;
 
 /** The sample library advertised by the stub. */
 export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
