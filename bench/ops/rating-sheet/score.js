@@ -76,8 +76,8 @@ function recordsFile(key, k, pack, recordsRoot = null) {
 
 /**
  * `sheet`: the filled sheet.json; `records`: item id -> that run's judge records. Returns
- * `{ rated, cannotTell, blank, judges: { judge: { n, agreement, kappa } }, prefill }`; `prefill` is
- * `{ from, changed, ratings }` for a prefilled sheet (how many ratings the person changed), else null.
+ * `{ rated, cannotTell, blank, judges: { judge: { n, agreement, kappa, passRate } }, prefill }`; passRate is the share of the
+ * judge's paired verdicts that are pass; `prefill` is `{ from, changed, ratings }` for a prefilled sheet (how many ratings the person changed), else null.
  */
 function scoreSheet({ sheet, records }) {
   const out = { rated: 0, cannotTell: 0, blank: 0, judges: {}, prefill: null };
@@ -94,7 +94,9 @@ function scoreSheet({ sheet, records }) {
       }
     }
   }
-  for (const [judge, ps] of Object.entries(pairs)) out.judges[judge] = { n: ps.length, agreement: percentAgreement(ps), kappa: cohenKappa(ps) };
+  for (const [judge, ps] of Object.entries(pairs)) {
+    out.judges[judge] = { n: ps.length, agreement: percentAgreement(ps), kappa: cohenKappa(ps), passRate: ps.filter((p) => p[1] === 'pass').length / ps.length };
+  }
   if (isPrefilled(sheet)) {
     const r = reviewStatus(sheet);
     out.prefill = { from: sheet.items.find((it) => it.prefilled_from).prefilled_from, changed: r.changed.length, ratings: r.ratings };

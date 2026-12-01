@@ -58,20 +58,14 @@ spent() { touch "$LEDGER"; awk '{ s += $3 } END { printf "%g", s + 0 }' "$LEDGER
 # A job uses measured.txt only when its jobs file has a "measured JOB" line (the P3 and P5 jobs); others keep the 15 floor.
 if awk -v j="$JOB" '$1 == "measured" && $2 == j { f = 1 } END { exit !f }' "$JOBS"; then MEASURED=${MEASURED:-$HERE/measured.txt}; else MEASURED=${MEASURED:-/dev/null}; fi
 LARGE_KB=${LARGE_KB:-500}
-# measured_of MODEL KIND SIZE: the measured worst case of the model, kind and size (small or large); without a line for the
-# model, the highest of that kind and size; without one, the highest of that kind; else 0.
-measured_of() {
-  awk -v m="$1" -v k="$2" -v z="$3" '/^#/ || NF < 4 { next }
-    $2 == k && $3 == z && $1 == m { own = $4 } $2 == k && $3 == z && $4 > size { size = $4 } $2 == k && $4 > kind { kind = $4 }
-    END { printf "%g", own != "" ? own : size != "" ? size : kind + 0 }' "$MEASURED"
-}
+# measured_of FILE MODEL KIND SIZE comes from ../../lib.sh.
 # size_of DIR: small or large by the bundle's size; a missing dir (a recheck whose writer has not run) is large.
 size_of() { [ -d "$1" ] && [ "$(du -sk "$1" | cut -f1)" -lt "$LARGE_KB" ] && echo small || echo large; }
 # worst_of MODEL KIND DIR: the call's worst case: the largest of --call-worst, the ledger's highest real cost for MODEL and
 # the measured worst case of MODEL, KIND and DIR's size.
 worst_of() {
   touch "$LEDGER"
-  awk -v m="$1" -v w="$CALL_WORST" -v x="$(measured_of "$1" "$2" "$(size_of "$3")")" \
+  awk -v m="$1" -v w="$CALL_WORST" -v x="$(measured_of "$MEASURED" "$1" "$2" "$(size_of "$3")")" \
     '$2 == m { r = substr($4, 6) + 0; if (r > w) w = r } END { if (x > w) w = x; printf "%g", w }' "$LEDGER"
 }
 calls_of() { awk -v j="$JOB" '$1 == j' "$JOBS"; }

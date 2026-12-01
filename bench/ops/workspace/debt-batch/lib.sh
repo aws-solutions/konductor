@@ -12,11 +12,11 @@
 #   4. it holds the owner queue lock and the prompt-fix study lock from then to its end, so no queue or study starts beside it;
 #   5. each step runs once (a done mark per step), the first failure stops the batch, and a rerun resumes.
 # Test overrides (each needs a test OWN_LOCK, D-332): R, DBROOT, QDIR, QUEUE_LOCK, REST_LOCK, RR, RT, BENCH_JS, KBIN, KBIN_PIN,
-# POLL_S, QWAIT_MAX, WAIT_MAX, WAIT_STEP, HEAVY_LOCK, REFS_REFUSED_FILE, BATCHES, ENGINE, PAID_ROOT, JOBS, PIN_REPO (P3), WAVE1_SH, STRANDS_SH, W1_DOCKER, W1_R (P4), T13_DIR (P5), ARM_DRAFT (P6), FW30_SH, FW30_WORK (P7), CLAUDE_BIN, CLAUDE_SHA, CC_MODEL (P2, CC), CC_CHECK_SH (CC), OC_CHECK_SH, OPENCODE_BIN, OPENCODE_SHA (OC), CC_DIR, CC_KIT, CC_R, CC_PYTHON (CA), RA_QSTART_WAIT, RA_OLD, RA_OLD_T, RA_NEW_Q, RA_NEW_T, RA_NEW_HASH, RA_FU (run-restart-all.sh), HOST_CHECK=0, GIT_CHECK=0.
+# POLL_S, QWAIT_MAX, WAIT_MAX, WAIT_STEP, HEAVY_LOCK, REFS_REFUSED_FILE, BATCHES, ENGINE, PAID_ROOT, JOBS, PIN_REPO (P3), WAVE1_SH, STRANDS_SH, W1_DOCKER, W1_R (P4), T13_DIR (P5), ARM_DRAFT (P6), FW30_SH, FW30_WORK (P7), CLAUDE_BIN, CLAUDE_SHA, CC_MODEL (P2, CC), CC_CHECK_SH (CC), OC_CHECK_SH, OPENCODE_BIN, OPENCODE_SHA (OC), CC_DIR, CC_KIT, CC_R, CC_PYTHON (CA), RA_QSTART_WAIT, RA_OLD, RA_OLD_T, RA_NEW_Q, RA_NEW_T, RA_NEW_HASH, RA_FU (run-restart-all.sh), LOADAVG (db_quiet), HOST_CHECK=0, GIT_CHECK=0.
 
 DB_REAL_LOCK=/var/tmp/konductor-prompt-fix.lock
 if [ -z "${OWN_LOCK:-}" ] || [ "$OWN_LOCK" = "$DB_REAL_LOCK" ]; then
-  for v in R DBROOT QDIR QUEUE_LOCK REST_LOCK RR RT BENCH_JS KBIN KBIN_PIN POLL_S QWAIT_MAX WAIT_MAX WAIT_STEP HEAVY_LOCK REFS_REFUSED_FILE BATCHES ENGINE PAID_ROOT JOBS PIN_REPO WAVE1_SH STRANDS_SH W1_DOCKER W1_R T13_DIR ARM_DRAFT FW30_SH FW30_WORK CLAUDE_BIN CLAUDE_SHA CC_MODEL CC_CHECK_SH OC_CHECK_SH OPENCODE_BIN OPENCODE_SHA CC_DIR CC_KIT CC_R CC_PYTHON RA_QSTART_WAIT RA_OLD RA_OLD_T RA_NEW_Q RA_NEW_T RA_NEW_HASH RA_FU; do
+  for v in R DBROOT QDIR QUEUE_LOCK REST_LOCK RR RT BENCH_JS KBIN KBIN_PIN POLL_S QWAIT_MAX WAIT_MAX WAIT_STEP HEAVY_LOCK REFS_REFUSED_FILE BATCHES ENGINE PAID_ROOT JOBS PIN_REPO WAVE1_SH STRANDS_SH W1_DOCKER W1_R T13_DIR ARM_DRAFT FW30_SH FW30_WORK CLAUDE_BIN CLAUDE_SHA CC_MODEL CC_CHECK_SH OC_CHECK_SH OPENCODE_BIN OPENCODE_SHA CC_DIR CC_KIT CC_R CC_PYTHON RA_QSTART_WAIT RA_OLD RA_OLD_T RA_NEW_Q RA_NEW_T RA_NEW_HASH RA_FU LOADAVG; do
     if [ -n "${!v:-}" ]; then echo "refusing: $v is set (a test override) but OWN_LOCK is not a test lock (D-332)" >&2; exit 2; fi
   done
   if [ "${HOST_CHECK:-1}" = 0 ] || [ "${GIT_CHECK:-1}" = 0 ]; then echo "refusing: HOST_CHECK=0 or GIT_CHECK=0 (a test override) without a test OWN_LOCK (D-332)" >&2; exit 2; fi
@@ -146,15 +146,20 @@ db_checks() {
   if [ "$GIT_CHECK" != 0 ]; then [ -z "$(git -C "$R" status --porcelain)" ] || stop "$R has local changes: use a clean checkout"; fi
 }
 
-# db_quiet: waits up to WAIT_MAX seconds for no other bench run, a free heavy lock and a load under 4.
+# db_quiet [judge]: waits up to WAIT_MAX seconds for no other bench run, a free heavy lock and a 1-minute load under 4.
+# With "judge" (a step that only makes judge calls, run-judge-panel-test.sh) another bench run does not make it wait: the
+# owner's timing rule asks a judge pass beside a run only to pause at load 4. LOADAVG (a test override) replaces /proc/loadavg,
+# and is read even with HOST_CHECK=0, so a stub test can drive the load wait.
 db_quiet() {
-  local waited=0 why
+  local waited=0 why la=${LOADAVG:-/proc/loadavg}
   while true; do
     why=
     held "$HEAVY_LOCK" && why="the heavy lock $HEAVY_LOCK is held"
-    if [ -z "$why" ] && [ "$HOST_CHECK" != 0 ]; then
+    if [ -z "$why" ] && [ "$HOST_CHECK" != 0 ] && [ "${1:-}" != judge ]; then
       pgrep -f 'bench/runner/bench[.]js run' > /dev/null && why="another bench.js run is running"
-      [ -z "$why" ] && awk -v l="$(cut -d' ' -f1 /proc/loadavg)" 'BEGIN { exit !(l >= 4) }' && why="load $(cut -d' ' -f1 /proc/loadavg) is 4 or more"
+    fi
+    if [ -z "$why" ] && { [ "$HOST_CHECK" != 0 ] || [ -n "${LOADAVG:-}" ]; }; then
+      awk -v l="$(cut -d' ' -f1 "$la")" 'BEGIN { exit !(l >= 4) }' && why="load $(cut -d' ' -f1 "$la") is 4 or more"
     fi
     [ -z "$why" ] && return 0
     [ "$waited" -lt "$WAIT_MAX" ] || stop "$why for ${waited}s; nothing more started; rerun this command later (it resumes)"

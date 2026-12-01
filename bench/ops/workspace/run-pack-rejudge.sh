@@ -51,8 +51,8 @@ LOCK_MSG="another prompt-fix step holds $OWN_LOCK; nothing started. Wait for it 
 
 # runs: every run of the blind rejudge, BATCH/TASK/ARM/rN, one per line.
 runs() { find "$SRC" -mindepth 4 -maxdepth 4 -type d -name 'r[0-9]*' 2> /dev/null | sed "s#^$SRC/##" | sort; }
-extra_of() { node -p "require('$R/bench/suites/pack.json').extraTasks.map((d) => '$R/bench/' + d).concat(['$TASKS_C']).join(',')"; }
-pack_rev() { (cd "$R/bench" && node -p "require('./judge/pack/load.js').loadPack('quality').revision"); }
+extra_of() { pack_extra_tasks "$R" "$TASKS_C"; }
+pack_rev() { quality_pack_rev "$R"; }
 since() { local f=$S/followup/pack-$PACK_REV.started-at; [ -s "$f" ] || date -u +%Y-%m-%dT%H:%M:%S.000Z > "$f"; cat "$f"; }
 
 checks() {
@@ -87,13 +87,6 @@ plan() {
   if aws sts get-caller-identity --profile "$PROFILE" > /dev/null 2>&1; then echo "check: AWS profile $PROFILE: ok"; else echo "check: AWS profile $PROFILE: NO (refresh it)"; fi
 }
 
-copy_run() {
-  local src=$SRC/$1 dst=$OUT/$1
-  [ -d "$dst" ] && return 0
-  mkdir -p "$(dirname "$dst")" "$dst.part"
-  tar -C "$src" -cf - --exclude=./judge/raw --exclude=./judgments.json --exclude=./judgments-quality.json . | tar -C "$dst.part" -xf - || stop "copy of $src failed"
-  mv "$dst.part" "$dst"
-}
 
 judge_one() {
   local U=$OUT/$1 spent left rc=0
@@ -113,7 +106,7 @@ paid() {
   mapfile -t RUNS < <(runs)
   [ "${#RUNS[@]}" -gt 0 ] || stop "no blind run under $SRC"
   say "pack rejudge: ${#RUNS[@]} runs, pack $PACK_REV, panel $PANEL, cap USD $PACK_CAP"
-  for rel in "${RUNS[@]}"; do copy_run "$rel"; judge_one "$rel"; done
+  for rel in "${RUNS[@]}"; do copy_run_clean "$SRC/$rel" "$OUT/$rel"; judge_one "$rel"; done
   say "judged ${#RUNS[@]} runs: USD $(node "$SPENT_JS" spent "$OUT" "$(since)") of $PACK_CAP"
   runs_csv=$(printf "$OUT/%s\n" "${RUNS[@]}" | paste -sd, -)
   node "$BENCH_JS" report --run "$runs_csv" --baseline vanilla --extra-tasks "$(extra_of)" --criteria-pack quality --out "$OUT/../report" > "$OUT/../report.log" 2>&1 || stop "report failed (see $OUT/../report.log)"

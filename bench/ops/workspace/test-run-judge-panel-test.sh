@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Stub test of run-judge-panel-test.sh: a fake bench.js, a stub aws and a stub load file, so no judge call is made and nothing is
+# spent. Cases: --plan writes nothing and prints the calls, the worst case, the cap and the fit; an item that does not fit is
+# named as dropped; the paid path judges each item with the candidates and luna in a clean environment at nice 19 with the
+# load gate, leaves the stored copy as it was, writes the table and resumes with no call; the cap stops before an item that may
+# pass it; an expired AWS profile stops before the first call; a bundle whose stored luna call is not cached stops; a refused
+# read stops; a detached start reaches the load wait and holds its lock; a test override without a test lock is refused; a
+# bad argument exits 64.
+#   bash test-run-judge-panel-test.sh
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+SUT=$HERE/run-judge-panel-test.sh
+REPO=$(cd "$HERE/../../.." && pwd -P)
+T=$(mktemp -d "${KIROCREW_SCRATCH:-${TMPDIR:-/tmp}}/test-judge-panel.XXXX")
+trap 'pkill -f "$T/" 2> /dev/null; rm -rf "$T"' EXIT
+pass=0
+fail() { echo "FAIL: $*"; echo "--- out"; cat "$T/out" 2>/dev/null; echo "--- log"; cat "$T/S/followup/panel-test-e1daa0ab7c06/run.log" 2>/dev/null; echo "--- calls"; cat "$T/calls" 2>/dev/null; exit 1; }
+ok() { pass=$((pass + 1)); }
+S=$T/S
+STORED=$S/followup/pack-e1daa0ab7c06/runs
+OUT=$S/followup/panel-test-e1daa0ab7c06/runs
+mkdir -p "$T/bin" "$T/ws" "$T/sheet" "$S/followup/rating-sheet" "$S/tasks-c/tasks"
+printf '#!/bin/sh\n[ -e %s/aws-expired ] && exit 255\nexit 0\n' "$T" > "$T/bin/aws"; chmod +x "$T/bin/aws"
+cat > "$T/bench.js" <<'EOF'
+const fs = require('fs'); const path = require('path'); const os = require('os');
+const [cmd, ...rest] = process.argv.slice(2);
+const opt = (k) => { const i = rest.indexOf('--' + k); return i < 0 ? null : rest[i + 1]; };
+const run = opt('run'); const plan = rest.includes('--plan');
+fs.appendFileSync(path.join(__dirname, 'calls'), `${cmd} ${path.basename(path.dirname(path.dirname(run)))} plan=${plan} judges=${opt('judges')} budget=${opt('budget-usd')} nice=${os.getPriority()} load=${process.env.JUDGE_LOAD_MAX || ''} pause=${process.env.JUDGE_PAUSE_LOG ? 'set' : ''} aws=${process.env.AWS_PROFILE || ''}\n`);
+if (plan) {
+  const anchor = opt('judges').split(',').pop();
+  const cached = fs.existsSync(path.join(run, `NOT-CACHED-${anchor}`)) ? 0 : 1;
+  console.log(`arm cues: none (every bundle is blind)\npack quality revision e1daa0ab7c06: 3 judge call(s)\nalready cached: ${cached} of 3 (free); live calls: ${3 - cached}`);
+  process.exit(0);
+}
+const d = path.join(run, 'judge', 'quality-pack'); fs.mkdirSync(d, { recursive: true });
+const at = new Date().toISOString();
+const line = (judge, usd, cached) => JSON.stringify({ at, kind: 'judge', unit: 'usd', judge, mode: 'quality-pack', usd, cached, ok: true });
+fs.appendFileSync(path.join(d, 'credit-ledger.jsonl'), [line('glm-5', 0.02, false), line('minimax-m2.5', 0, false), line('gpt-5.6-luna', 0, true)].join('\n') + '\n');
+const rec = (judge, verdict) => ({ judge, packRevision: 'e1daa0ab7c06', criteria: [{ id: 'c1', status: 'judged', verdict }, { id: 'c2', status: 'judged', verdict: 'fail' }] });
+fs.writeFileSync(path.join(run, 'judgments-quality.json'), JSON.stringify({ records: [rec('glm-5', 'pass'), rec('minimax-m2.5', 'partial'), rec('gpt-5.6-luna', 'pass')] }));
+EOF
+# The key (three items), the sheets, and the stored copy of each run: a stored judge cache entry and old records.
+node -e "
+const fs = require('fs'); const S = process.argv[1]; const T = process.argv[2];
+const runs = { 'item-01': 'A/t1/vanilla/r1', 'item-02': 'A/t1/konductor-adaptive/r1', 'item-03': 'A/t2/vanilla/r1' };
+fs.writeFileSync(S + '/followup/rating-sheet/key.json', JSON.stringify({ pack: 'e1daa0ab7c06', root: S + '/followup/blind/runs', items: Object.fromEntries(Object.entries(runs).map(([i, r]) => [i, { run: r }])) }));
+const sheet = (v) => ({ pack: 'e1daa0ab7c06', items: Object.keys(runs).map((itemId) => ({ itemId, labels: { c1: { verdict: v }, c2: { verdict: 'fail' } } })) });
+fs.writeFileSync(T + '/sheet/sheet.json', JSON.stringify(sheet('pass'))); fs.writeFileSync(T + '/sheet/sheet-fable.json', JSON.stringify(sheet('partial')));
+for (const r of Object.values(runs)) {
+  const d = S + '/followup/pack-e1daa0ab7c06/runs/' + r;
+  fs.mkdirSync(d + '/judge/cache', { recursive: true }); fs.mkdirSync(d + '/judge/raw', { recursive: true });
+  fs.writeFileSync(d + '/judge/cache/abc.json', JSON.stringify({ model: 'gpt-5.6-luna', prompt: 'x'.repeat(40000) }));
+  fs.writeFileSync(d + '/judgments-quality.json', JSON.stringify({ records: [{ judge: 'gpt-5.6-luna', packRevision: 'e1daa0ab7c06', criteria: [] }] }));
+  fs.writeFileSync(d + '/summary.json', '{}');
+}" "$S" "$T" || fail "fixture"
+echo 0.50 0.40 0.30 1/100 1 > "$T/load"
+# JR: a small clean checkout whose quality pack hashes to e1daa0ab7c06, at the pin JP_PIN.
+mkdir -p "$T/jr/bench/judge/pack" "$T/jr/bench/suites"
+echo "module.exports = { loadPack: () => ({ revision: 'e1daa0ab7c06' }) };" > "$T/jr/bench/judge/pack/load.js"
+echo '{ "extraTasks": [] }' > "$T/jr/bench/suites/pack.json"
+git -C "$T/jr" init -q && git -C "$T/jr" add -A && git -C "$T/jr" -c user.email=t@t -c user.name=t commit -qm jr || fail "jr git"
+PIN=$(git -C "$T/jr" rev-parse HEAD)
+snapshot() { (cd "$STORED" && find . -type f -exec sha256sum {} + | sort); }
+BEFORE=$(snapshot)
+fresh() { rm -rf "$S/followup/panel-test-e1daa0ab7c06" "$T/calls" "$T/aws-expired" "$T/out" "$S/REFUSED"; find "$STORED" -name 'NOT-CACHED-*' -delete; echo 0.50 > "$T/load"; }
+envs() { echo PATH="$T/bin:$PATH" KONDUCTOR_WS="$T/ws" S="$S" JP_SHEET="$T/sheet" JP_LOCK="$T/jp.lock" OWN_LOCK="$T/own.lock" JP_JR="$T/jr" JP_PIN="$PIN" R="$REPO" BENCH_JS="$T/bench.js" GIT_CHECK=0 LOADAVG="$T/load" HEAVY_LOCK="$T/heavy.lock" REFS_REFUSED_FILE="$S/REFUSED" WAIT_MAX=0 WAIT_STEP=1; }
+run() { env $(envs) bash "$SUT" "$@" > "$T/out" 2>&1; }
+paid() { awk '/plan=false/ { n++ } END { print n + 0 }' "$T/calls" 2> /dev/null || echo 0; }
+
+# 1. --plan: the calls, the worst case, the cap and the fit; nothing written, no paid call
+fresh; run --plan || fail "--plan exit"
+for s in 'calls: 6 live' 'worst case USD 0.24' 'cap USD 2 (fixed' 'fit: all items fit' 'glm-5 0.04; minimax-m2.5 0.04' 'beside the queue: yes' 'check: AWS profile default: ok' 'families glm, minimax' 'cached third judge gpt-5.6-luna' 'hashes to e1daa0ab7c06: ok'; do grep -qF "$s" "$T/out" || fail "--plan lacks '$s'"; done
+[ ! -e "$S/followup/panel-test-e1daa0ab7c06" ] && [ "$(paid)" = 0 ] || fail "--plan wrote or paid"
+ok
+# 2. --plan with a large charge already seen: only the items that fit are kept, the rest are named as dropped
+fresh; mkdir -p "$OUT/X/t/a/r1/judge/quality-pack"; date -u +%Y-%m-%dT%H:%M:%S.000Z > "$S/followup/panel-test-e1daa0ab7c06/started-at"
+echo '{"at":"2099-01-01T00:00:00.000Z","kind":"judge","unit":"usd","judge":"glm-5","usd":0.9,"cached":false}' > "$OUT/X/t/a/r1/judge/quality-pack/credit-ledger.jsonl"
+run --plan || fail "--plan 2 exit"
+grep -qF 'fit: NOT all; dropped: item-03(cap)' "$T/out" || fail "no dropped items: $(grep fit: "$T/out")"
+ok
+# 3. the paid path: each item judged with the two candidates and luna, clean env, nice 19, load gate; the table; stored copy unchanged
+fresh; AWS_PROFILE=stale run --foreground || fail "paid exit: $(tail -3 "$T/out")"
+[ "$(paid)" = 3 ] || fail "paid calls: $(paid)"
+grep 'plan=false' "$T/calls" | grep -v -q 'judges=glm-5,minimax-m2.5,gpt-5.6-luna budget=[0-9.]* nice=19 load=4 pause=set aws=$' && fail "paid call args: $(grep plan=false "$T/calls")"
+grep -q 'plan=false' "$T/calls" || fail "no paid call"
+[ "$(ls "$OUT"/A/*/*/*.judged | wc -l)" = 3 ] || fail "judged marks"
+[ ! -e "$OUT/A/t1/vanilla/r1/judge/raw" ] && [ -e "$OUT/A/t1/vanilla/r1/judge/cache/abc.json" ] || fail "copy kept raw or lost the cache"
+grep -q '| glm-5 | glm | candidate | 6 | 50% | 100% |' "$S/followup/panel-test-e1daa0ab7c06/table.md" || fail "table: $(cat "$S/followup/panel-test-e1daa0ab7c06/table.md")"
+grep -q 'counted USD 0.24 of 2 (real 0.06)' "$T/out" || fail "counted line (minimax's 0 counts at its worst case)"
+[ "$(snapshot)" = "$BEFORE" ] || fail "the stored copy changed"
+grep -q -E 'vanilla|konductor-adaptive' "$S/followup/panel-test-e1daa0ab7c06/run.log" && fail "the log names a run or an arm"
+# a rerun resumes with no paid call
+: > "$T/calls"; run --foreground || fail "rerun exit"; [ "$(paid)" = 0 ] || fail "rerun paid"
+ok
+# 4. the cap: an item whose worst case does not fit the counted spend stops before its call
+fresh; mkdir -p "$OUT/X/t/a/r1/judge/quality-pack"; date -u +%Y-%m-%dT%H:%M:%S.000Z > "$S/followup/panel-test-e1daa0ab7c06/started-at"
+echo '{"at":"2099-01-01T00:00:00.000Z","kind":"judge","unit":"usd","judge":"glm-5","usd":1.95,"cached":false}' > "$OUT/X/t/a/r1/judge/quality-pack/credit-ledger.jsonl"
+run --foreground && fail "the cap did not stop"
+grep -q 'STOP: cap: USD 1.95 counted of 2' "$T/out" && [ "$(paid)" = 0 ] || fail "cap stop"
+ok
+# 5. an expired AWS profile stops before the first call; so does a refused read
+fresh; touch "$T/aws-expired"; run --foreground && fail "expired AWS ran"
+grep -q 'STOP: AWS profile default is missing or expired' "$T/out" && [ ! -s "$T/calls" ] || fail "AWS stop"
+fresh; touch "$S/REFUSED"; run && fail "refused read started"; grep -q 'STOP: .*REFUSED exists' "$T/out" && [ ! -s "$T/calls" ] || fail "REFUSED stop"
+ok
+# 6. an item whose stored luna call is not cached takes the next stored judge whose call is; with none cached (not the stored
+# prompt) it stops before its call; a judging checkout off the pin stops before any call
+fresh; touch "$STORED/A/t1/konductor-adaptive/r1/NOT-CACHED-gpt-5.6-luna"; run --foreground || fail "luna fallback exit: $(tail -2 "$T/out")"
+grep 'plan=false' "$T/calls" | grep -q 'judges=glm-5,minimax-m2.5,deepseek-3.2 ' || fail "no deepseek anchor: $(grep plan=false "$T/calls")"
+grep -q 'item-02: judge (.*cached third judge deepseek-3.2)' "$T/out" || fail "anchor not logged"
+fresh; for j in gpt-5.6-luna deepseek-3.2 qwen3-coder-next; do touch "$STORED/A/t1/konductor-adaptive/r1/NOT-CACHED-$j"; done
+run --foreground && fail "an uncached bundle ran"
+grep -q "STOP: item-02: no stored judge's call is cached" "$T/out" && [ "$(paid)" = 1 ] || fail "bundle stop ($(paid) paid)"
+fresh; env $(envs | sed "s/JP_PIN=$PIN/JP_PIN=0000000000000000000000000000000000000000/") bash "$SUT" --foreground > "$T/out" 2>&1 && fail "off-pin ran"
+grep -q 'is not at the pin 000000000' "$T/out" && [ "$(paid)" = 0 ] || fail "pin stop"
+find "$STORED" -name 'NOT-CACHED-*' -delete; BEFORE=$(snapshot)
+ok
+# 7. a detached start reaches the load wait (load 5), holds its lock, and makes no call
+fresh; echo 5.00 > "$T/load"; env $(envs | sed 's/WAIT_MAX=0/WAIT_MAX=600/') bash "$SUT" > "$T/out" 2>&1 || fail "detached start exit"
+grep -q 'judge panel test started (pid' "$T/out" || fail "no start line"
+for _ in $(seq 1 50); do grep -q 'waiting: load 5.00 is 4 or more' "$S/followup/panel-test-e1daa0ab7c06/run.log" 2> /dev/null && break; sleep 0.2; done
+grep -q 'waiting: load 5.00 is 4 or more' "$S/followup/panel-test-e1daa0ab7c06/run.log" || fail "no load wait in the log"
+flock -n "$T/jp.lock" true && fail "the detached start does not hold its lock"
+[ "$(paid)" = 0 ] || fail "paid while waiting"
+env $(envs) bash "$SUT" > "$T/out2" 2>&1 && fail "a second start ran"; grep -q 'REFUSED: another panel test holds' "$T/out2" || fail "second start not refused"
+pkill -f "$SUT --foreground"; sleep 0.5
+ok
+# 8. a test override without a test lock is refused; a bad argument exits 64
+fresh; S="$S" KONDUCTOR_WS="$T/ws" bash "$SUT" --plan > "$T/out" 2>&1; [ $? = 2 ] && grep -q 'refusing: S is set' "$T/out" || fail "D-332"
+run --cap 5; [ $? = 64 ] || fail "bad argument"
+ok
+echo "ALL PASS ($pass cases)"

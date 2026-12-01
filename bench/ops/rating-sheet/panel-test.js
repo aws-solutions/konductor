@@ -1,0 +1,100 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: Apache-2.0
+'use strict';
+
+// The free half of workspace/run-judge-panel-test.sh (Fable's step 4, 2026-12-01): which runs the 24 sheet items are, how
+// large each stored judge prompt is, and the table of candidate judges against the owner's and Fable's ratings. It calls
+// no model and writes nothing. Item lines name run folders, which carry the arm: the script reads them, never prints them.
+//   node panel-test.js items KEY                     "ITEM RUN" per sheet item, in item order
+//   node panel-test.js size RUN_DIR                  the largest judge prompt stored in RUN_DIR/judge/cache, in KB (0 if none)
+//   node panel-test.js table SHEET_DIR KEY RUNS J1,J2 [STORED]
+//                                                    per judge: pass rate, agreement and kappa against the owner's sheet
+//                                                    (SHEET_DIR/sheet.json) and Fable's (sheet-fable.json); J1,J2 read from
+//                                                    RUNS (the panel test's copy), the stored panel from STORED (a re-scored
+//                                                    copy of the runs) or, without it, where score.js reads it
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { scoreSheet, recordsFile } = require('./score.js');
+const { familyOf } = require('../../judge/family.js');
+
+const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+
+/** The sheet items of `key` as [{ itemId, run }], sorted by item id. */
+const items = (key) => Object.entries(key.items).map(([itemId, k]) => ({ itemId, run: k.run })).sort((a, b) => a.itemId.localeCompare(b.itemId, 'en', { numeric: true }));
+
+/** The largest prompt in RUN_DIR/judge/cache/*.json, in KB rounded up; 0 when there is none. */
+function storedPromptKb(runDir) {
+  const dir = path.join(runDir, 'judge', 'cache');
+  if (!fs.existsSync(dir)) return 0;
+  let max = 0;
+  for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.json'))) {
+    try { max = Math.max(max, Buffer.byteLength(readJson(path.join(dir, f)).prompt || '')); } catch { /* not a cache entry */ }
+  }
+  return Math.ceil(max / 1024);
+}
+
+/**
+ * Records per item for `judges` on the sheet's pack: from `runsRoot` when given, else where score.js reads the stored panel.
+ * Records with a judge error are left out, as in score.js.
+ */
+function recordsOf(sheet, key, judges, runsRoot) {
+  const out = {};
+  for (const [itemId, k] of Object.entries(key.items)) {
+    const f = recordsFile(key, k, sheet.pack, runsRoot);
+    const recs = fs.existsSync(f) ? readJson(f).records : [];
+    out[itemId] = recs.filter((r) => judges.includes(r.judge) && r.packRevision === sheet.pack && !r.judgeError);
+  }
+  return out;
+}
+
+/**
+ * Table rows, candidates first, then the stored panel: { judge, family, role, owner: { n, agreement, kappa, passRate },
+ * fable: {...} }. A judge with no paired rating has null figures.
+ */
+function tableRows({ sheet, fable, key, runsRoot, candidates, stored, storedRoot = null }) {
+  const rows = [];
+  for (const [role, judges, root] of [['candidate', candidates, runsRoot], ['stored panel', stored, storedRoot]]) {
+    const recs = recordsOf(sheet, key, judges, root);
+    const vsOwner = scoreSheet({ sheet, records: recs }).judges;
+    const vsFable = scoreSheet({ sheet: fable, records: recs }).judges;
+    for (const j of judges) rows.push({ judge: j, family: familyOf(j), role, owner: vsOwner[j] ?? null, fable: vsFable[j] ?? null });
+  }
+  return rows;
+}
+
+const pct = (v) => (v === null || v === undefined ? 'n/a' : `${Math.round(v * 100)}%`);
+const k2 = (v) => (v === null || v === undefined ? 'n/a' : v.toFixed(2));
+
+/** The printed table (markdown). */
+function formatTable(rows) {
+  const out = ['| judge | family | role | ratings vs owner | pass rate | agreement vs owner | kappa vs owner | agreement vs Fable | kappa vs Fable |', '|---|---|---|---|---|---|---|---|---|'];
+  for (const r of rows) {
+    out.push(`| ${r.judge} | ${r.family} | ${r.role} | ${r.owner?.n ?? 0} | ${pct(r.owner?.passRate)} | ${pct(r.owner?.agreement)} | ${k2(r.owner?.kappa)} | ${pct(r.fable?.agreement)} | ${k2(r.fable?.kappa)} |`);
+  }
+  return out.join('\n');
+}
+
+const STORED_PANEL = ['gpt-5.6-luna', 'deepseek-3.2', 'qwen3-coder-next'];
+
+function main(argv) {
+  const [cmd, a, b, c, d, e] = argv;
+  if (cmd === 'items' && a) { for (const it of items(readJson(a))) console.log(`${it.itemId} ${it.run}`); return 0; }
+  if (cmd === 'size' && a) { console.log(storedPromptKb(a)); return 0; }
+  if (cmd === 'table' && a && b && c && d) {
+    const sheet = readJson(path.join(a, 'sheet.json'));
+    const fable = readJson(path.join(a, 'sheet-fable.json'));
+    const rows = tableRows({ sheet, fable, key: readJson(b), runsRoot: c, candidates: d.split(','), stored: STORED_PANEL, storedRoot: e ?? null });
+    console.log(`pack ${sheet.pack}; candidates read from ${c}; the stored panel from ${e ?? 'the pack rejudge'}`);
+    console.log(formatTable(rows));
+    return 0;
+  }
+  console.error('usage: panel-test.js items KEY | size RUN_DIR | table SHEET_DIR KEY RUNS J1,J2 [STORED]');
+  return 64;
+}
+
+if (require.main === module) {
+  try { process.exitCode = main(process.argv.slice(2)); } catch (e) { console.error(`panel test: ${e.message}`); process.exitCode = 1; }
+}
+
+module.exports = { items, storedPromptKb, recordsOf, tableRows, formatTable, STORED_PANEL };

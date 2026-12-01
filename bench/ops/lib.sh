@@ -11,6 +11,35 @@ stop() { say "STOP: $*"; exit 1; }
 # fail MSG...: "FAIL: MSG" on stdout, then exit 1 (the stub tests' failure line).
 fail() { echo "FAIL: $*"; exit 1; }
 
+# measured_of FILE MODEL KIND SIZE: the measured worst case of one call (debt-paid/measured.txt lines: MODEL KIND SIZE WORST)
+# of MODEL, KIND and SIZE (small or large); without a line for the model, the highest of that kind and size; without one,
+# the highest of that kind; else 0. Used by debt-paid/run.sh and run-judge-panel-test.sh.
+measured_of() {
+  awk -v m="$2" -v k="$3" -v z="$4" '/^#/ || NF < 4 { next }
+    $2 == k && $3 == z && $1 == m { own = $4 } $2 == k && $3 == z && $4 > size { size = $4 } $2 == k && $4 > kind { kind = $4 }
+    END { printf "%g", own != "" ? own : size != "" ? size : kind + 0 }' "$1"
+}
+
+# copy_run_clean SRC DST: a copy of the run SRC at DST without its judge records (judgments*.json) and raw judge streams
+# (judge/raw), so a judge pass on DST writes its own records; the judge cache and ledgers stay. A DST that exists is kept
+# (a rerun resumes); the copy is made in DST.part and moved in place only when whole. Used by run-pack-rejudge.sh and
+# run-judge-panel-test.sh.
+copy_run_clean() {
+  [ -d "$2" ] && return 0
+  mkdir -p "$(dirname "$2")" "$2.part"
+  tar -C "$1" -cf - --exclude=./judge/raw --exclude=./judgments.json --exclude=./judgments-quality.json . | tar -C "$2.part" -xf - || stop "copy of $1 failed"
+  mv "$2.part" "$2"
+}
+
+# pack_extra_tasks R TASKS_C: the --extra-tasks list of a quality-pack judge pass on the v4 blind runs: the pack's extra task
+# folders in the checkout R (bench/suites/pack.json) and the study's task folder TASKS_C, comma-separated.
+pack_extra_tasks() {
+  node -p "require('$1/bench/suites/pack.json').extraTasks.map((d) => '$1/bench/' + d).concat(['$2']).join(',')"
+}
+
+# quality_pack_rev R: the revision the quality criteria pack of the checkout R hashes to.
+quality_pack_rev() { (cd "$1/bench" && node -p "require('./judge/pack/load.js').loadPack('quality').revision"); }
+
 # The kiro-cli build paid engines default to (D-312): the 3.7.0 file outside toolbox, whose PATH copy moves on update.
 KIRO_PIN_BIN=/var/tmp/k2x2/bin/kiro-cli-3.7.0/kiro-cli
 KIRO_PIN_SHA=0ce273779a370e22d5ea1809a373d320c64c00dba0409a0ed9e9def2ab587874

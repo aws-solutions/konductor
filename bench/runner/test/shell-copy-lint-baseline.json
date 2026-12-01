@@ -10,7 +10,7 @@
     "chain_running": 2,
     "checks": 3,
     "cleanup": 2,
-    "copy_run": 3,
+    "copy_run": 2,
     "extra": 2,
     "extra_of": 3,
     "judge_one": 3,

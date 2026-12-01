@@ -3,6 +3,8 @@
 # highest real cost its own ledger holds for the model. A model with no line for its kind and size takes the highest line
 # of that kind and size. A bundle is large at LARGE_KB (default 500) KB or more; a recheck whose writer has not run yet
 # counts as large. Add a line when a call costs more than its line says.
+# Kind judge-usd is different: one quality-pack judge call on the opencode backend, in USD (not credits), read by
+# run-judge-panel-test.sh; its size is the stored judge prompt's, large at LARGE_KB too.
 #   MODEL KIND SIZE WORST  where it was measured
 glm-5 recheck large 111            D-275 C3, 110.061 real on the 688 KB CardDemo bundle (2026-11-27)
 glm-5 recheck small 17             t9 review of t9-impl-combobox, 16.16 (AUTHORING-LOG)
@@ -17,3 +19,4 @@ gpt-5.6-luna write small 15        t13-doc-agents-onboarding author call, 10.58 
 glm-5 map small 15                 every glm-5 map call, 0.22 to 0.26 (AUTHORING-LOG)
 glm-5 unit-author small 15         kp-pilot author-ledger.jsonl, glm-5 one-turn no-tool unit-author calls 0.18 to 0.20 (2026-11-23); read by run-debt-p7.sh
 deepseek-3.2 unit-author small 15  kp-pilot author-ledger.jsonl, deepseek-3.2 one-turn no-tool review and recheck calls 0.70 to 1.40 (2026-11-23); read by run-debt-p7.sh
+glm-5 judge-usd small 0.04          k2x2 quality-pack judge ledgers, 76 glm-5 calls, highest 0.0342208 on a 30,592-token prompt (2026-11-19)

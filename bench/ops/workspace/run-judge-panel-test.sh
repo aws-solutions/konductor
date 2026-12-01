@@ -1,0 +1,180 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# run-judge-panel-test.sh: Fable's step 4 (2026-12-01): judge the 24 rating-sheet items again with two candidate judges, to pick
+# qwen3-coder-next's replacement by agreement with the owner's ratings (reports/judge-panel-test-2026-12-01.md).
+#
+#   bash run-judge-panel-test.sh --plan         free: the items, the calls, the worst case, the cap, the fit and the checks;
+#                                               writes nothing, calls no model
+#   bash run-judge-panel-test.sh                PAID (USD, fixed cap USD 2, no cap flag): detaches (setsid nohup); watch $LOG
+#   bash run-judge-panel-test.sh --foreground   the same in this terminal
+#
+# Judges: glm-5 (Zhipu) and minimax-m2.5 (MiniMax), the two non-Claude families the opencode judge backend maps that the stored
+# panel (gpt-5.6-luna, deepseek-3.2, qwen3-coder-next) does not hold. No Anthropic model judges. One stored judge sits on each
+# item's panel as the third family bench judge needs (SR-24): the first of luna, deepseek and qwen whose stored call on that item
+# is in the judge cache, so it is free and makes no new call.
+# Same rubric, same bundles: the judging runs from JR, a clean checkout pinned at PIN, the last commit whose quality pack hashes
+# to PACK_REV (the branch head moved to pack 7a4704facfda); it holds quote scorer 2, as does the re-scored stored panel the table
+# compares with (pack-PACK_REV-q2, when it exists). Each item's run is copied from the pack rejudge's copy (stored judge cache
+# kept, old records left out). Before each item, bench judge --plan on the stored copy must find the bundle blind ("arm cues:
+# none") and the anchor's call cached, which holds only when the prompt is byte for byte the stored one.
+# Output: per-judge records in $OUT/<run>/judgments-quality.json (the rejudge's shape), then the table (score.js agreement and
+# kappa against the owner's 235 ratings and Fable's), saved as $DB/table.md. Logs name items, never runs.
+# Spend: each live call of a candidate counts at the larger of its real cost and its worst case: the measured line
+# (debt-paid/measured.txt, kind judge-usd, by model and stored-prompt size) or the largest charge it has made in this step,
+# whichever is larger. An item starts only while counted spend plus its worst case fits the cap.
+# Locks and timing: its own lock only. It may run beside the owner queue, studies R and T and the debt batches: it only judges
+# (remote calls, one local opencode at a time), writes only under $DB, and so needs neither the queue lock nor the prompt-fix
+# study lock that those hold. The owner's timing rule still holds: nice 19, and before each item it waits (db_quiet judge)
+# while the heavy lock is held or the 1-minute load is 4 or more; each judge call also waits at load 4 (JUDGE_LOAD_MAX=4).
+# It stops on a refused reference read (REFUSED), an expired AWS profile (before the first call and before each item), a
+# checkout with local changes or a pack that does not hash to PACK_REV.
+# Test overrides (each needs a test OWN_LOCK, D-332): S, JP_SHEET, JP_LOCK, JP_JR, JP_PIN, and lib.sh's (R, BENCH_JS, HOST_CHECK, LOADAVG,
+# GIT_CHECK, WAIT_MAX, WAIT_STEP, HEAVY_LOCK, REFS_REFUSED_FILE).
+set -u -o pipefail
+
+BATCH=JP
+NEEDS=aws
+BENCH_JS_GIVEN=${BENCH_JS:-}   # lib.sh would default it to this checkout's bench; the judging runs from JR's
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+if [ -z "${OWN_LOCK:-}" ] || [ "$OWN_LOCK" = /var/tmp/konductor-prompt-fix.lock ]; then
+  for v in S JP_SHEET JP_LOCK JP_JR JP_PIN; do
+    if [ -n "${!v:-}" ]; then echo "refusing: $v is set (a test override) but OWN_LOCK is not a test lock (D-332)" >&2; exit 2; fi
+  done
+fi
+. "$HERE/debt-batch/lib.sh"
+: "${KONDUCTOR_WS:?set KONDUCTOR_WS to the owner workspace (the launcher in <workspace>/scripts sets it)}"
+CAP=2
+PACK_REV=e1daa0ab7c06
+CANDIDATES=glm-5,minimax-m2.5
+ANCHORS='gpt-5.6-luna deepseek-3.2 qwen3-coder-next'
+PIN=${JP_PIN:-777a5068d46ab94b6564bbc0080c6db0128543e5}
+KIND=judge-usd
+LARGE_KB=500
+S=${S:-/var/tmp/konductor-prompt-fix-v4}
+STORED=$S/followup/pack-$PACK_REV/runs
+STORED_REF=$S/followup/pack-$PACK_REV-q2/runs
+KEY=$S/followup/rating-sheet/key.json
+SHEET=${JP_SHEET:-$KONDUCTOR_WS/reports/rating-sheet-2026-11-30}
+DB=$S/followup/panel-test-$PACK_REV
+OUT=$DB/runs
+LOG=$DB/run.log
+JP_LOCK=${JP_LOCK:-/var/tmp/konductor-judge-panel.lock}
+JR=${JP_JR:-$KONDUCTOR_WS/worktrees/judge-panel-pin}
+BENCH_JS=${BENCH_JS_GIVEN:-$JR/bench/runner/bench.js}
+MEASURED=$HERE/debt-paid/measured.txt
+PT_JS=$R/bench/ops/rating-sheet/panel-test.js
+RJ_JS=$R/bench/ops/prompt-fixes/rejudge.js
+TASKS_C=$S/tasks-c/tasks
+
+jp_refuse() { echo "REFUSED: $*; nothing run"; exit 1; }
+jp_judge_args() { echo --judge-backend opencode --aws-export-profile "$PROFILE" --extra-tasks "$(pack_extra_tasks "$JR" "$TASKS_C")" --criteria-pack quality --concurrency 1; }
+items() { node "$PT_JS" items "$KEY"; }
+jp_size_of() { [ "$(node "$PT_JS" size "$STORED/$1")" -lt "$LARGE_KB" ] && echo small || echo large; }
+# jp_worst_of JUDGE SIZE: one call's worst case: the measured line or the largest charge this step has seen, whichever is larger.
+jp_worst_of() {
+  local seen=0
+  [ -d "$OUT" ] && [ -s "$DB/started-at" ] && seen=$(node "$RJ_JS" max-call "$OUT" "$(cat "$DB/started-at")" "$1")
+  node -p "Math.max($(measured_of "$MEASURED" "$1" "$KIND" "$2"), $seen)"
+}
+# item_worst RUN: the worst case of an item: one call of each candidate on its stored prompt's size.
+item_worst() { local j w=0 z; z=$(jp_size_of "$1"); for j in ${CANDIDATES//,/ }; do w=$(calc "$w + $(jp_worst_of "$j" "$z")"); done; echo "$w"; }
+counted() {
+  [ -d "$OUT" ] && [ -s "$DB/started-at" ] || { echo 0; return; }
+  local j z=small pairs=
+  for j in ${CANDIDATES//,/ }; do pairs="$pairs${pairs:+,}$j=$(jp_worst_of "$j" "$z")"; done
+  node "$RJ_JS" counted "$OUT" "$(cat "$DB/started-at")" "$pairs"
+}
+# anchor_of RUN: the stored judge whose call on RUN is cached (bench judge --plan on the stored copy, only read, finds the bundle
+# blind, on PACK_REV, and a third of the calls cached), printed; else why not, and exit 1.
+anchor_of() {
+  local a out c t
+  for a in $ANCHORS; do
+    out=$(node "$BENCH_JS" judge --run "$STORED/$1" --judges "$CANDIDATES,$a" $(jp_judge_args) --plan 2>&1) || { echo "bench judge --plan failed: $(echo "$out" | tail -n 1)"; return 1; }
+    echo "$out" | grep -q '^arm cues: none' || { echo "arm cues in the bundle"; return 1; }
+    echo "$out" | grep -q "revision $PACK_REV" || { echo "not judged on pack $PACK_REV"; return 1; }
+    c=$(echo "$out" | sed -n 's/.*already cached: \([0-9]*\) of \([0-9]*\).*/\1/p' | tail -n 1)
+    t=$(echo "$out" | sed -n 's/.*already cached: \([0-9]*\) of \([0-9]*\).*/\2/p' | tail -n 1)
+    [ -n "$c" ] && [ "${t:-0}" -gt 0 ] && [ $((c * 3)) = "$t" ] && { echo "$a"; return 0; }
+  done
+  echo "no stored judge's call is cached: the prompt is not the stored one"; return 1
+}
+# stored_ref: where the table reads the stored panel: the quote-scorer-2 copy when it exists, else the pack rejudge's copy.
+stored_ref() { if [ -d "$STORED_REF" ]; then echo "$STORED_REF"; else echo "$STORED"; fi; }
+jp_checks() {
+  [ ! -e "$REFUSED" ] || stop "$REFUSED exists: a refused read stopped the studies; fix the install, then remove it by hand"
+  aws_ok || stop "AWS profile $PROFILE is missing or expired: run mwinit (and keep scripts/keep-creds-fresh.sh running), then this command again (it resumes)"
+  [ "$GIT_CHECK" = 0 ] || [ -z "$(git -C "$R" status --porcelain)" ] || stop "$R has local changes: use a clean checkout"
+  [ -d "$JR" ] || stop "no judging checkout at $JR (a paid start adds it at ${PIN:0:9})"
+  [ "$(git -C "$JR" rev-parse HEAD 2> /dev/null)" = "$PIN" ] || stop "$JR is not at the pin ${PIN:0:9}; nothing started"
+  [ "$GIT_CHECK" = 0 ] || [ -z "$(git -C "$JR" status --porcelain)" ] || stop "$JR has local changes: use a clean checkout"
+  [ "$(quality_pack_rev "$JR")" = "$PACK_REV" ] || stop "the pack in $JR hashes to $(quality_pack_rev "$JR"), not $PACK_REV"
+  [ -s "$KEY" ] && [ -s "$SHEET/sheet.json" ] && [ -s "$SHEET/sheet-fable.json" ] || stop "the key ($KEY) or the sheets ($SHEET) are missing"
+}
+
+judge_item() {
+  local id=$1 run=$2 U=$OUT/$2 w left anchor rc=0
+  [ -e "$U.judged" ] && { say "$id: done before, skipped"; return 0; }
+  db_quiet judge
+  jp_checks
+  anchor=$(anchor_of "$run") || stop "$id: $anchor; nothing more started"
+  w=$(item_worst "$run")
+  left=$(calc "$CAP - $(counted)")
+  node -e "process.exit($left >= $w ? 0 : 1)" || stop "cap: USD $(counted) counted of $CAP, and $id may cost up to $w; nothing more started"
+  copy_run_clean "$STORED/$run" "$U"
+  say "$id: judge (counted USD $(counted) of $CAP, worst case $w; cached third judge $anchor)"
+  db_clean_run KONDUCTOR_WS="$KONDUCTOR_WS" JUDGE_LOAD_MAX=4 JUDGE_PAUSE_LOG="$LOG" nice -n 19 node "$BENCH_JS" judge --run "$U" --judges "$CANDIDATES,$anchor" $(jp_judge_args) --budget-usd "$left" >> "$U.judge-quality.log" 2>&1 || rc=$?
+  [ "$rc" = 0 ] || stop "$id: judge exit $rc (see the item's .judge-quality.log under $OUT); rerun to resume"
+  touch "$U.judged"
+}
+
+jp_run_all() {
+  local id run n=0
+  mkdir -p "$DB"
+  exec 8> "$JP_LOCK"; flock -n 8 || jp_refuse "another panel test holds $JP_LOCK"
+  jp_checks
+  since > /dev/null
+  say "panel test: start ($CANDIDATES on pack $PACK_REV, cap USD $CAP; R $(git -C "$R" rev-parse --short HEAD 2> /dev/null))"
+  while read -r id run; do judge_item "$id" "$run"; n=$((n + 1)); done < <(items)
+  node "$PT_JS" table "$SHEET" "$KEY" "$OUT" "$CANDIDATES" "$(stored_ref)" > "$DB/table.md" || stop "the table failed"
+  say "panel test: $n items judged; counted USD $(counted) of $CAP (real $(node "$RJ_JS" spent "$OUT" "$(cat "$DB/started-at")")); table: $DB/table.md"
+  cat "$DB/table.md"
+}
+
+jp_plan() {
+  local id run z w total=0 calls=0 dropped=
+  echo "judge panel test (free plan: nothing written, no model called)"
+  echo "judging checkout: $JR at the pin ${PIN:0:9} (pack $PACK_REV); now $(git -C "$JR" rev-parse --short HEAD 2> /dev/null || echo 'missing: a paid start adds it')"
+  echo "judges: $CANDIDATES (families $(node -p "'$CANDIDATES'.split(',').map((j) => require('$R/bench/judge/family.js').familyOf(j)).join(', ')")); a stored judge from the cache as the third family (free); no Anthropic model"
+  echo "items: $(items | wc -l) of the sheet ($KEY), pack $PACK_REV, bundles from $STORED"
+  while read -r id run; do
+    if ! why=$(anchor_of "$run"); then echo "  $id: STOP ($why; a paid start would stop here)"; continue; fi
+    z=$(jp_size_of "$run"); w=$(item_worst "$run")
+    if [ "$z" = large ] && [ -z "$(awk -v k="$KIND" '$2 == k && $3 == "large"' "$MEASURED")" ]; then dropped="$dropped $id(no measured large line)"; continue; fi
+    if node -e "process.exit($total + $w <= $CAP ? 0 : 1)"; then total=$(calc "$total + $w"); calls=$((calls + 2)); else dropped="$dropped $id(cap)"; fi
+    echo "  $id: $z prompt ($(node "$PT_JS" size "$STORED/$run") KB), worst case USD $w, cached third judge $why$([ -e "$OUT/$run.judged" ] && echo ', done')"
+  done < <(items)
+  echo "calls: $calls live (one per candidate per item); worst case USD $total; cap USD $CAP (fixed, no cap flag)"
+  if [ -z "$dropped" ]; then echo "fit: all items fit under USD $CAP"; else echo "fit: NOT all; dropped:$dropped (the cap is not raised)"; fi
+  echo "per-call worst case: $(for j in ${CANDIDATES//,/ }; do printf '%s %s; ' "$j" "$(jp_worst_of "$j" small)"; done)(measured.txt kind $KIND, or the largest charge seen if larger; minimax-m2.5 has no line of its own, so it takes the highest of the kind)"
+  echo "spent so far: counted USD $(counted)$([ -s "$DB/started-at" ] || echo ' (not started)')"
+  echo "beside the queue: yes; it needs neither $QUEUE_LOCK nor $OWN_LOCK (now $(held "$OWN_LOCK" && echo held || echo free)); it waits only on load 4 or the heavy lock (load now $(cut -d' ' -f1 "${LOADAVG:-/proc/loadavg}"))"
+  if [ -e "$REFUSED" ]; then echo "check: $REFUSED: PRESENT (a start would stop)"; else echo "check: no refused read recorded: ok"; fi
+  if aws_ok; then echo "check: AWS profile $PROFILE: ok"; else echo "check: AWS profile $PROFILE: NO (run mwinit; a start would stop before the first call)"; fi
+  if [ "$GIT_CHECK" = 0 ] || [ -z "$(git -C "$R" status --porcelain)" ]; then echo "check: clean checkout: ok"; else echo "check: $R has local changes (a paid start would stop)"; fi
+  if [ -d "$JR" ] && [ "$(quality_pack_rev "$JR")" = "$PACK_REV" ]; then echo "check: pack in $JR hashes to $PACK_REV: ok"; else echo "check: pack in $JR does not hash to $PACK_REV (a paid start would stop)"; fi
+  echo "table: candidates against the owner and Fable; the stored panel read from $(stored_ref)"
+  if held "$JP_LOCK"; then echo "check: $JP_LOCK: HELD (another panel test runs)"; else echo "check: $JP_LOCK: free"; fi
+}
+
+case "$#:${1:-}" in
+  1:--plan) jp_plan ;;
+  1:--foreground) DB_CHILD=${DB_CHILD:-0} jp_run_all ;;
+  0:)
+    (exec 8> "$JP_LOCK" && flock -n 8) || jp_refuse "another panel test holds $JP_LOCK"
+    [ -d "$JR" ] || { git -C "$R" worktree add -q --detach "$JR" "$PIN" || stop "could not add the judging checkout $JR at ${PIN:0:9}"; }
+    jp_checks
+    mkdir -p "$DB"
+    DB_CHILD=1 setsid nohup bash "$0" --foreground >> "$LOG" 2>&1 < /dev/null &
+    echo "judge panel test started (pid $!): $CANDIDATES on the 24 sheet items, cap USD $CAP. Watch: tail -f $LOG" ;;
+  *) echo "usage: bash $0 [--plan | --foreground]  (the cap is fixed at USD $CAP; there is no cap flag)"; exit 64 ;;
+esac

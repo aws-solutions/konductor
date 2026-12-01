@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: Apache-2.0
+'use strict';
+
+// The free helpers of ops/workspace/run-judge-panel-test.sh: rejudge.js counted (a live call never counts under its worst
+// case), panel-test.js (items, stored prompt size, the agreement table with pass rates) and lib.sh's measured_of and
+// copy_run_clean. The script itself has a stub test, ops/workspace/test-run-judge-panel-test.sh.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const { mkScratch } = require('./scratch.js');
+const { counted } = require('../../ops/prompt-fixes/rejudge.js');
+const { items, storedPromptKb, tableRows } = require('../../ops/rating-sheet/panel-test.js');
+
+const OPS = path.join(__dirname, '..', '..', 'ops');
+const sh = (body) => spawnSync('sh', ['-c', `. "${path.join(OPS, 'lib.sh')}"; ${body}`], { encoding: 'utf8' });
+
+test('counted: a live candidate call counts at the larger of its real cost and its worst case; cached calls and old lines are free', () => {
+  const dir = mkScratch('panel-counted-');
+  try {
+    const d = path.join(dir, 'A', 'r1', 'judge', 'quality-pack');
+    fs.mkdirSync(d, { recursive: true });
+    const line = (at, judge, usd, cached = false) => JSON.stringify({ at, kind: 'judge', unit: 'usd', judge, usd, cached });
+    fs.writeFileSync(path.join(d, 'credit-ledger.jsonl'), [
+      line('2026-01-01T00:00:00.000Z', 'glm-5', 5), // before since: an old pass's line
+      line('2026-12-01T10:00:00.000Z', 'glm-5', 0.02),
+      line('2026-12-01T10:00:01.000Z', 'minimax-m2.5', 0), // a cost the backend reports as 0 is never free
+      line('2026-12-01T10:00:02.000Z', 'glm-5', 0.07),
+      line('2026-12-01T10:00:03.000Z', 'gpt-5.6-luna', 0.01, true),
+      line('2026-12-01T10:00:04.000Z', 'deepseek-3.2', 0.003),
+    ].join('\n'));
+    assert.equal(counted(dir, '2026-12-01T00:00:00.000Z', { 'glm-5': 0.04, 'minimax-m2.5': 0.04 }), 0.153);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('panel-test items sorts by item number; size is the largest stored prompt in KB, 0 without a cache', () => {
+  const key = { items: { 'item-10': { run: 'b' }, 'item-02': { run: 'a' } } };
+  assert.deepEqual(items(key), [{ itemId: 'item-02', run: 'a' }, { itemId: 'item-10', run: 'b' }]);
+  const dir = mkScratch('panel-size-');
+  try {
+    assert.equal(storedPromptKb(dir), 0);
+    fs.mkdirSync(path.join(dir, 'judge', 'cache'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'judge', 'cache', 'a.json'), JSON.stringify({ prompt: 'x'.repeat(2049) }));
+    fs.writeFileSync(path.join(dir, 'judge', 'cache', 'b.json'), JSON.stringify({ prompt: 'x'.repeat(100) }));
+    assert.equal(storedPromptKb(dir), 3);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('the table pairs each candidate with the owner and with Fable, with its pass rate, on the sheet pack only', () => {
+  const dir = mkScratch('panel-table-');
+  try {
+    const runs = path.join(dir, 'runs');
+    fs.mkdirSync(path.join(runs, 'r1'), { recursive: true });
+    const rec = (judge, v, pack = 'P') => ({ judge, packRevision: pack, criteria: [{ id: 'c1', status: 'judged', verdict: v }, { id: 'c2', status: 'judged', verdict: 'fail' }] });
+    fs.writeFileSync(path.join(runs, 'r1', 'judgments-quality.json'), JSON.stringify({ records: [rec('glm-5', 'pass'), rec('glm-5', 'fail', 'OLD'), rec('minimax-m2.5', 'partial')] }));
+    const sheet = (v) => ({ pack: 'P', items: [{ itemId: 'item-01', labels: { c1: { verdict: v }, c2: { verdict: 'fail' } } }] });
+    const rows = tableRows({ sheet: sheet('pass'), fable: sheet('partial'), key: { root: dir, items: { 'item-01': { run: 'r1' } } }, runsRoot: runs, candidates: ['glm-5', 'minimax-m2.5'], stored: [] });
+    assert.deepEqual(rows.map((r) => [r.judge, r.family, r.owner.n, r.owner.passRate, r.owner.agreement, r.fable.agreement]), [['glm-5', 'glm', 2, 0.5, 1, 0.5], ['minimax-m2.5', 'minimax', 2, 0, 0.5, 1]]);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('lib.sh measured_of: the own line, else the highest of the kind and size, else of the kind; copy_run_clean drops records and raw', () => {
+  const dir = mkScratch('panel-lib-');
+  try {
+    const m = path.join(dir, 'm.txt');
+    fs.writeFileSync(m, '# x\nglm-5 judge-usd small 0.04 a\ndeepseek-3.2 judge-usd small 0.03 b\nglm-5 recheck large 111 c\n');
+    const of = (a) => sh(`measured_of "${m}" ${a}`).stdout;
+    assert.equal(of('glm-5 judge-usd small'), '0.04');
+    assert.equal(of('minimax-m2.5 judge-usd small'), '0.04');
+    assert.equal(of('minimax-m2.5 judge-usd large'), '0.04');
+    assert.equal(of('minimax-m2.5 write small'), '0');
+    const src = path.join(dir, 'src');
+    fs.mkdirSync(path.join(src, 'judge', 'raw'), { recursive: true });
+    fs.mkdirSync(path.join(src, 'judge', 'cache'), { recursive: true });
+    for (const f of ['judgments.json', 'judgments-quality.json', 'summary.json', 'judge/raw/x.jsonl', 'judge/cache/c.json']) fs.writeFileSync(path.join(src, f), '{}');
+    const dst = path.join(dir, 'out', 'r1');
+    const r = sh(`copy_run_clean "${src}" "${dst}"`);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.ok(fs.existsSync(path.join(dst, 'summary.json')) && fs.existsSync(path.join(dst, 'judge', 'cache', 'c.json')));
+    assert.ok(!fs.existsSync(path.join(dst, 'judgments.json')) && !fs.existsSync(path.join(dst, 'judgments-quality.json')) && !fs.existsSync(path.join(dst, 'judge', 'raw')));
+    assert.ok(!fs.existsSync(`${dst}.part`));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

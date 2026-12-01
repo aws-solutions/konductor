@@ -14,7 +14,10 @@ const { mkScratch } = require('./scratch.js');
 
 const OPS = path.join(__dirname, '..', '..', 'ops');
 const LIB = path.join(OPS, 'lib.sh');
-const SOURCE_RE = /^\. "\$\(dirname "\$0"\)\/((?:\.\.\/)+)lib\.sh"/m;
+// The source line: from the script's folder ($(dirname "$0"), $(dirname "${BASH_SOURCE[0]}") or a variable holding it, such as
+// $HERE), up to lib.sh, or to debt-batch/lib.sh, which sources lib.sh for the debt batch scripts.
+const SOURCE_RE = /^\s*\. "\$(?:\(dirname "\$(?:0|\{BASH_SOURCE\[0\]\})"\)|[A-Za-z_]+)\/((?:\.\.\/)*)(debt-batch\/)?lib\.sh"/m;
+const BATCH_LIB = path.join(OPS, 'workspace', 'debt-batch', 'lib.sh');
 
 /** Every .sh file under bench/ops except the library itself, relative to bench/ops. */
 function opsScripts() {
@@ -76,9 +79,9 @@ test('no ops script keeps a copy of a lib.sh helper line, and each one that sour
     const lines = new Set(text.split('\n'));
     for (const h of helpers) if (lines.has(h)) copies.push(`${rel}: ${h}`);
     const m = text.match(SOURCE_RE);
-    if (!m) continue;
+    if (!m || (!m[1] && !m[2])) continue; // no source line, or a lib.sh of the script's own folder (another library)
     sourcing++;
-    if (path.resolve(OPS, path.dirname(rel), m[1], 'lib.sh') !== LIB) missing.push(rel);
+    if (path.resolve(OPS, path.dirname(rel), m[1], m[2] || '', 'lib.sh') !== (m[2] ? BATCH_LIB : LIB)) missing.push(rel);
   }
   assert.deepEqual(copies, []);
   assert.deepEqual(missing, []);

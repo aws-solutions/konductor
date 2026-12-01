@@ -6,6 +6,7 @@
 // the two families that read. It calls no model and writes nothing.
 //   node rejudge.js spent DIR SINCE              USD of the judge calls under DIR logged at or after SINCE (ISO time)
 //   node rejudge.js max-call DIR SINCE J1,J2     the highest single call of judges J1,J2 since SINCE, in USD (0 if none)
+//   node rejudge.js counted DIR SINCE J1=W1,...  USD with each live call of J1 counted at least W1 (see counted())
 //   node rejudge.js probe DIR RUNS [MIN_SHARE]   per judge over the RUNS probe runs under DIR: runs read in full, tool
 //                                                calls made, runs scored, USD; then "PICK a,b" (exit 0) or "STOP: why"
 //                                                (exit 1). A judge qualifies when it read at least MIN_SHARE (0.9) of
@@ -48,6 +49,22 @@ function spent(dir, since) {
 /** The highest known single-call USD of `judges` under `dir` since `since`. */
 function maxCall(dir, since, judges) {
   return judgeLines(dir, since).filter((e) => judges.includes(e.judge) && finite(e.usd)).reduce((m, e) => Math.max(m, e.usd), 0);
+}
+
+/**
+ * Counted USD of the live judge calls under `dir` since `since`: each live call of a judge in `worst` ({ judge: usd })
+ * counts at the larger of its real cost and that judge's worst case, so a call whose cost the backend reports as 0 or
+ * not at all never counts as free; other judges' live calls count at their real cost (or `spent`'s floor). Cached calls
+ * cost nothing. Rounded to 1/10000.
+ */
+function counted(dir, since, worst) {
+  let usd = 0;
+  for (const e of judgeLines(dir, since)) {
+    if (e.unit !== 'usd' || e.cached) continue;
+    const real = finite(e.usd) ? e.usd : UNKNOWN_USD_FLOOR;
+    usd += e.judge in worst ? Math.max(real, worst[e.judge]) : real;
+  }
+  return Math.round(usd * 10000) / 10000;
 }
 
 /** Every judgments.json under `dir`. */
@@ -101,6 +118,7 @@ function main(argv) {
   const [cmd, a, b, c] = argv;
   if (cmd === 'spent' && a && b) { console.log(spent(a, b)); return 0; }
   if (cmd === 'max-call' && a && b && c) { console.log(maxCall(a, b, c.split(','))); return 0; }
+  if (cmd === 'counted' && a && b && c) { console.log(counted(a, b, Object.fromEntries(c.split(',').map((p) => { const [j, w] = p.split('='); return [j, Number(w)]; })))); return 0; }
   if (cmd === 'probe' && a && b) {
     const s = probeSummary(a, Number(b), c === undefined ? 0.9 : Number(c));
     console.log('judge              family    read in full  tool calls  scored  USD');
@@ -111,10 +129,10 @@ function main(argv) {
     console.log(`PICK ${s.pick.join(',')}`);
     return 0;
   }
-  console.error('usage: rejudge.js spent DIR SINCE | max-call DIR SINCE J1,J2 | probe DIR RUNS [MIN_SHARE]');
+  console.error('usage: rejudge.js spent DIR SINCE | counted DIR SINCE J1=W1,J2=W2 | max-call DIR SINCE J1,J2 | probe DIR RUNS [MIN_SHARE]');
   return 64;
 }
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { spent, maxCall, probeSummary };
+module.exports = { spent, counted, maxCall, probeSummary };
