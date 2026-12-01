@@ -182,8 +182,15 @@ valid workflow: the `format`, the `name`, a `version`, a placeholder
 `intent.outcome` and one stage with a `name` and the first agent that
 `GET /api/agents` lists.
 
-The refusals come in this order: the body, the text, a name the folder already
-has (409 `conflict`, never overwritten), and a run active anywhere in the
+A server with no agent to name cannot write that file, because its one stage
+has to name an installed agent, so a create with no text is refused with 409
+`no_agents` and a `fix` that says how to install them. A create that carries
+its own text is unaffected: the text names its own agents, and the check does
+not require them to be installed.
+
+The refusals come in this order: the body, the text, an empty agent catalog
+for a create with no text (409 `no_agents`), a name the folder already has
+(409 `conflict`, never overwritten), and a run active anywhere in the
 workspace (409 `already_running`, which names that run). Each one writes no
 file and leaves the root where it was. If a create gets no reply, a 408, 429
 or 5xx, or an unreadable 200 response, the page reads `GET /api/workflow` and
