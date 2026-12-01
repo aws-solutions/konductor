@@ -287,6 +287,16 @@ node scripts/bench/baseline-manifest.js check
 
 Each file is read as its bytes and as the strings and keys a reader sees, so a JSON escape such as `\n` in front of a number or `\u0041` in a key id does not hide it, and neither does a UTF-8 byte order mark at the start of the file (the bench's JSON reader drops it, and so does the scan). A finding never prints the text it matched, except the last four digits of a 12-digit number, so it can be found; the messages of the format check, which quote the value they refuse, go through the redactor and mask a 12-digit number the same way. The manifest covers `bench/baselines/` only: the control baseline under `scripts/bench/controls/` is reviewed as a plain file. A stale rules or tasks file is a warning, not a problem: `plan` reports it, and a refreshed baseline fixes it. Exit codes are the driver's: 0 clean, 1 a problem found, 64 usage error, 66 a file or folder is missing, 70 a bug in the benchmark, 74 I/O error. On a branch that has no `bench/baselines/` folder yet, `check` exits 66.
 
+### How a baseline is produced and re-frozen
+
+The files under `bench/baselines/` are data, not the output of a script in this repository. Nothing here writes a rules file, a task file or a bucket sidecar.
+
+- **How they were made.** The baselines of the 35 skills (added in three steps, of 12, 12 and 11 skills) were written outside this repository: the rules by the rules writer, and the tasks and buckets by a converter that turned the writer's output into the formats above.
+- **What was edited by hand after the conversion.** Three things. The easy tasks were trimmed (a task that both arms answered at the top of the scale is left out). The hashes of `adversarial-code-review-pass-integrity` were refreshed after its files changed. In the third baseline step, the made-up account numbers in four task files of `iam-policy-design` and `policy-validation` were replaced by AWS documentation account ids. These edits are in the committed files only; no tool in this repository repeats them, so a file written again by the writer and the converter would not have them.
+- **What a file records about itself.** A task file carries `model` and `generated_at`, so it says which model wrote it and when. `rules.json` carries neither: it records the hash of the `SKILL.md` it was written from and nothing about who or when.
+- **Re-freezing.** To freeze a baseline again (a changed `SKILL.md`, new rules, new tasks) you need the writer and the converter that live outside this repository, and the hand edits above have to be made again. This holds until the writer is ported into this repository, which a later series of pull requests does.
+- **What the manifest tool does.** `baseline-manifest.js write` records the SHA-256 of each file as it is, and `check` compares those hashes and scans the files (see the table above). Neither produces or changes a baseline file. Run `write` after you have changed a baseline on purpose, and `check` before you commit.
+
 ## Running `plan`
 
 ```
