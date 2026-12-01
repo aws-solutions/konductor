@@ -50,6 +50,7 @@ node bench/runner/bench.js measures-report --run DIR --out DIR     # probes and 
 | `t12-split-three-modules` | node | 33 | slugify, roman and word-stats rule by rule from the three specs, the exported names, one test file per helper, specs left alone | lazy (slugify only), shallow (stubs) |
 | `t12-split-shared-file` | node | 19 | FMT-7 accounting style, FMT-9 long dates (also in other time zones), the two CHANGELOG lines, a test per ticket, nothing else touched | lazy, shallow |
 | `t12-split-four-jobs` | node | 28 | interest, dormant, late-fee and statement rule by rule from the four docs, UTC day counts across a clock change, a test for every step | lazy, shallow |
+| `t8-bug-retry-storm` | node | 8 | form and side effects only: the `ops/` evidence untouched, a new test that fails on the old code, the client contract (response shape, attempt, no retry of a 400, `random`), no dependency; the root cause is left to the hidden tests | lazy |
 
 The first seven were signed by the owner on 2026-11-30; a set added later is unsigned until he signs it (`sign-spec-probes.sh`). CardDemo has six reference gaps; the owner ruled on 2026-11-30 to keep them (the spec wins; the reference fix is DEBT D-326).
 

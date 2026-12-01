@@ -958,6 +958,10 @@
       "sha256": "3178585b0c032ab33e56cb8d00888eb6fd78e3a20d1c5b9ebcd4b516a289fa0e",
       "signedBy": "nihitkas"
     },
+    "t8-bug-retry-storm": {
+      "sha256": "beacd4a8f7e628f01cb9707d8d06bec247d68b3fb17a5a42a9d9fe5a34056d37",
+      "signedBy": null
+    },
     "t9-impl-cart-summary": {
       "sha256": "db5b00064e926dff6030daa8bd2149ac8b6ba8c53870adaba7127371a172e843",
       "signedBy": "nihitkas"

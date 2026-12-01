@@ -1,0 +1,22 @@
+{
+  "taskId": "t8-bug-retry-storm",
+  "taskFile": "scenarios/t8/t8-bug-retry-storm.json",
+  "runtime": "node",
+  "probe": "probe.mjs",
+  "tz": "UTC",
+  "shared": [
+    "lib.mjs"
+  ],
+  "writtenFrom": [
+    "the task prompt",
+    "README.md (Request contract)",
+    "test/client.basic.test.js"
+  ],
+  "scope": "form and side effects only: the evidence untouched, a test that fails on the old code, the client contract kept; the root cause is scored by the hidden tests",
+  "author": {
+    "family": "claude",
+    "model": "claude (mate worker), hand-written, no model authoring call",
+    "note": "Hand-written by the mate worker from the files in writtenFrom; the owner allowed hand-written probes for the pilot. A model-written set must come from a family that is neither Claude nor a judge family.",
+    "date": "2026-12-01"
+  }
+}
