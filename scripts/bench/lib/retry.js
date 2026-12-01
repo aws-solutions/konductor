@@ -47,8 +47,8 @@ const AWS_AUTH_NAME =
 const AWS_AUTH_SHAPE = `(?:${AWS_AUTH_NAME}|not authorized to perform)`;
 // "token has expired" and "refresh failed" are credential failures only next to the word AWS or SSO. Other tools print
 // them too (`npm ERR! refresh failed for registry`, `git: token has expired for github`). A host name such as
-// aws.example.com or a name such as aws-sdk is not the word AWS.
-const AWS_ANCHOR = '(?:\\bsso\\b|\\baws\\b(?![.-]))';
+// aws.example.com or a name such as aws-sdk is not the word AWS, but AWS at the end of a sentence ("from AWS.") is.
+const AWS_ANCHOR = '(?:\\bsso\\b|\\baws\\b(?!\\.[a-z0-9]|-))';
 const TOKEN_EXPIRY = 'token has expired|refresh failed';
 const CREDENTIAL = new RegExp(
   [

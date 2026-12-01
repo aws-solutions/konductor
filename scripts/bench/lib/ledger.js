@@ -93,11 +93,14 @@ class SpendStopError extends LedgerError {
 
 const isMoney = (value) =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0;
-/** Throws a TypeError before any row is written when `value` is neither absent nor text: the reader refuses such a row. */
+/**
+ * Throws a TypeError before any row is written when `value` is neither absent nor text: the reader refuses such a row.
+ * The message names the type only, so a wrong value that holds a secret or a large object is not copied into it.
+ */
 function requireTextOrAbsent(where, name, value) {
   if (value !== undefined && typeof value !== 'string')
     throw new TypeError(
-      `${where}: ${name} must be text or left out, got ${typeof value === 'object' ? JSON.stringify(value) : typeof value}`,
+      `${where}: ${name} must be text or left out, got ${value === null ? 'null' : Array.isArray(value) ? 'an array' : typeof value}`,
     );
 }
 const formatUsd = (amount) => `$${amount.toFixed(2)}`;
@@ -258,11 +261,16 @@ function readLedger(file, { now = Date.now } = {}) {
       .set(run, { estimated: { calls: 0, usd: 0 }, unstarted: { calls: 0 } })
       .get(run);
   const nowMs = now();
+  const countedSettles = new Set();
   for (const row of rows) {
     const runTotals =
       totals.runs.get(row.run) ||
       totals.runs.set(row.run, { spent: 0, reserved: 0 }).get(row.run);
     if (row.type === 'settle') {
+      // A settle write that landed but still threw is retried, which leaves a second row for the same call: only
+      // the first counts, so the call is not charged twice.
+      if (countedSettles.has(row.id)) continue;
+      countedSettles.add(row.id);
       totals.total += row.usd;
       totals.calls += 1;
       runTotals.spent += row.usd;

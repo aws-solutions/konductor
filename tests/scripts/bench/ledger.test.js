@@ -1128,6 +1128,43 @@ test('a reservation that expired without a settle row counts as spent, is report
   });
 });
 
+test('a second settle row for the same call is not counted again', async () => {
+  await helpers.withTmpAsync(async (dir) => {
+    const ledger = makeLedger(dir);
+    const reservation = await ledger.reserve(1, 'judge call');
+    reservation.settle({ reportedUsd: 0.4 });
+    // A settle write that landed but threw is retried by the caller's cleanup: copy that row once more.
+    const settleRow = readRows(ledger.file).find(
+      (row) => row.type === 'settle',
+    );
+    fs.appendFileSync(ledger.file, `${JSON.stringify(settleRow)}\n`);
+    const ledgerState = ledger.read();
+    assert.deepEqual(
+      [ledgerState.total, ledgerState.calls, ledgerState.reserved],
+      [0.4, 1, 0],
+    );
+    assert.deepEqual(ledgerState.runs.get('r1'), { spent: 0.4, reserved: 0 });
+  });
+});
+
+test('a kind or model that is not text is named by its type only, not copied into the message', async () => {
+  await helpers.withTmpAsync(async (dir) => {
+    const ledger = makeLedger(dir);
+    for (const [value, typeName] of [
+      [{ secret: 'hidden-secret-value' }, 'object'],
+      [['secret-in-array'], 'an array'],
+      [null, 'null'],
+    ])
+      await assert.rejects(
+        ledger.reserve(1, 'x', { model: value }),
+        (error) =>
+          error instanceof TypeError &&
+          error.message === `reserve: model must be text or left out, got ${typeName}` &&
+          !error.message.includes('secret'),
+      );
+  });
+});
+
 // ---- the refusal text
 test('a refusal shows the amounts with enough decimals to tell them apart', async () => {
   await helpers.withTmpAsync(async (dir) => {

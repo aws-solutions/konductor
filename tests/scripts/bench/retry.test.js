@@ -55,6 +55,9 @@ const CREDENTIAL = [
   makeError('Refresh failed for the AWS profile dev'),
   makeError('SSO token refresh failed'),
   makeError('Token has expired. Run aws sso login --profile dev'),
+  // AWS at the end of a sentence is still the word AWS.
+  makeError('Could not refresh from AWS. Token has expired.'),
+  makeError('Token has expired for AWS.'),
   // "unauthorized" and 401 count only in an AWS shape.
   makeError('UnrecognizedClientException: HTTP 401'),
   makeError('401 Unauthorized: InvalidSignatureException'),
