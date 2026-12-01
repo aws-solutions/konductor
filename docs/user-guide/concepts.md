@@ -62,7 +62,7 @@ Konductor ships 11. Three are orchestrators (coordinators); eight are specialist
 
 | Agent | What it does |
 | --- | --- |
-| `konductor` | The main entry point. Does the work itself and spawns one reviewer per phase gate; spawns specialists for tools it lacks or parallel work. |
+| `konductor` | The main entry point. Does the work itself and spawns one reviewer per phase gate; spawns specialists for tools it lacks or for a team (one writer per part, or each phase's owner in order; small work stays solo, even across phases). |
 | `konductor-mux-orchestrator` | Same coordination, but dispatches specialists into parallel tmux or zellij terminal panes. |
 | `konductor-cmux-orchestrator` | Same coordination, but dispatches specialists into parallel cmux surfaces. |
 | `k-product-manager` | User stories, requirements, decision research, sprint planning. |
@@ -170,7 +170,7 @@ rather than doing them themselves.
 
 ## Orchestration shapes
 
-`konductor` ships in its single-writer shape: it reads, writes and runs commands itself and spawns a
+`konductor` ships in its adaptive shape: for small work it reads, writes and runs commands itself; for work with independent parts or several phases it hands the parts to specialists. Either way it spawns a
 fresh `k-*` reviewer when a phase closes (a lookup, a listing or a one-file change of at most 50 lines that builds, tests and lints clean needs none, reported with the diff stat). This shape is the `auto` orchestration mode, the default.
 The coordinator shape, where the orchestrator never writes and every change goes to a specialist, is
 what `konductor-mux-orchestrator` and `konductor-cmux-orchestrator` use, and what `konductor` uses
@@ -282,8 +282,9 @@ Reading the diagram in words:
 1. You describe what you want to the `konductor` agent.
 2. Its always-active direct-work rules have it do the work itself, or name an SOP for a
    multi-phase request.
-3. It spawns a specialist only for a tool, skill or SOP it lacks or for parallel work on disjoint
-   files.
+3. It spawns a specialist only for a tool, skill or SOP it lacks or for work it splits into a
+   team (one writer per independent part, or the owner of each phase for a request of three or
+   more phases; small work stays solo, even across phases).
 4. The specialist loads whichever skills and SOPs the task needs, does the work, and applies
    its own maker-checker pass.
 5. When a phase closes, `konductor` spawns a fresh `k-*` reviewer, fixes the CRITICAL and
