@@ -76,10 +76,8 @@ info:
     adds `already_running` to the copy operation. It carries the active
     `run_id`; no file is created and the root does not move. Version 1.14.0
     only adds the optional `stages[].outcome` key and field, one line saying
-    what a stage should produce. Version 1.15.0 only adds: the operation
-    `createWorkflow`, which writes a new workflow file and makes it the root,
-    and the error code `no_agents`, which that operation answers when it has
-    no agent to put in the file it would write itself.
+    what a stage should produce. Version 1.15.0 only adds the operation
+    `createWorkflow`, which writes a new workflow file and makes it the root.
 
     **Conventions**
 
@@ -936,27 +934,15 @@ paths:
         that the page can open without another launch-code exchange, as a
         library copy's is, and the new file starts untrusted.
 
-        `text` is the file to write. It is held to the rules of
-        `PUT /api/workflow`: it must pass the same check as
-        `POST /api/validate` with no errors, a `name` key in it must equal
+        `text` is the file to write, and the caller always supplies it. It is
+        held to the rules of `PUT /api/workflow`: it must pass the same check
+        as `POST /api/validate` with no errors, a `name` key in it must equal
         `name`, and it is refused with the same 413 and the same 422
-        `invalid_workflow` diagnostics. A client that has no text of its own
-        leaves it out, and the server writes the smallest valid workflow: the
-        `format`, the `name`, a `version`, a placeholder `intent.outcome` and
-        one stage with a `name` and the first agent that `GET /api/agents`
-        lists.
-
-        A server with no agent to name cannot write that file, because the one
-        stage of it has to name an installed agent. A create with no `text` is
-        then refused with 409 `no_agents`, whose `fix` says how to install
-        them; a create that carries its own `text` is unaffected, because the
-        text names its own agents and the check does not require them to be
-        installed.
+        `invalid_workflow` diagnostics.
 
         The refusals come in this order: the body (400), the text (413, then
-        422), an empty agent catalog for a create with no text (409
-        `no_agents`), a name the workflow folder already has (409 `conflict`,
-        never overwritten), and a run active anywhere in the workspace (409
+        422), a name the workflow folder already has (409 `conflict`, never
+        overwritten), and a run active anywhere in the workspace (409
         `already_running`, which names that run). Each one writes no file and
         leaves the root where it was.
       tags: [Workflow]
@@ -966,16 +952,9 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CreateWorkflowRequest'
-            examples:
-              withText:
-                summary: Create the file from a text the client built
-                value:
-                  name: review-this-change
-                  text: "format: konductor/1\nname: review-this-change\nversion: 0.1.0\nintent:\n  outcome: The change is reviewed and the review notes are written down\nstages:\n  - name: draft\n    agent: k-developer\n    outcome: Write the review notes\n    prompt: Review the change and what you found.\n  - name: review\n    agent: k-quality-assurance\n    prompt: Check the review notes for anything they missed.\n"
-              default:
-                summary: Create the file the server's own starting workflow
-                value:
-                  name: my-workflow
+            example:
+              name: review-this-change
+              text: "format: konductor/1\nname: review-this-change\nversion: 0.1.0\nintent:\n  outcome: The change is reviewed and the review notes are written down\nstages:\n  - name: draft\n    agent: k-developer\n    outcome: Write the review notes\n    prompt: Review the change and what you found.\n  - name: review\n    agent: k-quality-assurance\n    prompt: Check the review notes for anything they missed.\n"
       responses:
         '200':
           headers:
@@ -1064,9 +1043,7 @@ paths:
           headers:
             X-Konductor-Api:
               $ref: '#/components/headers/XKonductorApi'
-          description: |
-            The workflow folder has this name, a run is active, or there is no
-            agent for the one stage of a file the server writes itself.
+          description: The workflow folder has this name, or a run is active.
           content:
             application/json:
               schema:
@@ -1081,11 +1058,6 @@ paths:
                     error: A run is already active in this workspace.
                     code: already_running
                     run_id: 20261024-0412-a7b3c
-                noAgents:
-                  value:
-                    error: There is no agent for the first stage of a new workflow.
-                    code: no_agents
-                    fix: Install the agents with `konductor install`, then try again.
         '413':
           $ref: '#/components/responses/TooLarge'
         '422':
@@ -2543,15 +2515,13 @@ components:
     CreateWorkflowRequest:
       type: object
       additionalProperties: false
-      required: [name]
+      required: [name, text]
       properties:
         name:
           $ref: '#/components/schemas/Name'
         text:
           type: string
-          description: |
-            The file to write, held to the rules of a save. Left out to get
-            the server's own starting workflow.
+          description: The file to write, held to the rules of a save.
     Name:
       type: string
       pattern: '^[a-z0-9][a-z0-9-]{0,63}$'
@@ -3623,7 +3593,6 @@ components:
         - already_running
         - harness_unavailable
         - trust_required
-        - no_agents
         - too_large
         - invalid_workflow
         - bad_params
@@ -3656,6 +3625,6 @@ components:
         fix:
           type: string
           description: |
-            With `harness_unavailable`, `trust_required` and `no_agents`. What to do about
+            With `harness_unavailable` and `trust_required`. What to do about
             it. For `trust_required` it holds the exact command between
             backticks.

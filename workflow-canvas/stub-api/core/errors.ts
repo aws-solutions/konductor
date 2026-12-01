@@ -16,7 +16,6 @@ export const ERROR_CODES = [
   'already_running',
   'harness_unavailable',
   'trust_required',
-  'no_agents',
   'too_large',
   'invalid_workflow',
   'bad_params',
