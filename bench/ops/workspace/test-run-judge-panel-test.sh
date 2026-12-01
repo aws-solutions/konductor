@@ -6,7 +6,9 @@
 # load gate, leaves the stored copy as it was, writes the table and resumes with no call; the cap stops before an item that may
 # pass it; an expired AWS profile stops before the first call; a bundle whose stored luna call is not cached stops; a refused
 # read stops; a detached start reaches the load wait and holds its lock; a test override without a test lock is refused; a
-# bad argument exits 64.
+# bad argument exits 64; --judges writes its own folder, prints each candidate's Bedrock access and judges with those candidates
+# under a lowered --cap; a raised cap, a Claude judge, two of one family or an unknown model exit 64; a paid start moves a clean
+# judging checkout behind the pin to it by fast-forward and leaves a dirty one.
 #   bash test-run-judge-panel-test.sh
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -21,7 +23,7 @@ S=$T/S
 STORED=$S/followup/pack-e1daa0ab7c06/runs
 OUT=$S/followup/panel-test-e1daa0ab7c06/runs
 mkdir -p "$T/bin" "$T/ws" "$T/sheet" "$S/followup/rating-sheet" "$S/tasks-c/tasks"
-printf '#!/bin/sh\n[ -e %s/aws-expired ] && exit 255\nexit 0\n' "$T" > "$T/bin/aws"; chmod +x "$T/bin/aws"
+printf '#!/bin/sh\n[ -e %s/aws-expired ] && exit 255\ncase "$*" in *get-foundation-model*) [ -e %s/no-bedrock ] && exit 254 ;; esac\nexit 0\n' "$T" "$T" > "$T/bin/aws"; chmod +x "$T/bin/aws"
 cat > "$T/bench.js" <<'EOF'
 const fs = require('fs'); const path = require('path'); const os = require('os');
 const [cmd, ...rest] = process.argv.slice(2);
@@ -38,9 +40,10 @@ const d = path.join(run, 'judge', 'quality-pack'); fs.mkdirSync(d, { recursive: 
 const at = new Date().toISOString();
 const line = (judge, usd, cached) => JSON.stringify({ at, kind: 'judge', unit: 'usd', judge, mode: 'quality-pack', usd, cached, ok: true });
 const anchorLive = fs.existsSync(path.join(__dirname, 'anchor-live'));
-fs.appendFileSync(path.join(d, 'credit-ledger.jsonl'), [line('glm-5', 0.02, false), line('minimax-m2.5', 0, false), line(opt('judges').split(',').pop(), 0, !anchorLive)].join('\n') + '\n');
+const [j0, j1, ja] = opt('judges').split(',');
+fs.appendFileSync(path.join(d, 'credit-ledger.jsonl'), [line(j0, 0.02, false), line(j1, 0, false), line(ja, 0, !anchorLive)].join('\n') + '\n');
 const rec = (judge, verdict) => ({ judge, packRevision: 'e1daa0ab7c06', criteria: [{ id: 'c1', status: 'judged', verdict }, { id: 'c2', status: 'judged', verdict: 'fail' }] });
-fs.writeFileSync(path.join(run, 'judgments-quality.json'), JSON.stringify({ records: [rec('glm-5', 'pass'), rec('minimax-m2.5', 'partial'), rec('gpt-5.6-luna', 'pass')] }));
+fs.writeFileSync(path.join(run, 'judgments-quality.json'), JSON.stringify({ records: [rec(j0, 'pass'), rec(j1, 'partial'), rec(ja, 'pass')] }));
 if (fs.existsSync(path.join(run, 'BUDGET-STOP'))) { console.error('usd guard: HARD STOP, this command spent past 100% of --budget-usd; no further call started'); process.exit(3); }
 if (fs.existsSync(path.join(run, 'CALLER-STOP'))) { console.error('opencode: repeated credential failures; the remaining calls were not made'); process.exit(3); }
 EOF
@@ -64,6 +67,10 @@ mkdir -p "$T/jr/bench/judge/pack" "$T/jr/bench/suites"
 echo "module.exports = { loadPack: () => ({ revision: 'e1daa0ab7c06' }) };" > "$T/jr/bench/judge/pack/load.js"
 echo '{ "extraTasks": [] }' > "$T/jr/bench/suites/pack.json"
 git -C "$T/jr" init -q && git -C "$T/jr" add -A && git -C "$T/jr" -c user.email=t@t -c user.name=t commit -qm jr || fail "jr git"
+# The pin adds the opencode map (as the real pin adds kimi and mistral): a checkout at the commit before it is behind the pin.
+mkdir -p "$T/jr/bench/plugins/opencode"
+echo "module.exports = { OPENCODE_MODELS: { 'glm-5': { bedrockId: 'zai.glm-5' }, 'minimax-m2.5': { bedrockId: 'minimax.minimax-m2.5' }, 'kimi-k2.5': { bedrockId: 'moonshotai.kimi-k2.5' }, 'mistral-large-3': { bedrockId: 'mistral.mistral-large-3-675b-instruct' } } };" > "$T/jr/bench/plugins/opencode/judge.js"
+git -C "$T/jr" add -A && git -C "$T/jr" -c user.email=t@t -c user.name=t commit -qm map || fail "jr git 2"
 PIN=$(git -C "$T/jr" rev-parse HEAD)
 snapshot() { (cd "$STORED" && find . -type f -exec sha256sum {} + | sort); }
 BEFORE=$(snapshot)
@@ -74,8 +81,9 @@ paid() { awk '/plan=false/ { n++ } END { print n + 0 }' "$T/calls" 2> /dev/null 
 
 # 1. --plan: the calls, the worst case, the cap and the fit; nothing written, no paid call
 fresh; run --plan || fail "--plan exit"
-for s in 'calls: 6 live' 'worst case USD 0.3, counting each stored third judge' 'USD 0.24 with every stored call cached' 'cap USD 2 (fixed' 'fit: all items fit under USD 2, even if every stored call missed' 'glm-5 0.04; minimax-m2.5 0.04; gpt-5.6-luna 0.02; deepseek-3.2 0.03; qwen3-coder-next 0.03' 'Do not open the folder panel-test-e1daa0ab7c06/runs until the 30-cell blind sheet is rated: its folder names carry arm names.' 'beside the queue: yes' 'check: AWS profile default: ok' 'families glm, minimax' 'cached third judge gpt-5.6-luna' 'hashes to e1daa0ab7c06: ok'; do grep -qF "$s" "$T/out" || fail "--plan lacks '$s'"; done
+for s in 'calls: 6 live' 'worst case USD 0.3, counting each stored third judge' 'USD 0.24 with every stored call cached' 'cap USD 2 (USD 2 at most, never raised)' 'glm-5: amazon-bedrock/zai.glm-5: ok in us-east-1' 'fit: all items fit under USD 2, even if every stored call missed' 'glm-5 0.04; minimax-m2.5 0.04; gpt-5.6-luna 0.02; deepseek-3.2 0.03; qwen3-coder-next 0.03' 'Do not open the folder panel-test-e1daa0ab7c06/runs until the 30-cell blind sheet is rated: its folder names carry arm names.' 'beside the queue: yes' 'check: AWS profile default: ok' 'families glm, minimax' 'cached third judge gpt-5.6-luna' 'hashes to e1daa0ab7c06: ok'; do grep -qF "$s" "$T/out" || fail "--plan lacks '$s'"; done
 [ ! -e "$S/followup/panel-test-e1daa0ab7c06" ] && [ "$(paid)" = 0 ] || fail "--plan wrote or paid"
+grep -q "output folder $S/followup/panel-test-e1daa0ab7c06\$" "$T/out" || fail "the first test's folder"
 ok
 # 2. --plan with a large charge already seen: only the items that fit are kept, the rest are named as dropped
 fresh; mkdir -p "$OUT/X/t/a/r1/judge/quality-pack"; date -u +%Y-%m-%dT%H:%M:%S.000Z > "$S/followup/panel-test-e1daa0ab7c06/started-at"
@@ -154,10 +162,47 @@ grep -q 'waiting: load 5.00 is 4 or more' "$S/followup/panel-test-e1daa0ab7c06/r
 flock -n "$T/jp.lock" true && fail "the detached start does not hold its lock"
 [ "$(paid)" = 0 ] || fail "paid while waiting"
 env $(envs) bash "$SUT" > "$T/out2" 2>&1 && fail "a second start ran"; grep -q 'REFUSED: another panel test holds' "$T/out2" || fail "second start not refused"
-pkill -f "$SUT --foreground"; sleep 0.5
+pkill -f "$SUT --judges"; sleep 0.5
 ok
 # 8. a test override without a test lock is refused; a bad argument exits 64
 fresh; S="$S" KONDUCTOR_WS="$T/ws" bash "$SUT" --plan > "$T/out" 2>&1; [ $? = 2 ] && grep -q 'refusing: S is set' "$T/out" || fail "D-332"
 run --cap 5; [ $? = 64 ] || fail "bad argument"
+run --bogus; [ $? = 64 ] || fail "unknown argument"
+ok
+# 9. --judges and --cap: another judge list has its own folder, its families and each candidate's Bedrock access in the plan;
+#    its paid path judges with those candidates under the lowered cap and leaves the first test's folder alone
+D2=$S/followup/panel-test-e1daa0ab7c06-kimi-k2.5+mistral-large-3
+fresh; rm -rf "$D2"; run --judges kimi-k2.5,mistral-large-3 --cap 1 --plan || fail "--judges plan exit"
+for s in 'families kimi, mistral' "output folder $D2" 'kimi-k2.5: amazon-bedrock/moonshotai.kimi-k2.5: ok in us-east-1' 'mistral-large-3: amazon-bedrock/mistral.mistral-large-3-675b-instruct: ok in us-east-1' 'calls: 6 live' 'cap USD 1 (USD 2 at most' 'kimi-k2.5 0.04; mistral-large-3 0.04;'; do grep -qF "$s" "$T/out" || fail "--judges plan lacks '$s'"; done
+grep -q '^check: judges' "$T/out" && fail "a good judge list is flagged"
+[ ! -e "$D2" ] && [ "$(paid)" = 0 ] || fail "--judges plan wrote or paid"
+touch "$T/no-bedrock"; run --judges kimi-k2.5,mistral-large-3 --plan || fail "no-bedrock plan exit"
+grep -qF 'kimi-k2.5: amazon-bedrock/moonshotai.kimi-k2.5: NOT seen in us-east-1' "$T/out" || fail "no access not said"
+rm -f "$T/no-bedrock"
+run --judges kimi-k2.5,mistral-large-3 --cap 1 --foreground || fail "--judges paid exit: $(tail -3 "$T/out")"
+[ "$(grep -c 'plan=false judges=kimi-k2.5,mistral-large-3,gpt-5.6-luna ' "$T/calls")" = 3 ] || fail "--judges paid calls: $(grep plan=false "$T/calls")"
+grep -q '| kimi-k2.5 | kimi | candidate | 6 |' "$D2/table.md" || fail "--judges table: $(cat "$D2/table.md")"
+grep -q 'counted USD 0.24 of 1 ' "$T/out" || fail "--judges counted line: $(grep counted "$T/out" | tail -1)"
+[ ! -e "$S/followup/panel-test-e1daa0ab7c06" ] || fail "the first test's folder was written"
+rm -rf "$D2"
+ok
+# 10. the cap may be lowered, never raised; a Claude judge, two of one family or an unknown model are refused (exit 64), and the
+#     plan names why
+fresh; for c in 3 2.01 0 -1 abc; do run --cap "$c" --plan; [ $? = 64 ] || fail "--cap $c not refused"; done
+run --cap 2 --plan || fail "--cap 2 refused"
+for j in glm-5,claude-opus-5 glm-5,zai.glm-5 glm-5,nosuch-model; do
+  run --judges "$j" --foreground; [ $? = 64 ] || fail "--judges $j not refused"
+  run --judges "$j" --plan; grep -q '^check: judges: .*(a start would stop)' "$T/out" || fail "--judges $j plan: no check line"
+done
+[ "$(paid)" = 0 ] || fail "a refused judge list paid"
+ok
+# 11. a paid start moves a clean judging checkout behind the pin to it by fast-forward; a dirty one is left and stops
+fresh; rm -rf "$T/jr2"; git clone -q "$T/jr" "$T/jr2" && git -C "$T/jr2" checkout -q --detach HEAD~1 || fail "jr2"
+echo 5.00 > "$T/load"; env $(envs | sed "s|JP_JR=$T/jr |JP_JR=$T/jr2 |; s/WAIT_MAX=0/WAIT_MAX=600/") bash "$SUT" > "$T/out" 2>&1 || fail "ff start exit: $(cat "$T/out")"
+[ "$(git -C "$T/jr2" rev-parse HEAD)" = "$PIN" ] && grep -q "judging checkout $T/jr2 moved to ${PIN:0:9} by fast-forward" "$T/out" || fail "no fast-forward"
+pkill -f "$SUT --judges"; sleep 0.5
+fresh; git -C "$T/jr2" checkout -q --detach HEAD~1 && echo x > "$T/jr2/dirty"
+env $(envs | sed "s|JP_JR=$T/jr |JP_JR=$T/jr2 |") bash "$SUT" > "$T/out" 2>&1 && fail "a dirty checkout started"
+[ "$(git -C "$T/jr2" rev-parse HEAD)" != "$PIN" ] && grep -q 'is not at the pin' "$T/out" && [ "$(paid)" = 0 ] || fail "dirty checkout moved or ran"
 ok
 echo "ALL PASS ($pass cases)"
