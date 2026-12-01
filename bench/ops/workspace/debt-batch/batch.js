@@ -5,7 +5,7 @@
 // The free half of the run-debt-pN.sh owner scripts: the signed batches (batches.json), their fixed caps and order, the
 // spend so far, and the plan table of all of them. No model call; it writes nothing.
 //   node batch.js cap ID UNIT         the batch's cap in UNIT (credits or usd), or 0 when it has none
-//   node batch.js prev ID             the batch before ID in run order, or "-" for the first
+//   node batch.js prev ID             the batch ID waits for: its 'after' when set, else the one before it in run order, or "-" for the first
 //   node batch.js rows ID             the debt rows the batch closes, space-separated
 //   node batch.js get ID FIELD        one field (title, hours, host, script)
 //   node batch.js spent DIR SINCE     "credits usd": the spend of the ledger lines under DIR logged at or after SINCE
@@ -31,6 +31,8 @@ const capOf = (id, unit, batches) => batchOf(id, batches).caps[unit] ?? 0;
 function prevOf(id, batches = load()) {
   const i = batches.findIndex((x) => x.id === id);
   if (i < 0) throw new Error(`no batch ${id} in batches.json`);
+  // 'after' lets a batch added at the end wait for an earlier one, so P1 to P7 keep their order and their waits.
+  if (batches[i].after) return batchOf(batches[i].after, batches).id;
   return i === 0 ? '-' : batches[i - 1].id;
 }
 

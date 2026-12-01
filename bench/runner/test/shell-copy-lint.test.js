@@ -12,8 +12,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..', '..', 'ops', 'workspace');
-// Every script has its own entry point and help text; those names are not copies.
-const OWN = new Set(['main', 'usage']);
+// Every script has its own entry point and help text, and every debt-batch script its own batch_plan and batch_run (the
+// hooks debt-batch/lib.sh calls); those names are not copies.
+const OWN = new Set(['main', 'usage', 'batch_plan', 'batch_run']);
 
 /**
  * Lists the function names a bash source defines at the start of a line (`name() {`).

@@ -24,11 +24,7 @@ BATCH=P2
 NEEDS=aws
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 . "$HERE/debt-batch/lib.sh"
-CLAUDE_BIN=${CLAUDE_BIN:-$HOME/.toolbox/tools/claude-code/2.1.330.1791/claude}
-CLAUDE_SHA=${CLAUDE_SHA:-f390eaa0814e6a1bff74cbb47acb74cb9c89d30ced809fe0af5af00c7bfe8ebb}
-# claude_pinned: the claude file is the pinned build.
-claude_pinned() { [ -f "$CLAUDE_BIN" ] && [ -x "$CLAUDE_BIN" ] && [ "$(sha256sum "$CLAUDE_BIN" | cut -d" " -f1)" = "$CLAUDE_SHA" ]; }
-CC_MODEL=${CC_MODEL:-us.anthropic.claude-sonnet-5-5}
+# The claude pin (CLAUDE_BIN, CLAUDE_SHA, claude_pinned) and CC_MODEL are lib.sh's, shared with the CC plant check.
 CC_AWS_PROFILE=${CC_AWS_PROFILE:-$PROFILE}
 RUN_LIMIT=2
 SEED=${SEED:-20261201}
@@ -56,14 +52,13 @@ batch_plan() {
   for t in $TASKS; do echo "step run-$t: one Claude Code run, arm cc-vanilla, model $CC_MODEL, hard limit USD $RUN_LIMIT"; done
   echo "step listing (free): the skill listing lines of both runs into $DB/listing.txt (D-34)"
   echo "forecast: about USD 1 a run (USD 2 to 3 in all); worst case 2 x USD $RUN_LIMIT = USD $((2 * RUN_LIMIT)) under the cap"
-  if claude_pinned; then echo "check: claude pin $CLAUDE_BIN: ok"; elif [ -x "$CLAUDE_BIN" ]; then echo "check: claude pin: NO ($CLAUDE_BIN is not sha256 ${CLAUDE_SHA:0:12}; a paid start would stop)"; else echo "check: no claude binary at $CLAUDE_BIN (a paid start would stop)"; fi
+  bin_pin_line claude "$CLAUDE_BIN" "$CLAUDE_SHA"
   if unshare_ok; then echo "check: user namespaces (unshare): ok"; else echo "check: user namespaces: NO in this shell (the runs use --isolate unshare; your own terminal may allow it: unshare --user --map-root-user true)"; fi
 }
 
 batch_run() {
   local t
-  [ -x "$CLAUDE_BIN" ] || stop "no claude binary at '$CLAUDE_BIN' (the pinned toolbox build)"
-  claude_pinned || stop "$CLAUDE_BIN is not the pinned claude (sha256 ${CLAUDE_SHA:0:12}); nothing started"
+  bin_pin_ok claude "$CLAUDE_BIN" "$CLAUDE_SHA"
   unshare_ok || stop "the Claude Code runs use --isolate unshare and this shell refuses user namespaces: run from your own terminal or the quiet-host container"
   for t in $TASKS; do
     [ -e "$DB/steps/run-$t.done" ] || { need_left usd "$RUN_LIMIT" "the $t run"; db_quiet; }

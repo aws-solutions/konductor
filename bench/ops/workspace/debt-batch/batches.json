@@ -1,5 +1,5 @@
 {
-  "about": "The paid debt batches P1 to P7 the owner signed on 2026-12-01 (reports/debt-signoff-pack-2026-12-01.md, table A1), in run order. Each owner script (run-debt-pN.sh) reads its fixed caps here; no script has a cap flag. A batch waits for the owner queue, study R and study T to end and for the batch before it to finish. credits are counted credits (every paid call at least 15); usd is judge or Claude Code spend. Ruled 2026-12-01: P7 is the FW-30 rewrite only (D-224, cap 120): the 8,760 pilot ran on 2026-11-23 and waits for a person's sign-off, and D-172 stage 2 needs a new plan and cap. P8 is dropped (Fable): its LITE part is the approved LITE rerun, which closes D-78, D-160 and D-161.",
+  "about": "The paid debt batches P1 to P7 the owner signed on 2026-12-01 (reports/debt-signoff-pack-2026-12-01.md, table A1), in run order. Each owner script (run-debt-pN.sh) reads its fixed caps here; no script has a cap flag. A batch waits for the owner queue, study R and study T to end and for the batch before it to finish. credits are counted credits (every paid call at least 15); usd is judge or Claude Code spend. Ruled 2026-12-01: P7 is the FW-30 rewrite only (D-224, cap 120): the 8,760 pilot ran on 2026-11-23 and waits for a person's sign-off, and D-172 stage 2 needs a new plan and cap. P8 is dropped (Fable): its LITE part is the approved LITE rerun, which closes D-78, D-160 and D-161. Added 2026-12-01 (item it_cc3b48b4): CC and OC, the first real Claude Code and OpenCode plant checks (USD 2 each, 2 trials of at most USD 1), at the end so P1 to P7 keep their order; 'after' names the batch each waits for (CC after P4, OC after CC).",
   "signed": "2026-12-01",
   "batches": [
     {
@@ -124,6 +124,40 @@
         "kiro"
       ],
       "script": "run-debt-p7.sh"
+    },
+    {
+      "id": "CC",
+      "title": "Claude Code plant check",
+      "rows": [
+        "D-340"
+      ],
+      "caps": {
+        "usd": 2
+      },
+      "hours": 0.5,
+      "host": "no other heavy job (it takes the heavy lock), load under 4",
+      "needs": [
+        "aws"
+      ],
+      "script": "run-cc-plant.sh",
+      "after": "P4"
+    },
+    {
+      "id": "OC",
+      "title": "OpenCode plant check",
+      "rows": [
+        "D-341"
+      ],
+      "caps": {
+        "usd": 2
+      },
+      "hours": 0.5,
+      "host": "no other heavy job (it takes the heavy lock), load under 4",
+      "needs": [
+        "aws"
+      ],
+      "script": "run-oc-plant.sh",
+      "after": "CC"
     }
   ]
 }

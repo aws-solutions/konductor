@@ -121,7 +121,7 @@ function realCopy() {
   fs.mkdirSync(path.join(ops, 'workspace'), { recursive: true });
   fs.copyFileSync(path.join(WS, '..', 'lib.sh'), path.join(ops, 'lib.sh'));
   for (const f of ['debt-batch', 'debt-paid']) fs.cpSync(path.join(WS, f), path.join(ops, 'workspace', f), { recursive: true });
-  for (const f of fs.readdirSync(WS).filter((n) => /^run-debt-p\d\.sh$/.test(n))) fs.copyFileSync(path.join(WS, f), path.join(ops, 'workspace', f));
+  for (const f of fs.readdirSync(WS).filter((n) => /^run-(debt-p\d|cc-plant|oc-plant)\.sh$/.test(n))) fs.copyFileSync(path.join(WS, f), path.join(ops, 'workspace', f));
   const lib = path.join(ops, 'workspace', 'debt-batch', 'lib.sh');
   let s = fs.readFileSync(lib, 'utf8');
   for (const [a, b] of [['/var/tmp/konductor-debt', `${d}/debt`], ['/var/tmp/konductor-prompt-fix.lock', `${d}/own.lock`], ['/var/tmp/konductor-owner-queue.lock', `${d}/queue.lock`],
@@ -137,23 +137,26 @@ function realCopy() {
   return { d, ws: path.join(ops, 'workspace') };
 }
 
-test('lib: the real detached start of P1 to P7 passes the D-332 guard in its child and reaches the wait loop', async () => {
+// The batches and their scripts, P1 to P7 and the two plant checks (CC, OC).
+const SCRIPTS = { P1: 'run-debt-p1.sh', P2: 'run-debt-p2.sh', P3: 'run-debt-p3.sh', P4: 'run-debt-p4.sh', P5: 'run-debt-p5.sh', P6: 'run-debt-p6.sh', P7: 'run-debt-p7.sh', CC: 'run-cc-plant.sh', OC: 'run-oc-plant.sh' };
+
+test('lib: the real detached start of P1 to P7, CC and OC passes the D-332 guard in its child and reaches the wait loop', async () => {
   const { d, ws } = realCopy();
   const env = { PATH: process.env.PATH, HOME: process.env.HOME, KONDUCTOR_WS: d };
-  for (const id of [1, 2, 3, 4, 5, 6, 7]) {
-    const r = spawnSync('bash', [path.join(ws, `run-debt-p${id}.sh`)], { env, encoding: 'utf8' });
+  for (const [id, script] of Object.entries(SCRIPTS)) {
+    const r = spawnSync('bash', [path.join(ws, script)], { env, encoding: 'utf8' });
     assert.equal(r.status, 0, r.stdout + r.stderr);
-    assert.match(r.stdout, new RegExp(`batch P${id} started \\(pid \\d+\\)`));
+    assert.match(r.stdout, new RegExp(`batch ${id} started \\(pid \\d+\\)`));
   }
-  for (const id of [1, 2, 3, 4, 5, 6, 7]) {
-    const log = path.join(d, 'debt', `P${id}`, 'run.log');
+  for (const id of Object.keys(SCRIPTS)) {
+    const log = path.join(d, 'debt', id, 'run.log');
     let text = '';
     for (let i = 0; i < 200 && !/still waiting after 1 checks/.test(text); i++) {
       await new Promise((ok) => setTimeout(ok, 100));
       text = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';
     }
-    assert.doesNotMatch(text, /refusing:/, `P${id}: ${text}`);
-    assert.match(text, /still waiting after 1 checks \(owner queue: notstarted/, `P${id}: ${text}`);
+    assert.doesNotMatch(text, /refusing:/, `${id}: ${text}`);
+    assert.match(text, /still waiting after 1 checks \(owner queue: notstarted/, `${id}: ${text}`);
   }
 });
 
@@ -537,4 +540,104 @@ test('P2: a run does not start when the cap left is under its USD 2 limit, and n
   const none = run('run-debt-p2.sh', { ...n.env, CLAUDE_BIN: '/nonexistent/claude' });
   assert.notEqual(none.status, 0);
   assert.match(none.stdout, /no claude binary/);
+});
+
+// ---- CC and OC: the Claude Code and OpenCode plant checks ----
+
+// A fake plant check: one CALLS line (its args and the env the batch passes), one USD ledger line of FAKE_USD under its
+// log root, as the real check leaves its trial files there.
+const FAKE_CHECK = `#!/bin/sh
+echo "check args=$* bin=\${CC_CLAUDE_BIN:-$OC_OPENCODE_BIN} checkout=\${PLANT_CHECKOUT:-$OC_CHECKOUT} ws=\${CC_WORKSPACE:-$OC_WORKSPACE} profile=\${CC_AWS_PROFILE:-$OC_AWS_PROFILE} creds=$OC_AWS_CREDS plan=false" >> "$CALLS"
+d=\${CC_WORKSPACE:-$OC_WORKSPACE}/reports/check-x/run
+mkdir -p "$d"
+echo '{"at":"'$(date -u +%Y-%m-%dT%H:%M:%S.000Z)'","kind":"run","unit":"usd","usd":'\${FAKE_USD:-0.4}'}' >> "$d/credit-ledger.jsonl"
+exit \${FAKE_EXIT:-0}
+`;
+const OC_TRUE = { OPENCODE_BIN: '/bin/true', OPENCODE_SHA: CC_TRUE.CLAUDE_SHA };
+
+/** A world with the batch before `id` done and a fake plant check as CC_CHECK_SH and OC_CHECK_SH. */
+function plantWorld(before) {
+  const w = world();
+  if (before) {
+    fs.mkdirSync(path.join(w.env.DBROOT, before), { recursive: true });
+    fs.writeFileSync(path.join(w.env.DBROOT, before, 'done'), '');
+  }
+  const check = path.join(w.d, 'check.sh');
+  fs.writeFileSync(check, FAKE_CHECK);
+  fs.chmodSync(check, 0o755);
+  return { ...w, env: { ...w.env, CC_CHECK_SH: check, OC_CHECK_SH: check, OC_RG_BIN: '/bin/true', ...CC_TRUE, ...OC_TRUE } };
+}
+
+test('CC and OC: --plan prints the fixed USD 2 cap, the batch each waits for, the binary pin and the free dry run; no kiro-cli', () => {
+  for (const [script, id, before, pin] of [['run-cc-plant.sh', 'CC', 'P4', /check: claude pin \/bin\/true: ok/], ['run-oc-plant.sh', 'OC', 'CC', /check: opencode pin \/bin\/true: ok/]]) {
+    const { env } = plantWorld();
+    const r = run(script, env, ['--plan']);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, new RegExp(`^batch ${id}: `));
+    assert.match(r.stdout, /cap \(fixed in batches.json.*no cap flag\): 0 counted credits, USD 2/);
+    assert.match(r.stdout, new RegExp(`batch ${before} done \\(now notstarted\\)`));
+    assert.match(r.stdout, pin);
+    assert.match(r.stdout, /step check: .*2 trials.*USD 1 a trial, USD 2 in all/);
+    assert.match(r.stdout, /free dry run first .*--dry-run/);
+    assert.doesNotMatch(r.stdout, /kiro-cli/);
+    assert.ok(!fs.existsSync(env.DBROOT));
+  }
+});
+
+test('CC: waits for P4, then runs the Claude Code plant check once with the pinned claude on this checkout; resumes with no call', () => {
+  const early = plantWorld();
+  const w = run('run-cc-plant.sh', early.env);
+  assert.notEqual(w.status, 0);
+  assert.match(w.stdout, /still waiting after 2 checks .*batch before: notstarted/);
+  assert.equal(calls(early.env).length, 0);
+  const { env } = plantWorld('P4');
+  const r = run('run-cc-plant.sh', env);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const c = calls(env);
+  assert.equal(c.length, 1);
+  assert.equal(c[0], `check args= bin=/bin/true checkout=${REPO} ws=${path.join(env.DBROOT, 'CC')} profile=default creds= plan=false`);
+  assert.match(fs.readFileSync(path.join(env.DBROOT, 'CC', 'run.log'), 'utf8'), /batch CC: done; spent 0 counted credits and USD 0.4/);
+  assert.equal(run('run-cc-plant.sh', env).status, 0);
+  assert.equal(calls(env).length, 1);
+});
+
+test('OC: waits for CC, then runs the OpenCode plant check once with the pinned opencode and the profile\'s credentials file', () => {
+  const norg = plantWorld('CC');
+  const n = run('run-oc-plant.sh', { ...norg.env, OC_RG_BIN: '/nonexistent/rg' });
+  assert.notEqual(n.status, 0);
+  assert.match(n.stdout, /no ripgrep: put rg on PATH or set OC_RG_BIN/);
+  assert.equal(calls(norg.env).length, 0);
+  const { env } = plantWorld('CC');
+  const r = run('run-oc-plant.sh', env);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const c = calls(env);
+  assert.equal(c.length, 1);
+  assert.equal(c[0], `check args= bin=/bin/true checkout=${REPO} ws=${path.join(env.DBROOT, 'OC')} profile=default creds=${process.env.HOME}/.aws/credentials plan=false`);
+  assert.ok(fs.existsSync(path.join(env.DBROOT, 'OC', 'done')));
+});
+
+test('CC and OC: a binary off its pin, a refused read or a failed check stops the batch; a test override needs a test lock', () => {
+  for (const [script, before, bin] of [['run-cc-plant.sh', 'P4', { CLAUDE_SHA: '0000' }], ['run-oc-plant.sh', 'CC', { OPENCODE_SHA: '0000' }]]) {
+    const pin = plantWorld(before);
+    const p = run(script, { ...pin.env, ...bin });
+    assert.notEqual(p.status, 0);
+    assert.match(p.stdout, /\/bin\/true is not the pinned (claude|opencode) \(sha256 0000\); nothing started/);
+    assert.equal(calls(pin.env).length, 0);
+    const ref = plantWorld(before);
+    fs.writeFileSync(ref.env.REFS_REFUSED_FILE, 'refused\n');
+    assert.notEqual(run(script, ref.env).status, 0);
+    assert.equal(calls(ref.env).length, 0);
+    const bad = plantWorld(before);
+    const f = run(script, { ...bad.env, FAKE_EXIT: '1' });
+    assert.notEqual(f.status, 0);
+    assert.match(f.stdout, /check: exit 1/);
+    assert.ok(!fs.existsSync(path.join(bad.env.DBROOT, path.basename(script) === 'run-cc-plant.sh' ? 'CC' : 'OC', 'done')));
+  }
+  for (const v of ['CC_CHECK_SH', 'OC_CHECK_SH', 'OPENCODE_BIN', 'OPENCODE_SHA', 'CLAUDE_BIN']) {
+    for (const script of ['run-cc-plant.sh', 'run-oc-plant.sh']) {
+      const g = spawnSync('bash', [path.join(WS, script), '--plan'], { env: { ...process.env, [v]: 'x' }, encoding: 'utf8' });
+      assert.equal(g.status, 2, `${script} ${v}`);
+      assert.match(g.stderr, new RegExp(`refusing: ${v} is set`));
+    }
+  }
 });

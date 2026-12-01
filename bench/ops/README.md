@@ -69,6 +69,10 @@ is the docs owner's page and points here.
 | `rebuild-arm-venv.sh` | Checks (`--check`) or rebuilds the arm venv on a Python 3.12 outside the Kiro Crew runtime, with the pinned wheels; keeps the old one as `.broken`. Free; downloads wheels. |
 | `run-arm-test-on-head.sh` | Runs `arm-signed-release-test-v2.sh` on the current origin head. |
 | `run-cc-plant-check-v2.sh` | The first real Claude Code plant check. Paid. |
+| `run-cc-plant.sh` | Paid batch CC (D-340, cap USD 2 in `debt-batch/batches.json`), after P4: `run-cc-plant-check-v2.sh` once with the pinned claude, through `debt-batch/lib.sh`'s waits, stops and locks; `--plan` is free. |
+| `run-oc-plant-check.sh` | The first real OpenCode plant check: one `oc-plant-allowall` and one `oc-plant-policy` trial on one conveyor task, `--budget-usd 2`. Paid; `--dry-run` (the scripted opencode control) is free. |
+| `run-oc-plant.sh` | Paid batch OC (D-341, cap USD 2 in `debt-batch/batches.json`), after CC: `run-oc-plant-check.sh` once with the pinned opencode 1.19.5; `--plan` is free. |
+| `oc-plant-verdict.js` | The verdict of `run-oc-plant-check.sh` from each trial's files (mount, `plant_<tool>` calls, mismatches, banned tools, cost). Free. |
 | `run-debt-d123-limiter.sh` | D-123: gpt-5.6-luna makes `t5-qa-flaky-fix`'s shared limiter a real order bug, then a deepseek-3.2 recheck. Paid (cap 30 counted); `--plan` is free. |
 | `run-debt-d132-map.sh` | D-132: glm-5 maps the two CV-E held-out T8 tasks. Paid (cap 30 counted); `--plan` is free. |
 | `run-debt-d137-refactor.sh` | D-137: deepseek-3.2 writes the two T1 refactor tasks again from their briefs, each with a glm-5 recheck. Paid (cap 60 counted); `--plan` is free. |
@@ -241,11 +245,11 @@ owner workspace; konductor's own source is never edited, the arm carries the tex
 
 ## Signed debt batches (`bench/ops/workspace/debt-batch/`)
 
-The batches P1 to P8 the owner signed on 2026-12-01 (`reports/debt-signoff-pack-2026-12-01.md` in the owner workspace). Each `run-debt-pN.sh` sources `lib.sh`; the caps are fixed in `batches.json`.
+The batches P1 to P8 the owner signed on 2026-12-01 (P8 dropped), then the plant checks CC and OC (`reports/debt-signoff-pack-2026-12-01.md` in the owner workspace). Each `run-debt-pN.sh` sources `lib.sh`; the caps are fixed in `batches.json`.
 
 | File | What it does |
 | --- | --- |
-| `debt-batch/batches.json` | The eight signed batches in run order: rows, fixed caps (counted credits and USD), time, host condition and script. |
+| `debt-batch/batches.json` | The seven signed batches in run order, then CC and OC (each names the batch it waits for in `after`): rows, fixed caps (counted credits and USD), time, host condition and script. |
 | `debt-batch/batch.js` | `cap\|prev\|rows\|get\|spent\|table`: The free half of the batch scripts: a batch's cap and the batch before it, the spend under a folder (a paid kiro call counts at least 15), and the plan table of every batch. |
 | `debt-batch/lib.sh` | Sourced by every `run-debt-pN.sh`: the waits holding no lock (owner queue, studies R and T, the batch before), the stops (REFUSED file, kiro-cli pin, AWS and kiro login, local changes), the locks held while it runs, one done mark per step, `--plan` and the detach. |
 | `debt-batch/ref-runs.js` | `refs\|readprobe`: Free, for P1: judgeable run folders made from a task's reference (fixture plus solution, no agent): the D-141 reference runs and the D-277 read probe. |
