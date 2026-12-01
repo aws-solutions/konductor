@@ -26,12 +26,18 @@ const FAKE_BENCH = `const fs = require('fs'); const path = require('path');
 const [cmd, ...rest] = process.argv.slice(2);
 const opt = (k) => { const i = rest.indexOf('--' + k); return i < 0 ? null : rest[i + 1]; };
 fs.appendFileSync(process.env.CALLS, cmd + ' ' + (opt('run') || '') + ' plan=' + rest.includes('--plan') + ' budget=' + opt('budget-usd') + ' judges=' + opt('judges') + ' out=' + opt('out') + '\\n');
-if (cmd === 'report') { fs.mkdirSync(opt('out'), { recursive: true }); fs.writeFileSync(path.join(opt('out'), 'report.md'), '# report\\n'); process.exit(0); }
+if (cmd === 'report') {
+  const o = opt('out'); fs.mkdirSync(path.join(o, 'charts'), { recursive: true });
+  fs.writeFileSync(path.join(o, 'report.md'), '# report\\n'); fs.writeFileSync(path.join(o, 'report.json'), '{"schemaVersion":1}\\n');
+  fs.writeFileSync(path.join(o, 'report.html'), '<html><body><p>r</p></body></html>\\n'); fs.writeFileSync(path.join(o, 'charts', 'a.svg'), '<svg xmlns="http://www.w3.org/2000/svg"><title>a</title></svg>\\n');
+  process.exit(0);
+}
 if (rest.includes('--plan')) { console.log('judge plan: quality pack quality, revision ' + process.env.REV + '\\narm cues: none (every bundle is blind)\\nalready cached: 0 of 3 (free); live calls: 3'); process.exit(0); }
 const d = path.join(opt('run'), 'judge', 'quality-pack'); fs.mkdirSync(d, { recursive: true });
 fs.appendFileSync(path.join(d, 'credit-ledger.jsonl'), JSON.stringify({ at: new Date().toISOString(), kind: 'judge', unit: 'usd', judge: 'gpt-5.6-luna', usd: Number(process.env.FAKE_USD || 0.02), cached: false, ok: true }) + '\\n');
 const n = Number(fs.readFileSync(process.env.CALLS, 'utf8').split('\\n').filter((l) => l.startsWith('judge ') && l.includes('plan=false')).length);
 if (process.env.FAKE_FAIL_AT && n === Number(process.env.FAKE_FAIL_AT)) {
+  fs.writeFileSync(path.join(opt('run'), 'judgments-quality.json'), '{"half":true}');
   if (process.env.FAKE_FAIL === 'budget') console.error('usd guard: HARD STOP, this command spent past 100% of --budget-usd; no further call started');
   else console.error('Error: opencode exited 1');
   process.exit(process.env.FAKE_FAIL === 'budget' ? 3 : 1);
@@ -160,14 +166,39 @@ test('step B needs step A\'s panel unchanged and the v5q report, judges v5q only
   assert.ok(fs.existsSync(path.join(y.out, 'report-v5q', 'report.md')));
 });
 
-test('F2: a cap stop is one partial end: exit 3, unjudged.txt, a PARTIAL report of the judged runs, and the partial line', () => {
+const lines = (f) => fs.readFileSync(f, 'utf8').trim().split('\n');
+const reports = (env) => calls(env).filter((l) => l.startsWith('report '));
+
+test('F2/N2: a cap stop is a partial end: exit 3, unjudged-A.txt, the cap line, and no report of an unpaired task', () => {
   const { env, out } = setup();
   const r = run({ ...env, PACK_CAP: '0.65', FAKE_USD: '0.3' }, ['A', '--foreground']);
   assert.equal(r.status, 3, r.stdout + r.stderr);
-  assert.match(r.stdout, /partial: 1 of 3 judged, USD 0\.3 spent, rerun resumes/);
-  assert.deepEqual(fs.readFileSync(path.join(out, 'unjudged-A.txt'), 'utf8').trim().split('\n').length, 2);
-  assert.match(fs.readFileSync(path.join(out, 'report-v4', 'report.md'), 'utf8'), /^> PARTIAL: 1 of 3 runs judged/);
-  assert.doesNotMatch(r.stdout, /judge exit/);
+  assert.match(r.stdout, /partial: 1 of 3 judged, USD 0\.3 spent; cap reached; the unjudged runs stay unjudged unless the owner approves more USD/);
+  assert.doesNotMatch(r.stdout, /rerun resumes|judge exit/);
+  assert.deepEqual(lines(path.join(out, 'unjudged-A.txt')), ['v4/A/t1/konductor-adaptive/r1 unpaired', 'v4/A/t1/vanilla/r1', 'v4/A/t2/vanilla/r1']);
+  assert.equal(reports(env).length, 0, 'task t1 has one arm judged: --baseline vanilla never compares it');
+  assert.ok(!fs.existsSync(path.join(out, 'report-v4')) && !fs.existsSync(path.join(out, 'report-v4.PARTIAL')));
+});
+
+test('N2: the partial report holds only whole tasks, sits in report-v4.PARTIAL, marked in md, json, html and charts; a full end removes it', () => {
+  const { env, out } = setup();
+  const r = run({ ...env, PACK_CAP: '1', FAKE_USD: '0.3' }, ['A', '--foreground']);
+  assert.equal(r.status, 3, r.stdout + r.stderr);
+  assert.match(r.stdout, /partial: 2 of 3 judged/);
+  assert.deepEqual(lines(path.join(out, 'unjudged-A.txt')), ['v4/A/t2/vanilla/r1']);
+  const rep = reports(env);
+  assert.equal(rep.length, 1);
+  assert.ok(rep[0].includes('/runs/v4/A/t1/vanilla/r1') && rep[0].includes('/runs/v4/A/t1/konductor-adaptive/r1') && !rep[0].includes('/t2/'), rep[0]);
+  const P = path.join(out, 'report-v4.PARTIAL');
+  assert.ok(!fs.existsSync(path.join(out, 'report-v4')), 'a partial end never writes report-v4/');
+  assert.match(fs.readFileSync(path.join(P, 'report.md'), 'utf8'), /^> PARTIAL: 2 of 3 runs in this report/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(P, 'report.json'), 'utf8')).partial, { inReport: 2, total: 3, unjudged: path.join(out, 'unjudged-A.txt') });
+  assert.match(fs.readFileSync(path.join(P, 'report.html'), 'utf8'), /<body><p [^>]*>PARTIAL: 2 of 3 runs/);
+  assert.match(fs.readFileSync(path.join(P, 'charts', 'a.svg'), 'utf8'), /<svg [^>]*><text [^>]*>PARTIAL<\/text><title>PARTIAL: a<\/title>/);
+  const full = run(env, ['A', '--foreground']);
+  assert.equal(full.status, 0, full.stdout + full.stderr);
+  assert.ok(fs.existsSync(path.join(out, 'report-v4', 'report.md')));
+  assert.ok(!fs.existsSync(P) && !fs.existsSync(path.join(out, 'unjudged-A.txt')));
 });
 
 test('F2: the per-run reserve is the largest charge seen in one run, at least 0.20', () => {
@@ -182,7 +213,10 @@ test('F2: a bench budget exit is a partial end; any other bench failure stays a 
   const p = setup();
   const r = run({ ...p.env, FAKE_FAIL_AT: '2', FAKE_FAIL: 'budget' }, ['A', '--foreground']);
   assert.equal(r.status, 3, r.stdout + r.stderr);
-  assert.match(r.stdout, /partial: 1 of 3 judged/);
+  assert.match(r.stdout, /partial: 1 of 3 judged, USD [\d.]+ spent, rerun resumes/);
+  const half = path.join(p.out, 'runs', 'v4', 'A', 't1', 'vanilla', 'r1');
+  assert.ok(!fs.existsSync(path.join(half, 'judgments-quality.json')), 'score.js never reads the half-written file');
+  assert.equal(fs.readFileSync(path.join(half, 'judgments-quality.partial.json'), 'utf8'), '{"half":true}');
   const e = setup();
   const x = run({ ...e.env, FAKE_FAIL_AT: '2', FAKE_FAIL: 'other' }, ['A', '--foreground']);
   assert.equal(x.status, 1, x.stdout + x.stderr);

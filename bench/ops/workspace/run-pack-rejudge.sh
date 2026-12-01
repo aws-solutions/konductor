@@ -18,10 +18,14 @@
 # $OUT/runs/<study>/... without judgments*.json or judge/raw and judged there; the sources are only read. The step's spend is
 # the USD under its own study folder since the step's first start. Before each run, the spend plus the reserve (the largest
 # charge of one run so far in this step, at least PACK_RESERVE) must leave the reserve again as the run's --budget-usd.
-# A partial end (F2): a cap stop, or a bench judge budget exit (exit 3, "usd guard: HARD STOP"), writes $OUT/unjudged-STEP.txt
-# (one run id per line), the report of the judged runs headed "> PARTIAL", prints "partial: N of M judged, USD X spent,
-# rerun resumes" and exits 3. Any other bench failure is an error ("judge exit RC on RUN", exit 1). A rerun resumes (a judged
-# run has a .judged mark). The judging holds OWN_LOCK, the lock of the prompt-fix study steps. One report per study
+# A partial end (F2, N2): a cap stop, or a bench judge budget exit (exit 3, "usd guard: HARD STOP"), reports only the tasks
+# whose every arm and rep is judged, in $OUT/report-STUDY.PARTIAL (report.md, report.json, report.html and charts marked
+# PARTIAL; never report-STUDY/), lists every other run in $OUT/unjudged-STEP.txt (one per line; a judged run of an unwhole
+# task marked "unpaired"), prints "partial: N of M judged, USD X spent" with "cap reached; ..." or "rerun resumes", and exits 3.
+# A failed run's judgments-quality.json becomes judgments-quality.partial.json. Any other bench failure is an error ("judge
+# exit RC on RUN", exit 1). A rerun resumes (a judged run has a .judged mark); a full end removes the PARTIAL report.
+# Caps (N1): a test PACK_CAP can only lower the step's cap; a step whose started-at-STEP is gone after it judged is refused;
+# a test OWN_LOCK with the real bench.js is refused, so a paid run always holds the study lock. The judging holds OWN_LOCK, the lock of the prompt-fix study steps. One report per study
 # ($OUT/report-v4, $OUT/report-v5q). The bundles are cue-checked by bench judge (arms stay blind); no answer key is read here.
 # Test overrides (each needs a test OWN_LOCK, D-332): S, R, BENCH_JS, HOST_CHECK=0, GIT_CHECK=0, PACK_REV, PACK_CAP (the step's
 # cap), PANEL_FILE, POLL_S, QWAIT_MAX, REFS_REFUSED_FILE.
@@ -62,11 +66,13 @@ PANEL_FILE=${PANEL_FILE:-$OUT/panel.json}
 PANEL_SHA=$OUT/panel-A.sha256
 UNJUDGED=$OUT/unjudged-$STEP.txt
 CHARGES=$OUT/charges-$STEP.txt
+PARTIAL_DIR=$OUT/report-$STUDY.PARTIAL
 REFUSED=${REFS_REFUSED_FILE:-/var/tmp/konductor-refs-split/REFUSED}
 BENCH_JS=${BENCH_JS:-$R/bench/runner/bench.js}
 SPENT_JS=$R/bench/ops/prompt-fixes/rejudge.js
 EST_JS=$R/bench/ops/pack-rescore/estimate.js
 PANEL_JS=$R/bench/ops/pack-rescore/panel.js
+PARTIAL_JS=$R/bench/ops/pack-rescore/partial.js
 # Used only to count the calls in --plan before the panel is chosen; never used to judge.
 STAND_IN=gpt-5.6-luna,deepseek-3.2,qwen3-coder-next
 PROFILE=${AWS_PROFILE_NAME:-default}
@@ -165,7 +171,8 @@ wait_for_panel() {
   done
 }
 
-# judge_one REL: 0 judged, 3 a partial end (the cap, or bench judge's own budget exit); any other failure stops (exit 1).
+# judge_one REL: 0 judged, 3 the cap is reached, 4 bench judge stopped on its own budget; any other failure stops (exit 1).
+# A failed run's judgments-quality.json may be half written: it becomes judgments-quality.partial.json, so score.js never reads it.
 judge_one() {
   local U=$OUT/runs/$1 spent res left at rc=0
   [ -e "$U.judged" ] && return 0
@@ -177,30 +184,41 @@ judge_one() {
   nice -n 10 node "$BENCH_JS" judge --run "$U" $(judge_args "$PANEL") --budget-usd "$left" >> "$U.judge-quality.log" 2>&1 || rc=$?
   node "$SPENT_JS" spent "$U" "$(since)" >> "$CHARGES"
   [ "$rc" = 0 ] && { touch "$U.judged"; return 0; }
-  if [ "$rc" = 3 ] && tail -c +$((at + 1)) "$U.judge-quality.log" | grep -q 'usd guard: HARD STOP'; then say "bench judge stopped on its budget on $1"; return 3; fi
+  [ ! -e "$U/judgments-quality.json" ] || mv -f "$U/judgments-quality.json" "$U/judgments-quality.partial.json"
+  if [ "$rc" = 3 ] && tail -c +$((at + 1)) "$U.judge-quality.log" | grep -q 'usd guard: HARD STOP'; then say "bench judge stopped on its budget on $1"; return 4; fi
   stop "judge exit $rc on $1 (see $U.judge-quality.log); rerun to resume"
 }
 
-# report_of STUDY REL...: one report of the given runs of STUDY.
+# report_of DIR REL...: one report of the given runs, written to DIR.
 report_of() {
-  local study=$1 csv
+  local dir=$1 csv
   shift
-  csv=$(printf '%s\n' "$@" | grep "^$study/" | sed "s#^#$OUT/runs/#" | paste -sd, -)
+  csv=$(printf '%s\n' "$@" | sed "s#^#$OUT/runs/#" | paste -sd, -)
   [ -n "$csv" ] || return 0
-  node "$BENCH_JS" report --run "$csv" --baseline vanilla --extra-tasks "$(extra_of)" --criteria-pack quality --out "$OUT/report-$study" > "$OUT/report-$study.log" 2>&1 || stop "report $study failed (see $OUT/report-$study.log)"
-  say "report: $OUT/report-$study/report.md"
+  node "$BENCH_JS" report --run "$csv" --baseline vanilla --extra-tasks "$(extra_of)" --criteria-pack quality --out "$dir" > "$dir.log" 2>&1 || stop "report failed (see $dir.log)"
+  say "report: $dir/report.md"
 }
 
-# partial_end: unjudged-STEP.txt, the PARTIAL report of the judged runs, the partial line, exit 3 ("partial, not a failure").
+# partial_end RC: a report of the whole tasks only (every arm and rep judged; runs go in TASK/ARM order, so a stop mid-task
+# leaves one arm judged and --baseline vanilla must not compare it), in report-STUDY.PARTIAL, marked PARTIAL; every other
+# run in unjudged-STEP.txt (a judged run of an unwhole task marked "unpaired"); the partial line; exit 3 ("partial, not a failure").
 partial_end() {
-  local rel done=() md=$OUT/report-$STUDY/report.md
+  local rel whole=() why
+  local -A open=()
+  for rel in "${RUNS[@]}"; do [ -e "$OUT/runs/$rel.judged" ] || open[${rel%/*/*}]=1; done
+  rm -rf "$PARTIAL_DIR"
   : > "$UNJUDGED"
-  for rel in "${RUNS[@]}"; do if [ -e "$OUT/runs/$rel.judged" ]; then done+=("$rel"); else echo "$rel" >> "$UNJUDGED"; fi; done
-  if [ "${#done[@]}" -gt 0 ]; then
-    report_of "$STUDY" "${done[@]}"
-    { echo "> PARTIAL: ${#done[@]} of ${#RUNS[@]} runs judged; the rest are listed in $UNJUDGED; a rerun resumes"; echo; cat "$md"; } > "$md.part" && mv "$md.part" "$md"
+  for rel in "${RUNS[@]}"; do
+    if [ -z "${open[${rel%/*/*}]:-}" ]; then whole+=("$rel")
+    elif [ -e "$OUT/runs/$rel.judged" ]; then echo "$rel unpaired" >> "$UNJUDGED"
+    else echo "$rel" >> "$UNJUDGED"; fi
+  done
+  if [ "${#whole[@]}" -gt 0 ]; then
+    report_of "$PARTIAL_DIR" "${whole[@]}"
+    node "$PARTIAL_JS" "$PARTIAL_DIR" "${#whole[@]}" "${#RUNS[@]}" "$UNJUDGED" || stop "marking $PARTIAL_DIR PARTIAL failed"
   fi
-  say "partial: ${#done[@]} of ${#RUNS[@]} judged, USD $(step_spent) spent, rerun resumes"
+  if [ "$1" = 3 ]; then why='; cap reached; the unjudged runs stay unjudged unless the owner approves more USD'; else why=', rerun resumes'; fi
+  say "partial: $(find "$OUT/runs/$STUDY" -name '*.judged' | wc -l) of ${#RUNS[@]} judged, USD $(step_spent) spent$why"
   exit 3
 }
 
@@ -221,11 +239,12 @@ paid() {
   for rel in "${RUNS[@]}"; do
     copy_run_clean "$(src_of "$rel")" "$OUT/runs/$rel"
     rc=0; judge_one "$rel" || rc=$?
-    [ "$rc" = 0 ] || partial_end
+    [ "$rc" = 0 ] || partial_end "$rc"
   done
-  rm -f "$UNJUDGED"
   say "step $STEP judged ${#RUNS[@]} runs: USD $(step_spent) of $CAP"
-  report_of "$STUDY" "${RUNS[@]}"
+  report_of "$OUT/report-$STUDY" "${RUNS[@]}"
+  rm -f "$UNJUDGED" "$PARTIAL_DIR.log"
+  rm -rf "$PARTIAL_DIR"
 }
 
 [ -d "$SRC_V4" ] || stop "no blind runs at $SRC_V4"
