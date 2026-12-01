@@ -46,6 +46,9 @@ impl Project {
         let root = scratch_dir(&format!("{label}-project"));
         let home = scratch_dir(&format!("{label}-home"));
         std::fs::create_dir_all(root.join(".konductor/workflows")).unwrap();
+        // A git root, so the search for tool configuration stops at the project and never reaches the folders above
+        // it, which belong to the machine running the test.
+        std::fs::create_dir_all(root.join(".git")).unwrap();
         Project { root, home }
     }
 
