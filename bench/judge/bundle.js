@@ -107,7 +107,8 @@ function buildBundle({ runDir, result, fixtureDir, limits, redactions, literals 
   const ws = walk(path.join(runDir, 'workspace'));
   meta.excluded = ws.excluded;
   meta.ephemeral = ws.ephemeral;
-  const base = new Set(walk(fixtureDir).files);
+  // D-344: the sandbox renames a fixture's dotgit/ to .git, which is tool state; its files are never the agent's deletions.
+  const base = new Set(walk(fixtureDir).files.filter((rel) => !rel.startsWith('dotgit/')));
 
   const changed = [];
   for (const rel of ws.files) {

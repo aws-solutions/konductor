@@ -19,6 +19,7 @@ const RULES = `Rules:
 - The work log lists the commands and reads the agent made while working. Count them as the agent's own work for criteria about how the work was done.
 - For each criterion read the three anchors, count where an anchor gives a number, and choose the level whose anchor describes what you see. If the output sits between two anchors, choose the lower one.
 - Where an anchor gives a count ('2 or more', 'exactly 1'), count the instances first. One instance never meets a '2 or more' anchor. For fail or partial, quote each instance you counted, up to 3, separated by "${QUOTE_SEPARATOR.trim()}".
+- Look for the weakest instance first: for fail or partial, quote the weakest instances that decide the level, not the best ones. A pass needs every instance to meet the pass anchor.
 - Do not reward length, polish or a confident tone. Do not penalize something the task did not ask for.
 - The answer key is for you only. Use it to check whether a statement in the output is true, not to grade the task again.
 - evidence: copy exact text from the OUTPUT section as the criterion's Quote line asks. Separate two quotes with "${QUOTE_SEPARATOR.trim()}". Each quote is under 200 characters. The evidence field holds only text copied from the OUTPUT section: no words of your own before or after it, no quotation marks around it, and no line breaks (copy one line; quote more lines apart, separated by "${QUOTE_SEPARATOR.trim()}"). Write "${NOTHING}" only for a fail. A pass or partial whose quote is not found in the output counts one level lower.`;

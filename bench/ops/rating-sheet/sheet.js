@@ -20,6 +20,8 @@ const { readAnswerKey } = require('../../judge/revision.js');
 const { seededShuffle } = require('../../runner/lib/util.js');
 const { openRun } = require('../pack-rescore/open-run.js');
 const { loadRedactions, redact } = require('../../judge/redact.js');
+// The files a task points to: the same reader the pack's task context uses (judge/pack/context.js).
+const { taskInputs } = require('../../judge/pack/context.js');
 
 // A rater may say the bundle does not show enough to rate; the agreement leaves that out of the count (score.js).
 const VERDICT_CHOICES = ['pass', 'partial', 'fail', 'cannot tell'];
@@ -70,25 +72,6 @@ function dropWorkLog(text) {
   return `${text.slice(0, i).replace(/\s+$/, '')}${rest ? `\n\n${rest}` : ''}`;
 }
 
-/**
- * The files of the task's starting folder `fixtureDir` under `paths` (files or folders, from the folder root), each as
- * `### path` and its text, sorted by path. They are what the task points the agent to (tickets, a backlog, the design under
- * review): the judges' bundle shows only what the agent changed, so a rater could not check scope or grounding without them
- * (Fable's sheet rating, 2026-12-01). Throws when a path is not in the folder.
- */
-function taskInputs(fixtureDir, paths) {
-  const files = [];
-  const visit = (rel) => {
-    const abs = path.join(fixtureDir, rel);
-    if (fs.statSync(abs).isDirectory()) for (const n of fs.readdirSync(abs)) visit(path.posix.join(rel, n));
-    else files.push(rel);
-  };
-  for (const p of paths) {
-    if (!fs.existsSync(path.join(fixtureDir, p))) throw new Error(`${p} is not in the starting folder ${fixtureDir}`);
-    visit(p);
-  }
-  return [...new Set(files)].sort().map((rel) => `### ${rel}\n${fs.readFileSync(path.join(fixtureDir, rel), 'utf8')}`).join('\n');
-}
 
 /**
  * `bundle` without the deleted `dotgit/*` lines. The sandbox renames a fixture's dotgit/ to .git, so the bundle lists every

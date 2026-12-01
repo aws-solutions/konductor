@@ -55,6 +55,8 @@ test('the pre-existing criteria keep their dimension, weight, anchors and eviden
     const now = pack.criteria.find((c) => c.id === old.id);
     assert.ok(now, old.id);
     // Extended on purpose to name diagrams as a source; quality-pack-3b.test.js pins what must stay.
+    // Reworded in pack 7a4704facfda (Fable's fix list, 2026-12-01); quality-pack-next.test.js pins the new anchors.
+    if (['mod-no-duplication', 'rev-severity-impact', 'dr-consequence', 'req-traceable', 'maint-magic-constants', 'maint-size-nesting', 'mod-pattern-fit', 'mod-isolation', 'cq-no-repetition'].includes(old.id)) { assert.deepEqual([now.dimension, now.weight, now.evidence], [old.dimension, old.weight, old.evidence]); continue; }
     if (old.id === 'des-consistency') { assert.deepEqual([now.dimension, now.weight, now.evidence.minQuotes], [old.dimension, old.weight, old.evidence.minQuotes]); continue; }
     const { appliesTo: oldApplies, ...oldRest } = old;
     const { appliesTo: nowApplies, ...nowRest } = now;

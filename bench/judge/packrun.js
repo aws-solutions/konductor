@@ -46,7 +46,10 @@ function planPack({ run, tasks, benchDir, limits, explicitLimits = {}, redaction
     const view = viewOf(chooseViewId({ flag: judgeView, task }));
     checkViewModes(view, ['pack']);
     if (part) checkViewBackend(view, part);
-    const input = view.prepare({ runDir: r.dir, result: r.result, fixtureDir: task.fixtureDir, limits: effectiveLimits(task, limits, explicitLimits), redactions, finalText: 'hidden' });
+    const prepared = view.prepare({ runDir: r.dir, result: r.result, fixtureDir: task.fixtureDir, limits: effectiveLimits(task, limits, explicitLimits), redactions, finalText: 'hidden' });
+    // D-344: the unchanged files the task points to, after the agent's work, for the judge and for the quote check alike.
+    const ctx = pack.taskContextText(task.fixtureDir, thePack.taskContext?.[task.id], redactions);
+    const input = ctx ? { ...prepared, promptText: `${prepared.promptText}\n\n${ctx}`, bundle: { ...prepared.bundle, text: `${prepared.bundle.text}\n\n${ctx}` } } : prepared;
     const { bundle } = input;
     const app = pack.applicability(thePack, task, bundle.files, { deleted: bundle.deleted, answerKey: readAnswerKey(task.fixtureDir) });
     const count = (st) => app.criteria.filter((c) => c.status === st).length;

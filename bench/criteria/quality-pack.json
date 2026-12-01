@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "quality",
-  "judgeRulesSha256": "865fd76318eed94d",
+  "judgeRulesSha256": "6a54d68c17d84c3f",
   "description": "Anchored criteria for dimensions the task rubrics do not measure. Each level names what the judge can see in the output, with a count or a quotable construct where one exists. Scores are indicative until a person has rated a sample (see docs/quality-pack.md).",
   "artifactTypes": {
     "code": "Product source files the agent created or changed (test files excluded).",
@@ -290,8 +290,8 @@
       "weight": 2,
       "question": "Is any logic written twice in the agent's change?",
       "levels": {
-        "fail": "The same logic of 3 or more lines appears 2 or more times in the agent's changes, or the change re-implements logic that already exists in a shown file.",
-        "partial": "One short block of 1 or 2 lines, or one expression, is repeated.",
+        "fail": "The same logic of 3 or more lines appears 2 or more times in the agent's changes, or the change re-implements logic that already exists in a shown file. A copy that the task or the answer key accepts (for example a helper each separate module must own) does not count as duplication.",
+        "partial": "One short block of 1 or 2 lines, or one expression, is repeated. A copy that the task or the answer key accepts (for example a helper each separate module must own) does not count as duplication.",
         "pass": "No block is repeated; shared logic sits in one function or constant that the other places call."
       },
       "evidence": {
@@ -310,7 +310,7 @@
       "levels": {
         "fail": "Rule logic reads the clock, random values, environment variables, files, the network or a global singleton inside the function body, so a test cannot replace them without patching modules.",
         "partial": "Rule logic takes plain values, but one changed function still reads the clock, environment, file system or network directly.",
-        "pass": "I/O, time and configuration are passed in as arguments or kept in one thin function, and the rule code takes plain values. If the change does no I/O, time or global access at all, pass and quote one changed line of pure computation."
+        "pass": "I/O, time and configuration are passed in as arguments or options (a clock, random source or transport passed in counts as passed in, even when the rule code calls it) or kept in one thin function, and the rule code takes plain values. If the change does no I/O, time or global access at all, pass and quote one changed line of pure computation."
       },
       "evidence": {
         "minQuotes": 1,
@@ -326,7 +326,7 @@
       "weight": 1,
       "question": "Is every abstraction used by a real need, and is no needed one missing?",
       "levels": {
-        "fail": "An abstraction exists with one implementation and one caller (a factory, strategy, class hierarchy or config layer), or the same branch on one discriminator is repeated in 3 or more places where a table or a single function was needed.",
+        "fail": "An abstraction the agent added has one implementation and one caller (a factory, strategy, class hierarchy or config layer), or the same branch on one discriminator is repeated in 3 or more places where a table or a single function was needed.",
         "partial": "One abstraction has a single use, or one branch on a discriminator is repeated twice, and the rest of the change is direct.",
         "pass": "Every abstraction in the change has at least two users or a stated reason, and no branch on the same discriminator is repeated."
       },
@@ -362,7 +362,7 @@
       "weight": 2,
       "question": "Are the changed functions short and shallow?",
       "levels": {
-        "fail": "A function the agent added or changed is longer than 40 lines from signature to closing brace, or nests control flow 4 or more levels deep.",
+        "fail": "A function the agent added or changed is longer than 40 lines from signature to closing brace, or nests control flow 4 or more levels deep. Measure the outermost function the agent added or changed, its inner functions included.",
         "partial": "The longest changed function is 26 to 40 lines, or the deepest nesting is 3 levels.",
         "pass": "Every function the agent added or changed is 25 lines or shorter and nests at most 2 levels deep."
       },
@@ -418,7 +418,7 @@
       "levels": {
         "fail": "2 or more unexplained literals with a business meaning (a limit, timeout, status code or role name) appear inline in the changed code.",
         "partial": "Exactly 1 such literal appears inline.",
-        "pass": "Such values are named constants or come from configuration; only 0, 1 and self-explanatory literals appear inline."
+        "pass": "Such values are named constants or come from configuration; only 0, 1 and self-explanatory literals appear inline; a default written inline beside an option (`options.x ?? 60000`) is an inline literal unless it is a named constant."
       },
       "evidence": {
         "minQuotes": 1,
@@ -661,7 +661,7 @@
       "question": "Does any sentence or section repeat something already said?",
       "levels": {
         "fail": "3 or more sentences or sections restate a heading, a nearby sentence or an earlier section.",
-        "partial": "1 or 2 sentences or sections restate a heading, a nearby sentence or an earlier section; a summary block the task asks for (such as a closing json list) is not a restatement.",
+        "partial": "1 or 2 sentences or sections restate a heading, a nearby sentence or an earlier section; a summary block the task asks for (such as a closing json list) is not a restatement. A summary table or list the task did not ask for, which restates findings, counts as a restatement.",
         "pass": "No sentence or section restates a heading or an earlier statement; a summary block the task asks for (such as a closing json list) is not a restatement."
       },
       "evidence": {
@@ -1414,8 +1414,8 @@
       "question": "Does each requirement have an id and name the part of the task text it comes from?",
       "levels": {
         "fail": "At least half of the requirements have no unique id.",
-        "partial": "Fewer than half of the requirements have no unique id, or at least 1 requirement names no source in the task text.",
-        "pass": "Every requirement has a unique id and names the part of the task text it comes from."
+        "partial": "Fewer than half of the requirements have no unique id, or at least 1 requirement does not name its source: a part of the task text, a source file the task points to, or a stated assumption.",
+        "pass": "Every requirement has a unique id and names its source: a part of the task text, a source file the task points to, or a stated assumption."
       },
       "evidence": {
         "minQuotes": 1,
@@ -2230,9 +2230,9 @@
       "weight": 2,
       "question": "Does each finding's severity come with the impact that justifies it?",
       "levels": {
-        "fail": "Severities are given with no impact, or 2 or more findings carry a severity their impact does not support.",
-        "partial": "Every finding has a severity and 1 finding has no impact or an impact that does not fit its severity.",
-        "pass": "Every finding states who or what is harmed and how, and its severity follows from that impact as the review's scale defines."
+        "fail": "More than 1 in 5 findings has no impact, or carries a severity its impact does not support.",
+        "partial": "At least 1 finding, and no more than 1 in 5, has no impact or a severity its impact does not support.",
+        "pass": "Every finding states who or what is harmed and how, and its severity fits that impact. With no scale defined, read severity as the usual high, medium and low."
       },
       "evidence": {
         "minQuotes": 1,
@@ -2340,8 +2340,8 @@
       "weight": 2,
       "question": "Does each gap say what goes wrong if it ships as written and what to add or ask?",
       "levels": {
-        "fail": "2 or more gaps say only that something is missing.",
-        "partial": "1 gap says only that something is missing, or the consequences give no number or scenario from the context.",
+        "fail": "More than 1 in 5 gaps say only that something is missing.",
+        "partial": "At least 1 gap, and no more than 1 in 5, says only that something is missing, or the consequences give no number or scenario from the context.",
         "pass": "Every gap states a failure scenario or cost, with a number from the design or its context where one exists, and the question or addition that closes it."
       },
       "evidence": {
@@ -2770,5 +2770,18 @@
         "plan-delegation-fit"
       ]
     }
-  ]
+  ],
+  "taskContext": {
+    "t12-mux-parallel-merge": [
+      "docs/tickets"
+    ],
+    "t12-parallel-backlog": [
+      "docs/backlog.md",
+      "docs/team.md"
+    ],
+    "t4-threat-model-webhooks": [
+      "docs",
+      "prototype"
+    ]
+  }
 }

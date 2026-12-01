@@ -22,7 +22,8 @@ const frozen = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'qual
 const fingerprint = (v) => crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex').slice(0, 16);
 
 // Criteria whose text was extended on purpose; everything else must match its frozen fingerprint exactly.
-const EXTENDED = new Set(['des-consistency']);
+// Pack 7a4704facfda (Fable's fix list, owner approved 2026-12-01; quality-pack-next.test.js pins the new wording).
+const EXTENDED = new Set(['des-consistency', 'mod-no-duplication', 'rev-severity-impact', 'dr-consequence', 'req-traceable', 'maint-magic-constants', 'maint-size-nesting', 'mod-pattern-fit', 'mod-isolation', 'cq-no-repetition']);
 
 test('every criterion of the earlier pack keeps its text, weight, evidence rule and artifact types unless it is listed as extended', () => {
   assert.equal(Object.keys(frozen.criteria).length, 66);

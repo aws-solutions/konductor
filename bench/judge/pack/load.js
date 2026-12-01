@@ -24,6 +24,8 @@ const PACK_SCHEMA = {
     taskArtifacts: { type: 'object' },
     declaredOnly: { type: 'array', items: { type: 'string' } },
     designPhaseArtifacts: { type: 'object' },
+    // D-344: per task id, the unchanged files of its starting folder a judge sees beside the changes (judge/pack/context.js).
+    taskContext: { type: 'object' },
     // The first 16 hex of sha256 of the judge RULES in ask.js, so a change to the rules is a new pack revision too.
     judgeRulesSha256: { type: 'string', pattern: '^[0-9a-f]{16}$' },
     phases: { type: 'array', items: { type: 'object', required: ['id', 'label', 'criteria'], properties: { id: { type: 'string', pattern: '^[a-z][a-z0-9-]*$' }, label: { type: 'string', minLength: 1 }, criteria: { type: 'array', minItems: 1, items: { type: 'string' } } } } },

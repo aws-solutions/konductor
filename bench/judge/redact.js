@@ -11,7 +11,8 @@ const DEFAULT_REDACTIONS = [
   { id: 'agent-name', pattern: '\\bk-(?:developer|architect|researcher|browser|quality-assurance|product-manager|tpm|media-analyzer)\\b', flags: 'gi' },
   { id: 'tool-name', pattern: '\\bkonductor(?:-[a-z-]+)?\\b|\\b(?:find_skills|get_skill)\\b|\\bkiro[_-]default\\b', flags: 'gi' },
   { id: 'delegation', pattern: '\\bsub-?agents?\\b|\\bdelegat(?:e|es|ed|ing|ion)\\b|\\borchestrat(?:or|ors|ion)\\b|\\bspecialist agents?\\b', flags: 'gi' },
-  { id: 'version', pattern: '\\bv1\\.\\d+\\.\\d+\\b|\\bmain-unreleased\\b', flags: 'gi' },
+  // D-344: a tag inside quotes ('v1.2.3' in a fixture test) is data, not a release name, and stays.
+  { id: 'version', pattern: '(?<![\'"`])\\bv1\\.\\d+\\.\\d+\\b(?![\'"`])|\\bmain-unreleased\\b', flags: 'gi' },
   { id: 'skills', pattern: '\\bskills?[ -](?:mcp|server|lookup)\\b|\\bskill-lookup(?:-mcp)?\\b|\\bskills?\\b', flags: 'gi' },
   { id: 'sop', pattern: '\\bsop-[a-z0-9-]+\\b|\\bsops?\\b|\\bstandard operating procedures?\\b', flags: 'gi' },
   { id: 'maker-checker', pattern: '\\bmaker[- /]checker\\b', flags: 'gi' },

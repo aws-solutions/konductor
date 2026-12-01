@@ -11,4 +11,5 @@ module.exports = {
   ...require('./gate.js'),
   ...require('./detect.js'),
   ...require('./ask.js'),
+  ...require('./context.js'),
 };
