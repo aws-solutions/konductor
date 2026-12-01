@@ -193,27 +193,9 @@ function makeOpencodeCaller({
       const others = Object.keys(a.toolNames).filter((t) => !readCopy || !READ_TOOLS.includes(t));
       if (readCopy && others.length) return { ...base, error: `the judge agent used a tool other than ${READ_TOOLS.join(', ').replace(/, (?=[^,]*$)/, ' and ')} (${others.join(', ')})` };
       if (!readCopy && a.toolCalls) return { ...base, error: `the judge agent used a tool (${Object.keys(a.toolNames).join(', ')}); tools must stay off` };
-      if (a.errors.length || exec.exitCode !== 0 || a.runFinishedStatus !== 'success' || !a.finalText) {
-        if (AUTH.test(failure)) return { ...base, error: `Bedrock credentials were rejected: ${clip(failure)}` };
-        if (THROTTLE.test(failure)) return { ...base, throttled: true, error: clip(failure) };
-        if (exec.exitCode === 0 && !a.errors.length && !a.steps && !stderr.trim()) return { ...base, error: 'opencode returned no reply' };
-        return { ...base, error: `opencode exit ${exec.exitCode}${clip(failure) ? `: ${clip(failure)}` : ''}` };
-      }
-      // Compaction is off, so a summary means the guard failed: the reply would grade a summary. The db check is the proof;
-      // a db that cannot be read proves nothing, so the call is not scored. More than one step with tools off is the stream signal.
-      if (!readCopy && a.steps > 1) return { ...base, error: `compacted: ${a.steps} model steps in a tools-off call` };
-      let compacted;
-      try { [compacted] = await runDb(bin, env, SQL.compaction); } catch (e) { return { ...base, error: `could not check the call's database for compaction: ${clip(scrub(e.message))}` }; }
-      if (!compacted || compacted.messages > 0 || compacted.parts > 0) return { ...base, error: `compacted: the call's database holds ${compacted?.messages ?? '?'} summary message(s) and ${compacted?.parts ?? '?'} compaction part(s)` };
-      let usage = { tokens: a.steps ? { ...a.tokens } : null, usd: a.steps ? a.costUsd : null, usageSource: a.steps ? 'stream' : null };
-      try {
-        const rolled = rollUp({ sessions: await runDb(bin, env, SQL.sessions), messages: [], tools: [] }, a.sessionId);
-        if (rolled) {
-          if (rolled.rootModel && rolled.rootModel !== m.bedrockId) return { ...base, error: `opencode served model "${rolled.rootModel}", expected "${m.bedrockId}"` };
-          usage = { tokens: rolled.tokens, usd: rolled.costUsd, usageSource: 'db' };
-        }
-      } catch { /* the stream totals stay */ }
-      return { ...base, text: a.finalText, ...usage, ...(readCopy ? { readTrace: readTraceOf(events, cwd, a.steps) } : {}) };
+      if (a.errors.length || exec.exitCode !== 0 || a.runFinishedStatus !== 'success' || !a.finalText) return failedCall({ a, exec, stderr, failure, base });
+      // The scratch root is removed in the finally below, so the database checks are awaited before it goes.
+      return await finishCall({ bin, env, m, a, events, cwd, readCopy, base, scrub });
     } finally {
       removeCredentials(home);
       fs.rmSync(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
@@ -260,6 +242,37 @@ function makeOpencodeCaller({
   };
   caller.cacheSalt = cacheSaltOf;
   return caller;
+}
+
+// The result of a try whose run did not finish well: a credentials error, a throttle, an empty reply or the exit code, in that order.
+// `failure` is the scrubbed error and stderr text, `base` the result fields every outcome carries.
+function failedCall({ a, exec, stderr, failure, base }) {
+  if (AUTH.test(failure)) return { ...base, error: `Bedrock credentials were rejected: ${clip(failure)}` };
+  if (THROTTLE.test(failure)) return { ...base, throttled: true, error: clip(failure) };
+  if (exec.exitCode === 0 && !a.errors.length && !a.steps && !stderr.trim()) return { ...base, error: 'opencode returned no reply' };
+  return { ...base, error: `opencode exit ${exec.exitCode}${clip(failure) ? `: ${clip(failure)}` : ''}` };
+}
+
+/**
+ * The last part of one successful try: the compaction check and the usage read, both from the call's database, then the
+ * result. `a` is the aggregated stream, `base` the result fields every outcome carries, `scrub` hides credentials.
+ */
+async function finishCall({ bin, env, m, a, events, cwd, readCopy, base, scrub }) {
+  // Compaction is off, so a summary means the guard failed: the reply would grade a summary. The db check is the proof;
+  // a db that cannot be read proves nothing, so the call is not scored. More than one step with tools off is the stream signal.
+  if (!readCopy && a.steps > 1) return { ...base, error: `compacted: ${a.steps} model steps in a tools-off call` };
+  let compacted;
+  try { [compacted] = await runDb(bin, env, SQL.compaction); } catch (e) { return { ...base, error: `could not check the call's database for compaction: ${clip(scrub(e.message))}` }; }
+  if (!compacted || compacted.messages > 0 || compacted.parts > 0) return { ...base, error: `compacted: the call's database holds ${compacted?.messages ?? '?'} summary message(s) and ${compacted?.parts ?? '?'} compaction part(s)` };
+  let usage = { tokens: a.steps ? { ...a.tokens } : null, usd: a.steps ? a.costUsd : null, usageSource: a.steps ? 'stream' : null };
+  try {
+    const rolled = rollUp({ sessions: await runDb(bin, env, SQL.sessions), messages: [], tools: [] }, a.sessionId);
+    if (rolled) {
+      if (rolled.rootModel && rolled.rootModel !== m.bedrockId) return { ...base, error: `opencode served model "${rolled.rootModel}", expected "${m.bedrockId}"` };
+      usage = { tokens: rolled.tokens, usd: rolled.costUsd, usageSource: 'db' };
+    }
+  } catch { /* the stream totals stay */ }
+  return { ...base, text: a.finalText, ...usage, ...(readCopy ? { readTrace: readTraceOf(events, cwd, a.steps) } : {}) };
 }
 
 // The tool calls of a read-view call, for the view's audit: each tool's name, input (filePath, offset, limit, path,
