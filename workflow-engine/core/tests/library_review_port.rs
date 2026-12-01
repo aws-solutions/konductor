@@ -90,21 +90,8 @@ const PASSES: &[&str] = &[
 /// another's findings file.
 const HELD_APART: &[&str] = &["review-security", "review-integrity", "review-schema"];
 
-/// The lines and headings the SOP's report template pins, which the workflow that reads the report looks for. The
-/// goldens hold the wording around them; these are the labels another workflow depends on.
-const REPORT_TEMPLATE: &[&str] = &[
-    "# Adversarial Pull Request Review Report",
-    "Date:",
-    "Verdict:",
-    "Findings:",
-    "Passes run:",
-    "Filtered by checker:",
-    "Historical filtering:",
-    "## Critical Findings",
-    "## Important Findings",
-    "## Suggestions",
-    "## Filter Log",
-];
+/// The fence the SOP's report template is written in, under `### 6. Verdict`.
+const TEMPLATE_FENCE: &str = "```markdown";
 
 /// The stages that judge the change, rather than work derived from it.
 const JUDGES_THE_CHANGE: &[&str] = &[
@@ -240,6 +227,29 @@ fn default_goal(text: &str) -> String {
         .skip_while(|line| !line.starts_with("params:"))
         .find_map(|line| line.trim().strip_prefix("default: ").map(str::to_string))
         .expect("params.goal declares a default")
+}
+
+/// The lines of the SOP's report template, in order, with their indentation and blank lines dropped. Read out of
+/// the SOP rather than copied here, so a line the SOP rewords fails the test below instead of drifting past it.
+fn sop_report_template(markdown: &str) -> Vec<String> {
+    let step = markdown
+        .split_once("### 6. Verdict")
+        .expect("the SOP has a verdict step")
+        .1;
+    let fenced = step
+        .split_once(TEMPLATE_FENCE)
+        .expect("the verdict step fences its report template")
+        .1;
+    let block = fenced
+        .split_once("```")
+        .expect("the report template fence is closed")
+        .0;
+    block
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(str::to_string)
+        .collect()
 }
 
 fn outcome(text: &str) -> String {
@@ -645,20 +655,38 @@ fn the_verdict_writes_the_report_in_the_shape_the_sop_pins() {
         .expect("the port has a verdict stage")
         .prompt
         .unwrap_or_default();
-    let sop = sop_text();
+    let template = sop_report_template(&sop_text());
 
-    // `k-code-review-workflow` reads this report afterwards, so the labels and the headings are a contract, not a
-    // layout each run may pick for itself. Every one of them is in the SOP's own template.
-    for line in REPORT_TEMPLATE {
+    // `k-code-review-workflow` reads this report afterwards, so the template is a contract, not a layout each run
+    // may pick for itself. Every line is compared whole: a label alone would let the prompt paraphrase a value the
+    // SOP fixes, which is how the historical-filtering line drifted.
+    assert_eq!(
+        template.len(),
+        11,
+        "the SOP template has its seven lines and four headings: {template:?}"
+    );
+    for line in &template {
         assert!(
             verdict.contains(&format!("`{line}`")),
-            "the verdict must pin the report line {line}",
-        );
-        assert!(
-            sop.contains(line),
-            "the report line {line} must be the SOP's own",
+            "the verdict must pin the report line, whole: {line}",
         );
     }
+
+    // The one line the SOP fills in itself, rather than leaving a brace to fill, is reproduced down to its last
+    // character. Nothing here may reword it for this change: it is the SOP's value for every review this workflow
+    // runs, because there is no mapping to a pull request's earlier review threads to filter against.
+    let historical = template
+        .iter()
+        .find(|line| line.starts_with("Historical filtering:"))
+        .expect("the SOP template fixes the historical-filtering line");
+    assert!(
+        !historical.contains('{'),
+        "the historical-filtering line is a fixed value, not a brace to fill: {historical}"
+    );
+    assert!(
+        verdict.contains(&format!("`{historical}`")),
+        "the verdict must carry the SOP's own historical-filtering value: {historical}"
+    );
 }
 
 #[test]
