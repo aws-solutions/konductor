@@ -210,9 +210,10 @@ Run from a checkout in the owner's own terminal, no launcher. Steps, flags and t
 
 | File | What it does |
 | --- | --- |
-| `Dockerfile` | Amazon Linux 2023 with Node 22, Python 3.12 and cedarpy 4.12.2, and the owner's uid; nothing private in it. |
+| `Dockerfile` | Amazon Linux 2023 with Node 22, Python 3.12, cedarpy 4.12.2, pytest 8.4.2 with pytest-timeout 2.4.0, ShellCheck 0.11.0 and ripgrep 16.0.0 (each download pinned by sha256), and the owner's uid; nothing private in it. |
+| `pytest-requirements.txt` | pytest, pytest-timeout and their four wheels, each pinned by its PyPI sha256; the Dockerfile installs it with `--require-hashes`. |
 | `quiet-host.sh print\|build\|start\|login\|check\|wave N\|shell\|stop` | The container: own network, no published port, not privileged; mounts the checkout, the counted set, the normal tasks, the wave dir and the pinned kiro-cli. `check` is free: the sandbox probe and `plant-host-check`. |
-| `test-quiet-host.sh` | Test of `quiet-host.sh` with a stub docker (refusals; no port, host network or privileged mode; the mounts; `check` and `wave`). Free. |
+| `test-quiet-host.sh` | Test of `quiet-host.sh` with a stub docker (refusals; no port, host network or privileged mode; the mounts; `check` and `wave`) and of the Dockerfile pins (useradd -l; sha256 checks for ShellCheck, ripgrep and the pytest wheels). Free. |
 
 ## Konductor prompt-fix arms (`bench/ops/prompt-fixes/`)
 

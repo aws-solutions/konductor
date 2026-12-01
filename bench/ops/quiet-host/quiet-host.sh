@@ -5,7 +5,7 @@
 # owner's own terminal, never from an agent. Steps and why each flag is there: bench/ops/quiet-host/README.md.
 #
 #   bash quiet-host.sh print          # free: the docker commands it would run, nothing else
-#   bash quiet-host.sh build          # build the image (Node 22, Python 3.12 + cedarpy; about 5 minutes)
+#   bash quiet-host.sh build          # build the image (Node 22, Python 3.12 + cedarpy + pytest, shellcheck, rg; about 5 minutes)
 #   bash quiet-host.sh start          # start the container: own network, no published port, not privileged
 #   bash quiet-host.sh login          # kiro-cli login inside (device code); once per container
 #   bash quiet-host.sh check          # free: unshare probe, then bench plant-host-check; must end "YES"

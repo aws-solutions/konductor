@@ -20,6 +20,11 @@ What it does not do: it publishes no port, uses no host network, PID or IPC name
 start inside it. The agent still runs inside bench's sandbox. Privileged mode is not needed; if `check` still fails at
 the sandbox gate, use B rather than adding `--privileged`.
 
+The image (`Dockerfile`) holds Node 22, Python 3.12 with `cedarpy==4.12.2`, pytest 8.4.2 with pytest-timeout 2.4.0
+(`pytest-requirements.txt`, installed with `--require-hashes`), util-linux, git, ShellCheck 0.11.0 and ripgrep 16.0.0.
+The two binaries come from their GitHub releases, each checked against a pinned sha256 at build time; a changed
+download stops the build.
+
 Steps (about 1 to 2 hours, most of it the image build and the login):
 
 ```bash
@@ -55,7 +60,7 @@ The free test of the script runs with a stub docker and starts nothing: `bash be
 | 1 | Launch Amazon Linux 2023, t3.large, 30 GB root plus a 20 GB second volume, in the owner's own account. No inbound rule; reach it with SSM Session Manager only |
 | 2 | Mount the second volume at `/var/tmp/plant-counted-r1` (the out dir must not share a disk with home) |
 | 3 | `sudo systemctl stop sshd chronyd` for the run (sshd on `0.0.0.0:22` and chronyd on `127.0.0.1:323` count as listeners) |
-| 4 | Install Node 22, Python 3.12 and a venv with `cedarpy==4.12.2`; copy the pinned kiro-cli 3.7.0 binary, the checkout, the counted set, the plant-r2 tasks and the wave dir (`release/`, `release.sha256`, `fields.json`) |
+| 4 | Install Node 22, Python 3.12 and a venv with `cedarpy==4.12.2` (add `pip install --require-hashes -r pytest-requirements.txt` and the ShellCheck and ripgrep binaries the Dockerfile pins, for the test tools); copy the pinned kiro-cli 3.7.0 binary, the checkout, the counted set, the plant-r2 tasks and the wave dir (`release/`, `release.sha256`, `fields.json`) |
 | 5 | `kiro-cli login`, then `unshare -Urm true && echo sandbox-ok` and `plant-host-check` until YES |
 | 6 | Run the waves as below with the `PLANT_*` variables pointing at those copies; copy the out dirs back; terminate the instance |
 

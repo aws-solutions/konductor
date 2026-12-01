@@ -72,4 +72,25 @@ echo "case 4 ok: print"
 # writes a sparse lastlog of uid x 292 bytes (about 3 GB), which docker stores in full in the image layer
 grep -Eq '^RUN useradd (-l|--no-log-init) ' "$HERE/Dockerfile" || fail "the Dockerfile useradd lacks -l: $(grep useradd "$HERE/Dockerfile")"
 echo "case 5 ok: no lastlog in the image"
+
+# 6. the image carries shellcheck, ripgrep and pytest with pytest-timeout (D-50, D-157, D-322, D-39), each download
+# checked: the two release binaries by a pinned sha256 (sha256sum -c), the Python wheels by pip --require-hashes from a
+# file where every line has a hash, so a changed or swapped download fails the build
+D="$HERE/Dockerfile" REQ="$HERE/pytest-requirements.txt"
+for tool in SHELLCHECK RG; do
+  grep -Eq "^ARG ${tool}_SHA256=[0-9a-f]{64}$" "$D" || fail "the Dockerfile pins no ${tool}_SHA256"
+  grep -q "\${${tool}_SHA256}  " "$D" || fail "the Dockerfile does not check the ${tool} download with sha256sum -c"
+done
+grep -q 'sha256sum -c' "$D" || fail "the Dockerfile has no sha256sum -c"
+grep -q 'shellcheck --version' "$D" || fail "the build does not run shellcheck --version"
+grep -q 'rg --version' "$D" || fail "the build does not run rg --version"
+grep -q 'pip install --no-cache-dir --require-hashes --only-binary :all: -r /tmp/pytest-requirements.txt' "$D" \
+  || fail "pytest is not installed with --require-hashes from pytest-requirements.txt"
+grep -q 'import pytest, pytest_timeout' "$D" || fail "the build does not import pytest and pytest_timeout"
+[ -f "$REQ" ] || fail "no pytest-requirements.txt"
+for pkg in pytest pytest-timeout pluggy iniconfig packaging pygments; do
+  grep -Eq "^${pkg}==[0-9.]+ --hash=sha256:[0-9a-f]{64}$" "$REQ" || fail "pytest-requirements.txt has no hashed pin for $pkg"
+done
+[ "$(grep -cv -e '^#' -e '^$' "$REQ")" = 6 ] || fail "pytest-requirements.txt holds lines other than the six hashed pins"
+echo "case 6 ok: shellcheck, ripgrep and pytest are pinned by sha256"
 echo "all quiet-host cases passed"
