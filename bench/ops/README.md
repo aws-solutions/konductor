@@ -78,7 +78,7 @@ is the docs owner's page and points here.
 | `run-cc-plant-check-v2.sh` | The first real Claude Code plant check. Paid. |
 | `run-cc-plant.sh` | Paid batch CC (D-340, cap USD 2 in `debt-batch/batches.json`), after P4: `run-cc-plant-check-v2.sh` once with the pinned claude, through `debt-batch/lib.sh`'s waits, stops and locks; `--plan` is free. |
 | `run-oc-plant-check.sh` | The first real OpenCode plant check: one `oc-plant-allowall` and one `oc-plant-policy` trial on one conveyor task of the sha-pinned plant-counted-r2, `--budget-usd 2`, with `oc-trial-watch.js` stopping a trial at USD 1. Paid; `--dry-run` (the scripted opencode control) is free. |
-| `oc-trial-watch.js` | The OpenCode check's per-trial USD cap: stops a trial's own process group once its stream's step costs reach the cap (opencode has no cap flag; one step can pass it). Free; Linux only. |
+| `oc-trial-watch.js` | The OpenCode check's per-trial USD cap: stops a trial's own process group once its stream's step costs reach the cap (opencode has no cap flag; one step can pass it); a stream over the cap it cannot trace to a group stops bench (`--bench-pid-file`). Stub-tested only. Free; Linux only. |
 | `run-oc-plant.sh` | Paid batch OC (D-341, cap USD 2 in `debt-batch/batches.json`), after CC: `run-oc-plant-check.sh` once with the pinned opencode 1.19.5; `--plan` is free. |
 | `oc-plant-verdict.js` | The verdict of `run-oc-plant-check.sh` from each trial's files (mount, `plant_<tool>` calls, mismatches, banned tools, cost). Free. |
 | `run-debt-d123-limiter.sh` | D-123: gpt-5.6-luna makes `t5-qa-flaky-fix`'s shared limiter a real order bug, then a deepseek-3.2 recheck. Paid (cap 30 counted); `--plan` is free. |

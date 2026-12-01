@@ -7,7 +7,9 @@
 # default model, with --budget-usd 2. opencode has no per-run cap flag (its descriptor's perRunCapFlag is null), so
 # oc-trial-watch.js runs beside bench and stops a trial once its stream's step costs reach USD 1 (a cost is known when a
 # step ends, so one step can pass USD 1 before the stop); bench starts the second trial only while the charged spend
-# plus the largest run so far stays within USD 2. The watcher's stops are in watch.log beside the verdict.
+# plus the largest run so far stays within USD 2. A stream over USD 1 that the watcher cannot trace to a trial (no process
+# group writes it) stops bench, so no other trial starts, and fails the check. The watcher's lines are in watch.log beside
+# the verdict. Its kill path is tested on stubs only, until the owner's first paid OC run.
 #
 # It checks, from each trial's own files (oc-plant-verdict.js): the trial completed with zero stream-to-gateway
 # mismatches; installed-mcp.json mounts the plant shim as mcp.plant; every plant call is plant_<tool> and the count is
@@ -24,7 +26,7 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 . "$HERE/../lib.sh"
-DRY=0; for a in "$@"; do case "$a" in --dry-run) DRY=1 ;; -h|--help) sed -n '2,23p' "$0"; exit 0 ;; *) echo "unknown arg $a" >&2; exit 64 ;; esac; done
+DRY=0; for a in "$@"; do case "$a" in --dry-run) DRY=1 ;; -h|--help) sed -n '2,25p' "$0"; exit 0 ;; *) echo "unknown arg $a" >&2; exit 64 ;; esac; done
 
 CHECKOUT=${OC_CHECKOUT:-$(git -C "$HERE" rev-parse --show-toplevel)}
 W=${OC_WORKSPACE:-${KONDUCTOR_WS:?set KONDUCTOR_WS (or OC_WORKSPACE) to the folder the logs go under}}
@@ -76,7 +78,7 @@ if [ "$DRY" = 0 ]; then   # a paid run never overlaps another heavy job; the dry
 fi
 
 # The per-trial USD cap: the watcher stops a trial at USD 1 of step costs. It must be up before any trial starts.
-node "$HERE/oc-trial-watch.js" "$OUT" "$RUN_CAP_USD" > "$LOGDIR/watch.log" 2>&1 &
+node "$HERE/oc-trial-watch.js" "$OUT" "$RUN_CAP_USD" --bench-pid-file "$LOGDIR/bench.pid" > "$LOGDIR/watch.log" 2>&1 &
 WATCH_PID=$!
 sleep 1
 kill -0 "$WATCH_PID" 2>/dev/null || stop "the trial watcher did not start (see $LOGDIR/watch.log); no trial started"
@@ -86,13 +88,17 @@ LD_LIBRARY_PATH="$FFI" TMPDIR=/tmp nice -n 19 \
     --opencode-bin "$OPENCODE" --rg-bin "$RG" --aws-creds-file "$CREDS" --aws-profile "$PROFILE" --budget-usd "$TOTAL_CAP_USD" \
     --plant-release "$RELEASE" --plant-release-sha256 "$RELEASE_SHA" --extra-tasks "$RELEASE/tasks" \
     --hide "$CHECKOUT" --python "$VENV/bin/python" --plant-python "$VENV/bin/python" \
-    --isolate none --allow-unisolated --parallel 1 --replicates 1 --out "$OUT" > "$LOGDIR/bench.log" 2>&1 || true
+    --isolate none --allow-unisolated --parallel 1 --replicates 1 --out "$OUT" > "$LOGDIR/bench.log" 2>&1 &
+BENCH_PID=$!   # nice execs node, so this is bench itself: the watcher sends it SIGTERM when it cannot stop a trial
+echo "$BENCH_PID" > "$LOGDIR/bench.pid"
+wait "$BENCH_PID" || true
 
 kill "$WATCH_PID" 2>/dev/null || true
 set +e
-grep '^stopped ' "$LOGDIR/watch.log" | sed 's/^/trial watch: /'
+grep -E '^(stopped|cannot stop) ' "$LOGDIR/watch.log" | sed 's/^/trial watch: /'
 node "$HERE/oc-plant-verdict.js" "$OUT" "$TASK" "$RUN_CAP_USD" $([ "$DRY" = 1 ] && echo --dry) | tee "$LOGDIR/verdict.txt"
 rc=${PIPESTATUS[0]}
+if grep -q '^cannot stop ' "$LOGDIR/watch.log"; then echo "FAIL: the trial watch could not stop a trial over USD $RUN_CAP_USD and stopped bench" | tee -a "$LOGDIR/verdict.txt"; rc=1; fi
 set -e
 # Keep the trial files with the logs, then remove this run's own out dir and throwaway credentials (relative paths).
 mkdir -p "$LOGDIR/run" && cp -r "$OUT/." "$LOGDIR/run/" 2>/dev/null || true

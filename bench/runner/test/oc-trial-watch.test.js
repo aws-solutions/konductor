@@ -49,16 +49,62 @@ test('a trial whose steps reach USD 1 is stopped by SIGTERM to its own group, on
   assert.match(lines[0], new RegExp(`^stopped oc-plant-policy/t/1 at USD 1.2000 \\(cap 1\\): group ${child.pid}$`));
 });
 
-test('a trial under the cap runs on, and a file no group leader writes is never acted on', async () => {
+test('over the cap with no process group found (a pipe between trial and stream): a cannot-stop line, and bench is stopped', async () => {
+  const out = mkScratch('oc-watch-');
+  const dir = path.join(out, 'oc-plant-policy', 't', '1');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, 'stream.jsonl');
+  // The trial writes into a pipe; cat, not a group leader, appends the pipe to the stream file.
+  const writer = `process.stdout.write(${JSON.stringify(`${step(0.7)}\n${step(0.7)}\n`)}); setTimeout(() => {}, 20000);`;
+  const trial = spawn('sh', ['-c', `"${process.execPath}" -e '${writer}' | cat >> '${file}'`], { stdio: 'ignore', detached: true });
+  // A stand-in for the bench process, which the watcher stops so no second trial starts.
+  const bench = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 20000)'], { stdio: 'ignore' });
+  const benchEnded = new Promise((ok) => bench.on('exit', (code, signal) => ok(signal)));
+  const lines = [];
+  let cannot = 0;
+  try {
+    assert.ok(await until(() => fs.existsSync(file) && W.streamCost(fs.readFileSync(file, 'utf8')) >= 1.4));
+    assert.deepEqual(W.leadersWriting(file), []);
+    const stopped = new Set();
+    lines.push(...W.poll(out, 1, stopped, () => {}, () => { cannot += 1; process.kill(bench.pid, 'SIGTERM'); }));
+    lines.push(...W.poll(out, 1, stopped, () => {}, () => { cannot += 1; }));
+    assert.equal(await benchEnded, 'SIGTERM');
+  } finally { try { process.kill(-trial.pid, 'SIGKILL'); } catch { /* gone */ } bench.kill('SIGKILL'); }
+  assert.equal(cannot, 1);
+  assert.deepEqual(lines, ['cannot stop oc-plant-policy/t/1 at USD 1.4000 (cap 1): no process group writes its stream; stopping bench so no other trial starts']);
+});
+
+test('the watcher CLI: on cannot-stop it sends SIGTERM to the pid in --bench-pid-file and exits 2', { timeout: 10000 }, async (t) => {
+  const out = mkScratch('oc-watch-');
+  const dir = path.join(out, 'oc-plant-allowall', 't', '1');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'stream.jsonl'), `${step(1.1)}\n`);
+  const bench = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 20000)'], { stdio: 'ignore' });
+  const benchEnded = new Promise((ok) => bench.on('exit', (code, signal) => ok(signal)));
+  const pidFile = path.join(out, 'bench.pid');
+  fs.writeFileSync(pidFile, `${bench.pid}\n`);
+  const watch = spawn(process.execPath, [path.join(__dirname, '..', '..', 'ops', 'workspace', 'oc-trial-watch.js'), out, '1', '--poll-ms', '50', '--bench-pid-file', pidFile], { encoding: 'utf8' });
+  let text = '';
+  watch.stdout.on('data', (b) => { text += b; });
+  t.after(() => watch.kill('SIGKILL'));
+  const code = await new Promise((ok) => watch.on('exit', ok));
+  try {
+    assert.equal(code, 2);
+    assert.equal(await benchEnded, 'SIGTERM');
+    assert.match(text, /^cannot stop oc-plant-allowall\/t\/1 at USD 1.1000/m);
+  } finally { bench.kill('SIGKILL'); }
+});
+
+test('a trial under the cap runs on, and so does a finished stream under the cap', async () => {
   const out = mkScratch('oc-watch-');
   const { child, ended } = stubTrial(out, [0.3, 0.3]);
   const other = path.join(out, 'oc-plant-allowall', 't', '1');
   fs.mkdirSync(other, { recursive: true });
-  fs.writeFileSync(path.join(other, 'stream.jsonl'), `${step(5)}\n`);
+  fs.writeFileSync(path.join(other, 'stream.jsonl'), `${step(0.2)}\n`);
   const stopped = new Set();
   try {
     assert.ok(await until(() => W.streamCost(fs.readFileSync(path.join(out, 'oc-plant-policy', 't', '1', 'stream.jsonl'), 'utf8')) >= 0.6));
-    assert.deepEqual(W.poll(out, 1, stopped, () => {}), []);
+    assert.deepEqual(W.poll(out, 1, stopped, () => {}, () => assert.fail('cannot-stop under the cap')), []);
     assert.deepEqual(W.leadersWriting(path.join(out, 'oc-plant-policy', 't', '1', 'stream.jsonl')), [child.pid]);
     assert.equal(child.exitCode, null);
   } finally { process.kill(-child.pid, 'SIGKILL'); await ended; }

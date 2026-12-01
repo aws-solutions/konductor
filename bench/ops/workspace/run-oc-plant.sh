@@ -43,6 +43,7 @@ oc_check() {
 batch_plan() {
   echo "step check: run-oc-plant-check.sh with $OPENCODE_BIN, opencode's default model, AWS profile $PROFILE ($CREDS), task $TASK: 2 trials (oc-plant-allowall, oc-plant-policy), USD 1 a trial, USD 2 in all"
   echo "trial watch: oc-trial-watch.js kills a trial once its stream's step costs reach USD 1 (opencode has no cap flag; one step can pass USD 1 before the kill, so a trial's worst case is USD 1 plus its last step)"
+  echo "trial watch: a stream over USD 1 that it cannot trace to a trial stops bench (no other trial starts) and fails the check; the real kill path is untested on a real opencode trial until the owner's first OC run (stub tests only)"
   echo "release $RELEASE: sha pinned ${RELEASE_SHA:0:12} (manifest sha256; the check stops on another)"
   echo "free dry run first (scripted control, no model, no keys): KONDUCTOR_WS=<workspace> bash $HERE/run-oc-plant-check.sh --dry-run"
   bin_pin_line opencode "$OPENCODE_BIN" "$OPENCODE_SHA"

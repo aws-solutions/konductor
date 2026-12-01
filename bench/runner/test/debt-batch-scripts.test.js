@@ -593,6 +593,7 @@ test('CC and OC: --plan prints the fixed USD 2 cap, the batch each waits for, th
     assert.match(r.stdout, /release \/var\/tmp\/\S+: sha pinned [0-9a-f]{12}/);
     assert.doesNotMatch(r.stdout, /signed (arm |plant )?release/);
     if (id === 'OC') assert.match(r.stdout, /trial watch: oc-trial-watch.js kills a trial once its stream's step costs reach USD 1/);
+    if (id === 'OC') assert.match(r.stdout, /trial watch: a stream over USD 1 that it cannot trace to a trial stops bench .*; the real kill path is untested on a real opencode trial until the owner's first OC run/);
     assert.ok(!fs.existsSync(env.DBROOT));
   }
 });

@@ -4,7 +4,10 @@
 
 // The per-trial USD cap of the OpenCode plant check (run-oc-plant-check.sh, DEBT D-341). opencode has no cap flag of its own,
 // and bench's --budget-usd only stops a new trial from starting, so this watcher stops a running one. Free; Linux only (/proc).
-//   node oc-trial-watch.js OUT CAP [--poll-ms N]   runs until killed; one line per stopped trial on stdout
+//   node oc-trial-watch.js OUT CAP [--poll-ms N] [--bench-pid-file F]   runs until killed; one line per stopped trial
+// When a stream is at CAP or more and no process group leader writes it (a pipe between the trial and the file, or a
+// trial that already ended past the cap), it cannot stop that trial: it prints a 'cannot stop' line, sends SIGTERM to the
+// bench pid in F (bench then kills its trials and starts no other) and exits 2 (Fable, 2026-12-01).
 // Every poll it reads each OUT/<arm>/<task>/<rep>/stream.jsonl that bench is writing (opencode's stdout, live in the out
 // dir on Linux) and sums the cost of its step_finish events. At CAP or more it sends SIGTERM, then SIGKILL 5 s later, to
 // the process group whose leader has that file as its stdout: bench starts each agent as the leader of its own group, so
@@ -55,17 +58,24 @@ function streams(out) {
 
 /**
  * One poll: stops each trial whose stream cost reached `cap`, once. `stopped` (a Set of stream paths) carries over polls.
+ * A stream over the cap that no group leader writes calls `cannotStop()` once (the CLI stops bench there).
  * Returns the lines it printed.
  */
-function poll(out, cap, stopped, log = console.log) {
+function poll(out, cap, stopped, log = console.log, cannotStop = () => {}) {
   const lines = [];
   for (const f of streams(out)) {
     if (stopped.has(f)) continue;
     const usd = streamCost(fs.readFileSync(f, 'utf8'));
     if (usd < cap) continue;
     const pids = leadersWriting(f);
-    if (!pids.length) continue;   // the trial already ended: its ledger has the cost
     stopped.add(f);
+    if (!pids.length) {
+      const line = `cannot stop ${path.relative(out, path.dirname(f))} at USD ${usd.toFixed(4)} (cap ${cap}): no process group writes its stream; stopping bench so no other trial starts`;
+      lines.push(line);
+      log(line);
+      cannotStop();
+      continue;
+    }
     for (const pid of pids) {
       try { process.kill(-pid, 'SIGTERM'); } catch { /* already gone */ }
       setTimeout(() => { try { process.kill(-pid, 'SIGKILL'); } catch { /* gone */ } }, 5000).unref();
@@ -78,14 +88,23 @@ function poll(out, cap, stopped, log = console.log) {
 }
 
 if (require.main === module) {
-  const [out, cap, flag, ms] = process.argv.slice(2);
-  if (!out || !(Number(cap) > 0) || (flag && (flag !== '--poll-ms' || !(Number(ms) > 0)))) {
-    console.error('usage: oc-trial-watch.js OUT CAP [--poll-ms N]');
+  const [out, cap, ...rest] = process.argv.slice(2);
+  const opt = {};
+  for (let i = 0; i < rest.length; i += 2) opt[rest[i]] = rest[i + 1];
+  const known = Object.keys(opt).every((k) => k === '--poll-ms' || k === '--bench-pid-file');
+  if (!out || !(Number(cap) > 0) || !known || rest.length % 2 || ('--poll-ms' in opt && !(Number(opt['--poll-ms']) > 0))) {
+    console.error('usage: oc-trial-watch.js OUT CAP [--poll-ms N] [--bench-pid-file F]');
     process.exit(64);
   }
   if (!fs.existsSync('/proc/self/fd/1')) { console.error('oc-trial-watch.js: no /proc on this host; it cannot find a trial to stop'); process.exit(3); }
   const stopped = new Set();
-  setInterval(() => poll(out, Number(cap), stopped), Number(ms) || 2000);
+  const stopBench = () => {
+    let pid = NaN;
+    try { pid = Number(fs.readFileSync(opt['--bench-pid-file'], 'utf8').trim()); } catch { /* no file: nothing to stop */ }
+    if (pid > 0) { try { process.kill(pid, 'SIGTERM'); } catch { /* bench already ended */ } } else console.log('no bench pid to stop');
+    process.exit(2);
+  };
+  setInterval(() => poll(out, Number(cap), stopped, console.log, stopBench), Number(opt['--poll-ms']) || 2000);
   console.log(`watching ${out}: a trial stops at USD ${cap}`);
 }
 
