@@ -73,9 +73,7 @@ is the docs owner's page and points here.
 | `run-debt-d123-limiter.sh` | D-123: gpt-5.6-luna makes `t5-qa-flaky-fix`'s shared limiter a real order bug, then a deepseek-3.2 recheck. Paid (cap 30 counted); `--plan` is free. |
 | `run-debt-d132-map.sh` | D-132: glm-5 maps the two CV-E held-out T8 tasks. Paid (cap 30 counted); `--plan` is free. |
 | `run-debt-d137-refactor.sh` | D-137: deepseek-3.2 writes the two T1 refactor tasks again from their briefs, each with a glm-5 recheck. Paid (cap 60 counted); `--plan` is free. |
-| `run-debt-d284-recheck.sh` | D-284: deepseek-3.2 rechecks the three time-limit-only versions (t8-bug-retry-storm v4, t9-browser-tab-regression v3, t9-bug-tabs-focus v2). Paid with `--go`, hard cap 45 counted (no `--cap` or `--call-worst` flag); `--plan` is free. Its own checkout `worktrees/d284-recheck` (`debt-paid/own-pin.sh`). |
 | `run-debt-d334-recheck.sh` | D-334: four non-Claude rechecks (deepseek-3.2, glm-5, qwen3-coder-next, deepseek-3.2; 3, 3, 3 and 1 tasks) of the current version of the ten LITE tasks the gate blocks as hand-edited with no recheck. `--plan` (default) is free and checks the families; `--go --cap N` is paid and needs `--cap N` at most 90, the cap the owner approved. |
-| `run-debt-d275-cx-recheck.sh` | D-275 and D-276: gpt-5.6-luna, deepseek-3.2 and glm-5 each recheck `cx-carddemo-port` and `cx-carddemo-batchday` (6 calls). Paid (plan default cap 105 counted); `--plan` is free; `--go` needs `--cap N`. |
 | `run-debt-d159-rewrite.sh` | D-159: qwen3-coder-next rewrites `t3-db-order-history` and its key, then a gpt-5.6-luna recheck. Paid (cap 75 counted); `--plan` is free. |
 | `run-debt-d167-remap.sh` | D-167: glm-5 re-maps the 12 coverage-gap stage 1 tasks from the filled catalogue. Paid (cap 180 counted); `--plan` is free. |
 | `debt-open-rows.js` | Lists the rows of `bench/DEBT.md` that are not closed, with counts by status, owner and area. Free, read only. |

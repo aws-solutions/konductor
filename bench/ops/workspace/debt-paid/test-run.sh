@@ -15,11 +15,7 @@
 #   case 12: --call-worst: a call whose worst case would pass the cap is refused before it starts (a 22-credit call
 #            counts 22 against cap 50: 22 + 30 > 50, while 22 + 15 would fit); the ledger records worst=N; the wrapper
 #            passes the flag on
-#   case 11: the D-275 CardDemo recheck: its bundle holds rules, interface, hidden tests and goldens and no answer key
-#            or authorship; --go needs --cap; the cap stops the job; no Claude model
-#   case 13: the D-284 recheck: three deepseek-3.2 rechecks of the three time-limit-only versions, each bundle the task's
-#            current version; the hard cap 45 stops a call whose worst case could pass it; the wrapper takes no cap or
-#            --call-worst flag
+#   cases 11 and 13 (the D-275 and D-284 wrappers) went with the wrappers (B-025 step 4, G5); their jobs stay in jobs.txt
 #   case 14: a kiro-cli whose sha256 is not KIRO_SHA, or a bare name, stops --go before any call (D-312)
 #   case 15: measured.txt sets a call's worst case by model, kind and bundle size: a glm-5 recheck of the large CardDemo
 #            bundle has worst 111 (D-275's 110.061) and is refused under cap 100 before it starts, and runs under cap 130;
@@ -131,24 +127,6 @@ for w in d132-map:D-132 d167-remap:D-167 d123-limiter:D-123 d159-rewrite:D-159 d
   grep -q "job ${w#*:}:" "$T/log" && ok "run-debt-${w%%:*}.sh plans ${w#*:}" || { bad "wrapper ${w%%:*}"; tail -2 "$T/log"; }
 done
 
-# case 11
-W=$HERE/../run-debt-d275-cx-recheck.sh
-cx() { ROOT="$T/cx" PIN_REPO="$PIN" PIN_CLEAN=0 KIRO="$T/kiro" KIRO_SHA="$KSHA" HEAVY_LOCK="$T/heavy.lock" HOST_CHECK=0 JOB_LOCK="$T/job.lock" \
-  PAID_PAT=no-such-paid-job-x9 CALLS="$T/calls" bash "$W" "$@" > "$T/log" 2>&1; }
-: > "$T/calls"; cx --go; rc=$?
-[ "$rc" = 64 ] && [ "$(calls)" = 0 ] && ok "D-275 --go without --cap is refused, no call" || { bad "D-275 no cap: rc $rc"; tail -2 "$T/log"; }
-: > "$T/calls"; cx --go --cap 10; rc=$?
-[ "$rc" = 64 ] && [ "$(calls)" = 0 ] && ok "D-275 --cap under 15 is refused" || bad "D-275 cap 10: rc $rc"
-: > "$T/calls"; cx --go --cap 35; rc=$?
-[ "$rc" = 1 ] && [ "$(calls)" = 2 ] && [ "$(counted "$T/cx/ledger")" = 30 ] && grep -q 'REFUSED C3: spent 30 of the 35 cap' "$T/log" \
-  && ok "D-275 --cap 35: two calls, the third refused" || { bad "D-275 cap 35: rc $rc, calls $(calls)"; tail -3 "$T/log"; }
-B=$T/cx/calls/C4/work/tasks/cx-carddemo-batchday
-: > "$T/calls"; cx --go --cap 90; rc=$?
-[ "$(calls)" = 4 ] && [ -f "$B/fixture/docs/REQUIREMENTS.md" ] && [ -f "$B/fixture/docs/INTERFACE.md" ] && [ -d "$B/hidden/golden" ] && ls "$B"/hidden/*.test.js > /dev/null 2>&1 \
-  && ok "D-275 bundle: rules, interface, hidden tests, goldens" || { bad "D-275 bundle: $(ls "$B" "$B/hidden" 2>&1 | head -5)"; tail -2 "$T/log"; }
-[ ! -e "$B/fixture/.bench-answer-key.md" ] && ! grep -q '"authorship"\|"review"' "$B/task.json" && ok "D-275 bundle: no answer key, authorship or review" || bad "D-275 bundle leaks the key or authorship"
-grep -q 'gpt-5.6-luna recheck' "$T/calls" && grep -q 'deepseek-3.2 recheck' "$T/calls" && ! grep -qi claude "$T/calls" && ok "D-275: three non-Claude families" || bad "D-275 models: $(cat "$T/calls")"
-
 # case 12
 : > "$T/calls"; rm -rf "$T/k"; STUB_CREDITS=22 run k D-123 --go --call-worst 40; rc=$?
 [ "$rc" = 1 ] && [ "$(calls)" = 0 ] && grep -q 'REFUSED W1: spent 0 of the 30 cap leaves no room for its worst case 40' "$T/log" \
@@ -157,30 +135,6 @@ rm -rf "$T/k"; : > "$T/calls"; STUB_CREDITS=22 run k D-159 --go --call-worst 20;
 [ "$rc" = 0 ] && grep -q 'worst=20 ' "$T/k/ledger" && ok "the ledger line records worst=20" || { bad "worst ledger: $(cat "$T/k/ledger")"; }
 rm -rf "$T/k"; : > "$T/calls"; STUB_CREDITS=22 run k D-123 --go --call-worst 5 x; rc=$?
 [ "$rc" = 64 ] && ok "a stray argument is a usage error" || bad "usage: rc $rc"
-rm -rf "$T/cx"; : > "$T/calls"; STUB_CREDITS=22 cx --go --cap 50 --call-worst 30; rc=$?
-[ "$rc" = 1 ] && [ "$(calls)" = 1 ] && grep -q 'REFUSED C2: spent 22 of the 50 cap leaves no room for its worst case 30' "$T/log" \
-  && ok "D-275 wrapper passes --call-worst on: 22 + 30 passes 50" || { bad "D-275 worst: rc $rc, calls $(calls)"; tail -2 "$T/log"; }
-
-# case 13
-W4=$HERE/../run-debt-d284-recheck.sh
-d284() { ROOT="$T/d284" PIN_REPO="$PIN" PIN_CLEAN=0 KIRO="$T/kiro" KIRO_SHA="$KSHA" HEAVY_LOCK="$T/heavy.lock" HOST_CHECK=0 JOB_LOCK="$T/job.lock" \
-  PAID_PAT=no-such-paid-job-x9 CALLS="$T/calls" bash "$W4" "$@" > "$T/log" 2>&1; }
-: > "$T/calls"; d284 --plan; rc=$?
-[ "$rc" = 0 ] && [ "$(calls)" = 0 ] && grep -q 'job D-284: .*cap 45 counted' "$T/log" && grep -q 'plan: 3 calls, at least 45 counted of the 45 cap' "$T/log" \
-  && ok "D-284 --plan: 3 calls under the 45 cap, no call" || { bad "D-284 plan: rc $rc"; tail -3 "$T/log"; }
-: > "$T/calls"; d284 --go --cap 90; rc=$?
-[ "$rc" = 64 ] && [ "$(calls)" = 0 ] && ok "D-284 takes no --cap: the 45 cap is fixed" || bad "D-284 --cap: rc $rc"
-: > "$T/calls"; d284 --go --call-worst 1; rc=$?
-[ "$rc" = 64 ] && [ "$(calls)" = 0 ] && ok "D-284 takes no --call-worst: the worst case stays 15 or more" || bad "D-284 --call-worst: rc $rc"
-: > "$T/calls"; d284 --go; rc=$?
-B4=$T/d284/calls
-[ "$rc" = 0 ] && [ "$(calls)" = 3 ] && [ "$(counted "$T/d284/ledger")" = 45 ] && [ "$(grep -c 'deepseek-3.2 recheck' "$T/calls")" = 3 ] \
-  && grep -q '"version": *4' "$B4/R1/work/tasks/t8-bug-retry-storm/task.json" && grep -q '"version": *3' "$B4/R2/work/tasks/t9-browser-tab-regression/task.json" \
-  && grep -q '"version": *2' "$B4/R3/work/tasks/t9-bug-tabs-focus/task.json" \
-  && ok "D-284: three deepseek-3.2 rechecks of the current versions, 45 counted" || { bad "D-284 go: rc $rc, calls $(calls), ledger $(cat "$T/d284/ledger" 2>/dev/null)"; tail -3 "$T/log"; }
-rm -rf "$T/d284"; : > "$T/calls"; STUB_CREDITS=20 d284 --go; rc=$?
-[ "$rc" = 1 ] && [ "$(calls)" = 2 ] && grep -q 'REFUSED R3: spent 40 of the 45 cap leaves no room for its worst case 20' "$T/log" \
-  && ok "D-284: a 20-credit call makes the next worst case 20, so the third call is refused at 40 of 45" || { bad "D-284 cap: rc $rc, calls $(calls)"; tail -2 "$T/log"; }
 
 # case 13b: D-334, the ten blocked LITE tasks in four calls of 3, 3, 3 and 1
 W5=$HERE/../run-debt-d334-recheck.sh
