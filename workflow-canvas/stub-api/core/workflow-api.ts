@@ -18,7 +18,6 @@ import {
   type LibraryEntry,
   type ShippedWorkflow,
 } from './library.ts';
-import { firstAgent, newWorkflowText } from './new-workflow.ts';
 import type {
   CheckResult,
   Run,
@@ -49,10 +48,7 @@ export interface WorkflowApiOptions {
   /** How a run of the root is answered. The default is a run that passes. */
   behavior?: Behavior;
   library?: readonly ShippedWorkflow[];
-  /**
-   * The agents the server has. `listAgents` reports them and a create with no
-   * text names the first of them, so the two always answer from one list.
-   */
+  /** The agents the server has, which `listAgents` reports. */
   agents?: readonly Agent[];
 }
 
@@ -244,16 +240,11 @@ export class WorkflowApi {
   }
 
   /**
-   * Creates a workflow and makes it this session's root. A text of the
-   * caller's own is held to the rules of a save and is refused with the same
-   * diagnostics; without one the file gets the smallest valid workflow.
+   * Creates a workflow and makes it this session's root. The text is held to
+   * the rules of a save and is refused with the same diagnostics.
    */
-  createWorkflow(name: string, text?: string): WorkflowDocument {
+  createWorkflow(name: string, text: string): WorkflowDocument {
     if (!isName(name)) throw badName();
-    if (text === undefined) {
-      const first = firstAgent(this.agents);
-      return this.adopt(name, newWorkflowText(name, undefined, first));
-    }
     const check = checkText(text, name);
     if (!check.view) throw invalidWorkflow(check);
     return this.adopt(name, text);
