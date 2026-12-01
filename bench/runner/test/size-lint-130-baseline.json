@@ -27,16 +27,6 @@
       "lines": 144
     },
     {
-      "file": "runner/lib/introspect/report.js",
-      "name": "renderReport",
-      "lines": 136
-    },
-    {
-      "file": "cap/sanitize.js",
-      "name": "createSanitizer",
-      "lines": 134
-    },
-    {
       "file": "plugins/claude-code/parse.js",
       "name": "aggregateEvents",
       "lines": 134

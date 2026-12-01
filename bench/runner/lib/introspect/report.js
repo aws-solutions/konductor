@@ -114,11 +114,12 @@ function probeMatrix(r) {
   ];
 }
 
-/** The report `r` (buildReport) as the Markdown of timeline.md. */
-function renderReport(r) {
-  const L = [];
+/** `x` as text safe inside a Markdown table cell (pipes escaped). */
+const esc = (x) => String(x ?? '').replace(/\|/g, '\\|');
+
+/** Pushes the title, the outcome lines and the probe table of report `r` onto the line list `L`. */
+function renderHead(L, r) {
   const o = r.outcome;
-  const esc = (x) => String(x ?? '').replace(/\|/g, '\\|');
   L.push(`# Introspection: ${r.run.arm ?? '?'} / ${r.run.task ?? '?'} / rep ${r.run.replicate ?? '?'} (${r.run.harness ?? '?'}${r.run.model ? `, ${r.run.model}` : ''})`);
   L.push('');
   L.push(`- outcome: ${o.status ?? 'n/a'}; wall ${fmtMs(o.wallClockMs)}; ${o.costUsd != null ? `cost $${Number(o.costUsd).toFixed(4)}` : `credits ${o.credits != null ? Number(o.credits).toFixed(3) : 'n/a'}`}; checks ${o.checksPassed ?? '?'}/${o.checks ?? '?'} passed`);
@@ -136,7 +137,10 @@ function renderReport(r) {
   L.push('| --- | --- | --- |');
   for (const [p, c, e] of probeMatrix(r)) L.push(`| ${p} | ${c} | ${esc(e)} |`);
   L.push('');
+}
 
+/** Pushes the sections on the first request, the model requests and the hooks of report `r` onto `L`. */
+function renderRequests(L, r) {
   L.push('## What the agent saw in its first request');
   L.push('');
   if (!r.first) L.push('No request body was captured (see the probe table).');
@@ -189,7 +193,10 @@ function renderReport(r) {
   for (const h of r.hookInjections ?? []) L.push(`- injected into the prompt: ${fmtHookText(h)}; first in request body ${h.firstBody}, present in ${h.bodies} of ${h.ofBodies} bodies${h.ofChildBodies ? ` (${h.bodies - h.childBodies} of ${h.ofBodies - h.ofChildBodies} root, ${h.childBodies} of ${h.ofChildBodies} sub-agent)` : ''}`);
   for (const h of r.hooks) L.push(`- ${h.source}${h.timeMs ? ` ${fmtMs(h.timeMs - (r.timed[0]?.timeMs ?? h.timeMs))}` : ''} ${h.phase} ${h.event ?? ''} ${h.name ?? ''}${h.exitCode != null ? ` exit ${h.exitCode}` : ''}${h.outcome ? ` ${h.outcome}` : ''}: ${clip(h.output, 300) || '(no output)'}`);
   L.push('');
+}
 
+/** Pushes the skills and sub-agents sections of report `r` onto `L`. */
+function renderDelegation(L, r) {
   L.push('## Skills');
   L.push('');
   const sk = r.skills;
@@ -234,7 +241,15 @@ function renderReport(r) {
   }
   if (r.transcripts.length) L.push(`- transcripts saved: ${r.transcripts.map((t) => `${t.file} (${t.lines} lines${t.sidechain ? ', sub-agent' : ''})`).join('; ')}`);
   L.push('');
+}
 
+/** The report `r` (buildReport) as the Markdown of timeline.md. */
+function renderReport(r) {
+  const L = [];
+  const o = r.outcome;
+  renderHead(L, r);
+  renderRequests(L, r);
+  renderDelegation(L, r);
   L.push('## Timed events');
   L.push('');
   if (!r.timed.length) L.push('No timestamped probe events.');

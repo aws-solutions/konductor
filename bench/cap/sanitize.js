@@ -643,7 +643,14 @@ function findNarration(
 function createSanitizer(overrides = {}) {
   const settings = { ...DEFAULT_SETTINGS, ...overrides };
   checkSettings(settings);
-  const spec = {
+  const spec = sanitizerSpec(settings);
+  const sanitize = (value, opts) => sanitizeWith(settings, value, opts);
+  return { settings, version: SANITIZER_VERSION, spec, sanitize };
+}
+
+/** The `spec` of a sanitizer for the checked `settings`: every rule list and pattern that can change its output, as data. */
+function sanitizerSpec(settings) {
+  return {
     sanitizer_version: SANITIZER_VERSION,
     normalize: NORMALIZE_SPEC,
     max_input_chars: MAX_INPUT_CHARS,
@@ -675,104 +682,104 @@ function createSanitizer(overrides = {}) {
     request_guard: REQUEST_GUARD,
     settings,
   };
+}
 
-  function sanitize(value, { skill = '', request = '' } = {}) {
-    if (typeof skill !== 'string' || typeof request !== 'string')
-      throw new TypeError(
-        'sanitize: skill and request must be strings (use "" for none)',
-      );
-    if (value !== null && value !== undefined && typeof value !== 'string')
-      throw new TypeError('sanitize: the stored answer must be a string');
-    const counts = {};
-    const byRule = {};
-    const count = (id, removedText = '') => {
-      counts[id] = (counts[id] || 0) + 1;
-      const chars = countNonSpace(removedText);
-      if (chars) byRule[id] = (byRule[id] || 0) + chars;
-    };
-    const empty = {
-      changes: 0,
-      counts,
-      too_long: false,
-      chars_in: 0,
-      removed_chars: 0,
-      removed_share: 0,
-      removed_by_rule: byRule,
-      sanitizer_version: SANITIZER_VERSION,
-    };
-    if (value && value.length > MAX_INPUT_CHARS)
-      return { ...empty, text: '', too_long: true };
-    const normalization = normalizeText(value);
-    if (normalization.removed) counts.normalize_chars = normalization.removed;
-    const requestText = normalizeText(request).text;
-    const lists = compileLists(skill, settings);
-    // Narration first: it keys on names and paths that the next two steps turn into plain words or remove.
-    const narration = dropNarration(normalization.text, lists, requestText);
-    narration.dropped.forEach((sentence) => count('skill-narration', sentence));
-    let text = narration.text;
-    // Paths and names, everywhere: a leaked name is a leak in fenced code too. Text the request holds is kept.
-    const keep = (match) =>
-      Boolean(requestText) && requestText.includes(match.trim());
-    for (const { id, regex } of lists.paths)
-      text = text.replace(regex, (match) =>
-        keep(match) ? match : (count(id, match), ''),
-      );
-    for (const { id, action, regex } of lists.names) {
-      // Spans of the current text, found again for each rule because the earlier rewrites moved the offsets.
-      const spans = UNPROTECTED_NAME_RULES.includes(id)
-        ? []
-        : protectedRanges(text);
-      text = text.replace(regex, (...args) => {
-        const [matched] = args;
-        const start = args[args.length - 2];
-        if (
-          keep(matched) ||
-          overlapsRange(spans, start, start + matched.length)
-        )
-          return matched;
-        count(id);
-        const group = args.slice(1, -2)[0];
-        if (action === 'approach')
-          return group
-            ? `${group}${SUBSTITUTIONS.approach_after_article}`
-            : SUBSTITUTIONS.approach_alone;
-        if (action === 'agent')
-          return ruleRegExp(SUBSTITUTIONS.orchestrator_match).test(group)
-            ? SUBSTITUTIONS.orchestrator
-            : group
-                .replace(ruleRegExp(SUBSTITUTIONS.agent_prefix), '')
-                .replace(
-                  ruleRegExp(SUBSTITUTIONS.word_separator),
-                  SUBSTITUTIONS.word_joiner,
-                )
-                .toLowerCase();
+/** One sanitize call (see createSanitizer) under the checked `settings`. */
+function sanitizeWith(settings, value, { skill = '', request = '' } = {}) {
+  if (typeof skill !== 'string' || typeof request !== 'string')
+    throw new TypeError(
+      'sanitize: skill and request must be strings (use "" for none)',
+    );
+  if (value !== null && value !== undefined && typeof value !== 'string')
+    throw new TypeError('sanitize: the stored answer must be a string');
+  const counts = {};
+  const byRule = {};
+  const count = (id, removedText = '') => {
+    counts[id] = (counts[id] || 0) + 1;
+    const chars = countNonSpace(removedText);
+    if (chars) byRule[id] = (byRule[id] || 0) + chars;
+  };
+  const empty = {
+    changes: 0,
+    counts,
+    too_long: false,
+    chars_in: 0,
+    removed_chars: 0,
+    removed_share: 0,
+    removed_by_rule: byRule,
+    sanitizer_version: SANITIZER_VERSION,
+  };
+  if (value && value.length > MAX_INPUT_CHARS)
+    return { ...empty, text: '', too_long: true };
+  const normalization = normalizeText(value);
+  if (normalization.removed) counts.normalize_chars = normalization.removed;
+  const requestText = normalizeText(request).text;
+  const lists = compileLists(skill, settings);
+  // Narration first: it keys on names and paths that the next two steps turn into plain words or remove.
+  const narration = dropNarration(normalization.text, lists, requestText);
+  narration.dropped.forEach((sentence) => count('skill-narration', sentence));
+  let text = narration.text;
+  // Paths and names, everywhere: a leaked name is a leak in fenced code too. Text the request holds is kept.
+  const keep = (match) =>
+    Boolean(requestText) && requestText.includes(match.trim());
+  for (const { id, regex } of lists.paths)
+    text = text.replace(regex, (match) =>
+      keep(match) ? match : (count(id, match), ''),
+    );
+  for (const { id, action, regex } of lists.names) {
+    // Spans of the current text, found again for each rule because the earlier rewrites moved the offsets.
+    const spans = UNPROTECTED_NAME_RULES.includes(id)
+      ? []
+      : protectedRanges(text);
+    text = text.replace(regex, (...args) => {
+      const [matched] = args;
+      const start = args[args.length - 2];
+      if (
+        keep(matched) ||
+        overlapsRange(spans, start, start + matched.length)
+      )
+        return matched;
+      count(id);
+      const group = args.slice(1, -2)[0];
+      if (action === 'approach')
         return group
-          .replace(
-            ruleRegExp(SUBSTITUTIONS.word_separator),
-            SUBSTITUTIONS.word_joiner,
-          )
-          .trim();
-      });
-    }
-    const charsIn = countNonSpace(normalization.text);
-    const removed = Math.min(
-      Object.values(byRule).reduce((sum, n) => sum + n, 0),
-      charsIn,
-    );
-    const changes = Object.entries(counts).reduce(
-      (sum, [id, n]) => (id === 'normalize_chars' ? sum : sum + n),
-      0,
-    );
-    return {
-      ...empty,
-      text,
-      changes,
-      chars_in: charsIn,
-      removed_chars: removed,
-      removed_share: charsIn ? removed / charsIn : 0,
-    };
+          ? `${group}${SUBSTITUTIONS.approach_after_article}`
+          : SUBSTITUTIONS.approach_alone;
+      if (action === 'agent')
+        return ruleRegExp(SUBSTITUTIONS.orchestrator_match).test(group)
+          ? SUBSTITUTIONS.orchestrator
+          : group
+              .replace(ruleRegExp(SUBSTITUTIONS.agent_prefix), '')
+              .replace(
+                ruleRegExp(SUBSTITUTIONS.word_separator),
+                SUBSTITUTIONS.word_joiner,
+              )
+              .toLowerCase();
+      return group
+        .replace(
+          ruleRegExp(SUBSTITUTIONS.word_separator),
+          SUBSTITUTIONS.word_joiner,
+        )
+        .trim();
+    });
   }
-  return { settings, version: SANITIZER_VERSION, spec, sanitize };
+  const charsIn = countNonSpace(normalization.text);
+  const removed = Math.min(
+    Object.values(byRule).reduce((sum, n) => sum + n, 0),
+    charsIn,
+  );
+  const changes = Object.entries(counts).reduce(
+    (sum, [id, n]) => (id === 'normalize_chars' ? sum : sum + n),
+    0,
+  );
+  return {
+    ...empty,
+    text,
+    changes,
+    chars_in: charsIn,
+    removed_chars: removed,
+    removed_share: charsIn ? removed / charsIn : 0,
+  };
 }
 
 module.exports = {
