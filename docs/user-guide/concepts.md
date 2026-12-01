@@ -192,7 +192,10 @@ stays until you edit the file again. A session-start hook that `install` wires r
 
 The first reply of every `konductor` session states the mode: `Orchestration: coordinator`,
 `Orchestration: auto (default)`, or `Orchestration: auto (fallback: <reason>)` when the hook could
-not apply `coordinator`. `Orchestration: auto (default)` with `coordinator` set means no hook
+not apply `coordinator`. Two more header lines follow it: `Plan: solo` or `Plan: team (<agents>)`
+with the reasons, and `Skills:` with the skills it loads (or `Skills: none fit`). The `Skills:`
+line is skipped only for a question or a one-line edit, and each later request gets its own
+`Plan:` line. `Orchestration: auto (default)` with `coordinator` set means no hook
 output arrived; run `konductor doctor`, then see
 [Troubleshooting](troubleshooting.md#9-the-first-reply-says-orchestration-auto-but-i-set-coordinator).
 Kiro CLI v3 and Claude Code installed with `konductor install` are supported; the Claude Code plugin does not wire the hook, so coordinator mode is not available there. The hook acts only for the install that wired it; see [where the hook may point](../../cli/README.md#orchestration-mode). Kiro CLI v2 is not: the hook is wired there but untested,
