@@ -216,7 +216,7 @@ def test_the_review_table_is_read_first_match_with_shared_triggers():
     ) in _direct_work()
 
 
-UNCOMMITTED_MERGE = "uncommitted (for example `git merge --squash --no-commit` from each worktree branch), leaving HEAD unchanged so the user decides what to commit"
+UNCOMMITTED_MERGE = "uncommitted (for example `git diff --binary HEAD...<branch> | git apply --index --3way` for each worktree branch, resolving any conflict before the next part), leaving HEAD unchanged so the user decides what to commit"
 AGREED_SPLIT = "so commits from the parallel work land on their branch only with their agreement"
 
 
@@ -370,3 +370,10 @@ def test_self_review_covers_uncommitted_work_and_test_code_gets_the_qa_skills():
         "For E2E or browser test code reviewed by `k-quality-assurance`, name the framework's skill "
         "(`playwright-test-implementation` or `cypress-test-implementation`) instead."
     ) in _direct_work()
+
+
+def test_team_parts_never_land_by_repeated_squash_merges():
+    direct = (ROOT / "context" / "k-direct-work.md").read_text(encoding="utf-8")
+    protocol = (ROOT / "skills" / "delegation-protocol" / "SKILL.md").read_text(encoding="utf-8")
+    assert "git merge --squash" not in direct
+    assert "git merge --squash" not in protocol
