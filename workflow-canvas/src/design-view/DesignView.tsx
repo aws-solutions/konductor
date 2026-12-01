@@ -458,20 +458,50 @@ export function DesignView({
     [state.draft.stages],
   );
   const outputFieldFailure = outputFieldFailures[0]?.message;
-  const checkErrors = checkRowErrors(state.draft.checks ?? []);
+  const checkErrors = useMemo(
+    () => checkRowErrors(state.draft.checks ?? []),
+    [state.draft.checks],
+  );
   const checkFieldFailure = Object.values(checkErrors)
     .flatMap(({ id, file, run }) => [id, file, run])
     .find((error) => error !== undefined);
-  const declaredCheckKeys = new Set(
-    (state.draft.checks ?? []).map(({ key }) => key),
+  const declaredCheckKeys = useMemo(
+    () => new Set((state.draft.checks ?? []).map(({ key }) => key)),
+    [state.draft.checks],
   );
-  const doneWhenFailure = state.draft.stages
-    .flatMap((stage) => stage.doneWhen ?? [])
-    .some(
-      (reference) => 'id' in reference || !declaredCheckKeys.has(reference.key),
-    )
-    ? CHECK_REFERENCE_ERROR
-    : undefined;
+  const doneWhenFailingStages = useMemo(
+    () =>
+      state.draft.stages
+        .filter((stage) =>
+          (stage.doneWhen ?? []).some(
+            (reference) =>
+              'id' in reference || !declaredCheckKeys.has(reference.key),
+          ),
+        )
+        .map((stage) => stage.id),
+    [declaredCheckKeys, state.draft.stages],
+  );
+  const doneWhenFailure =
+    doneWhenFailingStages.length > 0 ? CHECK_REFERENCE_ERROR : undefined;
+  // Which field is wrong right now, by the field itself and not by what is
+  // wrong with it: the same field can go from one wrong value to another.
+  const failingFields = useMemo(
+    () =>
+      new Set<string>([
+        ...Object.keys(paramNameErrors).map((id) => `param:${id}`),
+        ...outputFieldFailures.map(
+          ({ stageId, outputId, field }) =>
+            `output:${stageId}:${outputId}:${field}`,
+        ),
+        ...Object.entries(checkErrors)
+          .filter(([, { id, file, run }]) =>
+            [id, file, run].some((error) => error !== undefined),
+          )
+          .map(([key]) => `check:${key}`),
+        ...doneWhenFailingStages.map((stageId) => `done-when:${stageId}`),
+      ]),
+    [paramNameErrors, outputFieldFailures, checkErrors, doneWhenFailingStages],
+  );
   // The draft a field error was announced against. Each edit makes a new
   // draft, so this says which edit the live region is holding for, and the
   // check that answers a later edit is not held by it.
@@ -480,6 +510,21 @@ export function DesignView({
     heldFor.current = draft;
     setAnnouncement(({ count }) => ({ text, count: count + 1 }));
   }, []);
+  // The field the last edit changed, as a key of the set above.
+  const editedField = useRef<string | undefined>(undefined);
+  // An edit that leaves the field it touched wrong keeps the hold, whether or
+  // not the error itself is news. Changing one wrong value for another wrong
+  // one says the same thing about the same field, so nothing is announced
+  // again, and without this the check behind that keystroke took the error's
+  // place. An edit to a field that is not wrong is not held, which is what
+  // keeps a later edit's answer spoken while an old error still stands.
+  useEffect(() => {
+    const edited = editedField.current;
+    editedField.current = undefined;
+    if (edited !== undefined && failingFields.has(edited)) {
+      heldFor.current = state.draft;
+    }
+  }, [failingFields, state.draft]);
   const announcedNameFailure = useRef(false);
   useEffect(() => {
     if (parameterNameFailure === undefined) {
@@ -1088,11 +1133,17 @@ export function DesignView({
           checksStructuralDisabledReason={checkStructuralBlocker}
           paramsDisabled={paramsSourceBlocker !== undefined}
           paramsDisabledReason={paramsMessage}
-          onParamChange={(id, change) => editor.setParam(id, change)}
+          onParamChange={(id, change) => {
+            editedField.current = `param:${id}`;
+            editor.setParam(id, change);
+          }}
           onParamAdd={editor.addParam}
           onParamRemove={editor.removeParam}
           onCheckChange={(key, check) => {
-            if (checkSourceBlocker === undefined) editor.setCheck(key, check);
+            if (checkSourceBlocker === undefined) {
+              editedField.current = `check:${key}`;
+              editor.setCheck(key, check);
+            }
           }}
           onCheckAdd={() => {
             if (checkStructuralBlocker === undefined) editor.addCheck();
@@ -1105,6 +1156,7 @@ export function DesignView({
           }}
           onDoneWhenChange={(ids) => {
             if (picked && doneWhenSourceBlocker === undefined) {
+              editedField.current = `done-when:${picked.id}`;
               editor.setDoneWhen(picked.id, ids);
             }
           }}
@@ -1114,11 +1166,13 @@ export function DesignView({
                 (candidate) => candidate.id === id,
               );
               if (output) {
+                const field = output.name === change.name ? 'path' : 'name';
                 changedOutputField.current = {
                   stageId: picked.id,
                   outputId: id,
-                  field: output.name === change.name ? 'path' : 'name',
+                  field,
                 };
+                editedField.current = `output:${picked.id}:${id}:${field}`;
               }
               editor.setOutput(picked.id, id, change);
             }
