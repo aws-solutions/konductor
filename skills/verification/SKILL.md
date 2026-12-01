@@ -75,7 +75,7 @@ For code changes, follow these phases in order. Do not skip phases. For a docume
 After generating any artifact (design doc, implementation guide, specification):
 
 1. Run the checker skill for the artifact, using the table below
-2. Checker must score PASS before presenting to user, unless the artifact is not in the table below and the evidence says so
+2. Checker must score PASS before presenting to user, unless the artifact is not in the table below and the evidence says so, or its checker is one your skill tool does not list and your reply names it as still to run (see below the table)
 3. If checker finds CRITICAL issues — fix them, re-run checker, then present
 4. Include checker score in evidence
 
@@ -142,7 +142,7 @@ These patterns produce wrong conclusions:
 - Task declared complete with no evidence provided
 - Test output not shown when tests were claimed to pass
 - Failing tests deleted or skipped instead of code being fixed
-- Artifact presented to user without checker validation, unless the artifact is not in the checker table and the evidence says so
+- Artifact presented to user without checker validation, unless the artifact is not in the checker table and the evidence says so, or the reply names a checker your skill tool does not list as still to run
 
 **IMPORTANT (must fix before proceeding):**
 
