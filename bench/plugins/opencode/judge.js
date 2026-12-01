@@ -29,13 +29,17 @@ const READ_ENV = Object.freeze({ OPENCODE_DISABLE_EXTERNAL_SKILLS: '1' });
 // Panel ids stay the logical names used everywhere else (family checks run on them). `temperature: null` means the
 // model rejects the field on Bedrock, so the no-temperature agent is used and nothing is sent.
 // `limit` is opencode's context and output cap for the model; the output cap is far above the longest reply seen. The
-// context caps of minimax-m2.5 (196K) and qwen3-coder-next (256K) are their Bedrock model cards.
+// context caps of minimax-m2.5 (196K), qwen3-coder-next, kimi-k2.5 and mistral-large-3 (256K) are their Bedrock model cards.
 const OPENCODE_MODELS = {
   'gpt-5.6-luna': { bedrockId: 'global.openai.gpt-5.6-luna', temperature: null, limit: { context: 900000, output: 8000 } },
   'deepseek-3.2': { bedrockId: 'deepseek.v3.2', temperature: 0, limit: { context: 160000, output: 8000 } },
   'glm-5': { bedrockId: 'zai.glm-5', temperature: 0, limit: { context: 200000, output: 8000 } },
   'qwen3-coder-next': { bedrockId: 'qwen.qwen3-coder-next', temperature: 0, limit: { context: 256000, output: 8000 } },
   'minimax-m2.5': { bedrockId: 'minimax.minimax-m2.5', temperature: 0, limit: { context: 196000, output: 8000 } },
+  // The second panel test's candidates (owner 2026-12-02): Moonshot Kimi K2.5 and Mistral Large 3, in-Region ids in us-east-1
+  // (their Bedrock model cards: 256K context); opencode 1.19.5 lists both as amazon-bedrock/<id>.
+  'kimi-k2.5': { bedrockId: 'moonshotai.kimi-k2.5', temperature: 0, limit: { context: 256000, output: 8000 } },
+  'mistral-large-3': { bedrockId: 'mistral.mistral-large-3-675b-instruct', temperature: 0, limit: { context: 256000, output: 8000 } },
 };
 
 const known = () => Object.keys(OPENCODE_MODELS).join(', ');
