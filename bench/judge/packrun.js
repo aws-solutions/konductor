@@ -158,7 +158,7 @@ async function runPackJudging(o) {
     const out = outs[i];
     const items = p.app.criteria;
     const judgedItems = items.filter((c) => c.status === 'judged').map((c) => c.criterion);
-    const replied = out.error || out.skipped ? [] : pack.scoreReply(out.value.criteria, judgedItems, p.bundle.text, readAnswerKey(p.task.fixtureDir), { askReason });
+    const replied = out.error || out.skipped ? [] : pack.scoreReply(out.value.criteria, judgedItems, p.bundle.text, readAnswerKey(p.task.fixtureDir), { askReason, changesText: pack.redactedChanges(p.app.stats, redactions) });
     const criteria = [...replied, ...pack.absentCriteria(items), ...pack.autoCriteria(thePack, items)];
     const failed = Boolean(out.error);
     return {

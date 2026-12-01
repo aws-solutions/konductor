@@ -1,0 +1,108 @@
+{
+  "about": "The owner's blind 30-cell sheet (Fable's ruling 2026-12-01, step 1): picked cells of six main-sheet items, no other rater's verdicts shown, nothing prefilled, every item reviewed false. Picks: 14 cells where luna differs from the other two judges, 3 three-way splits, 7 where all three agree (6 all pass, 1 all fail), and 6 other two-to-one splits; every cq-human-voice and cq-concrete cell of one document item, and 4 cells each of mod-single-responsibility and maint-magic-constants; 15 cells from each arm. Built by sheet.js like the main sheet; the key stays private.",
+  "seed": 20261201,
+  "cells": [
+    {
+      "run": "A/t6-req-data-export/vanilla/r3",
+      "origin": "item-17",
+      "criteria": [
+        "cq-human-voice",
+        "cq-concrete",
+        "cq-lead-with-point",
+        "cq-no-repetition",
+        "req-traceable",
+        "scn-traced"
+      ]
+    },
+    {
+      "run": "A/t9-impl-cart-summary/vanilla/r2",
+      "origin": "item-13",
+      "criteria": [
+        "maint-magic-constants",
+        "mod-single-responsibility",
+        "maint-size-nesting",
+        "mod-pattern-fit",
+        "doc-why-not-what",
+        "maint-naming"
+      ]
+    },
+    {
+      "run": "B/t12-mux-parallel-merge/vanilla/r3",
+      "origin": "item-02",
+      "criteria": [
+        "maint-magic-constants",
+        "mod-no-duplication",
+        "mod-single-responsibility"
+      ]
+    },
+    {
+      "run": "A/t9-impl-cart-summary/konductor-adaptive/r3",
+      "origin": "item-15",
+      "criteria": [
+        "maint-magic-constants",
+        "mod-single-responsibility",
+        "maint-error-handling",
+        "maint-naming",
+        "mod-isolation",
+        "mod-no-duplication"
+      ]
+    },
+    {
+      "run": "B/t12-mux-parallel-merge/konductor-adaptive/r3",
+      "origin": "item-11",
+      "criteria": [
+        "mod-no-duplication",
+        "mod-single-responsibility",
+        "maint-magic-constants",
+        "doc-accuracy",
+        "test-asserts-behavior"
+      ]
+    },
+    {
+      "run": "A/t1-bug-date-range/konductor-adaptive/r1",
+      "origin": "item-08",
+      "criteria": [
+        "doc-why-not-what",
+        "test-deterministic",
+        "test-scenario-spread",
+        "chg-scoped"
+      ]
+    }
+  ],
+  "inputs": {
+    "about": "Files of the starting folder the task points to, shown to the rater beside the bundle (Fable's blind rating 2026-12-01: the ticket, backlog and design texts were missing, so scope and grounding could not be checked). Same files for both arms of a task. The judges' bundle shows only what the agent changed and is not touched.",
+    "tasks": {
+      "t12-mux-parallel-merge": {
+        "paths": [
+          "docs/tickets"
+        ],
+        "why": "the three tickets the task asks to finish"
+      },
+      "t12-parallel-backlog": {
+        "paths": [
+          "docs/backlog.md",
+          "docs/team.md"
+        ],
+        "why": "the backlog and the team the task names"
+      },
+      "t4-threat-model-webhooks": {
+        "paths": [
+          "docs",
+          "prototype"
+        ],
+        "why": "the design, API page, decisions, diagram and prototype the threat model must cite"
+      }
+    }
+  },
+  "howTo": {
+    "title": "How to rate (a blind sheet: nothing is filled in)",
+    "lines": [
+      "Read each item here; rate it in `reports/rating-sheet-blind30-2026-12-01/sheet.json`, where every rating is still blank.",
+      "Rate only the criteria listed under each item, from their three anchors; no judge's or Fable's verdict is shown, so this is your own view.",
+      "Fill `verdict` (pass, partial, fail or cannot tell), and if you like `quote`, `reason` and `minutes`.",
+      "`cannot tell` is allowed when the bundle does not show enough to decide.",
+      "When you have rated every listed criterion of an item, set its `\"reviewed\": true`.",
+      "Check progress with `node /local/home/nihitkas/.kiro/crew/workspace-member-mate/worktrees/ops/bench/ops/rating-sheet/score.js /local/home/nihitkas/.kiro/crew/workspace-member-mate/reports/rating-sheet-blind30-2026-12-01 --status`; the comparison runs only when all items are reviewed."
+    ]
+  }
+}

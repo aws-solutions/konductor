@@ -5,7 +5,7 @@
 
 const { VERDICT_VALUE } = require('../config.js');
 const { DOWNGRADE } = require('../score.js');
-const { makeQuoteMatcher } = require('../quote.js');
+const { makeQuoteMatcher, segmentsOf } = require('../quote.js');
 const { fenced } = require('../prompts.js');
 const { LEVELS } = require('./load.js');
 const { QUOTE_SEPARATOR } = require('./detect.js');
@@ -61,11 +61,30 @@ Reply with only a JSON object, no prose and no code fence:
 Give exactly one entry for each criterion id: ${criteria.map((c) => c.id).join(', ')}.`;
 }
 
-/** The evidence is found when it holds at least the required number of quotes and every one of them is in the output. */
-function evidenceFound(criterion, evidence, found, foundInKey = () => false) {
+// The pack's quote scorers; every judged entry says which one made it (quoteScorer; a record without it is scorer 1).
+//   1  strict match over the OUTPUT section only (the pack rejudge of 2026-12-01 on e1daa0ab7c06 was scored so)
+//   2  Fable's ruling of 2026-12-01: strict match over OUTPUT and the CHANGES section the judge also sees (a diff or file
+//      header is a fair quote), with escaped quote marks dropped and a part that is only a "..." cut ignored. A pass with
+//      no quote stays one level lower, as in scorer 1.
+const PACK_QUOTE_SCORER = 2;
+const dropEscapes = (s) => String(s).replace(/\\(?=["'])/g, '');
+
+/** The quote matcher of `scorer` over the judge's OUTPUT (`bundleText`) and, from scorer 2 on, its CHANGES section. */
+function quoteMatcherFor(scorer, bundleText, changesText = '') {
+  if (scorer === 1) return makeQuoteMatcher(bundleText, { lenient: false });
+  const found = makeQuoteMatcher(dropEscapes(`${bundleText}\n${changesText}`), { lenient: false });
+  return (quote) => found(dropEscapes(quote));
+}
+
+/**
+ * The evidence is found when it holds at least the required number of quotes and every one of them is in the output.
+ * `scorer` 2 leaves out a part with no words (a lone "..." cut) before counting.
+ */
+function evidenceFound(criterion, evidence, found, foundInKey = () => false, scorer = 1) {
   const text = String(evidence ?? '');
   if (text.toLowerCase().startsWith(NOTHING)) return false;
-  const parts = text.split(QUOTE_SEPARATOR.trim()).map((x) => x.trim()).filter(Boolean);
+  const parts = text.split(QUOTE_SEPARATOR.trim()).map((x) => x.trim()).filter(Boolean).filter((x) => scorer === 1 || segmentsOf(x).length);
+  if (!parts.length) return false;
   if (parts.length < criterion.evidence.minQuotes) return false;
   // The first quote must come from the output. A later quote (the code line that confirms a claim) may come from the answer key when the code was not changed and so is not in the output.
   return parts.every((x, i) => found(x) || (i > 0 && foundInKey(x)));
@@ -78,17 +97,17 @@ function checkReason(replyCriteria) {
 }
 
 /** Judged criteria from one reply, with the verdict dropped a level when the evidence is not found; the reason kept when asked. */
-function scoreReply(replyCriteria, judgedCriteria, bundleText, answerKey = null, { askReason = false } = {}) {
+function scoreReply(replyCriteria, judgedCriteria, bundleText, answerKey = null, { askReason = false, changesText = '', scorer = PACK_QUOTE_SCORER } = {}) {
   // The pack pass always matches strictly, whatever rule the rubric pass uses; its tables say "quality pack quotes: strict".
-  const found = makeQuoteMatcher(bundleText, { lenient: false });
+  const found = quoteMatcherFor(scorer, bundleText, changesText);
   const foundInKey = answerKey ? makeQuoteMatcher(answerKey, { lenient: false }) : () => false;
   const byId = new Map(judgedCriteria.map((c) => [c.id, c]));
   return replyCriteria.map((r) => {
     const c = byId.get(r.id);
-    const ok = evidenceFound(c, r.evidence, found, foundInKey);
+    const ok = evidenceFound(c, r.evidence, found, foundInKey, scorer);
     const down = !ok && r.verdict !== 'fail';
     const verdict = down ? DOWNGRADE[r.verdict] : r.verdict;
-    return { id: c.id, dimension: c.dimension, status: 'judged', verdict, verdictRaw: r.verdict, evidence: r.evidence, evidenceFound: ok, ...(down ? { evidenceDowngraded: true } : {}), ...(askReason ? { reason: r.reason } : {}) };
+    return { id: c.id, dimension: c.dimension, status: 'judged', verdict, verdictRaw: r.verdict, evidence: r.evidence, evidenceFound: ok, quoteScorer: scorer, ...(down ? { evidenceDowngraded: true } : {}), ...(askReason ? { reason: r.reason } : {}) };
   });
 }
 
@@ -112,4 +131,4 @@ function dimensionScores(pack, criteria) {
   return out;
 }
 
-module.exports = { NOTHING, ABSENT_EVIDENCE, RULES, criteriaBlock, packPrompt, checkReason, evidenceFound, scoreReply, absentCriteria, dimensionScores };
+module.exports = { NOTHING, ABSENT_EVIDENCE, RULES, PACK_QUOTE_SCORER, quoteMatcherFor, criteriaBlock, packPrompt, checkReason, evidenceFound, scoreReply, absentCriteria, dimensionScores };

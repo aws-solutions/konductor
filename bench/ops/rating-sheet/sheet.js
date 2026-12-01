@@ -138,12 +138,12 @@ function assertNoRatings(outDir) {
 }
 
 /** The sheet as Markdown. Throws when a bundle still carries an arm cue, so the sheet stays blind. */
-function sheetMarkdown({ pack, items, notes = {}, howTo = [] }) {
+function sheetMarkdown({ pack, items, notes = {}, howTo = [], howToTitle = 'How to review (the sheet is prefilled from Fable\'s ratings)' }) {
   const byId = new Map(pack.criteria.map((c) => [c.id, c]));
   const stats = itemStats(items);
   const head = [
     `# Quality-pack rating sheet (pack revision ${pack.revision})`,
-    ...(howTo.length ? [`## How to review (the sheet is prefilled from Fable's ratings)\n\n${howTo.map((l, i) => `${i + 1}. ${l}`).join('\n')}`] : []),
+    ...(howTo.length ? [`## ${howToTitle}\n\n${howTo.map((l, i) => `${i + 1}. ${l}`).join('\n')}`] : []),
     'Rate each listed criterion pass, partial, fail or cannot tell from its three anchors only, against the output bundle. Choose cannot tell when the bundle does not show enough to decide; it is left out of the agreement count. Count where an anchor gives a number; between two anchors choose the lower one. Copy one line of the bundle as the quote, write one line of reason, and note the minutes you spent. The arm and the judges\u2019 verdicts are hidden; do not open key.json until you are done.',
     `Size and time per item (time: 1 minute per 2,000 characters read, plus 2 minutes a rating; total about ${stats.reduce((n, s) => n + s.minutes, 0)} minutes):`,
     ['| item | characters | ratings | minutes |', '|---|---|---|---|', ...stats.map((s) => `| ${s.itemId} | ${s.chars} | ${s.ratings} | ${s.minutes} |`)].join('\n'),
@@ -232,9 +232,35 @@ function additionItems(spec, pack, extraDirs) {
   return out;
 }
 
+/** The picked cells of a cell sheet spec (`{ cells: [{ run, origin, criteria }] }`), in the file's order. */
+const cellsOf = (spec) => spec.cells ?? [];
+
+/**
+ * A sheet of picked cells only (Fable's ruling 2026-12-01: the owner rates 30 cells blind, with no other rater's verdicts):
+ * one item per picked run in a seeded order, showing only its picked criteria. The key keeps each item's run and `origin`
+ * (the main sheet's item id), so the checker can compare with another rater's sheet. Throws when a picked criterion is not
+ * judged on that run.
+ */
+function buildCells({ root, spec, pack, extraDirs }) {
+  const items = [];
+  const key = { pack: pack.revision, root, items: {} };
+  seededShuffle(cellsOf(spec), spec.seed).forEach((c, i) => {
+    const d = draftItem(path.join(root, c.run), pack, { extraDirs, all: true, inputs: spec.inputs?.tasks });
+    const missing = c.criteria.filter((id) => !d.item.criteria.includes(id));
+    if (missing.length) throw new Error(`${c.run}: ${missing.join(', ')} not judged on this run`);
+    const byId = new Map(pack.criteria.map((x) => [x.id, x]));
+    const answerKey = usesAnswerKey(c.criteria.map((id) => byId.get(id))) ? d.item.answerKey : null;
+    const itemId = `cell-item-${String(i + 1).padStart(2, '0')}`;
+    items.push({ itemId, ...d.item, answerKey, criteria: [...c.criteria] });
+    key.items[itemId] = { run: c.run, origin: c.origin, ...d.key };
+  });
+  return { pack, items, key, notes: [], ruleNotes: {}, howTo: spec.howTo?.lines ?? [], howToTitle: spec.howTo?.title, cells: true };
+}
+
 function build({ root, runsFile, extraDirs }) {
   const pack = P.loadPack('quality');
   const spec = readSpec(runsFile);
+  if (spec.cells) return buildCells({ root, spec, pack, extraDirs });
   const order = seededShuffle(spec.runs, spec.seed);
   const items = [];
   const notes = [];
@@ -257,15 +283,15 @@ function build({ root, runsFile, extraDirs }) {
 function main(argv) {
   const [root, runsFile, outDir, mdPath] = argv;
   const i = argv.indexOf('--extra');
-  const { pack, items, key, notes, ruleNotes: rn, howTo } = build({ root, runsFile, extraDirs: i < 0 ? [] : [argv[i + 1]] });
+  const { pack, items, key, notes, ruleNotes: rn, howTo, howToTitle, cells } = build({ root, runsFile, extraDirs: i < 0 ? [] : [argv[i + 1]] });
   fs.mkdirSync(outDir, { recursive: true });
   assertNoRatings(outDir);
-  const labels = items.map((it) => ({ itemId: it.itemId, labels: Object.fromEntries(it.criteria.map((id) => [id, { verdict: null, quote: '', reason: '', minutes: null }])) }));
+  const labels = items.map((it) => ({ itemId: it.itemId, ...(cells ? { reviewed: false } : {}), labels: Object.fromEntries(it.criteria.map((id) => [id, { verdict: null, quote: '', reason: '', minutes: null }])) }));
   fs.writeFileSync(path.join(outDir, 'sheet.json'), `${JSON.stringify({ schemaVersion: 1, pack: pack.revision, verdictChoices: VERDICT_CHOICES, items: labels }, null, 2)}\n`);
   const k = argv.indexOf('--key');
   const keyFile = k < 0 ? path.join(outDir, 'key.json') : argv[k + 1];
   fs.writeFileSync(keyFile, `${JSON.stringify(key, null, 2)}\n`);
-  fs.writeFileSync(mdPath, sheetMarkdown({ pack, items, notes: rn, howTo }));
+  fs.writeFileSync(mdPath, sheetMarkdown({ pack, items, notes: rn, howTo, howToTitle }));
   for (const n of notes) console.log(`${n.itemId} (${n.task}): ${n.note.join('; ') || 'first-ranked run'}`);
   console.log(`rating sheet: ${items.length} items, ${items.reduce((n, it) => n + it.criteria.length, 0)} ratings, pack ${pack.revision}; ${mdPath}, ${outDir}/sheet.json, key ${keyFile}`);
   return 0;
@@ -275,4 +301,4 @@ if (require.main === module) {
   try { process.exit(main(process.argv.slice(2))); } catch (e) { console.error(`rating sheet: ${e.message}`); process.exit(1); }
 }
 
-module.exports = { VERDICT_CHOICES, readSpec, usesAnswerKey, pickRun, pairOrder, sheetCriteria, dropWorkLog, taskInputs, dropFixtureGit, plainDiffCut, pickMinutes, ruleNotes, assertNoRatings, itemStats, sheetMarkdown, disputedOf, build };
+module.exports = { VERDICT_CHOICES, readSpec, usesAnswerKey, pickRun, pairOrder, sheetCriteria, dropWorkLog, taskInputs, dropFixtureGit, plainDiffCut, pickMinutes, ruleNotes, assertNoRatings, cellsOf, itemStats, sheetMarkdown, disputedOf, build };

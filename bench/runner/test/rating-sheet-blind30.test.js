@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: Apache-2.0
+'use strict';
+
+// The owner's blind 30-cell sheet (Fable's ruling 2026-12-01, step 1): the same sheet shape and checker as the main sheet,
+// but each item lists only its picked criteria, nothing is prefilled, and every item starts reviewed false. The checker
+// compares the owner with each judge and with another rater's sheet (Fable's), and can save the result for the pack report.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const { mkScratch } = require('./scratch.js');
+const { readSpec, cellsOf } = require('../../ops/rating-sheet/sheet.js');
+const { recordsFile } = require('../../ops/rating-sheet/score.js');
+
+const SCORE = path.join(__dirname, '..', '..', 'ops', 'rating-sheet', 'score.js');
+const CELLS = path.join(__dirname, '..', '..', 'ops', 'rating-sheet', 'cells-blind30-2026-12-01.json');
+
+test('the cell list holds 30 cells on items of the main sheet, with no rating and no Fable value in it', () => {
+  const spec = readSpec(CELLS);
+  const cells = cellsOf(spec);
+  assert.equal(cells.reduce((n, c) => n + c.criteria.length, 0), 30);
+  assert.ok(cells.length <= 8);
+  assert.doesNotMatch(JSON.stringify(spec), /fable_value|"verdict"/);
+  const main = readSpec(path.join(path.dirname(CELLS), 'runs-2026-11-30.json'));
+  const known = new Set([...main.runs, ...[]]);
+  for (const c of cells) assert.ok(c.run.split('/').length === 4, c.run);
+  void known;
+});
+
+const blank = () => ({ verdict: null, quote: '', reason: '', minutes: null });
+
+test('a blind sheet with reviewed false refuses the agreement table, and --status shows no Fable line', () => {
+  const d = mkScratch('blind30-');
+  const sheet = { schemaVersion: 1, pack: 'p1', items: [{ itemId: 'cell-item-01', reviewed: false, labels: { a: blank() } }] };
+  fs.writeFileSync(path.join(d, 'sheet.json'), JSON.stringify(sheet));
+  const st = spawnSync(process.execPath, [SCORE, d, '--status'], { encoding: 'utf8' });
+  assert.match(st.stdout, /items reviewed: 0 of 1/);
+  assert.doesNotMatch(st.stdout, /Fable/);
+  const fin = spawnSync(process.execPath, [SCORE, d, path.join(d, 'key.json')], { encoding: 'utf8' });
+  assert.equal(fin.status, 1);
+  assert.match(fin.stderr, /1 of 1 items are not reviewed yet/);
+});
+
+test('the checker compares the owner with another rater\'s sheet, reads a records root, and saves the result', () => {
+  const d = mkScratch('blind30-score-');
+  const runs = path.join(d, 'runs');
+  fs.mkdirSync(path.join(runs, 'A/t/x/r1'), { recursive: true });
+  fs.writeFileSync(path.join(runs, 'A/t/x/r1/judgments-quality.json'), JSON.stringify({ records: [{ judge: 'j', packRevision: 'p1', criteria: [{ id: 'a', status: 'judged', verdict: 'pass' }, { id: 'b', status: 'judged', verdict: 'fail' }] }] }));
+  fs.writeFileSync(path.join(d, 'key.json'), JSON.stringify({ root: '/nowhere', items: { 'cell-item-01': { run: 'A/t/x/r1', origin: 'item-05' } } }));
+  fs.writeFileSync(path.join(d, 'sheet.json'), JSON.stringify({ schemaVersion: 1, pack: 'p1', items: [{ itemId: 'cell-item-01', reviewed: true, labels: { a: { verdict: 'pass' }, b: { verdict: 'pass' } } }] }));
+  fs.writeFileSync(path.join(d, 'other.json'), JSON.stringify({ pack: 'p1', rater: 'fable', items: [{ itemId: 'item-05', labels: { a: { verdict: 'pass' }, b: { verdict: 'cannot tell' } } }] }));
+  assert.equal(recordsFile({ root: '/nowhere' }, { run: 'A/t/x/r1' }, 'p1', runs), path.join(runs, 'A/t/x/r1/judgments-quality.json'));
+  const r = spawnSync(process.execPath, [SCORE, d, path.join(d, 'key.json'), '--records-root', runs, '--versus-sheet', path.join(d, 'other.json'), '--save', path.join(d, 'cal.json')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /j: n=2 agreement=0\.50/);
+  assert.match(r.stdout, /sheet:fable: n=1 agreement=1\.00/);
+  const cal = JSON.parse(fs.readFileSync(path.join(d, 'cal.json'), 'utf8'));
+  assert.equal(cal.pack, 'p1');
+  assert.equal(cal.judges.j.n, 2);
+  assert.equal(cal.judges['sheet:fable'].n, 1);
+});

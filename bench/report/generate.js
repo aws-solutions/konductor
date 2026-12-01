@@ -116,7 +116,7 @@ function writeOutputs({ dir, name, blocks, charts, title, format, json }) {
   return written;
 }
 
-function generateRunReport({ run, tasks, baseline, out, detail, format, scoringFile, defaultDir, profile = null, phases = null, qualityPack = null, allowStalePack = false }) {
+function generateRunReport({ run, tasks, baseline, out, detail, format, scoringFile, defaultDir, profile = null, phases = null, qualityPack = null, allowStalePack = false, judgeCalibration = null }) {
   enrichOrch(run);
   const { dropNeedsAgent, exclusionNote } = require('./exclude.js');
   const excluded = dropNeedsAgent(run);
@@ -131,9 +131,9 @@ function generateRunReport({ run, tasks, baseline, out, detail, format, scoringF
   let quality = null;
   if (qualityPack) {
     // Opt-in: without --criteria-pack nothing below runs and the outputs are unchanged.
-    const { summarizeQuality, qualityBlocks } = require('./quality.js');
+    const { summarizeQuality, qualityBlocks, readCalibration } = require('./quality.js');
     const armIds = [...new Set(run.runs.filter((r) => r.result.status !== 'budget_skipped').map((r) => r.armId))].sort((x, y) => (x === a.base ? -1 : y === a.base ? 1 : x < y ? -1 : 1));
-    quality = summarizeQuality({ groups: armIds.map((id) => ({ id, label: id, run, arm: id })), tasks, pack: qualityPack, scoredWeight: a.weights.pack ?? null });
+    quality = summarizeQuality({ groups: armIds.map((id) => ({ id, label: id, run, arm: id })), tasks, pack: qualityPack, scoredWeight: a.weights.pack ?? null, calibration: judgeCalibration ? readCalibration(judgeCalibration, qualityPack.revision) : null });
     doc.blocks.push(...qualityBlocks(quality));
   }
   const json = { ...a.report, ...(excluded.length ? { excludedTasks: excluded } : {}), detail: d, quoteRule: a.quote, quoteSensitivity: sens, ...(profile ? { profile: { name: profile.name, met: check.met, items: check.items } } : {}), ...(quality ? { qualityDimensions: quality } : {}), ...(a.packStale.length ? { packStale: a.packStale } : {}), scores: a.scores, orchestration: summarizeOrch(run, { phases }), reviewCompliance: reviewCompliance(run, tasks), costSplit: costSplit(run), contextPerArm: contextPerArm(run), promptFloor: promptFloor(run, a.base), diligence: { rating: a.card.rating, counts: a.card.counts, blockers: a.card.blockers, criteria: a.card.criteria, thresholds: a.card.thresholds } };

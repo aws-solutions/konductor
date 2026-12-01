@@ -395,7 +395,7 @@ test('report-2x2 adds the dimensions table per cell only with the flag, and the 
     assert.deepEqual(rest, plain);
     assert.deepEqual(qualityDimensions.groups.map((g) => g.label), ['Kiro CLI vanilla', 'Kiro CLI konductor', 'Claude Code vanilla', 'Claude Code konductor']);
     const md = toMarkdown(renderFactorial(withPack));
-    assert.match(md, /## Quality dimensions \(indicative, not in the quality score\)/);
+    assert.match(md, /## Quality dimensions \(indicative, not in the quality score; provisional: three of three judges pass about 90% of cells\)/);
     assert.match(md, /\| dimension \| Kiro CLI vanilla \| Kiro CLI konductor \| Claude Code vanilla \| Claude Code konductor \|/);
     assert.equal(toMarkdown(renderFactorial(plain)).includes('Quality dimensions'), false);
   } finally { cleanup(root); }
@@ -535,7 +535,7 @@ test('a scoring file that weights the pack puts it in quality, and the report sa
     assert.notEqual(q(scored).value, q(plain).value);
     assert.match(q(scored).inputs, /pack 1\/1 \(w 0\.2\)/);
     const md = fs.readFileSync(path.join(s.root, 'scored', 'report.md'), 'utf8');
-    assert.match(md, /## Quality dimensions \(indicative, part of the quality score\)/);
+    assert.match(md, /## Quality dimensions \(indicative, part of the quality score; provisional: three of three judges pass about 90% of cells\)/);
     assert.match(md, /The pack is part of the quality score in this report, with weight 0\.2/);
     assert.match(md, /quality pack 0\.2/);
     assert.equal(scored.qualityDimensions.scoredWeight, 0.2);

@@ -501,6 +501,7 @@ function cmdReport(opts) {
   const profile = optionalProfile(opts.profile);
   const res = generateRunReport({
     run, tasks: loadTasks(benchDirOf(opts), { extraDirs: extraDirsOf(opts) }), baseline, out: opts.out, detail: opts.detail ?? profile?.report.detail, format: opts.format, scoringFile: scoringOf(opts), defaultDir: dirs[0], profile, phases: phasesOf(opts), qualityPack: packOf(opts), allowStalePack: Boolean(opts['allow-stale-pack']),
+    judgeCalibration: opts['judge-calibration'] && opts['judge-calibration'] !== true ? opts['judge-calibration'] : null,
   });
   printWritten(res.written);
   if (profile?.calibrationSample) {
