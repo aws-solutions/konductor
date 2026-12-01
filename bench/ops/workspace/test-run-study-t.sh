@@ -199,6 +199,17 @@ grep -q 'bench exit 7' "$T/out" && [ "$(nruns)" = 1 ] || fail "exit 7"
 fresh; FAKE_EXIT=3 run --foreground; grep -q 'bench credit guard stopped' "$T/out" && [ "$(nruns)" = 1 ] || fail "exit 3"
 ok
 
+# 11b. the detached start must not hand a test override to its child (the 23:41 start died of REFS_REFUSED_FILE, which this script had exported itself),
+#      the default value of REFS_REFUSED_FILE is no override, and the guard says which variable to unset
+mkdir -p "$T/shim"
+printf '#!/bin/sh\necho "${REFS_REFUSED_FILE-unset}" > "%s/childenv"\nexit 0\n' "$T" > "$T/shim/setsid"; chmod +x "$T/shim/setsid"
+fresh; rm -f "$T/childenv"
+( R=$REPO RT=$RT RR=$RR S4=$S4 QDIR=$QDIR QUEUE_LOCK=$T/qlock REST_LOCK=$T/rest.lock OWN_LOCK=$T/lock HEAVY_LOCK=$T/heavy BENCH_JS=$T/bench.js KBIN=$T/kiro KBIN_PIN=$KSHA CACHE=$T/cache HOST_CHECK=0 GIT_CHECK=0 PATH="$T/shim:$PATH" bash "$SUT" > "$T/out" 2>&1 ); sleep 0.5
+[ "$(cat "$T/childenv" 2>/dev/null)" = unset ] || fail "the detached start exported REFS_REFUSED_FILE to its child: $(cat "$T/childenv" 2>/dev/null)"
+(cd "$T" && REFS_REFUSED_FILE=/var/tmp/konductor-refs-split/REFUSED bash "$SUT" --plan > "$T/out" 2>&1); [ $? = 0 ] || fail "the default REFS_REFUSED_FILE was refused as an override: $(head -2 "$T/out")"
+(cd "$T" && REFS_REFUSED_FILE=/tmp/x bash "$SUT" --plan > "$T/out" 2>&1); [ $? = 2 ] && grep -q 'unset REFS_REFUSED_FILE' "$T/out" || fail "the guard did not name the variable to unset: $(head -2 "$T/out")"
+ok
+
 # 12. usage error
 run --bogus; [ $? = 64 ] || fail "usage exit"
 ok

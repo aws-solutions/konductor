@@ -35,7 +35,9 @@ set -u -o pipefail
 REAL_LOCK=/var/tmp/konductor-prompt-fix.lock
 if [ -z "${OWN_LOCK:-}" ] || [ "$OWN_LOCK" = "$REAL_LOCK" ]; then
   for v in R RT RR S4 QDIR QUEUE_LOCK REST_LOCK BENCH_JS KBIN KBIN_PIN POLL_S QWAIT_MAX WAIT_MAX WAIT_STEP HEAVY_LOCK CACHE MANIFEST RMANIFEST REFS_REFUSED_FILE; do
-    if [ -n "${!v:-}" ]; then echo "refusing: $v is set (a test override) but OWN_LOCK is not a test lock" >&2; exit 2; fi
+    # The default path of the shared REFUSED file is no override (an earlier start of this script exported it; see the fix note at REFS_REFUSED_FILE below).
+    [ "$v" = REFS_REFUSED_FILE ] && [ "${!v:-}" = /var/tmp/konductor-refs-split/REFUSED ] && continue
+    if [ -n "${!v:-}" ]; then echo "refusing: $v is set (a test override) but OWN_LOCK is not a test lock; unset $v (for example: env -u $v bash $0) and start again" >&2; exit 2; fi
   done
   if [ "${HOST_CHECK:-1}" = 0 ] || [ "${GIT_CHECK:-1}" = 0 ]; then echo "refusing: HOST_CHECK=0 or GIT_CHECK=0 (a test override) without a test OWN_LOCK" >&2; exit 2; fi
 fi
@@ -70,7 +72,10 @@ STUDY=$R/bench/ops/prompt-fixes/study.js
 V5QP=$R/bench/ops/prompt-fixes/v5q-plan.js
 MANIFEST=${MANIFEST:-$R/bench/suites/references-tail.manifest.json}
 RMANIFEST=${RMANIFEST:-$R/bench/suites/references-read-split.manifest.json}
-export REFS_TAIL_MANIFEST=$MANIFEST REFS_SPLIT_MANIFEST=$RMANIFEST REFS_REFUSED_FILE=$REFUSED
+# REFS_REFUSED_FILE is a plain shell variable here, never exported: lib.sh's kiro_pinned reads it in this shell, and a detached start (setsid bash \"$0\") would
+# otherwise hand it to its child, whose test-override guard refuses it (the 23:41 start of study T died of exactly that). Only the two manifest paths go to node.
+REFS_REFUSED_FILE=$REFUSED
+export REFS_TAIL_MANIFEST=$MANIFEST REFS_SPLIT_MANIFEST=$RMANIFEST
 RUNS=$RT/runs
 RREPORT=$RR/report/refs-report.json
 MODE=paid
