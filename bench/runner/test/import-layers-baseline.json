@@ -2,11 +2,6 @@
   "createdWith": 24,
   "imports": [
     "runner/bench.js -> cap/cli.js",
-    "runner/bench.js -> report/canary-layers.js",
-    "runner/bench.js -> report/plant-trace/index.js",
-    "runner/bench.js -> report/plant.js",
-    "runner/bench.js -> report/probes.js",
-    "runner/bench.js -> report/refs.js",
     "runner/eval-commands.js -> report/aggregate.js",
     "runner/eval-commands.js -> report/compare.js",
     "runner/eval-commands.js -> report/contrast.js",

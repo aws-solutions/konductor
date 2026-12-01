@@ -71,7 +71,9 @@ function main(argv) {
     process.stderr.write('usage: study.js --tree CHECKOUT --out DIR [--plant-python PY] [--strands-python PY]\n');
     return 64;
   }
-  const benchJs = path.join(path.resolve(tree), 'bench', 'runner', 'bench.js');
+  // The top entry (D-342) runs every command, plant-report included; a tree from before it has only the runner entry.
+  const topJs = path.join(path.resolve(tree), 'bench', 'bench.js');
+  const benchJs = fs.existsSync(topJs) ? topJs : path.join(path.resolve(tree), 'bench', 'runner', 'bench.js');
   if (!fs.existsSync(benchJs)) throw new Error(`${benchJs} does not exist`);
   const root = path.resolve(out);
   if (fs.existsSync(root)) throw new Error(`${root} exists; give a new --out`);

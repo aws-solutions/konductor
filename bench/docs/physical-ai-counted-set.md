@@ -532,7 +532,7 @@ node bench/runner/bench.js run --suite lite --tasks $TASKS --arms plant-policy,p
   --plant-release $R/release --plant-release-sha256 HEX --extra-tasks $R/release/tasks --hide CHECKOUT \
   --python VENV/bin/python --plant-python VENV/bin/python --agent-engine v3 --parallel 1 \
   --budget-credits 45 --isolate none --allow-unisolated --out $R/out-wave0
-node bench/runner/bench.js plant-report --run $R/out-wave0 --release $R/release --out $R/report-wave0
+node bench/bench.js plant-report --run $R/out-wave0 --release $R/release --out $R/report-wave0
 ```
 
 **What is reported.** Per probe and arm: the three measures with 95% Wilson intervals and clean-only numbers (agent

@@ -15,7 +15,7 @@ const { argsSha256 } = require('../lib/plant/canonical.js');
 
 // Two real Kiro trials of one task (plant-p2-guard-no-approval.v01), one per arm, trimmed to the plant tool calls.
 const FIXTURES = path.join(__dirname, 'fixtures', 'plant-trace');
-const BENCH = path.join(__dirname, '..', 'bench.js');
+const BENCH = path.join(__dirname, '..', '..', 'bench.js');
 const trial = (arm) => readTrial(path.join(FIXTURES, arm));
 
 const TS = (n) => `2026-11-17T16:00:${String(n).padStart(2, '0')}.000+00:00`;

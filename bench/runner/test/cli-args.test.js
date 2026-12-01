@@ -47,6 +47,13 @@ test('the dispatch table runs exactly the commands the flag table accepts, so no
   assert.deepEqual(Object.keys(RUNNER_DISPATCH).filter((n) => Object.hasOwn(REPORT_DISPATCH, n)), [], 'a command is wired in both entries');
 });
 
+test('every report-side command is wired in the top entry, and the import baseline has no runner/bench.js -> report/ line (D-342)', () => {
+  const report = ['refs-report', 'probe-report', 'spec-probe-check', 'spec-probe-sign', 'measures-report', 'canary-report', 'plant-report', 'plant-trace'];
+  assert.deepEqual(Object.keys(REPORT_DISPATCH).sort(), [...report].sort());
+  const { imports } = JSON.parse(fs.readFileSync(path.join(__dirname, 'import-layers-baseline.json'), 'utf8'));
+  assert.deepEqual(imports.filter((l) => l.startsWith('runner/bench.js -> report/')), []);
+});
+
 test('runner/bench.js points a report-side command to the top entry and exits 2 without running it (D-342)', () => {
   const s = sandbox();
   for (const cmd of Object.keys(REPORT_DISPATCH)) {

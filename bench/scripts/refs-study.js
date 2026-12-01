@@ -152,7 +152,7 @@ function groupCommandLine(g, arms) {
 
 /** Why a real start must not happen now, or null. `procs` is the process list text; the pid files belong to the other driver and to this one. */
 function refusalReason({ procs, rootcausePidFile, ownPidFile, isAlive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } } }) {
-  const bench = String(procs ?? '').split('\n').filter((l) => /bench\/runner\/bench\.js/.test(l) && !/refs-study\.js|refs-report|\bgrep\b/.test(l));
+  const bench = String(procs ?? '').split('\n').filter((l) => /bench\/(?:runner\/)?bench\.js/.test(l) && !/refs-study\.js|refs-report|\bgrep\b/.test(l));
   if (bench.length) return `another bench process is running: ${bench[0].trim().slice(0, 120)}`;
   if (/rootcause\/run-all\.sh/.test(String(procs ?? ''))) return 'the root-cause driver is running';
   const alive = (f) => { const pid = Number(String(fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '').trim()); return Number.isInteger(pid) && pid > 0 && isAlive(pid) ? pid : null; };
@@ -259,7 +259,7 @@ node "\$STUDY" groups "\${plan_args[@]}" | while IFS='|' read -r arm agent tasks
   esac
 done
 rc=\$?
-[ \$rc -eq 0 ] && log "ALL GROUPS FINISHED. Score with: node bench/runner/bench.js refs-report --run \$OUTBASE --out \$BASE/report"
+[ \$rc -eq 0 ] && log "ALL GROUPS FINISHED. Score with: node bench/bench.js refs-report --run \$OUTBASE --out \$BASE/report"
 exit \$rc
 `;
 }

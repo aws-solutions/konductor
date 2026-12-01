@@ -25,13 +25,13 @@
 # Stop and fix. When any run shows a refused reference read, this script writes $RR/REFUSED with the verbatim message and stops. It starts no
 # further run and refuses to start again while that file exists. Do not run studies S, F or T until the cause is fixed and the file is removed
 # by hand. After the last run it writes the report with `bench.js refs-report` (free).
-# Test overrides (each needs a test OWN_LOCK): R, RR, S4, QDIR, QUEUE_LOCK, REST_LOCK, BENCH_JS, KBIN, KBIN_PIN, POLL_S, QWAIT_MAX, WAIT_MAX, WAIT_STEP,
+# Test overrides (each needs a test OWN_LOCK): R, RR, S4, QDIR, QUEUE_LOCK, REST_LOCK, BENCH_JS, REPORT_JS, KBIN, KBIN_PIN, POLL_S, QWAIT_MAX, WAIT_MAX, WAIT_STEP,
 # HEAVY_LOCK, CACHE, MANIFEST, HOST_CHECK=0, GIT_CHECK=0.
 set -u -o pipefail
 
 REAL_LOCK=/var/tmp/konductor-prompt-fix.lock
 if [ -z "${OWN_LOCK:-}" ] || [ "$OWN_LOCK" = "$REAL_LOCK" ]; then
-  for v in R RR S4 QDIR QUEUE_LOCK REST_LOCK BENCH_JS KBIN KBIN_PIN POLL_S QWAIT_MAX WAIT_MAX WAIT_STEP HEAVY_LOCK CACHE MANIFEST; do
+  for v in R RR S4 QDIR QUEUE_LOCK REST_LOCK BENCH_JS REPORT_JS KBIN KBIN_PIN POLL_S QWAIT_MAX WAIT_MAX WAIT_STEP HEAVY_LOCK CACHE MANIFEST; do
     if [ -n "${!v:-}" ]; then echo "refusing: $v is set (a test override) but OWN_LOCK is not a test lock" >&2; exit 2; fi
   done
   if [ "${HOST_CHECK:-1}" = 0 ] || [ "${GIT_CHECK:-1}" = 0 ]; then echo "refusing: HOST_CHECK=0 or GIT_CHECK=0 (a test override) without a test OWN_LOCK" >&2; exit 2; fi
@@ -49,6 +49,7 @@ REST_LOCK=${REST_LOCK:-$S4/rest.lock}
 OWN_LOCK=${OWN_LOCK:-$REAL_LOCK}
 HEAVY_LOCK=${HEAVY_LOCK:-/var/tmp/konductor-heavy.lock}
 BENCH_JS=${BENCH_JS:-$R/bench/runner/bench.js}
+REPORT_JS=${REPORT_JS:-$R/bench/bench.js}   # refs-report runs from the top entry (DEBT D-342)
 KBIN=${KBIN:-$KIRO_PIN_BIN}
 KBIN_PIN=${KBIN_PIN:-$KIRO_PIN_SHA}
 CACHE=${CACHE:-/tmp/b-cache}
@@ -242,7 +243,7 @@ run_study() {
   build_arms
   while read -r task arm rep; do refs_run "$task" "$arm" "$rep"; done < <(node "$H" cells)
   say "study R: runs done, $(node "$STUDY" spent "$RUNS" | cut -d' ' -f1) credits of $(cap_of)"
-  nice -n 10 node "$BENCH_JS" refs-report --run "$RUNS" --out "$RR/report" --manifest "$MANIFEST" >> "$RR/report.log" 2>&1 || stop "refs-report failed (see $RR/report.log)"
+  nice -n 10 node "$REPORT_JS" refs-report --run "$RUNS" --out "$RR/report" --manifest "$MANIFEST" >> "$RR/report.log" 2>&1 || stop "refs-report failed (see $RR/report.log)"
   say "report: $RR/report/refs-report.md ($(grep -m1 -A2 '^## DECISION' "$RR/report/refs-report.md" | tail -1))"
 }
 

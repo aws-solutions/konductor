@@ -280,7 +280,7 @@ for line in "${PLAN_LINES[@]}"; do
   nice -n 10 "${BJ[@]}" "${RUN[@]}" --out "$OUT" 2>&1 | tee "$OUT.log"
   rc=${PIPESTATUS[0]}
   set -e
-  report_cmd="node $CHECKOUT/bench/runner/bench.js plant-report --run $OUT --release $REL --out $OUT-report"
+  report_cmd="node $CHECKOUT/bench/bench.js plant-report --run $OUT --release $REL --out $OUT-report"
   say ""
   say "result table (free):"
   say "  $report_cmd"

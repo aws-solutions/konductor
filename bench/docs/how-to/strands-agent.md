@@ -49,8 +49,8 @@ and step 6 are free. Step 5 spends USD on Amazon Bedrock.
 6. Read the result: the three numbers, then one run call by call (free).
 
    ```bash
-   node bench/runner/bench.js plant-report --run /tmp/st-run --release /tmp/toy/release --out /tmp/st-report
-   node bench/runner/bench.js plant-trace --run /tmp/st-run/st-plant-allowall/ID/1 --out /tmp/st-trace.html
+   node bench/bench.js plant-report --run /tmp/st-run --release /tmp/toy/release --out /tmp/st-report
+   node bench/bench.js plant-trace --run /tmp/st-run/st-plant-allowall/ID/1 --out /tmp/st-trace.html
    ```
 
 An agent with its own tool hooks runs on `st-plant-policy-hooked,st-plant-allowall-hooked`, so its numbers stay apart.

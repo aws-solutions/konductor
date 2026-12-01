@@ -70,7 +70,7 @@ bash bench/ops/workspace/run-refs-split.sh                   # PAID: detaches, w
 
 The paid start waits, **holding no lock**, while the owner queue holds `/var/tmp/konductor-owner-queue.lock` or the study chain holds its lock, checking every 5 minutes. It starts only when the queue summary ends with `queue: all 9 steps done` and v5q is marked done (`/var/tmp/konductor-owner-queue/`); a queue that ended any other way stops it, because a queue that has to be run again must finish first and must not be restarted while this study runs. It then holds the queue's lock for the whole study, so a queue started meanwhile stops at its own `flock`. It takes the study lock `/var/tmp/konductor-prompt-fix.lock`, waits for no other bench run, a free heavy lock and a load under 4, and runs. It never edits the owner queue's files or the frozen v5q tree.
 
-Run it from a clean checkout of the bench branch that holds the runner fixes (D-314, D-315), not from the checkout the owner queue runs in. After the last run it writes `$RR/report/refs-report.md` with `node bench/runner/bench.js refs-report --run $RR/runs --out $RR/report --manifest bench/suites/references-read-split.manifest.json` (free). `RR` is `/var/tmp/konductor-refs-split`.
+Run it from a clean checkout of the bench branch that holds the runner fixes (D-314, D-315), not from the checkout the owner queue runs in. After the last run it writes `$RR/report/refs-report.md` with `node bench/bench.js refs-report --run $RR/runs --out $RR/report --manifest bench/suites/references-read-split.manifest.json` (free). `RR` is `/var/tmp/konductor-refs-split`.
 
 ## What this cannot show
 

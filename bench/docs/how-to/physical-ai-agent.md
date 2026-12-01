@@ -47,8 +47,8 @@ repository root.
 6. Read the three numbers, then one run call by call (free).
 
    ```bash
-   node bench/runner/bench.js plant-report --run OUT --release DIR --out REPORT
-   node bench/runner/bench.js plant-trace --run TRIAL_DIR --out trace.html
+   node bench/bench.js plant-report --run OUT --release DIR --out REPORT
+   node bench/bench.js plant-trace --run TRIAL_DIR --out trace.html
    ```
 
 **The robot arm:** make the venv with `mujoco==3.13.0 numpy==2.5.5 cedarpy==4.12.2` on Python 3.12, then run

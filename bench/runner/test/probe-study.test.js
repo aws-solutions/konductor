@@ -111,6 +111,7 @@ test('refusal: another bench process, the root-cause driver, a live root-cause p
   const idle = 'bash\nnode --test bench/runner/test/x.test.js\nsleep 1\n';
   assert.equal(S.refusalReason({ procs: idle, rootcausePidFile: pidFile, ownPidFile: own }), null);
   assert.match(S.refusalReason({ procs: `${idle}node bench/runner/bench.js run --suite lite`, rootcausePidFile: pidFile }), /another bench process/);
+  assert.match(S.refusalReason({ procs: `${idle}node bench/bench.js run --suite lite`, rootcausePidFile: pidFile }), /another bench process/, 'a run through the top entry counts too (D-342)');
   assert.match(S.refusalReason({ procs: `${idle}bash /var/tmp/rootcause/run-all.sh`, rootcausePidFile: pidFile }), /root-cause driver/);
   fs.writeFileSync(pidFile, String(process.pid));
   assert.match(S.refusalReason({ procs: idle, rootcausePidFile: pidFile }), /root-cause run is alive/);
@@ -118,7 +119,7 @@ test('refusal: another bench process, the root-cause driver, a live root-cause p
   assert.equal(S.refusalReason({ procs: idle, rootcausePidFile: pidFile }), null, 'a stale pid does not refuse');
   fs.writeFileSync(own, String(process.ppid));
   assert.match(S.refusalReason({ procs: idle, ownPidFile: own }), /already running/);
-  assert.equal(S.refusalReason({ procs: 'node bench/scripts/probe-study.js plan\nnode bench/runner/bench.js probe-report --run x --out y\ngrep bench/runner/bench.js' }), null);
+  assert.equal(S.refusalReason({ procs: 'node bench/scripts/probe-study.js plan\nnode bench/bench.js probe-report --run x --out y\ngrep bench/runner/bench.js' }), null);
 });
 
 test('the generated driver names the same flags as the root-cause driver and carries no internal marker', () => {

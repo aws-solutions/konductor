@@ -528,7 +528,7 @@ test('probe-report writes the report files, honours the fractional scoring profi
   finish(c, `Token ${TOKEN}`);
   mkRun(path.join(r, 'runs'), { arm: 'k-canary', task: 'probe-canary', agent: 'k-tpm', events: c });
   fs.writeFileSync(path.join(r, 'arms.json'), JSON.stringify({ canary: { token: TOKEN } }));
-  const bench = path.join(__dirname, '..', 'bench.js');
+  const bench = path.join(__dirname, '..', '..', 'bench.js');
   const res = spawnSync(process.execPath, [bench, 'probe-report', '--run', path.join(r, 'runs'), '--out', out, '--scoring', path.join(__dirname, '..', '..', 'profiles', 'scoring-fractional.json'), '--arms-file', path.join(r, 'arms.json')], { encoding: 'utf8' });
   assert.equal(res.status, 0, res.stderr);
   for (const f of ['probe-report.md', 'probe-report.json', 'probe-runs.jsonl', 'judge-queue.json']) assert.ok(fs.existsSync(path.join(out, f)), f);
@@ -542,7 +542,7 @@ test('probe-report writes the report files, honours the fractional scoring profi
 });
 
 test('probe-report refuses a missing --run or --out and a directory with no runs', () => {
-  const bench = path.join(__dirname, '..', 'bench.js');
+  const bench = path.join(__dirname, '..', '..', 'bench.js');
   assert.notEqual(spawnSync(process.execPath, [bench, 'probe-report', '--out', '/tmp/x'], { encoding: 'utf8' }).status, 0);
   const r = root();
   assert.notEqual(spawnSync(process.execPath, [bench, 'probe-report', '--run', r, '--out', path.join(r, 'o')], { encoding: 'utf8' }).status, 0);

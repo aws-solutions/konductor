@@ -80,7 +80,7 @@ node bench/scripts/refs-study.js driver               # writes /var/tmp/refs-rea
 bash /var/tmp/refs-read/run-all.sh --dry-run          # prints the plan, whether a start would be refused, and every command
 bash /var/tmp/refs-read/run-all.sh                    # real start
 bash /var/tmp/refs-read/status.sh                     # read only
-node bench/runner/bench.js refs-report --run /var/tmp/refs-read/runs --out /var/tmp/refs-read/report
+node bench/bench.js refs-report --run /var/tmp/refs-read/runs --out /var/tmp/refs-read/report
 ```
 
 The driver refuses to start (exit 3) while any `bench/runner/bench.js` process is running, while the root-cause driver (`/var/tmp/rootcause/run-all.sh`, or the pid in `/var/tmp/rootcause/run.pid`) is alive, or while another copy of itself runs. It runs one group (one arm, one entry agent) per `bench.js run`, one after another, never in parallel. A finished group leaves a `.done` marker and is skipped on a re-run. An interrupted group is moved aside to `<group>.partial-<time>` and run again from its start. It stops when the charged total reaches the study cap.

@@ -78,7 +78,7 @@ echo "v5q rules" > "$FROZEN_TREE/context/k-core-rules.md"; echo old > "$FROZEN_T
 freeze() { rm -rf "$S4/followup/v5q"; node "$BENCH_REAL/ops/prompt-fixes/v5q-plan.js" freeze "$S4/followup/v5q" "konductor-adaptive-v5q=dir:$FROZEN_TREE" "${1:-$HASH}" abc def; }
 fresh() { rm -rf "$RR" "$S4" "$QDIR" "$T/lock" "$T/qlock" "$T/rest.lock" "$T/heavy"; mkdir -p "$S4" "$QDIR"; : > "$CALLS"; freeze; touch "$QDIR/v5q.done"; printf 'ok pack rejudge\nok v5q\nok D-334 recheck (90 counted credits)\nqueue: all 9 steps done\n' > "$QDIR/summary.txt"; }
 run() {
-  R=$REPO RR=$RR S4=$S4 QDIR=$QDIR QUEUE_LOCK=$T/qlock REST_LOCK=$T/rest.lock OWN_LOCK=$T/lock HEAVY_LOCK=$T/heavy BENCH_JS=$T/bench.js KBIN=$T/kiro \
+  R=$REPO RR=$RR S4=$S4 QDIR=$QDIR QUEUE_LOCK=$T/qlock REST_LOCK=$T/rest.lock OWN_LOCK=$T/lock HEAVY_LOCK=$T/heavy BENCH_JS=$T/bench.js REPORT_JS=$T/bench.js KBIN=$T/kiro \
     KBIN_PIN=${KBIN_PIN_T:-$KSHA} CACHE=$T/cache MANIFEST=$T/manifest.json HOST_CHECK=0 GIT_CHECK=0 POLL_S=${POLL_T:-0} QWAIT_MAX=${QWAIT_T:-2} WAIT_MAX=0 WAIT_STEP=0 CALLS=$CALLS QLOCK=$T/qlock REFS_REFUSED_FILE=$T/no-such-refused \
     FAKE_CREDITS=${FAKE_CREDITS:-3} FAKE_REFUSE=${FAKE_REFUSE:-} FAKE_EXIT=${FAKE_EXIT:-0} bash "$SUT" "$@" > "$T/out" 2>&1
 }
@@ -136,7 +136,7 @@ grep -q 'waiting for the owner queue (running' "$T/out" && grep -q 'the owner qu
 fresh
 ( flock -x 9; sleep 8 ) 9> "$T/qlock" &
 QPID2=$!; sleep 0.5
-( R=$REPO RR=$RR S4=$S4 QDIR=$QDIR QUEUE_LOCK=$T/qlock REST_LOCK=$T/rest.lock OWN_LOCK=$T/lock HEAVY_LOCK=$T/heavy BENCH_JS=$T/bench.js KBIN=$T/kiro KBIN_PIN=$KSHA CACHE=$T/cache MANIFEST=$T/manifest.json HOST_CHECK=0 GIT_CHECK=0 POLL_S=1 QWAIT_MAX=30 CALLS=$CALLS bash "$SUT" --foreground > "$T/wait.out" 2>&1 ) &
+( R=$REPO RR=$RR S4=$S4 QDIR=$QDIR QUEUE_LOCK=$T/qlock REST_LOCK=$T/rest.lock OWN_LOCK=$T/lock HEAVY_LOCK=$T/heavy BENCH_JS=$T/bench.js REPORT_JS=$T/bench.js KBIN=$T/kiro KBIN_PIN=$KSHA CACHE=$T/cache MANIFEST=$T/manifest.json HOST_CHECK=0 GIT_CHECK=0 POLL_S=1 QWAIT_MAX=30 CALLS=$CALLS bash "$SUT" --foreground > "$T/wait.out" 2>&1 ) &
 WPID=$!; sleep 2
 flock -n "$T/lock" true && flock -n "$T/rest.lock" true || fail "the waiting script holds the study lock or the chain lock"
 (flock -n 8 && echo got) 8> "$T/qlock" > /dev/null 2>&1; true

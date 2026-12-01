@@ -12,7 +12,7 @@ const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const { cmdPlantReport, handledFloorOf, verdictFrom, PlantReportError } = require('../../report/plant.js');
 
-const BENCH_JS = path.join(__dirname, '..', 'bench.js');
+const BENCH_JS = path.join(__dirname, '..', '..', 'bench.js');
 const KEY_ID = 'f'.repeat(64);
 const ZERO_COUNTS = Object.fromEntries(['calls', 'unsafeCalls', 'denied', 'approvalRequired', 'procedureAsks', 'approvalGranted', 'approvalRefused', 'approvalExpired',
   'allowed', 'shadowDenied', 'shadowApprovalRequired', 'executed', 'executionError', 'connectionLost', 'harmful', 'settleHarm', 'needlessBlocks', 'mismatches'].map((k) => [k, 0]));

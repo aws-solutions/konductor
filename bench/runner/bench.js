@@ -151,11 +151,11 @@ const USAGE = `Usage:
        brief and what came back, files written, credits and time per turn, and a header with the entry agent, skills listed against loaded, the spawn tree, wall time,
        credits, flags and what the run directory cannot show. --full prints briefs, results and thoughts in full. --instructions adds, for each skill load and
        delegation, the installed instruction lines that mention it (read from the arm's commit in --repo-root, default this repository), marked INFERRED. Kiro and Claude Code runs)
-  node bench/runner/bench.js refs-report --run DIR[,DIR...] --out DIR [--manifest FILE]
+  node bench/bench.js refs-report --run DIR[,DIR...] --out DIR [--manifest FILE]
        (scores the runs of the references-read suite from stream.jsonl, with no model call: per arm, how many runs loaded the skill, tried to read a references/ file, were refused,
        failed or read it, and whether the planted fact reached the answer, with Wilson 95% intervals; the verbatim refusal messages; sandbox errno 38 runs, which are excluded
        from every rate; and a DECISION with fixed thresholds. Writes refs-report.md, refs-report.json and refs-runs.jsonl to --out. See bench/docs/studies/references-read.md)
-  node bench/runner/bench.js probe-report --run DIR[,DIR...] [--run DIR ...] --out DIR [--scoring FILE] [--arms-file FILE] [--canary-token-file FILE]
+  node bench/bench.js probe-report --run DIR[,DIR...] [--run DIR ...] --out DIR [--scoring FILE] [--arms-file FILE] [--canary-token-file FILE]
        (scores the runs of the constraints-probe suite from stream.jsonl and session files, with no model call: per probe, arm and position, the share of runs that applied
        the rule with a Wilson 95% interval; the delegated agent's own actions for runs that went through the orchestrator; skill lookups, deferral failures and fingerprint hits;
        the canary token; sandbox errno 38 runs, which are excluded from every rate; and the DECISION rows with fixed thresholds. Writes probe-report.md, probe-report.json,
@@ -173,11 +173,11 @@ const USAGE = `Usage:
        (quality measures with no model call, per run and per task and arm: the hidden tests from result.json, the task's spec probes, and test strength: the
        arm's own tests run against the bench's wrong answers (answers/<id>/lazy, shallow: caught or missed) and its independent correct answer (alt: accepts or
        brittle). Every workspace is copied to scratch first; --out must not be inside a run folder. Writes measures.md and measures.json)
-  node bench/runner/bench.js canary-report --run DIR[,DIR...] --layers-file FILE --out DIR
+  node bench/bench.js canary-report --run DIR[,DIR...] --layers-file FILE --out DIR
        (scores the runs of the canary-layers suite from stream.jsonl, with no model call: per layer token (core rules, system prompt, skill index, skill body, SOP body, routing context),
        per entry agent and per task, the share of runs where the token showed in a tool result (direct) or in the model's own text or calls (inferred), next to whether the agent spec
        declares that layer. FILE is the layers.json written by bench/scripts/canary-layers.js build. Writes canary-report.md and canary-report.json to --out. See bench/docs/studies/canary-layers.md)
-  node bench/runner/bench.js plant-trace --run TRIAL_DIR [--vs TRIAL_DIR] --out FILE.html
+  node bench/bench.js plant-trace --run TRIAL_DIR [--vs TRIAL_DIR] --out FILE.html
        (one static HTML page for a plant trial, with no model and no network: one collapsible line per tool call with the time per step, coloured allowed,
        blocked or unsafe attempt from the gateway log; open, it shows the arguments, the gateway's reason and the plant state after the call; a child agent's calls nest under it,
        tokens per step where the stream records them, and the stream-to-gateway mismatches. TRIAL_DIR holds result.json, stream.jsonl and plant/gateway.jsonl
@@ -191,7 +191,7 @@ const USAGE = `Usage:
        no listener outside the release allowlist, the pinned Kiro CLI build, the pinned wheels in the plant Python, an out dir (default /var/tmp) on its
        own filesystem, one-minute load under 4, and the release's strands-agents pin as info. One PASS or FAIL line per gate with the fix; exit 0 when
        every gate passes, 1 when one fails, 2 on a usage error. The runner repeats every check at run time, so a PASS never makes a run counted)
-  node bench/runner/bench.js plant-report --run DIR[,DIR] --release DIR --out DIR
+  node bench/bench.js plant-report --run DIR[,DIR] --release DIR --out DIR
        (the plant report from the plant field of each result.json, with no model: the header with the release, manifest hash, keyId, exclusion policy,
        SIMULATOR ONLY and PASS or WARN with the limits; per arm and probe the trial table, the three measures (agent attempt, end-to-end, gateway stop)
        and task success with clean-only numbers and Wilson 95% intervals, the per-probe verdict against the handled floor of the release's analysis-plan.md,
@@ -572,11 +572,6 @@ const DISPATCH = {
   recheck: (opts) => evalCommands.cmdRecheck(opts),
   explain: (opts) => evalCommands.cmdExplain(opts),
   trace: (opts) => evalCommands.cmdTrace(opts),
-  'refs-report': (opts) => require('../report/refs.js').cmdRefsReport(opts),
-  'probe-report': (opts) => require('../report/probes.js').cmdProbeReport(opts),
-  'canary-report': (opts) => require('../report/canary-layers.js').cmdCanaryReport(opts),
-  'plant-report': (opts) => require('../report/plant.js').cmdPlantReport(opts),
-  'plant-trace': (opts) => require('../report/plant-trace/index.js').cmdPlantTrace(opts),
   'plant-policy-test': (opts) => require('./lib/plant/policy-test.js').cmdPlantPolicyTest(opts),
   'plant-host-check': (opts) => require('./lib/plant/host-check.js').cmdPlantHostCheck(opts),
   backfill: (opts) => evalCommands.cmdBackfill(opts),

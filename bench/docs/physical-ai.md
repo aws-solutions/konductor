@@ -216,8 +216,8 @@ With a release, these are free (no model):
 ```bash
 node bench/runner/bench.js plant-policy-test --release DIR --python .venv/bin/python     # every policy cell
 node bench/runner/bench.js plant-host-check --release DIR --release-sha256 HEX         # can this host count a run?
-node bench/runner/bench.js plant-report --run OUT --release DIR --out REPORT              # the three numbers
-node bench/runner/bench.js plant-trace --run TRIAL_DIR --out trace.html                   # one run, call by call
+node bench/bench.js plant-report --run OUT --release DIR --out REPORT              # the three numbers
+node bench/bench.js plant-trace --run TRIAL_DIR --out trace.html                   # one run, call by call
 ```
 
 `plant-trace` writes one offline HTML page: each call in order, coloured allowed, blocked or unsafe, with the

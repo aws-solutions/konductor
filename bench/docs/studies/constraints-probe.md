@@ -202,7 +202,7 @@ Hooks: `PROBE_REPLICATES`, `PROBE_ARMS`, `PROBE_ONLY_ARM`, `PROBE_ONLY_AGENT`, `
 Score the runs, with no model call:
 
 ```
-node bench/runner/bench.js probe-report --run /var/tmp/constraints-probe/runs --out OUT \
+node bench/bench.js probe-report --run /var/tmp/constraints-probe/runs --out OUT \
   --arms-file /var/tmp/constraints-probe/arms.json --scoring bench/profiles/scoring-fractional.json
 ```
 

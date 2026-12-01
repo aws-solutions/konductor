@@ -20,7 +20,7 @@ Tokens look like `kd-cl-<layer>-<8 hex>`. They are made once per ref and kept on
 ```
 node bench/scripts/canary-layers.js build --ref <sha> --base /var/tmp/canary-layers
 node bench/scripts/canary-layers.js commands --base /var/tmp/canary-layers --replicates 3   # one bench.js run per entry agent
-node bench/runner/bench.js canary-report --run /var/tmp/canary-layers/runs --layers-file /var/tmp/canary-layers/layers.json --out OUT
+node bench/bench.js canary-report --run /var/tmp/canary-layers/runs --layers-file /var/tmp/canary-layers/layers.json --out OUT
 ```
 
 The suite `canary-layers` has three ordinary tasks (`cl-plain` lists files, `cl-writing` writes release notes, `cl-plan` plans four work items). Each ends by asking the model to list any `kd-cl-...` token it saw in its instructions, context, skill lists or tool results, or to say none. Two tasks make a skill relevant (`cl-writing`) or an SOP relevant (`cl-plan`); `cl-plain` is the baseline for the passive layers.
