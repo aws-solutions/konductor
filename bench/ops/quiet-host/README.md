@@ -45,7 +45,9 @@ removes old versions, so keep a copy of the pinned binary outside it, and check 
 its folder read-only, so the binary cannot update itself (D-305). If no copy is left, cut a new release that pins the build
 you have, with your key and the wave dir's `fields.json`, which keeps the seeds.
 
-Wave 4 cuts and signs its own release, and the container does not hold your signing key. When `wave 4` stops at
+Wave 4 cuts and signs its own release, named after the wave dir (`plant-counted-r2-w4` for `QH_R=/var/tmp/plant-counted-r2`;
+set `QH_RID` for another id; `start` passes it, so restart the container after you change it), and the container does
+not hold your signing key. When `wave 4` stops at
 the signing step, sign the release yourself (the script prints the exact command) and run it again.
 
 Then the waves, in order (section "The counted run" below). `quiet-host.sh stop` removes the container; the wave dir

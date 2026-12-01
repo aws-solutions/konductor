@@ -11,9 +11,9 @@
 #   bash "$CHECKOUT/bench/scripts/plant-wave.sh" 4 --plan          # free: tasks, trials, ceiling, expected credits
 #   bash "$CHECKOUT/bench/scripts/plant-wave.sh" --list            # print the wave table
 #
-# Wave 4 (D-249) runs two parts from its own signed release plant-counted-r1-w4, cut only then so the held-back
-# variants stay off the host until the last wave: the normal tasks three times each, then the held-back variants. The
-# second part's ceiling is what the wave's 52 credits leave after the first part's spend.
+# Wave 4 (D-249) runs two parts from its own signed release $PLANT_RID-w4 (plant-counted-r1-w4), cut only then so
+# the held-back variants stay off the host until the last wave: the normal tasks three times each, then the held-back
+# variants. The second part's ceiling is what the wave's 52 credits leave after the first part's spend.
 #
 # Overrides are PLANT_* only. Bare R / CHECKOUT / VENV / OUT / KBIN from the shell are IGNORED, because a stale one
 # has broken runs; set the PLANT_* name to override a default:
@@ -23,6 +23,8 @@
 #   PLANT_KBIN      the native kiro-cli binary, for the pin (default: the pinned 3.7.0 build in /var/tmp/k2x2/bin, SHA-256 checked)
 #   PLANT_KEY       the Ed25519 signing key (default: ~/.plant-release-key/private.pem)
 #   PLANT_R         the working dir for the cut release and the wave out dirs (default: /var/tmp/plant-counted-r1)
+#   PLANT_RID       the release id a cut is signed with (default: plant-counted-r1; wave 4 adds -w4), so a cut in the
+#                   r2 folder carries an r2 name (D-319); letters, digits, dot, dash and underscore only
 #   PLANT_KEYS      a pinned-keys file for the `verify` step (default: the runner's own); the test sets a throwaway
 #   PLANT_NORMAL    wave 4: a folder holding the normal tasks plant-n*.json (required for wave 4; no default)
 #   PLANT_HELDBACK_SHA256  wave 4: the held-back folder hash recorded at freeze (default: the first word of
@@ -112,6 +114,10 @@ tasks_of() {
 count_csv() { if [ -n "$1" ]; then printf '%s' "$1" | tr ',' '\n' | grep -c .; else echo 0; fi; }
 expected() { awk -v t="$1" -v m="$MEAN_CREDITS" 'BEGIN{printf "%.1f", t * m}'; }
 
+RID=${PLANT_RID:-plant-counted-r1}
+case "$RID" in *[!A-Za-z0-9._-]*|.*) stop "PLANT_RID ($RID) may hold only letters, digits, dot, dash and underscore, and must not start with a dot" ;; esac
+[ "$WAVE" = 4 ] && RID=$RID-w4
+
 # --- --plan: free, no venv, key or kiro-cli; what the wave would run and spend ---
 if [ "$PLAN" = 1 ]; then
   all=0
@@ -122,6 +128,7 @@ if [ "$PLAN" = 1 ]; then
     say "part $part: $n tasks x 2 arms x $reps $rword = $trials trials; ceiling $ceil credits; expected about $(expected "$trials") credits"
   done <<<"$PARTS"
   say "wave $WAVE total: $all trials, ceiling $CEIL credits, expected about $(expected "$all") credits (pilot mean $MEAN_CREDITS a trial)"
+  say "release id $RID (a cut is signed with it; a signed release in PLANT_R is reused as it is)"
   say "free checks first: bash $here/plant-wave.sh $WAVE --prepare-only"
   say "paid run (owner): bash $here/plant-wave.sh $WAVE"
   exit 0
@@ -151,8 +158,8 @@ case "$VENV" in */shims/*) stop "PLANT_VENV is a version-manager shim ($VENV); u
 
 KEY=${PLANT_KEY:-$HOME/.plant-release-key/private.pem}
 R=${PLANT_R:-/var/tmp/plant-counted-r1}
-REL="$R/release"; FIELDS="$R/fields.json"; SHAFILE="$R/release.sha256"; RID=plant-counted-r1
-if [ "$WAVE" = 4 ]; then REL="$R/release-w4"; FIELDS="$R/fields-w4.json"; SHAFILE="$R/release-w4.sha256"; RID=plant-counted-r1-w4; fi
+REL="$R/release"; FIELDS="$R/fields.json"; SHAFILE="$R/release.sha256"
+if [ "$WAVE" = 4 ]; then REL="$R/release-w4"; FIELDS="$R/fields-w4.json"; SHAFILE="$R/release-w4.sha256"; fi
 export TMPDIR=/tmp
 BJ=(node "$CHECKOUT/bench/runner/bench.js")
 TOOL="$CHECKOUT/bench/physical/ci/plant-release.js"
@@ -162,7 +169,7 @@ say "wave $WAVE: $(printf '%s\n' "$PARTS" | awk '{printf "%s%s %s (%s credits)",
 say "  $NOTE; ceiling $CEIL credits, isolation $ISO"
 say "  CHECKOUT=$CHECKOUT"
 say "  CS=$CS   VENV=$VENV ($("$VENV" --version 2>&1))"
-say "  KBIN=$NB ($("$NB" --version 2>/dev/null | head -1))   R=$R"
+say "  KBIN=$NB ($("$NB" --version 2>/dev/null | head -1))   R=$R   RID=$RID"
 
 # --- cut and sign the release once; reuse it across waves so the seeds stay stable (wave 4 cuts its own) ---
 if [ -f "$REL/manifest.json.sig" ] && [ -f "$SHAFILE" ]; then

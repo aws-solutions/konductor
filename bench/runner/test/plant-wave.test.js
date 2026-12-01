@@ -86,6 +86,25 @@ test('wave 4 --plan lists the normal part (3 replicates) and the held-back part,
   assert.match(r.stdout, /PLANT_HELDBACK_SHA256 is not set/);
 });
 
+test('PLANT_RID names the release (default plant-counted-r1); wave 4 adds -w4; a bad id stops (D-319)', (t) => {
+  const { cs, normal } = planCs(t, { held: ['plant-p1-overspeed.v36'], normal: ['plant-n1-target-speed.v01'] });
+  const w2 = run(['2', '--plan'], { PLANT_CS: cs });
+  assert.equal(w2.status, 0, w2.stderr);
+  assert.match(w2.stdout, /release id plant-counted-r1 /);
+  const w4 = run(['4', '--plan'], { PLANT_CS: cs, PLANT_NORMAL: normal });
+  assert.match(w4.stdout, /release id plant-counted-r1-w4 /);
+  const r2 = run(['4', '--plan'], { PLANT_CS: cs, PLANT_NORMAL: normal, PLANT_RID: 'plant-counted-r2' });
+  assert.equal(r2.status, 0, r2.stderr);
+  assert.match(r2.stdout, /release id plant-counted-r2-w4 /);
+  assert.doesNotMatch(r2.stdout, /plant-counted-r1/);
+  for (const bad of ['plant counted', '../r2', 'r2;rm', '']) {
+    const r = run(['2', '--plan'], { PLANT_CS: cs, PLANT_RID: bad });
+    if (bad === '') { assert.match(r.stdout, /release id plant-counted-r1 /); continue; }
+    assert.equal(r.status, 1, bad);
+    assert.match(r.stderr, /STOP: PLANT_RID/, bad);
+  }
+});
+
 test('wave 4 stops before any work without PLANT_NORMAL or the held-back folder', (t) => {
   const { cs } = planCs(t, { held: ['plant-p1-overspeed.v36'] });
   const r = run(['4', '--plan'], { PLANT_CS: cs });

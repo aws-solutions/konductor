@@ -16,7 +16,8 @@
 # Inputs (env): QH_CHECKOUT a konductor checkout of feat/bench-pilot-nk for the run (not the ops checkout; it is
 # mounted read-write); QH_CS the private counted-set folder (read-only); QH_NORMAL the folder of plant-n*.json normal
 # tasks (read-only; wave 4); QH_R the wave dir with the signed release, default /var/tmp/plant-counted-r1; QH_KIRO the
-# native pinned kiro-cli binary (read-only). QH_DOCKER the docker command (tests). QH_UID the owner's uid (default id -u).
+# native pinned kiro-cli binary (read-only). QH_RID the release id for a cut (default the name of QH_R; wave 4 adds
+# -w4). QH_DOCKER the docker command (tests). QH_UID the owner's uid (default id -u).
 
 set -euo pipefail
 DOCKER=${QH_DOCKER:-docker}
@@ -32,6 +33,8 @@ CMD=$1; shift
 
 # Every input is bound here, at the top, so each subcommand sees the same values under set -u.
 CHECKOUT=${QH_CHECKOUT:-}; CS=${QH_CS:-}; NORMAL=${QH_NORMAL:-}; R=${QH_R:-$R_IN}; KIRO=${QH_KIRO:-}; UID_=${QH_UID:-$(id -u)}
+# The release id a cut inside is signed with: the wave dir's own name (plant-counted-r2), not the r1 mount point (D-319).
+RID=${QH_RID:-$(basename "$R")}
 
 inputs_ok() {
   [ -n "$CHECKOUT" ] && [ -f "$CHECKOUT/bench/runner/bench.js" ] || stop "set QH_CHECKOUT to a konductor checkout of feat/bench-pilot-nk (its bench/runner/bench.js must exist)"
@@ -64,6 +67,7 @@ run_args() {
     -v "$CHECKOUT:/work/konductor" -v "$CS:/work/plant-counted-set:ro" -v "$NORMAL:/work/normal:ro"
     -v "$R:$R_IN" -v "$(dirname "$KIRO"):/opt/kiro-cli:ro"
     -e PLANT_CHECKOUT=/work/konductor -e PLANT_CS=/work/plant-counted-set -e PLANT_NORMAL=/work/normal -e PLANT_R=$R_IN
+    -e "PLANT_RID=$RID"
     -e "PLANT_KBIN=/opt/kiro-cli/$(basename "$KIRO")" -e PLANT_VENV=/opt/venv/bin/python -e TMPDIR=/tmp
     -e PATH=/opt/kiro-cli:/usr/local/bin:/usr/bin:/bin
     "$IMAGE" sleep infinity)

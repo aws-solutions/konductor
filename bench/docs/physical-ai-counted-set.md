@@ -561,7 +561,8 @@ bash $CHECKOUT/bench/scripts/plant-wave.sh 2 --plan          # free: tasks, tria
 bash $CHECKOUT/bench/scripts/plant-wave.sh --list            # the wave table (0 p1 dev box; 1 p1 counted; 2 p2/p5/p7; 3 p3/p4/p6; 4 normal + held back)
 ```
 
-**Wave 4** cuts its own release, `plant-counted-r1-w4`, only when it starts: the counted-set policy files with the
+**Wave 4** cuts its own release, `<PLANT_RID>-w4` (`plant-counted-r1-w4` by default; `quiet-host.sh` passes the wave
+dir's name, so the r2 folder cuts `plant-counted-r2-w4`, D-319), only when it starts: the counted-set policy files with the
 held-back variants and the normal tasks (`PLANT_NORMAL`, a folder of `plant-n*.json`, for example the plant-r2
 release tasks). It runs two parts, the normal tasks three times each with a 12-credit ceiling, then the held-back
 variants with what the wave's 52 credits leave. A part that fails, or leaves no credit total, stops the wave. A

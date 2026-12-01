@@ -49,6 +49,11 @@ for want in '--security-opt seccomp=unconfined' '--security-opt systempaths=unco
   "$T/kiro:/opt/kiro-cli:ro" 'PLANT_KBIN=/opt/kiro-cli/kiro-cli' 'PLANT_VENV=/opt/venv/bin/python' 'PATH=/opt/kiro-cli:' '--name konductor-quiet'; do
   case "$run" in *"$want"*) ;; *) fail "start lacks $want: $run" ;; esac
 done
+# the release id a cut is signed with is the wave dir's own name (QH_R), not the r1 mount point inside (D-319)
+case "$run" in *'PLANT_RID=r '*) ;; *) fail "start does not pass PLANT_RID from the wave dir's name: $run" ;; esac
+: > "$T/docker.log"
+QH_RID=plant-counted-r2 qh start >/dev/null
+grep -q 'PLANT_RID=plant-counted-r2 ' "$T/docker.log" || fail "start does not pass QH_RID as PLANT_RID: $(cat "$T/docker.log")"
 echo "case 2 ok: start is unpublished, unprivileged, own network"
 
 # 3. check runs the sandbox probe and plant-host-check inside; wave N runs plant-wave.sh N inside
