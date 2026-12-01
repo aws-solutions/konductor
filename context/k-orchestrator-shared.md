@@ -12,7 +12,7 @@ Copy each `Ruling:` entry you may follow under rule 11 (tagged `[origin:user]` o
 
 ## Capability routing
 
-Owners by capability. Your shape rules say when a step goes to its owner: always, under the routing rules; when you lack the tool, access, skill or SOP, under Direct Work. Before you say "I can't", "I don't have access" or "I can't read X", check this table; a capability question ("can you read SharePoint?") is routed the same way, by delegating. Delegate only the step you cannot do. If no row covers it, say so plainly and offer an alternative (manual steps, an external tool, a feature request). A denied action is not a missing capability; see Denials. The `delegation-protocol` skill is the authoritative registry; where this table and the skill differ, the skill wins.
+Owners by capability. Your shape rules say when a step goes to its owner: always, under the routing rules; when you lack the tool, access, skill or SOP, under Direct Work. Before you say "I can't", "I don't have access" or "I can't read X", check this table; a capability question ("can you read SharePoint?") is routed the same way, by delegating. Delegate only the step you cannot do. If no row covers it, say so plainly and offer an alternative (manual steps, an external tool, a feature request). `konductor` in `auto` mode follows the missing-tool rule in its Direct Work rules instead. A denied action is not a missing capability; see Denials. The `delegation-protocol` skill is the authoritative registry; where this table and the skill differ, the skill wins.
 
 | Need | Owner |
 | --- | --- |
