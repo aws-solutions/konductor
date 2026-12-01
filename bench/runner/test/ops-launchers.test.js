@@ -104,15 +104,15 @@ test('--check: a workspace of launchers passes; a plain copy, an unversioned scr
   assert.equal(clean.status, 0, clean.stdout);
   assert.match(clean.stdout, /^ok: every workspace owner script is a launcher/m);
 
-  fs.rmSync(path.join(ws, 'scripts', 'run-tonight.sh'));
-  fs.writeFileSync(path.join(ws, 'scripts', 'run-tonight.sh'), 'echo an edited copy\n');
+  fs.rmSync(path.join(ws, 'scripts', 'run-skill-keep-prune.sh'));
+  fs.writeFileSync(path.join(ws, 'scripts', 'run-skill-keep-prune.sh'), 'echo an edited copy\n');
   fs.writeFileSync(path.join(ws, 'scripts', 'run-new-thing.sh'), 'echo never versioned\n');
   fs.writeFileSync(path.join(ws, 'reports', 'next-experiment-2026-11-22', 'run-extra.sh'), 'echo never versioned\n');
-  const launcher = fs.readFileSync(path.join(ws, 'scripts', 'run-reruns.sh'), 'utf8').replaceAll('run-reruns.sh', 'run-gone.sh');
+  const launcher = fs.readFileSync(path.join(ws, 'scripts', 'run-skill-review.sh'), 'utf8').replaceAll('run-skill-review.sh', 'run-gone.sh');
   fs.writeFileSync(path.join(ws, 'scripts', 'run-gone.sh'), launcher);
   const r = make(ws, stub, '--check');
   assert.equal(r.status, 1);
-  assert.match(r.stdout, /plain copy of bench\/ops\/workspace\/run-tonight\.sh .*scripts\/run-tonight\.sh$/m);
+  assert.match(r.stdout, /plain copy of bench\/ops\/workspace\/run-skill-keep-prune\.sh .*scripts\/run-skill-keep-prune\.sh$/m);
   assert.match(r.stdout, /not in bench\/ops \(version it under bench\/ops\/workspace\/run-new-thing\.sh.*$/m);
   assert.match(r.stdout, /not in bench\/ops \(version it under bench\/ops\/next-experiment-2026-11-22\/run-extra\.sh/m);
   assert.match(r.stdout, /launcher with no versioned script bench\/ops\/workspace\/run-gone\.sh/m);
@@ -121,12 +121,12 @@ test('--check: a workspace of launchers passes; a plain copy, an unversioned scr
 
 test('a file that is not a launcher is refused without --replace, and a rerun over launchers is clean', (t) => {
   const { ws, stub } = setUp(t);
-  const own = path.join(ws, 'scripts', 'run-tonight.sh');
+  const own = path.join(ws, 'scripts', 'run-skill-keep-prune.sh');
   fs.mkdirSync(path.dirname(own), { recursive: true });
   fs.writeFileSync(own, 'echo the owner edit\n');
   const r = make(ws, stub);
   assert.equal(r.status, 1);
-  assert.match(r.stdout, /refused \(not a launcher; back it up and pass --replace\): .*run-tonight\.sh/);
+  assert.match(r.stdout, /refused \(not a launcher; back it up and pass --replace\): .*run-skill-keep-prune\.sh/);
   assert.equal(fs.readFileSync(own, 'utf8'), 'echo the owner edit\n');
   assert.equal(make(ws, stub, '--replace').status, 0);
   const again = make(ws, stub);

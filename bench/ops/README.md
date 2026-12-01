@@ -67,10 +67,6 @@ is the docs owner's page and points here.
 | `lite-rejudge-estimate.js` | Free cost estimate for `run-lite-rejudge.sh --plan`. |
 | `lite-rejudge-gap.js` | The judged gap per task, first pass against the re-judge. Free. |
 | `rebuild-arm-venv.sh` | Checks (`--check`) or rebuilds the arm venv on a Python 3.12 outside the Kiro Crew runtime, with the pinned wheels; keeps the old one as `.broken`. Free; downloads wheels. |
-| `regate-open-set.sh` | The full conveyor open-set re-gate in one command. |
-| `run-after-tonight.sh` | Second unattended command of one night (2026-11-21). |
-| `run-all-in-order.sh` | Runs several owner commands one after another. |
-| `run-arm-and-ns-recheck.sh` | Free recheck after the 2026-11-22 morning failures. |
 | `run-arm-test-on-head.sh` | Runs `arm-signed-release-test-v2.sh` on the current origin head. |
 | `run-cc-plant-check-v2.sh` | The first real Claude Code plant check. Paid. |
 | `run-cc-plant-check.sh` | Superseded by `run-cc-plant-check-v2.sh`. |
@@ -83,18 +79,13 @@ is the docs owner's page and points here.
 | `run-debt-d159-rewrite.sh` | D-159: qwen3-coder-next rewrites `t3-db-order-history` and its key, then a gpt-5.6-luna recheck. Paid (cap 75 counted); `--plan` is free. |
 | `run-debt-d167-remap.sh` | D-167: glm-5 re-maps the 12 coverage-gap stage 1 tasks from the filled catalogue. Paid (cap 180 counted); `--plan` is free. |
 | `debt-open-rows.js` | Lists the rows of `bench/DEBT.md` that are not closed, with counts by status, owner and area. Free, read only. |
-| `dryrun-four.sh` | Free dry-run gate for four task prompts (t2, t4, t7), run from the ops checkout. |
 | `gen-recheck-report-2026-11-24.py` | Writes the recheck report of the 2026-11-24 batch from a queue file and its result files. Free. |
 | `t3-order-history-v9-bump.py` | Bumps t3-db-order-history from v8 to v9; refuses when a JSON round trip changes the file. Free. |
 | `run-full-suite-twice-v2.sh` | KR k485f5870: two full suite runs through `bench/scripts/test.sh --tap`, then the reading. Free. |
 | `run-fw30-rewrite.sh` | FW-30: the pilot tasks written again from `briefs-fw30.json`, deepseek-3.2 writes, glm-5 reviews. Paid (cap 120); `--dry-run` is free. |
 | `run-lite-judge.sh` | Judge pass of the LITE konductor-against-plain run. Paid (USD). |
 | `run-lite-konductor-v2.sh` | LITE konductor-against-plain run, v2. Paid. |
-| `run-lite-konductor.sh` | LITE konductor-against-plain run, v1. Paid. |
 | `run-lite-rejudge.sh` | Re-judge of the LITE run with the unquoted-evidence re-ask. Paid (USD). |
-| `run-morning.sh` | Third unattended command of one night (2026-11-21). |
-| `run-namespace-test-v2.sh` | DEBT D-165 second try: the namespace case with a Python that has pytest. |
-| `run-namespace-test.sh` | DEBT D-165: only the namespace case of `real-run.test.js` on the origin head. |
 | `run-physical-ai-wave0.sh` | Physical AI wave 0 in one command. |
 | `repin-plant-release.sh` | Cuts plant-counted-r2 from the signed plant-counted-r1 with only the Kiro CLI pin changed to 3.7.0, signs it with the owner's key. Free. |
 | `run-plant-wave1.sh` | The owner's one command for counted plant wave 1 (70 trials, cap 45) inside the quiet-host container: `--plan` is free; the paid run refuses while another step holds /var/tmp/konductor-prompt-fix.lock, checks the kiro-cli pin on host and in the container, the quiet-host check, and spend so far plus 15 against the cap. Results in /var/tmp/plant-counted-r2/out-wave1; ledger /var/tmp/plant-wave1-spend.tsv. |
@@ -108,8 +99,6 @@ is the docs owner's page and points here.
 | `run-pilot-v2-rerun.sh` | Keep-or-prune pilot rerun on baseline v2 with the FW-36 role line on both unit arms; needs the v2 sign-off and the Fable review mark (or `--skip-fable-review`). Paid (cap 3,240, `UNIT_CAP`); `--plan` is free. |
 | `run-pilot-v2-rewrite.sh` | Keep-or-prune pilot baseline v2: the 5 BAD tasks written again (deepseek-3.2 writes, glm-5 reviews), the other 10 copied byte for byte. Paid (cap 120, at most 4 calls); `--dry-run` is free. |
 | `run-prompt-fix-arms.sh` | Konductor prompt-fix study, three arms (vanilla, konductor-adaptive, konductor-coordinator): `--plan` builds and verifies the adaptive arm and batch C's git copy of CardDemo and prints the credit and judge forecast (free); `smoke`, `A`, `B`, `C` are the paid steps (`smoke8` and `smoke12` are the v3 smoke options, set `ADAPTIVE_WITH=v3` or `v4` and a new `S`: 8 runs of vanilla and the adaptive arm at cap 100, or all 12 at cap 170, run limit 25, each writing the gate) with their caps, the per-run credit check and the smoke gate; `judge` is the USD judge pass (read-view rubric, quality pack); `sign-carddemo-key --yes` records the owner's sign-off batch C needs; `rebook --yes` (free) moves the bench pin to a commit with the D-297 meter fix and un-books runs the old v3 estimate stopped under their limit; `repin-plan --yes` (free) records in a frozen plan the expect.json hash it left empty (D-307) and the owner-approved A and B caps (2,300 and 2,200, D-310), each under `repins`, and a step runs under `plan.json` `caps` when set; `reply-check --plan` (free) builds and verifies the candidate arm (fixes 1 to 9 plus P1 and P2) and prints the reply check's calls, `reply-check` (paid, caps 300 credits and USD 0.50) runs 12 early-stopped candidate runs, then the Claude reviewer (`REVIEWER`) and the non-Claude panel on 15 frozen prompts, and writes the side-by-side report in its own folder `$S/reply-check`; `reply-check --repin [--yes]` (free) moves that folder's frozen bench pin to a commit with the D-299 early-stop fix and tops up early stops booked at the floor to their measured spend. Paid. |
-| `run-reruns-2.sh` | Second rerun batch of the pilot waves. |
-| `run-reruns.sh` | Reruns of the pilot waves whose keys changed. |
 | `run-rejudge-v4.sh` | Re-judge of the prompt-fix v4 rubric pass (D-321): `--plan` (free) prints the checks, the probe and the caps; the paid start probes qwen3-coder-next, deepseek-3.2, glm-5 and minimax-m2.5 on 4 v4 runs in the read view (cap USD 10), picks the two non-gpt families that read at least 90% of the runs (else stops), then re-judges all v4 runs with gpt-5.6-luna and those two (cap USD 20) into `$S/rejudge`, never writing `$S/runs` or `$S/report`, and rebuilds the report into `$S/report-rejudge`. Paid. |
 | `sign-spec-probes.sh` | `[--by NAME]`: the owner's sign-off of the spec probe sets (DEBT D-325), free: runs the gate once, then per set prints the task, each probe's rule, the answer sets it passed and failed on and the reference gaps, asks `sign this set? [y/N]`, signs on y with `bench.js spec-probe-sign`, writes content-lock.json once at the end and lists which sets are signed. A person signs: run it in your own terminal. |
 | `test-sign-spec-probes.sh` | Stub test of `sign-spec-probes.sh` with a fake bench.js and content-lock.js: y signs, n, empty and end of input do not, --by wins over $USER, a failing gate is never offered, one lock write (6 cases). |
@@ -131,13 +120,9 @@ is the docs owner's page and points here.
 | `run-skill-keep-prune.sh` | Skill keep-or-prune stage 1, step B (paid; the owner approves each cap first): `controls` (the two controls, 240 calls, default cap 3600), `skill NAME` (one skill after the controls) and `first` (both for adversarial-design-review, cap 7200). Every paid call counts 15 credits and the ledger is read before each call; only the pinned kiro-cli (sha256 checked); `--plan` is free; refuses while another bench step holds the lock. |
 | `run-pack-rejudge.sh` | The blind quality-pack rejudge on the fixed pack (D-329 to D-331), owner terminal only: `--plan` (free) prints the 74 blind runs, the live judge calls, the estimate from the blind pass's ledgers, the cue check and the checks; the paid start (hard cap `PACK_CAP` USD 4, `PACK_RESERVE` 0.20 before each run, prompt-fix lock, pack pinned by `PACK_REV`, clean checkout) detaches, copies each blind run without its judgments into `$S/followup/pack-REV/runs`, judges it and builds the report. Paid. |
 | `run-standard-claude.sh` | STANDARD Claude Code step with this host's paths. |
-| `run-carddemo-next.sh` | The next two paid CardDemo steps in one command: refresh launchers, wait for load under 4, the non-Claude recheck, then batchday step 1. Paid. |
 | `run-standard-judge.sh` | STANDARD judge pass with this host's paths. |
 | `run-standard-quality-pack.sh` | Quality-dimensions judge pass over every judged STANDARD v2 unit, then the report with the pack. Paid (USD cap); `--plan` is free. |
 | `run-standard-v1.sh` | STANDARD run with this host's paths. |
-| `run-tonight.sh` | First unattended command of one night (2026-11-21). |
-| `run-wave0-fix.sh` | Finishes wave 0 after budget-skipped runs. |
-| `run-waves-after-10.sh` | Waits for a running pilot wave, then runs waves 11 and 12. |
 | `sign-arm-r2.sh` | Signs arm release plant-arm-r2 in one command. Free. |
 | `sign-arm-release.sh` | Signs the arm release in one command. |
 | `standard-kit-env.sh` | This host's paths for the STANDARD wrappers. Sourced, not run. |
@@ -168,7 +153,6 @@ is the docs owner's page and points here.
 | `test-run-pilot-v2-rerun.sh` | Paid-path test of `run-pilot-v2-rerun.sh` with the fake kiro-cli. Free. |
 | `test-run-pilot-v2-rewrite.sh` | Paid-path test of `run-pilot-v2-rewrite.sh` with the fake kiro-cli. Free. |
 | `test-run-pilot-wrappers.sh` | Stub run of the pilot wrappers on their paid paths, at this checkout's head. Free. The suite runs it where `KONDUCTOR_WS` is set. |
-| `test-run-wave0-fix.sh` | Test of `run-wave0-fix.sh`. Free. |
 | `test-sign-arm-r2.sh` | Test of `sign-arm-r2.sh` with a throwaway key. Free. |
 | `test-strands-counted-trial.sh` | Paid-path test of `strands-counted-trial.sh` with stubs. Free. |
 | `test-wave0-paid-path.sh` | Regression test of `run-physical-ai-wave0.sh` on its paid path. Free. |
