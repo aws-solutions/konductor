@@ -18,12 +18,16 @@ test('the seven signed batches (P8 dropped 2026-12-01), in order, with the caps 
   // The plant checks name the batch they wait for ('after'); appending them leaves P1 to P7 and their order as signed.
   assert.equal(B.prevOf('CC'), 'P4');
   assert.equal(B.prevOf('OC'), 'CC');
-  // CA resumes the STANDARD Claude Code arms (approved stage cap USD 180, of which stage 2 had spent 105.10) after P4.
-  assert.equal(B.prevOf('CA'), 'P4');
+  // CA resumes the STANDARD Claude Code arms (approved stage cap USD 180, of which stage 2 had spent 105.10).
+  // One line after P4, so only one batch starts at a time (Fable, 2026-12-01: CC, CA and P5 all waited on P4 and raced
+  // for the prompt-fix lock): P4 -> CC -> OC -> CA -> P5 -> P6 -> P7. P1 to P4 keep their order and waits.
+  const chain = ['P1', 'P2', 'P3', 'P4', 'CC', 'OC', 'CA', 'P5', 'P6', 'P7'];
+  assert.deepEqual(chain.map((id) => B.prevOf(id)), ['-', 'P1', 'P2', 'P3', 'P4', 'CC', 'OC', 'CA', 'P5', 'P6']);
+  const waiters = (id) => bs.filter((b) => B.prevOf(b.id, bs) === id).map((b) => b.id);
+  for (const b of bs) assert.ok(waiters(b.id).length <= 1, `only one batch waits on ${b.id}: ${waiters(b.id)}`);
   // P7 is FW-30 only: the 8,760 pilot ran on 2026-11-23 and is not spent again.
   assert.equal(B.capOf('P7', 'credits'), 120);
   assert.equal(B.prevOf('P1'), '-');
-  assert.equal(B.prevOf('P5'), 'P4');
   for (const b of bs) assert.ok(b.rows.length && b.rows.every((r) => /^D-\d+$/.test(r)), b.id);
   assert.throws(() => B.capOf('P9', 'usd'), /no batch P9/);
 });

@@ -380,8 +380,9 @@ ${[1, 2].map((i) => `D-255-map M${i} map glm-5 - t13-new-${i}`).join('\n')}
 
 function p5World(jobs = P5_JOBS) {
   const w = p3World();
-  fs.mkdirSync(path.join(w.env.DBROOT, 'P4'), { recursive: true });
-  fs.writeFileSync(path.join(w.env.DBROOT, 'P4', 'done'), '');
+  // P5 waits for CA, the last of the line P4 -> CC -> OC -> CA -> P5.
+  fs.mkdirSync(path.join(w.env.DBROOT, 'CA'), { recursive: true });
+  fs.writeFileSync(path.join(w.env.DBROOT, 'CA', 'done'), '');
   const jf = path.join(w.d, 'jobs.txt');
   fs.writeFileSync(jf, jobs);
   const t13 = path.join(w.d, 't13');
@@ -688,8 +689,8 @@ test('CC and OC: a binary off its pin, a refused read or a failed check stops th
  */
 function caWorld({ spent = 105.1023, exit = 0, py = '3.12.15' } = {}) {
   const w = world();
-  fs.mkdirSync(path.join(w.env.DBROOT, 'P4'), { recursive: true });
-  fs.writeFileSync(path.join(w.env.DBROOT, 'P4', 'done'), '');
+  fs.mkdirSync(path.join(w.env.DBROOT, 'OC'), { recursive: true });
+  fs.writeFileSync(path.join(w.env.DBROOT, 'OC', 'done'), '');
   const cc = path.join(w.d, 'standard-v2');
   fs.mkdirSync(path.join(cc, 'kit'), { recursive: true });
   fs.writeFileSync(path.join(cc, 'kit', 'helper.js'), `if (process.argv[2] === 'usd-spent') console.log(${spent});\n`);
@@ -707,7 +708,7 @@ test('CA: --plan prints the stage 2 spend against the USD 180 cap, the Python 3.
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /^batch CA: Claude Code arms resume/);
   assert.match(r.stdout, /cap .*no cap flag\): 0 counted credits, USD 180/);
-  assert.match(r.stdout, /batch P4 done \(now done\)/);
+  assert.match(r.stdout, /batch OC done \(now done\)/);
   assert.match(r.stdout, /stage 2 spent USD 105\.1023 of 180; USD 74\.8977 left, so batches start while USD 8 \(one run\) fits/);
   assert.match(r.stdout, new RegExp(`check: Python 3\\.12: ${py} \\(3\\.12\\.15, from --python\\)`));
   assert.match(r.stdout, /check: claude pin \/bin\/true: ok/);
@@ -763,4 +764,22 @@ test('CA: its test overrides need a test lock, and a kit variable set in the she
     assert.match(g.stderr, new RegExp(`refusing: ${v} is set in this shell`));
     assert.equal(calls(env).length, 0, v);
   }
+});
+
+test('the line after P4: P5 waits for CA, CA for OC, so with P4 done only CC may start', () => {
+  const { env } = p5World();
+  fs.rmSync(path.join(env.DBROOT, 'CA'), { recursive: true });
+  fs.mkdirSync(path.join(env.DBROOT, 'P4'), { recursive: true });
+  fs.writeFileSync(path.join(env.DBROOT, 'P4', 'done'), '');
+  const p5 = run('run-debt-p5.sh', env);
+  assert.notEqual(p5.status, 0);
+  assert.match(p5.stdout, /still waiting after 2 checks .*batch before: notstarted/);
+  const ca = caWorld();
+  fs.rmSync(path.join(ca.env.DBROOT, 'OC'), { recursive: true });
+  fs.mkdirSync(path.join(ca.env.DBROOT, 'P4'), { recursive: true });
+  fs.writeFileSync(path.join(ca.env.DBROOT, 'P4', 'done'), '');
+  const c = run('run-cc-arms-resume.sh', ca.env);
+  assert.notEqual(c.status, 0);
+  assert.match(c.stdout, /still waiting after 2 checks .*batch before: notstarted/);
+  assert.equal(calls(ca.env).length, 0);
 });

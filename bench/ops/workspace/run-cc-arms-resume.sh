@@ -17,7 +17,8 @@
 # PATH (the newest mise install first: it survives a Kiro Crew update), checked for its version. The kit gets a clean
 # environment with only these values; a kit variable set in the shell is refused.
 # The old chain's step 4, its three paid debt batches (rechecks 150, writers 195, maps 210), is not run: batches P1 to P7
-# replace them. It waits, holding no lock, for the owner queue, studies R and T and batches P1 to P4 (lib.sh).
+# replace them. It waits, holding no lock, for the owner queue, studies R and T and batch OC (lib.sh), the one before it in
+# the line P4 -> CC -> OC -> CA -> P5 (batches.json), so P1 to P4 and the plant checks are over first.
 set -u -o pipefail
 
 BATCH=CA

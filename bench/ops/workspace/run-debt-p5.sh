@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # run-debt-p5.sh: paid debt batch P5, the T13 authoring batch (DEBT D-255), signed by the owner on 2026-12-01 with cap 360 counted
-# credits (reports/debt-signoff-pack-2026-12-01.md). Owner terminal only; it starts after batch P4 is done.
+# credits (reports/debt-signoff-pack-2026-12-01.md). Owner terminal only; it starts after batch CA is done (batches.json: P4 -> CC -> OC -> CA -> P5).
 #
 #   bash run-debt-p5.sh --plan         free, writes nothing: the jobs, their calls and caps, the prep state, the waits and checks
 #   bash run-debt-p5.sh                PAID (Kiro credits): detaches (setsid nohup) and logs to /var/tmp/konductor-debt/P5/run.log
