@@ -37,7 +37,8 @@ if (plan) {
 const d = path.join(run, 'judge', 'quality-pack'); fs.mkdirSync(d, { recursive: true });
 const at = new Date().toISOString();
 const line = (judge, usd, cached) => JSON.stringify({ at, kind: 'judge', unit: 'usd', judge, mode: 'quality-pack', usd, cached, ok: true });
-fs.appendFileSync(path.join(d, 'credit-ledger.jsonl'), [line('glm-5', 0.02, false), line('minimax-m2.5', 0, false), line('gpt-5.6-luna', 0, true)].join('\n') + '\n');
+const anchorLive = fs.existsSync(path.join(__dirname, 'anchor-live'));
+fs.appendFileSync(path.join(d, 'credit-ledger.jsonl'), [line('glm-5', 0.02, false), line('minimax-m2.5', 0, false), line(opt('judges').split(',').pop(), 0, !anchorLive)].join('\n') + '\n');
 const rec = (judge, verdict) => ({ judge, packRevision: 'e1daa0ab7c06', criteria: [{ id: 'c1', status: 'judged', verdict }, { id: 'c2', status: 'judged', verdict: 'fail' }] });
 fs.writeFileSync(path.join(run, 'judgments-quality.json'), JSON.stringify({ records: [rec('glm-5', 'pass'), rec('minimax-m2.5', 'partial'), rec('gpt-5.6-luna', 'pass')] }));
 EOF
@@ -64,14 +65,14 @@ git -C "$T/jr" init -q && git -C "$T/jr" add -A && git -C "$T/jr" -c user.email=
 PIN=$(git -C "$T/jr" rev-parse HEAD)
 snapshot() { (cd "$STORED" && find . -type f -exec sha256sum {} + | sort); }
 BEFORE=$(snapshot)
-fresh() { rm -rf "$S/followup/panel-test-e1daa0ab7c06" "$T/calls" "$T/aws-expired" "$T/out" "$S/REFUSED"; find "$STORED" -name 'NOT-CACHED-*' -delete; echo 0.50 > "$T/load"; }
+fresh() { rm -rf "$S/followup/panel-test-e1daa0ab7c06" "$T/anchor-live" "$T/calls" "$T/aws-expired" "$T/out" "$S/REFUSED"; find "$STORED" -name 'NOT-CACHED-*' -delete; echo 0.50 > "$T/load"; }
 envs() { echo PATH="$T/bin:$PATH" KONDUCTOR_WS="$T/ws" S="$S" JP_SHEET="$T/sheet" JP_LOCK="$T/jp.lock" OWN_LOCK="$T/own.lock" JP_JR="$T/jr" JP_PIN="$PIN" R="$REPO" BENCH_JS="$T/bench.js" GIT_CHECK=0 LOADAVG="$T/load" HEAVY_LOCK="$T/heavy.lock" REFS_REFUSED_FILE="$S/REFUSED" WAIT_MAX=0 WAIT_STEP=1; }
 run() { env $(envs) bash "$SUT" "$@" > "$T/out" 2>&1; }
 paid() { awk '/plan=false/ { n++ } END { print n + 0 }' "$T/calls" 2> /dev/null || echo 0; }
 
 # 1. --plan: the calls, the worst case, the cap and the fit; nothing written, no paid call
 fresh; run --plan || fail "--plan exit"
-for s in 'calls: 6 live' 'worst case USD 0.24' 'cap USD 2 (fixed' 'fit: all items fit' 'glm-5 0.04; minimax-m2.5 0.04' 'beside the queue: yes' 'check: AWS profile default: ok' 'families glm, minimax' 'cached third judge gpt-5.6-luna' 'hashes to e1daa0ab7c06: ok'; do grep -qF "$s" "$T/out" || fail "--plan lacks '$s'"; done
+for s in 'calls: 6 live' 'worst case USD 0.3, counting each stored third judge' 'USD 0.24 with every stored call cached' 'cap USD 2 (fixed' 'fit: all items fit under USD 2, even if every stored call missed' 'glm-5 0.04; minimax-m2.5 0.04; gpt-5.6-luna 0.02; deepseek-3.2 0.03; qwen3-coder-next 0.03' 'Do not open the folder panel-test-e1daa0ab7c06/runs until the 30-cell blind sheet is rated: its folder names carry arm names.' 'beside the queue: yes' 'check: AWS profile default: ok' 'families glm, minimax' 'cached third judge gpt-5.6-luna' 'hashes to e1daa0ab7c06: ok'; do grep -qF "$s" "$T/out" || fail "--plan lacks '$s'"; done
 [ ! -e "$S/followup/panel-test-e1daa0ab7c06" ] && [ "$(paid)" = 0 ] || fail "--plan wrote or paid"
 ok
 # 2. --plan with a large charge already seen: only the items that fit are kept, the rest are named as dropped
@@ -89,10 +90,17 @@ grep -q 'plan=false' "$T/calls" || fail "no paid call"
 [ ! -e "$OUT/A/t1/vanilla/r1/judge/raw" ] && [ -e "$OUT/A/t1/vanilla/r1/judge/cache/abc.json" ] || fail "copy kept raw or lost the cache"
 grep -q '| glm-5 | glm | candidate | 6 | 50% | 100% |' "$S/followup/panel-test-e1daa0ab7c06/table.md" || fail "table: $(cat "$S/followup/panel-test-e1daa0ab7c06/table.md")"
 grep -q 'counted USD 0.24 of 2 (real 0.06)' "$T/out" || fail "counted line (minimax's 0 counts at its worst case)"
+grep -q 'item-01: judge (counted USD 0 of 2, worst case 0.1; cached third judge gpt-5.6-luna)' "$T/out" || fail "the item worst case leaves out the third judge"
+grep -qx 'Do not open the folder panel-test-e1daa0ab7c06/runs until the 30-cell blind sheet is rated: its folder names carry arm names.' "$S/followup/panel-test-e1daa0ab7c06/table.md" || fail "the table lacks the folder warning"
 [ "$(snapshot)" = "$BEFORE" ] || fail "the stored copy changed"
 grep -q -E 'vanilla|konductor-adaptive' "$S/followup/panel-test-e1daa0ab7c06/run.log" && fail "the log names a run or an arm"
 # a rerun resumes with no paid call
 : > "$T/calls"; run --foreground || fail "rerun exit"; [ "$(paid)" = 0 ] || fail "rerun paid"
+ok
+# 3b. a stored third judge whose cache missed at run time (asked live) counts at its worst case, so the cap still holds
+fresh; touch "$T/anchor-live"; run --foreground || fail "anchor-live exit: $(tail -2 "$T/out")"
+grep -q 'counted USD 0.3 of 2 (real 0.06)' "$T/out" || fail "a live third judge is not counted at its worst case: $(grep counted "$T/out" | tail -1)"
+rm -f "$T/anchor-live"
 ok
 # 4. the cap: an item whose worst case does not fit the counted spend stops before its call
 fresh; mkdir -p "$OUT/X/t/a/r1/judge/quality-pack"; date -u +%Y-%m-%dT%H:%M:%S.000Z > "$S/followup/panel-test-e1daa0ab7c06/started-at"

@@ -20,3 +20,6 @@ glm-5 map small 15                 every glm-5 map call, 0.22 to 0.26 (AUTHORING
 glm-5 unit-author small 15         kp-pilot author-ledger.jsonl, glm-5 one-turn no-tool unit-author calls 0.18 to 0.20 (2026-11-23); read by run-debt-p7.sh
 deepseek-3.2 unit-author small 15  kp-pilot author-ledger.jsonl, deepseek-3.2 one-turn no-tool review and recheck calls 0.70 to 1.40 (2026-11-23); read by run-debt-p7.sh
 glm-5 judge-usd small 0.04          k2x2 quality-pack judge ledgers, 76 glm-5 calls, highest 0.0342208 on a 30,592-token prompt (2026-11-19)
+gpt-5.6-luna judge-usd small 0.02   pack rejudge on e1daa0ab7c06, 80 live calls, highest 0.01402 (2026-12-01); the panel test counts it for its cached third judge
+deepseek-3.2 judge-usd small 0.03   pack rejudge on e1daa0ab7c06, 74 live calls, highest 0.02808 (2026-12-01)
+qwen3-coder-next judge-usd small 0.03  pack rejudge on e1daa0ab7c06, 75 live calls, highest 0.02269 (2026-12-01)

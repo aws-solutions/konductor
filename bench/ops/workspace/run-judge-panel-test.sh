@@ -76,12 +76,16 @@ jp_worst_of() {
   [ -d "$OUT" ] && [ -s "$DB/started-at" ] && seen=$(node "$RJ_JS" max-call "$OUT" "$(cat "$DB/started-at")" "$1")
   node -p "Math.max($(measured_of "$MEASURED" "$1" "$KIND" "$2"), $seen)"
 }
-# item_worst RUN: the worst case of an item: one call of each candidate on its stored prompt's size.
-item_worst() { local j w=0 z; z=$(jp_size_of "$1"); for j in ${CANDIDATES//,/ }; do w=$(calc "$w + $(jp_worst_of "$j" "$z")"); done; echo "$w"; }
+# item_worst RUN ANCHOR: the worst case of an item: one call of each candidate and of the stored third judge ANCHOR on its stored
+# prompt's size. The anchor's call is cached when the plan checks it, but it is counted too, so the cap holds even if that
+# cache missed at run time and the anchor were asked live (Fable, AGREE WITH A LIMIT on a3f231b8c).
+item_worst() { local j w=0 z; z=$(jp_size_of "$1"); for j in ${CANDIDATES//,/ } $2; do w=$(calc "$w + $(jp_worst_of "$j" "$z")"); done; echo "$w"; }
+# The line the plan and the table print: the run folders of the copy name the arms.
+FOLDER_WARN="Do not open the folder panel-test-e1daa0ab7c06/runs until the 30-cell blind sheet is rated: its folder names carry arm names."
 counted() {
   [ -d "$OUT" ] && [ -s "$DB/started-at" ] || { echo 0; return; }
   local j z=small pairs=
-  for j in ${CANDIDATES//,/ }; do pairs="$pairs${pairs:+,}$j=$(jp_worst_of "$j" "$z")"; done
+  for j in ${CANDIDATES//,/ } $ANCHORS; do pairs="$pairs${pairs:+,}$j=$(jp_worst_of "$j" "$z")"; done
   node "$RJ_JS" counted "$OUT" "$(cat "$DB/started-at")" "$pairs"
 }
 # anchor_of RUN: the stored judge whose call on RUN is cached (bench judge --plan on the stored copy, only read, finds the bundle
@@ -117,7 +121,7 @@ judge_item() {
   db_quiet judge
   jp_checks
   anchor=$(anchor_of "$run") || stop "$id: $anchor; nothing more started"
-  w=$(item_worst "$run")
+  w=$(item_worst "$run" "$anchor")
   left=$(calc "$CAP - $(counted)")
   node -e "process.exit($left >= $w ? 0 : 1)" || stop "cap: USD $(counted) counted of $CAP, and $id may cost up to $w; nothing more started"
   copy_run_clean "$STORED/$run" "$U"
@@ -135,27 +139,31 @@ jp_run_all() {
   since > /dev/null
   say "panel test: start ($CANDIDATES on pack $PACK_REV, cap USD $CAP; R $(git -C "$R" rev-parse --short HEAD 2> /dev/null))"
   while read -r id run; do judge_item "$id" "$run"; n=$((n + 1)); done < <(items)
-  node "$PT_JS" table "$SHEET" "$KEY" "$OUT" "$CANDIDATES" "$(stored_ref)" > "$DB/table.md" || stop "the table failed"
+  { node "$PT_JS" table "$SHEET" "$KEY" "$OUT" "$CANDIDATES" "$(stored_ref)" && echo && echo "$FOLDER_WARN"; } > "$DB/table.md" || stop "the table failed"
   say "panel test: $n items judged; counted USD $(counted) of $CAP (real $(node "$RJ_JS" spent "$OUT" "$(cat "$DB/started-at")")); table: $DB/table.md"
   cat "$DB/table.md"
 }
 
 jp_plan() {
-  local id run z w total=0 calls=0 dropped=
+  local id run z w hit total=0 hits=0 calls=0 dropped=
   echo "judge panel test (free plan: nothing written, no model called)"
   echo "judging checkout: $JR at the pin ${PIN:0:9} (pack $PACK_REV); now $(git -C "$JR" rev-parse --short HEAD 2> /dev/null || echo 'missing: a paid start adds it')"
   echo "judges: $CANDIDATES (families $(node -p "'$CANDIDATES'.split(',').map((j) => require('$R/bench/judge/family.js').familyOf(j)).join(', ')")); a stored judge from the cache as the third family (free); no Anthropic model"
   echo "items: $(items | wc -l) of the sheet ($KEY), pack $PACK_REV, bundles from $STORED"
   while read -r id run; do
     if ! why=$(anchor_of "$run"); then echo "  $id: STOP ($why; a paid start would stop here)"; continue; fi
-    z=$(jp_size_of "$run"); w=$(item_worst "$run")
+    z=$(jp_size_of "$run"); w=$(item_worst "$run" "$why"); hit=$(item_worst "$run" "")
+    hits=$(calc "$hits + $hit")
     if [ "$z" = large ] && [ -z "$(awk -v k="$KIND" '$2 == k && $3 == "large"' "$MEASURED")" ]; then dropped="$dropped $id(no measured large line)"; continue; fi
     if node -e "process.exit($total + $w <= $CAP ? 0 : 1)"; then total=$(calc "$total + $w"); calls=$((calls + 2)); else dropped="$dropped $id(cap)"; fi
     echo "  $id: $z prompt ($(node "$PT_JS" size "$STORED/$run") KB), worst case USD $w, cached third judge $why$([ -e "$OUT/$run.judged" ] && echo ', done')"
   done < <(items)
-  echo "calls: $calls live (one per candidate per item); worst case USD $total; cap USD $CAP (fixed, no cap flag)"
-  if [ -z "$dropped" ]; then echo "fit: all items fit under USD $CAP"; else echo "fit: NOT all; dropped:$dropped (the cap is not raised)"; fi
-  echo "per-call worst case: $(for j in ${CANDIDATES//,/ }; do printf '%s %s; ' "$j" "$(jp_worst_of "$j" small)"; done)(measured.txt kind $KIND, or the largest charge seen if larger; minimax-m2.5 has no line of its own, so it takes the highest of the kind)"
+  echo "calls: $calls live (one per candidate per item); worst case USD $total, counting each stored third judge's call as if its cache missed (USD $hits with every stored call cached, as the plan found); cap USD $CAP (fixed, no cap flag)"
+  if [ -z "$dropped" ]; then echo "fit: all items fit under USD $CAP, even if every stored call missed"
+  elif node -e "process.exit($hits <= $CAP ? 0 : 1)"; then echo "fit: all items start while the stored calls stay cached (USD $hits); if every stored call missed, these would not start:$dropped (the cap is not raised)"
+  else echo "fit: NOT all; dropped:$dropped (the cap is not raised)"; fi
+  echo "$FOLDER_WARN"
+  echo "per-call worst case: $(for j in ${CANDIDATES//,/ } $ANCHORS; do printf '%s %s; ' "$j" "$(jp_worst_of "$j" small)"; done)(measured.txt kind $KIND, or the largest charge seen if larger; minimax-m2.5 has no line of its own, so it takes the highest of the kind)"
   echo "spent so far: counted USD $(counted)$([ -s "$DB/started-at" ] || echo ' (not started)')"
   echo "beside the queue: yes; it needs neither $QUEUE_LOCK nor $OWN_LOCK (now $(held "$OWN_LOCK" && echo held || echo free)); it waits only on load 4 or the heavy lock (load now $(cut -d' ' -f1 "${LOADAVG:-/proc/loadavg}"))"
   if [ -e "$REFUSED" ]; then echo "check: $REFUSED: PRESENT (a start would stop)"; else echo "check: no refused read recorded: ok"; fi
