@@ -3,8 +3,8 @@
 #
 # test-run-cc-plant-check-v2.sh -- paid-path test (review F2) for run-cc-plant-check-v2.sh. Runs the PAID path (no
 # --dry-run) with a stub checkout, release, venv, claude and bench: no model, no keys, no spend, a private heavy lock.
-# Checks that the paid path gets past the LOGDIR line, runs bench once with --aws-profile, and reaches its verdict;
-# and that the old run-cc-plant-check.sh fails at that line (the bug the v2 fixes).
+# Checks that the paid path gets past the LOGDIR line, runs bench once with --aws-profile, and reaches its verdict.
+# (The old run-cc-plant-check.sh that failed at that line was retired, B-025 step 4, G7.)
 #
 #   bash scripts/test-run-cc-plant-check-v2.sh
 set -uo pipefail
@@ -53,12 +53,6 @@ ls "$T/ws/reports" | grep -q '^cc-plant-check-[0-9-]*$' && ok "log dir has no -d
 # a STOP before the run leaves no out dir behind (v2 makes it after the checks)
 CALLS="$T/calls" PLANT_CHECKOUT="$T/nope" CC_WORKSPACE="$T/ws" CC_OUT_ROOT="$T/out" bash "$SELF/run-cc-plant-check-v2.sh" > "$T/log" 2>&1
 grep -q "STOP: no bench at" "$T/log" && [ -z "$(ls -A "$T/out")" ] && ok "a STOP names its reason and leaves no out dir" || bad "STOP path: $(cat "$T/log")"
-
-# the old script dies at the LOGDIR line on the paid path, with no message (review F2)
-: > "$T/calls"
-run "$SELF/run-cc-plant-check.sh"; rc=$?
-[ "$rc" = 1 ] && [ ! -s "$T/calls" ] && ! grep -q STOP "$T/log" && ok "the old script fails silently before bench (the bug)" || note=1
-[ "${note:-0}" = 1 ] && printf 'NOTE: the old script did not show the silent exit (rc %s)\n' "$rc"
 
 [ "$fail" = 0 ] && echo "ALL PASS" || echo "SOME FAILED"
 exit "$fail"
