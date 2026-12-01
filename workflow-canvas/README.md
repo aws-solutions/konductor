@@ -556,7 +556,11 @@ the drawing rather than over it, so no card is hidden behind it. The pill is
 no live region of its own: the view announces each check that settles
 (`Flow valid`, `Flow needs fixes`, or why the check failed) through its one
 live region, and says nothing while a keystroke puts the check back to
-waiting.
+waiting. A wrong value in a field of the side panel holds the check back,
+because that region takes one announcement at a time and the error is the
+answer to what was just typed: the check reads the text without the refused
+value, so it would otherwise say `Flow valid` over the error. Fixing the field
+lets the held status be announced.
 
 The Run view and the Runs place draw the same bar with the file, what the
 recipe holds and **Fit**. Undo and Redo are left out there because there is no
