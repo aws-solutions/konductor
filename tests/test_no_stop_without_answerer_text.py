@@ -68,7 +68,7 @@ def test_the_shared_missing_capability_rule_defers_to_direct_work_for_konductor(
 def test_an_ambiguous_task_asks_only_when_a_wrong_guess_costs():
     prompt = _prompt()
     assert "- If a task is ambiguous, ask ONE clarifying question. Do not guess." not in prompt
-    assert "Otherwise pick the most likely reading, say it in one line, and go on." in prompt
+    assert "When you do not ask and a wrong guess is cheap to undo, pick the most likely reading, say it in one line, and go on." in prompt
     assert (
         "If nobody can answer, do not stop to ask: do the parts that do not depend on the answer, leave the costly "
         "or irreversible part undone (a merge the request names is not that part), and end with the question."
