@@ -468,7 +468,10 @@ card_cell() {
   left=$(calc "$CARD_CAP - $here")
   limit=$(node -p "Math.min($CARD_RUN_LIMIT, $left)")
   floor=$(card_floor "$arm")
-  node -e "process.exit($left >= $floor ? 0 : 1)" || stop "cap: $here credits spent of $CARD_CAP; $left left is under the $floor credits $arm rep 1 cost in study C, so $arm r$rep does not start"
+  if ! node -e "process.exit($left >= $floor ? 0 : 1)"; then
+    cap_stop "cap: $here credits spent of $CARD_CAP; $left left is under the $floor credits $arm rep 1 cost in study C, so $arm r$rep does not start"
+    return "$CAP_PARTIAL_EXIT"
+  fi
   # shellcheck disable=SC2207
   A=($(arm_flags "$arm"))
   A+=(--suite complex --suites-dir "$TASKS_C/suites" --timeout-sec 3600 --tasks "$CARD_TASK" --replicates 1 --replicate-offset $((rep - 1))
@@ -487,8 +490,9 @@ carddemo_run() {
   find_py312
   why=$(card_why); [ -z "$why" ] || stop "$why"
   kiro_pinned "$KBIN" "$KBIN_PIN"
-  for c in "${CARD_CELLS[@]}"; do read -r arm rep <<< "$c"; card_cell "$arm" "$rep"; done
+  for c in "${CARD_CELLS[@]}"; do read -r arm rep <<< "$c"; card_cell "$arm" "$rep" || break; done
   say "carddemo done: $(node "$STUDY" spent "$FU/carddemo/runs" | cut -d' ' -f1) credits of $CARD_CAP"
+  step_partial carddemo "$(done_count "$FU/carddemo/runs")" "${#CARD_CELLS[@]}" "$(for c in "${CARD_CELLS[@]}"; do echo "$CARD_TASK $c"; done | cells_left "$FU/carddemo/runs")" "$(node "$STUDY" spent "$FU/carddemo/runs" | cut -d' ' -f1)" "$CARD_CAP" credits
 }
 
 carddemo_plan() {
@@ -564,7 +568,10 @@ hard_run() {
   # A run can be charged past its limit (engine v3 meters at turn ends), so the next one needs the larger of its limit and the
   # largest charge seen in this step; the cap is then never passed by more than one run beyond the largest seen (D-347).
   need=$(hard_worst "$runs" "$lim")
-  node -e "process.exit($left >= $need ? 0 : 1)" || stop "cap: $here credits spent of $cap; $left left is under the $need a $arm run may cost (the larger of its limit $lim and the largest charge seen, $(node "$STUDY" largest "$runs")), so $task $arm r$rep does not start"
+  if ! node -e "process.exit($left >= $need ? 0 : 1)"; then
+    cap_stop "cap: $here credits spent of $cap; $left left is under the $need a $arm run may cost (the larger of its limit $lim and the largest charge seen, $(node "$STUDY" largest "$runs")), so $task $arm r$rep does not start"
+    return "$CAP_PARTIAL_EXIT"
+  fi
   # shellcheck disable=SC2207
   A=($(arm_flags "$arm"))
   A+=(--suite pack --tasks "$task" --replicates 1 --replicate-offset $((rep - 1)) --parallel 1 --repo-root "$R" --hide "$R"
@@ -584,10 +591,13 @@ v5q_cell() {
   local -a extra=()
   [ -e "$V5Q/runs/V5Q/$task/$arm/r$rep.done" ] && return 0
   read -r here unknown < <(node "$STUDY" spent "$V5Q/runs")
-  node -e "process.exit($here >= 0.6 * $V5Q_CAP && $here + $(node "$V5QP" remaining "$V5Q/runs") > $V5Q_CAP ? 1 : 0)" || stop "60% stop: $here credits spent of $V5Q_CAP and the runs left may cost $(node "$V5QP" remaining "$V5Q/runs") more, which passes the cap; nothing more started"
+  if ! node -e "process.exit($here >= 0.6 * $V5Q_CAP && $here + $(node "$V5QP" remaining "$V5Q/runs") > $V5Q_CAP ? 1 : 0)"; then
+    cap_stop "60% stop: $here credits spent of $V5Q_CAP and the runs left may cost $(node "$V5QP" remaining "$V5Q/runs") more, which passes the cap; nothing more started"
+    return "$CAP_PARTIAL_EXIT"
+  fi
   lim=$V5Q_LIMIT_ADAPTIVE; [ "$arm" = vanilla ] && lim=$V5Q_LIMIT_VANILLA
   tmo=$(node "$V5QP" timeout "$task"); [ "$tmo" = - ] || extra=(--timeout-sec "$tmo")
-  hard_run "$V5Q/runs" V5Q "$task" "$arm" "$rep" "$V5Q_CAP" "$lim" "${extra[@]}"
+  hard_run "$V5Q/runs" V5Q "$task" "$arm" "$rep" "$V5Q_CAP" "$lim" "${extra[@]}" || return
 }
 
 # v5q_probe_report: the Fix 1 probe runs (never judged) get their own report, scored by the task's own checks; a failure is said, not fatal.
@@ -625,9 +635,10 @@ v5q_run() {
   why=$(runner_why); [ -z "$why" ] || stop "$why"
   kiro_pinned "$KBIN" "$KBIN_PIN"
   v5q_arm
-  while read -r task arm rep; do v5q_cell "$task" "$arm" "$rep"; done < <(node "$V5QP" cells)
+  while read -r task arm rep; do v5q_cell "$task" "$arm" "$rep" || break; done < <(node "$V5QP" cells)
   say "v5q runs done: $(node "$STUDY" spent "$V5Q/runs" | cut -d' ' -f1) credits of $V5Q_CAP"
   v5q_judge
+  step_partial v5q "$(done_count "$V5Q/runs/V5Q")" "$(node "$V5QP" cells | wc -l)" "$(node "$V5QP" cells | cells_left "$V5Q/runs/V5Q")" "$(node "$STUDY" spent "$V5Q/runs" | cut -d' ' -f1)" "$V5Q_CAP" credits
 }
 
 v5q_plan() {
@@ -728,12 +739,16 @@ planonly_run() {
   for ((rep = 1; rep <= PO_REPS; rep++)); do
     for arm in vanilla konductor-adaptive-v5q; do
       why=$(node "$POJS" check "$PO") || stop "$why"
-      hard_run "$PO/runs" PO "$PO_TASK" "$arm" "$rep" "$PO_CAP" "$PO_LIMIT"
+      hard_run "$PO/runs" PO "$PO_TASK" "$arm" "$rep" "$PO_CAP" "$PO_LIMIT" || break 2
     done
   done
   say "planonly runs done: $(node "$STUDY" spent "$PO/runs" | cut -d' ' -f1) credits of $PO_CAP"
   po_read
+  step_partial planonly "$(done_count "$PO/runs/PO")" "$((PO_REPS * 2))" "$(po_cells | cells_left "$PO/runs/PO")" "$(node "$STUDY" spent "$PO/runs" | cut -d' ' -f1)" "$PO_CAP" credits
 }
+
+# po_cells: the plan-only runs as "task arm rep" lines, in run order.
+po_cells() { local rep arm; for ((rep = 1; rep <= PO_REPS; rep++)); do for arm in vanilla konductor-adaptive-v5q; do echo "$PO_TASK $arm $rep"; done; done; }
 
 planonly_plan() {
   local why
@@ -772,9 +787,10 @@ skillprobe_run() {
   [ -s "$S/plan.json" ] || stop "no frozen v4 plan at $S/plan.json"
   v5q_arm
   say "$(sp_fit)"
-  while read -r task arm rep; do hard_run "$SP/runs" SP "$task" "$arm" "$rep" "$SP_CAP" "$SP_LIMIT"; done < <(node "$SPJS" cells)
+  while read -r task arm rep; do hard_run "$SP/runs" SP "$task" "$arm" "$rep" "$SP_CAP" "$SP_LIMIT" || break; done < <(node "$SPJS" cells)
   say "skillprobe runs done: $(node "$STUDY" spent "$SP/runs" | cut -d' ' -f1) credits of $SP_CAP"
   sp_read
+  step_partial skillprobe "$(done_count "$SP/runs/SP")" "$(node "$SPJS" cells | wc -l)" "$(node "$SPJS" cells | cells_left "$SP/runs/SP")" "$(node "$STUDY" spent "$SP/runs" | cut -d' ' -f1)" "$SP_CAP" credits
 }
 
 skillprobe_plan() {

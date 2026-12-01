@@ -124,8 +124,11 @@ ok
 # 4. cap: 30 credits a run, past the limit 7 (engine v3 meters at turn ends, D-347). A run starts only while the credits left
 #    cover the larger of the limit and the largest charge seen: 4 runs (120 spent, 20 left under 30), so the cap of 140 holds
 #    (the old rule, the limit alone, started a fifth and spent 150).
-fresh; FAKE_CREDITS=30 run --foreground; [ $? = 1 ] || fail "cap run should stop"
+fresh; FAKE_CREDITS=30 run --foreground; [ $? = 4 ] || fail "cap run should end partial (exit 4)"
 [ "$(nruns)" = 4 ] && grep -q 'cap: 120 credits spent of 140; 20 left is under the 30 a run may cost (the larger of its limit 7 and the largest charge seen, 30)' "$T/out" || fail "cap stop: $(nruns) runs; $(tail -2 "$T/out")"
+# a cap stop is a planned partial end: the report of the 4 finished runs is written and says PARTIAL on top, with the runs not run
+grep -q 'PARTIAL: study R stopped at its cap: 4 of [0-9]* runs done, spent 120 of 140 credits; not run: refs-split-' "$T/out" || fail "no PARTIAL line: $(tail -3 "$T/out")"
+head -n 1 "$RR/report/refs-report.md" | grep -q '^> PARTIAL: study R stopped at its cap: 4 of ' || fail "the report does not say PARTIAL on top: $(head -n 2 "$RR/report/refs-report.md")"
 ok
 
 # 5. the queue is still running: it waits (checking, holding no lock), calls nothing, and stops after QWAIT_MAX checks

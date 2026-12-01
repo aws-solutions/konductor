@@ -28,7 +28,9 @@
 # $ARM_HASH. Before each judge step it checks the AWS profile and stops cleanly when it is expired (no retry). Before D-334 it
 # waits for a load under 4 (every 5 minutes, at most LOAD_WAIT_MAX checks). The first failed step stops the queue. A step
 # whose done mark ($QDIR/<step>.done) exists is skipped, so after a stop, fix the cause and start the queue again.
-# Log: one line per event in $QLOG; at the end $QDIR/summary.txt has one line per step (ok, skipped, FAILED, not run).
+# Log: one line per event in $QLOG; at the end $QDIR/summary.txt has one line per step (ok, done (partial: ...), FAILED, not run).
+# A step that stops at its own cap with runs left exits 4 with a PARTIAL line: the queue marks it done (partial), keeps that line
+# in the step's done mark and goes on to the next step; any other non-zero exit is a failure and stops the queue.
 # While run-judge-steps-early.sh holds $EARLY_LOCK (it runs the judge-only steps beside the study chain), a step waits for it, then
 # reads its done mark again, so a chain that ends mid-step never starts that step twice.
 # Test overrides (each needs a test QUEUE_LOCK): R, S, QDIR, QLOG, REST_LOCK, POLL_S, KBIN, KBIN_SHA, LOAD_FILE, LOAD_WAIT_MAX, EARLY_LOCK.
@@ -101,6 +103,7 @@ summary() {
   while IFS='|' read -r name kind cap envs cmd; do
     state='not run'
     [ -e "$(mark_of "$name")" ] && state=ok
+    [ -s "$(mark_of "$name")" ] && state="done (partial: $(cat "$(mark_of "$name")"))"
     [ "$name" = "${FAILED_STEP:-}" ] && state=FAILED
     echo "$state $name ($cap)" >> "$QDIR/summary.txt"
   done <<< "$STEPS"
@@ -166,6 +169,14 @@ run_step() {
   if [ "$name" = skillprobe ]; then say "skillprobe $(run_in_env "$envs" run-v4-followups.sh skillprobe --plan 2>&1 | grep -m1 '^fit:' || echo 'fit: unknown (its --plan printed no fit line)')"; fi
   say "$name ($cap): start"
   run_in_env "$envs" "${A[@]}" >> "$out" 2>&1 || rc=$?
+  # A step that stopped at its own cap with runs left (exit 4 and a PARTIAL line) ended as planned: done (partial), and the
+  # queue goes on. The cap is not raised; the done mark keeps the PARTIAL line, and the summary prints it.
+  if [ "$rc" = 4 ]; then
+    grep -o 'PARTIAL: .*' "$out" | tail -n 1 | sed 's/^PARTIAL: //' > "$(mark_of "$name")"
+    [ -s "$(mark_of "$name")" ] || echo "stopped at its cap (exit 4) with no PARTIAL line; see $out" > "$(mark_of "$name")"
+    say "$name ($cap): done (partial: $(cat "$(mark_of "$name")"))"
+    return 0
+  fi
   if [ "$rc" != 0 ]; then FAILED_STEP=$name; say "$name ($cap): FAILED (exit $rc); see $out"; return 1; fi
   touch "$(mark_of "$name")"
   say "$name ($cap): ok"
