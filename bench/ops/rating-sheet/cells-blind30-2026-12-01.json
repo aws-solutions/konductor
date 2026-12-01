@@ -1,5 +1,6 @@
 {
-  "about": "The owner's blind 30-cell sheet (Fable's ruling 2026-12-01, step 1): picked cells of six main-sheet items, no other rater's verdicts shown, nothing prefilled, every item reviewed false. Picks: 14 cells where luna differs from the other two judges, 3 three-way splits, 7 where all three agree (6 all pass, 1 all fail), and 6 other two-to-one splits; every cq-human-voice and cq-concrete cell of one document item, and 4 cells each of mod-single-responsibility and maint-magic-constants; 15 cells from each arm. Built by sheet.js like the main sheet; the key stays private.",
+  "about": "The owner's blind 30-cell sheet (Fable's ruling 2026-12-01, step 1): picked cells of six main-sheet items, no other rater's verdicts shown, nothing prefilled, every item reviewed false. Picks: 14 cells where luna differs from the other two judges, 3 three-way splits, 7 where all three agree (6 all pass, 1 all fail), and 6 other two-to-one splits; every cq-human-voice and cq-concrete cell of one document item, and 4 cells each of mod-single-responsibility and maint-magic-constants; 15 cells from each arm. Built by sheet.js like the main sheet; the key stays private. Built on pack e1daa0ab7c06, the pack the stored judge verdicts and Fable's ratings were made on; sheet.js refuses to rebuild it on another pack.",
+  "pack": "e1daa0ab7c06",
   "seed": 20261201,
   "cells": [
     {
@@ -99,6 +100,7 @@
     "lines": [
       "Read each item here; rate it in `reports/rating-sheet-blind30-2026-12-01/sheet.json`, where every rating is still blank.",
       "Rate only the criteria listed under each item, from their three anchors; no judge's or Fable's verdict is shown, so this is your own view.",
+      "Rate without opening `reports/rating-sheet-2026-11-30/sheet-fable.json`. Where you remember Fable's verdict on a cell, write `remembered` at the start of its `reason`, so the comparison can leave it out or count it apart.",
       "Fill `verdict` (pass, partial, fail or cannot tell), and if you like `quote`, `reason` and `minutes`.",
       "`cannot tell` is allowed when the bundle does not show enough to decide.",
       "When you have rated every listed criterion of an item, set its `\"reviewed\": true`.",

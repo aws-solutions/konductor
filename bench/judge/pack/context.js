@@ -8,19 +8,26 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { redact } = require('../redact.js');
+const { ANSWER_KEY } = require('../../runner/lib/check-matcher.js');
+
+// Freeze guard (Fable, 2026-12-01): the judge must never see the answer key or a reference solution through the context.
+const secret = (rel) => rel.split('/').some((seg) => seg === ANSWER_KEY || seg === 'solutions');
 
 /**
  * The files of `fixtureDir` under `paths` (files or folders, from the folder root), each as `### path` and its text,
- * sorted by path. Throws when a path is not in the folder.
+ * sorted by path. The answer key and any solutions/ path are left out. Throws when a path is not in the folder, or when
+ * the list names the answer key or a solutions/ path itself.
  */
 function taskInputs(fixtureDir, paths) {
   const files = [];
   const visit = (rel) => {
+    if (secret(rel)) return;
     const abs = path.join(fixtureDir, rel);
     if (fs.statSync(abs).isDirectory()) for (const n of fs.readdirSync(abs)) visit(path.posix.join(rel, n));
     else files.push(rel);
   };
   for (const p of paths) {
+    if (secret(path.posix.normalize(p))) throw new Error(`${p} names the answer key or a solution; the task context never shows them`);
     if (!fs.existsSync(path.join(fixtureDir, p))) throw new Error(`${p} is not in the starting folder ${fixtureDir}`);
     visit(p);
   }

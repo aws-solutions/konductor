@@ -31,6 +31,13 @@ test('the cell list holds 30 cells on items of the main sheet, with no rating an
 
 const blank = () => ({ verdict: null, quote: '', reason: '', minutes: null });
 
+test('the cell sheet is pinned to the pack its judge verdicts were made on, and is not rebuilt on another', () => {
+  const { buildCellsGuard } = require('../../ops/rating-sheet/sheet.js');
+  assert.equal(readSpec(CELLS).pack, 'e1daa0ab7c06');
+  assert.throws(() => buildCellsGuard(readSpec(CELLS), '7a4704facfda'), /built on pack e1daa0ab7c06; the shipped pack is 7a4704facfda/);
+  assert.doesNotThrow(() => buildCellsGuard(readSpec(CELLS), 'e1daa0ab7c06'));
+});
+
 test('a blind sheet with reviewed false refuses the agreement table, and --status shows no Fable line', () => {
   const d = mkScratch('blind30-');
   const sheet = { schemaVersion: 1, pack: 'p1', items: [{ itemId: 'cell-item-01', reviewed: false, labels: { a: blank() } }] };

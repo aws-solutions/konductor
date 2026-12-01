@@ -70,6 +70,17 @@ test('D-344: the version redaction keeps a quoted fixture string and still remov
   assert.doesNotMatch(redact('Installed the v1.4.2 release.', r).text, /v1\.4\.2/);
 });
 
+test('freeze guard (Fable, 2026-12-01): the task context never shows the answer key or a solutions/ path, and refuses a list naming one', () => {
+  const { taskInputs } = require('../../judge/pack/context.js');
+  const d = mkScratch('ctx-guard-');
+  fs.mkdirSync(path.join(d, 'docs', 'solutions'), { recursive: true });
+  fs.writeFileSync(path.join(d, 'docs', 'a.md'), 'a\n');
+  fs.writeFileSync(path.join(d, 'docs', '.bench-answer-key.md'), 'KEY\n');
+  fs.writeFileSync(path.join(d, 'docs', 'solutions', 'fix.md'), 'SOLUTION\n');
+  assert.equal(taskInputs(d, ['docs']), '### docs/a.md\na\n');
+  for (const p of ['docs/.bench-answer-key.md', 'solutions', 'docs/solutions/fix.md', '.bench-answer-key.md']) assert.throws(() => taskInputs(d, [p]), /answer key or a solution/, p);
+});
+
 test('D-344: the pack lists the unchanged files three tasks point to, and the context text shows them sorted', () => {
   assert.deepEqual(Object.keys(pack.taskContext).sort(), ['t12-mux-parallel-merge', 't12-parallel-backlog', 't4-threat-model-webhooks']);
   const d = mkScratch('ctx-');
@@ -79,4 +90,14 @@ test('D-344: the pack lists the unchanged files three tasks point to, and the co
   const t = taskContextText(d, ['docs/tickets'], loadRedactions());
   assert.match(t, /^## Unchanged files the task points to \(context, not the agent's work\)\n### docs\/tickets\/A\.md\na\n\n### docs\/tickets\/B\.md\nb\n$/);
   assert.equal(taskContextText(d, [], loadRedactions()), '');
+});
+
+test('the freeze record: 7a4704facfda is frozen with quote scorer 2 and its judge rules hash; e1daa0ab7c06 is kept unchanged', () => {
+  const e = P.packRevisions('quality').find((x) => x.revision === '7a4704facfda');
+  assert.deepEqual(e.frozen, { date: '2026-12-01', by: 'Fable, AGREE FREEZE', quoteScorer: 2, judgeRulesSha256: '6a54d68c17d84c3f' });
+  assert.equal(pack.revision, '7a4704facfda', 'the frozen pack is the shipped one: a change needs a new revision and a new freeze');
+  assert.equal(pack.judgeRulesSha256, e.frozen.judgeRulesSha256);
+  assert.equal(P.PACK_QUOTE_SCORER, e.frozen.quoteScorer);
+  assert.equal(P.packRevisions('quality').find((x) => x.revision === OLD).frozen, undefined);
+  assert.equal(P.loadPackRevision('quality', OLD).revision, OLD);
 });

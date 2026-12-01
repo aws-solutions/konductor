@@ -47,7 +47,8 @@ function planPack({ run, tasks, benchDir, limits, explicitLimits = {}, redaction
     checkViewModes(view, ['pack']);
     if (part) checkViewBackend(view, part);
     const prepared = view.prepare({ runDir: r.dir, result: r.result, fixtureDir: task.fixtureDir, limits: effectiveLimits(task, limits, explicitLimits), redactions, finalText: 'hidden' });
-    // D-344: the unchanged files the task points to, after the agent's work, for the judge and for the quote check alike.
+    // D-344: the files the task points to, read from its starting folder (as the agent first saw them, not as it left them),
+    // shown after the bundle, to the judge and to the quote check alike.
     const ctx = pack.taskContextText(task.fixtureDir, thePack.taskContext?.[task.id], redactions);
     const input = ctx ? { ...prepared, promptText: `${prepared.promptText}\n\n${ctx}`, bundle: { ...prepared.bundle, text: `${prepared.bundle.text}\n\n${ctx}` } } : prepared;
     const { bundle } = input;

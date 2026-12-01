@@ -224,7 +224,13 @@ const cellsOf = (spec) => spec.cells ?? [];
  * (the main sheet's item id), so the checker can compare with another rater's sheet. Throws when a picked criterion is not
  * judged on that run.
  */
+/** Throws when a cell sheet spec names another pack than `revision`: its ratings compare with verdicts made on that pack. */
+function buildCellsGuard(spec, revision) {
+  if (spec.pack && spec.pack !== revision) throw new Error(`this cell sheet was built on pack ${spec.pack}; the shipped pack is ${revision}. Its ratings compare with verdicts on ${spec.pack}, so it is not rebuilt; write a new cell list for the new pack`);
+}
+
 function buildCells({ root, spec, pack, extraDirs }) {
+  buildCellsGuard(spec, pack.revision);
   const items = [];
   const key = { pack: pack.revision, root, items: {} };
   seededShuffle(cellsOf(spec), spec.seed).forEach((c, i) => {
@@ -284,4 +290,4 @@ if (require.main === module) {
   try { process.exit(main(process.argv.slice(2))); } catch (e) { console.error(`rating sheet: ${e.message}`); process.exit(1); }
 }
 
-module.exports = { VERDICT_CHOICES, readSpec, usesAnswerKey, pickRun, pairOrder, sheetCriteria, dropWorkLog, taskInputs, dropFixtureGit, plainDiffCut, pickMinutes, ruleNotes, assertNoRatings, cellsOf, itemStats, sheetMarkdown, disputedOf, build };
+module.exports = { VERDICT_CHOICES, readSpec, usesAnswerKey, pickRun, pairOrder, sheetCriteria, dropWorkLog, taskInputs, dropFixtureGit, plainDiffCut, pickMinutes, ruleNotes, assertNoRatings, cellsOf, buildCellsGuard, itemStats, sheetMarkdown, disputedOf, build };
