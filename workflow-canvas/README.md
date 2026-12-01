@@ -261,7 +261,8 @@ It lives in
 and `stub-api/core/library-review.ts` embeds that file's text the way the
 engine will embed it in its binary. `stub-api/core/library-review.test.ts`
 fails if the two copies drift apart, so edit the file and copy it across in
-the same change.
+the same change. Each review stage of it names the review skill it loads, in
+its prompt, because the format has no key for a skill.
 
 The page calls `GET /api/library`, `GET /api/library/{name}` and
 `POST /api/library/{name}/copy`. The local stub serves the first ready entry,
