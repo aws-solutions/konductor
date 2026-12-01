@@ -117,7 +117,7 @@ test('v2: a run past the limit is killed with its whole process group, flagged, 
     const r = await s.run();
     const { pid } = JSON.parse(fs.readFileSync(s.started(1), 'utf8'));
     assert.equal(alive(pid), false, 'the fake agent is gone');
-    assert.equal(r.status, 'error');
+    assert.equal(r.status, 'limit', 'a hard-limit kill is a result (D-347)');
     assert.ok(r.flags.includes('creditLimit'));
     assert.equal(r.flags.includes('creditLimitExceeded'), false);
     assert.match(r.error, /per-run credit limit 1 reached/);
@@ -165,7 +165,7 @@ test('v3: a one-shot run whose estimated credits pass the limit is killed and re
     const r = await s.run();
     const { pid } = JSON.parse(fs.readFileSync(s.started(1), 'utf8'));
     assert.equal(alive(pid), false, 'the fake agent is gone');
-    assert.equal(r.status, 'error');
+    assert.equal(r.status, 'limit', 'a hard-limit kill is a result (D-347)');
     assert.ok(r.flags.includes('creditLimit'), r.flags.join());
     assert.match(r.error, /per-run credit limit 2 reached at an estimated [0-9.]+ credits/);
     assert.equal(r.creditsCensored, true);
@@ -195,7 +195,7 @@ test('v3: a one-shot run whose measured creditSplit passes the limit is killed, 
     const r = await s.run();
     const { pid } = JSON.parse(fs.readFileSync(s.started(1), 'utf8'));
     assert.equal(alive(pid), false, 'the fake agent is gone');
-    assert.equal(r.status, 'error');
+    assert.equal(r.status, 'limit', 'a hard-limit kill is a result (D-347)');
     assert.ok(r.flags.includes('creditLimit'), r.flags.join());
     assert.match(r.error, /per-run credit limit 2 reached at 3\.250 credits \(measured mid-turn from the session's creditSplit\)/);
     assert.equal(r.creditsCensored, true);
@@ -291,7 +291,7 @@ for (const mode of [undefined, 'hard']) {
     const s = setup(OVER_V3, { engine: 'v3', limit: 2, mode });
     try {
       const r = await s.run();
-      assert.equal(r.status, 'error');
+      assert.equal(r.status, 'limit', 'a hard-limit kill is a result (D-347)');
       assert.ok(r.flags.includes('creditLimit'), r.flags.join());
       assert.match(r.error, /per-run credit limit 2 reached/);
       assert.equal('creditLimitMode' in r, false, 'hard mode adds no field to the result');

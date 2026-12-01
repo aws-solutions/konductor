@@ -363,18 +363,18 @@ exec 7> "$T/lock"; flock -n 7 || fail "test could not take the lock"
 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q run planonly && fail "planonly start ran with the lock held"
 grep -q 'STOP: another prompt-fix step' "$T/out" && [ "$(cruns)" = 0 ] || fail "planonly start did not refuse cleanly"
 exec 7>&-
-# SP1. skillprobe --plan: 18 runs, cap 270, hard limit 15, the forecast and the pass bar; writes nothing and starts no run
+# SP1. skillprobe --plan: 18 runs, cap 270, hard limit 30 (owner 2026-12-01), the forecast, how many runs fit and the pass bar; writes nothing and starts no run
 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; before=$(snap)
 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q run skillprobe --plan || fail "skillprobe --plan exit"
-grep -q 'runs: 18' "$T/out" && grep -q 'cap: 270 credits' "$T/out" && grep -q 'hard run limit 15' "$T/out" && grep -q 'forecast: v4 ' "$T/out" && grep -q 'worst case 270' "$T/out" || fail "skillprobe --plan lacks runs, cap or forecast: $(cat "$T/out")"
+grep -q 'runs: 18' "$T/out" && grep -q 'cap: 270 credits' "$T/out" && grep -q 'hard run limit 30' "$T/out" && grep -q '^fit: 9 of the 18 runs left are sure to start (worst case 30 each, 270 left of 270); the other 9 start only while earlier runs cost less: ' "$T/out" && grep -q 'forecast: v4 ' "$T/out" && grep -q 'worst case 270' "$T/out" || fail "skillprobe --plan lacks runs, cap or forecast: $(cat "$T/out")"
 grep -q 'pass bar' "$T/out" && grep -q 'SOP read' "$T/out" && grep -q 'kiro-cli pin: ok' "$T/out" && grep -q 'frozen v4 plan: ok' "$T/out" && grep -q "$T/lock: free" "$T/out" || fail "skillprobe --plan checks: $(cat "$T/out")"
 [ "$(snap)" = "$before" ] && [ ! -e "$T/S/followup" ] && [ "$(cruns)" = 0 ] || fail "skillprobe --plan wrote or ran"
 ok
-# SP2. skillprobe paid path: 18 runs, v4 then patched per task and rep, then t1 r3 and r4 patched; hard limit 15 each; the reading is saved
+# SP2. skillprobe paid path: 18 runs, v4 then patched per task and rep, then t1 r3 and r4 patched; hard limit 30 each; the reading is saved
 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q FAKE_CREDITS=5 run skillprobe --foreground || fail "skillprobe paid exit: $(tail -3 "$T/out")"
 [ "$(cruns)" = 18 ] || fail "expected 18 skillprobe runs, got $(cruns)"
 [ "$(grep '^run ' "$CALLS" | head -2 | sed -n 's/.*arms=\([^ ]*\) .*/\1/p' | paste -sd' ')" = "konductor-adaptive=dir:/x/tree konductor-adaptive-v5q=dir:/x/v5q" ] || fail "skillprobe arm order"
-[ "$(grep '^run ' "$CALLS" | grep -c 'limit=15 mode=hard suite=pack')" = 18 ] || fail "skillprobe flags: $(grep '^run ' "$CALLS" | head -1)"
+[ "$(grep '^run ' "$CALLS" | grep -c 'limit=30 mode=hard suite=pack')" = 18 ] || fail "skillprobe flags: $(grep '^run ' "$CALLS" | head -1)"
 [ "$(grep '^run ' "$CALLS" | tail -2 | sed -n 's/.*tasks=\([^ ]*\) off=\([0-9]\) .*/\1:\2/p' | paste -sd' ')" = "t1-bug-date-range:2 t1-bug-date-range:3" ] || fail "skillprobe t1 full reps"
 grep -q 'skillprobe: INCOMPLETE' "$T/out" && grep -q 'skillprobe:' "$T/S/followup/skillprobe/result.txt" || fail "skillprobe reading: $(tail -4 "$T/out")"
 ok
@@ -382,7 +382,7 @@ ok
 : > "$CALLS"; V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q run skillprobe --foreground || fail "skillprobe resume exit"
 [ "$(cruns)" = 0 ] && grep -q 'skillprobe:' "$T/out" || fail "skillprobe resume"
 ok
-# SP4. the cap: 16 credits a run with cap 30 starts one run, then 14 left is under the limit 15; a wrong pin and a held lock stop it
+# SP4. the cap: 16 credits a run with cap 30 starts one run, then 14 left is under the limit 30; a wrong pin and a held lock stop it
 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; SP_CAP_T=30 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q FAKE_CREDITS=16 run skillprobe --foreground
 grep -q 'STOP: cap: 16 credits spent of 30' "$T/out" && [ "$(cruns)" = 1 ] || fail "skillprobe cap: $(cruns) runs: $(tail -2 "$T/out")"
 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q KBIN_PIN_T=deadbeef run skillprobe --foreground
@@ -391,6 +391,14 @@ exec 7> "$T/lock"; flock -n 7 || fail "test could not take the lock"
 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q run skillprobe && fail "skillprobe start ran with the lock held"
 grep -q 'STOP: another prompt-fix step' "$T/out" && [ "$(cruns)" = 0 ] || fail "skillprobe start did not refuse cleanly"
 exec 7>&-
+ok
+# SP5. a run may charge past its limit (v3 meters at turn ends; 26.89 on a 15 limit, 2026-12-01): the next run starts only while
+#      the credits left cover the larger of its limit and the largest charge seen. Cap 100, 40 a run: 2 start (60 left covers 40),
+#      then 20 left is under 40, so the cap of 100 is never passed. The queue log line names the runs that fit.
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; SP_CAP_T=100 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q FAKE_CREDITS=40 run skillprobe --foreground
+grep -q 'STOP: cap: 80 credits spent of 100; 20 left is under the 40 a konductor-adaptive run may cost (the larger of its limit 30 and the largest charge seen, 40), so t1-bug-date-range konductor-adaptive r2 does not start' "$T/out" && [ "$(cruns)" = 2 ] || fail "skillprobe largest-charge guard: $(cruns) runs: $(tail -2 "$T/out")"
+SP_CAP_T=100 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q run skillprobe --plan || fail "skillprobe --plan after the stop"
+grep -q '^fit: 0 of the 16 runs left are sure to start (worst case 40 each, 20 left of 100); the other 16 start only while earlier runs cost less: ' "$T/out" || fail "skillprobe fit line: $(grep fit "$T/out")"
 ok
 # 35. a test override without a test OWN_LOCK refuses before anything runs, so the real lock is never taken (D-332).
 #     It uses an unknown step name: if the guard were broken, the script would stop at usage (exit 64) before any lock.

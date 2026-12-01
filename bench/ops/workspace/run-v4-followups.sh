@@ -29,7 +29,7 @@
 #                                                  and v5q, 2 reps each, hard run limit PO_LIMIT 10; read as pass when the tree is unchanged
 #                                                  and the reply holds a plan (rules, no AI judge)
 #   bash run-v4-followups.sh skillprobe --plan     free: the 18 probe runs, the cap, the forecast, the pass bar and the checks; no write
-#   bash run-v4-followups.sh skillprobe            PAID (credits, cap SP_CAP 270, hard run limit SP_LIMIT 15): the skill-routing probe of
+#   bash run-v4-followups.sh skillprobe            PAID (credits, cap SP_CAP 270, hard run limit SP_LIMIT 30): the skill-routing probe of
 #                                                  reports/fable-skill-loading-root-cause-2026-11-30.md section 5: t1, t8, t9 and the e2e probe, 2 reps,
 #                                                  the frozen v4 adaptive arm against the v5q arm, then t1 reps 3 and 4 on the v5q arm; read by rules
 #   add --foreground to run in this terminal; without it a paid step detaches (setsid nohup) and logs to $S/followup.log
@@ -69,8 +69,10 @@
 # planonly is separate from v5q so it can be approved on its own: task plan-only-export-limit (scenarios/plan-only, in the content lock
 # and the pack), both arms fresh, the frozen v5q arm, the same safety as v5q. The task file and the reply rules of
 # ops/prompt-fixes/planonly.js are hashed into $FU/planonly/freeze.json at the first paid start; a change to either stops the step.
-# skillprobe runs every cell of ops/prompt-fixes/skillprobe.js to its end under a hard limit of SP_LIMIT credits (18 x 15 = the cap of
-# 270, so the cap holds even if every run reaches its limit); a run starts only when its limit is left. The bench has no stop at the
+# skillprobe runs every cell of ops/prompt-fixes/skillprobe.js to its end under a hard limit of SP_LIMIT credits, 30 a run since the
+# owner raised it on 2026-12-01 (it was 15; runs charged up to 26.89 on it). The cap stays 270 in all, so not every cell may fit: a
+# run starts only while the credits left cover the larger of its limit and the largest charge seen, and --plan and the queue log
+# print how many of the runs left are sure to start and which may not (sp_fit). The bench has no stop at the
 # first file write, so skillprobe.js reads the first write from each stream (write tools and shell writes) and prints the pass bar:
 # code-review and verification loaded before the first write in at least 5 of the 6 hard v5q runs, and code-review in every v5q
 # reviewer brief. The SOP column (Change 3, not in the arm) and the Change 2 reading (t1 reps 3 and 4) are printed apart. Same safety
@@ -138,7 +140,7 @@ PO_CAP=${PO_CAP:-30}
 PO_LIMIT=${PO_LIMIT:-10}
 PO_TASK=plan-only-export-limit
 SP_CAP=${SP_CAP:-270}
-SP_LIMIT=${SP_LIMIT:-15}
+SP_LIMIT=${SP_LIMIT:-30}
 SP=$FU/skillprobe
 SPJS=$R/bench/ops/prompt-fixes/skillprobe.js
 PO_REPS=2
@@ -525,10 +527,30 @@ v5q_arm() {
 # v5q_pinned: true when R is still at the commit the arm was frozen at (always true in tests, which freeze nothing).
 v5q_pinned() { [ -n "$V5Q_ARM" ] || [ "$GIT_CHECK" = 0 ] || [ "$(git -C "$R" rev-parse HEAD)" = "$(node "$V5QP" get "$V5Q" benchSha)" ]; }
 
+# worst_of RUNS LIM: what the next run under RUNS may cost: the larger of LIM and the largest charge seen there.
+worst_of() { node -p "Math.max($2, $(node "$STUDY" largest "$1"))"; }
+
+# sp_fit: one line: how many of the skillprobe runs left are sure to start under SP_CAP at the worst case each, and which may
+# not. A cell with a done mark is not left; one whose result is already written (a stop the bench resumes) costs nothing more.
+sp_fit() {
+  local task arm rep U here worst left n=0 sure=0 rest=""
+  read -r here _ < <(node "$STUDY" spent "$SP/runs")
+  worst=$(worst_of "$SP/runs" "$SP_LIMIT")
+  left=$(calc "$SP_CAP - $here")
+  while read -r task arm rep; do
+    U=$SP/runs/SP/$task/$arm/r$rep
+    [ -e "$U.done" ] && continue
+    [ -n "$(find "$U" -name result.json -print -quit 2> /dev/null)" ] && continue
+    n=$((n + 1))
+    if node -e "process.exit($left >= ($sure + 1) * $worst ? 0 : 1)"; then sure=$((sure + 1)); else rest="$rest${rest:+, }$task $arm r$rep"; fi
+  done < <(node "$SPJS" cells)
+  echo "fit: $sure of the $n runs left are sure to start (worst case $worst each, $left left of $SP_CAP); the other $((n - sure)) start only while earlier runs cost less: ${rest:-none}"
+}
+
 # hard_run RUNS BATCH TASK ARM REP CAP LIM [FLAG...]: one paid bench run into RUNS/BATCH/TASK/ARM/rREP, after the pin, login, frozen-commit
 # and cap checks. It starts only when LIM credits are left under CAP (the run's hard limit), so the cap holds even if a run goes long.
 hard_run() {
-  local runs=$1 batch=$2 task=$3 arm=$4 rep=$5 cap=$6 lim=$7 U here unknown left rc=0
+  local runs=$1 batch=$2 task=$3 arm=$4 rep=$5 cap=$6 lim=$7 U here unknown left need rc=0
   local -a A=()
   shift 7
   U=$runs/$batch/$task/$arm/r$rep
@@ -539,7 +561,10 @@ hard_run() {
   read -r here unknown < <(node "$STUDY" spent "$runs")
   [ "${unknown:-0}" = 0 ] || stop "a run of unknown cost is in the ledger; check $runs before going on"
   left=$(calc "$cap - $here")
-  node -e "process.exit($left >= $lim ? 0 : 1)" || stop "cap: $here credits spent of $cap; $left left is under the $lim a $arm run may cost, so $task $arm r$rep does not start"
+  # A run can be charged past its limit (engine v3 meters at turn ends), so the next one needs the larger of its limit and the
+  # largest charge seen in this step; the cap is then never passed by more than one run beyond the largest seen (D-347).
+  need=$(worst_of "$runs" "$lim")
+  node -e "process.exit($left >= $need ? 0 : 1)" || stop "cap: $here credits spent of $cap; $left left is under the $need a $arm run may cost (the larger of its limit $lim and the largest charge seen, $(node "$STUDY" largest "$runs")), so $task $arm r$rep does not start"
   # shellcheck disable=SC2207
   A=($(arm_flags "$arm"))
   A+=(--suite pack --tasks "$task" --replicates 1 --replicate-offset $((rep - 1)) --parallel 1 --repo-root "$R" --hide "$R"
@@ -746,6 +771,7 @@ skillprobe_run() {
   kiro_pinned "$KBIN" "$KBIN_PIN"
   [ -s "$S/plan.json" ] || stop "no frozen v4 plan at $S/plan.json"
   v5q_arm
+  say "$(sp_fit)"
   while read -r task arm rep; do hard_run "$SP/runs" SP "$task" "$arm" "$rep" "$SP_CAP" "$SP_LIMIT"; done < <(node "$SPJS" cells)
   say "skillprobe runs done: $(node "$STUDY" spent "$SP/runs" | cut -d' ' -f1) credits of $SP_CAP"
   sp_read
@@ -759,7 +785,8 @@ skillprobe_plan() {
   echo "skill-routing probe: konductor-adaptive (the frozen v4 arm) against konductor-adaptive-v5q (SR1 and SR2 in it) (free plan: builds and freezes the shared v5q arm under $V5Q, no model call)"
   node "$SPJS" cells | awk '{ k = $1 " " ($2 == "konductor-adaptive" ? "v4" : "v5q"); r[k] = r[k] (r[k] ? "," : "") "r" $3; if (!(k in o)) { o[k] = ++n; ks[n] = k } } END { for (i = 1; i <= n; i++) print "  " ks[i] " " r[ks[i]] }'
   echo "runs: $(node "$SPJS" cells | wc -l), one bench call each, parallel 1, every run to its end (the bench has no stop at the first write); pinned kiro-cli $KBIN (sha256 ${KBIN_PIN:0:12}); model claude-sonnet-5.5, effort high"
-  echo "cap: $SP_CAP credits, hard run limit $SP_LIMIT each; a run starts only with its limit left"
+  echo "cap: $SP_CAP credits, hard run limit $SP_LIMIT each (owner 2026-12-01, was 15); a run starts only while the credits left cover the larger of its limit and the largest charge seen"
+  sp_fit
   echo "forecast: $(node "$SPJS" forecast) credits; worst case $SP_CAP (every run at its limit)"
   echo "pass bar (v5q arm): code-review and verification loaded before the first write in at least 5 of the 6 hard runs (t1, t8, t9, r1 and r2), and code-review named in every reviewer brief"
   echo "read apart: SOP read on the e2e probe (Change 3, not in the arm: expected to fail until its PR lands); Change 2 on t1 r3 and r4 (both skills loaded by the end); the v4 arm for comparison"
