@@ -108,6 +108,15 @@ test('extract: per task and arm runs, mean and max from the ledgers; the v4 rati
   assert.deepEqual(JSON.parse(fs.readFileSync(out, 'utf8')).ratio.tasks, [{ task: 'z', ratio: 4 }]);
 });
 
+test('extract with the default sources needs KONDUCTOR_WS, and the table names the workspace by the variable (D-343)', () => {
+  const env = { ...process.env, KONDUCTOR_WS: '' };
+  const r = require('node:child_process').spawnSync(process.execPath, [require.resolve('../../ops/prompt-fixes/rerun-plan.js'), 'extract', '/dev/null'], { env, encoding: 'utf8' });
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /set KONDUCTOR_WS/);
+  const t = JSON.parse(fs.readFileSync(path.join(__dirname, '../../ops/prompt-fixes/rerun-old-credits.json'), 'utf8'));
+  assert.equal(t.sources.lite, '$KONDUCTOR_WS/reports/lite-run-2026-11-21/runs');
+});
+
 test('the committed old-credits table covers the current gates and every step name has a config', () => {
   const t = JSON.parse(fs.readFileSync(path.join(__dirname, '../../ops/prompt-fixes/rerun-old-credits.json'), 'utf8'));
   assert.ok(t.ratio.median > 1 && t.cc.usdPerCredit > 0 && Object.keys(t.tasks).length > 60);

@@ -26,13 +26,15 @@
 # Test overrides (each needs a test EARLY_LOCK): R, QDIR, QLOG, REST_LOCK, EARLY_LOG.
 set -u -o pipefail
 
-WS=/local/home/nihitkas/.kiro/crew/workspace-member-mate
 REAL_LOCK=/var/tmp/konductor-judge-early.lock
 if [ -z "${EARLY_LOCK:-}" ] || [ "$EARLY_LOCK" = "$REAL_LOCK" ]; then
   for v in R QDIR QLOG REST_LOCK EARLY_LOG; do
     if [ -n "${!v:-}" ]; then echo "refusing: $v is set (a test override) but EARLY_LOCK is not a test lock" >&2; exit 2; fi
   done
 fi
+# The owner workspace (the folder that holds worktrees/) comes from KONDUCTOR_WS; no host path is committed (DEBT D-343).
+[ -n "${KONDUCTOR_WS:-}" ] || { echo "STOP: set KONDUCTOR_WS to the owner workspace (the folder that holds worktrees/), then run this again" >&2; exit 2; }
+WS=$KONDUCTOR_WS
 EARLY_LOCK=${EARLY_LOCK:-$REAL_LOCK}
 # The steps run from this script's own checkout, so a judge-side fix that came after the queue started is used (the arm is not
 # involved: the three steps only judge). The queue's checkout, worktrees/v5p4, is never moved by this script.

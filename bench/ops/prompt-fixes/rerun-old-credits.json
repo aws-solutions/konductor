@@ -1,7 +1,7 @@
 {
  "generated": "2026-11-30T17:21:33.197Z",
  "sources": {
-  "lite": "/local/home/nihitkas/.kiro/crew/workspace-member-mate/reports/lite-run-2026-11-21/runs",
+  "lite": "$KONDUCTOR_WS/reports/lite-run-2026-11-21/runs",
   "standard": "/var/tmp/konductor-standard-v2/runs",
   "v4": "/var/tmp/konductor-prompt-fix-v4/runs",
   "cc": "/var/tmp/konductor-standard-v2/claude/runs"

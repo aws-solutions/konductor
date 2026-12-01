@@ -14,6 +14,7 @@ T=$(mktemp -d "${KIROCREW_SCRATCH:-${TMPDIR:-/tmp}}/test-owner-restart.XXXX")
 pids=()
 cleanup() { for p in "${pids[@]}"; do kill "$p" 2>/dev/null; pkill -P "$p" 2>/dev/null; done; [ -s "$T/kids" ] && kill $(cat "$T/kids") 2>/dev/null; rm -rf "$T"; }
 trap cleanup EXIT
+export KONDUCTOR_WS=$T/ws
 pass=0
 fail() { echo "FAIL: $*"; echo "--- out"; cat "$T/out" 2>/dev/null; echo "--- log"; cat "$T/restart.log" 2>/dev/null; echo "--- calls"; cat "$T/calls" 2>/dev/null; exit 1; }
 ok() { pass=$((pass + 1)); }
@@ -200,5 +201,8 @@ ok
 fresh; run || fail "first restart exit"
 [ -s "$T/kids" ] && kill -0 $(tail -n 1 "$T/kids") || fail "test setup: no live started job"
 run; ! grep -q 'another restart holds' "$T/out" || fail "a started job holds the restart lock: $(cat "$T/out")"
+ok
+# no workspace set: STOP with what to set, before anything is stopped or logged (DEBT D-343)
+fresh; KONDUCTOR_WS= run --plan; [ $? = 2 ] && grep -q 'set KONDUCTOR_WS' "$T/out" && [ "$(alive)" = 2 ] && [ ! -e "$T/restart.log" ] || fail "an unset KONDUCTOR_WS did not stop"
 ok
 echo "ALL PASS ($pass cases)"

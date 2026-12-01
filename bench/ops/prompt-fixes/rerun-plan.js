@@ -24,12 +24,23 @@ const VANILLA = 'vanilla';
 const V5 = 'konductor-adaptive-v5q';
 const OLD_FILE = path.join(__dirname, 'rerun-old-credits.json');
 // The old runs the table is read from; the standard v2 ledgers also hold the Claude Code units under claude/.
+// The LITE runs sit in the owner workspace, which comes from KONDUCTOR_WS (no host path is committed, DEBT D-343).
+const LITE_RUNS = 'reports/lite-run-2026-11-21/runs';
 const OLD_RUNS = {
-  lite: path.join(process.env.KONDUCTOR_WS || '/local/home/nihitkas/.kiro/crew/workspace-member-mate', 'reports/lite-run-2026-11-21/runs'),
   standard: '/var/tmp/konductor-standard-v2/runs',
   v4: '/var/tmp/konductor-prompt-fix-v4/runs',
   cc: '/var/tmp/konductor-standard-v2/claude/runs',
 };
+function oldRuns() {
+  const ws = process.env.KONDUCTOR_WS;
+  if (!ws) throw Object.assign(new Error('STOP: set KONDUCTOR_WS to the owner workspace (the folder that holds reports/), then run extract again'), { exitCode: 2 });
+  return { lite: path.join(ws, LITE_RUNS), ...OLD_RUNS };
+}
+// The table names the workspace by its variable, so the committed file carries no host path.
+function sourcesOf(dirs) {
+  const ws = process.env.KONDUCTOR_WS;
+  return Object.fromEntries(Object.entries(dirs).map(([k, d]) => [k, ws && d.startsWith(`${ws}/`) ? `$KONDUCTOR_WS/${d.slice(ws.length + 1)}` : d]));
+}
 const REVIEW_FACTOR = 1.2; // Fable's allowance for the longer L2 to L4 reviews of v5q (reports/v5q-final-2026-11-30.md)
 const HIGH_FACTOR = 1.5; // the high forecast: every run 50% over its mean (v4 adaptive sd was 112% of its mean, so this is a floor for a few runs, not for all)
 const STOP_SHARE = 0.6; // from 60% of the cap spent, a run starts only while spent plus the runs left stay within it
@@ -190,7 +201,7 @@ function ccUsd(dir) {
   return by;
 }
 
-function extract(out, dirs = OLD_RUNS) {
+function extract(out, dirs = oldRuns()) {
   const tasks = {};
   const put = (study, by) => { for (const [t, arms] of Object.entries(by)) for (const [arm, xs] of Object.entries(arms)) ((tasks[t] ||= {})[study] ||= {})[arm] = stat(xs); };
   put('lite', collect(dirs.lite, (a) => a));
@@ -201,7 +212,7 @@ function extract(out, dirs = OLD_RUNS) {
   const usd = ccUsd(dirs.cc);
   const both = Object.keys(usd).filter((t) => tasks[t]?.standard?.vanilla);
   const usdPerCredit = both.length ? r2(mean(both.flatMap((t) => usd[t])) / mean(both.map((t) => tasks[t].standard.vanilla.mean))) : 0.09;
-  const table = { generated: new Date().toISOString(), sources: dirs, tasks, ratio: { median: r2(median(ratios.map((r) => r.ratio))), tasks: ratios }, cc: { usdPerCredit, tasks: both.length, runs: both.reduce((n, t) => n + usd[t].length, 0) } };
+  const table = { generated: new Date().toISOString(), sources: sourcesOf(dirs), tasks, ratio: { median: r2(median(ratios.map((r) => r.ratio))), tasks: ratios }, cc: { usdPerCredit, tasks: both.length, runs: both.reduce((n, t) => n + usd[t].length, 0) } };
   fs.writeFileSync(out, `${JSON.stringify(table, null, 1)}\n`);
   return table;
 }
@@ -237,6 +248,12 @@ function main([cmd, step, gateFile, a, b, c]) {
   return 64;
 }
 
-if (require.main === module) process.exitCode = main(process.argv.slice(2));
+if (require.main === module) {
+  try { process.exitCode = main(process.argv.slice(2)); } catch (e) {
+    if (!e.exitCode) throw e;
+    console.error(e.message);
+    process.exitCode = e.exitCode;
+  }
+}
 
 module.exports = { VANILLA, V5, STEPS, REVIEW_FACTOR, JUDGE_RUN, armIds, cells, perTask, limit, plan, remaining, mayStart, extract, lines };

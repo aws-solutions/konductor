@@ -24,13 +24,15 @@
 # ARMCHECK, KBIN, KBIN_SHA, STOP_WAIT, QSTART_WAIT, QDIR, EARLY_LOCK, TAIL, TAIL_RUNS.
 set -u -o pipefail
 
-WS=/local/home/nihitkas/.kiro/crew/workspace-member-mate
 REAL_LOCK=/var/tmp/konductor-owner-restart.lock
 if [ -z "${RESTART_LOCK:-}" ] || [ "$RESTART_LOCK" = "$REAL_LOCK" ]; then
   for v in RESTART_LOG V5P4 REFS SELF PASS_COMMIT QUEUE_PAT REFS_PAT QLOG RLOG ARMCHECK KBIN KBIN_SHA STOP_WAIT QSTART_WAIT QDIR EARLY_LOCK TAIL TAIL_RUNS; do
     if [ -n "${!v:-}" ]; then echo "refusing: $v is set (a test override) but RESTART_LOCK is not a test lock" >&2; exit 2; fi
   done
 fi
+# The owner workspace (the folder that holds worktrees/) comes from KONDUCTOR_WS; no host path is committed (DEBT D-343).
+[ -n "${KONDUCTOR_WS:-}" ] || { echo "STOP: set KONDUCTOR_WS to the owner workspace (the folder that holds worktrees/), then run this again" >&2; exit 2; }
+WS=$KONDUCTOR_WS
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 RESTART_LOCK=${RESTART_LOCK:-$REAL_LOCK}

@@ -34,13 +34,15 @@
 # Test overrides (each needs a test QUEUE_LOCK): R, S, QDIR, QLOG, REST_LOCK, POLL_S, KBIN, KBIN_SHA, LOAD_FILE, LOAD_WAIT_MAX, EARLY_LOCK.
 set -u -o pipefail
 
-WS=/local/home/nihitkas/.kiro/crew/workspace-member-mate
 REAL_QUEUE_LOCK=/var/tmp/konductor-owner-queue.lock
 if [ -z "${QUEUE_LOCK:-}" ] || [ "$QUEUE_LOCK" = "$REAL_QUEUE_LOCK" ]; then
   for v in R S QDIR QLOG REST_LOCK POLL_S KBIN KBIN_SHA LOAD_FILE LOAD_WAIT_MAX EARLY_LOCK; do
     if [ -n "${!v:-}" ]; then echo "refusing: $v is set (a test override) but QUEUE_LOCK is not a test lock" >&2; exit 2; fi
   done
 fi
+# The owner workspace (the folder that holds worktrees/) comes from KONDUCTOR_WS; no host path is committed (DEBT D-343).
+[ -n "${KONDUCTOR_WS:-}" ] || { echo "STOP: set KONDUCTOR_WS to the owner workspace (the folder that holds worktrees/), then run this again" >&2; exit 2; }
+WS=$KONDUCTOR_WS
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 QUEUE_LOCK=${QUEUE_LOCK:-$REAL_QUEUE_LOCK}

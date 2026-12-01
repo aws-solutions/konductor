@@ -11,6 +11,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 SUT=$HERE/run-judge-steps-early.sh
 T=$(mktemp -d "${KIROCREW_SCRATCH:-${TMPDIR:-/tmp}}/test-judge-early.XXXX")
 trap 'rm -rf "$T"' EXIT
+export KONDUCTOR_WS=$T/ws
 pass=0
 fail() { echo "FAIL: $*"; echo "--- out"; cat "$T/out" 2>/dev/null; echo "--- log"; cat "$T/early.log" 2>/dev/null; echo "--- calls"; cat "$T/calls" 2>/dev/null; exit 1; }
 ok() { pass=$((pass + 1)); }
@@ -106,6 +107,9 @@ ok
 for e in 'PACK_CAP=4' 'EXPLAIN_CAP=1.00' 'PAIR_CAP=5'; do
   grep -q "|$e|" "$HERE/run-owner-queue.sh" && grep -q "|$e|" "$SUT" || fail "cap $e differs from run-owner-queue.sh"
 done
+ok
+# no workspace set: STOP with what to set, before any step (DEBT D-343)
+fresh; KONDUCTOR_WS= run --plan; [ $? = 2 ] && grep -q 'set KONDUCTOR_WS' "$T/out" && [ ! -s "$T/calls" ] || fail "an unset KONDUCTOR_WS did not stop"
 ok
 free_chain
 echo "ALL PASS ($pass cases)"

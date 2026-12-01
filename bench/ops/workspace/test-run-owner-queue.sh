@@ -12,6 +12,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 SUT=$HERE/run-owner-queue.sh
 T=$(mktemp -d "${KIROCREW_SCRATCH:-${TMPDIR:-/tmp}}/test-owner-queue.XXXX")
 trap 'rm -rf "$T"' EXIT
+export KONDUCTOR_WS=$T/ws
 pass=0
 fail() { echo "FAIL: $*"; echo "--- out"; cat "$T/out" 2>/dev/null; echo "--- log"; cat "$T/q.log" 2>/dev/null; echo "--- calls"; cat "$T/calls" 2>/dev/null; exit 1; }
 ok() { pass=$((pass + 1)); }
@@ -146,5 +147,8 @@ fresh; exec 6> "$T/queue.lock"; flock -n 6 || fail "test could not take the queu
 run --foreground && fail "a second queue ran"
 [ "$(calls)" = 0 ] && grep -q 'another owner queue' "$T/out" || fail "second queue: $(cat "$T/out")"
 exec 6>&-
+ok
+# no workspace set: STOP with what to set, before any step (DEBT D-343: no host path in committed code)
+fresh; KONDUCTOR_WS= run --plan; [ $? = 2 ] && grep -q 'set KONDUCTOR_WS' "$T/out" && [ "$(calls)" = 0 ] || fail "an unset KONDUCTOR_WS did not stop"
 ok
 echo "ALL PASS ($pass cases)"
