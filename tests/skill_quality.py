@@ -37,7 +37,11 @@ DEFAULT_THRESHOLDS = {"bytes": 32768, "description_chars": 512, "lines": 500}
 DEFAULT_TOLERANCE = {"bytes": 1024, "description_chars": 50, "lines": 50}
 # A tool result carries a skill body as a JSON string, and Kiro CLI cuts a result at 30,000
 # characters, so the escaped length (quotes and newlines count double) is what a reader gets.
-ESCAPED_CHARS_LIMIT = 30000
+# get_skill wraps the body in an object with the name, the absolute install path and the size
+# (about 170 characters for a reference file), so the limit keeps 1,000 characters for that.
+TOOL_RESULT_CHARS = 30000
+ENVELOPE_HEADROOM_CHARS = 1000
+ESCAPED_CHARS_LIMIT = TOOL_RESULT_CHARS - ENVELOPE_HEADROOM_CHARS
 DESCRIPTION_MIN_CHARS = 60
 DESCRIPTION_MIN_WORDS = 8
 
@@ -142,7 +146,8 @@ def escaped_length(text: str) -> int:
     """Length of `text` as the body of a JSON string, without the surrounding quotes.
 
     Counts with ASCII escaping (a character such as an em dash is 6), the larger of the two
-    ways a host can serialize, so a file that passes here passes under either.
+    ways a host can serialize. This is the body alone; ESCAPED_CHARS_LIMIT leaves room for the
+    rest of the tool result.
     """
     return len(json.dumps(text)) - 2
 
@@ -325,7 +330,7 @@ def _check_escaped_size(report: SkillReport, skill_dir: Path, text: str) -> None
             )
             report.fail(
                 "size",
-                f"{name} is {length} chars JSON-escaped, over the {ESCAPED_CHARS_LIMIT} a tool result carries: {advice}",
+                f"{name} is {length} chars JSON-escaped, over the {ESCAPED_CHARS_LIMIT} that fit a tool result: {advice}",
             )
 
 
