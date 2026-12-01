@@ -1,6 +1,6 @@
 ---
 name: verification
-description: 'Use when you fix a bug, add a feature or refactor, and before saying it is done: run tests before and after, show the output, run the checker skill. Covers TDD, test-first and maker-checker. Not for reviewing someone else''s diff (use code-review).'
+description: 'Use when you fix a bug, add a feature or refactor, and before saying it is done: run tests before and after, show the output, run the checker skill. Covers TDD, test-first, spec-first and maker-checker. Not for reviewing someone else''s diff (use code-review).'
 version: 1.0.2
 tags: [skill, behavioral, verification, tdd, evidence, quality]
 ---
@@ -17,7 +17,7 @@ Load this skill before you say a task with a testable outcome is done, and befor
 
 ## TDD Workflow
 
-For code changes, follow these phases in order. Do not skip phases. For a document or infrastructure change with no test to write, keep SPEC, then build or validate the change instead of RED, GREEN and REFACTOR, then run VERIFY if the repo has tests that cover the change, and go to EVIDENCE.
+For code changes, follow these phases in order. Do not skip phases. For a document or infrastructure change with no test to write, keep SPEC, then build or validate the change instead of RED, GREEN and REFACTOR, then run VERIFY if the repo has tests that cover the change, and go to EVIDENCE. For a refactor, which keeps behavior, skip RED and GREEN: run the existing tests before and after the change and show both outputs.
 
 1. **SPEC** — Define success criteria before implementation. What must be true when done?
 2. **RED** — Write a failing test. Run it. Confirm it FAILS. Show the output.
@@ -81,8 +81,8 @@ After generating any artifact (design doc, implementation guide, specification):
 
 | You made                                                  | Run this checker                                     |
 | --------------------------------------------------------- | ---------------------------------------------------- |
-| Design doc: writing quality, then claims                  | `design-quality-check`, then `doc-accuracy-analyzer` |
-| Design or threat model, when the design phase closes      | `design-evaluation`                                  |
+| Design doc, any draft: writing quality, then claims       | `design-quality-check`, then `doc-accuracy-analyzer` |
+| Design doc or threat model, final, before implementation  | also `design-evaluation`                             |
 | User stories                                              | `user-story-writing`                                 |
 | A Kiro requirements.md or bugfix.md                       | the Quality Gate in `kiro-requirements-generation`   |
 | Claims about AWS features or limits, outside a design doc | `aws-service-validator`                              |
@@ -92,7 +92,7 @@ After generating any artifact (design doc, implementation guide, specification):
 | User-facing text                                          | `ui-text-validation`                                 |
 | Work plan or task breakdown                               | `plan-review`                                        |
 
-The orchestrator's Verification Protocol decides who reviews and when. If the brief or the Direct Work rules name a different checker for the artifact, use that one, except for a Kiro requirements.md or bugfix.md: its checker is the Quality Gate in `kiro-requirements-generation`, even when Direct Work names `user-story-writing`. `doc-accuracy-analyzer` already sends AWS claims in a design doc to `aws-service-validator`, so run that one directly only for AWS claims outside a design doc. If the table names a checker your skill tool does not list, the artifact is not checked yet: an orchestrator spawns the specialist that declares the checker (the artifact owners in its Verification Protocol), and a specialist does not present the artifact as verified and says in its reply which checker still has to run. Only for an artifact the table does not cover, say in the evidence that it has no checker and name what you checked instead.
+The orchestrator's Verification Protocol decides who reviews and when. If the brief or the Direct Work rules name a different checker for the artifact, use that one, except for a Kiro requirements.md or bugfix.md: its checker is the Quality Gate in `kiro-requirements-generation`, even when Direct Work names `user-story-writing`. That gate has no score: report its CRITICAL and IMPORTANT findings, and count it as PASS when there are none. `doc-accuracy-analyzer` already sends AWS claims in a design doc to `aws-service-validator`, so run that one directly only for AWS claims outside a design doc. If the table names a checker your skill tool does not list, the artifact is not checked yet: an orchestrator spawns the specialist that declares the checker (the artifact owners in its Verification Protocol), and a specialist does not present the artifact as verified and says in its reply which checker still has to run. Only for an artifact the table does not cover, say in the evidence that it has no checker and name what you checked instead.
 
 ## When You Cannot Verify
 
@@ -147,7 +147,7 @@ These patterns produce wrong conclusions:
 **IMPORTANT (must fix before proceeding):**
 
 - Evidence provided but incomplete (e.g., exit code shown but output omitted)
-- TDD phase skipped on a code change (e.g., jumped from SPEC to GREEN without RED)
+- TDD phase skipped on a code change (e.g., jumped from SPEC to GREEN without RED), except RED and GREEN on a refactor with test output from before and after
 - Manual test described vaguely ("it works") instead of specific observations
 - No-test or could-not-run case not stated: the reply must say what was not verified
 
