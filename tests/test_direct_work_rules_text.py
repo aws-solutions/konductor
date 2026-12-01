@@ -129,21 +129,35 @@ def test_stack_skills_load_only_when_the_project_uses_the_stack():
     assert "review against the codebase's conventions" in text
 
 
-DOCUMENT_TRIGGER = (
-    "a threat model, and a document that designs authentication, authorization, or how credentials "
-    "are stored or handled, that exposes a service or data across a network boundary, or that "
-    "handles personal or sensitive data, always gets the gate review, but a data model, schema, or "
-    "deployment configuration that does none of these does not by itself call for one;"
+ALWAYS_ROW = (
+    "| a threat model; a design for authentication, authorization or credential handling; a design that "
+    "exposes a service or data across a network boundary; a design that handles personal or sensitive data "
+    "| always | none |"
 )
-DOCUMENT_SELF_CHECK = (
-    "a document phase without the gate review must still run the document's checker skill on it "
-    "before the phase closes"
+OTHER_DOCUMENT_ROW = (
+    "| another document (requirements, a design, a plan) | when the user asks for one, when the SOP names one, "
+    "or when a later phase of this task will build it | `design-evaluation` for a design or threat model, "
+    "`plan-review` for a plan or work breakdown, `user-story-writing` for requirements |"
 )
+CODE_ROW = "| code | yes, unless Verification Protocol item 2 exempts it | none |"
+NOT_BY_ITSELF_ROW = (
+    '| a data model, schema or deployment configuration that does none of the "always" things | not by itself '
+    "| `design-evaluation` for a data model or schema; none for a deployment configuration |"
+)
+
+
+def _review_table_rows():
+    return [line for line in _direct_work().splitlines() if line.startswith("| ") and "---" not in line]
+
+
+def test_code_gets_the_gate_review_unless_item_2_exempts_it():
+    assert CODE_ROW in _review_table_rows()
 
 
 def test_threat_models_and_auth_network_or_sensitive_data_designs_always_get_the_gate_review():
     direct = _direct_work()
-    assert DOCUMENT_TRIGGER in direct
+    assert ALWAYS_ROW in _review_table_rows()
+    assert NOT_BY_ITSELF_ROW in _review_table_rows()
     assert "a document that touches auth, secrets, data, or infrastructure" not in direct
     assert "deployment configuration alone does not call for one" not in direct
     readme = " ".join((ROOT / "README.md").read_text(encoding="utf-8").split())
@@ -157,8 +171,35 @@ def test_threat_models_and_auth_network_or_sensitive_data_designs_always_get_the
 
 def test_a_document_phase_without_the_gate_review_still_runs_its_checker_skill():
     direct = _direct_work()
-    assert DOCUMENT_TRIGGER + " " + DOCUMENT_SELF_CHECK in direct
+    assert "| The phase made | Gate review? | If not, run this checker skill instead |" in direct
+    assert OTHER_DOCUMENT_ROW in _review_table_rows()
+    assert "Run the checker yourself when your skill tool lists the skill." in direct
     assert "otherwise check it with its checker skill" not in direct
+
+
+def test_a_team_plan_gets_one_review_on_the_integrated_result():
+    assert (
+        "Under a team plan the phase ends when you have integrated the parts, and the one reviewer reads the "
+        "combined result."
+    ) in _direct_work()
+
+
+def test_a_rejected_finding_goes_in_the_reply_when_nobody_can_answer():
+    assert (
+        "a finding you would reject goes to the user first, as Verification Protocol item 3 says, and when nobody "
+        "can answer it goes in your final reply with your reason"
+    ) in _direct_work()
+    prompt = json.loads((ROOT / "agents" / "konductor.agent-spec.json").read_text(encoding="utf-8"))["config"]["systemPrompt"]
+    assert (
+        "and blocks done until they answer. When nobody can answer, list it in your final reply with your reason instead."
+    ) in prompt
+
+
+def test_the_review_table_is_read_first_match_with_shared_triggers():
+    assert (
+        'Use the first row that matches. The triggers of the "another document" row (the user asks, the SOP names '
+        'one, a later phase builds it) also apply to the "not by itself" row.'
+    ) in _direct_work()
 
 
 UNCOMMITTED_MERGE = "uncommitted (for example, from the repository root, `git diff --binary HEAD...<branch> | git apply --index --3way` for each worktree branch, resolving any conflict before the next part), leaving HEAD unchanged so the user decides what to commit"

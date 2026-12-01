@@ -62,6 +62,9 @@ reference.
   uncommitted by applying, from the repository root, each worktree branch's diff with `git diff --binary HEAD...<branch> |
   git apply --index --3way`, which works on a dirty index, where a second `git merge --squash`
   refuses.
+- The phase-gate review rule in `context/k-direct-work.md` is a table by deliverable, read first
+  match, with the checker skill that runs when no gate review is due. A finding konductor would
+  reject goes to the user first, and into the final reply with the reason when nobody can answer.
 
 ## [2.0.0] - 2026-11-25
 
