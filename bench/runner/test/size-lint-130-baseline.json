@@ -7,11 +7,6 @@
       "lines": 145
     },
     {
-      "file": "judge/run.js",
-      "name": "runJudging",
-      "lines": 144
-    },
-    {
       "file": "runner/lib/result.js",
       "name": "buildResult",
       "lines": 144

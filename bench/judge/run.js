@@ -343,6 +343,19 @@ async function runJudging(o) {
   const onSkip = () => ({ error: callerStop() ?? `budget reached (${study.stopReason() ?? (usdMode ? `$${budgetUsd}` : `${budgetCredits} credits`)})`, calls: [], parseFailures: 0 });
   const outs = await runPool(units, concurrency, worker, () => study.shouldStop() || Boolean(callerStop()), onSkip);
 
+  const { rubric, pairwise, graded } = foldOutcomes({ units, outs, bundles, tasks, revisions, passOf, viewOfUnit, quoteRule, textOfTask, baseline, gradedErrors, pairErrors });
+
+  const judgeViews = Object.fromEntries([...viewOfTask].map(([id, v]) => [id, v.id]).sort(([a], [b]) => a.localeCompare(b)));
+  const judgments = mergeAndWrite(run, { judgeViews, passId, usdMode, judges, modes, baseline, limits, spent, spentByJudge, backend, backendInfo, spentUsd, spentUsdByJudge, rubric, pairwise, graded, notJudged, calls: outs.flatMap((o) => o.calls), smallPanel: Boolean(o.smallPanel) });
+  return { ...judgments, ledgerLine: study.line(), guardState: study.state() };
+}
+
+/**
+ * The judgment records of one pass, folded from each unit and its outcome (`outs[i]` belongs to `units[i]`): rubric
+ * records per unit, pairwise and graded records per (judge, run) with both orderings combined, plus an error record
+ * for each run that has no baseline run (`pairErrors`, `gradedErrors`). No model call and no file write.
+ */
+function foldOutcomes({ units, outs, bundles, tasks, revisions, passOf, viewOfUnit, quoteRule, textOfTask, baseline, gradedErrors, pairErrors }) {
   const rubric = [];
   const pairs = new Map();
   const gradedMap = new Map();
@@ -403,10 +416,7 @@ async function runJudging(o) {
   for (const { judge, run: r } of pairErrors) {
     pairwise.push({ kind: 'pairwise', judge, ...passOf(judge), armId: r.armId, taskId: r.taskId, replicate: r.replicate, baselineId: baseline, verdict: null, positionInconsistent: false, orderings: [null, null], reasons: [], parseFailures: 0, calls: [], redactionsFired: {}, judgeError: `no baseline run (${baseline}) for this task and replicate` });
   }
-
-  const judgeViews = Object.fromEntries([...viewOfTask].map(([id, v]) => [id, v.id]).sort(([a], [b]) => a.localeCompare(b)));
-  const judgments = mergeAndWrite(run, { judgeViews, passId, usdMode, judges, modes, baseline, limits, spent, spentByJudge, backend, backendInfo, spentUsd, spentUsdByJudge, rubric, pairwise, graded, notJudged, calls: outs.flatMap((o) => o.calls), smallPanel: Boolean(o.smallPanel) });
-  return { ...judgments, ledgerLine: study.line(), guardState: study.state() };
+  return { rubric, pairwise, graded };
 }
 
 // A rerun with other judges or modes keeps earlier records; a record is replaced by the same (judge, run, kind).
