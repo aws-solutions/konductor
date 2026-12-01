@@ -9,7 +9,6 @@
 #
 # There is no cap flag: the caps below are the approved ones and each step gets them in a clean environment (env -i), so a
 # cap or test override exported in the owner's shell never reaches a step. The steps, in order:
-#   1 pack rejudge   USD 4      run-pack-rejudge.sh --foreground                 judge (AWS)
 #   2 explain probe  USD 1      run-explain-probe.sh                             judge (AWS)
 #   3 pairwise       USD 5      run-v4-followups.sh pairwise --foreground        judge (AWS)
 #   4 l1probe        5 credits  run-v4-followups.sh l1probe --foreground         Kiro
@@ -18,6 +17,8 @@
 #   7 v5q            1200 + USD 10 judges   run-v4-followups.sh v5q --foreground  Kiro, then judge (AWS)
 #   8 carddemo       400        run-v4-followups.sh carddemo --foreground        Kiro (run limit 270)
 #   9 D-334 recheck  90 counted run-debt-d334-recheck.sh --plan, then --go --cap 90   Kiro, non-Claude
+# The pack rejudge left this list (Fable's N5, 2026-12-01): its old e1daa0ab7c06 step is done, and the rejudge on 7a4704facfda
+# is two owner steps, run-pack-rejudge.sh A and B, started by hand after the panel is chosen, not by a queue.
 # The judge-only steps go first: they are short and need the AWS sign-in, which is freshest then. The four v5q-arm steps run
 # smallest first, so a broken arm costs at most the l1probe's 5 credits. carddemo uses the frozen v4 arm and its signed key.
 # D-334 goes last: its engine refuses while any other paid job runs or the load is 4 or more.
@@ -63,8 +64,7 @@ ARM_HASH=57e487c3199ad3fe0cd61337c1f8f6695682dc688e7de167b32b8bb9f938e420
 PROFILE=default
 W=$R/bench/ops/workspace
 # The steps: NAME|KIND|CAP TEXT|ENV ASSIGNMENTS|SCRIPT ARGS. KIND judge checks AWS first; arm marks a v5q-arm step.
-STEPS='pack rejudge|judge|USD 4|PACK_CAP=4|run-pack-rejudge.sh --foreground
-explain probe|judge|USD 1|EXPLAIN_CAP=1.00|run-explain-probe.sh
+STEPS='explain probe|judge|USD 1|EXPLAIN_CAP=1.00|run-explain-probe.sh
 pairwise|judge|USD 5|PAIR_CAP=5|run-v4-followups.sh pairwise --foreground
 l1probe|arm|5 credits|L1_CAP=5|run-v4-followups.sh l1probe --foreground
 skillprobe|arm|270 credits, 30 a run|SP_CAP=270 SP_LIMIT=30|run-v4-followups.sh skillprobe --foreground
@@ -186,7 +186,7 @@ run_queue() {
   while IFS='|' read -r name kind cap envs cmd; do
     run_step "$name" "$kind" "$cap" "$envs" "$cmd" || exit 1
   done <<< "$STEPS"
-  END_LINE='queue: all 9 steps done'
+  END_LINE='queue: all 8 steps done'
   say "$END_LINE"
 }
 

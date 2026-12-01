@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# run-judge-steps-early.sh: run the owner queue's three judge-only steps now, while the study chain (the Claude Code arms) still runs
+# run-judge-steps-early.sh: run the owner queue's two judge-only steps now, while the study chain (the Claude Code arms) still runs
 # and the queue waits for it (reports/judge-steps-early-2026-11-30.md). Each step runs through its own script in this script's checkout
 # (one that holds the commit the queue started at), with the cap the queue gives it, and leaves the queue's own done mark, so the queue
 # skips it later.
 #
 #   bash run-judge-steps-early.sh --plan         free: the steps, the caps, the done marks and the checks; writes nothing, runs nothing
-#   bash run-judge-steps-early.sh                PAID (USD, the three approved caps): detaches (setsid nohup); watch $EARLY_LOG
+#   bash run-judge-steps-early.sh                PAID (USD, the two approved caps): detaches (setsid nohup); watch $EARLY_LOG
 #   bash run-judge-steps-early.sh --foreground   the same in this terminal
 #
-#   1 pack rejudge   USD 4   run-pack-rejudge.sh --foreground
+# The pack rejudge left this list (Fable's N5, 2026-12-01): its old e1daa0ab7c06 step is done, and the rejudge on 7a4704facfda
+# is two owner steps, run-pack-rejudge.sh A and B, started by hand after the panel is chosen, not by a queue.
 #   2 explain probe  USD 1   run-explain-probe.sh
 #   3 pairwise       USD 5   run-v4-followups.sh pairwise --foreground
 #
@@ -37,7 +38,7 @@ fi
 WS=$KONDUCTOR_WS
 EARLY_LOCK=${EARLY_LOCK:-$REAL_LOCK}
 # The steps run from this script's own checkout, so a judge-side fix that came after the queue started is used (the arm is not
-# involved: the three steps only judge). The queue's checkout, worktrees/v5p4, is never moved by this script.
+# involved: the two steps only judge). The queue's checkout, worktrees/v5p4, is never moved by this script.
 R=${R:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd -P)}
 QDIR=${QDIR:-/var/tmp/konductor-owner-queue}
 QLOG=${QLOG:-/var/tmp/konductor-owner-queue.log}
@@ -46,8 +47,7 @@ EARLY_LOG=${EARLY_LOG:-/var/tmp/konductor-judge-early.log}
 PROFILE=default
 W=$R/bench/ops/workspace
 # NAME|CAP TEXT|ENV|SCRIPT ARGS, as in run-owner-queue.sh STEPS (the done mark is the name with '-' for ' ').
-STEPS='pack rejudge|USD 4|PACK_CAP=4|run-pack-rejudge.sh --foreground
-explain probe|USD 1|EXPLAIN_CAP=1.00|run-explain-probe.sh
+STEPS='explain probe|USD 1|EXPLAIN_CAP=1.00|run-explain-probe.sh
 pairwise|USD 5|PAIR_CAP=5|run-v4-followups.sh pairwise --foreground'
 
 say() { echo "[$(date -u +%Y-%m-%dT%H:%M)] $*" >> "$EARLY_LOG"; }
@@ -99,7 +99,7 @@ run_all() {
   mkdir -p "$QDIR"
   say "judge steps early: start (R $R at $(git -C "$R" rev-parse --short HEAD 2> /dev/null))"
   while IFS='|' read -r name cap envs cmd; do run_step "$name" "$cap" "$envs" "$cmd"; done <<< "$STEPS"
-  say "all 3 judge steps done; the owner queue will skip them"
+  say "all 2 judge steps done; the owner queue will skip them"
 }
 
 plan() {

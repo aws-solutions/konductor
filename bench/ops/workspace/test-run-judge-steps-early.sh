@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # Stub test of run-judge-steps-early.sh: stub step scripts, a stub aws and a fake waiting owner queue, so no judge call is made.
-# Cases: --plan writes nothing and runs nothing; the three steps run in order with the queue's own caps and leave the queue's done
+# Cases: --plan writes nothing and runs nothing; the two steps run in order (the pack rejudge left the list: N5) with the queue's own caps and leave the queue's done
 # marks; a rerun skips done steps; a failed step stops; an expired AWS profile stops before a step; it refuses when the chain is not
 # running, when the queue is not waiting or already ran a judge step, and on any argument but --plan or --foreground; the caps are
 # the same strings as in run-owner-queue.sh; a test override needs a test lock.
@@ -50,32 +50,33 @@ order() { awk '{ print $1 }' "$T/calls" | paste -sd' ' -; }
 hold_chain
 # 1. --plan: the three steps, their caps and the checks; nothing written, nothing run
 fresh; run --plan || fail "--plan exit"
-for s in 'pack rejudge: USD 4' 'explain probe: USD 1' 'pairwise: USD 5' 'the study chain: running' 'owner queue: waiting'; do grep -q "$s" "$T/out" || fail "--plan lacks '$s'"; done
+grep -q 'pack rejudge' "$T/out" && fail '--plan still lists the pack rejudge'
+for s in 'explain probe: USD 1' 'pairwise: USD 5' 'the study chain: running' 'owner queue: waiting'; do grep -q "$s" "$T/out" || fail "--plan lacks '$s'"; done
 [ ! -s "$T/calls" ] && [ ! -e "$T/early.log" ] && [ -z "$(ls "$T/Q")" ] || fail "--plan ran or wrote"
 ok
 # 2. the three steps in order, each with its own cap in a clean environment, and the queue's done marks after each
 fresh; PACK_CAP=40 PAIR_CAP=50 run --foreground || fail "exit: $(tail -3 "$T/out")"
-[ "$(order)" = 'run-pack-rejudge run-explain-probe run-v4-followups' ] || fail "order: $(order)"
-grep -q '^run-pack-rejudge --foreground caps=PACK:4 EXPLAIN: PAIR: OWN_LOCK: S: ' "$T/calls" && grep -q '^run-explain-probe  caps=PACK: EXPLAIN:1.00 PAIR: OWN_LOCK: S: ' "$T/calls" && grep -q '^run-v4-followups pairwise --foreground caps=PACK: EXPLAIN: PAIR:5 OWN_LOCK: S: ' "$T/calls" || fail "caps: $(cat "$T/calls")"
+[ "$(order)" = 'run-explain-probe run-v4-followups' ] || fail "order: $(order)"
+grep -q '^run-explain-probe  caps=PACK: EXPLAIN:1.00 PAIR: OWN_LOCK: S: ' "$T/calls" && grep -q '^run-v4-followups pairwise --foreground caps=PACK: EXPLAIN: PAIR:5 OWN_LOCK: S: ' "$T/calls" || fail "caps: $(cat "$T/calls")"
 # the timing rule: every step at nice 19, and its judge calls pause while the load is 4 or more, logged to the early log
-[ "$(grep -c "LOADMAX:4 PAUSELOG:$T/early.log NICE:19$" "$T/calls")" = 3 ] || fail "nice or load gate: $(cat "$T/calls")"
-for m in pack-rejudge explain-probe pairwise; do [ -e "$T/Q/$m.done" ] || fail "no $m.done"; done
-[ "$(grep -c ': ok$' "$T/early.log")" = 3 ] && grep -q 'all 3 judge steps done' "$T/early.log" || fail "log: $(cat "$T/early.log")"
+[ "$(grep -c "LOADMAX:4 PAUSELOG:$T/early.log NICE:19$" "$T/calls")" = 2 ] || fail "nice or load gate: $(cat "$T/calls")"
+for m in explain-probe pairwise; do [ -e "$T/Q/$m.done" ] || fail "no $m.done"; done
+[ "$(grep -c ': ok$' "$T/early.log")" = 2 ] && grep -q 'all 2 judge steps done' "$T/early.log" || fail "log: $(cat "$T/early.log")"
 ok
 # 3. a rerun skips the done steps
 : > "$T/calls"; run --foreground || fail "rerun exit"
-[ ! -s "$T/calls" ] && [ "$(grep -c 'skipped (done)' "$T/early.log")" = 3 ] || fail "rerun called a step"
+[ ! -s "$T/calls" ] && [ "$(grep -c 'skipped (done)' "$T/early.log")" = 2 ] || fail "rerun called a step"
 ok
 # 4. a failed step stops: no later step, no mark for it
 fresh; touch "$T/fail-run-explain-probe"; run --foreground && fail "a failed step exited 0"
-[ "$(order)" = 'run-pack-rejudge run-explain-probe' ] && [ -e "$T/Q/pack-rejudge.done" ] && [ ! -e "$T/Q/explain-probe.done" ] && grep -q 'explain probe (USD 1): FAILED' "$T/early.log" || fail "failure: $(cat "$T/early.log")"
+[ "$(order)" = 'run-explain-probe' ] && [ ! -e "$T/Q/explain-probe.done" ] && grep -q 'explain probe (USD 1): FAILED' "$T/early.log" || fail "failure: $(cat "$T/early.log")"
 ok
 # 5. an expired AWS profile stops before the step, with no retry
 fresh; touch "$T/aws-expired"; run --foreground && fail "expired AWS exited 0"
-[ ! -s "$T/calls" ] && grep -q 'STOP: AWS profile default is expired or missing before pack rejudge' "$T/early.log" || fail "aws"
+[ ! -s "$T/calls" ] && grep -q 'STOP: AWS profile default is expired or missing before explain probe' "$T/early.log" || fail "aws"
 ok
 # 6. refusals: the queue is not waiting, or already ran a judge step; any other argument
-fresh; echo '[2026-12-01T03:00] pack rejudge (USD 4): start' >> "$T/qlog"; run --foreground && fail "ran while the queue is mid-step"
+fresh; echo '[2026-12-01T03:00] explain probe (USD 1): start' >> "$T/qlog"; run --foreground && fail "ran while the queue is mid-step"
 [ ! -s "$T/calls" ] && grep -q 'REFUSED: the owner queue is not waiting' "$T/out" || fail "queue busy"
 fresh; run --cap 9; [ $? = 64 ] && [ ! -s "$T/calls" ] || fail "an extra flag was not refused"
 env -u EARLY_LOCK R=$T/R bash "$SUT" --plan > "$T/out" 2>&1; [ $? = 2 ] && grep -q 'test override' "$T/out" || fail "override without a test lock"
@@ -96,7 +97,7 @@ ok
 # 6c. the queue started at an older commit of R (R holds a later fix): it is the pass 7 queue, so the steps run from R
 fresh; [ "$RHEAD" != "$(git -C "$T/R" rev-parse --short HEAD)" ] || fail "test setup: R did not move past the queue start"
 run --foreground || fail "refused a queue that started at an older commit of R: $(cat "$T/out")"
-[ "$(awk '{ print $1 }' "$T/calls" | paste -sd' ' -)" = 'run-pack-rejudge run-explain-probe run-v4-followups' ] || fail "6c calls: $(cat "$T/calls")"
+[ "$(awk '{ print $1 }' "$T/calls" | paste -sd' ' -)" = 'run-explain-probe run-v4-followups' ] || fail "6c calls: $(cat "$T/calls")"
 ok
 # 7. the chain is not running (rest.lock free): the queue runs these itself, so refuse
 free_chain; fresh; run --foreground && fail "ran with the chain over"
@@ -104,7 +105,8 @@ free_chain; fresh; run --foreground && fail "ran with the chain over"
 hold_chain
 ok
 # 8. the caps are the queue's own: the env strings match the queue's STEPS lines
-for e in 'PACK_CAP=4' 'EXPLAIN_CAP=1.00' 'PAIR_CAP=5'; do
+! grep -q 'run-pack-rejudge.sh --foreground' "$HERE/run-owner-queue.sh" "$SUT" || fail 'a dead run-pack-rejudge.sh call (no step A or B) is left'
+for e in 'EXPLAIN_CAP=1.00' 'PAIR_CAP=5'; do
   grep -q "|$e|" "$HERE/run-owner-queue.sh" && grep -q "|$e|" "$SUT" || fail "cap $e differs from run-owner-queue.sh"
 done
 ok

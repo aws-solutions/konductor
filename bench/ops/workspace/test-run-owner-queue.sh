@@ -53,11 +53,12 @@ run() {
 }
 calls() { grep -c . "$T/calls"; }
 order() { awk '{ a = $2; if (a ~ /^caps=/) a = ""; print $1 "-" a }' "$T/calls" | paste -sd' ' -; }
-FULL='run-v4-followups-v5q run-pack-rejudge---foreground run-explain-probe- run-v4-followups-pairwise run-v4-followups-l1probe run-v4-followups-skillprobe run-v4-followups-skillprobe run-v4-followups-planonly run-v4-followups-v5q run-v4-followups-carddemo run-debt-d334-recheck---plan run-debt-d334-recheck---go'
+FULL='run-v4-followups-v5q run-explain-probe- run-v4-followups-pairwise run-v4-followups-l1probe run-v4-followups-skillprobe run-v4-followups-skillprobe run-v4-followups-planonly run-v4-followups-v5q run-v4-followups-carddemo run-debt-d334-recheck---plan run-debt-d334-recheck---go'
 
 # 1. --plan: the order and the caps, nothing written, no step called
 fresh; run --plan || fail "--plan exit"
-for s in 'pack rejudge' 'USD 4' 'explain probe' 'USD 1' 'pairwise' 'USD 5' 'l1probe' 'skillprobe' '270 credits' 'planonly' '30 credits' 'v5q' '1200 credits and USD 10' 'carddemo' '400 credits' 'D-334' '90 counted credits' '57e487c3199a'; do
+grep -q 'pack rejudge' "$T/out" && fail '--plan still lists the pack rejudge (N5: it is two owner steps now)'
+for s in 'explain probe' 'USD 1' 'pairwise' 'USD 5' 'l1probe' 'skillprobe' '270 credits' 'planonly' '30 credits' 'v5q' '1200 credits and USD 10' 'carddemo' '400 credits' 'D-334' '90 counted credits' '57e487c3199a'; do
   grep -q "$s" "$T/out" || fail "--plan lacks '$s'"
 done
 [ ! -e "$T/Q" ] && [ ! -e "$T/q.log" ] && [ "$(calls)" = 0 ] || fail "--plan wrote or ran"
@@ -75,7 +76,7 @@ ok
 # 4. the paid path: every step once, in order, with the approved caps; an exported owner cap does not leak in
 fresh; V5Q_CAP=5000 SP_CAP=999 PACK_CAP=40 run --foreground || fail "paid exit: $(tail -3 "$T/out")"
 [ "$(order)" = "$FULL" ] || fail "order: $(order)"
-grep -q '^run-pack-rejudge --foreground caps=PACK:4 ' "$T/calls" || fail "pack cap"
+! grep -q '^run-pack-rejudge' "$T/calls" || fail "the queue still calls run-pack-rejudge.sh"
 grep -q '^run-explain-probe  caps=PACK: EXPLAIN:1.00 ' "$T/calls" || fail "explain cap"
 grep -q '^run-v4-followups pairwise --foreground caps=.*PAIR:5 ' "$T/calls" || fail "pairwise cap"
 grep -q '^run-v4-followups l1probe --foreground caps=.*L1:5 ' "$T/calls" || fail "l1probe cap"
@@ -87,16 +88,16 @@ grep -q '^run-debt-d334-recheck --go --cap 90 caps=' "$T/calls" || fail "d334 ca
 ! grep -q '5000\|999\|PACK:40' "$T/calls" || fail "an exported cap leaked into a step"
 ! grep -q "S:$T/S\|OWN_LOCK:[^ ]" "$T/calls" || fail "a test override leaked into a step"
 grep -q 'WS:/' "$T/calls" || fail "KONDUCTOR_WS not passed"
-[ "$(grep -c ': ok$' "$T/q.log")" = 9 ] && grep -q 'queue: all 9 steps done' "$T/q.log" || fail "log lines: $(cat "$T/q.log")"
-[ "$(grep -c '^ok ' "$T/Q/summary.txt")" = 9 ] || fail "summary: $(cat "$T/Q/summary.txt")"
+[ "$(grep -c ': ok$' "$T/q.log")" = 8 ] && grep -q 'queue: all 8 steps done' "$T/q.log" || fail "log lines: $(cat "$T/q.log")"
+[ "$(grep -c '^ok ' "$T/Q/summary.txt")" = 8 ] || fail "summary: $(cat "$T/Q/summary.txt")"
 ok
 # 5. a rerun skips every done step and calls nothing
 : > "$T/calls"; run --foreground || fail "rerun exit"
-[ "$(calls)" = 0 ] && [ "$(grep -c ': skipped (done)' "$T/q.log")" = 9 ] || fail "rerun: $(calls) calls"
+[ "$(calls)" = 0 ] && [ "$(grep -c ': skipped (done)' "$T/q.log")" = 8 ] || fail "rerun: $(calls) calls"
 ok
 # 6. a failed step stops the queue: nothing after it runs, the log and summary say where, the exit is not 0
 fresh; touch "$T/fail-run-v4-followups-skillprobe"; run --foreground && fail "a failed step exited 0"
-[ "$(order)" = 'run-v4-followups-v5q run-pack-rejudge---foreground run-explain-probe- run-v4-followups-pairwise run-v4-followups-l1probe run-v4-followups-skillprobe run-v4-followups-skillprobe' ] || fail "after a failure: $(order)"
+[ "$(order)" = 'run-v4-followups-v5q run-explain-probe- run-v4-followups-pairwise run-v4-followups-l1probe run-v4-followups-skillprobe run-v4-followups-skillprobe' ] || fail "after a failure: $(order)"
 grep -q 'skillprobe (270 credits, 30 a run): FAILED (exit 1)' "$T/q.log" && grep -q 'skillprobe fit: 5 of the 10 runs left are sure to start' "$T/q.log" && grep -q '^FAILED skillprobe' "$T/Q/summary.txt" && grep -q '^not run planonly' "$T/Q/summary.txt" || fail "failure lines: $(cat "$T/q.log")"
 # and the rerun resumes at the failed step
 rm -f "$T/fail-run-v4-followups-skillprobe"; : > "$T/calls"; run --foreground || fail "resume exit"
@@ -104,7 +105,7 @@ rm -f "$T/fail-run-v4-followups-skillprobe"; : > "$T/calls"; run --foreground ||
 ok
 # 7. an expired AWS profile stops the queue before the first judge step, with one clear line and no retry
 fresh; touch "$T/aws-expired"; run --foreground && fail "expired AWS exited 0"
-[ "$(order)" = 'run-v4-followups-v5q' ] && grep -q 'STOP: AWS profile default is expired or missing before pack rejudge' "$T/q.log" || fail "aws stop: $(order) $(cat "$T/q.log")"
+[ "$(order)" = 'run-v4-followups-v5q' ] && grep -q 'STOP: AWS profile default is expired or missing before explain probe' "$T/q.log" || fail "aws stop: $(order) $(cat "$T/q.log")"
 ok
 # 8. a wrong arm hash or a wrong kiro-cli sha stops the queue before any paid step
 fresh; echo 99525e679f17aaaa > "$T/hash"; run --foreground && fail "wrong arm exited 0"
@@ -139,9 +140,9 @@ ok
 fresh; exec 5> "$T/early.lock"; flock -n 5 || fail "test could not take the early lock"
 (exec 5>&-; run --foreground) & qpid=$!
 sleep 2; [ ! -s "$T/calls" ] || [ "$(order)" = 'run-v4-followups-v5q' ] || fail "a step ran while the early lock was held: $(order)"
-touch "$T/Q/pack-rejudge.done"; exec 5>&-
+touch "$T/Q/explain-probe.done"; exec 5>&-
 wait "$qpid" || fail "queue after the early wait: $(tail -3 "$T/out")"
-grep -q 'pack rejudge: waiting for the early judge steps' "$T/q.log" && grep -q 'pack rejudge: skipped (done)' "$T/q.log" && ! grep -q '^run-pack-rejudge' "$T/calls" || fail "early wait: $(cat "$T/q.log")"
+grep -q 'explain probe: waiting for the early judge steps' "$T/q.log" && grep -q 'explain probe: skipped (done)' "$T/q.log" && ! grep -q '^run-explain-probe' "$T/calls" || fail "early wait: $(cat "$T/q.log")"
 ok
 # 11. a second queue refuses while one runs (the queue lock)
 fresh; exec 6> "$T/queue.lock"; flock -n 6 || fail "test could not take the queue lock"
