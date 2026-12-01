@@ -16,7 +16,15 @@
 # The queue goes first and this script waits until it holds its lock, so no waiter reads the old 'queue: stopped' summary.
 # It refuses when a paid step runs now (a bench.js run or the Claude Code kit), when PATH names a removed Kiro Crew
 # runtime, when a checkout is not at its pin or not clean, or when a launcher is missing.
-# Test overrides (each needs a test OWN_LOCK, D-332): RA_QSTART_WAIT, and lib.sh's (QDIR, QUEUE_LOCK, RR, RT, DBROOT, HOST_CHECK, GIT_CHECK).
+# Before the queue starts, it moves worktrees/v5p4 from the queue's commit (f06f2f9bf) to the D-347 fix built on it (6f1816770,
+# branch crew/mate/v5p4-d347: a run killed at its hard credit limit is a result, not an infra exit 5; skillprobe 30 a run, owner
+# 2026-12-01, total 270 unchanged), by `git merge --ff-only` only, only while the queue holds no lock and no paid step runs, and
+# only while the v5q freeze record ($V5Q/plan.json) holds the approved arm hash. That record pins the bench commit the arm was
+# frozen at (v5q_pinned in run-v4-followups.sh), so its benchSha moves with the checkout; the old record is kept beside it as
+# plan.json.before-d347. The fix touches only the bench runner, the result schema and the two queue scripts: the arm tree is
+# the frozen one under $V5Q, so its hash does not change. Anything else refuses, and nothing is started.
+# Test overrides (each needs a test OWN_LOCK, D-332): RA_QSTART_WAIT, RA_FIX, RA_OLD, RA_V5Q, RA_ARM_HASH, and lib.sh's (QDIR,
+# QUEUE_LOCK, RR, RT, DBROOT, HOST_CHECK, GIT_CHECK).
 set -u -o pipefail
 
 BATCH=RA
@@ -25,9 +33,15 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 . "$HERE/debt-batch/lib.sh"
 WS=${KONDUCTOR_WS:-}
 QSTART_WAIT=${RA_QSTART_WAIT:-120}
-# Each checkout and the commit it must be at (the ones the stopped jobs ran from; none is moved here).
-PINS='worktrees/v5p4 f06f2f9bf
-worktrees/refs-split f06f2f9bf
+# worktrees/v5p4: the queue's commit, and the D-347 fix on top of it that it is moved to (see the header).
+OLD=${RA_OLD:-f06f2f9bfa817c9469b8e7c5ff9319ff3c74dd7a}
+FIX=${RA_FIX:-6f1816770a3067a6a5dfec630cf7b05cd6850a39}
+FIX_BRANCH=crew/mate/v5p4-d347
+V5Q=${RA_V5Q:-/var/tmp/konductor-prompt-fix-v4/followup/v5q}
+ARM_HASH=${RA_ARM_HASH:-9d4b704dec8349d4c538b009648915922ae9f2bf397039ecdc83eae414ae9c6e}
+V5P4=$WS/worktrees/v5p4
+# The other checkouts and the commit each must be at (the ones the stopped jobs ran from; none of them is moved).
+PINS='worktrees/refs-split f06f2f9bf
 worktrees/refs-tail 7e1755fd0
 worktrees/debt-batches 2ac0ac123
 worktrees/plant-runs 36af1fbca'
@@ -71,6 +85,42 @@ why_not() {
     [ -z "$(git -C "$WS/$c" status --porcelain)" ] || { echo "$WS/$c has local changes"; return; }
   done <<< "$PINS"
   while read -r _ _ s _; do [ -x "$WS/scripts/$s" ] || { echo "no launcher $WS/scripts/$s (write it: bash bench/ops/make-launchers.sh $WS workspace/$s)"; return; }; done <<< "$JOBS"
+  v5p4_why
+}
+
+# rec FIELD: one field of the v5q freeze record.
+rec() { node -p "require('$V5Q/plan.json').$1" 2> /dev/null; }
+
+# v5p4_why: empty when worktrees/v5p4 is at the fix, or at the queue's commit and may be moved to it now; else why not.
+v5p4_why() {
+  local head
+  head=$(git -C "$V5P4" rev-parse HEAD 2> /dev/null)
+  [ "$head" = "$OLD" ] || [ "$head" = "$FIX" ] || { echo "worktrees/v5p4 is at neither the queue's commit ${OLD:0:9} nor the fix ${FIX:0:9} (${head:0:9})"; return; }
+  [ -z "$(git -C "$V5P4" status --porcelain)" ] || { echo "worktrees/v5p4 has local changes"; return; }
+  [ "$(rec variantHash)" = "$ARM_HASH" ] || { echo "the frozen v5q arm is $(rec variantHash), not ${ARM_HASH:0:12}; v5p4 not moved"; return; }
+  [ "$(rec benchSha)" = "$head" ] || { echo "the v5q freeze record pins $(rec benchSha), not worktrees/v5p4's ${head:0:9}; v5p4 not moved"; return; }
+  if [ "$head" = "$OLD" ] && held "$QUEUE_LOCK"; then echo "the owner queue holds its lock: worktrees/v5p4 is not moved while it runs"; return; fi
+}
+
+# repin: the freeze record's benchSha from the queue's commit to the fix, the old record kept as plan.json.before-d347.
+repin() {
+  node -e "
+    const fs = require('fs'); const f = process.argv[1]; const p = JSON.parse(fs.readFileSync(f, 'utf8'));
+    if (p.variantHash !== process.argv[2] || p.benchSha !== process.argv[3]) process.exit(1);
+    fs.copyFileSync(f, f + '.before-d347'); p.benchSha = process.argv[4]; fs.writeFileSync(f, JSON.stringify(p, null, 2) + '\n');" \
+    "$V5Q/plan.json" "$ARM_HASH" "$OLD" "$FIX"
+}
+
+# ra_move: worktrees/v5p4 to the fix by fast-forward, and the freeze record's bench commit with it.
+ra_move() {
+  [ "$(git -C "$V5P4" rev-parse HEAD)" = "$FIX" ] && return 0
+  if ! git -C "$V5P4" cat-file -e "$FIX^{commit}" 2> /dev/null; then
+    git -C "$V5P4" fetch -q origin "$FIX_BRANCH" || stop "could not get $FIX_BRANCH into worktrees/v5p4; nothing started"
+  fi
+  git -C "$V5P4" merge-base --is-ancestor HEAD "$FIX" || stop "${FIX:0:9} is not a fast-forward of worktrees/v5p4; nothing started"
+  git -C "$V5P4" merge --ff-only -q "$FIX" || stop "the fast-forward of worktrees/v5p4 failed; nothing started"
+  repin || stop "the v5q freeze record changed under the move: worktrees/v5p4 is at ${FIX:0:9}, the record is not re-pinned; nothing started"
+  say "v5p4: moved ${OLD:0:9} -> ${FIX:0:9} by fast-forward; v5q freeze record re-pinned (arm ${ARM_HASH:0:12} unchanged; old record in plan.json.before-d347)"
 }
 
 # ra_start NAME CHECKOUT SCRIPT: the job's launcher, which detaches the job, in a clean environment.
@@ -80,6 +130,12 @@ ra_plan() {
   local name co s kind why
   why=$(why_not)
   echo "restart all (free plan: nothing started)"
+  if [ "$(git -C "$V5P4" rev-parse HEAD 2> /dev/null)" = "$OLD" ]; then
+    echo "  v5p4: would move ${OLD:0:9} -> ${FIX:0:9} by fast-forward (the D-347 fix); the v5q freeze record's bench commit moves with it, arm ${ARM_HASH:0:12} unchanged"
+  else
+    echo "  v5p4: at the D-347 fix ${FIX:0:9}"
+  fi
+  echo "  skillprobe: hard run limit 30 a run (owner 2026-12-01, was 15), total cap 270 unchanged; the queue logs how many of the runs left fit when the step starts"
   while read -r name co s kind; do
     case "$(job_state "$name" "$kind")" in
       running) echo "  $name: running or waiting: skipped" ;;
@@ -94,6 +150,7 @@ ra_restart() {
   local name co s kind why n
   why=$(why_not); [ -z "$why" ] || stop "$why; nothing started"
   mkdir -p "$DB"
+  ra_move
   while read -r name co s kind; do
     case "$(job_state "$name" "$kind")" in
       running) say "$name: running or waiting: skipped"; continue ;;

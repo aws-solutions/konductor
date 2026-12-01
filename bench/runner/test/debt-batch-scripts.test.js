@@ -794,15 +794,41 @@ const RA_JOBS = [['queue', 'v5p4', 'run-owner-queue.sh'], ['R', 'refs-split', 'r
  * A world with a fake workspace whose launchers record their start (and the env they got), the queue's stopped summary,
  * and the queue launcher holding the queue lock for a few seconds as a detached queue would.
  */
-function raWorld({ queueTakesLock = true } = {}) {
+const git = (cwd, ...a) => spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd, encoding: 'utf8' });
+
+/** A local origin with the queue's old commit and the D-347 fix on top (branch crew/mate/v5p4-d347), v5p4 cloned at `at`. */
+function v5p4Repo(d, ws, at) {
+  const origin = path.join(d, 'origin');
+  fs.mkdirSync(origin);
+  git(origin, 'init', '-q');
+  fs.writeFileSync(path.join(origin, 'f'), 'old\n');
+  git(origin, 'add', 'f'); git(origin, 'commit', '-q', '-m', 'old');
+  const old = git(origin, 'rev-parse', 'HEAD').stdout.trim();
+  git(origin, 'checkout', '-q', '-b', 'crew/mate/v5p4-d347');
+  fs.writeFileSync(path.join(origin, 'f'), 'fix\n');
+  git(origin, 'commit', '-q', '-am', 'fix');
+  const fix = git(origin, 'rev-parse', 'HEAD').stdout.trim();
+  git(origin, 'checkout', '-q', old);
+  const v = path.join(ws, 'worktrees', 'v5p4');
+  fs.mkdirSync(path.dirname(v), { recursive: true });
+  spawnSync('git', ['clone', '-q', '--no-checkout', origin, v]);
+  git(v, 'checkout', '-q', '--detach', at === 'old' ? old : fix);
+  return { old, fix, v };
+}
+
+function raWorld({ queueTakesLock = true, at = 'fix', hash = 'h-arm' } = {}) {
   const w = world({ queue: 'stopped', r: 'notstarted', t: 'notstarted' });
   const ws = path.join(w.d, 'ws');
+  const repo = v5p4Repo(w.d, ws, at);
+  const v5q = path.join(w.d, 'v5q');
+  fs.mkdirSync(v5q);
+  fs.writeFileSync(path.join(v5q, 'plan.json'), JSON.stringify({ arm: 'konductor-adaptive-v5q', variantHash: hash, benchSha: at === 'old' ? repo.old : repo.fix }));
   fs.mkdirSync(path.join(ws, 'scripts'), { recursive: true });
   for (const [, , s] of RA_JOBS) {
     const hold = s === 'run-owner-queue.sh' && queueTakesLock ? `setsid nohup flock '${w.env.QUEUE_LOCK}' sleep 4 > /dev/null 2>&1 < /dev/null &\nsleep 0.3\n` : '';
     fs.writeFileSync(path.join(ws, 'scripts', s), `#!/bin/sh\n${hold}echo "start ${s} ops=$KONDUCTOR_OPS ws=$KONDUCTOR_WS leak=$LEAK plan=false" >> '${w.env.CALLS}'\necho "${s} started"\n`, { mode: 0o755 });
   }
-  return { ...w, ws, env: { ...w.env, KONDUCTOR_WS: ws, RA_QSTART_WAIT: '10' } };
+  return { ...w, ws, repo, v5q, env: { ...w.env, KONDUCTOR_WS: ws, RA_QSTART_WAIT: '10', RA_FIX: repo.fix, RA_OLD: repo.old, RA_V5Q: v5q, RA_ARM_HASH: 'h-arm' } };
 }
 const starts = (env) => calls(env).map((l) => l.split(' ')[1]);
 
@@ -868,4 +894,42 @@ test('restart-all refuses, starting nothing, while a paid step runs, on a PATH n
   const g = spawnSync('bash', [path.join(WS, 'run-restart-all.sh'), '--plan'], { env: { ...process.env, RA_QSTART_WAIT: '1' }, encoding: 'utf8' });
   assert.equal(g.status, 2);
   assert.match(g.stderr, /refusing: RA_QSTART_WAIT is set/);
+});
+
+test('restart-all moves v5p4 to the D-347 fix by fast-forward while the queue is stopped, re-pins the v5q freeze record, then starts the queue', () => {
+  const { env, repo, v5q } = raWorld({ at: 'old' });
+  const plan = run('run-restart-all.sh', env, ['--plan']);
+  assert.match(plan.stdout, new RegExp(`v5p4: would move ${repo.old.slice(0, 9)} -> ${repo.fix.slice(0, 9)} by fast-forward \\(the D-347 fix\\); the v5q freeze record's bench commit moves with it, arm h-arm unchanged`));
+  assert.match(plan.stdout, /skillprobe: hard run limit 30 a run \(owner 2026-12-01, was 15\), total cap 270 unchanged; the queue logs how many of the runs left fit/);
+  assert.equal(git(repo.v, 'rev-parse', 'HEAD').stdout.trim(), repo.old, '--plan moves nothing');
+  const r = run('run-restart-all.sh', env, []);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(git(repo.v, 'rev-parse', 'HEAD').stdout.trim(), repo.fix);
+  const rec = JSON.parse(fs.readFileSync(path.join(v5q, 'plan.json'), 'utf8'));
+  assert.equal(rec.benchSha, repo.fix);
+  assert.equal(rec.variantHash, 'h-arm');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(v5q, 'plan.json.before-d347'), 'utf8')).benchSha, repo.old, 'the old record is kept beside it');
+  assert.match(r.stdout, /v5p4: moved \S+ -> \S+ by fast-forward; v5q freeze record re-pinned/);
+  assert.equal(starts(env)[0], 'run-owner-queue.sh');
+});
+
+test('restart-all does not move v5p4 while the queue holds its lock, on a frozen arm of another hash, or when the move is no fast-forward', () => {
+  const held = raWorld({ at: 'old' });
+  const lock = require('node:child_process').spawnSync('bash', ['-c', `flock '${held.env.QUEUE_LOCK}' sleep 3 & sleep 0.3; bash '${path.join(WS, 'run-restart-all.sh')}'`], { env: held.env, encoding: 'utf8' });
+  assert.notEqual(lock.status, 0);
+  assert.match(lock.stdout, /the owner queue holds its lock: worktrees\/v5p4 is not moved while it runs; nothing started/);
+  assert.equal(git(held.repo.v, 'rev-parse', 'HEAD').stdout.trim(), held.repo.old);
+  assert.equal(calls(held.env).length, 0);
+  const other = raWorld({ at: 'old', hash: 'h-other' });
+  const o = run('run-restart-all.sh', other.env, []);
+  assert.notEqual(o.status, 0);
+  assert.match(o.stdout, /the frozen v5q arm is h-other, not h-arm; v5p4 not moved; nothing started/);
+  assert.equal(git(other.repo.v, 'rev-parse', 'HEAD').stdout.trim(), other.repo.old);
+  const div = raWorld({ at: 'old' });
+  fs.writeFileSync(path.join(div.repo.v, 'f'), 'local\n');
+  git(div.repo.v, 'commit', '-q', '-am', 'a local commit');
+  const dv = run('run-restart-all.sh', div.env, []);
+  assert.notEqual(dv.status, 0);
+  assert.match(dv.stdout, /worktrees\/v5p4 is at neither/);
+  assert.equal(calls(div.env).length, 0);
 });
