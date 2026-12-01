@@ -8,6 +8,7 @@
 //                                               the cap, the per-run limit, the worst case (runs x per-run limit), the runs
 //                                               the per-run check lets start, and the judge USD; the judge panel and cap
 //   node study.js spent DIR                     "<credits> <unknown>" from every credit-ledger.jsonl under DIR
+//   node study.js largest DIR                   the largest charge of one run under DIR (charged, else credits), 0 when none
 //   node study.js may-start DIR STEP [CAP]      exit 0 when spend under DIR plus the step's per-run limit stays within
 //                                               the cap (CAP, default the step's), and the 60% stop rule has not fired; else exit 1 and say why
 //   node study.js gate DIR                      the smoke gate over DIR: exit 0 PASS, 1 FAIL; prints the reasons
@@ -140,6 +141,27 @@ function spent(dir) {
   return { credits, unknown };
 }
 
+/**
+ * The largest charge of one run in the ledgers under DIR (its `charged`, else its `credits`), 0 when there is none. A run
+ * can pass its per-run limit: engine v3 meters at turn ends, so one turn can run past it (26.89 credits on a limit of 15,
+ * skillprobe 2026-12-01); hard_run starts a run only while the credits left cover this as well as the limit (D-347).
+ */
+function largest(dir) {
+  let max = 0;
+  for (const d of ledgerDirs(dir)) {
+    let text = '';
+    try { text = fs.readFileSync(path.join(d, 'credit-ledger.jsonl'), 'utf8'); } catch { continue; }
+    for (const line of text.split('\n')) {
+      let e;
+      try { e = JSON.parse(line); } catch { continue; }
+      if (e?.kind !== 'run' || e.unit === 'usd') continue;
+      const v = [e.charged, e.credits].find(Number.isFinite);
+      if (v !== undefined) max = Math.max(max, v);
+    }
+  }
+  return max;
+}
+
 /** Results under DIR: [{ task, arm, credits }] from every result.json. */
 function results(dir) {
   return filesNamed(dir, 'result.json').map((p) => JSON.parse(fs.readFileSync(p, 'utf8')));
@@ -216,7 +238,7 @@ function rebook(dir, aside, { apply = false } = {}) {
   const out = [];
   for (const cell of ledgerDirs(dir)) {
     if (path.relative(dir, cell).split(path.sep)[0] === 'rebooked') continue;
-    const faults = resultFiles(cell).filter(({ result: r }) => r.status === 'error' && (r.flags || []).includes('creditLimit')
+    const faults = resultFiles(cell).filter(({ result: r }) => (r.status === 'error' || r.status === 'limit') && (r.flags || []).includes('creditLimit')
       && r.creditEstimate != null && r.creditMeasured == null && r.creditLimit != null);
     if (faults.length !== 1) continue;
     const { file, result: r } = faults[0];
@@ -253,6 +275,7 @@ function main([cmd, a, b, c]) {
   if (cmd === 'judge-may-start') { const why = judgeMayStart(a, b, Number(c)); if (why) { console.log(why); return 1; } return 0; }
   if (cmd === 'forecast') { console.log(JSON.stringify(forecast(a), null, 2)); return 0; }
   if (cmd === 'spent') { const s = spent(a); console.log(`${s.credits} ${s.unknown}`); return 0; }
+  if (cmd === 'largest') { console.log(largest(a)); return 0; }
   if (cmd === 'may-start') { const why = mayStart(a, b, undefined, c === undefined ? undefined : Number(c)); if (why) { console.log(why); return 1; } return 0; }
   if (cmd === 'gate') { const why = gate(a); console.log(why.length ? `FAIL: ${why.join('; ')}` : 'PASS'); return why.length ? 1 : 0; }
   console.error('usage: study.js cells STEP | rebook DIR ASIDE [--apply] | forecast [RUNS] | spent DIR | usd-spent DIR | may-start DIR STEP [CAP] | judge-may-start DIR TASK CAP_USD | gate DIR');
@@ -261,4 +284,4 @@ function main([cmd, a, b, c]) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { ARMS, STEPS, CX, PANEL, filesNamed, cells, forecast, spent, rebook, usdSpent, mayStart, judgeMayStart, judgePerRun, gate };
+module.exports = { ARMS, STEPS, CX, PANEL, filesNamed, cells, forecast, spent, rebook, usdSpent, mayStart, judgeMayStart, judgePerRun, gate, largest };

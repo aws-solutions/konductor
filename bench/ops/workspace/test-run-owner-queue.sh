@@ -28,6 +28,7 @@ EOF
 name=$(basename "$0" .sh)
 echo "$name $* caps=PACK:${PACK_CAP:-} EXPLAIN:${EXPLAIN_CAP:-} PAIR:${PAIR_CAP:-} CARD:${CARD_CAP:-}/${CARD_RUN_LIMIT:-} L1:${L1_CAP:-} SP:${SP_CAP:-}/${SP_LIMIT:-} PO:${PO_CAP:-}/${PO_LIMIT:-} V5Q:${V5Q_CAP:-}/${V5Q_JUDGE_CAP:-}/${V5Q_LIMIT_VANILLA:-}/${V5Q_LIMIT_ADAPTIVE:-} S:${S:-} OWN_LOCK:${OWN_LOCK:-} WS:${KONDUCTOR_WS:-}" >> "$T/calls"
 key="$name-${1:-}"
+[ "$name $1 $2" = "run-v4-followups skillprobe --plan" ] && echo "fit: 5 of the 10 runs left are sure to start (worst case 30 each, 157.84 left of 270); the other 5 start only while earlier runs cost less: x r1"
 if [ "$name $1 $2" = "run-v4-followups v5q --plan" ]; then
   mkdir -p "$T/S/followup/v5q"; echo "{\"variantHash\":\"$(cat "$T/hash")\"}" > "$T/S/followup/v5q/plan.json"
 fi
@@ -52,7 +53,7 @@ run() {
 }
 calls() { grep -c . "$T/calls"; }
 order() { awk '{ a = $2; if (a ~ /^caps=/) a = ""; print $1 "-" a }' "$T/calls" | paste -sd' ' -; }
-FULL='run-v4-followups-v5q run-pack-rejudge---foreground run-explain-probe- run-v4-followups-pairwise run-v4-followups-l1probe run-v4-followups-skillprobe run-v4-followups-planonly run-v4-followups-v5q run-v4-followups-carddemo run-debt-d334-recheck---plan run-debt-d334-recheck---go'
+FULL='run-v4-followups-v5q run-pack-rejudge---foreground run-explain-probe- run-v4-followups-pairwise run-v4-followups-l1probe run-v4-followups-skillprobe run-v4-followups-skillprobe run-v4-followups-planonly run-v4-followups-v5q run-v4-followups-carddemo run-debt-d334-recheck---plan run-debt-d334-recheck---go'
 
 # 1. --plan: the order and the caps, nothing written, no step called
 fresh; run --plan || fail "--plan exit"
@@ -78,7 +79,7 @@ grep -q '^run-pack-rejudge --foreground caps=PACK:4 ' "$T/calls" || fail "pack c
 grep -q '^run-explain-probe  caps=PACK: EXPLAIN:1.00 ' "$T/calls" || fail "explain cap"
 grep -q '^run-v4-followups pairwise --foreground caps=.*PAIR:5 ' "$T/calls" || fail "pairwise cap"
 grep -q '^run-v4-followups l1probe --foreground caps=.*L1:5 ' "$T/calls" || fail "l1probe cap"
-grep -q '^run-v4-followups skillprobe --foreground caps=.*SP:270/15 ' "$T/calls" || fail "skillprobe cap"
+grep -q '^run-v4-followups skillprobe --foreground caps=.*SP:270/30 ' "$T/calls" || fail "skillprobe cap"
 grep -q '^run-v4-followups planonly --foreground caps=.*PO:30/10 ' "$T/calls" || fail "planonly cap"
 grep -q '^run-v4-followups v5q --foreground caps=.*V5Q:1200/10/30/80 ' "$T/calls" || fail "v5q cap: $(grep 'v5q --foreground' "$T/calls")"
 grep -q '^run-v4-followups carddemo --foreground caps=.*CARD:400/270 ' "$T/calls" || fail "carddemo cap"
@@ -95,11 +96,11 @@ ok
 ok
 # 6. a failed step stops the queue: nothing after it runs, the log and summary say where, the exit is not 0
 fresh; touch "$T/fail-run-v4-followups-skillprobe"; run --foreground && fail "a failed step exited 0"
-[ "$(order)" = 'run-v4-followups-v5q run-pack-rejudge---foreground run-explain-probe- run-v4-followups-pairwise run-v4-followups-l1probe run-v4-followups-skillprobe' ] || fail "after a failure: $(order)"
-grep -q 'skillprobe (270 credits, 15 a run): FAILED (exit 1)' "$T/q.log" && grep -q '^FAILED skillprobe' "$T/Q/summary.txt" && grep -q '^not run planonly' "$T/Q/summary.txt" || fail "failure lines: $(cat "$T/q.log")"
+[ "$(order)" = 'run-v4-followups-v5q run-pack-rejudge---foreground run-explain-probe- run-v4-followups-pairwise run-v4-followups-l1probe run-v4-followups-skillprobe run-v4-followups-skillprobe' ] || fail "after a failure: $(order)"
+grep -q 'skillprobe (270 credits, 30 a run): FAILED (exit 1)' "$T/q.log" && grep -q 'skillprobe fit: 5 of the 10 runs left are sure to start' "$T/q.log" && grep -q '^FAILED skillprobe' "$T/Q/summary.txt" && grep -q '^not run planonly' "$T/Q/summary.txt" || fail "failure lines: $(cat "$T/q.log")"
 # and the rerun resumes at the failed step
 rm -f "$T/fail-run-v4-followups-skillprobe"; : > "$T/calls"; run --foreground || fail "resume exit"
-[ "$(order)" = 'run-v4-followups-v5q run-v4-followups-skillprobe run-v4-followups-planonly run-v4-followups-v5q run-v4-followups-carddemo run-debt-d334-recheck---plan run-debt-d334-recheck---go' ] || fail "resume order: $(order)"
+[ "$(order)" = 'run-v4-followups-v5q run-v4-followups-skillprobe run-v4-followups-skillprobe run-v4-followups-planonly run-v4-followups-v5q run-v4-followups-carddemo run-debt-d334-recheck---plan run-debt-d334-recheck---go' ] || fail "resume order: $(order)"
 ok
 # 7. an expired AWS profile stops the queue before the first judge step, with one clear line and no retry
 fresh; touch "$T/aws-expired"; run --foreground && fail "expired AWS exited 0"

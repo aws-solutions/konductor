@@ -74,7 +74,9 @@ function resumePlan(plan, outDir, { errors = false } = {}) {
   for (const item of plan) {
     let r = null;
     try { r = JSON.parse(fs.readFileSync(path.join(runDirOf(outDir, item), 'result.json'), 'utf8')); } catch { /* missing or unreadable: run it */ }
-    if (!r || r.status === 'budget_skipped' || (errors && r.status === 'error')) todo.push(item);
+    // A cell killed at its hard credit limit is a result (D-347), even one written before as status error with the flag.
+    const errored = r?.status === 'error' && !(r.flags ?? []).includes('creditLimit');
+    if (!r || r.status === 'budget_skipped' || (errors && errored)) todo.push(item);
     else kept++;
   }
   return { todo, kept };

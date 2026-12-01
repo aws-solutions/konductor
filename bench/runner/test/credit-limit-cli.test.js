@@ -39,12 +39,17 @@ test('soft: run-config.json records runCreditLimitMode and result.json is flagge
 test('without --run-credit-limit-mode the limit is hard: run-config.json has no mode and the run is stopped', () => {
   const s = cliSetup(OVER);
   try {
-    runCli(s, ARGS);
+    const cli = runCli(s, ARGS);
     const cfg = readJson(path.join(s.out, 'run-config.json'));
     assert.equal(cfg.runCreditLimit, 1);
     assert.equal('runCreditLimitMode' in cfg, false);
     const res = resultOf(s.out);
     assert.ok(res.flags.includes('creditLimit'), res.flags.join());
+    // D-347: the kill at the limit is a result with its charged cost; the command is no infra failure and exits 0.
+    assert.equal(res.status, 'limit');
+    assert.equal(res.creditsCensored, true);
+    assert.doesNotMatch(cli.stderr + cli.stdout, /INFRA FAILURE/);
+    assert.equal(cli.status, 0, cli.stderr);
     assert.match(res.error, /per-run credit limit 1 reached/);
     assert.equal('creditLimitMode' in res, false);
     assert.equal('creditLimitWarning' in res, false);

@@ -98,6 +98,9 @@ function buildResult({ arm, task, replicate, config, exec, agg, session, usage =
     meta = { ...meta, infraError: CANCELLED_MSG };
   }
   if (meta.infraError && status === 'success') status = 'error';
+  // A run the bench killed at its own hard per-run credit limit ended as planned: a result, status 'limit', charged at
+  // the kill (orchestrate.js CREDITS killedAt), never an infra failure (DEBT D-347). An infra cause found as well wins.
+  if (status === 'error' && flags.includes('creditLimit') && !meta.infraError) status = 'limit';
 
   const { credits } = fromStream;
   const finished = (agg?.runFinishedStatus ?? null) !== null;
@@ -107,7 +110,7 @@ function buildResult({ arm, task, replicate, config, exec, agg, session, usage =
   // The same holds for a run whose agent binary could not be launched.
   const launchFailure = meta.launchFailure ?? null;
   // A timeout is censored even when runFinished was seen: the kill can land before a late turn's metering event.
-  const censored = agentStarted && !authFailure && !launchFailure && (status === 'timeout' || (status === 'error' && !finished));
+  const censored = agentStarted && !authFailure && !launchFailure && (status === 'timeout' || status === 'limit' || (status === 'error' && !finished));
   const creditsCensored = censored && !usd;
 
   return {
