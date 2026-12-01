@@ -143,6 +143,40 @@ describe('POST /api/workflows with no text', () => {
   });
 });
 
+describe('POST /api/workflows with no agent to name', () => {
+  const stub = useStub({ agents: [] });
+
+  it('refuses a create with no text and says how to fix it', async () => {
+    const reply = await stub().client.post(PATH, { name: 'my-workflow' });
+
+    expectError(reply, 409, 'no_agents');
+    expect(reply.body).toMatchObject({
+      fix: expect.stringContaining('konductor install'),
+    });
+    expect(await stub().client.get('/api/workflow')).toMatchObject({
+      status: 200,
+      body: { name: 'hello' },
+    });
+  });
+
+  it('still creates from a text of the caller own, which names its agents', async () => {
+    const reply = await stub().client.post(PATH, {
+      name: 'two-stages',
+      text: TWO_STAGES,
+    });
+
+    expectContract(reply, 'POST', PATH);
+    expect(reply.body).toMatchObject({ name: 'two-stages', text: TWO_STAGES });
+  });
+
+  it('reports the empty catalog on GET /api/agents too', async () => {
+    expect(await stub().client.get('/api/agents')).toMatchObject({
+      status: 200,
+      body: { agents: [] },
+    });
+  });
+});
+
 describe('POST /api/workflows when the workspace is busy', () => {
   const stub = useStub();
 
