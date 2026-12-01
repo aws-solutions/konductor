@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { useMemo } from 'react';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { StageView, WorkflowDocument } from '../api/types';
+import { OUTPUT_NAME_ERROR } from '../designer/core/outputs-text';
 import { PARAM_NAME_ERROR } from '../designer/core/param-text';
 import type { StageFieldRule } from '../designer-view/field-rules';
 import type { CheckAnswer, ValidateRequest } from '../designer-view/yaml-draft';
@@ -681,6 +682,40 @@ describe('DesignView, the YAML tab', () => {
     expect(
       pill.closest('[aria-live], [role="status"], [role="alert"]'),
     ).toBeNull();
+  });
+
+  // The field error and the check share the one live region, and the check
+  // settles a moment after the keystroke that caused the error. The error is
+  // the answer to what the person just did, so it stays.
+  it('leaves a field error standing when a check settles behind it', async () => {
+    const { scheduler } = drawn();
+    const live = () => screen.getByTestId('designer-live').textContent ?? '';
+    await openProperties();
+    await act(async () => {
+      fireEvent.click(button('Add output'));
+    });
+    const outputField = (name: string) =>
+      within(panelOf('Properties')).getByRole('textbox', { name });
+
+    // A whole output row writes the text, which schedules a check. The check
+    // is left running while the next keystroke makes the name wrong.
+    await typeInto(outputField('Output name 1'), 'notes');
+    await typeInto(outputField('Output path 1'), 'notes.md');
+    await typeInto(outputField('Output name 1'), 'Bad_Name');
+
+    expect(live()).toBe(OUTPUT_NAME_ERROR);
+
+    // The bad name is refused, so the check reads the text with the good one
+    // and comes back valid. It must not take the error's place.
+    await checkNow(scheduler);
+
+    expect(live()).toBe(OUTPUT_NAME_ERROR);
+
+    // Once the field is right again, the check that was held back is said.
+    await typeInto(outputField('Output name 1'), 'notes');
+    await checkNow(scheduler);
+
+    expect(live()).toBe('Flow valid');
   });
 
   it('lists what the check found wrong with the text', async () => {
