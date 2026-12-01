@@ -93,6 +93,9 @@ reference.
   hard-to-undo change waits and the reply ends with the question. Bringing a team's parts into the
   tree, or a merge the request names, never waits, and a real change is never a commit unless the
   user asks.
+- A review SUGGESTION that says a requirement of the request is unmet now counts as IMPORTANT, so
+  it is fixed instead of only listed (all three orchestrators, and step 3 of the
+  `delegation-protocol` skill).
 
 ## [2.0.0] - 2026-11-25
 
