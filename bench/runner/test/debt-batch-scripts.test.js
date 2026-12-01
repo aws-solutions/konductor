@@ -188,8 +188,8 @@ test('P1: builds the 9 reference runs and the read probe, judges both within USD
 test('P1: stops before the read call when the cap cannot cover it', () => {
   const { env } = world();
   const r = run('run-debt-p1.sh', { ...env, FAKE_USD: '0.97' });
-  assert.notEqual(r.status, 0);
-  assert.match(r.stdout, /cap: 0.03 usd left of 1, under the 0.05 the read-view call may cost/);
+  assert.equal(r.status, 4);
+  assert.match(r.stdout, /PARTIAL: batch P1 stopped at its cap: 0.03 usd left of 1, under the 0.05 the read-view call may cost/);
   assert.equal(paid(env).length, 1);
 });
 
@@ -293,9 +293,22 @@ test('P3: the first failed job stops the batch, and no job starts when the cap l
   assert.equal(calls(f.env).length, 1);
   const c = p3World();
   const s = run('run-debt-p3.sh', { ...c.env, FAKE_COUNTED: '561' });
-  assert.notEqual(s.status, 0);
-  assert.match(s.stdout, /cap: 14 credits left of 575, under the 15 the D-102 job's next call may cost/);
+  // a cap stop is a planned partial end: exit 4, and the done mark says partial, so the batch after it goes on
+  assert.equal(s.status, 4);
+  assert.match(s.stdout, /PARTIAL: batch P3 stopped at its cap: 14 credits left of 575, under the 15 the D-102 job's next call may cost; steps done: job-D-81; /);
+  assert.match(fs.readFileSync(path.join(c.env.DBROOT, 'P3', 'done'), 'utf8'), /^partial: batch P3 stopped at its cap/);
   assert.equal(calls(c.env).length, 1);
+});
+
+test('P3: a job that ends at its own cap (exit 4, a PARTIAL line) is done (partial) and the batch goes on to the next job', () => {
+  const f = p3World();
+  const engine = path.join(f.d, 'engine.sh');
+  fs.writeFileSync(engine, FAKE_ENGINE.replace('exit ${FAKE_EXIT:-0}', '[ "$1" = D-81 ] && { echo "[00:00] PARTIAL: job D-81: 3 of 10 calls done, spent 20 of 225 counted credits; not done: W4"; exit 4; }\nexit 0'));
+  const r = run('run-debt-p3.sh', f.env);
+  assert.equal(r.status, 0, r.stdout);
+  assert.match(r.stdout, /job-D-81: done \(partial: job D-81: 3 of 10 calls done, spent 20 of 225 counted credits; not done: W4\)/);
+  assert.equal(calls(f.env).length, 3);
+  assert.match(fs.readFileSync(path.join(f.env.DBROOT, 'P3', 'steps', 'job-D-81.done'), 'utf8'), /^job D-81: 3 of 10 calls done/);
 });
 
 // ---- P4 ----
