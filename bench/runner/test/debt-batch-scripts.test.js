@@ -783,3 +783,89 @@ test('the line after P4: P5 waits for CA, CA for OC, so with P4 done only CC may
   assert.match(c.stdout, /still waiting after 2 checks .*batch before: notstarted/);
   assert.equal(calls(ca.env).length, 0);
 });
+
+// ---- run-restart-all.sh: start again, in order, every job that stopped with the queue (2026-12-01 14:14) ----
+
+const RA_JOBS = [['queue', 'v5p4', 'run-owner-queue.sh'], ['R', 'refs-split', 'run-refs-split.sh'], ['T', 'refs-tail', 'run-study-t.sh'],
+  ['P1', 'debt-batches', 'run-debt-p1.sh'], ['P2', 'debt-batches', 'run-debt-p2.sh'], ['P3', 'debt-batches', 'run-debt-p3.sh'], ['P4', 'debt-batches', 'run-debt-p4.sh'],
+  ['CC', 'plant-runs', 'run-cc-plant.sh'], ['OC', 'plant-runs', 'run-oc-plant.sh'], ['CA', 'plant-runs', 'run-cc-arms-resume.sh']];
+
+/**
+ * A world with a fake workspace whose launchers record their start (and the env they got), the queue's stopped summary,
+ * and the queue launcher holding the queue lock for a few seconds as a detached queue would.
+ */
+function raWorld({ queueTakesLock = true } = {}) {
+  const w = world({ queue: 'stopped', r: 'notstarted', t: 'notstarted' });
+  const ws = path.join(w.d, 'ws');
+  fs.mkdirSync(path.join(ws, 'scripts'), { recursive: true });
+  for (const [, , s] of RA_JOBS) {
+    const hold = s === 'run-owner-queue.sh' && queueTakesLock ? `setsid nohup flock '${w.env.QUEUE_LOCK}' sleep 4 > /dev/null 2>&1 < /dev/null &\nsleep 0.3\n` : '';
+    fs.writeFileSync(path.join(ws, 'scripts', s), `#!/bin/sh\n${hold}echo "start ${s} ops=$KONDUCTOR_OPS ws=$KONDUCTOR_WS leak=$LEAK plan=false" >> '${w.env.CALLS}'\necho "${s} started"\n`, { mode: 0o755 });
+  }
+  return { ...w, ws, env: { ...w.env, KONDUCTOR_WS: ws, RA_QSTART_WAIT: '10' } };
+}
+const starts = (env) => calls(env).map((l) => l.split(' ')[1]);
+
+test('restart-all --plan: each job, what it would do, the checks; nothing started', () => {
+  const { env, ws } = raWorld();
+  const r = run('run-restart-all.sh', env, ['--plan']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, new RegExp(`queue: would start: KONDUCTOR_OPS=${ws}/worktrees/v5p4 bash ${ws}/scripts/run-owner-queue\\.sh`));
+  assert.match(r.stdout, new RegExp(`CA: would start: KONDUCTOR_OPS=${ws}/worktrees/plant-runs bash ${ws}/scripts/run-cc-arms-resume\\.sh`));
+  assert.match(r.stdout, /check: no paid step runs, PATH, checkouts at their pins and clean, launchers: ok/);
+  assert.equal(calls(env).length, 0);
+});
+
+test('restart-all: starts the queue first and waits for its lock, then R, T, P1 to P4, CC and CA; a waiting OC and a done batch are skipped', async () => {
+  const { env, ws } = raWorld();
+  // OC already waits: it holds its wait.lock. P3 is done.
+  fs.mkdirSync(path.join(env.DBROOT, 'OC'), { recursive: true });
+  const oc = require('node:child_process').spawn('flock', [path.join(env.DBROOT, 'OC', 'wait.lock'), 'sleep', '8'], { stdio: 'ignore' });
+  fs.mkdirSync(path.join(env.DBROOT, 'P3'), { recursive: true });
+  fs.writeFileSync(path.join(env.DBROOT, 'P3', 'done'), '');
+  try {
+    await new Promise((ok) => setTimeout(ok, 300));
+    const r = run('run-restart-all.sh', { ...env, LEAK: 'yes' }, []);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.deepEqual(starts(env), ['run-owner-queue.sh', 'run-refs-split.sh', 'run-study-t.sh', 'run-debt-p1.sh', 'run-debt-p2.sh', 'run-debt-p4.sh', 'run-cc-plant.sh', 'run-cc-arms-resume.sh']);
+    for (const l of calls(env)) assert.match(l, new RegExp(` ops=${ws}/worktrees/\\S+ ws=${ws} leak= plan=false$`));
+    assert.match(calls(env)[0], /ops=\S+\/worktrees\/v5p4 /);
+    assert.match(calls(env).at(-1), /ops=\S+\/worktrees\/plant-runs /);
+    assert.match(r.stdout, /queue: holds its lock[\s\S]*OC: running or waiting: skipped[\s\S]*restart done/);
+    assert.match(r.stdout, /P3: done: skipped/);
+  } finally { oc.kill(); }
+});
+
+test('restart-all: no job after the queue starts when the queue does not take its lock', () => {
+  const { env } = raWorld({ queueTakesLock: false });
+  const r = run('run-restart-all.sh', { ...env, RA_QSTART_WAIT: '1' }, []);
+  assert.notEqual(r.status, 0);
+  assert.match(r.stdout, /the queue did not take \S+ within 1s/);
+  assert.deepEqual(starts(env), ['run-owner-queue.sh']);
+});
+
+test('restart-all refuses, starting nothing, while a paid step runs, on a PATH naming a removed runtime, or with no launcher', async () => {
+  const { env, d } = raWorld();
+  const bin = path.join(d, 'bin');
+  fs.mkdirSync(bin);
+  // HOST_CHECK on: a process whose command line is a bench run, as a paid step's is.
+  const paid = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 6000)', 'bench/runner/bench.js', 'run'], { stdio: 'ignore' });
+  try {
+    await new Promise((ok) => setTimeout(ok, 300));
+    const r = run('run-restart-all.sh', { ...env, HOST_CHECK: '1' }, []);
+    assert.notEqual(r.status, 0);
+    assert.match(r.stdout, /a paid step runs now/);
+  } finally { paid.kill(); }
+  await new Promise((ok) => setTimeout(ok, 300));
+  const stale = run('run-restart-all.sh', { ...env, HOST_CHECK: '1', PATH: `${path.join(d, 'home', '.local', 'state', 'kirocrew-internal', 'runtime', '0.13.1.2', 'bin')}:${process.env.PATH}` }, []);
+  assert.notEqual(stale.status, 0);
+  assert.match(stale.stdout, /PATH names a removed Kiro Crew runtime .*0\.13\.1\.2\/bin\): open a new terminal/);
+  fs.rmSync(path.join(env.KONDUCTOR_WS, 'scripts', 'run-study-t.sh'));
+  const nol = run('run-restart-all.sh', env, []);
+  assert.notEqual(nol.status, 0);
+  assert.match(nol.stdout, /no launcher \S+run-study-t\.sh \(write it: bash bench\/ops\/make-launchers\.sh \S+ workspace\/run-study-t\.sh\)/);
+  assert.equal(calls(env).length, 0);
+  const g = spawnSync('bash', [path.join(WS, 'run-restart-all.sh'), '--plan'], { env: { ...process.env, RA_QSTART_WAIT: '1' }, encoding: 'utf8' });
+  assert.equal(g.status, 2);
+  assert.match(g.stderr, /refusing: RA_QSTART_WAIT is set/);
+});
