@@ -12,6 +12,7 @@ import { ApiError } from '../api/api';
 import { ROOT_UNCERTAIN_CODE, type NextPorts } from '../next-ui/next-http';
 import { fakeNextPorts } from '../test-support/next-ports';
 import { LibraryView } from './LibraryView';
+import { NewWorkflowDialog } from './NewWorkflowDialog';
 
 const READY = {
   name: 'library/k-adversarial-pull-request-review',
@@ -42,7 +43,10 @@ function deferred<T>() {
 
 function subject(
   over = {},
-  options: { activeRunReason?: string; beforeRootMove?: () => boolean } = {},
+  options: {
+    activeRunReason?: string;
+    beforeRootMove?: (what: string) => boolean;
+  } = {},
 ) {
   const ports = fakeNextPorts({
     listLibrary: vi.fn(() => Promise.resolve([READY, PLANNED])),
@@ -88,7 +92,10 @@ function subject(
 function switchPorts(
   view: ReturnType<typeof subject>,
   ports: NextPorts,
-  options: { activeRunReason?: string; beforeRootMove?: () => boolean } = {},
+  options: {
+    activeRunReason?: string;
+    beforeRootMove?: (what: string) => boolean;
+  } = {},
 ) {
   view.rerender(
     <LibraryView
@@ -429,108 +436,6 @@ describe('LibraryView', () => {
   const press = (name: string) =>
     fireEvent.click(within(wizard()).getByRole('button', { name }));
 
-  it('opens the wizard on its details step', async () => {
-    await openWizard();
-
-    const dialog = wizard();
-    expect(within(dialog).getByText('New recipe: Step 1')).toBeTruthy();
-    expect(within(dialog).getByLabelText('Recipe name')).toBeTruthy();
-    expect(within(dialog).getByLabelText('Outcome')).toBeTruthy();
-    expect(within(dialog).getByRole('radio', { name: /Blank/ })).toBeTruthy();
-    expect(
-      within(dialog).queryByRole('button', { name: 'Previous' }),
-    ).toBeNull();
-  });
-
-  it.each([
-    ['an empty name', '', 'Say hello', 'Enter a recipe name.'],
-    [
-      'a name the rule refuses',
-      'Bad Name',
-      'Say hello',
-      'Use 1 to 64 lowercase letters, numbers, or hyphens, starting with a letter or number.',
-    ],
-    [
-      'an empty outcome',
-      'my-workflow',
-      '   ',
-      'Say what the run must achieve.',
-    ],
-    [
-      'an outcome over the limit',
-      'my-workflow',
-      'a'.repeat(301),
-      'Use at most 300 characters.',
-    ],
-  ])('holds the details step on %s', async (_label, name, outcome, message) => {
-    await openWizard();
-    fill('Recipe name', name);
-    fill('Outcome', outcome);
-
-    const dialog = wizard();
-    expect(within(dialog).getByText(message)).toBeTruthy();
-    expect(
-      (
-        within(dialog).getByRole('button', {
-          name: 'Next',
-        }) as HTMLButtonElement
-      ).disabled,
-    ).toBe(true);
-  });
-
-  it('shows the file, its YAML and the trust note on the review step', async () => {
-    await openWizard();
-    fill('Recipe name', 'my-workflow');
-    fill('Outcome', 'Ship the change');
-    press('Next');
-
-    const dialog = wizard();
-    expect(within(dialog).getByText('New recipe: Step 2')).toBeTruthy();
-    expect(within(dialog).getByText('my-workflow.yml')).toBeTruthy();
-    const yaml = within(dialog).getByTestId('new-workflow-yaml');
-    expect(yaml.hasAttribute('readonly')).toBe(true);
-    expect((yaml as HTMLTextAreaElement).value).toContain(
-      'outcome: Ship the change',
-    );
-    expect(
-      within(dialog).getByText('konductor flow trust my-workflow'),
-    ).toBeTruthy();
-  });
-
-  it('goes back to the details step with what was typed', async () => {
-    await openWizard();
-    fill('Recipe name', 'my-workflow');
-    fill('Outcome', 'Ship the change');
-    press('Next');
-    press('Previous');
-
-    const dialog = wizard();
-    expect(
-      (within(dialog).getByLabelText('Recipe name') as HTMLInputElement).value,
-    ).toBe('my-workflow');
-    expect(
-      (within(dialog).getByLabelText('Outcome') as HTMLInputElement).value,
-    ).toBe('Ship the change');
-  });
-
-  it('writes the stages of the starter that was picked', async () => {
-    await openWizard();
-    fill('Recipe name', 'my-workflow');
-    fill('Outcome', 'Ship the change');
-    fireEvent.click(
-      within(wizard()).getByRole('radio', {
-        name: /Build, test and fix/,
-      }),
-    );
-    press('Next');
-
-    const yaml = within(wizard()).getByTestId(
-      'new-workflow-yaml',
-    ) as HTMLTextAreaElement;
-    expect(yaml.value).toContain('  - name: build\n');
-    expect(yaml.value).toContain('{test.report}');
-  });
-
   it('creates the workflow it showed and opens it', async () => {
     const created = {
       ...HELLO_DOCUMENT,
@@ -559,7 +464,7 @@ describe('LibraryView', () => {
     expect(onAnnounce).toHaveBeenCalledWith('my-workflow created and opened.');
   });
 
-  it('keeps a refusal in the wizard on its review step', async () => {
+  it('keeps a refusal on the review step, and drops it once the name changes', async () => {
     const refusal = 'A workflow with this name already exists.';
     await openWizard({
       createWorkflow: vi.fn(() => Promise.reject(new Error(refusal))),
@@ -571,6 +476,14 @@ describe('LibraryView', () => {
 
     expect(await screen.findByText(refusal)).toBeTruthy();
     expect(within(wizard()).getByTestId('new-workflow-yaml')).toBeTruthy();
+
+    // The refusal was about `hello`, so it must not survive another name.
+    press('Previous');
+    fill('Recipe name', 'free-name');
+    press('Next');
+
+    expect(within(wizard()).queryByText(refusal)).toBeNull();
+    expect(within(wizard()).getByText('free-name.yml')).toBeTruthy();
   });
 
   it('blocks through the parent when the create outcome is uncertain', async () => {
@@ -606,14 +519,16 @@ describe('LibraryView', () => {
     pending.resolve(HELLO_DOCUMENT);
   });
 
-  it('asks the parent before dropping unsaved changes', async () => {
+  it('asks the parent before dropping unsaved changes, naming the recipe', async () => {
     const createWorkflow = vi.fn(() => Promise.resolve(HELLO_DOCUMENT));
-    await openWizard({ createWorkflow }, { beforeRootMove: () => false });
+    const beforeRootMove = vi.fn(() => false);
+    await openWizard({ createWorkflow }, { beforeRootMove });
     fill('Recipe name', 'my-workflow');
     fill('Outcome', 'Ship the change');
     press('Next');
     press('Create');
 
+    expect(beforeRootMove).toHaveBeenCalledWith('the new recipe');
     expect(createWorkflow).not.toHaveBeenCalled();
   });
 
@@ -637,5 +552,153 @@ describe('LibraryView', () => {
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: 'New recipe' }),
     );
+  });
+});
+
+/*
+ * The wizard on its own: its two steps, the rules that hold step 1 and the
+ * text step 2 shows need no Library around them. These cases render the
+ * dialog directly, which keeps them off the list and its read, and they live
+ * in this file because each test file pays for a jsdom of its own.
+ */
+const WIZARD_AGENTS = ['k-developer', 'k-quality-assurance'];
+
+function wizardOnly(
+  over: Partial<Parameters<typeof NewWorkflowDialog>[0]> = {},
+) {
+  const onCreate = vi.fn();
+  const onDismiss = vi.fn();
+  const onCandidateEdited = vi.fn();
+  render(
+    <NewWorkflowDialog
+      agents={WIZARD_AGENTS}
+      saving={false}
+      onDismiss={onDismiss}
+      onCreate={onCreate}
+      onCandidateEdited={onCandidateEdited}
+      {...over}
+    />,
+  );
+  return { onCreate, onDismiss, onCandidateEdited };
+}
+
+const only = () => screen.getByRole('dialog', { name: /New recipe: Step/ });
+const onlyField = (label: string) => within(only()).getByLabelText(label);
+const onlyFill = (label: string, value: string) =>
+  fireEvent.change(onlyField(label), { target: { value } });
+const onlyPress = (name: string) =>
+  fireEvent.click(within(only()).getByRole('button', { name }));
+const onlyDetails = (name = 'my-workflow', outcome = 'Ship the change') => {
+  onlyFill('Recipe name', name);
+  onlyFill('Outcome', outcome);
+};
+const onlyYaml = () =>
+  within(only()).getByTestId('new-workflow-yaml') as HTMLTextAreaElement;
+
+describe('the New recipe wizard on its own', () => {
+  it('opens on its details step and holds it until the details are right', () => {
+    wizardOnly();
+
+    expect(within(only()).getByText('New recipe: Step 1')).toBeTruthy();
+    expect(onlyField('Recipe name')).toBeTruthy();
+    expect(onlyField('Outcome')).toBeTruthy();
+    expect(within(only()).getByRole('radio', { name: /Blank/ })).toBeTruthy();
+    expect(
+      within(only()).queryByRole('button', { name: 'Previous' }),
+    ).toBeNull();
+
+    const next = () =>
+      within(only()).getByRole('button', {
+        name: 'Next',
+      }) as HTMLButtonElement;
+    const refused: [name: string, outcome: string, message: string][] = [
+      ['', 'Ship the change', 'Enter a recipe name.'],
+      [
+        'Bad Name',
+        'Ship the change',
+        'Use 1 to 64 lowercase letters, numbers, or hyphens, starting with a letter or number.',
+      ],
+      ['my-workflow', '   ', 'Say what the run must achieve.'],
+      ['my-workflow', 'a'.repeat(301), 'Use at most 300 characters.'],
+    ];
+
+    for (const [name, outcome, message] of refused) {
+      onlyDetails(name, outcome);
+      expect(within(only()).getByText(message), message).toBeTruthy();
+      expect(next().disabled, message).toBe(true);
+    }
+
+    onlyDetails();
+    expect(next().disabled).toBe(false);
+  });
+
+  it('reviews the file it will write, and goes back with what was typed', () => {
+    wizardOnly();
+    onlyDetails();
+    onlyPress('Next');
+
+    expect(within(only()).getByText('New recipe: Step 2')).toBeTruthy();
+    expect(within(only()).getByText('my-workflow.yml')).toBeTruthy();
+    expect(onlyYaml().hasAttribute('readonly')).toBe(true);
+    expect(onlyYaml().value).toContain('outcome: Ship the change');
+    expect(
+      within(only()).getByText('konductor flow trust my-workflow'),
+    ).toBeTruthy();
+
+    onlyPress('Previous');
+
+    expect((onlyField('Recipe name') as HTMLInputElement).value).toBe(
+      'my-workflow',
+    );
+    expect((onlyField('Outcome') as HTMLInputElement).value).toBe(
+      'Ship the change',
+    );
+  });
+
+  it('writes the stages of the starter, with agents the server listed', () => {
+    wizardOnly({ agents: ['k-media-analyzer'] });
+    onlyDetails();
+    fireEvent.click(
+      within(only()).getByRole('radio', { name: /Build, test and fix/ }),
+    );
+    onlyPress('Next');
+
+    expect(onlyYaml().value).toContain('  - name: build\n');
+    expect(onlyYaml().value).toContain('{test.report}');
+    expect(onlyYaml().value).toContain('agent: k-media-analyzer');
+    expect(onlyYaml().value).not.toContain('agent: k-developer');
+  });
+
+  it('creates exactly the text it showed', () => {
+    const { onCreate } = wizardOnly();
+    onlyDetails();
+    onlyPress('Next');
+    const shown = onlyYaml().value;
+
+    onlyPress('Create');
+
+    expect(onCreate).toHaveBeenCalledWith('my-workflow', shown);
+  });
+
+  it('shows the refusal it is given, and says when a detail changes', () => {
+    const { onCandidateEdited } = wizardOnly({
+      failure: 'A workflow with this name already exists.',
+    });
+
+    onlyFill('Recipe name', 'hello');
+    expect(onCandidateEdited).toHaveBeenCalledTimes(1);
+    onlyFill('Outcome', 'Ship the change');
+    expect(onCandidateEdited).toHaveBeenCalledTimes(2);
+    onlyPress('Next');
+    expect(
+      within(only()).getByText('A workflow with this name already exists.'),
+    ).toBeTruthy();
+
+    // Previous and the starter are the other two ways to change the candidate.
+    onlyPress('Previous');
+    fireEvent.click(
+      within(only()).getByRole('radio', { name: /Draft then review/ }),
+    );
+    expect(onCandidateEdited).toHaveBeenCalledTimes(4);
   });
 });

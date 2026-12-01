@@ -159,7 +159,8 @@ export function LibraryView({
   onRootUncertain: (message: string) => void;
   onAnnounce: (message: string) => void;
   activeRunReason?: string;
-  beforeRootMove?: () => boolean;
+  /** Asked before the root moves, with the words for what is opening. */
+  beforeRootMove?: (what: string) => boolean;
   scheduler?: Scheduler;
 }) {
   const agentIds = useMemo(() => agents.map((agent) => agent.id), [agents]);
@@ -261,7 +262,7 @@ export function LibraryView({
       nameError ||
       activeRunReason !== undefined ||
       copyRequest.current ||
-      !beforeRootMove()
+      !beforeRootMove('the copy')
     )
       return;
     copyRequest.current = true;
@@ -297,7 +298,7 @@ export function LibraryView({
     if (
       activeRunReason !== undefined ||
       createRequest.current ||
-      !beforeRootMove()
+      !beforeRootMove('the new recipe')
     ) {
       return;
     }
@@ -427,6 +428,7 @@ export function LibraryView({
             createDisabledReason={activeRunReason}
             onDismiss={closeWizard}
             onCreate={createWorkflow}
+            onCandidateEdited={() => setCreateFailure(undefined)}
           />
         )}
         <Modal

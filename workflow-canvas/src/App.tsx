@@ -324,9 +324,9 @@ export function App({
           agents={next.agents}
           scheduler={scheduler}
           activeRunReason={nextRun.active ? ACTIVE_RUN_REASON : undefined}
-          beforeRootMove={() =>
+          beforeRootMove={(what) =>
             !unsaved ||
-            window.confirm('Opening the copy drops unsaved changes. Continue?')
+            window.confirm(`Opening ${what} drops unsaved changes. Continue?`)
           }
           onAnnounce={setLibraryAnnouncement}
           onRootUncertain={(message) => {

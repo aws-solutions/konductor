@@ -77,7 +77,9 @@ info:
     `run_id`; no file is created and the root does not move. Version 1.14.0
     only adds the optional `stages[].outcome` key and field, one line saying
     what a stage should produce. Version 1.15.0 only adds: the operation
-    `createWorkflow`, which writes a new workflow file and makes it the root.
+    `createWorkflow`, which writes a new workflow file and makes it the root,
+    and the error code `no_agents`, which that operation answers when it has
+    no agent to put in the file it would write itself.
 
     **Conventions**
 
@@ -944,9 +946,17 @@ paths:
         one stage with a `name` and the first agent that `GET /api/agents`
         lists.
 
+        A server with no agent to name cannot write that file, because the one
+        stage of it has to name an installed agent. A create with no `text` is
+        then refused with 409 `no_agents`, whose `fix` says how to install
+        them; a create that carries its own `text` is unaffected, because the
+        text names its own agents and the check does not require them to be
+        installed.
+
         The refusals come in this order: the body (400), the text (413, then
-        422), a name the workflow folder already has (409 `conflict`, never
-        overwritten), and a run active anywhere in the workspace (409
+        422), an empty agent catalog for a create with no text (409
+        `no_agents`), a name the workflow folder already has (409 `conflict`,
+        never overwritten), and a run active anywhere in the workspace (409
         `already_running`, which names that run). Each one writes no file and
         leaves the root where it was.
       tags: [Workflow]
@@ -1054,7 +1064,9 @@ paths:
           headers:
             X-Konductor-Api:
               $ref: '#/components/headers/XKonductorApi'
-          description: The workflow folder has this name, or a run is active.
+          description: |
+            The workflow folder has this name, a run is active, or there is no
+            agent for the one stage of a file the server writes itself.
           content:
             application/json:
               schema:
@@ -1069,6 +1081,11 @@ paths:
                     error: A run is already active in this workspace.
                     code: already_running
                     run_id: 20261024-0412-a7b3c
+                noAgents:
+                  value:
+                    error: There is no agent for the first stage of a new workflow.
+                    code: no_agents
+                    fix: Install the agents with `konductor install`, then try again.
         '413':
           $ref: '#/components/responses/TooLarge'
         '422':
@@ -3606,6 +3623,7 @@ components:
         - already_running
         - harness_unavailable
         - trust_required
+        - no_agents
         - too_large
         - invalid_workflow
         - bad_params
@@ -3638,6 +3656,6 @@ components:
         fix:
           type: string
           description: |
-            With `harness_unavailable` and `trust_required`. What to do about
+            With `harness_unavailable`, `trust_required` and `no_agents`. What to do about
             it. For `trust_required` it holds the exact command between
             backticks.
