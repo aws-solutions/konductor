@@ -18,7 +18,7 @@ const REPO = path.resolve(__dirname, '..', '..', '..');
 const FAKE_BENCH = `const fs = require('fs'); const path = require('path');
 const [cmd, ...rest] = process.argv.slice(2);
 const opt = (k) => { const i = rest.indexOf('--' + k); return i < 0 ? null : rest[i + 1]; };
-fs.appendFileSync(process.env.CALLS, [cmd, 'run=' + (opt('run') || opt('out')), 'plan=' + rest.includes('--plan'), 'budget=' + (opt('budget-usd') || opt('budget-credits')), 'judges=' + opt('judges'), 'view=' + opt('judge-view'), 'isolate=' + opt('isolate'), 'harness=' + opt('harness'), 'tasks=' + opt('tasks')].join(' ') + '\\n');
+fs.appendFileSync(process.env.CALLS, [cmd, 'run=' + (opt('run') || opt('out')), 'plan=' + rest.includes('--plan'), 'budget=' + (opt('budget-usd') || opt('budget-credits')), 'judges=' + opt('judges'), 'view=' + opt('judge-view'), 'isolate=' + opt('isolate'), 'harness=' + opt('harness'), 'tasks=' + opt('tasks'), 'arms=' + opt('arms'), 'limit=' + (opt('run-budget-usd') || opt('run-credit-limit'))].join(' ') + '\\n');
 if (rest.includes('--plan')) { console.log('calls: 27 (rubric 27)\\nalready cached: 0 of 27 (free); live calls: 27\\nestimated spend: low $0.07 USD (mean), high $0.09 USD'); process.exit(0); }
 const dir = opt('run') || opt('out');
 fs.mkdirSync(dir, { recursive: true });
@@ -132,4 +132,46 @@ test('P1: stops before the read call when the cap cannot cover it', () => {
   assert.notEqual(r.status, 0);
   assert.match(r.stdout, /cap: 0.03 usd left of 1, under the 0.05 the read-view call may cost/);
   assert.equal(paid(env).length, 1);
+});
+
+// ---- P2 ----
+
+test('lib (through P2): a batch waits for the batch before it and stops when that one stopped', () => {
+  const { env } = world();
+  fs.mkdirSync(path.join(env.DBROOT, 'P1'), { recursive: true });
+  fs.writeFileSync(path.join(env.DBROOT, 'P1', 'started-at'), '2026-12-01T00:00:00.000Z\n');
+  const r = run('run-debt-p2.sh', env);
+  assert.notEqual(r.status, 0);
+  assert.match(r.stdout, /batch P1 stopped before it was done/);
+});
+
+
+test('P2: two Claude Code runs (a scripted-user task, the fresh-session task), USD 2 each, within USD 5; resumes with no run', () => {
+  const { env } = world();
+  fs.mkdirSync(path.join(env.DBROOT, 'P1'), { recursive: true });
+  fs.writeFileSync(path.join(env.DBROOT, 'P1', 'done'), '');
+  const r = run('run-debt-p2.sh', { ...env, FAKE_USD: '1.2', CLAUDE_BIN: '/bin/true' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const j = paid(env);
+  assert.equal(j.length, 2);
+  assert.match(j[0], /^run run=\S+\/P2\/runs\/t13-doc-agents-onboarding .*budget=5 .*isolate=unshare .*tasks=t13-doc-agents-onboarding arms=cc-vanilla limit=2$/);
+  assert.match(j[1], /^run run=\S+\/P2\/runs\/t11-fresh-session-memory .*budget=3.8 .*tasks=t11-fresh-session-memory arms=cc-vanilla limit=2$/);
+  assert.match(fs.readFileSync(path.join(env.DBROOT, 'P2', 'listing.txt'), 'utf8'), /skill listing lines/);
+  assert.equal(run('run-debt-p2.sh', { ...env, CLAUDE_BIN: '/bin/true' }).status, 0);
+  assert.equal(paid(env).length, 2);
+});
+
+test('P2: a run does not start when the cap left is under its USD 2 limit, and no claude binary stops it', () => {
+  const { env } = world();
+  fs.mkdirSync(path.join(env.DBROOT, 'P1'), { recursive: true });
+  fs.writeFileSync(path.join(env.DBROOT, 'P1', 'done'), '');
+  const r = run('run-debt-p2.sh', { ...env, FAKE_USD: '3.5', CLAUDE_BIN: '/bin/true' });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stdout, /cap: 1.5 usd left of 5, under the 2 the t11-fresh-session-memory run may cost/);
+  const n = world();
+  fs.mkdirSync(path.join(n.env.DBROOT, 'P1'), { recursive: true });
+  fs.writeFileSync(path.join(n.env.DBROOT, 'P1', 'done'), '');
+  const none = run('run-debt-p2.sh', { ...n.env, CLAUDE_BIN: '/nonexistent/claude' });
+  assert.notEqual(none.status, 0);
+  assert.match(none.stdout, /no claude binary/);
 });

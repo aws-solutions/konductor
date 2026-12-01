@@ -40,7 +40,7 @@ test('P8 holds no LITE run: the LITE rerun the owner approved covers D-78, D-160
   assert.match(p8.title, /LITE part is the owner's approved LITE rerun/);
 });
 
-test('spent: a paid kiro line counts at least 15, a USD line its usd, a cached or older line nothing', () => {
+test('spent: a paid kiro line counts at least 15, a judge line its usd, a Claude Code run its charged USD, a cached or older line nothing', () => {
   const d = mkScratch('debt-batch-');
   fs.mkdirSync(path.join(d, 'a', 'judge'), { recursive: true });
   const lines = [
@@ -49,9 +49,11 @@ test('spent: a paid kiro line counts at least 15, a USD line its usd, a cached o
     { at: '2026-12-02T00:01:00Z', kind: 'run', credits: 22 },
     { at: '2026-12-02T00:02:00Z', kind: 'judge', unit: 'usd', usd: 0.01 },
     { at: '2026-12-02T00:03:00Z', kind: 'judge', unit: 'usd', usd: 0.5, cached: true },
+    // A Claude Code run line: unit usd, its USD in charged (and credits).
+    { at: '2026-12-02T00:04:00Z', kind: 'run', unit: 'usd', arm: 'cc-vanilla', credits: 0.19, charged: 0.19 },
   ];
   fs.writeFileSync(path.join(d, 'a', 'judge', 'credit-ledger.jsonl'), `${lines.map((l) => JSON.stringify(l)).join('\n')}\nnot json\n`);
-  assert.deepEqual(B.spent(d, '2026-12-01T12:00:00Z'), { credits: 37, usd: 0.01 });
+  assert.deepEqual(B.spent(d, '2026-12-01T12:00:00Z'), { credits: 37, usd: 0.2 });
   assert.throws(() => B.spent(d, 'yesterday'), /not an ISO time/);
 });
 

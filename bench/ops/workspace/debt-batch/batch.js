@@ -65,10 +65,14 @@ function spent(dir, since) {
       let e;
       try { e = JSON.parse(line); } catch { continue; }
       if (!e || Date.parse(e.at) < t0 || e.cached) continue;
+      // A USD line is a judge call (usd) or a Claude Code run (its USD in charged or credits, unit usd); any other line is Kiro credits.
       if (e.unit === 'usd' || e.usd !== undefined) {
-        if (Number.isFinite(e.usd)) { usd += e.usd; dearest = Math.max(dearest, e.usd); } else unknown.push('usd');
-      } else if (Number.isFinite(e.credits)) credits += Math.max(FLOOR, e.credits);
-      else credits += FLOOR;
+        const v = [e.usd, e.charged, e.credits].find(Number.isFinite);
+        if (v !== undefined) { usd += v; dearest = Math.max(dearest, v); } else unknown.push('usd');
+      } else {
+        const v = [e.charged, e.credits].find(Number.isFinite);
+        credits += v === undefined ? FLOOR : Math.max(FLOOR, v);
+      }
     }
   }
   usd += unknown.length * dearest;

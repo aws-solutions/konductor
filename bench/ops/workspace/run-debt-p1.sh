@@ -42,7 +42,7 @@ batch_plan() {
   echo "step refs-judge (D-141): 27 calls, panel $PANEL, rubric mode, bundle view; about USD 0.07 to 0.09 (bench judge --plan on the built runs); reserve USD $REF_WORST"
   echo "step read-build (free): one reference run of $(node -p "require('$REFS_JS').READ_TASK") plus $(node -p "require('$REFS_JS').BIG_FILE") (2,400 lines)"
   echo "step read-judge (D-277): 1 call, deepseek-3.2, read view, --isolate unshare; about USD 0.004; reserve USD $READ_WORST"
-  if unshare_ok; then echo "check: user namespaces (unshare) for read-judge: ok"; else echo "check: user namespaces: NO on this host (read-judge would stop; run on a host or the quiet-host container that allows unshare)"; fi
+  if unshare_ok; then echo "check: user namespaces (unshare) for read-judge: ok"; else echo "check: user namespaces: NO in this shell (read-judge would stop here; an agent shell refuses them, your own terminal may not: try unshare --user --map-root-user true, else the quiet-host container)"; fi
   t=$(mktemp -d "${TMPDIR:-/tmp}/p1-plan.XXXX")
   node "$REFS_JS" refs "$t/refs" > /dev/null && node "$BENCH_JS" judge --run "$t/refs" --extra-tasks "$(extra)" --judges "$PANEL" --mode rubric \
     --judge-view bundle --judge-backend opencode --aws-export-profile "$PROFILE" --concurrency 1 --plan 2>&1 | grep -E '^(calls|already cached|estimated spend)' | sed 's/^/  refs-judge plan: /'
