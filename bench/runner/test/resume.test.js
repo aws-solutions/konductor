@@ -16,7 +16,7 @@ const { validateResult } = require('../lib/result.js');
 
 const ARM = { id: 'vanilla', label: 'vanilla', ref: null, commitSha: null, harness: 'none', agent: null, vanilla: true };
 const TASK = { id: 't1' };
-const cell = (out, rep, status) => write(path.join(out, 'vanilla', 't1', String(rep), 'result.json'), JSON.stringify({ armId: 'vanilla', taskId: 't1', replicate: rep, status, marker: `old-${rep}` }));
+const cell = (out, rep, status, extra = {}) => write(path.join(out, 'vanilla', 't1', String(rep), 'result.json'), JSON.stringify({ armId: 'vanilla', taskId: 't1', replicate: rep, status, marker: `old-${rep}`, ...extra }));
 
 test('resumePlan keeps finished cells, runs missing and never-ran ones, and errored ones only when asked', () => {
   const out = tmp();
@@ -30,6 +30,20 @@ test('resumePlan keeps finished cells, runs missing and never-ran ones, and erro
     assert.deepEqual(reps(resumePlan(plan, out).todo), [3, 5]);
     assert.equal(resumePlan(plan, out).kept, 3);
     assert.deepEqual(reps(resumePlan(plan, out, { errors: true }).todo), [2, 3, 5]);
+  } finally { fs.rmSync(out, { recursive: true, force: true }); }
+});
+
+test('a cell killed at its hard credit limit is a result: --resume keeps it, --resume-errors too (D-347)', () => {
+  const out = tmp();
+  try {
+    cell(out, 1, 'limit');
+    // Written before D-347: status error with the creditLimit flag.
+    cell(out, 2, 'error', { flags: ['creditLimit'] });
+    cell(out, 3, 'error');
+    const plan = planRuns([TASK], [ARM], 3, 1);
+    const reps = (p) => p.map((i) => i.replicate).sort();
+    assert.deepEqual(reps(resumePlan(plan, out).todo), []);
+    assert.deepEqual(reps(resumePlan(plan, out, { errors: true }).todo), [3]);
   } finally { fs.rmSync(out, { recursive: true, force: true }); }
 });
 

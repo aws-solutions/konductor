@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { mkScratch } = require('./scratch.js');
-const { cells, forecast, mayStart, judgeMayStart, gate, rebook, spent, STEPS } = require('../../ops/prompt-fixes/study.js');
+const { cells, forecast, mayStart, judgeMayStart, gate, rebook, spent, largest, STEPS } = require('../../ops/prompt-fixes/study.js');
 
 const tmp = () => mkScratch('pfs-');
 const ledger = (dir, credits) => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'credit-ledger.jsonl'), `${JSON.stringify({ ts: '2026-11-27T00:00:00Z', kind: 'run', credits, armId: 'vanilla', taskId: 'x', replicate: 1 })}\n`); };
@@ -143,4 +143,13 @@ test('rebook: an estimate-fault stop is moved aside and re-booked at its measure
   assert.equal(fs.existsSync(real), true, 'a stop whose measured spend passed the limit stays booked');
   assert.equal(spent(steps).credits, 38.79, '31 + 1.62 + 6.17');
   assert.deepEqual(rebook(steps, aside, { apply: true }), [], 'a second pass finds nothing');
+});
+
+test('largest: the largest charge of one run under DIR (charged, else credits), 0 when there is none (D-347 overshoot)', () => {
+  const d = tmp();
+  assert.equal(largest(path.join(d, 'none')), 0);
+  ledger(path.join(d, 'a'), 9.5);
+  fs.mkdirSync(path.join(d, 'b'), { recursive: true });
+  fs.writeFileSync(path.join(d, 'b', 'credit-ledger.jsonl'), [{ kind: 'run', credits: 26.885 }, { kind: 'run', credits: null, charged: 15.204, censored: true }, { kind: 'judge', unit: 'usd', usd: 40 }].map((e) => JSON.stringify(e)).join('\n'));
+  assert.equal(largest(d), 26.885);
 });

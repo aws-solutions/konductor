@@ -13,7 +13,7 @@
 #   2 explain probe  USD 1      run-explain-probe.sh                             judge (AWS)
 #   3 pairwise       USD 5      run-v4-followups.sh pairwise --foreground        judge (AWS)
 #   4 l1probe        5 credits  run-v4-followups.sh l1probe --foreground         Kiro
-#   5 skillprobe     270        run-v4-followups.sh skillprobe --foreground      Kiro (hard limit 15 a run)
+#   5 skillprobe     270        run-v4-followups.sh skillprobe --foreground      Kiro (hard limit 30 a run: owner 2026-12-01, was 15)
 #   6 planonly       30         run-v4-followups.sh planonly --foreground        Kiro (hard limit 10 a run)
 #   7 v5q            1200 + USD 10 judges   run-v4-followups.sh v5q --foreground  Kiro, then judge (AWS)
 #   8 carddemo       400        run-v4-followups.sh carddemo --foreground        Kiro (run limit 270)
@@ -65,7 +65,7 @@ STEPS='pack rejudge|judge|USD 4|PACK_CAP=4|run-pack-rejudge.sh --foreground
 explain probe|judge|USD 1|EXPLAIN_CAP=1.00|run-explain-probe.sh
 pairwise|judge|USD 5|PAIR_CAP=5|run-v4-followups.sh pairwise --foreground
 l1probe|arm|5 credits|L1_CAP=5|run-v4-followups.sh l1probe --foreground
-skillprobe|arm|270 credits, 15 a run|SP_CAP=270 SP_LIMIT=15|run-v4-followups.sh skillprobe --foreground
+skillprobe|arm|270 credits, 30 a run|SP_CAP=270 SP_LIMIT=30|run-v4-followups.sh skillprobe --foreground
 planonly|arm|30 credits, 10 a run|PO_CAP=30 PO_LIMIT=10|run-v4-followups.sh planonly --foreground
 v5q|arm-judge|1200 credits and USD 10 judges|V5Q_CAP=1200 V5Q_JUDGE_CAP=10 V5Q_LIMIT_VANILLA=30 V5Q_LIMIT_ADAPTIVE=80|run-v4-followups.sh v5q --foreground
 carddemo|kiro|400 credits, 270 a run|CARD_CAP=400 CARD_RUN_LIMIT=270|run-v4-followups.sh carddemo --foreground
@@ -162,6 +162,8 @@ run_step() {
       run_in_env - run-debt-d334-recheck.sh --plan >> "$out" 2>&1 || { FAILED_STEP=$name; say "$name ($cap): FAILED (its free --plan, exit $?)"; return 1; } ;;
   esac
   read -r -a A <<< "$cmd"
+  # The total cap holds at the higher per-run limit, so not every skillprobe run may fit: log how many do (its free --plan).
+  if [ "$name" = skillprobe ]; then say "skillprobe $(run_in_env "$envs" run-v4-followups.sh skillprobe --plan 2>&1 | grep -m1 '^fit:' || echo 'fit: unknown (its --plan printed no fit line)')"; fi
   say "$name ($cap): start"
   run_in_env "$envs" "${A[@]}" >> "$out" 2>&1 || rc=$?
   if [ "$rc" != 0 ]; then FAILED_STEP=$name; say "$name ($cap): FAILED (exit $rc); see $out"; return 1; fi

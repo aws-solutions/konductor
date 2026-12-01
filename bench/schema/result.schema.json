@@ -99,6 +99,7 @@
         "success",
         "timeout",
         "error",
+        "limit",
         "budget_skipped"
       ]
     },

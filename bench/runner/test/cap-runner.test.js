@@ -251,7 +251,7 @@ test('a run that passes the per-run credit limit is killed, flagged and recorded
     const r = await executeRun({ arm: ARM, task: s.task, replicate: 1, ctx: s.ctx, prepared: null, outDir: s.outDir, inFlightAtStart: 0 });
     assert.ok(Date.now() - t0 < 20000, 'killed well before the fake agent would have finished');
     assert.equal(r.creditsCensored, true);
-    assert.equal(r.status, 'error');
+    assert.equal(r.status, 'limit', 'a hard-limit kill is a result (D-347)');
     assert.ok(r.flags.includes('creditLimit'), r.flags.join());
     assert.match(r.error, /per-run credit limit 1 reached/);
     assert.equal(r.credits, 3, 'the credits metered before the kill are kept');

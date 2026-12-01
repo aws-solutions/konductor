@@ -30,7 +30,15 @@ test('a run the bench stopped early on purpose (earlyStopped) is a result, not a
   const stopped = { status: 'error', wallClockMs: 32506, flags: ['earlyStopped'], error: 'stopped early: max-tool-calls (8) | the run was ended by a signal' };
   assert.equal(infraFailure([stopped]), null);
   assert.equal(infraFailure([stopped, r('error', null)]), null);
-  assert.ok(infraFailure([{ ...stopped, flags: ['creditLimit'] }]), 'a credit-limit kill is not a planned stop');
+});
+
+test('a run killed at its own hard credit limit is a result, not an infra failure (D-347)', () => {
+  // 2026-12-01: skillprobe t8 konductor-adaptive-v5q r2, killed at 15.204 of 15 credits after 637 s.
+  const limited = { status: 'limit', wallClockMs: 637299, flags: ['creditLimit'], error: 'per-run credit limit 15 reached at 15.204 credits | the run was ended by a signal' };
+  assert.equal(infraFailure([limited]), null);
+  assert.equal(infraFailure([limited, r('error', null)]), null);
+  // A result written before D-347 has status error and the creditLimit flag: still a result.
+  assert.equal(infraFailure([{ ...limited, status: 'error' }]), null);
 });
 
 test('budget-skipped runs are ignored, and a study with none left is not flagged', () => {
