@@ -24,8 +24,10 @@
 # the workspace, so until the format can say "at the same time" each lens is
 # told to read no other pass's findings file.
 #
-# No stage declares `outcome`: the key is a later slice's and an open change
-# owns which slice. The port does without it until that lands.
+# No stage declares `outcome` yet. That key is read at slice 1 now, and
+# `stage_prompt` writes a `Stage outcome:` line for a stage that declares one,
+# so the port may take it. Giving each of the eight stages its own line is its
+# own change: every stage prompt, and so every golden file, is rewritten by it.
 #
 # Whether each lens ran is carried from stage to stage on one `Passes run:`
 # line, because a lens that found nothing and a lens that never ran are not the

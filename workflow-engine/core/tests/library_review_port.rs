@@ -173,6 +173,7 @@ fn stages_of(text: &str) -> Vec<Stage> {
         .map(|item| Stage {
             name: text_of(item, "name").expect("a stage has a name"),
             agent: text_of(item, "agent").expect("a stage has an agent"),
+            outcome: text_of(item, "outcome"),
             prompt: text_of(item, "prompt"),
             prompt_file: text_of(item, "prompt_file"),
         })
