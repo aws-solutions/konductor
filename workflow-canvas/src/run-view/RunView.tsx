@@ -157,7 +157,7 @@ export function RunView({
     <SpaceBetween size="m">
       {unsaved && (
         <Alert type="info" data-testid="unsaved-note">
-          Design has changes that are not saved. A run uses the saved workflow.
+          Design has changes that are not saved. A run uses the saved recipe.
         </Alert>
       )}
       <GoalPanel

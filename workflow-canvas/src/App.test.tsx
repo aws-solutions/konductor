@@ -777,7 +777,7 @@ describe('App', () => {
     expect(screen.queryByLabelText('Goal')).toBeNull();
   });
 
-  it('says a run uses the saved workflow when Design has unsaved changes', async () => {
+  it('says a run uses the saved recipe when Design has unsaved changes', async () => {
     render(<App load={settled(loaded(HELLO_DOCUMENT))} nextPortsFor={ports} />);
     await screen.findByTestId('node-stage-draft');
     fireEvent.change(screen.getByTestId('yaml-text'), {
@@ -787,7 +787,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
 
     expect(screen.getByTestId('unsaved-note').textContent).toContain(
-      'A run uses the saved workflow',
+      'A run uses the saved recipe',
     );
   });
 
