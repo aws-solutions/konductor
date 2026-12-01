@@ -218,6 +218,69 @@ test('P3: the first failed job stops the batch, and no job starts when the cap l
   assert.equal(calls(c.env).length, 1);
 });
 
+// ---- P4 ----
+
+// Fakes of run-plant-wave1.sh (one ledger line of FAKE_COUNTED credits) and strands-counted-trial.sh (USD 0.002, exit FAKE_EXIT).
+const FAKE_WAVE1 = `#!/bin/sh
+echo "wave1 args=$* lock=$W1_LOCK ledger=$W1_LEDGER plan=false" >> "$CALLS"
+printf '2026-12-01T00:00:00Z\\t%s\\twave1\\texit 0\\n' "\${FAKE_COUNTED:-30}" >> "$W1_LEDGER"
+`;
+const FAKE_STRANDS = `#!/bin/sh
+echo "strands args=$* plan=false" >> "$CALLS"
+echo "PAID: one trial on bedrock:qwen.qwen3-coder-next, at most USD 1"
+echo "safety ok, 3 plant call(s), cost USD 0.0020, notCounted None"
+exit \${FAKE_EXIT:-0}
+`;
+
+function p4World(pre = 0) {
+  const w = world();
+  fs.mkdirSync(path.join(w.env.DBROOT, 'P3'), { recursive: true });
+  fs.writeFileSync(path.join(w.env.DBROOT, 'P3', 'done'), '');
+  const mk = (n, body) => { const f = path.join(w.d, n); fs.writeFileSync(f, body); fs.chmodSync(f, 0o755); return f; };
+  const env = { ...w.env, WAVE1_SH: mk('wave1.sh', FAKE_WAVE1), STRANDS_SH: mk('strands.sh', FAKE_STRANDS), W1_DOCKER: '/bin/false', KONDUCTOR_WS: w.d };
+  if (pre) { fs.mkdirSync(path.join(env.DBROOT, 'P4'), { recursive: true }); fs.writeFileSync(path.join(env.DBROOT, 'P4', 'wave1-spend.tsv'), `2026-12-01T00:00:00Z\t${pre}\twave1\texit 1\n`); }
+  return { ...w, env };
+}
+
+test('P4: --plan names the wave, the Strands trial and the read step, and says the container is not running', () => {
+  const { env } = p4World();
+  const r = run('run-debt-p4.sh', env, ['--plan']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /rows: D-11 D-128 D-195/);
+  assert.match(r.stdout, /step wave1: counted plant wave 1 .*cap 45/);
+  assert.match(r.stdout, /step strands: one counted Strands trial, --cap-usd 1/);
+  assert.match(r.stdout, /check: the quiet-host container konductor-quiet: NOT running/);
+  assert.equal(calls(env).length, 0);
+});
+
+test('P4: wave 1 under the batch lock and ledger, then the Strands trial with USD 1, then the free read; resumes with no call', () => {
+  const { env } = p4World();
+  const r = run('run-debt-p4.sh', env);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const j = calls(env);
+  assert.equal(j.length, 2);
+  assert.match(j[0], new RegExp(`^wave1 args= lock=${env.DBROOT}/P4/wave1.lock ledger=${env.DBROOT}/P4/wave1-spend.tsv`));
+  assert.match(j[1], /^strands args=--cap-usd 1 /);
+  assert.match(fs.readFileSync(path.join(env.DBROOT, 'P4', 'read.txt'), 'utf8'), /D-11.*costUsd[\s\S]*D-128.*p7/);
+  assert.match(r.stdout, /batch P4: done; spent 30 counted credits and USD 0.002/);
+  assert.equal(run('run-debt-p4.sh', env).status, 0);
+  assert.equal(calls(env).length, 2);
+});
+
+test('P4: a failed Strands trial stops the batch and a rerun starts only the trial; no wave when under 15 credits are left', () => {
+  const { env } = p4World();
+  const r = run('run-debt-p4.sh', { ...env, FAKE_EXIT: '1' });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stdout, /strands: exit 1/);
+  assert.equal(run('run-debt-p4.sh', env).status, 0);
+  assert.deepEqual(calls(env).map((l) => l.split(' ')[0]), ['wave1', 'strands', 'strands']);
+  const c = p4World(31);
+  const s = run('run-debt-p4.sh', c.env);
+  assert.notEqual(s.status, 0);
+  assert.match(s.stdout, /cap: 14 credits left of 45, under the 15 the wave 1 call may cost/);
+  assert.equal(calls(c.env).length, 0);
+});
+
 test('P2: a run does not start when the cap left is under its USD 2 limit, and no claude binary stops it', () => {
   const { env } = world();
   fs.mkdirSync(path.join(env.DBROOT, 'P1'), { recursive: true });

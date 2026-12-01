@@ -29,7 +29,8 @@ test('each batch script sets its own BATCH and sources the shared lib (scripts a
     const text = fs.readFileSync(file, 'utf8');
     assert.match(text, new RegExp(`^BATCH=${b.id}$`, 'm'), b.script);
     assert.match(text, /debt-batch\/lib\.sh/, b.script);
-    assert.doesNotMatch(text, /--cap\b/, `${b.script} has no cap flag`);
+    // --cap-usd is the Strands trial's own flag (P4), passed the USD left; the batch script takes none.
+    assert.doesNotMatch(text, /--cap\b(?!-)/, `${b.script} has no cap flag`);
   }
 });
 
