@@ -699,8 +699,12 @@ export function DesignView({
       (checkFieldFailure !== undefined || doneWhenFailure !== undefined));
   const pageRefusal = fieldRefusal ? undefined : refusal;
   const paramsMessage = paramsSourceBlocker ?? pageRefusal;
+  // Why a stage cannot be moved right now: a change the draft cannot take at
+  // all, or a save in flight. A move adds no stage, so the stage limit below
+  // has no say in it, and this is the reason `moveBlocker` starts from.
+  const moveDisabledReason = insertionBlocker(state);
   const insertDisabledReason =
-    insertionBlocker(state) ??
+    moveDisabledReason ??
     (!canAddStage(state.draft)
       ? `A recipe has at most ${MAX_STAGES} stages.`
       : undefined);
@@ -1073,9 +1077,9 @@ export function DesignView({
                 },
               }}
               reorder={{
-                ...(insertDisabledReason === undefined
+                ...(moveDisabledReason === undefined
                   ? {}
-                  : { disabledReason: insertDisabledReason }),
+                  : { disabledReason: moveDisabledReason }),
                 onMove: moveToDrop,
               }}
               linking={{
@@ -1187,7 +1191,9 @@ export function DesignView({
                 moveDownDisabled:
                   pickedIndex < 0 ||
                   pickedIndex >= state.draft.stages.length - 1,
-                ...(frozen === undefined ? {} : { moveDisabledReason: frozen }),
+                ...(moveDisabledReason === undefined
+                  ? {}
+                  : { moveDisabledReason }),
               }
             : {})}
           onStageDelete={() => {

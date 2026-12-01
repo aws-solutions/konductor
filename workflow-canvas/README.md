@@ -634,7 +634,11 @@ including when the editor already holds a different raw text.
   would leave a stage reading the output of a stage that comes after it (a run
   reads a stage's output only once that stage has run), and when the writer
   cannot move the items of the file in place, in which case its own reason is
-  given. Undo takes a move back like any other edit.
+  given. A stage that reads its own output is left alone by that rule, since a
+  reference may name the same stage, so such a recipe reorders like any other.
+  Both buttons and the grips go away, with the reason, while stage edits are
+  frozen or a save is in flight; the stage limit does not touch them, because a
+  move adds no stage. Undo takes a move back like any other edit.
 - **Delete stage** removes the stage, selects the one before it (or the next,
   for the first) and moves focus to its name. A recipe keeps at least one
   stage, so it is off for the last.

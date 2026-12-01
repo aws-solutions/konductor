@@ -44,6 +44,11 @@ export function placeOf(stages: readonly OrderedStage[], id: string): number {
  * come after it, and a run reads a stage's output only once that stage has
  * run. `undefined` when every reference still points back.
  *
+ * A stage may name its own outputs: the format allows a reference to the same
+ * stage or to an earlier one, and the drawing draws a link forward only. A
+ * self-reference therefore stands wherever that stage goes, and it never
+ * blocks a move of any other stage either.
+ *
  * Only a reference to an output its stage declares counts. A reference to
  * something no stage produces is already going nowhere, and moving a stage
  * neither makes that worse nor better.
@@ -61,12 +66,12 @@ export function orderBlocker(
   for (const [at, stage] of stages.entries()) {
     for (const [, name, output] of stage.prompt.matchAll(REFERENCE)) {
       const source = places.get(name!);
-      if (source === undefined || source < at) continue;
+      if (source === undefined || source <= at) continue;
       if (!declared.get(name!)?.has(output!)) continue;
       return (
         `\`${stage.name}\` reads \`{${name}.${output}}\`, and after this ` +
-        `move \`${name}\` would ${source === at ? 'be that same stage' : 'come after it'}. ` +
-        'A stage can read only the outputs of a stage before it.'
+        `move \`${name}\` would come after it. ` +
+        'A stage can read only its own outputs and those of a stage before it.'
       );
     }
   }
