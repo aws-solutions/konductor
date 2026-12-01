@@ -110,6 +110,7 @@ const ERROR_CODES_BY_STATUS: Record<string, string[]> = {
     'already_running',
     'harness_unavailable',
     'trust_required',
+    'no_agents',
   ],
   '413': ['too_large'],
   '422': ['invalid_workflow', 'bad_params', 'not_available'],
@@ -1200,9 +1201,12 @@ describe('workflow canvas API contract', () => {
       );
     });
 
-    it('says that version 1.15.0 only adds the create operation', () => {
+    it('says that version 1.15.0 only adds the create operation and its code', () => {
       expect(words(spec.info.description)).toMatch(
         /Version 1\.15\.0 only adds: the operation `createWorkflow`/,
+      );
+      expect(words(spec.info.description)).toMatch(
+        /and the error code `no_agents`/,
       );
     });
 

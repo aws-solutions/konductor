@@ -13,7 +13,9 @@ import Steps from '@cloudscape-design/components/steps';
 import Tiles from '@cloudscape-design/components/tiles';
 import { useMemo, useState } from 'react';
 import { CodeText } from '../code-pane/CodeText';
-import { STARTERS, starterOf, starterText } from '../designer/core';
+// Straight from the module, not the editing core's barrel: the wizard is the
+// only reader of the starters, and almost every view imports that barrel.
+import { STARTERS, starterOf, starterText } from '../designer/core/starters';
 import { nameErrorOf } from './name-rule';
 
 /** The longest `intent.outcome` the contract takes, in code points. */
@@ -43,6 +45,7 @@ export function NewWorkflowDialog({
   createDisabledReason,
   onDismiss,
   onCreate,
+  onCandidateEdited,
 }: {
   /** The agent ids `GET /api/agents` listed, in its order. */
   agents: readonly string[];
@@ -52,6 +55,12 @@ export function NewWorkflowDialog({
   createDisabledReason?: string;
   onDismiss: () => void;
   onCreate: (name: string, text: string) => void;
+  /**
+   * Called when a detail of the candidate changes, and when the wizard goes
+   * back to change one: a refusal the server gave is about the candidate it
+   * was given, so it must not outlive it.
+   */
+  onCandidateEdited: () => void;
 }) {
   const [onReview, setOnReview] = useState(false);
   const [name, setName] = useState('');
@@ -78,7 +87,13 @@ export function NewWorkflowDialog({
               Cancel
             </Button>
             {onReview && (
-              <Button disabled={saving} onClick={() => setOnReview(false)}>
+              <Button
+                disabled={saving}
+                onClick={() => {
+                  onCandidateEdited();
+                  setOnReview(false);
+                }}
+              >
                 Previous
               </Button>
             )}
@@ -163,7 +178,10 @@ export function NewWorkflowDialog({
               <Input
                 value={name}
                 disabled={saving}
-                onChange={({ detail }) => setName(detail.value)}
+                onChange={({ detail }) => {
+                  onCandidateEdited();
+                  setName(detail.value);
+                }}
               />
             </FormField>
             <FormField
@@ -174,7 +192,10 @@ export function NewWorkflowDialog({
               <Input
                 value={outcome}
                 disabled={saving}
-                onChange={({ detail }) => setOutcome(detail.value)}
+                onChange={({ detail }) => {
+                  onCandidateEdited();
+                  setOutcome(detail.value);
+                }}
               />
             </FormField>
             <FormField
@@ -189,7 +210,10 @@ export function NewWorkflowDialog({
                   label: starter.title,
                   description: starter.summary,
                 }))}
-                onChange={({ detail }) => setStarterId(detail.value)}
+                onChange={({ detail }) => {
+                  onCandidateEdited();
+                  setStarterId(detail.value);
+                }}
               />
             </FormField>
           </SpaceBetween>
