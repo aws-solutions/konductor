@@ -2,11 +2,12 @@
 //! The parts of the workflow engine that touch the world. The core crate defines the ports, and this crate
 //! implements them. Each step adds only the ports it needs: `WorkflowSource` (step 1c), and `Clock`, `RunStore`,
 //! `RunLock` and the `fake` `Harness` (step 1d), `TrustStore`, `Terminal` and `AgentCatalog` (step 1e), and
-//! `ProcessLauncher` and the `kiro-cli` `Harness` (step 1f-1).
+//! `ProcessLauncher` and the `kiro-cli` `Harness` (step 1f-1), and the `claude` `Harness` (step 1f-2).
 
 #![forbid(unsafe_code)]
 
 pub mod agent_catalog;
+pub mod claude_harness;
 pub mod clock;
 pub mod fake_harness;
 pub mod file_source;
@@ -22,6 +23,9 @@ pub mod terminal;
 pub mod trust_store;
 
 pub use agent_catalog::{kiro_engine, FileAgentCatalog, KiroAgent, KiroEngine};
+pub use claude_harness::{
+    claude_args, is_rule_name, read_reply, tool_rules, ClaudeHarness, Reply, ToolRules,
+};
 pub use clock::{SimulatedClock, SystemClock};
 pub use fake_harness::{FakeHarness, Script};
 pub use file_source::{FileSource, Skip};
@@ -32,7 +36,7 @@ pub use harness_choice::{
 pub use kiro_harness::{kiro_args, KiroHarness};
 pub use launcher::{find_program, SystemLauncher, TimeoutFlavor, NO_TIMEOUT_WARNING};
 pub use lookup::{Found, Located, Lookup, Scope, Skipped};
-pub use repo_config::{config_folders, scan as scan_repo_config, InstalledFiles};
+pub use repo_config::{config_folders, record_root, scan as scan_repo_config, InstalledFiles};
 pub use run_lock::FileRunLock;
 pub use run_store::{ensure_runs_ignored, FileRunStore};
 pub use terminal::StdTerminal;

@@ -407,16 +407,26 @@ fn wrap_with(head: &str, indent: &str, items: &[String], separator: &str) -> Str
 
 /// The longest text of one name, path or tool that the summary shows whole.
 const MAX_SHOWN_CHARS: usize = 120;
+const MAX_SHOWN_REASON_CHARS: usize = 480;
 
 /// `text` made safe to print: control characters and the characters that reorder text become `?`, and a long text is
 /// cut with `...`.
 pub fn plain(text: &str) -> String {
+    plain_up_to(text, MAX_SHOWN_CHARS)
+}
+
+/// `plain`, with room for a reason that names two files, a field and what to do about them.
+pub fn plain_long(text: &str) -> String {
+    plain_up_to(text, MAX_SHOWN_REASON_CHARS)
+}
+
+fn plain_up_to(text: &str, limit: usize) -> String {
     let mut out: String = text
         .chars()
-        .take(MAX_SHOWN_CHARS)
+        .take(limit)
         .map(|c| if is_unsafe_to_print(c) { '?' } else { c })
         .collect();
-    if text.chars().count() > MAX_SHOWN_CHARS {
+    if text.chars().count() > limit {
         out.push_str("...");
     }
     out
