@@ -247,6 +247,38 @@
   }
 }
 
+/*
+ * The grip of a card that can be dragged to another place in the order. It
+ * is the only part of the card that starts such a drag, so it is given a
+ * target wider than its dots.
+ */
+.wf-stage-grip {
+  position: absolute;
+  top: 6px;
+  right: 2px;
+  width: 18px;
+  height: 28px;
+  background-image: radial-gradient(
+    circle at center,
+    var(--wf-text-muted) 1px,
+    transparent 1.1px
+  );
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 8px 15px;
+  cursor: grab;
+}
+
+@media (forced-colors: active) {
+  .wf-stage-grip {
+    background-image: radial-gradient(
+      circle at center,
+      CanvasText 1px,
+      transparent 1.1px
+    );
+  }
+}
+
 .wf-stage-copy {
   min-width: 0;
 }

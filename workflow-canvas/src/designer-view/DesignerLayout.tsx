@@ -111,6 +111,10 @@ export function DesignerLayout({
   onOutputAdd,
   onOutputRemove,
   onStageDelete,
+  onStageMove,
+  moveUpDisabled = false,
+  moveDownDisabled = false,
+  moveDisabledReason,
   deleteDisabled = false,
   deleteDisabledReason,
 }: {
@@ -153,6 +157,15 @@ export function DesignerLayout({
   onOutputRemove?: (id: string) => void;
   /** Deletes the picked stage. Without it, no delete control is shown. */
   onStageDelete?: () => void;
+  /**
+   * Moves the picked stage one place earlier or later in the run order. It is
+   * the keyboard path to the drag of a card; without it, no move control is
+   * shown.
+   */
+  onStageMove?: (direction: 'up' | 'down') => void;
+  moveUpDisabled?: boolean;
+  moveDownDisabled?: boolean;
+  moveDisabledReason?: string;
   deleteDisabled?: boolean;
   deleteDisabledReason?: string;
 }) {
@@ -272,6 +285,30 @@ export function DesignerLayout({
         >
           Link output to...
         </ButtonDropdown>
+      )}
+      {onStageMove && (
+        <SpaceBetween direction="horizontal" size="xs">
+          <Button
+            iconName="angle-up"
+            disabled={moveUpDisabled}
+            {...(moveDisabledReason === undefined
+              ? {}
+              : { disabledReason: moveDisabledReason })}
+            onClick={() => onStageMove('up')}
+          >
+            Move up
+          </Button>
+          <Button
+            iconName="angle-down"
+            disabled={moveDownDisabled}
+            {...(moveDisabledReason === undefined
+              ? {}
+              : { disabledReason: moveDisabledReason })}
+            onClick={() => onStageMove('down')}
+          >
+            Move down
+          </Button>
+        </SpaceBetween>
       )}
       {onStageDelete && (
         <Button

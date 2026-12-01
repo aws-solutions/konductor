@@ -14,6 +14,7 @@ import { listedOf, problemsFor } from './problems';
 import {
   canSave,
   isDirty,
+  moveBlocker,
   problemsOfDraft,
   promptFieldOf,
   saveBlocker,
@@ -544,5 +545,42 @@ describe('the prompt of a stage', () => {
       path: 'review.md',
     });
     expect(both.draft.stages[1]?.prompt).toBe('x');
+  });
+});
+
+describe('moveBlocker', () => {
+  it('lets a stage move when nothing stands in the way', () => {
+    const state = openDocument(HELLO_DOCUMENT)!;
+
+    expect(moveBlocker(state, state.draft.stages[1]!.id, 0)).toBeUndefined();
+  });
+
+  it('says nothing about a move that would change nothing', () => {
+    const state = openDocument(HELLO_DOCUMENT)!;
+
+    expect(moveBlocker(state, state.draft.stages[0]!.id, 0)).toBeUndefined();
+    expect(moveBlocker(state, 'no-such-stage', 1)).toBeUndefined();
+  });
+
+  it('refuses a move on a read-only recipe', () => {
+    const state = openDocument({ ...HELLO_DOCUMENT, readOnly: true })!;
+
+    expect(moveBlocker(state, state.draft.stages[1]!.id, 0)).toContain(
+      'read-only',
+    );
+  });
+
+  it('gives back the writer\u2019s own reason when the layout cannot be kept', () => {
+    const state = openDocument({
+      ...HELLO_DOCUMENT,
+      text: HELLO_TEXT.replace(
+        /stages:[\s\S]*$/,
+        'stages: [{name: draft, agent: k-developer}, {name: review, agent: k-quality-assurance}]\n',
+      ),
+    })!;
+
+    expect(moveBlocker(state, state.draft.stages[1]!.id, 0)).toContain(
+      'brackets',
+    );
   });
 });

@@ -3,6 +3,7 @@ import type { EditableDocument, EditState } from './edit-state';
 import {
   doneWhenIds,
   linkOutput,
+  moveStage,
   outputLinkPromptError,
   sameStages,
   stagesOf,
@@ -10,6 +11,7 @@ import {
   type Draft,
   type DraftStage,
 } from './draft';
+import { orderBlocker } from './stage-order';
 import { hasErrors, withEchoes, type Problem } from './problems';
 import { savedPrompts } from './saved-prompts';
 import { inPlaceBlocker, withStages, type Written } from './stage-text';
@@ -77,6 +79,29 @@ export function changeBlocker(state: EditState): string | undefined {
 export function insertionBlocker(state: EditState): string | undefined {
   if (state.save.phase === 'saving') return SAVING_REASON;
   return changeBlocker(state);
+}
+
+/**
+ * Why the stage `id` cannot be moved to the place `to`, or `undefined` when
+ * it can. Three things stand in the way: a change that cannot be made at all
+ * right now, an output reference that would then point forward, and a file
+ * whose stages the writer cannot move in place while keeping every other
+ * byte. The last is read from the move itself rather than guessed at: the
+ * writer is asked what it would write, and its own reason is given back.
+ */
+export function moveBlocker(
+  state: EditState,
+  id: string,
+  to: number,
+): string | undefined {
+  const blocked = insertionBlocker(state);
+  if (blocked !== undefined) return blocked;
+  const draft = moveStage(state.draft, id, to);
+  if (draft === state.draft) return undefined;
+  const order = orderBlocker(draft.stages);
+  if (order !== undefined) return order;
+  const written = writtenOf({ ...state, draft });
+  return written.ok ? undefined : written.reason;
 }
 
 /**

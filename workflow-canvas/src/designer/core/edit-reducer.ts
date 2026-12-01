@@ -14,6 +14,7 @@ import {
   idsOf,
   insertStage,
   linkOutput,
+  moveStage,
   neighbourOf,
   rebaseCheckSources,
   rebaseOutputSources,
@@ -45,6 +46,7 @@ import {
   formTextOf,
   insertionBlocker,
   isDirty,
+  moveBlocker,
   paramIdsForWrite,
   paramsDirty,
   rawTextOf,
@@ -78,6 +80,13 @@ function removed(state: EditState, id: string): EditState {
   const next =
     id === state.selectedId ? neighbourOf(state.draft, id) : state.selectedId;
   return edited(state, draft, next ?? state.selectedId);
+}
+
+// A move keeps the stage that was moved selected, so the keyboard path can
+// move it again without finding it afresh.
+function moved(state: EditState, id: string, to: number): EditState {
+  if (moveBlocker(state, id, to) !== undefined) return state;
+  return edited(state, moveStage(state.draft, id, to), id);
 }
 
 function inserted(state: EditState, index: number, agent: string): EditState {
@@ -473,6 +482,8 @@ function step(
       return textSet(state, event.text);
     case 'remove':
       return removed(state, event.id);
+    case 'move':
+      return moved(state, event.id, event.to);
     case 'checked':
       return checked(state, event.revision, event.diagnostics);
     case 'save':

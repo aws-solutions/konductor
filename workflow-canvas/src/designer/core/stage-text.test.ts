@@ -871,3 +871,82 @@ describe('withStages, on words that YAML 1.1 reads as booleans', () => {
     },
   );
 });
+
+// A move writes the same bytes in a new order, whatever the file's line
+// endings, its last line and its comments.
+describe('withStages, moving a stage in files of every shape', () => {
+  const ROWS = [
+    'name: wf',
+    'stages:',
+    '  # about a',
+    '  - name: a',
+    '    agent: x',
+    '',
+    '  # about b',
+    '  - name: b',
+    '    agent: y # on the agent',
+    '  - {name: c, agent: z}',
+    '# the end',
+  ];
+  const VIEW_THREE = viewOf(
+    { name: 'a', agent: 'x' },
+    { name: 'b', agent: 'y' },
+    { name: 'c', agent: 'z' },
+  );
+  // The blank line after `a` sits in front of `b`, so it is one of b's own
+  // lines and travels with it.
+  const MOVED = [
+    'name: wf',
+    'stages:',
+    '',
+    '  # about b',
+    '  - name: b',
+    '    agent: y # on the agent',
+    '  # about a',
+    '  - name: a',
+    '    agent: x',
+    '  - {name: c, agent: z}',
+    '# the end',
+  ];
+
+  const join = (rows: readonly string[], eol: string, final: boolean) =>
+    rows.join(eol) + (final ? eol : '');
+
+  it.each([
+    ['LF, with a last line break', '\n', true],
+    ['LF, with no last line break', '\n', false],
+    ['CRLF, with a last line break', '\r\n', true],
+    ['CRLF, with no last line break', '\r\n', false],
+  ])(
+    'moves the second stage to the front in a file with %s',
+    (_, eol, final) => {
+      const [A, B, C] = kept(VIEW_THREE);
+
+      expect(write(join(ROWS, eol, final), VIEW_THREE, [B!, A!, C!])).toBe(
+        join(MOVED, eol, final),
+      );
+    },
+  );
+
+  it('keeps the same bytes, only in another order', () => {
+    const [A, B, C] = kept(VIEW_THREE);
+    const text = join(ROWS, '\n', true);
+    const sorted = (value: string) => [...value].sort().join('');
+
+    expect(sorted(write(text, VIEW_THREE, [B!, A!, C!]))).toBe(sorted(text));
+  });
+
+  it('moves a stage back where it was and gets the file it started with', () => {
+    const [A, B, C] = kept(VIEW_THREE);
+    const text = join(ROWS, '\n', true);
+    const moved = write(text, VIEW_THREE, [B!, A!, C!]);
+    const movedView = viewOf(
+      { name: 'b', agent: 'y' },
+      { name: 'a', agent: 'x' },
+      { name: 'c', agent: 'z' },
+    );
+    const [B2, A2, C2] = kept(movedView);
+
+    expect(write(moved, movedView, [A2!, B2!, C2!])).toBe(text);
+  });
+});

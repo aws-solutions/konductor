@@ -169,6 +169,8 @@ export type EditEvent =
   /** The whole text was typed over, so the stages of the draft are stale. */
   | { type: 'set-text'; text: string }
   | { type: 'remove'; id: string }
+  /** Puts the stage `id` at the place `to`, counting places as they stand. */
+  | { type: 'move'; id: string; to: number }
   | { type: 'checked'; revision: number; diagnostics: DiagnosticView[] }
   | { type: 'save' }
   | { type: 'saved'; text: string; result: SaveResult }
