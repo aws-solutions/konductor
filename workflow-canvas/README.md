@@ -510,12 +510,13 @@ The rest wraps the core, so the rules can be tested without a browser:
 - `canvas/` draws the graph with [React Flow](https://reactflow.dev)
   (`@xyflow/react`). Nodes cannot be moved, and run-order handles cannot be
   connected. In the Design view, dedicated data handles create output links.
-  The view can be panned and zoomed with the controls, fitted again with
-  **Fit** on the floor bar, and read as a whole on the map in its bottom right
-  corner. The map is only read: React Flow draws it as an image no key can
-  reach, so it takes neither a pan nor a zoom and the controls and Fit stay
-  the one way to change the view. A fit leaves the map's room free on the
-  right, so no card and no data dot of one ends up under it. A stage can be selected,
+  The view can be panned and zoomed with the corner zoom buttons, fitted again
+  with **Fit** on the floor bar, and read as a whole on the map in its bottom
+  right corner. The map is only read: React Flow draws it as an image no key
+  can reach, so it takes neither a pan nor a zoom and the zoom buttons and Fit
+  stay the one way to change the view. Fit is on the floor bar and nowhere
+  else, so every fit leaves the map's room free on the right and no card and no
+  data dot of one ends up under it. A stage can be selected,
   with a click or with Enter or Space on the node. The keyboard instructions
   say what that opens, which the caller states: the keys of the stage in
   Design, and what the stage is doing in Run. A drawing that cannot be edited
