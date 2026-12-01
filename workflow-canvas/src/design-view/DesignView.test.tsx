@@ -654,6 +654,35 @@ describe('DesignView, the YAML tab', () => {
     expect(panelOf('YAML').textContent).toContain('are stage drafting');
   });
 
+  it('announces a settled flow check once, through the one live region', async () => {
+    const { scheduler } = drawn({
+      answers: [goodAnswer(HELLO_DOCUMENT.text ?? ''), badAnswer],
+    });
+    const live = () => screen.getByTestId('designer-live').textContent ?? '';
+    await openProperties();
+    await typeInto(nameInput(), 'drafting');
+
+    // Typing has put the check back to waiting, which is not announced.
+    expect(live()).toBe('');
+
+    await checkNow(scheduler);
+
+    expect(live()).toBe('Flow valid');
+
+    await typeInto(nameInput(), 'Not A Name');
+
+    expect(live()).toBe('Flow valid');
+
+    await checkNow(scheduler);
+
+    expect(live()).toBe('Flow needs fixes');
+    expect(screen.getAllByTestId('designer-live')).toHaveLength(1);
+    const pill = screen.getByTestId('yaml-check-status');
+    expect(
+      pill.closest('[aria-live], [role="status"], [role="alert"]'),
+    ).toBeNull();
+  });
+
   it('lists what the check found wrong with the text', async () => {
     const { scheduler } = drawn({ answers: [badAnswer] });
     await openProperties();
