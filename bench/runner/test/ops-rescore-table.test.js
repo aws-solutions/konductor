@@ -1,6 +1,6 @@
 'use strict';
 // SPDX-License-Identifier: Apache-2.0
-// bench/ops/next-experiment-2026-11-22/rescore-table.js (the TSV rescore-cc.sh writes) on a two-phase stub copy:
+// bench/ops/next-experiment-2026-11-22/rescore-table.js (the TSV the retired rescore-cc.sh wrote) on a two-phase stub copy:
 // one run, saved checks under checksOriginal, rechecked before and after with the newest key. Free: no model call.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -35,10 +35,4 @@ test('rescore-table.js: one TSV line per run with saved, before and after scores
   } finally {
     fs.rmSync(out, { recursive: true, force: true });
   }
-});
-
-test('rescore-cc.sh calls the versioned rescore-table.js next to it, not a workspace copy', () => {
-  const sh = fs.readFileSync(path.join(OPS, 'rescore-cc.sh'), 'utf8');
-  assert.match(sh, /node "\$HERE0\/rescore-table\.js"/);
-  assert.doesNotMatch(sh, /task-key-fixes-2026-11-24-scripts/);
 });
