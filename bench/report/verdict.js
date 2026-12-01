@@ -259,6 +259,54 @@ function sentenceFor(a, baseLabel, harness = null) {
 }
 
 /**
+ * The A/A pairs over all inputs. pairs maps a primary arm's label to its pooled quality per side (a, b), its paired cells,
+ * the input indexes it appears in (dirs) and its repeat labels; repeatOf maps each repeat label to its primary's label.
+ */
+function aaPairs(inputs, baseline, weights) {
+  const pairs = new Map();
+  const repeatOf = new Map();
+  for (const input of inputs) {
+    for (const g of aaGroups(input, baseline)) {
+      const [primary, ...repeats] = g;
+      const pl = refLabel({ armId: primary, ...input.rows.find((r) => r.armId === primary) });
+      const slot = pairs.get(pl) || { primary: pl, a: [], b: [], cells: [], dirs: new Set(), repeats: new Set() };
+      const primaryRows = input.rows.filter((r) => r.armId === primary && r.comparable);
+      const repeatRows = input.rows.filter((r) => repeats.includes(r.armId) && r.comparable);
+      slot.a.push(...qualityList(primaryRows, weights));
+      slot.b.push(...qualityList(repeatRows, weights));
+      slot.cells.push(...pairCells(primaryRows, repeatRows, weights));
+      for (const rep of repeats) {
+        const rl = refLabel({ armId: rep, ...input.rows.find((r) => r.armId === rep) });
+        slot.repeats.add(rl);
+        repeatOf.set(rl, pl);
+      }
+      slot.dirs.add(input.src);
+      pairs.set(pl, slot);
+    }
+  }
+  return { pairs, repeatOf };
+}
+
+/**
+ * The A/A noise one arm is judged against: pooled over the pairs (from aaPairs) that share an input with the arm's
+ * input indexes headDirs, never below NOISE_FLOOR_PTS; available is false when no such pair has a usable cell.
+ */
+function armNoise(pairs, headDirs) {
+  const groups = [...pairs.values()].filter((p) => [...p.dirs].some((s) => headDirs.includes(s)));
+  const gap = (p) => (p.a.length && p.b.length ? Math.abs(mean(p.a) - mean(p.b)) : null);
+  const pooled = groups.map((p) => ({ p, n: aaNoiseFromCells(p.cells) }));
+  const usable = pooled.filter(({ n }) => n.available);
+  // spread is the largest gap between two overall means, kept as a description; the call uses the pooled figure.
+  return usable.length
+    ? {
+      available: true, method: 'pooled over paired A/A cells', spread: Math.max(0, ...groups.map(gap).filter(fin)),
+      pts: Math.max(NOISE_FLOOR_PTS, ...usable.map(({ n }) => n.pts)),
+      pairs: pooled.map(({ p, n }) => ({ arm: p.primary, repeats: [...p.repeats], runsA: p.a.length, runsB: p.b.length, spread: gap(p), cells: n.k, meanDiff: n.meanDiff, sd: n.sd, pts: n.pts })),
+    }
+    : { available: false, method: 'pooled over paired A/A cells', spread: null, pts: null, pairs: [] };
+}
+
+/**
  * dirs: run directories (each a finished run, usually one per suite). Returns the verdict data:
  * { baselineLabel, arms: [one entry per arm label], dirs, skippedDirs, notes, unit, rules }.
  */
@@ -290,28 +338,7 @@ function buildVerdict({ dirs, benchDir, extraDirs = [], baseline = 'vanilla', sc
   const baselineLabel = [...new Set(baseRows.map((r) => r.label))].join(' + ');
   const labels = [...new Set(all.filter((r) => r.armId !== baseline).map((r) => r.label))];
 
-  // A/A pairs per directory, with the pooled quality of each side per pair label.
-  const pairs = new Map();
-  const repeatOf = new Map();
-  for (const input of inputs) {
-    for (const g of aaGroups(input, baseline)) {
-      const [primary, ...repeats] = g;
-      const pl = refLabel({ armId: primary, ...input.rows.find((r) => r.armId === primary) });
-      const slot = pairs.get(pl) || { primary: pl, a: [], b: [], cells: [], dirs: new Set(), repeats: new Set() };
-      const primaryRows = input.rows.filter((r) => r.armId === primary && r.comparable);
-      const repeatRows = input.rows.filter((r) => repeats.includes(r.armId) && r.comparable);
-      slot.a.push(...qualityList(primaryRows, weights));
-      slot.b.push(...qualityList(repeatRows, weights));
-      slot.cells.push(...pairCells(primaryRows, repeatRows, weights));
-      for (const rep of repeats) {
-        const rl = refLabel({ armId: rep, ...input.rows.find((r) => r.armId === rep) });
-        slot.repeats.add(rl);
-        repeatOf.set(rl, pl);
-      }
-      slot.dirs.add(input.src);
-      pairs.set(pl, slot);
-    }
-  }
+  const { pairs, repeatOf } = aaPairs(inputs, baseline, weights);
 
   // Every arm that is not an A/A repeat is one comparison with the baseline. The quality interval of each is widened to level
   // 1 - 0.05/comparisons (Bonferroni). The reliability interval stays at 95%: widening it would weaken the check that blocks a KEEP.
@@ -346,18 +373,7 @@ function buildVerdict({ dirs, benchDir, extraDirs = [], baseline = 'vanilla', sc
     const lowRows = headC.length ? perCellMin(headC) : 0;
     const minReps = nCells ? Math.min(lowRows, perCellMin(base)) : 0;
 
-    const groups = [...pairs.values()].filter((p) => [...p.dirs].some((s) => headDirs.includes(s)));
-    const gap = (p) => (p.a.length && p.b.length ? Math.abs(mean(p.a) - mean(p.b)) : null);
-    const pooled = groups.map((p) => ({ p, n: aaNoiseFromCells(p.cells) }));
-    const usable = pooled.filter(({ n }) => n.available);
-    // spread is the largest gap between two overall means, kept as a description; the call uses the pooled figure.
-    const noise = usable.length
-      ? {
-        available: true, method: 'pooled over paired A/A cells', spread: Math.max(0, ...groups.map(gap).filter(fin)),
-        pts: Math.max(NOISE_FLOOR_PTS, ...usable.map(({ n }) => n.pts)),
-        pairs: pooled.map(({ p, n }) => ({ arm: p.primary, repeats: [...p.repeats], runsA: p.a.length, runsB: p.b.length, spread: gap(p), cells: n.k, meanDiff: n.meanDiff, sd: n.sd, pts: n.pts })),
-      }
-      : { available: false, method: 'pooled over paired A/A cells', spread: null, pts: null, pairs: [] };
+    const noise = armNoise(pairs, headDirs);
 
     const ratingBy = headDirs.map((s) => ({ dir: inputs[s].dir, rating: inputs[s].a.card.rating, blockers: inputs[s].a.card.blockers.map((x) => `${x.label} (${x.status})`), failed: inputs[s].a.card.blockers.filter((x) => x.status === 'FAIL').map((x) => `${x.label} (${x.status})`) }));
     const rating = lowest(ratingBy.map((r) => r.rating));
