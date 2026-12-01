@@ -52,8 +52,9 @@ test('read: loads before the first write, briefs naming code-review, the SOP col
   assert.equal(rows.length, 14);
   const lines = sp.report(rows);
   const text = lines.join('\n');
-  assert.match(text, /^A\. patched: .* in 6 of 6 hard runs \(need 5 of 6\): PASS \(v4 arm: 0 of 6\)$/m);
-  assert.match(text, /^B\. patched: reviewer briefs naming code-review: 8 of 8: PASS \(v4 arm: 0 of 6\)$/m);
+  assert.match(text, /^A\. patched: .* in 6 of 6 hard runs \(need 5 of 6\): PASS \(v4 arm, whole pairs: 0 of 6\)$/m);
+  assert.match(text, /^B\. patched: reviewer briefs naming code-review: 8 of 8: PASS \(v4 arm, whole pairs: 0 of 6\)$/m);
+  assert.match(text, /^unpaired \(.*\): probe-e2e-explicit-yes patched r1$/m);
   assert.match(text, /^Change 2, t1 reps 3 and 4 patched: .*: 1 of 1$/m);
   assert.match(text, /^SOP read \(Change 3, .*\): patched 0 of 1, v4 0 of 0$/m);
   assert.match(lines.at(-1), /^skillprobe: PASS/);
@@ -69,4 +70,24 @@ test('read: fewer than 6 finished hard runs is INCOMPLETE, and a brief without c
   assert.match(text, /in 0 of 1 hard runs \(need 5 of 6\): INCOMPLETE/);
   assert.match(text, /briefs naming code-review: 0 of 1: FAIL/);
   assert.match(text, /^skillprobe: INCOMPLETE/m);
+});
+
+test('read after a cap stop: PARTIAL with the runs not run; a half pair is UNPAIRED and left out of the v4 comparison', () => {
+  const d = mkScratch('sprobe-p-');
+  const load = (id, name) => call(id, { title: '@konductor-skills/get_skill', rawInput: { name } });
+  const write = (id) => call(id, { kind: 'execute', title: 'Run Command', rawInput: { command: 'cat > src/a.js <<EOF' } });
+  const good = [load('1', 'verification'), load('2', 'code-review'), write('3')];
+  for (const t of ['t1-bug-date-range', 't8-bug-retry-storm']) for (const rep of [1, 2]) { run(d, t, sp.PATCHED, rep, good); run(d, t, sp.V4, rep, good); }
+  run(d, 't9-impl-cart-summary', sp.V4, 1, good);
+  const rows = sp.finished(d);
+  const left = sp.notRun(d);
+  assert.equal(left.length, 18 - 9);
+  assert.equal(left[0], 't9-impl-cart-summary konductor-adaptive-v5q r1');
+  const text = sp.report(rows, left).join('\n');
+  assert.match(text, /^PARTIAL: 9 of 18 runs finished \(the step stopped at its cap\); not run: t9-impl-cart-summary konductor-adaptive-v5q r1, /m);
+  assert.match(text, /\| t9-impl-cart-summary \| v4 \| 1 \| UNPAIRED \|/);
+  assert.match(text, /\| t8-bug-retry-storm \| patched \| 2 \| paired \|/);
+  assert.match(text, /^unpaired \(.*\): t9-impl-cart-summary v4 r1$/m);
+  assert.match(text, /PASS \(v4 arm, whole pairs: 4 of 4\)|\(v4 arm, whole pairs: 4 of 4\)/);
+  assert.match(text, /^skillprobe: INCOMPLETE \(PARTIAL\)/m);
 });

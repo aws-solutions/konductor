@@ -90,7 +90,8 @@ grep -q 'deepseek-3.2 recheck\|gpt-5.6-luna recheck' "$T/calls" && ! grep -qi cl
 
 # case 5
 : > "$T/calls"; STUB_CREDITS=22 run c D-123 --go; rc=$?
-[ "$rc" = 1 ] && [ "$(calls)" = 1 ] && grep -q 'REFUSED R1: spent 22 of the 30 cap' "$T/log" && ok "cap: the recheck is refused before it starts" || { bad "cap: rc $rc, calls $(calls)"; tail -3 "$T/log"; }
+[ "$rc" = 4 ] && [ "$(calls)" = 1 ] && grep -q 'REFUSED R1: spent 22 of the 30 cap' "$T/log" && grep -q 'PARTIAL: job D-123: 1 of 2 calls done, spent 22 of 30 counted credits; not done: R1' "$T/log" \
+  && ok "cap: the recheck is refused before it starts; the job ends partial (exit 4) and names the call not done" || { bad "cap: rc $rc, calls $(calls)"; tail -3 "$T/log"; }
 
 # case 6
 : > "$T/calls"; run n D-137 --go; rc=$?
@@ -129,7 +130,7 @@ done
 
 # case 12
 : > "$T/calls"; rm -rf "$T/k"; STUB_CREDITS=22 run k D-123 --go --call-worst 40; rc=$?
-[ "$rc" = 1 ] && [ "$(calls)" = 0 ] && grep -q 'REFUSED W1: spent 0 of the 30 cap leaves no room for its worst case 40' "$T/log" \
+[ "$rc" = 4 ] && [ "$(calls)" = 0 ] && grep -q 'REFUSED W1: spent 0 of the 30 cap leaves no room for its worst case 40' "$T/log" \
   && ok "worst 40 over cap 30: the first call is refused, no call" || { bad "worst refuse: rc $rc, calls $(calls)"; tail -2 "$T/log"; }
 rm -rf "$T/k"; : > "$T/calls"; STUB_CREDITS=22 run k D-159 --go --call-worst 20; rc=$?   # cap 75, writer and recheck
 [ "$rc" = 0 ] && grep -q 'worst=20 ' "$T/k/ledger" && ok "the ledger line records worst=20" || { bad "worst ledger: $(cat "$T/k/ledger")"; }
@@ -173,7 +174,7 @@ printf 'cap Z 100\nmeasured Z\nZ C1 recheck glm-5 - cx-carddemo-port\nZ C2 reche
 [ "$rc" = 0 ] && grep -q 'C1 recheck on glm-5.*bundle large; counted 15 or more, worst 111' "$T/log" && grep -q 'C2 recheck on deepseek-3.2.*bundle small; counted 15 or more, worst 16' "$T/log" \
   && grep -q 'worst case: 127 counted, over the 100 cap' "$T/log" && ok "plan: worst 111 for a large glm-5 recheck, 16 for a small deepseek one, sum 127" || { bad "measured plan: rc $rc"; tail -4 "$T/log"; }
 : > "$T/calls"; JOBS="$T/jobs-m.txt" run mg Z --go; rc=$?
-[ "$rc" = 1 ] && [ "$(calls)" = 0 ] && grep -q 'REFUSED C1: spent 0 of the 100 cap leaves no room for its worst case 111' "$T/log" && [ ! -s "$T/mg/ledger" ] \
+[ "$rc" = 4 ] && [ "$(calls)" = 0 ] && grep -q 'REFUSED C1: spent 0 of the 100 cap leaves no room for its worst case 111' "$T/log" && [ ! -s "$T/mg/ledger" ] \
   && ok "cap 100 refuses the glm-5 recheck (worst 111) before it starts" || { bad "measured refuse: rc $rc, calls $(calls)"; tail -3 "$T/log"; }
 sed -i 's/^cap Z 100$/cap Z 130/' "$T/jobs-m.txt"
 : > "$T/calls"; JOBS="$T/jobs-m.txt" run mh Z --go; rc=$?

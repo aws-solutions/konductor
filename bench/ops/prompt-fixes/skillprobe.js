@@ -6,7 +6,8 @@
 // 2026-11-30.md section 5 for the skill-routing Changes 1 and 2 (SR1, SR2). No model call; reads run folders only.
 //   node skillprobe.js cells           one "task arm rep" line per run, in run order
 //   node skillprobe.js forecast        "v4 V, patched P, total T": credits at the v4 adaptive means
-//   node skillprobe.js read RUNS       the table of every finished run under RUNS (RUNS/SP/TASK/ARM/rN) and the pass bar
+//   node skillprobe.js read RUNS       the table of every finished run under RUNS (RUNS/SP/TASK/ARM/rN) and the pass bar; after a
+//                                      cap stop it says PARTIAL, lists the runs not run and marks half pairs UNPAIRED
 // The bench has no stop at the first file write (--stop-on takes first-capability, first-load or end_turn, and load-check.js sees
 // only write tools, while these tasks' runs write through the shell), and a run stopped there never reaches its reviewer brief. So
 // every run goes to its end under a hard credit limit, and this reader finds the first write in the stream: a write tool call, or
@@ -113,6 +114,20 @@ function finished(runs) {
   });
 }
 
+/** The cells under `runs` with no done mark, as "task arm rN" strings in run order. */
+function notRun(runs) {
+  return cells().filter(([task, arm, rep]) => !fs.existsSync(path.join(runs, 'SP', task, arm, `r${rep}.done`))).map(([t, a, r]) => `${t} ${a} r${r}`);
+}
+
+/**
+ * Whether row `r` is half of a whole pair: a v4 and a patched run of the same task and rep, both finished. t1 reps 3 and 4 run
+ * on the patched arm only and have no pair (null).
+ */
+function pairedOf(rows, r) {
+  if (r.task === HARD[0] && r.rep >= 3) return null;
+  return rows.some((x) => x.task === r.task && x.rep === r.rep && x.arm === (r.arm === V4 ? PATCHED : V4));
+}
+
 /** The pass bar over the finished runs `rows` of `arm`: { a: [met, of], b: [named, briefs], c: [met, of], sop: [read, of] }. */
 function bar(rows, arm) {
   const mine = rows.filter((r) => r.arm === arm);
@@ -128,23 +143,32 @@ function bar(rows, arm) {
   };
 }
 
-/** The printout lines for `rows`, ending with the verdict line. */
-function report(rows) {
-  const out = ['| task | arm | rep | first write | code-review | verification | briefs naming code-review | SOP read |', '| --- | --- | --- | --- | --- | --- | --- | --- |'];
+/**
+ * The printout lines for `rows`, ending with the verdict line. `left` (the cells not run, from notRun) makes it say PARTIAL
+ * plainly and list them. A run whose other arm did not finish is marked unpaired and is left out of the v4 comparison.
+ */
+function report(rows, left = []) {
+  const out = [];
+  if (left.length) out.push(`PARTIAL: ${rows.length} of ${cells().length} runs finished (the step stopped at its cap); not run: ${left.join(', ')}`, '');
+  out.push('| task | arm | rep | pair | first write | code-review | verification | briefs naming code-review | SOP read |', '| --- | --- | --- | --- | --- | --- | --- | --- | --- |');
   for (const r of rows) {
     const briefs = r.briefs.length ? `${r.briefs.filter((b) => b.namesCodeReview).length} of ${r.briefs.length}` : 'no brief';
-    out.push(`| ${r.task} | ${r.arm === PATCHED ? 'patched' : 'v4'} | ${r.rep} | ${r.firstWrite === null ? 'none' : `L${r.firstWrite}`} | ${r.each['code-review']} | ${r.each.verification} | ${briefs} | ${r.task === PROBE ? (r.sopRead ? 'yes' : 'no') : '-'} |`);
+    const pair = pairedOf(rows, r);
+    out.push(`| ${r.task} | ${r.arm === PATCHED ? 'patched' : 'v4'} | ${r.rep} | ${pair === null ? '-' : pair ? 'paired' : 'UNPAIRED'} | ${r.firstWrite === null ? 'none' : `L${r.firstWrite}`} | ${r.each['code-review']} | ${r.each.verification} | ${briefs} | ${r.task === PROBE ? (r.sopRead ? 'yes' : 'no') : '-'} |`);
   }
   const p = bar(rows, PATCHED);
-  const v = bar(rows, V4);
+  // The v4 comparison reads whole pairs only: a half pair is never counted as one.
+  const v = bar(rows.filter((r) => pairedOf(rows, r) === true), V4);
+  const unpaired = rows.filter((r) => pairedOf(rows, r) === false).map((r) => `${r.task} ${r.arm === PATCHED ? 'patched' : 'v4'} r${r.rep}`);
   const passA = p.a[1] === 6 && p.a[0] >= NEED;
   const passB = p.b[1] > 0 && p.b[0] === p.b[1];
   out.push('');
-  out.push(`A. patched: code-review and verification loaded before the first write in ${p.a[0]} of ${p.a[1]} hard runs (need ${NEED} of 6): ${p.a[1] < 6 ? 'INCOMPLETE' : passA ? 'PASS' : 'FAIL'} (v4 arm: ${v.a[0]} of ${v.a[1]})`);
-  out.push(`B. patched: reviewer briefs naming code-review: ${p.b[0]} of ${p.b[1]}: ${p.b[1] === 0 ? 'NO BRIEF' : passB ? 'PASS' : 'FAIL'} (v4 arm: ${v.b[0]} of ${v.b[1]})`);
+  if (unpaired.length) out.push(`unpaired (its other arm did not finish; not in the v4 comparison): ${unpaired.join(', ')}`);
+  out.push(`A. patched: code-review and verification loaded before the first write in ${p.a[0]} of ${p.a[1]} hard runs (need ${NEED} of 6): ${p.a[1] < 6 ? 'INCOMPLETE' : passA ? 'PASS' : 'FAIL'} (v4 arm, whole pairs: ${v.a[0]} of ${v.a[1]})`);
+  out.push(`B. patched: reviewer briefs naming code-review: ${p.b[0]} of ${p.b[1]}: ${p.b[1] === 0 ? 'NO BRIEF' : passB ? 'PASS' : 'FAIL'} (v4 arm, whole pairs: ${v.b[0]} of ${v.b[1]})`);
   out.push(`Change 2, t1 reps 3 and 4 patched: both skills loaded by the end of a run that changed files: ${p.c[0]} of ${p.c[1]}`);
   out.push(`SOP read (Change 3, not in the arm; expected to fail until its PR lands): patched ${p.sop[0]} of ${p.sop[1]}, v4 ${v.sop[0]} of ${v.sop[1]}`);
-  out.push(`skillprobe: ${passA && passB ? 'PASS' : p.a[1] < 6 || p.b[1] === 0 ? 'INCOMPLETE' : 'FAIL'} (A and B; the Change 2 and SOP lines are readings, not part of the bar)`);
+  out.push(`skillprobe: ${passA && passB ? 'PASS' : p.a[1] < 6 || p.b[1] === 0 ? 'INCOMPLETE' : 'FAIL'}${left.length ? ' (PARTIAL)' : ''} (A and B; the Change 2 and SOP lines are readings, not part of the bar)`);
   return out;
 }
 
@@ -152,11 +176,11 @@ function main(argv) {
   const [cmd, ...a] = argv;
   if (cmd === 'cells' && a.length === 0) for (const c of cells()) console.log(c.join(' '));
   else if (cmd === 'forecast' && a.length === 0) { const f = forecast(); console.log(`v4 ${f.v4}, patched ${f.patched} (20% on top of the v4 means), total ${f.total}`); }
-  else if (cmd === 'read' && a.length === 1) for (const l of report(finished(a[0]))) console.log(l);
+  else if (cmd === 'read' && a.length === 1) for (const l of report(finished(a[0]), notRun(a[0]))) console.log(l);
   else { console.error('usage: skillprobe.js cells | forecast | read RUNS'); return 64; }
   return 0;
 }
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { V4, PATCHED, cells, forecast, writeCommand, readStream, unitsOf, finished, bar, report };
+module.exports = { V4, PATCHED, cells, forecast, writeCommand, readStream, unitsOf, finished, notRun, pairedOf, bar, report };

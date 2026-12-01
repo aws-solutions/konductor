@@ -191,7 +191,8 @@ ok
 [ "$(cruns)" = 0 ] || fail "carddemo resume ran"
 ok
 # 13. carddemo cap: 150 a run gives limits 270, 250, 100, then 50 left is under the adaptive 120 and the step stops
-card_fresh; FAKE_CREDITS=150 run carddemo --foreground; grep -q 'STOP: cap: 450 credits spent of 400' "$T/out" || fail "no carddemo cap stop"
+card_fresh; FAKE_CREDITS=150 run carddemo --foreground; rc=$?; grep -q 'STOP: cap: 450 credits spent of 400' "$T/out" || fail "no carddemo cap stop"
+[ "$rc" = 4 ] && grep -q 'PARTIAL: carddemo: 3 of 4 runs done, spent 450 of 400 credits; not run: cx-carddemo-batchday konductor-adaptive r3' "$T/out" || fail "carddemo partial: rc $rc, $(grep PARTIAL "$T/out")"
 [ "$(grep '^run ' "$CALLS" | sed -n 's/.* limit=\([0-9.]*\) .*/\1/p' | paste -sd' ')" = "270 250 100" ] || fail "carddemo limits under the cap: $(grep '^run ' "$CALLS")"
 ok
 # 14. wrong kiro-cli sha stops before any carddemo run
@@ -235,12 +236,14 @@ ok
 [ "$(grep -c '^run \|^judge .*plan=false' "$CALLS")" = 0 ] || fail "v5q resume called the bench"
 ok
 # 20. v5q cap: a run starts only with its hard limit left (100 - 40 = 60 is under the v5q 80), so one pair stops at the vanilla run
-V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; V5Q_CAP_T=100 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q FAKE_CREDITS=40 run v5q --foreground
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; V5Q_CAP_T=100 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q FAKE_CREDITS=40 run v5q --foreground; rc=$?
 grep -q 'STOP: cap: 40 credits spent of 100' "$T/out" && [ "$(cruns)" = 1 ] || fail "v5q cap: $(cruns) runs: $(tail -2 "$T/out")"
+[ "$rc" = 4 ] && grep -q 'PARTIAL: v5q: 1 of 50 runs done, spent 40 of 100 credits; not run: ' "$T/out" || fail "v5q partial: rc $rc, $(grep PARTIAL "$T/out")"
 ok
 # 21. v5q 60% stop: at 100 credits a run the 720 mark passes after run 8, and the runs left would pass the cap
-V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q FAKE_CREDITS=100 run v5q --foreground
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q FAKE_CREDITS=100 run v5q --foreground; rc=$?
 grep -q 'STOP: 60% stop: 800 credits spent of 1200' "$T/out" && [ "$(cruns)" = 8 ] || fail "v5q 60% stop: $(cruns) runs: $(tail -2 "$T/out")"
+[ "$rc" = 4 ] && grep -q 'PARTIAL: v5q: 8 of 50 runs done, spent 800 of 1200 credits' "$T/out" || fail "v5q 60% partial: rc $rc, $(grep PARTIAL "$T/out")"
 ok
 # 22. wrong kiro-cli sha stops before any v5q run; a held lock refuses before anything starts
 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q KBIN_PIN_T=deadbeef run v5q --foreground
@@ -356,8 +359,10 @@ V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; V5Q_ARM_T=konductor-adaptive-
 grep -q 'konductor-adaptive-v5q: 0 of 2 pass (tree changed 2, no plan 2' "$T/out" && grep -q 'vanilla: 2 of 2' "$T/out" || fail "planonly bad reading: $(tail -3 "$T/out")"
 ok
 # P5. the cap: 8 credits a run with cap 15 and limit 10 starts one run, then 7 left is under 10
-V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; PO_CAP_T=15 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q FAKE_CREDITS=8 run planonly --foreground
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; PO_CAP_T=15 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q FAKE_CREDITS=8 run planonly --foreground; rc=$?
 grep -q 'STOP: cap: 8 credits spent of 15' "$T/out" && [ "$(cruns)" = 1 ] || fail "planonly cap: $(cruns) runs: $(tail -2 "$T/out")"
+# a cap stop is a planned partial end: exit 4 and one PARTIAL line with the runs not run
+[ "$rc" = 4 ] && grep -q 'PARTIAL: planonly: 1 of 4 runs done, spent 8 of 15 credits; not run: plan-only-[a-z-]* konductor-adaptive-v5q r1, ' "$T/out" || fail "planonly partial: rc $rc, $(grep PARTIAL "$T/out")"
 ok
 # P6. a task file or rules hash that moved since the freeze stops the step before any run; a wrong pin and a held lock do too
 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; mkdir -p "$T/S/followup/planonly"
@@ -389,8 +394,12 @@ ok
 [ "$(cruns)" = 0 ] && grep -q 'skillprobe:' "$T/out" || fail "skillprobe resume"
 ok
 # SP4. the cap: 16 credits a run with cap 30 starts one run, then 14 left is under the limit 30; a wrong pin and a held lock stop it
-V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; SP_CAP_T=30 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q FAKE_CREDITS=16 run skillprobe --foreground
+V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; SP_CAP_T=30 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q FAKE_CREDITS=16 run skillprobe --foreground; rc=$?
 grep -q 'STOP: cap: 16 credits spent of 30' "$T/out" && [ "$(cruns)" = 1 ] || fail "skillprobe cap: $(cruns) runs: $(tail -2 "$T/out")"
+# a cap stop ends the step partial (exit 4): the PARTIAL line counts 1 of 18 runs and lists the 17 not run, and the reading
+# is still saved, says PARTIAL and marks the half pair (t1 v4 r1 without its v5q run) UNPAIRED
+[ "$rc" = 4 ] && grep -q 'PARTIAL: skillprobe: 1 of 18 runs done, spent 16 of 30 credits; not run: t1-bug-date-range konductor-adaptive-v5q r1, ' "$T/out" || fail "skillprobe partial: rc $rc, $(grep PARTIAL "$T/out")"
+[ "$(grep 'PARTIAL: skillprobe' "$T/out" | sed -n 's/.*not run: \(.*\) (cap: .*/\1/p' | tr ',' '\n' | grep -c ' r[0-9]')" = 17 ] || fail "skillprobe partial does not list the 17 runs not run"
 V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q fresh; V5Q_ARM_T=konductor-adaptive-v5q=dir:/x/v5q KBIN_PIN_T=deadbeef run skillprobe --foreground
 grep -q 'not the pinned kiro-cli' "$T/out" && [ "$(cruns)" = 0 ] || fail "skillprobe ran with a wrong pin"
 exec 7> "$T/lock"; flock -n 7 || fail "test could not take the lock"
