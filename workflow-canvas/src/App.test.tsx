@@ -13,7 +13,7 @@ import { acceptingEdits } from './test-support/fake-edits';
 import { createSwapRisk } from './launch/swap-guard';
 import { ApiError } from './api/api';
 import { RunAlreadyActive } from './execution/core';
-import { COPY_UNCERTAIN_CODE } from './next-ui/next-http';
+import { ROOT_UNCERTAIN_CODE } from './next-ui/next-http';
 import {
   HeldEvents,
   eventsAnswer,
@@ -685,7 +685,7 @@ describe('App', () => {
     const uncertain = new ApiError(
       'Reload the page before editing or running anything.',
       200,
-      COPY_UNCERTAIN_CODE,
+      ROOT_UNCERTAIN_CODE,
     );
     const next = fakeNextPorts({
       listLibrary: async () => [

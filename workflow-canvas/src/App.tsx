@@ -71,7 +71,7 @@ const LOADING_VIEWS: readonly { id: ViewId; label: string }[] = [
   { id: 'runs', label: 'Runs' },
 ];
 
-const ACTIVE_RUN_COPY_REASON = 'A run is already active in this workspace.';
+const ACTIVE_RUN_REASON = 'A run is already active in this workspace.';
 
 // The file of a page with nothing loaded yet. The Run view is not drawn then,
 // so nothing reads it; it is one object so the run source stays still.
@@ -204,7 +204,7 @@ export function App({
   const [view, setView] = useState<ViewId>('designer');
   const [canvasView, setCanvasView] = useState<CanvasView>('designer');
   const [submittedText, setSubmittedText] = useState<string>();
-  const [copyBlocked, setCopyBlocked] = useState<string>();
+  const [rootBlocked, setCopyBlocked] = useState<string>();
   const [libraryAnnouncement, setLibraryAnnouncement] = useState('');
   const workflowName = openWorkflowName(saved);
   const next = useNextData({
@@ -318,20 +318,18 @@ export function App({
           workflow={loaded}
           agents={next.agents}
           scheduler={scheduler}
-          copyDisabledReason={
-            nextRun.active ? ACTIVE_RUN_COPY_REASON : undefined
-          }
-          beforeCopy={() =>
+          activeRunReason={nextRun.active ? ACTIVE_RUN_REASON : undefined}
+          beforeRootMove={() =>
             !unsaved ||
             window.confirm('Opening the copy drops unsaved changes. Continue?')
           }
           onAnnounce={setLibraryAnnouncement}
-          onCopyUncertain={(message) => {
+          onRootUncertain={(message) => {
             setCopyBlocked(message);
             setCanvasView('designer');
             setView('designer');
           }}
-          onCopy={(copiedDocument) => {
+          onRootMoved={(copiedDocument) => {
             setCopied({ source, document: copiedDocument });
             setCanvasView('designer');
             setView('designer');
@@ -374,12 +372,12 @@ export function App({
         <WorkflowGate result={result}>{() => null}</WorkflowGate>
       ),
   };
-  const views: PageView<ViewId>[] = copyBlocked
+  const views: PageView<ViewId>[] = rootBlocked
     ? LOADING_VIEWS.map((blockedView) => ({
         ...blockedView,
         content: (
           <Alert type="error" header="Reload the page">
-            {copyBlocked}
+            {rootBlocked}
           </Alert>
         ),
       }))
@@ -421,9 +419,9 @@ export function App({
                     <PageHeaderActions
                       views={workflowViews}
                       active={view}
-                      state={copyBlocked ? undefined : editor?.state}
+                      state={rootBlocked ? undefined : editor?.state}
                       running={nextRun.active}
-                      focusRequest={copyBlocked ? 2 : copied ? 1 : 0}
+                      focusRequest={rootBlocked ? 2 : copied ? 1 : 0}
                       onView={(nextView) => {
                         setLibraryAnnouncement('');
                         setCanvasView(nextView);

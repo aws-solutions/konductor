@@ -33,6 +33,7 @@ const SPEC_KEYS: &[(&str, &str)] = &[
     ("stages[].agent", "1"),
     ("stages[].prompt", "1"),
     ("stages[].prompt_file", "1"),
+    ("stages[].outcome", "2"),
     ("stages[].outputs", "2"),
     ("stages[].done_when", "3a"),
     ("intent.writes", "3b"),

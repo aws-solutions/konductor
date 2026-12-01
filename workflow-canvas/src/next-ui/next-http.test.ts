@@ -6,7 +6,7 @@ import {
   RunNeedsTrust,
   RunStartUnsure,
 } from '../execution/core/ports';
-import { COPY_UNCERTAIN_CODE, createNextPorts } from './next-http';
+import { ROOT_UNCERTAIN_CODE, createNextPorts } from './next-http';
 
 const TOKEN = 'token-1';
 const RUN_ID = '20261024-0412-a7b3c';
@@ -315,7 +315,7 @@ describe('createNextPorts, the library', () => {
       .catch((error: unknown) => error);
 
     expect(failure).toBeInstanceOf(ApiError);
-    expect((failure as ApiError).code).toBe(COPY_UNCERTAIN_CODE);
+    expect((failure as ApiError).code).toBe(ROOT_UNCERTAIN_CODE);
     expect(server.calls).toContain(
       `/api/library/${encodeURIComponent(ready.name)}`,
     );
@@ -349,7 +349,7 @@ describe('createNextPorts, the library', () => {
       .catch((error: unknown) => error);
 
     expect(failure).toBeInstanceOf(ApiError);
-    expect((failure as ApiError).code).toBe(COPY_UNCERTAIN_CODE);
+    expect((failure as ApiError).code).toBe(ROOT_UNCERTAIN_CODE);
   });
 
   it('recovers a committed copy after an unreadable success body', async () => {
@@ -442,7 +442,7 @@ describe('createNextPorts, the library', () => {
         .copyLibrary(ready.name, 'review-copy')
         .catch((error: unknown) => error);
       expect(failure).toBeInstanceOf(ApiError);
-      expect((failure as ApiError).code).toBe(COPY_UNCERTAIN_CODE);
+      expect((failure as ApiError).code).toBe(ROOT_UNCERTAIN_CODE);
       expect(calls[1]).toBe('/api/workflow');
     },
   );
@@ -471,7 +471,7 @@ describe('createNextPorts, the library', () => {
       .copyLibrary(ready.name, 'review-copy')
       .catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(ApiError);
-    expect((failure as ApiError).code).toBe(COPY_UNCERTAIN_CODE);
+    expect((failure as ApiError).code).toBe(ROOT_UNCERTAIN_CODE);
     expect(calls[1]).toBe('/api/workflow');
   });
 
@@ -501,7 +501,7 @@ describe('createNextPorts, the library', () => {
       .copyLibrary(ready.name, 'review-copy')
       .catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(ApiError);
-    expect((failure as ApiError).code).toBe(COPY_UNCERTAIN_CODE);
+    expect((failure as ApiError).code).toBe(ROOT_UNCERTAIN_CODE);
   });
 
   it.each([
@@ -558,6 +558,136 @@ describe('createNextPorts, the library', () => {
     const ports = createNextPorts(TOKEN, { fetchFn });
 
     await expect(ports.listLibrary()).rejects.toThrow(ApiError);
+  });
+});
+
+describe('createNextPorts, creating a workflow', () => {
+  const TEXT = 'format: konductor/1\nname: my-workflow\nversion: 0.1.0\n';
+  const created = {
+    ...DOCUMENT,
+    name: 'my-workflow',
+    text: TEXT,
+    view: { ...DOCUMENT.view, name: 'my-workflow' },
+  };
+
+  it('posts the name and the text and opens the new root', async () => {
+    const { calls, fetchFn } = serverOf({ body: created });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    await expect(
+      ports.createWorkflow('my-workflow', TEXT),
+    ).resolves.toMatchObject({ name: 'my-workflow', readOnly: false });
+    expect(calls[0]?.path).toBe('/api/workflows');
+    expect(calls[0]?.init).toMatchObject({
+      method: 'POST',
+      body: JSON.stringify({ name: 'my-workflow', text: TEXT }),
+    });
+  });
+
+  it('refuses a reply whose root is another workflow', async () => {
+    const { fetchFn } = serverOf({ body: created });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    await expect(ports.createWorkflow('other-name', TEXT)).rejects.toThrow(
+      ApiError,
+    );
+  });
+
+  it.each([400, 409, 413, 422])(
+    'passes a refusal of status %i through with the server sentence',
+    async (status) => {
+      const { calls, fetchFn } = serverOf({
+        status,
+        body: { error: 'The workflow has errors.', code: 'invalid_workflow' },
+      });
+      const ports = createNextPorts(TOKEN, { fetchFn });
+
+      const failure = await ports
+        .createWorkflow('my-workflow', TEXT)
+        .catch((error: unknown) => error);
+      expect((failure as ApiError).message).toBe('The workflow has errors.');
+      expect((failure as ApiError).code).toBe('invalid_workflow');
+      expect(calls).toHaveLength(1);
+    },
+  );
+
+  it.each([500, 408, 429])(
+    'reconciles a committed create after status %i',
+    async (status) => {
+      const { calls, fetchFn } = sequenceServerOf([
+        { status, body: { error: 'Reply lost.' } },
+        { body: created },
+      ]);
+      const ports = createNextPorts(TOKEN, { fetchFn });
+
+      await expect(
+        ports.createWorkflow('my-workflow', TEXT),
+      ).resolves.toMatchObject({ name: 'my-workflow', text: TEXT });
+      expect(calls).toEqual(['/api/workflows', '/api/workflow']);
+    },
+  );
+
+  it.each([500, 408, 429])(
+    'blocks a create whose root has other bytes after status %i',
+    async (status) => {
+      const { fetchFn } = sequenceServerOf([
+        { status, body: { error: 'Reply lost.' } },
+        { body: { ...created, text: `${TEXT}# edited elsewhere\n` } },
+      ]);
+      const ports = createNextPorts(TOKEN, { fetchFn });
+
+      const failure = await ports
+        .createWorkflow('my-workflow', TEXT)
+        .catch((error: unknown) => error);
+      expect((failure as ApiError).code).toBe(ROOT_UNCERTAIN_CODE);
+      expect((failure as ApiError).message).toMatch(
+        /The recipe may have been created/,
+      );
+    },
+  );
+
+  it('blocks when the root read fails during reconciliation', async () => {
+    const { fetchFn } = sequenceServerOf([
+      { status: 500, body: { error: 'Reply lost.' } },
+      { status: 500, body: { error: 'The root could not be read.' } },
+    ]);
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const failure = await ports
+      .createWorkflow('my-workflow', TEXT)
+      .catch((error: unknown) => error);
+    expect((failure as ApiError).code).toBe(ROOT_UNCERTAIN_CODE);
+  });
+
+  it('reconciles a committed create after the server does not answer', async () => {
+    const { calls, fetchFn } = interruptedCopyServerOf(created, created);
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    await expect(
+      ports.createWorkflow('my-workflow', TEXT),
+    ).resolves.toMatchObject({ name: 'my-workflow' });
+    expect(calls).toEqual(['/api/workflows', '/api/workflow']);
+  });
+
+  it('recovers a committed create after an unreadable success body', async () => {
+    const calls: string[] = [];
+    const fetchFn = vi.fn(async (path: unknown, init: RequestInit = {}) => {
+      calls.push(String(path));
+      if (init.method === 'POST') {
+        return {
+          ok: true,
+          status: 200,
+          json: () => Promise.reject(new TypeError('body stream failed')),
+        } as Response;
+      }
+      return new Response(JSON.stringify(created), { status: 200 });
+    }) as unknown as typeof fetch;
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    await expect(
+      ports.createWorkflow('my-workflow', TEXT),
+    ).resolves.toMatchObject({ name: 'my-workflow', readOnly: false });
+    expect(calls).toEqual(['/api/workflows', '/api/workflow']);
   });
 });
 
