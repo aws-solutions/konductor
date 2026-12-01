@@ -63,7 +63,7 @@ KBIN_SHA=${KBIN_SHA:-0ce273779a370e22d5ea1809a373d320c64c00dba0409a0ed9e9def2ab5
 LOAD_FILE=${LOAD_FILE:-/proc/loadavg}
 LOAD_WAIT_MAX=${LOAD_WAIT_MAX:-24}
 EARLY_LOCK=${EARLY_LOCK:-/var/tmp/konductor-judge-early.lock}
-ARM_HASH=57e487c3199ad3fe0cd61337c1f8f6695682dc688e7de167b32b8bb9f938e420
+ARM_HASH=e978eb0f999a1ed9de04ca3468ebbdb07b79f879e71b7f6b5252b6b79f4be8d0
 PROFILE=default
 W=$R/bench/ops/workspace
 # The steps: NAME|KIND|CAP TEXT|ENV ASSIGNMENTS|SCRIPT ARGS. KIND judge checks AWS first; arm marks a v5q-arm step.

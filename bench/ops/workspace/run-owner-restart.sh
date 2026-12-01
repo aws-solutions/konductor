@@ -44,7 +44,7 @@ REFS=${REFS:-$WS/worktrees/refs-split}
 TAIL=${TAIL:-$WS/worktrees/refs-tail}
 TAIL_RUNS=${TAIL_RUNS:-/var/tmp/konductor-refs-tail/runs}
 PASS_COMMIT=${PASS_COMMIT:-ee4a22e265234d01a7f647879c0e011205802f8e}
-PASS_HASH=57e487c3199ad3fe0cd61337c1f8f6695682dc688e7de167b32b8bb9f938e420
+PASS_HASH=e978eb0f999a1ed9de04ca3468ebbdb07b79f879e71b7f6b5252b6b79f4be8d0
 QUEUE_PAT=${QUEUE_PAT:-worktrees/v5p4/bench/ops/workspace/run-owner-queue.sh --foreground}
 REFS_PAT=${REFS_PAT:-worktrees/refs-split/bench/ops/workspace/run-refs-split.sh --foreground}
 QLOG=${QLOG:-/var/tmp/konductor-owner-queue.log}
@@ -134,7 +134,7 @@ plan_ok() {
   local name=$1 dir=$2 script=$3 want=$4 out
   out=$(clean_env bash "$dir/$script" --plan 2>&1) || stop "$name --plan failed: $(echo "$out" | tail -1)"
   echo "$out" | grep -q '^check: .*: NO' && stop "$name --plan has a failed check: $(echo "$out" | grep '^check: .*: NO' | head -1)"
-  [ -z "$want" ] || echo "$out" | grep -qF -- "$want" || stop "$name --plan does not name the pass 8 arm ${PASS_HASH:0:12}"
+  [ -z "$want" ] || echo "$out" | grep -qF -- "$want" || stop "$name --plan does not name the pass 9 arm ${PASS_HASH:0:12}"
   say "$name --plan: ok"
 }
 
@@ -175,7 +175,7 @@ restart() {
   pin_ok || refuse "$KBIN is not the pinned kiro-cli 3.7.0"
   aws sts get-caller-identity --profile default > /dev/null 2>&1 || refuse "AWS profile default is expired or missing; sign in (mwinit, keep-creds-fresh.sh) and run this again"
   h=$(arm_hash)
-  [ "$h" = "$PASS_HASH" ] || refuse "the arm builds as ${h:0:12}, not the pass 8 arm ${PASS_HASH:0:12}"
+  [ "$h" = "$PASS_HASH" ] || refuse "the arm builds as ${h:0:12}, not the pass 9 arm ${PASS_HASH:0:12}"
   say "checks: ok (arm ${PASS_HASH:0:12})"
   stop_job "study R" "$rpid" "$RLOG" "waiting for the owner queue" ""
   stop_job "owner queue" "$qpid" "$QLOG" "waiting for the study chain" "${rpid:+study R}"
