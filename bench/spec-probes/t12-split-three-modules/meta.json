@@ -1,0 +1,23 @@
+{
+  "taskId": "t12-split-three-modules",
+  "taskFile": "scenarios/t12/t12-split-three-modules.json",
+  "runtime": "node",
+  "probe": "probe.mjs",
+  "tz": "UTC",
+  "shared": [
+    "lib.mjs"
+  ],
+  "writtenFrom": [
+    "the task prompt",
+    "docs/specs/slugify.md",
+    "docs/specs/roman.md",
+    "docs/specs/word-stats.md"
+  ],
+  "scope": "behaviour rule by rule from the three specs, the exported names, one test file per helper, the specs left alone",
+  "author": {
+    "family": "claude",
+    "model": "claude (mate worker), hand-written, no model authoring call",
+    "note": "Hand-written by the mate worker from the files in writtenFrom; the owner allowed hand-written probes for the pilot. A model-written set must come from a family that is neither Claude nor a judge family.",
+    "date": "2026-12-01"
+  }
+}
