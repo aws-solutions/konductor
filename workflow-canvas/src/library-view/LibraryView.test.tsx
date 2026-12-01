@@ -644,6 +644,11 @@ describe('the New recipe wizard on its own', () => {
     expect(
       within(only()).getByText('konductor flow trust my-workflow'),
     ).toBeTruthy();
+    // The command says "flow" and the step says "recipe", so the step is
+    // where the two words are joined up.
+    expect(
+      within(only()).getByText(/A recipe is a workflow file/),
+    ).toBeTruthy();
 
     onlyPress('Previous');
 

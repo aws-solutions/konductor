@@ -42,9 +42,11 @@ function TrustModal({
       }
     >
       <SpaceBetween size="m">
+        {/* The command says "flow", not "recipe", so the one sentence that
+            joins the two words goes wherever the page hands a command over. */}
         <Box data-testid="trust-intro">
           {command !== undefined
-            ? 'The recipe is not trusted, so it did not run. Run the command in a terminal and answer its question, then press Run again. This page cannot trust a recipe.'
+            ? 'The recipe is not trusted, so it did not run. Run the command in a terminal and answer its question, then press Run again. This page cannot trust a recipe. A recipe is a workflow file, which is the word the command line uses for one.'
             : 'The recipe is not trusted, so it did not run. Trust it as the message below says, then press Run again. This page cannot trust a recipe.'}
         </Box>
         {/* A fix with no command to offer shows as plain text, so nothing in

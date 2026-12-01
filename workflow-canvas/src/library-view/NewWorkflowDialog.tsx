@@ -177,12 +177,16 @@ export function NewWorkflowDialog({
                 onChange={() => undefined}
               />
             </FormField>
+            {/* The command says "flow", not "recipe", so the one sentence
+                that joins the two words goes wherever the page hands a
+                command over. */}
             <Alert type="info" header="Trust it before the first run">
               A new recipe starts untrusted. Run{' '}
               <Box variant="code" display="inline">
                 {`konductor flow trust ${name}`}
               </Box>{' '}
-              in a terminal before you run it.
+              in a terminal before you run it. A recipe is a workflow file,
+              which is the word the command line uses for one.
             </Alert>
           </SpaceBetween>
         ) : (

@@ -191,13 +191,17 @@ reloaded, exactly as a Library copy does.
 
 ## The New recipe wizard
 
-A recipe is a workflow file: the word the UI uses for one.
+A recipe is a workflow file: the word the UI uses for one. The command line
+calls the same file a workflow, keeps it in `.konductor/workflows/` and runs it
+with `konductor flow`, so wherever the page hands over one of those commands it
+says once that a recipe is a workflow file.
 
 **New recipe**, in the Library view's header, opens a wizard of two steps.
 Step 1 takes the recipe name, the outcome of the run, and a starter recipe.
 Step 2 shows the file it will create, the recipe it will write as read-only
 text, and a note that a new recipe starts untrusted with the
-`konductor flow trust` command for it; **Cancel**, **Previous** and
+`konductor flow trust` command for it and the sentence that explains the
+command's word; **Cancel**, **Previous** and
 **Create** are its controls. Create opens the new recipe in Design, ready to
 edit, save and run.
 
@@ -227,7 +231,8 @@ first, in the words of what is opening.
 The **Library** view lists recipes shipped by the server. Ready entries open
 read-only with the same Design drawing and YAML pane as a recipe file, and
 with the components tray greyed, saying to start from the recipe to edit it. **Start
-from** asks for a recipe name, copies the entry into the recipe folder, and
+from** asks for a recipe name, copies the entry into the workflows folder,
+where recipes live, and
 opens the copy in Design so it can be edited, saved and run. Planned entries
 show what they are waiting for and cannot be opened or copied. A ready shipped
 source omits the top-level `name` key. The lookup id supplies its name, and the
@@ -960,7 +965,9 @@ values that fit the contract.
   the refused start. The command and **Copy** show only when the command is
   `konductor flow trust` and the name of the recipe on the page, since the
   text comes from the server and is meant for a terminal; for any other `fix`
-  the dialog shows the sentence alone, as plain text. The page never grants
+  the dialog shows the sentence alone, as plain text. With a command to hand
+  over it also says that a recipe is a workflow file, so the command's own word
+  is explained where the two meet. The page never grants
   trust: the person runs the command in a terminal. A save that changes the
   file ends its trust, so the next Run asks again. **Close** leaves the error
   under the Run button and the rest of the view as it was, and a Run again
