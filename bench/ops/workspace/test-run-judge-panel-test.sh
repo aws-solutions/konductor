@@ -189,6 +189,9 @@ ok
 # 10. the cap may be lowered, never raised; a Claude judge, two of one family or an unknown model are refused (exit 64), and the
 #     plan names why
 fresh; for c in 3 2.01 0 -1 abc; do run --cap "$c" --plan; [ $? = 64 ] || fail "--cap $c not refused"; done
+# a typed quote is data, not code: refused with the usage line (Fable, 2026-12-02)
+run --cap "1'" --plan; [ $? = 64 ] && grep -q "^--cap 1': the cap is a number" "$T/out" || fail "--cap with a quote: $(head -3 "$T/out")"
+run --cap "9');process.exit(0);('" --plan; [ $? = 64 ] || fail "a quoted --cap ran as code and passed the check"
 run --cap 2 --plan || fail "--cap 2 refused"
 for j in glm-5,claude-opus-5 glm-5,zai.glm-5 glm-5,nosuch-model; do
   run --judges "$j" --foreground; [ $? = 64 ] || fail "--judges $j not refused"

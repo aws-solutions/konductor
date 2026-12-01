@@ -63,7 +63,7 @@ while [ $# -gt 0 ]; do
     *) echo "usage: bash $0 [--judges A,B] [--cap USD] [--plan | --foreground]  (the cap is USD $CAP_MAX at most)"; exit 64 ;;
   esac
 done
-node -e "const c = Number('$CAP'); process.exit(Number.isFinite(c) && c > 0 && c <= $CAP_MAX ? 0 : 1)" || { echo "--cap $CAP: the cap is a number above 0 and at most USD $CAP_MAX (it may be lowered, never raised)"; exit 64; }
+node -e "const c = Number(process.argv[1]); process.exit(Number.isFinite(c) && c > 0 && c <= $CAP_MAX ? 0 : 1)" "$CAP" || { echo "--cap $CAP: the cap is a number above 0 and at most USD $CAP_MAX (it may be lowered, never raised)"; exit 64; }
 ANCHORS='gpt-5.6-luna deepseek-3.2 qwen3-coder-next'
 # PIN: 777a5068d (the last commit on pack PACK_REV) plus the opencode ids of kimi-k2.5 and mistral-large-3 (crew/mate/panel-pin2).
 PIN=${JP_PIN:-a4af0515591785fe1ff7325b5520fe49b003a3c8}
