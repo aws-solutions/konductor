@@ -75,7 +75,7 @@ For code changes, follow these phases in order. Do not skip phases. For a docume
 After generating any artifact (design doc, implementation guide, specification):
 
 1. Run the checker skill for the artifact, using the table below
-2. Checker must score PASS before presenting to user, unless the artifact is not in the table below and the evidence says so, or item 3 stopped the loop
+2. Checker must score PASS before presenting to user, unless the artifact is not in the table below and the evidence says so, or its checker is one your skill tool does not list and your reply names it as still to run (see below the table), or item 3 stopped the loop
 3. If the checker does not pass (CRITICAL issues, or a failing score or verdict such as a score below 3 or BLOCKED), fix and re-run. When an SOP drives the artifact's review loop and sets its own limit, that limit and its stop handling win, as in the checker skills. When no SOP drives the loop, or the SOP sets no limit, run each checker at most 3 times in total: one run and two re-runs after fixes. Only failing runs count. A checker's own round cap counts toward this limit. If it still does not pass after the third run, stop: present the artifact with each open finding under "Left for the author" and what would close it, and do not report PASS. When no SOP limit applies and the orchestrator's rules treat a checker's findings as review findings (Direct Work does), the review ceilings in its Verification Protocol win: one fix and one re-check.
 4. Include checker score in evidence
 
@@ -142,7 +142,7 @@ These patterns produce wrong conclusions:
 - Task declared complete with no evidence provided
 - Test output not shown when tests were claimed to pass
 - Failing tests deleted or skipped instead of code being fixed
-- Artifact presented to user without checker validation, unless the artifact is not in the checker table and the evidence says so, or item 3 of Maker-Checker Integration (the 3-run cap, or an SOP's own limit, or the review ceilings) stopped the loop and the open findings are listed
+- Artifact presented to user without checker validation, unless the artifact is not in the checker table and the evidence says so, or the reply names a checker your skill tool does not list as still to run, or item 3 of Maker-Checker Integration (the 3-run cap, or an SOP's own limit, or the review ceilings) stopped the loop and the open findings are listed
 
 **IMPORTANT (must fix before proceeding):**
 
