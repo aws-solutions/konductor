@@ -99,9 +99,8 @@ export function starterOf(id: string): Starter {
 // The agent a stage names: the one the starter asks for when the server lists
 // it, else the first agent the server does list, so a new file never names an
 // agent the run cannot find. An empty list leaves the starter's own choice in
-// the text that is drawn for review, and the wizard refuses to create from it
-// for the reason the server would give: a server with no agent has none to
-// put in the file.
+// the text that is drawn for review, and the wizard refuses to create from it,
+// because a server with no agent has none a run could use.
 function agentIn(wanted: string, agents: readonly string[]): string {
   if (agents.length === 0 || agents.includes(wanted)) return wanted;
   return agents[0]!;
@@ -133,8 +132,9 @@ function stageLines(stage: StarterStage, agents: readonly string[]): string[] {
 
 /**
  * The text a starter writes for this name and outcome: the smallest file that
- * holds its stages. The outcome is the person's own words, so it is written
- * as a YAML scalar that reads back as what they typed.
+ * holds its stages. The name and the outcome are both written as YAML scalars,
+ * so a name the name rule allows but YAML reads as a number, a boolean or null
+ * still reads back as the string the contract asks for.
  */
 export function starterText(
   starter: Starter,
@@ -151,7 +151,7 @@ export function starterText(
 ): string {
   const lines = [
     'format: konductor/1',
-    `name: ${name}`,
+    `name: ${scalar(name)}`,
     `version: ${FIRST_VERSION}`,
     'intent:',
     `  outcome: ${scalar(outcome)}`,

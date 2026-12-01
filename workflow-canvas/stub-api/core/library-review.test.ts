@@ -116,12 +116,12 @@ describe('the shipped review workflow', () => {
     );
 
     expect(byName.get('ingest')?.outputs).toEqual({
-      diff: 'adversarial-review/change.diff',
       changes: 'adversarial-review/changes.md',
       context: 'adversarial-review/context.md',
     });
-    // Every stage that judges the change reads the change itself, not a
-    // summary of it: no later stage is given the run's input.
+    // A param of the run reaches every stage, so a stage that judges the
+    // change resolves it from the run's own input rather than reviewing a
+    // copy an earlier stage wrote.
     for (const stage of [
       'review-security',
       'review-integrity',
@@ -129,7 +129,8 @@ describe('the shipped review workflow', () => {
       'review-reuse',
       'validate',
     ]) {
-      expect(byName.get(stage)?.prompt).toContain('{ingest.diff}');
+      expect(byName.get(stage)?.prompt).toContain('{run.diff_input}');
+      expect(byName.get(stage)?.prompt).toContain('{ingest.changes}');
     }
     for (const pass of ['security', 'integrity', 'schema', 'reuse']) {
       expect(byName.get(`review-${pass}`)?.outputs).toEqual({
@@ -141,5 +142,17 @@ describe('the shipped review workflow', () => {
     );
     expect(byName.get('filter')?.prompt).toContain('{validate.verdicts}');
     expect(byName.get('verdict')?.prompt).toContain('{filter.findings}');
+  });
+
+  it('keeps the rejection log out of the file the verdict counts from', () => {
+    const filter = checked.view?.stages.find(
+      (stage) => stage.name === 'filter',
+    );
+
+    expect(filter?.outputs).toEqual({
+      findings: 'adversarial-review/filtered.md',
+      log: 'adversarial-review/filter-log.md',
+    });
+    expect(filter?.prompt).toContain('{filter.log}');
   });
 });

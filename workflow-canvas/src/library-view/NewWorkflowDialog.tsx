@@ -22,10 +22,9 @@ import { nameErrorOf } from './name-rule';
 const OUTCOME_LONGEST = 300;
 
 /**
- * What the server answers a create of its own with when it has no agent to
- * put in the file, in its own words. A recipe's stages each name an agent, so
- * a server with none has nothing a run could use, and the wizard refuses for
- * the same reason rather than writing a file that cannot run.
+ * Why the wizard will not create from an empty agent catalog. Every starter's
+ * stages name an agent, so a server with none has nothing a run could use.
+ * The server takes the text as it is sent, so this is the page's own refusal.
  */
 const NO_AGENTS = 'There is no agent for the first stage of a new recipe.';
 const NO_AGENTS_FIX =
