@@ -80,6 +80,8 @@ fresh; mkdir -p "$OUT/X/t/a/r1/judge/quality-pack"; date -u +%Y-%m-%dT%H:%M:%S.0
 echo '{"at":"2099-01-01T00:00:00.000Z","kind":"judge","unit":"usd","judge":"glm-5","usd":0.9,"cached":false}' > "$OUT/X/t/a/r1/judge/quality-pack/credit-ledger.jsonl"
 run --plan || fail "--plan 2 exit"
 grep -qF 'fit: NOT all; dropped: item-03(cap)' "$T/out" || fail "no dropped items: $(grep fit: "$T/out")"
+# the totals count every item, the dropped one too: 3 items at 0.9 + 0.04 + 0.02 = 2.88 (2.82 with the stored calls cached)
+grep -qF 'calls: 6 live (one per candidate per item); worst case USD 2.88, ' "$T/out" && grep -qF '(USD 2.82 with every stored call cached' "$T/out" || fail "totals: $(grep calls: "$T/out")"
 ok
 # 3. the paid path: each item judged with the two candidates and luna, clean env, nice 19, load gate; the table; stored copy unchanged
 fresh; AWS_PROFILE=stale run --foreground || fail "paid exit: $(tail -3 "$T/out")"

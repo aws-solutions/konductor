@@ -145,7 +145,7 @@ jp_run_all() {
 }
 
 jp_plan() {
-  local id run z w hit total=0 hits=0 calls=0 dropped=
+  local id run z w hit total=0 all=0 hits=0 calls=0 dropped=
   echo "judge panel test (free plan: nothing written, no model called)"
   echo "judging checkout: $JR at the pin ${PIN:0:9} (pack $PACK_REV); now $(git -C "$JR" rev-parse --short HEAD 2> /dev/null || echo 'missing: a paid start adds it')"
   echo "judges: $CANDIDATES (families $(node -p "'$CANDIDATES'.split(',').map((j) => require('$R/bench/judge/family.js').familyOf(j)).join(', ')")); a stored judge from the cache as the third family (free); no Anthropic model"
@@ -153,12 +153,12 @@ jp_plan() {
   while read -r id run; do
     if ! why=$(anchor_of "$run"); then echo "  $id: STOP ($why; a paid start would stop here)"; continue; fi
     z=$(jp_size_of "$run"); w=$(item_worst "$run" "$why"); hit=$(item_worst "$run" "")
-    hits=$(calc "$hits + $hit")
+    hits=$(calc "$hits + $hit"); all=$(calc "$all + $w"); calls=$((calls + 2))
     if [ "$z" = large ] && [ -z "$(awk -v k="$KIND" '$2 == k && $3 == "large"' "$MEASURED")" ]; then dropped="$dropped $id(no measured large line)"; continue; fi
-    if node -e "process.exit($total + $w <= $CAP ? 0 : 1)"; then total=$(calc "$total + $w"); calls=$((calls + 2)); else dropped="$dropped $id(cap)"; fi
+    if node -e "process.exit($total + $w <= $CAP ? 0 : 1)"; then total=$(calc "$total + $w"); else dropped="$dropped $id(cap)"; fi
     echo "  $id: $z prompt ($(node "$PT_JS" size "$STORED/$run") KB), worst case USD $w, cached third judge $why$([ -e "$OUT/$run.judged" ] && echo ', done')"
   done < <(items)
-  echo "calls: $calls live (one per candidate per item); worst case USD $total, counting each stored third judge's call as if its cache missed (USD $hits with every stored call cached, as the plan found); cap USD $CAP (fixed, no cap flag)"
+  echo "calls: $calls live (one per candidate per item); worst case USD $all, counting each stored third judge's call as if its cache missed (USD $hits with every stored call cached, as the plan found); cap USD $CAP (fixed, no cap flag)"
   if [ -z "$dropped" ]; then echo "fit: all items fit under USD $CAP, even if every stored call missed"
   elif node -e "process.exit($hits <= $CAP ? 0 : 1)"; then echo "fit: all items start while the stored calls stay cached (USD $hits); if every stored call missed, these would not start:$dropped (the cap is not raised)"
   else echo "fit: NOT all; dropped:$dropped (the cap is not raised)"; fi
