@@ -184,7 +184,7 @@ refused_stop() {
 
 # refs_run TASK ARM REP: one paid run into $RUNS/TASK/ARM/rREP after every check; it starts only when its hard limit is left under the cap.
 refs_run() {
-  local task=$1 arm=$2 rep=$3 U here unknown left cap lim spec agent pre rc=0 why
+  local task=$1 arm=$2 rep=$3 U here unknown left need cap lim spec agent pre rc=0 why
   local -a A=()
   U=$RUNS/$task/$arm/r$rep
   [ -e "$U.done" ] && return 0
@@ -197,7 +197,10 @@ refs_run() {
   read -r here unknown < <(node "$STUDY" spent "$RUNS")
   [ "${unknown:-0}" = 0 ] || stop "a run of unknown cost is in the ledger; check $RUNS before going on"
   left=$(calc "$cap - $here")
-  node -e "process.exit($left >= $lim ? 0 : 1)" || stop "cap: $here credits spent of $cap; $left left is under the $lim a run may cost, so $task $arm r$rep does not start"
+  # A run can be charged past its limit (engine v3 meters at turn ends), so the next one needs the larger of the limit and the
+  # largest charge seen in this study; the cap then holds (D-347, Fable 2026-12-01).
+  need=$(node -p "Math.max($lim, $(node "$STUDY" largest "$RUNS"))")
+  node -e "process.exit($left >= $need ? 0 : 1)" || stop "cap: $here credits spent of $cap; $left left is under the $need a run may cost (the larger of its limit $lim and the largest charge seen, $(node "$STUDY" largest "$RUNS")), so $task $arm r$rep does not start"
   wait_quiet
   spec=$(grep "^$arm=" "$RT/specs.txt") || stop "no arm spec for $arm in $RT/specs.txt"
   agent=$(node "$H" entry)

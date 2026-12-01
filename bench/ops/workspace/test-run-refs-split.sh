@@ -121,9 +121,11 @@ ok
 [ "$(nruns)" = 0 ] || fail "resume called the bench for a finished run"
 ok
 
-# 4. cap: 30 credits a run; the cap of 140 lets 5 runs start (120 spent leaves 20 of the 7 needed), the sixth would pass it
+# 4. cap: 30 credits a run, past the limit 7 (engine v3 meters at turn ends, D-347). A run starts only while the credits left
+#    cover the larger of the limit and the largest charge seen: 4 runs (120 spent, 20 left under 30), so the cap of 140 holds
+#    (the old rule, the limit alone, started a fifth and spent 150).
 fresh; FAKE_CREDITS=30 run --foreground; [ $? = 1 ] || fail "cap run should stop"
-[ "$(nruns)" = 5 ] && grep -q 'cap: .* credits spent of 140' "$T/out" || fail "cap stop: $(nruns) runs; $(tail -2 "$T/out")"
+[ "$(nruns)" = 4 ] && grep -q 'cap: 120 credits spent of 140; 20 left is under the 30 a run may cost (the larger of its limit 7 and the largest charge seen, 30)' "$T/out" || fail "cap stop: $(nruns) runs; $(tail -2 "$T/out")"
 ok
 
 # 5. the queue is still running: it waits (checking, holding no lock), calls nothing, and stops after QWAIT_MAX checks

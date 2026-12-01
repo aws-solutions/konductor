@@ -168,6 +168,10 @@ ok
 # 8. cap: 30 credits a run, cap 300 and limit 7: ten runs start (300 spent leaves 0, under the 7 needed), the eleventh does not
 fresh; FAKE_CREDITS=30 run --foreground; [ $? = 1 ] || fail "cap run should stop"
 [ "$(nruns)" = 10 ] && grep -q 'cap: .* credits spent of 300' "$T/out" || fail "cap stop: $(nruns) runs; $(tail -2 "$T/out")"
+# 8b. 40 credits a run, past the limit 7 (D-347): the larger of the limit and the largest charge seen must be left, so 7 runs
+#     start (280 spent, 20 left under 40) and the cap of 300 holds; the limit alone would start an eighth and spend 320.
+fresh; FAKE_CREDITS=40 run --foreground; [ $? = 1 ] || fail "cap run should stop"
+[ "$(nruns)" = 7 ] && grep -q 'cap: 280 credits spent of 300; 20 left is under the 40 a run may cost (the larger of its limit 7 and the largest charge seen, 40)' "$T/out" || fail "largest-charge stop: $(nruns) runs; $(tail -2 "$T/out")"
 ok
 
 # 9. a wrong kiro-cli sha, a frozen arm with another hash, a missing frozen arm, a changed study R tree, a held study lock: nothing starts
