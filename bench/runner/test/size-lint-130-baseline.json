@@ -5,11 +5,6 @@
       "file": "runner/lib/run-cmd.js",
       "name": "cmdRun",
       "lines": 145
-    },
-    {
-      "file": "runner/lib/result.js",
-      "name": "buildResult",
-      "lines": 144
     }
   ]
 }

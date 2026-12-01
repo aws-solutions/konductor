@@ -70,9 +70,12 @@ function serviceCancelled(r) {
 }
 const CANCELLED_MSG = 'the model service cancelled the turn (stopReason cancelled, no error text)';
 
-function buildResult({ arm, task, replicate, config, exec, agg, session, usage = null, skills = null, orch = null, planCall = null, checks, transcript, env, meta = {}, conv = null }) {
-  const runtime = arm.runtime ?? DEFAULT_RUNTIME;
-  const usd = costUnitOf(runtime) === 'usd';
+/**
+ * The status, error, flags and stream fields of one run, before the result record is built. No file read.
+ * config gives the expected model; meta.flags seeds the flags; the returned meta carries the service-cancelled
+ * infra cause when one was found (DEBT D-339 split from buildResult).
+ */
+function runOutcome({ config, exec, agg, session, orch, transcript, meta }) {
   const flags = [...(meta.flags || [])];
   let status = classifyStatus({
     timedOut: exec.timedOut,
@@ -101,7 +104,13 @@ function buildResult({ arm, task, replicate, config, exec, agg, session, usage =
   // A run the bench killed at its own hard per-run credit limit ended as planned: a result, status 'limit', charged at
   // the kill (orchestrate.js CREDITS killedAt), never an infra failure (DEBT D-347). An infra cause found as well wins.
   if (status === 'error' && flags.includes('creditLimit') && !meta.infraError) status = 'limit';
+  return { status, error, flags, meta, fromStream, sessionModel };
+}
 
+function buildResult({ arm, task, replicate, config, exec, agg, session, usage = null, skills = null, orch = null, planCall = null, checks, transcript, env, meta: metaIn = {}, conv = null }) {
+  const runtime = arm.runtime ?? DEFAULT_RUNTIME;
+  const usd = costUnitOf(runtime) === 'usd';
+  const { status, error, flags, meta, fromStream, sessionModel } = runOutcome({ config, exec, agg, session, orch, transcript, meta: metaIn });
   const { credits } = fromStream;
   const finished = (agg?.runFinishedStatus ?? null) !== null;
   const agentStarted = meta.agentStarted !== false;
