@@ -220,8 +220,13 @@ when `GET /api/agents` lists it, and the first agent of that list otherwise,
 so a new recipe never names an agent the run cannot find. The text shown in
 step 2 is the text the create sends, so what is approved is what is written.
 
+A refusal from the server stays on the review step, so the name or the starter
+can be changed and tried again. It goes as soon as any detail changes, because
+it was about the recipe it was given and not the one being typed.
+
 **New recipe** stays focusable but unavailable while a run is active, with the
-same reason as **Start from**.
+same reason as **Start from**. Opening a new recipe over unsaved changes asks
+first, in the words of what is opening.
 
 ## The Library
 
