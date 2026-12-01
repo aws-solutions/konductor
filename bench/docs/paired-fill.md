@@ -45,7 +45,7 @@ in `bench/scenarios/pilot-table.js` returns the rows of complete pairs only. A p
 leaves an unpaired pair out until its skipped side is filled. `unpaired(rows)` gives the list itself.
 
 The report and judge paths already count a `budget_skipped` run as a gap and leave it out of judging
-(`exclusionClass` in the rubric policy).
+(`exclusionClass` in `bench/judge/run.js`).
 
 ## Example
 
