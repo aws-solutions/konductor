@@ -796,39 +796,53 @@ const RA_JOBS = [['queue', 'v5p4', 'run-owner-queue.sh'], ['R', 'refs-split', 'r
  */
 const git = (cwd, ...a) => spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd, encoding: 'utf8' });
 
-/** A local origin with the queue's old commit and the D-347 fix on top (branch crew/mate/v5p4-d347), v5p4 cloned at `at`. */
-function v5p4Repo(d, ws, at) {
+/**
+ * A local origin: the old commit (the queue's arm pins `h-old` in run-owner-queue.sh and study R's manifest) and, on branch
+ * crew/mate/v5p4-d347, the new one (both pin `h-new`). worktrees/v5p4, refs-split and refs-tail are clones checked out at `at`.
+ */
+function raRepos(d, ws, at) {
   const origin = path.join(d, 'origin');
+  const pin = (h) => {
+    fs.mkdirSync(path.join(origin, 'bench', 'ops', 'workspace'), { recursive: true });
+    fs.mkdirSync(path.join(origin, 'bench', 'suites'), { recursive: true });
+    fs.writeFileSync(path.join(origin, 'bench', 'ops', 'workspace', 'run-owner-queue.sh'), `ARM_HASH=${h}\n`);
+    fs.writeFileSync(path.join(origin, 'bench', 'suites', 'references-read-split.manifest.json'), JSON.stringify({ source: { baseArmHash: h } }));
+  };
   fs.mkdirSync(origin);
   git(origin, 'init', '-q');
-  fs.writeFileSync(path.join(origin, 'f'), 'old\n');
-  git(origin, 'add', 'f'); git(origin, 'commit', '-q', '-m', 'old');
+  pin('h-old');
+  git(origin, 'add', '.'); git(origin, 'commit', '-q', '-m', 'old');
   const old = git(origin, 'rev-parse', 'HEAD').stdout.trim();
   git(origin, 'checkout', '-q', '-b', 'crew/mate/v5p4-d347');
-  fs.writeFileSync(path.join(origin, 'f'), 'fix\n');
-  git(origin, 'commit', '-q', '-am', 'fix');
-  const fix = git(origin, 'rev-parse', 'HEAD').stdout.trim();
+  pin('h-new');
+  git(origin, 'commit', '-q', '-am', 'new');
+  const neu = git(origin, 'rev-parse', 'HEAD').stdout.trim();
   git(origin, 'checkout', '-q', old);
-  const v = path.join(ws, 'worktrees', 'v5p4');
-  fs.mkdirSync(path.dirname(v), { recursive: true });
-  spawnSync('git', ['clone', '-q', '--no-checkout', origin, v]);
-  git(v, 'checkout', '-q', '--detach', at === 'old' ? old : fix);
-  return { old, fix, v };
+  const dirs = {};
+  for (const name of ['v5p4', 'refs-split', 'refs-tail']) {
+    const v = path.join(ws, 'worktrees', name);
+    fs.mkdirSync(path.dirname(v), { recursive: true });
+    spawnSync('git', ['clone', '-q', '--no-checkout', origin, v]);
+    git(v, 'checkout', '-q', '--detach', at === 'old' ? old : neu);
+    dirs[name] = v;
+  }
+  return { old, neu, dirs };
 }
+const head = (v) => git(v, 'rev-parse', 'HEAD').stdout.trim();
 
-function raWorld({ queueTakesLock = true, at = 'fix', hash = 'h-arm' } = {}) {
+function raWorld({ queueTakesLock = true, at = 'new', frozen = 'h-new' } = {}) {
   const w = world({ queue: 'stopped', r: 'notstarted', t: 'notstarted' });
   const ws = path.join(w.d, 'ws');
-  const repo = v5p4Repo(w.d, ws, at);
-  const v5q = path.join(w.d, 'v5q');
-  fs.mkdirSync(v5q);
-  fs.writeFileSync(path.join(v5q, 'plan.json'), JSON.stringify({ arm: 'konductor-adaptive-v5q', variantHash: hash, benchSha: at === 'old' ? repo.old : repo.fix }));
+  const repo = raRepos(w.d, ws, at);
+  const fu = path.join(w.d, 'followup');
+  fs.mkdirSync(path.join(fu, 'v5q'), { recursive: true });
+  fs.writeFileSync(path.join(fu, 'v5q', 'plan.json'), JSON.stringify({ arm: 'konductor-adaptive-v5q', variantHash: frozen }));
   fs.mkdirSync(path.join(ws, 'scripts'), { recursive: true });
   for (const [, , s] of RA_JOBS) {
     const hold = s === 'run-owner-queue.sh' && queueTakesLock ? `setsid nohup flock '${w.env.QUEUE_LOCK}' sleep 4 > /dev/null 2>&1 < /dev/null &\nsleep 0.3\n` : '';
     fs.writeFileSync(path.join(ws, 'scripts', s), `#!/bin/sh\n${hold}echo "start ${s} ops=$KONDUCTOR_OPS ws=$KONDUCTOR_WS leak=$LEAK plan=false" >> '${w.env.CALLS}'\necho "${s} started"\n`, { mode: 0o755 });
   }
-  return { ...w, ws, repo, v5q, env: { ...w.env, KONDUCTOR_WS: ws, RA_QSTART_WAIT: '10', RA_FIX: repo.fix, RA_OLD: repo.old, RA_V5Q: v5q, RA_ARM_HASH: 'h-arm' } };
+  return { ...w, ws, repo, fu, env: { ...w.env, KONDUCTOR_WS: ws, RA_QSTART_WAIT: '10', RA_OLD: repo.old, RA_OLD_T: repo.old, RA_NEW_Q: repo.neu, RA_NEW_T: repo.neu, RA_NEW_HASH: 'h-new', RA_FU: fu } };
 }
 const starts = (env) => calls(env).map((l) => l.split(' ')[1]);
 
@@ -896,40 +910,57 @@ test('restart-all refuses, starting nothing, while a paid step runs, on a PATH n
   assert.match(g.stderr, /refusing: RA_QSTART_WAIT is set/);
 });
 
-test('restart-all moves v5p4 to the D-347 fix by fast-forward while the queue is stopped, re-pins the v5q freeze record, then starts the queue', () => {
-  const { env, repo, v5q } = raWorld({ at: 'old' });
+// The old arm's skillprobe runs: 7 done cells and a ledger of 112.16 credits under followup/skillprobe/runs.
+function oldSkillprobe(fu) {
+  const d = path.join(fu, 'skillprobe', 'runs', 'SP', 't1', 'a', 'r1');
+  fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(d, 'credit-ledger.jsonl'), `${JSON.stringify({ kind: 'run', unit: 'credits', credits: 112.16, charged: 112.16 })}\n`);
+  fs.writeFileSync(path.join(fu, 'skillprobe', 'runs', 'SP', 't1', 'a', 'r1.done'), '');
+}
+
+test('restart-all: the three checkouts fast-forward to the pass 8 commit, the old arm and its skillprobe runs move aside with their spend carried, then the queue starts', () => {
+  const { env, repo, fu } = raWorld({ at: 'old', frozen: 'h-x' });
+  // The frozen arm is the old one: 9d4b704dec83 (the script's own constant).
+  fs.writeFileSync(path.join(fu, 'v5q', 'plan.json'), JSON.stringify({ variantHash: '9d4b704dec8349d4c538b009648915922ae9f2bf397039ecdc83eae414ae9c6e' }));
+  oldSkillprobe(fu);
   const plan = run('run-restart-all.sh', env, ['--plan']);
-  assert.match(plan.stdout, new RegExp(`v5p4: would move ${repo.old.slice(0, 9)} -> ${repo.fix.slice(0, 9)} by fast-forward \\(the D-347 fix\\); the v5q freeze record's bench commit moves with it, arm h-arm unchanged`));
-  assert.match(plan.stdout, /skillprobe: hard run limit 30 a run \(owner 2026-12-01, was 15\), total cap 270 unchanged; the queue logs how many of the runs left fit/);
-  assert.equal(git(repo.v, 'rev-parse', 'HEAD').stdout.trim(), repo.old, '--plan moves nothing');
+  assert.match(plan.stdout, new RegExp(`worktrees/refs-tail: would move ${repo.old.slice(0, 9)} -> ${repo.neu.slice(0, 9)} by fast-forward`));
+  assert.match(plan.stdout, /v5q: the old frozen arm 9d4b704dec83 \(\S+\) and the skillprobe runs made on it \(\S+: 7 runs, 112\.16 credits\) move aside, kept as a record, not deleted/);
+  assert.match(plan.stdout, /skillprobe: starts fresh on the new arm \(all 18 runs\); the 112\.16 credits spent on the old arm stay counted against its approved 270, so 157\.84 are left, at 30 a run .*5 runs are sure to start.*no spend past 270/);
+  assert.equal(head(repo.dirs.v5p4), repo.old, '--plan moves nothing');
+  assert.ok(fs.existsSync(path.join(fu, 'v5q', 'plan.json')));
   const r = run('run-restart-all.sh', env, []);
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.equal(git(repo.v, 'rev-parse', 'HEAD').stdout.trim(), repo.fix);
-  const rec = JSON.parse(fs.readFileSync(path.join(v5q, 'plan.json'), 'utf8'));
-  assert.equal(rec.benchSha, repo.fix);
-  assert.equal(rec.variantHash, 'h-arm');
-  assert.equal(JSON.parse(fs.readFileSync(path.join(v5q, 'plan.json.before-d347'), 'utf8')).benchSha, repo.old, 'the old record is kept beside it');
-  assert.match(r.stdout, /v5p4: moved \S+ -> \S+ by fast-forward; v5q freeze record re-pinned/);
+  for (const v of Object.values(repo.dirs)) assert.equal(head(v), repo.neu);
+  assert.ok(!fs.existsSync(path.join(fu, 'v5q')));
+  assert.ok(fs.existsSync(path.join(fu, 'v5q.old-9d4b704dec83', 'plan.json')), 'the old arm is kept');
+  assert.ok(fs.existsSync(path.join(fu, 'skillprobe', 'runs.old-9d4b704dec83', 'SP', 't1', 'a', 'r1.done')), 'the old runs are kept');
+  const carried = JSON.parse(fs.readFileSync(path.join(fu, 'skillprobe', 'runs', 'carried-9d4b704dec83', 'credit-ledger.jsonl'), 'utf8'));
+  assert.equal(carried.charged, 112.16);
+  assert.equal(carried.carried, true);
+  assert.match(r.stdout, /112\.16 credits carried against skillprobe's 270/);
   assert.equal(starts(env)[0], 'run-owner-queue.sh');
 });
 
-test('restart-all does not move v5p4 while the queue holds its lock, on a frozen arm of another hash, or when the move is no fast-forward', () => {
+test('restart-all refuses, moving and starting nothing: placeholders, the queue running, R with runs, a frozen arm of another hash, a checkout pinning another arm', () => {
+  const ph = raWorld({ at: 'old' });
+  const p = run('run-restart-all.sh', { ...ph.env, RA_NEW_HASH: 'PENDING' }, []);
+  assert.notEqual(p.status, 0);
+  assert.match(p.stdout, /the pass 8 arm is not rebuilt and agreed yet .*the queue stays stopped; nothing started/);
+  assert.equal(head(ph.repo.dirs.v5p4), ph.repo.old);
   const held = raWorld({ at: 'old' });
-  const lock = require('node:child_process').spawnSync('bash', ['-c', `flock '${held.env.QUEUE_LOCK}' sleep 3 & sleep 0.3; bash '${path.join(WS, 'run-restart-all.sh')}'`], { env: held.env, encoding: 'utf8' });
-  assert.notEqual(lock.status, 0);
-  assert.match(lock.stdout, /the owner queue holds its lock: worktrees\/v5p4 is not moved while it runs; nothing started/);
-  assert.equal(git(held.repo.v, 'rev-parse', 'HEAD').stdout.trim(), held.repo.old);
-  assert.equal(calls(held.env).length, 0);
-  const other = raWorld({ at: 'old', hash: 'h-other' });
-  const o = run('run-restart-all.sh', other.env, []);
-  assert.notEqual(o.status, 0);
-  assert.match(o.stdout, /the frozen v5q arm is h-other, not h-arm; v5p4 not moved; nothing started/);
-  assert.equal(git(other.repo.v, 'rev-parse', 'HEAD').stdout.trim(), other.repo.old);
-  const div = raWorld({ at: 'old' });
-  fs.writeFileSync(path.join(div.repo.v, 'f'), 'local\n');
-  git(div.repo.v, 'commit', '-q', '-am', 'a local commit');
-  const dv = run('run-restart-all.sh', div.env, []);
-  assert.notEqual(dv.status, 0);
-  assert.match(dv.stdout, /worktrees\/v5p4 is at neither/);
-  assert.equal(calls(div.env).length, 0);
+  const l = spawnSync('bash', ['-c', `flock '${held.env.QUEUE_LOCK}' sleep 3 & sleep 0.3; bash '${path.join(WS, 'run-restart-all.sh')}'`], { env: held.env, encoding: 'utf8' });
+  assert.notEqual(l.status, 0);
+  assert.match(l.stdout, /the queue job holds its lock: worktrees\/v5p4 is not moved while it runs/);
+  const rr = raWorld({ at: 'old' });
+  fs.mkdirSync(path.join(rr.env.RR, 'runs'), { recursive: true });
+  const rs = run('run-restart-all.sh', rr.env, []);
+  assert.match(rs.stdout, /study R has runs .*: worktrees\/refs-split is not moved under them/);
+  assert.equal(head(rr.repo.dirs['refs-split']), rr.repo.old);
+  const other = raWorld({ at: 'new', frozen: 'h-other' });
+  assert.match(run('run-restart-all.sh', other.env, []).stdout, /the frozen v5q arm is h-other, neither the old 9d4b704dec83 nor the new h-new/);
+  const wrong = raWorld({ at: 'new' });
+  const w2 = run('run-restart-all.sh', { ...wrong.env, RA_NEW_HASH: 'h-third' }, []);
+  assert.match(w2.stdout, /worktrees\/v5p4 is at \S+ but pins arm 'h-new h-new', not h-third twice/);
+  for (const x of [ph, held, rr, other, wrong]) assert.equal(calls(x.env).length, 0);
 });
