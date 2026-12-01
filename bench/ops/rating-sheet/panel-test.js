@@ -36,14 +36,15 @@ function storedPromptKb(runDir) {
 
 /**
  * Records per item for `judges` on the sheet's pack: from `runsRoot` when given, else where score.js reads the stored panel.
- * Records with a judge error are left out, as in score.js.
+ * Records with a judge error are left out, as in score.js. `requireJudged` (default: when `runsRoot` is given) leaves out
+ * items without a `.judged` mark; the stored root has none, so `tableRows` turns it off there.
  */
-function recordsOf(sheet, key, judges, runsRoot) {
+function recordsOf(sheet, key, judges, runsRoot, requireJudged = Boolean(runsRoot)) {
   const out = {};
   for (const [itemId, k] of Object.entries(key.items)) {
     const f = recordsFile(key, k, sheet.pack, runsRoot);
-    // In a panel test's own copy, only an item that finished (its .judged mark) counts: one cut by a budget stop is left out.
-    const finished = !runsRoot || fs.existsSync(path.join(runsRoot, `${k.run}.judged`));
+    // In a panel test's own copy (requireJudged), only an item that finished (its .judged mark) counts: one cut by a budget stop is left out.
+    const finished = !requireJudged || fs.existsSync(path.join(runsRoot, `${k.run}.judged`));
     const recs = finished && fs.existsSync(f) ? readJson(f).records : [];
     out[itemId] = recs.filter((r) => judges.includes(r.judge) && r.packRevision === sheet.pack && !r.judgeError);
   }
@@ -56,8 +57,8 @@ function recordsOf(sheet, key, judges, runsRoot) {
  */
 function tableRows({ sheet, fable, key, runsRoot, candidates, stored, storedRoot = null }) {
   const rows = [];
-  for (const [role, judges, root] of [['candidate', candidates, runsRoot], ['stored panel', stored, storedRoot]]) {
-    const recs = recordsOf(sheet, key, judges, root);
+  for (const [role, judges, root, requireJudged] of [['candidate', candidates, runsRoot, true], ['stored panel', stored, storedRoot, false]]) {
+    const recs = recordsOf(sheet, key, judges, root, requireJudged);
     const vsOwner = scoreSheet({ sheet, records: recs }).judges;
     const vsFable = scoreSheet({ sheet: fable, records: recs }).judges;
     for (const j of judges) rows.push({ judge: j, family: familyOf(j), role, owner: vsOwner[j] ?? null, fable: vsFable[j] ?? null });

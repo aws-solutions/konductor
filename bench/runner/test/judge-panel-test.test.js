@@ -65,6 +65,23 @@ test('the table pairs each candidate with the owner and with Fable, with its pas
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('a stored root with records and no .judged marks still gives the stored judges their cells (D-353)', () => {
+  const dir = mkScratch('panel-stored-');
+  try {
+    const cand = path.join(dir, 'cand');
+    const stored = path.join(dir, 'stored');
+    for (const root of [cand, stored]) fs.mkdirSync(path.join(root, 'r1'), { recursive: true });
+    const rec = (judge) => ({ judge, packRevision: 'P', criteria: [{ id: 'c1', status: 'judged', verdict: 'pass' }] });
+    fs.writeFileSync(path.join(cand, 'r1', 'judgments-quality.json'), JSON.stringify({ records: [rec('glm-5')] }));
+    fs.writeFileSync(path.join(stored, 'r1', 'judgments-quality.json'), JSON.stringify({ records: [rec('luna')] }));
+    const sheet = { pack: 'P', items: [{ itemId: 'item-01', labels: { c1: { verdict: 'pass' } } }] };
+    const key = { root: dir, items: { 'item-01': { run: 'r1' } } };
+    const rows = tableRows({ sheet, fable: sheet, key, runsRoot: cand, candidates: ['glm-5'], stored: ['luna'], storedRoot: stored });
+    // the candidate item has no .judged mark, so it stays out; the stored root is read as it is
+    assert.deepEqual(rows.map((r) => [r.judge, r.owner?.n ?? 0]), [['glm-5', 0], ['luna', 1]]);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('lib.sh measured_of: the own line, else the highest of the kind and size, else of the kind; copy_run_clean drops records and raw', () => {
   const dir = mkScratch('panel-lib-');
   try {
