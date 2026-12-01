@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "YAML_UNSUPPORTED",
+      "column": 65,
+      "end_column": 1,
+      "end_line": 209,
+      "file": "depth-200.yml",
+      "line": 41,
+      "path": "x.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

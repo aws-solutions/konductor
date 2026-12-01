@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { isMap, isScalar, isSeq, Scalar, type YAMLMap } from 'yaml';
+import { isMap, isNode, isScalar, isSeq, Scalar, type YAMLMap } from 'yaml';
 import {
   codePointLength,
   FORMAT,
@@ -113,6 +113,14 @@ export function checkWorkflowText(
 
 function readWorkflow(text: string, ctx: Context): WorkflowView | undefined {
   const { reporter } = ctx;
+  // A NUL is not a character that YAML allows in a text. The Rust loader's parser refuses it as a syntax error.
+  const nul = text.indexOf('\u0000');
+  if (nul >= 0) {
+    const message =
+      'The text is not valid YAML: a NUL character is not allowed.';
+    reporter.report('YAML_SYNTAX', [], [nul, nul], message);
+    return undefined;
+  }
   const docs = parseDocuments(text);
   const failure = docs.flatMap((doc) => doc.errors)[0];
   if (failure) {
@@ -130,6 +138,18 @@ function readWorkflow(text: string, ctx: Context): WorkflowView | undefined {
   }
   const [first, ...others] = docs;
   const root = first?.contents;
+  // Text nested so deeply that no parser can read it is reported once, for the whole text.
+  const unreadable = flowOverflowAt(root);
+  if (unreadable !== undefined) {
+    const message = `YAML nested deeper than ${MAX_YAML_DEPTH} levels is not allowed.`;
+    reporter.report(
+      'YAML_UNSUPPORTED',
+      [],
+      [unreadable, unreadable + 1],
+      message,
+    );
+    return undefined;
+  }
   if (isMap(root)) reporter.nameStages(stageNamesOf(root));
   for (const found of findUnsupported(root)) {
     reporter.report('YAML_UNSUPPORTED', found.path, found.span, found.message);
@@ -145,6 +165,25 @@ function readWorkflow(text: string, ctx: Context): WorkflowView | undefined {
     return undefined;
   }
   return readTopLevel(root, ctx);
+}
+
+// The nesting of flow brackets that the Rust loader's scanner reads before it stops.
+const MAX_FLOW_NESTING = 255;
+
+/** The offset of the first flow bracket that is nested deeper than the scanner reads, or undefined. */
+function flowOverflowAt(node: unknown, flowDepth = 0): number | undefined {
+  if (!isNode(node)) return undefined;
+  if (!isSeq(node) && !isMap(node)) return undefined;
+  const depth = node.flow ? flowDepth + 1 : 0;
+  if (depth > MAX_FLOW_NESTING) return node.range?.[0];
+  const children: unknown[] = isSeq(node)
+    ? node.items
+    : node.items.flatMap((pair) => [pair.key, pair.value]);
+  for (const child of children) {
+    const found = flowOverflowAt(child, depth);
+    if (found !== undefined) return found;
+  }
+  return undefined;
 }
 
 // The names that address stages in paths: usable, and not used before.

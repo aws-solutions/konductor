@@ -362,6 +362,18 @@ launch code `e2e-launch-code-0123456789`, and run the tests within 60 seconds
 of it listening. The launch code works once, so restart the server before each run;
 a second run against the same server fails with a 401.
 
+### The shared corpus
+
+`api/corpus/` holds workflow files, `<case>.yml`, with the diagnostics and the view that a check must give, in
+`<case>.json`. The messages are left out, because each loader words its own. The stub's tests
+(`stub-api/core/corpus.test.ts`) and the Rust loader's tests (`workflow-engine/adapters/tests/corpus.rs`) read the
+same folder, so a difference between the two loaders fails a test, except for the cases that the Rust test lists in
+`KNOWN_DIVERGENCES`. For those, `<case>.json` holds the stub's answer and `<case>.rust.json` the Rust loader's, and
+each test keeps checking its own side. The files also have to match each other: a `.yml` with no `.json` fails.
+Every diagnostic code has a case. There is no case with a valid `prompt_file`, because the corpus has no prompt
+files. To add one, write the `.yml`, run `UPDATE_CORPUS=1 cargo test -p workflow-adapters --test corpus` in
+`workflow-engine/`, and check that the stub agrees. For a listed divergence, write the stub's answer to `<case>.json`.
+
 The `editing` project (`e2e/editing`) saves over the root workflow, so it runs
 only against the stub. With `WC_API_TARGET` set it is left out of the project
 list, `--project=editing` fails with "not found", and the `functional` project
