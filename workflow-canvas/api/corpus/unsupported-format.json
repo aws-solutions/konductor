@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "UNSUPPORTED_FORMAT",
+      "column": 9,
+      "end_column": 20,
+      "end_line": 1,
+      "file": "unsupported-format.yml",
+      "line": 1,
+      "path": "format",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

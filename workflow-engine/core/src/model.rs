@@ -35,12 +35,13 @@ pub struct Param {
     pub default: Option<String>,
 }
 
-/// An agent stage. `prompt` is the authored prompt text, from `prompt` or read from `prompt_file`. A stage with
+/// An agent stage. `outcome` is the optional line saying what the stage should produce. `prompt` is the authored prompt text, from `prompt` or read from `prompt_file`. A stage with
 /// neither has none, and the runner then uses its fallback line.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Stage {
     pub name: String,
     pub agent: String,
+    pub outcome: Option<String>,
     pub prompt: Option<String>,
     pub prompt_file: Option<String>,
 }
@@ -90,6 +91,9 @@ impl Workflow {
                 let mut object = Json::object();
                 object.insert("name", Json::str(&stage.name));
                 object.insert("agent", Json::str(&stage.agent));
+                if let Some(outcome) = &stage.outcome {
+                    object.insert("outcome", Json::str(outcome));
+                }
                 if let Some(prompt) = &stage.prompt {
                     object.insert("prompt", Json::str(prompt));
                 }
