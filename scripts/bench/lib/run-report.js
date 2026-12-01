@@ -14,7 +14,9 @@
  *   3. Readings (readings-report.js readSkill), the guard result (guard-report.js), the label (labels.js) and the
  *      report figures (report.js skillDetails).
  * `convention-control` is a control, not a measured skill: it is read the same way and goes to the controls check,
- * never to the label table. The dose ladder is not judged yet, so it is not in the report.
+ * never to the label table. The dose ladder (--skills dose-ladder, controls.js) has no plan row: its items are read by
+ * A from the judgments of the ladder's authored answers and go to the controls check too. A control the run holds data
+ * of is read even when `--skills` leaves it out (convention-control and the ladder alike), with a warning.
  *
  * The run's spend comes from `ledgerFile` (the shared ledger, or a stub run's own one). Both files are redacted and
  * written through temporary files: each is written to a temporary file first, and the two renames follow. A write
@@ -29,14 +31,24 @@ const fs = require('fs');
 const path = require('path');
 
 const { collectBatches, buildGuardReport } = require('./guard-report');
+const { selectedLadder, splitSelection } = require('./controls');
+const {
+  FIXTURE_KIND,
+  LadderError,
+  itemName,
+  itemNames,
+  loadLadder,
+} = require('./dose-ladder');
 const { createJudgeInput } = require('./judge-input');
 const { RUNNABLE_STATUSES, planJudging } = require('./judge-job');
 const { labelSkill } = require('./labels');
 const { readLedger } = require('./ledger');
 const { buildPlan } = require('./plan');
+const { JsonFileError } = require('./read-file');
 const {
   CONVENTION_CONTROL,
   buildReadingsReport,
+  ladderDoses,
   readSkill,
 } = require('./readings-report');
 const { INPUT_CEILING, redact } = require('./redact');
@@ -49,6 +61,8 @@ const {
 
 /** What the stdout line gives for a label of a run that is not trusted: the cell text of report.md. */
 const WITHHELD_LABEL = 'withheld (controls: FAIL)';
+// The folder name of a ladder item, `fixture-d0`, `fixture-d1`, ... (dose-ladder.js itemName).
+const LADDER_ITEM_SHAPE = new RegExp(`^${FIXTURE_KIND}-d\\d+$`);
 
 /** Errors that are bugs in the benchmark, never a problem with one skill's files: they are thrown on. */
 const isBug = (error) =>
@@ -208,6 +222,94 @@ function readOneSkill({
 }
 
 /**
+ * The ladder input of the readings report (readings-report.js ladderDoses): each dose item read by A from the
+ * judgments the judge job counts as current. Returns [{ dose, n, skill, summary }] in dose order.
+ */
+function readLadderControl({ layout, config, ladder, judgeInput, warnings }) {
+  const items = itemNames(ladder);
+  const planned = planJudging({
+    layout,
+    config,
+    skills: items,
+    scale: 'outcome',
+    judgeInput,
+    ladder,
+  });
+  warnings.push(...planned.warnings);
+  const summaries = Object.fromEntries(
+    items.map((item) => [
+      item,
+      readSkill({
+        skill: item,
+        outcomeJobs: planned.jobs,
+        excluded: planned.excluded,
+      }),
+    ]),
+  );
+  return ladderDoses(ladder.doses, summaries);
+}
+
+/**
+ * True when the run folder holds a stored checklist or outcome judgment under a folder named like a ladder item
+ * (`fixture-d` and digits). It is the fallback of ladderHeldByRun for a ladder file that cannot give the item names:
+ * the shape of the folder name stands in for the names. Only the folders the ladder's data lands in are looked at
+ * (`checklists/` and `judgments/outcome/`), and a folder counts only when it holds a regular file, as in runHoldsData.
+ */
+function runHoldsLadderShapedData(layout) {
+  return [
+    path.join(layout.runDir, 'checklists'),
+    path.join(layout.runDir, 'judgments', 'outcome'),
+  ].some((parent) =>
+    entriesUnder(parent, false).some(
+      (entry) =>
+        entry.isDirectory() &&
+        LADDER_ITEM_SHAPE.test(entry.name) &&
+        entriesUnder(path.join(parent, entry.name), true).some((inner) =>
+          inner.isFile(),
+        ),
+    ),
+  );
+}
+
+/**
+ * The dose ladder of `layout` when the run folder holds a stored checklist, judgment or answer of one of its items
+ * (`fixture-d0`, ...; the folders are the ones of a skill, runHoldsData), else null. The items are read from the
+ * ladder file as it is, before its audit, so a run that never touched the ladder is never refused for a ladder file
+ * it did not use. A ladder file that is missing, is not JSON or lists no doses cannot give the item names; the run
+ * is then looked at by the shape of its folder names (runHoldsLadderShapedData), so that a run holding ladder data
+ * cannot be reported as if it had no ladder just because the file is gone. A run that holds ladder data and a ladder
+ * that cannot be read or fails its audit is a ReportError (exit 64, as when `--skills` names the ladder), because the
+ * control cannot be read and the labels must not be published as if it passed.
+ */
+function ladderHeldByRun(layout) {
+  let doses = null;
+  try {
+    const spec = loadLadder(layout.ladderFile);
+    if (spec && typeof spec.doses === 'object' && spec.doses !== null)
+      doses = Object.keys(spec.doses);
+  } catch (error) {
+    if (!(error instanceof JsonFileError || error.code === 'ENOENT'))
+      throw error;
+  }
+  const held =
+    doses && doses.length
+      ? doses.some((dose) => runHoldsData(layout, itemName(dose)))
+      : // No item names to look for. Returning null here would let a run that holds ladder data read NONE, with its
+        // labels published, whenever the ladder file is missing or damaged; selectedLadder below then refuses it.
+        runHoldsLadderShapedData(layout);
+  if (!held) return null;
+  try {
+    return selectedLadder(layout).ladder;
+  } catch (error) {
+    if (error instanceof LadderError)
+      throw new ReportError(
+        `the run holds data of the dose ladder, which cannot be read: ${error.message}`,
+      );
+    throw error;
+  }
+}
+
+/**
  * Builds the report of `skills` in the run of `layout`. Reads files and writes nothing. Options:
  *   layout, config, skills   the layout, the settings and the selected skill names
  *   ledgerFile               the ledger the run books into (default: layout.ledgerFile)
@@ -225,7 +327,8 @@ function collectReport({
   provider = 'live',
   armsTmpRoot,
 }) {
-  const plan = buildPlan({ layout, config, skills });
+  const { skills: planned, ladder: wantsLadder } = splitSelection(skills);
+  const plan = buildPlan({ layout, config, skills: planned });
   const warnings = [...plan.warnings];
   // The subject runner stores an answer as it is. A text that holds one of the run's credential values stops that run
   // (claude-run.js, sweepTrace), so no stored answer holds one and the report, which has none of those values, needs
@@ -273,10 +376,28 @@ function collectReport({
     if (row.skill === CONVENTION_CONTROL) convention = read.summary;
     else measured.push(read);
   }
+  // As for convention-control above: a run that holds data of the dose ladder is read with it though --skills does not
+  // name it, so a ladder that fails cannot be left out of the controls by the command line.
+  const heldLadder = wantsLadder ? null : ladderHeldByRun(layout);
+  if (heldLadder)
+    warnings.push(
+      'dose-ladder: read from the run and not named in --skills, because the run holds its data and a run is trusted only when every control it holds passes',
+    );
+  const ladder =
+    wantsLadder || heldLadder
+      ? readLadderControl({
+          layout,
+          config,
+          ladder: heldLadder || selectedLadder(layout).ladder,
+          judgeInput,
+          warnings,
+        })
+      : null;
   const generatedAt = new Date(now()).toISOString();
   const readings = buildReadingsReport({
     skills: measured.map((entry) => entry.summary),
     convention,
+    ladder,
     generatedAt,
   });
   let spend = null;
