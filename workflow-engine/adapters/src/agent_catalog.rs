@@ -79,9 +79,9 @@ pub fn kiro_engine(text: &str) -> Result<KiroEngine, String> {
     match (v2, v3) {
         (true, false) => Ok(KiroEngine::V2),
         (false, true) => Ok(KiroEngine::V3),
-        (true, true) => Err("the agent file has both `allowedTools` (V2) and `permissions.rules` (V3), so it is not \
-                             clear which engine reads it"
-            .to_string()),
+        // The file `kiro-cli agent create` writes has both, and both engines load it. Its tools are the ones of
+        // `allowedTools`, so the V2 engine is the one that reads it.
+        (true, true) => Ok(KiroEngine::V2),
         (false, false) => Err("the agent file has neither `allowedTools` (V2) nor `permissions.rules` (V3), so it is \
                               not clear which engine reads it"
             .to_string()),
@@ -91,9 +91,12 @@ pub fn kiro_engine(text: &str) -> Result<KiroEngine, String> {
 #[derive(Debug, Clone)]
 pub struct FileAgentCatalog {
     /// The folders of the repo, nearest first. Claude Code finds `.claude/agents` in each folder from the working
-    /// directory up to the git root, and the nearest definition wins.
+    /// directory up to the git root (the filesystem root with none), and the nearest definition wins.
     project: Vec<PathBuf>,
     home: Option<PathBuf>,
+    /// The folders above the home folder that a search without a git root reaches. Claude Code uses the home folder's
+    /// own agents before these (observed), so they come after it.
+    above_home: Vec<PathBuf>,
 }
 
 impl FileAgentCatalog {
@@ -101,13 +104,30 @@ impl FileAgentCatalog {
         FileAgentCatalog {
             project: vec![project_root.to_path_buf()],
             home: home.map(Path::to_path_buf),
+            above_home: Vec::new(),
         }
     }
 
-    /// Also searches `folders`, the folders above the project root, after it and before the home folder.
+    /// Also searches `folders`, the folders above the project root, after it and before the home folder. A folder that
+    /// is above the home folder is searched after it.
     pub fn with_folders_above(mut self, folders: &[PathBuf]) -> FileAgentCatalog {
+        let home = self.home.as_ref().and_then(|h| fs::canonicalize(h).ok());
+        // Only a search that went up through the home folder has folders above it. A project outside the home folder
+        // keeps the order of the folders as they are.
+        let through_home = home.as_ref().is_some_and(|h| {
+            self.project
+                .first()
+                .and_then(|p| fs::canonicalize(p).ok())
+                .is_some_and(|p| p.starts_with(h))
+        });
         for folder in folders {
-            if !self.project.contains(folder) {
+            if self.project.contains(folder) || self.above_home.contains(folder) {
+                continue;
+            }
+            let above = through_home && home.as_ref().is_some_and(|h| h.starts_with(folder));
+            if above {
+                self.above_home.push(folder.clone());
+            } else {
                 self.project.push(folder.clone());
             }
         }
@@ -150,6 +170,11 @@ impl FileAgentCatalog {
                 label: "~/".into(),
             });
         }
+        places.extend(self.above_home.iter().map(|base| Place {
+            placement: Placement::Project,
+            base,
+            label: format!("{}/", base.display()),
+        }));
         places
     }
 
@@ -166,7 +191,8 @@ impl FileAgentCatalog {
         &self,
         agent: &str,
     ) -> Option<(AgentDefinition, Result<String, String>)> {
-        for place in self.places() {
+        let places = self.places();
+        for (at, place) in places.iter().enumerate() {
             let candidates = kiro_candidates(&place.base.join(".kiro/agents"), agent);
             let shown = |c: &KiroCandidate| format!("{}.kiro/agents/{}", place.label, c.file);
             let definition = |tools, also_sets, file: String, ambiguous| AgentDefinition {
@@ -180,7 +206,7 @@ impl FileAgentCatalog {
             match candidates.as_slice() {
                 [] => continue,
                 [one] => {
-                    let (tools, also_sets, text) = match &one.kind {
+                    let (mut tools, also_sets, mut text) = match &one.kind {
                         Kind::Declares(text) => (
                             kiro_tools(text),
                             kiro_also_sets(text),
@@ -192,10 +218,36 @@ impl FileAgentCatalog {
                             Err(why.clone()),
                         ),
                     };
-                    return Some((
-                        definition(tools, also_sets, shown(one), one.ambiguous),
-                        text,
-                    ));
+                    let mut ambiguous = one.ambiguous;
+                    // A lone file is the file. With a farther file for the same id, it is only when it matches a shape
+                    // Kiro CLI is known to load, since Kiro CLI skips a file it rejects and runs the farther one.
+                    let what = match (&one.kind, &one.issue) {
+                        (_, Some(issue)) => Some(issue.clone()),
+                        (Kind::Unreadable(_), None) => {
+                            Some("cannot be read as the JSON that Kiro CLI loads".to_string())
+                        }
+                        _ => None,
+                    };
+                    if let (false, Some(what)) = (ambiguous, what) {
+                        let farther = places[at + 1..].iter().find_map(|p| {
+                            kiro_candidates(&p.base.join(".kiro/agents"), agent)
+                                .first()
+                                .map(|c| format!("{}.kiro/agents/{}", p.label, c.file))
+                        });
+                        if let Some(farther) = farther {
+                            let why =
+                                shadow_reason(&shown(one), &what, &farther, agent, "Kiro CLI");
+                            tools = AgentTools::Unknown(why.clone());
+                            text = Err(why);
+                            ambiguous = true;
+                        }
+                    }
+                    if ambiguous && !matches!(tools, AgentTools::Unknown(_)) {
+                        tools = AgentTools::Unknown(
+                            "this build cannot say which file the harness will use".to_string(),
+                        );
+                    }
+                    return Some((definition(tools, also_sets, shown(one), ambiguous), text));
                 }
                 many => {
                     let names: Vec<&str> = many.iter().map(|c| c.file.as_str()).collect();
@@ -222,7 +274,8 @@ impl FileAgentCatalog {
     /// The nearest folder with a file that declares `agent` gives the definition, as Claude Code does. Within that
     /// folder, two such files, or one whose file stem is not the id, leave the agent unknown and ambiguous.
     fn find_claude(&self, agent: &str) -> Option<AgentDefinition> {
-        for place in self.places() {
+        let places = self.places();
+        for (at, place) in places.iter().enumerate() {
             let candidates = claude_candidates(&place.base.join(".claude/agents"), agent);
             let shown = |c: &Candidate| format!("{}.claude/agents/{}", place.label, c.relative);
             let definition = |tools, also_sets, file: String, ambiguous| AgentDefinition {
@@ -236,11 +289,38 @@ impl FileAgentCatalog {
             match candidates.as_slice() {
                 [] => continue,
                 [one] if one.stem == agent || matches!(one.kind, Kind::Unreadable(_)) => {
-                    let (tools, also_sets) = match &one.kind {
+                    let (mut tools, also_sets) = match &one.kind {
                         Kind::Declares(text) => (claude_tools(text), claude_also_sets(text)),
                         Kind::Unreadable(why) => (AgentTools::Unknown(why.clone()), Vec::new()),
                     };
-                    return Some(definition(tools, also_sets, shown(one), false));
+                    let mut ambiguous = one.ambiguous;
+                    // A lone file is the file. With a farther file for the same id, it is only when this build can
+                    // prove that Claude Code loads it, since Claude Code skips a file it rejects and runs the next one.
+                    let what = match (&one.kind, &one.issue) {
+                        (_, Some(issue)) => Some(issue.clone()),
+                        (Kind::Unreadable(_), None) => {
+                            Some("cannot be read in full by this build".to_string())
+                        }
+                        _ => None,
+                    };
+                    if let (false, Some(what)) = (ambiguous, what) {
+                        let farther = places[at + 1..].iter().find_map(|p| {
+                            claude_candidates(&p.base.join(".claude/agents"), agent)
+                                .first()
+                                .map(|c| format!("{}.claude/agents/{}", p.label, c.relative))
+                        });
+                        if let Some(farther) = farther {
+                            tools = AgentTools::Unknown(shadow_reason(
+                                &shown(one),
+                                &what,
+                                &farther,
+                                agent,
+                                "Claude Code",
+                            ));
+                            ambiguous = true;
+                        }
+                    }
+                    return Some(definition(tools, also_sets, shown(one), ambiguous));
                 }
                 [one] => {
                     let why = format!(
@@ -296,6 +376,11 @@ struct Candidate {
     relative: String,
     stem: String,
     kind: Kind,
+    /// Set when this build cannot say whether the harness loads the file as the agent, so the run must be refused.
+    ambiguous: bool,
+    /// What in the file this build cannot prove the harness accepts. It matters only when a farther file declares the
+    /// same id, which the harness runs if it skips this one.
+    issue: Option<String>,
 }
 
 /// The `.md` files below `folder` (and its subfolders, as deep as the config scan goes) whose front matter has the
@@ -316,16 +401,24 @@ fn claude_candidates(folder: &Path, agent: &str) -> Vec<Candidate> {
             .and_then(|name| name.strip_suffix(".md"))
             .unwrap_or_default()
             .to_string();
-        let kind = match read_definition(&folder.join(&relative)) {
+        let mut issue: Option<String> = None;
+        let (kind, ambiguous) = match read_definition(&folder.join(&relative)) {
             None => continue,
-            Some(Err(why)) if stem == agent => Kind::Unreadable(why),
+            Some(Err(why)) if stem == agent => (Kind::Unreadable(why), false),
             Some(Err(_)) => continue,
             Some(Ok(bytes)) => {
                 let text = String::from_utf8_lossy(&bytes).into_owned();
                 match declared_name(&text, agent) {
-                    Declared::Name(name) if name == agent => Kind::Declares(text),
+                    // Claude Code skips an agent file with no `description` and uses the next one up.
+                    Declared::Name(name) if name == agent => match description_state(&text) {
+                        Description::Absent => continue,
+                        Description::Present | Description::Unclear => {
+                            issue = claude_shape_issue(&text);
+                            (Kind::Declares(text), false)
+                        }
+                    },
                     Declared::Name(_) | Declared::NoName | Declared::NoFrontMatter => continue,
-                    Declared::Unreadable(why) => Kind::Unreadable(why),
+                    Declared::Unreadable(why) => (Kind::Unreadable(why), false),
                 }
             }
         };
@@ -333,6 +426,8 @@ fn claude_candidates(folder: &Path, agent: &str) -> Vec<Candidate> {
             relative,
             stem,
             kind,
+            ambiguous,
+            issue,
         });
     }
     found
@@ -361,6 +456,9 @@ struct KiroCandidate {
     kind: Kind,
     /// Set when this build cannot say whether the harness loads the file as the agent, so the run must be refused.
     ambiguous: bool,
+    /// What in the file this build cannot prove the harness accepts. It matters only when a farther file declares the
+    /// same id, which the harness runs if it skips this one.
+    issue: Option<String>,
 }
 
 /// The `.json` and `.md` files of `folder` and its subfolders (as deep as the config scan goes, dotfiles included) that
@@ -394,6 +492,7 @@ fn kiro_candidates(folder: &Path, agent: &str) -> Vec<KiroCandidate> {
             .strip_suffix(".md")
             .or_else(|| name.strip_suffix(".json"))
             .unwrap_or_default();
+        let mut issue: Option<String> = None;
         let (kind, ambiguous) = match read_definition(&folder.join(&file)) {
             None => continue,
             Some(Err(why)) if stem == agent => (Kind::Unreadable(why), false),
@@ -424,13 +523,24 @@ fn kiro_candidates(folder: &Path, agent: &str) -> Vec<KiroCandidate> {
             Some(Ok(bytes)) => {
                 let text = String::from_utf8_lossy(&bytes).into_owned();
                 let parsed = if std::str::from_utf8(&bytes).is_ok() {
-                    parse_kiro(&text)
+                    parse_kiro_with_repeats(&text)
                 } else {
                     None
                 };
+                let base = folder.join(&file);
+                let base = base.parent().unwrap_or(folder);
                 match parsed {
-                    Some(value) => match value.get("name") {
-                        Some(Json::Str(name)) if name == agent => (Kind::Declares(text), false),
+                    Some((value, repeats)) => match value.get("name") {
+                        // Kiro trims the `name`, so a name with spaces around it is the agent, and a file where
+                        // another name or a value of the wrong type is read makes Kiro skip it and use the next file.
+                        Some(Json::Str(name)) if name.trim() == agent => {
+                            issue = kiro_shape_issue(&value, base, &repeats).or_else(|| {
+                                (name != agent).then(|| {
+                                    "has a `name` with white space around it, which Kiro CLI trims".to_string()
+                                })
+                            });
+                            (Kind::Declares(text), false)
+                        }
                         Some(_) => continue,
                         None if stem == agent && matches!(value, Json::Object(_)) => (
                             Kind::Unreadable(format!(
@@ -459,6 +569,7 @@ fn kiro_candidates(folder: &Path, agent: &str) -> Vec<KiroCandidate> {
             file,
             kind,
             ambiguous,
+            issue,
         });
     }
     found
@@ -468,6 +579,11 @@ fn kiro_candidates(folder: &Path, agent: &str) -> Vec<KiroCandidate> {
 /// up to `MAX_LENIENT_DEPTH` is accepted, and so is a repeated key that is not read), or `name` or `allowedTools` is
 /// repeated, which one Kiro engine rejects and the other reads last-wins.
 fn parse_kiro(text: &str) -> Option<Json> {
+    parse_kiro_with_repeats(text).map(|(value, _)| value)
+}
+
+/// `parse_kiro`, and the paths of every key that an object repeats, for `repeat_issue`.
+fn parse_kiro_with_repeats(text: &str) -> Option<(Json, Vec<Vec<String>>)> {
     let parsed = json::parse_lenient(text).ok()?;
     let read_key_repeated = parsed
         .repeated_keys
@@ -476,7 +592,7 @@ fn parse_kiro(text: &str) -> Option<Json> {
     if read_key_repeated {
         None
     } else {
-        Some(parsed.value)
+        Some((parsed.value, parsed.repeated_paths))
     }
 }
 
@@ -523,6 +639,905 @@ fn list_files(folder: &Path, prefix: &str, depth: usize, suffixes: &[&str], out:
 /// The characters, besides a line feed, that end a line in some YAML readers: a lone carriage return, NEL, LS and PS.
 const NON_LF_BREAKS: [char; 4] = ['\r', '\u{85}', '\u{2028}', '\u{2029}'];
 
+// --- What each harness is known to load ------------------------------------------------------------------------------
+//
+// Claude Code and Kiro CLI skip an agent file they reject and use the next file for the same id, which this build would
+// not show. That matters only when a farther file for the id exists. So the check below runs only then, and it is
+// default-deny: a nearer file is accepted as the file only if it matches a shape that is known to load. Anything else is
+// ambiguous, and the reason names the file and the field and says to remove or rename one of the two files. A lone file
+// is accepted whatever it holds.
+//
+// The two tables are one place per harness. Both were observed on the real binaries (Claude Code 2.1.330 and Kiro CLI
+// 3.7.1, by listing agents and by `claude -p --agent`). A top-level key that is in no table is ignored by the harness
+// whatever it holds (observed for `permissions`, `excludedTools` and a made-up key on Kiro CLI, and for every Claude front
+// matter field except the ones below), so it is allowed. Not observed: the Kiro CLI 3 loader that reads
+// `permissions.rules`, which `agent list` does not run, so a V3-only field is held to the V2 loader's shape only.
+
+/// How Kiro CLI checks a JSON field, as observed. `null` loads only where a type says so.
+enum KiroType {
+    /// A string.
+    Text,
+    /// A string or `null`.
+    TextOrNull,
+    /// A boolean (`null` is rejected).
+    Flag,
+    /// An array of strings (`null` is rejected).
+    Strings,
+    /// An object whose values are strings.
+    TextMap,
+    /// Any object (`toolsSettings`).
+    Object,
+    /// Strings that start with `file://` or `skill://`, and `knowledgeBase` objects.
+    Resources,
+    /// An object keyed by `agentSpawn`, `userPromptSubmit`, `preToolUse`, `postToolUse` or `stop`, each a list of
+    /// objects that have a string `command`. The V3 list form is rejected by `agent list`.
+    Hooks,
+    /// An object whose values are objects of the fields in `kiro_server_ok`.
+    Servers,
+}
+
+const KIRO_FIELDS: &[(&str, KiroType)] = &[
+    ("name", KiroType::Text),
+    ("description", KiroType::TextOrNull),
+    ("prompt", KiroType::TextOrNull),
+    ("model", KiroType::TextOrNull),
+    ("welcomeMessage", KiroType::TextOrNull),
+    ("keyboardShortcut", KiroType::TextOrNull),
+    ("$schema", KiroType::Text),
+    ("includeMcpJson", KiroType::Flag),
+    ("useLegacyMcpJson", KiroType::Flag),
+    ("resources", KiroType::Resources),
+    ("tools", KiroType::Strings),
+    ("allowedTools", KiroType::Strings),
+    ("toolAliases", KiroType::TextMap),
+    ("hooks", KiroType::Hooks),
+    ("mcpServers", KiroType::Servers),
+    ("toolsSettings", KiroType::Object),
+];
+
+const KIRO_HOOK_EVENTS: &[&str] = &[
+    "agentSpawn",
+    "userPromptSubmit",
+    "preToolUse",
+    "postToolUse",
+    "stop",
+];
+
+fn kiro_strings(value: &Json) -> bool {
+    value
+        .as_array()
+        .is_some_and(|items| items.iter().all(|i| i.as_str().is_some()))
+}
+
+fn kiro_text_map(value: &Json) -> bool {
+    matches!(value, Json::Object(map) if map.values().all(|v| v.as_str().is_some()))
+}
+
+/// The path of the first place in `value` that is not in a shape Kiro CLI is known to load, or `Ok`.
+fn kiro_check(kind: &KiroType, value: &Json, path: &str, v3: bool) -> Result<(), String> {
+    let fail = || Err(path.to_string());
+    let holds = |ok: bool| if ok { Ok(()) } else { fail() };
+    match kind {
+        KiroType::Text => holds(value.as_str().is_some()),
+        KiroType::TextOrNull => holds(value.as_str().is_some() || matches!(value, Json::Null)),
+        KiroType::Flag => holds(matches!(value, Json::Bool(_))),
+        KiroType::Strings => holds(kiro_strings(value)),
+        KiroType::TextMap => holds(kiro_text_map(value)),
+        KiroType::Object => holds(matches!(value, Json::Object(_))),
+        KiroType::Resources => {
+            let Some(items) = value.as_array() else {
+                return fail();
+            };
+            for (n, item) in items.iter().enumerate() {
+                let at = format!("{path}[{n}]");
+                match item {
+                    Json::Str(text)
+                        if text.starts_with("file://") || text.starts_with("skill://") => {}
+                    Json::Object(map) => {
+                        let required =
+                            |key: &str| map.get(key).is_some_and(|v| v.as_str().is_some());
+                        if map.get("type").and_then(Json::as_str) != Some("knowledgeBase")
+                            || !required("source")
+                            || !required("name")
+                        {
+                            return Err(at);
+                        }
+                        for (key, v) in map {
+                            let ok = match key.as_str() {
+                                "type" | "source" | "name" => true,
+                                "description" => v.as_str().is_some() || matches!(v, Json::Null),
+                                "indexType" => {
+                                    matches!(v.as_str(), Some("fast" | "best"))
+                                        || matches!(v, Json::Null)
+                                }
+                                "include" | "exclude" => kiro_strings(v) || matches!(v, Json::Null),
+                                "autoUpdate" => matches!(v, Json::Bool(_) | Json::Null),
+                                _ => false,
+                            };
+                            if !ok {
+                                return Err(format!("{at}.{key}"));
+                            }
+                        }
+                    }
+                    _ => return Err(at),
+                }
+            }
+            Ok(())
+        }
+        KiroType::Hooks => {
+            let Json::Object(events) = value else {
+                return fail();
+            };
+            for (event, entries) in events {
+                let at = format!("{path}.{event}");
+                let (true, Some(entries)) = (
+                    KIRO_HOOK_EVENTS.contains(&event.as_str()),
+                    entries.as_array(),
+                ) else {
+                    return Err(at);
+                };
+                for (n, entry) in entries.iter().enumerate() {
+                    let Json::Object(map) = entry else {
+                        return Err(format!("{at}[{n}]"));
+                    };
+                    if !map
+                        .get("command")
+                        .and_then(Json::as_str)
+                        .is_some_and(|c| !c.is_empty())
+                    {
+                        return Err(format!("{at}[{n}].command"));
+                    }
+                    for (key, v) in map {
+                        let ok = match key.as_str() {
+                            "command" => true,
+                            "timeout_ms" | "max_output_size" | "cache_ttl_seconds" => {
+                                matches!(v, Json::Number(_))
+                            }
+                            "matcher" => v.as_str().is_some() || matches!(v, Json::Null),
+                            _ => false,
+                        };
+                        if !ok {
+                            return Err(format!("{at}[{n}].{key}"));
+                        }
+                    }
+                }
+            }
+            Ok(())
+        }
+        KiroType::Servers => {
+            let Json::Object(servers) = value else {
+                return fail();
+            };
+            for (name, server) in servers {
+                let at = format!("{path}.{name}");
+                let Json::Object(map) = server else {
+                    return Err(at);
+                };
+                for (key, v) in map {
+                    let ok = match key.as_str() {
+                        "command" | "url" => v.as_str().is_some(),
+                        "args" | "disabledTools" => kiro_strings(v),
+                        "env" | "oauth" => kiro_text_map(v) || matches!(v, Json::Null),
+                        "headers" => kiro_text_map(v),
+                        "timeout" => matches!(v, Json::Number(_)),
+                        "disabled" => matches!(v, Json::Bool(_)),
+                        "type" => v.as_str().is_some() || matches!(v, Json::Null),
+                        _ => false,
+                    };
+                    if !ok {
+                        return Err(format!("{at}.{key}"));
+                    }
+                }
+                // The V2 engine skips a file with a server that has none of these. The V3 engine loads it.
+                if !v3
+                    && !["command", "url", "type"]
+                        .iter()
+                        .any(|k| map.contains_key(*k))
+                {
+                    return Err(at);
+                }
+            }
+            Ok(())
+        }
+    }
+}
+
+/// What in a Kiro agent file is not in a shape Kiro CLI is known to load, as a phrase naming the field, or `None`.
+/// `base` is the folder of the agent file, which a `file://` prompt is relative to, and `repeats` are the keys the file
+/// repeats (see `repeat_issue`).
+///
+/// A file with `permissions` and no `allowedTools` is a V3 file, and the V3 loader (which `agent list` does not run)
+/// takes `hooks` as a list of objects, as the shipped V3 files write them, and `permissions.rules` as rules with a
+/// string `capability` and an `effect` of allow, deny or ask. `agent list` rejects that list, so it is accepted only in
+/// a V3 file. A file with both `allowedTools` and `permissions` is read as V2 (see `kiro_engine`), so its `permissions`
+/// is not checked.
+fn kiro_shape_issue(value: &Json, base: &Path, repeats: &[Vec<String>]) -> Option<String> {
+    let phrase = |path: &str| {
+        let path: String = path.chars().take(60).collect();
+        Some(format!(
+            "has a `{path}` that is not in a shape this build knows Kiro CLI loads"
+        ))
+    };
+    if let Some(at) = repeat_issue(repeats) {
+        return Some(format!(
+            "repeats the key `{at}`, which Kiro CLI rejects there"
+        ));
+    }
+    let v3 = value.get("allowedTools").is_none() && value.get("permissions").is_some();
+    if v3 {
+        if let Some(permissions) = value.get("permissions") {
+            if let Err(path) = v3_permissions_check(permissions) {
+                return phrase(&path);
+            }
+        }
+    }
+    if let Some(Json::Str(prompt)) = value.get("prompt") {
+        if let Some(target) = prompt.strip_prefix("file://") {
+            if !prompt_file_loads(base, target) {
+                return phrase("prompt");
+            }
+        }
+    }
+    KIRO_FIELDS.iter().find_map(|(key, kind)| {
+        let v = value.get(key)?;
+        if v3 && *key == "hooks" {
+            if let Some(list) = v.as_array() {
+                return match v3_hooks_check(list) {
+                    Ok(()) => None,
+                    Err(path) => phrase(&format!("hooks{path}")),
+                };
+            }
+        }
+        // The V3 engine loads a `null` `$schema`, which the V2 engine does not.
+        let kind = if v3 && *key == "$schema" {
+            &KiroType::TextOrNull
+        } else {
+            kind
+        };
+        kiro_check(kind, v, key, v3)
+            .err()
+            .and_then(|path| phrase(&path))
+    })
+}
+
+/// Whether a `file://` prompt points at a regular file that reads as UTF-8, relative to the agent file's folder or
+/// absolute. A path with a `~` or a glob is not a path that this build resolves.
+fn prompt_file_loads(base: &Path, target: &str) -> bool {
+    if target.is_empty() || target.contains(['*', '?', '[']) || target.starts_with('~') {
+        return false;
+    }
+    let path = if Path::new(target).is_absolute() {
+        PathBuf::from(target)
+    } else {
+        base.join(target)
+    };
+    let Ok(meta) = fs::metadata(&path) else {
+        return false;
+    };
+    if !meta.is_file() || meta.len() > MAX_BYTES {
+        return false;
+    }
+    fs::read(&path).is_ok_and(|bytes| std::str::from_utf8(&bytes).is_ok())
+}
+
+/// The first repeated key of a Kiro agent file outside the objects Kiro CLI reads as maps (`toolAliases`,
+/// `toolsSettings`, the `mcpServers` map and the `env` and `headers` of a server, the `hooks` event map), as a path.
+/// Kiro CLI rejects a field that an object of a typed shape repeats.
+fn repeat_issue(repeats: &[Vec<String>]) -> Option<String> {
+    repeats.iter().find_map(|path| {
+        let (key, container) = path.split_last()?;
+        let in_map = match container {
+            [first, ..] if first == "toolsSettings" => true,
+            [only] => matches!(only.as_str(), "toolAliases" | "mcpServers" | "hooks"),
+            [first, _, third] => {
+                first == "mcpServers" && matches!(third.as_str(), "env" | "headers")
+            }
+            _ => false,
+        };
+        (!in_map).then(|| {
+            let mut all = container.to_vec();
+            all.push(key.clone());
+            all.join(".")
+        })
+    })
+}
+
+/// `permissions` of a V3 file: an object whose `rules` is a list of objects with a string `capability`, an `effect` of
+/// `allow`, `deny` or `ask`, and a `match` that is absent or a list of strings.
+fn v3_permissions_check(permissions: &Json) -> Result<(), String> {
+    let Json::Object(_) = permissions else {
+        return Err("permissions".into());
+    };
+    let Some(rules) = permissions.get("rules").and_then(Json::as_array) else {
+        return Err("permissions.rules".into());
+    };
+    for (n, rule) in rules.iter().enumerate() {
+        let ok = matches!(rule, Json::Object(_))
+            && rule.get("capability").and_then(Json::as_str).is_some()
+            && matches!(
+                rule.get("effect").and_then(Json::as_str),
+                Some("allow" | "deny" | "ask")
+            )
+            && rule.get("match").is_none_or(kiro_strings);
+        if !ok {
+            return Err(format!("permissions.rules[{n}]"));
+        }
+    }
+    Ok(())
+}
+
+/// `hooks` of a V3 file as a list: objects with a string `name` and `trigger`, an `action` that is an object of type
+/// `command` with a non-empty string `command`, and optionally a whole-number `timeout` and a string `matcher`.
+fn v3_hooks_check(list: &[Json]) -> Result<(), String> {
+    for (n, hook) in list.iter().enumerate() {
+        let at = format!("[{n}]");
+        let Json::Object(map) = hook else {
+            return Err(at);
+        };
+        let action_ok = map.get("action").is_some_and(|a| {
+            a.get("type").and_then(Json::as_str) == Some("command")
+                && a.get("command")
+                    .and_then(Json::as_str)
+                    .is_some_and(|c| !c.is_empty())
+        });
+        let fields_ok = map.iter().all(|(key, v)| match key.as_str() {
+            "name" | "trigger" | "matcher" => v.as_str().is_some(),
+            "timeout" => matches!(v, Json::Number(_)),
+            "action" => true,
+            _ => false,
+        });
+        if !(map.get("name").and_then(Json::as_str).is_some()
+            && map.get("trigger").and_then(Json::as_str).is_some()
+            && action_ok
+            && fields_ok)
+        {
+            return Err(at);
+        }
+    }
+    Ok(())
+}
+
+/// The Claude Code front matter fields that are checked, as observed. Every other field loads with any value, except the
+/// two event keys of `CLAUDE_EVENT_KEYS` and a front matter that is not valid YAML, which `claude_shape_issue` covers.
+const CLAUDE_EVENT_KEYS: &[&str] = &["PreToolUse", "PermissionRequest"];
+
+/// What in a Claude agent file this build cannot prove Claude Code loads, as a phrase naming the field, or `None`. The
+/// file is known to load only when its front matter is simple valid YAML (every key one plain `key: value` line, each
+/// value a closed quoted string with only the escapes YAML has, a one-line flow collection, a well-formed block scalar
+/// or a plain scalar with no `: `, no NUL or other control character, no repeated key), its `description` is text (this
+/// includes a value on the next line, and the lines of a block scalar, a `#` line among them), its `hooks` is empty or
+/// in block style with a `hooks` list in each entry, and a top-level `PreToolUse` or `PermissionRequest` is empty. The
+/// shipped agents use no hooks, so flow-style hooks with content, and a block entry without a `hooks` key, are refused
+/// here.
+fn claude_shape_issue(text: &str) -> Option<String> {
+    let unreadable = || Some("has front matter this build cannot read in full".to_string());
+    let Ok(front) = front_matter(text) else {
+        return unreadable();
+    };
+    let Ok(keys) = top_level_keys(&front) else {
+        return unreadable();
+    };
+    if front.iter().any(|line| line.contains('\r')) {
+        return Some("has a lone carriage return in its front matter".into());
+    }
+    if front
+        .iter()
+        .any(|line| line.chars().any(|c| c.is_control() && c != '\t'))
+    {
+        return Some("has a control character in its front matter".into());
+    }
+    for (n, (_, key)) in keys.iter().enumerate() {
+        if keys[..n].iter().any(|(_, k)| k == key) {
+            return Some(format!(
+                "sets the `{key}` key twice, which is not valid YAML"
+            ));
+        }
+    }
+    for &(at, key) in &keys {
+        let inline = yaml_value_part(&front[at][key.len() + 1..]);
+        let end = keys
+            .iter()
+            .map(|(n, _)| *n)
+            .find(|n| *n > at)
+            .unwrap_or(front.len());
+        let raw_below = &front[at + 1..end];
+        let below: Vec<&str> = raw_below
+            .iter()
+            .copied()
+            .filter(|l| !l.trim().is_empty() && !l.trim().starts_with('#'))
+            .collect();
+        let bad = |why: &str| Some(format!("has a `{key}` {why}"));
+        if CLAUDE_EVENT_KEYS.contains(&key) {
+            let empty = matches!(inline, "" | "~" | "[]") || inline.eq_ignore_ascii_case("null");
+            if !(empty && below.is_empty()) {
+                return bad("that Claude Code rejects outside `hooks`");
+            }
+            continue;
+        }
+        if key == "description" {
+            return match description_value(&front, at, end) {
+                DescValue::Text | DescValue::Empty => continue,
+                DescValue::NotText | DescValue::Unclear => {
+                    bad("that is not text this build can prove Claude Code accepts")
+                }
+            };
+        }
+        if let Err(why) = simple_value(inline) {
+            return bad(&format!("with {why}"));
+        }
+        if key == "hooks" {
+            if !claude_hooks_hold(inline, &below) {
+                return bad("in a form this build cannot prove Claude Code accepts");
+            }
+            continue;
+        }
+        if inline.starts_with(['|', '>']) {
+            if matches!(block_scalar(inline, raw_below), DescValue::Unclear) {
+                return bad("with a block scalar this build cannot prove is valid");
+            }
+            continue;
+        }
+        for line in &below {
+            let mut item = line.trim();
+            while let Some(rest) = item.strip_prefix("- ") {
+                item = rest.trim();
+            }
+            // The nested mappings of `mcpServers` are checked a line at a time, as `key: value`.
+            let value = if key == "mcpServers" {
+                match item.split_once(": ") {
+                    Some((k, v))
+                        if k.chars()
+                            .all(|c| c.is_ascii_alphanumeric() || "_-".contains(c)) =>
+                    {
+                        v
+                    }
+                    _ if item.ends_with(':') => "",
+                    _ => item,
+                }
+            } else {
+                item
+            };
+            if let Err(why) = simple_value(yaml_value_part(value)) {
+                return bad(&format!("with a line with {why}"));
+            }
+        }
+    }
+    None
+}
+
+/// The value part of the text after a `key:`, with a comment after it removed. A comment starts at a `#` that is at the
+/// start or after a space or a tab. A quoted value ends at its closing quote, so a `#` inside it is text.
+fn yaml_value_part(raw: &str) -> &str {
+    let value = raw.trim_start_matches([' ', '\t']);
+    if value.starts_with('#') && value.len() < raw.len() {
+        return "";
+    }
+    if let Some(quote) = value.chars().next().filter(|c| matches!(c, '"' | '\'')) {
+        let mut chars = value.char_indices().skip(1);
+        while let Some((at, c)) = chars.next() {
+            if quote == '"' && c == '\\' {
+                chars.next();
+            } else if c == quote {
+                if quote == '\'' && value[at + 1..].starts_with('\'') {
+                    chars.next();
+                    continue;
+                }
+                let rest = &value[at + 1..];
+                let after = rest.trim_start_matches([' ', '\t']);
+                if after.is_empty() || (after.starts_with('#') && after.len() < rest.len()) {
+                    return &value[..=at];
+                }
+                break;
+            }
+        }
+        return value.trim_end();
+    }
+    cut_comment(value).trim_end()
+}
+
+/// Whether `value` is a quoted YAML scalar on one line that this build can prove is valid: the first closing quote is
+/// the last character, a double-quoted one has only the escapes YAML 1.2 has, and a single-quoted one has only `''`
+/// inside.
+fn quoted_ok(value: &str) -> bool {
+    let Some(quote) = value.chars().next() else {
+        return false;
+    };
+    let mut chars = value.chars().skip(1).peekable();
+    let mut closed = false;
+    while let Some(c) = chars.next() {
+        if closed {
+            return false;
+        }
+        match (quote, c) {
+            ('"', '\\') => {
+                let Some(escape) = chars.next() else {
+                    return false;
+                };
+                let digits = match escape {
+                    '0' | 'a' | 'b' | 't' | 'n' | 'v' | 'f' | 'r' | 'e' | ' ' | '"' | '/'
+                    | '\\' | 'N' | '_' | 'L' | 'P' | '\t' => 0,
+                    'x' => 2,
+                    'u' => 4,
+                    'U' => 8,
+                    _ => return false,
+                };
+                for _ in 0..digits {
+                    if !chars.next().is_some_and(|d| d.is_ascii_hexdigit()) {
+                        return false;
+                    }
+                }
+            }
+            ('\'', '\'') => {
+                if chars.peek() == Some(&'\'') {
+                    chars.next();
+                } else {
+                    closed = true;
+                }
+            }
+            ('"', '"') => closed = true,
+            _ => {}
+        }
+    }
+    closed
+}
+
+/// Whether one YAML value, on one line with its comment removed, is a form this build can prove is valid and simple.
+fn simple_value(value: &str) -> Result<(), &'static str> {
+    if value.is_empty() {
+        return Ok(());
+    }
+    if value.starts_with(['|', '>']) {
+        return if block_header_ok(value) {
+            Ok(())
+        } else {
+            Err("a block scalar header this build cannot read")
+        };
+    }
+    if value.starts_with(['&', '*', '!', '%', '@', '`']) {
+        return Err("an anchor, alias, tag or reserved character");
+    }
+    if value == "-" || value.starts_with("- ") {
+        return Err("a list item where a value is");
+    }
+    if value == "?" || value.starts_with("? ") {
+        return Err("a `?` that starts a complex key");
+    }
+    if value.starts_with(['"', '\'']) {
+        return if quoted_ok(value) {
+            Ok(())
+        } else {
+            Err("a quoted value this build cannot prove is valid")
+        };
+    }
+    if value.starts_with(['[', '{']) {
+        let count = |c: char| value.matches(c).count();
+        return if value.ends_with([']', '}'])
+            && count('[') == count(']')
+            && count('{') == count('}')
+        {
+            Ok(())
+        } else {
+            Err("a flow collection this build cannot read")
+        };
+    }
+    if value.contains(": ") || value.ends_with(':') {
+        return Err("a `: ` inside a plain value");
+    }
+    Ok(())
+}
+
+/// A block scalar header: `|` or `>` with at most one indentation digit (1 to 9) and one `+` or `-`, nothing else.
+fn block_header_ok(header: &str) -> bool {
+    let rest = &header[1..];
+    let digits = rest.chars().filter(|c| matches!(c, '1'..='9')).count();
+    let chomps = rest.chars().filter(|c| matches!(c, '+' | '-')).count();
+    digits <= 1 && chomps <= 1 && digits + chomps == rest.chars().count()
+}
+
+/// What a `description` value is.
+enum DescValue {
+    /// A non-empty string.
+    Text,
+    /// Null or an empty string: Claude Code skips the file as having no description.
+    Empty,
+    /// A boolean, a number or a flow collection: not a string, so Claude Code skips the file.
+    NotText,
+    /// A form this build cannot prove either way.
+    Unclear,
+}
+
+/// The `description` of the key line `at` (the lines `at + 1..end` belong to it), read the way YAML reads it.
+fn description_value(front: &[&str], at: usize, end: usize) -> DescValue {
+    let inline = yaml_value_part(&front[at]["description:".len()..]);
+    let raw_below = &front[at + 1..end];
+    let content: Vec<&str> = raw_below
+        .iter()
+        .copied()
+        .filter(|l| !l.trim().is_empty() && !l.trim().starts_with('#'))
+        .collect();
+    if inline.starts_with(['&', '*', '!', '%', '@', '`']) {
+        return DescValue::Unclear;
+    }
+    if inline.starts_with(['|', '>']) {
+        return block_scalar(inline, raw_below);
+    }
+    // A comment ends a scalar, so lines that follow it do not continue it.
+    let commented = inline.len() < front[at]["description:".len()..].trim().len();
+    if commented && !inline.is_empty() && !content.is_empty() {
+        return DescValue::Unclear;
+    }
+    // A tab where the indentation is does not continue a scalar.
+    if content
+        .iter()
+        .any(|l| l.trim_start_matches(' ').starts_with('\t'))
+    {
+        return DescValue::Unclear;
+    }
+    if inline.is_empty() {
+        if content.is_empty() {
+            return DescValue::Empty;
+        }
+        let first = yaml_value_part(content[0]);
+        if first.starts_with(['"', '\'']) {
+            return if content.len() == 1 && quoted_ok(first) {
+                DescValue::Text
+            } else {
+                DescValue::Unclear
+            };
+        }
+        return if plain_is_text(first) && content.iter().all(|l| plain_line_ok(l)) {
+            DescValue::Text
+        } else {
+            DescValue::Unclear
+        };
+    }
+    if inline.starts_with(['"', '\'']) {
+        if !content.is_empty() || !quoted_ok(inline) {
+            return DescValue::Unclear;
+        }
+        return if inline.len() == 2 {
+            DescValue::Empty
+        } else {
+            DescValue::Text
+        };
+    }
+    if inline.starts_with(['[', '{']) {
+        return if content.is_empty() && simple_value(inline).is_ok() {
+            DescValue::NotText
+        } else {
+            DescValue::Unclear
+        };
+    }
+    if simple_value(inline).is_err() {
+        return DescValue::Unclear;
+    }
+    match workflow_core::yaml::resolve_plain(inline) {
+        workflow_core::yaml::ScalarKind::Null if content.is_empty() => DescValue::Empty,
+        workflow_core::yaml::ScalarKind::Str => {
+            if content.iter().all(|l| plain_line_ok(l)) {
+                DescValue::Text
+            } else {
+                DescValue::Unclear
+            }
+        }
+        workflow_core::yaml::ScalarKind::Null => DescValue::Unclear,
+        _ if content.is_empty() => DescValue::NotText,
+        _ => DescValue::Unclear,
+    }
+}
+
+/// A block scalar: a header this build can read and a body in which every line is indented at least as much as the first
+/// one. Every line of the body is text, a line that starts with `#` included. No line in the body is no text at all.
+fn block_scalar(header: &str, raw_below: &[&str]) -> DescValue {
+    if !block_header_ok(header) {
+        return DescValue::Unclear;
+    }
+    let filled: Vec<&str> = raw_below
+        .iter()
+        .copied()
+        .filter(|l| !l.trim().is_empty())
+        .collect();
+    let Some(first) = filled.first() else {
+        return DescValue::Empty;
+    };
+    let indent = |l: &str| l.len() - l.trim_start_matches(' ').len();
+    // An indentation indicator says how far in every line of the body is.
+    let at_least = header
+        .chars()
+        .find_map(|c| c.to_digit(10))
+        .map_or(1, |d| d as usize);
+    if filled.iter().any(|l| indent(l) < at_least) {
+        return DescValue::Unclear;
+    }
+    if filled.iter().any(|l| {
+        l.starts_with('\t')
+            || l.trim_start_matches(' ').starts_with('\t')
+            || indent(l) < indent(first)
+    }) {
+        return DescValue::Unclear;
+    }
+    DescValue::Text
+}
+
+/// A line that continues a plain multi-line scalar: no list item, mapping, comment, quote or other indicator.
+fn plain_line_ok(line: &str) -> bool {
+    let t = line.trim();
+    !(t.is_empty()
+        || t.starts_with([
+            '"', '\'', '[', '{', '&', '*', '!', '|', '>', '%', '@', '`', '#', '?',
+        ])
+        || t == "-"
+        || t.starts_with("- ")
+        || t.contains(": ")
+        || t.ends_with(':')
+        || t.contains(" #")
+        || t.contains("\t#"))
+}
+
+/// `hooks`: null, `{}`, a flow mapping of empty lists, or a block mapping whose events are `[]` or lists of entries that
+/// each have a `hooks` key with a list under it.
+fn claude_hooks_hold(inline: &str, below: &[&str]) -> bool {
+    if inline.starts_with('{') {
+        let inner = inline.trim_start_matches('{').trim_end_matches('}').trim();
+        return below.is_empty()
+            && inner
+                .split(',')
+                .map(str::trim)
+                .filter(|e| !e.is_empty())
+                .all(|e| {
+                    e.split_once(':').is_some_and(|(_, v)| {
+                        v.trim()
+                            .trim_start_matches('[')
+                            .trim_end_matches(']')
+                            .trim()
+                            .is_empty()
+                            && v.trim().starts_with('[')
+                    })
+                });
+    }
+    if !inline.is_empty() && !matches!(inline, "~" | "null" | "Null" | "NULL") {
+        return false;
+    }
+    if below.is_empty() {
+        return true;
+    }
+    // A null with lines under it is not valid YAML.
+    if !inline.is_empty() {
+        return false;
+    }
+    let indent = |l: &str| l.len() - l.trim_start().len();
+    let event_indent = indent(below[0]);
+    let mut events: Vec<(&str, Vec<&str>)> = Vec::new();
+    for line in below {
+        if indent(line) == event_indent && !line.trim_start().starts_with('-') {
+            events.push((line.trim(), Vec::new()));
+        } else if let Some((_, rows)) = events.last_mut() {
+            rows.push(*line);
+        } else {
+            return false;
+        }
+    }
+    events.iter().all(|(head, rows)| {
+        let Some((key, value)) = head.split_once(':') else {
+            return false;
+        };
+        if !key
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "_-".contains(c))
+        {
+            return false;
+        }
+        let value = yaml_value_part(value);
+        if !value.is_empty() {
+            return value == "[]" && rows.is_empty();
+        }
+        claude_hook_entries_hold(rows)
+    })
+}
+
+/// The rows under an event: a list of entries, each a mapping with a `hooks` key that has a list under it or in flow
+/// style.
+fn claude_hook_entries_hold(rows: &[&str]) -> bool {
+    let indent = |l: &str| l.len() - l.trim_start().len();
+    let Some(first) = rows.first() else {
+        return false;
+    };
+    let dash = indent(first);
+    let mut entries: Vec<Vec<&str>> = Vec::new();
+    for row in rows {
+        if indent(row) == dash {
+            if !(row.trim() == "-" || row.trim_start().starts_with("- ")) {
+                return false;
+            }
+            entries.push(vec![*row]);
+        } else if indent(row) > dash {
+            match entries.last_mut() {
+                Some(entry) => entry.push(*row),
+                None => return false,
+            }
+        } else {
+            return false;
+        }
+    }
+    entries.iter().all(|entry| {
+        // The column of the entry's keys is where the first one starts after the dash.
+        let head = entry[0].trim_start();
+        let after = &head[1..];
+        let column = dash + 1 + (after.len() - after.trim_start().len());
+        entry.iter().enumerate().any(|(n, row)| {
+            let text = if n == 0 {
+                after.trim_start()
+            } else {
+                row.trim_start()
+            };
+            let at = if n == 0 { column } else { indent(row) };
+            at == column
+                && text.strip_prefix("hooks:").is_some_and(|rest| {
+                    let rest = yaml_value_part(rest);
+                    rest.is_empty() || rest.starts_with('[')
+                })
+        })
+    })
+}
+
+/// Whether a plain YAML scalar is text: a string by the YAML 1.2 core rules (not null, a boolean or a number), and not
+/// an alias, an anchor, a tag, a collection or a `?`.
+fn plain_is_text(value: &str) -> bool {
+    !value.is_empty()
+        && !value.starts_with(['[', '{', '&', '*', '!', '%', '@', '`', '|', '>', '#'])
+        && value != "?"
+        && !value.starts_with("? ")
+        && value != "-"
+        && !value.starts_with("- ")
+        && workflow_core::yaml::resolve_plain(value) == workflow_core::yaml::ScalarKind::Str
+}
+
+/// Whether a Claude agent file has a non-empty `description`, which Claude Code needs before it loads the file.
+enum Description {
+    Present,
+    Absent,
+    /// The key is in a form this build cannot read (an alias, an anchor, a tag, or a key given twice).
+    Unclear,
+}
+
+/// The `description` of a Claude agent file whose `name` was read. An empty or null value, or a block header with no
+/// text under it, is no description. A form this build cannot read as text or as empty is `Unclear`, never `Absent`,
+/// because `Absent` moves on to a farther file that the harness may not run.
+fn description_state(text: &str) -> Description {
+    let Ok(front) = front_matter(text) else {
+        return Description::Unclear;
+    };
+    let Ok(keys) = top_level_keys(&front) else {
+        return Description::Unclear;
+    };
+    let mut found = keys.iter().filter(|(_, key)| *key == "description");
+    let Some(&(at, _)) = found.next() else {
+        return Description::Absent;
+    };
+    if found.next().is_some() {
+        return Description::Unclear;
+    }
+    let end = keys
+        .iter()
+        .map(|(n, _)| *n)
+        .find(|n| *n > at)
+        .unwrap_or(front.len());
+    match description_value(&front, at, end) {
+        DescValue::Empty => Description::Absent,
+        DescValue::Text | DescValue::NotText => Description::Present,
+        DescValue::Unclear => Description::Unclear,
+    }
+}
+
+/// The reason a lone nearer agent file is not accepted as the file when a farther file declares the same id.
+fn shadow_reason(file: &str, what: &str, farther: &str, agent: &str, harness: &str) -> String {
+    format!(
+        "the file {file} {what}, and the file {farther} also declares the agent `{agent}`. {harness} skips a file it \
+         rejects and runs the next one, so this build cannot say which of the two runs. Remove or rename one of the \
+         two files"
+    )
+}
+
 enum Declared {
     NoFrontMatter,
     NoName,
@@ -544,6 +1559,7 @@ enum Declared {
 /// other than LF or CRLF, or an opening `---` line this build does not take, when it mentions the id. So is a `---`
 /// anywhere in the front matter lines but the closing one (see `front_matter`).
 fn declared_name(text: &str, agent: &str) -> Declared {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let front = match front_matter(text) {
         Ok(front) => front,
         Err(why) => {
@@ -914,6 +1930,8 @@ fn claude_also_sets(text: &str) -> Vec<String> {
 /// the two readers would end it at different places and could read different keys, so such a front matter is an
 /// error, and every caller treats it as one it cannot read. A hyphen run shorter than three (`a--b`) is a plain value.
 fn front_matter(text: &str) -> Result<Vec<&str>, String> {
+    // Claude Code skips a leading byte order mark.
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut lines = text.lines();
     if lines.next().map(str::trim_end) != Some("---") {
         return Err("the agent file has no front matter".into());
@@ -963,9 +1981,9 @@ pub(crate) fn front_matter_keys(text: &str) -> FrontMatterKeys {
 }
 
 /// The keys whose block list may have its `- item` lines in column 0, as YAML allows and Claude Code installs write:
-/// the tool list, the skill list and the MCP server list. A column-0 item cannot set a key, but the other keys keep the
+/// the tool list, the skill list, the denied tool list and the MCP server list. A column-0 item cannot set a key, but the other keys keep the
 /// strict rule so that a stray list item is not read as part of one.
-const COLUMN_0_LIST_KEYS: &[&str] = &["tools", "skills", "mcpServers"];
+const COLUMN_0_LIST_KEYS: &[&str] = &["tools", "skills", "disallowedTools", "mcpServers"];
 
 /// The top-level keys of the front matter, as `(line number, key)` in order.
 ///
@@ -1372,12 +2390,12 @@ mod tests {
             kiro_engine(r#"{"permissions":{"rules":[]}}"#),
             Ok(KiroEngine::V3)
         );
-        for text in [
-            r#"{"allowedTools":[],"permissions":{"rules":[]}}"#,
-            r#"{"tools":["read"]}"#,
-            r#"{"permissions":{}}"#,
-            "{",
-        ] {
+        // The file `kiro-cli agent create` writes has both, and both engines load it.
+        assert_eq!(
+            kiro_engine(r#"{"allowedTools":[],"permissions":{"rules":[]}}"#),
+            Ok(KiroEngine::V2)
+        );
+        for text in [r#"{"tools":["read"]}"#, r#"{"permissions":{}}"#, "{"] {
             assert!(kiro_engine(text).is_err(), "{text}");
         }
     }

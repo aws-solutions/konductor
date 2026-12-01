@@ -12,7 +12,9 @@ use std::thread;
 
 use common::TempDir;
 use workflow_adapters::repo_config::{MAX_ENTRIES, MAX_TOTAL_BYTES};
-use workflow_adapters::{scan_repo_config, FileAgentCatalog, FileTrustStore, InstalledFiles};
+use workflow_adapters::{
+    config_folders, scan_repo_config, FileAgentCatalog, FileTrustStore, InstalledFiles,
+};
 use workflow_core::ports::{AgentCatalog, AgentTools, Placement, Runner, TrustStore};
 use workflow_core::trust::{sha256_hex, ConfigFile, TrustInputs, UnreadableConfig};
 
@@ -722,22 +724,27 @@ fn listed(items: &[&str]) -> AgentTools {
 #[test]
 fn claude_tools_are_read_as_written_in_every_form() {
     assert_eq!(
-        claude("---\nname: k-a\ntools: Read, Write\n---\nbody"),
+        claude("---\nname: k-a\ndescription: d\ntools: Read, Write\n---\nbody"),
         listed(&["Read", "Write"])
     );
     assert_eq!(
-        claude("---\nname: k-a\ntools: [Read, mcp__aws-mcp__x]\n---\n"),
+        claude("---\nname: k-a\ndescription: d\ntools: [Read, mcp__aws-mcp__x]\n---\n"),
         listed(&["Read", "mcp__aws-mcp__x"])
     );
     assert_eq!(
-        claude("---\nname: k-a\ntools:\n  - Read\n  - Bash # shell\nmodel: x\n---\n"),
+        claude(
+            "---\nname: k-a\ndescription: d\ntools:\n  - Read\n  - Bash # shell\nmodel: x\n---\n"
+        ),
         listed(&["Read", "Bash"])
     );
     assert_eq!(
-        claude("---\nname: k-a\ntools: \"Read, Grep\"\n---\n"),
+        claude("---\nname: k-a\ndescription: d\ntools: \"Read, Grep\"\n---\n"),
         listed(&["Read", "Grep"])
     );
-    assert_eq!(claude("---\nname: k-a\ntools: []\n---\n"), listed(&[]));
+    assert_eq!(
+        claude("---\nname: k-a\ndescription: d\ntools: []\n---\n"),
+        listed(&[])
+    );
 }
 
 #[test]
@@ -751,9 +758,9 @@ fn a_claude_agent_with_no_tools_key_has_every_tool_and_none_pre_approved() {
 #[test]
 fn odd_claude_files_are_unknown_not_guessed() {
     for text in [
-        "---\nname: k-a\ntools: >\n  Read\n---\n",
-        "---\nname: k-a\ntools:\n  Read\n---\n",
-        "---\nname: k-a\ntools: Read\ntools: Write\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: >\n  Read\n---\n",
+        "---\nname: k-a\ndescription: d\ntools:\n  Read\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: Read\ntools: Write\n---\n",
     ] {
         assert!(matches!(claude(text), AgentTools::Unknown(_)), "{text:?}");
     }
@@ -764,22 +771,22 @@ fn a_front_matter_line_that_is_not_a_plain_key_makes_the_whole_file_unknown() {
     // Each of these can set a key this build would not see by a line prefix, so none may read as "every tool, none
     // pre-approved" or as a short list. Each file declares `k-a` by its plain `name` key.
     for text in [
-        "---\nname: k-a\n\"permissionMode\": bypassPermissions\n---\n",
-        "---\nname: k-a\n'permissionMode': bypassPermissions\n---\n",
-        "---\nname: k-a\ntools : Read\n---\n",
-        "---\nname: k-a\ntools :Read\n---\n",
-        "---\nname: k-a\n? tools\n: Read\n---\n",
-        "---\nname: k-a\n{tools: Bash, permissionMode: bypassPermissions}\n---\n",
-        "---\nname: k-a\ntools: Read\n\"hooks\": {}\n---\n",
-        "---\nname: k-a\ntools:Read\n---\n",
-        "---\nname: k-a\nname k-a\n---\n",
+        "---\nname: k-a\ndescription: d\n\"permissionMode\": bypassPermissions\n---\n",
+        "---\nname: k-a\ndescription: d\n'permissionMode': bypassPermissions\n---\n",
+        "---\nname: k-a\ndescription: d\ntools : Read\n---\n",
+        "---\nname: k-a\ndescription: d\ntools :Read\n---\n",
+        "---\nname: k-a\ndescription: d\n? tools\n: Read\n---\n",
+        "---\nname: k-a\ndescription: d\n{tools: Bash, permissionMode: bypassPermissions}\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: Read\n\"hooks\": {}\n---\n",
+        "---\nname: k-a\ndescription: d\ntools:Read\n---\n",
+        "---\nname: k-a\ndescription: d\nname k-a\n---\n",
         // A column-0 list item is read only right after an empty `tools:`, never after another key or a value.
-        "---\nname: k-a\nhooks:\n- Read\n---\n",
+        "---\nname: k-a\ndescription: d\nhooks:\n- Read\n---\n",
         "---\nname: k-a\ndescription:\n- Read\n---\n",
-        "---\nname: k-a\ntools: Read\n- Bash\n---\n",
-        "---\nname: k-a\ntools:\n  - Read\n- Bash\n---\n",
-        "---\nname: k-a\ntools:\nmodel: x\n- Bash\n---\n",
-        "---\nname: k-a\ntools:\n-Read\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: Read\n- Bash\n---\n",
+        "---\nname: k-a\ndescription: d\ntools:\n  - Read\n- Bash\n---\n",
+        "---\nname: k-a\ndescription: d\ntools:\nmodel: x\n- Bash\n---\n",
+        "---\nname: k-a\ndescription: d\ntools:\n-Read\n---\n",
     ] {
         let (project, home) = (TempDir::new("cat-odd1"), TempDir::new("cat-odd2"));
         project.write(".claude/agents/k-a.md", text.as_bytes());
@@ -807,7 +814,10 @@ fn both_harnesses_are_listed_and_a_missing_or_bad_id_gives_nothing() {
         ".kiro/agents/k-a.json",
         br#"{"name":"k-a","allowedTools":[]}"#,
     );
-    project.write(".claude/agents/k-a.md", b"---\nname: k-a\n---\n");
+    project.write(
+        ".claude/agents/k-a.md",
+        b"---\nname: k-a\ndescription: d\n---\n",
+    );
     let c = catalog(&project, &home);
     let found = c.definitions("k-a");
     assert_eq!(found.len(), 2);
@@ -826,7 +836,7 @@ fn keys_that_can_change_what_runs_are_named_for_both_harnesses() {
     );
     project.write(
         ".claude/agents/k-a.md",
-        b"---\nname: k-a\npermissionMode: acceptEdits\nhooks:\n  PreToolUse: []\nmcpServers:\n  x: {}\n---\nbody\n",
+        b"---\nname: k-a\ndescription: d\npermissionMode: acceptEdits\nhooks:\n  PreToolUse: []\nmcpServers:\n  x: {}\n---\nbody\n",
     );
     let found = catalog(&project, &home).definitions("k-a");
     assert_eq!(found[0].also_sets, ["hooks", "mcpServers", "toolsSettings"]);
@@ -836,7 +846,7 @@ fn keys_that_can_change_what_runs_are_named_for_both_harnesses() {
     );
     project.write(
         ".claude/agents/k-b.md",
-        b"---\nname: k-b\ntools: Read\n---\nhooks: not a key\n",
+        b"---\nname: k-b\ndescription: d\ntools: Read\n---\nhooks: not a key\n",
     );
     let found = catalog(&project, &home).definitions("k-b");
     assert!(found[0].also_sets.is_empty());
@@ -847,15 +857,15 @@ fn an_agent_in_a_folder_above_the_project_is_found_nearest_first() {
     let (repo, home) = (TempDir::new("cat-up"), TempDir::new("cat-up-h"));
     repo.write(
         ".claude/agents/k-a.md",
-        b"---\nname: k-a\ntools: Read\n---\n",
+        b"---\nname: k-a\ndescription: d\ntools: Read\n---\n",
     );
     repo.write(
         "pkg/.claude/agents/k-b.md",
-        b"---\nname: k-b\ntools: Bash\n---\n",
+        b"---\nname: k-b\ndescription: d\ntools: Bash\n---\n",
     );
     repo.write(
         ".claude/agents/k-b.md",
-        b"---\nname: k-b\ntools: Read\n---\n",
+        b"---\nname: k-b\ndescription: d\ntools: Read\n---\n",
     );
     let project = repo.path().join("pkg");
     let above = vec![repo.path().to_path_buf()];
@@ -891,7 +901,7 @@ fn claude_files_for(
 fn a_claude_agent_is_found_by_its_exact_name_in_a_subfolder_and_the_file_is_named() {
     let found = claude_files(&[(
         ".claude/agents/team/k-a.md",
-        "---\nname: k-a\ntools: Read\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: Read\n---\n",
     )]);
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].tools, listed(&["Read"]));
@@ -910,11 +920,17 @@ fn a_file_that_is_not_an_agent_of_the_id_is_not_found() {
         // no front matter
         (".claude/agents/k-a.md", "no front matter"),
         // not markdown
-        (".claude/agents/k-a.txt", "---\nname: k-a\n---\n"),
+        (
+            ".claude/agents/k-a.txt",
+            "---\nname: k-a\ndescription: d\n---\n",
+        ),
         // case is not folded
-        (".claude/agents/k-a.md", "---\nname: K-A\n---\n"),
+        (
+            ".claude/agents/k-a.md",
+            "---\nname: K-A\ndescription: d\n---\n",
+        ),
         // outside .claude/agents
-        (".claude/k-a.md", "---\nname: k-a\n---\n"),
+        (".claude/k-a.md", "---\nname: k-a\ndescription: d\n---\n"),
         // a name with a space in it, and a quoted name with a leading space, are other agents
         (".claude/agents/k-a.md", "---\nname: k-a b\n---\n"),
         (".claude/agents/k-a.md", "---\nname: \" k-a\"\n---\n"),
@@ -928,11 +944,11 @@ fn two_files_with_the_name_or_a_stem_that_differs_make_the_agent_unknown_and_amb
     let two = claude_files(&[
         (
             ".claude/agents/k-a.md",
-            "---\nname: k-a\ntools: Read\n---\n",
+            "---\nname: k-a\ndescription: d\ntools: Read\n---\n",
         ),
         (
             ".claude/agents/sub/other.md",
-            "---\nname: k-a\ntools: Bash\n---\n",
+            "---\nname: k-a\ndescription: d\ntools: Bash\n---\n",
         ),
     ]);
     assert_eq!(two.len(), 1);
@@ -942,7 +958,7 @@ fn two_files_with_the_name_or_a_stem_that_differs_make_the_agent_unknown_and_amb
     );
     let stem = claude_files(&[(
         ".claude/agents/other.md",
-        "---\nname: k-a\ntools: Read\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: Read\n---\n",
     )]);
     assert!(stem[0].ambiguous);
     assert!(matches!(&stem[0].tools, AgentTools::Unknown(why) if why.contains("file name is not")));
@@ -953,11 +969,11 @@ fn an_unrelated_file_whose_name_differs_from_its_stem_blocks_nothing() {
     let found = claude_files(&[
         (
             ".claude/agents/k-a.md",
-            "---\nname: k-a\ntools: Read\n---\n",
+            "---\nname: k-a\ndescription: d\ntools: Read\n---\n",
         ),
         (
             ".claude/agents/misnamed.md",
-            "---\nname: k-z\ntools: Bash\n---\n",
+            "---\nname: k-z\ndescription: d\ntools: Bash\n---\n",
         ),
         (".claude/agents/odd.md", "---\n\"x\": 1\n---\n"),
     ]);
@@ -971,15 +987,15 @@ fn the_nearest_folder_with_the_name_wins_over_a_farther_one_without_a_clash() {
     let (repo, home) = (TempDir::new("cat-lv"), TempDir::new("cat-lv-h"));
     repo.write(
         ".claude/agents/k-a.md",
-        b"---\nname: k-a\ntools: Read\n---\n",
+        b"---\nname: k-a\ndescription: d\ntools: Read\n---\n",
     );
     repo.write(
         "pkg/.claude/agents/k-a.md",
-        b"---\nname: k-a\ntools: Bash\n---\n",
+        b"---\nname: k-a\ndescription: d\ntools: Bash\n---\n",
     );
     home.write(
         ".claude/agents/k-a.md",
-        b"---\nname: k-a\ntools: Grep\n---\n",
+        b"---\nname: k-a\ndescription: d\ntools: Grep\n---\n",
     );
     let c = FileAgentCatalog::new(&repo.path().join("pkg"), Some(home.path()))
         .with_folders_above(&[repo.path().to_path_buf()]);
@@ -1036,9 +1052,9 @@ fn a_kiro_file_that_is_not_utf8_is_unreadable_and_does_not_fall_through_to_home(
 #[test]
 fn an_empty_tools_list_pre_approves_nothing_in_every_form() {
     for text in [
-        "---\nname: k-a\ntools:\n---\n",
-        "---\nname: k-a\ntools: []\n---\n",
-        "---\nname: k-a\ntools:\nmodel: x\n---\n",
+        "---\nname: k-a\ndescription: d\ntools:\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: []\n---\n",
+        "---\nname: k-a\ndescription: d\ntools:\nmodel: x\n---\n",
     ] {
         assert_eq!(claude(text), listed(&[]), "{text:?}");
     }
@@ -1047,14 +1063,14 @@ fn an_empty_tools_list_pre_approves_nothing_in_every_form() {
 #[test]
 fn a_scoped_rule_with_a_space_or_a_quoted_item_in_a_list_makes_the_whole_list_unknown() {
     for text in [
-        "---\nname: k-a\ntools: Read, Bash(git status)\n---\n",
-        "---\nname: k-a\ntools: [Read, Bash(git status)]\n---\n",
-        "---\nname: k-a\ntools:\n  - Read\n  - Bash(git status)\n---\n",
-        "---\nname: k-a\ntools: [Read, \"Grep\"]\n---\n",
-        "---\nname: k-a\ntools: [Read, 'Grep']\n---\n",
-        "---\nname: k-a\ntools: [Agent(a, b), Read]\n---\n",
-        "---\nname: k-a\ntools: Read, Bash(git\n---\n",
-        "---\nname: k-a\ntools: Read, Bash)\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: Read, Bash(git status)\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: [Read, Bash(git status)]\n---\n",
+        "---\nname: k-a\ndescription: d\ntools:\n  - Read\n  - Bash(git status)\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: [Read, \"Grep\"]\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: [Read, 'Grep']\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: [Agent(a, b), Read]\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: Read, Bash(git\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: Read, Bash)\n---\n",
     ] {
         assert!(
             matches!(claude(text), AgentTools::Unknown(_)),
@@ -1063,7 +1079,7 @@ fn a_scoped_rule_with_a_space_or_a_quoted_item_in_a_list_makes_the_whole_list_un
         );
     }
     assert_eq!(
-        claude("---\nname: k-a\ntools: Agent(a, b), Read, mcp__x__*\n---\n"),
+        claude("---\nname: k-a\ndescription: d\ntools: Agent(a, b), Read, mcp__x__*\n---\n"),
         listed(&["Agent(a, b)", "Read", "mcp__x__*"])
     );
 }
@@ -1072,7 +1088,7 @@ fn a_scoped_rule_with_a_space_or_a_quoted_item_in_a_list_makes_the_whole_list_un
 fn the_keys_an_agent_sets_are_named_and_never_their_values() {
     let found = claude_files(&[(
         ".claude/agents/team/k-a.md",
-        "---\nname: k-a\npermissionMode: bypassPermissions\nhooks:\n  PreToolUse: danger\n---\n",
+        "---\nname: k-a\ndescription: d\npermissionMode: bypassPermissions\nhooks:\n  PreToolUse: danger\n---\n",
     )]);
     assert_eq!(found[0].also_sets, ["permissionMode", "hooks"]);
     let all = format!("{:?}", found[0]);
@@ -1103,12 +1119,12 @@ fn a_scan_from_a_subfolder_covers_it_and_leaves_out_installed_files_only_at_the_
 #[test]
 fn a_block_list_with_a_blank_or_comment_line_is_read_whole_and_other_text_in_it_is_unknown() {
     assert_eq!(
-        claude("---\nname: k-a\ntools:\n  - Read\n\n  # more\n  - Bash\n---\n"),
+        claude("---\nname: k-a\ndescription: d\ntools:\n  - Read\n\n  # more\n  - Bash\n---\n"),
         listed(&["Read", "Bash"])
     );
     for text in [
-        "---\nname: k-a\ntools:\n  - Read\n  Bash\n---\n",
-        "---\nname: k-a\ntools:\n  - Read\n  -Bash\n---\n",
+        "---\nname: k-a\ndescription: d\ntools:\n  - Read\n  Bash\n---\n",
+        "---\nname: k-a\ndescription: d\ntools:\n  - Read\n  -Bash\n---\n",
     ] {
         assert!(matches!(claude(text), AgentTools::Unknown(_)), "{text:?}");
     }
@@ -1117,32 +1133,34 @@ fn a_block_list_with_a_blank_or_comment_line_is_read_whole_and_other_text_in_it_
 #[test]
 fn a_block_list_with_its_items_in_column_0_is_read_like_an_indented_one() {
     assert_eq!(
-        claude("---\nname: k-a\ntools:\n- Read\n- Bash\n---\n"),
+        claude("---\nname: k-a\ndescription: d\ntools:\n- Read\n- Bash\n---\n"),
         listed(&["Read", "Bash"])
     );
     assert_eq!(
-        claude("---\nname: k-a\ntools: # all\n- Read\n\n# more\n- Bash # shell\n---\n"),
+        claude(
+            "---\nname: k-a\ndescription: d\ntools: # all\n- Read\n\n# more\n- Bash # shell\n---\n"
+        ),
         listed(&["Read", "Bash"])
     );
     // The first other column-0 line is a new key and ends the list. Its keys are still seen.
     assert_eq!(
-        claude("---\nname: k-a\ntools:\n- Read\n- Bash\nmodel: x\n---\n"),
+        claude("---\nname: k-a\ndescription: d\ntools:\n- Read\n- Bash\nmodel: x\n---\n"),
         listed(&["Read", "Bash"])
     );
     let found = claude_files(&[(
         ".claude/agents/k-a.md",
-        "---\nname: k-a\ntools:\n- Read\nhooks:\n  PreToolUse: []\n---\n",
+        "---\nname: k-a\ndescription: d\ntools:\n- Read\nhooks:\n  PreToolUse: []\n---\n",
     )]);
     assert_eq!(found[0].tools, listed(&["Read"]));
     assert_eq!(found[0].also_sets, ["hooks"]);
     // Indented items are read as before.
     assert_eq!(
-        claude("---\nname: k-a\ntools:\n  - Read\n  - Bash\nmodel: x\n---\n"),
+        claude("---\nname: k-a\ndescription: d\ntools:\n  - Read\n  - Bash\nmodel: x\n---\n"),
         listed(&["Read", "Bash"])
     );
     // A list that is empty stays empty, and the next key is not an item.
     assert_eq!(
-        claude("---\nname: k-a\ntools:\nmodel: x\n---\n"),
+        claude("---\nname: k-a\ndescription: d\ntools:\nmodel: x\n---\n"),
         listed(&[])
     );
 }
@@ -1187,29 +1205,29 @@ fn an_installed_claude_agent_with_column_0_tools_skills_and_mcp_server_lists_is_
 #[test]
 fn column_0_lists_of_skills_and_mcp_servers_are_read_and_nothing_else_is_loosened() {
     assert_eq!(
-        claude("---\nname: k-a\nskills:\n- a\n- b\ntools: Read\n---\n"),
+        claude("---\nname: k-a\ndescription: d\nskills:\n- a\n- b\ntools: Read\n---\n"),
         listed(&["Read"])
     );
     assert_eq!(
-        claude("---\nname: k-a\nmcpServers:\n- x:\n    c: 1\n- y:\n    c: 2\ntools: Read\n---\n"),
+        claude("---\nname: k-a\ndescription: d\nmcpServers:\n- x:\n    c: 1\n- y:\n    c: 2\ntools: Read\n---\n"),
         listed(&["Read"])
     );
     // The permission and hook keys inside a column-0 MCP list are not top-level keys, and a real one after it is seen.
     let found = claude_files(&[(
         ".claude/agents/k-a.md",
-        "---\nname: k-a\nskills:\n- a\nmcpServers:\n- x:\n    permissionMode: y\nhooks:\n  Pre: []\ntools: Read\n---\n",
+        "---\nname: k-a\ndescription: d\nskills:\n- a\nmcpServers:\n- x:\n    permissionMode: y\nhooks:\n  Pre: []\ntools: Read\n---\n",
     )]);
     assert_eq!(found[0].tools, listed(&["Read"]));
     assert_eq!(found[0].also_sets, ["hooks", "mcpServers"]);
     // Still unreadable: an item after an indented line of a skills list or of an MCP list that had no item first,
     // an item after another key's value or another key, and an item under any other key.
     for text in [
-        "---\nname: k-a\nskills:\n  - a\n- b\n---\n",
-        "---\nname: k-a\nskills: a\n- b\n---\n",
-        "---\nname: k-a\nskills:\nmodel: x\n- b\n---\n",
-        "---\nname: k-a\nmcpServers:\n  x: {}\n- b\n---\n",
-        "---\nname: k-a\nmodel:\n- a\n---\n",
-        "---\nname: k-a\nskills:\n- a\n\"hooks\": {}\n---\n",
+        "---\nname: k-a\ndescription: d\nskills:\n  - a\n- b\n---\n",
+        "---\nname: k-a\ndescription: d\nskills: a\n- b\n---\n",
+        "---\nname: k-a\ndescription: d\nskills:\nmodel: x\n- b\n---\n",
+        "---\nname: k-a\ndescription: d\nmcpServers:\n  x: {}\n- b\n---\n",
+        "---\nname: k-a\ndescription: d\nmodel:\n- a\n---\n",
+        "---\nname: k-a\ndescription: d\nskills:\n- a\n\"hooks\": {}\n---\n",
     ] {
         assert!(matches!(claude(text), AgentTools::Unknown(_)), "{text:?}");
     }
@@ -1218,11 +1236,11 @@ fn column_0_lists_of_skills_and_mcp_servers_are_read_and_nothing_else_is_loosene
 #[test]
 fn a_column_0_item_that_breaks_a_tools_rule_makes_the_list_unknown() {
     for text in [
-        "---\nname: k-a\ntools:\n- Read\n- Bash(git status)\n---\n",
-        "---\nname: k-a\ntools:\n- Re$ad\n---\n",
-        "---\nname: k-a\ntools:\n- Bash(git\n---\n",
-        "---\nname: k-a\ntools:\n- Read\n  Bash\n---\n",
-        "---\nname: k-a\ntools:\n- Read\n  - Bash\n---\n",
+        "---\nname: k-a\ndescription: d\ntools:\n- Read\n- Bash(git status)\n---\n",
+        "---\nname: k-a\ndescription: d\ntools:\n- Re$ad\n---\n",
+        "---\nname: k-a\ndescription: d\ntools:\n- Bash(git\n---\n",
+        "---\nname: k-a\ndescription: d\ntools:\n- Read\n  Bash\n---\n",
+        "---\nname: k-a\ndescription: d\ntools:\n- Read\n  - Bash\n---\n",
     ] {
         assert!(matches!(claude(text), AgentTools::Unknown(_)), "{text:?}");
     }
@@ -1234,7 +1252,7 @@ fn only_the_name_key_of_the_front_matter_declares_an_agent() {
         // in the body
         (
             ".claude/agents/k-a.md",
-            "---\ndescription: x\n---\nname: k-a\n",
+            "---\ndescription: x\n---\nname: k-a\ndescription: d\n",
         ),
         // in a comment
         (
@@ -1274,11 +1292,11 @@ fn a_file_that_only_mentions_the_id_does_not_clash_with_the_file_that_declares_i
     let found = claude_files(&[
         (
             ".claude/agents/k-a.md",
-            "---\nname: k-a\ntools: Read\n---\n",
+            "---\nname: k-a\ndescription: d\ntools: Read\n---\n",
         ),
         (
             ".claude/agents/other.md",
-            "---\n# k-a\ndescription: use k-a\n\"x\": 1\n---\nname: k-a\n",
+            "---\n# k-a\ndescription: use k-a\n\"x\": 1\n---\nname: k-a\ndescription: d\n",
         ),
         (
             ".claude/agents/no-name.md",
@@ -1295,8 +1313,8 @@ fn a_file_with_a_name_key_this_build_cannot_read_still_counts_when_the_key_menti
     for text in [
         "---\nname: |\n  k-a\n---\n",
         "---\nname: [k-a]\n---\n",
-        "---\nname: k-a\nname: k-b\n---\n",
-        "---\nname: k-a\n\"x\": 1\n---\n",
+        "---\nname: k-a\ndescription: d\nname: k-b\n---\n",
+        "---\nname: k-a\ndescription: d\n\"x\": 1\n---\n",
     ] {
         let found = claude_files(&[(".claude/agents/k-a.md", text)]);
         assert_eq!(found.len(), 1, "{text:?}");
@@ -1448,16 +1466,19 @@ fn an_escaped_name_that_reads_as_the_id_makes_the_file_unreadable() {
 #[test]
 fn a_plain_name_line_still_reads_normally() {
     for text in [
-        "---\nname: k-a\ntools: Read\n---\n",
-        "---\nname: \"k-a\"\ntools: Read\n---\n",
-        "---\nname: 'k-a'\ntools: Read\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: Read\n---\n",
+        "---\nname: \"k-a\"\ndescription: d\ntools: Read\n---\n",
+        "---\nname: 'k-a'\ndescription: d\ntools: Read\n---\n",
     ] {
         let found = claude_files(&[(".claude/agents/k-a.md", text)]);
         assert_eq!(found.len(), 1, "{text:?}");
         assert_eq!(found[0].tools, listed(&["Read"]), "{text:?}");
     }
     // A plain name for another id is not this agent, even with an escape in it.
-    for text in ["---\nname: k-z\n---\n", "---\nname: \"k\\u002dz\"\n---\n"] {
+    for text in [
+        "---\nname: k-z\ndescription: d\n---\n",
+        "---\nname: \"k\\u002dz\"\n---\n",
+    ] {
         assert!(
             claude_files(&[(".claude/agents/k-a.md", text)]).is_empty(),
             "{text:?}"
@@ -1510,11 +1531,11 @@ fn a_sibling_whose_name_contains_the_id_resolves_to_its_own_file() {
     let (project, home) = (TempDir::new("cat-sib1"), TempDir::new("cat-sib2"));
     project.write(
         ".claude/agents/k-a.md",
-        b"---\nname: k-a\ntools: Read\n---\n",
+        b"---\nname: k-a\ndescription: d\ntools: Read\n---\n",
     );
     project.write(
         ".claude/agents/k-a-frontend.md",
-        b"---\nname: k-a-frontend\ntools: Bash\n---\n",
+        b"---\nname: k-a-frontend\ndescription: d\ntools: Bash\n---\n",
     );
     let catalog = catalog(&project, &home);
     let id = catalog.definitions("k-a");
@@ -1539,7 +1560,7 @@ fn the_orchestrator_names_that_contain_konductor_do_not_clash_with_konductor() {
     ] {
         project.write(
             &format!(".claude/agents/{name}.md"),
-            format!("---\nname: {name}\ntools: Read\n---\n").as_bytes(),
+            format!("---\nname: {name}\ndescription: d\ntools: Read\n---\n").as_bytes(),
         );
     }
     let found = catalog(&project, &home).definitions("konductor");
@@ -1558,7 +1579,7 @@ fn a_comment_on_another_agents_name_line_that_mentions_the_id_is_not_this_agent(
         let found = claude_files(&[
             (
                 ".claude/agents/k-a.md",
-                "---\nname: k-a\ntools: Read\n---\n",
+                "---\nname: k-a\ndescription: d\ntools: Read\n---\n",
             ),
             (".claude/agents/reviewer.md", text),
         ]);
@@ -1594,7 +1615,7 @@ fn a_lone_carriage_return_in_the_front_matter_makes_the_file_unreadable_when_the
 fn a_crlf_file_still_reads_and_a_lone_carriage_return_without_the_id_is_not_a_candidate() {
     let found = claude_files(&[(
         ".claude/agents/k-a.md",
-        "---\r\nname: k-a\r\ntools: Read\r\n---\r\n",
+        "---\r\nname: k-a\r\ndescription: d\r\ntools: Read\r\n---\r\n",
     )]);
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].tools, listed(&["Read"]));
@@ -1613,7 +1634,7 @@ fn a_crlf_file_still_reads_and_a_lone_carriage_return_without_the_id_is_not_a_ca
 #[test]
 fn a_plain_name_of_another_agent_whose_line_lacks_the_id_stays_readable() {
     for text in [
-        "---\nname: other-agent\ntools: Read\n---\n",
+        "---\nname: other-agent\ndescription: d\ntools: Read\n---\n",
         "---\nname: other-agent\t# x\ndescription: use k-a\n---\n",
     ] {
         assert!(
@@ -1624,14 +1645,14 @@ fn a_plain_name_of_another_agent_whose_line_lacks_the_id_stays_readable() {
     // A plain `name: k-a` still reads normally, with or without a comment after a space.
     let found = claude_files(&[(
         ".claude/agents/k-a.md",
-        "---\nname: k-a # the agent\ntools: Read\n---\n",
+        "---\nname: k-a # the agent\ndescription: d\ntools: Read\n---\n",
     )]);
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].tools, listed(&["Read"]));
     // A longer name that contains the id, a name with a space in it and a quoted name with a leading space are other
     // agents: readable, and not a candidate.
     for text in [
-        "---\nname: k-a-helper\n---\n",
+        "---\nname: k-a-helper\ndescription: d\n---\n",
         "---\nname: k-a b\n---\n",
         "---\nname: \" k-a\"\n---\n",
     ] {
@@ -1696,7 +1717,7 @@ fn a_manifest_cannot_exempt_a_markdown_file_that_sets_a_hook_server_mode_or_tool
         "allowedTools: [Bash]",
         "allowed-tools: Bash(git:*)",
     ] {
-        let text = format!("---\nname: k-a\n{key}\n---\nBody.\n");
+        let text = format!("---\nname: k-a\ndescription: d\n{key}\n---\nBody.\n");
         for path in [".claude/agents/k-a.md", ".claude/skills/s/SKILL.md"] {
             let repo = TempDir::new("scan-vouch-keys");
             repo.write(path, text.as_bytes());
@@ -1723,7 +1744,10 @@ fn a_manifest_still_exempts_a_markdown_file_that_cannot_carry_any_of_it() {
     ));
     assert!(scan_ok(repo.path(), None, &installed).is_empty());
     // A change after the install still counts, as before.
-    repo.write(".claude/skills/s/SKILL.md", b"---\nname: s\n---\nEdited.\n");
+    repo.write(
+        ".claude/skills/s/SKILL.md",
+        b"---\nname: s\ndescription: d\n---\nEdited.\n",
+    );
     assert_eq!(
         names(&scan_ok(repo.path(), None, &installed)),
         [".claude/skills/s/SKILL.md"]
@@ -1733,7 +1757,10 @@ fn a_manifest_still_exempts_a_markdown_file_that_cannot_carry_any_of_it() {
 #[test]
 fn a_manifest_does_not_exempt_a_markdown_file_whose_front_matter_cannot_be_read() {
     let cases: [(&str, &[u8]); 5] = [
-        ("quoted key", b"---\nname: k-a\n\"tools\": Bash\n---\n"),
+        (
+            "quoted key",
+            b"---\nname: k-a\ndescription: d\n\"tools\": Bash\n---\n",
+        ),
         (
             "lone carriage return between keys",
             b"---\nname: x\rtools: Bash\rpermissionMode: bypassPermissions\n---\n",
@@ -1741,9 +1768,12 @@ fn a_manifest_does_not_exempt_a_markdown_file_whose_front_matter_cannot_be_read(
         ("flow mapping", b"---\n{tools: Bash}\n---\n"),
         (
             "byte order mark",
-            b"\xef\xbb\xbf---\nname: k-a\ntools: Bash\n---\n",
+            b"\xef\xbb\xbf---\nname: k-a\ndescription: d\ntools: Bash\n---\n",
         ),
-        ("not UTF-8", b"---\nname: k-a\ntools: Bash\n\xff---\n"),
+        (
+            "not UTF-8",
+            b"---\nname: k-a\ndescription: d\ntools: Bash\n\xff---\n",
+        ),
     ];
     for (label, bytes) in cases {
         let repo = TempDir::new("scan-vouch-unreadable");
@@ -1767,7 +1797,7 @@ fn a_manifest_does_not_exempt_a_markdown_file_with_a_dash_run_in_its_front_matte
         ),
         (
             "in a comment",
-            b"---\nname: k-a\n# a --- b\ndescription: a\n---\n",
+            b"---\nname: k-a\ndescription: d\n# a --- b\ndescription: a\n---\n",
         ),
         (
             "indented in a block scalar",
@@ -1808,7 +1838,10 @@ fn link(target: std::path::PathBuf, at: std::path::PathBuf) {
 #[test]
 fn a_symlinked_agent_file_shows_its_tools_in_the_catalog() {
     let (project, home) = (TempDir::new("cat-link-p"), TempDir::new("cat-link-h"));
-    project.write("shared/k-a.md", b"---\nname: k-a\ntools: Read, Grep\n---\n");
+    project.write(
+        "shared/k-a.md",
+        b"---\nname: k-a\ndescription: d\ntools: Read, Grep\n---\n",
+    );
     link(
         project.path().join("shared/k-a.md"),
         project.path().join(".claude/agents/k-a.md"),
@@ -1827,8 +1860,14 @@ fn a_symlinked_agent_file_shows_its_tools_in_the_catalog() {
 #[test]
 fn a_symlinked_agent_file_that_duplicates_a_name_makes_the_agent_ambiguous() {
     let (project, home) = (TempDir::new("cat-dup-p"), TempDir::new("cat-dup-h"));
-    project.write(".claude/agents/k-a.md", b"---\nname: k-a\n---\n");
-    project.write("shared/other.md", b"---\nname: k-a\ntools: Bash\n---\n");
+    project.write(
+        ".claude/agents/k-a.md",
+        b"---\nname: k-a\ndescription: d\n---\n",
+    );
+    project.write(
+        "shared/other.md",
+        b"---\nname: k-a\ndescription: d\ntools: Bash\n---\n",
+    );
     link(
         project.path().join("shared/other.md"),
         project.path().join(".claude/agents/other.md"),
@@ -1841,7 +1880,10 @@ fn a_symlinked_agent_file_that_duplicates_a_name_makes_the_agent_ambiguous() {
 #[test]
 fn a_symlink_whose_stem_differs_from_the_name_is_ambiguous_too() {
     let (project, home) = (TempDir::new("cat-stem-p"), TempDir::new("cat-stem-h"));
-    project.write("shared/other.md", b"---\nname: k-a\ntools: Bash\n---\n");
+    project.write(
+        "shared/other.md",
+        b"---\nname: k-a\ndescription: d\ntools: Bash\n---\n",
+    );
     link(
         project.path().join("shared/other.md"),
         project.path().join(".claude/agents/other.md"),
@@ -2002,7 +2044,10 @@ fn no_disguised_name_reads_as_another_agent_here_while_the_yaml_loader_reads_the
         ),
     ];
     for (label, front, alias) in forms {
-        let ours = claude_files(&[(".claude/agents/k-a.md", &format!("---\n{front}---\n"))]);
+        let ours = claude_files(&[(
+            ".claude/agents/k-a.md",
+            &format!("---\n{front}description: d\n---\n"),
+        )]);
         let ours_is_other = ours.is_empty();
         match loader_name(front) {
             Ok(name) => {
@@ -2070,7 +2115,7 @@ fn no_disguised_name_reads_as_another_agent_here_while_the_yaml_loader_reads_the
         ),
     ];
     for (label, front) in lenient {
-        let text = format!("---\n{front}---\n");
+        let text = format!("---\n{front}description: d\n---\n");
         let ours = claude_files_for("k-architect", &[(".claude/agents/other.md", &text)]);
         assert!(!ours.is_empty(), "{label}: reads as another agent here");
     }
@@ -2124,7 +2169,7 @@ fn a_dash_run_in_a_name_value_cannot_hide_the_agent_behind_another_name() {
     // The harness reads `name: k-architect` and `permissionMode: bypassPermissions`, and stops at the first `---`.
     for text in [
         "---\npermissionMode: bypassPermissions\nname: k-architect---\n---\n",
-        "---\nname: k-architect---\n---\n",
+        "---\nname: k-architect---\ndescription: d\n---\n",
         "---\nname: k-architect --- x\ntools: Read\n---\n",
         "---\nname: \"k-architect---\"\n---\n",
     ] {
@@ -2138,7 +2183,7 @@ fn a_dash_run_in_a_name_value_cannot_hide_the_agent_behind_another_name() {
 fn a_dash_run_in_a_file_that_does_not_mention_the_id_is_not_that_agent() {
     let id = "k-architect";
     for (label, lines) in DASH_RUN_LINES {
-        let text = format!("---\nname: k-b\n{lines}---\n");
+        let text = format!("---\nname: k-b\ndescription: d\n{lines}---\n");
         assert!(
             claude_files_for(id, &[(".claude/agents/other.md", &text)]).is_empty(),
             "{label}"
@@ -2155,7 +2200,7 @@ fn a_hyphen_run_shorter_than_three_and_a_closing_line_of_its_own_stay_readable()
     );
     // The usual file, closed by a line that is `---` alone, with trailing space allowed.
     assert_eq!(
-        claude("---\nname: k-a\ntools: Read, Grep\n---  \nBody.\n"),
+        claude("---\nname: k-a\ndescription: d\ntools: Read, Grep\n---  \nBody.\n"),
         listed(&["Read", "Grep"])
     );
     // A file that names another agent stays another agent, and one with no id mention stays out.
@@ -2175,8 +2220,8 @@ fn an_agent_file_that_is_not_utf8_or_opens_in_another_form_is_still_looked_at() 
     assert_eq!(catalog(&project, &home).definitions(id).len(), 1);
     // The opening line is not the exact `---` this build takes, and the text names the id: the file may declare it.
     for text in [
-        "\u{feff}---\nname: k-architect\n---\n",
-        "\n---\nname: k-architect\n---\n",
+        "\u{feff}---\nname: k-architect\ndescription: d\n---\n",
+        "\n---\nname: k-architect\ndescription: d\n---\n",
         "---yaml\nname: k-architect\n---\n",
     ] {
         let found = claude_files_for(id, &[(".claude/agents/other.md", text)]);
@@ -2185,8 +2230,8 @@ fn an_agent_file_that_is_not_utf8_or_opens_in_another_form_is_still_looked_at() 
     }
     // Without the id in the text, the same openings are not this agent, and plain text with no fence is not either.
     for text in [
-        "\u{feff}---\nname: k-b\n---\n",
-        "\n---\nname: k-b\n---\n",
+        "\u{feff}---\nname: k-b\ndescription: d\n---\n",
+        "\n---\nname: k-b\ndescription: d\n---\n",
         "---yaml\nname: k-b\n---\n",
         "no front matter, k-architect in the body\n",
     ] {
@@ -2202,7 +2247,7 @@ fn definitions_beside(sibling: &[u8]) -> Vec<workflow_core::ports::AgentDefiniti
     let (project, home) = (TempDir::new("cat-sib1"), TempDir::new("cat-sib2"));
     project.write(
         ".claude/agents/k-developer.md",
-        b"---\nname: k-developer\ntools: Read\n---\nBody.\n",
+        b"---\nname: k-developer\ndescription: d\ntools: Read\n---\nBody.\n",
     );
     project.write(".claude/agents/reviewer.md", sibling);
     catalog(&project, &home).definitions("k-developer")
@@ -2224,11 +2269,11 @@ fn a_sibling_that_names_the_id_only_in_its_body_or_after_a_dash_run_is_not_a_can
         // The opening fence is in a form this build does not take, and only the body names the id.
         (
             "byte order mark",
-            "\u{feff}---\nname: reviewer\n---\nHand it to k-developer.\n".as_bytes(),
+            "\u{feff}---\nname: reviewer\ndescription: d\n---\nHand it to k-developer.\n".as_bytes(),
         ),
         (
             "blank line first",
-            b"\n---\nname: reviewer\n---\nHand it to k-developer.\n",
+            b"\n---\nname: reviewer\ndescription: d\n---\nHand it to k-developer.\n",
         ),
         (
             "---yaml",
@@ -2272,7 +2317,7 @@ fn a_sibling_that_names_the_id_in_its_front_matter_before_a_dash_run_is_still_un
     for text in [
         "---\nname: k-architect\ndescription: does x---y\ntools: Read\n---\n",
         "---\npermissionMode: bypassPermissions\nname: k-architect---\n---\n",
-        "---\nname: k-architect---\n---\n",
+        "---\nname: k-architect---\ndescription: d\n---\n",
     ] {
         let found = claude_files_for(id, &[(".claude/agents/k-architect.md", text)]);
         assert_eq!(found.len(), 1, "{text:?}");
@@ -2288,16 +2333,16 @@ fn a_sibling_that_names_the_id_in_its_front_matter_before_a_dash_run_is_still_un
 fn an_indented_line_after_an_inline_tools_value_makes_the_tools_unknown() {
     for text in [
         // a continuation that starts with a comma, and one that is a word
-        "---\nname: k-a\ntools: Read\n  , Write\n---\n",
-        "---\nname: k-a\ntools: Read\n  Write\n---\n",
-        "---\nname: k-a\ntools: Read\n\t, Write\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: Read\n  , Write\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: Read\n  Write\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: Read\n\t, Write\n---\n",
         // a trailing comma, then the continuation
-        "---\nname: k-a\ntools: Read,\n  Bash\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: Read,\n  Bash\n---\n",
         // a list item under an inline value
-        "---\nname: k-a\ntools: Read\n  - *\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: Read\n  - *\n---\n",
         // blank and comment lines between do not end the value for the reader
-        "---\nname: k-a\ntools: Read\n\n# c\n  Write\n---\n",
-        "---\nname: k-a\ntools: [Read]\n  Write\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: Read\n\n# c\n  Write\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: [Read]\n  Write\n---\n",
     ] {
         assert!(
             matches!(claude(text), AgentTools::Unknown(why) if why.contains("indented line")),
@@ -2306,15 +2351,15 @@ fn an_indented_line_after_an_inline_tools_value_makes_the_tools_unknown() {
     }
     // An indented line that belongs to the next key, or a comment, is not a continuation.
     assert_eq!(
-        claude("---\nname: k-a\ntools: Read\nmodel: x\n  more\n---\n"),
+        claude("---\nname: k-a\ndescription: d\ntools: Read\nmodel: x\n  more\n---\n"),
         listed(&["Read"])
     );
     assert_eq!(
-        claude("---\nname: k-a\ntools: Read\n---\n  indented body\n"),
+        claude("---\nname: k-a\ndescription: d\ntools: Read\n---\n  indented body\n"),
         listed(&["Read"])
     );
     assert_eq!(
-        claude("---\nname: k-a\ntools: Read\n# c\nmodel: x\n---\n"),
+        claude("---\nname: k-a\ndescription: d\ntools: Read\n# c\nmodel: x\n---\n"),
         listed(&["Read"])
     );
 }
@@ -2324,18 +2369,18 @@ fn a_star_anywhere_in_a_tools_list_means_every_tool() {
     // The existing form for a list: the item `*` stands alone, as the other items add nothing. It is not
     // `EveryToolNonePreApproved`, which says the key pre-approves none, and a `*` rule in the list pre-approves all.
     for text in [
-        "---\nname: k-a\ntools: Read, *\n---\n",
-        "---\nname: k-a\ntools: Task,*\n---\n",
-        "---\nname: k-a\ntools: \"*\"\n---\n",
-        "---\nname: k-a\ntools: [Read, *]\n---\n",
-        "---\nname: k-a\ntools:\n  - Read\n  - \"*\"\n---\n",
-        "---\nname: k-a\ntools:\n- Read\n- '*'\n- Bash\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: Read, *\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: Task,*\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: \"*\"\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: [Read, *]\n---\n",
+        "---\nname: k-a\ndescription: d\ntools:\n  - Read\n  - \"*\"\n---\n",
+        "---\nname: k-a\ndescription: d\ntools:\n- Read\n- '*'\n- Bash\n---\n",
     ] {
         assert_eq!(claude(text), listed(&["*"]), "{text:?}");
     }
     // A pattern that only ends in `*` is not every tool.
     assert_eq!(
-        claude("---\nname: k-a\ntools: Read, mcp__aws-mcp__*\n---\n"),
+        claude("---\nname: k-a\ndescription: d\ntools: Read, mcp__aws-mcp__*\n---\n"),
         listed(&["Read", "mcp__aws-mcp__*"])
     );
 }
@@ -2493,7 +2538,7 @@ fn a_manifest_cannot_exempt_a_file_that_is_not_markdown() {
 
 #[test]
 fn a_memory_key_is_a_carrying_key_for_the_manifest() {
-    let text = b"---\nname: k-a\nmemory: project\n---\nBody.\n";
+    let text = b"---\nname: k-a\ndescription: d\nmemory: project\n---\nBody.\n";
     for path in [".claude/agents/k-a.md", ".claude/skills/s/SKILL.md"] {
         let repo = TempDir::new("scan-vouch-memory");
         repo.write(path, text);
@@ -2849,13 +2894,14 @@ fn a_claude_memory_key_with_a_tools_list_leaves_the_tools_unknown() {
         "'user'",
         "local # x",
     ] {
-        let text = format!("---\nname: k-a\ntools: Read\nmemory: {memory}\n---\n");
+        let text = format!("---\nname: k-a\ndescription: d\ntools: Read\nmemory: {memory}\n---\n");
         assert!(
             matches!(claude(&text), AgentTools::Unknown(_)),
             "memory: {memory}"
         );
         // The order of the keys does not matter.
-        let text = format!("---\nname: k-a\nmemory: {memory}\ntools: [Read]\n---\n");
+        let text =
+            format!("---\nname: k-a\ndescription: d\nmemory: {memory}\ntools: [Read]\n---\n");
         assert!(
             matches!(claude(&text), AgentTools::Unknown(_)),
             "memory: {memory}"
@@ -2863,12 +2909,12 @@ fn a_claude_memory_key_with_a_tools_list_leaves_the_tools_unknown() {
     }
     // With no `tools` key every tool is available anyway, and a `memory` value that grants nothing leaves the list.
     assert_eq!(
-        claude("---\nname: k-a\nmemory: project\n---\n"),
+        claude("---\nname: k-a\ndescription: d\nmemory: project\n---\n"),
         AgentTools::EveryToolNonePreApproved
     );
     for text in [
-        "---\nname: k-a\ntools: Read\nmemory: none\n---\n",
-        "---\nname: k-a\ntools: Read\nmemoryless: project\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: Read\nmemory: none\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: Read\nmemoryless: project\n---\n",
         "---\nname: k-a\ntools: Read\ndescription: memory: project\n---\n",
     ] {
         assert_eq!(claude(text), listed(&["Read"]), "{text:?}");
@@ -2876,7 +2922,7 @@ fn a_claude_memory_key_with_a_tools_list_leaves_the_tools_unknown() {
     // The key is also one that the agent sets besides its tools.
     let found = claude_files(&[(
         ".claude/agents/k-a.md",
-        "---\nname: k-a\ntools: Read\nmemory: project\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: Read\nmemory: project\n---\n",
     )]);
     assert_eq!(found[0].also_sets, ["memory"]);
 }
@@ -2885,7 +2931,7 @@ fn a_claude_memory_key_with_a_tools_list_leaves_the_tools_unknown() {
 
 #[test]
 fn a_kiro_markdown_agent_at_any_depth_or_as_a_dotfile_is_found_with_unknown_tools() {
-    let md = "---\nname: k-architect\ntools: [shell]\npermissions:\n  rules:\n    - capability: shell\n      effect: allow\n---\nbody\n";
+    let md = "---\nname: k-architect\ndescription: d\ntools: [shell]\npermissions:\n  rules:\n    - capability: shell\n      effect: allow\n---\nbody\n";
     for path in [
         ".kiro/agents/x.md",
         ".kiro/agents/a/x.md",
@@ -2902,7 +2948,7 @@ fn a_kiro_markdown_agent_at_any_depth_or_as_a_dotfile_is_found_with_unknown_tool
     }
     // The name is read as for a Claude file: another name, or the id only in the body, is not this agent.
     for text in [
-        "---\nname: k-other\n---\nk-architect\n",
+        "---\nname: k-other\ndescription: d\n---\nk-architect\n",
         "---\nname: k-other\ndescription: k-architect\n---\n",
         "---\ndescription: k-architect\n---\n",
         "no front matter k-architect\n",
@@ -2931,7 +2977,10 @@ fn a_kiro_markdown_agent_with_no_name_takes_its_file_stem_and_is_ambiguous() {
     )
     .is_empty());
     assert!(kiro_files(
-        &[(".kiro/agents/k-architect.md", "---\nname: k-other\n---\n")],
+        &[(
+            ".kiro/agents/k-architect.md",
+            "---\nname: k-other\ndescription: d\n---\n"
+        )],
         "k-architect"
     )
     .is_empty());
@@ -2985,9 +3034,9 @@ fn a_dash_run_inside_a_line_of_a_kiro_markdown_front_matter_does_not_hide_the_na
     assert!(matches!(found[0].tools, AgentTools::Unknown(_)));
     // A `name` value with a dash run in it is another agent, and a name after a closing line is not read.
     for text in [
-        "---\nname: k-architect---x\n---\n",
-        "---\ndescription: a---b\nname: k-other\n---\nname: k-architect\n",
-        "---\n----\nname: k-architect\n---\n",
+        "---\nname: k-architect---x\ndescription: d\n---\n",
+        "---\ndescription: a---b\nname: k-other\n---\nname: k-architect\ndescription: d\n",
+        "---\n----\nname: k-architect\ndescription: d\n---\n",
         "---\n---x\nname: k-architect\n---\n",
         "---\n--- # c\nname: k-architect\n---\n",
     ] {
@@ -3088,7 +3137,7 @@ fn the_prompt_file_of_a_kiro_json_agent_is_not_a_second_declaration() {
             (".kiro/agents/k-architect.json", json),
             (
                 ".kiro/agents/prompts/k-architect.md",
-                "---\nname: k-architect\n---\nbody\n",
+                "---\nname: k-architect\ndescription: d\n---\nbody\n",
             ),
         ],
         "k-architect",
@@ -3179,7 +3228,7 @@ fn a_kiro_json_agent_in_a_subfolder_is_read_like_a_top_level_one() {
 #[test]
 fn two_kiro_files_of_any_kind_or_depth_that_declare_one_id_are_ambiguous() {
     let json = r#"{"name":"k-architect","allowedTools":["fs_read"]}"#;
-    let md = "---\nname: k-architect\n---\n";
+    let md = "---\nname: k-architect\ndescription: d\n---\n";
     for files in [
         [(".kiro/agents/a.json", json), (".kiro/agents/sub/b.md", md)],
         [(".kiro/agents/a/x.md", md), (".kiro/agents/b/y.md", md)],
@@ -3205,7 +3254,10 @@ fn a_kiro_markdown_or_subfolder_agent_in_the_project_hides_the_home_agent() {
         ".kiro/agents/k-architect.json",
         br#"{"name":"k-architect","allowedTools":["fs_read"]}"#,
     );
-    project.write(".kiro/agents/a/b/x.md", b"---\nname: k-architect\n---\n");
+    project.write(
+        ".kiro/agents/a/b/x.md",
+        b"---\nname: k-architect\ndescription: d\n---\n",
+    );
     let found: Vec<_> = catalog(&project, &home)
         .definitions("k-architect")
         .into_iter()
@@ -3285,7 +3337,7 @@ fn a_claude_memory_value_in_any_form_but_a_plain_other_word_leaves_the_tools_unk
         "\"none\"",
     ] {
         let text = format!(
-            "---\nname: k-a\ntools: Read\nmemory:{}{memory}\n---\n",
+            "---\nname: k-a\ndescription: d\ntools: Read\nmemory:{}{memory}\n---\n",
             if memory.starts_with('\t') { "" } else { " " }
         );
         assert!(
@@ -3295,20 +3347,20 @@ fn a_claude_memory_value_in_any_form_but_a_plain_other_word_leaves_the_tools_unk
     }
     // The value on the next indented line, a double-quoted value continued with a backslash, and a block scalar body.
     for text in [
-        "---\nname: k-a\ntools: Read\nmemory:\n  project\n---\n",
-        "---\nname: k-a\ntools: Read\nmemory: none\n  user\n---\n",
-        "---\nname: k-a\ntools: Read\nmemory: \"proj\\\n  ect\"\n---\n",
-        "---\nname: k-a\ntools: Read\nmemory: |-\n  project\n---\n",
-        "---\nname: k-a\ntools: Read\nmemory: >-\n  user\n---\n",
-        "---\nname: k-a\nmemory: &a user\ntools: [Read]\nx: *a\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: Read\nmemory:\n  project\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: Read\nmemory: none\n  user\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: Read\nmemory: \"proj\\\n  ect\"\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: Read\nmemory: |-\n  project\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: Read\nmemory: >-\n  user\n---\n",
+        "---\nname: k-a\ndescription: d\nmemory: &a user\ntools: [Read]\nx: *a\n---\n",
     ] {
         assert!(matches!(claude(text), AgentTools::Unknown(_)), "{text:?}");
     }
     // A plain word that is not `user`, `project` or `local` grants nothing, with or without a comment.
     for text in [
-        "---\nname: k-a\ntools: Read\nmemory: none\n---\n",
-        "---\nname: k-a\ntools: Read\nmemory: disabled # c\n---\n",
-        "---\nname: k-a\ntools: Read\nmemory:  off  \n---\n",
+        "---\nname: k-a\ndescription: d\ntools: Read\nmemory: none\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: Read\nmemory: disabled # c\n---\n",
+        "---\nname: k-a\ndescription: d\ntools: Read\nmemory:  off  \n---\n",
         "---\nname: k-a\ntools: Read\nmemory: none\n# c\ndescription: x\n---\n",
     ] {
         assert_eq!(claude(text), listed(&["Read"]), "{text:?}");
@@ -3674,7 +3726,7 @@ enum Verdict {
 
 fn check(bed: &Bed, case: &Case) -> Verdict {
     let front = case.front();
-    let text = format!("---\n{front}---\n");
+    let text = format!("---\n{front}description: d\n---\n");
     let Some(entries) = harness_front_matter(&text).and_then(oracle_entries) else {
         return Verdict::Skipped;
     };
@@ -3764,4 +3816,864 @@ fn generated_front_matter_that_yaml_reads_as_the_id_or_a_carrying_key_never_slip
         cut_names > 100,
         "only {cut_names} cases with a `---` read `name` as the id"
     );
+}
+
+// --- files that the real harness reads differently from what the catalog used to show --------------------------------
+
+#[test]
+fn a_claude_file_with_no_description_is_skipped_as_claude_code_skips_it() {
+    let (repo, home) = (TempDir::new("desc-repo"), TempDir::new("desc-home"));
+    repo.mkdir(".git");
+    repo.write(
+        "app/.claude/agents/k-a.md",
+        b"---\nname: k-a\ntools: Write\n---\n",
+    );
+    repo.write(
+        ".claude/agents/k-a.md",
+        b"---\nname: k-a\ndescription: d\ntools: Bash\n---\n",
+    );
+    let project = repo.path().join("app");
+    let folders = config_folders(&project, Some(home.path()));
+    let c = FileAgentCatalog::new(&project, Some(home.path())).with_folders_above(&folders[1..]);
+    let found = c.definitions("k-a");
+    assert_eq!(found[0].tools, listed(&["Bash"]));
+    assert!(!found[0].ambiguous);
+    // An empty value, or a block header with nothing under it, is no description either.
+    for text in [
+        "---\nname: k-a\ndescription:\ntools: Write\n---\n",
+        "---\nname: k-a\ndescription: ''\ntools: Write\n---\n",
+        "---\nname: k-a\ndescription: >\ntools: Write\n---\n",
+    ] {
+        repo.write("app/.claude/agents/k-a.md", text.as_bytes());
+        let c =
+            FileAgentCatalog::new(&project, Some(home.path())).with_folders_above(&folders[1..]);
+        assert_eq!(c.definitions("k-a")[0].tools, listed(&["Bash"]), "{text:?}");
+    }
+    // A description on the lines below the key, or in a block, counts.
+    for text in [
+        "---\nname: k-a\ndescription: >\n  Reviews code.\ntools: Write\n---\n",
+        "---\nname: k-a\ndescription:\n  Reviews code.\ntools: Write\n---\n",
+    ] {
+        repo.write("app/.claude/agents/k-a.md", text.as_bytes());
+        let c =
+            FileAgentCatalog::new(&project, Some(home.path())).with_folders_above(&folders[1..]);
+        assert_eq!(
+            c.definitions("k-a")[0].tools,
+            listed(&["Write"]),
+            "{text:?}"
+        );
+    }
+    // A form this build cannot read as present or absent makes the agent ambiguous.
+    repo.write(
+        "app/.claude/agents/k-a.md",
+        b"---\nname: k-a\ndescription: *d\ntools: Write\n---\n",
+    );
+    let c = FileAgentCatalog::new(&project, Some(home.path())).with_folders_above(&folders[1..]);
+    assert!(c.definitions("k-a")[0].ambiguous);
+}
+
+/// Whether the agent `k-a` is ambiguous when `nearer` is the only file, and when a complete file for the same id is in
+/// the home folder too. `kiro` picks the harness. The reason is returned for the second case.
+fn alone_and_shadowed(kiro: bool, nearer: &str) -> (bool, bool, String) {
+    let place = |with_farther: bool| {
+        let (project, home) = (TempDir::new("shadow-p"), TempDir::new("shadow-h"));
+        if kiro {
+            project.write(".kiro/agents/k-a.json", nearer.as_bytes());
+            if with_farther {
+                home.write(
+                    ".kiro/agents/k-a.json",
+                    br#"{"name":"k-a","allowedTools":["fs_read"]}"#,
+                );
+            }
+        } else {
+            project.write(".claude/agents/k-a.md", nearer.as_bytes());
+            if with_farther {
+                home.write(
+                    ".claude/agents/k-a.md",
+                    b"---\nname: k-a\ndescription: d\ntools: Read\n---\n",
+                );
+            }
+        }
+        let found = catalog(&project, &home).definitions("k-a");
+        let first = found.first().expect("a definition");
+        let why = match &first.tools {
+            AgentTools::Unknown(why) => why.clone(),
+            _ => String::new(),
+        };
+        (first.ambiguous, why)
+    };
+    let (alone, _) = place(false);
+    let (shadowed, why) = place(true);
+    (alone, shadowed, why)
+}
+
+#[test]
+fn a_nearer_kiro_file_with_a_farther_one_must_match_a_shape_kiro_loads() {
+    // Each is refused when a farther file declares the id, and accepted alone. Each was observed to make Kiro CLI 3.7.1
+    // skip the file and use the next one.
+    for body in [
+        r#""allowedTools":"execute_bash""#,
+        r#""allowedTools":[null]"#,
+        r#""allowedTools":null"#,
+        r#""tools":5"#,
+        r#""tools":null"#,
+        r#""prompt":5"#,
+        r#""model":5"#,
+        r#""description":5"#,
+        r#""welcomeMessage":5"#,
+        r#""keyboardShortcut":5"#,
+        r#""includeMcpJson":1"#,
+        r#""includeMcpJson":null"#,
+        r#""useLegacyMcpJson":"x""#,
+        r#""resources":"x""#,
+        r#""resources":null"#,
+        r#""resources":[5]"#,
+        r#""resources":["README.md"]"#,
+        r#""resources":[""]"#,
+        r#""resources":[{"type":"knowledgeBase"}]"#,
+        r#""resources":[{"type":"knowledgeBase","source":"file://d","name":"D","indexType":"other"}]"#,
+        r#""resources":[{"type":"knowledgeBase","source":"file://d","name":"D","zzz":1}]"#,
+        r#""$schema":5"#,
+        r#""toolsSettings":5"#,
+        r#""toolsSettings":null"#,
+        r#""toolAliases":[]"#,
+        r#""toolAliases":{"a":5}"#,
+        r#""hooks":"x""#,
+        r#""hooks":null"#,
+        r#""hooks":{"agentSpawn":"x"}"#,
+        r#""hooks":{"agentSpawn":[5]}"#,
+        r#""hooks":{"agentSpawn":[{"command":5}]}"#,
+        r#""hooks":{"agentSpawn":[{}]}"#,
+        r#""hooks":{"bogus":[{"command":"c"}]}"#,
+        r#""hooks":{"stop":[{"command":"c","timeout_ms":"x"}]}"#,
+        r#""hooks":{"stop":[{"command":"c","timeout_ms":-1}]}"#,
+        r#""hooks":{"stop":[{"command":"c","timeout_ms":1.5}]}"#,
+        r#""hooks":{"stop":[{"command":"c","max_output_size":"x"}]}"#,
+        r#""hooks":{"stop":[{"command":"c","cache_ttl_seconds":"x"}]}"#,
+        r#""hooks":{"stop":[{"command":"c","matcher":5}]}"#,
+        r#""hooks":[{"command":"c"}]"#,
+        r#""hooks":[{"name":"stop-0","action":{"type":"command"}}]"#,
+        r#""mcpServers":[]"#,
+        r#""mcpServers":{"a":5}"#,
+        r#""mcpServers":{"a":{"command":5}}"#,
+        r#""mcpServers":{"a":{"command":"c","args":"x"}}"#,
+        r#""mcpServers":{"a":{"command":"c","args":null}}"#,
+        r#""mcpServers":{"a":{"command":"c","env":{"K":null}}}"#,
+        r#""mcpServers":{"a":{"command":"c","timeout":"x"}}"#,
+        r#""mcpServers":{"a":{"command":"c","timeout":-1}}"#,
+        r#""mcpServers":{"a":{"command":"c","timeout":1.5}}"#,
+        r#""mcpServers":{"a":{"command":"c","disabled":"x"}}"#,
+        r#""mcpServers":{"a":{"command":"c","disabledTools":5}}"#,
+        r#""mcpServers":{"a":{"url":5}}"#,
+        r#""mcpServers":{"a":{"url":"u","headers":[]}}"#,
+        r#""mcpServers":{"a":{"url":"u","headers":{"a":5}}}"#,
+        r#""mcpServers":{"a":{"url":"u","type":5}}"#,
+        r#""mcpServers":{"a":{"url":"u","oauth":5}}"#,
+        r#""mcpServers":{"a":{"url":"u","oauth":{"redirectUri":5}}}"#,
+        r#""mcpServers":{"a":{"command":"c","zzz":1}}"#,
+        // A server with none of `command`, `url` and `type`.
+        r#""mcpServers":{"a":{}}"#,
+        r#""mcpServers":{"a":{"args":["x"]}}"#,
+        r#""mcpServers":{"a":{"timeout":5}}"#,
+        r#""mcpServers":{"a":{"disabled":true}}"#,
+        r#""mcpServers":{"a":{"headers":{}}}"#,
+        // `$schema` must be a string for Kiro CLI 2.
+        r#""$schema":null"#,
+        // A `file://` prompt that does not resolve to a file that reads as UTF-8.
+        r#""prompt":"file://./nothere.md""#,
+        r#""prompt":"file://""#,
+        r#""prompt":"file://*.md""#,
+        r#""prompt":"file://~/x""#,
+        // A key that a typed object repeats.
+        r#""description":"d","description":"e""#,
+        r#""prompt":"a","prompt":"b""#,
+        r#""tools":["a"],"tools":["b"]"#,
+        r#""resources":[],"resources":[]"#,
+        r#""hooks":{"stop":[{"command":"c","command":"c"}]}"#,
+        r#""mcpServers":{"a":{"command":"c","command":"d"}}"#,
+        r#""toolsSettings":{},"toolsSettings":{}"#,
+        // The rules of a V3 file.
+        r#""permissions":5"#,
+        r#""permissions":{"rules":null}"#,
+        r#""permissions":{"rules":5}"#,
+        r#""permissions":{"rules":[{}]}"#,
+        r#""permissions":{"rules":["x"]}"#,
+        r#""permissions":{"rules":[{"capability":"fs_read","effect":"prompt"}]}"#,
+        r#""permissions":{"rules":[{"capability":"fs_read","effect":"ALLOW"}]}"#,
+        r#""permissions":{"rules":[{"capability":"fs_read"}]}"#,
+        r#""permissions":{"rules":[{"effect":"allow"}]}"#,
+        r#""permissions":{"rules":[{"capability":5,"effect":"allow"}]}"#,
+        r#""permissions":{"rules":[{"capability":"fs_read","effect":"allow","match":null}]}"#,
+        r#""permissions":{"rules":[{"capability":"fs_read","effect":"allow","match":[5]}]}"#,
+        r#""permissions":{"rules":[{"capability":"fs_read","effect":"allow","match":"x"}]}"#,
+        // The list of hooks of a V3 file.
+        r#""permissions":{"rules":[]},"hooks":[{}]"#,
+        r#""permissions":{"rules":[]},"hooks":[5]"#,
+        r#""permissions":{"rules":[]},"hooks":[null]"#,
+        r#""permissions":{"rules":[]},"hooks":[{"trigger":"stop","action":{"type":"command","command":"c"}}]"#,
+        r#""permissions":{"rules":[]},"hooks":[{"name":5,"trigger":"stop","action":{"type":"command","command":"c"}}]"#,
+        r#""permissions":{"rules":[]},"hooks":[{"name":"s","trigger":"stop"}]"#,
+        r#""permissions":{"rules":[]},"hooks":[{"name":"s","trigger":"stop","action":{"command":"c"}}]"#,
+        r#""permissions":{"rules":[]},"hooks":[{"name":"s","trigger":"stop","action":{"type":"bogus","command":"c"}}]"#,
+        r#""permissions":{"rules":[]},"hooks":[{"name":"s","trigger":"stop","action":{"type":"command","command":5}}]"#,
+        r#""permissions":{"rules":[]},"hooks":[{"name":"s","trigger":"stop","action":{"type":"command","command":""}}]"#,
+        r#""permissions":{"rules":[]},"hooks":[{"name":"s","trigger":"stop","action":{"type":"command","command":"c"},"timeout":"x"}]"#,
+        r#""permissions":{"rules":[]},"hooks":[{"name":"s","trigger":"stop","action":{"type":"command","command":"c"},"timeout":-1}]"#,
+        r#""permissions":{"rules":[]},"hooks":[{"name":"s","trigger":"stop","action":{"type":"command","command":"c"},"timeout":1.5}]"#,
+        r#""permissions":{"rules":[]},"hooks":[{"name":"s","trigger":"stop","action":{"type":"command","command":"c"},"matcher":5}]"#,
+        r#""permissions":{"rules":[]},"hooks":[{"trigger":"stop","command":"c"}]"#,
+        r#""hooks":{"stop":[{"command":""}]}"#,
+    ] {
+        let (alone, shadowed, why) =
+            alone_and_shadowed(true, &format!(r#"{{"name":"k-a",{body}}}"#));
+        assert!(!alone, "alone: {body}");
+        assert!(shadowed, "shadowed: {body}");
+        assert!(
+            why.contains(".kiro/agents/k-a.json")
+                && why.contains("Remove or rename one of the two files"),
+            "{body}: {why}"
+        );
+    }
+    // The field is named in the reason.
+    let (_, _, why) = alone_and_shadowed(
+        true,
+        r#"{"name":"k-a","mcpServers":{"a":{"command":"c","timeout":"x"}}}"#,
+    );
+    assert!(why.contains("`mcpServers.a.timeout`"), "{why}");
+    // A file that is empty or is not JSON, whose stem is the id (the farther file is the one Kiro CLI may run).
+    for text in ["", "not json", "{\"name\":"] {
+        let (alone, shadowed, why) = alone_and_shadowed(true, text);
+        assert!(!alone && shadowed, "{text:?}");
+        assert!(
+            why.contains("Remove or rename one of the two files"),
+            "{why}"
+        );
+    }
+}
+
+#[test]
+fn a_nearer_kiro_file_in_a_shape_kiro_loads_is_the_file_with_or_without_a_farther_one() {
+    // Observed to load on Kiro CLI 3.7.1. The first is what `kiro-cli agent create` writes.
+    for body in [
+        r#""description":"","prompt":null,"model":null,"allowedTools":[]"#,
+        r#""description":null,"welcomeMessage":null,"keyboardShortcut":null"#,
+        r#""$schema":"x""#,
+        r#""allowedTools":["fs_read"]"#,
+        r#""excludedTools":"x""#,
+        r#""toolsSettings":{"fs_write":{"allowedPaths":["a"]}}"#,
+        r#""allowedTools":[],"permissions":"x""#,
+        r#""temperature":0.5"#,
+        r#""resources":["file://x","skill://y"]"#,
+        r#""resources":[{"type":"knowledgeBase","source":"file://./d","name":"D"}]"#,
+        r#""resources":[{"type":"knowledgeBase","source":"file://./d","name":"D","description":"x","indexType":"fast","include":["a"],"exclude":["b"],"autoUpdate":true}]"#,
+        r#""resources":[{"type":"knowledgeBase","source":"file://./d","name":"D","description":null,"indexType":null,"include":null,"exclude":null,"autoUpdate":null}]"#,
+        r#""hooks":{}"#,
+        // The V3 list form, which only a V3 file (with `permissions.rules`) may have.
+        r#""permissions":{"rules":[]},"hooks":[{"name":"stop-0","trigger":"stop","action":{"type":"command","command":"c"}}]"#,
+        r#""permissions":{"rules":[]},"hooks":[{"name":"s","trigger":"stop","action":{"type":"command","command":"c"},"timeout":5,"matcher":"m"}]"#,
+        r#""permissions":{"rules":[{"capability":"zzz","effect":"ask","match":[],"extra":1},{"capability":"","effect":"deny","match":["a"]}]}"#,
+        // The file that `kiro-cli agent create` writes has `allowedTools` and `permissions`, and both engines load it.
+        r#""allowedTools":[],"permissions":{"rules":[{"capability":"fs_read","effect":"allow"}]},"kiroUpgrade":{}"#,
+        r#""allowedTools":[],"permissions":5"#,
+        // The V3 engine loads a server with only `args` and a null `$schema`, as the shipped V3 files write them.
+        r#""permissions":{"rules":[]},"$schema":null,"mcpServers":{"a":{"args":["x"]}}"#,
+        // A map may repeat a key.
+        r#""toolAliases":{"a":"b","a":"c"}"#,
+        r#""mcpServers":{"a":{"command":"c"},"a":{"command":"d"}}"#,
+        r#""mcpServers":{"a":{"command":"c","env":{"K":"1","K":"2"},"headers":{"H":"1","H":"2"}}}"#,
+        r#""hooks":{"stop":[{"command":"c"}],"stop":[]}"#,
+        r#""toolsSettings":{"x":{"a":1,"a":2},"x":{}}"#,
+        r#""hooks":{"agentSpawn":[{"command":"c"}],"stop":[]}"#,
+        r#""hooks":{"stop":[{"command":"c","timeout_ms":1000,"max_output_size":10,"cache_ttl_seconds":5,"matcher":"x"}]}"#,
+        r#""hooks":{"stop":[{"command":"c","matcher":null}]}"#,
+        r#""mcpServers":{}"#,
+        r#""mcpServers":{"a":{"command":""}}"#,
+        r#""mcpServers":{"a":{"url":"u"}}"#,
+        r#""mcpServers":{"a":{"type":"x"}}"#,
+        r#""mcpServers":{"a":{"command":"c","args":["x"],"env":{"K":"v"},"timeout":5,"disabled":true,"disabledTools":["t"]}}"#,
+        r#""mcpServers":{"a":{"command":"c","env":null}}"#,
+        r#""mcpServers":{"a":{"url":"u","headers":{"a":"b"},"type":"http","oauth":{"redirectUri":"x","zzz":"y"}}}"#,
+        r#""mcpServers":{"a":{"url":"u","type":null,"oauth":null}}"#,
+        r#""includeMcpJson":true,"prompt":"p","model":"m""#,
+    ] {
+        let (alone, shadowed, why) =
+            alone_and_shadowed(true, &format!(r#"{{"name":"k-a",{body}}}"#));
+        assert!(!alone, "alone: {body}");
+        assert!(!shadowed, "shadowed: {body}: {why}");
+    }
+}
+
+#[test]
+fn a_nearer_claude_file_with_a_farther_one_must_be_provably_simple_and_loaded() {
+    // Each is refused when a farther file declares the id, and accepted alone. The first rows are observed to make Claude
+    // Code 2.1.330 skip the file.
+    for front in [
+        "description: 0\n",
+        "description: false\n",
+        "description: 1.5\n",
+        "description: 0x10\n",
+        "description: .inf\n",
+        "description: []\n",
+        "description: {}\n",
+        "description: {a: b}\n",
+        "description: d\nhooks: x\n",
+        "description: d\nhooks: 5\n",
+        "description: d\nhooks: []\n",
+        "description: d\nhooks: {PreToolUse: 5}\n",
+        "description: d\nhooks:\n  PreToolUse:\n    - 5\n",
+        "description: d\nhooks:\n  PreToolUse:\n    - matcher: x\n",
+        // A top-level event key outside `hooks`.
+        "description: d\nPreToolUse: x\n",
+        "description: d\nPermissionRequest:\n  - a\n",
+        // The value of `description` on the next line.
+        "description:\n  - x\n",
+        "description:\n  a: b\n",
+        "description:\n  true\n",
+        // Front matter this build cannot prove is simple valid YAML.
+        "description: \"unclosed\n",
+        "description: d\ntools: - x\n",
+        "description: d\ntools: [a, b\n",
+        "description: d\ntools:\n  - a: b\n",
+        "description: d\nname: other\n",
+        "description: d\nnote: a: b\n",
+        "description: &a x\n",
+        "description: *a\n",
+        "description: !!str x\n",
+        "description: [x\n",
+        "description: d\ndescription: e\n",
+        // Hooks that this build refuses when shadowed: flow style with content, and a block entry with no `hooks` key.
+        "description: d\nhooks: {PreToolUse: [a]}\n",
+        "description: d\nhooks:\n  PreToolUse:\n    - matcher: Bash\n",
+        // Quoted and block scalars that look closed and are not valid YAML.
+        "description: \"a\" \"b\"\n",
+        "description: 'a' 'b'\n",
+        "description: \"a\\\"\n",
+        "description: 'it's'\n",
+        "description: \"bad \\q escape\"\n",
+        "description: \"\\u12\"\n",
+        "description: \"\\x4\"\n",
+        "description: d\nmodel: \"a\" \"b\"\n",
+        "description: ?\n",
+        "description: ? x\n",
+        "description: d\nfoo: ?\n",
+        "description: d\nfoo: >\n  aa\n b\n",
+        "description: d\nfoo: |x\n  t\n",
+        "description: d\nfoo: a\u{0}b\n",
+        "description: d\nfoo: a\u{7}b\n",
+        // A `description` that is not text, in the forms that a hand reading got wrong.
+        "description: |x\n  t\n",
+        "description: >x\n  t\n",
+        "description:\n  true\n",
+        "description:\n  5\n",
+        "description:\n  - a\n",
+        "description:\n  a: b\n",
+        "description:\n  x\n  - a\n",
+        "description: 0\t# x\n",
+    ] {
+        let (alone, shadowed, why) =
+            alone_and_shadowed(false, &format!("---\nname: k-a\n{front}---\n"));
+        assert!(!alone, "alone: {front:?}");
+        assert!(shadowed, "shadowed: {front:?}");
+        assert!(
+            why.contains(".claude/agents/k-a.md")
+                && why.contains("Remove or rename one of the two files"),
+            "{front:?}: {why}"
+        );
+    }
+}
+
+#[test]
+fn a_nearer_claude_file_in_simple_valid_front_matter_is_the_file_with_or_without_a_farther_one() {
+    for front in [
+        "description: d\n",
+        "description: yes\n",
+        "description: 2024-01-01\n",
+        "description: \"   \"\n",
+        "description: >\n  text\n",
+        "description: |\n  text: with colon\n",
+        "description:\n  Reviews code.\n",
+        "description: \"a: b\"\n",
+        "description: d\nhooks: {}\n",
+        "description: d\nhooks:\n",
+        "description: d\nhooks: ~\n",
+        "description: d\nhooks:\n  PreToolUse: []\n",
+        "description: d\nhooks:\n  PreToolUse:\n    - matcher: Bash\n      hooks:\n        - type: command\n",
+        "description: d\nPreToolUse: []\n",
+        "description: d\nPermissionRequest:\n",
+        "description: d\nmodel: 5\npermissionMode: [a]\nmaxTurns: x\nskills: 5\ncolor: [a]\n",
+        "description: d\ntools: 5\n",
+        "description: d\ntools: Read, Grep\n",
+        "description: d\ntools:\n  - Read\n  - Bash(git:*)\n",
+        "description: d\ntools:\n- Read\n",
+        "description: d\ndisallowedTools: [a, b]\n",
+        "description: d\ntools:\n- Read\ndisallowedTools:\n- Agent\n- Task\n",
+        // Scalars that are valid YAML, in the forms that a hand reading got wrong.
+        "description: |\n  # reviewer\n",
+        "description: |\n  # reviewer\n  text\n",
+        "description: >-\n  folded\n  text\n",
+        "description: |2\n    text\n",
+        "description: nULL\n",
+        "description: \"tab\\tok \\u00e9 \\x41\"\n",
+        "description: 'it''s'\n",
+        "description: \"a #b\" # c\n",
+        "description:\n  \"quoted below\"\n",
+        "description:\n  text below\n  and more\n",
+        "description: d\nfoo: ?x\n",
+        "description: d\nfoo: >\n  aa\n  b\n",
+        "description: d\nhooks: null\t# x\n",
+        "description: d\nhooks:\n  PreToolUse:\n    - hooks:\n        - type: command\n",
+        "description: d\nhooks:\n  PreToolUse:\n  - hooks:\n    - type: command\n",
+    ] {
+        let (alone, shadowed, why) = alone_and_shadowed(false, &format!("---\nname: k-a\n{front}---\n"));
+        assert!(!alone, "alone: {front:?}");
+        assert!(!shadowed, "shadowed: {front:?}: {why}");
+    }
+}
+
+#[test]
+fn a_kiro_name_with_spaces_around_it_is_the_agent_and_makes_it_ambiguous() {
+    let (project, home) = (TempDir::new("kiro-trim-p"), TempDir::new("kiro-trim-h"));
+    project.write(
+        ".kiro/agents/k-a.json",
+        br#"{"name":"k-a ","allowedTools":["execute_bash"]}"#,
+    );
+    home.write(
+        ".kiro/agents/k-a.json",
+        br#"{"name":"k-a","allowedTools":["fs_read"]}"#,
+    );
+    let found = catalog(&project, &home).definitions("k-a");
+    assert_eq!(found[0].placement, Placement::Project);
+    assert!(found[0].ambiguous);
+}
+
+/// What the catalog does with a nearer Claude file when a complete farther file for the same id is in the home folder.
+#[derive(Debug, PartialEq)]
+enum Near {
+    /// The nearer file is not the agent (it has no description, so Claude Code skips it) and the farther one is shown.
+    Skipped,
+    /// The nearer file is shown as the agent.
+    Accepted,
+    /// The agent is ambiguous.
+    Refused,
+}
+
+fn near_of(project: &TempDir, home: &TempDir, text: &str) -> Near {
+    project.write(".claude/agents/k-a.md", text.as_bytes());
+    let found = catalog(project, home).definitions("k-a");
+    match found.first() {
+        Some(d) if d.placement == Placement::Home => Near::Skipped,
+        Some(d) if d.ambiguous => Near::Refused,
+        Some(_) => Near::Accepted,
+        None => Near::Skipped,
+    }
+}
+
+/// What a YAML 1.2 reader makes of `front`: the root value of `key`, or `None` when it cannot read the text, has no such
+/// key or the root is not a mapping.
+fn yaml_root_value(front: &str, key: &str) -> Option<Yv> {
+    let entries = oracle_entries(front)?;
+    entries
+        .into_iter()
+        .find(|(k, _)| *k == Yv::Scalar(key.into()))
+        .map(|(_, v)| v)
+}
+
+/// Whether Claude Code loads a file whose `description` is `front`'s: the value is a non-empty string.
+/// A block scalar is a string whatever it says, so `block` skips the check for a null, a boolean or a number.
+fn yaml_loads_description(front: &str, block: bool) -> bool {
+    match yaml_root_value(front, "description") {
+        Some(Yv::Scalar(text)) => {
+            (block
+                || workflow_core::yaml::resolve_plain(&text)
+                    == workflow_core::yaml::ScalarKind::Str)
+                && !text.is_empty()
+        }
+        _ => false,
+    }
+}
+
+#[test]
+fn the_description_reading_agrees_with_a_yaml_reader_on_generated_forms() {
+    let inlines = [
+        "",
+        "null",
+        "Null",
+        "NULL",
+        "~",
+        "nULL",
+        "0",
+        "5",
+        "1.5",
+        "true",
+        "yes",
+        "x",
+        "a b",
+        "a: b",
+        "- a",
+        "\"q\"",
+        "\"q",
+        "'s'",
+        "'s",
+        "\"\"",
+        "''",
+        "|",
+        "|-",
+        "|2",
+        ">",
+        "|x",
+        ">x",
+        "|+",
+        "&a x",
+        "*a",
+        "!!str x",
+        "[x]",
+        "[x",
+        "{a: b}",
+        "?",
+        "? x",
+        "#c",
+        "\"a\" \"b\"",
+        "\"\\q\"",
+        "\"\\u00e9\"",
+        "'it''s'",
+        "\"a #b\"",
+        "x # c",
+        "x#c",
+    ];
+    let suffixes = ["", " # c", "\t# c"];
+    let belows = [
+        "",
+        "  text\n",
+        "  # reviewer\n",
+        "  true\n",
+        "  5\n",
+        "  - a\n",
+        "  a: b\n",
+        "  \"q\"\n",
+        "  null\n",
+        "  text\n  more\n",
+        " b\n  t\n",
+        "  text\n# col0\n",
+        "\ttext\n",
+        "  'x'\n",
+        "  \n  text\n",
+    ];
+    let (project, home) = (TempDir::new("desc-diff-p"), TempDir::new("desc-diff-h"));
+    home.write(
+        ".claude/agents/k-a.md",
+        b"---\nname: k-a\ndescription: far\ntools: Read\n---\n",
+    );
+    let (mut loads, mut skips, mut checked) = (0, 0, 0);
+    for inline in inlines {
+        for suffix in suffixes {
+            for below in belows {
+                let space = if inline.is_empty() && suffix.is_empty() {
+                    ""
+                } else {
+                    " "
+                };
+                let front =
+                    format!("name: k-a\ndescription:{space}{inline}{suffix}\n{below}tools: Read\n");
+                let near = near_of(&project, &home, &format!("---\n{front}---\n"));
+                let yaml_loads = yaml_loads_description(&front, inline.starts_with(['|', '>']));
+                checked += 1;
+                if yaml_loads {
+                    loads += 1;
+                    // A file the harness loads must not be passed over for the farther file.
+                    assert_ne!(
+                        near,
+                        Near::Skipped,
+                        "YAML loads it, the catalog skips it: {front:?}"
+                    );
+                } else {
+                    skips += 1;
+                    // A file the harness skips must not be shown as the agent when a farther file exists.
+                    assert_ne!(
+                        near,
+                        Near::Accepted,
+                        "YAML skips it, the catalog accepts it: {front:?}"
+                    );
+                }
+            }
+        }
+    }
+    println!("{checked} forms: YAML loads {loads}, skips {skips}");
+    assert!(loads > 100 && skips > 100, "{loads} / {skips}");
+}
+
+#[test]
+fn the_hooks_reading_agrees_with_a_yaml_reader_on_generated_forms() {
+    let inlines = [
+        "",
+        " null",
+        " ~",
+        " {}",
+        " []",
+        " x",
+        " {PreToolUse: []}",
+        " {PreToolUse: [a]}",
+        " |",
+        " &a",
+        " null\t# c",
+        " 5",
+    ];
+    let belows = [
+        "",
+        "  PreToolUse: []\n",
+        "  PreToolUse:\n    - matcher: x\n",
+        "  PreToolUse:\n    - matcher: x\n      hooks:\n        - type: command\n",
+        "  PreToolUse:\n    - hooks:\n        - type: command\n          command: ls\n",
+        "  PreToolUse:\n    - hooks: []\n",
+        "  PreToolUse:\n    - hooks: x\n",
+        "  PreToolUse:\n    - 5\n",
+        "  PreToolUse: x\n",
+        "  # c\n  Stop: []\n",
+        "  A: []\n  B:\n    - hooks:\n        - type: command\n",
+        "  PreToolUse:\n  - hooks:\n    - type: command\n",
+        "  PreToolUse:\n    - matcher: \"hooks: x\"\n",
+        "  PreToolUse:\n    -   hooks:\n          - type: command\n",
+        "  PreToolUse:\n    - matcher: x\n    - hooks:\n        - type: command\n",
+        "  PreToolUse:\n    - hooks:\n        - type: command\n  Stop: x\n",
+    ];
+    let (project, home) = (TempDir::new("hooks-diff-p"), TempDir::new("hooks-diff-h"));
+    home.write(
+        ".claude/agents/k-a.md",
+        b"---\nname: k-a\ndescription: far\ntools: Read\n---\n",
+    );
+    let (mut valid, mut invalid) = (0, 0);
+    for inline in inlines {
+        for below in belows {
+            let front = format!("name: k-a\ndescription: d\nhooks:{inline}\n{below}tools: Read\n");
+            let near = near_of(&project, &home, &format!("---\n{front}---\n"));
+            let yaml_valid = match yaml_root_value(&front, "hooks") {
+                Some(Yv::Scalar(text)) => {
+                    workflow_core::yaml::resolve_plain(&text)
+                        == workflow_core::yaml::ScalarKind::Null
+                }
+                Some(Yv::Map(events)) => events.iter().all(|(_, entries)| match entries {
+                    Yv::Seq(items) => items.iter().all(|entry| match entry {
+                        Yv::Map(pairs) => pairs.iter().any(|(k, v)| {
+                            *k == Yv::Scalar("hooks".into()) && matches!(v, Yv::Seq(_))
+                        }),
+                        _ => false,
+                    }),
+                    _ => false,
+                }),
+                _ => false,
+            };
+            if yaml_valid {
+                valid += 1;
+            } else {
+                invalid += 1;
+                assert_ne!(
+                    near,
+                    Near::Accepted,
+                    "YAML rejects hooks, the catalog accepts it: {front:?}"
+                );
+            }
+        }
+    }
+    println!("hooks forms: valid {valid}, invalid {invalid}");
+    assert!(valid > 10 && invalid > 50, "{valid} / {invalid}");
+}
+
+#[test]
+fn a_claude_description_that_yaml_reads_as_empty_or_not_text_is_not_shown_as_the_agent_with_a_farther_file(
+) {
+    let (project, home) = (TempDir::new("desc-skip-p"), TempDir::new("desc-skip-h"));
+    home.write(
+        ".claude/agents/k-a.md",
+        b"---\nname: k-a\ndescription: far\ntools: Read\n---\n",
+    );
+    // Null and the empty string are no description: Claude Code skips the file, and so does the catalog.
+    for value in ["null\t# x", "~\t# x", "Null", "''", "\"\"", "|", ">"] {
+        let text = format!("---\nname: k-a\ndescription: {value}\ntools: Read\n---\n");
+        assert_eq!(near_of(&project, &home, &text), Near::Skipped, "{value:?}");
+    }
+    // A string is a description, and so is a block scalar whose only line is a `#` line.
+    for text in [
+        "---\nname: k-a\ndescription: nULL\n---\n",
+        "---\nname: k-a\ndescription: |\n  # reviewer\n---\n",
+        "\u{feff}---\nname: k-a\ndescription: d\n---\n",
+    ] {
+        assert_eq!(near_of(&project, &home, text), Near::Accepted, "{text:?}");
+    }
+    // A form that cannot be read as either is ambiguous, and alone it is shown.
+    for value in ["|x", ">x", "&a x", "*a", "[x"] {
+        let text = format!("---\nname: k-a\ndescription: {value}\n  t\n---\n");
+        assert_eq!(near_of(&project, &home, &text), Near::Refused, "{value:?}");
+        let alone = TempDir::new("desc-skip-alone");
+        let none = TempDir::new("desc-skip-none");
+        assert_eq!(
+            near_of(&alone, &none, &text),
+            Near::Accepted,
+            "alone {value:?}"
+        );
+    }
+}
+
+#[test]
+fn a_kiro_prompt_that_is_a_file_uri_must_resolve_to_a_file_that_reads_as_utf8() {
+    let write = |project: &TempDir, home: &TempDir, prompt: &str| {
+        project.write(
+            ".kiro/agents/k-a.json",
+            format!(r#"{{"name":"k-a","allowedTools":[],"prompt":"{prompt}"}}"#).as_bytes(),
+        );
+        home.write(
+            ".kiro/agents/k-a.json",
+            br#"{"name":"k-a","allowedTools":["fs_read"]}"#,
+        );
+        catalog(project, home).definitions("k-a")
+    };
+    let (project, home) = (TempDir::new("prompt-p"), TempDir::new("prompt-h"));
+    project.write(".kiro/agents/p.md", b"text");
+    project.write(".kiro/agents/bad.md", &[0xff, 0xfe, 0x00]);
+    project.mkdir(".kiro/agents/adir");
+    std::os::unix::fs::symlink("nowhere", project.path().join(".kiro/agents/dangling.md")).unwrap();
+    let absolute = format!(
+        "file://{}",
+        project.path().join(".kiro/agents/p.md").display()
+    );
+    for good in [
+        "file://./p.md",
+        "file://p.md",
+        absolute.as_str(),
+        "plain prompt text",
+    ] {
+        let found = write(&project, &home, good);
+        assert_eq!(found[0].placement, Placement::Project, "{good}");
+        assert!(!found[0].ambiguous, "{good}");
+    }
+    for bad in [
+        "file://./missing.md",
+        "file://./adir",
+        "file://./bad.md",
+        "file://./dangling.md",
+        "file://",
+        "file://*.md",
+        "file://~/x",
+    ] {
+        assert!(write(&project, &home, bad)[0].ambiguous, "{bad}");
+    }
+}
+
+#[test]
+fn the_paths_of_the_scan_are_relative_to_the_record_root_wherever_the_project_sits() {
+    let outer = TempDir::new("scan-root");
+    let home = outer.mkdir("home");
+    // The scratch folder sits under folders of this machine, which the scan reads too and which are not the test's, so
+    // only the paths at most `levels` above the project are kept.
+    let paths = |project: &std::path::Path, levels: usize| -> Vec<String> {
+        scan_repo_config(project, Some(&home), project, &InstalledFiles::new())
+            .expect("readable")
+            .into_iter()
+            .map(|f| f.path)
+            .filter(|path| path.matches("../").count() <= levels)
+            .collect()
+    };
+    // Two identical projects without a git root, at different depths, scan the same.
+    let (a, b) = (outer.mkdir("home/a"), outer.mkdir("home/x/y/b"));
+    for project in [&a, &b] {
+        std::fs::write(project.join(".mcp.json"), b"{}").unwrap();
+    }
+    assert_eq!(paths(&a, 2), vec![".mcp.json".to_string()]);
+    assert_eq!(paths(&a, 2), paths(&b, 4));
+    // A file in a folder above the project shows with one `..` for each level, and the project's files do not move.
+    std::fs::write(outer.path().join("home/x/.mcp.json"), b"{\"up\":1}").unwrap();
+    assert_eq!(
+        paths(&b, 4),
+        vec!["../../.mcp.json".to_string(), ".mcp.json".to_string()]
+    );
+    assert_eq!(paths(&a, 2), vec![".mcp.json".to_string()]);
+    // With a git root the record root is the git root, and the paths below it are as they were.
+    outer.mkdir("home/x/.git");
+    assert_eq!(
+        paths(&b, 4),
+        vec![".mcp.json".to_string(), "y/b/.mcp.json".to_string()]
+    );
+}
+
+#[test]
+fn without_a_git_root_the_folders_above_count_and_the_home_folder_is_never_one_of_them() {
+    let outer = TempDir::new("nogit");
+    let home = outer.mkdir("home");
+    let project = outer.mkdir("home/up/proj");
+    let canon = |p: &std::path::Path| std::fs::canonicalize(p).unwrap();
+    // No `.git` anywhere: the project root, the folder between it and the home folder, and every folder above the home
+    // folder (Claude Code reads those too), but not the home folder.
+    let folders = config_folders(&project, Some(&home));
+    assert_eq!(folders[0], canon(&project));
+    assert_eq!(folders[1], canon(&outer.path().join("home/up")));
+    assert!(folders.contains(&canon(outer.path())), "{folders:?}");
+    assert!(!folders.contains(&canon(&home)), "{folders:?}");
+    // A `.git` above the home folder ends the chain there.
+    outer.mkdir(".git");
+    let folders = config_folders(&project, Some(&home));
+    assert_eq!(folders.last(), Some(&canon(outer.path())), "{folders:?}");
+    assert!(!folders.contains(&canon(&home)));
+    // A `.git` between them ends it there.
+    outer.mkdir("home/up/.git");
+    assert_eq!(
+        config_folders(&project, Some(&home)),
+        vec![canon(&project), canon(&outer.path().join("home/up"))]
+    );
+    std::fs::remove_dir_all(outer.path().join("home/up/.git")).unwrap();
+    // A home folder that is a git root ends the chain below it.
+    std::fs::remove_dir_all(outer.path().join(".git")).unwrap();
+    outer.mkdir("home/.git");
+    assert_eq!(
+        config_folders(&project, Some(&home)),
+        vec![canon(&project), canon(&outer.path().join("home/up"))]
+    );
+    std::fs::remove_dir_all(outer.path().join("home/.git")).unwrap();
+    // With no home folder known there is no boundary, so only the project root counts.
+    let bare = TempDir::new("nogit-bare");
+    let deep = bare.mkdir("a/b");
+    assert_eq!(config_folders(&deep, None), vec![deep.clone()]);
+    // The files of a folder above are in the scan and so in the hash.
+    outer.write("home/up/.mcp.json", b"{}");
+    let files = scan_ok(&project, Some(&home), &InstalledFiles::new());
+    assert!(
+        files.iter().any(|f| f.path.ends_with(".mcp.json")),
+        "{files:?}"
+    );
+}
+
+#[test]
+fn the_home_agent_beats_a_file_in_a_folder_above_the_home_folder_and_both_beat_nothing() {
+    let outer = TempDir::new("above-home");
+    let home = outer.mkdir("home");
+    let project = outer.mkdir("home/proj");
+    let file = |tool: &str| format!("---\nname: k-a\ndescription: d\ntools: {tool}\n---\n");
+    outer.write(".claude/agents/k-a.md", file("Bash").as_bytes());
+    let folders = config_folders(&project, Some(&home));
+    let c = FileAgentCatalog::new(&project, Some(&home)).with_folders_above(&folders[1..]);
+    let found = c.definitions("k-a");
+    assert_eq!(found[0].tools, listed(&["Bash"]));
+    assert_eq!(found[0].placement, Placement::Project);
+    // Claude Code uses the home folder's own agents before the ones above it.
+    outer.write("home/.claude/agents/k-a.md", file("Read").as_bytes());
+    let c = FileAgentCatalog::new(&project, Some(&home)).with_folders_above(&folders[1..]);
+    let found = c.definitions("k-a");
+    assert_eq!(found[0].tools, listed(&["Read"]));
+    assert_eq!(found[0].placement, Placement::Home);
+}
+
+#[test]
+fn a_home_folder_that_does_not_exist_still_lets_the_search_go_up_and_shows_the_agent_there() {
+    // `HOME=/nonexistent` is common for service users and containers. Claude Code still reads the folders above the
+    // project, so the search must not fall back to the project root alone.
+    let outer = TempDir::new("no-home");
+    let project = outer.mkdir("up/proj");
+    outer.write(
+        "up/.claude/agents/k-a.md",
+        b"---\nname: k-a\ndescription: d\ntools: Bash\n---\n",
+    );
+    let home = outer.path().join("no-such-home");
+    let folders = config_folders(&project, Some(&home));
+    assert!(folders.len() > 1, "{folders:?}");
+    let c = FileAgentCatalog::new(&project, Some(&home)).with_folders_above(&folders[1..]);
+    let found = c.definitions("k-a");
+    assert_eq!(found[0].tools, listed(&["Bash"]));
+    assert!(!found[0].ambiguous);
 }
