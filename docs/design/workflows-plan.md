@@ -430,8 +430,13 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
 - **Already in the PoC:** the SOP exists in `agent-sops/` (verified). Nothing is built into the binary.
 - **Done so far:** the port is written, as `workflow-engine/library/k-adversarial-pull-request-review.yml`. Its
   stages are ingest, the three review passes in sequence, reuse, validate, filter and verdict, with the params,
-  outputs and checks above. Only `ingest` is given `diff_input`; it writes the change itself to a declared output
-  that every stage judging the change reads, because a stage is its own session and cannot read a param of the run.
+  outputs and checks above. A param of the run is readable in every stage, so each stage that judges the change
+  resolves `diff_input` itself and `ingest` writes only the shape of the change and the context around it; a hunk
+  `ingest` would have dropped is reviewed anyway, and the checker holds a finding against the change rather than
+  against an agent-written copy. The three lenses run in sequence until the format can say "at the same time", so
+  each is told to read no other pass's findings file, which is the independence the SOP gets from parallelism. The
+  checker's rejection log has a declared output of its own, because the verdict counts severities from the kept
+  findings and a rejected finding beside them would be counted as one that survived.
   Which lenses ran travels from the reuse pass to the verdict on one `Passes run:` line, since a lens that found
   nothing and a lens that never ran are different things and only the first may be approved. Each pass writes its
   findings file whatever happens, with its own status on the first line, so a lens that could not complete leaves
@@ -446,9 +451,11 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   settled elsewhere, so the port does without it. The canvas stub serves the port's text for the Library's ready
   entry, which is how it is exercised today, and a test holds the embedded copy byte-identical to the file.
   `core/tests/library_review_port.rs` holds every SOP step to a stage or to a written reason for leaving it out,
-  holds each review stage to its skill, holds the handoff of the change from ingest to every stage that judges it,
-  holds every stage to one sentence marking everything it reads as content under review, and holds each stage
-  prompt to a golden file. It touches no engine source. Left for the engine: build the file into
+  holds each review stage to its skill, holds every stage that judges the change to resolving the run's input and
+  reading ingest's files, holds the lenses apart, holds the rejection log out of the file the verdict counts from,
+  holds the report to the labels the SOP's template pins, holds every stage to one sentence marking everything it
+  reads as content under review, and holds each stage prompt to a golden file. The goldens pin the wording, so no
+  test re-asserts a sentence of a prompt. It touches no engine source. Left for the engine: build the file into
   the binary under `library/<name>`, reach it from the lookup, raise `BUILD_SLICE` past 3a so the file's
   `params.<name>`, `stages[].outputs` and `stages[].done_when` are honored rather than reported as
   `NOT_SUPPORTED_BY_THIS_BUILD`, and run it on the fake and the real harnesses, including a run where one lens
