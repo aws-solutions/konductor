@@ -161,7 +161,7 @@ def test_a_document_phase_without_the_gate_review_still_runs_its_checker_skill()
     assert "otherwise check it with its checker skill" not in direct
 
 
-UNCOMMITTED_MERGE = "uncommitted (for example `git merge --squash --no-commit` from each worktree branch), leaving HEAD unchanged so the user decides what to commit"
+UNCOMMITTED_MERGE = "uncommitted (for example, from the repository root, `git diff --binary HEAD...<branch> | git apply --index --3way` for each worktree branch, resolving any conflict before the next part), leaving HEAD unchanged so the user decides what to commit"
 AGREED_SPLIT = "so commits from the parallel work land on their branch only with their agreement"
 
 
@@ -302,3 +302,10 @@ def test_read_only_git_skips_submodule_working_trees():
         "`git --no-pager -c core.fsmonitor= diff --no-ext-diff --no-textconv --submodule=short "
         "--ignore-submodules=dirty`"
     ) in row
+
+
+def test_team_parts_never_land_by_repeated_squash_merges():
+    direct = (ROOT / "context" / "k-direct-work.md").read_text(encoding="utf-8")
+    protocol = (ROOT / "skills" / "delegation-protocol" / "SKILL.md").read_text(encoding="utf-8")
+    assert "git merge --squash" not in direct
+    assert "git merge --squash" not in protocol

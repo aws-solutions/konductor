@@ -50,6 +50,18 @@ reference.
   `Plan:` line. Two or more sizable independent parts, or three or more phases end to end, make a
   team. Work of three files or fewer and about 150 lines or fewer stays solo even when it names
   three or more phases: konductor names the SOP in one line and does each phase itself, in order.
+- konductor stops to ask only when a person can answer: at an SOP name (unless the request says go
+  ahead or gives the parameters), for a missing tool (it takes the closest alternative and says so
+  in a `Plan changed:` line), and for an ambiguous task where a wrong guess would be costly. Nobody
+  can answer only when the request or the project's own instructions say no one will reply. Then
+  SOP steps run with `reply_channel_available=false` and a non-default `output_dir`, and an
+  ambiguous task gets its independent
+  parts done, the costly or irreversible part left undone, and the question at the end. An SOP run
+  ends at a step the SOP itself blocks when nobody can answer (such as `k-full-sdlc`'s
+  feature-split and spec approvals), with that step named in the reply. Team parts land
+  uncommitted by applying, from the repository root, each worktree branch's diff with `git diff --binary HEAD...<branch> |
+  git apply --index --3way`, which works on a dirty index, where a second `git merge --squash`
+  refuses.
 
 ## [2.0.0] - 2026-11-25
 
