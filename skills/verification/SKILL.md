@@ -47,7 +47,7 @@ For code changes, follow these phases in order. Do not skip phases. For a docume
 | -------- | ------------------ | --------------------------------------- |
 | Build    | Run build command  | Exit code 0, no errors in output        |
 | Test     | Execute test suite | All tests pass (full output shown)      |
-| Artifact | Generate document  | Corresponding checker skill scores PASS, or the evidence states that no checker was available |
+| Artifact | Generate document  | Corresponding checker skill scores PASS, or the artifact is not in the checker table and the evidence says so |
 | Manual   | Test the feature   | Describe exactly what was observed      |
 
 ### Evidence by change type
@@ -75,7 +75,7 @@ For code changes, follow these phases in order. Do not skip phases. For a docume
 After generating any artifact (design doc, implementation guide, specification):
 
 1. Run the checker skill for the artifact, using the table below
-2. Checker must score PASS before presenting to user, unless the evidence states that no checker skill was available for the artifact, or item 3 stopped the loop
+2. Checker must score PASS before presenting to user, unless the artifact is not in the table below and the evidence says so, or item 3 stopped the loop
 3. If the checker does not pass (CRITICAL issues, or a failing score or verdict such as a score below 3 or BLOCKED), fix and re-run. When an SOP drives the artifact's review loop and sets its own limit, that limit and its stop handling win, as in the checker skills. When no SOP drives the loop, or the SOP sets no limit, run each checker at most 3 times in total: one run and two re-runs after fixes. Only failing runs count. A checker's own round cap counts toward this limit. If it still does not pass after the third run, stop: present the artifact with each open finding under "Left for the author" and what would close it, and do not report PASS. When no SOP limit applies and the orchestrator's rules treat a checker's findings as review findings (Direct Work does), the review ceilings in its Verification Protocol win: one fix and one re-check.
 4. Include checker score in evidence
 
@@ -92,11 +92,11 @@ After generating any artifact (design doc, implementation guide, specification):
 | User-facing text                                          | `ui-text-validation`                                 |
 | Work plan or task breakdown                               | `plan-review`                                        |
 
-The orchestrator's Verification Protocol decides who reviews and when. If the brief or the Direct Work rules name a different checker for the artifact, use that one, except for a Kiro requirements.md or bugfix.md: its checker is the Quality Gate in `kiro-requirements-generation`, even when Direct Work names `user-story-writing`. `doc-accuracy-analyzer` already sends AWS claims in a design doc to `aws-service-validator`, so run that one directly only for AWS claims outside a design doc. If no checker skill is available for the artifact, say so in the evidence and name what you checked instead.
+The orchestrator's Verification Protocol decides who reviews and when. If the brief or the Direct Work rules name a different checker for the artifact, use that one, except for a Kiro requirements.md or bugfix.md: its checker is the Quality Gate in `kiro-requirements-generation`, even when Direct Work names `user-story-writing`. `doc-accuracy-analyzer` already sends AWS claims in a design doc to `aws-service-validator`, so run that one directly only for AWS claims outside a design doc. If the table names a checker your skill tool does not list, the artifact is not checked yet: an orchestrator spawns the specialist that declares the checker (the artifact owners in its Verification Protocol), and a specialist does not present the artifact as verified and says in its reply which checker still has to run. Only for an artifact the table does not cover, say in the evidence that it has no checker and name what you checked instead.
 
 ## When You Cannot Verify
 
-If the repo has no tests, or they cannot run here (no runtime, a missing service or credential, a failing setup), say so in your reply. Name what you checked instead: a build, a type check, a linter, a manual run with its output, or a read of the changed code path. Write what is still unverified. Never write "tests pass" without output you ran in this session. Do not add a test framework to the repo unless the user asked for one: write the failing check as a command or a manual run and show its output. Report the work as done but unverified for the named gap, not as blocked.
+If the repo has no tests, or they cannot run here (no runtime, a missing service or credential, a setup that also fails without your change), say so in your reply. A setup your change broke, such as a new import or collection error, is a failure to fix, not a reason you cannot verify. Name what you checked instead: a build, a type check, a linter, a manual run with its output, or a read of the changed code path. Write what is still unverified. Never write "tests pass" without output you ran in this session. Do not add a test framework to the repo unless the user asked for one: write the failing check as a command or a manual run and show its output. Report the work as done but unverified for the named gap, not as blocked.
 
 ## Anti-Patterns
 
@@ -142,7 +142,7 @@ These patterns produce wrong conclusions:
 - Task declared complete with no evidence provided
 - Test output not shown when tests were claimed to pass
 - Failing tests deleted or skipped instead of code being fixed
-- Artifact presented to user without checker validation, unless no checker skill was available and the evidence says so, or item 3 of Maker-Checker Integration (the 3-run cap, or an SOP's own limit, or the review ceilings) stopped the loop and the open findings are listed
+- Artifact presented to user without checker validation, unless the artifact is not in the checker table and the evidence says so, or item 3 of Maker-Checker Integration (the 3-run cap, or an SOP's own limit, or the review ceilings) stopped the loop and the open findings are listed
 
 **IMPORTANT (must fix before proceeding):**
 
