@@ -471,16 +471,13 @@ needs the changes below.
   whether `info.version` and `api_version` change.
 - **Creating a workflow.** The contract gains one operation, `createWorkflow` (`POST /api/workflows`), because nothing
   in the base contract writes a workflow the session does not already have: `saveWorkflow` writes only the root, and a
-  person who wants a second workflow has no call to make. It takes the `name` and, optionally, the `text` to write. A
-  text is held to the rules of a save, down to the 413 and the 422 `invalid_workflow` diagnostics, so one set of rules
-  decides what a file may be. With no text the server writes the smallest valid workflow: `format`, `name`, `version`,
-  a placeholder `intent.outcome` and one stage with a `name` and the first agent of `listAgents`. The new file becomes
-  the session root and starts untrusted, as a library copy does, so its first run answers `trust_required`. An existing
-  name is 409 `conflict` and is never overwritten, and a run active anywhere in the workspace is 409 `already_running`;
-  each refusal writes no file and leaves the root where it was. A server with no agent to name cannot write that file,
-  since its one stage must name one, so a create with no text is 409 `no_agents` with a `fix`, the one error code this
-  operation adds; a create that carries its own text is unaffected, because the text names its own agents and the check
-  does not require them to be installed.
+  person who wants a second workflow has no call to make. It takes the `name` and the `text` to write, both required,
+  so one client builds the file and one set of rules decides what a file may be: the text is held to the rules of a
+  save, down to the 413 and the 422 `invalid_workflow` diagnostics. The new file becomes the session root and starts
+  untrusted, as a library copy does, so its first run answers `trust_required`. An existing name is 409 `conflict` and
+  is never overwritten, and a run active anywhere in the workspace is 409 `already_running`; each refusal writes no
+  file and leaves the root where it was. The check does not require the agents the text names to be installed, so a
+  server with an empty agent catalog still creates, and the operation adds no error code of its own.
 - **Stub and tests.** The stub validator, its fixtures and the example texts in the contract change in the same change
   as the contract, so the stub never accepts or refuses a file that the contract does not.
 - **Unchanged.** The base contract matches this design on these points:

@@ -206,7 +206,7 @@ export function App({
   const [view, setView] = useState<ViewId>('designer');
   const [canvasView, setCanvasView] = useState<CanvasView>('designer');
   const [submittedText, setSubmittedText] = useState<string>();
-  const [rootBlocked, setCopyBlocked] = useState<string>();
+  const [rootBlocked, setRootBlocked] = useState<string>();
   const [libraryAnnouncement, setLibraryAnnouncement] = useState('');
   const workflowName = openWorkflowName(saved);
   const next = useNextData({
@@ -331,7 +331,7 @@ export function App({
           }
           onAnnounce={setLibraryAnnouncement}
           onRootUncertain={(message) => {
-            setCopyBlocked(message);
+            setRootBlocked(message);
             setCanvasView('designer');
             setView('designer');
           }}

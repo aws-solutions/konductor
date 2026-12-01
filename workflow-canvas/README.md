@@ -173,24 +173,15 @@ CI runs it on each pull request, and `npm test` includes it.
 
 `POST /api/workflows` writes `<name>.yml` in the workflow folder and makes it
 the root of this session, as a Library copy does, and the new file starts
-untrusted. The body carries the `name` and, optionally, the `text` to write.
-A text is held to the rules of a save: it must pass the same check as
+untrusted. The body carries the `name` and the `text` to write, both required.
+The text is held to the rules of a save: it must pass the same check as
 `POST /api/validate` with no errors, a `name` key in it must equal the `name`
 asked for, and it is refused with the same 413 and the same 422
-`invalid_workflow` diagnostics. With no text the server writes the smallest
-valid workflow: the `format`, the `name`, a `version`, a placeholder
-`intent.outcome` and one stage with a `name` and the first agent that
-`GET /api/agents` lists.
+`invalid_workflow` diagnostics. The check does not require the agents the text
+names to be installed, so a server with an empty agent catalog still creates.
 
-A server with no agent to name cannot write that file, because its one stage
-has to name an installed agent, so a create with no text is refused with 409
-`no_agents` and a `fix` that says how to install them. A create that carries
-its own text is unaffected: the text names its own agents, and the check does
-not require them to be installed.
-
-The refusals come in this order: the body, the text, an empty agent catalog
-for a create with no text (409 `no_agents`), a name the folder already has
-(409 `conflict`, never overwritten), and a run active anywhere in the
+The refusals come in this order: the body, the text, a name the folder already
+has (409 `conflict`, never overwritten), and a run active anywhere in the
 workspace (409 `already_running`, which names that run). Each one writes no
 file and leaves the root where it was. If a create gets no reply, a 408, 429
 or 5xx, or an unreadable 200 response, the page reads `GET /api/workflow` and
@@ -218,11 +209,10 @@ a test report from one stage to the next through `outputs` and a
 stage waits for in `done_when`. A stage names the agent its starter asks for
 when `GET /api/agents` lists it, and the first agent of that list otherwise,
 so a new recipe never names an agent the run cannot find. A server that lists
-no agent at all has none to put in a recipe, so the wizard refuses to create
-one and says so with the same words and the same `konductor install`
-guidance that `POST /api/workflows` gives a create of its own. The text shown
-in step 2 is the text the create sends, so what is approved is what is
-written.
+no agent at all has none a run could use, so the wizard refuses to create one
+and says how to install them; `POST /api/workflows` writes whatever text it is
+sent, so this refusal is the page's own. The text shown in step 2 is the text
+the create sends, so what is approved is what is written.
 
 A refusal from the server stays on the review step, so the name or the starter
 can be changed and tried again. It goes as soon as any detail changes, because
@@ -520,12 +510,13 @@ The rest wraps the core, so the rules can be tested without a browser:
 - `canvas/` draws the graph with [React Flow](https://reactflow.dev)
   (`@xyflow/react`). Nodes cannot be moved, and run-order handles cannot be
   connected. In the Design view, dedicated data handles create output links.
-  The view can be panned and zoomed with the controls, fitted again with
-  **Fit** on the floor bar, and read as a whole on the map in its bottom right
-  corner. The map is only read: React Flow draws it as an image no key can
-  reach, so it takes neither a pan nor a zoom and the controls and Fit stay
-  the one way to change the view. A fit leaves the map's room free on the
-  right, so no card and no data dot of one ends up under it. A stage can be selected,
+  The view can be panned and zoomed with the corner zoom buttons, fitted again
+  with **Fit** on the floor bar, and read as a whole on the map in its bottom
+  right corner. The map is only read: React Flow draws it as an image no key
+  can reach, so it takes neither a pan nor a zoom and the zoom buttons and Fit
+  stay the one way to change the view. Fit is on the floor bar and nowhere
+  else, so every fit leaves the map's room free on the right and no card and no
+  data dot of one ends up under it. A stage can be selected,
   with a click or with Enter or Space on the node. The keyboard instructions
   say what that opens, which the caller states: the keys of the stage in
   Design, and what the stage is doing in Run. A drawing that cannot be edited
