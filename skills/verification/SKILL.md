@@ -17,7 +17,7 @@ Load this skill before you say a task with a testable outcome is done, and befor
 
 ## TDD Workflow
 
-For code changes, follow these phases in order. Do not skip phases. For a document or infrastructure change with no test to write, keep SPEC, then build or validate the change instead of RED, GREEN and REFACTOR, then run VERIFY if the repo has tests that cover the change, and go to EVIDENCE. For a refactor, which keeps behavior, skip RED and GREEN: run the existing tests before and after the change and show both outputs.
+For code changes, follow these phases in order. Do not skip phases. For a document or infrastructure change with no test to write, keep SPEC, then build or validate the change instead of RED, GREEN and REFACTOR, then run VERIFY if the repo has tests that cover the change, and go to EVIDENCE. For a refactor, which keeps behavior, skip RED and GREEN: run the existing tests before and after the change and show both outputs. If no existing test covers the code you change, write a test for its current behavior first, or say in the reply that the refactor is unverified for that code.
 
 1. **SPEC** — Define success criteria before implementation. What must be true when done?
 2. **RED** — Write a failing test. Run it. Confirm it FAILS. Show the output.
@@ -56,7 +56,7 @@ For code changes, follow these phases in order. Do not skip phases. For a docume
 | --------------- | ------------------------------------------------------------------- |
 | Bug fix         | A test or command that fails before the fix and passes after it     |
 | Feature         | New tests pass, the full suite passes, the build passes             |
-| Refactor        | The same tests pass before and after, unchanged                     |
+| Refactor        | The same tests, covering the changed code, pass before and after    |
 | Config or infra | The validate or plan command and its output                         |
 | Document        | The matching checker skill's result (see Maker-Checker Integration) |
 
@@ -82,7 +82,8 @@ After generating any artifact (design doc, implementation guide, specification):
 | You made                                                  | Run this checker                                     |
 | --------------------------------------------------------- | ---------------------------------------------------- |
 | Design doc, any draft: writing quality, then claims       | `design-quality-check`, then `doc-accuracy-analyzer` |
-| Design doc or threat model, final, before implementation  | also `design-evaluation`                             |
+| Design doc, final, before implementation                  | also `design-evaluation`                             |
+| Threat model, final, before implementation                | `design-evaluation`                                  |
 | User stories                                              | `user-story-writing`                                 |
 | A Kiro requirements.md or bugfix.md                       | the Quality Gate in `kiro-requirements-generation`   |
 | Claims about AWS features or limits, outside a design doc | `aws-service-validator`                              |
