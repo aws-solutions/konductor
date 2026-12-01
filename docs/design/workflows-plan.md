@@ -228,7 +228,8 @@ A file of stages and `file` checks that runs in the runner and opens in the canv
   and a starter; step 2 shows the file name, the text it will write and the trust command, and creates it. The new file
   opens in Design. The starters belong to the page, not to the server.
 - **API rows:** `createWorkflow` (`POST /api/workflows`): the name and, optionally, the text to write, held to the
-  rules of a save. The new file becomes the session root and starts untrusted, as a library copy does.
+  rules of a save. The new file becomes the session root and starts untrusted, as a library copy does. It adds one
+  error code, `no_agents`, for a create with no text on a server that has no agent to put in the file.
 - **Engine:** none for the stub. The canvas server of 1g serves the same call.
 - **Tests:** unit: the text each starter writes, against the validator, for an outcome that needs quoting and one at
   the character limit; the create call of the client, including the read-back when its reply is lost. Functional: the
