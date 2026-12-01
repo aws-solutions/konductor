@@ -11,8 +11,8 @@
 # One step: run-fw30-rewrite.sh: deepseek-3.2 writes the 12 rewrites and 4 new tasks of briefs-fw30.json, glm-5 reviews, at
 # most 8 calls; its own checkout, lock, heavy lock and ledger (/var/tmp/konductor-fw30/author-ledger.jsonl, counted here).
 # The glm-5 reserve (Fable, 2026-12-01): the rewrite refuses a call when its ledger spend + 15 passes FW30_CAP, so this script
-# sets FW30_CAP = 120 - (M - 15), M the highest measured glm-5 cost of this call kind: the 'glm-5 unit-author' line of
-# debt-paid/measured.txt or the highest real glm-5 cost in the rewrite's own ledger, whichever is more. Every call then starts
+# sets FW30_CAP = 120 - (M - 15), M the highest measured cost of this call kind for either family of the rewrite (glm-5,
+# deepseek-3.2): their 'unit-author' lines in debt-paid/measured.txt or their highest real cost in the rewrite's own ledger. Every call then starts
 # only while spend + M fits 120. When 120 cannot hold one call with that reserve, it stops; the cap is never raised. Exit 2 (a task dropped, a draft baseline written) ends the
 # step too: the dropped tasks are recorded, never fixed by hand. Next (free): a person who did not write the tasks signs off.
 # Not in this batch: D-172. Its 8,760 pilot ran on 2026-11-23 (kp-pilot-1 to kp-pilot-3, about 12,000 counted in
@@ -36,12 +36,12 @@ spent_of() {
   node -e "let s = 0; for (const l of require('fs').readFileSync(process.argv[1], 'utf8').split('\n')) { try { s += JSON.parse(l).counted || 0; } catch {} } console.log(s);" "$f"
 }
 
-# reserve: M, the glm-5 worst case of one FW-30 call (see the header).
+# reserve: M, the worst case of one FW-30 call by either family (see the header).
 reserve() {
   local m l=$FW30_WORK/author-ledger.jsonl
-  m=$(awk '$1 == "glm-5" && $2 == "unit-author" { print $4 }' "$MEASURED")
+  m=$(awk '($1 == "glm-5" || $1 == "deepseek-3.2") && $2 == "unit-author" && $4 > m { m = $4 } END { print m + 0 }' "$MEASURED")
   [ -s "$l" ] || l=/dev/null
-  node -e "let m = Number(process.argv[2]) || 15; for (const x of require('fs').readFileSync(process.argv[1], 'utf8').split('\n')) { try { const e = JSON.parse(x); if (e.model === 'glm-5' && e.real > m) m = e.real; } catch {} } console.log(Math.ceil(Math.max(15, m)));" "$l" "$m"
+  node -e "let m = Number(process.argv[2]) || 15; for (const x of require('fs').readFileSync(process.argv[1], 'utf8').split('\n')) { try { const e = JSON.parse(x); if ((e.model === 'glm-5' || e.model === 'deepseek-3.2') && e.real > m) m = e.real; } catch {} } console.log(Math.ceil(Math.max(15, m)));" "$l" "$m"
 }
 fw30_cap() { echo $(($(bj cap "$BATCH" credits) - ($(reserve) - 15))); }
 
@@ -54,7 +54,7 @@ fw30() {
 
 batch_plan() {
   echo "step fw30: the FW-30 rewrite (D-224), deepseek-3.2 writes and glm-5 reviews, at most 8 calls"
-  echo "glm-5 reserve: $(reserve) (the highest measured glm-5 cost of this call kind); FW30_CAP $(fw30_cap), so a call starts only while spend + $(reserve) fits $(bj cap "$BATCH" credits)"
+  echo "reserve: $(reserve) (the highest measured glm-5 or deepseek-3.2 cost of this call kind); FW30_CAP $(fw30_cap), so a call starts only while spend + $(reserve) fits $(bj cap "$BATCH" credits)"
   echo "forecast: 8 calls at 15 counted at least, at most 120; ledger $FW30_WORK/author-ledger.jsonl (spent $(spent_of credits) now)"
   echo "the rewrite's own free dry run: KONDUCTOR_WS=<workspace> bash $FW30_SH --dry-run"
   echo "not in this batch: D-172 (its 8,760 pilot ran on 2026-11-23 and waits for a person's sign-off; stage 2 needs a new plan and cap)"
@@ -64,7 +64,7 @@ batch_run() {
   : "${KONDUCTOR_WS:?set KONDUCTOR_WS to the owner workspace (the launcher in <workspace>/scripts sets it)}"
   export KONDUCTOR_WS
   if [ ! -e "$DB/steps/fw30.done" ]; then
-    [ "$(fw30_cap)" -ge 15 ] || stop "the cap $(bj cap "$BATCH" credits) cannot hold one call with the glm-5 reserve $(reserve); nothing started (the cap is not raised)"
+    [ "$(fw30_cap)" -ge 15 ] || stop "the cap $(bj cap "$BATCH" credits) cannot hold one call with the reserve $(reserve); nothing started (the cap is not raised)"
     need_left credits "$WORST" "one FW-30 call"; db_quiet
   fi
   db_step fw30 fw30

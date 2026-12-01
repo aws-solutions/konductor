@@ -449,13 +449,22 @@ test('P7: one FW-30 run with FW30_CAP 120 (reserve 15), its ledger counted; a dr
   assert.match(s.stdout, /fw30: exit 1/);
 });
 
+test('P7: the reserve is the larger of the glm-5 and deepseek-3.2 maxima (the rewrite\'s two families)', () => {
+  const { env } = p7World();
+  fs.mkdirSync(env.FW30_WORK, { recursive: true });
+  // deepseek-3.2 reviewed at 30 real, glm-5 wrote at 0.2: the reserve is 30, so FW30_CAP = 120 - 15 = 105.
+  fs.writeFileSync(path.join(env.FW30_WORK, 'author-ledger.jsonl'), '{"label":"b1.write","model":"glm-5","counted":0,"real":0.2}\n{"label":"b1.review","model":"deepseek-3.2","counted":15,"real":30,"callCounted":30}\n');
+  const plan = run('run-debt-p7.sh', env, ['--plan']);
+  assert.match(plan.stdout, /reserve: 30 \(the highest measured glm-5 or deepseek-3.2 cost of this call kind\); FW30_CAP 105/);
+});
+
 test('P7: the glm-5 reserve: FW30_CAP keeps the measured glm-5 maximum in reserve, and a cap that cannot fit one call stops', () => {
   const { env } = p7World();
   fs.mkdirSync(env.FW30_WORK, { recursive: true });
   // An earlier glm-5 review of this rewrite cost 40 real (counted 40): the reserve is 40, so FW30_CAP = 120 - (40 - 15) = 95.
   fs.writeFileSync(path.join(env.FW30_WORK, 'author-ledger.jsonl'), '{"label":"b1.review","model":"glm-5","counted":15,"reserved":true}\n{"label":"b1.review","model":"glm-5","counted":25,"real":40,"callCounted":40}\n');
   const plan = run('run-debt-p7.sh', env, ['--plan']);
-  assert.match(plan.stdout, /glm-5 reserve: 40 \(the highest measured glm-5 cost of this call kind\); FW30_CAP 95/);
+  assert.match(plan.stdout, /reserve: 40 \(the highest measured glm-5 or deepseek-3.2 cost of this call kind\); FW30_CAP 95/);
   const r = run('run-debt-p7.sh', env);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(calls(env)[0], /^fw30 args= cap=95 /);
@@ -464,7 +473,7 @@ test('P7: the glm-5 reserve: FW30_CAP keeps the measured glm-5 maximum in reserv
   fs.writeFileSync(path.join(big.env.FW30_WORK, 'author-ledger.jsonl'), '{"label":"b1.review","model":"glm-5","counted":0,"real":121,"callCounted":15}\n');
   const s = run('run-debt-p7.sh', big.env);
   assert.notEqual(s.status, 0);
-  assert.match(s.stdout, /the cap 120 cannot hold one call with the glm-5 reserve 121; nothing started \(the cap is not raised\)/);
+  assert.match(s.stdout, /the cap 120 cannot hold one call with the reserve 121; nothing started \(the cap is not raised\)/);
   assert.equal(calls(big.env).length, 0);
 });
 
