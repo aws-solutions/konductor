@@ -46,7 +46,9 @@ const REWRITE = (ids) => `\n\n## How to work and what to leave\n\nThe current di
 
 /** Fills DIR for a write call and returns its prompt. */
 function writePrompt(job, name, dir, ids) {
-  const brief = fs.readFileSync(path.join(HERE, 'prompts', `${job}-${name}.md`), 'utf8');
+  // One brief per call (prompts/JOB-NAME.md), or one per job (prompts/JOB.md) when its calls share it.
+  const own = path.join(HERE, 'prompts', `${job}-${name}.md`);
+  const brief = fs.readFileSync(fs.existsSync(own) ? own : path.join(HERE, 'prompts', `${job}.md`), 'utf8');
   const fresh = ids.filter(isNew).map(bare);
   const old = ids.filter((i) => !isNew(i));
   if (fresh.length && old.length) throw new Error(`${name}: one write call is either new tasks or existing ones`);

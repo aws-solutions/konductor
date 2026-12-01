@@ -12,11 +12,11 @@
 #   4. it holds the owner queue lock and the prompt-fix study lock from then to its end, so no queue or study starts beside it;
 #   5. each step runs once (a done mark per step), the first failure stops the batch, and a rerun resumes.
 # Test overrides (each needs a test OWN_LOCK, D-332): R, DBROOT, QDIR, QUEUE_LOCK, REST_LOCK, RR, RT, BENCH_JS, KBIN, KBIN_PIN,
-# POLL_S, QWAIT_MAX, WAIT_MAX, WAIT_STEP, HEAVY_LOCK, REFS_REFUSED_FILE, BATCHES, HOST_CHECK=0, GIT_CHECK=0.
+# POLL_S, QWAIT_MAX, WAIT_MAX, WAIT_STEP, HEAVY_LOCK, REFS_REFUSED_FILE, BATCHES, ENGINE, PAID_ROOT, JOBS, PIN_REPO (P3), HOST_CHECK=0, GIT_CHECK=0.
 
 DB_REAL_LOCK=/var/tmp/konductor-prompt-fix.lock
 if [ -z "${OWN_LOCK:-}" ] || [ "$OWN_LOCK" = "$DB_REAL_LOCK" ]; then
-  for v in R DBROOT QDIR QUEUE_LOCK REST_LOCK RR RT BENCH_JS KBIN KBIN_PIN POLL_S QWAIT_MAX WAIT_MAX WAIT_STEP HEAVY_LOCK REFS_REFUSED_FILE BATCHES; do
+  for v in R DBROOT QDIR QUEUE_LOCK REST_LOCK RR RT BENCH_JS KBIN KBIN_PIN POLL_S QWAIT_MAX WAIT_MAX WAIT_STEP HEAVY_LOCK REFS_REFUSED_FILE BATCHES ENGINE PAID_ROOT JOBS PIN_REPO; do
     if [ -n "${!v:-}" ]; then echo "refusing: $v is set (a test override) but OWN_LOCK is not a test lock (D-332)" >&2; exit 2; fi
   done
   if [ "${HOST_CHECK:-1}" = 0 ] || [ "${GIT_CHECK:-1}" = 0 ]; then echo "refusing: HOST_CHECK=0 or GIT_CHECK=0 (a test override) without a test OWN_LOCK (D-332)" >&2; exit 2; fi

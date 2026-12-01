@@ -161,6 +161,63 @@ test('P2: two Claude Code runs (a scripted-user task, the fresh-session task), U
   assert.equal(paid(env).length, 2);
 });
 
+// ---- P3 ----
+
+// A fake debt-paid engine: one CALLS line per start, one ledger line of FAKE_COUNTED (default 20) in PAID_ROOT/JOB/ledger.
+const FAKE_ENGINE = `#!/bin/sh
+echo "engine job=$1 mode=$2 worst=$4 pin=$PIN_REPO plan=false" >> "$CALLS"
+mkdir -p "$PAID_ROOT/$1"
+echo "W1 qwen3-coder-next \${FAKE_COUNTED:-20} real=\${FAKE_COUNTED:-20} rc=0 worst=$4 2026-12-01T00:00:00Z" >> "$PAID_ROOT/$1/ledger"
+exit \${FAKE_EXIT:-0}
+`;
+
+function p3World() {
+  const w = world();
+  fs.mkdirSync(path.join(w.env.DBROOT, 'P2'), { recursive: true });
+  fs.writeFileSync(path.join(w.env.DBROOT, 'P2', 'done'), '');
+  const engine = path.join(w.d, 'engine.sh');
+  fs.writeFileSync(engine, FAKE_ENGINE);
+  fs.chmodSync(engine, 0o755);
+  return { ...w, env: { ...w.env, ENGINE: engine, PAID_ROOT: path.join(w.d, 'paid'), PIN_REPO: path.join(w.d, 'pin'), KONDUCTOR_WS: w.d } };
+}
+
+test('P3: --plan lists the three engine jobs, their calls and caps, and that the job caps add up to the batch cap', () => {
+  const { env } = p3World();
+  const r = run('run-debt-p3.sh', env, ['--plan']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /rows: D-81 D-102 D-115/);
+  assert.match(r.stdout, /step job-D-81: 10 calls \(5 write, 5 recheck\), job cap 225/);
+  assert.match(r.stdout, /step job-D-102: 10 calls \(10 write, 0 recheck\), job cap 230/);
+  assert.match(r.stdout, /step job-D-115: 5 calls \(5 write, 0 recheck\), job cap 120/);
+  assert.match(r.stdout, /job caps 225 \+ 230 \+ 120 = 575, the batch cap: ok/);
+  assert.match(r.stdout, /no Claude model: ok/);
+  assert.equal(calls(env).length, 0);
+});
+
+test('P3: runs the three jobs in order with --go and a 23 worst case, counts their ledgers, resumes with no call', () => {
+  const { env } = p3World();
+  const r = run('run-debt-p3.sh', env);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const j = calls(env);
+  assert.deepEqual(j.map((l) => l.split(' ').slice(0, 4).join(' ')), ['engine job=D-81 mode=--go worst=23', 'engine job=D-102 mode=--go worst=23', 'engine job=D-115 mode=--go worst=23']);
+  assert.match(r.stdout, /batch P3: done; spent 60 counted credits/);
+  assert.equal(run('run-debt-p3.sh', env).status, 0);
+  assert.equal(calls(env).length, 3);
+});
+
+test('P3: the first failed job stops the batch, and no job starts when the cap left is under 23', () => {
+  const f = p3World();
+  const r = run('run-debt-p3.sh', { ...f.env, FAKE_EXIT: '1' });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stdout, /job-D-81: exit 1/);
+  assert.equal(calls(f.env).length, 1);
+  const c = p3World();
+  const s = run('run-debt-p3.sh', { ...c.env, FAKE_COUNTED: '553' });
+  assert.notEqual(s.status, 0);
+  assert.match(s.stdout, /cap: 22 credits left of 575, under the 23 the D-102 job's next call may cost/);
+  assert.equal(calls(c.env).length, 1);
+});
+
 test('P2: a run does not start when the cap left is under its USD 2 limit, and no claude binary stops it', () => {
   const { env } = world();
   fs.mkdirSync(path.join(env.DBROOT, 'P1'), { recursive: true });

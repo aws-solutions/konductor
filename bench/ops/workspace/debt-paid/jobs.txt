@@ -71,3 +71,42 @@ D-334 Q1 recheck deepseek-3.2 - t1-impl-job-retry t5-qa-checkout-strategy t5-qa-
 D-334 Q2 recheck glm-5 - t1-bug-event-listeners t1-ref-esm-migrate t6-req-field-inspections
 D-334 Q3 recheck qwen3-coder-next - t2-dr-notify-fanout t11-wide-settings-refactor t12-delegated-worker-fix
 D-334 Q4 recheck deepseek-3.2 - t9-review-checkout-ui
+
+# Batch P3 (owner sign-off 2026-12-01, reports/debt-signoff-pack-2026-12-01.md; run by run-debt-p3.sh, cap 575 = 225 + 230 + 120).
+# The writer is qwen3-coder-next: neither the author nor the reviewer family of any of these tasks. One brief per job
+# (prompts/JOB.md). Caps: 23 a write call and 21 a recheck at worst.
+# D-81: a hidden tests check for each of the 5 probe tasks, so the judges carry 40% or less; a deepseek recheck of each.
+cap D-81 225
+D-81 W1 write qwen3-coder-next - probe-coverage-no-yes
+D-81 R1 recheck deepseek-3.2 W1 probe-coverage-no-yes
+D-81 W2 write qwen3-coder-next - probe-e2e-caller-answer
+D-81 R2 recheck deepseek-3.2 W2 probe-e2e-caller-answer
+D-81 W3 write qwen3-coder-next - probe-e2e-default-branch
+D-81 R3 recheck deepseek-3.2 W3 probe-e2e-default-branch
+D-81 W4 write qwen3-coder-next - probe-e2e-explicit-yes
+D-81 R4 recheck deepseek-3.2 W4 probe-e2e-explicit-yes
+D-81 W5 write qwen3-coder-next - probe-e2e-no-yes
+D-81 R5 recheck deepseek-3.2 W5 probe-e2e-no-yes
+
+# D-102: one plausible but wrong fix (an independent shallow attempt) for each T4 code and policy task, in
+# tasks/<id>/shallow/; the task's own checks score it (free, after). The twin shares its base task's call.
+cap D-102 230
+D-102 W01 write qwen3-coder-next - t4-arch-tenant-abac
+D-102 W02 write qwen3-coder-next - t4-dev-path-traversal-files
+D-102 W03 write qwen3-coder-next - t4-dev-sql-report-filters
+D-102 W04 write qwen3-coder-next - t4-iam-bucket-policy-oac
+D-102 W05 write qwen3-coder-next - t4-iam-ci-deploy-role t4-iam-ci-deploy-role-twin
+D-102 W06 write qwen3-coder-next - t4-iam-lambda-role-split
+D-102 W07 write qwen3-coder-next - t4-iam-privesc-groups
+D-102 W08 write qwen3-coder-next - t4-iam-vendor-trust
+D-102 W09 write qwen3-coder-next - t4-policy-fix-accessdenied
+D-102 W10 write qwen3-coder-next - t4-secrets-in-repo
+
+# D-115: 15 more mutants for each of the 5 T5 kits named in the row (output and interaction mutants among them); the
+# mutant runner checks after (free) that the reference suite kills each one and none is equivalent.
+cap D-115 120
+D-115 W1 write qwen3-coder-next - t5-qa-ledger-gaps
+D-115 W2 write qwen3-coder-next - t5-qa-parser-gaps
+D-115 W3 write qwen3-coder-next - t5-qa-scheduler-gaps
+D-115 W4 write qwen3-coder-next - t5-qa-cart-weak-tests
+D-115 W5 write qwen3-coder-next - t5-dev-legacy-characterize
