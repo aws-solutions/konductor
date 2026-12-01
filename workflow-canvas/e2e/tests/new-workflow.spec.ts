@@ -98,6 +98,31 @@ test('reports a name clash, and drops it once the name changes', async ({
   await expect(wizard.getByText('wizard-free-name.yml')).toBeVisible();
 });
 
+test('refuses a new recipe when the server lists no agent', async ({
+  canvas,
+}) => {
+  await canvas.page.route('**/api/agents', (route) =>
+    route.fulfill({ json: { agents: [] } }),
+  );
+  await canvas.page.reload();
+
+  const wizard = await openWizard(canvas.page);
+  // The sentence is in the alert and again in the hidden text the disabled
+  // Create button points at, so the visible one is the first.
+  const reason = wizard
+    .getByText('There is no agent for the first stage of a new recipe.')
+    .first();
+  await expect(reason).toBeVisible();
+
+  await fillDetails(canvas.page, 'wizard-no-agents', 'Ship the change safely');
+
+  await expect(reason).toBeVisible();
+  await expect(wizard.getByRole('button', { name: 'Create' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+});
+
 test('keeps New recipe unavailable while a run is active', async ({
   canvas,
 }) => {

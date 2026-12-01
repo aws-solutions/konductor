@@ -21,6 +21,16 @@ import { nameErrorOf } from './name-rule';
 /** The longest `intent.outcome` the contract takes, in code points. */
 const OUTCOME_LONGEST = 300;
 
+/**
+ * What the server answers a create of its own with when it has no agent to
+ * put in the file, in its own words. A recipe's stages each name an agent, so
+ * a server with none has nothing a run could use, and the wizard refuses for
+ * the same reason rather than writing a file that cannot run.
+ */
+const NO_AGENTS = 'There is no agent for the first stage of a new recipe.';
+const NO_AGENTS_FIX =
+  'Install the agents with `konductor install`, then try again.';
+
 function outcomeErrorOf(outcome: string): string | undefined {
   if (outcome.trim() === '') return 'Say what the run must achieve.';
   return [...outcome].length > OUTCOME_LONGEST
@@ -74,6 +84,10 @@ export function NewWorkflowDialog({
     [agents, name, outcome, starterId],
   );
   const step = onReview ? 2 : 1;
+  // An empty catalog is a state the contract names, so the wizard says the
+  // same thing the server would and keeps Create out of reach.
+  const noAgents = agents.length === 0;
+  const createRefusal = noAgents ? NO_AGENTS : createDisabledReason;
   return (
     <Modal
       visible
@@ -101,8 +115,8 @@ export function NewWorkflowDialog({
               <Button
                 variant="primary"
                 loading={saving}
-                disabled={createDisabledReason !== undefined}
-                disabledReason={createDisabledReason}
+                disabled={createRefusal !== undefined}
+                disabledReason={createRefusal}
                 onClick={() => onCreate(name, text)}
               >
                 Create
@@ -139,6 +153,11 @@ export function NewWorkflowDialog({
         {onReview ? (
           <SpaceBetween size="l">
             <Header variant="h2">Review</Header>
+            {noAgents && (
+              <Alert type="error" header={NO_AGENTS}>
+                {NO_AGENTS_FIX}
+              </Alert>
+            )}
             {failure && <Alert type="error">{failure}</Alert>}
             <KeyValuePairs
               columns={1}
@@ -170,6 +189,11 @@ export function NewWorkflowDialog({
         ) : (
           <SpaceBetween size="l">
             <Header variant="h2">Details</Header>
+            {noAgents && (
+              <Alert type="error" header={NO_AGENTS}>
+                {NO_AGENTS_FIX}
+              </Alert>
+            )}
             <FormField
               label="Recipe name"
               description="The file name, without .yml."
