@@ -258,7 +258,6 @@ export function DesignView({
   agents = KNOWN_AGENTS,
   submittedText,
   controlsInPageHeader = false,
-  onCheckChange,
 }: {
   editor: Editor;
   /**
@@ -279,10 +278,12 @@ export function DesignView({
   agents?: readonly { readonly id: string; readonly summary: string }[];
   /** The text sent by the Save control in the page header. */
   submittedText?: string;
-  /** Moves the save and check controls into the page header. */
+  /**
+   * Moves the save control into the page header. The flow check is not the
+   * header's: it is the pill on the floor bar, worded from the draft this
+   * view already holds, so no caller is told about it.
+   */
   controlsInPageHeader?: boolean;
-  /** Reports the flow check shown in the page header. */
-  onCheckChange?: (status: DraftStatus, failure: string | undefined) => void;
 }) {
   const { state } = editor;
   const headingId = useId();
@@ -361,9 +362,6 @@ export function DesignView({
   useEffect(() => edit(history.text), [edit, history.text]);
 
   const answer = draft.answer;
-  useEffect(() => {
-    onCheckChange?.(draft.status, draft.failure);
-  }, [draft.failure, draft.status, onCheckChange]);
   const showingEarlier = history.text !== text;
   // The list is about the text on screen. The editor's check, which holds a
   // refused save's findings, is about the draft, so it joins only while the
@@ -537,9 +535,17 @@ export function DesignView({
   // the error replaced by `Flow valid`, which is both the wrong answer to
   // what they just did and the loss of the error itself. The status is not
   // dropped, only delayed: fixing the field announces it if it is still news.
+  //
+  // What was said is forgotten the moment a new check starts, because each
+  // check is its own answer to its own edit. Two edits that both leave the
+  // flow valid are two answers of `Flow valid`, and holding the words alone
+  // would leave the second edit with nothing said about it at all.
   const announcedCheck = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!SETTLED_CHECKS.has(draft.status)) return;
+    if (!SETTLED_CHECKS.has(draft.status)) {
+      announcedCheck.current = undefined;
+      return;
+    }
     if (fieldFailure !== undefined) return;
     if (announcedCheck.current === checkWords) return;
     announcedCheck.current = checkWords;
