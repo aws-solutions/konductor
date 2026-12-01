@@ -255,15 +255,22 @@ stages:
       Write the report to {verdict.report}. That is the file this stage is judged by, so it is always written,
       whatever {run.output_file} says. When {run.output_file} names another path, write the same report there as
       well, so the run gets the file it asked for and the check still has the one it names.
-      Write it in this shape and no other, because the work that reads this report afterwards looks for these exact
-      lines: the title `# Adversarial Pull Request Review Report`; then one line each, in this order, for `Date:`
-      with the date, `Verdict:` with APPROVE, APPROVE WITH COMMENTS or REQUEST CHANGES, `Findings:` as
-      `<N> CRITICAL, <N> IMPORTANT, <N> SUGGESTION`, `Passes run:` as that line stands, `Filtered by checker:` with
-      the number from {filter.log}, and `Historical filtering:` saying it was unavailable here because no mapping
-      to this change's earlier reviews exists; then the four headings `## Critical Findings`,
-      `## Important Findings`, `## Suggestions` and `## Filter Log`, in that order. Every surviving finding goes
-      under exactly one of the three severity headings, and the rejection log of {filter.log} goes under
-      `## Filter Log`.
+      Write the report in the shape the SOP pins, line for line, because the work that reads it afterwards looks
+      for these exact lines: `# Adversarial Pull Request Review Report`, then `Date: {date}`,
+      `Verdict: {APPROVE | APPROVE WITH COMMENTS | REQUEST CHANGES}`,
+      `Findings: {N} CRITICAL, {N} IMPORTANT, {N} SUGGESTION`,
+      `Passes run: {security, integrity, schema, reuse | <pass> MISSING (<reason>)}`,
+      `Filtered by checker: {N}`,
+      `Historical filtering: unavailable for Konductor (no concrete platform delta — see Step 0.5)`, and then the
+      four headings `## Critical Findings`, `## Important Findings`, `## Suggestions` and `## Filter Log`, in that
+      order.
+      What a brace holds is the value you fill in: the date, the verdict, the counts by severity, the
+      `Passes run:` line as it stands in {filter.findings}, and the count of findings the checker rejected, from
+      {filter.log}. Every other character of those lines is fixed. Write the historical-filtering line out word for
+      word as it appears above, Step 0.5 and all: it is the SOP's own value for a review with no earlier reviews to
+      filter against, which is every review this workflow runs, so do not reword it for this change.
+      Every surviving finding goes under exactly one of the three severity headings, and the rejection log of
+      {filter.log} goes under `## Filter Log`.
       Return the verdict, the counts by severity, the number the checker filtered, the `Passes run:` line, every
       path you wrote the report to, and one line for each CRITICAL finding. Say that the review is incomplete when
       a lens is MISSING. Do not paste the report into your answer.
