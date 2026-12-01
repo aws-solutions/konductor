@@ -58,6 +58,11 @@ reference.
   `backend-review` and `frontend-review`, `mux-dispatch` and `cmux-dispatch`, `design-doc-guidelines` and
   `design-quality-check`, and `infra-validation`, `policy-validation` and `smithy-validation`, so the text a
   model chooses from says where each skill stops.
+- konductor in `auto` mode now chooses per task between working alone and a team (one spawned
+  `k-developer` per independent part, or the owner of each phase in order), and says which in a
+  `Plan:` line. Two or more sizable independent parts, or three or more phases end to end, make a
+  team. Work of three files or fewer and about 150 lines or fewer stays solo even when it names
+  three or more phases: konductor names the SOP in one line and does each phase itself, in order.
 
 ## [2.0.0] - 2026-11-25
 

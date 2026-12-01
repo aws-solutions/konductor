@@ -79,8 +79,9 @@ def test_exemption_use_is_reported_with_the_diff_stat():
 def test_readme_says_konductor_does_the_work():
     readme = _flat("docs/user-guide/README.md")
     assert (
-        "and it does the work itself, spawns a specialist when a step needs a tool, skill or SOP it lacks, "
-        "and has a fresh specialist review each phase against stated criteria."
+        "and it does the work itself, spawns a specialist when a step needs a tool, skill or SOP it lacks "
+        "or when it splits the work into a team (small work stays solo, even across phases), and has a fresh "
+        "specialist review each phase against stated criteria."
     ) in readme
     assert "routes each piece of work to the specialist that owns it" not in readme
 
@@ -144,7 +145,7 @@ def test_bundles_and_guide_no_longer_describe_a_read_only_dispatcher():
     hits = [(rel, phrase) for rel in pages for phrase in READ_ONLY_DISPATCHER_PHRASES if phrase in _read(rel)]
     assert hits == []
     for rel in ("docs/index.html", "docs/site/user-guide.html"):
-        assert "HUB: SINGLE WRITER" in _read(rel), rel
+        assert "HUB: SOLO OR TEAM" in _read(rel), rel
         assert "Under this SOP the orchestrator coordinates; each phase runs in the agent the SOP names." in _read(rel), rel
         assert "The mux and cmux orchestrators are dispatchers by design" in _read(rel), rel
         assert "the mux and cmux orchestrators hand file edits and shell commands to" in _read(rel), rel
