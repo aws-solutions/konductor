@@ -58,6 +58,11 @@ per this file's own "Adding a second server" guidance below on not guessing at a
     returned. Returns metadata only, never a `SKILL.md` body.
   - `get_skill` — fetch one skill's full body (including frontmatter)
     by exact, case-insensitive name.
+    `<skill>/references/<file>.md` reads one reference file of a skill
+    instead, in the same response shape: the file must be a plain `.md`
+    name, must resolve inside the skill's `references/` folder (a `..` name
+    or a symlink out is refused) and is held to the same size limit. A skill
+    name always wins over that form.
   - `reload_skills` — force a full re-scan of every configured
     `--skills-dir`, rebuilding the index from scratch, and return a
     diagnostics report of what was indexed, skipped, or collided.
