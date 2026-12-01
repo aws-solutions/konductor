@@ -117,7 +117,8 @@ def test_newest_block_sets_the_mode():
 
 
 FIRST_REPLY_BULLET = (
-    "- Your first message starts with these lines, in this order, before any tool call, with the "
+    "- Your first message starts with these lines, in this order, after at most one read-only command that "
+    "lists the files and opens the ones the request names, and before any write or spawn, with the "
     "exceptions below for the `Skills:` line and for `coordinator` mode: "
     "the mode line the core rules give (`Orchestration: auto (default)` when no hook set one), then "
     "`Plan: solo, because <signals>` or `Plan: team (<agents>), because <signals>`, then "

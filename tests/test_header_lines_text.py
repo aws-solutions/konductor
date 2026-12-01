@@ -49,8 +49,8 @@ def test_the_skills_rule_is_stated_once():
 def test_the_header_rule_names_its_exceptions():
     style = _style()
     assert (
-        "before any tool call, with the exceptions below for the `Skills:` line and for `coordinator` mode: "
-        "the mode line"
+        "after at most one read-only command that lists the files and opens the ones the request names, and before "
+        "any write or spawn, with the exceptions below for the `Skills:` line and for `coordinator` mode: the mode line"
     ) in style
     assert "with no exception" not in style
 
@@ -79,6 +79,8 @@ def test_no_second_skills_line_kind():
 def test_direct_work_points_at_the_header_lines():
     text = (ROOT / "context" / "k-direct-work.md").read_text(encoding="utf-8")
     assert (
-        "Decide how to work for each request before its first tool call. Write the Plan line (Communication Style) "
-        "from the request alone. Reading files may change your choice; if it does, write a `Plan changed:` line."
+        "Decide how to work for each request before its first write or spawn. You may look first with one read-only "
+        "command that lists the files and opens the ones the request names. Then write the Plan line (Communication "
+        "Style). Reading more files may change your choice; if it does, write a `Plan changed:` line. An answer to "
+        "your own question is part of the same request: do not write a new Plan line for it."
     ) in text
