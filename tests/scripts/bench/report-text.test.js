@@ -76,7 +76,7 @@ test('CONTROLS_LINE says what every controls status means for the readings', () 
 });
 
 test('controlsTable: a row per control with its checks and what is missing; a control that is not run shows only what is missing', () => {
-  assert.deepEqual(controlsTable([]), ['No control is in this run.']);
+  assert.deepEqual(controlsTable([]), ['No control was read in this report.']);
   const lines = controlsTable([
     [
       'convention-control',
