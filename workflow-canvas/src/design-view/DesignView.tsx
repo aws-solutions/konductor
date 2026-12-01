@@ -467,6 +467,14 @@ export function DesignView({
     )
     ? CHECK_REFERENCE_ERROR
     : undefined;
+  // A wrong value in a field of the side panel, whichever field it is. Each
+  // of these is announced on the keystroke that caused it, and the flow check
+  // below waits while one of them stands.
+  const fieldFailure =
+    parameterNameFailure ??
+    outputFieldFailure ??
+    checkFieldFailure ??
+    doneWhenFailure;
   const announcedNameFailure = useRef(false);
   useEffect(() => {
     if (parameterNameFailure === undefined) {
@@ -515,13 +523,21 @@ export function DesignView({
   // the state that ends a check is said, and only when it is not the state
   // already announced. The pill itself is no live region, which leaves this
   // the one place a check is announced from.
+  //
+  // A field error on the page holds the check back. The one live region holds
+  // one announcement, and a check settles a moment after the keystroke that
+  // caused the error: without this, someone who typed an invalid name heard
+  // the error replaced by `Flow valid`, which is both the wrong answer to
+  // what they just did and the loss of the error itself. The status is not
+  // dropped, only delayed: fixing the field announces it if it is still news.
   const announcedCheck = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!SETTLED_CHECKS.has(draft.status)) return;
+    if (fieldFailure !== undefined) return;
     if (announcedCheck.current === checkWords) return;
     announcedCheck.current = checkWords;
     setAnnouncement(({ count }) => ({ text: checkWords, count: count + 1 }));
-  }, [checkWords, draft.status]);
+  }, [checkWords, draft.status, fieldFailure]);
   const announcedCheckFailure = useRef<string | undefined>(undefined);
   useEffect(() => {
     const failure = checkFieldFailure ?? doneWhenFailure;
