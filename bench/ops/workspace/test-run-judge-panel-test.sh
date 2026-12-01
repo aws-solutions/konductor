@@ -41,6 +41,8 @@ const anchorLive = fs.existsSync(path.join(__dirname, 'anchor-live'));
 fs.appendFileSync(path.join(d, 'credit-ledger.jsonl'), [line('glm-5', 0.02, false), line('minimax-m2.5', 0, false), line(opt('judges').split(',').pop(), 0, !anchorLive)].join('\n') + '\n');
 const rec = (judge, verdict) => ({ judge, packRevision: 'e1daa0ab7c06', criteria: [{ id: 'c1', status: 'judged', verdict }, { id: 'c2', status: 'judged', verdict: 'fail' }] });
 fs.writeFileSync(path.join(run, 'judgments-quality.json'), JSON.stringify({ records: [rec('glm-5', 'pass'), rec('minimax-m2.5', 'partial'), rec('gpt-5.6-luna', 'pass')] }));
+if (fs.existsSync(path.join(run, 'BUDGET-STOP'))) { console.error('usd guard: HARD STOP, this command spent past 100% of --budget-usd; no further call started'); process.exit(3); }
+if (fs.existsSync(path.join(run, 'CALLER-STOP'))) { console.error('opencode: repeated credential failures; the remaining calls were not made'); process.exit(3); }
 EOF
 # The key (three items), the sheets, and the stored copy of each run: a stored judge cache entry and old records.
 node -e "
@@ -104,11 +106,25 @@ fresh; touch "$T/anchor-live"; run --foreground || fail "anchor-live exit: $(tai
 grep -q 'counted USD 0.3 of 2 (real 0.06)' "$T/out" || fail "a live third judge is not counted at its worst case: $(grep counted "$T/out" | tail -1)"
 rm -f "$T/anchor-live"
 ok
-# 4. the cap: an item whose worst case does not fit the counted spend stops before its call
+# 4. the cap: an item whose worst case does not fit the counted spend does not start, and the step ends partial (exit 4):
+#    the table says PARTIAL with the items not run, from the items judged (none here)
 fresh; mkdir -p "$OUT/X/t/a/r1/judge/quality-pack"; date -u +%Y-%m-%dT%H:%M:%S.000Z > "$S/followup/panel-test-e1daa0ab7c06/started-at"
 echo '{"at":"2099-01-01T00:00:00.000Z","kind":"judge","unit":"usd","judge":"glm-5","usd":1.95,"cached":false}' > "$OUT/X/t/a/r1/judge/quality-pack/credit-ledger.jsonl"
-run --foreground && fail "the cap did not stop"
-grep -q 'STOP: cap: USD 1.95 counted of 2' "$T/out" && [ "$(paid)" = 0 ] || fail "cap stop"
+run --foreground; rc=$?
+[ "$rc" = 4 ] && grep -q 'CAP STOP: cap: USD 1.95 counted of 2' "$T/out" && [ "$(paid)" = 0 ] || fail "cap stop: rc $rc"
+head -n 1 "$S/followup/panel-test-e1daa0ab7c06/table.md" | grep -q '^PARTIAL: 0 of 3 items; not run: item-01, item-02, item-03 (cap: ' || fail "table first line: $(head -n 1 "$S/followup/panel-test-e1daa0ab7c06/table.md")"
+grep -q 'PARTIAL: panel test: 0 of 3 items judged, counted USD 1.95 of 2; not run: item-01, item-02, item-03' "$T/out" || fail "no PARTIAL line"
+ok
+# 4b. bench judge's own budget stop (exit 3 with its usd guard line) on item-02 is a cap stop too: item-01 is in the table,
+#     item-02 is not (its records are cut), the step ends partial; a stopped caller (exit 3 without that line) is a real error
+fresh; touch "$STORED/A/t1/konductor-adaptive/r1/BUDGET-STOP"; run --foreground; rc=$?
+rm -f "$STORED/A/t1/konductor-adaptive/r1/BUDGET-STOP"
+[ "$rc" = 4 ] && [ "$(paid)" = 2 ] || fail "budget stop: rc $rc, $(paid) paid"
+head -n 1 "$S/followup/panel-test-e1daa0ab7c06/table.md" | grep -q '^PARTIAL: 1 of 3 items; not run: item-02, item-03 (bench judge reached its --budget-usd' || fail "budget table: $(head -n 1 "$S/followup/panel-test-e1daa0ab7c06/table.md")"
+grep -q '| glm-5 | glm | candidate | 2 | ' "$S/followup/panel-test-e1daa0ab7c06/table.md" || fail "the table does not hold item-01 alone: $(grep glm-5 "$S/followup/panel-test-e1daa0ab7c06/table.md")"
+fresh; touch "$STORED/A/t1/konductor-adaptive/r1/CALLER-STOP"; run --foreground; rc=$?
+rm -f "$STORED/A/t1/konductor-adaptive/r1/CALLER-STOP"; BEFORE=$(snapshot)
+[ "$rc" = 1 ] && grep -q 'STOP: item-02: judge exit 3' "$T/out" || fail "a stopped caller is not a real error: rc $rc"
 ok
 # 5. an expired AWS profile stops before the first call; so does a refused read
 fresh; touch "$T/aws-expired"; run --foreground && fail "expired AWS ran"

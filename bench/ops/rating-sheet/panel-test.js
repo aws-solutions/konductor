@@ -42,7 +42,9 @@ function recordsOf(sheet, key, judges, runsRoot) {
   const out = {};
   for (const [itemId, k] of Object.entries(key.items)) {
     const f = recordsFile(key, k, sheet.pack, runsRoot);
-    const recs = fs.existsSync(f) ? readJson(f).records : [];
+    // In a panel test's own copy, only an item that finished (its .judged mark) counts: one cut by a budget stop is left out.
+    const finished = !runsRoot || fs.existsSync(path.join(runsRoot, `${k.run}.judged`));
+    const recs = finished && fs.existsSync(f) ? readJson(f).records : [];
     out[itemId] = recs.filter((r) => judges.includes(r.judge) && r.packRevision === sheet.pack && !r.judgeError);
   }
   return out;

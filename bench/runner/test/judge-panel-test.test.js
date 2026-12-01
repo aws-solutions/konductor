@@ -55,8 +55,12 @@ test('the table pairs each candidate with the owner and with Fable, with its pas
     fs.mkdirSync(path.join(runs, 'r1'), { recursive: true });
     const rec = (judge, v, pack = 'P') => ({ judge, packRevision: pack, criteria: [{ id: 'c1', status: 'judged', verdict: v }, { id: 'c2', status: 'judged', verdict: 'fail' }] });
     fs.writeFileSync(path.join(runs, 'r1', 'judgments-quality.json'), JSON.stringify({ records: [rec('glm-5', 'pass'), rec('glm-5', 'fail', 'OLD'), rec('minimax-m2.5', 'partial')] }));
-    const sheet = (v) => ({ pack: 'P', items: [{ itemId: 'item-01', labels: { c1: { verdict: v }, c2: { verdict: 'fail' } } }] });
-    const rows = tableRows({ sheet: sheet('pass'), fable: sheet('partial'), key: { root: dir, items: { 'item-01': { run: 'r1' } } }, runsRoot: runs, candidates: ['glm-5', 'minimax-m2.5'], stored: [] });
+    fs.writeFileSync(path.join(runs, 'r1.judged'), '');
+    // r2 was cut by a budget stop: it has records but no .judged mark, so the table leaves it out
+    fs.mkdirSync(path.join(runs, 'r2'), { recursive: true });
+    fs.writeFileSync(path.join(runs, 'r2', 'judgments-quality.json'), JSON.stringify({ records: [rec('glm-5', 'fail')] }));
+    const sheet = (v) => ({ pack: 'P', items: ['item-01', 'item-02'].map((itemId) => ({ itemId, labels: { c1: { verdict: v }, c2: { verdict: 'fail' } } })) });
+    const rows = tableRows({ sheet: sheet('pass'), fable: sheet('partial'), key: { root: dir, items: { 'item-01': { run: 'r1' }, 'item-02': { run: 'r2' } } }, runsRoot: runs, candidates: ['glm-5', 'minimax-m2.5'], stored: [] });
     assert.deepEqual(rows.map((r) => [r.judge, r.family, r.owner.n, r.owner.passRate, r.owner.agreement, r.fable.agreement]), [['glm-5', 'glm', 2, 0.5, 1, 0.5], ['minimax-m2.5', 'minimax', 2, 0, 0.5, 1]]);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

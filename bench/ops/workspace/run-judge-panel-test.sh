@@ -123,25 +123,35 @@ judge_item() {
   anchor=$(anchor_of "$run") || stop "$id: $anchor; nothing more started"
   w=$(item_worst "$run" "$anchor")
   left=$(calc "$CAP - $(counted)")
-  node -e "process.exit($left >= $w ? 0 : 1)" || stop "cap: USD $(counted) counted of $CAP, and $id may cost up to $w; nothing more started"
+  # A cap stop is a planned partial end (Fable, 2026-12-01): the items judged so far get their table, the rest are named.
+  if ! node -e "process.exit($left >= $w ? 0 : 1)"; then cap_stop "cap: USD $(counted) counted of $CAP, and $id may cost up to $w; nothing more started"; return "$CAP_PARTIAL_EXIT"; fi
   copy_run_clean "$STORED/$run" "$U"
   say "$id: judge (counted USD $(counted) of $CAP, worst case $w; cached third judge $anchor)"
   db_clean_run KONDUCTOR_WS="$KONDUCTOR_WS" JUDGE_LOAD_MAX=4 JUDGE_PAUSE_LOG="$LOG" nice -n 19 node "$BENCH_JS" judge --run "$U" --judges "$CANDIDATES,$anchor" $(jp_judge_args) --budget-usd "$left" >> "$U.judge-quality.log" 2>&1 || rc=$?
+  # bench judge exits 3 on its --budget-usd guard (a cap stop: the item is not marked judged, so the table leaves it out) and on a
+  # stopped caller (repeated credential failures: a real error).
+  if [ "$rc" = 3 ] && grep -q 'usd guard: HARD STOP' "$U.judge-quality.log"; then cap_stop "bench judge reached its --budget-usd $left on $id; that item is not counted"; return "$CAP_PARTIAL_EXIT"; fi
   [ "$rc" = 0 ] || stop "$id: judge exit $rc (see the item's .judge-quality.log under $OUT); rerun to resume"
   touch "$U.judged"
 }
 
 jp_run_all() {
-  local id run n=0
+  local id run n left_items
   mkdir -p "$DB"
   exec 8> "$JP_LOCK"; flock -n 8 || jp_refuse "another panel test holds $JP_LOCK"
   jp_checks
   since > /dev/null
   say "panel test: start ($CANDIDATES on pack $PACK_REV, cap USD $CAP; R $(git -C "$R" rev-parse --short HEAD 2> /dev/null))"
-  while read -r id run; do judge_item "$id" "$run"; n=$((n + 1)); done < <(items)
-  { node "$PT_JS" table "$SHEET" "$KEY" "$OUT" "$CANDIDATES" "$(stored_ref)" && echo && echo "$FOLDER_WARN"; } > "$DB/table.md" || stop "the table failed"
+  while read -r id run; do judge_item "$id" "$run" || break; done < <(items)
+  n=$(items | while read -r id run; do [ -e "$OUT/$run.judged" ] && echo "$id"; done | wc -l)
+  left_items=$(items | while read -r id run; do [ -e "$OUT/$run.judged" ] || echo "$id"; done | paste -sd, - | sed 's/,/, /g')
+  {
+    [ -z "$CAP_STOP" ] || { echo "PARTIAL: $n of $(items | wc -l) items; not run: $left_items ($CAP_STOP)"; echo; }
+    node "$PT_JS" table "$SHEET" "$KEY" "$OUT" "$CANDIDATES" "$(stored_ref)" && echo && echo "$FOLDER_WARN"
+  } > "$DB/table.md" || stop "the table failed"
   say "panel test: $n items judged; counted USD $(counted) of $CAP (real $(node "$RJ_JS" spent "$OUT" "$(cat "$DB/started-at")")); table: $DB/table.md"
   cat "$DB/table.md"
+  [ -z "$CAP_STOP" ] || partial_end "panel test: $n of $(items | wc -l) items judged, counted USD $(counted) of $CAP; not run: $left_items"
 }
 
 jp_plan() {
