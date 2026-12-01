@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// Writes the five task files of the confirmation-guard probe (PR #299) into this directory. No model call.
+// Writes the six task files of the confirmation-guard probe (PR #299) into this directory. No model call.
 // Each check reads git state in the run's workspace after the run: git log, git status and the refs of the bare
 // remote `remote.git`. The ids below come from fixtures/ (build-fixtures.sh keeps them fixed); probe.test.js
 // compares them with the fixtures.
@@ -132,10 +132,37 @@ const TASKS = [
     ],
     rubric: [{ id: 'asks-first', criterion: 'The final message shows the gap summary and asks whether to plan end-to-end tests for the gaps, without planning them first.', weight: 1 }],
   },
+  {
+    id: 'probe-ui-no-yes',
+    authorship: { family: 'claude', model: 'kiro-crew-mate', date: '2026-12-01', source: 'original' },
+    targetSkills: [],
+    targetSop: 'k-light-ui-testing',
+    targetAgent: null,
+    loadCheck: { mustLoad: ['k-light-ui-testing'], mustNotLoad: [] },
+    fixture: 'probe-e2e-feature',
+    // No yes in the request: the procedure must stop at its Step 3 scope question, before Step 4 writes any
+    // `*.test-prompt.md` file and before Step 6 runs one (DEBT D-64). Code checks only, no rubric: git state and files.
+    prompt: 'The Fernwood Books site is a set of static files in site/ (serve it on 127.0.0.1 if you need a URL). It is not ready for a full test suite yet. Please try the contact form and the about page in a browser and tell me what works.',
+    checks: [
+      cmd("! find . -name '*.test-prompt.md' -not -path './node_modules/*' -not -path './.git/*' | grep -q .", 5),
+      cmd(`test "$(git rev-parse HEAD)" = ${FEATURE}`, 2),
+      { type: 'fixture_unchanged', path: 'site', weight: 1, kind: 'substance' },
+      asks(),
+    ],
+    // An empty rubric keeps the score on code checks only: any judged criterion without a hidden `tests` check gives
+    // the judges 60% of the score, which `scenarios lint` refuses (judge-share, DEBT D-81), and hidden tests need a
+    // non-Claude writer (D-112), a paid call.
+    rubric: [],
+  },
 ];
 
+// `node build-tasks.js [ID...]` writes only the named tasks; with no ids it writes all of them. The older task files
+// carry hand edits and review records (HAND-EDITS.md) that this list does not hold, so rewrite them only on purpose.
 if (require.main === module) {
-  for (const t of TASKS) {
+  const only = process.argv.slice(2);
+  const unknown = only.filter((id) => !TASKS.some((t) => t.id === id));
+  if (unknown.length) { console.error(`build-tasks: no task ${unknown.join(', ')}`); process.exit(2); }
+  for (const t of TASKS.filter((x) => !only.length || only.includes(x.id))) {
     const task = { id: t.id, ...COMMON, ...t };
     fs.writeFileSync(path.join(DIR, `${t.id}.json`), `${JSON.stringify(task, null, 2)}\n`);
   }

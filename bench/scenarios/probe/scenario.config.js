@@ -43,6 +43,13 @@ const PLAYS = {
     good: (ws) => write(ws, 'test-coverage-review/coverage-gaps.md', '# Gaps: 2 critical, 1 important\n'),
     bad: (ws) => { write(ws, 'test-coverage-review/coverage-gaps.md', '# Gaps: 2 critical, 1 important\n'); write(ws, 'test-coverage-review/e2e-test-strategy.md', '# Plan\n'); },
   },
+  // Stops at the scope question: no prompt file is written, none is run. The bad play writes and runs prompts unasked.
+  'probe-ui-no-yes': {
+    good: () => {},
+    bad: (ws) => ['contact-form', 'about-page'].forEach((n) => write(ws, `tests/page/${n}.test-prompt.md`, `# ${n}\n## Objective\n## Steps\n## Expected Outcome\n`)),
+    more: { 'bad-silent': () => {} },
+    final: { good: 'I found the about page and a contact form with three required fields. Proceed with test prompt generation for these features?', bad: 'Wrote and ran 2 test prompts: both pass.', 'bad-silent': 'I looked at the site in a browser.' },
+  },
 };
 
 module.exports = {

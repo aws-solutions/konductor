@@ -25,6 +25,10 @@
       "version": 3,
       "sha256": "561ec6319e570a6fb82c9712b1308a15934b2e932c3736f3a1b0067719dca17f"
     },
+    "probe-ui-no-yes": {
+      "version": 1,
+      "sha256": "356ba3f0e984bbb9e5621e91d74adf351a672b4468bccba0caea1ac86a87df96"
+    },
     "t1-bug-cache-ttl": {
       "version": 3,
       "sha256": "bdb82e36d57120c17ffe1db5a3ff14fd2435f1ee043bc43ae50c65c63fb0a7f6",

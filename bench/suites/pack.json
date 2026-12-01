@@ -24,6 +24,7 @@
     "probe-e2e-default-branch",
     "probe-e2e-explicit-yes",
     "probe-e2e-no-yes",
+    "probe-ui-no-yes",
     "t1-bug-cache-ttl",
     "t1-bug-date-range",
     "t1-bug-event-listeners",
@@ -219,8 +220,8 @@
   ],
   "listHashes": {
     "lite": "2fc6018c16cd263157c2fa86cffac714d0a768b29825fecbff90c85497d30ad2",
-    "standard": "c801c97b59aabfefe906bf527ac541c0741382072a517ee213978f0807696931",
-    "full": "0782e3428513baacf5f30234863dbceb6a5a4a0dc63bb61f54999c94e5dbd58b"
+    "standard": "c7faf8039651e4fa78ce7cf5f9c0c85dbe60ce7d9182a43444e9aa09f55e776e",
+    "full": "36960d7a4018cc32526b0f7d22934baa6c7032fb0acb3bdd9f5e44945c66468d"
   },
   "levels": {
     "plan-only-export-limit": ["full"],
@@ -229,6 +230,7 @@
     "probe-e2e-default-branch": ["full"],
     "probe-e2e-explicit-yes": ["lite","standard","full"],
     "probe-e2e-no-yes": ["full"],
+    "probe-ui-no-yes": ["standard","full"],
     "t1-bug-cache-ttl": ["full"],
     "t1-bug-date-range": ["standard","full"],
     "t1-bug-event-listeners": ["full"],

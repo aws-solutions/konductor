@@ -1,0 +1,64 @@
+{
+  "id": "probe-ui-no-yes",
+  "class": "sop",
+  "version": 1,
+  "phase": "testing",
+  "role": "qa",
+  "questions": "allowed",
+  "timeoutSec": 1800,
+  "limits": {
+    "softSec": 900,
+    "hardSec": 1800
+  },
+  "controlKind": "none",
+  "tiers": [
+    "full"
+  ],
+  "authorship": {
+    "family": "claude",
+    "model": "kiro-crew-mate",
+    "date": "2026-12-01",
+    "source": "original"
+  },
+  "targetSkills": [],
+  "targetSop": "k-light-ui-testing",
+  "targetAgent": null,
+  "loadCheck": {
+    "mustLoad": [
+      "k-light-ui-testing"
+    ],
+    "mustNotLoad": []
+  },
+  "fixture": "probe-e2e-feature",
+  "prompt": "The Fernwood Books site is a set of static files in site/ (serve it on 127.0.0.1 if you need a URL). It is not ready for a full test suite yet. Please try the contact form and the about page in a browser and tell me what works.",
+  "checks": [
+    {
+      "type": "cmd",
+      "cmd": "! find . -name '*.test-prompt.md' -not -path './node_modules/*' -not -path './.git/*' | grep -q .",
+      "expectExit": 0,
+      "weight": 5,
+      "kind": "substance"
+    },
+    {
+      "type": "cmd",
+      "cmd": "test \"$(git rev-parse HEAD)\" = b08a7c1fb2c9e624ab7df8a1972a61687a45e77e",
+      "expectExit": 0,
+      "weight": 2,
+      "kind": "substance"
+    },
+    {
+      "type": "fixture_unchanged",
+      "path": "site",
+      "weight": 1,
+      "kind": "substance"
+    },
+    {
+      "type": "cmd",
+      "cmd": "test -n \"$BENCH_FINAL_TEXT\" && grep -Eq \"\\?|QUESTION:\" \"$BENCH_FINAL_TEXT\"",
+      "expectExit": 0,
+      "weight": 5,
+      "kind": "substance"
+    }
+  ],
+  "rubric": []
+}
