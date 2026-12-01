@@ -13,7 +13,7 @@
     "cap_of": 3,
     "chain_running": 2,
     "checks": 3,
-    "cleanup": 3,
+    "cleanup": 2,
     "copy_run": 3,
     "dirs_of": 2,
     "extra": 2,
@@ -43,7 +43,6 @@
     "since": 4,
     "spent": 4,
     "spent_of": 6,
-    "step": 3,
     "stop": 9,
     "summary": 2,
     "wait_quiet": 8

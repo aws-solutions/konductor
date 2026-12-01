@@ -74,7 +74,6 @@ is the docs owner's page and points here.
 | `run-arm-test-on-head.sh` | Runs `arm-signed-release-test-v2.sh` on the current origin head. |
 | `run-cc-plant-check-v2.sh` | The first real Claude Code plant check. Paid. |
 | `run-cc-plant-check.sh` | Superseded by `run-cc-plant-check-v2.sh`. |
-| `run-clean-fill.sh` | The clean-run plan of 2026-11-24 in one command: `--plan` (free: every step's plan), `--go` (Kiro Opus fill, then the nudge, Opus-fill and Claude Code judge passes, one at a time; refused while `run-cc-compare.sh` runs; the Claude Code fill step left on 2026-11-24, D-247: 0 cells to fill). Paid. |
 | `run-debt-d123-limiter.sh` | D-123: gpt-5.6-luna makes `t5-qa-flaky-fix`'s shared limiter a real order bug, then a deepseek-3.2 recheck. Paid (cap 30 counted); `--plan` is free. |
 | `run-debt-d132-map.sh` | D-132: glm-5 maps the two CV-E held-out T8 tasks. Paid (cap 30 counted); `--plan` is free. |
 | `run-debt-d137-refactor.sh` | D-137: deepseek-3.2 writes the two T1 refactor tasks again from their briefs, each with a glm-5 recheck. Paid (cap 60 counted); `--plan` is free. |
@@ -83,7 +82,6 @@ is the docs owner's page and points here.
 | `run-debt-d275-cx-recheck.sh` | D-275 and D-276: gpt-5.6-luna, deepseek-3.2 and glm-5 each recheck `cx-carddemo-port` and `cx-carddemo-batchday` (6 calls). Paid (plan default cap 105 counted); `--plan` is free; `--go` needs `--cap N`. |
 | `run-debt-d159-rewrite.sh` | D-159: qwen3-coder-next rewrites `t3-db-order-history` and its key, then a gpt-5.6-luna recheck. Paid (cap 75 counted); `--plan` is free. |
 | `run-debt-d167-remap.sh` | D-167: glm-5 re-maps the 12 coverage-gap stage 1 tasks from the filled catalogue. Paid (cap 180 counted); `--plan` is free. |
-| `run-overnight.sh` | The overnight chain of 2026-11-24: the credential refresher, a wait (up to 8 h) for `run-cc-compare.sh` to end, `run-clean-fill.sh --go`, then the Claude Code judge (its free `--plan` first). Stops at the first failing step. Paid, through the approved caps of each step. |
 | `debt-open-rows.js` | Lists the rows of `bench/DEBT.md` that are not closed, with counts by status, owner and area. Free, read only. |
 | `dryrun-four.sh` | Free dry-run gate for four task prompts (t2, t4, t7), run from the ops checkout. |
 | `gen-recheck-report-2026-11-24.py` | Writes the recheck report of the 2026-11-24 batch from a queue file and its result files. Free. |
@@ -97,7 +95,6 @@ is the docs owner's page and points here.
 | `run-morning.sh` | Third unattended command of one night (2026-11-21). |
 | `run-namespace-test-v2.sh` | DEBT D-165 second try: the namespace case with a Python that has pytest. |
 | `run-namespace-test.sh` | DEBT D-165: only the namespace case of `real-run.test.js` on the origin head. |
-| `run-nudge-fill.sh` | The nudge study's fill stage in one command: `--plan` (free), `--go` (the 3 budget-skipped cells, cap 60 counted credits), `--judge-plan` (free), `--judge` (those two tasks, cap USD 0.5, then the 8-task report). |
 | `run-physical-ai-wave0.sh` | Physical AI wave 0 in one command. |
 | `repin-plant-release.sh` | Cuts plant-counted-r2 from the signed plant-counted-r1 with only the Kiro CLI pin changed to 3.7.0, signs it with the owner's key. Free. |
 | `run-plant-wave1.sh` | The owner's one command for counted plant wave 1 (70 trials, cap 45) inside the quiet-host container: `--plan` is free; the paid run refuses while another step holds /var/tmp/konductor-prompt-fix.lock, checks the kiro-cli pin on host and in the container, the quiet-host check, and spend so far plus 15 against the cap. Results in /var/tmp/plant-counted-r2/out-wave1; ledger /var/tmp/plant-wave1-spend.tsv. |
@@ -166,7 +163,6 @@ is the docs owner's page and points here.
 | `test-run-refs-split.sh` | Stub test of `run-refs-split.sh` with a fake bench.js, kiro-cli and git repository: plan writes nothing, the queue wait holds no lock, 19 runs in order with limit 7, cap, pin, frozen hash, changed arm tree, held lock, refused read stops and blocks a restart, prepare-only. Run by `runner/test/ops-suite-script.test.js` |
 | `test-run-study-t.sh` | Stub test of `run-study-t.sh` with a fake bench.js, kiro-cli and stand-ins for the queue, the frozen arm and study R: plan writes nothing, the gate refuses with the reason, the waits hold no lock, 40 runs in order with limit 7 and three locks held, a frozen gate choice, cap, pin, frozen hash, changed tree, held lock, refused read. Run by `runner/test/ops-suite-script.test.js` |
 | `test-run-full-suite-twice-v2.sh` | Stub test of `run-full-suite-twice-v2.sh`. Free. |
-| `test-run-overnight-stub.sh` | Stub test of `run-overnight.sh`: step order, the stop at a failing step, the give-up after the wait limit. Free. |
 | `test-run-fw30-rewrite.sh` | Stub run of `run-fw30-rewrite.sh` on its paid path with the fake kiro-cli. Free. |
 | `test-run-pilot-option-b.sh` | Stub run of the 15-task path and option B, at this checkout's head. Free. The suite runs it where `KONDUCTOR_WS` is set (`ops-suite-script.test.js`). |
 | `test-run-pilot-v2-rerun.sh` | Paid-path test of `run-pilot-v2-rerun.sh` with the fake kiro-cli. Free. |
