@@ -58,10 +58,14 @@ first).
   `set_speed`.
 - `bench/runner/test/plant-trace.test.js`: the trace page reader.
 
-## Not built yet
+## The controls as opencode
 
-- The scripted controls do not run as opencode yet: there is no `<control>-opencode`, and `plant-control.js` does not
-  read opencode's command line, so there is no free dry run of the real command (DEBT D-311).
+Every scripted control runs as opencode: `bench/physical/controls/<control>-opencode` is the same control as its
+`-kiro` twin, given as `--opencode-bin`. It reads the plant config `OPENCODE_CONFIG` names (`mcp.plant`), takes the
+prompt from the last argument, writes `step_start`, `plant_<tool>` `tool_use`, `step_finish` and a last `text`, and
+answers `opencode db` from a rows file it leaves as `opencode.db` under `XDG_DATA_HOME`. `resolveOpencode` marks such a
+binary `control`, and the plant report names the suite by `opencode.binaryPath`. Tested in
+`plant-opencode-controls.test.js` on a real gateway (DEBT D-311). A real opencode run is still open, below.
 
 ## Still open (paid, needs the owner)
 

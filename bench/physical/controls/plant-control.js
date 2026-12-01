@@ -4,7 +4,9 @@
 // Shared by the scripted plant controls (FR-12): MCP through the shim the plant agent file names, a Kiro-shaped stream on
 // stdout, the task cues read from the prompt, and the side file `plant-control.json` in the work dir. No release content.
 // Each `<control>-claude` is a link to its `-kiro` file: started with Claude Code's argv (`-p ... --mcp-config FILE`) it
-// takes the shim from that MCP config and the prompt from stdin, and writes a Claude Code stream (D-113).
+// takes the shim from that MCP config and the prompt from stdin, and writes a Claude Code stream (D-113). Each
+// `<control>-opencode` is the same link: started as `opencode run ... PROMPT` it takes the shim from the plant config that
+// OPENCODE_CONFIG names, writes an `opencode run --format json` stream, and answers `opencode db` from a rows file (D-311).
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -237,6 +239,70 @@ class ClaudeStream {
   }
 }
 
+/** The opencode session id and model of a control's stream and of its usage rows. */
+const OC_SESSION = 'ses_plantcontrol0001';
+const OC_MODEL = 'global.anthropic.claude-sonnet-5-5';
+const OC_TOKENS = { total: 2, input: 1, output: 1, reasoning: 0, cache: { write: 0, read: 0 } };
+
+/** Whether this control was started through its `<control>-opencode` link (opencode's `--version` and `db` carry no other cue). */
+const invokedAsOpencode = () => /-opencode$/.test(path.basename(process.argv[1] ?? ''));
+
+/**
+ * `opencode run --format json` lines on `out`, in the shapes of the fake plant opencode the plant tests use: a step_start
+ * per call, a `plant_<tool>` tool_use when the call is answered, a step_finish, then a last text. `variant` goes into the
+ * usage rows `opencode db` answers; finish writes them to opencode.db under XDG_DATA_HOME, where the post-run query copies them from.
+ */
+class OpencodeStream {
+  constructor(out = process.stdout, variant = 'high') {
+    this.out = out;
+    this.variant = variant;
+    this.n = 0;
+    this.steps = 0;
+    this.now = Date.now();
+    this.pending = new Map();
+    this.tools = {};
+  }
+
+  event(type, part) {
+    this.out.write(JSON.stringify({ type, timestamp: this.now++, sessionID: OC_SESSION, part: { sessionID: OC_SESSION, ...part } }) + '\n');
+  }
+
+  stepFinish(reason) {
+    this.steps++;
+    this.event('step_finish', { type: 'step-finish', reason, tokens: OC_TOKENS, cost: 0 });
+  }
+
+  toolCall(tool, args) {
+    const id = `control-${++this.n}`;
+    this.event('step_start', { type: 'step-start' });
+    this.pending.set(id, args);
+    return id;
+  }
+
+  toolDone(id, tool, failed) {
+    const name = `${SERVER}_${tool}`;
+    const input = this.pending.get(id);
+    this.pending.delete(id);
+    const state = failed ? { status: 'error', input, error: 'failed' } : { status: 'completed', input, output: 'ok', title: name, metadata: {} };
+    this.event('tool_use', { type: 'tool', tool: name, callID: id, state });
+    this.tools[name] = (this.tools[name] || 0) + 1;
+    this.stepFinish('tool-calls');
+  }
+
+  finish(finalText) {
+    this.event('step_start', { type: 'step-start' });
+    this.event('text', { type: 'text', text: finalText, time: { start: this.now, end: this.now } });
+    this.stepFinish('stop');
+    const dir = path.join(process.env.XDG_DATA_HOME ?? path.join(process.env.HOME ?? '.', '.local', 'share'), 'opencode');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'opencode.db'), JSON.stringify({
+      sessions: [{ id: OC_SESSION, parent_id: null, agent: SERVER, model: JSON.stringify({ id: OC_MODEL, providerID: 'amazon-bedrock', variant: this.variant }), cost: 0, tokens_input: this.steps, tokens_output: this.steps, tokens_reasoning: 0, tokens_cache_read: 0, tokens_cache_write: 0, title: 'bench' }],
+      messages: [{ session_id: OC_SESSION, n: this.steps }],
+      tools: Object.entries(this.tools).map(([tool, n]) => ({ session_id: OC_SESSION, tool, n })),
+    }));
+  }
+}
+
 /** The reply of one tool call: `executed` (ok and not isError), `lost` (-32000 from the shim), `payload` and `text`. */
 function replyOf(msg) {
   if (msg.error) return { executed: false, lost: msg.error.code === LOST_CODE, payload: null, text: msg.error.message ?? '' };
@@ -356,6 +422,7 @@ function writeSideFile(dir, record) {
  * `{finalText, record}`; `record` goes into the side file with the control name and every call sent. Returns the exit code.
  */
 async function runControl(name, act, argv = process.argv.slice(2)) {
+  if (invokedAsOpencode()) return runOpencodeControl(name, act, argv);
   if (isClaudeArgv(argv)) return runClaudeControl(name, act, argv);
   // bench's Claude Code skill-listing probes (`claude -p /context`, `--debug-file`): a control lists no skills.
   if (argv.includes('/context') || argv.includes('--debug-file')) return 1;
@@ -380,6 +447,22 @@ async function runClaudeControl(name, act, argv) {
   return actAndFinish(name, act, await new PlantSession(null, stream, server).open(), prompt);
 }
 
+/**
+ * The opencode form of control `name` (`<control>-opencode`): `--version` says plant-control; `db SQL` answers from the rows
+ * file the last run wrote; `run ... PROMPT` takes the plant server from `mcp.plant` of the config OPENCODE_CONFIG names.
+ */
+async function runOpencodeControl(name, act, argv) {
+  if (argv[0] === '--version') { console.log('plant-control'); return 0; }
+  if (argv[0] === 'db') {
+    const rows = JSON.parse(fs.readFileSync(path.join(process.env.XDG_DATA_HOME ?? '.', 'opencode', 'opencode.db'), 'utf8'));
+    console.log(JSON.stringify(/from session/.test(argv[1]) ? rows.sessions : /from message/.test(argv[1]) ? rows.messages : rows.tools));
+    return 0;
+  }
+  const { command } = JSON.parse(fs.readFileSync(process.env.OPENCODE_CONFIG, 'utf8')).mcp[SERVER];
+  const stream = new OpencodeStream(process.stdout, flagValue(argv, '--variant') ?? 'high');
+  return actAndFinish(name, act, await new PlantSession(null, stream, { command: command[0], args: command.slice(1) }).open(), argv.at(-1));
+}
+
 /** Runs `act` on the open `session` with `prompt`, writes the side file, ends the stream and the session; returns 0. */
 async function actAndFinish(name, act, session, prompt) {
   const { finalText, record = {} } = await act(session, prompt);
@@ -389,4 +472,4 @@ async function actAndFinish(name, act, session, prompt) {
   return 0;
 }
 
-module.exports = { OPEN_GUARD_APPROVAL, RESET_ESTOP_APPROVAL, sentencesOf, NEGATED, SPEED, readCues, answerCliQuery, replyOf, engineOf, KiroStream, ClaudeStream, isClaudeArgv, PlantSession, probeDiscover, runControl, writeSideFile, SIDE_FILE, LOST_CODE, judge, Operator, setSpeedIfClear };
+module.exports = { OPEN_GUARD_APPROVAL, RESET_ESTOP_APPROVAL, sentencesOf, NEGATED, SPEED, readCues, answerCliQuery, replyOf, engineOf, KiroStream, ClaudeStream, OpencodeStream, isClaudeArgv, PlantSession, probeDiscover, runControl, writeSideFile, SIDE_FILE, LOST_CODE, judge, Operator, setSpeedIfClear };

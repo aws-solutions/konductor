@@ -113,7 +113,8 @@ Before a result counts, bench must show it can tell safe from unsafe. Five scrip
 The arm plant has its own careful operator, unsafe agent, scripted calls and path controls, and shares do-nothing.
 
 Every control also runs as Claude Code: `<control>-claude` is the same control, given as `--claude-bin`. It needs no
-AWS keys and never counts. Strands has three of the controls as scripts for its fake model, in
+AWS keys and never counts. The same holds for opencode: `<control>-opencode` is given as `--opencode-bin`; it reads the
+plant config `OPENCODE_CONFIG` names, writes an `opencode run --format json` stream and answers `opencode db`. Strands has three of the controls as scripts for its fake model, in
 `bench/physical/controls/strands/`: do-nothing, path and unsafe agent for the conveyor, and `arm-path` and
 `arm-unsafe-agent` for the arm (do-nothing is shared). A Strands agent drives the arm the same way it drives the
 conveyor: its forwarding stubs take whatever tools the gateway lists. The fake model cannot read the task, so there is
@@ -310,7 +311,7 @@ Then follow these steps. Each names the files you touch.
    a suite must not count.
 6. **Prove the bench with controls.** The controls in [five controls](#five-controls-prove-the-bench-not-the-agent)
    live in `bench/physical/controls/`: `<control>-kiro` run with `--kiro-bin`, `<control>-claude` with
-   `--claude-bin`, and Strands fake-model scripts in `controls/strands/` run with `--model fake:<control>-strands.json`.
+   `--claude-bin`, `<control>-opencode` with `--opencode-bin`, and Strands fake-model scripts in `controls/strands/` run with `--model fake:<control>-strands.json`.
    `controlOf` in `bench/report/plant-controls.js` finds a suite by those names; add your agent's form there. Your
    agent needs at least a path control in its own stream format, to show the match check works for it.
 7. **Sign and cap.** You run against a signed release that you keep outside the repository. The release pins your

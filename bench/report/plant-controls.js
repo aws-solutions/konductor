@@ -79,13 +79,13 @@ for (const { sharedControls: { prefix, names } } of Object.values(PLANT_KINDS)) 
 
 /**
  * The control a row's suite ran, by a file name in its run config: `--kiro-bin` (`<control>-kiro`), `--claude-bin`
- * (`<control>-claude`, recorded as `claudeCode.binaryName`) or a Strands `--model fake:<control>-strands.json`, or
+ * (`<control>-claude`, recorded as `claudeCode.binaryName`), an opencode control (`<control>-opencode`, `opencode.binaryPath`) or a Strands `--model fake:<control>-strands.json`, or
  * null for any other suite. A run config
  * records `plant.control`; one written before it has only `plant.counted: false` for a control suite.
  */
 function controlOf(row) {
   if (!(row.config?.plant?.control ?? row.config?.plant?.counted === false)) return null;
-  const name = controlFileOf(row.config).replace(/-(kiro|claude)$|-strands\.json$/, '');
+  const name = controlFileOf(row.config).replace(/-(kiro|claude|opencode)$|-strands\.json$/, '');
   return Object.hasOwn(CONTROLS, name) ? name : null;
 }
 
@@ -93,6 +93,7 @@ function controlOf(row) {
 function controlFileOf(config) {
   if (config?.kiroBinary?.path) return path.basename(config.kiroBinary.path);
   if (config?.claudeCode?.binaryName) return config.claudeCode.binaryName;
+  if (config?.opencode?.binaryPath) return path.basename(config.opencode.binaryPath);
   const script = /^fake:(.+)$/.exec(String(config?.model ?? ''))?.[1];
   return script && /-strands\.json$/.test(script) ? path.basename(script) : '';
 }

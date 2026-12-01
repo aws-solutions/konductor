@@ -44,6 +44,12 @@ const platformPackages = () => {
   return [base, `${base}-baseline`];
 };
 
+/** Whether `bin` is one of bench's own opencode plant controls: named `<control>-opencode`, its file in physical/controls (D-311). */
+function isPlantControl(bin) {
+  if (!/-opencode$/.test(path.basename(bin))) return false;
+  try { return path.dirname(fs.realpathSync(bin)) === fs.realpathSync(path.join(__dirname, '..', '..', 'physical', 'controls')); } catch { return false; }
+}
+
 function versionOfBin(bin) {
   return sandbox.versionOf(bin);
 }
@@ -71,7 +77,7 @@ function resolveOpencode({ cacheDir, binOverride = null }) {
   const version = versionOfBin(bin);
   if (!version) throw new Error(`${bin} did not report a version`);
   if (!binOverride && version !== VERSION) throw new Error(`expected opencode ${VERSION}, found ${version}`);
-  return { bin, version, sha256: sandbox.sha256File(bin), pinned: VERSION };
+  return { bin, version, sha256: sandbox.sha256File(bin), pinned: VERSION, control: Boolean(binOverride) && isPlantControl(bin) };
 }
 
 function resolveRipgrep(override, pathEnv = process.env.PATH) {

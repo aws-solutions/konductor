@@ -215,6 +215,13 @@
       ],
       "description": "Keys written to the arm scratch ~/.konductor/config.yml (--arm-config)."
     },
+    "armAgentModels": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "The model each installed agent of the arm ran on, by agent name, when --arm-agent-model kept an agent off the run model; null otherwise."
+    },
     "contextUsagePercentage": {
       "type": [
         "number",
