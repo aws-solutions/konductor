@@ -552,7 +552,9 @@ the drawing rather than over it, so no card is hidden behind it. The pill is
 no live region of its own: the view announces each check that settles
 (`Flow valid`, `Flow needs fixes`, or why the check failed) through its one
 live region, and says nothing while a keystroke puts the check back to
-waiting. A wrong value in a field of the side panel holds the check back,
+waiting. Every settled check is announced, the ones that repeat the last
+words included, because each check answers the edit that started it: two
+edits that both leave the flow valid are told twice. A wrong value in a field of the side panel holds the check back,
 because that region takes one announcement at a time and the error is the
 answer to what was just typed: the check reads the text without the refused
 value, so it would otherwise say `Flow valid` over the error. Fixing the field
