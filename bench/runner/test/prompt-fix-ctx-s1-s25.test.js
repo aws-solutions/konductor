@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: Apache-2.0
+'use strict';
+
+// The context-fix follow-up plan (run-ctx-test.sh --test ctx-s1-s25): S1 alone on t2, S2 with S5 on t4 and t12, a fresh pass 9
+// A/A cell on t2 and t12 run first in each task, and the drift check over every A/A cell (not only the first).
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { tmp } = require('./helpers.js');
+const { cells, forecast, after, driftWhy } = require('../../ops/prompt-fixes/ctxtest.js');
+
+const load = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../suites', `${n}.manifest.json`), 'utf8'));
+
+test('ctx-s1-s25: 33 runs, the A/A cell first in each task, both arms on the pass 9 tree, after the S4 and S6 test', () => {
+  const m = load('ctx-s1-s25');
+  assert.equal(cells(m).length, 33);
+  assert.deepEqual(m.cells.map((c) => `${c.arm} ${c.task} ${c.runs}${c.aa ? ' aa' : ''}`), [
+    'konductor-adaptive-v5q t2-dr-rate-limits 5 aa', 'ctx-s1 t2-dr-rate-limits 8', 'ctx-s25 t4-threat-model-webhooks 8',
+    'konductor-adaptive-v5q t12-parallel-backlog 6 aa', 'ctx-s25 t12-parallel-backlog 6']);
+  assert.ok(m.arms.find((a) => a.name === 'ctx-s1').draft.startsWith('b0fb907ac'));
+  assert.ok(m.arms.find((a) => a.name === 'ctx-s25').draft.startsWith('4d87146b2'));
+  assert.ok(m.arms.every((a) => a.with === 'v5q'));
+  assert.equal(after(m).at(-1), '/var/tmp/konductor-ctx-s46-test');
+  assert.equal(forecast(m).expected, 1376.6);
+  assert.ok(m.cap >= forecast(m).withFactor, 'the cap covers the forecast with its factor');
+});
+
+/** A results tree: ROOT/TASK/ARM/rN/x/result.json with the given hidden-test passes out of 10. */
+function seed(root, task, arm, passes) {
+  passes.forEach((p, i) => {
+    const d = path.join(root, task, arm, `r${i + 1}`, 'x');
+    fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(d, 'result.json'), JSON.stringify({ hiddenTests: { passed: p, total: 10 } }));
+  });
+}
+
+test('driftWhy checks every A/A cell: the second task\'s drift stops the test too', () => {
+  const runs = tmp(); const base = tmp();
+  const m = { stopAfter: 4, driftPoints: 10, base: { arm: 'p9' }, cells: [{ task: 't2', arm: 'p9', runs: 5, aa: true }, { task: 't12', arm: 'p9', runs: 6, aa: true }] };
+  seed(path.join(base, 'runs', 'V5Q'), 't2', 'p9', [6, 6, 6, 6, 6]);
+  seed(path.join(base, 'runs', 'V5Q'), 't12', 'p9', [8, 8, 8, 8, 8]);
+  seed(runs, 't2', 'p9', [6, 6, 6, 6]);
+  assert.equal(driftWhy(runs, base, m), '');
+  seed(runs, 't12', 'p9', [5, 5, 5, 5]);
+  assert.match(driftWhy(runs, base, m), /pass 9 again on t12\) .* 30 points off/);
+});

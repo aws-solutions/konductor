@@ -153,16 +153,16 @@ function stopWhy(runs, base, task, arm, m = M()) {
   return '';
 }
 
-/** Why the baseline is stale (the A/A cell's mean is more than driftPoints off the old pass 9 runs on its task), or ''. */
+/** Why the baseline is stale (an A/A cell's mean is more than driftPoints off the old pass 9 runs on its task), or ''. Every A/A cell is checked. */
 function driftWhy(runs, base, m = M()) {
-  const cell = m.cells.find((c) => c.aa);
-  if (!cell) return '';
-  const aa = scores(cellDir(runs, '', cell.task, cell.arm));
-  if (aa.length < m.stopAfter) return '';
-  const old = scores(cellDir(path.join(base, 'runs'), 'V5Q', cell.task, m.base.arm));
-  if (!old.length) return '';
-  const d = mean(aa) - mean(old);
-  if (Math.abs(d) > m.driftPoints) return `the A/A cell (pass 9 again on ${cell.task}) is at ${round1(mean(aa))}%, ${round1(Math.abs(d))} points off the old pass 9 runs (${round1(mean(old))}%): the baseline is stale; rerun vanilla before reading anything`;
+  for (const cell of m.cells.filter((c) => c.aa)) {
+    const aa = scores(cellDir(runs, '', cell.task, cell.arm));
+    if (aa.length < m.stopAfter) continue;
+    const old = scores(cellDir(path.join(base, 'runs'), 'V5Q', cell.task, m.base.arm));
+    if (!old.length) continue;
+    const d = mean(aa) - mean(old);
+    if (Math.abs(d) > m.driftPoints) return `the A/A cell (pass 9 again on ${cell.task}) is at ${round1(mean(aa))}%, ${round1(Math.abs(d))} points off the old pass 9 runs (${round1(mean(old))}%): the baseline is stale; rerun vanilla before reading anything`;
+  }
   return '';
 }
 
