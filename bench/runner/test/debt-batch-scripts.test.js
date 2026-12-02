@@ -842,18 +842,23 @@ function raRepos(d, ws, at, { steps = 9, waits = 9, atOther = 'new' } = {}) {
   pin('h-new');
   git(origin, 'commit', '-q', '-am', 'new');
   const neu = git(origin, 'rev-parse', 'HEAD').stdout.trim();
+  // The retry fix on top (2026-12-02): it touches only the kiro-cli preflight files, so a checkout may move to it under study R's runs.
+  fs.mkdirSync(path.join(origin, 'bench', 'runner', 'lib'), { recursive: true });
+  fs.writeFileSync(path.join(origin, 'bench', 'runner', 'lib', 'transient.js'), '// retry\n');
+  git(origin, 'add', '.'); git(origin, 'commit', '-q', '-m', 'fix');
+  const fix = git(origin, 'rev-parse', 'HEAD').stdout.trim();
   git(origin, 'checkout', '-q', old);
   const dirs = {};
   // debt-batches and ctx-test move too (2026-12-02: the waiting-script fix and the ctx test's chain wait); they start at `atOther`.
-  for (const name of ['v5p4', 'refs-split', 'refs-tail', 'debt-batches', 'ctx-test']) {
+  for (const name of ['v5p4', 'refs-split', 'refs-tail', 'debt-batches', 'plant-runs', 'ctx-test']) {
     const v = path.join(ws, 'worktrees', name);
     fs.mkdirSync(path.dirname(v), { recursive: true });
     spawnSync('git', ['clone', '-q', '--no-checkout', origin, v]);
-    const where = ['debt-batches', 'ctx-test'].includes(name) ? atOther : at;
+    const where = ['debt-batches', 'plant-runs', 'ctx-test'].includes(name) ? atOther : at;
     git(v, 'checkout', '-q', '--detach', where === 'old' ? old : neu);
     dirs[name] = v;
   }
-  return { old, neu, dirs };
+  return { old, neu, fix, dirs };
 }
 const head = (v) => git(v, 'rev-parse', 'HEAD').stdout.trim();
 
@@ -869,7 +874,7 @@ function raWorld({ queueTakesLock = true, at = 'new', frozen = 'h-new', steps = 
     const hold = s === 'run-owner-queue.sh' && queueTakesLock ? `setsid nohup flock '${w.env.QUEUE_LOCK}' sleep 4 > /dev/null 2>&1 < /dev/null &\nsleep 0.3\n` : '';
     fs.writeFileSync(path.join(ws, 'scripts', s), `#!/bin/sh\n${hold}echo "start ${s} ops=$KONDUCTOR_OPS ws=$KONDUCTOR_WS leak=$LEAK plan=false" >> '${w.env.CALLS}'\necho "${s} started"\n`, { mode: 0o755 });
   }
-  return { ...w, ws, repo, fu, env: { ...w.env, KONDUCTOR_WS: ws, RA_QSTART_WAIT: '10', RA_OLD: repo.old, RA_OLD_T: repo.old, RA_NEW_Q: repo.neu, RA_NEW_T: repo.neu, RA_NEW_DB: repo.neu, RA_NEW_CTX: repo.neu, RA_NEW_HASH: 'h-new', RA_FU: fu, RA_CT: path.join(w.d, 'ct') } };
+  return { ...w, ws, repo, fu, env: { ...w.env, KONDUCTOR_WS: ws, RA_QSTART_WAIT: '10', RA_OLD: repo.old, RA_OLD_T: repo.old, RA_NEW_Q: repo.neu, RA_NEW_T: repo.neu, RA_NEW_R: repo.neu, RA_NEW_DB: repo.neu, RA_NEW_PR: repo.neu, RA_NEW_CTX: repo.neu, RA_NEW_HASH: 'h-new', RA_FU: fu, RA_CT: path.join(w.d, 'ct') } };
 }
 const starts = (env) => calls(env).map((l) => l.split(' ')[1]);
 
@@ -910,7 +915,7 @@ test('restart-all: the queue step count and every waiter agree (Q1), or nothing 
   assert.match(p.stdout, /queue steps: 9 at \S+; the waiters wait for: v5p4 9; refs-split 9; refs-tail 9; /);
   const bad = raWorld({ steps: 8, waits: 9 });
   const q = run('run-restart-all.sh', bad.env, ['--plan']);
-  assert.match(q.stdout, /check: the queue at \S+ has 8 steps, but worktrees\/v5p4 waits for 9 worktrees\/refs-split waits for 9 worktrees\/refs-tail waits for 9 worktrees\/debt-batches waits for 9 \(the restart would stop\)/);
+  assert.match(q.stdout, /check: the queue at \S+ has 8 steps, but worktrees\/v5p4 waits for 9 worktrees\/refs-split waits for 9 worktrees\/refs-tail waits for 9 worktrees\/debt-batches waits for 9 worktrees\/plant-runs waits for 9 \(the restart would stop\)/);
   const r = run('run-restart-all.sh', bad.env, []);
   assert.notEqual(r.status, 0);
   assert.equal(calls(bad.env).length, 0);
@@ -1041,4 +1046,34 @@ test('restart-all refuses a checkout that is not behind its target (not a fast-f
   assert.notEqual(r.status, 0);
   assert.match(r.stdout, /worktrees\/debt-batches at \S+ is not behind \S+ \(no fast-forward\)/);
   assert.equal(calls(w.env).length, 0);
+});
+
+// 2026-12-02 15:17: study R stopped on a kiro-cli service error; the retry fix must reach refs-split under R's finished runs.
+test('restart-all moves a checkout under study R\'s runs only to a commit that touches the kiro-cli preflight files alone', () => {
+  const w = raWorld();
+  fs.mkdirSync(path.join(w.env.RR, 'runs'), { recursive: true });
+  const r = run('run-restart-all.sh', { ...w.env, RA_NEW_R: w.repo.fix }, []);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(head(w.repo.dirs['refs-split']), w.repo.fix);
+  const o = raWorld({ at: 'old' });
+  fs.mkdirSync(path.join(o.env.RR, 'runs'), { recursive: true });
+  const q = run('run-restart-all.sh', o.env, []);
+  assert.match(q.stdout, /study R has runs .*: worktrees\/refs-split is not moved under them/);
+  assert.equal(calls(o.env).length, 0);
+});
+
+// While the context-fix test runs it holds the queue lock and its own: the restart starts the waiters behind it, moves nothing it runs
+// from, and starts no second ctx test.
+test('restart-all while the ctx test runs: R, T, P1 to P4, CC, OC and CA start as waiters; the queue and the ctx test are skipped', async () => {
+  const w = raWorld();
+  fs.mkdirSync(w.env.RA_CT, { recursive: true });
+  const holders = [w.env.QUEUE_LOCK, path.join(w.env.RA_CT, 'wait.lock')].map((l) => require('node:child_process').spawn('flock', [l, 'sleep', '8'], { stdio: 'ignore' }));
+  try {
+    await new Promise((ok) => setTimeout(ok, 400));
+    const plan = run('run-restart-all.sh', w.env, ['--plan']);
+    assert.match(plan.stdout, /queue: running or waiting: skipped[\s\S]*R: would start[\s\S]*CA: would start[\s\S]*ctx: running or waiting: skipped/);
+    const r = run('run-restart-all.sh', w.env, []);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.deepEqual(starts(w.env), ['run-refs-split.sh', 'run-study-t.sh', 'run-debt-p1.sh', 'run-debt-p2.sh', 'run-debt-p3.sh', 'run-debt-p4.sh', 'run-cc-plant.sh', 'run-oc-plant.sh', 'run-cc-arms-resume.sh']);
+  } finally { for (const h of holders) h.kill(); }
 });

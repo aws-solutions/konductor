@@ -38,6 +38,13 @@
 # last job: it waits for every job before it. The queue skips its done steps (v5q, carddemo, skillprobe, planonly, ...) and starts at D-334.
 # Safe to run again: a checkout moves only when it is behind its target (fast-forward), from wherever it is; the v5q arm moves aside only
 # while it is the pass 8 arm; a job that runs, waits or is done is skipped.
+# Fourth restart (2026-12-02 15:17 UTC: study R stopped on a transient kiro-cli 'service error' at bench's model list; T, the batches and
+# the plant jobs then stopped, and the context-fix test started ahead of them). The retry fix (runner/lib/transient.js) is laid on each
+# checkout's commit: refs-split 5d70d484c (crew/mate/v5p4-d347), refs-tail c6a3e998e (crew/mate/refs-tail-d347), debt-batches 94187d16d
+# (crew/mate/debt-batches-d334), plant-runs 74855cfcb (crew/mate/plant-runs-svc). worktrees/v5p4 stays at f61f2a81c: the queue is done.
+# worktrees/ctx-test is never moved: the ctx test runs from it. Study R resumes from its finished runs, so its checkout may move under them,
+# but only to a commit whose change touches the kiro-cli preflight files alone (RA_SAFE). While the ctx test runs (it holds the queue lock
+# and its own), the queue and the ctx test are skipped and every other job starts as a waiter behind them.
 # NEW_HASH is the pass 9 arm e978eb0f999a (built 2026-12-01 from the stack top 289ceaabc, PR 430; pass 8 57e487c3199a is retired and moves aside); NEW_Q and NEW_T hold it. The
 # owner runs this only after Fable's AGREE FREEZE of that hash; set to PENDING, the restart refuses.
 # Test overrides (each needs a test OWN_LOCK, D-332): RA_QSTART_WAIT, RA_OLD, RA_OLD_T, RA_NEW_Q, RA_NEW_T, RA_NEW_HASH, RA_FU,
@@ -53,8 +60,12 @@ QSTART_WAIT=${RA_QSTART_WAIT:-120}
 OLD_Q=${RA_OLD:-8e3c1470fd9b9ea79a5b29ffe28cd6197623310e}
 OLD_T=${RA_OLD_T:-f85074435d36f6488f97699ce5ed89e2d1975c75}
 NEW_Q=${RA_NEW_Q:-f61f2a81c9441d91be12c19c1192436a6beda416}
-NEW_T=${RA_NEW_T:-ec7496e32bbe5456790dbcae9a41fc8a3cbe67fb}
-NEW_DB=${RA_NEW_DB:-71a34c74935e90aeafe29a35ec9026fe4bb86657}
+NEW_T=${RA_NEW_T:-c6a3e998e30bb6165c156c5ac0dd41bccd1508a1}
+NEW_R=${RA_NEW_R:-5d70d484c946b5c6f268155f8de18625fd1389e0}
+NEW_DB=${RA_NEW_DB:-94187d16db68568500bcba97edb6c90036f704c7}
+NEW_PR=${RA_NEW_PR:-74855cfcb9c847f2a304671e885c0b9f770d116f}
+# RA_SAFE: the files a move may change under a study's finished runs (the kiro-cli preflight retry), one extended regex.
+RA_SAFE='^bench/(plugins/kiro-cli/harness[.]js|runner/lib/login-check[.]js|runner/lib/transient[.]js|runner/test/kiro-preflight-retry[.]test[.]js|sdk/index[.]js)$'
 NEW_CTX=${RA_NEW_CTX:-d3954d9b9328855df2374526e53388096733a312}
 CT=${RA_CT:-/var/tmp/konductor-ctx-test}
 # OLD_HASH: the arm frozen now, which moves aside (pass 8; the earlier arm 9d4b704dec83 moved aside in the first restart).
@@ -66,12 +77,13 @@ SPR=$FU/skillprobe/runs
 # The moves: checkout, the commit of the first restart (for the plan's words only), the target, the branch that holds the target, the job
 # whose lock must be free. A checkout at its target stays; one behind it moves by fast-forward; any other refuses.
 MOVES="worktrees/v5p4 $OLD_Q $NEW_Q crew/mate/v5p4-d347 queue
-worktrees/refs-split $OLD_Q $NEW_Q crew/mate/v5p4-d347 R
+worktrees/refs-split $OLD_Q $NEW_R crew/mate/v5p4-d347 R
 worktrees/refs-tail $OLD_T $NEW_T crew/mate/refs-tail-d347 T
 worktrees/debt-batches - $NEW_DB crew/mate/debt-batches-d334 batch
+worktrees/plant-runs - $NEW_PR crew/mate/plant-runs-svc plant
 worktrees/ctx-test - $NEW_CTX feat/bench-pilot-nk ctx"
-# The other checkout and the commit it must be at (the one its stopped jobs ran from; it is not moved).
-PINS='worktrees/plant-runs 36af1fbca'
+# Checkouts that must be at a fixed commit and are never moved (none now: every checkout is in MOVES).
+PINS=''
 # The jobs in order: name, checkout, launcher, how to tell it is running (its lock), how to tell it is done.
 JOBS='queue worktrees/v5p4 run-owner-queue.sh queue
 R worktrees/refs-split run-refs-split.sh R
@@ -109,6 +121,7 @@ why_not() {
     pgrep -f "$PAID_CALL_PAT" > /dev/null && { echo "a paid call runs now ($(pgrep -af "$PAID_CALL_PAT" | head -n 1 | cut -c1-80)): wait for it to end"; return; }
   fi
   while read -r c pin; do
+    [ -n "$c" ] || continue
     [ "$GIT_CHECK" = 0 ] && break
     [ "$(git -C "$WS/$c" rev-parse --short=9 HEAD 2> /dev/null)" = "$pin" ] || { echo "$WS/$c is not at $pin"; return; }
     [ -z "$(git -C "$WS/$c" status --porcelain)" ] || { echo "$WS/$c has local changes"; return; }
@@ -127,6 +140,7 @@ ra_job_runs() { case "$1" in R) echo "$RR/runs" ;; T) echo "$RT/runs" ;; ctx) ec
 ra_job_held() {
   local b
   if [ "$1" = batch ]; then for b in P1 P2 P3 P4; do held "$DBROOT/$b/wait.lock" && return 0; done; return 1; fi
+  if [ "$1" = plant ]; then for b in CC OC CA; do held "$DBROOT/$b/wait.lock" && return 0; done; return 1; fi
   held "$(ra_job_lock "$1")"
 }
 # ra_pins_job KIND: true for the jobs whose checkout must pin the frozen arm (the queue and studies R and T).
@@ -182,7 +196,8 @@ ra_move_why() {
     git -C "$WS/$co" cat-file -e "$to^{commit}" 2> /dev/null || git -C "$WS/$co" fetch -q origin "$br" 2> /dev/null
     git -C "$WS/$co" merge-base --is-ancestor "$head" "$to" 2> /dev/null || { echo "$co at ${head:0:9} is not behind ${to:0:9} (no fast-forward)"; return; }
     ra_job_held "$job" && { echo "the $job job holds its lock: $co is not moved while it runs"; return; }
-    [ ! -e "$(ra_job_runs "$job")" ] || { echo "study $job has runs ($(ra_job_runs "$job")): $co is not moved under them"; return; }
+    [ ! -e "$(ra_job_runs "$job")" ] || [ -z "$(git -C "$WS/$co" diff --name-only "$head" "$to" | grep -vE "$RA_SAFE")" ] \
+      || { echo "study $job has runs ($(ra_job_runs "$job")): $co is not moved under them"; return; }
   done <<< "$MOVES"
   ra_steps_why
   h=$(rec variantHash)
