@@ -35,14 +35,16 @@ test('the seven signed batches (P8 dropped 2026-12-01), in order, with the caps 
 
 test('each batch script sets its own BATCH and sources the shared lib (scripts are built one at a time, P1 first)', (t) => {
   for (const b of B.load()) {
-    const file = path.join(__dirname, '..', '..', 'ops', 'workspace', b.script);
+    // A script field may name a command of a larger script (KP: 'run-skill-keep-prune.sh stages').
+    const file = path.join(__dirname, '..', '..', 'ops', 'workspace', b.script.split(' ')[0]);
     if (!fs.existsSync(file)) { t.diagnostic(`${b.script}: not built yet`); continue; }
     const text = fs.readFileSync(file, 'utf8');
     assert.match(text, new RegExp(`^BATCH=${b.id}$`, 'm'), b.script);
     assert.match(text, /debt-batch\/lib\.sh/, b.script);
     // --cap-usd is the Strands trial's own flag (P4), passed the USD left; the batch script takes none.
     // KP passes its fixed step caps on to cap unit-author (--cap) and names cap trigger's capability (--cap agent:...).
-    const own = text.replace(/--cap "(agent:\$DELEG_AGENT|\$2)"/g, '');
+    // (and run-skill-keep-prune.sh's stage 1 passes its own --cap "$cap" to cap keep-prune).
+    const own = text.replace(/--cap "(agent:\$DELEG_AGENT|\$2|\$cap)"/g, '');
     assert.doesNotMatch(own, /--cap\b(?!-)/, `${b.script} has no cap flag`);
   }
 });

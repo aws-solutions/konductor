@@ -191,7 +191,7 @@
       "needs": [
         "kiro"
       ],
-      "script": "run-kp-stages.sh",
+      "script": "run-skill-keep-prune.sh stages",
       "after": "P7",
       "signed": "2026-12-02 (owner approved steps A 960 and D1 360, reports/stages-2-4-free-build-2026-12-01.md)"
     }

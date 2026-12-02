@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// Stub test of ops/workspace/run-kp-stages.sh, batch KP: keep-or-prune stages 2 to 4, the two paid steps the owner approved on
+// Stub test of `run-skill-keep-prune.sh stages` (ops/workspace), batch KP: keep-or-prune stages 2 to 4, the two paid steps the owner approved on
 // 2026-12-02 (reports/stages-2-4-free-build-2026-12-01.md): A, the 8 agent unit baselines (cap 960 counted), and D1, one
 // agent's delegation run (cap 360). A fake bench.js stands in, so no model call or spend happens. Every case uses a test OWN_LOCK.
 
@@ -14,7 +14,7 @@ const { mkScratch } = require('./scratch.js');
 
 const WS = path.join(__dirname, '..', '..', 'ops', 'workspace');
 const REPO = path.resolve(__dirname, '..', '..', '..');
-const SH = path.join(WS, 'run-kp-stages.sh');
+const SH = path.join(WS, 'run-skill-keep-prune.sh');
 const AGENTS = fs.readdirSync(path.join(REPO, 'bench', 'cap', 'unit-baselines')).filter((n) => n.startsWith('agent-')).map((n) => n.slice(6)).sort();
 
 // The fake bench: unit-author (dry run, or one paid call into the paidcall ledger shape), delegation (plan, queries, read back)
@@ -76,7 +76,7 @@ function world({ p7 = 'done' } = {}) {
   return { d, env, db: path.join(d, 'debt', 'KP'), sha };
 }
 
-const run = (env, args = ['--foreground']) => spawnSync('bash', [SH, ...args], { env, encoding: 'utf8' });
+const run = (env, args = ['--foreground']) => spawnSync('bash', [SH, 'stages', ...args], { env, encoding: 'utf8' });
 const calls = (env) => (fs.existsSync(env.CALLS) ? fs.readFileSync(env.CALLS, 'utf8').trim().split('\n').filter(Boolean) : []);
 const paidAuthor = (env) => calls(env).filter((l) => l.startsWith('cap unit-author') && l.includes('dry=false'));
 const triggers = (env) => calls(env).filter((l) => l.startsWith('cap trigger'));
@@ -89,7 +89,9 @@ test('KP --plan: rows, the fixed caps 960 and 360 (1320 in all), each step\'s wo
   assert.match(r.stdout, /rows: D-172/);
   assert.match(r.stdout, /cap .*: 1320 counted credits, USD 0/);
   assert.match(r.stdout, new RegExp(`step author: ${AGENTS.length} agent units \\(${AGENTS.join(', ')}\\), at most ${AGENTS.length * 8} calls; worst case ${AGENTS.length * 120} counted at 15 a call \\(reserve 15, the highest measured glm-5 or deepseek-3.2 unit-author call\\); step cap 960: fits`));
-  assert.match(r.stdout, /step deleg: k-architect, 8 requests x 3 reps = 24 runs, hard limit 15 a run; worst case 360 \(15 a run, or the largest charge seen if larger\); step cap 360: fits/);
+  // Fable: each run counted at 1.1 x max(15, largest seen), so one overshoot cannot pass 360: 21 of 24 runs are sure to start.
+  assert.match(r.stdout, /step deleg: k-architect, 8 requests x 3 reps = 24 runs, hard limit 15 a run; each run counted at 16\.5 \(1\.1 x 15, the overshoot margin\); worst case 396 counted; step cap 360: 21 of 24 runs are sure to start \(--budget-credits 358\.5\)/);
+  assert.match(r.stdout, /result labelled 'cost only, draft request set: no keep-or-prune verdict'/);
   assert.match(r.stdout, /step caps 960 \+ 360 = 1320, the batch cap: ok/);
   assert.match(r.stdout, /waits for .*batch P7 done/);
   assert.equal(paidAuthor(env).length + triggers(env).length, 0);
@@ -110,7 +112,8 @@ test('KP: after P7, the 8 unit baselines under one ledger and the step cap, with
   assert.ok(!calls(env).some((l) => l.includes(`out=${REPO}`)), 'nothing is written into the checkout');
   const t = triggers(env);
   assert.equal(t.length, 1);
-  assert.match(t[0], /unit=agent:k-architect .* budget=360 bin=.* limit=15\/hard engine=v3/);
+  assert.match(t[0], /unit=agent:k-architect .* budget=358\.5 bin=.* limit=15\/hard engine=v3/);
+  assert.equal(fs.readFileSync(path.join(db, 'deleg', 'result', 'LABEL'), 'utf8').trim(), 'cost only, draft request set: no keep-or-prune verdict');
   assert.ok(calls(env).some((l) => l.startsWith('cap delegation unit=k-architect') && l.includes(`out=${db}/deleg/result`)));
   assert.match(r.stdout, /batch KP: done; spent 135 counted credits/);
   assert.equal(run(env).status, 0);
@@ -163,7 +166,7 @@ test('KP: the cap stops a step partial, never raised: a unit refused by its spen
   const s = run(y.env);
   assert.equal(s.status, 0, s.stdout + s.stderr);
   assert.equal(paidAuthor(y.env).length + triggers(y.env).length, 0);
-  assert.match(fs.readFileSync(path.join(y.db, 'steps', 'deleg.done'), 'utf8'), /deleg stopped at its cap 360: 360 spent, under the 15 one run may cost/);
+  assert.match(fs.readFileSync(path.join(y.db, 'steps', 'deleg.done'), 'utf8'), /deleg stopped at its cap 360: 360 spent, under the 16.5 one run may cost/);
 });
 
 test('KP: waits holding no lock for batch P7, and a test override without a test lock is refused (D-332)', () => {
@@ -175,4 +178,5 @@ test('KP: waits holding no lock for batch P7, and a test override without a test
   const e = { ...env };
   delete e.OWN_LOCK;
   assert.equal(run(e, ['--plan']).status, 2);
+  assert.equal(run(env, ['--cap', '5']).status, 64, 'no cap flag');
 });

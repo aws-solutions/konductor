@@ -330,7 +330,7 @@ db_main() {
     0:) ;;
     1:--plan) MODE=plan ;;
     1:--foreground) MODE=fg ;;
-    *) echo "usage: bash $0 [--plan | --foreground]  (the cap is fixed in batches.json; there is no cap flag)"; exit 64 ;;
+    *) echo "usage: bash $0 ${DB_CMD:+$DB_CMD }[--plan | --foreground]  (the cap is fixed in batches.json; there is no cap flag)"; exit 64 ;;
   esac
   case "$MODE" in
     plan) db_plan_head; batch_plan; db_plan_checks ;;
@@ -338,7 +338,8 @@ db_main() {
     paid)
       mkdir -p "$DB"
       if (exec 7> "$DB/wait.lock" && flock -n 7); then :; else echo "another run-debt for $BATCH is waiting or running ($DB/wait.lock); nothing started"; exit 1; fi
-      DB_CHILD=1 setsid nohup bash "$0" --foreground >> "$LOG" 2>&1 < /dev/null &
+      # DB_CMD: the command word of a batch that is one command of a larger script (KP: run-skill-keep-prune.sh stages).
+      DB_CHILD=1 setsid nohup bash "$0" ${DB_CMD:-} --foreground >> "$LOG" 2>&1 < /dev/null &
       echo "batch $BATCH started (pid $!): it waits for the owner queue, studies R and T and batch $(bj prev "$BATCH"), then runs. Watch: tail -f $LOG" ;;
   esac
 }
