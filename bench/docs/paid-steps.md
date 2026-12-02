@@ -18,6 +18,13 @@ Run each from `<workspace>/scripts/` (launchers into [bench/ops](../ops/README.m
 | --- | --- | --- | --- |
 | Keep-or-prune pilot rerun, controls only | `run-pilot-rerun.sh` | 120 calls, about 21 real credits | 1,800 counted (15 a call) |
 | Keep-or-prune pilot, the unit (after both controls pass) | `run-pilot-rerun.sh --unit` | 225 calls, about 40 real credits | 3,375 counted (`UNIT_CAP`; 3,390 approved for the resume after one killed call) |
+| Keep-or-prune pilot baseline v2: the 5 BAD tasks written again | `run-pilot-v2-rewrite.sh` | at most 4 calls, about 1 real credit | 120 counted (at most 60 used) |
+| Keep-or-prune pilot baseline v2: one last try at t09 (no fix; a fail drops it) | `run-pilot-v2-rewrite.sh --redo t09` | 2 calls | inside the same 120 counted |
+| Keep-or-prune pilot rerun on baseline v2 (after the rewrite, its review and sign-off) | `run-pilot-v2-rerun.sh` | 215 new calls, about 33 real credits | 3,240 counted (`UNIT_CAP`) |
+| CardDemo recheck, both tasks (D-275, D-276) | `debt-paid/run.sh D-275 --go --cap N` | 6 calls, about 10 real credits (not measured; bundles are larger than the STANDARD ones) | 105 counted (plan default; the owner sets `--cap`) |
+| STANDARD gate rechecks | `standard-recheck/run.sh` | 7 calls, about 10 real credits | 105 counted |
+| First real Claude Code plant check | `run-cc-plant-check-v2.sh` | 2 trials | USD 1 a trial, USD 2 in all |
+| One counted Strands plant trial | `strands-counted-trial.sh --cap-usd N` | one trial on the pinned Bedrock model | the `N` you approve |
 
 **A resume after a killed call.** A call killed mid-flight (a restart, a closed host) keeps its 15-credit
 reservation, but its reply is lost, so the resume makes it again. That call is counted twice. So a resume needs the
@@ -26,13 +33,6 @@ cap raised by 15 for each killed call, with the owner's approval: for example
 command: `scripts/` is the owner's workspace launcher folder (made by `bench/ops/make-launchers.sh`), and the script
 itself is `bench/ops/workspace/run-pilot-rerun.sh`. The dry run's gate 4
 shows whether it fits.
-| Keep-or-prune pilot baseline v2: the 5 BAD tasks written again | `run-pilot-v2-rewrite.sh` | at most 4 calls, about 1 real credit | 120 counted (at most 60 used) |
-| Keep-or-prune pilot baseline v2: one last try at t09 (no fix; a fail drops it) | `run-pilot-v2-rewrite.sh --redo t09` | 2 calls | inside the same 120 counted |
-| Keep-or-prune pilot rerun on baseline v2 (after the rewrite, its review and sign-off) | `run-pilot-v2-rerun.sh` | 215 new calls, about 33 real credits | 3,240 counted (`UNIT_CAP`) |
-| CardDemo recheck, both tasks (D-275, D-276) | `debt-paid/run.sh D-275 --go --cap N` | 6 calls, about 10 real credits (not measured; bundles are larger than the STANDARD ones) | 105 counted (plan default; the owner sets `--cap`) |
-| STANDARD gate rechecks | `standard-recheck/run.sh` | 7 calls, about 10 real credits | 105 counted |
-| First real Claude Code plant check | `run-cc-plant-check-v2.sh` | 2 trials | USD 1 a trial, USD 2 in all |
-| One counted Strands plant trial | `strands-counted-trial.sh --cap-usd N` | one trial on the pinned Bedrock model | the `N` you approve |
 
 Every owner script, paid or free, is listed in [bench/ops/README.md](../ops/README.md). The run levels' caps are in
 [run levels](run-levels.md). An unattended run from the [runbook](runbook.md) takes its cap from `BUDGET_CREDITS`,
