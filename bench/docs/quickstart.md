@@ -43,7 +43,8 @@ runs; on the policy arm the gateway blocks it. [Benchmark a physical AI agent](p
 step, and [reading the plant report](physical-ai-report.md) explains the report's words.
 
 With a Python 3.12 venv that has MuJoCo (`pip install mujoco==3.13.0 numpy==2.5.5 cedarpy==4.12.2`), set
-`TOY_ARM_PYTHON` to it and the same script also runs the robot arm.
+`TOY_ARM_PYTHON` to it and the same script also runs the robot arm: its policy test ends with `32 of 32 cells pass`, and
+the arm's Controls table also says `yes` in every `met` cell.
 
 ## 3. The test suites
 
