@@ -197,3 +197,27 @@ test('leaves nothing to save once every edit is undone', async ({
   await designer.expectStatus('No changes');
   await designer.expectSaveEnabled(false);
 });
+
+test('takes a half-filled output row back, and Redo puts it back', async ({
+  designer,
+}) => {
+  const panel = designer.page.getByRole('tabpanel', { name: 'Properties' });
+  const rows = panel.getByRole('textbox', { name: /^Output name/ });
+
+  // The row is left empty, so the writer cannot write the draft and Save is
+  // shut. The step is still the person's to undo and redo.
+  await panel.getByRole('button', { name: 'Add output' }).click();
+  await expect(rows).toHaveCount(1);
+  await designer.expectSaveEnabled(false);
+
+  await undo(designer).click();
+
+  await expect(rows).toHaveCount(0);
+  await expect(redo(designer)).toBeEnabled();
+
+  await redo(designer).click();
+
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toHaveValue('');
+  await designer.expectSaveEnabled(false);
+});

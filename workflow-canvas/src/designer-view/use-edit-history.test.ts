@@ -8,15 +8,19 @@ import { useEditHistory } from './use-edit-history';
 // the caller puts back with it.
 const point = (text: string) => ({ text, recipe: `recipe of ${text}` });
 
+type Point = ReturnType<typeof point>;
+
+const same = (one: Point, other: Point) => one.text === other.text;
+
 function renderHistory(text = 'v0') {
-  return renderHook(() => useEditHistory(point(text)));
+  return renderHook(() => useEditHistory(point(text), same));
 }
 
 describe('useEditHistory', () => {
   it('starts with the text and nothing to undo or redo', () => {
     const { result } = renderHistory();
 
-    expect(result.current.text).toBe('v0');
+    expect(result.current.point.text).toBe('v0');
     expect(result.current.canUndo).toBe(false);
     expect(result.current.canRedo).toBe(false);
   });
@@ -26,15 +30,15 @@ describe('useEditHistory', () => {
     act(() => result.current.record(point('v1')));
     act(() => result.current.record(point('v2')));
 
-    expect(result.current.text).toBe('v2');
+    expect(result.current.point.text).toBe('v2');
     act(() => result.current.undo());
-    expect(result.current.text).toBe('v1');
+    expect(result.current.point.text).toBe('v1');
     expect(result.current.canRedo).toBe(true);
     act(() => result.current.undo());
-    expect(result.current.text).toBe('v0');
+    expect(result.current.point.text).toBe('v0');
     expect(result.current.canUndo).toBe(false);
     act(() => result.current.redo());
-    expect(result.current.text).toBe('v1');
+    expect(result.current.point.text).toBe('v1');
   });
 
   it('offers the whole step to go back to and to come back to', () => {
@@ -56,7 +60,7 @@ describe('useEditHistory', () => {
       result.current.undo();
     });
 
-    expect(result.current.text).toBe('v1');
+    expect(result.current.point.text).toBe('v1');
     expect(result.current.canRedo).toBe(true);
   });
 
@@ -76,7 +80,7 @@ describe('useEditHistory', () => {
     act(() => result.current.undo());
     act(() => result.current.redo());
 
-    expect(result.current.text).toBe('v0');
+    expect(result.current.point.text).toBe('v0');
   });
 
   it('keeps the texts within the history limit', () => {
@@ -90,7 +94,7 @@ describe('useEditHistory', () => {
       for (let i = 0; i < EDIT_HISTORY_LIMIT + 3; i += 1) result.current.undo();
     });
 
-    expect(result.current.text).toBe('v3');
+    expect(result.current.point.text).toBe('v3');
     expect(result.current.canUndo).toBe(false);
   });
 
@@ -99,7 +103,7 @@ describe('useEditHistory', () => {
     act(() => result.current.record(point('v1')));
     act(() => result.current.reset(point('other file')));
 
-    expect(result.current.text).toBe('other file');
+    expect(result.current.point.text).toBe('other file');
     expect(result.current.canUndo).toBe(false);
     expect(result.current.canRedo).toBe(false);
   });
