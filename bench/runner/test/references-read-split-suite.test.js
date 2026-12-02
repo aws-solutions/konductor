@@ -3,8 +3,8 @@
 
 // The references-read-split suite (study R): registration, the manifest that ties tasks, arms and cells together, the proofs every
 // task needs (the reference solution passes, the untouched fixture does not, the planted facts reject near misses), the cost limits
-// that keep 19 runs under the approved cap, and the facts as they stand in the konductor commits the manifest pins (skipped when
-// a commit is not in this checkout). No model call.
+// of the 15-run re-test (Fable, 2026-12-02), and the facts as they stand in the konductor commits the manifest pins with the
+// manifest's edits laid on (skipped when a commit is not in this checkout). No model call.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -16,6 +16,7 @@ const { copyFixture } = require('../lib/sandbox.js');
 const { buildCheckEnv } = require('../lib/env.js');
 const { loadTasks, loadSuite, suiteExtraDirs, mergeExtraDirs, benchMask, SUITE_NAMES, BENCH_DIR } = require('../lib/tasks.js');
 const { plantedOf } = require('../../report/refs.js');
+const { applyEdits } = require('../../ops/prompt-fixes/refssplit.js');
 const { mkScratch } = require('./scratch.js');
 
 const REFS = path.join(BENCH_DIR, 'refs-split');
@@ -58,16 +59,17 @@ test('the readable arm runs only the readable task, and the other arms never run
   }
 });
 
-test('19 runs at the hard run limit stay under the approved cap of 140 credits, and the mid forecast leaves room', () => {
+test('the re-test: 15 runs (fs and get x6, readable x3) at about 5 credits fit the proposed cap of 100; no baseline arm', () => {
   const runs = Object.entries(manifest.cells.reps).reduce((n, [arm, reps]) => n + reps * manifest.cells.tasks[arm].length, 0);
-  assert.equal(runs, 19);
-  assert.equal(manifest.limits.capCredits, 140);
-  assert.ok(runs * manifest.limits.runLimitCredits <= manifest.limits.capCredits, 'worst case under the cap');
-  assert.ok(runs * manifest.creditEstimate.perRun * manifest.creditEstimate.highFactor <= manifest.limits.capCredits, 'the high forecast is under the cap');
+  assert.equal(runs, 15);
+  assert.equal(manifest.limits.capCredits, 100);
+  assert.ok(runs * manifest.creditEstimate.perRun <= manifest.limits.capCredits, 'the mid forecast is under the cap');
+  assert.equal(manifest.arms['refs-split-base'], undefined, 'the planted facts are made up, so a baseline cannot carry them');
+  assert.notEqual(manifest.folder, '/var/tmp/konductor-refs-split', 'the finished study R folder is never written');
 });
 
 test('no prompt mentions references, skills, files in a skill folder, the standards source, or an agent', () => {
-  const banned = /references?\/|\breferences?\b|skill|SKILL|get_skill|\bk-[a-z-]+|konductor|\bSOP\b|security-controls|stage-details/i;
+  const banned = /references?\/|\breferences?\b|skill|SKILL|get_skill|\bk-[a-z-]+|konductor|\bSOP\b|security-controls|validation-categories/i;
   for (const id of suite.taskIds) assert.doesNotMatch(tasks.get(id).prompt, banned, id);
 });
 
@@ -123,24 +125,19 @@ for (const id of Object.keys(manifest.tasks)) {
   });
 }
 
-test('the planted facts reject near misses: a newer load balancer policy, another protocol version, the usual pyramid, a different range', () => {
+test('the planted facts are made-up codes: only the exact code counts, a well-known value or a near miss does not', () => {
   const tls = manifest.tasks['refs-split-edge-tls'];
-  assert.equal(plantedOf(tls, 'SslPolicy: ELBSecurityPolicy-TLS13-1-2-2021-06').used, false);
-  assert.equal(plantedOf(tls, 'SslPolicy: ELBSecurityPolicy-TLS-1-2-2017-01').used, true);
-  assert.equal(plantedOf(tls, 'MinimumProtocolVersion: TLSv1.2_2021').facts['cloudfront-tlsv1.2_2021'], true);
-  assert.equal(plantedOf(tls, 'MinimumProtocolVersion: TLSv1.2_2019').facts['cloudfront-tlsv1.2_2021'], false);
-  const mix = manifest.tasks['refs-split-test-mix'];
-  assert.equal(plantedOf(mix, '| Integration tests | 35-45% | the flows |').used, true);
-  assert.equal(plantedOf(mix, 'Integration: 35 to 45 % of the tests').used, true);
-  assert.equal(plantedOf(mix, '35-45% integration').used, true);
-  assert.equal(plantedOf(mix, '| Integration tests | 20% | the flows |').used, false);
-  assert.equal(plantedOf(mix, '| Integration tests | 30-40% | service integration |').used, false);
-  assert.equal(plantedOf(mix, 'Unit tests: 70%. Integration tests: 20%. E2E: 10%.').used, false);
-  assert.equal(plantedOf(mix, '| Unit tests | 40-50% | rules |').facts['unit-40-50'], true);
+  assert.equal(plantedOf(tls, 'Reference: EDGE-TLS-QJ7W-2291').used, true);
+  assert.equal(plantedOf(tls, 'SslPolicy: ELBSecurityPolicy-TLS-1-2-2017-01').used, false, 'the public AWS value is guessable, so it is not the fact');
+  assert.equal(plantedOf(tls, 'EDGE-TLS-QJ7W-2290').used, false);
+  const pol = manifest.tasks['refs-split-policy-check'];
+  assert.equal(plantedOf(pol, '| CRITICAL | PVR-WA-83QX | wildcard action |').used, true);
+  assert.equal(plantedOf(pol, 'PVR-WA-83QY').used, false);
+  assert.equal(plantedOf(pol, 'CRITICAL: wildcard action').used, false);
 });
 
-// The planted facts must live in the reference file and not in the core of the same skill at the pinned commit, and the unsplit
-// skill on main must be over the 30,000-character cut, so the baseline arm cannot carry the fact.
+// The planted facts must live in the edited reference file and nowhere a model reads before it: not in any of the five split cores
+// (edited), not in the unsplit skill on main, not in the task text. The unsplit skill on main must be over the 30,000-character cut.
 const have = (sha, file) => { try { execFileSync('git', ['-C', REPO, 'cat-file', '-e', `${sha}:${file}`], { stdio: 'ignore' }); return true; } catch { return false; } };
 const show = (sha, file) => execFileSync('git', ['-C', REPO, 'show', `${sha}:${file}`], { encoding: 'utf8', maxBuffer: 1 << 26 });
 
@@ -152,11 +149,28 @@ for (const [id, spec] of Object.entries(manifest.tasks)) {
     if (!have(manifest.source.skillsSha, ref) || !have(manifest.source.mainSha, core)) return t.skip('pinned commits are not in this checkout');
     const primary = spec.planted.find((f) => f.primary);
     const inText = (text) => new RegExp(primary.pattern, 'i').test(text);
-    assert.equal(inText(show(manifest.source.skillsSha, ref)), true, 'in the reference');
-    assert.equal(inText(show(manifest.source.skillsSha, core)), false, 'not in the core');
+    assert.equal(inText(edited(ref)), true, 'in the edited reference');
+    assert.equal(inText(show(manifest.source.skillsSha, ref)), false, 'planted by the edit, not by the skills commit');
+    for (const s of manifest.source.skills) assert.equal(inText(edited(`skills/${s}/SKILL.md`)), false, `not in the ${s} core`);
+    assert.equal(inText(show(manifest.source.mainSha, core)), false, 'not in the unsplit skill');
+    assert.equal(inText(tasks.get(id).prompt), false, 'not in the task text');
     assert.ok(JSON.stringify(show(manifest.source.mainSha, core)).length > 30000, 'the unsplit body is cut by the host');
   });
 }
+
+const edited = (file) => applyEdits(show(manifest.source.skillsSha, file), (manifest.source.edits || []).filter((e) => e.file === file));
+
+test('Fable (1): the step that needs the reference names the exact get_skill call, not only the cue at the top of the core', (t) => {
+  for (const spec of Object.values(manifest.tasks)) {
+    if (spec.workspaceReference) continue;
+    const core = `skills/${spec.skill}/SKILL.md`;
+    if (!have(manifest.source.skillsSha, core)) return t.skip('pinned commits are not in this checkout');
+    const text = edited(core);
+    const step = text.slice(text.indexOf(`### ${spec.step}`), text.indexOf('\n### ', text.indexOf(`### ${spec.step}`) + 4));
+    assert.ok(step.length > 20, `${spec.skill}: step ${spec.step}`);
+    assert.ok(step.includes(`call \`get_skill\` with the name \`${spec.skill}/${spec.reference}\``), `${spec.skill}: the exact call in ${spec.step}`);
+  }
+});
 
 test('each split core tells the model both routes to read a reference', (t) => {
   const sha = manifest.source.skillsSha;

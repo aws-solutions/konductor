@@ -15,7 +15,8 @@
 //   node refssplit.js refused RUNS          one line per refused reference read under RUNS (exit 1 when there is one)
 // The arms are the frozen v5q arm plus the five split skills (buildArms). The frozen tree is only read: each arm is a copy. The fs arm
 // keeps the arm's own skills server, which knows no reference form, so a model can reach a reference only through the file-read tool;
-// the get arm adds the server files of the bottom PR, so get_skill reads `<skill>/references/<file>.md` too.
+// the get arm adds the server files of the bottom PR, so get_skill reads `<skill>/references/<file>.md` too. The readable control shares
+// the fs tree: its reference is in the workspace and it reads it with the file tool (routeGap checks each arm against its route). The manifest's source.edits are laid on the split skills of both trees.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -26,7 +27,7 @@ const { forcedPrefix } = require('../../cap/forced.js');
 // REFS_SPLIT_MANIFEST (set by run-refs-split.sh, which a test points at a stub manifest) names another manifest file.
 const MANIFEST = process.env.REFS_SPLIT_MANIFEST || path.join(__dirname, '..', '..', 'suites', 'references-read-split.manifest.json');
 const loadManifest = (file = MANIFEST) => JSON.parse(fs.readFileSync(file, 'utf8'));
-// The order inside one rep: both reference arms first, then the baseline, then the readable control.
+// The order inside one rep: both reference arms first, then the baseline (when the manifest has one), then the readable control.
 const RUN_ORDER = ['refs-split-fs', 'refs-split-get', 'refs-split-base', 'refs-split-readable'];
 const round1 = (x) => Math.round(x * 10) / 10;
 
@@ -65,11 +66,32 @@ function extract(repo, sha, paths, dest) {
   execFileSync('tar', ['-x', '-C', dest], { input: tar });
 }
 
+/** `text` with `edit.find` replaced by `edit.replace`; the find must appear exactly once. */
+function applyEdit(text, edit) {
+  const n = text.split(edit.find).length - 1;
+  if (n !== 1) throw new Error(`the edit of ${edit.file}: its anchor appears ${n} times, not once`);
+  return text.replace(edit.find, () => edit.replace);
+}
+const applyEdits = (text, edits) => edits.reduce(applyEdit, text);
+
+const HANDLERS = path.join('mcp', 'servers', 'skill-lookup', 'src', 'handlers.rs');
+/** '' when each arm meant to read through get_skill (route both) has the reference route in its server and no other arm has it, else the first gap. */
+function routeGap(specs, arms = loadManifest().arms) {
+  for (const [name, arm] of Object.entries(arms)) {
+    if (!specs[name]) continue;
+    const file = path.join(armDir(specs[name]), HANDLERS);
+    const route = fs.existsSync(file) && fs.readFileSync(file, 'utf8').includes('get_skill_reference');
+    if (arm.route === 'both' && !route) return `${name} is meant to read through get_skill but its server has no reference route (${file})`;
+    if (arm.route !== 'both' && route) return `${name} is meant to read only through the file-read tool but its server has the reference route (${file})`;
+  }
+  return '';
+}
+
 /**
  * Builds the arms under `out/arms` from the frozen arm (NAME=dir:TREE) and the konductor commits of `source`, writes `out/arms.json`
  * (the specs, the tree hashes and where each came from) and returns it. The frozen tree is copied, never written.
  */
-function buildArms({ repo, frozenArm, out, source = loadManifest().source }) {
+function buildArms({ repo, frozenArm, out, source = loadManifest().source, arms: armRoles = loadManifest().arms }) {
   for (const [label, sha] of [['main', source.mainSha], ['skills', source.skillsSha], ['server', source.serverSha]]) {
     if (!has(repo, `${sha}^{commit}`)) throw new Error(`the ${label} commit ${sha} is not in ${repo}; fetch the branch first`);
   }
@@ -87,6 +109,8 @@ function buildArms({ repo, frozenArm, out, source = loadManifest().source }) {
   fs.cpSync(base, fsTree, { recursive: true });
   for (const s of source.skills) fs.rmSync(path.join(fsTree, 'skills', s), { recursive: true, force: true });
   extract(repo, source.skillsSha, source.skills.map((s) => `skills/${s}`), fsTree);
+  // The manifest edits (the step pointer and the planted codes) go on the split skills, so both reference arms carry them.
+  for (const e of source.edits || []) { const f = path.join(fsTree, e.file); fs.writeFileSync(f, applyEdit(fs.readFileSync(f, 'utf8'), e)); }
   fs.mkdirSync(getTree, { recursive: true });
   fs.cpSync(fsTree, getTree, { recursive: true });
   extract(repo, source.serverSha, serverFiles, getTree);
@@ -97,6 +121,8 @@ function buildArms({ repo, frozenArm, out, source = loadManifest().source }) {
     'refs-split-readable': `refs-split-readable=dir:${fsTree}`,
     'refs-split-base': rename(frozenArm, 'refs-split-base'),
   };
+  const gap = routeGap(specs, armRoles);
+  if (gap) throw new Error(gap);
   const treeHashes = Object.fromEntries(Object.entries(specs).map(([name, spec]) => [name, treeHash(armDir(spec))]));
   const record = { schemaVersion: 1, builtAt: new Date().toISOString(), frozenArm, source, serverFiles, specs, treeHashes };
   fs.mkdirSync(out, { recursive: true });
@@ -176,4 +202,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { loadManifest, cells, forecast, skillOf, armDir, buildArms, checkArms, checkBase, writePrefixes, refused, RUN_ORDER };
+module.exports = { loadManifest, cells, forecast, skillOf, armDir, applyEdit, applyEdits, routeGap, buildArms, checkArms, checkBase, writePrefixes, refused, RUN_ORDER };

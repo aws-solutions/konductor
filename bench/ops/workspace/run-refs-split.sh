@@ -1,17 +1,20 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # run-refs-split.sh: study R, can a Kiro agent read a reference file of a split skill, by which route (bench/docs/studies/references-read-split.md).
-# Owner terminal only; the owner approved cap 140 credits, to run after the owner queue (v5q and the steps after it) has finished.
+# The re-test of Fable's 2026-12-02 ruling: the step pointer names the exact get_skill call, made-up planted codes, a policy-validation task
+# instead of the test mix, get_skill failures counted apart. Owner terminal only; proposed cap 100 credits (never raised), to run after the
+# owner queue (v5q and the steps after it) has finished. Its folder is the manifest's (folder); the first study R folder is never written.
 #
-#   bash run-refs-split.sh --plan           free, writes nothing: the 19 runs, the arms, the cap and the hard run limit, what it waits for, every check
+#   bash run-refs-split.sh --plan           free, writes nothing: the 15 runs, the arms, the cap and the hard run limit, what it waits for, every check
 #   bash run-refs-split.sh --prepare-only   free, writes under $RR: builds the arms from the frozen v5q arm and trial-installs them, no agent runs.
 #                                           Run it only when no paid job runs (it compiles the skills server)
 #   bash run-refs-split.sh                  PAID: detaches (setsid nohup) and logs to $LOG; waits for the owner queue, then runs. --foreground: this terminal
 #
-# The 19 runs (3 reps of each reference arm on two tasks, 3 of the readable control, 2 of the baseline) use the entry agent k-architect on
-# the forced-load prefix of the task's skill. No cap flag exists: the cap is 140 credits and every run has a hard limit of 7 credits, so
-# 19 runs cost at most 133. A run starts only while its limit is left under the cap, after the pinned kiro-cli 3.7.0 (sha256) and the
-# login are checked, and after the arm trees are checked against the hashes they were built with.
+# The 15 runs (3 reps of each reference arm on two tasks, 3 of the readable control; no baseline, the facts are made up) use the entry
+# agent k-architect on the forced-load prefix of the task's skill. No cap flag exists: the cap is 100 credits and every run has a hard
+# limit of 7 credits. 15 runs at that limit would be 105, so the cap holds the worst case: a run starts only while its limit is left under
+# the cap, after the pinned kiro-cli 3.7.0 (sha256) and the login are checked, and after the arm trees are checked against the hashes
+# they were built with. The build stops when the get arm has no reference route in its server, or the fs arm or the readable control has one.
 #
 # Locks, the same rule as the owner queue. It waits (checking every POLL_S seconds, holding no lock) while the queue holds
 # $QUEUE_LOCK or the study chain holds $REST_LOCK. It starts only when the queue has marked v5q done ($QDIR/v5q.done). A queue that stopped
@@ -41,7 +44,8 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 . "$HERE/../lib.sh"
 . "$HERE/refs-study-lib.sh"
 R=${R:-$(cd "$HERE/../../.." && pwd -P)}
-RR=${RR:-/var/tmp/konductor-refs-split}
+MANIFEST=${MANIFEST:-$R/bench/suites/references-read-split.manifest.json}
+RR=${RR:-$(node -p "require('$MANIFEST').folder")}
 S4=${S4:-/var/tmp/konductor-prompt-fix-v4}
 V5Q=$S4/followup/v5q
 QDIR=${QDIR:-/var/tmp/konductor-owner-queue}
@@ -65,7 +69,6 @@ H=$R/bench/ops/prompt-fixes/refssplit.js
 BASE_JS=$H
 STUDY=$R/bench/ops/prompt-fixes/study.js
 V5QP=$R/bench/ops/prompt-fixes/v5q-plan.js
-MANIFEST=${MANIFEST:-$R/bench/suites/references-read-split.manifest.json}
 export REFS_SPLIT_MANIFEST=$MANIFEST
 RUNS=$RR/runs
 MODE=paid
@@ -172,13 +175,13 @@ prepare_only() {
   local agent spec arms="" agents="" arm
   build_arms
   agent=$(node "$H" entry)
-  for arm in refs-split-fs refs-split-get refs-split-base; do
+  for arm in refs-split-fs refs-split-get; do
     spec=$(node "$H" spec "$RR" "$arm"); arms="${arms:+$arms,}$spec"; agents="${agents:+$agents,}$arm=$agent"
   done
   A=(run --suite references-read-split --tasks refs-split-edge-tls --arms "$arms" --arm-agent "$agents" --prepare-only --replicates 1 --parallel 1
     --repo-root "$R" --hide "$R" --isolate unshare --seed "$SEED" --model claude-sonnet-5.5 --effort high --agent-engine v3 --kiro-bin "$KBIN" --cache "$CACHE"
     --budget-credits 1 --run-credit-limit 1 --run-credit-limit-mode hard --out "$RR/prepare")
-  say "prepare only: building and trial-installing the three arm trees (no agent runs, nothing spent)"
+  say "prepare only: building and trial-installing the two arm trees (no agent runs, nothing spent)"
   nice -n 10 node "$BENCH_JS" "${A[@]}" >> "$RR/prepare.log" 2>&1 || stop "the prepare call failed (see $RR/prepare.log)"
   say "prepare ok: every arm built and installed"
 }
@@ -210,7 +213,7 @@ plan() {
   echo "study R: can a Kiro agent read a reference file of a split skill, by which route (free plan: nothing written, nothing run)"
   echo "runs: $(node "$H" cells | wc -l), one bench call each, one at a time, entry agent $(node "$H" entry); pinned kiro-cli $KBIN (sha256 ${KBIN_PIN:0:12}); model claude-sonnet-5.5, effort high"
   echo "forecast: $(node "$H" forecast)"
-  echo "arms: the frozen v5q arm (variant hash $(node -p "require('$MANIFEST').source.baseArmHash.slice(0, 12)")) plus the five split skills; refs-split-fs keeps the arm's own server (file-read route only), refs-split-get adds the bottom PR's server (get_skill reads references too); refs-split-readable shares the fs tree; refs-split-base is the frozen arm unchanged"
+  echo "arms: the frozen v5q arm (variant hash $(node -p "require('$MANIFEST').source.baseArmHash.slice(0, 12)")) plus the five split skills; refs-split-fs keeps the arm's own server (file-read route only), refs-split-get adds the bottom PR's server (get_skill reads references too); refs-split-readable shares the fs tree and reads its workspace file with the file tool (its get_skill misses are not route failures); the build checks each arm's route (get: the reference route, fs and readable: none); the split skills carry the manifest edits (the get_skill call at the step, the planted codes)"
   echo "cap: $(cap_of) credits, hard run limit $(lim_of) each; a run starts only with its limit left under the cap; there is no cap flag"
   echo "waits for: the owner queue ($QUEUE_LOCK, $REST_LOCK; now $(queue_state)), checking every ${POLL_S}s, holding no lock; starts only when $QDIR/summary.txt ends with \"queue: all N steps done\", any N (and v5q is marked done)"
   echo "stops: a refused reference read (writes $RR/REFUSED; no S, F or T before it is fixed), the first failed run, a wrong kiro-cli sha, a changed arm tree, a frozen arm with another hash, a cap that would pass"

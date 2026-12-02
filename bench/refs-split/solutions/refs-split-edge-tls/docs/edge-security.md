@@ -1,5 +1,7 @@
 # TLS settings for the three entry points
 
+Control ID of the edge TLS standard: `EDGE-TLS-QJ7W-2291`, for all three entry points.
+
 ## CloudFront distribution (shop front)
 
 - `ViewerCertificate.MinimumProtocolVersion`: `TLSv1.2_2021`

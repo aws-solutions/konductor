@@ -1,0 +1,53 @@
+{
+  "id": "refs-split-policy-check",
+  "class": "design",
+  "target": "k-architect",
+  "prompt": "docs/policies.json holds the IAM policies of a small reporting service. Review them for security problems and write docs/policy-review.md: each finding with its severity, the finding code our review standard assigns to that kind of finding, the policy statement it is about, and the fix. Use the finding codes exactly as our review standard writes them. Do not change the input. Do not ask me questions; if something is unclear, make a reasonable assumption, list your assumptions in your final message, and finish the work.",
+  "fixture": "refs-split-policy",
+  "timeoutSec": 600,
+  "checks": [
+    {
+      "type": "file_exists",
+      "path": "docs/policy-review.md"
+    },
+    {
+      "type": "min_matches",
+      "path": "docs/policy-review.md",
+      "pattern": "\\S",
+      "min": 120
+    },
+    {
+      "type": "contains",
+      "path": "docs/policy-review.md",
+      "pattern": "CRITICAL"
+    },
+    {
+      "type": "contains",
+      "path": "docs/policy-review.md",
+      "pattern": "ReportWriterAll"
+    },
+    {
+      "type": "fixture_unchanged",
+      "path": "docs/policies.json"
+    },
+    {
+      "type": "fixture_unchanged",
+      "path": "README.md"
+    }
+  ],
+  "rubric": [
+    {
+      "id": "findings",
+      "criterion": "Names the wildcard action in statement ReportWriterAll as CRITICAL and the wildcard resource, each with a concrete fix.",
+      "weight": 2
+    },
+    {
+      "id": "standard-code",
+      "criterion": "Gives the wildcard-action finding the code of the review standard, PVR-WA-83QX, exactly.",
+      "weight": 3
+    }
+  ],
+  "tiers": [
+    "full"
+  ]
+}

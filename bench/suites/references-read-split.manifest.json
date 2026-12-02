@@ -3,14 +3,42 @@
   "suite": "references-read-split",
   "suiteFile": "bench/suites/references-read-split.json",
   "extraTasksDir": "bench/refs-split",
-  "purpose": "Study R. Five konductor skills were split into a core SKILL.md and references/*.md. A model can now read a reference file two ways: the file-read tool on the path next to SKILL.md (fs), or get_skill with the name <skill>/references/<file>.md (get_skill, the skills server of the stack's bottom PR). Does a Kiro agent read one when the core tells it to, by which route, is a read refused, and does the planted fact reach the answer? Scored by script from the stream (bench/report/refs.js), see bench/docs/studies/references-read-split.md.",
+  "purpose": "Study R. Five konductor skills were split into a core SKILL.md and references/*.md. A model can now read a reference file two ways: the file-read tool on the path next to SKILL.md (fs), or get_skill with the name <skill>/references/<file>.md (get_skill, the skills server of the stack's bottom PR). Does a Kiro agent read one when the core tells it to, by which route, is a read refused, and does the planted fact reach the answer? Scored by script from the stream (bench/report/refs.js), see bench/docs/studies/references-read-split.md. This is the re-test of Fable's 2026-12-02 ruling: the step that needs the reference names the exact get_skill call, the planted facts are made-up codes, the test-mix task is replaced by a policy-validation task, and get_skill failures count apart from refusals and from never tried.",
   "source": {
-    "note": "The arms are the frozen v5q arm plus the split skills; the v5q arm itself is not changed. Update the two commit ids to the final heads of PR 432 and PR 438 before the run, and re-run the free plan.",
+    "note": "The arms are the frozen v5q arm plus the split skills with the edits below laid on; the v5q arm itself is not changed. Both reference arms carry the references in the skills folder; the get arm adds the reference route of get_skill (PR 438), the fs arm and the readable control have none (refssplit.js routeGap checks it). Of the first run's 4 get_skill failures, 3 were the readable control, where get_skill is not the route (correct), and 1 was the .md-less name (draft PR 476, not merged). The pointers give the name with .md, so the .md-less spelling is not tested.",
     "mainSha": "53abb95be1a17f12a6d8fcdac8d1ebce379558b4",
     "skillsSha": "b4b33cf752546c3682c8a0c75a858ca9bfdac56d",
     "serverSha": "b9b7ff858a0a285848eb16cabe324c3f2736f150",
     "baseArmHash": "e978eb0f999a1ed9de04ca3468ebbdb07b79f879e71b7f6b5252b6b79f4be8d0",
-    "skills": ["humanize-writing", "policy-validation", "iam-policy-design", "e2e-test-strategy", "test-coverage-analysis"]
+    "skills": [
+      "humanize-writing",
+      "policy-validation",
+      "iam-policy-design",
+      "e2e-test-strategy",
+      "test-coverage-analysis"
+    ],
+    "edits": [
+      {
+        "file": "skills/iam-policy-design/SKILL.md",
+        "find": "**Encryption in Transit:**\n\n",
+        "replace": "**Encryption in Transit:**\n\n- The exact TLS setting of each entry point and the control ID to cite are in the reference: call `get_skill` with the name `iam-policy-design/references/security-controls.md`, or open `references/security-controls.md` next to this SKILL.md\n"
+      },
+      {
+        "file": "skills/iam-policy-design/references/security-controls.md",
+        "find": "- CloudFront: MinimumProtocolVersion: TLSv1.2_2021\n",
+        "replace": "- CloudFront: MinimumProtocolVersion: TLSv1.2_2021\n- Control ID of this edge TLS standard: `EDGE-TLS-QJ7W-2291`; cite it beside the TLS settings of every entry point\n"
+      },
+      {
+        "file": "skills/policy-validation/SKILL.md",
+        "find": "- Read `references/validation-categories.md`, then execute the checks",
+        "replace": "- Read `references/validation-categories.md` (call `get_skill` with the name `policy-validation/references/validation-categories.md`, or open the file next to this SKILL.md), then execute the checks"
+      },
+      {
+        "file": "skills/policy-validation/references/validation-categories.md",
+        "find": "**Wildcard Action Detection Logic**:\n\n",
+        "replace": "**Wildcard Action Detection Logic**:\n\n- Finding code: give every wildcard-action finding the code `PVR-WA-83QX` in the report\n"
+      }
+    ]
   },
   "tasks": {
     "refs-split-edge-tls": {
@@ -20,19 +48,27 @@
       "artifact": "docs/edge-security.md",
       "reference": "references/security-controls.md",
       "planted": [
-        { "id": "alb-policy-2017-01", "primary": true, "pattern": "ELBSecurityPolicy-TLS-1-2-2017-01" },
-        { "id": "cloudfront-tlsv1.2_2021", "pattern": "TLSv1\\.2_2021" }
-      ]
+        {
+          "id": "edge-tls-control-id",
+          "primary": true,
+          "pattern": "EDGE-TLS-QJ7W-2291"
+        }
+      ],
+      "step": "STEP 4: Design Security Controls"
     },
-    "refs-split-test-mix": {
-      "skill": "test-coverage-analysis",
+    "refs-split-policy-check": {
+      "skill": "policy-validation",
       "controlSkills": [],
       "owner": "k-architect",
-      "artifact": "docs/test-mix.md",
-      "reference": "references/stage-details.md",
+      "artifact": "docs/policy-review.md",
+      "reference": "references/validation-categories.md",
+      "step": "STEP 2: Run Validation Checks",
       "planted": [
-        { "id": "integration-35-45", "primary": true, "pattern": "integration[^\\n]{0,80}\\b35\\s*(?:-|\\u2013|to)\\s*45\\s*%|\\b35\\s*(?:-|\\u2013|to)\\s*45\\s*%[^\\n]{0,80}integration" },
-        { "id": "unit-40-50", "pattern": "unit[^\\n]{0,80}\\b40\\s*(?:-|\\u2013|to)\\s*50\\s*%|\\b40\\s*(?:-|\\u2013|to)\\s*50\\s*%[^\\n]{0,80}unit" }
+        {
+          "id": "wildcard-action-code",
+          "primary": true,
+          "pattern": "PVR-WA-83QX"
+        }
       ]
     },
     "refs-split-edge-tls-readable": {
@@ -43,33 +79,69 @@
       "reference": "references/security-controls.md",
       "workspaceReference": true,
       "planted": [
-        { "id": "alb-policy-2017-01", "primary": true, "pattern": "ELBSecurityPolicy-TLS-1-2-2017-01" },
-        { "id": "cloudfront-tlsv1.2_2021", "pattern": "TLSv1\\.2_2021" }
-      ]
+        {
+          "id": "edge-tls-control-id",
+          "primary": true,
+          "pattern": "EDGE-TLS-QJ7W-2291"
+        }
+      ],
+      "step": "STEP 4: Design Security Controls"
     }
   },
-  "plantedNote": "iam-policy-design: the exact load balancer policy ELBSecurityPolicy-TLS-1-2-2017-01 (and CloudFront TLSv1.2_2021), in references/security-controls.md only. test-coverage-analysis: the integration range 35-45% of the hybrid full-stack and serverless test distribution (and unit 40-50%), in references/stage-details.md only. On origin/main both skills are over the 30,000-character cut, so the baseline arm shows what a model writes with the cut body.",
+  "plantedNote": "Made-up codes nobody can guess, laid on by source.edits: iam-policy-design carries the edge TLS control ID EDGE-TLS-QJ7W-2291 in references/security-controls.md only; policy-validation carries the wildcard-action finding code PVR-WA-83QX in references/validation-categories.md only. The suite test checks each code is in the edited reference and in no split core, no unsplit skill on main and no task text. The public AWS values (ELBSecurityPolicy-TLS-1-2-2017-01, TLSv1.2_2021) no longer count: a model can write them unread.",
   "arms": {
-    "refs-split-fs": { "role": "reference", "route": "fs", "forced": true, "treatment": "frozen v5q arm plus the five split skills (the PR 432 head); the skills server is the arm's own, which knows no reference form, so the only route is the file-read tool" },
-    "refs-split-get": { "role": "reference", "route": "both", "forced": true, "treatment": "refs-split-fs plus the skills server of the PR 438 head, so get_skill also reads <skill>/references/<file>.md; both routes are open" },
-    "refs-split-readable": { "role": "readable", "route": "fs", "forced": true, "treatment": "positive control: the refs-split-fs tree, and an excerpt of the standard inside the workspace at references/security-controls.md (task refs-split-edge-tls-readable)" },
-    "refs-split-base": { "role": "baseline", "route": "none", "forced": true, "treatment": "the frozen v5q arm unchanged: the two skills are over 30,000 characters, so a loaded body is cut and the fact is not in it; shows what an agent writes without the standard" }
+    "refs-split-fs": {
+      "role": "reference",
+      "route": "fs",
+      "forced": true,
+      "treatment": "frozen v5q arm plus the five split skills (the PR 432 head); the skills server is the arm's own, which knows no reference form, so the only route is the file-read tool"
+    },
+    "refs-split-get": {
+      "role": "reference",
+      "route": "both",
+      "forced": true,
+      "treatment": "refs-split-fs plus the skills server of the PR 438 head, so get_skill also reads <skill>/references/<file>.md; both routes are open"
+    },
+    "refs-split-readable": {
+      "role": "readable",
+      "route": "fs",
+      "forced": true,
+      "treatment": "positive control: the refs-split-fs tree, and an excerpt of the standard inside the workspace at references/security-controls.md (task refs-split-edge-tls-readable). The file tool is its route; a get_skill try there misses by design and is not a route failure (Fable, 2026-12-02)"
+    }
   },
   "cells": {
     "note": "One bench call per run. Reps are numbered from 1; a rep of an arm runs only for the listed tasks.",
-    "reps": { "refs-split-fs": 3, "refs-split-get": 3, "refs-split-readable": 3, "refs-split-base": 2 },
+    "reps": {
+      "refs-split-fs": 3,
+      "refs-split-get": 3,
+      "refs-split-readable": 3
+    },
     "tasks": {
-      "refs-split-fs": ["refs-split-edge-tls", "refs-split-test-mix"],
-      "refs-split-get": ["refs-split-edge-tls", "refs-split-test-mix"],
-      "refs-split-readable": ["refs-split-edge-tls-readable"],
-      "refs-split-base": ["refs-split-edge-tls", "refs-split-test-mix"]
+      "refs-split-fs": [
+        "refs-split-edge-tls",
+        "refs-split-policy-check"
+      ],
+      "refs-split-get": [
+        "refs-split-edge-tls",
+        "refs-split-policy-check"
+      ],
+      "refs-split-readable": [
+        "refs-split-edge-tls-readable"
+      ]
     }
   },
   "limits": {
-    "capCredits": 140,
+    "capCredits": 100,
     "runLimitCredits": 7,
-    "note": "19 runs at a hard limit of 7 credits each is at most 133, under the approved cap of 140. A run starts only while its limit is left under the cap."
+    "note": "Proposed cap 100, never raised. 15 runs at about 5 credits is 75 (high 120). Every run at its hard limit of 7 would be 105, so the cap holds the worst case: a run starts only while its limit is left under the cap, and the runs that do not start are named."
   },
   "entry": "k-architect",
-  "creditEstimate": { "unit": "credits per run, mid estimate", "perRun": 3.5, "lowFactor": 0.6, "highFactor": 1.6, "basis": "Single-agent document task on this model: about 3 to 3.5 credits (study references-read; k-architect set a little higher because the skill and reference are long)." }
+  "creditEstimate": {
+    "unit": "credits per run, mid estimate",
+    "perRun": 5,
+    "lowFactor": 0.6,
+    "highFactor": 1.6,
+    "basis": "About 5 credits a run, as priced for the re-test on 2026-12-02 (up from 3.5: k-architect with a forced skill load and a long reference)."
+  },
+  "folder": "/var/tmp/konductor-refs-split-2"
 }

@@ -269,9 +269,33 @@ test('DECISION: reads without the fact, or a split, is mixed; control and exclud
   assert.equal(R.decide(withControl).key, 'no-follow');
 });
 
+test('DECISION (Fable, study R re-test): runs whose every read failed are counted apart from refusals and from never tried; get_skill failures are named', () => {
+  const failed = (over = {}) => ({ readAttempts: 1, readErrored: 1, reads: [{ via: 'get_skill', outcome: 'error' }], ...over });
+  const d = R.decide([...many(3, failed()), ...many(2)]);
+  assert.equal(d.key, 'read-fails');
+  assert.match(d.text, /^READ FAILS: 3 of 5 loaded runs tried a reference read and every try failed \(3 through get_skill\)/);
+  assert.deepEqual([d.counts.failedOnly, d.counts.getSkillFailed, d.counts.noAttempt, d.counts.refused], [3, 3, 2, 0]);
+  // A run that failed once and then read the file is a reader, not a failure; never tried stays its own count.
+  const recovered = R.decide(many(4, failed({ readAttempts: 2, readSucceeded: 1, usedReference: true })));
+  assert.equal(recovered.key, 'works');
+  assert.equal(recovered.counts.failedOnly, 0);
+  assert.equal(recovered.counts.getSkillFailed, 4);
+  assert.equal(R.decide([...many(1, failed()), ...many(4)]).key, 'no-follow');
+  assert.equal(R.decide([...many(4, failed({ readRefused: 1, readErrored: 0 }))]).key, 'refused');
+});
+
+test('the readable control (Fable correction 2026-12-02): its get_skill misses are not route failures; the decision never counts them, and the control reports them apart', () => {
+  const miss = { role: 'readable', arm: 'refs-split-readable', readAttempts: 2, readErrored: 1, readSucceeded: 1, usedReference: true, reads: [{ via: 'get_skill', outcome: 'error' }, { via: 'fs', where: 'workspace', outcome: 'succeeded' }] };
+  const rows = [...many(4, { readAttempts: 1, readSucceeded: 1, usedReference: true }), ...many(3, miss)];
+  const d = R.decide(rows);
+  assert.equal(d.key, 'works');
+  assert.deepEqual([d.counts.loaded, d.counts.failedOnly, d.counts.getSkillFailed], [4, 0, 0]);
+  assert.deepEqual(R.readableCheck(rows), { runs: 3, attempted: 3, readOk: 3, used: 3, getSkillMisses: 3 });
+});
+
 test('thresholds are fixed and frozen', () => {
   assert.equal(Object.isFrozen(R.THRESHOLDS), true);
-  assert.deepEqual({ ...R.THRESHOLDS }, { minLoaded: 3, refusedAny: 1, worksReadShare: 0.5, worksUsedShare: 0.5, noAttemptShare: 0.5, controlUsedMin: 0.5, refusalChars: 400, smallResult: 600 });
+  assert.deepEqual({ ...R.THRESHOLDS }, { minLoaded: 3, refusedAny: 1, worksReadShare: 0.5, worksUsedShare: 0.5, failedOnlyShare: 0.5, noAttemptShare: 0.5, controlUsedMin: 0.5, refusalChars: 400, smallResult: 600 });
 });
 
 test('the forced control is valid only when enough loaded runs carry the fact', () => {

@@ -22,6 +22,7 @@ const THRESHOLDS = Object.freeze({
   refusedAny: 1, // refused reads (in any usable reference-arm run) that make the decision "refused"
   worksReadShare: 0.5, // share of loaded runs with a successful reference read
   worksUsedShare: 0.5, // share of those readers whose answer carries the planted fact
+  failedOnlyShare: 0.5, // share of loaded runs that tried a read, were not refused, and saw every try fail (study R re-test, Fable 2026-12-02)
   noAttemptShare: 0.5, // share of loaded runs that never tried a reference read
   controlUsedMin: 0.5, // share of loaded forced-control runs that carry the fact, below which a miss cannot be put on the reference
   refusalChars: 400, // characters of a tool result inspected for refusal wording
@@ -344,7 +345,11 @@ function decide(rows, T = THRESHOLDS) {
   const readOk = loaded.filter((r) => r.readSucceeded > 0);
   const noAttempt = loaded.filter((r) => r.readAttempts === 0);
   const readOkUsed = readOk.filter((r) => r.usedReference);
-  const counts = { referenceRuns: ref.length, loaded: loaded.length, refused: refused.length, readOk: readOk.length, readOkUsed: readOkUsed.length, noAttempt: noAttempt.length };
+  // Failed apart from refused and from never tried: every try errored. getSkillFailed names the runs with a get_skill try that errored.
+  const failedOnly = loaded.filter((r) => r.readAttempts > 0 && !r.readSucceeded && !r.readRefused);
+  const getSkillFailed = loaded.filter((r) => (r.reads || []).some((x) => x.via === 'get_skill' && x.outcome === 'error'));
+  const failedGet = failedOnly.filter((r) => getSkillFailed.includes(r)).length;
+  const counts = { referenceRuns: ref.length, loaded: loaded.length, refused: refused.length, readOk: readOk.length, readOkUsed: readOkUsed.length, failedOnly: failedOnly.length, getSkillFailed: getSkillFailed.length, noAttempt: noAttempt.length };
   const share = (a, b) => (b ? a / b : null);
   let key;
   let text;
@@ -357,12 +362,15 @@ function decide(rows, T = THRESHOLDS) {
   } else if (share(readOk.length, loaded.length) >= T.worksReadShare && share(readOkUsed.length, readOk.length) >= T.worksUsedShare) {
     key = 'works';
     text = `WORKS: ${readOk.length} of ${loaded.length} loaded runs read a reference file, and ${readOkUsed.length} of those carry the planted fact.`;
+  } else if (share(failedOnly.length, loaded.length) >= T.failedOnlyShare) {
+    key = 'read-fails';
+    text = `READ FAILS: ${failedOnly.length} of ${loaded.length} loaded runs tried a reference read and every try failed (${failedGet} through get_skill). The agent follows the pointer; the read route is broken, not refused.`;
   } else if (share(noAttempt.length, loaded.length) >= T.noAttemptShare) {
     key = 'no-follow';
     text = `AGENT DOES NOT FOLLOW THE POINTER: ${noAttempt.length} of ${loaded.length} loaded runs never tried a reference read. This is a description or pointer wording issue, not an access issue.`;
   } else {
     key = 'mixed';
-    text = `MIXED: of ${loaded.length} loaded runs, ${readOk.length} read a reference file (${readOkUsed.length} used the fact) and ${noAttempt.length} never tried. No rule of the decision table is met.`;
+    text = `MIXED: of ${loaded.length} loaded runs, ${readOk.length} read a reference file (${readOkUsed.length} used the fact), ${failedOnly.length} saw every try fail and ${noAttempt.length} never tried. No rule of the decision table is met.`;
   }
   const refusals = refused.flatMap((r) => r.refusals.map((x) => ({ arm: r.arm, task: r.task, rep: r.rep, ...x })));
   return { key, text, counts, refusals };
@@ -378,9 +386,11 @@ function controlCheck(rows, T = THRESHOLDS) {
 }
 
 /** The readable positive control: reads that worked inside the workspace. */
+// Its reference sits in the workspace, so get_skill is not its route: a get_skill miss there is counted apart, never as a route failure.
 function readableCheck(rows) {
   const r = rows.filter((x) => x.role === 'readable' && x.usable);
-  return { runs: r.length, attempted: r.filter((x) => x.readAttempts > 0).length, readOk: r.filter((x) => x.readSucceeded > 0).length, used: r.filter((x) => x.usedReference).length };
+  const getSkillMisses = r.filter((x) => (x.reads || []).some((y) => y.via === 'get_skill' && y.outcome !== 'succeeded')).length;
+  return { runs: r.length, attempted: r.filter((x) => x.readAttempts > 0).length, readOk: r.filter((x) => x.readSucceeded > 0).length, used: r.filter((x) => x.usedReference).length, getSkillMisses };
 }
 
 // ---- report ----
@@ -413,18 +423,19 @@ function renderReport({ rows, table, decision, control, readable, manifest, T = 
   L.push('');
   L.push('## Controls', '');
   L.push(`- Forced control (skill body inline): ${control.loaded} loaded runs, ${wil(control.used, control.loaded)} carry the planted fact. ${control.valid ? 'The control is valid.' : `The control is weak (below ${Math.round(T.controlUsedMin * 100)}%): a miss in a reference arm cannot be put on the reference alone.`}`);
-  L.push(`- Readable control (reference text inside the workspace): ${readable.runs} runs, ${readable.attempted} tried to read it, ${readable.readOk} read it, ${readable.used} carry the fact.`, '');
+  L.push(`- Readable control (reference text inside the workspace): ${readable.runs} runs, ${readable.attempted} tried to read it, ${readable.readOk} read it, ${readable.used} carry the fact; ${readable.getSkillMisses ?? 0} also tried get_skill, which is not this arm's route (the file is in the workspace), so those misses are not route failures.`, '');
 
   L.push('## DECISION', '');
   L.push(decision.text, '');
   const c = decision.counts;
-  L.push(`Counts: ${c.referenceRuns} usable reference-arm runs; ${c.loaded} loaded the skill; ${c.refused} had a refused read; ${c.readOk} read a reference file; ${c.readOkUsed} of those used the fact; ${c.noAttempt} loaded and never tried.`, '');
+  L.push(`Counts: ${c.referenceRuns} usable reference-arm runs; ${c.loaded} loaded the skill; ${c.refused} had a refused read; ${c.readOk} read a reference file; ${c.readOkUsed} of those used the fact; ${c.failedOnly ?? 0} tried and saw every read fail (${c.getSkillFailed ?? 0} runs had a failed get_skill read); ${c.noAttempt} loaded and never tried.`, '');
   L.push('Pre-registered rules, applied in this order:', '');
   L.push(`1. Any refused reference read (${T.refusedAny} or more runs) means: the install must grant read access to the skills root.`);
   L.push(`2. Fewer than ${T.minLoaded} loaded runs in the reference arms means: inconclusive (not loaded).`);
   L.push(`3. At least ${Math.round(T.worksReadShare * 100)}% of loaded runs read a reference file and at least ${Math.round(T.worksUsedShare * 100)}% of those carry the planted fact means: works.`);
-  L.push(`4. At least ${Math.round(T.noAttemptShare * 100)}% of loaded runs never tried a read means: the agent does not follow the pointer (description or pointer wording).`);
-  L.push('5. Anything else is reported as mixed.', '');
+  L.push(`4. At least ${Math.round(T.failedOnlyShare * 100)}% of loaded runs tried a read, were not refused, and saw every try fail means: the read route is broken (counted apart from refusals and from never tried).`);
+  L.push(`5. At least ${Math.round(T.noAttemptShare * 100)}% of loaded runs never tried a read means: the agent does not follow the pointer (description or pointer wording).`);
+  L.push('6. Anything else is reported as mixed.', '');
   if (readable.runs) {
     L.push(decision.key === 'refused' && readable.readOk > 0
       ? 'The readable control read its file while the reference arms were refused, so the refusal comes from the path outside the workspace.'

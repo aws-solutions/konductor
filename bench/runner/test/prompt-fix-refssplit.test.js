@@ -19,29 +19,28 @@ const SKILLS = manifest.source.skills;
 
 // ---- cells and forecast ----
 
-test('cells: 19 runs, every run once, in rep order, the readable control after its rep, nothing beyond the arm reps', () => {
+test('cells (the re-test, Fable 2026-12-02): 15 runs, fs and get x6, readable x3, no baseline; every run once, in rep order', () => {
   const cells = R.cells(manifest);
-  assert.equal(cells.length, 19);
-  assert.equal(new Set(cells.map((c) => `${c.task} ${c.arm} ${c.rep}`)).size, 19);
+  assert.equal(cells.length, 15);
+  assert.equal(new Set(cells.map((c) => `${c.task} ${c.arm} ${c.rep}`)).size, 15);
   assert.deepEqual(cells.slice(0, 5).map((c) => `${c.arm}:${c.task}:${c.rep}`), [
-    'refs-split-fs:refs-split-edge-tls:1', 'refs-split-fs:refs-split-test-mix:1', 'refs-split-get:refs-split-edge-tls:1', 'refs-split-get:refs-split-test-mix:1', 'refs-split-base:refs-split-edge-tls:1',
+    'refs-split-fs:refs-split-edge-tls:1', 'refs-split-fs:refs-split-policy-check:1', 'refs-split-get:refs-split-edge-tls:1', 'refs-split-get:refs-split-policy-check:1', 'refs-split-readable:refs-split-edge-tls-readable:1',
   ]);
   const count = (arm) => cells.filter((c) => c.arm === arm).length;
-  assert.deepEqual([count('refs-split-fs'), count('refs-split-get'), count('refs-split-readable'), count('refs-split-base')], [6, 6, 3, 4]);
-  assert.equal(Math.max(...cells.filter((c) => c.arm === 'refs-split-base').map((c) => c.rep)), 2);
+  assert.deepEqual([count('refs-split-fs'), count('refs-split-get'), count('refs-split-readable'), count('refs-split-base')], [6, 6, 3, 0]);
   const reps = cells.map((c) => c.rep);
   assert.deepEqual(reps, [...reps].sort((a, b) => a - b), 'rep order');
 });
 
-test('forecast: mid, high and worst case; the worst case (limit x runs) stays under the cap', () => {
+test('forecast: 15 runs at about 5 a run (mid 75); every run at its hard limit 7 would be 105, so the cap of 100 stops it first', () => {
   const f = R.forecast(manifest);
-  assert.equal(f.runs, 19);
-  assert.equal(f.mid, 66.5);
-  assert.equal(f.high, 106.4);
-  assert.equal(f.worst, 133);
-  assert.ok(f.worst <= f.cap);
+  assert.equal(f.runs, 15);
+  assert.equal(f.mid, 75);
+  assert.equal(f.worst, 105);
+  assert.ok(f.mid <= f.cap);
+  assert.ok(f.worst > f.cap, 'the cap, not the limit, holds the worst case: a run starts only while its limit is left');
   assert.equal(f.limit, 7);
-  assert.equal(f.cap, 140);
+  assert.equal(f.cap, 100);
 });
 
 // ---- arms ----
@@ -64,7 +63,7 @@ function mkRepo() {
   put('mcp/servers/skill-lookup/tests/get_skill_shakedown.rs', 'shakedown\n');
   git('add', '-A'); git('commit', '-q', '-m', 'server');
   const serverSha = git('rev-parse', 'HEAD');
-  return { repo, source: { ...manifest.source, mainSha, skillsSha, serverSha } };
+  return { repo, source: { ...manifest.source, mainSha, skillsSha, serverSha, edits: [] } };
 }
 
 function mkFrozen(root) {
@@ -107,10 +106,37 @@ test('buildArms: the fs arm is the frozen tree with the five skills replaced, th
   assert.equal(read(get, 'mcp', 'servers', 'skill-lookup', 'src', 'index.rs'), 'index\n', 'files the server commit did not change stay');
   for (const s of SKILLS) assert.equal(read(get, 'skills', s, 'SKILL.md'), `split core of ${s}\n`);
 
-  assert.equal(a.specs['refs-split-readable'], a.specs['refs-split-fs'].replace('refs-split-fs=', 'refs-split-readable='), 'the readable arm shares the fs tree');
+  assert.equal(a.specs['refs-split-readable'], a.specs['refs-split-fs'].replace('refs-split-fs=', 'refs-split-readable='), 'the readable arm shares the fs tree: its file is in the workspace and the file tool is its route (Fable, 2026-12-02)');
   assert.equal(a.specs['refs-split-base'], frozen.replace('konductor-adaptive-v5q=', 'refs-split-base='), 'the baseline arm is the frozen arm itself');
   assert.ok(fs.existsSync(path.join(out, 'arms.json')));
   assert.notEqual(a.treeHashes['refs-split-fs'], a.treeHashes['refs-split-get']);
+});
+
+test('buildArms lays the manifest edits on the split skills of the fs and get trees, each anchor exactly once; a missing or doubled anchor stops it', () => {
+  const { repo, source } = mkRepo();
+  const root = mkScratch('refs-split-edits-');
+  const frozen = mkFrozen(root);
+  const edits = [{ file: `skills/${SKILLS[0]}/references/ref.md`, find: `reference of ${SKILLS[0]}\n`, replace: `reference of ${SKILLS[0]}\nplanted CODE-1\n` }];
+  const a = R.buildArms({ repo, frozenArm: frozen, out: path.join(root, 'out'), source: { ...source, edits } });
+  for (const arm of ['refs-split-fs', 'refs-split-get']) assert.equal(read(R.armDir(a.specs[arm]), 'skills', SKILLS[0], 'references', 'ref.md'), `reference of ${SKILLS[0]}\nplanted CODE-1\n`, arm);
+  assert.equal(read(R.armDir(frozen), 'skills', SKILLS[0], 'SKILL.md'), `v5q core of ${SKILLS[0]}\n`, 'the frozen tree is not edited');
+  assert.throws(() => R.buildArms({ repo, frozenArm: frozen, out: path.join(root, 'o2'), source: { ...source, edits: [{ ...edits[0], find: 'nowhere' }] } }), /appears 0 times/);
+  assert.throws(() => R.applyEdit('a b a', { file: 'f', find: 'a', replace: 'x' }), /appears 2 times/);
+});
+
+test('the get arm has the reference route in its server, the fs arm and the readable control have none; both reference arms carry the references in the skills folder; a server without the route stops the build', () => {
+  const { repo, source } = mkRepo();
+  const root = mkScratch('refs-split-route-');
+  const frozen = mkFrozen(root);
+  const a = R.buildArms({ repo, frozenArm: frozen, out: path.join(root, 'out'), source });
+  for (const [name, arm] of Object.entries(manifest.arms)) {
+    const handlers = read(R.armDir(a.specs[name]), 'mcp', 'servers', 'skill-lookup', 'src', 'handlers.rs');
+    assert.equal(handlers.includes('get_skill_reference'), arm.route === 'both', name);
+  }
+  assert.equal(manifest.arms['refs-split-readable'].route, 'fs');
+  for (const arm of ['refs-split-fs', 'refs-split-get']) for (const s of SKILLS) assert.ok(fs.existsSync(path.join(R.armDir(a.specs[arm]), 'skills', s, 'references', 'ref.md')), `${arm}: ${s} reference in the skills folder`);
+  assert.throws(() => R.buildArms({ repo, frozenArm: frozen, out: path.join(root, 'o2'), source: { ...source, serverSha: source.mainSha } }), /changes no file|no reference route/);
+  assert.match(R.routeGap({ 'refs-split-get': `refs-split-get=dir:${R.armDir(a.specs['refs-split-fs'])}` }, { 'refs-split-get': { route: 'both' } }), /refs-split-get is meant to read through get_skill but its server has no reference route/);
 });
 
 test('buildArms is repeatable: a second build gives the same tree hashes and leaves nothing of the first', () => {
@@ -159,7 +185,7 @@ test('the frozen arm must carry the approved hash: another variant hash is refus
 test('prefixFor writes one forced-load prefix per task skill, named by the skill, with the get_skill load clause', () => {
   const root = mkScratch('refs-split-prefix-');
   const files = R.writePrefixes(root, manifest);
-  assert.deepEqual(Object.keys(files).sort(), ['iam-policy-design', 'test-coverage-analysis']);
+  assert.deepEqual(Object.keys(files).sort(), ['iam-policy-design', 'policy-validation']);
   for (const [skill, f] of Object.entries(files)) {
     assert.ok(read(f).includes(`"${skill}"`) || read(f).includes(skill), skill);
     assert.match(read(f), /get_skill/);
@@ -209,7 +235,10 @@ test('refused: a refused file read is reported with its verbatim message; an err
   assert.deepEqual(R.refused(path.join(mkScratch('refs-split-none-'), 'nope'), manifest), []);
 });
 
-const cli = (...a) => { try { return { code: 0, out: execFileSync(process.execPath, [path.join(__dirname, '..', '..', 'ops', 'prompt-fixes', 'refssplit.js'), ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) }; } catch (e) { return { code: e.status, out: `${e.stdout}${e.stderr}` }; } };
+// The CLI builds from the manifest's source; the stub repo has none of the manifest's edit anchors, so the CLI reads a copy without edits.
+const NO_EDITS = path.join(mkScratch('refs-split-cli-manifest-'), 'manifest.json');
+fs.writeFileSync(NO_EDITS, JSON.stringify({ ...manifest, source: { ...manifest.source, edits: [] } }));
+const cli = (...a) => { try { return { code: 0, out: execFileSync(process.execPath, [path.join(__dirname, '..', '..', 'ops', 'prompt-fixes', 'refssplit.js'), ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, REFS_SPLIT_MANIFEST: NO_EDITS } }) }; } catch (e) { return { code: e.status, out: `${e.stdout}${e.stderr}` }; } };
 
 test('the CLI: check-base, build-arms, check-arms, spec, prefixes and refused', () => {
   const { repo, source } = mkRepo();
@@ -240,7 +269,7 @@ test('the CLI: check-base, build-arms, check-arms, spec, prefixes and refused', 
   assert.equal(files.code, 0);
   assert.equal(files.out.trim().split('\n').length, 2);
   assert.ok(fs.existsSync(path.join(out, 'prefix', 'iam-policy-design.txt')));
-  assert.equal(cli('prefix-of', out, 'refs-split-test-mix').out.trim(), path.join(out, 'prefix', 'test-coverage-analysis.txt'));
+  assert.equal(cli('prefix-of', out, 'refs-split-policy-check').out.trim(), path.join(out, 'prefix', 'policy-validation.txt'));
 
   const runs = mkScratch('refs-split-cli-runs-');
   assert.deepEqual(cli('refused', runs), { code: 0, out: '' });
@@ -257,9 +286,9 @@ test('the CLI: cells, forecast, tasks of an arm, prefix and the usage error', ()
   const run = (...a) => { try { return { code: 0, out: execFileSync(process.execPath, [path.join(__dirname, '..', '..', 'ops', 'prompt-fixes', 'refssplit.js'), ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) }; } catch (e) { return { code: e.status, out: e.stdout + e.stderr }; } };
   const cells = run('cells');
   assert.equal(cells.code, 0);
-  assert.equal(cells.out.trim().split('\n').length, 19);
+  assert.equal(cells.out.trim().split('\n').length, 15);
   assert.match(cells.out.split('\n')[0], /^refs-split-edge-tls refs-split-fs 1$/);
-  assert.match(run('forecast').out, /19 runs, mid 66.5, high 106.4, worst case 133 of the cap 140 \(limit 7 a run\)/);
-  assert.equal(run('skill-of', 'refs-split-test-mix').out.trim(), 'test-coverage-analysis');
+  assert.match(run('forecast').out, /15 runs, mid 75, high 120, worst case 105 of the cap 100 \(limit 7 a run\)/);
+  assert.equal(run('skill-of', 'refs-split-policy-check').out.trim(), 'policy-validation');
   assert.equal(run('bogus').code, 64);
 });

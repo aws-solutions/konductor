@@ -4,7 +4,7 @@
   ],
   "tasks": [
     "refs-split-edge-tls",
-    "refs-split-test-mix",
+    "refs-split-policy-check",
     "refs-split-edge-tls-readable"
   ],
   "arms": [

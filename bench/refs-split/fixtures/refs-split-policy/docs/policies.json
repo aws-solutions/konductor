@@ -1,0 +1,34 @@
+{
+  "service": "monthly-reports",
+  "role": "monthly-reports-task-role",
+  "policies": [
+    {
+      "name": "reports-read",
+      "document": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Sid": "ReadOrders",
+            "Effect": "Allow",
+            "Action": ["dynamodb:Query", "dynamodb:GetItem"],
+            "Resource": "arn:aws:dynamodb:eu-west-1:111122223333:table/orders"
+          }
+        ]
+      }
+    },
+    {
+      "name": "reports-write",
+      "document": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Sid": "ReportWriterAll",
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      }
+    }
+  ]
+}

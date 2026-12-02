@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # Stub test of run-refs-split.sh (study R): a fake bench.js, a fake kiro-cli and a small git repository stand in, so no model call or spend
-# happens. Cases: --plan writes nothing; the paid path waits for the owner queue holding no lock, runs the 19 cells in order with the hard
+# happens. Cases: --plan writes nothing; the paid path waits for the owner queue holding no lock, runs the 15 cells in order with the hard
 # limit, the arm flags and the prefix, resumes with no call, stops at the cap, on a wrong kiro-cli sha, a frozen arm with another hash, a
 # changed arm tree and a held study lock; a refused read stops the study and blocks a restart; a queue that stopped before v5q stops it;
-# --prepare-only builds the arms and runs no agent; the frozen v5q tree and the queue's files are never written; no case touches a real lock.
+# --prepare-only builds the arms (the manifest edits laid on, the route of each arm checked) and runs no agent; the frozen v5q tree and the queue's files are never written; no case touches a real lock.
 #   bash test-run-refs-split.sh
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -28,11 +28,14 @@ mkdir -p "$REPO/mcp/servers/skill-lookup/src"; echo old > "$REPO/mcp/servers/ski
 g add -A; g commit -q -m main; MAIN=$(g rev-parse HEAD)
 for s in $SK; do mkdir -p "$REPO/skills/$s/references"; echo "split $s" > "$REPO/skills/$s/SKILL.md"; echo ref > "$REPO/skills/$s/references/r.md"; done
 g add -A; g commit -q -m split; SKILLS=$(g rev-parse HEAD)
-echo new > "$REPO/mcp/servers/skill-lookup/src/handlers.rs"; g add -A; g commit -q -m server; SERVER=$(g rev-parse HEAD)
+echo 'new get_skill_reference' > "$REPO/mcp/servers/skill-lookup/src/handlers.rs"; g add -A; g commit -q -m server; SERVER=$(g rev-parse HEAD)
+# A server commit without the reference route (the readable arm of the first run had one like it, chat-196).
+echo 'new, no route' > "$REPO/mcp/servers/skill-lookup/src/handlers.rs"; g add -A; g commit -q -m noroute; NOROUTE=$(g rev-parse HEAD)
 node -e "
 const fs = require('fs'); const m = JSON.parse(fs.readFileSync('$BENCH_REAL/suites/references-read-split.manifest.json', 'utf8'));
-Object.assign(m.source, { mainSha: '$MAIN', skillsSha: '$SKILLS', serverSha: '$SERVER' });
-fs.writeFileSync('$T/manifest.json', JSON.stringify(m, null, 2));"
+Object.assign(m.source, { mainSha: '$MAIN', skillsSha: '$SKILLS', serverSha: '$SERVER', edits: [{ file: 'skills/iam-policy-design/references/r.md', find: 'ref\\n', replace: 'ref CODE-1\\n' }] });
+fs.writeFileSync('$T/manifest.json', JSON.stringify(m, null, 2));
+m.source.serverSha = '$NOROUTE'; fs.writeFileSync('$T/manifest-noroute.json', JSON.stringify(m, null, 2));"
 HASH=$(node -p "require('$T/manifest.json').source.baseArmHash")
 
 # R is the fake repository itself, with the real bench through a symlink (the helpers come from it); a fake bench.js and kiro-cli.
@@ -79,7 +82,7 @@ freeze() { rm -rf "$S4/followup/v5q"; node "$BENCH_REAL/ops/prompt-fixes/v5q-pla
 fresh() { rm -rf "$RR" "$S4" "$QDIR" "$T/lock" "$T/qlock" "$T/rest.lock" "$T/heavy"; mkdir -p "$S4" "$QDIR"; : > "$CALLS"; freeze; touch "$QDIR/v5q.done"; printf 'ok v5q\nok D-334 recheck (90 counted credits)\nqueue: all 8 steps done\n' > "$QDIR/summary.txt"; }
 run() {
   R=$REPO RR=$RR S4=$S4 QDIR=$QDIR QUEUE_LOCK=$T/qlock REST_LOCK=$T/rest.lock OWN_LOCK=$T/lock HEAVY_LOCK=$T/heavy BENCH_JS=$T/bench.js REPORT_JS=$T/bench.js KBIN=$T/kiro \
-    KBIN_PIN=${KBIN_PIN_T:-$KSHA} CACHE=$T/cache MANIFEST=$T/manifest.json HOST_CHECK=0 GIT_CHECK=0 POLL_S=${POLL_T:-0} QWAIT_MAX=${QWAIT_T:-2} WAIT_MAX=0 WAIT_STEP=0 CALLS=$CALLS QLOCK=$T/qlock REFS_REFUSED_FILE=$T/no-such-refused \
+    KBIN_PIN=${KBIN_PIN_T:-$KSHA} CACHE=$T/cache MANIFEST=${MANIFEST_T:-$T/manifest.json} HOST_CHECK=0 GIT_CHECK=0 POLL_S=${POLL_T:-0} QWAIT_MAX=${QWAIT_T:-2} WAIT_MAX=0 WAIT_STEP=0 CALLS=$CALLS QLOCK=$T/qlock REFS_REFUSED_FILE=$T/no-such-refused \
     FAKE_CREDITS=${FAKE_CREDITS:-3} FAKE_REFUSE=${FAKE_REFUSE:-} FAKE_EXIT=${FAKE_EXIT:-0} bash "$SUT" "$@" > "$T/out" 2>&1
 }
 snap() { (cd "$1" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum) 2>/dev/null; }
@@ -92,27 +95,28 @@ git -C "$REPO" status > /dev/null
 (cd "$T" && HOST_CHECK=0 bash "$SUT" --plan > "$T/out" 2>&1); [ $? = 2 ] || fail "HOST_CHECK=0 without a test lock was not refused"
 ok
 
-# 1. --plan: 19 runs, forecast, cap, limit, the waits and the stops; writes nothing, calls nothing
+# 1. --plan: 15 runs, forecast, cap, limit, the waits and the stops; writes nothing, calls nothing
 fresh; before=$(snap "$S4")
 run --plan || fail "--plan exit"
-grep -q '^runs: 19, one bench call each' "$T/out" && grep -q 'worst case 133 of the cap 140 (limit 7 a run)' "$T/out" && grep -q 'cap: 140 credits, hard run limit 7 each' "$T/out" || fail "plan lacks runs, cap or limit"
+grep -q '^runs: 15, one bench call each' "$T/out" && grep -q 'mid 75, high 120, worst case 105 of the cap 100 (limit 7 a run)' "$T/out" && grep -q 'cap: 100 credits, hard run limit 7 each' "$T/out" || fail "plan lacks runs, cap or limit"
 grep -q 'waits for: the owner queue' "$T/out" && grep -q 'holding no lock' "$T/out" && grep -q 'REFUSED' "$T/out" || fail "plan lacks the waits or the stop rule"
 [ ! -e "$RR" ] && [ ! -s "$CALLS" ] && [ "$(snap "$S4")" = "$before" ] || fail "--plan wrote or called the bench"
 ok
 
-# 2. paid foreground, queue finished: 19 runs in order, hard limit 7, k-architect, forced prefix, pinned kiro, frozen arms, report written
+# 2. paid foreground, queue finished: 15 runs in order, hard limit 7, k-architect, forced prefix, pinned kiro, frozen arms, report written
 fresh; before=$(snap "$FROZEN_TREE"); qbefore=$(snap "$QDIR")
 run --foreground || fail "foreground exit: $(tail -3 "$T/out")"
-[ "$(nruns)" = 19 ] || fail "expected 19 runs, got $(nruns)"
+[ "$(nruns)" = 15 ] || fail "expected 15 runs, got $(nruns)"
 grep -q '^refs-report' "$CALLS" && grep '^refs-report' "$CALLS" | grep -q "manifest=$T/manifest.json" && [ -s "$RR/report/refs-report.md" ] || fail "no report"
 grep '^run ' "$CALLS" | grep -q 'suite=references-read-split' && grep '^run ' "$CALLS" | grep -q "mode=hard" && grep '^run ' "$CALLS" | grep -q "kiro=$T/kiro" || fail "run flags"
-[ "$(grep '^run ' "$CALLS" | grep -c 'limit=7 ')" = 19 ] || fail "every run needs limit=7"
+[ "$(grep '^run ' "$CALLS" | grep -c 'limit=7 ')" = 15 ] || fail "every run needs limit=7"
 grep '^run ' "$CALLS" | sed -n 1p | grep -q "tasks=refs-split-edge-tls arms=refs-split-fs=dir:$RR/arms/refs-split-fs/tree agent=refs-split-fs=k-architect prefix=refs-split-fs=$RR/prefix/iam-policy-design.txt off=0 " || fail "first run flags: $(grep '^run ' "$CALLS" | sed -n 1p)"
-grep '^run ' "$CALLS" | sed -n 2p | grep -q "tasks=refs-split-test-mix .*prefix=refs-split-fs=$RR/prefix/test-coverage-analysis.txt" || fail "second run prefix"
-grep '^run ' "$CALLS" | grep -q "arms=refs-split-base=dir:$FROZEN_TREE " || fail "the baseline arm is not the frozen arm"
+grep '^run ' "$CALLS" | sed -n 2p | grep -q "tasks=refs-split-policy-check .*prefix=refs-split-fs=$RR/prefix/policy-validation.txt" || fail "second run prefix"
+grep '^run ' "$CALLS" | grep -q "tasks=refs-split-edge-tls-readable arms=refs-split-readable=dir:$RR/arms/refs-split-fs/tree " || fail "the readable arm is not on the fs tree"
+! grep -q 'refs-split-base' "$CALLS" || fail "a baseline run in the re-test"
 grep '^run ' "$CALLS" | grep -q "arms=refs-split-get=dir:$RR/arms/refs-split-get/tree" || fail "no get arm"
-[ "$(grep '^run ' "$CALLS" | sed -n 's/.* arms=\([^=]*\)=.*/\1/p' | sort | uniq -c | awk '{printf "%s=%s ", $2, $1}')" = "refs-split-base=4 refs-split-fs=6 refs-split-get=6 refs-split-readable=3 " ] || fail "arm counts"
-[ -e "$RR/runs/refs-split-test-mix/refs-split-get/r3.done" ] || fail "no finished mark"
+[ "$(grep '^run ' "$CALLS" | sed -n 's/.* arms=\([^=]*\)=.*/\1/p' | sort | uniq -c | awk '{printf "%s=%s ", $2, $1}')" = "refs-split-fs=6 refs-split-get=6 refs-split-readable=3 " ] || fail "arm counts"
+[ -e "$RR/runs/refs-split-policy-check/refs-split-get/r3.done" ] || fail "no finished mark"
 [ "$(snap "$FROZEN_TREE")" = "$before" ] && [ "$(snap "$QDIR")" = "$qbefore" ] || fail "the frozen v5q tree or the queue's folder changed"
 ok
 
@@ -122,13 +126,13 @@ ok
 ok
 
 # 4. cap: 30 credits a run, past the limit 7 (engine v3 meters at turn ends, D-347). A run starts only while the credits left
-#    cover the larger of the limit and the largest charge seen: 4 runs (120 spent, 20 left under 30), so the cap of 140 holds
+#    cover the larger of the limit and the largest charge seen: 3 runs (90 spent, 10 left under 30), so the cap of 100 holds
 #    (the old rule, the limit alone, started a fifth and spent 150).
 fresh; FAKE_CREDITS=30 run --foreground; [ $? = 4 ] || fail "cap run should end partial (exit 4)"
-[ "$(nruns)" = 4 ] && grep -q 'cap: 120 credits spent of 140; 20 left is under the 30 a run may cost (the larger of its limit 7 and the largest charge seen, 30)' "$T/out" || fail "cap stop: $(nruns) runs; $(tail -2 "$T/out")"
-# a cap stop is a planned partial end: the report of the 4 finished runs is written and says PARTIAL on top, with the runs not run
-grep -q 'PARTIAL: study R stopped at its cap: 4 of [0-9]* runs done, spent 120 of 140 credits; not run: refs-split-' "$T/out" || fail "no PARTIAL line: $(tail -3 "$T/out")"
-head -n 1 "$RR/report/refs-report.md" | grep -q '^> PARTIAL: study R stopped at its cap: 4 of ' || fail "the report does not say PARTIAL on top: $(head -n 2 "$RR/report/refs-report.md")"
+[ "$(nruns)" = 3 ] && grep -q 'cap: 90 credits spent of 100; 10 left is under the 30 a run may cost (the larger of its limit 7 and the largest charge seen, 30)' "$T/out" || fail "cap stop: $(nruns) runs; $(tail -2 "$T/out")"
+# a cap stop is a planned partial end: the report of the 3 finished runs is written and says PARTIAL on top, with the runs not run
+grep -q 'PARTIAL: study R stopped at its cap: 3 of [0-9]* runs done, spent 90 of 100 credits; not run: refs-split-' "$T/out" || fail "no PARTIAL line: $(tail -3 "$T/out")"
+head -n 1 "$RR/report/refs-report.md" | grep -q '^> PARTIAL: study R stopped at its cap: 3 of ' || fail "the report does not say PARTIAL on top: $(head -n 2 "$RR/report/refs-report.md")"
 ok
 
 # 5. the queue is still running: it waits (checking, holding no lock), calls nothing, and stops after QWAIT_MAX checks
@@ -147,7 +151,7 @@ flock -n "$T/lock" true && flock -n "$T/rest.lock" true || fail "the waiting scr
 (flock -n 8 && echo got) 8> "$T/qlock" > /dev/null 2>&1; true
 wait "$QPID2"; sleep 2.5
 wait "$WPID"
-grep -q 'the owner queue is over, all its steps done: starting' "$T/wait.out" && [ "$(nruns)" = 19 ] || fail "the waiting script did not start when the queue ended: $(tail -3 "$T/wait.out")"
+grep -q 'the owner queue is over, all its steps done: starting' "$T/wait.out" && [ "$(nruns)" = 15 ] || fail "the waiting script did not start when the queue ended: $(tail -3 "$T/wait.out")"
 wait "$QPID" 2>/dev/null
 ok
 
@@ -163,7 +167,7 @@ fresh; rm -f "$QDIR/v5q.done" "$QDIR/summary.txt"
 QWAIT_T=2 run --foreground; [ $? = 1 ] || fail "not started queue should stop"
 grep -q 'the owner queue is notstarted after 2 checks' "$T/out" && [ "$(nruns)" = 0 ] || fail "not started queue message"
 fresh; run --foreground || fail "finished queue exit"
-[ "$(nruns)" = 19 ] && [ "$(grep '^run ' "$CALLS" | grep -c 'qheld=yes')" = 19 ] || fail "the study did not hold the queue lock during its runs"
+[ "$(nruns)" = 15 ] && [ "$(grep '^run ' "$CALLS" | grep -c 'qheld=yes')" = 15 ] || fail "the study did not hold the queue lock during its runs"
 flock -n "$T/qlock" true || fail "the queue lock was not released at the end"
 # a queue that starts again while the study runs refuses at once (its own flock -n on the same file)
 fresh; ( flock -x 9; sleep 4 ) 9> "$T/qlock" & QP=$!; sleep 0.5
@@ -210,10 +214,16 @@ ok
 # 11. --prepare-only builds the arms from the frozen arm and the commits, trial-installs them, and runs no agent
 fresh; run --prepare-only || fail "prepare exit: $(tail -3 "$T/out")"
 [ "$(nruns)" = 0 ] && grep -q '^run .*prep=true' "$CALLS" && [ -s "$RR/arms.json" ] && [ -s "$RR/prefix/iam-policy-design.txt" ] || fail "prepare"
-grep '^run .*prep=true' "$CALLS" | grep -q 'refs-split-fs=dir:.*refs-split-get=dir:.*refs-split-base=dir:' || fail "prepare arms"
-[ "$(cat "$RR/arms/refs-split-get/tree/mcp/servers/skill-lookup/src/handlers.rs")" = new ] && [ "$(cat "$RR/arms/refs-split-fs/tree/mcp/servers/skill-lookup/src/handlers.rs")" = old ] || fail "server files per arm"
-[ "$(cat "$RR/arms/refs-split-fs/tree/skills/iam-policy-design/SKILL.md")" = "split iam-policy-design" ] && [ -f "$RR/arms/refs-split-fs/tree/skills/iam-policy-design/references/r.md" ] || fail "split skills in the fs arm"
+grep '^run .*prep=true' "$CALLS" | grep -q 'refs-split-fs=dir:.*refs-split-get=dir:' || fail "prepare arms"
+! grep '^run .*prep=true' "$CALLS" | grep -q 'refs-split-base' || fail "prepare installs a baseline arm"
+[ "$(cat "$RR/arms/refs-split-get/tree/mcp/servers/skill-lookup/src/handlers.rs")" = 'new get_skill_reference' ] && [ "$(cat "$RR/arms/refs-split-fs/tree/mcp/servers/skill-lookup/src/handlers.rs")" = old ] || fail "server files per arm"
+[ "$(cat "$RR/arms/refs-split-fs/tree/skills/iam-policy-design/SKILL.md")" = "split iam-policy-design" ] && [ "$(cat "$RR/arms/refs-split-fs/tree/skills/iam-policy-design/references/r.md")" = 'ref CODE-1' ] && [ "$(cat "$RR/arms/refs-split-get/tree/skills/iam-policy-design/references/r.md")" = 'ref CODE-1' ] || fail "split skills with the manifest edit in the fs and get arms"
 [ "$(cat "$FROZEN_TREE/skills/iam-policy-design/SKILL.md")" = "v5q iam-policy-design" ] || fail "the frozen tree was written"
+ok
+
+# 11b. a server without the reference route stops the build: the get arm and the readable control must have it; nothing runs
+fresh; MANIFEST_T=$T/manifest-noroute.json run --prepare-only; [ $? = 1 ] || fail "a server without the route should stop the build"
+grep -q 'refs-split-get is meant to read through get_skill but its server has no reference route' "$T/out" && [ ! -s "$CALLS" ] || fail "no-route stop: $(tail -2 "$T/out")"
 ok
 
 # 12. usage error
