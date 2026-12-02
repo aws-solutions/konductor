@@ -26,12 +26,10 @@ test('quality-strict is a new pack beside the frozen quality pack, which stays 7
   assert.equal(log.length, 1);
   assert.equal(log[0].revision, STRICT.revision);
   assert.equal(log[0].basedOn, 'quality 7a4704facfda');
-  const f = log[0].frozen ?? log[0].freeze;
-  assert.ok(f, 'a freeze record, asked or agreed');
-  assert.equal(f.quoteScorer, P.PACK_QUOTE_SCORER);
-  assert.equal(f.judgeRulesSha256, STRICT.judgeRulesSha256);
-  if (log[0].frozen) assert.equal(log[0].frozen.by, 'Fable, AGREE FREEZE');
-  else assert.equal(log[0].freeze.state, "awaiting Fable's AGREE FREEZE");
+  // Fable's AGREE FREEZE, 2026-12-02: the asked freeze block became the frozen record.
+  assert.deepEqual(log[0].frozen, { date: '2026-12-02', by: 'Fable, AGREE FREEZE', quoteScorer: P.PACK_QUOTE_SCORER, judgeRulesSha256: STRICT.judgeRulesSha256 });
+  assert.equal(log[0].freeze, undefined);
+  assert.equal(STRICT.revision, 'fa4c239a85a2', 'the frozen strict pack is the shipped one: a change needs a new revision and a new freeze');
 });
 
 test('no bar moves: every criterion and every other part is the frozen pack\'s own; only the 11 pass quotes differ', () => {

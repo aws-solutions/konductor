@@ -75,10 +75,10 @@ done
 # judge as the third family. quality-strict (owner approved 2026-12-02): the stricter pass wording, revision STRICT_REV, from a
 # checkout pinned at the commit that holds it; no cache fits new wording, so every call is live and three candidates of three
 # families make the panel; a start needs the pack's log to say Fable's AGREE FREEZE.
-# STRICT_PIN: 95919dfa2, the commit that built the pack. After Fable's AGREE FREEZE a commit records it in the log, and STRICT_PIN
-# moves to that commit, so the pinned checkout's log says frozen.
+# STRICT_PIN: dabea4f15, the commit that records Fable's AGREE FREEZE (2026-12-02) in the pack's log, on top of the build commit
+# 95919dfa2, so the pinned checkout's log says frozen.
 STRICT_REV=fa4c239a85a2
-STRICT_PIN=95919dfa2a10fa77a07ba7729dc89c7385ae1e8c
+STRICT_PIN=dabea4f1582eb84cbeb77d191e916aa9e0fe7cfe
 case "$PACK_NAME" in
   quality) JUDGE_REV=$PACK_REV; CANDIDATES=${CANDIDATES:-$FIRST} ;;
   quality-strict) JUDGE_REV=$STRICT_REV; CANDIDATES=${CANDIDATES:-gpt-5.6-luna,deepseek-3.2,qwen3-coder-next} ;;
