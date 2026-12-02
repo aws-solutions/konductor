@@ -23,3 +23,6 @@ glm-5 judge-usd small 0.04          k2x2 quality-pack judge ledgers, 76 glm-5 ca
 gpt-5.6-luna judge-usd small 0.02   pack rejudge on e1daa0ab7c06, 80 live calls, highest 0.01402 (2026-12-01); the panel test counts it for its cached third judge
 deepseek-3.2 judge-usd small 0.03   pack rejudge on e1daa0ab7c06, 74 live calls, highest 0.02808 (2026-12-01)
 qwen3-coder-next judge-usd small 0.03  pack rejudge on e1daa0ab7c06, 75 live calls, highest 0.02269 (2026-12-01)
+kimi-k2.5 judge-usd small 0.04     not measured: the stated worst case, 26k tokens in and the 8k output cap at USD 0.6/3 per 1M (opencode 1.19.5's list), panel test 2b (2026-12-02)
+mistral-large-3 judge-usd small 0.025  not measured: the stated worst case, 26k in and 8k out at USD 0.5/1.5 per 1M (opencode 1.19.5's list), panel test 2b (2026-12-02)
+gpt-6-luna judge-usd small 0.0066  not measured: the stated worst case, 26k in and 8k out at USD 0.1/0.5 per 1M (global profile, opencode 1.19.5's list), panel test 2b (2026-12-02)

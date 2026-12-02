@@ -65,8 +65,9 @@ while [ $# -gt 0 ]; do
 done
 node -e "const c = Number(process.argv[1]); process.exit(Number.isFinite(c) && c > 0 && c <= $CAP_MAX ? 0 : 1)" "$CAP" || { echo "--cap $CAP: the cap is a number above 0 and at most USD $CAP_MAX (it may be lowered, never raised)"; exit 64; }
 ANCHORS='gpt-5.6-luna deepseek-3.2 qwen3-coder-next'
-# PIN: 777a5068d (the last commit on pack PACK_REV) plus the opencode ids of kimi-k2.5 and mistral-large-3 (crew/mate/panel-pin2).
-PIN=${JP_PIN:-a4af0515591785fe1ff7325b5520fe49b003a3c8}
+# PIN: 777a5068d (the last commit on pack PACK_REV) plus the opencode ids of kimi-k2.5, mistral-large-3 and gpt-6-luna
+# (crew/mate/panel-pin2).
+PIN=${JP_PIN:-c8183797b2fc320bc46552f77ddadc6d3268dea1}
 PIN_BRANCH=crew/mate/panel-pin2
 REGION=us-east-1
 KIND=judge-usd
@@ -142,7 +143,8 @@ counted() {
   node "$RJ_JS" counted "$OUT" "$(cat "$DB/started-at")" "$pairs"
 }
 # anchor_of RUN: the stored judge whose call on RUN is cached (bench judge --plan on the stored copy, only read, finds the bundle
-# blind, on PACK_REV, and a third of the calls cached), printed; else why not, and exit 1.
+# blind, on PACK_REV, and one call cached of one per candidate plus the stored judge's), printed; else why not, and exit 1.
+# The stored judge is of a family no candidate holds: gpt-6-luna as a candidate rules out the stored gpt-5.6-luna.
 anchor_of() {
   local a out c t
   for a in $ANCHORS; do
@@ -153,7 +155,7 @@ anchor_of() {
     echo "$out" | grep -q "revision $PACK_REV" || { echo "not judged on pack $PACK_REV"; return 1; }
     c=$(echo "$out" | sed -n 's/.*already cached: \([0-9]*\) of \([0-9]*\).*/\1/p' | tail -n 1)
     t=$(echo "$out" | sed -n 's/.*already cached: \([0-9]*\) of \([0-9]*\).*/\2/p' | tail -n 1)
-    [ -n "$c" ] && [ "${t:-0}" -gt 0 ] && [ $((c * 3)) = "$t" ] && { echo "$a"; return 0; }
+    [ -n "$c" ] && [ "${t:-0}" -gt 0 ] && [ "$c" = 1 ] && [ "$t" = $(($(echo "${CANDIDATES//,/ }" | wc -w) + 1)) ] && { echo "$a"; return 0; }
   done
   echo "no stored judge's call is cached: the prompt is not the stored one"; return 1
 }

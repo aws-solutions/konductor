@@ -11,7 +11,7 @@
 // shortcut: a hand list; add a row when a new judge or agent model id is seated.
 const MODEL_FAMILIES = Object.freeze({
   'gpt-5': 'gpt', 'gpt-5.1': 'gpt', 'gpt-5.5': 'gpt', 'gpt-5-mini': 'gpt', 'gpt-5.6-luna': 'gpt', 'gpt-5.6-sol': 'gpt',
-  'global.openai.gpt-5.6-luna': 'gpt', 'openai.gpt-oss-120b': 'gpt', 'openai.gpt-oss-20b': 'gpt', 'o3': 'gpt', 'o4-mini': 'gpt',
+  'global.openai.gpt-5.6-luna': 'gpt', 'gpt-6-luna': 'gpt', 'global.openai.gpt-6-luna': 'gpt', 'openai.gpt-oss-120b': 'gpt', 'openai.gpt-oss-20b': 'gpt', 'o3': 'gpt', 'o4-mini': 'gpt',
   'claude-sonnet-5.5': 'claude', 'claude-opus-5': 'claude', 'claude-sonnet-4.6': 'claude', 'global.anthropic.claude-opus-5-5': 'claude',
   'deepseek-3.2': 'deepseek', 'deepseek-v3.2': 'deepseek', 'deepseek.v3.2': 'deepseek', 'deepseek-r2': 'deepseek',
   'glm-5': 'glm', 'glm-4.6': 'glm', 'zai.glm-5': 'glm',

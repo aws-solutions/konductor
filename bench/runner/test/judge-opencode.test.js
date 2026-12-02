@@ -33,7 +33,7 @@ function setup(config = {}, opts = {}) {
 }
 
 test('each logical panel id maps to its Bedrock id, agent and temperature setting', () => {
-  assert.deepEqual(Object.keys(OPENCODE_MODELS).sort(), ['deepseek-3.2', 'glm-5', 'gpt-5.6-luna', 'kimi-k2.5', 'minimax-m2.5', 'mistral-large-3', 'qwen3-coder-next']);
+  assert.deepEqual(Object.keys(OPENCODE_MODELS).sort(), ['deepseek-3.2', 'glm-5', 'gpt-5.6-luna', 'gpt-6-luna', 'kimi-k2.5', 'minimax-m2.5', 'mistral-large-3', 'qwen3-coder-next']);
   const m = (l) => { const x = opencodeModel(l); return [x.bedrockId, x.agent, x.temperature]; };
   assert.deepEqual(m('gpt-5.6-luna'), ['global.openai.gpt-5.6-luna', 'judge-notemp', null]);
   assert.deepEqual(m('deepseek-3.2'), ['deepseek.v3.2', 'judge', 0]);
@@ -43,6 +43,8 @@ test('each logical panel id maps to its Bedrock id, agent and temperature settin
   // The second panel test's candidates (owner 2026-12-02): the ids opencode 1.19.5 lists as amazon-bedrock/<id>.
   assert.deepEqual(m('kimi-k2.5'), ['moonshotai.kimi-k2.5', 'judge', 0]);
   assert.deepEqual(m('mistral-large-3'), ['mistral.mistral-large-3-675b-instruct', 'judge', 0]);
+  assert.deepEqual(m('gpt-6-luna'), ['global.openai.gpt-6-luna', 'judge-notemp', null]);
+  assert.equal(require('../../judge/family.js').familyOf('gpt-6-luna'), 'gpt');
 });
 
 test('a judge with no Bedrock mapping is refused with the known ids, and a raw Bedrock id points to the logical id', () => {

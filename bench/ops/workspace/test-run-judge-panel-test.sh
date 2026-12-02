@@ -33,17 +33,18 @@ fs.appendFileSync(path.join(__dirname, 'calls'), `${cmd} ${path.basename(path.di
 if (plan) {
   const anchor = opt('judges').split(',').pop();
   const cached = fs.existsSync(path.join(run, `NOT-CACHED-${anchor}`)) ? 0 : 1;
-  console.log(`arm cues: none (every bundle is blind)\npack quality revision e1daa0ab7c06: 3 judge call(s)\nalready cached: ${cached} of 3 (free); live calls: ${3 - cached}`);
+  const n = opt('judges').split(',').length;
+  console.log(`arm cues: none (every bundle is blind)\npack quality revision e1daa0ab7c06: ${n} judge call(s)\nalready cached: ${cached} of ${n} (free); live calls: ${n - cached}`);
   process.exit(0);
 }
 const d = path.join(run, 'judge', 'quality-pack'); fs.mkdirSync(d, { recursive: true });
 const at = new Date().toISOString();
 const line = (judge, usd, cached) => JSON.stringify({ at, kind: 'judge', unit: 'usd', judge, mode: 'quality-pack', usd, cached, ok: true });
 const anchorLive = fs.existsSync(path.join(__dirname, 'anchor-live'));
-const [j0, j1, ja] = opt('judges').split(',');
-fs.appendFileSync(path.join(d, 'credit-ledger.jsonl'), [line(j0, 0.02, false), line(j1, 0, false), line(ja, 0, !anchorLive)].join('\n') + '\n');
+const js = opt('judges').split(','); const [j0, ja] = [js[0], js[js.length - 1]]; const mid = js.slice(1, -1);
+fs.appendFileSync(path.join(d, 'credit-ledger.jsonl'), [line(j0, 0.02, false), ...mid.map((j) => line(j, 0, false)), line(ja, 0, !anchorLive)].join('\n') + '\n');
 const rec = (judge, verdict) => ({ judge, packRevision: 'e1daa0ab7c06', criteria: [{ id: 'c1', status: 'judged', verdict }, { id: 'c2', status: 'judged', verdict: 'fail' }] });
-fs.writeFileSync(path.join(run, 'judgments-quality.json'), JSON.stringify({ records: [rec(j0, 'pass'), rec(j1, 'partial'), rec(ja, 'pass')] }));
+fs.writeFileSync(path.join(run, 'judgments-quality.json'), JSON.stringify({ records: [rec(j0, 'pass'), ...mid.map((j) => rec(j, 'partial')), rec(ja, 'pass')] }));
 if (fs.existsSync(path.join(run, 'BUDGET-STOP'))) { console.error('usd guard: HARD STOP, this command spent past 100% of --budget-usd; no further call started'); process.exit(3); }
 if (fs.existsSync(path.join(run, 'CALLER-STOP'))) { console.error('opencode: repeated credential failures; the remaining calls were not made'); process.exit(3); }
 EOF
@@ -69,7 +70,7 @@ echo '{ "extraTasks": [] }' > "$T/jr/bench/suites/pack.json"
 git -C "$T/jr" init -q && git -C "$T/jr" add -A && git -C "$T/jr" -c user.email=t@t -c user.name=t commit -qm jr || fail "jr git"
 # The pin adds the opencode map (as the real pin adds kimi and mistral): a checkout at the commit before it is behind the pin.
 mkdir -p "$T/jr/bench/plugins/opencode"
-echo "module.exports = { OPENCODE_MODELS: { 'glm-5': { bedrockId: 'zai.glm-5' }, 'minimax-m2.5': { bedrockId: 'minimax.minimax-m2.5' }, 'kimi-k2.5': { bedrockId: 'moonshotai.kimi-k2.5' }, 'mistral-large-3': { bedrockId: 'mistral.mistral-large-3-675b-instruct' } } };" > "$T/jr/bench/plugins/opencode/judge.js"
+echo "module.exports = { OPENCODE_MODELS: { 'glm-5': { bedrockId: 'zai.glm-5' }, 'minimax-m2.5': { bedrockId: 'minimax.minimax-m2.5' }, 'kimi-k2.5': { bedrockId: 'moonshotai.kimi-k2.5' }, 'mistral-large-3': { bedrockId: 'mistral.mistral-large-3-675b-instruct' }, 'gpt-6-luna': { bedrockId: 'global.openai.gpt-6-luna' } } };" > "$T/jr/bench/plugins/opencode/judge.js"
 git -C "$T/jr" add -A && git -C "$T/jr" -c user.email=t@t -c user.name=t commit -qm map || fail "jr git 2"
 PIN=$(git -C "$T/jr" rev-parse HEAD)
 snapshot() { (cd "$STORED" && find . -type f -exec sha256sum {} + | sort); }
@@ -173,7 +174,7 @@ ok
 #    its paid path judges with those candidates under the lowered cap and leaves the first test's folder alone
 D2=$S/followup/panel-test-e1daa0ab7c06-kimi-k2.5+mistral-large-3
 fresh; rm -rf "$D2"; run --judges kimi-k2.5,mistral-large-3 --cap 1 --plan || fail "--judges plan exit"
-for s in 'families kimi, mistral' "output folder $D2" 'kimi-k2.5: amazon-bedrock/moonshotai.kimi-k2.5: ok in us-east-1' 'mistral-large-3: amazon-bedrock/mistral.mistral-large-3-675b-instruct: ok in us-east-1' 'calls: 6 live' 'cap USD 1 (USD 2 at most' 'kimi-k2.5 0.04; mistral-large-3 0.04;'; do grep -qF "$s" "$T/out" || fail "--judges plan lacks '$s'"; done
+for s in 'families kimi, mistral' "output folder $D2" 'kimi-k2.5: amazon-bedrock/moonshotai.kimi-k2.5: ok in us-east-1' 'mistral-large-3: amazon-bedrock/mistral.mistral-large-3-675b-instruct: ok in us-east-1' 'calls: 6 live' 'cap USD 1 (USD 2 at most' 'kimi-k2.5 0.04; mistral-large-3 0.025;'; do grep -qF "$s" "$T/out" || fail "--judges plan lacks '$s'"; done
 grep -q '^check: judges' "$T/out" && fail "a good judge list is flagged"
 [ ! -e "$D2" ] && [ "$(paid)" = 0 ] || fail "--judges plan wrote or paid"
 touch "$T/no-bedrock"; run --judges kimi-k2.5,mistral-large-3 --plan || fail "no-bedrock plan exit"
@@ -182,7 +183,7 @@ rm -f "$T/no-bedrock"
 run --judges kimi-k2.5,mistral-large-3 --cap 1 --foreground || fail "--judges paid exit: $(tail -3 "$T/out")"
 [ "$(grep -c 'plan=false judges=kimi-k2.5,mistral-large-3,gpt-5.6-luna ' "$T/calls")" = 3 ] || fail "--judges paid calls: $(grep plan=false "$T/calls")"
 grep -q '| kimi-k2.5 | kimi | candidate | 6 |' "$D2/table.md" || fail "--judges table: $(cat "$D2/table.md")"
-grep -q 'counted USD 0.24 of 1 ' "$T/out" || fail "--judges counted line: $(grep counted "$T/out" | tail -1)"
+grep -q 'counted USD 0.195 of 1 ' "$T/out" || fail "--judges counted line: $(grep counted "$T/out" | tail -1)"
 [ ! -e "$S/followup/panel-test-e1daa0ab7c06" ] || fail "the first test's folder was written"
 rm -rf "$D2"
 ok
@@ -207,5 +208,15 @@ pkill -f "$SUT --judges"; sleep 0.5
 fresh; git -C "$T/jr2" checkout -q --detach HEAD~1 && echo x > "$T/jr2/dirty"
 env $(envs | sed "s|JP_JR=$T/jr |JP_JR=$T/jr2 |") bash "$SUT" > "$T/out" 2>&1 && fail "a dirty checkout started"
 [ "$(git -C "$T/jr2" rev-parse HEAD)" != "$PIN" ] && grep -q 'is not at the pin' "$T/out" && [ "$(paid)" = 0 ] || fail "dirty checkout moved or ran"
+ok
+# 12. three candidates, one of them of luna's family (gpt-6-luna, test 2b): luna is not the cached third judge, deepseek is
+#     (qwen where deepseek's call is not cached); the cache check counts one cached call of four; the prices are the measured lines
+fresh; touch "$STORED/A/t1/konductor-adaptive/r1/NOT-CACHED-deepseek-3.2"
+run --judges gpt-6-luna,mistral-large-3,kimi-k2.5 --plan || fail "2b plan exit"
+for s in 'families gpt, mistral, kimi' 'calls: 9 live' 'gpt-6-luna 0.0066; mistral-large-3 0.025; kimi-k2.5 0.04;' 'item-01: small prompt' 'cached third judge deepseek-3.2' 'cached third judge qwen3-coder-next' 'worst case USD 0.3048, ' '(USD 0.2148 with every stored call cached'; do grep -qF "$s" "$T/out" || fail "2b plan lacks '$s'"; done
+grep -q 'judges=gpt-6-luna,mistral-large-3,kimi-k2.5,gpt-5.6-luna' "$T/calls" && fail "luna was asked as the third judge beside gpt-6-luna"
+run --judges gpt-6-luna,mistral-large-3,kimi-k2.5 --foreground || fail "2b paid exit: $(tail -3 "$T/out")"
+[ "$(grep -c 'plan=false judges=gpt-6-luna,mistral-large-3,kimi-k2.5,deepseek-3.2 ' "$T/calls")" = 2 ] && [ "$(grep -c 'plan=false judges=gpt-6-luna,mistral-large-3,kimi-k2.5,qwen3-coder-next ' "$T/calls")" = 1 ] || fail "2b paid calls: $(grep plan=false "$T/calls")"
+rm -rf "$S/followup/panel-test-e1daa0ab7c06-gpt-6-luna+mistral-large-3+kimi-k2.5"
 ok
 echo "ALL PASS ($pass cases)"
