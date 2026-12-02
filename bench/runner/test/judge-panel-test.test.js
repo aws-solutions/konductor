@@ -12,7 +12,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
 const { counted } = require('../../ops/prompt-fixes/rejudge.js');
-const { items, storedPromptKb, tableRows } = require('../../ops/rating-sheet/panel-test.js');
+const { items, storedPromptKb, tableRows, barLine } = require('../../ops/rating-sheet/panel-test.js');
 
 const OPS = path.join(__dirname, '..', '..', 'ops');
 const sh = (body) => spawnSync('sh', ['-c', `. "${path.join(OPS, 'lib.sh')}"; ${body}`], { encoding: 'utf8' });
@@ -79,6 +79,27 @@ test('a stored root with records and no .judged marks still gives the stored jud
     const rows = tableRows({ sheet, fable: sheet, key, runsRoot: cand, candidates: ['glm-5'], stored: ['luna'], storedRoot: stored });
     // the candidate item has no .judged mark, so it stays out; the stored root is read as it is
     assert.deepEqual(rows.map((r) => [r.judge, r.owner?.n ?? 0]), [['glm-5', 0], ['luna', 1]]);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a rescore on a new pack: candidates are read on that revision, the stored panel on the sheet pack; the bar line marks kappa vs Fable 0.4', () => {
+  const dir = mkScratch('panel-newpack-');
+  try {
+    const cand = path.join(dir, 'cand');
+    const stored = path.join(dir, 'stored');
+    for (const root of [cand, stored]) fs.mkdirSync(path.join(root, 'r1'), { recursive: true });
+    fs.writeFileSync(path.join(cand, 'r1.judged'), '');
+    const rec = (judge, pack, v) => ({ judge, packRevision: pack, criteria: [{ id: 'c1', status: 'judged', verdict: v }, { id: 'c2', status: 'judged', verdict: 'fail' }] });
+    fs.writeFileSync(path.join(cand, 'r1', 'judgments-quality.json'), JSON.stringify({ records: [rec('deepseek-3.2', 'NEW', 'fail'), rec('deepseek-3.2', 'P', 'pass')] }));
+    fs.writeFileSync(path.join(stored, 'r1', 'judgments-quality.json'), JSON.stringify({ records: [rec('deepseek-3.2', 'P', 'pass'), rec('deepseek-3.2', 'NEW', 'fail')] }));
+    const sheet = { pack: 'P', items: [{ itemId: 'item-01', labels: { c1: { verdict: 'fail' }, c2: { verdict: 'pass' } } }] };
+    const key = { root: dir, items: { 'item-01': { run: 'r1' } } };
+    const rows = tableRows({ sheet, fable: sheet, key, runsRoot: cand, candidates: ['deepseek-3.2'], stored: ['deepseek-3.2'], storedRoot: stored, candidatePack: 'NEW' });
+    assert.deepEqual(rows.map((r) => [r.role, r.owner.passRate, r.owner.agreement]), [['candidate', 0, 0.5], ['stored panel', 0.5, 0]]);
+    assert.match(barLine(rows), /^bar \(kappa vs Fable 0\.4 or more; Fable is a Claude-family rater, so this is agreement with a Claude reader\): deepseek-3\.2 candidate [-\d.n/a]+ (keep|below)/);
+    const out = spawnSync(process.execPath, [path.join(OPS, 'rating-sheet', 'panel-test.js'), 'table', dir, path.join(dir, 'key.json'), cand, 'deepseek-3.2', stored, '--pack-rev', 'NEW'], { encoding: 'utf8' });
+    assert.notEqual(out.status, 0, 'no sheet files here: the command still parses --pack-rev before reading');
+    assert.doesNotMatch(out.stderr, /usage/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

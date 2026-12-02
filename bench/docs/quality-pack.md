@@ -368,6 +368,8 @@ Written by the pack pass: `RUN/judgments-quality.json` (records with each criter
 
 Old revisions are kept. `criteria/revisions/quality-revisions.json` lists every revision with its date and what changed, and its last entry is the shipped pack. `criteria/revisions/quality-REVISION.json` keeps the pack an older record was made against. `loadPackRevision` reads it and checks it still hashes to its name. A change to the pack adds an entry to the log, and a test checks the last entry is the shipped revision.
 
+`criteria/quality-strict-pack.json` (`--criteria-pack quality-strict`, owner approved 2026-12-02) is a second pack beside the frozen one, so the frozen pack and its records stay as they are. It is the quality pack 7a4704facfda with stricter pass wording and the same anchors: one more judge rule (`judgeRules`: quote the weakest instance for every verdict, pass included, and say why it still meets the verdict), the reason field on (`reason`, its text in the reply line), and the pass quote of the 11 criteria judges passed most often on cells Fable rated fail or partial reworded to ask for the weakest instance. Both fields are in the hash; a pack without them gets the prompt the frozen packs were judged with. Its own log, `criteria/revisions/quality-strict-revisions.json`, names its base and its freeze. `ops/workspace/run-judge-panel-test.sh --pack quality-strict` rescores the 24 rating-sheet items on it once the log records Fable's AGREE FREEZE.
+
 `bench/ops/pack-rescore/rescore.js ROOT` re-scores stored verdicts against the shipped pack with no model call. A verdict carries over where its criterion is unchanged and still asked. A criterion now n/a is dropped, and a changed or new criterion waits for a judge pass.
 
 ```

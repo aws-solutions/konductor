@@ -64,9 +64,13 @@ const cuesOf = (plan) => plan.map((p) => ({ armId: p.run.armId, taskId: p.run.ta
 
 const judgedItemsOf = (p) => p.app.criteria.filter((c) => c.status === 'judged').map((c) => c.criterion);
 
-function packPromptOf(p, redactions, askReason = false) {
-  return pack.packPrompt({ task: p.task, answerKey: readAnswerKey(p.task.fixtureDir), bundleText: p.input.promptText, changesText: pack.redactedChanges(p.app.stats, redactions), criteria: judgedItemsOf(p), askReason });
+/** The judge prompt of planned run `p` under `thePack`, with the pack's own rules and reason text when it has them. */
+function packPromptOf(p, redactions, askReason = false, thePack = {}) {
+  return pack.packPrompt({ task: p.task, answerKey: readAnswerKey(p.task.fixtureDir), bundleText: p.input.promptText, changesText: pack.redactedChanges(p.app.stats, redactions), criteria: judgedItemsOf(p), askReason, rules: thePack.judgeRules ?? [], reason: thePack.reason ?? null });
 }
+
+// A pack with its own reason text asks for the reason on every pass, as judge --pack-reason does.
+const askReasonOf = (o, thePack) => Boolean(o.askReason) || Boolean(thePack.reason);
 
 /** The reply check of a pack call: the rubric shape, and with askReason a reason on every entry. */
 const packCheck = (items, askReason) => (v) => {
@@ -87,8 +91,8 @@ function describePackPlan(o) {
   const liveBy = new Map(judges.map((judge) => [judge, { judge, kind: 'pack', live: 0, promptChars: 0 }]));
   for (const p of base.plan.filter((x) => x.calls)) {
     const items = judgedItemsOf(p);
-    const prompt = packPromptOf(p, redactions, Boolean(o.askReason));
-    const accept = (text) => { const parsed = parseJsonReply(text); return parsed.ok && packCheck(items, Boolean(o.askReason))(parsed.value).ok; };
+    const prompt = packPromptOf(p, redactions, askReasonOf(o, thePack), thePack);
+    const accept = (text) => { const parsed = parseJsonReply(text); return parsed.ok && packCheck(items, askReasonOf(o, thePack))(parsed.value).ok; };
     for (const judge of judges) {
       if (Buffer.byteLength(prompt) > maxPromptBytes) tooLarge++;
       else if (hasCachedReply(cacheDir, { model: judge, prompt, salt, accept, parts: p.view.cacheParts(p.input) })) cached++;
@@ -103,8 +107,8 @@ async function runPackJudging(o) {
   if (o.plan) throw new Error('runPackJudging makes model calls and cannot honor --plan; call describePackPlan instead');
   const { runDir, benchDir, extraDirs = [], judges, concurrency, budgetCredits, budgetUsd = null, limits, explicitLimits = {}, redactions, log = () => {} } = o;
   const thePack = o.pack;
-  // F8: the reason field is off unless the pass asks for it (judge --pack-reason); records say whether it was asked.
-  const askReason = Boolean(o.askReason);
+  // F8: the reason field is off unless the pass asks for it (judge --pack-reason) or the pack sets its reason text; records say whether it was asked.
+  const askReason = askReasonOf(o, thePack);
   const { backend, usdMode, part } = checkBackend({ backend: o.backend, budgetCredits, budgetUsd }, o.backendRegistry);
   const run = loadRun(runDir);
   const earlier = readQuality(run.dir);
@@ -140,7 +144,7 @@ async function runPackJudging(o) {
   const worker = async ({ judge, p }) => {
     const judgedItems = judgedItemsOf(p);
     if (!judgedItems.length) return { skipped: true, calls: [], parseFailures: 0 };
-    const prompt = packPromptOf(p, redactions, askReason);
+    const prompt = packPromptOf(p, redactions, askReason, thePack);
     const out = await judgeOnce({ caller: callerOf(p), model: judge, prompt, maxPromptBytes, check: packCheck(judgedItems, askReason) });
     const live = out.calls.filter((c) => !c.cached).reduce((s, c) => s + (c.credits ?? 0), 0);
     const liveUsd = out.calls.filter((c) => !c.cached).reduce((s, c) => s + (c.usd || 0), 0);
@@ -205,4 +209,4 @@ function mergeAndWrite(run, prev, { thePack, judges, backend, usdMode, limits, s
   return out;
 }
 
-module.exports = { runPackJudging, planPack, describePackPlan, readQuality, cuesOf, FILE };
+module.exports = { runPackJudging, planPack, describePackPlan, readQuality, cuesOf, packPromptOf, FILE };

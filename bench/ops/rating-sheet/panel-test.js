@@ -12,6 +12,8 @@
 //                                                    (SHEET_DIR/sheet.json) and Fable's (sheet-fable.json); J1,J2 read from
 //                                                    RUNS (the panel test's copy), the stored panel from STORED (a re-scored
 //                                                    copy of the runs) or, without it, where score.js reads it
+//                                                    --pack-rev REV reads J1,J2 on pack REV (a rescore under new wording)
+//                                                    and adds the bar line (kappa vs Fable 0.4, a Claude-family rater)
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -39,26 +41,27 @@ function storedPromptKb(runDir) {
  * Records with a judge error are left out, as in score.js. `requireJudged` (default: when `runsRoot` is given) leaves out
  * items without a `.judged` mark; the stored root has none, so `tableRows` turns it off there.
  */
-function recordsOf(sheet, key, judges, runsRoot, requireJudged = Boolean(runsRoot)) {
+function recordsOf(sheet, key, judges, runsRoot, requireJudged = Boolean(runsRoot), pack = sheet.pack) {
   const out = {};
   for (const [itemId, k] of Object.entries(key.items)) {
     const f = recordsFile(key, k, sheet.pack, runsRoot);
     // In a panel test's own copy (requireJudged), only an item that finished (its .judged mark) counts: one cut by a budget stop is left out.
     const finished = !requireJudged || fs.existsSync(path.join(runsRoot, `${k.run}.judged`));
     const recs = finished && fs.existsSync(f) ? readJson(f).records : [];
-    out[itemId] = recs.filter((r) => judges.includes(r.judge) && r.packRevision === sheet.pack && !r.judgeError);
+    out[itemId] = recs.filter((r) => judges.includes(r.judge) && r.packRevision === pack && !r.judgeError);
   }
   return out;
 }
 
 /**
  * Table rows, candidates first, then the stored panel: { judge, family, role, owner: { n, agreement, kappa, passRate },
- * fable: {...} }. A judge with no paired rating has null figures.
+ * fable: {...} }. A judge with no paired rating has null figures. `candidatePack` reads the candidates on another pack
+ * revision (a rescore under new wording); the stored panel stays on the sheet's pack, so the table shows both.
  */
-function tableRows({ sheet, fable, key, runsRoot, candidates, stored, storedRoot = null }) {
+function tableRows({ sheet, fable, key, runsRoot, candidates, stored, storedRoot = null, candidatePack = sheet.pack }) {
   const rows = [];
-  for (const [role, judges, root, requireJudged] of [['candidate', candidates, runsRoot, true], ['stored panel', stored, storedRoot, false]]) {
-    const recs = recordsOf(sheet, key, judges, root, requireJudged);
+  for (const [role, judges, root, requireJudged, pack] of [['candidate', candidates, runsRoot, true, candidatePack], ['stored panel', stored, storedRoot, false, sheet.pack]]) {
+    const recs = recordsOf(sheet, key, judges, root, requireJudged, pack);
     const vsOwner = scoreSheet({ sheet, records: recs }).judges;
     const vsFable = scoreSheet({ sheet: fable, records: recs }).judges;
     for (const j of judges) rows.push({ judge: j, family: familyOf(j), role, owner: vsOwner[j] ?? null, fable: vsFable[j] ?? null });
@@ -79,20 +82,31 @@ function formatTable(rows) {
 }
 
 const STORED_PANEL = ['gpt-5.6-luna', 'deepseek-3.2', 'qwen3-coder-next'];
+const KAPPA_BAR = 0.4;
+
+/** The calibration line under the table: each row's kappa against Fable beside the 0.4 bar, with the Claude-rater caveat. */
+function barLine(rows) {
+  const one = (r) => `${r.judge} ${r.role} ${k2(r.fable?.kappa)} ${typeof r.fable?.kappa === 'number' && r.fable.kappa >= KAPPA_BAR ? 'keep' : 'below'}`;
+  return `bar (kappa vs Fable ${KAPPA_BAR} or more; Fable is a Claude-family rater, so this is agreement with a Claude reader): ${rows.map(one).join('; ')}`;
+}
 
 function main(argv) {
+  const at = argv.indexOf('--pack-rev');
+  const packRev = at < 0 ? null : argv[at + 1];
+  if (at >= 0) argv = [...argv.slice(0, at), ...argv.slice(at + 2)];
   const [cmd, a, b, c, d, e] = argv;
   if (cmd === 'items' && a) { for (const it of items(readJson(a))) console.log(`${it.itemId} ${it.run}`); return 0; }
   if (cmd === 'size' && a) { console.log(storedPromptKb(a)); return 0; }
   if (cmd === 'table' && a && b && c && d) {
     const sheet = readJson(path.join(a, 'sheet.json'));
     const fable = readJson(path.join(a, 'sheet-fable.json'));
-    const rows = tableRows({ sheet, fable, key: readJson(b), runsRoot: c, candidates: d.split(','), stored: STORED_PANEL, storedRoot: e ?? null });
-    console.log(`pack ${sheet.pack}; candidates read from ${c}; the stored panel from ${e ?? 'the pack rejudge'}`);
+    const rows = tableRows({ sheet, fable, key: readJson(b), runsRoot: c, candidates: d.split(','), stored: STORED_PANEL, storedRoot: e ?? null, candidatePack: packRev ?? sheet.pack });
+    console.log(`pack ${sheet.pack}${packRev ? `; candidates judged on pack ${packRev}` : ''}; candidates read from ${c}; the stored panel from ${e ?? 'the pack rejudge'}`);
     console.log(formatTable(rows));
+    if (packRev) console.log(`\n${barLine(rows)}`);
     return 0;
   }
-  console.error('usage: panel-test.js items KEY | size RUN_DIR | table SHEET_DIR KEY RUNS J1,J2 [STORED]');
+  console.error('usage: panel-test.js items KEY | size RUN_DIR | table SHEET_DIR KEY RUNS J1,J2 [STORED] [--pack-rev REV]');
   return 64;
 }
 
@@ -100,4 +114,4 @@ if (require.main === module) {
   try { process.exitCode = main(process.argv.slice(2)); } catch (e) { console.error(`panel test: ${e.message}`); process.exitCode = 1; }
 }
 
-module.exports = { items, storedPromptKb, recordsOf, tableRows, formatTable, STORED_PANEL };
+module.exports = { items, storedPromptKb, recordsOf, tableRows, formatTable, barLine, STORED_PANEL };

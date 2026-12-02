@@ -28,6 +28,9 @@ const PACK_SCHEMA = {
     taskContext: { type: 'object' },
     // The first 16 hex of sha256 of the judge RULES in ask.js, so a change to the rules is a new pack revision too.
     judgeRulesSha256: { type: 'string', pattern: '^[0-9a-f]{16}$' },
+    // A pack's own judge rules, after the shared ones in ask.js, and its reason field (on when set); both are in the hash.
+    judgeRules: { type: 'array', items: { type: 'string', minLength: 1 } },
+    reason: { type: 'string', minLength: 1 },
     phases: { type: 'array', items: { type: 'object', required: ['id', 'label', 'criteria'], properties: { id: { type: 'string', pattern: '^[a-z][a-z0-9-]*$' }, label: { type: 'string', minLength: 1 }, criteria: { type: 'array', minItems: 1, items: { type: 'string' } } } } },
     artifactTypes: { type: 'object' },
     dimensions: { type: 'array', minItems: 1, items: { type: 'object', required: ['id', 'label'], properties: { id: { type: 'string' }, label: { type: 'string' } } } },

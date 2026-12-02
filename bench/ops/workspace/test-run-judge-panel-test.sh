@@ -29,12 +29,13 @@ const fs = require('fs'); const path = require('path'); const os = require('os')
 const [cmd, ...rest] = process.argv.slice(2);
 const opt = (k) => { const i = rest.indexOf('--' + k); return i < 0 ? null : rest[i + 1]; };
 const run = opt('run'); const plan = rest.includes('--plan');
+const rev = opt('criteria-pack') === 'quality-strict' ? fs.readFileSync(path.join(__dirname, 'strict-rev'), 'utf8').trim() : 'e1daa0ab7c06';
 fs.appendFileSync(path.join(__dirname, 'calls'), `${cmd} ${path.basename(path.dirname(path.dirname(run)))} plan=${plan} judges=${opt('judges')} budget=${opt('budget-usd')} nice=${os.getPriority()} load=${process.env.JUDGE_LOAD_MAX || ''} pause=${process.env.JUDGE_PAUSE_LOG ? 'set' : ''} aws=${process.env.AWS_PROFILE || ''}\n`);
 if (plan) {
   const anchor = opt('judges').split(',').pop();
   const cached = fs.existsSync(path.join(run, `NOT-CACHED-${anchor}`)) ? 0 : 1;
   const n = opt('judges').split(',').length;
-  console.log(`arm cues: none (every bundle is blind)\npack quality revision e1daa0ab7c06: ${n} judge call(s)\nalready cached: ${cached} of ${n} (free); live calls: ${n - cached}`);
+  console.log(`arm cues: none (every bundle is blind)\npack quality revision ${rev}: ${n} judge call(s)\nalready cached: ${cached} of ${n} (free); live calls: ${n - cached}`);
   process.exit(0);
 }
 const d = path.join(run, 'judge', 'quality-pack'); fs.mkdirSync(d, { recursive: true });
@@ -43,7 +44,7 @@ const line = (judge, usd, cached) => JSON.stringify({ at, kind: 'judge', unit: '
 const anchorLive = fs.existsSync(path.join(__dirname, 'anchor-live'));
 const js = opt('judges').split(','); const [j0, ja] = [js[0], js[js.length - 1]]; const mid = js.slice(1, -1);
 fs.appendFileSync(path.join(d, 'credit-ledger.jsonl'), [line(j0, 0.02, false), ...mid.map((j) => line(j, 0, false)), line(ja, 0, !anchorLive)].join('\n') + '\n');
-const rec = (judge, verdict) => ({ judge, packRevision: 'e1daa0ab7c06', criteria: [{ id: 'c1', status: 'judged', verdict }, { id: 'c2', status: 'judged', verdict: 'fail' }] });
+const rec = (judge, verdict) => ({ judge, packRevision: rev, criteria: [{ id: 'c1', status: 'judged', verdict }, { id: 'c2', status: 'judged', verdict: 'fail' }] });
 fs.writeFileSync(path.join(run, 'judgments-quality.json'), JSON.stringify({ records: [rec(j0, 'pass'), ...mid.map((j) => rec(j, 'partial')), rec(ja, 'pass')] }));
 if (fs.existsSync(path.join(run, 'BUDGET-STOP'))) { console.error('usd guard: HARD STOP, this command spent past 100% of --budget-usd; no further call started'); process.exit(3); }
 if (fs.existsSync(path.join(run, 'CALLER-STOP'))) { console.error('opencode: repeated credential failures; the remaining calls were not made'); process.exit(3); }
@@ -163,7 +164,7 @@ grep -q 'waiting: load 5.00 is 4 or more' "$S/followup/panel-test-e1daa0ab7c06/r
 flock -n "$T/jp.lock" true && fail "the detached start does not hold its lock"
 [ "$(paid)" = 0 ] || fail "paid while waiting"
 env $(envs) bash "$SUT" > "$T/out2" 2>&1 && fail "a second start ran"; grep -q 'REFUSED: another panel test holds' "$T/out2" || fail "second start not refused"
-pkill -f "$SUT --judges"; sleep 0.5
+pkill -f "$SUT --pack"; sleep 0.5
 ok
 # 8. a test override without a test lock is refused; a bad argument exits 64
 fresh; S="$S" KONDUCTOR_WS="$T/ws" bash "$SUT" --plan > "$T/out" 2>&1; [ $? = 2 ] && grep -q 'refusing: S is set' "$T/out" || fail "D-332"
@@ -204,7 +205,7 @@ ok
 fresh; rm -rf "$T/jr2"; git clone -q "$T/jr" "$T/jr2" && git -C "$T/jr2" checkout -q --detach HEAD~1 || fail "jr2"
 echo 5.00 > "$T/load"; env $(envs | sed "s|JP_JR=$T/jr |JP_JR=$T/jr2 |; s/WAIT_MAX=0/WAIT_MAX=600/") bash "$SUT" > "$T/out" 2>&1 || fail "ff start exit: $(cat "$T/out")"
 [ "$(git -C "$T/jr2" rev-parse HEAD)" = "$PIN" ] && grep -q "judging checkout $T/jr2 moved to ${PIN:0:9} by fast-forward" "$T/out" || fail "no fast-forward"
-pkill -f "$SUT --judges"; sleep 0.5
+pkill -f "$SUT --pack"; sleep 0.5
 fresh; git -C "$T/jr2" checkout -q --detach HEAD~1 && echo x > "$T/jr2/dirty"
 env $(envs | sed "s|JP_JR=$T/jr |JP_JR=$T/jr2 |") bash "$SUT" > "$T/out" 2>&1 && fail "a dirty checkout started"
 [ "$(git -C "$T/jr2" rev-parse HEAD)" != "$PIN" ] && grep -q 'is not at the pin' "$T/out" && [ "$(paid)" = 0 ] || fail "dirty checkout moved or ran"
@@ -218,5 +219,39 @@ grep -q 'judges=gpt-6-luna,mistral-large-3,kimi-k2.5,gpt-5.6-luna' "$T/calls" &&
 run --judges gpt-6-luna,mistral-large-3,kimi-k2.5 --foreground || fail "2b paid exit: $(tail -3 "$T/out")"
 [ "$(grep -c 'plan=false judges=gpt-6-luna,mistral-large-3,kimi-k2.5,deepseek-3.2 ' "$T/calls")" = 2 ] && [ "$(grep -c 'plan=false judges=gpt-6-luna,mistral-large-3,kimi-k2.5,qwen3-coder-next ' "$T/calls")" = 1 ] || fail "2b paid calls: $(grep plan=false "$T/calls")"
 rm -rf "$S/followup/panel-test-e1daa0ab7c06-gpt-6-luna+mistral-large-3+kimi-k2.5"
+ok
+# 13. --pack quality-strict (the stricter pass wording, 2026-12-02): its own judging checkout and folder, three candidates and no
+#     stored third judge (no cache fits new wording, so every call is live), refused until the pack's log says Fable's AGREE
+#     FREEZE; then every item judged on the new pack, the table reads the candidates on it and adds the 0.4 bar line; fewer than
+#     three candidates or an unknown pack exit 64
+STRICT=$(cd "$REPO/bench" && node -p "require('./judge/pack/load.js').loadPack('quality-strict').revision") || fail "strict rev"
+echo "$STRICT" > "$T/strict-rev"
+D3=$S/followup/panel-test-$STRICT-gpt-5.6-luna+deepseek-3.2+qwen3-coder-next
+mkdir -p "$T/jr3/bench/judge/pack" "$T/jr3/bench/suites" "$T/jr3/bench/plugins/opencode"
+cat > "$T/jr3/bench/judge/pack/load.js" <<EOF
+const fs = require('fs');
+module.exports = { loadPack: (n) => ({ revision: n === 'quality-strict' ? '$STRICT' : '7a4704facfda' }),
+  packRevisions: () => [fs.existsSync('$T/frozen') ? { revision: '$STRICT', frozen: { by: 'Fable, AGREE FREEZE' } } : { revision: '$STRICT', freeze: { state: "awaiting Fable's AGREE FREEZE" } }] };
+EOF
+echo '{ "extraTasks": [] }' > "$T/jr3/bench/suites/pack.json"
+echo "module.exports = { OPENCODE_MODELS: { 'gpt-5.6-luna': { bedrockId: 'openai.gpt-5.6-luna' }, 'deepseek-3.2': { bedrockId: 'deepseek.v3.2' }, 'qwen3-coder-next': { bedrockId: 'qwen.qwen3-coder-next' } } };" > "$T/jr3/bench/plugins/opencode/judge.js"
+git -C "$T/jr3" init -q && git -C "$T/jr3" add -A && git -C "$T/jr3" -c user.email=t@t -c user.name=t commit -qm jr3 || fail "jr3 git"
+PIN3=$(git -C "$T/jr3" rev-parse HEAD)
+srun() { env $(envs | sed "s|JP_JR=$T/jr |JP_JR=$T/jr3 |; s/JP_PIN=$PIN/JP_PIN=$PIN3/") bash "$SUT" --pack quality-strict "$@" > "$T/out" 2>&1; }
+fresh; rm -rf "$D3" "$T/frozen"; touch "$T/anchor-live"
+srun --plan || fail "strict plan exit"
+for s in 'families gpt, deepseek, qwen' "output folder $D3" 'calls: 9 live' 'no third judge: three candidates, every call live' 'worst case USD 0.24' "check: freeze: pack quality-strict $STRICT is not frozen yet" "hashes to $STRICT: ok" 'gpt-5.6-luna: amazon-bedrock/openai.gpt-5.6-luna: ok in us-east-1'; do grep -qF "$s" "$T/out" || fail "strict plan lacks '$s'"; done
+grep -q 'cached third judge' "$T/out" && fail "the strict plan names a stored third judge"
+[ ! -e "$D3" ] && [ "$(paid)" = 0 ] || fail "strict plan wrote or paid"
+srun --foreground && fail "an unfrozen strict pack ran"
+grep -q "STOP: pack quality-strict $STRICT is not frozen yet" "$T/out" && [ "$(paid)" = 0 ] || fail "freeze gate: $(tail -2 "$T/out")"
+touch "$T/frozen"; srun --foreground || fail "strict paid exit: $(tail -3 "$T/out")"
+[ "$(grep -c 'plan=false judges=gpt-5.6-luna,deepseek-3.2,qwen3-coder-next budget=' "$T/calls")" = 3 ] || fail "strict paid calls: $(grep plan=false "$T/calls")"
+grep -q "candidates judged on pack $STRICT" "$D3/table.md" && grep -q '| deepseek-3.2 | deepseek | candidate | 6 |' "$D3/table.md" && grep -q '^bar (kappa vs Fable 0.4 or more; Fable is a Claude-family rater' "$D3/table.md" || fail "strict table: $(cat "$D3/table.md")"
+grep -q 'counted USD 0.24 of 2 ' "$T/out" || fail "strict counted: $(grep counted "$T/out" | tail -1)"
+[ ! -e "$S/followup/panel-test-e1daa0ab7c06" ] && [ "$(snapshot)" = "$BEFORE" ] || fail "the strict rescore wrote outside its folder"
+srun --judges kimi-k2.5,mistral-large-3 --foreground; [ $? = 64 ] || fail "two candidates on the strict pack were not refused"
+run --pack nosuch --plan; [ $? = 64 ] || fail "an unknown pack was not refused"
+rm -rf "$D3" "$T/anchor-live" "$T/frozen"
 ok
 echo "ALL PASS ($pass cases)"

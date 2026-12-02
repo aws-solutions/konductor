@@ -3,11 +3,17 @@
 # run-judge-panel-test.sh: judge the 24 rating-sheet items again with candidate judges, to find judges that agree with the
 # reference ratings (Fable's step 4, 2026-12-01; reports/judge-panel-test-2026-12-01.md, the second test 2026-12-02).
 #
+#   (each form also takes --pack quality|quality-strict first; quality, the sheet's pack, is the default)
 #   bash run-judge-panel-test.sh [--judges A,B] [--cap USD] --plan   free: the items, the calls, the worst case, the cap, the
 #                                               fit, the Bedrock access of each candidate and the checks; writes nothing
 #   bash run-judge-panel-test.sh [--judges A,B] [--cap USD]          PAID (USD): detaches (setsid nohup); watch $LOG
 #   bash run-judge-panel-test.sh [--judges A,B] [--cap USD] --foreground   the same in this terminal
 #
+# --pack quality-strict (owner approved 2026-12-02, reports/pack-strict-ready-2026-12-02.md): the rescore of the 24 items under
+# the stricter pass wording, revision STRICT_REV, judged from worktrees/judge-strict-pin at STRICT_PIN into panel-test-STRICT_REV-
+# A+B+C. No stored call fits new wording, so there is no cached third judge: three candidates of three families, every call live
+# and counted. A start needs the pack's revision log to say Fable's AGREE FREEZE. The table reads the candidates on STRICT_REV
+# and the stored panel on PACK_REV, so the same judges show before and after, with the 0.4 bar line against Fable.
 # One fixed script for every panel test (Fable, 2026-12-02): --judges names the candidates (default glm-5,minimax-m2.5, the first
 # test), each a panel id the opencode backend maps, none of the Claude family and no two of one family; --cap may lower the cap
 # below USD 2, never raise it (USD 2 is the default and the most). Each judge list writes its own folder: the first test's is
@@ -51,24 +57,39 @@ CAP_MAX=2
 CAP=$CAP_MAX
 PACK_REV=e1daa0ab7c06
 FIRST=glm-5,minimax-m2.5
-CANDIDATES=$FIRST
+CANDIDATES=
+PACK_NAME=quality
 MODE=paid
-# The arguments: --judges A,B and --cap USD (each once, before the mode), then --plan or --foreground or nothing.
+# The arguments: --pack NAME, --judges A,B and --cap USD (each once, before the mode), then --plan or --foreground or nothing.
 while [ $# -gt 0 ]; do
   case "$1" in
+    --pack) [ $# -ge 2 ] || { echo "usage: --pack NAME"; exit 64; }; PACK_NAME=$2; shift 2 ;;
     --judges) [ $# -ge 2 ] || { echo "usage: --judges A,B"; exit 64; }; CANDIDATES=$2; shift 2 ;;
     --cap) [ $# -ge 2 ] || { echo "usage: --cap USD"; exit 64; }; CAP=$2; shift 2 ;;
     --plan) MODE=plan; shift ;;
     --foreground) MODE=fg; shift ;;
-    *) echo "usage: bash $0 [--judges A,B] [--cap USD] [--plan | --foreground]  (the cap is USD $CAP_MAX at most)"; exit 64 ;;
+    *) echo "usage: bash $0 [--pack quality|quality-strict] [--judges A,B] [--cap USD] [--plan | --foreground]  (the cap is USD $CAP_MAX at most)"; exit 64 ;;
   esac
 done
+# The pack the candidates are judged on. quality: the sheet's pack PACK_REV, from the pinned old checkout, with a cached stored
+# judge as the third family. quality-strict (owner approved 2026-12-02): the stricter pass wording, revision STRICT_REV, from a
+# checkout pinned at the commit that holds it; no cache fits new wording, so every call is live and three candidates of three
+# families make the panel; a start needs the pack's log to say Fable's AGREE FREEZE.
+STRICT_REV=fa4c239a85a2
+STRICT_PIN=0000000000000000000000000000000000000000
+case "$PACK_NAME" in
+  quality) JUDGE_REV=$PACK_REV; CANDIDATES=${CANDIDATES:-$FIRST} ;;
+  quality-strict) JUDGE_REV=$STRICT_REV; CANDIDATES=${CANDIDATES:-gpt-5.6-luna,deepseek-3.2,qwen3-coder-next} ;;
+  *) echo "--pack $PACK_NAME: the packs are quality and quality-strict"; exit 64 ;;
+esac
 node -e "const c = Number(process.argv[1]); process.exit(Number.isFinite(c) && c > 0 && c <= $CAP_MAX ? 0 : 1)" "$CAP" || { echo "--cap $CAP: the cap is a number above 0 and at most USD $CAP_MAX (it may be lowered, never raised)"; exit 64; }
 ANCHORS='gpt-5.6-luna deepseek-3.2 qwen3-coder-next'
 # PIN: 777a5068d (the last commit on pack PACK_REV) plus the opencode ids of kimi-k2.5, mistral-large-3 and gpt-6-luna
 # (crew/mate/panel-pin2).
-PIN=${JP_PIN:-c8183797b2fc320bc46552f77ddadc6d3268dea1}
+PIN=c8183797b2fc320bc46552f77ddadc6d3268dea1
 PIN_BRANCH=crew/mate/panel-pin2
+[ "$PACK_NAME" = quality ] || { PIN=$STRICT_PIN; PIN_BRANCH=feat/bench-pilot-nk; }
+PIN=${JP_PIN:-$PIN}
 REGION=us-east-1
 KIND=judge-usd
 LARGE_KB=500
@@ -77,12 +98,14 @@ STORED=$S/followup/pack-$PACK_REV/runs
 STORED_REF=$S/followup/pack-$PACK_REV-q2/runs
 KEY=$S/followup/rating-sheet/key.json
 SHEET=${JP_SHEET:-$KONDUCTOR_WS/reports/rating-sheet-2026-11-30}
-DB=$S/followup/panel-test-$PACK_REV
-[ "$CANDIDATES" = "$FIRST" ] || DB=$DB-${CANDIDATES//,/+}
+DB=$S/followup/panel-test-$JUDGE_REV
+[ "$CANDIDATES" = "$FIRST" ] && [ "$PACK_NAME" = quality ] || DB=$DB-${CANDIDATES//,/+}
 OUT=$DB/runs
 LOG=$DB/run.log
 JP_LOCK=${JP_LOCK:-/var/tmp/konductor-judge-panel.lock}
-JR=${JP_JR:-$KONDUCTOR_WS/worktrees/judge-panel-pin}
+JR_DEFAULT=$KONDUCTOR_WS/worktrees/judge-panel-pin
+[ "$PACK_NAME" = quality ] || JR_DEFAULT=$KONDUCTOR_WS/worktrees/judge-strict-pin
+JR=${JP_JR:-$JR_DEFAULT}
 BENCH_JS=${BENCH_JS_GIVEN:-$JR/bench/runner/bench.js}
 MEASURED=$HERE/debt-paid/measured.txt
 PT_JS=$R/bench/ops/rating-sheet/panel-test.js
@@ -101,7 +124,13 @@ jp_judges_why() {
     seen="$seen $f"
   done
   [ "$(echo "${CANDIDATES//,/ }" | wc -w)" -ge 1 ] || echo "no candidate judge"
+  [ "$PACK_NAME" = quality ] || [ "$(echo "${CANDIDATES//,/ }" | wc -w)" -ge 3 ] || echo "the $PACK_NAME pack has no stored third judge: name 3 candidates of 3 families"
 }
+# jp_pack_rev DIR: the revision of pack PACK_NAME in the checkout DIR (PACK_NAME is one of the case above, never typed text).
+jp_pack_rev() { (cd "$1/bench" && node -p "require('./judge/pack/load.js').loadPack('$PACK_NAME').revision"); }
+# jp_frozen_by: who froze JUDGE_REV in JR's revision log of PACK_NAME, or empty while it is not frozen.
+jp_frozen_by() { (cd "$JR/bench" && node -p "((require('./judge/pack/load.js').packRevisions('$PACK_NAME').find((x) => x.revision === '$JUDGE_REV') || {}).frozen || {}).by || ''") 2> /dev/null; }
+FREEZE_BY='Fable, AGREE FREEZE'
 # bedrock_id_of JUDGE: the Bedrock model id JR's opencode backend maps the panel id to, or empty when it maps none.
 bedrock_id_of() { node -p "(require('$JR/bench/plugins/opencode/judge.js').OPENCODE_MODELS['$1'] || {}).bedrockId || ''" 2> /dev/null; }
 # access_line JUDGE: free: whether this account sees the model on Bedrock in REGION (aws bedrock get-foundation-model, read only).
@@ -121,7 +150,7 @@ jr_at_pin() {
   git -C "$JR" merge-base --is-ancestor HEAD "$PIN" 2> /dev/null && git -C "$JR" merge -q --ff-only "$PIN" && say "judging checkout $JR moved to ${PIN:0:9} by fast-forward"
   return 0
 }
-jp_judge_args() { echo --judge-backend opencode --aws-export-profile "$PROFILE" --extra-tasks "$(pack_extra_tasks "$JR" "$TASKS_C")" --criteria-pack quality --concurrency 1; }
+jp_judge_args() { echo --judge-backend opencode --aws-export-profile "$PROFILE" --extra-tasks "$(pack_extra_tasks "$JR" "$TASKS_C")" --criteria-pack "$PACK_NAME" --concurrency 1; }
 items() { node "$PT_JS" items "$KEY"; }
 jp_size_of() { [ "$(node "$PT_JS" size "$STORED/$1")" -lt "$LARGE_KB" ] && echo small || echo large; }
 # jp_worst_of JUDGE SIZE: one call's worst case: the measured line or the largest charge this step has seen, whichever is larger.
@@ -147,6 +176,13 @@ counted() {
 # The stored judge is of a family no candidate holds: gpt-6-luna as a candidate rules out the stored gpt-5.6-luna.
 anchor_of() {
   local a out c t
+  if [ "$PACK_NAME" != quality ]; then
+    # New wording: no stored call fits, so there is no third judge to take from the cache; the bundle must still be blind.
+    out=$(node "$BENCH_JS" judge --run "$STORED/$1" --judges "$CANDIDATES" $(jp_judge_args) --plan 2>&1) || { echo "bench judge --plan failed: $(echo "$out" | tail -n 1)"; return 1; }
+    echo "$out" | grep -q '^arm cues: none' || { echo "arm cues in the bundle"; return 1; }
+    echo "$out" | grep -q "revision $JUDGE_REV" || { echo "not judged on pack $JUDGE_REV"; return 1; }
+    return 0
+  fi
   for a in $ANCHORS; do
     case ",$CANDIDATES," in *",$a,"*) continue ;; esac
     for j in ${CANDIDATES//,/ }; do [ "$(family_of "$a")" != "$(family_of "$j")" ] || continue 2; done
@@ -159,6 +195,8 @@ anchor_of() {
   done
   echo "no stored judge's call is cached: the prompt is not the stored one"; return 1
 }
+# third_of ANCHOR: the log and plan words for the third judge an item has, or for none.
+third_of() { if [ -n "$1" ]; then echo "cached third judge $1"; else echo "no third judge: three candidates, every call live"; fi; }
 # stored_ref: where the table reads the stored panel: the quote-scorer-2 copy when it exists, else the pack rejudge's copy.
 stored_ref() { if [ -d "$STORED_REF" ]; then echo "$STORED_REF"; else echo "$STORED"; fi; }
 jp_checks() {
@@ -168,7 +206,8 @@ jp_checks() {
   [ -d "$JR" ] || stop "no judging checkout at $JR (a paid start adds it at ${PIN:0:9})"
   [ "$(git -C "$JR" rev-parse HEAD 2> /dev/null)" = "$PIN" ] || stop "$JR is not at the pin ${PIN:0:9}; nothing started"
   [ "$GIT_CHECK" = 0 ] || [ -z "$(git -C "$JR" status --porcelain)" ] || stop "$JR has local changes: use a clean checkout"
-  [ "$(quality_pack_rev "$JR")" = "$PACK_REV" ] || stop "the pack in $JR hashes to $(quality_pack_rev "$JR"), not $PACK_REV"
+  [ "$(jp_pack_rev "$JR")" = "$JUDGE_REV" ] || stop "the $PACK_NAME pack in $JR hashes to $(jp_pack_rev "$JR"), not $JUDGE_REV"
+  [ "$PACK_NAME" = quality ] || [ "$(jp_frozen_by)" = "$FREEZE_BY" ] || stop "pack $PACK_NAME $JUDGE_REV is not frozen yet: its revision log in $JR needs '$FREEZE_BY' first; nothing started"
   [ -s "$KEY" ] && [ -s "$SHEET/sheet.json" ] && [ -s "$SHEET/sheet-fable.json" ] || stop "the key ($KEY) or the sheets ($SHEET) are missing"
 }
 
@@ -184,8 +223,8 @@ judge_item() {
   if ! node -e "process.exit($left >= $w ? 0 : 1)"; then cap_stop "cap: USD $(counted) counted of $CAP, and $id may cost up to $w; nothing more started"; return "$CAP_PARTIAL_EXIT"; fi
   copy_run_clean "$STORED/$run" "$U"
   at=$(stat -c %s "$U.judge-quality.log" 2> /dev/null || echo 0)
-  say "$id: judge (counted USD $(counted) of $CAP, worst case $w; cached third judge $anchor)"
-  db_clean_run KONDUCTOR_WS="$KONDUCTOR_WS" JUDGE_LOAD_MAX=4 JUDGE_PAUSE_LOG="$LOG" nice -n 19 node "$BENCH_JS" judge --run "$U" --judges "$CANDIDATES,$anchor" $(jp_judge_args) --budget-usd "$left" >> "$U.judge-quality.log" 2>&1 || rc=$?
+  say "$id: judge (counted USD $(counted) of $CAP, worst case $w; $(third_of "$anchor"))"
+  db_clean_run KONDUCTOR_WS="$KONDUCTOR_WS" JUDGE_LOAD_MAX=4 JUDGE_PAUSE_LOG="$LOG" nice -n 19 node "$BENCH_JS" judge --run "$U" --judges "$CANDIDATES${anchor:+,$anchor}" $(jp_judge_args) --budget-usd "$left" >> "$U.judge-quality.log" 2>&1 || rc=$?
   # bench judge exits 3 on its --budget-usd guard (a cap stop: the item is not marked judged, so the table leaves it out) and on a
   # stopped caller (repeated credential failures: a real error).
   # Only this run's part of the log counts: a guard line left by an earlier run must not turn a real exit 3 into a cap stop.
@@ -200,13 +239,13 @@ jp_run_all() {
   exec 8> "$JP_LOCK"; flock -n 8 || jp_refuse "another panel test holds $JP_LOCK"
   jp_checks
   since > /dev/null
-  say "panel test: start ($CANDIDATES on pack $PACK_REV, cap USD $CAP; R $(git -C "$R" rev-parse --short HEAD 2> /dev/null))"
+  say "panel test: start ($CANDIDATES on pack $PACK_NAME $JUDGE_REV, cap USD $CAP; R $(git -C "$R" rev-parse --short HEAD 2> /dev/null))"
   while read -r id run; do judge_item "$id" "$run" || break; done < <(items)
   n=$(items | while read -r id run; do [ -e "$OUT/$run.judged" ] && echo "$id"; done | wc -l)
   left_items=$(items | while read -r id run; do [ -e "$OUT/$run.judged" ] || echo "$id"; done | paste -sd, - | sed 's/,/, /g')
   {
     [ -z "$CAP_STOP" ] || { echo "PARTIAL: $n of $(items | wc -l) items; not run: $left_items ($CAP_STOP)"; echo; }
-    node "$PT_JS" table "$SHEET" "$KEY" "$OUT" "$CANDIDATES" "$(stored_ref)" && echo && echo "$FOLDER_WARN"
+    node "$PT_JS" table "$SHEET" "$KEY" "$OUT" "$CANDIDATES" "$(stored_ref)" $([ "$PACK_NAME" = quality ] || echo --pack-rev "$JUDGE_REV") && echo && echo "$FOLDER_WARN"
   } > "$DB/table.md" || stop "the table failed"
   say "panel test: $n items judged; counted USD $(counted) of $CAP (real $(node "$RJ_JS" spent "$OUT" "$(cat "$DB/started-at")")); table: $DB/table.md"
   cat "$DB/table.md"
@@ -216,8 +255,8 @@ jp_run_all() {
 jp_plan() {
   local id run z w hit total=0 all=0 hits=0 calls=0 dropped=
   echo "judge panel test (free plan: nothing written, no model called)"
-  echo "judging checkout: $JR at the pin ${PIN:0:9} (pack $PACK_REV); now $(git -C "$JR" rev-parse --short HEAD 2> /dev/null || echo 'missing: a paid start adds it')$([ -d "$JR" ] && [ "$(git -C "$JR" rev-parse HEAD 2> /dev/null)" != "$PIN" ] && echo '; a paid start moves it by fast-forward when clean and behind')"
-  echo "judges: $CANDIDATES (families $(for j in ${CANDIDATES//,/ }; do printf '%s ' "$(family_of "$j")"; done| sed 's/ $//; s/ /, /g')); a stored judge from the cache as the third family (free); no Anthropic model; output folder $DB"
+  echo "judging checkout: $JR at the pin ${PIN:0:9} (pack $PACK_NAME $JUDGE_REV); now $(git -C "$JR" rev-parse --short HEAD 2> /dev/null || echo 'missing: a paid start adds it')$([ -d "$JR" ] && [ "$(git -C "$JR" rev-parse HEAD 2> /dev/null)" != "$PIN" ] && echo '; a paid start moves it by fast-forward when clean and behind')"
+  echo "judges: $CANDIDATES (families $(for j in ${CANDIDATES//,/ }; do printf '%s ' "$(family_of "$j")"; done| sed 's/ $//; s/ /, /g')); $([ "$PACK_NAME" = quality ] && echo 'a stored judge from the cache as the third family (free)' || echo 'no stored third judge (new wording: every call live)'); no Anthropic model; output folder $DB"
   why=$(jp_judges_why); [ -z "$why" ] || echo "check: judges: $why (a start would stop)"
   echo "Bedrock access (free, read only):"
   for j in ${CANDIDATES//,/ }; do echo "  $(access_line "$j")"; done
@@ -228,7 +267,7 @@ jp_plan() {
     hits=$(calc "$hits + $hit"); all=$(calc "$all + $w"); calls=$((calls + 2))
     if [ "$z" = large ] && [ -z "$(awk -v k="$KIND" '$2 == k && $3 == "large"' "$MEASURED")" ]; then dropped="$dropped $id(no measured large line)"; continue; fi
     if node -e "process.exit($total + $w <= $CAP ? 0 : 1)"; then total=$(calc "$total + $w"); else dropped="$dropped $id(cap)"; fi
-    echo "  $id: $z prompt ($(node "$PT_JS" size "$STORED/$run") KB), worst case USD $w, cached third judge $why$([ -e "$OUT/$run.judged" ] && echo ', done')"
+    echo "  $id: $z prompt ($(node "$PT_JS" size "$STORED/$run") KB), worst case USD $w, $(third_of "$why")$([ -e "$OUT/$run.judged" ] && echo ', done')"
   done < <(items)
   calls=$((calls / 2 * $(echo "${CANDIDATES//,/ }" | wc -w)))
   echo "calls: $calls live (one per candidate per item); worst case USD $all, counting each stored third judge's call as if its cache missed (USD $hits with every stored call cached, as the plan found); cap USD $CAP (USD $CAP_MAX at most, never raised)"
@@ -242,7 +281,11 @@ jp_plan() {
   if [ -e "$REFUSED" ]; then echo "check: $REFUSED: PRESENT (a start would stop)"; else echo "check: no refused read recorded: ok"; fi
   if aws_ok; then echo "check: AWS profile $PROFILE: ok"; else echo "check: AWS profile $PROFILE: NO (run mwinit; a start would stop before the first call)"; fi
   if [ "$GIT_CHECK" = 0 ] || [ -z "$(git -C "$R" status --porcelain)" ]; then echo "check: clean checkout: ok"; else echo "check: $R has local changes (a paid start would stop)"; fi
-  if [ -d "$JR" ] && [ "$(quality_pack_rev "$JR")" = "$PACK_REV" ]; then echo "check: pack in $JR hashes to $PACK_REV: ok"; else echo "check: pack in $JR does not hash to $PACK_REV (a paid start would stop)"; fi
+  if [ -d "$JR" ] && [ "$(jp_pack_rev "$JR")" = "$JUDGE_REV" ]; then echo "check: pack in $JR hashes to $JUDGE_REV: ok"; else echo "check: pack in $JR does not hash to $JUDGE_REV (a paid start would stop)"; fi
+  if [ "$PACK_NAME" != quality ]; then
+    if [ -d "$JR" ] && [ "$(jp_frozen_by)" = "$FREEZE_BY" ]; then echo "check: freeze: pack $PACK_NAME $JUDGE_REV frozen by $FREEZE_BY: ok"
+    else echo "check: freeze: pack $PACK_NAME $JUDGE_REV is not frozen yet (a paid start would stop until its log says '$FREEZE_BY')"; fi
+  fi
   echo "table: candidates against the owner and Fable; the stored panel read from $(stored_ref)"
   if held "$JP_LOCK"; then echo "check: $JP_LOCK: HELD (another panel test runs)"; else echo "check: $JP_LOCK: free"; fi
 }
@@ -257,6 +300,6 @@ case "$MODE" in
     jr_at_pin
     jp_checks
     mkdir -p "$DB"
-    DB_CHILD=1 setsid nohup bash "$0" --judges "$CANDIDATES" --cap "$CAP" --foreground >> "$LOG" 2>&1 < /dev/null &
+    DB_CHILD=1 setsid nohup bash "$0" --pack "$PACK_NAME" --judges "$CANDIDATES" --cap "$CAP" --foreground >> "$LOG" 2>&1 < /dev/null &
     echo "judge panel test started (pid $!): $CANDIDATES on the 24 sheet items, cap USD $CAP. Watch: tail -f $LOG" ;;
 esac

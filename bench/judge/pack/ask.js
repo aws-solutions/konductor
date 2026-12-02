@@ -34,13 +34,19 @@ function criteriaBlock(criteria) {
 }
 
 // F8 (D-331): an unscored reason beside each verdict, asked only when the pass sets askReason (judge --pack-reason).
-const REASON_FIELD = ',"reason":"<under 40 words: the count or check behind the verdict>"';
+const REASON_TEXT = 'under 40 words: the count or check behind the verdict';
+const reasonField = (text) => `,"reason":"<${text}>"`;
 
-/** The judge prompt of one run. `askReason` adds the reason field to the reply (off by default). */
-function packPrompt({ task, answerKey, bundleText, changesText, criteria, askReason = false }) {
+/**
+ * The judge prompt of one run. `askReason` adds the reason field to the reply (off by default). A pack's own `rules` go
+ * after the shared RULES, and its `reason` text turns the reason field on with that text; without them the prompt is the
+ * one the frozen packs were judged with.
+ */
+function packPrompt({ task, answerKey, bundleText, changesText, criteria, askReason = false, rules = [], reason = null }) {
+  const withReason = askReason || Boolean(reason);
   return `You are rating one AI agent output on quality dimensions, one criterion at a time. Be strict and literal.
 
-${RULES}
+${[RULES, ...rules.map((r) => `- ${r}`)].join('\n')}
 
 TASK GIVEN TO THE AGENT:
 ${task.prompt}
@@ -58,7 +64,7 @@ OUTPUT:
 ${fenced('OUTPUT', bundleText)}
 
 Reply with only a JSON object, no prose and no code fence:
-{"criteria":[{"id":"<criterion id>","verdict":"pass|partial|fail","evidence":"<quote>"${askReason ? REASON_FIELD : ''}}]}
+{"criteria":[{"id":"<criterion id>","verdict":"pass|partial|fail","evidence":"<quote>"${withReason ? reasonField(reason ?? REASON_TEXT) : ''}}]}
 Give exactly one entry for each criterion id: ${criteria.map((c) => c.id).join(', ')}.`;
 }
 
