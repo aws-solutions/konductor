@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Tests of the baselines committed under bench/baselines/ (the real ones, not the fixture): the manifest check passes,
-// `plan` can read every skill that has one, and each record of bench/exclusions.json names a committed task. They read
-// the committed files only and change nothing.
+// Tests of the baselines committed under bench/baselines/ (the real ones, not the fixture): `plan` can read every skill
+// that has one, and each record of bench/exclusions.json names a committed task. They read the committed files and the
+// live agents/ and skills/, and change nothing. The manifest and secret scan of the baselines is in
+// baselines-manifest.test.js, which reads no agent or skill.
 'use strict';
 
 const test = require('node:test');
@@ -22,9 +23,6 @@ const {
   knownTaskIds,
   unmatchedExclusions,
 } = require('../../../scripts/bench/lib/baseline');
-const {
-  verifyBaselines,
-} = require('../../../scripts/bench/lib/baseline-manifest');
 const helpers = require('./helpers');
 
 const layout = createLayout();
@@ -42,13 +40,6 @@ const MAX_TASKS_PER_BATCH = 8;
 /** The fewest tasks a task file may hold (formats.js, minScenarios). */
 const MIN_TASKS_PER_BATCH = 5;
 const BATCHES_PER_SKILL = 2;
-
-test('the committed baselines match MANIFEST.json and hold no credential, home path or account number', () => {
-  const { problems, fileCount, skillCount } = verifyBaselines(layout);
-  assert.deepEqual(problems, []);
-  assert.equal(skillCount, skills.length);
-  assert.equal(fileCount, skills.length * (1 + 2 * BATCHES_PER_SKILL));
-});
 
 // Skills whose chosen agent the arm builder refuses today (the agent prompt puts the skill and another declared skill on
 // one line), so `plan` shows them as `invalid agent spec` and no run can start on them. The list shrinks when the

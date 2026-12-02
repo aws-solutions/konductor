@@ -1020,7 +1020,7 @@ The script uses only what the Crew sandbox allows: no import, a fixed set of bui
 
 ## Tests
 
-`npm run test:bench` runs every test in `tests/scripts/bench/`. CI splits them in two. `make bench-check` runs the tests that use the committed fixtures only, and a failure fails the PR. `make bench-live-check` runs the tests that read the real `agents/`, `skills/` and `bench/baselines/` (`baselines-committed.test.js` and `real-agent-specs.test.js`). Other PRs change those files on their own, so a failure there is a warning on the PR, not a failed check. The PR that renames or removes a skill, or rewords an agent prompt, fixes the baselines or the list the failing test names (for example `REFUSED_REAL_PAIRS`, `SKILLS_WITH_REFUSED_AGENT`), or a follow-up does.
+`npm run test:bench` runs every test in `tests/scripts/bench/`. CI splits them in two. `make bench-check` runs the tests that use the committed fixtures and the committed `bench/baselines/` only, among them the manifest and credential scan of the baselines (`baselines-manifest.test.js`), and a failure fails the PR. `make bench-live-check` runs the tests that read the real `agents/` and `skills/` (`baselines-committed.test.js` and `real-agent-specs.test.js`). Other PRs change those files on their own, so a failure there is a warning on the PR, not a failed check. The PR that renames or removes a skill, or rewords an agent prompt, fixes the baselines or the list the failing test names (for example `REFUSED_REAL_PAIRS`, `SKILLS_WITH_REFUSED_AGENT`), or a follow-up does.
 
 ## Not built yet
 
