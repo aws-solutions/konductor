@@ -425,12 +425,36 @@ function rubricCopyProblems(scenarios, source, runLength = COPY_RUN_WORDS) {
   return problems;
 }
 
-/** Problems for forbidden words (whole words, any case) in `text`, each prefixed with `label`. */
-function forbiddenWordProblems(text, label) {
-  return FORBIDDEN.filter((word) =>
-    new RegExp(`(?<![A-Za-z0-9])${word}(?![A-Za-z0-9])`, 'i').test(text),
-  ).map((word) => `${label}: uses forbidden word "${word}"`);
-}
+/**
+ * The pattern of one forbidden word: whole word, any case, its plural ("skills", "benchmarks"), any run of white space
+ * between the words of a phrase (SKILL.md and a model's reply both wrap lines), and for a word that is also a verb
+ * its "-ed" and "-ing" forms. A word that is also an ordinary adjective in the -ed form ("skilled") gets no verb forms.
+ */
+const FORBIDDEN_VERBS = Object.freeze(new Set(['benchmark']));
+const FORBIDDEN_PATTERNS = Object.freeze(
+  FORBIDDEN.map((word) => {
+    const inflections = FORBIDDEN_VERBS.has(word) ? 'e?s|ed|ing' : 'e?s';
+    return {
+      word,
+      pattern: new RegExp(
+        `(?<![A-Za-z0-9])${word.split(' ').map(escapeRegExp).join('\\s+')}(?:${inflections})?(?![A-Za-z0-9])`,
+        'i',
+      ),
+    };
+  }),
+);
+
+/** The forbidden words (see FORBIDDEN_PATTERNS) that `text` uses, as the entries of FORBIDDEN. */
+const forbiddenWordsIn = (text) =>
+  FORBIDDEN_PATTERNS.filter(({ pattern }) => pattern.test(text)).map(
+    ({ word }) => word,
+  );
+
+/** Problems for forbidden words in `text`, each prefixed with `label`. */
+const forbiddenWordProblems = (text, label) =>
+  forbiddenWordsIn(text).map(
+    (word) => `${label}: uses forbidden word "${word}"`,
+  );
 
 // ---- a rules file ----------------------------------------------------------------------------------
 
@@ -704,6 +728,7 @@ module.exports = {
   copiedRun,
   descriptionOf,
   forbiddenWordProblems,
+  forbiddenWordsIn,
   leakCandidates,
   leakCheck,
   leakProblems,

@@ -352,6 +352,39 @@ test('forbiddenWordProblems: a whole word of any case is refused and a longer wo
   ]);
 });
 
+test('forbiddenWordsIn: plurals, verb forms of benchmark and a phrase wrapped over two lines are found', () => {
+  for (const [text, word] of [
+    ['Two skills help here.', 'skill'],
+    ['Compare the benchmarks.', 'benchmark'],
+    ['We are benchmarking tools.', 'benchmark'],
+    ['It was benchmarked twice.', 'benchmark'],
+    ['The rubrics were strict.', 'rubric'],
+    ['Install the plugins.', 'plugin'],
+    ['Follow these directives.', 'directive'],
+    ['Two ablations ran.', 'ablation'],
+    ['Done as\ninstructed by them.', 'as instructed'],
+    ['A checklist\n  provided to you.', 'checklist provided'],
+    ['AS   INSTRUCTED.', 'as instructed'],
+  ])
+    assert.deepEqual(gates.forbiddenWordsIn(text), [word], text);
+});
+
+test('forbiddenWordsIn: ordinary words that only start like a forbidden word, or end like its verb form, are left alone', () => {
+  for (const text of [
+    'A skilled engineer wrote it.',
+    'The skillful plan.',
+    'Directions to the dock.',
+    'Pluginsert is not a word here.',
+    'The rubric-like part',
+  ])
+    assert.ok(
+      !gates.forbiddenWordsIn(text).includes('skill') &&
+        !gates.forbiddenWordsIn(text).includes('directive') &&
+        !gates.forbiddenWordsIn(text).includes('plugin'),
+      text,
+    );
+});
+
 // ---- a rules file --------------------------------------------------------------------------------
 
 test('leakCheck: the good rules file is clean', () => {
