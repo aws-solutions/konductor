@@ -12,15 +12,6 @@ reference.
 
 ## [Unreleased]
 
-### Added
-
-- Skill benchmark (`scripts/bench/`): measures whether a skill makes an agent's answers better by
-  answering frozen tasks with and without it and having three judges score each answer on its own. A Kiro
-  Crew workflow (`scripts/bench/workflows/skill-benchmark.py`) runs the driver's `next` in a loop,
-  starts each job it names and writes the report. It takes `skills`, `max_usd` and `max_minutes`,
-  passes both limits to every `next`, and prints `STOP` with the reason when `next` stops.
-  Without Crew, the quickstart in `scripts/bench/README.md` runs the same loop from a shell.
-
 ### Security
 
 - Behavior change for `allowlist_patterns` in the persistent-memory validator: with an allowlist
@@ -56,6 +47,12 @@ reference.
 
 ### Added
 
+- Skill benchmark (`scripts/bench/`): measures whether a skill makes an agent's answers better by
+  answering frozen tasks with and without it and having three judges score each answer on its own. A Kiro
+  Crew workflow (`scripts/bench/workflows/skill-benchmark.py`) runs the driver's `next` in a loop,
+  starts each job it names and writes the report. It takes `skills`, `max_usd` and `max_minutes`,
+  passes both limits to every `next`, and prints `STOP` with the reason when `next` stops.
+  Without Crew, the quickstart in `scripts/bench/README.md` runs the same loop from a shell.
 - `get_skill` can read a reference file of a skill with the name `<skill>/references/<file>.md`, in the
   same response shape and under the same size limit. A name that leaves the skill's `references/` folder,
   by `..` or a symlink, is refused. Before this a model that loaded a skill had no tool to read the
