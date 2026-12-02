@@ -1148,7 +1148,7 @@ describe('DesignView, the Properties tab', () => {
 
   // The chip is part of the drawing, which shows the edits a save writes, so
   // an undo of the text alone must not move it away from the panel.
-  it('keeps the params chip with the panel rows and what Save writes after an undo', async () => {
+  it('takes a parameter back with Undo: the chip, the rows and what Save writes', async () => {
     const { edits } = drawn();
     await settle();
     await act(async () => {
@@ -1176,16 +1176,16 @@ describe('DesignView, the Properties tab', () => {
 
     expect(
       screen.getByRole('button', {
-        name: 'params 2, edit declared parameters',
+        name: 'params 1, edit declared parameters',
       }),
     ).toBeTruthy();
     expect(
       within(panelOf('Properties')).getAllByRole('textbox', { name: 'name' }),
-    ).toHaveLength(2);
+    ).toHaveLength(1);
     await act(async () => {
       fireEvent.click(button('Save'));
     });
-    expect(edits.save.mock.calls[0]?.[0] ?? '').toContain('param_1');
+    expect(edits.save.mock.calls[0]?.[0] ?? '').not.toContain('param_1');
   });
 
   // The keys of the file as it was loaded, and which of them can be edited:
@@ -1331,7 +1331,52 @@ describe('DesignView, undo and redo', () => {
 
   // Redo only means anything after an undo, so the two steps are walked on
   // one draft rather than typed out twice.
-  it('goes back to the text before the edit, and comes back to it with Redo', async () => {
+  it('takes the whole recipe back a step, and forward again with Redo', async () => {
+    drawn();
+    await openProperties();
+    await typeInto(nameInput(), 'drafting');
+    expect(screen.getByTestId('node-stage-drafting')).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(button('Undo'));
+    });
+
+    // The drawing, the keys of the stage and the text are all one step back.
+    expect(screen.queryByTestId('node-stage-drafting')).toBeNull();
+    expect(screen.getByTestId('node-stage-draft')).toBeTruthy();
+    expect(nameInput().value).toBe('draft');
+    await openYaml();
+    expect(panelOf('YAML').textContent).toContain('name: draft');
+
+    await act(async () => {
+      fireEvent.click(button('Redo'));
+    });
+
+    expect(panelOf('YAML').textContent).toContain('name: drafting');
+    expect(screen.getByTestId('node-stage-drafting')).toBeTruthy();
+  });
+
+  it('writes the step it is on when a save follows an undo', async () => {
+    const { edits } = drawn();
+    await openProperties();
+    await typeInto(nameInput(), 'drafting');
+    await typeInto(nameInput(), 'drafted');
+
+    await act(async () => {
+      fireEvent.click(button('Undo'));
+    });
+    await act(async () => {
+      fireEvent.click(button('Save'));
+    });
+
+    expect(edits.save).toHaveBeenLastCalledWith(
+      expect.stringContaining('name: drafting'),
+      HELLO_DOCUMENT.hash,
+    );
+    expect(edits.save.mock.calls[0]?.[0] ?? '').not.toContain('drafted');
+  });
+
+  it('leaves nothing to save once every edit is undone', async () => {
     drawn();
     await openProperties();
     await typeInto(nameInput(), 'drafting');
@@ -1339,32 +1384,41 @@ describe('DesignView, undo and redo', () => {
     await act(async () => {
       fireEvent.click(button('Undo'));
     });
-    await openYaml();
 
-    expect(panelOf('YAML').textContent).toContain('name: draft');
-    expect(screen.getByTestId('earlier-text-note').textContent).toContain(
-      'current edits, which Save writes',
+    // The recipe is the file again, so there is nothing a save could write.
+    expect(screen.getByTestId('save-status').textContent).toContain(
+      'No changes',
     );
-
-    await act(async () => {
-      fireEvent.click(button('Redo'));
-    });
-
-    expect(panelOf('YAML').textContent).toContain('name: drafting');
-    expect(screen.queryByTestId('earlier-text-note')).toBeNull();
+    expect(isOff(button('Save'))).toBe(true);
   });
 
-  it('undoes on the keyboard shortcut', async () => {
+  it('undoes on the keyboard shortcut outside a box a person types in', async () => {
     drawn();
     await openProperties();
     await typeInto(nameInput(), 'drafting');
 
     await act(async () => {
+      fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
+    });
+
+    expect(screen.getByTestId('node-stage-draft')).toBeTruthy();
+    await openYaml();
+    expect(panelOf('YAML').textContent).toContain('name: draft');
+  });
+
+  it('leaves the shortcut to the box the keys landed in', async () => {
+    drawn();
+    await openProperties();
+    await typeInto(nameInput(), 'drafting');
+
+    // The box takes back its own keystrokes, so the page does not step the
+    // recipe out from under it.
+    await act(async () => {
       fireEvent.keyDown(nameInput(), { key: 'z', ctrlKey: true });
     });
-    await openYaml();
 
-    expect(panelOf('YAML').textContent).toContain('name: draft');
+    expect(screen.getByTestId('node-stage-drafting')).toBeTruthy();
+    expect(nameInput().value).toBe('drafting');
   });
 
   it('starts the history over when the page opens another workflow', async () => {
@@ -1802,31 +1856,25 @@ describe('DesignView, what went wrong with a save', () => {
     ).toHaveLength(1);
   });
 
-  it('lists a refused-save finding only while YAML shows the text that was refused', async () => {
+  it('lists a refused-save finding only while the recipe is the one refused', async () => {
     const { edits } = drawn();
     await startFromRefusedSave(edits);
 
     await press('Undo');
     await settle();
 
-    expect(screen.getByTestId('earlier-text-note')).toBeTruthy();
+    // The step put the recipe back to the file, so the findings of the text
+    // that was refused are not about what is on the page any more.
     expectNoFindings();
-    expectSaveState('Unsaved changes', true);
-    const save = button('Save');
-    await act(async () => save.focus());
-    expect(
-      wrapper()
-        .findAllButtons()
-        .find((one) => one.getElement() === save)
-        ?.findDisabledReason()
-        ?.getElement().textContent,
-    ).toContain('Fix the problems in the recipe first.');
+    expectSaveState('No changes', true);
 
     await press('Redo');
     await settle();
 
-    expectFindings(saveOnlyFinding.message);
-    expectSaveState('Unsaved changes', true);
+    // A step forward is a change of the recipe too, and the refused save did
+    // not answer for it: the check of that text is what speaks for it now.
+    expectNoFindings();
+    expectSaveState('Unsaved changes', false);
   });
 
   it('replaces a refused-save finding when a later check reports a different one', async () => {
@@ -2326,9 +2374,7 @@ describe('DesignView, typing over the whole text', () => {
     const typed = `${beforeRaw}# typed over\n`;
 
     await typeText(typed);
-    await act(async () => {
-      fireEvent.keyDown(yamlBox(), { key: 'z', ctrlKey: true });
-    });
+    await press('Undo');
     await settle();
 
     expect(yamlBox().value).toBe(beforeRaw);
@@ -2339,13 +2385,7 @@ describe('DesignView, typing over the whole text', () => {
       HELLO_DOCUMENT.hash,
     );
 
-    await act(async () => {
-      fireEvent.keyDown(yamlBox(), {
-        key: 'z',
-        ctrlKey: true,
-        shiftKey: true,
-      });
-    });
+    await press('Redo');
     await settle();
     const redone = yamlBox().value;
     expect(redone).toBe(typed);
@@ -2355,7 +2395,7 @@ describe('DesignView, typing over the whole text', () => {
     expect(edits.save).toHaveBeenLastCalledWith(redone, SAVED_HASH);
   });
 
-  it('saves the text shown after two Undos that start from a raw edit over an earlier text', async () => {
+  it('steps back from a raw edit over an earlier text to the file itself', async () => {
     const { edits } = drawn();
     await settle();
     await openProperties();
@@ -2370,20 +2410,19 @@ describe('DesignView, typing over the whole text', () => {
     await typeText(`${earlier}# typed over\n`);
     await settle();
     for (let step = 0; step < 2; step += 1) {
-      await act(async () => {
-        fireEvent.keyDown(yamlBox(), { key: 'z', ctrlKey: true });
-      });
+      await press('Undo');
       await settle();
     }
 
+    // The whole recipe is the file again: the stage keys are no longer stale
+    // and there is nothing a save could write.
     expect(yamlBox().value).toBe(HELLO_TEXT);
-    expect(screen.queryByTestId('earlier-text-note')).toBeNull();
-    await press('Save');
-    await settle();
-    expect(edits.save).toHaveBeenLastCalledWith(
-      HELLO_TEXT,
-      HELLO_DOCUMENT.hash,
+    expect(screen.queryByTestId('stage-keys-frozen')).toBeNull();
+    expect(screen.getByTestId('save-status').textContent).toContain(
+      'No changes',
     );
+    expect(isOff(button('Save'))).toBe(true);
+    expect(edits.save).not.toHaveBeenCalled();
   });
 
   it('saves the text shown after Redo back over the same chain', async () => {

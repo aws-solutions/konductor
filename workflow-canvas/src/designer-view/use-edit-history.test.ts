@@ -4,8 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { EDIT_HISTORY_LIMIT } from './edit-history';
 import { useEditHistory } from './use-edit-history';
 
+// A step of a history: the text, and a payload that stands in for whatever
+// the caller puts back with it.
+const point = (text: string) => ({ text, recipe: `recipe of ${text}` });
+
 function renderHistory(text = 'v0') {
-  return renderHook(() => useEditHistory(text));
+  return renderHook(() => useEditHistory(point(text)));
 }
 
 describe('useEditHistory', () => {
@@ -19,8 +23,8 @@ describe('useEditHistory', () => {
 
   it('records edits, and undoes and redoes them in order', () => {
     const { result } = renderHistory();
-    act(() => result.current.record('v1'));
-    act(() => result.current.record('v2'));
+    act(() => result.current.record(point('v1')));
+    act(() => result.current.record(point('v2')));
 
     expect(result.current.text).toBe('v2');
     act(() => result.current.undo());
@@ -33,23 +37,22 @@ describe('useEditHistory', () => {
     expect(result.current.text).toBe('v1');
   });
 
-  it('marks undo and redo through whole-text edits for adoption', () => {
+  it('offers the whole step to go back to and to come back to', () => {
     const { result } = renderHistory();
-    act(() => result.current.record('v1'));
-    act(() => result.current.record('v2', 'text'));
+    act(() => result.current.record(point('v1')));
+    act(() => result.current.record(point('v2')));
 
-    expect(result.current.undoText).toBe('v1');
-    expect(result.current.undoAdoptsText).toBe(true);
+    expect(result.current.undoPoint).toEqual(point('v1'));
     act(() => result.current.undo());
-    expect(result.current.redoText).toBe('v2');
-    expect(result.current.redoAdoptsText).toBe(true);
+    expect(result.current.point).toEqual(point('v1'));
+    expect(result.current.redoPoint).toEqual(point('v2'));
   });
 
   it('applies two calls in one batch in order', () => {
     const { result } = renderHistory();
     act(() => {
-      result.current.record('v1');
-      result.current.record('v2');
+      result.current.record(point('v1'));
+      result.current.record(point('v2'));
       result.current.undo();
     });
 
@@ -59,12 +62,12 @@ describe('useEditHistory', () => {
 
   it('clears redo on a new edit, and skips an edit equal to the text', () => {
     const { result } = renderHistory();
-    act(() => result.current.record('v1'));
+    act(() => result.current.record(point('v1')));
     act(() => result.current.undo());
-    act(() => result.current.record('v0'));
+    act(() => result.current.record(point('v0')));
 
     expect(result.current.canRedo).toBe(true);
-    act(() => result.current.record('v0b'));
+    act(() => result.current.record(point('v0b')));
     expect(result.current.canRedo).toBe(false);
   });
 
@@ -80,7 +83,7 @@ describe('useEditHistory', () => {
     const { result } = renderHistory();
     act(() => {
       for (let i = 1; i <= EDIT_HISTORY_LIMIT + 3; i += 1) {
-        result.current.record(`v${i}`);
+        result.current.record(point(`v${i}`));
       }
     });
     act(() => {
@@ -93,8 +96,8 @@ describe('useEditHistory', () => {
 
   it('starts over on reset', () => {
     const { result } = renderHistory();
-    act(() => result.current.record('v1'));
-    act(() => result.current.reset('other file'));
+    act(() => result.current.record(point('v1')));
+    act(() => result.current.reset(point('other file')));
 
     expect(result.current.text).toBe('other file');
     expect(result.current.canUndo).toBe(false);
@@ -104,7 +107,7 @@ describe('useEditHistory', () => {
   it('keeps its functions the same from one render to the next', () => {
     const { result } = renderHistory();
     const first = result.current;
-    act(() => result.current.record('v1'));
+    act(() => result.current.record(point('v1')));
 
     expect(result.current.record).toBe(first.record);
     expect(result.current.undo).toBe(first.undo);

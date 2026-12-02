@@ -7,56 +7,57 @@ import {
   redo,
   startHistory,
   undo,
-  type EditKind,
+  type HistoryPoint,
 } from './edit-history';
 
 export { undoShortcut, type ShortcutKey } from './undo-shortcut';
 
-/** The edit history of one text, as `useEditHistory` gives it. */
-export interface EditHistoryControls {
-  /** The text now. */
+/** The edit history of one recipe, as `useEditHistory` gives it. */
+export interface EditHistoryControls<P extends HistoryPoint> {
+  /** The point the recipe is at now. */
+  readonly point: P;
+  /** The text of that point. */
   readonly text: string;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
-  readonly undoText: string | undefined;
-  readonly redoText: string | undefined;
-  readonly undoAdoptsText: boolean;
-  readonly redoAdoptsText: boolean;
-  /** Records an edit that made `text`. A text equal to the current one is none. */
-  record(text: string, kind?: EditKind): void;
+  /** The point one step back, or `undefined` when there is none. */
+  readonly undoPoint: P | undefined;
+  /** The point one step forward, or `undefined` when there is none. */
+  readonly redoPoint: P | undefined;
+  /** Records an edit that landed on `point`. The current text again is none. */
+  record(point: P): void;
   undo(): void;
   redo(): void;
-  /** Starts over with `text` and nothing to undo or redo, as for another file. */
-  reset(text: string): void;
+  /** Starts over at `point` with nothing to undo or redo, as for another file. */
+  reset(point: P): void;
 }
 
 /**
- * Undo and redo over the texts of a workflow, with the history of
- * `edit-history.ts`. Each call gives the text to show next in `text`. A key
- * handler can map a press with `undoShortcut`, and call `preventDefault` only
- * when it acts on the answer, so every other key stays the browser's.
+ * Undo and redo over the points of a recipe, with the history of
+ * `edit-history.ts`. A point carries the text and what the caller needs to
+ * put the whole recipe back, so a step moves the drawing, the keys of a stage
+ * and the text together. A key handler can map a press with `undoShortcut`,
+ * and call `preventDefault` only when it acts on the answer, so every other
+ * key stays the browser's.
  */
-export function useEditHistory(initialText: string): EditHistoryControls {
-  const [history, setHistory] = useState(() => startHistory(initialText));
+export function useEditHistory<P extends HistoryPoint>(
+  initial: P,
+): EditHistoryControls<P> {
+  const [history, setHistory] = useState(() => startHistory(initial));
   const record = useCallback(
-    (text: string, kind?: EditKind) =>
-      setHistory((current) => recordEdit(current, text, kind)),
+    (point: P) => setHistory((current) => recordEdit(current, point)),
     [],
   );
   const back = useCallback(() => setHistory(undo), []);
   const forward = useCallback(() => setHistory(redo), []);
-  const reset = useCallback(
-    (text: string) => setHistory(startHistory(text)),
-    [],
-  );
+  const reset = useCallback((point: P) => setHistory(startHistory(point)), []);
   return {
+    point: history.current,
     text: history.current.text,
     canUndo: canUndo(history),
     canRedo: canRedo(history),
-    undoText: history.past.at(-1)?.text,
-    redoText: history.future[0]?.text,
-    undoAdoptsText: history.current.kind === 'text',
-    redoAdoptsText: history.future[0]?.kind === 'text',
+    undoPoint: history.past.at(-1),
+    redoPoint: history.future[0],
     record,
     undo: back,
     redo: forward,

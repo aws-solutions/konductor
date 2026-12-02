@@ -37,6 +37,7 @@ import {
   type EditEvent,
   type EditSlot,
   type EditState,
+  type RestorePoint,
   type SaveState,
   type Submission,
 } from './edit-state';
@@ -240,6 +241,41 @@ function textSet(state: EditState, text: string): EditState {
     revision: state.revision + 1,
     ...(settled ? { save: { phase: 'idle' } as SaveState } : {}),
   };
+}
+
+/**
+ * A step of the edit history. The draft of the step goes back in whole, so
+ * the drawing, the keys of a stage, the parameters and the checks move with
+ * the text, and the save writes the text the step holds. The picked stage
+ * stays picked while the step still has it, so a person who undoes one edit
+ * is left looking at what they were looking at.
+ *
+ * A step is refused while the text cannot be typed into, which is what
+ * `set-text` is refused by too: a step is an edit of the whole text.
+ *
+ * The step's draft can write the step's text only while the file it is
+ * written into still holds the stages it was written from. A save moves that
+ * file, so a step from before a save that deleted a stage would put the stage
+ * back somewhere else. Then the text itself is adopted, as typing it in would
+ * be: the text a save writes is the step's either way, and the keys of a
+ * stage say they are stale until the file is saved or loaded again.
+ */
+function restored(state: EditState, point: RestorePoint): EditState {
+  if (textBlocker(state) !== undefined) return state;
+  const has = (id: string) => point.draft.stages.some((one) => one.id === id);
+  const selectedId = has(state.selectedId)
+    ? state.selectedId
+    : has(point.selectedId)
+      ? point.selectedId
+      : (point.draft.stages[0]?.id ?? '');
+  const next = withoutRaw({
+    ...state,
+    draft: point.draft,
+    selectedId,
+    revision: state.revision + 1,
+    ...(settledSave(state) ? { save: { phase: 'idle' } as SaveState } : {}),
+  });
+  return textOf(next) === point.text ? next : textSet(state, point.text);
 }
 
 // A finished save is old news once the draft changes again.
@@ -480,6 +516,8 @@ function step(
       return paramRemoved(state, event.id);
     case 'set-text':
       return textSet(state, event.text);
+    case 'restore':
+      return restored(state, event.point);
     case 'remove':
       return removed(state, event.id);
     case 'move':

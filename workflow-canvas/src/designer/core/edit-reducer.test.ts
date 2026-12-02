@@ -1369,3 +1369,133 @@ describe('reduce, moving a stage', () => {
     expect(names(next)).toEqual(['draft', 'review']);
   });
 });
+
+describe('reduce, restoring a step of the edit history', () => {
+  // A step of the history as the view records one: the text a save would
+  // write, with the draft that writes it.
+  function pointOf(state: EditState) {
+    const text = textOf(state);
+    if (text === undefined) throw new Error('The draft writes no text.');
+    return { text, draft: state.draft, selectedId: state.selectedId };
+  }
+
+  it('puts the draft back, so the text a save writes is the step’s', () => {
+    const start = opened();
+    const point = pointOf(start);
+    const changed = run(start, { type: 'rename', id: 's1', name: 'drafting' });
+
+    const back = run(changed, { type: 'restore', point });
+
+    expect(stagesOf(back.draft).map(({ name }) => name)).toEqual(
+      stagesOf(start.draft).map(({ name }) => name),
+    );
+    expect(textOf(back)).toBe(HELLO_TEXT);
+    expect(back.revision).toBeGreaterThan(changed.revision);
+  });
+
+  it('brings a deleted stage back with the step that still had it', () => {
+    const start = opened();
+    const point = pointOf(start);
+    const deleted = run(start, { type: 'remove', id: 's1' });
+    expect(deleted.draft.stages).toHaveLength(1);
+
+    const back = run(deleted, { type: 'restore', point });
+
+    expect(back.draft.stages).toHaveLength(2);
+    expect(textOf(back)).toBe(point.text);
+  });
+
+  it('keeps the picked stage while the step still has it', () => {
+    const start = opened();
+    const point = pointOf(start);
+    const changed = run(
+      start,
+      { type: 'rename', id: 's1', name: 'drafting' },
+      { type: 'select', id: 's2' },
+    );
+
+    expect(run(changed, { type: 'restore', point }).selectedId).toBe('s2');
+  });
+
+  it('picks the step’s stage when the one picked is not in it', () => {
+    const start = opened();
+    const added = run(start, { type: 'add' });
+    const point = pointOf(added);
+    const removed = run(added, { type: 'remove', id: 's1' });
+    const picked = run(removed, { type: 'select', id: 's2' });
+    const gone = run(picked, { type: 'remove', id: 's2' });
+
+    const back = run(gone, { type: 'restore', point });
+
+    expect(back.draft.stages.map(({ id }) => id)).toContain('s1');
+    expect(back.draft.stages.map(({ id }) => id)).toContain(back.selectedId);
+  });
+
+  it('takes a raw edit back to the step before it', () => {
+    const start = opened();
+    const point = pointOf(start);
+    const typed = run(start, {
+      type: 'set-text',
+      text: `${HELLO_TEXT}# typed over\n`,
+    });
+    expect(typed.raw).toBeDefined();
+
+    const back = run(typed, { type: 'restore', point });
+
+    expect(back.raw).toBeUndefined();
+    expect(textOf(back)).toBe(HELLO_TEXT);
+  });
+
+  it('adopts the text whole when the step’s draft does not write it', () => {
+    // The step the YAML box records when the whole text is typed over: its
+    // text is the typed one and its draft is the one the file holds, which
+    // does not write it. The text is taken as typed text, so a save writes
+    // it as it stands and the box shows the step either way.
+    const start = opened();
+    const typed = `${HELLO_TEXT}# typed over\n`;
+    const point = {
+      text: typed,
+      draft: start.draft,
+      selectedId: start.selectedId,
+    };
+
+    const back = run(start, { type: 'restore', point });
+
+    expect(back.raw).toBe(typed);
+    expect(textOf(back)).toBe(typed);
+  });
+
+  it('writes a stage deleted and saved back into its own place', () => {
+    const start = opened();
+    const point = pointOf(start);
+    const removed = run(start, { type: 'remove', id: 's1' });
+    const saved = run(
+      removed,
+      { type: 'save' },
+      {
+        type: 'saved',
+        text: textOf(removed) ?? '',
+        result: savedResult([HELLO_VIEW.stages[1]!]),
+      },
+    );
+
+    const back = run(saved, { type: 'restore', point });
+
+    // The file lost the first stage, so the step puts it back where it was
+    // rather than after the stage that outlived it.
+    expect(textOf(back)).toBe(point.text);
+    expect(back.raw).toBeUndefined();
+  });
+
+  it('refuses a step while a save is in flight', () => {
+    const start = opened();
+    const point = pointOf(start);
+    const saving = run(
+      start,
+      { type: 'rename', id: 's1', name: 'drafting' },
+      { type: 'save' },
+    );
+
+    expect(reduce(saving, { type: 'restore', point })).toBe(saving);
+  });
+});

@@ -607,9 +607,16 @@ keeps. **Move up** and **Move down** sit above it.
 
 The **YAML** pane edits the whole file. Typing over it freezes Add and every
 stage field until that raw edit is saved or typed back. **Save** writes the
-text exactly as shown. Typing and history steps that would replace the raw text
-pause while a save is running. Undo and Redo adopt the text they show,
-including when the editor already holds a different raw text.
+text exactly as shown. Typing and history steps pause while a save is running.
+
+**Undo** and **Redo** move the whole recipe. Each step of the history holds the
+text and the draft that writes it, so the drawing, Properties, the parameters,
+the checks and the YAML all land on the same step, and **Save** writes what is
+shown. Undoing every edit leaves the recipe at the file, with nothing to save.
+A step back to a text that was typed over the file is taken as typed text, so
+the stage fields freeze again and say why. `Ctrl`/`Cmd`+`Z` and `Shift`+`Ctrl`
+/`Cmd`+`Z` do the same from the page, but not inside a box you type in: there
+the box's own undo takes back the keystrokes.
 
 - **Add stage** adds a stage at the end, named `agent-1` (the first free
   `agent-N`) with the agent `k-developer`, selects it and moves focus to its
@@ -752,8 +759,9 @@ breaks.
   the text under the field in the warning style) and Save stays on.
 - **A refused save** (422) shows its findings in the Design view's warning
   list. Those findings stay until the text changes; checking the unchanged text
-  does not clear them. The list is about the text in the YAML box, so while
-  Undo shows an earlier text it leaves them out, and Redo brings them back.
+  does not clear them. The list is about the recipe on the page, so a step of
+  the history leaves them out: that step is a change the refused save never
+  answered for, and the check of its text is what speaks for it.
   A refusal with no error among its findings shows the
   sentence of the server as a failure, so it is never silent.
 - **A conflict** (409) means the file changed after the page loaded. Nothing
