@@ -7,6 +7,9 @@
  */
 export function inTextField(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
+  // The attribute is read as well as the property, because a DOM that does
+  // not work out what is editable leaves the property false.
   if (target.isContentEditable) return true;
+  if (target.getAttribute('contenteditable') === 'true') return true;
   return target.tagName === 'INPUT' || target.tagName === 'TEXTAREA';
 }
