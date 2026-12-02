@@ -50,6 +50,18 @@ test('bench/DEBT.md itself passes the format check', () => {
   assert.deepEqual(checkRows(rows), []);
 });
 
+test('the 2026-12-03 triage (2026-12-02): rows the debt chain reaches keep their date; the others are re-dated with a reason, none closed', () => {
+  const rows = Object.fromEntries(parseRows(fs.readFileSync(DEBT_FILE, 'utf8')).map((r) => [r.cells.id, r.cells]));
+  // D-56 is batch P2 and D-81 batch P3: both run after P1, which started at 20:50 UTC on 2026-12-02.
+  for (const id of ['D-56', 'D-81']) assert.equal(rows[id].due, '2026-12-03', id);
+  // D-50 needs shellcheck on the host and D-159 an unapproved paid job: no batch reaches them by 2026-12-03.
+  for (const id of ['D-50', 'D-159']) {
+    assert.ok(rows[id].due > '2026-12-03', `${id} due ${rows[id].due}`);
+    assert.match(rows[id].next, /^Re-dated 2026-12-02 \(was 2026-12-03\): /, id);
+    assert.notEqual(rows[id].status, 'closed', id);
+  }
+});
+
 test('the backlog check names a closing note left in the due cell and a status with extra words', () => {
   const head = '| ID | title | owner | next | due | status | debt |\n| --- | --- | --- | --- | --- | --- | --- |\n';
   const text = head + [
