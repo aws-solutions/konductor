@@ -28,7 +28,7 @@ def test_the_scope_rule_names_no_example_a_task_could_check_for():
     # A named example would steer every document toward the same out-of-scope items.
     text = _text()
     rule = text[text.index("When the request asks for a requirements document"):text.index("Then write the detailed requirements.")]
-    for word in ("secret", "tenant", "such as", "e.g."):
+    for word in ("such as", "e.g.", "for example", "for instance"):
         assert word not in rule.lower()
 
 

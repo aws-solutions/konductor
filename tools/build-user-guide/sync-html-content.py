@@ -323,7 +323,7 @@ EDITS = [
      '"k":"user-story-writing","v":"Creates user stories with INVEST principles, epics, and acceptance criteria, from validated requirements or a rough ask. Scales to MVP (10-15), Production (20-30), or full scope (30-40 stories).'),
     ("skills catalog: user-story-writing reach",
      'REACH FOR IT: You need stories, epics or acceptance criteria, or want to turn a feature idea into backlog items. No requirements doc is needed. · DECLARED BY',
-     'REACH FOR IT: You need stories, epics or acceptance criteria, or want to turn a feature idea into backlog items. No requirements doc is needed. Or you need a requirements document: it opens with one in-scope and one out-of-scope sentence. · DECLARED BY'),
+     'REACH FOR IT: You need stories, epics or acceptance criteria, or want to turn a feature idea into backlog items. You can start without a requirements doc. Or you need one written: it opens with one in-scope and one out-of-scope sentence. · DECLARED BY'),
     ("skills catalog: system-design-patterns row",
      '"k":"system-design-patterns","v":"Guides system architecture design through a structured interview. Produces',
      '"k":"system-design-patterns","v":"Guides system architecture design through a structured interview, or works from existing requirements without one when you ask for no questions. Produces'),
