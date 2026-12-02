@@ -286,6 +286,170 @@ test('rules: no generic rule is a warning, not an error', () => {
   );
 });
 
+// `source` is optional provenance: the commit and skill-folder tree the rules were written from.
+const buildSource = () => ({
+  commit: 'a'.repeat(40),
+  tree: 'b'.repeat(40),
+  subject: {
+    sha256: helpers.makeFakeSha256('c'),
+    paths: ['brew-log/SKILL.md'],
+    unresolved: [],
+  },
+});
+const buildRulesWithSource = () => ({
+  ...helpers.goodRules(),
+  source: buildSource(),
+});
+const sourceErrors = (damagePath, value) =>
+  formats.validateRules(
+    damagePath
+      ? helpers.edit(buildRulesWithSource(), damagePath, value)
+      : buildRulesWithSource(),
+    KINDS.rules[2],
+  ).errors;
+
+test('rules: source is optional, and a rules file with a well-formed source is accepted', () => {
+  assert.deepEqual(
+    formats.validateRules(helpers.goodRules(), KINDS.rules[2]).errors,
+    [],
+  );
+  assert.deepEqual(sourceErrors(), []);
+  assert.deepEqual(
+    sourceErrors('source.subject.unresolved', ['brew-log/references/notes.md']),
+    [],
+  );
+});
+
+test('rules: source refuses an unknown field and a missing field in each of its objects', () => {
+  for (const objectPath of ['source', 'source.subject']) {
+    assert.match(
+      sourceErrors(`${objectPath}.zz_extra`, 1).join(),
+      /zz_extra: unknown field/,
+      objectPath,
+    );
+    const document = buildRulesWithSource();
+    const objectValue = objectPath
+      .split('.')
+      .reduce((node, key) => node[key], document);
+    for (const key of Object.keys(objectValue))
+      assert.match(
+        sourceErrors(`${objectPath}.${key}`, undefined).join(),
+        new RegExp(`${objectPath}.${key}: required field is missing`),
+        `${objectPath}.${key} removed`,
+      );
+  }
+});
+
+test('rules: source refuses a value of the wrong type or shape in every field', () => {
+  const badValues = [
+    ['source', 'text'],
+    ['source', null],
+    ['source', []],
+    ['source.commit', 'abc123'],
+    ['source.commit', 'A'.repeat(40)],
+    ['source.commit', 'a'.repeat(41)],
+    ['source.commit', 7],
+    ['source.tree', 'g'.repeat(40)],
+    ['source.subject', 'text'],
+    ['source.subject.sha256', 'abc'],
+    ['source.subject.sha256', 'C'.repeat(64)],
+    ['source.subject.paths', []],
+    ['source.subject.paths', 'brew-log/SKILL.md'],
+    ['source.subject.paths', ['/brew-log/SKILL.md']],
+    ['source.subject.paths', ['brew-log/../other/SKILL.md']],
+    ['source.subject.paths', ['SKILL.md']],
+    ['source.subject.paths', ['C:/brew-log/SKILL.md']],
+    ['source.subject.paths', ['brew-log//SKILL.md']],
+    ['source.subject.paths', ['brew-log/.']],
+    ['source.subject.paths', ['brew-log/./SKILL.md']],
+    ['source.subject.paths', ['brew-log/..']],
+    ['source.subject.paths', ['brew-log/references/../SKILL.md']],
+    ['source.subject.paths', ['brew-log/a/../../other/SKILL.md']],
+    ['source.subject.paths', [`brew-log/${'a'.repeat(300)}.md`]],
+    [
+      'source.subject.paths',
+      Array.from({ length: 65 }, (_entry, i) => `brew-log/f${i}.md`),
+    ],
+    [
+      'source.subject.unresolved',
+      Array.from({ length: 65 }, (_entry, i) => `brew-log/f${i}.md`),
+    ],
+    ['source.subject.paths', ['brew-log/references/']],
+    ['source.subject.paths', [7]],
+    ['source.subject.unresolved', 'brew-log/SKILL.md'],
+    ['source.subject.unresolved', ['/srv/brew-log/SKILL.md']],
+  ];
+  for (const [damagePath, value] of badValues)
+    assert.notDeepEqual(
+      sourceErrors(damagePath, value),
+      [],
+      `${damagePath} = ${JSON.stringify(value)}`,
+    );
+});
+
+test('rules: source paths may hold ".." inside a name, and a path of the longest allowed length passes', () => {
+  assert.deepEqual(
+    sourceErrors('source.subject.paths', [
+      'brew-log/a..b.md',
+      'brew-log/..hidden',
+      'brew-log/references/notes.v1.2.md',
+    ]),
+    [],
+  );
+  const longest = `brew-log/${'a'.repeat(256 - 'brew-log/'.length)}`;
+  assert.deepEqual(sourceErrors('source.subject.paths', [longest]), []);
+  assert.notDeepEqual(
+    sourceErrors('source.subject.paths', [`${longest}a`]),
+    [],
+  );
+});
+
+test('rules: source paths and unresolved entries must lie inside the skill of the rules file', () => {
+  for (const listName of ['paths', 'unresolved'])
+    assert.match(
+      sourceErrors(`source.subject.${listName}`, [
+        'brew-log/SKILL.md',
+        'other-skill/SKILL.md',
+      ]).join(),
+      new RegExp(
+        `source\\.subject\\.${listName}\\[1\\]: must be inside the skill folder "brew-log"`,
+      ),
+      listName,
+    );
+  assert.deepEqual(
+    sourceErrors('source.subject.paths', ['brew-log-extra/SKILL.md']).length,
+    1,
+    'a folder whose name only starts like the skill is another skill',
+  );
+});
+
+test('rules: a very long source path is refused quickly, not scanned segment by segment', () => {
+  const hostile = `a${'/a'.repeat(40000)}!`;
+  const started = Date.now();
+  assert.notDeepEqual(sourceErrors('source.subject.paths', [hostile]), []);
+  assert.ok(Date.now() - started < 500, 'took too long');
+});
+
+test('rules: a bad source is reported with the field it is in, and a rules file is still checked beside it', () => {
+  assert.match(
+    sourceErrors('source.commit', 'abc123').join(),
+    /source\.commit: must be a 40-character lowercase Git object id/,
+  );
+  assert.match(
+    sourceErrors('source.subject.paths.0', '/etc/passwd').join(),
+    /source\.subject\.paths\[0\]: must be a path below the skills folder/,
+  );
+  const withBadClass = helpers.edit(
+    buildRulesWithSource(),
+    'rules.0.class',
+    'optional',
+  );
+  assert.match(
+    formats.validateRules(withBadClass, KINDS.rules[2]).errors.join(),
+    /rules\[0\]\.class: must be one of/,
+  );
+});
+
 const makeWords = (count) =>
   Array.from({ length: count }, (_entry, i) => `w${i}`).join(' ');
 const makeRubric = (count) =>

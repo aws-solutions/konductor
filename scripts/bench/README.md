@@ -144,6 +144,8 @@ The rules of the skill that the benchmark checks.
 | `why`             | Text, may be blank.                                                                | For the person who reviews the baseline. No check or score reads it.                              |
 | `scenario_hint`   | Text: a situation where the rule matters.                                          | Helps whoever writes tasks make the rule matter.                                                  |
 
+A rules file may also carry an optional `source` object, which records the commit and the skill-folder tree the rules were written from: `{ "commit", "tree", "subject": { "sha256", "paths", "unresolved" } }`. `commit` and `tree` are 40-character lowercase Git object ids, `sha256` is 64 lowercase hex characters, and `paths` (1 to 64 entries) and `unresolved` (up to 64 entries) are paths of at most 256 characters inside the skill folder of the rules file, such as `plan-review/SKILL.md` for the skill `plan-review`: no `.` or `..` segment, no empty segment, and no path of another skill. A rules file without `source` hashed `SKILL.md` only. `source` is part of the bytes that `rules_sha256` in each task file hashes, so it is never edited after the tasks are written.
+
 ### Task file: `bench/baselines/<skill>/tasks-<batch>.json`
 
 The tasks of one batch, each with its checklist. The file name must say the batch: `tasks-b1.json` holds `"batch": "b1"`.
