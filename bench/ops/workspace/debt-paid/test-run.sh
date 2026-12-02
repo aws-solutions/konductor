@@ -11,11 +11,11 @@
 #   case 7: another paid job running, or another debt-paid run holding the lock, refuses --go before any call
 #   case 8: a call that writes no result is counted and stops the job, no retry
 #   case 9: a job with a Claude model, or a recheck by its writer's own family, is refused at --plan
-#   case 10: each wrapper runs its own job
 #   case 12: --call-worst: a call whose worst case would pass the cap is refused before it starts (a 22-credit call
-#            counts 22 against cap 50: 22 + 30 > 50, while 22 + 15 would fit); the ledger records worst=N; the wrapper
-#            passes the flag on
-#   cases 11 and 13 (the D-275 and D-284 wrappers) went with the wrappers (B-025 step 4, G5); their jobs stay in jobs.txt
+#            counts 22 against cap 50: 22 + 30 > 50, while 22 + 15 would fit); the ledger records worst=N
+#   cases 11 and 13 (the D-275 and D-284 wrappers) went with the wrappers (B-025 step 4, G5), and case 10 (the five
+#   one-line wrappers of D-123, D-132, D-137, D-159, D-167) in the 2026-12-02 cleanup (D-352): the owner runs
+#   `debt-paid/run.sh <ID>`, and case 1 plans every job in jobs.txt that way
 #   case 14: a kiro-cli whose sha256 is not KIRO_SHA, or a bare name, stops --go before any call (D-312)
 #   case 15: measured.txt sets a call's worst case by model, kind and bundle size: a glm-5 recheck of the large CardDemo
 #            bundle has worst 111 (D-275's 110.061) and is refused under cap 100 before it starts, and runs under cap 130;
@@ -133,13 +133,6 @@ JOBS="$T/jobs-claude.txt" run q X --plan; rc=$?
 printf 'cap Y 30\nY W1 write deepseek-3.2 - t5-qa-flaky-fix\nY R1 recheck deepseek-3.2 W1 t5-qa-flaky-fix\n' > "$T/jobs-same.txt"
 JOBS="$T/jobs-same.txt" run s Y --plan; rc=$?
 [ "$rc" = 1 ] && grep -q "R1 rechecks W1 with the writer's own family" "$T/log" && ok "same-family recheck refused" || bad "same family: rc $rc; $(tail -1 "$T/log")"
-
-# case 10
-for w in d132-map:D-132 d167-remap:D-167 d123-limiter:D-123 d159-rewrite:D-159 d137-refactor:D-137; do
-  f=$HERE/../run-debt-${w%%:*}.sh
-  ROOT="$T/wr" PIN_REPO="$PIN" PIN_CLEAN=0 KIRO="$T/kiro" HOST_CHECK=0 bash "$f" --plan > "$T/log" 2>&1
-  grep -q "job ${w#*:}:" "$T/log" && ok "run-debt-${w%%:*}.sh plans ${w#*:}" || { bad "wrapper ${w%%:*}"; tail -2 "$T/log"; }
-done
 
 # case 12
 : > "$T/calls"; rm -rf "$T/k"; STUB_CREDITS=22 run k D-123 --go --call-worst 40; rc=$?

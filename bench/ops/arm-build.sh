@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# build_arm and under_home, the konductor arm builder two ops scripts share (run-prompt-fix-arms.sh, run-v4-followups.sh).
+# build_arm and under_home, the konductor arm builder two ops scripts share (run-ctx-test.sh, run-v4-followups.sh).
 # Sourced after lib.sh, never run. bash only. The caller sets KSHA (the konductor base commit) and CACHE before it calls build_arm.
 
 # under_home PATH: true when PATH (resolved through its nearest existing parent) is under HOME.

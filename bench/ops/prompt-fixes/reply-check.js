@@ -22,7 +22,7 @@
 //   node reply-check.js compare --prompts DIR --reviews DIR [--out FILE]   free: both reviewers side by side, flagged
 // --early yes treats every run as stopped early (E5 to E7 are not reached). The caps are the owner's approval of
 // 2026-11-27 (300 credits for the runs and the Claude reviewer together, USD 0.50 for the panel); the owner script
-// run-prompt-fix-arms.sh reply-check passes them. The panel's majority is the verdict; Claude is shown beside it.
+// the study's owner script (run-prompt-fix-arms.sh, retired 2026-12-02) passed them. The panel's majority is the verdict; Claude is shown beside it.
 // The parts: reply-manifest.js (checks, reply shape, manifest), reply-score.js (scoring and prompts), reply-budget.js
 // (plan, caps, re-booking) and reply-review.js (review and compare). This file is the command line.
 

@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// Free helper of run-prompt-fix-arms.sh (bench/ops/workspace). No model call; reads files only.
+// Free helper of the prompt-fix study scripts (bench/ops/workspace; the first, run-prompt-fix-arms.sh, was retired
+// 2026-12-02). No model call; reads files only.
 //   node study.js cells STEP                    one "task arm rep" line per run of STEP, in run order
 //   node study.js forecast [RUNS]               JSON: per step (steps), the runs, the forecast credits per arm and in all,
 //                                               the cap, the per-run limit, the worst case (runs x per-run limit), the runs
@@ -44,7 +45,7 @@ const STEPS = {
   smoke8: { tasks: SMOKE_TASKS, arms: ['vanilla', 'konductor-adaptive'], reps: 1, cap: 100, runLimit: 25, alt: true },
   smoke12: { tasks: SMOKE_TASKS, reps: 1, cap: 170, runLimit: 25, alt: true },
   // A and B: the owner raised the caps to keep all three arms (2026-11-28 ~22:10 UTC, for headroom after smoke8); they were
-  // 800 and 700. A plan frozen before keeps its old caps until run-prompt-fix-arms.sh repin-plan records these.
+  // 800 and 700. A plan frozen before kept its old caps until the study's repin-plan step recorded these.
   A: { tasks: byRow(1, 9), reps: 3, cap: 2300, runLimit: 100 },
   B: { tasks: byRow(10, 14), reps: 3, cap: 2200, runLimit: 100 },
   C: { tasks: [CX.id], reps: 3 * cxPerRep <= CX.cap ? 3 : 2, cap: CX.cap, runLimit: CX.softWorst, soft: true },

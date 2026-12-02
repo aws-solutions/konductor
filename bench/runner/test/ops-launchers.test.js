@@ -104,6 +104,23 @@ test('bench/ops/README.md lists every versioned file', () => {
   assert.deepEqual(missing, []);
 });
 
+// The other half of the README rule (bench/ops/README.md, "Keep this README with the scripts"): a commit that
+// deletes or renames a script drops or renames its rows too, so no file row names a script that is gone.
+test('bench/ops/README.md has no file row for a script that is gone', () => {
+  // Sections of the other folders (quiet-host/, refactor-regression/) name a file by its base name.
+  const names = new Set();
+  const walk = (rel) => {
+    for (const e of fs.readdirSync(path.join(OPS, rel), { withFileTypes: true })) {
+      const r = path.posix.join(rel, e.name);
+      if (e.isDirectory()) walk(r);
+      else names.add(r.replace(/^(workspace|next-experiment-2026-11-22)\//, '')).add(e.name);
+    }
+  };
+  walk('.');
+  const gone = [...readmeRows()].filter((name) => /\.sh$/.test(name) && !names.has(name.replace(/^\.\//, '')));
+  assert.deepEqual(gone, [], 'drop or rename these README rows in the commit that removed or renamed the script');
+});
+
 test('--check: a workspace of launchers passes; a plain copy, an unversioned script and a dangling launcher fail', (t) => {
   const { ws, stub } = setUp(t);
   assert.equal(make(ws, stub).status, 0);
@@ -143,7 +160,7 @@ test('a file that is not a launcher is refused without --replace, and a rerun ov
 });
 
 // The owner scripts that take the workspace from KONDUCTOR_WS and stop (exit 2) without it (DEBT D-343).
-const OWNER = ['workspace/run-owner-queue.sh', 'workspace/run-owner-restart.sh'];
+const OWNER = ['workspace/run-owner-queue.sh'];
 
 test('named files: only their launchers are written, and a name that is not versioned is refused', (t) => {
   const { ws, stub } = setUp(t);
@@ -155,7 +172,7 @@ test('named files: only their launchers are written, and a name that is not vers
   assert.match(bad.stderr, /not a versioned file under bench\/ops: workspace\/run-not-there\.sh/);
 });
 
-test('the owner launchers set KONDUCTOR_WS, so the real queue, restart and early-judge scripts pass their D-343 stop', (t) => {
+test('the owner launchers set KONDUCTOR_WS, so the real owner scripts pass their D-343 stop', (t) => {
   const { ws } = setUp(t);
   // KONDUCTOR_OPS names the checkout each script runs from (its own, as the owner command lines say); here this repo.
   const repo = path.resolve(OPS, '..', '..');

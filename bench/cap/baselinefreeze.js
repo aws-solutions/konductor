@@ -4,7 +4,7 @@
 // The owner's sign-off of a draft skill baseline and its move into the frozen folder (D-306), free:
 //   cap baseline-sign    shows one draft skill folder's files and their digest; with --by NAME --yes it records the
 //                        sign-off of those exact bytes in bench/cap/baseline-signoffs.json (the sha-pinned pattern of
-//                        run-prompt-fix-arms.sh sign-carddemo-key)
+//                        the prompt-fix study's CardDemo key sign-off)
 //   cap baseline-freeze  copies a signed draft folder into bench/cap/baselines (replacing an old baseline of the same
 //                        skill) and merges its MANIFEST.json entries; it refuses unless the sign-off names the folder's
 //                        current digest, and puts everything back when the frozen folder then fails the verifier
