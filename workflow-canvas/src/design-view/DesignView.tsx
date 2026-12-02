@@ -57,6 +57,7 @@ import {
   fileBlocker,
   insertionBlocker,
   KNOWN_AGENTS,
+  moveBlocker,
   MAX_STAGES,
   nextStageName,
   outputsBlocker,
@@ -769,8 +770,12 @@ export function DesignView({
       (checkFieldFailure !== undefined || doneWhenFailure !== undefined));
   const pageRefusal = fieldRefusal ? undefined : refusal;
   const paramsMessage = paramsSourceBlocker ?? pageRefusal;
+  // Why a stage cannot be moved right now: a change the draft cannot take at
+  // all, or a save in flight. A move adds no stage, so the stage limit below
+  // has no say in it, and this is the reason `moveBlocker` starts from.
+  const moveDisabledReason = insertionBlocker(state);
   const insertDisabledReason =
-    insertionBlocker(state) ??
+    moveDisabledReason ??
     (!canAddStage(state.draft)
       ? `A recipe has at most ${MAX_STAGES} stages.`
       : undefined);
@@ -786,6 +791,47 @@ export function DesignView({
       }));
     },
     [editor, insertDisabledReason, state.draft],
+  );
+
+  // What a refused move said. It is shown until the next move is tried, so
+  // the reason stays on the page while the person reads it.
+  const [moveMessage, setMoveMessage] = useState<string>();
+  const moveTo = useCallback(
+    (stageId: string, to: number) => {
+      const place = state.draft.stages.findIndex(
+        (candidate) => candidate.id === stageId,
+      );
+      if (place < 0 || to === place) return;
+      const blocker = moveBlocker(state, stageId, to);
+      if (blocker !== undefined) {
+        setMoveMessage(blocker);
+        setAnnouncement(({ count }) => ({ text: blocker, count: count + 1 }));
+        return;
+      }
+      const stage = state.draft.stages[place]!;
+      setMoveMessage(undefined);
+      editor.move(stageId, to);
+      setAnnouncement(({ count }) => ({
+        text: `Stage ${stage.name} moved to step ${to + 1} of ${state.draft.stages.length}.`,
+        count: count + 1,
+      }));
+    },
+    [editor, state],
+  );
+  // Where a card dropped at `index` lands: dropping below where it came from
+  // leaves one fewer card above it.
+  const moveToDrop = useCallback(
+    (nodeId: string, index: number) => {
+      const stageId = state.draft.stages.find(
+        (candidate) => stageNodeId(candidate.id) === nodeId,
+      )?.id;
+      if (stageId === undefined) return;
+      const from = state.draft.stages.findIndex(
+        (candidate) => candidate.id === stageId,
+      );
+      moveTo(stageId, index > from ? index - 1 : index);
+    },
+    [moveTo, state.draft.stages],
   );
 
   // Why the text cannot be typed into now, if it cannot: read-only, a load,
@@ -1062,6 +1108,16 @@ export function DesignView({
             {linkMessage}
           </Alert>
         )}
+        {moveMessage && (
+          <Alert
+            type="warning"
+            data-testid="move-refused"
+            dismissible
+            onDismiss={() => setMoveMessage(undefined)}
+          >
+            {moveMessage}
+          </Alert>
+        )}
         <DesignerLayout
           drawing={
             <WorkflowCanvas
@@ -1090,6 +1146,12 @@ export function DesignView({
                   ...(editable ? {} : { disabledReason: READ_ONLY_REASON }),
                   onClick: onRedo,
                 },
+              }}
+              reorder={{
+                ...(moveDisabledReason === undefined
+                  ? {}
+                  : { disabledReason: moveDisabledReason }),
+                onMove: moveToDrop,
               }}
               linking={{
                 onLink: linkStages,
@@ -1198,6 +1260,22 @@ export function DesignView({
               editor.setPrompt(picked.id, typed);
             }
           }}
+          {...(picked
+            ? {
+                onStageMove: (direction: 'up' | 'down') =>
+                  moveTo(
+                    picked.id,
+                    pickedIndex + (direction === 'up' ? -1 : 1),
+                  ),
+                moveUpDisabled: pickedIndex <= 0,
+                moveDownDisabled:
+                  pickedIndex < 0 ||
+                  pickedIndex >= state.draft.stages.length - 1,
+                ...(moveDisabledReason === undefined
+                  ? {}
+                  : { moveDisabledReason }),
+              }
+            : {})}
           onStageDelete={() => {
             if (
               !picked ||

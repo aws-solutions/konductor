@@ -521,9 +521,11 @@ The rest wraps the core, so the rules can be tested without a browser:
   draw: loading, error, or empty (no file yet, or a file with errors, with
   their messages). Once there is one, the Design and Run views draw it (next section).
 - `canvas/` draws the graph with [React Flow](https://reactflow.dev)
-  (`@xyflow/react`). Nodes cannot be moved, and run-order handles cannot be
-  connected. In the Design view, dedicated data handles create output links,
-  and each one says on hover what dragging it does.
+  (`@xyflow/react`). The canvas does not move a node itself and run-order
+  handles cannot be connected; a stage card is dragged by its grip, which
+  changes the order of the stages rather than the place of the card. In the
+  Design view, dedicated data handles create output links, and each one says
+  on hover what dragging it does.
   The view can be panned and zoomed with the corner zoom buttons, fitted again
   with **Fit** on the floor bar, and read as a whole on the map in its bottom
   right corner. The map is only read: React Flow draws it as an image no key
@@ -596,8 +598,7 @@ editable stage fields (`name`, `agent` and `prompt`) above the other
 server-listed fields, which stay read-only. `outcome` is included there when
 the stage declares it. **Delete stage** stays at the bottom. A stage may also
 have a `prompt_file`, which the page shows as a read-only path and a save
-keeps. The stages run in the order they are listed, and there is no way to
-reorder them yet.
+keeps. **Move up** and **Move down** sit above it.
 
 The **YAML** pane edits the whole file. Typing over it freezes Add and every
 stage field until that raw edit is saved or typed back. **Save** writes the
@@ -633,6 +634,20 @@ including when the editor already holds a different raw text.
 - **Outputs** edits each `stages[].outputs` declaration as a name and path row. Add and remove change only that stage's output mapping. Output names are checked against the contract before the writer runs. The writer changes scalar ranges in place, supports block and flow mappings, and refuses structural edits that could move a comment, anchor, alias, tag or duplicate key.
 - **Checks** opens from the intent card and edits `intent.accept` file and run checks. Run arguments use one line each; a blank line is a row error and holds Save back, since it would otherwise pass an empty argument the check really runs with, and an argument meant to be empty goes in through the YAML tab, which writes the whole file. A stage's **done_when** picker lists the declared check ids. Both writers change only their source ranges and refuse comments or YAML metadata they cannot keep safely. Each write is read back, and one whose values do not parse back as the ones typed is refused with the same kind of reason.
 - **Data links** draw each valid `{stage.output}` reference as a green edge whose output name rides it as a small pill. Dragging between stage data ports or choosing **Link output to...** appends a `Read {stage.output}.` line to a later editable prompt. A source with no output first asks for a valid output name and path; a source with several asks which output to use. Cancel changes nothing. A link to the same or an earlier stage, a `prompt_file`, or a prompt whose bytes cannot be preserved shows its reason. Delete, Backspace or the selected edge's menu removes only a line created by the link action. An authored reference stays in the prompt and opens that stage for editing.
+- **Move up** and **Move down** put the picked stage one place earlier or
+  later in the run order, and say which step it went to. They are the keyboard
+  path to the grip of a card, which drags to the same places. The stages run in the order they are listed, so a move
+  rewrites that order in the file: the writer moves the whole item of a stage
+  with the comments in front of it and keeps every other byte, as it does for
+  an add or a delete. A move is refused, with its reason on the page, when it
+  would leave a stage reading the output of a stage that comes after it (a run
+  reads a stage's output only once that stage has run), and when the writer
+  cannot move the items of the file in place, in which case its own reason is
+  given. A stage that reads its own output is left alone by that rule, since a
+  reference may name the same stage, so such a recipe reorders like any other.
+  Both buttons and the grips go away, with the reason, while stage edits are
+  frozen or a save is in flight; the stage limit does not touch them, because a
+  move adds no stage. Undo takes a move back like any other edit.
 - **Delete stage** removes the stage, selects the one before it (or the next,
   for the first) and moves focus to its name. A workflow keeps at least one
   stage, so it is off for the last.

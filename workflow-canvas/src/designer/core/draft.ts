@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { EditableCheck, ParamView, StageKeys } from '../../api/types';
+import { movedStages, placeOf } from './stage-order';
 
 /** A parameter declaration being edited. */
 export interface DraftParam {
@@ -609,6 +610,17 @@ export function removeStage(draft: Draft, id: string): Draft {
   if (!canRemoveStage(draft)) return draft;
   const stages = draft.stages.filter((stage) => stage.id !== id);
   return stages.length === draft.stages.length ? draft : { ...draft, stages };
+}
+
+/**
+ * The draft with the stage `id` at the place `to`, counting places in the
+ * list as it stands. The draft is returned as it is when there is no such
+ * stage, or when it is there already.
+ */
+export function moveStage(draft: Draft, id: string, to: number): Draft {
+  const from = placeOf(draft.stages, id);
+  const stages = movedStages(draft.stages, from, to);
+  return stages === draft.stages ? draft : { ...draft, stages };
 }
 
 /**

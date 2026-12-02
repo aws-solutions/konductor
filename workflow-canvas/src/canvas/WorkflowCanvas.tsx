@@ -28,7 +28,7 @@ import {
 } from 'react';
 import { DATA_IN, DATA_OUT, type CanvasGraph, type GraphEdge } from '../graph';
 import './canvas.css';
-import { AGENT_DRAG_TYPE } from './agent-drag';
+import { AGENT_DRAG_TYPE, STAGE_DRAG_TYPE } from './agent-drag';
 import {
   DETAIL_ARIA_LABELS,
   READ_ONLY_ARIA_LABELS,
@@ -38,6 +38,7 @@ import { DataLoopEdge } from './DataLoopEdge';
 import { FitWhenGrown } from './FitWhenGrown';
 import { FloorBar, type FloorProps } from './FloorBar';
 import { IntentNode, StageNode } from './nodes';
+import { ReorderContext } from './reorder-context';
 import { markSelectable } from './selection';
 import { CANVAS_HEIGHT, FIT_OPTIONS, MINIMAP_SIZE, MIN_ZOOM } from './view';
 
@@ -119,6 +120,18 @@ export interface CanvasInsertion {
   onInsert(index: number, agent: string): void;
 }
 
+/** Moves a stage to another place in the run order. */
+export interface CanvasReorder {
+  /** Why no stage can be moved now. Without it, they can. */
+  disabledReason?: string;
+  /**
+   * Called with the id of the node that was dragged and the place it was
+   * dropped at, counting the cards as they stand. The caller works out the
+   * place in the list and may refuse the move with a reason of its own.
+   */
+  onMove(nodeId: string, index: number): void;
+}
+
 function stageElements(root: HTMLElement): HTMLElement[] {
   return [
     ...root.querySelectorAll<HTMLElement>('.react-flow__node-stage'),
@@ -160,12 +173,15 @@ export function WorkflowCanvas({
   selection,
   insertion,
   linking,
+  reorder,
   floor,
 }: {
   graph: CanvasGraph;
   selection?: CanvasSelection;
   insertion?: CanvasInsertion;
   linking?: CanvasLinking;
+  /** Moves a stage in the run order. Without it, no card can be dragged. */
+  reorder?: CanvasReorder;
   /** The bar above the drawing. Without it the drawing has none. */
   floor?: FloorProps;
 }) {
@@ -322,23 +338,35 @@ export function WorkflowCanvas({
     },
     [onSelect],
   );
+  // What a drag over the drawing would do: add a stage from the tray, or move
+  // the one being dragged. Either way the place it would land is marked.
+  const carried = useCallback(
+    (types: readonly string[]) => {
+      if (
+        insertion &&
+        !insertion.disabledReason &&
+        types.includes(AGENT_DRAG_TYPE)
+      ) {
+        return 'copy' as const;
+      }
+      if (reorder && !reorder.disabledReason && types.includes(STAGE_DRAG_TYPE))
+        return 'move' as const;
+      return undefined;
+    },
+    [insertion, reorder],
+  );
   const onDragOver = useCallback(
     (event: DragEvent<HTMLDivElement>) => {
-      if (
-        !insertion ||
-        insertion.disabledReason ||
-        !event.dataTransfer.types.includes(AGENT_DRAG_TYPE)
-      ) {
-        return;
-      }
+      const effect = carried(event.dataTransfer.types);
+      if (!effect) return;
       event.preventDefault();
-      event.dataTransfer.dropEffect = 'copy';
+      event.dataTransfer.dropEffect = effect;
       markDrop(
         event.currentTarget,
         dropIndex(event.currentTarget, event.clientY),
       );
     },
-    [insertion],
+    [carried],
   );
   const onDragLeave = useCallback((event: DragEvent<HTMLDivElement>) => {
     const next = event.relatedTarget;
@@ -348,15 +376,20 @@ export function WorkflowCanvas({
   }, []);
   const onDrop = useCallback(
     (event: DragEvent<HTMLDivElement>) => {
-      if (!insertion || insertion.disabledReason) return;
-      const agent = event.dataTransfer.getData(AGENT_DRAG_TYPE);
-      if (!agent) return;
+      const effect = carried(event.dataTransfer.types);
+      if (!effect) return;
       event.preventDefault();
       const index = dropIndex(event.currentTarget, event.clientY);
       markDrop(event.currentTarget);
-      insertion.onInsert(index, agent);
+      if (effect === 'copy') {
+        const agent = event.dataTransfer.getData(AGENT_DRAG_TYPE);
+        if (agent) insertion?.onInsert(index, agent);
+        return;
+      }
+      const node = event.dataTransfer.getData(STAGE_DRAG_TYPE);
+      if (node) reorder?.onMove(node, index);
     },
-    [insertion],
+    [carried, insertion, reorder],
   );
 
   const onConnect = useCallback(
@@ -405,89 +438,93 @@ export function WorkflowCanvas({
 
   return (
     <ReactFlowProvider>
-      <div
-        ref={root}
-        className="wf-canvas"
-        role="region"
-        aria-label="Workflow graph"
-        onClick={onClick}
-        onKeyDown={onKeyDown}
-        onDragOver={onDragOver}
-        onDragLeave={onDragLeave}
-        onDrop={onDrop}
-        title={insertion?.disabledReason}
+      <ReorderContext.Provider
+        value={reorder !== undefined && reorder.disabledReason === undefined}
       >
-        {floor && <FloorBar {...floor} />}
-        {/* The drawing keeps its full height whether there is a bar above it
+        <div
+          ref={root}
+          className="wf-canvas"
+          role="region"
+          aria-label="Workflow graph"
+          onClick={onClick}
+          onKeyDown={onKeyDown}
+          onDragOver={onDragOver}
+          onDragLeave={onDragLeave}
+          onDrop={onDrop}
+          title={insertion?.disabledReason}
+        >
+          {floor && <FloorBar {...floor} />}
+          {/* The drawing keeps its full height whether there is a bar above it
             or not, so the fit and the zoom floor do not depend on the bar. */}
-        <div className="wf-canvas-flow" style={{ height: CANVAS_HEIGHT }}>
-          {selectedLink && (
-            <div className="wf-link-menu">
-              <ButtonDropdown
-                items={[{ id: 'delete', text: 'Delete link' }]}
-                disabled={selectedDeleteReason !== undefined}
-                disabledReason={selectedDeleteReason}
-                onItemClick={({ detail }) => {
-                  if (detail.id === 'delete') removeLink(selectedLink);
-                }}
-              >
-                Link actions
-              </ButtonDropdown>
-            </div>
-          )}
-          <ReactFlow
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={NODE_TYPES}
-            edgeTypes={EDGE_TYPES}
-            defaultEdgeOptions={EDGE_OPTIONS}
-            nodesDraggable={false}
-            nodesConnectable={
-              linking?.onLink !== undefined &&
-              linking.disabledReason === undefined
-            }
-            elementsSelectable={onSelect !== undefined}
-            edgesFocusable={linking !== undefined}
-            edgesReconnectable={false}
-            onConnect={onConnect}
-            onEdgesChange={onEdgesChange}
-            onEdgesDelete={onEdgesDelete}
-            onEdgeClick={onEdgeClick}
-            onEdgeContextMenu={onEdgeContextMenu}
-            onNodesChange={onNodesChange}
-            ariaLabelConfig={ariaLabels}
-            zoomOnScroll={false}
-            preventScrolling={false}
-            minZoom={MIN_ZOOM}
-            fitView
-            fitViewOptions={FIT_OPTIONS}
-          >
-            <FitWhenGrown count={graph.nodes.length} />
-            <Background
-              variant={BackgroundVariant.Dots}
-              color="var(--wf-canvas-dots)"
-            />
-            {/* No fit button here: the floor bar's Fit is the one fit
-                control. React Flow's own button takes this component's
-                `fitViewOptions`, which would leave out the map's gutter and
-                put the last card's right port back under the map. */}
-            <Controls showInteractive={false} showFitView={false} />
-            {/* The map shows where the view sits and is not operated: React
-                Flow draws it as an image no key can reach, so panning and
-                zooming it would be for pointers only. The zoom controls and
-                Fit stay the one path to the view. */}
-            <MiniMap
-              style={MINIMAP_SIZE}
-              ariaLabel="Map of the whole drawing"
-              nodeColor="var(--wf-minimap-node)"
-              nodeStrokeWidth={0}
-              maskColor="transparent"
-              maskStrokeColor="var(--wf-focus)"
-              maskStrokeWidth={3}
-            />
-          </ReactFlow>
+          <div className="wf-canvas-flow" style={{ height: CANVAS_HEIGHT }}>
+            {selectedLink && (
+              <div className="wf-link-menu">
+                <ButtonDropdown
+                  items={[{ id: 'delete', text: 'Delete link' }]}
+                  disabled={selectedDeleteReason !== undefined}
+                  disabledReason={selectedDeleteReason}
+                  onItemClick={({ detail }) => {
+                    if (detail.id === 'delete') removeLink(selectedLink);
+                  }}
+                >
+                  Link actions
+                </ButtonDropdown>
+              </div>
+            )}
+            <ReactFlow
+              nodes={nodes}
+              edges={edges}
+              nodeTypes={NODE_TYPES}
+              edgeTypes={EDGE_TYPES}
+              defaultEdgeOptions={EDGE_OPTIONS}
+              nodesDraggable={false}
+              nodesConnectable={
+                linking?.onLink !== undefined &&
+                linking.disabledReason === undefined
+              }
+              elementsSelectable={onSelect !== undefined}
+              edgesFocusable={linking !== undefined}
+              edgesReconnectable={false}
+              onConnect={onConnect}
+              onEdgesChange={onEdgesChange}
+              onEdgesDelete={onEdgesDelete}
+              onEdgeClick={onEdgeClick}
+              onEdgeContextMenu={onEdgeContextMenu}
+              onNodesChange={onNodesChange}
+              ariaLabelConfig={ariaLabels}
+              zoomOnScroll={false}
+              preventScrolling={false}
+              minZoom={MIN_ZOOM}
+              fitView
+              fitViewOptions={FIT_OPTIONS}
+            >
+              <FitWhenGrown count={graph.nodes.length} />
+              <Background
+                variant={BackgroundVariant.Dots}
+                color="var(--wf-canvas-dots)"
+              />
+              {/* No fit button here: the floor bar's Fit is the one fit
+                  control. React Flow's own button takes this component's
+                  `fitViewOptions`, which would leave out the map's gutter
+                  and put the last card's right port back under the map. */}
+              <Controls showInteractive={false} showFitView={false} />
+              {/* The map shows where the view sits and is not operated: React
+                  Flow draws it as an image no key can reach, so panning and
+                  zooming it would be for pointers only. The zoom controls and
+                  Fit stay the one path to the view. */}
+              <MiniMap
+                style={MINIMAP_SIZE}
+                ariaLabel="Map of the whole drawing"
+                nodeColor="var(--wf-minimap-node)"
+                nodeStrokeWidth={0}
+                maskColor="transparent"
+                maskStrokeColor="var(--wf-focus)"
+                maskStrokeWidth={3}
+              />
+            </ReactFlow>
+          </div>
         </div>
-      </div>
+      </ReorderContext.Provider>
     </ReactFlowProvider>
   );
 }

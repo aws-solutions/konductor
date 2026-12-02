@@ -27,6 +27,8 @@ export interface Editor {
   select(id: string): void;
   add(): void;
   insert(index: number, agent: string): void;
+  /** Puts the stage at the place `to`, counting places as they stand. */
+  move(id: string, to: number): void;
   rename(id: string, name: string): void;
   setAgent(id: string, agent: string): void;
   setPrompt(id: string, prompt: string): void;
@@ -171,6 +173,7 @@ export function useEditor(
         removeParam: (id) => dispatch({ type: 'remove-param', id }),
         setText: (text) => dispatch({ type: 'set-text', text }),
         remove: (id) => dispatch({ type: 'remove', id }),
+        move: (id, to) => dispatch({ type: 'move', id, to }),
         save,
         reload,
       },

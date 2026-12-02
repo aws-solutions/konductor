@@ -23,8 +23,11 @@ import {
 } from './card-shape';
 import { StopMark } from '../canvas-parts/StopMark';
 import { agentColor } from './agent-badge';
+import { useContext, type DragEvent } from 'react';
 import { AgentGlyph, agentKindLabel } from './agent-icon';
-import { DATA_IN_HINT, DATA_OUT_HINT } from './port-hints';
+import { STAGE_DRAG_TYPE } from './agent-drag';
+import { DATA_IN_HINT, DATA_OUT_HINT, STAGE_DRAG_HINT } from './port-hints';
+import { ReorderContext } from './reorder-context';
 
 type FlowNode<N extends { type: string; data: Record<string, unknown> }> = Node<
   N['data'],
@@ -283,7 +286,15 @@ function RunBlock({
 }
 
 /** One stage: its name, then its agent and harness, with run order in and out. */
-export function StageNode({ data }: NodeProps<FlowNode<StageGraphNode>>) {
+export function StageNode({ id, data }: NodeProps<FlowNode<StageGraphNode>>) {
+  const movable = useContext(ReorderContext);
+  // Only the grip starts the drag, not the whole card: a drag that began
+  // anywhere on the card would take the pointer away from the data dots, and
+  // a link is drawn by dragging one of those.
+  const onDragStart = (event: DragEvent<HTMLSpanElement>) => {
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData(STAGE_DRAG_TYPE, id);
+  };
   return (
     <div
       className="wf-node wf-node-stage"
@@ -302,6 +313,16 @@ export function StageNode({ data }: NodeProps<FlowNode<StageGraphNode>>) {
       <div className="wf-stage-step" aria-hidden="true">
         {data.step}
       </div>
+      {movable && (
+        <span
+          className="wf-stage-grip nodrag nopan"
+          data-testid={`stage-grip-${data.name}`}
+          title={STAGE_DRAG_HINT}
+          draggable
+          onDragStart={onDragStart}
+          aria-hidden="true"
+        />
+      )}
       <div
         className="wf-agent-badge"
         data-color={agentColor(data.agent)}

@@ -582,7 +582,7 @@ describe('DesignView, a read-only workflow', () => {
         .hasAttribute('disabled'),
     ).toBe(true);
 
-    const controls = ['Save', 'Delete stage'];
+    const controls = ['Save', 'Delete stage', 'Move down'];
     const add = screen.getByRole('button', { name: /^Add agent-/ });
     expect(isOff(add)).toBe(true);
     for (const label of controls) expect(isOff(button(label))).toBe(true);
@@ -650,6 +650,47 @@ describe('DesignView, a read-only workflow', () => {
       });
       expect(yaml.value).toBe(HELLO_TEXT);
     }
+  });
+});
+
+describe('DesignView, moving a stage', () => {
+  it('keeps a grip on every card at the stage limit, where Add stops', async () => {
+    const { editorOf } = drawn();
+    await settle();
+    await act(async () => {
+      for (let n = 0; n < MAX_STAGES; n += 1) editorOf().add();
+    });
+    await settle();
+
+    // A move adds no stage, so the limit that takes Add away leaves every
+    // grip in place.
+    expect(screen.getAllByTestId(/^stage-grip-/)).toHaveLength(MAX_STAGES);
+    expect(isOff(screen.getByRole('button', { name: /^Add agent-/ }))).toBe(
+      true,
+    );
+  });
+
+  it('takes both move buttons away while the text is typed over', async () => {
+    drawn();
+    await settle();
+    await typeInto(
+      screen.getByTestId('yaml-text'),
+      HELLO_TEXT.replace('name: draft', 'name: drafting'),
+    );
+    await settle();
+    await openProperties();
+
+    for (const label of ['Move up', 'Move down']) {
+      expect(isOff(button(label))).toBe(true);
+    }
+    const down = button('Move down');
+    await act(async () => down.focus());
+    const cloudscape = wrapper()
+      .findAllButtons()
+      .find((one) => one.getElement() === down);
+    expect(
+      cloudscape?.findDisabledReason()?.getElement().textContent,
+    ).toContain('typed over');
   });
 });
 

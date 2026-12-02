@@ -1299,3 +1299,73 @@ describe('set-prompt', () => {
     expect(canSave(saved)).toBe(false);
   });
 });
+
+describe('reduce, moving a stage', () => {
+  const names = (state: EditState) =>
+    state.draft.stages.map((stage) => stage.name);
+
+  it('puts the stage at the place asked for and keeps it selected', () => {
+    const start = opened();
+    const second = start.draft.stages[1]!.id;
+
+    const next = run(start, { type: 'move', id: second, to: 0 });
+
+    expect(names(next)).toEqual(['review', 'draft']);
+    expect(next.selectedId).toBe(second);
+    expect(next.revision).toBeGreaterThan(start.revision);
+  });
+
+  it('writes the file in the new order, with every other byte kept', () => {
+    const start = opened();
+    const next = run(start, {
+      type: 'move',
+      id: start.draft.stages[1]!.id,
+      to: 0,
+    });
+    const text = textOf(next);
+
+    expect(text).toBeDefined();
+    expect(text!.indexOf('name: review')).toBeLessThan(
+      text!.indexOf('name: draft'),
+    );
+    expect([...text!].sort().join('')).toBe([...HELLO_TEXT].sort().join(''));
+  });
+
+  it('leaves the draft alone for a place it already holds', () => {
+    const start = opened();
+
+    const next = run(start, {
+      type: 'move',
+      id: start.draft.stages[0]!.id,
+      to: 0,
+    });
+
+    expect(next).toBe(start);
+  });
+
+  it('leaves the draft alone when a reference would then point forward', () => {
+    const linked = run(opened(), {
+      type: 'add-output',
+      stageId: opened().draft.stages[0]!.id,
+    });
+    const first = linked.draft.stages[0]!;
+    const second = linked.draft.stages[1]!;
+    const withOutput = run(linked, {
+      type: 'set-output',
+      stageId: first.id,
+      outputId: first.outputs![0]!.id,
+      output: { name: 'notes', path: 'notes.md' },
+    });
+    const withLink = run(withOutput, {
+      type: 'link-output',
+      sourceId: first.id,
+      targetId: second.id,
+      outputName: 'notes',
+    });
+
+    const next = run(withLink, { type: 'move', id: second.id, to: 0 });
+
+    expect(next).toBe(withLink);
+    expect(names(next)).toEqual(['draft', 'review']);
+  });
+});

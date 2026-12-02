@@ -45,6 +45,7 @@ export {
   fileBlocker,
   formTextOf,
   insertionBlocker,
+  moveBlocker,
   isDirty,
   outputsBlocker,
   paramsBlocker,

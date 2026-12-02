@@ -13,3 +13,7 @@ export const DATA_IN_HINT = 'Drop an output here to give it to this stage';
 
 /** The one line that says what to do with a card of the components tray. */
 export const DRAG_HINT = 'Drag onto the drawing, or press Enter';
+
+/** What dragging a stage card does, which the card says on hover. */
+export const STAGE_DRAG_HINT =
+  'Drag to another place in the order, or use Move up and Move down';
