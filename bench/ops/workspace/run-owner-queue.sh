@@ -32,14 +32,12 @@
 # Log: one line per event in $QLOG; at the end $QDIR/summary.txt has one line per step (ok, done (partial: ...), FAILED, not run).
 # A step that stops at its own cap with runs left exits 4 with a PARTIAL line: the queue marks it done (partial), keeps that line
 # in the step's done mark and goes on to the next step; any other non-zero exit is a failure and stops the queue.
-# While run-judge-steps-early.sh holds $EARLY_LOCK (it runs the judge-only steps beside the study chain), a step waits for it, then
-# reads its done mark again, so a chain that ends mid-step never starts that step twice.
-# Test overrides (each needs a test QUEUE_LOCK): R, S, QDIR, QLOG, REST_LOCK, POLL_S, KBIN, KBIN_SHA, LOAD_FILE, LOAD_WAIT_MAX, EARLY_LOCK.
+# Test overrides (each needs a test QUEUE_LOCK): R, S, QDIR, QLOG, REST_LOCK, POLL_S, KBIN, KBIN_SHA, LOAD_FILE, LOAD_WAIT_MAX.
 set -u -o pipefail
 
 REAL_QUEUE_LOCK=/var/tmp/konductor-owner-queue.lock
 if [ -z "${QUEUE_LOCK:-}" ] || [ "$QUEUE_LOCK" = "$REAL_QUEUE_LOCK" ]; then
-  for v in R S QDIR QLOG REST_LOCK POLL_S KBIN KBIN_SHA LOAD_FILE LOAD_WAIT_MAX EARLY_LOCK; do
+  for v in R S QDIR QLOG REST_LOCK POLL_S KBIN KBIN_SHA LOAD_FILE LOAD_WAIT_MAX; do
     if [ -n "${!v:-}" ]; then echo "refusing: $v is set (a test override) but QUEUE_LOCK is not a test lock" >&2; exit 2; fi
   done
 fi
@@ -62,7 +60,6 @@ KBIN=${KBIN:-/var/tmp/k2x2/bin/kiro-cli-3.7.0/kiro-cli}
 KBIN_SHA=${KBIN_SHA:-0ce273779a370e22d5ea1809a373d320c64c00dba0409a0ed9e9def2ab587874}
 LOAD_FILE=${LOAD_FILE:-/proc/loadavg}
 LOAD_WAIT_MAX=${LOAD_WAIT_MAX:-24}
-EARLY_LOCK=${EARLY_LOCK:-/var/tmp/konductor-judge-early.lock}
 ARM_HASH=e978eb0f999a1ed9de04ca3468ebbdb07b79f879e71b7f6b5252b6b79f4be8d0
 PROFILE=default
 W=$R/bench/ops/workspace
@@ -156,10 +153,6 @@ run_step() {
   local name=$1 kind=$2 cap=$3 envs=$4 cmd=$5 rc=0 out
   local -a A=()
   out=$QDIR/$(echo "$name" | tr ' ' '-').log
-  if [ -e "$EARLY_LOCK" ] && ! flock -n "$EARLY_LOCK" true 2> /dev/null; then
-    say "$name: waiting for the early judge steps ($EARLY_LOCK held)"
-    while ! flock -n "$EARLY_LOCK" true 2> /dev/null; do sleep "$POLL_S"; done
-  fi
   if [ -e "$(mark_of "$name")" ]; then say "$name: skipped (done)"; return 0; fi
   pin_ok || stop "$KBIN is not the pinned kiro-cli before $name; the queue stops"
   case "$kind" in

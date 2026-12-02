@@ -50,7 +50,7 @@ fresh() {
 }
 run() {
   PATH=$T/bin:$PATH QUEUE_LOCK=$T/queue.lock R=$T/R S=$T/S QDIR=$T/Q QLOG=$T/q.log REST_LOCK=$T/rest.lock POLL_S=${POLL_T:-1} \
-    KBIN=$T/kiro KBIN_SHA=${KBIN_SHA_T:-$KSHA} LOAD_FILE=$T/load LOAD_WAIT_MAX=${LOAD_MAX_T:-2} EARLY_LOCK=$T/early.lock bash "$SUT" "$@" > "$T/out" 2>&1
+    KBIN=$T/kiro KBIN_SHA=${KBIN_SHA_T:-$KSHA} LOAD_FILE=$T/load LOAD_WAIT_MAX=${LOAD_MAX_T:-2} bash "$SUT" "$@" > "$T/out" 2>&1
 }
 calls() { grep -c . "$T/calls"; }
 order() { awk '{ a = $2; if (a ~ /^caps=/) a = ""; print $1 "-" a }' "$T/calls" | paste -sd' ' -; }
@@ -135,15 +135,6 @@ exec 7>&-
 wait "$qpid" && fail "a queue whose arm moved exited 0"
 [ "$(order)" = 'run-v4-followups-v5q' ] && grep -q 'STOP: the frozen v5q arm is 1111222233334444aaaa, not e978eb0f999a' "$T/q.log" || fail "moved arm: $(order) $(cat "$T/q.log")"
 [ "$(tail -n 1 "$T/Q/summary.txt")" = 'queue: stopped' ] && ! ls "$T/Q"/*.done > /dev/null 2>&1 || fail "moved arm summary: $(cat "$T/Q/summary.txt")"
-ok
-# 10c. the early judge steps hold their lock when a step comes up: the queue waits, then re-reads the done mark and skips the step
-#      the early run finished (no double start of a judge step)
-fresh; exec 5> "$T/early.lock"; flock -n 5 || fail "test could not take the early lock"
-(exec 5>&-; run --foreground) & qpid=$!
-sleep 2; [ ! -s "$T/calls" ] || [ "$(order)" = 'run-v4-followups-v5q' ] || fail "a step ran while the early lock was held: $(order)"
-touch "$T/Q/explain-probe.done"; exec 5>&-
-wait "$qpid" || fail "queue after the early wait: $(tail -3 "$T/out")"
-grep -q 'explain probe: waiting for the early judge steps' "$T/q.log" && grep -q 'explain probe: skipped (done)' "$T/q.log" && ! grep -q '^run-explain-probe' "$T/calls" || fail "early wait: $(cat "$T/q.log")"
 ok
 # 11. a second queue refuses while one runs (the queue lock)
 fresh; exec 6> "$T/queue.lock"; flock -n 6 || fail "test could not take the queue lock"
