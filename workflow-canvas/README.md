@@ -585,11 +585,15 @@ The rest wraps the core, so the rules can be tested without a browser:
   draw: loading, error, or empty (no file yet, or a file with errors, with
   their messages). Once there is one, the Design and Run views draw it (next section).
 - `canvas/` draws the graph with [React Flow](https://reactflow.dev)
-  (`@xyflow/react`). The canvas does not move a node itself and run-order
-  handles cannot be connected; a stage card is dragged by its grip, which
-  changes the order of the stages rather than the place of the card. In the
-  Design view, dedicated data handles create output links, and each one says
-  on hover what dragging it does.
+  (`@xyflow/react`). The canvas does not move a node itself; a stage card is
+  dragged by its grip, which changes the order of the stages rather than the
+  place of the card. In the Design view the run-order dots join two cards,
+  which moves a stage in that order, and dedicated data handles create output
+  links. Each dot says on hover what dragging it does. Whenever the set of
+  nodes changes, the canvas measures every node's dots again
+  (`RefreshHandles`): a stage that stops being the last one gains a run-order
+  out dot, and React Flow keeps the dots it measured when a node was first
+  drawn, so without that the arrow into a stage just added is never drawn.
   The view can be panned and zoomed with the corner zoom buttons, fitted again
   with **Fit** on the floor bar, and read as a whole on the map in its bottom
   right corner. The map is only read: React Flow draws it as an image no key
@@ -674,6 +678,28 @@ Choosing a stage card in the drawing shows the Properties tab, so **Delete
 stage**, **Move up** and **Move down** are in front of the person who just
 picked the card. The ask waits while the caret is in the YAML box, so the
 tabs do not move out from under someone typing there.
+
+**The run-order arrows** are the order of the `stages` list drawn, so every
+action on one is a move of a stage in that list, through the same writer and
+the same refusals as **Move up** and **Move down**. **Undo** takes any of
+them back.
+
+- **Joining two run-order dots** says "run that stage right after this one".
+  Drag from the dot under one card to the dot above another, in either
+  direction; the dot on the intent card means "run this stage first".
+- **Dragging the end of an arrow** onto another card says the same thing.
+- **Delete**, **Backspace**, or **Move _stage_ to the end** on a picked arrow
+  cuts the stage the arrow points at out of its place: the stage before it
+  runs straight on to the one after, and that stage runs last.
+- **Move _stage_ after...** on a picked arrow offers the other stages, which
+  is the keyboard path to the same moves.
+- A refused ask says why beside the arrow, because the arrow is what was
+  asked about. A stage that already runs last says so and nothing changes.
+- The last stage carries the stop mark in place of a run-order out dot, so
+  there is nothing to drag from it. To put a stage after it, take the arrow
+  into that stage and use **Move _stage_ to the end**.
+- The side dots are for output links and keep their own behaviour: a
+  run-order dot never draws a data link, whichever dot the drag started from.
 
 **Deleting a stage** happens in two places, through one path:
 

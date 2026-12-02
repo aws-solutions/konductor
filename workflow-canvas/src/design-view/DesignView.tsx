@@ -63,6 +63,7 @@ import {
   nextStageName,
   outputsBlocker,
   paramsBlocker,
+  placeAfter,
   problemsOfDraft,
   promptFieldOf,
   rawTextOf,
@@ -78,7 +79,7 @@ import type { DraftStage } from '../designer/core/draft';
 import type { Editor } from '../designer/use-editor';
 import type { LoadedWorkflow } from '../workflow/load-workflow';
 import type { Scheduler } from '../execution/core/ports';
-import { buildGraph, stageNodeId } from '../graph';
+import { buildGraph, INTENT_ID, stageNodeId } from '../graph';
 import '../execution/announcements.css';
 import './design-view.css';
 import {
@@ -823,6 +824,9 @@ export function DesignView({
   // What a refused move said. It is shown until the next move is tried, so
   // the reason stays on the page while the person reads it.
   const [moveMessage, setMoveMessage] = useState<string>();
+  // What an ask about an arrow said. It is shown beside that arrow, because
+  // the arrow is what was asked about.
+  const [arrowNote, setArrowNote] = useState<string>();
   // What a refused delete said, kept on the page the same way.
   const [deleteMessage, setDeleteMessage] = useState<string>();
   const deleteBlocker =
@@ -855,20 +859,25 @@ export function DesignView({
     },
     [deleteBlocker, editor, state.draft.stages],
   );
+  // Moves a stage, wherever the ask came from. A refusal is shown where the
+  // ask was made: beside the arrow for an ask about an arrow, above the
+  // drawing for the Move buttons and a dragged card.
   const moveTo = useCallback(
-    (stageId: string, to: number) => {
+    (stageId: string, to: number, says: 'page' | 'arrow' = 'page') => {
       const place = state.draft.stages.findIndex(
         (candidate) => candidate.id === stageId,
       );
       if (place < 0 || to === place) return;
       const blocker = moveBlocker(state, stageId, to);
       if (blocker !== undefined) {
-        setMoveMessage(blocker);
+        if (says === 'arrow') setArrowNote(blocker);
+        else setMoveMessage(blocker);
         setAnnouncement(({ count }) => ({ text: blocker, count: count + 1 }));
         return;
       }
       const stage = state.draft.stages[place]!;
       setMoveMessage(undefined);
+      setArrowNote(undefined);
       editor.move(stageId, to);
       setAnnouncement(({ count }) => ({
         text: `Stage ${stage.name} moved to step ${to + 1} of ${state.draft.stages.length}.`,
@@ -946,6 +955,50 @@ export function DesignView({
       )?.id,
     [state.draft.stages],
   );
+  // Runs the stage of `nodeId` right after the node the arrow comes from. The
+  // intent comes before every stage, so an arrow from it says "run first".
+  // A place is counted in the list as it would stand after the move, which is
+  // one lower when the stage is moving down the list.
+  const runAfter = useCallback(
+    (afterNodeId: string, nodeId: string) => {
+      const stageId = stageIdFromNode(nodeId);
+      if (stageId === undefined) return;
+      const stages = state.draft.stages;
+      const from = stages.findIndex((stage) => stage.id === stageId);
+      if (from < 0) return;
+      if (afterNodeId === INTENT_ID) {
+        moveTo(stageId, 0, 'arrow');
+        return;
+      }
+      const afterId = stageIdFromNode(afterNodeId);
+      if (afterId === undefined || afterId === stageId) return;
+      const after = stages.findIndex((stage) => stage.id === afterId);
+      if (after < 0) return;
+      moveTo(stageId, placeAfter(from, after), 'arrow');
+    },
+    [moveTo, stageIdFromNode, state.draft.stages],
+  );
+  // Cuts the stage of `nodeId` out of its place: the stage before it runs
+  // straight on to the one after, and the stage goes last.
+  const runLast = useCallback(
+    (nodeId: string) => {
+      const stageId = stageIdFromNode(nodeId);
+      if (stageId === undefined) return;
+      const stages = state.draft.stages;
+      const last = stages.length - 1;
+      const stage = stages.find((candidate) => candidate.id === stageId);
+      if (!stage) return;
+      if (stages.indexOf(stage) === last) {
+        const note = `\`${stage.name}\` already runs last.`;
+        setArrowNote(note);
+        setAnnouncement(({ count }) => ({ text: note, count: count + 1 }));
+        return;
+      }
+      moveTo(stageId, last, 'arrow');
+    },
+    [moveTo, stageIdFromNode, state.draft.stages],
+  );
+
   const deleteLinkBlocker = useCallback(
     (
       sourceNodeId: string,
@@ -1199,7 +1252,10 @@ export function DesignView({
                 ...(moveDisabledReason === undefined
                   ? {}
                   : { disabledReason: moveDisabledReason }),
+                ...(arrowNote === undefined ? {} : { note: arrowNote }),
                 onMove: moveToDrop,
+                onAfter: runAfter,
+                onToEnd: runLast,
               }}
               linking={{
                 onLink: linkStages,
