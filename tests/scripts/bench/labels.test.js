@@ -12,7 +12,7 @@ const labels = require('../../../scripts/bench/lib/labels');
 const { jobsOf, summaryOf, guardEntriesOf } = require('./labels-fixture');
 const { sha256 } = require('../../../scripts/bench/lib/provenance');
 
-const { LABELS, labelFor, labelSkill } = labels;
+const { LABELS, NO_DATA_REASONS, labelFor, labelSkill } = labels;
 const BATCHES = ['b1', 'b2'];
 const near = (actual, expected, epsilon, message = '') =>
   assert.ok(
@@ -549,13 +549,16 @@ test('the guard result changes no label, and a skill with no guard item says "no
 
 // ---- NO DATA ------------------------------------------------------------------------------------------------------------
 
-/** The jobs of `skill` with the outcome records of the first `count` tasks of b1 left with one valid seat. */
-function withUncountedA(skill, count) {
+/**
+ * The jobs of `skill` with the outcome jobs of the first `count` tasks of b1 left with one valid seat: the other seats
+ * are still to be judged (`pending`) or cannot be (`ineligible`).
+ */
+function withUncountedA(skill, count, state = 'pending') {
   const jobs = jobsOf(skill);
   const outcomeJobs = jobs.outcomeJobs.map((job) => {
     const index = Number(job.task.id.split('-').pop());
     if (job.batch === 'b1' && index <= count && job.seat !== 'anthropic')
-      return { ...job, state: 'pending', record: null };
+      return { ...job, state, record: null };
     return job;
   });
   return { ...jobs, outcomeJobs };
@@ -577,6 +580,21 @@ test('NO DATA at fewer than 12 of 16 counted tasks; exactly 12 is enough', () =>
     "A counts 11 of the skill's 16 tasks, below 12 (12 of every 16)",
   ]);
   assert.equal(eleven.why, eleven.no_data[0]);
+  assert.equal(
+    eleven.no_data_reason,
+    NO_DATA_REASONS.judgingNotFinished,
+    'the 5 tasks are short of judgments still to be made',
+  );
+  assert.equal(twelve.no_data_reason, null, 'a labeled skill has no reason');
+  const blocked = labelEntry('helps-skill', {
+    summary: { jobs: withUncountedA('helps-skill', 5, 'ineligible') },
+  });
+  assert.equal(blocked.A.tasks_counted, 11);
+  assert.equal(
+    blocked.no_data_reason,
+    NO_DATA_REASONS.tooFewTasks,
+    'answers that cannot be judged are not judging that is not finished',
+  );
 });
 
 test('minCounted: 12 of every 16, rounded up for another size', () => {
@@ -676,6 +694,7 @@ test('NO DATA when a judgment of either reading is stale, even with full coverag
   assert.deepEqual(entry.no_data, [
     'B has 1 stale judgment(s): made from other inputs and not read until the judge job makes them again',
   ]);
+  assert.equal(entry.no_data_reason, NO_DATA_REASONS.staleJudgments);
 });
 
 test('NO DATA when a batch was not read: no judge job in it, or listing it failed; the reason names the batch', () => {
@@ -690,6 +709,7 @@ test('NO DATA when a batch was not read: no judge job in it, or listing it faile
     missing.no_data[0],
     'batch b2 was not read: B has no judge job in it',
   );
+  assert.equal(missing.no_data_reason, NO_DATA_REASONS.notRead);
   const noA = labelEntry('helps-skill', {
     summary: {
       jobs: { ...jobs, outcomeJobs: onlyB1.outcomeJobs },
@@ -707,6 +727,7 @@ test('NO DATA when a batch was not read: no judge job in it, or listing it faile
     failed.no_data[0],
     'batch b2 could not be read: bad bucket sidecar',
   );
+  assert.equal(failed.no_data_reason, NO_DATA_REASONS.notRead);
   assert.equal(
     failed.no_data.filter((line) => line.includes('b2 was not read')).length,
     0,
@@ -737,6 +758,8 @@ test('rules stale: with B waiting for a refreshed baseline, A alone gives helps 
     /contains 0 and reading B waits for a refreshed baseline in batch b1, b2$/,
   );
   assert.deepEqual(none.no_data, [none.why]);
+  assert.equal(none.no_data_reason, NO_DATA_REASONS.rulesStale);
+  assert.equal(helps.no_data_reason, null, 'A decided, so nothing is missing');
   const conventions = waitingEntry('conventions-skill');
   assert.equal(
     conventions.label,
@@ -783,13 +806,23 @@ test('rules stale: with B waiting for a refreshed baseline, A alone gives helps 
   ]);
   // A's coverage still counts in a waiting batch.
   const thinA = labelEntry('helps-skill', {
-    summary: { jobs: { ...withUncountedA('helps-skill', 5), itemsJobs: [] } },
+    summary: {
+      jobs: {
+        ...withUncountedA('helps-skill', 5, 'ineligible'),
+        itemsJobs: [],
+      },
+    },
     label: { bWaiting: BATCHES },
   });
   assert.equal(thinA.label, LABELS.noData);
   assert.deepEqual(thinA.no_data, [
     "A counts 11 of the skill's 16 tasks, below 12 (12 of every 16)",
   ]);
+  assert.equal(
+    thinA.no_data_reason,
+    NO_DATA_REASONS.tooFewTasks,
+    'a coverage cause comes before the waiting rules',
+  );
   // A B batch that is missing without waiting is still NO DATA.
   const notWaiting = labelEntry('helps-skill', {
     summary: { jobs: { ...jobs, itemsJobs: [] } },
@@ -904,6 +937,8 @@ test('NO DATA when the skill could not be read at all', () => {
   ]);
   assert.equal(entry.A, null);
   assert.equal(entry.a_batches_agree, null);
+  assert.equal(entry.no_data_reason, NO_DATA_REASONS.notRead);
+  assert.equal(entry.with_loaded, null);
   assert.throws(() => labelSkill({ summary: null }), TypeError);
 });
 
@@ -924,6 +959,226 @@ test('NO DATA from rule 5 is listed too: full coverage of a one-task skill still
   assert.deepEqual(entry.no_data, [
     'A has fewer than 2 counted tasks, so it has no interval',
   ]);
+  assert.equal(entry.no_data_reason, NO_DATA_REASONS.tooFewTasks);
+});
+
+// ---- the short NO DATA reason and the loaded count -------------------------------------------------------------------
+
+/**
+ * The jobs of `skill` with the first `notLoaded` tasks of b1 stored as not loaded (the with answer, and so the
+ * without answer's judgments that cannot be used, in both readings), then the next `uncounted` tasks of b1 left with
+ * one valid seat in reading A because the other seats cannot be judged (`ineligible`), then the next `unfinished`
+ * tasks with one valid seat because the other seats are still to be judged (`pending`), or with the with answer
+ * `waiting` (missing or stale) when `unfinishedState` says so.
+ */
+function withLoadingGaps(
+  skill,
+  { notLoaded = 0, uncounted = 0, unfinished = 0, unfinishedState = 'pending' },
+) {
+  const jobs = jobsOf(skill);
+  const indexOf = (job) => Number(job.task.id.split('-').pop());
+  const markNotLoaded = (job) => {
+    if (job.batch !== 'b1' || indexOf(job) > notLoaded) return job;
+    return job.arm === 'with'
+      ? {
+          ...job,
+          state: 'not_loaded',
+          reason: 'the with answer is stored as not loaded',
+          record: null,
+        }
+      : { ...job, state: 'other_arm_unusable', record: null };
+  };
+  const inRange = (job, from, count) =>
+    job.batch === 'b1' && indexOf(job) > from && indexOf(job) <= from + count;
+  const markUncounted = (job) =>
+    inRange(job, notLoaded, uncounted) && job.seat !== 'anthropic'
+      ? { ...job, state: 'ineligible', record: null }
+      : job;
+  const markUnfinished = (job) => {
+    if (!inRange(job, notLoaded + uncounted, unfinished)) return job;
+    if (unfinishedState === 'waiting')
+      return job.arm === 'with'
+        ? { ...job, state: 'waiting', record: null }
+        : job;
+    return job.seat !== 'anthropic'
+      ? { ...job, state: 'pending', record: null }
+      : job;
+  };
+  return {
+    itemsJobs: jobs.itemsJobs.map(markNotLoaded),
+    outcomeJobs: jobs.outcomeJobs
+      .map(markNotLoaded)
+      .map(markUncounted)
+      .map(markUnfinished),
+  };
+}
+
+test('the loaded count is the tasks A reads whose with answer loaded the skill', () => {
+  const all = labelEntry('helps-skill');
+  assert.deepEqual(all.with_loaded, { loaded: 16, attempted: 16, unknown: 0 });
+  const four = labelEntry('helps-skill', {
+    summary: { jobs: withLoadingGaps('helps-skill', { notLoaded: 4 }) },
+  });
+  assert.deepEqual(four.with_loaded, { loaded: 12, attempted: 16, unknown: 0 });
+  assert.equal(four.A.tasks_counted, 12);
+  assert.equal(four.label, LABELS.helps, '12 of 16 is enough to be labeled');
+  assert.equal(four.no_data_reason, null);
+  // A task a person left out of A is not one A attempted.
+  const jobs = jobsOf('helps-skill');
+  const excluded = [
+    {
+      skill: 'helps-skill',
+      batch: 'b1',
+      id: 'helps-skill-1',
+      reason: 'the provider blocked the writer',
+      date: '2026-11-01',
+    },
+  ];
+  const left = labelEntry('helps-skill', {
+    summary: {
+      jobs: {
+        ...jobs,
+        outcomeJobs: jobs.outcomeJobs.filter(
+          (job) => !(job.batch === 'b1' && job.task.id === 'helps-skill-1'),
+        ),
+      },
+      excluded,
+    },
+  });
+  assert.deepEqual(left.with_loaded, { loaded: 15, attempted: 15, unknown: 0 });
+});
+
+test('NO DATA reason "not loaded": the tasks whose with answer never loaded the skill account for the shortfall', () => {
+  const five = labelEntry('helps-skill', {
+    summary: { jobs: withLoadingGaps('helps-skill', { notLoaded: 5 }) },
+  });
+  assert.equal(five.label, LABELS.noData);
+  assert.equal(five.verdict, 'no data');
+  assert.deepEqual(five.with_loaded, { loaded: 11, attempted: 16, unknown: 0 });
+  assert.equal(five.no_data_reason, NO_DATA_REASONS.notLoaded);
+  // Counting the not loaded tasks would reach 12: 11 counted and 1 not loaded is the edge.
+  const edge = labelEntry('helps-skill', {
+    summary: {
+      jobs: withLoadingGaps('helps-skill', { notLoaded: 1, uncounted: 4 }),
+    },
+  });
+  assert.equal(edge.A.tasks_counted, 11);
+  assert.equal(edge.no_data_reason, NO_DATA_REASONS.notLoaded);
+  // One more task that does not count for another cause: not loaded alone does not explain it.
+  const past = labelEntry('helps-skill', {
+    summary: {
+      jobs: withLoadingGaps('helps-skill', { notLoaded: 1, uncounted: 5 }),
+    },
+  });
+  assert.equal(past.A.tasks_counted, 10);
+  assert.deepEqual(past.with_loaded, { loaded: 15, attempted: 16, unknown: 0 });
+  assert.equal(past.no_data_reason, NO_DATA_REASONS.tooFewTasks);
+});
+
+test('NO DATA reason "judging not finished": the tasks still to be judged would reach the bar, and are not called not loaded', () => {
+  // 11 counted, 1 not loaded, 4 with a judgment still to make: judging them alone reaches 12, so it is the cause even
+  // though the not loaded task would also reach 12 on its own.
+  const open = labelEntry('helps-skill', {
+    summary: {
+      jobs: withLoadingGaps('helps-skill', { notLoaded: 1, unfinished: 4 }),
+    },
+  });
+  assert.equal(open.A.tasks_counted, 11);
+  assert.equal(open.label, LABELS.noData);
+  assert.equal(open.no_data_reason, NO_DATA_REASONS.judgingNotFinished);
+  // 9 counted, 2 not loaded, 1 still to judge, 4 that cannot be judged: neither reaches 12 alone, both together do.
+  const both = labelEntry('helps-skill', {
+    summary: {
+      jobs: withLoadingGaps('helps-skill', {
+        notLoaded: 2,
+        uncounted: 4,
+        unfinished: 1,
+      }),
+    },
+  });
+  assert.equal(both.A.tasks_counted, 9);
+  assert.equal(both.no_data_reason, NO_DATA_REASONS.judgingNotFinished);
+  // Nothing left to judge: the same 9 counted with 3 not loaded and 4 that cannot be judged is not about judging.
+  const none = labelEntry('helps-skill', {
+    summary: {
+      jobs: withLoadingGaps('helps-skill', { notLoaded: 3, uncounted: 4 }),
+    },
+  });
+  assert.equal(none.A.tasks_counted, 9);
+  assert.equal(none.no_data_reason, NO_DATA_REASONS.notLoaded);
+});
+
+test('a with answer that is missing or stale is unknown: not loaded, not counted as loaded', () => {
+  const waiting = labelEntry('helps-skill', {
+    summary: {
+      jobs: withLoadingGaps('helps-skill', {
+        unfinished: 5,
+        unfinishedState: 'waiting',
+      }),
+    },
+  });
+  assert.deepEqual(waiting.with_loaded, {
+    loaded: 11,
+    attempted: 16,
+    unknown: 5,
+  });
+  assert.equal(waiting.label, LABELS.noData);
+  assert.equal(waiting.no_data_reason, NO_DATA_REASONS.judgingNotFinished);
+  // Some tasks unknown and some not loaded are two different figures.
+  const mixed = labelEntry('helps-skill', {
+    summary: {
+      jobs: withLoadingGaps('helps-skill', {
+        notLoaded: 2,
+        unfinished: 3,
+        unfinishedState: 'waiting',
+      }),
+    },
+  });
+  assert.deepEqual(mixed.with_loaded, {
+    loaded: 11,
+    attempted: 16,
+    unknown: 3,
+  });
+  // A with answer that waits on every task is unknown for all of them, however few are left to judge.
+  const jobs = jobsOf('helps-skill');
+  const stale = labelEntry('helps-skill', {
+    summary: {
+      jobs: {
+        ...jobs,
+        outcomeJobs: jobs.outcomeJobs.map((job) =>
+          job.arm === 'with' ? { ...job, state: 'waiting', record: null } : job,
+        ),
+      },
+    },
+  });
+  assert.deepEqual(stale.with_loaded, {
+    loaded: 0,
+    attempted: 16,
+    unknown: 16,
+  });
+  assert.equal(stale.no_data_reason, NO_DATA_REASONS.judgingNotFinished);
+});
+
+test('NO DATA from the label rules with B short of an interval and no waiting batch is too few tasks, not a reason of its own', () => {
+  const base = summaryOf('none-skill');
+  // Hand-made: a real run cannot reach this, because a B that covers 12 of 16 tasks has an interval.
+  const summary = {
+    ...base,
+    B: { ...base.B, t_interval: null, t_interval_exact: null },
+  };
+  const entry = labelSkill({ summary, batches: BATCHES });
+  assert.equal(entry.label, LABELS.noData);
+  assert.match(entry.why, /contains 0 and B has fewer than 2 counted tasks/);
+  assert.equal(entry.no_data_reason, NO_DATA_REASONS.tooFewTasks);
+  assert.equal(
+    Object.hasOwn(NO_DATA_REASONS, 'intervalContainsZero'),
+    false,
+    'the unreachable reason is gone',
+  );
+});
+
+test('noDataCauses is not exported: labelSkill is the way in', () => {
+  assert.equal(labels.noDataCauses, undefined);
 });
 
 test('exclusions: a task left out of A is a task A does not count; 13 of 16 still gets a label', () => {

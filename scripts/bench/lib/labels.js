@@ -28,6 +28,11 @@
  *
  * The guard result and `a_batches_agree` are printed beside the label and change nothing.
  *
+ * Beside a NO DATA label the entry also carries `no_data_reason`, one short phrase (NO_DATA_REASONS) for the first
+ * cause in the long list, and `with_loaded`, how many of A's tasks had a with answer that loaded the skill, with the
+ * tasks whose with answer is not known yet counted apart. Both are read from what the readings already hold: they add
+ * no judging and change no label.
+ *
  * THE SUGGESTED VERDICT (VERDICT_RULES, verdictFor) is a separate line next to the label: keep, lean keep, close call,
  * lean prune, prune or no data, with one action for the reviewer. It reads the same pooled readings and leaves the
  * label rules as they are.
@@ -48,6 +53,27 @@ const LABELS = Object.freeze({
 const MIN_COUNTED = 12;
 const PER_TASKS = 16;
 const NO_GUARD_DATA = 'no guard data';
+/**
+ * The short reason shown beside NO DATA: the short form of the first cause in `no_data`, which lists them in this
+ * order. `too few tasks` and `rules stale` can also come from the label rules themselves, when `no_data` had no cause
+ * of its own.
+ *   not read              the skill, or one of its batches, was not read (plan does not run it, or no judge job)
+ *   not loaded            a reading is short of tasks, and the tasks whose with answer never loaded the skill are
+ *                         enough to account for it
+ *   judging not finished  a reading is short of tasks, and the tasks that still have a judgment to make or one that
+ *                         waits are what it needs to reach the bar
+ *   too few tasks         a reading is short of tasks for any other cause, or A or B has fewer than 2 counted tasks
+ *   stale judgments       a judgment of either reading was made from other inputs and is not read
+ *   rules stale           reading B waits for a refreshed baseline and A's interval contains 0
+ */
+const NO_DATA_REASONS = Object.freeze({
+  notRead: 'not read',
+  notLoaded: 'not loaded',
+  judgingNotFinished: 'judging not finished',
+  tooFewTasks: 'too few tasks',
+  staleJudgments: 'stale judgments',
+  rulesStale: 'rules stale',
+});
 
 const LABEL_RULES_DATE = '2026-11-10';
 const LABEL_RULES = [
@@ -212,7 +238,28 @@ function verdictFor(label, readingA, readingB, { noDataWhy = '' } = {}) {
 const minCounted = (tasks) => Math.ceil((tasks * MIN_COUNTED) / PER_TASKS);
 
 /**
- * Why the readings of `summary` (readSkill) cannot be labeled, one line per cause, in a fixed order. Options:
+ * The short reason for a reading that counts fewer tasks than it needs (`need`), by what would make up the shortfall:
+ *   judging not finished  the tasks that still have a judgment to make or wait for would reach `need` once judged
+ *   not loaded            the tasks whose with answer never loaded the skill are enough to account for it
+ *   too few tasks         any other cause, such as an answer that is not eligible or a seat short of judgments
+ * Judging comes first because it is the one a person can finish. When neither is enough alone but both together are,
+ * judging is still open.
+ */
+function shortfallReason(reading, need) {
+  const counted = reading.tasks_counted;
+  const unfinished = reading.tasks_unfinished;
+  if (unfinished > 0 && counted + unfinished >= need)
+    return NO_DATA_REASONS.judgingNotFinished;
+  if (counted + reading.tasks_not_loaded >= need)
+    return NO_DATA_REASONS.notLoaded;
+  if (unfinished > 0 && counted + reading.tasks_not_loaded + unfinished >= need)
+    return NO_DATA_REASONS.judgingNotFinished;
+  return NO_DATA_REASONS.tooFewTasks;
+}
+
+/**
+ * Why the readings of `summary` (readSkill) cannot be labeled, as [{ reason, text }] in a fixed order: `text` is the
+ * line shown in full and `reason` its short form (NO_DATA_REASONS). Options:
  *   batches       the batch names the skill's baseline has; each one must be read by both readings
  *   batchErrors   [{ batch, error }] for the batches whose judge jobs could not be listed
  *   bWaiting      the batch names whose reading B waits for a refreshed baseline (plan row `read_b` false). B is
@@ -223,15 +270,28 @@ const minCounted = (tasks) => Math.ceil((tasks * MIN_COUNTED) / PER_TASKS);
  *                 waiting batch is "not read" only when A has no judge job and no exclusion in it.
  * An empty list means the skill can be labeled.
  */
-function noDataReasons(
+function noDataCauses(
   summary,
   { batches = [], batchErrors = [], bWaiting = [], batchTasks = {} } = {},
 ) {
-  if (!isPlainObject(summary)) return ['the skill was not read'];
-  if (summary.error) return [`the skill could not be read: ${summary.error}`];
-  const reasons = [];
+  if (!isPlainObject(summary))
+    return [
+      {
+        reason: NO_DATA_REASONS.notRead,
+        text: 'the skill was not read',
+      },
+    ];
+  if (summary.error)
+    return [
+      {
+        reason: NO_DATA_REASONS.notRead,
+        text: `the skill could not be read: ${summary.error}`,
+      },
+    ];
+  const causes = [];
+  const add = (reason, text) => causes.push({ reason, text });
   for (const { batch, error } of batchErrors)
-    reasons.push(`batch ${batch} could not be read: ${error}`);
+    add(NO_DATA_REASONS.notRead, `batch ${batch} could not be read: ${error}`);
   const excludedIn = (batch) =>
     summary.exclusions.filter((record) => record.batch === batch).length;
   for (const batch of batches) {
@@ -247,17 +307,26 @@ function noDataReasons(
           ? aTasks + excludedIn(batch) < planned
           : !summary.A.by_batch[batch] && excludedIn(batch) === 0;
       if (unread)
-        reasons.push(`batch ${batch} was not read: A has no judge job in it`);
+        add(
+          NO_DATA_REASONS.notRead,
+          `batch ${batch} was not read: A has no judge job in it`,
+        );
       continue;
     }
     const readB = summary.B_all.by_batch[batch];
     if (!readB) {
-      reasons.push(`batch ${batch} was not read: B has no judge job in it`);
+      add(
+        NO_DATA_REASONS.notRead,
+        `batch ${batch} was not read: B has no judge job in it`,
+      );
       continue;
     }
     // A batch whose every task a person has excluded from A has nothing for A to read, and that is not an error.
     if (!summary.A.by_batch[batch] && excludedIn(batch) < readB.tasks)
-      reasons.push(`batch ${batch} was not read: A has no judge job in it`);
+      add(
+        NO_DATA_REASONS.notRead,
+        `batch ${batch} was not read: A has no judge job in it`,
+      );
   }
   const need = minCounted(summary.tasks);
   const coverage = [['A', summary.A]];
@@ -266,7 +335,8 @@ function noDataReasons(
   for (const [name, reading] of coverage)
     if (reading.tasks_counted < need) {
       thinB = thinB || name === 'B';
-      reasons.push(
+      add(
+        shortfallReason(reading, need),
         `${name} counts ${reading.tasks_counted} of the skill's ${summary.tasks} tasks, below ${need} (12 of every 16)`,
       );
     }
@@ -274,7 +344,8 @@ function noDataReasons(
   if (!bWaiting.length && !thinB && summary.B) {
     const needB = minCounted(summary.B.tasks);
     if (summary.B.tasks_counted < needB)
-      reasons.push(
+      add(
+        shortfallReason(summary.B, needB),
         `B counts ${summary.B.tasks_counted} of the ${summary.B.tasks} tasks A reads, below ${needB} (12 of every 16)`,
       );
   }
@@ -283,10 +354,11 @@ function noDataReasons(
     ['B', summary.B_all],
   ])
     if (reading.judgments.stale > 0)
-      reasons.push(
+      add(
+        NO_DATA_REASONS.staleJudgments,
         `${name} has ${reading.judgments.stale} stale judgment(s): made from other inputs and not read until the judge job makes them again`,
       );
-  return reasons;
+  return causes;
 }
 
 /**
@@ -361,17 +433,43 @@ const briefOf = (reading) =>
     : null;
 
 /**
+ * How many of the tasks reading A reads had a with answer that loaded the skill: { loaded, attempted, unknown }.
+ * `unknown` is the tasks whose with answer is missing or stale, so whether it loaded is not known; they are not in
+ * `loaded`. What is left of `attempted` is the tasks whose with answer never loaded the skill.
+ */
+const loadedOf = (readingA) => ({
+  loaded: readingA.tasks_loaded,
+  attempted: readingA.tasks,
+  unknown: readingA.tasks_unknown,
+});
+
+/**
+ * The short reason for a skill the label rules themselves gave NO DATA (no cause in `no_data`, so coverage is met):
+ * A has no interval, or A's interval contains 0 and B has none, either because reading B waits for a refreshed
+ * baseline or because B counts fewer than 2 tasks.
+ */
+function ruledNoDataReason(readingA, waiting) {
+  if (!exactInterval(readingA) || !waiting.length)
+    return NO_DATA_REASONS.tooFewTasks;
+  return NO_DATA_REASONS.rulesStale;
+}
+
+/**
  * The label entry of one skill. Options:
  *   summary        readSkill result ({ skill, tasks, A, B, B_all, exclusions, ... } or { skill, error })
  *   batches        the batch names of the skill's baseline
  *   batchErrors    [{ batch, error }] for batches that could not be listed
  *   bWaiting       batch names whose reading B waits for a refreshed baseline; with any, the label is read from A
  *                  alone and B counts as having no interval
- *   batchTasks     { batch: task count } of the skill's batches, from the plan (see noDataReasons)
+ *   batchTasks     { batch: task count } of the skill's batches, from the plan (see noDataCauses)
  *   guardEntries   the skill's guard report batch entries, or null when there is no guard report for it
- * Returns { skill, label, why, verdict, verdict_why, verdict_action, no_data, A, B, B_all, a_batches_agree, guard }.
+ * Returns { skill, label, why, verdict, verdict_why, verdict_action, no_data, no_data_reason, with_loaded, A, B,
+ * B_all, a_batches_agree, guard }.
  * `no_data` lists every reason the skill is NO DATA (empty otherwise), and `why` is the first one, or the rule that
- * gave the label. `verdict` is the suggested verdict (verdictFor), read from the same readings as the label.
+ * gave the label. `no_data_reason` is the short form of that first reason (NO_DATA_REASONS), null unless the label is
+ * NO DATA. `with_loaded` is { loaded, attempted, unknown }: of the tasks A reads, those whose with answer loaded the
+ * skill, and those whose with answer is not known yet (null for a skill that could not be read). `verdict` is the suggested verdict (verdictFor), read from the same
+ * readings as the label.
  */
 function labelSkill({
   summary,
@@ -384,12 +482,13 @@ function labelSkill({
   if (!isPlainObject(summary) || typeof summary.skill !== 'string')
     throw new TypeError('summary must be a readSkill result');
   const waiting = [...new Set(bWaiting)];
-  const noData = noDataReasons(summary, {
+  const causes = noDataCauses(summary, {
     batches,
     batchErrors,
     bWaiting: waiting,
     batchTasks,
   });
+  const noData = causes.map((cause) => cause.text);
   const read = !summary.error;
   const ruled =
     noData.length || !read
@@ -399,7 +498,11 @@ function labelSkill({
             whyNoB: `reading B waits for a refreshed baseline in batch ${waiting.join(', ')}`,
           })
         : labelFor(summary.A, summary.B);
-  if (!noData.length && ruled.label === LABELS.noData) noData.push(ruled.why);
+  let noDataReason = causes.length ? causes[0].reason : null;
+  if (!noData.length && ruled.label === LABELS.noData) {
+    noData.push(ruled.why);
+    noDataReason = ruledNoDataReason(summary.A, waiting);
+  }
   const suggested = verdictFor(
     ruled.label,
     read ? summary.A : null,
@@ -414,6 +517,8 @@ function labelSkill({
     verdict_why: suggested.why,
     verdict_action: suggested.action,
     no_data: noData,
+    no_data_reason: noDataReason,
+    with_loaded: read ? loadedOf(summary.A) : null,
     A: read ? briefOf(summary.A) : null,
     B: read ? briefOf(summary.B) : null,
     B_all: read ? briefOf(summary.B_all) : null,
@@ -429,13 +534,13 @@ module.exports = {
   MIN_COUNTED,
   PER_TASKS,
   NO_GUARD_DATA,
+  NO_DATA_REASONS,
   labelFor,
   verdictFor,
   VERDICTS,
   VERDICT_RULES,
   VERDICT_RULES_DATE,
   minCounted,
-  noDataReasons,
   aBatchesAgree,
   poolGuard,
   labelSkill,
