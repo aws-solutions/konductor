@@ -23,6 +23,9 @@ function portsOf(over: Partial<NextPorts> = {}): NextPorts {
     listLibrary: vi.fn(() => Promise.resolve([])),
     getLibrary: vi.fn(() => Promise.reject(new Error('No library entry.'))),
     copyLibrary: vi.fn(() => Promise.reject(new Error('No library copy.'))),
+    createWorkflow: vi.fn(() =>
+      Promise.reject(new Error('No workflow was created.')),
+    ),
     listRuns: vi.fn(() => Promise.resolve([])),
     startRun: vi.fn(() => Promise.resolve(RUN_STARTED)),
     readChecks: vi.fn(() => Promise.resolve({})),

@@ -78,6 +78,7 @@ const STABLE_OPERATION_IDS = [
   'listLibrary',
   'getLibraryWorkflow',
   'copyLibraryWorkflow',
+  'createWorkflow',
 ];
 
 // This version has these operations and no others.
@@ -85,6 +86,7 @@ const OPERATIONS = [
   'POST /api/session createSession',
   'GET /api/workflow getWorkflow',
   'PUT /api/workflow saveWorkflow',
+  'POST /api/workflows createWorkflow',
   'GET /api/library listLibrary',
   'GET /api/library/{name} getLibraryWorkflow',
   'POST /api/library/{name}/copy copyLibraryWorkflow',
@@ -459,6 +461,8 @@ function listTextsAndAnswers(spec: Spec): TextAndAnswer[] {
     .example as Record<string, unknown>;
   const copied = jsonBodyOf(spec, 'POST /api/library/{name}/copy', '200')
     .example as Record<string, unknown>;
+  const created = jsonBodyOf(spec, 'POST /api/workflows', '200')
+    .example as Record<string, unknown>;
   return [
     ...checks,
     ...loads,
@@ -470,6 +474,11 @@ function listTextsAndAnswers(spec: Spec): TextAndAnswer[] {
       answer: library,
     },
     { label: 'library copy', text: copied['text'] as string, answer: copied },
+    {
+      label: 'created workflow',
+      text: created['text'] as string,
+      answer: created,
+    },
   ];
 }
 
@@ -541,6 +550,12 @@ describe('workflow canvas API contract', () => {
       for (const { label, response } of listResponses(spec)) {
         expect(response.headers?.[VERSION_HEADER], label).toBeDefined();
       }
+    });
+
+    it('asks a create for both the name and the text', () => {
+      expect(
+        spec.components.schemas['CreateWorkflowRequest']!['required'],
+      ).toEqual(['name', 'text']);
     });
   });
 
@@ -1191,13 +1206,19 @@ describe('workflow canvas API contract', () => {
       );
     });
 
+    it('says that version 1.15.0 only adds the create operation', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.15\.0 only adds the operation `createWorkflow`/,
+      );
+    });
+
     it('keeps the major version of the document equal to api_version', () => {
       const session = jsonBodyOf(spec, 'POST /api/session', '200');
       const { api_version: apiVersion } = session.example as {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.14.0');
+      expect(info.version).toBe('1.15.0');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };

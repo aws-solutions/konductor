@@ -9,7 +9,7 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 import { HELLO_DOCUMENT, loaded } from '../test-support/fixtures';
 import { ApiError } from '../api/api';
-import { COPY_UNCERTAIN_CODE, type NextPorts } from '../next-ui/next-http';
+import { ROOT_UNCERTAIN_CODE, type NextPorts } from '../next-ui/next-http';
 import { fakeNextPorts } from '../test-support/next-ports';
 import { LibraryView } from './LibraryView';
 
@@ -299,7 +299,7 @@ describe('LibraryView', () => {
     const uncertain = new ApiError(
       'Reload the page before editing or running anything.',
       200,
-      COPY_UNCERTAIN_CODE,
+      ROOT_UNCERTAIN_CODE,
     );
     const { onCopyUncertain } = subject({
       copyLibrary: vi.fn(() => Promise.reject(uncertain)),
