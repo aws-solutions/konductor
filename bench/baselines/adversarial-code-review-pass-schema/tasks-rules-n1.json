@@ -1,0 +1,128 @@
+{
+  "format_version": 1,
+  "skill": "adversarial-code-review-pass-schema",
+  "batch": "rules-n1",
+  "generated_at": "2026-11-16T21:17:22.365Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor",
+  "rules_sha256": "516ac82b3dd54355fc042e21c314b13e5bb550dd02d54ebefd8807da6bd337e3",
+  "scenarios": [
+    {
+      "id": "adversarial-code-review-pass-schema-rules-1",
+      "title": "Telematics ingest cleanup with devices in the field",
+      "target_section": "What to look for",
+      "prompt": "Reviewing a PR on our telematics ingest service (Go, REST). About 40 customer fleets post position reports from devices we can't force to upgrade, some of them on firmware from years ago. Can you go through the diff and tell me what could bite us on the contract side?\n\nPR description: \"Naming cleanup, plus fleet token for attribution and firmware tracking.\"\n\n```diff\n--- a/api/ingest.go\n+++ b/api/ingest.go\n@@ -22,5 +22,6 @@ type PositionReport struct {\n-\tLat      float64 `json:\"lat\"`\n-\tLng      float64 `json:\"lng\"`\n-\tSpeedKph int     `json:\"speed_kph\"`\n+\tLatitude  float64 `json:\"latitude\"`\n+\tLongitude float64 `json:\"longitude\"`\n+\tSpeedKph  string  `json:\"speed_kph\"`\n \tDeviceID string  `json:\"device_id\"`\n+\tFirmwareVer string `json:\"firmware_ver\"`\n }\n@@ -58,3 +59,11 @@ func (h *Handler) Ingest(w http.ResponseWriter, r *http.Request) {\n+\tif r.Header.Get(\"X-Fleet-Token\") == \"\" {\n+\t\thttp.Error(w, \"missing X-Fleet-Token\", http.StatusBadRequest)\n+\t\treturn\n+\t}\n \tvar rep PositionReport\n \tjson.NewDecoder(r.Body).Decode(&rep)\n+\tif rep.FirmwareVer == \"\" {\n+\t\thttp.Error(w, \"firmware_ver required\", http.StatusUnprocessableEntity)\n+\t\treturn\n+\t}\n \th.store.Append(rep)\n```\n\nThe dashboard team reads the same JSON from our /positions endpoint, which returns PositionReport as-is.",
+      "rubric": [
+        "Flags that the new X-Fleet-Token requirement in api/ingest.go makes devices already deployed (which don't send a token) get 400s, and proposes tolerating a missing token for a transition period or enforcing it in phases.",
+        "Flags that firmware_ver is now mandatory although older devices don't report it, so their reports get 422, and suggests a default such as \"unknown\" or optional handling.",
+        "Flags the lat/lng to latitude/longitude rename as breaking for devices still posting the old names and for the dashboard reading /positions, and suggests accepting or emitting both names during a transition.",
+        "Flags speed_kph changing from an integer to a string as a type change that breaks senders posting numbers and readers expecting a number.",
+        "Each concern cites a specific line of api/ingest.go, says who or what fails (old devices, dashboard), and gives a concrete code-level fix rather than general advice.",
+        "Each finding is its own entry opening with a severity rating and file:line, followed by a problem description and a fix description."
+      ],
+      "why_skill_matters": "The diff makes a token and a firmware field mandatory on a live ingest API and renames and retypes position fields that devices and a dashboard depend on. It makes the required-without-migration and rename/type-change rules matter, with a clear population of clients that can't upgrade."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-rules-2",
+      "title": "Payout currency added to two entry points",
+      "target_section": "Codebase awareness",
+      "prompt": "Can you review this? We're adding a currency to payouts. Both our GraphQL API and the internal gRPC service create payouts, and currency has to be an ISO 4217 code from our supported list. Python.\n\n```diff\n--- a/payouts/graphql/resolvers.py\n+++ b/payouts/graphql/resolvers.py\n@@ -13,2 +13,3 @@\n def create_payout(_, info, input):\n+    validate_request(PAYOUT_SCHEMA, input)\n     return service.create(input)\n--- a/payouts/schemas.py\n+++ b/payouts/schemas.py\n@@ -9,2 +9,3 @@ PAYOUT_SCHEMA = {\n     \"amount_minor\": {\"type\": \"integer\", \"min\": 1},\n+    \"currency\": {\"type\": \"string\", \"enum\": SUPPORTED_CURRENCIES},\n }\n--- a/payouts/grpc/server.py\n+++ b/payouts/grpc/server.py\n@@ -31,5 +31,11 @@ class PayoutServicer(payouts_pb2_grpc.PayoutServicer):\n     def CreatePayout(self, request, context):\n+        # basic sanity checks\n+        if request.amount_minor <= 0:\n+            context.abort(grpc.StatusCode.INVALID_ARGUMENT, \"bad amount\")\n+        if not request.destination_id:\n+            context.abort(grpc.StatusCode.INVALID_ARGUMENT, \"no destination\")\n         return service.create({\n             \"amount_minor\": request.amount_minor,\n+            \"currency\": request.currency,\n             \"destination_id\": request.destination_id,\n         })\n```\n\nFor context, `CreateRefund` just below in server.py already does `validate_request(REFUND_SCHEMA, MessageToDict(request))` at the top, and that's what we use everywhere else.",
+      "rubric": [
+        "Identifies that the gRPC CreatePayout path passes request.currency to service.create with no currency validation, while the GraphQL create_payout path validates it against the schema.",
+        "Describes a concrete failure: a gRPC caller can send an empty, lowercase or unsupported currency (or none) and it is stored or sent on to payout processing.",
+        "Points out that CreatePayout hand-writes amount and destination checks instead of calling validate_request(PAYOUT_SCHEMA, ...) as CreateRefund and the GraphQL resolver do, and recommends using it.",
+        "Does not suggest building a new validation layer or say that one is missing; it directs the fix to the existing validate_request helper and the updated PAYOUT_SCHEMA.",
+        "Cites payouts/grpc/server.py with a specific line and gives a concrete fix, such as the exact validate_request call to add with MessageToDict(request)."
+      ],
+      "why_skill_matters": "A new field is validated through a shared validator in the GraphQL path, while the gRPC path hand-rolls partial checks that skip the new field even though the shared validator is used nearby. It makes the multi-entry-point validation rule and the bypassing-an-existing-utility rule matter."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-rules-3",
+      "title": "Document upload lambda that stores first",
+      "target_section": "What to look for",
+      "prompt": "ok so I wrote this lambda for document uploads at 2am, can you tell me if it's fine before I open the PR lol\n\n```js\n// handlers/importDoc.js  (new file)\n01 const { schema } = require('../lib/docSchema');\n02\n03 exports.handler = async (event) => {\n04   const body = JSON.parse(event.body);\n05   const ownerId = body.meta.owner.id;\n06\n07   await s3.putObject({\n08     Bucket: process.env.DOC_BUCKET,\n09     Key: `docs/${ownerId}/${body.name}`,\n10     Body: Buffer.from(body.content, 'base64'),\n11   }).promise();\n12\n13   await sqs.sendMessage({\n14     QueueUrl: process.env.INDEX_QUEUE,\n15     MessageBody: JSON.stringify({ ownerId, name: body.name }),\n16   }).promise();\n17\n18   const { error } = schema.validate(body);\n19   if (error) {\n20     return { statusCode: 400, body: error.message };\n21   }\n22   return { statusCode: 202 };\n23 };\n```\n\ndocSchema says meta is optional (only `name` and `content` are required), and the web client only sends meta when the user picked a project. The indexer downstream trusts whatever lands on the queue.",
+      "rubric": [
+        "Flags that the S3 putObject (line 7) and the SQS sendMessage (line 13) run before schema.validate at line 18, so a payload that later gets a 400 has already been stored and queued.",
+        "Explains the consequence for this handler: orphaned objects in the bucket and invalid messages reaching the indexer, and recommends moving validation to right after parsing.",
+        "Flags line 5 reading body.meta.owner.id with no presence check although meta is optional in the schema, so requests without meta throw a TypeError (a 500) before anything is validated.",
+        "Notes the unguarded owner id is then used in the S3 key and queue message, and suggests optional chaining or a default/rejection path.",
+        "Every concern gives the line number in importDoc.js, the concrete failing scenario, and a specific fix such as the reordered code.",
+        "Each finding is a separate entry that begins with a severity rating and file:line location, then states the problem, then the fix."
+      ],
+      "why_skill_matters": "A short casual handler performs a storage write and a queue send before validation, and dereferences an optional nested field without a guard. It makes the validate-before-side-effect rule and the unguarded optional access rule matter."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-rules-4",
+      "title": "New export endpoint and renamed error code",
+      "target_section": "Severity guidance",
+      "prompt": "Need a review of my PR before standup. It adds async CSV exports to our Go API (chi router). Two things in it: the new export endpoints, and I also tidied up an error constant while I was there.\n\n```diff\n--- /dev/null\n+++ b/internal/http/export_handler.go\n@@ -0,0 +1,13 @@\n+type ExportHandler struct{ svc *export.Service }\n+\n+// POST /exports  -> starts a job, returns {id}\n+func (h *ExportHandler) Create(w http.ResponseWriter, r *http.Request) {\n+\tclaims := auth.FromContext(r.Context())\n+\tid, err := h.svc.Start(claims.AccountID, r.URL.Query().Get(\"report\"))\n+\t...\n+}\n+\n+// GET /exports/{id} -> job status\n+func (h *ExportHandler) Status(w http.ResponseWriter, r *http.Request) {\n+\t...\n+}\n--- a/internal/http/router.go\n+++ b/internal/http/router.go\n@@ -38,7 +38,10 @@ func NewRouter(d Deps) http.Handler {\n \tr := chi.NewRouter()\n \tr.Route(\"/v1\", func(r chi.Router) {\n \t\tr.Use(auth.RequireJWT)\n \t\tr.Mount(\"/reports\", reportsRouter(d))\n \t})\n+\n+\teh := &ExportHandler{svc: d.Export}\n+\tr.Post(\"/exports\", eh.Create)\n \treturn r\n }\n--- a/internal/http/errors.go\n+++ b/internal/http/errors.go\n@@ -12,3 +12,3 @@ const (\n \tErrNotFound    = \"NOT_FOUND\"\n-\tErrRateLimited = \"RATE_LIMITED\"\n+\tErrRateLimited = \"TOO_MANY_REQUESTS\"\n )\n```\n\nError bodies look like `{\"error\":{\"code\":\"RATE_LIMITED\",\"message\":\"...\"}}`. The mobile app and two partner integrations retry on that code.",
+      "rubric": [
+        "Flags that Status is never registered in router.go, so GET /exports/{id} is unreachable and clients cannot poll a job.",
+        "Flags that POST /exports is registered outside the /v1 group that applies auth.RequireJWT, so Create runs unauthenticated and claims.AccountID can be nil or empty; recommends mounting it inside the authenticated group.",
+        "Flags that changing ErrRateLimited from RATE_LIMITED to TOO_MANY_REQUESTS alters a code in the response body that the mobile app and partner integrations match on for retries.",
+        "Proposes keeping the old code value (or emitting both / versioning) rather than just noting the rename.",
+        "Findings cite internal/http/router.go or errors.go with a specific line and say what breaks and how to fix it.",
+        "Each finding is a distinct entry opening with a severity rating and the file:line, followed by a problem statement and a fix statement."
+      ],
+      "why_skill_matters": "The diff defines two handlers but only registers one, and that one outside the authenticated route group, and also renames an error code that mobile and partner clients retry on. It makes the unwired-route and enum/error-code rules matter."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-rules-5",
+      "title": "Retention days on stored policies in a Rust service",
+      "target_section": "Out of scope",
+      "prompt": "Hi, this PR adds per-policy retention to our config store (Rust, policies are serde-serialized JSON blobs in Postgres, millions of rows written over the last three years). Most of the diff is docs and test plumbing so I trimmed it down. Please review for contract problems.\n\n```diff\n--- a/src/model.rs\n+++ b/src/model.rs\n@@ -18,4 +18,6 @@ pub struct Policy {\n     pub id: Uuid,\n     pub name: String,\n     pub scope: Scope,\n+    /// 0 = purge immediately, otherwise days to keep\n+    pub retention_days: u32,\n }\n--- a/src/api/create.rs\n+++ b/src/api/create.rs\n@@ -39,2 +39,3 @@\n pub async fn create(req: Json<CreatePolicy>) -> Result<Json<Policy>> {\n+    ensure!(req.retention_days.is_some(), \"retention_days required\");\n     let p = build(req)?;\n--- a/docs/policies.md\n+++ b/docs/policies.md\n@@ -60,2 +60,3 @@\n ## Fields\n `name` is the display name.\n+`retention_days` controls how long a policy's audit data is kept.\n--- a/tests/fixtures/policy_min.json\n+++ b/tests/fixtures/policy_min.json\n@@ -1,1 +1,1 @@\n-{\"id\":\"00000000-0000-0000-0000-00000000000a\",\"name\":\"fixture\",\"scope\":\"org\"}\n+{\"id\":\"00000000-0000-0000-0000-00000000000a\",\"name\":\"fixture-min\",\"scope\":\"org\"}\n--- a/tests/support/builders.rs\n+++ b/tests/support/builders.rs\n@@ -22,6 +22,7 @@ pub fn policy_from_csv(row: &csv::StringRecord) -> Policy {\n     Policy {\n         id: Uuid::new_v4(),\n         name: row[0].to_string(),\n         scope: row[1].parse().unwrap(),\n+        retention_days: row.get(2).and_then(|s| s.parse().ok()).unwrap_or(0),\n     }\n }\n--- a/src/bin/seed.rs\n+++ b/src/bin/seed.rs\n@@ -1,2 +1,4 @@\n+#[path = \"../../tests/support/builders.rs\"]\n+mod builders;\n use std::env;\n fn main() {\n```\n\nseed.rs is what ops runs to bulk-load policies from customer CSVs.",
+      "rubric": [
+        "Flags that Policy.retention_days in src/model.rs has no serde default, so the existing stored policy blobs written without it fail to deserialize when read; suggests a serde default or an Option.",
+        "Treats the unreadable-existing-rows issue as the most serious finding of the review, rated above the others.",
+        "Does not complain that tests/fixtures/policy_min.json lacks retention_days.",
+        "Flags policy_from_csv in tests/support/builders.rs, which seed.rs includes for production bulk loads, because a blank or unparseable retention_days silently becomes 0, meaning purge immediately.",
+        "Findings cite specific lines (model.rs, builders.rs) with the failure scenario (old rows unparseable, customer CSV rows purged at once) and a concrete fix."
+      ],
+      "why_skill_matters": "A new required-by-write field without a read default is buried in a diff full of docs and test plumbing. A fixture file that should be ignored sits next to a test-directory builder that production seeding actually uses, whose default is dangerous. It makes the missing-read-default rule and the test-file scoping rule matter."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-rules-6",
+      "title": "Line item amount becomes decimal string",
+      "target_section": "Codebase awareness",
+      "prompt": "Small PR on our invoicing service (Python, line items stored as JSON docs in a bucket, been live since 2022). Motivation is just precision, we kept getting rounding bugs with cents as ints. Could you review?\n\n```diff\n--- a/invoicing/models.py\n+++ b/invoicing/models.py\n@@ -10,5 +10,6 @@ from dataclasses import dataclass\n @dataclass\n class LineItem:\n     sku: str\n-    amount: int          # cents\n+    amount: str          # decimal string, e.g. \"12.50\"\n+    tax_region: str\n     qty: int = 1\n--- a/invoicing/store.py\n+++ b/invoicing/store.py\n@@ -25,3 +25,5 @@ from invoicing.migrations import upgrade_doc\n def load_item(key: str) -> LineItem:\n     doc = json.loads(bucket.get(key))\n-    return LineItem(**upgrade_doc(doc))\n+    if isinstance(doc.get(\"amount\"), int):\n+        doc[\"amount\"] = str(Decimal(doc[\"amount\"]) / 100)\n+    return LineItem(**doc)\n```\n\nFor reference, migrations.py (unchanged) has `upgrade_doc(doc)`, which reads `doc[\"schema_version\"]` and applies registered step functions in order; every earlier model change went through it. The PR doesn't add a step.\n\nItems written by the API are saved with the new shape from now on.",
+      "rubric": [
+        "Flags that LineItem.amount changing from int cents to a decimal string breaks stored documents and any consumer expecting an integer, and describes who or what fails (old docs, code reading amount as a number).",
+        "Flags that load_item replaces the upgrade_doc call with an inline isinstance conversion, bypassing the existing versioned migration helper, and recommends adding a registered migration step instead.",
+        "Flags that tax_region is added with no default, so loading any existing document that lacks it raises a TypeError in LineItem(**doc).",
+        "Gives a fix for old rows such as a default value for tax_region or a migration step that fills it.",
+        "Cites invoicing/models.py and invoicing/store.py with specific lines and names the concrete failing record or call, with a specific fix.",
+        "Each finding is a separate entry starting with a severity rating and file:line, then a problem part and a fix part."
+      ],
+      "why_skill_matters": "A precision refactor retypes a persisted field, drops use of the established migration helper in favor of an ad hoc inline conversion, and adds a non-default field that old documents lack. It makes the type-change rule, the existing-helper rule and the read-default rule matter."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-rules-7",
+      "title": "Clinic scheduling API statuses and params",
+      "target_section": "What to look for",
+      "prompt": "pls review, scheduling API for the clinic network (FastAPI). Partner portals and our mobile app (v3 and v4 in the wild) call it.\n\n```diff\n--- a/app/enums.py\n+++ b/app/enums.py\n@@ -4,3 +4,3 @@ class ApptStatus(str, Enum):\n     BOOKED = \"booked\"\n-    PENDING_REVIEW = \"pending_review\"\n+    PENDING_REVIEW = \"in_review\"\n     CANCELLED = \"cancelled\"\n--- a/app/errors.py\n+++ b/app/errors.py\n@@ -9,1 +9,1 @@\n-SLOT_TAKEN = \"SLOT_TAKEN\"\n+SLOT_TAKEN = \"slot_unavailable\"\n--- a/app/routes/appointments.py\n+++ b/app/routes/appointments.py\n@@ -18,3 +18,3 @@\n @router.get(\"/appointments\")\n-def list_appointments(patient_id: str, clinic_id: str | None = None):\n+def list_appointments(patient_id: str, clinic_id: str):\n     return repo.list(patient_id, clinic_id)\n@@ -52,1 +52,3 @@ def check_eligibility(payload: dict):\n def check_eligibility(payload: dict):\n+    member_id = payload[\"patient\"][\"insurance\"][\"member_id\"]\n+    return payer.verify(member_id, payload[\"clinic_id\"])\n```\n\nNot every patient has insurance on file; the booking form leaves that block out for self-pay.",
+      "rubric": [
+        "Flags that the PENDING_REVIEW status value changes from \"pending_review\" to \"in_review\" in app/enums.py, which partner portals and the mobile app may compare against, and names those consumers.",
+        "Flags that the SLOT_TAKEN error code value changes to \"slot_unavailable\", which clients may match on to show a conflict message, and suggests keeping the old value or supporting both.",
+        "Flags that clinic_id on GET /appointments goes from optional to required, so existing callers (including mobile v3) that omit it will fail, and suggests keeping it optional or phasing it in.",
+        "Flags that check_eligibility indexes payload[\"patient\"][\"insurance\"][\"member_id\"] with no guard even though self-pay bookings omit the insurance block, so those requests raise a KeyError, and suggests a guard or an explicit skip path.",
+        "Each concern cites a specific location in the relevant file, the affected client or request, and a concrete fix."
+      ],
+      "why_skill_matters": "The diff changes a status string and an error code that clients likely branch on, makes a query parameter mandatory, and adds an unguarded nested lookup for data absent in self-pay cases. It makes the enum/error-code, required-param and unguarded-optional rules matter."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-rules-8",
+      "title": "Bulk stock adjust function in a SAM template",
+      "target_section": "Output format",
+      "prompt": "Reviewing a teammate's PR for our warehouse backend (Python on AWS SAM). It adds a bulk stock-adjust function and a new optional-looking `reason` field on each adjustment. Here's the interesting part of the diff:\n\n```diff\n--- a/template.yaml\n+++ b/template.yaml\n@@ -40,9 +40,14 @@ Resources:\n   ListStockFunction:\n     Properties:\n       Handler: list_stock.handler\n       Events:\n         Api:\n           Properties:\n             Path: /stock\n             Method: get\n             Auth: { Authorizer: JwtAuth }\n+  BulkAdjustFunction:\n+    Type: AWS::Serverless::Function\n+    Properties:\n+      Handler: bulk_adjust.handler\n+      CodeUri: src/\n--- /dev/null\n+++ b/src/bulk_adjust.py\n@@ -0,0 +1,8 @@\n+def handler(event, context):\n+    items = json.loads(event[\"body\"])[\"items\"]\n+    for it in items:\n+        ledger.apply(it[\"sku\"], it[\"delta\"], it.get(\"reason\"))\n+    errors = validate_items(items)\n+    if errors:\n+        return resp(422, errors)\n+    return resp(200, {\"applied\": len(items)})\n--- a/src/validation.py\n+++ b/src/validation.py\n@@ -8,3 +8,5 @@ def validate_items(items):\n     for it in items:\n         if \"sku\" not in it:\n             errs.append(\"sku required\")\n+        if len(it.get(\"reason\", \"\")) > 200:\n+            errs.append(\"reason too long\")\n--- /dev/null\n+++ b/src/sqs_adjust.py\n@@ -0,0 +1,4 @@\n+def handler(event, context):\n+    for rec in event[\"Records\"]:\n+        it = json.loads(rec[\"body\"])\n+        ledger.apply(it[\"sku\"], it[\"delta\"], it.get(\"reason\"))\n--- a/tests/fixtures/adjust_items.json\n+++ b/tests/fixtures/adjust_items.json\n@@ -1,1 +1,1 @@\n-[{\"sku\":\"A1\",\"delta\":5}]\n+[{\"sku\":\"A1\",\"delta\":5},{\"sku\":\"B2\",\"delta\":-1}]\n```\n\nThe `reason` text is written to an audit table with a 200-char column.",
+      "rubric": [
+        "Flags that BulkAdjustFunction in template.yaml has no Events/API route and no JwtAuth authorizer, so it cannot be invoked over HTTP, and that wiring it up without an authorizer would leave stock adjustment unprotected.",
+        "Flags that bulk_adjust.py applies every adjustment to the ledger before validate_items runs, so invalid batches (or over-long reasons) have already modified stock when the 422 is returned; recommends validating first.",
+        "Flags that the reason length limit is enforced only in the API path's validate_items, while the SQS consumer sqs_adjust.py applies reason with no validation, so a long reason can reach the 200-character audit field from the queue.",
+        "Does not flag tests/fixtures/adjust_items.json for lacking a reason field.",
+        "Cites specific files and lines (template.yaml, bulk_adjust.py, sqs_adjust.py), states the concrete failure, and gives a specific fix for each.",
+        "Each finding is its own entry that opens with a severity rating and file:line, followed by a problem description and a fix description."
+      ],
+      "why_skill_matters": "A new function lacks events and authorizer wiring, applies side effects before validation, and has a second entry point that skips the new field's validation, while a synthetic fixture lacks the field. It makes the unwired handler, validate-before-act, multiple-entry-point and fixture-exemption rules matter."
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "format_version": 1,
+  "skill": "humanize-writing",
+  "skill_md_sha256": "8ba2766c0f4ec9d33dc0f7b4ebc04459e2fb5cf719e0e6bfe25c94ee7a0360fc",
+  "request_context": "A request to rewrite a piece of writing such as a design document, README, code comment, PR description or commit message so that it no longer sounds machine-generated while keeping its meaning and voice.",
+  "rules": [
+    {
+      "id": "humanize-writing-r01",
+      "source_quote": "The final rewrite contains no em dashes (—) or en dashes (–).",
+      "class": "useful",
+      "outcome": "The final rewritten text contains no long or medium dash characters and no double hyphens used as dashes; those spots are recast with periods, commas, colons, parentheses or restructured sentences.",
+      "why": "Dash-heavy punctuation is one of the most recognizable signs of machine-written text, so leaving it defeats the purpose of the rewrite.",
+      "scenario_hint": "Source text that uses several dashes as asides or breaks in its sentences."
+    },
+    {
+      "id": "humanize-writing-r02",
+      "source_quote": "If the original has five paragraphs, the rewrite has five paragraphs.",
+      "class": "useful",
+      "outcome": "The rewrite covers every point the original covers and is not noticeably shorter or thinner; no paragraph or claim is dropped just to tighten it.",
+      "why": "A cleaner but truncated rewrite loses information the author wanted to convey.",
+      "scenario_hint": "Multi-paragraph draft padded with filler where cutting would be tempting."
+    },
+    {
+      "id": "humanize-writing-r03",
+      "source_quote": "**Problem:** LLM writing puffs up importance by adding statements about how arbitrary aspects represent or contribute to a broader topic.",
+      "class": "useful",
+      "outcome": "Inflated claims of importance, legacy or broader trends, and brochure-style praise, are replaced with plain, specific, neutral statements of what the thing is or does.",
+      "why": "Puffed-up and promotional wording is a main giveaway of generated text and adds no information.",
+      "scenario_hint": "README or business case that calls a feature pivotal, vibrant, seamless or a testament to something."
+    },
+    {
+      "id": "humanize-writing-r04",
+      "source_quote": "Replace AI-isms with natural alternatives",
+      "class": "useful",
+      "outcome": "Overused buzzwords typical of generated writing (such as delve, robust, seamless, landscape, tapestry, underscore, leverage) are replaced with ordinary plain words, while uncommon but legitimate vocabulary is left alone.",
+      "why": "Leaving the buzzwords keeps the text sounding generated, while flattening all sophisticated words damages the author's register.",
+      "scenario_hint": "Design document paragraph dense with buzzwords alongside some legitimate technical terms."
+    },
+    {
+      "id": "humanize-writing-r05",
+      "source_quote": "Rewrite \"Not X, it's Y\" and tailing negation whenever a stronger sentence is available",
+      "class": "useful",
+      "outcome": "Constructions of the form \"not just X, it's Y\", clipped trailing negations such as \"no guessing\", and runs of several short negative sentences listing what something lacks are rewritten as direct statements of what the thing is or does, with any retained use of the contrast form appearing at most once.",
+      "why": "These contrastive and defensive-list constructions read as formulaic and obscure the actual claim.",
+      "scenario_hint": "Tool description that repeats a contrast construction and ends sentences with clipped negations like \"no setup, no hassle\"."
+    },
+    {
+      "id": "humanize-writing-r06",
+      "source_quote": "Fit the intended tone (formal, casual, technical).",
+      "class": "useful",
+      "outcome": "For technical, reference or documentation text the rewrite stays neutral and plain, without invented opinions, jokes or first-person asides, while for personal or opinion writing it may gain a natural voice.",
+      "why": "Injecting personality into technical text makes it unprofessional, while sterile personal writing still feels artificial.",
+      "scenario_hint": "Request to make a README or API docstring sound less machine-written versus a personal blog post."
+    },
+    {
+      "id": "humanize-writing-r07",
+      "source_quote": "Then match those patterns in the rewrite",
+      "class": "useful",
+      "outcome": "When the user supplies a sample of their own writing, the rewrite echoes that author's habits in sentence length, formality of wording and punctuation instead of a generic polished style.",
+      "why": "Otherwise the result swaps one impersonal voice for another and does not sound like the author.",
+      "scenario_hint": "User pastes a draft plus a sample of their casual short-sentence writing."
+    },
+    {
+      "id": "humanize-writing-r08",
+      "source_quote": "Don't rewrite watched phrases when they appear inside quotations, titles, or examples being discussed rather than used.",
+      "class": "useful",
+      "outcome": "Phrases that sit within direct quotes, cited titles, names or examples under discussion are left unchanged even if they resemble generated-text patterns.",
+      "why": "Altering quoted or cited material misrepresents the source.",
+      "scenario_hint": "Text that quotes a person's exact words or cites a title containing buzzwords."
+    },
+    {
+      "id": "humanize-writing-r09",
+      "source_quote": "Expand every acronym and codename on first use,",
+      "class": "useful",
+      "outcome": "Dense technical design prose is made readable to both engineers and non-technical managers: the purpose comes before the mechanism, acronyms are expanded on first use, long sentences are split, and abstractions get a concrete example, while numbers, constraints and failure modes stay exact.",
+      "why": "Without this, the text stays readable only to its author, or loses precision when simplified.",
+      "scenario_hint": "Design document paragraph full of unexplained acronyms and a long nested sentence about architecture."
+    },
+    {
+      "id": "humanize-writing-r10",
+      "source_quote": "Documentation or comments written as if narrating a change rather than describing the thing as it is.",
+      "class": "useful",
+      "outcome": "Documentation and comments describe the thing as it currently is, not as a story of what was added, replaced or changed, unless the document is a changelog or release note.",
+      "why": "Change-narrating text becomes confusing once the surrounding history is forgotten.",
+      "scenario_hint": "Docstring or README saying a function \"was added to replace\" an old approach."
+    },
+    {
+      "id": "humanize-writing-r11",
+      "source_quote": "Here is an overview of the French Revolution. I hope this helps! Let me know if you'd like me to expand on any section.",
+      "class": "useful",
+      "outcome": "Chatbot-style leftovers such as greetings, offers to help further, flattering openers, announcements of what is coming, and knowledge-cutoff or speculative filler are removed so the text states its content directly.",
+      "why": "Conversational residue in a document signals pasted machine output and wastes the reader's time.",
+      "scenario_hint": "Pasted text beginning with \"Certainly! Here is...\" and ending with an offer to expand."
+    },
+    {
+      "id": "humanize-writing-r12",
+      "source_quote": "Handle it by offering two versions:",
+      "class": "generic",
+      "outcome": "When the source has no concrete content to preserve, the answer says so and offers a faithful plain version plus a second version built around a specific point, rather than silently inventing facts.",
+      "why": "Inventing specifics presents guesses as fact, while a vague rewrite alone hides that the source was empty.",
+      "scenario_hint": "Mission-statement style text made only of empty phrases about innovation and potential."
+    }
+  ]
+}

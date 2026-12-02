@@ -1,0 +1,130 @@
+{
+  "format_version": 1,
+  "skill": "system-design-patterns",
+  "batch": "rules-n1",
+  "generated_at": "2026-11-16T21:12:49.718Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor",
+  "rules_sha256": "793fbdc7e03d893e61dbebe01627f54d1b2863f4006cc740abe2712b9a3c1e1b",
+  "scenarios": [
+    {
+      "id": "system-design-patterns-rules-1",
+      "title": "Library overdue-notice add-on, no detail preference",
+      "target_section": "Interview Scope Control",
+      "prompt": "Hey, I want to design a new thing: an overdue-book notification service for public libraries. Each library would install it into their own AWS account and connect it to their existing catalog system (it exposes a nightly CSV export of loans). It should text or email patrons when a loan is overdue and again at 7 and 14 days. Most libraries have maybe 5,000 patrons, the biggest ones around 200k. I haven't thought much past that. Can you help me get a design written up?",
+      "rubric": [
+        "Asks whether the user wants a long, broad design discussion or a shorter one focused on the core pieces of the notification service, before launching into detailed questions.",
+        "States that it will go with the broad, thorough version if the user does not say otherwise.",
+        "After the opening context (library installs, nightly loan CSV, 5k to 200k patrons), proposes a high-level outline of major components such as CSV ingestion, overdue detection, scheduler and messaging, and asks the user to confirm or correct it.",
+        "Raises what permissions the add-on needs in each library's own AWS account, least-privilege scoping, encryption of patron contact data at rest and in transit, and handling of messaging credentials.",
+        "Asks for or proposes concrete numeric targets, such as how many minutes after the nightly export notices must go out and an availability percentage, rather than leaving timing as \"timely\".",
+        "Includes or promises security input covering trust boundaries (library account vs vendor vs messaging provider), assets such as patron phone numbers and emails, specific threats with impact and mitigation, and policies needing review."
+      ],
+      "why_skill_matters": "The user opens a new customer-deployed service without saying how detailed to be, giving only loose facts. This makes the scope question, an architecture outline check, customer-account security, and measurable targets matter."
+    },
+    {
+      "id": "system-design-patterns-rules-2",
+      "title": "Photo-print kiosk uploads with Lambda and DynamoDB",
+      "target_section": "Phase 3: Component Deep-Dive (Dynamic based on Phase 2)",
+      "prompt": "I'm building the backend for photo-print kiosks in pharmacies. Decisions so far, please just take them as given and write the design: kiosk app uploads photos through API Gateway to a Lambda that resizes them (Pillow, some photos are 40MB RAW files), and order records go in DynamoDB with the order ID as the partition key. Staff look up orders by customer phone number and by pickup date, and also need \"all orders for store X today\". Roughly 300 stores, each doing 50 to 150 orders a day.",
+      "rubric": [
+        "Questions the choice of Lambda for resizing 40MB RAW photos and raises a concrete alternative (for example Fargate/containers or an async queue-based worker) for that use case rather than simply accepting it.",
+        "Asks Lambda-specific follow-ups tied to this workload: memory size for image processing, timeout, and payload limits via API Gateway for large uploads.",
+        "Asks DynamoDB-specific follow-ups: whether order ID as the only key supports lookups by phone, pickup date and store/day, global secondary index strategy, and capacity mode.",
+        "Lists the access patterns (by phone, by pickup date, by store and day), the entities and the read/write profile, and recommends dedicated follow-up steps for API definition and data modeling.",
+        "Addresses failure handling for the upload and resize path: retries, where failed resize jobs go, and recovery time and data-loss targets for orders.",
+        "Produces or commits to security input with trust boundaries (kiosk to cloud), assets such as customer photos and phone numbers, threat scenarios with impact and mitigation, and policies needing review."
+      ],
+      "why_skill_matters": "The user states choices and asks to skip discussion. A careful design should still challenge Lambda for large files, probe the key design that fails the stated lookups, and cover access patterns and failure handling."
+    },
+    {
+      "id": "system-design-patterns-rules-3",
+      "title": "Wildfire sensor alerts, vague speed and uptime",
+      "target_section": "Phase 1: System Overview (5-7 questions)",
+      "prompt": "Working on a design for a wildfire early-warning system for a county. About 800 sensors on poles send temperature and smoke readings every minute. When readings look bad, dispatchers should get an alert fast, and the whole thing needs to be highly available because lives depend on it. Right now we have a demo planned for the county board next month with 20 sensors in one park; the real rollout is the whole county next year, plus we might sell it to neighboring counties later. We'll run it in the county's AWS account. Budget is tight, the county IT person said \"keep it cheap\". What do you need from me?",
+      "rubric": [
+        "Does not accept \"fast\" alerts and \"highly available\" as they are; asks for or proposes specific numbers, such as seconds from reading to dispatcher alert at a percentile and an uptime percentage.",
+        "Separates the 20-sensor demo in one park from the 800-sensor county rollout and possible multi-county future, with different scale figures or expectations for each.",
+        "Addresses cost: main cost drivers such as ingest volume of about 800 readings per minute, ways the county can control spend, and an estimate such as monthly cost or cost per reading, including at larger scale.",
+        "Covers failure handling for alert delivery, including retries, failed alert handling, sensor or network outage, and explicit recovery time and data-loss targets.",
+        "Includes or promises security input: trust boundaries between sensors, cloud and dispatch, assets, concrete threats (such as spoofed sensor data or alert suppression) with mitigation, and policies to review."
+      ],
+      "why_skill_matters": "Loose words (\"fast\", \"highly available\", \"cheap\") and a demo-versus-production split sit in a short paragraph. The answer should turn vague wording into numbers and separate the two scales."
+    },
+    {
+      "id": "system-design-patterns-rules-4",
+      "title": "Insurance claims intake, pasted notes with one buried constraint",
+      "target_section": "Cross-Cutting Concerns",
+      "prompt": "Here are my notes from the kickoff for the claims-intake tool our insurer customers will deploy in their own AWS accounts. Please turn them into a system design.\n\n- Claimants upload photos + PDFs of damage through a web portal\n- Adjusters review in an internal console\n- Step Functions to orchestrate: virus scan, OCR, fraud score, then adjuster queue\n- DynamoDB for claim state, S3 for documents\n- Auth: Cognito for claimants, customer's SSO for adjusters\n- Expect ~2,000 claims/day at a mid-size insurer, spikes 10x after storms\n- Fraud score comes from a third-party API (rate limited, sometimes slow)\n- Retention 7 years\n- Observability: \"standard stuff\"\n- The installer role we ship currently uses AdministratorAccess so deployment is easy, we'll tighten later\n- Target go-live Q2\n\nThanks!",
+      "rubric": [
+        "Flags the installer role with AdministratorAccess in customer accounts as a problem and asks for or proposes the specific narrower permissions and least-privilege approach, rather than deferring it.",
+        "Covers encryption of claim documents at rest and in transit, and how secrets such as the fraud API credential are stored.",
+        "Handles the rate-limited, slow third-party fraud API: retries with backoff, protection against that dependency failing, where failed claims go, and recovery time and data-loss targets.",
+        "Addresses cost with the 10x storm spikes and 7-year retention: main cost drivers, customer cost controls, and an estimate per claim or at larger scale.",
+        "Asks Step Functions-specific or DynamoDB-specific follow-ups, such as long-running or human-approval handling, error handling, key design and capacity mode for spikes.",
+        "Provides security input with trust boundaries (claimant, customer account, third-party API), assets, specific threats with impact and mitigation, and the AdministratorAccess role listed among policies needing review."
+      ],
+      "why_skill_matters": "A single bullet about AdministratorAccess is easy to pass over among otherwise normal notes. The notes also contain a flaky third-party dependency and storm spikes."
+    },
+    {
+      "id": "system-design-patterns-rules-5",
+      "title": "Restaurant reservation API on DynamoDB, access patterns listed",
+      "target_section": "Phase 5: Data Design Preparation (If Applicable)",
+      "prompt": "We run a reservation platform for independent restaurants. New version: a public REST API (partners like review sites will call it) backed by a DynamoDB table. Things we need to do: get open tables for a restaurant on a date, create/cancel a reservation, list a diner's upcoming reservations, and let a restaurant export all reservations for a month. Reads are roughly 20x writes, weekend evenings are crazy. Diners shouldn't see double-bookings ever. Restaurants onboard themselves and the stack is deployed per restaurant group in their AWS account. Where do we go from here? I'd like the design and what to do next.",
+      "rubric": [
+        "Lists the access patterns (open tables per restaurant and date, create/cancel, diner's upcoming list, monthly export), the entities and the roughly 20:1 read/write profile.",
+        "Recommends separate dedicated follow-up steps for API definition and for DynamoDB data modeling as next actions.",
+        "Asks DynamoDB-specific follow-ups on partition key design with weekend hot spots, secondary indexes for diner lookups, capacity mode, and consistency to prevent double-booking.",
+        "Questions a stated or implied design choice, such as DynamoDB for the double-booking guarantee or REST for partners, and names a concrete alternative or safeguard.",
+        "Covers partner API authentication and authorization, permissions required in each restaurant group's account, and encryption of diner data.",
+        "Includes security input with trust boundaries (public partners, diner data, customer account), assets, threats such as scraping or booking abuse with mitigation, and policies for review."
+      ],
+      "why_skill_matters": "A public API plus a key-value table with listed query needs makes the data-design handoff and technology-specific questions matter, with the double-booking requirement inviting a challenge."
+    },
+    {
+      "id": "system-design-patterns-rules-6",
+      "title": "Prototype transcription tool for a podcast network",
+      "target_section": "Phase 2: Architecture Preferences (3-5 questions)",
+      "prompt": "I'm a solo dev at a small podcast network. I hacked together a transcription prototype over a weekend: an ECS container on one Fargate task that pulls audio from S3, runs Whisper, and writes transcripts to Postgres on RDS. It handles our 12 shows fine right now (about 40 episodes a month, each 1-2 hours). The boss loved it and now wants it to serve other networks as a product, maybe 3,000 episodes a month within a year, and each customer would run it in their own AWS account. I don't want to rebuild everything. I just want you to tell me the design for the product version, and be straight about what you'd change.",
+      "rubric": [
+        "Separates the current prototype scale (12 shows, about 40 episodes a month) from the product target of about 3,000 episodes a month and states different expectations for each.",
+        "Questions the single Fargate task and Postgres choices for the product, naming a concrete alternative (for example queue-based workers or GPU batch compute, or a different store for transcripts) for a specific use case.",
+        "Addresses cost drivers such as compute hours for Whisper on 1-2 hour episodes, storage, ways customers can control spend, and a per-episode or 10x estimate.",
+        "Covers failure handling for long transcription jobs: retries, resumption, failed job handling, and recovery time and data-loss targets.",
+        "Covers permissions in each customer's account, least privilege, encryption of audio and transcripts, and secrets such as database credentials.",
+        "Includes security input with trust boundaries, assets, specific threat scenarios with mitigation, and policies for review."
+      ],
+      "why_skill_matters": "The user has a working prototype and wants a product design. The scale gap, a single task, and customer-account deployment make several rules matter. The request invites opinionated pushback."
+    },
+    {
+      "id": "system-design-patterns-rules-7",
+      "title": "Municipal permit status portal, stakeholder review prep",
+      "target_section": "Architecture Overview",
+      "prompt": "Hi. A city building department wants a portal where contractors check permit status and upload inspection photos. I'm the architect on the vendor side and we'd package it so each city deploys it in its own AWS account. Some facts: a mid-size city issues about 9,000 permits a year; contractors log in with email, inspectors use the city's Azure AD; the permit system of record is an old on-prem Oracle database that we can only reach through a nightly SFTP file drop; they must meet state records and public-disclosure rules. I have a design review with the city's security and finance folks in two weeks. Can you ask me what you need and then produce what I need to bring? Go ahead and start.",
+      "rubric": [
+        "Offers the user a choice between a broad interview and a shorter focused one, or says which it will default to, before proceeding.",
+        "After the first round of context (9,000 permits, SFTP drop from Oracle, two user groups), outlines major components and asks the user to confirm or correct them.",
+        "Covers permissions needed in the city's account, least privilege, authentication across contractor email login and Azure AD, and encryption and secrets handling.",
+        "Provides cost analysis suitable for the finance audience: cost drivers, controls the city has, and an estimate per month or per permit, including at higher scale.",
+        "Proposes or asks for specific numbers for responsiveness and availability, such as page latency percentile and uptime, and a timing target for status freshness given the nightly file drop.",
+        "Includes security input suitable for the security reviewers: trust boundaries, assets, threats with impact and mitigation, and policies for review."
+      ],
+      "why_skill_matters": "The user asks to be interviewed and then handed review material for security and finance audiences, which makes the scope offer, outline confirmation, cost, and security coverage matter."
+    },
+    {
+      "id": "system-design-patterns-rules-8",
+      "title": "Chat-bot message router already designed with SQS",
+      "target_section": "Phase 2: Architecture Preferences (3-5 questions)",
+      "prompt": "Quick sanity check and write-up please. Our startup's support-chat product routes incoming customer messages to AI agents. My design: API Gateway receives a message, a Lambda puts it on a single SQS queue, a second Lambda reads the queue and calls our LLM provider (takes 5 to 90 seconds depending on load), then writes the reply to DynamoDB and pushes it to the browser. We expect 50 customers now and 2,000 within the year, each sending a few hundred messages a day. Customers use our hosted version, not their own accounts. Write up the design as you'd put it in a doc.",
+      "rubric": [
+        "Questions parts of the design with a concrete alternative for a specific use case, such as per-customer queues or FIFO groups for ordering, or Step Functions or streaming for 5 to 90 second LLM calls.",
+        "Addresses what happens when the LLM provider is slow or down: Lambda timeout versus 90 seconds, visibility timeout, retries, dead letter queue, circuit breaking, and recovery targets.",
+        "Gives Lambda-specific follow-ups such as timeout and concurrency, and DynamoDB-specific ones such as key design and capacity mode.",
+        "Separates the 50-customer current scale from the 2,000-customer target, with different figures or expectations for each.",
+        "States numeric targets such as end-to-end reply latency percentile and availability, rather than leaving them vague.",
+        "Includes security input with trust boundaries (browser, API, LLM provider), assets such as customer conversations, threat scenarios with impact and mitigation, and policies for review."
+      ],
+      "why_skill_matters": "A fairly complete design is given with a long-running LLM call and a single shared queue. Even though it is hosted, not customer-deployed, failure handling, scale stages and alternatives matter."
+    }
+  ]
+}

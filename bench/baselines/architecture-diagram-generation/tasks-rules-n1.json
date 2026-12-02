@@ -1,0 +1,120 @@
+{
+  "format_version": 1,
+  "skill": "architecture-diagram-generation",
+  "batch": "rules-n1",
+  "generated_at": "2026-11-16T21:14:41.647Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor",
+  "rules_sha256": "b457326edfbcf41d931220faceca89d9f121ad66a481f2dd57c4e2322a166194",
+  "scenarios": [
+    {
+      "id": "architecture-diagram-generation-rules-1",
+      "title": "Newsroom video archive from a Terraform plan",
+      "target_section": "2. Service Scope Representation",
+      "prompt": "I'm the sysadmin at a regional newsroom and the compliance office wants a picture of our video archive before the next audit. I don't have one, so here is the resource summary from our Terraform plan (single AWS account, eu-north-1):\n\n```\naws_route53_zone.archive            archive.newsroom.example\naws_wafv2_web_acl.edge\naws_cloudfront_distribution.media   origins: s3 media bucket, internal alb (path /search/*)\naws_s3_bucket.media_public\naws_s3_bucket.raw_uploads\naws_vpc.main                        10.20.0.0/16\naws_subnet.private_a / private_b\naws_subnet.public_a / public_b\naws_lb.search_internal              (private subnets)\naws_instance.transcoder x2          (private subnets, reads raw_uploads, writes media_public)\naws_instance.search_api x2          (private subnets, port 3000, JSON)\naws_db_instance.catalog             postgres, private subnets, port 5432\naws_iam_role.transcoder\n```\n\nJournalists upload footage to raw_uploads; the transcoders convert it and publish to the public media bucket. Readers reach the site through the DNS name and the CDN. Search requests go CDN -> internal ALB -> search_api -> catalog database.\n\nCan you produce this as draw.io XML that I can import and edit?",
+      "rubric": [
+        "The two S3 buckets, the CDN, the Route 53 zone, the web firewall and the IAM role are placed inside the account but outside the VPC boundary.",
+        "The internal load balancer, the two transcoder instances, the two search API instances and the PostgreSQL instance are drawn inside the VPC boundary.",
+        "One account boundary encloses all resources, with the eu-north-1 region and the 10.20.0.0/16 VPC also drawn as boundaries.",
+        "Links carry labels such as HTTPS for the reader-to-CDN path, port 3000 or JSON for ALB to search API, and 5432 for search API to database.",
+        "Arrows run from readers to DNS/CDN, CDN to the ALB, ALB to search API, search API to the database, raw uploads to transcoders, and transcoders to the public media bucket, none reversed.",
+        "The XML is complete, each connection's source and target refer to element ids that exist, and no id is used twice.",
+        "A title naming the newsroom video archive and the purpose of the diagram appears at the top."
+      ],
+      "why_skill_matters": "A Terraform resource list mixes account-wide services (S3, CDN, DNS, firewall, IAM) with VPC compute and a database in one account, so scope placement, the account and region boundaries and labeled directional flows all matter."
+    },
+    {
+      "id": "architecture-diagram-generation-rules-2",
+      "title": "Fleet telemetry with functions, key-value store and VPC database",
+      "target_section": "2. Service Scope Representation",
+      "prompt": "Need a diagram for our scooter fleet telemetry backend, going into the engineering wiki. Single account, eu-central-1.\n\nScooters send telemetry over HTTPS (JSON) to an API Gateway endpoint. Cognito user pool authenticates the ops dashboard users who call the same API. API Gateway invokes a Lambda function \"ingest\", which writes each reading to a DynamoDB table. Ingest also calls an internal \"fleet-rules\" service running on EC2 instances behind an NLB in our VPC (TCP 9000), and that service reads vehicle configuration from an RDS MySQL database in the VPC (3306). The ingest Lambda gets an answer back from fleet-rules with the decision (lock/unlock flag), and API Gateway returns a 200 to the scooter.\n\nPlease give me draw.io XML.",
+      "rubric": [
+        "API Gateway, Cognito, the ingest Lambda and the DynamoDB table sit in the eu-central-1 region but outside the VPC, while the NLB, EC2 fleet-rules instances and RDS MySQL are inside the VPC.",
+        "The fleet-rules decision reply to the Lambda and the 200 response to the scooter are shown as dashed arrows distinct from the solid request arrows.",
+        "Request arrows go scooter to API Gateway, API Gateway to Lambda, Lambda to DynamoDB, Lambda to NLB, NLB to EC2, and EC2 to RDS, each pointing the way the request travels.",
+        "Edges are labeled, for example HTTPS/JSON on the scooter link, TCP 9000 for Lambda to fleet-rules, and 3306 for the database link.",
+        "An account boundary surrounds the region and VPC boundaries.",
+        "The XML is well-formed with unique ids and every edge refers to existing source and target elements."
+      ],
+      "why_skill_matters": "Mixes serverless regional services with VPC resources and contains an explicit reply path, so placement, direction, return traffic and labels all matter."
+    },
+    {
+      "id": "architecture-diagram-generation-rules-3",
+      "title": "Bank with prod, dev and shared tooling accounts",
+      "target_section": "Multi-Account Architecture Template",
+      "prompt": "I'm drafting the cloud design for a community credit union's loan-origination app and need a diagram for the risk committee. We have three AWS accounts:\n\n1. loans-prod (111122223333): ALB -> ECS services in a VPC, Aurora PostgreSQL in the same VPC. Documents stored in an S3 bucket.\n2. loans-dev (444455556666): same stack scaled down, used by developers. Devs deploy from the pipeline account.\n3. platform-shared (123456789012): CodePipeline and an ECR registry, plus a central logging S3 bucket and a Route 53 private-hosted zone shared to prod.\n\nFlows: the pipeline pushes images to ECR and deploys to ECS in both prod and dev over HTTPS (cross-account role assumption). Prod and dev ECS tasks pull images from ECR in shared. Prod sends audit logs to the central logging bucket in shared.\n\nOutput the draw.io file please, one diagram is fine.",
+      "rubric": [
+        "loans-prod, loans-dev and platform-shared are each drawn as their own separate account boundary containing their own resources.",
+        "Cross-account relationships are drawn: the pipeline deploys to ECS in prod and dev, ECS in both accounts pulls from ECR in shared, and prod sends audit logs to the logging bucket in shared.",
+        "S3 buckets and the Route 53 zone are inside their account boundaries but outside any VPC boundary.",
+        "Deploy arrows point from the pipeline to the ECS services, pull arrows run from the tasks toward ECR, and the audit log arrow goes from prod to the logging bucket.",
+        "Cross-account links have labels such as HTTPS or role assumption for deploys, image pull, and audit logs.",
+        "Ids are unique and every connection endpoint exists, including those crossing account boundaries.",
+        "The title identifies the loan-origination system and that it is a multi-account view."
+      ],
+      "why_skill_matters": "Three accounts with cross-account flows, plus S3 and DNS that must stay outside the VPC."
+    },
+    {
+      "id": "architecture-diagram-generation-rules-4",
+      "title": "Active-active retail catalog across two regions",
+      "target_section": "3. Connection and Data Flow Standards",
+      "prompt": "Hey, can you draw our product catalog search for the platform wiki? It's a single account running in us-east-1 and eu-west-1 at the same time (active-active). Users get routed by Route 53 latency routing to whichever region is closer. In each region: API Gateway -> Lambda -> DynamoDB (a global table, so the two tables replicate to each other), and Lambda also calls an OpenSearch domain that lives in a VPC in that region (HTTPS 443). Each region also pushes metrics to a shared monitoring workspace, but that's minor so don't make a fuss of it.\n\nHere's what the on-call said in Slack: \"keep it readable, last diagram had 40 crossing lines and nobody could follow it. US traffic and EU traffic should be easy to tell apart.\"\n\nOne draw.io file please.",
+      "rubric": [
+        "Traffic of the us-east-1 stack and the eu-west-1 stack uses two different arrow colors, applied consistently, so a reader can tell the regions apart.",
+        "In both regions API Gateway, Lambda and DynamoDB are inside the region but outside the VPC, while OpenSearch is inside that region's VPC.",
+        "Route 53 is drawn inside the account but outside either region and either VPC.",
+        "Arrows go from Route 53 to each region's API Gateway, then to Lambda, then to DynamoDB and OpenSearch, and the replication between the two tables is drawn as a link between them.",
+        "Links carry labels, including HTTPS 443 for Lambda to OpenSearch and a replication label between the global tables.",
+        "The XML has unique ids and all edges reference existing elements, with the two regional stacks having distinct ids rather than duplicates."
+      ],
+      "why_skill_matters": "Two-region design where color-coding by region is the natural reading of the on-call quote; Route 53 sits outside regions, and the monitoring remark tempts clutter."
+    },
+    {
+      "id": "architecture-diagram-generation-rules-5",
+      "title": "Large marketplace platform for architecture review",
+      "target_section": "2. Break Down Complexity",
+      "prompt": "We're preparing our architecture review for the marketplace platform and the reviewers want to see the production setup in detail. Here's the inventory (one account per environment, prod and staging, both us-east-1):\n\nEdge: Route 53, a CDN, WAF, S3 static assets.\nStorefront: API Gateway, Lambda (catalog, cart, search), DynamoDB (cart, sessions), ElastiCache Redis in VPC, Cognito for shoppers.\nCheckout: ECS on Fargate in VPC behind an ALB, Aurora MySQL, SQS queue to a payments worker, Secrets Manager.\nFulfillment: SNS topic fanning out to SQS queues, Lambda consumers, EC2 warehouse integration servers in VPC, RDS Oracle.\nAnalytics: Kinesis Firehose to S3 data lake, Glue, Athena, QuickSight.\nObservability: CloudWatch logs and alarms from everything, X-Ray.\nStaging is a smaller copy of storefront and checkout only.\n\nGive me the draw.io XML. I'll import whatever you give me.",
+      "rubric": [
+        "The design is delivered as several separate diagrams (for example edge/storefront, checkout, fulfillment, analytics) rather than one crowded picture.",
+        "At least one diagram depicts the production environment of the marketplace platform.",
+        "In the diagrams, Route 53, the CDN, WAF and the S3 buckets sit in the account but outside the VPC.",
+        "API Gateway, Lambda, DynamoDB and Cognito are in the region outside the VPC, while Fargate, the ALB, Aurora, ElastiCache, the warehouse EC2 servers and Oracle RDS are inside the VPC.",
+        "Each diagram shows the account boundary with region and VPC boundaries where relevant.",
+        "Each diagram's XML is complete and well-formed with unique ids and valid connection endpoints.",
+        "Each diagram has its own title naming the marketplace platform and the area it covers."
+      ],
+      "why_skill_matters": "A big inventory with two environments invites a single crowded diagram; scope placement and the account boundary still matter."
+    },
+    {
+      "id": "architecture-diagram-generation-rules-6",
+      "title": "Small school portal, quick sketch",
+      "target_section": "Single Account Architecture Template",
+      "prompt": "quick one - our school district's parent portal. It's tiny. Parents log in through the portal website, which is a single EC2 instance in a public subnet running nginx and a Node app. It talks to a MySQL RDS instance in a private subnet (3306). Files like report cards go to an S3 bucket and parents download them via presigned HTTPS links. That's all, one account, us-east-2. Can you just give me the diagram as draw.io XML? Sorry, not much to it.",
+      "rubric": [
+        "An account boundary is drawn around everything, with the us-east-2 region and the VPC also drawn, despite the tiny single-account scope.",
+        "The S3 bucket is inside the account but outside the VPC boundary.",
+        "The EC2 instance and the MySQL RDS instance are inside the VPC, with the database in a private subnet and the web server in a public subnet.",
+        "Arrows run from parents to the portal, portal to database, and portal to the bucket, with the presigned download going from the bucket to the parent.",
+        "Links are labeled, such as HTTPS for the parent link, 3306 for the database, and presigned HTTPS for downloads.",
+        "The XML is complete with unique ids and all edges referencing existing elements.",
+        "The title names the parent portal and says it is the architecture overview."
+      ],
+      "why_skill_matters": "Casual tone, tiny design; the account box and S3 outside the VPC are easy to skip."
+    },
+    {
+      "id": "architecture-diagram-generation-rules-7",
+      "title": "Media pipeline with the replies hidden in a ticket",
+      "target_section": "5. Create Connections",
+      "prompt": "Pasting the design ticket for our podcast processing pipeline, please diagram it (draw.io XML, eu-west-1, one account):\n\n---\nPLAT-4412: Podcast ingest\nDescription: Creators upload audio via a presigned URL straight to the raw-audio S3 bucket. An S3 event triggers a Lambda (transcode-start) that submits a job to MediaConvert. MediaConvert writes the output to the processed bucket. Lambda \"notify\" is then called by EventBridge on job completion; it updates the episode status in DynamoDB and posts to the creator's webhook (HTTPS, JSON).\nComments:\n- Priya: Ops dashboard runs on ECS in the VPC and polls the DynamoDB table every 30s for status. Nothing else lives in the VPC. Its answers go back to the ops engineers' browser through an ALB.\n- Dan: Don't forget the creator's webhook responds with 200 / 410 and we retry on failure with SQS... actually skip retries for now.\n- Priya: OK. Also WAF in front of the ALB.\n---\n\nThanks!",
+      "rubric": [
+        "The dashboard answers returning through the ALB to the engineers' browser and the webhook's 200/410 response are drawn as dashed arrows, distinct from solid request arrows.",
+        "The ECS dashboard and the ALB are inside the VPC, while both Lambdas, DynamoDB, EventBridge and MediaConvert are in eu-west-1 but outside the VPC.",
+        "The raw-audio and processed S3 buckets and the WAF are inside the account but outside the VPC.",
+        "Arrows run from the S3 event to transcode-start, to MediaConvert, to the processed bucket, from EventBridge to notify, and from the ECS dashboard to DynamoDB (the polling direction), with no retry queue added.",
+        "The notify-to-webhook link is labeled HTTPS/JSON and the other links carry labels such as presigned upload or polling every 30s.",
+        "The XML has unique ids and every edge refers to elements that exist."
+      ],
+      "why_skill_matters": "The ticket scatters the return paths (ALB answers, webhook 200/410) and the VPC scope across comments, and the dropped SQS retry is a distractor; placement and dashed replies are easy to overlook."
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "format_version": 1,
+  "skill": "architecture-diagram-generation",
+  "skill_md_sha256": "468f71829d94ac0a41872f13101db6ef7b4913a32095c9c6b8d80b4f8a6e9d9c",
+  "request_context": "A request to turn a system design description into a visual cloud architecture diagram, in an editable diagram file format, that can be imported into a diagramming and security review tool.",
+  "rules": [
+    {
+      "id": "architecture-diagram-generation-r01",
+      "source_quote": "Placing global services inside VPC boundaries",
+      "class": "useful",
+      "outcome": "Account-wide services such as object storage, CDN, DNS, identity and web firewall are drawn inside the account but outside any virtual network boundary, never inside it.",
+      "why": "Placing them in the wrong scope misrepresents the architecture and produces wrong security analysis.",
+      "scenario_hint": "Design that combines object storage, a CDN and DNS with compute running in a private network."
+    },
+    {
+      "id": "architecture-diagram-generation-r02",
+      "source_quote": "Regional services (DynamoDB, Lambda, API Gateway) are inside region but outside VPC",
+      "class": "useful",
+      "outcome": "Regional managed services such as key-value databases, functions, API front doors and user-pool auth are placed inside the region boundary but outside the VPC, while VM, relational database, container and load balancer resources sit inside the VPC.",
+      "why": "Mixing up regional and network-scoped placement gives a misleading picture of network exposure.",
+      "scenario_hint": "Serverless plus VPC-based workload, such as an API fronting functions and a database in a VPC."
+    },
+    {
+      "id": "architecture-diagram-generation-r03",
+      "source_quote": "Incorrect arrow directions for data flow",
+      "class": "useful",
+      "outcome": "Every connection is an arrow pointing in the direction data or requests actually flow between the connected components, with source and target correctly assigned.",
+      "why": "Reversed or missing direction misleads reviewers about who calls whom.",
+      "scenario_hint": "Any design with a request path from users through several services to a data store."
+    },
+    {
+      "id": "architecture-diagram-generation-r04",
+      "source_quote": "Show return traffic with intermittent/dashed arrows",
+      "class": "useful",
+      "outcome": "Responses and return traffic or intermittent connections are drawn as dashed arrows, distinct from solid request arrows.",
+      "why": "Without it, readers cannot tell request paths from responses.",
+      "scenario_hint": "Request/response flow such as a gateway invoking a function that replies."
+    },
+    {
+      "id": "architecture-diagram-generation-r05",
+      "source_quote": "Add labels to arrows and lines to provide context and explain the purpose of the connection",
+      "class": "useful",
+      "outcome": "Each connection carries a label stating its protocol, port or data type, such as HTTPS or JSON, explaining the purpose of the link.",
+      "why": "Unlabeled arrows give security reviewers no way to judge the channel.",
+      "scenario_hint": "Design with several service-to-service integrations using different protocols."
+    },
+    {
+      "id": "architecture-diagram-generation-r06",
+      "source_quote": "Depict AWS account boundary, even for single account solutions",
+      "class": "useful",
+      "outcome": "The diagram shows an account boundary around the resources even when only one account is involved, along with region and network boundaries.",
+      "why": "Missing boundaries undermine security and threat review.",
+      "scenario_hint": "Simple single-account web application design."
+    },
+    {
+      "id": "architecture-diagram-generation-r07",
+      "source_quote": "Multi-account relationships not represented if applicable",
+      "class": "useful",
+      "outcome": "When the design spans several accounts, each participating account is drawn as its own boundary with its resources and the cross-account relationships between them shown.",
+      "why": "Collapsing accounts hides trust boundaries and cross-account access.",
+      "scenario_hint": "Design with separate production, development and shared-services accounts."
+    },
+    {
+      "id": "architecture-diagram-generation-r08",
+      "source_quote": "Use different colors for multi-region traffic (e.g., blue for US-East-1, red for EU-West-1)",
+      "class": "useful",
+      "outcome": "In multi-region designs, traffic belonging to different regions is distinguished by distinct arrow colors, avoiding clutter from too many lines.",
+      "why": "Without color distinction, cross-region flows become unreadable.",
+      "scenario_hint": "Active-active design across two regions."
+    },
+    {
+      "id": "architecture-diagram-generation-r09",
+      "source_quote": "For complex architectures, create multiple diagrams to focus on specific areas or levels of detail",
+      "class": "useful",
+      "outcome": "A large or complex system is split into several focused diagrams, and at least one depicts the production environment of the system.",
+      "why": "One overloaded diagram becomes unreadable and loses detail.",
+      "scenario_hint": "Large design with many services and multiple environments."
+    },
+    {
+      "id": "architecture-diagram-generation-r10",
+      "source_quote": "Official AWS service icons not used",
+      "class": "generic",
+      "outcome": "Every service is represented with its official cloud-provider icon rather than generic boxes, and icons are sized consistently by importance.",
+      "why": "Generic shapes make the diagram hard to read and inconsistent.",
+      "scenario_hint": "Any request to produce a cloud architecture diagram."
+    },
+    {
+      "id": "architecture-diagram-generation-r11",
+      "source_quote": "Duplicate IDs",
+      "class": "generic",
+      "outcome": "The output is well-formed, complete diagram XML with unique element IDs, valid parent references and connection endpoints that refer to existing elements, so it imports without errors.",
+      "why": "Invalid or duplicate IDs break import and editing.",
+      "scenario_hint": "Any request to produce an editable diagram file."
+    },
+    {
+      "id": "architecture-diagram-generation-r12",
+      "source_quote": "Put the title of the diagram on top",
+      "class": "style",
+      "outcome": "A descriptive title naming the system and the purpose of the diagram appears at the top of the diagram.",
+      "why": "",
+      "scenario_hint": "Any request to produce an architecture diagram."
+    }
+  ]
+}

@@ -1,0 +1,140 @@
+{
+  "format_version": 1,
+  "skill": "smithy-modeling",
+  "batch": "rules-b7",
+  "generated_at": "2026-11-10T03:41:34.239Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor-v1.2.0",
+  "rules_sha256": "45a55dab502d95074e46e36de08238c120b350e766c835a2d041bc91c0437ee0",
+  "scenarios": [
+    {
+      "id": "smithy-modeling-rules-1",
+      "title": "Library book lending API",
+      "target_section": "Core Responsibilities",
+      "prompt": "We're building a backend for a small city library network and I need the API contract written up in Smithy before the devs start. Here are the notes from our planning meeting:\n\n- Members sign up with a full name (required, up to 80 chars), email (required), phone (optional), and a 6-digit PIN they use at self-service kiosks.\n- Members can look up their own profile by member id.\n- Catalog: books have an ISBN (13 digits), title (required, max 200 chars), author(s), a genre (fiction, nonfiction, children, reference, or periodical) and number of copies (0 to 500).\n- Staff need to search the catalog by title keyword. The catalog has about 400k titles so results obviously can't come back in one go.\n- A member can borrow a book (needs member id and ISBN). It fails if the member doesn't exist, the book doesn't exist, no copies are left, or the member already has 10 books out.\n- A member can return a book.\n- Our TypeScript front end team will generate a client from this.\n\nPlease write the full model, namespace can be org.cityliblib.",
+      "rubric": [
+        "The catalog title search accepts a page-size limit with a stated maximum and a continuation token, and returns a token for the next page, because the catalog holds roughly 400k titles.",
+        "The member PIN is marked as sensitive, and the member email and phone are also treated as personal data and marked sensitive.",
+        "Borrow failures are separate error types with fitting statuses: missing member or book as 404-style client errors, no copies left or the 10-book limit as a conflict or similar client error (not a server error).",
+        "Member name and email are required while phone is optional, and borrow input requires both member id and ISBN.",
+        "Bounds from the notes appear: name up to 80 characters, title up to 200, copies from 0 to 500, ISBN as 13 digits, PIN as 6 digits.",
+        "Genre is an enumeration with the five listed values (fiction, nonfiction, children, reference, periodical) rather than a free string.",
+        "The model has a reverse-domain namespace under org.cityliblib and a service with a version and title that lists every operation defined."
+      ],
+      "why_skill_matters": "Notes describe members with PII and a PIN, a huge searchable catalog, a closed genre set, explicit limits, and a borrow operation with several distinct failure modes. Matters for paging, sensitivity, errors, required fields, bounds and enums."
+    },
+    {
+      "id": "smithy-modeling-rules-2",
+      "title": "Support ticket tracker, terse ask",
+      "target_section": "2. Operation Modeling",
+      "prompt": "need a smithy model for an internal helpdesk ticket service. keep it simple, we're prototyping.\n\ntickets have: id, subject (required, 5-120 chars), description (optional, up to 5000), status (open, in_progress, resolved, closed), priority (low, normal, high, urgent), requester email (required), assignee email (optional), created time.\n\nops I want: create a ticket, get one by id, change a ticket's status/priority/assignee, delete a ticket, list tickets (filterable by status). Tickets can be changed by anyone on the team so conflicts aren't a concern, but obviously you can't get/update/delete one that doesn't exist, and creation can be rejected if the input is bad. Package name: com.acme.helpdesk",
+      "rubric": [
+        "Each of the five operations has an explicit HTTP method and path, with the ticket id bound as a path parameter for get, update and delete; get and list are marked safe and update and delete are marked idempotent.",
+        "The ticket list operation is paged with a page-size limit (bounded maximum) and continuation token in and out, alongside the status filter.",
+        "Get, update and delete each list a not-found error, create lists an invalid-input error, and the lists differ appropriately rather than one generic error everywhere.",
+        "Status and priority are enumerations with the listed values, not free strings.",
+        "Subject is limited to 5 to 120 characters, description to 5000, and emails carry a format pattern or length bound.",
+        "Operations, structures and fields carry documentation, including the subject and description limits.",
+        "Namespace com.acme.helpdesk is used and the service has version, title and description and includes all five operations."
+      ],
+      "why_skill_matters": "A terse prototype request for a CRUD-plus-list ticket API with closed value sets, constraints, and differing failure modes per operation."
+    },
+    {
+      "id": "smithy-modeling-rules-3",
+      "title": "Clinic appointment booking with a quiet detail",
+      "target_section": "Error Design",
+      "prompt": "Hi, I'm the tech lead at a physiotherapy clinic chain. We want a Smithy API for our booking system that our mobile app (TypeScript) and our partner portal will both use. Requirements from the product owner, pasted as-is:\n\n\"Patients register with first name, last name, date of birth, email and insurance policy number. All of these are mandatory except insurance policy number. Patients can view their own record and update their contact email. Patients can view available time slots for a therapist on a given date. A patient books a slot; if someone else grabbed it in the meantime we should tell them so they can pick another. A patient can cancel an appointment up to 2 hours before the start; after that, cancelling is refused. Admins can view the full appointment history of a clinic, which for our larger sites runs into the tens of thousands of rows over a year. If our scheduling database is down the app should show a retry message. Appointment length is 30, 45 or 60 minutes only.\"\n\nNamespace: health.physioplus.booking. Please produce the model.",
+      "rubric": [
+        "Slot taken by someone else is a distinct conflict-style client error (409-like), late cancellation is its own client error, and database unavailability is a server-side error with a 5xx status.",
+        "The book operation lists the slot-taken error, the cancel operation lists the too-late error, and the operations that touch the database or look up records list the unavailability or not-found errors as fitting, instead of one shared generic error.",
+        "The admin appointment history operation is paged with a bounded page size and continuation token, given tens of thousands of rows per clinic.",
+        "Date of birth, email and insurance policy number are marked sensitive.",
+        "Appointment length is restricted to 30, 45 or 60 minutes via an enumeration or equivalent closed set rather than a free integer.",
+        "First name, last name, date of birth and email are required on registration while insurance policy number is optional.",
+        "Shapes and fields are documented, including the units of appointment length (minutes) and the 2-hour cancellation rule."
+      ],
+      "why_skill_matters": "The requirements bury a server-fault case (database down), a conflict case, a rule-based refusal, a large history listing, and health PII among prose. Matters for error classification, per-operation errors, paging, sensitivity, enums and required fields."
+    },
+    {
+      "id": "smithy-modeling-rules-4",
+      "title": "Large e-commerce platform API",
+      "target_section": "When to Split Models into Multiple Files",
+      "prompt": "We're starting a marketplace platform and I need the full Smithy API model. Several teams will work on it in parallel so please think about how the model is laid out. Namespace: io.bazaarly.platform.\n\nDomains and operations:\n\nAccounts: RegisterSeller, RegisterBuyer, GetAccount, UpdateAccount, DeactivateAccount, ListSellers.\nCatalog: CreateProduct, GetProduct, UpdateProduct, RetireProduct, SearchProducts, ListProductsBySeller.\nOrders: PlaceOrder, GetOrder, CancelOrder, ListOrdersForBuyer, MarkOrderShipped.\nPayments: AuthorizePayment, CapturePayment, RefundPayment, GetPayment.\nReviews: PostReview, GetReview, DeleteReview, ListReviewsForProduct.\n\nDetails: accounts have an email (required), display name (required, 2-60 chars), and an API secret for sellers. Products have a price in cents (min 1), a title (max 150) and a category from: electronics, home, fashion, toys, books. Orders can fail if product is out of stock, payment is declined, or the order already shipped when cancelling. Payments contain card tokens.\n\nGive me the whole thing.",
+      "rubric": [
+        "The model is split across several separate files by domain (accounts, catalog, orders, payments, reviews, plus shared types/errors), all under the same io.bazaarly.platform namespace, and the answer states the layout.",
+        "ListSellers, SearchProducts, ListProductsBySeller, ListOrdersForBuyer and ListReviewsForProduct all take a page size and continuation token and return a next token, with a bounded maximum.",
+        "The seller API secret and the card tokens are marked sensitive, as is account email.",
+        "Out of stock and already-shipped cancellation are client conflict-style errors, a declined payment is a distinct client-side error, and a server-fault error with a 5xx status exists.",
+        "Product category is an enumeration of electronics, home, fashion, toys, books.",
+        "Price has a minimum of 1 cent, product title is limited to 150 characters and display name to 2-60 characters.",
+        "The service shape has a version, a title and a description, and lists all 25 operations named in the request."
+      ],
+      "why_skill_matters": "Over twenty operations across five domains with team parallelism triggers the multi-file layout; there are many list operations, secrets, an enum, and bounds."
+    },
+    {
+      "id": "smithy-modeling-rules-5",
+      "title": "IoT sensor readings service",
+      "target_section": "4. Validation and Constraints",
+      "prompt": "I run a greenhouse monitoring startup. We have sensors posting temperature, humidity and soil moisture readings, and I want a Smithy API for it so I can generate a TypeScript client and an OpenAPI spec for our partners.\n\nWhat it needs:\n- Register a sensor: serial number (required, exactly 12 uppercase alphanumeric chars), a label (optional, up to 40 chars), a type (temperature, humidity, soil_moisture), and the owner's contact email (required).\n- Post a reading for a sensor: value (required, double), taken-at timestamp (required). Temperature must be between -40 and 85 Celsius, humidity 0 to 100 percent.\n- Fetch the latest reading for a sensor.\n- Fetch readings for a sensor between two timestamps. Some sensors report every 10 seconds so this can be a lot.\n- Delete a sensor (also removes its readings; safe to repeat).\n- Errors: unknown sensor, serial number already registered, reading outside the range, and occasionally our ingestion queue is overloaded.\n\nNamespace: farm.greenhouse.sensors",
+      "rubric": [
+        "Serial number has a pattern/length of exactly 12 uppercase alphanumerics, label a max of 40, and temperature and humidity ranges (-40 to 85, 0 to 100) are expressed with units documented.",
+        "The readings-between-timestamps operation is paged with a bounded page size and continuation token because sensors report every 10 seconds.",
+        "Duplicate serial is a conflict-style client error, unknown sensor a not-found client error, out-of-range reading a bad-request client error, and queue overload a server-side error with a 5xx status.",
+        "Delete sensor is marked idempotent with an explicit method and path including the sensor id, and latest-reading and range fetch are marked safe/read-only.",
+        "Sensor type is an enumeration of temperature, humidity, soil moisture rather than a plain string.",
+        "Serial number and owner email are required for registration, label is optional, and value and taken-at are required for a reading.",
+        "Fields have documentation stating units (Celsius, percent) and edge cases such as repeating deletion."
+      ],
+      "why_skill_matters": "Sensor API with detailed numeric and format limits, a high-volume range query, idempotent delete, enum type, mix of client and server errors."
+    },
+    {
+      "id": "smithy-modeling-rules-6",
+      "title": "Review my draft model for a recipe app",
+      "target_section": "Common Mistakes",
+      "prompt": "I wrote a first Smithy model for our recipe sharing app and want you to produce an improved, complete version. Requirements are the same as before; here's my draft:\n\n```smithy\n$version: \"2\"\nnamespace com.recipehub.api\n\nservice RecipeHub {\n    version: \"1\"\n    operations: [CreateRecipe, GetRecipe, ListMyRecipes, SignIn]\n}\n\n@http(method: \"POST\", uri: \"/recipes\")\noperation CreateRecipe {\n    input: CreateRecipeInput\n    output: RecipeOutput\n}\n\n@http(method: \"GET\", uri: \"/recipes/{id}\")\noperation GetRecipe {\n    input: GetRecipeInput\n    output: RecipeOutput\n    errors: [Oops]\n}\n\n@http(method: \"GET\", uri: \"/me/recipes\")\noperation ListMyRecipes {\n    input: ListMyInput\n    output: ListMyOutput\n}\n\n@http(method: \"POST\", uri: \"/signin\")\noperation SignIn {\n    input: SignInInput\n    output: SignInOutput\n    errors: [Oops]\n}\n\nstructure CreateRecipeInput {\n    title: String\n    servings: Integer\n    difficulty: String\n    steps: Document\n}\n\nstructure SignInInput {\n    email: String\n    password: String\n}\n\nstructure SignInOutput {\n    sessionToken: String\n}\n\n@error(\"client\")\nstructure Oops {\n    message: String\n}\n```\n\nBusiness rules: a recipe needs a title (max 100 chars) and 1 to 50 servings; difficulty is easy, medium or hard; steps are a list of text steps, each up to 500 chars. A user may have thousands of saved recipes. Sign in fails with bad credentials (should be 401), and recipe lookup fails if it doesn't exist. Tidy it all up.",
+      "rubric": [
+        "The password, session token and email in the sign-in shapes are marked sensitive.",
+        "ListMyRecipes gains a bounded page size and continuation token in input and output, since users may have thousands of recipes.",
+        "The single generic error is replaced by specific errors with statuses: a 401 for bad credentials and a 404 for missing recipe, each as a client error.",
+        "Create, sign-in and lookup list different errors fitting their failures, and operations such as create no longer have none.",
+        "Difficulty becomes an enumeration (easy, medium, hard) and steps become a typed list of strings with a 500 char limit rather than a generic document.",
+        "Title and servings on create are required, as are the email and password on sign-in.",
+        "GetRecipe and ListMyRecipes are marked safe/read-only, and the path id of GetRecipe is bound to an input member.",
+        "The improved shapes are documented, including the title limit and servings range."
+      ],
+      "why_skill_matters": "The draft hides many flaws: no sensitive marks, generic error, unpaged list, string difficulty, Document steps, no required, no readonly. The user only says \"tidy it up\", so the assistant must find them."
+    },
+    {
+      "id": "smithy-modeling-rules-7",
+      "title": "Event ticketing for a venue",
+      "target_section": "Paginated Lists",
+      "prompt": "Hey! I'm designing the API for a concert venue's ticketing system and want Smithy for it. Here's the spec I've got from the business:\n\nCustomers: create an account with email + password (both required; password min 10 chars), and optionally a mobile number. Log in to get an access token.\n\nEvents: staff create events with a name (max 100), a start time, venue hall (main, club, or rooftop) and capacity (1 to 5000). Anyone can browse upcoming events, and there are about 3,000 events a year plus the archive back to 2010. Anyone can fetch a single event.\n\nTickets: a customer buys 1 to 6 tickets for an event. Purchase fails if the event is sold out, if the event doesn't exist, or if payment fails at the processor (their service is sometimes down, which is our fault to surface as a gateway problem). A customer can list their tickets and request a refund on a ticket; refunds are refused within 24 hours of the show.\n\nUse namespace com.starhall.tickets. Output the model, and also tell me briefly how you'd organize it in files.",
+      "rubric": [
+        "Browsing upcoming events (with archive back to 2010) and listing a customer's tickets are both paged with bounded page size and continuation tokens.",
+        "Password, access token, email and mobile number are marked sensitive.",
+        "Sold out and refund-too-late are client-side errors (conflict or similar), missing event is 404, and the payment processor outage is a server-side error with a 502/503-style status.",
+        "Password has min length 10, event name max 100, capacity 1 to 5000, ticket quantity 1 to 6.",
+        "Venue hall is an enumeration of main, club, rooftop.",
+        "The answer states a file layout suited to the size, such as keeping this modest API in one file or a small split, with a shared namespace.",
+        "Namespace com.starhall.tickets is used with a service that has version, title and description and lists all operations."
+      ],
+      "why_skill_matters": "Spec with two list operations, credentials and contact data, ranges, enum, various errors including a gateway fault, and an explicit file layout question."
+    },
+    {
+      "id": "smithy-modeling-rules-8",
+      "title": "Warehouse stock API with outbound webhook note",
+      "target_section": "Interaction Guidelines",
+      "prompt": "We need a Smithy API for warehouse inventory so our handheld scanners (TypeScript app) can talk to the back office. Rough requirements from the ops manager:\n\n1. Warehouse staff log in with a badge number and a PIN.\n2. Scan an item in: records SKU, quantity received (at least 1), bin location (like A-12-03, aisle letter, two-digit rack, two-digit shelf), and optional note up to 200 chars.\n3. Scan an item out: same but quantity removed; can't remove more than stocked.\n4. Look up current stock for a SKU.\n5. List all stock movements for a SKU or bin. These go back years, so there are millions.\n6. Adjust stock count (supervisors only; non-supervisors get refused).\n7. Stock movement type is one of received, removed, adjusted, damaged.\n\nUnknown SKU is an error. The scanner sometimes loses its connection to the server but that's a client matter. Backend crashes should also give something sensible. Namespace: net.stockwise.wms\n\nPlease give me the model.",
+      "rubric": [
+        "The stock movements listing for a SKU or bin has a page-size limit with a bound and continuation token in and out, since there are millions of rows.",
+        "The badge number and PIN in the login are marked sensitive and any returned session token too.",
+        "Unknown SKU is 404, insufficient stock is a client conflict-style error, supervisor refusal is a 403 client error, and backend failure is a server error with a 5xx status.",
+        "Scan-out lists the insufficient-stock and unknown-SKU errors, adjust lists the forbidden error, and scan-in does not list the insufficient-stock error.",
+        "Quantity received has a minimum of 1, the note is limited to 200 chars and bin location has a pattern for letter-two digits-two digits.",
+        "Movement type is an enumeration of received, removed, adjusted, damaged.",
+        "Fields and operations are documented, including the bin format and what quantity units mean."
+      ],
+      "why_skill_matters": "Warehouse spec with login credentials, a huge movement list, a bin format pattern, an enum, and operation-specific failures plus a server crash case."
+    }
+  ]
+}
