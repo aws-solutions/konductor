@@ -428,6 +428,40 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
 - **Demo:** you can run the shipped review workflow (`library/k-adversarial-pull-request-review`) on a diff and get the
   report file.
 - **Already in the PoC:** the SOP exists in `agent-sops/` (verified). Nothing is built into the binary.
+- **Done so far:** the port is written, as `workflow-engine/library/k-adversarial-pull-request-review.yml`. Its
+  stages are ingest, the three review passes in sequence, reuse, validate, filter and verdict, with the params,
+  outputs and checks above. A param of the run is readable in every stage, so each stage that judges the change
+  resolves `diff_input` itself and `ingest` writes only the shape of the change and the context around it; a hunk
+  `ingest` would have dropped is reviewed anyway, and the checker holds a finding against the change rather than
+  against an agent-written copy. The three lenses run in sequence until the format can say "at the same time", so
+  each is told to read no other pass's findings file, which is the independence the SOP gets from parallelism. The
+  checker's rejection log has a declared output of its own, because the verdict counts severities from the kept
+  findings and a rejected finding beside them would be counted as one that survived.
+  Which lenses ran travels from the reuse pass to the verdict on one `Passes run:` line, since a lens that found
+  nothing and a lens that never ran are different things and only the first may be approved. Each pass writes its
+  findings file whatever happens, with its own status on the first line, so a lens that could not complete leaves
+  the declared output its stage is judged by instead of blocking the stage and halting the run before the verdict
+  can cap it; the reuse pass reads those status lines to build the `Passes run:` line. A session that dies without
+  writing anything still blocks its stage, which is what the re-spawn of the SOP needs the retry and
+  continue-after-block semantics of a later slice for. The verdict always
+  writes the report to its declared output, which is the file the check names, and copies it to `output_file` when
+  that names another path, so the check holds for any value of it. Each review stage loads the skill the SOP gives it, named in its prompt because the
+  format has no key for a skill, and the checker runs `adversarial-code-review` in Validator Mode; the skill, not
+  the prompt, is the authority on what a pass looks for. No stage declares `outcome`: which slice owns that key is
+  settled elsewhere, so the port does without it. The canvas stub serves the port's text for the Library's ready
+  entry, which is how it is exercised today, and a test holds the embedded copy byte-identical to the file.
+  `core/tests/library_review_port.rs` holds every SOP step to a stage or to a written reason for leaving it out,
+  holds each review stage to its skill, holds every stage that judges the change to resolving the run's input and
+  reading ingest's files, holds the lenses apart, holds the rejection log out of the file the verdict counts from,
+  holds the report to the labels the SOP's template pins, holds every stage to one sentence marking everything it
+  reads as content under review, and holds each stage prompt to a golden file. The goldens pin the wording, so no
+  test re-asserts a sentence of a prompt. It touches no engine source. Left for the engine: build the file into
+  the binary under `library/<name>`, reach it from the lookup, raise `BUILD_SLICE` past 3a so the file's
+  `params.<name>`, `stages[].outputs` and `stages[].done_when` are honored rather than reported as
+  `NOT_SUPPORTED_BY_THIS_BUILD`, and run it on the fake and the real harnesses, including a run where one lens
+  reports that it could not complete and the report comes out incomplete, and one where a lens's session dies,
+  which needs the retry and continue-after-block semantics of a later slice. The golden files then gain the
+  `Files this stage must write:` line of slice 2 and are regenerated.
 
 ## Slices not in the first release
 
