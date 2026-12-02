@@ -1,9 +1,9 @@
 {
-  "_comment": "Context-fix follow-up (owner approved 2026-12-02; reports/ctx-test-t2-extra-skills-2026-12-02.md): the bundle ctx-s125 cost 48% more on t2, most likely from S1, so the strategies are split. ctx-s1 = the pass 9 arm with S1 alone (crew/mate/ctx-arm-s1: cec646c56 plus ctx-s1-skill-fit 5f0fe2325) on t2; ctx-s25 = S2 and S5 together (crew/mate/ctx-arm-s25: cec646c56 plus ctx-s2-brief-facts d198eeff2 and ctx-s5-read-parts dbf495fe6) on t4 and t12. A fresh pass 9 A/A cell runs first on t2 and on t12, so its drift check can stop the test early; t4 has none and uses the pass 9 runs as its range. Means are the v5q pass 9 credits a run, except ctx-s1 on t2 at 41.2, what the bundle with S1 cost there. Same stop rules as the context-fix test. Read by run-ctx-test.sh --test ctx-s1-s25 and ops/prompt-fixes/ctxtest.js.",
+  "_comment": "Context-fix follow-up (owner approved 2026-12-02; Fable's cut the same day, cap 1,050; reports/ctx-test-t2-extra-skills-2026-12-02.md): the bundle ctx-s125 cost 48% more on t2, most likely from S1, so the strategies are split. ctx-s1 = the pass 9 arm with S1 alone (crew/mate/ctx-arm-s1: cec646c56 plus ctx-s1-skill-fit 5f0fe2325) on t2 x6, against the v5q pass 9 runs; ctx-s25 = S2 and S5 together (crew/mate/ctx-arm-s25: cec646c56 plus ctx-s2-brief-facts d198eeff2 and ctx-s5-read-parts dbf495fe6) on t12 x6, after a fresh pass 9 drift cell on t12 x4: when it is more than driftPoints off the old v5q t12 runs, the test stops before ctx-s25. Means are the v5q pass 9 credits a run, except ctx-s1 on t2 at 41.2, what the bundle with S1 cost there. Same stop rules as the context-fix test. Read by run-ctx-test.sh --test ctx-s1-s25 and ops/prompt-fixes/ctxtest.js.",
   "study": "ctx-s1-s25-2026-12-02",
   "folder": "/var/tmp/konductor-ctx-s1-s25-test",
   "after": ["context-fixes", "pr427-tdd", "pr446-handoffs", "ctx-s4-s6"],
-  "cap": 1700,
+  "cap": 1050,
   "runLimit": 80,
   "runFloor": 15,
   "forecastFactor": 1.2,
@@ -21,10 +21,8 @@
     { "name": "ctx-s25", "with": "v5q", "draft": "4d87146b22953290eb90604b9235b034c46014ce", "branch": "crew/mate/ctx-arm-s25", "fixes": "S2, S5" }
   ],
   "cells": [
-    { "arm": "konductor-adaptive-v5q", "task": "t2-dr-rate-limits", "runs": 5, "mean": 27.8, "aa": true },
-    { "arm": "ctx-s1", "task": "t2-dr-rate-limits", "runs": 8, "mean": 41.2 },
-    { "arm": "ctx-s25", "task": "t4-threat-model-webhooks", "runs": 8, "mean": 22.6 },
-    { "arm": "konductor-adaptive-v5q", "task": "t12-parallel-backlog", "runs": 6, "mean": 60.6, "aa": true },
+    { "arm": "ctx-s1", "task": "t2-dr-rate-limits", "runs": 6, "mean": 41.2 },
+    { "arm": "konductor-adaptive-v5q", "task": "t12-parallel-backlog", "runs": 4, "mean": 60.6, "aa": true },
     { "arm": "ctx-s25", "task": "t12-parallel-backlog", "runs": 6, "mean": 60.6 }
   ]
 }
