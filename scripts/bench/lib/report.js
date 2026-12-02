@@ -659,6 +659,7 @@ function renderReportMarkdown(report) {
 module.exports = {
   REPORT_VERSION,
   WORST_ITEMS,
+  taskKey,
   countedSeats,
   seatAgreement,
   itemLosses,
