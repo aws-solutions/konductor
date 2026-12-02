@@ -40,6 +40,9 @@ const OPENCODE_MODELS = {
   // (their Bedrock model cards: 256K context); opencode 1.19.5 lists both as amazon-bedrock/<id>.
   'kimi-k2.5': { bedrockId: 'moonshotai.kimi-k2.5', temperature: 0, limit: { context: 256000, output: 8000 } },
   'mistral-large-3': { bedrockId: 'mistral.mistral-large-3-675b-instruct', temperature: 0, limit: { context: 256000, output: 8000 } },
+  // GPT-6 Luna (OpenAI, the gpt family as gpt-5.6-luna, so never beside it on one panel; owner 2026-12-02): the global profile
+  // opencode 1.19.5 lists as amazon-bedrock/global.openai.gpt-6-luna; no temperature, as gpt-5.6-luna; 1.05M context.
+  'gpt-6-luna': { bedrockId: 'global.openai.gpt-6-luna', temperature: null, limit: { context: 900000, output: 8000 } },
 };
 
 const known = () => Object.keys(OPENCODE_MODELS).join(', ');

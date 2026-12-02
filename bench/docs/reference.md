@@ -989,6 +989,7 @@ Panel ids stay the logical names, so the family rules (never Claude, never the s
 | minimax-m2.5 | minimax.minimax-m2.5 | 0 |
 | kimi-k2.5 | moonshotai.kimi-k2.5 | 0 |
 | mistral-large-3 | mistral.mistral-large-3-675b-instruct | 0 |
+| gpt-6-luna | global.openai.gpt-6-luna | not sent (see below) |
 
 A raw Bedrock id is refused as a judge name (its family would read differently); an id with no mapping is refused before any call.
 
