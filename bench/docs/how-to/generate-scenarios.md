@@ -31,7 +31,8 @@ tool list. Both give drafts for a person to read. Neither runs your agent.
    node bench/runner/bench.js cap scenarios --cap skill:NAME --n 8 --budget-credits 30 --out /tmp/scn
    ```
 
-4. Draft 10 requests that should load the skill, and near misses that should not (one model call).
+4. Draft 10 requests that should load the skill, and 10 near misses that should not (one model call, two if the
+   first reply is unusable). `--n` takes 8 to 10 here. The drafts land in `skill-NAME.trigger.json` and `.md`.
 
    ```bash
    node bench/runner/bench.js cap scenarios --cap skill:NAME --mode trigger --n 10 --budget-credits 30 --out /tmp/scn
