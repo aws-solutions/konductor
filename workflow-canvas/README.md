@@ -407,8 +407,8 @@ WC_SERVER_BIN=/path/to/konductor npx vitest run stub-api
 ```
 
 CI runs this on each pull request that changes `workflow-canvas/`, `workflow-engine/` or `cli/`, in
-`.github/workflows/workflow-canvas-real-server.yml`: it builds the binary and runs `npm run test:stub` with the variable
-set.
+`.github/workflows/workflow-canvas-real-server.yml`: it builds the binary, runs `npm run test:stub` with the variable
+set, and then runs the end-to-end tests against the same binary with `scripts/e2e-real.sh` (see below).
 
 Each test then starts `flow view` on a temporary project with the sample workflow, its prompt files and a fake harness.
 The fixtures of the stub are put into the real server: an `untrusted` root has no trust record, a `busy` one has a
@@ -439,10 +439,10 @@ Every diagnostic code has a case. There is no case with a valid `prompt_file`, b
 files. To add one, write the `.yml`, run `UPDATE_CORPUS=1 cargo test -p workflow-adapters --test corpus` in
 `workflow-engine/`, and check that the stub agrees. For a listed divergence, write the stub's answer to `<case>.json`.
 
-`scripts/e2e-real.sh <path to konductor>` runs the functional project against the real server, except 8 cases that need
-a feature the server does not have (one of slice 2 and seven of the library). It makes a temporary project with the sample workflow and Kiro agent files, puts a stand-in
-`kiro-cli` first on the `PATH` (it waits two seconds and reports success, so a stage shows `Running`), trusts the
-workflow, starts
+`scripts/e2e-real.sh <path to konductor>` runs the functional project against the real server, except 10 cases that need
+a feature the server does not have (one of slice 2, eight of the library and one of `createWorkflow`). It makes a
+temporary project with the sample workflow and Kiro agent files, puts a stand-in `kiro-cli` first on the `PATH` (it
+waits two seconds and reports success, so a stage shows `Running`), trusts the workflow, starts
 `flow view hello --harness kiro-cli`, and runs Playwright with `WC_API_TARGET` and `WC_LAUNCH_CODE` set from the
 printed address, inside the 60 seconds that the code lasts. The e2e tests read the launch code from `WC_LAUNCH_CODE`
 and fall back to the stub's own code. The same tests run with `--harness fake` against a server started with
