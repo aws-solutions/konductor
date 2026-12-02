@@ -501,6 +501,31 @@ async function loginOk(loginCheck, log) {
   return true;
 }
 
+/**
+ * The end of a batch, after every run: closes the installs gate window (`batchWindow`, opened at `batchFrom`), checks
+ * the study's infrastructure and the plant checklist, writes the final summary.json and logs the outcome. A changed
+ * installs dir sets exit code 4. `outcome` is what runAll returned; `profile` with a calibration sample writes it too.
+ */
+function finishRun({ opts, batchWindow, batchFrom, plantSuite, outDir, runConfig, state, unit, profile, log, outcome }) {
+  const { results, observed, charged, studyLine, guard, authStop, fill } = outcome;
+  const judged = judgeBatch({ gate: batchWindow.end(), results, strict: Boolean(opts['gate-strict']), window: { from: batchFrom, to: new Date().toISOString() } });
+  const gate = judged.gate;
+  const { infra, skipped: infraCheckSkipped } = studyInfraCheck(results, plantSuite);
+  if (infraCheckSkipped) log(infraCheckSkipped);
+  const trialRows = plantChecklistAfter({ plantSuite, results, outDir, log });
+  writeAtomic(path.join(outDir, 'summary.json'), JSON.stringify(summarize(runConfig, { ...state, results, spent: observed, charged }, { isolationGate: gate, ...(authStop.tripped ? { authStop } : {}), ...(fill ? { fill } : {}), ...(infra ? { infraFailure: infra } : {}), ...(infraCheckSkipped ? { infraCheckSkipped } : {}), ...(trialRows.length ? { plantBoundaryChecklist: plantSuite.walls.checklist } : {}), ...(judged.flagged.length ? { installsChangedRuns: judged.flagged } : {}) }), null, 2) + '\n');
+  if (judged.warning) log(judged.warning);
+  if (!gate.ok) {
+    log(judged.alarm);
+    process.exitCode = 4;
+  }
+  const counts = summarize(runConfig, { ...state, results }, {}).counts;
+  log(`finished: ${JSON.stringify(counts)}, ${observed.toFixed(3)} ${unit} observed, ${charged.toFixed(3)} charged`);
+  log.event(gate.ok ? 'info' : 'error', 'end', { counts, observed, charged, unit, isolationGateOk: gate.ok });
+  logOutcome({ results, studyLine, fill, authStop, infra, guard, log });
+  if (profile?.calibrationSample) writeSampleOf(profile, outDir, log);
+}
+
 async function cmdRun(opts, deps = {}) {
   // Everything the runner reads from its own checkout later is read or hashed now, so a branch switch mid-study fails fast.
   preloadSchemas();
@@ -623,22 +648,7 @@ async function cmdRun(opts, deps = {}) {
       costOf: isUsd ? USD : CREDITS, unit, gateStrict: Boolean(opts['gate-strict']), replicateOffset, resume, maxAuthFailures, loginCheck,
       pairOrder, fillBudget,
     });
-    const judged = judgeBatch({ gate: batchWindow.end(), results, strict: Boolean(opts['gate-strict']), window: { from: batchFrom, to: new Date().toISOString() } });
-    const gate = judged.gate;
-    const { infra, skipped: infraCheckSkipped } = studyInfraCheck(results, plantSuite);
-    if (infraCheckSkipped) log(infraCheckSkipped);
-    const trialRows = plantChecklistAfter({ plantSuite, results, outDir, log });
-    writeAtomic(path.join(outDir, 'summary.json'), JSON.stringify(summarize(runConfig, { ...state, results, spent: observed, charged }, { isolationGate: gate, ...(authStop.tripped ? { authStop } : {}), ...(fill ? { fill } : {}), ...(infra ? { infraFailure: infra } : {}), ...(infraCheckSkipped ? { infraCheckSkipped } : {}), ...(trialRows.length ? { plantBoundaryChecklist: plantSuite.walls.checklist } : {}), ...(judged.flagged.length ? { installsChangedRuns: judged.flagged } : {}) }), null, 2) + '\n');
-    if (judged.warning) log(judged.warning);
-    if (!gate.ok) {
-      log(judged.alarm);
-      process.exitCode = 4;
-    }
-    const counts = summarize(runConfig, { ...state, results }, {}).counts;
-    log(`finished: ${JSON.stringify(counts)}, ${observed.toFixed(3)} ${unit} observed, ${charged.toFixed(3)} charged`);
-    log.event(gate.ok ? 'info' : 'error', 'end', { counts, observed, charged, unit, isolationGateOk: gate.ok });
-    logOutcome({ results, studyLine, fill, authStop, infra, guard, log });
-    if (profile?.calibrationSample) writeSampleOf(profile, outDir, log);
+    finishRun({ opts, batchWindow, batchFrom, plantSuite, outDir, runConfig, state, unit, profile, log, outcome: { results, observed, charged, studyLine, guard, authStop, fill } });
   } finally {
     removeHandlers();
     plantSuite?.dispose();
