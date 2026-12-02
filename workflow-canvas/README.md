@@ -410,6 +410,10 @@ To run the HTTP tests of the stub against the real server, set `WC_SERVER_BIN` t
 WC_SERVER_BIN=/path/to/konductor npx vitest run stub-api
 ```
 
+CI runs this on each pull request that changes `workflow-canvas/`, `workflow-engine/` or `cli/`, in
+`.github/workflows/workflow-canvas-real-server.yml`: it builds the binary and runs `npm run test:stub` with the variable
+set.
+
 Each test then starts `flow view` on a temporary project with the sample workflow, its prompt files and a fake harness.
 The fixtures of the stub are put into the real server: an `untrusted` root has no trust record, a `busy` one has a
 process that holds the workspace lock, a blocked stage is a fake reply that ends it badly, and a missing harness is

@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Runs the HTTP tests of the canvas stub (workflow-canvas/stub-api) against the real server,
+# `konductor flow view`, so a change to the Rust server that differs from the contract, such
+# as a status, a field or the order of the guards, fails here and does not merge green. The
+# job builds the `konductor` binary and runs `npm run test:stub` with WC_SERVER_BIN set to it.
+# Each test then starts `flow view` on a temporary project with a fake harness. The cases that
+# the real server does not answer yet are skipped one by one, each with its reason, in
+# workflow-canvas/stub-api/test-support/real-server-skips.ts.
+#
+# This is a separate file from workflow-canvas.yml because the job needs the Rust build and
+# has to run when the server changes, not only when workflow-canvas/ does: a change in
+# workflow-engine/ or cli/ can break what the page and the stub rely on. The integration/**
+# and wc/** PR targets cover stacked PRs, where a PR's base is another feature branch rather
+# than main. Install scripts are skipped, as in workflow-canvas.yml.
+#
+# Triggers on `pull_request`, NOT `pull_request_target`, so PR-head code runs
+# with a read-only, secret-free token even for fork PRs.
+name: Workflow canvas real server
+
+on:
+  pull_request:
+    branches: [main, 'integration/**', 'wc/**']
+    paths:
+      - 'workflow-canvas/**'
+      - 'workflow-engine/**'
+      - 'cli/**'
+      - '.github/workflows/workflow-canvas-real-server.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  real-server:
+    name: Real server, HTTP suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: workflow-canvas/package-lock.json
+
+      - name: Build the konductor binary
+        working-directory: cli/konductor-rs
+        run: cargo build --locked
+
+      - name: Install dependencies
+        working-directory: workflow-canvas
+        run: npm ci --ignore-scripts
+
+      - name: HTTP suite against the real server
+        working-directory: workflow-canvas
+        env:
+          WC_SERVER_BIN: ${{ github.workspace }}/cli/konductor-rs/target/debug/konductor
+        run: npm run test:stub
