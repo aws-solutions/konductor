@@ -317,7 +317,7 @@ function main(argv) {
   else if (cmd === 'arms') for (const x of m.arms) console.log(`${x.name} ${x.with} ${x.draft}`);
   else if (cmd === 'forecast') { const f = forecast(m); console.log(`expected ${f.expected} credits for ${f.runs} runs (${f.withFactor} with the forecast factor ${m.forecastFactor})`); }
   else if (cmd === 'remaining' && a.length === 1) console.log(remaining(a[0], m));
-  else if (cmd === 'timeout' && a.length === 1) console.log(m.timeouts[a[0]] ?? '-');
+  else if (cmd === 'timeout' && a.length === 1) console.log(m.timeouts?.[a[0]] ?? '-');
   else if (cmd === 'freeze' && a.length === 7) freeze(...a);
   else if (cmd === 'spec' && a.length === 3) console.log(spec(a[0], a[1], a[2], m));
   else if (cmd === 'check' && a.length === 2) return fail(check(a[0], a[1], m));

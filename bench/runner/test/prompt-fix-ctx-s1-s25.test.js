@@ -36,6 +36,14 @@ function seed(root, task, arm, passes) {
   });
 }
 
+test('ctxtest.js timeout: a plan with no timeouts prints "-" (the task file\'s own limit stays), not a crash', () => {
+  const { spawnSync } = require('node:child_process');
+  const r = spawnSync(process.execPath, [path.join(__dirname, '../../ops/prompt-fixes/ctxtest.js'), 'timeout', 't6-req-data-export'],
+    { encoding: 'utf8', env: { ...process.env, CTX_PLAN: path.join(__dirname, '../../suites/ctx-s1-s25.manifest.json') } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), '-');
+});
+
 test('driftWhy checks every A/A cell: the second task\'s drift stops the test too', () => {
   const runs = tmp(); const base = tmp();
   const m = { stopAfter: 4, driftPoints: 10, base: { arm: 'p9' }, cells: [{ task: 't2', arm: 'p9', runs: 5, aa: true }, { task: 't12', arm: 'p9', runs: 6, aa: true }] };
