@@ -48,14 +48,8 @@ quiet_why() {
   return 0
 }
 
-# wait_quiet: waits, holding no lock, until quiet_why is empty; stops after WAIT_MAX seconds.
-wait_quiet() {
-  local waited=0 why
-  while why=$(quiet_why); [ -n "$why" ]; do
-    [ "$waited" -lt "$WAIT_MAX" ] || stop "$why for ${waited}s; nothing more started; rerun this command later (it resumes)"
-    say "waiting: $why (waited ${waited}s)"; sleep "$WAIT_STEP"; waited=$((waited + WAIT_STEP))
-  done
-}
+# wait_quiet: waits, holding no lock, until quiet_why is empty; stops after WAIT_MAX seconds (wait_free in ../lib.sh).
+wait_quiet() { wait_free quiet_why; }
 
 # study_partial NAME REPORT: after a cap stop (CAP_STOP, set by cap_stop in ../lib.sh), puts the PARTIAL line on top of the
 # study's REPORT (runs done of all, spend of the cap, runs not run) and ends the study with it (exit 4, a planned partial

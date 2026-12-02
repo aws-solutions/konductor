@@ -51,7 +51,7 @@ KIRO_SHA=${KIRO_SHA:-$KIRO_PIN_SHA}
 case "$model" in *claude*|*anthropic*) refuse "model $model is a Claude family; the writer path is non-Claude" ;; esac
 left=$(awk -v s="$(spent)" -v c="$CAP" -v m="$COUNT_MIN" 'BEGIN { print (s + m > c) ? "no" : "yes" }')
 [ "$left" = yes ] || refuse "spent $(spent) counted of the $CAP cap leaves no room for one more counted call"
-why=$(busy) && refuse "$why; try again when the host is quiet"
+wait_free busy   # a busy host waits (WAIT_MAX, default 3600 s), then refuses with the reason; stop is refuse here
 kiro_pinned "$KIRO" "$KIRO_SHA"
 
 mkdir -p "$cwd"

@@ -77,7 +77,7 @@ run_batch() {
       STOPPED="ceiling reached before r$rep $b: $all real credits spent (r1 $r1), caps stage A $STAGE_A, total $TOTAL, margin $MARGIN"
       return
     fi
-    wait_quiet
+    wait_free busy
     "$KBIN" whoami >/dev/null 2>&1 || { STOPPED="Kiro login expired before r$rep $b: run '$KBIN login', then this script again"; return; }
     mapfile -t A < <(base_args "$b")
     A+=(--replicates 1 --replicate-offset $((rep - 1)) --budget-credits "$budget" --run-credit-limit "$(q "p.batches['$b'].runLimit")" --out "$U")
@@ -130,18 +130,11 @@ busy() {
   awk -v l="$(cut -d' ' -f1 /proc/loadavg)" 'BEGIN { exit !(l >= 4) }' && { echo "load $(cut -d' ' -f1 /proc/loadavg) is 4 or more"; return 0; }
   return 1
 }
-wait_quiet() {
-  local waited=0 why
-  while why=$(busy); do
-    [ "$waited" -lt 3600 ] || stop "$why for 60 minutes; rerun this command later (it resumes)"
-    say "waiting: $why (waited ${waited}s)"; sleep 60; waited=$((waited + 60))
-  done
-}
 if [ "$PREP" = 0 ]; then
   exec 9> /var/tmp/konductor-lite.lock
   flock -n 9 || stop "another LITE run holds /var/tmp/konductor-lite.lock (v1 still running? stop it first)"
   unshare -Urm true 2>/dev/null || stop "user namespaces are blocked in this shell (--isolate unshare needs them)"
-  wait_quiet
+  wait_free busy
 fi
 
 # ---------- pin and plan

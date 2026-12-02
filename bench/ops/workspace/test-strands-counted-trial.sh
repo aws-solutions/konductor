@@ -73,5 +73,13 @@ grep -q '"strands":{"version":"1.65.0"}' "$T/out/plant-st-r2/release/manifest.js
 run COUNTED=0 ST_LOADAVG="$T/loadavg" PATH="$T/bin:$PATH"; rc=$?
 [ "$rc" = 1 ] && grep -q "^FAIL: counted" "$T/log" && ok "a trial that did not count fails the verdict" || { bad "not-counted verdict rc $rc"; cat "$T/log"; }
 
+# a load blip waits (bounded by WAIT_MAX) instead of failing the gate: high at the start, low 3 s later
+: > "$T/calls"; echo "4.79 4.10 3.90 1/100 1" > "$T/loadavg"; ( sleep 3; echo "0.50 0.40 0.30 1/100 1" > "$T/loadavg" ) & LOADER=$!
+run ST_LOADAVG="$T/loadavg" WAIT_MAX=30 WAIT_STEP=1 PATH="$T/bin:$PATH"; rc=$?; wait "$LOADER" 2>/dev/null
+[ "$rc" = 0 ] && grep -q "waiting: load 4.79 is 4 or more" "$T/log" && grep -q "^PASS: one counted Strands trial" "$T/log" && ok "a load blip waits, then the trial runs" || { bad "load wait (rc $rc)"; cat "$T/log"; }
+echo "4.79 4.10 3.90 1/100 1" > "$T/loadavg"; : > "$T/calls"
+run ST_LOADAVG="$T/loadavg" WAIT_MAX=2 WAIT_STEP=1 PATH="$T/bin:$PATH"; rc=$?
+[ "$rc" = 1 ] && grep -q "STOP: load 4.79 is 4 or more for" "$T/log" && [ ! -s "$T/calls" ] && ok "a load that stays high stops after WAIT_MAX, nothing run" || { bad "load stop (rc $rc)"; cat "$T/log"; }
+
 [ "$fail" = 0 ] && echo "ALL PASS" || echo "SOME FAILED"
 exit "$fail"

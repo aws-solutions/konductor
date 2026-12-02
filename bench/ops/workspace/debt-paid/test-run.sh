@@ -8,7 +8,8 @@
 #   case 4: a write then its recheck: the recheck reads the writer's files; a 22-credit call counts 22
 #   case 5: the cap refuses a call before it starts (writer 22 + 15 > 30)
 #   case 6: a new-task writer (task-draft.json) is laid out as tasks/<id>/ for its recheck
-#   case 7: another paid job running, or another debt-paid run holding the lock, refuses --go before any call
+#   case 7: another paid job running (after WAIT_MAX), or another debt-paid run holding the lock, refuses --go before any call
+#   case 16: a load blip waits (LOADAVG high, then low), then the job runs; a load that stays high stops after WAIT_MAX, no call
 #   case 8: a call that writes no result is counted and stops the job, no retry
 #   case 9: a job with a Claude model, or a recheck by its writer's own family, is refused at --plan
 #   case 12: --call-worst: a call whose worst case would pass the cap is refused before it starts (a 22-credit call
@@ -101,7 +102,7 @@ sed -n 1p "$T/calls" | grep -q ' author$' && ok "a new task gets the batch's aut
 
 # case 7
 sleep 61 & BUSY=$!
-: > "$T/calls"; PAID_PAT='sleep 61' run b D-132 --go; rc=$?
+: > "$T/calls"; PAID_PAT='sleep 61' WAIT_MAX=0 run b D-132 --go; rc=$?
 kill "$BUSY" 2>/dev/null; wait "$BUSY" 2>/dev/null
 [ "$rc" = 1 ] && [ "$(calls)" = 0 ] && grep -q 'STOP: another paid job runs' "$T/log" && ok "another paid job: refused, no call" || { bad "busy: rc $rc"; tail -2 "$T/log"; }
 flock -x "$T/job.lock" sleep 60 & HOLDER=$!; sleep 0.3
@@ -186,6 +187,18 @@ sed -i 's/^cap Z 100$/cap Z 130/' "$T/jobs-m.txt"
 : > "$T/calls"; JOBS="$T/jobs-m.txt" run mh Z --go; rc=$?
 [ "$(calls)" = 2 ] && [ "$rc" = 0 ] && grep -q '^C1 glm-5 15 .* worst=111 ' "$T/mh/ledger" && grep -q '^C2 deepseek-3.2 15 .* worst=16 ' "$T/mh/ledger" \
   && ok "cap 130: both run, worst=111 and worst=16 in the ledger" || { bad "measured go: rc $rc, calls $(calls), ledger $(cat "$T/mh/ledger" 2>/dev/null)"; tail -3 "$T/log"; }
+
+# case 16: a load blip waits, it does not stop (P3 stopped at once on 2026-12-02 21:50: "STOP: the load is 4 or more; nothing started").
+# LOADAVG stands in for /proc/loadavg and is read even with HOST_CHECK=0. High at the start, low 3 s later: the job waits, then runs.
+echo "4.79 4.10 3.90 1/100 1" > "$T/loadavg"; ( sleep 3; echo "0.50 1.00 1.50 1/100 1" > "$T/loadavg" ) & LOADER=$!
+: > "$T/calls"; LOADAVG="$T/loadavg" WAIT_MAX=30 WAIT_STEP=1 run lw D-132 --go; rc=$?; wait "$LOADER" 2>/dev/null
+[ "$rc" = 0 ] && [ "$(calls)" -gt 0 ] && grep -q 'waiting: load 4.79 is 4 or more (waited' "$T/log" && ! grep -q 'STOP' "$T/log" \
+  && ok "a load blip at the start waits, then the job runs" || { bad "load wait: rc $rc, calls $(calls)"; tail -3 "$T/log"; }
+# still high when the bounded wait ends: it stops, naming the load and that it resumes
+echo "4.79 4.10 3.90 1/100 1" > "$T/loadavg"
+: > "$T/calls"; LOADAVG="$T/loadavg" WAIT_MAX=2 WAIT_STEP=1 run lb D-132 --go; rc=$?
+[ "$rc" = 1 ] && [ "$(calls)" = 0 ] && grep -q 'STOP: load 4.79 is 4 or more for [0-9]*s; nothing more started; rerun this command later (it resumes)' "$T/log" \
+  && ok "a load that stays high stops after WAIT_MAX, no call, resumable" || { bad "load stop: rc $rc, calls $(calls)"; tail -3 "$T/log"; }
 
 [ "$fail" = 0 ] && echo "ALL PASS" || echo "SOME FAILED"
 exit "$fail"

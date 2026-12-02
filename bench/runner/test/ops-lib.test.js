@@ -96,3 +96,22 @@ test('no ops script keeps a copy of a lib.sh helper line, and each one that sour
   assert.deepEqual(missing, []);
   assert.ok(sourcing >= 25, `only ${sourcing} ops scripts source lib.sh`);
 });
+
+test('wait_free waits while its check names a reason, stops after WAIT_MAX, and never waits when free', () => {
+  const { spawnSync } = require('node:child_process');
+  const lib = path.join(__dirname, '..', '..', 'ops', 'lib.sh');
+  const run = (script, env = {}) => spawnSync('bash', ['-c', `. ${lib}; ${script}`], { encoding: 'utf8', env: { ...process.env, ...env } });
+  // busy twice, then free: two waiting lines, exit 0
+  let r = run('f=$(mktemp); why() { echo x >> "$f"; [ "$(wc -l < "$f")" -le 2 ] && echo "load 4.79 is 4 or more"; return 0; }; wait_free why; echo done; rm -f "$f"', { WAIT_MAX: '10', WAIT_STEP: '0' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal((r.stdout.match(/waiting: load 4.79 is 4 or more/g) || []).length, 2);
+  assert.match(r.stdout, /done$/m);
+  // busy for good: stops after the bound with the reason, exit 1
+  r = run('why() { echo "load 4.79 is 4 or more"; }; wait_free why', { WAIT_MAX: '2', WAIT_STEP: '1' });
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /STOP: load 4.79 is 4 or more for 2s; nothing more started; rerun this command later \(it resumes\)/);
+  // free at once: no wait line; arguments reach the check
+  r = run('why() { [ "$1" = judge ] && echo "busy for $1"; return 0; }; wait_free why other; echo ok', { WAIT_MAX: '0' });
+  assert.equal(r.status, 0);
+  assert.doesNotMatch(r.stdout, /waiting/);
+});

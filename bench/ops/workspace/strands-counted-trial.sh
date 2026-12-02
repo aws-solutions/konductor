@@ -20,13 +20,16 @@
 #        unless every gate passes, runs the trial, and checks from its result.json that it counted, completed, had
 #        zero stream-to-gateway mismatches and cost no more than the cap
 #
-# Waits for the heavy lock (/var/tmp/konductor-heavy.lock) on the paid path. Overrides (env): PLANT_CHECKOUT,
+# Waits for the heavy lock (/var/tmp/konductor-heavy.lock) and for a load under 4 (WAIT_MAX, WAIT_STEP) on the paid path. Overrides (env): PLANT_CHECKOUT,
 # PLANT_KEY, PLANT_VENV, PLANT_FFI, ST_BASE, ST_BASE_SHA, ST_DEST, ST_RID, ST_PYTHON, ST_PIN, ST_TASK, ST_PROFILE,
 # ST_WORKSPACE, ST_HEAVY_LOCK, ST_OUT_ROOT (the last three for tests).
 set -euo pipefail
 : "${KONDUCTOR_WS:?set KONDUCTOR_WS to the owner workspace (the launcher in <workspace>/scripts sets it)}"
 
+. "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"   # wait_free; its say and stop give way to this script's stop above
 stop() { echo "STOP: $*" >&2; exit 1; }
+# st_load_busy: why the host load is too high for a counted trial, or nothing.
+st_load_busy() { awk -v l="$(cut -d' ' -f1 "${ST_LOADAVG:-/proc/loadavg}")" 'BEGIN{exit !(l>=4)}' && echo "load $(cut -d' ' -f1 "${ST_LOADAVG:-/proc/loadavg}") is 4 or more"; return 0; }
 
 main() {
   local dry cap w checkout key venv ffi base base_sha dest rid stpy pin task profile heavy outroot model tool ts logdir
@@ -77,6 +80,8 @@ main() {
   LD_LIBRARY_PATH="$ffi" "$venv/bin/python" -c 'import cedarpy' 2>/dev/null || stop "the plant venv $venv lacks cedarpy (set PLANT_VENV)"
   mkdir -p "$logdir"
 
+  # A load blip waits (WAIT_MAX, default 3600 s), then the gate below decides; the dry run only reports.
+  [ "$dry" = 1 ] || wait_free st_load_busy
   # --- the counting gates: the dry run reports them, the paid run stops on any FAIL ---
   gate() { if "${@:2}" >/dev/null 2>&1; then echo "PASS  $1"; else echo "FAIL  $1"; fails+=("$1"); fi; }
   gate "user namespaces (--isolate unshare)" unshare -Urm true

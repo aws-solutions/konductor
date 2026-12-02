@@ -162,13 +162,6 @@ quiet_why() {
   awk -v l="$(cut -d' ' -f1 /proc/loadavg)" 'BEGIN { exit !(l >= 4) }' && echo "load $(cut -d' ' -f1 /proc/loadavg) is 4 or more"
   return 0
 }
-wait_quiet() {
-  local waited=0 why
-  while why=$(quiet_why); [ -n "$why" ]; do
-    [ "$waited" -lt "$WAIT_MAX" ] || stop "$why for ${waited}s; nothing more started; rerun this command later (it resumes)"
-    say "waiting: $why (waited ${waited}s)"; sleep "$WAIT_STEP"; waited=$((waited + WAIT_STEP))
-  done
-}
 
 # spent_mode: the credits this mode spent (every run step of MODE_ARG), and the count of runs of unknown cost: "<spent> <unknown>".
 spent_mode() {
@@ -227,7 +220,7 @@ run_cell() {
   U=$RR/$step/$batch/$task/$arm/r$rep
   [ -e "$U.done" ] && return 0
   [ ! -e "$RR/REFUSED" ] || stop "$RR/REFUSED exists: a refused read stopped this study; fix the install, then remove it by hand"
-  wait_quiet
+  wait_free quiet_why
   kiro_pinned "$KBIN" "$KBIN_PIN"
   why=$(arm_why); [ -z "$why" ] || stop "$why; nothing more started"
   read -r here unknown < <(spent_mode)

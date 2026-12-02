@@ -150,21 +150,18 @@ db_checks() {
 # With "judge" (a step that only makes judge calls, run-judge-panel-test.sh) another bench run does not make it wait: the
 # owner's timing rule asks a judge pass beside a run only to pause at load 4. LOADAVG (a test override) replaces /proc/loadavg,
 # and is read even with HOST_CHECK=0, so a stub test can drive the load wait.
-db_quiet() {
-  local waited=0 why la=${LOADAVG:-/proc/loadavg}
-  while true; do
-    why=
-    held "$HEAVY_LOCK" && why="the heavy lock $HEAVY_LOCK is held"
-    if [ -z "$why" ] && [ "$HOST_CHECK" != 0 ] && [ "${1:-}" != judge ]; then
-      pgrep -f 'bench/runner/bench[.]js run' > /dev/null && why="another bench.js run is running"
-    fi
-    if [ -z "$why" ] && { [ "$HOST_CHECK" != 0 ] || [ -n "${LOADAVG:-}" ]; }; then
-      awk -v l="$(cut -d' ' -f1 "$la")" 'BEGIN { exit !(l >= 4) }' && why="load $(cut -d' ' -f1 "$la") is 4 or more"
-    fi
-    [ -z "$why" ] && return 0
-    [ "$waited" -lt "$WAIT_MAX" ] || stop "$why for ${waited}s; nothing more started; rerun this command later (it resumes)"
-    say "waiting: $why (waited ${waited}s)"; sleep "$WAIT_STEP"; waited=$((waited + WAIT_STEP))
-  done
+db_quiet() { wait_free db_quiet_why "${1:-}"; }
+# db_quiet_why [judge]: why the host is busy, or nothing.
+db_quiet_why() {
+  local la=${LOADAVG:-/proc/loadavg}
+  held "$HEAVY_LOCK" && { echo "the heavy lock $HEAVY_LOCK is held"; return 0; }
+  if [ "$HOST_CHECK" != 0 ] && [ "${1:-}" != judge ]; then
+    pgrep -f 'bench/runner/bench[.]js run' > /dev/null && { echo "another bench.js run is running"; return 0; }
+  fi
+  if [ "$HOST_CHECK" != 0 ] || [ -n "${LOADAVG:-}" ]; then
+    awk -v l="$(cut -d' ' -f1 "$la")" 'BEGIN { exit !(l >= 4) }' && echo "load $(cut -d' ' -f1 "$la") is 4 or more"
+  fi
+  return 0
 }
 
 # Spend of this batch since its first start: "credits usd" from every ledger under $DB.
