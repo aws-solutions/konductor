@@ -143,9 +143,28 @@ test('report: a run with no judgments yet writes report.json and report.md, ever
     ]);
     // 4 outcome tasks x 3 seats x 2 arms: one judge job per answer.
     assert.equal(bySkill['brew-log'].coverage.A.waiting, 24);
+    assert.equal(bySkill['brew-log'].no_data_reason, 'judging not finished');
+    // Every with answer waits, so nothing is known about whether the skill loaded.
+    assert.deepEqual(bySkill['brew-log'].with_loaded, {
+      loaded: 0,
+      attempted: 4,
+      unknown: 4,
+    });
+    assert.equal(bySkill['pantry-note'].no_data_reason, 'not read');
+    assert.equal(bySkill['pantry-note'].with_loaded, null);
+    assert.deepEqual(bySkill['brew-log'].trims, []);
     assert.equal(summary.spend.ledger_calls, 0);
     const markdown = fs.readFileSync(layout.reportMd, 'utf8');
     assert.match(markdown, /\| `brew-log` \| \*\*NO DATA\*\* \|/);
+    assert.match(
+      markdown,
+      /\| `brew-log` \| \*\*NO DATA\*\* \| no data \| judging not finished \| 0 of 4, 4 unknown \|/,
+    );
+    assert.match(
+      markdown,
+      /\| `pantry-note` \| \*\*NO DATA\*\* \| no data \| not read \| n\/a \|/,
+    );
+    assert.doesNotMatch(markdown, /- Trims:/, 'no trim, no line');
     assert.match(markdown, /NO DATA because:\n\n- A counts 0 of/);
     if (process.platform !== 'win32')
       for (const file of [layout.reportJson, layout.reportMd])
@@ -753,6 +772,64 @@ test('report: the warnings of the judge plans reach the report, and a skill that
         ),
       ),
       warnings.join('\n'),
+    );
+  }));
+
+test('report: the trims in the task files of a skill reach report.json and one line of report.md', () =>
+  helpers.withFixtureCopy((dir) => {
+    const layout = createLayout({ root: dir, runId: 'r1' });
+    const file = layout.tasksFile('brew-log', 'b1');
+    const tasks = helpers.readJson(file);
+    // Two trims of one batch, as two runs would leave them, and ids that are not among the tasks.
+    tasks.trims = [
+      {
+        run_id: 'run-a',
+        threshold: 4.8,
+        min_per_batch: 5,
+        date: '2026-11-17',
+        dropped: ['brew-log-old-1', 'brew-log-old-2'],
+      },
+      {
+        run_id: 'run-b',
+        threshold: 4.9,
+        min_per_batch: 6,
+        date: '2026-12-02',
+        dropped: ['brew-log-old-3'],
+      },
+    ];
+    helpers.write(file, tasks);
+    const { code, io } = report([
+      '--skills',
+      'brew-log',
+      '--root',
+      dir,
+      '--run',
+      'r1',
+    ]);
+    assert.equal(code, 0, io.errors);
+    const [entry] = helpers.readJson(layout.reportJson).skills;
+    assert.deepEqual(entry.trims, [
+      {
+        run_id: 'run-a',
+        date: '2026-11-17',
+        threshold: 4.8,
+        min_per_batch: 5,
+        dropped: { b1: ['brew-log-old-1', 'brew-log-old-2'] },
+      },
+      {
+        run_id: 'run-b',
+        date: '2026-12-02',
+        threshold: 4.9,
+        min_per_batch: 6,
+        dropped: { b1: ['brew-log-old-3'] },
+      },
+    ]);
+    const markdown = fs.readFileSync(layout.reportMd, 'utf8');
+    assert.ok(
+      markdown.includes(
+        "- Trims: run `run-a` on 2026-11-17 dropped 2 tasks (threshold 4.8, at least 5 per batch); run `run-b` on 2026-12-02 dropped 1 task (threshold 4.9, at least 6 per batch).\n",
+      ),
+      markdown,
     );
   }));
 

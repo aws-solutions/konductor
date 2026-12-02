@@ -30,6 +30,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
+const { loadBaseline } = require('./baseline');
 const { collectBatches, buildGuardReport } = require('./guard-report');
 const { selectedLadder, splitSelection } = require('./controls');
 const {
@@ -57,6 +58,7 @@ const {
   renderReportMarkdown,
   skillDetails,
   spendOf,
+  trimHistory,
 } = require('./report');
 
 /** What the stdout line gives for a label of a run that is not trusted: the cell text of report.md. */
@@ -156,7 +158,7 @@ function runHoldsData(layout, skill) {
 }
 
 /**
- * What the report reads of one skill: { summary, label, details, outcomeJobs }. `row` is the skill's plan row.
+ * What the report reads of one skill: { summary, label, details, trims, outcomeJobs }. `row` is the skill's plan row.
  * `outcomeJobs` are the reading A judge jobs the summary was read from ([] when the skill was not read), for a command
  * that needs the stored judgments themselves (trim.js).
  */
@@ -221,6 +223,8 @@ function readOneSkill({
       guardEntries: guard.skills[skill] ? guard.skills[skill].batches : null,
     }),
     details: skillDetails({ summary, ...jobs }),
+    // The plan has read this baseline already, but a plan row does not carry the task files' `trims`.
+    trims: trimHistory(loadBaseline(layout, skill).batches),
     outcomeJobs: jobs.outcomeJobs,
   };
 }
