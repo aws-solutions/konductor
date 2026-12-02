@@ -85,6 +85,17 @@ const DATA_LABEL_PILL = {
   labelBgBorderRadius: 999,
 };
 
+/**
+ * Which layer the data links are drawn in. React Flow draws every edge at 0
+ * unless it is told otherwise, and it draws the links after the arrows, so
+ * without this a link lies over the arrows. A link runs from one card's side
+ * dot to another's and crosses the gap between the cards, where the end of an
+ * arrow is taken hold of, and the link's own broad hit path would take that
+ * drag and move nothing. One layer below keeps the arrows reachable and
+ * leaves both below the cards, whose dots a drag starts from.
+ */
+const DATA_EDGE_LAYER = -1;
+
 /** What choosing a stage leads to, which the keyboard instructions say. */
 export type SelectionOpens = 'properties' | 'detail';
 
@@ -157,11 +168,21 @@ export interface CanvasDeletion {
  * working the arrows between the cards. An arrow is the order of the stages
  * drawn, so every ask here is a move of one stage in that list.
  */
+/** Which arrow an ask was made at: the nodes it runs between. */
+export interface ArrowKey {
+  readonly source: string;
+  readonly target: string;
+}
+
 export interface CanvasReorder {
   /** Why no stage can be moved now. Without it, they can. */
   disabledReason?: string;
-  /** What the last ask about an arrow said, shown beside the arrow's menu. */
-  note?: string;
+  /**
+   * What the last ask about an arrow said, and the arrow it was asked at. It
+   * is shown only while that arrow is the picked one, so a reason never ends
+   * up beside an arrow it is not about.
+   */
+  note?: ArrowKey & { readonly text: string };
   /**
    * Called with the id of the node that was dragged and the place it was
    * dropped at, counting the cards as they stand. The caller works out the
@@ -172,11 +193,13 @@ export interface CanvasReorder {
    * Called to run the stage of `nodeId` right after the node the arrow comes
    * from, which is a stage card or the intent. It answers a drag between two
    * run-order dots, an arrow whose end was dragged onto another card, and
-   * the "Move after" item of an arrow's menu.
+   * the "Move after" item of an arrow's menu. `at` is the arrow the ask was
+   * made at, for an ask made at one; a drag is made at no arrow, and its
+   * refusal belongs above the drawing with the other refused moves.
    */
-  onAfter(afterNodeId: string, nodeId: string): void;
+  onAfter(afterNodeId: string, nodeId: string, at?: ArrowKey): void;
   /** Called to run the stage of `nodeId` last, which cuts it out of its place. */
-  onToEnd(nodeId: string): void;
+  onToEnd(nodeId: string, at: ArrowKey): void;
 }
 
 function stageElements(root: HTMLElement): HTMLElement[] {
@@ -346,6 +369,16 @@ export function WorkflowCanvas({
   // What the menu of the selected arrow offers: every other stage to run it
   // after, and the end of the run. The stage it already follows is left out,
   // because picking it would ask for the order it is in.
+  // The reason shown beside the arrow: the last ask's, and only while the
+  // arrow it was asked at is still the picked one.
+  const note = reorder?.note;
+  const arrowNote =
+    note !== undefined &&
+    selectedOrder !== undefined &&
+    note.source === selectedOrder.source &&
+    note.target === selectedOrder.target
+      ? note.text
+      : undefined;
   const afterItems = useMemo(
     () =>
       selectedOrder === undefined
@@ -370,6 +403,12 @@ export function WorkflowCanvas({
               deletable: deleteReason(edge) === undefined,
               focusable: true,
               selectable: true,
+              // A data link is drawn from the prompt that names the output,
+              // not from the stage list, so neither of its ends moves a
+              // stage. Saying so here is what keeps the handles off it: a
+              // canvas-wide default would put them on every edge.
+              reconnectable: false,
+              zIndex: DATA_EDGE_LAYER,
               selected: edge.id === selectedEdgeId,
             }
           : {
@@ -449,7 +488,12 @@ export function WorkflowCanvas({
       }
       if (selectedOrder && asksDelete) {
         event.preventDefault();
-        if (orderReason === undefined) reorder?.onToEnd(selectedOrder.target);
+        // A refused ask goes through too: the view holds the reason, and a
+        // key press has nothing else to read it from.
+        reorder?.onToEnd(selectedOrder.target, {
+          source: selectedOrder.source,
+          target: selectedOrder.target,
+        });
         return;
       }
       const node = event.target;
@@ -588,14 +632,18 @@ export function WorkflowCanvas({
   // drawing it: the stage the arrow points at runs right after the one it
   // comes from.
   const onReconnect = useCallback(
-    (_old: Edge, connection: Connection) => {
+    (old: Edge, connection: Connection) => {
       const { source, target, sourceHandle, targetHandle } = connection;
       if (!source || !target) return;
+      // Only a run-order arrow moves a stage. A data edge is left alone
+      // whatever it was dragged onto, so dragging one can never reorder.
+      const dragged = graph.edges.find((edge) => edge.id === old.id);
+      if (dragged === undefined || dragged.output !== undefined) return;
       if (sourceHandle !== SEQUENCE_OUT || targetHandle !== SEQUENCE_IN) return;
       if (orderReason !== undefined) return;
       reorder?.onAfter(source, target);
     },
-    [orderReason, reorder],
+    [graph.edges, orderReason, reorder],
   );
   const onEdgesDelete = useCallback(
     (deleted: Edge[]) => {
@@ -683,22 +731,28 @@ export function WorkflowCanvas({
                       ? {}
                       : { disabledReason: orderReason })}
                     onItemClick={({ detail }) => {
+                      const at = {
+                        source: selectedOrder.source,
+                        target: selectedOrder.target,
+                      };
                       if (detail.id === 'end') {
-                        reorder?.onToEnd(selectedOrder.target);
+                        reorder?.onToEnd(selectedOrder.target, at);
                         return;
                       }
                       const after = detail.id.startsWith('after:')
                         ? detail.id.slice('after:'.length)
                         : undefined;
-                      if (after) reorder?.onAfter(after, selectedOrder.target);
+                      if (after) {
+                        reorder?.onAfter(after, selectedOrder.target, at);
+                      }
                     }}
                   >
                     Arrow actions
                   </ButtonDropdown>
                 </div>
-                {reorder?.note !== undefined && (
+                {arrowNote !== undefined && (
                   <p className="wf-order-note" data-testid="arrow-note">
-                    {reorder.note}
+                    {arrowNote}
                   </p>
                 )}
               </>
@@ -731,7 +785,7 @@ export function WorkflowCanvas({
               }
               elementsSelectable={onSelect !== undefined}
               edgesFocusable={links || orderEdits}
-              edgesReconnectable={orderEdits}
+              edgesReconnectable={false}
               reconnectRadius={RECONNECT_RADIUS}
               onConnect={onConnect}
               onReconnect={onReconnect}

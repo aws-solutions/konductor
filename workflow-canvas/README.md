@@ -693,13 +693,21 @@ them back.
   runs straight on to the one after, and that stage runs last.
 - **Move _stage_ after...** on a picked arrow offers the other stages, which
   is the keyboard path to the same moves.
-- A refused ask says why beside the arrow, because the arrow is what was
-  asked about. A stage that already runs last says so and nothing changes.
+- A refused ask says why beside the arrow it was asked at, and beside no
+  other: the reason goes with the arrow, and it goes when that arrow is no
+  longer the picked one or the recipe takes another step. A stage that already
+  runs last says so and nothing changes, and so does a recipe that takes no
+  change at all, which is what `Delete` on an arrow answers while a raw edit
+  or a save is pending.
 - The last stage carries the stop mark in place of a run-order out dot, so
   there is nothing to drag from it. To put a stage after it, take the arrow
   into that stage and use **Move _stage_ to the end**.
 - The side dots are for output links and keep their own behaviour: a
-  run-order dot never draws a data link, whichever dot the drag started from.
+  run-order dot never draws a data link, whichever dot the drag started from,
+  and neither end of a data link can be dragged, because a link is drawn from
+  the prompt that names the output rather than from the stage list. The links
+  are drawn one layer below the arrows, so a link crossing the gap between two
+  cards cannot take the drag that moves the end of an arrow.
 
 **Deleting a stage** happens in two places, through one path:
 

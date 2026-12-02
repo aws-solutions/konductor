@@ -11,7 +11,14 @@ import {
   useRef,
   useState,
 } from 'react';
-import { WorkflowCanvas, type CanvasSelection } from '../canvas/WorkflowCanvas';
+import {
+  WorkflowCanvas,
+  type ArrowKey,
+  type CanvasSelection,
+} from '../canvas/WorkflowCanvas';
+
+/** A reason a move was refused, with the arrow it was asked at. */
+type ArrowNote = ArrowKey & { readonly text: string };
 import { floorSummary, type FloorCheck } from '../canvas/FloorBar';
 import {
   DesignerLayout,
@@ -824,11 +831,21 @@ export function DesignView({
   // What a refused move said. It is shown until the next move is tried, so
   // the reason stays on the page while the person reads it.
   const [moveMessage, setMoveMessage] = useState<string>();
-  // What an ask about an arrow said. It is shown beside that arrow, because
-  // the arrow is what was asked about.
-  const [arrowNote, setArrowNote] = useState<string>();
+  // What an ask about an arrow said, with the arrow it was asked at, so the
+  // reason is shown beside that arrow and beside no other. Another step of
+  // the recipe makes it stale, which the effect below drops.
+  const [arrowNote, setArrowNote] = useState<ArrowNote>();
+  useEffect(() => setArrowNote(undefined), [state.draft]);
   // What a refused delete said, kept on the page the same way.
   const [deleteMessage, setDeleteMessage] = useState<string>();
+  // Says a move was refused, where it was asked: beside the arrow for an ask
+  // made at one, above the drawing otherwise. Either way it is said once, in
+  // the one live region.
+  const refuse = useCallback((reason: string, at?: ArrowKey) => {
+    if (at) setArrowNote({ ...at, text: reason });
+    else setMoveMessage(reason);
+    setAnnouncement(({ count }) => ({ text: reason, count: count + 1 }));
+  }, []);
   const deleteBlocker =
     frozen ?? (canRemoveStage(state.draft) ? undefined : LAST_STAGE_REASON);
   // Deletes a stage, whether the ask came from the button in Properties or
@@ -863,16 +880,14 @@ export function DesignView({
   // ask was made: beside the arrow for an ask about an arrow, above the
   // drawing for the Move buttons and a dragged card.
   const moveTo = useCallback(
-    (stageId: string, to: number, says: 'page' | 'arrow' = 'page') => {
+    (stageId: string, to: number, at?: ArrowKey) => {
       const place = state.draft.stages.findIndex(
         (candidate) => candidate.id === stageId,
       );
       if (place < 0 || to === place) return;
       const blocker = moveBlocker(state, stageId, to);
       if (blocker !== undefined) {
-        if (says === 'arrow') setArrowNote(blocker);
-        else setMoveMessage(blocker);
-        setAnnouncement(({ count }) => ({ text: blocker, count: count + 1 }));
+        refuse(blocker, at);
         return;
       }
       const stage = state.draft.stages[place]!;
@@ -884,7 +899,7 @@ export function DesignView({
         count: count + 1,
       }));
     },
-    [editor, state],
+    [editor, refuse, state],
   );
   // Where a card dropped at `index` lands: dropping below where it came from
   // leaves one fewer card above it.
@@ -960,43 +975,47 @@ export function DesignView({
   // A place is counted in the list as it would stand after the move, which is
   // one lower when the stage is moving down the list.
   const runAfter = useCallback(
-    (afterNodeId: string, nodeId: string) => {
+    (afterNodeId: string, nodeId: string, at?: ArrowKey) => {
       const stageId = stageIdFromNode(nodeId);
       if (stageId === undefined) return;
       const stages = state.draft.stages;
       const from = stages.findIndex((stage) => stage.id === stageId);
       if (from < 0) return;
       if (afterNodeId === INTENT_ID) {
-        moveTo(stageId, 0, 'arrow');
+        moveTo(stageId, 0, at);
         return;
       }
       const afterId = stageIdFromNode(afterNodeId);
       if (afterId === undefined || afterId === stageId) return;
       const after = stages.findIndex((stage) => stage.id === afterId);
       if (after < 0) return;
-      moveTo(stageId, placeAfter(from, after), 'arrow');
+      moveTo(stageId, placeAfter(from, after), at);
     },
     [moveTo, stageIdFromNode, state.draft.stages],
   );
   // Cuts the stage of `nodeId` out of its place: the stage before it runs
   // straight on to the one after, and the stage goes last.
   const runLast = useCallback(
-    (nodeId: string) => {
+    (nodeId: string, at: ArrowKey) => {
       const stageId = stageIdFromNode(nodeId);
       if (stageId === undefined) return;
       const stages = state.draft.stages;
       const last = stages.length - 1;
       const stage = stages.find((candidate) => candidate.id === stageId);
       if (!stage) return;
-      if (stages.indexOf(stage) === last) {
-        const note = `\`${stage.name}\` already runs last.`;
-        setArrowNote(note);
-        setAnnouncement(({ count }) => ({ text: note, count: count + 1 }));
+      // A recipe that takes no change at all says that first: it is the
+      // reason, whatever place the stage is in.
+      if (moveDisabledReason !== undefined) {
+        refuse(moveDisabledReason, at);
         return;
       }
-      moveTo(stageId, last, 'arrow');
+      if (stages.indexOf(stage) === last) {
+        refuse(`\`${stage.name}\` already runs last.`, at);
+        return;
+      }
+      moveTo(stageId, last, at);
     },
-    [moveTo, stageIdFromNode, state.draft.stages],
+    [moveDisabledReason, moveTo, refuse, stageIdFromNode, state.draft.stages],
   );
 
   const deleteLinkBlocker = useCallback(
