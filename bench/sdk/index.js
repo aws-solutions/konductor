@@ -67,5 +67,6 @@ module.exports = Object.freeze({
     'summarizeSessionJson', 'toolNameOf',
   ]),
   trace: part('runner/lib/trace.js', ['claudeTimeline', 'kiroTimeline']),
+  transient: part('runner/lib/transient.js', ['retrySync']),
   util: part('runner/lib/util.js', ['readTextOrNull']),
 });
