@@ -1,7 +1,7 @@
 ---
 name: user-story-writing
 description: 'Use when asked for user stories, epics or acceptance criteria, or to turn a feature idea into backlog items, even with no requirements doc. INVEST; MVP 10-15 stories, full 30-40.'
-version: 1.1.1
+version: 1.1.2
 tags: [skill, user-stories, agile, invest, acceptance-criteria, requirements]
 ---
 
@@ -18,6 +18,8 @@ Use this skill when:
 - Converting a validated requirements document into development-ready stories
 - Breaking down a feature into sprint-ready stories
 - Creating acceptance criteria for existing stories
+
+When the request asks for a requirements document and not for stories, keep the shape the request asks for and use this skill's checks only. Open the document with two scope requirements: one sentence that names everything in scope, and one that names everything out of scope. Then write the detailed requirements.
 
 ## Core Concepts
 
