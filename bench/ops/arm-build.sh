@@ -10,12 +10,14 @@ under_home() {
   return 1
 }
 
-# build_arm REPO DIR NAME [WITH]: builds the candidate files from REPO's edits (WITH: an extra edit set of
-# build-candidates.js) and their cap variant under DIR (with --verify, free); sets BUILT_ARM (NAME=dir:...) and BUILT_HASH.
+# build_arm REPO DIR NAME [WITH [DRAFT]]: builds the candidate files from REPO's edits (WITH: an extra edit set of
+# build-candidates.js; DRAFT: a konductor commit laid over it, build-candidates.js --draft) and their cap variant under DIR
+# (with --verify, free); sets BUILT_ARM (NAME=dir:...) and BUILT_HASH.
 build_arm() {
-  local repo=$1 dir=$2 name=$3 with=${4:-} out json vargs
+  local repo=$1 dir=$2 name=$3 with=${4:-} draft=${5:-} out json vargs
   local -a extra=()
   [ -n "$with" ] && extra=(--with "$with")
+  [ -n "$draft" ] && extra+=(--draft "$draft")
   mkdir -p "$dir/candidates" "$dir/variants"
   json=$(node "$repo/bench/ops/prompt-fixes/build-candidates.js" --repo "$repo" --out "$dir/candidates" --json "${extra[@]}") || stop "the candidate edits did not apply to $KSHA"
   mapfile -t vargs < <(printf '%s' "$json" | node -e 'for (const a of JSON.parse(require("fs").readFileSync(0, "utf8")).variantArgs) console.log(a)')

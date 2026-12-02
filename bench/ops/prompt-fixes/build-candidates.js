@@ -4,7 +4,7 @@
 
 // Builds the konductor-adaptive candidate files from konductor c042c7ba and the edits in edits.js. Free: reads git,
 // writes files only.
-//   node build-candidates.js --repo R --out DIR [--json] [--with p1p2|v3|v4|v5q]
+//   node build-candidates.js --repo R --out DIR [--json] [--with p1p2|v3|v4|v5q] [--draft REF]
 // --with p1p2 adds the reply-check edits P1 and P2 (edits.js REPLY_EDITS) after fixes 1 to 9: the candidate arm of
 // reports/adaptive-prompt-cap-check-2026-11-27.md. Without it the files are the frozen konductor-adaptive arm's.
 // --with v3 is p1p2 plus changes A to D of reports/adaptive-plan-line-p12-2026-11-28.md (V3_EDITS), the adaptive-v3 arm.
@@ -17,6 +17,10 @@
 // Writes every changed or new file under DIR at its repo path (context/..., agents/..., cli/README.md, docs/...), so DIR
 // can be a fresh directory for the arm or a checkout of c042c7ba for konductor's own tests. Prints the cap variant ops:
 // --replace ID=FILE for each changed installed file, --add for the new context file, and --to-agent.
+// --draft REF lays a konductor draft commit over the set: every installed file REF changes against PASS9_TREE (the konductor
+// commit whose files the pass 9 arm carries) is written as REF has it, after a check that the set gives that file exactly as
+// PASS9_TREE has it, so the draft is the arm's only difference. A changed context file or SKILL.md is replaced; a skill that gains
+// references/ files is laid on as an overlay (its SKILL.md and references/). Any other change stops the build.
 // Exit 1 when an edit's text is not found exactly once (the c042 text moved); 64 on a usage error.
 
 const fs = require('node:fs');
@@ -38,7 +42,50 @@ function armEdits(set) {
   if (!set) return EDITS;
   return [...(set === 'v5q' ? EDITS.filter(WITHOUT_418) : EDITS), ...SETS[set]];
 }
-const USAGE = 'usage: build-candidates.js --repo R --out DIR [--json] [--with p1p2|v3|v4|v5q]';
+const USAGE = 'usage: build-candidates.js --repo R --out DIR [--json] [--with p1p2|v3|v4|v5q] [--draft REF]';
+
+// The konductor commit (#430 on main, before #432) whose installed files the pass 9 arm carries for the files the context-fix drafts
+// edit (reports/context-strategies-test-plan-2026-12-02.md). --draft checks this file by file, so a wrong base stops the build.
+const PASS9_TREE = 'cec646c56463d75c9125b723da6eb5a32a530a7c';
+
+/** The cap variant id of an installed file a draft may replace, or null. */
+function idOf(rel) {
+  let m = rel.match(/^context\/([^/]+)\.md$/);
+  if (m) return `context:${m[1]}`;
+  m = rel.match(/^skills\/([^/]+)\/SKILL\.md$/);
+  return m ? `skill:${m[1]}` : null;
+}
+
+/**
+ * Lays the draft commit `ref` over `files` (the edit set's output; `readBase` reads a file the set did not touch). Returns the ids to
+ * replace ({ id: rel }) and the skills to overlay. Throws when the set does not give a drafted file as PASS9_TREE has it, or when the
+ * draft changes anything but context files, SKILL.md files and new references/ files.
+ */
+function layDraft(repo, ref, files, readBase, base = PASS9_TREE) {
+  const r = spawnSync('git', ['-C', repo, 'diff', '--name-status', '--no-renames', base, ref, '--', 'agents', 'agent-sops', 'context', 'skills'], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`cannot diff ${base.slice(0, 9)} and ${ref}: ${r.stderr.trim()}`);
+  const pass9 = gitRead(repo, base);
+  const draft = gitRead(repo, ref);
+  const replace = {};
+  const overlay = new Set();
+  for (const line of r.stdout.split('\n').filter(Boolean)) {
+    const [st, rel] = line.split('\t');
+    const ref1 = rel.match(/^skills\/([^/]+)\/references\/[^/]+\.md$/);
+    if (st === 'A' && ref1) { files.set(rel, draft(rel)); overlay.add(ref1[1]); continue; }
+    const id = idOf(rel);
+    if (st !== 'M' || !id) throw new Error(`the draft ${st === 'M' ? 'changes' : st === 'A' ? 'adds' : 'removes'} ${rel}, which --draft does not carry`);
+    const arm = files.has(rel) ? files.get(rel) : readBase(rel);
+    if (arm !== pass9(rel)) throw new Error(`the arm's ${rel} is not the one at ${base.slice(0, 9)}: the draft would not be the arm's only difference`);
+    files.set(rel, draft(rel));
+    replace[id] = rel;
+  }
+  for (const name of overlay) {
+    const rel = `skills/${name}/SKILL.md`;
+    if (!files.has(rel)) files.set(rel, readBase(rel));
+    delete replace[`skill:${name}`];
+  }
+  return { replace, overlay: [...overlay].sort() };
+}
 
 const PROMPT_KEY = '#systemPrompt';
 const SPEC_FILE = /\.agent-spec\.json$/;
@@ -110,13 +157,17 @@ function gitRead(repo, sha) {
  * The cap variant arguments for the files written under `out`. Each flag is given once with comma-joined values:
  * the bench option parser keeps only the last of a repeated flag (DEBT D-294).
  */
-function variantArgs(out, written = []) {
+function variantArgs(out, written = [], draft = { replace: {}, overlay: [] }) {
   const join = (m) => Object.entries(m).map(([id, rel]) => `${id}=${path.join(out, rel)}`).join(',');
+  const overlaid = new Set(draft.overlay.map((n) => `skill:${n}`));
   // The extra replaced files (ARM_FILES.replaceMore) go in only when an edit wrote them; so does the added context file (ARM_FILES.add,
   // with --to-agent): the v5q set, which leaves #418 out, writes no k-specialist-rules.md. With no written list, every add goes in.
   const more = Object.fromEntries(Object.entries(ARM_FILES.replaceMore).filter(([, rel]) => written.includes(rel)));
   const add = Object.fromEntries(Object.entries(ARM_FILES.add).filter(([, rel]) => !written.length || written.includes(rel)));
-  const ops = ['--replace', join({ ...ARM_FILES.replace, ...more })];
+  // An overlaid skill's SKILL.md goes in with its references (the overlay writes it), so it is not replaced as well.
+  const replace = Object.fromEntries(Object.entries({ ...ARM_FILES.replace, ...more, ...draft.replace }).filter(([id]) => !overlaid.has(id)));
+  const ops = ['--replace', join(replace)];
+  if (draft.overlay.length) ops.push('--overlay', draft.overlay.map((n) => `skill:${n}=${path.join(out, 'skills', n)}`).join(','));
   return Object.keys(add).length ? [...ops, '--add', join(add), '--to-agent', ARM_FILES.addTo.join(',')] : ops;
 }
 
@@ -124,9 +175,10 @@ function variantArgs(out, written = []) {
 const DOC_FILES = new Set(['cli/README.md', 'docs/user-guide/concepts.md']);
 
 /** The written files that no variant op carries: a new edit on a file the arm does not replace would be lost without a word. */
-function unmappedFiles(written) {
-  const mapped = new Set([...Object.values(ARM_FILES.replace), ...Object.values(ARM_FILES.replaceMore), ...Object.values(ARM_FILES.add)]);
-  return written.filter((f) => !mapped.has(f) && !DOC_FILES.has(f));
+function unmappedFiles(written, draft = { replace: {}, overlay: [] }) {
+  const mapped = new Set([...Object.values(ARM_FILES.replace), ...Object.values(ARM_FILES.replaceMore), ...Object.values(ARM_FILES.add), ...Object.values(draft.replace)]);
+  const overlaid = (f) => draft.overlay.some((n) => f.startsWith(`skills/${n}/`));
+  return written.filter((f) => !mapped.has(f) && !DOC_FILES.has(f) && !overlaid(f));
 }
 
 function main(argv) {
@@ -134,14 +186,18 @@ function main(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--json') opt.json = true;
-    else if ((a === '--repo' || a === '--out' || a === '--with') && argv[i + 1]) opt[a.slice(2)] = argv[++i];
+    else if ((a === '--repo' || a === '--out' || a === '--with' || a === '--draft') && argv[i + 1]) opt[a.slice(2)] = argv[++i];
     else { console.error(USAGE); return 64; }
   }
   if (!opt.repo || !opt.out || (opt.with !== undefined && !SETS[opt.with])) { console.error(USAGE); return 64; }
   const edits = armEdits(opt.with);
   let files;
-  try { files = applyEdits(gitRead(opt.repo, BASE), edits); } catch (e) { console.error(`STOP: ${e.message}`); return 1; }
-  const lost = unmappedFiles([...files.keys()]);
+  let draft = { replace: {}, overlay: [] };
+  try {
+    files = applyEdits(gitRead(opt.repo, BASE), edits);
+    if (opt.draft) draft = layDraft(opt.repo, opt.draft, files, gitRead(opt.repo, BASE));
+  } catch (e) { console.error(`STOP: ${e.message}`); return 1; }
+  const lost = unmappedFiles([...files.keys()], draft);
   if (lost.length) { console.error(`STOP: the edits write ${lost.join(', ')}, which no cap variant op replaces or adds (ARM_FILES in edits.js); the arm would not carry the edit`); return 1; }
   const out = path.resolve(opt.out);
   const written = [];
@@ -151,7 +207,7 @@ function main(argv) {
     fs.writeFileSync(dest, text);
     written.push({ file: rel, sha256: crypto.createHash('sha256').update(text).digest('hex') });
   }
-  const result = { base: BASE, edits: edits.length, with: opt.with ?? null, written, variantArgs: variantArgs(out, written.map((w) => w.file)) };
+  const result = { base: BASE, edits: edits.length, with: opt.with ?? null, draft: opt.draft ?? null, written, variantArgs: variantArgs(out, written.map((w) => w.file), draft) };
   if (opt.json) console.log(JSON.stringify(result, null, 2));
   else {
     for (const w of written) console.log(`wrote ${w.file} ${w.sha256.slice(0, 12)}`);
@@ -162,4 +218,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { applyEdits, armEdits, variantArgs, unmappedFiles, main };
+module.exports = { applyEdits, armEdits, variantArgs, unmappedFiles, layDraft, PASS9_TREE, main };
