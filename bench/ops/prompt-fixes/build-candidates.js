@@ -19,8 +19,9 @@
 // --replace ID=FILE for each changed installed file, --add for the new context file, and --to-agent.
 // --draft REF lays a konductor draft commit over the set: every installed file REF changes against PASS9_TREE (the konductor
 // commit whose files the pass 9 arm carries) is written as REF has it, after a check that the set gives that file exactly as
-// PASS9_TREE has it, so the draft is the arm's only difference. A changed context file or SKILL.md is replaced; a skill that gains
-// references/ files is laid on as an overlay (its SKILL.md and references/). Any other change stops the build.
+// PASS9_TREE has it, so the draft is the arm's only difference. A changed context file, agent spec, SOP or SKILL.md is replaced
+// (a spec compares as JSON); a skill that gains references/ files is laid on as an overlay (its SKILL.md and references/); a new
+// context file is carried only as the cap variant's add (ARM_FILES.add, to its addTo agents). Any other change stops the build.
 // Exit 1 when an edit's text is not found exactly once (the c042 text moved); 64 on a usage error.
 
 const fs = require('node:fs');
