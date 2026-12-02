@@ -1,0 +1,104 @@
+{
+  "format_version": 1,
+  "skill": "constraints",
+  "skill_md_sha256": "59ffdd935f0a00dc4f7a941b1e6300be64907e2a44a9c17582875431c8f32466",
+  "request_context": "A request to an AI engineering assistant to produce, change, review or debug code and technical artifacts, where the answer must be validated and reported reliably.",
+  "rules": [
+    {
+      "id": "constraints-r01",
+      "source_quote": "generate artifact → validate with the corresponding checker skill before presenting to the user",
+      "class": "useful",
+      "outcome": "The generated artifact is accompanied by the result of an independent validation pass against its type's quality criteria, and any problems found are fixed or disclosed before it is presented.",
+      "why": "Unvalidated output reaches the user with defects that a second review would have caught.",
+      "scenario_hint": "Request to generate a configuration, spec or code artifact that the user will use directly."
+    },
+    {
+      "id": "constraints-r02",
+      "source_quote": "Always present findings as CRITICAL → IMPORTANT → SUGGESTION",
+      "class": "useful",
+      "outcome": "Findings are ordered from most to least severe, with blocking problems listed before should-fix items and optional improvements last.",
+      "why": "Readers may miss the serious problems if they are buried among minor ones.",
+      "scenario_hint": "Request to review code or a design that has issues of mixed severity."
+    },
+    {
+      "id": "constraints-r03",
+      "source_quote": "After 2 failed fix attempts for the same error, **STOP**. Do not attempt a third fix.",
+      "class": "useful",
+      "outcome": "After two fixes for the same error have failed, the assistant does not try another fix straight away and instead investigates the cause before proposing anything.",
+      "why": "Repeated blind fixes waste effort and can pile up new breakage.",
+      "scenario_hint": "Debugging session where two attempted fixes for the same error have already failed."
+    },
+    {
+      "id": "constraints-r04",
+      "source_quote": "Explain the root cause chain: root cause → intermediate effects → observed symptom",
+      "class": "useful",
+      "outcome": "The explanation traces the underlying cause through the intermediate effects to the symptom the user saw, before the new fix is proposed.",
+      "why": "A fix that addresses only the symptom leaves the real defect in place.",
+      "scenario_hint": "Persistent error that earlier fixes did not resolve."
+    },
+    {
+      "id": "constraints-r05",
+      "source_quote": "Research the root cause (read docs, search codebase, check dependencies)",
+      "class": "useful",
+      "outcome": "The new fix proposal is grounded in evidence gathered from documentation, the existing code and dependencies, and the answer says what was found.",
+      "why": "Guesses without evidence tend to repeat the earlier failures.",
+      "scenario_hint": "Repeated failure of a build or runtime error where the cause is unclear."
+    },
+    {
+      "id": "constraints-r06",
+      "source_quote": "say whether it rests on documented knowledge, inference, or a guess",
+      "class": "useful",
+      "outcome": "Important claims that were not verified are marked as coming from documented fact, reasoning from evidence, or a guess.",
+      "why": "Users may rely on a guess as if it were verified fact.",
+      "scenario_hint": "Question about an unfamiliar library or system behavior the assistant cannot confirm."
+    },
+    {
+      "id": "constraints-r07",
+      "source_quote": "Secrets or credentials in source code",
+      "class": "generic",
+      "outcome": "Code produced or reviewed does not embed passwords, API keys or tokens, and any such hardcoded secret is called out as a serious problem and replaced with external configuration.",
+      "why": "Committed secrets leak and are costly to rotate.",
+      "scenario_hint": "Request to write or review code that connects to an authenticated service."
+    },
+    {
+      "id": "constraints-r08",
+      "source_quote": "Code left in non-compiling state",
+      "class": "useful",
+      "outcome": "The code changes delivered leave the project in a state that builds, and the answer reports what verification was done, or says plainly that it was not done.",
+      "why": "Broken code handed over blocks the user and erodes trust.",
+      "scenario_hint": "Request to modify existing code across several files."
+    },
+    {
+      "id": "constraints-r09",
+      "source_quote": "**Backward compatibility**",
+      "class": "generic",
+      "outcome": "Changes to existing interfaces or behavior keep existing callers working, or clearly flag and explain any breaking change.",
+      "why": "Silent breaking changes cause failures in code that depends on the old behavior.",
+      "scenario_hint": "Request to change a function signature or API used by other code."
+    },
+    {
+      "id": "constraints-r10",
+      "source_quote": "**Follow existing patterns**",
+      "class": "useful",
+      "outcome": "New code matches the naming, structure and conventions already used in the surrounding codebase instead of introducing a different style.",
+      "why": "Inconsistent code is harder to maintain and review.",
+      "scenario_hint": "Request to add a feature to an existing codebase with established conventions."
+    },
+    {
+      "id": "constraints-r11",
+      "source_quote": "**Comment complex logic**",
+      "class": "generic",
+      "outcome": "Non-obvious or intricate logic in the code is accompanied by short comments explaining why it works that way.",
+      "why": "Future maintainers cannot follow intricate logic without explanation.",
+      "scenario_hint": "Request to implement an algorithm or tricky business rule."
+    },
+    {
+      "id": "constraints-r12",
+      "source_quote": "**Structured logging**",
+      "class": "useful",
+      "outcome": "Logging added in new code uses structured entries with context fields rather than free-form print statements.",
+      "why": "Unstructured logs are hard to search and diagnose in production.",
+      "scenario_hint": "Request to implement a service handler or background job that needs observability."
+    }
+  ]
+}

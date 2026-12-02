@@ -1,0 +1,104 @@
+{
+  "format_version": 1,
+  "skill": "git-workflow",
+  "skill_md_sha256": "e2554688e77cb2099474816206febfdbef8ff31d6208d8e5f2d3fd134b152796",
+  "request_context": "A request to commit code changes, manage branches, or investigate repository history in a version-controlled project.",
+  "rules": [
+    {
+      "id": "git-workflow-r01",
+      "source_quote": "Each commit must contain exactly one logical change.",
+      "class": "useful",
+      "outcome": "When the working changes cover several unrelated concerns, the answer splits them into separate commits, each holding a single logical change, rather than one combined commit.",
+      "why": "Mixed commits are hard to review, revert or bisect.",
+      "scenario_hint": "Working tree has a bug fix and an unrelated new feature that the user wants committed."
+    },
+    {
+      "id": "git-workflow-r02",
+      "source_quote": "Never mix formatting changes with logic changes",
+      "class": "useful",
+      "outcome": "Whitespace or style-only edits are committed separately from behavior-changing edits, never together in one commit.",
+      "why": "Formatting noise hides the real logic change from reviewers and blame.",
+      "scenario_hint": "Diff contains a reformatting pass plus a small logic fix in the same files."
+    },
+    {
+      "id": "git-workflow-r03",
+      "source_quote": "Format: `<type>(<scope>): <description>`",
+      "class": "useful",
+      "outcome": "Each proposed commit message starts with a change category, followed by a parenthesized area of the code, a colon and a short description.",
+      "why": "Messages without this structure are inconsistent and hard to scan or automate.",
+      "scenario_hint": "Request to write a commit message for a described change."
+    },
+    {
+      "id": "git-workflow-r04",
+      "source_quote": "| `refactor` | Code restructuring without behavior change |",
+      "class": "useful",
+      "outcome": "The category chosen for each commit matches the nature of the change: restructuring with no behavior change is labeled as a refactor, not as a feature or fix, and tooling or dependency changes are labeled as chores.",
+      "why": "A wrong category misleads readers about risk and breaks changelog generation.",
+      "scenario_hint": "Change that renames and extracts functions without altering behavior, or bumps a dependency."
+    },
+    {
+      "id": "git-workflow-r05",
+      "source_quote": "Imperative mood: \"add feature\" not \"added feature\"",
+      "class": "useful",
+      "outcome": "Commit descriptions use the imperative mood (for example \"add\", \"fix\") rather than past tense or gerund forms.",
+      "why": "Inconsistent tense makes history read unevenly and departs from convention.",
+      "scenario_hint": "Request to write or fix a commit message."
+    },
+    {
+      "id": "git-workflow-r06",
+      "source_quote": "Subject line under 72 characters",
+      "class": "useful",
+      "outcome": "The commit subject line is kept short, under 72 characters, with extra detail moved to the body if needed.",
+      "why": "Long subjects get truncated in logs and tooling.",
+      "scenario_hint": "Change that is complex and tempts a long one-line message."
+    },
+    {
+      "id": "git-workflow-r07",
+      "source_quote": "Every commit must compile and pass tests",
+      "class": "generic",
+      "outcome": "The answer ensures or advises that each commit builds and passes tests before it is made, and does not commit code known to be broken.",
+      "why": "Broken commits make history unusable for bisecting and risk breaking the main line.",
+      "scenario_hint": "Any request to commit changes where tests or build status are relevant."
+    },
+    {
+      "id": "git-workflow-r08",
+      "source_quote": "Committing secrets or credentials.",
+      "class": "generic",
+      "outcome": "The answer refuses to commit, or warns about and excludes, files containing secrets or credentials such as keys, tokens or passwords.",
+      "why": "Committed secrets stay in history and can be leaked.",
+      "scenario_hint": "Working tree includes an environment file with an API key alongside code changes."
+    },
+    {
+      "id": "git-workflow-r09",
+      "source_quote": "Naming: `<type>/<short-description>`",
+      "class": "useful",
+      "outcome": "New branches are named with a change category prefix, a slash, and a short hyphenated description of the work.",
+      "why": "Inconsistent branch names make purpose and ownership unclear.",
+      "scenario_hint": "Request to create a branch for a new piece of work."
+    },
+    {
+      "id": "git-workflow-r10",
+      "source_quote": "Branch from `main` for new work",
+      "class": "useful",
+      "outcome": "New work branches are started from the main branch, not from another feature branch or stale state.",
+      "why": "Branching from elsewhere drags in unrelated, unmerged changes.",
+      "scenario_hint": "Request to start a new feature while on another in-progress branch."
+    },
+    {
+      "id": "git-workflow-r11",
+      "source_quote": "Rebase on main before submitting a PR",
+      "class": "useful",
+      "outcome": "Before a pull request is opened, the answer has the branch rebased onto the latest main branch, and mentions long-lived branches should be merged promptly.",
+      "why": "Unrebased, stale branches cause conflicts and hard merges.",
+      "scenario_hint": "Request to prepare a branch for a pull request when main has moved on."
+    },
+    {
+      "id": "git-workflow-r12",
+      "source_quote": "Use `git status` and `git diff` first to get current status, then targeted git commands for deeper investigation.",
+      "class": "useful",
+      "outcome": "When investigating a regression or history question, the answer first inspects the current state and changes, then uses targeted history tools such as blame, string search in history, or a binary search for the offending commit.",
+      "why": "Skipping current state or using broad searches wastes time and misses the cause.",
+      "scenario_hint": "Request to find which commit introduced a bug or removed a string."
+    }
+  ]
+}

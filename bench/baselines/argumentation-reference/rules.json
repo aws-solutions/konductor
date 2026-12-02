@@ -1,0 +1,104 @@
+{
+  "format_version": 1,
+  "skill": "argumentation-reference",
+  "skill_md_sha256": "16ef8ffc5b4bfa5374ba6fd124402df675f46edf34c262bdd6e12a0b45e50d43",
+  "request_context": "A request to critically evaluate an argument or design proposal, finding its logical weaknesses and fallacies and advising how to strengthen it.",
+  "rules": [
+    {
+      "id": "argumentation-reference-r01",
+      "source_quote": "A strong argument makes all six components explicit. A weak argument omits warrant or backing.",
+      "class": "useful",
+      "outcome": "The evaluation checks whether the argument states its conclusion, evidence, the reasoning linking evidence to conclusion, support for that reasoning, degree of certainty, and conditions under which it fails, and names which of these are missing.",
+      "why": "Without a component-by-component check, unstated assumptions and gaps in the reasoning go unnoticed.",
+      "scenario_hint": "Design proposal that cites benchmarks and concludes a technology should be adopted, without explaining why the data justifies it."
+    },
+    {
+      "id": "argumentation-reference-r02",
+      "source_quote": "A weak argument omits warrant or backing.",
+      "class": "useful",
+      "outcome": "When the link between evidence and conclusion is left unstated or unsupported, the answer identifies that missing link as a central weakness and asks for it to be made explicit and justified.",
+      "why": "Arguments with plausible evidence but no stated reasoning bridge appear sound while being unjustified.",
+      "scenario_hint": "Argument that lists facts then jumps to a recommendation."
+    },
+    {
+      "id": "argumentation-reference-r03",
+      "source_quote": "**Ad hominem** — attacking the person, not the argument",
+      "class": "useful",
+      "outcome": "Flags attacks on the person or their motives instead of their reasoning, and explains that this does not bear on whether the claim is true.",
+      "why": "Personal attacks go unchallenged and distort the decision.",
+      "scenario_hint": "Review comment dismissing a proposal because its author is junior or previously wrong."
+    },
+    {
+      "id": "argumentation-reference-r04",
+      "source_quote": "**Appeal to authority** — citing authority without evidence",
+      "class": "useful",
+      "outcome": "Flags claims justified only by who said them, or by popularity or common practice, and asks for the underlying evidence.",
+      "why": "Status or popularity gets mistaken for proof.",
+      "scenario_hint": "Argument that a pattern is best because a famous company or most teams use it."
+    },
+    {
+      "id": "argumentation-reference-r05",
+      "source_quote": "**Straw man** — misrepresenting the opposing argument",
+      "class": "useful",
+      "outcome": "Detects when an opposing position is restated in a distorted or weaker form and rebutted, and points out the real position being ignored.",
+      "why": "Rebutting a caricature leaves the actual objection unanswered.",
+      "scenario_hint": "Debate where one side rebuts an exaggerated version of the other's proposal."
+    },
+    {
+      "id": "argumentation-reference-r06",
+      "source_quote": "**False dichotomy** — presenting only two options when more exist",
+      "class": "useful",
+      "outcome": "Identifies when only two options are presented although others exist, and names plausible alternatives that were left out.",
+      "why": "Hidden alternatives get excluded, forcing a poor choice.",
+      "scenario_hint": "Proposal framing the choice as rewrite everything or do nothing."
+    },
+    {
+      "id": "argumentation-reference-r07",
+      "source_quote": "**Slippery slope** — assuming one event inevitably leads to another",
+      "class": "useful",
+      "outcome": "Flags claims that one step will inevitably lead to a chain of bad outcomes without evidence for each link, and asks for support for the causal chain.",
+      "why": "Unsupported chains of consequences inflate risk and block reasonable changes.",
+      "scenario_hint": "Objection that allowing one exception will lead to the whole policy collapsing."
+    },
+    {
+      "id": "argumentation-reference-r08",
+      "source_quote": "**Affirming the consequent** — if P then Q; Q; therefore P",
+      "class": "useful",
+      "outcome": "Spots invalid conditional reasoning, such as inferring a cause from an observed effect or inferring a negative from the absence of the condition, and explains why the conclusion does not follow.",
+      "why": "Formally invalid inferences look valid and lead to wrong conclusions.",
+      "scenario_hint": "Argument that since the system is slow when the cache is broken, a slow system means the cache is broken."
+    },
+    {
+      "id": "argumentation-reference-r09",
+      "source_quote": "**Equivocation** — using a word with two meanings interchangeably",
+      "class": "useful",
+      "outcome": "Points out when a key term shifts meaning within the argument and shows how that shift undermines the conclusion.",
+      "why": "Shifting meanings make a conclusion appear to follow when it does not.",
+      "scenario_hint": "Argument using 'secure' to mean both encrypted and access-controlled."
+    },
+    {
+      "id": "argumentation-reference-r10",
+      "source_quote": "**Hasty generalization** — drawing broad conclusions from few examples",
+      "class": "generic",
+      "outcome": "Notes when a broad conclusion rests on only a few or unrepresentative examples and asks for broader evidence.",
+      "why": "Small samples produce overconfident, wrong generalizations.",
+      "scenario_hint": "Proposal concluding a tool is reliable from two successful trials."
+    },
+    {
+      "id": "argumentation-reference-r11",
+      "source_quote": "Score 10–12: Address rebuttals. Ask: \"Under what conditions would this argument fail?\"",
+      "class": "useful",
+      "outcome": "For an argument that is already fairly strong, the feedback focuses on counterarguments and asks under what conditions the argument would fail, while for very weak ones it starts by asking what is claimed and what evidence supports it.",
+      "why": "Feedback that does not match the argument's strength wastes effort on the wrong improvements.",
+      "scenario_hint": "Request to coach the author of a well-evidenced but one-sided design argument."
+    },
+    {
+      "id": "argumentation-reference-r12",
+      "source_quote": "| Rebuttal acknowledgment | None           | Dismissed | Acknowledged      | Addressed        |",
+      "class": "useful",
+      "outcome": "Assesses whether the argument ignores, dismisses, acknowledges or actually answers counterarguments, and rates it higher only when objections are actually addressed.",
+      "why": "Merely mentioning objections is mistaken for answering them.",
+      "scenario_hint": "Proposal that mentions risks in a sentence but does not respond to them."
+    }
+  ]
+}

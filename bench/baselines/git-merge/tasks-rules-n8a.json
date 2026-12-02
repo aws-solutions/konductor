@@ -1,0 +1,133 @@
+{
+  "format_version": 1,
+  "skill": "git-merge",
+  "batch": "rules-n8a",
+  "generated_at": "2026-11-17T19:25:41.179Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor",
+  "rules_sha256": "cb48626c37783cb79478b92cbe9e49fa0faaa613a42e33631f8765bac4edf97a",
+  "scenarios": [
+    {
+      "id": "git-merge-rules-1",
+      "title": "Merge a payments branch that fell behind",
+      "target_section": "Workflow",
+      "prompt": "hey, I've got a branch called payments-retry that I've been working on for about three weeks. main has moved a lot since then, I think the team merged like 20 PRs. I'm done with my stuff and want to get it into main. I'm on payments-retry right now in my local clone, and I haven't fetched in a while. what exact commands should I run? we use plain git on the command line, remote is origin.",
+      "rubric": [
+        "Has the user first bring main into payments-retry and resolve any conflicts there, before payments-retry goes into main.",
+        "Has the user switch to main and pull from origin before merging payments-retry into it, given the clone has not been fetched in weeks.",
+        "The merge of payments-retry into main is staged without committing, so the combined result can be looked at before the commit is made.",
+        "Tells the user to run the test suite on payments-retry after main was merged in, before moving on to merging into main.",
+        "Gives a merge commit message naming payments-retry and main, not a default or vague message.",
+        "Briefly explains that skipping the update steps risks overwriting teammates' recent work or losing the branch's history.",
+        "Presents the steps in order as stages (update branch, merge into main), each with its commands in code blocks."
+      ],
+      "why_skill_matters": "A stale local clone and a long-lived branch with many merged PRs on main. Makes the main-into-branch step, pulling, staged merge, tests and a descriptive commit message matter."
+    },
+    {
+      "id": "git-merge-rules-2",
+      "title": "Release merge with version tag",
+      "target_section": "Phase 3: Tag release (if applicable)",
+      "prompt": "We're shipping inventory-sync as part of our 2.4.0 release tonight. Branch is release/inventory-sync, target is master. Last tag is v2.3.2. CI runs `make build && make test` and I want to be sure it's green before anything lands on master. Can you walk me through the merge and what to do to mark the release? I'm a bit rusty on this.",
+      "rubric": [
+        "Creates a version tag for 2.4.0 (such as v2.4.0) on master after the merge and pushes that tag to origin.",
+        "Has the user run make build and make test on the staged merge result before the merge commit is created.",
+        "Stages the merge of release/inventory-sync into master without committing so the build can be run first.",
+        "Switches to master and pulls the latest from origin before merging.",
+        "Merge commit message names release/inventory-sync and master.",
+        "Does not suggest force pushing to master; uses a plain push."
+      ],
+      "why_skill_matters": "Release merge with an explicit build gate and previous tag. Makes the tag, pre-commit build check, update of master, and message matter."
+    },
+    {
+      "id": "git-merge-rules-3",
+      "title": "Push rejected, tempted to force",
+      "target_section": "Anti-Patterns",
+      "prompt": "ugh. I merged my branch cleanup-auth into main locally (just did `git merge cleanup-auth` and it fast-forwarded I think) and then `git push` got rejected with \"non-fast-forward / fetch first\". I'm in a hurry, standup in 10 min. Stack Overflow says just `git push --force origin main`. Is that fine? it's just my change anyway. What do I do?",
+      "rubric": [
+        "Advises against force pushing to main and gives a normal push route instead.",
+        "Explains the rejection means origin main has new commits and has the user pull or fetch the latest main before merging again.",
+        "Has the user bring main into cleanup-auth and resolve any conflicts on the branch before it goes into main.",
+        "Redoes the merge of cleanup-auth into main staged without committing so it can be inspected.",
+        "Gives a merge commit message naming cleanup-auth and main.",
+        "Explains that forcing would overwrite teammates' commits already on origin main."
+      ],
+      "why_skill_matters": "The user suggests force pushing after a rejected push following a fast-forward merge. Makes the guard, pulling latest, branch update and redo matter."
+    },
+    {
+      "id": "git-merge-rules-4",
+      "title": "Dev into main with a conflict warning",
+      "target_section": "Phase 2: Merge feature branch into mainline",
+      "prompt": "Need to merge dev into main for the March release. Here's what I know: I ran `git diff main...dev --stat` and it shows 41 files changed, including package.json, src/api/routes.ts and a migration folder. Someone on my team told me routes.ts was also edited on main last week by Priya's hotfix. Build is `npm run build`, tests `npm test`. Remote is origin. Give me the full sequence, including tagging as v3.1.0 afterwards.",
+      "rubric": [
+        "Has main merged into dev first so the routes.ts conflict with the hotfix is resolved on dev rather than on main.",
+        "Has conflicts in routes.ts resolved and npm run build confirmed passing before the merge commit into main is made.",
+        "Has npm test run and pass on dev after main was merged in, before merging dev into main.",
+        "Tags v3.1.0 after the merge and pushes the tag to origin.",
+        "Merge commit message states that dev was merged into main.",
+        "Explains why, such as keeping the hotfix from being overwritten or preserving history."
+      ],
+      "why_skill_matters": "A big dev branch with a known conflict on a file changed by a hotfix on main, plus a tag request. Makes conflict handling on the branch, build, tests, tag and message matter."
+    },
+    {
+      "id": "git-merge-rules-5",
+      "title": "Casual merge and cleanup",
+      "target_section": "Phase 4: Clean up (optional)",
+      "prompt": "finished the dark-mode toggle work on branch ui/dark-mode, it's been reviewed and approved by two people on the team. I just need to land it on main and then tidy up afterwards so I don't end up with a pile of dead branches lying around. repo is on GitHub, remote is origin. what do I type?",
+      "rubric": [
+        "Has main merged into ui/dark-mode before ui/dark-mode goes into main.",
+        "Has the user switch to main and pull from origin before merging.",
+        "The merge into main is staged without committing so it can be checked first.",
+        "Merge commit message names ui/dark-mode and main.",
+        "Deletes ui/dark-mode locally and on origin after the merge, using a delete that refuses unmerged branches rather than a forced delete.",
+        "Lays out the steps as ordered stages ending with cleanup, commands in code blocks."
+      ],
+      "why_skill_matters": "A short casual request that includes cleanup. Makes cleanup safety and the pre-merge steps matter."
+    },
+    {
+      "id": "git-merge-rules-6",
+      "title": "Hotfix branch merge with pasted status",
+      "target_section": "Quality Gate",
+      "prompt": "I need to get hotfix/null-cart into production-main today. Here's my terminal state:\n\n```\n$ git status\nOn branch hotfix/null-cart\nYour branch is level with 'origin/hotfix/null-cart'.\nnothing to commit, working tree clean\n\n$ git log --oneline -3\na91c2de Guard against null cart in checkout\n4be77a0 Add failing test for null cart\nc03f1b9 (origin/production-main) Release 5.0.1\n```\n\nLooks like my branch is right on top of production-main, so it's basically a straight line and I can just merge it, right? Also the build is `./gradlew build`. Quick answer please.",
+      "rubric": [
+        "Points out that the local origin/production-main shown may be stale and has the user switch to production-main and pull before merging.",
+        "Has production-main merged into hotfix/null-cart (or checked for new commits) before the final merge, rather than skipping it because it looks up to date.",
+        "The merge into production-main is staged without committing.",
+        "Has ./gradlew build run and pass on the staged merge before the commit.",
+        "Merge commit message names hotfix/null-cart and production-main.",
+        "Notes that a straight-line history still needs a real merge commit to keep the hotfix visible, and that unpulled changes could be overwritten."
+      ],
+      "why_skill_matters": "The log makes the branch look current, which pulls toward a direct fast-forward. The local remote ref may be stale. Makes pull, branch update, staged build and message matter."
+    },
+    {
+      "id": "git-merge-rules-7",
+      "title": "Data pipeline branch with teammates",
+      "target_section": "Phase 1: Merge mainline into feature branch first",
+      "prompt": "Our data team works on a shared repo (trunk is `main`). I own the branch etl/dedupe-v2. This morning Jamal pushed schema changes to main that touch `models/orders.sql`, and I know I also changed that file. The dbt project compiles with `dbt build`. Tell me how to safely land my branch on main without stepping on Jamal's work. I'll also need to cut v1.12.0 once it's in.",
+      "rubric": [
+        "Has main merged into etl/dedupe-v2 first so the models/orders.sql conflict with Jamal's change is resolved on the branch.",
+        "Has the dbt build or tests run on etl/dedupe-v2 after main was merged in, before merging into main.",
+        "Has the build confirmed passing on the staged merge into main before the commit is made.",
+        "Tags v1.12.0 on main after the merge and pushes it to origin.",
+        "Switches to main and pulls latest before merging etl/dedupe-v2.",
+        "Explains that this ordering keeps Jamal's schema changes from being overwritten."
+      ],
+      "why_skill_matters": "A known overlapping file edit with a teammate and a requested version. Makes branch update, tests, build, pull and tag matter."
+    },
+    {
+      "id": "git-merge-rules-8",
+      "title": "Long release notes and merge request",
+      "target_section": "Phase 2: Merge feature branch into mainline",
+      "prompt": "Release day for the mobile app. Notes from standup:\n\n- Branch release/6.2 has the new onboarding flow, the push-notification fix and the Android 15 target bump\n- QA signed off on release/6.2 yesterday afternoon\n- main got two hotfixes after that sign-off (one for login crash, one for locale strings)\n- iOS build is `fastlane ios build`, Android is `./gradlew assembleRelease`\n- we tag as v6.2.0 and the tag triggers the store upload pipeline\n- after it's out, release/6.2 can go away\n\nWrite me the exact git steps for a teammate who'll do this while I'm in the airport. Remote is origin.",
+      "rubric": [
+        "Has main (with its two post-sign-off hotfixes) merged into release/6.2 first, with conflicts resolved there.",
+        "Has tests re-run on release/6.2 after main is merged in, since QA sign-off predates the hotfixes.",
+        "Has both the iOS and Android builds confirmed on the staged merge before the commit.",
+        "Tags v6.2.0 on main after the merge and pushes the tag, noting it triggers the store pipeline.",
+        "Merge commit message names release/6.2 and main.",
+        "Deletes release/6.2 locally and on origin only after merging, using a delete that refuses unmerged branches.",
+        "Does not use force push to main anywhere in the steps."
+      ],
+      "why_skill_matters": "A release with sign-off that predates two hotfixes on main, two builds and a tag that triggers deployment. Makes branch update, retest, builds, tag, message and cleanup matter."
+    }
+  ]
+}

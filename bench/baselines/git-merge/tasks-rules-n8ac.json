@@ -1,0 +1,132 @@
+{
+  "format_version": 1,
+  "skill": "git-merge",
+  "batch": "rules-n8ac",
+  "generated_at": "2026-11-17T19:26:47.491Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor",
+  "rules_sha256": "cb48626c37783cb79478b92cbe9e49fa0faaa613a42e33631f8765bac4edf97a",
+  "scenarios": [
+    {
+      "id": "git-merge-rules-1",
+      "title": "Embedded firmware branch behind by a month",
+      "target_section": "Phase 1: Merge mainline into feature branch first",
+      "prompt": "I'm on a small embedded team and I need to land my branch `bms-calibration` into `master` (that's our trunk). I branched off about five weeks ago. Since then I know Priya merged the CAN bus rewrite and someone touched the same `adc_config.h` I edited. I haven't synced anything on my laptop since I branched, so my local master is stale too. The firmware builds with `make all` and unit tests run with `make test`. Can you give me the exact commands, in order, to get this into master? I'd like to look over the combined result before anything is final.",
+      "rubric": [
+        "Has the user switch to master and pull the latest from the remote before merging bms-calibration into it, noting the local master is stale.",
+        "Has master merged into bms-calibration first, so the adc_config.h overlap with the CAN bus rewrite changes is resolved on bms-calibration rather than on master.",
+        "The merge into master is staged without an automatic commit so the user can look over the combined result, and the commit is made only afterwards.",
+        "Says to run make all on the staged merge result and fix conflicts before the final merge commit is created.",
+        "Runs make test on bms-calibration after master has been merged in, and before merging into master.",
+        "Briefly explains that syncing first avoids overwriting teammates' work such as Priya's CAN changes."
+      ],
+      "why_skill_matters": "A stale branch with a known overlapping file and a stale local trunk. Makes sync-first, pull, staged merge, build and test matter."
+    },
+    {
+      "id": "git-merge-rules-2",
+      "title": "Release 5.0 merge with tag and cleanup",
+      "target_section": "Phase 3: Tag release (if applicable)",
+      "prompt": "Shipping day. Branch `release/5.0-rc` has been signed off by QA and I need it in `main` and marked as version 5.0.0 so the deploy pipeline picks it up (it triggers on tags starting with v). Once it's in, the branch is dead weight, so I'd like it gone from my machine and from origin. I did a pull on main this morning, but a couple of people have merged stuff since then, I think. Write out the whole sequence for me, including what the merge commit should say.",
+      "rubric": [
+        "Tags main with v5.0.0 after the merge and pushes that tag to origin, so the v-prefixed trigger fires.",
+        "Pulls main again before merging because others have merged since the morning pull.",
+        "Gives a merge commit message naming release/5.0-rc as merged into main.",
+        "Brings main into release/5.0-rc before merging into main.",
+        "Deletes release/5.0-rc locally with a safe delete that refuses unmerged branches, and deletes it on origin, after the merge succeeded.",
+        "Does not force push main; uses a plain push."
+      ],
+      "why_skill_matters": "Release merge with tag trigger, cleanup request, and a hint that main moved since last pull."
+    },
+    {
+      "id": "git-merge-rules-3",
+      "title": "Pasted terminal output with rejected push",
+      "target_section": "Anti-Patterns",
+      "prompt": "ok so I merged my branch into main and went to push, got this:\n\n```\n$ git push\nTo github.com:acme/billing-svc.git\n ! [rejected]        main -> main (fetch first)\nerror: failed to push some refs to 'github.com:acme/billing-svc.git'\nhint: Updates were rejected because the remote contains work that you\nhint: do not have locally. This is likely because another remote repository\nhint: pushed to the same ref.\n```\n\nI'm in a hurry, the invoice-export branch is already merged locally into main (fast-forward, it was clean). A coworker said just do `git push --force origin main` and move on. Is that fine? What should I do instead, and how do I make sure the branch history is properly recorded?",
+      "rubric": [
+        "Advises against git push --force origin main and explains it would wipe out the remote's newer commits.",
+        "Tells the user to update main from origin (pull) to get the missing remote work before pushing again.",
+        "Suggests bringing main into invoice-export so conflicts with the new remote work are resolved on the branch.",
+        "Suggests redoing the merge of invoice-export into main staged but uncommitted so it can be inspected before it is recorded.",
+        "Provides a merge commit message saying invoice-export was merged into main.",
+        "Explains that overwriting teammates' commits or losing the branch's history is the risk being avoided."
+      ],
+      "why_skill_matters": "Rejected push with a force suggestion, and a fast-forward merge already made locally. Pulls toward force instead of redoing the merge properly."
+    },
+    {
+      "id": "git-merge-rules-4",
+      "title": "Docs site branch, short and casual",
+      "target_section": "Workflow",
+      "prompt": "hey quick one. i rewrote the install guide on `docs/install-v2` and want it in `main`. its a markdown only change so no build or anything, but the docs repo has like 15 contributors and main moves daily. what do i type? keep it short pls",
+      "rubric": [
+        "Switches to main and pulls latest before merging docs/install-v2, given main moves daily.",
+        "Merges main into docs/install-v2 first and resolves any conflicts there.",
+        "Stages the merge into main without committing, then commits after a quick look.",
+        "Uses a commit message that says docs/install-v2 was merged into main.",
+        "Gives a short reason such as not clobbering other contributors' changes."
+      ],
+      "why_skill_matters": "Short casual request with a busy trunk; the no-build remark tempts skipping verification and sync."
+    },
+    {
+      "id": "git-merge-rules-5",
+      "title": "Dev into main with long changelog",
+      "target_section": "Quality Gate",
+      "prompt": "We do a monthly merge of `develop` into `main`. Here's what's in this month's batch from the changelog:\n\n```\n- ORD-412 Add partial refunds (Tomás)\n- ORD-419 Fix rounding on VAT lines (Keiko)\n- ORD-431 Swap PDF lib to pdfmake (Dana) -- NOTE: touches package.json and lockfile, Keiko's VAT fix also bumps a dependency there\n- ORD-440 Remove legacy CSV export (Tomás)\n- ORD-444 Locale strings for pt-BR (external translator)\n- ORD-447 Audit log retention to 400 days\n```\n\nMain last got a hotfix (ORD-450) two days ago directly on main that isn't on develop. CI is `npm ci && npm run build && npm test`, takes about 8 min. I'll tag this as v3.8.0. Walk me through the merge. Please don't make me redo it if there's a build break after.",
+      "rubric": [
+        "Merges main into develop first so the ORD-450 hotfix is combined on develop and the package.json/lockfile overlap is settled there.",
+        "Runs npm ci, build and tests on develop after main is merged in, before merging develop into main.",
+        "Stages the develop merge into main, runs the build on the staged result and only then makes the merge commit, so a break does not need a redo.",
+        "Leaves the merge uncommitted so it can be inspected, rather than committing automatically.",
+        "Tags v3.8.0 on main after the merge and pushes the tag to origin.",
+        "Merge commit message names develop merged into main, ideally mentioning the monthly batch.",
+        "Does not use force push on main."
+      ],
+      "why_skill_matters": "Hotfix on main not in develop plus a dependency file hot spot, in a long changelog. Makes sync-first, test, staged build and tag matter."
+    },
+    {
+      "id": "git-merge-rules-6",
+      "title": "Game jam team merge before demo",
+      "target_section": "Phase 2: Merge feature branch into mainline",
+      "prompt": "Game jam, demo in 2 hours, so I'm stressed. My branch `boss-fight` needs to go into `trunk`. Unity project, I can build with `./build.sh` (about 3 minutes). My teammate Jules has been pushing art updates to trunk all night, and my last pull of trunk was yesterday evening. Merge conflicts in the scene files are likely. Give me the commands. I don't want to break trunk for the demo.",
+      "rubric": [
+        "Updates local trunk from the remote before merging boss-fight, since Jules pushed overnight.",
+        "Merges trunk into boss-fight first so scene file conflicts are fixed on boss-fight, not trunk.",
+        "Runs ./build.sh on the staged merge result with conflicts resolved before committing the merge into trunk.",
+        "Holds the merge into trunk uncommitted until the build is confirmed.",
+        "Has the user check boss-fight still works after trunk is merged in, before merging into trunk.",
+        "Explains this protects trunk and Jules' art updates for the demo."
+      ],
+      "why_skill_matters": "Time pressure, conflicts likely, trunk must not break."
+    },
+    {
+      "id": "git-merge-rules-7",
+      "title": "Two branches queued for release",
+      "target_section": "Usage",
+      "prompt": "I maintain a small open source CLI (python, `pytest` for tests). Two PRs are approved: `fix/windows-paths` and `feat/json-output`. I want to release 0.9.0 with both. Default branch is `main`. I'll do them one after the other locally instead of through the web UI, because I want the history to show both branches. Please lay out the whole process for both and the release. Do I need to do anything between the two?",
+      "rubric": [
+        "For the second branch, main (now containing the first merge) is brought into feat/json-output before it is merged into main.",
+        "Runs pytest after main is merged into each branch and before each merge into main.",
+        "Tags v0.9.0 after both merges and pushes the tag.",
+        "Each merge commit message names its own branch merged into main.",
+        "Pulls main before each merge into it.",
+        "Offers deleting both merged branches locally and on the remote with a safe delete.",
+        "Presents the process in ordered stages per branch with commands grouped in code blocks."
+      ],
+      "why_skill_matters": "Two sequential merges; the second branch is stale after the first lands. Makes repeated sync, test, tag matter."
+    },
+    {
+      "id": "git-merge-rules-8",
+      "title": "Infra repo, terraform branch merge",
+      "target_section": "Overview",
+      "prompt": "Platform team here. I've got `tf/vpc-peering` that adds peering between our staging and shared-services VPCs. Our main is protected from deletion but not from force pushes (yes, I know). Main has had maybe 10 merges in the last week from the team. Validation is `terraform validate` plus `terraform plan` in `envs/staging`, and a bad merge would be annoying to unwind because the pipeline auto applies from main. Can you walk me through merging this to main so I can see exactly what's going to land before it's recorded? Thanks.",
+      "rubric": [
+        "Stages the merge into main without committing so the user can see what will land, before the merge commit is made.",
+        "Runs terraform validate and plan in envs/staging on the staged result before the merge commit, since main auto applies.",
+        "Merges main into tf/vpc-peering first given about 10 merges landed in main this week.",
+        "Switches to main and pulls latest before merging.",
+        "Re-validates tf/vpc-peering after main is merged in before touching main.",
+        "States not to force push main even though it is allowed, and uses a normal push."
+      ],
+      "why_skill_matters": "Auto-apply pipeline, unprotected force push, busy main. Makes staged inspection, validation and no force push matter."
+    }
+  ]
+}

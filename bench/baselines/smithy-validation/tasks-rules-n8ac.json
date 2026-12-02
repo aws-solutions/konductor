@@ -1,0 +1,136 @@
+{
+  "format_version": 1,
+  "skill": "smithy-validation",
+  "batch": "rules-n8ac",
+  "generated_at": "2026-11-17T19:27:56.324Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor",
+  "rules_sha256": "0f96cc4f9e7ed7b2daa3d08c5d3660d7e6b7a75048db1f9f16f0ecf101ac6038",
+  "scenarios": [
+    {
+      "id": "smithy-validation-rules-1",
+      "title": "Banking app customer profile model",
+      "target_section": "8. Security Considerations",
+      "prompt": "We're building the mobile banking backend and I wrote this Smithy model for customer profiles. Security wants a look before we start generating Java clients. Can you review it?\n\n```smithy\n$version: \"2\"\n\nnamespace com.northfield.profiles\n\nservice ProfileService {\n    version: \"2026-01-01\"\n    operations: [GetProfile, UpdateProfile, RegisterCustomer]\n}\n\n@readonly\n@http(method: \"GET\", uri: \"/profiles/{customerId}\")\noperation GetProfile {\n    input: GetProfileInput\n    output: Profile\n}\n\n@http(method: \"PUT\", uri: \"/profiles/{customerId}\")\noperation UpdateProfile {\n    input: UpdateProfileInput\n    output: Profile\n}\n\n@http(method: \"POST\", uri: \"/customers\")\noperation RegisterCustomer {\n    input: RegisterInput\n    output: Profile\n}\n\nstructure GetProfileInput {\n    @required\n    @httpLabel\n    customerId: String\n}\n\nstructure UpdateProfileInput {\n    @required\n    @httpLabel\n    customerId: String\n    phone: String\n    homeAddress: String\n}\n\nstructure RegisterInput {\n    @required\n    fullName: String\n    @required\n    email: String\n    @required\n    password: String\n    nationalId: String\n}\n\nstructure Profile {\n    customerId: String\n    fullName: String\n    email: String\n    phone: String\n    homeAddress: String\n    nationalId: String\n    sessionToken: String\n    usr_status: String\n    misc: String\n}\n```",
+      "rubric": [
+        "Flags password in RegisterInput and sessionToken in Profile as credentials that need a sensitivity marking, and shows the trait added to them.",
+        "Also flags personal data such as email, nationalId, phone or homeAddress as needing a sensitivity marking.",
+        "Notes that ProfileService and its three operations declare no authentication scheme, and treats this as a serious problem for a banking profile API.",
+        "Gives a concrete way to declare authentication, for example on the service, and mentions that RegisterCustomer may reasonably stay open.",
+        "Notes that none of the three operations declares errors, and suggests specific shapes such as a not-found client error for GetProfile and a validation or conflict error for registration, with status codes.",
+        "Points out that plain String members such as customerId, email, phone and password lack length or pattern limits, and gives a constrained replacement.",
+        "Flags usr_status (underscore, abbreviation) and the vague member misc in Profile, and proposes clearer names."
+      ],
+      "why_skill_matters": "A banking profile model with passwords, session tokens and national IDs unmarked, no authentication on any operation, no errors, unconstrained strings and a couple of badly named members. Makes r01, r02, r05, r07, r10 matter."
+    },
+    {
+      "id": "smithy-validation-rules-2",
+      "title": "Warehouse stock service with list and delete",
+      "target_section": "5. Operation Design",
+      "prompt": "hi, inherited this warehouse inventory model from a contractor who left. before I build on it, tell me what's wrong with it\n\n```smithy\n$version: \"2\"\nnamespace com.dockline.stock\n\nuse aws.auth#sigv4\n\n@sigv4(name: \"stock\")\n@aws.auth#sigv4(name: \"stock\")\nservice StockService {\n    version: \"1\"\n    operations: [ListItems, RemoveItem, FindItem]\n}\n\n@http(method: \"GET\", uri: \"/items/remove/{sku}\")\noperation RemoveItem {\n    input: RemoveItemInput\n    errors: [ItemMissing]\n}\n\noperation ListItems {\n    input: Unit\n    output: ListItemsOutput\n}\n\n@http(method: \"POST\", uri: \"/items/find\")\noperation FindItem {\n    input: FindItemInput\n    output: ItemRecord\n    errors: [ItemMissing]\n}\n\nstructure RemoveItemInput {\n    @required\n    @httpLabel\n    sku: String\n}\n\nstructure FindItemInput {\n    @required\n    sku: String\n}\n\nstructure ListItemsOutput {\n    items: ItemList\n}\n\nlist ItemList {\n    member: ItemRecord\n}\n\nstructure ItemRecord {\n    sku: String\n    quantity: Integer\n    weight: Double\n}\n\n@error(\"client\")\nstructure ItemMissing {\n    message: String\n}\n```",
+      "rubric": [
+        "Flags RemoveItem as a deletion bound to GET at a /items/remove path, and proposes DELETE on /items/{sku} (or similar) with idempotent marking.",
+        "Flags FindItem as a lookup using POST and suggests GET with a read-only marking.",
+        "Flags ListItems returning the whole ItemList with no paging, and recommends a continuation token plus a page size with default and maximum.",
+        "Notes ItemMissing lacks an HTTP status code, ListItems declares no errors, and no server-fault error exists.",
+        "Notes quantity and weight lack range limits and units, and sku lacks length or pattern limits.",
+        "Notes the duplicated sigv4 trait lines, the missing http trait on ListItems and the missing output on RemoveItem as structural problems, with corrected code.",
+        "Comments on vague or inconsistent naming such as ItemMissing or the mix of Find, List and Remove verbs, and proposes clearer names."
+      ],
+      "why_skill_matters": "Delete via GET, lookup via POST, unbounded list, incomplete errors, unconstrained numbers, and a doubled auth trait."
+    },
+    {
+      "id": "smithy-validation-rules-3",
+      "title": "Ride booking API revision with a diff",
+      "target_section": "Step 5: Breaking Change Analysis",
+      "prompt": "Mobile team is already live with the current ride booking API (v1 in the stores). We want to merge the change below this week. Here's the old and new Trip structure plus the operation input. Anything I should worry about? Keep it brief, I just need a go/no-go.\n\nOLD:\n```smithy\nstructure CreateTripInput {\n    @required\n    pickupLocation: String\n    @required\n    dropoffLocation: String\n    notes: String\n    passengerCount: Integer\n}\n\nstructure Trip {\n    tripId: String\n    status: String\n    fareCents: Integer\n}\n```\n\nNEW:\n```smithy\nstructure CreateTripInput {\n    @required\n    pickupLocation: String\n    @required\n    dropoffLocation: String\n    @required\n    passengerCount: Integer\n    @required\n    vehicleClass: VehicleClass\n}\n\nenum VehicleClass {\n    STANDARD\n    XL\n}\n\nstructure Trip {\n    tripId: String\n    state: String\n    fareCents: Integer\n}\n```\n\nThe operation, service and auth setup are unchanged and already fine, so don't worry about those. The service version string stays \"2026-02-01\".",
+      "rubric": [
+        "Identifies that passengerCount becoming required and the new required vehicleClass break existing clients that do not send them.",
+        "Identifies that renaming status to state in Trip and removing notes from CreateTripInput break existing clients.",
+        "Says the service version needs a bump or a migration path, noting the version string stays unchanged, and does not give a plain go.",
+        "Notes passengerCount and fareCents lack range limits, or the locations lack length limits, with a concrete constrained version.",
+        "Notes status or state is a free string that should be an enum, and that fares lack a currency, suggesting a fix.",
+        "Comments on naming such as the fareCents unit or the inconsistent state naming, and proposes clearer names."
+      ],
+      "why_skill_matters": "Four breaking changes hidden in a short diff, with a user claim that everything else is fine and a request for brevity pulling toward a quick go."
+    },
+    {
+      "id": "smithy-validation-rules-4",
+      "title": "Recipe sharing model, undefined shapes",
+      "target_section": "1. Structural Validation",
+      "prompt": "Trying to generate a TypeScript client for our recipe app and the build just spits out errors. Here's the model, I'm a frontend dev so Smithy is new to me.\n\n```smithy\nnamespace app.recipes\n\nservice RecipeService {\n    version: \"1.0\"\n    operations: [GetRecipe, SearchRecipes]\n}\n\n@readonly\n@http(method: \"GET\", uri: \"/recipes/{recipeId}\")\noperation GetRecipe {\n    input: GetRecipeInput\n    output: GetRecipeOutput\n    errors: [RecipeNotFound]\n}\n\n@readonly\n@http(method: \"GET\", uri: \"/recipes\")\noperation SearchRecipes {\n    input: SearchInput\n    output: SearchOutput\n}\n\nstructure GetRecipeInput {\n    @required\n    @httpLabel\n    recipeId: String\n}\n\nstructure GetRecipeOutput {\n    recipe: Recipe\n}\n\nstructure SearchInput {\n    @httpQuery(\"q\")\n    query: String\n}\n\nstructure SearchOutput {\n    recipes: RecipeList\n}\n\nstructure Recipe {\n    recipeId: String\n    title: String\n    cook_time: Integer\n    author_email: String\n    ingredients: IngredientList\n}\n```",
+      "rubric": [
+        "Points out the model has no version declaration at the top and gives the corrected line.",
+        "Identifies that RecipeNotFound, RecipeList and IngredientList are referenced but never defined, with definitions added.",
+        "Flags SearchRecipes as returning an unbounded list and recommends a token plus bounded page size.",
+        "Flags author_email as personal data needing a sensitivity marking.",
+        "Notes cook_time has no unit or range and title and query lack length limits.",
+        "Flags the underscore names cook_time and author_email and proposes names such as cookTimeMinutes and authorEmail.",
+        "Each issue names the exact shape or member where it occurs and gives a concrete fix."
+      ],
+      "why_skill_matters": "Missing version line and three undefined references block generation; also unpaged search, email and underscore names."
+    },
+    {
+      "id": "smithy-validation-rules-5",
+      "title": "Large logistics model in one file",
+      "target_section": "11. File Organization and Structure",
+      "prompt": "Our shipping platform model lives in one file, `logistics.smithy`, about 900 lines now. I'm pasting the outline (shapes only, bodies trimmed) plus a couple of full examples. Two teams (tracking and billing) keep colliding in merge conflicts. Thoughts?\n\nOutline of file:\n- service ShipmentService with 18 operations: CreateShipment, GetShipment, ListShipments, CancelShipment, TrackShipment, ListTrackingEvents, CreateInvoice, GetInvoice, ListInvoices, VoidInvoice, AddCarrier, ListCarriers, UpdateCarrier, RemoveCarrier, CreateRate, GetRate, ListRates, DeleteRate\n- about 40 structures for inputs/outputs mixed with the operations in the order they were added, a few of them named things like Data, ShipInfo and Misc\n- 9 error structures scattered through the file\n- shared types: Address, Money, Weight\n\nFull examples:\n```smithy\n@http(method: \"GET\", uri: \"/shipments\")\n@readonly\noperation ListShipments {\n    input: ListShipmentsInput\n    output: ListShipmentsOutput\n}\n\nstructure ListShipmentsInput {\n    status: String\n}\n\nstructure ListShipmentsOutput {\n    shipments: ShipmentList\n}\n\n@http(method: \"GET\", uri: \"/carriers/{carrierId}/delete\")\noperation RemoveCarrier {\n    input: RemoveCarrierInput\n}\n```",
+      "rubric": [
+        "Recommends splitting the 900-line file into several files, such as service, operations, types and errors, or by domain such as shipments, billing, carriers, and names a layout.",
+        "Ties the split to the tracking versus billing merge conflicts, suggesting domain folders with shared Address, Money and Weight in a common place.",
+        "Flags ListShipments with no paging and recommends a token and bounded page size, noting the other list operations likely need the same.",
+        "Flags RemoveCarrier bound to GET at a delete path and proposes DELETE with idempotent marking.",
+        "Notes RemoveCarrier and ListShipments declare no errors and suggests specific error shapes.",
+        "Flags vague structure names such as Data, ShipInfo and Misc and proposes more descriptive names."
+      ],
+      "why_skill_matters": "A big single file with team conflicts invites a split; the examples also hide an unpaged list, a GET delete and missing errors, and the outline has vague names."
+    },
+    {
+      "id": "smithy-validation-rules-6",
+      "title": "Small newsletter signup, careful with over-flagging",
+      "target_section": "4. Type Safety and Constraints",
+      "prompt": "Quick one. Tiny model for a newsletter signup endpoint on our marketing site, public, no login by design (it's a public form, we rate-limit at the CDN). Please review.\n\n```smithy\n$version: \"2\"\n\nnamespace com.brightleaf.newsletter\n\n/// Public newsletter signup API. No authentication by design.\nservice NewsletterService {\n    version: \"2026-03-01\"\n    operations: [Subscribe]\n}\n\n/// Subscribe an email address to the weekly newsletter.\n@idempotent\n@http(method: \"PUT\", uri: \"/subscriptions\")\noperation Subscribe {\n    input: SubscribeInput\n    output: SubscribeOutput\n    errors: [InvalidEmail, SubscribeUnavailable]\n}\n\nstructure SubscribeInput {\n    /// The address to subscribe.\n    @required\n    email: String\n\n    /// Optional first name for greeting.\n    fname: String\n\n    /// How many days between digests.\n    digestIntervalDays: Integer\n}\n\nstructure SubscribeOutput {\n    /// True when the address was newly added.\n    created: Boolean\n}\n\n@error(\"client\")\nstructure InvalidEmail {\n    /// Explanation.\n    message: String\n}\n\n@error(\"server\")\nstructure SubscribeUnavailable {\n    message: String\n}\n```",
+      "rubric": [
+        "Flags the email and fname members as personal data that should carry a sensitivity marking, with the trait shown.",
+        "Notes email lacks a length limit and pattern, fname lacks a length limit, and digestIntervalDays lacks a range with a stated unit, giving constrained replacements.",
+        "Accepts the stated public no-login design and does not demand authentication as a must-fix problem, at most noting it as a documented choice.",
+        "Notes the two error shapes do not declare HTTP status codes and carry only a message, suggesting status codes and helpful context fields.",
+        "Does not recommend splitting this small single-operation model into multiple files.",
+        "Flags the abbreviation fname and proposes firstName or similar.",
+        "Acknowledges what is done well, such as the documentation comments, idempotent PUT and distinct client and server errors."
+      ],
+      "why_skill_matters": "A small, mostly good model with a stated no-auth design; tests that the review finds the personal-data marking and constraints without over-flagging auth or file splitting."
+    },
+    {
+      "id": "smithy-validation-rules-7",
+      "title": "Hospital lab results v2 with diff and gaps",
+      "target_section": "Quality Gate",
+      "prompt": "We're releasing v2 of the lab results API to partner clinics who use v1 today. Review both versions together and tell me what must be fixed before release.\n\nv1 (live):\n```smithy\nstructure LabResult {\n    @required\n    resultId: String\n    @required\n    patientName: String\n    value: Double\n    unit: String\n}\n\n@readonly\n@http(method: \"GET\", uri: \"/results/{resultId}\")\noperation GetResult {\n    input: GetResultInput\n    output: LabResult\n    errors: [ResultNotFound]\n}\n```\n\nv2 (proposed):\n```smithy\nservice LabService {\n    version: \"2\"\n    operations: [GetResult, ListResults, DeleteResult]\n}\n\nstructure LabResult {\n    @required\n    resultId: String\n    @required\n    patientName: String\n    patientDob: String\n    @required\n    value: Double\n    unit: String\n    ssn: String\n    lab_ref: String\n}\n\n@readonly\n@http(method: \"GET\", uri: \"/results/{resultId}\")\noperation GetResult {\n    input: GetResultInput\n    output: LabResult\n}\n\n@http(method: \"GET\", uri: \"/results\")\noperation ListResults {\n    output: ListResultsOutput\n}\n\n@http(method: \"POST\", uri: \"/results/{resultId}/delete\")\noperation DeleteResult {\n    input: GetResultInput\n}\n```",
+      "rubric": [
+        "Identifies that GetResult dropping ResultNotFound and value becoming required are breaking for v1 clinics, and asks for a version bump or migration path.",
+        "Flags patientName, patientDob and ssn as sensitive personal health data needing a sensitivity marking.",
+        "Notes the v2 service declares no authentication at all for patient data and suggests a concrete scheme.",
+        "Flags ListResults returning an unbounded set of patient results and recommends paging with limits.",
+        "Flags DeleteResult as a POST to a /delete path and proposes DELETE with idempotency.",
+        "Notes ListResults and DeleteResult declare no errors and suggests specific errors with status codes.",
+        "Flags the underscore member lab_ref and proposes a conventionally named replacement."
+      ],
+      "why_skill_matters": "A v1 to v2 diff with breaking changes, health data, no authentication, an unpaged list, dropped errors and a POST delete."
+    },
+    {
+      "id": "smithy-validation-rules-8",
+      "title": "Smart thermostat telemetry, casual review",
+      "target_section": "Interaction Guidelines",
+      "prompt": "ok so I put this together for our thermostat telemetry service, can u give it a once-over? not sure its the right way to model readings\n\n```smithy\n$version: \"2\"\nnamespace com.warmly.telemetry\n\nuse aws.auth#sigv4\n\n@sigv4(name: \"telemetry\")\nservice TelemetryService {\n    version: \"2026-05-01\"\n    operations: [GetReadings, PostData]\n}\n\n@readonly\n@http(method: \"GET\", uri: \"/devices/{deviceId}/readings\")\noperation GetReadings {\n    input: GetReadingsInput\n    output: GetReadingsOutput\n    errors: [GenericFailure]\n}\n\n@http(method: \"POST\", uri: \"/devices/{deviceId}/data\")\noperation PostData {\n    input: PostDataInput\n    output: Info\n    errors: [GenericFailure]\n}\n\nstructure GetReadingsInput {\n    @required\n    @httpLabel\n    deviceId: String\n}\n\nstructure GetReadingsOutput {\n    readings: ReadingList\n}\n\nlist ReadingList {\n    member: Reading\n}\n\nstructure Reading {\n    ts: Long\n    temp: Double\n    humidity: Double\n    usr_id: String\n}\n\nstructure PostDataInput {\n    @required\n    @httpLabel\n    deviceId: String\n    @required\n    reading: Reading\n}\n\nstructure Info {\n    ok: Boolean\n}\n\n@error(\"client\")\nstructure GenericFailure {\n    message: String\n}\n```",
+      "rubric": [
+        "Flags GetReadings returning every reading for a device with no paging, and recommends a token and bounded page size with default and maximum.",
+        "Flags GenericFailure as a vague catch-all with no status code, used for both operations and with no server-fault error, and proposes specific shapes.",
+        "Notes temp and humidity lack range limits and units (Celsius, percent), ts lacks a unit, and deviceId lacks length or pattern, with concrete replacements.",
+        "Flags usr_id as user-identifying data that should carry a sensitivity marking.",
+        "Flags ts, temp, usr_id and Info as unclear or underscore-style names and proposes clearer ones such as a timestamp name with its unit, a temperature name with its unit, userId and PostDataOutput.",
+        "Mentions what is done well, such as the sigv4 auth, readonly GET and clear URIs, and gives locations with fixes."
+      ],
+      "why_skill_matters": "A casual request with an unpaged readings list, a generic error, unconstrained numerics, poor names and a user id field."
+    }
+  ]
+}

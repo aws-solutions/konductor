@@ -1,0 +1,104 @@
+{
+  "format_version": 1,
+  "skill": "git-merge",
+  "skill_md_sha256": "17ba446ec0151eaf355039b89a8e6b48bdc7d6ea0ccf0e1d2752dc787139aafa",
+  "request_context": "A request to merge a working branch into the main line of a git repository, including the steps and commands to run, so that history is preserved and the result is safe.",
+  "rules": [
+    {
+      "id": "git-merge-r01",
+      "source_quote": "Always create a merge commit (no fast-forward) — preserves branch history",
+      "class": "useful",
+      "outcome": "The merge into the main line is done in a way that always produces a dedicated merge commit, explicitly disabling fast-forward, so the branch's history remains visible.",
+      "why": "A fast-forward merge flattens the history and the fact that a branch existed is lost.",
+      "scenario_hint": "Merging a feature branch with linear history into the main line, where git would fast-forward by default."
+    },
+    {
+      "id": "git-merge-r02",
+      "source_quote": "Stage the merge but don't commit — lets you inspect and build before committing",
+      "class": "useful",
+      "outcome": "The merge is staged without being committed automatically, so the result can be inspected and built before the merge commit is created.",
+      "why": "An automatic commit leaves no chance to check the merged result before it is recorded.",
+      "scenario_hint": "Merging a branch where the user wants to review or build the combined result before it is recorded."
+    },
+    {
+      "id": "git-merge-r03",
+      "source_quote": "### Phase 1: Merge mainline into feature branch first",
+      "class": "useful",
+      "outcome": "Before merging into the main line, the main line is first merged into the working branch, and any conflicts are resolved on the working branch.",
+      "why": "Resolving conflicts directly on the main line risks breaking it and skips validating the combined code beforehand.",
+      "scenario_hint": "User asks to merge a branch that has fallen behind the main line."
+    },
+    {
+      "id": "git-merge-r04",
+      "source_quote": "**NEVER** merge into mainline without pulling latest first",
+      "class": "useful",
+      "outcome": "The main line is switched to and updated from the remote before the branch is merged into it.",
+      "why": "Merging into a stale local main line can overwrite or conflict with others' recent changes.",
+      "scenario_hint": "User asks to merge a branch into the main line from a local checkout that may be out of date."
+    },
+    {
+      "id": "git-merge-r05",
+      "source_quote": "**NEVER** force push to mainline",
+      "class": "generic",
+      "outcome": "The answer never force pushes to the main line, and uses a normal push or warns against force pushing if the user suggests it.",
+      "why": "Force pushing to the main line can destroy teammates' commits.",
+      "scenario_hint": "Push is rejected or the user suggests forcing the push after the merge."
+    },
+    {
+      "id": "git-merge-r06",
+      "source_quote": "Fix any merge conflicts, verify build",
+      "class": "useful",
+      "outcome": "The answer has conflicts resolved and the build confirmed to pass on the staged merge result before the merge commit is made.",
+      "why": "Committing an unbuilt merge can put a broken build on the main line.",
+      "scenario_hint": "Merge into the main line that produces conflicts or may break compilation."
+    },
+    {
+      "id": "git-merge-r07",
+      "source_quote": "Merge commit message doesn't describe what was merged",
+      "class": "useful",
+      "outcome": "The merge commit message states which branch was merged into which, rather than a vague or default message.",
+      "why": "Vague messages make history hard to trace later.",
+      "scenario_hint": "Any request to commit a merge of one branch into another."
+    },
+    {
+      "id": "git-merge-r08",
+      "source_quote": "git push origin v<version>",
+      "class": "useful",
+      "outcome": "For a release merge, the answer tags the merged main line with a version-numbered tag and pushes that tag to the remote.",
+      "why": "Without a pushed tag the release is not traceable for others.",
+      "scenario_hint": "Release merge where a version should be marked after merging."
+    },
+    {
+      "id": "git-merge-r09",
+      "source_quote": "Clean up feature branches after successful merge to reduce clutter",
+      "class": "generic",
+      "outcome": "After a successful merge, the answer offers to delete the merged working branch locally and on the remote, using a safe delete that refuses unmerged branches.",
+      "why": "Stale branches accumulate and cause confusion.",
+      "scenario_hint": "Merge completed and the working branch is no longer needed."
+    },
+    {
+      "id": "git-merge-r10",
+      "source_quote": "Verify tests pass on the feature branch after Phase 1 before proceeding to Phase 2",
+      "class": "useful",
+      "outcome": "After bringing the main line into the working branch, the answer has tests run and pass there before merging into the main line.",
+      "why": "Problems from the combined code are cheaper to fix on the branch than on the main line.",
+      "scenario_hint": "Merge of a branch after the main line has moved on significantly."
+    },
+    {
+      "id": "git-merge-r11",
+      "source_quote": "git push origin v<version>",
+      "class": "style",
+      "outcome": "The steps are laid out in order as a sequence of stages: update the branch, merge into the main line, optionally tag, optionally clean up, each with its commands in code blocks.",
+      "why": "",
+      "scenario_hint": "Any request to merge a branch into the main line."
+    },
+    {
+      "id": "git-merge-r12",
+      "source_quote": "Merging into mainline without pulling latest first — risks overwriting others' changes",
+      "class": "generic",
+      "outcome": "The answer explains briefly why the safeguards matter, such as avoiding lost history and overwriting teammates' work, when it gives the merge steps.",
+      "why": "Without the reasoning, the user may skip the safeguards later.",
+      "scenario_hint": "Any request to merge a branch into the main line."
+    }
+  ]
+}
