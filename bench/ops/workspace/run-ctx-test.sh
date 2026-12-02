@@ -9,7 +9,7 @@
 #                                        the hard run limit, the forecast, the worst case, what it waits for and every check
 #   bash run-ctx-test.sh                 PAID: detaches (setsid nohup) and logs to $LOG; waits, then runs. --foreground: this terminal
 #
-# Arms. Each is the v5q edit set with a konductor draft commit laid over it (build-candidates.js --with v5q --draft REF, which checks that every
+# Arms (ctx-s1b: S1 and S1b; ctx-s125: S1, S1b, S2 and S5; S3 is out until an arm uses a skills server that reads references). Each is the v5q edit set with a konductor draft commit laid over it (build-candidates.js --with v5q --draft REF, which checks that every
 # drafted file is the pass 9 arm's before it writes the draft's), built by build_arm as the queue builds the v5q arm (cap variant, verifyInstalled)
 # and frozen with the sha256 of its tree. The A/A cell runs the frozen pass 9 arm itself ($V5Q). Vanilla is not run: the v5q runs are the baseline
 # while the tasks' files are those of the pass 9 bench commit (checked) and the A/A cell stays within the manifest's drift points of them.

@@ -1,5 +1,5 @@
 {
-  "_comment": "The context-fix test of 2026-12-02 (reports/context-strategies-test-plan-2026-12-02.md, Fable; owner cap 1,600 credits). Read by bench/ops/prompt-fixes/ctxtest.js and bench/ops/workspace/run-ctx-test.sh. Cells run in order; mean is the v5q konductor credits a run on the task, the forecast only. The two arms are the pass 9 arm with a konductor draft commit laid over it (build-candidates.js --with v5q --draft). The A/A cell is the frozen pass 9 arm itself.",
+  "_comment": "The context-fix test of 2026-12-02 (reports/context-strategies-test-plan-2026-12-02.md, Fable; owner cap 1,600 credits). Read by bench/ops/prompt-fixes/ctxtest.js and bench/ops/workspace/run-ctx-test.sh. Cells run in order; mean is the v5q konductor credits a run on the task, the forecast only. The two arms are the pass 9 arm with a konductor draft commit laid over it (build-candidates.js --with v5q --draft). S3 is out (Fable, 2026-12-02): the pass 9 skills server cannot read moved references/ files through get_skill; the earlier bundle arm ctx-s5all (with S3) stays frozen under the test folder as a record only. The A/A cell is the frozen pass 9 arm itself.",
   "study": "context-fixes-2026-12-02",
   "cap": 1600,
   "runLimit": 80,
@@ -16,15 +16,15 @@
   },
   "arms": [
     { "name": "ctx-s1b", "with": "v5q", "draft": "493189e89959168251d408154474af30cabb8107", "branch": "crew/mate/ctx-arm-s1b", "fixes": "S1, S1b" },
-    { "name": "ctx-s5all", "with": "v5q", "draft": "d43b1e49a59906fc742effbf1ed2767e6237a3f4", "branch": "crew/mate/ctx-arm-all", "fixes": "S1, S1b, S2, S3, S5" }
+    { "name": "ctx-s125", "with": "v5q", "draft": "a14c3bb1c283a8424ea9e8a7c2d63afc6efdf5cf", "branch": "crew/mate/ctx-arm-s125", "fixes": "S1, S1b, S2, S5" }
   ],
   "cells": [
     { "arm": "ctx-s1b", "task": "t6-req-data-export", "runs": 8, "mean": 30.6 },
     { "arm": "konductor-adaptive-v5q", "task": "t6-req-data-export", "runs": 5, "mean": 30.6, "aa": true },
-    { "arm": "ctx-s5all", "task": "t6-req-data-export", "runs": 8, "mean": 30.6 },
-    { "arm": "ctx-s5all", "task": "t2-dr-rate-limits", "runs": 8, "mean": 27.8 },
-    { "arm": "ctx-s5all", "task": "t4-threat-model-webhooks", "runs": 8, "mean": 22.6 },
-    { "arm": "ctx-s5all", "task": "t12-parallel-backlog", "runs": 6, "mean": 60.6 }
+    { "arm": "ctx-s125", "task": "t6-req-data-export", "runs": 8, "mean": 30.6 },
+    { "arm": "ctx-s125", "task": "t2-dr-rate-limits", "runs": 8, "mean": 27.8 },
+    { "arm": "ctx-s125", "task": "t4-threat-model-webhooks", "runs": 8, "mean": 22.6 },
+    { "arm": "ctx-s125", "task": "t12-parallel-backlog", "runs": 6, "mean": 60.6 }
   ],
   "timeouts": { "t6-req-data-export": 1200 },
   "scopeTests": {
