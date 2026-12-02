@@ -1,0 +1,60 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/*
+ * The streamed harness output inside the Agent view, for the light and the
+ * dark mode. A test (harness-output-contrast.test.ts) checks that these
+ * colours are the theme's and reach WCAG AA in both modes. The box of lines
+ * inside it takes its colours from code-pane.css.
+ */
+.wf-harness {
+  --wf-harness-bg: #ffffff;
+  --wf-harness-text: #16131f;
+  --wf-harness-text-muted: #56516a;
+  --wf-harness-edge: #e0dad0;
+
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--wf-harness-edge);
+  border-radius: 8px;
+  background: var(--wf-harness-bg);
+  color: var(--wf-harness-text);
+}
+
+:root[data-theme='dark'] .wf-harness {
+  --wf-harness-bg: #171331;
+  --wf-harness-text: #f5f3ee;
+  --wf-harness-text-muted: #9c93b8;
+  --wf-harness-edge: #2a2450;
+}
+
+.wf-harness-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.wf-harness-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.wf-harness-note {
+  margin: 0;
+  color: var(--wf-harness-text-muted);
+  font-size: 12px;
+}
+
+/*
+ * The box of lines is a share of the window tall, so a run is watched in a
+ * box that grows with the screen without pushing the name and the state of
+ * the stage above it off the top of the panel.
+ */
+.wf-harness .wf-code-scroll {
+  height: clamp(180px, 34vh, 420px);
+  max-height: none;
+}

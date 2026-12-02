@@ -15,9 +15,9 @@ import './stage-detail.css';
 const NO_CHECKS: readonly CheckRow[] = [];
 
 /**
- * The head of one stage of a run: its name, where it is, the checks its
- * `done_when` waits for, and why it stopped the run when it is blocked. The
- * console and the keys of the stage sit in the tabs beside it.
+ * The head of one stage of a run: its name, a pill with where it is, the
+ * checks its `done_when` waits for, and why it stopped the run when it is
+ * blocked. What the stage is doing and its keys sit in the tabs below it.
  */
 export function StageDetail({
   stage,
@@ -45,14 +45,19 @@ export function StageDetail({
   const blocked = blockedText(stage, reasonSentence);
   return (
     <section className="wf-stage-detail" aria-labelledby={headingId}>
-      <h2 className="wf-stage-detail-title" id={headingId}>
-        {stage.name}
-      </h2>
-      {reported ? (
-        <p className="wf-stage-detail-state">
-          State: <strong>{stageStateWord(stage.status, runFinished)}</strong>
-        </p>
-      ) : (
+      <div className="wf-stage-detail-head">
+        <h2 className="wf-stage-detail-title" id={headingId}>
+          {stage.name}
+        </h2>
+        {reported && (
+          // The state of a stage changes as the run moves on, which the one
+          // live region of the page announces, so this pill is not one.
+          <span className="wf-stage-state-pill" data-state={stage.status}>
+            {stageStateWord(stage.status, runFinished)}
+          </span>
+        )}
+      </div>
+      {!reported && (
         <p className="wf-stage-detail-state">{STATE_NOT_REPORTED}</p>
       )}
       {checks.length > 0 && (

@@ -12,9 +12,9 @@ function canStillPrint(stage: FollowedStage, runFinished: boolean): boolean {
 /**
  * Why a console of `stage` shows no line. Lines that are gone, because the
  * run ended over a minute ago, the server started again or the run-wide cap
- * dropped them, are not "yet". Both consoles of a stage, the tab and the
- * dock, read this one rule, so neither can drift into saying something the
- * other contradicts.
+ * dropped them, are not "yet". The card of a stage and the output box of its
+ * Agent view read this one rule, so neither can drift into saying something
+ * the other contradicts.
  */
 export function consoleEmptyText(
   stage: FollowedStage,
@@ -26,30 +26,31 @@ export function consoleEmptyText(
 }
 
 /**
- * The most console lines the dock holds for one stage. The run as a whole is
- * capped at `CONSOLE_LINES_PER_RUN`; this bounds what one stage's dock keeps
- * in the page, so a long-running stage cannot grow it without end.
+ * The most console lines the Agent view holds for one stage. The run as a
+ * whole is capped at `CONSOLE_LINES_PER_RUN`; this bounds what one stage's
+ * output box keeps in the page, so a long-running stage cannot grow it
+ * without end.
  */
-export const DOCK_LINE_LIMIT = 200;
+export const PANEL_LINE_LIMIT = 200;
 
-/** The lines of one stage's dock, and whether earlier ones were left out. */
-export interface DockLines {
-  /** The last lines the dock holds, oldest first. */
+/** The lines of one stage's output box, and whether earlier ones were left out. */
+export interface PanelLines {
+  /** The last lines the box holds, oldest first. */
   readonly lines: readonly ConsoleLine[];
   /** True when an earlier line of the stage is not in `lines`. */
   readonly dropped: boolean;
 }
 
 /**
- * The lines the dock shows for `stage`: its last `limit` lines, oldest
+ * The lines the output box shows for `stage`: its last `limit` lines, oldest
  * first. `dropped` is true when a line of the stage is missing from them,
  * whether this bound cut it, the run-wide cap dropped it, or it arrived after
  * a gap in `n`.
  */
-export function dockLines(
+export function panelLines(
   stage: FollowedStage,
-  limit: number = DOCK_LINE_LIMIT,
-): DockLines {
+  limit: number = PANEL_LINE_LIMIT,
+): PanelLines {
   const lines = limit <= 0 ? [] : stage.console.slice(-limit);
   return {
     lines,
