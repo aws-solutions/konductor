@@ -63,17 +63,14 @@ test('moves the focus to the card that took the deleted one’s place', async ({
 test('moves the focus to the card before it when the last card goes', async ({
   designer,
 }) => {
-  await card(designer, 'draft').click();
-  await designer.page.keyboard.press('Delete');
-  await expect(card(designer, 'draft')).toHaveCount(0);
-
-  // `review` is the last card now, so the focus falls back to the card
-  // before the place it held.
+  // `review` is the last card in run order and `draft` is still there, so
+  // there is no card to take its place and the focus falls back to `draft`.
   await card(designer, 'review').focus();
   await designer.page.keyboard.press('Delete');
 
-  await expect(designer.stage('review')).toBeVisible();
-  await expect(card(designer, 'review')).toBeFocused();
+  await expect(card(designer, 'review')).toHaveCount(0);
+  await expect(designer.stage('draft')).toBeVisible();
+  await expect(card(designer, 'draft')).toBeFocused();
 });
 
 test('brings a stage deleted by key back with Undo', async ({ designer }) => {
@@ -108,7 +105,23 @@ test('refuses the last stage and says why where the person can read it', async (
   await expectNoAccessibilityViolations(designer.page);
 });
 
-test('deletes nothing for a key pressed in a box a person types in', async ({
+test('deletes a character, never a stage, for Backspace in a name field', async ({
+  designer,
+}) => {
+  await designer.name.click();
+  await designer.name.press('End');
+
+  await designer.page.keyboard.press('Backspace');
+
+  await expect(designer.name).toHaveValue('draf');
+  await expect(designer.graph.locator('.react-flow__node-stage')).toHaveCount(
+    2,
+  );
+  await expect(designer.stage('draf')).toBeVisible();
+  await expect(designer.stage('review')).toBeVisible();
+});
+
+test('deletes nothing for Delete pressed in a box a person types in', async ({
   designer,
 }) => {
   await designer.name.focus();
@@ -116,6 +129,9 @@ test('deletes nothing for a key pressed in a box a person types in', async ({
   await designer.page.keyboard.press('Delete');
 
   await expect(designer.stage('draft')).toBeVisible();
+  await expect(designer.graph.locator('.react-flow__node-stage')).toHaveCount(
+    2,
+  );
 });
 
 test('shows Properties on a click, with Delete stage and the moves in view', async ({
