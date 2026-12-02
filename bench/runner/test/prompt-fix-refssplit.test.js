@@ -24,8 +24,12 @@ test('cells (the re-test, Fable 2026-12-02): 15 runs, fs and get x6, readable x3
   assert.equal(cells.length, 15);
   assert.equal(new Set(cells.map((c) => `${c.task} ${c.arm} ${c.rep}`)).size, 15);
   assert.deepEqual(cells.slice(0, 5).map((c) => `${c.arm}:${c.task}:${c.rep}`), [
-    'refs-split-fs:refs-split-edge-tls:1', 'refs-split-fs:refs-split-policy-check:1', 'refs-split-get:refs-split-edge-tls:1', 'refs-split-get:refs-split-policy-check:1', 'refs-split-readable:refs-split-edge-tls-readable:1',
+    'refs-split-get:refs-split-edge-tls:1', 'refs-split-get:refs-split-policy-check:1', 'refs-split-fs:refs-split-edge-tls:1', 'refs-split-fs:refs-split-policy-check:1', 'refs-split-readable:refs-split-edge-tls-readable:1',
   ]);
+  // Interleaved (Fable): a cap stop after any whole rep leaves the arms even; a stop inside a rep leaves them within one task.
+  const upTo = (n) => cells.slice(0, n).reduce((a, c) => ({ ...a, [c.arm]: (a[c.arm] || 0) + 1 }), {});
+  assert.deepEqual(upTo(5), { 'refs-split-get': 2, 'refs-split-fs': 2, 'refs-split-readable': 1 });
+  assert.deepEqual(upTo(10), { 'refs-split-get': 4, 'refs-split-fs': 4, 'refs-split-readable': 2 });
   const count = (arm) => cells.filter((c) => c.arm === arm).length;
   assert.deepEqual([count('refs-split-fs'), count('refs-split-get'), count('refs-split-readable'), count('refs-split-base')], [6, 6, 3, 0]);
   const reps = cells.map((c) => c.rep);
@@ -287,7 +291,7 @@ test('the CLI: cells, forecast, tasks of an arm, prefix and the usage error', ()
   const cells = run('cells');
   assert.equal(cells.code, 0);
   assert.equal(cells.out.trim().split('\n').length, 15);
-  assert.match(cells.out.split('\n')[0], /^refs-split-edge-tls refs-split-fs 1$/);
+  assert.match(cells.out.split('\n')[0], /^refs-split-edge-tls refs-split-get 1$/);
   assert.match(run('forecast').out, /15 runs, mid 75, high 120, worst case 105 of the cap 100 \(limit 7 a run\)/);
   assert.equal(run('skill-of', 'refs-split-policy-check').out.trim(), 'policy-validation');
   assert.equal(run('bogus').code, 64);

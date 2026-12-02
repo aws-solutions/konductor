@@ -211,6 +211,7 @@ run_study() {
 plan() {
   local why
   echo "study R: can a Kiro agent read a reference file of a split skill, by which route (free plan: nothing written, nothing run)"
+  echo "commit: $(git -C "$R" rev-parse --short=9 HEAD 2> /dev/null || echo unknown) ($R; the commit this plan and a paid start serve)"
   echo "runs: $(node "$H" cells | wc -l), one bench call each, one at a time, entry agent $(node "$H" entry); pinned kiro-cli $KBIN (sha256 ${KBIN_PIN:0:12}); model claude-sonnet-5.5, effort high"
   echo "forecast: $(node "$H" forecast)"
   echo "arms: the frozen v5q arm (variant hash $(node -p "require('$MANIFEST').source.baseArmHash.slice(0, 12)")) plus the five split skills; refs-split-fs keeps the arm's own server (file-read route only), refs-split-get adds the bottom PR's server (get_skill reads references too); refs-split-readable shares the fs tree and reads its workspace file with the file tool (its get_skill misses are not route failures); the build checks each arm's route (get: the reference route, fs and readable: none); the split skills carry the manifest edits (the get_skill call at the step, the planted codes)"

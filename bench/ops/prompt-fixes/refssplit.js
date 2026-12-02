@@ -27,8 +27,9 @@ const { forcedPrefix } = require('../../cap/forced.js');
 // REFS_SPLIT_MANIFEST (set by run-refs-split.sh, which a test points at a stub manifest) names another manifest file.
 const MANIFEST = process.env.REFS_SPLIT_MANIFEST || path.join(__dirname, '..', '..', 'suites', 'references-read-split.manifest.json');
 const loadManifest = (file = MANIFEST) => JSON.parse(fs.readFileSync(file, 'utf8'));
-// The order inside one rep: both reference arms first, then the baseline (when the manifest has one), then the readable control.
-const RUN_ORDER = ['refs-split-fs', 'refs-split-get', 'refs-split-base', 'refs-split-readable'];
+// The order inside one rep: get, fs, the baseline (when the manifest has one), then the readable control; rep 2 follows. A cap stop
+// then leaves the arms even (Fable, 2026-12-02). The get arm goes first because it tests the route.
+const RUN_ORDER = ['refs-split-get', 'refs-split-fs', 'refs-split-base', 'refs-split-readable'];
 const round1 = (x) => Math.round(x * 10) / 10;
 
 /** The runs, in order: for each rep, for each arm of RUN_ORDER that has that rep, each of its tasks. */

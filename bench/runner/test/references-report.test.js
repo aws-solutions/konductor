@@ -293,6 +293,45 @@ test('the readable control (Fable correction 2026-12-02): its get_skill misses a
   assert.deepEqual(R.readableCheck(rows), { runs: 3, attempted: 3, readOk: 3, used: 3, getSkillMisses: 3 });
 });
 
+// ---- per arm (Fable, study R re-test, AGREE with changes) ----
+
+const armRows = (arm, n, over) => many(n, { arm, ...over });
+const ARMS = { 'refs-split-get': { role: 'reference', route: 'both' }, 'refs-split-fs': { role: 'reference', route: 'fs' } };
+const readOkRow = { readAttempts: 1, readSucceeded: 1, usedReference: true, reads: [{ via: 'fs', outcome: 'succeeded' }] };
+const getFail = { readAttempts: 1, readErrored: 1, reads: [{ via: 'get_skill', outcome: 'error' }] };
+
+test('DECISION per arm: the get arm tests the route and the fs arm the file-tool read; a get_skill try in the fs arm fails by design and never makes READ FAILS there', () => {
+  const rows = [...armRows('refs-split-get', 3, { ...readOkRow, reads: [{ via: 'get_skill', outcome: 'succeeded' }] }), ...armRows('refs-split-fs', 3, getFail)];
+  const d = R.decideArms(rows, ARMS);
+  assert.equal(d.arms['refs-split-get'].key, 'works');
+  assert.equal(d.arms['refs-split-fs'].key, 'no-follow', 'its only try was get_skill: the file tool was never tried');
+  assert.deepEqual([d.arms['refs-split-fs'].counts.failedOnly, d.arms['refs-split-fs'].counts.noAttempt, d.arms['refs-split-fs'].counts.getSkillByDesign], [0, 3, 3]);
+  // The same rows in the get arm are a real route failure.
+  assert.equal(R.decideArms(armRows('refs-split-get', 3, getFail), ARMS).arms['refs-split-get'].key, 'read-fails');
+  // A fs-arm run that tried the file tool, failed, and also tried get_skill: the file-tool try counts.
+  const both = { readAttempts: 2, readErrored: 2, reads: [{ via: 'get_skill', outcome: 'error' }, { via: 'fs', outcome: 'error' }] };
+  assert.equal(R.decideArms(armRows('refs-split-fs', 3, both), ARMS).arms['refs-split-fs'].key, 'read-fails');
+});
+
+test('DECISION per arm: the arms are never pooled, each arm reads its own loaded count first, and fewer than 3 loaded in an arm is inconclusive, not no-follow', () => {
+  const rows = [...armRows('refs-split-get', 4, readOkRow), ...armRows('refs-split-fs', 2), ...armRows('refs-split-fs', 1, { skill: { loaded: false } })];
+  const d = R.decideArms(rows, ARMS);
+  assert.equal(d.arms['refs-split-get'].key, 'works');
+  assert.equal(d.arms['refs-split-fs'].key, 'inconclusive');
+  assert.equal(d.arms['refs-split-fs'].counts.loaded, 2);
+  assert.equal(d.key, 'works', 'the headline is a refused arm, else the first arm that works, else the get arm');
+  assert.equal(R.decideArms(armRows('refs-split-get', 4, readOkRow).concat(armRows('refs-split-fs', 4, getFail)), ARMS).arms['refs-split-fs'].key, 'no-follow');
+  assert.equal(R.decideArms(armRows('refs-split-get', 4, getFail), ARMS).key, 'read-fails');
+  assert.match(d.text, /^\[refs-split-get\] WORKS: 4 of 4 loaded runs[^]*\[refs-split-fs\] INCONCLUSIVE: the skill loaded in 2 of 3/);
+});
+
+test('the report names each arm with its loaded count first and says each arm may show only about 3 loaded runs', () => {
+  const rows = [...armRows('refs-split-get', 3, readOkRow), ...armRows('refs-split-fs', 3, getFail)].map((r) => ({ ...r, skill: { loaded: true, forms: ['get_skill'] }, planted: {}, credits: 5, readRefused: 0, readErrored: r.readErrored ?? 0 }));
+  const md = R.renderReport({ rows, table: [], decision: R.decideArms(rows, ARMS), control: R.controlCheck(rows), readable: R.readableCheck(rows), manifest: { arms: ARMS, suiteFile: 'x' } });
+  assert.match(md, /Loaded runs per arm: refs-split-get 3, refs-split-fs 3/);
+  assert.match(md, /each arm may show only about 3 loaded runs/);
+});
+
 test('thresholds are fixed and frozen', () => {
   assert.equal(Object.isFrozen(R.THRESHOLDS), true);
   assert.deepEqual({ ...R.THRESHOLDS }, { minLoaded: 3, refusedAny: 1, worksReadShare: 0.5, worksUsedShare: 0.5, failedOnlyShare: 0.5, noAttemptShare: 0.5, controlUsedMin: 0.5, refusalChars: 400, smallResult: 600 });

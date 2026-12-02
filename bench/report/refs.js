@@ -337,9 +337,20 @@ function armTable(rows, manifest) {
   return out;
 }
 
-/** The decision from the reference-arm runs only, with the counts behind it. */
-function decide(rows, T = THRESHOLDS) {
-  const ref = rows.filter((r) => r.role === 'reference' && r.usable);
+/** A run's read counts over the reads of `route`: 'fs' drops get_skill tries (the fs arm's server has no reference route, so they fail by design). */
+function viewOf(r, route) {
+  if (route !== 'fs') return r;
+  const reads = (r.reads || []).filter((x) => x.via !== 'get_skill');
+  const n = (o) => reads.filter((x) => x.outcome === o).length;
+  return { ...r, reads, readAttempts: reads.length, readSucceeded: n('succeeded'), readRefused: n('refused'), readErrored: n('error') };
+}
+
+/**
+ * The decision from the reference-arm runs only, with the counts behind it. `route` is the arm's route: 'fs' reads only the file-tool
+ * tries (a get_skill try there is counted as getSkillByDesign, never as a failure); anything else reads every try.
+ */
+function decide(rows, T = THRESHOLDS, route = 'both') {
+  const ref = rows.filter((r) => r.role === 'reference' && r.usable).map((r) => viewOf(r, route));
   const loaded = ref.filter((r) => r.skill?.loaded);
   const refused = ref.filter((r) => r.readRefused > 0);
   const readOk = loaded.filter((r) => r.readSucceeded > 0);
@@ -350,6 +361,7 @@ function decide(rows, T = THRESHOLDS) {
   const getSkillFailed = loaded.filter((r) => (r.reads || []).some((x) => x.via === 'get_skill' && x.outcome === 'error'));
   const failedGet = failedOnly.filter((r) => getSkillFailed.includes(r)).length;
   const counts = { referenceRuns: ref.length, loaded: loaded.length, refused: refused.length, readOk: readOk.length, readOkUsed: readOkUsed.length, failedOnly: failedOnly.length, getSkillFailed: getSkillFailed.length, noAttempt: noAttempt.length };
+  if (route === 'fs') counts.getSkillByDesign = rows.filter((r) => r.role === 'reference' && r.usable && r.skill?.loaded && (r.reads || []).some((x) => x.via === 'get_skill')).length;
   const share = (a, b) => (b ? a / b : null);
   let key;
   let text;
@@ -377,6 +389,21 @@ function decide(rows, T = THRESHOLDS) {
 }
 
 /** The forced control: does the fact reach the answer when the skill body carries it inline? */
+/**
+ * The decision per reference arm, never pooled (Fable, study R re-test): each arm reads its own loaded runs, and an arm with fewer than
+ * minLoaded loaded runs is inconclusive. The headline is the first arm that was refused, else the first that works, else the first arm that is not fs-only (the get arm), else the first.
+ * Its text names each arm (no prefix when there is one arm).
+ */
+function decideArms(rows, armDefs = {}, T = THRESHOLDS) {
+  const names = [...new Set(rows.filter((r) => r.role === 'reference' && r.usable).map((r) => r.arm))];
+  const arms = Object.fromEntries(names.map((a) => [a, decide(rows.filter((r) => r.arm === a), T, armDefs[a]?.route)]));
+  if (!names.length) return { ...decide([], T), arms };
+  const first = (key) => names.find((a) => arms[a].key === key);
+  const head = arms[first('refused') ?? first('works') ?? names.find((a) => armDefs[a]?.route !== 'fs') ?? names[0]];
+  const text = names.length === 1 ? head.text : names.map((a) => `[${a}] ${arms[a].text}`).join('\n\n');
+  return { key: head.key, text, counts: head.counts, refusals: names.flatMap((a) => arms[a].refusals), arms };
+}
+
 function controlCheck(rows, T = THRESHOLDS) {
   const ctl = rows.filter((r) => r.role === 'control' && r.usable);
   const loaded = ctl.filter((r) => r.skill?.loaded);
@@ -427,6 +454,10 @@ function renderReport({ rows, table, decision, control, readable, manifest, T = 
 
   L.push('## DECISION', '');
   L.push(decision.text, '');
+  const armNames = Object.keys(decision.arms || {});
+  if (armNames.length > 1) {
+    L.push(`Loaded runs per arm: ${armNames.map((a) => `${a} ${decision.arms[a].counts.loaded}`).join(', ')}. The arms are decided apart, never pooled; each arm may show only about 3 loaded runs, so an arm with fewer than ${T.minLoaded} is inconclusive and a count of 3 is a small sample.`, '');
+  }
   const c = decision.counts;
   L.push(`Counts: ${c.referenceRuns} usable reference-arm runs; ${c.loaded} loaded the skill; ${c.refused} had a refused read; ${c.readOk} read a reference file; ${c.readOkUsed} of those used the fact; ${c.failedOnly ?? 0} tried and saw every read fail (${c.getSkillFailed ?? 0} runs had a failed get_skill read); ${c.noAttempt} loaded and never tried.`, '');
   L.push('Pre-registered rules, applied in this order:', '');
@@ -470,7 +501,7 @@ function renderReport({ rows, table, decision, control, readable, manifest, T = 
 function analyze(runRoots, { manifest = loadManifest(), T = THRESHOLDS } = {}) {
   const rows = loadRows(runRoots, { manifest, T });
   const table = armTable(rows, manifest);
-  const decision = decide(rows, T);
+  const decision = decideArms(rows, manifest.arms, T);
   const control = controlCheck(rows, T);
   const readable = readableCheck(rows);
   return { rows, table, decision, control, readable, manifest, thresholds: T };
@@ -495,6 +526,6 @@ function cmdRefsReport(opts) {
 }
 
 module.exports = {
-  THRESHOLDS, OUTCOMES, scoreRun, analyze, decide, controlCheck, readableCheck, armTable, renderReport, cmdRefsReport, classifyRead, referenceReads, skillLoads,
+  THRESHOLDS, OUTCOMES, scoreRun, analyze, decide, decideArms, controlCheck, readableCheck, armTable, renderReport, cmdRefsReport, classifyRead, referenceReads, skillLoads,
   factPresent, plantedOf, locate, pathsOf, runDirsUnder, loadManifest, errnoHits,
 };

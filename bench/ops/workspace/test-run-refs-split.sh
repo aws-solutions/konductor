@@ -99,6 +99,7 @@ ok
 fresh; before=$(snap "$S4")
 run --plan || fail "--plan exit"
 grep -q '^runs: 15, one bench call each' "$T/out" && grep -q 'mid 75, high 120, worst case 105 of the cap 100 (limit 7 a run)' "$T/out" && grep -q 'cap: 100 credits, hard run limit 7 each' "$T/out" || fail "plan lacks runs, cap or limit"
+grep -q "^commit: $(git -C "$REPO" rev-parse --short=9 HEAD) " "$T/out" || fail "the plan does not print the commit it serves: $(grep '^commit' "$T/out")"
 grep -q 'waits for: the owner queue' "$T/out" && grep -q 'holding no lock' "$T/out" && grep -q 'REFUSED' "$T/out" || fail "plan lacks the waits or the stop rule"
 [ ! -e "$RR" ] && [ ! -s "$CALLS" ] && [ "$(snap "$S4")" = "$before" ] || fail "--plan wrote or called the bench"
 ok
@@ -110,8 +111,8 @@ run --foreground || fail "foreground exit: $(tail -3 "$T/out")"
 grep -q '^refs-report' "$CALLS" && grep '^refs-report' "$CALLS" | grep -q "manifest=$T/manifest.json" && [ -s "$RR/report/refs-report.md" ] || fail "no report"
 grep '^run ' "$CALLS" | grep -q 'suite=references-read-split' && grep '^run ' "$CALLS" | grep -q "mode=hard" && grep '^run ' "$CALLS" | grep -q "kiro=$T/kiro" || fail "run flags"
 [ "$(grep '^run ' "$CALLS" | grep -c 'limit=7 ')" = 15 ] || fail "every run needs limit=7"
-grep '^run ' "$CALLS" | sed -n 1p | grep -q "tasks=refs-split-edge-tls arms=refs-split-fs=dir:$RR/arms/refs-split-fs/tree agent=refs-split-fs=k-architect prefix=refs-split-fs=$RR/prefix/iam-policy-design.txt off=0 " || fail "first run flags: $(grep '^run ' "$CALLS" | sed -n 1p)"
-grep '^run ' "$CALLS" | sed -n 2p | grep -q "tasks=refs-split-policy-check .*prefix=refs-split-fs=$RR/prefix/policy-validation.txt" || fail "second run prefix"
+grep '^run ' "$CALLS" | sed -n 1p | grep -q "tasks=refs-split-edge-tls arms=refs-split-get=dir:$RR/arms/refs-split-get/tree agent=refs-split-get=k-architect prefix=refs-split-get=$RR/prefix/iam-policy-design.txt off=0 " || fail "first run flags: $(grep '^run ' "$CALLS" | sed -n 1p)"
+grep '^run ' "$CALLS" | sed -n 2p | grep -q "tasks=refs-split-policy-check .*prefix=refs-split-get=$RR/prefix/policy-validation.txt" || fail "second run prefix"
 grep '^run ' "$CALLS" | grep -q "tasks=refs-split-edge-tls-readable arms=refs-split-readable=dir:$RR/arms/refs-split-fs/tree " || fail "the readable arm is not on the fs tree"
 ! grep -q 'refs-split-base' "$CALLS" || fail "a baseline run in the re-test"
 grep '^run ' "$CALLS" | grep -q "arms=refs-split-get=dir:$RR/arms/refs-split-get/tree" || fail "no get arm"
