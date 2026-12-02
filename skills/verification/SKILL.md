@@ -79,7 +79,7 @@ After generating an artifact (a design doc, a plan, a policy, infrastructure cod
 
 1. Run the checker for the artifact: the one your orchestrator's Verification Protocol or the Direct Work rules name or, as a specialist, the one your brief or your own prompt names.
 2. The checker must pass before you present the artifact: no CRITICAL or IMPORTANT finding, or the pass verdict the checker defines, or item 3 left it under `UNRESOLVED:`. If your skill tool does not list that checker, do not present the artifact as verified: an orchestrator spawns the reviewer the Direct Work rules name, and a specialist names the artifact type and says in its reply that its checker has not run. If no checker applies, say so in the evidence and name what you checked instead.
-3. If the checker does not pass, fix its findings once and re-run it once. If a CRITICAL or IMPORTANT finding is still open, present the artifact as it is with each open finding under `UNRESOLVED:`, and the user decides (Review findings in the `constraints` skill; orchestrators: Review ceilings, Verification Protocol item 6).
+3. If the checker does not pass, fix its findings once (for code, with a fresh build and test run) and re-run it once on those findings, the fix and what depends on it. If a CRITICAL or IMPORTANT finding is still open, present the artifact as it is, not as verified, with each open finding under `UNRESOLVED:`; the user decides when a person can answer, and a specialist reports them in its reply (Review findings in the `constraints` skill; orchestrators: Review ceilings, Verification Protocol item 6).
 4. Include the checker's verdict in the evidence
 
 ## When You Cannot Verify
