@@ -19,7 +19,8 @@
 # retry: a call that leaves no result is counted and stops the job. --go refuses to start, and stops before a call,
 # while another paid call runs (PAID_PAT, default lib.sh's PAID_CALL_PAT: a bench run, a kiro-cli call, the Claude Code kit or
 # an opencode run; a script that only waits, such as the restart chain's, is not one), while
-# another debt-paid run holds JOB_LOCK, while the heavy lock is held or while the load is 4 or more.
+# another debt-paid run holds JOB_LOCK. While the heavy lock is held, another paid call runs or the load is 4 or more it waits (wait_free in
+# ../../lib.sh: every WAIT_STEP seconds, 60, up to WAIT_MAX, 3600), before --go starts and before each call, then stops; a rerun resumes.
 # Families: no Claude model; a recheck's family differs from its writer's. The results are a worker's to apply
 # (free): a map is compared with the task's targets and changes one only on the owner's yes; a rewrite or a new task
 # goes into the pack with its version bumped, its free gates run and the recheck recorded in review.recheck.
@@ -29,7 +30,7 @@
 # kiro-cli: KIRO (default the lib.sh pin, KIRO_PIN_BIN) must have sha256 KIRO_SHA (default KIRO_PIN_SHA); --go and
 # every call stop on any other build (D-312).
 # Test hooks: ROOT (both STATE and WORK), JOBS, PIN_REPO, PIN_CLEAN=0, KIRO, KIRO_SHA, PAID_PAT, JOB_LOCK, HEAVY_LOCK,
-# HOST_CHECK=0 (skip the load check), MEASURED (another measured-cost file), LARGE_KB. Test: test-run.sh.
+# HOST_CHECK=0 (skip the load check), LOADAVG (a load file for it), WAIT_MAX, WAIT_STEP, MEASURED (another measured-cost file), LARGE_KB. Test: test-run.sh.
 set -u
 : "${KONDUCTOR_WS:?set KONDUCTOR_WS to the owner workspace (the launcher in <workspace>/scripts sets it)}"
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -81,8 +82,8 @@ calls_of() { awk -v j="$JOB" '$1 == j' "$JOBS"; }
 busy() {
   pgrep -f "$PAID_PAT" >/dev/null && { echo "another paid job runs ($(pgrep -af "$PAID_PAT" | head -n 1 | cut -c1-80))"; return 0; }
   flock -n "$HEAVY_LOCK" true 2>/dev/null || { echo "the heavy lock $HEAVY_LOCK is held"; return 0; }
-  [ "${HOST_CHECK:-1}" = 0 ] && return 1
-  awk -v l="$(cut -d' ' -f1 /proc/loadavg)" 'BEGIN { exit !(l >= 4) }' && { echo "the load is 4 or more"; return 0; }
+  [ "${HOST_CHECK:-1}" = 0 ] && [ -z "${LOADAVG:-}" ] && return 1   # LOADAVG (a test override) replaces /proc/loadavg, read even with HOST_CHECK=0
+  awk -v l="$(cut -d' ' -f1 "${LOADAVG:-/proc/loadavg}")" 'BEGIN { exit !(l >= 4) }' && { echo "load $(cut -d' ' -f1 "${LOADAVG:-/proc/loadavg}") is 4 or more"; return 0; }
   return 1
 }
 
@@ -103,7 +104,7 @@ call() {
   local name=$1 kind=$2 model=$3 from=$4 w h prompt real counted rc=0 out worst
   shift 4
   w=$WORK/calls/$name
-  local why; why=$(busy) && { say "STOP: $why; rerun later (it resumes)"; return 3; }
+  wait_free busy
   rm -rf -- "$w"; mkdir -p "$w/work" "$STATE/results"
   prompt=$(FROM=$([ "$from" = - ] || echo "$STATE/results/$from") prep prompt "$kind" "$JOB" "$name" "$w/work" "$@") || { say "prompt or bundle failed for $name"; return 3; }
   # The bundle is built (free), so the worst case knows its size; no model call has started.
@@ -167,12 +168,12 @@ EOF
     if awk -v w="$wsum" -v c="$CAP" 'BEGIN { exit !(w > c) }'; then say "worst case: $wsum counted, over the $CAP cap: a call that would pass it is refused before it starts"
     else say "worst case: $wsum counted, within the $CAP cap"; fi
     [ "$((n * COUNT_MIN))" = "$CAP" ] && say "note: the cap leaves no room above 15 a call; a call that costs more stops the job before its last call (raise the cap only with the owner's approval)"
-    why=$(busy) && say "now: $why, so --go would refuse"
+    why=$(busy) && say "now: $why, so --go would wait for it (up to WAIT_MAX)"
     return 0
   fi
   exec 9> "$JOB_LOCK"
   flock -n 9 || stop "another debt-paid run holds $JOB_LOCK"
-  why=$(busy) && stop "$why; nothing started"
+  wait_free busy
   kiro_pinned "$KIRO" "$KIRO_SHA"
   "$KIRO" whoami >/dev/null 2>&1 || stop "kiro-cli is not signed in: run '$KIRO login', then this script again"
   [ -s "$STATE/pin.txt" ] || echo "$pin" > "$STATE/pin.txt"

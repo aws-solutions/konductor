@@ -27,3 +27,15 @@ kiro_pinned() {
   [ -f "$1" ] && [ -x "$1" ] || stop "no kiro-cli file at $1 (paid engines take a path, not a name on PATH)"
   [ "$(sha256sum "$1" | cut -d' ' -f1)" = "$2" ] || stop "$1 is not the pinned kiro-cli (sha256 $(printf %.12s "$2")); nothing started"
 }
+
+# wait_free CHECK [ARG...]: a host that is busy for a moment (another bench run, the heavy lock, a load of 4 or more) makes a paid
+# step wait, not stop (P3 stopped at once on 2026-12-02 21:50 on "the load is 4 or more", and P4 then refused). CHECK prints why the
+# host is busy and nothing when it is free (its exit code is not read). The wait is bounded: every WAIT_STEP seconds (default 60)
+# up to WAIT_MAX (default 3600), then it stops with the reason; a rerun resumes. The check runs again after each wait.
+wait_free() {
+  wf_waited=0
+  while wf_why=$("$@"); [ -n "$wf_why" ]; do
+    [ "$wf_waited" -lt "${WAIT_MAX:-3600}" ] || stop "$wf_why for ${wf_waited}s; nothing more started; rerun this command later (it resumes)"
+    say "waiting: $wf_why (waited ${wf_waited}s)"; sleep "${WAIT_STEP:-60}"; wf_waited=$((wf_waited + ${WAIT_STEP:-60}))
+  done
+}
