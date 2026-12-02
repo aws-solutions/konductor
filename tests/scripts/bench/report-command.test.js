@@ -509,10 +509,7 @@ test('report: a failed convention-control in the run is read though --skills lea
     fs.cpSync(helpers.fixtureRoot(), root, { recursive: true });
     const control = addDerivedControl(root);
     const configFile = path.join(dir, 'settings.json');
-    helpers.write(
-      configFile,
-      helpers.settingsWith({ subject_concurrency: 1 }),
-    );
+    helpers.write(configFile, helpers.settingsWith({ subject_concurrency: 1 }));
     const runId = 'stub-control';
     await runStubbed({ root, configFile, runId, skills: control });
     const reportOf = (skills) =>
@@ -525,8 +522,9 @@ test('report: a failed convention-control in the run is read though --skills lea
     const namedControl = helpers.readJson(layout.reportJson).controls[control];
     assert.equal(namedControl.status, 'FAIL');
     assert.equal(
-      namedControl.checks.find((entry) => entry.name === 'A interval contains 0')
-        .ok,
+      namedControl.checks.find(
+        (entry) => entry.name === 'A interval contains 0',
+      ).ok,
       false,
     );
     const namedWarnings = helpers.readJson(layout.reportJson).warnings;
@@ -567,10 +565,7 @@ test('report: a convention-control that passes, left out of --skills, is read wi
     fs.cpSync(helpers.fixtureRoot(), root, { recursive: true });
     const control = addDerivedControl(root);
     const configFile = path.join(dir, 'settings.json');
-    helpers.write(
-      configFile,
-      helpers.settingsWith({ subject_concurrency: 1 }),
-    );
+    helpers.write(configFile, helpers.settingsWith({ subject_concurrency: 1 }));
     const runId = 'stub-control-pass';
     await runStubbed({ root, configFile, runId, skills: control });
     const layout = createLayout({ root, runId });
@@ -827,7 +822,7 @@ test('report: the trims in the task files of a skill reach report.json and one l
     const markdown = fs.readFileSync(layout.reportMd, 'utf8');
     assert.ok(
       markdown.includes(
-        "- Trims: run `run-a` on 2026-11-17 dropped 2 tasks (threshold 4.8, at least 5 per batch); run `run-b` on 2026-12-02 dropped 1 task (threshold 4.9, at least 6 per batch).\n",
+        '- Trims: run `run-a` on 2026-11-17 dropped 2 tasks (threshold 4.8, at least 5 per batch); run `run-b` on 2026-12-02 dropped 1 task (threshold 4.9, at least 6 per batch).\n',
       ),
       markdown,
     );
