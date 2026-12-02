@@ -268,6 +268,14 @@ function buttonTokens(): Tokens {
     colorBorderButtonNormalDefault: perMode((c) => c.link),
     colorBorderButtonNormalHover: perMode((c) => c.linkHover),
     colorBorderButtonNormalActive: perMode((c) => c.linkHover),
+    // A control that cannot be used still has to be readable: a card of the
+    // components tray carries the name of its agent, and a read-only recipe
+    // greys the whole tray. The cursor, the outline and `aria-disabled` say
+    // it is disabled, so the words do not have to fade to say it too.
+    colorTextButtonNormalDisabled: perMode((c) => c.textMuted),
+    colorTextButtonPrimaryDisabled: perMode((c) => c.textMuted),
+    colorTextInteractiveDisabled: perMode((c) => c.textMuted),
+    colorTextButtonIconDisabled: perMode((c) => c.textMuted),
   };
 }
 

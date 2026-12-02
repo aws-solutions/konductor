@@ -667,18 +667,26 @@
   }
 }
 
+/*
+ * Where a dragged component would land: a line across the gap between two
+ * cards, or under the last one, with the words of what it would do. The line
+ * is drawn in the gap, not on a card, so it reads as a place in the order
+ * rather than as something about the card it sits next to.
+ */
 .react-flow__node-stage.wf-drop-before::before,
 .react-flow__node-stage.wf-drop-after::after {
   position: absolute;
   right: 0;
   left: 0;
   z-index: 4;
-  padding: 2px 8px;
+  padding: 3px 8px 0;
   border-top: 3px solid var(--wf-focus);
   color: var(--wf-focus);
   font: 600 10px var(--wf-font-code);
+  letter-spacing: 0.08em;
   text-align: center;
-  content: 'Drop stage here';
+  text-transform: uppercase;
+  content: 'new stage here';
 }
 
 .react-flow__node-stage.wf-drop-before::before {
@@ -687,6 +695,14 @@
 
 .react-flow__node-stage.wf-drop-after::after {
   bottom: -32px;
+}
+
+@media (forced-colors: active) {
+  .react-flow__node-stage.wf-drop-before::before,
+  .react-flow__node-stage.wf-drop-after::after {
+    border-top-color: Highlight;
+    color: CanvasText;
+  }
 }
 
 /*

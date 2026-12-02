@@ -4,26 +4,40 @@ import Button from '@cloudscape-design/components/button';
 import FormField from '@cloudscape-design/components/form-field';
 import Input from '@cloudscape-design/components/input';
 import SpaceBetween from '@cloudscape-design/components/space-between';
-import { useMemo, useState, type DragEvent } from 'react';
+import { useId, useMemo, useState, type DragEvent } from 'react';
 import { AGENT_DRAG_TYPE } from '../canvas/agent-drag';
 import { agentColor } from '../canvas/agent-badge';
 import { AgentGlyph, agentKindLabel } from '../canvas/agent-icon';
+import { DRAG_HINT } from '../canvas/port-hints';
 import type { AgentOption } from './field-rules';
 import './components-tray.css';
 
-/** Agents that can be filtered, dragged onto the canvas, or added with Enter. */
+/**
+ * The agents a stage can be given: filter them, then drag one onto the
+ * drawing or press Enter on it to add it at the end. Each card carries a grip
+ * and the hint, so the drag is something a person can see rather than guess.
+ *
+ * A tray that cannot add a stage stays where it is, greyed, with `note`
+ * saying why. A read-only recipe is the case that matters: the cards are the
+ * only sign that a recipe is something to build from, so taking them off the
+ * page would leave nothing to say so.
+ */
 export function ComponentsTray({
   agents,
   disabled,
   disabledReason,
+  note,
   onAdd,
 }: {
   agents: readonly AgentOption[];
   disabled: boolean;
   disabledReason: string;
+  /** What the greyed tray says. It defaults to `disabledReason`. */
+  note?: string;
   onAdd: (agent: string) => void;
 }) {
   const [filter, setFilter] = useState('');
+  const hintId = useId();
   const shown = useMemo(() => {
     const query = filter.trim().toLocaleLowerCase();
     return query === ''
@@ -52,43 +66,55 @@ export function ComponentsTray({
           onChange={({ detail }) => setFilter(detail.value)}
         />
       </FormField>
-      <SpaceBetween size="xs">
-        {shown.map(({ id, summary }) => (
-          <Button
-            key={id}
-            fullWidth
-            disabled={disabled}
-            disabledReason={disabledReason}
-            onClick={() => onAdd(id)}
-            nativeButtonAttributes={{
-              draggable: !disabled,
-              onDragStart: (event) => drag(event, id),
-              className: `wf-component-row wf-agent-color-${agentColor(id)}`,
-            }}
-          >
-            <span
-              className="wf-component-face"
-              title={`${agentKindLabel(id)}: ${id}`}
-              aria-hidden="true"
+      <div
+        className="wf-tray"
+        data-dead={disabled ? 'true' : undefined}
+        data-testid="components-tray"
+      >
+        <p className="wf-tray-hint" id={hintId} data-testid="tray-hint">
+          {disabled ? (note ?? disabledReason) : DRAG_HINT}
+        </p>
+        <SpaceBetween size="xs">
+          {shown.map(({ id, summary }) => (
+            <Button
+              key={id}
+              fullWidth
+              disabled={disabled}
+              disabledReason={disabledReason}
+              onClick={() => onAdd(id)}
+              nativeButtonAttributes={{
+                draggable: !disabled,
+                onDragStart: (event) => drag(event, id),
+                className: `wf-component-row wf-agent-color-${agentColor(id)}`,
+                'aria-describedby': hintId,
+                title: disabled ? (note ?? disabledReason) : DRAG_HINT,
+              }}
             >
-              <AgentGlyph agent={id} />
-            </span>
-            <Box className="wf-component-copy">
-              <Box fontWeight="bold">{id}</Box>
-              <Box color="text-body-secondary" fontSize="body-s">
-                {summary}
+              <span
+                className="wf-component-face"
+                title={`${agentKindLabel(id)}: ${id}`}
+                aria-hidden="true"
+              >
+                <AgentGlyph agent={id} />
+              </span>
+              <Box className="wf-component-copy">
+                <Box fontWeight="bold">{id}</Box>
+                <Box color="text-body-secondary" fontSize="body-s">
+                  {summary}
+                </Box>
               </Box>
-            </Box>
-          </Button>
-        ))}
-      </SpaceBetween>
+              {/* The grip says the card can be picked up and dragged. */}
+              <span
+                className="wf-component-grip"
+                data-testid={`component-grip-${id}`}
+                aria-hidden="true"
+              />
+            </Button>
+          ))}
+        </SpaceBetween>
+      </div>
       {shown.length === 0 && (
         <Box color="text-body-secondary">No agents match the filter.</Box>
-      )}
-      {disabled && (
-        <Box data-testid="component-limit-reason" color="text-body-secondary">
-          {disabledReason}
-        </Box>
       )}
     </SpaceBetween>
   );
