@@ -303,3 +303,92 @@ test('draws the arrow into a stage just added, and after a reorder', async ({
   await expectOrder(designer, ['draft', 'agent-1', 'review']);
   await expect(arrow(designer, 'stage agent-1', 'stage review')).toHaveCount(1);
 });
+
+// Draws a data link from `draft.notes` to `review`, which is the recipe shape
+// a run-order drag has to keep working on.
+async function withDataLink(designer: DesignerPage): Promise<void> {
+  const panel = designer.page.getByRole('tabpanel', { name: 'Properties' });
+  await panel.getByRole('button', { name: 'Add output' }).click();
+  await panel.getByRole('textbox', { name: 'Output name 1' }).fill('notes');
+  await panel.getByRole('textbox', { name: 'Output path 1' }).fill('notes.md');
+  await panel.getByRole('button', { name: 'Link output to...' }).click();
+  await designer.page.getByRole('menuitem', { name: 'review' }).click();
+  await expect(designer.page.getByTestId('floor-summary')).toHaveText(
+    'recipe · 2 stages · 1 output link',
+  );
+}
+
+test('reconnects a run-order arrow on a recipe that has a data link', async ({
+  designer,
+}) => {
+  await withDataLink(designer);
+  await designer.add.click();
+  await expectOrder(designer, ['draft', 'review', 'agent-1']);
+
+  // The end of draft -> review, dropped on agent-1, says agent-1 runs right
+  // after draft. The data link is not in the way of it.
+  const end = await boxOf(dot(designer, 'review', 'in'));
+  const onto = await boxOf(dot(designer, 'agent-1', 'in'));
+  const mouse = designer.page.mouse;
+  await mouse.move(end.x + end.width / 2, end.y - 14);
+  await mouse.down();
+  await mouse.move(onto.x + onto.width / 2, onto.y, { steps: 12 });
+  await mouse.up();
+
+  await expectOrder(designer, ['draft', 'agent-1', 'review']);
+  await expect(designer.page.getByTestId('floor-summary')).toHaveText(
+    'recipe · 3 stages · 1 output link',
+  );
+});
+
+test('offers no end to drag on a data link', async ({ designer }) => {
+  await withDataLink(designer);
+  const link = designer.graph.locator('.react-flow__edge.wf-data-edge');
+  const arrowToReview = arrow(designer, 'stage draft', 'stage review');
+
+  // A data link is drawn from the prompt that names the output, so neither
+  // end of it moves a stage and neither end is offered to drag. An arrow is,
+  // at both ends.
+  await expect(link).toHaveCount(1);
+  await expect(link.locator('[class*="edgeupdater"]')).toHaveCount(0);
+  await expect(arrowToReview.locator('[class*="edgeupdater"]')).toHaveCount(2);
+});
+
+test('leaves a refusal beside its own arrow and no other', async ({
+  designer,
+}) => {
+  await withDataLink(designer);
+  await designer.add.click();
+
+  // `review` reads `{draft.notes}`, so `draft` cannot be made to run after it.
+  await pickArrow(designer, 'intent', 'stage draft');
+  await menu(designer).click();
+  await designer.page.getByRole('menuitem', { name: 'review' }).click();
+  await expect(note(designer)).toContainText('`review` reads `{draft.notes}`');
+
+  await pickArrow(designer, 'stage review', 'stage agent-1');
+
+  await expect(note(designer)).toHaveCount(0);
+});
+
+test('says why Delete does nothing while the recipe takes no change', async ({
+  designer,
+}) => {
+  // Typing over the whole text freezes every change to the stages.
+  await designer.openYaml();
+  const box = designer.page.getByTestId('yaml-text');
+  await box.fill(`${await box.inputValue()}# typed over\n`);
+  await expect(designer.page.getByTestId('stage-keys-frozen')).toBeVisible();
+  await designer.openProperties();
+
+  await pickArrow(designer, 'stage draft', 'stage review');
+  await designer.page.keyboard.press('Delete');
+
+  // The key is answered rather than swallowed: the reason is beside the arrow
+  // and in the live region.
+  await expect(note(designer)).toContainText('typed over');
+  await expect(designer.page.getByTestId('designer-live')).toContainText(
+    'typed over',
+  );
+  await expectOrder(designer, ['draft', 'review']);
+});
