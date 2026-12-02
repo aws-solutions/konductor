@@ -18,6 +18,7 @@
 //   node ctxtest.js stop RUNS BASE TASK ARM      exit 1 and why when the cell must stop (Fable's stop rule), else 0
 //   node ctxtest.js drift RUNS BASE              exit 1 and why when the A/A cell is more than driftPoints off the pass 9 runs
 //   node ctxtest.js report RUNS BASE R           the report (markdown): hidden tests, scope tests, overhead, credits
+//   node ctxtest.js order                        how the runs are ordered (cell by cell, or interleaved by run)
 //   node ctxtest.js after                        the folders of the tests this one runs after (manifest `after`: names or paths)
 //   node ctxtest.js rules-check CT BASE          for a manifest with rulesCheck: each specialist's rule lines in the pass 9 arm that
 //                                                its arm's installed text no longer holds (moved is fine, lost is listed)
@@ -36,7 +37,15 @@ const round1 = (x) => Math.round(x * 10) / 10;
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 const armDir = (spec) => spec.slice(spec.indexOf('=dir:') + 5);
 
+/**
+ * The runs in order. Cell by cell; or, with `order: "interleave"`, rep 1 of every cell in the listed order, then rep 2 and so on, so a
+ * test that ends partial leaves its two sides with even counts.
+ */
 function cells(m = M()) {
+  if (m.order === 'interleave') {
+    const most = Math.max(...m.cells.map((c) => c.runs));
+    return Array.from({ length: most }, (_, i) => m.cells.filter((c) => c.runs > i).map((c) => [c.task, c.arm, i + 1])).flat();
+  }
   return m.cells.flatMap((c) => Array.from({ length: c.runs }, (_, i) => [c.task, c.arm, i + 1]));
 }
 
@@ -314,6 +323,7 @@ function main(argv) {
   else if (cmd === 'drift' && a.length === 2) return fail(driftWhy(a[0], a[1], m));
   else if (cmd === 'report' && a.length === 3) process.stdout.write(report(a[0], a[1], a[2], m));
   else if (cmd === 'after' && a.length === 0) for (const f of after(m)) console.log(f);
+  else if (cmd === 'order' && a.length === 0) console.log(m.order === 'interleave' ? 'interleaved by run (rep 1 of every cell, then rep 2, ...)' : 'cell by cell');
   else if (cmd === 'rules-check' && a.length === 2) { const x = rulesCheck(a[0], a[1], m); if (x) console.log(x); }
   else { console.error('usage: ctxtest.js cells | limits | arms | forecast | remaining RUNS | timeout TASK | freeze DIR NAME ARM HASH BENCH KSHA DRAFT | spec CT BASE NAME | check CT BASE | baseline R | stop RUNS BASE TASK ARM | drift RUNS BASE | report RUNS BASE R'); return 64; }
   return 0;

@@ -179,6 +179,12 @@ MAN_T=$T/manifest2.json FAKE_HIDDEN='{"ctx-a":2}' run --foreground || fail "seco
 grep -q 'cell stopped by the rule: t8-bug-retry-storm ctx-a: hidden tests 20% after 2 runs, more than 10 points under pass 9.s 70%' "$T/out" || fail "own A side stop: $(grep 'stop' "$T/out" | tail -2)"
 grep -q '## A test written before the code' "$CT/report/report.md" || fail "no test-first section"
 MAN_T=$T/manifest2.json run --plan; grep -q "after: $T/other (each must be done" "$T/out" || fail "plan lacks after"
+# an interleaved plan runs rep 1 of every cell, then rep 2 and so on, so a partial end leaves both sides even
+sed 's/"report": { "testFirst": true } }/"report": { "testFirst": true }, "order": "interleave" }/' "$T/manifest2.json" > "$T/manifest3.json"
+fresh; rm -rf "$T/other"
+MAN_T=$T/manifest3.json run --foreground || fail "interleave exit: $(tail -3 "$T/out")"
+[ "$(sed -n 's/.* tasks=\([^ ]*\) arms=\([^=]*\)=.* off=\([0-9]*\) .*/\2:\3/p' "$CALLS" | paste -sd' ' -)" = "konductor-adaptive-v5q:0 ctx-a:0 konductor-adaptive-v5q:1 ctx-a:1 ctx-a:2" ] || fail "interleave order: $(sed -n 's/.* arms=\([^=]*\)=.* off=\([0-9]*\) .*/\1:\2/p' "$CALLS" | paste -sd' ' -)"
+MAN_T=$T/manifest3.json run --plan; grep -q 'order: interleaved by run' "$T/out" || fail "plan lacks the order"
 # a test is named by its plan file: an unknown or malformed name is a usage error
 run --test no-such-test --plan; [ $? = 64 ] && grep -q 'no plan file' "$T/out" || fail "unknown test"
 run --test 'Bad/Name' --plan; [ $? = 64 ] || fail "bad test name"

@@ -12,23 +12,27 @@ const { cells, forecast, after, testFirst, rulesCheck } = require('../../ops/pro
 
 const load = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../suites', `${n}.manifest.json`), 'utf8'));
 
-test('pr427-tdd: 24 runs, pass 9 then #427 on t8 and t9, cap 700, its own folder, after the ctx test', () => {
+test('pr427-tdd: 16 runs interleaved (t8 A, t8 B, t9 A, t9 B, then the next rep), priced at the v4 means times 3.88, under the 700 cap', () => {
   const m = load('pr427-tdd');
-  assert.equal(cells(m).length, 24);
-  assert.deepEqual(m.cells.map((c) => `${c.task} ${c.arm} ${c.runs}`), ['t8-bug-retry-storm konductor-adaptive-v5q 6', 't8-bug-retry-storm pr427 6', 't9-impl-cart-summary konductor-adaptive-v5q 6', 't9-impl-cart-summary pr427 6']);
+  const c = cells(m);
+  assert.equal(c.length, 16);
+  assert.deepEqual(c.slice(0, 5), [['t8-bug-retry-storm', 'konductor-adaptive-v5q', 1], ['t8-bug-retry-storm', 'pr427', 1], ['t9-impl-cart-summary', 'konductor-adaptive-v5q', 1], ['t9-impl-cart-summary', 'pr427', 1], ['t8-bug-retry-storm', 'konductor-adaptive-v5q', 2]]);
+  assert.deepEqual(m.cells.map((x) => x.mean), [31.2, 31.2, 45.9, 45.9]);
   assert.equal(m.cap, 700);
+  assert.equal(m.stopAfter, 3, 'with 4 runs a cell, a rule after 4 could never stop a run');
   assert.deepEqual(after(m), ['/var/tmp/konductor-ctx-test']);
   assert.ok(forecast(m).withFactor <= m.cap);
 });
 
-test('pr446-handoffs: t4 x3 then t12 x6, cap 500, after the ctx test and #427; its forecast with the factor passes the cap (the 60% stop may end t12 partial)', () => {
+test('pr446-handoffs: t4 x3 then t12 x5, cap 500, after the ctx test and #427; the forecast with the factor fits', () => {
   const m = load('pr446-handoffs');
-  assert.equal(cells(m).length, 9);
+  assert.equal(cells(m).length, 8);
   assert.equal(m.cap, 500);
   assert.deepEqual(after(m), ['/var/tmp/konductor-ctx-test', '/var/tmp/konductor-pr427-test']);
   const f = forecast(m);
-  assert.equal(f.expected, 431.4);
-  assert.ok(f.withFactor > m.cap, 'reported, not hidden');
+  assert.equal(f.expected, 370.8);
+  assert.equal(f.withFactor, 445);
+  assert.ok(f.withFactor <= m.cap);
   assert.equal(m.rulesCheck.agents.length, 9);
 });
 

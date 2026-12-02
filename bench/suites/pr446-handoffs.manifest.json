@@ -1,8 +1,11 @@
 {
-  "_comment": "Test of PR #446 (specialist handoffs file), owner cap 500 credits (2026-12-02; Fable's ruling). Pass 9 plus #446 on t4 x3 and t12 x6 against the v5q pass 9 runs (same bench pin, tasks, model and seed). t4 runs first, so a cap stop ends on t12. Means are the v5q pass 9 credits a run. rulesCheck lists each agent's installed rule lines that #446 loses (moved lines are kept) before any run. Read by run-ctx-test.sh --test pr446-handoffs and ops/prompt-fixes/ctxtest.js.",
+  "_comment": "Test of PR #446 (specialist handoffs file), owner cap 500 credits (2026-12-02; Fable's ruling). Pass 9 plus #446 on t4 x3 and t12 x5 (Fable: x5 fits the cap with the factor) against the v5q pass 9 runs (same bench pin, tasks, model and seed). t4 runs first, so a cap stop ends on t12. Means are the v5q pass 9 credits a run. rulesCheck lists each agent's installed rule lines that #446 loses (moved lines are kept) before any run. Read by run-ctx-test.sh --test pr446-handoffs and ops/prompt-fixes/ctxtest.js.",
   "study": "pr446-handoffs-2026-12-02",
   "folder": "/var/tmp/konductor-pr446-test",
-  "after": ["context-fixes", "pr427-tdd"],
+  "after": [
+    "context-fixes",
+    "pr427-tdd"
+  ],
   "cap": 500,
   "runLimit": 80,
   "runFloor": 15,
@@ -17,16 +20,42 @@
     "benchSha": "040d3a11421bec977b8df348076ec448505cbb16"
   },
   "arms": [
-    { "name": "pr446", "with": "v5q", "draft": "68622fbe13491c5b59070c366a79979abd0b1fac", "branch": "crew/mate/kv5-17-specialist-rules-file", "fixes": "#446 specialist handoffs file" }
+    {
+      "name": "pr446",
+      "with": "v5q",
+      "draft": "68622fbe13491c5b59070c366a79979abd0b1fac",
+      "branch": "crew/mate/kv5-17-specialist-rules-file",
+      "fixes": "#446 specialist handoffs file"
+    }
   ],
   "cells": [
-    { "arm": "pr446", "task": "t4-threat-model-webhooks", "runs": 3, "mean": 22.6 },
-    { "arm": "pr446", "task": "t12-parallel-backlog", "runs": 6, "mean": 60.6 }
+    {
+      "arm": "pr446",
+      "task": "t4-threat-model-webhooks",
+      "runs": 3,
+      "mean": 22.6
+    },
+    {
+      "arm": "pr446",
+      "task": "t12-parallel-backlog",
+      "runs": 5,
+      "mean": 60.6
+    }
   ],
   "timeouts": {},
   "scopeTests": {},
   "rulesCheck": {
     "arm": "pr446",
-    "agents": ["k-architect", "k-browser", "k-developer", "k-media-analyzer", "k-product-manager", "k-quality-assurance", "k-researcher", "k-tpm", "konductor"]
+    "agents": [
+      "k-architect",
+      "k-browser",
+      "k-developer",
+      "k-media-analyzer",
+      "k-product-manager",
+      "k-quality-assurance",
+      "k-researcher",
+      "k-tpm",
+      "konductor"
+    ]
   }
 }

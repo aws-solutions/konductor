@@ -257,7 +257,8 @@ ctx_plan() {
     echo "arm $name: $(node -e "const p = require('$CT/arms/$name/plan.json'); console.log('variant hash ' + p.variantHash + ', tree hash ' + p.treeHash + ', draft ' + p.draft.slice(0, 9) + ', built at bench ' + p.benchSha.slice(0, 9))")"
   done < <(node "$H" arms)
   echo "arm konductor-adaptive-v5q (A/A): the frozen pass 9 arm, variant hash $(node -p "require('$V5Q/plan.json').variantHash.slice(0, 12)" 2> /dev/null || echo 'missing')"
-  echo "cells, in order (task arm runs):"
+  echo "order: $(node "$H" order)"
+  echo "cells (task arm runs):"
   node "$H" cells | awk '{n[$1" "$2]++; if (!s[$1" "$2]++) o[++k]=$1" "$2} END {for (i=1;i<=k;i++) print "  " o[i] " x" n[o[i]]}'
   echo "runs: $(node "$H" cells | wc -l), one bench call each, parallel 1; pinned kiro-cli $KBIN (sha256 ${KBIN_PIN:0:12}); model claude-sonnet-5.5, effort high, seed $SEED; t6 --timeout-sec $(node "$H" timeout t6-req-data-export)"
   echo "forecast at the v5q means: $(node "$H" forecast)"

@@ -1,13 +1,15 @@
 {
-  "_comment": "Test of PR #427 (tests-first rule), owner cap 700 credits (2026-12-02; Fable's ruling). Pass 9 against pass 9 plus #427 on t8 and t9, 6 runs per cell. No v5q run covers t8 or t9, so this test's own pass 9 cells are the A side of the stop rule. Means are the v4 konductor-adaptive credits a run (runs/A, the forecast only). Read by run-ctx-test.sh --test pr427-tdd and ops/prompt-fixes/ctxtest.js.",
+  "_comment": "Test of PR #427 (tests-first rule), owner cap 700 credits (2026-12-02; Fable's ruling and fixes). Pass 9 against pass 9 plus #427 on t8 and t9, 4 runs a cell, interleaved (t8 A, t8 B, t9 A, t9 B, then the next rep) so a partial end leaves both sides even. No v5q run covers t8 or t9, so this test's own pass 9 cells are the A side of the stop rule. Means: the v4 konductor-adaptive means (t8 8.03, t9 11.82) times 3.88, the largest pass 9 / v4 ratio among the tasks both ran (t1: 11.25 in v5q against 2.9 in the v4 report); the forecast factor is 1 because that ratio is already the worst case. stopAfter 3: with 4 runs a cell, a rule after 4 runs could never stop one. Read by run-ctx-test.sh --test pr427-tdd and ops/prompt-fixes/ctxtest.js.",
   "study": "pr427-tdd-2026-12-02",
   "folder": "/var/tmp/konductor-pr427-test",
-  "after": ["context-fixes"],
+  "after": [
+    "context-fixes"
+  ],
   "cap": 700,
   "runLimit": 80,
   "runFloor": 15,
-  "forecastFactor": 1.2,
-  "stopAfter": 4,
+  "forecastFactor": 1.0,
+  "stopAfter": 3,
   "stopPoints": 10,
   "driftPoints": 10,
   "base": {
@@ -17,15 +19,44 @@
     "benchSha": "040d3a11421bec977b8df348076ec448505cbb16"
   },
   "arms": [
-    { "name": "pr427", "with": "v5q", "draft": "f172e1d27bf9f72357eff5a1a601cfbf2cd02ae3", "branch": "crew/mate/kv5-13-l3", "fixes": "#427 tests-first rule" }
+    {
+      "name": "pr427",
+      "with": "v5q",
+      "draft": "f172e1d27bf9f72357eff5a1a601cfbf2cd02ae3",
+      "branch": "crew/mate/kv5-13-l3",
+      "fixes": "#427 tests-first rule"
+    }
   ],
   "cells": [
-    { "arm": "konductor-adaptive-v5q", "task": "t8-bug-retry-storm", "runs": 6, "mean": 8.0 },
-    { "arm": "pr427", "task": "t8-bug-retry-storm", "runs": 6, "mean": 8.0 },
-    { "arm": "konductor-adaptive-v5q", "task": "t9-impl-cart-summary", "runs": 6, "mean": 11.8 },
-    { "arm": "pr427", "task": "t9-impl-cart-summary", "runs": 6, "mean": 11.8 }
+    {
+      "arm": "konductor-adaptive-v5q",
+      "task": "t8-bug-retry-storm",
+      "runs": 4,
+      "mean": 31.2
+    },
+    {
+      "arm": "pr427",
+      "task": "t8-bug-retry-storm",
+      "runs": 4,
+      "mean": 31.2
+    },
+    {
+      "arm": "konductor-adaptive-v5q",
+      "task": "t9-impl-cart-summary",
+      "runs": 4,
+      "mean": 45.9
+    },
+    {
+      "arm": "pr427",
+      "task": "t9-impl-cart-summary",
+      "runs": 4,
+      "mean": 45.9
+    }
   ],
   "timeouts": {},
   "scopeTests": {},
-  "report": { "testFirst": true }
+  "report": {
+    "testFirst": true
+  },
+  "order": "interleave"
 }
