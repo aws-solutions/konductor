@@ -109,6 +109,23 @@ job_state() {
   echo todo
 }
 
+# ra_paid_here: the first paid call in flight (lib.sh PAID_CALL_PAT) run from a checkout this restart may move (a process up its parent
+# chain names $WS/<checkout>/), as "PID COMMAND", or nothing. Paid calls of other jobs (the ctx test from worktrees/ctx-test, which is never
+# moved, or a judge test from its own pin) do not touch these checkouts, so they do not stop the restart.
+ra_paid_here() {
+  local pid p hit co
+  for pid in $(pgrep -f "$PAID_CALL_PAT"); do
+    p=$pid hit=
+    while [ -n "$p" ] && [ "$p" -gt 1 ] 2> /dev/null; do
+      for co in $(awk '$5 != "ctx" { print $1 }' <<< "$MOVES"); do
+        tr '\0' ' ' < "/proc/$p/cmdline" 2> /dev/null | grep -qF -- "$WS/$co/" && { hit=1; break 2; }
+      done
+      p=$(ps -o ppid= -p "$p" 2> /dev/null | tr -d ' ')
+    done
+    [ -z "$hit" ] || { ps -o pid=,args= -p "$pid" 2> /dev/null | sed 's/^ *//' | cut -c1-80; return; }
+  done
+}
+
 # why_not: empty when the restart may go on, else the first reason it may not.
 why_not() {
   local d c pin
@@ -118,7 +135,7 @@ why_not() {
     for c in "${d[@]}"; do
       case "$c" in */kirocrew-internal/runtime/*) [ -d "$c" ] || { echo "this terminal's PATH names a removed Kiro Crew runtime ($c): open a new terminal"; return; } ;; esac
     done
-    pgrep -f "$PAID_CALL_PAT" > /dev/null && { echo "a paid call runs now ($(pgrep -af "$PAID_CALL_PAT" | head -n 1 | cut -c1-80)): wait for it to end"; return; }
+    c=$(ra_paid_here); [ -z "$c" ] || { echo "a paid call runs now from a checkout this restart moves ($c): wait for it to end"; return; }
   fi
   while read -r c pin; do
     [ -n "$c" ] || continue

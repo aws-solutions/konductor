@@ -933,14 +933,16 @@ test('restart-all refuses, starting nothing, while a paid step runs, on a PATH n
   const { env, d } = raWorld();
   const bin = path.join(d, 'bin');
   fs.mkdirSync(bin);
-  // HOST_CHECK on: a process whose command line is a bench run, as a paid step's is.
-  const paid = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 6000)', 'bench/runner/bench.js', 'run'], { stdio: 'ignore' });
+  // HOST_CHECK on: a bench run started from a checkout this restart moves (worktrees/refs-split), as study R's paid step is.
+  const step = path.join(env.KONDUCTOR_WS, 'worktrees', 'refs-split', 'step.sh');
+  fs.writeFileSync(step, `#!/bin/bash\n'${process.execPath}' -e 'setTimeout(() => {}, 6000)' bench/runner/bench.js run\n`, { mode: 0o755 });
+  const paid = require('node:child_process').spawn('bash', [step], { stdio: 'ignore' });
   try {
     await new Promise((ok) => setTimeout(ok, 300));
     const r = run('run-restart-all.sh', { ...env, HOST_CHECK: '1' }, []);
     assert.notEqual(r.status, 0);
-    assert.match(r.stdout, /a paid call runs now \(\d+ \S*node[^)]*\): wait for it to end/);
-  } finally { paid.kill(); }
+    assert.match(r.stdout, /a paid call runs now from a checkout this restart moves \(\d+ \S*node[^)]*\): wait for it to end/);
+  } finally { paid.kill('SIGKILL'); }
   await new Promise((ok) => setTimeout(ok, 300));
   const stale = run('run-restart-all.sh', { ...env, HOST_CHECK: '1', PATH: `${path.join(d, 'home', '.local', 'state', 'kirocrew-internal', 'runtime', '0.13.1.2', 'bin')}:${process.env.PATH}` }, []);
   assert.notEqual(stale.status, 0);
@@ -1076,4 +1078,19 @@ test('restart-all while the ctx test runs: R, T, P1 to P4, CC, OC and CA start a
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.deepEqual(starts(w.env), ['run-refs-split.sh', 'run-study-t.sh', 'run-debt-p1.sh', 'run-debt-p2.sh', 'run-debt-p3.sh', 'run-debt-p4.sh', 'run-cc-plant.sh', 'run-oc-plant.sh', 'run-cc-arms-resume.sh']);
   } finally { for (const h of holders) h.kill(); }
+});
+
+// A paid call of the running ctx test (a child of run-ctx-test.sh) does not stop the restart: it moves no checkout the ctx test runs from.
+test('restart-all: a paid call of the running ctx test (from worktrees/ctx-test, never moved) or of another job does not refuse', async () => {
+  const w = raWorld();
+  const d = path.join(w.d, 'ctxbin');
+  fs.mkdirSync(d, { recursive: true });
+  const fake = path.join(w.env.KONDUCTOR_WS, 'worktrees', 'ctx-test', '.git', 'run-ctx-test.sh'); // under .git: the checkout stays clean
+  fs.writeFileSync(fake, `#!/bin/bash\n'${process.execPath}' -e 'setTimeout(() => {}, 6000)' bench/runner/bench.js run\n`, { mode: 0o755 });
+  const ctx = require('node:child_process').spawn('bash', [fake], { stdio: 'ignore' });
+  try {
+    await new Promise((ok) => setTimeout(ok, 500));
+    const r = run('run-restart-all.sh', { ...w.env, HOST_CHECK: '1' }, ['--plan']);
+    assert.match(r.stdout, /check: no paid step runs, PATH, checkouts at their pins and clean, launchers: ok/, r.stdout);
+  } finally { ctx.kill('SIGKILL'); }
 });
