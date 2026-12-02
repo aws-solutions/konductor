@@ -24,7 +24,11 @@ def test_code_review_keeps_its_rules_and_points_to_the_pr_steps():
 def test_delegation_protocol_keeps_the_sop_rules_and_points_to_the_tables():
     core = _read("delegation-protocol/SKILL.md")
     ref = _read("delegation-protocol/references/agent-registry.md")
-    assert "Read `references/agent-registry.md` when you choose which agent owns a task" in core
+    # One cue covers both moved tables: the Agents table and the SOP registrations (Fable, 2026-12-02).
+    assert (
+        "Read `references/agent-registry.md` when you choose which specialist owns a task (its Agents table gives each "
+        "one's purpose and when to spawn it), or when a step names an SOP to run and you need the agent that declares it."
+    ) in core
     assert "## Per-Agent SOP Registrations" in core
     assert "When a SOP is registered on more than one agent" in core
     assert "MUST be invoked directly rather than routed through a specialist-agent lookup" in core
