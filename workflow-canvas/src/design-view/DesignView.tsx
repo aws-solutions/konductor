@@ -109,6 +109,19 @@ interface LinkRequest {
   readonly values: LinkDialogValues;
 }
 
+/**
+ * Whether two steps of the history are the same step. A step with a text a
+ * save could write is told by that text: a step restored from the history
+ * writes its own text again, and recording it must leave the redo list
+ * alone. Two steps with no such text are the same step only when they hold
+ * the same draft, so every change to a draft the writer cannot write yet is
+ * a step of its own.
+ */
+const sameStep = (one: RestorePoint, other: RestorePoint) =>
+  one.text !== undefined || other.text !== undefined
+    ? one.text === other.text
+    : one.draft === other.draft;
+
 const count = (n: number) => n.toLocaleString('en-US');
 
 type OutputField = 'name' | 'path';
@@ -299,11 +312,15 @@ export function DesignView({
   const sentText = submittedText ?? sent;
   // The step the recipe is at. A point carries the draft that writes its
   // text, so a step back puts the whole recipe back and not the text alone.
-  const history = useEditHistory<RestorePoint>({
-    text: savedText,
-    draft: state.draft,
-    selectedId: state.selectedId,
-  });
+  const history = useEditHistory<RestorePoint>(
+    {
+      text: savedText,
+      shown: savedText,
+      draft: state.draft,
+      selectedId: state.selectedId,
+    },
+    sameStep,
+  );
   const draft = useYamlDraft({
     initialText: savedText,
     name: state.saved.name,
@@ -326,6 +343,7 @@ export function DesignView({
     held.current = loaded;
     reset({
       text: savedText,
+      shown: savedText,
       draft: state.draft,
       selectedId: state.selectedId,
     });
@@ -349,16 +367,21 @@ export function DesignView({
       ? { submitted: sentText }
       : {}),
   });
-  // A change of the recipe makes a text; the text shown is the one the
-  // history points at, and that is the text the check reads. The draft that
-  // wrote it is kept beside it, so a step back restores the recipe. A draft
-  // with no text a save could write records nothing: the history holds texts
-  // a save can write, so undo always lands on one.
+  // Every change of the recipe is a step, and the draft that made it is kept
+  // with it, so a step back restores the recipe. A draft the writer cannot
+  // write in place yet, as a half-filled output row leaves it, is a step
+  // too: it has no text of its own, and the step goes on showing the newest
+  // text a save could write, which is what the pane and the check read.
+  const shown = history.point.shown;
   useEffect(() => {
-    if (written === undefined) return;
-    record({ text: written, draft: state.draft, selectedId: state.selectedId });
-  }, [record, state.draft, state.selectedId, written]);
-  useEffect(() => edit(history.text), [edit, history.text]);
+    record({
+      ...(written === undefined ? {} : { text: written }),
+      shown: written ?? shown,
+      draft: state.draft,
+      selectedId: state.selectedId,
+    });
+  }, [record, shown, state.draft, state.selectedId, written]);
+  useEffect(() => edit(shown), [edit, shown]);
 
   const answer = draft.answer;
   // The list is about the text on screen. The editor's check, which holds a
@@ -1143,7 +1166,7 @@ export function DesignView({
           }
           yaml={{
             file: state.saved.name,
-            text: history.text,
+            text: shown,
             ...(marked ? { stage: marked } : {}),
             // Typing writes the text into the editor and into the history in
             // one event, so a single render carries both and the caret stays
@@ -1156,6 +1179,7 @@ export function DesignView({
               editor.setText(next);
               record({
                 text: next,
+                shown: next,
                 draft: state.draft,
                 selectedId: state.selectedId,
               });

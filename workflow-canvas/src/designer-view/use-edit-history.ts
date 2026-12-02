@@ -7,24 +7,22 @@ import {
   redo,
   startHistory,
   undo,
-  type HistoryPoint,
+  type SamePoint,
 } from './edit-history';
 
 export { undoShortcut, type ShortcutKey } from './undo-shortcut';
 
 /** The edit history of one recipe, as `useEditHistory` gives it. */
-export interface EditHistoryControls<P extends HistoryPoint> {
+export interface EditHistoryControls<P> {
   /** The point the recipe is at now. */
   readonly point: P;
-  /** The text of that point. */
-  readonly text: string;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   /** The point one step back, or `undefined` when there is none. */
   readonly undoPoint: P | undefined;
   /** The point one step forward, or `undefined` when there is none. */
   readonly redoPoint: P | undefined;
-  /** Records an edit that landed on `point`. The current text again is none. */
+  /** Records an edit that landed on `point`. The step it is at already is none. */
   record(point: P): void;
   undo(): void;
   redo(): void;
@@ -34,26 +32,27 @@ export interface EditHistoryControls<P extends HistoryPoint> {
 
 /**
  * Undo and redo over the points of a recipe, with the history of
- * `edit-history.ts`. A point carries the text and what the caller needs to
- * put the whole recipe back, so a step moves the drawing, the keys of a stage
- * and the text together. A key handler can map a press with `undoShortcut`,
- * and call `preventDefault` only when it acts on the answer, so every other
- * key stays the browser's.
+ * `edit-history.ts`. A point carries what the caller needs to put the whole
+ * recipe back, so a step moves the drawing, the keys of a stage and the text
+ * together. `same` says which points are the same step, so recording the step
+ * the recipe is at again leaves the redo list alone. A key handler can map a
+ * press with `undoShortcut`, and call `preventDefault` only when it acts on
+ * the answer, so every other key stays the browser's.
  */
-export function useEditHistory<P extends HistoryPoint>(
+export function useEditHistory<P>(
   initial: P,
+  same: SamePoint<P>,
 ): EditHistoryControls<P> {
   const [history, setHistory] = useState(() => startHistory(initial));
   const record = useCallback(
-    (point: P) => setHistory((current) => recordEdit(current, point)),
-    [],
+    (point: P) => setHistory((current) => recordEdit(current, point, same)),
+    [same],
   );
   const back = useCallback(() => setHistory(undo), []);
   const forward = useCallback(() => setHistory(redo), []);
   const reset = useCallback((point: P) => setHistory(startHistory(point)), []);
   return {
     point: history.current,
-    text: history.current.text,
     canUndo: canUndo(history),
     canRedo: canRedo(history),
     undoPoint: history.past.at(-1),

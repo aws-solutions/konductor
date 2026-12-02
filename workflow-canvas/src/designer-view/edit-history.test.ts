@@ -15,9 +15,14 @@ import {
 // the caller puts back with it.
 const point = (text: string) => ({ text, recipe: `recipe of ${text}` });
 
-function edited(...texts: string[]): EditHistory<ReturnType<typeof point>> {
+type Point = ReturnType<typeof point>;
+
+// What the Design view asks of its own steps: the text tells them apart.
+const same = (one: Point, other: Point) => one.text === other.text;
+
+function edited(...texts: string[]): EditHistory<Point> {
   return texts.reduce(
-    (history, text) => recordEdit(history, point(text)),
+    (history, text) => recordEdit(history, point(text), same),
     startHistory(point('v0')),
   );
 }
@@ -54,7 +59,7 @@ describe('edit history', () => {
   });
 
   it('clears the redo list on a new edit', () => {
-    const history = recordEdit(undo(edited('v1', 'v2')), point('v1b'));
+    const history = recordEdit(undo(edited('v1', 'v2')), point('v1b'), same);
 
     expect(history.current.text).toBe('v1b');
     expect(canRedo(history)).toBe(false);
@@ -64,8 +69,23 @@ describe('edit history', () => {
   it('skips a text equal to the current one, and keeps the redo list', () => {
     const history = undo(edited('v1', 'v2'));
 
-    expect(recordEdit(history, point('v1'))).toBe(history);
+    expect(recordEdit(history, point('v1'), same)).toBe(history);
     expect(canRedo(history)).toBe(true);
+  });
+
+  it('tells two steps apart the way the caller says, not by the text alone', () => {
+    // A caller whose steps have no text of their own, as a draft the writer
+    // cannot write leaves them, tells them apart by what they carry.
+    const byRecipe = (one: Point, other: Point) => one.recipe === other.recipe;
+    const first = startHistory({ text: '', recipe: 'half-filled row' });
+    const second = recordEdit(
+      first,
+      { text: '', recipe: 'half-filled row, now with a name' },
+      byRecipe,
+    );
+
+    expect(second.past).toHaveLength(1);
+    expect(recordEdit(second, second.current, byRecipe)).toBe(second);
   });
 
   it('carries what each step restores, not the text alone', () => {
@@ -96,7 +116,7 @@ describe('edit history', () => {
   it('leaves the history it was given as it was', () => {
     const history = edited('v1');
     const copy = structuredClone(history);
-    recordEdit(history, point('v2'));
+    recordEdit(history, point('v2'), same);
     undo(history);
     redo(undo(history));
 

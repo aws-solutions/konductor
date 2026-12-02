@@ -1376,7 +1376,12 @@ describe('reduce, restoring a step of the edit history', () => {
   function pointOf(state: EditState) {
     const text = textOf(state);
     if (text === undefined) throw new Error('The draft writes no text.');
-    return { text, draft: state.draft, selectedId: state.selectedId };
+    return {
+      text,
+      shown: text,
+      draft: state.draft,
+      selectedId: state.selectedId,
+    };
   }
 
   it('puts the draft back, so the text a save writes is the step’s', () => {
@@ -1455,6 +1460,7 @@ describe('reduce, restoring a step of the edit history', () => {
     const typed = `${HELLO_TEXT}# typed over\n`;
     const point = {
       text: typed,
+      shown: typed,
       draft: start.draft,
       selectedId: start.selectedId,
     };
@@ -1485,6 +1491,28 @@ describe('reduce, restoring a step of the edit history', () => {
     // rather than after the stage that outlived it.
     expect(textOf(back)).toBe(point.text);
     expect(back.raw).toBeUndefined();
+  });
+
+  it('puts a draft the writer cannot write back as it was', () => {
+    // A half-filled output row: the writer refuses it, so the step holds no
+    // text. The step still puts the row back, and the save stays shut.
+    const start = opened();
+    const half = run(start, { type: 'add-output', stageId: 's1' });
+    expect(textOf(half)).toBeUndefined();
+    const point = {
+      shown: HELLO_TEXT,
+      draft: half.draft,
+      selectedId: half.selectedId,
+    };
+    const back = run(half, { type: 'restore', point: pointOf(start) });
+    expect(back.draft.stages[0]?.outputs ?? []).toHaveLength(0);
+
+    const forward = run(back, { type: 'restore', point });
+
+    expect(forward.draft.stages[0]?.outputs ?? []).toHaveLength(1);
+    expect(forward.draft).toBe(half.draft);
+    expect(textOf(forward)).toBeUndefined();
+    expect(forward.raw).toBeUndefined();
   });
 
   it('refuses a step while a save is in flight', () => {
