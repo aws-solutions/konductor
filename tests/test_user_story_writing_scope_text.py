@@ -36,7 +36,8 @@ def test_the_rule_names_the_checks_that_apply_and_marks_unstated_scope():
     text = _text()
     assert "not the story and epic checks" in text
     assert "mark anything it does not say as an assumption" in text
-    assert "In a Kiro requirements.md they go in the Introduction, not among the numbered requirements." in text
+    assert "In a Kiro spec (`.kiro/specs/<name>/requirements.md`), they go in the Introduction;" in text
+    assert "in any other requirements document they are the first two requirements." in text
 
 
 def test_the_description_names_requirements_documents():

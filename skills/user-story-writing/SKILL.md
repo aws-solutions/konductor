@@ -19,7 +19,7 @@ Use this skill when:
 - Breaking down a feature into sprint-ready stories
 - Creating acceptance criteria for existing stories
 
-When the request asks for a requirements document and not for stories, keep the shape the request asks for and use this skill's checks only: from the Quality Gate, the ones that fit requirements (observable behavior, error and edge cases, measurable terms), not the story and epic checks. Open the document with two scope requirements: one sentence that names everything in scope, and one that names everything out of scope. Name only what the request includes or leaves out, and mark anything it does not say as an assumption. In a Kiro requirements.md they go in the Introduction, not among the numbered requirements. Then write the detailed requirements.
+When the request asks for a requirements document and not for stories, keep the shape the request asks for and use this skill's checks only: from the Quality Gate, the ones that fit requirements (observable behavior, error and edge cases, measurable terms), not the story and epic checks. Open the document with two scope requirements: one sentence that names everything in scope, and one that names everything out of scope. Name only what the request includes or leaves out, and mark anything it does not say as an assumption. In a Kiro spec (`.kiro/specs/<name>/requirements.md`), they go in the Introduction; in any other requirements document they are the first two requirements. Then write the detailed requirements.
 
 ## Core Concepts
 
