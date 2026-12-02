@@ -100,7 +100,7 @@ const VERDICTS = Object.freeze({
 const VERDICT_A_FLOOR = -0.1;
 const VERDICT_B_STRONG = 0.5;
 const VERDICT_B_WEAK = 0.3;
-const VERDICT_RULES_DATE = '2026-11-16';
+const VERDICT_RULES_DATE = '2026-12-02';
 const VERDICT_RULES = [
   'A suggested verdict is read from the same pooled A and B readings as the label. It is a suggestion; the final call is the maintainer\'s. "Mean" is the pooled mean gap. The cut points are a maintainer\'s choice.',
   '',
@@ -108,7 +108,7 @@ const VERDICT_RULES = [
   "2. `prune`: A's upper end is below 0.",
   "3. `lean keep`: A's mean is -0.10 or more and B's mean is +0.50 or more.",
   "4. `lean prune`: A's mean is -0.10 or less, or B's mean is under +0.30.",
-  '5. `close call`: anything else, including a B with no mean.',
+  '5. `close call`: anything else.',
   '6. The rules are checked in the order 1 to 5 and the first match wins. A skill labeled `NO DATA` gets `no data`.',
   '7. The action beside a `prune` or `lean prune` verdict says "fix" when B\'s mean is +0.50 or more: the answers follow the skill\'s rules but the task result is worse, so the rules that cost quality are the first thing to change.',
 ].join('\n');
@@ -178,7 +178,9 @@ function labelFor(
 /**
  * The suggested verdict of a skill from its label and pooled readings (VERDICT_RULES). `label` is the skill's label,
  * `readingA` and `readingB` the readings it was read from ({ mean_gap, t_interval_exact }). Returns
- * { verdict, why, action }. A NO DATA skill gets `no data`, with the label's reason as the action.
+ * { verdict, why, action }. A NO DATA skill gets `no data`, with the label's reason as the action. `readingB` may be
+ * null when A's interval decides (rules 1 and 2); when A's interval contains 0 it must have a mean, or the call throws
+ * a TypeError.
  */
 function verdictFor(label, readingA, readingB, { noDataWhy = '' } = {}) {
   const intervalA = exactInterval(readingA);
@@ -210,14 +212,10 @@ function verdictFor(label, readingA, readingB, { noDataWhy = '' } = {}) {
       why: `A upper end ${formatGap(intervalA[1])} is below 0`,
       action: pruneAction,
     };
-  if (meanB === null) {
-    const leansPrune = meanA <= VERDICT_A_FLOOR;
-    return {
-      verdict: leansPrune ? VERDICTS.leanPrune : VERDICTS.closeCall,
-      why: `A mean ${formatGap(meanA)}, B has no mean`,
-      action: leansPrune ? leanPruneAction : VERDICT_ACTIONS.closeCall,
-    };
-  }
+  // From here A's interval contains 0 and the label is not NO DATA. labelFor gives such a skill a label only when B has
+  // an interval, and a reading with an interval has a mean. A caller that has no B mean gets an error, not a guess.
+  if (meanB === null)
+    throw new TypeError('verdictFor: A contains 0, so B needs a mean');
   const means = `A mean ${formatGap(meanA)}, B mean ${formatGap(meanB)}`;
   if (meanA >= VERDICT_A_FLOOR && meanB >= VERDICT_B_STRONG)
     return {

@@ -174,10 +174,10 @@ test('the label and verdict rules texts are pinned to their dates: a changed rul
     sha256(labels.LABEL_RULES),
     '57e62d2ade715d5fd59033115e859ae903de40f2f68090aa1cdce06f8676cfce',
   );
-  assert.equal(labels.VERDICT_RULES_DATE, '2026-11-16');
+  assert.equal(labels.VERDICT_RULES_DATE, '2026-12-02');
   assert.equal(
     sha256(labels.VERDICT_RULES),
-    '8928955b2af5e9343828cc6b2716c8f175bee05b6e214a223e14e09da2c422a6',
+    'ea5e72317c57fa0ddfa93506437b4215145ad0f50295ff84e6c62ce4fc354da1',
   );
 });
 
@@ -241,10 +241,8 @@ const gapReading = (meanGap, lower, upper) => ({
 });
 const meanOnly = (meanGap) => ({ mean_gap: meanGap });
 const VERDICT_ACTIONS_TEXT = {
-  leanPrune: 'Prune unless the team needs these rules.',
   fix: 'Fix the rules that cost task quality (see the item losses), or prune.',
   prune: 'Prune: it makes the task result worse.',
-  closeCall: 'Read the item losses before deciding.',
 };
 const verdictOf = (readingA, readingB, label = LABELS.none) =>
   verdictFor(label, readingA, readingB);
@@ -301,21 +299,30 @@ test('verdictFor: lean keep, lean prune and close call at the cut points -0.10, 
   );
 });
 
-test('verdictFor: with no B mean, A at -0.10 or less leans prune and anything else is a close call', () => {
-  const open = (meanGap) => gapReading(meanGap, -0.5, 0.5);
-  assert.equal(verdictOf(open(-0.1), null).verdict, VERDICTS.leanPrune);
+test('verdictFor: without a B reading, A\'s interval still decides keep and prune, and a prune never says fix', () => {
+  // The case of a skill whose reading B waits: labelSkill passes no B reading, and A's interval ends decide.
+  for (const readingB of [null, {}]) {
+    const keep = verdictOf(gapReading(0.3, 0.05, 0.55), readingB);
+    assert.equal(keep.verdict, VERDICTS.keep);
+    assert.equal(keep.action, 'Keep.');
+    const prune = verdictOf(gapReading(-0.3, -0.55, -0.05), readingB);
+    assert.equal(prune.verdict, VERDICTS.prune);
+    assert.equal(prune.action, VERDICT_ACTIONS_TEXT.prune);
+  }
+});
+
+test('verdictFor: A containing 0 with no B mean is an error, not a lean prune', () => {
+  const open = gapReading(0.05, -0.1, 0.2);
+  for (const readingB of [null, {}, { mean_gap: null }])
+    assert.throws(
+      () => verdictOf(open, readingB),
+      /verdictFor: A contains 0, so B needs a mean/,
+    );
   assert.equal(
-    verdictOf(open(-0.1), null).action,
-    VERDICT_ACTIONS_TEXT.leanPrune,
-    'the action follows the verdict at exactly -0.10',
+    verdictOf(open, meanOnly(0.6)).verdict,
+    VERDICTS.leanKeep,
+    'with a B mean the same A is read as before',
   );
-  assert.equal(
-    verdictOf(open(-0.09), null).action,
-    VERDICT_ACTIONS_TEXT.closeCall,
-  );
-  assert.equal(verdictOf(open(-0.09), null).verdict, VERDICTS.closeCall);
-  assert.equal(verdictOf(open(0.2), {}).verdict, VERDICTS.closeCall);
-  assert.match(verdictOf(open(0.2), null).why, /B has no mean/);
 });
 
 test('verdictFor: NO DATA gives no data, with the label reason as the action', () => {
@@ -759,6 +766,11 @@ test('rules stale: with B waiting for a refreshed baseline, A alone gives helps 
   );
   assert.deepEqual(none.no_data, [none.why]);
   assert.equal(none.no_data_reason, NO_DATA_REASONS.rulesStale);
+  assert.equal(
+    none.verdict,
+    VERDICTS.noData,
+    'with no B reading and A containing 0 there is no verdict to give, so verdictFor never needs a B mean it lacks',
+  );
   assert.equal(helps.no_data_reason, null, 'A decided, so nothing is missing');
   const conventions = waitingEntry('conventions-skill');
   assert.equal(
