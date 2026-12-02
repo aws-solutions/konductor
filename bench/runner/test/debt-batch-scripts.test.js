@@ -810,7 +810,7 @@ test('the line after P4: P5 waits for CA, CA for OC, so with P4 done only CC may
 
 const RA_JOBS = [['queue', 'v5p4', 'run-owner-queue.sh'], ['R', 'refs-split', 'run-refs-split.sh'], ['T', 'refs-tail', 'run-study-t.sh'],
   ['P1', 'debt-batches', 'run-debt-p1.sh'], ['P2', 'debt-batches', 'run-debt-p2.sh'], ['P3', 'debt-batches', 'run-debt-p3.sh'], ['P4', 'debt-batches', 'run-debt-p4.sh'],
-  ['CC', 'plant-runs', 'run-cc-plant.sh'], ['OC', 'plant-runs', 'run-oc-plant.sh'], ['CA', 'plant-runs', 'run-cc-arms-resume.sh']];
+  ['CC', 'plant-runs', 'run-cc-plant.sh'], ['OC', 'plant-runs', 'run-oc-plant.sh'], ['CA', 'plant-runs', 'run-cc-arms-resume.sh'], ['ctx', 'ctx-test', 'run-ctx-test.sh']];
 
 /**
  * A world with a fake workspace whose launchers record their start (and the env they got), the queue's stopped summary,
@@ -822,7 +822,7 @@ const git = (cwd, ...a) => spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user
  * A local origin: the old commit (the queue's arm pins `h-old` in run-owner-queue.sh and study R's manifest) and, on branch
  * crew/mate/v5p4-d347, the new one (both pin `h-new`). worktrees/v5p4, refs-split and refs-tail are clones checked out at `at`.
  */
-function raRepos(d, ws, at, { steps = 9, waits = 9 } = {}) {
+function raRepos(d, ws, at, { steps = 9, waits = 9, atOther = 'new' } = {}) {
   const origin = path.join(d, 'origin');
   const pin = (h) => {
     fs.mkdirSync(path.join(origin, 'bench', 'ops', 'workspace'), { recursive: true });
@@ -844,21 +844,23 @@ function raRepos(d, ws, at, { steps = 9, waits = 9 } = {}) {
   const neu = git(origin, 'rev-parse', 'HEAD').stdout.trim();
   git(origin, 'checkout', '-q', old);
   const dirs = {};
-  for (const name of ['v5p4', 'refs-split', 'refs-tail']) {
+  // debt-batches and ctx-test move too (2026-12-02: the waiting-script fix and the ctx test's chain wait); they start at `atOther`.
+  for (const name of ['v5p4', 'refs-split', 'refs-tail', 'debt-batches', 'ctx-test']) {
     const v = path.join(ws, 'worktrees', name);
     fs.mkdirSync(path.dirname(v), { recursive: true });
     spawnSync('git', ['clone', '-q', '--no-checkout', origin, v]);
-    git(v, 'checkout', '-q', '--detach', at === 'old' ? old : neu);
+    const where = ['debt-batches', 'ctx-test'].includes(name) ? atOther : at;
+    git(v, 'checkout', '-q', '--detach', where === 'old' ? old : neu);
     dirs[name] = v;
   }
   return { old, neu, dirs };
 }
 const head = (v) => git(v, 'rev-parse', 'HEAD').stdout.trim();
 
-function raWorld({ queueTakesLock = true, at = 'new', frozen = 'h-new', steps = 9, waits = 9 } = {}) {
+function raWorld({ queueTakesLock = true, at = 'new', frozen = 'h-new', steps = 9, waits = 9, atOther = 'new' } = {}) {
   const w = world({ queue: 'stopped', r: 'notstarted', t: 'notstarted' });
   const ws = path.join(w.d, 'ws');
-  const repo = raRepos(w.d, ws, at, { steps, waits });
+  const repo = raRepos(w.d, ws, at, { steps, waits, atOther });
   const fu = path.join(w.d, 'followup');
   fs.mkdirSync(path.join(fu, 'v5q'), { recursive: true });
   fs.writeFileSync(path.join(fu, 'v5q', 'plan.json'), JSON.stringify({ arm: 'konductor-adaptive-v5q', variantHash: frozen }));
@@ -867,7 +869,7 @@ function raWorld({ queueTakesLock = true, at = 'new', frozen = 'h-new', steps = 
     const hold = s === 'run-owner-queue.sh' && queueTakesLock ? `setsid nohup flock '${w.env.QUEUE_LOCK}' sleep 4 > /dev/null 2>&1 < /dev/null &\nsleep 0.3\n` : '';
     fs.writeFileSync(path.join(ws, 'scripts', s), `#!/bin/sh\n${hold}echo "start ${s} ops=$KONDUCTOR_OPS ws=$KONDUCTOR_WS leak=$LEAK plan=false" >> '${w.env.CALLS}'\necho "${s} started"\n`, { mode: 0o755 });
   }
-  return { ...w, ws, repo, fu, env: { ...w.env, KONDUCTOR_WS: ws, RA_QSTART_WAIT: '10', RA_OLD: repo.old, RA_OLD_T: repo.old, RA_NEW_Q: repo.neu, RA_NEW_T: repo.neu, RA_NEW_HASH: 'h-new', RA_FU: fu } };
+  return { ...w, ws, repo, fu, env: { ...w.env, KONDUCTOR_WS: ws, RA_QSTART_WAIT: '10', RA_OLD: repo.old, RA_OLD_T: repo.old, RA_NEW_Q: repo.neu, RA_NEW_T: repo.neu, RA_NEW_DB: repo.neu, RA_NEW_CTX: repo.neu, RA_NEW_HASH: 'h-new', RA_FU: fu, RA_CT: path.join(w.d, 'ct') } };
 }
 const starts = (env) => calls(env).map((l) => l.split(' ')[1]);
 
@@ -892,10 +894,11 @@ test('restart-all: starts the queue first and waits for its lock, then R, T, P1 
     await new Promise((ok) => setTimeout(ok, 300));
     const r = run('run-restart-all.sh', { ...env, LEAK: 'yes' }, []);
     assert.equal(r.status, 0, r.stdout + r.stderr);
-    assert.deepEqual(starts(env), ['run-owner-queue.sh', 'run-refs-split.sh', 'run-study-t.sh', 'run-debt-p1.sh', 'run-debt-p2.sh', 'run-debt-p4.sh', 'run-cc-plant.sh', 'run-cc-arms-resume.sh']);
+    assert.deepEqual(starts(env), ['run-owner-queue.sh', 'run-refs-split.sh', 'run-study-t.sh', 'run-debt-p1.sh', 'run-debt-p2.sh', 'run-debt-p4.sh', 'run-cc-plant.sh', 'run-cc-arms-resume.sh', 'run-ctx-test.sh']);
     for (const l of calls(env)) assert.match(l, new RegExp(` ops=${ws}/worktrees/\\S+ ws=${ws} leak= plan=false$`));
     assert.match(calls(env)[0], /ops=\S+\/worktrees\/v5p4 /);
-    assert.match(calls(env).at(-1), /ops=\S+\/worktrees\/plant-runs /);
+    assert.match(calls(env).at(-2), /ops=\S+\/worktrees\/plant-runs /);
+    assert.match(calls(env).at(-1), /ops=\S+\/worktrees\/ctx-test /, 'the ctx test starts last and waits for the whole chain');
     assert.match(r.stdout, /queue: holds its lock[\s\S]*OC: running or waiting: skipped[\s\S]*restart done/);
     assert.match(r.stdout, /P3: done: skipped/);
   } finally { oc.kill(); }
@@ -907,7 +910,7 @@ test('restart-all: the queue step count and every waiter agree (Q1), or nothing 
   assert.match(p.stdout, /queue steps: 9 at \S+; the waiters wait for: v5p4 9; refs-split 9; refs-tail 9; /);
   const bad = raWorld({ steps: 8, waits: 9 });
   const q = run('run-restart-all.sh', bad.env, ['--plan']);
-  assert.match(q.stdout, /check: the queue at \S+ has 8 steps, but worktrees\/v5p4 waits for 9 worktrees\/refs-split waits for 9 worktrees\/refs-tail waits for 9 \(the restart would stop\)/);
+  assert.match(q.stdout, /check: the queue at \S+ has 8 steps, but worktrees\/v5p4 waits for 9 worktrees\/refs-split waits for 9 worktrees\/refs-tail waits for 9 worktrees\/debt-batches waits for 9 \(the restart would stop\)/);
   const r = run('run-restart-all.sh', bad.env, []);
   assert.notEqual(r.status, 0);
   assert.equal(calls(bad.env).length, 0);
@@ -931,7 +934,7 @@ test('restart-all refuses, starting nothing, while a paid step runs, on a PATH n
     await new Promise((ok) => setTimeout(ok, 300));
     const r = run('run-restart-all.sh', { ...env, HOST_CHECK: '1' }, []);
     assert.notEqual(r.status, 0);
-    assert.match(r.stdout, /a paid step runs now/);
+    assert.match(r.stdout, /a paid call runs now \(\d+ \S*node[^)]*\): wait for it to end/);
   } finally { paid.kill(); }
   await new Promise((ok) => setTimeout(ok, 300));
   const stale = run('run-restart-all.sh', { ...env, HOST_CHECK: '1', PATH: `${path.join(d, 'home', '.local', 'state', 'kirocrew-internal', 'runtime', '0.13.1.2', 'bin')}:${process.env.PATH}` }, []);
@@ -1000,4 +1003,42 @@ test('restart-all refuses, moving and starting nothing: placeholders, the queue 
   const w2 = run('run-restart-all.sh', { ...wrong.env, RA_NEW_HASH: 'h-third' }, []);
   assert.match(w2.stdout, /worktrees\/v5p4 is at \S+ but pins arm 'h-new h-new', not h-third twice/);
   for (const x of [ph, held, rr, other, wrong]) assert.equal(calls(x.env).length, 0);
+});
+
+// 2026-12-02: the queue stopped at D-334 (a waiting script counted as a paid job). The third restart moves debt-batches and ctx-test
+// forward too, and a second run of the restart moves nothing, sets nothing aside and starts nothing that runs, waits or is done.
+test('restart-all is safe to run again: a checkout behind its target moves forward once, the done v5q arm stays, running and done jobs are skipped', async () => {
+  const { env, repo, fu } = raWorld({ at: 'new', atOther: 'old' });
+  const plan = run('run-restart-all.sh', env, ['--plan']);
+  assert.match(plan.stdout, new RegExp(`worktrees/debt-batches: would move ${repo.old.slice(0, 9)} -> ${repo.neu.slice(0, 9)} by fast-forward`));
+  assert.match(plan.stdout, new RegExp(`worktrees/v5p4: at ${repo.neu.slice(0, 9)}`));
+  assert.match(plan.stdout, /v5q: the frozen arm h-new stays/);
+  const r = run('run-restart-all.sh', env, []);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(head(repo.dirs['debt-batches']), repo.neu);
+  assert.equal(head(repo.dirs['ctx-test']), repo.neu);
+  assert.ok(fs.existsSync(path.join(fu, 'v5q', 'plan.json')), 'the done v5q arm is not moved aside');
+  // Second run: every job now holds its lock (as started jobs do) or is done: nothing starts, nothing moves.
+  fs.writeFileSync(env.CALLS, '');
+  const locks = [path.join(env.RR, 'wait.lock'), path.join(env.RT, 'wait.lock'), ...['P1', 'P2', 'P3', 'P4', 'CC', 'OC', 'CA'].map((b) => path.join(env.DBROOT, b, 'wait.lock')), path.join(env.RA_CT, 'wait.lock')];
+  for (const l of locks) fs.mkdirSync(path.dirname(l), { recursive: true });
+  const holders = [env.QUEUE_LOCK, ...locks].map((l) => require('node:child_process').spawn('flock', [l, 'sleep', '8'], { stdio: 'ignore' }));
+  try {
+    await new Promise((ok) => setTimeout(ok, 400));
+    const again = run('run-restart-all.sh', env, []);
+    assert.equal(again.status, 0, again.stdout + again.stderr);
+    assert.equal(calls(env).length, 0, 'no job is started twice');
+    assert.match(again.stdout, /ctx: running or waiting: skipped/);
+  } finally { for (const h of holders) h.kill(); }
+});
+
+test('restart-all refuses a checkout that is not behind its target (not a fast-forward), moving and starting nothing', () => {
+  const w = raWorld({ at: 'new' });
+  git(w.repo.dirs['debt-batches'], 'checkout', '-q', '--detach', w.repo.old);
+  fs.writeFileSync(path.join(w.repo.dirs['debt-batches'], 'x'), 'y');
+  git(w.repo.dirs['debt-batches'], 'add', 'x'); git(w.repo.dirs['debt-batches'], 'commit', '-q', '-m', 'side');
+  const r = run('run-restart-all.sh', w.env, []);
+  assert.notEqual(r.status, 0);
+  assert.match(r.stdout, /worktrees\/debt-batches at \S+ is not behind \S+ \(no fast-forward\)/);
+  assert.equal(calls(w.env).length, 0);
 });
