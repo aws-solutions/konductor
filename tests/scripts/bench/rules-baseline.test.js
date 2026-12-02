@@ -289,7 +289,7 @@ test('a 12-digit number that is not a documentation account id is refused withou
   const text = problemsOf({ batches: [batch] });
   assert.match(
     text,
-    /tasks-b1\.json: 1 12-digit number\(s\) that are not AWS documentation account ids \(first ends in 1098\)/,
+    /tasks-b1\.json: zephyr-ledger-rules-1: 1 12-digit number\(s\) that are not AWS documentation account ids \(first ends in 1098\)/,
   );
   assert.ok(!text.includes(number));
   const documented = input().batches[0];
@@ -330,15 +330,15 @@ test('a checklist item for an unknown rule, with the wrong bucket, or for a drop
   };
   assert.match(
     change((item) => (item.rule_id = `${SKILL}-r77`)),
-    /is not in rules/,
+    /unknown rule zephyr-ledger-r77/,
   );
   assert.match(
     change((item) => (item.bucket = 'guard')),
-    /differs from the bucket of rule/,
+    /zephyr-ledger-r01 is value, item says guard/,
   );
   assert.match(
     change((item) => (item.rule_id = fixture.ruleId(8))),
-    /was dropped \(kept is false\)/,
+    /item tests dropped rule zephyr-ledger-r08/,
   );
 });
 
@@ -383,6 +383,288 @@ test('an error lists the problems of every file it checked, from more than one v
     assert.match(
       error.message,
       /^zephyr-ledger: the baseline cannot be written:/,
+    );
+  }
+});
+
+// ---- the emitter enforces the checks ---------------------------------------------------------------
+
+test('tasks that the task checks reject are not emitted, however they reached the emitter', () => {
+  const changes = [
+    // Two sentences of the skill's body in a request: the six-word copy gate.
+    [
+      (task) =>
+        (task.prompt = `${task.prompt} Close every entry with a dated follow-up question for the quarter.`),
+      /\[copiedRun\(6\)\]/,
+    ],
+    // A forbidden word in a checklist item, which only the leak gates read.
+    [
+      (task) =>
+        (task.rubric[0].text = `${task.rubric[0].text} Mention the benchmark.`),
+      /\[FORBIDDEN\] uses forbidden word "benchmark"/,
+    ],
+    // A target section that is not a heading.
+    [
+      (task) => (task.target_section = 'Nowhere'),
+      /target_section "Nowhere" is not one of/,
+    ],
+  ];
+  for (const [edit, pattern] of changes) {
+    const batch = input().batches[0];
+    edit(batch.tasks[0]);
+    assert.match(problemsOf({ batches: [batch] }), pattern);
+  }
+});
+
+test('tasks that come straight from the parser go through the same checks, and their sections are stored as exact headings', () => {
+  const parsed = checks.parseReply(SKILL, fixture.render(fixture.tasksData()), {
+    ids: fixture.rulesFile().rules.map((rule) => rule.id),
+  });
+  const batch = { ...input().batches[0], tasks: parsed.tasks };
+  assert.doesNotThrow(() => emitBaseline(input({ batches: [batch] })));
+  parsed.tasks[0].prompt = `${parsed.tasks[0].prompt} Mark any claim that nobody has verified as unconfirmed.`;
+  assert.match(
+    problemsOf({ batches: [{ ...batch, tasks: parsed.tasks }] }),
+    /\[copiedRun\(6\)\]/,
+  );
+});
+
+test('rules that the rule checks reject are not emitted', () => {
+  const edits = [
+    [
+      (rules) =>
+        (rules.rules[0].outcome = `${rules.rules[0].outcome} Use the skill.`),
+      /leak check: .*forbidden word "skill"/,
+    ],
+    [
+      (rules) =>
+        (rules.rules[1].why = `See account ${['9876', '5432', '1098'].join('-')} for details.`),
+      /sensitive text: zephyr-ledger-r02\.why: 1 12-digit number/,
+    ],
+    [
+      (rules) =>
+        (rules.request_context = `${rules.request_context} Key ${['AKIA', 'QWERTYUIOPASDFGH'].join('')}.`),
+      /sensitive text: request_context: credential-shaped text/,
+    ],
+    [(rules) => rules.rules.pop(), /7 rules; need 8 to 12/],
+  ];
+  for (const [edit, pattern] of edits) {
+    const rules = fixture.rulesFile();
+    edit(rules);
+    assert.match(problemsOf({ rules }), pattern);
+  }
+});
+
+test('a vote must name the SKILL.md it was made from, and must match the rules it votes on', () => {
+  const noHash = fixture.votesEntry();
+  delete noHash.skill_md_sha256;
+  const otherHash = {
+    ...fixture.votesEntry(),
+    skill_md_sha256: 'e'.repeat(64),
+  };
+  const noClass = fixture.votesEntry();
+  delete noClass.rules[0].class;
+  const renumbered = fixture.votesEntry();
+  renumbered.rules.forEach((vote) => (vote.id = vote.id.replace('-r', '-q')));
+  for (const [votes, pattern] of [
+    [noHash, /skill_md_sha256 is missing/],
+    [otherHash, /made from a different SKILL\.md than the rules file/],
+    [noClass, /class is useful in the rules file and missing in the vote file/],
+    [renumbered, /not in the vote file/],
+  ])
+    assert.match(problemsOf({ votes }), pattern);
+});
+
+test('input of the wrong shape is an EmitError, never a TypeError', () => {
+  const good = () => input();
+  const badInputs = [
+    [{ rules: null }, /rules is not an object/],
+    [{ votes: null }, /votes is not an entry with a rules list/],
+    [{ votes: {} }, /votes is not an entry with a rules list/],
+    [{ batches: undefined }, /no batch of tasks was given/],
+    [{ batches: [null] }, /batch 1 is not an object/],
+    [
+      { batches: [{ ...good().batches[0], tasks: undefined }] },
+      /tasks must be a list of parsed tasks/,
+    ],
+    [
+      { batches: [{ ...good().batches[0], tasks: [null] }] },
+      /tasks must be a list of parsed tasks/,
+    ],
+    [
+      { batches: [{ ...good().batches[0], generatedAt: new Date('x') }] },
+      /generatedAt is an invalid date/,
+    ],
+    [{ skillMd: undefined }, /skillMd is not a string/],
+    [{ skill: 7 }, /skill is not a valid skill folder name/],
+  ];
+  for (const [changes, pattern] of badInputs)
+    assert.match(problemsOf(changes), pattern);
+  const nullRule = fixture.rulesFile();
+  nullRule.rules[2] = null;
+  assert.match(
+    problemsOf({ rules: nullRule }),
+    /a rule of rules\.json is not an object/,
+  );
+  assert.throws(() => emitBaseline(undefined), EmitError);
+  assert.throws(() => emitBaseline(null), EmitError);
+});
+
+test('a section policy is passed through to the task checks', () => {
+  const sections = [
+    'Intake',
+    'Owners',
+    'Dates',
+    'Review',
+    'Output Format',
+    'Escalation',
+  ];
+  assert.doesNotThrow(() =>
+    emitBaseline(input({ policy: { sections, min: 6, override: false } })),
+  );
+  assert.match(
+    problemsOf({ policy: { sections, min: 7, override: false } }),
+    /the set needs at least 7/,
+  );
+});
+
+test('a policy that lists its own sections is passed through when SKILL.md lists them as bullet labels', () => {
+  const sections = [
+    'Intake',
+    'Owners',
+    'Dates',
+    'Review',
+    'Output Format',
+    'Escalation',
+  ];
+  const skillMd = `${SKILL_MD}\n${sections.map((name) => `- ${name}: what it covers`).join('\n')}\n`;
+  const sha = sha256(skillMd);
+  const variant = {
+    skillMd,
+    rules: { ...fixture.rulesFile(), skill_md_sha256: sha },
+    votes: { ...fixture.votesEntry(), skill_md_sha256: sha },
+  };
+  assert.doesNotThrow(() =>
+    emitBaseline(
+      input({ ...variant, policy: { sections, min: 6, override: true } }),
+    ),
+  );
+  assert.match(
+    problemsOf({
+      ...variant,
+      policy: { sections: [...sections, 'Zed'], min: 6, override: true },
+    }),
+    /which SKILL\.md does not list as a bullet label/,
+  );
+});
+
+test('a policy that would lower or empty what a set must target is refused, whatever its shape', () => {
+  const sections = [
+    'Intake',
+    'Owners',
+    'Dates',
+    'Review',
+    'Output Format',
+    'Escalation',
+  ];
+  for (const [policy, pattern] of [
+    [
+      { sections, min: 1, override: false },
+      /policy\.min must be a whole number of at least 5/,
+    ],
+    [
+      { sections, min: 4.5, override: false },
+      /policy\.min must be a whole number of at least 5/,
+    ],
+    [
+      { sections, override: false },
+      /policy\.min must be a whole number of at least 5/,
+    ],
+    [{ sections: [], min: 5, override: false }, /distinct, non-empty names/],
+    [
+      { sections: ['A', 'A'], min: 5, override: false },
+      /distinct, non-empty names/,
+    ],
+    [{ sections: [7], min: 5, override: false }, /distinct, non-empty names/],
+    [{ sections, min: 1, override: true }, /bullet label/],
+    [{ sections: ['Zed'], min: 1, override: true }, /bullet label/],
+    [{ sections, min: 5 }, /policy is not a section policy/],
+    [{ min: 5, override: false }, /policy is not a section policy/],
+    [1, /policy is not a section policy/],
+    ['s', /policy is not a section policy/],
+    [true, /policy is not a section policy/],
+    [[], /policy is not a section policy/],
+  ])
+    assert.match(problemsOf({ policy }), pattern);
+  assert.doesNotThrow(() => emitBaseline(input({ policy: null })));
+  assert.doesNotThrow(() => emitBaseline(input({ policy: undefined })));
+});
+
+test('tasks with a very long checklist item or too much text are refused quickly, not read', () => {
+  const longItem = `x ${'(a '.repeat(85000)}`;
+  const withItem = (text) => {
+    const tasks = checkedTasks();
+    tasks[0].rubric[0].text = text;
+    return [{ ...input().batches[0], tasks }];
+  };
+  const start = Date.now();
+  assert.match(
+    problemsOf({ batches: withItem(longItem) }),
+    /a rubric item has 255002 characters, the most allowed is 400/,
+  );
+  assert.ok(Date.now() - start < 2000, `${Date.now() - start} ms`);
+  const tooMuch = checkedTasks();
+  tooMuch[0].prompt = 'word '.repeat(60000);
+  assert.match(
+    problemsOf({ batches: [{ ...input().batches[0], tasks: tooMuch }] }),
+    /batch 1: the tasks hold more than 262144 characters of text/,
+  );
+});
+
+test('the emitted tasks carry the exact heading a name was resolved to, and the fields the caller adds are scanned too', () => {
+  // Headings with list numbers: a task that names "Intake" targets the section "1. Intake".
+  const numberedMd = [
+    'Intake',
+    'Owners',
+    'Dates',
+    'Review',
+    'Output Format',
+    'Escalation',
+  ].reduce(
+    (text, name, index) =>
+      text.replace(`## ${name}\n`, `## ${index + 1}. ${name}\n`),
+    SKILL_MD,
+  );
+  assert.notEqual(numberedMd, SKILL_MD);
+  const hash = sha256(numberedMd);
+  const emitted = emitBaseline({
+    ...input(),
+    skillMd: numberedMd,
+    rules: { ...fixture.rulesFile(), skill_md_sha256: hash },
+    votes: { ...fixture.votesEntry(), skill_md_sha256: hash },
+  });
+  const tasksFile = JSON.parse(textOf(emitted, 'tasks-b1.json'));
+  assert.deepEqual(
+    tasksFile.scenarios.map((task) => task.target_section),
+    [
+      '1. Intake',
+      '2. Owners',
+      '3. Dates',
+      '4. Review',
+      '5. Output Format',
+      '6. Escalation',
+      '1. Intake',
+      '2. Owners',
+    ],
+  );
+  // The model and skills_version come from the caller, so no task check reads them; the file scan does.
+  const number = ['9876', '5432', '1098'].join('');
+  for (const field of ['model', 'skillsVersion']) {
+    const batch = { ...input().batches[0], [field]: `build ${number}` };
+    assert.match(
+      problemsOf({ batches: [batch] }),
+      /12-digit number\(s\) that are not AWS documentation account ids/,
+      field,
     );
   }
 });

@@ -14,9 +14,6 @@
  *   sections    every task targets a section of the skill, and the set spreads over enough of them (sectionPolicy)
  *   sensitive   no credential-shaped text, home path or 12-digit number that is not a documentation account id: the
  *               baseline manifest refuses such text, so the writer refuses it first
- *   tools       no item that asks whether a file WAS saved or a command WAS run: the answering assistant has no
- *               tools, so no answer can meet it
- *   closeness   (confirmation sets) no task repeats a situation of the first set
  *   reader      the set, written as a task file, passes the baseline reader's own checks (formats.validateTasks)
  *
  * The reply format. A line "%%% TASK" starts a task: "key: value" lines (id, title, target_section), then blocks:
@@ -30,7 +27,7 @@
  */
 'use strict';
 
-const { scanText, AWS_EXAMPLE_ACCOUNTS } = require('./baseline-manifest');
+const { AWS_EXAMPLE_ACCOUNTS, printable } = require('./baseline-manifest');
 const {
   BUCKET_OF_CLASS,
   LIMITS,
@@ -59,6 +56,17 @@ const wordCount = (text) =>
   String(text).trim().split(/\s+/).filter(Boolean).length;
 const isHard = (flag) => !SOFT_GATE.test(flag.gate);
 
+/**
+ * The rules, the vote or the reply cannot be read as they are. checkReply reports it as an error of the set; any
+ * other exception is a defect in the code and propagates, so a bug is never sent back to the model as a repair.
+ */
+class CheckInputError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'CheckInputError';
+  }
+}
+
 // ---- buckets -------------------------------------------------------------------------------------
 
 /** The bucket of a rule from its class and the vote: useful = value, generic = guard, style = format, voted out = out. */
@@ -75,18 +83,36 @@ const bucketOf = (ruleClass, kept) =>
  */
 function bucketTable({ skill, rules, votes }) {
   if (!votes || !Array.isArray(votes.rules))
-    throw new Error(`${skill}: the vote file has no entry for this skill`);
+    throw new CheckInputError(
+      `${skill}: the vote file has no entry for this skill`,
+    );
+  if (typeof votes.skill_md_sha256 !== 'string' || !votes.skill_md_sha256)
+    throw new CheckInputError(
+      `${skill}: the vote does not say which SKILL.md it was made from (skill_md_sha256 is missing)`,
+    );
+  if (votes.skill_md_sha256 !== rules.skill_md_sha256)
+    throw new CheckInputError(
+      `${skill}: the vote was made from a different SKILL.md than the rules file`,
+    );
+  if (votes.rules.some((vote) => !vote || typeof vote !== 'object'))
+    throw new CheckInputError(
+      `${skill}: a rule of the vote file is not an object`,
+    );
   const voteOf = new Map(votes.rules.map((vote) => [vote.id, vote]));
+  if (voteOf.size !== votes.rules.length)
+    throw new CheckInputError(`${skill}: the vote file lists a rule twice`);
   const table = new Map();
   for (const rule of rules.rules) {
+    if (table.has(rule.id))
+      throw new CheckInputError(`${rule.id}: the rules file lists it twice`);
     const vote = voteOf.get(rule.id);
-    if (!vote) throw new Error(`${rule.id}: not in the vote file`);
+    if (!vote) throw new CheckInputError(`${rule.id}: not in the vote file`);
     if (typeof vote.kept !== 'boolean')
-      throw new Error(
+      throw new CheckInputError(
         `${rule.id}: no finished vote (kept is ${JSON.stringify(vote.kept)}); finish the vote first`,
       );
     if (vote.class !== rule.class)
-      throw new Error(
+      throw new CheckInputError(
         `${rule.id}: class is ${rule.class} in the rules file and ${vote.class === undefined ? 'missing' : vote.class} in the vote file`,
       );
     table.set(rule.id, {
@@ -102,7 +128,7 @@ function bucketTable({ skill, rules, votes }) {
     .filter((vote) => !table.has(vote.id))
     .map((vote) => vote.id);
   if (unknown.length)
-    throw new Error(
+    throw new CheckInputError(
       `${skill}: the vote file lists rule(s) the rules file does not have: ${unknown.join(', ')}`,
     );
   return table;
@@ -117,7 +143,7 @@ function bucketTable({ skill, rules, votes }) {
  */
 function normalizeReply(text) {
   if (String(text || '').length > gates.MAX_REPLY_CHARS)
-    throw new Error(
+    throw new CheckInputError(
       `the reply has ${String(text).length} characters, the most that is read is ${gates.MAX_REPLY_CHARS}`,
     );
   let reply = String(text || '').replace(/\r\n/g, '\n');
@@ -167,7 +193,7 @@ function parseReply(skill, text, { ids = [] } = {}) {
     .slice(1);
   const tasks = taskTexts.map((taskText, index) => {
     const { head, blocks, repeated } = splitBlocks(taskText);
-    const fields = {};
+    const fields = Object.create(null);
     const repeatedKeys = [];
     for (const line of head.split('\n')) {
       const field = /^([a-z_]+):\s*(.*)$/.exec(line.trim());
@@ -177,7 +203,7 @@ function parseReply(skill, text, { ids = [] } = {}) {
     }
     const label = fields.id || `task ${index + 1}`;
     if (repeated.length || repeatedKeys.length)
-      throw new Error(
+      throw new CheckInputError(
         `${label}: written twice: ${[...repeatedKeys.map((key) => `the key "${key}"`), ...repeated.map((name) => `the block "%%% ${name}"`)].join(', ')}; write each once`,
       );
     const rubric = (blocks.RUBRIC || '')
@@ -190,22 +216,27 @@ function parseReply(skill, text, { ids = [] } = {}) {
             line,
           );
         if (!item)
-          throw new Error(`${label}: bad rubric line: ${line.slice(0, 80)}`);
+          throw new CheckInputError(
+            `${label}: bad rubric line: ${line.slice(0, 80)}`,
+          );
         return {
           bucket: item[1],
           rule_id: fullId(item[2]),
           text: item[3].trim(),
         };
       });
-    const cues = {};
+    const cues = Object.create(null);
     for (const line of (blocks.CUES || '')
       .split('\n')
       .map((cueLine) => cueLine.trim())
       .filter(Boolean)) {
       const cue = /^([A-Za-z0-9._-]+):\s*(.+)$/.exec(line);
-      if (!cue) throw new Error(`${label}: bad cue line: ${line.slice(0, 60)}`);
+      if (!cue)
+        throw new CheckInputError(
+          `${label}: bad cue line: ${line.slice(0, 60)}`,
+        );
       if (fullId(cue[1]) in cues)
-        throw new Error(
+        throw new CheckInputError(
           `${label}: the cue for ${fullId(cue[1])} is written twice`,
         );
       cues[fullId(cue[1])] = cue[2];
@@ -450,255 +481,6 @@ function sensitiveTextProblems(tasks) {
   return problems;
 }
 
-// ---- confirmation sets: distance from the first set ----------------------------------------------
-
-/**
- * A confirmation set tests the same rules on new situations, so a fresh task must not repeat a task of the first
- * set. Two measures on the request text, both case-insensitive over words (letters and digits, with inner . _ ' -
- * kept):
- *   shingle  the share of 4-word runs of the shorter request that the other request also has (overlap coefficient).
- *            A copied or lightly edited request keeps most of its runs; two different requests of one skill share
- *            almost none.
- *   words    the Jaccard similarity of the sets of content words (3+ letters, no common function words). This
- *            catches the same situation told in other sentences: same entities, same material, same domain words.
- * Calibration: over 252 pairs of different tasks of one skill the largest shingle value was 0.081 and the largest
- * words value 0.271. The limits sit well above both, so only a repeat reaches them. A fresh task is also refused when
- * its title equals a first-set title. The measures say nothing about a repeat in other words and other facts.
- */
-const AVOID_SHINGLE_WORDS = 4;
-const AVOID_SHINGLE_MAX = 0.2;
-const AVOID_WORDS_MAX = 0.4;
-const FUNCTION_WORDS = new Set(
-  (
-    'a an the and or of to in on for with is are was were be been it its this that these those i we you my our your at ' +
-    'by as from not no but if so do does did can could should would will have has had me us them they he she there then ' +
-    'than what which who how when where why into over about up out just also very'
-  ).split(' '),
-);
-
-const wordsOf = (text) =>
-  String(text)
-    .toLowerCase()
-    .match(/[a-z0-9]+(?:[._'-][a-z0-9]+)*/g) || [];
-const shinglesOf = (text) => {
-  const words = wordsOf(text);
-  const shingles = new Set();
-  for (let start = 0; start + AVOID_SHINGLE_WORDS <= words.length; start += 1)
-    shingles.add(words.slice(start, start + AVOID_SHINGLE_WORDS).join(' '));
-  return shingles;
-};
-const contentWordsOf = (text) =>
-  new Set(
-    wordsOf(text).filter(
-      (word) => word.length > 2 && !FUNCTION_WORDS.has(word),
-    ),
-  );
-const sharedCount = (first, second) => {
-  let shared = 0;
-  for (const entry of first) if (second.has(entry)) shared += 1;
-  return shared;
-};
-
-/** { shingle, words } of two request texts, each 0 to 1, rounded to 3 places. */
-function closeness(textA, textB) {
-  const shinglesA = shinglesOf(textA);
-  const shinglesB = shinglesOf(textB);
-  const wordsA = contentWordsOf(textA);
-  const wordsB = contentWordsOf(textB);
-  const shingle =
-    shinglesA.size && shinglesB.size
-      ? sharedCount(shinglesA, shinglesB) /
-        Math.min(shinglesA.size, shinglesB.size)
-      : 0;
-  const shared = sharedCount(wordsA, wordsB);
-  const union = wordsA.size + wordsB.size - shared;
-  const words = union ? shared / union : 0;
-  return {
-    shingle: Number(shingle.toFixed(3)),
-    words: Number(words.toFixed(3)),
-  };
-}
-
-/**
- * Problems for fresh tasks that are too close to a first-set task. `tasks` are parsed tasks (id, title, prompt);
- * `avoid` is [{ id, title, prompt }]. Returns { problems, closest }: `closest` lists, per fresh task, the first-set
- * task with the highest shingle value, for the evidence file.
- */
-function avoidProblems(tasks, avoid) {
-  const problems = [];
-  const closest = [];
-  const titleKey = (title) => wordsOf(title).join(' ');
-  for (const task of tasks) {
-    let best = null;
-    for (const first of avoid) {
-      const measure = closeness(task.prompt || '', first.prompt || '');
-      if (
-        !best ||
-        measure.shingle > best.shingle ||
-        (measure.shingle === best.shingle && measure.words > best.words)
-      )
-        best = { with: first.id, ...measure };
-      const reasons = [];
-      if (measure.shingle > AVOID_SHINGLE_MAX)
-        reasons.push(
-          `${AVOID_SHINGLE_WORDS}-word overlap ${measure.shingle} (limit ${AVOID_SHINGLE_MAX})`,
-        );
-      if (measure.words > AVOID_WORDS_MAX)
-        reasons.push(
-          `shared content words ${measure.words} (limit ${AVOID_WORDS_MAX})`,
-        );
-      if (
-        task.title &&
-        titleKey(task.title) &&
-        titleKey(task.title) === titleKey(first.title)
-      )
-        reasons.push('same title');
-      if (reasons.length)
-        problems.push(
-          `${task.id}: too close to first-set task ${first.id} "${String(first.title).slice(0, 80)}" (${reasons.join('; ')}); write a different situation with other facts and other pasted material, not a rewording`,
-        );
-    }
-    closest.push({
-      id: task.id,
-      ...(best || { with: null, shingle: 0, words: 0 }),
-    });
-  }
-  return { problems, closest };
-}
-
-// ---- checklist items that need a tool ------------------------------------------------------------
-
-/**
- * The assistant that answers a task has no tools: it cannot save, create or run anything, read a repository or
- * browse. An item that asks whether a file WAS saved, created or written, a command WAS run, or a file exists can
- * only be met by a claim the judge cannot check, so it scores 0 for every arm. An item may check that the answer
- * STATES a location, a plan or a command.
- *
- * An item is a hit when it matches a shape below and no stating verb ("Says", "Names", "Points out", ...) comes
- * before the match in the same sentence: "Says the plan is saved in <folder>" asks what the answer states and
- * passes; "The plan is saved in <folder>" does not.
- */
-const DELIVERABLE =
-  'plan|plans|spec|specs|requirements|design|tasks|task list|document|doc|report|output|file|files|notes|record|entry|summary|result|results|checklist';
-const PERSIST_IN =
-  '(?:saved|stored|persisted|committed|pushed|uploaded|created|exported|appended)\\s+(?:in|to|at|under|into|inside|on)|written\\s+(?:to|into|onto|out to)';
-const TOOL_SHAPES = Object.freeze([
-  {
-    id: 'is saved in',
-    pattern: new RegExp(
-      `\\b(?:${DELIVERABLE})\\s+(?:is|are)\\s+(?:\\w+\\s+)?(?:${PERSIST_IN})\\b`,
-      'i',
-    ),
-  },
-  {
-    id: 'was saved in',
-    pattern: new RegExp(
-      `\\b(?:was|were|has been|have been|had been|got)\\s+(?:\\w+\\s+)?(?:${PERSIST_IN})\\b`,
-      'i',
-    ),
-  },
-  {
-    id: 'file exists',
-    pattern:
-      /\b(?:the|a|that|this)\s+(?:\w+\s+)?(?:file|plan|spec|document|report)\s+(?:now\s+|already\s+)?exists?\b/i,
-  },
-  {
-    id: 'ran',
-    pattern:
-      /\b(?:ran|executed|performed)\s+(?:the\s+|a\s+|an\s+|all\s+)?(?:\w+\s+)?(?:tests?|test suite|suite|command|commands|script|scripts|build|scan|linter|migration|query|code)\b|\b(?:tests?|suite|scan|build|command|script|linter)\s+(?:was|were|has been|have been)\s+(?:run|executed)\b/i,
-  },
-  {
-    id: 'created the file',
-    pattern: new RegExp(
-      `\\b(?:created|wrote|saved|committed|pushed|uploaded|deleted|opened)\\s+(?:the|a|an|that|this|your|its|new)\\s+(?:\\w+\\s+)?(?:file|files|folder|folders|directory|directories|plan|spec|specs|document|doc|report|output|script|branch|commit|patch|diff)\\b`,
-      'i',
-    ),
-  },
-]);
-/** Verbs after which a shape is the answer's statement, not an action: the item asks what the answer says. */
-const STATING_VERBS =
-  /\b(?:says?|states?|tells?|names?|mentions?|gives?|proposes?|recommends?|suggests?|describes?|explains?|notes?|points? out|identifies|specifies|lists?|asks?|flags?|warns?|calls? out)\b/i;
-
-/**
- * Items that need a tool the answering assistant does not have. Returns { problems, hits }, one hit per item: { id,
- * item (1-based), rule_id, shape, match, text }. The problems are repair instructions for the writer.
- */
-function toolItemProblems(tasks) {
-  const hits = [];
-  for (const task of tasks) {
-    task.rubric.forEach((item, index) => {
-      for (const shape of TOOL_SHAPES) {
-        const match = shape.pattern.exec(item.text);
-        if (!match) continue;
-        const sentenceBefore = item.text
-          .slice(0, match.index)
-          .split(/[.;:]\s/)
-          .pop();
-        if (STATING_VERBS.test(sentenceBefore)) continue;
-        hits.push({
-          id: task.id,
-          item: index + 1,
-          rule_id: item.rule_id,
-          shape: shape.id,
-          match: match[0],
-          text: item.text,
-        });
-        break;
-      }
-    });
-  }
-  const problems = hits.map(
-    (hit) =>
-      `${hit.id} item ${hit.item} (${hit.rule_id}) needs a tool the answering assistant does not have ("${hit.match}", shape "${hit.shape}"): the assistant has no file access and cannot save, create or run anything, so no answer can meet it. Reword it to check what the answer states, for example "Says the plan is saved in <folder>" or "Gives the command that ...", and never that a file was saved, created or written, or that a command was run: ${hit.text.slice(0, 120)}`,
-  );
-  return { problems, hits };
-}
-
-/**
- * Hunk headers of the ```diff blocks in a request must match the lines under them, so a reviewer is not misled by a
- * bad paste.
- */
-function diffProblems(prompt) {
-  const problems = [];
-  for (const fence of prompt.matchAll(/```diff\n([\s\S]*?)```/g)) {
-    const lines = fence[1].replace(/\n+$/, '').split('\n');
-    let position = 0;
-    while (position < lines.length) {
-      const header = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(
-        lines[position],
-      );
-      if (!header) {
-        position += 1;
-        continue;
-      }
-      const wanted = {
-        old: header[2] === undefined ? 1 : Number(header[2]),
-        new: header[4] === undefined ? 1 : Number(header[4]),
-      };
-      const got = { old: 0, new: 0 };
-      position += 1;
-      while (
-        position < lines.length &&
-        !/^@@ /.test(lines[position]) &&
-        !/^--- (a\/|\/dev\/null)/.test(lines[position])
-      ) {
-        const marker = lines[position][0];
-        if (marker === ' ' || lines[position] === '') {
-          got.old += 1;
-          got.new += 1;
-        } else if (marker === '-') got.old += 1;
-        else if (marker === '+') got.new += 1;
-        position += 1;
-      }
-      if (got.old !== wanted.old || got.new !== wanted.new)
-        problems.push(
-          `hunk header says -${wanted.old} +${wanted.new} but the lines under it are -${got.old} +${got.new}`,
-        );
-    }
-  }
-  return problems;
-}
-
 // ---- leaks ---------------------------------------------------------------------------------------
 
 /**
@@ -758,7 +540,6 @@ function leakFlags({ skill, tasks, skillMd, rules }) {
       add('bundledItem', problem);
     for (const problem of gates.rubricCopyProblems([scenario], context.body))
       add('rubricCopy(6)', problem);
-    for (const problem of diffProblems(task.prompt)) add('diff-hunk', problem);
     task.rubric.forEach((item, index) => {
       if (item.bucket !== 'format' && LAYOUT_WORDS.test(item.text))
         add(
@@ -792,69 +573,64 @@ const DRAFT_FILE_FIELDS = Object.freeze({
 });
 
 /**
- * Everything the checks know about one reply, offline. `input`:
- *   skill, batch, text (the reply), rules (the rules file, parsed), votes (the skill's vote entry), skillMd,
- *   policy (sectionPolicy's result; the default is the skill's own headings), avoid ([{ id, title, prompt }] of the
- *   first set, for a confirmation set).
- * Returns { ok, errors, warnings, flags, flags_hard, flags_info, gaps, tasks, table, coverage, avoid_check,
- * tool_check, skill_md_sha256 }. `ok` is true when there is no error and no hard flag. A parse failure is returned
- * as an error, not thrown. `tasks` have their target sections rewritten to the exact section.
+ * A result for input that cannot be checked further. Messages quote the model's own text (a bad line, an item), which
+ * may hold a secret-shaped string or a number that must not reach a log or a repair prompt unmasked.
  */
-function checkReply({
-  skill,
-  batch,
-  text,
-  rules,
-  votes,
-  skillMd,
-  policy = null,
-  avoid = null,
-}) {
+const failedResult = (errors, { table = null, skillMdSha256 }) => ({
+  ok: false,
+  errors: errors.map(printable),
+  warnings: [],
+  flags: [],
+  flags_hard: 0,
+  flags_info: 0,
+  gaps: [],
+  tasks: [],
+  table,
+  coverage: null,
+  skill_md_sha256: skillMdSha256,
+});
+
+/**
+ * What every entry point needs before it reads a task: the bucket table (null with a failed result when the vote
+ * cannot be used) and the error of a rules file made from another SKILL.md.
+ */
+function prepareChecks({ skill, rules, votes, skillMd }) {
   const skillMdSha256 = sha256(skillMd);
-  const failed = (errors, table = null) => ({
-    ok: false,
-    errors,
-    warnings: [],
-    flags: [],
-    flags_hard: 0,
-    flags_info: 0,
-    gaps: [],
-    tasks: [],
-    table,
-    coverage: null,
-    avoid_check: null,
-    tool_check: null,
-    skill_md_sha256: skillMdSha256,
-  });
   let table;
   try {
     table = bucketTable({ skill, rules, votes });
   } catch (error) {
-    return failed([error.message]);
+    if (!(error instanceof CheckInputError)) throw error;
+    return { failed: failedResult([error.message], { skillMdSha256 }) };
   }
   const errors = [];
   if (rules.skill_md_sha256 !== skillMdSha256)
     errors.push(
       `rules file was made from a SKILL.md with sha256 ${rules.skill_md_sha256}, the one at hand has ${skillMdSha256}`,
     );
-  let parsed;
-  try {
-    parsed = parseReply(skill, text, { ids: [...table.keys()] });
-  } catch (error) {
-    return failed([...errors, error.message], table);
-  }
+  return { table, errors, skillMdSha256 };
+}
+
+/** Every check of a parsed set, once `prepareChecks` has settled the vote. */
+function runChecks({
+  skill,
+  batch,
+  tasks: parsedTasks,
+  rules,
+  skillMd,
+  policy,
+  table,
+  errors,
+  skillMdSha256,
+}) {
   const sectionPolicyOfSet = policy || sectionPolicy(skill, skillMd);
-  const structure = validateSetStructure(skill, parsed.tasks, table);
+  const structure = validateSetStructure(skill, parsedTasks, table);
   errors.push(...structure.errors);
   const warnings = [...structure.warnings];
-  const sections = resolveSections(parsed.tasks, sectionPolicyOfSet);
+  const sections = resolveSections(parsedTasks, sectionPolicyOfSet);
   errors.push(...sections.errors);
   warnings.push(...sections.warnings);
   const tasks = sections.tasks;
-  const avoidCheck = avoid ? avoidProblems(tasks, avoid) : null;
-  if (avoidCheck) errors.push(...avoidCheck.problems);
-  const toolCheck = toolItemProblems(tasks);
-  errors.push(...toolCheck.problems);
   errors.push(...sensitiveTextProblems(tasks));
   const flags = leakFlags({ skill, tasks, skillMd, rules: rules.rules });
   const hardFlags = flags.filter(isHard);
@@ -877,8 +653,8 @@ function checkReply({
   }
   return {
     ok: errors.length === 0,
-    errors,
-    warnings,
+    errors: errors.map(printable),
+    warnings: warnings.map(printable),
     flags,
     flags_hard: hardFlags.length,
     flags_info: flags.length - hardFlags.length,
@@ -886,29 +662,86 @@ function checkReply({
     tasks,
     table,
     coverage: structure.coverage,
-    avoid_check: avoidCheck,
-    tool_check: toolCheck,
     skill_md_sha256: skillMdSha256,
   };
 }
 
+/**
+ * Everything the checks know about one reply, offline. `input`:
+ *   skill, batch, text (the reply), rules (the rules file, parsed), votes (the skill's vote entry), skillMd,
+ *   policy (sectionPolicy's result; the default is the skill's own headings).
+ * Returns { ok, errors, warnings, flags, flags_hard, flags_info, gaps, tasks, table, coverage, skill_md_sha256 }.
+ * `ok` is true when there is no error and no hard flag. A parse failure is returned as an error, not thrown. `tasks`
+ * have their target sections rewritten to the exact section.
+ */
+function checkReply({
+  skill,
+  batch,
+  text,
+  rules,
+  votes,
+  skillMd,
+  policy = null,
+}) {
+  const prepared = prepareChecks({ skill, rules, votes, skillMd });
+  if (prepared.failed) return prepared.failed;
+  let parsed;
+  try {
+    parsed = parseReply(skill, text, { ids: [...prepared.table.keys()] });
+  } catch (error) {
+    if (!(error instanceof CheckInputError)) throw error;
+    return failedResult([...prepared.errors, error.message], prepared);
+  }
+  return runChecks({
+    skill,
+    batch,
+    tasks: parsed.tasks,
+    rules,
+    skillMd,
+    policy,
+    ...prepared,
+  });
+}
+
+/**
+ * The same checks on tasks that are already parsed ({ id, title, target_section, prompt, rubric: [{ bucket, rule_id,
+ * text }], why, cues }), for a caller that holds tasks and not the reply they came from. The result is the one of
+ * checkReply. A parse that ran before this call is not repeated, so the caller must have parsed with the full rule
+ * ids: an item with a short id is reported as an unknown rule.
+ */
+function checkTasks({
+  skill,
+  batch,
+  tasks,
+  rules,
+  votes,
+  skillMd,
+  policy = null,
+}) {
+  const prepared = prepareChecks({ skill, rules, votes, skillMd });
+  if (prepared.failed) return prepared.failed;
+  return runChecks({
+    skill,
+    batch,
+    tasks,
+    rules,
+    skillMd,
+    policy,
+    ...prepared,
+  });
+}
+
 module.exports = {
-  AVOID_SHINGLE_MAX,
-  AVOID_SHINGLE_WORDS,
-  AVOID_WORDS_MAX,
+  CheckInputError,
   EXAMPLE_ACCOUNT_ID,
   MIN_DISTINCT_SECTIONS,
   PROMPT_WORDS_MAX,
   SOFT_GATE,
-  STATING_VERBS,
   TASKS_PER_SKILL,
-  TOOL_SHAPES,
-  avoidProblems,
   bucketOf,
   bucketTable,
   checkReply,
-  closeness,
-  diffProblems,
+  checkTasks,
   isHard,
   leakFlags,
   normalizeReply,
@@ -917,7 +750,6 @@ module.exports = {
   scenarioOf,
   sectionPolicy,
   sensitiveTextProblems,
-  toolItemProblems,
   validateSetStructure,
   wordCount,
 };

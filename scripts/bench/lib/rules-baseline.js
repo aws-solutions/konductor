@@ -8,9 +8,11 @@
  *   tasks-<batch>.buckets.json    for each checklist item, its bucket and the rule it checks
  *
  * The writer's own files carry more than the bench reads (a rule's vote, a task's cue lines). The emitter keeps the
- * fields the formats define and reports what it dropped. It never trusts that the result is readable: before it
- * returns, every file is checked by the readers' own validators (formats.js) and scanned for text the baseline
- * manifest refuses, and any problem throws EmitError. Nothing is returned for a skill that has a problem.
+ * fields the formats define and reports what it dropped. It trusts nothing it is handed: it runs the checks that
+ * decide whether a model's rules and tasks are acceptable (checkRulesData for the rules, checkTasks for each batch of
+ * tasks), so nothing those checks reject is emitted whichever way the caller got it. Before it returns, every file is
+ * also checked by the readers' own validators (formats.js) and scanned for text the baseline manifest refuses. Any
+ * problem, including input of the wrong shape, throws EmitError. Nothing is returned for a skill that has a problem.
  *
  * Three rules keep the files consistent with what the readers compute:
  *   - `rules_sha256` of every task file is the SHA-256 of the exact bytes of the rules.json text this call returns,
@@ -25,13 +27,21 @@
 const { printable, scanFile } = require('./baseline-manifest');
 const {
   BUCKET_OF_CLASS,
+  SKILL_NAME,
   validateBuckets,
   validateRules,
   validateTasks,
 } = require('./formats');
 const { sha256 } = require('./provenance');
-const { RULE_KEYS } = require('./rules-extract-checks');
-const { bucketTable, scenarioOf } = require('./rules-task-checks');
+const { RULE_KEYS, checkRulesData } = require('./rules-extract-checks');
+const {
+  MIN_DISTINCT_SECTIONS,
+  bucketTable,
+  checkTasks,
+  scenarioOf,
+  sectionPolicy,
+} = require('./rules-task-checks');
+const { MAX_REPLY_CHARS } = require('./writer-gates');
 
 const FORMAT_VERSION = 1;
 const RULES_FILE_KEYS = Object.freeze([
@@ -69,7 +79,130 @@ function pickKeys(source, keys) {
 const timestampOf = (value) =>
   value instanceof Date ? value.toISOString() : value;
 
-/** The rules file as the reader's format has it, and the fields that were left out of it. */
+const isObject = (value) =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+/**
+ * Why `policy` is not a section policy the task checks may use, one line each. A policy lowers or replaces what a set
+ * must target, so it is held to what sectionPolicy would have produced: a skill's own headings keep the default
+ * minimum, and a skill with its own list names only bullet labels of SKILL.md.
+ */
+function policyProblems(policy, skill, skillMd) {
+  if (policy === null || policy === undefined) return [];
+  if (
+    !isObject(policy) ||
+    !Array.isArray(policy.sections) ||
+    typeof policy.override !== 'boolean'
+  )
+    return [
+      'policy is not a section policy ({ sections, min, override }, as sectionPolicy returns)',
+    ];
+  if (policy.override) {
+    try {
+      sectionPolicy(skill, skillMd, {
+        targetSections: Object.fromEntries([
+          [skill, { sections: policy.sections, min_distinct: policy.min }],
+        ]),
+      });
+      return [];
+    } catch (error) {
+      return [`policy: ${error.message}`];
+    }
+  }
+  const problems = [];
+  const { sections, min } = policy;
+  if (
+    !sections.length ||
+    sections.some((name) => typeof name !== 'string' || !name.trim()) ||
+    new Set(sections).size !== sections.length
+  )
+    problems.push(
+      'policy.sections must be a list of distinct, non-empty names',
+    );
+  if (!Number.isInteger(min) || min < MIN_DISTINCT_SECTIONS)
+    problems.push(
+      `policy.min must be a whole number of at least ${MIN_DISTINCT_SECTIONS} unless the policy lists its own sections (override)`,
+    );
+  return problems;
+}
+
+/** The characters of text in one parsed task: the fields the checks read. */
+const taskChars = (task) =>
+  [
+    task.title,
+    task.prompt,
+    task.why,
+    task.target_section,
+    ...task.rubric.map((item) => item.text),
+  ]
+    .filter((value) => typeof value === 'string')
+    .reduce((sum, value) => sum + value.length, 0);
+
+/**
+ * Why `input` cannot be read at all, one line each. This runs first so that input of the wrong shape (a null rule, a
+ * batch that is not an object, an invalid date) is an EmitError and never a TypeError out of a check.
+ */
+function shapeProblems({ skill, skillMd, rules, votes, batches, policy }) {
+  const problems = [];
+  if (typeof skill !== 'string' || !SKILL_NAME.test(skill))
+    problems.push('skill is not a valid skill folder name');
+  if (typeof skillMd !== 'string') problems.push('skillMd is not a string');
+  if (!isObject(rules)) problems.push('rules is not an object');
+  else if (
+    Array.isArray(rules.rules) &&
+    !rules.rules.every((rule) => isObject(rule))
+  )
+    problems.push('a rule of rules.json is not an object');
+  if (!isObject(votes) || !Array.isArray(votes.rules))
+    problems.push('votes is not an entry with a rules list');
+  if (
+    typeof skill === 'string' &&
+    SKILL_NAME.test(skill) &&
+    typeof skillMd === 'string'
+  )
+    problems.push(...policyProblems(policy, skill, skillMd));
+  if (!Array.isArray(batches) || !batches.length) {
+    problems.push('no batch of tasks was given');
+    return problems;
+  }
+  batches.forEach((entry, index) => {
+    const where = `batch ${index + 1}`;
+    if (!isObject(entry)) return problems.push(`${where} is not an object`);
+    if (typeof entry.batch !== 'string')
+      problems.push(`${where}: batch is not a string`);
+    if (
+      !Array.isArray(entry.tasks) ||
+      !entry.tasks.every(
+        (task) =>
+          isObject(task) &&
+          Array.isArray(task.rubric) &&
+          task.rubric.every((item) => isObject(item)) &&
+          (task.cues === undefined || isObject(task.cues)),
+      )
+    )
+      problems.push(
+        `${where}: tasks must be a list of parsed tasks (objects with a rubric list of objects)`,
+      );
+    else if (
+      entry.tasks.reduce((sum, task) => sum + taskChars(task), 0) >
+      MAX_REPLY_CHARS
+    )
+      problems.push(
+        `${where}: the tasks hold more than ${MAX_REPLY_CHARS} characters of text, the most that is read`,
+      );
+    if (
+      entry.generatedAt instanceof Date &&
+      Number.isNaN(entry.generatedAt.getTime())
+    )
+      problems.push(`${where}: generatedAt is an invalid date`);
+  });
+  return problems;
+}
+
+/**
+ * The rules file as the reader's format has it, the same without its `format_version` (the form the extract step
+ * writes and checkRulesData reads), and the fields that were left out.
+ */
 function rulesFileOf(rules) {
   const dropped = [];
   const { picked, dropped: droppedTop } = pickKeys(rules, RULES_FILE_KEYS);
@@ -89,8 +222,10 @@ function rulesFileOf(rules) {
         return pickedRule;
       })
     : picked.rules;
+  const data = { ...picked, rules: kept };
   return {
-    file: { format_version: FORMAT_VERSION, ...picked, rules: kept },
+    file: { format_version: FORMAT_VERSION, ...data },
+    data,
     dropped,
   };
 }
@@ -127,36 +262,44 @@ function bucketsFileOf({ skill, batch, table, tasks }) {
  *   skill     the skill's folder name
  *   skillMd   the text of its SKILL.md, a string: the quotes are checked against it and its hash must be the rules'
  *   rules     the rules file as the extract step wrote it
- *   votes     the skill's entry of the vote file: { rules: [{ id, class, kept }] }
- *   batches   [{ batch, tasks, model, skillsVersion, generatedAt? }]; `tasks` are parsed tasks (rules-task-checks.js
- *             parseReply or checkReply), `model` is the model that wrote them, `skillsVersion` names the skills
- *             checkout, `generatedAt` is a Date or an ISO UTC string and defaults to the clock
+ *   votes     the skill's entry of the vote file: { skill_md_sha256, rules: [{ id, class, kept }] }. The hash must be
+ *             the rules' (rules-task-checks.js bucketTable)
+ *   batches   [{ batch, tasks, model, skillsVersion, generatedAt? }]; `tasks` are parsed tasks (the `tasks` of a
+ *             checkReply result, or the output of parseReply), `model` is the model that wrote them, `skillsVersion`
+ *             names the skills checkout, `generatedAt` is a Date or an ISO UTC string and defaults to the clock
+ *   policy    optional: the section policy the tasks were checked with (rules-task-checks.js sectionPolicy), for a
+ *             skill that lists its own sections. The default is the headings of SKILL.md.
  * `options.now`: the clock, for tests.
  *
  * Returns { skill, rulesSha256, files: [{ name, text }], dropped }. `name` is relative to the skill's folder:
  * rules.json first, then each batch's tasks file and sidecar in batch order. Throws EmitError.
  */
-function emitBaseline(
-  { skill, skillMd, rules, votes, batches },
-  { now = () => new Date() } = {},
-) {
+function emitBaseline(input, { now = () => new Date() } = {}) {
+  const { skill, skillMd, rules, votes, batches, policy = null } = input || {};
   const problems = [];
   const fail = () => {
-    throw new EmitError(skill, problems.map(printable));
+    throw new EmitError(
+      typeof skill === 'string' ? skill.slice(0, 60) : 'baseline',
+      problems.map(printable),
+    );
   };
-  if (!Array.isArray(batches) || !batches.length)
-    problems.push('no batch of tasks was given');
-  const batchNames = (batches || []).map((entry) => entry.batch);
+  problems.push(...shapeProblems(input || {}));
+  if (problems.length) fail();
+  const batchNames = batches.map((entry) => entry.batch);
   for (const name of new Set(
     batchNames.filter((name, index) => batchNames.indexOf(name) !== index),
   ))
     problems.push(`batch "${name}" is given twice`);
-  if (rules && rules.skill_md_sha256 !== sha256(skillMd))
+  if (rules.skill_md_sha256 !== sha256(skillMd))
     problems.push(
       'rules.json was made from another SKILL.md than the one given, so its quotes cannot be checked',
     );
-  const { file: rulesFile, dropped } = rulesFileOf(rules || {});
+  const { file: rulesFile, data: rulesData, dropped } = rulesFileOf(rules);
+  // The extract step's own checks, on the file the reader will see: shape, quotes, leak gates, sensitive text.
   problems.push(
+    ...checkRulesData({ skill, data: rulesData, skillMd }).errors.map(
+      (message) => `rules.json: ${message}`,
+    ),
     ...validateRules(rulesFile, { skill, skillMd }).errors.map(
       (message) => `rules.json: ${message}`,
     ),
@@ -171,13 +314,34 @@ function emitBaseline(
     fail();
   }
 
+  // The task checks run on every batch before anything is built, and their tasks (target sections resolved to the
+  // exact heading) are the ones emitted.
+  const checkedBatches = batches.map((entry) => {
+    const checked = checkTasks({
+      skill,
+      batch: entry.batch,
+      tasks: entry.tasks.map((task) => ({
+        ...task,
+        cues: task.cues || Object.create(null),
+      })),
+      rules: rulesFile,
+      votes,
+      skillMd,
+      policy,
+    });
+    for (const message of checked.errors)
+      problems.push(`tasks-${entry.batch}.json: ${message}`);
+    return { entry, tasks: checked.tasks };
+  });
+  if (problems.length) fail();
+
   // The hash is of the bytes that will be on disk, so it is taken from the final text, not from the object.
   const rulesText = renderJson(rulesFile);
   const rulesSha256 = sha256(Buffer.from(rulesText, 'utf8'));
   const files = [{ name: 'rules.json', text: rulesText }];
 
-  for (const entry of batches) {
-    const { batch, tasks, model, skillsVersion } = entry;
+  for (const { entry, tasks } of checkedBatches) {
+    const { batch, model, skillsVersion } = entry;
     const generatedAt = timestampOf(entry.generatedAt || now());
     const scenarios = tasks.map(scenarioOf);
     const tasksFile = {

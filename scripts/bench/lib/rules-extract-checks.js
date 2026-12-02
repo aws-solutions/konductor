@@ -30,6 +30,7 @@ const {
   SKILL_NAME,
   normalizeForMatch,
 } = require('./formats');
+const { printable } = require('./baseline-manifest');
 const { sha256 } = require('./provenance');
 const { parseJson, JsonFileError } = require('./read-file');
 const {
@@ -305,7 +306,7 @@ function checkReply({ skill, text, skillMd }) {
   if (parsed.error)
     return {
       ok: false,
-      errors: [parsed.error],
+      errors: [printable(parsed.error)],
       warnings: [],
       counts: { useful: 0, generic: 0, style: 0 },
       data: null,
@@ -360,8 +361,9 @@ function checkReply({ skill, text, skillMd }) {
   const allErrors = [...errors, ...checked.errors];
   return {
     ok: allErrors.length === 0,
-    errors: allErrors,
-    warnings: checked.warnings,
+    // The messages quote the model's own text, which may hold a secret-shaped string or an account number.
+    errors: allErrors.map(printable),
+    warnings: checked.warnings.map(printable),
     counts: checked.counts,
     data: allErrors.length === 0 ? data : null,
   };
@@ -370,7 +372,6 @@ function checkReply({ skill, text, skillMd }) {
 module.exports = {
   GENERIC_MIN,
   LAYOUT_WORDS,
-  REPLY_KEYS,
   RULES_MAX,
   RULES_MIN,
   RULE_KEYS,

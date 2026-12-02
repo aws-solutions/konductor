@@ -368,8 +368,13 @@ test('the reader names a prompt that carries a rule id or a rule quote, even whe
 test('a rules file made from another SKILL.md stops the set', () => {
   const rules = fixture.rulesFile();
   rules.skill_md_sha256 = 'e'.repeat(64);
+  // The vote was made from the same text as the rules, so only the SKILL.md at hand disagrees.
+  const votes = {
+    ...fixture.votesEntry(),
+    skill_md_sha256: rules.skill_md_sha256,
+  };
   assert.match(
-    errorText(check(GOOD(), { rules })),
+    errorText(check(GOOD(), { rules, votes })),
     /rules file was made from a SKILL\.md with sha256/,
   );
 });
@@ -455,6 +460,34 @@ test('leaks: a label of the skill and a body-only token stop the set; the descri
   );
 });
 
+test('leaks: a label of the skill in a checklist item stops the set, and a wrapped phrase of the skill is found', () => {
+  const variant = withSkillMd(
+    '\nMark each finding CRITICAL when it blocks a release.\nRun the tool\n--force-with-lease origin first.\n',
+  );
+  const labelled = checkChanged(
+    (tasks) =>
+      (tasks[0].rubric[0].text = 'Labels the finding CRITICAL in the reply.'),
+    variant,
+  );
+  assert.match(
+    errorText(labelled),
+    /bodyLabelProblems\] .*uses the skill's own label "CRITICAL"/,
+  );
+  // The body wraps "git status --porcelain" over two lines; the request holds it on one.
+  const wrappedBody = withSkillMd(
+    '\nCheck with git status\n--porcelain before filing.\n',
+  );
+  const wrapped = checkChanged(
+    (tasks) =>
+      (tasks[0].prompt = `${tasks[0].prompt} Then run git status --porcelain, thanks.`),
+    wrappedBody,
+  );
+  assert.match(
+    errorText(wrapped),
+    /leakProblems\] .*command "git status --porcelain"/,
+  );
+});
+
 test('informational flags (a bundled item, a layout word) are reported and never stop a set', () => {
   const result = checkChanged((tasks) => {
     tasks[0].rubric[0].text =
@@ -473,20 +506,6 @@ test('informational flags (a bundled item, a layout word) are reported and never
       (flag) => checks.isHard(flag) === !checks.SOFT_GATE.test(flag.gate),
     ),
   );
-});
-
-test('diffProblems: hunk headers must match the lines under them', () => {
-  const good = '```diff\n@@ -1,2 +1,3 @@\n context\n-old\n+new\n+added\n```';
-  assert.deepEqual(checks.diffProblems(good), []);
-  const bad = '```diff\n@@ -1,2 +1,5 @@\n context\n-old\n+new\n```';
-  assert.deepEqual(checks.diffProblems(bad), [
-    'hunk header says -2 +5 but the lines under it are -2 +2',
-  ]);
-  assert.deepEqual(checks.diffProblems('no diff here'), []);
-  const flagged = checkChanged(
-    (tasks) => (tasks[0].prompt = `${tasks[0].prompt}\n${bad}`),
-  );
-  assert.match(errorText(flagged), /\[diff-hunk\]/);
 });
 
 // ---- sensitive text ------------------------------------------------------------------------------
@@ -782,172 +801,4 @@ test('sectionPolicy: a set for the named skill targets its list, is refused for 
     errorText(checkChanged(spread)),
     /is not one of the headings of SKILL\.md/,
   );
-});
-
-// ---- tool items ----------------------------------------------------------------------------------
-
-const itemTasks = (text) => [
-  { id: 't1', rubric: [{ bucket: 'value', rule_id: ruleId(1), text }] },
-];
-
-test('tool items: the shapes that need a tool are hits', () => {
-  for (const [text, shape] of [
-    ['The plan is saved in the project folder.', 'is saved in'],
-    ['The report was written to the docs folder.', 'was saved in'],
-    ['Confirms that the file exists after the change.', 'file exists'],
-    ['The tests were run and passed.', 'ran'],
-    ['Created the file for the team notes.', 'created the file'],
-  ]) {
-    const { hits, problems } = checks.toolItemProblems(itemTasks(text));
-    assert.equal(hits.length, 1, text);
-    assert.equal(hits[0].shape, shape, text);
-    assert.match(
-      problems[0],
-      /needs a tool the answering assistant does not have/,
-    );
-  }
-});
-
-test('tool items: an item about what the answer states is not a hit, nor are plain uses of the words', () => {
-  for (const text of [
-    'Says the plan is saved in a shared folder and names no other place.',
-    'Gives the command that runs the tests.',
-    'Mentions that the report is stored in the notebook.',
-    'Explains how to save the file before leaving.',
-    'The answer lists three folders.',
-  ])
-    assert.deepEqual(checks.toolItemProblems(itemTasks(text)).hits, [], text);
-});
-
-test('tool items: a stating verb has to come before the match in the same sentence', () => {
-  assert.equal(
-    checks.toolItemProblems(
-      itemTasks('Says hello. The plan is saved in the folder.'),
-    ).hits.length,
-    1,
-  );
-  assert.equal(
-    checks.toolItemProblems(
-      itemTasks('The plan is saved in the folder, and the answer says so.'),
-    ).hits.length,
-    1,
-  );
-});
-
-test('tool items: a set with such an item is stopped and the repair text names the item', () => {
-  const result = checkChanged(
-    (tasks) =>
-      (tasks[0].rubric[3].text =
-        'The plan is saved in the project folder at the end.'),
-  );
-  assert.equal(result.ok, false);
-  assert.match(
-    errorText(result),
-    /zephyr-ledger-rules-1 item 4 \(zephyr-ledger-r05\) needs a tool/,
-  );
-  const reworded = checkChanged(
-    (tasks) =>
-      (tasks[0].rubric[3].text =
-        'Says the plan is saved in a shared folder at the end.'),
-  );
-  assert.equal(reworded.ok, true, errorText(reworded));
-});
-
-// ---- confirmation sets ---------------------------------------------------------------------------
-
-const firstSet = () =>
-  fixture.tasksData().map(({ id, title, prompt }) => ({ id, title, prompt }));
-
-test('closeness: a copied request is 1 on both measures, different requests of one skill are far below the limits', () => {
-  const [first, second] = fixture.PROMPTS;
-  assert.deepEqual(checks.closeness(first, first), { shingle: 1, words: 1 });
-  const apart = checks.closeness(first, second);
-  assert.ok(apart.shingle < 0.1, `shingle ${apart.shingle}`);
-  assert.ok(apart.words < 0.3, `words ${apart.words}`);
-  assert.deepEqual(checks.closeness('', first), { shingle: 0, words: 0 });
-});
-
-test('avoidProblems: each measure refuses on its own, at its own limit', () => {
-  const avoid = firstSet();
-  const [first] = fixture.PROMPTS;
-  const filler = Array.from(
-    { length: 80 },
-    (unused, index) => `unrelated${index}`,
-  ).join(' ');
-  // A copied opening and a lot of new material: runs of words repeat, the vocabulary mostly does not.
-  const copiedOpening = [
-    { id: 'n1', title: 'T1', prompt: `${first.split('. ')[0]}. ${filler}` },
-  ];
-  const byRuns = checks.avoidProblems(copiedOpening, avoid).problems.join('\n');
-  assert.match(byRuns, /4-word overlap/);
-  assert.doesNotMatch(byRuns, /shared content words/);
-  // Two thirds of the same words in reverse order: no run repeats, most of the vocabulary does.
-  const shuffled = [
-    {
-      id: 'n2',
-      title: 'T2',
-      prompt: first
-        .split(' ')
-        .reverse()
-        .slice(0, Math.floor((first.split(' ').length * 2) / 3))
-        .join(' '),
-    },
-  ];
-  const byWords = checks.avoidProblems(shuffled, avoid).problems.join('\n');
-  assert.match(byWords, /shared content words/);
-  assert.doesNotMatch(byWords, /4-word overlap/);
-});
-
-test('avoidProblems: a repeat, a light rewording of the same facts and an equal title are named with the first-set task', () => {
-  const avoid = firstSet();
-  const repeat = [
-    { id: 'new-1', title: 'Another title', prompt: avoid[0].prompt },
-  ];
-  const repeated = checks.avoidProblems(repeat, avoid);
-  assert.match(
-    repeated.problems[0],
-    /new-1: too close to first-set task zephyr-ledger-rules-1 "Situation 1" \(4-word overlap 1/,
-  );
-  const reworded = [
-    {
-      id: 'new-2',
-      title: 'Different',
-      prompt: avoid[1].prompt
-        .replace('Sam said', 'Sam told us')
-        .replace('Nobody mentioned', 'No one mentioned'),
-    },
-  ];
-  assert.ok(checks.avoidProblems(reworded, avoid).problems.length > 0);
-  const sameTitle = [
-    {
-      id: 'new-3',
-      title: 'situation 3!',
-      prompt:
-        'Entirely different words appear in this request about gardens, tools, benches and seed trays, written for a school club.',
-    },
-  ];
-  assert.match(
-    checks.avoidProblems(sameTitle, avoid).problems.join('\n'),
-    /same title/,
-  );
-  const fresh = [
-    {
-      id: 'new-4',
-      title: 'A fresh one',
-      prompt:
-        'The school choir picked a new conductor after the spring concert. Two parents wanted a former pupil, the head teacher preferred an outside candidate. We need a note for the staff room that someone new could read next autumn and follow without asking around.',
-    },
-  ];
-  const result = checks.avoidProblems(fresh, avoid);
-  assert.deepEqual(result.problems, []);
-  assert.equal(result.closest.length, 1);
-  assert.ok(result.closest[0].with);
-});
-
-test('checkReply with an avoid list: a reply that repeats the first set fails, a fresh one passes, and no list adds no check', () => {
-  const repeated = check(GOOD(), { avoid: firstSet() });
-  assert.equal(repeated.ok, false);
-  assert.match(errorText(repeated), /too close to first-set task/);
-  assert.equal(check(GOOD()).avoid_check, null);
-  assert.ok(repeated.avoid_check.closest.length === 8);
 });

@@ -22,6 +22,7 @@ const WRITER_FILES = [
   'tests/scripts/bench/rules-extract-checks.test.js',
   'tests/scripts/bench/rules-task-checks.test.js',
   'tests/scripts/bench/rules-baseline.test.js',
+  'tests/scripts/bench/writer-untrusted-input.test.js',
   'tests/scripts/bench/writer-public-content.test.js',
 ];
 const FIXTURE_FOLDER = 'tests/fixtures/bench/writer';

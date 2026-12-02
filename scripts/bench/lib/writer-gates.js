@@ -26,6 +26,7 @@
 const crypto = require('crypto');
 
 const { scanText } = require('./baseline-manifest');
+const { LIMITS } = require('./formats');
 
 const FORBIDDEN = Object.freeze([
   'skill',
@@ -198,9 +199,14 @@ const YEAR = /^(?:19|20)\d\d$/;
 const COMMAND_TOOLS =
   'npm|npx|yarn|pnpm|git|docker|kubectl|aws|cdk|pytest|jest|gh';
 const MULTI_LEVEL_TOOLS = 'gh|aws|kubectl|docker';
-/** An argument that makes a command specific: a flag, or something shaped like a path, a ref, a number or key=value. */
+/**
+ * An argument that makes a command specific: a flag, or something shaped like a path, a ref, a number or key=value.
+ * The second form is "a run of argument characters that holds at least one of . / ~ @ : = or a digit", written as a
+ * lookahead and a plain run so the engine never splits one long run between two overlapping stars: that split is
+ * quadratic on a long token, and the text it reads is a model's reply.
+ */
 const COMMAND_ARGUMENT =
-  '(?:-{1,2}[A-Za-z][\\w-]*|[\\w.~/@:=-]*[./~@:=\\d][\\w.~/@:=-]*)';
+  '(?:-{1,2}[A-Za-z][\\w-]*|(?=[\\w.~/@:=-]*[./~@:=\\d])[\\w.~/@:=-]+)';
 /** A backtick span is only considered between these lengths. */
 const BACKTICK_LENGTH = Object.freeze({ min: 3, max: 60 });
 const BARE_COMMAND = new RegExp(
@@ -251,7 +257,12 @@ const LEAK_SIGNALS = Object.freeze([
     name: 'snake_case identifier',
     pattern: /\b[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+\b/g,
   },
-  { name: 'file path', pattern: /(?:\.{0,2}\/)?(?:[\w.-]+\/){2,}[\w.-]+/g },
+  // The lookbehind starts a match only at the beginning of a run of path characters. Without it, a long run with no
+  // slash is rescanned from every position and the time grows with the square of its length.
+  {
+    name: 'file path',
+    pattern: /(?<![\w.-])(?:\.{0,2}\/)?(?:[\w.-]+\/){2,}[\w.-]+/g,
+  },
   {
     name: 'file name',
     pattern:
@@ -287,16 +298,60 @@ const LEAK_SIGNALS = Object.freeze([
   { name: 'backtick literal', pattern: /(?<!`)`([^`\n]+)`(?!`)/g },
 ]);
 
+/**
+ * The longest run of characters with no space that is still read, 400: the reader's longest checklist item is 400
+ * characters, and a request pastes code or notes, which have spaces. Several of the patterns above rescan a run from
+ * every position inside it, so their time grows with the square of its length; a reply whose run is longer than this
+ * is refused before they read it.
+ */
+const MAX_UNBROKEN_RUN = 400;
+const UNBROKEN_RUN = new RegExp(`\\S{${MAX_UNBROKEN_RUN + 1},}`);
+
+/** The length of the first run of non-space characters over MAX_UNBROKEN_RUN in `text`, or 0. */
+function unbrokenRunIn(text) {
+  const run = UNBROKEN_RUN.exec(text);
+  return run ? run[0].length : 0;
+}
+
 /** Digits grouped by thousands separators, ungrouped: "5,000" and "5000" are one number. */
 const ungroup = (text) => String(text).replace(/(?<=\d),(?=\d{3}(?!\d))/g, '');
 
-/** Whether `token` occurs in `haystack` as a whole token, not inside a longer word or number. */
+const WORD_CHARACTER = /\w/;
+
+/** Every run of white space as one space. SKILL.md is hard-wrapped, and a request pastes a phrase on one line. */
+const foldSpace = (text) => String(text).replace(/\s+/g, ' ');
+
+/**
+ * Whether `token` occurs in `haystack` as a whole token, not inside a longer word or number, ignoring case. A token
+ * that starts with a digit may not follow a word character, "." or ",", so "5" is not found in "1.5"; a token that
+ * ends in a digit or "%" may not be followed by a word character or by "." or "," and a digit, so "1" is not found in
+ * "1.5". White space is folded first, so a phrase of the skill that wraps over two lines is found as one. The search is by string position, not by a pattern built from the token: a long token would make an
+ * oversized pattern that the engine refuses to compile.
+ */
 function containsToken(haystack, token) {
-  const before = /^\d/.test(token) ? '(?<![\\w.,])' : '(?<!\\w)';
-  const after = /\d$|%$/.test(token) ? '(?![\\w]|[.,]\\d)' : '(?!\\w)';
-  return new RegExp(`${before}${escapeRegExp(token)}${after}`, 'i').test(
-    haystack,
-  );
+  const text = foldSpace(haystack).toLowerCase();
+  const wanted = foldSpace(token).toLowerCase();
+  const startsWithDigit = /^\d/.test(token);
+  const endsWithDigitOrPercent = /\d$|%$/.test(token);
+  for (
+    let from = text.indexOf(wanted);
+    from !== -1;
+    from = text.indexOf(wanted, from + 1)
+  ) {
+    const previous = text[from - 1] || '';
+    const end = from + wanted.length;
+    const next = text[end] || '';
+    const followedByDecimal =
+      /[.,]/.test(next) && /\d/.test(text[end + 1] || '');
+    const startsClean = startsWithDigit
+      ? !(WORD_CHARACTER.test(previous) || /[.,]/.test(previous))
+      : !WORD_CHARACTER.test(previous);
+    const endsClean = endsWithDigitOrPercent
+      ? !(WORD_CHARACTER.test(next) || followedByDecimal)
+      : !WORD_CHARACTER.test(next);
+    if (startsClean && endsClean) return true;
+  }
+  return false;
 }
 
 /** The distinct candidate tokens of `text`, as { token, signal }. */
@@ -323,8 +378,8 @@ function leakCandidates(text) {
  * the SKILL.md body and not in the frontmatter description: the description is all a request writer may have seen,
  * so a body-only token is positive evidence that the skill's own text got in. Thousands separators are ignored.
  *
- * Only the strict reading is ported: every signal, with no other skill's text needed. It also flags tokens that
- * several skills share, which is the right side to err on for a writer that refuses and repairs.
+ * Every signal counts, and no other skill's text is needed. A token that several skills share is flagged too, which
+ * is the right side to err on for a writer that refuses and repairs.
  */
 function leakProblems(scenarios, { description = '', body = '' } = {}) {
   const bodyText = ungroup(body);
@@ -338,6 +393,13 @@ function leakProblems(scenarios, { description = '', body = '' } = {}) {
     ]
       .filter((part) => typeof part === 'string')
       .join('\n');
+    const unbroken = unbrokenRunIn(text);
+    if (unbroken) {
+      problems.push(
+        `${scenario.id || '?'}: has ${unbroken} characters in a row with no space, which no request or checklist item needs; break it up or leave it out`,
+      );
+      continue;
+    }
     for (const { token, signal } of leakCandidates(text)) {
       const ungrouped = ungroup(token);
       if (
@@ -679,7 +741,14 @@ function bundledItemProblems(scenarios) {
   for (const scenario of scenarios) {
     if (!Array.isArray(scenario.rubric)) continue;
     scenario.rubric.forEach((item, index) => {
-      if (typeof item !== 'string') return;
+      // An item over the reader's limit is refused by the set check, and an unbroken run by the leak gate; reading
+      // either here would only cost time.
+      if (
+        typeof item !== 'string' ||
+        item.length > LIMITS.maxItemChars ||
+        unbrokenRunIn(item)
+      )
+        return;
       const { fired, score } = bundleSignals(item);
       if (score < BUNDLE_THRESHOLDS.need) return;
       const head = item.length > 70 ? `${item.slice(0, 70)}...` : item;
@@ -722,20 +791,16 @@ module.exports = {
   COPY_RUN_WORDS,
   FORBIDDEN,
   MAX_REPLY_CHARS,
-  ORDINARY_NAME_WORDS,
   bodyLabelProblems,
   bundledItemProblems,
   copiedRun,
   descriptionOf,
   forbiddenWordProblems,
   forbiddenWordsIn,
-  leakCandidates,
   leakCheck,
   leakProblems,
   rubricCopyProblems,
   skillBody,
   sensitiveFindings,
   skillNameProblems,
-  textProblems,
-  ungroup,
 };

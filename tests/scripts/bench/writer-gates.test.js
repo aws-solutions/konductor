@@ -207,6 +207,20 @@ test('leak gate: every signal class fires on a body-only token', () => {
     );
 });
 
+test('leak gate: a phrase of the skill that wraps over two lines is found as one', () => {
+  const body =
+    'Run git push\n--force-with-lease origin before the check.\nUse `the long\nbacktick span` once.';
+  const found = (prompt) =>
+    gates.leakProblems([scenario({ prompt })], { body }).length;
+  assert.equal(found('Please run git push --force-with-lease origin now.'), 1);
+  assert.equal(
+    found('Please run git push  \n  --force-with-lease origin now.'),
+    1,
+  );
+  assert.equal(found('Quote `the long backtick span` here.'), 1);
+  assert.equal(found('Quote `a quite different span` here.'), 0);
+});
+
 test('leak gate: thousands separators do not hide a number', () => {
   assert.equal(leaks('Allow 5,000 entries.').length, 1);
   assert.equal(leaks('Allow 5000 entries.').length, 1);
