@@ -11,6 +11,11 @@ stop() { say "STOP: $*"; exit 1; }
 # fail MSG...: "FAIL: MSG" on stdout, then exit 1 (the stub tests' failure line).
 fail() { echo "FAIL: $*"; exit 1; }
 
+# PAID_CALL_PAT: the command lines (pgrep -f) of a paid call in flight: a bench run, a kiro-cli call, the Claude Code kit, an opencode run.
+# A script's own name is not in it: the restart chain's scripts (queue, studies R and T, P1 to P4, CC, OC, CA, the ctx test) wait for
+# hours holding no paid call, and a name match made D-334's recheck refuse on the waiting run-cc-plant.sh (2026-12-02 05:20).
+PAID_CALL_PAT='bench/runner/bench[.]js run|kiro-cli chat --no-interactive|claude-standard[.]sh|opencode run'
+
 # The kiro-cli build paid engines default to (D-312): the 3.7.0 file outside toolbox, whose PATH copy moves on update.
 KIRO_PIN_BIN=/var/tmp/k2x2/bin/kiro-cli-3.7.0/kiro-cli
 KIRO_PIN_SHA=0ce273779a370e22d5ea1809a373d320c64c00dba0409a0ed9e9def2ab587874
