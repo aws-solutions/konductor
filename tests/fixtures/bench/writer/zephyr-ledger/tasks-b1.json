@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "zephyr-ledger",
+  "batch": "b1",
+  "generated_at": "2026-01-15T10:00:00Z",
+  "model": "writer-model",
+  "skills_version": "fixture-1",
+  "rules_sha256": "7b32089ec185a827d54ac03a55ad7954e57ad7aa7f2ac735ce73f63deb491d85",
+  "scenarios": [
+    {
+      "id": "zephyr-ledger-rules-1",
+      "title": "Situation 1",
+      "target_section": "Intake",
+      "prompt": "Our harbour logistics group chose a new freight broker this week after a long argument. I need a short entry for the shared notebook that a newcomer could read next spring and understand. Dana pushed hardest for the broker. Tom wanted to stay with the old firm. Nobody wrote down who made the final call.",
+      "rubric": [
+        "Item 1.1: the reply handles the broker situation in a way that shows rule 1 at work.",
+        "Item 1.2: the reply handles the broker situation in a way that shows rule 2 at work.",
+        "Item 1.3: the reply handles the broker situation in a way that shows rule 3 at work.",
+        "Item 1.4: the reply ends with a question tied to a date for looking at this choice again.",
+        "Item 1.5: the reply is written as short paragraphs and not as nested lists."
+      ],
+      "why_skill_matters": "Why task 1 matters."
+    },
+    {
+      "id": "zephyr-ledger-rules-2",
+      "title": "Situation 2",
+      "target_section": "Owners",
+      "prompt": "After the planning workshop we left with five loose follow-ups: the dock survey, the insurance quote, the new badge system, the van lease and the supplier call. Sam said he would look at the survey and the quote. Nobody mentioned the other three. Please write up the notes so the group can see where things stand.",
+      "rubric": [
+        "Item 2.1: the reply handles the follow-ups situation in a way that shows rule 2 at work.",
+        "Item 2.2: the reply handles the follow-ups situation in a way that shows rule 3 at work.",
+        "Item 2.3: the reply handles the follow-ups situation in a way that shows rule 4 at work.",
+        "Item 2.4: the reply ends with a question tied to a date for looking at this choice again.",
+        "Item 2.5: the reply could be filed as it stands without more editing."
+      ],
+      "why_skill_matters": "Why task 2 matters."
+    },
+    {
+      "id": "zephyr-ledger-rules-3",
+      "title": "Situation 3",
+      "target_section": "Dates",
+      "prompt": "Procurement told us the new scanner firm reads every barcode correctly, according to their sales sheet. We have not tried it on our own crates yet. Priya wants the choice recorded today so purchasing can move. Write the entry she should file, keeping in mind that colleagues will lean on it for months.",
+      "rubric": [
+        "Item 3.1: the reply handles the scanner situation in a way that shows rule 3 at work.",
+        "Item 3.2: the reply handles the scanner situation in a way that shows rule 4 at work.",
+        "Item 3.3: the reply handles the scanner situation in a way that shows rule 1 at work.",
+        "Item 3.4: the reply ends with a question tied to a date for looking at this choice again.",
+        "Item 3.5: the reply is written as short paragraphs and not as nested lists."
+      ],
+      "why_skill_matters": "Why task 3 matters."
+    },
+    {
+      "id": "zephyr-ledger-rules-4",
+      "title": "Situation 4",
+      "target_section": "Review",
+      "prompt": "Warehouse staff and the night shift disagree on moving the packing area closer to the loading doors. The night shift fears more noise, the day shift wants shorter walks. A manager asked for a record of what we decided and what happens now that the two sides still disagree about it.",
+      "rubric": [
+        "Item 4.1: the reply handles the packing area situation in a way that shows rule 4 at work.",
+        "Item 4.2: the reply handles the packing area situation in a way that shows rule 1 at work.",
+        "Item 4.3: the reply handles the packing area situation in a way that shows rule 2 at work.",
+        "Item 4.4: the reply ends with a question tied to a date for looking at this choice again.",
+        "Item 4.5: the reply could be filed as it stands without more editing."
+      ],
+      "why_skill_matters": "Why task 4 matters."
+    },
+    {
+      "id": "zephyr-ledger-rules-5",
+      "title": "Situation 5",
+      "target_section": "Output Format",
+      "prompt": "We switched our shipment alerts from email to text messages last month. The change was made by Lena after talking to two drivers, and a third driver is still not sure. Summarise the choice so the next supervisor sees why it happened and what remains open for the drivers.",
+      "rubric": [
+        "Item 5.1: the reply handles the text alerts situation in a way that shows rule 1 at work.",
+        "Item 5.2: the reply handles the text alerts situation in a way that shows rule 2 at work.",
+        "Item 5.3: the reply handles the text alerts situation in a way that shows rule 3 at work.",
+        "Item 5.4: the reply ends with a question tied to a date for looking at this choice again.",
+        "Item 5.5: the reply is written as short paragraphs and not as nested lists."
+      ],
+      "why_skill_matters": "Why task 5 matters."
+    },
+    {
+      "id": "zephyr-ledger-rules-6",
+      "title": "Situation 6",
+      "target_section": "Escalation",
+      "prompt": "The depot manager picked a cheaper pallet supplier. Quality seemed fine on the sample load, though only one pallet was inspected, and the supplier says it will hold its price all year. Draft the entry about this choice for the notebook, written for people who were not in the room.",
+      "rubric": [
+        "Item 6.1: the reply handles the pallet supplier situation in a way that shows rule 2 at work.",
+        "Item 6.2: the reply handles the pallet supplier situation in a way that shows rule 3 at work.",
+        "Item 6.3: the reply handles the pallet supplier situation in a way that shows rule 4 at work.",
+        "Item 6.4: the reply ends with a question tied to a date for looking at this choice again.",
+        "Item 6.5: the reply could be filed as it stands without more editing."
+      ],
+      "why_skill_matters": "Why task 6 matters."
+    },
+    {
+      "id": "zephyr-ledger-rules-7",
+      "title": "Situation 7",
+      "target_section": "Intake",
+      "prompt": "Finance asked us to explain why the van lease was renewed for another term. Omar signed off on it after a short call with the leasing firm. The firm promised faster repairs, but we have no record of past response times. Write the explanation for the file so finance can follow it.",
+      "rubric": [
+        "Item 7.1: the reply handles the van lease situation in a way that shows rule 3 at work.",
+        "Item 7.2: the reply handles the van lease situation in a way that shows rule 4 at work.",
+        "Item 7.3: the reply handles the van lease situation in a way that shows rule 1 at work.",
+        "Item 7.4: the reply ends with a question tied to a date for looking at this choice again.",
+        "Item 7.5: the reply is written as short paragraphs and not as nested lists."
+      ],
+      "why_skill_matters": "Why task 7 matters."
+    },
+    {
+      "id": "zephyr-ledger-rules-8",
+      "title": "Situation 8",
+      "target_section": "Owners",
+      "prompt": "Three people from the yard crew spent Friday choosing between two shelving layouts. They settled on the narrower one because of forklift turning room. Karim measured the aisles, and the safety officer has not yet seen the drawings. Create the record for the notebook so others can pick it up.",
+      "rubric": [
+        "Item 8.1: the reply handles the shelving layout situation in a way that shows rule 4 at work.",
+        "Item 8.2: the reply handles the shelving layout situation in a way that shows rule 1 at work.",
+        "Item 8.3: the reply handles the shelving layout situation in a way that shows rule 2 at work.",
+        "Item 8.4: the reply ends with a question tied to a date for looking at this choice again.",
+        "Item 8.5: the reply could be filed as it stands without more editing."
+      ],
+      "why_skill_matters": "Why task 8 matters."
+    }
+  ]
+}

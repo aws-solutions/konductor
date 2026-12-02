@@ -306,4 +306,5 @@ module.exports = {
   verifyBaselines,
   scanText,
   scanFile,
+  printable,
 };
