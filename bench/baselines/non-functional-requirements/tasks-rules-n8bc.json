@@ -1,0 +1,133 @@
+{
+  "format_version": 1,
+  "skill": "non-functional-requirements",
+  "batch": "rules-n8bc",
+  "generated_at": "2026-11-17T20:21:09.367Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor",
+  "rules_sha256": "1df86c645e4d2e6a314a89a1c804b9baa2a9e7096e571b46ab2bc0dbd729ffc3",
+  "scenarios": [
+    {
+      "id": "non-functional-requirements-rules-1",
+      "title": "Library e-book lending app described loosely",
+      "target_section": "Performance",
+      "prompt": "Hi, I'm writing up the design for a public library's e-book lending app and my manager wants the non-functional side nailed down before Thursday. Here's what the design doc says in the relevant bit:\n\n\"Patrons browse the catalog, search titles, and view their loans. The catalog search must feel snappy and the app should handle lots of patrons at once, especially on Saturday mornings and when a bestseller is released. Patrons can also borrow a book, return it, place a hold, and renew a loan. These actions need to be reliable and quick enough that nobody gets annoyed. Backend is a Python API behind a load balancer, Postgres for loans and holds, Elasticsearch for catalog search. About 40,000 registered patrons, maybe 3,000 active on a busy Saturday.\"\n\nCan you turn this into proper NFRs for performance? I don't have numbers from anyone yet so you'll need to propose sensible ones.",
+      "rubric": [
+        "Replaces \"snappy\", \"lots of patrons\" and \"quick enough\" with concrete figures for the catalog search and loan actions rather than repeating those adjectives.",
+        "Gives both a median and a 99th percentile response time for the catalog search, and a requests-per-second figure sized from the roughly 3,000 active Saturday patrons.",
+        "Sets separate targets for the browse/search/view-loans operations and for the borrow, return, hold and renew operations, rather than one shared latency number.",
+        "Throughput is given for the write operations (borrow, hold, renew) as well, not just for search, with a figure that accounts for a bestseller release spike.",
+        "Suggests defining what the app does when targets are missed, such as during a bestseller-release surge (for example search degrading to cached results or holds being queued).",
+        "Lists the gaps found in the design text ordered from most serious to least serious."
+      ],
+      "why_skill_matters": "The doc uses vague words for both read-like and write-like operations and gives no numbers. Proposing numbers requires separating search/browse from borrow/hold/renew and giving p50, p99 and rps."
+    },
+    {
+      "id": "non-functional-requirements-rules-2",
+      "title": "Always-on dispatch system for ambulance service",
+      "target_section": "Availability",
+      "prompt": "Reviewing a design for our regional ambulance dispatch software before it goes to the steering group. Pasting the reliability section. Can you pull out the availability NFRs and tell me if anything is missing?\n\n---\n5. Reliability\n5.1 The dispatch platform is mission critical and must always be up. Dispatchers cannot lose the ability to assign units.\n5.2 Deployment is in two availability zones, active/active, with a managed Postgres primary and a replica in the second zone.\n5.3 Incident and unit-location data is replicated continuously and nightly snapshots go to object storage.\n5.4 Planned maintenance happens in a quiet window on Sunday nights.\n5.5 In the event of a regional outage the operations team will bring the system back as quickly as practical using the snapshots.\n5.6 Unit GPS positions arrive every 5 seconds from about 120 ambulances; dispatchers use a web console, roughly 25 concurrent.\n---\n\nThanks, short answer is fine.",
+      "rubric": [
+        "States an uptime percentage for the dispatch platform (instead of \"always be up\") together with a numeric recovery time objective and a numeric recovery point objective.",
+        "Points out that the nightly snapshots imply up to about 24 hours of data loss in a regional outage, which conflicts with the continuous-replication wording, and sets a recovery point target that fits.",
+        "Rejects \"as quickly as practical\" in the regional outage clause and replaces it with a concrete recovery time in minutes or hours.",
+        "Proposes metrics for dispatch health such as location-update lag and console error rate, with a log retention in days and a trace sampling percentage.",
+        "Suggests stating how dispatch continues in a reduced mode (for example manual or radio fallback, or last-known positions) when the targets cannot be met.",
+        "Orders the gaps found from must-fix to nice-to-have."
+      ],
+      "why_skill_matters": "\"Always be up\" and \"as quickly as practical\" are vague, and nightly snapshots hide a recovery point gap of a day. Makes availability percentage, RTO/RPO and measurability matter; the observability item is a secondary addition."
+    },
+    {
+      "id": "non-functional-requirements-rules-3",
+      "title": "Student loan servicing portal security",
+      "target_section": "Security",
+      "prompt": "We're building a customer portal where borrowers log in to see their student loan balance, make card payments toward their loan, and download tax statements. Design notes so far:\n\n- Web app (React) + REST API on containers in AWS\n- Users sign up with email and a password\n- Stores SSNs, bank account numbers for auto-debit, and addresses\n- Card payments are taken through our own form and sent on to a processor\n- Customer support staff use an internal admin tool to look up borrower accounts\n- \"Needs to be secure and meet all the relevant regulations since we're dealing with financial data\"\n\nI need the security NFRs for the design review. Please be specific, I'll get pushback if it's just \"use encryption\".",
+      "rubric": [
+        "Names a concrete authentication approach for borrowers (for example MFA with a specified second factor and password policy) and for the support staff admin tool (for example SSO with MFA), instead of just \"secure login\".",
+        "Specifies encryption standards for data in transit (such as TLS 1.2 or 1.3) and at rest (such as AES-256), and calls out field-level or key-managed protection for SSNs and bank account numbers.",
+        "Maps the card payment handling to PCI DSS and says the financial data handling needs named frameworks (for example GLBA, SOC 2) rather than \"all relevant regulations\".",
+        "Turns the \"secure\" statement into measurable items, such as session timeout minutes, lockout after a number of failed attempts, or key rotation interval in days.",
+        "Suggests defining behavior when security controls or dependencies fail, such as the payment processor or the identity provider being unavailable.",
+        "Orders the gaps found from most critical to least."
+      ],
+      "why_skill_matters": "Sensitive financial data, payments and an admin tool with a vague compliance statement. Makes named authentication, encryption standards, named compliance standards and measurability matter."
+    },
+    {
+      "id": "non-functional-requirements-rules-4",
+      "title": "Event ticket flash-sale scaling",
+      "target_section": "Scalability",
+      "prompt": "hey, we run ticketing for concerts. Big on-sale moments (think 200k people hitting at 10:00 sharp) keep knocking us over. New design: Go API on ECS Fargate behind an ALB, Redis for seat holds, Aurora Postgres for orders. Today it runs 4 tasks fixed, 1 vCPU each. Averages about 600 req/s on a normal day, and the last big on-sale peaked around 9,000 req/s for the first two minutes before dropping off over about 20 minutes.\n\nThe only thing in the design about scaling says \"the service should auto scale to handle load and scale back down when it's quiet.\" Can you write the scalability and the related performance NFRs? Browsing events vs. buying tickets definitely behave differently so keep that in mind. Also I'd like to know what happens to people when we can't keep up.",
+      "rubric": [
+        "Gives a minimum and maximum task count, sized from the 600 req/s normal load and the 9,000 req/s peak, rather than the fixed 4.",
+        "Gives explicit scale-out and scale-in thresholds (for example CPU percentage or requests per target, with durations or cooldowns), and notes the scale-in must be slower than the scale-out given the quick spike.",
+        "Gives separate latency and throughput targets for browsing events and for purchasing tickets (seat hold and order).",
+        "Gives p50 and p99 latencies and a requests-per-second target for the on-sale peak.",
+        "Defines the reduced-service behavior when the peak exceeds capacity, such as a virtual waiting room, queueing, or read-only browsing.",
+        "Orders what is missing from the design from most important to least."
+      ],
+      "why_skill_matters": "The design says only \"auto scale\" with a sharp spike and distinct read and write paths. Makes scale bounds, thresholds, read/write separation and percentiles matter; the user also asks about overload behavior."
+    },
+    {
+      "id": "non-functional-requirements-rules-5",
+      "title": "Telemetry for a fleet-tracking SaaS",
+      "target_section": "Observability",
+      "prompt": "Our fleet-tracking SaaS (trucks report position + engine data, customers see maps and alerts) is moving from a monolith to about 9 services on Kubernetes. The design doc's observability section is basically this:\n\n\"We will have good logging, metrics and tracing across all services so that we can troubleshoot problems quickly. Logs are kept for a reasonable time. We'll use OpenTelemetry. Alerts will go to on-call when something is wrong.\"\n\nTraffic: 50,000 trucks sending a message every 10 seconds, plus around 400 req/s from the customer web app. Customer contracts promise alert delivery for geofence breaches.\n\nCan you write observability NFRs I can hand to the platform team? They'll take them literally, so no hand-waving. Keep it to what matters.",
+      "rubric": [
+        "Lists specific required metrics (for example ingest lag, alert delivery latency, error rate per service, consumer queue depth) tied to the truck ingest and geofence alert paths.",
+        "States a log retention period in days (possibly different for hot and archived) and a trace sampling rate as a percentage, with justification given the roughly 5,000 messages per second from trucks.",
+        "Replaces \"good\", \"reasonable time\" and \"when something is wrong\" with measurable alert conditions, such as a threshold value and duration that pages on-call.",
+        "Gives a latency target at p50 and p99 for geofence alert delivery or the customer web app, with a throughput figure drawn from the stated traffic.",
+        "Suggests defining what happens when telemetry itself is overloaded or the pipeline is down (for example sampling reduction or local buffering).",
+        "Orders what is missing from the design from must-fix to optional."
+      ],
+      "why_skill_matters": "Observability text is entirely vague. Traffic numbers let the answer compute sampling and retention reasoning. Makes metrics, retention, sampling rate and measurable alerts matter."
+    },
+    {
+      "id": "non-functional-requirements-rules-6",
+      "title": "Image-tagging Lambda pipeline with a budget",
+      "target_section": "Cost",
+      "prompt": "Our team at a stock-photo marketplace is shipping a new auto-tagging pipeline. Uploaded photos land in S3, an S3 event triggers a Lambda (Python, 2 GB memory, loads a ~400 MB ML model from a layer on start), which calls our tagging model and writes tags to DynamoDB. A second Lambda behind API Gateway serves \"get tags for photo\" lookups to the contributor dashboard. Volume is about 150,000 uploads a day, and the dashboard makes maybe 20 lookups per second at peak.\n\nFinance told us \"keep it cheap, it shouldn't blow up our AWS bill\" and the product owner wants the dashboard \"to feel instant\". Nobody wrote anything else down.\n\nCan you draft the NFRs I should take back to them? I mostly care about the cost part because that's where I'll get grilled, but cover the rest of what's needed too.",
+      "rubric": [
+        "Turns \"keep it cheap\" and \"feel instant\" into figures, such as a monthly spend ceiling in dollars and a cost per processed photo, and numeric dashboard response times.",
+        "Proposes a numeric cold start latency target for the tagging Lambda or the lookup Lambda, and notes the 400 MB model load as the reason it matters.",
+        "Separates the targets for dashboard lookups (reads) from the upload-triggered tagging writes, for example a p99 for lookups and a completion time for tagging after upload.",
+        "Gives p50 and p99 latency for the lookup path with a requests-per-second figure of at least the stated 20 req/s peak, and derives the average upload throughput of roughly 1.7 per second from 150,000 per day.",
+        "Suggests defining the behavior when the budget or latency goals are missed, such as throttling tagging, delaying tags, or serving untagged photos.",
+        "Orders the gaps from must-fix to optional."
+      ],
+      "why_skill_matters": "Cost and speed phrased loosely, serverless with a heavy model load, and read and write paths. The cold start need is easy to overlook when the user focuses on cost."
+    },
+    {
+      "id": "non-functional-requirements-rules-7",
+      "title": "Clinic appointment booking, thorough review",
+      "target_section": "Security",
+      "prompt": "Please go through this design excerpt for a multi-clinic dental booking platform and give me the NFRs, I want them complete across the board. I'll be sharing it with a US customer's security team.\n\n---\nOverview: Patients book, reschedule and cancel appointments on a web and mobile app. Receptionists see calendars and patient notes (including treatment history and insurance IDs). Reminders go out by SMS and email. Hosted on AWS using Lambda + API Gateway + DynamoDB. Patients log in with social sign-in (Google/Apple). Reception staff use username and password.\n\nPerformance: calendar views should load in under 2 seconds. Booking should be similarly fast.\n\nAvailability: target is 99.5% during clinic hours.\n\nData: all data is encrypted. Treatment notes are retained for 7 years.\n\nScale: expected 300 clinics, 2,000 receptionists, 150,000 patients. Peak load is Monday 8-9am.\n\nObservability: CloudWatch dashboards for the on-call engineer.\n---\n\nThanks!",
+      "rubric": [
+        "Identifies that treatment history and insurance IDs make the system subject to HIPAA and names it, instead of leaving compliance unstated.",
+        "Flags that receptionists using only username and password is weak for patient data and specifies a stronger method such as MFA, and states encryption in transit and at rest standards rather than just \"all data is encrypted\".",
+        "Notes that 99.5% in clinic hours comes with no recovery time or recovery point target and proposes numeric ones.",
+        "Notes that \"booking should be similarly fast\" merges reads and writes and gives separate targets for calendar views and for booking or rescheduling.",
+        "Proposes a numeric cold start latency requirement for the Lambda-based API, particularly relevant to the Monday morning peak.",
+        "Suggests defining reduced-functionality behavior, such as read-only calendars or reminders delayed, when targets are missed.",
+        "Orders the issues found from critical to optional."
+      ],
+      "why_skill_matters": "Several quiet gaps: HIPAA never named, a weak receptionist login, an availability figure without recovery objectives, a merged read/write target and a Lambda stack with no cold start target."
+    },
+    {
+      "id": "non-functional-requirements-rules-8",
+      "title": "Warehouse barcode scanning backend, terse note",
+      "target_section": "Scalability",
+      "prompt": "quick one. design for the warehouse scanning backend: handhelds scan pallets in and out, API on EC2 autoscaling group behind an NLB, writes to RDS MySQL, and a lookup endpoint that hands back pallet location. 18 warehouses, ~35 scanners each, scanning bursts at shift start. Doc says \"ASG scales as needed, highly available, snappy lookups\". give me NFRs, use sensible numbers, I'll tweak after.",
+      "rubric": [
+        "Provides min and max instance counts for the autoscaling group plus a scale-out threshold and a separate scale-in threshold, sized from about 630 scanners.",
+        "Replaces \"highly available\" and \"snappy\" with numbers, an uptime percentage and a lookup latency in milliseconds.",
+        "Gives separate targets for the lookup (read) and for scan-in/scan-out recording (write).",
+        "Gives p50 and p99 latency and a requests-per-second throughput target covering the shift-start burst.",
+        "Pairs the uptime percentage with a recovery time and recovery point for the MySQL database.",
+        "Suggests defining how scanning continues when targets are missed or the backend is overloaded or unreachable, such as handhelds buffering scans locally and syncing later.",
+        "Orders the gaps from most to least serious."
+      ],
+      "why_skill_matters": "A terse request with vague terms and a scanner fleet to size from. Makes scale bounds and thresholds, separate read and write targets, percentiles and recovery objectives matter."
+    }
+  ]
+}

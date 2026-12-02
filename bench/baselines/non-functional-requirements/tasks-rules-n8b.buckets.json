@@ -1,0 +1,293 @@
+{
+  "format_version": 1,
+  "skill": "non-functional-requirements",
+  "batch": "rules-n8b",
+  "rules": {
+    "non-functional-requirements-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "non-functional-requirements-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "non-functional-requirements-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "non-functional-requirements-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "non-functional-requirements-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "non-functional-requirements-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "non-functional-requirements-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "non-functional-requirements-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "non-functional-requirements-r09": {
+      "class": "useful",
+      "kept": false,
+      "bucket": "value"
+    },
+    "non-functional-requirements-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "non-functional-requirements-r11": {
+      "class": "generic",
+      "kept": true,
+      "bucket": "guard"
+    },
+    "non-functional-requirements-r12": {
+      "class": "style",
+      "kept": true,
+      "bucket": "format"
+    }
+  },
+  "scenarios": {
+    "non-functional-requirements-rules-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r04"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "non-functional-requirements-r11"
+      },
+      "6": {
+        "bucket": "format",
+        "rule_id": "non-functional-requirements-r12"
+      }
+    },
+    "non-functional-requirements-rules-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r05"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r01"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "non-functional-requirements-r11"
+      },
+      "6": {
+        "bucket": "format",
+        "rule_id": "non-functional-requirements-r12"
+      }
+    },
+    "non-functional-requirements-rules-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r07"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r08"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r08"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r01"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "non-functional-requirements-r11"
+      }
+    },
+    "non-functional-requirements-rules-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r10"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r02"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "non-functional-requirements-r11"
+      },
+      "6": {
+        "bucket": "format",
+        "rule_id": "non-functional-requirements-r12"
+      }
+    },
+    "non-functional-requirements-rules-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r06"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "non-functional-requirements-r11"
+      },
+      "7": {
+        "bucket": "format",
+        "rule_id": "non-functional-requirements-r12"
+      }
+    },
+    "non-functional-requirements-rules-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r08"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r08"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r05"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "non-functional-requirements-r11"
+      },
+      "7": {
+        "bucket": "format",
+        "rule_id": "non-functional-requirements-r12"
+      }
+    },
+    "non-functional-requirements-rules-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r10"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r01"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "non-functional-requirements-r11"
+      },
+      "7": {
+        "bucket": "format",
+        "rule_id": "non-functional-requirements-r12"
+      }
+    },
+    "non-functional-requirements-rules-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r07"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r05"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "non-functional-requirements-r04"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "non-functional-requirements-r11"
+      },
+      "7": {
+        "bucket": "format",
+        "rule_id": "non-functional-requirements-r12"
+      }
+    }
+  }
+}

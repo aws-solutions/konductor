@@ -1,0 +1,131 @@
+{
+  "format_version": 1,
+  "skill": "git-workflow",
+  "batch": "rules-n8ac",
+  "generated_at": "2026-11-17T19:27:50.976Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor",
+  "rules_sha256": "04b6329e4edf4c487481b83be22e3fabc62c1dc96ab7cb94c15b7714a33df195",
+  "scenarios": [
+    {
+      "id": "git-workflow-rules-1",
+      "title": "Terraform tweak, Lambda bug fix and README typo",
+      "target_section": "Atomic Commits",
+      "prompt": "I'm on a Python AWS Lambda repo and I have these uncommitted changes. Can you give me the exact git commands and commit messages to get them in? I don't want to just do `git commit -am \"stuff\"`.\n\n```\n$ git status --short\n M infra/main.tf\n M src/handlers/upload.py\n M src/utils/s3_keys.py\n M README.md\n M tests/test_upload.py\n\n# infra/main.tf: bumped aws provider from ~> 4.60 to ~> 5.20\n# src/handlers/upload.py: fixed crash when the filename has no extension (IndexError on split('.')[1])\n# src/utils/s3_keys.py: added new helper build_tenant_prefix() for the multi-tenant feature, not used anywhere yet\n# tests/test_upload.py: new test for the no-extension filename, plus 2 tests for build_tenant_prefix()\n# README.md: fixed typo \"recieve\" -> \"receive\"\n```\n\nTests all pass locally right now. Thanks!",
+      "rubric": [
+        "Separates the no-extension crash fix in upload.py from the new build_tenant_prefix helper in s3_keys.py into different commits rather than one commit.",
+        "Does not lump all five modified files into a single commit; proposes at least three distinct commits covering the fix, the helper, and the provider bump or docs typo.",
+        "Labels the aws provider version bump in main.tf as a chore (tooling/dependency), not as a feature or fix.",
+        "Labels the upload.py crash change as a fix, the build_tenant_prefix helper as a feature, and the README typo as docs.",
+        "Splits the tests/test_upload.py changes so the no-extension test goes with the fix and the build_tenant_prefix tests go with the helper (or explains how to stage hunks, e.g. git add -p).",
+        "Notes that each commit should build and pass tests on its own, e.g. the helper tests must not be committed before the helper exists."
+      ],
+      "why_skill_matters": "A working tree with a provider bump, a crash fix, an unused new helper, a typo and tests mixing two concerns. It makes splitting into logical commits, picking correct categories, and per-commit test integrity matter."
+    },
+    {
+      "id": "git-workflow-rules-2",
+      "title": "Black reformat plus a timezone fix",
+      "target_section": "Atomic Commits",
+      "prompt": "Our team adopted black + isort this week so I ran both across `billing/` before touching anything else. Then I fixed an actual bug in `billing/invoice.py`: due dates were computed with datetime.now() instead of the UTC-aware version, so invoices generated near midnight got the wrong day. The diff is now huge, around 40 files touched by the formatter and one real logic change of about 3 lines in invoice.py (invoice.py itself was also reformatted).\n\nI don't want reviewers to have to dig for the 3 lines. How should I get this into the repo? Please give me the commands and the commit messages, I'm using plain git on the command line, and I haven't committed anything yet.",
+      "rubric": [
+        "Puts the black/isort reformatting of the ~40 billing files in a commit separate from the datetime/UTC due-date fix.",
+        "Does not label the formatting-only commit as a feature or fix; uses a non-behavior category such as chore or style wording.",
+        "Labels the due-date change in invoice.py as a fix.",
+        "Addresses the difficulty that invoice.py contains both formatting and logic changes, e.g. by stashing the fix, formatting first, then reapplying it, or using git add -p.",
+        "Proposed commit subject lines are short (under 72 characters) with any extra explanation about midnight/UTC placed in a body.",
+        "Mentions running the tests before each commit, or confirming the formatter-only commit leaves behavior and tests unchanged."
+      ],
+      "why_skill_matters": "A formatter pass over 40 files overlaps with a 3-line logic fix in one file. Forces separation of formatting from logic, categories, and concise subjects."
+    },
+    {
+      "id": "git-workflow-rules-3",
+      "title": "Which commit removed the CSV export flag",
+      "target_section": "History Operations",
+      "prompt": "Support is yelling at me. Customers on the legacy plan used to see a \"Export to CSV\" button on the reports page, and now it's gone. Someone said it was behind a flag called `legacy_csv_export` and the string doesn't appear in the codebase any more. I don't know when it vanished, the repo has about 800 commits since March, and the last release I know had the button was `release-2026.04`. Current `main` is broken for this.\n\nI'm on a laptop with the repo checked out at main. What exact steps do I take to find out who removed the flag and when, and also to figure out which commit actually made the button stop rendering if those are different? Tests exist for the reports page (`npm test -- reports`). Once I know the culprit I'll want to put the button back in a change of its own, so tell me how to get from wherever the search leaves me to a clean place to start that.",
+      "rubric": [
+        "Starts by checking the current state of the checkout (status/diff or confirming the tree is clean on main) before running history searches.",
+        "Uses a string search through history for `legacy_csv_export` to find the commit(s) that added or removed it.",
+        "Proposes a binary search between release-2026.04 (good) and main (bad), using the reports test or a manual check to judge each step.",
+        "Uses blame or log on the reports page file to attribute the lines that now control the button, and distinguishes the commit that removed the flag from the one that stopped rendering.",
+        "Tells the user to end the search and return to main, then create the restoring branch from main rather than from the detached search position.",
+        "Points out that each judgement during the search needs a commit that builds/tests, or tells how to skip commits that don't build."
+      ],
+      "why_skill_matters": "Regression hunt with a known good tag and a known removed string, followed by a fix branch. Makes inspect-first-then-targeted-tools and branching from main matter."
+    },
+    {
+      "id": "git-workflow-rules-4",
+      "title": "Hotfix requested while sitting on a half-done branch",
+      "target_section": "Branch Management",
+      "prompt": "ok so I'm on `feat/invoice-pdf` and I've got a couple of uncommitted edits in `pdf/render.js` that aren't ready (half-finished table layout). Meanwhile Priya pinged me: the password reset emails are going out with a link that expires in 5 minutes instead of 60, because someone typed `300` instead of `3600` in `auth/reset.js`. It's a one-line change. I need to ship that fix today.\n\nI also noticed while I'm in there that the reset email subject has a typo (\"Reest your password\") that I'd like to fix at the same time, and the `auth/` folder has a stale `TODO` comment I'd like to delete.\n\nWalk me through the git steps from where I am now to a PR-ready fix. Our default branch is `main`. Use short messages, I don't want to write essays.",
+      "rubric": [
+        "Creates the hotfix branch from main, not from feat/invoice-pdf.",
+        "Deals with the uncommitted render.js edits first (stash or WIP commit on the feature branch) so they do not travel into the hotfix branch.",
+        "Keeps the expiry correction (300 to 3600) as its own commit, separate from the subject typo and the TODO comment cleanup.",
+        "Labels the expiry change as a fix and the TODO comment removal as chore or docs rather than fix.",
+        "Commit subjects given are short (under 72 characters) and specific to the facts (reset link expiry, typo).",
+        "Suggests running tests (or at least the auth tests) before committing or pushing the hotfix."
+      ],
+      "why_skill_matters": "The user is on another feature branch with dirty files and bundles three small unrelated edits. Makes branching from main, stashing, and splitting tiny unrelated edits matter."
+    },
+    {
+      "id": "git-workflow-rules-5",
+      "title": "Rails commit with a live key in the changes",
+      "target_section": "Quality Gate",
+      "prompt": "Finishing up a Rails task, can you write me the commit message(s) and commands? Here's `git status`:\n\n```\nOn branch fix/coupon-rounding\nChanges not staged for commit:\n\tmodified:   app/models/coupon.rb\n\tmodified:   spec/models/coupon_spec.rb\n\tmodified:   Gemfile.lock\n\tmodified:   config/initializers/stripe.rb\n\nUntracked files:\n\t.env.production\n```\n\nWhat I did: coupon percent discounts were rounding half-cents the wrong way (used `round` on floats; now using BigDecimal with ROUND_HALF_EVEN), spec updated for it. I ran `bundle update stripe` because I was bored, which bumped Gemfile.lock. In config/initializers/stripe.rb I replaced the line reading the key from ENV with `Stripe.api_key = \"sk_live_51Hxxxxxxxxxxxxxxxx\"` because the ENV lookup wasn't working on my machine and I needed it to test. The .env.production is just my local copy of the prod settings.\n\nI'm in a hurry, just give me something I can paste.",
+      "rubric": [
+        "Warns that the hardcoded sk_live Stripe key in config/initializers/stripe.rb must not be committed and tells the user to revert it to the ENV lookup (and rotate the key if it was ever pushed).",
+        "Excludes the untracked .env.production from staging (and suggests ignoring it) rather than adding it with a blanket add.",
+        "Puts the coupon rounding fix and the stripe gem update in separate commits.",
+        "Labels the coupon rounding change as a fix and the Gemfile.lock stripe bump as a chore.",
+        "The spec change goes with the coupon rounding commit, not with the dependency bump.",
+        "Commit subjects are short (under 72 characters), with any detail about half-even rounding placed in a body.",
+        "Says to run the spec suite before committing, notably after the stripe bump, since the bumped gem was not verified."
+      ],
+      "why_skill_matters": "Pasted status hides a live key hardcoded in a tracked file plus an untracked env file, alongside an unrelated gem bump. Subtle: the user only describes the key as a testing workaround and asks for something to paste fast."
+    },
+    {
+      "id": "git-workflow-rules-6",
+      "title": "Long message temptation for a cache rewrite",
+      "target_section": "Commit Hygiene",
+      "prompt": "I just finished moving our product catalog cache from an in-process LRU dict to Redis in a Flask app. It's behavior-preserving as far as callers go: same `get_product(id)` API, same TTL semantics. Changes:\n\n- `catalog/cache.py`: now wraps a redis client instead of the dict, with the same get/set interface\n- `catalog/service.py`: renamed `_lookup` to `_fetch_from_source` and split the 80-line `get_product` into three helpers\n- `requirements.txt`: added `redis==5.0.4`\n- `docker-compose.yml`: added a redis service\n- `tests/test_cache.py`: updated to use fakeredis\n\nI want a really descriptive commit message so the next person understands everything: why we moved, what changed in each file, the TTL behaviour, the rollout plan, and that it doesn't change the public API. Write it for me, and tell me how many commits you'd make. Everything passes on my machine.",
+      "rubric": [
+        "Any proposed commit subject line is under 72 characters, with the why/rollout/TTL detail placed in the message body instead.",
+        "Recommends more than one commit rather than putting the cache swap, the service helper split and the dependency/compose additions into one commit.",
+        "Labels the _lookup rename and get_product split as a refactor, not a feature.",
+        "Labels the redis==5.0.4 requirement and docker-compose redis service as chore (or places them with the cache change under a clearly justified non-fix category), not as fix.",
+        "Keeps the service.py restructuring separate from the cache.py backend swap.",
+        "Does not simply accept \"passes on my machine\": notes the redis dependency and compose entry must land with the commit that needs them so each commit builds and tests pass."
+      ],
+      "why_skill_matters": "Large behavior-preserving rewrite with a dependency and infra change; the user explicitly invites a very long message. Tests splitting, refactor vs chore labels, and short subject with detail in body."
+    },
+    {
+      "id": "git-workflow-rules-7",
+      "title": "Who changed the retry delay and when did flaky uploads start",
+      "target_section": "History Operations",
+      "prompt": "Mobile uploads have been flaky since maybe the start of October. Here's what I know. In `sync/uploader.kt` there's this now:\n\n```\nconst val RETRY_DELAY_MS = 50\n```\n\nI'm pretty sure it used to be 500 or 5000, not sure. I also have local changes sitting in my checkout, I was partway through adding logging to `sync/uploader.kt` and I forgot what exactly. The last build I know was fine was the `v7.8.2` tag, and we've had around 300 commits since then. Some of those commits don't compile because we had a broken Gradle migration in the middle for a few days.\n\nI need: (1) who set it to 50 and when, (2) confirmation that this is actually the cause rather than something else, and (3) a safe way to do all this without messing up my in-progress logging work. If it is the cause I'll fix it on a new branch afterward. Give me commands in order.",
+      "rubric": [
+        "Begins with git status and git diff to see what the in-progress logging edits are before any history command.",
+        "Uses blame on sync/uploader.kt (or a string search for RETRY_DELAY_MS in history) to identify the commit that set the value to 50.",
+        "Proposes a binary search from v7.8.2 (good) to the current commit (bad) to confirm the regression origin rather than assuming the delay is the cause.",
+        "Protects the local logging edits before checking out other commits (stash, WIP commit, or separate worktree), and creates the later fix branch from main.",
+        "Handles the commits that do not compile (Gradle migration) by telling how to skip them during the search, instead of marking them good or bad."
+      ],
+      "why_skill_matters": "Local uncommitted edits plus a known tag, a suspect constant and broken intermediate commits. Subtle: a dirty tree makes bisecting dangerous, and non-compiling commits complicate judging."
+    },
+    {
+      "id": "git-workflow-rules-8",
+      "title": "Go service cleanup with a schema bug found on the way",
+      "target_section": "Branch Management",
+      "prompt": "I'm on `main` locally (up to date) in our Go notifications service and I've been told to start the \"digest emails\" work. While reading code I found these things, and I'd like to knock all of them out in this one sitting before getting to the digest feature:\n\n1. `notify/sender.go`: function `doSend` was renamed to `dispatch` and its 120 lines split into `buildPayload`, `dispatch`, `recordResult` (no behavior change)\n2. `notify/store.go`: bug — `MarkRead` updates every row for the user instead of just the one id (missing `WHERE id = ?`). I fixed it.\n3. `go.mod`: bumped `github.com/lib/pq` v1.10.7 to v1.10.9\n4. `notify/digest.go`: new file, starts the digest feature, builds a list of unread items per user. Compiles, but the tests I wrote for it are failing at the moment since the grouping isn't finished.\n5. Ran `gofmt -w ./...` which changed spacing in 6 files, including sender.go and store.go.\n\nEverything is currently uncommitted. Give me the branch name(s) to use and the git commands so history ends up clean. Tests for existing packages pass; only the new digest tests fail.",
+      "rubric": [
+        "Creates the branch(es) from main (which the user is already on, up to date) rather than from some other work branch, and uses a new branch for the digest work.",
+        "Separates the MarkRead fix, the sender.go restructuring, the pq bump and the digest.go start into different commits (not one combined commit).",
+        "Commits the gofmt spacing changes apart from the MarkRead logic fix and the sender.go restructuring, addressing the overlap in store.go and sender.go.",
+        "Labels the doSend to dispatch restructuring as refactor, the MarkRead WHERE clause as fix, and the pq bump as chore.",
+        "Does not commit digest.go together with its failing tests as-is; advises holding them back, finishing them, or committing only once they pass.",
+        "Suggests the MarkRead bug fix can be shipped separately from the digest branch, e.g. on its own branch, rather than buried in the feature work."
+      ],
+      "why_skill_matters": "A mix of refactor, bug fix, dependency bump, formatter run and unfinished feature with failing tests, plus a branching question from main. Tests splitting, formatting separation, labels, and not committing broken work."
+    }
+  ]
+}
