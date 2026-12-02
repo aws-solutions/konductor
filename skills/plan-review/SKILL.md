@@ -127,7 +127,7 @@ Any issue in this table makes the affected criterion a Fail.
 5. Calculate overall rating using the scoring formula
 6. Write verdict using the appropriate format (SHIP IT, OKAY or BLOCKED)
 
-On its own, review one plan at most 3 times: the first review and two re-reviews after revisions. When an orchestrator runs you under review ceilings (one fix, one re-review), they win. If the plan is still BLOCKED at the cap, say the cap was reached and list the open items under Blocking Issues with the fix each needs.
+When an SOP drives the loop, its own round limit and stop handling win. Otherwise review one plan at most twice: the first review and one re-review after one revision, as the review ceiling in the `constraints` skill's Review findings says (orchestrators: Review ceilings). If the plan is still BLOCKED after the re-review, say so, list the open items under Blocking Issues with the fix each needs, and list them under `UNRESOLVED:` in your reply.
 
 ## Rating System
 
