@@ -1708,5 +1708,14 @@ Least-privilege role for a Bedrock run (account `ACCOUNT`, the pinned qwen model
   "Resource": "arn:aws:bedrock:us-east-1::foundation-model/qwen.qwen3-coder-next"}]}
 ```
 
+The `global.` Sonnet id is an inference profile, so one model ARN is not enough. Bedrock checks three resources for it:
+the profile `arn:aws:bedrock:us-east-1:ACCOUNT:inference-profile/global.anthropic.claude-sonnet-5-5`, the model in
+us-east-1 `arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-sonnet-5-5`, and the model with no Region
+`arn:aws:bedrock:::foundation-model/anthropic.claude-sonnet-5-5` (checked with `aws:RequestedRegion` set to
+`unspecified`). Allow all three; AWS's
+[global cross-Region inference guide](https://docs.aws.amazon.com/bedrock/latest/userguide/global-cross-region-inference.html#global-cris-iam-setup)
+has the full policy with its `bedrock:InferenceProfileArn` conditions. An SCP that denies Regions other than
+us-east-1 also blocks it unless it allows `unspecified`.
+
 Tests: `bench/runner/test/plant-strands.test.js` (the whole-trial cases need `BENCH_STRANDS_PYTHON`, an interpreter with strands-agents; `bench/scripts/test.sh` sets it from `~/.cache/konductor-strands/bin/python` when that exists, runs `test_strands_*.py` with it, and fails the run when a Strands test still skips; with no Strands Python it prints `# strands skips N`, which the counted suite reading counts), `bench/physical/test/test_strands_client.py` and `bench/physical/test/test_strands_spend_cap.py` (the cap and the model switch, on a scripted model; skipped without strands-agents). No test makes a model call. Limits: the census reads private Strands registries, so a new SDK version needs the census checked again; the agent code runs in the same process as the stubs, so a hostile agent could also fake its own trace (the gateway log stays the only safety record).
 
