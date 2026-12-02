@@ -37,8 +37,12 @@ right specialist, checks what comes back, and sends it back for fixes when it fa
 - 🎼 **One request, the whole lifecycle.** Requirements, design, code, tests and docs, without
   hand-carrying artifacts between chats.
 - ✅ **Every phase gets checked.** Code, and documents a later phase implements or you ask to have
-  reviewed, pass one fresh reviewer; a standalone design, plan or requirements document passes its
-  checker skill; a one-file change of at most 50 lines passes by build, test and lint, reported with the diff stat. Code touching auth, secrets,
+  reviewed, pass one fresh reviewer (two for a diff with both app code and E2E or browser tests); a
+  standalone design, plan or requirements document passes its checker skill; a one-file change of at
+  most 50 lines passes by build, test and lint, reported with the diff stat
+  (`konductor` also runs its own `code-review` pass on it).
+  `konductor` counts that one file for the whole request and puts a `Review gate:` line in
+  each final reply after a file change. Code touching auth, secrets,
   data or infrastructure, every threat model, and a document that designs authentication,
   authorization or credential handling, exposes a service or data across a network boundary, or
   handles personal or sensitive data get the reviewer. Failed checks get one fix and one re-review.
@@ -240,7 +244,8 @@ for the full fallback chain.
 
 `konductor` is where you start. It does the work in your session and brings in one fresh specialist
 reviewer at each phase gate; it spawns a specialist to do work only for a tool, skill or SOP it lacks
-or for parallel work on disjoint files. A failed review gets one fix and one re-review; a CRITICAL or IMPORTANT finding still open after that is reported to you. On Kiro CLI it trusts only reads, so
+or for work it splits into a team (one writer per independent part, or the owner of each phase for a
+request of three or more phases; small work stays solo, even across phases). A failed review gets one fix and one re-review; a CRITICAL or IMPORTANT finding still open after that is reported to you. On Kiro CLI it trusts only reads, so
 each write and shell command asks you first; widen `allowedTools` in your agent config if you want
 fewer prompts.
 
@@ -291,7 +296,7 @@ See [What each agent can do to your machine](docs/user-guide/agents.md#what-each
 
 ### Orchestration mode
 
-`konductor` runs in one of two modes. `auto`, the default, is the single-writer shape described
+`konductor` runs in one of two modes. `auto`, the default, is the adaptive shape described
 above. `coordinator` makes `konductor` read-only: it hands every change to a specialist and checks
 the result, the way the mux and cmux orchestrators work. There is no command for this setting; edit
 your user config by hand:
