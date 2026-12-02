@@ -6,9 +6,9 @@
       "date": "2026-12-02",
       "basedOn": "quality 7a4704facfda",
       "changes": "owner approved trying stricter pass wording (reports/lenient-judges-2026-12-02.md, Fable's note): one judge rule (quote the weakest instance for every verdict, pass included, and say in reason why it still meets the verdict), the reason field on, and the pass quote of mod-no-duplication, maint-magic-constants, maint-naming, mod-single-responsibility, maint-error-handling, maint-size-nesting, cq-concrete, cq-human-voice, test-one-scenario, test-names and req-assumptions-and-questions asking for the weakest instance; no anchor changed",
-      "freeze": {
-        "state": "awaiting Fable's AGREE FREEZE",
-        "asked": "2026-12-02",
+      "frozen": {
+        "date": "2026-12-02",
+        "by": "Fable, AGREE FREEZE",
         "quoteScorer": 2,
         "judgeRulesSha256": "6a54d68c17d84c3f"
       }
