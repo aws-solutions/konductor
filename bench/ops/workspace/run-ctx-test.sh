@@ -99,7 +99,17 @@ ctx_busy() {
   echo "$why"
 }
 
-# ctx_wait_ready: waits, holding no lock, until ctx_busy is empty.
+# ctx_chain_why: empty when every chain job that started (its wait lock file exists) is done: study R with its report, study T with its
+# report or its gate's refusal, a batch with its done mark; else the first that stopped. Not busy is not free: at 15:18 on 2026-12-02
+# study R stopped on a service error, every waiter after it stopped, and this test started ahead of them.
+ctx_chain_why() {
+  local b
+  [ ! -e "$RR/wait.lock" ] || [ -s "$RR/report/refs-report.json" ] || { echo "study R ended without its report ($RR)"; return; }
+  [ ! -e "$RT/wait.lock" ] || [ -s "$RT/report/tail-report.md" ] || [ -e "$RT/GATE_REFUSED" ] || { echo "study T ended without its report or a gate refusal ($RT)"; return; }
+  for b in $CHAIN_BATCHES; do [ ! -e "$DBROOT/$b/wait.lock" ] || [ -e "$DBROOT/$b/done" ] || { echo "batch $b ended without its done mark ($DBROOT/$b)"; return; }; done
+}
+
+# ctx_wait_ready: waits, holding no lock, until ctx_busy is empty, then stops when a chain job ended without being done.
 ctx_wait_ready() {
   local n=0 b
   while b=$(ctx_busy); [ -n "$b" ]; do
@@ -108,6 +118,7 @@ ctx_wait_ready() {
     [ "$QWAIT_MAX" = 0 ] || [ "$n" -le "$QWAIT_MAX" ] || stop "still waiting after $QWAIT_MAX checks ($b); nothing started"
     sleep "$POLL_S"
   done
+  b=$(ctx_chain_why); [ -z "$b" ] || stop "$b: finish it first (restart the chain with run-restart-all.sh); nothing started"
 }
 
 # ctx_build_arms: builds and freezes each manifest arm that is not frozen yet (free); a frozen arm is never rebuilt.

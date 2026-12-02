@@ -60,7 +60,7 @@ baseline_run() { # TASK ARM REP PASSED: one v5q run with its result.json
   echo "{\"armId\":\"$2\",\"credits\":5,\"hiddenTests\":{\"passed\":$4,\"total\":10}}" > "$d/result.json"
 }
 fresh() {
-  rm -rf "$S4" "$CT" "$QDIR" "$RR" "$RT" "$T/lock" "$T/qlock" "$T/heavy" "$T/refused"; mkdir -p "$QDIR" "$T/trees/p9" "$T/trees/a" "$T/trees/b"; : > "$CALLS"
+  rm -rf "$S4" "$CT" "$QDIR" "$RR" "$RT" "$T/db" "$T/lock" "$T/qlock" "$T/heavy" "$T/refused"; mkdir -p "$QDIR" "$T/trees/p9" "$T/trees/a" "$T/trees/b"; : > "$CALLS"
   echo p9 > "$T/trees/p9/x"; echo a > "$T/trees/a/x"; echo b > "$T/trees/b/x"
   node "$BENCH_REAL/ops/prompt-fixes/v5q-plan.js" freeze "$V5Q" "konductor-adaptive-v5q=dir:$T/trees/p9" "${1:-$HASH}" abc def
   CTX_MANIFEST=$T/manifest.json node "$H" freeze "$CT/arms" ctx-a "ctx-a=dir:$T/trees/a" h1 b1 k aaaa > /dev/null
@@ -131,7 +131,7 @@ fresh; ( flock -x 9; sleep 5 ) 9> "$T/qlock" & P1=$!; sleep 0.5
 run --foreground; [ $? = 1 ] && grep -q 'waiting for the owner queue' "$T/out" && grep -q 'still waiting after 2 checks' "$T/out" && [ "$(nruns)" = 0 ] || fail "queue wait: $(tail -2 "$T/out")"
 flock -n "$T/lock" true || fail "a waiting start held the prompt-fix lock"
 wait "$P1"
-fresh; mkdir -p "$RR"; ( flock -x 9; sleep 3 ) 9> "$RR/wait.lock" & P2=$!; sleep 0.3
+fresh; mkdir -p "$RR/report"; echo '{}' > "$RR/report/refs-report.json"; ( flock -x 9; sleep 3 ) 9> "$RR/wait.lock" & P2=$!; sleep 0.3
 POLL_T=1 QWAIT_T=30 run --foreground || fail "wait then run: $(tail -2 "$T/out")"
 grep -q 'waiting for study R' "$T/out" && [ "$(nruns)" = 7 ] || fail "study R wait"
 wait "$P2"
@@ -139,6 +139,14 @@ wait "$P2"
 fresh; mkdir -p "$T/db/CC"; ( flock -x 9; sleep 5 ) 9> "$T/db/CC/wait.lock" & P3=$!; sleep 0.3
 run --foreground; [ $? = 1 ] && grep -q 'waiting for batch CC' "$T/out" && [ "$(nruns)" = 0 ] || fail "batch CC wait: $(tail -2 "$T/out")"
 wait "$P3"
+# a chain job that started and stopped without being done is not free (2026-12-02 15:18: study R stopped on a service error, every
+# waiter after it stopped, and the ctx test started): the test stops and names it; a done job lets it start
+fresh; mkdir -p "$RR/runs"; : > "$RR/wait.lock"
+run --foreground; [ $? = 1 ] && grep -q 'study R ended without its report' "$T/out" && [ "$(nruns)" = 0 ] || fail "stopped R: $(tail -2 "$T/out")"
+fresh; mkdir -p "$T/db/CC"; : > "$T/db/CC/wait.lock"
+run --foreground; [ $? = 1 ] && grep -q 'batch CC ended without its done mark' "$T/out" && [ "$(nruns)" = 0 ] || fail "stopped CC: $(tail -2 "$T/out")"
+fresh; mkdir -p "$T/db/CC" "$RT"; : > "$T/db/CC/wait.lock"; touch "$T/db/CC/done"; : > "$RT/wait.lock"; touch "$RT/GATE_REFUSED"
+run --foreground || fail "done chain jobs: $(tail -2 "$T/out")"; [ "$(nruns)" = 7 ] || fail "done chain: $(nruns) runs"
 ok
 
 # 9. a wrong kiro-cli sha, a changed arm tree, a pass 9 arm of another hash: nothing starts
