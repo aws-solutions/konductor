@@ -60,6 +60,11 @@ reference.
 
 ### Changed
 
+- `verification` now names the tasks a user types in its description and has an evidence table by change type.
+- `verification` runs the same tests before and after a refactor instead of RED and GREEN. It runs the checker
+  the Verification Protocol names: an orchestrator that lacks it spawns the reviewer, and a specialist says
+  which checker still has to run. Its "When You Cannot Verify" rule says: with no tests, or tests that cannot
+  run, say so and never write "tests pass" without output from the session.
 - konductor in `auto` mode now chooses per task between working alone and a team (one spawned
   `k-developer` per independent part, or the owner of each phase in order), and says which in a
   `Plan:` line. Two or more sizable independent parts, or three or more phases end to end, make a
