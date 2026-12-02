@@ -1,4 +1,4 @@
 {
-  "_comment": "Most shell scripts bench/ops may hold (owner, 2026-12-01; DEBT D-352). Counted like the bench package review: find bench/ops -name '*.sh' | wc -l. Review v5 counted 146 at 2ac0ac123; B-025 step 4 retired 40 (106 at 7918556a0); run-ctx-test.sh and its test made 108; the 2026-12-02 cleanup retired 18 finished one-off scripts (batch 1, 90) and 12 replaced ones (batch 2, 78). The limit is the count, no slack (owner, 2026-12-02): lower it in the commit that removes a script. Raise it only with a bench/DEBT.md row that gives the reason, named here and in D-352.",
-  "limit": 78
+  "_comment": "Most shell scripts bench/ops may hold (owner, 2026-12-01; DEBT D-352). Counted like the bench package review: find bench/ops -name '*.sh' | wc -l. Review v5 counted 146 at 2ac0ac123; B-025 step 4 retired 40 (106 at 7918556a0); run-ctx-test.sh and its test made 108; the 2026-12-02 cleanup retired 18 finished one-off scripts (batch 1, 90), 12 replaced ones (batch 2, 78) and the 6 LITE and STANDARD scripts run-rerun-v5.sh lite|standard|full replaces (batch 4, 72). The limit is the count, no slack (owner, 2026-12-02): lower it in the commit that removes a script. Raise it only with a bench/DEBT.md row that gives the reason, named here and in D-352.",
+  "limit": 72
 }

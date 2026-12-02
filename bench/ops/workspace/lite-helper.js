@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
-// Free helper for run-lite-konductor.sh and run-lite-judge.sh. No model call; reads files only.
+// Free helper of the LITE runs (run-rerun-v5.sh uses its gate; the older LITE run and judge scripts were retired
+// 2026-12-02, D-352). No model call; reads files only.
 //   node lite-helper.js gate R COST_JSON TASK,TASK...   which tasks may run, the skipped ones and why, ceilings per batch
 //   node lite-helper.js spent R DIR                     real agent credits charged under DIR (every credit-ledger.jsonl)
 //   node lite-helper.js stage R DIR...                  stage-A check: broken or timed-out share per arm (exit 1 over 10%)
@@ -113,7 +114,7 @@ function summary(out, dirs) {
     const noLoad = of(kon).filter((r) => !(r.loads || []).length).length;
     L.push(`| ${t} | ${f(v)} | ${f(k)} | ${f(gap)} | ${good('vanilla').length}/${good(kon).length} | ${noLoad} of ${of(kon).length} | ${of('vanilla').filter(isBroken).length}/${of(kon).filter(isBroken).length} | ${of('vanilla').reduce((n, r) => n + (r.credits || 0), 0).toFixed(1)}/${of(kon).reduce((n, r) => n + (r.credits || 0), 0).toFixed(1)} |`);
   }
-  L.push('', `Mean code gap over ${gaps.length} task(s), konductor minus vanilla: ${f(mean(gaps))}. Code part only; the judged part and the 95% range come from run-lite-judge.sh.`);
+  L.push('', `Mean code gap over ${gaps.length} task(s), konductor minus vanilla: ${f(mean(gaps))}. Code part only; the judged part and the 95% range come from the judge pass.`);
   L.push(`Credits: vanilla ${cr.vanilla.toFixed(1)}, ${kon} ${(cr[kon] || 0).toFixed(1)}.`);
   fs.writeFileSync(out, `${L.join('\n')}\n`);
   return 0;

@@ -44,7 +44,7 @@ that is gone.
 
 ### Script-count limit
 
-`bench/ops` may hold at most **78** shell scripts (`find bench/ops -name '*.sh' | wc -l`). The limit is the count, with
+`bench/ops` may hold at most **72** shell scripts (`find bench/ops -name '*.sh' | wc -l`). The limit is the count, with
 no slack, so any new script file fails `runner/test/ops-growth-lint.test.js`. Add a mode to the parameterized script
 that already exists instead (pass the study, batch or test name), or retire a finished one-off script. The limit is in
 `runner/test/ops-growth-baseline.json`. Raise it only with a `bench/DEBT.md` row that gives the reason, and name that
@@ -80,9 +80,9 @@ is the docs owner's page and points here.
 | `junk-audit-2026-11-24.md` | Read-only audit of workspace worktrees, recheck scratch in `/var/tmp` and duplicate reports, grouped SAFE, CHECK and KEEP for the owner's review. Nothing removed. |
 | `kp-pilot-lib.sh` | Shared steps of the keep-or-prune pilot wrappers. Sourced, not run. |
 | `lite-fill.js` | Free helper for `run-lite-konductor-v2.sh`: reads results and moves `.done` markers. |
-| `lite-helper.js` | Free helper for the LITE run and judge scripts. Reads files only. |
-| `lite-rejudge-estimate.js` | Free cost estimate for `run-lite-rejudge.sh --plan`. |
-| `lite-rejudge-gap.js` | The judged gap per task, first pass against the re-judge. Free. |
+| `lite-helper.js` | Free helper of the LITE runs: `run-rerun-v5.sh` uses its `gate`. Reads files only. |
+| `lite-rejudge-estimate.js` | Free cost estimate of the retired `run-lite-rejudge.sh` (2026-12-02); no caller now, kept for D-352's next pass. |
+| `lite-rejudge-gap.js` | The judged gap per task, first pass against the re-judge. Free. No caller since `run-lite-rejudge.sh` was retired (2026-12-02); kept for D-352's next pass. |
 | `rebuild-arm-venv.sh` | Checks (`--check`) or rebuilds the arm venv on a Python 3.12 outside the Kiro Crew runtime, with the pinned wheels; keeps the old one as `.broken`. Free; downloads wheels. |
 | `refs-study-lib.sh` | The helpers study R (`run-refs-split.sh`) and study T (`run-study-t.sh`) share: the owner queue state, the runner and frozen-arm checks, the quiet-host wait and `calc`. Sourced, not run; each script sets `BASE_JS` first (D-336). |
 | `run-arm-test-on-head.sh` | Runs `arm-signed-release-test-v2.sh` on the current origin head. |
@@ -102,9 +102,7 @@ is the docs owner's page and points here.
 | `t3-order-history-v9-bump.py` | Bumps t3-db-order-history from v8 to v9; refuses when a JSON round trip changes the file. Free. |
 | `run-full-suite-twice-v2.sh` | KR k485f5870: two full suite runs through `bench/scripts/test.sh --tap`, then the reading. Free. |
 | `run-fw30-rewrite.sh` | FW-30: the pilot tasks written again from `briefs-fw30.json`, deepseek-3.2 writes, glm-5 reviews. Paid (cap 120); `--dry-run` is free. |
-| `run-lite-judge.sh` | Judge pass of the LITE konductor-against-plain run. Paid (USD). |
 | `run-lite-konductor-v2.sh` | LITE konductor-against-plain run, v2. Paid. |
-| `run-lite-rejudge.sh` | Re-judge of the LITE run with the unquoted-evidence re-ask. Paid (USD). |
 | `repin-plant-release.sh` | Cuts plant-counted-r2 from the signed plant-counted-r1 with only the Kiro CLI pin changed to 3.7.0, signs it with the owner's key. Free. |
 | `run-plant-wave1.sh` | The owner's one command for counted plant wave 1 (70 trials, cap 45) inside the quiet-host container: `--plan` is free; the paid run refuses while another step holds /var/tmp/konductor-prompt-fix.lock, checks the kiro-cli pin on host and in the container, the quiet-host check, and spend so far plus 15 against the cap. Results in /var/tmp/plant-counted-r2/out-wave1; ledger /var/tmp/plant-wave1-spend.tsv. |
 | `post-restart-plant-check.sh` | Free check after a host restart: `bench plant-host-check` on plant-counted-r2 (quiet or not, each failed check), then `plant-wave.sh 0 --prepare-only`, the wave costs and the paid wave 1 command with its cap. Logs to /var/tmp/post-restart-plant-check.log. |
@@ -130,7 +128,6 @@ is the docs owner's page and points here.
 | `run-debt-p7.sh` | Paid batch P7 (owner sign-off 2026-12-01, cap 120 counted): the FW-30 rewrite of the keep-prune pilot tasks only (D-224, run-fw30-rewrite.sh with the cap left); the 8,760 pilot is not spent again; free `--plan` |
 | `run-skill-keep-prune.sh` | Skill keep-or-prune stage 1, step B (paid; the owner approves each cap first): `controls` (the two controls, 240 calls, default cap 3600), `skill NAME` (one skill after the controls) and `first` (both for adversarial-design-review, cap 7200). Every paid call counts 15 credits and the ledger is read before each call; only the pinned kiro-cli (sha256 checked); `--plan` is free; refuses while another bench step holds the lock. `stages`: paid batch KP (owner approved 2026-12-02, D-172): keep-or-prune stages 2 to 4, step A the 8 agent unit baselines (`cap unit-author`, one ledger, cap 960 counted, each call at least the measured glm-5 or deepseek-3.2 maximum, baselines under the batch folder, a service error retried once) and step D1 one agent's delegation run (`cap trigger` live on agent:k-architect, 24 runs at a hard 15, each run counted at 1.1 x max(15, the largest charge seen) and --budget-credits the rest after that margin, cap 360, read back with `cap delegation --from-run` and labelled cost only, draft request set). A debt batch: waits for the owner queue, studies R and T and P7, then holds their locks; load guard and the kiro-cli pin before each step; a step that cannot fit its cap ends partial. Free `--plan` |
 | `run-pack-rejudge.sh` | `A` or `B`: the one blind quality-pack rejudge on the frozen pack 7a4704facfda in two steps (Fable's AGREE FREEZE and AGREE WITH A LIMIT, 2026-12-01), owner terminal only. Step A judges v4 under a fixed USD 4 once the panel file passes `pack-rescore/panel.js`, and records the panel's sha256; step B judges the finished v5q runs under a fixed USD 6 once the v5q report exists, and stops if the panel file changed since step A (USD 10 in all, no cap flag). `--plan` (free) prints the step's runs, the panel state, the live judge calls, the estimate and every check; the paid start detaches and waits holding no lock. Before each run the reserve is the largest charge of one run so far (at least 0.20). A cap stop or a bench budget exit is a partial end: a report of only the tasks with every arm and rep judged, in `report-STUDY.PARTIAL` (md, json, html and charts marked PARTIAL), every other run in `unjudged-STEP.txt` (a judged run of an unwhole task marked unpaired), the failed run's judgments moved to `judgments-quality.partial.json`, the partial line (with "cap reached" after a cap stop or a bench budget exit), exit 3; any other bench failure exits 1. A test `PACK_CAP` can only lower a cap; a lost `started-at-STEP` after judging, or a test `OWN_LOCK` with the real bench.js, is refused. Copies of the runs are judged (sources only read); prompt-fix lock, pack pin, clean checkout, REFUSED check, D-332 guard. Paid. |
-| `run-standard-quality-pack.sh` | Quality-dimensions judge pass over every judged STANDARD v2 unit, then the report with the pack. Paid (USD cap); `--plan` is free. |
 | `sign-arm-r2.sh` | Signs arm release plant-arm-r2 in one command. Free. |
 | `standard-recheck/bundle.js` | Builds one recheck work dir that holds several tasks. |
 | `standard-recheck/prompt.md` | The recheck prompt: four questions per task. |
@@ -139,13 +136,10 @@ is the docs owner's page and points here.
 | `standard-recheck/results-2026-11-24.md` | Recheck record of the 2026-11-24 queue: 18 tasks cleared, t3-db-order-history blocked. |
 | `strands-counted-trial.sh` | One counted Strands plant trial on the real pinned model. Paid. |
 | `test-arm-signed-release-v2.sh` | Test of `arm-signed-release-test-v2.sh`. Free. |
-| `test-lite-helper-skipped.sh` | Stub test of `lite-helper.js` (D-160). Free. |
-| `test-lite-v2-fill.sh` | Test of the LITE v2 budget and fill rules. Free. |
 | `test-rebuild-arm-venv.sh` | Stub test of `rebuild-arm-venv.sh` with a fake Python; no download. Free. |
 | `test-run-judge-panel-test.sh` | Stub test of `run-judge-panel-test.sh`. Free. |
 | `test-run-owner-queue.sh` | Stub test of `run-owner-queue.sh`. Free. |
 | `test-run-cc-plant-check-v2.sh` | Paid-path test of `run-cc-plant-check-v2.sh`. Free. |
-| `test-run-standard-quality-pack.sh` | Stub test of `run-standard-quality-pack.sh`. Free. |
 | `test-run-skill-keep-prune.sh` | Stub test of `run-skill-keep-prune.sh` with a fake bench.js and kiro-cli: `--plan` makes only dry runs, a cap too small is flagged, controls, skill and first run their calls with the pinned sha and their own ledger, `--cap-credits` replaces the default, and a wrong sha, a bad cap, a bad name and a held lock each stop before any call. Free. |
 | `test-run-v4-followups.sh` | Stub test of `run-v4-followups.sh` with a fake bench.js and kiro-cli: every step's plan, paid path, resume, cap, pin and lock cases (42). Free. |
 | `test-run-rerun-v5.sh` | Stub test of `run-rerun-v5.sh` with a fake bench.js and kiro-cli: plans write nothing, a reduced LITE refused, pair order, hard limits, frozen gate, resume, cap, a CAP under the forecast, pin, no-cap refusal, the queue wait and a stopped queue job, refused-read and clean checks between LITE reps, a refused read blocking a restart, `full` (runs, judges once each under JUDGE_CAP, both reports, a rerun with no paid call), the `ARM_FROM` arm and its own study folder, a study frozen for another commit, override and old-folder refusals, no temp file left (13). Free. |

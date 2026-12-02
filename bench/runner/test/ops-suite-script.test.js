@@ -20,14 +20,6 @@ test('run-full-suite-twice-v2.sh: every stub case passes (reading, arm skips, co
   assert.match(r.stdout, /all cases pass/);
 });
 
-test('run-standard-quality-pack.sh: the stub cases pass (no bench stops, plan passes --plan, unjudged unit left out, no credentials stops)', { timeout: 60000 }, () => {
-  const env = { ...process.env };
-  for (const k of ['STANDARD_DIR', 'CAP_USD', 'AWS_PROFILE_NAME']) delete env[k];
-  const r = spawnSync('bash', [path.join(__dirname, '..', '..', 'ops', 'workspace', 'test-run-standard-quality-pack.sh')], { encoding: 'utf8', env, timeout: 55000 });
-  assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.match(r.stdout, /ALL PASS/);
-});
-
 // 34 stub cases (v5q, l1probe and pairwise added on 2026-11-30) take about 130 s on the bench host, so the limit is 200 s.
 test('run-v4-followups.sh: the stub cases pass (plans write nothing, blind rejudge scope and resume, arm and carddemo cells, caps, kiro-cli pin, lock, v5q, l1probe, pairwise)', { timeout: 200000 }, () => {
   const env = { ...process.env };
