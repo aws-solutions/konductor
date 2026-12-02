@@ -522,7 +522,13 @@ The rest wraps the core, so the rules can be tested without a browser:
 - `canvas/` draws the graph with [React Flow](https://reactflow.dev)
   (`@xyflow/react`). Nodes cannot be moved, and run-order handles cannot be
   connected. In the Design view, dedicated data handles create output links.
-  The view can be panned and zoomed with the controls. A stage can be selected,
+  The view can be panned and zoomed with the corner zoom buttons, fitted again
+  with **Fit** on the floor bar, and read as a whole on the map in its bottom
+  right corner. The map is only read: React Flow draws it as an image no key
+  can reach, so it takes neither a pan nor a zoom and the zoom buttons and Fit
+  stay the one way to change the view. Fit is on the floor bar and nowhere
+  else, so every fit leaves the map's room free on the right and no card and no
+  data dot of one ends up under it. A stage can be selected,
   with a click or with Enter or Space on the node. The keyboard instructions
   say what that opens, which the caller states: the keys of the stage in
   Design, and what the stage is doing in Run. A drawing that cannot be edited
@@ -542,16 +548,37 @@ The rest wraps the core, so the rules can be tested without a browser:
 
 ## The Design view
 
-The view has three columns. The left column keeps Add stage, Undo and Redo
-above a Components tray. The tray lists the agents from the server and can be
+A bar across the top of the floor carries the controls of the drawing: the
+file and what the recipe holds (`recipe · 2 stages · 0 output links`) on the
+left, then **Undo**, **Redo**, the flow-check pill and **Fit**. It sits above
+the drawing rather than over it, so no card is hidden behind it. The pill is
+no live region of its own: the view announces each check that settles
+(`Flow valid`, `Flow needs fixes`, or why the check failed) through its one
+live region, and says nothing while a keystroke puts the check back to
+waiting. Every settled check is announced, the ones that repeat the last
+words included, because each check answers the edit that started it: two
+edits that both leave the flow valid are told twice. A wrong value in a field of the side panel holds the check back,
+because that region takes one announcement at a time and the error is the
+answer to what was just typed: the check reads the text without the refused
+value, so it would otherwise say `Flow valid` over the error. Fixing the field
+lets the held status be announced.
+
+The Run view and the Runs place draw the same bar with the file, what the
+recipe holds and **Fit**. Undo and Redo are left out there because there is no
+draft to step, and so is the pill: the flow check reads the text being edited
+in Design, which neither view holds.
+
+The view has three columns. The left column keeps Add stage above a
+Components tray; Undo and Redo sit on the floor bar, with the rest of the
+controls of the drawing. The tray lists the agents from the server and can be
 filtered. Press Enter on an agent to add it at the end, or drag it onto the
 drawing to insert a stage between cards or at the end. The drawing in the
 middle shows the intent and each stage. The intent's `params` chip opens the
 parameter declarations in the side panel, where you can edit their names,
 descriptions, defaults and required state. The `goal` parameter stays present.
 The side column has two panes: **YAML**, the text of
-the workflow to type over, and **Properties**. The page header holds Save, the
-saved or unsaved state, and the flow-check state. Properties groups the
+the workflow to type over, and **Properties**. The page header holds Save and
+the saved or unsaved state; the flow check is on the floor bar. Properties groups the
 editable stage fields (`name`, `agent` and `prompt`) above the other
 server-listed fields, which stay read-only. `outcome` is included there when
 the stage declares it. **Delete stage** stays at the bottom. A stage may also
@@ -592,7 +619,7 @@ including when the editor already holds a different raw text.
   `prompt` keys, and for a file that uses a `<<` merge key.
 - **Outputs** edits each `stages[].outputs` declaration as a name and path row. Add and remove change only that stage's output mapping. Output names are checked against the contract before the writer runs. The writer changes scalar ranges in place, supports block and flow mappings, and refuses structural edits that could move a comment, anchor, alias, tag or duplicate key.
 - **Checks** opens from the intent card and edits `intent.accept` file and run checks. Run arguments use one line each; a blank line is a row error and holds Save back, since it would otherwise pass an empty argument the check really runs with, and an argument meant to be empty goes in through the YAML tab, which writes the whole file. A stage's **done_when** picker lists the declared check ids. Both writers change only their source ranges and refuse comments or YAML metadata they cannot keep safely. Each write is read back, and one whose values do not parse back as the ones typed is refused with the same kind of reason.
-- **Data links** draw each valid `{stage.output}` reference as a labelled green edge. Dragging between stage data ports or choosing **Link output to...** appends a `Read {stage.output}.` line to a later editable prompt. A source with no output first asks for a valid output name and path; a source with several asks which output to use. Cancel changes nothing. A link to the same or an earlier stage, a `prompt_file`, or a prompt whose bytes cannot be preserved shows its reason. Delete, Backspace or the selected edge's menu removes only a line created by the link action. An authored reference stays in the prompt and opens that stage for editing.
+- **Data links** draw each valid `{stage.output}` reference as a green edge whose output name rides it as a small pill. Dragging between stage data ports or choosing **Link output to...** appends a `Read {stage.output}.` line to a later editable prompt. A source with no output first asks for a valid output name and path; a source with several asks which output to use. Cancel changes nothing. A link to the same or an earlier stage, a `prompt_file`, or a prompt whose bytes cannot be preserved shows its reason. Delete, Backspace or the selected edge's menu removes only a line created by the link action. An authored reference stays in the prompt and opens that stage for editing.
 - **Delete stage** removes the stage, selects the one before it (or the next,
   for the first) and moves focus to its name. A workflow keeps at least one
   stage, so it is off for the last.

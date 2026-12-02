@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 import Button from '@cloudscape-design/components/button';
-import type { DraftStatus } from '../designer-view/yaml-draft';
 import {
   saveBlocker,
   saveStatus,
@@ -9,21 +8,6 @@ import {
 } from '../designer/core';
 import { plainText } from '../workflow/message-parts';
 import { ModeSwitch, type PageView } from './ModeSwitch';
-
-const CHECK_WORDS: Readonly<Record<DraftStatus, string>> = {
-  unchecked: 'Not checked yet',
-  waiting: 'Waiting to check',
-  checking: 'Checking',
-  valid: 'Flow valid',
-  invalid: 'Flow needs fixes',
-  failed: 'Check failed',
-};
-
-/** The check state shown beside the workflow state. */
-export interface FlowCheckPill {
-  status: DraftStatus;
-  failure?: string;
-}
 
 function workflowTone(kind: SaveStatusKind): string {
   if (kind === 'warning') return 'unsaved';
@@ -40,19 +24,12 @@ function workflowState(
   return { text: status.text, tone: workflowTone(status.kind) };
 }
 
-function checkTone(status: DraftStatus): string {
-  if (status === 'valid') return 'valid';
-  if (status === 'invalid' || status === 'failed') return 'invalid';
-  return 'pending';
-}
-
 /** Design and Run controls shown on the right of the page header. */
 export function PageHeaderActions<Id extends string>({
   views,
   active,
   state,
   running,
-  check,
   focusRequest,
   onView,
   onSave,
@@ -61,7 +38,6 @@ export function PageHeaderActions<Id extends string>({
   active: Id;
   state?: EditState;
   running: boolean;
-  check: FlowCheckPill;
   focusRequest?: number;
   onView: (view: Id) => void;
   onSave: () => void;
@@ -87,13 +63,6 @@ export function PageHeaderActions<Id extends string>({
             data-state={workflow.tone}
           >
             {workflow.text}
-          </span>
-          <span
-            className="wf-check-pill"
-            data-testid="yaml-check-status"
-            data-check={checkTone(check.status)}
-          >
-            {check.failure ?? CHECK_WORDS[check.status]}
           </span>
           {active === views[0]?.id && (
             <Button

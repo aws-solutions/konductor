@@ -22,7 +22,6 @@ function renderHeader(save: SaveState, running = false) {
       active="designer"
       state={{ ...opened, save }}
       running={running}
-      check={{ status: 'valid' }}
       onView={vi.fn()}
       onSave={vi.fn()}
     />,

@@ -4,6 +4,8 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { useMemo } from 'react';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { StageView, WorkflowDocument } from '../api/types';
+import { CHECK_REFERENCE_ERROR } from '../designer/core/done-when-text';
+import { OUTPUT_NAME_ERROR } from '../designer/core/outputs-text';
 import { PARAM_NAME_ERROR } from '../designer/core/param-text';
 import type { StageFieldRule } from '../designer-view/field-rules';
 import type { CheckAnswer, ValidateRequest } from '../designer-view/yaml-draft';
@@ -288,6 +290,32 @@ const badAnswer: CheckAnswer = {
     },
   ],
 };
+
+// A loaded file whose `done_when` names a check that is not declared. The
+// reference cannot be resolved, so the panel holds an error from the moment
+// the file opens, without anyone having typed anything.
+const STALE_DONE_WHEN: WorkflowDocument = {
+  ...HELLO_DOCUMENT,
+  text: HELLO_TEXT.replace(
+    '    agent: k-developer\n',
+    '    agent: k-developer\n    done_when:\n      - gone-check\n',
+  ),
+  view: {
+    ...HELLO_DOCUMENT.view!,
+    stages: [
+      { ...HELLO_DOCUMENT.view!.stages[0]!, done_when: ['gone-check'] },
+      HELLO_DOCUMENT.view!.stages[1]!,
+    ],
+  },
+};
+
+// A check that refuses any text holding a data reference, so a drawn link is
+// a link that breaks the flow and a stage renamed to this is a rename that
+// breaks it. Anything else comes back valid.
+const breaksTheFlow = async (request: ValidateRequest) =>
+  request.text.includes('{draft.') || request.text.includes('Not A Name')
+    ? badAnswer
+    : goodAnswer(request.text);
 
 function Harness({
   document: workflow = HELLO_DOCUMENT,
@@ -640,18 +668,278 @@ describe('DesignView, the YAML tab', () => {
   });
 
   // One answer says both where the check got to and which lines it names.
-  it('says the text is valid and marks the lines of the picked stage', async () => {
+  it('says the flow is valid and marks the lines of the picked stage', async () => {
     const { scheduler } = drawn();
     await openProperties();
     await typeInto(nameInput(), 'drafting');
     await checkNow(scheduler);
 
     expect(screen.getByTestId('yaml-check-status').textContent).toContain(
-      'The text is valid',
+      'Flow valid',
     );
     await openYaml();
 
     expect(panelOf('YAML').textContent).toContain('are stage drafting');
+  });
+
+  it('announces a settled flow check once, through the one live region', async () => {
+    const { scheduler } = drawn({
+      answers: [goodAnswer(HELLO_DOCUMENT.text ?? ''), badAnswer],
+    });
+    const live = () => screen.getByTestId('designer-live').textContent ?? '';
+    await openProperties();
+    await typeInto(nameInput(), 'drafting');
+
+    // Typing has put the check back to waiting, which is not announced.
+    expect(live()).toBe('');
+
+    await checkNow(scheduler);
+
+    expect(live()).toBe('Flow valid');
+
+    await typeInto(nameInput(), 'Not A Name');
+
+    expect(live()).toBe('Flow valid');
+
+    await checkNow(scheduler);
+
+    expect(live()).toBe('Flow needs fixes');
+    expect(screen.getAllByTestId('designer-live')).toHaveLength(1);
+    const pill = screen.getByTestId('yaml-check-status');
+    expect(
+      pill.closest('[aria-live], [role="status"], [role="alert"]'),
+    ).toBeNull();
+  });
+
+  // Two edits that both leave the flow valid are two answers, so each one is
+  // announced: the words repeat, the event does not.
+  it('announces every settled check, including one that repeats the last words', async () => {
+    const { scheduler } = drawn();
+    const said = () => screen.getByTestId('designer-live').textContent ?? '';
+    const node = () =>
+      screen.getByTestId('designer-live').querySelector('span');
+    await openProperties();
+
+    await typeInto(nameInput(), 'drafting');
+    await checkNow(scheduler);
+
+    expect(said()).toBe('Flow valid');
+    const first = node();
+
+    await typeInto(nameInput(), 'drafting-again');
+
+    // The check is running again, which says nothing of its own and leaves
+    // the last answer where it was.
+    expect(said()).toBe('Flow valid');
+    expect(node()).toBe(first);
+
+    await checkNow(scheduler);
+
+    // The same words, a new announcement: the node carrying them is replaced,
+    // which is what a screen reader reads out again.
+    expect(said()).toBe('Flow valid');
+    expect(node()).not.toBe(first);
+  });
+
+  // The field error and the check share the one live region, and the check
+  // settles a moment after the keystroke that caused the error. The error is
+  // the answer to what the person just did, so it stays.
+  it('leaves a field error standing when a check settles behind it', async () => {
+    const { scheduler } = drawn();
+    const live = () => screen.getByTestId('designer-live').textContent ?? '';
+    await openProperties();
+    await act(async () => {
+      fireEvent.click(button('Add output'));
+    });
+    const outputField = (name: string) =>
+      within(panelOf('Properties')).getByRole('textbox', { name });
+
+    // A whole output row writes the text, which schedules a check. The check
+    // is left running while the next keystroke makes the name wrong.
+    await typeInto(outputField('Output name 1'), 'notes');
+    await typeInto(outputField('Output path 1'), 'notes.md');
+    await typeInto(outputField('Output name 1'), 'Bad_Name');
+
+    expect(live()).toBe(OUTPUT_NAME_ERROR);
+
+    // The bad name is refused, so the check reads the text with the good one
+    // and comes back valid. It must not take the error's place.
+    await checkNow(scheduler);
+
+    expect(live()).toBe(OUTPUT_NAME_ERROR);
+
+    // Once the field is right again, the check that was held back is said.
+    await typeInto(outputField('Output name 1'), 'notes');
+    await checkNow(scheduler);
+
+    expect(live()).toBe('Flow valid');
+  });
+
+  // The hold is on the check that answers the same edit, not on the error
+  // standing. A wrong value left in a field used to silence every check after
+  // it, so an edit elsewhere got no answer at all.
+  // The reviewer's case: a field error nobody has touched since must not take
+  // the answer away from the edit that comes after it. The hold used to be on
+  // the error standing, so one wrong value silenced every later check.
+  it('answers a later edit while an untouched field error stands', async () => {
+    const scheduler = new FakeScheduler();
+    render(
+      <Harness
+        document={STALE_DONE_WHEN}
+        edits={acceptingEdits()}
+        scheduler={scheduler}
+        validate={vi.fn(breaksTheFlow)}
+      />,
+    );
+    const live = () => screen.getByTestId('designer-live').textContent ?? '';
+    await settle();
+
+    // The file opens with the error, which is the answer to opening it.
+    expect(live()).toBe(CHECK_REFERENCE_ERROR);
+
+    await openProperties();
+    await typeInto(nameInput(), 'Not A Name');
+    await checkNow(scheduler);
+
+    // The reference is still unresolved and the panel still shows its error.
+    // The check answers the rename, so the rename is what gets answered.
+    expect(live()).toBe('Flow needs fixes');
+    expect(panelOf('Properties').textContent).toContain(CHECK_REFERENCE_ERROR);
+  });
+
+  // Not one check let through and then silence again: the error holds nothing
+  // after its own edit, so every later check is spoken while it stands.
+  it('goes on answering edits while a done_when names a check that is gone', async () => {
+    const scheduler = new FakeScheduler();
+    render(
+      <Harness
+        document={STALE_DONE_WHEN}
+        edits={acceptingEdits()}
+        scheduler={scheduler}
+        validate={vi.fn(breaksTheFlow)}
+      />,
+    );
+    const live = () => screen.getByTestId('designer-live').textContent ?? '';
+    await settle();
+    await openProperties();
+
+    await typeInto(nameInput(), 'Not A Name');
+    await checkNow(scheduler);
+
+    expect(live()).toBe('Flow needs fixes');
+
+    await typeInto(nameInput(), 'drafting');
+    await checkNow(scheduler);
+
+    expect(live()).toBe('Flow valid');
+  });
+
+  // A second wrong value in the same field says the same thing about the same
+  // field, so nothing is announced again. The check behind that keystroke
+  // still answers that edit, so it must not take the error's place: the hold
+  // follows the field, not the words.
+  it('keeps an output error when the same field goes wrong twice', async () => {
+    const { scheduler } = drawn();
+    const live = () => screen.getByTestId('designer-live').textContent ?? '';
+    await openProperties();
+    await act(async () => {
+      fireEvent.click(button('Add output'));
+    });
+    const outputField = (name: string) =>
+      within(panelOf('Properties')).getByRole('textbox', { name });
+    await typeInto(outputField('Output name 1'), 'notes');
+    await typeInto(outputField('Output path 1'), 'notes.md');
+
+    await typeInto(outputField('Output name 1'), 'Bad');
+
+    expect(live()).toBe(OUTPUT_NAME_ERROR);
+
+    // Wrong again, in the same field, before the check settles.
+    await typeInto(outputField('Output name 1'), 'Bad_Name');
+    await checkNow(scheduler);
+
+    expect(live()).toBe(OUTPUT_NAME_ERROR);
+  });
+
+  it('keeps a parameter name error when the same field goes wrong twice', async () => {
+    const { scheduler } = drawn();
+    const live = () => screen.getByTestId('designer-live').textContent ?? '';
+    await settle();
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'params 1, edit declared parameters',
+        }),
+      );
+    });
+    await settle();
+    await act(async () => {
+      fireEvent.click(button('Add parameter'));
+    });
+    const paramName = () =>
+      within(panelOf('Properties')).getAllByRole('textbox', {
+        name: 'name',
+      })[1]!;
+
+    await typeInto(paramName(), 'Bad Name');
+
+    expect(live()).toBe(PARAM_NAME_ERROR);
+
+    await typeInto(paramName(), 'Bad Name 2');
+    await checkNow(scheduler);
+
+    expect(live()).toBe(PARAM_NAME_ERROR);
+  });
+
+  it('keeps a check id error when the same field goes wrong twice', async () => {
+    const { scheduler } = drawn();
+    const live = () => screen.getByTestId('designer-live').textContent ?? '';
+    await settle();
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'checks 1, edit acceptance checks',
+        }),
+      );
+    });
+    await settle();
+    const checkId = () =>
+      within(panelOf('Properties')).getByRole('textbox', {
+        name: 'Check id 1',
+      });
+
+    await typeInto(checkId(), 'Bad_Id');
+    const said = live();
+
+    expect(said).not.toBe('');
+    expect(said).not.toBe('Flow valid');
+
+    await typeInto(checkId(), 'Bad_Id2');
+    await checkNow(scheduler);
+
+    expect(live()).toBe(said);
+  });
+
+  // The done_when control only offers declared checks, so the panel cannot
+  // leave a reference unresolved twice. `setDoneWhen` is the call it makes,
+  // and an unresolved key is what the hold has to cover.
+  it('keeps a done_when error when the same field goes wrong twice', async () => {
+    const { scheduler, editorOf } = drawn();
+    const live = () => screen.getByTestId('designer-live').textContent ?? '';
+    await settle();
+
+    await act(async () => {
+      editorOf().setDoneWhen('s1', ['gone']);
+    });
+
+    expect(live()).toBe(CHECK_REFERENCE_ERROR);
+
+    await act(async () => {
+      editorOf().setDoneWhen('s1', ['gone-as-well']);
+    });
+    await checkNow(scheduler);
+
+    expect(live()).toBe(CHECK_REFERENCE_ERROR);
   });
 
   it('lists what the check found wrong with the text', async () => {

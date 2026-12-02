@@ -458,14 +458,17 @@ describe('App', () => {
     ).toBe('false');
   });
 
-  it('shows workflow state, flow check and Save in the page header', async () => {
+  it('shows workflow state and Save in the page header, the flow check on the floor bar', async () => {
     render(<App load={settled(loaded(HELLO_DOCUMENT))} nextPortsFor={ports} />);
     await screen.findByTestId('node-stage-draft');
 
+    const header = screen.getByTestId('save-status').closest('div')!;
     expect(screen.getByTestId('save-status').textContent).toBe('No changes');
-    expect(screen.getByTestId('yaml-check-status').textContent).toContain(
-      'Not checked yet',
-    );
+    expect(within(header).queryByTestId('yaml-check-status')).toBeNull();
+    expect(
+      within(screen.getByTestId('floor-bar')).getByTestId('yaml-check-status')
+        .textContent,
+    ).toContain('Not checked yet');
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
 
     fireEvent.change(screen.getByTestId('yaml-text'), {

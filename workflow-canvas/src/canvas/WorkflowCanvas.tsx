@@ -5,7 +5,9 @@ import {
   BackgroundVariant,
   Controls,
   MarkerType,
+  MiniMap,
   ReactFlow,
+  ReactFlowProvider,
   type Connection,
   type DefaultEdgeOptions,
   type Edge,
@@ -34,9 +36,10 @@ import {
 } from './aria-labels';
 import { DataLoopEdge } from './DataLoopEdge';
 import { FitWhenGrown } from './FitWhenGrown';
+import { FloorBar, type FloorProps } from './FloorBar';
 import { IntentNode, StageNode } from './nodes';
 import { markSelectable } from './selection';
-import { CANVAS_HEIGHT, FIT_PADDING, MIN_ZOOM } from './view';
+import { CANVAS_HEIGHT, FIT_OPTIONS, MINIMAP_SIZE, MIN_ZOOM } from './view';
 
 const NODE_TYPES: NodeTypes = {
   intent: IntentNode,
@@ -55,6 +58,16 @@ const EDGE_OPTIONS: DefaultEdgeOptions = {
     width: 16,
     height: 16,
   },
+};
+
+/**
+ * What makes an output name on a link read as a pill: a rounded plate behind
+ * it, which `canvas.css` fills and outlines.
+ */
+const DATA_LABEL_PILL = {
+  labelShowBg: true,
+  labelBgPadding: [7, 2] as [number, number],
+  labelBgBorderRadius: 999,
 };
 
 /** What choosing a stage leads to, which the keyboard instructions say. */
@@ -147,11 +160,14 @@ export function WorkflowCanvas({
   selection,
   insertion,
   linking,
+  floor,
 }: {
   graph: CanvasGraph;
   selection?: CanvasSelection;
   insertion?: CanvasInsertion;
   linking?: CanvasLinking;
+  /** The bar above the drawing. Without it the drawing has none. */
+  floor?: FloorProps;
 }) {
   const selectedId = selection?.selectedId;
   const onSelect = selection?.onSelect;
@@ -208,6 +224,7 @@ export function WorkflowCanvas({
         edge.output && links
           ? {
               ...edge,
+              ...DATA_LABEL_PILL,
               className: 'wf-data-edge',
               deletable: deleteReason(edge) === undefined,
               focusable: true,
@@ -216,7 +233,9 @@ export function WorkflowCanvas({
             }
           : {
               ...edge,
-              ...(edge.output ? { className: 'wf-data-edge' } : {}),
+              ...(edge.output
+                ? { ...DATA_LABEL_PILL, className: 'wf-data-edge' }
+                : {}),
               deletable: false,
               focusable: false,
               selectable: false,
@@ -385,66 +404,90 @@ export function WorkflowCanvas({
       : SELECTABLE_ARIA_LABELS;
 
   return (
-    <div
-      ref={root}
-      className="wf-canvas"
-      role="region"
-      aria-label="Workflow graph"
-      style={{ height: CANVAS_HEIGHT }}
-      onClick={onClick}
-      onKeyDown={onKeyDown}
-      onDragOver={onDragOver}
-      onDragLeave={onDragLeave}
-      onDrop={onDrop}
-      title={insertion?.disabledReason}
-    >
-      {selectedLink && (
-        <div className="wf-link-menu">
-          <ButtonDropdown
-            items={[{ id: 'delete', text: 'Delete link' }]}
-            disabled={selectedDeleteReason !== undefined}
-            disabledReason={selectedDeleteReason}
-            onItemClick={({ detail }) => {
-              if (detail.id === 'delete') removeLink(selectedLink);
-            }}
-          >
-            Link actions
-          </ButtonDropdown>
-        </div>
-      )}
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={NODE_TYPES}
-        edgeTypes={EDGE_TYPES}
-        defaultEdgeOptions={EDGE_OPTIONS}
-        nodesDraggable={false}
-        nodesConnectable={
-          linking?.onLink !== undefined && linking.disabledReason === undefined
-        }
-        elementsSelectable={onSelect !== undefined}
-        edgesFocusable={linking !== undefined}
-        edgesReconnectable={false}
-        onConnect={onConnect}
-        onEdgesChange={onEdgesChange}
-        onEdgesDelete={onEdgesDelete}
-        onEdgeClick={onEdgeClick}
-        onEdgeContextMenu={onEdgeContextMenu}
-        onNodesChange={onNodesChange}
-        ariaLabelConfig={ariaLabels}
-        zoomOnScroll={false}
-        preventScrolling={false}
-        minZoom={MIN_ZOOM}
-        fitView
-        fitViewOptions={{ padding: FIT_PADDING, maxZoom: 1 }}
+    <ReactFlowProvider>
+      <div
+        ref={root}
+        className="wf-canvas"
+        role="region"
+        aria-label="Workflow graph"
+        onClick={onClick}
+        onKeyDown={onKeyDown}
+        onDragOver={onDragOver}
+        onDragLeave={onDragLeave}
+        onDrop={onDrop}
+        title={insertion?.disabledReason}
       >
-        <FitWhenGrown count={graph.nodes.length} />
-        <Background
-          variant={BackgroundVariant.Dots}
-          color="var(--wf-canvas-dots)"
-        />
-        <Controls showInteractive={false} />
-      </ReactFlow>
-    </div>
+        {floor && <FloorBar {...floor} />}
+        {/* The drawing keeps its full height whether there is a bar above it
+            or not, so the fit and the zoom floor do not depend on the bar. */}
+        <div className="wf-canvas-flow" style={{ height: CANVAS_HEIGHT }}>
+          {selectedLink && (
+            <div className="wf-link-menu">
+              <ButtonDropdown
+                items={[{ id: 'delete', text: 'Delete link' }]}
+                disabled={selectedDeleteReason !== undefined}
+                disabledReason={selectedDeleteReason}
+                onItemClick={({ detail }) => {
+                  if (detail.id === 'delete') removeLink(selectedLink);
+                }}
+              >
+                Link actions
+              </ButtonDropdown>
+            </div>
+          )}
+          <ReactFlow
+            nodes={nodes}
+            edges={edges}
+            nodeTypes={NODE_TYPES}
+            edgeTypes={EDGE_TYPES}
+            defaultEdgeOptions={EDGE_OPTIONS}
+            nodesDraggable={false}
+            nodesConnectable={
+              linking?.onLink !== undefined &&
+              linking.disabledReason === undefined
+            }
+            elementsSelectable={onSelect !== undefined}
+            edgesFocusable={linking !== undefined}
+            edgesReconnectable={false}
+            onConnect={onConnect}
+            onEdgesChange={onEdgesChange}
+            onEdgesDelete={onEdgesDelete}
+            onEdgeClick={onEdgeClick}
+            onEdgeContextMenu={onEdgeContextMenu}
+            onNodesChange={onNodesChange}
+            ariaLabelConfig={ariaLabels}
+            zoomOnScroll={false}
+            preventScrolling={false}
+            minZoom={MIN_ZOOM}
+            fitView
+            fitViewOptions={FIT_OPTIONS}
+          >
+            <FitWhenGrown count={graph.nodes.length} />
+            <Background
+              variant={BackgroundVariant.Dots}
+              color="var(--wf-canvas-dots)"
+            />
+            {/* No fit button here: the floor bar's Fit is the one fit
+                control. React Flow's own button takes this component's
+                `fitViewOptions`, which would leave out the map's gutter and
+                put the last card's right port back under the map. */}
+            <Controls showInteractive={false} showFitView={false} />
+            {/* The map shows where the view sits and is not operated: React
+                Flow draws it as an image no key can reach, so panning and
+                zooming it would be for pointers only. The zoom controls and
+                Fit stay the one path to the view. */}
+            <MiniMap
+              style={MINIMAP_SIZE}
+              ariaLabel="Map of the whole drawing"
+              nodeColor="var(--wf-minimap-node)"
+              nodeStrokeWidth={0}
+              maskColor="transparent"
+              maskStrokeColor="var(--wf-focus)"
+              maskStrokeWidth={3}
+            />
+          </ReactFlow>
+        </div>
+      </div>
+    </ReactFlowProvider>
   );
 }

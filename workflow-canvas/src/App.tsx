@@ -13,14 +13,10 @@ import {
 import { Breadcrumbs } from './chrome/Breadcrumbs';
 import './chrome/chrome.css';
 import { ModePanels, type PageView } from './chrome/ModeSwitch';
-import {
-  PageHeaderActions,
-  type FlowCheckPill,
-} from './chrome/PageHeaderActions';
+import { PageHeaderActions } from './chrome/PageHeaderActions';
 import { TOP_BAR_ID, TopBar } from './chrome/TopBar';
 import { DesignView } from './design-view/DesignView';
 import { isDirty, textOf as draftTextOf } from './designer/core';
-import type { DraftStatus } from './designer-view/yaml-draft';
 import { useEditor } from './designer/use-editor';
 import { useLeaveGuard } from './designer/use-leave-guard';
 import { useSettled } from './designer/use-settled';
@@ -115,8 +111,9 @@ function dataFailures(next: NextData): readonly string[] {
 
 /**
  * Root component: the product bar and places, then the page header with the
- * breadcrumb, workflow name, Design and Run switch, state, flow check and
- * Save control, then the selected view. Design and Run use the loaded
+ * breadcrumb, workflow name, Design and Run switch, state and Save control,
+ * then the selected view. The flow check is not up there: it is the pill on
+ * the floor bar of the drawing, which the Design view words itself. Design and Run use the loaded
  * workflow, Library lists shipped workflows through the same session, and
  * Runs lists the past runs of the loaded workflow and draws the floor of the
  * one that is opened.
@@ -208,9 +205,6 @@ export function App({
   const [view, setView] = useState<ViewId>('designer');
   const [canvasView, setCanvasView] = useState<CanvasView>('designer');
   const [submittedText, setSubmittedText] = useState<string>();
-  const [flowCheck, setFlowCheck] = useState<FlowCheckPill>({
-    status: 'unchecked',
-  });
   const [rootBlocked, setRootBlocked] = useState<string>();
   const [libraryAnnouncement, setLibraryAnnouncement] = useState('');
   const workflowName = openWorkflowName(saved);
@@ -274,17 +268,6 @@ export function App({
     setSubmittedText(text);
     editor.save();
   }, [editor]);
-  const updateFlowCheck = useCallback(
-    (status: DraftStatus, failure: string | undefined) => {
-      setFlowCheck((current) => {
-        if (current.status === status && current.failure === failure) {
-          return current;
-        }
-        return failure === undefined ? { status } : { status, failure };
-      });
-    },
-    [],
-  );
   const workflowViews: PageView<CanvasView>[] =
     editor && nextPorts && runs && loaded && checks && source
       ? [
@@ -302,7 +285,6 @@ export function App({
                 agents={next.agents}
                 submittedText={submittedText}
                 controlsInPageHeader
-                onCheckChange={updateFlowCheck}
               />
             ),
           },
@@ -440,7 +422,6 @@ export function App({
                       active={view}
                       state={rootBlocked ? undefined : editor?.state}
                       running={nextRun.active}
-                      check={flowCheck}
                       focusRequest={rootBlocked ? 2 : copied ? 1 : 0}
                       onView={(nextView) => {
                         setLibraryAnnouncement('');

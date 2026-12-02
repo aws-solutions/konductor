@@ -2,9 +2,7 @@
 import Alert from '@cloudscape-design/components/alert';
 import Button from '@cloudscape-design/components/button';
 import SpaceBetween from '@cloudscape-design/components/space-between';
-import StatusIndicator, {
-  type StatusIndicatorProps,
-} from '@cloudscape-design/components/status-indicator';
+import StatusIndicator from '@cloudscape-design/components/status-indicator';
 import {
   useCallback,
   useEffect,
@@ -14,6 +12,7 @@ import {
   useState,
 } from 'react';
 import { WorkflowCanvas, type CanvasSelection } from '../canvas/WorkflowCanvas';
+import { floorSummary, type FloorCheck } from '../canvas/FloorBar';
 import {
   DesignerLayout,
   type LayoutStage,
@@ -110,24 +109,6 @@ interface LinkRequest {
 const EARLIER_TEXT_NOTE =
   'YAML shows an earlier version of the edits. The drawing and Properties show the current edits, which Save writes; press Redo to come back.';
 
-const STATUS_WORDS: Readonly<Record<DraftStatus, string>> = {
-  unchecked: 'Not checked yet',
-  waiting: 'Waiting to check',
-  checking: 'Checking',
-  valid: 'The text is valid',
-  invalid: 'The text has problems',
-  failed: 'The text could not be checked',
-};
-
-const STATUS_KIND: Readonly<Record<DraftStatus, StatusIndicatorProps.Type>> = {
-  unchecked: 'pending',
-  waiting: 'pending',
-  checking: 'in-progress',
-  valid: 'success',
-  invalid: 'warning',
-  failed: 'error',
-};
-
 const count = (n: number) => n.toLocaleString('en-US');
 
 type OutputField = 'name' | 'path';
@@ -206,21 +187,29 @@ function Findings({ diagnostics }: { diagnostics: readonly Finding[] }) {
   );
 }
 
-function CheckLine({
-  status,
-  failure,
-}: {
-  status: DraftStatus;
-  failure: string | undefined;
-}) {
-  return (
-    <div data-testid="yaml-check-status">
-      <StatusIndicator type={STATUS_KIND[status]}>
-        {failure ?? STATUS_WORDS[status]}
-      </StatusIndicator>
-    </div>
-  );
+/** The flow check as the pill on the floor bar words it. */
+const CHECK_WORDS: Readonly<Record<DraftStatus, string>> = {
+  unchecked: 'Not checked yet',
+  waiting: 'Waiting to check',
+  checking: 'Checking',
+  valid: 'Flow valid',
+  invalid: 'Flow needs fixes',
+  failed: 'Check failed',
+};
+
+/** The colour the pill takes for a check state. */
+function checkTone(status: DraftStatus): FloorCheck['tone'] {
+  if (status === 'valid') return 'valid';
+  if (status === 'invalid' || status === 'failed') return 'invalid';
+  return 'pending';
 }
+
+/** The check states that end a check, and so are worth announcing. */
+const SETTLED_CHECKS: ReadonlySet<DraftStatus> = new Set([
+  'valid',
+  'invalid',
+  'failed',
+]);
 
 function shortcutKeyOf(event: globalThis.KeyboardEvent): ShortcutKey {
   return {
@@ -262,7 +251,6 @@ export function DesignView({
   agents = KNOWN_AGENTS,
   submittedText,
   controlsInPageHeader = false,
-  onCheckChange,
 }: {
   editor: Editor;
   /**
@@ -283,10 +271,12 @@ export function DesignView({
   agents?: readonly { readonly id: string; readonly summary: string }[];
   /** The text sent by the Save control in the page header. */
   submittedText?: string;
-  /** Moves the save and check controls into the page header. */
+  /**
+   * Moves the save control into the page header. The flow check is not the
+   * header's: it is the pill on the floor bar, worded from the draft this
+   * view already holds, so no caller is told about it.
+   */
   controlsInPageHeader?: boolean;
-  /** Reports the flow check shown in the page header. */
-  onCheckChange?: (status: DraftStatus, failure: string | undefined) => void;
 }) {
   const { state } = editor;
   const headingId = useId();
@@ -365,9 +355,6 @@ export function DesignView({
   useEffect(() => edit(history.text), [edit, history.text]);
 
   const answer = draft.answer;
-  useEffect(() => {
-    onCheckChange?.(draft.status, draft.failure);
-  }, [draft.failure, draft.status, onCheckChange]);
   const showingEarlier = history.text !== text;
   // The list is about the text on screen. The editor's check, which holds a
   // refused save's findings, is about the draft, so it joins only while the
@@ -464,20 +451,73 @@ export function DesignView({
     [state.draft.stages],
   );
   const outputFieldFailure = outputFieldFailures[0]?.message;
-  const checkErrors = checkRowErrors(state.draft.checks ?? []);
+  const checkErrors = useMemo(
+    () => checkRowErrors(state.draft.checks ?? []),
+    [state.draft.checks],
+  );
   const checkFieldFailure = Object.values(checkErrors)
     .flatMap(({ id, file, run }) => [id, file, run])
     .find((error) => error !== undefined);
-  const declaredCheckKeys = new Set(
-    (state.draft.checks ?? []).map(({ key }) => key),
+  const declaredCheckKeys = useMemo(
+    () => new Set((state.draft.checks ?? []).map(({ key }) => key)),
+    [state.draft.checks],
   );
-  const doneWhenFailure = state.draft.stages
-    .flatMap((stage) => stage.doneWhen ?? [])
-    .some(
-      (reference) => 'id' in reference || !declaredCheckKeys.has(reference.key),
-    )
-    ? CHECK_REFERENCE_ERROR
-    : undefined;
+  const doneWhenFailingStages = useMemo(
+    () =>
+      state.draft.stages
+        .filter((stage) =>
+          (stage.doneWhen ?? []).some(
+            (reference) =>
+              'id' in reference || !declaredCheckKeys.has(reference.key),
+          ),
+        )
+        .map((stage) => stage.id),
+    [declaredCheckKeys, state.draft.stages],
+  );
+  const doneWhenFailure =
+    doneWhenFailingStages.length > 0 ? CHECK_REFERENCE_ERROR : undefined;
+  // Which field is wrong right now, by the field itself and not by what is
+  // wrong with it: the same field can go from one wrong value to another.
+  const failingFields = useMemo(
+    () =>
+      new Set<string>([
+        ...Object.keys(paramNameErrors).map((id) => `param:${id}`),
+        ...outputFieldFailures.map(
+          ({ stageId, outputId, field }) =>
+            `output:${stageId}:${outputId}:${field}`,
+        ),
+        ...Object.entries(checkErrors)
+          .filter(([, { id, file, run }]) =>
+            [id, file, run].some((error) => error !== undefined),
+          )
+          .map(([key]) => `check:${key}`),
+        ...doneWhenFailingStages.map((stageId) => `done-when:${stageId}`),
+      ]),
+    [paramNameErrors, outputFieldFailures, checkErrors, doneWhenFailingStages],
+  );
+  // The draft a field error was announced against. Each edit makes a new
+  // draft, so this says which edit the live region is holding for, and the
+  // check that answers a later edit is not held by it.
+  const heldFor = useRef<object | undefined>(undefined);
+  const announceFieldFailure = useCallback((text: string, draft: object) => {
+    heldFor.current = draft;
+    setAnnouncement(({ count }) => ({ text, count: count + 1 }));
+  }, []);
+  // The field the last edit changed, as a key of the set above.
+  const editedField = useRef<string | undefined>(undefined);
+  // An edit that leaves the field it touched wrong keeps the hold, whether or
+  // not the error itself is news. Changing one wrong value for another wrong
+  // one says the same thing about the same field, so nothing is announced
+  // again, and without this the check behind that keystroke took the error's
+  // place. An edit to a field that is not wrong is not held, which is what
+  // keeps a later edit's answer spoken while an old error still stands.
+  useEffect(() => {
+    const edited = editedField.current;
+    editedField.current = undefined;
+    if (edited !== undefined && failingFields.has(edited)) {
+      heldFor.current = state.draft;
+    }
+  }, [failingFields, state.draft]);
   const announcedNameFailure = useRef(false);
   useEffect(() => {
     if (parameterNameFailure === undefined) {
@@ -486,11 +526,8 @@ export function DesignView({
     }
     if (announcedNameFailure.current) return;
     announcedNameFailure.current = true;
-    setAnnouncement(({ count }) => ({
-      text: parameterNameFailure,
-      count: count + 1,
-    }));
-  }, [parameterNameFailure]);
+    announceFieldFailure(parameterNameFailure, state.draft);
+  }, [announceFieldFailure, parameterNameFailure, state.draft]);
   const activeOutputFailures = useRef<ReadonlySet<string>>(new Set());
   const changedOutputField = useRef<
     | {
@@ -516,11 +553,49 @@ export function DesignView({
           field === changed.field,
       ) ?? added[0];
     if (!failure) return;
-    setAnnouncement(({ count }) => ({
-      text: failure.message,
-      count: count + 1,
-    }));
-  }, [outputFieldFailures]);
+    announceFieldFailure(failure.message, state.draft);
+  }, [announceFieldFailure, outputFieldFailures, state.draft]);
+  const checkWords = draft.failure ?? CHECK_WORDS[draft.status];
+  // Every keystroke puts the check back to waiting and then checking, so only
+  // the state that ends a check is said, and only when it is not the state
+  // already announced. The pill itself is no live region, which leaves this
+  // the one place a check is announced from.
+  //
+  // A field error holds back the check that answers the same edit, and only
+  // that one. The one live region holds one announcement and a check settles
+  // a moment after the keystroke that raised the error: without the hold,
+  // someone who typed an invalid name heard the error replaced by `Flow
+  // valid`, which is both the wrong answer to what they just did and the loss
+  // of the error itself. The status is delayed and not dropped: once the
+  // field is right again it is announced if it is still news, which is the
+  // `spent` branch below, for a fix that leaves the text as the check already
+  // read it and so starts no check of its own.
+  //
+  // The hold follows the edit, not the error. Holding while any error stood
+  // silenced every check for as long as it stood, whatever edit it came from,
+  // so a name left wrong in one output row, or a done_when naming a check
+  // that is gone, left a whole session answerless. A new edit puts the check
+  // back to waiting, which is where the hold is dropped, so the next edit's
+  // answer is spoken with the error still standing.
+  //
+  // What was said is forgotten the moment a new check starts, because each
+  // check is its own answer to its own edit. Two edits that both leave the
+  // flow valid are two answers of `Flow valid`, and holding the words alone
+  // would leave the second edit with nothing said about it at all.
+  const announcedCheck = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!SETTLED_CHECKS.has(draft.status)) {
+      announcedCheck.current = undefined;
+      return;
+    }
+    // The error and this check answer the same edit, so the error stays. A
+    // later edit makes another draft, which this no longer matches, and that
+    // edit's answer is spoken however long the error has stood.
+    if (heldFor.current === state.draft) return;
+    if (announcedCheck.current === checkWords) return;
+    announcedCheck.current = checkWords;
+    setAnnouncement(({ count }) => ({ text: checkWords, count: count + 1 }));
+  }, [checkWords, draft.status, state.draft]);
   const announcedCheckFailure = useRef<string | undefined>(undefined);
   useEffect(() => {
     const failure = checkFieldFailure ?? doneWhenFailure;
@@ -530,11 +605,8 @@ export function DesignView({
     }
     if (announcedCheckFailure.current === failure) return;
     announcedCheckFailure.current = failure;
-    setAnnouncement(({ count }) => ({
-      text: failure,
-      count: count + 1,
-    }));
-  }, [checkFieldFailure, doneWhenFailure]);
+    announceFieldFailure(failure, state.draft);
+  }, [announceFieldFailure, checkFieldFailure, doneWhenFailure, state.draft]);
   const selection = useMemo<CanvasSelection>(
     () => ({
       selectedId: stageNodeId(state.selectedId),
@@ -969,9 +1041,6 @@ export function DesignView({
             on the page. A save still keeps them.
           </Alert>
         )}
-        {!controlsInPageHeader && (
-          <CheckLine status={draft.status} failure={draft.failure} />
-        )}
         <EditAlerts state={state} onReload={editor.reload} />
         <div
           ref={findingsRef}
@@ -991,6 +1060,30 @@ export function DesignView({
             <WorkflowCanvas
               graph={graph}
               selection={selection}
+              floor={{
+                file: state.saved.name,
+                summary: floorSummary(graph),
+                check: {
+                  text: checkWords,
+                  tone: checkTone(draft.status),
+                },
+                undo: {
+                  disabled:
+                    !editable ||
+                    !history.canUndo ||
+                    (undoAdopts && blocked !== undefined),
+                  ...(editable ? {} : { disabledReason: READ_ONLY_REASON }),
+                  onClick: onUndo,
+                },
+                redo: {
+                  disabled:
+                    !editable ||
+                    !history.canRedo ||
+                    (redoAdopts && blocked !== undefined),
+                  ...(editable ? {} : { disabledReason: READ_ONLY_REASON }),
+                  onClick: onRedo,
+                },
+              }}
               linking={{
                 onLink: linkStages,
                 onDelete: deleteLink,
@@ -1033,11 +1126,17 @@ export function DesignView({
           checksStructuralDisabledReason={checkStructuralBlocker}
           paramsDisabled={paramsSourceBlocker !== undefined}
           paramsDisabledReason={paramsMessage}
-          onParamChange={(id, change) => editor.setParam(id, change)}
+          onParamChange={(id, change) => {
+            editedField.current = `param:${id}`;
+            editor.setParam(id, change);
+          }}
           onParamAdd={editor.addParam}
           onParamRemove={editor.removeParam}
           onCheckChange={(key, check) => {
-            if (checkSourceBlocker === undefined) editor.setCheck(key, check);
+            if (checkSourceBlocker === undefined) {
+              editedField.current = `check:${key}`;
+              editor.setCheck(key, check);
+            }
           }}
           onCheckAdd={() => {
             if (checkStructuralBlocker === undefined) editor.addCheck();
@@ -1050,6 +1149,7 @@ export function DesignView({
           }}
           onDoneWhenChange={(ids) => {
             if (picked && doneWhenSourceBlocker === undefined) {
+              editedField.current = `done-when:${picked.id}`;
               editor.setDoneWhen(picked.id, ids);
             }
           }}
@@ -1059,11 +1159,13 @@ export function DesignView({
                 (candidate) => candidate.id === id,
               );
               if (output) {
+                const field = output.name === change.name ? 'path' : 'name';
                 changedOutputField.current = {
                   stageId: picked.id,
                   outputId: id,
-                  field: output.name === change.name ? 'path' : 'name',
+                  field,
                 };
+                editedField.current = `output:${picked.id}:${id}:${field}`;
               }
               editor.setOutput(picked.id, id, change);
             }
@@ -1130,32 +1232,6 @@ export function DesignView({
             >
               Add {nextStageName(state.draft)}
             </Button>
-            <SpaceBetween direction="horizontal" size="xs">
-              <Button
-                iconName="undo"
-                disabled={
-                  !editable ||
-                  !history.canUndo ||
-                  (undoAdopts && blocked !== undefined)
-                }
-                disabledReason={editable ? undefined : READ_ONLY_REASON}
-                onClick={onUndo}
-              >
-                Undo
-              </Button>
-              <Button
-                iconName="redo"
-                disabled={
-                  !editable ||
-                  !history.canRedo ||
-                  (redoAdopts && blocked !== undefined)
-                }
-                disabledReason={editable ? undefined : READ_ONLY_REASON}
-                onClick={onRedo}
-              >
-                Redo
-              </Button>
-            </SpaceBetween>
             <ComponentsTray
               agents={agents}
               disabled={insertDisabledReason !== undefined}

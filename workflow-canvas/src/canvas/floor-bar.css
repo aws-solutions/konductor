@@ -1,0 +1,81 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/*
+ * The bar across the top of the floor. Its colours come from the canvas
+ * variables of `canvas.css`, which a test holds to the theme module, so this
+ * file names no colour of its own.
+ */
+.wf-floor-bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 12px 0;
+  padding: 6px 8px 6px 12px;
+  border: 1px solid var(--wf-node-border);
+  border-radius: 12px;
+  background: var(--wf-controls-bg);
+}
+
+.wf-floor-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+}
+
+.wf-floor-title b {
+  color: var(--wf-text);
+  font: 600 13px var(--wf-font-code);
+}
+
+.wf-floor-summary {
+  color: var(--wf-text-muted);
+  font: 11px var(--wf-font-code);
+}
+
+.wf-floor-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The flow check, in the pill shape the page header uses for its own. */
+.wf-floor-bar .wf-check-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 10px;
+  border: 1px solid var(--wf-focus);
+  border-radius: 999px;
+  color: var(--wf-focus);
+  font: 10.5px var(--wf-font-code);
+  white-space: nowrap;
+}
+
+.wf-floor-bar .wf-check-pill[data-check='valid'] {
+  border-color: var(--wf-port);
+  color: var(--wf-port);
+}
+
+.wf-floor-bar .wf-check-pill[data-check='invalid'] {
+  border-color: var(--wf-check-warning);
+  color: var(--wf-check-warning);
+}
+
+@media (forced-colors: active) {
+  .wf-floor-bar {
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  .wf-floor-bar .wf-check-pill {
+    border-color: CanvasText;
+    color: CanvasText;
+  }
+}

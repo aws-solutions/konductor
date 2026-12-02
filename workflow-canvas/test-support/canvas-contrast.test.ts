@@ -106,6 +106,31 @@ describe.each(MODES)('canvas.css colours in %s', (mode, v) => {
     );
   });
 
+  it('keeps the floor bar readable on its own surface', () => {
+    for (const name of ['--wf-text', '--wf-text-muted', '--wf-check-warning']) {
+      expect(ratio(name, '--wf-controls-bg'), name).toBeGreaterThanOrEqual(
+        AA_TEXT,
+      );
+    }
+    // The flow check pill borrows the link and the port colours for its
+    // other two states, which are already held to AA on this surface.
+    expect(ratio('--wf-focus', '--wf-controls-bg')).toBeGreaterThanOrEqual(
+      AA_GRAPHIC,
+    );
+    expect(ratio('--wf-port', '--wf-controls-bg')).toBeGreaterThanOrEqual(
+      AA_GRAPHIC,
+    );
+  });
+
+  it('keeps the map of the drawing and its nodes visible', () => {
+    expect(
+      ratio('--wf-minimap-node', '--wf-minimap-bg'),
+    ).toBeGreaterThanOrEqual(AA_GRAPHIC);
+    expect(ratio('--wf-focus', '--wf-minimap-bg')).toBeGreaterThanOrEqual(
+      AA_GRAPHIC,
+    );
+  });
+
   it('keeps the console lines on a stage card readable', () => {
     expect(
       ratio('--wf-run-line-text', '--wf-run-line-bg'),
@@ -132,6 +157,9 @@ describe.each(MODES)('canvas.css colours in %s', (mode, v) => {
       '--wf-intent-border': mode === 'dark' ? c.link : c.fill,
       '--wf-intent-text': WHITE,
       '--wf-port': c.success,
+      '--wf-check-warning': c.warning,
+      '--wf-minimap-bg': c.surfaceAlt,
+      '--wf-minimap-node': c.control,
       '--wf-step-bg': c.surfaceAlt,
       '--wf-step-border': c.control,
       '--wf-step-text': c.text,

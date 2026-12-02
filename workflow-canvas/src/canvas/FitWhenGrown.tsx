@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useReactFlow, useStore, type ReactFlowState } from '@xyflow/react';
 import { useEffect, useRef } from 'react';
-import { FIT_PADDING } from './view';
+import { FIT_OPTIONS } from './view';
 
 // How many nodes the canvas holds, and whether every one has been measured.
 function measuredNodes(state: ReactFlowState): string {
@@ -22,7 +22,7 @@ export function FitWhenGrown({ count }: { count: number }) {
   useEffect(() => {
     if (seen !== `${count}:true` || fitted.current === count) return;
     fitted.current = count;
-    void fitView({ padding: FIT_PADDING, maxZoom: 1 });
+    void fitView(FIT_OPTIONS);
   }, [seen, count, fitView]);
   return null;
 }
