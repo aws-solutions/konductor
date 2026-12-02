@@ -241,7 +241,7 @@ srun() { env $(envs | sed "s|JP_JR=$T/jr |JP_JR=$T/jr3 |; s/JP_PIN=$PIN/JP_PIN=$
 fresh; rm -rf "$D3" "$T/frozen"; touch "$T/anchor-live"
 srun --plan || fail "strict plan exit"
 for s in 'families gpt, deepseek, qwen' "output folder $D3" 'calls: 9 live' 'no third judge: three candidates, every call live' 'worst case USD 0.24' "check: freeze: pack quality-strict $STRICT is not frozen yet" "hashes to $STRICT: ok" 'gpt-5.6-luna: amazon-bedrock/openai.gpt-5.6-luna: ok in us-east-1'; do grep -qF "$s" "$T/out" || fail "strict plan lacks '$s'"; done
-grep -q 'cached third judge' "$T/out" && fail "the strict plan names a stored third judge"
+grep -q 'cached third judge\|stored third judge.s call\|; gpt-5.6-luna 0.02; deepseek-3.2 0.03; qwen3-coder-next 0.03; gpt-5.6-luna' "$T/out" && fail "the strict plan names a stored third judge"
 [ ! -e "$D3" ] && [ "$(paid)" = 0 ] || fail "strict plan wrote or paid"
 srun --foreground && fail "an unfrozen strict pack ran"
 grep -q "STOP: pack quality-strict $STRICT is not frozen yet" "$T/out" && [ "$(paid)" = 0 ] || fail "freeze gate: $(tail -2 "$T/out")"

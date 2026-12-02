@@ -86,6 +86,7 @@ case "$PACK_NAME" in
 esac
 node -e "const c = Number(process.argv[1]); process.exit(Number.isFinite(c) && c > 0 && c <= $CAP_MAX ? 0 : 1)" "$CAP" || { echo "--cap $CAP: the cap is a number above 0 and at most USD $CAP_MAX (it may be lowered, never raised)"; exit 64; }
 ANCHORS='gpt-5.6-luna deepseek-3.2 qwen3-coder-next'
+[ "$PACK_NAME" = quality ] || ANCHORS=   # new wording: no stored call to take from the cache
 # PIN: 777a5068d (the last commit on pack PACK_REV) plus the opencode ids of kimi-k2.5, mistral-large-3 and gpt-6-luna
 # (crew/mate/panel-pin2).
 PIN=c8183797b2fc320bc46552f77ddadc6d3268dea1
@@ -272,8 +273,9 @@ jp_plan() {
     echo "  $id: $z prompt ($(node "$PT_JS" size "$STORED/$run") KB), worst case USD $w, $(third_of "$why")$([ -e "$OUT/$run.judged" ] && echo ', done')"
   done < <(items)
   calls=$((calls / 2 * $(echo "${CANDIDATES//,/ }" | wc -w)))
-  echo "calls: $calls live (one per candidate per item); worst case USD $all, counting each stored third judge's call as if its cache missed (USD $hits with every stored call cached, as the plan found); cap USD $CAP (USD $CAP_MAX at most, never raised)"
-  if [ -z "$dropped" ]; then echo "fit: all items fit under USD $CAP, even if every stored call missed"
+  if [ -z "$ANCHORS" ]; then echo "calls: $calls live (one per candidate per item, none cached); worst case USD $all, every call counted; cap USD $CAP (USD $CAP_MAX at most, never raised)"
+  else echo "calls: $calls live (one per candidate per item); worst case USD $all, counting each stored third judge's call as if its cache missed (USD $hits with every stored call cached, as the plan found); cap USD $CAP (USD $CAP_MAX at most, never raised)"; fi
+  if [ -z "$dropped" ]; then echo "fit: all items fit under USD $CAP$([ -z "$ANCHORS" ] || echo ', even if every stored call missed')"
   elif node -e "process.exit($hits <= $CAP ? 0 : 1)"; then echo "fit: all items start while the stored calls stay cached (USD $hits); if every stored call missed, these would not start:$dropped (the cap is not raised)"
   else echo "fit: NOT all; dropped:$dropped (the cap is not raised)"; fi
   echo "$FOLDER_WARN"
