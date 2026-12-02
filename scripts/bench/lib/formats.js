@@ -658,7 +658,10 @@ function loadChecked(kind, file, context = {}) {
 
 module.exports = {
   BUCKETS,
+  BUCKET_OF_CLASS,
   LIMITS,
+  RULE_CLASSES,
+  SKILL_NAME,
   FormatError,
   validateRules,
   validateTasks,
@@ -667,4 +670,9 @@ module.exports = {
   validateManifest,
   MANIFEST_KEY,
   loadChecked,
+  // The text checks behind "a prompt must not name the skill, a rule or a rule id", shared with the baseline writer so
+  // that what it accepts cannot drift from what this reader accepts.
+  normalizeForMatch,
+  hasToken,
+  namesSkill,
 };
