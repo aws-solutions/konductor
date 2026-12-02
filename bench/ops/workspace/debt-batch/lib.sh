@@ -169,7 +169,15 @@ db_quiet() {
 
 # Spend of this batch since its first start: "credits usd" from every ledger under $DB.
 since() { [ -s "$DB/started-at" ] || date -u +%Y-%m-%dT%H:%M:%S.000Z > "$DB/started-at"; cat "$DB/started-at"; }
-spent_of() { if [ "$1" = usd ]; then bj spent "$DB" "$(since)" | cut -d' ' -f2; else bj spent "$DB" "$(since)" | cut -d' ' -f1; fi; }
+# A batch whose steps spend through cap/paidcall.js names those ledgers in DB_PAIDCALL_LEDGERS (space-separated); their
+# counted credits are added (P7, KP).
+spent_of() {
+  local f n
+  if [ "$1" = usd ]; then bj spent "$DB" "$(since)" | cut -d' ' -f2; return; fi
+  n=$([ -d "$DB" ] && bj spent "$DB" "$(since)" | cut -d' ' -f1 || echo 0)
+  for f in ${DB_PAIDCALL_LEDGERS:-}; do n=$(calc "$n + $(paidcall_spent "$f")"); done
+  echo "$n"
+}
 # left_of UNIT: the batch cap in UNIT less what it spent.
 left_of() { calc "$(bj cap "$BATCH" "$1") - $(spent_of "$1")"; }
 # need_left UNIT WORST WHAT: when the cap no longer leaves WORST for the next step, the batch ends partial, as planned
@@ -181,6 +189,22 @@ need_left() {
   line="batch $BATCH stopped at its cap: $left $1 left of $(bj cap "$BATCH" "$1"), under the $2 $3 may cost; steps done: $(ls "$DB/steps" 2> /dev/null | sed 's/\.done$//' | paste -sd, - | sed 's/,/, /g'); spent $(spent_of credits) counted credits and USD $(spent_of usd); nothing more started"
   mkdir -p "$DB"; echo "partial: $line" > "$DB/done"
   partial_end "$line"
+}
+
+# unit_author_reserve LEDGER: the worst case of one unit-author call (glm-5 writes, deepseek-3.2 reviews; cap/paidcall.js
+# counts each at least 15): the larger of their 'unit-author' lines in debt-paid/measured.txt and their highest real cost in
+# LEDGER (the step's own paidcall ledger), rounded up, at least 15. A step passes paidcall the cap less (reserve - 15), so a
+# call starts only while spent + reserve fits the cap (Fable's glm-5 reserve, 2026-12-01). Used by P7 and KP.
+unit_author_reserve() {
+  local m l=$1
+  m=$(awk '($1 == "glm-5" || $1 == "deepseek-3.2") && $2 == "unit-author" && $4 > m { m = $4 } END { print m + 0 }' "$DB_HERE/../debt-paid/measured.txt")
+  [ -s "$l" ] || l=/dev/null
+  node -e "let m = Number(process.argv[2]) || 15; for (const x of require('fs').readFileSync(process.argv[1], 'utf8').split('\n')) { try { const e = JSON.parse(x); if ((e.model === 'glm-5' || e.model === 'deepseek-3.2') && e.real > m) m = e.real; } catch {} } console.log(Math.ceil(Math.max(15, m)));" "$l" "$m"
+}
+# paidcall_spent LEDGER: the counted credits of a paidcall ledger (each reservation and settle line's counted), 0 when none.
+paidcall_spent() {
+  [ -s "$1" ] || { echo 0; return; }
+  node -e "let s = 0; for (const l of require('fs').readFileSync(process.argv[1], 'utf8').split('\n')) { try { s += JSON.parse(l).counted || 0; } catch {} } console.log(s);" "$1"
 }
 
 # db_step NAME CMD...: runs CMD once (a done mark), logs to $DB/NAME.log, stops the batch on the first failure.

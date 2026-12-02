@@ -130,7 +130,7 @@ function realCopy() {
   fs.mkdirSync(path.join(ops, 'workspace'), { recursive: true });
   fs.copyFileSync(path.join(WS, '..', 'lib.sh'), path.join(ops, 'lib.sh'));
   for (const f of ['debt-batch', 'debt-paid']) fs.cpSync(path.join(WS, f), path.join(ops, 'workspace', f), { recursive: true });
-  for (const f of fs.readdirSync(WS).filter((n) => /^run-(debt-p\d|cc-plant|oc-plant|cc-arms-resume)\.sh$/.test(n))) fs.copyFileSync(path.join(WS, f), path.join(ops, 'workspace', f));
+  for (const f of fs.readdirSync(WS).filter((n) => /^run-(debt-p\d|cc-plant|oc-plant|cc-arms-resume|kp-stages)\.sh$/.test(n))) fs.copyFileSync(path.join(WS, f), path.join(ops, 'workspace', f));
   const lib = path.join(ops, 'workspace', 'debt-batch', 'lib.sh');
   let s = fs.readFileSync(lib, 'utf8');
   for (const [a, b] of [['/var/tmp/konductor-debt', `${d}/debt`], ['/var/tmp/konductor-prompt-fix.lock', `${d}/own.lock`], ['/var/tmp/konductor-owner-queue.lock', `${d}/queue.lock`],
@@ -146,8 +146,8 @@ function realCopy() {
   return { d, ws: path.join(ops, 'workspace') };
 }
 
-// The batches and their scripts, P1 to P7, the two plant checks (CC, OC) and the Claude Code arms resume (CA).
-const SCRIPTS = { P1: 'run-debt-p1.sh', P2: 'run-debt-p2.sh', P3: 'run-debt-p3.sh', P4: 'run-debt-p4.sh', P5: 'run-debt-p5.sh', P6: 'run-debt-p6.sh', P7: 'run-debt-p7.sh', CC: 'run-cc-plant.sh', OC: 'run-oc-plant.sh', CA: 'run-cc-arms-resume.sh' };
+// The batches and their scripts, P1 to P7, the two plant checks (CC, OC), the Claude Code arms resume (CA) and keep-or-prune stages 2 to 4 (KP).
+const SCRIPTS = { P1: 'run-debt-p1.sh', P2: 'run-debt-p2.sh', P3: 'run-debt-p3.sh', P4: 'run-debt-p4.sh', P5: 'run-debt-p5.sh', P6: 'run-debt-p6.sh', P7: 'run-debt-p7.sh', CC: 'run-cc-plant.sh', OC: 'run-oc-plant.sh', CA: 'run-cc-arms-resume.sh', KP: 'run-kp-stages.sh' };
 
 test('lib: the real detached start of P1 to P7, CC and OC passes the D-332 guard in its child and reaches the wait loop', async () => {
   const { d, ws } = realCopy();

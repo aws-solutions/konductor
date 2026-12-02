@@ -26,23 +26,12 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 FW30_SH=${FW30_SH:-$HERE/run-fw30-rewrite.sh}
 FW30_WORK=${FW30_WORK:-/var/tmp/konductor-fw30}
 WORST=15
-MEASURED=$HERE/debt-paid/measured.txt
 
-# The spend is the FW-30 ledger: one JSON line per reservation and settle, field counted.
-spent_of() {
-  local f=$FW30_WORK/author-ledger.jsonl
-  [ "$1" = usd ] && { echo 0; return; }
-  [ -s "$f" ] || { echo 0; return; }
-  node -e "let s = 0; for (const l of require('fs').readFileSync(process.argv[1], 'utf8').split('\n')) { try { s += JSON.parse(l).counted || 0; } catch {} } console.log(s);" "$f"
-}
+# The spend is the FW-30 ledger: one JSON line per reservation and settle, field counted (lib.sh spent_of reads it).
+DB_PAIDCALL_LEDGERS=$FW30_WORK/author-ledger.jsonl
 
 # reserve: M, the worst case of one FW-30 call by either family (see the header).
-reserve() {
-  local m l=$FW30_WORK/author-ledger.jsonl
-  m=$(awk '($1 == "glm-5" || $1 == "deepseek-3.2") && $2 == "unit-author" && $4 > m { m = $4 } END { print m + 0 }' "$MEASURED")
-  [ -s "$l" ] || l=/dev/null
-  node -e "let m = Number(process.argv[2]) || 15; for (const x of require('fs').readFileSync(process.argv[1], 'utf8').split('\n')) { try { const e = JSON.parse(x); if ((e.model === 'glm-5' || e.model === 'deepseek-3.2') && e.real > m) m = e.real; } catch {} } console.log(Math.ceil(Math.max(15, m)));" "$l" "$m"
-}
+reserve() { unit_author_reserve "$FW30_WORK/author-ledger.jsonl"; }
 fw30_cap() { echo $(($(bj cap "$BATCH" credits) - ($(reserve) - 15))); }
 
 fw30() {

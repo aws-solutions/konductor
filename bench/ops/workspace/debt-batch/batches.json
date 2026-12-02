@@ -176,6 +176,24 @@
       ],
       "script": "run-cc-arms-resume.sh",
       "after": "OC"
+    },
+    {
+      "id": "KP",
+      "title": "keep-or-prune stages 2 to 4: the 8 agent unit baselines (960) and one agent's delegation run (360)",
+      "rows": [
+        "D-172"
+      ],
+      "caps": {
+        "credits": 1320
+      },
+      "hours": 3,
+      "host": "load under 4, no other bench run",
+      "needs": [
+        "kiro"
+      ],
+      "script": "run-kp-stages.sh",
+      "after": "P7",
+      "signed": "2026-12-02 (owner approved steps A 960 and D1 360, reports/stages-2-4-free-build-2026-12-01.md)"
     }
   ]
 }

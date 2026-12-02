@@ -13,16 +13,17 @@ const B = require('../../ops/workspace/debt-batch/batch.js');
 
 test('the seven signed batches (P8 dropped 2026-12-01), in order, with the caps the owner signed on 2026-12-01, then the two plant checks', () => {
   const bs = B.load();
-  assert.deepEqual(bs.map((b) => b.id), ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'CC', 'OC', 'CA']);
-  assert.deepEqual(bs.map((b) => [b.caps.credits ?? 0, b.caps.usd ?? 0]), [[0, 1], [0, 5], [575, 0], [45, 1], [360, 0], [1000, 2], [120, 0], [0, 2], [0, 2], [0, 180]]);
+  assert.deepEqual(bs.map((b) => b.id), ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'CC', 'OC', 'CA', 'KP']);
+  assert.deepEqual(bs.map((b) => [b.caps.credits ?? 0, b.caps.usd ?? 0]), [[0, 1], [0, 5], [575, 0], [45, 1], [360, 0], [1000, 2], [120, 0], [0, 2], [0, 2], [0, 180], [1320, 0]]);
   // The plant checks name the batch they wait for ('after'); appending them leaves P1 to P7 and their order as signed.
   assert.equal(B.prevOf('CC'), 'P4');
   assert.equal(B.prevOf('OC'), 'CC');
   // CA resumes the STANDARD Claude Code arms (approved stage cap USD 180, of which stage 2 had spent 105.10).
   // One line after P4, so only one batch starts at a time (Fable, 2026-12-01: CC, CA and P5 all waited on P4 and raced
   // for the prompt-fix lock): P4 -> CC -> OC -> CA -> P5 -> P6 -> P7. P1 to P4 keep their order and waits.
-  const chain = ['P1', 'P2', 'P3', 'P4', 'CC', 'OC', 'CA', 'P5', 'P6', 'P7'];
-  assert.deepEqual(chain.map((id) => B.prevOf(id)), ['-', 'P1', 'P2', 'P3', 'P4', 'CC', 'OC', 'CA', 'P5', 'P6']);
+  // KP (keep-or-prune stages 2 to 4, approved 2026-12-02: 960 + 360) comes last, after P7.
+  const chain = ['P1', 'P2', 'P3', 'P4', 'CC', 'OC', 'CA', 'P5', 'P6', 'P7', 'KP'];
+  assert.deepEqual(chain.map((id) => B.prevOf(id)), ['-', 'P1', 'P2', 'P3', 'P4', 'CC', 'OC', 'CA', 'P5', 'P6', 'P7']);
   const waiters = (id) => bs.filter((b) => B.prevOf(b.id, bs) === id).map((b) => b.id);
   for (const b of bs) assert.ok(waiters(b.id).length <= 1, `only one batch waits on ${b.id}: ${waiters(b.id)}`);
   // P7 is FW-30 only: the 8,760 pilot ran on 2026-11-23 and is not spent again.
@@ -40,7 +41,9 @@ test('each batch script sets its own BATCH and sources the shared lib (scripts a
     assert.match(text, new RegExp(`^BATCH=${b.id}$`, 'm'), b.script);
     assert.match(text, /debt-batch\/lib\.sh/, b.script);
     // --cap-usd is the Strands trial's own flag (P4), passed the USD left; the batch script takes none.
-    assert.doesNotMatch(text, /--cap\b(?!-)/, `${b.script} has no cap flag`);
+    // KP passes its fixed step caps on to cap unit-author (--cap) and names cap trigger's capability (--cap agent:...).
+    const own = text.replace(/--cap "(agent:\$DELEG_AGENT|\$2)"/g, '');
+    assert.doesNotMatch(own, /--cap\b(?!-)/, `${b.script} has no cap flag`);
   }
 });
 
@@ -77,5 +80,5 @@ test('the plan table lists every batch in order with its cap, time, host, plan c
   assert.match(t, /\| 8 \| CC Claude Code plant check \| D-340 \| USD 2 \|.*\| `run-cc-plant.sh --plan` \| not started \|/);
   assert.match(t, /\| 9 \| OC OpenCode plant check \| D-341 \| USD 2 \|.*\| `run-oc-plant.sh --plan` \| not started \|/);
   assert.match(t, /\| 10 \| CA Claude Code arms resume \| D-346 \| USD 180 \|.*\| `run-cc-arms-resume.sh --plan` \| not started \|/);
-  assert.match(t, /\| all \| 17 rows \| 2,100 counted \+ USD 193 \|/);
+  assert.match(t, /\| all \| 18 rows \| 3,420 counted \+ USD 193 \|/);
 });
