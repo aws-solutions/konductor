@@ -49,7 +49,7 @@ For code changes, follow these phases in order. Do not skip phases, except as th
 | -------- | ------------------ | --------------------------------------- |
 | Build    | Run build command  | Exit code 0, no errors in output        |
 | Test     | Execute test suite | All tests pass (full output shown), or the reply names what could not run (see When You Cannot Verify) |
-| Artifact | Generate document  | The named checker passes, or the reply names it as still to run, or says none applies |
+| Artifact | Generate document  | The named checker passes, or the reply names it as still to run, says none applies, or lists open findings under `UNRESOLVED:` |
 | Manual   | Test the feature   | Describe exactly what was observed      |
 
 ### Evidence by change type
@@ -78,8 +78,8 @@ For code changes, follow these phases in order. Do not skip phases, except as th
 After generating an artifact (a design doc, a plan, a policy, infrastructure code, an API model or user-facing text):
 
 1. Run the checker for the artifact: the one your orchestrator's Verification Protocol or the Direct Work rules name or, as a specialist, the one your brief or your own prompt names.
-2. The checker must pass before you present the artifact: no CRITICAL or IMPORTANT finding, or the pass verdict the checker defines. If your skill tool does not list that checker, do not present the artifact as verified: an orchestrator spawns the reviewer the Direct Work rules name, and a specialist names the artifact type and says in its reply that its checker has not run. If no checker applies, say so in the evidence and name what you checked instead.
-3. If the checker does not pass, fix its findings, re-run it, then present.
+2. The checker must pass before you present the artifact: no CRITICAL or IMPORTANT finding, or the pass verdict the checker defines, or item 3 left it under `UNRESOLVED:`. If your skill tool does not list that checker, do not present the artifact as verified: an orchestrator spawns the reviewer the Direct Work rules name, and a specialist names the artifact type and says in its reply that its checker has not run. If no checker applies, say so in the evidence and name what you checked instead.
+3. If the checker does not pass, fix its findings once and re-run it once. If a CRITICAL or IMPORTANT finding is still open, present the artifact as it is with each open finding under `UNRESOLVED:`, and the user decides (Review findings in the `constraints` skill; orchestrators: Review ceilings, Verification Protocol item 6).
 4. Include the checker's verdict in the evidence
 
 ## When You Cannot Verify
