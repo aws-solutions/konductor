@@ -264,7 +264,7 @@ ctx_plan() {
   echo "forecast at the v5q means: $(node "$H" forecast)"
   echo "cap: $(ctx_cap_of) credits (approved $CAP_MAX; no cap flag); hard run limit $(limit 2) a run, floor $(limit 3); a run starts only while the credits left cover the larger of its limit and the largest charge seen; from $(node -p "0.6 * $(ctx_cap_of)") spent, only while spent plus the runs left stay within the cap"
   echo "worst case: $(node -p "$(node "$H" cells | wc -l) * $(limit 2)") credits if every run hit its limit; the cap stops the test first (partial, exit 4)"
-  echo "stop rule: after 4 runs a cell stops if more than 10 points under pass 9 and outside the A/A range; the test stops if the A/A cell is more than 10 points off the pass 9 runs"
+  echo "stop rule: $(node -p "const m = require('$CTX_PLAN'); 'after ' + m.stopAfter + ' runs a cell stops if more than ' + m.stopPoints + ' points under pass 9 and outside the A range (the A/A cell, or this test\\'s own pass 9 cell where no v5q run of the task exists); the test stops if an A/A cell is more than ' + m.driftPoints + ' points off the pass 9 runs'")"
   echo "after: $(node "$H" after | paste -sd' ' -) (each must be done: its report written)"
   why=$(node "$H" rules-check "$CT" "$V5Q" 2> /dev/null) && [ -n "$why" ] && echo "$why"
   b=$(ctx_busy); echo "waits for (holding no lock, every ${POLL_S}s): the owner queue, the study chain, the prompt-fix lock, studies R and T and the batches $CHAIN_BATCHES to be free (now: ${b:-all free})"

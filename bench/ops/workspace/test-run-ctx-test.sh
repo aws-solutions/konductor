@@ -184,7 +184,7 @@ sed 's/"report": { "testFirst": true } }/"report": { "testFirst": true }, "order
 fresh; rm -rf "$T/other"
 MAN_T=$T/manifest3.json run --foreground || fail "interleave exit: $(tail -3 "$T/out")"
 [ "$(sed -n 's/.* tasks=\([^ ]*\) arms=\([^=]*\)=.* off=\([0-9]*\) .*/\2:\3/p' "$CALLS" | paste -sd' ' -)" = "konductor-adaptive-v5q:0 ctx-a:0 konductor-adaptive-v5q:1 ctx-a:1 ctx-a:2" ] || fail "interleave order: $(sed -n 's/.* arms=\([^=]*\)=.* off=\([0-9]*\) .*/\1:\2/p' "$CALLS" | paste -sd' ' -)"
-MAN_T=$T/manifest3.json run --plan; grep -q 'order: interleaved by run' "$T/out" || fail "plan lacks the order"
+MAN_T=$T/manifest3.json run --plan; grep -q 'order: interleaved by run' "$T/out" && grep -q 'stop rule: after 2 runs a cell stops if more than 10 points' "$T/out" || fail "plan lacks the order or the stop rule"
 # a test is named by its plan file: an unknown or malformed name is a usage error
 run --test no-such-test --plan; [ $? = 64 ] && grep -q 'no plan file' "$T/out" || fail "unknown test"
 run --test 'Bad/Name' --plan; [ $? = 64 ] || fail "bad test name"
