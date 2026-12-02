@@ -104,7 +104,7 @@
       "Fill `verdict` (pass, partial, fail or cannot tell), and if you like `quote`, `reason` and `minutes`.",
       "`cannot tell` is allowed when the bundle does not show enough to decide.",
       "When you have rated every listed criterion of an item, set its `\"reviewed\": true`.",
-      "Check progress with `node /local/home/nihitkas/.kiro/crew/workspace-member-mate/worktrees/ops/bench/ops/rating-sheet/score.js /local/home/nihitkas/.kiro/crew/workspace-member-mate/reports/rating-sheet-blind30-2026-12-01 --status`; the comparison runs only when all items are reviewed."
+      "Check progress with `node bench/ops/rating-sheet/score.js \"$KONDUCTOR_WS/reports/rating-sheet-blind30-2026-12-01\" --status`; the comparison runs only when all items are reviewed."
     ]
   }
 }
