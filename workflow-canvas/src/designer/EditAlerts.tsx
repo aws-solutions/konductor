@@ -61,7 +61,7 @@ function CopyVersion({ text }: { text: string }) {
           readOnly
           value={text}
           rows={8}
-          ariaLabel="My version of the workflow file"
+          ariaLabel="My version of the recipe file"
         />
       )}
     </>
@@ -131,7 +131,7 @@ function failureHeader(save: { uncertain?: true; sessionLost?: true }): string {
   if (save.sessionLost) return 'The session is lost';
   return save.uncertain
     ? 'The save did not finish'
-    : 'The workflow was not saved';
+    : 'The recipe was not saved';
 }
 
 /**
@@ -194,14 +194,14 @@ export function ProblemAlerts({ state }: { state: EditState }) {
         problems={errorsOf(problems)}
         draft={draft}
         type="error"
-        header="The workflow has problems"
+        header="The recipe has problems"
         testId="problems"
       />
       <ProblemList
         problems={notes}
         draft={draft}
         type={noteType(notes)}
-        header="Notes on the workflow"
+        header="Notes on the recipe"
         testId="notes"
       />
     </div>

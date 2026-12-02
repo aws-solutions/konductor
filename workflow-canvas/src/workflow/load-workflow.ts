@@ -63,7 +63,7 @@ export const SUPPORTED_API_VERSION = 1;
 const UNSUPPORTED_API =
   'The server speaks a version of the API that this page does not understand.';
 
-const LOAD_FAILED = 'The workflow did not load.';
+const LOAD_FAILED = 'The recipe did not load.';
 
 // The API names the active run in its 409; the core is told as its own error.
 function activeRunOf(error: unknown): RunAlreadyActive | undefined {

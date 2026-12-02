@@ -1041,7 +1041,7 @@ describe('RunView, the params the workflow declares', () => {
 
     expect(
       screen.getByText(
-        'Left empty, the run takes the value the workflow declares.',
+        'Left empty, the run takes the value the recipe declares.',
       ),
     ).toBeTruthy();
     expect(screen.getByText('A value is needed to run.')).toBeTruthy();
@@ -1443,7 +1443,7 @@ describe('RunView when a run is refused because the workflow is not trusted', ()
       'Run konductor flow trust hello in a terminal, then try again.',
     );
     expect(screen.getByTestId('trust-intro').textContent).toContain(
-      'This page cannot trust a workflow.',
+      'This page cannot trust a recipe.',
     );
   });
 

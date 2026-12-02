@@ -9,7 +9,7 @@ import { MessageText } from '../workflow/MessageText';
 export function LoadingState() {
   return (
     <div role="status">
-      <StatusIndicator type="loading">Loading the workflow</StatusIndicator>
+      <StatusIndicator type="loading">Loading the recipe</StatusIndicator>
     </div>
   );
 }
@@ -18,7 +18,7 @@ export function LoadingState() {
 export function ErrorState({ message }: { message: string }) {
   return (
     <div role="alert">
-      <Alert type="error" header="The workflow did not load">
+      <Alert type="error" header="The recipe did not load">
         <MessageText text={message} />
       </Alert>
     </div>
@@ -38,11 +38,11 @@ export function EmptyState({
       <b>Nothing to draw</b>
       <Box variant="p" color="inherit">
         {hasFile
-          ? 'The workflow file has errors, so it cannot be drawn.'
-          : 'The workflow has no file yet.'}
+          ? 'The recipe file has errors, so it cannot be drawn.'
+          : 'The recipe has no file yet.'}
       </Box>
       {diagnostics.length > 0 && (
-        <ul aria-label="Problems in the workflow file">
+        <ul aria-label="Problems in the recipe file">
           {/* The server may repeat an identical diagnostic, so the position
               is part of the key. The list never reorders. */}
           {diagnostics.map(({ line, message }, index) => (

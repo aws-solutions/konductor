@@ -66,7 +66,7 @@ describe('TrustDialog', () => {
 
     expect(modal()?.isVisible()).toBe(true);
     expect(
-      within(dialog()).getByText('Trust the workflow to run it'),
+      within(dialog()).getByText('Trust the recipe to run it'),
     ).toBeTruthy();
     expect(screen.getByTestId('trust-fix').textContent).toBe(plainText(FIX));
     expect(
@@ -74,7 +74,18 @@ describe('TrustDialog', () => {
     ).toBe(COMMAND);
     expect(screen.getByTestId('trust-command').textContent).toBe(COMMAND);
     expect(screen.getByTestId('trust-intro').textContent).toBe(
-      'The workflow is not trusted, so it did not run. Run the command in a terminal and answer its question, then press Run again. This page cannot trust a workflow.',
+      'The recipe is not trusted, so it did not run. Run the command in a terminal and answer its question, then press Run again. This page cannot trust a recipe. A recipe is a workflow file, which is the word the command line uses for one.',
+    );
+  });
+
+  // The dialog says "recipe" and then hands over a `konductor flow` command
+  // whose own docs say workflow, so the two words meet in one step and the
+  // page is where they are joined up.
+  it('explains the command line word where it hands the command over', () => {
+    render(<Page state={refusedState()} />);
+
+    expect(screen.getByTestId('trust-intro').textContent).toContain(
+      'A recipe is a workflow file',
     );
   });
 
@@ -136,7 +147,7 @@ describe('TrustDialog', () => {
         within(dialog()).queryByRole('button', { name: /Copy/ }),
       ).toBeNull();
       expect(screen.getByTestId('trust-intro').textContent).toBe(
-        'The workflow is not trusted, so it did not run. Trust it as the message below says, then press Run again. This page cannot trust a workflow.',
+        'The recipe is not trusted, so it did not run. Trust it as the message below says, then press Run again. This page cannot trust a recipe.',
       );
     },
   );

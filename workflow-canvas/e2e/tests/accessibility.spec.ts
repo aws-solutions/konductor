@@ -28,7 +28,7 @@ test('the page has no axe violations when the workflow did not load', async ({
 }) => {
   const canvas = new WorkflowCanvasPage(page);
   await canvas.open('not-the-launch-code');
-  await page.getByText('The workflow did not load').waitFor();
+  await page.getByText('The recipe did not load').waitFor();
 
   await expectNoAccessibilityViolations(page);
 });

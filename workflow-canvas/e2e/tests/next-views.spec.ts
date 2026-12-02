@@ -115,7 +115,7 @@ test('keeps every workflow control read-only when the server says so', async ({
   await canvas.expectWorkflowDrawn();
 
   await expect(page.getByTestId('read-only-note')).toContainText(
-    'The workflow is read-only.',
+    'The recipe is read-only.',
   );
   await expect(page.getByTestId('yaml-text')).not.toBeEditable();
   await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
@@ -544,7 +544,7 @@ test('opens the trust dialog when the run needs trust', async ({ canvas }) => {
   await refuseForTrust(canvas);
   const dialog = canvas.page.getByTestId('trust-dialog');
 
-  await expect(dialog).toContainText('Trust the workflow to run it');
+  await expect(dialog).toContainText('Trust the recipe to run it');
   await expect(canvas.page.getByTestId('trust-command')).toHaveText(
     TRUST_COMMAND,
   );

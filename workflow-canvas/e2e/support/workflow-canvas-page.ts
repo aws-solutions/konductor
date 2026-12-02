@@ -66,7 +66,7 @@ export class WorkflowCanvasPage {
   constructor(readonly page: Page) {
     this.main = page.getByRole('main');
     this.title = this.main.getByRole('heading', { level: 1 });
-    this.graph = page.getByRole('region', { name: 'Workflow graph' });
+    this.graph = page.getByRole('region', { name: 'Recipe graph' });
     this.edges = this.graph.locator('.react-flow__edge');
     this.stopMark = this.graph.getByRole('img', {
       name: /^The run ends after/,
@@ -205,11 +205,11 @@ export class WorkflowCanvasPage {
     await this.expectTabShown(name);
     if (name === 'Run') await expect(this.runButton).toBeVisible();
     else if (name === 'Library') {
-      await expect(this.page.getByText('Workflow Library')).toBeVisible();
+      await expect(this.page.getByText('Recipe Library')).toBeVisible();
     } else if (name === 'Runs') {
       await expect(
         this.page.getByRole('region', {
-          name: 'Past runs of this workflow',
+          name: 'Past runs of this recipe',
         }),
       ).toBeVisible();
     } else await this.expectWorkflowDrawn();

@@ -408,7 +408,7 @@ describe('RunFloor drawing a run it is not the file of', () => {
     drawElsewhere();
 
     const note = screen.getByTestId('run-file-note').textContent ?? '';
-    expect(note).toContain('the workflow as it is saved now');
+    expect(note).toContain('the recipe as it is saved now');
     expect(note).toContain('The API does not keep the file a run used');
   });
 

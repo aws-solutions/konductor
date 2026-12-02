@@ -52,7 +52,7 @@ export class DesignerPage {
     this.problems = page.getByTestId('yaml-problems');
     this.alerts = page.getByTestId('edit-alerts');
     this.selected = page.getByText('Selected:');
-    this.graph = page.getByRole('region', { name: 'Workflow graph' });
+    this.graph = page.getByRole('region', { name: 'Recipe graph' });
   }
 
   /**

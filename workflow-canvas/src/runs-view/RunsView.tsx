@@ -388,7 +388,7 @@ export function RunsView({
       ref={listRegion}
       tabIndex={-1}
       className="wf-runs"
-      aria-label="Past runs of this workflow"
+      aria-label="Past runs of this recipe"
     >
       {failure !== undefined && (
         <Alert type="warning" data-testid="runs-error">

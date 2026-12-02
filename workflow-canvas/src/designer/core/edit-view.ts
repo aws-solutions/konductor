@@ -26,7 +26,7 @@ import { checkCollectionBlocker, withAcceptanceChecks } from './checks-spots';
 import { doneWhenEditBlocker, withDoneWhen } from './done-when-text';
 
 /** The words that say why a read-only workflow cannot be changed. */
-export const READ_ONLY_REASON = 'The workflow is read-only.';
+export const READ_ONLY_REASON = 'The recipe is read-only.';
 
 /** Whether the stages may be changed: not when the server says read-only. */
 export function canEdit(state: EditState): boolean {
@@ -34,19 +34,19 @@ export function canEdit(state: EditState): boolean {
 }
 
 /** The words that say why the stages cannot be changed while a file loads. */
-export const RELOADING_REASON = 'The workflow is being loaded again.';
+export const RELOADING_REASON = 'The recipe is being loaded again.';
 
 /** The words that say why the stages cannot be changed over a raw edit. */
 export const RAW_EDIT_REASON =
-  'The text of the workflow has been typed over, so the keys of a stage cannot be changed here. Save the text, or load the file again, first.';
+  'The text of the recipe has been typed over, so the keys of a stage cannot be changed here. Save the text, or load the file again, first.';
 
 /** The words that say why the stages cannot be changed while a text is sent. */
 export const RAW_SAVE_REASON =
-  'A text typed over the workflow is being saved. Wait for it to finish before changing the keys of a stage.';
+  'A text typed over the recipe is being saved. Wait for it to finish before changing the keys of a stage.';
 
 /** The words that say why the text cannot be typed while a save is going on. */
 export const SAVING_REASON =
-  'The workflow is being saved, so typing is paused until the save finishes. The text can still be read and copied.';
+  'The recipe is being saved, so typing is paused until the save finishes. The text can still be read and copied.';
 
 /**
  * The text of a raw edit while one is pending, or `undefined` when there is
@@ -587,7 +587,7 @@ export function saveBlocker(state: EditState): string | undefined {
   if (!canEdit(state)) return READ_ONLY_REASON;
   switch (state.save.phase) {
     case 'saving':
-      return 'The workflow is being saved.';
+      return 'The recipe is being saved.';
     case 'reloading':
       return RELOADING_REASON;
     case 'conflict':
@@ -599,7 +599,7 @@ export function saveBlocker(state: EditState): string | undefined {
   const unwritable = writeBlocker(state);
   if (unwritable !== undefined) return unwritable;
   return hasErrors(currentFindings(state))
-    ? 'Fix the problems in the workflow first.'
+    ? 'Fix the problems in the recipe first.'
     : undefined;
 }
 

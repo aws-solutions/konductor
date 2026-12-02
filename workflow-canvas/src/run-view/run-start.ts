@@ -142,7 +142,7 @@ export interface StartNotice {
 }
 
 const UNSURE_FIX =
-  'Reload the page to see whether it is going; starting another run may run the workflow twice.';
+  'Reload the page to see whether it is going; starting another run may run the recipe twice.';
 
 /** The notice to show for `start`, or `undefined` when there is nothing to say. */
 export function startNotice(start: RunStart): StartNotice | undefined {

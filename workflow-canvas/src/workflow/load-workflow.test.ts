@@ -462,7 +462,7 @@ describe('loadWorkflow', () => {
 
     expect(await loadWorkflow(api, 'code-1', freshMemory())).toEqual({
       ok: false,
-      message: 'The workflow did not load.',
+      message: 'The recipe did not load.',
     });
   });
 });

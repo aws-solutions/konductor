@@ -25,7 +25,7 @@ export interface NextData {
 
 const NO_EXTRAS: WorkflowExtras = { stageFields: {} };
 
-const FIELDS_FAILED = 'The server did not give the fields of this workflow.';
+const FIELDS_FAILED = 'The server did not give the fields of this recipe.';
 
 const AGENTS_FAILED =
   'The server did not list the agents, so only the ones this page knows are offered.';

@@ -20,7 +20,7 @@ export function LaunchNotice({
         dismissAriaLabel="Dismiss"
         onDismiss={source.dismissNotice}
       >
-        {message} The open workflow is unchanged.
+        {message} The open recipe is unchanged.
       </Alert>
     </div>
   );

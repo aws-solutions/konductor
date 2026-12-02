@@ -14,7 +14,7 @@ test('copies a library workflow, edits it, and saves the copy', async ({
     .getByRole('button', { name: 'Start from', exact: true })
     .click();
   const dialog = canvas.page.getByRole('dialog');
-  await dialog.getByLabel('Workflow name').fill('library-e2e-copy');
+  await dialog.getByLabel('Recipe name').fill('library-e2e-copy');
   await dialog.getByRole('button', { name: 'Create copy' }).click();
 
   await expect(canvas.title.locator('.wf-title-file')).toHaveText(

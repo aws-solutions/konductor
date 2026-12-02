@@ -213,7 +213,7 @@ describe('LibraryView', () => {
     subject({ listLibrary: vi.fn(() => Promise.resolve([])) });
 
     expect(
-      await screen.findByText('No shipped workflows are available.'),
+      await screen.findByText('No shipped recipes are available.'),
     ).toBeTruthy();
   });
 
@@ -272,7 +272,7 @@ describe('LibraryView', () => {
       screen.getByRole('button', { name: `Start from ${READY.title}` }),
     );
     const dialog = screen.getByRole('dialog');
-    const input = within(dialog).getByLabelText('Workflow name');
+    const input = within(dialog).getByLabelText('Recipe name');
 
     fireEvent.change(input, { target: { value: 'Bad Name' } });
     expect(
@@ -643,6 +643,11 @@ describe('the New recipe wizard on its own', () => {
     expect(onlyYaml().value).toContain('outcome: Ship the change');
     expect(
       within(only()).getByText('konductor flow trust my-workflow'),
+    ).toBeTruthy();
+    // The command says "flow" and the step says "recipe", so the step is
+    // where the two words are joined up.
+    expect(
+      within(only()).getByText(/A recipe is a workflow file/),
     ).toBeTruthy();
 
     onlyPress('Previous');

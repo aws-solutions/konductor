@@ -6,7 +6,7 @@ import { isEditable } from './edit-state';
 import { hasErrors } from './problems';
 import { SaveConflict, SaveLost, SaveRefused, type EditPort } from './ports';
 
-const UNKNOWN_FAILURE = 'The workflow was not saved.';
+const UNKNOWN_FAILURE = 'The recipe was not saved.';
 
 /** What `saveDraft` needs: the port, the text, its base and where events go. */
 export interface SaveRequest {

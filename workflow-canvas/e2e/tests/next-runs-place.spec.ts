@@ -217,7 +217,7 @@ test('says a run it did not start is drawn against the file saved now', async ({
   await openRun(canvas, OTHER_RUN).click();
 
   const note = canvas.page.getByTestId('run-file-note');
-  await expect(note).toContainText('the workflow as it is saved now');
+  await expect(note).toContainText('the recipe as it is saved now');
   await expect(note).toContainText('stages the file no longer has: plan');
 });
 

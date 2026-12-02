@@ -25,7 +25,7 @@ test('keeps the workflow on the page when the address gets an anchor', async ({
 
   expect(pageRequests).toEqual([]);
   await canvas.expectWorkflowDrawn();
-  await expect(page.getByText('The workflow did not load')).toHaveCount(0);
+  await expect(page.getByText('The recipe did not load')).toHaveCount(0);
 });
 
 const NEW_CODE = 'nQ3x7vJ2kLmN9pRs4TuVw5Y_-ab12';
@@ -72,10 +72,10 @@ test('keeps the workflow when a pasted launch code is refused', async ({
   await expect.poll(() => sessions.length).toBe(1);
   expect(sessions[0]).toContain(NEW_CODE);
   await canvas.expectWorkflowDrawn();
-  await expect(page.getByText('The workflow did not load')).toHaveCount(0);
+  await expect(page.getByText('The recipe did not load')).toHaveCount(0);
   expect(new URL(page.url()).hash).toBe('');
   await expect(page.getByTestId('launch-notice')).toContainText(
-    'The launch code is not valid. The open workflow is unchanged.',
+    'The launch code is not valid. The open recipe is unchanged.',
   );
 });
 
@@ -190,7 +190,7 @@ test('resumes after a reload when the first load failed after the code worked', 
     route.fulfill({ status: 500, json: { error: 'Server error.' } }),
   );
   await page.goto(launchUrl(STUB_LAUNCH_CODE));
-  await expect(page.getByText('The workflow did not load')).toBeVisible();
+  await expect(page.getByText('The recipe did not load')).toBeVisible();
   await page.unroute('**/api/workflow');
 
   await page.reload();
@@ -214,7 +214,7 @@ test('opens the kept session when the code in the address is spent', async ({
 
   await canvas.expectWorkflowDrawn();
   await expect(page.getByTestId('launch-notice')).toContainText(
-    'The launch code is not valid. The open workflow is unchanged.',
+    'The launch code is not valid. The open recipe is unchanged.',
   );
 });
 
@@ -244,7 +244,7 @@ test('resumes after a reload when a fresh address opens over a dead session and 
       : route.fulfill({ status: 500, json: { error: 'Server error.' } }),
   );
   await page.goto(launchUrl(STUB_LAUNCH_CODE, 'fresh'));
-  await expect(page.getByText('The workflow did not load')).toBeVisible();
+  await expect(page.getByText('The recipe did not load')).toBeVisible();
   await page.unroute('**/api/workflow');
 
   await page.reload();
