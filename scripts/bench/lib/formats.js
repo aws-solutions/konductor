@@ -316,6 +316,40 @@ const checkText = createStringCheck();
 const checkNote = (value, fieldPath, errors) => {
   if (typeof value !== 'string') errors.push(`${fieldPath}: must be a string`);
 };
+// `source` records which commit and skill-folder tree a rules file was written from. It is optional: older baselines
+// hash SKILL.md only (`skill_md_sha256`).
+const GIT_OBJECT_ID = /^[0-9a-f]{40}$/;
+const checkGitObjectId = createStringCheck({
+  pattern: GIT_OBJECT_ID,
+  hint: 'must be a 40-character lowercase Git object id',
+});
+// A path inside the skills folder, written <skill>/<file>: relative, with no empty segment, no trailing "/" and no
+// "." or ".." segment. The cross-check of the rules file also requires it to lie inside the rules file's own skill.
+// Each segment is matched once from left to right, so the check stays linear in the length of the path.
+const SKILL_FILE_PATH =
+  /^[a-z0-9][a-z0-9-]*(?:\/(?!\.{1,2}(?:\/|$))[A-Za-z0-9._-]+)+$/;
+const MAX_SKILL_FILE_PATH_CHARS = 256;
+const MAX_SKILL_FILE_PATHS = 64;
+const checkSkillFilePath = createStringCheck({
+  max: MAX_SKILL_FILE_PATH_CHARS,
+  pattern: SKILL_FILE_PATH,
+  hint: 'must be a path below the skills folder, such as plan-review/SKILL.md',
+});
+const SOURCE = createShapeCheck({
+  commit: checkGitObjectId,
+  tree: checkGitObjectId,
+  subject: createShapeCheck({
+    sha256: checkSha256Hex,
+    paths: createArrayCheck(checkSkillFilePath, {
+      min: 1,
+      max: MAX_SKILL_FILE_PATHS,
+    }),
+    unresolved: createArrayCheck(checkSkillFilePath, {
+      max: MAX_SKILL_FILE_PATHS,
+    }),
+  }),
+});
+
 const RULE = createShapeCheck({
   id: checkText,
   source_quote: createStringCheck({
@@ -336,11 +370,20 @@ const validateRules = makeValidator(
     request_context: checkText,
     rules: createArrayCheck(RULE, { min: LIMITS.minRules }),
   },
-  {},
+  { source: SOURCE },
   (rulesFile, context, errors, warnings) => {
     if (context.skill !== undefined && rulesFile.skill !== context.skill)
       errors.push(
         `skill: "${rulesFile.skill}" does not match the folder "${context.skill}"`,
+      );
+    for (const listName of ['paths', 'unresolved'])
+      (rulesFile.source?.subject?.[listName] ?? []).forEach(
+        (skillPath, index) => {
+          if (!skillPath.startsWith(`${rulesFile.skill}/`))
+            errors.push(
+              `source.subject.${listName}[${index}]: must be inside the skill folder "${rulesFile.skill}"`,
+            );
+        },
       );
     const idPattern = new RegExp(`^${rulesFile.skill}-r\\d{2,}$`);
     rulesFile.rules.forEach((rule, index) => {
