@@ -1,0 +1,39 @@
+{
+  "_comment": "Test of context strategies 4 (review brief: the reviewer reads the request and the changed files) and 6 (each always-loaded rule stated once), owner cap 1,450 credits (2026-12-02). Arms: the pass 9 arm with each local draft laid over it (build-candidates.js --with v5q --draft). S4 on t2, t4 and t6, S6 on t6 and t12, against the v5q pass 9 runs. No A/A cell of its own: aaFrom names the context-fix test's runs, whose pass 9 A/A cell on t6 is the range on t6 (the pass 9 runs are the range on the other tasks). Means are the v5q pass 9 credits a run. Same stop rules as the context-fix test. Read by run-ctx-test.sh --test ctx-s4-s6 and ops/prompt-fixes/ctxtest.js.",
+  "study": "ctx-s4-s6-2026-12-02",
+  "folder": "/var/tmp/konductor-ctx-s46-test",
+  "after": ["context-fixes", "pr427-tdd", "pr446-handoffs"],
+  "aaFrom": "/var/tmp/konductor-ctx-test/runs",
+  "cap": 1450,
+  "runLimit": 80,
+  "runFloor": 15,
+  "forecastFactor": 1.2,
+  "stopAfter": 4,
+  "stopPoints": 10,
+  "driftPoints": 10,
+  "base": {
+    "arm": "konductor-adaptive-v5q",
+    "vanilla": "vanilla",
+    "variantHash": "e978eb0f999a1ed9de04ca3468ebbdb07b79f879e71b7f6b5252b6b79f4be8d0",
+    "benchSha": "040d3a11421bec977b8df348076ec448505cbb16"
+  },
+  "arms": [
+    { "name": "ctx-s4", "with": "v5q", "draft": "4ed63e4fea862b52c77346f752fac18f3acc287f", "branch": "crew/mate/ctx-s4-review-brief", "fixes": "S4 review brief" },
+    { "name": "ctx-s6", "with": "v5q", "draft": "6e11b4b7a2bb8afa2c55c4152ef77d43a61e5893", "branch": "crew/mate/ctx-s6-trim-dupes", "fixes": "S6 trim repeated always-loaded rules" }
+  ],
+  "cells": [
+    { "arm": "ctx-s4", "task": "t2-dr-rate-limits", "runs": 8, "mean": 27.8 },
+    { "arm": "ctx-s4", "task": "t4-threat-model-webhooks", "runs": 8, "mean": 22.6 },
+    { "arm": "ctx-s4", "task": "t6-req-data-export", "runs": 8, "mean": 30.6 },
+    { "arm": "ctx-s6", "task": "t6-req-data-export", "runs": 8, "mean": 30.6 },
+    { "arm": "ctx-s6", "task": "t12-parallel-backlog", "runs": 6, "mean": 60.6 }
+  ],
+  "timeouts": { "t6-req-data-export": 1200 },
+  "scopeTests": {
+    "t6-req-data-export": {
+      "file": "bench/scenarios/t6/hidden/t6-req-data-export/hidden/grounded.test.js",
+      "helpers": ["bench/scenarios/lib/hidden/doc-key.js"],
+      "tests": ["defines the customer record families in the archive", "keeps secrets and other tenants out of the archive"]
+    }
+  }
+}

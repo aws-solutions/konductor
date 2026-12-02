@@ -94,6 +94,7 @@ case "$TEST" in
   context-fixes) CAP_MAX=1600 ;;
   pr427-tdd) CAP_MAX=700 ;;
   pr446-handoffs) CAP_MAX=500 ;;
+  ctx-s4-s6) CAP_MAX=1450 ;;
   *) CAP_MAX=0 ;;
 esac
 D314_FIX=0edff505f

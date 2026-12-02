@@ -139,7 +139,9 @@ function stopWhy(runs, base, task, arm, m = M()) {
   if (!cell || cell.aa) return '';
   const mine = scores(cellDir(runs, '', task, arm));
   if (mine.length < m.stopAfter) return '';
-  const aa = scores(cellDir(runs, '', task, m.base.arm));
+  let aa = scores(cellDir(runs, '', task, m.base.arm));
+  // aaFrom: another test's runs folder whose pass 9 A/A cell on this task is the range (the S4/S6 test reuses the context-fix test's).
+  if (!aa.length && m.aaFrom) aa = scores(cellDir(m.aaFrom, '', task, m.base.arm));
   // No v5q run of the task (t8, t9): this test's own pass 9 cell is the A side, as the reference and the range.
   let old = scores(cellDir(path.join(base, 'runs'), 'V5Q', task, m.base.arm));
   if (!old.length) old = aa;
@@ -249,6 +251,7 @@ function report(runs, base, r, m = M()) {
   const rowsOf = (task) => [
     ['vanilla (v5q)', cellDir(path.join(base, 'runs'), 'V5Q', task, m.base.vanilla)],
     ['pass 9 (v5q)', cellDir(path.join(base, 'runs'), 'V5Q', task, m.base.arm)],
+    ...(m.aaFrom && !m.cells.some((c) => c.task === task && c.aa) ? [['pass 9 A/A (reused)', cellDir(m.aaFrom, '', task, m.base.arm)]] : []),
     ...m.cells.filter((c) => c.task === task).map((c) => [c.aa ? 'pass 9 A/A' : c.arm, cellDir(runs, '', task, c.arm)]),
   ];
   const f1 = (x) => (x === null ? 'n/a' : String(round1(x)));

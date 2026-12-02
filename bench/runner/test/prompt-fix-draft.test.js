@@ -47,7 +47,7 @@ test('layDraft: a changed context file and SKILL.md are replaced, new references
   const { dir, base, draft } = repoWith(BASE_FILES, (d) => write(d, { 'context/k-a.md': 'a2\n', 'skills/s/SKILL.md': '---\nname: s\n---\ns2\n', 'skills/s/references/x.md': 'x\n', 'skills/t/SKILL.md': '---\nname: t\n---\nt2\n' }));
   const files = new Map([['context/k-a.md', 'a\n']]);
   const out = layDraft(dir, draft, files, show(dir, base), base);
-  assert.deepEqual(out, { replace: { 'context:k-a': 'context/k-a.md', 'skill:t': 'skills/t/SKILL.md' }, overlay: ['s'] });
+  assert.deepEqual(out, { replace: { 'context:k-a': 'context/k-a.md', 'skill:t': 'skills/t/SKILL.md' }, overlay: ['s'], skipped: [] });
   assert.equal(files.get('context/k-a.md'), 'a2\n');
   assert.equal(files.get('skills/s/references/x.md'), 'x\n');
   assert.equal(files.get('skills/s/SKILL.md'), '---\nname: s\n---\ns2\n');
@@ -81,6 +81,17 @@ test('layDraft: an agent spec and an SOP are replaced (a spec compared as JSON);
   assert.match(a[a.indexOf('--to-agent') + 1], /k-developer/);
   const moved = repoWith(files0, (d) => write(d, { 'agents/k-developer.agent-spec.json': '{"name":"k-developer","dependencies":{"context":{"contextNames":["k-core-rules.md"]}},"x":1}\n' }));
   assert.throws(() => layDraft(moved.dir, moved.draft, new Map([['agents/k-developer.agent-spec.json', '{"name":"k-developer"}\n']]), show(moved.dir, moved.base), moved.base), /is not the one at/);
+});
+
+// S6 (2026-12-02) also edits the mux and cmux orchestrator prompts, which a konductor arm installs but never runs.
+test('layDraft: a change to the mux or cmux orchestrator spec is skipped and listed, not laid on', () => {
+  const files0 = { ...BASE_FILES, 'agents/konductor-mux-orchestrator.agent-spec.json': '{"name":"konductor-mux-orchestrator","p":"x"}\n' };
+  const { dir, base, draft } = repoWith(files0, (d) => write(d, { 'agents/konductor-mux-orchestrator.agent-spec.json': '{"name":"konductor-mux-orchestrator","p":"y"}\n', 'context/k-a.md': 'a2\n' }));
+  const files = new Map();
+  const out = layDraft(dir, draft, files, show(dir, base), base);
+  assert.deepEqual(out.skipped, ['agents/konductor-mux-orchestrator.agent-spec.json']);
+  assert.ok(!files.has('agents/konductor-mux-orchestrator.agent-spec.json'));
+  assert.deepEqual(out.replace, { 'context:k-a': 'context/k-a.md' });
 });
 
 const PR427 = 'f172e1d27bf9f72357eff5a1a601cfbf2cd02ae3';

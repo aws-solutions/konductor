@@ -61,6 +61,10 @@ function idOf(rel) {
   return m ? `skill:${m[1]}` : null;
 }
 
+// The orchestrator specs a konductor arm installs but never runs (the entry agent is konductor): the pass 9 arm keeps them at the edit
+// set's base, so a draft's change to them is not laid on; layDraft lists it as skipped, and the arm stays the pass 9 arm there.
+const NOT_RUN = new Set(['agents/konductor-mux-orchestrator.agent-spec.json', 'agents/konductor-cmux-orchestrator.agent-spec.json']);
+
 /** Agent specs compare as JSON (the edit sets write 2-space JSON; a commit's files follow the repo's formatter). */
 const sameText = (rel, a, b) => (SPEC_FILE.test(rel) ? JSON.stringify(JSON.parse(a)) === JSON.stringify(JSON.parse(b)) : a === b);
 
@@ -88,6 +92,7 @@ function layDraft(repo, ref, files, readBase, base = PASS9_TREE) {
   const draft = gitRead(repo, ref);
   const replace = {};
   const overlay = new Set();
+  const skipped = [];
   const lines = r.stdout.split('\n').filter(Boolean).map((l) => l.split('\t'));
   // A new context file is carried only as the cap variant's add (ARM_FILES.add, to the ARM_FILES.addTo agents): #446's k-specialist-rules.md.
   const addable = new Set(Object.values(ARM_FILES.add));
@@ -96,6 +101,7 @@ function layDraft(repo, ref, files, readBase, base = PASS9_TREE) {
     const ref1 = rel.match(/^skills\/([^/]+)\/references\/[^/]+\.md$/);
     if (st === 'A' && ref1) { files.set(rel, draft(rel)); overlay.add(ref1[1]); continue; }
     if (st === 'A' && addable.has(rel)) { files.set(rel, draft(rel)); continue; }
+    if (st === 'M' && NOT_RUN.has(rel)) { skipped.push(rel); continue; }
     const id = idOf(rel);
     if (st !== 'M' || !id) throw new Error(`the draft ${st === 'M' ? 'changes' : st === 'A' ? 'adds' : 'removes'} ${rel}, which --draft does not carry`);
     if (SPEC_FILE.test(rel) && onlyAddsContext(pass9(rel), draft(rel), added)) continue;
@@ -109,7 +115,7 @@ function layDraft(repo, ref, files, readBase, base = PASS9_TREE) {
     if (!files.has(rel)) files.set(rel, readBase(rel));
     delete replace[`skill:${name}`];
   }
-  return { replace, overlay: [...overlay].sort() };
+  return { replace, overlay: [...overlay].sort(), skipped };
 }
 
 const PROMPT_KEY = '#systemPrompt';
@@ -232,7 +238,8 @@ function main(argv) {
     fs.writeFileSync(dest, text);
     written.push({ file: rel, sha256: crypto.createHash('sha256').update(text).digest('hex') });
   }
-  const result = { base: BASE, edits: edits.length, with: opt.with ?? null, draft: opt.draft ?? null, written, variantArgs: variantArgs(out, written.map((w) => w.file), draft) };
+  if (draft.skipped?.length) console.error(`note: the draft also changes ${draft.skipped.join(', ')}, which the arm installs but never runs: not laid on`);
+  const result = { base: BASE, edits: edits.length, with: opt.with ?? null, draft: opt.draft ?? null, skipped: draft.skipped ?? [], written, variantArgs: variantArgs(out, written.map((w) => w.file), draft) };
   if (opt.json) console.log(JSON.stringify(result, null, 2));
   else {
     for (const w of written) console.log(`wrote ${w.file} ${w.sha256.slice(0, 12)}`);
