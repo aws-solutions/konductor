@@ -177,6 +177,17 @@ export const BAND = {
   divider: DARK.border,
 } as const;
 
+/**
+ * The one gradient of the page: the small label above the page title, in the
+ * dark theme only. The light theme keeps that label plain. `text` sits on the
+ * gradient, so a test holds it to AA against both of its ends.
+ */
+export const LABEL_GRADIENT = {
+  from: '#a78bfa',
+  to: '#38bdf8',
+  text: DARK.bg,
+} as const;
+
 /** The font of the page text. Self-hosted by `fonts.ts`. */
 export const FONT_TEXT =
   "Outfit, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";

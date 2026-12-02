@@ -1,32 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
-import Box from '@cloudscape-design/components/box';
-import Icon from '@cloudscape-design/components/icon';
 
 /**
- * The trail above the title: Workflows, then the workflow that is open. The
- * page has no separate workflow index, so no crumb is a link; the last one is
- * the current page.
+ * The small label above the page title: Recipes, then the recipe that is
+ * open. The page has no separate index, so no crumb is a link; the last one
+ * is the current page. In the dark theme the whole label is drawn on the
+ * page's one gradient, so its parts take their colour from the label rather
+ * than setting their own.
  */
 export function Breadcrumbs({ workflowName }: { workflowName?: string }) {
   return (
-    <nav aria-label="Breadcrumbs">
+    <nav aria-label="Breadcrumbs" className="wf-crumbs-row">
       <ol className="wf-crumbs">
-        <li>
-          <Box variant="span" color="text-body-secondary">
-            Workflows
-          </Box>
-        </li>
+        <li>Recipes</li>
         {workflowName && (
           <>
-            <li aria-hidden="true">
-              <Box variant="span" color="text-body-secondary">
-                <Icon name="angle-right" />
-              </Box>
+            <li aria-hidden="true" className="wf-crumb-divider">
+              /
             </li>
             <li aria-current="page">
-              <Box variant="span" fontWeight="bold" color="text-body-secondary">
-                {workflowName}
-              </Box>
+              <b>{workflowName}</b>
             </li>
           </>
         )}

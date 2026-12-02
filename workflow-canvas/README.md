@@ -829,6 +829,11 @@ values that fit the contract.
   reads. Picking a card opens that stage's detail beside the drawing. Before a
   run a card says it has no run yet, in the same room a run would take: the
   drawing never changes size under a person watching it.
+- The header counts the stages that passed out of all the run has, as `2/5`
+  over `STAGES PASSED`. It follows the rule of the strip below it by reading
+  the same count: a run drawn against the recipe as it is saved now has no
+  count of its own, because the stages of that file are not the ones the run
+  had, and the header then shows none.
 - The strip above the drawing counts the stages: how many of them passed, then
   the one at work and the one that stopped the run, each only when the run has
   one. The contract allows at most one of either, so each of those counts is
@@ -1094,12 +1099,22 @@ is a card rather than a control, so it keeps the card radius.
   and the saved mode wins from then on. A page that was never switched keeps
   following the system, but only as it was at load: a later change of the
   system setting, or of the choice in another tab, shows after a reload.
-- The page header has the uppercase breadcrumb `Workflows > <workflow>` (the
-  page has no separate workflow index, so no crumb is a link), the workflow
-  name as the title ("Workflow canvas" until one has loaded), and the Design
-  and Run switch. Beside it are the saved, unsaved or running state, the flow
-  check, and Save on Design. The switch is a tab list drawn as segments: Tab
-  reaches the selected one, and the arrow keys, Home and End select another.
+- The page header has the uppercase label `Recipes > <recipe>` above the title
+  (the page has no separate index, so no crumb is a link), then what the recipe
+  is for as the title, with the name of its file beside it in the code font. A
+  recipe whose intent says nothing falls back to the file name alone, and the
+  title is "Workflow canvas" until one has loaded. In dark mode that label is
+  drawn on the page's one gradient, lavender to sky blue, with near-black
+  words on it; light mode keeps it plain. Beside the title are the Design and
+  Run switch, the saved, unsaved or running state, and, on Design, **Save** as
+  an outlined pill with **Run** as the filled one. **Run** opens the Run view
+  rather than starting a run: a run takes a goal and whatever params the recipe
+  declares, and that view is what asks for them. On Run the header counts the
+  stages that passed out of all the run has, and neither Save nor Run is shown
+  there. The switch is a tab list drawn as segments: Tab reaches the selected
+  one, and the arrow keys, Home and End select another.
+- The panes of the side column are labelled in the code font, small and
+  spaced, so they read as the labels of a panel.
 - The intent is a wider purple card. Each stage is a card with the number of
   its step in the run order, a tile holding the glyph of its agent's kind, its
   name in the code font, `agent · harness`, and one line for the stage outcome

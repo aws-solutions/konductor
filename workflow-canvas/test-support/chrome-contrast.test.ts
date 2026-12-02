@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import { AA_GRAPHIC, AA_TEXT, contrastRatio } from '../src/theme/contrast.ts';
-import { colorsOf, WHITE, type ThemeMode } from '../src/theme/tokens.ts';
+import {
+  colorsOf,
+  LABEL_GRADIENT,
+  WHITE,
+  type ThemeMode,
+} from '../src/theme/tokens.ts';
 import { readStyleSheet } from './css-variables.ts';
 
 const MODES: readonly ThemeMode[] = ['light', 'dark'];
@@ -36,6 +41,39 @@ describe.each(MODES)('the %s shell chrome', (mode) => {
         AA_GRAPHIC,
       );
     }
+  });
+});
+
+describe('the label above the page title', () => {
+  it('keeps its words readable on both ends of the gradient', () => {
+    for (const end of [LABEL_GRADIENT.from, LABEL_GRADIENT.to]) {
+      expect(
+        contrastRatio(LABEL_GRADIENT.text, end),
+        end,
+      ).toBeGreaterThanOrEqual(AA_TEXT);
+    }
+  });
+
+  it('is drawn on the gradient in the dark theme only', () => {
+    const sheet = readStyleSheet(
+      new URL('../src/chrome/chrome.css', import.meta.url),
+    );
+
+    expect(sheet.text).toContain(":root[data-theme='dark'] .wf-crumbs {");
+    expect(sheet.block('.wf-crumbs')).not.toContain('gradient');
+  });
+});
+
+describe('the run count in the page header', () => {
+  it.each(MODES)('reads against the page in %s', (mode) => {
+    const colors = colorsOf(mode);
+
+    expect(contrastRatio(colors.text, colors.bg)).toBeGreaterThanOrEqual(
+      AA_TEXT,
+    );
+    expect(contrastRatio(colors.textMuted, colors.bg)).toBeGreaterThanOrEqual(
+      AA_TEXT,
+    );
   });
 });
 

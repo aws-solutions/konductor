@@ -17,7 +17,9 @@ test('creates a workflow from a starter, edits it, saves and runs it', async ({
   await expect(wizard.getByText('new-workflow-e2e.yml')).toBeVisible();
   await wizard.getByRole('button', { name: 'Create' }).click();
 
-  await expect(canvas.title).toHaveText('new-workflow-e2e');
+  await expect(canvas.title.locator('.wf-title-file')).toHaveText(
+    'new-workflow-e2e',
+  );
   await expect(canvas.page.getByRole('tab', { name: 'Design' })).toBeFocused();
   await expect(canvas.page.getByTestId('node-stage-draft')).toBeVisible();
   await expect(canvas.page.getByTestId('node-stage-review')).toBeVisible();
@@ -40,7 +42,9 @@ test('creates a workflow from a starter, edits it, saves and runs it', async ({
   await expect(canvas.page.getByTestId('save-status')).toContainText('Saved');
 
   await canvas.page.reload();
-  await expect(canvas.title).toHaveText('new-workflow-e2e');
+  await expect(canvas.title.locator('.wf-title-file')).toHaveText(
+    'new-workflow-e2e',
+  );
   await expect(canvas.page.getByTestId('node-stage-write-it')).toBeVisible();
 });
 
@@ -57,7 +61,9 @@ test('creates the starter that passes a file between stages', async ({
   await wizard.getByRole('button', { name: 'Next' }).click();
   await wizard.getByRole('button', { name: 'Create' }).click();
 
-  await expect(canvas.title).toHaveText('build-test-fix-e2e');
+  await expect(canvas.title.locator('.wf-title-file')).toHaveText(
+    'build-test-fix-e2e',
+  );
   for (const stage of ['build', 'test', 'fix']) {
     await expect(canvas.page.getByTestId(`node-stage-${stage}`)).toBeVisible();
   }

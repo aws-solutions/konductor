@@ -17,7 +17,9 @@ test('copies a library workflow, edits it, and saves the copy', async ({
   await dialog.getByLabel('Workflow name').fill('library-e2e-copy');
   await dialog.getByRole('button', { name: 'Create copy' }).click();
 
-  await expect(canvas.title).toHaveText('library-e2e-copy');
+  await expect(canvas.title.locator('.wf-title-file')).toHaveText(
+    'library-e2e-copy',
+  );
   await expect(canvas.page.getByRole('tab', { name: 'Design' })).toBeFocused();
 
   await canvas.page.getByRole('tab', { name: 'Run' }).click();
@@ -44,7 +46,9 @@ test('copies a library workflow, edits it, and saves the copy', async ({
   await expect(canvas.page.getByTestId('save-status')).toContainText('Saved');
 
   await canvas.page.reload();
-  await expect(canvas.title).toHaveText('library-e2e-copy');
+  await expect(canvas.title.locator('.wf-title-file')).toHaveText(
+    'library-e2e-copy',
+  );
   await expect(canvas.page.getByTestId('node-stage-ingest')).toBeVisible();
   await canvas.page.getByRole('tab', { name: 'Properties' }).click();
   await expect(
