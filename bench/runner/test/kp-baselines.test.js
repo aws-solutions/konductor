@@ -116,7 +116,12 @@ test('a task whose rules_sha256 differs from rules.json is stale: a warning, and
 
 test('the subject manifest is SKILL.md plus every file in the folder, shared references, and unresolved names', (t) => {
   const pv = subjectManifest({ skillsDir: SKILLS, name: 'policy-validation' });
-  assert.deepEqual(pv.paths, ['iam-policy-design/references/compliance-checklists.md', 'policy-validation/SKILL.md']);
+  assert.deepEqual(pv.paths, [
+    'iam-policy-design/references/compliance-checklists.md',
+    'policy-validation/SKILL.md',
+    'policy-validation/references/report-templates.md',
+    'policy-validation/references/validation-categories.md',
+  ]);
   const est = subjectManifest({ skillsDir: SKILLS, name: 'legacy-to-agentic-estimate' });
   assert.ok(est.paths.includes('legacy-to-agentic-estimate/scripts/convert_estimates.py'));
   assert.equal(est.paths.some((p) => p.includes('/evals/')), false, 'evals/ is bench data, never loaded');
