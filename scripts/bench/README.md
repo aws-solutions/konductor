@@ -944,7 +944,7 @@ Each skill also gets a suggested verdict, read from the same pooled readings as 
 | 2     | `prune`           | A's upper end is below 0.                                |
 | 3     | `lean keep`       | A's mean is -0.10 or more and B's mean is +0.50 or more. |
 | 4     | `lean prune`      | A's mean is -0.10 or less, or B's mean is under +0.30.   |
-| 5     | `close call`      | Anything else, including a B with no mean.               |
+| 5     | `close call`      | Anything else.                                           |
 
 A `NO DATA` skill gets `no data`. The cut points -0.10, +0.30 and +0.50 are a maintainer's choice, not a statistical test. Each verdict comes with one action: a `prune` or `lean prune` with B's mean at +0.50 or more says to fix the rules that cost task quality, or prune, because the answers follow the skill but the task result is worse. The rules text is kept in the code (`VERDICT_RULES`, dated) and printed in the report. `report.md` shows the skills under each verdict before the labels, a verdict column in the label table, and the verdict with its action in each skill's section; `report.json` holds `verdict`, `verdict_why` and `verdict_action` per skill. The verdicts are withheld from `report.md` exactly when the labels are.
 
