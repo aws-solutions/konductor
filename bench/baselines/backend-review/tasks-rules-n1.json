@@ -1,0 +1,130 @@
+{
+  "format_version": 1,
+  "skill": "backend-review",
+  "batch": "rules-n1",
+  "generated_at": "2026-11-16T21:17:19.513Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor",
+  "rules_sha256": "632146ba2cf95a57f96da4184198805e6e6f4c7f6faf0dc05514d1c7b1272fbe",
+  "scenarios": [
+    {
+      "id": "backend-review-rules-1",
+      "title": "Coupon redemption with usage counter",
+      "target_section": "DynamoDB Operations",
+      "prompt": "Hey, I wrote the redeem-coupon path for our promo service (Lambda + DynamoDB, single table). Looking for a hard second pair of eyes before I open the PR. Be blunt.\n\n```ts\nexport async function redeemCoupon(\n  repo: CouponRepository,\n  couponCode: string,\n  userId: string,\n): Promise<Redemption> {\n  const coupon = await repo.getCoupon(couponCode);\n  if (!coupon) throw new Error('coupon not found');\n  if (coupon.usedCount >= coupon.maxUses) {\n    throw new Error('coupon exhausted');\n  }\n\n  await repo.putRedemption({\n    pk: `COUPON#${couponCode}`,\n    sk: `REDEEM#${userId}`,\n    redeemedAt: new Date().toISOString(),\n  });\n\n  await repo.setUsedCount(couponCode, coupon.usedCount + 1);\n\n  const saved = await repo.getRedemption(couponCode, userId);\n  return saved!;\n}\n```\n\nContext: this endpoint gets hammered at the start of flash sales, a few hundred requests per second for the same code. Max uses is usually 500.\n\nI also have this one test:\n\n```ts\nit('redeems', async () => {\n  const r = await redeemCoupon(repo, 'SAVE10', 'u1');\n  expect(r).toBeDefined();\n});\n```\n\nAnything you'd change?",
+      "rubric": [
+        "Identifies that writing the redemption record and then bumping the used count in separate calls is not all-or-nothing, so a failure between them leaves a redemption without a count update (or the reverse), and recommends a single transactional write.",
+        "Points out that the read of usedCount followed by a write of count+1 can race under the flash-sale concurrency, letting more than 500 redemptions through, and suggests a conditional/atomic increment guarded by the max.",
+        "Notes that the final getRedemption call is an unnecessary extra read since the redemption object was just written and could be returned directly.",
+        "Flags the `saved!` non-null assertion as unsafe because the read could return nothing and it would fail at runtime or hide a problem.",
+        "Says the single test asserting only that the result is defined does not check the actual redemption values (code, user, timestamp), and that no case covers an exhausted or missing coupon.",
+        "Presents the race/atomicity problem as the must-fix issue ahead of the extra read and the test weakness, which are lesser."
+      ],
+      "why_skill_matters": "The code splits a two-record update across calls, reads then writes a counter under heavy concurrency, re-reads what it just wrote, uses a non-null assertion, and has a weak existence-only test. Makes atomicity, extra query, weak assertions and severity ordering matter."
+    },
+    {
+      "id": "backend-review-rules-2",
+      "title": "Swapping out a date formatter helper",
+      "target_section": "Dead Code",
+      "prompt": "Cleanup PR for our invoicing backend. Old `formatInvoiceDate()` in `utils/dates.ts` was inconsistent about timezones, so I added `toUtcIsoDate()` and switched the code over. I removed `formatInvoiceDate` from utils. Here's the diff summary:\n\n```diff\n// utils/dates.ts\n-export function formatInvoiceDate(d: Date): string { ... }\n+export function toUtcIsoDate(d: Date): string {\n+  return d.toISOString().slice(0, 10);\n+}\n\n// services/invoiceService.ts\n-import { formatInvoiceDate } from '../utils/dates';\n+import { toUtcIsoDate } from '../utils/dates';\n+import { logger } from '../logging';\n ...\n-  dueDate: formatInvoiceDate(inv.due),\n+  dueDate: toUtcIsoDate(inv.due),\n\n// handlers/exportCsv.ts  (unchanged, shown for reference)\nimport { formatInvoiceDate } from '../utils/dates';\nexport const rows = invoices.map(i => [i.id, formatInvoiceDate(i.issued), i.total]);\n```\n\nAnd in docs/INVOICE_EXPORT.md there's still a line: \"Dates are produced by `formatInvoiceDate` and use the server's local timezone.\"\n\nTests for invoiceService pass locally. Good to merge?",
+      "rubric": [
+        "Points out that handlers/exportCsv.ts still imports and calls formatInvoiceDate, which no longer exists, so the CSV export will break at build or runtime.",
+        "Notes that the logger import added to invoiceService.ts is not used in the shown change.",
+        "Says docs/INVOICE_EXPORT.md still describes formatInvoiceDate and local timezone behavior and must be updated to match the new function.",
+        "Treats the broken export caller as a blocker for merging and ranks the unused import and doc line as lesser items.",
+        "Observes that passing invoiceService tests say nothing about the export handler, and suggests adding a test that would cover the CSV rows' date values.",
+        "Notes that toUtcIsoDate calls toISOString on a Date that may be invalid or missing (inv.due), which would throw at runtime, or otherwise flags loose typing grounded in the shown code."
+      ],
+      "why_skill_matters": "A replaced helper still has a caller in an unchanged file, an unused import is added, and docs are stale. Tests passing gives false confidence."
+    },
+    {
+      "id": "backend-review-rules-3",
+      "title": "Shipment status webhook handler",
+      "target_section": "Error Handling",
+      "prompt": "Can someone sanity check this? It's the webhook processor that takes carrier status updates and updates our shipment table. I'm new to the team so feel free to tell me if I did it the hard way.\n\n```ts\nexport const handler = async (event: any) => {\n  try {\n    const body = JSON.parse(event.body);\n    const result = await processUpdate(body);\n    console.log('updated shipment ' + body.shipmentId + ' to ' + body.status + ' result=' + JSON.stringify(result));\n    return { statusCode: 200, body: JSON.stringify(result) };\n  } catch (e) {\n    console.log('something went wrong ' + e);\n    return { statusCode: 200, body: JSON.stringify({ ok: false }) };\n  }\n};\n\nasync function processUpdate(body: any) {\n  const existing = await repo.getShipment(body.shipmentId);\n  const updated = await repo.updateShipment(body.shipmentId, { status: body.status });\n  return updated;\n}\n```\n\nThe carrier retries on non-200 so I return 200 always to avoid retry storms. API Gateway puts the request id in `event.requestContext.requestId` if that matters.",
+      "rubric": [
+        "Says the log lines are built by string concatenation rather than structured fields, and that they should include the request id from the event context so one webhook call can be traced.",
+        "Flags the catch-all that turns every failure (bad JSON, unknown shipment, database outage) into a 200 with ok:false, masking distinct failure types, and asks for specific handling or distinguishing which errors are retryable.",
+        "Flags `any` on the event and body parameters in production code and suggests real types.",
+        "Notes that the getShipment read in processUpdate is unused and costs an extra query, since updateShipment already returns the updated item.",
+        "Orders the swallowed-error problem ahead of logging and typing points, separating what must be fixed from what is nicer to have.",
+        "Addresses the author's question about doing it the hard way by saying directly whether the separate processUpdate wrapper or any structure is more than needed, naming a simpler form."
+      ],
+      "why_skill_matters": "A catch-all returning 200, concatenated logs without request id, any types, and a pointless read before update. Makes structured logging, extra query and severity ordering matter."
+    },
+    {
+      "id": "backend-review-rules-4",
+      "title": "Loyalty points tests rewrite",
+      "target_section": "Testing",
+      "prompt": "I added tests for the loyalty points service. CI is green. Please review them, especially whether they'd catch regressions.\n\n```ts\ndescribe('LoyaltyService', () => {\n  it('awards points', async () => {\n    const svc = new LoyaltyService(fakeRepo as any);\n    await svc.award({ id: 'm1', name: 'Ann', tier: 'gold', email: 'a@x.com', joined: '2023-01-01', points: 0, active: true, region: 'EU' }, 50);\n    const hist = await svc.history('m1');\n    expect(hist[0].points).toBe(50);\n  });\n\n  it('awards bonus for gold', async () => {\n    const svc = new LoyaltyService(fakeRepo as any);\n    await svc.award({ id: 'm2', name: 'Bob', tier: 'gold', email: 'b@x.com', joined: '2023-01-01', points: 0, active: true, region: 'EU' }, 50);\n    const hist = await svc.history('m2');\n    expect(hist).toBeDefined();\n  });\n\n  it('lists all members history', async () => {\n    const all = await new LoyaltyService(fakeRepo as any).allHistory();\n    expect(all[0].memberId).toBe('m1');\n    expect(all[1].memberId).toBe('m2');\n  });\n});\n```\n\n`fakeRepo` is a module-level object shared by all tests and never reset.",
+      "rubric": [
+        "Points out that the member object is hand-built in full in multiple tests and recommends a shared builder with overrides.",
+        "Says the allHistory test indexes results at [0] and [1] and so relies on ordering of returned items, and suggests order-independent matching.",
+        "Says the gold bonus test only checks that history is defined and not the awarded amount, so it would pass with wrong points.",
+        "Identifies that the third test only passes because the earlier tests populated the shared fakeRepo, so it breaks if run alone or reordered, and recommends resetting state per test.",
+        "Flags the `as any` cast on fakeRepo as hiding any mismatch between the fake and the real repository interface, and suggests a properly typed fake.",
+        "Ranks the order-dependent test as must-fix above the duplication and weak assertion points."
+      ],
+      "why_skill_matters": "Duplicated inline members, index-based list assertion, existence-only assertion, hidden shared state dependence and an untyped cast on the fake."
+    },
+    {
+      "id": "backend-review-rules-5",
+      "title": "Notification preferences with a small framework",
+      "target_section": "Review Focus Areas",
+      "prompt": "Quick one. I need to let users toggle email notifications on or off (a single boolean per user). I wanted this to be future proof so I built it like this. Our table is DynamoDB, single table design.\n\n```ts\ninterface PreferenceStrategy<T> { read(userId: string): Promise<T>; write(userId: string, v: T): Promise<T>; }\n\nclass PreferenceStrategyFactory {\n  private static registry = new Map<string, PreferenceStrategy<any>>();\n  static register(name: string, s: PreferenceStrategy<any>) { this.registry.set(name, s); }\n  static get<T>(name: string): PreferenceStrategy<T> { return this.registry.get(name)!; }\n}\n\nclass EmailPrefStrategy implements PreferenceStrategy<boolean> {\n  constructor(private db: DocumentClient) {}\n  async read(userId: string) {\n    const r = await this.db.get({ TableName: T, Key: { pk: `USER#${userId}`, sk: 'PREFS' } }).promise();\n    return r.Item?.email ?? true;\n  }\n  async write(userId: string, v: boolean) {\n    await this.db.update({ TableName: T, Key: { pk: `USER#${userId}`, sk: 'PREFS' }, UpdateExpression: 'SET email = :v', ExpressionAttributeValues: { ':v': v } }).promise();\n    return this.read(userId);\n  }\n}\n\nPreferenceStrategyFactory.register('email', new EmailPrefStrategy(docClient));\n```\n\nThe handler calls `PreferenceStrategyFactory.get<boolean>('email').write(uid, body.enabled)`.",
+      "rubric": [
+        "States directly that the strategy interface, registry and factory are more than a single boolean toggle needs, and names the simpler alternative of one function that updates the attribute.",
+        "Points out that write() re-reads the item after update when the update call could return the new value via its return-values option.",
+        "Flags the `any` in the registry and the `!` on registry.get, which returns undefined for an unregistered name and would throw at runtime.",
+        "Places the issues in order of importance, with the runtime-failure risk or over-engineering not buried among minor points.",
+        "Notes that there is no logging with identifiers on the write path, or suggests adding structured context such as user id."
+      ],
+      "why_skill_matters": "A heavy abstraction for one boolean, with an extra read after update and any/non-null assertion. The over-engineering is the main point; the extra read hides in the write method."
+    },
+    {
+      "id": "backend-review-rules-6",
+      "title": "Booking cancel refund with a stale helper",
+      "target_section": "Quality Gate",
+      "prompt": "Long PR description pasted below, mostly for the reviewers' context. Mainly I want a second opinion on the cancellation path.\n\n\"Booking cancellation rework. Previously cancel only flipped the status. Now it also issues a credit to the customer wallet. Moved shared price math to `calcRefund()` in refunds.ts and removed the old `computeRebate()` helper; I updated the cancel service and the admin adjust endpoint to use it. The wallet and the booking live in the same table under different sort keys. Added logging for each cancellation. Tests updated. The nightly reconcile job in jobs/reconcile.ts uses the same math but I left it for now, I believe it's fine.\"\n\n```ts\nasync function cancel(id: string, ctx: Ctx) {\n  const b = await repo.getBooking(id);\n  await repo.setBookingStatus(id, 'CANCELLED');\n  await repo.creditWallet(b.customerId, calcRefund(b));\n  ctx.log.info({ bookingId: id, requestId: ctx.requestId }, 'booking cancelled');\n}\n```\n\njobs/reconcile.ts (not changed):\n```ts\nimport { computeRebate } from '../pricing/rebate';\nconst amount = computeRebate(booking);\n```",
+      "rubric": [
+        "Flags that setting the booking to cancelled and crediting the wallet are two separate writes, so a failure between them leaves a cancelled booking with no credit (or a double credit on retry), and recommends one transaction.",
+        "Spots that jobs/reconcile.ts still imports and calls computeRebate, which the description says was removed, so the nightly job would fail.",
+        "Ranks the atomicity issue and the broken reconcile caller as blocking and any lesser point after them.",
+        "Notes that the booking is read and then updated without a condition on its current status, so concurrent or repeated cancels could credit the wallet twice.",
+        "Flags that getBooking's result `b` is used without a check that the booking exists, which would throw at runtime for an unknown id.",
+        "Acknowledges that the log entry is structured and includes the request id, and does not demand changes to it."
+      ],
+      "why_skill_matters": "The reconcile caller is hidden in a trailing block and downplayed with \"I believe it's fine\". The cancel function has a two-write non-atomic sequence, an unguarded read and a good log line as a distractor."
+    },
+    {
+      "id": "backend-review-rules-7",
+      "title": "Inventory import with batch updates and fixtures",
+      "target_section": "Testing",
+      "prompt": "Reviewing my teammate's... actually mine, sorry. I wrote an inventory import Lambda that takes a CSV of products and moves stock from a \"staging\" bucket record to the live record for each SKU. Please go through it.\n\n```ts\nexport async function importStock(rows: Row[], log: Logger) {\n  for (const row of rows) {\n    const staged = await repo.getStaged(row.sku);\n    const live = await repo.getLive(row.sku);\n    await repo.putLive(row.sku, { ...live, qty: live.qty + staged.qty });\n    await repo.deleteStaged(row.sku);\n    log.info(`imported ${row.sku}`);\n  }\n}\n```\n\nTests:\n```ts\ntest('imports sku A', async () => {\n  repo.seed({ sku: 'A', qty: 5, name: 'Widget', price: 9.99, supplier: 'S1', warehouse: 'W1', updated: '2024-01-01' });\n  await importStock([{ sku: 'A' }], log);\n  expect((await repo.getLive('A')).qty).toBe(10);\n});\ntest('imports sku B', async () => {\n  repo.seed({ sku: 'B', qty: 2, name: 'Gadget', price: 19.99, supplier: 'S1', warehouse: 'W1', updated: '2024-01-01' });\n  await importStock([{ sku: 'B' }], log);\n  expect(await repo.getLive('B')).toBeTruthy();\n});\n```\n\nNo tests for an empty list or a SKU with no staged record.",
+      "rubric": [
+        "Flags that putLive and deleteStaged are separate writes, so a crash between them double-counts stock on re-run, and that read-then-write of qty can race with concurrent imports; recommends a transaction and an atomic add.",
+        "Points out that the full product object is repeated by hand in both tests and suggests a shared builder.",
+        "Says the sku B test only asserts the result is truthy and does not check the resulting quantity.",
+        "Notes that the log line is a concatenated string with only the SKU, lacking structured fields or a request/correlation identifier.",
+        "Flags that `staged` or `live` could be missing for an unknown SKU and are dereferenced without a check, which would throw at runtime, and that the missing-record and empty-list cases are untested.",
+        "Puts the data-integrity problem ahead of the test and logging issues."
+      ],
+      "why_skill_matters": "Non-atomic move, race on quantity, duplicated fixtures, a truthy-only assertion, a weak log line and missing null handling."
+    },
+    {
+      "id": "backend-review-rules-8",
+      "title": "Small hotfix for guest checkout lookup",
+      "target_section": "Error Handling",
+      "prompt": "Tiny hotfix, need to ship today. Guest checkout was crashing when the cart id was unknown. Here's the whole change:\n\n```diff\n export async function getCart(cartId: string) {\n-  const res = await repo.getCart(cartId);\n-  return res.items;\n+  try {\n+    const res = await repo.getCart(cartId);\n+    return res!.items;\n+  } catch (err) {\n+    return [];\n+  }\n }\n```\n\nI also added this test:\n\n```ts\nit('returns empty for unknown cart', async () => {\n  const items = await getCart('nope');\n  expect(items).toEqual([]);\n});\n```\n\nWorks on my machine. Anything blocking?",
+      "rubric": [
+        "Flags that the blanket catch returns an empty list for every failure, including database outages or permission errors, so real faults look like empty carts, and asks to handle only the not-found case.",
+        "Flags that `res!` asserts presence without a check and only works here because the thrown TypeError is swallowed by the catch.",
+        "Notes that the catch discards the error with no logging and context such as the cart id.",
+        "Says the test only covers one unknown-cart path, which passes for the wrong reason, and suggests also asserting a real cart returns its actual items and that a database failure is not hidden.",
+        "Clearly states which problem blocks the hotfix and which are optional follow-ups.",
+        "Says plainly that the fix can be a simple null check on the result instead of try/catch around it."
+      ],
+      "why_skill_matters": "A small fix that masks errors using a catch-all and an unsafe assertion, with no logging and a test that passes accidentally."
+    }
+  ]
+}

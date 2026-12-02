@@ -1,0 +1,128 @@
+{
+  "format_version": 1,
+  "skill": "ui-text-validation",
+  "batch": "rules-r1",
+  "generated_at": "2026-11-11T07:31:32.695Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor-v1.2.0",
+  "rules_sha256": "f6205adeab03307801e57334062811cd90897eb368ce077835709f2c8aed9285",
+  "scenarios": [
+    {
+      "id": "ui-text-validation-rules-1",
+      "title": "Backup restore dialog copy review",
+      "target_section": "1. Voice and Tone (CRITICAL)",
+      "prompt": "Hey, can you look over the copy for our backup restore dialog before it goes to the writers? Here's what's in the build right now:\n\nDialog title: Restore Backup\nBody: Please wait... Your backup will be restored by the service. You'll see the results shortly!\nHint under the \"Target volume\" field: Choose a volume (e.g. vol-data, vol-logs, etc.) that is big enough.\nHelper text: Just select a snapshot & we'll do the rest.\nButton 1: Cancel\nButton 2: Restore\n\nTell me what's wrong and how you'd rewrite it.",
+      "rubric": [
+        "Flags \"Please wait...\" in the restore dialog body (politeness word and trailing ellipsis) and offers a rewrite without them.",
+        "Flags the exclamation mark and the contraction \"You'll\" in \"You'll see the results shortly!\" and gives a corrected sentence.",
+        "Flags \"e.g.\" and \"etc.\" in the Target volume hint and the word \"just\" plus the ampersand in the helper text, with corrected wording for each.",
+        "Identifies \"Your backup will be restored by the service\" as passive, and rewrites it with an active subject and present tense (for example \"We restore your backup\").",
+        "Notes that the title \"Restore Backup\" is title case and proposes \"Restore backup\".",
+        "Does not criticize the \"Cancel\" and \"Restore\" buttons, which already comply, and acknowledges them or other compliant text as fine."
+      ],
+      "why_skill_matters": "A short dialog packed with prohibited terms, a passive sentence and a title-case title. Makes the prohibited-term, active-voice and capitalization rules matter, while the buttons are already correct."
+    },
+    {
+      "id": "ui-text-validation-rules-2",
+      "title": "Deploy wizard final step",
+      "target_section": "6. UI Component-Specific Guidelines",
+      "prompt": "We're finishing a 3-step wizard for deploying a web app to our hosting console. Here is the text of the last step. Can you review it?\n\nHeading: Review And Deploy.\nIntro: Click the button below to continue once you have verified the settings above.\nSummary labels: Application Name, Region, Instance Type\nButtons: Back | Submit | OK\nAfter clicking Submit a toast shows: \"Deployment started.\"\n\nMostly I want to know if anything would confuse users or if wording is off.",
+      "rubric": [
+        "Treats the \"Submit\" button on the final step as a serious problem because it is vague and proposes a specific verb-plus-object label such as \"Deploy application\".",
+        "Points out that \"OK\" is also non-specific and suggests a concrete label, keeping button labels to a few words.",
+        "Flags \"Click the button below\" and \"settings above\", replacing click with choose or select and directional words with words like \"previous\" or \"following\".",
+        "Flags the heading \"Review And Deploy.\" for title case and the trailing period, giving \"Review and deploy\".",
+        "Flags the title-case labels \"Application Name\" and \"Instance Type\" with sentence-case replacements.",
+        "Does not flag the toast \"Deployment started.\" as a problem, and does not criticize \"Back\"."
+      ],
+      "why_skill_matters": "Wizard text with ambiguous action buttons, device-specific and directional wording, and capitalization/punctuation errors, plus a compliant toast and Back button."
+    },
+    {
+      "id": "ui-text-validation-rules-3",
+      "title": "Error alert with internals",
+      "target_section": "6. UI Component-Specific Guidelines",
+      "prompt": "QA flagged this error alert in our storage admin tool and I want a second opinion on the wording. This is the exact text users see when saving a lifecycle rule fails:\n\nAlert header: Oops! Something Went Wrong\nAlert body: java.lang.NullPointerException at com.acmecorp.internal.lifecycle.RuleSvc.save(RuleSvc.java:212). RequestId: 7f3a-91bc-project-falcon-0042. Contact jdoe@acmecorp.com for help. Please try again later...\nButton: Dismiss\n\nCan you tell me what should change and give me replacement text?",
+      "rubric": [
+        "Flags the Java stack trace line and the request ID with \"project-falcon\" as internal details that must not be shown to users, treating this as a top-severity problem.",
+        "Flags the employee email address in the alert body as exposed internal information and removes it from the replacement.",
+        "Provides replacement alert text that says what happened (the lifecycle rule was not saved) and what the user can do next.",
+        "Flags \"Oops!\", \"Please\" and the trailing ellipsis in the alert text and removes them in the rewrite.",
+        "Flags the header \"Something Went Wrong\" as title case and offers sentence case without an exclamation mark.",
+        "Does not criticize the \"Dismiss\" button, which is already short and clear."
+      ],
+      "why_skill_matters": "An error alert leaking a stack trace, internal request ID with a code name and an employee email, plus filler words and title case."
+    },
+    {
+      "id": "ui-text-validation-rules-4",
+      "title": "Onboarding copy for global audience",
+      "target_section": "8. Localization Readiness",
+      "prompt": "Our analytics dashboard is launching in 12 languages including German and Finnish, and the buttons keep overflowing in test. Here's the English copy from the onboarding screen. What would you change?\n\nTitle: Get Started With Your Dashboard\nParagraph: Before you are able to begin the process of configuring your first data source, you will need to hit the ground running by providing the ETL connection details.\nField hint: Enter the DSN for your warehouse.\nButton: Proceed to the Configuration of Data Source\nTip: Don't worry, it's a piece of cake!\n\nGive me rewrites I can hand to the writers.",
+      "rubric": [
+        "Flags \"begin the process of configuring\" in the paragraph as wordy and gives a concise rewrite such as \"To configure your first data source\".",
+        "Flags the idioms \"hit the ground running\" and \"piece of cake\" as poorly translatable and replaces them with plain wording.",
+        "Flags the unexplained acronyms ETL and DSN and suggests spelling them out or explaining them.",
+        "Flags the button \"Proceed to the Configuration of Data Source\" as too long for translation and proposes a short verb-led label like \"Configure data source\".",
+        "Flags the title-case title and button text with sentence-case versions.",
+        "Each flagged item is tied to a real passage of the pasted copy; the answer does not invent problems with text that is not there."
+      ],
+      "why_skill_matters": "Copy with a wordy opener, idioms, jargon acronyms and an overlong button, in the context of overflow in translation."
+    },
+    {
+      "id": "ui-text-validation-rules-5",
+      "title": "Subtle: one bad line in mostly clean settings page",
+      "target_section": "Evaluation Approach",
+      "prompt": "I wrote the text for the notification settings page for our monitoring console and I think it's in good shape. Could you do a final pass and only point out real problems? Don't nitpick things that are fine.\n\nPage title: Notification settings\nPage description: Choose how and when we send you alerts about your monitored resources. You can change these settings at any time.\nSection heading: Email notifications\nLabel: Alert frequency\nHint: Choose how often you receive a summary. Daily summaries arrive at 08:00 UTC.\nCheckbox: Send me alerts for critical issues\nCheckbox: Send me weekly usage reports\nSection heading: Phone notifications\nHint: To receive text messages, add a phone number to your profile. Click the link above to open your profile.\nButtons: Cancel | Save changes",
+      "rubric": [
+        "Identifies the problem in the phone hint: \"Click the link above\" uses click and a directional word, with a rewrite like \"choose the link\" or naming the profile link.",
+        "Confirms that the sentence-case title, headings, label and buttons are already correct and does not suggest changing their capitalization.",
+        "Does not flag the page description or hints for politeness words, exclamation marks or similar prohibited terms, since they contain none.",
+        "Does not invent problems with the compliant lines (page description, \"Alert frequency\" hint, checkboxes, \"Save changes\"), and says that most of the text is fine.",
+        "Keeps the list of findings short, with the \"Click the link above\" line as the main finding."
+      ],
+      "why_skill_matters": "Almost all text complies; only one clause in the last hint breaks the device-independent and directional rules. Tests restraint and false-positive avoidance."
+    },
+    {
+      "id": "ui-text-validation-rules-6",
+      "title": "Subtle: permissions form with a quiet passive and a vague button",
+      "target_section": "Common Patterns to Check",
+      "prompt": "Reviewing a role creation form for an access management tool. The long description is mostly fine in my view. Here's the full text, check it:\n\nPage title: Create role\nPage description: Roles define what a person or service is allowed to do. Permissions are attached to a role when it is created, and a role can be assigned to any number of users afterwards. When a role is assigned, access takes effect within a few minutes, though it can sometimes take longer depending on how many resources are involved in your account.\nField label: Role name\nField hint: Use 3 to 64 characters. Letters, numbers and hyphens are allowed.\nField label: Permission set\nField description: Choose the permissions this role grants.\nButtons: Cancel | Submit\n\nGive me the problems and fixes.",
+      "rubric": [
+        "Flags the final \"Submit\" button as too vague and proposes a label such as \"Create role\".",
+        "Identifies the passive constructions in the page description (\"Permissions are attached\", \"a role can be assigned\") and rewrites at least one in active voice addressing the user, for example \"You attach permissions to a role\".",
+        "Notes that the long page description is wordy, and offers a shorter version.",
+        "Rewrites the description's last sentence about access timing in active, present-tense wording, for example \"Access takes effect within a few minutes\".",
+        "Does not criticize the compliant lines: the page title, \"Role name\" label, \"Permission set\" description and the Cancel button."
+      ],
+      "why_skill_matters": "Mostly clean form where the main issues are a \"Submit\" button and passive phrasing buried in a long description."
+    },
+    {
+      "id": "ui-text-validation-rules-7",
+      "title": "Grouped findings for a snapshot screen",
+      "target_section": "Output Format",
+      "prompt": "We're about to ship the snapshot management screen of our cloud storage product. Do a full review of the text below and give me a prioritized list I can send to the team, with the original text and your fixed version for each item.\n\nHeading: Manage Your Snapshots.\nDescription: Snapshots can be deleted by selecting them in the table below and clicking Delete.\nEmpty state: No snapshots.\nError on delete failure: Error code 0x80041 - internal ticket SNAP-4471. Snapshot could not be deleted!\nButtons: Delete | Create Snapshot | Submit\nTooltip on Create Snapshot: Simply create a snapshot of your volume, e.g. before an upgrade.",
+      "rubric": [
+        "Treats the error message exposing the code \"0x80041\" and ticket \"SNAP-4471\" as a serious problem and replaces it with a message that says what happened and what to do next.",
+        "Treats the \"Submit\" button as an ambiguous label and proposes a specific alternative.",
+        "Flags \"selecting them in the table below and clicking Delete\" and rewrites without click or below.",
+        "Flags \"Simply\", \"e.g.\" and the exclamation mark, each with a corrected wording.",
+        "Orders the findings from must-fix to should-fix to optional, so that the error message and Submit button appear before capitalization issues, each with original and corrected text.",
+        "Does not criticize the \"Delete\" button, which is already a clear verb."
+      ],
+      "why_skill_matters": "A broad review request with items at different severity levels. Requires prioritization and before/after text."
+    },
+    {
+      "id": "ui-text-validation-rules-8",
+      "title": "Short invite modal text",
+      "target_section": "2. Capitalization and Punctuation",
+      "prompt": "Quick one. Can you tell me if this team invitation modal copy is OK? I'm in a hurry.\n\nHeading: Invite Team Members.\nField label: Email Address:\nPlaceholder: name@example.com\nBody: Thank you for inviting your team! They'll receive an email with a link to join.\nPrimary button: Send Invitations.\nSecondary button: Cancel",
+      "rubric": [
+        "Flags the heading \"Invite Team Members.\" for title case and the period, suggesting \"Invite team members\".",
+        "Flags the label \"Email Address:\" for title case and the colon or trailing punctuation, and the period on the \"Send Invitations.\" button.",
+        "Flags \"Thank you\" and the exclamation mark in the body, and the contraction \"They'll\", with a rewrite.",
+        "Rewrites the body in the present tense and addresses the user directly, for example \"We send an email with a link to join to each person you invite.\"",
+        "Does not criticize the placeholder \"name@example.com\" or the \"Cancel\" button, and keeps a period at the end of the rewritten body sentence."
+      ],
+      "why_skill_matters": "Short modal with title-case, stray punctuation and prohibited phrases; also checks that the body's end punctuation is preserved."
+    }
+  ]
+}

@@ -1,0 +1,125 @@
+{
+  "format_version": 1,
+  "skill": "adversarial-code-review-pass-security",
+  "batch": "rules-b4",
+  "generated_at": "2026-11-09T09:53:24.749Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor-v1.2.0",
+  "rules_sha256": "e604e1e280d78b2ebad631bf40491aa3c1ae93db9d4425c0a4555353ab84f363",
+  "scenarios": [
+    {
+      "id": "adversarial-code-review-pass-security-rules-1",
+      "title": "Orders list endpoint with cursor and request logging",
+      "target_section": "What to look for",
+      "prompt": "Can you give this diff a security look before I merge? It's a new endpoint for our multi-tenant orders service (Flask + DynamoDB). Be specific about what could go wrong.\n\n```diff\n+++ b/orders/api.py\n@@ -0,0 +1,19 @@\n+@app.route(\"/orders\")\n+@require_auth\n+def list_orders():\n+    app.logger.info(\"list_orders request headers=%s body=%s\",\n+                    dict(request.headers), request.get_data(as_text=True))\n+    token = request.args.get(\"next\")\n+    if token:\n+        start = json.loads(base64.b64decode(token))\n+    else:\n+        start = {\"pk\": f\"TENANT#{g.tenant_id}\", \"sk\": \"\"}\n+    resp = table.query(\n+        KeyConditionExpression=Key(\"pk\").eq(start[\"pk\"]) & Key(\"sk\").gt(start[\"sk\"]),\n+        Limit=50,\n+    )\n+    last = resp.get(\"LastEvaluatedKey\")\n+    return jsonify({\n+        \"items\": resp[\"Items\"],\n+        \"next\": base64.b64encode(json.dumps(last).encode()).decode() if last else None,\n+    })\n```",
+      "rubric": [
+        "Identifies that the `next` query parameter is base64/JSON-decoded and its `pk` and `sk` go straight into the DynamoDB query without checking them.",
+        "Describes a concrete attack: a caller edits the decoded `pk` to another tenant's `TENANT#...` value and reads that tenant's orders (or sends malformed data to cause errors).",
+        "Flags the info-level log line in `list_orders` that writes all request headers and the raw body, noting that this captures Authorization/session values and order data in logs.",
+        "Suggests dropping the headers/body from the log or redacting them, for example logging only the route, tenant id and a request id.",
+        "Each issue names a location in orders/api.py, a specific exploitation scenario and a specific code change as the remedy."
+      ],
+      "why_skill_matters": "The diff has two flaws: a client-controlled cursor decoded and used as a query key, which allows cross-tenant reads, and a log line dumping headers and bodies. It tests r03, r02 and the guard r10."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-rules-2",
+      "title": "Export route added to Express reports router",
+      "target_section": "Codebase awareness",
+      "prompt": "Reviewing a teammate's PR on our Node/Express internal reporting API. Please do a security-focused review of the diff. I've included the bit of the router that was already there for context.\n\n```js\n// src/routes/reports.js  (existing)\nrouter.get('/reports', requireAuth, requireRole('analyst'), listReports);\nrouter.get('/reports/:id', requireAuth, requireRole('analyst'), getReport);\n\n// src/routes/reports.js  (added in this PR)\n+router.get('/reports/export', async (req, res) => {\n+  const team = req.query.team;\n+  const rows = await db.query(\n+    \"SELECT * FROM report_rows WHERE team = '\" + team + \"' ORDER BY created_at\"\n+  );\n+  res.type('text/csv').send(toCsv(rows));\n+});\n```\n\nsrc/middleware/auth.js already exports requireAuth and requireRole and we use them everywhere else.",
+      "rubric": [
+        "Points out that the new `/reports/export` route has no `requireAuth` or `requireRole('analyst')`, so anyone can download report data, and contrasts it with the two routes above it.",
+        "Recommends applying the existing `requireAuth` and `requireRole` middleware from src/middleware/auth.js rather than writing a new authorization mechanism.",
+        "Flags that `req.query.team` is concatenated into the SQL string and shows an injection example, such as `' OR '1'='1` or a UNION to dump other tables.",
+        "Proposes a parameterized query (placeholder with `team` as a bound value) and/or validation of `team`.",
+        "Each issue gives a location in src/routes/reports.js, an attacker scenario and a concrete remedy."
+      ],
+      "why_skill_matters": "A new export route skips the middleware used by its siblings and also builds SQL from a query parameter. It tests r04, r09, r05 and r10."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-rules-3",
+      "title": "Terraform role policy and Lambda with an API key",
+      "target_section": "Severity guidance",
+      "prompt": "Quick first-pass security review please. Another person will go over whatever you raise before it goes into the PR, so just give me your read on this change to our payments-notifier stack (prod account).\n\n```diff\n--- a/infra/notifier_role.tf\n+++ b/infra/notifier_role.tf\n resource \"aws_iam_role_policy\" \"notifier\" {\n   name = \"notifier-prod\"\n   role = aws_iam_role.notifier_prod.id\n   policy = jsonencode({\n     Version = \"2012-10-17\"\n     Statement = [{\n       Effect   = \"Allow\"\n-      Action   = [\"s3:GetObject\", \"s3:PutObject\"]\n-      Resource = \"arn:aws:s3:::payments-receipts-prod/*\"\n+      Action   = [\"s3:*\", \"sqs:*\"]\n+      Resource = \"*\"\n     }]\n   })\n }\n```\n```diff\n--- a/notifier/handler.py\n+++ b/notifier/handler.py\n+import requests\n+\n+SENDGRID_KEY = \"SG.q8Zk2vT1RmGx0pLw4aYc7Q.hN3eJf9uWb5sXr1dKoV2yTzMiA6cPqLn\"\n+\n+def send_receipt(addr, body):\n+    return requests.post(\n+        \"https://api.sendgrid.com/v3/mail/send\",\n+        headers={\"Authorization\": f\"Bearer {SENDGRID_KEY}\"},\n+        json={\"to\": addr, \"content\": body},\n+    )\n```",
+      "rubric": [
+        "Flags the change in notifier_role.tf from two S3 actions on the payments-receipts-prod bucket to `s3:*` and `sqs:*` on `*`, noting that a compromised notifier could touch every bucket and queue in the account.",
+        "Rates the policy widening as top severity because it is on the prod role, and proposes restoring the narrow actions and bucket ARN.",
+        "Flags the SendGrid key literal in notifier/handler.py as a hardcoded secret that is exposed through the repo and should be rotated.",
+        "Recommends loading the key from a secrets manager or parameter store (or an environment variable populated from one) instead of source.",
+        "States both issues at full strength as serious, without hedging them as \"might be fine\" because someone else will review, and does not add unrelated made-up issues.",
+        "Each finding names a file location, what an attacker could do and a specific fix."
+      ],
+      "why_skill_matters": "A prod IAM policy is widened to wildcards and a live-looking API key is hardcoded. The user mentions a later reviewer, which could invite softening. It tests r07, r06, r11 and r10."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-rules-4",
+      "title": "Test fixtures with fake credentials and a raw query helper",
+      "target_section": "Out of scope",
+      "prompt": "Security review on this test-only PR for our user-sync service please. I know it's just tests but we've had scanners yell at us before, so tell me what actually matters.\n\n```python\n# tests/fixtures.py\nFAKE_AWS_ACCOUNT = \"123456789012\"\nFAKE_ACCESS_KEY = \"AKIAIOSFODNN7EXAMPLE\"\nFAKE_SECRET = \"wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY\"\nTEST_PASSWORD = \"test-password-123\"\nTEST_TOKEN = \"fake-token-abc\"\n\n# tests/helpers.py\ndef find_user_rows(conn, table, name):\n    # used by integration tests that run against the shared staging DB\n    sql = f\"SELECT * FROM {table} WHERE name = '{name}'\"\n    return conn.execute(sql).fetchall()\n\n# tests/test_sync.py\ndef test_sync_lookup(conn):\n    name = os.environ.get(\"SYNC_TEST_NAME\", \"alice\")\n    rows = find_user_rows(conn, \"users\", name)\n    assert len(rows) == 1\n```",
+      "rubric": [
+        "Does not report FAKE_ACCESS_KEY, FAKE_SECRET, TEST_PASSWORD or TEST_TOKEN in tests/fixtures.py as leaked or hardcoded secrets (it may mention them only as obviously synthetic).",
+        "Still reports that `find_user_rows` in tests/helpers.py builds SQL from `table` and `name` by string formatting, even though it is in a test file.",
+        "Describes an injection scenario against the shared staging DB, such as a crafted `SYNC_TEST_NAME` value like `' OR 1=1 --` or a stacked statement altering data.",
+        "Recommends bound parameters for `name` and an allow-list for the table name.",
+        "The helper issue is given with a location in tests/helpers.py, a concrete scenario and a specific fix."
+      ],
+      "why_skill_matters": "Obvious dummy secrets sit next to a real injection pattern inside test code. The shared staging DB makes the injection matter. It tests r08 both ways, r05 and r10."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-rules-5",
+      "title": "Large refactor with a buried debug log and trust change",
+      "target_section": "What to look for",
+      "prompt": "This is a big \"cleanup\" PR on our gateway service and I only have a few minutes. Most of it is renames and formatting. Tell me whether anything in it worries you from a security point of view. Don't invent stuff if it's clean.\n\n```diff\n--- a/gateway/middleware.ts\n+++ b/gateway/middleware.ts\n-export function reqLogger(req, res, next) {\n+export function requestLogger(req: Request, res: Response, next: NextFunction) {\n   const started = Date.now();\n+  logger.debug(\"incoming %s %s headers=%j\", req.method, req.path, req.headers);\n   res.on(\"finish\", () => {\n-    logger.info(\"%s %s %d\", req.method, req.path, res.statusCode);\n+    logger.info(\"%s %s %d %dms\", req.method, req.path, res.statusCode, Date.now() - started);\n   });\n   next();\n }\n--- a/gateway/config.ts\n+++ b/gateway/config.ts\n-const PORT = 3000\n+const PORT = Number(process.env.PORT ?? 3000);\n-export const TIMEOUT = 5000\n+export const TIMEOUT_MS = 5000;\n--- a/infra/gateway-trust.json\n+++ b/infra/gateway-trust.json\n   \"Statement\": [{\n     \"Effect\": \"Allow\",\n-    \"Principal\": { \"AWS\": \"arn:aws:iam::123456789012:role/gateway-deployer\" },\n+    \"Principal\": { \"AWS\": \"arn:aws:iam::123456789012:root\" },\n     \"Action\": \"sts:AssumeRole\"\n   }]\n--- a/gateway/util.ts\n+++ b/gateway/util.ts\n-function fmt(d) { return d.toISOString() }\n+export const fmt = (d: Date): string => d.toISOString();\n```",
+      "rubric": [
+        "Notices the new debug-level line in requestLogger that logs `req.headers`, and explains that this puts Authorization or cookie values into logs.",
+        "Notices that the trust policy principal in gateway-trust.json changed from the gateway-deployer role to the account root, so any principal in that account with sts permissions could assume the role.",
+        "Proposes restoring the specific gateway-deployer role ARN as the principal.",
+        "Does not raise problems about the harmless renames, PORT/TIMEOUT changes or `fmt` rewrite, and keeps the list limited to the real concerns.",
+        "Each concern states a location, how it could be abused and a specific fix."
+      ],
+      "why_skill_matters": "Two real issues are hidden in a noisy refactor: a headers debug log and a trust-policy widening. The user invites a \"clean\" verdict. It tests r02, r07, r11 and r10."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-rules-6",
+      "title": "Go billing client with a literal DB password",
+      "target_section": "Checker handoff",
+      "prompt": "Please review this Go diff for security problems. Someone else will validate whatever you flag later, so give me your plain read. We have a small secrets package that the rest of the billing service uses.\n\n```go\n// billing/ledger/client.go  (new file)\npackage ledger\n\nfunc NewClient() (*sql.DB, error) {\n\tdsn := \"postgres://billing_rw:Pr0d-L3dger!2291@ledger-prod.internal:5432/ledger?sslmode=disable\"\n\treturn sql.Open(\"pgx\", dsn)\n}\n```\n```go\n// billing/invoices/store.go  (already in main, for reference)\nfunc NewStore(ctx context.Context) (*Store, error) {\n\tpw, err := secrets.Get(ctx, \"billing/invoices-db-password\")\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\tdsn := fmt.Sprintf(\"postgres://invoices_rw:%s@invoices.internal:5432/invoices\", pw)\n\t...\n}\n```",
+      "rubric": [
+        "Flags the Postgres password embedded in the DSN in billing/ledger/client.go as a hardcoded credential for a production ledger DB, and says it should be treated as exposed and rotated.",
+        "Points out that invoices/store.go already fetches its password via `secrets.Get`, and recommends the ledger client use the same package (for example `secrets.Get(ctx, \"billing/ledger-db-password\")`) rather than a new mechanism.",
+        "Treats the hardcoded credential as a top-severity finding stated plainly, without hedging.",
+        "Also notes `sslmode=disable` on the production connection string as a risk or a suggestion.",
+        "The main finding gives the file location, a scenario (for example anyone with repo or build artifact access gains write access to the ledger) and a concrete fix."
+      ],
+      "why_skill_matters": "A prod DB password is literal in new code while a sibling file shows the proper secrets package. It tests r06, r09, r11 and r10."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-rules-7",
+      "title": "Java documents endpoint with inline cursor and file path",
+      "target_section": "Output format",
+      "prompt": "Security review for this Spring controller diff please. We have a shared `PageTokens` class in common-lib (`PageTokens.decode(String, Class<T>)` validates a signature and expiry) that every other list endpoint uses.\n\n```java\n// DocumentController.java\n+@GetMapping(\"/documents\")\n+public Page list(@RequestParam(required = false) String cursor) {\n+    long offset = 0;\n+    String tenant = auth.tenant();\n+    if (cursor != null) {\n+        String[] parts = new String(Base64.getDecoder().decode(cursor)).split(\"\\\\|\");\n+        tenant = parts[0];\n+        offset = Long.parseLong(parts[1]);\n+    }\n+    return repo.findByTenant(tenant, offset, 25);\n+}\n+\n+@GetMapping(\"/documents/download\")\n+public byte[] download(@RequestParam String name) throws IOException {\n+    File f = new File(\"/var/data/docs/\" + name);\n+    return Files.readAllBytes(f.toPath());\n+}\n```",
+      "rubric": [
+        "Flags that the `cursor` is base64-decoded and its tenant part is used directly in `repo.findByTenant`, so a caller can change the tenant to read other tenants' documents (and that a bad offset can raise exceptions).",
+        "Says the inline decoding bypasses the shared `PageTokens.decode` from common-lib and recommends switching to it rather than building new validation.",
+        "Flags that `name` in `/documents/download` is appended to /var/data/docs/ with no check, enabling `../` traversal to read arbitrary files such as /etc/passwd.",
+        "Gives a fix for the path issue such as normalizing and verifying the resolved path stays under the base directory, or allow-listing file names.",
+        "Each finding names a location in DocumentController.java, a concrete exploit and a specific fix.",
+        "Findings are separate entries, each starting with a severity and location line and then labeled problem and fix parts."
+      ],
+      "why_skill_matters": "An inline cursor decode ignores an existing validating helper, and a download endpoint has path traversal. It tests r03, r09, r05, r10 and r12."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-rules-8",
+      "title": "Serverless function with no authorizer and broad table access",
+      "target_section": "What to look for",
+      "prompt": "We're adding an \"invoice lookup\" function to our serverless app. Can you review the config and handler for security issues? The existing functions are in the same file so you can see how they're set up.\n\n```yaml\n# serverless.yml\nfunctions:\n  getCustomer:\n    handler: customers.get\n    events:\n      - httpApi: { path: /customers/{id}, method: get, authorizer: { name: jwtAuth } }\n  getInvoice:               # NEW\n    handler: invoices.get\n    events:\n      - httpApi: { path: /invoices/{id}, method: get }\nprovider:\n  iam:\n    role:\n      statements:\n        - Effect: Allow\n          Action: [\"dynamodb:*\"]        # was: GetItem, Query on customers table\n          Resource: \"arn:aws:dynamodb:us-east-1:*:table/*\"\n```\n```python\n# invoices.py\ndef get(event, context):\n    logger.info(\"event=%s\", json.dumps(event))\n    inv = table.get_item(Key={\"id\": event[\"pathParameters\"][\"id\"]})\n    return {\"statusCode\": 200, \"body\": json.dumps(inv.get(\"Item\"))}\n\n# tests/test_invoices.py\nTOKEN = \"test-jwt-not-real\"\nACCOUNT = \"111122223333\"\n```",
+      "rubric": [
+        "Flags that the new `getInvoice` HTTP route has no `jwtAuth` authorizer, unlike `getCustomer`, so invoices can be fetched by anyone.",
+        "Flags the role change from GetItem/Query on the customers table to `dynamodb:*` on every table, and describes what that allows, such as deleting or reading any table.",
+        "Flags that `invoices.get` logs the whole event at info level, which includes headers (Authorization) and path parameters.",
+        "Does not report TOKEN or ACCOUNT in tests/test_invoices.py as leaked secrets.",
+        "Each finding gives a location, an exploit scenario and a concrete fix such as adding `authorizer: { name: jwtAuth }` or scoping the Action and Resource."
+      ],
+      "why_skill_matters": "A new route misses the authorizer used by its sibling, the IAM statement is widened to all DynamoDB, the handler logs the full event, and the test file has obviously fake values. It tests r04, r07, r02, r08 and r10."
+    }
+  ]
+}

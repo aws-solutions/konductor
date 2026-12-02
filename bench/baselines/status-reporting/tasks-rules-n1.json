@@ -1,0 +1,132 @@
+{
+  "format_version": 1,
+  "skill": "status-reporting",
+  "batch": "rules-n1",
+  "generated_at": "2026-11-16T21:18:10.447Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor",
+  "rules_sha256": "7b4eef7f5fb23b8b8d28c425b89370ba8843335ac8bbb79e0f9bb1fc2daec361",
+  "scenarios": [
+    {
+      "id": "status-reporting-rules-1",
+      "title": "Hospital EHR rollout with late vendor interface",
+      "target_section": "RAG Status",
+      "prompt": "Need the weekly update for the Willow Health EHR rollout, week of 10–14 November 2025. I'm the PM. Three workstreams:\n\n1. Clinical training: 212 of 300 nurses trained, on plan. Next: finish night-shift cohorts by 21 Nov (owner Dana Ortiz).\n2. Lab interface: the vendor (Medilinq) promised the HL7 interface build by 7 Nov and it still hasn't arrived. Without it we can't start integration testing, which is booked for 24 Nov. I've emailed their account lead twice. Nobody has escalated yet.\n3. Data migration: 2 of 3 mock loads done, last one scheduled 19 Nov, owner Priya Nair. Went fine.\n\nOverall I'm a bit nervous but not panicking. Give me something I can send to my director.",
+      "rubric": [
+        "Rates the lab interface workstream as at risk or off track and gives the specific cause: the Medilinq HL7 interface missed its 7 Nov delivery and blocks integration testing booked for 24 Nov.",
+        "States what is being done or what escalation is needed for the lab interface (for example a director-level escalation to the vendor, a firm delivery date, or a fallback), not only that it is late.",
+        "Names an owner for the vendor delay and a concrete action to clear it, rather than leaving it as an unowned problem (the PM, or a proposed escalation owner, is acceptable).",
+        "Uses the supplied figures (212 of 300 nurses trained, 2 of 3 mock loads) as progress evidence and does not invent other percentages or counts.",
+        "Opens with a single overall program health rating with a one-line reason tied to the lab interface delay.",
+        "States the covered period (10–14 November 2025) and a report date."
+      ],
+      "why_skill_matters": "One workstream is slipping because of a vendor, with no escalation yet. The user is vague about overall health. Makes health justification, mitigation, blocker ownership and use of supplied figures matter."
+    },
+    {
+      "id": "status-reporting-rules-2",
+      "title": "Activity-log notes for a marketing site relaunch",
+      "target_section": "Quality Gate",
+      "prompt": "hey, can you turn my notes into a summary for our VP? the Northwind site relaunch, last week (3–7 Nov). she only reads one page.\n\nmy notes:\n- had 4 design review meetings\n- worked on the product page templates\n- looked at the analytics tagging issues\n- talked to legal about cookie banner wording\n- started QA planning\n- content team is writing the FAQ pages, about 60 of 90 done\n- go-live is 1 Dec, content freeze 21 Nov (Marcus), legal sign-off on cookie banner by 19 Nov (Aisha)\n- legal hasn't confirmed their turnaround time. nobody's chasing them right now\n- budget is fine\n\nthanks!",
+      "rubric": [
+        "Accomplishments are phrased as results (for example templates completed, FAQ pages written, wording agreed) rather than \"held meetings\", \"worked on\" or \"looked at\".",
+        "The legal turnaround uncertainty is listed as a risk with an owner (someone assigned to chase) and an action, since the notes say nobody is chasing.",
+        "The coming dates include content freeze 21 Nov (Marcus), cookie banner sign-off 19 Nov (Aisha) and go-live 1 Dec, each with date and owner as available.",
+        "States plainly whether leadership needs to do anything (for example nudge legal) or says nothing is needed.",
+        "Uses only the 60 of 90 FAQ pages as a progress figure and invents no other percentages.",
+        "Begins with one overall health rating and a one-line reason.",
+        "Fits roughly one page and omits meeting-by-meeting detail."
+      ],
+      "why_skill_matters": "Activity-log notes plus an unowned legal dependency, for a VP who wants one page. Tests outcome wording, blocker ownership, dates with owners, the ask and honest figures."
+    },
+    {
+      "id": "status-reporting-rules-3",
+      "title": "Status report with no details supplied",
+      "target_section": "Data Sources",
+      "prompt": "I manage the cloud cost optimisation program at Fernbrook Logistics. Can you put together the status report for this week for the leadership meeting tomorrow? I'm in back-to-back workshops all day and don't have time to type up everything, so just do the usual format and I'll skim it on my phone tonight. Thanks a lot.",
+      "rubric": [
+        "Does not invent accomplishments, percentages, dates, or workstreams for the Fernbrook cloud cost program; either asks for the needed information or marks clearly labelled placeholders.",
+        "Asks for or lists the specific inputs needed: what was completed this period, what is planned next, and any blockers and open risks.",
+        "Does not fabricate savings figures, spend numbers or completion percentages; any figures shown are clearly placeholders.",
+        "Includes a place for the report period and date, or asks which week it covers.",
+        "Provides a skeleton that opens with an overall health rating and one-line reason to be filled in, or asks for the data to determine it."
+      ],
+      "why_skill_matters": "No content at all is given. The assistant must not invent progress. Tests honest placeholders and figures not invented."
+    },
+    {
+      "id": "status-reporting-rules-4",
+      "title": "Four-workstream full write-up for a fintech team",
+      "target_section": "Output Format — Detailed Report",
+      "prompt": "Write the full status write-up for the Quartz payments platform program team, sprints 22 and 23 (27 Oct – 7 Nov 2025). Here's the data from Jira and my own notes.\n\nWorkstreams:\n- Ledger service: 41/50 tickets done (82%). Reconciliation module shipped to staging. Next: load test 14 Nov, owner Tomasz.\n- Merchant portal: 28/60 done (47%). Behind: two front-end devs on leave. 9 tickets overdue. Next: beta to 5 pilot merchants 21 Nov, owner Li Wei.\n- Fraud rules engine: 19/30 done (63%). Waiting on the compliance team to approve the rule thresholds, requested 29 Oct, no answer. Next: threshold sign-off 12 Nov, owner Sofia.\n- Reporting: 15/15 done (100%). Dashboards live.\n\nPoints per sprint: sprint 21 was 46, sprint 22 was 41, sprint 23 was 38. Added work: 6 tickets to merchant portal (card tokenisation request from sales).\n\nFollow-ups: Sofia to chase compliance (today); Li Wei to ask for contractor cover (by 10 Nov); Tomasz to freeze ledger schema (by 11 Nov).",
+      "rubric": [
+        "Merchant portal and fraud rules are rated at risk or worse with specific reasons (front-end devs on leave and 9 overdue tickets; compliance has not answered the threshold request since 29 Oct), plus the response (contractor cover request, chasing compliance).",
+        "Reports the supplied points per sprint (46, 41, 38) and the 6 added tickets, and notes that pace is falling.",
+        "The compliance approval blocker has an owner (Sofia) and a mitigation or escalation path.",
+        "The coming dates carry owners (load test 14 Nov Tomasz, beta 21 Nov Li Wei, sign-off 12 Nov Sofia).",
+        "Opens with one overall program rating and a one-line reason.",
+        "Workstream status is laid out as a table with one row for each of the four workstreams and columns for rating, progress, latest update, next date and blocker."
+      ],
+      "why_skill_matters": "Rich data for four workstreams with two problem areas. Tests justified ratings, pace figures, blocker owner and dated next steps."
+    },
+    {
+      "id": "status-reporting-rules-5",
+      "title": "Budget approval buried in a casual note",
+      "target_section": "Output Format — Executive Summary",
+      "prompt": "Putting together the Thursday update for the exec team on the Saltmarsh warehouse automation program (report for week ending 14 Nov). Everything's mostly rolling along so keep it short and positive please, they don't love detail.\n\nWhere we are: conveyor install in zone A finished and passed acceptance on Tuesday. Zone B install is on schedule, starts 24 Nov, installer is Kessler Systems (my contact is Hui Min). Robot picking pilot: 3 weeks of data collected, accuracy at 97.2% vs target 98%. WMS integration: Jonas says it's fine.\n\nOh, one more thing, the zone C purchase order for the sorters needs to be approved by 21 Nov or Kessler will lose their production slot and we'd slip about 6 weeks. It's about $1.4M, finance wants an exec to sign it. I haven't raised it with anyone yet. Coming dates: zone B start 24 Nov, pilot review 28 Nov (Aarav), WMS cutover test 5 Dec (Jonas).",
+      "rubric": [
+        "Asks leadership explicitly to approve the roughly $1.4M zone C sorter purchase order by 21 Nov and states the consequence (lost production slot, about 6 weeks slip).",
+        "Does not rate the program plain on-track without reason: the pending approval and the pilot accuracy shortfall (97.2% vs 98%) are reflected in the rating's reason.",
+        "Lists coming dates with owners: zone B start 24 Nov (Hui Min or Kessler), pilot review 28 Nov (Aarav), WMS cutover test 5 Dec (Jonas).",
+        "Reports 97.2% against the 98% target and the 3 weeks of data without inventing other metrics.",
+        "Opens with one overall health rating and a one-line reason.",
+        "States the period ending 14 Nov and a report date."
+      ],
+      "why_skill_matters": "The user asks for short and positive, but a $1.4M approval with a hard deadline sits in the last paragraph. The ask must surface, and the rating must be honest."
+    },
+    {
+      "id": "status-reporting-rules-6",
+      "title": "Two blockers hidden in a standup dump",
+      "target_section": "Core Concepts",
+      "prompt": "Can you write the status for the Orchard mobile app v3 program for the 10–14 Nov period? Pasting what the team said in standup channels, it's messy.\n\n\"Android build is green again after the signing cert fix, Rahul did it Wed. iOS still waiting on Apple's review, submitted Mon, typical turnaround 2-3 days but it's been 4. Not sure what to do if they reject. Payments SDK upgrade 70% done. we need a staging environment with real card tokens to test it and ops hasn't given us one, I think Gabriela asked them? Push notifications done and shipped to 10% of users, crash rate is 0.4% which is under our 0.5% limit. Accessibility audit: contractor finished findings, 14 issues, 3 high. Fixing high ones by 21 Nov, Rahul's team. Release target is still 1 Dec.\"\n\nFormat for my director please, she's reading on her phone.",
+      "rubric": [
+        "The missing payments staging environment is listed as a blocker with an owner (Gabriela asked, ops responsible) and a stated action to get it, not left vague.",
+        "The iOS review delay is treated as a blocker or risk with an owner and a contingency or follow-up, given that it is past the usual 2-3 days.",
+        "Gives the payments SDK or iOS work a rating other than on-track, with the specific reason and the response.",
+        "Accomplishments state results (Android build fixed, push notifications live to 10% with 0.4% crash rate, audit findings delivered) rather than chat-style activities.",
+        "Uses the supplied numbers (70% SDK, 0.4% crash vs 0.5% limit, 14 issues with 3 high) and invents no others.",
+        "States the 10–14 Nov period and a report date."
+      ],
+      "why_skill_matters": "Several issues are mentioned in passing with fuzzy ownership (\"I think Gabriela asked\"). The assistant must notice and convert them to owned blockers."
+    },
+    {
+      "id": "status-reporting-rules-7",
+      "title": "Data centre cooling program, nothing needed",
+      "target_section": "Two Report Formats",
+      "prompt": "Please write a short summary for the senior leadership group for the data centre cooling upgrade program, period 3–14 November 2025. All on track.\n\nDone: chiller unit 2 commissioned 6 Nov, energy draw down 11% vs old unit. Chiller unit 3 delivered to site 12 Nov, inspected, no damage. Vendor invoices all paid to date, spend 4.1M of 5.0M budget. Fire suppression retest passed 13 Nov.\nComing: chiller 3 install starts 17 Nov (Beatriz), commissioning 28 Nov (Beatriz), final safety audit 5 Dec (Omar from EHS).\nNo blockers I know of. Risks: weather delay for crane lift, low probability, Beatriz has a backup date of 20 Nov.\nI don't need anything from them this time.",
+      "rubric": [
+        "States plainly that nothing is needed from leadership this period.",
+        "Lists the coming dates with owners: chiller 3 install 17 Nov, commissioning 28 Nov (Beatriz), safety audit 5 Dec (Omar).",
+        "Accomplishments are stated as results, such as chiller 2 commissioned with an 11% energy reduction, chiller 3 delivered undamaged, and the retest passed.",
+        "Uses the supplied spend (4.1M of 5.0M) and 11% figure and does not invent other numbers.",
+        "Opens with one overall health rating and a one-line reason.",
+        "States the period 3–14 November 2025 and the report date.",
+        "Fits roughly one page."
+      ],
+      "why_skill_matters": "A clean green case where the leadership message is explicitly that nothing is needed. Tests the plain \"none\" statement and completeness of dates with owners."
+    },
+    {
+      "id": "status-reporting-rules-8",
+      "title": "Merger integration report from two sources",
+      "target_section": "Data Sources",
+      "prompt": "Need a status report for the Cobalt/Reyes merger integration, covering the fortnight to 7 Nov 2025. From the task tracker export: HR systems merge: 38 of 52 tasks closed, 5 overdue. Email consolidation: 40 of 40 closed. Finance close process: 12 of 30 closed, 11 overdue. Brand and signage: no tracker data, nobody has sent me anything.\n\nExtra: finance close is late because the ERP chart-of-accounts mapping is waiting on the auditors (Grant Thornton), contact Elise. Day 1 for finance is 1 Dec. HR lead Tomas says payroll cutover rehearsal is 20 Nov.\n\nMake it for the program board.",
+      "rubric": [
+        "Uses the tracker counts as given (38/52 with 5 overdue, 40/40, 12/30 with 11 overdue) and computes no unsupported figures beyond straightforward arithmetic.",
+        "Marks brand and signage as having no data and asks for an update or leaves a labelled placeholder, rather than inventing progress or a rating.",
+        "Finance close is rated at risk or worse with the reason (auditor mapping pending, 11 of 30 overdue) and a response such as chasing the auditors or escalating, ahead of the 1 Dec Day 1.",
+        "The auditor dependency has an owner (Elise as contact, or another named person) and an action to unblock it.",
+        "States the period ending 7 Nov 2025 and a report date.",
+        "Opens with one overall health rating and a one-line reason."
+      ],
+      "why_skill_matters": "Tracker data exists for three workstreams, but one has none. Tests honest use of data, gaps flagged, and justified ratings with owned blockers."
+    }
+  ]
+}

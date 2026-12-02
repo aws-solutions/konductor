@@ -1,0 +1,104 @@
+{
+  "format_version": 1,
+  "skill": "smithy-modeling",
+  "skill_md_sha256": "5f0061e63b5af4fe1fc4781e8ba5f525ae146c32d5de29691d0c25ac779418fb",
+  "request_context": "A request to design a typed API contract for a new service from requirements or user stories, producing a model from which client code and API specs can be generated.",
+  "rules": [
+    {
+      "id": "smithy-modeling-r01",
+      "source_quote": "Pagination is required for list operations.",
+      "class": "useful",
+      "outcome": "Every operation that returns a collection supports paging: it accepts a page-size limit and a continuation token and returns a token for the next page, with a bounded maximum page size.",
+      "why": "Unpaginated list endpoints break or become slow as data grows and are hard to fix later without breaking clients.",
+      "scenario_hint": "Requirements include an operation that lists or searches many items of a resource."
+    },
+    {
+      "id": "smithy-modeling-r02",
+      "source_quote": "Security traits (`@auth`, `@sensitive`) are required for authentication and PII.",
+      "class": "useful",
+      "outcome": "Fields holding passwords, tokens, or personal data are explicitly marked as sensitive so generated code and logs do not expose them.",
+      "why": "Unmarked secrets and personal data can leak through logging and tooling.",
+      "scenario_hint": "Requirements involve user accounts, credentials, API tokens, emails, or other personal data."
+    },
+    {
+      "id": "smithy-modeling-r03",
+      "source_quote": "Use @error(\"client\") for 4xx errors",
+      "class": "useful",
+      "outcome": "Failure cases are modeled as distinct error types, each classified as client-caused or server-caused and bound to a fitting HTTP status code (for example 404 for missing, 400 for invalid, 409 for conflict, 5xx for server faults).",
+      "why": "Without specific, correctly classified errors, clients cannot react properly and status codes are misleading.",
+      "scenario_hint": "Any API with operations that can fail through not-found, invalid input, conflict, or server faults."
+    },
+    {
+      "id": "smithy-modeling-r04",
+      "source_quote": "Specify all possible errors for each operation",
+      "class": "useful",
+      "outcome": "Each operation lists the specific errors it can actually produce, consistent across similar operations, rather than a single generic error or none at all.",
+      "why": "Missing or inconsistent error lists make the contract unreliable for client authors.",
+      "scenario_hint": "A multi-operation API where operations differ in how they can fail, such as lookups versus creates."
+    },
+    {
+      "id": "smithy-modeling-r05",
+      "source_quote": "Apply @required trait to mandatory fields",
+      "class": "useful",
+      "outcome": "Fields that the requirements make mandatory are marked as required, and optional fields are left optional, in both inputs and outputs.",
+      "why": "Without required markers the contract allows incomplete requests and clients cannot rely on responses.",
+      "scenario_hint": "Requirements distinguish mandatory fields from optional ones in create or update requests."
+    },
+    {
+      "id": "smithy-modeling-r06",
+      "source_quote": "Missing constraints on strings and numbers",
+      "class": "useful",
+      "outcome": "String and numeric fields carry sensible bounds drawn from the requirements, such as length limits, numeric ranges, and format patterns for emails or identifiers.",
+      "why": "Unconstrained fields accept invalid data and push validation to every implementer.",
+      "scenario_hint": "Requirements specify limits or formats for fields such as names, emails, ages, or quantities."
+    },
+    {
+      "id": "smithy-modeling-r07",
+      "source_quote": "Use enums for fixed value sets",
+      "class": "useful",
+      "outcome": "Fields with a fixed set of allowed values, such as status or priority, are modeled as enumerations rather than free-form strings, and generic untyped document fields are avoided.",
+      "why": "Free-form strings and untyped blobs lose type safety and allow invalid values in generated clients.",
+      "scenario_hint": "Requirements mention a field with a closed set of values like status, priority, or category."
+    },
+    {
+      "id": "smithy-modeling-r08",
+      "source_quote": "Apply appropriate HTTP traits (@http, @readonly, @idempotent)",
+      "class": "useful",
+      "outcome": "Each operation has an explicit HTTP method and path, with read-only operations marked safe and update or delete operations marked idempotent, and path parameters bound to input members.",
+      "why": "Missing or wrong HTTP bindings produce unusable REST APIs and incorrect retry behavior.",
+      "scenario_hint": "Designing CRUD operations for a resource."
+    },
+    {
+      "id": "smithy-modeling-r09",
+      "source_quote": "Set service version following semantic versioning",
+      "class": "generic",
+      "outcome": "The model declares a valid reverse-domain namespace and a service definition with a version, a title, and a description, and lists every operation defined.",
+      "why": "A service missing its namespace, version, or operation list does not build or cannot be identified.",
+      "scenario_hint": "Any request to design a new service API."
+    },
+    {
+      "id": "smithy-modeling-r10",
+      "source_quote": "Add comprehensive documentation to all public shapes",
+      "class": "generic",
+      "outcome": "Operations, structures, and fields are documented, including constraints, edge cases, and units for numeric values.",
+      "why": "Undocumented contracts leave consumers guessing about meaning and limits.",
+      "scenario_hint": "Any request to design a new service API."
+    },
+    {
+      "id": "smithy-modeling-r11",
+      "source_quote": "Split Models into Multiple Files",
+      "class": "useful",
+      "outcome": "For a large API with many operations or several domains, the model is split into logically separate files with a shared namespace, while a small API is kept in a single file; the layout is stated.",
+      "why": "One huge file hinders collaboration, while over-splitting a tiny API adds needless overhead.",
+      "scenario_hint": "Requirements describe a large service with a dozen or more operations across several resource types."
+    },
+    {
+      "id": "smithy-modeling-r12",
+      "source_quote": "Present findings as: CRITICAL → IMPORTANT → SUGGESTION.",
+      "class": "style",
+      "outcome": "The generated model is followed by a review of its own gaps, ordered from must-fix to should-fix to optional improvements, ending with a question on whether to fix them.",
+      "why": "",
+      "scenario_hint": "Any request to design a new service API."
+    }
+  ]
+}

@@ -1,0 +1,305 @@
+{
+  "format_version": 1,
+  "skill": "architecture-advisor",
+  "batch": "rules-b3",
+  "rules": {
+    "architecture-advisor-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "architecture-advisor-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "architecture-advisor-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "architecture-advisor-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "architecture-advisor-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "architecture-advisor-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "architecture-advisor-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "architecture-advisor-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "architecture-advisor-r09": {
+      "class": "generic",
+      "kept": true,
+      "bucket": "guard"
+    },
+    "architecture-advisor-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "architecture-advisor-r11": {
+      "class": "style",
+      "kept": true,
+      "bucket": "format"
+    },
+    "architecture-advisor-r12": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "architecture-advisor-rules-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r02"
+      },
+      "3": {
+        "bucket": "guard",
+        "rule_id": "architecture-advisor-r09"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r12"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r08"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r05"
+      }
+    },
+    "architecture-advisor-rules-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r10"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r04"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r05"
+      },
+      "7": {
+        "bucket": "guard",
+        "rule_id": "architecture-advisor-r09"
+      }
+    },
+    "architecture-advisor-rules-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r10"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r05"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "architecture-advisor-r09"
+      },
+      "7": {
+        "bucket": "format",
+        "rule_id": "architecture-advisor-r11"
+      }
+    },
+    "architecture-advisor-rules-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r08"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r07"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "architecture-advisor-r09"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r04"
+      }
+    },
+    "architecture-advisor-rules-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r12"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r08"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r06"
+      },
+      "7": {
+        "bucket": "guard",
+        "rule_id": "architecture-advisor-r09"
+      }
+    },
+    "architecture-advisor-rules-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r01"
+      },
+      "2": {
+        "bucket": "guard",
+        "rule_id": "architecture-advisor-r09"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r07"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r04"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r05"
+      }
+    },
+    "architecture-advisor-rules-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r08"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r04"
+      },
+      "7": {
+        "bucket": "guard",
+        "rule_id": "architecture-advisor-r09"
+      }
+    },
+    "architecture-advisor-rules-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r05"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "architecture-advisor-r04"
+      },
+      "7": {
+        "bucket": "guard",
+        "rule_id": "architecture-advisor-r09"
+      }
+    }
+  }
+}
