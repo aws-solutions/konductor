@@ -269,7 +269,7 @@ test('capture the Design view with a prompt being typed', async ({
 
 test('capture the Run view before a run', async ({ canvas }) => {
   await canvas.selectTab('Run');
-  await expect(canvas.runButton).toBeVisible();
+  await expect(canvas.runOpener).toBeVisible();
 
   await saveFullPageScreenshot(canvas.page, 'next-run-idle');
 });
@@ -293,7 +293,7 @@ test('capture the Run view after a run has passed', async ({ canvas }) => {
   ]);
   await canvas.selectTab('Run');
 
-  await canvas.runButton.click();
+  await canvas.startRun();
   await expect(canvas.page.getByTestId('run-progress')).toContainText(
     'Run passed.',
   );
@@ -314,7 +314,7 @@ test('capture the Run view after a run has passed, in the dark mode', async ({
   await canvas.switchTheme();
   await canvas.selectTab('Run');
 
-  await canvas.runButton.click();
+  await canvas.startRun();
   await expect(canvas.page.getByTestId('run-progress')).toContainText(
     'Run passed.',
   );
@@ -339,10 +339,16 @@ test('capture the Run view with a verified check and a deferred one', async ({
     { checks: { 'readme-exists': 'verified', 'tests-pass': 'deferred' } },
   );
 
-  await canvas.runButton.click();
+  await canvas.startRun();
   await expect(canvas.page.getByTestId('run-progress')).toContainText(
     'Run passed.',
   );
+  // The states are behind the count on the floor bar, which opens the list.
+  await canvas.checksCount.click();
+  await expect(canvas.page.getByTestId('run-checks-panel')).toBeVisible();
+  // The pointer is still on the count, which draws a hover state; a capture
+  // takes the page without it.
+  await canvas.page.mouse.move(0, 0);
 
   await saveFullPageScreenshot(canvas.page, 'next-run-checks');
 });
@@ -357,9 +363,9 @@ test('capture the Run view when a run needs trust', async ({ canvas }) => {
     fix: 'Run `konductor flow trust hello` in a terminal, then try again.',
   });
   await canvas.selectTab('Run');
-  await expect(canvas.runButton).toBeVisible();
+  await expect(canvas.runOpener).toBeVisible();
 
-  await canvas.runButton.click();
+  await canvas.startRun();
   await canvas.page.getByTestId('trust-command').waitFor();
 
   await saveFullPageScreenshot(canvas.page, 'next-run-trust-required');
@@ -378,15 +384,16 @@ test('capture the Run view while the first stage runs', async ({ canvas }) => {
     finished: false,
   });
   await canvas.selectTab('Run');
-  await expect(canvas.runButton).toBeVisible();
+  await expect(canvas.runOpener).toBeVisible();
 
-  await canvas.runButton.click();
+  await canvas.startRun();
   await expect(canvas.runStatus).toContainText('Running draft.');
   await expect(canvas.runStatus).toContainText('Elapsed 0:06');
-  // The pointer and the focus are still on Run, which is now off and shows its
-  // reason in a tooltip; a capture takes the page without it.
+  // Run has given its place to Stop run, which took the keyboard with it.
+  // The pointer and the focus are moved off it, so the capture takes the page
+  // without a hover or a focus ring on that control.
   await canvas.page.mouse.move(0, 0);
-  await canvas.runButton.blur();
+  await canvas.stopRun.blur();
 
   await saveFullPageScreenshot(canvas.page, 'next-run-running');
 });
@@ -404,9 +411,9 @@ test('capture the Run view after a stage stopped the run', async ({
     [runRow('halted')],
   );
   await canvas.selectTab('Run');
-  await expect(canvas.runButton).toBeVisible();
+  await expect(canvas.runOpener).toBeVisible();
 
-  await canvas.runButton.click();
+  await canvas.startRun();
   await expect(canvas.runStatus).toContainText('Run halted at review.');
 
   await saveFullPageScreenshot(canvas.page, 'next-run-halted');
@@ -425,7 +432,7 @@ const PASSED_RUN = [
 async function listPastRuns(canvas: WorkflowCanvasPage) {
   await answerRunWith(canvas.page, PASSED_RUN, [runRow('passed')]);
   await canvas.selectTab('Run');
-  await canvas.runButton.click();
+  await canvas.startRun();
   await expect(canvas.page.getByTestId('run-progress')).toContainText(
     'Run passed.',
   );

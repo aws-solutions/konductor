@@ -106,8 +106,10 @@ export async function openDeclaringChecks(
 }
 
 /**
- * Opens the page on the Run view with those params declared. The routes go on
- * before the load, which is why this does not use the `next` fixture.
+ * Opens the page on the Run view with those params declared, and opens the
+ * goal panel behind Run in the page header, where the boxes of those params
+ * are. The routes go on before the load, which is why this does not use the
+ * `next` fixture.
  */
 export async function openDeclaringParams(
   page: Page,
@@ -120,5 +122,6 @@ export async function openDeclaringParams(
   await page.goto(`/#${STUB_LAUNCH_CODE}`);
   await canvas.title.waitFor();
   await canvas.selectTab('Run');
+  await canvas.openGoal();
   return canvas;
 }

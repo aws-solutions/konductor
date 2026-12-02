@@ -268,23 +268,27 @@ test('opens the Run view with the default goal of the workflow', async ({
 }) => {
   await canvas.selectTab('Run');
 
+  await canvas.openGoal();
   await expect(canvas.goal).toHaveValue('Add a greeting to the README');
   await expect(canvas.runButton).toBeEnabled();
   await expect(canvas.page.getByText('No run yet.')).toBeVisible();
 });
 
-test('follows a run to Passed and lists it among the past runs', async ({
+test('follows a run to Passed, and lists it in the Runs place', async ({
   canvas,
 }) => {
   await answerRunWith(canvas.page, RUN_EVENTS);
   await canvas.selectTab('Run');
 
-  await canvas.runButton.click();
+  await canvas.startRun();
 
   await expect(canvas.page.getByTestId('run-progress')).toContainText(
     'Run passed.',
   );
-  await expect(canvas.page.getByTestId('run-history-row')).toHaveCount(1);
+  // The past runs are the Runs place, not a column of the Run view.
+  await expect(canvas.page.getByTestId('run-history-row')).toHaveCount(0);
+  await canvas.selectTab('Runs');
+  await expect(canvas.page.getByTestId('runs-row')).toHaveCount(1);
 });
 
 test('shows and announces why a stage halted the run', async ({ canvas }) => {
@@ -294,7 +298,7 @@ test('shows and announces why a stage halted the run', async ({ canvas }) => {
   ]);
   await canvas.selectTab('Run');
 
-  await canvas.runButton.click();
+  await canvas.startRun();
 
   const sentence = 'The final message of the session has no result line.';
   await expect(canvas.page.getByText(sentence, { exact: true })).toBeVisible();
@@ -307,11 +311,12 @@ test('offers another run once the run has passed, with the goal to edit', async 
   await answerRunWith(canvas.page, RUN_EVENTS);
   await canvas.selectTab('Run');
 
-  await canvas.runButton.click();
+  await canvas.startRun();
   await expect(canvas.page.getByTestId('run-progress')).toContainText(
     'Run passed.',
   );
 
+  await canvas.openGoal();
   await expect(canvas.goal).toHaveValue('Add a greeting to the README');
   await expect(canvas.goal).toBeEditable();
   await expect(canvas.runButton).toBeEnabled();
@@ -322,7 +327,7 @@ test('does not take a run that has passed up again after a reload', async ({
 }) => {
   await answerRunWith(canvas.page, RUN_EVENTS);
   await canvas.selectTab('Run');
-  await canvas.runButton.click();
+  await canvas.startRun();
   await expect(canvas.page.getByTestId('run-progress')).toContainText(
     'Run passed.',
   );
@@ -332,6 +337,7 @@ test('does not take a run that has passed up again after a reload', async ({
   await canvas.selectTab('Run');
 
   await expect(canvas.page.getByText('No run yet.')).toBeVisible();
+  await canvas.openGoal();
   await expect(canvas.goal).toHaveValue('Add a greeting to the README');
   await expect(canvas.runButton).toBeEnabled();
 });
@@ -346,7 +352,7 @@ test('follows one run after a reload, and reads it only through the events', asy
     if (path.startsWith('/api/runs')) reads.push(path);
   });
   await canvas.selectTab('Run');
-  await canvas.runButton.click();
+  await canvas.startRun();
   await expect(canvas.page.getByTestId('run-progress')).toContainText(
     'Run passed.',
   );
@@ -372,7 +378,7 @@ test('follows a run that is still going once after a reload', async ({
     finished: false,
   });
   await canvas.selectTab('Run');
-  await canvas.runButton.click();
+  await canvas.startRun();
   await expect(canvas.page.getByTestId('run-progress')).toContainText('draft');
 
   const follows: string[] = [];
@@ -388,7 +394,10 @@ test('follows a run that is still going once after a reload', async ({
   // One follower reads the run: the events of one run id, and no read of the
   // whole run beside it.
   expect(new Set(follows).size).toBe(1);
-  await expect(canvas.goal).toHaveValue('');
+  // The page did not start this run, so it has no goal to show for it and
+  // Stop run stands where Run would be.
+  await expect(canvas.page.getByTestId('run-inputs-note')).toBeVisible();
+  await expect(canvas.runOpener).toHaveCount(0);
 });
 
 test('follows the run through a look at the Design view, and drops it for another workflow', async ({
@@ -398,7 +407,7 @@ test('follows the run through a look at the Design view, and drops it for anothe
     finished: false,
   });
   await canvas.selectTab('Run');
-  await canvas.runButton.click();
+  await canvas.startRun();
   await expect(canvas.page.getByTestId('run-progress')).toContainText('draft');
 
   // The page follows the run, so the Design view takes no follower off it.
@@ -442,6 +451,7 @@ test('follows the run through a look at the Design view, and drops it for anothe
       { timeout: 1500 },
     ),
   ).rejects.toThrow();
+  await canvas.openGoal();
   await expect(canvas.goal).toBeEditable();
 });
 
@@ -452,7 +462,7 @@ test('carries a run reloaded part-way through to its end', async ({
     finished: false,
   });
   await canvas.selectTab('Run');
-  await canvas.runButton.click();
+  await canvas.startRun();
   await expect(canvas.page.getByTestId('run-progress')).toContainText('draft');
   await canvas.page.reload();
   await canvas.title.waitFor();
@@ -466,6 +476,7 @@ test('carries a run reloaded part-way through to its end', async ({
     'Run passed.',
   );
   await expect(canvas.page.getByText('No run yet.')).toBeHidden();
+  await canvas.openGoal();
   await expect(canvas.goal).toHaveValue('Add a greeting to the README');
   await expect(canvas.runButton).toBeEnabled();
 });
@@ -505,7 +516,7 @@ test('draws both views in the dark mode', async ({ canvas }) => {
 
   await canvas.selectTab('Run');
 
-  await expect(canvas.runButton).toBeVisible();
+  await expect(canvas.runOpener).toBeVisible();
 });
 
 // Saving the prompt is covered by e2e/editing, where the specs that write to
@@ -536,7 +547,7 @@ async function refuseForTrust(canvas: WorkflowCanvasPage): Promise<void> {
     fix: TRUST_FIX,
   });
   await canvas.selectTab('Run');
-  await canvas.runButton.click();
+  await canvas.startRun();
   await canvas.page.getByTestId('trust-command').waitFor();
 }
 
@@ -588,6 +599,7 @@ test('leaves the Run view as it was when the dialog is closed', async ({
   const alert = canvas.page.getByTestId('run-start-error');
   await expect(alert).toContainText('The run did not start.');
   await expect(alert).toContainText(TRUST_COMMAND);
+  await canvas.openGoal();
   await expect(canvas.goal).toHaveValue('Add a greeting to the README');
   await expect(canvas.runButton).toBeEnabled();
 });

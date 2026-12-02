@@ -62,7 +62,23 @@ test('offers Run in the header, which opens the Run view', async ({
   await canvas.expectTabLoaded('Run');
 });
 
-test('counts the stages a run has passed in the header', async ({ canvas }) => {
+test('puts Run, with the goal behind it, in the page header', async ({
+  canvas,
+}) => {
+  await canvas.selectTab('Run');
+
+  // The goal is not on the page until Run is pressed: the view is the floor
+  // of the run, and the inputs of the next one sit behind this control.
+  await expect(canvas.goal).toHaveCount(0);
+  await canvas.openGoal();
+
+  await expect(canvas.goal).toHaveValue('Add a greeting to the README');
+  await expect(canvas.runButton).toBeEnabled();
+});
+
+test('counts the stages a run has passed on the floor bar', async ({
+  canvas,
+}) => {
   await answerRunWith(canvas.page, [
     running(1, 'draft'),
     passed(2, 'draft'),
@@ -72,11 +88,28 @@ test('counts the stages a run has passed in the header', async ({ canvas }) => {
   ]);
   await canvas.selectTab('Run');
   // Nothing has run yet, so the run has no stages to count.
-  await expect(canvas.page.getByTestId('run-tally')).toHaveCount(0);
+  await expect(canvas.runStatus).toHaveCount(0);
 
-  await canvas.runButton.click();
+  await canvas.startRun();
 
-  const tally = canvas.page.getByTestId('run-tally');
-  await expect(tally).toContainText('2/2');
-  await expect(tally).toContainText('stages passed');
+  const bar = canvas.page.getByTestId('floor-bar');
+  await expect(bar.getByTestId('run-progress')).toContainText(
+    '2 of 2 stages passed.',
+  );
+  await expect(bar.getByTestId('run-count-passed')).toHaveText('2 of 2 passed');
+});
+
+test('offers Stop run while the run goes on, and says it cannot', async ({
+  canvas,
+}) => {
+  await answerRunWith(canvas.page, [running(1, 'draft')], [], {
+    finished: false,
+  });
+  await canvas.selectTab('Run');
+
+  await canvas.startRun();
+
+  await expect(canvas.runOpener).toHaveCount(0);
+  await expect(canvas.stopRun).toBeVisible();
+  await expect(canvas.stopRun).toBeDisabled();
 });
