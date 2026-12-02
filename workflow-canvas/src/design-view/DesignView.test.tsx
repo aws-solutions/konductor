@@ -1392,6 +1392,54 @@ describe('DesignView, undo and redo', () => {
     expect(isOff(button('Save'))).toBe(true);
   });
 
+  it('takes a half-filled row back, and Redo puts it back as it was', async () => {
+    const { edits } = drawn();
+    await settle();
+    await openProperties();
+
+    // A new output row has no name and no path, so the writer cannot write
+    // the draft and the save is shut. The step is still the person's to undo
+    // and redo.
+    await act(async () => {
+      fireEvent.click(button('Add output'));
+    });
+    expect(
+      within(panelOf('Properties')).getAllByRole('textbox', {
+        name: /^Output name/,
+      }),
+    ).toHaveLength(1);
+    expect(isOff(button('Save'))).toBe(true);
+
+    await act(async () => {
+      fireEvent.click(button('Undo'));
+    });
+
+    expect(
+      within(panelOf('Properties')).queryAllByRole('textbox', {
+        name: /^Output name/,
+      }),
+    ).toHaveLength(0);
+    expect(isOff(button('Redo'))).toBe(false);
+
+    await act(async () => {
+      fireEvent.click(button('Redo'));
+    });
+
+    expect(
+      within(panelOf('Properties')).getAllByRole('textbox', {
+        name: /^Output name/,
+      }),
+    ).toHaveLength(1);
+    // The row is back as it was: still empty, and still no save.
+    expect(
+      within(panelOf('Properties'))
+        .getAllByRole('textbox', { name: /^Output name/ })[0]
+        ?.getAttribute('value'),
+    ).toBe('');
+    expect(isOff(button('Save'))).toBe(true);
+    expect(edits.save).not.toHaveBeenCalled();
+  });
+
   it('undoes on the keyboard shortcut outside a box a person types in', async () => {
     drawn();
     await openProperties();

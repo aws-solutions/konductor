@@ -41,14 +41,21 @@ export type SaveState =
     };
 
 /**
- * One step of the edit history: the text of the whole recipe and the draft
- * that writes it. Undo and redo put the draft back, so the drawing, the keys
- * of a stage, the parameters, the checks and the text all land on the same
- * step and a save writes what is shown.
+ * One step of the edit history: the draft of the whole recipe, and the text
+ * it writes when it can be written. Undo and redo put the draft back, so the
+ * drawing, the keys of a stage, the parameters, the checks and the text all
+ * land on the same step and a save writes what is shown.
  */
 export interface RestorePoint {
-  /** The text this step holds, which the draft below must still write. */
-  readonly text: string;
+  /**
+   * The text a save would write at this step, or `undefined` when the writer
+   * cannot write this draft in place yet, as a half-filled output row leaves
+   * it. A step with no text puts its draft back and leaves the save shut, as
+   * the draft itself does.
+   */
+  readonly text?: string;
+  /** The text the YAML pane shows at this step: the newest one a save could write. */
+  readonly shown: string;
   readonly draft: Draft;
   /** The stage that was picked at this step. */
   readonly selectedId: string;

@@ -259,6 +259,10 @@ function textSet(state: EditState, text: string): EditState {
  * back somewhere else. Then the text itself is adopted, as typing it in would
  * be: the text a save writes is the step's either way, and the keys of a
  * stage say they are stale until the file is saved or loaded again.
+ *
+ * A step whose draft the writer cannot write at all has no text to check or
+ * to adopt: its draft goes back as it was, half-filled row and all, and the
+ * save stays shut for the same reason it was shut when the step was recorded.
  */
 function restored(state: EditState, point: RestorePoint): EditState {
   if (textBlocker(state) !== undefined) return state;
@@ -275,6 +279,7 @@ function restored(state: EditState, point: RestorePoint): EditState {
     revision: state.revision + 1,
     ...(settledSave(state) ? { save: { phase: 'idle' } as SaveState } : {}),
   });
+  if (point.text === undefined) return next;
   return textOf(next) === point.text ? next : textSet(state, point.text);
 }
 

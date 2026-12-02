@@ -633,9 +633,13 @@ stage field until that raw edit is saved or typed back. **Save** writes the
 text exactly as shown. Typing and history steps pause while a save is running.
 
 **Undo** and **Redo** move the whole recipe. Each step of the history holds the
-text and the draft that writes it, so the drawing, Properties, the parameters,
-the checks and the YAML all land on the same step, and **Save** writes what is
-shown. Undoing every edit leaves the recipe at the file, with nothing to save.
+draft of the recipe, and the text it writes when the writer can write it, so the
+drawing, Properties, the parameters, the checks and the YAML all land on the same
+step, and **Save** writes what is shown. A change that leaves the draft
+unwritable, as a new output row with no name does, is a step of its own: a step
+back takes the row away and a step forward puts it back as it was, empty, with
+**Save** still shut until it is filled in. The YAML pane keeps showing the newest
+text a save could write. Undoing every edit leaves the recipe at the file, with nothing to save.
 A step back to a text that was typed over the file is taken as typed text, so
 the stage fields freeze again and say why. `Ctrl`/`Cmd`+`Z` and `Shift`+`Ctrl`
 /`Cmd`+`Z` do the same from the page, but not inside a box you type in: there
