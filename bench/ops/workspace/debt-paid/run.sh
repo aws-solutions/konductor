@@ -17,7 +17,8 @@
 # model, and the measured worst case of its model, kind and bundle size (measured.txt); it is written to the ledger
 # line as worst=N, and --plan prints each call's worst case and their sum against the cap. No
 # retry: a call that leaves no result is counted and stops the job. --go refuses to start, and stops before a call,
-# while another paid job runs (PAID_PAT: a pilot, wave, study, fill, recheck queue or batch kiro-cli call), while
+# while another paid call runs (PAID_PAT, default lib.sh's PAID_CALL_PAT: a bench run, a kiro-cli call, the Claude Code kit or
+# an opencode run; a script that only waits, such as the restart chain's, is not one), while
 # another debt-paid run holds JOB_LOCK, while the heavy lock is held or while the load is 4 or more.
 # Families: no Claude model; a recheck's family differs from its writer's. The results are a worker's to apply
 # (free): a map is compared with the task's targets and changes one only on the owner's yes; a rewrite or a new task
@@ -47,10 +48,10 @@ WORK=${ROOT:-/var/tmp/konductor-debt-paid/$JOB}
 LEDGER=$STATE/ledger
 JOB_LOCK=${JOB_LOCK:-/var/tmp/konductor-debt-paid.lock}
 HEAVY_LOCK=${HEAVY_LOCK:-/var/tmp/konductor-heavy.lock}
-PAID_PAT=${PAID_PAT:-run-overnight[.]sh|run-clean-fill[.]sh|run-cc-[a-z-]*[.]sh|run-model-swap|run-nudge|run-forced|run-aa-pack|run-pilot|run-fw30|pilot-wave[.]sh|plant-wave[.]sh|standard-recheck/run[.]sh|run-rest[.]sh|bench/runner/bench[.]js run|kiro-cli chat --no-interactive}
 COUNT_MIN=15
 case "$CALL_WORST" in '') CALL_WORST=$COUNT_MIN ;; *[!0-9]*|0) echo "--call-worst needs a whole number above 0"; exit 64 ;; esac
 . "$(dirname "$0")/../../lib.sh"   # say, stop and fail (B-005), the kiro-cli pin (D-312)
+PAID_PAT=${PAID_PAT:-$PAID_CALL_PAT}
 KIRO=${KIRO:-$KIRO_PIN_BIN}
 KIRO_SHA=${KIRO_SHA:-$KIRO_PIN_SHA}
 prep() { BENCH_REPO=$PIN_REPO node "$HERE/prep.js" "$@"; }
