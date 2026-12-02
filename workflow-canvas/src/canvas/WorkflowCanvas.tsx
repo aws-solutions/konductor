@@ -176,6 +176,7 @@ export function WorkflowCanvas({
   linking,
   reorder,
   floor,
+  fill = false,
 }: {
   graph: CanvasGraph;
   selection?: CanvasSelection;
@@ -185,6 +186,13 @@ export function WorkflowCanvas({
   reorder?: CanvasReorder;
   /** The bar above the drawing. Without it the drawing has none. */
   floor?: FloorProps;
+  /**
+   * The drawing fills the height its container gives it, instead of taking
+   * `CANVAS_HEIGHT`. The Run view asks for this: the floor there is as tall
+   * as the window, so a drawing of a fixed height would leave the cards of a
+   * run in a short band with the page empty under them.
+   */
+  fill?: boolean;
 }) {
   const selectedId = selection?.selectedId;
   const onSelect = selection?.onSelect;
@@ -457,7 +465,10 @@ export function WorkflowCanvas({
           {floor && <FloorBar {...floor} />}
           {/* The drawing keeps its full height whether there is a bar above it
             or not, so the fit and the zoom floor do not depend on the bar. */}
-          <div className="wf-canvas-flow" style={{ height: CANVAS_HEIGHT }}>
+          <div
+            className={`wf-canvas-flow${fill ? ' wf-canvas-flow-fill' : ''}`}
+            {...(fill ? {} : { style: { height: CANVAS_HEIGHT } })}
+          >
             {selectedLink && (
               <div className="wf-link-menu">
                 <ButtonDropdown

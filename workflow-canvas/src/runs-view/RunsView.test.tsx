@@ -314,9 +314,10 @@ describe('RunsView, a run that is opened', () => {
     fireEvent.click(screen.getByTestId('node-stage-draft'));
 
     expect(
-      within(screen.getByRole('region', { name: 'draft' })).getByText('State:')
-        .textContent,
-    ).toBe('State: Passed');
+      screen
+        .getByRole('region', { name: 'draft' })
+        .querySelector('.wf-stage-state-pill')?.textContent,
+    ).toBe('Passed');
   });
 
   it('adds no live region of its own', async () => {
@@ -461,7 +462,7 @@ describe('RunsView, a run drawn against the file saved now', () => {
     fireEvent.click(screen.getByTestId('node-stage-release'));
 
     const panel = screen.getByRole('region', { name: 'release' });
-    expect(within(panel).queryByText(/^State:/)).toBeNull();
+    expect(panel.querySelector('.wf-stage-state-pill')).toBeNull();
     expect(within(panel).getByText(STATE_NOT_REPORTED)).toBeTruthy();
     // Nor does its card in the drawing carry the Not run of a stage that was
     // in the run and did not start.

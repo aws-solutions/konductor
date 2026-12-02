@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import Button from '@cloudscape-design/components/button';
+import type { ReactNode } from 'react';
 import {
   saveBlocker,
   saveStatus,
@@ -24,19 +25,13 @@ function workflowState(
   return { text: status.text, tone: workflowTone(status.kind) };
 }
 
-/** How far the run drawn on the page has got, when it counts its stages. */
-export interface RunTally {
-  readonly passed: number;
-  readonly total: number;
-}
-
 /** Design and Run controls shown on the right of the page header. */
 export function PageHeaderActions<Id extends string>({
   views,
   active,
   state,
   running,
-  tally,
+  runControls,
   focusRequest,
   onView,
   onSave,
@@ -46,11 +41,11 @@ export function PageHeaderActions<Id extends string>({
   state?: EditState;
   running: boolean;
   /**
-   * The stages of the run that passed, out of all of it has. It is left out
-   * for a run read against the recipe as it is saved now: the stages of that
-   * file are not the ones the run had, so there is no total to count towards.
+   * The goal of the run and the control that starts or stops it, which the
+   * Run view builds. It shows only while that view is the one on show: a
+   * control that starts a run belongs beside the run it would be watched on.
    */
-  tally?: RunTally;
+  runControls?: ReactNode;
   focusRequest?: number;
   onView: (view: Id) => void;
   onSave: () => void;
@@ -61,14 +56,6 @@ export function PageHeaderActions<Id extends string>({
   const run = views[1]?.id;
   return (
     <div className="wf-page-actions">
-      {tally && (
-        <p className="wf-run-tally" data-testid="run-tally">
-          <b>
-            {tally.passed}/{tally.total}
-          </b>
-          <span>stages passed</span>
-        </p>
-      )}
       <ModeSwitch
         ariaLabel="Recipe views"
         views={views}
@@ -104,14 +91,16 @@ export function PageHeaderActions<Id extends string>({
               variant="primary"
               iconName="caret-right-filled"
               // The run takes a goal and whatever params the recipe declares,
-              // which the Run view asks for, so this opens that view rather
-              // than starting a run from here with neither.
+              // which the Run view's own Run asks for, so this opens that
+              // view rather than starting a run from here with neither. Only
+              // one of the two is ever on the page, so they can look alike.
               ariaLabel="Run: open the Run view to start a run"
               onClick={() => onView(run)}
             >
               Run
             </Button>
           )}
+          {active === run && runControls}
         </>
       )}
     </div>

@@ -81,9 +81,12 @@ describe('the page views', () => {
       fireEvent.click(runTab());
     });
 
-    const goal = screen.getByRole('textbox') as HTMLInputElement;
-    expect(goal.value).toBe('Add a greeting to the README');
     expect(screen.getByText('No run yet.')).toBeTruthy();
+    // The goal is behind Run in the page header, filled with the default
+    // the recipe declares.
+    fireEvent.click(screen.getByTestId('run-open-goal'));
+    const goal = screen.getByLabelText('Goal') as HTMLInputElement;
+    expect(goal.value).toBe('Add a greeting to the README');
   });
 
   it('lists the past runs of the workflow', async () => {
@@ -127,7 +130,10 @@ describe('the run lifecycle of the page', () => {
       fireEvent.click(runTab());
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+      fireEvent.click(screen.getByTestId('run-open-goal'));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('run-start'));
     });
     if (events.waiting) {
       await act(async () => {
@@ -416,13 +422,19 @@ describe('the Run view while the fields of the workflow are not known', () => {
     return page;
   }
 
-  const runButton = () => screen.getByRole('button', { name: 'Run' });
+  /** The Run inside the goal panel, which Run in the page header opens. */
+  const runButton = () => {
+    if (!screen.queryByTestId('run-goal-panel')) {
+      fireEvent.click(screen.getByTestId('run-open-goal'));
+    }
+    return screen.getByTestId('run-start');
+  };
 
   const typeGoal = async (text: string) => {
+    runButton();
+    const goal = screen.getByLabelText('Goal');
     await act(async () => {
-      fireEvent.change(screen.getByLabelText('Goal'), {
-        target: { value: text },
-      });
+      fireEvent.change(goal, { target: { value: text } });
     });
   };
 
@@ -491,13 +503,19 @@ describe('the Run view when the agents cannot be listed', () => {
     return page;
   }
 
-  const runButton = () => screen.getByRole('button', { name: 'Run' });
+  /** The Run inside the goal panel, which Run in the page header opens. */
+  const runButton = () => {
+    if (!screen.queryByTestId('run-goal-panel')) {
+      fireEvent.click(screen.getByTestId('run-open-goal'));
+    }
+    return screen.getByTestId('run-start');
+  };
 
   const typeGoal = async (text: string) => {
+    runButton();
+    const goal = screen.getByLabelText('Goal');
     await act(async () => {
-      fireEvent.change(screen.getByLabelText('Goal'), {
-        target: { value: text },
-      });
+      fireEvent.change(goal, { target: { value: text } });
     });
   };
 

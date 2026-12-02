@@ -34,6 +34,7 @@ import { NextRunAnnouncements } from './next-ui/NextRunAnnouncements';
 import { oneCheck } from './next-ui/one-check';
 import { useNextData, type NextData } from './next-ui/use-next-data';
 import { PARAMS_LOADING, type ParamsState } from './run-view/run-params';
+import { RunGoalMenu } from './run-view/RunGoalMenu';
 import { RunView } from './run-view/RunView';
 import { RunsView } from './runs-view/RunsView';
 import {
@@ -113,7 +114,8 @@ function dataFailures(next: NextData): readonly string[] {
 /**
  * Root component: the product bar and places, then the page header with the
  * label, the outcome of the recipe with its file name, the Design and Run
- * switch, the state, Save and Run, then the selected view. The flow check is
+ * switch, the state, Save, and Run with the goal of the run behind it, then
+ * the selected view. The flow check is
  * not up there: it is the pill on the floor bar of the drawing, which the
  * Design view words itself. Design and Run use the loaded
  * workflow, Library lists shipped workflows through the same session, and
@@ -263,10 +265,23 @@ export function App({
   });
   const nextRun = nextRunner.lifecycle;
   const runSource = nextRunner.runSource;
-  // The stages the run counts, which it has only for a run drawn from the
-  // file it used. The progress strip follows the same rule, so the count in
-  // the header and the bar below it appear and vanish together.
-  const runTally = nextRunner.progress?.stages;
+  // The goal of the run and the control that starts or stops it, in the page
+  // header beside the view switch. They read the one controller the page
+  // keeps, so the goal typed here is the goal the run is started with.
+  const runControls = (
+    <RunGoalMenu
+      goal={nextRunner.goal}
+      params={nextRunner.params}
+      ofThisRun={nextRunner.ofThisRun}
+      touched={nextRunner.goalTouched}
+      canStart={nextRunner.canStart}
+      disabledReason={nextRunner.disabledReason}
+      running={nextRunner.runGoing}
+      onGoal={nextRunner.goalTyped}
+      onParam={nextRunner.paramTyped}
+      onStart={nextRunner.startRun}
+    />
+  );
   const saveFromHeader = useCallback(() => {
     if (!editor) return;
     const text = draftTextOf(editor.state);
@@ -428,9 +443,7 @@ export function App({
                       active={view}
                       state={rootBlocked ? undefined : editor?.state}
                       running={nextRun.active}
-                      {...(view === 'execution' && runTally
-                        ? { tally: runTally }
-                        : {})}
+                      {...(rootBlocked ? {} : { runControls })}
                       focusRequest={rootBlocked ? 2 : copied ? 1 : 0}
                       onView={(nextView) => {
                         setLibraryAnnouncement('');

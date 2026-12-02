@@ -35,13 +35,15 @@ import {
   savedSourceOf,
 } from '../test-support/fixtures';
 import { PARAM_MAX_LENGTH } from './run-params';
+import { RunGoalMenu } from './RunGoalMenu';
 import { RunView } from './RunView';
 import type { RunLifecycle } from './run-start';
 import { useRunController, type RunViewPorts } from './use-run-controller';
 
 /**
- * The view with the controller the page holds for it, so these tests drive
- * the two together, as the page does.
+ * The view with the controller the page holds for it, and the run controls
+ * the page puts in its header from that same controller, so these tests
+ * drive the three together, as the page does.
  */
 function Drawn({
   stages,
@@ -77,14 +79,28 @@ function Drawn({
   });
   onRunState?.(controller.lifecycle);
   return (
-    <RunView
-      controller={controller}
-      workflow={HELLO_VIEW}
-      harness="kiro-cli"
-      text={HELLO_TEXT}
-      {...(workflowName === undefined ? {} : { workflowName })}
-      {...(reasonSentence ? { reasonSentence } : {})}
-    />
+    <>
+      <RunGoalMenu
+        goal={controller.goal}
+        params={controller.params}
+        ofThisRun={controller.ofThisRun}
+        touched={controller.goalTouched}
+        canStart={controller.canStart}
+        disabledReason={controller.disabledReason}
+        running={controller.runGoing}
+        onGoal={controller.goalTyped}
+        onParam={controller.paramTyped}
+        onStart={controller.startRun}
+      />
+      <RunView
+        controller={controller}
+        workflow={HELLO_VIEW}
+        harness="kiro-cli"
+        text={HELLO_TEXT}
+        {...(workflowName === undefined ? {} : { workflowName })}
+        {...(reasonSentence ? { reasonSentence } : {})}
+      />
+    </>
   );
 }
 
@@ -284,29 +300,56 @@ function drawn({
   };
 }
 
-const goalBox = () => screen.getByLabelText('Goal') as HTMLInputElement;
-const paramBox = (name: string) =>
-  screen.getByLabelText(name) as HTMLTextAreaElement;
-const runButton = () => screen.getByRole('button', { name: 'Run' });
+/**
+ * Opens the goal panel behind Run in the page header, where the Goal box, the
+ * param boxes and the button that starts a run live. It is already open after
+ * the first call, and a run that is going has no Run to open at all.
+ */
+function openGoal() {
+  if (screen.queryByTestId('run-goal-panel')) return;
+  const opener = screen.queryByTestId('run-open-goal');
+  if (opener) fireEvent.click(opener);
+}
+const goalBox = () => {
+  openGoal();
+  return screen.getByLabelText('Goal') as HTMLInputElement;
+};
+const paramBox = (name: string) => {
+  openGoal();
+  return screen.getByLabelText(name) as HTMLTextAreaElement;
+};
+/** The button that starts the run, inside that panel. */
+const runButton = () => {
+  openGoal();
+  return screen.getByTestId('run-start');
+};
+/** Whether the header offers a run to start at all. */
+const canOpenGoal = () => screen.queryByTestId('run-open-goal') !== null;
+/** Stop run, which the header shows in place of Run while a run goes on. */
+const stopButton = () => screen.getByTestId('run-stop');
 const followAgainButton = () =>
   screen.getByRole('button', { name: 'Follow again' });
 // The error under the Goal box. The disabled Run button says the same
 // sentence in its own tooltip, so the box is read by its class.
-const goalError = () =>
-  document.querySelector('[class*="error__message"]')?.textContent;
+const goalError = () => {
+  openGoal();
+  return document.querySelector('[class*="error__message"]')?.textContent;
+};
 const isOff = (button: HTMLElement) =>
   button.hasAttribute('disabled') ||
   button.getAttribute('aria-disabled') === 'true';
 
 async function type(text: string) {
+  const box = goalBox();
   await act(async () => {
-    fireEvent.change(goalBox(), { target: { value: text } });
+    fireEvent.change(box, { target: { value: text } });
   });
 }
 
 async function press() {
+  const button = runButton();
   await act(async () => {
-    fireEvent.click(runButton());
+    fireEvent.click(button);
   });
 }
 
@@ -346,12 +389,15 @@ describe('RunView before a run', () => {
     expect(events.calls).toEqual([]);
   });
 
-  it('lists the past runs it read', async () => {
-    drawn({ runs: [historyRow({ status: 'passed' })] });
+  it('leaves the past runs to the Runs place, and still reads them', async () => {
+    const { listRuns } = drawn({ runs: [historyRow({ status: 'passed' })] });
 
     await settle();
 
-    expect(screen.getAllByTestId('run-history-row')).toHaveLength(1);
+    // The list is the Runs place; the read stays here because the elapsed
+    // time of a run comes from the `started_at` it carries.
+    expect(screen.queryByTestId('run-history-row')).toBeNull();
+    expect(listRuns).toHaveBeenCalled();
   });
 
   it('says so when the past runs cannot be read', async () => {
@@ -380,29 +426,35 @@ describe('RunView when a run starts', () => {
 
   it('starts the run on Enter in the Goal box', async () => {
     const { start } = drawn();
+    const enterBox = goalBox();
 
     await act(async () => {
-      fireEvent.keyDown(goalBox(), { key: 'Enter' });
+      fireEvent.keyDown(enterBox, { key: 'Enter' });
     });
 
     expect(start).toHaveBeenCalledTimes(1);
   });
 
-  it('turns Run off while the run goes on', async () => {
+  it('offers Stop run in place of Run while the run goes on', async () => {
     drawn();
 
     await press();
 
-    expect(isOff(runButton())).toBe(true);
+    expect(canOpenGoal()).toBe(false);
+    // This version of the API has no call that stops a run, which the
+    // control says rather than pretending it can.
+    expect(isOff(stopButton())).toBe(true);
+    expect(stopButton().textContent).toContain('Stop run');
   });
 
-  it('starts one run for two presses', async () => {
+  it('starts one run for two presses, because Run goes off at the first', async () => {
     const { start } = drawn({ startResult: new Promise(() => undefined) });
 
     await press();
     await press();
 
     expect(start).toHaveBeenCalledTimes(1);
+    expect(isOff(runButton())).toBe(true);
   });
 
   it('shows every stage of the workflow as queued', async () => {
@@ -426,15 +478,16 @@ describe('RunView when a run starts', () => {
     expect(isOff(runButton())).toBe(false);
   });
 
-  it('follows the run that was already going, with its goal unknown', async () => {
+  it('follows the run that was already going, and says its goal is unknown', async () => {
     drawn({
       startResult: Promise.reject(new RunAlreadyActive('Busy.', RUN_ID)),
     });
 
     await press();
 
-    expect(goalBox().value).toBe('');
-    expect(screen.getByText(/goal is not known here/)).toBeTruthy();
+    expect(screen.getByTestId('run-inputs-note').textContent).toContain(
+      'goal is not known here',
+    );
   });
 
   it('asks for a reload when it cannot tell whether the run started', async () => {
@@ -445,6 +498,9 @@ describe('RunView when a run starts', () => {
     expect(screen.getByTestId('run-start-error').textContent).toContain(
       'Reload the page',
     );
+    // The page cannot say a run is going, so Run stays and says why it is
+    // off rather than a Stop run that claims there is a run to stop.
+    expect(canOpenGoal()).toBe(true);
     expect(isOff(runButton())).toBe(true);
   });
 
@@ -554,12 +610,13 @@ describe('RunView after a reload', () => {
     expect(events.calls).toEqual([{ runId: RUN_ID, after: 0 }]);
   });
 
-  it('shows the goal of that run as not known while it goes on', async () => {
+  it('says the goal of that run is not known while it goes on', async () => {
     drawn({ memory: memoryOf(RUN_ID) });
 
     await settle();
 
-    expect(goalBox().value).toBe('');
+    expect(screen.getByTestId('run-inputs-note')).toBeTruthy();
+    expect(canOpenGoal()).toBe(false);
   });
 
   it('shows how far the kept run has got', async () => {
@@ -612,7 +669,7 @@ describe('RunView after a reload', () => {
     expect(memory.recall()).toBeUndefined();
   });
 
-  it('keeps the run that ended on show, with its stages and its past runs', async () => {
+  it('keeps the run that ended on show, with its stages', async () => {
     const { events } = drawn({
       memory: memoryOf(RUN_ID),
       runs: [historyRow({ status: 'passed' })],
@@ -632,7 +689,6 @@ describe('RunView after a reload', () => {
     );
     expect(screen.queryByText('No run yet.')).toBeNull();
     expect(screen.getByTestId('node-stage-draft')).toBeTruthy();
-    expect(screen.getAllByTestId('run-history-row')).toHaveLength(1);
   });
 
   it('forgets the kept run when it can no longer be followed', async () => {
@@ -726,10 +782,9 @@ describe('RunView when the run ends without a last event', () => {
 
     await endWithoutEvent(events);
 
-    // The console dock and the Console tab of the stage panel read the one
-    // run the page follows, so both say it.
+    // The Agent view holds the one source of the run's lines, so it says it.
     expect(
-      within(screen.getByTestId('run-console-dock')).getByText(
+      within(screen.getByTestId('run-harness-output')).getByText(
         'No live output is available.',
       ),
     ).toBeTruthy();
@@ -743,9 +798,7 @@ describe('RunView when the run ends without a last event', () => {
     await type('');
 
     expect(isOff(runButton())).toBe(true);
-    expect(
-      screen.getByRole('button', { name: 'Run' }).textContent,
-    ).not.toContain('A run is in progress.');
+    expect(runButton().textContent).not.toContain('A run is in progress.');
   });
 });
 
@@ -904,8 +957,9 @@ describe('RunView, the params the workflow declares', () => {
   };
 
   async function typeParam(name: string, text: string) {
+    const box = paramBox(name);
     await act(async () => {
-      fireEvent.change(paramBox(name), { target: { value: text } });
+      fireEvent.change(box, { target: { value: text } });
     });
   }
 
@@ -918,6 +972,7 @@ describe('RunView, the params the workflow declares', () => {
 
   it('says what a param is for', () => {
     drawn({ declaredParams: [DIFF] });
+    openGoal();
 
     expect(screen.getByText('The diff to read.')).toBeTruthy();
   });
@@ -930,6 +985,7 @@ describe('RunView, the params the workflow declares', () => {
 
   it('asks for nothing when the goal is the only param', () => {
     drawn({ declaredParams: [] });
+    openGoal();
 
     expect(screen.getAllByRole('textbox')).toHaveLength(1);
   });
@@ -1026,9 +1082,10 @@ describe('RunView, the params the workflow declares', () => {
   it('starts no run on Enter in a param box', async () => {
     const { start } = drawn({ declaredParams: [DIFF] });
     await typeParam('diff_input', 'the.diff');
+    const diffBox = paramBox('diff_input');
 
     await act(async () => {
-      fireEvent.keyDown(paramBox('diff_input'), { key: 'Enter' });
+      fireEvent.keyDown(diffBox, { key: 'Enter' });
     });
 
     expect(start).not.toHaveBeenCalled();
@@ -1038,6 +1095,7 @@ describe('RunView, the params the workflow declares', () => {
     drawn({
       declaredParams: [DIFF, BRANCH, { name: 'note', required: false }],
     });
+    openGoal();
 
     expect(
       screen.getByText(
@@ -1089,8 +1147,10 @@ describe('RunView, the params the workflow declares', () => {
     await press();
 
     expect(start).toHaveBeenCalled();
-    expect(paramBox('branch').readOnly).toBe(true);
-    expect(paramBox('branch').value).toBe('');
+    // The boxes are behind Run, which a going run replaces with Stop run, so
+    // nothing of that run's inputs can be typed over or read as its own.
+    expect(canOpenGoal()).toBe(false);
+    expect(screen.queryByLabelText('branch')).toBeNull();
   });
 
   // A save makes the page read the workflow's fields again, which yields an
@@ -1235,7 +1295,8 @@ describe('RunView, the params the workflow declares', () => {
 
 describe('the Run view and the controller the page keeps', () => {
   // The page holds the controller, so the view can come and go, as it does
-  // when a person looks at the Design view and comes back.
+  // when a person looks at the Design view and comes back. The run controls
+  // stay in the page header through that change, as they do on the page.
   function Page({ shown, ports }: { shown: boolean; ports: RunViewPorts }) {
     const controller = useRunController({
       saved: savedSourceOf(STAGES),
@@ -1243,15 +1304,31 @@ describe('the Run view and the controller the page keeps', () => {
       params: { kind: 'ready', declared: [] },
       ports,
     });
-    return shown ? (
-      <RunView
-        controller={controller}
-        workflow={HELLO_VIEW}
-        harness="kiro-cli"
-        text={HELLO_TEXT}
-      />
-    ) : (
-      <p>Another view</p>
+    return (
+      <>
+        <RunGoalMenu
+          goal={controller.goal}
+          params={controller.params}
+          ofThisRun={controller.ofThisRun}
+          touched={controller.goalTouched}
+          canStart={controller.canStart}
+          disabledReason={controller.disabledReason}
+          running={controller.runGoing}
+          onGoal={controller.goalTyped}
+          onParam={controller.paramTyped}
+          onStart={controller.startRun}
+        />
+        {shown ? (
+          <RunView
+            controller={controller}
+            workflow={HELLO_VIEW}
+            harness="kiro-cli"
+            text={HELLO_TEXT}
+          />
+        ) : (
+          <p>Another view</p>
+        )}
+      </>
     );
   }
 
@@ -1323,7 +1400,12 @@ describe('the Run view and the controller the page keeps', () => {
   });
 });
 
-describe('RunView, the checks the workflow declares', () => {
+describe('RunView, the checks on the floor bar', () => {
+  /** Opens the list behind the count of the checks on the floor bar. */
+  function openChecks() {
+    fireEvent.click(screen.getByTestId('run-checks-count'));
+  }
+
   const DECLARED: WorkflowChecks = {
     declared: [
       { id: 'readme-exists', kind: 'file' },
@@ -1335,16 +1417,30 @@ describe('RunView, the checks the workflow declares', () => {
   const stateOf = (id: string) =>
     screen.getByTestId(`check-state-${id}`).textContent;
 
-  it('draws no panel for a workflow that declares none', async () => {
+  it('shows no count for a workflow that declares none', async () => {
     drawn();
     await settle();
 
-    expect(screen.queryByText('Checks')).toBeNull();
+    expect(screen.queryByTestId('run-checks-count')).toBeNull();
+  });
+
+  it('counts them on the floor bar, verified out of declared', async () => {
+    drawn({
+      declaredChecks: DECLARED,
+      checkStates: { 'readme-exists': 'verified' },
+    });
+
+    await press();
+
+    expect(screen.getByTestId('run-checks-count').textContent).toBe(
+      'Checks 1/2',
+    );
   });
 
   it('lists each declared check and the stage that waits for it', async () => {
     drawn({ declaredChecks: DECLARED });
     await settle();
+    openChecks();
 
     expect(screen.getByText('readme-exists')).toBeTruthy();
     expect(screen.getByText('Stage draft')).toBeTruthy();
@@ -1354,6 +1450,7 @@ describe('RunView, the checks the workflow declares', () => {
   it('defers every check before a run has reported one', async () => {
     drawn({ declaredChecks: DECLARED });
     await settle();
+    openChecks();
 
     expect(stateOf('readme-exists')).toBe('Deferred');
     expect(stateOf('tests-pass')).toBe('Deferred');
@@ -1366,6 +1463,7 @@ describe('RunView, the checks the workflow declares', () => {
     });
 
     await press();
+    openChecks();
 
     expect(readChecks).toHaveBeenCalled();
     expect(stateOf('readme-exists')).toBe('Verified');
@@ -1403,6 +1501,7 @@ describe('RunView, the checks the workflow declares', () => {
     });
 
     await press();
+    openChecks();
 
     expect(screen.getByTestId('run-checks-error').textContent).toContain(
       'The server said no.',
@@ -1497,16 +1596,14 @@ describe('RunView when a run is refused because the workflow is not trusted', ()
       declaredParams: [{ name: 'diff_input', required: true }],
     });
     await type('Ship it');
+    const first = paramBox('diff_input');
     await act(async () => {
-      fireEvent.change(paramBox('diff_input'), {
-        target: { value: 'first.diff' },
-      });
+      fireEvent.change(first, { target: { value: 'first.diff' } });
     });
     await press();
+    const second = paramBox('diff_input');
     await act(async () => {
-      fireEvent.change(paramBox('diff_input'), {
-        target: { value: 'second.diff' },
-      });
+      fireEvent.change(second, { target: { value: 'second.diff' } });
       fireEvent.click(inDialog('Run again'));
     });
 
@@ -1611,7 +1708,9 @@ describe('RunView when a run is refused because the workflow is not trusted', ()
       fireEvent.click(inDialog('Close'));
     });
 
-    expect(document.activeElement).toBe(runButton());
+    // The panel stays open behind a refused start, so the keyboard goes
+    // back to the Run inside it with the typed values still there.
+    expect(document.activeElement).toBe(screen.getByTestId('run-start'));
   });
 
   it('adds no live region of its own while the dialog is open', async () => {

@@ -11,8 +11,8 @@ import {
 } from './core/run-follow';
 import { CARD_CONSOLE_LINES } from './core/run-drawing';
 import type { CheckRow } from './core/run-checks';
-import type { RunSummaryRow } from './core/run-history';
 import { runProgress } from './core/run-progress';
+import { watchStages } from './core/stage-clock';
 
 const reasonSentence = (code: string) =>
   code === 'TIMEOUT' ? 'The stage ran out of time.' : undefined;
@@ -42,16 +42,6 @@ const RUNNING = runWith([
   line(5, 'review', 1, 'Reading PLAN.md'),
 ]);
 
-const HISTORY: RunSummaryRow[] = [
-  {
-    run_id: '20261024-0412-a7b3c',
-    started_at: '2026-10-24T04:12:05Z',
-    status: 'running',
-    goal: 'Plan the export',
-    goal_truncated: false,
-  },
-];
-
 const RUN_ID = '20261024-0412-a7b3c';
 
 function floor(
@@ -63,6 +53,7 @@ function floor(
     workflowOfThisRun = true,
     harness = 'kiro-cli',
     harnessOfThisRun = true,
+    checksFailure,
   }: {
     runId?: string;
     ended?: boolean;
@@ -70,6 +61,7 @@ function floor(
     workflowOfThisRun?: boolean;
     harness?: string;
     harnessOfThisRun?: boolean;
+    checksFailure?: string;
   } = {},
 ) {
   return (
@@ -86,9 +78,13 @@ function floor(
           ? runProgress(run, { startedAt: 0 }, () => 65_000, { ended })
           : undefined
       }
-      history={HISTORY}
       ended={ended}
       checks={checks}
+      {...(checksFailure === undefined ? {} : { checksFailure })}
+      // The page times each stage it watches, since the contract gives a
+      // stage none; the floor is handed what the page saw.
+      spans={run ? watchStages({}, run, 5_000) : {}}
+      nowMs={12_000}
       reasonSentence={reasonSentence}
     />
   );
@@ -105,8 +101,10 @@ const pickedCard = (name: string) =>
     name: new RegExp(`^Stage ${name}, .*, selected$`),
   });
 const detail = (name: string) => screen.getByRole('region', { name });
-const consoleBox = (name: string) =>
-  screen.getByRole('region', { name: `Console lines of ${name}` });
+const outputBox = (name: string) =>
+  screen.getByRole('region', { name: `Harness output of ${name}` });
+const statePill = (name: string) =>
+  detail(name).querySelector('.wf-stage-state-pill');
 const stageTab = (name: string) => screen.getByRole('tab', { name });
 
 describe('RunFloor when the run is over with no last event', () => {
@@ -129,9 +127,9 @@ describe('RunFloor when the run is over with no last event', () => {
     renderFloor(runWith([]), true);
 
     expect(
-      within(
-        screen.getByRole('region', { name: 'Console of draft' }),
-      ).getByText('No live output is available.'),
+      within(screen.getByTestId('run-harness-output')).getByText(
+        'No live output is available.',
+      ),
     ).toBeTruthy();
   });
 });
@@ -155,7 +153,6 @@ describe('RunFloor', () => {
         'Reading PLAN.md',
       ),
     ).toBeTruthy();
-    expect(screen.getByRole('list', { name: 'Past runs' })).toBeTruthy();
   });
 
   it('keeps the newest console line on the card when earlier ones are cut', () => {
@@ -196,37 +193,60 @@ describe('RunFloor', () => {
     ).toBeNull();
   });
 
-  it('opens the detail and the console of the stage at work', () => {
+  it('opens the Agent view of the stage at work, with its streamed output', () => {
     renderFloor(RUNNING);
 
     expect(pickedCard('review')).toBeTruthy();
     expect(
-      within(consoleBox('review')).getByText('Reading PLAN.md'),
+      within(outputBox('review')).getByText('Reading PLAN.md'),
     ).toBeTruthy();
   });
 
-  it('shows the detail of a stage that is picked in the drawing', () => {
+  it('says what the stage is doing now and how long it has been at work', () => {
+    renderFloor(RUNNING);
+    const agent = screen.getByRole('tabpanel', { name: 'Agent' });
+
+    // The latest line of the stage is the whole of what the run reports it
+    // is doing, and the time is the page's own watch of it: 5s to 12s.
+    const tiles = [...agent.querySelectorAll('.wf-stage-tile')].map(
+      (tile) => tile.textContent,
+    );
+    expect(tiles).toEqual([
+      'Doing nowReading PLAN.md',
+      'Time0:07',
+      'Harnesskiro-cli',
+    ]);
+  });
+
+  it('has no console dock along the foot: the panel holds the one source', () => {
+    renderFloor(RUNNING);
+
+    expect(screen.queryByTestId('run-console-dock')).toBeNull();
+    expect(screen.getAllByTestId('run-harness-output')).toHaveLength(1);
+  });
+
+  it('shows the Agent view of a stage that is picked in the drawing', () => {
     renderFloor(RUNNING);
     fireEvent.click(card('draft'));
 
     expect(pickedCard('draft')).toBeTruthy();
     expect(detail('draft')).toBeTruthy();
     expect(
-      within(consoleBox('draft')).getByText('Reading the goal'),
+      within(outputBox('draft')).getByText('Reading the goal'),
     ).toBeTruthy();
   });
 
-  it('starts the console afresh for each stage it switches to', () => {
+  it('starts the output box afresh for each stage it switches to', () => {
     renderFloor(RUNNING);
-    const before = consoleBox('review');
+    const before = outputBox('review');
     fireEvent.click(card('draft'));
-    const draftBox = consoleBox('draft');
+    const draftBox = outputBox('draft');
     fireEvent.click(card('review'));
 
     expect(draftBox).not.toBe(before);
-    expect(consoleBox('review')).not.toBe(before);
+    expect(outputBox('review')).not.toBe(before);
     expect(
-      within(consoleBox('review')).queryByText('Reading the goal'),
+      within(outputBox('review')).queryByText('Reading the goal'),
     ).toBeNull();
   });
 
@@ -265,13 +285,23 @@ describe('RunFloor', () => {
       line(2, 'draft', 1, 'Reading the goal'),
     ]);
     const { rerender } = renderFloor(atDraft);
-    fireEvent.click(stageTab('Console'));
+    fireEvent.click(stageTab('YAML'));
 
     rerender(floor(RUNNING));
 
     expect(pickedCard('review')).toBeTruthy();
-    expect(stageTab('Console').getAttribute('aria-selected')).toBe('true');
+    expect(stageTab('YAML').getAttribute('aria-selected')).toBe('true');
     expect(stageTab('Agent').getAttribute('aria-selected')).toBe('false');
+  });
+
+  it('offers the Agent, Output and YAML tabs, and no console tab', () => {
+    renderFloor(RUNNING);
+
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Agent',
+      'Output',
+      'YAML',
+    ]);
   });
 
   it('drops the pick when the floor moves to another run', () => {
@@ -299,7 +329,13 @@ describe('RunFloor', () => {
     expect(screen.getByTestId('run-lines-draft').textContent).toBe(
       'Nothing has run yet',
     );
-    expect(screen.getByRole('heading', { name: 'Past runs' })).toBeTruthy();
+  });
+
+  it('leaves the past runs to the Runs place', () => {
+    renderFloor(RUNNING);
+
+    expect(screen.queryByRole('heading', { name: 'Past runs' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Past runs' })).toBeNull();
   });
 
   it('keeps a stage card the same size before a run and during one', () => {
@@ -361,6 +397,9 @@ describe('RunFloor', () => {
     expect(within(bar).getByRole('button', { name: 'Fit' })).toBeTruthy();
     expect(within(bar).queryByRole('button', { name: 'Undo' })).toBeNull();
     expect(within(bar).queryByRole('button', { name: 'Redo' })).toBeNull();
+    // The floor bar carries how far the run has got, so the count and the
+    // drawing it counts are read in one place.
+    expect(within(bar).getByTestId('run-progress')).toBeTruthy();
     // The check reads the text being edited in Design, which no run view
     // holds, so the pill is not drawn here.
     expect(screen.queryByTestId('yaml-check-status')).toBeNull();
@@ -440,9 +479,7 @@ describe('RunFloor drawing a run it is not the file of', () => {
     drawElsewhere();
 
     expect(cardText('draft')).toContain('Passed');
-    expect(within(detail('draft')).getByText('State:').textContent).toBe(
-      'State: Passed',
-    );
+    expect(statePill('draft')?.textContent).toBe('Passed');
   });
 
   it('reports no state of its own for a stage the run never named', () => {
@@ -458,10 +495,11 @@ describe('RunFloor drawing a run it is not the file of', () => {
     }
     expect(drawn).toContain('Not reported');
     expect(drawn).toContain('No output reported');
-    const shown = detail('review');
-    expect(within(shown).queryByText(/^State:/)).toBeNull();
+    expect(statePill('review')).toBeNull();
     expect(
-      within(shown).getByText(/This run reported nothing for this stage/),
+      within(detail('review')).getByText(
+        /This run reported nothing for this stage/,
+      ),
     ).toBeTruthy();
   });
 
@@ -483,9 +521,7 @@ describe('RunFloor drawing a run it is not the file of', () => {
     render(floor(ELSEWHERE));
 
     expect(screen.queryByTestId('run-file-note')).toBeNull();
-    expect(within(detail('draft')).getByText('State:').textContent).toBe(
-      'State: Passed',
-    );
+    expect(statePill('draft')?.textContent).toBe('Passed');
   });
 
   it('shows the harness it is given, and says when it is not the run own', () => {
@@ -506,5 +542,81 @@ describe('RunFloor drawing a run it is not the file of', () => {
     expect(
       within(agent).queryByText(/The harness this run used could not be read/),
     ).toBeNull();
+  });
+
+  it('says the time it shows is counted from when the page began watching', () => {
+    drawElsewhere({ harnessOfThisRun: false });
+    const agent = screen.getByRole('tabpanel', { name: 'Agent' });
+
+    expect(
+      within(agent).getByText(/counted from when this page began watching/),
+    ).toBeTruthy();
+  });
+
+  it('shows no time for a stage it never saw start', () => {
+    drawElsewhere();
+    const agent = screen.getByRole('tabpanel', { name: 'Agent' });
+
+    // The run had passed `draft` before the page read any event of it, so
+    // the page watched none of its work and claims no figure for it.
+    expect(within(agent).getByText('Not watched')).toBeTruthy();
+  });
+});
+
+describe('RunFloor, the checks on the floor bar', () => {
+  const READY: CheckRow = {
+    id: 'readme-exists',
+    state: 'verified',
+    verified: true,
+    stages: ['review'],
+  };
+  const WAITING: CheckRow = {
+    id: 'tests-pass',
+    state: 'deferred',
+    verified: false,
+    stages: [],
+  };
+
+  it('counts the checks the run has verified, out of all the recipe declares', () => {
+    render(floor(RUNNING, { checks: [READY, WAITING] }));
+    const bar = screen.getByTestId('floor-bar');
+
+    expect(within(bar).getByTestId('run-checks-count').textContent).toBe(
+      'Checks 1/2',
+    );
+  });
+
+  it('opens the list of them, with the stages that wait for each', () => {
+    render(floor(RUNNING, { checks: [READY, WAITING] }));
+    fireEvent.click(screen.getByTestId('run-checks-count'));
+    const list = document.querySelector('.wf-checks-list');
+    if (!(list instanceof HTMLElement)) throw new Error('no checks list');
+
+    expect(within(list).getByText('readme-exists')).toBeTruthy();
+    expect(within(list).getByText('Stage review')).toBeTruthy();
+    expect(within(list).getByText('No stage waits for it.')).toBeTruthy();
+    expect(
+      within(list).getByTestId('check-state-readme-exists').textContent,
+    ).toBe('Verified');
+  });
+
+  it('warns in that list when the states could not be read', () => {
+    render(
+      floor(RUNNING, {
+        checks: [READY],
+        checksFailure: 'The check states could not be read.',
+      }),
+    );
+    fireEvent.click(screen.getByTestId('run-checks-count'));
+
+    expect(screen.getByTestId('run-checks-error').textContent).toContain(
+      'could not be read',
+    );
+  });
+
+  it('shows no count for a recipe that declares no check', () => {
+    renderFloor(RUNNING);
+
+    expect(screen.queryByTestId('run-checks-count')).toBeNull();
   });
 });
