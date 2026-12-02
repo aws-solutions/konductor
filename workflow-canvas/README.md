@@ -540,7 +540,13 @@ The rest wraps the core, so the rules can be tested without a browser:
   data dot of one ends up under it. A stage can be selected,
   with a click or with Enter or Space on the node. The keyboard instructions
   say what that opens, which the caller states: the keys of the stage in
-  Design, and what the stage is doing in Run. A drawing that cannot be edited
+  Design, and what the stage is doing in Run. Choosing a card asks for its
+  keys every time, the card that is picked already included, because React
+  Flow reports no change for that one and its controls are in Properties.
+  **Delete** or **Backspace** on a card asks for that stage to go; the drawing
+  asks and the view decides, so the key and the button refuse for the same
+  reasons. Once the card is gone the focus moves to the card that took its
+  place, or to the last card when the one deleted was last. A drawing that cannot be edited
   shows no data handle and offers no action on an output link, though it still
   draws those links. Each node can be reached with the Tab key and has a name
   for screen readers, which ends with "selected" for the selected stage. The
@@ -604,6 +610,23 @@ server-listed fields, which stay read-only. `outcome` is included there when
 the stage declares it. **Delete stage** stays at the bottom. A stage may also
 have a `prompt_file`, which the page shows as a read-only path and a save
 keeps. **Move up** and **Move down** sit above it.
+
+Choosing a stage card in the drawing shows the Properties tab, so **Delete
+stage**, **Move up** and **Move down** are in front of the person who just
+picked the card. The ask waits while the caret is in the YAML box, so the
+tabs do not move out from under someone typing there.
+
+**Deleting a stage** happens in two places, through one path:
+
+- **Delete stage** in Properties.
+- **Delete** or **Backspace** on a stage card in the drawing.
+
+Both refuse for the same reasons, and the button carries each as its tooltip:
+a recipe keeps at least one stage, the keys of a stage cannot change while a
+raw edit is pending, and nothing changes while a save is in flight. A refused
+key says the reason in a warning the person can dismiss, because a key press
+has no tooltip to read. A delete says `Deleted stage <name>. Undo brings it
+back.` in the one live region, and **Undo** does bring it back.
 
 The **YAML** pane edits the whole file. Typing over it freezes Add and every
 stage field until that raw edit is saved or typed back. **Save** writes the

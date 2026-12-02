@@ -1090,7 +1090,7 @@ describe('DesignView, the Properties tab', () => {
     expect(nameInput().value).toBe('review');
     expect(document.activeElement).toBe(nameInput());
     expect(screen.getByTestId('designer-live').textContent).toBe(
-      'Stage draft deleted.',
+      'Deleted stage draft. Undo brings it back.',
     );
     expect(isOff(button('Delete stage'))).toBe(true);
   });
@@ -1109,7 +1109,7 @@ describe('DesignView, the Properties tab', () => {
     expect(nameInput().value).toBe('draft');
     expect(document.activeElement).toBe(nameInput());
     expect(screen.getByTestId('designer-live').textContent).toBe(
-      'Stage review deleted.',
+      'Deleted stage review. Undo brings it back.',
     );
   });
 
@@ -2995,5 +2995,146 @@ describe('DesignView, the lines named while the text is typed over', () => {
     await checkNow(scheduler);
 
     expect(noteOf()).toContain('stage draft');
+  });
+});
+
+describe('DesignView, deleting a stage from the drawing', () => {
+  // The card React Flow draws a stage on, which is what takes the keys.
+  const card = (name: string) =>
+    screen.getByTestId(`node-stage-${name}`).parentElement!;
+
+  const liveText = () => screen.getByTestId('designer-live').textContent;
+
+  async function pressOn(element: HTMLElement, key: string) {
+    await act(async () => {
+      fireEvent.keyDown(element, { key });
+    });
+  }
+
+  it('deletes the stage of the card the key was pressed on', async () => {
+    drawn();
+    await settle();
+
+    await pressOn(card('draft'), 'Delete');
+
+    expect(screen.queryByTestId('node-stage-draft')).toBeNull();
+    expect(screen.getByTestId('node-stage-review')).toBeTruthy();
+    expect(liveText()).toContain('Deleted stage draft. Undo brings it back.');
+  });
+
+  it('takes Backspace for the same ask', async () => {
+    drawn();
+    await settle();
+
+    await pressOn(card('review'), 'Backspace');
+
+    expect(screen.queryByTestId('node-stage-review')).toBeNull();
+  });
+
+  it('brings the stage back with Undo', async () => {
+    drawn();
+    await settle();
+    await pressOn(card('draft'), 'Delete');
+
+    await act(async () => {
+      fireEvent.click(button('Undo'));
+    });
+
+    expect(screen.getByTestId('node-stage-draft')).toBeTruthy();
+    expect(screen.getByTestId('node-stage-review')).toBeTruthy();
+  });
+
+  it('refuses the last stage and says why, leaving it where it is', async () => {
+    drawn();
+    await settle();
+    await pressOn(card('draft'), 'Delete');
+
+    await pressOn(card('review'), 'Delete');
+
+    expect(screen.getByTestId('node-stage-review')).toBeTruthy();
+    expect(screen.getByTestId('delete-refused').textContent).toContain(
+      'A recipe needs at least one stage.',
+    );
+    expect(liveText()).toContain('A recipe needs at least one stage.');
+  });
+
+  it('deletes nothing for a key pressed in a box a person types in', async () => {
+    drawn();
+    await settle();
+    await openProperties();
+
+    await pressOn(nameInput(), 'Delete');
+
+    expect(screen.getByTestId('node-stage-draft')).toBeTruthy();
+  });
+
+  it('writes the recipe without the stage when Save follows the key', async () => {
+    const { edits } = drawn();
+    await settle();
+
+    await pressOn(card('draft'), 'Delete');
+    await act(async () => {
+      fireEvent.click(button('Save'));
+    });
+
+    const written = edits.save.mock.calls[0]?.[0] ?? '';
+    expect(written).toContain('name: review');
+    expect(written).not.toContain('name: draft');
+  });
+});
+
+describe('DesignView, choosing a stage card', () => {
+  const card = (name: string) =>
+    screen.getByTestId(`node-stage-${name}`).parentElement!;
+
+  const selectedTab = () =>
+    screen
+      .getAllByRole('tab')
+      .find((one) => one.getAttribute('aria-selected') === 'true')?.textContent;
+
+  it('shows the Properties tab, so Delete stage and the moves are in view', async () => {
+    drawn();
+    await settle();
+    expect(selectedTab()).toBe('YAML');
+
+    await act(async () => {
+      fireEvent.click(card('draft'));
+    });
+
+    expect(selectedTab()).toBe('Properties');
+    expect(button('Delete stage')).toBeTruthy();
+    expect(button('Move down')).toBeTruthy();
+  });
+
+  it('shows the keys of the card that was clicked', async () => {
+    drawn();
+    await settle();
+
+    await act(async () => {
+      fireEvent.click(card('review'));
+    });
+
+    expect(selectedTab()).toBe('Properties');
+    expect(nameInput().value).toBe('review');
+  });
+
+  it('leaves the tabs alone while the YAML pane is being typed in', async () => {
+    drawn();
+    await settle();
+    const box = screen.getByTestId('yaml-text') as HTMLTextAreaElement;
+    await act(async () => box.focus());
+
+    // Adding a stage asks for its keys; the ask waits while the caret is in
+    // the box, so the text the person is typing stays in front of them.
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: /^Add agent-/,
+        }) as HTMLButtonElement,
+      );
+    });
+
+    expect(selectedTab()).toBe('YAML');
+    expect(document.activeElement).toBe(box);
   });
 });

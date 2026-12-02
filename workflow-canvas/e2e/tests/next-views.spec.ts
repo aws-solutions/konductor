@@ -179,7 +179,7 @@ test('deletes a stage from Properties and focuses its neighbour', async ({
   await expect(name).toHaveValue('draft');
   await expect(name).toBeFocused();
   await expect(canvas.page.getByTestId('designer-live')).toHaveText(
-    'Stage review deleted.',
+    'Deleted stage review. Undo brings it back.',
   );
   await expect(
     properties.getByRole('button', { name: 'Delete stage' }),
