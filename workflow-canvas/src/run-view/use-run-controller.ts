@@ -15,6 +15,8 @@ import {
   type RunProgress,
 } from '../execution/core/run-progress';
 import type { FollowedRun } from '../execution/core/run-follow';
+import type { StageSpans } from '../execution/core/stage-clock';
+import { useStageClock } from '../execution/use-stage-clock';
 import type { ReadEvents } from '../run-client/follow-run-events';
 import {
   useFollowRun,
@@ -118,8 +120,27 @@ export interface RunController {
   readonly progress: RunProgress | undefined;
   /** Whether the run has ended, which the stages and the console say too. */
   readonly ended: boolean;
+  /**
+   * A run of this workflow is going and the page is following it. The header
+   * swaps Run for Stop run on this, and not on `lifecycle.active`: a start
+   * whose outcome is unknown is a run at risk, but the page cannot say one is
+   * going, so Run stays there and says why it is off.
+   */
+  readonly runGoing: boolean;
   /** The id of the run being followed, so a view can key its state on it. */
   readonly runId: string | undefined;
+  /**
+   * How long the page has watched each stage of the run be at work. The
+   * contract times the run and not its stages, so these are the page's own
+   * record of what it saw; `watchStages` says what it leaves out.
+   */
+  readonly stageSpans: StageSpans;
+  /**
+   * The time the elapsed figures are read against, in milliseconds. It moves
+   * while the run goes on and stops with it, so every elapsed time on the
+   * page is read against one clock.
+   */
+  readonly nowMs: number;
   /**
    * Whether the person has typed a goal or asked for a run, so the Goal box
    * holds back its error until then.
@@ -328,6 +349,7 @@ export function useRunController({
     now: ports.now,
     ticking: status === 'following' && !runFinished,
   });
+  const stageSpans = useStageClock({ runId, run, now: ports.now });
   const decision = {
     start: started,
     runFinished,
@@ -391,7 +413,10 @@ export function useRunController({
     history,
     progress,
     ended: status === 'finished',
+    runGoing: runId !== undefined && !runFinished && !unfollowed,
     runId,
+    stageSpans,
+    nowMs: clockNow,
     goalTouched: own?.goal !== undefined || started.kind !== 'idle',
     canFollowAgain: status === 'failed',
     lifecycle,
