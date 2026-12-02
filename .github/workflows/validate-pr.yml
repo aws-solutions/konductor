@@ -153,18 +153,6 @@ jobs:
       - name: Run the skill shell tests (make test-skills-sh)
         run: make test-skills-sh
 
-      - name: Set up Node.js 22
-        # package.json "engines" requires Node 22 or newer; the runner's default
-        # Node may be older. This also sets the Node that later steps use.
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 22
-
-      - name: Run the skill benchmark tests (make bench-check)
-        # scripts/bench/ is tested against committed fixtures only. No network,
-        # no AWS credentials and no model call; needs just Node 22 (set up above).
-        run: make bench-check
-
       - name: Set up Rust toolchain
         uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
 
@@ -301,3 +289,29 @@ jobs:
         run: |
           rustup toolchain install "$RUST_LINT_TOOLCHAIN" --profile minimal -c clippy -c rustfmt
           make lint CARGO="cargo +$RUST_LINT_TOOLCHAIN"
+
+      # The benchmark steps come last on purpose. Setting up Node 22 changes the
+      # Node every later step uses, so the steps above keep the runner's default,
+      # and a benchmark failure cannot hide the results of the checks above it.
+      - name: Set up Node.js 22
+        # package.json "engines" requires Node 22 or newer; the runner's default
+        # Node may be older.
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Run the skill benchmark tests (make bench-check)
+        # scripts/bench/ is tested against committed fixtures only. No network,
+        # no AWS credentials and no model call; needs just Node 22 (set up above).
+        # The tests that read the real agents/ and skills/ are in the next step.
+        run: make bench-check
+
+      - name: Check the benchmark against the real agents and skills (make bench-live-check)
+        # Reads agents/, skills/ and bench/baselines/ as they are on this PR.
+        # Another PR can change those on its own (an agent prompt, a renamed
+        # skill) and break this check without touching the benchmark, so a
+        # failure is an annotation on the PR, not a failed check. Update the
+        # baselines or the test it names in the PR that causes it, or in a
+        # follow-up.
+        run: |
+          make bench-live-check || echo "::warning title=Benchmark live check failed::make bench-live-check failed. A skill or agent prompt change may need a benchmark update; see the step log."

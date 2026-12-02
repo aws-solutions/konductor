@@ -1018,6 +1018,10 @@ Each stop prints a `STOP <kind>: <reason>` line to the run's log and returns it 
 
 The script uses only what the Crew sandbox allows: no import, a fixed set of builtins and no `str.format`. `tests/scripts/bench/crew-workflow.test.js` runs it against a stub `ctx` (`tests/scripts/bench/workflow-stub.py`) with the same builtins, and runs the Quickstart loop with the stub provider. The workflow tests need `python3` and skip without it.
 
+## Tests
+
+`npm run test:bench` runs every test in `tests/scripts/bench/`. CI splits them in two. `make bench-check` runs the tests that use the committed fixtures only, and a failure fails the PR. `make bench-live-check` runs the tests that read the real `agents/`, `skills/` and `bench/baselines/` (`baselines-committed.test.js` and `real-agent-specs.test.js`). Other PRs change those files on their own, so a failure there is a warning on the PR, not a failed check. The PR that renames or removes a skill, or rewords an agent prompt, fixes the baselines or the list the failing test names (for example `REFUSED_REAL_PAIRS`, `SKILLS_WITH_REFUSED_AGENT`), or a follow-up does.
+
 ## Not built yet
 
 `plan` does not price the dose ladder: `plan --skills dose-ladder` exits 64. Before it names a ladder job, `next` checks the limits the job and the ledger enforce: the job's upper estimate (p90) on top of this run's spend and reservations must fit `max_usd`, and on top of the ledger's total and reservations `total_cap_usd`, with a figure at exactly a limit allowed; otherwise `next` answers `stop` with kind `spend`. A ledger that cannot be parsed is a `refused` stop; one that exists but cannot be opened ends the command with exit 74. The ledger still refuses every call past a limit.
