@@ -197,6 +197,33 @@ function dropIndex(root: HTMLElement, y: number): number {
   return found < 0 ? stages.length : found;
 }
 
+/**
+ * Moves the focus on once the card whose stage was asked to go has gone: to
+ * the card that took its place, or to the one before it, or to the drawing
+ * itself when the card deleted was the only one left in it.
+ *
+ * The drawing loses the card a render after the ask, so this waits for it,
+ * and an ask that was refused leaves the card where it is and the focus with
+ * it. Three frames are plenty for the render and bound the wait.
+ */
+function focusWhenGone(
+  root: HTMLElement,
+  nodeId: string,
+  place: number,
+  tries = 3,
+): void {
+  const stages = stageElements(root);
+  if (stages.some((stage) => stage.dataset.id === nodeId)) {
+    if (tries > 0) {
+      requestAnimationFrame(() =>
+        focusWhenGone(root, nodeId, place, tries - 1),
+      );
+    }
+    return;
+  }
+  (stages[place] ?? stages[place - 1] ?? root).focus();
+}
+
 function markDrop(root: HTMLElement, index?: number): void {
   const stages = stageElements(root);
   for (const stage of stages) {
@@ -290,22 +317,17 @@ export function WorkflowCanvas({
     },
     [deleteReason, linking],
   );
-  // Deletes the stage of the card the key was pressed on. The card may still
-  // be there afterwards: a recipe keeps its last stage, and a frozen recipe
-  // or one with a save in flight takes no change. So the focus moves only
-  // once the card is gone, to the card that took its place, or to the last
-  // one when the card deleted was the last.
+  // Deletes the stage of the card the key was pressed on, and moves the focus
+  // on once that card has gone. The card may stay: a recipe keeps its last
+  // stage, and a frozen recipe or one with a save in flight takes no change.
   const deleteStage = useCallback(
     (card: HTMLElement) => {
       const nodeId = card.dataset.id;
       if (nodeId === undefined || !deletion) return;
-      const place = stageElements(root.current ?? document.body).indexOf(card);
+      const held = root.current ?? document.body;
+      const place = stageElements(held).indexOf(card);
       deletion.onDelete(nodeId);
-      requestAnimationFrame(() => {
-        const stages = stageElements(root.current ?? document.body);
-        if (stages.some((stage) => stage.dataset.id === nodeId)) return;
-        stages[Math.min(place, stages.length - 1)]?.focus();
-      });
+      requestAnimationFrame(() => focusWhenGone(held, nodeId, place));
     },
     [deletion],
   );
@@ -625,6 +647,10 @@ export function WorkflowCanvas({
           className="wf-canvas"
           role="region"
           aria-label="Recipe graph"
+          /* The focus lands here when the last card of the drawing goes, so
+             it stays inside the drawing rather than falling to the page. It
+             is no tab stop: -1 keeps it out of the tab order. */
+          tabIndex={-1}
           onClick={onClick}
           onKeyDown={onKeyDown}
           onDragOver={onDragOver}

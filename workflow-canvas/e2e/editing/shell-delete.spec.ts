@@ -60,6 +60,22 @@ test('moves the focus to the card that took the deleted one’s place', async ({
   await expect(card(designer, 'review')).toBeFocused();
 });
 
+test('moves the focus to the card before it when the last card goes', async ({
+  designer,
+}) => {
+  await card(designer, 'draft').click();
+  await designer.page.keyboard.press('Delete');
+  await expect(card(designer, 'draft')).toHaveCount(0);
+
+  // `review` is the last card now, so the focus falls back to the card
+  // before the place it held.
+  await card(designer, 'review').focus();
+  await designer.page.keyboard.press('Delete');
+
+  await expect(designer.stage('review')).toBeVisible();
+  await expect(card(designer, 'review')).toBeFocused();
+});
+
 test('brings a stage deleted by key back with Undo', async ({ designer }) => {
   await card(designer, 'draft').click();
   await designer.page.keyboard.press('Delete');
