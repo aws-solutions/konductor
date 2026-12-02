@@ -78,8 +78,8 @@ For code changes, follow these phases in order. Do not skip phases, except as th
 After generating an artifact (a design doc, a plan, a policy, infrastructure code, an API model or user-facing text):
 
 1. Run the checker for the artifact: the one your orchestrator's Verification Protocol or the Direct Work rules name or, as a specialist, the one your brief or your own prompt names.
-2. The checker must pass before you present the artifact: no CRITICAL or IMPORTANT finding, or the pass verdict the checker defines, or item 3 stopped the loop. If your skill tool does not list that checker, do not present the artifact as verified: an orchestrator spawns the reviewer the Direct Work rules name, and a specialist names the artifact type and says in its reply that its checker has not run. If no checker applies, say so in the evidence and name what you checked instead.
-3. If the checker does not pass (CRITICAL or IMPORTANT findings, or a failing score or verdict such as a score below 3 or BLOCKED), fix and re-run. When an SOP drives the artifact's review loop and sets its own limit, that limit and its stop handling win, as in the checker skills. When no SOP drives the loop, or the SOP sets no limit, run each checker at most 3 times in total: one run and two re-runs after fixes. Only failing runs count. A checker's own round cap counts toward this limit. If it still does not pass after the third run, stop: present the artifact with each open finding under "Left for the author" and what would close it, and do not report PASS. When no SOP limit applies and the orchestrator's rules treat a checker's findings as review findings (Direct Work does), the review ceilings in its Verification Protocol win: one fix and one re-check.
+2. The checker must pass before you present the artifact: no CRITICAL or IMPORTANT finding, or the pass verdict the checker defines, or item 3 left it under `UNRESOLVED:`. If your skill tool does not list that checker, do not present the artifact as verified: an orchestrator spawns the reviewer the Direct Work rules name, and a specialist names the artifact type and says in its reply that its checker has not run. If no checker applies, say so in the evidence and name what you checked instead.
+3. If the checker does not pass (a CRITICAL or IMPORTANT finding, or a failing score or verdict such as a score below 3 or BLOCKED), fix its findings once (for code, with a fresh build and test run) and re-run it once on those findings, the fix and what depends on it. When an SOP drives the artifact's review loop and sets its own round limit, that limit and its stop handling win. If a CRITICAL or IMPORTANT finding is still open, present the artifact as it is, not as verified, with each open finding under `UNRESOLVED:`; the user decides when a person can answer, and a specialist reports them in its reply (Review findings in the `constraints` skill; orchestrators: Review ceilings, Verification Protocol item 6).
 4. Include the checker's verdict in the evidence
 
 ## When You Cannot Verify
@@ -130,7 +130,7 @@ These patterns produce wrong conclusions:
 - Task declared complete with no evidence provided, except a gap named in the reply as When You Cannot Verify says
 - Test output not shown when tests were claimed to pass
 - Failing tests deleted or skipped instead of code being fixed
-- Artifact presented as verified without checker validation, unless the reply names the checker still to run or says none applies, or item 3 of Maker-Checker Integration (the 3-run cap, or an SOP's own limit, or the review ceilings) stopped the loop and the open findings are listed
+- Artifact presented as verified without checker validation, unless the reply names the checker still to run or says none applies, or item 3 of Maker-Checker Integration (an SOP's own limit, or the one fix and one re-run) left it under `UNRESOLVED:` and the open findings are listed
 
 **IMPORTANT (must fix before proceeding):**
 

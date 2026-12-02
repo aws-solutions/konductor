@@ -80,7 +80,7 @@ Do NOT use when:
 
 **Quality gate:** Score ≥ 3 required to advance to adversarial review. Score < 3 blocks advancement and requires revision.
 
-**Round cap:** when an SOP drives the loop, its own round limit and stop handling win; the cap below applies when you run the skill on its own. Score one doc at most 3 times: the first score and two re-scores after revisions. Count the rounds you run on one doc in this session. A caller that starts a fresh reviewer each round passes the round number; with none given, treat the run as round 1. If the score is still below 3 after the third scoring, stop. List the open IMPORTANT issues under "Left for the author" with what would close each one, and report that the doc is still below the gate.
+**Round cap:** when an SOP drives the loop, its own round limit and stop handling win. Otherwise score one doc at most twice: the first score and one re-score after one revision, as the review ceiling in the `constraints` skill's Review findings says. A caller that starts a fresh reviewer for the re-score passes the round number; with none given, treat the run as round 1. If the score is still below 3 after the re-score, stop. List the open IMPORTANT issues under `UNRESOLVED:` with what would close each one, and report that the doc is still below the gate.
 
 ## Pitfalls
 
