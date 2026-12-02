@@ -13,7 +13,7 @@
  * checklist, every task not excluded); 1 checklist-writer call per task read by A.
  *
  * Skill statuses: ready | rules stale | tasks stale | no baseline | no agent | invalid baseline |
- * invalid agent spec. Only the first three are planned. A skill with problems shows all of them,
+ * invalid agent spec (a spec that cannot be read, or a pair the arm builder refuses). Only the first three are planned. A skill with problems shows all of them,
  * whether or not an agent was found. Reading B is left out of the plan for a stale skill
  * or batch, because it waits for a refreshed baseline; reading A still runs. When none of the selected skills is
  * planned and no skill has a problem to report, the plan is refused with one line that names each skill and its status.
@@ -58,6 +58,7 @@ const {
   unmatchedExclusions,
 } = require('./baseline');
 const { resolveAgent, AgentSpecError } = require('./skills');
+const { checkArmSpec } = require('./arms');
 const { readLedger, checkLimits, LedgerError } = require('./ledger');
 const { readJsonFile } = require('./read-file');
 
@@ -157,10 +158,21 @@ function readExclusions({ layout, problems }) {
   }
 }
 
-/** The agent for `skill`. A spec that cannot be used adds its message to `skillProblems` and no agent is chosen. */
+/**
+ * The agent for `skill`. A spec that cannot be used, or one the arm builder would refuse for this skill (arms.js
+ * checkArmSpec, the checks `buildArms` makes before it copies anything), adds its message to `skillProblems` and no
+ * agent is chosen, so the skill is `invalid agent spec` here and not an abort at stage 1 of a run.
+ */
 function selectAgent({ layout }, skill, skillProblems) {
   try {
-    return resolveAgent(skill, { agentsDir: layout.agentsDir });
+    const choice = resolveAgent(skill, { agentsDir: layout.agentsDir });
+    if (choice.agent)
+      checkArmSpec(skill, {
+        agentsDir: layout.agentsDir,
+        agent: choice.agent,
+        controlSkillsDir: layout.controlSkillsDir,
+      });
+    return choice;
   } catch (error) {
     if (!(error instanceof AgentSpecError)) throw error;
     skillProblems.push(error.message);

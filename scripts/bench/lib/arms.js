@@ -525,6 +525,76 @@ function assertOnlyTargetDiffers(withDir, withoutDir, target) {
 }
 
 /**
+ * The checks of `buildArms` that read only the agent spec (and, when `skillsDir` is given, the skill folders), so they
+ * need no scratch folder. `plan` runs them to show a pair that `buildArms` would refuse as a status of the skill.
+ * Returns the spec, the skills of each arm and what the `without` arm loses. Throws what `buildArms` throws before it
+ * makes the scratch folder: a TypeError for a bad option, an AgentSpecError for a spec that cannot give a `without`
+ * arm, an Error for a skill the agent does not declare.
+ */
+function checkArmSpec(
+  targetSkill,
+  {
+    skillsDir,
+    agentsDir,
+    agent,
+    controlSkillsDir = CONTROL_SKILLS_DIR,
+    allowLostSkills = false,
+  },
+) {
+  requireName('skill', targetSkill);
+  requireName('agent', agent);
+  if (typeof allowLostSkills !== 'boolean')
+    throw new TypeError('allowLostSkills must be true or false');
+  const spec = loadAgentSpec(agentsDir, agent);
+  let { skillNames } = spec;
+  if (!skillNames.includes(targetSkill)) {
+    if (!isControlSkill(targetSkill, controlSkillsDir))
+      throw new Error(
+        `${targetSkill} is not declared by ${agent}; cannot build its arms`,
+      );
+    skillNames = [...skillNames, targetSkill];
+  }
+  if (skillsDir !== undefined) {
+    const sources = { skillsDir, controlSkillsDir };
+    for (const skill of skillNames) skillSourceDir(skill, sources);
+  }
+  const withoutNames = skillNames.filter((skill) => skill !== targetSkill);
+  const strippedDescription = stripDescriptionReport(
+    spec.description,
+    targetSkill,
+  );
+  if (spec.description.trim() && !strippedDescription.text)
+    throw new AgentSpecError(
+      path.join(agentsDir, agent + SPEC_SUFFIX),
+      `config.description: every clause names ${targetSkill}, so the without arm of ${agent} would have no description; reword it so part of it does not name the skill`,
+    );
+  const strippedPrompt = stripSkillReferencesReport(spec.prompt, targetSkill);
+  const lostSkills = lostSkillReferences(
+    [
+      ...strippedPrompt.dropped,
+      ...strippedPrompt.cut,
+      ...strippedDescription.dropped,
+    ],
+    withoutNames,
+  );
+  // Taking the skill under test out of a line or sentence that also names another declared skill takes that skill's
+  // instruction out of the `without` arm, so the arms would differ by more than the skill. Refused unless acknowledged.
+  if (lostSkills.length && !allowLostSkills)
+    throw new AgentSpecError(
+      path.join(agentsDir, agent + SPEC_SUFFIX),
+      `config.systemPrompt: removing every reference to ${targetSkill} for the without arm also removes the instruction about ${[...new Set(lostSkills.map((entry) => entry.skill))].join(', ')} (${JSON.stringify(lostSkills[0].text.slice(0, 120))}); reword the prompt so that skill has a line of its own`,
+    );
+  return {
+    spec,
+    skillNames,
+    withoutNames,
+    strippedDescription,
+    strippedPrompt,
+    lostSkills,
+  };
+}
+
+/**
  * Builds both arms for `targetSkill` and returns:
  *   root               the private scratch folder that holds both arms (remove it with removeArms)
  *   withDir, withoutDir  the two plugin folders, passed to Claude Code with `--plugin-dir`
@@ -567,47 +637,23 @@ function buildArms(
     throw new TypeError('buildArms needs skillsDir and agentsDir');
   if (typeof explicitInstruction !== 'boolean')
     throw new TypeError('explicitInstruction must be true or false');
-  if (typeof allowLostSkills !== 'boolean')
-    throw new TypeError('allowLostSkills must be true or false');
-  const spec = loadAgentSpec(agentsDir, agent);
-  let { skillNames } = spec;
-  if (!skillNames.includes(targetSkill)) {
-    if (!isControlSkill(targetSkill, controlSkillsDir))
-      throw new Error(
-        `${targetSkill} is not declared by ${agent}; cannot build its arms`,
-      );
-    skillNames = [...skillNames, targetSkill];
-  }
+  const {
+    spec,
+    skillNames,
+    withoutNames,
+    strippedDescription,
+    strippedPrompt,
+    lostSkills,
+  } = checkArmSpec(targetSkill, {
+    skillsDir,
+    agentsDir,
+    agent,
+    controlSkillsDir,
+    allowLostSkills,
+  });
   const sources = { skillsDir, controlSkillsDir };
-  for (const skill of skillNames) skillSourceDir(skill, sources);
-  const withoutNames = skillNames.filter((skill) => skill !== targetSkill);
-  const strippedDescription = stripDescriptionReport(
-    spec.description,
-    targetSkill,
-  );
-  if (spec.description.trim() && !strippedDescription.text)
-    throw new AgentSpecError(
-      path.join(agentsDir, agent + SPEC_SUFFIX),
-      `config.description: every clause names ${targetSkill}, so the without arm of ${agent} would have no description; reword it so part of it does not name the skill`,
-    );
-  const strippedPrompt = stripSkillReferencesReport(spec.prompt, targetSkill);
   const withoutDescription = strippedDescription.text;
   const withoutPrompt = strippedPrompt.text + ANSWER_STYLE_RULE;
-  const lostSkills = lostSkillReferences(
-    [
-      ...strippedPrompt.dropped,
-      ...strippedPrompt.cut,
-      ...strippedDescription.dropped,
-    ],
-    withoutNames,
-  );
-  // Taking the skill under test out of a line or sentence that also names another declared skill takes that skill's
-  // instruction out of the `without` arm, so the arms would differ by more than the skill. Refused unless acknowledged.
-  if (lostSkills.length && !allowLostSkills)
-    throw new AgentSpecError(
-      path.join(agentsDir, agent + SPEC_SUFFIX),
-      `config.systemPrompt: removing every reference to ${targetSkill} for the without arm also removes the instruction about ${[...new Set(lostSkills.map((entry) => entry.skill))].join(', ')} (${JSON.stringify(lostSkills[0].text.slice(0, 120))}); reword the prompt so that skill has a line of its own`,
-    );
   const agentsJson = {
     with: JSON.stringify({
       [agent]: {
@@ -714,6 +760,7 @@ module.exports = {
   loadAgentSpec,
   isControlSkill,
   skillSourceDir,
+  checkArmSpec,
   buildArms,
   removeArms,
 };
