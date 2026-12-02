@@ -167,9 +167,23 @@ test('rules_sha256 is the hash of the rules.json bytes that were written, in eve
 });
 
 test('a rule the vote dropped keeps the bucket of its class in the sidecar with kept false, and has no item', () => {
+  // A ninth rule, generic and dropped, that no task uses: its bucket must be its class's (guard), not value or out.
+  const rules = fixture.rulesFile();
+  const votes = fixture.votesEntry();
+  rules.rules.push({
+    ...rules.rules[4],
+    id: fixture.ruleId(9),
+    outcome: 'The answer states when the entry will be filed.',
+  });
+  votes.rules.push({ id: fixture.ruleId(9), class: 'generic', kept: false });
   const buckets = JSON.parse(
-    textOf(emitBaseline(input()), 'tasks-b1.buckets.json'),
+    textOf(emitBaseline(input({ rules, votes })), 'tasks-b1.buckets.json'),
   );
+  assert.deepEqual(buckets.rules[fixture.ruleId(9)], {
+    class: 'generic',
+    kept: false,
+    bucket: 'guard',
+  });
   assert.deepEqual(buckets.rules[fixture.ruleId(8)], {
     class: 'useful',
     kept: false,

@@ -451,6 +451,14 @@ test('bundle gate: signals are measured on the requirement, not on the examples 
       'Names the owner (for example Dana, Tom, Priya, Sam or Omar) of the open action, such as the dock survey, the quote, the lease, the van and the badge system.',
     ),
   );
+  // The tail after "such as" is long and holds a list; counted, it would be a long item with a list in it.
+  const illustrated = `Names the owner of the open action, such as ${'the dock survey, the insurance quote, the van lease, the badge system, the supplier call, '.repeat(2)}and the shelving layout.`;
+  noProblems(bundled(illustrated));
+  assert.equal(
+    bundled(illustrated.replace('such as', 'and also')).length,
+    1,
+    'the same words, not introduced as an illustration, are a bundle',
+  );
 });
 
 test('bundle gate: one signal alone is not a bundle, and a thousands separator is not a list comma', () => {

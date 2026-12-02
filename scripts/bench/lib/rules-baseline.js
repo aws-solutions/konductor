@@ -207,7 +207,6 @@ function emitBaseline(
       { name: `tasks-${batch}.buckets.json`, text: renderJson(bucketsFile) },
     );
   }
-  if (problems.length) fail();
 
   // The manifest check at commit time refuses credential-shaped text, home paths and stray 12-digit numbers; finding
   // them here costs a repair call, finding them later costs a person.

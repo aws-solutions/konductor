@@ -256,6 +256,28 @@ const BREAKS = [
     /value items \(2\) are not the majority of 5/,
   ],
   [
+    'value items that are exactly half of the checklist',
+    (tasks) => {
+      const [first, second, third] = tasks[0].rubric;
+      const guard = (text) => ({
+        bucket: 'guard',
+        rule_id: ruleId(6),
+        text,
+      });
+      tasks[0].rubric = [
+        first,
+        second,
+        third,
+        { ...third, rule_id: ruleId(4), text: 'A fourth value item here.' },
+        guard('A guard item number one.'),
+        guard('A guard item number two.'),
+        guard('A guard item number three.'),
+        guard('A guard item number four.'),
+      ];
+    },
+    /value items \(4\) are not the majority of 8/,
+  ],
+  [
     'one distinct value rule',
     (tasks) => {
       tasks[0].rubric = tasks[0].rubric.map((item) =>
@@ -843,6 +865,37 @@ test('closeness: a copied request is 1 on both measures, different requests of o
   assert.ok(apart.shingle < 0.1, `shingle ${apart.shingle}`);
   assert.ok(apart.words < 0.3, `words ${apart.words}`);
   assert.deepEqual(checks.closeness('', first), { shingle: 0, words: 0 });
+});
+
+test('avoidProblems: each measure refuses on its own, at its own limit', () => {
+  const avoid = firstSet();
+  const [first] = fixture.PROMPTS;
+  const filler = Array.from(
+    { length: 80 },
+    (unused, index) => `unrelated${index}`,
+  ).join(' ');
+  // A copied opening and a lot of new material: runs of words repeat, the vocabulary mostly does not.
+  const copiedOpening = [
+    { id: 'n1', title: 'T1', prompt: `${first.split('. ')[0]}. ${filler}` },
+  ];
+  const byRuns = checks.avoidProblems(copiedOpening, avoid).problems.join('\n');
+  assert.match(byRuns, /4-word overlap/);
+  assert.doesNotMatch(byRuns, /shared content words/);
+  // Two thirds of the same words in reverse order: no run repeats, most of the vocabulary does.
+  const shuffled = [
+    {
+      id: 'n2',
+      title: 'T2',
+      prompt: first
+        .split(' ')
+        .reverse()
+        .slice(0, Math.floor((first.split(' ').length * 2) / 3))
+        .join(' '),
+    },
+  ];
+  const byWords = checks.avoidProblems(shuffled, avoid).problems.join('\n');
+  assert.match(byWords, /shared content words/);
+  assert.doesNotMatch(byWords, /4-word overlap/);
 });
 
 test('avoidProblems: a repeat, a light rewording of the same facts and an equal title are named with the first-set task', () => {
