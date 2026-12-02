@@ -415,13 +415,13 @@ function setup(dir, { batches = BATCHES, stored, fresh } = {}) {
   return { layout, ids, collect };
 }
 
-function trimCommand(dir, collect, args = []) {
+function trimCommand(dir, collect, args = [], nextOptions = {}) {
   const io = capture();
   const code = bench.main(
     ['trim', '--run', RUN, '--root', dir, ...args],
     io,
     {},
-    { collect },
+    { collect, ...nextOptions },
   );
   return { code, io, line: io.text ? JSON.parse(io.text) : null };
 }
@@ -616,6 +616,104 @@ test('trim --dry-run prints the same decisions and writes nothing', () =>
       dry.line,
     );
     assert.notDeepEqual(snapshot(dir), before);
+  }));
+
+const TRIM_DAY = '2026-12-02';
+const trimClock = () => Date.parse(`${TRIM_DAY}T10:00:00Z`);
+const tasksOf = (layout, batch) =>
+  helpers.readJson(layout.tasksFile(SKILL, batch));
+
+test('trim: records the trim in each task file it rewrites, and only in those', () =>
+  helpers.withTmp((dir) => {
+    const { layout, ids, collect } = setup(dir);
+    const { code, io, line } = trimCommand(dir, collect, [], {
+      now: trimClock,
+    });
+    assert.equal(code, 0, io.errors);
+    const droppedIn = (batch) =>
+      line.skills[SKILL][batch].dropped.map((entry) => entry.id);
+    assert.deepEqual(tasksOf(layout, 'b1').trims, [
+      {
+        run_id: RUN,
+        threshold: 4.8,
+        min_per_batch: 5,
+        date: TRIM_DAY,
+        dropped: [ids.b1[2], ids.b1[3], ids.b1[6]],
+      },
+    ]);
+    assert.deepEqual(tasksOf(layout, 'b2').trims, [
+      {
+        run_id: RUN,
+        threshold: 4.8,
+        min_per_batch: 5,
+        date: TRIM_DAY,
+        dropped: droppedIn('b2'),
+      },
+    ]);
+    assert.equal(
+      Object.hasOwn(tasksOf(layout, 'b3'), 'trims'),
+      false,
+      'a batch the trim left alone has no entry',
+    );
+    // The record is part of the baseline: the manifest holds its hash and the formats accept it.
+    assert.deepEqual(verifyBaselines(layout).problems, []);
+  }));
+
+test('trim: the record carries the threshold and minimum the command was given', () =>
+  helpers.withTmp((dir) => {
+    const { layout, collect } = setup(dir);
+    const { code, io, line } = trimCommand(
+      dir,
+      collect,
+      ['--threshold', '4.9', '--min-per-batch', '6'],
+      { now: trimClock },
+    );
+    assert.equal(code, 0, io.errors);
+    for (const [batch, summary] of Object.entries(line.skills[SKILL])) {
+      if (!summary.dropped.length) continue;
+      const [record] = tasksOf(layout, batch).trims;
+      assert.equal(record.threshold, 4.9, batch);
+      assert.equal(record.min_per_batch, 6, batch);
+      assert.deepEqual(
+        record.dropped,
+        summary.dropped.map((entry) => entry.id),
+        batch,
+      );
+    }
+  }));
+
+test('trim --dry-run records nothing in the task files', () =>
+  helpers.withTmp((dir) => {
+    const { layout, collect } = setup(dir);
+    const { code } = trimCommand(dir, collect, ['--dry-run'], {
+      now: trimClock,
+    });
+    assert.equal(code, 0);
+    for (const batch of ['b1', 'b2', 'b3'])
+      assert.equal(Object.hasOwn(tasksOf(layout, batch), 'trims'), false);
+  }));
+
+test('trim: a later trim adds its entry after the earlier ones, and the earlier entries stay as they were', () =>
+  helpers.withTmp((dir) => {
+    const { layout, ids, collect } = setup(dir);
+    const earlier = {
+      run_id: 'earlier-run',
+      threshold: 4.8,
+      min_per_batch: 5,
+      date: '2026-11-17',
+      dropped: ['brew-log-rules-gone'],
+    };
+    const file = layout.tasksFile(SKILL, 'b1');
+    helpers.write(file, { ...tasksOf(layout, 'b1'), trims: [earlier] });
+    writeManifest(layout);
+    const { code, io } = trimCommand(dir, collect, [], { now: trimClock });
+    assert.equal(code, 0, io.errors);
+    const { trims } = tasksOf(layout, 'b1');
+    assert.equal(trims.length, 2);
+    assert.deepEqual(trims[0], earlier);
+    assert.equal(trims[1].run_id, RUN);
+    assert.deepEqual(trims[1].dropped, [ids.b1[2], ids.b1[3], ids.b1[6]]);
+    assert.deepEqual(verifyBaselines(layout).problems, []);
   }));
 
 test('trim: a task file with nothing to drop is left alone and the manifest is unchanged', () =>
