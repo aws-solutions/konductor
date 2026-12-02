@@ -629,9 +629,10 @@ impl SkillLookupServer {
 
     /// Reads `<skill>/references/<file>` for `get_skill`: the same response shape as a skill body,
     /// under the same ceiling. The file must be a plain `.md` name (`.md` is added to a name with
-    /// no `.` in it), and its canonical path must stay inside the skill's own `references/` folder, which must itself stay inside the skill's
-    /// folder, so a `..` name or a symlink cannot reach another file. The skill part follows the
-    /// skill lookup (case-insensitive, `--skill-name-filter` applies).
+    /// no `.` in it), and its canonical path must stay inside the skill's own `references/`
+    /// folder, which must itself stay inside the skill's folder, so a `..` name or a symlink
+    /// cannot reach another file. The skill part follows the skill lookup (case-insensitive,
+    /// `--skill-name-filter` applies).
     fn get_skill_reference(
         &self,
         name: &str,
