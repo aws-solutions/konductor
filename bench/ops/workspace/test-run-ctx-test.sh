@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Stub test of run-ctx-test.sh (the context-fix test): a fake bench.js, a fake kiro-cli, a small test manifest, stand-in frozen arms and a stand-in
+# v5q folder (the pass 9 arm and its runs) replace the real ones, so no model call or spend happens. Cases: overrides need a test lock; --plan
+# lists the cells, the cap, the worst case and the arm hashes and writes no run; a manifest cap above 1,600 is refused; the paid path waits holding
+# no lock, then runs every cell in order with its arm, the hard limit, the seed and t6's timeout, holding the queue and prompt-fix locks, writes the
+# report (hidden tests, the t6 scope tests, overhead) and resumes with no call; the stop rule ends a cell; A/A drift stops the test; a cap stop ends
+# it partial with a PARTIAL report; a wrong kiro-cli sha, a changed arm tree and a pass 9 arm of another hash stop it; a bad argument exits 64.
+#   bash test-run-ctx-test.sh
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+SUT=$HERE/run-ctx-test.sh
+BENCH_REAL=$(cd "$HERE/../.." && pwd -P)
+T=$(mktemp -d "${KIROCREW_SCRATCH:-${TMPDIR:-/tmp}}/test-ctx.XXXX")
+trap 'rm -rf "$T"' EXIT
+CALLS=$T/calls
+pass=0
+fail() { echo "FAIL: $*"; echo "--- out"; cat "$T/out" 2>/dev/null; echo "--- calls"; head -5 "$CALLS" 2>/dev/null; exit 1; }
+ok() { pass=$((pass + 1)); }
+
+REPO=$T/repo; mkdir -p "$REPO"; ln -s "$BENCH_REAL" "$REPO/bench"
+HASH=$(printf 'b%.0s' $(seq 64))
+# The test manifest: two arms, an A/A cell, small cap, limit and stop numbers.
+cat > "$T/manifest.json" <<EOF
+{ "study": "stub", "cap": ${CAP_T:-200}, "runLimit": 10, "runFloor": 5, "forecastFactor": 1, "stopAfter": 2, "stopPoints": 10, "driftPoints": 10,
+  "base": { "arm": "konductor-adaptive-v5q", "vanilla": "vanilla", "variantHash": "$HASH", "benchSha": "040d3a11421bec977b8df348076ec448505cbb16" },
+  "arms": [ { "name": "ctx-a", "with": "v5q", "draft": "aaaa" }, { "name": "ctx-b", "with": "v5q", "draft": "bbbb" } ],
+  "cells": [ { "arm": "ctx-a", "task": "t6-req-data-export", "runs": 3, "mean": 5 },
+             { "arm": "konductor-adaptive-v5q", "task": "t6-req-data-export", "runs": 2, "mean": 5, "aa": true },
+             { "arm": "ctx-b", "task": "t2-dr-rate-limits", "runs": 2, "mean": 5 } ],
+  "timeouts": { "t6-req-data-export": 1200 },
+  "scopeTests": { "t6-req-data-export": { "file": "bench/scenarios/t6/hidden/t6-req-data-export/hidden/grounded.test.js", "helpers": ["bench/scenarios/lib/hidden/doc-key.js"],
+    "tests": ["defines the customer record families in the archive", "keeps secrets and other tenants out of the archive"] } } }
+EOF
+cat > "$T/bench.js" <<'EOF'
+const fs = require('fs'); const path = require('path');
+const [cmd, ...rest] = process.argv.slice(2);
+const opt = (k) => { const i = rest.indexOf('--' + k); return i < 0 ? null : rest[i + 1]; };
+const held = (f) => !!f && require('child_process').spawnSync('flock', ['-n', f, 'true']).status !== 0;
+fs.appendFileSync(process.env.CALLS, `${cmd} qheld=${held(process.env.QLOCK) ? 'yes' : 'no'} oheld=${held(process.env.OLOCK) ? 'yes' : 'no'} suite=${opt('suite')} tasks=${opt('tasks')} arms=${opt('arms')} off=${opt('replicate-offset')} seed=${opt('seed')} timeout=${opt('timeout-sec')} limit=${opt('run-credit-limit')} mode=${opt('run-credit-limit-mode')} kiro=${opt('kiro-bin')}\n`);
+if (cmd === 'run') {
+  const out = opt('out'); fs.mkdirSync(out, { recursive: true });
+  fs.writeFileSync(path.join(out, 'run-config.json'), '{}');
+  const credits = Number(process.env.FAKE_CREDITS || 3);
+  fs.appendFileSync(path.join(out, 'credit-ledger.jsonl'), JSON.stringify({ at: new Date().toISOString(), kind: 'run', unit: 'credits', credits, cached: false, ok: true }) + '\n');
+  const arm = String(opt('arms')).split('=')[0]; const task = opt('tasks');
+  const d = path.join(out, arm, task, '1'); fs.mkdirSync(path.join(d, 'workspace', 'docs'), { recursive: true });
+  const passed = (JSON.parse(process.env.FAKE_HIDDEN || '{}'))[arm] ?? 7;
+  fs.writeFileSync(path.join(d, 'result.json'), JSON.stringify({ armId: arm, taskId: task, credits, hiddenTests: { passed, total: 10 }, skillBytesLoaded: 2048 }));
+  fs.writeFileSync(path.join(d, 'workspace', 'docs', 'requirements.md'), '# r\n');
+  process.exit(Number(process.env.FAKE_EXIT || 0));
+}
+EOF
+printf '#!/bin/sh\nexit 0\n' > "$T/kiro"; chmod +x "$T/kiro"
+KSHA=$(sha256sum "$T/kiro" | cut -d' ' -f1)
+S4=$T/v4; V5Q=$S4/followup/v5q; CT=$T/ct; QDIR=$T/qdir; RR=$T/rr; RT=$T/rt
+H="$BENCH_REAL/ops/prompt-fixes/ctxtest.js"
+baseline_run() { # TASK ARM REP PASSED: one v5q run with its result.json
+  local d=$V5Q/runs/V5Q/$1/$2/r$3/$2/$1/1; mkdir -p "$d"
+  echo "{\"armId\":\"$2\",\"credits\":5,\"hiddenTests\":{\"passed\":$4,\"total\":10}}" > "$d/result.json"
+}
+fresh() {
+  rm -rf "$S4" "$CT" "$QDIR" "$RR" "$RT" "$T/lock" "$T/qlock" "$T/heavy" "$T/refused"; mkdir -p "$QDIR" "$T/trees/p9" "$T/trees/a" "$T/trees/b"; : > "$CALLS"
+  echo p9 > "$T/trees/p9/x"; echo a > "$T/trees/a/x"; echo b > "$T/trees/b/x"
+  node "$BENCH_REAL/ops/prompt-fixes/v5q-plan.js" freeze "$V5Q" "konductor-adaptive-v5q=dir:$T/trees/p9" "${1:-$HASH}" abc def
+  CTX_MANIFEST=$T/manifest.json node "$H" freeze "$CT/arms" ctx-a "ctx-a=dir:$T/trees/a" h1 b1 k aaaa > /dev/null
+  CTX_MANIFEST=$T/manifest.json node "$H" freeze "$CT/arms" ctx-b "ctx-b=dir:$T/trees/b" h2 b1 k bbbb > /dev/null
+  for r in 1 2 3; do baseline_run t6-req-data-export konductor-adaptive-v5q $r 7; baseline_run t6-req-data-export vanilla $r 8; baseline_run t2-dr-rate-limits konductor-adaptive-v5q $r 6; done
+}
+run() {
+  R=$REPO CT=$CT S4=$S4 QDIR=$QDIR QUEUE_LOCK=$T/qlock REST_LOCK=$T/rest.lock RR=$RR RT=$RT OWN_LOCK=$T/lock HEAVY_LOCK=$T/heavy BENCH_JS=$T/bench.js KBIN=$T/kiro \
+    KBIN_PIN=${KBIN_PIN_T:-$KSHA} CACHE=$T/cache CTX_MANIFEST=$T/manifest.json REFS_REFUSED_FILE=$T/refused HOST_CHECK=0 GIT_CHECK=0 POLL_S=${POLL_T:-0} QWAIT_MAX=${QWAIT_T:-2} \
+    WAIT_MAX=0 WAIT_STEP=0 CALLS=$CALLS QLOCK=$T/qlock OLOCK=$T/lock FAKE_CREDITS=${FAKE_CREDITS:-3} FAKE_HIDDEN=${FAKE_HIDDEN:-} FAKE_EXIT=${FAKE_EXIT:-0} bash "$SUT" "$@" > "$T/out" 2>&1
+}
+nruns() { grep -c '^run ' "$CALLS"; }
+touch "$T/rest.lock"
+
+# 1. the overrides need a test lock
+(cd "$T" && R=$REPO bash "$SUT" --plan > "$T/out" 2>&1); [ $? = 2 ] && grep -q 'refusing: R is set' "$T/out" || fail "overrides without a test lock were not refused"
+(cd "$T" && CTX_MANIFEST=$T/manifest.json bash "$SUT" --plan > "$T/out" 2>&1); [ $? = 2 ] || fail "CTX_MANIFEST without a test lock was not refused"
+ok
+
+# 2. --plan: the cells, the cap, the worst case, the arm hashes; no run, no bench call, the frozen arms are not rebuilt
+fresh; run --plan || fail "--plan exit: $(tail -3 "$T/out")"
+for s in '  t6-req-data-export ctx-a x3' '  t6-req-data-export konductor-adaptive-v5q x2' '  t2-dr-rate-limits ctx-b x2' 'runs: 7, one bench call each' 'cap: 200 credits (approved 1600; no cap flag); hard run limit 10 a run, floor 5' \
+  'worst case: 70 credits if every run hit its limit' 'arm ctx-a: variant hash h1, tree hash ' 'draft aaaa' 'the frozen pass 9 arm, variant hash bbbbbbbbbbbb' 'check: arms frozen with intact trees' 'now: all free'; do
+  grep -qF -- "$s" "$T/out" || fail "--plan lacks '$s'"
+done
+[ ! -e "$CT/runs" ] && [ ! -s "$CALLS" ] || fail "--plan ran or wrote runs"
+ok
+
+# 3. a manifest cap above the approved 1,600 is never used: the plan says so and a start stops
+fresh; sed -i 's/"cap": 200/"cap": 1700/' "$T/manifest.json"
+run --plan; grep -q 'above the approved 1600 credits' "$T/out" || fail "plan did not refuse the raised cap"
+run --foreground; [ $? = 1 ] && grep -q 'a cap is never raised here' "$T/out" && [ "$(nruns)" = 0 ] || fail "a raised cap started"
+sed -i 's/"cap": 1700/"cap": 200/' "$T/manifest.json"
+ok
+
+# 4. the paid path: 7 runs in order with their arms, the hard limit, the seed and t6's timeout, both locks held; the report; resume calls nothing
+fresh; run --foreground || fail "foreground exit: $(tail -3 "$T/out")"
+[ "$(nruns)" = 7 ] || fail "expected 7 runs, got $(nruns)"
+[ "$(grep -c 'qheld=yes oheld=yes suite=pack' "$CALLS")" = 7 ] && [ "$(grep -c 'seed=20261127 ' "$CALLS")" = 7 ] && [ "$(grep -c 'limit=10 mode=hard' "$CALLS")" = 7 ] && grep -q "kiro=$T/kiro" "$CALLS" || fail "run flags: $(head -2 "$CALLS")"
+sed -n 1p "$CALLS" | grep -q "tasks=t6-req-data-export arms=ctx-a=dir:$T/trees/a off=0 .*timeout=1200 " || fail "first run: $(sed -n 1p "$CALLS")"
+sed -n 4p "$CALLS" | grep -q "tasks=t6-req-data-export arms=konductor-adaptive-v5q=dir:$T/trees/p9 off=0 " || fail "the A/A cell does not run the frozen pass 9 arm: $(sed -n 4p "$CALLS")"
+sed -n 7p "$CALLS" | grep -q "tasks=t2-dr-rate-limits arms=ctx-b=dir:$T/trees/b off=1 seed=20261127 timeout=null " || fail "last run: $(sed -n 7p "$CALLS")"
+grep -q '| t6-req-data-export | pass 9 (v5q) | 3 | 70 |' "$CT/report/report.md" && grep -q '| t6-req-data-export | ctx-a | 3 | 70 |' "$CT/report/report.md" && grep -q '| t6-req-data-export | pass 9 A/A | 2 |' "$CT/report/report.md" || fail "report table: $(cat "$CT/report/report.md")"
+grep -q '## t6-req-data-export: the scope tests' "$CT/report/report.md" && grep -q '| ctx-a | 3 | 0 of 3 | 0 of 3 |' "$CT/report/report.md" || fail "report scope tests: $(cat "$CT/report/report.md")"
+flock -n "$T/qlock" true && flock -n "$T/lock" true || fail "a lock was not released at the end"
+: > "$CALLS"; run --foreground || fail "resume exit"; [ "$(nruns)" = 0 ] || fail "resume called the bench"
+ok
+
+# 5. the stop rule: ctx-a at 20% after 2 runs, more than 10 points under pass 9's 70% and outside its range: the cell stops, the rest runs
+fresh; FAKE_HIDDEN='{"ctx-a":2}' run --foreground || fail "stop rule exit: $(tail -3 "$T/out")"
+[ "$(grep -c 'arms=ctx-a=' "$CALLS")" = 2 ] && [ "$(nruns)" = 6 ] || fail "the cell did not stop after 2 runs: $(nruns) runs"
+grep -q 'cell stopped by the rule: t6-req-data-export ctx-a: hidden tests 20% after 2 runs' "$T/out" && grep -q '## Cells the stop rule ended' "$CT/report/report.md" || fail "stop rule message or report section"
+ok
+
+# 6. drift: the A/A cell at 20% against pass 9's 70%: the baseline is stale, the test stops after the A/A runs and tells
+fresh; FAKE_HIDDEN='{"konductor-adaptive-v5q":2}' run --foreground; [ $? = 1 ] || fail "drift should stop"
+grep -q 'the baseline is stale; rerun vanilla' "$T/out" && [ "$(nruns)" = 5 ] && [ -s "$CT/report/report.md" ] || fail "drift: $(nruns) runs; $(tail -2 "$T/out")"
+ok
+
+# 7. cap: 60 credits a run and cap 200: three runs start (180 spent, 20 left under the 60 seen), then a partial end with a PARTIAL report
+fresh; FAKE_CREDITS=60 run --foreground; [ $? = 4 ] || fail "cap should end partial (exit 4): $(tail -2 "$T/out")"
+[ "$(nruns)" = 3 ] && grep -q 'cap: 180 credits spent of 200; 20 left is under the 60 a run may cost' "$T/out" || fail "cap stop: $(nruns) runs"
+head -n 1 "$CT/report/report.md" | grep -q '^> PARTIAL: the context-fix test stopped at its cap: 3 of 7 runs done, spent 180 of 200 credits; not run: ' || fail "report head: $(head -n 1 "$CT/report/report.md")"
+ok
+
+# 8. waits, holding no lock: the owner queue and study R hold their locks; each stops after its checks and calls nothing
+fresh; ( flock -x 9; sleep 5 ) 9> "$T/qlock" & P1=$!; sleep 0.5
+run --foreground; [ $? = 1 ] && grep -q 'waiting for the owner queue' "$T/out" && grep -q 'still waiting after 2 checks' "$T/out" && [ "$(nruns)" = 0 ] || fail "queue wait: $(tail -2 "$T/out")"
+flock -n "$T/lock" true || fail "a waiting start held the prompt-fix lock"
+wait "$P1"
+fresh; mkdir -p "$RR"; ( flock -x 9; sleep 3 ) 9> "$RR/wait.lock" & P2=$!; sleep 0.3
+POLL_T=1 QWAIT_T=30 run --foreground || fail "wait then run: $(tail -2 "$T/out")"
+grep -q 'waiting for study R' "$T/out" && [ "$(nruns)" = 7 ] || fail "study R wait"
+wait "$P2"
+ok
+
+# 9. a wrong kiro-cli sha, a changed arm tree, a pass 9 arm of another hash: nothing starts
+fresh; KBIN_PIN_T=deadbeef run --foreground; [ $? = 1 ] && grep -q 'is not the pinned kiro-cli' "$T/out" && [ "$(nruns)" = 0 ] || fail "wrong sha"
+fresh; echo edit >> "$T/trees/b/x"; run --foreground; [ $? = 1 ] && grep -q 'arm ctx-b tree .* changed after it was frozen' "$T/out" && [ "$(nruns)" = 0 ] || fail "changed tree: $(tail -2 "$T/out")"
+fresh "$(printf 'c%.0s' $(seq 64))"; run --foreground; [ $? = 1 ] && grep -q 'has variant hash cccccccccccc, not bbbbbbbbbbbb' "$T/out" && [ "$(nruns)" = 0 ] || fail "wrong pass 9 hash: $(tail -2 "$T/out")"
+ok
+
+# 10. a failed run stops the test; a bad argument exits 64
+fresh; FAKE_EXIT=7 run --foreground; [ $? = 1 ] && grep -q 'bench exit 7' "$T/out" && [ "$(nruns)" = 1 ] || fail "exit 7"
+run --cap 5; [ $? = 64 ] || fail "usage exit"
+ok
+
+echo "ALL PASS ($pass groups)"

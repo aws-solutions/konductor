@@ -1,0 +1,266 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: Apache-2.0
+'use strict';
+
+// Free helper of run-ctx-test.sh (bench/ops/workspace): the cells, the spend limits, the arm freeze, the stop rules and the report of a
+// context-fix test whose plan is a manifest (default bench/suites/context-fixes.manifest.json, or CTX_MANIFEST). No model call.
+//   node ctxtest.js cells                        one "task arm rep" line per run, in run order
+//   node ctxtest.js limits                       "cap runLimit runFloor"
+//   node ctxtest.js arms                         one "name with draft" line per built arm
+//   node ctxtest.js forecast                     "expected E credits for N runs (F with the forecast factor)"
+//   node ctxtest.js remaining RUNS               credits the runs not yet done may still cost (mean times the forecast factor)
+//   node ctxtest.js timeout TASK                 the task's --timeout-sec, or "-"
+//   node ctxtest.js freeze DIR NAME ARM HASH BENCH_SHA KONDUCTOR_SHA DRAFT   writes DIR/NAME/plan.json with the arm tree's sha256
+//   node ctxtest.js spec CT BASE NAME            the arm spec (NAME=dir:PATH) of a cell's arm: a frozen ctx arm, or the pass 9 arm
+//   node ctxtest.js check CT BASE                exit 0 when every arm is frozen, its tree intact, and BASE holds the pass 9 arm
+//                                                with the manifest's hash and an intact tree; else 1 and why
+//   node ctxtest.js baseline R                   exit 0 when the tasks' files at R are those of the pass 9 bench commit; else 1 and why
+//   node ctxtest.js stop RUNS BASE TASK ARM      exit 1 and why when the cell must stop (Fable's stop rule), else 0
+//   node ctxtest.js drift RUNS BASE              exit 1 and why when the A/A cell is more than driftPoints off the pass 9 runs
+//   node ctxtest.js report RUNS BASE R           the report (markdown): hidden tests, scope tests, overhead, credits
+// RUNS is the test's runs folder (RUNS/TASK/ARM/rN); BASE is the frozen v5q folder (plan.json, runs/V5Q/TASK/ARM/rN).
+
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const { treeHash } = require('./carddemo-git.js');
+
+const MANIFEST = process.env.CTX_MANIFEST || path.join(__dirname, '../../suites/context-fixes.manifest.json');
+const M = () => JSON.parse(fs.readFileSync(MANIFEST, 'utf8'));
+const round1 = (x) => Math.round(x * 10) / 10;
+const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+const armDir = (spec) => spec.slice(spec.indexOf('=dir:') + 5);
+
+function cells(m = M()) {
+  return m.cells.flatMap((c) => Array.from({ length: c.runs }, (_, i) => [c.task, c.arm, i + 1]));
+}
+
+function forecast(m = M()) {
+  const e = m.cells.reduce((a, c) => a + c.runs * c.mean, 0);
+  return { runs: cells(m).length, expected: round1(e), withFactor: round1(e * m.forecastFactor) };
+}
+
+const doneMark = (runs, task, arm, rep) => path.join(runs, task, arm, `r${rep}.done`);
+
+function remaining(runs, m = M()) {
+  return round1(m.cells.reduce((a, c) => {
+    let left = 0;
+    for (let rep = 1; rep <= c.runs; rep++) if (!fs.existsSync(doneMark(runs, c.task, c.arm, rep))) left++;
+    return a + left * c.mean * m.forecastFactor;
+  }, 0));
+}
+
+const planOf = (dir) => JSON.parse(fs.readFileSync(path.join(dir, 'plan.json'), 'utf8'));
+
+function freeze(dir, name, arm, variantHash, benchSha, konductorSha, draft) {
+  const d = path.join(dir, name);
+  fs.mkdirSync(d, { recursive: true });
+  const plan = { created: new Date().toISOString(), name, arm, variantHash, benchSha, konductorSha, draft, treeHash: treeHash(armDir(arm)) };
+  fs.writeFileSync(path.join(d, 'plan.json'), `${JSON.stringify(plan, null, 2)}\n`);
+  return plan;
+}
+
+/** '' when the frozen plan in `dir` names an intact tree (and `hash` when given), else why not. */
+function checkPlan(dir, label, hash = null) {
+  if (!fs.existsSync(path.join(dir, 'plan.json'))) return `${label} is not frozen (no ${path.join(dir, 'plan.json')})`;
+  const p = planOf(dir);
+  if (hash && p.variantHash !== hash) return `${label} has variant hash ${String(p.variantHash).slice(0, 12)}, not ${hash.slice(0, 12)}`;
+  if (!fs.existsSync(armDir(p.arm))) return `the ${label} tree ${armDir(p.arm)} is missing`;
+  if (treeHash(armDir(p.arm)) !== p.treeHash) return `the ${label} tree ${armDir(p.arm)} changed after it was frozen`;
+  return '';
+}
+
+function check(ct, base, m = M()) {
+  const why = checkPlan(base, `the pass 9 arm (${base})`, m.base.variantHash);
+  if (why) return why;
+  for (const a of m.arms) {
+    const w = checkPlan(path.join(ct, 'arms', a.name), `arm ${a.name}`);
+    if (w) return w;
+    if (planOf(path.join(ct, 'arms', a.name)).draft !== a.draft) return `arm ${a.name} was built from another draft than ${a.draft.slice(0, 9)}`;
+  }
+  return '';
+}
+
+function spec(ct, base, name, m = M()) {
+  if (name === m.base.arm) return planOf(base).arm;
+  if (!m.arms.some((a) => a.name === name)) throw new Error(`unknown arm ${name}`);
+  return planOf(path.join(ct, 'arms', name)).arm;
+}
+
+/** The scenario folder of a pack task: t6-req-data-export is bench/scenarios/t6. */
+const scenarioOf = (task) => `bench/scenarios/${task.split('-')[0]}`;
+
+/** '' when every task's scenario folder at R is the one at the pass 9 bench commit, so its v5q runs stay the baseline; else why not. */
+function baseline(r, m = M()) {
+  const tasks = [...new Set(m.cells.map((c) => c.task))];
+  for (const t of tasks) {
+    // answers/ holds the spec probes' wrong answers (sign-spec-probes.sh), which no task run reads.
+    const d = spawnSync('git', ['-C', r, 'diff', '--quiet', m.base.benchSha, 'HEAD', '--', scenarioOf(t), `:(exclude)${scenarioOf(t)}/answers`]);
+    if (d.status !== 0) return `${scenarioOf(t)} changed since the pass 9 bench commit ${m.base.benchSha.slice(0, 9)}: the v5q runs of ${t} are no baseline`;
+  }
+  return '';
+}
+
+/** The result.json files under a cell folder (one per finished run). */
+function results(cellDir) {
+  if (!fs.existsSync(cellDir)) return [];
+  const out = [];
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) { if (e.name !== 'workspace' && e.name !== 'session') walk(p); } else if (e.name === 'result.json') out.push(p);
+    }
+  };
+  walk(cellDir);
+  return out.sort();
+}
+
+const hiddenPct = (r) => (r.hiddenTests && r.hiddenTests.total ? (100 * r.hiddenTests.passed) / r.hiddenTests.total : null);
+const cellDir = (root, batch, task, arm) => path.join(root, batch, task, arm);
+const scores = (dir) => results(dir).map((f) => hiddenPct(JSON.parse(fs.readFileSync(f, 'utf8')))).filter((x) => x !== null);
+
+/** The cell's stop reason by Fable's rule, or ''. Noise range: the A/A runs on the task when there are any, else the pass 9 runs. */
+function stopWhy(runs, base, task, arm, m = M()) {
+  const cell = m.cells.find((c) => c.task === task && c.arm === arm);
+  if (!cell || cell.aa) return '';
+  const mine = scores(cellDir(runs, '', task, arm));
+  if (mine.length < m.stopAfter) return '';
+  const old = scores(cellDir(path.join(base, 'runs'), 'V5Q', task, m.base.arm));
+  if (!old.length) return '';
+  const aa = scores(cellDir(runs, '', task, m.base.arm));
+  const range = aa.length ? aa : old;
+  const mu = mean(mine); const ref = mean(old);
+  const outside = mu < Math.min(...range) || mu > Math.max(...range);
+  if (mu < ref - m.stopPoints && outside) return `${task} ${arm}: hidden tests ${round1(mu)}% after ${mine.length} runs, more than ${m.stopPoints} points under pass 9's ${round1(ref)}% and outside the ${aa.length ? 'A/A' : 'pass 9'} range ${round1(Math.min(...range))} to ${round1(Math.max(...range))}`;
+  return '';
+}
+
+/** Why the baseline is stale (the A/A cell's mean is more than driftPoints off the old pass 9 runs on its task), or ''. */
+function driftWhy(runs, base, m = M()) {
+  const cell = m.cells.find((c) => c.aa);
+  if (!cell) return '';
+  const aa = scores(cellDir(runs, '', cell.task, cell.arm));
+  if (aa.length < m.stopAfter) return '';
+  const old = scores(cellDir(path.join(base, 'runs'), 'V5Q', cell.task, m.base.arm));
+  if (!old.length) return '';
+  const d = mean(aa) - mean(old);
+  if (Math.abs(d) > m.driftPoints) return `the A/A cell (pass 9 again on ${cell.task}) is at ${round1(mean(aa))}%, ${round1(Math.abs(d))} points off the old pass 9 runs (${round1(mean(old))}%): the baseline is stale; rerun vanilla before reading anything`;
+  return '';
+}
+
+/** Every tool call and result of a run's session (the orchestrator's and each helper's), with `helper` set for the helpers'. */
+function sessionEvents(resultFile) {
+  const dir = path.join(path.dirname(resultFile), 'session');
+  const out = [];
+  if (!fs.existsSync(dir)) return out;
+  for (const sid of fs.readdirSync(dir)) {
+    const files = [[path.join(dir, sid, 'messages.jsonl'), false]];
+    const sub = path.join(dir, sid, 'sub-executions');
+    if (fs.existsSync(sub)) for (const f of fs.readdirSync(sub).sort()) if (f.endsWith('.jsonl')) files.push([path.join(sub, f), true]);
+    for (const [f, helper] of files) {
+      if (!fs.existsSync(f)) continue;
+      for (const line of fs.readFileSync(f, 'utf8').split('\n')) {
+        if (!line) continue;
+        let j; try { j = JSON.parse(line); } catch { continue; }
+        const p = j.payload;
+        if (p && (p.type === 'tool_call' || p.type === 'tool_result')) out.push({ ...p, helper });
+      }
+    }
+  }
+  return out;
+}
+
+const READ_CMD = /(?:^|[;&|(]\s*|\s)(?:cat|head|tail|wc\s+-l|sed\s+-n\s+\S+)\s+((?:-\S+\s+)*)([^\s;&|<>]+)/g;
+
+/** The base names a tool call reads: read_file's path, and the files named after cat, sed -n, head, tail and wc -l in a command. */
+function readsOf(call) {
+  if (call.toolName === 'read_file' && call.args && call.args.path) return [path.basename(call.args.path)];
+  if (call.toolName !== 'execute_bash' || !call.args || !call.args.command) return [];
+  const names = [];
+  for (const mm of call.args.command.matchAll(READ_CMD)) if (!mm[2].startsWith('-') && !mm[2].includes('$')) names.push(path.basename(mm[2]));
+  return names;
+}
+
+/** Overhead of one run: helper tool calls, repeat reads (a base name read again), results over 10 KB, skill KB loaded. */
+function overhead(resultFile) {
+  const r = JSON.parse(fs.readFileSync(resultFile, 'utf8'));
+  const ev = sessionEvents(resultFile);
+  const calls = ev.filter((e) => e.type === 'tool_call');
+  const seen = new Set();
+  let repeats = 0;
+  for (const c of calls) for (const n of readsOf(c)) { if (seen.has(n)) repeats++; else seen.add(n); }
+  const big = ev.filter((e) => e.type === 'tool_result' && JSON.stringify(e.content ?? '').length > 10240).length;
+  return { helperCalls: calls.filter((c) => c.helper).length, repeats, big, skillKb: (r.skillBytesLoaded ?? 0) / 1024, credits: r.credits ?? 0, hidden: hiddenPct(r) };
+}
+
+/** Which named tests of `spec` pass on a run's workspace: the test file and its helpers are run with node's TAP reporter. */
+function scopeResults(resultFile, r, sc) {
+  const ws = path.join(path.dirname(resultFile), 'workspace');
+  if (!fs.existsSync(path.join(ws, 'docs'))) return null;
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ctx-scope-'));
+  try {
+    fs.cpSync(path.join(ws, 'docs'), path.join(tmp, 'docs'), { recursive: true });
+    fs.mkdirSync(path.join(tmp, 'hidden'));
+    for (const f of [sc.file, ...sc.helpers]) fs.copyFileSync(path.join(r, f), path.join(tmp, 'hidden', path.basename(f)));
+    const t = spawnSync(process.execPath, ['--test', '--test-reporter=tap', `hidden/${path.basename(sc.file)}`], { cwd: tmp, encoding: 'utf8', timeout: 60000 });
+    const pass = {};
+    for (const name of sc.tests) pass[name] = new RegExp(`^\\s*ok \\d+ - ${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'm').test(t.stdout);
+    return pass;
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+/** The markdown report: per task, each arm's runs against the pass 9 and vanilla v5q runs. */
+function report(runs, base, r, m = M()) {
+  const tasks = [...new Set(m.cells.map((c) => c.task))];
+  const lines = [`# Context-fix test (${m.study})`, '', 'Hidden tests, credits and overhead per arm, means over finished runs. The pass 9 and vanilla rows are the v5q runs (the baseline); the A/A row is pass 9 run again in this test.', ''];
+  lines.push('| task | arm | runs | hidden tests % | credits | helper tool calls | repeat reads | results > 10 KB | skill KB |', '|---|---|---|---|---|---|---|---|---|');
+  const rowsOf = (task) => [
+    ['vanilla (v5q)', cellDir(path.join(base, 'runs'), 'V5Q', task, m.base.vanilla)],
+    ['pass 9 (v5q)', cellDir(path.join(base, 'runs'), 'V5Q', task, m.base.arm)],
+    ...m.cells.filter((c) => c.task === task).map((c) => [c.aa ? 'pass 9 A/A' : c.arm, cellDir(runs, '', task, c.arm)]),
+  ];
+  const f1 = (x) => (x === null ? 'n/a' : String(round1(x)));
+  for (const task of tasks) {
+    for (const [label, dir] of rowsOf(task)) {
+      const o = results(dir).map(overhead);
+      const avg = (k) => mean(o.map((x) => x[k]).filter((x) => x !== null));
+      lines.push(`| ${task} | ${label} | ${o.length} | ${f1(avg('hidden'))} | ${f1(avg('credits'))} | ${f1(avg('helperCalls'))} | ${f1(avg('repeats'))} | ${f1(avg('big'))} | ${f1(avg('skillKb'))} |`);
+    }
+  }
+  for (const [task, sc] of Object.entries(m.scopeTests)) {
+    lines.push('', `## ${task}: the scope tests`, '', `| arm | runs | ${sc.tests.join(' | ')} |`, `|---|---|${sc.tests.map(() => '---').join('|')}|`);
+    for (const [label, dir] of rowsOf(task)) {
+      const res = results(dir).map((f) => scopeResults(f, r, sc)).filter(Boolean);
+      lines.push(`| ${label} | ${res.length} | ${sc.tests.map((n) => `${res.filter((x) => x[n]).length} of ${res.length}`).join(' | ')} |`);
+    }
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+function main(argv) {
+  const [cmd, ...a] = argv;
+  const m = M();
+  const fail = (why) => { if (why) { console.log(why); return 1; } return 0; };
+  if (cmd === 'cells') for (const c of cells(m)) console.log(c.join(' '));
+  else if (cmd === 'limits') console.log(`${m.cap} ${m.runLimit} ${m.runFloor}`);
+  else if (cmd === 'arms') for (const x of m.arms) console.log(`${x.name} ${x.with} ${x.draft}`);
+  else if (cmd === 'forecast') { const f = forecast(m); console.log(`expected ${f.expected} credits for ${f.runs} runs (${f.withFactor} with the forecast factor ${m.forecastFactor})`); }
+  else if (cmd === 'remaining' && a.length === 1) console.log(remaining(a[0], m));
+  else if (cmd === 'timeout' && a.length === 1) console.log(m.timeouts[a[0]] ?? '-');
+  else if (cmd === 'freeze' && a.length === 7) freeze(...a);
+  else if (cmd === 'spec' && a.length === 3) console.log(spec(a[0], a[1], a[2], m));
+  else if (cmd === 'check' && a.length === 2) return fail(check(a[0], a[1], m));
+  else if (cmd === 'baseline' && a.length === 1) return fail(baseline(a[0], m));
+  else if (cmd === 'stop' && a.length === 4) return fail(stopWhy(a[0], a[1], a[2], a[3], m));
+  else if (cmd === 'drift' && a.length === 2) return fail(driftWhy(a[0], a[1], m));
+  else if (cmd === 'report' && a.length === 3) process.stdout.write(report(a[0], a[1], a[2], m));
+  else { console.error('usage: ctxtest.js cells | limits | arms | forecast | remaining RUNS | timeout TASK | freeze DIR NAME ARM HASH BENCH KSHA DRAFT | spec CT BASE NAME | check CT BASE | baseline R | stop RUNS BASE TASK ARM | drift RUNS BASE | report RUNS BASE R'); return 64; }
+  return 0;
+}
+
+if (require.main === module) process.exitCode = main(process.argv.slice(2));
+
+module.exports = { cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report };

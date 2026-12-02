@@ -1,0 +1,250 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# run-ctx-test.sh: the context-fix test (reports/context-strategies-test-plan-2026-12-02.md, Fable): konductor arms that add context-fix drafts to
+# the frozen pass 9 arm, run against the pass 9 runs of the v5q study. One fixed script: the arms, cells, cap and stop rule come from a manifest
+# (CTX_MANIFEST, default bench/suites/context-fixes.manifest.json; read by ops/prompt-fixes/ctxtest.js). Owner terminal only; cap from the manifest
+# (owner approved 1,600 credits; no cap flag, and a manifest cap above CAP_MAX is refused).
+#
+#   bash run-ctx-test.sh --plan          free: builds and freezes the arms the first time (their only write), then prints the cells, the cap,
+#                                        the hard run limit, the forecast, the worst case, what it waits for and every check
+#   bash run-ctx-test.sh                 PAID: detaches (setsid nohup) and logs to $LOG; waits, then runs. --foreground: this terminal
+#
+# Arms. Each is the v5q edit set with a konductor draft commit laid over it (build-candidates.js --with v5q --draft REF, which checks that every
+# drafted file is the pass 9 arm's before it writes the draft's), built by build_arm as the queue builds the v5q arm (cap variant, verifyInstalled)
+# and frozen with the sha256 of its tree. The A/A cell runs the frozen pass 9 arm itself ($V5Q). Vanilla is not run: the v5q runs are the baseline
+# while the tasks' files are those of the pass 9 bench commit (checked) and the A/A cell stays within the manifest's drift points of them.
+#
+# Waits, holding no lock (checking every POLL_S seconds): the owner queue, the study chain, the prompt-fix lock and studies R and T (their wait
+# locks) must all be free. Only then it takes the queue lock (so no queue starts meanwhile) and the prompt-fix lock $OWN_LOCK and holds them to the
+# end; before each run it waits for no other bench run, a free heavy lock and a load under 4. It never writes the frozen v5q folder.
+#
+# Spend, before each run: the ledger of $RUNS (a run of unknown cost stops it); the run starts only while the credits left cover the largest of
+# the hard run limit, the run floor and the largest charge seen; from 60% of the cap on, only while spent plus the forecast of the runs left stays
+# within the cap. A cap stop ends the test partial (exit 4) with the report of the runs that finished, labelled PARTIAL.
+# Stop rule (ctxtest.js): after stopAfter runs of a cell, the cell stops when its hidden-test mean is more than stopPoints under pass 9's and
+# outside the A/A range (the pass 9 runs' range before the A/A cell has runs); the test stops when the A/A cell is more than driftPoints off the
+# pass 9 runs (the baseline is stale: rerun vanilla first). It also stops on a wrong kiro-cli sha, an expired login or AWS profile, a changed arm
+# tree, R moving off the commit of the first start, a refused reference read (kiro_pinned) or a failed run. Reruns resume.
+# Test overrides (each needs a test OWN_LOCK): R, CT, S4, QDIR, QUEUE_LOCK, REST_LOCK, RR, RT, BENCH_JS, KBIN, KBIN_PIN, POLL_S, QWAIT_MAX, WAIT_MAX,
+# WAIT_STEP, HEAVY_LOCK, CACHE, CTX_MANIFEST, REFS_REFUSED_FILE, HOST_CHECK=0, GIT_CHECK=0.
+set -u -o pipefail
+
+REAL_LOCK=/var/tmp/konductor-prompt-fix.lock
+if [ -z "${OWN_LOCK:-}" ] || [ "$OWN_LOCK" = "$REAL_LOCK" ]; then
+  for v in R CT S4 QDIR QUEUE_LOCK REST_LOCK RR RT BENCH_JS KBIN KBIN_PIN POLL_S QWAIT_MAX WAIT_MAX WAIT_STEP HEAVY_LOCK CACHE CTX_MANIFEST REFS_REFUSED_FILE; do
+    [ "$v" = REFS_REFUSED_FILE ] && [ "${!v:-}" = /var/tmp/konductor-refs-split/REFUSED ] && continue
+    if [ -n "${!v:-}" ]; then echo "refusing: $v is set (a test override) but OWN_LOCK is not a test lock; unset $v and start again" >&2; exit 2; fi
+  done
+  if [ "${HOST_CHECK:-1}" = 0 ] || [ "${GIT_CHECK:-1}" = 0 ]; then echo "refusing: HOST_CHECK=0 or GIT_CHECK=0 (a test override) without a test OWN_LOCK" >&2; exit 2; fi
+fi
+
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+. "$HERE/../lib.sh"
+. "$HERE/refs-study-lib.sh"
+. "$HERE/../arm-build.sh"
+R=${R:-$(cd "$HERE/../../.." && pwd -P)}
+CT=${CT:-/var/tmp/konductor-ctx-test}
+S4=${S4:-/var/tmp/konductor-prompt-fix-v4}
+V5Q=$S4/followup/v5q
+QDIR=${QDIR:-/var/tmp/konductor-owner-queue}
+QUEUE_LOCK=${QUEUE_LOCK:-/var/tmp/konductor-owner-queue.lock}
+REST_LOCK=${REST_LOCK:-$S4/rest.lock}
+RR=${RR:-/var/tmp/konductor-refs-split}
+RT=${RT:-/var/tmp/konductor-refs-tail}
+OWN_LOCK=${OWN_LOCK:-$REAL_LOCK}
+HEAVY_LOCK=${HEAVY_LOCK:-/var/tmp/konductor-heavy.lock}
+BENCH_JS=${BENCH_JS:-$R/bench/runner/bench.js}
+KBIN=${KBIN:-$KIRO_PIN_BIN}
+KBIN_PIN=${KBIN_PIN:-$KIRO_PIN_SHA}
+CACHE=${CACHE:-/tmp/b-cache}
+HOST_CHECK=${HOST_CHECK:-1}; GIT_CHECK=${GIT_CHECK:-1}
+POLL_S=${POLL_S:-300}; QWAIT_MAX=${QWAIT_MAX:-0}
+WAIT_MAX=${WAIT_MAX:-3600}; WAIT_STEP=${WAIT_STEP:-60}
+PROFILE=${AWS_PROFILE_NAME:-default}
+# The v5q study's seed, so the arm is the only difference from its runs.
+SEED=20261127
+KSHA=c042c7ba7520a3332f1151e3f9733f7033557e65
+CAP_MAX=1600
+D314_FIX=0edff505f
+D315_FIX=52602f523
+H=$R/bench/ops/prompt-fixes/ctxtest.js
+STUDY=$R/bench/ops/prompt-fixes/study.js
+RUNS=$CT/runs
+LOG=$CT/ctx-test.log
+REFS_REFUSED_FILE=${REFS_REFUSED_FILE:-/var/tmp/konductor-refs-split/REFUSED}
+[ -n "${CTX_MANIFEST:-}" ] && export CTX_MANIFEST
+MODE=paid
+
+limit() { node "$H" limits | cut -d' ' -f"$1"; }
+ctx_cap_of() { limit 1; }
+held_lock() { [ -e "$1" ] && ! flock -n "$1" true 2> /dev/null; }
+aws_fine() { [ "$HOST_CHECK" = 0 ] || aws sts get-caller-identity --profile "$PROFILE" > /dev/null 2>&1; }
+
+# cap_why: empty when the manifest's cap is at most the approved CAP_MAX.
+cap_why() { node -e "process.exit($(ctx_cap_of) <= $CAP_MAX ? 0 : 1)" || echo "the manifest's cap $(ctx_cap_of) is above the approved $CAP_MAX credits: a cap is never raised here"; }
+
+# ctx_busy: what the test still waits for (the owner queue, the study chain, another prompt-fix step, studies R and T), or nothing.
+ctx_busy() {
+  local why=
+  held_lock "$QUEUE_LOCK" && why="the owner queue"
+  held_lock "$REST_LOCK" && why="${why:+$why, }the study chain"
+  held_lock "$OWN_LOCK" && why="${why:+$why, }another prompt-fix step ($OWN_LOCK)"
+  held_lock "$RR/wait.lock" && why="${why:+$why, }study R"
+  held_lock "$RT/wait.lock" && why="${why:+$why, }study T"
+  echo "$why"
+}
+
+# ctx_wait_ready: waits, holding no lock, until ctx_busy is empty.
+ctx_wait_ready() {
+  local n=0 b
+  while b=$(ctx_busy); [ -n "$b" ]; do
+    [ "$n" = 0 ] || [ $((n % 12)) = 0 ] && say "waiting for $b; checking every ${POLL_S}s"
+    n=$((n + 1))
+    [ "$QWAIT_MAX" = 0 ] || [ "$n" -le "$QWAIT_MAX" ] || stop "still waiting after $QWAIT_MAX checks ($b); nothing started"
+    sleep "$POLL_S"
+  done
+}
+
+# ctx_build_arms: builds and freezes each manifest arm that is not frozen yet (free); a frozen arm is never rebuilt.
+ctx_build_arms() {
+  local name with draft
+  while read -r name with draft; do
+    [ -s "$CT/arms/$name/plan.json" ] && continue
+    git -C "$R" cat-file -e "$draft^{commit}" 2> /dev/null || stop "the draft commit $draft of arm $name is not in $R's repository"
+    build_arm "$R" "$CT/arms/$name/build" "$name" "$with" "$draft"
+    node "$H" freeze "$CT/arms" "$name" "$BUILT_ARM" "$BUILT_HASH" "$(git -C "$R" rev-parse HEAD)" "$KSHA" "$draft" > /dev/null || stop "cannot freeze arm $name"
+    say "arm $name built and frozen: variantHash ${BUILT_HASH:0:12}, verifyInstalled ok"
+  done < <(node "$H" arms)
+}
+
+# ctx_checks: every condition a paid run needs that does not change run to run; stops with the first failure.
+ctx_checks() {
+  local why
+  why=$(cap_why); [ -z "$why" ] || stop "$why"
+  kiro_pinned "$KBIN" "$KBIN_PIN"
+  why=$(runner_why); [ -z "$why" ] || stop "$why"
+  why=$(node "$H" check "$CT" "$V5Q") || stop "$why"
+  [ "$GIT_CHECK" = 0 ] || why=$(node "$H" baseline "$R") || stop "$why"
+  [ "$GIT_CHECK" = 0 ] || [ ! -s "$CT/bench-sha" ] || [ "$(git -C "$R" rev-parse HEAD)" = "$(cat "$CT/bench-sha")" ] || stop "$R moved off $(cut -c1-9 "$CT/bench-sha"), the commit of the first start; check it out again"
+}
+
+# ctx_run TASK ARM REP: one paid run into $RUNS/TASK/ARM/rREP after the checks and the spend check.
+ctx_run() {
+  local task=$1 arm=$2 rep=$3 U here unknown left need lim floor cap tmo spec rc=0 why
+  local -a A=()
+  U=$RUNS/$task/$arm/r$rep
+  [ -e "$U.done" ] && return 0
+  [ -e "$CT/stopped/$task.$arm" ] && return 0
+  ctx_checks
+  [ "$HOST_CHECK" = 0 ] || "$KBIN" whoami > /dev/null 2>&1 || stop "Kiro login expired: run '$KBIN login', then this script again (it resumes)"
+  cap=$(ctx_cap_of); lim=$(limit 2); floor=$(limit 3)
+  read -r here unknown < <(node "$STUDY" spent "$RUNS")
+  [ "${unknown:-0}" = 0 ] || stop "a run of unknown cost is in the ledger; check $RUNS before going on"
+  left=$(calc "$cap - $here")
+  if ! node -e "process.exit($here >= 0.6 * $cap && $here + $(node "$H" remaining "$RUNS") > $cap ? 1 : 0)"; then
+    cap_stop "60% stop: $here credits spent of $cap and the runs left may cost $(node "$H" remaining "$RUNS") more, which passes the cap; nothing more started"
+    return "$CAP_PARTIAL_EXIT"
+  fi
+  # A run can be charged past its limit (engine v3 meters at turn ends), so the next one needs the largest of the limit, the floor and the
+  # largest charge seen in this test (D-347).
+  need=$(node -p "Math.max($lim, $floor, $(node "$STUDY" largest "$RUNS"))")
+  if ! node -e "process.exit($left >= $need ? 0 : 1)"; then
+    cap_stop "cap: $here credits spent of $cap; $left left is under the $need a run may cost, so $task $arm r$rep does not start"
+    return "$CAP_PARTIAL_EXIT"
+  fi
+  wait_quiet
+  spec=$(node "$H" spec "$CT" "$V5Q" "$arm") || stop "no arm spec for $arm"
+  A=(run --arms "$spec" --suite pack --tasks "$task" --replicates 1 --replicate-offset $((rep - 1)) --parallel 1 --repo-root "$R" --hide "$R"
+    --isolate unshare --seed "$SEED" --model claude-sonnet-5.5 --effort high --agent-engine v3 --kiro-bin "$KBIN" --cache "$CACHE"
+    --budget-credits "$left" --run-credit-limit "$lim" --run-credit-limit-mode hard --out "$U")
+  tmo=$(node "$H" timeout "$task"); [ "$tmo" = - ] || A+=(--timeout-sec "$tmo")
+  [ -f "$U/run-config.json" ] && A+=(--resume)
+  mkdir -p "$(dirname "$U")"
+  say "$task $arm r$rep: start (spent $here of $cap credits, hard run limit $lim)"
+  nice -n 10 node "$BENCH_JS" "${A[@]}" >> "$U.log" 2>&1 || rc=$?
+  say "$task $arm r$rep: exit $rc, spent $(node "$STUDY" spent "$RUNS" | cut -d' ' -f1)"
+  case "$rc" in
+    0) touch "$U.done" ;;
+    3) stop "bench credit guard stopped $task $arm r$rep (exit 3)" ;;
+    6) stop "login failures (exit 6): run '$KBIN login', then this script again" ;;
+    *) stop "bench exit $rc on $task $arm r$rep (see $U.log); rerun to resume" ;;
+  esac
+  why=$(node "$H" drift "$RUNS" "$V5Q") || { write_report; stop "$why"; }
+  if ! why=$(node "$H" stop "$RUNS" "$V5Q" "$task" "$arm"); then
+    mkdir -p "$CT/stopped"; echo "$why" > "$CT/stopped/$task.$arm"; say "cell stopped by the rule: $why"
+  fi
+  return 0
+}
+
+# write_report: the report of the runs that finished, with the cells the stop rule ended.
+write_report() {
+  mkdir -p "$CT/report"
+  node "$H" report "$RUNS" "$V5Q" "$R" > "$CT/report/report.md" || stop "the report failed"
+  if [ -d "$CT/stopped" ]; then { echo; echo "## Cells the stop rule ended"; echo; cat "$CT"/stopped/*; } >> "$CT/report/report.md"; fi
+}
+
+run_test() {
+  local task arm rep line
+  mkdir -p "$CT"
+  exec 7> "$CT/wait.lock"; flock -n 7 || stop "another run-ctx-test.sh is waiting or running ($CT/wait.lock)"
+  ctx_checks
+  aws_fine || stop "AWS profile $PROFILE is missing or expired: run mwinit, then this script again (it resumes)"
+  ctx_wait_ready
+  exec 6> "$QUEUE_LOCK"; flock -n 6 || stop "the owner queue started again ($QUEUE_LOCK); nothing started"
+  exec 9> "$OWN_LOCK"; flock -n 9 || stop "another prompt-fix step holds $OWN_LOCK; nothing started"
+  ctx_checks
+  [ -s "$CT/bench-sha" ] || git -C "$R" rev-parse HEAD > "$CT/bench-sha"
+  say "context-fix test: start (R $(git -C "$R" rev-parse --short HEAD 2> /dev/null), cap $(ctx_cap_of) credits, hard run limit $(limit 2) a run)"
+  while read -r task arm rep; do ctx_run "$task" "$arm" "$rep" || break; done < <(node "$H" cells)
+  say "context-fix test: runs done, $(node "$STUDY" spent "$RUNS" | cut -d' ' -f1) credits of $(ctx_cap_of)"
+  write_report
+  say "report: $CT/report/report.md"
+  [ -z "$CAP_STOP" ] && return 0
+  line="the context-fix test stopped at its cap: $(done_count "$RUNS") of $(node "$H" cells | wc -l) runs done, spent $(node "$STUDY" spent "$RUNS" | cut -d' ' -f1) of $(ctx_cap_of) credits; not run: $(node "$H" cells | cells_left "$RUNS")"
+  { echo "> PARTIAL: $line"; echo; cat "$CT/report/report.md"; } > "$CT/report/report.md.part" && mv "$CT/report/report.md.part" "$CT/report/report.md"
+  partial_end "$line"
+}
+
+ctx_plan() {
+  local why b name
+  echo "context-fix test (free plan: builds and freezes the arms the first time, no model call)"
+  why=$(cap_why); [ -z "$why" ] || echo "check: $why (a start would stop)"
+  ctx_build_arms
+  while read -r name _ _; do
+    echo "arm $name: $(node -e "const p = require('$CT/arms/$name/plan.json'); console.log('variant hash ' + p.variantHash + ', tree hash ' + p.treeHash + ', draft ' + p.draft.slice(0, 9) + ', built at bench ' + p.benchSha.slice(0, 9))")"
+  done < <(node "$H" arms)
+  echo "arm konductor-adaptive-v5q (A/A): the frozen pass 9 arm, variant hash $(node -p "require('$V5Q/plan.json').variantHash.slice(0, 12)" 2> /dev/null || echo 'missing')"
+  echo "cells, in order (task arm runs):"
+  node "$H" cells | awk '{n[$1" "$2]++; if (!s[$1" "$2]++) o[++k]=$1" "$2} END {for (i=1;i<=k;i++) print "  " o[i] " x" n[o[i]]}'
+  echo "runs: $(node "$H" cells | wc -l), one bench call each, parallel 1; pinned kiro-cli $KBIN (sha256 ${KBIN_PIN:0:12}); model claude-sonnet-5.5, effort high, seed $SEED; t6 --timeout-sec $(node "$H" timeout t6-req-data-export)"
+  echo "forecast at the v5q means: $(node "$H" forecast)"
+  echo "cap: $(ctx_cap_of) credits (approved $CAP_MAX; no cap flag); hard run limit $(limit 2) a run, floor $(limit 3); a run starts only while the credits left cover the larger of its limit and the largest charge seen; from $(node -p "0.6 * $(ctx_cap_of)") spent, only while spent plus the runs left stay within the cap"
+  echo "worst case: $(node -p "$(node "$H" cells | wc -l) * $(limit 2)") credits if every run hit its limit; the cap stops the test first (partial, exit 4)"
+  echo "stop rule: after 4 runs a cell stops if more than 10 points under pass 9 and outside the A/A range; the test stops if the A/A cell is more than 10 points off the pass 9 runs"
+  b=$(ctx_busy); echo "waits for (holding no lock, every ${POLL_S}s): the owner queue, the study chain, the prompt-fix lock and studies R and T to be free (now: ${b:-all free})"
+  if [ -e "$REFS_REFUSED_FILE" ]; then echo "check: $REFS_REFUSED_FILE: PRESENT (a start would stop)"; else echo "check: no refused read recorded: ok"; fi
+  if [ -f "$KBIN" ] && [ "$(sha256sum "$KBIN" | cut -d' ' -f1)" = "$KBIN_PIN" ]; then echo "check: kiro-cli pin: ok"; else echo "check: kiro-cli pin: NO (a paid start would stop)"; fi
+  why=$(runner_why); if [ -z "$why" ]; then echo "check: runner fixes D-314 and D-315, clean checkout, --no-telemetry: ok"; else echo "check: $why (a paid start would stop)"; fi
+  if why=$(node "$H" check "$CT" "$V5Q"); then echo "check: arms frozen with intact trees, the pass 9 arm frozen with its hash: ok"; else echo "check: $why (a paid start would stop)"; fi
+  if [ "$GIT_CHECK" = 0 ] || why=$(node "$H" baseline "$R"); then echo "check: the tasks' files are those of the pass 9 bench commit, so the v5q runs stay the baseline: ok"; else echo "check: $why"; fi
+  [ "$HOST_CHECK" = 0 ] && return 0
+  if "$KBIN" whoami > /dev/null 2>&1; then echo "check: kiro-cli login: ok"; else echo "check: kiro-cli login: NO (run '$KBIN login')"; fi
+  if aws_fine; then echo "check: AWS profile $PROFILE: ok"; else echo "check: AWS profile $PROFILE: NO (run mwinit)"; fi
+}
+
+usage() { echo "usage: bash $0 [--plan | --foreground]  (the cap comes from the manifest; there is no cap flag)"; exit 64; }
+case "$#:${1:-}" in
+  0:) ;;
+  1:--plan) MODE=plan ;;
+  1:--foreground) MODE=fg ;;
+  *) usage ;;
+esac
+case "$MODE" in
+  plan) ctx_plan ;;
+  fg) mkdir -p "$CT"; run_test ;;
+  paid)
+    mkdir -p "$CT"
+    if (exec 7> "$CT/wait.lock" && flock -n 7); then :; else echo "another run-ctx-test.sh is waiting or running ($CT/wait.lock); nothing started"; exit 1; fi
+    CT_CHILD=1 setsid nohup bash "$0" --foreground >> "$LOG" 2>&1 < /dev/null &
+    echo "context-fix test started (pid $!): it waits for the owner queue and studies R and T, then runs. Watch: tail -f $LOG" ;;
+esac
