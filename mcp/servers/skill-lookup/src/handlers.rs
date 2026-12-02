@@ -629,8 +629,7 @@ impl SkillLookupServer {
 
     /// Reads `<skill>/references/<file>` for `get_skill`: the same response shape as a skill body,
     /// under the same ceiling. The file must be a plain `.md` name (`.md` is added to a name with
-    /// no extension), and its canonical path must stay
-    /// inside the skill's own `references/` folder, which must itself stay inside the skill's
+    /// no `.` in it), and its canonical path must stay inside the skill's own `references/` folder, which must itself stay inside the skill's
     /// folder, so a `..` name or a symlink cannot reach another file. The skill part follows the
     /// skill lookup (case-insensitive, `--skill-name-filter` applies).
     fn get_skill_reference(
@@ -643,8 +642,8 @@ impl SkillLookupServer {
             .index
             .get(skill)
             .ok_or_else(|| McpErrorData::invalid_params(self.skill_not_found(skill), None))?;
-        // A reference is often named without `.md`. A file part with no extension at all gets
-        // `.md`; any other extension (`guide.txt`) is still refused below.
+        // A reference is often named without `.md`. A file part with no `.` in it gets `.md`;
+        // any other dotted name (`guide.txt`, `design-v1.2`) is checked as given and refused below.
         let with_ext;
         let file = if file.contains('.') {
             file
@@ -2314,6 +2313,9 @@ mod tool_handlers {
             "alpha/references/guide.md/",
             "alpha/references/a\\b.md",
             "alpha/references/a\0b.md",
+            "alpha/references/sub/guide",
+            "alpha/references/a\\b",
+            "alpha/references/a\0b",
         ] {
             let err = srv.get_skill(&args(&[("name", name)])).unwrap_err();
             assert_eq!(
