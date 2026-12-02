@@ -69,7 +69,7 @@ test('the real agent specs: buildArms refuses the pairs that are named and no ot
   assert.deepEqual(
     refused,
     [...REFUSED_REAL_PAIRS].sort(),
-    `the pairs buildArms refuses changed. If an agent prompt in agents/ now puts two declared skills on one line, give each skill a line of its own there; if the refusal is intended, edit REFUSED_REAL_PAIRS in tests/scripts/bench/arms.test.js. Causes:\n${[...causes].map(([pair, message]) => `  ${pair}: ${message}`).join('\n')}`,
+    `the pairs buildArms refuses changed. If an agent prompt in agents/ now puts two declared skills on one line, give each skill a line of its own there; if the refusal is intended, edit REFUSED_REAL_PAIRS in this file. Causes:\n${[...causes].map(([pair, message]) => `  ${pair}: ${message}`).join('\n')}`,
   );
 });
 
