@@ -3,7 +3,7 @@
 # run-ctx-test.sh: the context-fix test (reports/context-strategies-test-plan-2026-12-02.md, Fable): konductor arms that add context-fix drafts to
 # the frozen pass 9 arm, run against the pass 9 runs of the v5q study. One fixed script: the arms, cells, cap and stop rule come from a manifest
 # (CTX_MANIFEST, default bench/suites/context-fixes.manifest.json; read by ops/prompt-fixes/ctxtest.js). Owner terminal only; cap from the manifest
-# (owner approved 1,600 credits; no cap flag, and a manifest cap above CAP_MAX is refused).
+# (each test has the owner's approved cap, CAP_MAX: context-fixes 1,600, pr427-tdd 700, pr446-handoffs 500; no cap flag, and a plan cap above it is refused).
 #
 #   bash run-ctx-test.sh [--test NAME] --plan   NAME is a plan file bench/suites/NAME.manifest.json (default context-fixes); each test has
 #                                        its own arms, cells, cap, folder (the manifest's folder) and lock. Free: builds and freezes the arms the first time (their only write), then prints the cells, the cap,
@@ -89,7 +89,13 @@ PROFILE=${AWS_PROFILE_NAME:-default}
 # The v5q study's seed, so the arm is the only difference from its runs.
 SEED=20261127
 KSHA=c042c7ba7520a3332f1151e3f9733f7033557e65
-CAP_MAX=1600
+# The owner's approved cap of each test (2026-12-02); a plan file's cap above it is refused, and a test not listed here cannot start.
+case "$TEST" in
+  context-fixes) CAP_MAX=1600 ;;
+  pr427-tdd) CAP_MAX=700 ;;
+  pr446-handoffs) CAP_MAX=500 ;;
+  *) CAP_MAX=0 ;;
+esac
 D314_FIX=0edff505f
 D315_FIX=52602f523
 H=$R/bench/ops/prompt-fixes/ctxtest.js
