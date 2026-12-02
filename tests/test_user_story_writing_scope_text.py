@@ -35,7 +35,9 @@ def test_the_scope_rule_names_no_example_a_task_could_check_for():
 def test_the_rule_names_the_checks_that_apply_and_marks_unstated_scope():
     text = _text()
     assert "not the story and epic checks" in text
-    assert "mark anything it does not say as an assumption" in text
+    assert "includes or explicitly excludes, and mark anything it does not say as an assumption" in text
+    assert "performance or scale where applicable" in text
+    assert "its story-first steps and Source lines still apply" in text
     assert "In a Kiro spec (`.kiro/specs/<name>/requirements.md`), they go in the Introduction;" in text
     assert "in any other requirements document they are the first two requirements." in text
 
