@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import { AA_GRAPHIC, AA_TEXT, blend, contrastRatio } from './contrast';
-import { APP_THEME, BAND, colorsOf, WHITE, type ThemeMode } from './tokens';
+import {
+  APP_THEME,
+  BAND,
+  RADIUS,
+  colorsOf,
+  WHITE,
+  type ThemeMode,
+} from './tokens';
 
 const MODES: ThemeMode[] = ['light', 'dark'];
 
@@ -83,7 +90,23 @@ describe('the header band', () => {
   });
 });
 
+describe('the dark ground', () => {
+  it('is near black, so the violet surfaces read as raised above it', () => {
+    const { bg, surface } = colorsOf('dark');
+
+    expect(contrastRatio(bg, WHITE)).toBeGreaterThan(19.5);
+    // A card sits above the ground, so it is the lighter of the two.
+    expect(contrastRatio(surface, WHITE)).toBeLessThan(
+      contrastRatio(bg, WHITE),
+    );
+  });
+});
+
 describe('APP_THEME', () => {
+  it('draws every button as a pill, filled or outlined', () => {
+    expect(APP_THEME.tokens.borderRadiusButton).toBe(RADIUS.pill);
+  });
+
   it('gives the base font to the page', () => {
     expect(APP_THEME.tokens.fontFamilyBase).toMatch(/^Outfit,/);
     expect(APP_THEME.tokens.fontFamilyMonospace).toMatch(/^'JetBrains Mono',/);

@@ -28,10 +28,10 @@ describe('markSelectable', () => {
 
   it('says selected in the name of the selected node for a screen reader', () => {
     expect(nodes[2]?.ariaLabel).toBe(
-      'Stage review, agent k-tpm, harness kiro-cli, selected',
+      'Stage review, step 2 of 2, agent k-tpm, harness kiro-cli, selected',
     );
     expect(nodes[1]?.ariaLabel).toBe(
-      'Stage draft, agent k-developer, harness kiro-cli',
+      'Stage draft, step 1 of 2, agent k-developer, harness kiro-cli',
     );
   });
 

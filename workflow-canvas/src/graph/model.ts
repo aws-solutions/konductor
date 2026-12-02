@@ -101,6 +101,10 @@ export type StageGraphNode = Placed & {
     name: string;
     agent: string;
     harness: string;
+    /** Where the stage comes in run order, counting from one. */
+    step: number;
+    /** How many stages the workflow has, which `step` counts towards. */
+    steps: number;
     /** The result this stage should produce, or its first prompt line. */
     description?: string;
     /** The full description, before the card cuts it to one line. */

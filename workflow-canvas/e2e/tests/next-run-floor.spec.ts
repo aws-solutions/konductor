@@ -189,7 +189,7 @@ test('opens the detail and the console of a stage picked in the drawing', async 
 
   await expect(
     canvas.nodeNamed(
-      'Stage review, agent k-quality-assurance, harness kiro-cli, passed, selected',
+      'Stage review, step 2 of 2, agent k-quality-assurance, harness kiro-cli, passed, selected',
     ),
   ).toBeVisible();
   await expect(canvas.stageDetail('review')).toContainText('State: Passed');

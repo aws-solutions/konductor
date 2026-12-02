@@ -6,7 +6,8 @@ import Input from '@cloudscape-design/components/input';
 import SpaceBetween from '@cloudscape-design/components/space-between';
 import { useMemo, useState, type DragEvent } from 'react';
 import { AGENT_DRAG_TYPE } from '../canvas/agent-drag';
-import { agentColor, agentInitials } from '../canvas/agent-badge';
+import { agentColor } from '../canvas/agent-badge';
+import { AgentGlyph, agentKindLabel } from '../canvas/agent-icon';
 import type { AgentOption } from './field-rules';
 import './components-tray.css';
 
@@ -63,9 +64,15 @@ export function ComponentsTray({
               draggable: !disabled,
               onDragStart: (event) => drag(event, id),
               className: `wf-component-row wf-agent-color-${agentColor(id)}`,
-              'data-agent-initials': agentInitials(id),
             }}
           >
+            <span
+              className="wf-component-face"
+              title={`${agentKindLabel(id)}: ${id}`}
+              aria-hidden="true"
+            >
+              <AgentGlyph agent={id} />
+            </span>
             <Box className="wf-component-copy">
               <Box fontWeight="bold">{id}</Box>
               <Box color="text-body-secondary" fontSize="body-s">

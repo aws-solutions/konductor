@@ -18,6 +18,9 @@
   --wf-intent-border: #6236f0;
   --wf-intent-text: #ffffff;
   --wf-port: #0b7a52;
+  --wf-step-bg: #faf8f4;
+  --wf-step-border: #7a7490;
+  --wf-step-text: #16131f;
   --wf-text: #16131f;
   --wf-text-muted: #56516a;
   --wf-controls-bg: #ffffff;
@@ -44,7 +47,7 @@
 }
 
 :root[data-theme='dark'] .wf-canvas {
-  --wf-canvas-bg: #0b0a12;
+  --wf-canvas-bg: #08080c;
   --wf-canvas-dots: #3a3168;
   --wf-edge: #a39bc0;
   --wf-focus: #a78bfa;
@@ -54,6 +57,9 @@
   --wf-intent-border: #a78bfa;
   --wf-intent-text: #ffffff;
   --wf-port: #3ddc97;
+  --wf-step-bg: #1c1740;
+  --wf-step-border: #8f86ad;
+  --wf-step-text: #f5f3ee;
   --wf-text: #f5f3ee;
   --wf-text-muted: #9c93b8;
   --wf-controls-bg: #171331;
@@ -163,16 +169,43 @@
 
 .wf-node-stage {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr);
-  gap: 12px;
+  grid-template-columns: 24px 36px minmax(0, 1fr);
+  gap: 10px;
   align-items: start;
-  padding: 14px 16px;
+  padding: 14px 14px 14px 12px;
+}
+
+/* Where the stage comes in run order. It is kept in step with the list, so
+   moving a stage renumbers every card. */
+.wf-stage-step {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--wf-step-border);
+  border-radius: 7px;
+  background: var(--wf-step-bg);
+  color: var(--wf-step-text);
+  font: 600 12px var(--wf-font-code);
+}
+
+@media (forced-colors: active) {
+  .wf-stage-step {
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
 }
 
 .wf-stage-copy {
   min-width: 0;
 }
 
+/*
+ * The kind of the stage's agent, as a glyph in a rounded square. The colour
+ * is deterministic per agent id (agent-badge.ts) and the shape comes from the
+ * kind (agent-icon.tsx), so one card differs from the next by both.
+ */
 .wf-agent-badge {
   display: grid;
   place-items: center;
@@ -181,8 +214,16 @@
   border-radius: 9px;
   background: var(--wf-agent-0);
   color: var(--wf-agent-text);
-  font: 600 10px var(--wf-font-code);
-  letter-spacing: 0.04em;
+}
+
+.wf-agent-glyph {
+  width: 25px;
+  height: 25px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
 }
 
 .wf-agent-badge[data-color='1'] {
@@ -213,10 +254,11 @@
   background: var(--wf-agent-7);
 }
 
+/* The stage name is a YAML key, so it is set in the code font. */
 .wf-node-title {
   overflow: hidden;
-  font-size: 14px;
-  font-weight: 700;
+  font: 600 13px/1.3 var(--wf-font-code);
+  letter-spacing: -0.01em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -562,6 +604,10 @@
   .wf-agent-badge {
     border: 1px solid CanvasText;
     background: Canvas;
+  }
+
+  .wf-agent-glyph {
+    stroke: CanvasText;
   }
 
   .react-flow .wf-port::before {

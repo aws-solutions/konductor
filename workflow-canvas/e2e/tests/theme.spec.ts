@@ -4,7 +4,7 @@ import { expectNoAccessibilityViolations } from '../support/accessibility';
 import { expect, test } from '../support/fixtures';
 import type { WorkflowCanvasPage } from '../support/workflow-canvas-page';
 
-const DARK_CANVAS = 'rgb(11, 10, 18)';
+const DARK_CANVAS = 'rgb(8, 8, 12)';
 const LIGHT_CANVAS = 'rgb(245, 243, 238)';
 
 const LIGHT_BORDER = 'rgb(207, 199, 186)';

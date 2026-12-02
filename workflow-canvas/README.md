@@ -1038,9 +1038,11 @@ to Canvas returns to the canvas view it was left from.
 
 ## Theme
 
-The page uses a warm paper palette in light mode and deep violet surfaces in
-dark mode. Both use Outfit for text, JetBrains Mono for code and small labels,
-and a violet accent.
+The page uses a warm paper palette in light mode and deep violet surfaces on
+a near-black ground in dark mode. Both use Outfit for text, JetBrains Mono for
+code and small labels, and a violet accent. Every button is a pill: filled for
+the main action of a view, outlined for the rest. A row of the components tray
+is a card rather than a control, so it keeps the card radius.
 
 - `src/theme/tokens.ts` holds every colour, font and radius of the theme, as
   two palettes and the Cloudscape token map built from them. Nothing else
@@ -1071,10 +1073,19 @@ and a violet accent.
   and Run switch. Beside it are the saved, unsaved or running state, the flow
   check, and Save on Design. The switch is a tab list drawn as segments: Tab
   reaches the selected one, and the arrow keys, Home and End select another.
-- The intent is a wider purple card. Each stage is a card with a deterministic
-  two-letter agent tile, its name, `agent · harness`, and one line for the stage
-  outcome or the first prompt line. A stage with `prompt_file` and no outcome
-  shows no prompt text. The card's `title` keeps the full source text.
+- The intent is a wider purple card. Each stage is a card with the number of
+  its step in the run order, a tile holding the glyph of its agent's kind, its
+  name in the code font, `agent · harness`, and one line for the stage outcome
+  or the first prompt line. A stage with `prompt_file` and no outcome shows no
+  prompt text. The card's `title` keeps the full source text.
+- The glyph set is in `src/canvas/agent-icon.tsx`, one shape per kind of work
+  (`code`, `design`, `test`, `plan`, `read`, and the plain `agent` robot for an
+  agent the page ships no glyph for), so a card reads by shape as well as by
+  colour. The colour of the tile is still deterministic per agent id. No card
+  carries initials or any other two-letter text. The number is drawn from the
+  place of the stage in the recipe, so a stage that moves is renumbered, and
+  it repeats what the node's accessible name already says
+  (`Stage draft, step 1 of 2, agent k-developer, harness kiro-cli`).
 - Run-order ports are green dots, 10 pixels across, in the middle of the top
   edge (in) and the bottom edge (out). A link runs from the bottom edge of one
   card to the top edge of the next. The selected stage has a purple ring, and
