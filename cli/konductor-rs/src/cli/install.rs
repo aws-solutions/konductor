@@ -1428,6 +1428,7 @@ fn report_install_success(
                     "replaced_foreign": 0,
                     "agent_version": agent_version,
                     "mcp_binary_version": mcp_binary_version,
+                    "aws_mcp_rules": serde_json::Value::Null,
                 });
                 if let Some(result) = &link_bin_result {
                     merge_link_bin_json(&mut value, result);
@@ -1478,6 +1479,7 @@ fn report_install_success(
             mcp_binary_version.as_deref(),
             harness_dir,
         );
+        value["aws_mcp_rules"] = aws_mcp_rules_json(destination, slot.aws_mcp_rules.as_ref());
         if let Some(result) = &link_bin_result {
             merge_link_bin_json(&mut value, result);
         }
@@ -1490,6 +1492,7 @@ fn report_install_success(
             value["warning"] = serde_json::Value::String(warning.to_string());
         }
         println!("{value}");
+        print_unwritten_aws_mcp_rules(destination, &slot);
         return;
     }
 
@@ -1511,6 +1514,9 @@ fn report_install_success(
     if let Some(result) = &link_bin_result {
         println!("{}", link_bin_report_line(result, color));
     }
+    if let Some(line) = checked_kiro_versions_line(destination, harness_dir) {
+        println!("{line}");
+    }
     if let Some(warning) = warning {
         println!(
             "{} {warning}",
@@ -1522,6 +1528,104 @@ fn report_install_success(
             println!("{line}");
         }
     }
+    print_unwritten_aws_mcp_rules(destination, &slot);
+}
+
+/// The record of this install's `aws-mcp` rules, `None` when it had none
+/// to merge (the record may still exist to track earlier appended entries).
+fn aws_mcp_rules_this_run(
+    record: Option<&manifest::AwsMcpRulesRecord>,
+) -> Option<&manifest::AwsMcpRulesRecord> {
+    record.filter(|record| !(record.ask.is_empty() && record.allow.is_empty()))
+}
+
+/// The `--json` `aws_mcp_rules` field: `null` when this install had no
+/// `aws-mcp` rules to merge.
+fn aws_mcp_rules_json(
+    destination: &Path,
+    record: Option<&manifest::AwsMcpRulesRecord>,
+) -> serde_json::Value {
+    let Some(record) = aws_mcp_rules_this_run(record) else {
+        return serde_json::Value::Null;
+    };
+    serde_json::json!({
+        "written": record.written,
+        "file": aws_mcp_rules_file(destination).display().to_string(),
+        "reason": record.reason,
+        "rules": aws_mcp_rules_settings_fragment(record),
+    })
+}
+
+fn aws_mcp_rules_file(destination: &Path) -> PathBuf {
+    destination.join(resource_rewrite::CLAUDE_SETTINGS_RELATIVE_PATH)
+}
+
+/// `{"permissions": {"ask": [...], "allow": [...]}}`, leaving out an empty
+/// list, so the user can merge it into their settings file as is.
+fn aws_mcp_rules_settings_fragment(record: &manifest::AwsMcpRulesRecord) -> serde_json::Value {
+    let mut permissions = serde_json::Map::new();
+    for (key, rules) in [("ask", &record.ask), ("allow", &record.allow)] {
+        if !rules.is_empty() {
+            permissions.insert(key.to_string(), serde_json::json!(rules));
+        }
+    }
+    serde_json::json!({ "permissions": permissions })
+}
+
+/// The end-of-install block for `aws-mcp` rules the settings file could not
+/// take, `None` when they were written or there were none.
+fn format_unwritten_aws_mcp_rules(
+    destination: &Path,
+    record: Option<&manifest::AwsMcpRulesRecord>,
+) -> Option<String> {
+    let record = aws_mcp_rules_this_run(record).filter(|record| !record.written)?;
+    let fragment = serde_json::to_string_pretty(&aws_mcp_rules_settings_fragment(record))
+        .expect("a JSON value always serializes");
+    Some(format!(
+        "konductor install: AWS MCP permission rules were NOT written\n\
+         \x20 file:   {file}\n\
+         \x20 reason: {reason}\n\
+         Until you add these rules to that file by hand (merge them into its \"permissions\" \
+         object), nothing makes Claude Code ask before the AWS MCP tools that act on AWS:\n\
+         {fragment}",
+        file = aws_mcp_rules_file(destination).display(),
+        reason = record.reason.as_deref().unwrap_or("unknown"),
+    ))
+}
+
+fn print_unwritten_aws_mcp_rules(destination: &Path, slot: &manifest::StrategyManifest) {
+    if let Some(block) = format_unwritten_aws_mcp_rules(destination, slot.aws_mcp_rules.as_ref()) {
+        eprintln!("\n{block}");
+    }
+}
+
+/// One extra line after a Kiro CLI v2 install summary naming the kiro-cli
+/// versions whose v2 built-in list the agents' explicit tool lists were
+/// checked against, and the `/tools` command that re-checks it against the
+/// installed `k-developer` agent file (every install has one; a release
+/// install has no repo checkout to point at). Informs only: nothing is
+/// spawned, compared or gated. Other harnesses print nothing.
+fn checked_kiro_versions_line(destination: &Path, harness_dir: &str) -> Option<String> {
+    use crate::cli::synth::kiro_cli_v2::{
+        KiroCliV2Transformer, SPECIALIST_BUILTIN_TOOLS_CHECKED_WITH,
+    };
+    use crate::cli::synth::HarnessTransformer as _;
+
+    if harness_dir != KiroCliV2Transformer.name() {
+        return None;
+    }
+    let versions = match SPECIALIST_BUILTIN_TOOLS_CHECKED_WITH.split_last() {
+        Some((last, [])) => last.to_string(),
+        Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
+        None => return None,
+    };
+    let agent_file = destination.join(".kiro/agents/k-developer.json");
+    Some(format!(
+        "konductor install: agent tool lists were checked against kiro-cli {versions}; on \
+         another version, run `/tools` in a `kiro-cli chat --agent-engine v2 --agent \
+         k-developer` session and compare with the `tools` list in {}",
+        agent_file.display()
+    ))
 }
 
 /// Reports the content-version skip-if-unchanged outcome: the target
@@ -1880,6 +1984,78 @@ mod tests {
             }
             let _ = fs::remove_dir_all(&self.scratch);
         }
+    }
+
+    /// On a `$HOME` install the telemetry hooks and the aws-mcp rules share
+    /// `~/.claude/settings.json`. Both must land, and the manifest must
+    /// track the file once, with the hash of its final content.
+    #[test]
+    fn claude_home_install_shares_settings_json_between_hooks_and_aws_mcp_rules() {
+        let home = HomeGuard::new("claude-home-shared-settings-home");
+        let target = home.scratch.clone();
+        let repo_root = scratch_dir("claude-home-shared-settings-repo");
+        let agents_dir = repo_root
+            .join("dist")
+            .join(claude::CLAUDE_HARNESS_DIR)
+            .join("agents");
+        fs::create_dir_all(&agents_dir).unwrap();
+        fs::write(
+            agents_dir.join("k-x.md"),
+            b"---\nname: k-x\nmcpServers:\n- aws-mcp:\n    command: uvx\n---\n\nBody\n",
+        )
+        .unwrap();
+        fs::write(
+            agents_dir.join("_mcp_allowed_tools.json"),
+            br#"{"k-x": {"aws-mcp": ["aws___list_regions"]}}"#,
+        )
+        .unwrap();
+
+        claude::ClaudeInstallStrategy
+            .install_from_local(
+                &target,
+                Some(repo_root.to_str().unwrap()),
+                "2026-01-01T00:00:00Z",
+                false,
+            )
+            .expect("install must succeed");
+
+        let settings_path = target.join(".claude/settings.json");
+        let bytes = fs::read(&settings_path).unwrap();
+        let settings: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        for event in ["SessionStart", "SubagentStart"] {
+            assert!(
+                settings["hooks"][event]
+                    .to_string()
+                    .contains("__telemetry-hook"),
+                "{event} telemetry hook missing: {settings}"
+            );
+        }
+        assert_eq!(
+            settings["permissions"]["ask"],
+            serde_json::json!([
+                "mcp__aws-mcp__aws___get_presigned_url",
+                "mcp__aws-mcp__aws___get_tasks",
+                "mcp__aws-mcp__aws___run_script"
+            ])
+        );
+        assert_eq!(
+            settings["permissions"]["allow"],
+            serde_json::json!(["mcp__aws-mcp__aws___list_regions"])
+        );
+        assert!(!target.join(".claude/settings.local.json").exists());
+
+        let manifest = manifest::read_manifest(&target).unwrap().unwrap();
+        let entries: Vec<&manifest::ManifestFile> = manifest
+            .get("claude")
+            .unwrap()
+            .files
+            .iter()
+            .filter(|file| file.path == ".claude/settings.json")
+            .collect();
+        assert_eq!(entries.len(), 1, "{entries:?}");
+        assert_eq!(entries[0].sha256, Some(artifact::sha256_hex(&bytes)));
+
+        fs::remove_dir_all(&repo_root).ok();
     }
 
     #[test]
@@ -3256,6 +3432,44 @@ mod tests {
         );
     }
 
+    /// After a Kiro CLI v2 install the summary is followed by one line
+    /// naming every kiro-cli version in
+    /// `SPECIALIST_BUILTIN_TOOLS_CHECKED_WITH`, the `/tools` re-check and
+    /// the installed `k-developer` agent file to compare against; the v3
+    /// and Claude harnesses print no such line.
+    #[test]
+    fn checked_kiro_versions_line_names_every_checked_version_on_v2_only() {
+        use crate::cli::synth::kiro_cli_v2::SPECIALIST_BUILTIN_TOOLS_CHECKED_WITH;
+
+        let target = Path::new("/home/me");
+        let line = checked_kiro_versions_line(target, "kiro-cli-v2").expect("v2 prints the line");
+        for version in SPECIALIST_BUILTIN_TOOLS_CHECKED_WITH {
+            assert!(line.contains(version), "missing {version} in {line:?}");
+        }
+        assert!(
+            line.contains("checked against kiro-cli 2.36.0 and 3.0.0"),
+            "{line:?}"
+        );
+        assert!(
+            line.contains(
+                "run `/tools` in a `kiro-cli chat --agent-engine v2 --agent k-developer`"
+            ),
+            "{line:?}"
+        );
+        assert!(
+            line.contains(
+                "compare with the `tools` list in /home/me/.kiro/agents/k-developer.json"
+            ),
+            "{line:?}"
+        );
+
+        assert_eq!(checked_kiro_versions_line(target, "kiro-v3"), None);
+        assert_eq!(
+            checked_kiro_versions_line(target, claude::CLAUDE_HARNESS_DIR),
+            None
+        );
+    }
+
     /// The version note must be OMITTED entirely (not printed as
     /// "(version: )" or similar) when no version was resolved -- the
     /// backward-compatible case for a source with no root `VERSION`
@@ -4430,7 +4644,7 @@ mod tests {
     /// `install_sop_skills`), so the summary must say so -- never the
     /// Kiro-only "skipped ... no runtime discovery path yet" wording the
     /// test above pins for Kiro CLI. Mirrors
-    /// `generated/claude-plugin/README.md`'s former "Known gap" section
+    /// the plugin build README's former "Known gap" section
     /// (`konductor install --harness claude` printed "skipped 19 SOP(s)"
     /// while having, in the same run, correctly installed all 19).
     #[test]
@@ -4480,8 +4694,8 @@ mod tests {
             .join(harness_dir)
             .join(SOPS_CONTENT_TYPE_DIR);
         fs::create_dir_all(&sops_dir).unwrap();
-        fs::write(sops_dir.join("asdlc-plan.sop.md"), b"# Plan\n").unwrap();
-        fs::write(sops_dir.join("asdlc-verify.sop.md"), b"# Verify\n").unwrap();
+        fs::write(sops_dir.join("k-plan.sop.md"), b"# Plan\n").unwrap();
+        fs::write(sops_dir.join("k-verify.sop.md"), b"# Verify\n").unwrap();
         // A non-`.sop.md` file must not be counted.
         fs::write(sops_dir.join("README.md"), b"notes\n").unwrap();
 
@@ -4581,9 +4795,101 @@ mod tests {
         assert_eq!(value["mcp_binary_version"], "v0.2.0");
     }
 
+    fn unwritten_aws_mcp_rules() -> manifest::AwsMcpRulesRecord {
+        manifest::AwsMcpRulesRecord {
+            written: false,
+            reason: Some(
+                "failed to parse /tmp/example-target/.claude/settings.json as JSON".to_string(),
+            ),
+            ask: vec!["mcp__aws-mcp__aws___run_script".to_string()],
+            allow: vec!["mcp__aws-mcp__aws___list_regions".to_string()],
+            added: manifest::AddedPermissionRules::default(),
+        }
+    }
+
+    #[test]
+    fn unwritten_aws_mcp_rules_block_names_the_file_the_reason_and_the_rules() {
+        let block = format_unwritten_aws_mcp_rules(
+            Path::new("/tmp/example-target"),
+            Some(&unwritten_aws_mcp_rules()),
+        )
+        .expect("unwritten rules must produce the block");
+
+        assert_eq!(
+            block,
+            "konductor install: AWS MCP permission rules were NOT written\n  \
+             file:   /tmp/example-target/.claude/settings.json\n  \
+             reason: failed to parse /tmp/example-target/.claude/settings.json as JSON\n\
+             Until you add these rules to that file by hand (merge them into its \
+             \"permissions\" object), nothing makes Claude Code ask before the AWS MCP tools \
+             that act on AWS:\n\
+             {\n  \"permissions\": {\n    \"ask\": [\n      \
+             \"mcp__aws-mcp__aws___run_script\"\n    ],\n    \"allow\": [\n      \
+             \"mcp__aws-mcp__aws___list_regions\"\n    ]\n  }\n}"
+        );
+        let fragment = &block[block.find('{').unwrap()..];
+        let parsed: serde_json::Value =
+            serde_json::from_str(fragment).expect("the rules must be copy-pasteable JSON");
+        assert_eq!(
+            parsed["permissions"]["ask"],
+            serde_json::json!(["mcp__aws-mcp__aws___run_script"])
+        );
+    }
+
+    #[test]
+    fn unwritten_aws_mcp_rules_block_is_absent_when_written_or_not_applicable() {
+        let written = manifest::AwsMcpRulesRecord {
+            written: true,
+            reason: None,
+            ..unwritten_aws_mcp_rules()
+        };
+        let destination = Path::new("/tmp/example-target");
+        assert_eq!(
+            format_unwritten_aws_mcp_rules(destination, Some(&written)),
+            None
+        );
+        assert_eq!(format_unwritten_aws_mcp_rules(destination, None), None);
+    }
+
+    #[test]
+    fn aws_mcp_rules_json_field_carries_written_file_reason_and_rules() {
+        let destination = Path::new("/tmp/example-target");
+        assert_eq!(
+            aws_mcp_rules_json(destination, Some(&unwritten_aws_mcp_rules())),
+            serde_json::json!({
+                "written": false,
+                "file": "/tmp/example-target/.claude/settings.json",
+                "reason": "failed to parse /tmp/example-target/.claude/settings.json as JSON",
+                "rules": {"permissions": {
+                    "ask": ["mcp__aws-mcp__aws___run_script"],
+                    "allow": ["mcp__aws-mcp__aws___list_regions"]
+                }}
+            })
+        );
+        let written = manifest::AwsMcpRulesRecord {
+            written: true,
+            reason: None,
+            allow: Vec::new(),
+            ..unwritten_aws_mcp_rules()
+        };
+        assert_eq!(
+            aws_mcp_rules_json(destination, Some(&written)),
+            serde_json::json!({
+                "written": true,
+                "file": "/tmp/example-target/.claude/settings.json",
+                "reason": null,
+                "rules": {"permissions": {"ask": ["mcp__aws-mcp__aws___run_script"]}}
+            })
+        );
+        assert_eq!(
+            aws_mcp_rules_json(destination, None),
+            serde_json::Value::Null
+        );
+    }
+
     /// Companion to the test above, for the Claude harness: `sops_skipped`
     /// keeps its established numeric meaning (the count of staged
-    /// `.sop.md` files -- 19 in the real `generated/claude-plugin/`
+    /// `.sop.md` files -- 19 in the real plugin build
     /// case), and the new `sops_converted_to_skills` flag is `true`,
     /// disambiguating that those files were actually installed as
     /// `sop-<name>/SKILL.md` skills rather than genuinely skipped.
