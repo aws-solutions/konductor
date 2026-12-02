@@ -68,7 +68,7 @@ fresh() {
   for r in 1 2 3; do baseline_run t6-req-data-export konductor-adaptive-v5q $r 7; baseline_run t6-req-data-export vanilla $r 8; baseline_run t2-dr-rate-limits konductor-adaptive-v5q $r 6; done
 }
 run() {
-  R=$REPO CT=$CT S4=$S4 QDIR=$QDIR QUEUE_LOCK=$T/qlock REST_LOCK=$T/rest.lock RR=$RR RT=$RT OWN_LOCK=$T/lock HEAVY_LOCK=$T/heavy BENCH_JS=$T/bench.js KBIN=$T/kiro \
+  R=$REPO CT=$CT S4=$S4 QDIR=$QDIR QUEUE_LOCK=$T/qlock REST_LOCK=$T/rest.lock RR=$RR RT=$RT DBROOT=$T/db OWN_LOCK=$T/lock HEAVY_LOCK=$T/heavy BENCH_JS=$T/bench.js KBIN=$T/kiro \
     KBIN_PIN=${KBIN_PIN_T:-$KSHA} CACHE=$T/cache CTX_MANIFEST=$T/manifest.json REFS_REFUSED_FILE=$T/refused HOST_CHECK=0 GIT_CHECK=0 POLL_S=${POLL_T:-0} QWAIT_MAX=${QWAIT_T:-2} \
     WAIT_MAX=0 WAIT_STEP=0 CALLS=$CALLS QLOCK=$T/qlock OLOCK=$T/lock FAKE_CREDITS=${FAKE_CREDITS:-3} FAKE_HIDDEN=${FAKE_HIDDEN:-} FAKE_EXIT=${FAKE_EXIT:-0} bash "$SUT" "$@" > "$T/out" 2>&1
 }
@@ -135,6 +135,10 @@ fresh; mkdir -p "$RR"; ( flock -x 9; sleep 3 ) 9> "$RR/wait.lock" & P2=$!; sleep
 POLL_T=1 QWAIT_T=30 run --foreground || fail "wait then run: $(tail -2 "$T/out")"
 grep -q 'waiting for study R' "$T/out" && [ "$(nruns)" = 7 ] || fail "study R wait"
 wait "$P2"
+# the restart chain's batches and plant jobs (P1 to P4, CC, OC, CA) come before this test: a held batch lock is waited for too
+fresh; mkdir -p "$T/db/CC"; ( flock -x 9; sleep 5 ) 9> "$T/db/CC/wait.lock" & P3=$!; sleep 0.3
+run --foreground; [ $? = 1 ] && grep -q 'waiting for batch CC' "$T/out" && [ "$(nruns)" = 0 ] || fail "batch CC wait: $(tail -2 "$T/out")"
+wait "$P3"
 ok
 
 # 9. a wrong kiro-cli sha, a changed arm tree, a pass 9 arm of another hash: nothing starts

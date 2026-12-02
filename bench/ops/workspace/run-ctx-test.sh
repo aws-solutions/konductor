@@ -14,7 +14,8 @@
 # and frozen with the sha256 of its tree. The A/A cell runs the frozen pass 9 arm itself ($V5Q). Vanilla is not run: the v5q runs are the baseline
 # while the tasks' files are those of the pass 9 bench commit (checked) and the A/A cell stays within the manifest's drift points of them.
 #
-# Waits, holding no lock (checking every POLL_S seconds): the owner queue, the study chain, the prompt-fix lock and studies R and T (their wait
+# Waits, holding no lock (checking every POLL_S seconds): the owner queue, the study chain, the prompt-fix lock, studies R and T and the restart
+# chain's batches P1 to P4, CC, OC and CA (their wait
 # locks) must all be free. Only then it takes the queue lock (so no queue starts meanwhile) and the prompt-fix lock $OWN_LOCK and holds them to the
 # end; before each run it waits for no other bench run, a free heavy lock and a load under 4. It never writes the frozen v5q folder.
 #
@@ -25,13 +26,13 @@
 # outside the A/A range (the pass 9 runs' range before the A/A cell has runs); the test stops when the A/A cell is more than driftPoints off the
 # pass 9 runs (the baseline is stale: rerun vanilla first). It also stops on a wrong kiro-cli sha, an expired login or AWS profile, a changed arm
 # tree, R moving off the commit of the first start, a refused reference read (kiro_pinned) or a failed run. Reruns resume.
-# Test overrides (each needs a test OWN_LOCK): R, CT, S4, QDIR, QUEUE_LOCK, REST_LOCK, RR, RT, BENCH_JS, KBIN, KBIN_PIN, POLL_S, QWAIT_MAX, WAIT_MAX,
+# Test overrides (each needs a test OWN_LOCK): R, CT, S4, QDIR, QUEUE_LOCK, REST_LOCK, RR, RT, DBROOT, BENCH_JS, KBIN, KBIN_PIN, POLL_S, QWAIT_MAX, WAIT_MAX,
 # WAIT_STEP, HEAVY_LOCK, CACHE, CTX_MANIFEST, REFS_REFUSED_FILE, HOST_CHECK=0, GIT_CHECK=0.
 set -u -o pipefail
 
 REAL_LOCK=/var/tmp/konductor-prompt-fix.lock
 if [ -z "${OWN_LOCK:-}" ] || [ "$OWN_LOCK" = "$REAL_LOCK" ]; then
-  for v in R CT S4 QDIR QUEUE_LOCK REST_LOCK RR RT BENCH_JS KBIN KBIN_PIN POLL_S QWAIT_MAX WAIT_MAX WAIT_STEP HEAVY_LOCK CACHE CTX_MANIFEST REFS_REFUSED_FILE; do
+  for v in R CT S4 QDIR QUEUE_LOCK REST_LOCK RR RT DBROOT BENCH_JS KBIN KBIN_PIN POLL_S QWAIT_MAX WAIT_MAX WAIT_STEP HEAVY_LOCK CACHE CTX_MANIFEST REFS_REFUSED_FILE; do
     [ "$v" = REFS_REFUSED_FILE ] && [ "${!v:-}" = /var/tmp/konductor-refs-split/REFUSED ] && continue
     if [ -n "${!v:-}" ]; then echo "refusing: $v is set (a test override) but OWN_LOCK is not a test lock; unset $v and start again" >&2; exit 2; fi
   done
@@ -51,6 +52,9 @@ QUEUE_LOCK=${QUEUE_LOCK:-/var/tmp/konductor-owner-queue.lock}
 REST_LOCK=${REST_LOCK:-$S4/rest.lock}
 RR=${RR:-/var/tmp/konductor-refs-split}
 RT=${RT:-/var/tmp/konductor-refs-tail}
+# The restart chain's batches and plant jobs (run-restart-all.sh) run before this test; each holds DBROOT/NAME/wait.lock while it waits or runs.
+DBROOT=${DBROOT:-/var/tmp/konductor-debt}
+CHAIN_BATCHES='P1 P2 P3 P4 CC OC CA'
 OWN_LOCK=${OWN_LOCK:-$REAL_LOCK}
 HEAVY_LOCK=${HEAVY_LOCK:-/var/tmp/konductor-heavy.lock}
 BENCH_JS=${BENCH_JS:-$R/bench/runner/bench.js}
@@ -91,6 +95,7 @@ ctx_busy() {
   held_lock "$OWN_LOCK" && why="${why:+$why, }another prompt-fix step ($OWN_LOCK)"
   held_lock "$RR/wait.lock" && why="${why:+$why, }study R"
   held_lock "$RT/wait.lock" && why="${why:+$why, }study T"
+  for b in $CHAIN_BATCHES; do held_lock "$DBROOT/$b/wait.lock" && why="${why:+$why, }batch $b"; done
   echo "$why"
 }
 
@@ -221,7 +226,7 @@ ctx_plan() {
   echo "cap: $(ctx_cap_of) credits (approved $CAP_MAX; no cap flag); hard run limit $(limit 2) a run, floor $(limit 3); a run starts only while the credits left cover the larger of its limit and the largest charge seen; from $(node -p "0.6 * $(ctx_cap_of)") spent, only while spent plus the runs left stay within the cap"
   echo "worst case: $(node -p "$(node "$H" cells | wc -l) * $(limit 2)") credits if every run hit its limit; the cap stops the test first (partial, exit 4)"
   echo "stop rule: after 4 runs a cell stops if more than 10 points under pass 9 and outside the A/A range; the test stops if the A/A cell is more than 10 points off the pass 9 runs"
-  b=$(ctx_busy); echo "waits for (holding no lock, every ${POLL_S}s): the owner queue, the study chain, the prompt-fix lock and studies R and T to be free (now: ${b:-all free})"
+  b=$(ctx_busy); echo "waits for (holding no lock, every ${POLL_S}s): the owner queue, the study chain, the prompt-fix lock, studies R and T and the batches $CHAIN_BATCHES to be free (now: ${b:-all free})"
   if [ -e "$REFS_REFUSED_FILE" ]; then echo "check: $REFS_REFUSED_FILE: PRESENT (a start would stop)"; else echo "check: no refused read recorded: ok"; fi
   if [ -f "$KBIN" ] && [ "$(sha256sum "$KBIN" | cut -d' ' -f1)" = "$KBIN_PIN" ]; then echo "check: kiro-cli pin: ok"; else echo "check: kiro-cli pin: NO (a paid start would stop)"; fi
   why=$(runner_why); if [ -z "$why" ]; then echo "check: runner fixes D-314 and D-315, clean checkout, --no-telemetry: ok"; else echo "check: $why (a paid start would stop)"; fi
