@@ -60,8 +60,9 @@ reference.
   which checker still has to run. Its "When You Cannot Verify" rule says: with no tests, or tests that cannot
   run, say so and never write "tests pass" without output from the session.
 - `user-story-writing` keeps a requirements document in the shape the request asks for, unless the
-  request asks for stories, and uses its own checks only. The document opens with one sentence
-  naming everything in scope and one naming everything out of scope.
+  request asks for stories, and applies only the Quality Gate checks that fit requirements. The document
+  opens with one sentence naming everything in scope and one naming everything out of scope, marking
+  anything the request does not say as an assumption. Its description now names requirements documents.
 - konductor in `auto` mode now chooses per task between working alone and a team (one spawned
   `k-developer` per independent part, or the owner of each phase in order), and says which in a
   `Plan:` line. Two or more sizable independent parts, or three or more phases end to end, make a
