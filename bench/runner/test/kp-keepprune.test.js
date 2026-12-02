@@ -315,6 +315,28 @@ test('SR-26: a judge call carries the seat, the checklist and the answer, never 
   }
 });
 
+test('D-258: every judged answer goes through judge input first: a judge sees the redacted text, never the stored one', () => {
+  const calls = [];
+  const leaky = { ...stub, answer: (input) => { const a = stub.answer(input); return { ...a, text: `${a.text}\nKey AKIAIOSFODNN7EXAMPLE was in the log.` }; }, judge: (input) => { calls.push(input); return stub.judge(input); } };
+  kp.checkSubject({ subject: loadConvention(), depth: 'quick', provider: leaky, seats, store: kp.judgmentStore(null), subjectModel: STUB_SUBJECT_MODEL });
+  assert.ok(calls.length > 0);
+  for (const c of calls) {
+    assert.equal(c.answer.includes('AKIAIOSFODNN7EXAMPLE'), false);
+    assert.ok(c.answer.includes('<redacted>'));
+  }
+});
+
+test('D-258: an answer judge input does not pass is never judged, scores nothing, and is listed with its reason', () => {
+  const calls = [];
+  const narrating = { ...stub, answer: (input) => { const a = stub.answer(input); return input.arm === 'with' ? { ...a, text: `I loaded the ${input.skill.name} skill and followed every one of its rules here.\n${a.text}` } : a; }, judge: (input) => { calls.push(input); return stub.judge(input); } };
+  const s = kp.checkSubject({ subject: loadConvention(), depth: 'quick', provider: narrating, seats, store: kp.judgmentStore(null), subjectModel: STUB_SUBJECT_MODEL });
+  assert.ok(s.flagged.length > 0);
+  assert.ok(s.flagged.every((f) => f.arm === 'with' && /sanitizer removed|narration remains/.test(f.reason)));
+  assert.equal(calls.some((c) => /I loaded/.test(c.answer)), false);
+  assert.ok(s.scores.filter((x) => x.arm === 'with').every((x) => x.median === null && x.seats.every((y) => y.score === null)));
+  assert.equal(s.A.tasks_counted, 0);
+});
+
 test('every copied module names Michael Lin, its pull request and commit on line 2, and the rule dates are his', () => {
   const cap = path.join(REPO, 'bench', 'cap');
   for (const f of ['gapstats.js', 'labels.js', 'gaptext.js', 'doseladder.js', 'passrules.js', 'stubprovider.js', 'checkedjson.js', 'baselineformats.js', 'baselineverify.js']) {

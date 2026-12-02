@@ -32,6 +32,7 @@ const { buildPairs, itemName } = require('./doseladder.js');
 const { judgeSeats } = require('../judge/family.js');
 const { formatGap } = require('./gaptext.js');
 const { STUDY_RUNTIME } = require('./runtimes.js');
+const { createJudgeInput } = require('./judgeinput.js');
 
 const DEPTHS = Object.freeze({
   quick: Object.freeze({ arms: ['with', 'without'], harness: 'one-turn' }),
@@ -43,7 +44,10 @@ const WEIGHT = Object.freeze({ MET: 1, PARTIAL: 0.5, MISSING: 0 });
 const JUDGE_FAMILIES = 3;
 /** What every keep-or-prune block measures. */
 const CLAIM = 'conditional effect after load';
-const JUDGE_PROMPT_VERSION = 'cap-keep-prune-judge/1';
+// 2: the judge sees judgeinput.js's prepared text, not the stored answer (D-258), so every /1 judgment is stale.
+const JUDGE_PROMPT_VERSION = 'cap-keep-prune-judge/2';
+/** One judge-input builder for every judged answer; its provenance hash joins each judgment's input hash. */
+const JUDGE_INPUT = createJudgeInput();
 const DEFAULT_REPLICATES = 3;
 
 const DEEP_RULES_DATE = '2026-11-24';
@@ -139,20 +143,38 @@ function judgmentStore(dir) {
 }
 
 /**
- * The judgments of one reading of one task: per seat, per arm, the score of each answer (one per replicate; null when
- * the judgment was invalid or refused as stale). Returns { seatScores: Map(seat -> { arm: [score|null] }), stale }.
- * A missing judgment is made by the provider and stored; a stale one is refused (not read, counted) unless `rejudge`
- * is true, which makes it again. `seats` are judge model ids, `keyBase` the store key prefix, `answers` { arm: [{ text }] }.
+ * The text a judge may see of each answer (judgeinput.js: blinding, redaction, cap, leak scan), made once per task and
+ * shared by both readings. `answers` { arm: [{ text }] }, `skill` the skill under test ("" for authored ladder pairs),
+ * `request` the task prompt. Returns { prepared: { arm: [{ eligible, text }] }, flagged: [{ arm, replicate, reason }] }.
  */
-function judgeReading({ provider, store, seats, keyBase, taskId, checklist, answers, rejudge }) {
+function prepareAnswers(answers, { skill, request }) {
+  const flagged = [];
+  const prepared = Object.fromEntries(Object.entries(answers).map(([arm, list]) => [arm, list.map((ans, rep) => {
+    const p = JUDGE_INPUT.prepare(ans.text, { skill, request });
+    if (!p.eligible) flagged.push({ arm, replicate: rep, reason: p.reason });
+    return { eligible: p.eligible, text: p.text };
+  })]));
+  return { prepared, flagged };
+}
+
+/**
+ * The judgments of one reading of one task: per seat, per arm, the score of each answer (one per replicate; null when
+ * the judgment was invalid, refused as stale, or the answer is not eligible for a judge). Returns
+ * { seatScores: Map(seat -> { arm: [score|null] }), stale }. A missing judgment is made by the provider and stored; a
+ * stale one is refused (not read, counted) unless `rejudge` is true, which makes it again. `seats` are judge model ids,
+ * `keyBase` the store key prefix, `prepared` prepareAnswers' { arm: [{ eligible, text }] }.
+ */
+function judgeReading({ provider, store, seats, keyBase, taskId, checklist, prepared, rejudge }) {
   const seatScores = new Map();
   let stale = 0;
   for (const seat of seats) {
     const byArm = {};
-    for (const [arm, list] of Object.entries(answers)) {
+    for (const [arm, list] of Object.entries(prepared)) {
       byArm[arm] = [];
       list.forEach((ans, rep) => {
-        const inputSha = sha256(JSON.stringify([JUDGE_PROMPT_VERSION, seat, checklist, ans.text]));
+        // Not eligible: the judgment stays pending, so no store read, no judge call and no score.
+        if (!ans.eligible) { byArm[arm].push(null); return; }
+        const inputSha = sha256(JSON.stringify([JUDGE_PROMPT_VERSION, JUDGE_INPUT.provenance.sanitizerRulesSha256, seat, checklist, ans.text]));
         const key = [...keyBase, `${safe(seat)}.${arm}.${rep}`];
         let { state, record } = store.get(key, inputSha);
         if (state === 'stale' && !rejudge) { stale += 1; byArm[arm].push(null); return; }
@@ -208,6 +230,7 @@ function checkSubject({ subject, depth, provider, seats, store, subjectModel, re
   const rows = { A: [], B: [], aa: [] };
   const scores = [];
   const status = { counted: 0, not_loaded: 0, setup_fault: 0 };
+  const flagged = [];
   const allTasks = subject.batches.flatMap((b) => b.tasks.map((t) => ({ ...t, batch: b.batch })));
   for (const task of allTasks) {
     const answers = Object.fromEntries(arms.map((arm) => [arm, Array.from({ length: reps }, (_, rep) => provider.answer({ request: task.prompt, skill: subject.skill, arm, replicate: rep, model: subjectModel }))]));
@@ -225,9 +248,11 @@ function checkSubject({ subject, depth, provider, seats, store, subjectModel, re
       continue;
     }
     const checklists = { A: provider.writeChecklist({ request: task.prompt, count: task.rubric.length }), B: task.rubric };
+    const { prepared, flagged: taskFlags } = prepareAnswers(answers, { skill: subject.name, request: task.prompt });
+    for (const f of taskFlags) flagged.push({ task: task.id, batch: task.batch, ...f });
     for (const reading of readings) {
       const keyBase = [depth, subject.name, task.batch, task.id, reading];
-      const j = judgeReading({ provider, store, seats, keyBase, taskId: task.id, checklist: checklists[reading], answers, rejudge });
+      const j = judgeReading({ provider, store, seats, keyBase, taskId: task.id, checklist: checklists[reading], prepared, rejudge });
       const g = taskGap(j.seatScores, 'with', 'without', arms);
       rows[reading].push({ batch: task.batch, counted: j.stale === 0 && g.counted, gap: g.gap, stale: j.stale });
       for (const [arm, list] of Object.entries(g.scores)) for (const x of list) scores.push({ task: task.id, batch: task.batch, reading, arm, ...x });
@@ -238,14 +263,14 @@ function checkSubject({ subject, depth, provider, seats, store, subjectModel, re
     }
   }
   const B = readingOf(rows.B);
-  return { skill: subject.name, tasks: allTasks.length, A: readingOf(rows.A), B, B_all: B, exclusions: [], aa: depth === 'deep' ? readingOf(rows.aa) : null, status, scores };
+  return { skill: subject.name, tasks: allTasks.length, A: readingOf(rows.A), B, B_all: B, exclusions: [], aa: depth === 'deep' ? readingOf(rows.aa) : null, status, scores, flagged };
 }
 
 /** checkSubject's shape for a subject that was not run: every reading empty, no task counted, no score. */
 function unjudgedSummary(subject, depth) {
   const tasks = subject.batches.reduce((n, b) => n + b.tasks.length, 0);
   const empty = readingOf([]);
-  return { skill: subject.name, tasks, A: empty, B: empty, B_all: empty, exclusions: [], aa: depth === 'deep' ? readingOf([]) : null, status: { counted: 0, not_loaded: 0, setup_fault: 0 }, scores: [] };
+  return { skill: subject.name, tasks, A: empty, B: empty, B_all: empty, exclusions: [], aa: depth === 'deep' ? readingOf([]) : null, status: { counted: 0, not_loaded: 0, setup_fault: 0 }, scores: [], flagged: [] };
 }
 
 /**
@@ -262,7 +287,8 @@ function checkLadder({ ladder, provider, seats, store, rejudge = false }) {
       if (!seats.length) continue;
       const checklist = provider.writeChecklist({ request: p.prompt, rubric: p.rubric });
       const answers = { with: [{ text: p.with }], without: [{ text: p.without }] };
-      const j = judgeReading({ provider, store, seats, keyBase: ['ladder', ladder.set, item, p.task_id, 'A'], taskId: p.task_id, checklist, answers, rejudge });
+      const { prepared } = prepareAnswers(answers, { skill: '', request: p.prompt });
+      const j = judgeReading({ provider, store, seats, keyBase: ['ladder', ladder.set, item, p.task_id, 'A'], taskId: p.task_id, checklist, prepared, rejudge });
       const g = taskGap(j.seatScores, 'with', 'without', ['with', 'without']);
       rows.push({ batch: ladder.set, counted: j.stale === 0 && g.counted, gap: g.gap, stale: j.stale });
     }
