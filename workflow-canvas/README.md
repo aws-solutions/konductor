@@ -14,12 +14,13 @@ the keys of the stage that is picked. You can pick the agent of
 a stage, rename it, edit its prompt, add a stage, delete one and save the file.
 A save changes only the values it edits and keeps every other key of the file. It shows a
 loading message, an error message or an empty message when there is nothing to
-draw. The Run view starts a run and follows it: a Goal box and a Run button,
-then how far the run has got, the same drawing as Design with the state, a bar
-and the last console lines of each stage on its card, a panel for the stage
-picked in it with a tab each for its agent, its console, its outputs and its
-YAML, the console of that stage docked along the foot, and the past runs of the
-workflow. Nothing in that drawing, panel or dock can be edited. A blocked
+draw. The Run view follows a run: **Run** in the page header opens the goal of
+the next run, and the view itself is the floor of the run being watched, with
+the same drawing as Design down the middle, carrying the state, a bar and the
+last console lines of each stage on its card, and the **Agent view** of one
+stage down the side. The floor bar above the drawing reads the file, counts the
+stages that passed and opens the declared checks. Nothing in that drawing or
+panel can be edited. A blocked
 stage shows its reason, and a Run of a workflow that is not trusted opens a
 dialog with the command that trusts it. The Library view lists shipped
 workflows, opens ready entries read-only and copies one into the workflow
@@ -826,13 +827,23 @@ The code follows the split of the Run view:
 
 ## The Run view
 
-The view has a **Goal** box, one box for every other param the recipe
-declares, and a **Run** button. It then shows the declared checks and the run as
-it is followed: how far it has got, the drawing of the saved recipe with the
-state of each stage on its card, the panel of the stage picked in it, and the
-past runs of the recipe. The goal and other inputs start with their declared
-defaults. Run stays off until the goal and every required input have
-values that fit the contract.
+The view is the floor of the run: the drawing of the saved recipe down the
+middle, as tall as the window, with the state and the latest output of each
+stage on its card, and the **Agent view** of one stage down the side. The floor
+bar above the drawing reads the file and what it holds, counts how far the run
+has got, opens the declared checks and offers **Fit**.
+
+What a run is started with is in the page header, not in the view: **Run**
+there opens a panel with the **Goal** box and a box for every other param the
+recipe declares, with their declared defaults in them, and the **Run** inside
+that panel starts the run. Run stays off until the goal and every required
+input have values that fit the contract. While a run goes on, that place holds
+**Stop run** instead, which is off: this version of the API has no call that
+stops a run, which the control and a line in the view both say. Closing the
+page stops the reading, not the run.
+
+The past runs are not here: the **Runs** place is the list of them, and it
+draws the floor of the one that is opened.
 
 - The drawing is the Design drawing of the file the run uses, built by
   `runDrawingSpec` and drawn by `RunDrawing` through the same
@@ -862,12 +873,13 @@ values that fit the contract.
   reads. Picking a card opens that stage's detail beside the drawing. Before a
   run a card says it has no run yet, in the same room a run would take: the
   drawing never changes size under a person watching it.
-- The header counts the stages that passed out of all the run has, as `2/5`
-  over `STAGES PASSED`. It follows the rule of the strip below it by reading
-  the same count: a run drawn against the recipe as it is saved now has no
-  count of its own, because the stages of that file are not the ones the run
-  had, and the header then shows none.
-- The strip above the drawing counts the stages: how many of them passed, then
+- The floor bar carries how far the run has got, as a second row under the
+  file and the controls, so the count and the drawing it counts are read in
+  one place and neither scrolls away from the other. The same bar holds the
+  count of the declared checks and **Fit**; the flow check is not on it,
+  because that check reads the text being edited in Design, which no run view
+  holds.
+- The strip on that bar counts the stages: how many of them passed, then
   the one at work and the one that stopped the run, each only when the run has
   one. The contract allows at most one of either, so each of those counts is
   one. It keeps the sentence and the elapsed time it already had. A run drawn
@@ -877,51 +889,65 @@ values that fit the contract.
   API does not keep. Its outcome, its elapsed time and the stage it has at
   work or stopped at are its own, so those stay, and the sentence the page
   announces drops the count with them.
-- The panel beside the drawing belongs to the picked stage. Its name, its
-  state, the checks its `done_when` waits for and why it stopped the run stay
-  above the tabs, so none of them is hidden behind a tab. **Agent** shows the
-  stage's `agent` and the harness, and says the harness is the current setting
-  for a run whose own the view cannot read, which in this view is any run the
-  page did not start; **Console** holds the console of that stage; **Output**
-  lists the outputs the stage declares, with a note that the run does not
-  report which of them the stage left behind, because this version of the
-  contract has no such field; **YAML** shows the lines of the saved file that
-  the stage takes up (`range`), read-only. The keys are read from the file the
-  run is drawn against, so a save that takes a stage out of the file leaves a
-  run this page started as it was. The tab chosen stays chosen as the run moves
-  from stage to stage: with no card picked the panel follows the stage at work,
-  and someone watching **Console** keeps it without choosing it again. A stage
-  with no keys to show belongs to a
-  run drawn against the file as it is saved now, which is a run this page did
-  not start, or to a run whose events name a stage the file does not have.
-- The dock along the foot holds the console of the picked stage: live lines
-  only, read-only, with nothing to type into. It keeps at most
-  `DOCK_LINE_LIMIT` lines of that stage and says when an earlier one is not
-  among them, so a long stage cannot grow the page without end. It stays on
-  its last line as lines arrive, until the person scrolls up; a **Jump to
-  latest** control then appears, which puts it back and follows again. That
-  control takes itself off the page once the box follows again, so the jump
-  moves the keyboard to the box of lines first rather than leaving it on the
-  document body. It jumps with no animation, so it does not move against a
-  reduced motion setting. Another stage, and another run of the same stage,
-  start the dock at their own last line and following, so a dock scrolled up
-  in one run does not offer to jump over the empty console of the next. The
-  dock and the Console tab read the one run the page follows, fetch nothing of
-  their own, and share one rule for what an empty console says. The dock's box
-  of lines is the same code pane the tabs use, so it keeps that pane's
-  colours, edge and keyboard ring.
-- **Run** calls `POST /api/run` with the goal and the other input values, then
-  follows the run through `GET /api/runs/{id}/events`, a long poll the server
-  may hold open for `LONG_POLL_WAIT_S` seconds. Run is off from the click until
-  the run ends. The input boxes stay editable, so the inputs of the next run
-  can be typed while one goes on. Enter in the Goal box starts a run, like the
-  button; Enter in another input adds a line.
+- The **Agent view** down the side belongs to the picked stage. Its name, a
+  pill with its state, the checks its `done_when` waits for, why it stopped the
+  run, and the agent and harness that run it all stay above the tabs, so none
+  of them is hidden behind one. **Agent** is the tab a run is watched on:
+  tiles for **Doing now**, **Time** and **Harness** over the output that
+  harness streams. **Output** lists the outputs the stage declares, with a
+  note that the run does not report which of them the stage left behind,
+  because this version of the contract has no such field; **YAML** shows the
+  lines of the saved file that the stage takes up (`range`), read-only. The
+  keys are read from the file the run is drawn against, so a save that takes a
+  stage out of the file leaves a run this page started as it was. The tab
+  chosen stays chosen as the run moves from stage to stage: with no card
+  picked the panel follows the stage at work, so a run is watched without
+  choosing anything. A stage with no keys to show belongs to a run drawn
+  against the file as it is saved now, which is a run this page did not start,
+  or to a run whose events name a stage the file does not have.
+- **Doing now** is the latest line the stage's harness printed, because the
+  run streams `console` events and nothing finer; for a stage that has printed
+  none it says where the stage is instead. **Time** is how long this page
+  watched the stage be at work: the contract times a run and not its stages,
+  so `useStageClock` keeps the page's own record (`watchStages`), a stage the
+  page never saw start shows **Not watched** rather than a `0:00` it cannot
+  claim, and a run the page joined says the figure is counted from when it
+  began watching. **Harness** is the one shown on the cards, with the same
+  note when it is the current setting and not the run's own.
+- Under those tiles is the output the harness streams: live lines only,
+  read-only, with nothing to type into. It keeps at most `PANEL_LINE_LIMIT`
+  lines of that stage and says when an earlier one is not among them, so a
+  long stage cannot grow the page without end. It stays on its last line as
+  lines arrive, until the person scrolls up; a **Jump to latest** control then
+  appears, which puts it back and follows again. That control takes itself off
+  the page once the box follows again, so the jump moves the keyboard to the
+  box of lines first rather than leaving it on the document body. It jumps
+  with no animation, so it does not move against a reduced motion setting.
+  Another stage, and another run of the same stage, start the box at their own
+  last line and following, so a box scrolled up in one run does not offer to
+  jump over the empty output of the next. There is no console dock along the
+  foot: the lines on the cards and the lines here are the same `console`
+  events of the one run the page follows, so neither fetches anything and one
+  rule says what an empty output means. The box of lines is the same code pane
+  the tabs use, so it keeps that pane's colours, edge and keyboard ring.
+- **Run** in the page header opens the goal panel, which closes on Escape and
+  on a click outside it and puts the keyboard in the Goal box when it opens.
+  The **Run** in it calls `POST /api/run` with the goal and the other input
+  values, then the page follows the run through `GET /api/runs/{id}/events`, a
+  long poll the server may hold open for `LONG_POLL_WAIT_S` seconds. Enter in
+  the Goal box starts a run, like the button; Enter in another input adds a
+  line. A start the server takes replaces Run with **Stop run** and moves the
+  keyboard to it, because the Run that was focused goes with the panel. A
+  start the server refuses leaves the panel open with the typed values in it,
+  so the refusal is read beside the boxes it is about. A start whose outcome
+  the page cannot tell keeps Run where it is, off, with the reason on it: the
+  page will not show a Stop run for a run it cannot say is going.
 - If the server answers 409 `already_running`, as it does when a run from
   another tab is going, the page follows the run named in that answer instead
-  of starting one, and the inputs typed are not used for it. The API does not
-  give that run's inputs, so while it goes the input boxes are read-only and
-  say "Not known"; they come back with the typed values or defaults once the
-  run has ended.
+  of starting one, and the inputs typed are not used for it. The API gives no
+  call that returns a run's inputs, so the page cannot show the goal of a run
+  it did not start; a line above the floor says so, and the boxes come back
+  with the typed values or defaults once that run has ended.
 - Resume works after a reload, though the launch code works once: the page
   resumes from the session it kept (see above). The page keeps the id of the
   latest run in the storage of the browser tab (`sessionStorage`; the id is no
@@ -947,29 +973,34 @@ values that fit the contract.
   is open too; the line itself is not a live region, or the change would be
   heard twice. For a halted run it ends with the sentence of the blocked
   stage's reason, or the code when the page does not know it.
-- **Checks** lists every check from `intent.accept`. Before a run reports a
-  state, a check is **Deferred**. The page reads `GET /api/runs/{id}` when a
-  run starts and as its stages pass, then shows **Verified**, **Failed** or
-  **Deferred** beside each check. A stage also lists the checks named by its
-  `done_when`. A failed check-state read leaves the declarations visible and
-  shows a warning; it does not poll the whole run.
+- **Checks N/M** on the floor bar counts the checks the run has verified out
+  of all the recipe declares in `intent.accept`, and opens the list of them.
+  Before a run reports a state, a check is **Deferred**. The page reads
+  `GET /api/runs/{id}` when a run starts and as its stages pass, then shows
+  **Verified**, **Failed** or **Deferred** beside each check. A stage also
+  lists the checks named by its `done_when`, in its Agent view. A failed
+  check-state read leaves the declarations visible and shows a warning in that
+  list; it does not poll the whole run. A recipe that declares no check has no
+  count. The list closes on Escape and on a click anywhere outside it, which
+  the theme button is: it is a panel of the page, not a portal at the end of
+  the document, so everything in it stays inside the page's landmarks.
 - While Design has changes that are not saved, a note at the top of the Run
   view says that a run uses the saved recipe, so the draft is not what runs.
 - Each stage of the run is a button in the Tab order. Picking one shows its
-  detail next in the Tab order: where it is, why it stopped the run when it is
-  blocked, and its console lines. The lines are live only, as the server drops
-  them a minute after the run ends, and the page keeps at most
+  Agent view next in the Tab order: where it is, why it stopped the run when
+  it is blocked, and the output it streamed. The lines are live only, as the
+  server drops them a minute after the run ends, and the page keeps at most
   `CONSOLE_LINES_PER_RUN` of them.
 - The stage that stopped a run shows the code of its `reason` (such as
   `RESULT_MISSING`) and one sentence for each code the contract lists. A code
   the page does not know is shown as it is, and a blocked stage with a missing
   or empty `reason` shows with its name and no reason, as the contract has a
   client treat a reason it does not know like any other blocked stage.
-- The past runs come from `GET /api/runs`, newest first, with the state, id,
-  start time and goal of each. A goal the server cut ends in a mark, and an
-  empty goal says so; the goal is text, never markup. The list is read again
-  once the run has ended. When it cannot be read, a warning says so and the
-  rest of the view goes on working.
+- The past runs are read here but listed in the Runs place. The page still
+  reads `GET /api/runs` while this view is open, because the `started_at` it
+  carries is what the elapsed time of the run is counted from; the read
+  happens again once the run has ended, and a warning says so when it fails
+  while the rest of the view goes on working.
 - A Run that the server answers with 409 `trust_required` opens a dialog. It
   shows the `fix` of the answer and its command, such as
   `konductor flow trust hello`, with **Copy**, which copies the command, and
@@ -1030,8 +1061,8 @@ The code follows the ports-and-adapters split of the graph:
 **Runs** in the top bar is a place of its own, beside Library and Canvas. It
 lists the past runs of the open recipe, newest first, with the state, the id
 and the start time of each, and an **Open** control per row. Opening one shows
-its floor: the same drawing, stage panel and console dock as the Run view, for
-that run. **All runs** goes back to the list. Leaving the place and coming back
+its floor: the same drawing and Agent view as the Run view, for that run.
+**All runs** goes back to the list. Leaving the place and coming back
 to Canvas returns to the canvas view it was left from.
 
 - The list is `GET /api/runs` as `useRunController` reads it. The place reads
