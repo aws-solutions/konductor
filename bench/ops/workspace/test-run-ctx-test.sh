@@ -69,7 +69,7 @@ fresh() {
 }
 run() {
   R=$REPO CT=$CT S4=$S4 QDIR=$QDIR QUEUE_LOCK=$T/qlock REST_LOCK=$T/rest.lock RR=$RR RT=$RT DBROOT=$T/db OWN_LOCK=$T/lock HEAVY_LOCK=$T/heavy BENCH_JS=$T/bench.js KBIN=$T/kiro \
-    KBIN_PIN=${KBIN_PIN_T:-$KSHA} CACHE=$T/cache CTX_MANIFEST=$T/manifest.json REFS_REFUSED_FILE=$T/refused HOST_CHECK=0 GIT_CHECK=0 POLL_S=${POLL_T:-0} QWAIT_MAX=${QWAIT_T:-2} \
+    KBIN_PIN=${KBIN_PIN_T:-$KSHA} CACHE=$T/cache CTX_MANIFEST=${MAN_T:-$T/manifest.json} REFS_REFUSED_FILE=$T/refused HOST_CHECK=0 GIT_CHECK=0 POLL_S=${POLL_T:-0} QWAIT_MAX=${QWAIT_T:-2} \
     WAIT_MAX=0 WAIT_STEP=0 CALLS=$CALLS QLOCK=$T/qlock OLOCK=$T/lock FAKE_CREDITS=${FAKE_CREDITS:-3} FAKE_HIDDEN=${FAKE_HIDDEN:-} FAKE_EXIT=${FAKE_EXIT:-0} bash "$SUT" "$@" > "$T/out" 2>&1
 }
 nruns() { grep -c '^run ' "$CALLS"; }
@@ -158,6 +158,30 @@ ok
 # 10. a failed run stops the test; a bad argument exits 64
 fresh; FAKE_EXIT=7 run --foreground; [ $? = 1 ] && grep -q 'bench exit 7' "$T/out" && [ "$(nruns)" = 1 ] || fail "exit 7"
 run --cap 5; [ $? = 64 ] || fail "usage exit"
+ok
+
+# 11. a second plan file (the #427 test's shape): its own cells on a task with no v5q run, where its own pass 9 cell is the A side for the
+#     stop rule, and an `after` test: it waits while that test holds its lock, stops when that test ended without its report, runs after it
+cat > "$T/manifest2.json" <<EOF
+{ "study": "stub2", "cap": 200, "runLimit": 10, "runFloor": 5, "forecastFactor": 1, "stopAfter": 2, "stopPoints": 10, "driftPoints": 10, "after": ["$T/other"],
+  "base": { "arm": "konductor-adaptive-v5q", "vanilla": "vanilla", "variantHash": "$HASH", "benchSha": "040d3a11421bec977b8df348076ec448505cbb16" },
+  "arms": [ { "name": "ctx-a", "with": "v5q", "draft": "aaaa" } ],
+  "cells": [ { "arm": "konductor-adaptive-v5q", "task": "t8-bug-retry-storm", "runs": 2, "mean": 5 }, { "arm": "ctx-a", "task": "t8-bug-retry-storm", "runs": 3, "mean": 5 } ],
+  "timeouts": {}, "scopeTests": {}, "report": { "testFirst": true } }
+EOF
+fresh; rm -rf "$T/other"; mkdir -p "$T/other"; ( flock -x 9; sleep 4 ) 9> "$T/other/wait.lock" & P4=$!; sleep 0.3
+MAN_T=$T/manifest2.json run --foreground; [ $? = 1 ] && grep -q "waiting for the test in $T/other" "$T/out" && [ "$(nruns)" = 0 ] || fail "after wait: $(tail -2 "$T/out")"
+wait "$P4"
+MAN_T=$T/manifest2.json run --foreground; [ $? = 1 ] && grep -q "the test in $T/other ended without its report" "$T/out" && [ "$(nruns)" = 0 ] || fail "after stopped: $(tail -2 "$T/out")"
+mkdir -p "$T/other/report"; echo done > "$T/other/report/report.md"
+MAN_T=$T/manifest2.json FAKE_HIDDEN='{"ctx-a":2}' run --foreground || fail "second plan exit: $(tail -3 "$T/out")"
+[ "$(grep -c 'arms=konductor-adaptive-v5q=' "$CALLS")" = 2 ] && [ "$(grep -c 'arms=ctx-a=' "$CALLS")" = 2 ] || fail "second plan cells: $(nruns) runs"
+grep -q 'cell stopped by the rule: t8-bug-retry-storm ctx-a: hidden tests 20% after 2 runs, more than 10 points under pass 9.s 70%' "$T/out" || fail "own A side stop: $(grep 'stop' "$T/out" | tail -2)"
+grep -q '## A test written before the code' "$CT/report/report.md" || fail "no test-first section"
+MAN_T=$T/manifest2.json run --plan; grep -q "after: $T/other (each must be done" "$T/out" || fail "plan lacks after"
+# a test is named by its plan file: an unknown or malformed name is a usage error
+run --test no-such-test --plan; [ $? = 64 ] && grep -q 'no plan file' "$T/out" || fail "unknown test"
+run --test 'Bad/Name' --plan; [ $? = 64 ] || fail "bad test name"
 ok
 
 echo "ALL PASS ($pass groups)"

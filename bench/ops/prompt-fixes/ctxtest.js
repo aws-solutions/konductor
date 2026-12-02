@@ -18,6 +18,9 @@
 //   node ctxtest.js stop RUNS BASE TASK ARM      exit 1 and why when the cell must stop (Fable's stop rule), else 0
 //   node ctxtest.js drift RUNS BASE              exit 1 and why when the A/A cell is more than driftPoints off the pass 9 runs
 //   node ctxtest.js report RUNS BASE R           the report (markdown): hidden tests, scope tests, overhead, credits
+//   node ctxtest.js after                        the folders of the tests this one runs after (manifest `after`: names or paths)
+//   node ctxtest.js rules-check CT BASE          for a manifest with rulesCheck: each specialist's rule lines in the pass 9 arm that
+//                                                its arm's installed text no longer holds (moved is fine, lost is listed)
 // RUNS is the test's runs folder (RUNS/TASK/ARM/rN); BASE is the frozen v5q folder (plan.json, runs/V5Q/TASK/ARM/rN).
 
 const fs = require('node:fs');
@@ -26,7 +29,8 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { treeHash } = require('./carddemo-git.js');
 
-const MANIFEST = process.env.CTX_MANIFEST || path.join(__dirname, '../../suites/context-fixes.manifest.json');
+// The plan file: run-ctx-test.sh sets CTX_PLAN (from --test NAME); CTX_MANIFEST is the tests' override.
+const MANIFEST = process.env.CTX_PLAN || process.env.CTX_MANIFEST || path.join(__dirname, '../../suites/context-fixes.manifest.json');
 const M = () => JSON.parse(fs.readFileSync(MANIFEST, 'utf8'));
 const round1 = (x) => Math.round(x * 10) / 10;
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
@@ -126,9 +130,11 @@ function stopWhy(runs, base, task, arm, m = M()) {
   if (!cell || cell.aa) return '';
   const mine = scores(cellDir(runs, '', task, arm));
   if (mine.length < m.stopAfter) return '';
-  const old = scores(cellDir(path.join(base, 'runs'), 'V5Q', task, m.base.arm));
-  if (!old.length) return '';
   const aa = scores(cellDir(runs, '', task, m.base.arm));
+  // No v5q run of the task (t8, t9): this test's own pass 9 cell is the A side, as the reference and the range.
+  let old = scores(cellDir(path.join(base, 'runs'), 'V5Q', task, m.base.arm));
+  if (!old.length) old = aa;
+  if (!old.length) return '';
   const range = aa.length ? aa : old;
   const mu = mean(mine); const ref = mean(old);
   const outside = mu < Math.min(...range) || mu > Math.max(...range);
@@ -212,6 +218,20 @@ function scopeResults(resultFile, r, sc) {
   }
 }
 
+/**
+ * Whether the run wrote a test before its first code write: the first write (fs_write, str_replace, create) to a path that looks like
+ * a test (test/ or tests/ or *.test.* or test_*), against the first write to any other code file. null when the run wrote no code.
+ */
+function testFirst(resultFile) {
+  const writes = sessionEvents(resultFile).filter((e) => e.type === 'tool_call' && /^(fs_write|str_replace|create|write|edit)/.test(e.toolName ?? '') && e.args?.path);
+  const isTest = (p) => /(^|\/)(tests?|__tests__|hidden)\/|\.test\.|(^|\/)test_[^/]*$|_test\.[a-z]+$/.test(p);
+  const isCode = (p) => /\.(js|mjs|cjs|ts|py|go|rs|java|rb)$/.test(p);
+  const t = writes.findIndex((w) => isTest(w.args.path));
+  const c = writes.findIndex((w) => isCode(w.args.path) && !isTest(w.args.path));
+  if (c < 0) return null;
+  return t >= 0 && t < c;
+}
+
 /** The markdown report: per task, each arm's runs against the pass 9 and vanilla v5q runs. */
 function report(runs, base, r, m = M()) {
   const tasks = [...new Set(m.cells.map((c) => c.task))];
@@ -230,6 +250,15 @@ function report(runs, base, r, m = M()) {
       lines.push(`| ${task} | ${label} | ${o.length} | ${f1(avg('hidden'))} | ${f1(avg('credits'))} | ${f1(avg('helperCalls'))} | ${f1(avg('repeats'))} | ${f1(avg('big'))} | ${f1(avg('skillKb'))} |`);
     }
   }
+  if (m.report?.testFirst) {
+    lines.push('', '## A test written before the code', '', '| task | arm | runs | test first | code first | no code |', '|---|---|---|---|---|---|');
+    for (const task of tasks) {
+      for (const [label, dir] of rowsOf(task)) {
+        const t = results(dir).map(testFirst);
+        lines.push(`| ${task} | ${label} | ${t.length} | ${t.filter((x) => x === true).length} | ${t.filter((x) => x === false).length} | ${t.filter((x) => x === null).length} |`);
+      }
+    }
+  }
   for (const [task, sc] of Object.entries(m.scopeTests)) {
     lines.push('', `## ${task}: the scope tests`, '', `| arm | runs | ${sc.tests.join(' | ')} |`, `|---|---|${sc.tests.map(() => '---').join('|')}|`);
     for (const [label, dir] of rowsOf(task)) {
@@ -238,6 +267,33 @@ function report(runs, base, r, m = M()) {
     }
   }
   return `${lines.join('\n')}\n`;
+}
+
+/** The folders of the tests this one runs after: a manifest name (its `folder`) or an absolute path. */
+function after(m = M()) {
+  return (m.after ?? []).map((e) => (e.startsWith('/') ? e : JSON.parse(fs.readFileSync(path.join(__dirname, '../../suites', `${e}.manifest.json`), 'utf8')).folder));
+}
+
+/** The text an agent loads at start in an installed tree: its prompt and each context file it lists, as trimmed non-empty lines. */
+function agentLines(tree, agent) {
+  const spec = JSON.parse(fs.readFileSync(path.join(tree, 'agents', `${agent}.agent-spec.json`), 'utf8'));
+  const ctx = spec.dependencies?.context?.contextNames ?? [];
+  const text = [spec.config?.systemPrompt ?? '', ...ctx.map((f) => fs.readFileSync(path.join(tree, 'context', f), 'utf8'))].join('\n');
+  return text.split('\n').map((l) => l.trim()).filter((l) => l && !/^#+ /.test(l) && !/^[-|: ]+$/.test(l));
+}
+
+/** For m.rulesCheck { arm, agents }: per agent, the lines the pass 9 arm's text holds that the arm's does not (moved lines are kept). */
+function rulesCheck(ct, base, m = M()) {
+  if (!m.rulesCheck) return '';
+  const p9 = armDir(planOf(base).arm);
+  const arm = armDir(planOf(path.join(ct, 'arms', m.rulesCheck.arm)).arm);
+  const out = [];
+  for (const a of m.rulesCheck.agents) {
+    const now = new Set(agentLines(arm, a));
+    const lost = agentLines(p9, a).filter((l) => !now.has(l));
+    out.push(lost.length ? `rules check ${a}: ${lost.length} line(s) of pass 9's installed text not in ${m.rulesCheck.arm}: ${lost.map((l) => JSON.stringify(l.slice(0, 120))).join('; ')}` : `rules check ${a}: every line of pass 9's installed text is in ${m.rulesCheck.arm}: ok`);
+  }
+  return out.join('\n');
 }
 
 function main(argv) {
@@ -257,10 +313,12 @@ function main(argv) {
   else if (cmd === 'stop' && a.length === 4) return fail(stopWhy(a[0], a[1], a[2], a[3], m));
   else if (cmd === 'drift' && a.length === 2) return fail(driftWhy(a[0], a[1], m));
   else if (cmd === 'report' && a.length === 3) process.stdout.write(report(a[0], a[1], a[2], m));
+  else if (cmd === 'after' && a.length === 0) for (const f of after(m)) console.log(f);
+  else if (cmd === 'rules-check' && a.length === 2) { const x = rulesCheck(a[0], a[1], m); if (x) console.log(x); }
   else { console.error('usage: ctxtest.js cells | limits | arms | forecast | remaining RUNS | timeout TASK | freeze DIR NAME ARM HASH BENCH KSHA DRAFT | spec CT BASE NAME | check CT BASE | baseline R | stop RUNS BASE TASK ARM | drift RUNS BASE | report RUNS BASE R'); return 64; }
   return 0;
 }
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report };
+module.exports = { after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report };

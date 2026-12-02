@@ -5,7 +5,8 @@
 # (CTX_MANIFEST, default bench/suites/context-fixes.manifest.json; read by ops/prompt-fixes/ctxtest.js). Owner terminal only; cap from the manifest
 # (owner approved 1,600 credits; no cap flag, and a manifest cap above CAP_MAX is refused).
 #
-#   bash run-ctx-test.sh --plan          free: builds and freezes the arms the first time (their only write), then prints the cells, the cap,
+#   bash run-ctx-test.sh [--test NAME] --plan   NAME is a plan file bench/suites/NAME.manifest.json (default context-fixes); each test has
+#                                        its own arms, cells, cap, folder (the manifest's folder) and lock. Free: builds and freezes the arms the first time (their only write), then prints the cells, the cap,
 #                                        the hard run limit, the forecast, the worst case, what it waits for and every check
 #   bash run-ctx-test.sh                 PAID: detaches (setsid nohup) and logs to $LOG; waits, then runs. --foreground: this terminal
 #
@@ -40,11 +41,31 @@ if [ -z "${OWN_LOCK:-}" ] || [ "$OWN_LOCK" = "$REAL_LOCK" ]; then
 fi
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+# The arguments: [--test NAME] and then --plan, --foreground or nothing.
+TEST=context-fixes
+TEST_SET=0
+MODE=paid
+ctx_usage() { echo "usage: bash $0 [--test NAME] [--plan | --foreground]  (the cap comes from the plan file; there is no cap flag)"; exit 64; }
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --test) [ $# -ge 2 ] || ctx_usage; TEST=$2; TEST_SET=1; shift 2 ;;
+    --plan) MODE=plan; shift ;;
+    --foreground) MODE=fg; shift ;;
+    *) ctx_usage ;;
+  esac
+done
+case "$TEST" in *[!a-z0-9-]* | '') ctx_usage ;; esac
 . "$HERE/../lib.sh"
 . "$HERE/refs-study-lib.sh"
 . "$HERE/../arm-build.sh"
 R=${R:-$(cd "$HERE/../../.." && pwd -P)}
-CT=${CT:-/var/tmp/konductor-ctx-test}
+# CTX_PLAN: the plan file ctxtest.js reads. The script sets it itself (the named test's; without --test, CTX_MANIFEST in tests or context-fixes), so a value
+# inherited by a detached child is overwritten, never trusted.
+CTX_PLAN=$R/bench/suites/$TEST.manifest.json
+[ "$TEST_SET" = 1 ] || CTX_PLAN=${CTX_MANIFEST:-$CTX_PLAN}
+[ -s "$CTX_PLAN" ] || { echo "no plan file $CTX_PLAN for test $TEST"; exit 64; }
+export CTX_PLAN
+CT=${CT:-$(node -p "require('$CTX_PLAN').folder || '/var/tmp/konductor-ctx-test'")}
 S4=${S4:-/var/tmp/konductor-prompt-fix-v4}
 V5Q=$S4/followup/v5q
 QDIR=${QDIR:-/var/tmp/konductor-owner-queue}
@@ -76,8 +97,6 @@ STUDY=$R/bench/ops/prompt-fixes/study.js
 RUNS=$CT/runs
 LOG=$CT/ctx-test.log
 REFS_REFUSED_FILE=${REFS_REFUSED_FILE:-/var/tmp/konductor-refs-split/REFUSED}
-[ -n "${CTX_MANIFEST:-}" ] && export CTX_MANIFEST
-MODE=paid
 
 limit() { node "$H" limits | cut -d' ' -f"$1"; }
 ctx_cap_of() { limit 1; }
@@ -96,6 +115,7 @@ ctx_busy() {
   held_lock "$RR/wait.lock" && why="${why:+$why, }study R"
   held_lock "$RT/wait.lock" && why="${why:+$why, }study T"
   for b in $CHAIN_BATCHES; do held_lock "$DBROOT/$b/wait.lock" && why="${why:+$why, }batch $b"; done
+  for b in $(node "$H" after); do held_lock "$b/wait.lock" && why="${why:+$why, }the test in $b"; done
   echo "$why"
 }
 
@@ -107,6 +127,7 @@ ctx_chain_why() {
   [ ! -e "$RR/wait.lock" ] || [ -s "$RR/report/refs-report.json" ] || { echo "study R ended without its report ($RR)"; return; }
   [ ! -e "$RT/wait.lock" ] || [ -s "$RT/report/tail-report.md" ] || [ -e "$RT/GATE_REFUSED" ] || { echo "study T ended without its report or a gate refusal ($RT)"; return; }
   for b in $CHAIN_BATCHES; do [ ! -e "$DBROOT/$b/wait.lock" ] || [ -e "$DBROOT/$b/done" ] || { echo "batch $b ended without its done mark ($DBROOT/$b)"; return; }; done
+  for b in $(node "$H" after); do [ ! -e "$b/wait.lock" ] || [ -s "$b/report/report.md" ] || { echo "the test in $b ended without its report"; return; }; done
 }
 
 # ctx_wait_ready: waits, holding no lock, until ctx_busy is empty, then stops when a chain job ended without being done.
@@ -223,7 +244,7 @@ run_test() {
 
 ctx_plan() {
   local why b name
-  echo "context-fix test (free plan: builds and freezes the arms the first time, no model call)"
+  echo "test $TEST (plan $CTX_PLAN, folder $CT; free plan: builds and freezes the arms the first time, no model call)"
   why=$(cap_why); [ -z "$why" ] || echo "check: $why (a start would stop)"
   ctx_build_arms
   while read -r name _ _; do
@@ -237,6 +258,8 @@ ctx_plan() {
   echo "cap: $(ctx_cap_of) credits (approved $CAP_MAX; no cap flag); hard run limit $(limit 2) a run, floor $(limit 3); a run starts only while the credits left cover the larger of its limit and the largest charge seen; from $(node -p "0.6 * $(ctx_cap_of)") spent, only while spent plus the runs left stay within the cap"
   echo "worst case: $(node -p "$(node "$H" cells | wc -l) * $(limit 2)") credits if every run hit its limit; the cap stops the test first (partial, exit 4)"
   echo "stop rule: after 4 runs a cell stops if more than 10 points under pass 9 and outside the A/A range; the test stops if the A/A cell is more than 10 points off the pass 9 runs"
+  echo "after: $(node "$H" after | paste -sd' ' -) (each must be done: its report written)"
+  why=$(node "$H" rules-check "$CT" "$V5Q" 2> /dev/null) && [ -n "$why" ] && echo "$why"
   b=$(ctx_busy); echo "waits for (holding no lock, every ${POLL_S}s): the owner queue, the study chain, the prompt-fix lock, studies R and T and the batches $CHAIN_BATCHES to be free (now: ${b:-all free})"
   if [ -e "$REFS_REFUSED_FILE" ]; then echo "check: $REFS_REFUSED_FILE: PRESENT (a start would stop)"; else echo "check: no refused read recorded: ok"; fi
   if [ -f "$KBIN" ] && [ "$(sha256sum "$KBIN" | cut -d' ' -f1)" = "$KBIN_PIN" ]; then echo "check: kiro-cli pin: ok"; else echo "check: kiro-cli pin: NO (a paid start would stop)"; fi
@@ -248,19 +271,12 @@ ctx_plan() {
   if aws_fine; then echo "check: AWS profile $PROFILE: ok"; else echo "check: AWS profile $PROFILE: NO (run mwinit)"; fi
 }
 
-usage() { echo "usage: bash $0 [--plan | --foreground]  (the cap comes from the manifest; there is no cap flag)"; exit 64; }
-case "$#:${1:-}" in
-  0:) ;;
-  1:--plan) MODE=plan ;;
-  1:--foreground) MODE=fg ;;
-  *) usage ;;
-esac
 case "$MODE" in
   plan) ctx_plan ;;
   fg) mkdir -p "$CT"; run_test ;;
   paid)
     mkdir -p "$CT"
     if (exec 7> "$CT/wait.lock" && flock -n 7); then :; else echo "another run-ctx-test.sh is waiting or running ($CT/wait.lock); nothing started"; exit 1; fi
-    CT_CHILD=1 setsid nohup bash "$0" --foreground >> "$LOG" 2>&1 < /dev/null &
-    echo "context-fix test started (pid $!): it waits for the owner queue and studies R and T, then runs. Watch: tail -f $LOG" ;;
+    CT_CHILD=1 setsid nohup bash "$0" --test "$TEST" --foreground >> "$LOG" 2>&1 < /dev/null &
+    echo "test $TEST started (pid $!): it waits for the owner queue, studies R and T, the batches and the tests before it, then runs. Watch: tail -f $LOG" ;;
 esac

@@ -1,6 +1,7 @@
 {
   "_comment": "The context-fix test of 2026-12-02 (reports/context-strategies-test-plan-2026-12-02.md, Fable; owner cap 1,600 credits). Read by bench/ops/prompt-fixes/ctxtest.js and bench/ops/workspace/run-ctx-test.sh. Cells run in order; mean is the v5q konductor credits a run on the task, the forecast only. The two arms are the pass 9 arm with a konductor draft commit laid over it (build-candidates.js --with v5q --draft). S3 is out (Fable, 2026-12-02): the pass 9 skills server cannot read moved references/ files through get_skill; the earlier bundle arm ctx-s5all (with S3) stays frozen under the test folder as a record only. The A/A cell is the frozen pass 9 arm itself.",
   "study": "context-fixes-2026-12-02",
+  "folder": "/var/tmp/konductor-ctx-test",
   "cap": 1600,
   "runLimit": 80,
   "runFloor": 15,

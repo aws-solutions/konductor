@@ -1,0 +1,31 @@
+{
+  "_comment": "Test of PR #427 (tests-first rule), owner cap 700 credits (2026-12-02; Fable's ruling). Pass 9 against pass 9 plus #427 on t8 and t9, 6 runs per cell. No v5q run covers t8 or t9, so this test's own pass 9 cells are the A side of the stop rule. Means are the v4 konductor-adaptive credits a run (runs/A, the forecast only). Read by run-ctx-test.sh --test pr427-tdd and ops/prompt-fixes/ctxtest.js.",
+  "study": "pr427-tdd-2026-12-02",
+  "folder": "/var/tmp/konductor-pr427-test",
+  "after": ["context-fixes"],
+  "cap": 700,
+  "runLimit": 80,
+  "runFloor": 15,
+  "forecastFactor": 1.2,
+  "stopAfter": 4,
+  "stopPoints": 10,
+  "driftPoints": 10,
+  "base": {
+    "arm": "konductor-adaptive-v5q",
+    "vanilla": "vanilla",
+    "variantHash": "e978eb0f999a1ed9de04ca3468ebbdb07b79f879e71b7f6b5252b6b79f4be8d0",
+    "benchSha": "040d3a11421bec977b8df348076ec448505cbb16"
+  },
+  "arms": [
+    { "name": "pr427", "with": "v5q", "draft": "f172e1d27bf9f72357eff5a1a601cfbf2cd02ae3", "branch": "crew/mate/kv5-13-l3", "fixes": "#427 tests-first rule" }
+  ],
+  "cells": [
+    { "arm": "konductor-adaptive-v5q", "task": "t8-bug-retry-storm", "runs": 6, "mean": 8.0 },
+    { "arm": "pr427", "task": "t8-bug-retry-storm", "runs": 6, "mean": 8.0 },
+    { "arm": "konductor-adaptive-v5q", "task": "t9-impl-cart-summary", "runs": 6, "mean": 11.8 },
+    { "arm": "pr427", "task": "t9-impl-cart-summary", "runs": 6, "mean": 11.8 }
+  ],
+  "timeouts": {},
+  "scopeTests": {},
+  "report": { "testFirst": true }
+}
