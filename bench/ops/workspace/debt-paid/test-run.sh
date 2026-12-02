@@ -108,6 +108,19 @@ flock -x "$T/job.lock" sleep 60 & HOLDER=$!; sleep 0.3
 : > "$T/calls"; run l D-132 --go; rc=$?
 pkill -P "$HOLDER" 2>/dev/null; kill "$HOLDER" 2>/dev/null; wait "$HOLDER" 2>/dev/null
 [ "$rc" = 1 ] && [ "$(calls)" = 0 ] && grep -q 'STOP: another debt-paid run holds' "$T/log" && ok "the job lock: refused, no call" || { bad "lock: rc $rc"; tail -2 "$T/log"; }
+# case 7b: the default PAID_PAT counts a paid call (a bench run, a kiro-cli call, the Claude Code kit, an opencode run), never a
+# script of the restart chain that only waits (the queue stopped at 05:20 on 2026-12-02: D-334's --go refused on the waiting
+# run-cc-plant.sh). The pattern is read from run.sh and matched the way pgrep -f matches it.
+DEFAULT_PAT=$(bash -c ". '$HERE/../../lib.sh' > /dev/null 2>&1; echo \"\$PAID_CALL_PAT\"")
+paid_match() { printf '%s\n' "$1" | grep -qE -- "$DEFAULT_PAT"; }
+grep -q '^PAID_PAT=${PAID_PAT:-$PAID_CALL_PAT}$' "$HERE/run.sh" && [ -n "$DEFAULT_PAT" ] || bad "run.sh's default PAID_PAT is not lib.sh's PAID_CALL_PAT"
+busy_ok=1
+for c in 'node /w/worktrees/v5p4/bench/runner/bench.js run --arms x --tasks t6' '/var/tmp/k2x2/bin/kiro-cli-3.7.0/kiro-cli chat --no-interactive --trust-all-tools' \
+  'bash /w/cc/kit/claude-standard.sh t1' '/h/node_modules/opencode-ai/bin/opencode run --model x'; do paid_match "$c" || { busy_ok=0; bad "a paid call is not counted: $c"; }; done
+for c in 'bash /w/worktrees/plant-runs/bench/ops/workspace/run-cc-plant.sh --foreground' 'bash /w/scripts/run-oc-plant.sh' 'bash /w/worktrees/plant-runs/bench/ops/workspace/run-cc-arms-resume.sh' \
+  'bash /w/worktrees/refs-split/bench/ops/workspace/run-refs-split.sh --foreground' 'bash /w/run-study-t.sh --foreground' 'bash /w/run-debt-p3.sh' 'bash /w/run-owner-queue.sh --foreground' \
+  'bash /w/run-ctx-test.sh --foreground' 'sleep 300'; do paid_match "$c" && { busy_ok=0; bad "a waiting script is counted as a paid job: $c"; }; done
+[ "$busy_ok" = 1 ] && ok "default PAID_PAT: four kinds of paid call count, nine waiting scripts do not"
 
 # case 8
 : > "$T/calls"; STUB_NOJSON=1 run j D-132 --go; rc=$?
