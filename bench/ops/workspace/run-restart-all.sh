@@ -45,6 +45,9 @@
 # worktrees/ctx-test is never moved: the ctx test runs from it. Study R resumes from its finished runs, so its checkout may move under them,
 # but only to a commit whose change touches the kiro-cli preflight files alone (RA_SAFE). While the ctx test runs (it holds the queue lock
 # and its own), the queue and the ctx test are skipped and every other job starts as a waiter behind them.
+# Fifth restart (2026-12-02 21:50 UTC: P3's job D-81 stopped on 'the load is 4 or more' and P4 refused). debt-paid/run.sh now waits for a busy host
+# (wait_free, 07bb0c99e on feat); the three files are laid on debt-batches' commit as 113734aba (crew/mate/debt-batches-d334, a fast-forward of
+# 94187d16d). Only worktrees/debt-batches moves; the others stay at their pins.
 # NEW_HASH is the pass 9 arm e978eb0f999a (built 2026-12-01 from the stack top 289ceaabc, PR 430; pass 8 57e487c3199a is retired and moves aside); NEW_Q and NEW_T hold it. The
 # owner runs this only after Fable's AGREE FREEZE of that hash; set to PENDING, the restart refuses.
 # Test overrides (each needs a test OWN_LOCK, D-332): RA_QSTART_WAIT, RA_OLD, RA_OLD_T, RA_NEW_Q, RA_NEW_T, RA_NEW_HASH, RA_FU,
@@ -62,7 +65,7 @@ OLD_T=${RA_OLD_T:-f85074435d36f6488f97699ce5ed89e2d1975c75}
 NEW_Q=${RA_NEW_Q:-f61f2a81c9441d91be12c19c1192436a6beda416}
 NEW_T=${RA_NEW_T:-c6a3e998e30bb6165c156c5ac0dd41bccd1508a1}
 NEW_R=${RA_NEW_R:-5d70d484c946b5c6f268155f8de18625fd1389e0}
-NEW_DB=${RA_NEW_DB:-94187d16db68568500bcba97edb6c90036f704c7}
+NEW_DB=${RA_NEW_DB:-113734aba3693580c0a79cac46547bf0c8315b78}
 NEW_PR=${RA_NEW_PR:-74855cfcb9c847f2a304671e885c0b9f770d116f}
 # RA_SAFE: the files a move may change under a study's finished runs (the kiro-cli preflight retry), one extended regex.
 RA_SAFE='^bench/(plugins/kiro-cli/harness[.]js|runner/lib/login-check[.]js|runner/lib/transient[.]js|runner/test/kiro-preflight-retry[.]test[.]js|sdk/index[.]js)$'
