@@ -49,7 +49,7 @@ For code changes, follow these phases in order. Do not skip phases, except as th
 | -------- | ------------------ | --------------------------------------- |
 | Build    | Run build command  | Exit code 0, no errors in output        |
 | Test     | Execute test suite | All tests pass (full output shown), or the reply names what could not run (see When You Cannot Verify) |
-| Artifact | Generate document  | The named checker passes, or the reply names it as still to run, or says none applies |
+| Artifact | Generate document  | The named checker passes, or the reply names it as still to run, says none applies, or lists open findings under `UNRESOLVED:` |
 | Manual   | Test the feature   | Describe exactly what was observed      |
 
 ### Evidence by change type
