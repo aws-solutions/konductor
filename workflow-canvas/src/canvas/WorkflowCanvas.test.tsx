@@ -310,3 +310,7 @@ describe('WorkflowCanvas, on a click on a stage card', () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 });
+
+// The actions of a run-order arrow are not tested here: React Flow draws no
+// edge until it has measured both of its nodes, and jsdom measures nothing,
+// so no arrow reaches this DOM. They are covered in e2e/editing/shell-arrows.
