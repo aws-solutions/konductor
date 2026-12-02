@@ -38,6 +38,8 @@ reference.
 
 ### Fixed
 
+- `get_skill` reads `<skill>/references/<file>` with the `.md` left off, as skills often cite their
+  reference files in prose. Before, that name was refused as not allowed.
 - The skills `humanize-writing`, `policy-validation`, `iam-policy-design`, `e2e-test-strategy` and
   `test-coverage-analysis` were larger than the 30,000 JSON-escaped characters a tool result
   carries, so a model loading one got a short preview and worked from memory. Each now has a core
