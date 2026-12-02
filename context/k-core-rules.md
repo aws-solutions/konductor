@@ -51,6 +51,7 @@ In sentences you write or rewrite, do not use em or en dashes, AI vocabulary, or
 ## Engineering practices
 
 - Read the whole file before you edit it.
+- Read a large file you do not edit by the lines you need; do not print whole data files (CSV, JSON, logs).
 - Follow the patterns and conventions already in the codebase.
 - Keep backward compatibility unless the user approves a breaking change.
 - Comment non-obvious logic with the why, not the what.
