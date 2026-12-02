@@ -345,14 +345,19 @@ function checkScratchRoot(dir) {
 
 const rc = () => require('../../sdk').runconfig;
 
-/** The kiro-cli model list (`chat --list-models`) under a scratch HOME with the auth db copied in. */
-function listModels(kiroBin, authDb, scratchDir, envKeep, agentEngine) {
+/**
+ * The kiro-cli model list (`chat --list-models`) under a scratch HOME with the auth db copied in. A transient service error is
+ * tried again (runner/lib/transient.js: 3 tries, 30 s then 60 s; `retry` overrides the waits and the log in tests).
+ */
+function listModels(kiroBin, authDb, scratchDir, envKeep, agentEngine, retry = {}) {
   const dir = fs.mkdtempSync(path.join(scratchDir, 'm-'));
   try {
     sandbox.copyAuthDb(authDb, dir);
     fs.mkdirSync(path.join(dir, 'tmp'), { recursive: true });
     const { env: childEnv } = buildChildEnv(process.env, { home: dir, agentEngine, keep: envKeep });
-    return require('node:child_process').execFileSync(kiroBin, ['chat', '--list-models', '-f', 'json'], { env: childEnv, encoding: 'utf8' });
+    const { execFileSync } = require('node:child_process');
+    return require('../../sdk').transient.retrySync('kiro-cli chat --list-models',
+      () => execFileSync(kiroBin, ['chat', '--list-models', '-f', 'json'], { env: childEnv, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }), retry);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
