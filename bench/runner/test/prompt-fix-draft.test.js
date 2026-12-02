@@ -56,10 +56,55 @@ test('layDraft: a changed context file and SKILL.md are replaced, new references
 test('layDraft stops when the arm\'s file is not the draft base\'s, and on a change it does not carry (an agent spec, a removed file)', () => {
   const { dir, base, draft } = repoWith(BASE_FILES, (d) => write(d, { 'context/k-a.md': 'a2\n' }));
   assert.throws(() => layDraft(dir, draft, new Map([['context/k-a.md', 'edited by the set\n']]), show(dir, base), base), /is not the one at .*only difference/);
-  const spec = repoWith(BASE_FILES, (d) => write(d, { 'agents/x.agent-spec.json': '{"a":1}\n' }));
-  assert.throws(() => layDraft(spec.dir, spec.draft, new Map(), show(spec.dir, spec.base), spec.base), /changes agents\/x\.agent-spec\.json/);
+  const extra = repoWith(BASE_FILES, (d) => write(d, { 'context/k-new.md': 'n\n' }));
+  assert.throws(() => layDraft(extra.dir, extra.draft, new Map(), show(extra.dir, extra.base), extra.base), /adds context\/k-new\.md/);
   const gone = repoWith(BASE_FILES, (d) => fs.rmSync(path.join(d, 'skills/t/SKILL.md')));
   assert.throws(() => layDraft(gone.dir, gone.draft, new Map(), show(gone.dir, gone.base), gone.base), /removes skills\/t\/SKILL\.md/);
+});
+
+// #427 and #446 (2026-12-02): an agent spec or an SOP is replaced (a spec compares as JSON), and #446's new context file goes in as the
+// cap variant's add, so a specialist spec whose only change is listing that file is not replaced.
+test('layDraft: an agent spec and an SOP are replaced (a spec compared as JSON); a spec that only lists the added context file is left to the add', () => {
+  const files0 = { ...BASE_FILES, 'agents/konductor.agent-spec.json': '{"name":"konductor","p":"x"}\n', 'agents/k-developer.agent-spec.json': '{"name":"k-developer","dependencies":{"context":{"contextNames":["k-core-rules.md"]}}}\n', 'agent-sops/k-light.sop.md': 's\n' };
+  const { dir, base, draft } = repoWith(files0, (d) => write(d, {
+    'agents/konductor.agent-spec.json': '{"name":"konductor","p":"y"}\n', 'agent-sops/k-light.sop.md': 's2\n', 'context/k-specialist-rules.md': 'rules\n',
+    'agents/k-developer.agent-spec.json': '{"name":"k-developer","dependencies":{"context":{"contextNames":["k-core-rules.md","k-specialist-rules.md"]}}}\n',
+  }));
+  // the edit set wrote the konductor spec in its own 2-space layout: equal as JSON to the base's
+  const files = new Map([['agents/konductor.agent-spec.json', `${JSON.stringify({ name: 'konductor', p: 'x' }, null, 2)}\n`]]);
+  const out = layDraft(dir, draft, files, show(dir, base), base);
+  assert.deepEqual(out.replace, { 'agent:konductor': 'agents/konductor.agent-spec.json', 'sop:k-light': 'agent-sops/k-light.sop.md' });
+  assert.equal(files.get('context/k-specialist-rules.md'), 'rules\n');
+  assert.ok(!files.has('agents/k-developer.agent-spec.json'), 'the add lists the file in the specialist spec');
+  const a = variantArgs('/o', [...files.keys()], out);
+  assert.equal(a[a.indexOf('--add') + 1], 'context:k-specialist-rules=/o/context/k-specialist-rules.md');
+  assert.match(a[a.indexOf('--to-agent') + 1], /k-developer/);
+  const moved = repoWith(files0, (d) => write(d, { 'agents/k-developer.agent-spec.json': '{"name":"k-developer","dependencies":{"context":{"contextNames":["k-core-rules.md"]}},"x":1}\n' }));
+  assert.throws(() => layDraft(moved.dir, moved.draft, new Map([['agents/k-developer.agent-spec.json', '{"name":"k-developer"}\n']]), show(moved.dir, moved.base), moved.base), /is not the one at/);
+});
+
+const PR427 = 'f172e1d27bf9f72357eff5a1a601cfbf2cd02ae3';
+const PR446 = '68622fbe13491c5b59070c366a79979abd0b1fac';
+const repoPR = path.resolve(__dirname, '../../..');
+const hasPR = (sha) => spawnSync('git', ['-C', repoPR, 'cat-file', '-e', `${sha}^{commit}`]).status === 0;
+const draftOps = (ref) => {
+  const d = mkScratch('pfd-pr-');
+  const logs = [];
+  const quiet = console.log;
+  console.log = (x) => logs.push(x);
+  try { assert.equal(main(['--repo', repoPR, '--out', d, '--with', 'v5q', '--draft', ref, '--json']), 0); } finally { console.log = quiet; }
+  return { d, j: JSON.parse(logs.join('\n')) };
+};
+test('build-candidates --with v5q --draft PR 427 head: only k-direct-work.md is the draft\'s', { skip: !hasPR(PR427) && 'no PR 427 head in this clone' }, () => {
+  const { d } = draftOps(PR427);
+  assert.equal(fs.readFileSync(path.join(d, 'context/k-direct-work.md'), 'utf8'), spawnSync('git', ['-C', repoPR, 'show', `${PR427}:context/k-direct-work.md`], { encoding: 'utf8' }).stdout);
+});
+test('build-candidates --with v5q --draft PR 446 head: the specialist rules file is added to the 8 specialists; the prompt, two context files and an SOP are replaced', { skip: !hasPR(PR446) && 'no PR 446 head in this clone' }, () => {
+  const { j } = draftOps(PR446);
+  const ids = j.variantArgs[j.variantArgs.indexOf('--replace') + 1].split(',').map((x) => x.split('=')[0]);
+  for (const id of ['agent:konductor', 'context:k-core-rules', 'context:k-orchestrator-routing-rules', 'sop:k-light-ui-testing']) assert.ok(ids.includes(id), id);
+  assert.ok(!ids.some((id) => /^agent:k-/.test(id)), 'no specialist spec is replaced');
+  assert.equal(j.variantArgs[j.variantArgs.indexOf('--add') + 1].split('=')[0], 'context:k-specialist-rules');
 });
 
 // The two context-fix arms (local konductor branches, 2026-12-02): built on the v5q set, each drafted file is the draft's, byte for byte.

@@ -52,8 +52,27 @@ const PASS9_TREE = 'cec646c56463d75c9125b723da6eb5a32a530a7c';
 function idOf(rel) {
   let m = rel.match(/^context\/([^/]+)\.md$/);
   if (m) return `context:${m[1]}`;
+  m = rel.match(/^agents\/([^/]+)\.agent-spec\.json$/);
+  if (m) return `agent:${m[1]}`;
+  m = rel.match(/^agent-sops\/([^/]+)\.sop\.md$/);
+  if (m) return `sop:${m[1]}`;
   m = rel.match(/^skills\/([^/]+)\/SKILL\.md$/);
   return m ? `skill:${m[1]}` : null;
+}
+
+/** Agent specs compare as JSON (the edit sets write 2-space JSON; a commit's files follow the repo's formatter). */
+const sameText = (rel, a, b) => (SPEC_FILE.test(rel) ? JSON.stringify(JSON.parse(a)) === JSON.stringify(JSON.parse(b)) : a === b);
+
+/**
+ * True when the draft's change to an agent spec is only the added context file `added` joining its contextNames, which the cap
+ * variant's --add --to-agent makes itself (ARM_FILES.add, addTo), so the spec need not be replaced.
+ */
+function onlyAddsContext(before, after, added) {
+  const a = JSON.parse(before); const b = JSON.parse(after);
+  const names = (j) => j.dependencies?.context?.contextNames ?? [];
+  if (!added.some((f) => names(b).includes(f) && !names(a).includes(f))) return false;
+  const strip = (j) => ({ ...j, dependencies: { ...j.dependencies, context: { ...j.dependencies?.context, contextNames: names(j).filter((f) => !added.includes(f)) } } });
+  return JSON.stringify(strip(a)) === JSON.stringify(strip(b));
 }
 
 /**
@@ -68,14 +87,19 @@ function layDraft(repo, ref, files, readBase, base = PASS9_TREE) {
   const draft = gitRead(repo, ref);
   const replace = {};
   const overlay = new Set();
-  for (const line of r.stdout.split('\n').filter(Boolean)) {
-    const [st, rel] = line.split('\t');
+  const lines = r.stdout.split('\n').filter(Boolean).map((l) => l.split('\t'));
+  // A new context file is carried only as the cap variant's add (ARM_FILES.add, to the ARM_FILES.addTo agents): #446's k-specialist-rules.md.
+  const addable = new Set(Object.values(ARM_FILES.add));
+  const added = lines.filter(([st, rel]) => st === 'A' && addable.has(rel)).map(([, rel]) => path.basename(rel));
+  for (const [st, rel] of lines) {
     const ref1 = rel.match(/^skills\/([^/]+)\/references\/[^/]+\.md$/);
     if (st === 'A' && ref1) { files.set(rel, draft(rel)); overlay.add(ref1[1]); continue; }
+    if (st === 'A' && addable.has(rel)) { files.set(rel, draft(rel)); continue; }
     const id = idOf(rel);
     if (st !== 'M' || !id) throw new Error(`the draft ${st === 'M' ? 'changes' : st === 'A' ? 'adds' : 'removes'} ${rel}, which --draft does not carry`);
+    if (SPEC_FILE.test(rel) && onlyAddsContext(pass9(rel), draft(rel), added)) continue;
     const arm = files.has(rel) ? files.get(rel) : readBase(rel);
-    if (arm !== pass9(rel)) throw new Error(`the arm's ${rel} is not the one at ${base.slice(0, 9)}: the draft would not be the arm's only difference`);
+    if (!sameText(rel, arm, pass9(rel))) throw new Error(`the arm's ${rel} is not the one at ${base.slice(0, 9)}: the draft would not be the arm's only difference`);
     files.set(rel, draft(rel));
     replace[id] = rel;
   }
