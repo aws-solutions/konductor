@@ -57,9 +57,12 @@ test('the 2026-12-03 triage (2026-12-02): rows the debt chain reaches keep their
   // D-50 needs shellcheck on the host and D-159 an unapproved paid job: no batch reaches them by 2026-12-03.
   for (const id of ['D-50', 'D-159']) {
     assert.ok(rows[id].due > '2026-12-03', `${id} due ${rows[id].due}`);
-    assert.match(rows[id].next, /^Re-dated 2026-12-02 \(was 2026-12-03\): /, id);
+    assert.match(rows[id].next, /Re-dated 2026-12-02 \(was 2026-12-03\): /, id);
     assert.notEqual(rows[id].status, 'closed', id);
   }
+  // D-159's cap 75 was approved by the owner on 2026-12-02; it runs after the paid chain, due 2026-12-05 kept.
+  assert.match(rows['D-159'].next, /^Cap 75 approved by the owner 2026-12-02\. Next: after the paid chain, the owner runs `bash <workspace>\/scripts\/debt-paid\/run\.sh D-159 --plan`, then `--go`/);
+  assert.equal(rows['D-159'].due, '2026-12-05');
 });
 
 test('the backlog check names a closing note left in the due cell and a status with extra words', () => {
