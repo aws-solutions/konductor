@@ -560,6 +560,79 @@ test('controls: FAIL withholds the suggested verdicts with the labels; report.js
     /\| `helps-skill` \| withheld \(controls: FAIL\) \| withheld \|/,
   );
   assert.doesNotMatch(md, /Suggested verdict: \*\*/);
+  assert.match(
+    md,
+    /\| `helps-skill` \| withheld \(controls: FAIL\) \| withheld \| withheld \| 16 of 16 \|/,
+    'the NO DATA reason is part of the label and is withheld; the loaded count is not',
+  );
+});
+
+test('the label table shows the loaded count and the short NO DATA reason, and report.json holds both', () => {
+  // Batch b3 has no judge job, so helps-skill is NO DATA with the reason "not read".
+  const noData = entryOf('helps-skill', {
+    label: { batches: ['b1', 'b2', 'b3'] },
+  });
+  const summary = report.buildReport({
+    runId: 'r1',
+    generatedAt: GENERATED_AT,
+    skills: [entryOf('harm-skill'), noData],
+    readings: readingsWith('conventions-skill'),
+  });
+  assert.equal(summary.skills[0].no_data_reason, null);
+  assert.deepEqual(summary.skills[0].with_loaded, {
+    loaded: 16,
+    attempted: 16,
+    unknown: 0,
+  });
+  assert.equal(summary.skills[1].no_data_reason, 'not read');
+  const md = report.renderReportMarkdown(summary);
+  assert.match(
+    md,
+    /\| Skill \| Label \| Suggested verdict \| No data because \| With loaded \(A\) \| A gap \|/,
+  );
+  assert.match(
+    md,
+    /\| `harm-skill` \| \*\*harm\*\* \| prune \| n\/a \| 16 of 16 \|/,
+  );
+  assert.match(
+    md,
+    /\| `helps-skill` \| \*\*NO DATA\*\* \| no data \| not read \| 16 of 16 \|/,
+  );
+  // A skill that could not be read has no loaded count.
+  const gone = {
+    label: labelSkill({
+      summary: { skill: 'gone-skill', error: 'no judge job' },
+      batches: BATCHES,
+    }),
+    summary: { skill: 'gone-skill', error: 'no judge job' },
+    details: report.skillDetails({
+      summary: { skill: 'gone-skill', error: 'no judge job' },
+    }),
+  };
+  const missing = report.renderReportMarkdown(
+    report.buildReport({
+      runId: 'r1',
+      generatedAt: GENERATED_AT,
+      skills: [gone],
+      readings: readingsWith('conventions-skill'),
+    }),
+  );
+  assert.match(
+    missing,
+    /\| `gone-skill` \| \*\*NO DATA\*\* \| no data \| not read \| n\/a \|/,
+  );
+  // A with answer that is missing or stale is shown as unknown, never as loaded.
+  const withUnknown = report.buildReport({
+    runId: 'r1',
+    generatedAt: GENERATED_AT,
+    skills: [entryOf('harm-skill')],
+    readings: readingsWith('conventions-skill'),
+  });
+  withUnknown.skills[0].with_loaded = { loaded: 11, attempted: 16, unknown: 5 };
+  assert.match(
+    report.renderReportMarkdown(withUnknown),
+    /\| `harm-skill` \| \*\*harm\*\* \| prune \| n\/a \| 11 of 16, 5 unknown \|/,
+  );
 });
 
 test('the suggested verdicts: a summary table before the labels, a column, and a verdict and action per skill', () => {

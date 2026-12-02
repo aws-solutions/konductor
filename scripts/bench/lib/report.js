@@ -362,6 +362,14 @@ const cell = (text) => {
 const formatRate = (value) =>
   typeof value === 'number' ? `${Math.round(value * 100)}%` : 'n/a';
 const formatUsd = (value) => `$${value.toFixed(2)}`;
+/**
+ * `12 of 15`: the tasks A reads whose with answer loaded the skill, with `, 3 unknown` for those whose with answer is
+ * missing or stale, or `n/a` for a skill that could not be read.
+ */
+const formatLoaded = (loaded) =>
+  !loaded
+    ? 'n/a'
+    : `${loaded.loaded} of ${loaded.attempted}${loaded.unknown ? `, ${loaded.unknown} unknown` : ''}`;
 const formatAgree = (value) =>
   value === null ? 'n/a (one batch)' : value ? 'yes' : 'no';
 
@@ -440,8 +448,8 @@ function labelTable(report) {
   const lines = [
     '## Labels',
     '',
-    '| Skill | Label | Suggested verdict | A gap | B gap | Guard (pooled) | A batches agree |',
-    '| --- | --- | --- | --- | --- | --- | --- |',
+    '| Skill | Label | Suggested verdict | No data because | With loaded (A) | A gap | B gap | Guard (pooled) | A batches agree |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
   ];
   for (const skill of report.skills) {
     const label = report.labels_published
@@ -450,13 +458,19 @@ function labelTable(report) {
     const verdict = report.labels_published
       ? oneLine(skill.verdict)
       : 'withheld';
+    // The reason is part of the label, so it is withheld with it; the loaded count is a coverage figure and is not.
+    const noDataReason = !report.labels_published
+      ? 'withheld'
+      : skill.no_data_reason
+        ? oneLine(skill.no_data_reason)
+        : 'n/a';
     lines.push(
-      `| \`${oneLine(skill.skill)}\` | ${label} | ${verdict} | ${formatReading(skill.A)} | ${formatReading(skill.B)} | ${guardCell(skill.guard)} | ${formatAgree(skill.a_batches_agree)} |`,
+      `| \`${oneLine(skill.skill)}\` | ${label} | ${verdict} | ${noDataReason} | ${formatLoaded(skill.with_loaded)} | ${formatReading(skill.A)} | ${formatReading(skill.B)} | ${guardCell(skill.guard)} | ${formatAgree(skill.a_batches_agree)} |`,
     );
   }
   lines.push(
     '',
-    `A = \`${report.scales.A}\` (the request-only checklist), B = \`${report.scales.B}\` (the rules checklist, over the tasks A reads). Each answer is judged on its own. Gaps are with minus without on the 1 to 5 scale: the mean over the pooled tasks with a 95% t interval. The guard result and "A batches agree" are shown beside the label and change nothing.`,
+    `A = \`${report.scales.A}\` (the request-only checklist), B = \`${report.scales.B}\` (the rules checklist, over the tasks A reads). Each answer is judged on its own. Gaps are with minus without on the 1 to 5 scale: the mean over the pooled tasks with a 95% t interval. "With loaded (A)" is how many of the tasks A reads had a with answer that loaded the skill; a with answer that never loaded it does not count, and one that is missing or stale is shown as unknown. "No data because" is the short reason for a NO DATA skill: \`not read\`, \`not loaded\`, \`judging not finished\`, \`too few tasks\`, \`stale judgments\` or \`rules stale\`. The guard result and "A batches agree" are shown beside the label and change nothing.`,
     '',
   );
   return lines;

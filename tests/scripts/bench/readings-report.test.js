@@ -118,6 +118,114 @@ test('a task with too few valid seats, or an answer not loaded or not eligible, 
   assert.equal(summary.judgments.pending, 4);
   assert.equal(summary.judgments.not_loaded, 3);
   assert.equal(summary.judgments.done, 8 * SEATS.length * ARMS.length - 7);
+  assert.equal(
+    summary.tasks_loaded,
+    8,
+    'only a with answer that never loaded the skill lowers the loaded count',
+  );
+});
+
+test('tasks_loaded: the tasks whose with answer loaded the skill, whatever else keeps a task from counting', () => {
+  const { outcomeJobs } = buildDemo('helps-a', 'brew-log');
+  const read = () =>
+    readings.readingOf(outcomeJobs, { scale: 'outcome', ...READ });
+  assert.equal(read().tasks_loaded, 8);
+  // Tasks 4 and 5: every with job is stored as not loaded, and the without jobs cannot be used.
+  for (const job of outcomeJobs.filter((entry) =>
+    ['brew-log-4', 'brew-log-5'].includes(entry.task.id),
+  )) {
+    job.state = job.arm === 'with' ? 'not_loaded' : 'other_arm_unusable';
+    job.reason = `the ${job.arm} answer is stored as not loaded`;
+    job.record = null;
+  }
+  // Task 6: one seat's with job is not loaded; the task is still one task, counted once.
+  const oneSeat = outcomeJobs.find(
+    (entry) => entry.task.id === 'brew-log-6' && entry.arm === 'with',
+  );
+  oneSeat.state = 'not_loaded';
+  oneSeat.reason = 'the with answer is stored as not loaded';
+  oneSeat.record = null;
+  // Task 7: too few valid seats, but the with answer loaded.
+  for (const job of outcomeJobs.filter(
+    (entry) => entry.task.id === 'brew-log-7' && entry.seat !== 'anthropic',
+  )) {
+    job.state = 'pending';
+    job.record = null;
+  }
+  const summary = read();
+  assert.equal(summary.tasks, 8);
+  assert.equal(summary.tasks_loaded, 5);
+  assert.equal(summary.tasks_counted, 4, 'tasks 1, 2, 3 and 8 count');
+  assert.deepEqual(
+    summary.by_batch.b1.tasks,
+    8,
+    'the loaded count is the reading as a whole, not a batch figure',
+  );
+  assert.equal(readings.readingOf([], { scale: 'outcome' }).tasks_loaded, 0);
+});
+
+test('tasks_unknown: a with answer that is missing or stale is not a loaded one, and a waiting without answer does not hide a loaded one', () => {
+  const { outcomeJobs } = buildDemo('helps-a', 'brew-log');
+  const read = () =>
+    readings.readingOf(outcomeJobs, { scale: 'outcome', ...READ });
+  const jobsOf = (taskId, arm) =>
+    outcomeJobs.filter(
+      (entry) => entry.task.id === taskId && entry.arm === arm,
+    );
+  // Task 1: the with answer is stale, so every with job waits for the pairs job.
+  for (const job of jobsOf('brew-log-1', 'with')) {
+    job.state = 'waiting';
+    job.reason = 'waits for the pairs job: the with answer is stale';
+    job.record = null;
+  }
+  // Task 2: only one seat's with job waits (a missing request-only checklist would do the same).
+  const oneSeat = jobsOf('brew-log-2', 'with')[0];
+  oneSeat.state = 'waiting';
+  oneSeat.record = null;
+  // Task 3: the without answer is stale; the with answer was read, so it did load.
+  for (const job of jobsOf('brew-log-3', 'without')) {
+    job.state = 'waiting';
+    job.record = null;
+  }
+  // Task 4: not loaded wins over a waiting seat of the same task.
+  jobsOf('brew-log-4', 'with')[0].state = 'not_loaded';
+  jobsOf('brew-log-4', 'with')[1].state = 'waiting';
+  const summary = read();
+  assert.equal(summary.tasks, 8);
+  assert.equal(summary.tasks_loaded, 5, 'tasks 3 and 5 to 8');
+  assert.equal(summary.tasks_unknown, 2, 'tasks 1 and 2');
+  assert.equal(summary.tasks_not_loaded, 1, 'task 4');
+  assert.equal(
+    summary.tasks_loaded + summary.tasks_unknown + summary.tasks_not_loaded,
+    summary.tasks,
+  );
+});
+
+test('tasks_unfinished: the tasks that do not count only because a judgment is still to be made or waits', () => {
+  const { outcomeJobs } = buildDemo('helps-a', 'brew-log');
+  const read = () =>
+    readings.readingOf(outcomeJobs, { scale: 'outcome', ...READ });
+  assert.equal(read().tasks_unfinished, 0, 'a fully judged skill has none');
+  const jobsOf = (taskId) =>
+    outcomeJobs.filter((entry) => entry.task.id === taskId);
+  // Task 1: every judgment is still to be made.
+  for (const job of jobsOf('brew-log-1')) {
+    job.state = 'pending';
+    job.record = null;
+  }
+  // Task 2: every judgment waits.
+  for (const job of jobsOf('brew-log-2')) {
+    job.state = 'waiting';
+    job.record = null;
+  }
+  // Task 3: the with answer did not load, so its other seats are held and a pending job does not make it unfinished.
+  for (const job of jobsOf('brew-log-3')) {
+    job.state = job.arm === 'with' ? 'not_loaded' : 'other_arm_unusable';
+    job.record = null;
+  }
+  const summary = read();
+  assert.equal(summary.tasks_counted, 5);
+  assert.equal(summary.tasks_unfinished, 2, 'tasks 1 and 2, not task 3');
 });
 
 test('a stale judgment file is counted as stale and never read; the default reader reads the judgment file', () => {

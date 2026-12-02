@@ -17,12 +17,12 @@ A suggestion read from A and B by the rules below; the final call is the maintai
 
 ## Labels
 
-| Skill | Label | Suggested verdict | A gap | B gap | Guard (pooled) | A batches agree |
-| --- | --- | --- | --- | --- | --- | --- |
-| `helps-skill` | **helps quality** | keep | +0.88 [+0.73, +1.02] (n=16) | +1.28 [+1.11, +1.45] (n=16) | +0.38 [+0.31, +0.44], no loss | yes |
-| `harm-skill` | **harm** | prune | -0.86 [-0.95, -0.78] (n=16) | +0.48 [+0.39, +0.57] (n=16) | -0.38 [-0.44, -0.31], GUARD LOSS in b1, b2 | yes |
+| Skill | Label | Suggested verdict | No data because | With loaded (A) | A gap | B gap | Guard (pooled) | A batches agree |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `helps-skill` | **helps quality** | keep | n/a | 16 of 16 | +0.88 [+0.73, +1.02] (n=16) | +1.28 [+1.11, +1.45] (n=16) | +0.38 [+0.31, +0.44], no loss | yes |
+| `harm-skill` | **harm** | prune | n/a | 16 of 16 | -0.86 [-0.95, -0.78] (n=16) | +0.48 [+0.39, +0.57] (n=16) | -0.38 [-0.44, -0.31], GUARD LOSS in b1, b2 | yes |
 
-A = `outcome` (the request-only checklist), B = `items` (the rules checklist, over the tasks A reads). Each answer is judged on its own. Gaps are with minus without on the 1 to 5 scale: the mean over the pooled tasks with a 95% t interval. The guard result and "A batches agree" are shown beside the label and change nothing.
+A = `outcome` (the request-only checklist), B = `items` (the rules checklist, over the tasks A reads). Each answer is judged on its own. Gaps are with minus without on the 1 to 5 scale: the mean over the pooled tasks with a 95% t interval. "With loaded (A)" is how many of the tasks A reads had a with answer that loaded the skill; a with answer that never loaded it does not count, and one that is missing or stale is shown as unknown. "No data because" is the short reason for a NO DATA skill: `not read`, `not loaded`, `judging not finished`, `too few tasks`, `stale judgments` or `rules stale`. The guard result and "A batches agree" are shown beside the label and change nothing.
 
 ## Label rules (dated 2026-11-10)
 
