@@ -299,7 +299,7 @@ test('verdictFor: lean keep, lean prune and close call at the cut points -0.10, 
   );
 });
 
-test('verdictFor: without a B reading, A\'s interval still decides keep and prune, and a prune never says fix', () => {
+test("verdictFor: without a B reading, A's interval still decides keep and prune, and a prune never says fix", () => {
   // The case of a skill whose reading B waits: labelSkill passes no B reading, and A's interval ends decide.
   for (const readingB of [null, {}]) {
     const keep = verdictOf(gapReading(0.3, 0.05, 0.55), readingB);
