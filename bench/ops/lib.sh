@@ -84,3 +84,43 @@ kiro_pinned() {
   [ -f "$1" ] && [ -x "$1" ] || stop "no kiro-cli file at $1 (paid engines take a path, not a name on PATH)"
   [ "$(sha256sum "$1" | cut -d' ' -f1)" = "$2" ] || stop "$1 is not the pinned kiro-cli (sha256 $(printf %.12s "$2")); nothing started"
 }
+
+# The paid queue a late study runs after (run-ctx-test.sh and run-rerun-v5.sh). The caller sets QUEUE_LOCK, REST_LOCK, OWN_LOCK, QW_RR
+# (study R's folder), QW_RT (study T's), DBROOT and CHAIN_BATCHES (the restart chain's batches), TEST_DIRS (the folders of the tests
+# to run after), POLL_S and QWAIT_MAX (0: no limit). Each job holds FOLDER/wait.lock while it waits or runs.
+# held_lock FILE: true when FILE exists and another process holds a lock on it.
+held_lock() { [ -e "$1" ] && ! flock -n "$1" true 2> /dev/null; }
+# queue_busy: what is still waiting or running (the owner queue, the study chain, another prompt-fix step, studies R and T, the batches,
+# the tests), comma-joined; empty when all are free.
+queue_busy() {
+  why=
+  held_lock "$QUEUE_LOCK" && why="the owner queue"
+  held_lock "$REST_LOCK" && why="${why:+$why, }the study chain"
+  held_lock "$OWN_LOCK" && why="${why:+$why, }another prompt-fix step ($OWN_LOCK)"
+  held_lock "$QW_RR/wait.lock" && why="${why:+$why, }study R"
+  held_lock "$QW_RT/wait.lock" && why="${why:+$why, }study T"
+  for b in $CHAIN_BATCHES; do held_lock "$DBROOT/$b/wait.lock" && why="${why:+$why, }batch $b"; done
+  for b in $TEST_DIRS; do held_lock "$b/wait.lock" && why="${why:+$why, }the test in $b"; done
+  echo "$why"
+}
+# queue_chain_why: empty when every queue job that started (its wait lock file exists) is done: study R with its report, study T with
+# its report or its gate's refusal, a batch with its done mark, a test with its report; else the first that stopped. Not busy is not
+# free: at 15:18 on 2026-12-02 study R stopped on a service error, every waiter after it stopped, and the ctx test started ahead of them.
+queue_chain_why() {
+  [ ! -e "$QW_RR/wait.lock" ] || [ -s "$QW_RR/report/refs-report.json" ] || { echo "study R ended without its report ($QW_RR)"; return 0; }
+  [ ! -e "$QW_RT/wait.lock" ] || [ -s "$QW_RT/report/tail-report.md" ] || [ -e "$QW_RT/GATE_REFUSED" ] || { echo "study T ended without its report or a gate refusal ($QW_RT)"; return 0; }
+  for b in $CHAIN_BATCHES; do [ ! -e "$DBROOT/$b/wait.lock" ] || [ -e "$DBROOT/$b/done" ] || { echo "batch $b ended without its done mark ($DBROOT/$b)"; return 0; }; done
+  for b in $TEST_DIRS; do [ ! -e "$b/wait.lock" ] || [ -s "$b/report/report.md" ] || { echo "the test in $b ended without its report"; return 0; }; done
+  return 0
+}
+# queue_wait: waits, holding no lock, until queue_busy is empty, then stops when a queue job ended without being done.
+queue_wait() {
+  qn=0
+  while qb=$(queue_busy); [ -n "$qb" ]; do
+    { [ "$qn" = 0 ] || [ $((qn % 12)) = 0 ]; } && say "waiting for $qb; checking every ${POLL_S}s"
+    qn=$((qn + 1))
+    [ "$QWAIT_MAX" = 0 ] || [ "$qn" -le "$QWAIT_MAX" ] || stop "still waiting after $QWAIT_MAX checks ($qb); nothing started"
+    sleep "$POLL_S"
+  done
+  qb=$(queue_chain_why); [ -z "$qb" ] || stop "$qb: finish it first (restart the chain with run-restart-all.sh); nothing started"
+}

@@ -53,9 +53,9 @@ test('run-v4-followups.sh: the stub cases pass (plans write nothing, blind rejud
   assert.match(r.stdout, /ALL PASS/);
 });
 
-test('run-rerun-v5.sh: the stub cases pass (plans write nothing, pair order, hard limits, caps, pin, lock, no-cap refusal, stage check, claude flags, judge)', { timeout: 200000 }, () => {
+test('run-rerun-v5.sh: the stub cases pass (lite, standard and full; plans write nothing, pair order, hard limits, caps, pins, queue wait, refused reads, main arm, judge)', { timeout: 200000 }, () => {
   const env = { ...process.env };
-  for (const k of ['S', 'R', 'BENCH_JS', 'CAP', 'JUDGE_CAP', 'CC_AWS_PROFILE', 'KBIN', 'KBIN_PIN', 'OWN_LOCK', 'CACHE', 'CALLS', 'GATE_LITE', 'GATE_STD', 'STAGE_JS', 'CLAUDE_BIN']) delete env[k];
+  for (const k of ['S', 'R', 'BENCH_JS', 'CAP', 'JUDGE_CAP', 'ARM_FROM', 'ARM_SPEC', 'KBIN', 'KBIN_PIN', 'OWN_LOCK', 'CACHE', 'CALLS', 'GATE_LITE', 'GATE_STD', 'STAGE_JS', 'QUEUE_LOCK', 'REST_LOCK', 'QW_RR', 'QW_RT', 'DBROOT', 'TEST_DIRS']) delete env[k];
   const r = spawnSync('bash', [path.join(__dirname, '..', '..', 'ops', 'workspace', 'test-run-rerun-v5.sh')], { encoding: 'utf8', env, timeout: 195000 });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /ALL PASS/);

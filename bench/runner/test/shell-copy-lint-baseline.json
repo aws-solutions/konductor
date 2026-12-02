@@ -9,7 +9,7 @@
     "cap_of": 3,
     "chain_running": 2,
     "checks": 3,
-    "cleanup": 2,
+    "cleanup": 1,
     "copy_run": 2,
     "extra": 2,
     "extra_of": 3,
@@ -33,7 +33,7 @@
     "say": 14,
     "since": 4,
     "spent": 3,
-    "spent_of": 5,
+    "spent_of": 4,
     "stop": 8,
     "summary": 2,
     "wait_quiet": 6

@@ -104,50 +104,15 @@ STUDY=$R/bench/ops/prompt-fixes/study.js
 RUNS=$CT/runs
 LOG=$CT/ctx-test.log
 REFS_REFUSED_FILE=${REFS_REFUSED_FILE:-/var/tmp/konductor-refs-split/REFUSED}
+# The paid queue this test waits for (lib.sh queue_wait): studies R and T, the chain batches, and the tests its plan runs after.
+QW_RR=$RR; QW_RT=$RT; TEST_DIRS=$(node "$H" after)
 
 limit() { node "$H" limits | cut -d' ' -f"$1"; }
 ctx_cap_of() { limit 1; }
-held_lock() { [ -e "$1" ] && ! flock -n "$1" true 2> /dev/null; }
 aws_fine() { [ "$HOST_CHECK" = 0 ] || aws sts get-caller-identity --profile "$PROFILE" > /dev/null 2>&1; }
 
 # cap_why: empty when the manifest's cap is at most the approved CAP_MAX.
 cap_why() { node -e "process.exit($(ctx_cap_of) <= $CAP_MAX ? 0 : 1)" || echo "the manifest's cap $(ctx_cap_of) is above the approved $CAP_MAX credits: a cap is never raised here"; }
-
-# ctx_busy: what the test still waits for (the owner queue, the study chain, another prompt-fix step, studies R and T), or nothing.
-ctx_busy() {
-  local why=
-  held_lock "$QUEUE_LOCK" && why="the owner queue"
-  held_lock "$REST_LOCK" && why="${why:+$why, }the study chain"
-  held_lock "$OWN_LOCK" && why="${why:+$why, }another prompt-fix step ($OWN_LOCK)"
-  held_lock "$RR/wait.lock" && why="${why:+$why, }study R"
-  held_lock "$RT/wait.lock" && why="${why:+$why, }study T"
-  for b in $CHAIN_BATCHES; do held_lock "$DBROOT/$b/wait.lock" && why="${why:+$why, }batch $b"; done
-  for b in $(node "$H" after); do held_lock "$b/wait.lock" && why="${why:+$why, }the test in $b"; done
-  echo "$why"
-}
-
-# ctx_chain_why: empty when every chain job that started (its wait lock file exists) is done: study R with its report, study T with its
-# report or its gate's refusal, a batch with its done mark; else the first that stopped. Not busy is not free: at 15:18 on 2026-12-02
-# study R stopped on a service error, every waiter after it stopped, and this test started ahead of them.
-ctx_chain_why() {
-  local b
-  [ ! -e "$RR/wait.lock" ] || [ -s "$RR/report/refs-report.json" ] || { echo "study R ended without its report ($RR)"; return; }
-  [ ! -e "$RT/wait.lock" ] || [ -s "$RT/report/tail-report.md" ] || [ -e "$RT/GATE_REFUSED" ] || { echo "study T ended without its report or a gate refusal ($RT)"; return; }
-  for b in $CHAIN_BATCHES; do [ ! -e "$DBROOT/$b/wait.lock" ] || [ -e "$DBROOT/$b/done" ] || { echo "batch $b ended without its done mark ($DBROOT/$b)"; return; }; done
-  for b in $(node "$H" after); do [ ! -e "$b/wait.lock" ] || [ -s "$b/report/report.md" ] || { echo "the test in $b ended without its report"; return; }; done
-}
-
-# ctx_wait_ready: waits, holding no lock, until ctx_busy is empty, then stops when a chain job ended without being done.
-ctx_wait_ready() {
-  local n=0 b
-  while b=$(ctx_busy); [ -n "$b" ]; do
-    [ "$n" = 0 ] || [ $((n % 12)) = 0 ] && say "waiting for $b; checking every ${POLL_S}s"
-    n=$((n + 1))
-    [ "$QWAIT_MAX" = 0 ] || [ "$n" -le "$QWAIT_MAX" ] || stop "still waiting after $QWAIT_MAX checks ($b); nothing started"
-    sleep "$POLL_S"
-  done
-  b=$(ctx_chain_why); [ -z "$b" ] || stop "$b: finish it first (restart the chain with run-restart-all.sh); nothing started"
-}
 
 # ctx_build_arms: builds and freezes each manifest arm that is not frozen yet (free); a frozen arm is never rebuilt.
 ctx_build_arms() {
@@ -233,7 +198,7 @@ run_test() {
   exec 7> "$CT/wait.lock"; flock -n 7 || stop "another run-ctx-test.sh is waiting or running ($CT/wait.lock)"
   ctx_checks
   aws_fine || stop "AWS profile $PROFILE is missing or expired: run mwinit, then this script again (it resumes)"
-  ctx_wait_ready
+  queue_wait
   exec 6> "$QUEUE_LOCK"; flock -n 6 || stop "the owner queue started again ($QUEUE_LOCK); nothing started"
   exec 9> "$OWN_LOCK"; flock -n 9 || stop "another prompt-fix step holds $OWN_LOCK; nothing started"
   ctx_checks
@@ -268,7 +233,7 @@ ctx_plan() {
   echo "stop rule: $(node -p "const m = require('$CTX_PLAN'); 'after ' + m.stopAfter + ' runs a cell stops if more than ' + m.stopPoints + ' points under pass 9 and outside the A range (the A/A cell, or this test\\'s own pass 9 cell where no v5q run of the task exists); the test stops if an A/A cell is more than ' + m.driftPoints + ' points off the pass 9 runs'")"
   echo "after: $(node "$H" after | paste -sd' ' -) (each must be done: its report written)"
   why=$(node "$H" rules-check "$CT" "$V5Q" 2> /dev/null) && [ -n "$why" ] && echo "$why"
-  b=$(ctx_busy); echo "waits for (holding no lock, every ${POLL_S}s): the owner queue, the study chain, the prompt-fix lock, studies R and T and the batches $CHAIN_BATCHES to be free (now: ${b:-all free})"
+  b=$(queue_busy); echo "waits for (holding no lock, every ${POLL_S}s): the owner queue, the study chain, the prompt-fix lock, studies R and T and the batches $CHAIN_BATCHES to be free (now: ${b:-all free})"
   if [ -e "$REFS_REFUSED_FILE" ]; then echo "check: $REFS_REFUSED_FILE: PRESENT (a start would stop)"; else echo "check: no refused read recorded: ok"; fi
   if [ -f "$KBIN" ] && [ "$(sha256sum "$KBIN" | cut -d' ' -f1)" = "$KBIN_PIN" ]; then echo "check: kiro-cli pin: ok"; else echo "check: kiro-cli pin: NO (a paid start would stop)"; fi
   why=$(runner_why); if [ -z "$why" ]; then echo "check: runner fixes D-314 and D-315, clean checkout, --no-telemetry: ok"; else echo "check: $why (a paid start would stop)"; fi
