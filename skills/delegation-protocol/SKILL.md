@@ -1,7 +1,7 @@
 ---
 name: delegation-protocol
 description: Use when spawning a subagent, choosing the agent for a piece of work, running agents in parallel or in sequence, or handing off artifacts between agents. Defines the mandatory 8-field delegation prompt format, agent registry, and handoff patterns.
-version: 1.4.0
+version: 1.4.1
 tags: [skill, behavioral, orchestration, delegation, multi-agent]
 ---
 
@@ -77,25 +77,7 @@ This is distinct from spawning the wrong agent for the task (an IMPORTANT-tier Q
 
 `konductor` does these tasks itself and spawns only as `context/k-direct-work.md` says; the When to Spawn column names the owner when it does.
 
-### SDLC Specialists
-
-| Agent                         | Purpose                              | When to Spawn                                                                                                                                                                                                                                                                                                    |
-| ----------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `k-product-manager`           | Requirements & planning              | User stories, requirements extraction, document formatting, sprint planning, deliberation on PM-domain tradeoffs (deliberation-panel)                                                                                                                                                                            |
-| `k-architect`                 | Design & architecture                | System design, threat modeling, design documentation, requirements extraction, decision research, multi-option deliberation (deliberation-panel)                                                                                                                                                                 |
-| `k-developer`                 | Implementation                       | Backend/frontend code, code review, infra validation, git workflow, Kiro spec generation (requirements.md, design.md, tasks.md)                                                                                                                                                                                  |
-| `k-quality-assurance`         | Testing                              | Test coverage analysis, E2E test strategy, Cypress test implementation, DOM inspection for functional test generation, security test generation                                                                                                                                                                  |
-| `k-researcher`                | Research                             | External docs, web research, deliberation on research-options/feasibility (deliberation-panel)                                                                                                                                                                                                                   |
-| `k-tpm`                       | Program management                   | Program plans, status reports, risk tracking, decision docs, plan review, sprint planning                                                                                                                                                                                                                        |
-| `k-browser`                   | Browser automation                   | Web scraping, E2E test execution via Playwright, form automation, screenshots                                                                                                                                                                                                                                    |
-| `konductor-mux-orchestrator`  | Parallel orchestration (tmux/zellij) | Use when running on a platform with tmux or zellij active. Dispatches specialist agents to visible, interactive tmux/zellij panes for parallel execution. Auto-detects multiplexer from `$TMUX` / `$ZELLIJ`. Requires tmux or zellij; errors if neither is detected and directs the user to `konductor` instead. |
-| `konductor-cmux-orchestrator` | Parallel orchestration (cmux, macOS) | Use on macOS with cmux available. Dispatches specialist agents to cmux surfaces (tabs, splits, or workspaces) for parallel execution with human interaction. Errors when cmux is not available and directs the user to `konductor` instead.                                                                      |
-
-### Meta-Agents (Quality & Planning)
-
-| Agent              | Purpose        | When to Spawn                                                                                                              |
-| ------------------ | -------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `k-media-analyzer` | Media analysis | PDFs, images, diagrams that need interpretation beyond raw text; web content requiring visual or structural interpretation |
+The specialists are `k-product-manager`, `k-architect`, `k-developer`, `k-quality-assurance`, `k-researcher`, `k-tpm`, `k-browser` and `k-media-analyzer`. `konductor-mux-orchestrator` and `konductor-cmux-orchestrator` run specialists in parallel in tmux or zellij panes and in cmux surfaces. To read a reference file named below, call `get_skill` with the name `delegation-protocol/references/<file>.md`, or open the file next to this SKILL.md. Read `references/agent-registry.md` when you choose which agent owns a task: it has each agent's purpose and when to spawn it.
 
 When uncertain which agent to use, check the agent's skill list in the README or invoke `sdlc-navigator`.
 
@@ -111,19 +93,7 @@ For web content, prefer `k-researcher` for information retrieval. Delegate to `k
 
 ## Per-Agent SOP Registrations
 
-Which SOPs each agent declares in its own `dependencies.agentSops.agentSopNames`, read directly from `agents/*.agent-spec.json`. This is the authoritative source for which agent a SOP dispatches to when it names another SOP by identifier — a referencing SOP should look up the owning agent here rather than stating or assuming one independently.
-
-| Agent                                                                         | Registered SOPs (own `agentSopNames`)                                                                                                                                                                                           |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `k-architect`                                                                 | `k-design-doc-creation`, `k-existing-design-review`, `k-principal-engineer-design-review`                                                                                                                                       |
-| `k-developer`                                                                 | `k-code-cleanup`, `k-pre-cr-critique`, `k-codebase-analysis`, `k-code-review-workflow`                                                                                                                                          |
-| `k-quality-assurance`                                                         | `k-test-coverage-review`                                                                                                                                                                                                        |
-| `konductor`                                                                   | `kiro-spec-workflow`, `k-delegate`, `k-plan`, `k-context-gathering`, `k-verify`, `k-light-ui-testing`, `k-comprehensive-search`, `k-full-sdlc`, `k-e2e-test-generation`, `k-adversarial-pull-request-review`, `about-konductor` |
-| `konductor-mux-orchestrator`                                                  | `kiro-spec-workflow`, `k-plan`, `k-context-gathering`, `k-verify`, `k-comprehensive-search`, `k-full-sdlc`, `k-e2e-test-generation`, `k-light-ui-testing`, `k-adversarial-pull-request-review`, `about-konductor`               |
-| `konductor-cmux-orchestrator`                                                 | `kiro-spec-workflow`, `k-plan`, `k-context-gathering`, `k-verify`, `k-comprehensive-search`, `k-full-sdlc`, `k-e2e-test-generation`, `k-light-ui-testing`, `k-adversarial-pull-request-review`, `about-konductor`               |
-| `k-product-manager`, `k-researcher`, `k-tpm`, `k-browser`, `k-media-analyzer` | None declared — these agents execute delegated tasks; they do not select their own SOPs                                                                                                                                         |
-
-`konductor` additionally registers `k-delegate`; `konductor-mux-orchestrator` and `konductor-cmux-orchestrator` do not.
+Read the Per-Agent SOP Registrations table in `references/agent-registry.md` when a step names an SOP to run and you need the agent that declares it. The table is read from each agent's `dependencies.agentSops.agentSopNames`.
 
 When a SOP is registered on more than one agent, the caller MUST pick the target based on what else the delegating step needs rather than treat the lookup as single-valued.
 

@@ -66,6 +66,11 @@ reference.
   opens with one sentence naming everything in scope and one naming everything out of scope, marking
   anything the request and the documents it names do not say as an assumption. Its description now
   names requirements documents.
+- The three skills konductor loaded most text from in bench runs keep only their rules in
+  `SKILL.md`. `code-review` moves its PR steps (create, review, answer feedback) to
+  `references/pr-workflow.md`, `delegation-protocol` moves its agent and SOP tables to
+  `references/agent-registry.md`, and `user-story-writing` moves its two worked epics to
+  `references/examples.md`. Each `SKILL.md` says when to read its reference file.
 - konductor in `auto` mode now chooses per task between working alone and a team (one spawned
   `k-developer` per independent part, or the owner of each phase in order), and says which in a
   `Plan:` line. Two or more sizable independent parts, or three or more phases end to end, make a
