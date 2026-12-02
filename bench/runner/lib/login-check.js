@@ -11,6 +11,7 @@ const { execFile } = require('node:child_process');
 const sandbox = require('./sandbox.js');
 const { buildChildEnv } = require('./env.js');
 const { authFailureText } = require('./auth-failure.js');
+const { RETRY_DELAYS_MS, isTransient } = require('./transient.js');
 
 const WHOAMI_TIMEOUT_MS = 30000;
 const DEFAULT_CHECK_EVERY_MS = 5 * 60 * 1000;
@@ -25,14 +26,20 @@ function whoami(bin, env, timeout) {
 }
 
 /** { ok: true } | { ok: true, unavailable: reason } | { ok: false, detail }. Never throws. */
-async function checkKiroLogin({ kiroBin, authDb, scratchDir, envKeep = [], agentEngine, timeoutMs = WHOAMI_TIMEOUT_MS, run = whoami }) {
+// A transient service error from whoami is tried again (transient.js: 3 tries, 30 s then 60 s); `delays` and `log` override them in tests.
+async function checkKiroLogin({ kiroBin, authDb, scratchDir, envKeep = [], agentEngine, timeoutMs = WHOAMI_TIMEOUT_MS, run = whoami, delays = RETRY_DELAYS_MS, log = (s) => process.stderr.write(`${s}\n`) }) {
   let dir = null;
   try {
     dir = fs.mkdtempSync(path.join(scratchDir, 'who-'));
     sandbox.copyAuthDb(authDb, dir);
     fs.mkdirSync(path.join(dir, 'tmp'), { recursive: true });
     const { env } = buildChildEnv(process.env, { home: dir, tmpdir: path.join(dir, 'tmp'), agentEngine, keep: envKeep });
-    const { error, output } = await run(kiroBin, env, timeoutMs);
+    let { error, output } = await run(kiroBin, env, timeoutMs);
+    for (let i = 0; error && i < delays.length && isTransient(output); i++) {
+      log(`bench: kiro-cli whoami: transient service error (try ${i + 1} of ${delays.length + 1}); trying again in ${Math.round(delays[i] / 1000)} s`);
+      await new Promise((ok) => setTimeout(ok, delays[i]));
+      ({ error, output } = await run(kiroBin, env, timeoutMs));
+    }
     const authText = authFailureText(output);
     if (!error) return authText ? { ok: false, detail: authText } : { ok: true };
     if (NO_SUBCOMMAND.test(output)) return { ok: true, unavailable: 'this kiro-cli has no whoami command' };
