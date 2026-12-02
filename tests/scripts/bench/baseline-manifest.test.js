@@ -12,6 +12,7 @@ const formats = require('../../../scripts/bench/lib/formats');
 const {
   buildManifest,
   writeManifest,
+  checkBaselineFiles,
   verifyBaselines,
   scanText,
   scanFile,
@@ -571,5 +572,35 @@ test('a manifest that cannot be written names the manifest, not its temporary fi
       () => writeManifest(layout),
       (error) => error.writing === true && error.path === layout.manifestFile,
     );
+  });
+});
+
+test('checkBaselineFiles reads no skill: a baselined skill that is gone passes it, and verifyBaselines names the missing file', () => {
+  withManifest((dir, layout) => {
+    fs.rmSync(path.dirname(layout.skillMd('brew-log')), { recursive: true });
+    const result = checkBaselineFiles(layout);
+    assert.deepEqual(result.problems, []);
+    assert.deepEqual(result.skills, ['brew-log']);
+    assert.equal(result.files.size, 3);
+    assert.deepEqual(verifyBaselines(layout).problems, [
+      'brew-log: a file it needs is missing (skills/brew-log/SKILL.md)',
+    ]);
+  });
+});
+
+test('checkBaselineFiles still reports a changed hash and a 12-digit number when no skill is on disk', () => {
+  withManifest((dir, layout) => {
+    fs.rmSync(path.dirname(layout.skillMd('brew-log')), { recursive: true });
+    fs.rmSync(layout.skillMd('pantry-note'));
+    helpers.update(baselineFile(layout, 'brew-log/tasks-b1.json'), (tasks) => {
+      tasks.scenarios[0].prompt += ` Account ${NUMBER}.`;
+    });
+    const { problems } = checkBaselineFiles(layout);
+    assert.equal(problems.length, 2);
+    assert.equal(
+      problems[0],
+      'brew-log/tasks-b1.json: hash differs from MANIFEST.json',
+    );
+    assert.match(problems[1], /^brew-log\/tasks-b1\.json: 1 12-digit number/);
   });
 });

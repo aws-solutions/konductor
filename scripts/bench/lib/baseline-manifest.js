@@ -6,6 +6,8 @@
  *
  *   writeManifest(layout)    hashes every baseline file and writes MANIFEST.json. Run it after a baseline file
  *                            changes; the diff of MANIFEST.json then lists exactly which files changed.
+ *   checkBaselineFiles(layout)  the part of verifyBaselines that reads only bench/baselines/ (the first three
+ *                            items below), for a check that must not depend on agents/ or skills/.
  *   verifyBaselines(layout)  problems that stop a baseline from being committed:
  *                              - a file that is not rules.json, tasks-<batch>.json or tasks-<batch>.buckets.json,
  *                                or that is not a regular file;
@@ -239,12 +241,13 @@ function readManifest(layout, problems) {
 }
 
 /**
- * @returns {{ problems: string[], warnings: string[], fileCount: number, skillCount: number }}
+ * The checks that read only bench/baselines/: the file listing, the manifest hashes and the credential, home-path and
+ * 12-digit-number scan. No agent or skill is read, so a skill that another change removes or renames cannot fail it.
+ * @returns {{ problems: string[], files: Map<string, string>, skills: string[], unchecked: Set<string> }}
  * Throws the system error of a folder or file that cannot be read, so the driver can say which.
  */
-function verifyBaselines(layout) {
+function checkBaselineFiles(layout) {
   const { files, problems, unchecked } = listBaselineFiles(layout);
-  const warnings = [];
   const listed = readManifest(layout, problems);
   if (listed) {
     for (const key of Object.keys(listed))
@@ -262,10 +265,22 @@ function verifyBaselines(layout) {
     }
     problems.push(...scanFile(key, bytes.toString('utf8')));
   }
-
   const skills = [
     ...new Set([...files.keys()].map((key) => key.split('/')[0])),
   ];
+  return { problems, files, skills, unchecked };
+}
+
+/**
+ * Everything checkBaselineFiles checks, then each skill's baseline against its SKILL.md and the format rules, which
+ * reads the live skills/ folder.
+ * @returns {{ problems: string[], warnings: string[], fileCount: number, skillCount: number }}
+ * Throws the system error of a folder or file that cannot be read, so the driver can say which.
+ */
+function verifyBaselines(layout) {
+  const { problems, files, skills, unchecked } = checkBaselineFiles(layout);
+  const warnings = [];
+
   for (const skill of skills.filter((name) => !unchecked.has(name))) {
     let baseline;
     try {
@@ -302,6 +317,7 @@ module.exports = {
   MANIFEST_NAME,
   buildManifest,
   writeManifest,
+  checkBaselineFiles,
   verifyBaselines,
   scanText,
   scanFile,

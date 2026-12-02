@@ -283,10 +283,10 @@ test-skills-sh:
 # with actions/setup-node. The file list is expanded by make, and `npm test`
 # also runs these through its glob.
 #
-# BENCH_LIVE_TESTS read the real agents/ and skills/, which
-# other PRs change on their own (an agent prompt, a renamed skill). They run in
-# bench-live-check, which CI reports as a warning, so an unrelated change on
-# main cannot fail bench-check. `npm run test:bench` runs both.
+# BENCH_LIVE_TESTS read the real agents/ and skills/, which other PRs change on
+# their own (an agent prompt, a renamed skill). They run in bench-live-check,
+# which CI reports as a warning, so an unrelated change on main cannot fail
+# bench-check. `npm run test:bench` runs both.
 BENCH_LIVE_TESTS := tests/scripts/bench/baselines-committed.test.js \
                     tests/scripts/bench/real-agent-specs.test.js
 bench-check:

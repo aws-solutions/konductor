@@ -2,7 +2,8 @@
 // Tests of the baselines committed under bench/baselines/ (the real ones, not the fixture): `plan` can read every skill
 // that has one, and each record of bench/exclusions.json names a committed task. They read the committed files and the
 // live agents/ and skills/, and change nothing. The manifest and secret scan of the baselines is in
-// baselines-manifest.test.js, which reads no agent or skill.
+// baselines-manifest.test.js, which reads no agent or skill; the test here adds the per-skill format and SKILL.md
+// checks of verifyBaselines, which do.
 'use strict';
 
 const test = require('node:test');
@@ -13,6 +14,9 @@ const path = require('path');
 
 const { createLayout } = require('../../../scripts/bench/lib/layout');
 const { buildPlan } = require('../../../scripts/bench/lib/plan');
+const {
+  verifyBaselines,
+} = require('../../../scripts/bench/lib/baseline-manifest');
 const { buildArms, removeArms } = require('../../../scripts/bench/lib/arms');
 const {
   resolveAgent,
@@ -45,6 +49,12 @@ const BATCHES_PER_SKILL = 2;
 // one line), so `plan` shows them as `invalid agent spec` and no run can start on them. The list shrinks when the
 // agent prompt gets a line for each skill.
 const SKILLS_WITH_REFUSED_AGENT = ['doc-accuracy-analyzer'];
+
+test('every committed baseline passes the per-skill format check against the live skills/', () => {
+  const { problems, skillCount } = verifyBaselines(layout);
+  assert.deepEqual(problems, []);
+  assert.equal(skillCount, skills.length);
+});
 
 test('plan reads every committed skill: ready, or rules stale when SKILL.md changed after the rules were frozen', () => {
   const plan = buildPlan({

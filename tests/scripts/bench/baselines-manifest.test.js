@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Test of the baselines committed under bench/baselines/ (the real ones, not the fixture): they match MANIFEST.json
-// and hold no credential, home path or account number. It reads only bench/baselines/, never agents/ or skills/, so a
-// change to an agent prompt or a skill elsewhere cannot fail it, and it runs in `make bench-check`, which blocks CI.
+// and hold no credential, home path or account number. It reads only bench/baselines/ (checkBaselineFiles), never
+// agents/ or skills/, so a change to an agent prompt or a skill elsewhere, including a removed or renamed skill,
+// cannot fail it. It runs in `make bench-check`, which blocks CI. The per-skill format and SKILL.md checks of
+// verifyBaselines run in baselines-committed.test.js, which is a warning.
 'use strict';
 
 const test = require('node:test');
@@ -10,7 +12,7 @@ const fs = require('fs');
 
 const { createLayout } = require('../../../scripts/bench/lib/layout');
 const {
-  verifyBaselines,
+  checkBaselineFiles,
 } = require('../../../scripts/bench/lib/baseline-manifest');
 
 const layout = createLayout();
@@ -24,8 +26,8 @@ const skills = fs
 const BATCHES_PER_SKILL = 2;
 
 test('the committed baselines match MANIFEST.json and hold no credential, home path or account number', () => {
-  const { problems, fileCount, skillCount } = verifyBaselines(layout);
+  const { problems, files, skills: checkedSkills } = checkBaselineFiles(layout);
   assert.deepEqual(problems, []);
-  assert.equal(skillCount, skills.length);
-  assert.equal(fileCount, skills.length * (1 + 2 * BATCHES_PER_SKILL));
+  assert.equal(checkedSkills.length, skills.length);
+  assert.equal(files.size, skills.length * (1 + 2 * BATCHES_PER_SKILL));
 });
