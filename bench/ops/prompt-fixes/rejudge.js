@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// The free half of workspace/run-rejudge-v4.sh (DEBT D-321): the USD it spent, the probe's read summary and the pick of
+// The free half of the v4 re-judge (DEBT D-321; its run script retired 2026-12-02 after the run): the USD it spent, the probe's read summary and the pick of
 // the two families that read. It calls no model and writes nothing.
 //   node rejudge.js spent DIR SINCE              USD of the judge calls under DIR logged at or after SINCE (ISO time)
 //   node rejudge.js max-call DIR SINCE J1,J2     the highest single call of judges J1,J2 since SINCE, in USD (0 if none)

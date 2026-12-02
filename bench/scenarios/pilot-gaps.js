@@ -93,7 +93,7 @@ function renderGaps(g) {
 }
 
 /**
- * The A/A floor of two sets of one arm (run-aa-pack.sh: set a and set b of vanilla in separate dirs), code score.
+ * The A/A floor of two sets of one arm (set a and set b of vanilla in separate dirs), code score.
  * @param {string[]} dirsA set a wave dirs
  * @param {string[]} dirsB set b wave dirs
  * @param {object} [o] { packDir } for pilotRows

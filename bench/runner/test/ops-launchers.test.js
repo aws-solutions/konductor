@@ -89,9 +89,18 @@ test('every launcher runs its own versioned script with the arguments and the wo
   }
 });
 
-test('bench/ops/README.md lists every versioned file', () => {
+/**
+ * The file names the README's table rows start with: the first word of a first cell in backticks, so
+ * "| `run-x.sh` |" and "| `run-x.sh lite\|full [--plan]` |" both name run-x.sh.
+ */
+function readmeRows() {
   const readme = fs.readFileSync(path.join(OPS, 'README.md'), 'utf8');
-  const missing = versioned().filter((rel) => !readme.includes(`| \`${rel.replace(/^(workspace|next-experiment-2026-11-22)\//, '')}\` |`));
+  return new Set([...readme.matchAll(/^\| `([^` ]+)[^`]*` \|/gm)].map((m) => m[1]));
+}
+
+test('bench/ops/README.md lists every versioned file', () => {
+  const rows = readmeRows();
+  const missing = versioned().filter((rel) => !rows.has(rel.replace(/^(workspace|next-experiment-2026-11-22)\//, '')));
   assert.deepEqual(missing, []);
 });
 
@@ -133,8 +142,8 @@ test('a file that is not a launcher is refused without --replace, and a rerun ov
   assert.equal(again.status, 0, again.stdout);
 });
 
-// The three owner scripts that take the workspace from KONDUCTOR_WS and stop (exit 2) without it (DEBT D-343).
-const OWNER = ['workspace/run-owner-queue.sh', 'workspace/run-owner-restart.sh', 'workspace/run-judge-steps-early.sh'];
+// The owner scripts that take the workspace from KONDUCTOR_WS and stop (exit 2) without it (DEBT D-343).
+const OWNER = ['workspace/run-owner-queue.sh', 'workspace/run-owner-restart.sh'];
 
 test('named files: only their launchers are written, and a name that is not versioned is refused', (t) => {
   const { ws, stub } = setUp(t);

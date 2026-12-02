@@ -351,7 +351,7 @@ test('the caller describes itself for judgments.json', () => {
   } finally { s.cleanup(); }
 });
 
-test('every try waits at the load gate first (JUDGE_LOAD_MAX in the env; run-judge-steps-early.sh), and no opencode call starts before it returns', async () => {
+test('every try waits at the load gate first (JUDGE_LOAD_MAX in the env), and no opencode call starts before it returns', async () => {
   const s = setup();
   try {
     const order = [];

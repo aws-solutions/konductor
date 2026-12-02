@@ -2,8 +2,8 @@
 'use strict';
 
 // A pause before a judge call while the host is busy, so a judge pass that runs beside a timed benchmark (the owner's timing
-// rule) starts no new call while the load is at or over a limit. Off unless the caller sets JUDGE_LOAD_MAX (run-judge-steps-early.sh
-// does); the bench's own judge steps never set it.
+// rule) starts no new call while the load is at or over a limit. Off unless the caller sets JUDGE_LOAD_MAX (an owner
+// script that judges beside a timed run does); the bench's own judge steps never set it.
 
 const fs = require('node:fs');
 

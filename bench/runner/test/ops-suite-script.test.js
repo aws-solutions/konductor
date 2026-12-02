@@ -36,14 +36,6 @@ test('run-prompt-fix-arms.sh: the stub cases pass (plan runs nothing, smoke gate
   assert.match(r.stdout, /ALL PASS/);
 });
 
-test('run-rejudge-v4.sh: the stub cases pass (plan, pick, resume, fewer than two readers, caps, refusals, old outputs unchanged)', { timeout: 60000 }, () => {
-  const env = { ...process.env };
-  for (const k of ['S', 'BENCH_JS', 'KONDUCTOR_WS', 'PROBE_RUNS', 'PROBE_CAP', 'REJUDGE_CAP', 'PROBE_RESERVE', 'REST_LOG', 'OWN_LOCK', 'CACHE', 'FAKE_MODES', 'FAKE_USD']) delete env[k];
-  const r = spawnSync('bash', [path.join(__dirname, '..', '..', 'ops', 'workspace', 'test-run-rejudge-v4.sh')], { encoding: 'utf8', env, timeout: 55000 });
-  assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.match(r.stdout, /ALL PASS/);
-});
-
 // 34 stub cases (v5q, l1probe and pairwise added on 2026-11-30) take about 130 s on the bench host, so the limit is 200 s.
 test('run-v4-followups.sh: the stub cases pass (plans write nothing, blind rejudge scope and resume, arm and carddemo cells, caps, kiro-cli pin, lock, v5q, l1probe, pairwise)', { timeout: 200000 }, () => {
   const env = { ...process.env };
@@ -103,23 +95,3 @@ test('debt-paid/run.sh and its job wrappers: every stub case passes (plans, spen
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /ALL PASS/);
 });
-
-// Two stub tests read the owner workspace: the pilot pair add a throwaway worktree of its konductor-plant clone at
-// this checkout's head. They skip where the workspace or that clone is absent (CI), and run wherever the launcher
-// sets KONDUCTOR_WS (DEBT D-274).
-const OPS = path.join(__dirname, '..', '..', 'ops');
-const hostStubs = [
-  ['workspace/test-run-pilot-option-b.sh', 'bash', ['worktrees/konductor-plant'], /ALL PASS/],
-  ['workspace/test-run-pilot-wrappers.sh', 'bash', ['worktrees/konductor-plant'], /ALL PASS/],
-];
-for (const [rel, shell, needs, done] of hostStubs) {
-  test(`${rel}: every stub case passes on the owner workspace (D-274)`, { timeout: 300000 }, (t) => {
-    const fs = require('node:fs');
-    const ws = process.env.KONDUCTOR_WS;
-    const missing = ws ? needs.map((p) => path.resolve(ws, p)).find((p) => !fs.existsSync(p)) : 'KONDUCTOR_WS';
-    if (missing) return t.skip(`needs ${missing}`);
-    const r = spawnSync(shell, [path.join(OPS, rel)], { encoding: 'utf8', env: process.env, timeout: 280000 });
-    assert.equal(r.status, 0, r.stdout + r.stderr);
-    assert.match(r.stdout, done);
-  });
-}

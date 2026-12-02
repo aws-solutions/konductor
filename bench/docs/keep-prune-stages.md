@@ -158,9 +158,9 @@ nothing. The convention control's prompts changed, so its calls are new.
 
 | Part | Command (workspace `scripts/`) | New calls | Counted credits | Cap |
 | --- | --- | --- | --- | --- |
-| Controls only | `run-pilot-rerun.sh` | 120 (16 answers, 8 checklists, 96 judge) | 1,800 | 1,800 |
+| Controls only | `run-pilot-rerun.sh` (retired 2026-12-02, run done) | 120 (16 answers, 8 checklists, 96 judge) | 1,800 | 1,800 |
 | Dose ladder | (inside the controls part) | 0 of 120, plus 192 judgments, all cached | 0 | |
-| The unit | `run-pilot-rerun.sh --unit` | 225 | 3,375 | 3,375 |
+| The unit | `run-pilot-rerun.sh --unit` (retired 2026-12-02, run done) | 225 | 3,375 | 3,375 |
 
 The controls part runs on the newest `feat/bench-pilot-nk` commit, pins it, prints each control's checks and stops.
 The unit part refuses to start unless both controls passed. Each part has its own ledger, and `--dry-run` shows its

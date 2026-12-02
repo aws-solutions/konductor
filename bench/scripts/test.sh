@@ -49,7 +49,7 @@ else
 fi
 
 # The Strands Python (an interpreter with strands-agents; the Strands plugin tests and test_strands_*.py need it):
-# BENCH_STRANDS_PYTHON, else the venv bench/ops/workspace/run-physical-ai-wave0.sh uses. With one, any Strands test
+# BENCH_STRANDS_PYTHON, else the Strands venv below (the one Physical AI wave 0 used). With one, any Strands test
 # that still skips fails the run; with none, the run says so and counts the skips on the "# strands skips" line.
 STRANDS_PY=${BENCH_STRANDS_PYTHON:-$HOME/.cache/konductor-strands/bin/python}
 STRANDS=0

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 : "${KONDUCTOR_WS:?set KONDUCTOR_WS to the owner workspace (the launcher in <workspace>/scripts sets it)}"
-# kp-pilot-lib.sh -- shared steps of the two keep-or-prune pilot wrappers (run-pilot-author.sh, run-pilot-run.sh).
+# kp-pilot-lib.sh -- shared steps of the keep-or-prune pilot scripts (run-pilot-v2-rewrite.sh, run-pilot-v2-rerun.sh,
+# run-fw30-rewrite.sh).
 # Sourced, not run. Every function binds its variables at the top, so `set -u` sees the paid path's names.
 #
 # Env (all optional): KP_WORKSPACE (default the mate workspace), KP_WT_NAME (the wrapper's own worktree under
