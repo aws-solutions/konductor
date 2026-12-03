@@ -5,6 +5,7 @@ import { ChecksCount } from './ChecksCount';
 import { RunDrawing } from './RunDrawing';
 import { RunProgressStrip } from './RunProgressStrip';
 import { StagePanel, STAGE_PANEL_FIRST_TAB } from './StagePanel';
+import { StagesList } from './StagesList';
 import { runFileNote, shownStage } from './core/run-floor';
 import { stageReported, type FollowedRun } from './core/run-follow';
 import { withoutStageCount, type RunProgress } from './core/run-progress';
@@ -12,6 +13,7 @@ import { runDrawingSpec } from './core/run-drawing';
 import { stageCheckRows, type CheckRow } from './core/run-checks';
 import type { StageSpans } from './core/stage-clock';
 import { NO_STAGE_SPANS } from './core/stage-clock';
+import { stageRows } from './core/stage-rows';
 import type { ReasonSentence } from './core/stage-detail';
 import './run-floor.css';
 
@@ -108,10 +110,9 @@ export function RunFloor({
   reasonSentence: ReasonSentence;
 }) {
   const [picked, setPicked] = useState<string>();
-  // The chosen tab is held here, above the key of the panel below: with no
-  // stage picked the panel follows the stage at work, so a tab held inside it
-  // would drop back to Agent every time the run moved on, and someone who
-  // opened YAML to read a stage would have to choose it again at each stage.
+  // The chosen tab is held here, above the panel: with no stage picked the
+  // panel follows the stage at work, so someone who opened YAML to read a
+  // stage would otherwise have to choose it again at each stage.
   const [tab, setTab] = useState(STAGE_PANEL_FIRST_TAB);
   // Runs of one workflow share stage names, so a pick of one run must not
   // carry into the next. The pick is dropped here rather than by keying this
@@ -140,6 +141,19 @@ export function RunFloor({
         ofThisRun: workflowOfThisRun,
       }),
     [workflow, run, runFinished, workflowOfThisRun],
+  );
+  // The rows of the Stages list. They are the stages of the recipe, with
+  // whatever the run says of each, so the list stands before a run too: a
+  // start the server refused leaves no run and still has a stage waiting.
+  const rows = useMemo(
+    () =>
+      stageRows(workflow.stages, run, {
+        runFinished,
+        ofThisRun: workflowOfThisRun,
+        spans,
+        nowMs,
+      }),
+    [workflow.stages, run, runFinished, workflowOfThisRun, spans, nowMs],
   );
   const fileNote = runFileNote(run, workflowOfThisRun);
   return (
@@ -172,12 +186,28 @@ export function RunFloor({
           </p>
         )}
         {run === undefined ? (
-          <p className="wf-floor-note">No run yet.</p>
+          // No run to open a panel on, so the side holds the list of the
+          // recipe's stages: before a run it says so on every row, and a
+          // start the run never got past still marks the stage it waits at.
+          <section className="wf-floor-stages" data-testid="run-stages-only">
+            <p className="wf-floor-stages-title">Stages</p>
+            <StagesList
+              rows={rows}
+              picked={undefined}
+              onPick={setPicked}
+              label="Stages of this recipe"
+            />
+          </section>
         ) : shown === undefined ? (
           <p className="wf-floor-note">This run has no stages.</p>
         ) : (
           <StagePanel
-            key={shown.name}
+            // Not keyed on the stage: a row of the Stages tab lives inside
+            // this panel, so remounting it on a pick destroyed the button
+            // the person had just pressed and focus fell to the document.
+            // What each stage needs reset -- the follow and scroll of its
+            // output box -- `HarnessOutput` resets itself, on the stage and
+            // the run it is given.
             stage={shown}
             workflow={workflow}
             harness={harness}
@@ -191,6 +221,8 @@ export function RunFloor({
             reasonSentence={reasonSentence}
             spans={spans}
             nowMs={nowMs}
+            rows={rows}
+            onPick={setPicked}
             focusRequest={focusRequest}
             tab={tab}
             onTab={setTab}

@@ -46,6 +46,9 @@ export const STEP_TIMEOUT_MS = 10_000;
 /** The most Tab presses between one node and the next one to take focus. */
 const MAX_TABS_TO_NEXT_NODE = 24;
 
+/** The most Tab presses from the tab strip to a row of the Stages list. */
+const MAX_TABS_TO_STAGE_ROW = 8;
+
 /** Page object for the workflow canvas: title, landmark, views and the graph. */
 export class WorkflowCanvasPage {
   readonly main: Locator;
@@ -165,6 +168,30 @@ export class WorkflowCanvasPage {
   /** One tab of the picked stage's Agent view: Agent, Output or YAML. */
   stageTab(name: string): Locator {
     return this.page.getByRole('tab', { name });
+  }
+
+  /** One row of the Stages list, whether in the panel or on its own. */
+  stageRow(name: string): Locator {
+    return this.page.getByTestId(`stages-row-${name}`);
+  }
+
+  /**
+   * Presses Tab until a row of the Stages list has focus and gives its test
+   * id, so a test can press Enter on the row the keyboard actually reached.
+   */
+  async tabToStageRow(): Promise<string> {
+    for (let press = 0; press < MAX_TABS_TO_STAGE_ROW; press += 1) {
+      await this.page.keyboard.press('Tab');
+      const id = await this.page.evaluate(() =>
+        document.activeElement
+          ?.getAttribute('data-testid')
+          ?.startsWith('stages-row-')
+          ? document.activeElement.getAttribute('data-testid')
+          : null,
+      );
+      if (id) return id;
+    }
+    throw new Error('Tab did not reach a row of the Stages list.');
   }
 
   /** Opens the goal panel behind Run in the page header, if it is shut. */

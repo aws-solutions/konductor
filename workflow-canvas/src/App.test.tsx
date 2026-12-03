@@ -747,7 +747,7 @@ describe('App', () => {
     );
     fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
 
-    expect(await screen.findByText('No run yet.')).toBeTruthy();
+    expect(await screen.findByTestId('run-stages-only')).toBeTruthy();
     expect(remembered).toBeUndefined();
     expect(validate.mock.calls.map(([request]) => request.name)).toContain(
       'review-copy',

@@ -8,6 +8,7 @@ import { StagePanel, STAGE_PANEL_FIRST_TAB } from './StagePanel';
 import type { CheckRow } from './core/run-checks';
 import type { FollowedStage } from './core/run-follow';
 import type { StageSpans } from './core/stage-clock';
+import { stageRows } from './core/stage-rows';
 
 const reasonSentence = (code: string) =>
   code === 'TIMEOUT' ? 'The stage ran out of time.' : undefined;
@@ -62,6 +63,15 @@ function renderPanel({
       reasonSentence={reasonSentence}
       spans={spans}
       nowMs={nowMs}
+      rows={stageRows(
+        [
+          { name: 'draft', agent: 'k-developer' },
+          { name: 'review', agent: 'k-quality-assurance' },
+        ],
+        { stages: [stage], reported: [stage.name], next: 0, consoleOrder: [] },
+        { spans, nowMs },
+      )}
+      onPick={() => undefined}
     />,
   );
 }
@@ -188,14 +198,25 @@ describe('StagePanel', () => {
     ).toBeTruthy();
   });
 
-  it('offers Agent, Output and YAML, and no console tab of its own', () => {
+  it('offers Agent, Stages, Output and YAML, and no console tab of its own', () => {
     renderPanel();
 
     expect(screen.getAllByRole('tab').map((each) => each.textContent)).toEqual([
       'Agent',
+      'Stages',
       'Output',
       'YAML',
     ]);
+  });
+
+  it('lists the rows it is given under Stages, with the open stage current', () => {
+    renderPanel();
+
+    fireEvent.click(tab('Stages'));
+
+    const row = screen.getByTestId('stages-row-draft');
+    expect(row.getAttribute('aria-current')).toBe('true');
+    expect(row.textContent).toContain('Reading the goal');
   });
 
   it('lists the outputs the stage declares, and says the run reports none', () => {
@@ -293,6 +314,8 @@ describe('StagePanel', () => {
         reasonSentence={reasonSentence}
         spans={{}}
         nowMs={0}
+        rows={[]}
+        onPick={() => undefined}
       />,
     );
 

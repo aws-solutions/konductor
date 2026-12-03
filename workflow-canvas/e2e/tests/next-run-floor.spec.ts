@@ -56,7 +56,10 @@ test('draws the workflow in Run mode, with nothing on it to edit', async ({
   await canvas.selectTab('Run');
 
   await canvas.expectWorkflowDrawn();
-  await expect(canvas.page.getByText('No run yet.')).toBeVisible();
+  // Before a run the side of the floor lists the recipe's stages, each
+  // saying it has not run; the Agent view goes there once there is a run.
+  await expect(canvas.page.getByTestId('run-stages-only')).toBeVisible();
+  await expect(canvas.stageRow('draft')).toContainText('No run yet');
   await expect(canvas.node('node-intent')).toContainText('params 1');
   await expect(
     canvas.page.getByRole('button', { name: /edit declared parameters/ }),

@@ -294,14 +294,48 @@ describe('RunFloor', () => {
     expect(stageTab('Agent').getAttribute('aria-selected')).toBe('false');
   });
 
-  it('offers the Agent, Output and YAML tabs, and no console tab', () => {
+  it('offers the Agent, Stages, Output and YAML tabs, and no console tab', () => {
     renderFloor(RUNNING);
 
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       'Agent',
+      'Stages',
       'Output',
       'YAML',
     ]);
+  });
+
+  it('keeps the keyboard on a Stages row that picks its stage', () => {
+    renderFloor(RUNNING);
+    fireEvent.click(stageTab('Stages'));
+    const row = screen.getByTestId('stages-row-draft');
+    row.focus();
+    expect(document.activeElement).toBe(row);
+
+    fireEvent.click(row);
+
+    // The panel is not keyed on the stage, so picking from a row does not
+    // destroy the button that was pressed: the keyboard stays on it, and it
+    // is now the current row.
+    expect(screen.getByTestId('stages-row-draft')).toBe(row);
+    expect(document.activeElement).toBe(row);
+    expect(row.getAttribute('aria-current')).toBe('true');
+  });
+
+  it('lists every stage under Stages, and picks the one whose row is pressed', () => {
+    renderFloor(RUNNING);
+    fireEvent.click(stageTab('Stages'));
+
+    expect(screen.getByTestId('stages-row-draft').textContent).toContain(
+      'Reading the goal',
+    );
+    expect(screen.getByTestId('stages-row-review').textContent).toContain(
+      'Running',
+    );
+
+    fireEvent.click(screen.getByTestId('stages-row-draft'));
+
+    expect(pickedCard('draft')).toBeTruthy();
   });
 
   it('drops the pick when the floor moves to another run', () => {
@@ -321,7 +355,13 @@ describe('RunFloor', () => {
   it('draws the workflow before a run, with no state on its cards', () => {
     renderFloor(undefined);
 
-    expect(screen.getByText('No run yet.')).toBeTruthy();
+    // The side holds the stages of the recipe, each saying it has not run,
+    // where the Agent view goes once there is a run to open one on.
+    expect(screen.getByTestId('run-stages-only')).toBeTruthy();
+    expect(screen.getByTestId('stages-row-draft').textContent).toBe(
+      'draftNo run yetNothing has run yet',
+    );
+    expect(screen.queryByTestId('run-stage-panel')).toBeNull();
     expect(screen.queryByTestId('run-progress')).toBeNull();
     expect(card('draft')).toBeTruthy();
     // The card keeps the room a run needs, and says it has none yet.

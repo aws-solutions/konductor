@@ -897,7 +897,19 @@ draws the floor of the one that is opened.
   harness streams. **Output** lists the outputs the stage declares, with a
   note that the run does not report which of them the stage left behind,
   because this version of the contract has no such field; **YAML** shows the
-  lines of the saved file that the stage takes up (`range`), read-only. The
+  lines of the saved file that the stage takes up (`range`), read-only.
+  **Stages** is every stage of the recipe as a row, its kind icon, its name,
+  where it is, the latest line of its output and how long it worked, so a
+  person reaches any stage without hunting for its card in a long drawing. A
+  row picks that stage, exactly as clicking its card does, and each row is a
+  button, so the keyboard reaches them in the order they are shown. Picking a
+  row leaves the keyboard on that row: the panel beside it is not rebuilt for
+  the new stage, so focus does not fall to the document body. Every row
+  reads the stage states and the `console` lines the run already streams, and
+  the page's own watch of how long each stage worked; nothing in it is
+  fetched. Before a run the side of the floor holds that list on its own,
+  where the Agent view goes once there is a run to open one on, with every row
+  saying it has not run. The
   keys are read from the file the run is drawn against, so a save that takes a
   stage out of the file leaves a run this page started as it was. The tab
   chosen stays chosen as the run moves from stage to stage: with no card
@@ -1295,8 +1307,9 @@ saved with unsaved edits (`next-design-editing.png`, and
 (`next-run-idle.png`), while the first stage runs (`next-run-running.png`),
 after the run passed (`next-run-passed.png`, and
 `next-run-passed-dark.png` in the dark theme), after a stage stopped the run
-(`next-run-halted.png`) and with the trust dialog open
-(`next-run-trust-required.png`). The Runs place is saved as its list
+(`next-run-halted.png`), on its Stages tab (`next-run-stages.png`) and with
+the trust dialog open (`next-run-trust-required.png`). The Runs place is saved
+as its list
 (`next-runs-list.png`) and with a past run opened on its floor
 (`next-runs-opened.png`, and `next-runs-opened-dark.png` in the dark theme).
 Pull request descriptions embed these files,
