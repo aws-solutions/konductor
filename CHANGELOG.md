@@ -98,6 +98,9 @@ reference.
   `capabilities`, which lists 8 of the 13 operations. A run's state document keeps its `goal`, so `flow run --json`
   prints it too, and a run folder is made with mode 0700 and its `state.json` with 0600; a document from before reads
   with an empty goal.
+- Shipped workflows ported from the agent SOPs: `library/k-adversarial-pull-request-review`, `library/k-plan` and
+  `library/k-verify`. The workflow canvas Library advertises all three, and its stub serves their text. `k-verify` is
+  the first of them with `intent.accept[].run` checks, which stop the run when the build, the tests or lint fail.
 
 ### Changed
 
