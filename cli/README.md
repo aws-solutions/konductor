@@ -1200,9 +1200,13 @@ directory or anything bigger is treated as not there, and a link is never follow
 
   The run state is `.konductor/runs/<run-id>/state.json` under the project root, replaced whole at each change. It holds
   the `goal` of the run, so `flow run --json`, which prints the state, shows it too, and on Unix the run folder is made
-  with mode 0700 and `state.json` with 0600. While a session runs the state also holds `session_group`, its process
-  group and the start time of that group's leader, and the next state write after the session ends removes it. `flow
-  run` makes sure `.konductor/.gitignore` has the line `runs/` (as `init` writes it) and adds it if it is missing,
+  with mode 0700 and `state.json` with 0600. Next to it the run folder holds `events.jsonl` (mode 0600), a log with one
+  line for each stage change and one for the end of the run, written after the state it follows from. It is for display
+  only: nothing that decides reads it, and the next state write of the run completes a log that a crash between the two
+  writes cut short. A failed append prints one `warning:` line on standard error for the run, naming the file and not its
+  folder, and does not fail the run. While a session runs the state also holds `session_group`, its process group and
+  the start time of that group's leader, and the next state write after the session ends removes it. `flow run` makes
+  sure `.konductor/.gitignore` has the line `runs/` (as `init` writes it) and adds it if it is missing,
   keeping every other line. Only one run is active in a workspace: the run holds an OS file lock on
   `.konductor/runs/lock`, which records the PID of the process that owns it, its start time (UTC, to the second) and the
   run id, and a second `flow run` exits `75` with a message that names that PID. The lock ends when its process ends,
