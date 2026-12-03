@@ -10,7 +10,7 @@
 #   bash run-restart-all.sh --switch-kp [--plan]   stop the waiting KP batch (only while its log's last line is the waiting line and its
 #                                    work folder is empty), fast-forward worktrees/ops to this script's commit (clean and unused only), start KP again
 #
-# Order: the owner queue (worktrees/v5p4), study R (worktrees/refs-split), study T (worktrees/refs-tail), P1 to P4
+# Order: the owner queue (worktrees/v5p4), study R (worktrees/refs-split), study T (worktrees/study-t-ready), P1 to P4
 # (worktrees/debt-batches), then CC, OC and CA (worktrees/plant-runs), then KP (worktrees/ops, `stages`). Each starts through its workspace launcher
 # (<workspace>/scripts/<script>, make-launchers.sh) with KONDUCTOR_OPS naming its checkout, in a clean environment
 # (db_clean_run), and detaches itself; each then waits for the ones before it as it always does. A job that is running
@@ -26,8 +26,8 @@
 #  1. Three checkouts move by `git merge --ff-only` only, each from the commit its job stopped on to the commit that holds the
 #     D-347 fix (a run killed at its hard credit limit is a result; a run starts only while the credits left cover the larger of
 #     its limit and the largest charge seen; skillprobe 30 a run, owner 2026-12-01, total 270) and the frozen arm hash:
-#     worktrees/v5p4 and worktrees/refs-split to NEW_Q (branch crew/mate/v5p4-d347), worktrees/refs-tail to NEW_T (branch
-#     crew/mate/refs-tail-d347). A checkout moves only while its job holds no lock, and R or T only while it has no runs.
+#     worktrees/v5p4 and worktrees/refs-split to NEW_Q (branch crew/mate/v5p4-d347), study T's checkout to NEW_T (since
+#     2026-12-03 worktrees/study-t-ready at 0e893a588, branch feat/bench-pilot-nk). A checkout moves only while its job holds no lock, and R or T only while it has no runs.
 #  2. The old frozen v5q arm (followup/v5q, 9d4b704dec83) and the skillprobe runs made on it move aside, kept as a record, never
 #     deleted. Skillprobe starts fresh on the new arm, but the spend of the old runs stays counted against its approved 270: a
 #     carried ledger line under the new runs folder holds it (study.js counts it in spent and leaves it out of largest).
@@ -53,6 +53,9 @@
 # Sixth restart (2026-12-03 00:22 UTC: P3's job D-81 W1 did its work but left rewrite.json inside tasks/<id>/, so the engine stopped with NORESULT).
 # debt-paid keeps such a result and reads an already counted call again before any new call (799356432 on feat); the three files are laid on
 # debt-batches' commit as 252f7740b (crew/mate/debt-batches-d334, a fast-forward of 113734aba). Only worktrees/debt-batches moves.
+# Study T (2026-12-03, Fable AGREE): T's checkout is worktrees/study-t-ready at 0e893a588 (feat/bench-pilot-nk: T reads the re-test's re-scored
+# report and builds its own arms without study R's edits). It is already at its target, so nothing moves; the old refs-tail checkout (c6a3e998e) is no
+# longer used, and a later restart starts T from study-t-ready.
 # NEW_HASH is the pass 9 arm e978eb0f999a (built 2026-12-01 from the stack top 289ceaabc, PR 430; pass 8 57e487c3199a is retired and moves aside); NEW_Q and NEW_T hold it. The
 # owner runs this only after Fable's AGREE FREEZE of that hash; set to PENDING, the restart refuses.
 # Test overrides (each needs a test OWN_LOCK, D-332): RA_KP_TO, RA_KP_WORK (--switch-kp), RA_QSTART_WAIT, RA_OLD, RA_OLD_T, RA_NEW_Q, RA_NEW_T, RA_NEW_HASH, RA_FU,
@@ -68,7 +71,7 @@ QSTART_WAIT=${RA_QSTART_WAIT:-120}
 OLD_Q=${RA_OLD:-8e3c1470fd9b9ea79a5b29ffe28cd6197623310e}
 OLD_T=${RA_OLD_T:-f85074435d36f6488f97699ce5ed89e2d1975c75}
 NEW_Q=${RA_NEW_Q:-f61f2a81c9441d91be12c19c1192436a6beda416}
-NEW_T=${RA_NEW_T:-c6a3e998e30bb6165c156c5ac0dd41bccd1508a1}
+NEW_T=${RA_NEW_T:-0e893a58834480d66be191aa30c35380aff093ad}
 NEW_R=${RA_NEW_R:-5d70d484c946b5c6f268155f8de18625fd1389e0}
 NEW_DB=${RA_NEW_DB:-252f7740bf9d05fb1996fe899126d71a737573c6}
 NEW_PR=${RA_NEW_PR:-74855cfcb9c847f2a304671e885c0b9f770d116f}
@@ -86,7 +89,7 @@ SPR=$FU/skillprobe/runs
 # whose lock must be free. A checkout at its target stays; one behind it moves by fast-forward; any other refuses.
 MOVES="worktrees/v5p4 $OLD_Q $NEW_Q crew/mate/v5p4-d347 queue
 worktrees/refs-split $OLD_Q $NEW_R crew/mate/v5p4-d347 R
-worktrees/refs-tail $OLD_T $NEW_T crew/mate/refs-tail-d347 T
+worktrees/study-t-ready $OLD_T $NEW_T feat/bench-pilot-nk T
 worktrees/debt-batches - $NEW_DB crew/mate/debt-batches-d334 batch
 worktrees/plant-runs - $NEW_PR crew/mate/plant-runs-svc plant
 worktrees/ctx-test - $NEW_CTX feat/bench-pilot-nk ctx"
@@ -95,7 +98,7 @@ PINS=''
 # The jobs in order: name, checkout, launcher, how to tell it is running (its lock), how to tell it is done, then the launcher's arguments if any.
 JOBS='queue worktrees/v5p4 run-owner-queue.sh queue
 R worktrees/refs-split run-refs-split.sh R
-T worktrees/refs-tail run-study-t.sh T
+T worktrees/study-t-ready run-study-t.sh T
 P1 worktrees/debt-batches run-debt-p1.sh batch
 P2 worktrees/debt-batches run-debt-p2.sh batch
 P3 worktrees/debt-batches run-debt-p3.sh batch
@@ -195,7 +198,7 @@ ra_steps_why() {
   local n co at w bad=
   n=$(ra_steps_of worktrees/v5p4 "$NEW_Q")
   [ -n "$n" ] || { [ "$GIT_CHECK" = 0 ] && return 0; echo "no STEPS in run-owner-queue.sh at ${NEW_Q:0:9}"; return; }
-  for co in worktrees/v5p4 worktrees/refs-split worktrees/refs-tail worktrees/debt-batches worktrees/plant-runs; do
+  for co in worktrees/v5p4 worktrees/refs-split worktrees/study-t-ready worktrees/debt-batches worktrees/plant-runs; do
     at=$(awk -v c="$co" '$1 == c { print $3 }' <<< "$MOVES"); [ -n "$at" ] || at=HEAD
     # A move's target may not be fetched into that checkout yet: fetch its branch (refs only; nothing moves here).
     git -C "$WS/$co" cat-file -e "$at^{commit}" 2> /dev/null || git -C "$WS/$co" fetch -q origin "$(awk -v c="$co" '$1 == c { print $4 }' <<< "$MOVES")" 2> /dev/null
@@ -283,7 +286,7 @@ ra_plan() {
     echo "  skillprobe: resumes on the frozen arm: $(find "$SPR" -name 'r*.done' 2> /dev/null | wc -l) of 18 runs done, $(node "$HERE/../prompt-fixes/study.js" spent "$SPR" 2> /dev/null | cut -d' ' -f1) of 270 credits spent; a run starts only while its worst case fits, else the step ends partial (exit 4) and the queue goes on"
   fi
   n=$(ra_steps_of worktrees/v5p4 "$NEW_Q")
-  echo "  queue steps: ${n:-unknown} at ${NEW_Q:0:9}; the waiters wait for: $(for co in worktrees/v5p4 worktrees/refs-split worktrees/refs-tail worktrees/debt-batches worktrees/plant-runs; do at=$(awk -v c="$co" '$1 == c { print $3 }' <<< "$MOVES"); printf '%s %s; ' "${co#worktrees/}" "$(ra_waits_of "$co" "${at:-HEAD}" | sed 's/^queue: all \([0-9]*\) steps done$/\1/' | paste -sd/ -)"; done)"
+  echo "  queue steps: ${n:-unknown} at ${NEW_Q:0:9}; the waiters wait for: $(for co in worktrees/v5p4 worktrees/refs-split worktrees/study-t-ready worktrees/debt-batches worktrees/plant-runs; do at=$(awk -v c="$co" '$1 == c { print $3 }' <<< "$MOVES"); printf '%s %s; ' "${co#worktrees/}" "$(ra_waits_of "$co" "${at:-HEAD}" | sed 's/^queue: all \([0-9]*\) steps done$/\1/' | paste -sd/ -)"; done)"
   while read -r name co s kind args; do
     case "$(job_state "$name" "$kind")" in
       running) echo "  $name: running or waiting: skipped" ;;

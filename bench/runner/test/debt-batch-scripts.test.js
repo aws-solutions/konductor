@@ -809,7 +809,7 @@ test('the line after P4: P5 waits for KP, CA for OC, so with P4 done only CC may
 
 // ---- run-restart-all.sh: start again, in order, every job that stopped with the queue (2026-12-01 14:14) ----
 
-const RA_JOBS = [['queue', 'v5p4', 'run-owner-queue.sh'], ['R', 'refs-split', 'run-refs-split.sh'], ['T', 'refs-tail', 'run-study-t.sh'],
+const RA_JOBS = [['queue', 'v5p4', 'run-owner-queue.sh'], ['R', 'refs-split', 'run-refs-split.sh'], ['T', 'study-t-ready', 'run-study-t.sh'],
   ['P1', 'debt-batches', 'run-debt-p1.sh'], ['P2', 'debt-batches', 'run-debt-p2.sh'], ['P3', 'debt-batches', 'run-debt-p3.sh'], ['P4', 'debt-batches', 'run-debt-p4.sh'],
   ['CC', 'plant-runs', 'run-cc-plant.sh'], ['OC', 'plant-runs', 'run-oc-plant.sh'], ['CA', 'plant-runs', 'run-cc-arms-resume.sh'], ['KP', 'ops', 'run-skill-keep-prune.sh'], ['ctx', 'ctx-test', 'run-ctx-test.sh']];
 
@@ -821,7 +821,7 @@ const git = (cwd, ...a) => spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user
 
 /**
  * A local origin: the old commit (the queue's arm pins `h-old` in run-owner-queue.sh and study R's manifest) and, on branch
- * crew/mate/v5p4-d347, the new one (both pin `h-new`). worktrees/v5p4, refs-split and refs-tail are clones checked out at `at`.
+ * crew/mate/v5p4-d347, the new one (both pin `h-new`). worktrees/v5p4, refs-split and study-t-ready (study T's checkout since 2026-12-03) are clones checked out at `at`.
  */
 function raRepos(d, ws, at, { steps = 9, waits = 9, atOther = 'new' } = {}) {
   const origin = path.join(d, 'origin');
@@ -855,7 +855,7 @@ function raRepos(d, ws, at, { steps = 9, waits = 9, atOther = 'new' } = {}) {
   git(origin, 'checkout', '-q', old);
   const dirs = {};
   // debt-batches and ctx-test move too (2026-12-02: the waiting-script fix and the ctx test's chain wait); they start at `atOther`.
-  for (const name of ['v5p4', 'refs-split', 'refs-tail', 'debt-batches', 'plant-runs', 'ctx-test', 'ops']) {
+  for (const name of ['v5p4', 'refs-split', 'study-t-ready', 'debt-batches', 'plant-runs', 'ctx-test', 'ops']) {
     const v = path.join(ws, 'worktrees', name);
     fs.mkdirSync(path.dirname(v), { recursive: true });
     spawnSync('git', ['clone', '-q', '--no-checkout', origin, v]);
@@ -889,6 +889,10 @@ test('restart-all --plan: each job, what it would do, the checks; nothing starte
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, new RegExp(`queue: would start: KONDUCTOR_OPS=${ws}/worktrees/v5p4 bash ${ws}/scripts/run-owner-queue\\.sh`));
   assert.match(r.stdout, new RegExp(`CA: would start: KONDUCTOR_OPS=${ws}/worktrees/plant-runs bash ${ws}/scripts/run-cc-arms-resume\\.sh`));
+  // Study T starts from worktrees/study-t-ready (Fable, 2026-12-03), never from the old worktrees/refs-tail.
+  assert.match(r.stdout, new RegExp(`T: would start: KONDUCTOR_OPS=${ws}/worktrees/study-t-ready bash ${ws}/scripts/run-study-t\\.sh`));
+  assert.match(r.stdout, /worktrees\/study-t-ready: at /);
+  assert.doesNotMatch(r.stdout, /refs-tail/);
   assert.match(r.stdout, new RegExp(`CA: would start[^\\n]*\\n  KP: would start: KONDUCTOR_OPS=${ws}/worktrees/ops bash ${ws}/scripts/run-skill-keep-prune\\.sh stages\\n`), 'KP follows CA and starts with its stages argument');
   assert.match(r.stdout, /check: no paid step runs, PATH, checkouts at their pins and clean, launchers: ok/);
   assert.equal(calls(env).length, 0);
@@ -986,6 +990,22 @@ test('restart-all --switch-kp refuses with no KP process: exactly one must match
   assert.equal(calls(w.env).length, 0);
 });
 
+test('restart-all pins study T at worktrees/study-t-ready, commit 0e893a588 of feat/bench-pilot-nk, whose queue and study R manifest pin the NEW_HASH arm (e978eb0f999a)', (t) => {
+  const text = fs.readFileSync(path.join(WS, 'run-restart-all.sh'), 'utf8');
+  const newT = /^NEW_T=\$\{RA_NEW_T:-([0-9a-f]{40})\}$/m.exec(text)[1];
+  const newHash = /^NEW_HASH=\$\{RA_NEW_HASH:-([0-9a-f]{64})\}$/m.exec(text)[1];
+  assert.equal(newT, '0e893a58834480d66be191aa30c35380aff093ad');
+  assert.ok(newHash.startsWith('e978eb0f999a'));
+  assert.match(text, /^worktrees\/study-t-ready \$OLD_T \$NEW_T feat\/bench-pilot-nk T$/m);
+  assert.match(text, /^T worktrees\/study-t-ready run-study-t\.sh T$/m);
+  assert.doesNotMatch(text, /worktrees\/refs-tail/, 'no line names the old T checkout');
+  const show = (f) => spawnSync('git', ['-C', REPO, 'show', `${newT}:${f}`], { encoding: 'utf8' });
+  const q = show('bench/ops/workspace/run-owner-queue.sh');
+  if (q.status !== 0) return t.skip('commit 0e893a588 is not in this checkout');
+  assert.equal(/^ARM_HASH=(\S+)$/m.exec(q.stdout)[1], newHash, 'the queue at NEW_T pins the new arm');
+  assert.equal(JSON.parse(show('bench/suites/references-read-split.manifest.json').stdout).source.baseArmHash, newHash, "study R's manifest at NEW_T pins the new arm");
+});
+
 test('restart-all: starts the queue first and waits for its lock, then R, T, P1 to P4, CC, CA and KP; a waiting OC and a done batch are skipped', async () => {
   const { env, ws } = raWorld();
   // OC already waits: it holds its wait.lock. P3 is done.
@@ -1012,10 +1032,10 @@ test('restart-all: starts the queue first and waits for its lock, then R, T, P1 
 test('restart-all: the queue step count and every waiter agree (Q1), or nothing starts: a queue of 8 with waiters of 9 refuses', () => {
   const ok = raWorld();
   const p = run('run-restart-all.sh', ok.env, ['--plan']);
-  assert.match(p.stdout, /queue steps: 9 at \S+; the waiters wait for: v5p4 9; refs-split 9; refs-tail 9; /);
+  assert.match(p.stdout, /queue steps: 9 at \S+; the waiters wait for: v5p4 9; refs-split 9; study-t-ready 9; /);
   const bad = raWorld({ steps: 8, waits: 9 });
   const q = run('run-restart-all.sh', bad.env, ['--plan']);
-  assert.match(q.stdout, /check: the queue at \S+ has 8 steps, but worktrees\/v5p4 waits for 9 worktrees\/refs-split waits for 9 worktrees\/refs-tail waits for 9 worktrees\/debt-batches waits for 9 worktrees\/plant-runs waits for 9 \(the restart would stop\)/);
+  assert.match(q.stdout, /check: the queue at \S+ has 8 steps, but worktrees\/v5p4 waits for 9 worktrees\/refs-split waits for 9 worktrees\/study-t-ready waits for 9 worktrees\/debt-batches waits for 9 worktrees\/plant-runs waits for 9 \(the restart would stop\)/);
   const r = run('run-restart-all.sh', bad.env, []);
   assert.notEqual(r.status, 0);
   assert.equal(calls(bad.env).length, 0);
@@ -1071,7 +1091,7 @@ test('restart-all: the three checkouts fast-forward to the pass 9 commit, the pa
   fs.writeFileSync(path.join(fu, 'v5q', 'plan.json'), JSON.stringify({ variantHash: '57e487c3199ad3fe0cd61337c1f8f6695682dc688e7de167b32b8bb9f938e420' }));
   oldSkillprobe(fu);
   const plan = run('run-restart-all.sh', env, ['--plan']);
-  assert.match(plan.stdout, new RegExp(`worktrees/refs-tail: would move ${repo.old.slice(0, 9)} -> ${repo.neu.slice(0, 9)} by fast-forward`));
+  assert.match(plan.stdout, new RegExp(`worktrees/study-t-ready: would move ${repo.old.slice(0, 9)} -> ${repo.neu.slice(0, 9)} by fast-forward`));
   assert.match(plan.stdout, /v5q: the old frozen arm 57e487c3199a \(\S+\) and the skillprobe runs made on it \(\S+: 1 runs done, 112\.16 credits\) move aside, kept as a record, not deleted/);
   assert.match(plan.stdout, /skillprobe: starts fresh on the new arm \(all 18 runs\); the 112\.16 credits spent so far stay counted against its approved 270, so 157\.84 are left, at 30 a run: 5 runs are sure to start, the rest only while earlier runs cost less; no spend past 270/);
   assert.equal(head(repo.dirs.v5p4), repo.old, '--plan moves nothing');
