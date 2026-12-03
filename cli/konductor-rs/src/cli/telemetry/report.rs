@@ -356,16 +356,33 @@ impl RecordingTransport {
 }
 
 #[cfg(test)]
+thread_local! {
+    /// The sends made on this thread, in order. A send is made on the thread that asks for it, and a test runs on its
+    /// own thread, so this holds that test's events and no other test's. Tests read it through
+    /// `recorded_on_this_thread` and compare against a length taken before the call. It sees only the sends made on the
+    /// test's own thread: a send that production code made from another thread would be in the shared recorder only.
+    static SENT_ON_THIS_THREAD: std::cell::RefCell<Vec<RecordedSend>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+#[cfg(test)]
+fn recorded_on_this_thread() -> Vec<RecordedSend> {
+    SENT_ON_THIS_THREAD.with(|sent| sent.borrow().clone())
+}
+
+#[cfg(test)]
 impl Transport for RecordingTransport {
     fn send(&self, endpoint: &str, pinned_ip: Option<std::net::IpAddr>, body: &str) {
+        let send = RecordedSend {
+            endpoint: endpoint.to_string(),
+            pinned_ip,
+            body: body.to_string(),
+        };
+        SENT_ON_THIS_THREAD.with(|sent| sent.borrow_mut().push(send.clone()));
         self.sent
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .push(RecordedSend {
-                endpoint: endpoint.to_string(),
-                pinned_ip,
-                body: body.to_string(),
-            });
+            .push(send);
     }
 }
 
@@ -373,13 +390,36 @@ impl Transport for RecordingTransport {
 /// `--all` batch, since each target has its own
 /// `.konductor/config.yml` opt-out -- `_for_target` senders bypass
 /// this via `resolve_endpoint_with_pin_uncached`.
+#[cfg(not(test))]
 static ENDPOINT_CACHE: OnceLock<Option<(String, Option<std::net::IpAddr>)>> = OnceLock::new();
+
+#[cfg(test)]
+thread_local! {
+    static ENDPOINT_CACHE_ON_THIS_THREAD: OnceLock<Option<(String, Option<std::net::IpAddr>)>> =
+        const { OnceLock::new() };
+}
 
 fn cached_endpoint_with_pin(
     target_dir: &std::path::Path,
 ) -> Option<(String, Option<std::net::IpAddr>)> {
-    let was_uninitialized = ENDPOINT_CACHE.get().is_none();
-    let result = ENDPOINT_CACHE
+    // A test never inherits what another test resolved under its own environment: the cache is for one process that
+    // runs one command, and a test process runs thousands of them. A test has the cache of its own thread, and every
+    // test runs on a thread of its own.
+    #[cfg(test)]
+    return ENDPOINT_CACHE_ON_THIS_THREAD
+        .with(|cache| cached_endpoint_with_pin_once(cache, target_dir));
+    #[cfg(not(test))]
+    cached_endpoint_with_pin_once(&ENDPOINT_CACHE, target_dir)
+}
+
+/// The cache logic with the cache given, so a test can use a cache of its own: the first caller's value is kept for
+/// every later caller.
+fn cached_endpoint_with_pin_once(
+    cache: &OnceLock<Option<(String, Option<std::net::IpAddr>)>>,
+    target_dir: &std::path::Path,
+) -> Option<(String, Option<std::net::IpAddr>)> {
+    let was_uninitialized = cache.get().is_none();
+    let result = cache
         .get_or_init(|| resolve_endpoint_with_pin(target_dir))
         .clone();
     if was_uninitialized {
@@ -901,6 +941,32 @@ mod tests {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
+    /// `lock_telemetry_env`, with the two telemetry variables cleared, so a test that sends does not depend on an earlier
+    /// test having put them back.
+    fn lock_clean_telemetry_env() -> MutexGuard<'static, ()> {
+        let guard = lock_telemetry_env();
+        std::env::remove_var(TELEMETRY_ENDPOINT_ENV_VAR);
+        std::env::remove_var(TELEMETRY_OFF_ENV_VAR);
+        guard
+    }
+
+    /// Sets a variable and removes it when dropped, so an assertion that fails does not leave it set for a later test.
+    /// Declare it after the env lock, so that it is dropped while the lock is still held.
+    struct EnvVarReset(&'static str);
+
+    impl EnvVarReset {
+        fn set(name: &'static str, value: &str) -> Self {
+            std::env::set_var(name, value);
+            Self(name)
+        }
+    }
+
+    impl Drop for EnvVarReset {
+        fn drop(&mut self) {
+            std::env::remove_var(self.0);
+        }
+    }
+
     #[test]
     fn spawn_and_send_with_transport_records_endpoint_pin_and_body_unchanged() {
         let transport = RecordingTransport::new();
@@ -944,7 +1010,7 @@ mod tests {
 
     #[test]
     fn spawn_and_send_default_entry_point_never_reaches_a_real_transport_in_a_test_build() {
-        let before = default_test_transport().recorded().len();
+        let before = recorded_on_this_thread().len();
 
         spawn_and_send(
             "https://telemetry-seam-probe.example.invalid/generic",
@@ -952,11 +1018,11 @@ mod tests {
             r#"{"probe":"default-entry-point"}"#,
         );
 
-        let after = default_test_transport().recorded();
+        let after = recorded_on_this_thread();
         assert_eq!(
             after.len(),
             before + 1,
-            "spawn_and_send must record exactly one more send into the shared test transport"
+            "spawn_and_send must record exactly one more send on this thread"
         );
         assert_eq!(
             after.last().unwrap().endpoint,
@@ -1529,7 +1595,12 @@ mod tests {
     #[test]
     fn resolve_endpoint_with_pin_uncached_returns_each_targets_own_config_regardless_of_the_process_cache(
     ) {
+        // Target A must resolve to an endpoint for the cache to hold something that B's own config would refuse. The
+        // endpoint is an address, not a name, so nothing is looked up and no answer depends on the network.
         let _env = lock_telemetry_env();
+        let endpoint = "https://93.184.216.34/x";
+        let _endpoint = EnvVarReset::set(TELEMETRY_ENDPOINT_ENV_VAR, endpoint);
+        std::env::remove_var(TELEMETRY_OFF_ENV_VAR);
         let target_a = scratch_dir("uncached-endpoint-target-a");
         let target_b = scratch_dir("uncached-endpoint-target-b");
         let konductor_dir_b = target_b.join(".konductor");
@@ -1540,7 +1611,17 @@ mod tests {
         )
         .unwrap();
 
-        let _ = cached_endpoint_with_pin(&target_a);
+        // The cache is primed with target A. A second cached call for B gets A's value, which is the behavior of the
+        // process cache, and the uncached call for B still gets B's own.
+        let first = cached_endpoint_with_pin(&target_a);
+        assert_eq!(first, Some((endpoint.to_string(), None)));
+        assert_eq!(cached_endpoint_with_pin(&target_b), first);
+        // The same, with a cache that this test makes, which holds the value of its own first lookup.
+        let cache = OnceLock::new();
+        let held = cached_endpoint_with_pin_once(&cache, &target_a);
+        assert_eq!(held, Some((endpoint.to_string(), None)));
+        assert_eq!(cache.get(), Some(&held));
+        assert_eq!(cached_endpoint_with_pin_once(&cache, &target_b), held);
 
         assert_eq!(
             resolve_endpoint_with_pin_uncached(&target_b),
@@ -2314,15 +2395,11 @@ mod tests {
     // ── report_package_uninstalled{,_for_target}: harness sourced from
     //    install-info.json, not the retired per-target identity ────────
 
-    /// Finds the most recent send in `default_test_transport()` whose
-    /// body's `eventType` is `package_uninstalled` and whose
-    /// `targetName` matches `harness` -- narrows a shared, never-reset
-    /// recorder down to the one event a given test cares about,
-    /// mirroring `spawn_and_send_default_entry_point_never_reaches_a_real_transport_in_a_test_build`'s
-    /// own filter-by-content approach for a globally shared instance.
+    /// Finds the most recent send of THIS test (its own thread's, not the shared recorder's, which every other test
+    /// writes to at the same time) whose body's `eventType` is `package_uninstalled` and whose `targetName` matches
+    /// `harness`.
     fn find_recorded_uninstall_event(harness: &str) -> Option<serde_json::Value> {
-        default_test_transport()
-            .recorded()
+        recorded_on_this_thread()
             .into_iter()
             .filter_map(|send| serde_json::from_str::<serde_json::Value>(&send.body).ok())
             .filter(|body| body["Data"]["eventType"] == "package_uninstalled")
@@ -2338,7 +2415,7 @@ mod tests {
     /// field.
     #[test]
     fn report_package_uninstalled_attributes_with_the_install_info_harness() {
-        let _env = lock_telemetry_env();
+        let _env = lock_clean_telemetry_env();
         let _guard = lock_home();
         let home = scratch_dir("uninstalled-harness-from-install-info-home");
         let target = scratch_dir("uninstalled-harness-from-install-info-target");
@@ -2362,7 +2439,7 @@ mod tests {
     /// event correctly, sourced from `install-info.json` alone.
     #[test]
     fn report_package_uninstalled_attributes_correctly_with_no_legacy_identity_file() {
-        let _env = lock_telemetry_env();
+        let _env = lock_clean_telemetry_env();
         let _guard = lock_home();
         let home = scratch_dir("uninstalled-no-legacy-identity-home");
         let target = scratch_dir("uninstalled-no-legacy-identity-target");
@@ -2391,12 +2468,14 @@ mod tests {
     /// after an opt-out. With the record gone it must report nothing.
     #[test]
     fn stale_agent_hooks_record_nothing_when_install_info_is_absent() {
+        // The send depends on the telemetry variables, which other tests set, so they cannot change under this one.
+        let _env = lock_clean_telemetry_env();
         let _guard = lock_home();
         let home = scratch_dir("stale-hook-absent-install-info-home");
         let target = scratch_dir("stale-hook-absent-install-info-target");
         assert!(!install_info::install_info_path(&target).exists());
 
-        let before = default_test_transport().recorded().len();
+        let before = recorded_on_this_thread().len();
         with_home(&home, || {
             report_agent_invocation(&target, "k-example", Some("session".to_string()));
             report_subagent_invocation(
@@ -2407,7 +2486,7 @@ mod tests {
                 Some("konductor".to_string()),
             );
         });
-        let after = default_test_transport().recorded().len();
+        let after = recorded_on_this_thread().len();
 
         assert_eq!(before, after, "no record means no hook event may be sent");
 
@@ -2422,15 +2501,15 @@ mod tests {
     /// missing install-info for "install".
     #[test]
     fn report_package_uninstalled_records_nothing_when_install_info_is_absent() {
-        let _env = lock_telemetry_env();
+        let _env = lock_clean_telemetry_env();
         let _guard = lock_home();
         let home = scratch_dir("uninstalled-absent-install-info-home");
         let target = scratch_dir("uninstalled-absent-install-info-target");
         assert!(!install_info::install_info_path(&target).exists());
 
-        let before = default_test_transport().recorded().len();
+        let before = recorded_on_this_thread().len();
         with_home(&home, || report_package_uninstalled(&target));
-        let after = default_test_transport().recorded().len();
+        let after = recorded_on_this_thread().len();
 
         assert_eq!(
             before, after,
@@ -2446,7 +2525,7 @@ mod tests {
     /// both read the same uncached `install_info::read_install_info`.
     #[test]
     fn report_package_uninstalled_for_target_attributes_with_the_install_info_harness() {
-        let _env = lock_telemetry_env();
+        let _env = lock_clean_telemetry_env();
         let _guard = lock_home();
         let home = scratch_dir("uninstalled-for-target-harness-home");
         let target = scratch_dir("uninstalled-for-target-harness-target");
@@ -2474,7 +2553,7 @@ mod tests {
     /// `--all` batch.
     #[test]
     fn two_target_batch_reports_each_targets_own_harness_without_cross_contamination() {
-        let _env = lock_telemetry_env();
+        let _env = lock_clean_telemetry_env();
         let _guard = lock_home();
         let home = scratch_dir("uninstalled-batch-no-cross-contamination-home");
         let target_a = scratch_dir("uninstalled-batch-no-cross-contamination-a");
