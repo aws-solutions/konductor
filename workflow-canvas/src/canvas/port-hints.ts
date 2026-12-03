@@ -17,3 +17,15 @@ export const DRAG_HINT = 'Drag onto the drawing, or press Enter';
 /** What dragging a stage card does, which the card says on hover. */
 export const STAGE_DRAG_HINT =
   'Drag to another place in the order, or use Move up and Move down';
+
+/**
+ * What the run-order dots do on a drawing whose order can be changed. Run
+ * order is the order of the stages, so joining two cards moves a stage in
+ * that list rather than drawing anything of its own.
+ */
+export const RUN_AFTER_HINT =
+  'Drag onto another card to run that stage right after this one';
+
+/** What deleting the picked stage card takes, which the keyboard says. */
+export const STAGE_DELETE_HINT =
+  'Press Delete to delete the stage; Undo brings it back.';

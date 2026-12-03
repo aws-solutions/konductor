@@ -5,7 +5,14 @@ import SpaceBetween from '@cloudscape-design/components/space-between';
 import FormField from '@cloudscape-design/components/form-field';
 import Multiselect from '@cloudscape-design/components/multiselect';
 import Tabs from '@cloudscape-design/components/tabs';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { FieldForm, type FieldFormChange } from './FieldForm';
 import { ParamsPanel, type ParamChange } from './ParamsPanel';
 import { OutputsPanel, type OutputChange } from './OutputsPanel';
@@ -16,6 +23,7 @@ import type {
   DraftParam,
 } from '../designer/core/draft';
 import { YamlPane, type MarkedStage } from './YamlPane';
+import { inTextField } from './in-text-field';
 import type { AgentOption, FieldValues, StageFieldRule } from './field-rules';
 import './designer-layout.css';
 
@@ -88,6 +96,7 @@ export function DesignerLayout({
   stage,
   agents,
   openProperties = 0,
+  showProperties = 0,
   openParams = 0,
   openChecks = 0,
   params,
@@ -126,8 +135,17 @@ export function DesignerLayout({
   stage: LayoutStage | undefined;
   /** The agents of `GET /api/agents`, offered for the `agent` key. */
   agents: readonly AgentOption[];
-  /** Goes up when the page asks for the keys of a stage to be shown. */
+  /**
+   * Goes up when the page asks for the keys of a stage, with the focus moved
+   * on to the form, as choosing a card with a key does.
+   */
   openProperties?: number;
+  /**
+   * Goes up when the page asks for the keys of a stage to be shown and the
+   * focus left where it is, as choosing a card with the pointer does: the
+   * hand is on the pointer, and the keys of the drawing still reach the card.
+   */
+  showProperties?: number;
   /** Goes up when the intent asks for the parameter editor. */
   openParams?: number;
   openChecks?: number;
@@ -173,7 +191,9 @@ export function DesignerLayout({
   const [tab, setTab] = useState<string>(YAML_TAB);
   const [folded, setFolded] = useState(false);
   const propertiesPanel = useRef<HTMLDivElement>(null);
+  const yamlPanel = useRef<HTMLDivElement>(null);
   const asked = useRef(openProperties);
+  const shown = useRef(showProperties);
   const paramsAsked = useRef(openParams);
   const checksAsked = useRef(openChecks);
   const [panel, setPanel] = useState<'stage' | 'params' | 'checks'>('stage');
@@ -181,14 +201,34 @@ export function DesignerLayout({
   const [wanted, setWanted] = useState(false);
   const sideId = `${id}-side`;
 
-  useEffect(() => {
-    if (openProperties === asked.current) return;
-    asked.current = openProperties;
+  // Shows the keys of the picked stage, and moves the focus to the form when
+  // the ask came from a key. While a person is typing in the YAML pane the
+  // tabs stay where they are: switching would take the box, and the caret in
+  // it, out from under them. Working a control with the pointer moves the
+  // focus off the box first, so a deliberate ask is never mistaken for
+  // typing.
+  const showStage = useCallback((takeFocus: boolean) => {
+    const active = document.activeElement;
+    if (yamlPanel.current?.contains(active) === true && inTextField(active)) {
+      return;
+    }
     setPanel('stage');
     setTab(PROPERTIES_TAB);
     setFolded(false);
-    setWanted(true);
-  }, [openProperties]);
+    if (takeFocus) setWanted(true);
+  }, []);
+
+  useEffect(() => {
+    if (openProperties === asked.current) return;
+    asked.current = openProperties;
+    showStage(true);
+  }, [openProperties, showStage]);
+
+  useEffect(() => {
+    if (showProperties === shown.current) return;
+    shown.current = showProperties;
+    showStage(false);
+  }, [showProperties, showStage]);
 
   useEffect(() => {
     if (openParams === paramsAsked.current) return;
@@ -387,15 +427,17 @@ export function DesignerLayout({
                 label: 'YAML',
                 contentRenderStrategy: 'eager',
                 content: (
-                  <YamlPane
-                    file={yaml.file}
-                    text={yaml.text}
-                    stage={yaml.stage}
-                    {...(yaml.onChange ? { onChange: yaml.onChange } : {})}
-                    {...(yaml.blocked === undefined
-                      ? {}
-                      : { blocked: yaml.blocked })}
-                  />
+                  <div ref={yamlPanel}>
+                    <YamlPane
+                      file={yaml.file}
+                      text={yaml.text}
+                      stage={yaml.stage}
+                      {...(yaml.onChange ? { onChange: yaml.onChange } : {})}
+                      {...(yaml.blocked === undefined
+                        ? {}
+                        : { blocked: yaml.blocked })}
+                    />
+                  </div>
                 ),
               },
               {

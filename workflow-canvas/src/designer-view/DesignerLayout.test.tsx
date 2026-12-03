@@ -239,3 +239,72 @@ describe('DesignerLayout', () => {
     expect(screen.queryByRole('form')).toBeNull();
   });
 });
+
+describe('DesignerLayout, an ask for the keys of a stage', () => {
+  // Draws the layout with a YAML pane that can be typed into, and gives back
+  // a way to ask for the keys of the stage, as choosing a card does.
+  function asked() {
+    const view = (counts: { open: number; show: number }) => (
+      <DesignerLayout
+        drawing={<p>The drawing</p>}
+        yaml={{ file: 'hello.yml', text: TEXT, onChange: () => undefined }}
+        stage={STAGE}
+        agents={AGENTS}
+        openProperties={counts.open}
+        showProperties={counts.show}
+        onStageChange={() => undefined}
+      />
+    );
+    const { rerender } = render(view({ open: 0, show: 0 }));
+    return {
+      ask: (open: number) => rerender(view({ open, show: 0 })),
+      show: (show: number) => rerender(view({ open: 0, show })),
+    };
+  }
+
+  const yamlBox = () => screen.getByTestId('yaml-text');
+
+  it('shows the Properties tab and takes the first key a person can edit', () => {
+    const { ask } = asked();
+
+    ask(1);
+
+    expect(tab('Properties').getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(
+      within(shownPanel()).getByRole('textbox', { name: 'name' }),
+    );
+  });
+
+  it('leaves the tabs alone while the YAML pane is being typed in', () => {
+    const { ask } = asked();
+    yamlBox().focus();
+
+    ask(1);
+
+    expect(tab('YAML').getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(yamlBox());
+  });
+
+  it('shows the Properties tab for an ask once the box is left', () => {
+    const { ask } = asked();
+    yamlBox().focus();
+    ask(1);
+    yamlBox().blur();
+
+    ask(2);
+
+    expect(tab('Properties').getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('shows the tab and leaves the focus for an ask that only shows', () => {
+    const { show } = asked();
+    const drawing = screen.getByText('The drawing');
+    drawing.tabIndex = -1;
+    drawing.focus();
+
+    show(1);
+
+    expect(tab('Properties').getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(drawing);
+  });
+});

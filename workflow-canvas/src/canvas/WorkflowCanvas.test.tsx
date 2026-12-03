@@ -63,7 +63,7 @@ describe('WorkflowCanvas, on Enter and Space', () => {
 
     fireEvent.keyDown(node, { key: 'Enter' });
 
-    expect(onSelect).toHaveBeenCalledWith(node.dataset.id);
+    expect(onSelect).toHaveBeenCalledWith(node.dataset.id, 'key');
     expect(heard).toHaveBeenCalledWith('Enter');
   });
 });
@@ -206,3 +206,111 @@ describe('WorkflowCanvas corner controls', () => {
     ).toEqual(['Zoom In', 'Zoom Out']);
   });
 });
+
+describe('WorkflowCanvas, on Delete and Backspace over a stage card', () => {
+  // Draws a canvas that can select and delete, and gives back the card of
+  // the first stage with the calls it makes.
+  function deletable(nodeId = 'stage-draft') {
+    const onDelete = vi.fn();
+    const onSelect = vi.fn();
+    render(
+      <WorkflowCanvas
+        graph={GRAPH}
+        selection={{ selectedId: nodeId, onSelect }}
+        deletion={{ onDelete }}
+      />,
+    );
+    return {
+      onDelete,
+      onSelect,
+      card: screen.getByTestId('node-stage-draft').parentElement!,
+      pane: document.querySelector<HTMLElement>('.react-flow__pane')!,
+    };
+  }
+
+  it('asks for the stage of the card to be deleted', () => {
+    const { onDelete, card } = deletable();
+
+    fireEvent.keyDown(card, { key: 'Delete' });
+
+    expect(onDelete).toHaveBeenCalledWith(card.dataset.id);
+  });
+
+  it('takes Backspace for the same ask', () => {
+    const { onDelete, card } = deletable();
+
+    fireEvent.keyDown(card, { key: 'Backspace' });
+
+    expect(onDelete).toHaveBeenCalledWith(card.dataset.id);
+  });
+
+  it('asks for nothing when the key lands away from a card', () => {
+    const { onDelete, pane } = deletable();
+
+    fireEvent.keyDown(pane, { key: 'Delete' });
+
+    expect(onDelete).not.toHaveBeenCalled();
+  });
+
+  it('leaves the key alone on a drawing that deletes nothing', () => {
+    const heard = vi.fn();
+    render(
+      <div onKeyDown={(event) => heard(event.key)}>
+        <WorkflowCanvas
+          graph={GRAPH}
+          selection={{ selectedId: 'stage-draft', onSelect: vi.fn() }}
+        />
+      </div>,
+    );
+    const card = screen.getByTestId('node-stage-draft').parentElement!;
+
+    fireEvent.keyDown(card, { key: 'Delete' });
+
+    expect(heard).toHaveBeenCalledWith('Delete');
+  });
+});
+
+describe('WorkflowCanvas, on a click on a stage card', () => {
+  it('asks for the keys of the card that is picked already', () => {
+    const onSelect = vi.fn();
+    render(
+      <WorkflowCanvas
+        graph={GRAPH}
+        selection={{ selectedId: 'stage-draft', onSelect }}
+      />,
+    );
+    const card = screen.getByTestId('node-stage-draft').parentElement!;
+
+    fireEvent.click(card);
+
+    expect(onSelect).toHaveBeenCalledWith('stage-draft', 'pointer');
+  });
+
+  it('asks for the findings, not the keys, on a stage problem', () => {
+    const onSelect = vi.fn();
+    const onProblems = vi.fn();
+    render(
+      <WorkflowCanvas
+        graph={buildGraph(
+          {
+            ...HELLO_VIEW,
+            stages: HELLO_VIEW.stages.map((stage, index) =>
+              index === 0 ? { ...stage, problems: ['Needs a fix.'] } : stage,
+            ),
+          },
+          'kiro-cli',
+        )}
+        selection={{ selectedId: 'stage-draft', onSelect, onProblems }}
+      />,
+    );
+
+    fireEvent.click(screen.getByText('Needs a fix.'));
+
+    expect(onProblems).toHaveBeenCalled();
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+});
+
+// The actions of a run-order arrow are not tested here: React Flow draws no
+// edge until it has measured both of its nodes, and jsdom measures nothing,
+// so no arrow reaches this DOM. They are covered in e2e/editing/shell-arrows.
