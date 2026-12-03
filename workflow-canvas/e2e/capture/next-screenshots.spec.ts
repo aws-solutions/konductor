@@ -557,8 +557,9 @@ test('capture the Design view after a save', async ({ designer }) => {
   await saveFullPageScreenshot(designer.page, 'next-design-saved');
 });
 
-// Undo, delete and the run-order arrows. Each waits for the flow check to
-// settle, so the pill in the bar is the same in every capture.
+// Undo, delete and the run-order arrows. Each capture that edits waits for the
+// flow check to settle, so its pill is the same on every run. Picking an arrow
+// edits nothing, so that capture reads Not checked yet.
 const settled = (designer: DesignerPage) =>
   expect(designer.page.getByTestId('floor-bar')).toContainText('Flow valid');
 
