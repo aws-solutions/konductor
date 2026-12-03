@@ -24,10 +24,6 @@ const EXPECTED_REPORT_FILE = path.join(
   helpers.FIXTURE_DIR,
   'stub-run.report.expected.txt',
 );
-const EXPECTED_HTML_FILE = path.join(
-  helpers.FIXTURE_DIR,
-  'stub-run.report.expected.html',
-);
 const REPORT_TIME = '2026-11-12T12:00:00.000Z';
 const RUN = 'stub-e2e';
 /**
@@ -232,8 +228,8 @@ test('stubbed run: plan, next until done, a spend STOP and a resume, down to the
       `the stubbed run differs from ${EXPECTED_FILE}; actual:\n${JSON.stringify(actual, null, 2)}`,
     );
 
-    // Stage 4: `report` reads the stored judgments, labels the skill and writes report.json, report.md and report.html.
-    // Nothing else in the run folder changes, and the report spends nothing.
+    // Stage 4: `report` reads the stored judgments, labels the skill and writes report.json and report.md. Nothing
+    // else in the run folder changes, and the report spends nothing.
     const before = runFiles(layout);
     const reportIo = capture();
     const reportCode = bench.main(
@@ -252,7 +248,6 @@ test('stubbed run: plan, next until done, a spend STOP and a resume, down to the
       run_id: RUN,
       report_json: `<dir>/repo/bench/out/${RUN}/report.json`,
       report_md: `<dir>/repo/bench/out/${RUN}/report.md`,
-      report_html: `<dir>/repo/bench/out/${RUN}/report.html`,
       controls_status: 'NONE',
       labels_published: true,
       labels: { [helpers.SKILL]: 'helps quality' },
@@ -260,7 +255,7 @@ test('stubbed run: plan, next until done, a spend STOP and a resume, down to the
     const after = runFiles(layout);
     assert.deepEqual(
       Object.keys(after).filter((name) => !Object.hasOwn(before, name)),
-      ['report.html', 'report.json', 'report.md'],
+      ['report.json', 'report.md'],
     );
     for (const [name, digest] of Object.entries(before))
       assert.equal(after[name], digest, `report changed ${name}`);
@@ -270,13 +265,6 @@ test('stubbed run: plan, next until done, a spend STOP and a resume, down to the
       markdown,
       fs.readFileSync(EXPECTED_REPORT_FILE, 'utf8'),
       `the stub report differs from ${EXPECTED_REPORT_FILE}; actual:\n${markdown}`,
-    );
-    // report.html is made from the same report, byte for byte as committed.
-    const html = fs.readFileSync(layout.reportHtml, 'utf8');
-    assert.equal(
-      html,
-      fs.readFileSync(EXPECTED_HTML_FILE, 'utf8'),
-      `the stub report page differs from ${EXPECTED_HTML_FILE}`,
     );
     const summary = helpers.readJson(layout.reportJson);
     assert.equal(summary.provider, 'stub');

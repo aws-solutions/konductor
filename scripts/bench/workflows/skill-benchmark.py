@@ -63,13 +63,6 @@ def text_of(reply, key):
     return value if isinstance(value, str) else ""
 
 
-def page_problem_of(report):
-    """Why the report's page is missing, or "" when it was written. The run still ends as it would: the page is not the report."""
-    if text_of(report, "report_html"):
-        return ""
-    return "page not written: " + (text_of(report, "report_html_error") or "no reason given")
-
-
 def number_of(reply, key, default=-1):
     value = as_dict(reply).get(key, default)
     if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -313,8 +306,6 @@ REPORT_FIELDS = {
     "exit_code": "num",
     "report_md": "str",
     "report_json": "str",
-    "report_html": "str",
-    "report_html_error": "str",
     "controls_status": "str",
     "labels_published": "bool",
     "labels": "obj",
@@ -356,10 +347,10 @@ def wait_prompt(pid, log_file, deadline):
 
 def report_prompt(inputs):
     return (
-        "Offline: no network, no model call, nothing spent. It writes only report.json, report.md and "
-        "report.html in the run folder. Run this one command:\n%s\nIt prints one JSON line. Return exit_code "
-        "(its exit status) and the line's report_md, report_json, report_html (empty when the line says null) and report_html_error (only when the line has it), controls_status, "
-        "labels_published and labels (the object, skill to label). If it printed an error, return it as error.\n\n%s" % (report_command(inputs), RULES)
+        "Offline: no network, no model call, nothing spent. It writes only report.json and report.md in the run "
+        "folder. Run this one command:\n%s\nIt prints one JSON line. Return exit_code (its exit status) and the "
+        "line's report_md, report_json, controls_status, labels_published and labels (the object, skill to label). "
+        "If it printed an error, return it as error.\n\n%s" % (report_command(inputs), RULES)
     )
 
 
@@ -478,19 +469,17 @@ async def workflow(ctx):
     report_problem = ""
     if number_of(report, "exit_code") != 0 or not text_of(report, "report_md"):
         report_problem = "the report failed: " + (text_of(report, "error") or "no report file")
-    page_problem = "" if report_problem else page_problem_of(report)
     if ended is not None:
         # `outcome` copied `extra` before the report was read, so the report is added here for every ending.
         ended["report"] = report
-        if report_problem or page_problem:
-            ended["reason"] += "; " + (report_problem or page_problem)
+        if report_problem:
+            ended["reason"] += "; " + report_problem
         return ended
     if report_problem:
         return outcome("FAILED", report_problem, extra)
     stub = "stub run (made-up answers): " if inputs["provider"] == "stub" else ""
     if not flag_of(report, "labels_published"):
         # The report withholds every label when a control failed or was not run: the result must not print them.
-        return stop_outcome(ctx, "controls", "%scontrols %s; labels withheld, read %s%s" % (stub, text_of(report, "controls_status") or "NONE", text_of(report, "report_md"), "; " + page_problem if page_problem else ""), extra)
+        return stop_outcome(ctx, "controls", "%scontrols %s; labels withheld, read %s" % (stub, text_of(report, "controls_status") or "NONE", text_of(report, "report_md")), extra)
     labels = ", ".join("%s: %s" % (skill, label) for skill, label in sorted(as_dict(report.get("labels")).items()))
-    page = text_of(report, "report_html")
-    return outcome("OK", "%scontrols %s; labels %s; report %s%s" % (stub, text_of(report, "controls_status") or "NONE", labels or "none", text_of(report, "report_md"), " and page %s" % page if page else "; " + page_problem), extra)
+    return outcome("OK", "%scontrols %s; labels %s; report %s" % (stub, text_of(report, "controls_status") or "NONE", labels or "none", text_of(report, "report_md")), extra)
