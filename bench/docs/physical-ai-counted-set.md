@@ -530,7 +530,11 @@ is fixed, not the state). The old files move, byte-equal, to the counted set's `
 `answers/`. `PLANT_CS=COUNTED_SET bash bench/ops/workspace/repin-plant-release.sh r3 --dry-run` then without
 `--dry-run` cuts `plant-counted-r3` from r2 with those three swaps only (each new variant keeps the old seed) and signs
 it with the owner's key. Waves 2 and 3 run on it with `PLANT_R=/var/tmp/plant-counted-r3`; a wave running on r2 reads
-only its own `$R/release` and is not touched. `plant-wave.sh` without `PLANT_KBIN` now takes the pinned
+only its own `$R/release` and is not touched. r3 replaces 3 r2 cases (p6 v25 -> v26, p2 v30 -> v41, p2 v12 -> v42):
+r2 results on v25, v30 and v12 stay in r2's table; r3's table starts fresh for v26, v41 and v42; no pooling across
+releases on those three. Gate B passed on the three new variants (2026-12-03 18:08 UTC, 0 not as expected, both runs
+the same; counted set `gate-results/d351-v26-v41-v42-2026-12-03.txt`), so r3 may be used for counted trials once
+signed. `plant-wave.sh` without `PLANT_KBIN` now takes the pinned
 build, not the Kiro CLI on `PATH`. Whether engine v3 behaves the same on 3.7.0 is shown only by a first real trial.
 
 **Wave 0 and wave 1.** The same command; wave 1 drops the two `--isolate` flags and runs on the quiet host, where the

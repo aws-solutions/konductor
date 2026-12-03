@@ -135,3 +135,27 @@ test('docker_mount_users: a path mounted by any container (running or stopped) i
     assert.equal(run('/ws/worktrees/quiet-host', { DOCKER_CMD: path.join(d, 'no-such-docker') }).stdout, '', 'no docker, no containers');
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
+
+test('script_path_users: a workspace path a batch script names (or a folder holding or inside one) is in use; other paths are not', () => {
+  // 2026-12-03: P4's Strands step stopped because worktrees/konductor-plant/.worktrees/arm-test, the default checkout
+  // strands-counted-trial.sh names, had been removed; no process and no container used it at the time.
+  const { spawnSync } = require('node:child_process');
+  const lib = path.join(__dirname, '..', '..', 'ops', 'lib.sh');
+  const d = mkScratch('ops-lib-spu-');
+  const scripts = path.join(d, 'scripts');
+  fs.mkdirSync(scripts);
+  fs.writeFileSync(path.join(scripts, 'strands-counted-trial.sh'), 'checkout=${PLANT_CHECKOUT:-$w/worktrees/konductor-plant/.worktrees/arm-test}\n');
+  fs.writeFileSync(path.join(scripts, 'notes.txt'), 'worktrees/old-thing is mentioned in a note, not a script\n');
+  const ws = '/ws';
+  const run = (arg, dirs = [scripts]) => spawnSync('bash', ['-c', `. ${lib}; script_path_users "$@"`, '_', arg, ws, ...dirs], { encoding: 'utf8' });
+  try {
+    const hit = `${path.join(scripts, 'strands-counted-trial.sh')} worktrees/konductor-plant/.worktrees/arm-test\n`;
+    assert.equal(run('/ws/worktrees/konductor-plant/.worktrees/arm-test').stdout, hit, 'the named checkout itself');
+    assert.equal(run('/ws/worktrees/konductor-plant').stdout, hit, 'a folder that holds the named one');
+    assert.equal(run('/ws/worktrees/konductor-plant/.worktrees/arm-test/bench').stdout, hit, 'a folder inside the named one');
+    assert.equal(run('/ws/worktrees/konductor-plant/.worktrees/arm-test-2').stdout, '', 'a name that only starts the same is not in use');
+    assert.equal(run('/ws/worktrees/old-thing').stdout, '', 'only *.sh scripts count');
+    assert.equal(run('/elsewhere/x').stdout, '', 'a path outside the workspace is not matched');
+    assert.equal(run('/ws/worktrees/konductor-plant', [path.join(d, 'missing')]).stdout, '', 'a missing scripts folder names nothing');
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});

@@ -116,6 +116,24 @@ docker_mount_users() {
   done
 }
 
+# script_path_users PATH WS DIR...: one "SCRIPT NAMED" line for each worktrees/... path that a *.sh script directly in a DIR
+# names (relative to the workspace WS, for example $w/worktrees/konductor-plant/.worktrees/arm-test) when PATH is that path,
+# inside it, or holds it. A worktree cleanup counts any line as "in use", like docker_mount_users: a queued batch reads its
+# checkout only when its step starts, so no process holds it before (2026-12-03: P4's Strands step stopped on a removed
+# arm-test checkout). A PATH outside WS or a DIR that does not exist names nothing.
+script_path_users() {
+  spu_rel=${1%/}; spu_ws=${2%/}; shift 2
+  case "$spu_rel" in "$spu_ws"/*) spu_rel=${spu_rel#"$spu_ws"/} ;; *) return 0 ;; esac
+  for spu_dir in "$@"; do
+    for spu_f in "$spu_dir"/*.sh; do
+      [ -f "$spu_f" ] || continue
+      grep -oE 'worktrees/[A-Za-z0-9._/-]+' "$spu_f" | sed 's#/*$##' | sort -u | while read -r spu_n; do
+        case "$spu_n" in "$spu_rel" | "$spu_rel"/*) echo "$spu_f $spu_n" ;; *) case "$spu_rel" in "$spu_n"/*) echo "$spu_f $spu_n" ;; esac ;; esac
+      done
+    done
+  done
+}
+
 # The paid queue a late study runs after (run-ctx-test.sh and run-rerun-v5.sh). The caller sets QUEUE_LOCK, REST_LOCK, OWN_LOCK, QW_RR
 # (study R's folder), QW_RT (study T's), DBROOT and CHAIN_BATCHES (the restart chain's batches), TEST_DIRS (the folders of the tests
 # to run after), POLL_S and QWAIT_MAX (0: no limit). Each job holds FOLDER/wait.lock while it waits or runs.
