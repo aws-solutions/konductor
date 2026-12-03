@@ -102,6 +102,22 @@ test('capture the Library on a server that has not got it', async ({
   await saveFullPageScreenshot(page, 'next-library-unavailable');
 });
 
+test('capture the Library on a server that has not got it in the dark mode', async ({
+  page,
+}) => {
+  const canvas = await openWithout(page, [
+    'listLibrary',
+    'getLibraryWorkflow',
+    'copyLibraryWorkflow',
+    'createWorkflow',
+  ]);
+  await canvas.switchTheme();
+  await canvas.selectTab('Library');
+  await expect(page.getByTestId('library-unavailable')).toBeVisible();
+
+  await saveFullPageScreenshot(page, 'next-library-unavailable-dark');
+});
+
 test('capture the Run view on a server with no event stream', async ({
   page,
 }) => {
@@ -110,6 +126,17 @@ test('capture the Run view on a server with no event stream', async ({
   await expect(page.getByTestId('no-live-progress-note')).toBeVisible();
 
   await saveFullPageScreenshot(page, 'next-run-no-live-progress');
+});
+
+test('capture the Run view on a server with no event stream in the dark mode', async ({
+  page,
+}) => {
+  const canvas = await openWithout(page, ['getRunEvents']);
+  await canvas.switchTheme();
+  await canvas.selectTab('Run');
+  await expect(page.getByTestId('no-live-progress-note')).toBeVisible();
+
+  await saveFullPageScreenshot(page, 'next-run-no-live-progress-dark');
 });
 
 test('capture a run followed by reading the run', async ({ page }) => {

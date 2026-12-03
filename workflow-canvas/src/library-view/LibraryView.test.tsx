@@ -207,6 +207,17 @@ describe('LibraryView', () => {
     expect(screen.queryByTestId('library-unavailable')).toBeNull();
   });
 
+  it('asks for no recipe when the server cannot open one', async () => {
+    const view = subject({}, { library: { open: LIBRARY_UNAVAILABLE } });
+    await screen.findByText(READY.title);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: `Open ${READY.title}` }),
+    );
+
+    expect(view.ports.getLibrary).not.toHaveBeenCalled();
+  });
+
   it('opens no copy dialog when the server cannot copy', async () => {
     subject({}, { library: { copy: LIBRARY_UNAVAILABLE } });
     await screen.findByText(READY.title);

@@ -478,7 +478,11 @@ STUB_WITHOUT=listLibrary,getLibraryWorkflow,copyLibraryWorkflow,createWorkflow,g
 
 Playwright passes the variable through to the stub it starts, so the same setting works for an e2e run.
 `e2e/tests/capabilities.spec.ts` does not need it: it answers `POST /api/session` with the run's own session minus the
-operations under test, so it covers the greyed state against the stub and against a real server alike.
+operations under test, so it covers the greyed state against the stub and against a real server alike, axe in both
+themes included. `e2e/tests/server-capabilities.spec.ts` takes the other side: it answers with the session exactly as
+the server sent it, so the list a server really reports is read by a test and not only by a person at a browser.
+`test-support/e2e-contract-operations.test.ts` keeps the list those specs build a session from equal to the
+`operationId`s of `api/openapi.yaml`.
 
 ### The shared corpus
 

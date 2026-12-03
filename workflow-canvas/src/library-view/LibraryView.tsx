@@ -236,8 +236,10 @@ export function LibraryView({
     return () => controller.abort();
   }, [ports, listReason]);
 
+  const openRefusal = library?.open;
   const open = useCallback(
     (entry: LibraryEntry) => {
+      if (openRefusal !== undefined) return;
       detailRequest.current?.abort();
       const controller = new AbortController();
       detailRequest.current = controller;
@@ -261,7 +263,7 @@ export function LibraryView({
             detailRequest.current = undefined;
         });
     },
-    [onAnnounce, ports],
+    [onAnnounce, openRefusal, ports],
   );
 
   const copyRefusal = library?.copy ?? activeRunReason;

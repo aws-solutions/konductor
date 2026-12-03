@@ -13,7 +13,7 @@ import {
   runStateOf,
 } from '../test-support/held-events';
 import type { CheckStates, ReadChecks } from '../execution/core/run-checks';
-import { UNFOLLOWED_RUN_REASON } from './run-start';
+import { UNFOLLOWED_RUN_REASON, UNREAD_RUN_REASON } from './run-start';
 import { savedSourceOf } from '../test-support/fixtures';
 import type { RunSource } from './run-source';
 import { useRunController, type RunViewPorts } from './use-run-controller';
@@ -70,8 +70,9 @@ describe('useRunController, what it tells the page', () => {
     expect(result.current.canFollowAgain).toBe(false);
     expect(result.current.lifecycle.active).toBe(false);
     expect(result.current.lifecycle.error).toBeUndefined();
-    // The run was accepted, so the page does not offer to start another.
-    expect(result.current.disabledReason).toBe('A run is in progress.');
+    // The run was accepted and nothing here will see it end, so the reason
+    // says where the outcome is and how to get Run back.
+    expect(result.current.disabledReason).toBe(UNREAD_RUN_REASON);
   });
 
   // The page has one live region for the run, so the sentence it is given
@@ -518,6 +519,9 @@ describe('useRunController on a server with no event stream', () => {
     expect(result.current.runGoing).toBe(true);
     expect(result.current.lifecycle.active).toBe(true);
     expect(states.calls).toEqual([RUN_ID]);
+    // The run is read, so Run is held by the run in progress rather than by
+    // the page having no way to see it end.
+    expect(result.current.disabledReason).toBe('A run is in progress.');
   });
 
   it('shows each stage as the run reports it', async () => {

@@ -378,6 +378,10 @@ export function useRunController({
     goalProblem: goalProblem(goal),
     paramsProblem: paramsUnknownProblem(paramsState) ?? paramsProblem(params),
     followFailed: status === 'failed',
+    // A page with neither reader never learns that the run ended, so Run
+    // would otherwise stay off under a sentence about a run in progress.
+    noRunRead:
+      ports.readEvents === undefined && ports.readRunState === undefined,
   };
   const timing = runTiming(runId ?? '', history.runs, seen?.at ?? ports.now());
   // The follower seeds its stages from the file the page draws the run
