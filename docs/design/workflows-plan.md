@@ -618,8 +618,10 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   carrying on past a sentence a later stage would have to believe. The human decision is kept as a precondition of
   the run instead of a pause inside it. Two of Step 3's other paths are not taken and neither is a gate: `dry_run`
   ends the run at that step, which needs a key for ending a run early, and the counts it would report are what the
-  discover stage writes anyway; `scope_declined` turns Step 4 off, which needs conditions, and a caller who has
-  already declined the planning has no reason to start the workflow. Neither param is declared. Step 1's
+  discover stage writes anyway; `scope_declined` turns Step 4 off and nothing else, which needs conditions, and
+  because the SOP still runs Steps 5 to 7 on that path while `scope_confirmed` is required here, a caller who
+  declined the planning reaches neither the security test plan nor the report through this port. Neither param is
+  declared. Step 1's
   "MUST NOT proceed" is the port's second check, on the same pattern. Three stages name the skill their step
   delegates to, `test-coverage-analysis`, `e2e-test-strategy` and `security-test-generation`, and each is told to
   pass the paths the SOP hands it so that none searches its own defaults or stops for a path it already has. The
@@ -635,7 +637,7 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   reading as a clean one, reads each pinned report heading out of the SOP that writes it, and holds each stage
   prompt to a golden file. It touches no engine source. The canvas stub serves the port's text for one more ready
   Library row, held byte-identical to its file by its own test. Left for the engine: the same list the other ports
-  leave, for this file, including a run whose `scope_confirmed` is absent and one whose security skill writes only
+  leave, for this file, including a run whose `scope_confirmed` is `false` and one whose security skill writes only
   a task list.
 - **The ports still to write:** none. Every SOP that is a workflow and needs no later slice is ported. The seven
   planned Library rows wait on slices 4, 5, 7, 12 and 13, as their rows say.

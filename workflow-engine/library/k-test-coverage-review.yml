@@ -20,10 +20,13 @@
 # stops the run at Step 3 and reports what would be analysed, which needs a key
 # that ends a run early; the counts it would report are what the discover stage
 # writes anyway, so a caller who wants them reads that file. `scope_declined`
-# skips Step 4, which needs a key that decides whether a stage runs, and a caller
-# who has already declined the planning has no reason to start this workflow.
-# Neither param is declared, because a declared param this port then ignores
-# would say the run reads something it does not.
+# skips Step 4 only, which needs a key that decides whether a stage runs. The SOP
+# still runs Steps 5 to 7 on that path, and `scope_confirmed` is required here, so
+# a caller who declined the planning cannot reach the security test plan, the
+# report or the recommendation through this port: until a key can turn one stage
+# off, it serves the confirmed path alone. Neither param is declared, because a
+# declared param this port then ignores would say the run reads something it does
+# not.
 #
 # Step 1's and Step 3's "MUST NOT proceed" are the port's two gates, and each is
 # a check rather than a sentence. A stage whose `done_when` check fails is
