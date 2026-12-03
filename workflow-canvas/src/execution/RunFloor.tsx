@@ -225,10 +225,12 @@ export function RunFloor({
           <section className="wf-floor-stages" data-testid="run-stages-only">
             <p className="wf-floor-stages-title">Stages</p>
             {/* No run, so nothing a pick could open: the rows are there to
-                read, and pressing one would do nothing. */}
+                read. The waiting row is the one with somewhere to go, and it
+                goes where the notice's button goes. */}
             <StagesList
               rows={rows}
               picked={undefined}
+              onAttention={onAttention}
               label="Stages of this recipe"
             />
           </section>
