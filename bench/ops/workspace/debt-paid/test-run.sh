@@ -9,6 +9,8 @@
 #   case 5: the cap refuses a call before it starts (writer 22 + 15 > 30)
 #   case 6: a new-task writer (task-draft.json) is laid out as tasks/<id>/ for its recheck
 #   case 7: another paid job running, or another debt-paid run holding the lock, refuses --go before any call
+#   case 19: a call that left its result but exited non-zero (a timeout, rc 124) is named in the PARTIAL line of a later cap
+#            refusal ("rc not 0: W1 rc=124"), so the done mark shows it (Fable, 2026-12-03, D-115 W1)
 #   case 8: a call that writes no result is counted and stops the job, no retry
 #   case 9: a job with a Claude model, or a recheck by its writer's own family, is refused at --plan
 #   case 10: each wrapper runs its own job
@@ -53,6 +55,7 @@ case $kind in
           echo '{"id":"stub","prompt":"STUB-NEW","checks":[],"rubric":[]}' > task-draft.json ;;
   recheck) cat tasks/*/task.json > seen.txt; echo '{"tasks":{}}' > recheck.json ;;
 esac
+exit "${STUB_RC:-0}"
 SH
 chmod +x "$T/kiro"
 KSHA=$(sha256sum "$T/kiro" | cut -d' ' -f1)   # the stub is the pin; case 14 tries another
@@ -264,6 +267,11 @@ rm -rf "$T/nw/results/W1" "$T/nw/results/R1.json"; sed -i '/^R1 /d' "$T/nw/ledge
 STUB_NESTED=1 STUB_CREDITS=22 run nw D-159 --go; rc=$?
 [ "$rc" = 0 ] && [ "$(calls)" = 1 ] && grep -q 'kept the result of the earlier W1' "$T/log" && [ -f "$T/nw/results/W1/rewrite.json" ] && [ "$(grep -c '^W1 ' "$T/nw/ledger")" = 1 ] \
   && ok "an earlier counted call with its output on disk is kept without a new call (W1 counted once)" || { bad "salvage: rc $rc, calls $(calls), ledger $(cat "$T/nw/ledger")"; tail -3 "$T/log"; }
+
+# case 19: D-115's shape: the writer left its result but kiro-cli exited 124, then the next call is refused at the cap
+rm -rf "$T/rc"; : > "$T/calls"; STUB_RC=124 STUB_CREDITS=22 run rc D-123 --go; rc=$?
+[ "$rc" = 4 ] && grep -q 'PARTIAL: job D-123: 1 of 2 calls done, spent 22 of 30 counted credits; not done: R1; rc not 0: W1 rc=124' "$T/log" \
+  && ok "a done call with rc 124 is named in the PARTIAL line" || { bad "rc in partial: rc $rc"; tail -3 "$T/log"; }
 
 [ "$fail" = 0 ] && echo "ALL PASS" || echo "SOME FAILED"
 exit "$fail"

@@ -16,7 +16,7 @@
 
 DB_REAL_LOCK=/var/tmp/konductor-prompt-fix.lock
 if [ -z "${OWN_LOCK:-}" ] || [ "$OWN_LOCK" = "$DB_REAL_LOCK" ]; then
-  for v in R DBROOT QDIR QUEUE_LOCK REST_LOCK RR RT BENCH_JS KBIN KBIN_PIN POLL_S QWAIT_MAX WAIT_MAX WAIT_STEP HEAVY_LOCK REFS_REFUSED_FILE BATCHES ENGINE PAID_ROOT JOBS PIN_REPO WAVE1_SH STRANDS_SH W1_DOCKER W1_R T13_DIR ARM_DRAFT FW30_SH FW30_WORK CLAUDE_BIN CLAUDE_SHA CC_MODEL; do
+  for v in R DBROOT QDIR QUEUE_LOCK REST_LOCK RR RT BENCH_JS KBIN KBIN_PIN POLL_S QWAIT_MAX WAIT_MAX WAIT_STEP HEAVY_LOCK REFS_REFUSED_FILE BATCHES ENGINE PAID_ROOT JOBS PIN_REPO WAVE1_SH STRANDS_SH W1_DOCKER W1_R T13_DIR ARM_DRAFT FW30_SH FW30_WORK CLAUDE_BIN CLAUDE_SHA CC_MODEL RT2; do
     if [ -n "${!v:-}" ]; then echo "refusing: $v is set (a test override) but OWN_LOCK is not a test lock (D-332)" >&2; exit 2; fi
   done
   if [ "${HOST_CHECK:-1}" = 0 ] || [ "${GIT_CHECK:-1}" = 0 ]; then echo "refusing: HOST_CHECK=0 or GIT_CHECK=0 (a test override) without a test OWN_LOCK (D-332)" >&2; exit 2; fi
@@ -34,6 +34,10 @@ QUEUE_LOCK=${QUEUE_LOCK:-/var/tmp/konductor-owner-queue.lock}
 REST_LOCK=${REST_LOCK:-/var/tmp/konductor-prompt-fix-v4/rest.lock}
 RR=${RR:-/var/tmp/konductor-refs-split}
 RT=${RT:-/var/tmp/konductor-refs-tail}
+# RT2: study T's re-test folder (run-study-t.sh --retest, references-tail.manifest.json retest.folder). While its wait.lock is held, a
+# batch's start waits too: the re-test is paid and must not share the host with a batch (Fable, 2026-12-03). A re-test that is not
+# running (not started, or ended either way) does not hold a batch back; the owner has approved no cap for it yet.
+RT2=${RT2:-/var/tmp/konductor-refs-tail-2}
 OWN_LOCK=${OWN_LOCK:-$DB_REAL_LOCK}
 HEAVY_LOCK=${HEAVY_LOCK:-/var/tmp/konductor-heavy.lock}
 BENCH_JS=${BENCH_JS:-$R/bench/runner/bench.js}
@@ -86,20 +90,20 @@ prev_state() {
 
 # db_wait_ready: waits, holding no lock, until the queue, R, T and the batch before are over; stops when one ended another way.
 db_wait_ready() {
-  local n=0 q r t p
+  local n=0 q r t p tr
   while true; do
     [ ! -e "$REFUSED" ] || stop "a refused reference read is recorded ($REFUSED); fix the install and remove that file by hand first. Nothing started"
-    q=$(queue_state); r=$(r_state); t=$(t_state); p=$(prev_state)
+    q=$(queue_state); r=$(r_state); t=$(t_state); p=$(prev_state); tr=idle; held "$RT2/wait.lock" && tr=running
     [ "$q" != stopped ] || stop "the owner queue ended without finishing all 9 steps ($QDIR/summary.txt ends with '$(tail -n 1 "$QDIR/summary.txt")'); finish it first. Nothing started"
     [ "$r" != stopped ] || stop "study R ended without a report ($RR); finish or fix it first. Nothing started"
     [ "$t" != stopped ] || stop "study T ended without a report or a gate refusal ($RT); finish or fix it first. Nothing started"
     [ "$p" != stopped ] || stop "batch $(bj prev "$BATCH") stopped before it was done ($DBROOT/$(bj prev "$BATCH")); finish it first. Nothing started"
-    if [ "$q" = finished ] && [ "$r" = done ] && [ "$t" = done ] && { [ "$p" = done ] || [ "$p" = none ]; }; then
+    if [ "$q" = finished ] && [ "$r" = done ] && [ "$t" = done ] && [ "$tr" = idle ] && { [ "$p" = done ] || [ "$p" = none ]; }; then
       say "the owner queue, study R, study T and the batch before are over: starting"; return 0
     fi
-    [ "$n" = 0 ] || [ $((n % 12)) = 0 ] && say "waiting (owner queue: $q; study R: $r; study T: $t; batch before: $p); checking every ${POLL_S}s"
+    [ "$n" = 0 ] || [ $((n % 12)) = 0 ] && say "waiting (owner queue: $q; study R: $r; study T: $t; batch before: $p; T re-test: $tr); checking every ${POLL_S}s"
     n=$((n + 1))
-    [ "$QWAIT_MAX" = 0 ] || [ "$n" -le "$QWAIT_MAX" ] || stop "still waiting after $QWAIT_MAX checks (owner queue: $q; study R: $r; study T: $t; batch before: $p); nothing started"
+    [ "$QWAIT_MAX" = 0 ] || [ "$n" -le "$QWAIT_MAX" ] || stop "still waiting after $QWAIT_MAX checks (owner queue: $q; study R: $r; study T: $t; batch before: $p; T re-test: $tr); nothing started"
     sleep "$POLL_S"
   done
 }

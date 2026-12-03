@@ -343,6 +343,18 @@ function p4World(pre = 0) {
   return { ...w, env };
 }
 
+test('P4: waits while study T\'s re-test holds its lock (Fable, 2026-12-03), then starts nothing; with the lock free it runs', () => {
+  const w = p4World();
+  const rt2 = path.join(w.d, 'rt2'); fs.mkdirSync(rt2);
+  const env = { ...w.env, RT2: rt2 };
+  const r = spawnSync('flock', ['-x', path.join(rt2, 'wait.lock'), 'bash', path.join(WS, 'run-debt-p4.sh'), '--foreground'], { env, encoding: 'utf8' });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stdout, /still waiting after 2 checks \(owner queue: finished; study R: done; study T: done; batch before: done; T re-test: running\); nothing started/);
+  assert.equal(paid(env).length, 0);
+  const ok = run('run-debt-p4.sh', env);
+  assert.equal(ok.status, 0, ok.stdout);
+});
+
 test('P4: --plan names the wave, the Strands trial and the read step, and says the container is not running', () => {
   const { env } = p4World();
   const r = run('run-debt-p4.sh', env, ['--plan']);
