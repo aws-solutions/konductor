@@ -34,8 +34,8 @@ use workflow_adapters::run_events::RunEvents;
 use workflow_adapters::run_lock::Peek;
 use workflow_adapters::{
     config_folders, find_program, resolve_harness, FileAgentCatalog, FileRunLock, FileRunStore,
-    FileTrustStore, HarnessChoice, InstalledFiles, Library, Scope, Script, SimulatedClock,
-    StdTerminal, SystemClock, SystemLauncher, NO_TIMEOUT_WARNING,
+    FileSource, FileTrustStore, HarnessChoice, InstalledFiles, Library, Scope, Script,
+    SimulatedClock, StdTerminal, SystemClock, SystemLauncher, NO_TIMEOUT_WARNING,
 };
 use workflow_core::events::ConsoleTaps;
 use workflow_core::ports::{RunLock, Terminal, TrustStore};
@@ -316,6 +316,9 @@ pub(super) fn view(
         root: name.clone(),
         source: found.source.clone(),
         scope: found.scope,
+        // A new file is always a project file, whatever folder the opened one came from. Without a project the page is
+        // told how to get one when it tries.
+        new_files: new_files(cwd, home, &run_root),
         // Where the run state is read. With no project root no run starts, so the working folder only has to be a
         // place where there is nothing to read.
         project_root: run_root.unwrap_or_else(|_| cwd.to_path_buf()),
@@ -458,6 +461,26 @@ fn lookup_context<'a>(base: &Context<'a>, root: &'a Result<PathBuf, String>) -> 
     Context {
         project_root: root.as_deref().unwrap_or(base.cwd),
         ..*base
+    }
+}
+
+/// Where a new file goes: the project's workflow folder, or the sentence for the `fix` of a create that has no such
+/// folder. The sentence says what to do about the cause, which is not the one that a refused run gives.
+fn new_files(
+    cwd: &Path,
+    home: Option<&Path>,
+    run_root: &Result<PathBuf, String>,
+) -> Result<FileSource, String> {
+    match run_root {
+        Ok(root) => Ok(FileSource::under(root)),
+        Err(_) => Err(match find_project_root(cwd, home) {
+            Err(RootError::HomeUnusable) => {
+                "Set HOME to an absolute path, then start `flow view` again.".to_string()
+            }
+            _ => {
+                "Start `flow view` in a project, a folder that has a .konductor folder.".to_string()
+            }
+        }),
     }
 }
 
@@ -1037,6 +1060,29 @@ mod tests {
             assert!(out.is_empty(), "{name}");
             assert_eq!(err, format!("konductor flow: {sentence}\n"), "{name}");
         }
+    }
+
+    /// The `fix` of a create with no project folder says what to do about its own cause.
+    #[test]
+    fn a_create_with_no_project_is_told_what_to_do_about_its_cause() {
+        let scratch = Scratch::new("new-files", false, false);
+        let home = scratch.home.as_path();
+        let root = run_root(&scratch.repo, Some(home));
+        assert!(new_files(&scratch.repo, Some(home), &root).is_ok());
+
+        let bare = scratch.top.join("bare");
+        std::fs::create_dir_all(bare.join(".git")).unwrap();
+        let root = run_root(&bare, Some(home));
+        assert_eq!(
+            new_files(&bare, Some(home), &root).err().as_deref(),
+            Some("Start `flow view` in a project, a folder that has a .konductor folder.")
+        );
+
+        let root = run_root(&scratch.repo, None);
+        assert_eq!(
+            new_files(&scratch.repo, None, &root).err().as_deref(),
+            Some("Set HOME to an absolute path, then start `flow view` again.")
+        );
     }
 
     fn page_folder(label: &str) -> PathBuf {

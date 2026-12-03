@@ -1250,7 +1250,9 @@ directory or anything bigger is treated as not there, and a link is never follow
   summary or the question. `flow trust --revoke <name>` removes the record. On a workflow that needs no trust (see
   below), `flow trust` says so, exits 0 and writes nothing. There is no repo-wide form.
 
-- `flow view <name>` starts the workflow canvas, a page that edits, checks, saves and runs one workflow, on the loopback
+- `flow view <name>` starts the workflow canvas, a page that edits, checks, saves and runs one workflow, and makes a new
+  one in the project's `.konductor/workflows/` (a session with no project folder answers `no_project`; with no git
+  folder and no `.konductor/`, the working folder is the project), on the loopback
   address (`127.0.0.1`, a port the system picks, never another address) and prints one line:
   `http://127.0.0.1:<port>/#<code>`. Open it in a browser. It opens no browser itself. The code is in the fragment,
   which a browser never sends to a server. It works once and for 60 seconds, so open the address at once, or stop the
