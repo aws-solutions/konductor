@@ -46,6 +46,7 @@ export function RunFloor({
   ended = false,
   checks = NO_CHECKS,
   checksFailure,
+  runJoined = false,
   spans = NO_STAGE_SPANS,
   nowMs = 0,
   focusRequest = 0,
@@ -98,6 +99,11 @@ export function RunFloor({
   checks?: readonly CheckRow[];
   /** Why the states of those checks could not be read, if that happened. */
   checksFailure?: string | undefined;
+  /**
+   * Whether the page joined the run rather than starting it, so its stage
+   * times are counted from the join.
+   */
+  runJoined?: boolean;
   /** What the page watched of each stage, from `useStageClock`. */
   spans?: StageSpans;
   /** The time the elapsed figures are read against, in milliseconds. */
@@ -219,6 +225,7 @@ export function RunFloor({
             runFinished={runFinished}
             checks={stageCheckRows(shown.name, checks)}
             reasonSentence={reasonSentence}
+            runJoined={runJoined}
             spans={spans}
             nowMs={nowMs}
             rows={rows}

@@ -62,6 +62,16 @@ export function goalIsOfThisRun(
 }
 
 /**
+ * Whether the page took up a run the server already had, so every stage time
+ * it shows is counted from the moment it joined and not from the stage's own
+ * start. A run this page started is timed from its start, and a run it never
+ * followed has no time at all.
+ */
+export function runWasJoined(start: RunStart): boolean {
+  return start.kind === 'going' && start.joined;
+}
+
+/**
  * Whether Run can be pressed: no start is in flight, no run is being
  * followed unless it has ended, the outcome of the last start is known, and
  * the goal and the params are ones the API takes.

@@ -53,6 +53,7 @@ function floor(
     workflowOfThisRun = true,
     harness = 'kiro-cli',
     harnessOfThisRun = true,
+    runJoined = false,
     checksFailure,
   }: {
     runId?: string;
@@ -61,6 +62,7 @@ function floor(
     workflowOfThisRun?: boolean;
     harness?: string;
     harnessOfThisRun?: boolean;
+    runJoined?: boolean;
     checksFailure?: string;
   } = {},
 ) {
@@ -69,6 +71,7 @@ function floor(
       workflow={HELLO_VIEW}
       harness={harness}
       harnessOfThisRun={harnessOfThisRun}
+      runJoined={runJoined}
       text={HELLO_TEXT}
       workflowOfThisRun={workflowOfThisRun}
       run={run}
@@ -583,12 +586,23 @@ describe('RunFloor drawing a run it is not the file of', () => {
   });
 
   it('says the time it shows is counted from when the page began watching', () => {
-    drawElsewhere({ harnessOfThisRun: false });
+    drawElsewhere({ runJoined: true });
     const agent = screen.getByRole('tabpanel', { name: 'Agent' });
 
     expect(
       within(agent).getByText(/counted from when this page began watching/),
     ).toBeTruthy();
+  });
+
+  // An unread harness says nothing about the clock, so the two notes are no
+  // longer tied: a run this page started is timed from its own start.
+  it('says nothing about the time when only the harness is unread', () => {
+    drawElsewhere({ harnessOfThisRun: false });
+    const agent = screen.getByRole('tabpanel', { name: 'Agent' });
+
+    expect(
+      within(agent).queryByText(/counted from when this page began watching/),
+    ).toBeNull();
   });
 
   it('shows no time for a stage it never saw start', () => {
