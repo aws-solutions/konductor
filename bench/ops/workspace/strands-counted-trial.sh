@@ -169,8 +169,9 @@ main() {
     out=$(mktemp -d "$outroot/strands-trial-$ts.XXXXXX")
     local -a paid=("${run_args[@]}" --model "$model" --budget-usd "$cap" --aws-profile "$profile"
       --plant-release "$rel" --plant-release-sha256 "$sha" --extra-tasks "$rel/tasks" "${iso[@]}")
-    LD_LIBRARY_PATH="$ffi" TMPDIR=/tmp node "$checkout/bench/runner/bench.js" "${paid[@]}" --out "$out.prep" --prepare-only > "$logdir/prepare.log" 2>&1 \
-      || stop "prepare-only failed (no model call made): see $logdir/prepare.log"
+    # No --prepare-only here: bench refuses it for Strands arms (run-cmd.js, supports.prepareOnly false; P4 stopped on that
+    # 2026-12-03 22:08). The free checks before a model call are this script's gates and release verify above, and bench's
+    # own plant preflight (release intake, the Strands hook census) runs before the trial starts.
     echo "PAID: one trial on $model, at most USD $cap"
     LD_LIBRARY_PATH="$ffi" TMPDIR=/tmp nice -n 19 node "$checkout/bench/runner/bench.js" "${paid[@]}" --out "$out" > "$logdir/bench.log" 2>&1 || true
   fi
@@ -215,7 +216,6 @@ PY
   set -e
   mkdir -p "$logdir/run" && cp -r "$out/." "$logdir/run/" 2>/dev/null || true
   (cd "$outroot" && chmod -R u+rwX "$(basename "$out")" && find "$(basename "$out")" -delete) || echo "note: could not remove $out"
-  if [ -d "$out.prep" ]; then (cd "$outroot" && chmod -R u+rwX "$(basename "$out").prep" && find "$(basename "$out").prep" -delete) || true; fi
   if [ "$dry" = 1 ]; then
     (cd "$outroot" && chmod -R u+rwX "$(basename "$dest")" && find "$(basename "$dest")" -delete) || echo "note: could not remove $dest"
     echo "release (dry, removed): $rid signed with a throwaway key, SHA-256 $sha; the owner's key gives another SHA"

@@ -75,7 +75,8 @@
 # D-366). debt-batches moves adbcb6908 to ae2fab0cf: P4 runs the Strands trial with --not-counted (gates reported, the load
 # gate kept, unsandboxed, the verdict asks for a trial not counted only for the sandbox and the host). Wave 1 stays done.
 # Then (Fable's two changes) to 27483f31c: P4's Strands lines and done mark say NOT COUNTED, and the verdict requires the
-# run's HOME to be its own (startup.json homeIsolated).
+# run's HOME to be its own (startup.json homeIsolated). Then (22:08, D-367) to bcf8272f4: no --prepare-only on the Strands
+# paid path, which bench refuses for Strands arms.
 # NEW_HASH is the pass 9 arm e978eb0f999a (built 2026-12-01 from the stack top 289ceaabc, PR 430; pass 8 57e487c3199a is retired and moves aside); NEW_Q and NEW_T hold it. The
 # owner runs this only after Fable's AGREE FREEZE of that hash; set to PENDING, the restart refuses.
 # Test overrides (each needs a test OWN_LOCK, D-332): RA_KP_TO, RA_KP_WORK (--switch-kp), RA_QSTART_WAIT, RA_OLD, RA_OLD_T, RA_NEW_Q, RA_NEW_T, RA_NEW_HASH, RA_FU,
@@ -93,7 +94,7 @@ OLD_T=${RA_OLD_T:-f85074435d36f6488f97699ce5ed89e2d1975c75}
 NEW_Q=${RA_NEW_Q:-f61f2a81c9441d91be12c19c1192436a6beda416}
 NEW_T=${RA_NEW_T:-0e893a58834480d66be191aa30c35380aff093ad}
 NEW_R=${RA_NEW_R:-5d70d484c946b5c6f268155f8de18625fd1389e0}
-NEW_DB=${RA_NEW_DB:-27483f31c71a277e07e022a24e7036d73089ebab}
+NEW_DB=${RA_NEW_DB:-bcf8272f4db0a92be08bf3df433f929ab2dadb9e}
 NEW_PR=${RA_NEW_PR:-387402af45a71182444c03f0bdad5dd74f08487f}
 # RA_SAFE: the files a move may change under a study's finished runs (the kiro-cli preflight retry), one extended regex.
 RA_SAFE='^bench/(plugins/kiro-cli/harness[.]js|runner/lib/login-check[.]js|runner/lib/transient[.]js|runner/test/kiro-preflight-retry[.]test[.]js|sdk/index[.]js)$'
