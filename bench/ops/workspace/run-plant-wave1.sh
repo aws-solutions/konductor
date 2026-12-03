@@ -49,6 +49,9 @@ main() {
   "$docker" container inspect -f '{{.State.Running}}' "$name" 2>/dev/null | grep -qx true \
     || stop "the container $name is not running: bash quiet-host.sh start (see bench/ops/quiet-host/README.md); nothing started"
 
+  # A removed host checkout leaves the bind mount empty inside (2026-12-03 15:24): say so, and how to renew the container.
+  "$docker" exec "$name" test -f /work/konductor/bench/scripts/plant-wave.sh \
+    || stop "the container's /work/konductor has no bench/scripts/plant-wave.sh: its host checkout was removed or moved; recreate it, then bash quiet-host.sh renew; nothing started"
   plan=$("$docker" exec "$name" bash /work/konductor/bench/scripts/plant-wave.sh 1 --plan 2>&1) \
     || stop "wave 1 --plan failed inside $name: $plan"
   printf '%s\n' "$plan" | grep -E '^(part|wave 1 total)'

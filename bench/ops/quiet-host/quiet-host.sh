@@ -12,6 +12,7 @@
 #   bash quiet-host.sh wave N         # plant-wave.sh N inside (N 1 to 4; --plan / --prepare-only pass through)
 #   bash quiet-host.sh shell          # a shell inside
 #   bash quiet-host.sh stop           # remove the container (the wave dir on the host stays)
+#   bash quiet-host.sh renew [--plan] # remove and start the container again with its own mounts, then login and check
 #
 # Inputs (env): QH_CHECKOUT a konductor checkout of feat/bench-pilot-nk for the run (not the ops checkout; it is
 # mounted read-write); QH_CS the private counted-set folder (read-only); QH_NORMAL the folder of plant-n*.json normal
@@ -27,7 +28,7 @@ NAME=konductor-quiet
 R_IN=/var/tmp/plant-counted-r1
 stop() { printf 'STOP: %s\n' "$*" >&2; exit 1; }
 
-usage() { sed -n '8,16p' "${BASH_SOURCE[0]}" | sed 's/^# //'; }
+usage() { sed -n '8,17p' "${BASH_SOURCE[0]}" | sed 's/^# //'; }
 [ $# -ge 1 ] || { usage >&2; exit 64; }
 CMD=$1; shift
 
@@ -73,6 +74,45 @@ run_args() {
     "$IMAGE" sleep infinity)
 }
 
+# renew [--plan]: a container whose host checkout was removed keeps an empty /work/konductor (a bind mount holds the old,
+# deleted folder; recreating the folder does not reach it), so wave 1 stopped on 2026-12-03 15:24 with "plant-wave.sh: No
+# such file". The fix is a new container. Every QH_* not set is read from the running container's own mounts, so the new
+# one gets the same five. It refuses while a wave or bench run runs inside, or while the host checkout has no
+# bench/scripts/plant-wave.sh; it prints every step; --plan stops there. Then: remove, start, login (device code), check.
+renew() {
+  local plan=${1:-} m d s busy
+  if "$DOCKER" container inspect -f '{{.State.Running}}' "$NAME" 2>/dev/null | grep -qx true; then
+    while IFS='=' read -r d s; do
+      case "$d" in
+        /work/konductor) [ -n "$CHECKOUT" ] || CHECKOUT=$s ;;
+        /work/plant-counted-set) [ -n "$CS" ] || CS=$s ;;
+        /work/normal) [ -n "$NORMAL" ] || NORMAL=$s ;;
+        "$R_IN") [ -n "${QH_R:-}" ] || R=$s ;;
+        /opt/kiro-cli) m=$s ;;
+      esac
+    done < <("$DOCKER" container inspect -f '{{range .Mounts}}{{.Destination}}={{.Source}}{{"\n"}}{{end}}' "$NAME")
+    if [ -z "$KIRO" ] && [ -n "${m:-}" ]; then
+      KIRO=$m/$(basename "$("$DOCKER" container inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$NAME" | sed -n 's/^PLANT_KBIN=//p')")
+    fi
+    [ -n "${QH_RID:-}" ] || RID=$(basename "$R")
+    busy=$("$DOCKER" exec "$NAME" pgrep -af 'plant-wave[.]sh|bench[.]js (run|plant)' 2>/dev/null) || true
+    [ -z "$busy" ] || stop "a run runs inside the container ($busy): wait for it to end; nothing removed"
+    echo "nothing runs inside: ok"
+  fi
+  [ -f "$CHECKOUT/bench/scripts/plant-wave.sh" ] || stop "the checkout $CHECKOUT has no bench/scripts/plant-wave.sh: recreate it (git worktree add --detach $CHECKOUT <commit>) first; nothing removed"
+  echo "checkout: $CHECKOUT (mounted at /work/konductor; bench/scripts/plant-wave.sh: present)"
+  inputs_ok; run_args
+  echo "1. remove the container $NAME"
+  echo "2. start it again with the same five mounts: $DOCKER ${RUN_ARGS[*]}"
+  echo "3. kiro-cli login inside (device code)"
+  echo "4. the quiet-host check, which must end YES"
+  [ "$plan" = --plan ] && { echo "plan only: nothing removed or started"; return 0; }
+  "$DOCKER" rm -f "$NAME"
+  "$DOCKER" "${RUN_ARGS[@]}"
+  "$DOCKER" exec -it "$NAME" bash -lc '"$PLANT_KBIN" login'
+  "$DOCKER" exec "$NAME" bash -lc "$CHECK" | tee /dev/stderr | grep -q 'counted plant run here: YES' || stop "the quiet-host check did not end YES"
+}
+
 CHECK="unshare -Urm true && echo sandbox-ok && node /work/konductor/bench/runner/bench.js plant-host-check --release $R_IN/release --release-sha256 \$(cat $R_IN/release.sha256) --plant-python /opt/venv/bin/python --kiro-bin \$PLANT_KBIN --out $R_IN"
 
 case "$CMD" in
@@ -92,5 +132,6 @@ case "$CMD" in
     "$DOCKER" exec -it "$NAME" bash /work/konductor/bench/scripts/plant-wave.sh "$@" ;;
   shell) "$DOCKER" exec -it "$NAME" bash ;;
   stop) "$DOCKER" rm -f "$NAME" ;;
+  renew) [ $# = 0 ] || [ "$1" = --plan ] || { usage >&2; exit 64; }; renew "${1:-}" ;;
   *) usage >&2; exit 64 ;;
 esac

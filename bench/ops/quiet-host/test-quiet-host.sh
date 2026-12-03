@@ -98,4 +98,42 @@ for pkg in pytest pytest-timeout pluggy iniconfig packaging pygments; do
 done
 [ "$(grep -cv -e '^#' -e '^$' "$REQ")" = 6 ] || fail "pytest-requirements.txt holds lines other than the six hashed pins"
 echo "case 6 ok: shellcheck, ripgrep and pytest are pinned by sha256"
+
+# 7. renew (2026-12-03: the host checkout the container mounts was removed, so /work/konductor went empty and wave 1
+# stopped): it reads the running container's mounts for any QH_* not set, refuses while a wave or bench run runs inside or
+# while the host checkout has no plant-wave.sh, prints every step; --plan runs nothing more; then rm, run, login, check.
+mkdir -p "$T/co/bench/scripts"; touch "$T/co/bench/scripts/plant-wave.sh"
+cat > "$T/docker2" <<S
+#!/bin/sh
+printf '%s\n' "\$*" >> "$T/docker2.log"
+case "\$*" in
+  *"container inspect"*Mounts*) printf '%s\n' "/work/konductor=$T/co" "/work/plant-counted-set=$T/cs" "/work/normal=$T/normal" "/var/tmp/plant-counted-r1=$T/r" "/opt/kiro-cli=$T/kiro" ;;
+  *"container inspect"*Running*) echo true ;;
+  *"container inspect"*Env*) echo "PLANT_KBIN=/opt/kiro-cli/kiro-cli" ;;
+  *"exec konductor-quiet pgrep"*) [ -n "\${BUSY:-}" ] && echo "77 node /work/konductor/bench/runner/bench.js plant-run"; [ -n "\${BUSY:-}" ] ;;
+  *"plant-host-check"*) echo "counted plant run here: YES" ;;
+esac
+exit 0
+S
+chmod +x "$T/docker2"
+rn() { env -u QH_CHECKOUT -u QH_CS -u QH_NORMAL -u QH_R -u QH_KIRO QH_DOCKER="$T/docker2" bash "$HERE/quiet-host.sh" renew "$@"; }
+: > "$T/docker2.log"
+rn --plan > "$T/renew.txt" 2>&1 || fail "renew --plan: $(cat "$T/renew.txt")"
+for want in "checkout: $T/co (mounted at /work/konductor; bench/scripts/plant-wave.sh: present)" 'nothing runs inside: ok' \
+  '1. remove the container konductor-quiet' '2. start it again with the same five mounts' '3. kiro-cli login inside' '4. the quiet-host check, which must end YES'; do
+  grep -qF -- "$want" "$T/renew.txt" || fail "renew --plan lacks '$want': $(cat "$T/renew.txt")"
+done
+grep -q '^rm \|^run \|login' "$T/docker2.log" && fail "renew --plan removed, started or logged in: $(cat "$T/docker2.log")"
+BUSY=1 rn --plan > "$T/renew.txt" 2>&1 && fail "renew must refuse while a bench run runs inside"
+grep -q 'runs inside the container' "$T/renew.txt" || fail "busy refusal: $(cat "$T/renew.txt")"
+rm "$T/co/bench/scripts/plant-wave.sh"
+rn --plan > "$T/renew.txt" 2>&1 && fail "renew must refuse a checkout without plant-wave.sh"
+grep -q 'has no bench/scripts/plant-wave.sh' "$T/renew.txt" || fail "missing-checkout refusal: $(cat "$T/renew.txt")"
+touch "$T/co/bench/scripts/plant-wave.sh"
+: > "$T/docker2.log"
+rn > "$T/renew.txt" 2>&1 || fail "renew: $(cat "$T/renew.txt")"
+[ "$(grep -o '^rm -f konductor-quiet\|^run -d --name konductor-quiet\|^exec -it konductor-quiet bash -lc\|^exec konductor-quiet bash -lc' "$T/docker2.log" | paste -sd'|' -)" = 'rm -f konductor-quiet|run -d --name konductor-quiet|exec -it konductor-quiet bash -lc|exec konductor-quiet bash -lc' ] \
+  || fail "renew order (rm, run, login, check): $(cat "$T/docker2.log")"
+grep -q "^run .*$T/co:/work/konductor .*$T/r:/var/tmp/plant-counted-r1" "$T/docker2.log" || fail "renew run lacks the mounts read from the old container: $(cat "$T/docker2.log")"
+echo "case 7 ok: renew"
 echo "all quiet-host cases passed"
