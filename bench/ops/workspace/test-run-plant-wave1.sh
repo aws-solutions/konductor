@@ -102,7 +102,9 @@ DK_NOCALL=1 run; rc=$?
   && ok "a wave that stops before any agent call is ledgered at 0" || { bad "no-call wave (rc $rc)"; cat "$T/out.txt" "$T/ledger.tsv"; }
 # 6c. a rerun moves such an out dir aside (kept, with its log), then runs the wave
 run; rc=$?
-[ "$rc" = 0 ] && [ "$(paid_calls)" = 1 ] && compgen -G "$T/r/out-wave1.no-call-*/runner.log" > /dev/null && compgen -G "$T/r/out-wave1.no-call-*.log" > /dev/null \
+# (kept, never deleted: both start files and the log are still there after the new wave ran; Fable 2026-12-03)
+[ "$rc" = 0 ] && [ "$(paid_calls)" = 1 ] && compgen -G "$T/r/out-wave1.no-call-*/runner.log" > /dev/null && compgen -G "$T/r/out-wave1.no-call-*/.bench-owner.json" > /dev/null \
+  && compgen -G "$T/r/out-wave1.no-call-*.log" > /dev/null \
   && grep -q 'moved aside' "$T/out.txt" && ok "an out dir with no agent call is moved aside and the wave runs" || { bad "no-call move aside (rc $rc)"; cat "$T/out.txt"; }
 # 6d. a wave that failed after a run started, with no summary, counts the full cap and its out dir is never moved
 find "$T/r/out-wave1" -mindepth 1 -delete; rmdir "$T/r/out-wave1"; rm -f "$T/r/out-wave1.log"; rm "$T/ledger.tsv"

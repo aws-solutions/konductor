@@ -156,4 +156,14 @@ grep -q 'writable submounts stay writable inside the sandbox: /var/tmp/plant-cou
 sr12 '"/work/plant-counted-r1 rw,noatime"' > "$T/sr12.txt" 2>&1 || fail "the SR-12 step refused the new layout: $(cat "$T/sr12.txt")"
 grep -qx 'submounts-ok' "$T/sr12.txt" || fail "SR-12 pass line: $(cat "$T/sr12.txt")"
 echo "case 8 ok: the check refuses a writable submount below a sandbox root (SR-12)"
+
+# 9. resource caps (Fable, 2026-12-03): the container has no systemd-run, so the runner's scope caps (walls.js MemoryMax=4G,
+# TasksMax=1024, CPUQuota=200%) never apply; start and renew give docker the same three, and walls.js still holds those values
+WALLS="$HERE/../../runner/lib/plant/walls.js"
+for p in MemoryMax=4G TasksMax=1024 CPUQuota=200%; do grep -q "'$p'" "$WALLS" || fail "walls.js no longer holds $p: change the docker caps with it"; done
+: > "$T/docker.log"; qh start >/dev/null
+grep -q '^run .* --memory 4g --pids-limit 1024 --cpus 2 ' "$T/docker.log" || fail "start lacks the three caps: $(cat "$T/docker.log")"
+grep -q '^run .* --memory 4g --pids-limit 1024 --cpus 2 ' "$T/docker2.log" || fail "renew lacks the three caps: $(cat "$T/docker2.log")"
+rn --plan > "$T/renew.txt" 2>&1 && grep -q -- '--memory 4g --pids-limit 1024 --cpus 2 .*/work/plant-counted-r1' "$T/renew.txt" || fail "renew --plan does not show the caps and the mount: $(cat "$T/renew.txt")"
+echo "case 9 ok: docker caps the container as the runner's scope would"
 echo "all quiet-host cases passed"

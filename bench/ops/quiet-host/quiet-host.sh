@@ -65,11 +65,13 @@ kiro_pin_ok() {
 # The container's own network namespace has no listeners, which the quiet-host gate needs. The two security options let
 # bench's own sandbox (unshare: user, mount and pid namespaces, a fresh /proc) start inside; docker's default seccomp
 # profile and its masked /proc paths block that. The container is not privileged, gets no new privileges, publishes no
-# port and shares no host namespace.
+# port and shares no host namespace. The image has no systemd-run, so the runner's scope caps (walls.js MemoryMax=4G,
+# TasksMax=1024, CPUQuota=200%) never apply inside; docker sets the same three on the whole container instead.
 RUN_ARGS=()
 run_args() {
   RUN_ARGS=(run -d --name "$NAME" --hostname quiet-host
     --security-opt seccomp=unconfined --security-opt systempaths=unconfined --security-opt no-new-privileges
+    --memory 4g --pids-limit 1024 --cpus 2
     -v "$CHECKOUT:/work/konductor" -v "$CS:/work/plant-counted-set:ro" -v "$NORMAL:/work/normal:ro"
     -v "$R:$R_IN" -v "$(dirname "$KIRO"):/opt/kiro-cli:ro"
     -e PLANT_CHECKOUT=/work/konductor -e PLANT_CS=/work/plant-counted-set -e PLANT_NORMAL=/work/normal -e PLANT_R=$R_IN
