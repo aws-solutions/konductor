@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CodeLines, type CodeLine } from './CodeLines';
 
 const LINE_PX = 20;
@@ -73,6 +73,27 @@ describe('CodeLines that follow the end', () => {
 });
 
 describe('CodeLines with resetOn', () => {
+  it('does not jump later when the reset and the jump arrive together', () => {
+    const onFollowChange = vi.fn();
+    const draw = (count: number, resetOn: string, jumpRequest: number) => (
+      <CodeLines
+        lines={linesUpTo(count)}
+        label="Console"
+        followEnd
+        resetOn={resetOn}
+        jumpRequest={jumpRequest}
+        onFollowChange={onFollowChange}
+      />
+    );
+    const view = render(draw(10, 'a', 0));
+    view.rerender(draw(10, 'b', 1));
+    onFollowChange.mockClear();
+
+    view.rerender(draw(12, 'b', 1));
+
+    expect(onFollowChange).not.toHaveBeenCalled();
+  });
+
   it('starts at the first line when the value changes, in the same box', () => {
     const view = render(
       <CodeLines lines={linesUpTo(10)} label="File" resetOn="draft" />,
