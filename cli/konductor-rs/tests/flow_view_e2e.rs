@@ -409,6 +409,33 @@ fn a_run_of_an_untrusted_workflow_is_refused_and_a_trusted_one_runs_to_the_end()
     assert!(body.contains("trust_required"));
 }
 
+/// The params are judged before trust, so an untrusted workflow with a bad param says what is wrong with the param
+/// and not that it needs trust. The entry is handed the result and does not prepare the run again.
+#[test]
+fn a_bad_param_is_answered_before_trust_on_the_real_entry() {
+    let project = Project::new("bad-param");
+    let mut view = project.view();
+    view.sign_in();
+    let undeclared = "{\"params\":{\"goal\":\"g\",\"topic\":\"S3CRETVALUE\"}}";
+    let (status, _, body) = view.call("POST", "/api/run", Some(undeclared));
+    assert_eq!(status, 422, "{body}");
+    let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(json["code"], "bad_params");
+    assert!(
+        json["error"].as_str().unwrap().contains("`topic`"),
+        "{body}"
+    );
+    assert!(!body.contains("S3CRETVALUE"), "{body}");
+    // The same call with a good body reaches the trust question.
+    let good = "{\"params\":{\"goal\":\"g\"}}";
+    let (status, _, body) = view.call("POST", "/api/run", Some(good));
+    assert_eq!(
+        (status, body.contains("trust_required")),
+        (409, true),
+        "{body}"
+    );
+}
+
 /// Whether a process still runs. A zombie that nobody has reaped yet does not count.
 fn alive(pid: u32) -> bool {
     let output = Command::new("/bin/ps")

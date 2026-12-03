@@ -31,6 +31,7 @@ fn stage(name: &str, agent: &str, prompt: Option<&str>) -> Stage {
         outcome: None,
         prompt: prompt.map(str::to_string),
         prompt_file: None,
+        template: None,
     }
 }
 

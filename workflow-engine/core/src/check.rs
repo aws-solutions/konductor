@@ -713,6 +713,7 @@ impl<'a> Checker<'a> {
             outcome: outcome.flatten(),
             prompt,
             prompt_file,
+            template: None,
         })
     }
 

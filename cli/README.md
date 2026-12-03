@@ -1079,7 +1079,7 @@ stdout instead:
 ```bash
 konductor flow check <name> [--json]
 konductor flow show <name> [--json]
-konductor flow run <name> [--harness <kiro-cli|claude|fake>] [--fake-script <path>] [--goal "..."] [--trust <hash>] [--json]
+konductor flow run <name> [--harness <kiro-cli|claude|fake>] [--fake-script <path>] [--goal "..."] [--param name=value]... [--trust <hash>] [--json]
 konductor flow trust <name> [--yes]
 konductor flow trust --revoke <name>
 konductor flow view <name> [--harness <kiro-cli|claude|fake>] [--fake-script <path>]
@@ -1137,8 +1137,13 @@ directory or anything bigger is treated as not there, and a link is never follow
   session reports that it ran past the 30-minute limit. The time a stage took is recorded for information and never
   blocks a stage that finished. The checks in `intent.accept` are recorded as `deferred`; nothing runs
   them yet. `--goal` sets the goal, at most 2048 characters, and without it the workflow's default goal is used. A
-  `--goal` that is empty or only white space is a usage error, and so is a rendered stage prompt over 100 KiB. Each
-  stage prints a line such as `stage plan: passed`, and the last line is `run <run-id>: passed` or `halted`. On the
+  `--goal` that is empty or only white space is a usage error, and so is a rendered stage prompt over 100 KiB.
+  `--param name=value` gives a param that the workflow declares, once for each param. A param left out takes its
+  default, and a `required` one with no default must be given. An argument with no `=`, a name that is not a param
+  name (`goal` included), a name given twice, a name the workflow does not declare, a value over 65536 characters and a
+  value or prompt that holds a NUL character are usage errors. The limit is in characters, and one command-line
+  argument is limited by the system (about 128 KiB), so a longer value needs the canvas. A message names a param
+  only when its name is short and plain, and never prints a value. Each stage prints a line such as `stage plan: passed`, and the last line is `run <run-id>: passed` or `halted`. On the
   `fake` harness that line ends with ` (harness: fake, no agent ran)`. With `--json` it prints only the run state,
   which names the harness.
 
