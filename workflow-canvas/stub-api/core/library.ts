@@ -4,6 +4,8 @@ import { isMap } from 'yaml';
 import { MAX_TEXT_BYTES } from './contract.ts';
 import { ApiError } from './errors.ts';
 import { CODE_CLEANUP_TEXT } from './library-code-cleanup.ts';
+import { CODE_REVIEW_WORKFLOW_TEXT } from './library-code-review-workflow.ts';
+import { CODEBASE_ANALYSIS_TEXT } from './library-codebase-analysis.ts';
 import { PRE_CR_CRITIQUE_TEXT } from './library-pre-cr-critique.ts';
 import { COMPREHENSIVE_SEARCH_TEXT } from './library-comprehensive-search.ts';
 import { CONTEXT_GATHERING_TEXT } from './library-context-gathering.ts';
@@ -51,6 +53,22 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
       "Remove the generated slop from a branch's changed files, then review what is left.",
     status: 'ready',
     text: CODE_CLEANUP_TEXT,
+  },
+  {
+    name: 'library/k-code-review-workflow',
+    title: 'Code review workflow',
+    summary:
+      'Review the changed backend, frontend and infrastructure files with the skill that covers each, then critique the findings.',
+    status: 'ready',
+    text: CODE_REVIEW_WORKFLOW_TEXT,
+  },
+  {
+    name: 'library/k-codebase-analysis',
+    title: 'Codebase analysis',
+    summary:
+      'Report the architecture, principles, patterns, dependencies, quality and technical debt of a codebase, with diagrams.',
+    status: 'ready',
+    text: CODEBASE_ANALYSIS_TEXT,
   },
   {
     name: 'library/k-comprehensive-search',

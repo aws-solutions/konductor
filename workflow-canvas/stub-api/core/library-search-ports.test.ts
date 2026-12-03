@@ -206,6 +206,8 @@ describe('the Library rows of this release', () => {
     expect(SHIPPED_LIBRARY.map((entry) => entry.name)).toEqual([
       'library/k-adversarial-pull-request-review',
       'library/k-code-cleanup',
+      'library/k-code-review-workflow',
+      'library/k-codebase-analysis',
       'library/k-comprehensive-search',
       'library/k-context-gathering',
       'library/k-plan',
