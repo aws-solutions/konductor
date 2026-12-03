@@ -235,6 +235,73 @@ function skillDetails({
   };
 }
 
+/**
+ * The trims a skill's task bank went through (trim.js), from the `trims` of its baseline's task files
+ * (baseline.js loadBaseline `batches`): [{ run_id, date, threshold, min_per_batch, dropped: { <batch>: [task ids] } }],
+ * oldest first. A trim writes one entry per batch it changed, so the entries of one run are put back together here. A
+ * baseline that holds no `trims` gives an empty list: it was never trimmed, or was trimmed before trims were recorded.
+ *
+ * The date is a day, so trims of one day are put in the order each task file lists them in (a file lists its own trims
+ * oldest first), and in key order when no file says which came first. The result does not depend on the order the
+ * batches are listed in.
+ */
+function trimHistory(batches) {
+  const trims = new Map();
+  // key -> the keys listed after it in some task file
+  const followers = new Map();
+  for (const { batch, tasks } of batches) {
+    let previous = null;
+    for (const trim of tasks.trims || []) {
+      const key = JSON.stringify([
+        trim.run_id,
+        trim.date,
+        trim.threshold,
+        trim.min_per_batch,
+      ]);
+      if (!trims.has(key)) {
+        trims.set(key, {
+          run_id: trim.run_id,
+          date: trim.date,
+          threshold: trim.threshold,
+          min_per_batch: trim.min_per_batch,
+          dropped: {},
+        });
+        followers.set(key, new Set());
+      }
+      const dropped = trims.get(key).dropped;
+      dropped[batch] = [...(dropped[batch] || []), ...trim.dropped];
+      if (previous !== null && previous !== key)
+        followers.get(previous).add(key);
+      previous = key;
+    }
+  }
+  const byKey = [...trims.keys()].sort();
+  const days = [
+    ...new Set([...trims.values()].map((trim) => trim.date)),
+  ].sort();
+  return days.flatMap((day) => {
+    const left = byKey.filter((key) => trims.get(key).date === day);
+    const ordered = [];
+    while (left.length) {
+      // The first key no other remaining key is listed before; a clash between files falls back to key order.
+      const index = left.findIndex(
+        (key) => !left.some((other) => followers.get(other).has(key)),
+      );
+      ordered.push(trims.get(left.splice(index === -1 ? 0 : index, 1)[0]));
+    }
+    return ordered;
+  });
+}
+
+/** One trim of trimHistory as a phrase: `run r1 on 2026-12-02 dropped 4 tasks (threshold 4.8, at least 5 per batch)`. */
+function describeTrim(trim) {
+  const count = Object.values(trim.dropped).reduce(
+    (total, ids) => total + ids.length,
+    0,
+  );
+  return `run \`${oneLine(trim.run_id)}\` on ${oneLine(trim.date)} dropped ${count} ${count === 1 ? 'task' : 'tasks'} (threshold ${trim.threshold}, at least ${trim.min_per_batch} per batch)`;
+}
+
 const toCents = (usd) => Math.round(usd * 100) / 100;
 
 /**
@@ -278,7 +345,8 @@ const coverageOf = (reading) => ({
  * The report summary (report.json). Pure. Options:
  *   runId, generatedAt   the run and the time to print
  *   provider             `live` (the default) or `stub`: a stub report says at the top that it is not a measurement
- *   skills               [{ label (labels.js labelSkill), summary (readSkill), details (skillDetails) }] in order
+ *   skills               [{ label (labels.js labelSkill), summary (readSkill), details (skillDetails), trims
+ *                        (trimHistory, default none) }] in order
  *   readings             buildReadingsReport result (its controls and controls_status are used)
  *   spend                spendOf result, or null when the ledger could not be read
  *   warnings             lines to print at the end
@@ -314,7 +382,7 @@ function buildReport({
     pass_rules: readings.rules,
     scales: readings.scales,
     prompt_versions: readings.prompt_versions,
-    skills: skills.map(({ label, summary, details }) => ({
+    skills: skills.map(({ label, summary, details, trims = [] }) => ({
       ...label,
       tasks: summary && !summary.error ? summary.tasks : 0,
       exclusions: summary && !summary.error ? summary.exclusions : [],
@@ -337,6 +405,7 @@ function buildReport({
         summary && !summary.error
           ? { A: summary.A.not_counted, B: summary.B_all.not_counted }
           : null,
+      trims,
       ...details,
     })),
     controls: Object.fromEntries(
@@ -362,6 +431,14 @@ const cell = (text) => {
 const formatRate = (value) =>
   typeof value === 'number' ? `${Math.round(value * 100)}%` : 'n/a';
 const formatUsd = (value) => `$${value.toFixed(2)}`;
+/**
+ * `12 of 15`: the tasks A reads whose with answer loaded the skill, with `, 3 unknown` for those whose with answer is
+ * missing or stale, or `n/a` for a skill that could not be read.
+ */
+const formatLoaded = (loaded) =>
+  !loaded
+    ? 'n/a'
+    : `${loaded.loaded} of ${loaded.attempted}${loaded.unknown ? `, ${loaded.unknown} unknown` : ''}`;
 const formatAgree = (value) =>
   value === null ? 'n/a (one batch)' : value ? 'yes' : 'no';
 
@@ -440,8 +517,8 @@ function labelTable(report) {
   const lines = [
     '## Labels',
     '',
-    '| Skill | Label | Suggested verdict | A gap | B gap | Guard (pooled) | A batches agree |',
-    '| --- | --- | --- | --- | --- | --- | --- |',
+    '| Skill | Label | Suggested verdict | No data because | With loaded (A) | A gap | B gap | Guard (pooled) | A batches agree |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
   ];
   for (const skill of report.skills) {
     const label = report.labels_published
@@ -450,13 +527,19 @@ function labelTable(report) {
     const verdict = report.labels_published
       ? oneLine(skill.verdict)
       : 'withheld';
+    // The reason is part of the label, so it is withheld with it; the loaded count is a coverage figure and is not.
+    const noDataReason = !report.labels_published
+      ? 'withheld'
+      : skill.no_data_reason
+        ? oneLine(skill.no_data_reason)
+        : 'n/a';
     lines.push(
-      `| \`${oneLine(skill.skill)}\` | ${label} | ${verdict} | ${formatReading(skill.A)} | ${formatReading(skill.B)} | ${guardCell(skill.guard)} | ${formatAgree(skill.a_batches_agree)} |`,
+      `| \`${oneLine(skill.skill)}\` | ${label} | ${verdict} | ${noDataReason} | ${formatLoaded(skill.with_loaded)} | ${formatReading(skill.A)} | ${formatReading(skill.B)} | ${guardCell(skill.guard)} | ${formatAgree(skill.a_batches_agree)} |`,
     );
   }
   lines.push(
     '',
-    `A = \`${report.scales.A}\` (the request-only checklist), B = \`${report.scales.B}\` (the rules checklist, over the tasks A reads). Each answer is judged on its own. Gaps are with minus without on the 1 to 5 scale: the mean over the pooled tasks with a 95% t interval. The guard result and "A batches agree" are shown beside the label and change nothing.`,
+    `A = \`${report.scales.A}\` (the request-only checklist), B = \`${report.scales.B}\` (the rules checklist, over the tasks A reads). Each answer is judged on its own. Gaps are with minus without on the 1 to 5 scale: the mean over the pooled tasks with a 95% t interval. "With loaded (A)" is how many of the tasks A reads had a with answer that loaded the skill; a with answer that never loaded it does not count, and one that is missing or stale is shown as unknown. "No data because" is the short reason for a NO DATA skill: \`not read\`, \`not loaded\`, \`judging not finished\`, \`too few tasks\`, \`stale judgments\` or \`rules stale\`. The guard result and "A batches agree" are shown beside the label and change nothing.`,
     '',
   );
   return lines;
@@ -533,6 +616,8 @@ function skillLines(report, skill) {
     lines.push(
       `- Coverage ${reading}: ${coverage.tasks_counted} of ${coverage.tasks} tasks counted; judgments ${coverage.done} of ${coverage.expected} done, ${coverage.pending} pending (${coverage.stale} stale), ${coverage.waiting} waiting, ${coverage.not_loaded} not loaded, ${coverage.ineligible} not eligible, ${coverage.other_arm_unusable} other arm unusable.`,
     );
+  if (skill.trims.length)
+    lines.push(`- Trims: ${skill.trims.map(describeTrim).join('; ')}.`);
   for (const [reading, rows] of Object.entries(skill.not_counted))
     for (const row of rows)
       lines.push(
@@ -627,6 +712,7 @@ module.exports = {
   seatAgreement,
   itemLosses,
   skillDetails,
+  trimHistory,
   spendOf,
   buildReport,
   renderReportMarkdown,

@@ -188,8 +188,21 @@ This example is cut short. A valid file has at least 5 tasks, each with 5 to 8 r
 | `rubric`                  | 5 to 8 items.                                                                                                                  | Fewer than 5 makes each item weigh too much. More than 8 is hard for a judge to apply evenly.       |
 | each rubric item          | 12 to 400 characters, one item per rule outcome, checkable in any output format.                                               | Under 12 is a label, not a checkable statement. Over 400 is usually several statements in one.      |
 | `why_skill_matters`       | Optional text.                                                                                                                 | A note for the reviewer, never shown to the agent or a judge.                                       |
+| `trims`                   | Optional list, written by `trim` (see Trimming easy tasks). Each entry is described below.                                     | The tasks that left this batch, so a report can say which trims a task bank went through.           |
 
 A prompt "names the skill" when the skill's name appears as a whole word. A hyphenated name such as `brew-log` is caught anywhere. A single-word name such as `verification` is caught when it is in quotes or next to the word "skill", because it is also an ordinary word.
+
+`trims` is absent from a file that was never trimmed, and from every file trimmed before the field existed; both stay valid and no reader needs it. Each entry holds the fields below, all required, and nothing else is allowed. The trim writes one entry for each batch it changes:
+
+| Field           | Rule                                                                   | Why                                                               |
+| --------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `run_id`        | A valid name (see above): the run whose judgments decided the trim.    | Names the evidence. The file is committed, so the name is public. |
+| `threshold`     | A number from 1 to 5: the `--threshold` the trim used.                 | Says how easy "easy" was.                                         |
+| `min_per_batch` | A whole number of at least 5: the `--min-per-batch` the trim used.     | Says how small the batch was allowed to get.                      |
+| `date`          | A real date written `YYYY-MM-DD`; `trim` writes the UTC day.           | Dates the trim.                                                   |
+| `dropped`       | At least one task id, each a valid name and none still in `scenarios`. | The tasks that left this batch. An id listed twice is refused.    |
+
+The history sits in the task file, not in a file of its own, because the trim already rewrites that file, the manifest already hashes it and the format check already reads it; a separate file would be a new kind of baseline file for the layout, the manifest and the loader to know about.
 
 ### Bucket sidecar: `bench/baselines/<skill>/tasks-<batch>.buckets.json`
 
@@ -908,6 +921,19 @@ The two files are written through temporary files: each goes to a temporary file
 
 A skill is `NO DATA` instead, with every reason listed, when a reading counts fewer than 12 of every 16 of its tasks (a task excluded from A is a task A does not count), when a judgment of either reading is stale, when a batch was not read (no judge job in it), when `plan` does not run the skill, or when A has no interval. A batch whose reading B waits for a refreshed baseline (`SKILL.md` or the batch changed after the rules were written) is still read by A: the skill is labeled from A alone, with B treated as having no interval, so it is `NO DATA` only when A contains 0, and the reason names the batch. The rules read the unrounded interval ends, so an end of exactly 0 is neither above nor below 0. The rules text is kept in the code (`LABEL_RULES`, dated) and printed in the report. A label is a reading of one run, not a keep or prune verdict, and the report says so at the top.
 
+So that a reader sees why a skill has no label without opening its section, the label table of `report.md` has two columns that read what the readings already hold and add no judging. **With loaded (A)** is `<loaded> of <attempted>`: of the tasks reading A reads, how many had a with answer that loaded the skill. A with answer stored as not loaded never counts, whatever the judges would have said of it. A with answer that is missing or stale, or whose request-only checklist is, is not known to have loaded, so it is not counted as loaded; it is shown as `<loaded> of <attempted>, <n> unknown`. **No data because** is one short phrase for a `NO DATA` skill, the short form of the first reason in its list (`n/a` for a skill that has a label):
+
+| Phrase                 | Meaning                                                                                                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `not read`             | `plan` does not run the skill, the skill could not be read, or a batch has no judge job.                                                                            |
+| `not loaded`           | A reading counts too few tasks, and the tasks whose with answer never loaded the skill are enough to account for it: counting them would reach 12 of every 16.      |
+| `judging not finished` | A reading counts too few tasks, and the tasks that still have a judgment to make or one that waits would reach 12 of every 16 once judged. Run the judge job again. |
+| `too few tasks`        | A reading counts too few tasks for any other cause (an answer that is not eligible, a seat short of judgments), or A or B has fewer than 2 counted tasks.           |
+| `stale judgments`      | A judgment of either reading was made from other inputs and is not read.                                                                                            |
+| `rules stale`          | Reading B waits for a refreshed baseline, and A's interval contains 0, so A alone cannot give a label.                                                              |
+
+`report.json` holds both per skill: `with_loaded` (`{ "loaded": n, "attempted": m, "unknown": u }`, null for a skill that could not be read) and `no_data_reason` (the phrase, null for a skill that has a label). `report.md` withholds `No data because` with the label when the controls fail, and shows `With loaded (A)` always, because it is a coverage figure.
+
 Beside each label, and changing nothing: the pooled guard result (the per-task guard gaps of every batch with guard data, with a 95% t interval, and `loss` when any batch has one) and `a_batches_agree`, true when A's mean gap has the same sign in every batch (null with one batch).
 
 Each skill also gets a suggested verdict, read from the same pooled readings as the label. It is a suggestion for the maintainer, who makes the final call. "Mean" is the pooled mean gap, and the first match wins:
@@ -918,7 +944,7 @@ Each skill also gets a suggested verdict, read from the same pooled readings as 
 | 2     | `prune`           | A's upper end is below 0.                                |
 | 3     | `lean keep`       | A's mean is -0.10 or more and B's mean is +0.50 or more. |
 | 4     | `lean prune`      | A's mean is -0.10 or less, or B's mean is under +0.30.   |
-| 5     | `close call`      | Anything else, including a B with no mean.               |
+| 5     | `close call`      | Anything else.                                           |
 
 A `NO DATA` skill gets `no data`. The cut points -0.10, +0.30 and +0.50 are a maintainer's choice, not a statistical test. Each verdict comes with one action: a `prune` or `lean prune` with B's mean at +0.50 or more says to fix the rules that cost task quality, or prune, because the answers follow the skill but the task result is worse. The rules text is kept in the code (`VERDICT_RULES`, dated) and printed in the report. `report.md` shows the skills under each verdict before the labels, a verdict column in the label table, and the verdict with its action in each skill's section; `report.json` holds `verdict`, `verdict_why` and `verdict_action` per skill. The verdicts are withheld from `report.md` exactly when the labels are.
 
@@ -926,6 +952,8 @@ A `NO DATA` skill gets `no data`. The cut points -0.10, +0.30 and +0.50 are a ma
 
 - **Seats agree.** How many counted tasks had every counted seat vote the same way: `WITH` when the seat scored the with answer higher, `WITHOUT` when lower, `TIE` when the same.
 - **Item losses** (reading B). The rules checklist items where a seat gave the with answer a lower label than the without answer more often than a higher one, worst first.
+
+A skill's task bank can have been trimmed (see Trimming easy tasks), which changes what its readings are made of. When the skill's task files carry `trims`, its section in `report.md` has one line, `- Trims: run <id> on <date> dropped <n> tasks (threshold <t>, at least <m> per batch)`, with one such phrase for each trim, oldest first and separated by `;` (trims of one day keep the order the task files list them in); the entries one trim wrote in several batches are one trim. `report.json` holds the same as `trims` per skill: `[{ run_id, date, threshold, min_per_batch, dropped: { <batch>: [task ids] } }]`, an empty list when there are none. No `trims` can mean the bank was never trimmed, or was trimmed before the history was recorded.
 
 The label entries in `report.json` (`A`, `B`, `B_all`) hold the printed interval (`t_interval`, 4 decimals) and the unrounded one the rules read (`t_interval_exact`). The `why` of a label prints an interval end with 2 decimals, or with 2 significant digits when the end is not 0 but would print as `+0.00` or `-0.00`. The coverage line of each reading in `report.md` lists every judgment state, `other arm unusable` included, so the counts add up to the expected judgments.
 
@@ -972,6 +1000,8 @@ node scripts/bench/bench.js trim --run <run-id> [--skills a,b] [--threshold 4.8]
 | `--list-kept`         | off                       | Adds `kept_ids`, the ids of the tasks that stay, to each batch of the printed line. The line is long for many skills.                                                                              |
 
 `trim` reads the same stored judgments `report` reads (the reading A judge jobs, counted the same way) and drops each easy task from `bench/baselines/<skill>/tasks-<batch>.json` and from its `.buckets.json`. A task with no counted reading A judgment, such as an excluded one, is never dropped. It writes each file through a temporary file and a rename, rewrites `MANIFEST.json`, runs the manifest check and prints one JSON line: for each skill and batch the number of tasks `kept` (and with `--list-kept` their ids as `kept_ids`), the `dropped` tasks (id, `without_mean` and `with_mean`) and the `restored` ones (easy tasks kept to reach the minimum). A batch whose dropped tasks held the last checklist item of a rule also has `rules_emptied`, the ids of those rules: reading B pools the batches of a skill, so a rule that another batch still has items for is read from there. It spends nothing and calls no model.
+
+Each task file `trim` rewrites also gains an entry in its optional `trims` list (see the task file format above): the run id, the threshold and minimum it used, the date and the ids of the tasks it dropped from that batch. The entry goes into the same temporary-file write, the same rename and the same manifest refresh as the task files, so the history and the tasks cannot disagree. A batch the trim leaves alone gets no entry, and `--dry-run` records nothing. `report` reads the entries back, so a skill's section says which trims its task bank went through; the baselines trimmed before the field existed have no entries and show no line.
 
 If a write fails part way (a full disk, for example), the files already replaced are written back one at a time from their old text and the error is the one that came first (exit 74). A file that could not be put back is named on a second `error:` line after the I/O error, and `git checkout -- bench/baselines` repairs it. The same command repairs the baselines after a `trim` that was killed (SIGINT or SIGKILL) between two renames, which nothing handles.
 
