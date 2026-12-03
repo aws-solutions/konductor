@@ -5,6 +5,7 @@
 # (run-refs-split.sh), and only if study R shows that models read references.
 #
 #   bash run-study-t.sh --plan           free, writes nothing: the 40 runs and their cost, the cap and the hard run limit, what it waits for, the gate and every check
+#   bash run-study-t.sh --prepare-only   free, writes only $RT/arms*: builds T's arms (see Arms below), no agent runs
 #   bash run-study-t.sh                  PAID: detaches (setsid nohup) and logs to $LOG; waits, then runs. --foreground: this terminal
 #
 # The 40 runs: 10 tail-fact tasks (for each of the five split skills one fact that lives in the core SKILL.md and one that lives only in a
@@ -13,11 +14,14 @@
 # limit of 7 credits, so 40 runs cost at most 280. A run starts only while its limit is left under the cap, after the pinned kiro-cli 3.7.0 (sha256)
 # and the login are checked, and after the arm trees are checked against the hashes study R recorded.
 #
-# Gate. It starts only when study R's report says models read references: $RR/report/refs-report.json must say WORKS, and a route must have read in
-# at least half of the loaded runs of its arm. The get arm (both routes open) is used when its get_skill route read, else the fs arm; the choice is
-# frozen in $RT at the first start. If study R reports anything else (or no read), this script refuses and says why. It never builds arms: the split arm is
-# the tree study R built and checks, the baseline the frozen v5q arm. The frozen arm hash, and the skills and server commits, are those in study R's
-# manifest ($RMANIFEST), which the arm owner keeps current; none is pinned here.
+# Gate. It starts only when study R's report says models read references: $RREPORT (study R's folder from its manifest, the report named by this
+# manifest's gate.rReport: the re-test's re-scored report, Fable 2026-12-03) must say WORKS, and a route must have read in at least half of the loaded
+# runs of its arm. The get arm (both routes open) is used when its get_skill route read, else the fs arm; the choice is frozen in $RT at the first start.
+# If study R reports anything else (or no read), this script refuses and says why.
+# Arms. T builds its own arms under $RT (refssplit.js build-arms --no-edits): the same trees as study R's, from the frozen v5q arm and the skills and
+# server commits of study R's manifest ($RMANIFEST), but WITHOUT study R's source.edits, whose pointer lines at iam-policy-design STEP 4 and
+# policy-validation STEP 2 T would otherwise test (Fable, 2026-12-03). --prepare-only or the first paid start builds them; each run checks their hashes.
+# The baseline is the frozen v5q arm. None of these is pinned here.
 #
 # Waits, holding no lock (checking every POLL_S seconds): the owner queue and the study chain must be over, the queue summary ending with
 # "queue: all N steps done" (any N) and v5q marked done, and study R must have finished with its report. A queue that ended any other way, or a study R that
@@ -47,7 +51,10 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 . "$HERE/refs-study-lib.sh"
 R=${R:-$(cd "$HERE/../../.." && pwd -P)}
 RT=${RT:-/var/tmp/konductor-refs-tail}
-RR=${RR:-/var/tmp/konductor-refs-split}
+MANIFEST=${MANIFEST:-$R/bench/suites/references-tail.manifest.json}
+RMANIFEST=${RMANIFEST:-$R/bench/suites/references-read-split.manifest.json}
+# Study R's folder is its manifest's (the re-test, /var/tmp/konductor-refs-split-2); the first study R folder is never read.
+RR=${RR:-$(node -p "require('$RMANIFEST').folder")}
 S4=${S4:-/var/tmp/konductor-prompt-fix-v4}
 V5Q=$S4/followup/v5q
 QDIR=${QDIR:-/var/tmp/konductor-owner-queue}
@@ -72,14 +79,12 @@ HS=$R/bench/ops/prompt-fixes/refssplit.js
 BASE_JS=$HS
 STUDY=$R/bench/ops/prompt-fixes/study.js
 V5QP=$R/bench/ops/prompt-fixes/v5q-plan.js
-MANIFEST=${MANIFEST:-$R/bench/suites/references-tail.manifest.json}
-RMANIFEST=${RMANIFEST:-$R/bench/suites/references-read-split.manifest.json}
 # REFS_REFUSED_FILE is a plain shell variable here, never exported: lib.sh's kiro_pinned reads it in this shell, and a detached start (setsid bash \"$0\") would
 # otherwise hand it to its child, whose test-override guard refuses it (the 23:41 start of study T died of exactly that). Only the two manifest paths go to node.
 REFS_REFUSED_FILE=$REFUSED
 export REFS_TAIL_MANIFEST=$MANIFEST REFS_SPLIT_MANIFEST=$RMANIFEST
 RUNS=$RT/runs
-RREPORT=$RR/report/refs-report.json
+RREPORT=$RR/$(node -p "require('$MANIFEST').gate.rReport")
 MODE=paid
 
 say() { if [ "${RT_CHILD:-0}" = 1 ] || [ ! -d "$RT" ]; then echo "[$(date -u +%H:%M)] $*"; else echo "[$(date -u +%H:%M)] $*" | tee -a "$LOG"; fi; }
@@ -145,7 +150,7 @@ refs_run() {
   [ ! -e "$REFUSED" ] || stop "$REFUSED exists: a refused read stopped the studies; fix the install, then remove it by hand"
   kiro_pinned "$KBIN" "$KBIN_PIN"
   [ "$HOST_CHECK" = 0 ] || "$KBIN" whoami > /dev/null 2>&1 || stop "Kiro login expired: run '$KBIN login', then this script again (it resumes)"
-  why=$(node "$HS" check-arms "$RR") || stop "$why"
+  why=$(node "$HS" check-arms "$RT") || stop "$why"
   why=$(base_why); [ -z "$why" ] || stop "$why"
   cap=$(cap_of); lim=$(lim_of)
   read -r here unknown < <(node "$STUDY" spent "$RUNS")
@@ -177,6 +182,25 @@ refs_run() {
   refused_stop
 }
 
+# t_build_arms: T's arms under $RT, once (study R's trees without its edits, the route of each arm checked by buildArms); then their hashes are checked.
+t_build_arms() {
+  local why
+  why=$(base_why); [ -z "$why" ] || stop "$why"
+  if [ ! -s "$RT/arms.json" ]; then
+    node "$HS" build-arms --repo "$R" --frozen "$(node "$HS" frozen-arm "$V5Q")" --out "$RT" --no-edits > "$RT/arms.hashes" || stop "building T's arms failed (see $RT/arms.hashes)"
+    say "T's arms built under $RT/arms without study R's edits (tree hashes in $RT/arms.hashes)"
+  fi
+  why=$(node "$HS" check-arms "$RT") || stop "$why"
+}
+
+# t_prepare_only: the free build of T's arms; no agent runs.
+t_prepare_only() {
+  mkdir -p "$RT"
+  exec 7> "$RT/wait.lock"; flock -n 7 || stop "another run-study-t.sh is waiting or running ($RT/wait.lock)"
+  t_build_arms
+  say "prepare ok: T's arm trees are built and intact"
+}
+
 # run_study: the paid part, after the waits and the gate.
 run_study() {
   local why choice rarm task arm rep
@@ -193,9 +217,8 @@ run_study() {
   exec 6> "$QUEUE_LOCK"; flock -n 6 || stop "the owner queue (or study R) started again ($QUEUE_LOCK); nothing started"
   exec 5> "$RR/wait.lock"; flock -n 5 || stop "study R started again ($RR/wait.lock); nothing started"
   exec 9> "$OWN_LOCK"; flock -n 9 || stop "another prompt-fix step holds $OWN_LOCK; nothing started. Wait for it to end, then rerun"
-  why=$(node "$HS" check-arms "$RR") || stop "$why"
-  why=$(base_why); [ -z "$why" ] || stop "$why"
-  [ -s "$RT/specs.txt" ] || node "$H" specs "$RR" "$rarm" > "$RT/specs.txt" || stop "no arm specs: $(cat "$RT/specs.txt")"
+  t_build_arms
+  [ -s "$RT/specs.txt" ] || node "$H" specs "$RT" "$rarm" > "$RT/specs.txt" || stop "no arm specs: $(cat "$RT/specs.txt")"
   node "$H" prefixes "$RT" > /dev/null || stop "writing the forced-load prefixes failed"
   say "study T: start (R $(git -C "$R" rev-parse --short HEAD 2> /dev/null), cap $(cap_of) credits, hard run limit $(lim_of) a run)"
   while read -r task arm rep; do refs_run "$task" "$arm" "$rep" || break; done < <(node "$H" cells)
@@ -214,6 +237,7 @@ plan() {
   echo "forecast: $(node "$H" forecast)"
   echo "cap: $(cap_of) credits, hard run limit $(lim_of) each; a run starts only with its limit left under the cap; there is no cap flag"
   echo "arms: the split skills on the frozen v5q arm (variant hash $(node "$H" base-hash | cut -c1-12), from study R's manifest, not pinned here): study R's get arm if its get_skill route read, else its fs arm; the baseline is the frozen arm unchanged"
+  echo "study R: $RR, report $RREPORT"
   q=$(queue_state); r=$(r_state)
   echo "waits for (holding no lock, every ${POLL_S}s): the owner queue over with all its steps done (now $q) and study R's report $RREPORT (now $r)"
   if [ -s "$RT/gate.txt" ]; then
@@ -229,21 +253,23 @@ plan() {
   if [ -f "$KBIN" ] && [ "$(sha256sum "$KBIN" | cut -d' ' -f1)" = "$KBIN_PIN" ]; then echo "check: kiro-cli pin: ok"; else echo "check: kiro-cli pin: NO (a paid start would stop)"; fi
   why=$(runner_why); if [ -z "$why" ]; then echo "check: runner fixes D-314 and D-315, clean checkout, --no-telemetry: ok"; else echo "check: $why (a paid start would stop)"; fi
   why=$(base_why); if [ -z "$why" ]; then echo "check: frozen v5q arm, hash of study R's manifest, tree intact: ok"; else echo "check: $why (a paid start would stop)"; fi
-  if [ -s "$RR/arms.json" ]; then why=$(node "$HS" check-arms "$RR") && echo "check: study R's arm trees under $RR: ok" || echo "check: $why"; else echo "check: study R has not built its arms yet ($RR/arms.json)"; fi
+  if [ -s "$RT/arms.json" ]; then why=$(node "$HS" check-arms "$RT") && echo "check: T's arm trees under $RT (study R's trees without its edits): ok" || echo "check: $why"; else echo "check: T's arms not built yet ($RT/arms.json; --prepare-only or the first paid start builds them, free)"; fi
   if [ -e "$OWN_LOCK" ] && ! (exec 8> "$OWN_LOCK" && flock -n 8); then echo "check: $OWN_LOCK: HELD by another prompt-fix step (a start waits for the queue first)"; else echo "check: $OWN_LOCK: free"; fi
   [ "$HOST_CHECK" = 0 ] && return 0
   if "$KBIN" whoami > /dev/null 2>&1; then echo "check: kiro-cli login: ok"; else echo "check: kiro-cli login: NO (run '$KBIN login')"; fi
 }
 
-usage() { echo "usage: bash $0 [--plan | --foreground]  (the cap is fixed; there is no cap flag)"; exit 64; }
+usage() { echo "usage: bash $0 [--plan | --prepare-only | --foreground]  (the cap is fixed; there is no cap flag)"; exit 64; }
 case "$#:${1:-}" in
   0:) ;;
   1:--plan) MODE=plan ;;
+  1:--prepare-only) MODE=prepare ;;
   1:--foreground) MODE=fg ;;
   *) usage ;;
 esac
 case "$MODE" in
   plan) plan ;;
+  prepare) t_prepare_only ;;
   fg) mkdir -p "$RT"; run_study ;;
   paid)
     mkdir -p "$RT"

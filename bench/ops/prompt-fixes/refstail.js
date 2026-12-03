@@ -59,10 +59,10 @@ function gate(report, m = loadManifest()) {
   return { ok: false, reason: `study R decided WORKS but no route read in at least half of the loaded runs of its arm (get_skill route ${share(g.getArm, 'get_skill').toFixed(2)} in ${g.getArm}, file-read route ${share(g.fsArm, 'fs').toFixed(2)} in ${g.fsArm})` };
 }
 
-/** The two arm specs of T under the T arm names, from the arms study R built under rrDir. */
-function armSpecs(rrDir, rArm) {
-  const file = path.join(rrDir, 'arms.json');
-  if (!fs.existsSync(file)) throw new Error(`no arms record at ${file}; study R builds the arms`);
+/** The two arm specs of T under the T arm names, from the arms T built under dir (study R's trees without its edits). */
+function armSpecs(dir, rArm) {
+  const file = path.join(dir, 'arms.json');
+  if (!fs.existsSync(file)) throw new Error(`no arms record at ${file}; run-study-t.sh --prepare-only builds T's arms`);
   const rec = JSON.parse(fs.readFileSync(file, 'utf8'));
   if (!rec.specs[rArm]) throw new Error(`no arm ${rArm} in ${file}`);
   return { 'refs-tail-split': `refs-tail-split=dir:${split.armDir(rec.specs[rArm])}`, 'refs-tail-base': `refs-tail-base=dir:${split.armDir(rec.frozenArm)}` };

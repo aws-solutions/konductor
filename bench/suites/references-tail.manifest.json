@@ -9,7 +9,7 @@
     "note": "The frozen arm hash, the skills commit and the server commit are read from the manifest of study R, which the arm owner updates; study T pins none of them. Its split arm is the tree study R built (the get arm when get_skill reads worked, else the fs arm)."
   },
   "gate": {
-    "rReport": "report/refs-report.json",
+    "rReport": "report-rescored/refs-report.json",
     "decision": "works",
     "routeShare": 0.5,
     "getArm": "refs-split-get",

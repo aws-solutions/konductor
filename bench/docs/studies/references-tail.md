@@ -22,7 +22,7 @@ Ten tasks, two for each split skill: one fact that lives in the core `SKILL.md`,
 
 | Arm | What it is |
 |---|---|
-| `refs-tail-split` | the split skills on the frozen v5q arm: the tree **study R built** for the route it showed working. The get arm (the skills server of the reference-reading pull request, both routes open) when `get_skill` read a reference; else the fs arm (the file-read tool only). |
+| `refs-tail-split` | the split skills on the frozen v5q arm, built by T itself (`run-study-t.sh --prepare-only` or the first start, `refssplit.js build-arms --no-edits`): the same tree as study R's arm for the route it showed working, but **without study R's `source.edits`** (the pointer lines at `iam-policy-design` STEP 4 and `policy-validation` STEP 2 and the two planted codes), so T tests the cores as split (Fable, 2026-12-03). The get arm (the skills server of the reference-reading pull request, both routes open) when `get_skill` read a reference; else the fs arm (the file-read tool only). |
 | `refs-tail-base` | the frozen v5q arm unchanged: the five skills are over the 30,000-character cut, so a loaded body is a short preview. |
 
 The frozen arm hash, the skills commit and the server commit are read from study R's manifest (`bench/suites/references-read-split.manifest.json`), which the arm owner keeps current. Study T pins none of them and builds no arm. Every run starts with the forced-load prefix of the task's skill; the entry agent is `k-architect`.
@@ -31,7 +31,7 @@ The frozen arm hash, the skills commit and the server commit are read from study
 
 ## The gate
 
-Study T starts only when study R's report (`/var/tmp/konductor-refs-split/report/refs-report.json`) says **WORKS** and a route read in at least half of the loaded runs of its arm (`okRuns` of the arm table, per route). The gate lives in `run-study-t.sh` itself, not in the restart script. It has two parts: no REFUSED file exists (checked before the waits, in the gate decision and before every run), and study R's report says models read a reference. The second part, in `bench/ops/prompt-fixes/refstail.js` (`gate`), in order:
+Study T starts only when study R's report says **WORKS** (since 2026-12-03 the re-test's re-scored report, `/var/tmp/konductor-refs-split-2/report-rescored/refs-report.json`: study R's folder from its manifest, the file from this manifest's `gate.rReport`; the first scorer's NO-FOLLOW report is kept as `report-first-scorer/` and never read) and a route read in at least half of the loaded runs of its arm (`okRuns` of the arm table, per route). The gate lives in `run-study-t.sh` itself, not in the restart script. It has two parts: no REFUSED file exists (checked before the waits, in the gate decision and before every run), and study R's report says models read a reference. The second part, in `bench/ops/prompt-fixes/refstail.js` (`gate`), in order:
 
 1. The report must exist. If not, T waits (it never starts before R has run).
 2. `decision.key` must be `works`. Any other decision (`mixed`, `refused`, `no-follow`, `inconclusive`) closes the gate; T refuses and prints R's own decision text and why a tail-fact run would only measure a missing file.
@@ -55,6 +55,7 @@ Everything before the last step is free.
 
 ```
 bash bench/ops/workspace/run-study-t.sh --plan    # the 40 runs and their cost, the cap, the gate state, the waits and every check; writes nothing
+bash bench/ops/workspace/run-study-t.sh --prepare-only   # builds T's arms (free, no agent runs); the plan then shows the arm trees ok
 bash bench/ops/workspace/run-study-t.sh           # PAID: detaches, waits, checks the gate, then runs; tail -f the log it prints
 ```
 

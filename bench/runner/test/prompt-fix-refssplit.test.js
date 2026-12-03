@@ -286,6 +286,24 @@ test('the CLI: check-base, build-arms, check-arms, spec, prefixes and refused', 
   assert.match(r.out, /refs-split-fs refs-split-edge-tls r1: .*outside the workspace/);
 });
 
+test('the CLI: build-arms --no-edits builds the same trees without the manifest edits (study T, Fable 2026-12-03: T tests the cores as split, not with study R pointer lines)', () => {
+  const { repo, source } = mkRepo();
+  const root = mkScratch('refs-split-noedits-');
+  const frozen = mkFrozen(root);
+  // A manifest whose edit has no anchor in the stub repo: a build with edits stops, one with --no-edits does not lay it.
+  const m = path.join(root, 'manifest.json');
+  fs.writeFileSync(m, JSON.stringify({ ...manifest, source: { ...manifest.source, edits: [{ file: `skills/${SKILLS[0]}/SKILL.md`, find: 'no such anchor', replace: 'x' }] } }));
+  const run = (...a) => { try { return { code: 0, out: execFileSync(process.execPath, [path.join(__dirname, '..', '..', 'ops', 'prompt-fixes', 'refssplit.js'), ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, REFS_SPLIT_MANIFEST: m } }) }; } catch (e) { return { code: e.status, out: `${e.stdout}${e.stderr}` }; } };
+  const shas = ['--main', source.mainSha, '--skills', source.skillsSha, '--server', source.serverSha];
+  assert.notEqual(run('build-arms', '--repo', repo, '--frozen', frozen, '--out', path.join(root, 'a'), ...shas).code, 0, 'with edits the missing anchor stops it');
+  const out = path.join(root, 'b');
+  const built = run('build-arms', '--repo', repo, '--frozen', frozen, '--out', out, ...shas, '--no-edits');
+  assert.equal(built.code, 0, built.out);
+  assert.equal(read(path.join(out, 'arms', 'refs-split-fs', 'tree'), 'skills', SKILLS[0], 'SKILL.md'), `split core of ${SKILLS[0]}\n`);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(out, 'arms.json'), 'utf8')).source.edits, [], 'the record says no edit was laid');
+  assert.equal(run('check-arms', out).code, 0);
+});
+
 test('the CLI: cells, forecast, tasks of an arm, prefix and the usage error', () => {
   const run = (...a) => { try { return { code: 0, out: execFileSync(process.execPath, [path.join(__dirname, '..', '..', 'ops', 'prompt-fixes', 'refssplit.js'), ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) }; } catch (e) { return { code: e.status, out: e.stdout + e.stderr }; } };
   const cells = run('cells');

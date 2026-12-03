@@ -10,7 +10,8 @@
 //   node refssplit.js limits                "CAP LIMIT": the approved cap and the hard limit of one run, in credits
 //   node refssplit.js entry                 the entry agent every run uses
 //   node refssplit.js check-base DIR | frozen-arm DIR       the frozen v5q plan (DIR/plan.json): '' or why its hash is not the approved one; its arm spec
-//   node refssplit.js build-arms --repo R --frozen SPEC --out DIR   builds the arms under DIR (prints the tree hashes); check-arms DIR; spec DIR ARM
+//   node refssplit.js build-arms --repo R --frozen SPEC --out DIR [--no-edits]   builds the arms under DIR (prints the tree hashes); --no-edits leaves out
+//                                           the manifest's source.edits (study T's arms); check-arms DIR; spec DIR ARM
 //   node refssplit.js prefixes DIR | prefix-of DIR TASK     the forced-load prefix files; the file of a task's skill
 //   node refssplit.js refused RUNS          one line per refused reference read under RUNS (exit 1 when there is one)
 // The arms are the frozen v5q arm plus the five split skills (buildArms). The frozen tree is only read: each arm is a copy. The fs arm
@@ -186,7 +187,7 @@ function main(argv) {
   else if (cmd === 'check-base' && a.length === 1) { const why = checkBase(readPlan(a[0]), m.source); if (why) { console.log(why); return 1; } }
   else if (cmd === 'frozen-arm' && a.length === 1) console.log(readPlan(a[0])?.arm ?? '');
   else if (cmd === 'build-arms') {
-    const source = { ...m.source, ...(flag(a, 'main') && { mainSha: flag(a, 'main') }), ...(flag(a, 'skills') && { skillsSha: flag(a, 'skills') }), ...(flag(a, 'server') && { serverSha: flag(a, 'server') }) };
+    const source = { ...m.source, ...(flag(a, 'main') && { mainSha: flag(a, 'main') }), ...(flag(a, 'skills') && { skillsSha: flag(a, 'skills') }), ...(flag(a, 'server') && { serverSha: flag(a, 'server') }), ...(a.includes('--no-edits') && { edits: [] }) };
     const rec = buildArms({ repo: flag(a, 'repo'), frozenArm: flag(a, 'frozen'), out: flag(a, 'out'), source });
     console.log(Object.entries(rec.treeHashes).map(([k, v]) => `${k} ${v.slice(0, 12)}`).join('\n'));
   } else if (cmd === 'check-arms' && a.length === 1) { const why = checkArms(a[0]); if (why) { console.log(why); return 1; } }
@@ -197,7 +198,7 @@ function main(argv) {
     const hits = refused(a[0], m);
     for (const h of hits) console.log(`${h.arm} ${h.task} r${h.rep}: ${h.path}: ${String(h.message).replace(/\s+/g, ' ')}`);
     if (hits.length) return 1;
-  } else { console.error('usage: refssplit.js cells | forecast | skill-of TASK | limits | entry | check-base DIR | frozen-arm DIR | build-arms --repo R --frozen SPEC --out DIR [--main S --skills S --server S] | check-arms DIR | spec DIR ARM | prefixes DIR | prefix-of DIR TASK | refused RUNS'); return 64; }
+  } else { console.error('usage: refssplit.js cells | forecast | skill-of TASK | limits | entry | check-base DIR | frozen-arm DIR | build-arms --repo R --frozen SPEC --out DIR [--main S --skills S --server S] [--no-edits] | check-arms DIR | spec DIR ARM | prefixes DIR | prefix-of DIR TASK | refused RUNS'); return 64; }
   return 0;
 }
 
