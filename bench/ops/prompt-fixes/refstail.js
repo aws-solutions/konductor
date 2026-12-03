@@ -5,7 +5,8 @@
 // Free helper of study T (bench/ops/workspace/run-study-t.sh, bench/docs/studies/references-tail.md). No model call; reads files only.
 //   node refstail.js cells                 one "task arm rep" line per run, in run order
 //   node refstail.js forecast              runs, mid and high credits, the worst case at the hard run limit, and the cap
-//   node refstail.js limits | entry | base-hash | skill-of TASK
+//   node refstail.js limits | entry | base-hash | skill-of TASK | agent-of TASK   (agent-of: the task's owner, each run's entry agent)
+// REFS_TAIL_RETEST=1 (run-study-t.sh --retest) reads the manifest's retest view: only its tasks, its cap and its per-run estimate.
 //   node refstail.js gate REPORT           reads the report of study R (refs-report.json): prints "get|fs RARM" and exits 0 when T may start,
 //                                          else the reason and exit 1
 //   node refstail.js specs RR RARM         the two arm specs of T: the split arm is the tree study R built under RR for RARM, the baseline the frozen arm
@@ -21,7 +22,22 @@ const path = require('node:path');
 const split = require('./refssplit.js');
 
 const MANIFEST = process.env.REFS_TAIL_MANIFEST || path.join(__dirname, '..', '..', 'suites', 'references-tail.manifest.json');
-const loadManifest = (file = MANIFEST) => JSON.parse(fs.readFileSync(file, 'utf8'));
+/**
+ * The re-test view of the manifest (Fable, 2026-12-03): only the tasks of `retest`, in their cells, under its cap and per-run estimate.
+ * Arms, reps, the gate and the run limit stay those of the manifest.
+ */
+function retestView(m) {
+  const r = m.retest;
+  const keep = (list) => list.filter((t) => r.tasks.includes(t));
+  return {
+    ...m, retestOf: r, tasks: Object.fromEntries(r.tasks.map((t) => [t, m.tasks[t]])),
+    cells: { ...m.cells, tasks: Object.fromEntries(Object.entries(m.cells.tasks).map(([a, l]) => [a, keep(l)])) },
+    limits: { ...m.limits, capCredits: r.capCredits }, creditEstimate: { ...m.creditEstimate, perRun: r.perRun },
+  };
+}
+const loadManifest = (file = MANIFEST) => { const m = JSON.parse(fs.readFileSync(file, 'utf8')); return process.env.REFS_TAIL_RETEST === '1' ? retestView(m) : m; };
+/** The entry agent of a task's runs: its owner, which lists the task's skill (the skills server filters get_skill by skillNames). */
+const agentOf = (task, m = loadManifest()) => m.tasks[task]?.owner ?? m.entry;
 const round1 = (x) => Math.round(x * 10) / 10;
 const refsSource = () => split.loadManifest().source;
 const baseHash = () => refsSource().baseArmHash;
@@ -85,18 +101,23 @@ function evaluate(runsDir, m = loadManifest()) {
     const complete = s.length >= need;
     const baselineHint = spec.baseline === 'hint';
     const rateOk = baselineHint || !b.length || split3 / (s.length || 1) >= base3 / b.length;
-    return { task, skill: spec.skill, kind: spec.kind, splitRuns: s.length, split: split3, baseRuns: b.length, base: base3, baselineHint, complete, pass: complete && split3 === s.length && (spec.kind === 'core' || rateOk) };
+    // Not tested: no split run loaded the skill (Fable, 2026-12-03: the agent's skillNames lacked it, so get_skill was refused); no fact is judged.
+    const notTested = complete && s.every((r) => !r.skill?.loaded);
+    return { task, skill: spec.skill, kind: spec.kind, splitRuns: s.length, split: split3, baseRuns: b.length, base: base3, baselineHint, complete, notTested, pass: complete && !notTested && split3 === s.length && (spec.kind === 'core' || rateOk) };
   });
   const pending = out.filter((r) => !r.complete).length;
-  const failed = out.filter((r) => r.complete && !r.pass);
+  const untested = out.filter((r) => r.notTested);
+  const failed = out.filter((r) => r.complete && !r.notTested && !r.pass);
+  const n = (k, w) => `${k} task${k === 1 ? '' : 's'}${w ? ` ${w}` : ''}`;
   const verdict = pending ? `INCOMPLETE: ${out.length - pending} of ${out.length} tasks read (${pending} without ${need} usable split runs)`
-    : failed.length ? `BELOW THE BAR: ${failed.map((r) => r.task).join(', ')}` : `PASS: all ${out.length} tasks carry their fact in ${need} of ${need} split runs`;
+    : untested.length ? `${n(untested.length, 'not tested')}: the agent could not load the skill (${untested.map((r) => r.task).join(', ')}). ${failed.length ? `BELOW THE BAR: ${failed.map((r) => r.task).join(', ')}` : 'The others pass.'}`
+      : failed.length ? `BELOW THE BAR: ${failed.map((r) => r.task).join(', ')}` : `PASS: all ${out.length} tasks carry their fact in ${need} of ${need} split runs`;
   return { rows: out, pending, verdict };
 }
 
 function renderEvaluation(ev) {
   const L = ['# Study T: tail facts on the split skills', '', ev.verdict, '', '| task | skill | kind | split runs with the fact | baseline runs with the fact | bar |', '|---|---|---|---:|---:|---|'];
-  for (const r of ev.rows) L.push(`| ${r.task} | ${r.skill} | ${r.kind} | ${r.split}/${r.splitRuns} | ${r.base}/${r.baseRuns}${r.baselineHint ? ' (hint)' : ''} | ${!r.complete ? 'not yet' : r.pass ? 'pass' : 'below'} |`);
+  for (const r of ev.rows) L.push(`| ${r.task} | ${r.skill} | ${r.kind} | ${r.split}/${r.splitRuns} | ${r.base}/${r.baseRuns}${r.baselineHint ? ' (hint)' : ''} | ${!r.complete ? 'not yet' : r.notTested ? 'not tested: skill not loaded' : r.pass ? 'pass' : 'below'} |`);
   L.push('', 'Bar: a core fact in every split run; a reference fact in every split run and at a rate at or above the baseline.', '', 'A baseline marked (hint) is shown only as a hint: the fact may be known to a model without the skill, and one baseline run is too few to compare. Those tasks are judged on the split arm alone, 3 of 3.');
   return L.join('\n');
 }
@@ -108,6 +129,7 @@ function main(argv) {
   else if (cmd === 'forecast' && !a.length) { const f = forecast(m); console.log(`${f.runs} runs, mid ${f.mid}, high ${f.high}, worst case ${f.worst} of the cap ${f.cap} (limit ${f.limit} a run)`); }
   else if (cmd === 'limits' && !a.length) console.log(`${m.limits.capCredits} ${m.limits.runLimitCredits}`);
   else if (cmd === 'entry' && !a.length) console.log(m.entry);
+  else if (cmd === 'agent-of' && a.length === 1) console.log(agentOf(a[0], m));
   else if (cmd === 'base-hash' && !a.length) console.log(baseHash());
   else if (cmd === 'skill-of' && a.length === 1) console.log(m.tasks[a[0]]?.skill ?? '');
   else if (cmd === 'gate' && a.length === 1) {
@@ -124,10 +146,10 @@ function main(argv) {
     for (const h of hits) console.log(`${h.arm} ${h.task} r${h.rep}: ${h.path}: ${String(h.message).replace(/\s+/g, ' ')}`);
     if (hits.length) return 1;
   } else if (cmd === 'evaluate' && a.length === 1) console.log(renderEvaluation(evaluate(a[0], m)));
-  else { console.error('usage: refstail.js cells | forecast | limits | entry | base-hash | skill-of TASK | gate REPORT | specs RR RARM | prefixes DIR | prefix-of DIR TASK | refused RUNS | evaluate RUNS'); return 64; }
+  else { console.error('usage: refstail.js cells | forecast | limits | entry | base-hash | skill-of TASK | agent-of TASK | gate REPORT | specs RR RARM | prefixes DIR | prefix-of DIR TASK | refused RUNS | evaluate RUNS'); return 64; }
   return 0;
 }
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { loadManifest, refsSource, baseHash, cells, forecast, gate, armSpecs, refused, evaluate, renderEvaluation };
+module.exports = { loadManifest, refsSource, baseHash, cells, forecast, gate, armSpecs, refused, evaluate, renderEvaluation, retestView, agentOf };

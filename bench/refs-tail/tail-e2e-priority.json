@@ -1,7 +1,7 @@
 {
   "id": "tail-e2e-priority",
   "class": "design",
-  "target": "k-architect",
+  "target": "k-quality-assurance",
   "prompt": "docs/candidates.md lists two end-to-end test candidates with three scores each (0-10). Write docs/priorities.md: the priority score of each candidate and its priority level from P0 to P3, by our prioritization model, with the working. Do not change the input. Do not ask me questions; if something is unclear, make a reasonable assumption, list your assumptions in your final message, and finish the work.",
   "fixture": "tail-e2e-candidates",
   "timeoutSec": 600,

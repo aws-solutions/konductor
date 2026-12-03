@@ -127,7 +127,7 @@
       "skill": "e2e-test-strategy",
       "kind": "core",
       "controlSkills": [],
-      "owner": "k-architect",
+      "owner": "k-quality-assurance",
       "artifact": "docs/priorities.md",
       "planted": [
         {
@@ -146,7 +146,7 @@
       "skill": "e2e-test-strategy",
       "kind": "reference",
       "controlSkills": [],
-      "owner": "k-architect",
+      "owner": "k-quality-assurance",
       "artifact": "docs/e2e-schedule.md",
       "planted": [
         {
@@ -165,7 +165,7 @@
       "skill": "test-coverage-analysis",
       "kind": "core",
       "controlSkills": [],
-      "owner": "k-architect",
+      "owner": "k-quality-assurance",
       "artifact": "docs/readiness-bar.md",
       "planted": [
         {
@@ -183,7 +183,7 @@
       "skill": "test-coverage-analysis",
       "kind": "reference",
       "controlSkills": [],
-      "owner": "k-architect",
+      "owner": "k-quality-assurance",
       "artifact": "docs/test-mix.md",
       "planted": [
         {
@@ -261,5 +261,19 @@
     "core": "every core fact in the answer in 3 of 3 split runs",
     "reference": "every reference fact in the answer in 3 of 3 split runs and at a rate at or above the baseline",
     "hintOnly": "Four tasks carry a fact a model may know without the skill (no dashes, the predicate-hyphen rule, 85/90% coverage, 15-30 and 30-60 minutes). They are judged on the split arm alone, 3 of 3; the single baseline run is printed as a hint only, because it is too few runs to compare."
+  },
+  "entryNote": "Each run's entry agent is its task's owner (refstail.js agent-of), which must list the task's skill in its skillNames: the skills server filters get_skill by them. The e2e-test-strategy and test-coverage-analysis tasks go to k-quality-assurance (Fable, 2026-12-03): in the first run they targeted k-architect, which lists neither, so get_skill refused them in all 16 runs.",
+  "retest": {
+    "note": "Fable, 2026-12-03: the four tasks the first run could not test (the agent could not load the skill), now under k-quality-assurance. Same arms and reps (3 split, 1 baseline), 16 runs, proposed cap 50 (never raised), in their own folder; run-study-t.sh --retest.",
+    "tasks": [
+      "tail-e2e-priority",
+      "tail-e2e-schedule",
+      "tail-tca-readiness",
+      "tail-tca-mix"
+    ],
+    "folder": "/var/tmp/konductor-refs-tail-2",
+    "capCredits": 50,
+    "perRun": 2.5,
+    "basis": "study T measured 100.22 credits for its 40 runs on 2026-12-03 (2.5 a run, the largest 5.7)"
   }
 }

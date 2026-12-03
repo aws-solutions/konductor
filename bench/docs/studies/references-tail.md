@@ -27,6 +27,8 @@ Ten tasks, two for each split skill: one fact that lives in the core `SKILL.md`,
 
 The frozen arm hash, the skills commit and the server commit are read from study R's manifest (`bench/suites/references-read-split.manifest.json`), which the arm owner keeps current. Study T pins none of them and builds no arm. Every run starts with the forced-load prefix of the task's skill; the entry agent is `k-architect`.
 
+Each run's entry agent is its task's owner, which must list the task's skill in its `skillNames`: the skills server filters `get_skill` by them. The six tasks of `humanize-writing`, `policy-validation` and `iam-policy-design` run under `k-architect`; the four of `e2e-test-strategy` and `test-coverage-analysis` under `k-quality-assurance` (Fable, 2026-12-03). In the first run all ten targeted `k-architect`, which lists neither of those two skills, so every `get_skill` call of those 16 runs came back 'skill not found' (the server's `--skill-name-filter`). `references-tail-suite.test.js` now checks that each target agent lists its task's skill.
+
 40 runs: 3 on the split arm and 1 on the baseline for each of the ten tasks. Mid forecast 140 credits (3.5 a run), high 224. Every run has a **hard limit of 7 credits**, so the worst case is 280, under the cap of 300. A run starts only while its limit is left under the cap. There is no cap flag.
 
 ## The gate
@@ -43,6 +45,8 @@ The choice is frozen in `/var/tmp/konductor-refs-tail/gate.txt` at the first sta
 
 ## The pass bar
 
+A task whose split runs never loaded the skill is **not tested**, not below the bar: the report says `N tasks not tested: the agent could not load the skill (ids)`, marks the row `not tested: skill not loaded` and judges no fact for it.
+
 Read with `node bench/ops/prompt-fixes/refstail.js evaluate RUNS` (the script writes it to `report/tail-report.md`): a **core fact** passes when the answer carries it in 3 of 3 split runs; a **reference fact** passes when it is in 3 of 3 split runs and at a rate at or above the baseline's. The verdict is `PASS` only when all ten tasks pass; otherwise it names the tasks below the bar, or says `INCOMPLETE` while a task has fewer than 3 usable split runs. With a single baseline run per task a baseline rate is 0 or 1, so the comparison is weak. Four tasks carry a fact a model may know without the skill: `tail-humanize-dashes` (no dashes), `tail-humanize-hyphens` (the predicate-hyphen rule), `tail-tca-readiness` (85% and 90% coverage) and `tail-e2e-schedule` (15-30 and 30-60 minutes). They are marked `baseline: hint` in the manifest and judged on the split arm alone, 3 of 3; the report prints their baseline as `(hint)` and says so. Read the table, not the percentage.
 
 ## Stop and fix
@@ -57,6 +61,14 @@ Everything before the last step is free.
 bash bench/ops/workspace/run-study-t.sh --plan    # the 40 runs and their cost, the cap, the gate state, the waits and every check; writes nothing
 bash bench/ops/workspace/run-study-t.sh --prepare-only   # builds T's arms (free, no agent runs); the plan then shows the arm trees ok
 bash bench/ops/workspace/run-study-t.sh           # PAID: detaches, waits, checks the gate, then runs; tail -f the log it prints
+```
+
+The re-test of the four tasks the first run could not test (Fable, 2026-12-03) is the same script with `--retest` first: only the manifest's `retest.tasks`, 12 split and 4 baseline runs, under `k-quality-assurance`, in `/var/tmp/konductor-refs-tail-2` (the first run's folder is kept), with the proposed cap of 50 (never raised; 2.5 a run measured in the first run gives a mid forecast of 40):
+
+```
+bash bench/ops/workspace/run-study-t.sh --retest --plan
+bash bench/ops/workspace/run-study-t.sh --retest --prepare-only
+bash bench/ops/workspace/run-study-t.sh --retest   # PAID, cap 50
 ```
 
 The paid start waits, **holding no lock**, while the owner queue holds its lock or the study chain holds its lock, until the queue summary ends with `queue: all N steps done` (N is the queue's step count, 8 since 2026-12-01) and v5q is marked done, and until study R has finished with its report. A queue that ended any other way, a study R that ended without a report, or a recorded refusal stops it. Then it takes the queue lock, study R's wait lock (so neither can start again meanwhile) and the study lock `/var/tmp/konductor-prompt-fix.lock`, waits for no other bench run, a free heavy lock and a load under 4, and runs. It never edits the owner queue's files, the frozen v5q tree or study R's folder.

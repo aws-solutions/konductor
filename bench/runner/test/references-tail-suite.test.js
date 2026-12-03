@@ -41,10 +41,34 @@ test('the manifest lists exactly the suite tasks; each of the five skills has on
     assert.deepEqual(mine.map((t) => t.kind).sort(), ['core', 'reference'], skill);
   }
   for (const [id, spec] of Object.entries(manifest.tasks)) {
-    assert.equal(spec.owner, manifest.entry, id);
+    assert.equal(spec.owner, tasks.get(id).target, `${id}: the manifest owner is the task's target agent`);
     assert.ok(spec.planted.some((f) => f.primary), `${id} has a primary fact`);
     assert.equal(Boolean(spec.reference), spec.kind === 'reference', `${id}: a reference task names its reference file`);
   }
+});
+
+// Fable, 2026-12-03: four tasks targeted k-architect, whose skillNames hold neither e2e-test-strategy nor test-coverage-analysis, so every
+// get_skill call of those 16 runs was refused by the server's --skill-name-filter. The target agent must list the task's skill.
+const have = (sha, file) => { try { execFileSync('git', ['-C', REPO, 'cat-file', '-e', `${sha}:${file}`], { stdio: 'ignore' }); return true; } catch { return false; } };
+test("each task's target agent lists the task's skill in its skillNames at study R's main commit (the server filters get_skill by them)", (t) => {
+  const sha = rManifest.source.mainSha;
+  for (const [id, spec] of Object.entries(manifest.tasks)) {
+    const file = `agents/${spec.owner}.agent-spec.json`;
+    if (!have(sha, file)) return t.skip('the pinned main commit is not in this checkout');
+    const agent = JSON.parse(execFileSync('git', ['-C', REPO, 'show', `${sha}:${file}`], { encoding: 'utf8' }));
+    assert.ok(agent.dependencies.skills.skillNames.includes(spec.skill), `${id}: ${spec.owner} does not list ${spec.skill}`);
+  }
+  for (const id of ['tail-e2e-priority', 'tail-e2e-schedule', 'tail-tca-readiness', 'tail-tca-mix']) assert.equal(manifest.tasks[id].owner, 'k-quality-assurance', id);
+});
+
+test('the re-test of the four tasks (Fable, 2026-12-03): 12 split and 4 baseline runs at about 2.5 credits fit the proposed cap of 50, in their own folder', () => {
+  const r = manifest.retest;
+  assert.deepEqual(r.tasks, ['tail-e2e-priority', 'tail-e2e-schedule', 'tail-tca-readiness', 'tail-tca-mix']);
+  assert.equal(r.capCredits, 50);
+  assert.notEqual(r.folder, '/var/tmp/konductor-refs-tail', 'the finished study T folder is never written');
+  const runs = r.tasks.length * (manifest.cells.reps['refs-tail-split'] + manifest.cells.reps['refs-tail-base']);
+  assert.equal(runs, 16);
+  assert.ok(runs * r.perRun <= r.capCredits, 'the mid forecast is under the cap');
 });
 
 test('40 runs at the hard run limit stay under the approved cap of 300 credits, and the mid and high forecasts leave room', () => {
@@ -137,7 +161,6 @@ test('the facts reject near misses', () => {
 
 // Each fact must be where the task kind says: a core fact in the core of its skill, a reference fact in the reference and not in the core.
 // The facts of the two reused tasks (the tasks of study R) are checked there too; a core fact is checked at the skills commit of study R.
-const have = (sha, file) => { try { execFileSync('git', ['-C', REPO, 'cat-file', '-e', `${sha}:${file}`], { stdio: 'ignore' }); return true; } catch { return false; } };
 const show = (sha, file) => execFileSync('git', ['-C', REPO, 'show', `${sha}:${file}`], { encoding: 'utf8', maxBuffer: 1 << 26 });
 // The text that states each core or reference fact, as a regex on the skill text (a different shape from the answer pattern).
 const WHERE = {

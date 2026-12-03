@@ -6,6 +6,8 @@
 #
 #   bash run-study-t.sh --plan           free, writes nothing: the 40 runs and their cost, the cap and the hard run limit, what it waits for, the gate and every check
 #   bash run-study-t.sh --prepare-only   free, writes only $RT/arms*: builds T's arms (see Arms below), no agent runs
+#   bash run-study-t.sh --retest [--plan | --prepare-only | --foreground]   the re-test of the manifest's retest tasks (Fable, 2026-12-03):
+#                                        only those tasks, its own cap and folder (retest.folder), the same arms, gate and checks
 #   bash run-study-t.sh                  PAID: detaches (setsid nohup) and logs to $LOG; waits, then runs. --foreground: this terminal
 #
 # The 40 runs: 10 tail-fact tasks (for each of the five split skills one fact that lives in the core SKILL.md and one that lives only in a
@@ -50,8 +52,9 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 . "$HERE/../lib.sh"
 . "$HERE/refs-study-lib.sh"
 R=${R:-$(cd "$HERE/../../.." && pwd -P)}
-RT=${RT:-/var/tmp/konductor-refs-tail}
 MANIFEST=${MANIFEST:-$R/bench/suites/references-tail.manifest.json}
+RETEST=0; RFLAG=; [ "${1:-}" = --retest ] && { RETEST=1; RFLAG=--retest; shift; }
+if [ "$RETEST" = 1 ]; then RT=${RT:-$(node -p "require('$MANIFEST').retest.folder")}; else RT=${RT:-/var/tmp/konductor-refs-tail}; fi
 RMANIFEST=${RMANIFEST:-$R/bench/suites/references-read-split.manifest.json}
 # Study R's folder is its manifest's (the re-test, /var/tmp/konductor-refs-split-2); the first study R folder is never read.
 RR=${RR:-$(node -p "require('$RMANIFEST').folder")}
@@ -82,7 +85,7 @@ V5QP=$R/bench/ops/prompt-fixes/v5q-plan.js
 # REFS_REFUSED_FILE is a plain shell variable here, never exported: lib.sh's kiro_pinned reads it in this shell, and a detached start (setsid bash \"$0\") would
 # otherwise hand it to its child, whose test-override guard refuses it (the 23:41 start of study T died of exactly that). Only the two manifest paths go to node.
 REFS_REFUSED_FILE=$REFUSED
-export REFS_TAIL_MANIFEST=$MANIFEST REFS_SPLIT_MANIFEST=$RMANIFEST
+export REFS_TAIL_MANIFEST=$MANIFEST REFS_SPLIT_MANIFEST=$RMANIFEST REFS_TAIL_RETEST=$RETEST
 RUNS=$RT/runs
 RREPORT=$RR/$(node -p "require('$MANIFEST').gate.rReport")
 MODE=paid
@@ -162,7 +165,7 @@ refs_run() {
   node -e "process.exit($left >= $need ? 0 : 1)" || { cap_stop "cap: $here credits spent of $cap; $left left is under the $need a run may cost (the larger of its limit $lim and the largest charge seen, $(node "$STUDY" largest "$RUNS")), so $task $arm r$rep does not start"; return "$CAP_PARTIAL_EXIT"; }
   wait_quiet
   spec=$(grep "^$arm=" "$RT/specs.txt") || stop "no arm spec for $arm in $RT/specs.txt"
-  agent=$(node "$H" entry)
+  agent=$(node "$H" agent-of "$task")
   pre=$(node "$H" prefix-of "$RT" "$task")
   A=(run --suite references-tail --tasks "$task" --arms "$spec" --arm-agent "$arm=$agent" --arm-prefix "$arm=$pre"
     --replicates 1 --replicate-offset $((rep - 1)) --parallel 1 --repo-root "$R" --hide "$R" --isolate unshare --seed "$SEED"
@@ -233,7 +236,8 @@ run_study() {
 plan() {
   local why q r out
   echo "study T: do the split skills give the model every tail fact, in the core and only in a reference (free plan: nothing written, nothing run)"
-  echo "runs: $(node "$H" cells | wc -l), one bench call each, one at a time, entry agent $(node "$H" entry): 10 tail-fact tasks (a core fact and a reference fact for each of the five split skills, e2e-test-strategy and test-coverage-analysis included), 3 runs of each on the split arm and 1 on the baseline; pinned kiro-cli $KBIN (sha256 ${KBIN_PIN:0:12}); model claude-sonnet-5.5, effort high"
+  [ "$RETEST" = 0 ] || echo "re-test of $(node -p "require('$MANIFEST').retest.tasks.length") tasks ($(node -p "require('$MANIFEST').retest.tasks.join(', ')")), each under its owner agent, in $RT"
+  echo "runs: $(node "$H" cells | wc -l), one bench call each, one at a time, each under its task owner ($(node -p "[...new Set(Object.values(require('$MANIFEST').tasks).map((t) => t.owner))].join(' and ')")): 10 tail-fact tasks (a core fact and a reference fact for each of the five split skills, e2e-test-strategy and test-coverage-analysis included), 3 runs of each on the split arm and 1 on the baseline; pinned kiro-cli $KBIN (sha256 ${KBIN_PIN:0:12}); model claude-sonnet-5.5, effort high"
   echo "forecast: $(node "$H" forecast)"
   echo "cap: $(cap_of) credits, hard run limit $(lim_of) each; a run starts only with its limit left under the cap; there is no cap flag"
   echo "arms: the split skills on the frozen v5q arm (variant hash $(node "$H" base-hash | cut -c1-12), from study R's manifest, not pinned here): study R's get arm if its get_skill route read, else its fs arm; the baseline is the frozen arm unchanged"
@@ -259,7 +263,7 @@ plan() {
   if "$KBIN" whoami > /dev/null 2>&1; then echo "check: kiro-cli login: ok"; else echo "check: kiro-cli login: NO (run '$KBIN login')"; fi
 }
 
-usage() { echo "usage: bash $0 [--plan | --prepare-only | --foreground]  (the cap is fixed; there is no cap flag)"; exit 64; }
+usage() { echo "usage: bash $0 [--retest] [--plan | --prepare-only | --foreground]  (the cap is fixed; there is no cap flag)"; exit 64; }
 case "$#:${1:-}" in
   0:) ;;
   1:--plan) MODE=plan ;;
@@ -274,6 +278,6 @@ case "$MODE" in
   paid)
     mkdir -p "$RT"
     if (exec 7> "$RT/wait.lock" && flock -n 7); then :; else echo "another run-study-t.sh is waiting or running ($RT/wait.lock); nothing started"; exit 1; fi
-    RT_CHILD=1 setsid nohup bash "$0" --foreground >> "$LOG" 2>&1 < /dev/null &
+    RT_CHILD=1 setsid nohup bash "$0" ${RFLAG} --foreground >> "$LOG" 2>&1 < /dev/null &
     echo "study T started (pid $!): it waits for the owner queue and study R, checks the gate, then runs. Watch: tail -f $LOG" ;;
 esac

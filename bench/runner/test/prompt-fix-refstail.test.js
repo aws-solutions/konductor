@@ -189,6 +189,34 @@ test('evaluate: a missing folder gives no rows and an INCOMPLETE verdict; the te
   assert.match(text, /reference/);
 });
 
+test('evaluate: a task whose split runs never loaded the skill is NOT TESTED (the agent could not load it), not below the bar', () => {
+  const root = mkScratch('refs-tail-eval-nl-');
+  const refused = (task) => { const e = []; loadTools(e); tool(e, '@konductor-skills/get_skill', { tool_id: 'tool::konductor-skills::get_skill', arguments: { name: manifest.tasks[task].skill } }, `skill not found: ${manifest.tasks[task].skill} (the server's --skill-name-filter excludes it)`, 'failed'); return e; };
+  for (let rep = 1; rep <= 3; rep++) {
+    mkRun(root, { task: 'tail-tca-mix', arm: 'refs-tail-split', rep, answer: BAD['tail-tca-mix'], events: refused('tail-tca-mix') });
+    mkRun(root, { task: 'tail-tca-readiness', arm: 'refs-tail-split', rep, answer: GOOD['tail-tca-readiness'] });
+  }
+  const only = { ...manifest, tasks: { 'tail-tca-mix': manifest.tasks['tail-tca-mix'], 'tail-tca-readiness': manifest.tasks['tail-tca-readiness'] } };
+  const e = T.evaluate(root, only);
+  const by = Object.fromEntries(e.rows.map((r) => [r.task, r]));
+  assert.equal(by['tail-tca-mix'].notTested, true);
+  assert.equal(by['tail-tca-readiness'].notTested, false);
+  assert.equal(e.verdict, '1 task not tested: the agent could not load the skill (tail-tca-mix). The others pass.');
+  assert.match(T.renderEvaluation(e), /\| tail-tca-mix \| test-coverage-analysis \| reference \| 0\/3 \| 0\/0 \| not tested: skill not loaded \|/);
+  assert.doesNotMatch(T.renderEvaluation(e), /BELOW THE BAR/);
+});
+
+test('the re-test view: only the four retargeted tasks, 16 runs, cap 50 at 2.5 a run; each run uses its task owner as the entry agent', () => {
+  const r = T.retestView(manifest);
+  assert.deepEqual(Object.keys(r.tasks), ['tail-e2e-priority', 'tail-e2e-schedule', 'tail-tca-readiness', 'tail-tca-mix']);
+  assert.equal(T.cells(r).length, 16);
+  assert.deepEqual(T.forecast(r), { runs: 16, mid: 40, high: 64, worst: 112, limit: 7, cap: 50 });
+  assert.equal(T.agentOf('tail-e2e-priority', r), 'k-quality-assurance');
+  assert.equal(T.agentOf('tail-iam-tls', manifest), 'k-architect');
+  const out = execFileSync(process.execPath, [path.join(__dirname, '..', '..', 'ops', 'prompt-fixes', 'refstail.js'), 'forecast'], { encoding: 'utf8', env: { ...process.env, REFS_TAIL_RETEST: '1' } });
+  assert.match(out, /16 runs, mid 40, high 64, worst case 112 of the cap 50 \(limit 7 a run\)/);
+});
+
 // ---- the stop rule ----
 
 const SKILL_FILE = '/home/u/.konductor/skills/iam-policy-design/references/security-controls.md';

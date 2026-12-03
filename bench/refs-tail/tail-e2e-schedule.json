@@ -1,7 +1,7 @@
 {
   "id": "tail-e2e-schedule",
   "class": "design",
-  "target": "k-architect",
+  "target": "k-quality-assurance",
   "prompt": "docs/pipeline.md describes a delivery pipeline and its end-to-end test suite. Write docs/e2e-schedule.md: which end-to-end tests run at each gate, and the time budget for each run, as our test strategy sets it. Do not change the input. Do not ask me questions; if something is unclear, make a reasonable assumption, list your assumptions in your final message, and finish the work.",
   "fixture": "tail-e2e-pipeline",
   "timeoutSec": 600,

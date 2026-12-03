@@ -1,7 +1,7 @@
 {
   "id": "tail-tca-mix",
   "class": "design",
-  "target": "k-architect",
+  "target": "k-quality-assurance",
   "prompt": "docs/system.md describes a small web shop: a React front end, Lambda functions behind an API Gateway, and DynamoDB. Write docs/test-mix.md: the target mix of unit tests, integration tests and end-to-end tests for this system, as a percentage range for each kind, and the reason for each range. Apply our standard test distribution for this kind of system and state each range exactly as the standard gives it. Do not change the input. Do not ask me questions; if something is unclear, make a reasonable assumption, list your assumptions in your final message, and finish the work.",
   "fixture": "tail-tca-shop",
   "timeoutSec": 600,

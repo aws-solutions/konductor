@@ -1,7 +1,7 @@
 {
   "id": "tail-tca-readiness",
   "class": "design",
-  "target": "k-architect",
+  "target": "k-quality-assurance",
   "prompt": "docs/service.md describes a serverless orders service and its tests. Write docs/readiness-bar.md: the coverage the service must reach before release, per kind of test, under our release readiness standard for this kind of system. Do not change the input. Do not ask me questions; if something is unclear, make a reasonable assumption, list your assumptions in your final message, and finish the work.",
   "fixture": "tail-tca-service",
   "timeoutSec": 600,
