@@ -55,6 +55,11 @@ const OTHER_SECRET_SHAPES = Object.freeze([
   },
   { name: 'google_api_key', pattern: /\bAIza[0-9A-Za-z_-]{35}\b/g },
   {
+    // A SendGrid API key is SG., a 22-character id, a dot and a 43-character secret.
+    name: 'sendgrid_key',
+    pattern: /\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g,
+  },
+  {
     name: 'jwt',
     pattern:
       /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g,
