@@ -56,6 +56,10 @@
 # Study T (2026-12-03, Fable AGREE): T's checkout is worktrees/study-t-ready at 0e893a588 (feat/bench-pilot-nk: T reads the re-test's re-scored
 # report and builds its own arms without study R's edits). It is already at its target, so nothing moves; the old refs-tail checkout (c6a3e998e) is no
 # longer used, and a later restart starts T from study-t-ready.
+# Seventh restart (2026-12-03 05:40 UTC: P3's job D-115 ended on a cap refusal, which the batches branch treated as a failure, so P3 stopped
+# and P4 refused). The planned partial end of feat (ab17249fa) is laid on debt-batches' commit as 37f9adc6e (crew/mate/debt-batches-d334, a
+# fast-forward of 252f7740b): a cap refusal ends the job partial (exit 4), db_step records it done (partial) and the batch goes on.
+# Only worktrees/debt-batches moves.
 # NEW_HASH is the pass 9 arm e978eb0f999a (built 2026-12-01 from the stack top 289ceaabc, PR 430; pass 8 57e487c3199a is retired and moves aside); NEW_Q and NEW_T hold it. The
 # owner runs this only after Fable's AGREE FREEZE of that hash; set to PENDING, the restart refuses.
 # Test overrides (each needs a test OWN_LOCK, D-332): RA_KP_TO, RA_KP_WORK (--switch-kp), RA_QSTART_WAIT, RA_OLD, RA_OLD_T, RA_NEW_Q, RA_NEW_T, RA_NEW_HASH, RA_FU,
@@ -73,7 +77,7 @@ OLD_T=${RA_OLD_T:-f85074435d36f6488f97699ce5ed89e2d1975c75}
 NEW_Q=${RA_NEW_Q:-f61f2a81c9441d91be12c19c1192436a6beda416}
 NEW_T=${RA_NEW_T:-0e893a58834480d66be191aa30c35380aff093ad}
 NEW_R=${RA_NEW_R:-5d70d484c946b5c6f268155f8de18625fd1389e0}
-NEW_DB=${RA_NEW_DB:-252f7740bf9d05fb1996fe899126d71a737573c6}
+NEW_DB=${RA_NEW_DB:-37f9adc6ecae20cbfa2786f66744b3eb64f9e004}
 NEW_PR=${RA_NEW_PR:-74855cfcb9c847f2a304671e885c0b9f770d116f}
 # RA_SAFE: the files a move may change under a study's finished runs (the kiro-cli preflight retry), one extended regex.
 RA_SAFE='^bench/(plugins/kiro-cli/harness[.]js|runner/lib/login-check[.]js|runner/lib/transient[.]js|runner/test/kiro-preflight-retry[.]test[.]js|sdk/index[.]js)$'
