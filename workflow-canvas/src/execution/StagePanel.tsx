@@ -173,7 +173,8 @@ function YamlTab({
   return (
     <div className="wf-code-pane">
       <p className="wf-code-note">Read-only.</p>
-      <CodeLines lines={lines} label={`Lines of stage ${name}`} />
+      {/* Keyed on the stage so the next stage's lines start at the top. */}
+      <CodeLines key={name} lines={lines} label={`Lines of stage ${name}`} />
     </div>
   );
 }

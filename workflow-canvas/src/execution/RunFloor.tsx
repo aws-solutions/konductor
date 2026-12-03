@@ -179,9 +179,8 @@ export function RunFloor({
             // Not keyed on the stage: remounting it as the run moved on
             // destroyed whatever control the person was on, and replayed the
             // start's focus request onto the new heading. What each stage
-            // needs reset -- the follow and scroll of its output box --
-            // `HarnessOutput` resets itself, on the stage and the run it is
-            // given.
+            // needs reset, its boxes reset themselves: `HarnessOutput` its
+            // follow and scroll, and the YAML tab its scroll.
             stage={shown}
             workflow={workflow}
             harness={harness}

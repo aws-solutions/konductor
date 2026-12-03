@@ -42,18 +42,29 @@ export function HarnessOutput({
   const [following, setFollowing] = useState(true);
   const [jump, setJump] = useState(0);
   const pane = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const jumpFocused = useRef(false);
   const { name } = stage;
   const { lines, dropped } = panelLines(stage);
   // Another stage, and another run of the same stage, start at their own last
   // line and follow it. Without the run, a box scrolled up in one run would
-  // offer Jump to latest over the empty output of the next one.
+  // offer Jump to latest over the empty output of the next one. Following
+  // takes that control off the page, so a keyboard on it goes to the new
+  // lines first, or to the title while the stage has printed none.
   useEffect(() => {
+    if (jumpFocused.current) {
+      const box = pane.current?.querySelector('.wf-code-scroll');
+      (box instanceof HTMLElement ? box : title.current)?.focus();
+      jumpFocused.current = false;
+    }
     setFollowing(true);
   }, [name, runId]);
   return (
     <section className="wf-harness" data-testid="run-harness-output">
       <div className="wf-harness-head">
-        <h3 className="wf-harness-title">Harness output</h3>
+        <h3 className="wf-harness-title" ref={title} tabIndex={-1}>
+          Harness output
+        </h3>
         <p className="wf-harness-note" id={noteId}>
           Live only, not saved. At most {PANEL_LINE_LIMIT} lines.
         </p>
@@ -61,6 +72,14 @@ export function HarnessOutput({
           <Button
             variant="inline-link"
             data-testid="run-output-jump"
+            nativeButtonAttributes={{
+              onFocus: () => {
+                jumpFocused.current = true;
+              },
+              onBlur: () => {
+                jumpFocused.current = false;
+              },
+            }}
             onClick={() => {
               // The box is following again once it has jumped, which takes
               // this control off the page. The focus goes to the box first,

@@ -43,6 +43,13 @@
   font-weight: 600;
 }
 
+/* The title takes the keyboard only when the page hands it over, so the ring
+   is on `:focus`: `:focus-visible` would draw none after a mouse press. */
+.wf-harness-title:focus {
+  outline: 2px solid var(--wf-color-accent);
+  outline-offset: 3px;
+}
+
 .wf-harness-note {
   margin: 0;
   color: var(--wf-harness-text-muted);

@@ -176,6 +176,45 @@ test('keeps the keyboard on the lines after a jump from the keyboard', async ({
   await expect(lines).toBeFocused();
 });
 
+// The draft scrolled up with the keyboard on Jump to latest, as a person
+// reading back leaves it, before the run moves on to `review`.
+async function onJumpWhenRunMovesOn(
+  canvas: WorkflowCanvasPage,
+  review: readonly RunEventBody[],
+): Promise<void> {
+  await ranWithLines(canvas);
+  await scrollToFirstLine(canvas.stageOutput('draft'));
+  await jump(canvas).focus();
+  await thenAnswerWith(canvas, [
+    ...MANY_LINES,
+    passed(42, 'draft'),
+    running(43, 'review'),
+    ...review,
+  ]);
+  await expect(canvas.stageDetail('review')).toBeVisible();
+  await expect(jump(canvas)).toHaveCount(0);
+}
+
+test('hands the keyboard on Jump to latest to the lines of the next stage', async ({
+  canvas,
+}) => {
+  await onJumpWhenRunMovesOn(canvas, [
+    consoleLine(44, 'review', 1, 'Reading PLAN.md'),
+  ]);
+
+  await expect(canvas.stageOutput('review')).toBeFocused();
+});
+
+test('hands the keyboard on Jump to latest to the title while the next stage is quiet', async ({
+  canvas,
+}) => {
+  await onJumpWhenRunMovesOn(canvas, []);
+
+  await expect(
+    box(canvas).getByRole('heading', { name: 'Harness output' }),
+  ).toBeFocused();
+});
+
 // The box of lines takes its colours, its edge and its focus ring from the
 // shared pane scope, all of which it loses if it is mounted outside it.
 async function expectDressedAndRinged(
