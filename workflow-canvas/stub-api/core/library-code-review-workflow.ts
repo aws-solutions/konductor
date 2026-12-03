@@ -56,7 +56,10 @@ export const CODE_REVIEW_WORKFLOW_TEXT = `# SPDX-License-Identifier: Apache-2.0
 # sitting beside the kept findings could be counted with them and turn a
 # \`READY FOR CR\` into a \`NEEDS FIXES\`. The report runs on \`k-developer\`, which
 # Step 6 names as the report's owner, and it states the verdict by the SOP's own
-# rule from the counts it reads; it adds no finding and rewords none.
+# rule from the counts it reads, with one addition the SOP does not cover: a
+# MISSING category makes the verdict \`NEEDS FIXES\` whatever the counts are,
+# because a category that could not be reviewed leaves the finding set
+# incomplete. It adds no finding and rewords none.
 #
 # \`review_type\` and \`environment\` are strings, as every param of this format is,
 # so their descriptions name the literal values the stages read. The typed forms
@@ -287,11 +290,13 @@ stages:
       review. Otherwise write \`Adversarial pass: not run (the orchestrator runs k-adversarial-pull-request-review on
       this diff)\`, word for word. This workflow never runs that review itself, so the other two values the SOP
       defines, for a pass that is complete or incomplete, belong to whoever runs it.
-      Then the verdict, by the SOP's own rule. Write \`NEEDS FIXES\` where any CRITICAL or IMPORTANT finding is open.
-      Where none is, write \`READY FOR CR\` only where the \`Adversarial pass:\` line reads \`skipped (frontend only)\`,
-      and \`PENDING ADVERSARIAL PASS\` where it reads \`not run\`, because \`READY FOR CR\` never appears while the
-      adversarial pass has not run. Where a category on the \`Categories reviewed:\` line is MISSING, say so under the
-      summary with its reason and write \`NEEDS FIXES\`, whatever the counts are.
+      Then the verdict, by the SOP's own rule and by the one addition this port makes to it for a MISSING category.
+      Write \`NEEDS FIXES\` where any CRITICAL or IMPORTANT finding is open. Where none is, write \`READY FOR CR\` only
+      where the \`Adversarial pass:\` line reads \`skipped (frontend only)\`, and \`PENDING ADVERSARIAL PASS\` where it
+      reads \`not run\`, because \`READY FOR CR\` never appears while the adversarial pass has not run. Where a category
+      on the \`Categories reviewed:\` line is MISSING, say so under the summary with its reason and write
+      \`NEEDS FIXES\`, whatever the counts are, because a category that could not be reviewed leaves the finding set
+      incomplete.
       Then write the handoff to {report.handoff}, which is the note the SOP's Step 6 hands to a coordinator this run
       has none of. Name \`k-adversarial-pull-request-review\` as the workflow to run next, give \`diff_input\` as the
       path {discover.diff} and the command that reproduces it from the \`Diff source:\` line, give \`pr_url\` as

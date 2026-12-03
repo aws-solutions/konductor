@@ -576,11 +576,14 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   `review_type` and the category lists itself and opening its findings file with a `Review status:` line that tells
   reviewed, skipped for no files, skipped out of scope and could not complete apart. Which categories ran reaches the
   end on one `Categories reviewed:` line that `consolidate` writes and `critique` copies forward, because rejecting a
-  category's findings is not the same as that category not being reviewed. The critique is the independent checker and
-  runs on `k-architect`, with its rejection log in its own second output so a rejected finding cannot be counted with
-  the kept ones; the report runs on `k-developer`, which Step 6 names as the report's owner. Step 1's ask for a
-  `base_branch` has nobody to ask here, so the discover stage takes the SOP's own unattended path and records which of
-  the three sources the review worked from on a fixed `Diff source:` line the report reads.
+  category's findings is not the same as that category not being reviewed. A MISSING category on that line also makes
+  the verdict `NEEDS FIXES` whatever the counts are, which is the port's one addition to the SOP's verdict rule and is
+  recorded in the file's header, because a category that could not be reviewed leaves the finding set incomplete. The
+  critique is the independent checker and runs on `k-architect`, with its rejection log in its own second output so a
+  rejected finding cannot be counted with the kept ones; the report runs on `k-developer`, which Step 6 names as the
+  report's owner. Step 1's ask for a `base_branch` has nobody to ask here, so the discover stage takes the SOP's own
+  unattended path and records which of the three sources the review worked from on a fixed `Diff source:` line the
+  report reads.
   `workflow-engine/library/k-codebase-analysis.yml` runs ten `k-developer` stages, resolve, map, architecture, solid,
   patterns, dependencies, quality, security, debt and report, one per step with nothing left out. `focus_areas` is not
   declared: its whole purpose is to turn a section's step on or off, conditions are slice 12, and a declared param the
