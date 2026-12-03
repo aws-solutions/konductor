@@ -305,7 +305,8 @@ it to a handoff file. The analysis recipe writes each section to its own file an
 assembles them into one report at the end.
 
 The Library lists its ready entries first and its planned ones after, each group
-by name.
+by workflow name. That is the `library/<name>` id rather than the title on the
+card, so the titles a reader sees are not always in alphabetical order.
 
 The page calls `GET /api/library`, `GET /api/library/{name}` and
 `POST /api/library/{name}/copy`. The local stub serves every SOP ported so far

@@ -674,8 +674,6 @@ fn the_report_pins_the_lines_the_review_sop_writes() {
         );
     }
 
-    // The two values of the `Adversarial pass:` line this port can write. The other two belong to whoever runs the
-    // adversarial review, which this workflow never does.
     // The SOP offers four values for the `Adversarial pass:` line, in one bracketed alternation. The port writes
     // two of them; the other two belong to whoever runs the adversarial review, which this workflow never does.
     let template = fenced(&sop, "7. Generate Review Report", PLAIN_FENCE);

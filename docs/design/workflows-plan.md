@@ -603,7 +603,8 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   refusal to a check whose status file its own stage declares, and holds each stage prompt to a golden file. It
   touches no engine source. The canvas stub serves both ports' text for two more ready Library rows, held
   byte-identical to their files by their own test, and the Library's ready rows are listed before its planned
-  ones, each group by name. Left for the engine: the same list the plan and verification ports leave, for
+  ones, each group by workflow name rather than by the title a card shows. Left for the engine: the same list the
+  plan and verification ports leave, for
   these two files, including a review run with no backend files and an analysis run against a path that holds no
   source.
 - **The ports still to write:** `k-test-coverage-review` is ready to port. The seven planned Library rows wait

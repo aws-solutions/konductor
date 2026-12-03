@@ -279,7 +279,7 @@ stages:
       Where none is, write `READY FOR CR` only where the `Adversarial pass:` line reads `skipped (frontend only)`,
       and `PENDING ADVERSARIAL PASS` where it reads `not run`, because `READY FOR CR` never appears while the
       adversarial pass has not run. Where a category on the `Categories reviewed:` line is MISSING, say so under the
-      summary with its reason and leave the verdict no better than `NEEDS FIXES` would have been.
+      summary with its reason and write `NEEDS FIXES`, whatever the counts are.
       Then write the handoff to {report.handoff}, which is the note the SOP's Step 6 hands to a coordinator this run
       has none of. Name `k-adversarial-pull-request-review` as the workflow to run next, give `diff_input` as the
       path {discover.diff} and the command that reproduces it from the `Diff source:` line, give `pr_url` as
