@@ -15,7 +15,8 @@ has no canvas server yet.
 - `core` holds the format: the YAML loader, the key table, the checks, the diagnostics, the limits, the path rules and
   the stable JSON. It also holds the stage prompt (`prompt.rs`), the stage result parser (`result.rs`), the run, stage
   and check states (`run.rs`), the events of a run (`events.rs`: the event types, the rule that says which events a state
-  lacks in a log, and the stored line) and the runner (`runner.rs`), which also holds the guard that stops a session when the repo
+  lacks in a log, the stored line, the rules that clean a console line, and the tap a session gives its lines to) and the
+  runner (`runner.rs`), which also holds the guard that stops a session when the repo
   tool configuration changed after the confirmation. It does no IO. `core/tests/purity.rs` fails the build if the
   crate reads a file, opens a socket, starts a process, reads the environment, the clock or a random source, uses
   `unsafe`, or depends on a crate that is not in its allow list. The world reaches it through ports: `WorkflowSource`,
@@ -28,7 +29,12 @@ has no canvas server yet.
   the project and then of the home folder; the run store and the workspace lock under `.konductor/runs/` (each state
   write also appends the stage changes and the end of the run to `events.jsonl` in the run folder, after the state, and
   the next state write of the run completes a log that a crash cut short; the log is for display, so no decision reads
-  it); the system clock; the trust record `~/.konductor/trust.json`; the scan of the repo tool configuration files; the agent catalog,
+  it); an in-memory hub of console lines (`run_events.rs`), which a harness gives the lines of a session through a
+  console tap, and which redacts, cuts and numbers them with the stored events and keeps them for a bounded time (a
+  token of 20 or more letters, digits and `+ / _ -` that holds a digit and a letter is hidden even when it is an id or
+  a git hash, and a token with a `/` is hidden only when it also mixes upper case, lower case and a digit, such as
+  `/Users/jsmith/Documents/MyProject2/src`, because a real secret has the same shape); the
+  system clock; the trust record `~/.konductor/trust.json`; the scan of the repo tool configuration files; the agent catalog,
   which reads the tools of a Kiro or Claude agent definition; the terminal; the process launcher (`launcher.rs`), which
   starts a program as the leader of its own process group, under the system `timeout` (or `gtimeout`) when one is on
   `PATH`, so that the limit outlives the owner, and runs it directly with a warning when there is none, keeps the tail

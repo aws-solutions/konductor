@@ -11,7 +11,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use common::TempDir;
 use workflow_adapters::process::current_owner;
-use workflow_adapters::run_events::{append_lock_is_held, EVENTS_FILE, MAX_EVENTS_FILE_BYTES};
+use workflow_adapters::run_events::test_hooks::append_lock_is_held;
+use workflow_adapters::run_events::{EVENTS_FILE, MAX_EVENTS_FILE_BYTES};
 use workflow_adapters::{
     EventSink, FileRunLock, FileRunStore, SimulatedClock, SystemClock, SystemLauncher,
 };

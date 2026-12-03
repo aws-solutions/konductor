@@ -11,15 +11,18 @@
 //!
 //! [`FileRunStore::reconcile_events`]: crate::run_store::FileRunStore::reconcile_events
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::fmt::Debug;
 use std::fs::{File, OpenOptions};
 use std::io::{ErrorKind, Read, Write};
 use std::path::Path;
-use std::sync::{Arc, Mutex, TryLockError};
+use std::sync::{Arc, Mutex, MutexGuard};
 
-use workflow_core::events::{from_line, missing, to_line, Event, EventBody, Progress, MAX_SEQ};
-use workflow_core::ports::PortError;
+use workflow_core::events::{
+    console_text, from_line, missing, to_line, ConsoleTap, ConsoleTaps, Event, EventBody, Progress,
+    CONSOLE_KEEP_MS, MAX_CONSOLE_LINES, MAX_SEQ,
+};
+use workflow_core::ports::{Clock, PortError};
 use workflow_core::run::{whole_second, Run};
 
 #[cfg(unix)]
@@ -72,12 +75,20 @@ fn append_lock(run_id: &str) -> Arc<Mutex<()>> {
     Arc::clone(locks.entry(run_id.to_string()).or_default())
 }
 
-/// Whether some thread holds the append lock of a run. A test uses it to show that a sink is called under the lock.
+/// Hooks for tests. The integration tests in `tests/` need them public, so they are public items, hidden from the
+/// documentation. Nothing outside a test calls them.
 #[doc(hidden)]
-pub fn append_lock_is_held(run_id: &str) -> bool {
-    let lock = append_lock(run_id);
-    let held = matches!(lock.try_lock(), Err(TryLockError::WouldBlock));
-    held
+pub mod test_hooks {
+    use std::sync::TryLockError;
+
+    use super::append_lock;
+
+    /// Whether some thread holds the append lock of a run. A test uses it to show that a sink is called under the lock.
+    pub fn append_lock_is_held(run_id: &str) -> bool {
+        let lock = append_lock(run_id);
+        let held = matches!(lock.try_lock(), Err(TryLockError::WouldBlock));
+        held
+    }
 }
 
 /// What a log file holds.
@@ -261,4 +272,190 @@ pub(crate) fn append_missing(
         }
     }
     Ok(())
+}
+
+/// How many runs may hold console lines at once.
+pub const MAX_KEPT_RUNS: usize = 4;
+
+/// What the hub knows of one run.
+#[derive(Debug, Default)]
+struct RunLines {
+    /// The highest number given out for the run, a stored event or a line.
+    high_water: u64,
+    /// The highest number handed to the store and not yet told back. A line takes its number above it, so a stored
+    /// event that is being appended and a line never share one.
+    reserved: u64,
+    /// The index of the stage that runs, by the last stored event.
+    running: Option<usize>,
+    /// The lines kept so far for each stage, by stage index.
+    kept: BTreeMap<usize, u64>,
+    ring: VecDeque<Event>,
+    /// The hub's clock when it saw the run end.
+    ended_at: Option<u64>,
+}
+
+/// The console lines of the runs a server started, in memory, and the numbering that they share with the stored events.
+///
+/// It is the [`EventSink`] of the run store, so a number is never given twice to a stored event and a line. It keeps
+/// the last [`MAX_CONSOLE_LINES`] lines of a run, for [`CONSOLE_KEEP_MS`] after it saw the run end by its own clock,
+/// and the lines of at most [`MAX_KEPT_RUNS`] runs. After the lines are gone it still knows the highest number it gave
+/// out for the run. One lock guards it, and it is held for a few operations on memory, never across a file write and
+/// never while a line is being cleaned. A run that is never told it finished keeps its lines until the hub goes, so
+/// whoever settles a run whose owner is gone must end it through the store.
+pub struct RunEvents {
+    runs: Mutex<BTreeMap<String, RunLines>>,
+    clock: Arc<dyn Clock + Send + Sync>,
+}
+
+/// What a reader sees of one run: the highest number given out and the lines still kept, in order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConsoleSnapshot {
+    pub high_water: u64,
+    pub lines: Vec<Event>,
+}
+
+impl Debug for RunEvents {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("RunEvents")
+    }
+}
+
+impl RunEvents {
+    /// A hub that reads time from `clock`.
+    pub fn new(clock: Arc<dyn Clock + Send + Sync>) -> Arc<RunEvents> {
+        Arc::new(RunEvents {
+            runs: Mutex::new(BTreeMap::new()),
+            clock,
+        })
+    }
+
+    /// What a harness takes to give the lines of the sessions of one run to the hub. A session of a stage the run does
+    /// not have gives no line.
+    pub fn taps(self: &Arc<Self>, run_id: &str, stages: Vec<String>) -> ConsoleTaps {
+        let hub = Arc::clone(self);
+        let run_id = run_id.to_string();
+        ConsoleTaps::new(Arc::new(move |stage: &str| {
+            let Some(index) = stages.iter().position(|name| name == stage) else {
+                return ConsoleTap::new(Arc::new(|_: &str| {}));
+            };
+            let (hub, run_id, stage) = (Arc::clone(&hub), run_id.clone(), stage.to_string());
+            ConsoleTap::new(Arc::new(move |text: &str| {
+                hub.line(&run_id, index, &stage, text);
+            }))
+        }))
+    }
+
+    /// The highest number given out for the run and the lines still kept.
+    pub fn snapshot(&self, run_id: &str) -> ConsoleSnapshot {
+        let now = self.clock.now_ms();
+        let mut runs = self.locked();
+        runs.values_mut().for_each(|run| expire(run, now));
+        runs.get(run_id).map_or(
+            ConsoleSnapshot {
+                high_water: 0,
+                lines: Vec::new(),
+            },
+            |run| ConsoleSnapshot {
+                high_water: run.high_water,
+                lines: run.ring.iter().cloned().collect(),
+            },
+        )
+    }
+
+    fn locked(&self) -> MutexGuard<'_, BTreeMap<String, RunLines>> {
+        self.runs
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Takes a line of the session of stage `index`. It is kept only while that stage is the one that runs. The line is
+    /// cleaned before the lock is taken, because a long line takes a while and the store waits on the same lock.
+    fn line(&self, run_id: &str, index: usize, stage: &str, raw: &str) {
+        let Some(text) = console_text(raw) else {
+            return;
+        };
+        let now = self.clock.now_ms();
+        let mut runs = self.locked();
+        let Some(run) = runs.get_mut(run_id) else {
+            return;
+        };
+        expire(run, now);
+        if run.running != Some(index) {
+            return;
+        }
+        let n = run.kept.entry(index).or_insert(0);
+        *n += 1;
+        let n = *n;
+        let seq = run.high_water.max(run.reserved).saturating_add(1);
+        run.high_water = seq;
+        if run.ring.len() == MAX_CONSOLE_LINES {
+            run.ring.pop_front();
+        }
+        run.ring.push_back(Event {
+            seq,
+            at_ms: whole_second(now),
+            body: EventBody::Console {
+                stage: stage.to_string(),
+                n,
+                text,
+            },
+        });
+        drop_oldest_beyond_the_limit(&mut runs);
+    }
+}
+
+/// Drops the lines of a run that ended [`CONSOLE_KEEP_MS`] ago by the clock of the hub.
+fn expire(run: &mut RunLines, now: u64) {
+    if run
+        .ended_at
+        .is_some_and(|ended| now.saturating_sub(ended) >= CONSOLE_KEEP_MS)
+    {
+        run.ring = VecDeque::new();
+    }
+}
+
+/// Keeps the lines of at most [`MAX_KEPT_RUNS`] runs: the oldest finished one goes first, and the run that is active
+/// never does.
+fn drop_oldest_beyond_the_limit(runs: &mut BTreeMap<String, RunLines>) {
+    while runs.values().filter(|run| !run.ring.is_empty()).count() > MAX_KEPT_RUNS {
+        let oldest = runs
+            .values_mut()
+            .filter(|run| !run.ring.is_empty())
+            .filter_map(|run| run.ended_at.map(|ended| (ended, run)))
+            .min_by_key(|(ended, _)| *ended);
+        match oldest {
+            Some((_, run)) => run.ring = VecDeque::new(),
+            None => break,
+        }
+    }
+}
+
+impl EventSink for RunEvents {
+    fn reserve(&self, run_id: &str, file_last: u64) -> u64 {
+        let mut runs = self.locked();
+        let run = runs.entry(run_id.to_string()).or_default();
+        let next = file_last
+            .max(run.high_water)
+            .max(run.reserved)
+            .saturating_add(1);
+        run.reserved = next;
+        next
+    }
+
+    fn published(&self, run_id: &str, seq: u64, stage_running: Option<usize>) {
+        let mut runs = self.locked();
+        let run = runs.entry(run_id.to_string()).or_default();
+        run.high_water = run.high_water.max(seq);
+        run.running = stage_running;
+    }
+
+    fn finished(&self, run_id: &str, _at_ms: u64) {
+        let now = self.clock.now_ms();
+        let mut runs = self.locked();
+        runs.values_mut().for_each(|run| expire(run, now));
+        let run = runs.entry(run_id.to_string()).or_default();
+        run.running = None;
+        run.ended_at = Some(now);
+        drop_oldest_beyond_the_limit(&mut runs);
+    }
 }

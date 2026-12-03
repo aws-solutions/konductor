@@ -334,7 +334,10 @@ fn push_token(token: &str, out: &mut String) {
 /// A token ends at white space, a quote mark, or one of `, ; ( ) [ ] { } < > = : |` and `\ & @ # ~ ? % * $ ^`, so each
 /// side of `key=value`, of `?key=value&other=1` and of `user:secret@host` is judged alone. A token is judged from its
 /// first to its last key character, so a full stop or a bang after a secret does not hide it. A token with a full stop
-/// inside, such as a file name, is never judged as a secret, and neither is a secret that is split over two lines.
+/// inside, such as a file name, is never judged as a secret, and neither is a secret that is split over two lines. A
+/// token of 20 or more letters, digits and `+ / _ -` that holds a digit and a letter is hidden even when it is an id or
+/// a git hash, and a token with a `/` is hidden when it also mixes upper case, lower case and a digit: a line with
+/// `/Users/jsmith/Documents/MyProject2/src` shows `(not shown)` for that path.
 pub fn redact_line(raw: &str) -> String {
     let text = strip_escapes(raw);
     let mut out = String::with_capacity(text.len());
@@ -956,6 +959,25 @@ mod tests {
         }
         // A dotless word of 20 characters with a digit and a letter is hidden: the known cost of the rule.
         assert_eq!(redact_line("workflows-1c-decisions"), HIDDEN);
+    }
+
+    /// The documented cost of the rule: an id with no dot that is 20 or more key characters with a digit and a letter
+    /// is hidden like a key, and so is a path with a `/` that also mixes upper case, lower case and a digit, because a
+    /// real secret has the same shape. A path in one case, or with a dot, is kept.
+    #[test]
+    fn a_long_path_or_id_that_mixes_case_and_digits_is_hidden_like_a_key() {
+        assert_eq!(
+            redact_line("Reading /Users/jsmith/Documents/MyProject2/src"),
+            format!("Reading {HIDDEN}")
+        );
+        assert_eq!(
+            redact_line("id 123e4567-e89b-12d3-a456-426614174000 done"),
+            format!("id {HIDDEN} done")
+        );
+        assert_eq!(
+            redact_line("Reading /users/jsmith/documents/myproject2/src.rs"),
+            "Reading /users/jsmith/documents/myproject2/src.rs"
+        );
     }
 
     #[test]

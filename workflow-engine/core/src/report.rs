@@ -95,14 +95,18 @@ pub(crate) fn is_key_char(c: char) -> bool {
 }
 
 /// Whether one token of console text may be a credential. A message quotes with [`quote`], which shows only short plain
-/// values. Console text keeps its words, paths and URLs, so this asks only the secret questions, of a token that
-/// has no control characters and no punctuation at either end:
+/// values. Console text keeps its words, paths and URLs, with one cost named below, so this asks only the secret
+/// questions, of a token that has no control characters and no punctuation at either end:
 /// - it has the shape of a known credential: `AKIA` or `ASIA` and 16 or more key characters, `xox`, a letter and `-`,
 ///   `sk-` and 20 or more key characters, or `ghp_`, `gho_`, `ghs_`, `github_pat_` or `eyJ` and anything after it. A
 ///   word that only starts like one, such as `Asia`, `xoxo` or `sk-learn`, is not hidden;
 /// - or it has 20 or more characters that are all key characters, with a digit and a letter. A token with a `/` also
 ///   needs an upper case letter, a lower case letter and a digit, because a path is usually all lower case and a key
-///   is not. A dot is outside the set, so a file name or a host name never matches.
+///   is not. A dot is outside the set, so a file name or a host name never matches. The cost: a token of 20 or more
+///   letters, digits and `+ / _ -` that holds a digit and a letter is hidden even when it is an id or a git hash, such
+///   as `123e4567-e89b-12d3-a456-426614174000`, and a token with a `/` is hidden when it also mixes upper case, lower
+///   case and a digit, such as `/Users/jsmith/Documents/MyProject2/src`. The rule is not loosened, because a real
+///   secret has the same shape (an AWS secret key holds `/` and `+`, and some API keys are UUIDs).
 pub(crate) fn looks_like_secret(token: &str) -> bool {
     has_key_prefix(token) || has_key_shape(token)
 }
