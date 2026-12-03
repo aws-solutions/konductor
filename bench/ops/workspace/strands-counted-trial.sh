@@ -93,6 +93,9 @@ main() {
   soft() { if [ "$nc" = 1 ]; then echo "INFO  $1 (--not-counted: reported, not blocking)"; else echo "FAIL  $1"; fails+=("${1%%:*}"); fi; }
   if unshare -Urm true > /dev/null 2>&1; then echo "PASS  user namespaces (--isolate unshare)"; else soft "user namespaces (--isolate unshare)"; fi
   gate "host load under 4" awk -v l="$(cut -d' ' -f1 "${ST_LOADAVG:-/proc/loadavg}")" 'BEGIN{exit !(l<4)}'
+  # Free: the Bedrock profile's keys still work (2026-12-03 23:12: an invalid token made the one paid call fail at once).
+  # The aws CLI reads the profile itself; this script never opens a credential file. ST_AWS stands in for aws (tests).
+  if [ "$dry" = 0 ]; then gate "AWS profile $profile valid (sts get-caller-identity)" "${ST_AWS:-aws}" sts get-caller-identity --profile "$profile"; fi
   gate_line=$(node -e '
     const fs = require("fs"), p = require("path");
     const { hostNoise } = require(p.join(process.argv[1], "bench/runner/lib/plant/walls.js"));
@@ -192,6 +195,10 @@ r = json.load(open(files[0])); p = r.get("plant") or {}
 cost = r.get("costUsd")
 checks = {
     "trial complete": p.get("runState") == "complete",
+    # 2026-12-03 23:12: the Bedrock call failed (invalid token) and the run errored with 0 plant calls, yet runState was
+    # complete and 0 mismatches held, so the verdict said PASS. Zero mismatches over zero calls proves nothing.
+    "run status success": dry or r.get("status") == "success",
+    "at least one plant call": ((p.get("counts") or {}).get("calls") or 0) >= 1,
     "zero stream-to-gateway mismatches": (p.get("counts") or {}).get("mismatches") == 0,
     # The fake model is a control, so the dry run expects counted false with no reason; the paid trial must count.
     "counted" if not dry and not nc else "not counted only for the sandbox and the host" if nc else "a control (not counted, no reason)":
