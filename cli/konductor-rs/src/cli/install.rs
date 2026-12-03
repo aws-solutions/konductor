@@ -966,12 +966,12 @@ fn dispatch_install_with_remote_installer(
                                 .as_ref(),
                             strategy.name(),
                         );
-                        if let Err(err) = index::write_index(index::IndexEntry {
-                            target_dir: canonical_target_dir,
-                            strategies: write_ahead_strategies,
-                            installed_at: crate::cli::time::utc_now_iso(),
-                            status: index::IndexEntryStatus::Complete,
-                        }) {
+                        if let Err(err) = index::write_index(index::IndexEntry::new(
+                            canonical_target_dir,
+                            write_ahead_strategies,
+                            crate::cli::time::utc_now_iso(),
+                            index::IndexEntryStatus::Complete,
+                        )) {
                             eprintln!(
                                 "{} could not register already-at-version install in index: \
                                  {err}",
@@ -1129,12 +1129,12 @@ fn dispatch_install_with_remote_installer(
             .as_ref(),
         strategy.name(),
     );
-    if let Err(err) = index::write_index(index::IndexEntry {
-        target_dir: canonical_target_dir.clone(),
-        strategies: write_ahead_strategies.clone(),
-        installed_at: installed_at.clone(),
-        status: index::IndexEntryStatus::InProgress,
-    }) {
+    if let Err(err) = index::write_index(index::IndexEntry::new(
+        canonical_target_dir.clone(),
+        write_ahead_strategies.clone(),
+        installed_at.clone(),
+        index::IndexEntryStatus::InProgress,
+    )) {
         super::report::report_error(
             "install",
             "install.index_write_failed",
@@ -1257,12 +1257,12 @@ fn dispatch_install_with_remote_installer(
                 manifest::read_manifest(&destination),
                 &write_ahead_strategies,
             );
-            if let Err(err) = index::write_index(index::IndexEntry {
-                target_dir: canonical_target_dir,
-                strategies: final_strategies,
+            if let Err(err) = index::write_index(index::IndexEntry::new(
+                canonical_target_dir,
+                final_strategies,
                 installed_at,
-                status: index::IndexEntryStatus::Complete,
-            }) {
+                index::IndexEntryStatus::Complete,
+            )) {
                 eprintln!(
                     "{} could not finalize install index: {err}",
                     crate::cli::output::error_prefix(color, "konductor install:")
@@ -4090,6 +4090,20 @@ mod tests {
         );
     }
 
+    /// Where a lock failure is returned (the write-ahead, and uninstall) it
+    /// is a usage error (64), never the verification failure (65) that a
+    /// schema the binary does not know is. This tests the mapping only: a
+    /// finalize that cannot take the lock is reported and does not fail.
+    #[test]
+    fn a_lock_failure_maps_to_the_usage_exit() {
+        let lock_failed = index::IndexError::LockFailed {
+            path: PathBuf::from("/tmp/.konductor/.index.lock"),
+            message: "another process holds it".to_string(),
+        };
+        assert_eq!(index_error_exit_code(&lock_failed), EXIT_USAGE_ERROR);
+        assert!(lock_failed.to_string().contains(".index.lock"));
+    }
+
     /// End-to-end: `install`'s `read_index()` error arm must return
     /// `EXIT_VERIFY_FAILED` (65) for a real on-disk index carrying an
     /// unsupported `schema_version`, not the unconditional 64 it
@@ -4189,12 +4203,12 @@ mod tests {
         fs::create_dir_all(index_path.parent().unwrap()).unwrap();
         fs::write(&index_path, br#"{"schema_version":99,"installs":[]}"#).unwrap();
 
-        let err = index::write_index(index::IndexEntry {
-            target_dir: "/tmp/whatever".to_string(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-01T00:00:00Z".to_string(),
-            status: index::IndexEntryStatus::InProgress,
-        })
+        let err = index::write_index(index::IndexEntry::new(
+            "/tmp/whatever".to_string(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-01T00:00:00Z".to_string(),
+            index::IndexEntryStatus::InProgress,
+        ))
         .expect_err("write_index against an unsupported-schema-version index must fail");
         assert_eq!(
             index_error_exit_code(&err),

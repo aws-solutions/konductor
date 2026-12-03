@@ -1592,12 +1592,12 @@ fn run_update_one_target_with_remote_installer(
         }
     };
     let updated_at = crate::cli::time::utc_now_iso();
-    if let Err(err) = index::write_index(IndexEntry {
-        target_dir: canonical_target_dir.clone(),
-        strategies: tracked_strategy_names.clone(),
-        installed_at: updated_at.clone(),
-        status: IndexEntryStatus::InProgress,
-    }) {
+    if let Err(err) = index::write_index(IndexEntry::new(
+        canonical_target_dir.clone(),
+        tracked_strategy_names.clone(),
+        updated_at.clone(),
+        IndexEntryStatus::InProgress,
+    )) {
         return Err(UpdateOutcome::Failure {
             message: format!("could not write install index: {err}"),
             exit_code: index_error_exit_code(&err),
@@ -1807,12 +1807,12 @@ fn run_update_one_target_with_remote_installer(
     // reason to report a harder failure on the skip path than the
     // ordinary path would for the identical condition.
     if let Some(version) = content_version_skip {
-        let finalize_index_warning = index::write_index(IndexEntry {
-            target_dir: canonical_target_dir,
-            strategies: tracked_strategy_names,
-            installed_at: updated_at,
-            status: IndexEntryStatus::Complete,
-        })
+        let finalize_index_warning = index::write_index(IndexEntry::new(
+            canonical_target_dir,
+            tracked_strategy_names,
+            updated_at,
+            IndexEntryStatus::Complete,
+        ))
         .err()
         .map(|err| format!("could not finalize install index: {err}"));
         let finalize_index_warning = match (telemetry_state_warning, finalize_index_warning) {
@@ -1924,12 +1924,12 @@ fn run_update_one_target_with_remote_installer(
     // conditions are independent and either can fire alone; joining
     // with `"; "` when both do keeps both visible rather than one
     // silently overwriting the other.
-    let finalize_index_warning = index::write_index(IndexEntry {
-        target_dir: canonical_target_dir,
-        strategies: final_strategies,
-        installed_at: updated_at,
-        status: IndexEntryStatus::Complete,
-    })
+    let finalize_index_warning = index::write_index(IndexEntry::new(
+        canonical_target_dir,
+        final_strategies,
+        updated_at,
+        IndexEntryStatus::Complete,
+    ))
     .err()
     .map(|err| format!("could not finalize install index: {err}"));
     let finalize_index_warning = match (telemetry_state_warning, finalize_index_warning) {
@@ -2331,12 +2331,12 @@ mod tests {
         )
         .unwrap();
         let canonical = index::canonicalize_target_dir(&target).unwrap();
-        index::write_index(IndexEntry {
-            target_dir: canonical.clone(),
-            strategies: vec!["kiro-cli-v2".to_string(), "claude".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            canonical.clone(),
+            vec!["kiro-cli-v2".to_string(), "claude".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         // "kiro-cli-v2" is `KiroCliInstallStrategy::name()`/`harness_dir()`
@@ -2590,12 +2590,12 @@ mod tests {
         )
         .unwrap();
         let mismatched_canonical = index::canonicalize_target_dir(&mismatched_target).unwrap();
-        index::write_index(IndexEntry {
-            target_dir: mismatched_canonical,
-            strategies: vec!["claude".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            mismatched_canonical,
+            vec!["claude".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        ))
         .unwrap();
         let before_mismatched = manifest::read_manifest(&mismatched_target)
             .unwrap()
@@ -4178,12 +4178,12 @@ mod tests {
         fs::create_dir_all(index_path.parent().unwrap()).unwrap();
         fs::write(&index_path, br#"{"schema_version":99,"installs":[]}"#).unwrap();
 
-        let err = index::write_index(IndexEntry {
-            target_dir: "/tmp/whatever-update-one-target".to_string(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-01T00:00:00Z".to_string(),
-            status: IndexEntryStatus::InProgress,
-        })
+        let err = index::write_index(IndexEntry::new(
+            "/tmp/whatever-update-one-target".to_string(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-01T00:00:00Z".to_string(),
+            IndexEntryStatus::InProgress,
+        ))
         .expect_err("write_index against an unsupported-schema-version index must fail");
         assert_eq!(
             index_error_exit_code(&err),
@@ -4205,12 +4205,12 @@ mod tests {
         fs::create_dir_all(index_path.parent().unwrap()).unwrap();
         fs::write(&index_path, br#"{"schema_version":99,"installs":[]}"#).unwrap();
 
-        let err = index::write_index(IndexEntry {
-            target_dir: "/tmp/whatever-batch".to_string(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-01T00:00:00Z".to_string(),
-            status: IndexEntryStatus::InProgress,
-        })
+        let err = index::write_index(IndexEntry::new(
+            "/tmp/whatever-batch".to_string(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-01T00:00:00Z".to_string(),
+            IndexEntryStatus::InProgress,
+        ))
         .expect_err("write_index against an unsupported-schema-version index must fail");
         assert_eq!(
             index_error_exit_code(&err),
@@ -4308,12 +4308,12 @@ mod tests {
         // left it -- this is the state the finding says must NOT be
         // downgraded to InProgress by a no-op failure.
         let canonical = index::canonicalize_target_dir(&dir).unwrap();
-        index::write_index(IndexEntry {
-            target_dir: canonical.clone(),
-            strategies: vec!["not-a-real-strategy".to_string()],
-            installed_at: "2026-01-01T00:00:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            canonical.clone(),
+            vec!["not-a-real-strategy".to_string()],
+            "2026-01-01T00:00:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         let code = update_one_target(
@@ -4379,12 +4379,12 @@ mod tests {
         // previously-successful, fully-healthy install would have left
         // it.
         let canonical = index::canonicalize_target_dir(&dir).unwrap();
-        index::write_index(IndexEntry {
-            target_dir: canonical.clone(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-01T00:00:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            canonical.clone(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-01T00:00:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         // `--from` IS given, but points at a source with nothing to
@@ -4452,12 +4452,12 @@ mod tests {
         // previously-successful, fully-healthy install would have left
         // it.
         let canonical = index::canonicalize_target_dir(&dir).unwrap();
-        index::write_index(IndexEntry {
-            target_dir: canonical.clone(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-01T00:00:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            canonical.clone(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-01T00:00:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         // No --from given: this now defers to the (fake, network-free)
@@ -4559,12 +4559,12 @@ mod tests {
         seed_agent_version_for_harness(&dir, "kiro-cli-v2", "1.5.0");
 
         let canonical = index::canonicalize_target_dir(&dir).unwrap();
-        index::write_index(IndexEntry {
-            target_dir: canonical.clone(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-01T00:00:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            canonical.clone(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-01T00:00:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         let outcome = run_update_one_target_with_remote_installer(
@@ -4620,12 +4620,12 @@ mod tests {
         seed_agent_version_for_harness(&dir, "kiro-cli-v2", "2.0.0");
 
         let canonical = index::canonicalize_target_dir(&dir).unwrap();
-        index::write_index(IndexEntry {
-            target_dir: canonical.clone(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-01T00:00:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            canonical.clone(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-01T00:00:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         let remote_installer_called = std::rc::Rc::new(std::cell::Cell::new(false));
@@ -4686,12 +4686,12 @@ mod tests {
         seed_agent_version_for_harness(&dir, "kiro-cli-v2", "1.0.0");
 
         let canonical = index::canonicalize_target_dir(&dir).unwrap();
-        index::write_index(IndexEntry {
-            target_dir: canonical.clone(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-01T00:00:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            canonical.clone(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-01T00:00:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         let remote_installer_called = std::rc::Rc::new(std::cell::Cell::new(false));
@@ -4751,12 +4751,12 @@ mod tests {
         manifest::upsert_strategy(&dir, manifest).unwrap();
 
         let canonical = index::canonicalize_target_dir(&dir).unwrap();
-        index::write_index(IndexEntry {
-            target_dir: canonical.clone(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-01T00:00:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            canonical.clone(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-01T00:00:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         let missing_tag = "v999.999.999";
@@ -4831,12 +4831,12 @@ mod tests {
         seed_agent_version_for_harness(&dir, "kiro-cli-v2", "3.3.3");
 
         let canonical = index::canonicalize_target_dir(&dir).unwrap();
-        index::write_index(IndexEntry {
-            target_dir: canonical.clone(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-01T00:00:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            canonical.clone(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-01T00:00:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         let code = update_one_target(
@@ -4906,12 +4906,12 @@ mod tests {
         );
         manifest::upsert_strategy(&dir, manifest).unwrap();
         let canonical = index::canonicalize_target_dir(&dir).unwrap();
-        index::write_index(IndexEntry {
-            target_dir: canonical,
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-01T00:00:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            canonical,
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-01T00:00:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         // A present-but-corrupt install-info.json: neither valid JSON
@@ -4988,12 +4988,12 @@ mod tests {
         );
         manifest::upsert_strategy(&dir, manifest).unwrap();
         let canonical = index::canonicalize_target_dir(&dir).unwrap();
-        index::write_index(IndexEntry {
-            target_dir: canonical,
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-01T00:00:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            canonical,
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-01T00:00:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         fs::create_dir_all(dir.join(".konductor")).unwrap();
@@ -5189,19 +5189,19 @@ mod tests {
         unsafe {
             std::env::set_var("HOME", &home);
         }
-        index::write_index(IndexEntry {
-            target_dir: "/tmp/does-not-matter-a".to_string(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            "/tmp/does-not-matter-a".to_string(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        ))
         .unwrap();
-        index::write_index(IndexEntry {
-            target_dir: "/tmp/does-not-matter-b".to_string(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            "/tmp/does-not-matter-b".to_string(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        ))
         .unwrap();
         let code = dispatch_update_with(
             None,
@@ -5330,12 +5330,12 @@ mod tests {
         // but with NO manifest ever written -- update_one_target's own
         // stale-manifest arm rejects this with EXIT_USAGE_ERROR, giving
         // the batch a guaranteed failure entry.
-        index::write_index(IndexEntry {
-            target_dir: index::canonicalize_target_dir(&stale_target).unwrap(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            index::canonicalize_target_dir(&stale_target).unwrap(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         let code = dispatch_update_with(
@@ -5519,12 +5519,12 @@ mod tests {
         fs::create_dir_all(&usage_error_target).unwrap();
         fs::create_dir_all(&verify_failed_target).unwrap();
 
-        index::write_index(IndexEntry {
-            target_dir: index::canonicalize_target_dir(&usage_error_target).unwrap(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            index::canonicalize_target_dir(&usage_error_target).unwrap(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         let manifest_path = manifest::manifest_path(&verify_failed_target);
@@ -5534,12 +5534,12 @@ mod tests {
             br#"{"schema_version":99,"strategy":"kiro-cli-v2","installed_at":"2026-01-15T09:30:00Z","destination":".","status":"complete","files":[]}"#,
         )
         .unwrap();
-        index::write_index(IndexEntry {
-            target_dir: index::canonicalize_target_dir(&verify_failed_target).unwrap(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            index::canonicalize_target_dir(&verify_failed_target).unwrap(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         dispatch_update_with(
@@ -5654,18 +5654,18 @@ mod tests {
     #[test]
     fn report_ambiguous_targets_does_not_panic_plain_or_json() {
         let entries = vec![
-            IndexEntry {
-                target_dir: "/tmp/update-target-a".to_string(),
-                strategies: vec!["kiro-cli-v2".to_string()],
-                installed_at: "2026-01-15T09:30:00Z".to_string(),
-                status: IndexEntryStatus::Complete,
-            },
-            IndexEntry {
-                target_dir: "/tmp/update-target-b".to_string(),
-                strategies: vec!["kiro-cli-v2".to_string()],
-                installed_at: "2026-01-15T09:30:00Z".to_string(),
-                status: IndexEntryStatus::Complete,
-            },
+            IndexEntry::new(
+                "/tmp/update-target-a".to_string(),
+                vec!["kiro-cli-v2".to_string()],
+                "2026-01-15T09:30:00Z".to_string(),
+                IndexEntryStatus::Complete,
+            ),
+            IndexEntry::new(
+                "/tmp/update-target-b".to_string(),
+                vec!["kiro-cli-v2".to_string()],
+                "2026-01-15T09:30:00Z".to_string(),
+                IndexEntryStatus::Complete,
+            ),
         ];
         report_ambiguous_targets(&entries, false, ColorMode::disabled());
         report_ambiguous_targets(&entries, true, ColorMode::disabled());
@@ -6170,12 +6170,12 @@ mod tests {
         );
         manifest::upsert_strategy(&dir, manifest).unwrap();
         let canonical = index::canonicalize_target_dir(&dir).unwrap();
-        index::write_index(IndexEntry {
-            target_dir: canonical,
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-01T00:00:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            canonical,
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-01T00:00:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        ))
         .unwrap();
         fs::create_dir_all(dir.join(".konductor")).unwrap();
         fs::write(crate::cli::telemetry::install_info_path(&dir), b"not json").unwrap();
@@ -6268,12 +6268,12 @@ mod tests {
         );
 
         let canonical = index::canonicalize_target_dir(&target).unwrap();
-        index::write_index(IndexEntry {
-            target_dir: canonical,
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-01T00:00:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            canonical,
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-01T00:00:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         // Strip write permission from the target's own `.konductor/`
@@ -6378,12 +6378,12 @@ mod tests {
         manifest::upsert_strategy(&target, manifest).unwrap();
         seed_agent_version_for_harness(&target, "kiro-cli-v2", "1.5.0");
         let canonical = index::canonicalize_target_dir(&target).unwrap();
-        index::write_index(IndexEntry {
-            target_dir: canonical,
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-01T00:00:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            canonical,
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-01T00:00:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         let installer_ran_with_telemetry_off = std::cell::Cell::new(None);
@@ -6427,19 +6427,19 @@ mod tests {
         unsafe {
             std::env::set_var("HOME", &home);
         }
-        index::write_index(IndexEntry {
-            target_dir: "/tmp/ambiguity-message-a".to_string(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            "/tmp/ambiguity-message-a".to_string(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        ))
         .unwrap();
-        index::write_index(IndexEntry {
-            target_dir: "/tmp/ambiguity-message-b".to_string(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            "/tmp/ambiguity-message-b".to_string(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        ))
         .unwrap();
         let code = dispatch_update_with(
             None,
@@ -6535,12 +6535,12 @@ mod tests {
         unsafe {
             std::env::set_var("HOME", &home);
         }
-        index::write_index(IndexEntry {
-            target_dir: "/tmp/does-not-matter-canon".to_string(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            "/tmp/does-not-matter-canon".to_string(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        ))
         .unwrap();
         let missing_target = "/definitely/does/not/exist/anywhere";
         let message = format!(
@@ -6597,12 +6597,12 @@ mod tests {
         unsafe {
             std::env::set_var("HOME", &home);
         }
-        index::write_index(IndexEntry {
-            target_dir: "/tmp/does-not-matter-no-match".to_string(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            "/tmp/does-not-matter-no-match".to_string(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        ))
         .unwrap();
         let requested = target_dir.to_str().unwrap().to_string();
         let message = format!("--target {requested} does not match any tracked install");
@@ -7641,12 +7641,12 @@ mod tests {
         .unwrap();
 
         let canonical = index::canonicalize_target_dir(&target).unwrap();
-        let entries = vec![IndexEntry {
-            target_dir: canonical,
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        }];
+        let entries = vec![IndexEntry::new(
+            canonical,
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        )];
 
         let code = report_dry_run_preview(
             &entries,

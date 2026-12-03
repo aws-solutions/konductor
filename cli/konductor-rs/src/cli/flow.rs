@@ -2719,12 +2719,12 @@ mod tests {
         }
         write_index_at_home(
             Some(&scratch.1),
-            IndexEntry {
-                target_dir: scratch.1.join("target").to_str().unwrap().to_string(),
-                strategies: strategies.iter().map(|s| (*s).to_string()).collect(),
-                installed_at: "2026-01-01T00:00:00Z".into(),
-                status: IndexEntryStatus::Complete,
-            },
+            IndexEntry::new(
+                scratch.1.join("target").to_str().unwrap().to_string(),
+                strategies.iter().map(|s| (*s).to_string()).collect(),
+                "2026-01-01T00:00:00Z".into(),
+                IndexEntryStatus::Complete,
+            ),
         )
         .unwrap();
     }
@@ -4085,12 +4085,12 @@ mod tests {
         let canonical = fs::canonicalize(&scratch.0).unwrap();
         write_index_at_home(
             Some(&scratch.1),
-            IndexEntry {
-                target_dir: canonical.to_str().unwrap().to_string(),
-                strategies: vec!["claude".into()],
-                installed_at: "2026-01-01T00:00:00Z".into(),
-                status: IndexEntryStatus::Complete,
-            },
+            IndexEntry::new(
+                canonical.to_str().unwrap().to_string(),
+                vec!["claude".into()],
+                "2026-01-01T00:00:00Z".into(),
+                IndexEntryStatus::Complete,
+            ),
         )
         .unwrap();
         assert_eq!(run_trusted(&scratch, &mut terminal, None).0, 0);
@@ -4130,16 +4130,16 @@ mod tests {
         manifest(&[(".claude/agents/k-a.md", b"installed")]);
         write_index_at_home(
             Some(&scratch.1),
-            IndexEntry {
-                target_dir: fs::canonicalize(&scratch.0)
+            IndexEntry::new(
+                fs::canonicalize(&scratch.0)
                     .unwrap()
                     .to_str()
                     .unwrap()
                     .to_string(),
-                strategies: vec!["claude".into()],
-                installed_at: "2026-01-01T00:00:00Z".into(),
-                status: IndexEntryStatus::Complete,
-            },
+                vec!["claude".into()],
+                "2026-01-01T00:00:00Z".into(),
+                IndexEntryStatus::Complete,
+            ),
         )
         .unwrap();
         let context = Context {
