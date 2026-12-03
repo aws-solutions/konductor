@@ -448,6 +448,26 @@ describe('RunView when a run starts', () => {
     expect(heading.getAttribute('tabindex')).toBe('-1');
   });
 
+  it('leaves the keyboard where the person put it when the run moves on', async () => {
+    const { events } = drawn();
+    await press();
+    await answer(events, eventsAnswer([running(1, 'draft')]));
+    const output = screen.getByRole('tab', { name: 'Output' });
+    output.focus();
+
+    await answer(
+      events,
+      eventsAnswer([passed(2, 'draft'), running(3, 'review')]),
+    );
+
+    expect(
+      screen.queryByRole('heading', { level: 2, name: 'review' }),
+    ).not.toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole('tab', { name: 'Output' }),
+    );
+  });
+
   it('keeps that heading out of the Tab order', async () => {
     drawn();
 

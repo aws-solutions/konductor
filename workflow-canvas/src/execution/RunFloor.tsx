@@ -108,10 +108,9 @@ export function RunFloor({
   reasonSentence: ReasonSentence;
 }) {
   const [picked, setPicked] = useState<string>();
-  // The chosen tab is held here, above the key of the panel below: with no
-  // stage picked the panel follows the stage at work, so a tab held inside it
-  // would drop back to Agent every time the run moved on, and someone who
-  // opened YAML to read a stage would have to choose it again at each stage.
+  // The chosen tab is held here, above the panel: with no stage picked the
+  // panel follows the stage at work, so someone who opened YAML to read a
+  // stage would otherwise have to choose it again at each stage.
   const [tab, setTab] = useState(STAGE_PANEL_FIRST_TAB);
   // Runs of one workflow share stage names, so a pick of one run must not
   // carry into the next. The pick is dropped here rather than by keying this
@@ -177,7 +176,12 @@ export function RunFloor({
           <p className="wf-floor-note">This run has no stages.</p>
         ) : (
           <StagePanel
-            key={shown.name}
+            // Not keyed on the stage: remounting it as the run moved on
+            // destroyed whatever control the person was on, and replayed the
+            // start's focus request onto the new heading. What each stage
+            // needs reset -- the follow and scroll of its output box --
+            // `HarnessOutput` resets itself, on the stage and the run it is
+            // given.
             stage={shown}
             workflow={workflow}
             harness={harness}

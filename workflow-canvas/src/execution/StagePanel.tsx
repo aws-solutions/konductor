@@ -193,9 +193,8 @@ function YamlTab({
  * panel uses, so the arrow keys move between them and each panel is reachable
  * with Tab.
  *
- * Which tab is chosen belongs to the caller, not here: the panel is mounted
- * again for each stage, so a tab held here would drop back to Agent every
- * time the run moved on.
+ * Which tab is chosen belongs to the caller, not here, so the tab a person
+ * chose stays chosen as the run moves from stage to stage.
  */
 export function StagePanel({
   stage,
