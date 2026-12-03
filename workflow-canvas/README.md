@@ -285,6 +285,7 @@ that the view puts on its controls:
 | `getLibraryWorkflow`  | **Open** is greyed, focusable, with that reason.                                                           |
 | `copyLibraryWorkflow` | **Start from** and **Create copy** are greyed with that reason, and no copy dialog opens.                  |
 | `createWorkflow`      | **New recipe** is greyed with "This version of Konductor cannot create a recipe from the page yet."        |
+| `getRunEvents`        | The run is followed by reading `GET /api/runs/{id}`, and the view says no output of a stage is reported.   |
 
 A session that lists no `capabilities` at all counts as serving everything, so
 a server from before the field keeps every control. These reasons go through
@@ -457,10 +458,15 @@ contract, and the server answers each of those. Without the variable all 1082 ru
 
 The page reads that list and greys what the server has not got, rather than showing the server's own 404 sentence,
 "There is no such path.", to a person who has no idea what a path is. The Library and **New recipe** are covered in
-[The Library](#the-library) above. Without `getRunEvents` the Run view follows nothing and says so once: "This version
-of Konductor does not report live progress. Open Runs to see how the run ended." The run still starts, still finishes
-and is still listed in the Runs place; there is no banner saying the run is no longer followed, and no **Follow again**
-button that cannot work. Reading stage states back from `getRun` is a separate change.
+[The Library](#the-library) above. Without `getRunEvents` the Run view follows the run by reading
+`GET /api/runs/{id}` instead, about once a second, until the run passes or halts: each stage shows the state the run
+reports, the progress strip says where the run is and how it ended, and **Run** comes back once it has. The one thing
+missing is the output of a stage, which `getRun` does not carry, and the view says so once: "This version of Konductor
+does not report the output of a stage. The state of each stage is read again while the run goes on.", with the Agent
+view's output box saying the same where the lines would be. A run opened from the Runs place is read the same way, so
+its stages show their states rather than reading as a run that reported nothing. There is no banner saying the run is
+no longer followed and no **Follow again** button that cannot work; a server that stops answering gives the same
+`failed` state and the same **Follow again** as the event follower does.
 
 To see any of that against the stub, start it with `STUB_WITHOUT` set to the operations its session should leave out.
 The routes stay, so the stub still answers them; only the list changes, and a page that reads the list calls none of

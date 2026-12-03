@@ -6,8 +6,10 @@ import {
   openWithout,
 } from '../support/fixtures';
 import {
+  answerRunStates,
   answerRunWith,
   blocked,
+  runBody,
   consoleLine,
   passed,
   refuseRunsWith,
@@ -108,6 +110,29 @@ test('capture the Run view on a server with no event stream', async ({
   await expect(page.getByTestId('no-live-progress-note')).toBeVisible();
 
   await saveFullPageScreenshot(page, 'next-run-no-live-progress');
+});
+
+test('capture a run followed by reading the run', async ({ page }) => {
+  // The elapsed time is read from the clock, which is held so the label, and
+  // the PNG with it, do not change with the moment of the capture. Only the
+  // clock is held, not the timers, so the reads of the run still happen.
+  await page.clock.setFixedTime(new Date('2026-10-24T04:12:11Z'));
+  await answerRunStates(
+    page,
+    [runBody({ draft: { status: 'passed' }, review: { status: 'running' } })],
+    [runRow('running')],
+  );
+  const canvas = await openWithout(page, ['getRunEvents']);
+  await canvas.selectTab('Run');
+  await canvas.startRun('Add a greeting to the README');
+  await expect(canvas.stageCard('review')).toContainText('Running');
+  await expect(canvas.runStatus).toContainText('Elapsed 0:06');
+  // Run has given its place to Stop run, which took the keyboard with it, so
+  // the pointer and the focus are moved off it for the capture.
+  await page.mouse.move(0, 0);
+  await canvas.stopRun.blur();
+
+  await saveFullPageScreenshot(page, 'next-run-polled');
 });
 
 test('capture a read-only Library workflow', async ({ canvas }) => {

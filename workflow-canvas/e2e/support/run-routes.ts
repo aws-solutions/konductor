@@ -81,6 +81,62 @@ export function runRow(status: 'running' | 'passed' | 'halted' = 'passed') {
   };
 }
 
+/** One `stages` entry of `GET /api/runs/{id}`. */
+export type RunStageBody = { status: string; reason?: string };
+
+/** The body of `GET /api/runs/{id}` for a run at those stage states. */
+export function runBody(
+  stages: Record<string, RunStageBody>,
+  status: 'running' | 'passed' | 'halted' = 'running',
+) {
+  const over = status === 'running';
+  return {
+    run: {
+      run_id: RUN_ID,
+      workflow: 'hello',
+      harness: 'kiro-cli',
+      status,
+      started_at: '2026-10-24T04:12:05Z',
+      finished_at: over ? null : '2026-10-24T04:12:49Z',
+      exit_code: over ? null : status === 'passed' ? 0 : 1,
+      order: Object.keys(stages),
+      stages,
+      checks: {},
+    },
+  };
+}
+
+/**
+ * Answers the calls of a run that is followed by reading it, for a server
+ * that does not serve the event stream: the start is accepted, the past runs
+ * are the rows given, and each read of the run gives the next body, with the
+ * last one standing for every read after it. The event stream answers the
+ * 404 the real server does, so a page that called it anyway would be seen to.
+ */
+export async function answerRunStates(
+  page: Page,
+  bodies: readonly ReturnType<typeof runBody>[],
+  runs: readonly ReturnType<typeof runRow>[] = [runRow('running')],
+): Promise<void> {
+  let read = 0;
+  await page.route('**/api/run', (route) =>
+    route.fulfill({ status: 202, json: { run_id: RUN_ID } }),
+  );
+  await page.route('**/api/runs', (route) => route.fulfill({ json: { runs } }));
+  await page.route('**/api/runs/*', (route) => {
+    const body = bodies[Math.min(read, bodies.length - 1)];
+    read += 1;
+    return route.fulfill({ json: body });
+  });
+  // Registered last, so it wins over the read above for this path.
+  await page.route('**/api/runs/*/events*', (route) =>
+    route.fulfill({
+      status: 404,
+      json: { code: 'not_found', error: 'There is no such path.' },
+    }),
+  );
+}
+
 /**
  * Answers the calls of a run with fixed replies: the start is accepted, the
  * events come in one page, the past runs are the rows given and the run's

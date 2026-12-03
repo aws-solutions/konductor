@@ -17,8 +17,8 @@ const LIBRARY_REASON =
   'This version of Konductor does not have the recipe library yet.';
 const CREATE_REASON =
   'This version of Konductor cannot create a recipe from the page yet.';
-const NO_LIVE_PROGRESS =
-  'This version of Konductor does not report live progress. Open Runs to see how the run ended.';
+const NO_LIVE_OUTPUT =
+  'This version of Konductor does not report the output of a stage. The state of each stage is read again while the run goes on.';
 
 test('says the Library is not in this version instead of showing a 404', async ({
   page,
@@ -42,23 +42,22 @@ test('greys New recipe when the server cannot create one', async ({ page }) => {
   await expect(page.getByRole('tooltip')).toContainText(CREATE_REASON);
 });
 
-test('says live progress is not available and follows nothing', async ({
+test('says the output of a stage is not reported, and still follows the run', async ({
   page,
 }) => {
   const canvas = await openWithout(page, ['getRunEvents']);
   await canvas.selectTab('Run');
 
   await expect(page.getByTestId('no-live-progress-note')).toHaveText(
-    NO_LIVE_PROGRESS,
+    NO_LIVE_OUTPUT,
   );
 
   await canvas.startRun('Add a greeting');
-  // Nothing was followed, so there is no banner saying the run is no longer
-  // followed and no Follow again button that cannot work. The run started,
-  // and the Runs place is where it is read.
+  // The run is read through `GET /api/runs/{id}`, so there is no banner
+  // saying the run is no longer followed and no Follow again button that
+  // cannot work. `run-poll.spec.ts` drives such a run to its end.
   await expect(page.getByTestId('run-follow-error')).toBeHidden();
   await expect(page.getByText('There is no such path.')).toBeHidden();
-  await expect(canvas.runButton).toHaveAttribute('aria-disabled', 'true');
 
   await canvas.selectTab('Runs');
   await expect(page.getByTestId('runs-row').first()).toBeVisible();
