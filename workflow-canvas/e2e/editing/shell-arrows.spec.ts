@@ -146,6 +146,47 @@ test('takes Backspace for the same ask', async ({ designer }) => {
   await expectOrder(designer, ['draft', 'agent-1', 'review']);
 });
 
+test('leaves the order alone when Delete lands on another arrow', async ({
+  designer,
+}) => {
+  await withThree(designer);
+  await pickArrow(designer, 'stage draft', 'stage review');
+
+  // Shift+Tab walks back to the arrow from the intent, which the screen
+  // reader announces. The picked arrow is still draft -> review, and the key
+  // has to go to the arrow it was pressed on, not that one.
+  await designer.page.keyboard.press('Shift+Tab');
+  await expect(arrow(designer, 'intent', 'stage draft')).toBeFocused();
+  await designer.page.keyboard.press('Delete');
+
+  await expectOrder(designer, ['draft', 'review', 'agent-1']);
+  await expect(note(designer)).toHaveCount(0);
+});
+
+test('leaves the order alone when Delete lands on Arrow actions', async ({
+  designer,
+}) => {
+  await withThree(designer);
+  await pickArrow(designer, 'stage draft', 'stage review');
+
+  await menu(designer).focus();
+  await designer.page.keyboard.press('Delete');
+
+  await expectOrder(designer, ['draft', 'review', 'agent-1']);
+});
+
+test('leaves the order alone when Delete lands on a floor-bar button', async ({
+  designer,
+}) => {
+  await withThree(designer);
+  await pickArrow(designer, 'stage draft', 'stage review');
+
+  await undo(designer).focus();
+  await designer.page.keyboard.press('Delete');
+
+  await expectOrder(designer, ['draft', 'review', 'agent-1']);
+});
+
 test('says why when the stage an arrow points at already runs last', async ({
   designer,
 }) => {

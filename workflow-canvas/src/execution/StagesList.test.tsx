@@ -102,6 +102,81 @@ describe('StagesList', () => {
     expect(row('draft').textContent).not.toContain('waiting for you');
   });
 
+  it('leaves the rows as plain items when nothing can be picked', () => {
+    render(
+      <StagesList
+        rows={ROWS}
+        picked={undefined}
+        label="Stages of this recipe"
+      />,
+    );
+
+    // Every row is still read as part of the list; none of them is a control
+    // the keyboard has to step through to reach what is below.
+    expect(
+      screen
+        .getByRole('list', { name: 'Stages of this recipe' })
+        .querySelectorAll('.wf-stages-row'),
+    ).toHaveLength(2);
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    expect(row('review').textContent).toBe('reviewRunningReading PLAN.md0:07');
+    expect(row('review').getAttribute('data-quiet')).toBe('true');
+  });
+
+  it('still marks the state and the waiting stage on a plain row', () => {
+    render(
+      <StagesList
+        rows={[{ ...ROWS[1]!, waiting: true }, ROWS[0]!]}
+        picked={undefined}
+        label="Stages of this recipe"
+      />,
+    );
+
+    expect(row('review').getAttribute('data-waiting')).toBe('true');
+    expect(row('review').textContent).toContain('waiting for you');
+    expect(row('draft').getAttribute('data-state')).toBe('passed');
+  });
+
+  // The row the list is opened for must do what its words promise, and the
+  // notice says the same words over the control that opens the dialog.
+  it('opens what the waiting stage waits for from its row', () => {
+    const onAttention = vi.fn();
+    render(
+      <StagesList
+        rows={[{ ...ROWS[1]!, waiting: true }, ROWS[0]!]}
+        picked={undefined}
+        onAttention={onAttention}
+        label="Stages of this recipe"
+      />,
+    );
+
+    fireEvent.click(row('review'));
+
+    expect(onAttention).toHaveBeenCalledTimes(1);
+    // It is the one row with somewhere to go; the rest stay plain.
+    expect(
+      screen
+        .getAllByRole('button')
+        .map((each) => each.getAttribute('data-testid')),
+    ).toEqual(['stages-row-review']);
+    expect(row('draft').getAttribute('data-quiet')).toBe('true');
+  });
+
+  it('leaves every row plain when no stage is waiting', () => {
+    const onAttention = vi.fn();
+    render(
+      <StagesList
+        rows={ROWS}
+        picked={undefined}
+        onAttention={onAttention}
+        label="Stages of this recipe"
+      />,
+    );
+
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    expect(onAttention).not.toHaveBeenCalled();
+  });
+
   it('says so for a recipe with no stages', () => {
     drawList([]);
 
