@@ -6,6 +6,15 @@ use std::collections::BTreeMap;
 
 use workflow_core::{check_text, Checked, Diagnostic, WorkflowSource};
 
+/// A project with no files, for a run whose stages declare no outputs, and for one whose outputs are all missing.
+pub struct NoFiles;
+
+impl workflow_core::ports::ProjectFiles for NoFiles {
+    fn probe(&mut self, _: &str, _: u64) -> workflow_core::ports::Probe {
+        workflow_core::ports::Probe::Absent
+    }
+}
+
 /// A source that holds its files in memory.
 #[derive(Default)]
 pub struct MemorySource {

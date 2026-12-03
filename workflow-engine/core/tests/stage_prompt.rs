@@ -32,6 +32,7 @@ fn stage(name: &str, agent: &str, prompt: Option<&str>) -> Stage {
         prompt: prompt.map(str::to_string),
         prompt_file: None,
         template: None,
+        outputs: Vec::new(),
     }
 }
 
