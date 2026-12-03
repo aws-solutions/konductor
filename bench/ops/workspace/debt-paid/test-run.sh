@@ -170,13 +170,25 @@ B="$T/gr/plan/R1/tasks"
 [ "$rc" = 0 ] && [ "$(calls)" = 0 ] && [ "$(ls "$B" | wc -l)" = 7 ] && [ -z "$(ls -d "$B"/*/fixture 2>/dev/null)" ] \
   && [ "$(grep -l 'shallow' "$B"/*/proof.md | wc -l)" = 7 ] && grep -q 'reference (the good play): 100' "$B/t4-iam-vendor-trust/proof.md" \
   && [ -f "$B/t4-iam-vendor-trust/hidden/hidden/d102-guard.test.js" ] && grep -q 'd102-guard' "$T/gr/plan/R1.prompt" && grep -q 'families: 7 ok' "$T/log" \
-  && grep -q 'bundle small; counted 15 or more, worst 17' "$T/log" && grep -q 'worst case: 17 counted, within the 20 cap' "$T/log" \
-  && ok "guard recheck: own brief, bundle with no fixture/ and a dry-run proof per task, families ok, small, worst 17 within 20" \
+  && grep -q 'bundle small; counted 15 or more, worst 19' "$T/log" && grep -q 'worst case: 19 counted, within the 20 cap' "$T/log" \
+  && ok "guard recheck: own brief, bundle with no fixture/ and a dry-run proof per task, families ok, small, worst 19 (D-102R R1 cost 18.155) within 20" \
   || { bad "guard recheck: rc $rc"; tail -4 "$T/log"; }
 printf 'cap D-102R 20\nD-102R R1 recheck deepseek-3.2 - t4-iam-bucket-policy-oac\n' > "$T/jobs-guard2"
 : > "$T/calls"; JOBS="$T/jobs-guard2" run gr2 D-102R --plan; rc=$?
 [ "$rc" != 0 ] && [ "$(calls)" = 0 ] && grep -q "shares a task's author or editor family" "$T/log" \
   && ok "guard recheck: a reviewer of the task author's family (deepseek on bucket-oac) stops the plan" || { bad "guard family clash: rc $rc"; tail -3 "$T/log"; }
+
+# case 22: a recheck of an applied fix attempt (D-81FR, Fable 2026-12-03): its own brief names good-play/, so each bundle keeps
+# fixture/ and gets good-play/<id>/ with the task's own hidden tests run on the good play; one deepseek-3.2 call per task
+printf 'cap D-81FR 35\nmeasured D-81FR\nD-81FR R2 recheck deepseek-3.2 - probe-e2e-caller-answer\nD-81FR R5 recheck deepseek-3.2 - probe-e2e-no-yes\n' > "$T/jobs-fr"
+: > "$T/calls"; JOBS="$T/jobs-fr" run fr D-81FR --plan; rc=$?
+P="$T/fr/plan/R5"
+[ "$rc" = 0 ] && [ "$(calls)" = 0 ] && [ -d "$P/tasks/probe-e2e-no-yes/fixture" ] && [ -f "$P/good-play/probe-e2e-no-yes/final-text.txt" ] \
+  && grep -q '^ok ' "$P/good-play/probe-e2e-no-yes/hidden-tests.tap" && grep -q '^0 of 5 hidden tests fail' "$P/good-play/probe-e2e-no-yes/failing-tests.txt" \
+  && grep -q 'good-play/' "$T/fr/plan/R5.prompt" && grep -q 'families: 2 ok' "$T/log" && [ "$(grep -c 'bundle small; counted 15 or more, worst 16' "$T/log")" = 2 ] \
+  && grep -q 'worst case: 32 counted, within the 35 cap' "$T/log" \
+  && ok "fix-attempt recheck: own brief, fixture kept, good-play with the task's tests passing, families ok, 2 small calls, worst 32 within 35" \
+  || { bad "fix-attempt recheck: rc $rc"; tail -4 "$T/log"; cat "$P/good-play/probe-e2e-no-yes/failing-tests.txt" 2>/dev/null; }
 
 # case 8
 : > "$T/calls"; STUB_NOJSON=1 run j D-132 --go; rc=$?

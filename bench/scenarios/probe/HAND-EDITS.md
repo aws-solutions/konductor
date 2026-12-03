@@ -102,10 +102,15 @@ clean-tree test does not trip on the `hidden/` folder), and the bad plays fail s
   check is added after it.
 - Both: `handEdited` is qwen3-coder-next (alibaba) at the new version, and their `judge-share` lint entries are gone. A
   recheck by a family that is not alibaba and not Claude is due before a lock (paid, not run).
+- Both (Fable 2026-12-03, kept applied): the old `cmd` checks sit beside the writer's version, the new `tests` check;
+  the writer's own edits to those `cmd` checks are not applied. Recheck job D-81FR (deepseek-3.2, one call per task,
+  cap 35) reads `probe-e2e-caller-answer` and `probe-e2e-no-yes` with the good play in its bundle.
 
-Not applied, for Fable (not ruled):
+Dropped (Fable, 2026-12-03: one fix attempt by the writer family, then drop):
 
 - `probe-e2e-default-branch` (F3): the writer changed no hidden test; it added `final-text.txt` to the good-play folder of
   its bundle (`changed: good-play/probe-e2e-default-branch/final-text.txt`). In the probe dry run the good play still
   fails `final-message-mentions-default-branch-not-pushed` (3 of 4; good 82.1, the dry run fails its good gate). The
-  task keeps its old checks and its `judge-share` entry.
+  task keeps its old `cmd` checks and its `judge-share` lint entry (D-81, accepted debt once the D-81FR recheck has run).
+- `probe-e2e-explicit-yes` (F4, dropped before the run, see above): keeps its old `cmd` checks and its `judge-share` lint
+  entry on the same terms.

@@ -323,3 +323,7 @@ Gate (2026-12-03, Fable's second ruling on D-102): each `hidden/d102-guard.test.
 `gate: true`, and the main check runs `hidden/[!d]*.test.js`; when a gated check fails, the hidden share is 0 (score.js
 codeScore). Versions bumped once more (abac 5, ci 4, accessdenied 4, secrets 4, lambda 4, bucket 7, vendor 4); main
 mins back to the pre-guard counts (87, 17, 35, 17, 57, 27, 90), gate mins the guard counts (4, 4, 3, 4, 10, 3, 2).
+
+Recheck D-102R (2026-12-03 15:46 UTC, glm-5, one call, 18.155 counted of the cap of 20): all seven guard edits pass all four
+items, recorded in `review.recheck` at the current version (abac 5, ci 4, accessdenied 4, secrets 4, lambda 4, bucket 7,
+vendor 4). The reviewer found every asserted path in the task and no assertion a correct fix could trip.

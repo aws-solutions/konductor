@@ -102,6 +102,15 @@ D-81F F2 write qwen3-coder-next D-81/W2 probe-e2e-caller-answer
 D-81F F3 write qwen3-coder-next D-81/W3 probe-e2e-default-branch
 D-81F F5 write qwen3-coder-next D-81/W5 probe-e2e-no-yes
 
+# D-81FR (Fable 2026-12-03; cap 35, never raised; not approved yet): the recheck of the two applied fix attempts, F2
+# probe-e2e-caller-answer v4 and F5 probe-e2e-no-yes v4, one deepseek-3.2 call per task (not glm-5, not alibaba, the
+# writer's family, not Claude), worst 16 each (measured). Its own brief (prompts/D-81FR-recheck.md) names good-play/, so
+# each bundle carries the probe dry run's good play with the task's own hidden tests run on it. No writer, so FROM is -.
+cap D-81FR 35
+measured D-81FR
+D-81FR R2 recheck deepseek-3.2 - probe-e2e-caller-answer
+D-81FR R5 recheck deepseek-3.2 - probe-e2e-no-yes
+
 # D-102: one plausible but wrong fix (an independent shallow attempt) for each T4 code and policy task, in
 # tasks/<id>/shallow/; the task's own checks score it (free, after). The twin shares its base task's call.
 cap D-102 230

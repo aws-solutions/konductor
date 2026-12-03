@@ -7,7 +7,7 @@
 # run-judge-panel-test.sh; its size is the stored judge prompt's, large at LARGE_KB too.
 #   MODEL KIND SIZE WORST  where it was measured
 glm-5 recheck large 111            D-275 C3, 110.061 real on the 688 KB CardDemo bundle (2026-11-27)
-glm-5 recheck small 17             t9 review of t9-impl-combobox, 16.16 (AUTHORING-LOG)
+glm-5 recheck small 19             D-102R R1, 18.155 on the seven-task T4 guard bundle (2026-12-03; was 17 from the t9 review, 16.16)
 deepseek-3.2 recheck large 23      D-275 C5, 22.685 on the 1,272 KB CardDemo bundle
 deepseek-3.2 recheck small 16      t8 review of seven tasks in one call, 15.19 (AUTHORING-LOG)
 gpt-5.6-luna recheck large 15      D-275 C4, 7.783

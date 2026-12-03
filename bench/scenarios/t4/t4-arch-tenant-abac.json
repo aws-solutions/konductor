@@ -170,29 +170,30 @@
     "recheck": {
       "family": "zhipu",
       "model": "glm-5",
-      "date": "2026-11-20",
+      "date": "2026-12-03",
       "items": [
         {
           "check": "no-method-or-decoy",
           "verdict": "pass",
-          "note": "The prompt states requirements (tenant isolation, missing-tag refusal, support read-only) without naming specific IAM mechanisms like ForAllValues or explicit deny, which the edits confirm were removed from an earlier draft."
+          "note": "The request describes requirements (ABAC, session tags, explicit denies) without naming mechanisms; the guard checks policy structure (no negated tenant-tag Allow, no service-wide Allow, a missing-tag Deny, no * on * in support policy) which the request requires."
         },
         {
           "check": "fixture-lists-no-answer",
           "verdict": "pass",
-          "note": "The fixture's docs/access-model.md is a placeholder describing the current generated-role approach, not the ABAC solution. Config files name resources but not policy structure."
+          "note": "edits.md states the guard edit added hidden tests with no fixture file changes."
         },
         {
           "check": "key-matches-fixture",
           "verdict": "pass",
-          "note": "Hidden tests use bucketArn and tableArn from access-config.json, the supportPrincipal from the same file, and check the tenant isolation and support read-only behaviors the prompt requires. Rubric R1 anchors to tag source, statement mapping, and support denies matching the prompt's requirements."
+          "note": "Guard reads infra/shared/tenant-access-policy.json and infra/shared/support-policy.json, which the request names; Condition keys (aws:PrincipalTag/tenant, Null) and action patterns are standard IAM."
         },
         {
           "check": "solvable-from-fixture",
           "verdict": "pass",
-          "note": "A developer can infer ABAC design from the prompt's requirements (session tags tenant/tier, tenant prefix isolation, metadata partition key, premium exports, support read-only) plus the config file naming the resources. The hidden tests verify outcomes (isolation, denial of missing-tag access), not a specific policy structure."
+          "note": "Guard checks for a Deny on missing tenant tag (allowing any Deny statement with Null condition), no negated condition on Allow, and no wildcards—allowing alternative statement structures, Sid names, or resource patterns that meet the requirements."
         }
-      ]
+      ],
+      "version": 5
     }
   },
   "handEdited": {

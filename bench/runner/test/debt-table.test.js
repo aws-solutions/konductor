@@ -64,6 +64,8 @@ test('the 2026-12-03 triage (2026-12-02): rows the debt chain reaches keep their
   assert.match(rows['D-81'].next, /Applied 2026-12-03[^]*only W1[^]*Not applied: W2 to W5[^]*Next: Fable rules/);
   // 2026-12-03 15:31 UTC: D-81F ran; F2 and F5 pass the free checks and are applied, F3 fails on the good play and waits for Fable.
   assert.match(rows['D-81'].next, /D-81F ran 2026-12-03[^]*Applied: F2[^]*F5[^]*Not applied: F3[^]*2 of 5 judge-share entries remain/);
+  // Fable 2026-12-03: F3 dropped; D-81 closes at 3 of 5 only after the D-81FR recheck of F2 and F5 has run.
+  assert.match(rows['D-81'].next, /F3 is dropped[^]*job D-81FR[^]*cap 35[^]*closes at 3 of 5 \(W1, F2, F5\)/);
   assert.match(rows['D-56'].next, /factsUnlocked \[F1\][^]*Closed 2026-12-03 \(free read\): stream-2\.jsonl[^]*session 6a37678f/);
   assert.match(rows['D-56'].proof, /Proof 2026-12-03: factsUnlocked \[F1\]/);
   assert.match(rows['D-101'].next, /Re-dated 2026-12-03 02:40 UTC from 2026-12-03: no batch covers it/);

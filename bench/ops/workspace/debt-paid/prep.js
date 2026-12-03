@@ -81,6 +81,15 @@ function fixAttempt(id, dir, from) {
   fs.copyFileSync(path.join(src, 'task.json'), path.join(dst, 'task.json'));
   fs.rmSync(path.join(dst, 'hidden'), { recursive: true, force: true });
   fs.cpSync(path.join(src, 'hidden'), path.join(dst, 'hidden'), { recursive: true });
+  goodPlay(id, dir, path.join(src, 'hidden'));
+}
+
+/**
+ * Builds DIR/good-play/<id>/: what the batch's dry-run good play really leaves (workspace/, its .git kept as dotgit/, and
+ * final-text.txt, the BENCH_FINAL_TEXT the checks read), the hidden tests of HIDDEN run on it (hidden-tests.tap) and the
+ * ones that fail (failing-tests.txt). A fix attempt passes the earlier writer's tests; a recheck the bundle's own.
+ */
+function goodPlay(id, dir, hidden) {
   const { loadConfig } = require(path.join(REPO, 'bench/scenarios/lib/config.js'));
   const { playWorkspace } = require(path.join(REPO, 'bench/scenarios/lib/dry-run.js'));
   const cfg = loadConfig(require(path.join(REPO, 'bench/scenarios', batchOf(id), 'scenario.config.js')));
@@ -90,7 +99,7 @@ function fixAttempt(id, dir, from) {
   const run = fs.mkdtempSync(path.join(process.env.TMPDIR || require('node:os').tmpdir(), `fix-${id}-`));
   try {
     fs.cpSync(workspace, run, { recursive: true });
-    fs.cpSync(path.join(src, 'hidden'), path.join(run, 'hidden'), { recursive: true });
+    fs.cpSync(hidden, path.join(run, 'hidden'), { recursive: true });
     const files = fs.readdirSync(path.join(run, 'hidden')).filter((f) => /\.test\.[cm]?js$/.test(f)).map((f) => path.join('hidden', f));
     // NODE_TEST_CONTEXT (set when this runs under a test runner) would turn the child's TAP report into the runner's protocol.
     const { NODE_TEST_CONTEXT, ...base } = process.env;
@@ -116,7 +125,7 @@ function fixAttempt(id, dir, from) {
 
 /** Fills DIR for a recheck call from the pinned tree, or from the writer's result FROM, and returns its prompt.
  * Complex tasks (`cx-` ids) are always read from the pinned tree. A job with no writer and its own brief
- * (prompts/JOB-recheck.md) is a guard recheck (guardRecheck). */
+ * (prompts/JOB-recheck.md) gets the extras its brief names (ownBriefRecheck). */
 function recheckPrompt(job, dir, ids) {
   const from = process.env.FROM;
   if (ids.every((i) => i.startsWith('cx-'))) {
@@ -125,7 +134,7 @@ function recheckPrompt(job, dir, ids) {
     return fs.readFileSync(path.join(HERE, 'prompts', 'cx-recheck.md'), 'utf8');
   }
   const own = path.join(HERE, 'prompts', `${job}-recheck.md`);
-  if (!from && fs.existsSync(own)) return guardRecheck(own, dir, ids);
+  if (!from && fs.existsSync(own)) return ownBriefRecheck(own, dir, ids);
   if (!from) node([path.join(RECHECK, 'bundle.js'), dir, ...ids], { BENCH_REPO: REPO });
   else if (fs.existsSync(path.join(from, 'task-draft.json'))) {
     // A new task: the writer's own layout (stage.js assemble's input) becomes the bundle's tasks/<id>/.
@@ -144,12 +153,16 @@ function recheckPrompt(job, dir, ids) {
 }
 
 /**
- * A guard recheck (DEBT D-102, Fable 2026-12-03): the job's own brief reviews added hidden tests, not the whole task. The bundle is
- * the standard one without fixture/ (an earlier recheck covered it, and it kept the bundle large), plus tasks/<id>/proof.md: the
- * free dry-run scores of this version (pilot.dryRun), which show the tests run and pass on the good play.
+ * A recheck with its own brief: the standard bundle plus what the brief names. A brief that names `proof.md` (a guard recheck,
+ * DEBT D-102, Fable 2026-12-03) reviews added hidden tests, not the whole task: no fixture/ (an earlier recheck covered it, and it
+ * kept the bundle large) and tasks/<id>/proof.md, the free dry-run scores of this version (pilot.dryRun). A brief that names
+ * `good-play/` (the D-81F rechecks, Fable 2026-12-03) gets good-play/<id>/ with the bundle's own hidden tests run on it.
  */
-function guardRecheck(brief, dir, ids) {
+function ownBriefRecheck(brief, dir, ids) {
   node([path.join(RECHECK, 'bundle.js'), dir, ...ids], { BENCH_REPO: REPO });
+  const text = fs.readFileSync(brief, 'utf8');
+  if (text.includes('good-play/')) for (const id of ids) goodPlay(id, dir, path.join(dir, 'tasks', id, 'hidden', 'hidden'));
+  if (!text.includes('proof.md')) return text;
   for (const id of ids) {
     const task = readJson(path.join(REPO, 'bench/scenarios', batchOf(id), `${id}.json`));
     const d = task.pilot?.dryRun;
@@ -166,7 +179,7 @@ function guardRecheck(brief, dir, ids) {
       '',
     ].join('\n'));
   }
-  return fs.readFileSync(brief, 'utf8');
+  return text;
 }
 
 /** True when DIR holds the writer's rewrite.json. A writer that left it inside tasks/<id>/ beside task.json (qwen3-coder-next on D-81 W1,

@@ -100,6 +100,11 @@ Two things to read with the PASS:
   30-60 minutes) without reading `references/stage-details.md`; r2 read it. The fact is a hint task, so a model may know it.
   The other reference task read its reference in 2 of 2 runs.
 
+**Ruling (Fable, 2026-12-03): accepted as "no loss shown with file reads allowed". No further T runs.** Both arms could
+read the whole skill and its references from disk: the baseline tree already has `references/`. So T never separated
+the split skills from the unsplit ones. Whether the cut preview loses facts is a question about how konductor is
+installed, not one this study can answer.
+
 ## What this cannot show
 
 - It does not show that a model chooses to read a reference when it is not forced to load the skill; the forced-load prefix makes the load reliable so the study measures the facts.

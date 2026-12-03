@@ -168,31 +168,32 @@
       }
     ],
     "recheck": {
-      "family": "openai",
-      "model": "gpt-5.6-luna",
-      "date": "2026-11-20",
+      "family": "zhipu",
+      "model": "glm-5",
+      "date": "2026-12-03",
       "items": [
         {
           "check": "no-method-or-decoy",
           "verdict": "pass",
-          "note": "task.json states the policy outcome and files to edit but does not prescribe a method, framework, or tool and gives no misleading direction away from the access-control problem."
+          "note": "The request asks for CDN-only reads with exact distribution ARNs; the guard tests for exact CloudFront distribution ARN patterns and aws:SourceAccount, which follow from the requirement to lock down bucket access."
         },
         {
           "check": "fixture-lists-no-answer",
           "verdict": "pass",
-          "note": "The fixture shows the insecure current policies and documents the architecture, bucket names, CDN setup, and log prefixes, but it does not provide the finished policy statements or an answer key."
+          "note": "edits.md confirms the guard edit added hidden tests with no changes to fixture files."
         },
         {
           "check": "key-matches-fixture",
           "verdict": "pass",
-          "note": "The requested policy paths, stage bucket names, account ID, and exact distribution ARNs are in fixture/infra/cdn-config.json; CloudFront/S3 logging and the cloudfront-logs/ and s3-access-logs/ prefixes are documented in fixture/docs/architecture.md. The hidden tests and rubric check those requested restrictions and preserved deploy/log behavior."
+          "note": "Guard reads infra/buckets/assets-policy.json, downloads-policy.json, logs-policy.json (named in request); the distribution ARN pattern and SourceAccount value come from the request's infra/cdn-config.json reference."
         },
         {
           "check": "solvable-from-fixture",
           "verdict": "pass",
-          "note": "A competent developer can replace the wildcard policies using the request, the CDN config, the existing deploy-role policy, and the architecture/logging documentation; the behavior-based checks allow equivalent valid IAM policy structures."
+          "note": "Guard checks for exact distribution ARNs (regex allows any valid CF distribution ID) and SourceAccount presence—allowing any statement structure, Sid names, or additional conditions that meet the requirements."
         }
-      ]
+      ],
+      "version": 7
     }
   },
   "handEdited": {

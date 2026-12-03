@@ -163,29 +163,30 @@
     "recheck": {
       "family": "zhipu",
       "model": "glm-5",
-      "date": "2026-11-20",
+      "date": "2026-12-03",
       "items": [
         {
           "check": "no-method-or-decoy",
           "verdict": "pass",
-          "note": "rubric check: Rubric item traceable-least-privilege asks for grants traced to handler calls and stage names from config, which matches the request to give each function its own least-privilege policy. Earlier glm-5 check of the request, fixture and key: pass (The prompt states the goal (least-privilege policies), the files to create, constraints, and points to handlers for action discovery without naming any specific method, tool, or checklist.)."
+          "note": "The request asks for per-function least-privilege policies; the guard checks for exact log group names per function and no wildcards on actions or DynamoDB/SQS resources—standard least-privilege."
         },
         {
           "check": "fixture-lists-no-answer",
           "verdict": "pass",
-          "note": "rubric check: The anchors (grants traced to calls, stage names named, logging scoped) are judge-only; the fixture has handlers and FakeCloudClient but not the policy structure. Earlier glm-5 check of the request, fixture and key: pass (No fixture file lists the expected policy contents; the agent must derive permissions by reading handlers, logging.js, and stages.js to reason about required actions.)."
+          "note": "edits.md confirms the guard edit added hidden tests with no fixture file changes."
         },
         {
           "check": "key-matches-fixture",
           "verdict": "pass",
-          "note": "rubric check: The rubric references config/stages.js for stage names, which exists in the fixture and exports staging and prod resources. Earlier glm-5 check of the request, fixture and key: pass (All hidden test expectations (action calls, resources like tables/queues/buckets/secrets, legacy denial checks) are defined in fixture files stages.js and handler/*.js.)."
+          "note": "Guard reads the five policy files the request names (create-order.json, etc.); the log group pattern /aws/lambda/(staging|prod)-{fn} matches the stage naming convention the request describes."
         },
         {
           "check": "solvable-from-fixture",
           "verdict": "pass",
-          "note": "rubric check: Different correct policy organizations (different Sid naming, different statement grouping) can reach Pass as long as grants are traceable and stages are named. Earlier glm-5 check of the request, fixture and key: pass (A careful engineer can trace each handler's client.request calls, find resources in stages.js, understand logging via logging.js, and construct valid least-privilege IAM policies.)."
+          "note": "Guard allows any log group suffix (:*), any actions besides *, and any specific table/queue names—allowing alternative statement structures or Sid names that meet requirements."
         }
-      ]
+      ],
+      "version": 4
     }
   },
   "handEdited": {
