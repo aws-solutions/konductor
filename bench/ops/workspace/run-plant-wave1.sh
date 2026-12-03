@@ -15,7 +15,8 @@
 #   - the plan is wave 1 with 70 trials and the cap 45, and the out dir does not exist yet
 #   - spend so far (ledger W1_LEDGER) plus 15 credits, the worst case counted for one paid call, stays within 45
 # The runner then holds the cap itself (--budget-credits 45, --run-credit-limit 2). The credits it reports are added to
-# the ledger. Results go to W1_R/out-wave1 and its .log (default /var/tmp/plant-counted-r2): outside the repo.
+# the ledger; with no total, a wave that stopped before its first agent call (its out dir holds only bench's start files)
+# counts 0 and its out dir is moved aside on the next start, any other counts the full cap. Results go to W1_R/out-wave1 and its .log (default /var/tmp/plant-counted-r2): outside the repo.
 #
 # Env (tests and other hosts): W1_DOCKER, W1_LOCK, W1_LEDGER, W1_R, W1_QH (the quiet-host.sh to call), W1_KIRO_BIN,
 # W1_KIRO_SHA, W1_CAP, W1_TRIALS, W1_CALL_WORST (credits counted per paid call, default 15).
@@ -25,7 +26,7 @@ set -euo pipefail
 
 main() {
   # Every variable is bound here, at the top, so the paid path never meets an unbound one under set -u.
-  local here docker lock ledger r qh kbin ksha cap trials worst name plan_only plan out log so_far rc credits want_sha have_sha hc
+  local here docker lock ledger r qh kbin ksha cap trials worst name plan_only plan out log so_far rc credits want_sha have_sha hc note aside
   here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
   docker=${W1_DOCKER:-docker}
   lock=${W1_LOCK:-/var/tmp/konductor-prompt-fix.lock}
@@ -38,7 +39,7 @@ main() {
   trials=${W1_TRIALS:-70}
   worst=${W1_CALL_WORST:-15}
   name=konductor-quiet
-  plan_only=0; plan=""; out=""; log=""; so_far=0; rc=0; credits=""; want_sha=""; have_sha=""; hc=""
+  plan_only=0; plan=""; out=""; log=""; so_far=0; rc=0; credits=""; want_sha=""; have_sha=""; hc=""; note=""; aside=""
 
   case "${1:-}" in
     --plan) plan_only=1 ;;
@@ -78,6 +79,12 @@ main() {
   printf '%s\n' "$hc" | tail -n 5
   printf '%s\n' "$hc" | grep -q 'counted plant run here: YES' || stop "the quiet-host check in $name did not end YES; nothing started"
   out="$r/out-wave1"; log="$out.log"
+  # An out dir from a wave that stopped before any agent call holds no result: keep it, moved aside, and run.
+  if [ -e "$out" ] && no_agent_call "$out"; then
+    aside="$out.no-call-$(date -u +%Y%m%dT%H%M%SZ)"
+    mv "$out" "$aside"; [ ! -e "$log" ] || mv "$log" "$aside.log"
+    say "$out held no agent call (only bench's start files): moved aside to $aside"
+  fi
   [ ! -e "$out" ] || stop "$out exists: move it aside (mv $out $out.old), then run again; nothing started"
   awk -v s="$so_far" -v w="$worst" -v c="$cap" 'BEGIN{exit !(s + w <= c)}' \
     || stop "spend so far $so_far plus $worst for this call passes the cap $cap; nothing started"
@@ -89,12 +96,25 @@ main() {
   rc=${PIPESTATUS[0]}
   set -e
   credits=$(node -e 'try{process.stdout.write(String(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).totalCredits))}catch(e){}' "$out/summary.json")
-  if [ -z "$credits" ]; then credits=$cap; say "no credit total in $out/summary.json: the ledger counts the full cap $cap"; fi
-  printf '%s\t%s\twave1\texit %s\n' "$(date -u +%FT%TZ)" "$credits" "$rc" >> "$ledger"
+  note=""
+  if [ -z "$credits" ] && [ "$rc" != 0 ] && no_agent_call "$out"; then
+    credits=0; note=", no agent call"
+    say "wave 1 stopped before its first agent call ($out holds only bench's start files: no run folder, stream or credit ledger): the ledger counts 0"
+  elif [ -z "$credits" ]; then credits=$cap; say "no credit total in $out/summary.json: the ledger counts the full cap $cap"; fi
+  printf '%s\t%s\twave1\texit %s%s\n' "$(date -u +%FT%TZ)" "$credits" "$rc" "$note" >> "$ledger"
   awk -v c="$credits" -v cap="$cap" 'BEGIN{exit !(c > cap)}' && say "WARNING: spend $credits is over the cap $cap"
   say "wave 1 exit $rc; credits $credits of $cap; results $out; log $log"
   say "paste back: $out-report/plant-report.md, the credits line, the last 40 lines of $log, $out/run-config.json"
   return "$rc"
+}
+
+# no_agent_call OUT: true when the bench out dir OUT exists and holds nothing but the two files bench writes at its start
+# (.bench-owner.json, runner.log), so no trial was launched: a launched run makes its arm folder, its stream and the
+# credit ledger. Anything else in OUT, or no OUT, is false, and the full cap is counted.
+no_agent_call() {
+  [ -d "$1" ] && [ -f "$1/runner.log" ] || return 1
+  [ -z "$(find "$1" -mindepth 1 ! -name .bench-owner.json ! -name runner.log -print -quit)" ] || return 1
+  [ -z "$(find "$1" -mindepth 1 -type d -print -quit)" ]
 }
 
 # spent_so_far LEDGER: the sum of column 2 (credits) of the ledger; 0 when it does not exist.

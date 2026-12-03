@@ -45,16 +45,22 @@ for bad in ' -p ' '--publish' '--network host' '--net=host' '--network=host' '--
   case "$run" in *"$bad"*) fail "start passes $bad: $run" ;; esac
 done
 for want in '--security-opt seccomp=unconfined' '--security-opt systempaths=unconfined' '--security-opt no-new-privileges' \
-  "$T/co:/work/konductor" "$T/cs:/work/plant-counted-set:ro" "$T/normal:/work/normal:ro" "$T/r:/var/tmp/plant-counted-r1" \
+  "$T/co:/work/konductor" "$T/cs:/work/plant-counted-set:ro" "$T/normal:/work/normal:ro" "$T/r:/work/plant-counted-r1" \
   "$T/kiro:/opt/kiro-cli:ro" 'PLANT_KBIN=/opt/kiro-cli/kiro-cli' 'PLANT_VENV=/opt/venv/bin/python' 'PATH=/opt/kiro-cli:' '--name konductor-quiet'; do
   case "$run" in *"$want"*) ;; *) fail "start lacks $want: $run" ;; esac
+done
+# SR-12 (2026-12-03 17:15: wave 1 refused): no read-write mount lies below /tmp, /var/tmp, /dev/shm or a home, where the
+# sandbox's read-only remount does not reach a submount
+for m in $(printf '%s\n' "$run" | grep -o -- '-v [^ ]*' | cut -d' ' -f2); do
+  case "$m" in *:ro) continue ;; esac
+  case "${m#*:}" in /tmp/* | /var/tmp/* | /dev/shm/* | /home/* | /root/*) fail "start mounts $m read-write below a sandbox root (SR-12)" ;; esac
 done
 echo "case 2 ok: start is unpublished, unprivileged, own network"
 
 # 3. check runs the sandbox probe and plant-host-check inside; wave N runs plant-wave.sh N inside
 : > "$T/docker.log"
 qh check >/dev/null
-grep -q 'exec konductor-quiet bash -lc .*unshare -Urm true.*plant-host-check .*--out /var/tmp/plant-counted-r1' "$T/docker.log" || fail "check: $(cat "$T/docker.log")"
+grep -q 'exec konductor-quiet bash -lc .*unshare -Urm true.*requireNoWritableSubmounts.*submounts-ok.*plant-host-check .*--out /work/plant-counted-r1' "$T/docker.log" || fail "check: $(cat "$T/docker.log")"
 : > "$T/docker.log"
 qh wave 2 >/dev/null
 grep -q 'exec -it konductor-quiet bash /work/konductor/bench/scripts/plant-wave.sh 2' "$T/docker.log" || fail "wave: $(cat "$T/docker.log")"
@@ -72,4 +78,17 @@ echo "case 4 ok: print"
 # writes a sparse lastlog of uid x 292 bytes (about 3 GB), which docker stores in full in the image layer
 grep -Eq '^RUN useradd (-l|--no-log-init) ' "$HERE/Dockerfile" || fail "the Dockerfile useradd lacks -l: $(grep useradd "$HERE/Dockerfile")"
 echo "case 5 ok: no lastlog in the image"
+# 8. the check's SR-12 step is the runner's own (walls.js requireNoWritableSubmounts): with a stub findmnt it fails on the old
+# layout (the wave dir read-write at /var/tmp/plant-counted-r1, below /var/tmp) and passes on the new one (/work/plant-counted-r1)
+BENCH=$(cd "$HERE/../.." && pwd)
+SNIP=$(sed -n 's/^SR12=//p' "$HERE/quiet-host.sh"); eval "SNIP=$SNIP"
+[ -n "$SNIP" ] || fail "quiet-host.sh has no SR12= step"
+mkdir -p "$T/fm"
+sr12() { printf '#!/bin/sh\nprintf "%%s\\n" "/ rw,relatime" "/work/konductor rw,noatime" %s\n' "$1" > "$T/fm/findmnt"; chmod +x "$T/fm/findmnt"
+  PATH="$T/fm:$PATH" bash -c "${SNIP//\/work\/konductor\/bench/$BENCH}"; }
+sr12 '"/var/tmp/plant-counted-r1 rw,noatime"' > "$T/sr12.txt" 2>&1 && fail "the SR-12 step passed a writable mount below /var/tmp"
+grep -q 'writable submounts stay writable inside the sandbox: /var/tmp/plant-counted-r1' "$T/sr12.txt" || fail "SR-12 refusal text: $(cat "$T/sr12.txt")"
+sr12 '"/work/plant-counted-r1 rw,noatime"' > "$T/sr12.txt" 2>&1 || fail "the SR-12 step refused the new layout: $(cat "$T/sr12.txt")"
+grep -qx 'submounts-ok' "$T/sr12.txt" || fail "SR-12 pass line: $(cat "$T/sr12.txt")"
+echo "case 8 ok: the check refuses a writable submount below a sandbox root (SR-12)"
 echo "all quiet-host cases passed"

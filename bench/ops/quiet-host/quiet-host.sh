@@ -23,7 +23,11 @@ DOCKER=${QH_DOCKER:-docker}
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 IMAGE=konductor-quiet-host:1
 NAME=konductor-quiet
-R_IN=/var/tmp/plant-counted-r1
+# The wave dir's mount point inside. Not below /tmp, /var/tmp, /dev/shm or a home: the bench sandbox remounts those
+# read-only, but a separate mount below them stays writable, so the runner refuses it (SR-12; wave 1 on 2026-12-03 17:15,
+# when it was /var/tmp/plant-counted-r1). /work is outside those roots, like /work/konductor. R_OLD stays the host default.
+R_IN=/work/plant-counted-r1
+R_OLD=/var/tmp/plant-counted-r1
 stop() { printf 'STOP: %s\n' "$*" >&2; exit 1; }
 
 usage() { sed -n '8,16p' "${BASH_SOURCE[0]}" | sed 's/^# //'; }
@@ -31,7 +35,7 @@ usage() { sed -n '8,16p' "${BASH_SOURCE[0]}" | sed 's/^# //'; }
 CMD=$1; shift
 
 # Every input is bound here, at the top, so each subcommand sees the same values under set -u.
-CHECKOUT=${QH_CHECKOUT:-}; CS=${QH_CS:-}; NORMAL=${QH_NORMAL:-}; R=${QH_R:-$R_IN}; KIRO=${QH_KIRO:-}; UID_=${QH_UID:-$(id -u)}
+CHECKOUT=${QH_CHECKOUT:-}; CS=${QH_CS:-}; NORMAL=${QH_NORMAL:-}; R=${QH_R:-$R_OLD}; KIRO=${QH_KIRO:-}; UID_=${QH_UID:-$(id -u)}
 
 inputs_ok() {
   [ -n "$CHECKOUT" ] && [ -f "$CHECKOUT/bench/runner/bench.js" ] || stop "set QH_CHECKOUT to a konductor checkout of feat/bench-pilot-nk (its bench/runner/bench.js must exist)"
@@ -69,7 +73,9 @@ run_args() {
     "$IMAGE" sleep infinity)
 }
 
-CHECK="unshare -Urm true && echo sandbox-ok && node /work/konductor/bench/runner/bench.js plant-host-check --release $R_IN/release --release-sha256 \$(cat $R_IN/release.sha256) --plant-python /opt/venv/bin/python --kiro-bin \$PLANT_KBIN --out $R_IN"
+# SR12: the runner's own writable-submount check (walls.js), which a paid plant run makes before its wall prober; free.
+SR12="node -e 'require(\"/work/konductor/bench/runner/lib/plant/walls.js\").requireNoWritableSubmounts([])' && echo submounts-ok"
+CHECK="unshare -Urm true && echo sandbox-ok && $SR12 && node /work/konductor/bench/runner/bench.js plant-host-check --release $R_IN/release --release-sha256 \$(cat $R_IN/release.sha256) --plant-python /opt/venv/bin/python --kiro-bin \$PLANT_KBIN --out $R_IN"
 
 case "$CMD" in
   print)

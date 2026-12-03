@@ -31,7 +31,11 @@ case "$*" in *"cat /work/konductor/bench/scripts/plant-wave.sh"*) [ "${DK_OTHERW
 case "$*" in
   *"plant-wave.sh 1 --plan"*) echo "part main: 35 tasks x 2 arms x 1 replicate = ${DK_TRIALS:-70} trials; ceiling 45 credits; expected about 25.9 credits"
     echo "wave 1 total: ${DK_TRIALS:-70} trials, ceiling ${DK_CAP:-45} credits, expected about 25.9 credits (pilot mean 0.37 a trial)" ;;
-  *"plant-wave.sh 1") echo "stub wave 1 runs"; mkdir -p "$W1_R/out-wave1"; printf '{"totalCredits": %s}\n' "${DK_CREDITS:-20.5}" > "$W1_R/out-wave1/summary.json"; exit "${DK_RC:-0}" ;;
+  # DK_NOCALL=1: bench stops before its first agent call (the SR-12 refusal of 2026-12-03): only its two start files
+  *"plant-wave.sh 1") [ "${DK_NOCALL:-0}" = 1 ] && { mkdir -p "$W1_R/out-wave1"; echo '{}' > "$W1_R/out-wave1/.bench-owner.json"; echo '{}' > "$W1_R/out-wave1/runner.log"; exit 1; }
+    # DK_CALLFAIL=1: a run started (its folder and stream exist), then the wave failed with no summary
+    [ "${DK_CALLFAIL:-0}" = 1 ] && { mkdir -p "$W1_R/out-wave1/plant-policy/t/1"; echo '{}' > "$W1_R/out-wave1/runner.log"; echo '{}' > "$W1_R/out-wave1/plant-policy/t/1/stream.jsonl"; exit 1; }
+    echo "stub wave 1 runs"; mkdir -p "$W1_R/out-wave1"; printf '{"totalCredits": %s}\n' "${DK_CREDITS:-20.5}" > "$W1_R/out-wave1/summary.json"; exit "${DK_RC:-0}" ;;
   *sha256sum*) echo "${DK_SHA:-$KSHA}  /opt/kiro-cli/kiro-cli" ;;
   *plant-host-check*) if [ "${DK_NOISY:-0}" = 1 ]; then echo "counted plant run here: NO"; exit 1; fi; echo "counted plant run here: YES" ;;
 esac
@@ -89,6 +93,23 @@ run; [ $? = 1 ] && grep -q 'exists' "$T/out.txt" && [ "$(paid_calls)" = 0 ] && o
 find "$T/r/out-wave1" -mindepth 1 -delete; rmdir "$T/r/out-wave1"; rm "$T/r/out-wave1.log"
 DK_RC=3 DK_CREDITS=2 run; rc=$?
 [ "$rc" = 3 ] && [ "$(wc -l < "$T/ledger.tsv")" = 2 ] && ok "a failed wave keeps exit 3 and is ledgered" || { bad "failed wave (rc $rc)"; cat "$T/out.txt"; }
+
+# 6b. a wave that stops before its first agent call (its out dir holds only bench's two start files) is ledgered at 0, not
+#     the cap (2026-12-03 17:15: SR-12 refused, the ledger counted 45); a failure after a run started still counts the cap
+find "$T/r/out-wave1" -mindepth 1 -delete; rmdir "$T/r/out-wave1"; rm -f "$T/r/out-wave1.log"; rm "$T/ledger.tsv"
+DK_NOCALL=1 run; rc=$?
+[ "$rc" = 1 ] && [ "$(cut -f2 "$T/ledger.tsv")" = 0 ] && grep -q 'exit 1, no agent call' "$T/ledger.tsv" && grep -q 'stopped before its first agent call' "$T/out.txt" \
+  && ok "a wave that stops before any agent call is ledgered at 0" || { bad "no-call wave (rc $rc)"; cat "$T/out.txt" "$T/ledger.tsv"; }
+# 6c. a rerun moves such an out dir aside (kept, with its log), then runs the wave
+run; rc=$?
+[ "$rc" = 0 ] && [ "$(paid_calls)" = 1 ] && compgen -G "$T/r/out-wave1.no-call-*/runner.log" > /dev/null && compgen -G "$T/r/out-wave1.no-call-*.log" > /dev/null \
+  && grep -q 'moved aside' "$T/out.txt" && ok "an out dir with no agent call is moved aside and the wave runs" || { bad "no-call move aside (rc $rc)"; cat "$T/out.txt"; }
+# 6d. a wave that failed after a run started, with no summary, counts the full cap and its out dir is never moved
+find "$T/r/out-wave1" -mindepth 1 -delete; rmdir "$T/r/out-wave1"; rm -f "$T/r/out-wave1.log"; rm "$T/ledger.tsv"
+DK_CALLFAIL=1 run; rc=$?
+[ "$rc" = 1 ] && [ "$(cut -f2 "$T/ledger.tsv")" = 45 ] && grep -q 'the ledger counts the full cap 45' "$T/out.txt" \
+  && ok "a failure after an agent call counts the full cap" || { bad "call-then-fail (rc $rc)"; cat "$T/out.txt"; }
+run; [ $? = 1 ] && grep -q 'exists' "$T/out.txt" && [ "$(paid_calls)" = 0 ] && ok "an out dir with a run in it is not moved aside" || bad "call-then-fail rerun"
 
 # 7. no unbound variable: the script runs every path above under set -u (a stub that prints nothing for the plan fails cleanly)
 grep -q '^set -euo pipefail' "$SCRIPT" && ok "set -euo pipefail is on" || bad "set -u"
