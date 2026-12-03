@@ -972,8 +972,8 @@ draws the floor of the one that is opened.
   note that the run does not report which of them the stage left behind,
   because this version of the contract has no such field; **YAML** shows the
   lines of the saved file that the stage takes up (`range`), read-only.
-  **Stages** is every stage of the recipe as a row — its kind icon, its name,
-  where it is, the latest line of its output and how long it worked — so a
+  **Stages** is every stage of the recipe as a row, its kind icon, its name,
+  where it is, the latest line of its output and how long it worked, so a
   person reaches any stage without hunting for its card in a long drawing. A
   row picks that stage, exactly as clicking its card does, and each row is a
   button, so the keyboard reaches them in the order they are shown. Picking a
