@@ -11,6 +11,24 @@ stop() { say "STOP: $*"; exit 1; }
 # fail MSG...: "FAIL: MSG" on stdout, then exit 1 (the stub tests' failure line).
 fail() { echo "FAIL: $*"; exit 1; }
 
+# A planned partial end (Fable, 2026-12-01): a step or study whose next run or call no longer fits its own cap ends with
+# exit CAP_PARTIAL_EXIT and one "PARTIAL: ..." line (what ran, what did not, the spend). It is not a failure: the owner queue
+# records the step as done (partial) and goes on; a real failure still exits 1. 4 is free: 2 is a refused test override
+# (D-332), 3 a bench credit guard inside a run, 64 a usage error.
+CAP_PARTIAL_EXIT=4
+# partial_end MSG...: say "PARTIAL: MSG", then exit CAP_PARTIAL_EXIT.
+partial_end() { say "PARTIAL: $*"; exit "$CAP_PARTIAL_EXIT"; }
+# cap_stop MSG: a run that no longer fits its cap: said, and kept in CAP_STOP, so the step ends partial (step_partial) after
+# it has read, judged or reported the runs that did finish. The caller returns CAP_PARTIAL_EXIT at once and its loop breaks.
+CAP_STOP=
+cap_stop() { CAP_STOP=$*; say "CAP STOP: $*"; }
+# step_partial STEP DONE TOTAL LEFT SPENT CAP UNIT: after a cap stop, the step's PARTIAL line and exit; without one, nothing.
+step_partial() { [ -z "$CAP_STOP" ] || partial_end "$1: $2 of $3 runs done, spent $5 of $6 $7; not run: ${4:-none} ($CAP_STOP)"; }
+# done_count DIR: the run done marks (r*.done) under DIR.
+done_count() { find "$1" -name 'r*.done' 2> /dev/null | wc -l; }
+# cells_left ROOT: of the "task arm rep" lines on stdin, those with no ROOT/task/arm/rREP.done mark, as "task arm rREP" joined by ", ".
+cells_left() { while read -r t a r; do [ -e "$1/$t/$a/r$r.done" ] || echo "$t $a r$r"; done | paste -sd, - | sed 's/,/, /g'; }
+
 # PAID_CALL_PAT: the command lines (pgrep -f) of a paid call in flight: a bench run, a kiro-cli call, the Claude Code kit, an opencode run.
 # A script's own name is not in it: the restart chain's scripts (queue, studies R and T, P1 to P4, CC, OC, CA, the ctx test) wait for
 # hours holding no paid call, and a name match made D-334's recheck refuse on the waiting run-cc-plant.sh (2026-12-02 05:20).

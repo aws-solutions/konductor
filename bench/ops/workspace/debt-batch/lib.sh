@@ -138,11 +138,15 @@ since() { [ -s "$DB/started-at" ] || date -u +%Y-%m-%dT%H:%M:%S.000Z > "$DB/star
 spent_of() { if [ "$1" = usd ]; then bj spent "$DB" "$(since)" | cut -d' ' -f2; else bj spent "$DB" "$(since)" | cut -d' ' -f1; fi; }
 # left_of UNIT: the batch cap in UNIT less what it spent.
 left_of() { calc "$(bj cap "$BATCH" "$1") - $(spent_of "$1")"; }
-# need_left UNIT WORST WHAT: stops unless the cap leaves WORST for the next step.
+# need_left UNIT WORST WHAT: when the cap no longer leaves WORST for the next step, the batch ends partial, as planned
+# (Fable, 2026-12-01): its done mark holds the PARTIAL line, so the batch after it goes on, and it exits 4. The cap is not raised.
 need_left() {
-  local left
+  local left line
   left=$(left_of "$1")
-  node -e "process.exit($left >= $2 ? 0 : 1)" || stop "cap: $left $1 left of $(bj cap "$BATCH" "$1"), under the $2 $3 may cost; nothing more started"
+  node -e "process.exit($left >= $2 ? 0 : 1)" && return 0
+  line="batch $BATCH stopped at its cap: $left $1 left of $(bj cap "$BATCH" "$1"), under the $2 $3 may cost; steps done: $(ls "$DB/steps" 2> /dev/null | sed 's/\.done$//' | paste -sd, - | sed 's/,/, /g'); spent $(spent_of credits) counted credits and USD $(spent_of usd); nothing more started"
+  mkdir -p "$DB"; echo "partial: $line" > "$DB/done"
+  partial_end "$line"
 }
 
 # db_step NAME CMD...: runs CMD once (a done mark), logs to $DB/NAME.log, stops the batch on the first failure.
@@ -153,8 +157,14 @@ db_step() {
   db_checks
   say "$name: start (spent $(spent_of credits) credits and USD $(spent_of usd) of $(bj cap "$BATCH" credits) and USD $(bj cap "$BATCH" usd))"
   "$@" >> "$DB/$name.log" 2>&1 || rc=$?
+  mkdir -p "$DB/steps"
+  # A step that stopped at its own cap with work left (exit 4, a PARTIAL line) ended as planned: done (partial), the batch goes on.
+  if [ "$rc" = "$CAP_PARTIAL_EXIT" ]; then
+    grep -o 'PARTIAL: .*' "$DB/$name.log" | tail -n 1 | sed 's/^PARTIAL: //' > "$DB/steps/$name.done"
+    say "$name: done (partial: $(cat "$DB/steps/$name.done"))"; return 0
+  fi
   [ "$rc" = 0 ] || stop "$name: exit $rc (see $DB/$name.log); fix it, then rerun this command (it resumes)"
-  mkdir -p "$DB/steps"; touch "$DB/steps/$name.done"
+  touch "$DB/steps/$name.done"
   say "$name: ok"
 }
 

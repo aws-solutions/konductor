@@ -77,6 +77,10 @@ worst_of() {
     '$2 == m { r = substr($4, 6) + 0; if (r > w) w = r } END { if (x > w) w = x; printf "%g", w }' "$LEDGER"
 }
 calls_of() { awk -v j="$JOB" '$1 == j' "$JOBS"; }
+# done_calls and left_calls: the names of the calls with and without a result, one a line / joined by ", ".
+has_result() { [ -e "$STATE/results/$1" ] || [ -e "$STATE/results/$1.json" ]; }
+done_calls() { calls_of | while read -r _j c _r; do has_result "$c" && echo "$c"; done; }
+left_calls() { calls_of | while read -r _j c _r; do has_result "$c" || echo "$c"; done | paste -sd, - | sed 's/,/, /g'; }
 
 # Why a paid call may not start now, or nothing.
 busy() {
@@ -116,7 +120,7 @@ call() {
   prompt=$(FROM=$([ "$from" = - ] || echo "$STATE/results/$from") prep prompt "$kind" "$JOB" "$name" "$w/work" "$@") || { say "prompt or bundle failed for $name"; return 3; }
   # The bundle is built (free), so the worst case knows its size; no model call has started.
   worst=$(worst_of "$model" "$kind" "$w/work")
-  awk -v s="$(spent)" -v c="$CAP" -v m="$worst" 'BEGIN { exit !(s + m > c) }' && { say "REFUSED $name: spent $(spent) of the $CAP cap leaves no room for its worst case $worst"; return 3; }
+  awk -v s="$(spent)" -v c="$CAP" -v m="$worst" 'BEGIN { exit !(s + m > c) }' && { say "REFUSED $name: spent $(spent) of the $CAP cap leaves no room for its worst case $worst"; return "$CAP_PARTIAL_EXIT"; }
   h=$(mktemp -d "$WORK/home.XXXXXX")
   BENCH_REPO=$PIN_REPO node "$HERE/../standard-recheck/rc-home.js" make "$h" || { say "cannot make an isolated HOME for $name"; return 3; }
   kiro_pinned "$KIRO" "$KIRO_SHA"
@@ -187,11 +191,12 @@ EOF
     [ -f "$STATE/STOP" ] && { say "STOP file: stopped before $name"; break; }
     [ -e "$STATE/results/$name" ] || [ -e "$STATE/results/$name.json" ] && { say "$name: done, skipped"; continue; }
     # shellcheck disable=SC2086
-    call "$name" "$kind" "$model" "$from" $ids || { rc=1; break; }
+    call "$name" "$kind" "$model" "$from" $ids || { rc=$?; [ "$rc" = "$CAP_PARTIAL_EXIT" ] || rc=1; break; }
   done <<EOF
 $(calls_of)
 EOF
   say "spent $(spent) counted of $CAP; results in $STATE/results"
+  [ "$rc" = "$CAP_PARTIAL_EXIT" ] && partial_end "job $JOB: $(done_calls | wc -l) of $n calls done, spent $(spent) of $CAP counted credits; not done: $(left_calls)"
   return "$rc"
 }
 main
