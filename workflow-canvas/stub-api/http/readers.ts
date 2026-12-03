@@ -70,6 +70,10 @@ const runParams: Reader<Record<string, string>> = (value) => {
   if (goal === undefined) throw badParams('The run needs a goal.');
   const text = paramValue(goal, 'goal', MAX_GOAL_CHARS);
   if (codePointLength(text) < 1) throw badParams('The run needs a goal.');
+  // A NUL cannot be passed to a program, so a session could not start with it.
+  if (text.includes('\u0000')) {
+    throw badParams('The goal cannot hold a NUL character.');
+  }
   const params: Record<string, string> = { goal: text };
   for (const [name, given] of Object.entries(others)) {
     if (!isParamName(name)) {
