@@ -235,7 +235,7 @@ test('the check refuses a Slack webhook URL in a prompt, and names the file but 
   });
 });
 
-test('scanText finds a private key header, a GitHub, Slack or Google key, a Slack webhook URL and a JWT, and not prose that names them', () => {
+test('scanText finds a private key header, a GitHub, Slack, Google or SendGrid key, a Slack webhook URL and a JWT, and not prose that names them', () => {
   const shapes = {
     private_key: ['-----BEGIN RSA', ' PRIVATE KEY-----'].join(''),
     github_token: ['gh', 'p_', 'a1B2c3D4'.repeat(5)].join(''),
@@ -248,6 +248,13 @@ test('scanText finds a private key header, a GitHub, Slack or Google key, a Slac
     google_api_key: ['AI', 'zaSy', 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q'].join(
       '',
     ),
+    sendgrid_key: [
+      'S',
+      'G.',
+      'a1B2c3D4e5F6g7H8i9J0k1',
+      '.',
+      'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8s9T0u1V',
+    ].join(''),
     jwt: [
       'ey',
       'JhbGciOiJIUzI1NiJ9.',
@@ -264,7 +271,7 @@ test('scanText finds a private key header, a GitHub, Slack or Google key, a Slac
   assert.deepEqual(
     scanText(
       's/tasks-b1.json',
-      'Rotate the private key, the GitHub token (ghp_ prefix) and the Slack xoxb token.',
+      'Rotate the private key, the GitHub token (ghp_ prefix), the SendGrid SG. key and the Slack xoxb token.',
     ),
     [],
   );
@@ -566,6 +573,12 @@ test('scanText: a Linux home path, a canary, several matches of one shape and th
   assert.equal(count(`${shapes.google(35)} ${shapes.google(35)}`), 2);
   assert.equal(count(shapes.google(34)), 0);
   assert.equal(count(shapes.google(36)), 0, 'a longer word is not a key');
+  const sendgrid = (id, secret) =>
+    ['S', `G.${'a'.repeat(id)}.${'b'.repeat(secret)}`].join('');
+  assert.equal(count(`${sendgrid(22, 43)} ${sendgrid(22, 43)}`), 2);
+  assert.equal(count(sendgrid(21, 43)), 0);
+  assert.equal(count(sendgrid(22, 42)), 0, 'a shortened example is not a key');
+  assert.equal(count(sendgrid(22, 44)), 0, 'a longer word is not a key');
   assert.equal(count(`${shapes.jwt(10)} ${shapes.jwt(10)}`), 2);
   assert.equal(count(shapes.jwt(9)), 0);
   const pem = ['-----BEGIN RSA PRIVATE', ' KEY-----'].join('');

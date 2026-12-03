@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
  * The driver's `report` command: reads the stored answers and judgments of a run, applies the label rules and
- * writes `bench/out/<run-id>/report.json`, `report.md` and `report.html` (layout.reportJson, layout.reportMd,
- * layout.reportHtml). Offline: it makes no model, AWS or network call and spends nothing. It writes those three files
- * and nothing else. The page is made from the same report as the markdown (report-html.js), with a pair of answers per
- * skill and the run's settings read here (report-extras.js).
+ * writes `bench/out/<run-id>/report.json` and `report.md` (layout.reportJson, layout.reportMd). Offline: it makes no
+ * model, AWS or network call and spends nothing. It writes those two files and nothing else.
  *
  * For each selected skill:
  *   1. `plan` says whether the skill can be run. A skill it does not plan (no baseline, no agent, an
@@ -20,16 +18,11 @@
  * A from the judgments of the ladder's authored answers and go to the controls check too. A control the run holds data
  * of is read even when `--skills` leaves it out (convention-control and the ladder alike), with a warning.
  *
- * The run's spend comes from `ledgerFile` (the shared ledger, or a stub run's own one). The three files are redacted
- * and written through temporary files: each is written to a temporary file first, and the three renames follow. A write
- * that fails before the renames leaves the previous files. A failure or a kill between the renames can leave a new
- * `report.json` beside an old `report.md` or `report.html`; running `report` again replaces all three. A write that
- * fails is an I/O error the driver reports as "cannot write" (exit 74), naming the file the report was meant for.
- *
- * report.json and report.md are the report; report.html is a page made from them with two extra reads (a pair of
- * answers per skill, the settings). The page is built last and alone: if building it throws, the two primary files are
- * still written, a `report.html` of an earlier `report` is deleted, `report_html` is null and `report_html_error` says
- * why (the driver exits 0 and prints a warning).
+ * The run's spend comes from `ledgerFile` (the shared ledger, or a stub run's own one). Both files are redacted and
+ * written through temporary files: each is written to a temporary file first, and the two renames follow. A write
+ * that fails before the renames leaves both previous files. A failure or a kill between the two renames can leave the
+ * new `report.json` beside the old `report.md`; running `report` again replaces both. A write that fails is an I/O
+ * error the driver reports as "cannot write" (exit 74), naming the file the report was meant for.
  */
 'use strict';
 
@@ -60,8 +53,6 @@ const {
   readSkill,
 } = require('./readings-report');
 const { INPUT_CEILING, redact } = require('./redact');
-const { answerExcerpt, runMetadata } = require('./report-extras');
-const { renderReportHtml } = require('./report-html');
 const {
   buildReport,
   renderReportMarkdown,
@@ -136,25 +127,6 @@ function writeFiles(files) {
   }
 }
 
-/**
- * Deletes the page at `file` when the run folder holds one, so a page from an earlier `report` cannot sit beside the
- * new `report.json` and `report.md` with the old labels. A folder at that path is not a page and stays. A system error
- * is a write error of that file, as in writeFiles.
- */
-function removeStalePage(file) {
-  const stale = fs.lstatSync(file, { throwIfNoEntry: false });
-  if (!stale || stale.isDirectory()) return;
-  try {
-    fs.rmSync(file);
-  } catch (error) {
-    if (isSystemError(error)) {
-      error.writing = true;
-      error.path = file;
-    }
-    throw error;
-  }
-}
-
 /** The entries of `folder` (recursively, as Dirent objects), or [] when it is missing. */
 function entriesUnder(folder, recursive) {
   try {
@@ -188,7 +160,7 @@ function runHoldsData(layout, skill) {
 /**
  * What the report reads of one skill: { summary, label, details, trims, outcomeJobs }. `row` is the skill's plan row.
  * `outcomeJobs` are the reading A judge jobs the summary was read from ([] when the skill was not read), for a command
- * that needs the stored judgments themselves (trim.js) and for the answer excerpts of the HTML page (collectReport).
+ * that needs the stored judgments themselves (trim.js).
  */
 function readOneSkill({
   layout,
@@ -352,12 +324,7 @@ function ladderHeldByRun(layout) {
  *   now                      clock for `generated_at`
  *   provider                 `live` (default) or `stub`; a stub report says it is not a measurement
  *   armsTmpRoot              where the arms are built for their manifests (default: the system temp dir)
- *   renderPage               builds the page from (report, extras); default report-html.js renderReportHtml (tests
- *                            replace it)
- * Returns { report, markdown, renderHtml, outcomeJobs }: `outcomeJobs` maps each measured skill to its reading A judge
- * jobs, and `renderHtml()` builds the page (report-html.js). The page is built on that call and not here, because it
- * reads each skill's judgments once more for the answer excerpts, and a command that needs only the report (trim.js)
- * must not depend on it.
+ * Returns { report, markdown, outcomeJobs } where outcomeJobs maps each measured skill to its reading A judge jobs.
  */
 function collectReport({
   layout,
@@ -367,7 +334,6 @@ function collectReport({
   now = Date.now,
   provider = 'live',
   armsTmpRoot,
-  renderPage = renderReportHtml,
 }) {
   const { skills: planned, ladder: wantsLadder } = splitSelection(skills);
   const plan = buildPlan({ layout, config, skills: planned });
@@ -458,22 +424,9 @@ function collectReport({
     spend,
     warnings: [...new Set(warnings)],
   });
-  const renderHtml = () => {
-    const excerpts = new Map();
-    for (const { summary, outcomeJobs } of measured) {
-      const excerpt = answerExcerpt({ summary, outcomeJobs });
-      if (excerpt) excerpts.set(summary.skill, excerpt);
-    }
-    const metadata = runMetadata({
-      config,
-      outcomeJobs: measured.flatMap((entry) => entry.outcomeJobs),
-    });
-    return renderPage(report, { excerpts, metadata });
-  };
   return {
     report,
     markdown: renderReportMarkdown(report),
-    renderHtml,
     outcomeJobs: Object.fromEntries(
       measured.map((entry) => [entry.summary.skill, entry.outcomeJobs]),
     ),
@@ -481,19 +434,17 @@ function collectReport({
 }
 
 /**
- * Builds the report and writes report.json, report.md and report.html into the run folder. Returns the one-line result
- * the driver prints: { report: 'written', run_id, report_json, report_md, report_html, controls_status,
- * labels_published, labels }. When the page could not be built, `report_html` is null, `report_html_error` holds the
- * reason, the other two files are written all the same and a page left by an earlier `report` is deleted.
+ * Builds the report and writes report.json and report.md into the run folder. Returns the one-line result the
+ * driver prints: { report: 'written', run_id, report_json, report_md, controls_status, labels_published, labels }.
  */
 function writeReport(options) {
   const { layout } = options;
-  const { report, markdown, renderHtml } = collectReport(options);
-  // Free text in the report comes from the baseline, a person, a judge record and the warnings that quote them. It is
-  // redacted once more here, as every other output of the benchmark is, so a secret-shaped string never lands in a
-  // report file. report.json is redacted string by string (keys too), not as serialized text: JSON writes an inner
-  // quote as \", and the rules that allow a quote before a value do not match through the backslash. The texts are
-  // made before any file is written, so a primary text that cannot be scanned stops the command with nothing written.
+  const { report, markdown } = collectReport(options);
+  // Free text in the report comes from the baseline, a person, a judge record and the warnings that quote them. It is redacted once
+  // more here, as every other output of the benchmark is, so a secret-shaped string never lands in a report file.
+  // report.json is redacted string by string (keys too), not as serialized text: JSON writes an inner quote as \",
+  // and the rules that allow a quote before a value do not match through the backslash. Both texts are made before
+  // either file is written, so a text that cannot be scanned stops the command with nothing written.
   const scrub = (text, what) => {
     const clean = redact(text, { maxChars: Infinity });
     if (
@@ -525,30 +476,15 @@ function writeReport(options) {
   };
   const json = `${JSON.stringify(scrubValue(report), null, 2)}\n`;
   const markdownText = scrub(markdown, 'report.md');
-  // The page comes last and on its own: a bug in it, or a text in it too long to scan, costs the page and not the two
-  // files the workflow and the reviewers depend on. A write error is not caught here: it is still exit 74.
-  let htmlText = null;
-  let htmlError = null;
-  try {
-    htmlText = scrub(renderHtml(), 'report.html');
-  } catch (error) {
-    htmlError = isBug(error)
-      ? `${error.name}: ${messageOf(error)}`
-      : messageOf(error);
-  }
   writeFiles([
     { file: layout.reportJson, text: json },
     { file: layout.reportMd, text: markdownText },
-    ...(htmlText === null ? [] : [{ file: layout.reportHtml, text: htmlText }]),
   ]);
-  if (htmlText === null) removeStalePage(layout.reportHtml);
   return {
     report: 'written',
     run_id: layout.runId,
     report_json: layout.reportJson,
     report_md: layout.reportMd,
-    report_html: htmlText === null ? null : layout.reportHtml,
-    ...(htmlError === null ? {} : { report_html_error: htmlError }),
     controls_status: report.controls_status,
     labels_published: report.labels_published,
     // The label of a run that is not trusted is withheld here as in report.md, not only in the markdown.
