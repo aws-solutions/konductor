@@ -361,7 +361,7 @@ test('P4: --plan names the wave, the Strands trial and the read step, and says t
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /rows: D-11 D-128 D-195/);
   assert.match(r.stdout, /step wave1: counted plant wave 1 .*cap 45/);
-  assert.match(r.stdout, /step strands: one counted Strands trial, --cap-usd 1/);
+  assert.match(r.stdout, /step strands: one NOT COUNTED Strands trial on the host, --cap-usd 1 --not-counted/);
   assert.match(r.stdout, /check: the quiet-host container konductor-quiet: NOT running/);
   assert.equal(calls(env).length, 0);
 });
@@ -373,7 +373,7 @@ test('P4: wave 1 under the batch lock and ledger, then the Strands trial with US
   const j = calls(env);
   assert.equal(j.length, 2);
   assert.match(j[0], new RegExp(`^wave1 args= lock=${env.DBROOT}/P4/wave1.lock ledger=${env.DBROOT}/P4/wave1-spend.tsv`));
-  assert.match(j[1], /^strands args=--cap-usd 1 /);
+  assert.match(j[1], /^strands args=--cap-usd 1 --not-counted /);
   assert.match(fs.readFileSync(path.join(env.DBROOT, 'P4', 'read.txt'), 'utf8'), /D-11.*costUsd[\s\S]*D-128.*p7/);
   assert.match(r.stdout, /batch P4: done; spent 30 counted credits and USD 0.003/);
   assert.equal(run('run-debt-p4.sh', env).status, 0);
