@@ -435,8 +435,8 @@ fn the_steps_the_ports_map_are_the_steps_the_sops_have() {
 fn each_port_runs_on_the_agent_its_sop_asks_for() {
     // The planning SOP names an agent for one step only: it delegates the projection to `k-tpm`, which owns the
     // estimate skill. Delegation has no key and no stage spawns another, so the port gives every stage to that
-    // agent. The verification SOP runs shell commands throughout, and `k-developer` is the one shipped agent with
-    // a shell on both harnesses.
+    // agent. The verification SOP runs a project's own build, test and lint commands, which is `k-developer`'s
+    // role, and it has a shell on both harnesses.
     for (port, expected) in [(&PLAN, "k-tpm"), (&VERIFY, "k-developer")] {
         let stages = stages_of(&port_text(port));
         assert_eq!(stages.len(), 6, "{} has six stages", port.name);
@@ -604,6 +604,21 @@ fn the_plan_pins_the_sections_its_sop_writes() {
     assert!(
         prompt_of(&port_text(&PLAN), "estimate").contains("`### Agentic Projection`"),
         "the estimate stage must pin the start of {projection}",
+    );
+}
+
+#[test]
+fn the_verification_reads_the_criteria_heading_the_plan_writes() {
+    // The one place a shipped port reads another's file: a rename on either side would leave every plan-driven
+    // verification with no criteria, and each file would still pass its own tests.
+    let heading = "`## Success Criteria`";
+    assert!(
+        prompt_of(&port_text(&PLAN), "plan").contains(heading),
+        "the plan writes its criteria under {heading}",
+    );
+    assert!(
+        prompt_of(&port_text(&VERIFY), "pre-check").contains(heading),
+        "the verification reads the criteria from under {heading}",
     );
 }
 
