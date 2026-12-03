@@ -4,8 +4,9 @@
 # test-strands-counted-trial.sh -- paid-path test for strands-counted-trial.sh, with a stub checkout, release, venvs,
 # release tool and bench: no model, no keys, no spend, a private heavy lock. Checks that the paid path
 #   1. stops before signing or running anything when a counting gate fails (this host: no user namespaces);
-#   2. with every gate passing (a stub unshare on PATH, a quiet stub host, a low load file), signs, runs prepare-only
-#      and then exactly one paid bench run with the pinned model, the cap, the profile and --isolate unshare, and
+#   2. with every gate passing (a stub unshare on PATH, a quiet stub host, a low load file), signs and runs exactly
+#      one paid bench run (no --prepare-only: the stub refuses it for Strands arms by the real runner's descriptor rule,
+#      as bench did on 2026-12-03 22:08) with the pinned model, the cap, the profile and --isolate unshare, and
 #      reaches its PASS verdict from the trial's result.json;
 #   3. fails its verdict when the trial did not count.
 #
@@ -40,7 +41,15 @@ JS
 cat > "$T/co/bench/runner/bench.js" <<'JS'
 const fs = require('fs'); const path = require('path'); const a = process.argv.slice(2);
 fs.appendFileSync(process.env.CALLS, `bench ${a.join(' ')}\n`);
-if (a.includes('--prepare-only')) process.exit(0);
+// --prepare-only follows the real runner's rule (run-cmd.js, the harness descriptors' supports.prepareOnly): an arm whose
+// runtime does not support it is refused, as P4's Strands step was on 2026-12-03 22:08, so the stub cannot pass what bench refuses
+if (a.includes('--prepare-only')) {
+  const { DESCRIPTORS } = require(process.env.REAL_DESCRIPTORS);
+  const arm = a[a.indexOf('--arms') + 1];
+  const d = DESCRIPTORS.filter((x) => x.armPrefix && arm.startsWith(x.armPrefix))[0] ?? DESCRIPTORS.find((x) => !x.armPrefix);
+  if (!d.supports.prepareOnly) { console.error(`bench: --prepare-only does not cover ${d.id} arms`); process.exit(1); }
+  process.exit(0);
+}
 const d = path.join(a[a.indexOf('--out') + 1], 'st-plant-policy', a[a.indexOf('--tasks') + 1], '1'); fs.mkdirSync(d, { recursive: true });
 const counted = process.env.COUNTED !== '0';
 const nc = process.env.NC_REASONS ? process.env.NC_REASONS.split(',') : ['run without sandbox'];
@@ -52,7 +61,7 @@ printf '#!/bin/sh\nexit 0\n' > "$T/bin/unshare"; chmod +x "$T/bin/unshare"
 echo "0.50 0.40 0.30 1/100 1" > "$T/loadavg"
 
 run() {  # run [env...]: the paid path with every override pointed at the stubs
-  env CALLS="$T/calls" PLANT_CHECKOUT="$T/co" PLANT_KEY="$T/key.pem" PLANT_VENV="$T/venv" PLANT_FFI="$T" ST_BASE="$T/base" \
+  env CALLS="$T/calls" REAL_DESCRIPTORS="$SELF/../../runner/lib/harness/descriptors.js" PLANT_CHECKOUT="$T/co" PLANT_KEY="$T/key.pem" PLANT_VENV="$T/venv" PLANT_FFI="$T" ST_BASE="$T/base" \
     ST_BASE_SHA="$BASE_SHA" ST_PYTHON="$T/stpy" ST_WORKSPACE="$T/ws" ST_HEAVY_LOCK="$T/heavy.lock" ST_OUT_ROOT="$T/out" "$@" \
     bash "$SELF/strands-counted-trial.sh" --cap-usd 1 ${NC_FLAG:-} > "$T/log" 2>&1
 }
@@ -67,7 +76,7 @@ run NOISY=1 ST_LOADAVG="$T/loadavg" PATH="$T/bin:$PATH"; rc=$?
 : > "$T/calls"
 run ST_LOADAVG="$T/loadavg" PATH="$T/bin:$PATH"; rc=$?
 [ "$rc" = 0 ] && grep -q "^PASS: one counted Strands trial on the real model" "$T/log" && ok "all gates pass: the paid path reaches PASS" || { bad "paid path rc $rc"; cat "$T/log"; }
-[ "$(grep -c '^bench run' "$T/calls")" = 2 ] && grep -q -- '--prepare-only' "$T/calls" && ok "prepare-only, then one paid run" || bad "bench calls: $(grep -c '^bench' "$T/calls")"
+[ "$(grep -c '^bench run' "$T/calls")" = 1 ] && ! grep -q -- '--prepare-only' "$T/calls" && ok "one paid run, no --prepare-only (bench refuses it for Strands arms)" || bad "bench calls: $(grep -c '^bench' "$T/calls"): $(cat "$T/calls")"
 paid=$(grep '^bench run' "$T/calls" | grep -v -- '--prepare-only')
 for want in "--model bedrock:qwen.qwen3-coder-next" "--budget-usd 1" "--aws-profile bench-strands" "--isolate unshare" "--plant-release $T/out/plant-st-r2/release"; do
   case "$paid" in *"$want"*) ok "paid run has $want" ;; *) bad "paid run lacks $want" ;; esac
