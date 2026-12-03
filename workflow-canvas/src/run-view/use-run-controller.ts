@@ -407,8 +407,11 @@ export function useRunController({
   // kept run id is dropped, so no swap warning could save the run. A person
   // who wants it back presses Follow again, which the view offers, or reloads;
   // warning about a lost run on the way out would only talk them out of the
-  // very thing that gets them going again.
-  const unfollowed = status === 'failed' || gone;
+  // very thing that gets them going again. A server with no event stream
+  // follows nothing either, and never will, so a run started against it must
+  // not leave Run as Stop run for the life of the page.
+  const unfollowed =
+    status === 'failed' || gone || ports.readEvents === undefined;
   const lifecycle: RunLifecycle = {
     active: atRisk && !runFinished && !unfollowed,
     status: progress ? progressText(progress) : '',

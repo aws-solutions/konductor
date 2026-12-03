@@ -55,6 +55,7 @@ function Drawn({
   runMemory,
   reasonSentence,
   workflowName,
+  liveProgressReason,
   onRunState,
 }: {
   stages: readonly string[];
@@ -67,6 +68,7 @@ function Drawn({
   runMemory?: RunMemory;
   reasonSentence?: (code: string) => string | undefined;
   workflowName?: string;
+  liveProgressReason?: string;
   onRunState?: (state: RunLifecycle) => void;
 }) {
   const controller = useRunController({
@@ -99,6 +101,7 @@ function Drawn({
         text={HELLO_TEXT}
         {...(workflowName === undefined ? {} : { workflowName })}
         {...(reasonSentence ? { reasonSentence } : {})}
+        {...(liveProgressReason === undefined ? {} : { liveProgressReason })}
       />
     </>
   );
@@ -154,6 +157,8 @@ function drawn({
   checkStates = {},
   checksFail,
   clock,
+  liveProgressReason,
+  noEventStream = false,
   onRunState,
 }: {
   startResult?: Promise<string>;
@@ -179,6 +184,10 @@ function drawn({
   checksFail?: string;
   /** A clock the test moves, for the elapsed time. */
   clock?: { now: () => number };
+  /** The reason the view says live progress is not available, when it is not. */
+  liveProgressReason?: string;
+  /** The server does not serve `getRunEvents`, so the page follows nothing. */
+  noEventStream?: boolean;
   /** Told where the run is, as the page is. */
   onRunState?: (state: RunLifecycle) => void;
 } = {}) {
@@ -207,7 +216,7 @@ function drawn({
   );
   const ports: RunViewPorts = {
     start,
-    readEvents: events.readEvents,
+    readEvents: noEventStream ? undefined : events.readEvents,
     listRuns,
     readChecks,
     scheduler: waits,
@@ -224,6 +233,7 @@ function drawn({
       {...(memory ? { runMemory: memory } : {})}
       {...(reasonSentence ? { reasonSentence } : {})}
       {...(workflowName === undefined ? {} : { workflowName })}
+      {...(liveProgressReason === undefined ? {} : { liveProgressReason })}
       {...(onRunState ? { onRunState } : {})}
     />
   );
@@ -408,6 +418,37 @@ describe('RunView before a run', () => {
     expect(screen.getByTestId('run-history-error').textContent).toContain(
       'The server said no.',
     );
+  });
+
+  it('says nothing about live progress when the server reports it', () => {
+    drawn();
+
+    expect(screen.queryByTestId('no-live-progress-note')).toBeNull();
+  });
+});
+
+describe('RunView on a server with no event stream', () => {
+  const REASON = 'This version of Konductor does not report live progress.';
+
+  it('says live progress is not available', () => {
+    drawn({ noEventStream: true, liveProgressReason: REASON });
+
+    expect(screen.getByTestId('no-live-progress-note').textContent).toContain(
+      REASON,
+    );
+  });
+
+  it('starts the run, follows nothing, and offers no Follow again', async () => {
+    const { start } = drawn({
+      noEventStream: true,
+      liveProgressReason: REASON,
+    });
+
+    await press();
+
+    expect(start).toHaveBeenCalled();
+    expect(screen.queryByTestId('run-follow-error')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Stop run' })).toBeNull();
   });
 });
 

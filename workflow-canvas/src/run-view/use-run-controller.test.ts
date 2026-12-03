@@ -58,6 +58,20 @@ describe('useRunController, what it tells the page', () => {
     expect(result.current.lifecycle.error).toBeUndefined();
   });
 
+  it('follows nothing on a server with no event stream, and holds no run', async () => {
+    const { result, started } = following({ readEvents: undefined });
+
+    await started();
+
+    expect(result.current.follow.status.kind).toBe('idle');
+    expect(result.current.runGoing).toBe(false);
+    expect(result.current.canFollowAgain).toBe(false);
+    expect(result.current.lifecycle.active).toBe(false);
+    expect(result.current.lifecycle.error).toBeUndefined();
+    // The run was accepted, so the page does not offer to start another.
+    expect(result.current.disabledReason).toBe('A run is in progress.');
+  });
+
   // The page has one live region for the run, so the sentence it is given
   // must say what happened, not only what the server said about it.
   it('says the run is no longer followed when the reads fail', async () => {
