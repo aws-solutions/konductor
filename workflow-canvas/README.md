@@ -298,11 +298,20 @@ its own adversarial step to whoever runs that recipe next, writing the inputs fo
 it to a handoff file. The analysis recipe writes each section to its own file and
 assembles them into one report at the end.
 
+`library/k-test-coverage-review` is ported the same way, from
+`agent-sops/k-test-coverage-review.sop.md`, with its text in
+[`workflow-engine/library/k-test-coverage-review.yml`](../workflow-engine/library/k-test-coverage-review.yml),
+embedded by `stub-api/core/library-test-coverage-review.ts` and held to the file
+by `stub-api/core/library-coverage-port.test.ts`. It is the one shipped recipe
+with a required parameter that carries a decision rather than a path: it will not
+plan tests without the user's own `scope_confirmed`, and a run without it stops
+at the confirm stage.
+
 The Library lists its ready entries first and its planned ones after, each group
 by name.
 
 The page calls `GET /api/library`, `GET /api/library/{name}` and
-`POST /api/library/{name}/copy`. The local stub serves the nine ready entries
+`POST /api/library/{name}/copy`. The local stub serves the ten ready entries
 ported from SOPs, plus the seven planned ones. A successful
 copy moves the session root to the new project recipe, which starts untrusted.
 Save, check, and run requests name the recipe the page shows; a stale page

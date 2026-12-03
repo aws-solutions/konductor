@@ -103,8 +103,8 @@ reference.
   ten SOPs that are workflows, each planned one with a line saying what it waits for, and the engine still refuses
   their later keys because it validates at the first slice. `k-verify` is the first with `intent.accept[].run`
   checks, which stop the run when the build, the tests or lint fail.
-- Two more shipped workflows ported from agent SOPs: `library/k-code-review-workflow` and
-  `library/k-codebase-analysis`.
+- Three more shipped workflows ported from agent SOPs: `library/k-code-review-workflow`,
+  `library/k-codebase-analysis` and `library/k-test-coverage-review`.
 
 ### Changed
 
