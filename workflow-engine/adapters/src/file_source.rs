@@ -46,6 +46,21 @@ impl Skip {
     }
 }
 
+/// Why a workflow file could not be written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WriteError {
+    /// An exclusive write found the file there.
+    Exists,
+    /// Anything else. The text is for a log, never for a client, because it can hold a path.
+    Other(String),
+}
+
+impl WriteError {
+    fn io(error: std::io::Error) -> WriteError {
+        WriteError::Other(error.to_string())
+    }
+}
+
 /// One folder of workflows, such as `<repo>/.konductor/workflows`.
 #[derive(Debug, Clone)]
 pub struct FileSource {
@@ -72,6 +87,137 @@ impl FileSource {
             return Ok(None);
         }
         self.read_below(&[&format!("{name}.yml")])
+    }
+
+    /// Writes the bytes of workflow `name` as one step: a new file in the same folder, flushed, then moved into place,
+    /// and the folder is synced so that the name survives a crash. A folder that cannot be synced is logged and does
+    /// not fail the save, since the file is already in place. With `exclusive` the file must not exist, and an
+    /// existing one, even one made a moment ago, is [`WriteError::Exists`]. Without it the file is replaced, whatever
+    /// its mode: the rename needs only a folder that can be written. The bytes are written as they are given. The
+    /// folder is made if it is missing, and a link or a file in the way of it is refused.
+    pub fn write_workflow(
+        &self,
+        name: &str,
+        bytes: &[u8],
+        exclusive: bool,
+    ) -> Result<(), WriteError> {
+        self.write_workflow_linking(
+            name,
+            bytes,
+            exclusive,
+            &|from, to| fs::hard_link(from, to),
+            &sync_dir,
+        )
+    }
+
+    /// [`Self::write_workflow`] with the hard link made by `link` and the folders synced by `sync`, so that a test can
+    /// stand in for a file system that has no hard links or cannot sync a folder.
+    fn write_workflow_linking(
+        &self,
+        name: &str,
+        bytes: &[u8],
+        exclusive: bool,
+        link: &dyn Fn(&Path, &Path) -> std::io::Result<()>,
+        sync: &dyn Fn(&Path) -> std::io::Result<()>,
+    ) -> Result<(), WriteError> {
+        if !is_name(name) {
+            return Err(WriteError::Other("not a workflow name".to_string()));
+        }
+        let mut folder = self.base.clone();
+        // The folders that this write makes: the entry of each is in its parent, which is synced too.
+        let mut parents_to_sync: Vec<PathBuf> = Vec::new();
+        for step in &self.folder {
+            let parent = folder.clone();
+            folder.push(step);
+            match fs::create_dir(&folder) {
+                Ok(()) => parents_to_sync.push(parent),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                    let meta = fs::symlink_metadata(&folder).map_err(WriteError::io)?;
+                    if !meta.is_dir() {
+                        return Err(WriteError::Other(
+                            "a folder is a link or a file".to_string(),
+                        ));
+                    }
+                }
+                Err(e) => return Err(WriteError::io(e)),
+            }
+        }
+        let path = folder.join(format!("{name}.yml"));
+        if fs::symlink_metadata(&path).is_ok_and(|m| !m.is_file()) {
+            return Err(WriteError::Other(
+                "the file is a link or not a regular file".to_string(),
+            ));
+        }
+        // A replaced file keeps the permissions it had, and its temporary file has them from the first byte. A new file
+        // gets the default of the process, which is what an editor would give it.
+        let old_mode = fs::metadata(&path).ok().map(|m| m.permissions());
+        let mut written = None;
+        for _ in 0..16 {
+            let temp = crate::run_store::temp_path(&path);
+            let mut options = OpenOptions::new();
+            options.write(true).create_new(true);
+            #[cfg(unix)]
+            if let Some(mode) = &old_mode {
+                use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+                options.mode(mode.mode() & 0o777);
+            }
+            match options.open(&temp) {
+                Ok(file) => {
+                    written = Some((file, temp));
+                    break;
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(e) => return Err(WriteError::io(e)),
+            }
+        }
+        let (mut file, temp) =
+            written.ok_or_else(|| WriteError::Other("no free temporary name".to_string()))?;
+        let done = (|| {
+            use std::io::Write;
+            file.write_all(bytes)?;
+            if let Some(mode) = old_mode {
+                file.set_permissions(mode)?;
+            }
+            file.sync_all()?;
+            // A hard link fails when the name exists, so a file made after the caller looked is not replaced. A file
+            // system that cannot link fails some other way, and then the file is made in place and exclusively.
+            if exclusive {
+                match link(&temp, &path) {
+                    Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => {
+                        write_new_in_place(&path, bytes)
+                    }
+                    other => other,
+                }
+            } else {
+                fs::rename(&temp, &path)
+            }
+        })();
+        let _ = if exclusive || done.is_err() {
+            fs::remove_file(&temp)
+        } else {
+            Ok(())
+        };
+        if done.is_ok() {
+            // The name is in the folder but not yet on disk: a crash now could lose it after the save answered 200. The
+            // file is in place whatever this does, so a folder that cannot be synced is logged and not reported.
+            for dir in std::iter::once(&folder).chain(parents_to_sync.iter()) {
+                if let Err(e) = sync(dir) {
+                    use std::io::Write;
+                    let _ = writeln!(
+                        std::io::stderr(),
+                        "konductor flow view: a folder could not be synced after a save: {:?}",
+                        e.kind()
+                    );
+                }
+            }
+        }
+        match done {
+            Ok(()) => Ok(()),
+            Err(e) if exclusive && e.kind() == std::io::ErrorKind::AlreadyExists => {
+                Err(WriteError::Exists)
+            }
+            Err(e) => Err(WriteError::io(e)),
+        }
     }
 
     fn read_below(&self, components: &[&str]) -> Result<Option<Vec<u8>>, Skip> {
@@ -119,6 +265,33 @@ impl WorkflowSource for FileSource {
         let components: Vec<&str> = path.split('/').collect();
         self.read_below(&components).ok().flatten()
     }
+}
+
+/// Writes the entries of a folder to disk, so that a file made or renamed in it survives a crash. Only Unix can open a
+/// folder to do it.
+fn sync_dir(folder: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        File::open(folder)?.sync_all()
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = folder;
+        Ok(())
+    }
+}
+
+/// Makes `path` with `bytes` when nothing is there, and fails with `AlreadyExists` when something is, a link included.
+/// Unlike a link from a finished temporary file, a reader can see the file before all its bytes are written, and a
+/// failed write removes it again.
+fn write_new_in_place(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
+    let written = file.write_all(bytes).and_then(|()| file.sync_all());
+    if written.is_err() {
+        let _ = fs::remove_file(path);
+    }
+    written
 }
 
 /// The entry of `dir` whose name is exactly `name`. Listing the directory, instead of opening the name, keeps a file
@@ -200,6 +373,127 @@ mod tests {
             std::env::temp_dir().join(format!("workflow-same-file-{label}-{}", std::process::id()));
         fs::create_dir_all(&dir).expect("dir");
         dir
+    }
+
+    /// A save writes the folder to disk after the rename and after the link: a folder that cannot be opened fails the
+    /// save instead of reporting a file that a crash could lose.
+    /// A save replaces a file whatever its mode, because the rename needs only the folder, and it keeps the mode. A
+    /// folder that cannot be written fails the save instead. A user who can write anyway (root) skips the second part.
+    #[cfg(unix)]
+    #[test]
+    fn a_save_replaces_a_read_only_file_and_fails_in_a_folder_that_cannot_be_written() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = scratch("readonly");
+        let source = FileSource::under(&dir);
+        source.write_workflow("a", b"first", true).unwrap();
+        let file = dir.join(".konductor/workflows/a.yml");
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o444)).unwrap();
+        source.write_workflow("a", b"second", false).unwrap();
+        assert_eq!(fs::read(&file).unwrap(), b"second");
+        assert_eq!(
+            fs::metadata(&file).unwrap().permissions().mode() & 0o777,
+            0o444
+        );
+
+        let folder = dir.join(".konductor/workflows");
+        fs::set_permissions(&folder, fs::Permissions::from_mode(0o555)).unwrap();
+        let writable_anyway = fs::File::create(folder.join("probe")).is_ok();
+        if !writable_anyway {
+            assert!(source.write_workflow("a", b"third", false).is_err());
+            assert_eq!(fs::read(&file).unwrap(), b"second");
+        }
+        fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// The file is in place when the folder is synced, so a folder that cannot be synced is logged and the save still
+    /// succeeds.
+    #[test]
+    fn a_failed_folder_sync_does_not_fail_a_save() {
+        let dir = scratch("failsync");
+        let source = FileSource::under(&dir);
+        let link = |from: &Path, to: &Path| fs::hard_link(from, to);
+        let fail = |_: &Path| Err(std::io::Error::other("cannot sync"));
+        source
+            .write_workflow_linking("a", b"one", true, &link, &fail)
+            .unwrap();
+        source
+            .write_workflow_linking("a", b"two", false, &link, &fail)
+            .unwrap();
+        assert_eq!(
+            fs::read(dir.join(".konductor/workflows/a.yml")).unwrap(),
+            b"two"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// A save syncs the folder it wrote into, and a first save also syncs the folder that holds each folder it made,
+    /// since the entry of the new folder is in that one.
+    #[test]
+    fn a_save_syncs_its_folder_and_the_parents_of_the_folders_it_made() {
+        let dir = scratch("syncparents");
+        let source = FileSource::under(&dir);
+        let link = |from: &Path, to: &Path| fs::hard_link(from, to);
+        let synced = std::cell::RefCell::new(Vec::new());
+        let record = |folder: &Path| {
+            synced.borrow_mut().push(folder.to_path_buf());
+            Ok(())
+        };
+        source
+            .write_workflow_linking("a", b"one", true, &link, &record)
+            .unwrap();
+        let mut first = synced.borrow().clone();
+        first.sort();
+        let mut expected = vec![
+            dir.clone(),
+            dir.join(".konductor"),
+            dir.join(".konductor/workflows"),
+        ];
+        expected.sort();
+        assert_eq!(first, expected);
+        synced.borrow_mut().clear();
+        source
+            .write_workflow_linking("a", b"two", false, &link, &record)
+            .unwrap();
+        assert_eq!(*synced.borrow(), vec![dir.join(".konductor/workflows")]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_is_synced_after_a_write_and_a_missing_one_is_an_error() {
+        let dir = scratch("syncdir");
+        assert!(sync_dir(&dir).is_ok());
+        assert!(sync_dir(&dir.join("not-there")).is_err());
+        let source = FileSource::under(&dir);
+        assert!(source.write_workflow("a", b"x", true).is_ok());
+        assert!(source.write_workflow("a", b"y", false).is_ok());
+    }
+
+    #[test]
+    fn an_exclusive_write_falls_back_when_the_file_system_cannot_link() {
+        let dir = scratch("nolink");
+        let source = FileSource::under(&dir);
+        let no_link =
+            |_: &Path, _: &Path| Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied));
+        let path = dir.join(".konductor/workflows/plan.yml");
+        source
+            .write_workflow_linking("plan", b"fresh", true, &no_link, &sync_dir)
+            .expect("written in place");
+        assert_eq!(fs::read(&path).expect("read"), b"fresh");
+        // The file is there now, so a second exclusive write is refused and leaves it as it was.
+        assert_eq!(
+            source.write_workflow_linking("plan", b"again", true, &no_link, &sync_dir),
+            Err(WriteError::Exists)
+        );
+        assert_eq!(fs::read(&path).expect("read"), b"fresh");
+        // No temporary file is left behind.
+        let left: Vec<_> = fs::read_dir(path.parent().expect("folder"))
+            .expect("list")
+            .map(|e| e.expect("entry").file_name())
+            .collect();
+        assert_eq!(left.len(), 1, "{left:?}");
+        fs::remove_dir_all(dir).ok();
     }
 
     #[test]
