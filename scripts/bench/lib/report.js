@@ -3,8 +3,7 @@
  * The report writer: the summary (`report.json`) and the markdown report (`report.md`) of one run, built from the
  * readings (readings-report.js), the labels (labels.js), the guard result (guard-report.js) and the spend ledger.
  * Pure given `generatedAt` (the clock is read only when a caller leaves it out) and `readRecord`: it writes no file and
- * makes no call. The driver's `report` command gathers the inputs and writes `report.json`, `report.md` and, from the
- * same summary, `report.html` (report-html.js).
+ * makes no call. The driver's `report` command gathers the inputs and writes the two files.
  *
  * What the report adds to the readings, per skill and reading. Each answer is judged on its own, so a seat gives a
  * task one judgment of the with answer and one of the without answer; these figures read a seat's two judgments

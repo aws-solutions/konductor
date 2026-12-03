@@ -18,9 +18,9 @@
  * It works from the baseline and the files on disk, spends nothing and writes no file.
  *
  * `report` (lib/run-report.js) reads the stored answers and judgments, applies the label rules and writes
- * bench/out/<run-id>/report.json, report.md and report.html, then prints ONE JSON line naming them. Offline: no
- * network, model or AWS call, nothing spent, and no other file written. `--provider stub` reads the spend of a stub run
- * from its own ledger.
+ * bench/out/<run-id>/report.json and report.md, then prints ONE JSON line naming them. Offline: no network, model or
+ * AWS call, nothing spent, and no other file written. `--provider stub` reads the spend of a stub run from its own
+ * ledger.
  *
  * `cost-profile` (lib/cost-profile-rebuild.js) reads the spend ledger and prints a cost profile built from the calls
  * whose cost the CLI reported, or writes it to --out. It needs no settings file and spends nothing.
@@ -91,8 +91,8 @@ Commands
           rest would cost. Offline: no network, no model call, nothing spent.
   next    Print one JSON line: the next job to run and its command, done, or stop with the reason.
           Works from the files on disk; nothing spent, nothing written.
-  report  Read the stored answers and judgments, apply the label rules and write report.json,
-          report.md and report.html in the run folder. Offline: no network, no model call, nothing spent.
+  report  Read the stored answers and judgments, apply the label rules and write report.json and
+          report.md in the run folder. Offline: no network, no model call, nothing spent.
   cost-profile  Rebuild the cost profile (mean, median, p90 per call kind and model) from the
           spend ledger. Offline: nothing spent.
   trim    Drop the easy tasks of a trusted run from the committed baselines and refresh the manifest: a
@@ -547,9 +547,8 @@ async function runNext({ layout, config, names, options, nextOptions, io }) {
 }
 
 /**
- * The `report` command: writes report.json, report.md and report.html and prints one JSON line naming them; exit 0.
- * If only the page cannot be built, the other two are written, `report_html` is null, `report_html_error` says why, a
- * warning goes to stderr and the exit is still 0. `nextOptions` may carry `now`, `armsTmpRoot` and `renderPage` (tests).
+ * The `report` command: writes report.json and report.md and prints one JSON line naming them; exit 0. `nextOptions`
+ * may carry `now` (tests) and `armsTmpRoot`.
  */
 function runReport({ layout, config, names, options, nextOptions, io }) {
   // Loaded here and not at the top, like the modules of `next`: the judge job module loads the judge client, and
@@ -572,19 +571,12 @@ function runReport({ layout, config, names, options, nextOptions, io }) {
       ...(nextOptions.armsTmpRoot
         ? { armsTmpRoot: nextOptions.armsTmpRoot }
         : {}),
-      ...(nextOptions.renderPage ? { renderPage: nextOptions.renderPage } : {}),
     });
   } catch (error) {
     // A text too long to scan comes from the data the report reads (a task field named in a warning, a record), not from a bug.
     if (error instanceof ReportError) throw new UsageError(error.message);
     throw error;
   }
-  // The page is the one file the report can do without: report.json and report.md are down, so this is a warning and
-  // not a failure. A report.html from an earlier `report` was deleted with it, so no old page is left beside new files.
-  if (result.report_html_error)
-    io.err(
-      `${redact(`warning: report.html was not written (${result.report_html_error}); report.json and report.md are written, and no report.html is left beside them\n`, { maxChars: 2000 })}`,
-    );
   io.out(`${redact(JSON.stringify(result), { maxChars: 16000 })}\n`);
   return 0;
 }

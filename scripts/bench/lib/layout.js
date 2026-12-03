@@ -12,7 +12,7 @@
  *   bench/baselines/<skill>/tasks-<batch>.buckets.json
  *   bench/out/ledger.jsonl                        spend ledger, shared by every run (git-ignored); a stub run
  *                                                 keeps its own in bench/out/<run-id>/ (stub-provider.js)
- *   bench/out/<run-id>/report.{json,md,html}      run output (git-ignored)
+ *   bench/out/<run-id>/report.json, report.md     run output (git-ignored)
  *   bench/out/<run-id>/answers/<skill>/<batch>/<task>.<with|without>.json
  *   bench/out/<run-id>/raw/<skill>/<batch>/<task>.<with|without>/raw.jsonl     subject event log
  *   bench/out/<run-id>/checklists/<skill>/<batch>/<task>.json              request-only checklist
@@ -157,7 +157,6 @@ function createLayout({ root = REPO_ROOT, runId = DEFAULT_RUN_ID } = {}) {
     runDir,
     reportJson: path.join(runDir, 'report.json'),
     reportMd: path.join(runDir, 'report.md'),
-    reportHtml: path.join(runDir, 'report.html'),
     /** The private job folder: the logs and pid files of the jobs started for this run (job-dir.js). */
     jobsDir: path.join(runDir, 'jobs'),
 
