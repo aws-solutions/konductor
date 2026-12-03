@@ -45,6 +45,9 @@ function mapPrompt(id) {
 
 const REWRITE = (ids) => `\n\n## How to work and what to leave\n\nThe current directory holds ${ids.map((i) => `\`tasks/${i}/\``).join(', ')}: \`task.json\` (the request in \`prompt\`, its \`checks\` and \`rubric\`), \`fixture/\` (the folder the agent starts in), \`hidden/\` (the hidden tests or key, copied over the folder root before they run), \`solution/\` (the reference change, an overlay on the fixture) and \`edits.md\` (earlier edits). Change these files in place; keep the task id and do not change \`version\`. Work only inside the current directory and use no network. Before you finish, run the hidden tests on the fixture with the solution laid over it, and on the untouched fixture. Then write \`rewrite.json\` in the current directory, next to \`tasks/\` and not inside a task folder: {"tasks": {"<id>": {"changed": ["paths you changed"], "why": "two or three sentences", "hiddenPass": {"solution": "n/m", "fixture": "n/m"}}}}. Then stop.\n`;
 
+// A fix attempt's tail (D-81F, Fable 2026-12-03): only the output rules, so it cannot contradict the brief's good-play steps.
+const FIX_TAIL = (ids) => `\n\n## What to leave\n\nWork on ${ids.map((i) => `\`tasks/${i}/\``).join(', ')} as the brief says, only inside the current directory, with no network. Keep the task id and do not change \`version\`. Then write \`rewrite.json\` in the current directory, next to \`tasks/\` and not inside a task folder: {"tasks": {"<id>": {"changed": ["paths you changed"], "why": "two or three sentences", "hiddenPass": {"goodPlay": "n/m", "fixture": "n/m"}}}}. Then stop.\n`;
+
 /** Fills DIR for a write call and returns its prompt. */
 function writePrompt(job, name, dir, ids) {
   // One brief per call (prompts/JOB-NAME.md), or one per job (prompts/JOB.md) when its calls share it.
@@ -61,8 +64,9 @@ function writePrompt(job, name, dir, ids) {
     return `${node([path.join(REPO, 'bench/scenarios/lib/prompt.js'), '--config', cfg, id])}\n\n${brief}`;
   }
   node([path.join(RECHECK, 'bundle.js'), dir, ...old], { BENCH_REPO: REPO });
-  if (process.env.FROM) for (const id of old) fixAttempt(id, dir, process.env.FROM);
-  return brief + REWRITE(old);
+  if (!process.env.FROM) return brief + REWRITE(old);
+  for (const id of old) fixAttempt(id, dir, process.env.FROM);
+  return brief + FIX_TAIL(old);
 }
 
 /**
