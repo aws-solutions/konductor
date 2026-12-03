@@ -284,9 +284,38 @@ test('P3: the first failed job stops the batch, and no job starts when the cap l
   assert.equal(calls(f.env).length, 1);
   const c = p3World();
   const s = run('run-debt-p3.sh', { ...c.env, FAKE_COUNTED: '561' });
-  assert.notEqual(s.status, 0);
-  assert.match(s.stdout, /cap: 14 credits left of 575, under the 15 the D-102 job's next call may cost/);
+  // a cap stop is a planned partial end: exit 4, and the done mark says partial, so the batch after it goes on
+  assert.equal(s.status, 4);
+  assert.match(s.stdout, /PARTIAL: batch P3 stopped at its cap: 14 credits left of 575, under the 15 the D-102 job's next call may cost; steps done: job-D-81; /);
+  assert.match(fs.readFileSync(path.join(c.env.DBROOT, 'P3', 'done'), 'utf8'), /^partial: batch P3 stopped at its cap/);
   assert.equal(calls(c.env).length, 1);
+});
+
+test('P3: a job that ends at its own cap (exit 4, a PARTIAL line) is done (partial) and the batch goes on to the next job', () => {
+  const f = p3World();
+  const engine = path.join(f.d, 'engine.sh');
+  fs.writeFileSync(engine, FAKE_ENGINE.replace('exit ${FAKE_EXIT:-0}', '[ "$1" = D-81 ] && { echo "[00:00] PARTIAL: job D-81: 3 of 10 calls done, spent 20 of 225 counted credits; not done: W4"; exit 4; }\nexit 0'));
+  const r = run('run-debt-p3.sh', f.env);
+  assert.equal(r.status, 0, r.stdout);
+  assert.match(r.stdout, /job-D-81: done \(partial: job D-81: 3 of 10 calls done, spent 20 of 225 counted credits; not done: W4\)/);
+  assert.equal(calls(f.env).length, 3);
+  assert.match(fs.readFileSync(path.join(f.env.DBROOT, 'P3', 'steps', 'job-D-81.done'), 'utf8'), /^job D-81: 3 of 10 calls done/);
+});
+
+test('P3: the last job (D-115, 2026-12-03) ends at its cap refusal: its step is done (partial), P3 is done, and the next batch reads it as done', () => {
+  const f = p3World();
+  const engine = path.join(f.d, 'engine.sh');
+  fs.writeFileSync(engine, FAKE_ENGINE.replace('exit ${FAKE_EXIT:-0}', '[ "$1" = D-115 ] && { echo "[00:00] REFUSED W2: spent 73.219 of the 120 cap leaves no room for its worst case 73.219"; echo "[00:00] PARTIAL: job D-115: 1 of 5 calls done, spent 73.219 of 120 counted credits; not done: W2, W3, W4, W5"; exit 4; }\nexit 0'));
+  const r = run('run-debt-p3.sh', f.env);
+  assert.equal(r.status, 0, r.stdout);
+  assert.match(r.stdout, /job-D-115: done \(partial: job D-115: 1 of 5 calls done, spent 73.219 of 120 counted credits; not done: W2, W3, W4, W5\)/);
+  assert.doesNotMatch(r.stdout, /STOP/);
+  assert.ok(fs.existsSync(path.join(f.env.DBROOT, 'P3', 'done')), 'P3 has its done mark, so P4 does not refuse "finish P3 first"');
+  assert.match(fs.readFileSync(path.join(f.env.DBROOT, 'P3', 'steps', 'job-D-115.done'), 'utf8'), /^job D-115: 1 of 5 calls done/);
+  // a rerun starts nothing: every step is done
+  const again = run('run-debt-p3.sh', f.env);
+  assert.equal(again.status, 0, again.stdout);
+  assert.equal(calls(f.env).length, 3);
 });
 
 // ---- P4 ----
