@@ -69,12 +69,10 @@ origin=${address%%/#*}
 code=${address##*/#}
 
 # Nine cases are left out, each for a feature that the real server does not have yet:
-# - "shows what the server says about a param it refuses" (next-run-params.spec.ts): the engine does not read declared
-#   params yet (slice 2); the real server answers "Only a goal is allowed."; removed by a later step.
 # - the seven cases of library.spec.ts that open the library list, copy from it or check its accessibility: the real
 #   server does not serve the workflow library yet; removed by a later step.
 # - "keeps the tray on a read-only preview" (library-preview-tray.spec.ts): it opens a library workflow.
-skipped='shows what the server says about a param it refuses|lists ready and planned workflows with focusable'
+skipped='lists ready and planned workflows with focusable'
 skipped="$skipped unavailable actions|has no accessibility violations in the Library in both themes"
 skipped="$skipped|lists and opens a ready library workflow read-only|keeps a planned workflow unavailable with its reason"
 skipped="$skipped|keeps Start from unavailable while a run is active|shows a copy refusal when a run starts after the dialog"

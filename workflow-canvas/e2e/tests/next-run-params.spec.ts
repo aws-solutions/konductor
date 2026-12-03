@@ -160,7 +160,7 @@ test('shows what the server says about a param it refuses', async ({
   const canvas = await openDeclaringParams(page);
   await canvas.page.getByLabel('diff_input').fill('the.diff');
 
-  // The start goes to the stub, whose saved file declares neither param, so
+  // The start goes to the server, whose saved file declares neither param, so
   // it answers with its own sentence and this page shows it.
   await canvas.runButton.click();
 

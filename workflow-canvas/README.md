@@ -410,6 +410,9 @@ To run the HTTP tests of the stub against the real server, set `WC_SERVER_BIN` t
 WC_SERVER_BIN=/path/to/konductor npx vitest run stub-api
 ```
 
+The real-server suite needs the `flock(1)` program on the host, which the clock of the tests uses to see that the server
+has given the workspace lock back. Linux has it, and a stock macOS does not.
+
 CI runs this on each pull request that changes `workflow-canvas/`, `workflow-engine/` or `cli/`, in
 `.github/workflows/workflow-canvas-real-server.yml`: it builds the binary, runs `npm run test:stub` with the variable
 set, and then runs the end-to-end tests against the same binary with `scripts/e2e-real.sh` (see below).
@@ -419,22 +422,24 @@ The fixtures of the stub are put into the real server: an `untrusted` root has n
 process that holds the workspace lock, a blocked stage is a fake reply that ends it badly, and a missing harness is
 one that is not on the `PATH`. A root with no file starts with a placeholder that the test removes once the server is
 up, because `flow view` of a name with no file is a usage error. Run it with `TMPDIR` set to a folder outside your home
-folder, since a scratch project there can see the agent files of the home folder above it. Of the 1133 tests, 1069 pass
-and 64 are skipped (`test-support/real-server-skips.ts` names each opt-in skip and why). A test that follows a run
+folder, since a scratch project there can see the agent files of the home folder above it. Of the 1144 tests, 1084 pass
+and 60 are skipped (`test-support/real-server-skips.ts` names each opt-in skip and why). Of the tests that now run on
+the real server because the fake script writes the files a stage declares, two are negative checks (an output that the
+stage does not declare, and one that is only on the prototype): they pass when nothing is blocked, and the other three
+show the server judging the files. A test that follows a run
 starts it with `useStub({ hold: true })`: the real server holds the first stage of its fake script on a pipe until
 `release()` writes to it, so the test does not depend on how fast the fake harness ends a run, and the stub ignores
 the option. The skips are 14 tests that
 read the stub's clock, ids or start times, expect the stub's harness `kiro-cli`, compare message prose or the launch
-window, or ask for `/` to be a 404 (the real server serves the page there); 3 tests of blocked reasons that the first
+window, or ask for `/` to be a 404 (the real server serves the page there); 1 test of a blocked reason that the first
 release cannot produce; 3 tests of the stub's reusable launch code; 2 tests of `getRunEvents` that read the 60 second
-keep time of console lines, which the Rust tests pin with a clock they move; 5 tests that need more
-than the stub gives (one makes a prompt over the 100 KiB cap that the stub does not have, two declare an output that the
-stub's stages never write, and 2 need the check keys, slice 3a, and the step that gives them what they need removes
-each skip); 35 tests of the workflow library (`GET
+keep time of console lines, which the Rust tests pin with a clock they move; 3 tests that need more
+than the stub gives (one makes a prompt over the 100 KiB cap that the stub does not have, and 2 need the check keys,
+slice 3a, and the step that gives them what they need removes each skip); 35 tests of the workflow library (`GET
 /api/library`, `GET /api/library/{name}` and `POST /api/library/{name}/copy`); and 2 tests of `createWorkflow`
 (`POST /api/workflows`), one that reads the stub clock and one that starts the stub with no agent, which the real server
 cannot do. The server does not serve the three operations of the library, so `capabilities` lists the other 10 of the 13
-operations of the contract, and the server answers each of those. Without the variable all 1133 run on the stub.
+operations of the contract, and the server answers each of those. Without the variable all 1144 run on the stub.
 
 ### The shared corpus
 
@@ -449,7 +454,7 @@ files. To add one, write the `.yml`, run `UPDATE_CORPUS=1 cargo test -p workflow
 `workflow-engine/`, and check that the stub agrees. For a listed divergence, write the stub's answer to `<case>.json`.
 
 `scripts/e2e-real.sh <path to konductor>` runs the functional project against the real server, except 9 cases that need
-a feature the server does not have (one of slice 2 and eight of the library). It makes a
+a feature the server does not have (eight of the library). It makes a
 temporary project with the sample workflow and Kiro agent files, puts a stand-in `kiro-cli` first on the `PATH` (it
 waits two seconds and reports success, so a stage shows `Running`), trusts the workflow, starts
 `flow view hello --harness kiro-cli`, and runs Playwright with `WC_API_TARGET` and `WC_LAUNCH_CODE` set from the
