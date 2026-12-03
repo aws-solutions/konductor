@@ -315,7 +315,7 @@ The files under `bench/baselines/` are data, not the output of a script in this 
 
 ### Rule drift of the later baselines
 
-A baseline is hash-guarded, not kept current: its rules quote the `SKILL.md` they were written from. The table counts, for the 21 skills copied from the two trusted runs, how many of the 12 rules still have their `source_quote` in `SKILL.md` on `origin/main`. Against the `skills/` folder of this branch every quote matches, so `plan` reports these baselines as fresh here and stale once the branch is rebased onto main. `adversarial-design-review` and `threat-modeling` are written from `SKILL.md` as it is on main.
+A baseline is hash-guarded, not kept current: its rules quote the `SKILL.md` they were written from. The table counts, for the 21 skills copied from the two trusted runs, how many of the 12 rules still have their `source_quote` in `SKILL.md` on `origin/main`. They were frozen against the `skills/` folder before main v2.0.0, so on a branch that has main v2.0.0 `plan` reports all 21 as `rules stale`, the 4 with 12 of 12 quotes included, because the check compares the hash of `SKILL.md`, not the quotes. `adversarial-design-review` and `threat-modeling` are written from `SKILL.md` as it is on main.
 
 | Quotes found on main | Skills                                                                                                   |
 | -------------------- | -------------------------------------------------------------------------------------------------------- |
