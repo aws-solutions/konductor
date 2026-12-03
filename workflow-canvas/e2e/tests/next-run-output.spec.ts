@@ -176,6 +176,26 @@ test('keeps the keyboard on the lines after a jump from the keyboard', async ({
   await expect(lines).toBeFocused();
 });
 
+test('keeps the keyboard on the lines when the box lands at its end on its own', async ({
+  canvas,
+}) => {
+  await ranWithLines(canvas);
+  const lines = canvas.stageOutput('draft');
+  await scrollToFirstLine(lines);
+  const control = jump(canvas);
+  await control.focus();
+
+  // The box can reach its end with no press of the control, as when the
+  // lines stop overflowing; the scroll event is what the box acts on.
+  await lines.evaluate((box) => {
+    box.scrollTop = box.scrollHeight;
+    box.dispatchEvent(new Event('scroll'));
+  });
+
+  await expect(control).toHaveCount(0);
+  await expect(lines).toBeFocused();
+});
+
 // The draft scrolled up with the keyboard on Jump to latest, as a person
 // reading back leaves it, before the run moves on to `review`.
 async function onJumpWhenRunMovesOn(

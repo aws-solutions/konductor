@@ -71,6 +71,7 @@ export function CodeLines({
     if (!element) return;
     if (resetOn !== startedOn.current) {
       startedOn.current = resetOn;
+      asked.current = jumpRequest;
       following.current = true;
       element.scrollTop = followEnd ? endScrollTop(element) : 0;
       return;
