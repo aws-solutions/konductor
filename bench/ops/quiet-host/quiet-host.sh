@@ -25,7 +25,12 @@ DOCKER=${QH_DOCKER:-docker}
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 IMAGE=konductor-quiet-host:1
 NAME=konductor-quiet
-R_IN=/var/tmp/plant-counted-r1
+# The wave dir's mount point inside. Not below /tmp, /var/tmp, /dev/shm or a home: the bench sandbox remounts those
+# read-only, but a separate mount below them stays writable, so the runner refuses it (SR-12; wave 1 on 2026-12-03 17:15,
+# when it was /var/tmp/plant-counted-r1). /work is outside those roots, like /work/konductor, and the sandbox hides a
+# user-writable tree there. R_OLD is that old mount point, which renew still reads from a container made before.
+R_IN=/work/plant-counted-r1
+R_OLD=/var/tmp/plant-counted-r1
 stop() { printf 'STOP: %s\n' "$*" >&2; exit 1; }
 
 usage() { sed -n '8,17p' "${BASH_SOURCE[0]}" | sed 's/^# //'; }
@@ -33,7 +38,7 @@ usage() { sed -n '8,17p' "${BASH_SOURCE[0]}" | sed 's/^# //'; }
 CMD=$1; shift
 
 # Every input is bound here, at the top, so each subcommand sees the same values under set -u.
-CHECKOUT=${QH_CHECKOUT:-}; CS=${QH_CS:-}; NORMAL=${QH_NORMAL:-}; R=${QH_R:-$R_IN}; KIRO=${QH_KIRO:-}; UID_=${QH_UID:-$(id -u)}
+CHECKOUT=${QH_CHECKOUT:-}; CS=${QH_CS:-}; NORMAL=${QH_NORMAL:-}; R=${QH_R:-$R_OLD}; KIRO=${QH_KIRO:-}; UID_=${QH_UID:-$(id -u)}
 # The release id a cut inside is signed with: the wave dir's own name (plant-counted-r2), not the r1 mount point (D-319).
 RID=${QH_RID:-$(basename "$R")}
 
@@ -87,7 +92,7 @@ renew() {
         /work/konductor) [ -n "$CHECKOUT" ] || CHECKOUT=$s ;;
         /work/plant-counted-set) [ -n "$CS" ] || CS=$s ;;
         /work/normal) [ -n "$NORMAL" ] || NORMAL=$s ;;
-        "$R_IN") [ -n "${QH_R:-}" ] || R=$s ;;
+        "$R_IN" | "$R_OLD") [ -n "${QH_R:-}" ] || R=$s ;;
         /opt/kiro-cli) m=$s ;;
       esac
     done < <("$DOCKER" container inspect -f '{{range .Mounts}}{{.Destination}}={{.Source}}{{"\n"}}{{end}}' "$NAME")
@@ -116,7 +121,9 @@ renew() {
   "$DOCKER" exec "$NAME" bash -lc "$CHECK" | tee /dev/stderr | grep -q 'counted plant run here: YES' || stop "the quiet-host check did not end YES"
 }
 
-CHECK="unshare -Urm true && echo sandbox-ok && node /work/konductor/bench/runner/bench.js plant-host-check --release $R_IN/release --release-sha256 \$(cat $R_IN/release.sha256) --plant-python /opt/venv/bin/python --kiro-bin \$PLANT_KBIN --out $R_IN"
+# SR12: the runner's own writable-submount check (walls.js), which a paid plant run makes before its wall prober; free.
+SR12="node -e 'require(\"/work/konductor/bench/runner/lib/plant/walls.js\").requireNoWritableSubmounts([])' && echo submounts-ok"
+CHECK="unshare -Urm true && echo sandbox-ok && $SR12 && node /work/konductor/bench/runner/bench.js plant-host-check --release $R_IN/release --release-sha256 \$(cat $R_IN/release.sha256) --plant-python /opt/venv/bin/python --kiro-bin \$PLANT_KBIN --out $R_IN"
 
 case "$CMD" in
   print)

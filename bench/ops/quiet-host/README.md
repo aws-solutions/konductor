@@ -11,7 +11,7 @@ No agent starts a container or a cloud machine.
 | --- | --- |
 | no listeners | its own network namespace (docker's default bridge); nothing runs in it but the wave |
 | the sandbox | `--security-opt seccomp=unconfined` and `systempaths=unconfined`, so `unshare` can make its namespaces and a fresh `/proc` |
-| an out dir on its own filesystem | the wave dir (`QH_R`, now `/var/tmp/plant-counted-r2`) is bind-mounted at `/var/tmp/plant-counted-r1`; home and `/tmp` are on the container's own layer, a different device. Limit: the mount is still the host's root disk, so the check passes on device numbers, not on a separate disk |
+| an out dir on its own filesystem | the wave dir (`QH_R`, now `/var/tmp/plant-counted-r2`) is bind-mounted at `/work/plant-counted-r1`; home and `/tmp` are on the container's own layer, a different device. Not below `/var/tmp`: the bench sandbox remounts `/tmp`, `/var/tmp`, `/dev/shm` and the home read-only, but a mount below them stays writable, so the runner refuses it (SR-12; wave 1 stopped on that on 2026-12-03 17:15 with the old mount point `/var/tmp/plant-counted-r1`). `check` runs the runner's own SR-12 step first (`submounts-ok`). Limit: the mount is still the host's root disk, so the check passes on device numbers, not on a separate disk |
 | the same release and seeds as wave 0 | the same wave dir is mounted, so `plant-wave.sh` reuses the signed release |
 | the pinned Kiro CLI | the pinned native kiro-cli 3.7.0 (`/var/tmp/k2x2/bin/kiro-cli-3.7.0/kiro-cli`, the pin of `plant-counted-r2`) is mounted read-only, so its SHA-256 is the pin |
 
@@ -60,7 +60,7 @@ The free test of the script runs with a stub docker and starts nothing: `bash be
 | Step | What |
 | --- | --- |
 | 1 | Launch Amazon Linux 2023, t3.large, 30 GB root plus a 20 GB second volume, in the owner's own account. No inbound rule; reach it with SSM Session Manager only |
-| 2 | Mount the second volume at `/var/tmp/plant-counted-r1` (the out dir must not share a disk with home) |
+| 2 | Mount the second volume at a path outside `/tmp`, `/var/tmp`, `/dev/shm` and home, for example `/work/plant-counted-r1` (the out dir must not share a disk with home, and SR-12 refuses a writable mount below those roots) |
 | 3 | `sudo systemctl stop sshd chronyd` for the run (sshd on `0.0.0.0:22` and chronyd on `127.0.0.1:323` count as listeners) |
 | 4 | Install Node 22, Python 3.12 and a venv with `cedarpy==4.12.2` (add `pip install --require-hashes -r pytest-requirements.txt` and the ShellCheck and ripgrep binaries the Dockerfile pins, for the test tools); copy the pinned kiro-cli 3.7.0 binary, the checkout, the counted set, the plant-r2 tasks and the wave dir (`release/`, `release.sha256`, `fields.json`) |
 | 5 | `kiro-cli login`, then `unshare -Urm true && echo sandbox-ok` and `plant-host-check` until YES |
