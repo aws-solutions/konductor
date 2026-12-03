@@ -229,12 +229,12 @@ export function RunFloor({
           <p className="wf-floor-note">This run has no stages.</p>
         ) : (
           <StagePanel
-            // Not keyed on the stage: a row of the Stages tab lives inside
-            // this panel, so remounting it on a pick destroyed the button
-            // the person had just pressed and focus fell to the document.
-            // What each stage needs reset -- the follow and scroll of its
-            // output box -- `HarnessOutput` resets itself, on the stage and
-            // the run it is given.
+            // Not keyed on the stage: remounting it on a pick, or as the run
+            // moved on, destroyed the control the person was on, such as the
+            // Stages row just pressed, and replayed the start's focus request
+            // onto the new heading. What each stage needs reset -- the follow
+            // and scroll of its output box -- `HarnessOutput` resets itself,
+            // on the stage and the run it is given.
             stage={shown}
             workflow={workflow}
             harness={harness}
