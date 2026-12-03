@@ -41,6 +41,12 @@
 //! whole group is ended, so this needs the owner dead. It is tracked in #388
 //! (https://github.com/aws-solutions/konductor/issues/388).
 //!
+//! **Markers.** Where `/proc` can be read (Linux), each launch gets a random token, 32 lower-case hex digits, in its
+//! environment as `KONDUCTOR_SESSION_MARKER`, and the group record keeps it, so a process that the launch started can
+//! be recognised by it after its group lost its leader. The launcher itself does not search for such processes: it
+//! answers [`ProcessLauncher::end_members`] with the default, "not covered". The token is a membership check, not a
+//! secret. Where `/proc` cannot be read, a launch carries no marker and starts as it always did.
+//!
 //! The owner loop keeps its own deadline as a second line. Under `timeout` it comes after the limit, the grace period
 //! and [`AFTER_KILL`], because a terminate signal that reaches `timeout` before its own limit makes `timeout` 8.22 kill
 //! at the limit without the grace period, and two parties signalling at the same moment would race. If neither
@@ -79,10 +85,11 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use crate::marker;
 use workflow_core::events::ConsoleTap;
 use workflow_core::limits::{KILL_GRACE_MS, MAX_SESSION_STDERR_BYTES};
 use workflow_core::ports::{
-    GroupState, Launch, LaunchEnd, Launched, ProcessGroup, ProcessLauncher,
+    GroupState, Launch, LaunchEnd, Launched, ProcessGroup, ProcessLauncher, MARKER_VAR,
 };
 use workflow_core::runner::keep_tail;
 
@@ -125,6 +132,10 @@ pub struct SystemLauncher {
     kill_search: Option<Vec<PathBuf>>,
     /// What the line printed when a stop begins says about a second signal.
     second_signal: &'static str,
+    /// Where a launch's marker comes from.
+    marker_source: fn() -> std::io::Result<[u8; 16]>,
+    /// Whether a launch gets a marker, instead of what `/proc` says. Only a test sets it.
+    covered: Option<bool>,
 }
 
 /// What a second signal does when the owner only sets the flag, as `flow run` does.
@@ -150,7 +161,28 @@ impl SystemLauncher {
             search: None,
             kill_search: None,
             second_signal: SECOND_SIGNAL_IGNORED,
+            marker_source: marker::random_bytes,
+            covered: None,
         }
+    }
+
+    /// Takes the bytes of each launch's marker from `source`, so a test can make it fail.
+    #[cfg(test)]
+    fn with_marker_source(mut self, source: fn() -> std::io::Result<[u8; 16]>) -> SystemLauncher {
+        self.marker_source = source;
+        self
+    }
+
+    /// Says whether a launch gets a marker, instead of asking `/proc`.
+    #[cfg(test)]
+    fn with_marker_applies(mut self, covered: bool) -> SystemLauncher {
+        self.covered = Some(covered);
+        self
+    }
+
+    /// Whether a launch gets a marker: `/proc` can be read, so a process that carries it can be recognised later.
+    fn marker_applies(&self) -> bool {
+        self.covered.unwrap_or_else(proc_is_readable)
     }
 
     /// Says in the line printed when a stop begins what a second signal does, for an owner whose handler ends the
@@ -210,6 +242,7 @@ impl SystemLauncher {
             pgid: pid,
             started: found.started,
             deadline_ms: None,
+            marker: None,
         })
     }
 }
@@ -387,6 +420,13 @@ impl SystemLauncher {
                     .to_string(),
             );
         }
+        // Where `/proc` can be read, each launch carries a marker that the group record keeps. A launch that gets no marker
+        // (no `/proc`, or no random bytes) starts as it always did.
+        let marker = if self.marker_applies() {
+            (self.marker_source)().ok().map(marker::marker_from)
+        } else {
+            None
+        };
         let limit = Duration::from_millis(launch.time_limit_ms)
             .clamp(Duration::from_millis(1), LONGEST_LIMIT);
         // Under `timeout` the program is not the process this one starts, so a program that is missing would only show
@@ -414,6 +454,9 @@ impl SystemLauncher {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        if let Some(marker) = &marker {
+            command.env(MARKER_VAR, marker);
+        }
         make_group_leader(&mut command);
         // The limit counts from here. `timeout` starts its own count after this, so when it ends the program at the
         // limit this clock has reached it too.
@@ -449,6 +492,7 @@ impl SystemLauncher {
         match SystemLauncher::identify(pgid) {
             Some(mut group) => {
                 group.deadline_ms = Some(wall_deadline);
+                group.marker = marker;
                 if let Err(why) = started(&group) {
                     self.stop_group(pgid, Some(&mut child));
                     return not_started(format!(
@@ -614,6 +658,12 @@ impl ProcessLauncher for SystemLauncher {
             Ok(())
         }
     }
+}
+
+/// Whether this machine has a readable `/proc`, so that a launch gets a marker.
+fn proc_is_readable() -> bool {
+    std::fs::metadata("/proc/self/stat").is_ok()
+        && std::fs::metadata("/proc/sys/kernel/random/boot_id").is_ok()
 }
 
 impl SystemLauncher {
@@ -927,6 +977,7 @@ mod tests {
             pgid: own,
             started: "any".to_string(),
             deadline_ms: None,
+            marker: None,
         };
         let mut launcher = SystemLauncher::with_grace_ms(10);
         assert!(matches!(
@@ -1047,5 +1098,53 @@ mod tests {
         assert_eq!(fed(b"a\xffb", 100, 3, 3).head_text(), "a\u{fffd}b");
         // A cut inside a character with nothing before it gives an empty head.
         assert_eq!(fed("é".as_bytes(), 100, 1, 1).head_text(), "");
+    }
+
+    fn no_random_bytes() -> std::io::Result<[u8; 16]> {
+        Err(std::io::Error::other("no random source"))
+    }
+
+    /// Runs `true` on `launcher` and gives how it ended and the group it recorded, if it recorded one.
+    fn launch_true(launcher: &mut SystemLauncher) -> (LaunchEnd, Option<ProcessGroup>) {
+        let recorded = std::cell::RefCell::new(None);
+        let launched = launcher.launch(
+            &Launch {
+                program: "true",
+                args: &[],
+                cwd: "/",
+                time_limit_ms: 10_000,
+                keep_output_bytes: 100,
+                keep_head_bytes: 0,
+            },
+            &mut |group| {
+                *recorded.borrow_mut() = Some(group.clone());
+                Ok(())
+            },
+        );
+        (launched.end, recorded.into_inner())
+    }
+
+    #[test]
+    fn a_launch_that_gets_no_marker_starts_as_it_always_did() {
+        // Where `/proc` can be read but no random bytes can, the launch still starts, with no marker.
+        let mut launcher = SystemLauncher::with_grace_ms(10)
+            .with_marker_applies(true)
+            .with_marker_source(no_random_bytes);
+        let (end, recorded) = launch_true(&mut launcher);
+        assert_eq!(end, LaunchEnd::Exited(0));
+        assert_eq!(recorded.map(|group| group.marker), Some(None));
+
+        // Where `/proc` cannot be read, no marker is asked for at all.
+        let mut launcher = SystemLauncher::with_grace_ms(10)
+            .with_marker_applies(false)
+            .with_marker_source(no_random_bytes);
+        let (end, recorded) = launch_true(&mut launcher);
+        assert_eq!(end, LaunchEnd::Exited(0));
+        assert_eq!(recorded.map(|group| group.marker), Some(None));
+
+        // Where both work, the launch carries one.
+        let mut launcher = SystemLauncher::with_grace_ms(10).with_marker_applies(true);
+        let (_, recorded) = launch_true(&mut launcher);
+        assert!(recorded.and_then(|group| group.marker).is_some());
     }
 }
