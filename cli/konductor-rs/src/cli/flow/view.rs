@@ -34,7 +34,8 @@ use workflow_adapters::run_lock::Peek;
 use workflow_adapters::{
     check_ports, config_folders, find_program, resolve_harness, FileAgentCatalog, FileRunLock,
     FileRunStore, FileSource, FileTrustStore, HarnessChoice, InstalledFiles, Library, ProjectDir,
-    Scope, Script, SimulatedClock, StdTerminal, SystemClock, SystemLauncher, NO_TIMEOUT_WARNING,
+    Scope, Script, SimulatedClock, Status, StdTerminal, SystemClock, SystemLauncher,
+    NO_TIMEOUT_WARNING,
 };
 use workflow_core::checks::Project;
 use workflow_core::events::ConsoleTaps;
@@ -66,8 +67,24 @@ const TEST_LAUNCH_CODE_ENV: &str = "KONDUCTOR_LAUNCH_CODE";
 const STOP_GRACE: Duration = Duration::from_secs(20);
 
 /// Why a built-in workflow cannot be opened. A root of the canvas is a project file that the page can save and trust.
-const SHIPPED_IS_NOT_A_ROOT: &str = "A built-in workflow cannot be the root of a canvas session. \
-     Start `flow view` on a workflow of your own.";
+const SHIPPED_IS_NOT_A_ROOT: &str = "A built-in workflow cannot be the root of a canvas session.";
+
+/// What `flow view` says of a built-in workflow it refuses. Only a ready entry can be copied from the Library page and
+/// run, so only a ready entry is sent there. A planned one says why it waits, since the page lists it as planned and
+/// both a copy and a run refuse it.
+fn shipped_is_not_a_root(library: &Library, stem: &str) -> String {
+    match library.get(stem) {
+        Some(entry) if entry.status == Status::Ready => format!(
+            "{SHIPPED_IS_NOT_A_ROOT} Start `flow view` on a workflow of your own, then copy this one from the Library \
+             page, or run it with `flow run`."
+        ),
+        Some(entry) => format!(
+            "{SHIPPED_IS_NOT_A_ROOT} `library/{stem}` is planned and cannot be copied or run yet. {}",
+            entry.waits.as_deref().unwrap_or("This build cannot use it yet.")
+        ),
+        None => SHIPPED_IS_NOT_A_ROOT.to_string(),
+    }
+}
 
 /// The inputs of `flow view` besides the folders.
 pub(super) struct Args {
@@ -194,6 +211,12 @@ pub(super) fn view(
         color,
         library: Library::builtin(),
     };
+    view_in(args, context, out, err)
+}
+
+/// `flow view` over a given table of built-in workflows, so a test can give it a ready entry.
+fn view_in(args: Args, context: Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
+    let (cwd, home, json, color) = (context.cwd, context.home, context.json, context.color);
     // A bad name is refused before anything else. A `library/<name>` is looked up by the shared `find`, which says
     // whether the name is unknown, planned or built in, and a built-in one is refused below.
     match parse_reference(&args.name) {
@@ -245,7 +268,8 @@ pub(super) fn view(
     };
     // A bare name that only the binary has is a shipped workflow too, and has no file the canvas could save.
     if found.scope == Scope::Shipped {
-        return usage_error(SHIPPED_IS_NOT_A_ROOT, &context, out, err);
+        let message = shipped_is_not_a_root(context.library, &name);
+        return usage_error(&message, &context, out, err);
     }
     let checked = workflow_core::check_text(&name, &found.text, &found.source);
     if !checked.is_valid() && !json {
@@ -324,6 +348,7 @@ pub(super) fn view(
         // A new file is always a project file, whatever folder the opened one came from. Without a project the page is
         // told how to get one when it tries.
         new_files: new_files(cwd, home, &run_root),
+        library: Library::builtin(),
         // Where the run state is read. With no project root no run starts, so the working folder only has to be a
         // place where there is nothing to read.
         project_root: run_root.unwrap_or_else(|_| cwd.to_path_buf()),
@@ -1035,38 +1060,60 @@ mod tests {
         let scratch = Scratch::new("view-shipped", false, false);
         let script = scratch.top.join("script.json");
         std::fs::write(&script, "{\"stages\": {}}").unwrap();
-        let review = "k-adversarial-pull-request-review";
-        let built_in = "A built-in workflow cannot be the root of a canvas session. \
-             Start `flow view` on a workflow of your own.";
+        // A table with a ready entry, a planned one whose text this build cannot read, and one with no text.
+        let ready_text = "format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Shipped\nstages:\n  - name: write\n    agent: k-developer\n";
+        let row = |stem: &str, text: Option<&str>| workflow_adapters::Row {
+            stem: stem.to_string(),
+            title: "A title".to_string(),
+            summary: "A summary.".to_string(),
+            waits: text.is_none().then(|| "It waits.".to_string()),
+            text: text.map(str::to_string),
+        };
+        let table = Library::from_rows(vec![
+            row("ready", Some(ready_text)),
+            row("later", Some("format: konductor/1\nstages: not-a-list\n")),
+            row("waiting", None),
+        ])
+        .unwrap();
+        // The sentence that sends a user to the Library page and to `flow run` is for a ready entry only.
+        let ready = "A built-in workflow cannot be the root of a canvas session. \
+             Start `flow view` on a workflow of your own, then copy this one from the Library page, or run it with \
+             `flow run`.";
+        let planned = "A built-in workflow cannot be the root of a canvas session. \
+             `library/later` is planned and cannot be copied or run yet. \
+             This build cannot read every key of this workflow yet.";
         let cases = [
-            (format!("library/{review}"), built_in.to_string()),
-            (review.to_string(), built_in.to_string()),
+            ("library/ready".to_string(), ready.to_string()),
+            ("ready".to_string(), ready.to_string()),
+            ("library/later".to_string(), planned.to_string()),
+            ("later".to_string(), planned.to_string()),
             (
                 "library/nope".to_string(),
                 "No built-in workflow named `library/nope`.".to_string(),
             ),
             (
-                "library/k-design-doc-creation".to_string(),
-                "`library/k-design-doc-creation` is planned and not in this build yet.".to_string(),
+                "library/waiting".to_string(),
+                "`library/waiting` is planned and not in this build yet.".to_string(),
             ),
         ];
         for (name, sentence) in cases {
             let (mut out, mut err) = (Vec::new(), Vec::new());
-            let code = view(
-                Args {
-                    name: name.clone(),
-                    harness: Some("fake".to_string()),
-                    fake_script: Some(script.clone()),
-                    fake_script_env: None,
-                    end_leftovers: false,
-                },
-                &scratch.repo,
-                Some(&scratch.home),
-                false,
-                ColorMode::disabled(),
-                &mut out,
-                &mut err,
-            );
+            let context = Context {
+                cwd: &scratch.repo,
+                project_root: &scratch.repo,
+                home: Some(&scratch.home),
+                json: false,
+                color: ColorMode::disabled(),
+                library: &table,
+            };
+            let args = Args {
+                name: name.clone(),
+                harness: Some("fake".to_string()),
+                fake_script: Some(script.clone()),
+                fake_script_env: None,
+                end_leftovers: false,
+            };
+            let code = view_in(args, context, &mut out, &mut err);
             let err = String::from_utf8(err).unwrap();
             assert_eq!(code, super::super::EXIT_USAGE_ERROR, "{name}: {err}");
             // A started server prints its launch address on standard output, and nothing else does.

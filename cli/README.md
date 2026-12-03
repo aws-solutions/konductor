@@ -1317,8 +1317,10 @@ directory or anything bigger is treated as not there, and a link is never follow
   root, found as `flow run` finds it, and then in `~/.konductor/workflows/`, so a project file shadows a home file of
   the same name, from a subfolder too. Where no project root can be found it looks in the current directory, as `flow
   check` and `flow show` do, and needs no `HOME`. `library/<name>`, and a bare name that only the program has, exit
-  `64` and start no server, because a built-in workflow cannot be the root of a session. A workflow with errors does
-  not stop it, but the page cannot draw it and shows an error line: fix the file by hand, then reload
+  `64` and start no server, because a built-in workflow cannot be the root of a session. The Library page lists the
+  built-in workflows, opens one read only and copies it into the project once this build can read every key of it. A
+  workflow with errors does not stop it, but the page cannot draw it and shows an error line: fix the file by hand, then
+  reload
   the page. A name that matches no file is a usage error. `--harness` follows the rule of `flow run`: it is required
   when no install records a runner, and `fake` needs `--fake-script <path>` or `KONDUCTOR_FAKE_SCRIPT`. The canvas shows
   the harness that was chosen. A run started in the canvas goes through the same entry as `flow run`: the trust re-check

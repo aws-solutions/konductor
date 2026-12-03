@@ -198,6 +198,7 @@ mod tests {
                     Scope::Project
                 },
                 new_files: Ok(FileSource::under(&project)),
+                library: Box::leak(Box::new(crate::shipped::Library::none())),
                 project_root: project.clone(),
                 harness: "fake".to_string(),
                 konductor_version: "0.0.0-test".to_string(),
