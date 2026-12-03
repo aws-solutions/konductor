@@ -95,7 +95,10 @@ renew() {
       KIRO=$m/$(basename "$("$DOCKER" container inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$NAME" | sed -n 's/^PLANT_KBIN=//p')")
     fi
     [ -n "${QH_RID:-}" ] || RID=$(basename "$R")
-    busy=$("$DOCKER" exec "$NAME" pgrep -af 'plant-wave[.]sh|bench[.]js (run|plant)' 2>/dev/null) || true
+    # The image has no pgrep or ps: read the command lines from /proc inside. A failed read refuses too.
+    busy=$("$DOCKER" exec "$NAME" bash -c 'for p in /proc/[0-9]*/cmdline; do tr "\0" " " < "$p" 2> /dev/null; echo; done' 2>&1) \
+      || stop "cannot read the processes inside the container ($busy); nothing removed"
+    busy=$(printf '%s\n' "$busy" | grep -E 'plant-wave[.]sh|bench[.]js (run|plant)' | head -n 1) || true
     [ -z "$busy" ] || stop "a run runs inside the container ($busy): wait for it to end; nothing removed"
     echo "nothing runs inside: ok"
   fi

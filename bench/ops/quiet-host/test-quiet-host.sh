@@ -110,7 +110,7 @@ case "\$*" in
   *"container inspect"*Mounts*) printf '%s\n' "/work/konductor=$T/co" "/work/plant-counted-set=$T/cs" "/work/normal=$T/normal" "/var/tmp/plant-counted-r1=$T/r" "/opt/kiro-cli=$T/kiro" ;;
   *"container inspect"*Running*) echo true ;;
   *"container inspect"*Env*) echo "PLANT_KBIN=/opt/kiro-cli/kiro-cli" ;;
-  *"exec konductor-quiet pgrep"*) [ -n "\${BUSY:-}" ] && echo "77 node /work/konductor/bench/runner/bench.js plant-run"; [ -n "\${BUSY:-}" ] ;;
+  *"exec konductor-quiet bash -c for p in /proc/"*) echo "sleep infinity"; [ -n "\${BUSY:-}" ] && echo "node /work/konductor/bench/runner/bench.js plant-run" ;;
   *"plant-host-check"*) echo "counted plant run here: YES" ;;
 esac
 exit 0
