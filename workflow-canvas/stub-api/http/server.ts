@@ -43,6 +43,8 @@ export interface StubOptions {
   agents?: readonly Agent[];
   /** How a long poll waits. The default is a timer on the real clock. */
   pause?: (ms: number) => Promise<void>;
+  /** Operations the session does not report; see `stub-api/capabilities.ts`. */
+  without?: readonly string[];
 }
 
 export interface RunningStub {
@@ -79,10 +81,12 @@ export async function startStub(
     reusableLaunchCode: options.reusableLaunchCode,
   });
   const dispatcher: Dispatcher = {
-    routes: buildRoutes(api, session, {
-      clock,
-      pause: options.pause ?? timerPause,
-    }),
+    routes: buildRoutes(
+      api,
+      session,
+      { clock, pause: options.pause ?? timerPause },
+      options.without,
+    ),
     session,
     port: () => portOf(server),
   };

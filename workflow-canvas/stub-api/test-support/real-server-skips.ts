@@ -70,6 +70,10 @@ const SKIPS: Skip[] = [
     why: 'moves the stub clock past the launch window',
   },
   {
+    test: /POST \/api\/session > leaves out the operations it was started without/,
+    why: 'starts the stub without operations it serves, which the real server cannot be told to do',
+  },
+  {
     test: /the wire types of the page read POST \/api\/session > with the reply of the stub/,
     why: HARNESS,
   },
