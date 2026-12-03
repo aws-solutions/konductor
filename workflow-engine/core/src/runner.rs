@@ -17,8 +17,8 @@ use crate::limits::{
 };
 use crate::model::Workflow;
 use crate::ports::{
-    Claim, Clock, GroupState, Harness, LockRecord, Owner, PortError, ProcessGroup, ProcessLauncher,
-    RunLock, RunStore, Session, SessionEnd, SessionOutcome,
+    is_marker, Claim, Clock, GroupState, Harness, LockRecord, MemberEnd, Owner, PortError,
+    ProcessGroup, ProcessLauncher, RunLock, RunStore, Session, SessionEnd, SessionOutcome,
 };
 use crate::prompt::rendered_runner_prompt;
 use crate::report::quote;
@@ -303,17 +303,22 @@ pub enum SweepResult {
     Failed(String),
 }
 
-/// A recorded process group of an abandoned run, and what the sweep did to it.
+/// A recorded process group of an abandoned run, and what the sweep did to it. `members` is what the search by marker
+/// did, or `None` when it did not run (the record has no marker, or the group could not be ended). No caller reads
+/// `members` in this change, because the launcher does not search by marker yet; the change that adds the search reads
+/// it and reports a `Failed` answer or an unreadable process, which are otherwise dropped with the record.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SweptGroup {
     pub run_id: String,
     pub group: ProcessGroup,
     pub result: SweepResult,
+    pub members: Option<MemberEnd>,
 }
 
-/// Ends the process group of a session that a killed owner left behind. A group is signalled only while it exists
-/// and its leader has the recorded start time, so a group number that the system gave to another process since is
-/// never signalled. Anything that reads the state of a run can call this before it reads the run as `halted`.
+/// Ends the process group of a session. A group is signalled only while it exists and its leader has the recorded
+/// start time, so a group number that the system gave to another process since is never signalled. This is the call for
+/// a run that may still be live (a stop, a shutdown), and it never looks for members by marker. For a run whose owner
+/// is dead use [`sweep_abandoned`].
 pub fn sweep_session(group: &ProcessGroup, launcher: &mut dyn ProcessLauncher) -> SweepResult {
     match launcher.group_state(group) {
         GroupState::Gone => SweepResult::Gone,
@@ -323,6 +328,68 @@ pub fn sweep_session(group: &ProcessGroup, launcher: &mut dyn ProcessLauncher) -
             Ok(()) => SweepResult::Ended,
             Err(why) => SweepResult::Failed(why),
         },
+    }
+}
+
+/// What [`sweep_abandoned`] did: the step on the group, and the step on the members that carry its marker.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AbandonedSweep {
+    pub group: SweepResult,
+    pub members: Option<MemberEnd>,
+}
+
+/// Ends the session of a run whose owner is dead. The group step is [`sweep_session`]. After it, when the record has a
+/// marker, the launcher ends every process of this user that carries it, so the members of a group whose leader has
+/// ended are found, and so is a member that left the group.
+///
+/// 1. The member step does not run when the group step failed in `end_group`, or when the record has no marker.
+/// 2. A marker that is not valid ([`is_marker`]) makes the member step `Failed` and reads nothing. The group step is
+///    as it was.
+/// 3. When the group was `Unknown` and the member step ended something, the group is asked about again, and is
+///    reported `Gone` if it is empty now, so the warning that its leader had ended is not printed for an empty group.
+/// 4. In every other state of the group the member step runs, and its answer is kept beside the group's.
+///
+/// A member that survives the kill is reported once. The caller drops the record with the run, as it does for any group.
+pub fn sweep_abandoned(group: &ProcessGroup, launcher: &mut dyn ProcessLauncher) -> AbandonedSweep {
+    let first = match launcher.group_state(group) {
+        GroupState::Gone => SweepResult::Gone,
+        GroupState::Differs => SweepResult::Differs,
+        GroupState::Unknown(why) => SweepResult::Failed(why),
+        GroupState::Matches => match launcher.end_group(group) {
+            Ok(()) => SweepResult::Ended,
+            Err(why) => {
+                return AbandonedSweep {
+                    group: SweepResult::Failed(why),
+                    members: None,
+                }
+            }
+        },
+    };
+    let Some(marker) = &group.marker else {
+        return AbandonedSweep {
+            group: first,
+            members: None,
+        };
+    };
+    if !is_marker(marker) {
+        return AbandonedSweep {
+            group: first,
+            members: Some(MemberEnd::Failed(
+                "the recorded marker is not valid".to_string(),
+            )),
+        };
+    }
+    let members = launcher.end_members(marker);
+    let ended_some = matches!(&members, MemberEnd::Ended { ended, .. } if !ended.is_empty());
+    let group_result = match first {
+        SweepResult::Failed(_) if ended_some && launcher.group_state(group) == GroupState::Gone => {
+            SweepResult::Gone
+        }
+        other => other,
+    };
+    AbandonedSweep {
+        group: group_result,
+        members: Some(members),
     }
 }
 
@@ -336,7 +403,8 @@ pub struct Recovery {
 
 /// Ends every run in the store other than `current` that is `running`, and saves it. The caller holds the workspace
 /// lock, so no process is running any of them: each was left by an owner that ended. The process group that such a run
-/// recorded for its session is ended first ([`sweep_session`]), so no session runs on after its run reads `halted`. A
+/// recorded for its session is ended first ([`sweep_abandoned`], which also ends the members that carry its marker), so
+/// no session runs on after its run reads `halted`. The record is dropped with the run even when a member survived. A
 /// state document that cannot be read, or does not hold a run, is left as it is. A run whose state cannot be written is
 /// reported in [`Recovery::failed`] and skipped, so one bad folder does not stop every start.
 pub fn recover(
@@ -360,11 +428,12 @@ pub fn recover(
             continue;
         }
         if let Some(group) = run.session_group.clone() {
-            let result = sweep_session(&group, launcher);
+            let swept = sweep_abandoned(&group, launcher);
             recovery.swept.push(SweptGroup {
                 run_id: run_id.clone(),
                 group,
-                result,
+                result: swept.group,
+                members: swept.members,
             });
         }
         end_abandoned(&mut run, now_ms);

@@ -128,6 +128,7 @@ impl ProcessLauncher for Scripted<'_> {
             pgid: 4242,
             started: "boot-1".to_string(),
             deadline_ms: None,
+            marker: None,
         });
         self.clock.0.set(self.clock.0.get() + step.takes_ms);
         Launched {

@@ -623,6 +623,7 @@ fn a_group_is_matched_by_its_start_time() {
         pgid: orphan.group.pgid,
         started: format!("{}x", orphan.group.started),
         deadline_ms: None,
+        marker: None,
     };
     assert_eq!(launcher.group_state(&other_start), GroupState::Differs);
     let group = orphan.group.clone();
@@ -639,6 +640,7 @@ fn a_group_number_that_reaches_every_process_is_never_signalled() {
             pgid,
             started: "x".to_string(),
             deadline_ms: None,
+            marker: None,
         };
         assert!(matches!(
             launcher.group_state(&group),
@@ -736,6 +738,7 @@ fn a_group_whose_start_time_differs_is_left_alone() {
         pgid,
         started: "linux:another-boot:1".to_string(),
         deadline_ms: None,
+        marker: None,
     };
     let old = abandoned_run(project.path(), &stale);
     let swept = start_new_run(project.path(), &mut SystemLauncher::with_grace_ms(200));
@@ -1046,6 +1049,7 @@ impl KilledOwner {
             pgid: pgid.parse().unwrap(),
             started: started.to_string(),
             deadline_ms: deadline.parse().ok(),
+            marker: None,
         };
         let killed = KilledOwner {
             leader: read_pid(&dir.path().join("leader")),

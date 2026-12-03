@@ -2202,6 +2202,7 @@ mod tests {
             pgid: 42,
             started: "x".to_string(),
             deadline_ms: None,
+            marker: None,
         };
         assert_eq!(deadline_note(&group), "");
         group.deadline_ms = Some(1_793_881_800_000);
