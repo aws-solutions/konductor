@@ -52,8 +52,16 @@ test('bench/DEBT.md itself passes the format check', () => {
 
 test('the 2026-12-03 triage (2026-12-02): rows the debt chain reaches keep their date; the others are re-dated with a reason, none closed', () => {
   const rows = Object.fromEntries(parseRows(fs.readFileSync(DEBT_FILE, 'utf8')).map((r) => [r.cells.id, r.cells]));
-  // D-56 is batch P2 and D-81 batch P3: both run after P1, which started at 20:50 UTC on 2026-12-02.
-  for (const id of ['D-56', 'D-81']) assert.equal(rows[id].due, '2026-12-03', id);
+  // D-56 is batch P2 and D-81 batch P3: both ran after P1. Re-dated 2026-12-03 02:40 UTC (none closed): P2 ran D-56's task (the read
+  // of its stream-2.jsonl is left), P3 waits for study T (restarted 02:34 UTC, about 3 to 4 h) and resumes D-81 at 15 of 225 counted;
+  // D-101 needs a run from the owner's terminal after the paid chain.
+  for (const [id, due, status] of [['D-56', '2026-12-04', 'in progress'], ['D-81', '2026-12-04', 'in progress'], ['D-101', '2026-12-09', 'blocked']]) {
+    assert.equal(rows[id].due, due, id);
+    assert.equal(rows[id].status, status, id);
+  }
+  assert.match(rows['D-81'].next, /Re-dated 2026-12-03 02:40 UTC from 2026-12-03: batch P3 \(this job\) waits for study T[^]*40 runs at about 4 minutes each[^]*resumes D-81 at 15 of 225 counted[^]*Next: the owner has nothing to run/);
+  assert.match(rows['D-56'].next, /factsUnlocked \[F1\][^]*Not closed yet: next, mate \(free\) reads stream-2\.jsonl/);
+  assert.match(rows['D-101'].next, /Re-dated 2026-12-03 02:40 UTC from 2026-12-03: no batch covers it/);
   // D-50 needs shellcheck on the host and D-159 an unapproved paid job: no batch reaches them by 2026-12-03.
   for (const id of ['D-50', 'D-159']) {
     assert.ok(rows[id].due > '2026-12-03', `${id} due ${rows[id].due}`);
