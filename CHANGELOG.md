@@ -99,9 +99,9 @@ reference.
   prints it too, and a run folder is made with mode 0700 and its `state.json` with 0600; a document from before reads
   with an empty goal.
 - Four more shipped workflows ported from agent SOPs: `library/k-comprehensive-search`, `library/k-context-gathering`,
-  `library/k-code-cleanup` and `library/k-pre-cr-critique`. The Library lists all ten SOPs that are workflows, each
-  planned one with a line saying what it waits for, and the engine still refuses their later keys because it
-  validates at the first slice.
+  `library/k-code-cleanup` and `library/k-pre-cr-critique`. The Library lists each ported SOP as ready, and seven more
+  as planned with a line saying what each waits for. The engine still refuses their later keys because it validates
+  at the first slice.
 
 ### Changed
 
