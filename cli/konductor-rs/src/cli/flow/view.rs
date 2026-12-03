@@ -33,7 +33,7 @@ use workflow_adapters::run_events::RunEvents;
 use workflow_adapters::run_lock::Peek;
 use workflow_adapters::{
     config_folders, find_program, resolve_harness, FileAgentCatalog, FileRunLock, FileRunStore,
-    FileSource, FileTrustStore, HarnessChoice, InstalledFiles, Library, Scope, Script,
+    FileSource, FileTrustStore, HarnessChoice, InstalledFiles, Library, ProjectDir, Scope, Script,
     SimulatedClock, StdTerminal, SystemClock, SystemLauncher, NO_TIMEOUT_WARNING,
 };
 use workflow_core::events::ConsoleTaps;
@@ -44,8 +44,9 @@ use workflow_core::trust::{decide, ConfigFile, Verdict};
 use workflow_core::{parse_reference, Reference, ReferenceError};
 
 use super::{
-    build_harness, config_unchanged, confirmed, find, halt_message, repo_key, run_assessment,
-    summary_text, usage_error, Assessment, Context, Programs, Subject, TrustPorts, EXIT_RECORD,
+    blocked_detail_line, build_harness, config_unchanged, confirmed, find, halt_message, repo_key,
+    run_assessment, summary_text, usage_error, Assessment, Context, Programs, Subject, TrustPorts,
+    EXIT_RECORD,
 };
 use super::{find_project_root, RootError};
 use crate::cli::flow_harness::installed_runners;
@@ -752,7 +753,15 @@ fn run_in_background(
         &mut harness,
         &*clock,
         store,
-        &mut |_| {},
+        &mut ProjectDir::new(root),
+        &mut |stage, detail| {
+            // The page shows the reason code only. What blocked the stage goes to the log of the server.
+            if let Some(detail) = detail {
+                let prefix = output::error_prefix(color, "konductor flow:");
+                let line = blocked_detail_line(&stage.name, detail);
+                let _ = writeln!(std::io::stderr(), "{prefix} {line}");
+            }
+        },
     ) {
         // The run reads `halted` on the next start, which takes the lock this run gives back.
         let prefix = output::error_prefix(color, "konductor flow:");

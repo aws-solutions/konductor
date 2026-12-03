@@ -714,6 +714,7 @@ impl<'a> Checker<'a> {
             prompt,
             prompt_file,
             template: None,
+            outputs: Vec::new(),
         })
     }
 

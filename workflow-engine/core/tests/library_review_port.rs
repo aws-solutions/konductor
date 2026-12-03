@@ -177,6 +177,7 @@ fn stages_of(text: &str) -> Vec<Stage> {
             prompt: text_of(item, "prompt"),
             prompt_file: text_of(item, "prompt_file"),
             template: None,
+            outputs: Vec::new(),
         })
         .collect()
 }

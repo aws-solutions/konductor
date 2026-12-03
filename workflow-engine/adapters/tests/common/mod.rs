@@ -50,3 +50,12 @@ impl Drop for TempDir {
 }
 
 pub const WORKFLOWS: &str = ".konductor/workflows";
+
+/// A project with no files, for a run whose stages declare no outputs.
+pub struct NoFiles;
+
+impl workflow_core::ports::ProjectFiles for NoFiles {
+    fn probe(&mut self, _: &str, _: u64) -> workflow_core::ports::Probe {
+        workflow_core::ports::Probe::Absent
+    }
+}
