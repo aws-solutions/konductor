@@ -152,17 +152,17 @@ export interface CanvasDeletion {
   onDelete(nodeId: string): void;
 }
 
-/**
- * Moves a stage to another place in the run order, by dragging a card or by
- * working the arrows between the cards. An arrow is the order of the stages
- * drawn, so every ask here is a move of one stage in that list.
- */
 /** Which arrow an ask was made at: the nodes it runs between. */
 export interface ArrowKey {
   readonly source: string;
   readonly target: string;
 }
 
+/**
+ * Moves a stage to another place in the run order, by dragging a card or by
+ * working the arrows between the cards. An arrow is the order of the stages
+ * drawn, so every ask here is a move of one stage in that list.
+ */
 export interface CanvasReorder {
   /** Why no stage can be moved now. Without it, they can. */
   disabledReason?: string;
@@ -355,9 +355,6 @@ export function WorkflowCanvas({
   );
   const movedName =
     movedByArrow?.type === 'stage' ? movedByArrow.data.name : undefined;
-  // What the menu of the selected arrow offers: every other stage to run it
-  // after, and the end of the run. The stage it already follows is left out,
-  // because picking it would ask for the order it is in.
   // The reason shown beside the arrow: the last ask's, and only while the
   // arrow it was asked at is still the picked one.
   const note = reorder?.note;
@@ -368,6 +365,9 @@ export function WorkflowCanvas({
     note.target === selectedOrder.target
       ? note.text
       : undefined;
+  // What the menu of the selected arrow offers: every other stage to run it
+  // after, and the end of the run. The stage it already follows is left out,
+  // because picking it would ask for the order it is in.
   const afterItems = useMemo(
     () =>
       selectedOrder === undefined
