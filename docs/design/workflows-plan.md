@@ -26,7 +26,9 @@ Claude native files. Those exports are slice 14.
 | 1f-3 | An optional ACP harness                                                            | Run a workflow on Kiro CLI or Claude Code through ACP                                                   | 1f-2                                 |
 | 1g   | Canvas server in Rust and `flow view`                                              | Open the canvas on a real file and run it for real                                                      | 1a, 1b, 1b-2, 1c, 1d, 1e, 1f-1, 1f-2 |
 | 1g-2 | The agent list, the field information, the session fields and the run history      | Open the canvas on the real server, pick an agent from a list, and see past runs                        | 1g                                   |
-| 1h   | Run events: an event sink on the runner and `events.jsonl` in the run folder       | See a run's stage changes, with times, in the order they happened, as the canvas contract reads them    | 1g-2                                 |
+| 1h   | Run events: `events.jsonl` in the run folder, and live console lines               | See a run's stage changes, with times, in the order they happened, as the canvas contract reads them    | 1g-2                                 |
+| 1i   | Create, library and the review workflow on the real server                         | Create a workflow in the browser, copy a shipped one, and find the review workflow by name              | 1g-2                                 |
+| 1j   | Install records outside the repo                                                   | Update Konductor and not be asked again about its own files, and be asked when a `git pull` changes one | 1e                                   |
 | 2    | Data between stages                                                                | Pass a file from one stage to the next and set params                                                   | 1g                                   |
 | 3a   | `run` checks and `done_when`, `flow verify <run-id>`                               | Make a stage pass only when Konductor has run its checks                                                | 1g                                   |
 | 11a  | First port of the review SOP                                                       | Run the adversarial review as a workflow                                                                | 2, 3a                                |
@@ -60,6 +62,8 @@ flowchart LR
     s1f2 --> s1g
     s1g --> s1g2["1g-2"]
     s1g2 --> s1h["1h"]
+    s1g2 --> s1i["1i"]
+    s1e --> s1j["1j"]
     s1g --> s2["2"]
     s1g --> s3a["3a"]
     s2 & s3a --> s11a["11a"]
@@ -89,7 +93,9 @@ flowchart LR
 | 1f-3 | 1f-2                                 | A third adapter behind the Harness trait. Nothing needs it. It gives Claude live output, which `claude -p` json does not.                                  |
 | 1g   | 1a, 1b, 1b-2, 1c, 1d, 1e, 1f-1, 1f-2 | The server implements the six operations of the contract, checks files, starts runs on a real harness and answers `trust_required`.                        |
 | 1g-2 | 1g                                   | It adds what 1g leaves out, and the page needs `stage_fields` to load. `getRunEvents` and its stub-suite skips come off in 1h.                             |
-| 1h   | 1g-2                                 | The server reads the log file the runner writes. `capabilities`, which 1g-2 adds, lists `getRunEvents` once it is served.                                  |
+| 1h   | 1g-2                                 | The run store writes the log with each state write. The server reads it and adds live lines, and lists `getRunEvents` in `capabilities` (1g-2).            |
+| 1i   | 1g-2                                 | The page can create and copy, and the real server answers 404 to all four calls. The review workflow must be reachable by name.                            |
+| 1j   | 1e                                   | The trust check it changes is the one 1e adds. The install paths it writes through are already in the build.                                               |
 | 2    | 1g                                   | A canvas control and an engine key ship together (D13), so the canvas must already run on the engine.                                                      |
 | 3a   | 1g                                   | A check key is a canvas control and an engine key together (D13), so the canvas must already run on the engine.                                            |
 | 11a  | 2, 3a                                | The port uses params, outputs and checks.                                                                                                                  |
@@ -113,6 +119,10 @@ Where the order differs from the obvious one, and why:
   operations and fields (D47). The page needs `stage_fields` to load, so the first release needs both. `getRunEvents`
   and the stub-suite skips for it are [1h](#1h-run-events)'s.
 - **1h follows 1g-2.** The `capabilities` list that 1g-2 adds is where 1h lists `getRunEvents`.
+- **1i follows 1g-2.** It serves the create and library operations, and 1h and 1i add to the same `capabilities` list.
+  The two do not wait for each other.
+- **1j follows 1e.** It changes the trust check that 1e adds, so it needs 1e and nothing else. Nothing waits for it, but
+  it ships before the first release (D115).
 - **Slice 2 waits for 1g.** Otherwise a key would reach the engine before the canvas could show it (D13).
 - **3a does not need slice 2.** The two can be built in parallel. The table lists 2 first.
 - **11a comes before 3b.** The first port needs checks, not command stages.
@@ -130,14 +140,14 @@ it. A key belongs to a lettered step when the slice's keys arrive in more than o
 A step that is cut again takes a number after its letter, so 1f is 1f-1, 1f-2 and 1f-3.
 
 Slice 1 is cut into nine steps, an optional tenth, 1f-3, that the first release does not need, a second part of 1g,
-1g-2, that adds the later contract operations and fields (D47) and that the first release needs, and 1h, the run
-events. The cuts are there because the canvas and engine tracks run in parallel, and because trust and the real
-harnesses are separate releases. The prompt control is its own step, 1b-2, because it needs a YAML parser that the other
-Designer edits do not (D39). The step stays "1b-2" beside "1b" and is not renamed 1b-1, and "1g" stays "1g" beside
-"1g-2". The harnesses are two steps: 1f-1 (the launcher and Kiro CLI) ships before 1f-2 (Claude Code). The optional
-1f-3 adds a third adapter. Slices 3 and 11 are cut in two because their later parts are not in the first release. Slice
-14 is cut into 14a Kiro, 14b Claude and 14c conformance. Slices 11b and 12 bundle several features, and are cut into
-lettered steps when they are scheduled.
+1g-2, that adds the later contract operations and fields (D47) and that the first release needs, 1h, the run
+events, 1i, the create and library operations and the review workflow on the real server, and 1j, the install records
+outside the repo. The cuts are there because the canvas and engine tracks run in parallel, and because trust and the real harnesses are separate releases. The prompt
+control is its own step, 1b-2, because it needs a YAML parser that the other Designer edits do not (D39). The step stays
+"1b-2" beside "1b", and "1g" stays "1g" beside "1g-2". The harnesses are two steps: 1f-1 (the launcher and Kiro CLI)
+ships before 1f-2 (Claude Code). The optional 1f-3 adds a third adapter. Slices 3 and 11 are cut in two because their
+later parts are not in the first release. Slice 14 is cut into 14a Kiro, 14b Claude and 14c conformance. Slices 11b and
+12 bundle several features, and are cut into lettered steps when they are scheduled.
 
 ## Rules for every slice
 
@@ -201,27 +211,29 @@ canvas step that changes one of them changes this list.
   `fix` shows the sentence alone. The page never grants trust. Closing the dialog leaves the error in an alert under the
   Goal box and the Run button, as every other start error is shown.
 - **The Library view lists the shipped workflows.** It calls `GET /api/library` and shows each entry as Ready or
-  Planned, with the reason for a planned one. Preview and Start from are off, with a reason, because preview and copy
-  are not in this build. The contract and the stub already define the entry and copy operations.
+  Planned, with the reason for a planned one. Preview and Start from work against a server that serves the Library
+  operations: the stub always, and the Rust server from
+  [1i](#1i-create-library-and-the-shipped-review-workflow-on-the-real-server). A planned entry has both off, with its
+  reason. The contract and the stub already define the entry and copy operations.
 - **The history list, the stage detail, the progress strip and the console pane are part of the Run view.** The console
   has lines to show only when the server serves events, which a real server does after [1h](#1h-run-events), and then
   only for Kiro, because the `claude -p` json output has no live lines.
-- **Keys the page reads, and keys it does not use yet.** The contract is at 1.12.0: 1.11.0 adds the library list, entry
-  and copy operations, and 1.12.0 adds an optional `name` to `POST /api/run`, so a stale page can show the workflow it
-  names before anything starts. It reads `outputs`, typed params, `done_when` and `intent.accept[].run` (1.9.0 and 1.10.0). The page uses
-  the params, the checks, their `done_when` ids and their states. A stage's `outputs` and the references in a prompt
-  are read by the contract and the stub, and no view draws them yet.
+- **Keys the page reads, and keys it does not use yet.** The contract is at 1.15.1. Since 1.11.0 it has the library list,
+  entry and copy operations, and since 1.12.0 an optional `name` on `POST /api/run`, so a stale page can show the
+  workflow it names before anything starts. It reads `outputs`, typed params, `done_when` and `intent.accept[].run`
+  (1.9.0 and 1.10.0). The page uses the params, the checks, their `done_when` ids and their states. A stage's `outputs`
+  and the references in a prompt are read by the contract and the stub, and no view draws them yet.
 - **Live output for Claude needs the events step.** The ACP harness
-  ([1f-3](#1f-3-acp-harness-optional)) gives live updates for Claude too, and they reach the canvas through the event
-  sink of 1h.
+  ([1f-3](#1f-3-acp-harness-optional)) gives live updates for Claude too, and they reach the canvas through the console
+  tap of 1h.
 - **The page loads only against a server that has 1g-2.** It needs `stage_fields`, which 1g-2 serves (D47).
 
 ## Slice 1: Skeleton
 
 A file of stages and `file` checks that runs in the runner and opens in the canvas. Slice 1 adds the keys `format`,
 `name`, `version`, `intent`, `intent.outcome`, `intent.accept` with `id` and `file`, `params.goal`, `stages` with
-`name`, `agent`, `prompt` and `prompt_file`. Its nine steps follow, with the optional 1f-3 after 1f-2, and 1g-2 and 1h
-after 1g.
+`name`, `agent`, `prompt` and `prompt_file`. Its nine steps follow, with the optional 1f-3 after 1f-2, and 1g-2, 1h
+and 1i after 1g, and 1j after 1e.
 
 ### 1a: Contract and stub
 
@@ -274,12 +286,14 @@ after 1g.
   rules of a save. The new file becomes the session root and starts untrusted, as a library copy does. The file always
   goes to the project folder, and a session with no project folder answers 409 `no_project`, the one code the call
   adds. An unreadable file at the chosen name answers 500 `io_error`.
-- **Engine:** none for the stub. The canvas server of 1g serves the same call.
+- **Engine:** none for the stub. The real server serves the same call in
+  [1i](#1i-create-library-and-the-shipped-review-workflow-on-the-real-server).
 - **Tests:** unit: the text each starter writes, against the validator, for an outcome that needs quoting and one at
   the character limit; the create call of the client, including the read-back when its reply is lost. Functional: the
   stub's HTTP tests for the call. Playwright: create, edit, save, reload and run on the stub; a name that already
   exists; the button while a run is active; axe on both steps in both themes.
-- **Demo:** you can make a new workflow in the browser, with two or three stages already in it, and run it.
+- **Demo:** you can make a new workflow in the browser, from a session that already has one (`flow view` needs a file
+  to open, D37), with two or three stages already in it, and run it.
 - **Already in the PoC:** nothing. The page had no way to create a workflow (verified).
 
 ### 1b-2: The Designer edits a stage `prompt`
@@ -740,8 +754,8 @@ after 1g.
     adapter group (terminate, grace, kill) and sends no `session/cancel` (D53).
   - **Output.** The runner keeps the last 1 MiB of the agent's message text, which it builds from the updates, as it
     keeps the last 1 MiB of stdout for the CLI harnesses. The stage result is read from that text as before. Live
-    updates feed the event sink of [1h](#1h-run-events) once it exists, and are dropped until then. Updates are display
-    data and never evidence (D8).
+    updates go to the console tap of [1h](#1h-run-events) when the run has one, and are dropped when it has none.
+    Updates are display data and never evidence (D8).
   - **Agent file check.** The runner hashes the agent file before and after each stage, and a change fails the stage.
   - **Permissions (D46).** No `--trust-tools` flag exists over ACP (D43). The runner answers each
     `session/request_permission` from the agent's own allow rules only: Kiro's `allowedTools` or `permissions.rules`,
@@ -775,8 +789,8 @@ after 1g.
   [Limits](workflows-spec.md#limits) for the adapter has a test, and so has the agent file check. Functional: the
   adapter against a fake ACP agent that speaks scripted frames over stdio, a timeout that sends `session/cancel` and the
   terminate in one step and kills after 10 seconds, a signal to the owner that ends the group with no
-  `session/cancel`, the sweep of an adapter group left by a killed owner (D24), updates dropped when no events step
-  exists, and the 1 MiB cap on message text. Conformance on the real adapters is not verified. Playwright: none. By
+  `session/cancel`, the sweep of an adapter group left by a killed owner (D24), updates dropped when the run has no
+  console tap, and the 1 MiB cap on message text. Conformance on the real adapters is not verified. Playwright: none. By
   hand: one run through each adapter.
 - **Demo:** you can run `hello-plan` with `--harness kiro-cli-acp` and with `--harness claude-acp`, and read `PLAN.md`.
 - **Release:** it merges after 1f-2, on its own. A harness that cannot select the named agent is not released.
@@ -807,9 +821,9 @@ after 1g.
   in [1g-2](#1g-2-agent-list-fields-and-history), and the real-server run of the stub's suite skips them, each with its
   reason, until 1g-2 (and for `getRunEvents`, [1h](#1h-run-events)). The page tests that need `stage_fields` are not
   skipped. They fail until 1g-2 is in, and 1g and 1g-2 merge back to back. The real server does not serve the library list,
-  entry and copy operations of the contract (1.11.0), so the 34 library cases of the stub suite are skipped on it, each
-  with its reason, and the 3 run cases that need the `name` of `POST /api/run` (1.12.0) are fixed inside the 1g
-  run-endpoint commit when the fix is small and needs no design choice, and skipped with a reason otherwise (D75;
+  entry and copy operations of the contract (1.11.0), so the 35 library cases of the stub suite are skipped on it until
+  step 1i, each with its reason, and the 3 run cases that need the `name` of `POST /api/run` (1.12.0) are fixed inside
+  the 1g run-endpoint commit when the fix is small and needs no design choice, and skipped with a reason otherwise (D75;
   #327 and #356 are open). `flow view library/<name>` before 11a exits
   64 with the "not available yet" message and starts no server, and so does `flow view <name>` for a name that matches
   no file (D37). A guard test runs `flow view` and `flow run` over a project-only, a home-only and a both-places
@@ -878,24 +892,32 @@ after 1g.
 - **Canvas:** none. The page talks to the contract.
 - **API rows:** `getRunEvents` is served by the real server, and `capabilities` lists it. The route is
   `GET /api/runs/{id}/events` with the query `after` and `wait`, and it answers `events`, `next` and `finished`. The
-  event types are `stage_state`, `console` and `run_finished`.
+  event types are `stage_state`, `console` and `run_finished`. `getRunEvents` answers early with no events when the
+  server already holds waits for the run, and a client waits at least 1 second before the next call. A paged answer
+  says `finished: false` until it reaches `run_finished`. A finished run asked for `after` above its last `seq` answers
+  200 with `finished: true`, and 400 only for a run that is still running (contract 1.17.1, D124, D128). A line that
+  arrives between reserve and publish is numbered above the stored end, so `high_water` is not a safe cursor while a
+  reservation is outstanding, and the reader holds it back (D128).
 - **Engine:**
-  - An event sink on the runner, with a no-op default. The runner calls it when a stage changes state and for each
-    line of stage output.
-  - An append-only `events.jsonl` next to `state.json`, one line per kept event, each with `seq`, `run_id`, `at` and
-    `type`. `state.json` keeps only the current state.
+  - The run store (`FileRunStore::write_state`) appends one line of `events.jsonl` for each stage change and for the end
+    of the run, after it writes `state.json`. A reader that finds the log behind the state completes it by replay
+    (`missing(log, state)`), so a crash between the two writes loses nothing. There is no sink on the runner (D100).
+  - An append-only `events.jsonl` next to `state.json`, one line per kept event, each with `seq`, `at` and `type`. The
+    run id is the folder name, and the server adds it when it serves the event. `state.json` keeps only the current
+    state.
   - The file reader and writer reject a `seq` above 2^53 - 1, the largest whole number a JS canvas keeps exactly.
   - The `at` of a stage event is whole seconds, in `events.jsonl` and in the sink.
-  - A console tap, handed to the harness for each session, gives each line of the session's output to a bounded
-    in-memory hub. The hub cleans a line in this order: escape sequences are removed, control characters become
-    spaces, each part that may be a credential becomes "(not shown)", and the line is cut at 8192 bytes of UTF-8 at a
-    character boundary. A part is judged by each maximal run of key characters inside a token, with leading and
-    trailing punctuation stripped, so a secret glued to a trailing backslash, "&", "." or "!" is still hidden. The
-    prefix rule applies to key shapes only, so words like "Asia" and "sk-learn" stay. The cleaning happens in the hub,
-    not in the runner (D96).
+  - A console tap, handed to the harness through `build_harness`, gives each line of a session's output to a bounded
+    in-memory hub, which keeps the last 1000 lines for each run. The hub cleans a line in this order: escape sequences
+    are removed, control characters become spaces, each part that may be a credential becomes "(not shown)", and the
+    line is cut at 8192 bytes of UTF-8 at a character boundary. A part is judged by each maximal run of key characters
+    inside a token, with leading and trailing punctuation stripped, so a secret glued to a trailing backslash, "&", "."
+    or "!" is still hidden. The prefix rule applies to key shapes only, so words like "Asia" and "sk-learn" stay. The
+    tests that judge a token are the secret tests of D101 only, so words, paths and URLs stay. The cleaning happens in
+    the hub, not in the runner (D96).
   - Console lines are live only. They are never stored, and a run that ended more than 60 seconds ago has none.
-  - The 1g server reads the file. The core port `ProcessLauncher` gains one method with a default, `launch_tapped`,
-    which hands the tap the lines of the child's output. `Launch` and the other implementors are unchanged, and no
+  - The 1g server reads the file and adds the live lines of the runs it started. The core port `ProcessLauncher` gains
+    one method with a default, `launch_tapped`, which hands the tap the lines of the child's output. `Launch` and the other implementors are unchanged, and no
     other core port is new (D97).
   - A `Console` event is written in the form a client is served, and the file reader refuses it, so a console line is
     never read back from the log.
@@ -907,22 +929,89 @@ after 1g.
 - **Release:** it merges after 1g-2, on its own.
 - **Open points for the write-up:** see [the open question on events](#open-questions).
 
+### 1i: Create, library and the shipped review workflow on the real server
+
+- **Why now:** the page can create a workflow and copy a Library entry, and the real server answers 404 to all four
+  calls (D91, D75). The review workflow must also be reachable by name from the CLI.
+- **YAML keys:** none.
+- **Canvas:** none. The page talks to the contract.
+- **API rows:** `createWorkflow`, `listLibrary`, `getLibraryWorkflow` and `copyLibraryWorkflow`, and the additive error
+  code `no_project` (D98). The contract rows for them, with a version note, travel with the pull request that needs
+  them, and the contract owner reviews them there.
+- **Engine:** the review workflow built into the binary, and a lookup by `library/<name>` and by bare name (D102). The
+  commands that take it are `flow check`, `flow show`, `flow run`, `flow trust` and `flow trust --revoke`, and `flow
+  view` refuses it. Its trust record is keyed by `library/<name>` (D103), and a skipped file that shares its name is a
+  usage error (D104). The session root is mutable and carries a generation counter, and create and copy go through one
+  write path (D98).
+- **Tests:** unit and functional tests for the shipped table, the lookup, the create path and the three library
+  routes. The stub suite's create and library cases run against the real server: 23 of the 53 cases that are skipped
+  today come off in this step, and 4 more come off after slices 2 and 3a. The 23 that give the stub its own table stay
+  skipped as stub-only, and one that waits on a clock does too.
+- **Demo:** you can press New recipe, name it and run it after `flow trust`, and see the review workflow listed as
+  planned until slices 2 and 3a.
+- **Split:** the shipped table and the CLI lookup (PR 1), the create path with the contract rows it needs and the
+  mutable root (PR 2), and the library routes with their contract rows (PR 3). A fourth change turns the four library
+  cases on once slices 2 and 3a land.
+- **Release:** it merges after 1g-2, on its own, and ships in one release with slices 2 and 3a, because until they land
+  `flow check` and `flow run` of the port exit 65 with the diagnostics of the keys the build cannot read.
+
+### 1j: Install records outside the repo
+
+- **Why now:** issue #176. A repo that is an install target and ships its own manifest is not asked when a pull changes
+  an installed file and the manifest together (D59, D115). It is follow-up 2a and blocks the first release. Lifting the
+  front matter restriction is follow-up 2b (D117) and stays open.
+- **YAML keys:** none.
+- **Canvas:** none.
+- **API rows:** none. The contract and the stub do not change.
+- **Engine:** the home index entry gets a `files` list of `{strategy, path, sha256}` (D115), built with
+  `IndexEntry::new`, which takes the four existing fields and leaves `files` empty. `install` and `update` write records
+  for the strategy they wrote, from the hash the strategy computed as it wrote the file (taken from the slot the strategy hands to the manifest, in
+  memory, and never read from the manifest file), and carry the records of the
+  other strategies. A record whose strategy is not in the final list of the entry is dropped, which covers a switch
+  between the two Kiro variants. The write-ahead entry keeps its records, and `update` reads them before its
+  write-ahead. The version skip is not taken when the entry has no records for the strategy (D116), and `uninstall`
+  drops the records of the strategy it removes, or the whole entry with the last one. `installed_files` reads the
+  records only, and returns none when the index has more than one entry for the target. The scan always counts a file
+  under `.kiro/agents/` (D118). The front matter rule of D59 and D68 stays (D117). Every index write takes a small lock on
+  the index file and changes only the entry of its target, merged into the fresh entry (D119). `install` and
+  `uninstall` hold the install lock and `update` does not, and no wider lock is added (D119).
+- **Tests:** an install of one strategy does not record another strategy's changed file, at unit level and through the
+  binary with two strategies, a changed file and manifest, and `flow run` exits 77. A failed run keeps the records of the
+  other strategies. A switch between the Kiro variants drops the old one's records. An update and an install at the
+  current version write when the entry has no records, and keep the records when it has them, through the real order of
+  `update`. An entry that is in progress vouches for nothing, with records present. A complete entry with no records
+  leaves nothing out, even when the manifest matches. Two entries for one target leave nothing out. Two index writes for different targets both survive, and a final write
+  that fails or times out leaves the entry in progress. Records round trip,
+  an index without `files` reads empty, and bad records and more than 2048 are dropped on read. A symlink, a file that
+  is not regular and a file over 1 MiB are not recorded. A `.kiro/agents/` markdown file is counted whatever the record
+  says. The test of `flow.rs` that pins "the set is taken once" is rewritten to add the record to the home index
+  mid-run, because the manifest is no longer read. Every test that touches the index uses a scratch home.
+- **Demo:** install, trust a workflow, run `update`: no new prompt. Change an installed agent file and the manifest, run
+  again: exit 77.
+- **Split:** the index shape, its checks on read, its lock and `IndexEntry::new` (PR 1, nothing observable changes), the writers,
+  the skip rule and `uninstall` (PR 2, records are written and nothing reads them), and the reader, the `.kiro/agents/`
+  rule, the `cli/README.md` Trust paragraph and the `flow.rs` doc comments (PR 3). No code PR edits `docs/design`.
+  PR 3 edits `installed_files` and tests in `flow.rs` and the README, so it merges after the library lane's changes to
+  the same files, or takes a mechanical rebase.
+- **Release:** before the first release. Existing installs ask again once when the binary ships, and once more at the
+  first plain `update` that writes records (D116).
+
 ## Slice 2: Data between stages
 
 - **Why now:** the port needs params and a way to pass work between stages, and slice 1 gives stages no declared way to
   pass data, so they can only share files they happen to write.
-- **YAML keys:** `stages[].outcome`, `stages[].outputs` as a map of output name to path, `params.<name>` with
-  `type: string`, `description`, `default` and `required`, and template references `{run.param}` and `{stage.output}` in
-  prompts, where `{stage.output}` renders as the output's path. The escape for literal reference text arrives here
-  ([deferred](workflows-spec.md#deferred-to-a-later-slice)).
+- **YAML keys:** `stages[].outputs` as a map of output name to path, `params.<name>` with `type: string`,
+  `description`, `default` and `required`, and template references `{run.param}` and `{stage.output}` in prompts, where
+  `{stage.output}` renders as the output's path. The escape for literal reference text is defined here
+  ([spec](workflows-spec.md#stage-prompts), D105). `stages[].outcome` is a slice 1 key.
 - **Canvas:** a params panel, an outputs editor on each stage with a row per name and path, and a diagnostic on a bad
   reference.
 - **API rows:** `getWorkflow`, `saveWorkflow` and `checkWorkflow` carry the new keys. `startRun` takes the declared
   params, so the contract's `params` object widens beyond `goal`.
-- **Engine:** accept and validate `stages[].outcome` and add its prompt line; add a template parser that runs once at
-  load (no regex substitution), param resolution, `flow run --param name=value`, the `Files this stage must write` line
-  in `stage_prompt`, a load-time check that each `{stage.output}` names a declared output, and a runner check that each
-  declared output path exists.
+- **Engine:** add a template parser that runs once at load (no regex substitution), param resolution, `flow run
+  --param name=value`, the `Files this stage must write` line in `stage_prompt`, a load-time check that each
+  `{stage.output}` names a declared output, and a runner check that each declared output is new or changed during the
+  stage.
 - **Tests:** unit: hostile-input tests for templates, a reference to an undeclared output, a reference to a later
   stage's output (`INVALID_VALUE`), references to the same stage's and an earlier stage's outputs (accepted), `{1.5}`
   left literal, output and param names that break their patterns (`INVALID_NAME`), a reference that renders the path and
@@ -932,8 +1021,8 @@ after 1g.
 - **Demo:** you can have a `plan` stage declare `design: DESIGN.md` and an `implement` stage told to read
   `{plan.design}`, which renders as `DESIGN.md`, with the run blocked if the file is missing.
 - **Already in the PoC:** stage outcome validation, transport through the contract, stub and client, and read-only
-  display in Properties. Outcome editing, the planned params and outputs work, and the engine's `Stage outcome:` prompt
-  line are not built yet.
+  display in Properties. The engine reads `stages[].outcome` and writes its prompt line as a slice 1 key. Outcome
+  editing and the planned params and outputs work are not built yet.
 
 ## Slice 3: Checks and command stages
 
@@ -948,7 +1037,11 @@ Slice 3 ships in two steps. 3a is in the first release. 3b is not.
   them is an [open question](#open-questions).
 - **Engine:** run a `run` check as argv with no shell in the project root, `done_when` gating a stage, check states
   (`verified`, `deferred`), `flow verify <run-id>` (which asks for trust as `flow run` does, and reads the run state
-  that 1d writes) with its three results and exit codes. A `flow` command finds the project root by the
+  that 1d writes) with its three results and exit codes. A workflow with a `run` check needs confirmation in every
+  scope (D109), a check runs under `timeout` (D110), and `flow verify` takes the workspace lock and writes the check
+  states back to the run state once, at the end (D107). `flow verify` finds a run recorded as shipped among the
+  built-in workflows, and its lookup does not fall back to the shipped library when a project or user folder was asked
+  for (D130). A `flow` command finds the project root by the
   [rule in the spec](workflows-spec.md#commands-and-exit-codes).
 - **Tests:** unit: quoting and argv tests, the result table. Functional: on the fake harness, a failing command fails
   the stage, a check past its time limit blocks it, and `flow verify` repeats it. Playwright: add a check, attach it to
@@ -964,20 +1057,22 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
 - **Why now:** it is the first release's proof that the format can carry a real procedure.
 - **YAML keys:** none new. It uses `params` (`diff_input` required, `pr_url`, and `output_file` with default
   `adversarial-review-report.md`, all strings), sequential agent stages, `outputs` and checks.
-- **Canvas:** none. The canvas shows only the workflows in its folder, so it does not open `library/<name>`, and the
-  port runs from the CLI only ([deferred](workflows-spec.md#deferred-to-a-later-slice)).
-- **API rows:** none new.
+- **Canvas:** the Library lists the port, previews it read only and copies it into the project once the build reads
+  its keys ([1i](#1i-create-library-and-the-shipped-review-workflow-on-the-real-server)). The canvas never opens
+  `library/<name>` as its root.
+- **API rows:** none new. The three Library operations are served in 1i.
 - **Engine:** shipped workflows built into the binary and named `library/<name>` (D6), with lookup that reaches them.
-  From here `flow check library/<name>` and `flow show library/<name>` find the port instead of exiting 64. The port is
-  `library/k-adversarial-pull-request-review`, named by the [rule for SOP
+  From here `flow check`, `flow show`, `flow run`, `flow trust` and `flow trust --revoke` of `library/<name>` find the
+  port instead of exiting 64, and a shipped run records the stem as its `workflow` and `shipped` as its `scope`. The
+  port is `library/k-adversarial-pull-request-review`, named by the [rule for SOP
   ports](workflows-spec.md#where-workflows-live). The port's stages follow the SOP's steps (ingest, review passes in
   sequence, reuse, validate, filter, verdict). Parallel review passes wait for slice 6. The review stages must write
   their findings to files (D21), so they use write-capable agents. `k-researcher` is the only shipped agent with no
-  shell or file-write tool on either harness, and so it cannot serve them. The port is a shipped workflow, so it needs
-  no confirmation in a repo without tool configuration files, and on Claude its agents' `tools` (including `Bash`,
-  `Write` and `WebFetch`) run without asking. From here `flow view library/<name>` exits 64 with the message that
-  shipped workflows run from the CLI only, where before it gave the "not available yet" message
-  ([deferred](workflows-spec.md#deferred-to-a-later-slice)).
+  shell or file-write tool on either harness, and so it cannot serve them. The port is a shipped workflow, and it has no
+  `run` check, so it needs no confirmation in a repo without tool configuration files, and on Claude its agents' `tools`
+  (including `Bash`, `Write` and `WebFetch`) run without asking. From here `flow view library/<name>` exits 64 with the
+  message that a shipped workflow cannot be the root of a canvas session and can be copied from the Library page, where
+  before it gave the "not available yet" message ([commands](workflows-spec.md#commands-and-exit-codes)).
 - **Tests:** unit: a parity test that each SOP step maps to a stage or is listed as left out, golden files for the
   stages' prompts. Functional: the port on the fake harness end to end, and `flow view library/<name>` exits 64 and
   starts no server. Playwright: none. By hand: one run on each runner harness.
@@ -1002,21 +1097,20 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   writes the report to its declared output, which is the file the check names, and copies it to `output_file` when
   that names another path, so the check holds for any value of it. Each review stage loads the skill the SOP gives it, named in its prompt because the
   format has no key for a skill, and the checker runs `adversarial-code-review` in Validator Mode; the skill, not
-  the prompt, is the authority on what a pass looks for. No stage declares `outcome`: which slice owns that key is
-  settled elsewhere, so the port does without it. The canvas stub serves the port's text for the Library's ready
-  entry, which is how it is exercised today, and a test holds the embedded copy byte-identical to the file.
-  `core/tests/library_review_port.rs` holds every SOP step to a stage or to a written reason for leaving it out,
-  holds each review stage to its skill, holds every stage that judges the change to resolving the run's input and
-  reading ingest's files, holds the lenses apart, holds the rejection log out of the file the verdict counts from,
-  holds the report to the labels the SOP's template pins, holds every stage to one sentence marking everything it
-  reads as content under review, and holds each stage prompt to a golden file. The goldens pin the wording, so no
-  test re-asserts a sentence of a prompt. It touches no engine source. Left for the engine: build the file into
-  the binary under `library/<name>`, reach it from the lookup, raise `BUILD_SLICE` past 3a so the file's
-  `params.<name>`, `stages[].outputs` and `stages[].done_when` are honored rather than reported as
-  `NOT_SUPPORTED_BY_THIS_BUILD`, and run it on the fake and the real harnesses, including a run where one lens
-  reports that it could not complete and the report comes out incomplete, and one where a lens's session dies,
-  which needs the retry and continue-after-block semantics of a later slice. The golden files then gain the
-  `Files this stage must write:` line of slice 2 and are regenerated.
+  the prompt, is the authority on what a pass looks for. No stage declares `outcome` (a slice 1 key), so the port does
+  without it. The canvas stub serves the port's text for the Library's ready entry, which is how it is exercised today,
+  and a test holds the embedded copy byte-identical to the file. `core/tests/library_review_port.rs` holds every SOP
+  step to a stage or to a written reason for leaving it out, holds each review stage to its skill, holds every stage
+  that judges the change to resolving the run's input and reading ingest's files, holds the lenses apart, holds the
+  rejection log out of the file the verdict counts from, holds the report to the labels the SOP's template pins, holds
+  every stage to one sentence marking everything it reads as content under review, and holds each stage prompt to a
+  golden file. The goldens pin the wording, so no test re-asserts a sentence of a prompt. It touches no engine source.
+  Moved to 1i: the file is built into the binary under `library/<name>` and the lookup reaches it. Left for the engine:
+  raise `BUILD_SLICE` past 3a so the file's `params.<name>`, `stages[].outputs` and `stages[].done_when` are honored
+  rather than reported as `NOT_SUPPORTED_BY_THIS_BUILD`, and run it on the fake and the real harnesses, including a run
+  where one lens reports that it could not complete and the report comes out incomplete, and one where a lens's session
+  dies, which needs the retry and continue-after-block semantics of a later slice. The golden files then gain the `Files
+  this stage must write:` line of slice 2 and are regenerated.
 
 ## Slice 11b: later SOP ports
 
@@ -1120,7 +1214,6 @@ A step is done when all of these hold:
 
 ## Open questions
 
-- The spec's canvas-contract requirements do not say how `getRun` reports check results. Slice 3a needs that answer.
 - D12 and slice 9 disagree about edit operations. Resolve before slice 9.
 - A shared conformance corpus (workflow files with their expected diagnostics) is run against both the TypeScript stub
   and the Rust loader. 1g builds it, once both loaders exist.
@@ -1135,8 +1228,9 @@ A step is done when all of these hold:
   `claude-acp` (step 1f-3), and the `Harness` enum lists `kiro-cli`, `claude` and `fake`. The enum grows in a later
   canvas change, and `flow view` does not take the ACP values until then.
 - Five points for the write-up of [1h](#1h-run-events), the run events:
-  - Who appends the halt event: the reader that writes `halted` for a dead owner appends it first, under the run lock,
-    once per run, stage and kind, so a retry adds nothing.
+  - Who appends the halt event: the call that writes `halted` for a dead owner appends it in the same call, after the
+    state, under the run lock. A replay of the log against the state appends only what is missing, so a retry adds
+    nothing (D100; it reverses "first").
   - The append rule: one JSON line per event in one write, and a torn last line is skipped on read.
   - Numbering after a server restart: the next number is the last valid line plus one.
   - Threats: `events.jsonl` is display data and never evidence, and the runner never reads it back for a decision.
@@ -1166,8 +1260,7 @@ A step is done when all of these hold:
   from the head is D77; a tolerant read that also uses the kept tail stays open.
 - `$HOME/.mcp.json` and the Claude settings files under `$HOME/.claude` outside the trust hash (follow-up 32, D80), when
   the project sits at or below `$HOME`. It is not part of 1f-2.
-- Serving the workflow library on the real server (follow-up 28, D75): the list, entry and copy operations of contract
-  1.11.0, and with them the Library view's data and the `name` on `POST /api/run` that the page sends. It is its own
-  step, after 1g. Until then the library cases of the stub suite are skipped on the real server.
+- A fresh project has no workflow, so `flow view` cannot open and the canvas cannot create the first one (D37). The
+  first release starts from an existing workflow.
 - A CI job that builds `konductor` and runs the canvas contract suite and `scripts/e2e-real.sh` against the real
   server. The #327 job runs the HTTP suite; `scripts/e2e-real.sh` joins it with #356 (D94).

@@ -51,9 +51,13 @@ defaults to the file name without `.yml` and must equal it when present (`NAME_M
 - A missing `format` is `MISSING_KEY` (suggestion `format: konductor/1`). Any value but `konductor/1` is
   `UNSUPPORTED_FORMAT`. `version: '1.1'` is `INVALID_VALUE` (suggestion `0.1.0`).
 - Lengths count Unicode code points, but the file limit is in bytes. The engine checks limits before it uses the
-  content. A file over 262144 bytes (256 KiB) is treated as not there. Goal text over 2048 characters is a usage error.
-  A value outside a limit in [Keys](#keys) is `INVALID_VALUE`. YAML nested deeper than 32 levels is `YAML_UNSUPPORTED`.
-- A message never quotes a value that looks like a secret.
+  content. A file over 262144 bytes (256 KiB) is treated as not there. Goal text over 2048 characters is a usage error,
+  and a `params.goal.default` over 2048 characters is `INVALID_VALUE` at load, because a longer goal fails every run
+  without `--goal` (D127). A value outside a limit in [Keys](#keys) is `INVALID_VALUE`. YAML nested deeper than 32 levels is `YAML_UNSUPPORTED`.
+- A message never quotes a value that looks like a secret. A console line of a stage is not a message. It keeps its
+  words, paths and URLs, and replaces a token that starts with a known credential prefix, or that has 20 or more
+  characters of letters, digits and `+/_-` with a digit and a letter, or 40 or more such characters with a digit and a
+  letter (a token with `/` needs an upper case letter, a lower case letter and a digit as well) (D101).
 
 ## Keys
 
@@ -93,9 +97,15 @@ that ships in lettered steps tags a key with the step (`3a`).
   Anything else is `INVALID_VALUE`.
 - **`done_when`** lists check ids from `intent.accept`. A stage passes only when its `done_when` checks pass and it has
   [evidence](workflows.md#terms). An id that is not a check in `intent.accept` is `INVALID_VALUE`, at the entry.
+- **Load rules for slices 2 and 3a.** A NUL character in `prompt`, in the text of a `prompt_file` or in a default
+  (`params.goal.default` or `params.<name>.default`) is `INVALID_VALUE`, because no file with a NUL can run. A `..`
+  segment in the first word of a `run` check (`run[0]`) is `INVALID_VALUE`, because it would leave the project root. A
+  `done_when` list holds at most 64 ids (`INVALID_VALUE`).
 - **`params`** are named inputs of a run, and every value is a string. `params.goal` is always the run's goal text,
   declared or not. With no default, a run without `--goal` is a usage error. `params.<name>` has `type` (`string`, the
-  default) and may have `description`, `default` and `required`. Other types are planned, not supported.
+  default) and may have `description`, `default` and `required`. Other types are planned, not supported. A param with
+  no default and no value, and not `required`, renders as the empty string. An empty string is a value and satisfies
+  `required`.
 - **Stage kind.** A stage has exactly one stage-kind key (`STAGE_KIND_MISSING`, `STAGE_KIND_AMBIGUOUS`). This release
   knows one, `agent`, which names an installed Konductor agent and is required in that kind. A stage with no stage-kind
   key, including one with no `agent`, is `STAGE_KIND_MISSING`, not `MISSING_KEY`. `flow check` does not require the
@@ -116,19 +126,27 @@ that ships in lettered steps tags a key with the step (`3a`).
 
 - At most one is set; both is `INVALID_VALUE` at the `prompt_file` value. With neither, the stage uses the fallback line
   below. A project workflow reads `prompt_file` only from `.konductor/workflows/` (the [trust hash](#trust) covers
-  it), a user workflow only from its own folder, and a shipped workflow embeds its prompt files. A path that breaks the
-  [path rules](#rules-for-every-file), a missing file, or one that breaks the file rules, is `INVALID_VALUE` at the
-  `prompt_file` value.
+  it), a user workflow only from its own folder, and a shipped workflow has no `prompt_file` yet: the binary holds one
+  text for each shipped workflow, so a shipped text that names one is `INVALID_VALUE` and the Library cannot list it
+  as ready. A shipped workflow that needs prompt files waits for a table that carries them and a copy that writes
+  them. A path that breaks the [path rules](#rules-for-every-file), a missing file, or one that breaks the file rules,
+  is `INVALID_VALUE` at the `prompt_file` value.
 - **Template references.** The reference pattern is `\{[a-z0-9][a-z0-9-]*\.[a-z_][a-z0-9_-]*\}`, as in `{run.goal}` or
   `{plan.design}`. Any other `{` or `}` is literal, so a JSON shape such as `{severity, file, line}` is fine. Slice 2
   fills in `{run.param}` and `{stage.output}` before `stage_prompt` runs. `{stage.output}` renders as the output's
   relative path, not the file's content, so text that an earlier stage wrote stays out of the prompt body. A stage that
   needs the content reads the file. A reference may name an output of the same stage or of an earlier stage. A reference
   to an output that the named stage does not declare, or to an output of a later stage, is `INVALID_VALUE` at load time,
-  at the reference. Slice 2 also defines the escape for literal text that matches the pattern
-  ([deferred](#deferred-to-a-later-slice)). Until that escape exists, a build rejects such text with
-  `NOT_SUPPORTED_BY_THIS_BUILD`, so an accepted file keeps its meaning. The engine parses templates once at load and
-  never substitutes them by regex scanning.
+  at the reference. A reference whose scope is neither `run` nor a stage of the file is `INVALID_VALUE`, and the
+  message says to write `\{...}` for literal text (D105). **The escape.** Slice 2 defines it. A run of backslashes
+  directly before a reference-shaped `{...}` counts in pairs: each pair is one literal backslash. A backslash left over
+  escapes the brace, so the text `{...}` is literal and the left-over backslash is dropped. A backslash anywhere else
+  is literal. The rule is for the text after YAML has read the scalar, so in a double-quoted YAML string each backslash
+  is written twice. A file written before the escape keeps its meaning, because slice 1 rejected every text with a
+  reference-shaped match, and text with no such match renders as itself. References are read in `prompt` and in the
+  text of `prompt_file` only, and braces in any other value (an `outcome` too) are literal. A param value and a
+  rendered output path are never read again. The engine parses templates once at load and never substitutes them by
+  regex scanning.
 - **Exports.** The rule for `{{` in a Kiro export (D17) is in [the exports
   note](workflows-exports.md#stage-prompts-in-an-export).
 
@@ -189,9 +207,9 @@ Use "failure" as the status if you could not do the work. List each file you wro
   - its JSON is invalid, a field is missing or has the wrong type, or an `outputs` path breaks the [path
     rules](#rules-for-every-file) (`RESULT_INVALID`);
   - `status` is `failure` (`RESULT_FAILURE`);
-  - the session cannot start, exits with a non-zero status, or its owner stopped, the repo tool configuration changed,
-    or an ACP permission was denied, or an ACP adapter serves only v2 (`SESSION_FAILED`, one code for all of these, with
-    the cause in the stage message, and the denied tool for a denied permission);
+  - the session cannot start, exits with a non-zero status, or its owner stopped (also while a check runs), the repo
+    tool configuration changed, or an ACP permission was denied, or an ACP adapter serves only v2 (`SESSION_FAILED`, one
+    code for all of these, with the cause in the stage message, and the denied tool for a denied permission);
   - the harness reports that the session timed out, or one of the stage's checks is ended at its limit (`TIMEOUT`, see
     [Limits](#limits)). A check is a command that the engine starts and kills at the limit, so the verdict is the
     engine's own kill and not a late clock comparison.
@@ -199,9 +217,12 @@ Use "failure" as the status if you could not do the work. List each file you wro
   size, modification time and content hash. After the stage it checks each declared output path on disk. An output
   passes only if it was absent before and exists now, or its modification time or content differs from before. A
   declared output that is absent is `OUTPUT_MISSING`. An output that existed before and is unchanged is
-  `OUTPUT_UNCHANGED`. This catches a stale or committed file, not a forged touch. The runner then runs the `done_when`
-  checks. A failed check is `CHECK_FAILED`. The reported `outputs` go into the run state and are not proof. Checks in
-  `intent.accept` test the workspace as it is and have no freshness rule.
+  `OUTPUT_UNCHANGED`. A link, a directory, a pipe or an unreadable file counts as absent. A file is hashed only up to 16
+  MiB, and at most 64 MiB for the outputs of one stage. Past either limit it is judged by size and modification time,
+  so a same-size rewrite within one timestamp tick of a file over the limit reads as unchanged, which blocks and never
+  passes falsely (D106). This catches a stale or committed file, not a forged touch. The runner then runs the
+  `done_when` checks. A failed check is `CHECK_FAILED`. The reported `outputs` go into the run state and are not proof.
+  Checks in `intent.accept` test the workspace as it is and have no freshness rule.
 
 ## Harness invocation
 
@@ -380,11 +401,13 @@ These are fixed in the first release. A per-run override can be added later with
   harness finds `kiro-cli` in the absolute folders of `PATH` only, and `flow run` exits 64 when it is not found
   (`doctor` uses the same lookup). The launcher starts nothing when `/bin/kill` and `/usr/bin/kill` are both missing
   (D78; #231 is merged, squash `fa0694023`). Only the Kiro
-  and Claude session programs run under `timeout`, and the ACP adapter and the checks keep the limit of the owner (D52).
-  On expiry the whole process group gets a terminate signal, and is killed after the grace. On an ACP harness it sends
-  `session/cancel` in the same step as the terminate signal, so there is one wait in total (D45). It sends
-  `session/cancel` at the stage limit only, and never on a signal to the owner (D53). The stage is `blocked` with the
-  reason `TIMEOUT`.
+  and Claude session programs and the checks run under `timeout`. The ACP adapter keeps the limit of the owner (D52,
+  D110). Where `timeout` is not found, `flow run` warns and runs the checks with the limit of the owner, while `flow
+  verify` refuses a `run` check, on purpose: it has no run to halt and records no process group. All the checks of one
+  run, or of one `flow verify`, share one hour, counted on a monotonic clock started with the run and not on the wall clock (D121), and the cap also ends a running check as `TIMEOUT`. On expiry the whole
+  process group gets a terminate signal, and is killed after the grace. On an ACP harness it sends `session/cancel` in
+  the same step as the terminate signal, so there is one wait in total (D45). It sends `session/cancel` at the stage
+  limit only, and never on a signal to the owner (D53). The stage is `blocked` with the reason `TIMEOUT`.
 - **ACP adapter.** A frame is at most 4 MiB, the queued frames are at most 8 MiB, and the unwritten output is at most
   1 MiB. A request id is a number or a string of at most 256 bytes. A stage may hold at most 1000 requests other than
   permission requests. After a cancel there is one 10 second grace. The deadline is checked before every frame (D45).
@@ -399,8 +422,10 @@ These are fixed in the first release. A per-run override can be added later with
   MiB of the agent message text that it builds from the updates, as the output of the session (D45). It keeps the last
   256 KiB of a check's output. The runner shows the last 4 KiB of a session's stderr, with the failure line, on the
   terminal only, and never writes it to the run state (D50).
-- **Params.** Each param other than `goal` is at most 64 KiB, and a rendered stage prompt is at most 100 KiB. A longer
-  value or prompt is a usage error (exit 64). Step 1f-1 checks the host's command-line argument limit against this.
+- **Params.** Each param other than `goal` is at most 65536 characters (code points), and a rendered stage prompt is at
+  most 102400 bytes (100 KiB). No value and no prompt holds a NUL character. A longer value or prompt, or a NUL, is a
+  usage error (exit 64), and on the canvas 422 `bad_params`. Step 1f-1 checks the host's command-line argument limit
+  against this.
 - **Budgets.** A cap on cost or tokens waits for slice 12.
 
 ## Saving a file
@@ -426,9 +451,11 @@ keys. A key is added to the engine and the canvas in one change with such a test
 ## Trust
 
 A project workflow runs only after the user confirms it, once per workflow (D14). User and shipped workflows need no
-trust, unless the repo carries tool configuration files (see below). Content that comes from the Konductor binary is not
-a trust question. Content written by a model or taken from a repository is not trusted until the user confirms it. No
-setting turns trust off.
+trust, unless the repo carries tool configuration files (see below) or the workflow has a `run` check. A workflow with
+at least one `run` check needs confirmation in every scope, shipped included, because the check starts a program of the
+repo with the user's rights. The summary lists each argv whole, never cut, and the hash covers the commands (D109, D121). Other content that
+comes from the Konductor binary is not a trust question. Content written by a model or taken from a repository is not
+trusted until the user confirms it. No setting turns trust off.
 
 **What the trust hash covers.** The trust hash is a SHA-256 over the bytes of the workflow file, the bytes of every
 `prompt_file` it names and the repo tool configuration files below, in a fixed order. Later slices add the workflows a
@@ -455,7 +482,9 @@ they run, and the scripts a hook runs are kept by convention under `.claude/hook
 any of these, a run of any workflow, project, user or shipped, needs confirmation, and the hash also covers those files.
 The summary lists them: for a settings file the top-level keys, and for an MCP file each server and the command or
 address it starts. A user or shipped workflow then has a record keyed by the record root (the git root, else the project
-root, D83) and its name, like a project workflow. The folders searched are the project root and each folder above it
+root, D83) and its name, like a project workflow. The name of a shipped workflow is `library/<name>`, so a project
+file with the same stem keeps its own record, and a record made for an older binary stops matching when the shipped
+text changes (D103). The folders searched are the project root and each folder above it
 up to the git top folder, where the
 [project root search](workflows-spec.md#commands-and-exit-codes) stops (D25). The agent files come from the catalog of
 the harness ([Finding the agent](#harness-invocation), D42, D44): `.kiro/agents/` of the project root, and
@@ -540,7 +569,7 @@ it exits 77 without running anything. The summary lists:
   the summary shows `*` alone (D67). For a Claude agent, the summary also shows which of
   `permissionMode`, `hooks`, `mcpServers` and `memory` the file sets, and for a Kiro agent `permissions`, `includeMcpJson`,
   `useLegacyMcpJson` and `toolsSettings`, by key name only, as it does for a settings file (D33);
-- each `run` check command (argv), with a note when its program is a path into the repo;
+- each `run` check command (argv), shown whole and never cut (D121), with a note when its program is a path into the repo;
 - each file the hash covers, and under a settings file its top-level keys, and under an MCP file each server with the
   command or address it starts.
 
@@ -581,8 +610,8 @@ change between the scan and the start of the harness is not seen (D68).
 `--yes` it records trust with no terminal and no summary, so any process that runs as the user (a stage session, a hook
 of a repo, a script from a checkout the user does not trust) can grant trust that way, and can edit `trust.json`, which
 has only its file mode (D68).
-`flow trust --revoke <name>` removes the record. `flow trust <name>` on a user or shipped workflow in a repo without
-tool configuration files prints that no trust is needed, exits 0 and writes no record.
+`flow trust --revoke <name>` removes the record. `flow trust <name>` on a user or shipped workflow that has no `run`
+check, in a repo without tool configuration files, prints that no trust is needed, exits 0 and writes no record.
 
 **Canvas.** The canvas never grants trust and never moves a record. A canvas save that changes the workflow's bytes ends
 its trust: the server writes the file and leaves the record as it is, so the file no longer matches it. The next Run
@@ -648,7 +677,7 @@ and do not stop the command, and infos, which need no action. The export codes a
 
 All commands are under `konductor flow`. A command marked as needing [trust](#trust) runs a project workflow only once
 it is trusted: on a terminal it asks, and without one it exits 77. User and shipped workflows need no trust, unless the
-repo carries tool configuration files. These are
+repo carries tool configuration files or the workflow has a `run` check. These are
 the first-release rules until the runner's design decides ([deferred](#deferred-to-a-later-slice)).
 
 | Command                                                                                                        | Purpose                                                      | Needs trust |
@@ -663,28 +692,28 @@ the first-release rules until the runner's design decides ([deferred](#deferred-
 
 `flow build` and `flow verify <name> --workspace` belong to [slice 14](workflows-exports.md#commands).
 
-**Project root.** The commands that resolve a project root (`flow run`, `flow trust` and `flow trust --revoke`) take it
-to be the nearest ancestor of the working directory that holds `.konductor/`. The search stops at the git top folder,
-the folder that holds `.git` (a file or a folder, so a git worktree counts). It never goes above that folder and never
-reads the home folder. With no git folder, only the working folder is checked (D25). A command that needs `HOME` is one
-that reads or writes the trust store or the Kiro home folder, or has to compare the project root with `HOME`: `flow
-run`, `flow trust` and `flow trust --revoke`. An unset or relative `HOME` there exits 74, with the code `home_unusable`
-under `--json`, as the trust store does. That check comes first. Those commands then compare `$HOME` with the git top
-folder, or with the working folder when there is no git folder. Equal paths match. Otherwise both paths are
-canonicalized (symlinks resolved), and a path that cannot be canonicalized matches only when the paths are equal.
-Canonicalizing also covers case-insensitive file systems, with no extra rule. A git top folder that is `$HOME`, or a
-working folder that is `$HOME` with no git folder, is refused with exit 77 and the code `project_root_is_home` under
-`--json`, and nothing is searched. These two codes are the only `--json` codes of the root rules. When the search finds
-no `.konductor/`, `flow run`, `flow trust` and `flow trust --revoke` exit 64 with "no .konductor/ found, run konductor
-init". This is a plain usage error with no code under `--json`, and `flow trust --revoke` removes nothing. Outside such
-a directory, `flow verify <run-id>` exits 64 with its own message, "no run state found; run it inside the repo that
-started the run". `flow check` and `flow show` use the working folder directly, as they do on a loose file outside a
-project, and do not search upward. `flow view` finds a workflow by name from the same project root as `flow run`,
-found by the same function (`find_project_root`) and read through one shared lookup, not from the working folder unless no root is found (D87). From a
-subfolder it sees the same file `flow run` runs, project-only workflows included (D86). It never offers a trust
-confirmation. A name that does not resolve to a file exits 64, as it does for `flow check` and `flow show` (D37). Step
-1g builds it so. Widening `flow check` and `flow show` to the upward search is a later change. Neither refuses a `$HOME`
-root, needs `HOME`, or exits 64 or 77 for the root.
+**Project root.** The commands that resolve a project root (`flow run`, `flow verify`, `flow trust` and `flow trust
+--revoke`) take it to be the nearest ancestor of the working directory that holds `.konductor/`. The search stops at the
+git top folder, the folder that holds `.git` (a file or a folder, so a git worktree counts). It never goes above that
+folder and never reads the home folder. With no git folder, only the working folder is checked (D25). A command that
+needs `HOME` is one that reads or writes the trust store or the Kiro home folder, or has to compare the project root
+with `HOME`: `flow run`, `flow trust` and `flow trust --revoke`. An unset or relative `HOME` there exits 74, with the
+code `home_unusable` under `--json`, as the trust store does. That check comes first. Those commands then compare
+`$HOME` with the git top folder, or with the working folder when there is no git folder. Equal paths match. Otherwise
+both paths are canonicalized (symlinks resolved), and a path that cannot be canonicalized matches only when the paths
+are equal. Canonicalizing also covers case-insensitive file systems, with no extra rule. A git top folder that is
+`$HOME`, or a working folder that is `$HOME` with no git folder, is refused with exit 77 and the code
+`project_root_is_home` under `--json`, and nothing is searched. These two codes are the only `--json` codes of the root
+rules. When the search finds no `.konductor/`, `flow run`, `flow trust` and `flow trust --revoke` exit 64 with "no
+.konductor/ found, run konductor init". This is a plain usage error with no code under `--json`, and `flow trust
+--revoke` removes nothing. Outside such a directory, `flow verify <run-id>` exits 64 with its own message, "no run state
+found; run it inside the repo that started the run". `flow check` and `flow show` use the working folder directly, as
+they do on a loose file outside a project, and do not search upward. `flow view` finds a workflow by name from the same
+project root as `flow run`, found by the same function (`find_project_root`) and read through one shared lookup, not
+from the working folder unless no root is found (D87). From a subfolder it sees the same file `flow run` runs,
+project-only workflows included (D86). It never offers a trust confirmation. A name that does not resolve to a file
+exits 64, as it does for `flow check` and `flow show` (D37). Step 1g builds it so. Widening `flow check` and `flow show`
+to the upward search is a later change. Neither refuses a `$HOME` root, needs `HOME`, or exits 64 or 77 for the root.
 
 Before [slice 11a](workflows-plan.md#slice-11a-sop-library-first-port) ships the first shipped workflow, `flow check
 library/<name>`, `flow show library/<name>` and `flow view library/<name>` exit 64 with "Shipped workflows
@@ -694,6 +723,21 @@ resolve the project root first, so a missing root exits 64 with the root message
 both before any name lookup. Once the root is found, and before slice 11a, `flow run library/<name>`, `flow trust
 library/<name>` and `flow trust --revoke library/<name>` print the same "not available yet" text and exit 64. The
 `--revoke` form removes nothing.
+
+From slice 11a on, `library/<name>` finds the shipped workflow that is built into the binary, and a bare name falls
+back to it after the project and user folders (D5). `flow check`, `flow show`, `flow run`, `flow trust` and `flow trust
+--revoke` take it, and its trust record is keyed by `library/<name>` (D103). A name that is not shipped exits 64 with
+"No shipped workflow named `library/<name>`." A name that the Library lists as planned, which has no text in this build,
+exits 64 with "`library/<name>` is planned and not in this build yet." `flow view library/<name>`, and `flow view
+<name>` for a name that only the binary has, exit 64 and start no server, with: "A shipped workflow cannot be the root
+of a canvas session. Start `flow view` on a workflow of your own, then copy this one from the Library page, or run it
+with `flow run`." The copy sentence is printed only for an entry with status `ready`. `flow view` of a planned entry
+prints its reason (D124). While the build cannot read every key of a shipped workflow, `flow check` and `flow run` of it exit
+65 with the diagnostics of the keys it cannot read. A nearer file that the file rules treat as not there, and that has
+the name of a shipped workflow, is a usage error (exit 64) for every command that looks the name up, and the sentence
+says to fix or remove the file, or to name the shipped workflow as `library/<name>` (D104). The refusal applies only
+when the lookup would otherwise reach the shipped workflow: a skipped file followed by a usable user file of that name
+falls through to the user file, and a planned entry with no text in this build does not count as a shipped workflow.
 
 `--harness` takes `kiro-cli`, `claude` or `fake`. Without it, `flow run` and `flow view` use the one runner harness
 that is installed: the install harnesses `kiro-cli-v2` and `kiro-v3` mean `kiro-cli`, and `claude` means `claude`. If
@@ -719,7 +763,7 @@ Exit codes follow the CLI's exit-code contract in `cli/README.md`. A command tha
 | `64` | Usage error, in any command, and no `.konductor/` found for `flow run`, `flow trust` or `flow trust --revoke`, or `claude-acp` finds no agent in its catalog                                                         |
 | `65` | The workflow has errors (`flow check`, `flow show`, `flow run`, `flow verify`)                                                                                                                                       |
 | `74` | `HOME` unset or relative in `flow run`, `flow trust` or `flow trust --revoke` (`home_unusable`), or the trust record cannot be kept or changed: a file error, or a record that is damaged or newer                   |
-| `75` | The run lock refuses `flow run` (D22), or `flow verify` on a run still in progress                                                                                                                                   |
+| `75` | The workspace lock, held by a run or by a `flow verify`, refuses `flow run` (D22) and `flow verify` (D107); a run still in progress refuses `flow verify` too                                                        |
 | `77` | Trust refusal: not trusted and the user did not confirm, no terminal, `--trust` did not match, or `tool_config_unreadable`; also a project root that is `$HOME` in `flow run`, `flow trust` or `flow trust --revoke` |
 
 The CLI's contract has no `74`, `75` or `77`. Its `65` row covers workflow errors (`flow check`, `flow show`) as well as
@@ -752,14 +796,14 @@ never emit `2`, which the CLI reserves, or `4`, which stays reserved for a user 
 | ----- | ----------------------------------------- | --------------------------------------------------------------------------------------- |
 | Run   | `running`, `passed`, `halted`             | If its owner stops while it is `running`, it reads as `halted` (see below).             |
 | Stage | `pending`, `running`, `passed`, `blocked` | A blocked stage halts the run, and later stages stay `pending`.                         |
-| Check | `verified`, `deferred`                    | `verified`: Konductor ran it. `deferred`: not checked yet.                              |
+| Check | `verified`, `deferred`                    | `verified`: Konductor ran it. `deferred`: not checked yet, or checked and failed.       |
 
 **A run whose owner stops (the dead-owner rule, D22).** A run holds an OS file lock on `.konductor/runs/lock` in the
 project root for as long as it runs. The lock is close-on-exec, so a session or check that the run starts does not
 inherit it, and the kernel frees it when the owner's process ends. Whether an owner is alive means whether the lock is
-held. The lock file also holds the owner's PID, start time and run id, for messages only, and nothing reads them to
-decide liveness. If a run's owner stops while the run is `running`, the run reads as `halted` the next time anything in
-the workspace looks at it, by these rules:
+held. The lock file also holds the owner's PID, start time, run id and kind (`run` or `verify`, where a verify has no
+run id), for messages only, and nothing reads them to decide liveness. If a run's owner stops while the run is
+`running`, the run reads as `halted` the next time anything in the workspace looks at it, by these rules:
 
 - A reader that finds the lock free takes it and reads the run state again. If the state still says `running`, the
   reader ends the recorded session groups (the same sweep as a new run, D36) and then writes `halted`. This closes the
@@ -823,15 +867,37 @@ sessions of step 1f-1 are real processes.
 creates that file with the pattern, and the `runs/` folder, if they are missing. Every process in the workspace reads
 the same state, which is how `already_running` covers a run started by any process
 ([contract](#requirements-on-the-canvas-api-contract)) and how `flow verify <run-id>` finds a run that another process
-made. The canvas contract's `getRun` and `listRuns` read the same location. The state document keeps the run's goal, so
-the run history can list it, and a document written before the key reads with an empty goal (D62). A goal that is not a
-string reads as empty too (D93). A reader never takes a check's command from the run state; it reads it from the trusted
-workflow file. Owner: [step
-1d](workflows-plan.md#1d-stage-prompt-and-the-runner-on-the-fake-harness).
+made. The canvas contract's `getRun` and `listRuns` read the same location. The folder of a run also holds
+`events.jsonl`, an append-only log of the stage changes and the end of the run, with their times. The log is written
+after the state, only to be shown. The runner and every decision read `state.json` and never the log, and a reader that
+finds the log behind the state completes it. The console lines of a stage are never stored (D100). The state document
+keeps the run's goal, so the run history can list it, and a document written before the key reads with an empty goal
+(D62). A goal that is not a string reads as empty too (D93). The state also records `scope` (`project`, `user` or
+`shipped`) and `workflow_hash`, the SHA-256 of the workflow bytes at the start (D108). A document with no `scope` is
+looked up as a bare name. `flow verify` finds a run recorded as `shipped` among the built-in workflows, under the key
+`library/<name>` (D103), and a lookup asked for a project or user folder does not fall back to the shipped library
+(D130). A reader never takes a check's command from the run state; it reads it from the trusted
+workflow file. Owner: [step 1d](workflows-plan.md#1d-stage-prompt-and-the-runner-on-the-fake-harness).
 
 `flow verify` runs every check in `intent.accept` and turns `deferred` into `verified` or a failure (D15). Its result is
 separate from the check states. An export adds the state `reported`
 ([exports](workflows-exports.md#check-state-reported)).
+
+A check that ran and failed stays `deferred`, and the stage's reason `CHECK_FAILED` says so. A `done_when` check runs
+when its stage's session ends, and a passing check is `verified`. A check that no `done_when` names stays `deferred`
+until `flow verify` runs it. A later verify sets each check to `verified` if it passed then and to `deferred` if it did
+not, so a `verified` check can become `deferred` again (D107).
+
+`flow verify` takes the workspace lock for the length of its run of checks, so a `flow run` or a canvas start is
+refused (exit 75, `already_running` with no run id). The lock is held for at most one hour, because the checks of a
+verify share the one hour cap of [Limits](#limits). It runs each check once, in file order, and skips none after a
+failure. It writes once, at the end: each passed check `verified`, each failed one `deferred`, only for ids already in
+the run's `checks`. The status, the stages and the times of the run never change, and an interrupt writes nothing. It
+checks the workflow as it is now and says when the file changed since the run, by comparing `workflow_hash`. With a
+`run` check it needs the `timeout` program, unlike `flow run`, which only warns. A killed verify leaves its running
+check until the `timeout` deadline. `--json` prints `run_id`, `workflow`, `result` and `checks` (id to `verified`,
+`failed`, `timed_out` or `not_started`). The last 20 lines of a failed check, with standard output and standard error merged in the order they arrived, go to
+standard error only (D125).
 
 | Result       | When                                                            | Exit |
 | ------------ | --------------------------------------------------------------- | ---- |
@@ -904,17 +970,21 @@ needs the changes below.
   person who wants a second workflow has no call to make. It takes the `name` and the `text` to write, both required,
   so one client builds the file and one set of rules decides what a file may be: the text is held to the rules of a
   save, down to the 413 and the 422 `invalid_workflow` diagnostics. The new file becomes the session root and starts
-  untrusted, as a library copy does, so its first run answers `trust_required`. An existing name is 409 `conflict` and
+  untrusted, as a library copy does, so its first run answers `trust_required`, unless the user confirmed these exact
+  bytes under this name before, because a record is a hash. An existing name is 409 `conflict` and
   is never overwritten, and a run active anywhere in the workspace is 409 `already_running`; each refusal writes no
   file and leaves the root where it was. The file is written to the project folder, `<project root>/.konductor/workflows`,
   whatever folder the root came from, so a new file is always a project file. A session with no project folder
   answers 409 `no_project` and writes nothing. A name that the project folder lacks and the user folder has is
-  allowed, and the new project file then wins the lookup (D5). In the contract's order of checks, `no_project` follows
+  allowed, and the new project file then wins the lookup (D5). The session root moves to the new file. A page that
+  still shows the other file is protected by `base_hash` on a save and by trust on a run, because its requests carry
+  only the name. In the contract's order of checks, `no_project` follows
   422 `invalid_workflow` and comes with the state of the file, before `conflict` and `already_running`. A name that a
   link, a folder or a file that is too large or not UTF-8 occupies is 409 `conflict`, and an unreadable file at the
   chosen name answers 500 `io_error`, because it cannot be told from an occupied name and nothing is written. The
   check does not require the agents the text names to be installed, so a server with an empty agent catalog still
-  creates. The operation adds one error code, `no_project`.
+  creates. The operation adds one error code, `no_project`. A library copy follows the same rules: the same file
+  layer, the same order of refusals and the same root move (D98).
 - **Stub and tests.** The stub validator, its fixtures and the example texts in the contract change in the same change
   as the contract, so the stub never accepts or refuses a file that the contract does not.
 - **Unchanged.** The base contract matches this design on these points:
@@ -965,11 +1035,10 @@ note](workflows-exports.md).
 
 Each item has a slice or a design that owns it, and a rule until then.
 
-- **ACP adapters and checks under `timeout`.** Decided in: D52. Until then their limit is that of the owner.
+- **ACP adapters under `timeout`.** Decided in: D52. Until then their limit is that of the owner. The checks run under
+  `timeout` ([Limits](#limits), D110).
 - **A watchdog of our own for the weaker `timeout` flavor.** Decided in: D56. Until then the strict whole-group
   guarantee is stated for GNU `timeout` only, and with the other flavor the owner loop ends the group while it lives.
-- **Escape for literal template-reference text.** Slice 2. Until then, text that matches the reference pattern is
-  rejected with `NOT_SUPPORTED_BY_THIS_BUILD`.
 - **Worktree isolation for runner stages.** Slice 12. Until then the runner never passes `--trust-all-tools` (D19).
 - **The slice 8 keys.** `stages[].renamed_from` is the earlier name or names of a stage, so a patch to a shipped
   workflow still finds a renamed stage. `stages[].required` marks a stage that a patch layer may not remove, and only
@@ -986,11 +1055,13 @@ Each item has a slice or a design that owns it, and a rule until then.
   or a tab the browser restores keeps the session, because the page keeps the token in the tab's `sessionStorage`. A tab
   opened fresh or a restarted server has none, because the launch code works once. Recovery for those two cases is what
   is deferred. Until then the page tells the user to start `flow view` again.
-- **Shipped workflows in the canvas.** Decided in: the canvas contract, and slice 9 needs it. Until then the canvas
-  shows only the `<name>.yml` files in its workflow folder, as the contract's name pattern and file rule say, and a
-  shipped `library/<name>` workflow runs from the CLI only. From slice 11a on, `flow view library/<name>` exits 64 with
-  a message that shipped workflows run from the CLI only. Before 11a it gives the "not available yet" message that `flow
-  check` and `flow show` give ([commands](#commands-and-exit-codes)).
+- **Shipped workflows in the canvas.** Decided in the canvas contract (1.11.0). The canvas lists the shipped workflows,
+  previews one read only and copies a ready one into the project through the Library operations (step
+  [1i](workflows-plan.md#1i-create-library-and-the-shipped-review-workflow-on-the-real-server)). It never takes
+  `library/<name>` as its session root, because a root must be a project file that can be saved and trusted. Editing a
+  shipped workflow in place is slice 9. The real server serves the library from step 1i. The 23 stub cases that give
+  the stub its own table stay skipped on the real server, because a binary cannot take a table from a test. The review
+  entry is planned until the build reads every key of the port (slices 2 and 3a).
 - **Path-typed params.** Slice 13. Until then a large input such as a diff is passed inline, within the size cap in
   [Limits](#limits).
 - **Lifting the markdown restriction of the install record.** Decided in: D115, D117. The home install index keeps the
@@ -1012,9 +1083,6 @@ Each item has a slice or a design that owns it, and a rule until then.
 - **`$HOME/.mcp.json` and the Claude settings files under `$HOME/.claude` in the hash.** Decided in: D80 (follow-up
   32). When the project sits at or below `$HOME`, Claude Code reads these files, and the trust hash does not cover
   them. Until then the rules of [Trust](#trust) hold.
-- **Serving the workflow library on the real server.** Decided in: D75. The contract has the library list, entry and
-  copy operations (1.11.0), and the real server does not serve them yet. Until the later step that does, the
-  real-server run of the stub suite skips those cases with a reason.
 - **A scoped escape for large or linked skill assets in the config scan.** Decided in: D60. Until then the limits of
   [Trust](#trust) hold: a link to a folder, 512 entries, depth 4, 1 MiB for a file and 16 MiB in all refuse the run with
   the path named.

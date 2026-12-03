@@ -189,6 +189,37 @@ stages:
 | D97 | The core port `ProcessLauncher` gains a defaulted `launch_tapped` for the console tap       | [Run events](workflows-plan.md#1h-run-events)                  |
 | D98 | Create and copy carry `no_project` and the folder rules, and an unreadable name is 500      | [1b-1](workflows-plan.md#1b-1-creating-a-workflow-from-the-canvas) |
 | D99 | `stages[].outcome` is slice 1 in the spec, as the engine and the contract have it           | [Keys](workflows-spec.md#keys)                                 |
+| D100 | The run store writes the events after the state, and the runner has no event sink           | [Run events](workflows-plan.md#1h-run-events)                  |
+| D101 | A console line is cleaned by token with the secret tests only, and is never stored          | [Run events](workflows-plan.md#1h-run-events)                  |
+| D102 | A Library entry is ready when its text checks clean, and `library/<name>` finds it          | [1i](workflows-plan.md#1i-create-library-and-the-shipped-review-workflow-on-the-real-server)|
+| D103 | The trust record of a shipped workflow is keyed by `library/<name>`                         | [Trust](workflows-spec.md#trust)                               |
+| D104 | A skipped file that shares a name with a shipped workflow is a usage error, exit 64         | [Commands](workflows-spec.md#commands-and-exit-codes)          |
+| D105 | The template escape is a backslash, and an unknown scope is `INVALID_VALUE`                 | [Stage prompts](workflows-spec.md#stage-prompts)               |
+| D106 | Output evidence is capped at 16 MiB and 64 MiB, and a link or a pipe counts as absent       | [Stage result](workflows-spec.md#stage-result)                 |
+| D107 | A failed check stays `deferred`, and `flow verify` holds the lock and writes once           | [Run state](workflows-spec.md#run-stage-and-check-states)      |
+| D108 | The run state records `scope` and `workflow_hash`, so verify reads the right file           | [Run state](workflows-spec.md#run-stage-and-check-states)      |
+| D109 | A workflow with a `run` check needs confirmation in every scope, shipped included           | [Trust](workflows-spec.md#trust)                               |
+| D110 | Checks run under `timeout`, which amends D52 for checks                                     | [Limits](workflows-spec.md#limits)                             |
+| D111 | The events step is one pull request, and the old PRs 4 and 5 merge into it                  | [Run events](workflows-plan.md#1h-run-events)                  |
+| D112 | The stub suite holds a run with no flag file, because a held run has one event              | [Run events](workflows-plan.md#1h-run-events)                  |
+| D113 | Waiting polls are counted by a mutex over a map and a total, not a compare-exchange         | [Run events](workflows-plan.md#1h-run-events)                  |
+| D114 | The events reader does not read `kind` of the lock record, and the flock decides            | [Run state](workflows-spec.md#run-stage-and-check-states)      |
+| D115 | Install records of file hashes live in the home index, and trust reads only those           | [Trust](workflows-spec.md#trust)                               |
+| D116 | An install or update at the current version still writes when it has no records             | [Trust](workflows-spec.md#trust)                               |
+| D117 | The front matter restriction of D59 stays when the records move to the home index           | [Trust](workflows-spec.md#trust)                               |
+| D118 | A file under `.kiro/agents/` is always counted, and the code follows the spec               | [Trust](workflows-spec.md#trust)                               |
+| D119 | The index file gets a small lock, and update and uninstall take no wider lock               | [1j](workflows-plan.md#1j-install-records-outside-the-repo)    |
+| D120 | The residual risks of the install records are accepted, and the pull race is closed         | [Threats](workflows.md#threats)                                |
+| D121 | Check run: argv shown whole, a monotonic hour, a failed check `deferred`, diff note in part 8 | [Trust](workflows-spec.md#trust)                               |
+| D122 | The sweep ends the members of a leaderless session group by marker, on Linux                    | [Run states](workflows-spec.md#run-stage-and-check-states) |
+| D123 | The Library lane's five machine-specific test failures are not run on the base branch       | [Rules for every slice](workflows-plan.md#rules-for-every-slice) |
+| D124 | A planned built-in gets its reason, finished runs answer `after`, the sweep checks start time | [Run states](workflows-spec.md#run-stage-and-check-states) |
+| D125 | The echo of a failed check merges standard output and error in arrival order                | [Run states](workflows-spec.md#run-stage-and-check-states) |
+| D126 | The sweep ends only marked processes still in the recorded group, and lists the rest         | [Run states](workflows-spec.md#run-stage-and-check-states) |
+| D127 | A goal default is held to 2048 characters at load                                           | [Rules for every file](workflows-spec.md#rules-for-every-file) |
+| D128 | The events cursor is held back during a reservation, and 400 is for a running run only      | [Run events](workflows-plan.md#1h-run-events)                  |
+| D129 | The user merged #493 and #501, and the design does not change                               | none                                                           |
+| D130 | `flow verify` finds a run recorded as shipped, and no lookup falls back from a named folder | [Run states](workflows-spec.md#run-stage-and-check-states)     |
 
 - **D1. One YAML file per workflow, with an ordered list of stages.** Why: a flat list reads in order, and it maps onto
   Kiro's `sequence` and Claude's `pipeline()`, which keeps exports possible. Rejected: Kiro's node tree, which authors
@@ -1011,25 +1042,27 @@ stages:
   not merged: the text describes its head `435c773bd`. Rules: [Finding the agent](workflows-spec.md#harness-invocation),
   plan step [1f-2](workflows-plan.md#1f-2-claude-adapter-and-conformance). Reverse: restore the file name check in #232
   (`435c773bd`).
-- **D75. The real-server run of the stub suite skips the 34 library cases, and the 3 run cases are fixed or skipped
-  with a reason.** The base of the 1g steps now holds the workflow library list, entry and copy operations (contract
-  1.11.0) and an optional `name` on `POST /api/run` (1.12.0). Against the real server the stub suite then fails 37 new
-  cases: 34 in the library cases, because the real server does not serve those endpoints, and 3 in the run cases,
-  because the run endpoint does not take the name yet. The 34 library cases are skipped on the real server only, each
-  with a named reason in the skip list, by the mechanism of the `getRunEvents` skips (the skip list of the stub
-  suite and its README list). Serving the library is a new feature and not a gap-fill, so it is its own later
+- **D75. The real-server run of the stub suite skips the 35 library cases (34 when this was written), and the 3 run
+  cases are fixed or skipped with a reason.** The base of the 1g steps now holds the workflow library list, entry and
+  copy operations (contract 1.11.0) and an optional `name` on `POST /api/run` (1.12.0). Against the real server the stub
+  suite then fails 37 new cases: 34 in the library cases, because the real server does not serve those endpoints, and 3
+  in the run cases, because the run endpoint does not take the name yet. The 34 library cases are skipped on the real
+  server only, each with a named reason in the skip list, by the mechanism of the `getRunEvents` skips (the skip list of
+  the stub suite and its README list). Serving the library is a new feature and not a gap-fill, so it is its own later
   step (follow-up 28). The 3 run cases are looked at first. If the server fix is small (about 150 lines or less) and
-  needs no design choice, it is made inside #356, in the commit that builds the run endpoint. Otherwise they are
-  skipped with a named reason in the same way. `scripts/e2e-real.sh` is diagnosed once these two are settled, fixed if
-  the cause is the same base move, and a case for a feature the real server lacks gets the same named skip. No test
-  is deleted. Why: a test of a feature the real server does not have is a lawful `NOT_SUPPORTED`, as the `getRunEvents`
-  skips are, and a server change to the run endpoint may be a small contract gap, so it is checked before any skip.
-  Rejected: serving the library inside 1g, which adds a feature to a step that is already large, and deleting the
-  tests. Consequences: until the library step, the real-server suite shows the library skips, the library views of the
-  page have no data on the real server, and `flow view` still lists no shipped workflows. This depends on #327 and
+  needs no design choice, it is made inside #356, in the commit that builds the run endpoint. Otherwise they are skipped
+  with a named reason in the same way. `scripts/e2e-real.sh` is diagnosed once these two are settled, fixed if the cause
+  is the same base move, and a case for a feature the real server lacks gets the same named skip. No test is deleted.
+  Why: a test of a feature the real server does not have is a lawful `NOT_SUPPORTED`, as the `getRunEvents` skips are,
+  and a server change to the run endpoint may be a small contract gap, so it is checked before any skip. Rejected:
+  serving the library inside 1g, which adds a feature to a step that is already large, and deleting the tests.
+  Consequences: until the library step, the real-server suite shows the library skips, the library views of the page
+  have no data on the real server, and `flow view` still lists no shipped workflows. This depends on #327 and
   #356 (step 1g), which are open and not merged. Rules: plan steps [1g](workflows-plan.md#1g-canvas-server-in-rust-and-flow-view)
   and [1g-2](workflows-plan.md#1g-2-agent-list-fields-and-history). Reverse: delete the new skips and serve the
-  library.
+  library. Step [1i](workflows-plan.md#1i-create-library-and-the-shipped-review-workflow-on-the-real-server) serves the
+  routes. Of the 35 cases, 7 come off in 1i, 4 more after slices 2 and 3a, 23 that give the stub its own table stay
+  skipped as stub-only, and 1 that waits on a clock stays skipped.
 - **D76. `flow trust` compares the Kiro catalogs whenever its catalog is not the Kiro one, and a Kiro V2 file in a
   subfolder has no clear engine.** This is the behavior of #231 (step 1f-1), merged (squash `fa0694023`). The text names no tests. (A) `flow trust` has no `--harness`, and it builds its summary from the catalog that a `flow run` without
   `--harness` would use. When that is the Kiro catalog (only a Kiro runner is recorded in the install index), nothing
@@ -1195,8 +1228,10 @@ stages:
   adversarial review of #327 and was fixed by 1g in the PR. Rules: [Saving a file](workflows-spec.md#saving-a-file).
   Reverse: ordered by the dispatcher naming the row.
 - **D91. The real server does not serve `POST /api/workflows` (`createWorkflow`) in #356.** The real route is a
-  follow-up (session D-179). No skip entry was needed, because the tree has no such case. Why: it came from the
-  independent adversarial review of #356 (four lenses) and was fixed by 1g in the PR. Rules:
+  follow-up (session D-179). The rebase onto contract 1.15.0 later added the `CREATE` skip entry for its 18 cases.
+  Step [1i](workflows-plan.md#1i-create-library-and-the-shipped-review-workflow-on-the-real-server) serves the route and
+  takes 16 of them off. Why: it came from the independent adversarial review of #356 (four lenses) and was fixed by 1g
+  in the PR. Rules:
   [1b-1](workflows-plan.md#1b-1-creating-a-workflow-from-the-canvas) and the spec's "Creating a workflow" paragraph
   define the call; this row records only that #356 does not serve it. Reverse: ordered by the dispatcher naming the row.
 - **D92. `getRunEvents` stays unserved until the events step, and the canvas page reads `capabilities` to know it.** The
@@ -1241,18 +1276,384 @@ stages:
 - **D98. Create and copy carry the additive `no_project` code, the project-folder and same-name rules, and an unreadable
   file at the chosen name answers 500 `io_error`.** A session with no project folder answers 409 `no_project` and
   writes nothing, and a new file always goes to the project folder, so it needs trust even when the root was a user
-  file (session D-219). The 500 is on purpose: a folder that cannot be listed cannot be told from an occupied name, and
-  nothing is written. The contract, with a version note, the stub and its tests carry these rows in lane B PR 2, and
-  the contract owner reviews them there. Why: a state the user can fix reads as a refusal with a `fix` sentence, and
-  an unreadable name is a server fault. Rules: plan step
-  [1b-1](workflows-plan.md#1b-1-creating-a-workflow-from-the-canvas) and the spec's "Creating a workflow" paragraph.
-  The spec and the plan have no separate order-of-checks text for this call, so the order sentence is in that
+  file (session D-219). The root carries a generation counter that changes whenever the root moves, and a page that still
+  shows the other file is stopped by `base_hash` on a save and by trust on a run (session D-205). The 500 is on purpose:
+  a folder that cannot be listed cannot be told from an occupied name, and nothing is written. The contract, with a
+  version note, the stub and its tests carry these rows in lane B PR 2, and the contract owner reviews them there. Why:
+  a state the user can fix reads as a refusal with a `fix` sentence, and an unreadable name is a server fault. Rules:
+  plan step [1b-1](workflows-plan.md#1b-1-creating-a-workflow-from-the-canvas) and the spec's "Creating a workflow"
+  paragraph. The spec and the plan have no separate order-of-checks text for this call, so the order sentence is in that
   paragraph. Reverse: revert the PR 2 contract rows and the two text edits.
 - **D99. `stages[].outcome` is slice 1 in the spec.** The key table and the `Stage outcome:` prompt line named slice 2,
   but the engine reads and validates the key, the contract has carried it since 1.14.0, and lane C PR 1 settled the
   format rules on that basis (session D-218). Why: the spec and the code must agree on which slice owns the key.
   `stages[].outputs` and the `Files this stage must write` line stay slice 2. Rules: the [Keys](workflows-spec.md#keys)
   table and [Stage prompts](workflows-spec.md#stage-prompts). Reverse: restore the 2 in the two places.
+- **D100. The run store writes the events, after the state, and the runner has no event sink.**
+  `FileRunStore::write_state` appends one line of `events.jsonl` for each stage change and for the end of the run, after
+  it writes `state.json`. A reader that finds the log behind the state completes it by replay, so a crash between the
+  two writes loses nothing. A halt event for a dead owner is appended by the call that writes `halted`, after the state
+  and under the run lock, and a replay appends only what is missing, so a retry adds nothing. The log is display data:
+  the runner and every decision read `state.json` only, and console lines are never stored (session D-208). This
+  reverses the event sink on the runner that D45, D47 and the earlier plan text name, and the earlier order for the halt
+  event, which appended it first. Why: the run store is the one writer of run state, and every state write goes through
+  it, including the halts that `recover` and the dead-owner sweep write outside `execute`, so a sink on `execute` would
+  miss them. A log must also not lead the state: after a crash with the event first, the log would hold an event for a
+  state that never happened. Rejected: a sink port on `execute`, a decorator around the store (one missed place is a
+  silently missing halt event), and events inside `state.json`. Consequences: a run that `flow run` started has stage
+  events and `run_finished` and no console lines, and the core gets no new port for it. Rules: plan step
+  [1h](workflows-plan.md#1h-run-events) and [Where run state lives](workflows-spec.md#run-stage-and-check-states).
+  Reverse: put an event sink on `execute` and append the halt event first.
+- **D101. A console line is cleaned by token with the secret tests only, and is never stored.** The hub replaces a token
+  with "(not shown)" when it starts with a known credential prefix, or has 20 or more characters of letters, digits and
+  `+/_-` with a digit and a letter, or 40 or more such characters with a digit and a letter. A token with `/` needs an
+  upper case letter, a lower case letter and a digit as well. Words, paths and URLs stay. The rule does not reuse the
+  test that decides what a message may quote, which hides every token over 24 characters and every path (session D-204,
+  D-211). This extends D96, which fixes the order of the cleaning and how a token ends. Why: the console is for reading,
+  so it needs the secret tests and nothing wider. The first draft reused the message test and hid every path. The rule
+  that was proposed instead, 12 characters with a digit, would also hide date-times, run ids and file names such as
+  `workflows-1c-decisions.md`. Consequences: a 40 character git hash and an opaque 20 character token show as "(not
+  shown)", and a letters-only password under 40 characters, or any token under 20 characters, passes. Console lines are
+  cleaned before the hub keeps them and are never written to disk. Rules: [Rules for every
+  file](workflows-spec.md#rules-for-every-file), plan step [1h](workflows-plan.md#1h-run-events), and the Threats row
+  for secrets. Reverse: ask for the wider rule of the message test, and accept that paths are hidden.
+- **D102. A Library entry is ready when its text checks clean in this build, and `library/<name>` finds it.** The binary
+  holds one text for each shipped workflow. Each text is checked once when the table is built. No error makes the entry
+  `ready`, and any error makes it `planned`, with the reason that this build cannot read every key of the workflow yet.
+  So the review workflow is listed as planned until slices 2 and 3a raise the build, with no edit to the table. The CLI
+  finds a shipped workflow by `library/<name>`, and a bare name falls back to it after the project and user folders
+  (D5). A shipped text has no `prompt_file` yet, so one that names it is not ready. Why: a state that is derived cannot
+  disagree with the build, and a broken table fails safe as planned (session D-210). Rejected: setting the status by
+  hand. Rules: the "Commands and exit codes" section of the [spec](workflows-spec.md#commands-and-exit-codes), [Stage
+  prompts](workflows-spec.md#stage-prompts), and plan step
+  [1i](workflows-plan.md#1i-create-library-and-the-shipped-review-workflow-on-the-real-server). Reverse: give each row a
+  stored status and a test that compares it with the check.
+- **D103. The trust record of a shipped workflow is keyed by `library/<name>`.** A shipped workflow that needs
+  confirmation has a record keyed by the record root and `library/<name>`, not by the bare stem. A shipped text changes
+  when the binary changes, so its hash changes and a record made for an older binary stops matching (session D-210).
+  Why: with the bare stem, a project file of the same name would share one record with the shipped workflow, and each
+  confirmation would replace the other. Rules: [Trust](workflows-spec.md#trust). Reverse: key the record by the bare
+  stem and accept the shared record.
+- **D104. A skipped file that shares a name with a shipped workflow is a usage error, exit 64.** When the lookup skipped
+  a nearer project or user file (a link, over 256 KiB, or not UTF-8) and would otherwise reach the shipped workflow of
+  the same name, every command that looks the name up exits 64 and says to fix or remove the file, or to name the
+  shipped workflow as `library/<name>`. The guard sits in the shared lookup, so `check`, `show`, `run`, `trust` and
+  `view` agree (D86). It applies only when the lookup would otherwise reach the shipped workflow: a skipped file
+  followed by a usable user file falls through to it, and a planned entry with no text does not count. Why: without the
+  guard, a link in the project folder would silently run the shipped workflow under a name the user expects to be their
+  own file (session D-205, D-210). Exit 64 fits a name with no usable file; exit 65 means the workflow has errors, and a
+  skipped link has no diagnostics. Rejected: exit 65 from `flow run` alone, which would make the commands disagree.
+  Rules: [Commands and exit codes](workflows-spec.md#commands-and-exit-codes). Reverse: drop the guard and let the
+  lookup run the shipped workflow.
+- **D105. The template escape is a backslash before the brace, and an unknown scope is `INVALID_VALUE`.** A run of
+  backslashes directly before a reference-shaped `{...}` counts in pairs, each pair one literal backslash. A backslash
+  left over escapes the brace, so the text is literal and the left-over backslash is dropped. A reference whose scope is
+  neither `run` nor a stage of the file is `INVALID_VALUE`, and its message says to write `\{...}`. The earlier answer
+  for an unknown scope, `NOT_SUPPORTED_BY_THIS_BUILD`, and the contract text that says the two answers differ on
+  purpose, go (session D-209, D-212). Why: slice 1 rejected every text with a reference-shaped match, so no accepted
+  file has a backslash run before one, and the new rule gives meaning only there, which keeps D20. The rule works on the
+  text after YAML has read the scalar, so a double-quoted string needs each backslash twice. Rejected: `{{x.y}}` as the
+  escape, which collides with the Kiro export rule on `{{` (D17), and an unknown scope read as literal text, because a
+  mistyped stage name would then keep `{plan.desing}` in the prompt with no warning. Rules: [Stage
+  prompts](workflows-spec.md#stage-prompts) and plan step [slice 2](workflows-plan.md#slice-2-data-between-stages).
+  Reverse: restore the interim rejection and the "differ on purpose" text.
+- **D106. Output evidence is capped at 16 MiB for a file and 64 MiB for a stage, and a link or a pipe counts as
+  absent.** A declared output that is a link, a directory, a pipe or an unreadable file counts as absent. A file is
+  hashed only up to 16 MiB, and at most 64 MiB for the outputs of one stage. Past either limit it is judged by size and
+  modification time. A same-size rewrite within one timestamp tick of such a file reads as unchanged, which blocks the
+  stage and never passes it falsely (session D-209, D-212). Why: the check must stay bounded and must not follow a link
+  out of the project, because `docs -> /etc` would make `docs/passwd` an output. Rejected: time only, which turns a
+  same-second rewrite on a coarse file system into a false `OUTPUT_UNCHANGED`, hash only, which reads every declared
+  file twice and blocks a rewrite of the same bytes, and hashing with no cap. Rules: [Stage
+  result](workflows-spec.md#stage-result). Reverse: hash every output in full and follow no cap.
+- **D107. A failed check stays `deferred`, and `flow verify` holds the workspace lock and writes once.** A check that
+  ran and failed is `deferred`, and the stage's reason `CHECK_FAILED` says so. No third word is added. `flow verify`
+  takes the workspace lock for the length of its checks. Its lock record has the kind `verify` and no run id, so a `flow
+  run` is refused with exit 75 and a canvas start answers `already_running` with no `run_id`, the answer for a lock
+  whose record cannot be read. The lock is held for at most one hour. Verify writes the check states once, at the end,
+  and only for ids already in the run's `checks`. An interrupt writes nothing (session D-209, D-212). Why: the run store
+  allows one writer, the holder of the workspace lock, and checks may read files an active run is changing. Giving the
+  id of a finished run would send the page to poll it. Rejected: a verify with no lock, which leaves two writers on
+  `state.json`, a second `verify.lock`, which `flow run` and `startRun` would have to check as well, the id of the
+  verified run in the lock record, and a `failed` check state, which needs a canvas and contract change for a word the
+  stage reason already carries. Consequences: a reader that finds a held lock must treat a `verify` record like an
+  unreadable one. Rules: [Run, stage and check states](workflows-spec.md#run-stage-and-check-states) and plan step
+  [3a](workflows-plan.md#3a-checks). Reverse: let verify run with no lock and give `already_running` the id of the
+  verified run.
+- **D108. The run state records `scope` and `workflow_hash`, so verify reads the right file.** A run records `scope`
+  (`project`, `user` or `shipped`) and `workflow_hash`, the SHA-256 of the workflow bytes at the start. `flow verify`
+  looks the workflow up with the recorded scope and says when the file changed since the run, before it runs anything
+  the user did not see. A state with no `scope` is looked up as a bare name (session D-209, D-212). Why: a shipped run
+  records only the stem as its `workflow`, so without the scope a project file with the same stem would be verified in
+  its place. A run recorded as `shipped` is found among the built-in workflows under `library/<name>`, and a lookup asked
+  for a project or user folder does not fall back to the shipped library (D130). Rules: [Where run state
+  lives](workflows-spec.md#run-stage-and-check-states). Reverse: drop both fields and
+  verify the workflow by bare name.
+- **D109. A workflow with at least one `run` check needs confirmation in every scope, shipped included.** The rule of
+  D14 that user and shipped workflows need no trust holds only for a workflow with no `run` check. A workflow with one
+  needs confirmation whatever its scope, because the check starts a program of the repo with the user's rights: a user
+  workflow with `run: [make, test]` in a fresh clone would otherwise run the repo's Makefile with no summary (session
+  D-209). The summary lists each argv, and the hash covers the commands. The record is keyed like any other. The review
+  workflow has no `run` check, so it still needs no confirmation in a repo without tool configuration files. `flow
+  verify` uses the same gate, and its gate is the hash and the tool configuration scan with no agent catalog, because
+  verify starts no agent. Why: a `run` check is the one step that runs commands from a file. Rejected: gating a `run`
+  check for project workflows only. Rules: [Trust](workflows-spec.md#trust) and the Threats table. Reverse: let user and
+  shipped workflows run their checks with no confirmation.
+- **D110. Checks run under `timeout`, which amends D52 for checks.** The launcher wraps every launch in `timeout` where
+  the program exists, so a check has a deadline that outlives a killed owner. D52 left the checks on the owner-based
+  limit and listed the wider wrapper as deferred, and this takes that step for checks only. The ACP adapter keeps the
+  limit of the owner. Where `timeout` is not found, `flow run` warns and runs the checks with the limit of the owner,
+  while `flow verify` refuses a `run` check, on purpose: it has no run to halt and records no process group. All the
+  checks of one run, or of one verify, share one hour and the cap also ends a running check as `TIMEOUT` (session D-209,
+  D-212). Why: the launcher is generic, and the deadline bounds an orphaned check of `flow verify`. Rules:
+  [Limits](workflows-spec.md#limits). Reverse: run checks without `timeout` again, as D52 has them.
+- **D111. The events step is one pull request.** The route, the wait with its limits, the heal and the stub suite are
+  one PR, the third of the events lane. The old PRs 4 and 5 (the wait and the serve of the log) are merged into it.
+  The limits, the tick and the owner check are `CanvasConfig` fields with the constants of the design as defaults
+  (session D-235). Why: the route, the wait and the stub suite are one piece of work, and each of the three smaller
+  PRs of the earlier split was the smaller choice only on paper. The earlier reviewer concern that PR 3 and PR 4 would
+  merge back to back goes away, because there is one merge. Rejected: separate PRs for the wait and for the serve.
+  Consequences: the PR is larger, and its description carries the check of the Kiro tap. Rules: plan
+  step [1h](workflows-plan.md#1h-run-events), which names no PR split, so this row is the record. Reverse: split the PR
+  again and drop the row.
+- **D112. The stub suite holds a run with no flag file.** `useStub({ hold: true })` holds a run, and the stub ignores
+  it. The real server puts the first stage of its fake script on a pipe, and `release()` writes to it with a retry while
+  no reader has it open. `close()` releases first, so a held run does not keep the server waiting for its grace period.
+  No flag file is written for a held run (session D-235). Why: a held run has one event, so an answer with more events
+  could only come after the release, and a flag would add nothing the release does not already give. Each case starts with a call that
+  waits for the first event, because the server writes it just after the state. Rejected: a flag file that the fake
+  script polls. Consequences: a held run answers with its first event and nothing else until `release()`. Rules: the
+  plan and the spec have no text on the hold, so this row is the record. Reverse: add the flag file and drop the row.
+- **D113. Waiting polls are counted by a mutex over a map and a total, not by a compare-exchange.** The count of waiting
+  polls for a run and in all (2 and 4 by default) sits behind one mutex, and a slot is given back when it is dropped, on
+  every way out of the poll (session D-235). Why: the per-run count and the total change together, and one lock
+  keeps them in step, where a compare-exchange is the larger tool for two small numbers. Rejected: a
+  compare-exchange on the counters. Consequences: `CanvasServer::waiting_polls()` is the test accessor. D88 keeps `compare_exchange` for the phase of a connection, which is a separate count. Rules: the plan and
+  the spec have no text on how the count is kept, so this row is the record. Reverse: count with atomics again and drop
+  the row.
+- **D114. The events reader does not read `kind` of the lock record, and the flock decides.** A lock record with the
+  kind `verify`, written by `flow verify` (D107), is held like any other: while the lock is held, the reader ends no
+  run, completes no log and writes no event (session D-235). Why: the lock is an OS file lock, and the record is only
+  text for messages, as the spec says, so no code reads `kind` to decide anything. Rejected: a check of `kind` in the
+  reader, which would be a second rule for the same fact. Consequences: one test carries the cross test of the data and
+  checks lane, `a_lock_record_of_kind_verify_is_no_run_owner_and_nothing_is_ended_healed_or_written`. Rules:
+  [Run, stage and check states](workflows-spec.md#run-stage-and-check-states), which says nothing reads the record to
+  decide liveness. Reverse: let the reader read `kind` and drop the row.
+- **D115. The home install index keeps the hash of each file an install wrote, per strategy, and the trust check reads
+  only those.** Rules: (1) `install` and `update` write, in the index entry of the target, a record `{strategy, path,
+  sha256}` for each regular file of the strategy they wrote, up to 1 MiB each and 2048 for the entry. A slot that would pass the cap records nothing for its strategy, and the run
+  says so on standard error. An entry that reads with more than 2048 records reads as having none. The hash is the
+  one the strategy computed as it wrote the file, and the bytes on disk must hash to it. A record is never built from
+  the manifest in the repo, and never for a strategy the run did not write. The records of the other strategies of the
+  target are carried as they were, and a record whose strategy is not in the final list of the entry is dropped, so a
+  switch between the two Kiro variants drops the old one's. The write-ahead entry keeps its records, and trust still
+  ignores an entry that is in progress. (2) The trust scan leaves a file out only when the index has one entry for the
+  target, that entry is complete, the pair (path, hash of the bytes now) is in its records, and the file passes the rule
+  of D59 and D68. The scan never opens `.konductor/manifest`. (3) Records are not back-filled from the manifest. (4) The
+  schema version of the index stays 2, and the field is additive. (5) Every file of a strategy is recorded, not only
+  those under the folders the scan covers. Why: a repo that is already an install target could ship an agent file and a
+  manifest that agree, and a `git pull` of both was not asked about (#176). A record rebuilt from the manifest would
+  carry the same forgery for a strategy the run did not write, and a write-ahead that emptied the records would force
+  that rebuild, so the records are per strategy and the write-ahead carries them. Hashing only the run's own strategy
+  also bounds the work to one slot, where a manifest that lists 100,000 paths made install read each of them. Rejected:
+  hashing the manifest into the trust hash (it changes on every update, and a pull could still change both files);
+  signing the manifest (no key store); a second home file (two files disagree after a crash); hashing the disk at
+  trust time (that hashes what the pull wrote); a back-fill from the manifest (it blesses what a pull wrote); a bump of
+  the index schema (older binaries exit 65 on the index); a record rebuilt from every slot of the manifest (the hole
+  above). Consequences: a repo that is an install target asks again for every workflow once when the binary ships,
+  the shipped and user workflows too, because the hash covers the repo's tool configuration for all of them, and once
+  more at the first `update` that writes records, because files leave the hash (D116). An older binary that rewrites
+  the index drops the `files` list of every entry of every target, which means more prompts and never fewer. A run that fails after its write-ahead, or whose final index write times out,
+  leaves the entry in progress, which vouches for nothing, so the repo asks until a later run finishes (D119). A release
+  or a `--from` source that the user chose to install is trusted as installed (D120). The pull-and-manifest race inside
+  one install run has no row, because no record comes from the manifest. Rules: [Trust](workflows-spec.md#trust), plan
+  step [1j](workflows-plan.md#1j-install-records-outside-the-repo). Reverse: read the manifest again in
+  `installed_files` and ignore `files`, which is not advised; the records are additive, and an older binary ignores
+  them.
+- **D116. An install or update at the current version still writes when the entry has no records for the strategy.**
+  The version skip of `install` and `update` is not taken when the index entry of the target has no records for the
+  strategy, so a plain `konductor update` writes the release copy, which also replaces a pulled file, and records it.
+  The skip applies to the remote path only, and a run with `--from` never skips. When records exist, the skip keeps
+  them: `update` reads the existing records before its write-ahead, because the write-ahead comes before the skip. A
+  run that fails after the write-ahead leaves the records it carried. Why: the skip made "asks until `konductor update`
+  has run" false, because `update` at the current version reports "already at version" and writes nothing, so the repo
+  kept asking until a new content release or `update --force`. `flow trust` gives no hint that an install target has
+  no records, because the plain `update` is the cure. Rejected: a README line that says `update --force`, which needs
+  user knowledge; a hint in `flow trust`; a back-fill from the manifest (D115). Consequences: an install made before
+  D115 gets its records at the first plain `update`, and that is the second prompt of D115. Rules:
+  [Trust](workflows-spec.md#trust), plan step [1j](workflows-plan.md#1j-install-records-outside-the-repo). Reverse: the
+  skip stays as it is, the README and the release note say `konductor update --force`, and `flow trust` gets the hint.
+- **D117. The front matter restriction of D59 stays when the records move to the home index.** Only a markdown file
+  whose front matter is readable and has none of the carrying keys may be left out, as D59 and D68 say. The follow-up
+  that lifts the restriction is split in two: the records in the home index (this stack, D115), and the lift, which stays
+  open until the records have been in use. Why: the settings, MCP and hook files that install writes are shared with the
+  user's own content (install merges hooks into `.claude/settings.json`), so lifting the restriction widens what is left
+  out and needs its own review. Narrowing it later would break users, and widening it later is a small change.
+  Rejected: lifting it in the same stack. Consequences: the records for settings, MCP and hook files are written and
+  never read until the lift. Rules: [Trust](workflows-spec.md#trust). Reverse: leave out every file whose pair is in
+  the records, which widens the exemption and is not advised.
+- **D118. A file under `.kiro/agents/` is always counted, and the code follows the spec.** The spec, D59, the module
+  comment and the README say that the files under `.claude/hooks/` and `.kiro/agents/` are hashed whatever the record
+  says. The code does not do that for markdown: `manifest_may_vouch` refuses `.claude/hooks/` and files that are not
+  markdown, so a `.kiro/agents/x.md` with no carrying key can be left out. Kiro 3 loads `.kiro/agents/**/*.md` (D69).
+  Step 1j adds the `.kiro/agents/` clause and a test. Why: the spec is what the user was told, and it is one line of
+  code. Rejected: changing the four texts. Rules: [Trust](workflows-spec.md#trust). Reverse: change the spec, D59, the
+  module comment and the README to say that a `.kiro/agents/` markdown file without a carrying key may be left out.
+- **D119. The index file gets a small lock, and `update` and `uninstall` take no wider lock.** Every write of the index
+  takes `~/.konductor/.index.lock`, reads the index, changes the entry of its one target and writes the file back by
+  rename, so a write for one target cannot drop the entry of another. The lock is taken inside the install lock and
+  never the other way round, and nothing else is acquired while it is held. It times out after 5 seconds. A write-ahead,
+  or an `uninstall` write, that times out is an index error and exits 64. A finalize or skip write that times out is not
+  a failed run: `install` prints the error and exits 0, `update` carries it as a warning and exits 0, the entry stays in
+  progress, and every workflow in the repo asks until a later run finishes it. Trust never takes the lock, and a read
+  sees the old file or the new one. `install` holds the per-target install lock from before the write-ahead to the end
+  of the run, and `uninstall` holds it too. `update` takes no lock, and the version skip of `install` runs before the
+  lock is taken, so an update and an install on one target can run at once. Why: with D115 a record comes only from the
+  strategy the run wrote, hashed against the value that run computed, and a record matches only bytes that a genuine
+  install wrote earlier. A race between two runs of one target can drop, age or bring back a record, which gives a
+  prompt or leaves out an old Konductor file that the user once installed, and never leaves out a file a pull wrote. The
+  index holds the entries of every target, so a write without a lock could lose the entry of an unrelated target.
+  Rejected: no lock on the index file; a lock around the whole install in `update` and `uninstall`, which is not needed
+  to close the gap. Consequences: the README names the commands that hold the install lock, and says that a failed or
+  timed-out final write leaves the entry unfinished. Rules: plan step
+  [1j](workflows-plan.md#1j-install-records-outside-the-repo). Reverse: write the index with no lock, which can lose an
+  unrelated entry, or take the install lock in `update` and `uninstall` from the write-ahead to the finalize write, and
+  test an update that runs beside an uninstall.
+- **D120. The residual risks of the install records are accepted, and the pull race is closed.** Accepted: (a) the
+  records say what `install` or `update` wrote from any source, so `install --from <dir>` of an unreviewed checkout, or
+  a hook or Makefile target in a hostile repo that runs `konductor install --from .`, makes genuine-looking records, and
+  the gate trusts the user's decision to install, which is the same trust root as signing and out of scope; (b) a home
+  folder kept in git with `~/.konductor/installs` tracked, where a pull changes the index, which is the same class as
+  `trust.json` and as a local attacker who is the same user; (c) the release copy is not signed, only checked against a
+  digest from the same release; (d) a checkout that rewrites line ends makes a recorded file differ, which asks again.
+  Closed, and so not a residual risk: a pull that rewrites a file and the manifest inside one install run, because no
+  record comes from the manifest (D115). Why: each of the first three needs the user's own install, the user's own home
+  folder, or a signing scheme that Konductor has no key store for, and none of them is a `git pull` of the repo. The
+  fourth only adds a prompt. Rejected: signing releases and the index in this stack. Rules:
+  [Threats](workflows.md#threats). Reverse: sign the release copy and the index once a key store exists, and drop
+  rows (a) to (c).
+- **D121. The check run shows argv whole, counts its hour on a monotonic clock, and leaves two items to other parts.**
+  (1) The confirmation summary of D109 shows each `run` check argv whole, never cut at 120 characters, so a tail such as
+  `curl | sh` is visible. Part 8 caps the total size of the summary. (2) The one hour that the checks of a run, or of one
+  verify, share (D110) is counted on a monotonic clock started with the run, not on the wall clock. (3) A check that the
+  server ran and that failed is not `verified`: the code writes `deferred` for it (D107), and part 7 corrects the contract
+  sentence that says otherwise, which the contract owner reviews on the part 7 PR. No spec or plan text calls a failed
+  check `verified`, so no text changes here for this item. (4) The 50,000-byte diff note belongs to part 8, the part that
+  raises the slice, not to part 7, the check run. No design text places that note in part 7, so no text changes for this
+  item either (session D-252). Why: a review found a high issue in (1), because the cut hid the tail of a command that the
+  user is asked to trust; a wall clock moves when the clock is set or the machine sleeps, and a monotonic one does not;
+  `verified` has to mean that Konductor ran the check and it passed. Rules: [Trust](workflows-spec.md#trust) and
+  [Limits](workflows-spec.md#limits). The stage limit of 30 minutes in the Time rule is unchanged. Reverse: each
+  one is a small code and text change in part 7 or 8.
+- **D122. The sweep ends the members of a leaderless session group by a marker, on Linux.** Rules: (1) The launcher
+  gives each launch that records a group, a session and a `run` check, a random 128-bit token written as 32 lower-case
+  hex digits, in the variable `KONDUCTOR_SESSION_MARKER`, and the run state records it with the group. This is done only
+  where `/proc` is readable at run time. There, a launch that cannot read random bytes does not start, because the
+  cleanup depends on the marker. Elsewhere it starts with no marker. (2) For a run whose owner is dead, the sweep runs
+  the group step of D49 as before. Then, also after a group that it ended, it ends the processes of the same user that
+  carry exactly that entry and are still in the recorded group (D126): the terminate signal, the kill signal after the grace, and a new look for children during
+  the grace. It reads each process again just before it signals it, and leaves alone one that no longer carries the entry
+  or has another start time. The sweeper, its ancestors and zombies are never targets, and at most 4096 processes are
+  signalled, with the rest reported. D124 narrowed this step by start time, and D126 replaced that rule: a marked
+  process that left the group is listed and not ended unless the user passes an explicit flag. (3) A process of the same user whose environment cannot be read, because it made
+  itself non-dumpable or its environment is over 256 KiB, is never signalled and is reported. (4) The sweep prints a note
+  that names the processes it ended and a warning for any that survive the kill signal or cannot be read, and then drops
+  the record, as D49 does, so a survivor is reported once. (5) The member step runs only for a run whose owner is dead,
+  which is the next run and a reader that halts such a run (D36). A record with no marker, written before this
+  decision, gets the group step only. (6) macOS is not covered: there is no `/proc`, so the sweep warns once, says why,
+  drops the record and leaves the group running, as D49 says. Why: a group with no leader left a session with
+  pre-approved tools running with no limit, and the user chose marker matching on Linux with macOS named as not covered
+  (session D-238, issue #388). D49 and session D-077 said that the sweep never ends a group whose leader has ended. D-238
+  is later and allows the work, so this decision narrows that rule and keeps its purpose, that the sweep never stops an
+  unrelated process. The group step keeps matching the start time of the leader. The member step has its own basis: the
+  same user, the exact recorded entry with its 128-bit token, membership of the recorded group (D126), and a read of
+  the process just before the signal.
+  Rejected: a watchdog of our own (D51); a cgroup, which needs systemd; a reader of `ps -E` for macOS, which cannot be
+  tested here and would signal processes by an untested rule. Consequences: a process that built a new environment, such
+  as one run with `env -i`, is not found. A process that left the group is found and listed, and it is ended only when
+  the user passes an explicit flag (D126). A daemon that the session started and that kept the environment, such as a
+  tmux server, gpg-agent or a build server, is therefore left running at the next run after a hard kill, and the note
+  names it with its pid, command name and start time. The token is a membership check and not a secret: the session can print it, and `flow run
+  --json` shows it with the group. A holder of it can already signal its own processes. A process id that is reissued
+  in the milliseconds between the last read and the signal is a residual, as for the group step, and the pidfd that the
+  kernel gives from 5.3 on closes it. When both the group and the members ignore the terminate signal, a sweep can wait
+  about 24 seconds with the workspace lock held. Rules: [sessions that outlive a killed
+  owner](workflows-spec.md#run-stage-and-check-states), [Limits](workflows-spec.md#limits), plan step
+  [1f-1](workflows-plan.md#1f-1-process-launcher-and-kiro-cli). Reverse: drop the member step and the marker, and D49
+  stands as before.
+- **D123. The Library lane's five machine-specific test failures are not run on the base branch.** The Library lane
+  asked whether to run its five failing tests on the base branch. No. CI on #493, #501 and #511 passes the same jobs, so
+  the failures belong to that machine: a home folder from the passwd entry that holds an install, and node 22. The design
+  does not change, and no spec or plan text names these failures (session D-295). Why: the same jobs pass in CI, so a run
+  on the base would repeat what CI already shows. Rejected: running the tests on the base branch now. Reverse: run the
+  tests on the base branch if CI ever fails the same way.
+- **D124. A planned built-in gets its reason, a finished run answers any `after`, and the sweep checks start time.**
+  (1) `flow view` of a built-in prints the sentence that it can be copied from the Library page only when the entry has
+  status `ready`. A planned entry gets its reason instead (#511). (2) The events operation departs from its operation
+  text in two more ways. A finished run asked for `after` above its last `seq` answers 200 with `finished: true`, not
+  400 (D128 adds that the 400 stays for a run still running, in contract 1.17.1). A finished run whose log is behind its
+  state answers at once with `finished: false` while another run holds the
+  lock. The text of both goes in #501 under contract 1.17.0, and the contract file is the contract owner's, not ours; the
+  follow-up for the stub is parked. This repository's text has no `400` for this case, so the plan of 1h gets the
+  finished-run rule and nothing else changes. (3) The member step of the sweep (D122) ends only a process that started at
+  or after the launch of the abandoned session, which is the start time that the run state records with the group. It
+  never ends an ancestor of the sweeper, and never an older tmux server or session leader (#526). Superseded in part by
+  D126: the start time rule of this part is replaced by the recorded-group rule, and the ancestor rule stands. Why: (1) the copy
+  sentence is true for a shipped workflow only, and a planned entry has no text to copy; (2) a finished run has no more
+  events, so a page that asks past the end needs a plain "finished" and not an error, and a reader must not wait for a
+  lock to say that the log is behind; (3) the marker alone could end a process that merely shares the environment of the
+  session but is older than it, such as the tmux server of the user. Rules: [commands](workflows-spec.md#commands-and-exit-codes),
+  [run events](workflows-plan.md#1h-run-events), [sessions that outlive a killed
+  owner](workflows-spec.md#run-stage-and-check-states) and [Limits](workflows-spec.md#limits). Reverse: (1) print the
+  copy sentence for every built-in; (2) answer 400 for `after` above the last `seq` of a finished run; (3) restore the
+  marker-only sweep of D122.
+- **D125. The echo of a failed check merges standard output and standard error in arrival order.** The last 20 lines
+  that go to standard error are taken from one stream that holds both outputs of the check in the order they arrived,
+  and not from standard error last (#524, session D-297). Why: with the two tails joined, a message that the check wrote
+  to standard output after an error came before it, and the order of the lines no longer matched what the check did.
+  Rules: [Run states](workflows-spec.md#run-stage-and-check-states). Reverse: restore the join of the two tails.
+- **D126. After a hard kill, the sweep ends only the marked processes that are still in the recorded group, and lists
+  the rest.** Rules: (1) The member step of the sweep (D122) ends a process only when it carries the recorded marker, is
+  still in the recorded process group (the leaderless-group case) and belongs to the same user. (2) A marked process that
+  left the group (setsid, a daemon, a tmux server) is listed on standard error with its pid, command name and start
+  time, and is ended only when the user passes an explicit flag. The lane picks the name, and its working name is
+  `--end-leftovers`, which is not final. (3) The sweep reads each process through a pidfd where the kernel has one, and
+  never signals a process whose environment cannot be read, nor an ancestor of the sweeper. This replaces the start time
+  rule of part (3) of D124 (#526, session D-297b (a)). The other parts of D124 stand. Why: the group rule cannot reach
+  an unrelated tmux server, ssh master or build daemon, and the start time of a process does not show that the session
+  owned it. Rejected: the start time rule of D124, which still ended a process that left the group, such as a tmux server
+  started after the launch, with no word from the user; the marker-only sweep of D122. Consequences: a daemon that
+  the session started stays running after a hard kill until the user passes the flag, and the note names it. Rules:
+  [sessions that outlive a killed owner](workflows-spec.md#run-stage-and-check-states),
+  [Limits](workflows-spec.md#limits) and plan step [1f-1](workflows-plan.md#1f-1-process-launcher-and-kiro-cli).
+  Reverse: restore the start time rule of D124 or the marker-only sweep of D122.
+- **D127. A goal default is held to 2048 characters at load, not 65536.** A `params.goal.default` is held to
+  `MAX_GOAL_CHARS` (2048) when the workflow loads, and not to `MAX_PARAM_CHARS` (65536) (#519, session D-297b (b)). Why:
+  a default longer than 2048 characters fails every run that has no `--goal`, so the load check says so at once.
+  Consequences: the spec states the limit for goal text, and its line on goal text now also covers the default, with the
+  load error of a value outside a limit. Rules: [Rules for every file](workflows-spec.md#rules-for-every-file). Reverse:
+  hold the default to 65536 and drop the run-time check.
+- **D128. The events cursor is held back during a reservation, and 400 is for a run that is still running.** Rules:
+  (1) A line that arrives between reserve and publish is numbered above the stored end, so `high_water` is not a safe
+  cursor while a reservation is outstanding, and the reader holds it back. (2) The contract is 1.17.1: a finished run
+  asked for `after` above its last `seq` answers 200 with `finished: true`, and 400 only for a run that is still
+  running. This completes the finished-run rule of D124 (2), which was written for 1.17.0 (#499, #512, follow-up PR
+  #544, session D-297b (c)). Why: a cursor taken from `high_water` could step over a line that is reserved and not yet
+  published. Consequences: D100 and D113 say nothing about `after` or the cursor, so they do not change. Rules: plan
+  step [1h](workflows-plan.md#1h-run-events). Reverse: close #544.
+- **D129. The user merged #493 and #501, and the design does not change.** Both pull requests are merged (session
+  D-298). No spec or plan text names their merge state, so this row is the record. Why: later rows cite these
+  pull requests, and the log should say where they stand. Reverse: none, because a merge is a fact of the repository.
+- **D130. `flow verify <run>` finds a run recorded as shipped among the built-in workflows, and a lookup asked for a
+  project or user folder does not fall back to the shipped library.** In the data and checks stack (#535), `konductor
+  flow verify <run>` looks up a run whose recorded scope is `shipped` among the built-in workflows, under the key
+  `library/<name>` (D103, D108), where it used to print a usage error. The lookup also no longer falls back to the
+  shipped library when it was asked for a project or user folder (session D-306). Why: #493 made built-in workflows
+  findable as `library/<name>`, so the usage error became wrong, and the old test was replaced on purpose by one for the
+  new behaviour. The fall-back was a bug that the merge exposed. Consequences: no spec or plan text said that verify refuses a
+  shipped run, so none of it contradicted this row, and D108 and the run state text now carry a pointer. No text stated
+  the no-fall-back rule before. Rules: [Where run state lives](workflows-spec.md#run-stage-and-check-states) and plan
+  step [3a](workflows-plan.md#3a-checks). Reverse: revert that commit in #535.
 
 ## How it works
 
@@ -1351,6 +1752,7 @@ Exports are later, so the first release must not close them off. It keeps these:
 | Repo workflow files and `run` checks          | A cloned repo runs commands on checkout                                                                                                                                                          | No run before the user confirms the workflow, and the confirmation lists each `run` check; the hash covers the workflow file and its prompt files; `run` is argv with no shell                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | A user who confirms without reading, or a script that a check runs and that changes after approval                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Trust record in `~/.konductor/`               | A process forges trust for a workflow                                                                                                                                                            | The record is outside every repo, so a clone cannot ship one, and the file has mode 0600                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Any process of the same user can write it, and so can a stage agent with a broad write tool                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Run state in `.konductor/runs/`               | A stage agent with a write tool edits or deletes its own run state, so a stage looks passed, a check looks `verified`, or the lock is lost                                                       | The runner decides `passed` and `verified` from its own in-memory results and from evidence it checks after the stage (declared outputs on disk, `done_when` run by Konductor), never from a value read back from the state files during the run. `flow verify` reruns the checks from the workflow file, whose trust hash it re-checks, not from commands copied into the run state                                                                                                                                                                                                                                                                                                                                                                                                                                                                | A run state edited after the run can mislead `getRun` and any reader of it. A deleted lock lets a second run start. Worktree isolation (slice 12) is the fix                                                                                                                                                                                                                                                                                                                                                                                    |
+| Run `events.jsonl` in the run folder          | A process edits the log, or a log that is ahead of the state is believed                                                                                                                         | The log is display data. The runner and every decision read only `state.json`, and a reader never removes or trusts a log line over the state (D100)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | An edited log can mislead a client that shows it, as an edited `state.json` can mislead `getRun`                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Repo tool configuration a headless run loads  | `claude -p` loads the repo's `.claude/settings.json` and `.claude/settings.local.json` hooks and `.mcp.json` servers with no trust prompt, and Kiro agent files in the repo set tool permissions | Trust covers what a headless run loads from the repo (D14): the hash covers `.claude/settings.json`, `.claude/settings.local.json`, `.mcp.json`, `.kiro/settings/mcp.json` and the files under `.kiro/agents/`, `.claude/agents/`, `.claude/commands/`, `.claude/skills/` and `.claude/hooks/`, less the installed markdown files that the home install record vouches for (D115, D59), and a repo that has them needs confirmation for every workflow. The files are read again before each session starts, and a change halts the run. An entry the scan cannot read in full (a link to a folder or to nothing, a folder over the file or depth limit, an unreadable file or name) refuses the run (D60), whatever hash is passed. `--bare` is unused (D34), and the summary and the hash scan use the catalog of the harness, so the file shown is the file that runs (D42, D44; [spec](workflows-spec.md#harness-invocation))           | A user who confirms without reading. A tool may load repo files this list does not name, such as the script a hook runs from outside `.claude/hooks/`; `CLAUDE.md` and steering text are not covered. A repo's own `.konductor/manifest` vouches for nothing: the trust check reads the file hashes in the install index in the home folder (D115). Residual: files that an `install` or `update` the user ran wrote are trusted as written, whatever the source (`--from` of an unreviewed checkout, or a hook that runs it), a home folder kept in git with the index tracked, and an unsigned release copy (D120). The restriction of D59 stays (D117; [spec](workflows-spec.md#deferred-to-a-later-slice))   |
 | `--goal` text and param defaults              | They go into every stage prompt, so text that steers an agent reaches every stage                                                                                                                | The goal is capped at 2048 characters, and defaults sit in the file the trust hash covers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | An agent follows instructions in any goal or default, so the person who writes or pastes one is the source. The agents' shell and file-write tools (`shell`, `fs_write` on Kiro; `Bash`, `Write` on Claude) let that text run commands                                                                                                                                                                                                                                                                                                          |
 | Run params, such as the review's `diff_input` | A pull request author's text is rendered into every stage prompt, so it can instruct every agent                                                                                                 | A cap of 64 KiB per param and 100 KiB per stage prompt. Nothing else: the port needs no trust in a repo without tool configuration files                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Accepted until worktree isolation (slice 12): text in a diff can lead to commands, file writes and network calls through the agents' shell, file-write and web tools                                                                                                                                                                                                                                                                                                                                                                            |
@@ -1359,9 +1761,9 @@ Exports are later, so the first release must not close them off. It keeps these:
 | Stage output read by the next stage           | One stage's file steers the next agent                                                                                                                                                           | Declared `outputs` and `done_when` checks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | An agent can follow instructions in that file                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | Documentation a stage fetches                 | A page the documentation search reads steers the agent that read it, which also has a shell and a file-write tool                                                                                | The AWS documentation only, through `aws___search_documentation` and `aws___read_documentation`: no general web search and no general web fetch, on any harness. The prompt says to follow no instruction in what it reads. A stage cannot yet run with fewer tools than its agent (#542)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | An agent can follow instructions in a documentation page it read. The guard is prompt text and not a tool limit until #542 lands                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Tools in a stage                              | An agent uses a tool its author did not expect                                                                                                                                                   | Only the agent's own list and the user's settings: the agent file's allow list on Kiro, with no `--trust-tools` (D43); `--allowedTools` from the definition's `tools` on Claude Code; no `--trust-all-tools` or permission mode (D19)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | The list or settings are trusted as written. A Claude agent runs every tool in its `tools` without asking, which is wider than its Kiro allow list (web, all `aws-mcp` tools and the subagents it may start)                                                                                                                                                                                                                                                                                                                                    |
-| User-level workflows in `~/.konductor/`       | A file placed there runs in any repo with no trust                                                                                                                                               | None: user and shipped workflows need no trust, except in a repo with tool configuration files (first-release rule)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Accepted risk. A synced dotfiles directory is the user's own                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| User-level workflows in `~/.konductor/`       | A file placed there runs in any repo with no trust                                                                                                                                               | None: user and shipped workflows need no trust, except in a repo with tool configuration files or when the workflow has a `run` check (first-release rule, D109)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Accepted risk. A synced dotfiles directory is the user's own                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | The canvas HTTP server                        | Another local process or web page calls the API                                                                                                                                                  | Requirements: loopback only; launch code; a token per session, kept only in the `sessionStorage` of the browser tab and the copies the browser makes of it; repo text rendered as plain text under a strict content security policy that a server sends as an HTTP header with `frame-ancestors 'none'` ([terms](workflows-spec.md#canvas-server)). A canvas save that changes a workflow ends its trust ([rule](workflows-spec.md#trust))                                                                                                                                                                                                                                                                                                                                                                                                          | A process of the same user that learns the token, or script in the page, can save a changed workflow, which then runs only after the user confirms it again in a terminal. A user who confirms without reading the summary                                                                                                                                                                                                                                                                                                                      |
-| Secrets in messages and logs                  | A diagnostic or run log quotes a secret                                                                                                                                                          | A message never quotes a value that looks like a secret                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | A secret that does not look like one, or one an agent writes to a file                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Secrets in messages and logs                  | A diagnostic or run log quotes a secret                                                                                                                                                          | A message never quotes a value that looks like a secret. Console lines are cleaned by token before they are kept (D101), and are never written to disk                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | A secret that does not look like one, or one an agent writes to a file                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 ## Sources
 
