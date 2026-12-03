@@ -469,12 +469,20 @@ export function WorkflowCanvas({
         deleteStage(card);
         return;
       }
-      if (selectedLink && asksDelete) {
+      // An edge's keys belong to the edge the key was pressed on, as a card's
+      // do, and only while that edge is the picked one. A press that landed
+      // on another arrow, on Arrow actions or on the bar below would
+      // otherwise move a stage the person was not looking at.
+      const onPickedEdge =
+        event.target instanceof Element &&
+        event.target.closest('.react-flow__edge')?.getAttribute('data-id') ===
+          selectedEdgeId;
+      if (selectedLink && asksDelete && onPickedEdge) {
         event.preventDefault();
         removeLink(selectedLink);
         return;
       }
-      if (selectedOrder && asksDelete) {
+      if (selectedOrder && asksDelete && onPickedEdge) {
         event.preventDefault();
         // A refused ask goes through too: the view holds the reason, and a
         // key press has nothing else to read it from.
@@ -510,6 +518,7 @@ export function WorkflowCanvas({
       orderReason,
       removeLink,
       reorder,
+      selectedEdgeId,
       selectedLink,
       selectedOrder,
     ],
