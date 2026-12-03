@@ -98,11 +98,10 @@ reference.
   `capabilities`, which lists 8 of the 13 operations. A run's state document keeps its `goal`, so `flow run --json`
   prints it too, and a run folder is made with mode 0700 and its `state.json` with 0600; a document from before reads
   with an empty goal.
-- Two more shipped workflows ported from agent SOPs: `library/k-code-cleanup`, which removes generated slop from a
-  branch's changed files and reviews what is left, and `library/k-pre-cr-critique`, which critiques local changes
-  across six dimensions and decides each finding without changing a file. Both are in `workflow-engine/library/`, the
-  canvas Library advertises them as ready entries, and the engine still refuses their later keys because it validates
-  at the first slice.
+- Four more shipped workflows ported from agent SOPs: `library/k-comprehensive-search`, `library/k-context-gathering`,
+  `library/k-code-cleanup` and `library/k-pre-cr-critique`. The Library lists all ten SOPs that are workflows, each
+  planned one with a line saying what it waits for, and the engine still refuses their later keys because it
+  validates at the first slice.
 
 ### Changed
 
