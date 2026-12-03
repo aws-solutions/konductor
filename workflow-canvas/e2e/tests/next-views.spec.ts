@@ -81,7 +81,9 @@ test('saves the text shown after Undo and Redo over a raw edit', async ({
   const typed = `${beforeRaw}# typed over\n`;
   await yaml.fill(typed);
 
-  await canvas.page.keyboard.press('ControlOrMeta+z');
+  // The step is taken from the floor bar: inside the box the browser's own
+  // undo takes back the keystrokes instead, which is the box's to do.
+  await canvas.page.getByRole('button', { name: 'Undo' }).click();
 
   await expect(yaml).toHaveValue(beforeRaw);
   await canvas.page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -89,7 +91,7 @@ test('saves the text shown after Undo and Redo over a raw edit', async ({
   await expect(canvas.page.getByTestId('save-status')).toHaveText('Saved');
   expect(saved).toEqual([beforeRaw]);
 
-  await canvas.page.keyboard.press('ControlOrMeta+Shift+z');
+  await canvas.page.getByRole('button', { name: 'Redo' }).click();
 
   await expect(yaml).toHaveValue(typed);
   await canvas.page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -177,7 +179,7 @@ test('deletes a stage from Properties and focuses its neighbour', async ({
   await expect(name).toHaveValue('draft');
   await expect(name).toBeFocused();
   await expect(canvas.page.getByTestId('designer-live')).toHaveText(
-    'Stage review deleted.',
+    'Deleted stage review. Undo brings it back.',
   );
   await expect(
     properties.getByRole('button', { name: 'Delete stage' }),
@@ -247,20 +249,24 @@ test('shows a diagnostic when the server refuses a save', async ({
   ).toBeDisabled();
 });
 
-test('goes back to the text before an edit, and comes back to it', async ({
+test('takes the whole recipe back a step, and forward again', async ({
   canvas,
 }) => {
   await canvas.page.getByRole('tab', { name: 'Properties' }).click();
-  await canvas.page
+  const name = canvas.page
     .getByRole('tabpanel', { name: 'Properties' })
-    .getByLabel('name', { exact: true })
-    .fill('drafting');
+    .getByLabel('name', { exact: true });
+  await name.fill('drafting');
+  await expect(canvas.page.getByTestId('node-stage-drafting')).toBeVisible();
 
   await canvas.page.getByRole('button', { name: 'Undo' }).click();
 
-  await expect(canvas.page.getByTestId('earlier-text-note')).toBeVisible();
+  await expect(canvas.page.getByTestId('node-stage-draft')).toBeVisible();
+  await expect(name).toHaveValue('draft');
+
   await canvas.page.getByRole('button', { name: 'Redo' }).click();
-  await expect(canvas.page.getByTestId('earlier-text-note')).toHaveCount(0);
+
+  await expect(canvas.page.getByTestId('node-stage-drafting')).toBeVisible();
 });
 
 test('opens the Run view with the default goal of the workflow', async ({

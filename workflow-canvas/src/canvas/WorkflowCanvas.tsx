@@ -26,7 +26,14 @@ import {
   type KeyboardEvent,
   type MouseEvent,
 } from 'react';
-import { DATA_IN, DATA_OUT, type CanvasGraph, type GraphEdge } from '../graph';
+import {
+  DATA_IN,
+  DATA_OUT,
+  SEQUENCE_IN,
+  SEQUENCE_OUT,
+  type CanvasGraph,
+  type GraphEdge,
+} from '../graph';
 import './canvas.css';
 import { AGENT_DRAG_TYPE, STAGE_DRAG_TYPE } from './agent-drag';
 import {
@@ -36,11 +43,18 @@ import {
 } from './aria-labels';
 import { DataLoopEdge } from './DataLoopEdge';
 import { FitWhenGrown } from './FitWhenGrown';
+import { RefreshHandles } from './RefreshHandles';
 import { FloorBar, type FloorProps } from './FloorBar';
 import { IntentNode, StageNode } from './nodes';
 import { ReorderContext } from './reorder-context';
 import { markSelectable } from './selection';
-import { CANVAS_HEIGHT, FIT_OPTIONS, MINIMAP_SIZE, MIN_ZOOM } from './view';
+import {
+  CANVAS_HEIGHT,
+  FIT_OPTIONS,
+  MINIMAP_SIZE,
+  MIN_ZOOM,
+  RECONNECT_RADIUS,
+} from './view';
 
 const NODE_TYPES: NodeTypes = {
   intent: IntentNode,
@@ -74,6 +88,13 @@ const DATA_LABEL_PILL = {
 /** What choosing a stage leads to, which the keyboard instructions say. */
 export type SelectionOpens = 'properties' | 'detail';
 
+/**
+ * How a stage was chosen. A choice with the pointer leaves the focus where
+ * the person put it, on the card; a choice with a key moves it on to what
+ * the choice opens, which is where the keyboard was heading.
+ */
+export type SelectedBy = 'pointer' | 'key';
+
 /** Which stage is selected and what to do when another one is chosen. */
 export interface CanvasSelection {
   /** The id of the selected node. */
@@ -86,9 +107,10 @@ export interface CanvasSelection {
   opens?: SelectionOpens;
   /**
    * Called with the id of the stage node that was clicked, or chosen with
-   * Enter or Space, also when it is the selected one already.
+   * Enter or Space, also when it is the selected one already, and with how
+   * the choice was made.
    */
-  onSelect(nodeId: string): void;
+  onSelect(nodeId: string, by: SelectedBy): void;
   /** Moves focus from a stage problem summary to the full findings. */
   onProblems?(nodeId: string): void;
   /** Opens the workflow parameter editor from the intent card. */
@@ -120,16 +142,53 @@ export interface CanvasInsertion {
   onInsert(index: number, agent: string): void;
 }
 
-/** Moves a stage to another place in the run order. */
+/** Deletes the stage a person asks to delete in the drawing. */
+export interface CanvasDeletion {
+  /**
+   * Called with the id of the stage node that Delete or Backspace was pressed
+   * on. The caller holds the one rule for whether a stage can go and says why
+   * when it cannot, so the drawing asks and does not decide.
+   */
+  onDelete(nodeId: string): void;
+}
+
+/**
+ * Moves a stage to another place in the run order, by dragging a card or by
+ * working the arrows between the cards. An arrow is the order of the stages
+ * drawn, so every ask here is a move of one stage in that list.
+ */
+/** Which arrow an ask was made at: the nodes it runs between. */
+export interface ArrowKey {
+  readonly source: string;
+  readonly target: string;
+}
+
 export interface CanvasReorder {
   /** Why no stage can be moved now. Without it, they can. */
   disabledReason?: string;
+  /**
+   * What the last ask about an arrow said, and the arrow it was asked at. It
+   * is shown only while that arrow is the picked one, so a reason never ends
+   * up beside an arrow it is not about.
+   */
+  note?: ArrowKey & { readonly text: string };
   /**
    * Called with the id of the node that was dragged and the place it was
    * dropped at, counting the cards as they stand. The caller works out the
    * place in the list and may refuse the move with a reason of its own.
    */
   onMove(nodeId: string, index: number): void;
+  /**
+   * Called to run the stage of `nodeId` right after the node the arrow comes
+   * from, which is a stage card or the intent. It answers a drag between two
+   * run-order dots, an arrow whose end was dragged onto another card, and
+   * the "Move after" item of an arrow's menu. `at` is the arrow the ask was
+   * made at, for an ask made at one; a drag is made at no arrow, and its
+   * refusal belongs above the drawing with the other refused moves.
+   */
+  onAfter(afterNodeId: string, nodeId: string, at?: ArrowKey): void;
+  /** Called to run the stage of `nodeId` last, which cuts it out of its place. */
+  onToEnd(nodeId: string, at: ArrowKey): void;
 }
 
 function stageElements(root: HTMLElement): HTMLElement[] {
@@ -150,6 +209,33 @@ function dropIndex(root: HTMLElement, y: number): number {
   return found < 0 ? stages.length : found;
 }
 
+/**
+ * Moves the focus on once the card whose stage was asked to go has gone: to
+ * the card that took its place, or to the one before it, or to the drawing
+ * itself when the card deleted was the only one left in it.
+ *
+ * The drawing loses the card a render after the ask, so this waits for it,
+ * and an ask that was refused leaves the card where it is and the focus with
+ * it. Three frames are plenty for the render and bound the wait.
+ */
+function focusWhenGone(
+  root: HTMLElement,
+  nodeId: string,
+  place: number,
+  tries = 3,
+): void {
+  const stages = stageElements(root);
+  if (stages.some((stage) => stage.dataset.id === nodeId)) {
+    if (tries > 0) {
+      requestAnimationFrame(() =>
+        focusWhenGone(root, nodeId, place, tries - 1),
+      );
+    }
+    return;
+  }
+  (stages[place] ?? stages[place - 1] ?? root).focus();
+}
+
 function markDrop(root: HTMLElement, index?: number): void {
   const stages = stageElements(root);
   for (const stage of stages) {
@@ -166,14 +252,16 @@ function markDrop(root: HTMLElement, index?: number): void {
  * moves no node itself; with `reorder`, a card is dragged by its grip to
  * change the order of the stages. With `linking`, stage data ports can be connected and
  * selected data edges can be deleted. With `selection`, a stage can be chosen
- * by a click, Enter or Space; without it the canvas is read-only. Each node
- * can be reached with the Tab key, which also brings it into view.
+ * by a click, Enter or Space; without it the canvas is read-only. With
+ * `deletion`, Delete or Backspace on a card asks for that stage to go. Each
+ * node can be reached with the Tab key, which also brings it into view.
  */
 export function WorkflowCanvas({
   graph,
   selection,
   insertion,
   linking,
+  deletion,
   reorder,
   floor,
   fill = false,
@@ -182,6 +270,8 @@ export function WorkflowCanvas({
   selection?: CanvasSelection;
   insertion?: CanvasInsertion;
   linking?: CanvasLinking;
+  /** Deletes a stage from the drawing. Without it, no key deletes one. */
+  deletion?: CanvasDeletion;
   /** Moves a stage in the run order. Without it, no card can be dragged. */
   reorder?: CanvasReorder;
   /** The bar above the drawing. Without it the drawing has none. */
@@ -201,6 +291,10 @@ export function WorkflowCanvas({
   const onChecks = selection?.onChecks;
   const root = useRef<HTMLDivElement>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string>();
+  // A run-order arrow can be picked, and so acted on, only where the order
+  // can be changed. Elsewhere there is nothing an arrow could do.
+  const orderEdits = reorder !== undefined;
+  const orderReason = reorder?.disabledReason;
   // A data edge can be picked, and so acted on, only on a canvas that links.
   // A drawing without `linking` has nothing to do with one, so it must not
   // offer the edge menu or a Delete link action that could only do nothing.
@@ -243,6 +337,58 @@ export function WorkflowCanvas({
     },
     [deleteReason, linking],
   );
+  // Deletes the stage of the card the key was pressed on, and moves the focus
+  // on once that card has gone. The card may stay: a recipe keeps its last
+  // stage, and a frozen recipe or one with a save in flight takes no change.
+  const deleteStage = useCallback(
+    (card: HTMLElement) => {
+      const nodeId = card.dataset.id;
+      if (nodeId === undefined || !deletion) return;
+      const held = root.current ?? document.body;
+      const place = stageElements(held).indexOf(card);
+      deletion.onDelete(nodeId);
+      requestAnimationFrame(() => focusWhenGone(held, nodeId, place));
+    },
+    [deletion],
+  );
+  const selectedOrder = orderEdits
+    ? graph.edges.find(
+        (edge) => edge.id === selectedEdgeId && edge.output === undefined,
+      )
+    : undefined;
+  // The stage the selected arrow points at: the one every ask about that
+  // arrow moves, since an arrow says which stage runs next.
+  const movedByArrow = graph.nodes.find(
+    (node) => node.id === selectedOrder?.target && node.type === 'stage',
+  );
+  const movedName =
+    movedByArrow?.type === 'stage' ? movedByArrow.data.name : undefined;
+  // What the menu of the selected arrow offers: every other stage to run it
+  // after, and the end of the run. The stage it already follows is left out,
+  // because picking it would ask for the order it is in.
+  // The reason shown beside the arrow: the last ask's, and only while the
+  // arrow it was asked at is still the picked one.
+  const note = reorder?.note;
+  const arrowNote =
+    note !== undefined &&
+    selectedOrder !== undefined &&
+    note.source === selectedOrder.source &&
+    note.target === selectedOrder.target
+      ? note.text
+      : undefined;
+  const afterItems = useMemo(
+    () =>
+      selectedOrder === undefined
+        ? []
+        : graph.nodes.flatMap((node) =>
+            node.type === 'stage' &&
+            node.id !== selectedOrder.target &&
+            node.id !== selectedOrder.source
+              ? [{ id: `after:${node.id}`, text: node.data.name }]
+              : [],
+          ),
+    [graph.nodes, selectedOrder],
+  );
   const edges = useMemo(
     () =>
       graph.edges.map((edge) =>
@@ -254,6 +400,11 @@ export function WorkflowCanvas({
               deletable: deleteReason(edge) === undefined,
               focusable: true,
               selectable: true,
+              // A data link is drawn from the prompt that names the output,
+              // not from the stage list, so neither of its ends moves a
+              // stage. Saying so here is what keeps the handles off it: a
+              // canvas-wide default would put them on every edge.
+              reconnectable: false,
               selected: edge.id === selectedEdgeId,
             }
           : {
@@ -261,12 +412,17 @@ export function WorkflowCanvas({
               ...(edge.output
                 ? { ...DATA_LABEL_PILL, className: 'wf-data-edge' }
                 : {}),
+              // An arrow holds nothing of its own to delete: React Flow must
+              // not take it out of the drawing, because the stage list is
+              // what draws it. The keys and the menu move a stage instead.
               deletable: false,
-              focusable: false,
-              selectable: false,
+              focusable: edge.output === undefined && orderEdits,
+              selectable: edge.output === undefined && orderEdits,
+              reconnectable: edge.output === undefined && orderEdits,
+              selected: edge.id === selectedEdgeId,
             },
       ),
-    [deleteReason, graph.edges, links, selectedEdgeId],
+    [deleteReason, graph.edges, links, orderEdits, selectedEdgeId],
   );
   const nodes = useMemo(
     () => (onSelect ? markSelectable(graph.nodes, selectedId) : graph.nodes),
@@ -290,9 +446,16 @@ export function WorkflowCanvas({
       }
       if (onParams && target.closest('[data-intent-params="true"]')) {
         onParams();
+        return;
       }
+      // Choosing a card asks for its keys every time, not only when the
+      // choice changes: React Flow reports no selection change for the card
+      // that is picked already, and that card's Delete and Move controls are
+      // in Properties, which the ask is what opens.
+      const card = target.closest<HTMLElement>('.react-flow__node-stage');
+      if (onSelect && card) onSelect(card.dataset.id ?? '', 'pointer');
     },
-    [onChecks, onParams, onProblems],
+    [onChecks, onParams, onProblems, onSelect],
   );
   // The nodes carry React Flow's `nokey` class (see markSelectable), so it
   // leaves their keys alone: Escape no longer drops focus, and a key is not
@@ -300,12 +463,33 @@ export function WorkflowCanvas({
   // also when it is the selected one already.
   const onKeyDown = useCallback(
     (event: KeyboardEvent<HTMLDivElement>) => {
-      if (
-        selectedLink &&
-        (event.key === 'Delete' || event.key === 'Backspace')
-      ) {
+      const asksDelete = event.key === 'Delete' || event.key === 'Backspace';
+      // The key acts on the card it was pressed on, which is the card the
+      // person is looking at. Nothing on a card is typed into, so no keys of
+      // a text box are taken here.
+      const card =
+        event.target instanceof HTMLElement &&
+        event.target.classList.contains('react-flow__node-stage')
+          ? event.target
+          : undefined;
+      if (asksDelete && card && deletion) {
+        event.preventDefault();
+        deleteStage(card);
+        return;
+      }
+      if (selectedLink && asksDelete) {
         event.preventDefault();
         removeLink(selectedLink);
+        return;
+      }
+      if (selectedOrder && asksDelete) {
+        event.preventDefault();
+        // A refused ask goes through too: the view holds the reason, and a
+        // key press has nothing else to read it from.
+        reorder?.onToEnd(selectedOrder.target, {
+          source: selectedOrder.source,
+          target: selectedOrder.target,
+        });
         return;
       }
       const node = event.target;
@@ -324,9 +508,19 @@ export function WorkflowCanvas({
       if (!node.classList.contains('react-flow__node-stage')) return;
       if (event.key !== 'Enter' && event.key !== ' ') return;
       event.preventDefault();
-      onSelect(node.dataset.id ?? '');
+      onSelect(node.dataset.id ?? '', 'key');
     },
-    [onProblems, onSelect, removeLink, selectedLink],
+    [
+      deleteStage,
+      deletion,
+      onProblems,
+      onSelect,
+      orderReason,
+      removeLink,
+      reorder,
+      selectedLink,
+      selectedOrder,
+    ],
   );
   const onEdgesChange = useCallback((changes: EdgeChange[]) => {
     setSelectedEdgeId((current) => {
@@ -342,7 +536,11 @@ export function WorkflowCanvas({
   const onNodesChange = useCallback(
     (changes: NodeChange[]) => {
       for (const change of changes) {
-        if (change.type === 'select' && change.selected) onSelect?.(change.id);
+        // React Flow reports a selection change for a click; Enter and Space
+        // are this canvas's own, and are answered above.
+        if (change.type === 'select' && change.selected) {
+          onSelect?.(change.id, 'pointer');
+        }
       }
     },
     [onSelect],
@@ -403,17 +601,45 @@ export function WorkflowCanvas({
 
   const onConnect = useCallback(
     (connection: Connection) => {
+      const { source, target, sourceHandle, targetHandle } = connection;
+      if (!source || !target) return;
       if (
-        connection.source &&
-        connection.target &&
-        connection.sourceHandle === DATA_OUT &&
-        connection.targetHandle === DATA_IN &&
+        sourceHandle === DATA_OUT &&
+        targetHandle === DATA_IN &&
         linking?.disabledReason === undefined
       ) {
-        linking?.onLink?.(connection.source, connection.target);
+        linking?.onLink?.(source, target);
+        return;
+      }
+      // Joining two run-order dots says "run that stage right after this
+      // one", which moves a stage in the list. A run-order dot draws no data
+      // link, whichever dot the drag started from.
+      if (
+        sourceHandle === SEQUENCE_OUT &&
+        targetHandle === SEQUENCE_IN &&
+        orderReason === undefined
+      ) {
+        reorder?.onAfter(source, target);
       }
     },
-    [linking],
+    [linking, orderReason, reorder],
+  );
+  // Dragging either end of an arrow onto another card says the same thing as
+  // drawing it: the stage the arrow points at runs right after the one it
+  // comes from.
+  const onReconnect = useCallback(
+    (old: Edge, connection: Connection) => {
+      const { source, target, sourceHandle, targetHandle } = connection;
+      if (!source || !target) return;
+      // Only a run-order arrow moves a stage. A data edge is left alone
+      // whatever it was dragged onto, so dragging one can never reorder.
+      const dragged = graph.edges.find((edge) => edge.id === old.id);
+      if (dragged === undefined || dragged.output !== undefined) return;
+      if (sourceHandle !== SEQUENCE_OUT || targetHandle !== SEQUENCE_IN) return;
+      if (orderReason !== undefined) return;
+      reorder?.onAfter(source, target);
+    },
+    [graph.edges, orderReason, reorder],
   );
   const onEdgesDelete = useCallback(
     (deleted: Edge[]) => {
@@ -423,19 +649,29 @@ export function WorkflowCanvas({
     },
     [graph.edges, removeLink],
   );
+  // Whether this canvas does anything with the edge that was clicked: a data
+  // link where it links, a run-order arrow where it reorders.
+  const picks = useCallback(
+    (edge: Edge) =>
+      graph.edges.some(
+        (one) =>
+          one.id === edge.id && (one.output === undefined ? orderEdits : links),
+      ),
+    [graph.edges, links, orderEdits],
+  );
   const onEdgeClick = useCallback(
     (_event: MouseEvent, edge: Edge) => {
-      if (links) setSelectedEdgeId(edge.id);
+      if (picks(edge)) setSelectedEdgeId(edge.id);
     },
-    [links],
+    [picks],
   );
   const onEdgeContextMenu = useCallback(
     (event: MouseEvent, edge: Edge) => {
-      if (!links) return;
+      if (!picks(edge)) return;
       event.preventDefault();
       setSelectedEdgeId(edge.id);
     },
-    [links],
+    [picks],
   );
 
   const selectedDeleteReason = deleteReason(selectedLink);
@@ -455,6 +691,10 @@ export function WorkflowCanvas({
           className="wf-canvas"
           role="region"
           aria-label="Recipe graph"
+          /* The focus lands here when the last card of the drawing goes, so
+             it stays inside the drawing rather than falling to the page. It
+             is no tab stop: -1 keeps it out of the tab order. */
+          tabIndex={-1}
           onClick={onClick}
           onKeyDown={onKeyDown}
           onDragOver={onDragOver}
@@ -469,6 +709,53 @@ export function WorkflowCanvas({
             className={`wf-canvas-flow${fill ? ' wf-canvas-flow-fill' : ''}`}
             {...(fill ? {} : { style: { height: CANVAS_HEIGHT } })}
           >
+            {selectedOrder && movedName !== undefined && (
+              <>
+                <div className="wf-link-menu">
+                  <ButtonDropdown
+                    items={[
+                      {
+                        id: 'end',
+                        text: `Move ${movedName} to the end`,
+                      },
+                      {
+                        id: 'after',
+                        text: `Move ${movedName} after...`,
+                        items: afterItems,
+                        disabled: afterItems.length === 0,
+                      },
+                    ]}
+                    disabled={orderReason !== undefined}
+                    {...(orderReason === undefined
+                      ? {}
+                      : { disabledReason: orderReason })}
+                    onItemClick={({ detail }) => {
+                      const at = {
+                        source: selectedOrder.source,
+                        target: selectedOrder.target,
+                      };
+                      if (detail.id === 'end') {
+                        reorder?.onToEnd(selectedOrder.target, at);
+                        return;
+                      }
+                      const after = detail.id.startsWith('after:')
+                        ? detail.id.slice('after:'.length)
+                        : undefined;
+                      if (after) {
+                        reorder?.onAfter(after, selectedOrder.target, at);
+                      }
+                    }}
+                  >
+                    Arrow actions
+                  </ButtonDropdown>
+                </div>
+                {arrowNote !== undefined && (
+                  <p className="wf-order-note" data-testid="arrow-note">
+                    {arrowNote}
+                  </p>
+                )}
+              </>
+            )}
             {selectedLink && (
               <div className="wf-link-menu">
                 <ButtonDropdown
@@ -491,13 +778,16 @@ export function WorkflowCanvas({
               defaultEdgeOptions={EDGE_OPTIONS}
               nodesDraggable={false}
               nodesConnectable={
-                linking?.onLink !== undefined &&
-                linking.disabledReason === undefined
+                (linking?.onLink !== undefined &&
+                  linking.disabledReason === undefined) ||
+                (orderEdits && orderReason === undefined)
               }
               elementsSelectable={onSelect !== undefined}
-              edgesFocusable={linking !== undefined}
+              edgesFocusable={links || orderEdits}
               edgesReconnectable={false}
+              reconnectRadius={RECONNECT_RADIUS}
               onConnect={onConnect}
+              onReconnect={onReconnect}
               onEdgesChange={onEdgesChange}
               onEdgesDelete={onEdgesDelete}
               onEdgeClick={onEdgeClick}
@@ -511,6 +801,9 @@ export function WorkflowCanvas({
               fitViewOptions={FIT_OPTIONS}
             >
               <FitWhenGrown count={graph.nodes.length} />
+              <RefreshHandles
+                ids={graph.nodes.map((node) => node.id).join(' ')}
+              />
               <Background
                 variant={BackgroundVariant.Dots}
                 color="var(--wf-canvas-dots)"
