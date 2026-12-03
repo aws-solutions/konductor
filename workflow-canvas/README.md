@@ -314,7 +314,8 @@ plan tests without the user's own `scope_confirmed`, and a run without it stops
 at the confirm stage.
 
 The Library lists its ready entries first and its planned ones after, each group
-by name.
+by workflow name. That is the `library/<name>` id rather than the title on the
+card, so the titles a reader sees are not always in alphabetical order.
 
 The page calls `GET /api/library`, `GET /api/library/{name}` and
 `POST /api/library/{name}/copy`. The local stub serves every SOP ported so far
