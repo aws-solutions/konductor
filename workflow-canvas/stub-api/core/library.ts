@@ -3,6 +3,8 @@
 import { isMap } from 'yaml';
 import { MAX_TEXT_BYTES } from './contract.ts';
 import { ApiError } from './errors.ts';
+import { CODE_CLEANUP_TEXT } from './library-code-cleanup.ts';
+import { PRE_CR_CRITIQUE_TEXT } from './library-pre-cr-critique.ts';
 import { REVIEW_TEXT } from './library-review.ts';
 import { entriesOf, parseDocuments } from './yaml-subset.ts';
 import { checkWorkflowText } from './validator.ts';
@@ -37,6 +39,22 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
     summary: 'Review a pull request for security, integrity, and schema risks.',
     status: 'ready',
     text: REVIEW_TEXT,
+  },
+  {
+    name: 'library/k-code-cleanup',
+    title: 'Code cleanup',
+    summary:
+      "Remove the generated slop from a branch's changed files, then review what is left.",
+    status: 'ready',
+    text: CODE_CLEANUP_TEXT,
+  },
+  {
+    name: 'library/k-pre-cr-critique',
+    title: 'Pre-review code critique',
+    summary:
+      'Critique local changes across six dimensions and decide each finding, changing no file.',
+    status: 'ready',
+    text: PRE_CR_CRITIQUE_TEXT,
   },
   {
     name: 'library/k-design-doc-creation',
