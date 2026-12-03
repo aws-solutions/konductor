@@ -936,6 +936,56 @@ test('restart-all --plan: each job, what it would do, the checks; nothing starte
   assert.equal(calls(env).length, 0);
 });
 
+// ---- run-restart-all.sh: P4's Strands trial of 2026-12-03 23:12 is void (stale key, 0 plant calls; D-368) ----
+
+/** P4 as it ended at 23:12: wave1, strands and read done, the batch done, one strands-usd line for ATTEMPT. */
+function p4Done(env, attempt) {
+  const p4 = path.join(env.DBROOT, 'P4');
+  fs.mkdirSync(path.join(p4, 'steps'), { recursive: true });
+  for (const s of ['wave1', 'read']) fs.writeFileSync(path.join(p4, 'steps', `${s}.done`), '');
+  fs.writeFileSync(path.join(p4, 'steps', 'strands.done'), 'NOT COUNTED: one Strands trial on the host (--not-counted, D-366), USD 0.0073\n');
+  fs.writeFileSync(path.join(p4, 'done'), '');
+  fs.writeFileSync(path.join(p4, 'wave1-spend.tsv'), '2026-12-03T18:08:51Z\t40.8\twave1\texit 0\n');
+  fs.writeFileSync(path.join(p4, 'strands-usd'), `0.0073 ${attempt} NOT COUNTED\n`);
+  fs.writeFileSync(path.join(p4, 'run.log'), '[23:12] batch P4: done\n');
+  return p4;
+}
+const VOID_ATTEMPT = 'strands-attempt-20261203T231211.log';
+
+test('restart-all: the void 23:12 Strands trial is moved aside (never removed), P4 resumes at its Strands step, wave 1 and the spend stay', () => {
+  const { env, ws } = raWorld();
+  const p4 = p4Done(env, VOID_ATTEMPT);
+  const p = run('run-restart-all.sh', env, ['--plan']);
+  assert.equal(p.status, 0, p.stdout + p.stderr);
+  assert.match(p.stdout, /P4: the Strands trial strands-attempt-20261203T231211\.log is void \(errored on a stale bench-strands key, 0 plant calls\): done, steps\/strands\.done and steps\/read\.done would move to \.void-/);
+  assert.match(p.stdout, new RegExp(`P4: would resume at its Strands step \\(wave1 stays done\\): KONDUCTOR_OPS=${ws}/worktrees/debt-batches bash ${ws}/scripts/run-debt-p4\\.sh`));
+  assert.ok(fs.existsSync(path.join(p4, 'done')) && fs.existsSync(path.join(p4, 'steps', 'strands.done')), 'the plan moves nothing');
+  const r = run('run-restart-all.sh', env, []);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const left = fs.readdirSync(p4).concat(fs.readdirSync(path.join(p4, 'steps')).map((f) => `steps/${f}`));
+  assert.ok(!left.includes('done') && !left.includes('steps/strands.done') && !left.includes('steps/read.done'), left.join(' '));
+  assert.ok(left.some((f) => /^done\.void-\d/.test(f)) && left.some((f) => /^steps\/strands\.done\.void-\d/.test(f)) && left.some((f) => /^steps\/read\.done\.void-\d/.test(f)), left.join(' '));
+  assert.ok(left.includes('steps/wave1.done'), 'wave 1 stays done');
+  const usd = fs.readFileSync(path.join(p4, 'strands-usd'), 'utf8').trim().split('\n');
+  assert.equal(usd.length, 2);
+  assert.match(usd[1], /^0 strands-attempt-20261203T231211\.log VOID: errored on a stale bench-strands key \(UnrecognizedClientException\), 0 plant calls; its USD 0\.0073 stays counted as reserved \(D-368\)$/);
+  assert.equal(usd.reduce((s, l) => s + Number(l.split(' ')[0]), 0), 0.0073, 'the USD spend is kept');
+  assert.match(fs.readFileSync(path.join(p4, 'run.log'), 'utf8'), /P4: void Strands trial strands-attempt-20261203T231211\.log moved aside/);
+  assert.ok(starts(env).includes('run-debt-p4.sh'), starts(env).join(' '));
+  // a second restart does nothing more to P4's marks: the VOID line is there
+  const again = run('run-restart-all.sh', env, ['--plan']);
+  assert.doesNotMatch(again.stdout, /is void/);
+});
+
+test('restart-all: a P4 done on any other Strands trial is left done and skipped', () => {
+  const { env } = raWorld();
+  const p4 = p4Done(env, 'strands-attempt-20261204T010101.log');
+  const p = run('run-restart-all.sh', env, ['--plan']);
+  assert.match(p.stdout, /P4: done: skipped/);
+  assert.doesNotMatch(p.stdout, /is void/);
+  assert.ok(fs.existsSync(path.join(p4, 'done')));
+});
+
 // ---- run-restart-all.sh --switch-kp: stop a KP that waits on the old order, move worktrees/ops, start KP again (Fable, 2026-12-02) ----
 
 /** A waiting stand-in KP (the script of worktrees/ops at the old commit), detached, holding KP/wait.lock. Returns its pid. */

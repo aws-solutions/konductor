@@ -76,7 +76,9 @@
 # gate kept, unsandboxed, the verdict asks for a trial not counted only for the sandbox and the host). Wave 1 stays done.
 # Then (Fable's two changes) to 27483f31c: P4's Strands lines and done mark say NOT COUNTED, and the verdict requires the
 # run's HOME to be its own (startup.json homeIsolated). Then (22:08, D-367) to bcf8272f4: no --prepare-only on the Strands
-# paid path, which bench refuses for Strands arms.
+# paid path, which bench refuses for Strands arms. Twelfth restart (P4 ended 23:12 on a void Strands trial, D-368): debt-batches
+# moves to e43b2e939 (the verdict needs a successful run with a plant call; a free sts gate checks the bench-strands key), and
+# the void trial's marks move aside (ra_p4_void below) so P4 resumes at its Strands step only.
 # NEW_HASH is the pass 9 arm e978eb0f999a (built 2026-12-01 from the stack top 289ceaabc, PR 430; pass 8 57e487c3199a is retired and moves aside); NEW_Q and NEW_T hold it. The
 # owner runs this only after Fable's AGREE FREEZE of that hash; set to PENDING, the restart refuses.
 # Test overrides (each needs a test OWN_LOCK, D-332): RA_KP_TO, RA_KP_WORK (--switch-kp), RA_QSTART_WAIT, RA_OLD, RA_OLD_T, RA_NEW_Q, RA_NEW_T, RA_NEW_HASH, RA_FU,
@@ -94,7 +96,7 @@ OLD_T=${RA_OLD_T:-f85074435d36f6488f97699ce5ed89e2d1975c75}
 NEW_Q=${RA_NEW_Q:-f61f2a81c9441d91be12c19c1192436a6beda416}
 NEW_T=${RA_NEW_T:-0e893a58834480d66be191aa30c35380aff093ad}
 NEW_R=${RA_NEW_R:-5d70d484c946b5c6f268155f8de18625fd1389e0}
-NEW_DB=${RA_NEW_DB:-bcf8272f4db0a92be08bf3df433f929ab2dadb9e}
+NEW_DB=${RA_NEW_DB:-e43b2e939910af44d42e6989e29f1d945d9ff5ab}
 NEW_PR=${RA_NEW_PR:-387402af45a71182444c03f0bdad5dd74f08487f}
 # RA_SAFE: the files a move may change under a study's finished runs (the kiro-cli preflight retry), one extended regex.
 RA_SAFE='^bench/(plugins/kiro-cli/harness[.]js|runner/lib/login-check[.]js|runner/lib/transient[.]js|runner/test/kiro-preflight-retry[.]test[.]js|sdk/index[.]js)$'
@@ -338,6 +340,31 @@ ra_move() {
   say "v5q: the old arm ${OLD_HASH:0:12} and its skillprobe runs moved aside (kept); $carried credits carried against skillprobe's 270"
 }
 
+# P4's Strands trial of 2026-12-03 23:12 is void (D-368): its one Bedrock call failed on a stale bench-strands key
+# (UnrecognizedClientException), 0 plant calls, yet the old verdict printed PASS and P4 marked itself done. The restart moves
+# P4's done, steps/strands.done and steps/read.done aside to .void-<stamp> (kept, never removed), logs why in P4's run.log and
+# adds a VOID line of 0 to strands-usd: the USD 0.0073 bench reserved and charged for that call stays counted. wave1 stays
+# done with its 40.8 credits, so P4 resumes at its Strands step only. It acts only while P4 holds no lock, is done, and its
+# strands-usd's last line names this attempt with no VOID line yet, so it runs once.
+P4_VOID=strands-attempt-20261203T231211.log
+# ra_p4_void_due: true when P4's 23:12 trial is still to be voided.
+ra_p4_void_due() {
+  local p=$DBROOT/P4
+  ! held "$p/wait.lock" && [ -e "$p/done" ] && [ -e "$p/steps/strands.done" ] && [ -s "$p/strands-usd" ] \
+    && tail -n 1 "$p/strands-usd" | grep -qF " $P4_VOID NOT COUNTED" && ! grep -qF " $P4_VOID VOID" "$p/strands-usd"
+}
+# ra_p4_void: the move aside, the log line and the VOID ledger line.
+ra_p4_void() {
+  local p=$DBROOT/P4 stamp f
+  stamp=$(date -u +%Y%m%dT%H%M%SZ)
+  for f in done steps/strands.done steps/read.done; do
+    [ ! -e "$p/$f" ] || mv -- "$p/$f" "$p/$f.void-$stamp" || stop "could not move $p/$f aside; nothing started"
+  done
+  echo "0 $P4_VOID VOID: errored on a stale bench-strands key (UnrecognizedClientException), 0 plant calls; its USD 0.0073 stays counted as reserved (D-368)" >> "$p/strands-usd"
+  echo "[$(date -u +%H:%M)] P4: void Strands trial $P4_VOID moved aside (done, steps/strands.done, steps/read.done -> .void-$stamp): it errored on a stale bench-strands key with 0 plant calls (D-368); wave1 stays done; the trial runs again" >> "$p/run.log"
+  say "P4: void Strands trial $P4_VOID moved aside (.void-$stamp); P4 resumes at its Strands step"
+}
+
 # ra_start NAME CHECKOUT SCRIPT [ARGS]: the job's launcher, which detaches the job, in a clean environment.
 ra_start() { db_clean_run KONDUCTOR_WS="$WS" KONDUCTOR_OPS="$WS/$2" bash "$WS/scripts/$3" ${4:-}; }
 
@@ -363,7 +390,11 @@ ra_plan() {
   fi
   n=$(ra_steps_of worktrees/v5p4 "$NEW_Q")
   echo "  queue steps: ${n:-unknown} at ${NEW_Q:0:9}; the waiters wait for: $(for co in worktrees/v5p4 worktrees/refs-split worktrees/study-t-ready worktrees/debt-batches worktrees/plant-runs; do at=$(awk -v c="$co" '$1 == c { print $3 }' <<< "$MOVES"); printf '%s %s; ' "${co#worktrees/}" "$(ra_waits_of "$co" "${at:-HEAD}" | sed 's/^queue: all \([0-9]*\) steps done$/\1/' | paste -sd/ -)"; done)"
+  if ra_p4_void_due; then
+    echo "  P4: the Strands trial $P4_VOID is void (errored on a stale bench-strands key, 0 plant calls): done, steps/strands.done and steps/read.done would move to .void-<stamp> (kept), strands-usd gets a VOID line of 0 (its USD 0.0073 stays counted as reserved)"
+  fi
   while read -r name co s kind args; do
+    if [ "$name" = P4 ] && ra_p4_void_due; then echo "  P4: would resume at its Strands step (wave1 stays done): KONDUCTOR_OPS=$WS/$co bash $WS/scripts/$s${args:+ $args}"; continue; fi
     case "$(job_state "$name" "$kind")" in
       running) if [ "$co" = worktrees/plant-runs ] && ra_plant_switch; then echo "  $name: waiting: would be stopped, then start: KONDUCTOR_OPS=$WS/$co bash $WS/scripts/$s${args:+ $args}"; else echo "  $name: running or waiting: skipped"; fi ;;
       done) echo "  $name: done: skipped" ;;
@@ -434,6 +465,7 @@ ra_restart() {
   why=$(why_not); [ -z "$why" ] || stop "$why; nothing started"
   mkdir -p "$DB"
   ra_move
+  if ra_p4_void_due; then ra_p4_void; fi
   while read -r name co s kind args; do
     case "$(job_state "$name" "$kind")" in
       running) say "$name: running or waiting: skipped"; continue ;;
