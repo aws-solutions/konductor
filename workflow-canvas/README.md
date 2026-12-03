@@ -460,7 +460,10 @@ The page reads that list and greys what the server has not got, rather than show
 [The Library](#the-library) above. Without `getRunEvents` the Run view follows nothing and says so once: "This version
 of Konductor does not report live progress. Open Runs to see how the run ended." The run still starts, still finishes
 and is still listed in the Runs place; there is no banner saying the run is no longer followed, and no **Follow again**
-button that cannot work. Reading stage states back from `getRun` is a separate change.
+button that cannot work. Nothing on the page reads that run's end, so **Run** stays off for the rest of the page's
+life, and its reason says where the outcome is: "The run was started, and this version of Konductor does not report
+how it is going. Open Runs to see how it ended, or reload the page to start another." Reading stage states back from
+`getRun` is a separate change.
 
 To see any of that against the stub, start it with `STUB_WITHOUT` set to the operations its session should leave out.
 The routes stay, so the stub still answers them; only the list changes, and a page that reads the list calls none of
@@ -472,7 +475,11 @@ STUB_WITHOUT=listLibrary,getLibraryWorkflow,copyLibraryWorkflow,createWorkflow,g
 
 Playwright passes the variable through to the stub it starts, so the same setting works for an e2e run.
 `e2e/tests/capabilities.spec.ts` does not need it: it answers `POST /api/session` with the run's own session minus the
-operations under test, so it covers the greyed state against the stub and against a real server alike.
+operations under test, so it covers the greyed state against the stub and against a real server alike, axe in both
+themes included. `e2e/tests/server-capabilities.spec.ts` takes the other side: it answers with the session exactly as
+the server sent it, so the list a server really reports is read by a test and not only by a person at a browser.
+`test-support/e2e-contract-operations.test.ts` keeps the list those specs build a session from equal to the
+`operationId`s of `api/openapi.yaml`.
 
 ### The shared corpus
 

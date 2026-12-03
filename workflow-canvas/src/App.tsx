@@ -212,8 +212,10 @@ export function App({
     [displayed, document],
   );
   // What this server serves, as its session listed it. A control for an
-  // operation it has not got is greyed with the reason, so no call of this
-  // page can bring the server's own 404 sentence back to the person.
+  // operation it has not got is greyed with the reason, and the handler
+  // behind it refuses too, so the usual way to the server's own 404 sentence
+  // is shut. The ports themselves still carry every call, so a new caller
+  // has to read this list as the views do.
   const capabilities = opened?.capabilities;
   const libraryReasons = libraryReasonsOf(capabilities);
   const createReason = createReasonOf(capabilities);

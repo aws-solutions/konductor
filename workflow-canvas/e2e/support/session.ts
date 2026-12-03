@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { API_URL, STUB_LAUNCH_CODE } from '../../playwright.shared';
+import { CONTRACT_OPERATIONS } from './contract-operations';
 
 const SESSION_ENV = 'WC_E2E_SESSION';
 
@@ -37,37 +38,24 @@ export async function openSharedSession(): Promise<void> {
   process.env[SESSION_ENV] = JSON.stringify(await reply.json());
 }
 
+export { CONTRACT_OPERATIONS };
+
 /**
- * Every `operationId` of api/openapi.yaml. The session that these tests give
- * the page lists them all, whichever server the run is against, because a
- * spec routes whatever call it needs: a test that answers the event stream or
- * the library is standing in for a server that has them, and a page that read
- * the real list would refuse to call the route that test just answered.
- * `sessionWithout` is how a spec says a server has not got an operation, and
- * `e2e/tests/capabilities.spec.ts` reads what the page then shows.
+ * The session as the server under test reported it, `capabilities` and all.
+ * `e2e/tests/server-capabilities.spec.ts` drives the page from this one, so
+ * that the list a server really sends is read by something other than a
+ * person at a browser.
  */
-export const CONTRACT_OPERATIONS = [
-  'createSession',
-  'getWorkflow',
-  'saveWorkflow',
-  'checkWorkflow',
-  'startRun',
-  'getRun',
-  'listAgents',
-  'getRunEvents',
-  'listRuns',
-  'listLibrary',
-  'getLibraryWorkflow',
-  'copyLibraryWorkflow',
-  'createWorkflow',
-];
+export function serverSession(): SessionReply {
+  const stored = process.env[SESSION_ENV];
+  if (!stored) throw new Error('The global setup did not open a session.');
+  return JSON.parse(stored) as SessionReply;
+}
 
 /** The session that the global setup opened, serving the whole contract. */
 export function sharedSession(): SessionReply {
-  const stored = process.env[SESSION_ENV];
-  if (!stored) throw new Error('The global setup did not open a session.');
   return {
-    ...(JSON.parse(stored) as SessionReply),
+    ...serverSession(),
     capabilities: [...CONTRACT_OPERATIONS],
   };
 }
