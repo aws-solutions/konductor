@@ -403,9 +403,9 @@ ${[1, 2].map((i) => `D-255-map M${i} map glm-5 - t13-new-${i}`).join('\n')}
 
 function p5World(jobs = P5_JOBS) {
   const w = p3World();
-  // P5 waits for CA, the last of the line P4 -> CC -> OC -> CA -> P5.
-  fs.mkdirSync(path.join(w.env.DBROOT, 'CA'), { recursive: true });
-  fs.writeFileSync(path.join(w.env.DBROOT, 'CA', 'done'), '');
+  // P5 waits for KP, the last of the line P4 -> CC -> OC -> CA -> KP -> P5 (Fable, 2026-12-02).
+  fs.mkdirSync(path.join(w.env.DBROOT, 'KP'), { recursive: true });
+  fs.writeFileSync(path.join(w.env.DBROOT, 'KP', 'done'), '');
   const jf = path.join(w.d, 'jobs.txt');
   fs.writeFileSync(jf, jobs);
   const t13 = path.join(w.d, 't13');
@@ -789,9 +789,9 @@ test('CA: its test overrides need a test lock, and a kit variable set in the she
   }
 });
 
-test('the line after P4: P5 waits for CA, CA for OC, so with P4 done only CC may start', () => {
+test('the line after P4: P5 waits for KP, CA for OC, so with P4 done only CC may start', () => {
   const { env } = p5World();
-  fs.rmSync(path.join(env.DBROOT, 'CA'), { recursive: true });
+  fs.rmSync(path.join(env.DBROOT, 'KP'), { recursive: true });
   fs.mkdirSync(path.join(env.DBROOT, 'P4'), { recursive: true });
   fs.writeFileSync(path.join(env.DBROOT, 'P4', 'done'), '');
   const p5 = run('run-debt-p5.sh', env);
@@ -811,7 +811,7 @@ test('the line after P4: P5 waits for CA, CA for OC, so with P4 done only CC may
 
 const RA_JOBS = [['queue', 'v5p4', 'run-owner-queue.sh'], ['R', 'refs-split', 'run-refs-split.sh'], ['T', 'refs-tail', 'run-study-t.sh'],
   ['P1', 'debt-batches', 'run-debt-p1.sh'], ['P2', 'debt-batches', 'run-debt-p2.sh'], ['P3', 'debt-batches', 'run-debt-p3.sh'], ['P4', 'debt-batches', 'run-debt-p4.sh'],
-  ['CC', 'plant-runs', 'run-cc-plant.sh'], ['OC', 'plant-runs', 'run-oc-plant.sh'], ['CA', 'plant-runs', 'run-cc-arms-resume.sh'], ['ctx', 'ctx-test', 'run-ctx-test.sh']];
+  ['CC', 'plant-runs', 'run-cc-plant.sh'], ['OC', 'plant-runs', 'run-oc-plant.sh'], ['CA', 'plant-runs', 'run-cc-arms-resume.sh'], ['KP', 'ops', 'run-skill-keep-prune.sh'], ['ctx', 'ctx-test', 'run-ctx-test.sh']];
 
 /**
  * A world with a fake workspace whose launchers record their start (and the env they got), the queue's stopped summary,
@@ -836,6 +836,10 @@ function raRepos(d, ws, at, { steps = 9, waits = 9, atOther = 'new' } = {}) {
   };
   fs.mkdirSync(origin);
   git(origin, 'init', '-q');
+  // A stand-in for the waiting KP script: it takes wait.lock, logs its waiting line and sleeps in a child that inherits the lock (as the real one does).
+  const kp = path.join(origin, 'bench', 'ops', 'workspace', 'run-skill-keep-prune.sh');
+  fs.mkdirSync(path.dirname(kp), { recursive: true });
+  fs.writeFileSync(kp, '#!/bin/bash\nmkdir -p "$DBROOT/KP"; exec 7> "$DBROOT/KP/wait.lock"; flock -n 7 || exit 1\necho "[23:57] waiting (owner queue: running; batch before: notstarted); checking every 300s" >> "$DBROOT/KP/run.log"\nsleep 40 &\nwait\n', { mode: 0o755 });
   pin('h-old');
   git(origin, 'add', '.'); git(origin, 'commit', '-q', '-m', 'old');
   const old = git(origin, 'rev-parse', 'HEAD').stdout.trim();
@@ -851,15 +855,15 @@ function raRepos(d, ws, at, { steps = 9, waits = 9, atOther = 'new' } = {}) {
   git(origin, 'checkout', '-q', old);
   const dirs = {};
   // debt-batches and ctx-test move too (2026-12-02: the waiting-script fix and the ctx test's chain wait); they start at `atOther`.
-  for (const name of ['v5p4', 'refs-split', 'refs-tail', 'debt-batches', 'plant-runs', 'ctx-test']) {
+  for (const name of ['v5p4', 'refs-split', 'refs-tail', 'debt-batches', 'plant-runs', 'ctx-test', 'ops']) {
     const v = path.join(ws, 'worktrees', name);
     fs.mkdirSync(path.dirname(v), { recursive: true });
     spawnSync('git', ['clone', '-q', '--no-checkout', origin, v]);
-    const where = ['debt-batches', 'plant-runs', 'ctx-test'].includes(name) ? atOther : at;
+    const where = ['debt-batches', 'plant-runs', 'ctx-test'].includes(name) ? atOther : name === 'ops' ? 'old' : at;
     git(v, 'checkout', '-q', '--detach', where === 'old' ? old : neu);
-    dirs[name] = v;
+    if (name !== 'ops') dirs[name] = v;
   }
-  return { old, neu, fix, dirs };
+  return { old, neu, fix, dirs, ops: path.join(ws, 'worktrees', 'ops') };
 }
 const head = (v) => git(v, 'rev-parse', 'HEAD').stdout.trim();
 
@@ -873,7 +877,7 @@ function raWorld({ queueTakesLock = true, at = 'new', frozen = 'h-new', steps = 
   fs.mkdirSync(path.join(ws, 'scripts'), { recursive: true });
   for (const [, , s] of RA_JOBS) {
     const hold = s === 'run-owner-queue.sh' && queueTakesLock ? `setsid nohup flock '${w.env.QUEUE_LOCK}' sleep 4 > /dev/null 2>&1 < /dev/null &\nsleep 0.3\n` : '';
-    fs.writeFileSync(path.join(ws, 'scripts', s), `#!/bin/sh\n${hold}echo "start ${s} ops=$KONDUCTOR_OPS ws=$KONDUCTOR_WS leak=$LEAK plan=false" >> '${w.env.CALLS}'\necho "${s} started"\n`, { mode: 0o755 });
+    fs.writeFileSync(path.join(ws, 'scripts', s), `#!/bin/sh\n${hold}echo "start ${s} ops=$KONDUCTOR_OPS ws=$KONDUCTOR_WS leak=$LEAK plan=false" >> '${w.env.CALLS}'\necho "${s} args=$*" >> '${w.env.CALLS}.args'\necho "${s} started"\n`, { mode: 0o755 });
   }
   return { ...w, ws, repo, fu, env: { ...w.env, KONDUCTOR_WS: ws, RA_QSTART_WAIT: '10', RA_OLD: repo.old, RA_OLD_T: repo.old, RA_NEW_Q: repo.neu, RA_NEW_T: repo.neu, RA_NEW_R: repo.neu, RA_NEW_DB: repo.neu, RA_NEW_PR: repo.neu, RA_NEW_CTX: repo.neu, RA_NEW_HASH: 'h-new', RA_FU: fu, RA_CT: path.join(w.d, 'ct') } };
 }
@@ -885,11 +889,85 @@ test('restart-all --plan: each job, what it would do, the checks; nothing starte
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, new RegExp(`queue: would start: KONDUCTOR_OPS=${ws}/worktrees/v5p4 bash ${ws}/scripts/run-owner-queue\\.sh`));
   assert.match(r.stdout, new RegExp(`CA: would start: KONDUCTOR_OPS=${ws}/worktrees/plant-runs bash ${ws}/scripts/run-cc-arms-resume\\.sh`));
+  assert.match(r.stdout, new RegExp(`CA: would start[^\\n]*\\n  KP: would start: KONDUCTOR_OPS=${ws}/worktrees/ops bash ${ws}/scripts/run-skill-keep-prune\\.sh stages\\n`), 'KP follows CA and starts with its stages argument');
   assert.match(r.stdout, /check: no paid step runs, PATH, checkouts at their pins and clean, launchers: ok/);
   assert.equal(calls(env).length, 0);
 });
 
-test('restart-all: starts the queue first and waits for its lock, then R, T, P1 to P4, CC and CA; a waiting OC and a done batch are skipped', async () => {
+// ---- run-restart-all.sh --switch-kp: stop a KP that waits on the old order, move worktrees/ops, start KP again (Fable, 2026-12-02) ----
+
+/** A waiting stand-in KP (the script of worktrees/ops at the old commit), detached, holding KP/wait.lock. Returns its pid. */
+async function kpWaiting(world) {
+  const script = path.join(world.repo.ops, 'bench', 'ops', 'workspace', 'run-skill-keep-prune.sh');
+  const child = require('node:child_process').spawn('bash', [script, 'stages', '--foreground'], { env: { ...process.env, DBROOT: world.env.DBROOT }, detached: true, stdio: 'ignore' });
+  child.unref();
+  for (let i = 0; i < 50 && !fs.existsSync(path.join(world.env.DBROOT, 'KP', 'run.log')); i++) await new Promise((ok) => setTimeout(ok, 100));
+  return child.pid;
+}
+const alive = (pid) => { try { return !/^\d+ \([^)]*\) Z/.test(fs.readFileSync(`/proc/${pid}/stat`, 'utf8')); } catch { return false; } };
+const switchEnv = (w) => ({ ...w.env, RA_KP_TO: w.repo.neu, RA_KP_WORK: path.join(w.d, 'kpwork') });
+const reap = (pid) => { try { process.kill(-pid); } catch { /* gone */ } };
+
+test('restart-all --switch-kp --plan: names the KP process, its waiting line, the empty work folder, the move of worktrees/ops and the start; kills and moves nothing', async () => {
+  const w = raWorld();
+  const pid = await kpWaiting(w);
+  try {
+    const r = run('run-restart-all.sh', switchEnv(w), ['--switch-kp', '--plan']);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, new RegExp(`KP: pid ${pid} would be stopped`));
+    assert.match(r.stdout, /KP log: the last line is the waiting line: ok/);
+    assert.match(r.stdout, /KP work folder \S+ is empty \(nothing spent\): ok/);
+    assert.match(r.stdout, new RegExp(`worktrees/ops: would move ${w.repo.old.slice(0, 9)} -> ${w.repo.neu.slice(0, 9)} by fast-forward`));
+    assert.match(r.stdout, /KP: would start: KONDUCTOR_OPS=\S+\/worktrees\/ops bash \S+\/scripts\/run-skill-keep-prune\.sh stages/);
+    assert.ok(alive(pid), '--plan kills nothing');
+    assert.equal(head(w.repo.ops), w.repo.old);
+    assert.equal(calls(w.env).length, 0);
+  } finally { reap(pid); }
+});
+
+test('restart-all --switch-kp: stops the waiting KP and its sleeping child, finds wait.lock free, fast-forwards worktrees/ops, starts KP with stages', async () => {
+  const w = raWorld();
+  const pid = await kpWaiting(w);
+  try {
+    const r = run('run-restart-all.sh', switchEnv(w), ['--switch-kp']);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.ok(!alive(pid), 'the KP process is stopped');
+    assert.equal(spawnSync('flock', ['-n', path.join(w.env.DBROOT, 'KP', 'wait.lock'), 'true']).status, 0, 'wait.lock is free');
+    assert.equal(head(w.repo.ops), w.repo.neu);
+    assert.deepEqual(starts(w.env), ['run-skill-keep-prune.sh']);
+    assert.match(calls(w.env)[0], /ops=\S+\/worktrees\/ops /);
+    assert.match(fs.readFileSync(`${w.env.CALLS}.args`, 'utf8'), /^run-skill-keep-prune\.sh args=stages$/m);
+  } finally { reap(pid); }
+});
+
+test('restart-all --switch-kp refuses, killing, moving and starting nothing: a KP past its waiting line, a work folder with files, a dirty or busy worktrees/ops, a target that is not ahead', async () => {
+  const cases = [
+    ['a log whose last line is not the waiting line', async (w) => { fs.appendFileSync(path.join(w.env.DBROOT, 'KP', 'run.log'), '[00:10] step author: start\n'); }, /KP log: the last line is not the waiting line/],
+    ['a work folder with files', async (w) => { fs.mkdirSync(path.join(w.d, 'kpwork')); fs.writeFileSync(path.join(w.d, 'kpwork', 'x'), 'x'); }, /KP work folder \S+ is not empty/],
+    ['a dirty worktrees/ops', async (w) => { fs.writeFileSync(path.join(w.repo.ops, 'stray.txt'), 'x'); }, /worktrees\/ops has local changes/],
+    ['another process in worktrees/ops', async (w) => {
+      const c = require('node:child_process').spawn('bash', ['-c', 'sleep 30; :', path.join(w.repo.ops, 'marker')], { detached: true, stdio: 'ignore' });
+      c.unref(); w.extra = c.pid; await new Promise((ok) => setTimeout(ok, 200));
+    }, /another process runs from worktrees\/ops/],
+    ['a target that is not ahead', async (w) => { git(w.repo.ops, 'checkout', '-q', '--detach', w.repo.neu); w.targetOld = true; }, /is not ahead of worktrees\/ops/],
+  ];
+  for (const [name, setup, want] of cases) {
+    const w = raWorld();
+    const pid = await kpWaiting(w);
+    try {
+      await setup(w);
+      const before = head(w.repo.ops);
+      const r = run('run-restart-all.sh', { ...switchEnv(w), ...(w.targetOld ? { RA_KP_TO: w.repo.old } : {}) }, ['--switch-kp']);
+      assert.equal(r.status, 1, `${name}: ${r.stdout}${r.stderr}`);
+      assert.match(r.stdout, want, name);
+      assert.ok(alive(pid), `${name}: KP not killed`);
+      assert.equal(head(w.repo.ops), before, `${name}: ops not moved`);
+      assert.equal(calls(w.env).length, 0, `${name}: nothing started`);
+    } finally { reap(pid); if (w.extra) reap(w.extra); }
+  }
+});
+
+test('restart-all: starts the queue first and waits for its lock, then R, T, P1 to P4, CC, CA and KP; a waiting OC and a done batch are skipped', async () => {
   const { env, ws } = raWorld();
   // OC already waits: it holds its wait.lock. P3 is done.
   fs.mkdirSync(path.join(env.DBROOT, 'OC'), { recursive: true });
@@ -900,10 +978,12 @@ test('restart-all: starts the queue first and waits for its lock, then R, T, P1 
     await new Promise((ok) => setTimeout(ok, 300));
     const r = run('run-restart-all.sh', { ...env, LEAK: 'yes' }, []);
     assert.equal(r.status, 0, r.stdout + r.stderr);
-    assert.deepEqual(starts(env), ['run-owner-queue.sh', 'run-refs-split.sh', 'run-study-t.sh', 'run-debt-p1.sh', 'run-debt-p2.sh', 'run-debt-p4.sh', 'run-cc-plant.sh', 'run-cc-arms-resume.sh', 'run-ctx-test.sh']);
+    assert.deepEqual(starts(env), ['run-owner-queue.sh', 'run-refs-split.sh', 'run-study-t.sh', 'run-debt-p1.sh', 'run-debt-p2.sh', 'run-debt-p4.sh', 'run-cc-plant.sh', 'run-cc-arms-resume.sh', 'run-skill-keep-prune.sh', 'run-ctx-test.sh']);
+    assert.match(fs.readFileSync(`${env.CALLS}.args`, 'utf8'), /^run-skill-keep-prune\.sh args=stages$/m);
     for (const l of calls(env)) assert.match(l, new RegExp(` ops=${ws}/worktrees/\\S+ ws=${ws} leak= plan=false$`));
     assert.match(calls(env)[0], /ops=\S+\/worktrees\/v5p4 /);
-    assert.match(calls(env).at(-2), /ops=\S+\/worktrees\/plant-runs /);
+    assert.match(calls(env).at(-3), /ops=\S+\/worktrees\/plant-runs /);
+    assert.match(calls(env).at(-2), /ops=\S+\/worktrees\/ops /, 'KP starts after CA');
     assert.match(calls(env).at(-1), /ops=\S+\/worktrees\/ctx-test /, 'the ctx test starts last and waits for the whole chain');
     assert.match(r.stdout, /queue: holds its lock[\s\S]*OC: running or waiting: skipped[\s\S]*restart done/);
     assert.match(r.stdout, /P3: done: skipped/);
@@ -1028,7 +1108,7 @@ test('restart-all is safe to run again: a checkout behind its target moves forwa
   assert.ok(fs.existsSync(path.join(fu, 'v5q', 'plan.json')), 'the done v5q arm is not moved aside');
   // Second run: every job now holds its lock (as started jobs do) or is done: nothing starts, nothing moves.
   fs.writeFileSync(env.CALLS, '');
-  const locks = [path.join(env.RR, 'wait.lock'), path.join(env.RT, 'wait.lock'), ...['P1', 'P2', 'P3', 'P4', 'CC', 'OC', 'CA'].map((b) => path.join(env.DBROOT, b, 'wait.lock')), path.join(env.RA_CT, 'wait.lock')];
+  const locks = [path.join(env.RR, 'wait.lock'), path.join(env.RT, 'wait.lock'), ...['P1', 'P2', 'P3', 'P4', 'CC', 'OC', 'CA', 'KP'].map((b) => path.join(env.DBROOT, b, 'wait.lock')), path.join(env.RA_CT, 'wait.lock')];
   for (const l of locks) fs.mkdirSync(path.dirname(l), { recursive: true });
   const holders = [env.QUEUE_LOCK, ...locks].map((l) => require('node:child_process').spawn('flock', [l, 'sleep', '8'], { stdio: 'ignore' }));
   try {
@@ -1067,7 +1147,7 @@ test('restart-all moves a checkout under study R\'s runs only to a commit that t
 
 // While the context-fix test runs it holds the queue lock and its own: the restart starts the waiters behind it, moves nothing it runs
 // from, and starts no second ctx test.
-test('restart-all while the ctx test runs: R, T, P1 to P4, CC, OC and CA start as waiters; the queue and the ctx test are skipped', async () => {
+test('restart-all while the ctx test runs: R, T, P1 to P4, CC, OC, CA and KP start as waiters; the queue and the ctx test are skipped', async () => {
   const w = raWorld();
   fs.mkdirSync(w.env.RA_CT, { recursive: true });
   const holders = [w.env.QUEUE_LOCK, path.join(w.env.RA_CT, 'wait.lock')].map((l) => require('node:child_process').spawn('flock', [l, 'sleep', '8'], { stdio: 'ignore' }));
@@ -1077,7 +1157,7 @@ test('restart-all while the ctx test runs: R, T, P1 to P4, CC, OC and CA start a
     assert.match(plan.stdout, /queue: running or waiting: skipped[\s\S]*R: would start[\s\S]*CA: would start[\s\S]*ctx: running or waiting: skipped/);
     const r = run('run-restart-all.sh', w.env, []);
     assert.equal(r.status, 0, r.stdout + r.stderr);
-    assert.deepEqual(starts(w.env), ['run-refs-split.sh', 'run-study-t.sh', 'run-debt-p1.sh', 'run-debt-p2.sh', 'run-debt-p3.sh', 'run-debt-p4.sh', 'run-cc-plant.sh', 'run-oc-plant.sh', 'run-cc-arms-resume.sh']);
+    assert.deepEqual(starts(w.env), ['run-refs-split.sh', 'run-study-t.sh', 'run-debt-p1.sh', 'run-debt-p2.sh', 'run-debt-p3.sh', 'run-debt-p4.sh', 'run-cc-plant.sh', 'run-oc-plant.sh', 'run-cc-arms-resume.sh', 'run-skill-keep-prune.sh']);
   } finally { for (const h of holders) h.kill(); }
 });
 

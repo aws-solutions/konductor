@@ -7,9 +7,11 @@
 #
 #   bash run-restart-all.sh --plan   free: each job, its checkout, its state and what would happen; starts nothing
 #   bash run-restart-all.sh          the restart
+#   bash run-restart-all.sh --switch-kp [--plan]   stop the waiting KP batch (only while its log's last line is the waiting line and its
+#                                    work folder is empty), fast-forward worktrees/ops to this script's commit (clean and unused only), start KP again
 #
 # Order: the owner queue (worktrees/v5p4), study R (worktrees/refs-split), study T (worktrees/refs-tail), P1 to P4
-# (worktrees/debt-batches), then CC, OC and CA (worktrees/plant-runs). Each starts through its workspace launcher
+# (worktrees/debt-batches), then CC, OC and CA (worktrees/plant-runs), then KP (worktrees/ops, `stages`). Each starts through its workspace launcher
 # (<workspace>/scripts/<script>, make-launchers.sh) with KONDUCTOR_OPS naming its checkout, in a clean environment
 # (db_clean_run), and detaches itself; each then waits for the ones before it as it always does. A job that is running
 # or waiting (it holds its lock) is skipped, so a waiting OC is never started twice; a job that is done is skipped.
@@ -50,7 +52,7 @@
 # 94187d16d). Only worktrees/debt-batches moves; the others stay at their pins.
 # NEW_HASH is the pass 9 arm e978eb0f999a (built 2026-12-01 from the stack top 289ceaabc, PR 430; pass 8 57e487c3199a is retired and moves aside); NEW_Q and NEW_T hold it. The
 # owner runs this only after Fable's AGREE FREEZE of that hash; set to PENDING, the restart refuses.
-# Test overrides (each needs a test OWN_LOCK, D-332): RA_QSTART_WAIT, RA_OLD, RA_OLD_T, RA_NEW_Q, RA_NEW_T, RA_NEW_HASH, RA_FU,
+# Test overrides (each needs a test OWN_LOCK, D-332): RA_KP_TO, RA_KP_WORK (--switch-kp), RA_QSTART_WAIT, RA_OLD, RA_OLD_T, RA_NEW_Q, RA_NEW_T, RA_NEW_HASH, RA_FU,
 # and lib.sh's (QDIR, QUEUE_LOCK, RR, RT, DBROOT, HOST_CHECK, GIT_CHECK).
 set -u -o pipefail
 
@@ -87,7 +89,7 @@ worktrees/plant-runs - $NEW_PR crew/mate/plant-runs-svc plant
 worktrees/ctx-test - $NEW_CTX feat/bench-pilot-nk ctx"
 # Checkouts that must be at a fixed commit and are never moved (none now: every checkout is in MOVES).
 PINS=''
-# The jobs in order: name, checkout, launcher, how to tell it is running (its lock), how to tell it is done.
+# The jobs in order: name, checkout, launcher, how to tell it is running (its lock), how to tell it is done, then the launcher's arguments if any.
 JOBS='queue worktrees/v5p4 run-owner-queue.sh queue
 R worktrees/refs-split run-refs-split.sh R
 T worktrees/refs-tail run-study-t.sh T
@@ -98,6 +100,7 @@ P4 worktrees/debt-batches run-debt-p4.sh batch
 CC worktrees/plant-runs run-cc-plant.sh batch
 OC worktrees/plant-runs run-oc-plant.sh batch
 CA worktrees/plant-runs run-cc-arms-resume.sh batch
+KP worktrees/ops run-skill-keep-prune.sh batch stages
 ctx worktrees/ctx-test run-ctx-test.sh ctx'
 
 # job_state NAME KIND: running (it holds its lock: running or waiting), done, or todo.
@@ -254,8 +257,8 @@ ra_move() {
   say "v5q: the old arm ${OLD_HASH:0:12} and its skillprobe runs moved aside (kept); $carried credits carried against skillprobe's 270"
 }
 
-# ra_start NAME CHECKOUT SCRIPT: the job's launcher, which detaches the job, in a clean environment.
-ra_start() { db_clean_run KONDUCTOR_WS="$WS" KONDUCTOR_OPS="$WS/$2" bash "$WS/scripts/$3"; }
+# ra_start NAME CHECKOUT SCRIPT [ARGS]: the job's launcher, which detaches the job, in a clean environment.
+ra_start() { db_clean_run KONDUCTOR_WS="$WS" KONDUCTOR_OPS="$WS/$2" bash "$WS/scripts/$3" ${4:-}; }
 
 ra_plan() {
   local name co s kind why
@@ -278,28 +281,80 @@ ra_plan() {
   fi
   n=$(ra_steps_of worktrees/v5p4 "$NEW_Q")
   echo "  queue steps: ${n:-unknown} at ${NEW_Q:0:9}; the waiters wait for: $(for co in worktrees/v5p4 worktrees/refs-split worktrees/refs-tail worktrees/debt-batches worktrees/plant-runs; do at=$(awk -v c="$co" '$1 == c { print $3 }' <<< "$MOVES"); printf '%s %s; ' "${co#worktrees/}" "$(ra_waits_of "$co" "${at:-HEAD}" | sed 's/^queue: all \([0-9]*\) steps done$/\1/' | paste -sd/ -)"; done)"
-  while read -r name co s kind; do
+  while read -r name co s kind args; do
     case "$(job_state "$name" "$kind")" in
       running) echo "  $name: running or waiting: skipped" ;;
       done) echo "  $name: done: skipped" ;;
-      *) echo "  $name: would start: KONDUCTOR_OPS=$WS/$co bash $WS/scripts/$s" ;;
+      *) echo "  $name: would start: KONDUCTOR_OPS=$WS/$co bash $WS/scripts/$s${args:+ $args}" ;;
     esac
   done <<< "$JOBS"
   if [ -z "$why" ]; then echo "check: no paid step runs, PATH, checkouts at their pins and clean, launchers: ok"; else echo "check: $why (the restart would stop)"; fi
 }
 
+# ra_switch_kp PLAN: moves the waiting KP batch to the new order (Fable, 2026-12-02). KP waited on P7, which nothing starts, so the
+# owner stops it and starts it again from a worktrees/ops at the commit this script runs from (RA_KP_TO). Every check comes first and
+# is printed; PLAN=1 stops after them (nothing killed, moved or started). Checks: the KP log's last line is still the waiting line;
+# its work folder is empty (nothing spent); worktrees/ops is clean, behind the target by fast-forward and used by no other process.
+# Then: stop it and its sleeping child, confirm wait.lock is free, fast-forward, start it through its launcher. It never touches a
+# KP that has begun a step.
+ra_switch_kp() {
+  local plan=$1 ops="$WS/worktrees/ops" log="$DBROOT/KP/run.log" lock="$DBROOT/KP/wait.lock" work="${RA_KP_WORK:-/var/tmp/konductor-skill-kp}"
+  local to="${RA_KP_TO:-$(git -C "$HERE" rev-parse HEAD 2> /dev/null)}" at pids pid last other n bad=0 s args
+  [ -n "$WS" ] || stop "set KONDUCTOR_WS to the owner workspace (the launcher sets it)"
+  [ -d "$ops" ] || stop "no checkout at $ops"
+  at=$(git -C "$ops" rev-parse HEAD 2> /dev/null)
+  pids=$(pgrep -f "$ops/bench/ops/workspace/run-skill-keep-prune.sh stages" | grep -vxF -e "$$" -e "$PPID" | sort -u)
+  if [ -n "$pids" ]; then
+    for pid in $pids; do echo "  KP: pid $pid would be stopped (with its sleeping child)"; done
+    last=$(grep -v '^[[:space:]]*$' "$log" 2> /dev/null | tail -n 1)
+    if [[ "$last" == *"waiting ("* ]]; then echo "  KP log: the last line is the waiting line: ok"
+    else echo "  KP log: the last line is not the waiting line ($last): KP has begun a step; nothing is stopped"; bad=1; fi
+  elif held "$lock"; then echo "  KP: wait.lock is held but no KP process of $ops was found; nothing is stopped"; bad=1
+  else echo "  KP: no waiting KP process: nothing to stop"; fi
+  if [ -z "$(find "$work" -mindepth 1 -print -quit 2> /dev/null)" ]; then echo "  KP work folder $work is empty (nothing spent): ok"
+  else echo "  KP work folder $work is not empty: KP has spent or written; nothing is stopped"; bad=1; fi
+  if [ -n "$(git -C "$ops" status --porcelain 2> /dev/null)" ]; then echo "  worktrees/ops has local changes"; bad=1; fi
+  if [ "$at" = "$to" ]; then echo "  worktrees/ops: at ${to:0:9}"
+  elif git -C "$ops" cat-file -e "$to^{commit}" 2> /dev/null && git -C "$ops" merge-base --is-ancestor "$at" "$to"; then echo "  worktrees/ops: would move ${at:0:9} -> ${to:0:9} by fast-forward"
+  else echo "  ${to:0:9} is not ahead of worktrees/ops at ${at:0:9} (no fast-forward)"; bad=1; fi
+  other=$(pgrep -f "$ops/" | grep -vxF -e "$$" -e "$PPID" | grep -vxF -e "${pids:-0}" | head -n 1)
+  [ -z "$other" ] || { echo "  another process runs from worktrees/ops (pid $other: $(ps -o args= -p "$other" | cut -c1-80))"; bad=1; }
+  s=$(awk '$1 == "KP" { print $3 }' <<< "$JOBS"); args=$(awk '$1 == "KP" { print $5 }' <<< "$JOBS")
+  [ -x "$WS/scripts/$s" ] || { echo "  no launcher $WS/scripts/$s"; bad=1; }
+  echo "  KP: would start: KONDUCTOR_OPS=$ops bash $WS/scripts/$s $args"
+  [ "$bad" = 0 ] || { echo "check: the switch would stop; nothing killed, moved or started"; return 1; }
+  [ "$plan" = 1 ] && { echo "check: every check ok (plan only: nothing killed, moved or started)"; return 0; }
+  for pid in $pids; do
+    pkill -TERM -P "$pid" 2> /dev/null; kill -TERM "$pid" 2> /dev/null
+  done
+  n=0
+  while held "$lock"; do
+    [ "$n" -lt 20 ] || stop "KP's wait.lock is still held 20 s after the stop ($lock); nothing moved or started"
+    sleep 1; n=$((n + 1))
+  done
+  say "KP: stopped; wait.lock is free"
+  if [ "$at" != "$to" ]; then
+    git -C "$ops" merge --ff-only -q "$to" || stop "the fast-forward of worktrees/ops failed; KP is stopped and not started again"
+    say "worktrees/ops: moved ${at:0:9} -> ${to:0:9} by fast-forward"
+  fi
+  mkdir -p "$DB"
+  say "KP: start (worktrees/ops)"
+  ra_start KP worktrees/ops "$s" "$args" < /dev/null | sed 's/^/    /' || stop "KP's launcher failed; it is stopped and not started again"
+  say "switch done: KP waits for the order in batches.json"
+}
+
 ra_restart() {
-  local name co s kind why n
+  local name co s kind args why n
   why=$(why_not); [ -z "$why" ] || stop "$why; nothing started"
   mkdir -p "$DB"
   ra_move
-  while read -r name co s kind; do
+  while read -r name co s kind args; do
     case "$(job_state "$name" "$kind")" in
       running) say "$name: running or waiting: skipped"; continue ;;
       done) say "$name: done: skipped"; continue ;;
     esac
     say "$name: start ($co)"
-    ra_start "$name" "$co" "$s" < /dev/null | sed 's/^/    /' || stop "$name: its launcher failed; the jobs after it were not started"
+    ra_start "$name" "$co" "$s" "$args" < /dev/null | sed 's/^/    /' || stop "$name: its launcher failed; the jobs after it were not started"
     if [ "$kind" = queue ]; then
       n=0
       until held "$QUEUE_LOCK"; do
@@ -312,8 +367,10 @@ ra_restart() {
   say "restart done: every job is running, waiting or done"
 }
 
-case "$#:${1:-}" in
-  0:) ra_restart ;;
-  1:--plan) ra_plan ;;
-  *) echo "usage: bash $0 [--plan]  (it has no cap: each job keeps its own)"; exit 64 ;;
+case "$#:${1:-}:${2:-}" in
+  0::) ra_restart ;;
+  1:--plan:) ra_plan ;;
+  1:--switch-kp:) ra_switch_kp 0 ;;
+  2:--switch-kp:--plan) ra_switch_kp 1 ;;
+  *) echo "usage: bash $0 [--plan | --switch-kp [--plan]]  (it has no cap: each job keeps its own)"; exit 64 ;;
 esac

@@ -20,12 +20,21 @@ test('the seven signed batches (P8 dropped 2026-12-01), in order, with the caps 
   assert.equal(B.prevOf('OC'), 'CC');
   // CA resumes the STANDARD Claude Code arms (approved stage cap USD 180, of which stage 2 had spent 105.10).
   // One line after P4, so only one batch starts at a time (Fable, 2026-12-01: CC, CA and P5 all waited on P4 and raced
-  // for the prompt-fix lock): P4 -> CC -> OC -> CA -> P5 -> P6 -> P7. P1 to P4 keep their order and waits.
-  // KP (keep-or-prune stages 2 to 4, approved 2026-12-02: 960 + 360) comes last, after P7.
-  const chain = ['P1', 'P2', 'P3', 'P4', 'CC', 'OC', 'CA', 'P5', 'P6', 'P7', 'KP'];
-  assert.deepEqual(chain.map((id) => B.prevOf(id)), ['-', 'P1', 'P2', 'P3', 'P4', 'CC', 'OC', 'CA', 'P5', 'P6', 'P7']);
+  // for the prompt-fix lock): P4 -> CC -> OC -> CA -> KP -> P5 -> P6 -> P7. P1 to P4 keep their order and waits.
+  // KP (keep-or-prune stages 2 to 4, approved 2026-12-02: 960 + 360) follows CA (Fable, 2026-12-02): P5 to P7 have no launcher in
+  // run-restart-all.sh and P5 and P6 lack their prep, so a KP behind P7 would wait forever. Order only, no cap changed.
+  const chain = ['P1', 'P2', 'P3', 'P4', 'CC', 'OC', 'CA', 'KP', 'P5', 'P6', 'P7'];
+  assert.deepEqual(chain.map((id) => B.prevOf(id)), ['-', 'P1', 'P2', 'P3', 'P4', 'CC', 'OC', 'CA', 'KP', 'P5', 'P6']);
   const waiters = (id) => bs.filter((b) => B.prevOf(b.id, bs) === id).map((b) => b.id);
   for (const b of bs) assert.ok(waiters(b.id).length <= 1, `only one batch waits on ${b.id}: ${waiters(b.id)}`);
+  const ids = new Set(bs.map((b) => b.id));
+  for (const b of bs) {
+    assert.ok(!b.after || ids.has(b.after), `${b.id}: after names a real batch`);
+    const seen = new Set();
+    for (let x = b.id; x !== '-'; x = B.prevOf(x, bs)) { assert.ok(!seen.has(x), `${b.id}: no cycle through ${x}`); seen.add(x); }
+    assert.equal(seen.size, chain.indexOf(b.id) + 1, `${b.id} sits ${chain.indexOf(b.id) + 1} deep in the one line`);
+  }
+  assert.deepEqual(bs.map((b) => b.id).sort(), [...chain].sort(), 'every batch is on the line');
   // P7 is FW-30 only: the 8,760 pilot ran on 2026-11-23 and is not spent again.
   assert.equal(B.capOf('P7', 'credits'), 120);
   assert.equal(B.prevOf('P1'), '-');

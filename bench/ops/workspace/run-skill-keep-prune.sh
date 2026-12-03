@@ -20,7 +20,7 @@
 # stages: paid batch KP, keep-or-prune stages 2 to 4 (DEBT D-172), the two first paid steps the owner approved on
 # 2026-12-02 (reports/stages-2-4-free-build-2026-12-01.md): A, the frozen baselines of the 8 agent units (cap 960 counted),
 # and D1, one agent's delegation run (cap 360 counted). Owner terminal only; a debt batch (debt-batch/lib.sh): it waits,
-# holding no lock, for the owner queue, studies R and T and batch P7 to be over, then holds the queue and prompt-fix locks.
+# holding no lock, for the owner queue, studies R and T and batch CA to be over (batches.json 'after'), then holds the queue and prompt-fix locks.
 #
 #   bash run-skill-keep-prune.sh stages --plan         free, writes nothing: each step, its worst case against its cap, the waits, every check
 #   bash run-skill-keep-prune.sh stages                PAID (Kiro credits): detaches (setsid nohup) and logs to /var/tmp/konductor-debt/KP/run.log
