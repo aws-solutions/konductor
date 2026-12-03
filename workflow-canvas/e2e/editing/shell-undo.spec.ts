@@ -58,7 +58,8 @@ test('takes an added stage back, and brings it forward again', async ({
 });
 
 // The run-order edges: one from the intent to the first stage, and one from
-// each stage to the next.
+// each stage to the next, so one per stage. Issue #461's "stages + 1" counts
+// the intent as a stage.
 const runOrderEdges = (designer: DesignerPage) =>
   designer.graph.locator('.react-flow__edge[aria-label^="Run order from"]');
 
