@@ -8,10 +8,15 @@ export const SESSION_KEY = 'konductor-workflow-canvas-session';
 /** The key of the session that a pasted launch code opened but did not show yet. */
 export const PENDING_KEY = 'konductor-workflow-canvas-pending-session';
 
-/** What the page needs to open the workflow again: the token and the harness. */
+/**
+ * What the page needs to open the workflow again: the token, the harness and
+ * what the server serves. A reload does not trade a launch code, so the
+ * capabilities are kept here or the page would have none after it.
+ */
 export interface SessionRecord {
   token: string;
   harness: Harness;
+  capabilities?: readonly string[];
 }
 
 /**
@@ -34,10 +39,22 @@ export interface SessionMemoryEnvironment {
   sessionStorage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 }
 
+function areCapabilities(value: unknown): boolean {
+  return (
+    value === undefined ||
+    (Array.isArray(value) && value.every((one) => typeof one === 'string'))
+  );
+}
+
 function isRecord(value: unknown): value is SessionRecord {
   if (typeof value !== 'object' || value === null) return false;
-  const { token, harness } = value as Record<string, unknown>;
-  return typeof token === 'string' && token !== '' && isHarness(harness);
+  const { token, harness, capabilities } = value as Record<string, unknown>;
+  return (
+    typeof token === 'string' &&
+    token !== '' &&
+    isHarness(harness) &&
+    areCapabilities(capabilities)
+  );
 }
 
 function parse(text: string | null | undefined): SessionRecord | undefined {
@@ -66,9 +83,19 @@ export function sessionStorageMemory(
       return undefined;
     }
   };
-  const write = ({ token, harness }: SessionRecord, key: string) => {
+  const write = (
+    { token, harness, capabilities }: SessionRecord,
+    key: string,
+  ) => {
     try {
-      env.sessionStorage?.setItem(key, JSON.stringify({ token, harness }));
+      env.sessionStorage?.setItem(
+        key,
+        JSON.stringify({
+          token,
+          harness,
+          ...(capabilities === undefined ? {} : { capabilities }),
+        }),
+      );
     } catch {
       // Without storage a reload needs a new launch address.
     }
