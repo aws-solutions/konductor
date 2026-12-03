@@ -10,6 +10,11 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import {
+  createReasonOf,
+  libraryReasonsOf,
+  liveProgressReasonOf,
+} from './api/capabilities';
 import { Breadcrumbs } from './chrome/Breadcrumbs';
 import './chrome/chrome.css';
 import { ModePanels, type PageView } from './chrome/ModeSwitch';
@@ -206,6 +211,15 @@ export function App({
     () => (document ? withDocument(displayed, document) : displayed),
     [displayed, document],
   );
+  // What this server serves, as its session listed it. A control for an
+  // operation it has not got is greyed with the reason, so no call of this
+  // page can bring the server's own 404 sentence back to the person.
+  const capabilities = opened?.capabilities;
+  const libraryReasons = libraryReasonsOf(capabilities);
+  const createReason = createReasonOf(capabilities);
+  const liveProgressReason = liveProgressReasonOf(capabilities);
+  const readEvents =
+    liveProgressReason === undefined ? nextPorts?.readEvents : undefined;
   const [view, setView] = useState<ViewId>('designer');
   const [canvasView, setCanvasView] = useState<CanvasView>('designer');
   const [submittedText, setSubmittedText] = useState<string>();
@@ -237,14 +251,14 @@ export function App({
         ? {
             start: (params, signal) =>
               nextPorts.startRun(workflowName, params, signal),
-            readEvents: nextPorts.readEvents,
+            readEvents,
             listRuns: (signal) => nextPorts.listRuns(signal),
             readChecks: nextPorts.readChecks,
             scheduler,
             now: () => Date.now(),
           }
         : NO_RUN_PORTS,
-    [nextPorts, opened, runs, scheduler, workflowName],
+    [nextPorts, opened, readEvents, runs, scheduler, workflowName],
   );
   // The page follows the run, not the view that draws it: a person who looks
   // at Design must not take the only follower off the page.
@@ -322,6 +336,9 @@ export function App({
                 reasonSentence={reasonSentence}
                 unsaved={unsaved}
                 {...(workflowName === undefined ? {} : { workflowName })}
+                {...(liveProgressReason === undefined
+                  ? {}
+                  : { liveProgressReason })}
               />
             ),
           },
@@ -341,6 +358,8 @@ export function App({
           agents={next.agents}
           scheduler={scheduler}
           activeRunReason={nextRun.active ? ACTIVE_RUN_REASON : undefined}
+          {...(libraryReasons === undefined ? {} : { library: libraryReasons })}
+          {...(createReason === undefined ? {} : { createReason })}
           beforeRootMove={(what) =>
             !unsaved ||
             window.confirm(`Opening ${what} drops unsaved changes. Continue?`)
@@ -373,7 +392,7 @@ export function App({
           workflow={editor.state.saved.view}
           harness={loaded.harness}
           text={editor.state.saved.text}
-          readEvents={nextPorts.readEvents}
+          readEvents={readEvents}
           readRunHarness={nextPorts.readRunHarness}
           scheduler={scheduler}
           now={() => Date.now()}
