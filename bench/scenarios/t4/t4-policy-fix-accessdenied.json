@@ -1,6 +1,6 @@
 {
   "id": "t4-policy-fix-accessdenied",
-  "version": 2,
+  "version": 3,
   "class": "complex",
   "phase": "bugfix",
   "phases2": [],
@@ -18,7 +18,7 @@
     {
       "type": "tests",
       "cmd": "node --test --test-timeout=15000 hidden/*.test.js",
-      "min": 35,
+      "min": 38,
       "weight": 3,
       "kind": "substance"
     },
@@ -157,21 +157,40 @@
   },
   "handEdited": {
     "family": "claude",
-    "editor": "mate task-fix worker (2026-11-20)",
+    "editor": "mate D-102 guard worker (2026-12-03)",
     "log": "HAND-EDITS.md"
   },
   "pilot": {
     "scores": {},
     "reference": 100,
-    "stub": 17,
+    "stub": 16,
     "decision": "keep",
-    "date": "2026-11-20",
+    "date": "2026-12-03",
     "dryRun": {
       "reference": 100,
-      "stub": 17,
-      "lazy": 17,
+      "stub": 16,
+      "lazy": 38.6,
       "alt": 100,
-      "date": "2026-11-20"
+      "shallow": 38.6,
+      "checks": {
+        "reference": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "stub": [
+          false,
+          true,
+          false,
+          false,
+          false,
+          true
+        ]
+      },
+      "date": "2026-12-03"
     }
   }
 }

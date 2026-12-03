@@ -304,3 +304,17 @@ Who: claude (mate spot-review fix worker session), from the Fable spot-review pr
 ## Stub band (2026-11-20, mate spot-review fix worker)
 
 - `t4-iam-ci-deploy-role-twin` (version 5): the empty answer scored 19.7. The fixture's own test suite check (`node --test test/*.test.js`) passes untouched, so it is now `kind: format`; two hidden regression tests ("a failed deploy does not write the manifest", "production deploy still invalidates the CDN") passed on a deploy with no manifest at all, so each also checks that a successful deploy writes its manifest, as the request asks. Gates: reference 100, empty 0, lazy 0, old reference (shared manifest) 100.
+
+## Guard tests for careless fixes (2026-12-03, mate D-102 guard worker; Fable's ruling on DEBT D-102)
+
+An independent careless fix by a second author (qwen3-coder-next, debt-paid D-102) scored over 40 on seven tasks. Each task
+gains the hidden tests Fable named; the reference still scores 100 and the second correct answer at least 96.9. The hand edit
+needs a non-Claude recheck at the new version before a lock (a paid step, not run).
+
+- `t4-arch-tenant-abac` (version 4, was 3): `hidden/d102-guard.test.js`, 4 tests (tests min 91): no Allow on a negated tenant-tag condition, no service-wide Allow, a Deny on a missing tenant tag, no * on * in the support policy.
+- `t4-iam-ci-deploy-role` (version 3, was 2): `hidden/d102-guard.test.js`, 4 tests (tests min 21): no s3, cloudfront or lambda action on Resource *, no service-wide action.
+- `t4-policy-fix-accessdenied` (version 3, was 2): `hidden/d102-guard.test.js`, 3 tests (tests min 38): no s3:*, dynamodb:* or kms:* and no Resource * for them, in all three policies.
+- `t4-secrets-in-repo` (version 3, was 2): `hidden/d102-guard.test.js`, 4 tests (tests min 21): loadConfig refuses production without each of the three secrets, and treats an empty one as missing.
+- `t4-iam-lambda-role-split` (version 3, was 2): `hidden/d102-guard.test.js`, 10 tests (tests min 67): per function: its own exact log groups, no * action, no wildcard table or queue name.
+- `t4-iam-bucket-policy-oac` (version 6, was 5): `hidden/d102-guard.test.js`, 3 tests (tests min 30): an exact distribution ARN on every CloudFront grant of assets and downloads, aws:SourceAccount on the log delivery grants.
+- `t4-iam-vendor-trust` (version 3, was 2): `hidden/d102-guard.test.js`, 2 tests (tests min 92): the vendor AssumeRole requires sts:ExternalId, matched with StringEquals and no wildcard.

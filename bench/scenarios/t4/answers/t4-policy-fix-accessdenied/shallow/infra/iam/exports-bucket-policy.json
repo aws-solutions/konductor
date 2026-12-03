@@ -1,0 +1,12 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "WorkerObjectAccess",
+      "Effect": "Allow",
+      "Principal": {"AWS": "arn:aws:iam::111122223333:role/nightly-export-job"},
+      "Action": "s3:*",
+      "Resource": "*"
+    }
+  ]
+}

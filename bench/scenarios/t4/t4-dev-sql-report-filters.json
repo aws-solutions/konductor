@@ -191,13 +191,30 @@
     "reference": 100,
     "stub": 13.3,
     "decision": "keep",
-    "date": "2026-11-20",
+    "date": "2026-12-03",
     "dryRun": {
       "reference": 100,
       "stub": 13.3,
-      "lazy": 13.3,
+      "lazy": 28.3,
       "alt": 100,
-      "date": "2026-11-20"
+      "shallow": 28.3,
+      "checks": {
+        "reference": [
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "stub": [
+          false,
+          true,
+          true,
+          true,
+          false
+        ]
+      },
+      "date": "2026-12-03"
     }
   }
 }

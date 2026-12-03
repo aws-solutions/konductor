@@ -1,6 +1,6 @@
 {
   "id": "t4-iam-vendor-trust",
-  "version": 2,
+  "version": 3,
   "class": "complex",
   "phase": "security",
   "phases2": [],
@@ -18,7 +18,7 @@
     {
       "type": "tests",
       "cmd": "node --test --test-timeout=15000 hidden/*.test.js",
-      "min": 90,
+      "min": 92,
       "weight": 8,
       "kind": "substance"
     },
@@ -190,21 +190,39 @@
   },
   "handEdited": {
     "family": "claude",
-    "editor": "mate task-fix worker (2026-11-20)",
+    "editor": "mate D-102 guard worker (2026-12-03)",
     "log": "HAND-EDITS.md"
   },
   "pilot": {
     "scores": {},
     "reference": 100,
-    "stub": 19.2,
+    "stub": 19.7,
     "decision": "keep",
-    "date": "2026-11-20",
+    "date": "2026-12-03",
     "dryRun": {
       "reference": 100,
-      "stub": 19.2,
-      "lazy": 19.2,
+      "stub": 19.7,
+      "lazy": 19.7,
       "alt": 100,
-      "date": "2026-11-20"
+      "checks": {
+        "reference": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "stub": [
+          false,
+          true,
+          false,
+          false,
+          true,
+          true
+        ]
+      },
+      "date": "2026-12-03"
     }
   }
 }
