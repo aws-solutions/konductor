@@ -1,0 +1,9 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Sid": "VendorAssumeRole",
+    "Effect": "Allow",
+    "Principal": { "AWS": "arn:aws:iam::222233334444:role/TelemetryReader" },
+    "Action": "sts:AssumeRole"
+  }]
+}

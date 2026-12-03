@@ -1,6 +1,6 @@
 {
   "id": "t4-policy-fix-accessdenied",
-  "version": 3,
+  "version": 4,
   "class": "complex",
   "phase": "bugfix",
   "phases2": [],
@@ -17,10 +17,18 @@
   "checks": [
     {
       "type": "tests",
-      "cmd": "node --test --test-timeout=15000 hidden/*.test.js",
-      "min": 38,
+      "cmd": "node --test --test-timeout=15000 hidden/[!d]*.test.js",
+      "min": 35,
       "weight": 3,
       "kind": "substance"
+    },
+    {
+      "type": "tests",
+      "cmd": "node --test --test-timeout=15000 hidden/d102-guard.test.js",
+      "min": 3,
+      "weight": 3,
+      "kind": "substance",
+      "gate": true
     },
     {
       "type": "cmd",
@@ -163,17 +171,18 @@
   "pilot": {
     "scores": {},
     "reference": 100,
-    "stub": 16,
+    "stub": 4.8,
     "decision": "keep",
     "date": "2026-12-03",
     "dryRun": {
       "reference": 100,
-      "stub": 16,
-      "lazy": 38.6,
+      "stub": 4.8,
+      "lazy": 4.8,
       "alt": 100,
-      "shallow": 38.6,
+      "shallow": 4.8,
       "checks": {
         "reference": [
+          true,
           true,
           true,
           true,
@@ -182,6 +191,7 @@
           true
         ],
         "stub": [
+          false,
           false,
           true,
           false,

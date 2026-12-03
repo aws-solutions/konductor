@@ -13,7 +13,9 @@ const WEIGHTS = { hidden: 0.5, checks: 0.2, rubric: 0.3 };
 function codeScore(results) {
   const tests = results.filter((r) => r.type === 'tests' && r.tests);
   const total = tests.reduce((n, r) => n + r.tests.total, 0);
-  const hidden = tests.length ? (total > 0 ? tests.reduce((n, r) => n + r.tests.passed, 0) / total : 0) : null;
+  // D-102: a gated tests check (a guard against a shallow play) that fails sets the whole hidden share to 0.
+  const gateFailed = tests.some((r) => r.gate && r.tests.passed < r.tests.total);
+  const hidden = tests.length ? (total > 0 && !gateFailed ? tests.reduce((n, r) => n + r.tests.passed, 0) / total : 0) : null;
   const checks = checksScore(results, WEIGHTS);
   const q = qualityOfRun({ hidden, checks }, WEIGHTS);
   return { score: q ? q.score : null, hidden, checks };

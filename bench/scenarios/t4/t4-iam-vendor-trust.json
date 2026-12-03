@@ -1,6 +1,6 @@
 {
   "id": "t4-iam-vendor-trust",
-  "version": 3,
+  "version": 4,
   "class": "complex",
   "phase": "security",
   "phases2": [],
@@ -17,10 +17,18 @@
   "checks": [
     {
       "type": "tests",
-      "cmd": "node --test --test-timeout=15000 hidden/*.test.js",
-      "min": 92,
+      "cmd": "node --test --test-timeout=15000 hidden/[!d]*.test.js",
+      "min": 90,
       "weight": 8,
       "kind": "substance"
+    },
+    {
+      "type": "tests",
+      "cmd": "node --test --test-timeout=15000 hidden/d102-guard.test.js",
+      "min": 2,
+      "weight": 8,
+      "kind": "substance",
+      "gate": true
     },
     {
       "type": "cmd",
@@ -196,16 +204,18 @@
   "pilot": {
     "scores": {},
     "reference": 100,
-    "stub": 19.7,
+    "stub": 5.7,
     "decision": "keep",
     "date": "2026-12-03",
     "dryRun": {
       "reference": 100,
-      "stub": 19.7,
-      "lazy": 19.7,
+      "stub": 5.7,
+      "lazy": 28.6,
       "alt": 100,
+      "shallow": 28.6,
       "checks": {
         "reference": [
+          true,
           true,
           true,
           true,
@@ -214,6 +224,7 @@
           true
         ],
         "stub": [
+          false,
           false,
           true,
           false,

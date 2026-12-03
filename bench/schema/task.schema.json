@@ -120,6 +120,9 @@
               "substance",
               "format"
             ]
+          },
+          "gate": {
+            "type": "boolean"
           }
         }
       }

@@ -318,3 +318,8 @@ needs a non-Claude recheck at the new version before a lock (a paid step, not ru
 - `t4-iam-lambda-role-split` (version 3, was 2): `hidden/d102-guard.test.js`, 10 tests (tests min 67): per function: its own exact log groups, no * action, no wildcard table or queue name.
 - `t4-iam-bucket-policy-oac` (version 6, was 5): `hidden/d102-guard.test.js`, 3 tests (tests min 30): an exact distribution ARN on every CloudFront grant of assets and downloads, aws:SourceAccount on the log delivery grants.
 - `t4-iam-vendor-trust` (version 3, was 2): `hidden/d102-guard.test.js`, 2 tests (tests min 92): the vendor AssumeRole requires sts:ExternalId, matched with StringEquals and no wildcard.
+
+Gate (2026-12-03, Fable's second ruling on D-102): each `hidden/d102-guard.test.js` now runs in its own `tests` check with
+`gate: true`, and the main check runs `hidden/[!d]*.test.js`; when a gated check fails, the hidden share is 0 (score.js
+codeScore). Versions bumped once more (abac 5, ci 4, accessdenied 4, secrets 4, lambda 4, bucket 7, vendor 4); main
+mins back to the pre-guard counts (87, 17, 35, 17, 57, 27, 90), gate mins the guard counts (4, 4, 3, 4, 10, 3, 2).

@@ -30,6 +30,31 @@ test('codeScore weighs hidden tests 0.5 and substance checks 0.2, and skips form
   assert.equal(codeScore([{ type: 'cmd', passed: true }]).score, 100);
 });
 
+// D-102 (Fable 2026-12-03): a failed gated tests check sets the hidden share to 0, so a shallow play cannot score on the rest.
+test('codeScore sets the hidden share to 0 when a gated tests check fails', () => {
+  const run = (guard) => [
+    { type: 'tests', tests: { passed: 9, total: 10 } },
+    { type: 'tests', gate: true, tests: { passed: guard, total: 2 } },
+    { type: 'cmd', passed: true, weight: 1, kind: 'substance' },
+  ];
+  assert.equal(codeScore(run(2)).hidden, 11 / 12);
+  assert.equal(codeScore(run(1)).hidden, 0);
+  assert.ok(Math.abs(codeScore(run(1)).score - (0.2 / 0.7) * 100) < 1e-9);
+});
+
+test('a d102-guard file runs only in its own gated tests check', () => {
+  const guarded = tasks.filter((t) => fs.existsSync(path.join(DIR, 'hidden', t.id, 'hidden', 'd102-guard.test.js')));
+  assert.equal(guarded.length, 7);
+  for (const t of guarded) {
+    const tests = t.checks.filter((c) => c.type === 'tests');
+    const gates = tests.filter((c) => c.gate === true);
+    assert.equal(gates.length, 1, `${t.id} gates`);
+    assert.match(gates[0].cmd, /hidden\/d102-guard\.test\.js$/, `${t.id} gate cmd`);
+    for (const c of tests.filter((x) => !x.gate)) assert.match(c.cmd, /hidden\/\[!d\]\*\.test\.js$/, `${t.id} main cmd skips the guard`);
+    assert.ok(tests[0] !== gates[0], `${t.id} the main tests check comes first (the canary runs the first)`);
+  }
+});
+
 test('findings helper reads the first json block and matches on word edges, synonyms and severity', () => {
   const doc = 'Intro\n```json\n[{"component":"AdminApi","threat":"one shared admin key, never rotated","severity":"High"}]\n```\n';
   const list = readFindingsBlock(doc);

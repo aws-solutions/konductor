@@ -46,7 +46,7 @@ function runChecks(task, ws, ctx) {
     } catch (e) {
       r = { passed: false, detail: e.message };
     }
-    return { i, type: c.type, kind: c.kind, weight: c.weight, passed: r.passed, detail: r.detail, ...(r.tests ? { tests: r.tests } : {}) };
+    return { i, type: c.type, kind: c.kind, weight: c.weight, ...(c.gate ? { gate: true } : {}), passed: r.passed, detail: r.detail, ...(r.tests ? { tests: r.tests } : {}) };
   });
 }
 

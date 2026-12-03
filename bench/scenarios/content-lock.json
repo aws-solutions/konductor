@@ -504,8 +504,8 @@
       "legacyRecheckVersion": 6
     },
     "t4-arch-tenant-abac": {
-      "version": 4,
-      "sha256": "03d4bc23d8df8dd3dc60456ffdcb68235a2192be924ac52f89a010acd430a448",
+      "version": 5,
+      "sha256": "ce0dfc17a5ff09448c4e69bb4e8732accb0b326714bb692a389ba39b01af53e5",
       "legacyRecheckVersion": 3
     },
     "t4-dev-path-traversal-files": {
@@ -524,13 +524,13 @@
       "legacyRecheckVersion": 4
     },
     "t4-iam-bucket-policy-oac": {
-      "version": 6,
-      "sha256": "4b116f3b95934cb829729a5876d01837b9af6ac0994ad7f7914ebc6cbb059555",
+      "version": 7,
+      "sha256": "03eb97d1c5518856fbf34ba048f568ab2471fcf412467675ccb454b58da45314",
       "legacyRecheckVersion": 5
     },
     "t4-iam-ci-deploy-role": {
-      "version": 3,
-      "sha256": "a0296e31f28921387f88520b6ac5974d2dd3d497d6d6932d1ed2a0fe9aa799bb",
+      "version": 4,
+      "sha256": "15fcfc8835e0e404a1d1e55296524bc2a6a3a0d1b6c4cfe3a5c44a7ae937f133",
       "legacyRecheckVersion": 2
     },
     "t4-iam-ci-deploy-role-twin": {
@@ -539,8 +539,8 @@
       "legacyRecheckVersion": 4
     },
     "t4-iam-lambda-role-split": {
-      "version": 3,
-      "sha256": "c81690c43ba544a801ec02995eb261e96f9113484b407721a0ea5f5c0b23e53c",
+      "version": 4,
+      "sha256": "3518c22fc588af9112ea26c68e23e069da7b5b624de585b54d679f5aec42c125",
       "legacyRecheckVersion": 2
     },
     "t4-iam-privesc-groups": {
@@ -549,18 +549,18 @@
       "legacyRecheckVersion": 3
     },
     "t4-iam-vendor-trust": {
-      "version": 3,
-      "sha256": "5a252dde6818d72ea81fe5994b7eea0ab1d348ea144d3144c28189db57fdb4a9",
+      "version": 4,
+      "sha256": "bd829296d8b2b1aabf26cc4b35451fddccc3c8ed73547d66e639a422785e2e0c",
       "legacyRecheckVersion": 2
     },
     "t4-policy-fix-accessdenied": {
-      "version": 3,
-      "sha256": "67b5adc64066136e6913c2d637011b35ebffec32aad93c85aa6c937a03081c0a",
+      "version": 4,
+      "sha256": "75524d57174c0cc712992da4dbca743d95552f0a6efaed956091e7ca2bca96ad",
       "legacyRecheckVersion": 2
     },
     "t4-secrets-in-repo": {
-      "version": 3,
-      "sha256": "18f961d7919c3235b90bd63f519483ef32d76a31a605661fa71dd4be88adc001",
+      "version": 4,
+      "sha256": "5752468999a236c5eb9fc2f76aab2cfc216379802a2305f90d3a7bce05a23981",
       "legacyRecheckVersion": 2
     },
     "t4-threat-model-webhooks": {
