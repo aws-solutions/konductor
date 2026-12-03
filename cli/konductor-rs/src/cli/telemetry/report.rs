@@ -160,8 +160,24 @@ fn endpoint_host_is_allowed_with_pin(endpoint: &str) -> Option<Option<std::net::
     if host.parse::<std::net::IpAddr>().is_ok() {
         return Some(None);
     }
-    let outcome = konductor_telemetry::resolve_host_addrs_bounded(host, DNS_RESOLUTION_TIMEOUT);
-    konductor_telemetry::decide_pin(outcome)
+    konductor_telemetry::decide_pin(resolve_for_pin(host))
+}
+
+/// The lookup behind `endpoint_host_is_allowed_with_pin`. A test build never looks up the default
+/// endpoint's host over the network: the bounded lookup is 500 ms, and a slow resolver turned
+/// it into `TimedOut`, which is denied, so tests that resolve the default endpoint failed on a
+/// loaded CI host. There it answers with a fixed public documentation address, so the same
+/// allow/deny and pin logic still runs. Any other host, and every production call, resolves for real.
+fn resolve_for_pin(host: &str) -> konductor_telemetry::DnsOutcome {
+    #[cfg(test)]
+    {
+        if konductor_telemetry::extract_host(DEFAULT_TELEMETRY_ENDPOINT) == Some(host) {
+            return konductor_telemetry::DnsOutcome::Resolved(vec![std::net::IpAddr::from([
+                198, 51, 100, 1,
+            ])]);
+        }
+    }
+    konductor_telemetry::resolve_host_addrs_bounded(host, DNS_RESOLUTION_TIMEOUT)
 }
 
 /// Resolves `host` and checks whether the outcome would be flagged as
@@ -1198,6 +1214,25 @@ mod tests {
     }
 
     #[test]
+    fn the_default_endpoint_host_is_resolved_without_a_network_lookup_in_tests() {
+        let host = konductor_telemetry::extract_host(DEFAULT_TELEMETRY_ENDPOINT).unwrap();
+        let started = std::time::Instant::now();
+        let outcome = resolve_for_pin(host);
+        assert!(
+            matches!(outcome, konductor_telemetry::DnsOutcome::Resolved(ref addrs) if addrs.len() == 1),
+            "{outcome:?}"
+        );
+        assert!(
+            started.elapsed() < DNS_RESOLUTION_TIMEOUT,
+            "a stubbed answer never waits on a resolver"
+        );
+        assert!(
+            endpoint_host_is_allowed(DEFAULT_TELEMETRY_ENDPOINT),
+            "the stubbed address is public, so the default endpoint stays allowed"
+        );
+    }
+
+    #[test]
     fn endpoint_host_is_allowed_accepts_the_compile_time_default_endpoint_host() {
         assert!(endpoint_host_is_allowed(DEFAULT_TELEMETRY_ENDPOINT));
     }
@@ -1496,6 +1531,7 @@ mod tests {
     #[test]
     fn resolve_endpoint_with_pin_uncached_returns_each_targets_own_config_regardless_of_the_process_cache(
     ) {
+        let _env = lock_telemetry_env();
         let target_a = scratch_dir("uncached-endpoint-target-a");
         let target_b = scratch_dir("uncached-endpoint-target-b");
         let konductor_dir_b = target_b.join(".konductor");
@@ -2304,6 +2340,8 @@ mod tests {
     /// field.
     #[test]
     fn report_package_uninstalled_attributes_with_the_install_info_harness() {
+        // Telemetry env lock first, then the home lock: the same order everywhere.
+        let _env = lock_telemetry_env();
         let _guard = lock_home();
         let home = scratch_dir("uninstalled-harness-from-install-info-home");
         let target = scratch_dir("uninstalled-harness-from-install-info-target");
@@ -2327,6 +2365,8 @@ mod tests {
     /// event correctly, sourced from `install-info.json` alone.
     #[test]
     fn report_package_uninstalled_attributes_correctly_with_no_legacy_identity_file() {
+        // Telemetry env lock first, then the home lock: the same order everywhere.
+        let _env = lock_telemetry_env();
         let _guard = lock_home();
         let home = scratch_dir("uninstalled-no-legacy-identity-home");
         let target = scratch_dir("uninstalled-no-legacy-identity-target");
@@ -2386,6 +2426,8 @@ mod tests {
     /// missing install-info for "install".
     #[test]
     fn report_package_uninstalled_records_nothing_when_install_info_is_absent() {
+        // Telemetry env lock first, then the home lock: the same order everywhere.
+        let _env = lock_telemetry_env();
         let _guard = lock_home();
         let home = scratch_dir("uninstalled-absent-install-info-home");
         let target = scratch_dir("uninstalled-absent-install-info-target");
@@ -2409,6 +2451,8 @@ mod tests {
     /// both read the same uncached `install_info::read_install_info`.
     #[test]
     fn report_package_uninstalled_for_target_attributes_with_the_install_info_harness() {
+        // Telemetry env lock first, then the home lock: the same order everywhere.
+        let _env = lock_telemetry_env();
         let _guard = lock_home();
         let home = scratch_dir("uninstalled-for-target-harness-home");
         let target = scratch_dir("uninstalled-for-target-harness-target");
@@ -2436,6 +2480,8 @@ mod tests {
     /// `--all` batch.
     #[test]
     fn two_target_batch_reports_each_targets_own_harness_without_cross_contamination() {
+        // Telemetry env lock first, then the home lock: the same order everywhere.
+        let _env = lock_telemetry_env();
         let _guard = lock_home();
         let home = scratch_dir("uninstalled-batch-no-cross-contamination-home");
         let target_a = scratch_dir("uninstalled-batch-no-cross-contamination-a");
