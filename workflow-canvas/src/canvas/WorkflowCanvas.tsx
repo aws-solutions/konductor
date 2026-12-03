@@ -85,17 +85,6 @@ const DATA_LABEL_PILL = {
   labelBgBorderRadius: 999,
 };
 
-/**
- * Which layer the data links are drawn in. React Flow draws every edge at 0
- * unless it is told otherwise, and it draws the links after the arrows, so
- * without this a link lies over the arrows. A link runs from one card's side
- * dot to another's and crosses the gap between the cards, where the end of an
- * arrow is taken hold of, and the link's own broad hit path would take that
- * drag and move nothing. One layer below keeps the arrows reachable and
- * leaves both below the cards, whose dots a drag starts from.
- */
-const DATA_EDGE_LAYER = -1;
-
 /** What choosing a stage leads to, which the keyboard instructions say. */
 export type SelectionOpens = 'properties' | 'detail';
 
@@ -408,7 +397,6 @@ export function WorkflowCanvas({
               // stage. Saying so here is what keeps the handles off it: a
               // canvas-wide default would put them on every edge.
               reconnectable: false,
-              zIndex: DATA_EDGE_LAYER,
               selected: edge.id === selectedEdgeId,
             }
           : {
