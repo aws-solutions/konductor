@@ -41,6 +41,7 @@ export function CodeLines({
   followEnd = false,
   onFollowChange,
   jumpRequest = 0,
+  resetOn,
 }: {
   lines: readonly CodeLine[];
   /** The name of the box for a screen reader. */
@@ -54,13 +55,26 @@ export function CodeLines({
   onFollowChange?: (following: boolean) => void;
   /** A changed value scrolls the box to its last line. */
   jumpRequest?: number;
+  /**
+   * A changed value starts the box afresh, at its last line with `followEnd`
+   * and at its first without. Unlike a new `key`, it keeps the element, so a
+   * keyboard in the box stays there.
+   */
+  resetOn?: string;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const following = useRef(true);
   const asked = useRef(jumpRequest);
+  const startedOn = useRef(resetOn);
   useLayoutEffect(() => {
     const element = box.current;
     if (!element) return;
+    if (resetOn !== startedOn.current) {
+      startedOn.current = resetOn;
+      following.current = true;
+      element.scrollTop = followEnd ? endScrollTop(element) : 0;
+      return;
+    }
     if (jumpRequest !== asked.current) {
       asked.current = jumpRequest;
       following.current = true;
@@ -71,7 +85,7 @@ export function CodeLines({
     if (followEnd && following.current) {
       element.scrollTop = endScrollTop(element);
     }
-  }, [followEnd, jumpRequest, lines, onFollowChange]);
+  }, [followEnd, jumpRequest, lines, onFollowChange, resetOn]);
   return (
     <div
       ref={box}

@@ -205,6 +205,56 @@ test('hands the keyboard on Jump to latest to the lines of the next stage', asyn
   await expect(canvas.stageOutput('review')).toBeFocused();
 });
 
+test('keeps the keyboard in the output box when the run moves on', async ({
+  canvas,
+}) => {
+  await answerRunWith(
+    canvas.page,
+    [running(1, 'draft'), consoleLine(2, 'draft', 1, 'Writing PLAN.md')],
+    [runRow('running')],
+    { finished: false },
+  );
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  await canvas.stageOutput('draft').focus();
+
+  await thenAnswerWith(canvas, [
+    running(1, 'draft'),
+    consoleLine(2, 'draft', 1, 'Writing PLAN.md'),
+    passed(3, 'draft'),
+    running(4, 'review'),
+    consoleLine(5, 'review', 1, 'Reading PLAN.md'),
+  ]);
+
+  await expect(canvas.stageOutput('review')).toBeFocused();
+});
+
+test('hands the keyboard in the output box to the title when the next stage is quiet', async ({
+  canvas,
+}) => {
+  await answerRunWith(
+    canvas.page,
+    [running(1, 'draft'), consoleLine(2, 'draft', 1, 'Writing PLAN.md')],
+    [runRow('running')],
+    { finished: false },
+  );
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  await canvas.stageOutput('draft').focus();
+
+  await thenAnswerWith(canvas, [
+    running(1, 'draft'),
+    consoleLine(2, 'draft', 1, 'Writing PLAN.md'),
+    passed(3, 'draft'),
+    running(4, 'review'),
+  ]);
+  await expect(canvas.stageDetail('review')).toBeVisible();
+
+  await expect(
+    box(canvas).getByRole('heading', { name: 'Harness output' }),
+  ).toBeFocused();
+});
+
 test('hands the keyboard on Jump to latest to the title while the next stage is quiet', async ({
   canvas,
 }) => {
