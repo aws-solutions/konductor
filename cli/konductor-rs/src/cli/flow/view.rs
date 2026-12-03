@@ -13,7 +13,7 @@
 // workspace lock, the harness and the runner. The canvas never grants trust. If the workflow needs confirmation and
 // there is a terminal, the question is asked here, before the server starts, with the summary `flow trust` shows.
 //
-// Exit codes: 0 when the server was stopped, 64 for a usage error (a bad name, `library/<name>`, a harness that cannot
+// Exit codes: 0 when the server was stopped, 64 for a usage error (a bad name, a shipped workflow, a harness that cannot
 // be chosen, a name that matches no file), 74 when the page folder is missing or the port cannot be bound.
 
 use std::collections::BTreeMap;
@@ -34,8 +34,8 @@ use workflow_adapters::run_events::RunEvents;
 use workflow_adapters::run_lock::Peek;
 use workflow_adapters::{
     config_folders, find_program, resolve_harness, FileAgentCatalog, FileRunLock, FileRunStore,
-    FileTrustStore, HarnessChoice, InstalledFiles, Script, SimulatedClock, StdTerminal,
-    SystemClock, SystemLauncher, NO_TIMEOUT_WARNING,
+    FileTrustStore, HarnessChoice, InstalledFiles, Library, Scope, Script, SimulatedClock,
+    StdTerminal, SystemClock, SystemLauncher, NO_TIMEOUT_WARNING,
 };
 use workflow_core::events::ConsoleTaps;
 use workflow_core::ports::{RunLock, Terminal, TrustStore};
@@ -63,6 +63,10 @@ const SECOND_SIGNAL_NOTE: &str =
 const TEST_LAUNCH_CODE_ENV: &str = "KONDUCTOR_LAUNCH_CODE";
 /// How long a live run gets to end its session after the server is told to stop.
 const STOP_GRACE: Duration = Duration::from_secs(20);
+
+/// Why a built-in workflow cannot be opened. A root of the canvas is a project file that the page can save and trust.
+const SHIPPED_IS_NOT_A_ROOT: &str = "A built-in workflow cannot be the root of a canvas session. \
+     Start `flow view` on a workflow of your own.";
 
 /// The inputs of `flow view` besides the folders.
 pub(super) struct Args {
@@ -184,14 +188,12 @@ pub(super) fn view(
         home,
         json,
         color,
+        library: Library::builtin(),
     };
-    // `library/<name>` is refused before anything is looked up.
+    // A bad name is refused before anything else. A `library/<name>` is looked up by the shared `find`, which says
+    // whether the name is unknown, planned or built in, and a built-in one is refused below.
     match parse_reference(&args.name) {
-        Ok(Reference::Local(_)) => {}
-        Ok(Reference::Shipped(_)) => {
-            let message = "Shipped workflows (`library/<name>`) are not available yet.";
-            return usage_error(message, &context, out, err);
-        }
+        Ok(Reference::Local(_) | Reference::Shipped(_)) => {}
         Err(ReferenceError::InvalidName) => {
             let message = format!("A workflow name {}.", workflow_core::rules::NAME_RULE);
             return usage_error(&message, &context, out, err);
@@ -237,6 +239,10 @@ pub(super) fn view(
         Ok(found) => found,
         Err(code) => return code,
     };
+    // A bare name that only the binary has is a shipped workflow too, and has no file the canvas could save.
+    if found.scope == Scope::Shipped {
+        return usage_error(SHIPPED_IS_NOT_A_ROOT, &context, out, err);
+    }
     let checked = workflow_core::check_text(&name, &found.text, &found.source);
     if !checked.is_valid() && !json {
         let _ = writeln!(
@@ -488,6 +494,7 @@ impl ViewEntry {
             home: self.home.as_deref(),
             json: false,
             color: self.color,
+            library: Library::builtin(),
         }
     }
 
@@ -716,6 +723,7 @@ fn run_in_background(
         home,
         json: false,
         color,
+        library: Library::builtin(),
     };
     let unchanged =
         || config_unchanged(&context, installed, inputs, confirmed_files, confirmed_hash);
@@ -841,6 +849,7 @@ mod tests {
             home: Some(home),
             json: true,
             color: ColorMode::disabled(),
+            library: Library::builtin(),
         };
         let (_, found, _) = find(&context, "x", &mut Vec::new(), &mut Vec::new()).ok()?;
         Some((format!("{:?} {:?}", found.scope, found.source), found.text))
@@ -854,6 +863,7 @@ mod tests {
             home: Some(home),
             json: true,
             color: ColorMode::disabled(),
+            library: Library::builtin(),
         };
         let root = run_root(start, Some(home));
         let context = lookup_context(&base, &root);
@@ -909,6 +919,124 @@ mod tests {
         let scratch = Scratch::new("no-root", false, true);
         let found = resolved_by_view(&scratch.top, &scratch.home).expect("the home file");
         assert_eq!(found.1, HOME);
+    }
+
+    /// A table with one shipped workflow, `x`.
+    fn shipped_x() -> Library {
+        let text = "format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Shipped\nstages:\n  - name: write\n    agent: k-developer\n";
+        Library::from_rows(vec![workflow_adapters::Row {
+            stem: "x".to_string(),
+            title: "X".to_string(),
+            summary: "X.".to_string(),
+            waits: None,
+            text: Some(text.to_string()),
+        }])
+        .unwrap()
+    }
+
+    /// What `find` answers for `x` from the context of `flow run` and from the context of `flow view`: the exit code and
+    /// what was said, or the scope that was found.
+    fn answers_for_x(scratch: &Scratch, table: &Library) -> [Result<Scope, (u8, String)>; 2] {
+        let found_root = find_project_root(&scratch.repo, Some(&scratch.home)).unwrap();
+        let by_run = Context {
+            cwd: &scratch.repo,
+            project_root: &found_root,
+            home: Some(&scratch.home),
+            json: false,
+            color: ColorMode::disabled(),
+            library: table,
+        };
+        let base = Context {
+            project_root: &scratch.repo,
+            ..by_run
+        };
+        let root = run_root(&scratch.repo, Some(&scratch.home));
+        let by_view = lookup_context(&base, &root);
+        [&by_run, &by_view].map(|context| {
+            let (mut out, mut err) = (Vec::new(), Vec::new());
+            match find(context, "x", &mut out, &mut err) {
+                Ok((_, found, _)) => Ok(found.scope),
+                Err(code) => Err((code, String::from_utf8(err).unwrap())),
+            }
+        })
+    }
+
+    /// The refusal of a skipped file that shares its name with a shipped workflow is made by the `find` that `flow view`
+    /// and `flow run` share, so the two cannot differ.
+    #[test]
+    fn view_and_run_both_refuse_a_skipped_file_with_a_shipped_name() {
+        let table = shipped_x();
+        for (label, project_bad, home_bad) in [
+            ("project-skipped", true, false),
+            ("home-skipped", false, true),
+            ("both-skipped", true, true),
+        ] {
+            let scratch = Scratch::new(label, false, false);
+            if project_bad {
+                std::fs::write(scratch.repo.join(".konductor/workflows/x.yml"), [0xff_u8]).unwrap();
+            }
+            if home_bad {
+                std::fs::write(scratch.home.join(".konductor/workflows/x.yml"), [0xff_u8]).unwrap();
+            }
+            let [by_run, by_view] = answers_for_x(&scratch, &table);
+            let (code, message) = by_run.clone().expect_err(label);
+            assert_eq!(code, super::super::EXIT_USAGE_ERROR, "{label}");
+            assert!(
+                message.contains("a built-in workflow has the same name"),
+                "{label}: {message}"
+            );
+            assert_eq!(by_run, by_view, "{label}");
+        }
+        // With nothing in the way, both reach the shipped workflow.
+        let scratch = Scratch::new("nothing-skipped", false, false);
+        assert_eq!(
+            answers_for_x(&scratch, &table),
+            [Ok(Scope::Shipped), Ok(Scope::Shipped)]
+        );
+    }
+
+    #[test]
+    fn view_of_a_shipped_name_exits_64_and_starts_no_server() {
+        let scratch = Scratch::new("view-shipped", false, false);
+        let script = scratch.top.join("script.json");
+        std::fs::write(&script, "{\"stages\": {}}").unwrap();
+        let review = "k-adversarial-pull-request-review";
+        let built_in = "A built-in workflow cannot be the root of a canvas session. \
+             Start `flow view` on a workflow of your own.";
+        let cases = [
+            (format!("library/{review}"), built_in.to_string()),
+            (review.to_string(), built_in.to_string()),
+            (
+                "library/nope".to_string(),
+                "No built-in workflow named `library/nope`.".to_string(),
+            ),
+            (
+                "library/k-design-doc-creation".to_string(),
+                "`library/k-design-doc-creation` is planned and not in this build yet.".to_string(),
+            ),
+        ];
+        for (name, sentence) in cases {
+            let (mut out, mut err) = (Vec::new(), Vec::new());
+            let code = view(
+                Args {
+                    name: name.clone(),
+                    harness: Some("fake".to_string()),
+                    fake_script: Some(script.clone()),
+                    fake_script_env: None,
+                },
+                &scratch.repo,
+                Some(&scratch.home),
+                false,
+                ColorMode::disabled(),
+                &mut out,
+                &mut err,
+            );
+            let err = String::from_utf8(err).unwrap();
+            assert_eq!(code, super::super::EXIT_USAGE_ERROR, "{name}: {err}");
+            // A started server prints its launch address on standard output, and nothing else does.
+            assert!(out.is_empty(), "{name}");
+            assert_eq!(err, format!("konductor flow: {sentence}\n"), "{name}");
+        }
     }
 
     fn page_folder(label: &str) -> PathBuf {

@@ -37,6 +37,12 @@ reference.
   `yaml` parser so that only the bytes of the value change (a `>-` block scalar included), refuses with the reason a
   prompt that would not read back as typed, shows a `prompt_file` read-only, and says that saving a prompt ends trust.
   `yaml` is now a dependency of the page.
+- The adversarial pull request review workflow is built into the binary. `flow check`, `show`, `run` and `trust` find it
+  as `library/k-adversarial-pull-request-review` and, after the project and user folders, by its bare name. It cannot
+  run until the build reads all its keys. `flow view` still refuses it. A project or user file that was passed over
+  (a link, over the size limit, not UTF-8) and has the name of a built-in workflow is now a usage error (exit 64) for
+  every command that looks the name up, where it used to fall through. The trust record of a built-in workflow is keyed
+  by `library/<name>`, so a project file with the same stem keeps its own.
 - `konductor flow check` and `konductor flow show` validate a workflow file and print its resolved form as JSON. The
   engine behind them is the Rust workspace in `workflow-engine/`, with its own CI.
 - `konductor flow run <name> --harness fake` runs a workflow on the `fake` harness, which replays scripted replies. It is
