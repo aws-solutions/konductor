@@ -57,6 +57,36 @@ test('takes an added stage back, and brings it forward again', async ({
   await expectStages(designer, ['draft', 'review', 'agent-1']);
 });
 
+// The run-order edges: one from the intent to the first stage, and one from
+// each stage to the next.
+const runOrderEdges = (designer: DesignerPage) =>
+  designer.graph.locator('.react-flow__edge[aria-label^="Run order from"]');
+
+test('joins each added stage to the one before it', async ({ designer }) => {
+  await designer.add.click();
+  await designer.add.click();
+  await expectStages(designer, ['draft', 'review', 'agent-1', 'agent-2']);
+
+  await expect(runOrderEdges(designer)).toHaveCount(4);
+});
+
+test('takes an added stage and its edge back, and brings both forward again', async ({
+  designer,
+}) => {
+  await designer.add.click();
+  await expect(runOrderEdges(designer)).toHaveCount(3);
+
+  await undo(designer).click();
+
+  await expect(designer.stage('agent-1')).toHaveCount(0);
+  await expect(runOrderEdges(designer)).toHaveCount(2);
+
+  await redo(designer).click();
+
+  await expect(designer.stage('agent-1')).toBeVisible();
+  await expect(runOrderEdges(designer)).toHaveCount(3);
+});
+
 test('takes a deleted stage back', async ({ designer }) => {
   await designer.remove.click();
   await expectStages(designer, ['review']);
