@@ -274,6 +274,24 @@ Save, check, and run requests name the recipe the page shows; a stale page
 gets 403 `read_only_workflow`, changes nothing, and must reload. The Library
 runs against the stub until the workflow server implements those routes.
 
+On a server that does not serve them, the page says so instead of calling
+them. The session's `capabilities` names every operation the server serves,
+and `src/api/capabilities.ts` turns the ones the Library needs into reasons
+that the view puts on its controls:
+
+| Operation it lacks    | What the page does                                                                                         |
+| --------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `listLibrary`         | The list is not asked for. In its place: "This version of Konductor does not have the recipe library yet." |
+| `getLibraryWorkflow`  | **Open** is greyed, focusable, with that reason.                                                           |
+| `copyLibraryWorkflow` | **Start from** and **Create copy** are greyed with that reason, and no copy dialog opens.                  |
+| `createWorkflow`      | **New recipe** is greyed with "This version of Konductor cannot create a recipe from the page yet."        |
+
+A session that lists no `capabilities` at all counts as serving everything, so
+a server from before the field keeps every control. These reasons go through
+the same `disabled` and `disabledReason` pair as the active-run reason, so one
+control never carries two: the capability reason comes first, because a run
+that ends does not add a route to the server.
+
 ## Stub API
 
 `stub-api/` serves the calls of `api/openapi.yaml` from memory, so the UI
@@ -330,6 +348,15 @@ trust. The other workflows begin trusted, and a save that changes a workflow's
 bytes makes the next run answer `trust_required`, until a save puts the bytes
 back. A name that is not one of these stops the command with a one-line
 error.
+
+`STUB_WITHOUT` takes operations out of the `capabilities` of the session, as a
+comma separated list of `operationId`s, to show the page against a server that
+serves less than this contract does. The stub still answers the routes; only
+the list changes, and the page calls nothing that is not on it. It prints the
+names it left out when it starts. A value that is not a list of `operationId`s
+stops the command with a one-line error. See
+[Run the page against the Rust server](#run-the-page-against-the-rust-server)
+for what the page shows for each.
 
 ### Run the page against the stub
 
@@ -427,6 +454,25 @@ check keys, slice 3a, and the slice that lands removes each skip); 35 tests of t
 (`POST /api/workflows`), which the real server has no route for. The server does not serve `getRunEvents`, the three
 operations of the library or `createWorkflow`, so `capabilities` lists the other 8 of the 13 operations of the
 contract, and the server answers each of those. Without the variable all 1082 run on the stub.
+
+The page reads that list and greys what the server has not got, rather than showing the server's own 404 sentence,
+"There is no such path.", to a person who has no idea what a path is. The Library and **New recipe** are covered in
+[The Library](#the-library) above. Without `getRunEvents` the Run view follows nothing and says so once: "This version
+of Konductor does not report live progress. Open Runs to see how the run ended." The run still starts, still finishes
+and is still listed in the Runs place; there is no banner saying the run is no longer followed, and no **Follow again**
+button that cannot work. Reading stage states back from `getRun` is a separate change.
+
+To see any of that against the stub, start it with `STUB_WITHOUT` set to the operations its session should leave out.
+The routes stay, so the stub still answers them; only the list changes, and a page that reads the list calls none of
+them:
+
+```bash
+STUB_WITHOUT=listLibrary,getLibraryWorkflow,copyLibraryWorkflow,createWorkflow,getRunEvents npm run dev:stub
+```
+
+Playwright passes the variable through to the stub it starts, so the same setting works for an e2e run.
+`e2e/tests/capabilities.spec.ts` does not need it: it answers `POST /api/session` with the run's own session minus the
+operations under test, so it covers the greyed state against the stub and against a real server alike.
 
 ### The shared corpus
 

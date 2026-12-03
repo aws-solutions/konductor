@@ -98,6 +98,7 @@ reference.
   `capabilities`, which lists 8 of the 13 operations. A run's state document keeps its `goal`, so `flow run --json`
   prints it too, and a run folder is made with mode 0700 and its `state.json` with 0600; a document from before reads
   with an empty goal.
+- The workflow canvas reads the session's `capabilities` and greys the Library, New recipe and live run progress with a plain reason on a server that does not serve them, instead of showing its 404.
 
 ### Changed
 
