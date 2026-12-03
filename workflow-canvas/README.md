@@ -265,9 +265,19 @@ fails if the two copies drift apart, so edit the file and copy it across in
 the same change. Each review stage of it names the review skill it loads, in
 its prompt, because the format has no key for a skill.
 
+`library/k-code-cleanup` and `library/k-pre-cr-critique` are served the same
+way, from
+[`workflow-engine/library/k-code-cleanup.yml`](../workflow-engine/library/k-code-cleanup.yml)
+and
+[`workflow-engine/library/k-pre-cr-critique.yml`](../workflow-engine/library/k-pre-cr-critique.yml),
+embedded in `stub-api/core/library-code-cleanup.ts` and
+`stub-api/core/library-pre-cr-critique.ts`, with
+`stub-api/core/library-critique-ports.test.ts` holding each copy to its file.
+
 The page calls `GET /api/library`, `GET /api/library/{name}` and
-`POST /api/library/{name}/copy`. The local stub serves the first ready entry,
-`library/k-adversarial-pull-request-review`, plus planned examples. A successful
+`POST /api/library/{name}/copy`. The local stub serves three ready entries,
+`library/k-adversarial-pull-request-review`, `library/k-code-cleanup` and
+`library/k-pre-cr-critique`, plus planned examples. A successful
 copy moves the session root to the new project recipe, which starts untrusted.
 Save, check, and run requests name the recipe the page shows; a stale page
 gets 403 `read_only_workflow`, changes nothing, and must reload. The Library

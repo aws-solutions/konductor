@@ -488,6 +488,29 @@ Each stub gives Adds, Needs and Demo. A full section is written when the slice i
   workflow and get a patch.
 - **11b, later ports and `fallback_sop`.** Adds the remaining SOP ports and the `fallback_sop` key. Needs 11a and slices
   2 to 7. Demo: you can run another SOP as a workflow, and fall back to the SOP on a harness with no workflows.
+  **Done so far:** the two critique ports are written, as `workflow-engine/library/k-code-cleanup.yml` (five stages:
+  changed-files, find-slop, clean, review, report) and `workflow-engine/library/k-pre-cr-critique.yml` (six stages:
+  resolve, gather, critique, resolve-issues, finalize, present). Every stage of both runs on `k-developer`: both SOPs
+  are its own, the cleanup port's Step 4 skills (`backend-review` and `frontend-review`) are its alone, and neither SOP
+  asks for an independent checker, so neither port splits the personas the way the review port does. The format has no
+  key for ending a run early, so each port's "stop if there is nothing in scope" becomes one `Scope status:` line that
+  one stage writes and every later stage carries, and a run with nothing to do writes a report or a critique document
+  that says so rather than one whose zero counts read as a clean result. The cleanup port carries which review skill
+  ran on its own `Review skills run:` line, because its SOP skips a file type that neither skill covers. It is also
+  the first shipped port that changes source files, and the key that would let it declare which files a run may
+  change belongs to a later slice, so the limit lives in its prompts. The critique port leaves out `mode: interactive`
+  and declares no `mode` param: that path needs a human-input stage and per-stage conditions, and its SOP's own
+  parameter section defaults away from it, so no gate is dropped. Its critique document's shape is the SOP's own,
+  pinned line for line, and because `critique-NNN.md` is numbered at run time the `finalize` stage declares a fixed
+  path for the check and writes the SOP's numbered file in `output_dir` as well. `core/tests/library_critique_ports.rs`
+  holds every SOP step to a stage, holds both ports to their agent, holds the declared outputs and the references that
+  read them, holds the scope line to reaching the last stage, holds the cleanup review stage to its two skills, holds
+  every critique stage to the SOP's read-only rule, holds the critique document to the SOP's own template lines, and
+  holds each stage prompt to a golden file. The canvas stub serves both ports' text for two new ready Library rows,
+  with a test that holds each embedded copy byte-identical to its file. Left for the engine: build both files into the
+  binary under `library/<name>`, raise `BUILD_SLICE` past 3a so their `params.<name>`, `stages[].outputs` and
+  `stages[].done_when` are honored rather than reported as `NOT_SUPPORTED_BY_THIS_BUILD`, and run them on the fake and
+  the real harnesses, including a cleanup run whose diff is empty and a critique run over 500 lines.
 - **12, runner-only features.** Adds `runner_options`, conditions, per-item stages, a budget and worktrees.
   Needs 4 and 6. Demo: you can cap a run's cost and isolate a stage in a worktree.
 - **13, planned keys.** Adds the [slice 13 keys](workflows-spec.md#planned-keys-slice-13). Needs 2. Demo: you can set a
