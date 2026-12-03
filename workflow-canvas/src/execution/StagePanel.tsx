@@ -92,6 +92,7 @@ function AgentTab({
   stage,
   keys,
   harnessOfThisRun,
+  runJoined,
   runId,
   runFinished,
   elapsedMs,
@@ -99,6 +100,8 @@ function AgentTab({
   stage: FollowedStage;
   keys: StagePanelView;
   harnessOfThisRun: boolean;
+  /** Whether the page joined the run, so its times start from the join. */
+  runJoined: boolean;
   runId: string | undefined;
   runFinished: boolean;
   /** How long the page watched the stage work, or `undefined` if it did not. */
@@ -119,11 +122,9 @@ function AgentTab({
         <Tile label="Harness" value={keys.harness} />
       </div>
       {!harnessOfThisRun && (
-        <>
-          <p className="wf-stage-note">{HARNESS_NOT_OF_RUN}</p>
-          <p className="wf-stage-note">{TIME_FROM_WATCHING}</p>
-        </>
+        <p className="wf-stage-note">{HARNESS_NOT_OF_RUN}</p>
       )}
+      {runJoined && <p className="wf-stage-note">{TIME_FROM_WATCHING}</p>}
       <HarnessOutput stage={stage} runId={runId} runFinished={runFinished} />
     </div>
   );
@@ -205,6 +206,7 @@ export function StagePanel({
   workflow,
   harness,
   harnessOfThisRun = true,
+  runJoined = false,
   text,
   ofThisRun = true,
   reported = true,
@@ -226,10 +228,14 @@ export function StagePanel({
   harness: string;
   /**
    * Whether `harness` is the one this run used. With `false` the Agent tab
-   * says it is the current setting of the session instead, and that the time
-   * it shows is counted from when this page began watching.
+   * says it is the current setting of the session instead.
    */
   harnessOfThisRun?: boolean;
+  /**
+   * Whether the page joined this run rather than starting it. The time it
+   * shows is then counted from the join, which the Agent tab says.
+   */
+  runJoined?: boolean;
   /** The text of the saved file, for the stage's own lines. */
   text: string;
   /**
@@ -305,6 +311,7 @@ export function StagePanel({
                   stage={stage}
                   keys={keys}
                   harnessOfThisRun={harnessOfThisRun}
+                  runJoined={runJoined}
                   runId={runId}
                   runFinished={runFinished}
                   elapsedMs={elapsedMs}

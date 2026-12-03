@@ -37,6 +37,7 @@ function renderPanel({
   runFinished = false,
   checks = [],
   harnessOfThisRun = true,
+  runJoined = false,
   spans = { draft: { startedAt: 2_000 } },
   nowMs = 9_000,
 }: {
@@ -46,6 +47,7 @@ function renderPanel({
   runFinished?: boolean;
   checks?: readonly CheckRow[];
   harnessOfThisRun?: boolean;
+  runJoined?: boolean;
   spans?: StageSpans;
   nowMs?: number;
 } = {}) {
@@ -55,6 +57,7 @@ function renderPanel({
       workflow={workflow}
       harness="kiro-cli"
       harnessOfThisRun={harnessOfThisRun}
+      runJoined={runJoined}
       text={text}
       runId="20261024-0412-a7b3c"
       runFinished={runFinished}
@@ -75,6 +78,9 @@ function tiles(): string[] {
 
 const HARNESS_IS_CURRENT =
   'The harness this run used could not be read, so the one above is the current setting.';
+
+const TIME_FROM_WATCHING =
+  'The API gives a stage no start time, so the time above is counted from when this page began watching the run, not from when the stage began.';
 
 const tab = (name: string) => screen.getByRole('tab', { name });
 const panel = (name: string) => screen.getByRole('tabpanel', { name });
@@ -145,6 +151,32 @@ describe('StagePanel', () => {
 
     expect(within(shown).getByText('kiro-cli')).toBeTruthy();
     expect(within(shown).getByText(HARNESS_IS_CURRENT)).toBeTruthy();
+  });
+
+  // The two notes answer different questions, so an unread harness must not
+  // make a claim about where the time came from.
+  it('says nothing about where the time came from for a run it started', () => {
+    renderPanel({ harnessOfThisRun: false });
+
+    expect(within(panel('Agent')).queryByText(TIME_FROM_WATCHING)).toBeNull();
+  });
+
+  it('says the time is counted from the join for a run it joined', () => {
+    renderPanel({ runJoined: true });
+    const shown = panel('Agent');
+
+    expect(within(shown).getByText(TIME_FROM_WATCHING)).toBeTruthy();
+    expect(within(shown).queryByText(HARNESS_IS_CURRENT)).toBeNull();
+  });
+
+  // A run the page never watched has no time, so the note would contradict
+  // the Not watched above it.
+  it('says nothing about the time beside Not watched', () => {
+    renderPanel({ spans: {} });
+    const shown = panel('Agent');
+
+    expect(tiles()[1]).toBe('TimeNot watched');
+    expect(within(shown).queryByText(TIME_FROM_WATCHING)).toBeNull();
   });
 
   it('keeps the name, the state and the blocked reason above the tabs', () => {
