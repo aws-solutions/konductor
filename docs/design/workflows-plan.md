@@ -463,6 +463,107 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   which needs the retry and continue-after-block semantics of a later slice. The golden files then gain the
   `Files this stage must write:` line of slice 2 and are regenerated.
 
+## Slice 11b: later SOP ports
+
+- **Why now:** the first port proved the format carries a procedure. The rest of the ports are what make the Library
+  worth opening, and each one is written and tested on its own, in the state 11a left: served by the stub, refused by
+  the Rust core until the engine raises `BUILD_SLICE`.
+- **YAML keys:** none new. Each port uses the keys 11a used.
+- **Done so far:** `library/k-comprehensive-search` and `library/k-context-gathering` are written, as
+  `workflow-engine/library/k-comprehensive-search.yml` (4 stages) and
+  `workflow-engine/library/k-context-gathering.yml` (4 stages). Both SOPs give a stage to `k-researcher`, which
+  cannot leave a file behind on either harness (D21), so the documentation search and the pattern gathering run on
+  `k-developer` instead. That costs the open web on Kiro CLI, where `k-developer` carries the AWS documentation tools
+  and no general web search or fetch, and both ports say so in their headers and have the stage report which tools it
+  lacked rather than an empty search. Both SOPs also run their searches at the same time, which waits for slice 6; the
+  parallelism is lost and the context isolation is not, because a reference renders an output's path rather than its
+  content, so the raw match output stays in a file and only the synthesis reads it. That is also what the SOPs' own
+  "write a handoff file over about 100 lines" rule asks for, so neither port needs one.
+  `k-comprehensive-search` cannot turn a stage off for a `search_scope` of `codebase` or `documentation`, because
+  conditions are slice 12, so both searches run every time and each reads the scope itself and opens its findings file
+  with a `Search status:` line: not asked for, could not complete, or searched. An empty file tells those apart from
+  none of them, and the synthesis reads which answer it was off that line. The SOP's summary template heads its two
+  source sections by agent, and the port heads them by search instead, because a heading naming `k-researcher` would
+  say a run did something it did not.
+  `k-context-gathering` leaves out Step 5, "Proceed to Implementation", which is the SOP's handoff to the planning SOP
+  and produces no artifact; the port carries the two facts that step checks instead, so the synthesis ends the summary
+  with the count of unanswered questions and with the complexity stage's `Recommendation:` line, word for word. Step
+  3's escalation is a recommendation the SOP asks to be written down, not a pause for a person, so no human gate is
+  dropped. Gathering runs on `k-developer` and the three stages that judge what was gathered run on `k-architect`,
+  which is the agent Step 3 escalates to. No stage of either port declares `outcome`, for the reason 11a gives.
+  The canvas stub serves both ports' text for their Library rows, with a test holding each embedded copy
+  byte-identical to its file, and the Library now advertises all ten SOPs that are workflows, seven of them
+  planned, each planned row with one sentence saying what it waits for. `about-konductor` and `k-delegate` are not
+  advertised: neither is a workflow.
+  `core/tests/library_search_ports.rs` holds each SOP's steps to a stage or to a written reason, holds every stage to
+  an agent that can write and to declaring and referencing its own outputs, holds each scoped search to reading the
+  scope and writing its status line, holds the context summary to carrying what the left-out step gated on, and holds
+  each stage prompt to a golden file. It touches no engine source. Left for the engine: the same list 11a leaves,
+  for these two files.
+  The critique ports are written too: `workflow-engine/library/k-code-cleanup.yml` (five stages: changed-files,
+  find-slop, clean, review, report) and `workflow-engine/library/k-pre-cr-critique.yml` (six stages: resolve, gather,
+  critique, resolve-issues, finalize, present). Every stage of both runs on `k-developer`: both SOPs are its own, the
+  cleanup port's Step 4 skills (`backend-review` and `frontend-review`) are its alone, and neither SOP asks for an
+  independent checker, so neither port splits the personas the way the review port does. The format has no key for
+  ending a run early, so each port's "stop if there is nothing in scope" becomes one `Scope status:` line that one
+  stage writes and every later stage carries, and a run with nothing to do writes a report or a critique document that
+  says so rather than one whose zero counts read as a clean result. The cleanup port carries which review skill ran on
+  its own `Review skills run:` line, because its SOP skips a file type that neither skill covers. It is also the first
+  shipped port that changes source files, and the key that would let it declare which files a run may change belongs
+  to a later slice, so the limit lives in its prompts. The critique port leaves out `mode: interactive` and declares
+  no `mode` param: that path needs a human-input stage and per-stage conditions, and its SOP's own parameter section
+  defaults away from it, so no gate is dropped. Its critique document's shape is the SOP's own, pinned line for line,
+  and because `critique-NNN.md` is numbered at run time the `finalize` stage declares a fixed path for the check and
+  writes the SOP's numbered file in `output_dir` as well. `core/tests/library_critique_ports.rs` holds every SOP step
+  to a stage, holds both ports to their agent, holds the declared outputs and the references that read them, holds the
+  scope line to reaching the last stage, holds the cleanup review stage to its two skills, holds every critique stage
+  to the SOP's read-only rule, holds the critique document to the SOP's own template lines, and holds each stage
+  prompt to a golden file. The canvas stub serves both ports' text for two new ready Library rows, with a test that
+  holds each embedded copy byte-identical to its file. Left for the engine: build both files into the binary under
+  `library/<name>`, raise `BUILD_SLICE` past 3a so their `params.<name>`, `stages[].outputs` and `stages[].done_when`
+  are honored rather than reported as `NOT_SUPPORTED_BY_THIS_BUILD`, and run them on the fake and the real harnesses,
+  including a cleanup run whose diff is empty and a critique run over 500 lines.
+  The plan and verification ports are written too. `workflow-engine/library/k-plan.yml` runs six `k-tpm` stages,
+  criteria, tasks, dependencies, assign, estimate and plan, one per step of `agent-sops/k-plan.sop.md` with nothing
+  left out. The SOP names an agent for one step only, by delegating its agentic projection to `k-tpm`; delegation has
+  no key and no stage spawns another, so the port resolves it by giving every stage to that agent. `k-tpm` has
+  `fs_read` and `fs_write` and no shell on Kiro CLI, so the estimate stage carries both of the paths the SOP provides:
+  the skill's bundled script where there is a shell, and the skill's documented method by hand where there is not,
+  with the sentence that says the run was not script-verified. The assign stage offers the agents the SOP's own guide
+  names and marks pre-planning analysis as the orchestrator's work, which no `stages[].agent` can name. The plan's six
+  section headings are pinned, four of them the SOP's own, because the verification port reads the success criteria
+  out of that file.
+  `workflow-engine/library/k-verify.yml` runs six `k-developer` stages, pre-check, build, tests, lint, manual and
+  evidence. Step 5, CDK verification, is left out: it runs only on a project that holds CDK code and no key decides
+  whether a stage runs, and its commands execute the CDK app and reach an AWS account, which the SOP will not allow
+  without a confirmation the format cannot ask for. The evidence stage records those three commands as not run, with
+  the reason, which is what the SOP's own report shape asks for. It is the first port with `intent.accept[].run`: four
+  argv checks, each reading with `grep` a one-line status file that its stage declares as an output. The build, test
+  and lint commands come from the project's own manifests and wrappers at run time, while an argv holds no reference
+  and is fixed when the port is written, so the stage runs the command it detected and the check reads the line it
+  wrote. Each of those stages keeps its log in a second output, so a failure quoted in a log cannot match the line a
+  check tests. The four checks are the SOP's four "MUST NOT proceed" gates: a stage whose `done_when` check fails is
+  blocked and halts the run, so a failed build stops the run before the tests. A check in `intent.accept` has no
+  freshness rule, and the runner's rule for an unchanged declared output is what stops a status line left by an
+  earlier run from carrying a stage. The lint check passes on `lint: skipped` as well, because the SOP counts a
+  project with no linter as skipped and not as failed. Step 6's manual verification has no gate between stages and no
+  line the SOP fixes, so nothing machine-checks the observation and the evidence report carries it.
+  `core/tests/library_plan_verify_ports.rs` holds every step of both SOPs to a stage or to a written reason, holds
+  each port to the agent its SOP asks for, holds every stage to marking what it reads as content and to reading an
+  earlier stage's declared output, reads each pinned report heading out of the SOP that writes it rather than copying
+  it, holds every gate of the verification SOP to a check whose status file its own stage declares, and holds each
+  stage prompt to a golden file. It touches no engine source. The canvas stub serves both ports' text for two more
+  ready Library rows, each held byte-identical to its file by its own test. Left for the engine: build both files into
+  the binary, raise `BUILD_SLICE` past 3a so their `params.<name>`, `stages[].outputs`, `stages[].done_when` and
+  `intent.accept[].run` are honored rather than reported as `NOT_SUPPORTED_BY_THIS_BUILD`, run the argv checks for
+  real, which needs `grep` on the host's PATH, and run both ports on the fake and the real harnesses, including a
+  verification run whose build fails and halts before the tests. The golden files then gain the `Files this stage must
+  write:` line of slice 2 and are regenerated.
+- **The ports still to write:** `k-code-review-workflow`, `k-codebase-analysis` and
+  `k-test-coverage-review` are ready to port. The seven planned Library rows wait
+  on slices 4, 5, 7, 12 and 13, as their rows say.
+- **Also in this slice:** the `fallback_sop` key, so a harness with no workflows falls back to the SOP.
+
 ## Slices not in the first release
 
 Each stub gives Adds, Needs and Demo. A full section is written when the slice is scheduled.
@@ -487,43 +588,8 @@ Each stub gives Adds, Needs and Demo. A full section is written when the slice i
   user confirms it. Needs 8. Demo: you can ask the agent to change a
   workflow and get a patch.
 - **11b, later ports and `fallback_sop`.** Adds the remaining SOP ports and the `fallback_sop` key. Needs 11a and slices
-  2 to 7. Demo: you can run another SOP as a workflow, and fall back to the SOP on a harness with no workflows.
-  **Done so far:** two more ports are written, in the state slice 11a's port is in.
-  `workflow-engine/library/k-plan.yml` runs six `k-tpm` stages, criteria, tasks, dependencies, assign, estimate and
-  plan, one per step of `agent-sops/k-plan.sop.md` with nothing left out. The SOP names an agent for one step only, by
-  delegating its agentic projection to `k-tpm`; delegation has no key and no stage spawns another, so the port resolves
-  it by giving every stage to that agent. `k-tpm` has `fs_read` and `fs_write` and no shell on Kiro CLI, so the
-  estimate stage carries both of the paths the SOP provides: the skill's bundled script where there is a shell, and the
-  skill's documented method by hand where there is not, with the sentence that says the run was not script-verified.
-  The assign stage offers the agents the SOP's own guide names and marks pre-planning analysis as the orchestrator's
-  work, which no `stages[].agent` can name. The plan's six section headings are pinned, four of them the SOP's own,
-  because the verification port reads the success criteria out of that file.
-  `workflow-engine/library/k-verify.yml` runs six `k-developer` stages, pre-check, build, tests, lint, manual and
-  evidence. Step 5, CDK verification, is left out: it runs only on a project that holds CDK code and no key decides
-  whether a stage runs, and its commands execute the CDK app and reach an AWS account, which the SOP will not allow
-  without a confirmation the format cannot ask for. The evidence stage records those three commands as not run, with
-  the reason, which is what the SOP's own report shape asks for. It is the first port with `intent.accept[].run`: four
-  argv checks, each reading with `grep` a one-line status file that its stage declares as an output. The build, test
-  and lint commands come from the project's own manifests and wrappers at run time, while an argv holds no reference
-  and is fixed when the port is written, so the stage runs the command it detected and the check reads the line it
-  wrote. Each of those stages keeps its log in a second output, so a failure quoted in a log cannot match the line a
-  check tests. The four checks are the SOP's four "MUST NOT proceed" gates: a stage whose `done_when` check fails is
-  blocked and halts the run, so a failed build stops the run before the tests. A check in `intent.accept` has no
-  freshness rule, and the runner's rule for an unchanged declared output is what stops a status line left by an earlier
-  run from carrying a stage. The lint check passes on `lint: skipped` as well, because the SOP counts a project with no
-  linter as skipped and not as failed. Step 6's manual verification has no gate between stages and no line the SOP
-  fixes, so nothing machine-checks the observation and the evidence report carries it.
-  `core/tests/library_plan_verify_ports.rs` holds every step of both SOPs to a stage or to a written reason, holds each
-  port to the agent its SOP asks for, holds every stage to marking what it reads as content and to reading an earlier
-  stage's declared output, reads each pinned report heading out of the SOP that writes it rather than copying it,
-  holds every gate of the verification SOP to a check whose status file its own stage declares, and holds each stage
-  prompt to a golden file. It touches no engine source. The canvas stub serves both ports' text for two more ready
-  Library rows, each held byte-identical to its file by its own test. Left for the engine: build both files into the
-  binary, raise `BUILD_SLICE` past 3a so their `params.<name>`, `stages[].outputs`, `stages[].done_when` and
-  `intent.accept[].run` are honored rather than reported as `NOT_SUPPORTED_BY_THIS_BUILD`, run the argv checks for
-  real, which needs `grep` on the host's PATH, and run both ports on the fake and the real harnesses, including a
-  verification run whose build fails and halts before the tests. The golden files then gain the `Files this stage must
-  write:` line of slice 2 and are regenerated.
+  2 to 7. Demo: you can run another SOP as a workflow, and fall back to the SOP on a harness with no workflows. Six of
+  the ports are written; see [slice 11b](#slice-11b-later-sop-ports).
 - **12, runner-only features.** Adds `runner_options`, conditions, per-item stages, a budget and worktrees.
   Needs 4 and 6. Demo: you can cap a run's cost and isolate a stage in a worktree.
 - **13, planned keys.** Adds the [slice 13 keys](workflows-spec.md#planned-keys-slice-13). Needs 2. Demo: you can set a

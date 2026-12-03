@@ -265,6 +265,15 @@ fails if the two copies drift apart, so edit the file and copy it across in
 the same change. Each review stage of it names the review skill it loads, in
 its prompt, because the format has no key for a skill.
 
+`library/k-code-cleanup` and `library/k-pre-cr-critique` are served the same
+way, from
+[`workflow-engine/library/k-code-cleanup.yml`](../workflow-engine/library/k-code-cleanup.yml)
+and
+[`workflow-engine/library/k-pre-cr-critique.yml`](../workflow-engine/library/k-pre-cr-critique.yml),
+embedded in `stub-api/core/library-code-cleanup.ts` and
+`stub-api/core/library-pre-cr-critique.ts`, with
+`stub-api/core/library-critique-ports.test.ts` holding each copy to its file.
+
 `library/k-plan` and `library/k-verify` are ported the same way, from
 `agent-sops/k-plan.sop.md` and `agent-sops/k-verify.sop.md`, with their text in
 [`workflow-engine/library/k-plan.yml`](../workflow-engine/library/k-plan.yml)
@@ -276,8 +285,8 @@ shipped recipe with `run` checks: each one reads a one-line status file that the
 stage before it wrote, so a build, test or lint failure stops the run.
 
 The page calls `GET /api/library`, `GET /api/library/{name}` and
-`POST /api/library/{name}/copy`. The local stub serves the three ready entries
-ported from SOPs, plus a planned example. A successful
+`POST /api/library/{name}/copy`. The local stub serves the seven ready entries
+ported from SOPs, plus the seven planned ones. A successful
 copy moves the session root to the new project recipe, which starts untrusted.
 Save, check, and run requests name the recipe the page shows; a stale page
 gets 403 `read_only_workflow`, changes nothing, and must reload. The Library
