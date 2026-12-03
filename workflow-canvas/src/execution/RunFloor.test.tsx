@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { HELLO_TEXT, HELLO_VIEW } from '../test-support/fixtures';
 import { RunFloor } from './RunFloor';
 import {
@@ -10,6 +10,7 @@ import {
   type RunEvent,
 } from './core/run-follow';
 import { CARD_CONSOLE_LINES } from './core/run-drawing';
+import { attentionFor, type Attention } from './core/attention';
 import type { CheckRow } from './core/run-checks';
 import { runProgress } from './core/run-progress';
 import { watchStages } from './core/stage-clock';
@@ -53,6 +54,9 @@ function floor(
     workflowOfThisRun = true,
     harness = 'kiro-cli',
     harnessOfThisRun = true,
+    runJoined = false,
+    attention,
+    onAttention,
     checksFailure,
   }: {
     runId?: string;
@@ -61,6 +65,9 @@ function floor(
     workflowOfThisRun?: boolean;
     harness?: string;
     harnessOfThisRun?: boolean;
+    runJoined?: boolean;
+    attention?: Attention;
+    onAttention?: () => void;
     checksFailure?: string;
   } = {},
 ) {
@@ -69,6 +76,9 @@ function floor(
       workflow={HELLO_VIEW}
       harness={harness}
       harnessOfThisRun={harnessOfThisRun}
+      runJoined={runJoined}
+      {...(attention ? { attention } : {})}
+      {...(onAttention ? { onAttention } : {})}
       text={HELLO_TEXT}
       workflowOfThisRun={workflowOfThisRun}
       run={run}
@@ -369,6 +379,44 @@ describe('RunFloor', () => {
     );
   });
 
+  // A press before a run only set a pick that nothing read, and the run's own
+  // start dropped it again, so the keyboard walked a control per stage for
+  // nothing. A long recipe made that thirty of them.
+  it('leaves the pre-run rows as items to read, with nothing to press', () => {
+    renderFloor(undefined);
+    const side = screen.getByTestId('run-stages-only');
+
+    expect(within(side).queryAllByRole('button')).toHaveLength(0);
+    expect(
+      within(side).getByRole('list', { name: 'Stages of this recipe' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByTestId('stages-row-draft').getAttribute('data-quiet'),
+    ).toBe('true');
+  });
+
+  // With a trust refusal there is no run, so the outlined row sits in the
+  // pre-run list. It says the words the notice says, so it opens the same
+  // thing, and it is the only row there with anywhere to go.
+  it('opens what the waiting stage waits for from its pre-run row', () => {
+    const onAttention = vi.fn();
+    render(
+      floor(undefined, {
+        attention: attentionFor('draft', 'trust_required'),
+        onAttention,
+      }),
+    );
+    const side = screen.getByTestId('run-stages-only');
+
+    fireEvent.click(screen.getByTestId('stages-row-draft'));
+
+    expect(onAttention).toHaveBeenCalledTimes(1);
+    expect(within(side).getAllByRole('button')).toHaveLength(1);
+    expect(
+      screen.getByTestId('stages-row-review').getAttribute('data-quiet'),
+    ).toBe('true');
+  });
+
   it('leaves the past runs to the Runs place', () => {
     renderFloor(RUNNING);
 
@@ -583,12 +631,23 @@ describe('RunFloor drawing a run it is not the file of', () => {
   });
 
   it('says the time it shows is counted from when the page began watching', () => {
-    drawElsewhere({ harnessOfThisRun: false });
+    drawElsewhere({ runJoined: true });
     const agent = screen.getByRole('tabpanel', { name: 'Agent' });
 
     expect(
       within(agent).getByText(/counted from when this page began watching/),
     ).toBeTruthy();
+  });
+
+  // An unread harness says nothing about the clock, so the two notes are no
+  // longer tied: a run this page started is timed from its own start.
+  it('says nothing about the time when only the harness is unread', () => {
+    drawElsewhere({ harnessOfThisRun: false });
+    const agent = screen.getByRole('tabpanel', { name: 'Agent' });
+
+    expect(
+      within(agent).queryByText(/counted from when this page began watching/),
+    ).toBeNull();
   });
 
   it('shows no time for a stage it never saw start', () => {

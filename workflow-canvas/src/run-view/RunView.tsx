@@ -173,6 +173,7 @@ export function RunView({
         // current setting and not the one the run used, which is the same
         // thing the file it draws is.
         harnessOfThisRun={workflowOfThisRun}
+        runJoined={controller.runJoined}
         text={text}
         workflowOfThisRun={workflowOfThisRun}
         run={controller.run}
