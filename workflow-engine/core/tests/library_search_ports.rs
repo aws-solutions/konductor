@@ -23,12 +23,10 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use common::MemorySource;
-use workflow_core::diagnostic::Code;
 use workflow_core::model::Stage;
 use workflow_core::source_map::SourceMap;
+use workflow_core::stage_prompt;
 use workflow_core::yaml::{load, Node};
-use workflow_core::{check_text, stage_prompt};
 
 const SEARCH: &str = "k-comprehensive-search";
 const CONTEXT: &str = "k-context-gathering";
@@ -591,30 +589,5 @@ fn the_stage_prompts_match_their_golden_files() {
                 "{name}"
             );
         }
-    }
-}
-
-#[test]
-fn this_build_refuses_both_ports_only_for_the_keys_of_later_slices() {
-    for port in [SEARCH, CONTEXT] {
-        let text = port_text(port);
-        let checked = check_text(port, &text, &MemorySource::default());
-
-        let unexpected: Vec<&str> = checked
-            .diagnostics
-            .iter()
-            .filter(|d| d.code != Code::NotSupportedByThisBuild)
-            .map(|d| d.code.as_str())
-            .collect();
-        assert_eq!(
-            unexpected,
-            Vec::<&str>::new(),
-            "{port}: {:#?}",
-            checked.diagnostics
-        );
-        assert!(
-            !checked.diagnostics.is_empty(),
-            "this build is at slice 1, so {port}'s later keys are still refused; raise BUILD_SLICE and delete this test",
-        );
     }
 }

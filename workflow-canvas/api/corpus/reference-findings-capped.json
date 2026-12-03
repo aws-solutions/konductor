@@ -1,0 +1,214 @@
+{
+  "diagnostics": [
+    {
+      "code": "INVALID_VALUE",
+      "column": 17,
+      "end_column": 23,
+      "end_line": 9,
+      "file": "reference-findings-capped.yml",
+      "line": 9,
+      "path": "stages.write.prompt",
+      "severity": "error"
+    },
+    {
+      "code": "INVALID_VALUE",
+      "column": 24,
+      "end_column": 30,
+      "end_line": 9,
+      "file": "reference-findings-capped.yml",
+      "line": 9,
+      "path": "stages.write.prompt",
+      "severity": "error"
+    },
+    {
+      "code": "INVALID_VALUE",
+      "column": 31,
+      "end_column": 37,
+      "end_line": 9,
+      "file": "reference-findings-capped.yml",
+      "line": 9,
+      "path": "stages.write.prompt",
+      "severity": "error"
+    },
+    {
+      "code": "INVALID_VALUE",
+      "column": 38,
+      "end_column": 44,
+      "end_line": 9,
+      "file": "reference-findings-capped.yml",
+      "line": 9,
+      "path": "stages.write.prompt",
+      "severity": "error"
+    },
+    {
+      "code": "INVALID_VALUE",
+      "column": 45,
+      "end_column": 51,
+      "end_line": 9,
+      "file": "reference-findings-capped.yml",
+      "line": 9,
+      "path": "stages.write.prompt",
+      "severity": "error"
+    },
+    {
+      "code": "INVALID_VALUE",
+      "column": 52,
+      "end_column": 58,
+      "end_line": 9,
+      "file": "reference-findings-capped.yml",
+      "line": 9,
+      "path": "stages.write.prompt",
+      "severity": "error"
+    },
+    {
+      "code": "INVALID_VALUE",
+      "column": 59,
+      "end_column": 65,
+      "end_line": 9,
+      "file": "reference-findings-capped.yml",
+      "line": 9,
+      "path": "stages.write.prompt",
+      "severity": "error"
+    },
+    {
+      "code": "INVALID_VALUE",
+      "column": 66,
+      "end_column": 72,
+      "end_line": 9,
+      "file": "reference-findings-capped.yml",
+      "line": 9,
+      "path": "stages.write.prompt",
+      "severity": "error"
+    },
+    {
+      "code": "INVALID_VALUE",
+      "column": 73,
+      "end_column": 79,
+      "end_line": 9,
+      "file": "reference-findings-capped.yml",
+      "line": 9,
+      "path": "stages.write.prompt",
+      "severity": "error"
+    },
+    {
+      "code": "INVALID_VALUE",
+      "column": 80,
+      "end_column": 86,
+      "end_line": 9,
+      "file": "reference-findings-capped.yml",
+      "line": 9,
+      "path": "stages.write.prompt",
+      "severity": "error"
+    },
+    {
+      "code": "INVALID_VALUE",
+      "column": 87,
+      "end_column": 94,
+      "end_line": 9,
+      "file": "reference-findings-capped.yml",
+      "line": 9,
+      "path": "stages.write.prompt",
+      "severity": "error"
+    },
+    {
+      "code": "INVALID_VALUE",
+      "column": 95,
+      "end_column": 102,
+      "end_line": 9,
+      "file": "reference-findings-capped.yml",
+      "line": 9,
+      "path": "stages.write.prompt",
+      "severity": "error"
+    },
+    {
+      "code": "INVALID_VALUE",
+      "column": 103,
+      "end_column": 110,
+      "end_line": 9,
+      "file": "reference-findings-capped.yml",
+      "line": 9,
+      "path": "stages.write.prompt",
+      "severity": "error"
+    },
+    {
+      "code": "INVALID_VALUE",
+      "column": 111,
+      "end_column": 118,
+      "end_line": 9,
+      "file": "reference-findings-capped.yml",
+      "line": 9,
+      "path": "stages.write.prompt",
+      "severity": "error"
+    },
+    {
+      "code": "INVALID_VALUE",
+      "column": 119,
+      "end_column": 126,
+      "end_line": 9,
+      "file": "reference-findings-capped.yml",
+      "line": 9,
+      "path": "stages.write.prompt",
+      "severity": "error"
+    },
+    {
+      "code": "INVALID_VALUE",
+      "column": 127,
+      "end_column": 134,
+      "end_line": 9,
+      "file": "reference-findings-capped.yml",
+      "line": 9,
+      "path": "stages.write.prompt",
+      "severity": "error"
+    },
+    {
+      "code": "INVALID_VALUE",
+      "column": 135,
+      "end_column": 142,
+      "end_line": 9,
+      "file": "reference-findings-capped.yml",
+      "line": 9,
+      "path": "stages.write.prompt",
+      "severity": "error"
+    },
+    {
+      "code": "INVALID_VALUE",
+      "column": 143,
+      "end_column": 150,
+      "end_line": 9,
+      "file": "reference-findings-capped.yml",
+      "line": 9,
+      "path": "stages.write.prompt",
+      "severity": "error"
+    },
+    {
+      "code": "INVALID_VALUE",
+      "column": 151,
+      "end_column": 158,
+      "end_line": 9,
+      "file": "reference-findings-capped.yml",
+      "line": 9,
+      "path": "stages.write.prompt",
+      "severity": "error"
+    },
+    {
+      "code": "INVALID_VALUE",
+      "column": 159,
+      "end_column": 166,
+      "end_line": 9,
+      "file": "reference-findings-capped.yml",
+      "line": 9,
+      "path": "stages.write.prompt",
+      "severity": "error"
+    }
+  ],
+  "errors": 20,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

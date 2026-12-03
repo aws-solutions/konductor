@@ -1,0 +1,9 @@
+format: konductor/1
+name: escape-plain-escaped-first
+version: 0.1.0
+intent:
+  outcome: Say hello
+stages:
+  - name: write
+    agent: k-developer
+    prompt: Say \{run.nope} then {run.nope}

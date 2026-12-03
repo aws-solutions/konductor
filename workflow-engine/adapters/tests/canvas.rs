@@ -1817,6 +1817,104 @@ fn getworkflow_says_which_keys_of_a_stage_a_client_may_edit_and_what_each_takes(
     );
 }
 
+/// A workflow that declares params and outputs in an order that sorting would change.
+const WITH_DATA: &str = "format: konductor/1
+name: hello
+version: 0.1.0
+intent:
+  outcome: Say hello
+params:
+  zeta:
+    description: Last in the alphabet.
+  goal:
+    default: Say hello
+  alpha:
+    required: false
+    default: first
+stages:
+  - name: write
+    agent: k-developer
+    outputs:
+      zebra: Z.md
+      apple: docs/A.md
+    prompt: Write {write.zebra} and {write.apple} for {run.alpha} and {run.zeta}.
+  - name: review
+    agent: k-quality-assurance
+    outputs: {}
+";
+
+fn write_root(f: &Fixture, text: &str) {
+    fs::write(
+        f.project.path().join(".konductor/workflows/hello.yml"),
+        text,
+    )
+    .unwrap();
+}
+
+#[test]
+fn getworkflow_returns_params_and_outputs_in_the_order_of_the_file() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    write_root(&f, WITH_DATA);
+    let reply = call(&f, "GET", "/api/workflow", None);
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    let view = reply.json().get("view").cloned().unwrap();
+    // The answer is text, so the order of the keys in it is what a client reads.
+    let at = |needle: &str| {
+        reply
+            .body
+            .find(needle)
+            .unwrap_or_else(|| panic!("{needle}"))
+    };
+    assert!(at("\"zeta\":{") < at("\"goal\":{") && at("\"goal\":{") < at("\"alpha\":{"));
+    assert!(at("\"zebra\":") < at("\"apple\":"));
+    // What each one holds is what the file wrote, and a key the file leaves out is left out.
+    let alpha = view.get("params").and_then(|p| p.get("alpha")).unwrap();
+    assert_eq!(alpha.get("required"), Some(&Json::Bool(false)));
+    assert_eq!(alpha.get("default").and_then(Json::as_str), Some("first"));
+    assert!(alpha.get("description").is_none());
+    let stages = view.get("stages").and_then(Json::as_array).unwrap();
+    assert_eq!(
+        stages[0]
+            .get("outputs")
+            .and_then(|o| o.get("apple"))
+            .and_then(Json::as_str),
+        Some("docs/A.md")
+    );
+    assert_eq!(stages[1].get("outputs"), Some(&Json::object()));
+}
+
+#[test]
+fn a_save_with_params_and_outputs_is_accepted_and_written_as_sent() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let hash = sha256_hex(HELLO.as_bytes());
+    let reply = call(
+        &f,
+        "PUT",
+        "/api/workflow",
+        Some(&save_body(WITH_DATA, Some(&hash))),
+    );
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    let path = f.project.path().join(".konductor/workflows/hello.yml");
+    assert_eq!(fs::read_to_string(path).unwrap(), WITH_DATA);
+    let json = reply.json();
+    assert_eq!(
+        json.get("hash").and_then(Json::as_str),
+        Some(sha256_hex(WITH_DATA.as_bytes()).as_str())
+    );
+    assert!(json.get("view").and_then(|v| v.get("params")).is_some());
+    // A save that breaks a rule of the data keys is refused, and the file stays.
+    let bad = WITH_DATA.replace("zebra: Z.md", "Zebra: Z.md");
+    let refused = call(
+        &f,
+        "PUT",
+        "/api/workflow",
+        Some(&save_body(&bad, json.get("hash").and_then(Json::as_str))),
+    );
+    assert_eq!(refused.code(), "invalid_workflow");
+}
+
 #[test]
 fn getworkflow_has_the_stage_fields_when_the_view_is_null() {
     let _serial = one_at_a_time();
@@ -2343,6 +2441,92 @@ fn startrun_checks_the_params_in_the_order_of_the_contract() {
         call(&f, "POST", "/api/run", Some(run_body())).code(),
         "trust_required"
     );
+}
+
+const NEEDS_TOPIC: &str = "format: konductor/1
+name: hello
+version: 0.1.0
+intent:
+  outcome: Say hello
+params:
+  topic:
+    required: true
+  note:
+    default: none
+stages:
+  - name: write
+    agent: k-developer
+    prompt: Write about {run.topic}, noting {run.note}.
+  - name: review
+    agent: k-quality-assurance
+";
+
+#[test]
+fn startrun_takes_the_declared_params_and_refuses_the_rest_in_the_contract_order() {
+    let _serial = one_at_a_time();
+    let dir = TempDir::new("canvas-params-hold");
+    let fifo = dir.path().join("hold");
+    assert!(Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap()
+        .success());
+    let f = signed_in_with(Some(fifo.clone()));
+    write_root(&f, NEEDS_TOPIC);
+    let goal = "\"goal\":\"g\"";
+    // The declaration comes before trust, and nothing is trusted yet.
+    let missing = call(&f, "POST", "/api/run", Some(&run_params(goal)));
+    assert_eq!(
+        (missing.status, missing.code().as_str()),
+        (422, "bad_params")
+    );
+    assert!(
+        missing.body.contains("`topic` is required"),
+        "{}",
+        missing.body
+    );
+    let undeclared = call(
+        &f,
+        "POST",
+        "/api/run",
+        Some(&run_params(&format!(
+            "{goal},\"topic\":\"t\",\"other\":\"x\""
+        ))),
+    );
+    assert!(undeclared
+        .body
+        .contains("does not declare the param `other`"));
+    let good = run_params(&format!("{goal},\"topic\":\"the CHANGELOG\""));
+    assert_eq!(
+        call(&f, "POST", "/api/run", Some(&good)).code(),
+        "trust_required"
+    );
+    // An empty string is a value, and satisfies `required`.
+    let empty = run_params(&format!("{goal},\"topic\":\"\""));
+    assert_eq!(
+        call(&f, "POST", "/api/run", Some(&empty)).code(),
+        "trust_required"
+    );
+    trust(&f);
+    let started = call(&f, "POST", "/api/run", Some(&good));
+    assert_eq!(started.status, 202, "{}", started.body);
+    let run_id = started
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    wait_for_status(&f, &run_id, "running");
+    {
+        let seen = f.entry.seen.lock().unwrap();
+        assert_eq!(seen.len(), 1);
+        // The value that was sent, and the default of the param that was left out.
+        assert_eq!(seen[0].params["topic"], "the CHANGELOG");
+        assert_eq!(seen[0].params["note"], "none");
+        assert!(seen[0].prompts[0].contains("Write about the CHANGELOG, noting none."));
+    }
+    fs::write(&fifo, "go").unwrap();
+    wait_for_status(&f, &run_id, "passed");
 }
 
 #[test]

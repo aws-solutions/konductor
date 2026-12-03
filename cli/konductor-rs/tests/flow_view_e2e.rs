@@ -436,6 +436,80 @@ fn a_bad_param_is_answered_before_trust_on_the_real_entry() {
     );
 }
 
+/// A stage that leaves its declared output behind blocks a canvas run, and what blocked it goes to the log of the
+/// server (its standard error) and not to the page: the run the page reads holds the reason code and nothing else.
+#[test]
+fn a_canvas_run_that_leaves_no_output_logs_the_file_and_tells_the_page_only_the_code() {
+    let project = Project::new("blocked-output");
+    let data =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../workflow-engine/examples/hello-data.yml");
+    std::fs::write(
+        project.root.join(".konductor/workflows/hello-data.yml"),
+        std::fs::read_to_string(data).unwrap(),
+    )
+    .unwrap();
+    let script = project.home.join("data-script.json");
+    std::fs::write(
+        &script,
+        format!(
+            r#"{{"stages": {{"note": {{"reply": "{SUCCESS}"}}, "summary": {{"reply": "{SUCCESS}"}}}}}}"#
+        ),
+    )
+    .unwrap();
+    let trusted = project.run(&["flow", "trust", "hello-data", "--yes"]);
+    assert_eq!(
+        code_of(&trusted),
+        0,
+        "{}",
+        String::from_utf8_lossy(&trusted.stderr)
+    );
+    let mut view = project.view_with_env(
+        &project.root,
+        &["flow", "view", "hello-data", "--harness", "fake"],
+        &[("KONDUCTOR_FAKE_SCRIPT", script.to_str().unwrap())],
+    );
+    view.sign_in();
+    let mut stderr = view.child.stderr.take().unwrap();
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut text = String::new();
+        let _ = stderr.read_to_string(&mut text);
+        let _ = tx.send(text);
+    });
+    let (status, _, body) = view.call("POST", "/api/run", Some("{\"params\":{\"goal\":\"g\"}}"));
+    assert_eq!(status, 202, "{body}");
+    let run_id = serde_json::from_str::<serde_json::Value>(&body).unwrap()["run_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let until = Instant::now() + Duration::from_secs(30);
+    let answer = loop {
+        let (status, _, body) = view.call("GET", &format!("/api/runs/{run_id}"), None);
+        assert_eq!(status, 200, "{body}");
+        let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+        if json["run"]["status"] != "running" {
+            break body;
+        }
+        assert!(Instant::now() < until, "the run never ended");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let run: serde_json::Value = serde_json::from_str(&answer).unwrap();
+    assert_eq!(run["run"]["status"], "halted", "{answer}");
+    assert_eq!(
+        run["run"]["stages"]["note"]["reason"], "OUTPUT_MISSING",
+        "{answer}"
+    );
+    for text in ["NOTE.md", "not there"] {
+        assert!(
+            !answer.contains(text),
+            "{text} is in the page's answer: {answer}"
+        );
+    }
+    assert_eq!(view.stop("HUP").code(), Some(0));
+    let log = rx.recv_timeout(Duration::from_secs(5)).unwrap_or_default();
+    assert!(log.contains("stage note: NOTE.md: not there"), "{log}");
+}
+
 /// Whether a process still runs. A zombie that nobody has reaped yet does not count.
 fn alive(pid: u32) -> bool {
     let output = Command::new("/bin/ps")
