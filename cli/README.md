@@ -58,8 +58,8 @@ of failing.
 
 The CLI utility handles setup, content build, lifecycle, and diagnostics, and it checks,
 shows and runs workflow files with [`flow`](#flow). `flow run` runs stages on Kiro CLI or Claude Code (the
-[test-only `fake` harness](#the-fake-harness-test-only) runs no agent). Other SDLC work with real agents is still
-driven by the Konductor Kiro agent.
+[test-only `fake` harness](#the-fake-harness-test-only) runs no agent), and `flow view` opens a workflow in the browser
+canvas. Other SDLC work with real agents is still driven by the Konductor Kiro agent.
 `verify-run` does not run a workflow either: it only checks the session file of a
 finished or running one.
 
@@ -1082,6 +1082,7 @@ konductor flow show <name> [--json]
 konductor flow run <name> [--harness <kiro-cli|claude|fake>] [--fake-script <path>] [--goal "..."] [--trust <hash>] [--json]
 konductor flow trust <name> [--yes]
 konductor flow trust --revoke <name>
+konductor flow view <name> [--harness <kiro-cli|claude|fake>] [--fake-script <path>]
 ```
 
 A workflow is a YAML file, `<name>.yml`, that lists the stages of a piece of work and the agent that does each one.
@@ -1233,6 +1234,58 @@ directory or anything bigger is treated as not there, and a link is never follow
   workflow that is already trusted at its current hash it says so and exits 0; `--yes` records it again without the
   summary or the question. `flow trust --revoke <name>` removes the record. On a workflow that needs no trust (see
   below), `flow trust` says so, exits 0 and writes nothing. There is no repo-wide form.
+
+- `flow view <name>` starts the workflow canvas, a page that edits, checks, saves and runs one workflow, on the loopback
+  address (`127.0.0.1`, a port the system picks, never another address) and prints one line:
+  `http://127.0.0.1:<port>/#<code>`. Open it in a browser. It opens no browser itself. The code is in the fragment,
+  which a browser never sends to a server. It works once and for 60 seconds, so open the address at once, or stop the
+  command with Ctrl+C and start it again. The code is not in the process list or in any log line. Every call to the
+  server needs the session token that the code is traded for, and a request with another `Host` or `Origin` is refused.
+  The server serves the built page from the folder named by `KONDUCTOR_CANVAS_DIR`, or else from `dist/` next to the
+  `konductor` program. A `dist/` next to the program is refused with exit `74` when it, or any file or folder in it, can
+  be written by every user (the world-writable bit; a group-writable folder is fine), since whoever changes the page
+  controls what the browser runs with your token. It is refused too when a file or folder in it cannot be read, or when
+  it has more than 10,000 entries, because then it cannot be shown safe. Build the page with `npm run build` in
+  `workflow-canvas/`, which makes `dist/`. When neither folder holds an `index.html`, `flow view` exits `74` and names
+  the variable and the build command. The page is not inside the program, and how it is shipped with the installer is
+  not decided yet. `flow view` looks for the workflow as `flow run` does: in `.konductor/workflows/` of the project
+  root, found as `flow run` finds it, and then in `~/.konductor/workflows/`, so a project file shadows a home file of
+  the same name, from a subfolder too. Where no project root can be found it looks in the current directory, as `flow
+  check` and `flow show` do, and needs no `HOME`. `library/<name>` exits `64` before anything is looked up. A workflow
+  with errors does not stop it, but the page cannot draw it and shows an error line: fix the file by hand, then reload
+  the page. A name that matches no file is a usage error. `--harness` follows the rule of `flow run`: it is required
+  when no install records a runner, and `fake` needs `--fake-script <path>` or `KONDUCTOR_FAKE_SCRIPT`. The canvas shows
+  the harness that was chosen. A run started in the canvas goes through the same entry as `flow run`: the trust re-check
+  in the runner, the workspace lock, and the harness, with its lock and state in `.konductor/runs/` of the project root,
+  which is found as `flow run` finds it, and with its sessions started there. So a view started in a folder below the
+  root and a `flow run` at the root contend for one lock. `.konductor/runs/` is made, with `.konductor/.gitignore`, when
+  the first run starts. A workflow that is not in a project is refused a run. The canvas cannot grant trust.
+  `trust_required` names the command to run in a terminal. If the workflow needs your confirmation and there is a
+  terminal, `flow view` shows the summary of `flow trust` and asks the same question before the server starts. If you
+  cancel, or there is no terminal, the server still starts, and a run is refused until you run `flow trust <name>`. A
+  save that changes the bytes of the workflow, even a comment, leaves the record as it is, so the file no longer matches
+  it and the next run needs `flow trust` again. A save ignores the mode of the file: it writes a new file in the same
+  folder and renames it over the old one, so a read-only file is replaced and keeps its mode, and the page shows it as
+  writable. Only a folder that cannot be written stops a save, and then it answers `io_error`. The folder is synced
+  after the rename, and a sync that fails is logged, not reported. If `HOME` is not set to an absolute path the trust
+  record reads as empty, so a run is refused. The server holds at most 32 connections. A full server closes the
+  connection that costs a client the least to take a new one: first one that has shown no token and is more than a
+  second old, then one that is being sent a page, then one that has shown no token, then one that is still sending the
+  body of a request. It never closes one whose request is being worked on, so a local process cannot keep the page away
+  by holding sockets and a save in progress is not cut off. If every connection is at work, the new one is refused. A
+  request must arrive within 15 seconds and its answer be written within 15. Ctrl+C (or the terminate signal) ends the
+  sessions of a live run with their process group and then the server, with exit `0`. A second signal ends the program
+  at once and leaves the session to end by its own time limit, and the run stays `running` until the next `flow view` or
+  `flow run` looks at it. If the server is killed instead, the next `flow run` or `flow view` run ends what is left, by
+  the rules of `flow run`. The page that this version builds opens a workflow only together with the contract catch-up:
+  until then the server leaves `stage_fields` out of its answer, and the page says the workflow did not load. Merge the
+  two together. The code in this example was used and is no longer valid. In a project that has `hello-plan`, and with a
+  script for the `fake` harness:
+
+  ```text
+  $ konductor flow view hello-plan --harness fake --fake-script script.json
+  http://127.0.0.1:34227/#d5f803450de8a39b039fc7a1d5e265e2e4d21fddcf3445438c184c0fe3496b32
+  ```
 
 **Trust.** A project workflow runs only after you confirm it, once for each workflow. A user workflow needs no
 confirmation, unless the repository has tool configuration files. A headless run loads some of them without asking, and
@@ -1433,7 +1486,8 @@ usage error (a bad name, `library/<name>`, a name that matches no file, a bad `f
 none or both runner harnesses are installed, or a stage agent that the harness cannot see),
 `65` when the workflow has errors, `74` when the trust record cannot be kept or changed (no usable home folder, a file
 error, or a record that is damaged or from a newer Konductor; a record that cannot be read only trusts nothing), or when
-`flow run` or `flow trust` needs `HOME` and it is unset or not an absolute path, `75` when the workspace lock refuses
+`flow run` or `flow trust` needs `HOME` and it is unset or not an absolute path, or when `flow view` has no page folder
+or cannot bind its port, `75` when the workspace lock refuses
 the run, and `77` when the workflow is not trusted and you did not confirm it, there was no terminal, or `--trust` did
 not match, or when the project root would be the home folder.
 
@@ -1719,6 +1773,7 @@ like any other usage error.
     own logic and reporting per-check ok/info/failed/stale status with remediation
     guidance
   - `flow check` and `flow show` reading workflow files through the `workflow-engine/` crates
+  - `flow view` starting the canvas server on a workflow, which the browser page uses to edit, save and run it
   - `flow run` running a workflow on `kiro-cli` (Kiro CLI V2 and V3), on `claude` (Claude Code), or on the `fake`
     harness, which is for tests,
     with its run state in `.konductor/runs/` and one run at a time per workspace
