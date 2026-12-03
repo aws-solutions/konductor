@@ -9,6 +9,8 @@ import {
   type EventsReply,
   type ReadEvents,
 } from './follow-run-events';
+import { POLL_REQUEST_LIMIT_MS } from './poll-run';
+import { HeldRunStates, runStateOf } from '../test-support/held-events';
 import { useFollowRun, type FollowRunInput } from './use-follow-run';
 
 const settle = () => act(async () => {});
@@ -88,7 +90,10 @@ class HeldSession {
 const scheduler: Scheduler = {
   wait: (ms, signal) =>
     new Promise((resolve) => {
-      if (ms !== REQUEST_LIMIT_MS || signal.aborted) {
+      if (
+        (ms !== REQUEST_LIMIT_MS && ms !== POLL_REQUEST_LIMIT_MS) ||
+        signal.aborted
+      ) {
         resolve();
         return;
       }
@@ -447,5 +452,145 @@ describe('useFollowRun', () => {
       message: 'The session is not known.',
     });
     expect(session.paths).toHaveLength(1);
+  });
+});
+
+describe('useFollowRun without the event stream', () => {
+  function renderPoll(
+    states: HeldRunStates,
+    input: Partial<FollowRunInput> = {},
+  ) {
+    return renderHook(() =>
+      useFollowRun({
+        readEvents: undefined,
+        readRunState: states.readRunState,
+        scheduler,
+        now: () => 0,
+        runId: 'r1',
+        order: ['draft', 'review'],
+        ...input,
+      }),
+    );
+  }
+
+  const QUEUED = runStateOf({
+    draft: { status: 'pending' },
+    review: { status: 'pending' },
+  });
+
+  it('follows the run by reading it', async () => {
+    const states = new HeldRunStates();
+    const { result } = renderPoll(states);
+    await settle();
+
+    expect(result.current.status).toEqual({ kind: 'following' });
+    expect(states.calls).toEqual(['r1']);
+
+    act(() =>
+      states.answer(
+        runStateOf({
+          draft: { status: 'running' },
+          review: { status: 'pending' },
+        }),
+      ),
+    );
+    await settle();
+
+    expect(result.current.run?.stages.map((s) => s.status)).toEqual([
+      'running',
+      'pending',
+    ]);
+  });
+
+  it('finishes when a read says the run ended', async () => {
+    const states = new HeldRunStates();
+    const { result } = renderPoll(states);
+    await settle();
+
+    act(() =>
+      states.answer(
+        runStateOf(
+          { draft: { status: 'passed' }, review: { status: 'passed' } },
+          { status: 'passed', exitCode: 0 },
+        ),
+      ),
+    );
+    await settle();
+
+    expect(result.current.status).toEqual({ kind: 'finished' });
+    expect(result.current.run?.outcome).toEqual({
+      status: 'passed',
+      exitCode: 0,
+    });
+    expect(states.calls).toHaveLength(1);
+  });
+
+  it('gives up after enough failed reads and follows again on retry', async () => {
+    const states = new HeldRunStates();
+    const { result } = renderPoll(states);
+    await settle();
+    for (let i = 0; i < MAX_FAILURES_IN_A_ROW; i += 1) {
+      act(() => states.refuse(503, 'The server is away.'));
+      await settle();
+    }
+
+    expect(result.current.status).toEqual({
+      kind: 'failed',
+      message: 'The server is away.',
+    });
+
+    const reads = states.calls.length;
+    act(() => result.current.retry());
+    await settle();
+
+    expect(result.current.status).toEqual({ kind: 'following' });
+    expect(states.calls).toHaveLength(reads + 1);
+  });
+
+  it('reads the events and not the run when the server serves both', async () => {
+    const session = new HeldSession();
+    const states = new HeldRunStates();
+    renderPoll(states, { readEvents: session.readEvents });
+    await settle();
+
+    expect(session.paths).toHaveLength(1);
+    expect(states.calls).toEqual([]);
+  });
+
+  it('is idle with no read of a run at all', async () => {
+    const states = new HeldRunStates();
+    const { result } = renderPoll(states, { readRunState: undefined });
+    await settle();
+
+    expect(result.current.status).toEqual({ kind: 'idle' });
+    expect(states.calls).toEqual([]);
+  });
+
+  it('starts again for another run id and aborts the read before it', async () => {
+    const states = new HeldRunStates();
+    const rendered = renderHook(
+      ({ runId }: { runId: string }) =>
+        useFollowRun({
+          readEvents: undefined,
+          readRunState: states.readRunState,
+          scheduler,
+          now: () => 0,
+          runId,
+          order: ['draft', 'review'],
+        }),
+      { initialProps: { runId: 'r1' } },
+    );
+    await settle();
+    act(() => states.answer(QUEUED));
+    await settle();
+
+    rendered.rerender({ runId: 'r2' });
+    await settle();
+
+    expect(states.calls.at(-1)).toBe('r2');
+    expect(rendered.result.current.run?.stages.map((s) => s.status)).toEqual([
+      'pending',
+      'pending',
+    ]);
   });
 });
