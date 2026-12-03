@@ -214,29 +214,11 @@ function IntentControls({
   params: number;
   checks: number;
 }) {
+  // One row with a gap, so the chips never touch whatever their counts are,
+  // and Tab reaches them in the order they are seen.
   return (
-    <>
-      <Box
-        className="wf-intent-params-position"
-        display="inline-block"
-        data-intent-params="true"
-      >
-        <Button
-          variant="normal"
-          style={PARAM_BUTTON_STYLE}
-          ariaLabel={`params ${params}, edit declared parameters`}
-          nativeButtonAttributes={{
-            className: 'wf-intent-params-control nodrag nopan nowheel nokey',
-          }}
-        >
-          params {params}
-        </Button>
-      </Box>
-      <Box
-        className="wf-intent-checks-position"
-        display="inline-block"
-        data-intent-checks="true"
-      >
+    <div className="wf-intent-controls">
+      <Box display="inline-block" data-intent-checks="true">
         <Button
           variant="normal"
           style={PARAM_BUTTON_STYLE}
@@ -248,7 +230,19 @@ function IntentControls({
           checks {checks}
         </Button>
       </Box>
-    </>
+      <Box display="inline-block" data-intent-params="true">
+        <Button
+          variant="normal"
+          style={PARAM_BUTTON_STYLE}
+          ariaLabel={`params ${params}, edit declared parameters`}
+          nativeButtonAttributes={{
+            className: 'wf-intent-params-control nodrag nopan nowheel nokey',
+          }}
+        >
+          params {params}
+        </Button>
+      </Box>
+    </div>
   );
 }
 
