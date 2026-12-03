@@ -1188,6 +1188,48 @@ describe('DesignView, the Properties tab', () => {
     expect(edits.save.mock.calls[0]?.[0] ?? '').not.toContain('param_1');
   });
 
+  // A tick holds no keystrokes for the browser to take back, so the press on
+  // one has to reach the page and step the recipe instead.
+  it('takes the required tick back with Ctrl+Z pressed on the tick itself', async () => {
+    drawn();
+    await settle();
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'params 1, edit declared parameters',
+        }),
+      );
+    });
+    await settle();
+    await act(async () => {
+      fireEvent.click(button('Add parameter'));
+    });
+    await settle();
+    const nameOf = () =>
+      within(panelOf('Properties')).getAllByRole('textbox', {
+        name: 'name',
+      })[1] as HTMLInputElement;
+    await typeInto(nameOf(), 'audience');
+    await settle();
+    const requiredOf = () =>
+      within(panelOf('Properties')).getAllByRole('checkbox', {
+        name: 'required',
+      })[1] as HTMLInputElement;
+    await act(async () => {
+      fireEvent.click(requiredOf());
+    });
+    await settle();
+    expect(requiredOf().checked).toBe(true);
+
+    await act(async () => {
+      fireEvent.keyDown(requiredOf(), { key: 'z', ctrlKey: true });
+    });
+    await settle();
+
+    expect(requiredOf().checked).toBe(false);
+    expect(nameOf().value).toBe('audience');
+  });
+
   // The keys of the file as it was loaded, and which of them can be edited:
   // the same form answers both.
   it('shows the keys the file has before anything is edited and leaves writable keys editable', async () => {
