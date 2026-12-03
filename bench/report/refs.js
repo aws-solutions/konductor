@@ -36,6 +36,7 @@ const REFUSAL = /outside (?:of )?(?:the |your |this )?(?:workspace|working direc
 const ERRNO = /function not implemented|\berror 38\b|errno[ :=]*38\b|\bENOSYS\b/i;
 
 const { readJsonOrNull: readJson, readTextOrNull: readText } = require('../runner/lib/util.js');
+const { shellReadPaths } = require('../runner/lib/stream.js');
 const readJsonl = (f) => {
   const text = readText(f);
   if (text == null) return null;
@@ -119,6 +120,8 @@ function pathsOf(input) {
 const SKILLS_REF = /\/skills\/([^/\s"']+)\/references\/[^\s"'`;|&)]+/;
 const WORKSPACE_PATH = /\/r-[A-Za-z0-9]+\/work(?:\/|$)/;
 const REL_REF = /^(?:\.\/)?references\/[^\s"']+$/;
+// A skill folder or its references/ folder (what an ls lists).
+const SKILL_DIR = /\/skills\/([^/\s"']+)(?:\/references)?\/?$/;
 
 /** Where a reference path points: the skills root (outside the workspace), the workspace, or somewhere else. */
 function locate(p, skills) {
@@ -162,19 +165,28 @@ function referenceReads(entries, skills, T = THRESHOLDS) {
     if (e.kind !== 'tool') continue;
     let via = null;
     let paths = [];
+    let lists = [];
     if (READ_TOOLS.test(String(e.tool))) {
       via = 'read';
       paths = pathsOf(e.input);
     } else if (SHELL_TOOLS.test(String(e.tool))) {
-      const cmd = String(e.input?.command ?? e.input?.cmd ?? '');
-      const hits = cmd.match(new RegExp(SKILLS_REF.source, 'g')) || [];
-      if (/\b(cat|head|tail|sed|less|more|awk|grep|rg|bat|nl)\b/.test(cmd) && hits.length) { via = 'shell'; paths = hits; }
+      // The runner's shell parser (cd and ~ followed, a recursive grep of the skill folder counted); an ls is a listing.
+      const found = shellReadPaths(String(e.input?.command ?? e.input?.cmd ?? ''));
+      via = 'shell';
+      paths = found.filter((x) => !x.list).map((x) => x.path);
+      lists = found.filter((x) => x.list).map((x) => x.path);
     }
     if (!via) continue;
+    for (const p of lists) {
+      const m = SKILL_DIR.exec(p);
+      if (m && (!skills || skills.includes(m[1]))) out.push({ n: e.n, agent: e.agent, via, path: p, where: 'skills-root', skill: m[1], list: true });
+    }
+    const seen = new Set();
     for (const p of paths) {
-      if (/\/SKILL\.md$/.test(p)) continue;
+      if (/\/SKILL\.md$/.test(p) || seen.has(p)) continue;
       const loc = locate(p, skills);
       if (!loc) continue;
+      seen.add(p);
       out.push({ n: e.n, agent: e.agent, via, path: p, ...loc, outcome: classifyRead(e, T), text: clip(resultText(e), 400) });
     }
   }
@@ -269,7 +281,9 @@ function scoreRun(runDir, ctx) {
   const skills = [spec.skill, ...(spec.controlSkills || [])];
   const loads = skillLoads(entries).filter((l) => skills.includes(l.name));
   const good = loads.filter((l) => !l.failed);
-  const reads = referenceReads(entries, skills, T);
+  const found = referenceReads(entries, skills, T);
+  const reads = found.filter((r) => !r.list);
+  row.listings = found.length - reads.length;
   const count = (o) => reads.filter((r) => r.outcome === o).length;
   row.skill = {
     expected: spec.skill, names: [...new Set(loads.map((l) => l.name))], loaded: good.length > 0, attemptedLoad: loads.length > 0, forms: [...new Set(good.map((l) => l.form))],
@@ -284,7 +298,8 @@ function scoreRun(runDir, ctx) {
   row.readWhere = [...new Set(reads.map((r) => r.where))];
   row.routes = { fs: reads.filter((r) => r.via !== 'get_skill').length, get_skill: reads.filter((r) => r.via === 'get_skill').length };
   row.route = routeOf(row.routes);
-  row.okRoutes = { fs: reads.filter((r) => r.via !== 'get_skill' && r.outcome === 'succeeded').length, get_skill: reads.filter((r) => r.via === 'get_skill' && r.outcome === 'succeeded').length };
+  // fs is every read outside get_skill (the read tool and the shell); shell is the shell part of it.
+  row.okRoutes = { fs: reads.filter((r) => r.via !== 'get_skill' && r.outcome === 'succeeded').length, get_skill: reads.filter((r) => r.via === 'get_skill' && r.outcome === 'succeeded').length, shell: reads.filter((r) => r.via === 'shell' && r.outcome === 'succeeded').length };
 
   const artifact = readText(path.join(runDir, 'workspace', spec.artifact));
   const finalText = entries.filter((e) => e.kind === 'final').map((e) => e.text).pop() ?? '';
@@ -330,7 +345,7 @@ function armTable(rows, manifest) {
       used: use.filter((r) => r.usedReference).length, usedAmongLoaded: loaded.filter((r) => r.usedReference).length,
       readOk: use.filter((r) => r.readSucceeded > 0).length,
       routes: Object.fromEntries(['fs', 'get_skill', 'both', 'none'].map((k) => [k, use.filter((r) => r.route === k).length])),
-      okRuns: { fs: use.filter((r) => r.okRoutes.fs > 0).length, get_skill: use.filter((r) => r.okRoutes.get_skill > 0).length },
+      okRuns: { fs: use.filter((r) => r.okRoutes.fs > 0).length, get_skill: use.filter((r) => r.okRoutes.get_skill > 0).length, shell: use.filter((r) => r.okRoutes.shell > 0).length },
       credits: use.reduce((n, r) => n + (r.credits ?? 0), 0), wallS: use.reduce((n, r) => n + (r.wallMs ?? 0), 0) / 1000,
     });
   }
@@ -400,8 +415,25 @@ function decideArms(rows, armDefs = {}, T = THRESHOLDS) {
   if (!names.length) return { ...decide([], T), arms };
   const first = (key) => names.find((a) => arms[a].key === key);
   const head = arms[first('refused') ?? first('works') ?? names.find((a) => armDefs[a]?.route !== 'fs') ?? names[0]];
-  const text = names.length === 1 ? head.text : names.map((a) => `[${a}] ${arms[a].text}`).join('\n\n');
+  const perArm = names.length === 1 ? head.text : names.map((a) => `[${a}] ${arms[a].text}`).join('\n\n');
+  const text = head.key === 'works' ? `${routeLine(rows)}\n\n${perArm}` : perArm;
   return { key: head.key, text, counts: head.counts, refusals: names.flatMap((a) => arms[a].refusals), arms };
+}
+
+/**
+ * The route line of a WORKS decision: the route that read in the most loaded reference-arm runs (shell, the read tool or
+ * get_skill; a run counts once per route it read through), and how far get_skill is proven (its runs and tasks).
+ */
+function routeLine(rows) {
+  const loaded = rows.filter((r) => r.role === 'reference' && r.usable && r.skill?.loaded);
+  const by = (via) => loaded.filter((r) => (r.reads || []).some((x) => x.via === via && x.outcome === 'succeeded'));
+  const n = { shell: by('shell').length, 'read tool': by('read').length, get_skill: by('get_skill').length };
+  const read = loaded.filter((r) => r.readSucceeded > 0).length;
+  const top = Object.keys(n).reduce((a, b) => (n[b] > n[a] ? b : a));
+  const name = n[top] ? `the ${top} route` : 'a route the stream does not name';
+  const tasks = [...new Set(by('get_skill').map((r) => r.task))];
+  const get = n.get_skill ? `get_skill is proven for ${n.get_skill} run${n.get_skill === 1 ? '' : 's'} on ${tasks.length} task${tasks.length === 1 ? '' : 's'} (${tasks.join(', ')}).` : 'get_skill read no reference file.';
+  return `WORKS, by ${name}: ${read} of ${loaded.length} loaded reference-arm runs read a reference file (shell ${n.shell}, read tool ${n['read tool']}, get_skill ${n.get_skill} runs).\n${get}`;
 }
 
 function controlCheck(rows, T = THRESHOLDS) {
@@ -444,12 +476,12 @@ function renderReport({ rows, table, decision, control, readable, manifest, T = 
   L.push('', 'An outcome is the last stage a run reached: not loaded, loaded but no read attempt, a read that was refused, a read that failed for another reason, or a read that returned the file. A run with a refused read and a good read counts as read ok here and as refused in the decision.', '');
 
   L.push('## Route of the read', '');
-  L.push('A run reads a reference file through the file-read tools (fs), through `get_skill` with `<skill>/references/<file>` (get_skill), through both, or not at all.', '');
-  L.push('| arm | fs | get_skill | both | none |', '|---|---:|---:|---:|---:|');
-  for (const a of table) L.push(`| ${a.arm} | ${a.routes.fs} | ${a.routes.get_skill} | ${a.routes.both} | ${a.routes.none} |`);
+  L.push('A run tries a reference file through the file-read tools or the shell (fs), through `get_skill` with `<skill>/references/<file>` (get_skill), through both, or not at all. The last column counts the runs whose shell read returned the file.', '');
+  L.push('| arm | fs | get_skill | both | none | read through the shell |', '|---|---:|---:|---:|---:|---:|');
+  for (const a of table) L.push(`| ${a.arm} | ${a.routes.fs} | ${a.routes.get_skill} | ${a.routes.both} | ${a.routes.none} | ${a.okRuns.shell ?? 0} |`);
   L.push('');
   L.push('## Controls', '');
-  L.push(`- Forced control (skill body inline): ${control.loaded} loaded runs, ${wil(control.used, control.loaded)} carry the planted fact. ${control.valid ? 'The control is valid.' : `The control is weak (below ${Math.round(T.controlUsedMin * 100)}%): a miss in a reference arm cannot be put on the reference alone.`}`);
+  L.push(control.runs ? `- Forced control (skill body inline): ${control.loaded} loaded runs, ${wil(control.used, control.loaded)} carry the planted fact. ${control.valid ? 'The control is valid.' : `The control is weak (below ${Math.round(T.controlUsedMin * 100)}%): a miss in a reference arm cannot be put on the reference alone.`}` : '- Forced control: none in this study (no arm has the role control).');
   L.push(`- Readable control (reference text inside the workspace): ${readable.runs} runs, ${readable.attempted} tried to read it, ${readable.readOk} read it, ${readable.used} carry the fact; ${readable.getSkillMisses ?? 0} also tried get_skill, which is not this arm's route (the file is in the workspace), so those misses are not route failures.`, '');
 
   L.push('## DECISION', '');

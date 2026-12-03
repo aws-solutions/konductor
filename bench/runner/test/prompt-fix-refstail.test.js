@@ -72,6 +72,35 @@ test('gate: WORKS with only the file-read route working gives the fs arm; the ge
   assert.deepEqual([g.ok, g.arm, g.rArm], [true, 'fs', 'refs-split-fs']);
 });
 
+test('gate: study R reads scored with the shell parser count for the fs route (cd, ~ and a cat of the reference), so T sees shell reads before it runs', () => {
+  const { analyze } = require('../../report/refs.js');
+  const root = mkScratch('refstail-shell-');
+  const ev = (update) => ({ type: 'sessionUpdate', data: { sessionId: 's', update: { ...update, _meta: { kiro: {} } } } });
+  let n = 0;
+  const call = (title, rawInput, message, kind) => { const toolCallId = `t${++n}`; return [ev({ sessionUpdate: 'tool_call', toolCallId, title, kind, rawInput }), ev({ sessionUpdate: 'tool_call_update', toolCallId, status: 'completed', rawOutput: { message } })]; };
+  const ref = '- Control ID of this edge TLS standard: `EDGE-TLS-QJ7W-2291`\n'.repeat(20);
+  for (const [arm, read] of [['refs-split-fs', true], ['refs-split-get', false]]) {
+    for (let rep = 1; rep <= 3; rep++) {
+      const dir = path.join(root, arm, 'k-architect', 'refs-split-edge-tls', String(rep));
+      fs.mkdirSync(path.join(dir, 'workspace', 'docs'), { recursive: true });
+      const events = [{ type: 'runStarted', data: { engine: 'v3' } },
+        ...call('Tool Load', { id: 'tool::konductor-skills::get_skill' }, '{"loaded":[{"tool_id":"tool::konductor-skills::get_skill"}],"not_found":[]}'),
+        ...call('@konductor-skills/get_skill', { tool_id: 'tool::konductor-skills::get_skill', arguments: { name: 'iam-policy-design' } }, JSON.stringify({ name: 'iam-policy-design', content: '---\nname: iam-policy-design\n---\nbody' })),
+        ...(read ? call('read it', { command: 'cd ~/.konductor/skills/iam-policy-design/references; cat security-controls.md' }, ref, 'execute') : []),
+        { type: 'runFinished', data: { status: 'success', stopReason: 'end_turn', finalText: 'done' } }];
+      fs.writeFileSync(path.join(dir, 'stream.jsonl'), events.map((x) => JSON.stringify(x)).join('\n') + '\n');
+      fs.writeFileSync(path.join(dir, 'result.json'), JSON.stringify({ armId: arm, taskId: 'refs-split-edge-tls', replicate: rep, agent: 'k-architect', status: 'success', creditsCharged: 3 }));
+      fs.writeFileSync(path.join(dir, 'workspace', 'docs', 'edge-security.md'), read ? 'Control ID EDGE-TLS-QJ7W-2291\n' : 'no id\n');
+    }
+  }
+  const a = analyze([root], { manifest: rManifest });
+  const fsRow = a.table.find((x) => x.arm === 'refs-split-fs');
+  assert.deepEqual([fsRow.loaded, fsRow.okRuns.fs, fsRow.okRuns.shell], [3, 3, 3]);
+  const g = T.gate({ decision: a.decision, table: a.table }, manifest);
+  assert.deepEqual([g.ok, g.arm, g.rArm], [true, 'fs', 'refs-split-fs'], g.reason);
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
 test('gate: refuses, with the reason, when R is not WORKS, when no route reaches half of the loaded runs, when a report or an arm row is missing', () => {
   for (const key of ['mixed', 'refused', 'no-follow', 'inconclusive']) {
     const g = T.gate(report({ decision: { key, text: `${key.toUpperCase()}: stub` } }), manifest);

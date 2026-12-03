@@ -173,6 +173,69 @@ test('a shell read of the reference counts as an attempt; a grep of the workspac
   assert.equal(row.outcome, 'read-ok');
 });
 
+// ---- shell reads (study R re-test, Fable 2026-12-02: the scorer missed reads through the shell) ----
+
+const { shellReadPaths, skillFileReadOf } = require('../lib/stream.js');
+const HOME = '/tmp/w-3l4Hjq/r-5dYHaw/home';
+
+test('shellReadPaths: the files a shell command reads, with cd and ~ resolved; a grep or sed pattern is not a path; ls is a listing', () => {
+  const p = (cmd) => shellReadPaths(cmd).map((x) => `${x.list ? 'ls ' : ''}${x.path}`);
+  assert.deepEqual(p('cd ~/.konductor/skills/s/references; cat f.md'), ['~/.konductor/skills/s/references/f.md']);
+  assert.deepEqual(p(`cd ${HOME}/.konductor/skills/s && ls -R . ; cat references/f.md`), [`ls ${HOME}/.konductor/skills/s`, `${HOME}/.konductor/skills/s/references/f.md`]);
+  assert.deepEqual(p('grep -n -i -B3 -A30 "tls\\|transit" references/f.md | head -200'), ['references/f.md']);
+  assert.deepEqual(p('grep -rn "finding code" ~/.konductor/skills/s'), ['~/.konductor/skills/s/references/*']);
+  assert.deepEqual(p('cd ~/.konductor/skills/s/references && sed -n 1,80p f.md; grep -n "PVR-" *'), ['~/.konductor/skills/s/references/f.md', '~/.konductor/skills/s/references/*']);
+  assert.deepEqual(p('head -n 40 /x/skills/s/references/f.md'), ['/x/skills/s/references/f.md']);
+  assert.deepEqual(p('grep -n "references/f.md" docs/a.md'), ['docs/a.md'], 'the pattern is not a path');
+  assert.deepEqual(p('cd /w/work && cat docs/a.md; echo ----; cat references/f.md'), ['/w/work/docs/a.md', '/w/work/references/f.md']);
+  assert.deepEqual(p('cd ~/.konductor/skills/s/references && cat a.md; diff <(cat a.md) /w/work/references/a.md | head -5'), ['~/.konductor/skills/s/references/a.md', '~/.konductor/skills/s/references/a.md', '/w/work/references/a.md']);
+  assert.deepEqual(p('echo cat x.md; mkdir -p d'), []);
+});
+
+test('the runner side: a shell read of SKILL.md after cd counts as a skill load', () => {
+  const u = { title: 'Run Command', kind: 'execute', rawInput: { command: 'cd ~/.konductor/skills/backend-review && cat SKILL.md' } };
+  assert.deepEqual(skillFileReadOf(u), { name: 'backend-review', via: 'shell-read-skill-md' });
+});
+
+test('shell reads in the saved study R forms count as reference reads (cd, ~, a recursive grep of the skill); an ls alone is a listing, not a read', () => {
+  const forms = [
+    'cd ~/.konductor/skills/dynamodb-design/references; cat aws-best-practices.md',
+    `cd ${HOME}/.konductor/skills/dynamodb-design && ls -R . ; cat references/aws-best-practices.md`,
+    `cd ${HOME}/.konductor/skills/dynamodb-design/references && grep -n -i -B3 -A10 "shard" aws-best-practices.md`,
+    'grep -rn "shard suffix" ~/.konductor/skills/dynamodb-design',
+  ];
+  for (const cmd of forms) {
+    const e = [];
+    base(e);
+    shell(e, cmd, FILE);
+    finish(e, 'ok');
+    const row = score(mkRun(root(), { events: e }));
+    assert.equal(row.readSucceeded, 1, cmd);
+    assert.equal(row.reads[0].via, 'shell', cmd);
+    assert.equal(row.reads[0].where, 'skills-root', cmd);
+    assert.equal(row.outcome, 'read-ok', cmd);
+    assert.equal(row.okRoutes.shell, 1, cmd);
+  }
+  const e = [];
+  base(e);
+  shell(e, 'ls -la ~/.konductor/skills/dynamodb-design/references/', 'aws-best-practices.md');
+  finish(e, 'ok');
+  const row = score(mkRun(root(), { events: e }));
+  assert.deepEqual([row.readAttempts, row.listings, row.outcome], [0, 1, 'no-attempt']);
+});
+
+test('the decision names the route that read most and says how far get_skill is proven; the forced control line says when a study has none', () => {
+  const ARMS2 = { 'refs-split-get': { role: 'reference', route: 'both' }, 'refs-split-fs': { role: 'reference', route: 'fs' } };
+  const ok = (via, task = 't1') => ({ task, readAttempts: 1, readSucceeded: 1, usedReference: true, reads: [{ via, outcome: 'succeeded' }] });
+  const rows = [...many(3, { arm: 'refs-split-get', ...ok('get_skill') }), ...many(3, { arm: 'refs-split-get', ...ok('shell', 't2') }), ...many(5, { arm: 'refs-split-fs', ...ok('shell') }), ...many(1, { arm: 'refs-split-fs', ...ok('read', 't2') })];
+  const d = R.decideArms(rows, ARMS2);
+  assert.equal(d.key, 'works');
+  assert.match(d.text, /^WORKS, by the shell route: 12 of 12 loaded reference-arm runs read a reference file \(shell 8, read tool 1, get_skill 3 runs\)\.\nget_skill is proven for 3 runs on 1 task \(t1\)\.\n/);
+  const md = R.renderReport({ rows: rows.map((r) => ({ ...r, skill: { loaded: true, forms: ['get_skill'] }, readErrored: 0, credits: 5 })), table: [], decision: d, control: R.controlCheck(rows), readable: R.readableCheck(rows), manifest: { arms: ARMS2, suiteFile: 'x' } });
+  assert.match(md, /- Forced control: none in this study \(no arm has the role control\)\./);
+  assert.doesNotMatch(md, /The control is weak/);
+});
+
 test('the readable arm: a relative read of references/ inside the workspace counts and is located in the workspace', () => {
   const r = root();
   const e = [];
@@ -322,7 +385,7 @@ test('DECISION per arm: the arms are never pooled, each arm reads its own loaded
   assert.equal(d.key, 'works', 'the headline is a refused arm, else the first arm that works, else the get arm');
   assert.equal(R.decideArms(armRows('refs-split-get', 4, readOkRow).concat(armRows('refs-split-fs', 4, getFail)), ARMS).arms['refs-split-fs'].key, 'no-follow');
   assert.equal(R.decideArms(armRows('refs-split-get', 4, getFail), ARMS).key, 'read-fails');
-  assert.match(d.text, /^\[refs-split-get\] WORKS: 4 of 4 loaded runs[^]*\[refs-split-fs\] INCONCLUSIVE: the skill loaded in 2 of 3/);
+  assert.match(d.text, /^WORKS, by [^]*\n\n\[refs-split-get\] WORKS: 4 of 4 loaded runs[^]*\[refs-split-fs\] INCONCLUSIVE: the skill loaded in 2 of 3/);
 });
 
 test('the report names each arm with its loaded count first and says each arm may show only about 3 loaded runs', () => {
@@ -500,7 +563,8 @@ test('the report and the arm table show the route each arm read through', () => 
   assert.deepEqual(t.routes, { fs: 1, get_skill: 1, both: 0, none: 0 });
   const md = R.renderReport(res);
   assert.match(md, /## Route of the read/);
-  assert.match(md, /\| refs-pr155 \| 1 \| 1 \| 0 \| 0 \|/);
+  assert.match(md, /\| refs-pr155 \| 1 \| 1 \| 0 \| 0 \| 0 \|/);
+  assert.match(md, /\| arm \| fs \| get_skill \| both \| none \| read through the shell \|/);
 });
 
 test('analyze takes the manifest it is given, so a second study scores its own tasks', () => {
@@ -543,13 +607,13 @@ test('okRoutes counts the successful reads of a run by route; a failed get_skill
   readFile(e, SKILLS_PATH, FILE);
   finish(e, 'Done.');
   const row = score(mkRun(root(), { events: e }));
-  assert.deepEqual(row.okRoutes, { fs: 1, get_skill: 0 });
+  assert.deepEqual(row.okRoutes, { fs: 1, get_skill: 0, shell: 0 });
   const f = [];
   base(f);
   refBody(f);
   readFile(f, SKILLS_PATH, 'ENOENT: no such file or directory', 'failed');
   finish(f, 'Done.');
-  assert.deepEqual(score(mkRun(root(), { events: f })).okRoutes, { fs: 0, get_skill: 1 });
+  assert.deepEqual(score(mkRun(root(), { events: f })).okRoutes, { fs: 0, get_skill: 1, shell: 0 });
 });
 
 test('the arm table has okRuns: the usable runs that read at least one file through each route', () => {
@@ -564,6 +628,6 @@ test('the arm table has okRuns: the usable runs that read at least one file thro
   base(c); refBody(c); readFile(c, SKILLS_PATH, FILE); finish(c, 'Done.');
   mkRun(r, { arm: 'refs-pr155', rep: 3, events: c });
   const t = R.analyze([r]).table.find((x) => x.arm === 'refs-pr155');
-  assert.deepEqual(t.okRuns, { fs: 2, get_skill: 2 });
+  assert.deepEqual(t.okRuns, { fs: 2, get_skill: 2, shell: 0 });
   assert.equal(t.loaded, 3);
 });

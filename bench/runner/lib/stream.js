@@ -120,6 +120,100 @@ const SHELL_SOP_READ = /\b(?:cat|head|tail|sed|less|more|bat|awk)\b[^|;&\n]*?(?:
 const READ_TOOLS = new Set(['read_file', 'fs_read']);
 const SHELL_TOOLS = new Set(['execute_bash', 'execute_cmd']);
 
+// ---- shell reads ----
+
+const posix = require('node:path').posix;
+// Commands that print a file they are given; ls lists one. For grep, rg, sed and awk the first operand is the pattern or script
+// (unless -e or -f gives it). Options that take a value skip it.
+const SHELL_READERS = new Set(['cat', 'head', 'tail', 'sed', 'less', 'more', 'bat', 'awk', 'grep', 'egrep', 'rg', 'nl', 'diff', 'wc', 'ls']);
+const PATTERN_FIRST = new Set(['grep', 'egrep', 'rg', 'sed', 'awk']);
+const VALUE_OPTS = { head: ['-n', '-c'], tail: ['-n', '-c'], grep: ['-A', '-B', '-C', '-m', '-e', '-f'], egrep: ['-A', '-B', '-C', '-m', '-e', '-f'], rg: ['-A', '-B', '-C', '-m', '-e', '-f', '-g', '-t'], sed: ['-e', '-f'], awk: ['-F', '-v', '-f'] };
+
+// The words of one simple command, quotes removed. shortcut: no full shell grammar (no variables, brace expansion or
+// here-documents), enough for the read commands agents write; upgrade to a real shell parser if a study needs more.
+function shellWords(seg) {
+  const out = [];
+  const re = /"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+)/g;
+  let m;
+  while ((m = re.exec(seg))) out.push(m[1] ?? m[2] ?? m[3]);
+  return out;
+}
+
+// The simple commands of a command line: split at ; | & && || and newlines outside quotes (not the & of a redirect like 2>&1).
+function shellSegments(cmd) {
+  const out = [];
+  let cur = '';
+  let q = null;
+  for (let i = 0; i < cmd.length; i++) {
+    const c = cmd[i];
+    if (q) {
+      if (c === '\\' && q === '"' && i + 1 < cmd.length) { cur += c + cmd[++i]; continue; }
+      if (c === q) q = null;
+      cur += c;
+      continue;
+    }
+    if (c === '"' || c === "'") { q = c; cur += c; continue; }
+    if (c === ';' || c === '\n' || c === '|' || (c === '&' && !/[<>]$/.test(cur) && cmd[i + 1] !== '>')) {
+      out.push(cur);
+      cur = '';
+      if ((c === '|' || c === '&') && cmd[i + 1] === c) i++;
+      continue;
+    }
+    cur += c;
+  }
+  out.push(cur);
+  return out;
+}
+
+const joinPath = (cwd, p) => posix.normalize(p.startsWith('/') || p.startsWith('~') || !cwd ? p : `${cwd}/${p}`);
+
+/** The paths one simple command reads (after its process substitutions, which `inner` holds), given the directory `cwd`. */
+function wordsRead(w, cwd, out) {
+  const prog = w[0].replace(/^.*\//, '');
+  if (!SHELL_READERS.has(prog)) return;
+  const values = VALUE_OPTS[prog] || [];
+  let patternGiven = false;
+  let recursive = false;
+  const operands = [];
+  for (let i = 1; i < w.length; i++) {
+    const a = w[i];
+    if (a === '--') { operands.push(...w.slice(i + 1)); break; }
+    if (/^\d*[<>]/.test(a)) { if (/^\d*[<>]+&?$/.test(a)) i++; continue; }
+    if (a.startsWith('-') && a.length > 1) {
+      if (values.includes(a)) { if (a === '-e' || a === '-f') patternGiven = true; i++; }
+      if (/^-[A-Za-z]*[rR]/.test(a) || a === '--recursive') recursive = true;
+      continue;
+    }
+    operands.push(a);
+  }
+  if (PATTERN_FIRST.has(prog) && !patternGiven) operands.shift();
+  for (const o of operands) {
+    let p = joinPath(cwd, o);
+    if (recursive && prog !== 'ls' && /(?:^|\/)skills\/[^/]+(?:\/references)?\/?$/.test(p)) p = `${p.replace(/\/references\/?$|\/$/, '')}/references/*`;
+    out.push(prog === 'ls' ? { path: p, list: true } : { path: p });
+  }
+}
+
+/**
+ * The paths a shell command reads, in order: [{ path, list }], with `cd DIR` and `~` followed through the command (a `~` path
+ * stays `~/...`). list marks an ls (it names files, it does not read them). A recursive grep or rg of a skill folder
+ * (`.../skills/<skill>` or its references/) reads `<skill>/references/*`. A process substitution `<(cmd)` is read where it stands.
+ */
+function shellReadPaths(cmd) {
+  const out = [];
+  let cwd = null;
+  const inner = [];
+  const flat = String(cmd ?? '').replace(/<\(([^()]*)\)/g, (_, c) => { inner.push(c); return ` \u0000${inner.length - 1}\u0000 `; });
+  for (const seg of shellSegments(flat)) {
+    for (const [, k] of seg.matchAll(/\u0000(\d+)\u0000/g)) for (const s of shellSegments(inner[Number(k)])) { const w = shellWords(s.trim()); if (w.length) wordsRead(w, cwd, out); }
+    const w = shellWords(seg.replace(/\u0000\d+\u0000/g, ' ').trim());
+    if (!w.length) continue;
+    if (w[0] === 'cd') { if (w[1] && w[1] !== '-') cwd = joinPath(cwd, w[1]); continue; }
+    wordsRead(w, cwd, out);
+  }
+  return out;
+}
+
 // { name, via } of a kiro read_file/fs_read of a SKILL.md or an installed `<name>.sop.md`, or of a shell command that
 // prints one; else null.
 function skillFileReadOf(u) {
@@ -141,6 +235,11 @@ function skillFileReadOf(u) {
     if (m) return { name: m[1], via: 'shell-read-skill-md' };
     const sop = SHELL_SOP_READ.exec(cmd);
     if (sop) return { name: sop[1], via: 'shell-read-sop-md' };
+    // After a cd (cd ~/.konductor/skills/<skill> && cat SKILL.md): the path the command really reads.
+    for (const r of shellReadPaths(cmd)) {
+      const p = !r.list && SKILL_MD.exec(r.path);
+      if (p) return { name: p[1], via: 'shell-read-skill-md' };
+    }
   }
   return null;
 }
@@ -470,4 +569,4 @@ function runErrorOf(events) {
   return ev ? String(ev.data?.message ?? 'run error') : null;
 }
 
-module.exports = { runErrorOf, toolNameOf, isV3Call, mcpCallOf, mcpToolNameOf, skillsCallOf, skillResourceCallOf, skillActivationOf, skillFileReadOf, mcpInputOf, subagentTargets, sessionModels, parseStream, aggregateStream, mergeAggregates, summarizeSessionJson, detectAskedUser, extractQuestion, SUBAGENT_TOOL, SKILLS_SERVER, SKILL_TOOLS };
+module.exports = { runErrorOf, toolNameOf, isV3Call, mcpCallOf, mcpToolNameOf, skillsCallOf, skillResourceCallOf, skillActivationOf, skillFileReadOf, shellReadPaths, mcpInputOf, subagentTargets, sessionModels, parseStream, aggregateStream, mergeAggregates, summarizeSessionJson, detectAskedUser, extractQuestion, SUBAGENT_TOOL, SKILLS_SERVER, SKILL_TOOLS };
