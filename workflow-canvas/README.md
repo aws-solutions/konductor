@@ -526,11 +526,15 @@ The rest wraps the core, so the rules can be tested without a browser:
   draw: loading, error, or empty (no file yet, or a file with errors, with
   their messages). Once there is one, the Design and Run views draw it (next section).
 - `canvas/` draws the graph with [React Flow](https://reactflow.dev)
-  (`@xyflow/react`). The canvas does not move a node itself and run-order
-  handles cannot be connected; a stage card is dragged by its grip, which
-  changes the order of the stages rather than the place of the card. In the
-  Design view, dedicated data handles create output links, and each one says
-  on hover what dragging it does.
+  (`@xyflow/react`). The canvas does not move a node itself; a stage card is
+  dragged by its grip, which changes the order of the stages rather than the
+  place of the card. In the Design view the run-order dots join two cards,
+  which moves a stage in that order, and dedicated data handles create output
+  links. Each dot says on hover what dragging it does. Whenever the set of
+  nodes changes, the canvas measures every node's dots again
+  (`RefreshHandles`): a stage that stops being the last one gains a run-order
+  out dot, and React Flow keeps the dots it measured when a node was first
+  drawn, so without that the arrow into a stage just added is never drawn.
   The view can be panned and zoomed with the corner zoom buttons, fitted again
   with **Fit** on the floor bar, and read as a whole on the map in its bottom
   right corner. The map is only read: React Flow draws it as an image no key
@@ -540,7 +544,13 @@ The rest wraps the core, so the rules can be tested without a browser:
   data dot of one ends up under it. A stage can be selected,
   with a click or with Enter or Space on the node. The keyboard instructions
   say what that opens, which the caller states: the keys of the stage in
-  Design, and what the stage is doing in Run. A drawing that cannot be edited
+  Design, and what the stage is doing in Run. Choosing a card asks for its
+  keys every time, the card that is picked already included, because React
+  Flow reports no change for that one and its controls are in Properties.
+  **Delete** or **Backspace** on a card asks for that stage to go; the drawing
+  asks and the view decides, so the key and the button refuse for the same
+  reasons. Once the card is gone the focus moves to the card that took its
+  place, or to the last card when the one deleted was last. A drawing that cannot be edited
   shows no data handle and offers no action on an output link, though it still
   draws those links. Each node can be reached with the Tab key and has a name
   for screen readers, which ends with "selected" for the selected stage. The
@@ -605,11 +615,74 @@ the stage declares it. **Delete stage** stays at the bottom. A stage may also
 have a `prompt_file`, which the page shows as a read-only path and a save
 keeps. **Move up** and **Move down** sit above it.
 
+Choosing a stage card in the drawing shows the Properties tab, so **Delete
+stage**, **Move up** and **Move down** are in front of the person who just
+picked the card. The ask waits while the caret is in the YAML box, so the
+tabs do not move out from under someone typing there.
+
+**The run-order arrows** are the order of the `stages` list drawn, so every
+action on one is a move of a stage in that list, through the same writer and
+the same refusals as **Move up** and **Move down**. **Undo** takes any of
+them back.
+
+- **Joining two run-order dots** says "run that stage right after this one".
+  Drag from the dot under one card to the dot above another, in either
+  direction; the dot on the intent card means "run this stage first".
+- **Dragging the end of an arrow** onto another card says the same thing.
+- **Delete**, **Backspace**, or **Move _stage_ to the end** on a picked arrow
+  cuts the stage the arrow points at out of its place: the stage before it
+  runs straight on to the one after, and that stage runs last.
+- **Move _stage_ after...** on a picked arrow offers the other stages, which
+  is the keyboard path to the same moves.
+- A refused ask says why beside the arrow it was asked at, and beside no
+  other: the reason goes with the arrow, and it goes when that arrow is no
+  longer the picked one or the recipe takes another step. A stage that already
+  runs last says so and nothing changes, and so does a recipe that takes no
+  change at all, which is what `Delete` on an arrow answers while a raw edit
+  or a save is pending.
+- The last stage carries the stop mark in place of a run-order out dot, so
+  there is nothing to drag from it. To put a stage after it, take the arrow
+  into that stage and use **Move _stage_ to the end**.
+- The side dots are for output links and keep their own behaviour: a
+  run-order dot never draws a data link, whichever dot the drag started from,
+  and neither end of a data link can be dragged, because a link is drawn from
+  the prompt that names the output rather than from the stage list.
+- A link runs from one card's side dot to another's and crosses the gap
+  between the cards, so the two kinds of line share that gap. The link's path
+  keeps its own clicks there, which is how a link is selected and deleted; the
+  end of an arrow is taken hold of in the band just outside the card, below
+  where a link crosses. The dot's hit area sits mostly inside the card to
+  leave that band free, and the name of an output is a label the pointer goes
+  straight through.
+
+**Deleting a stage** happens in two places, through one path:
+
+- **Delete stage** in Properties.
+- **Delete** or **Backspace** on a stage card in the drawing.
+
+Both refuse for the same reasons, and the button carries each as its tooltip:
+a recipe keeps at least one stage, the keys of a stage cannot change while a
+raw edit is pending, and nothing changes while a save is in flight. A refused
+key says the reason in a warning the person can dismiss, because a key press
+has no tooltip to read. A delete says `Deleted stage <name>. Undo brings it
+back.` in the one live region, and **Undo** does bring it back.
+
 The **YAML** pane edits the whole file. Typing over it freezes Add and every
 stage field until that raw edit is saved or typed back. **Save** writes the
-text exactly as shown. Typing and history steps that would replace the raw text
-pause while a save is running. Undo and Redo adopt the text they show,
-including when the editor already holds a different raw text.
+text exactly as shown. Typing and history steps pause while a save is running.
+
+**Undo** and **Redo** move the whole recipe. Each step of the history holds the
+draft of the recipe, and the text it writes when the writer can write it, so the
+drawing, Properties, the parameters, the checks and the YAML all land on the same
+step, and **Save** writes what is shown. A change that leaves the draft
+unwritable, as a new output row with no name does, is a step of its own: a step
+back takes the row away and a step forward puts it back as it was, empty, with
+**Save** still shut until it is filled in. The YAML pane keeps showing the newest
+text a save could write. Undoing every edit leaves the recipe at the file, with nothing to save.
+A step back to a text that was typed over the file is taken as typed text, so
+the stage fields freeze again and say why. `Ctrl`/`Cmd`+`Z` and `Shift`+`Ctrl`
+/`Cmd`+`Z` do the same from the page, but not inside a box you type in: there
+the box's own undo takes back the keystrokes.
 
 - **Add stage** adds a stage at the end, named `agent-1` (the first free
   `agent-N`) with the agent `k-developer`, selects it and moves focus to its
@@ -752,8 +825,9 @@ breaks.
   the text under the field in the warning style) and Save stays on.
 - **A refused save** (422) shows its findings in the Design view's warning
   list. Those findings stay until the text changes; checking the unchanged text
-  does not clear them. The list is about the text in the YAML box, so while
-  Undo shows an earlier text it leaves them out, and Redo brings them back.
+  does not clear them. The list is about the recipe on the page, so a step of
+  the history leaves them out: that step is a change the refused save never
+  answered for, and the check of its text is what speaks for it.
   A refusal with no error among its findings shows the
   sentence of the server as a failure, so it is never silent.
 - **A conflict** (409) means the file changed after the page loaded. Nothing

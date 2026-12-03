@@ -22,6 +22,7 @@ export {
   type DraftStage,
 } from './draft';
 export { reduce, reduceSlot } from './edit-reducer';
+export { placeAfter } from './stage-order';
 export {
   EMPTY_SLOT,
   isEditable,
@@ -30,6 +31,7 @@ export {
   type EditEvent,
   type EditSlot,
   type EditState,
+  type RestorePoint,
   type SaveState,
   type Submission,
 } from './edit-state';

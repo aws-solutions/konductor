@@ -49,4 +49,11 @@ const ZOOM_FLOOR_MARGIN = 0.95;
  * chosen: a card that grows then lowers the floor with it instead of clipping
  * the bottom stages.
  */
+/**
+ * How far from the end of an arrow a drag can start and still take that end,
+ * rather than drawing a new arrow. React Flow's own 10 pixels sit under the
+ * hit area of the run-order dot, which reaches 8 pixels from the card.
+ */
+export const RECONNECT_RADIUS = 20;
+
 export const MIN_ZOOM = zoomToFit(tallestGraphHeight()) * ZOOM_FLOOR_MARGIN;

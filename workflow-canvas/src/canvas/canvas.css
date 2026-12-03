@@ -122,6 +122,26 @@
   z-index: 6;
 }
 
+/*
+ * What an arrow says when an ask about it was refused. It sits under the menu
+ * of the arrow, so the answer is beside the thing that was asked about.
+ */
+.wf-order-note {
+  position: absolute;
+  top: 56px;
+  right: 12px;
+  z-index: 6;
+  max-width: 320px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--wf-edge);
+  border-radius: 8px;
+  background: var(--wf-node-bg);
+  color: var(--wf-text);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
 .wf-canvas .react-flow__edge-path {
   stroke: var(--wf-edge);
   stroke-width: 2.5px;
@@ -131,7 +151,16 @@
   stroke: var(--wf-port);
 }
 
-/* The name of an output rides its link as a small pill. */
+/*
+ * The name of an output rides its link as a small pill. It is read, not
+ * worked: the link's own path takes the clicks, and the pill lets the pointer
+ * through so it cannot swallow a drag of an arrow that passes under it.
+ */
+.wf-canvas .react-flow__edge.wf-data-edge .react-flow__edge-text,
+.wf-canvas .react-flow__edge.wf-data-edge .react-flow__edge-textbg {
+  pointer-events: none;
+}
+
 .wf-canvas .react-flow__edge.wf-data-edge .react-flow__edge-text {
   fill: var(--wf-port);
   font: 700 10px var(--wf-font-code);
@@ -625,6 +654,24 @@
   background: var(--wf-port);
   box-shadow: 0 0 0 1px var(--wf-port);
   content: '';
+}
+
+/*
+ * Where the run order can be changed, a run-order dot is something to take
+ * hold of. The dot keeps its zero height, so an arrow still meets the border
+ * of the card, and a box around it takes the pointer instead. The box sits
+ * mostly inside the card: just outside it is where the end of the arrow is
+ * taken hold of, and the two must not fight over the same pixels.
+ */
+.react-flow .wf-port-join::after {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  width: 18px;
+  height: 16px;
+  content: '';
+  cursor: crosshair;
+  pointer-events: auto;
 }
 
 /*
