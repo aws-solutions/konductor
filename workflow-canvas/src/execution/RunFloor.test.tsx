@@ -236,15 +236,13 @@ describe('RunFloor', () => {
     ).toBeTruthy();
   });
 
-  it('starts the output box afresh for each stage it switches to', () => {
+  it('shows only the lines of the stage it switches to, in the same box', () => {
     renderFloor(RUNNING);
     const before = outputBox('review');
     fireEvent.click(card('draft'));
-    const draftBox = outputBox('draft');
     fireEvent.click(card('review'));
 
-    expect(draftBox).not.toBe(before);
-    expect(outputBox('review')).not.toBe(before);
+    expect(outputBox('review')).toBe(before);
     expect(
       within(outputBox('review')).queryByText('Reading the goal'),
     ).toBeNull();
