@@ -3,7 +3,8 @@
  * The report writer: the summary (`report.json`) and the markdown report (`report.md`) of one run, built from the
  * readings (readings-report.js), the labels (labels.js), the guard result (guard-report.js) and the spend ledger.
  * Pure given `generatedAt` (the clock is read only when a caller leaves it out) and `readRecord`: it writes no file and
- * makes no call. The driver's `report` command gathers the inputs and writes the two files.
+ * makes no call. The driver's `report` command gathers the inputs and writes `report.json`, `report.md` and, from the
+ * same summary, `report.html` (report-html.js).
  *
  * What the report adds to the readings, per skill and reading. Each answer is judged on its own, so a seat gives a
  * task one judgment of the with answer and one of the without answer; these figures read a seat's two judgments
@@ -34,12 +35,20 @@ const {
 const { ARMS } = require('./layout');
 const { redact } = require('./redact');
 const {
+  CONTROLS_FAIL_DETAIL,
   CONTROLS_LINE,
+  HOW_TO_READ_LABEL,
+  STUB_DETAIL,
+  STUB_HEADLINE,
   controlsTable,
-  formatGap,
-  formatInterval,
+  coverageText,
+  formatAgree,
+  formatLoaded,
   formatReading,
+  guardBatchCell,
+  guardCell,
   oneLine,
+  spendSentences,
 } = require('./report-text');
 const { PROVIDERS } = require('./stub-provider');
 
@@ -235,6 +244,73 @@ function skillDetails({
   };
 }
 
+/**
+ * The trims a skill's task bank went through (trim.js), from the `trims` of its baseline's task files
+ * (baseline.js loadBaseline `batches`): [{ run_id, date, threshold, min_per_batch, dropped: { <batch>: [task ids] } }],
+ * oldest first. A trim writes one entry per batch it changed, so the entries of one run are put back together here. A
+ * baseline that holds no `trims` gives an empty list: it was never trimmed, or was trimmed before trims were recorded.
+ *
+ * The date is a day, so trims of one day are put in the order each task file lists them in (a file lists its own trims
+ * oldest first), and in key order when no file says which came first. The result does not depend on the order the
+ * batches are listed in.
+ */
+function trimHistory(batches) {
+  const trims = new Map();
+  // key -> the keys listed after it in some task file
+  const followers = new Map();
+  for (const { batch, tasks } of batches) {
+    let previous = null;
+    for (const trim of tasks.trims || []) {
+      const key = JSON.stringify([
+        trim.run_id,
+        trim.date,
+        trim.threshold,
+        trim.min_per_batch,
+      ]);
+      if (!trims.has(key)) {
+        trims.set(key, {
+          run_id: trim.run_id,
+          date: trim.date,
+          threshold: trim.threshold,
+          min_per_batch: trim.min_per_batch,
+          dropped: {},
+        });
+        followers.set(key, new Set());
+      }
+      const dropped = trims.get(key).dropped;
+      dropped[batch] = [...(dropped[batch] || []), ...trim.dropped];
+      if (previous !== null && previous !== key)
+        followers.get(previous).add(key);
+      previous = key;
+    }
+  }
+  const byKey = [...trims.keys()].sort();
+  const days = [
+    ...new Set([...trims.values()].map((trim) => trim.date)),
+  ].sort();
+  return days.flatMap((day) => {
+    const left = byKey.filter((key) => trims.get(key).date === day);
+    const ordered = [];
+    while (left.length) {
+      // The first key no other remaining key is listed before; a clash between files falls back to key order.
+      const index = left.findIndex(
+        (key) => !left.some((other) => followers.get(other).has(key)),
+      );
+      ordered.push(trims.get(left.splice(index === -1 ? 0 : index, 1)[0]));
+    }
+    return ordered;
+  });
+}
+
+/** One trim of trimHistory as a phrase: `run r1 on 2026-12-02 dropped 4 tasks (threshold 4.8, at least 5 per batch)`. */
+function describeTrim(trim) {
+  const count = Object.values(trim.dropped).reduce(
+    (total, ids) => total + ids.length,
+    0,
+  );
+  return `run \`${oneLine(trim.run_id)}\` on ${oneLine(trim.date)} dropped ${count} ${count === 1 ? 'task' : 'tasks'} (threshold ${trim.threshold}, at least ${trim.min_per_batch} per batch)`;
+}
+
 const toCents = (usd) => Math.round(usd * 100) / 100;
 
 /**
@@ -278,7 +354,8 @@ const coverageOf = (reading) => ({
  * The report summary (report.json). Pure. Options:
  *   runId, generatedAt   the run and the time to print
  *   provider             `live` (the default) or `stub`: a stub report says at the top that it is not a measurement
- *   skills               [{ label (labels.js labelSkill), summary (readSkill), details (skillDetails) }] in order
+ *   skills               [{ label (labels.js labelSkill), summary (readSkill), details (skillDetails), trims
+ *                        (trimHistory, default none) }] in order
  *   readings             buildReadingsReport result (its controls and controls_status are used)
  *   spend                spendOf result, or null when the ledger could not be read
  *   warnings             lines to print at the end
@@ -314,7 +391,7 @@ function buildReport({
     pass_rules: readings.rules,
     scales: readings.scales,
     prompt_versions: readings.prompt_versions,
-    skills: skills.map(({ label, summary, details }) => ({
+    skills: skills.map(({ label, summary, details, trims = [] }) => ({
       ...label,
       tasks: summary && !summary.error ? summary.tasks : 0,
       exclusions: summary && !summary.error ? summary.exclusions : [],
@@ -337,6 +414,7 @@ function buildReport({
         summary && !summary.error
           ? { A: summary.A.not_counted, B: summary.B_all.not_counted }
           : null,
+      trims,
       ...details,
     })),
     controls: Object.fromEntries(
@@ -359,21 +437,6 @@ const cell = (text) => {
     ? `${line.slice(0, CELL_CHARS - 3)}...`
     : line;
 };
-const formatRate = (value) =>
-  typeof value === 'number' ? `${Math.round(value * 100)}%` : 'n/a';
-const formatUsd = (value) => `$${value.toFixed(2)}`;
-const formatAgree = (value) =>
-  value === null ? 'n/a (one batch)' : value ? 'yes' : 'no';
-
-/** The guard cell of the label table: the pooled guard gap and the loss, or "no guard data". */
-function guardCell(guard) {
-  if (!guard) return 'n/a';
-  if (!guard.data) return guard.note;
-  const loss = guard.loss
-    ? `GUARD LOSS in ${guard.loss_batches.map(oneLine).join(', ')}`
-    : 'no loss';
-  return `${formatGap(guard.gap.mean_gap)} ${formatInterval(guard.gap.t_interval)}, ${loss}`;
-}
 
 /** The lines at the top: the controls banner, then how to read a label. */
 function headLines(report) {
@@ -384,26 +447,15 @@ function headLines(report) {
     '',
   ];
   if (report.provider === 'stub')
-    lines.push(
-      '**STUB DATA: not a measurement.** This run used the stub provider, which makes up its answers, judgments and costs. Nothing below says anything about a skill.',
-      '',
-    );
+    lines.push(`**${STUB_HEADLINE}** ${STUB_DETAIL}`, '');
   if (report.controls_status === 'FAIL')
-    lines.push(
-      '**controls: FAIL**',
-      '',
-      'A control failed or was not run, so this run is not trusted and its labels are withheld below (`report.json` keeps them, with `labels_published` false). Look first at the judge prompt, the model IDs and the checklist writer, not at the skills.',
-      '',
-    );
+    lines.push('**controls: FAIL**', '', CONTROLS_FAIL_DETAIL, '');
   else
     lines.push(
       `Controls: **${report.controls_status}** (${CONTROLS_LINE[report.controls_status]}).`,
       '',
     );
-  lines.push(
-    'How to read a label: it describes one run on generated tasks under one judge panel. It is not a keep or prune verdict. `teaches conventions` is a call for a person: the model follows the skill\'s rules, and a neutral judge cannot say whether the team wants them. `helps quality` has no positive control yet: read it as "A\'s interval is above 0 on these tasks" and nothing stronger.',
-    '',
-  );
+  lines.push(HOW_TO_READ_LABEL, '');
   return lines;
 }
 
@@ -440,8 +492,8 @@ function labelTable(report) {
   const lines = [
     '## Labels',
     '',
-    '| Skill | Label | Suggested verdict | A gap | B gap | Guard (pooled) | A batches agree |',
-    '| --- | --- | --- | --- | --- | --- | --- |',
+    '| Skill | Label | Suggested verdict | No data because | With loaded (A) | A gap | B gap | Guard (pooled) | A batches agree |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
   ];
   for (const skill of report.skills) {
     const label = report.labels_published
@@ -450,13 +502,19 @@ function labelTable(report) {
     const verdict = report.labels_published
       ? oneLine(skill.verdict)
       : 'withheld';
+    // The reason is part of the label, so it is withheld with it; the loaded count is a coverage figure and is not.
+    const noDataReason = !report.labels_published
+      ? 'withheld'
+      : skill.no_data_reason
+        ? oneLine(skill.no_data_reason)
+        : 'n/a';
     lines.push(
-      `| \`${oneLine(skill.skill)}\` | ${label} | ${verdict} | ${formatReading(skill.A)} | ${formatReading(skill.B)} | ${guardCell(skill.guard)} | ${formatAgree(skill.a_batches_agree)} |`,
+      `| \`${oneLine(skill.skill)}\` | ${label} | ${verdict} | ${noDataReason} | ${formatLoaded(skill.with_loaded)} | ${formatReading(skill.A)} | ${formatReading(skill.B)} | ${guardCell(skill.guard)} | ${formatAgree(skill.a_batches_agree)} |`,
     );
   }
   lines.push(
     '',
-    `A = \`${report.scales.A}\` (the request-only checklist), B = \`${report.scales.B}\` (the rules checklist, over the tasks A reads). Each answer is judged on its own. Gaps are with minus without on the 1 to 5 scale: the mean over the pooled tasks with a 95% t interval. The guard result and "A batches agree" are shown beside the label and change nothing.`,
+    `A = \`${report.scales.A}\` (the request-only checklist), B = \`${report.scales.B}\` (the rules checklist, over the tasks A reads). Each answer is judged on its own. Gaps are with minus without on the 1 to 5 scale: the mean over the pooled tasks with a 95% t interval. "With loaded (A)" is how many of the tasks A reads had a with answer that loaded the skill; a with answer that never loaded it does not count, and one that is missing or stale is shown as unknown. "No data because" is the short reason for a NO DATA skill: \`not read\`, \`not loaded\`, \`judging not finished\`, \`too few tasks\`, \`stale judgments\` or \`rules stale\`. The guard result and "A batches agree" are shown beside the label and change nothing.`,
     '',
   );
   return lines;
@@ -499,12 +557,6 @@ function skillLines(report, skill) {
   ];
   const guardOf = (batch) =>
     skill.guard && skill.guard.batches.find((entry) => entry.batch === batch);
-  const guardBatchCell = (entry) =>
-    !entry
-      ? 'n/a'
-      : !entry.data
-        ? oneLine(entry.note)
-        : `${formatRate(entry.with_rate)} with / ${formatRate(entry.without_rate)} without${entry.loss ? ' (GUARD LOSS)' : ''}`;
   lines.push(
     '| Batch | A gap | B gap | Guard MET rate |',
     '| --- | --- | --- | --- |',
@@ -530,9 +582,9 @@ function skillLines(report, skill) {
     `- Length ratio (with / without words, mean per task): ${typeof skill.length_ratio.mean === 'number' ? skill.length_ratio.mean.toFixed(2) : 'n/a'} (n=${skill.length_ratio.tasks}).`,
   );
   for (const [reading, coverage] of Object.entries(skill.coverage))
-    lines.push(
-      `- Coverage ${reading}: ${coverage.tasks_counted} of ${coverage.tasks} tasks counted; judgments ${coverage.done} of ${coverage.expected} done, ${coverage.pending} pending (${coverage.stale} stale), ${coverage.waiting} waiting, ${coverage.not_loaded} not loaded, ${coverage.ineligible} not eligible, ${coverage.other_arm_unusable} other arm unusable.`,
-    );
+    lines.push(`- Coverage ${reading}: ${coverageText(coverage)}`);
+  if (skill.trims.length)
+    lines.push(`- Trims: ${skill.trims.map(describeTrim).join('; ')}.`);
   for (const [reading, rows] of Object.entries(skill.not_counted))
     for (const row of rows)
       lines.push(
@@ -564,25 +616,9 @@ function spendLines(report) {
   const lines = ['## Spend', ''];
   if (!report.spend)
     return [...lines, 'The spend ledger could not be read.', ''];
-  const spend = report.spend;
-  lines.push(
-    `This run: ${formatUsd(spend.run_spent_usd)} spent, ${formatUsd(spend.run_reserved_usd)} reserved. The ledger: ${formatUsd(spend.ledger_total_usd)} over ${spend.ledger_calls} calls.`,
-  );
-  if (spend.estimated_calls)
-    lines.push(
-      '',
-      `${spend.estimated_calls} call(s) of this run reported no usable cost and are charged at their mean (${formatUsd(spend.estimated_usd)}).`,
-    );
-  if (spend.unstarted_calls)
-    lines.push(
-      '',
-      `${spend.unstarted_calls} call(s) of this run ended before a model step started and are charged ${formatUsd(0)}.`,
-    );
-  if (spend.ledger_estimated_calls > spend.estimated_calls)
-    lines.push(
-      '',
-      `The whole ledger, shared with other runs, holds ${spend.ledger_estimated_calls} call(s) charged at their mean (${formatUsd(spend.ledger_estimated_usd)}).`,
-    );
+  const [first, ...rest] = spendSentences(report.spend);
+  lines.push(first);
+  for (const sentence of rest) lines.push('', sentence);
   return [...lines, ''];
 }
 
@@ -624,9 +660,12 @@ function renderReportMarkdown(report) {
 module.exports = {
   REPORT_VERSION,
   WORST_ITEMS,
+  taskKey,
+  countedSeats,
   seatAgreement,
   itemLosses,
   skillDetails,
+  trimHistory,
   spendOf,
   buildReport,
   renderReportMarkdown,

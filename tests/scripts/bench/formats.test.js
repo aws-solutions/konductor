@@ -12,6 +12,10 @@ const {
   createLayout,
   LayoutError,
 } = require('../../../scripts/bench/lib/layout');
+const {
+  SCORE_MAX,
+  SCORE_MIN,
+} = require('../../../scripts/bench/lib/judge-scale');
 const helpers = require('./helpers');
 
 /** kind -> [validator, builder of a good document, the context that makes the good document pass]. */
@@ -561,6 +565,163 @@ for (const [place, validate, expectedError] of BATCH_PLACES) {
     }
   });
 }
+
+// ---- the optional `trims` of a task file (trim.js) ---------------------------------------------------------------------
+
+const goodTrim = () => ({
+  run_id: 'run-1',
+  threshold: 4.8,
+  min_per_batch: 5,
+  date: '2026-12-02',
+  dropped: [`${helpers.SKILL}-rules-8`, `${helpers.SKILL}-rules-9`],
+});
+const trimErrors = (trims) =>
+  formats.validateTasks(
+    { ...helpers.goodTasks(), trims },
+    { skill: helpers.SKILL, batch: 'b1' },
+  ).errors;
+const firstTrimError = (trim) => trimErrors([trim]).join('\n');
+
+test('trims: a task file without them is as valid as before, and one with a good trim passes', () => {
+  assert.deepEqual(
+    formats.validateTasks(helpers.goodTasks(), KINDS.tasks[2]).errors,
+    [],
+    'an old baseline has no trims',
+  );
+  assert.deepEqual(trimErrors([goodTrim()]), []);
+  assert.deepEqual(trimErrors([]), [], 'an empty history is allowed');
+  assert.deepEqual(
+    trimErrors([
+      goodTrim(),
+      {
+        ...goodTrim(),
+        run_id: 'run-2',
+        date: '2026-12-09',
+        dropped: [`${helpers.SKILL}-rules-10`],
+      },
+    ]),
+    [],
+    'a second trim of the batch adds an entry',
+  );
+});
+
+test('trims: every field is required and nothing else is allowed', () => {
+  for (const field of Object.keys(goodTrim())) {
+    const trim = goodTrim();
+    delete trim[field];
+    assert.match(
+      firstTrimError(trim),
+      new RegExp(`trims\\[0\\]\\.${field}: required field is missing`),
+      field,
+    );
+  }
+  assert.match(
+    firstTrimError({ ...goodTrim(), note: 'x' }),
+    /trims\[0\]\.note: unknown field/,
+  );
+  assert.match(
+    trimErrors({ run_id: 'run-1' }).join('\n'),
+    /trims: must be an array/,
+  );
+  assert.match(
+    trimErrors(['run-1']).join('\n'),
+    /trims\[0\]: must be an object/,
+  );
+});
+
+test('trims: the threshold is a number on the 1 to 5 scale and min_per_batch a whole number of at least 5', () => {
+  for (const threshold of [1, 4.8, 5])
+    assert.deepEqual(
+      trimErrors([{ ...goodTrim(), threshold }]),
+      [],
+      String(threshold),
+    );
+  for (const threshold of [0.99, 5.01, -1, '4.8', null, NaN, Infinity])
+    assert.match(
+      firstTrimError({ ...goodTrim(), threshold }),
+      /trims\[0\]\.threshold: must be (a number|from 1 to 5)/,
+      String(threshold),
+    );
+  for (const minPerBatch of [5, 6, 40])
+    assert.deepEqual(
+      trimErrors([{ ...goodTrim(), min_per_batch: minPerBatch }]),
+      [],
+      String(minPerBatch),
+    );
+  for (const minPerBatch of [4, 0, -5, 5.5, '5', null, NaN])
+    assert.match(
+      firstTrimError({ ...goodTrim(), min_per_batch: minPerBatch }),
+      /trims\[0\]\.min_per_batch: must be (a number|a whole number|at least 5)/,
+      String(minPerBatch),
+    );
+  assert.equal(formats.LIMITS.minThreshold, SCORE_MIN);
+  assert.equal(formats.LIMITS.maxThreshold, SCORE_MAX);
+  assert.equal(formats.LIMITS.minScenarios, 5);
+});
+
+test('trims: the date is a real day and dropped lists at least one task', () => {
+  for (const date of [
+    '2026-02-30',
+    '2026-12-02T10:00:00Z',
+    '12/02/2026',
+    20261202,
+  ])
+    assert.match(
+      firstTrimError({ ...goodTrim(), date }),
+      /trims\[0\]\.date: must be a real date written YYYY-MM-DD/,
+      String(date),
+    );
+  assert.match(
+    firstTrimError({ ...goodTrim(), dropped: [] }),
+    /trims\[0\]\.dropped: needs at least 1 entries, got 0/,
+  );
+  assert.match(
+    firstTrimError({ ...goodTrim(), dropped: 'brew-log-rules-8' }),
+    /trims\[0\]\.dropped: must be an array/,
+  );
+});
+
+test('trims: a run id and a dropped task id follow the name rule of a path segment, and the layout builds the run folder', () => {
+  const inFile = `${helpers.SKILL}-rules-1`;
+  for (const [name, isSegment] of helpers.NAME_CASES) {
+    const runErrors = trimErrors([{ ...goodTrim(), run_id: name }]);
+    assert.equal(runErrors.length === 0, isSegment, JSON.stringify(name));
+    if (isSegment)
+      assert.ok(
+        canBuildPath(() =>
+          createLayout({
+            root: path.join(path.sep, 'work', 'repo'),
+            runId: name,
+          }),
+        ),
+        `${JSON.stringify(name)} validates but the layout refuses it`,
+      );
+    // A task of the file would be refused for being dropped and still there, so the id of one is left out here.
+    if (name === inFile) continue;
+    const idErrors = trimErrors([{ ...goodTrim(), dropped: [name] }]);
+    assert.equal(idErrors.length === 0, isSegment, JSON.stringify(name));
+  }
+});
+
+test('trims: a dropped task listed twice, or still among the tasks, is refused', () => {
+  const inFile = `${helpers.SKILL}-rules-1`;
+  assert.match(
+    firstTrimError({
+      ...goodTrim(),
+      dropped: [`${helpers.SKILL}-rules-8`, `${helpers.SKILL}-rules-8`],
+    }),
+    /trims: task "brew-log-rules-8" is recorded as dropped twice/,
+  );
+  assert.match(
+    trimErrors([goodTrim(), { ...goodTrim(), run_id: 'run-2' }]).join('\n'),
+    /trims: task "brew-log-rules-8" is recorded as dropped twice/,
+    'the same task cannot be dropped by two trims',
+  );
+  assert.match(
+    firstTrimError({ ...goodTrim(), dropped: [inFile] }),
+    /trims: task "brew-log-rules-1" is recorded as dropped but is still in scenarios/,
+  );
+});
 
 // The prompt check matches whole tokens, and a single-word skill name is allowed as an ordinary word.
 const makeSkillDamage = (skill, text) => (document) => {

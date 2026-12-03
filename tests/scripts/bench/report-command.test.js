@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // The driver's `report` command (scripts/bench/bench.js, scripts/bench/lib/run-report.js): its usage errors, that it
-// writes report.json and report.md and nothing else, NO DATA for a skill with no judgments or no baseline, and that
+// writes report.json, report.md and report.html and nothing else, NO DATA for a skill with no judgments or no baseline, and that
 // convention-control goes to the controls check and never to the label table. The full stubbed loop down to a labeled
 // report is in stub-run.test.js. No model, AWS or network call is made.
 'use strict';
@@ -38,11 +38,22 @@ const capture = () => {
   };
   return io;
 };
-const report = (args) => {
+const report = (args, nextOptions = {}) => {
   const io = capture();
-  const code = bench.main(['report', ...args], io, {}, { now: NOW });
+  const code = bench.main(
+    ['report', ...args],
+    io,
+    {},
+    { now: NOW, ...nextOptions },
+  );
   return { code, io };
 };
+/** What a report of run r1 writes into a fixture copy, sorted. */
+const WRITTEN = [
+  'bench/out/r1/report.html',
+  'bench/out/r1/report.json',
+  'bench/out/r1/report.md',
+];
 /** Every file under `dir`, relative and sorted. */
 const filesUnder = (dir) =>
   fs
@@ -102,7 +113,7 @@ test('report: usage errors exit 64 with one line and a hint', () =>
     assert.match(unknown.errors, /the commands are plan, next, report/);
   }));
 
-test('report: a run with no judgments yet writes report.json and report.md, every skill NO DATA, and nothing else', () =>
+test('report: a run with no judgments yet writes report.json, report.md and report.html, every skill NO DATA, and nothing else', () =>
   helpers.withFixtureCopy((dir) => {
     const before = filesUnder(dir);
     const { code, io } = report([
@@ -122,13 +133,14 @@ test('report: a run with no judgments yet writes report.json and report.md, ever
       run_id: 'r1',
       report_json: layout.reportJson,
       report_md: layout.reportMd,
+      report_html: layout.reportHtml,
       controls_status: 'NONE',
       labels_published: true,
       labels: { 'brew-log': 'NO DATA', 'pantry-note': 'NO DATA' },
     });
     assert.deepEqual(
       filesUnder(dir).filter((name) => !before.includes(name)),
-      ['bench/out/r1/report.json', 'bench/out/r1/report.md'],
+      WRITTEN,
     );
     const summary = helpers.readJson(layout.reportJson);
     const bySkill = Object.fromEntries(
@@ -143,12 +155,35 @@ test('report: a run with no judgments yet writes report.json and report.md, ever
     ]);
     // 4 outcome tasks x 3 seats x 2 arms: one judge job per answer.
     assert.equal(bySkill['brew-log'].coverage.A.waiting, 24);
+    assert.equal(bySkill['brew-log'].no_data_reason, 'judging not finished');
+    // Every with answer waits, so nothing is known about whether the skill loaded.
+    assert.deepEqual(bySkill['brew-log'].with_loaded, {
+      loaded: 0,
+      attempted: 4,
+      unknown: 4,
+    });
+    assert.equal(bySkill['pantry-note'].no_data_reason, 'not read');
+    assert.equal(bySkill['pantry-note'].with_loaded, null);
+    assert.deepEqual(bySkill['brew-log'].trims, []);
     assert.equal(summary.spend.ledger_calls, 0);
     const markdown = fs.readFileSync(layout.reportMd, 'utf8');
     assert.match(markdown, /\| `brew-log` \| \*\*NO DATA\*\* \|/);
+    assert.match(
+      markdown,
+      /\| `brew-log` \| \*\*NO DATA\*\* \| no data \| judging not finished \| 0 of 4, 4 unknown \|/,
+    );
+    assert.match(
+      markdown,
+      /\| `pantry-note` \| \*\*NO DATA\*\* \| no data \| not read \| n\/a \|/,
+    );
+    assert.doesNotMatch(markdown, /- Trims:/, 'no trim, no line');
     assert.match(markdown, /NO DATA because:\n\n- A counts 0 of/);
     if (process.platform !== 'win32')
-      for (const file of [layout.reportJson, layout.reportMd])
+      for (const file of [
+        layout.reportJson,
+        layout.reportMd,
+        layout.reportHtml,
+      ])
         assert.equal(fs.statSync(file).mode & 0o777, 0o600, file);
     // A second report replaces the first and still writes nothing else.
     assert.equal(
@@ -161,11 +196,11 @@ test('report: a run with no judgments yet writes report.json and report.md, ever
     );
     assert.deepEqual(
       filesUnder(dir).filter((name) => !before.includes(name)),
-      ['bench/out/r1/report.json', 'bench/out/r1/report.md'],
+      WRITTEN,
     );
   }));
 
-test('report: a secret-shaped string from a record is redacted in both files', () =>
+test('report: a secret-shaped string from a record is redacted in all three files', () =>
   helpers.withFixtureCopy((dir) => {
     const exclusions = helpers.readJson(
       path.join(dir, 'bench', 'exclusions.json'),
@@ -176,7 +211,11 @@ test('report: a secret-shaped string from a record is redacted in both files', (
     const { code, io } = report(['--skills', 'brew-log', '--root', dir]);
     assert.equal(code, 0, io.errors);
     const layout = createLayout({ root: dir });
-    for (const file of [layout.reportJson, layout.reportMd]) {
+    for (const file of [
+      layout.reportJson,
+      layout.reportMd,
+      layout.reportHtml,
+    ]) {
       const text = fs.readFileSync(file, 'utf8');
       assert.ok(!text.includes(keyId), file);
       assert.match(text, /\[REDACTED_AWS_KEY_ID\]/, file);
@@ -186,6 +225,175 @@ test('report: a secret-shaped string from a record is redacted in both files', (
       1,
     );
   }));
+
+test('report: a tag, a quote and a secret in a record reach report.html escaped or redacted, and the page holds no script', () =>
+  helpers.withFixtureCopy((dir) => {
+    const exclusions = helpers.readJson(
+      path.join(dir, 'bench', 'exclusions.json'),
+    );
+    const keyId = ['AKIA', 'ABCDEFGHIJKLMNOP'].join('');
+    exclusions.batches.b1.scenarios[0].reason = `<script>alert(1)</script> "onerror=x </details> ${keyId}`;
+    helpers.write(path.join(dir, 'bench', 'exclusions.json'), exclusions);
+    const { code, io } = report(['--skills', 'brew-log', '--root', dir]);
+    assert.equal(code, 0, io.errors);
+    const layout = createLayout({ root: dir });
+    const html = fs.readFileSync(layout.reportHtml, 'utf8');
+    assert.ok(!html.includes(keyId));
+    assert.match(html, /\[REDACTED_AWS_KEY_ID\]/);
+    assert.ok(!html.includes('<script'));
+    assert.match(
+      html,
+      /Reason: &lt;script&gt;alert\(1\)&lt;\/script&gt; &quot;onerror=x &lt;\/details&gt; \[REDACTED_AWS_KEY_ID\]/,
+    );
+    assert.equal(
+      (html.match(/<details/g) || []).length,
+      (html.match(/<\/details>/g) || []).length,
+      'an injected closing tag does not unbalance the cards',
+    );
+  }));
+
+test('report: an account id and an email address in a record are masked in report.html', () =>
+  helpers.withFixtureCopy((dir) => {
+    const exclusions = helpers.readJson(
+      path.join(dir, 'bench', 'exclusions.json'),
+    );
+    exclusions.batches.b1.scenarios[0].reason =
+      'owner nurse.test@clinic.example, table arn:aws:dynamodb:eu-west-1:210987654321:table/T, docs 123456789012';
+    helpers.write(path.join(dir, 'bench', 'exclusions.json'), exclusions);
+    const { code, io } = report(['--skills', 'brew-log', '--root', dir]);
+    assert.equal(code, 0, io.errors);
+    const html = fs.readFileSync(
+      createLayout({ root: dir }).reportHtml,
+      'utf8',
+    );
+    assert.ok(!html.includes('nurse.test@clinic.example'));
+    assert.ok(!html.includes('210987654321'));
+    assert.match(
+      html,
+      /Reason: owner \[EMAIL\], table arn:aws:dynamodb:eu-west-1:\[ACCOUNT_ID\]:table\/T, docs 123456789012/,
+    );
+  }));
+
+test('report: a page that cannot be built still leaves report.json and report.md, with a warning, report_html null and exit 0', () =>
+  helpers.withFixtureCopy((dir) => {
+    const layout = createLayout({ root: dir, runId: 'r1' });
+    const { code, io } = report(
+      ['--skills', 'brew-log', '--root', dir, '--run', 'r1'],
+      {
+        renderPage: () => {
+          throw new TypeError('page bug');
+        },
+      },
+    );
+    assert.equal(code, 0, io.errors);
+    assert.match(
+      io.errors,
+      /^warning: report\.html was not written \(TypeError: page bug\); report\.json and report\.md are written, and no report\.html is left beside them\n$/,
+    );
+    const line = JSON.parse(io.text);
+    assert.equal(line.report, 'written');
+    assert.equal(line.report_html, null);
+    assert.equal(line.report_html_error, 'TypeError: page bug');
+    assert.equal(line.report_md, layout.reportMd);
+    assert.deepEqual(
+      filesUnder(dir).filter((file) => file.startsWith('bench/out/r1/')),
+      ['bench/out/r1/report.json', 'bench/out/r1/report.md'],
+    );
+    assert.equal(helpers.readJson(layout.reportJson).version, 1);
+    assert.deepEqual(temporaryFiles(dir), []);
+    // The next run with a working renderer writes the page.
+    assert.equal(
+      report(['--skills', 'brew-log', '--root', dir, '--run', 'r1']).code,
+      0,
+    );
+    assert.ok(fs.existsSync(layout.reportHtml));
+  }));
+
+test('report: a page that cannot be built deletes the report.html of an earlier report, and leaves a folder at that path alone', () =>
+  helpers.withFixtureCopy((dir) => {
+    const layout = createLayout({ root: dir, runId: 'r1' });
+    const args = ['--skills', 'brew-log', '--root', dir, '--run', 'r1'];
+    const broken = {
+      renderPage: () => {
+        throw new TypeError('page bug');
+      },
+    };
+    assert.equal(report(args).code, 0);
+    assert.ok(fs.existsSync(layout.reportHtml));
+    const { code, io } = report(args, broken);
+    assert.equal(code, 0, io.errors);
+    assert.equal(JSON.parse(io.text).report_html, null);
+    assert.ok(!fs.existsSync(layout.reportHtml));
+    assert.deepEqual(
+      filesUnder(dir).filter((file) => file.startsWith('bench/out/r1/')),
+      ['bench/out/r1/report.json', 'bench/out/r1/report.md'],
+    );
+    fs.mkdirSync(path.join(layout.reportHtml, 'keep'), { recursive: true });
+    assert.equal(report(args, broken).code, 0);
+    assert.ok(fs.statSync(layout.reportHtml).isDirectory());
+    assert.deepEqual(temporaryFiles(dir), []);
+  }));
+
+test('report: a report.html that cannot be replaced fails before report.json changes; the exit is 74 and no temporary file stays', () =>
+  helpers.withFixtureCopy((dir) => {
+    const layout = createLayout({ root: dir, runId: 'r1' });
+    const args = ['--skills', 'brew-log', '--root', dir, '--run', 'r1'];
+    assert.equal(report(args).code, 0);
+    const json = fs.readFileSync(layout.reportJson, 'utf8');
+    const markdown = fs.readFileSync(layout.reportMd, 'utf8');
+    fs.rmSync(layout.reportHtml);
+    fs.mkdirSync(path.join(layout.reportHtml, 'keep'), { recursive: true });
+    const { code, io } = report([
+      ...args.slice(0, 1),
+      'brew-log,pantry-note',
+      ...args.slice(2),
+    ]);
+    assert.equal(code, 74, io.errors);
+    assert.equal(
+      io.errors,
+      `error: cannot write file: it is a folder, not a file (${layout.reportHtml})\n`,
+    );
+    assert.equal(fs.readFileSync(layout.reportJson, 'utf8'), json);
+    assert.equal(fs.readFileSync(layout.reportMd, 'utf8'), markdown);
+    assert.deepEqual(temporaryFiles(dir), []);
+  }));
+
+test('report: a rename of report.html that fails after the other two is exit 74 and leaves no temporary file', (t) => {
+  helpers.withFixtureCopy((dir) => {
+    const layout = createLayout({ root: dir, runId: 'r1' });
+    let renames = 0;
+    const real = fs.renameSync;
+    t.mock.method(fs, 'renameSync', (from, to) => {
+      renames += 1;
+      if (renames === 3)
+        throw Object.assign(new Error('ENOSPC: no space left on device'), {
+          code: 'ENOSPC',
+          syscall: 'rename',
+        });
+      return real(from, to);
+    });
+    const { code, io } = report([
+      '--skills',
+      'brew-log',
+      '--root',
+      dir,
+      '--run',
+      'r1',
+    ]);
+    t.mock.restoreAll();
+    assert.equal(code, 74, io.errors);
+    assert.ok(io.errors.includes(layout.reportHtml), io.errors);
+    assert.deepEqual(temporaryFiles(dir), []);
+    assert.equal(
+      report(['--skills', 'brew-log', '--root', dir, '--run', 'r1']).code,
+      0,
+    );
+    assert.deepEqual(
+      filesUnder(dir).filter((name) => name.startsWith('bench/out/')),
+      WRITTEN,
+    );
+  });
+});
 
 test('report: a quoted secret is redacted in report.json too, where JSON writes the quote as \\"', () =>
   helpers.withFixtureCopy((dir) => {
@@ -198,7 +406,11 @@ test('report: a quoted secret is redacted in report.json too, where JSON writes 
     const { code, io } = report(['--skills', 'brew-log', '--root', dir]);
     assert.equal(code, 0, io.errors);
     const layout = createLayout({ root: dir });
-    for (const file of [layout.reportJson, layout.reportMd]) {
+    for (const file of [
+      layout.reportJson,
+      layout.reportMd,
+      layout.reportHtml,
+    ]) {
       const text = fs.readFileSync(file, 'utf8');
       assert.ok(
         text.includes('aws_secret_access_key'),
@@ -352,7 +564,7 @@ test('report: a rename that fails after the first one is exit 74 "cannot write" 
     assert.equal(io.text, '');
     assert.equal(renames, 2, 'the first rename happened, the second failed');
     assert.deepEqual(temporaryFiles(dir), []);
-    // Running the command again replaces both files.
+    // Running the command again replaces the files.
     assert.equal(
       report(['--skills', 'brew-log', '--root', dir, '--run', 'r1']).code,
       0,
@@ -490,10 +702,7 @@ test('report: a failed convention-control in the run is read though --skills lea
     fs.cpSync(helpers.fixtureRoot(), root, { recursive: true });
     const control = addDerivedControl(root);
     const configFile = path.join(dir, 'settings.json');
-    helpers.write(
-      configFile,
-      helpers.settingsWith({ subject_concurrency: 1 }),
-    );
+    helpers.write(configFile, helpers.settingsWith({ subject_concurrency: 1 }));
     const runId = 'stub-control';
     await runStubbed({ root, configFile, runId, skills: control });
     const reportOf = (skills) =>
@@ -506,8 +715,9 @@ test('report: a failed convention-control in the run is read though --skills lea
     const namedControl = helpers.readJson(layout.reportJson).controls[control];
     assert.equal(namedControl.status, 'FAIL');
     assert.equal(
-      namedControl.checks.find((entry) => entry.name === 'A interval contains 0')
-        .ok,
+      namedControl.checks.find(
+        (entry) => entry.name === 'A interval contains 0',
+      ).ok,
       false,
     );
     const namedWarnings = helpers.readJson(layout.reportJson).warnings;
@@ -548,10 +758,7 @@ test('report: a convention-control that passes, left out of --skills, is read wi
     fs.cpSync(helpers.fixtureRoot(), root, { recursive: true });
     const control = addDerivedControl(root);
     const configFile = path.join(dir, 'settings.json');
-    helpers.write(
-      configFile,
-      helpers.settingsWith({ subject_concurrency: 1 }),
-    );
+    helpers.write(configFile, helpers.settingsWith({ subject_concurrency: 1 }));
     const runId = 'stub-control-pass';
     await runStubbed({ root, configFile, runId, skills: control });
     const layout = createLayout({ root, runId });
@@ -753,6 +960,64 @@ test('report: the warnings of the judge plans reach the report, and a skill that
         ),
       ),
       warnings.join('\n'),
+    );
+  }));
+
+test('report: the trims in the task files of a skill reach report.json and one line of report.md', () =>
+  helpers.withFixtureCopy((dir) => {
+    const layout = createLayout({ root: dir, runId: 'r1' });
+    const file = layout.tasksFile('brew-log', 'b1');
+    const tasks = helpers.readJson(file);
+    // Two trims of one batch, as two runs would leave them, and ids that are not among the tasks.
+    tasks.trims = [
+      {
+        run_id: 'run-a',
+        threshold: 4.8,
+        min_per_batch: 5,
+        date: '2026-11-17',
+        dropped: ['brew-log-old-1', 'brew-log-old-2'],
+      },
+      {
+        run_id: 'run-b',
+        threshold: 4.9,
+        min_per_batch: 6,
+        date: '2026-12-02',
+        dropped: ['brew-log-old-3'],
+      },
+    ];
+    helpers.write(file, tasks);
+    const { code, io } = report([
+      '--skills',
+      'brew-log',
+      '--root',
+      dir,
+      '--run',
+      'r1',
+    ]);
+    assert.equal(code, 0, io.errors);
+    const [entry] = helpers.readJson(layout.reportJson).skills;
+    assert.deepEqual(entry.trims, [
+      {
+        run_id: 'run-a',
+        date: '2026-11-17',
+        threshold: 4.8,
+        min_per_batch: 5,
+        dropped: { b1: ['brew-log-old-1', 'brew-log-old-2'] },
+      },
+      {
+        run_id: 'run-b',
+        date: '2026-12-02',
+        threshold: 4.9,
+        min_per_batch: 6,
+        dropped: { b1: ['brew-log-old-3'] },
+      },
+    ]);
+    const markdown = fs.readFileSync(layout.reportMd, 'utf8');
+    assert.ok(
+      markdown.includes(
+        '- Trims: run `run-a` on 2026-11-17 dropped 2 tasks (threshold 4.8, at least 5 per batch); run `run-b` on 2026-12-02 dropped 1 task (threshold 4.9, at least 6 per batch).\n',
+      ),
+      markdown,
     );
   }));
 

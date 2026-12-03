@@ -31,20 +31,12 @@ const { loadChecked, FormatError, MANIFEST_KEY } = require('./formats');
 const { loadBaseline } = require('./baseline');
 const { BATCH_NAME } = require('./names');
 const { sha256 } = require('./provenance');
+const { AWS_EXAMPLE_ACCOUNTS } = require('./identifiers');
 const { classifySecrets, redact } = require('./redact');
 const { BYTE_ORDER_MARK, readFile } = require('./read-file');
 
 const MANIFEST_NAME = 'MANIFEST.json';
 
-/**
- * Account ids that AWS documentation uses in its examples. A 12-digit number of any other value could belong to a
- * real account, so it is refused.
- */
-const AWS_EXAMPLE_ACCOUNTS = Object.freeze([
-  '123456789012',
-  '111122223333',
-  '444455556666',
-]);
 // Key and token shapes beyond the AWS ones the redactor knows. Each needs the full length of a real value, so prose that
 // only names the kind of secret is not a finding.
 const OTHER_SECRET_SHAPES = Object.freeze([

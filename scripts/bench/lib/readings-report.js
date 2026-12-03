@@ -99,9 +99,14 @@ function coverageOf(jobs, isStale) {
  *   scale          'items' (B) or 'outcome' (A); every job must be of this scale
  *   readRecord     reads a done job's record (default: its judgment file, as taskGaps reads it)
  *   isStale        true for a job whose judgment on disk is not current (default: a pending job whose file exists)
- * Returns { scale, tasks, tasks_counted, mean_gap, t_interval, bootstrap_interval, t_interval_exact, per_task,
- * not_counted, by_batch, judgments } where per_task lists every task in job order ({ batch, task_id, counted, gap,
- * seats_valid, invalid }) and by_batch holds the same statistics for each batch alone.
+ * Returns { scale, tasks, tasks_loaded, tasks_not_loaded, tasks_unknown, tasks_unfinished, tasks_counted, mean_gap,
+ * t_interval, bootstrap_interval, t_interval_exact, per_task, not_counted, by_batch, judgments } where per_task lists
+ * every task in job order ({ batch, task_id, counted, gap, seats_valid, invalid }) and by_batch holds the same
+ * statistics for each batch alone. The first three split `tasks` by what the with answer says: `tasks_loaded` is the
+ * tasks whose stored with answer loaded the skill, `tasks_not_loaded` those stored as not loaded, and `tasks_unknown`
+ * those whose with answer is missing or stale (or whose request-only checklist is), so nothing is known yet.
+ * `tasks_unfinished` is the tasks that do not count, have a with answer that loaded or may have, and still have a
+ * judgment to make or one that waits.
  */
 function readingOf(jobs, { scale, readRecord, isStale = fileIsStale } = {}) {
   if (!Object.values(READING_SCALES).includes(scale))
@@ -133,9 +138,37 @@ function readingOf(jobs, { scale, readRecord, isStale = fileIsStale } = {}) {
     if (!batches.has(row.batch)) batches.set(row.batch, []);
     batches.get(row.batch).push(row);
   }
+  // Whether the skill loaded is known from the with answer's own jobs. A job past the answer check (done, pending,
+  // ineligible, other_arm_unusable) has a stored answer that loaded it; `not_loaded` says it did not; `waiting` means the
+  // answer is missing or stale, or the checklist is, so nothing is known yet.
+  const taskOf = (skill, batch, taskId) =>
+    `${skill}\u0000${taskKey(batch, taskId)}`;
+  const withStates = new Map();
+  const openTasks = new Set();
+  for (const job of jobs) {
+    const key = taskOf(job.skill, job.batch, job.task.id);
+    if (job.state === 'pending' || job.state === 'waiting') openTasks.add(key);
+    if (job.arm !== 'with') continue;
+    if (!withStates.has(key)) withStates.set(key, new Set());
+    withStates.get(key).add(job.state);
+  }
+  const rowKey = (row) => taskOf(row.skill, row.batch, row.task_id);
+  const loading = (row) => {
+    const states = withStates.get(rowKey(row)) || new Set();
+    if (states.has('not_loaded')) return 'not_loaded';
+    return !states.size || states.has('waiting') ? 'unknown' : 'loaded';
+  };
+  const tasksWhere = (test) => rows.filter(test).length;
+  // A task that does not count, whose answer loaded or may have, and that still has a judgment to make or wait for.
+  const unfinished = (row) =>
+    !row.counted && loading(row) !== 'not_loaded' && openTasks.has(rowKey(row));
   return {
     scale,
     tasks: rows.length,
+    tasks_loaded: tasksWhere((row) => loading(row) === 'loaded'),
+    tasks_not_loaded: tasksWhere((row) => loading(row) === 'not_loaded'),
+    tasks_unknown: tasksWhere((row) => loading(row) === 'unknown'),
+    tasks_unfinished: tasksWhere(unfinished),
     ...summarizeGaps(countedGaps(rows)),
     per_task: perTask,
     not_counted: perTask
