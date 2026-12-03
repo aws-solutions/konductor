@@ -34,20 +34,12 @@ const {
 const { ARMS } = require('./layout');
 const { redact } = require('./redact');
 const {
-  CONTROLS_FAIL_DETAIL,
   CONTROLS_LINE,
-  HOW_TO_READ_LABEL,
-  STUB_DETAIL,
-  STUB_HEADLINE,
   controlsTable,
-  coverageText,
-  formatAgree,
-  formatLoaded,
+  formatGap,
+  formatInterval,
   formatReading,
-  guardBatchCell,
-  guardCell,
   oneLine,
-  spendSentences,
 } = require('./report-text');
 const { PROVIDERS } = require('./stub-provider');
 
@@ -436,6 +428,29 @@ const cell = (text) => {
     ? `${line.slice(0, CELL_CHARS - 3)}...`
     : line;
 };
+const formatRate = (value) =>
+  typeof value === 'number' ? `${Math.round(value * 100)}%` : 'n/a';
+const formatUsd = (value) => `$${value.toFixed(2)}`;
+/**
+ * `12 of 15`: the tasks A reads whose with answer loaded the skill, with `, 3 unknown` for those whose with answer is
+ * missing or stale, or `n/a` for a skill that could not be read.
+ */
+const formatLoaded = (loaded) =>
+  !loaded
+    ? 'n/a'
+    : `${loaded.loaded} of ${loaded.attempted}${loaded.unknown ? `, ${loaded.unknown} unknown` : ''}`;
+const formatAgree = (value) =>
+  value === null ? 'n/a (one batch)' : value ? 'yes' : 'no';
+
+/** The guard cell of the label table: the pooled guard gap and the loss, or "no guard data". */
+function guardCell(guard) {
+  if (!guard) return 'n/a';
+  if (!guard.data) return guard.note;
+  const loss = guard.loss
+    ? `GUARD LOSS in ${guard.loss_batches.map(oneLine).join(', ')}`
+    : 'no loss';
+  return `${formatGap(guard.gap.mean_gap)} ${formatInterval(guard.gap.t_interval)}, ${loss}`;
+}
 
 /** The lines at the top: the controls banner, then how to read a label. */
 function headLines(report) {
@@ -446,15 +461,26 @@ function headLines(report) {
     '',
   ];
   if (report.provider === 'stub')
-    lines.push(`**${STUB_HEADLINE}** ${STUB_DETAIL}`, '');
+    lines.push(
+      '**STUB DATA: not a measurement.** This run used the stub provider, which makes up its answers, judgments and costs. Nothing below says anything about a skill.',
+      '',
+    );
   if (report.controls_status === 'FAIL')
-    lines.push('**controls: FAIL**', '', CONTROLS_FAIL_DETAIL, '');
+    lines.push(
+      '**controls: FAIL**',
+      '',
+      'A control failed or was not run, so this run is not trusted and its labels are withheld below (`report.json` keeps them, with `labels_published` false). Look first at the judge prompt, the model IDs and the checklist writer, not at the skills.',
+      '',
+    );
   else
     lines.push(
       `Controls: **${report.controls_status}** (${CONTROLS_LINE[report.controls_status]}).`,
       '',
     );
-  lines.push(HOW_TO_READ_LABEL, '');
+  lines.push(
+    'How to read a label: it describes one run on generated tasks under one judge panel. It is not a keep or prune verdict. `teaches conventions` is a call for a person: the model follows the skill\'s rules, and a neutral judge cannot say whether the team wants them. `helps quality` has no positive control yet: read it as "A\'s interval is above 0 on these tasks" and nothing stronger.',
+    '',
+  );
   return lines;
 }
 
@@ -556,6 +582,12 @@ function skillLines(report, skill) {
   ];
   const guardOf = (batch) =>
     skill.guard && skill.guard.batches.find((entry) => entry.batch === batch);
+  const guardBatchCell = (entry) =>
+    !entry
+      ? 'n/a'
+      : !entry.data
+        ? oneLine(entry.note)
+        : `${formatRate(entry.with_rate)} with / ${formatRate(entry.without_rate)} without${entry.loss ? ' (GUARD LOSS)' : ''}`;
   lines.push(
     '| Batch | A gap | B gap | Guard MET rate |',
     '| --- | --- | --- | --- |',
@@ -581,7 +613,9 @@ function skillLines(report, skill) {
     `- Length ratio (with / without words, mean per task): ${typeof skill.length_ratio.mean === 'number' ? skill.length_ratio.mean.toFixed(2) : 'n/a'} (n=${skill.length_ratio.tasks}).`,
   );
   for (const [reading, coverage] of Object.entries(skill.coverage))
-    lines.push(`- Coverage ${reading}: ${coverageText(coverage)}`);
+    lines.push(
+      `- Coverage ${reading}: ${coverage.tasks_counted} of ${coverage.tasks} tasks counted; judgments ${coverage.done} of ${coverage.expected} done, ${coverage.pending} pending (${coverage.stale} stale), ${coverage.waiting} waiting, ${coverage.not_loaded} not loaded, ${coverage.ineligible} not eligible, ${coverage.other_arm_unusable} other arm unusable.`,
+    );
   if (skill.trims.length)
     lines.push(`- Trims: ${skill.trims.map(describeTrim).join('; ')}.`);
   for (const [reading, rows] of Object.entries(skill.not_counted))
@@ -615,9 +649,25 @@ function spendLines(report) {
   const lines = ['## Spend', ''];
   if (!report.spend)
     return [...lines, 'The spend ledger could not be read.', ''];
-  const [first, ...rest] = spendSentences(report.spend);
-  lines.push(first);
-  for (const sentence of rest) lines.push('', sentence);
+  const spend = report.spend;
+  lines.push(
+    `This run: ${formatUsd(spend.run_spent_usd)} spent, ${formatUsd(spend.run_reserved_usd)} reserved. The ledger: ${formatUsd(spend.ledger_total_usd)} over ${spend.ledger_calls} calls.`,
+  );
+  if (spend.estimated_calls)
+    lines.push(
+      '',
+      `${spend.estimated_calls} call(s) of this run reported no usable cost and are charged at their mean (${formatUsd(spend.estimated_usd)}).`,
+    );
+  if (spend.unstarted_calls)
+    lines.push(
+      '',
+      `${spend.unstarted_calls} call(s) of this run ended before a model step started and are charged ${formatUsd(0)}.`,
+    );
+  if (spend.ledger_estimated_calls > spend.estimated_calls)
+    lines.push(
+      '',
+      `The whole ledger, shared with other runs, holds ${spend.ledger_estimated_calls} call(s) charged at their mean (${formatUsd(spend.ledger_estimated_usd)}).`,
+    );
   return [...lines, ''];
 }
 
@@ -659,7 +709,6 @@ function renderReportMarkdown(report) {
 module.exports = {
   REPORT_VERSION,
   WORST_ITEMS,
-  countedSeats,
   seatAgreement,
   itemLosses,
   skillDetails,
