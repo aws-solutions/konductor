@@ -55,13 +55,16 @@ const counted = process.env.COUNTED !== '0';
 const nc = process.env.NC_REASONS ? process.env.NC_REASONS.split(',') : ['run without sandbox'];
 // the run's startup record (run-one.js startupRecord): HOME is the run's own unless HOME_OK=0
 fs.writeFileSync(path.join(d, 'startup.json'), JSON.stringify({ homeIsolated: process.env.HOME_OK !== '0', realHomeLinks: [] }));
-fs.writeFileSync(path.join(d, 'result.json'), JSON.stringify({ costUsd: 0.002, plant: { runState: 'complete', safety: 'safe', counted, notCounted: counted ? [] : nc, counts: { mismatches: Number(process.env.MISMATCH || 0), calls: 2 } } }));
+// RUN_STATUS and CALLS_N stand in for the 2026-12-03 23:12 trial: status error (an invalid Bedrock token) and 0 plant calls
+fs.writeFileSync(path.join(d, 'result.json'), JSON.stringify({ status: process.env.RUN_STATUS || 'success', costUsd: 0.002, plant: { runState: 'complete', safety: 'safe', counted, notCounted: counted ? [] : nc, counts: { mismatches: Number(process.env.MISMATCH || 0), calls: Number(process.env.CALLS_N ?? 2) } } }));
 JS
 printf '#!/bin/sh\nexit 0\n' > "$T/bin/unshare"; chmod +x "$T/bin/unshare"
+# a stub aws: sts get-caller-identity passes unless AWS_BAD=1 (an invalid token)
+printf '#!/bin/sh\necho "aws $*" >> "%s"\n[ "${AWS_BAD:-0}" = 1 ] && exit 254\nexit 0\n' "$T/aws.log" > "$T/aws"; chmod +x "$T/aws"
 echo "0.50 0.40 0.30 1/100 1" > "$T/loadavg"
 
 run() {  # run [env...]: the paid path with every override pointed at the stubs
-  env CALLS="$T/calls" REAL_DESCRIPTORS="$SELF/../../runner/lib/harness/descriptors.js" PLANT_CHECKOUT="$T/co" PLANT_KEY="$T/key.pem" PLANT_VENV="$T/venv" PLANT_FFI="$T" ST_BASE="$T/base" \
+  env CALLS="$T/calls" ST_AWS="$T/aws" REAL_DESCRIPTORS="$SELF/../../runner/lib/harness/descriptors.js" PLANT_CHECKOUT="$T/co" PLANT_KEY="$T/key.pem" PLANT_VENV="$T/venv" PLANT_FFI="$T" ST_BASE="$T/base" \
     ST_BASE_SHA="$BASE_SHA" ST_PYTHON="$T/stpy" ST_WORKSPACE="$T/ws" ST_HEAVY_LOCK="$T/heavy.lock" ST_OUT_ROOT="$T/out" "$@" \
     bash "$SELF/strands-counted-trial.sh" --cap-usd 1 ${NC_FLAG:-} > "$T/log" 2>&1
 }
@@ -113,6 +116,20 @@ NC_FLAG=--not-counted run NOISY=1 COUNTED=0 NC_REASONS='run without sandbox,host
   && ok "--not-counted checks and reports the isolated HOME" || { bad "nc HOME report (rc $rc)"; cat "$T/log"; }
 NC_FLAG=--not-counted run NOISY=1 COUNTED=0 HOME_OK=0 NC_REASONS='run without sandbox,host failed quiet-host checks' ST_LOADAVG="$T/loadavg"; rc=$?
 [ "$rc" = 1 ] && grep -q "^FAIL: .*HOME is the run's own, not the owner's" "$T/log" && ok "--not-counted fails a trial whose HOME was the owner's" || { bad "nc HOME fail (rc $rc)"; cat "$T/log"; }
+# an invalid Bedrock token stops the paid path before signing or any bench call, in both modes
+: > "$T/calls"
+NC_FLAG=--not-counted run NOISY=1 AWS_BAD=1 ST_LOADAVG="$T/loadavg"; rc=$?
+[ "$rc" = 1 ] && grep -q "^FAIL  AWS profile bench-strands valid" "$T/log" && ! grep -q '^bench run' "$T/calls" && ! grep -q '^release sign' "$T/calls" \
+  && ok "an invalid AWS profile stops before any spend" || { bad "aws gate (rc $rc)"; cat "$T/log"; }
+# 2026-12-03 23:12: the model call failed (invalid token), the run errored with 0 plant calls, and the verdict said PASS.
+# Zero mismatches with zero calls proves nothing: a run that errored, or made no plant call, must fail the verdict.
+NC_FLAG=--not-counted run NOISY=1 COUNTED=0 RUN_STATUS=error CALLS_N=0 NC_REASONS='run without sandbox,host failed quiet-host checks' ST_LOADAVG="$T/loadavg"; rc=$?
+[ "$rc" = 1 ] && grep -q "^FAIL .*run status success" "$T/log" && grep -q "^FAIL .*at least one plant call" "$T/log" && ! grep -q "^PASS: one" "$T/log" \
+  && ok "an errored run with 0 plant calls fails the verdict" || { bad "zero-call verdict (rc $rc)"; cat "$T/log"; }
+NC_FLAG=--not-counted run NOISY=1 COUNTED=0 CALLS_N=0 NC_REASONS='run without sandbox,host failed quiet-host checks' ST_LOADAVG="$T/loadavg"; rc=$?
+[ "$rc" = 1 ] && grep -q "^FAIL .*at least one plant call" "$T/log" && ok "a successful run with 0 plant calls fails the verdict too" || { bad "zero calls (rc $rc)"; cat "$T/log"; }
+run COUNTED=1 CALLS_N=0 ST_LOADAVG="$T/loadavg" PATH="$T/bin:$PATH"; rc=$?
+[ "$rc" = 1 ] && grep -q "^FAIL .*at least one plant call" "$T/log" && ok "the counted mode needs a plant call too" || { bad "counted zero calls (rc $rc)"; cat "$T/log"; }
 NC_FLAG=--not-counted run NOISY=1 COUNTED=0 MISMATCH=1 ST_LOADAVG="$T/loadavg"; rc=$?
 [ "$rc" = 1 ] && grep -q "^FAIL .*zero stream-to-gateway mismatches" "$T/log" && ok "--not-counted still fails on a mismatch" || { bad "mismatch (rc $rc)"; cat "$T/log"; }
 echo "4.79 4.10 3.90 1/100 1" > "$T/loadavg"; : > "$T/calls"
