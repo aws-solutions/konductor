@@ -159,6 +159,22 @@ function dryRun(id, cfg, { repeat = 3, hidden = null } = {}) {
   }
 }
 
+/**
+ * Writes the workspace one mode of task `id` leaves (fixture plus the mode's overlay or play) to `dest`/workspace, and its
+ * scripted final message, when it has one, to `dest`/final-text.txt. Used to show a second author the real output of a
+ * batch's good play (DEBT D-81's fix attempt). Returns { workspace, finalText (a path or null) }.
+ */
+function playWorkspace(id, cfg, modeName, dest) {
+  const task = cfg.readTask(id);
+  const mode = cfg.modes(task).find((m) => m.name === modeName);
+  if (!mode) throw new Error(`${id}: no mode ${modeName}`);
+  fs.mkdirSync(dest, { recursive: true });
+  const workspace = makeWorkspace(path.join(dest, 'workspace'), cfg.fixtureDir(task), mode.overlay);
+  let finalText = null;
+  if (typeof mode.finalText === 'string') { finalText = path.join(dest, 'final-text.txt'); fs.writeFileSync(finalText, mode.finalText); }
+  return { workspace, finalText };
+}
+
 /** pilot with dryRun set from a result; null when the result lacks one of the four scores. Decision keep needs every gate. */
 function pilotWith(pilot, res, date) {
   const s = res.scores;
@@ -216,4 +232,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { dryRun, defaultGates, pilotWith, record, line, runChecks, main };
+module.exports = { dryRun, defaultGates, pilotWith, playWorkspace, record, line, runChecks, main };

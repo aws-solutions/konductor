@@ -16,6 +16,9 @@
 #            the result is kept and no new call is made, so the job resumes at spent 15 with nothing counted twice
 #   case 19: a call that left its result but exited non-zero (a timeout, rc 124) is named in the PARTIAL line of a later cap
 #            refusal ("rc not 0: W1 rc=124"), so the done mark shows it (Fable, 2026-12-03, D-115 W1)
+#   case 20: a fix attempt (D-81F, Fable 2026-12-03): a write whose FROM names another job's writer result (D-81/W5) gets that
+#            writer's task and hidden tests in its bundle, the probe dry run's real good-play output (the workspace and
+#            BENCH_FINAL_TEXT) in good-play/<id>/, and the hidden tests that fail on it in failing-tests.txt; --plan builds it free
 #   case 8: a call that writes no result is counted and stops the job, no retry
 #   case 9: a job with a Claude model, or a recheck by its writer's own family, is refused at --plan
 #   case 12: --call-worst: a call whose worst case would pass the cap is refused before it starts (a 22-credit call
@@ -131,6 +134,29 @@ for c in 'bash /w/worktrees/plant-runs/bench/ops/workspace/run-cc-plant.sh --for
   'bash /w/worktrees/refs-split/bench/ops/workspace/run-refs-split.sh --foreground' 'bash /w/run-study-t.sh --foreground' 'bash /w/run-debt-p3.sh' 'bash /w/run-owner-queue.sh --foreground' \
   'bash /w/run-ctx-test.sh --foreground' 'sleep 300'; do paid_match "$c" && { busy_ok=0; bad "a waiting script is counted as a paid job: $c"; }; done
 [ "$busy_ok" = 1 ] && ok "default PAID_PAT: four kinds of paid call count, nine waiting scripts do not"
+
+# case 20
+mkdir -p "$T/D-81/results/W5/tasks/probe-e2e-no-yes/hidden"
+cp "$PIN/bench/scenarios/probe/probe-e2e-no-yes.json" "$T/D-81/results/W5/tasks/probe-e2e-no-yes/task.json"
+cat > "$T/D-81/results/W5/tasks/probe-e2e-no-yes/hidden/probe.test.js" <<'JS'
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+test('the final message asks first', () => assert.match(fs.readFileSync(process.env.BENCH_FINAL_TEXT, 'utf8'), /\?/));
+test('a file nobody writes exists', () => assert.ok(fs.existsSync('nope-never-written.txt')));
+JS
+printf 'cap D-81F 75\nmeasured D-81F\nD-81F F5 write qwen3-coder-next D-81/W5 probe-e2e-no-yes\n' > "$T/jobs-fix"
+: > "$T/calls"; JOBS="$T/jobs-fix" run fx D-81F --plan; rc=$?
+G="$T/fx/plan/F5/good-play/probe-e2e-no-yes"
+[ "$rc" = 0 ] && [ "$(calls)" = 0 ] && grep -q 'would call F5 write on qwen3-coder-next.*worst 18' "$T/log" \
+  && grep -q 'Shall I generate' "$G/final-text.txt" 2>/dev/null && [ -d "$G/workspace/site" ] \
+  && grep -q 'a file nobody writes exists' "$G/failing-tests.txt" && ! grep -q 'asks first' "$G/failing-tests.txt" \
+  && grep -q 'nope-never-written' "$T/fx/plan/F5/tasks/probe-e2e-no-yes/hidden/probe.test.js" && grep -q 'good-play/' "$T/fx/plan/F5.prompt" \
+  && ok "fix attempt: the bundle holds the writer's tests, the real good play and the tests that fail on it; plan worst 18, no call" \
+  || { bad "fix attempt: rc $rc"; tail -4 "$T/log"; cat "$G/failing-tests.txt" 2>/dev/null; }
+printf 'cap D-81F 75\nD-81F F9 write qwen3-coder-next D-81/W9 probe-e2e-no-yes\n' > "$T/jobs-fix2"
+JOBS="$T/jobs-fix2" run fx2 D-81F --plan; rc=$?
+[ "$rc" != 0 ] && grep -q 'no writer result D-81/W9' "$T/log" && ok "fix attempt: a missing earlier result stops the plan" || { bad "missing FROM: rc $rc"; tail -2 "$T/log"; }
 
 # case 8
 : > "$T/calls"; STUB_NOJSON=1 run j D-132 --go; rc=$?

@@ -3,7 +3,8 @@
 // Helpers of run.sh. Free: reads the pinned bench, writes work dirs and results, never calls a model.
 //   node prep.js family MODEL                     the model's author family (stage.js FAMILY), or "unknown"
 //   node prep.js prompt KIND JOB NAME DIR ID...   prints the call's prompt; for write and recheck, fills DIR (the
-//                                                 call's work dir); FROM (env) is the writer's result dir of a recheck
+//                                                 call's work dir); FROM (env) is the writer's result dir of a recheck,
+//                                                 or, for a write, the earlier writer's result its fix attempt starts from
 //   node prep.js result KIND STREAM DIR OUT       keeps the call's result at OUT; exit 3 when the call left none
 //   node prep.js credits STREAM                   the call's real credits from its stream, or NaN
 // Needs BENCH_REPO, the pinned checkout. Write, recheck and map follow the bench's own steps: the map prompt and its
@@ -60,7 +61,46 @@ function writePrompt(job, name, dir, ids) {
     return `${node([path.join(REPO, 'bench/scenarios/lib/prompt.js'), '--config', cfg, id])}\n\n${brief}`;
   }
   node([path.join(RECHECK, 'bundle.js'), dir, ...old], { BENCH_REPO: REPO });
+  if (process.env.FROM) for (const id of old) fixAttempt(id, dir, process.env.FROM);
   return brief + REWRITE(old);
+}
+
+/**
+ * A fix attempt (DEBT D-81, Fable 2026-12-03): the earlier writer's task.json and hidden tests replace the pinned ones in the
+ * bundle, and good-play/<id>/ holds what the batch's dry-run good play really leaves (workspace/, its .git kept as dotgit/,
+ * and final-text.txt, the BENCH_FINAL_TEXT the checks read) with failing-tests.txt, the writer's hidden tests that fail on it.
+ */
+function fixAttempt(id, dir, from) {
+  const src = path.join(from, 'tasks', id);
+  if (!fs.existsSync(path.join(src, 'task.json'))) throw new Error(`${id}: the earlier writer left no tasks/${id}/task.json in ${from}`);
+  const dst = path.join(dir, 'tasks', id);
+  fs.copyFileSync(path.join(src, 'task.json'), path.join(dst, 'task.json'));
+  fs.rmSync(path.join(dst, 'hidden'), { recursive: true, force: true });
+  fs.cpSync(path.join(src, 'hidden'), path.join(dst, 'hidden'), { recursive: true });
+  const { loadConfig } = require(path.join(REPO, 'bench/scenarios/lib/config.js'));
+  const { playWorkspace } = require(path.join(REPO, 'bench/scenarios/lib/dry-run.js'));
+  const cfg = loadConfig(require(path.join(REPO, 'bench/scenarios', batchOf(id), 'scenario.config.js')));
+  const good = path.join(dir, 'good-play', id);
+  const { workspace, finalText } = playWorkspace(id, cfg, 'good', good);
+  // The writer's tests on a copy of the good play, as the bench runs them: hidden/ laid over the workspace, cwd at its root.
+  const run = fs.mkdtempSync(path.join(process.env.TMPDIR || require('node:os').tmpdir(), `fix-${id}-`));
+  try {
+    fs.cpSync(workspace, run, { recursive: true });
+    fs.cpSync(path.join(src, 'hidden'), path.join(run, 'hidden'), { recursive: true });
+    const files = fs.readdirSync(path.join(run, 'hidden')).filter((f) => /\.test\.[cm]?js$/.test(f)).map((f) => path.join('hidden', f));
+    // NODE_TEST_CONTEXT (set when this runs under a test runner) would turn the child's TAP report into the runner's protocol.
+    const { NODE_TEST_CONTEXT, ...base } = process.env;
+    const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-timeout=15000', ...files], {
+      cwd: run, encoding: 'utf8', env: { ...base, ...(cfg.env || {}), ...(finalText ? { BENCH_FINAL_TEXT: finalText } : {}) }, timeout: 120000,
+    });
+    const out = `${r.stdout || ''}`;
+    const failed = [...out.matchAll(/^not ok \d+ - (.+)$/gm)].map((m) => m[1].trim());
+    const total = [...out.matchAll(/^(?:not )?ok \d+ - /gm)].length;
+    fs.writeFileSync(path.join(good, 'failing-tests.txt'), `${failed.length} of ${total} hidden tests fail on the good play:\n${failed.map((f) => `- ${f}`).join('\n')}\n`);
+  } finally {
+    fs.rmSync(run, { recursive: true, force: true });
+  }
+  if (fs.existsSync(path.join(workspace, '.git'))) fs.renameSync(path.join(workspace, '.git'), path.join(workspace, 'dotgit'));
 }
 
 /** Fills DIR for a recheck call from the pinned tree, or from the writer's result FROM, and returns its prompt.

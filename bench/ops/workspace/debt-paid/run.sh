@@ -100,6 +100,12 @@ check_line() {
   fi
 }
 
+# from_dir FROM: the result dir a call reads: "" for -, another job's for JOB/NAME (a fix attempt reads the earlier writer of
+# D-81, D-81/W2), else this job's own.
+from_dir() {
+  case "$1" in -) echo "" ;; */*) echo "$(dirname "$STATE")/${1%%/*}/results/${1#*/}" ;; *) echo "$STATE/results/$1" ;; esac
+}
+
 # call NAME KIND MODEL FROM ID...: one paid call. Returns 4 when its worst case no longer fits the cap (a planned partial
 # end, CAP_PARTIAL_EXIT in ../../lib.sh), 3 when the job must stop for any other reason.
 call() {
@@ -115,7 +121,7 @@ call() {
   fi
   wait_free busy
   rm -rf -- "$w"; mkdir -p "$w/work" "$STATE/results"
-  prompt=$(FROM=$([ "$from" = - ] || echo "$STATE/results/$from") prep prompt "$kind" "$JOB" "$name" "$w/work" "$@") || { say "prompt or bundle failed for $name"; return 3; }
+  prompt=$(FROM=$(from_dir "$from") prep prompt "$kind" "$JOB" "$name" "$w/work" "$@") || { say "prompt or bundle failed for $name"; return 3; }
   # The bundle is built (free), so the worst case knows its size; no model call has started.
   worst=$(worst_of "$model" "$kind" "$w/work")
   awk -v s="$(spent)" -v c="$CAP" -v m="$worst" 'BEGIN { exit !(s + m > c) }' && { say "REFUSED $name: spent $(spent) of the $CAP cap leaves no room for its worst case $worst"; return "$CAP_PARTIAL_EXIT"; }
@@ -163,8 +169,10 @@ EOF
         say "would call $name recheck on $model ($(prep family "$model")): $ids, reading $from's files; counted 15 or more, worst $cw (its bundle counts as large)"
         continue
       fi
+      # A write that starts from an earlier writer's result (a fix attempt) needs that result now.
+      if [ "$kind" = write ] && [ "$from" != - ]; then [ -d "$(from_dir "$from")" ] || stop "$name: no writer result $from ($(from_dir "$from"))"; fi
       # shellcheck disable=SC2086
-      prep prompt "$kind" "$JOB" "$name" "$WORK/plan/$name" $ids > "$WORK/plan/$name.prompt" 2> "$WORK/plan/$name.err" \
+      FROM=$(from_dir "$from") prep prompt "$kind" "$JOB" "$name" "$WORK/plan/$name" $ids > "$WORK/plan/$name.prompt" 2> "$WORK/plan/$name.err" \
         || stop "the prompt or bundle of $name does not build (see $WORK/plan/$name.err)"
       cw=$(worst_of "$model" "$kind" "$WORK/plan/$name"); wsum=$(awk -v a="$wsum" -v b="$cw" 'BEGIN { printf "%g", a + b }')
       say "would call $name $kind on $model ($(prep family "$model")): $ids; prompt $(wc -c < "$WORK/plan/$name.prompt") bytes, bundle $(size_of "$WORK/plan/$name"); counted 15 or more, worst $cw"

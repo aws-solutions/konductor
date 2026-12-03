@@ -91,6 +91,17 @@ D-81 R4 recheck deepseek-3.2 W4 probe-e2e-explicit-yes
 D-81 W5 write qwen3-coder-next - probe-e2e-no-yes
 D-81 R5 recheck deepseek-3.2 W5 probe-e2e-no-yes
 
+# D-81F (Fable, 2026-12-03; proposed cap 75, never raised; not approved yet): the one fix attempt of the four D-81 rewrites whose
+# hidden tests fail on the probe dry run's good play. Each write starts from the earlier writer's result (FROM D-81/Wn) and gets
+# the real good-play output and the failing tests in its bundle (prep.js fixAttempt, prompts/D-81F.md). 4 writes at worst 18.
+# No recheck here: a passing fix goes to the free dry run first, then a recheck job.
+cap D-81F 75
+measured D-81F
+D-81F F2 write qwen3-coder-next D-81/W2 probe-e2e-caller-answer
+D-81F F3 write qwen3-coder-next D-81/W3 probe-e2e-default-branch
+D-81F F4 write qwen3-coder-next D-81/W4 probe-e2e-explicit-yes
+D-81F F5 write qwen3-coder-next D-81/W5 probe-e2e-no-yes
+
 # D-102: one plausible but wrong fix (an independent shallow attempt) for each T4 code and policy task, in
 # tasks/<id>/shallow/; the task's own checks score it (free, after). The twin shares its base task's call.
 cap D-102 230
