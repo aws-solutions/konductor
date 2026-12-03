@@ -772,9 +772,22 @@ fn usage_detail(err: &clap::Error) -> String {
         .to_string()
 }
 
+/// The arguments as text, with each byte that is not UTF-8 replaced, and whether every argument was text. The text is
+/// for the log and for the checks that read the arguments before the parse.
+fn args_as_text(args: impl Iterator<Item = std::ffi::OsString>) -> (Vec<String>, bool) {
+    let args: Vec<std::ffi::OsString> = args.collect();
+    let all_text = args.iter().all(|arg| arg.to_str().is_some());
+    let text = args
+        .iter()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+    (text, all_text)
+}
+
 /// True when argv is a `verify-run` invocation with `--json`: its parse
 /// failures keep the one-object-on-stdout contract. The subcommand is the
 /// first argument that is not a flag, since the global flags take no value.
+/// A bad argument placed before the subcommand is not a valid invocation, so its refusal goes to stderr.
 fn wants_verify_run_json(argv: &[String]) -> bool {
     let mut args = argv.iter().skip(1);
     args.clone().any(|a| a == "--json")
@@ -791,7 +804,19 @@ fn wants_verify_run_json(argv: &[String]) -> bool {
 /// paths below that terminate the process directly before `run()` ever
 /// gets a `Cli` to log from.
 pub fn parse_or_exit() -> Cli {
-    let argv: Vec<String> = std::env::args().collect();
+    let (argv, all_text) = args_as_text(std::env::args_os());
+    if !all_text {
+        // An argument that is not text is a bad invocation, not a crash. The message does not repeat it, because its
+        // bytes may be anything a terminal would act on.
+        let message = "a command-line argument is not valid UTF-8.";
+        if wants_verify_run_json(&argv) {
+            println!("{}", verify_run::usage_error_json(message));
+        } else {
+            eprintln!("konductor: {message}");
+        }
+        logging::log_invocation(&argv, EXIT_USAGE_ERROR);
+        std::process::exit(EXIT_USAGE_ERROR.into());
+    }
     match Cli::try_parse() {
         Ok(cli) => cli,
         Err(err) => {
@@ -830,7 +855,8 @@ pub fn parse_or_exit() -> Cli {
 }
 
 pub fn run(cli: Cli) -> ExitCode {
-    let argv: Vec<String> = std::env::args().collect();
+    // `parse_or_exit` has refused any argument that is not text, so this holds every argument as it is.
+    let (argv, _) = args_as_text(std::env::args_os());
     let exit_code = run_inner(cli);
     // Logged after dispatch so the recorded code is the final one;
     // fail-open (a log-write failure never changes the exit code).
@@ -868,6 +894,26 @@ fn run_inner(cli: Cli) -> u8 {
 mod tests {
     use super::*;
     use clap::{CommandFactory, Parser};
+
+    #[cfg(unix)]
+    #[test]
+    fn arguments_that_are_not_text_are_reported_and_never_panic() {
+        use std::ffi::OsString;
+        use std::os::unix::ffi::OsStringExt;
+        let good = [OsString::from("konductor"), OsString::from("--version")];
+        assert_eq!(
+            args_as_text(good.into_iter()),
+            (vec!["konductor".to_string(), "--version".to_string()], true)
+        );
+        let mixed = [
+            OsString::from("konductor"),
+            OsString::from_vec(vec![b'a', 0xff]),
+        ];
+        let (text, all_text) = args_as_text(mixed.into_iter());
+        assert!(!all_text);
+        assert_eq!(text.len(), 2);
+        assert_eq!(text[0], "konductor");
+    }
 
     #[test]
     fn parses_install_with_from_flag() {
