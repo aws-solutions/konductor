@@ -23,9 +23,11 @@ const IDS =
 const HARNESS =
   'expects the stub to serve the harness kiro-cli, and the real server serves the one it was started with';
 
-const NOT_YET = (operation: string) =>
-  `the real server does not serve ${operation} yet`;
-const NO_STAGE_FIELDS = 'the real server does not return stage_fields yet';
+const STUB_TIMES =
+  'expects the start times of the stub clock, and the real server stamps its own';
+
+const EVENTS =
+  'the real server does not serve getRunEvents until the events step adds the event sink and events.jsonl';
 
 const LIBRARY = 'the real server does not serve the workflow library yet';
 const CREATE =
@@ -80,48 +82,16 @@ const SKIPS: Skip[] = [
     why: 'compares the prose of the message, which names the key by its path in the real server',
   },
   {
-    test: /^GET \/api\/agents > /,
-    why: NOT_YET('listAgents'),
+    test: /^GET \/api\/runs > lists the runs it played, newest first, each with its goal$/,
+    why: STUB_TIMES,
+  },
+  {
+    test: /^GET \/api\/runs > lists the active run as running$/,
+    why: CLOCK,
   },
   {
     test: /^GET \/api\/runs\/\{id}\/events(?! > is not_found)/,
-    why: NOT_YET('getRunEvents'),
-  },
-  {
-    test: /^GET \/api\/runs(?!\/)/,
-    why: NOT_YET('listRuns'),
-  },
-  {
-    test: /^the wire types of the page read GET \/api\/workflow/,
-    why: NO_STAGE_FIELDS,
-  },
-  {
-    test: /^the wire types and text of the Designer against PUT \/api\/workflow/,
-    why: NO_STAGE_FIELDS,
-  },
-  {
-    test: /^GET \/api\/workflow > returns the sample workflow, its hash and its view$/,
-    why: NO_STAGE_FIELDS,
-  },
-  {
-    test: /^GET \/api\/workflow for a fixture with stage keys > shows the (outcome, )?prompt and (the )?prompt_file of a stage in the view$/,
-    why: NO_STAGE_FIELDS,
-  },
-  {
-    test: /^GET \/api\/workflow when the root has no file > returns null text, hash and view$/,
-    why: NO_STAGE_FIELDS,
-  },
-  {
-    test: /^GET \/api\/workflow with the file of the contract example > returns exactly what the example shows$/,
-    why: NO_STAGE_FIELDS,
-  },
-  {
-    test: /^GET \/api\/workflow with text that has errors > returns the text with a null view and the diagnostics$/,
-    why: NO_STAGE_FIELDS,
-  },
-  {
-    test: /^POST \/api\/run > is bad_params with a param longer than the goal may be$/,
-    why: 'the real server takes only a goal until slice 2, so it refuses a long value of another param as a param it does not know, not for its length',
+    why: EVENTS,
   },
   {
     test: /^POST \/api\/run of a workflow that declares data > (?!keeps the goal on its own|refuses a name that is only an inherited property)/,

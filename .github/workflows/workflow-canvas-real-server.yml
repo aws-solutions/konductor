@@ -8,6 +8,10 @@
 # the real server does not answer yet are skipped one by one, each with its reason, in
 # workflow-canvas/stub-api/test-support/real-server-skips.ts.
 #
+# The job then runs the Playwright tests in Chromium against the same binary, with
+# scripts/e2e-real.sh: it builds the page, starts `flow view` on a temporary project with a
+# stand-in `kiro-cli` and runs the functional project with the launch code of that server.
+#
 # This is a separate file from workflow-canvas.yml because the job needs the Rust build and
 # has to run when the server changes, not only when workflow-canvas/ does: a change in
 # workflow-engine/ or cli/ can break what the page and the stub rely on. The integration/**
@@ -36,7 +40,7 @@ concurrency:
 
 jobs:
   real-server:
-    name: Real server, HTTP suite
+    name: Real server, HTTP suite and end-to-end (Chromium)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -68,3 +72,20 @@ jobs:
         env:
           WC_SERVER_BIN: ${{ github.workspace }}/cli/konductor-rs/target/debug/konductor
         run: npm run test:stub
+
+      - name: Install Chromium
+        working-directory: workflow-canvas
+        run: npx playwright install --with-deps chromium
+
+      - name: End-to-end tests against the real server
+        working-directory: workflow-canvas
+        run: scripts/e2e-real.sh "$GITHUB_WORKSPACE/cli/konductor-rs/target/debug/konductor"
+
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-real-server
+          path: workflow-canvas/playwright-report/
+          if-no-files-found: warn
+          retention-days: 14

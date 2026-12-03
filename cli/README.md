@@ -1198,34 +1198,36 @@ directory or anything bigger is treated as not there, and a link is never follow
   `flow run` exits `64` before the first stage, in the same way as on `kiro-cli`, and a Kiro agent file of the same name
   does not count. The catalog finds the agent by its `name`, as Claude Code does (see Trust below).
 
-  The run state is `.konductor/runs/<run-id>/state.json` under the project root, replaced whole at each change. While a
-  session runs the state also holds `session_group`, its process group and the start time of that group's leader, and
-  the next state write after the session ends removes it. `flow run` makes sure `.konductor/.gitignore` has the line
-  `runs/` (as `init` writes it) and adds it if it is missing, keeping every other line. Only one run is active in a
-  workspace: the run holds an OS file lock on `.konductor/runs/lock`, which records the PID of the process that owns it,
-  its start time (UTC, to the second) and the run id, and a second `flow run` exits `75` with a message that names that
-  PID. The lock ends when its process ends, however it ends, so a run that such a process left `running` reads as
-  `halted` on the next start. A session has its own process group, so a Ctrl-C in the terminal, a SIGTERM or a SIGHUP
-  reaches the owner and not the session. On `kiro-cli` and on `claude`, the owner handles SIGINT, SIGQUIT (Ctrl-\), SIGTERM and SIGHUP while the run is
-  active: it prints one line that it is stopping the session, sends the terminate signal to the session's whole group, waits 10
-  seconds, kills what is left, marks the stage `blocked` with `SESSION_FAILED`, writes the run as `halted` and exits `1`,
-  the same code as any halted run. There is no separate interrupted status. A second signal while the session is being
-  ended is ignored. A signal
-  that arrives between two stages starts no further session. A SIGKILL cannot be handled, so it leaves the session
-  running until its limit, which `timeout` enforces. If the next `flow run` comes first, it ends the recorded group, if
-  it still exists and its leader has the recorded start time, before it marks the old run `halted`, and prints `note:
-  Run <id> left a session running in process group <n> (its time limit ends at <time>). It was ended.` The time is the
-  deadline that the run state records with the group, in UTC to the second; a state file from before it was recorded
-  has no such part. A group whose start time differs is left alone. A group whose leader has ended and left members behind cannot
-  be matched to the record, so it is not ended, and it gets a `warning:` line, as does any group that cannot be ended;
-  the warning is also shown under `--json`. A group is left without a leader when the owner is dead and a member
-  outlives the leader: for example the program exits by itself while it has a background child (any background
-  process, not only one that ignores the terminate signal), and `timeout` exits with it. The next run then drops the
-  record with a warning, and the child keeps running with no limit. With GNU `timeout` and a live owner the whole group
-  is ended. Matching members of such a group is tracked in #388 (https://github.com/aws-solutions/konductor/issues/388). If that run's state cannot be written, the new run still starts, and a
-  `warning:` line on stderr, also under `--json`, names the run, which still reads as `running`. A lock that is held but
-  whose record cannot be read, or that another start is taking at that moment, also exits `75`. Under `--json` the
-  envelope's `code` tells them apart: `already_running` (with `run_id` and `pid`) or `lock_unreadable`.
+  The run state is `.konductor/runs/<run-id>/state.json` under the project root, replaced whole at each change. It holds
+  the `goal` of the run, so `flow run --json`, which prints the state, shows it too, and on Unix the run folder is made
+  with mode 0700 and `state.json` with 0600. While a session runs the state also holds `session_group`, its process
+  group and the start time of that group's leader, and the next state write after the session ends removes it. `flow
+  run` makes sure `.konductor/.gitignore` has the line `runs/` (as `init` writes it) and adds it if it is missing,
+  keeping every other line. Only one run is active in a workspace: the run holds an OS file lock on
+  `.konductor/runs/lock`, which records the PID of the process that owns it, its start time (UTC, to the second) and the
+  run id, and a second `flow run` exits `75` with a message that names that PID. The lock ends when its process ends,
+  however it ends, so a run that such a process left `running` reads as `halted` on the next start. A session has its
+  own process group, so a Ctrl-C in the terminal, a SIGTERM or a SIGHUP reaches the owner and not the session. On
+  `kiro-cli` and on `claude`, the owner handles SIGINT, SIGQUIT (Ctrl-\), SIGTERM and SIGHUP while the run is active: it
+  prints one line that it is stopping the session, sends the terminate signal to the session's whole group, waits 10
+  seconds, kills what is left, marks the stage `blocked` with `SESSION_FAILED`, writes the run as `halted` and exits
+  `1`, the same code as any halted run. There is no separate interrupted status. A second signal while the session is
+  being ended is ignored. A signal that arrives between two stages starts no further session. A SIGKILL cannot be
+  handled, so it leaves the session running until its limit, which `timeout` enforces. If the next `flow run` comes
+  first, it ends the recorded group, if it still exists and its leader has the recorded start time, before it marks the
+  old run `halted`, and prints `note: Run <id> left a session running in process group <n> (its time limit ends at
+  <time>). It was ended.` The time is the deadline that the run state records with the group, in UTC to the second; a
+  state file from before it was recorded has no such part. A group whose start time differs is left alone. A group whose
+  leader has ended and left members behind cannot be matched to the record, so it is not ended, and it gets a `warning:`
+  line, as does any group that cannot be ended; the warning is also shown under `--json`. A group is left without a
+  leader when the owner is dead and a member outlives the leader: for example the program exits by itself while it has a
+  background child (any background process, not only one that ignores the terminate signal), and `timeout` exits with
+  it. The next run then drops the record with a warning, and the child keeps running with no limit. With GNU `timeout`
+  and a live owner the whole group is ended. Matching members of such a group is tracked in #388
+  (https://github.com/aws-solutions/konductor/issues/388). If that run's state cannot be written, the new run still
+  starts, and a `warning:` line on stderr, also under `--json`, names the run, which still reads as `running`. A lock
+  that is held but whose record cannot be read, or that another start is taking at that moment, also exits `75`. Under
+  `--json` the envelope's `code` tells them apart: `already_running` (with `run_id` and `pid`) or `lock_unreadable`.
 
 
 - `flow trust <name>` shows what the workflow will run and asks you to confirm it. To confirm, you type the first 8
@@ -1277,10 +1279,8 @@ directory or anything bigger is treated as not there, and a link is never follow
   sessions of a live run with their process group and then the server, with exit `0`. A second signal ends the program
   at once and leaves the session to end by its own time limit, and the run stays `running` until the next `flow view` or
   `flow run` looks at it. If the server is killed instead, the next `flow run` or `flow view` run ends what is left, by
-  the rules of `flow run`. The page that this version builds opens a workflow only together with the contract catch-up:
-  until then the server leaves `stage_fields` out of its answer, and the page says the workflow did not load. Merge the
-  two together. The code in this example was used and is no longer valid. In a project that has `hello-plan`, and with a
-  script for the `fake` harness:
+  the rules of `flow run`. The code in this example was used and is no longer valid. In a project that has `hello-plan`,
+  and with a script for the `fake` harness:
 
   ```text
   $ konductor flow view hello-plan --harness fake --fake-script script.json

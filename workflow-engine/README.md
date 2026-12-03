@@ -36,24 +36,26 @@ has no canvas server yet.
   Claude Code session for each stage and maps the agent's `tools` to `--allowedTools` rules; and the `fake` harness,
   which replays scripted replies and is for tests only.
   The canvas server (`canvas/`) is the HTTP adapter of step 1g. It adds no port to the core. It binds `127.0.0.1` only,
-  answers the six operations of [the canvas contract](../workflow-canvas/api/openapi.yaml) from the checker, the file
-  source and the run state, and serves the built page with a `Content-Security-Policy` header that has `frame-ancestors
-  'none'`. It uses the standard library only: one thread for each connection, at most 32 open at once, a request line of
-  at most 8 KiB, a header block of at most 32 KiB with at most 64 headers, and a body of at most 1 MiB. Each connection
-  has deadlines counted from its accept: 2 seconds to send a first byte, 5 for the request line and headers, 15 for the
-  whole request, and 15 to write the answer. When 32 are open, a new connection closes another to take its place, and
-  takes the one that costs a client the least: first the oldest that has not yet shown a token and is more than a second
-  old, then the oldest that is being sent a page, then the oldest that has not yet shown a token, then the oldest that
-  is still sending the body of a request that has. A request whose body has been read is never closed for another one,
-  so a save is not cut off, and if every connection is at work the new one is refused. A local process with no token can
-  therefore not hold the slots with idle sockets or stalled bodies, and a client with a token can send a large save
-  slowly. A local process that opens more than about a thousand connections a second can still cut a page that is being
-  sent, which a reload gets back, and it cuts no API call. A save syncs the folder it wrote into, and a sync that fails
-  is logged and not reported, since the file is already in place. It checks the `Host` and `Origin` of every call,
-  trades a one-time launch code for a session token, and compares secrets in constant time. A run starts through a
-  `RunEntry` that the command passes in, so the server holds no trust or harness code, and `getRun` ends a run whose
-  owner is gone by the dead-owner rule. To use another transport, replace `canvas/http.rs` and `canvas/server.rs` and
-  keep the functions in `canvas/api.rs`.
+  answers the operations of [the canvas contract](../workflow-canvas/api/openapi.yaml) from the checker, the file source
+  and the run state (all but `getRunEvents`, `createWorkflow` and the three operations of the workflow library, which
+  the session leaves out of its `capabilities`: it lists 8 of the 13), and serves the built page with a
+  `Content-Security-Policy` header that has `frame-ancestors 'none'`. It uses the standard library only: one thread for
+  each connection, at most 32 open
+  at once, a request line of at most 8 KiB, a header block of at most 32 KiB with at most 64 headers, and a body of at
+  most 1 MiB. Each connection has deadlines counted from its accept: 2 seconds to send a first byte, 5 for the request
+  line and headers, 15 for the whole request, and 15 to write the answer. When 32 are open, a new connection closes
+  another to take its place, and takes the one that costs a client the least: first the oldest that has not yet shown a
+  token and is more than a second old, then the oldest that is being sent a page, then the oldest that has not yet shown
+  a token, then the oldest that is still sending the body of a request that has. A request whose body has been read is
+  never closed for another one, so a save is not cut off, and if every connection is at work the new one is refused. A
+  local process with no token can therefore not hold the slots with idle sockets or stalled bodies, and a client with a
+  token can send a large save slowly. A local process that opens more than about a thousand connections a second can
+  still cut a page that is being sent, which a reload gets back, and it cuts no API call. A save syncs the folder it
+  wrote into, and a sync that fails is logged and not reported, since the file is already in place. It checks the `Host`
+  and `Origin` of every call, trades a one-time launch code for a session token, and compares secrets in constant time.
+  A run starts through a `RunEntry` that the command passes in, so the server holds no trust or harness code, and
+  `getRun` ends a run whose owner is gone by the dead-owner rule. To use another transport, replace `canvas/http.rs` and
+  `canvas/server.rs` and keep the functions in `canvas/api.rs`.
   `harness_choice.rs` decides which harness a run may use: the name given, or else the one runner harness that the
   install index records, which the CLI reads and passes in.
 

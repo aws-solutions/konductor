@@ -33,6 +33,7 @@ use workflow_core::ports::{
 };
 use workflow_core::run::{Run, RunStatus, StageState, StageStatus};
 use workflow_core::runner::{execute, prepare, start};
+use workflow_core::time::parse_timestamp;
 use workflow_core::trust::{decide, sha256_hex, Verdict};
 
 const CODE: &str = "test-launch-code";
@@ -256,6 +257,7 @@ fn build_fixture(
         scope: Scope::Project,
         project_root: project.path().to_path_buf(),
         harness: "fake".to_string(),
+        konductor_version: "1.2.3-test".to_string(),
         page_dir: page.path().to_path_buf(),
         launch_code: CODE.to_string(),
         entry: entry.clone(),
@@ -1209,11 +1211,10 @@ fn the_connection_cap_is_thirty_two_and_the_thirty_third_closes_the_first() {
 // ---------------------------------------------------------------------------------------------------------------
 // Session
 
-/// The session reply has these four fields and no list of capabilities yet. The stub suite skips the operations that
-/// this server does not serve (`listAgents`, `getRunEvents`, `listRuns`), each with its reason. When the server gains
-/// capabilities, this test changes with them, so the list and the served operations cannot drift apart.
+/// The session reply has the fields of the contract's `SessionResponse` and no other. A field that a later contract
+/// adds is added here with the code that fills it.
 #[test]
-fn the_session_reply_holds_only_the_fields_the_server_has() {
+fn the_session_reply_holds_only_the_fields_the_contract_names() {
     let _serial = one_at_a_time();
     let f = fixture(None);
     let body = format!("{{\"code\":\"{CODE}\"}}");
@@ -1222,7 +1223,18 @@ fn the_session_reply_holds_only_the_fields_the_server_has() {
         panic!("the session reply is not an object");
     };
     let names: Vec<&str> = fields.keys().map(String::as_str).collect();
-    assert_eq!(names, ["api_version", "harness", "root", "token"]);
+    assert_eq!(
+        names,
+        [
+            "api_version",
+            "capabilities",
+            "harness",
+            "konductor_version",
+            "limits",
+            "root",
+            "token"
+        ]
+    );
 }
 
 #[test]
@@ -1255,6 +1267,212 @@ fn the_launch_code_works_once_and_a_wrong_one_does_not() {
         .code(),
         "bad_request"
     );
+}
+
+/// The session of a fresh server, and a fixture that holds its token.
+fn session_of(f: &mut Fixture) -> Json {
+    let session = call(
+        f,
+        "POST",
+        "/api/session",
+        Some(&format!("{{\"code\":\"{CODE}\"}}")),
+    );
+    assert_eq!(session.status, 200, "{}", session.body);
+    let json = session.json();
+    f.token = json.get("token").and_then(Json::as_str).map(str::to_string);
+    json
+}
+
+#[test]
+fn the_session_says_which_server_it_is_what_it_serves_and_its_limits() {
+    let _serial = one_at_a_time();
+    let mut f = fixture(None);
+    let json = session_of(&mut f);
+    assert_eq!(
+        json.get("konductor_version").and_then(Json::as_str),
+        Some("1.2.3-test")
+    );
+    let limits = json.get("limits").expect("limits");
+    let limit = |key: &str| limits.get(key).and_then(Json::as_u64);
+    assert_eq!(limit("text_bytes"), Some(262_144));
+    assert_eq!(limit("stages"), Some(40));
+    assert_eq!(limit("outcome_chars"), Some(300));
+    assert_eq!(limit("prompt_chars"), Some(32_768));
+    assert_eq!(limit("goal_chars"), Some(2048));
+}
+
+/// What the server answers on each operation of the contract that it serves, with the method and path.
+const SERVED: [(&str, &str, &str); 8] = [
+    ("createSession", "POST", "/api/session"),
+    ("getWorkflow", "GET", "/api/workflow"),
+    ("saveWorkflow", "PUT", "/api/workflow"),
+    ("checkWorkflow", "POST", "/api/validate"),
+    ("startRun", "POST", "/api/run"),
+    ("getRun", "GET", "/api/runs/20261024-0412-a7b3c"),
+    ("listAgents", "GET", "/api/agents"),
+    ("listRuns", "GET", "/api/runs"),
+];
+
+#[test]
+fn the_capabilities_are_the_operations_that_the_server_answers_and_no_others() {
+    let _serial = one_at_a_time();
+    let mut f = fixture(None);
+    let json = session_of(&mut f);
+    let mut listed: Vec<&str> = json
+        .get("capabilities")
+        .and_then(Json::as_array)
+        .expect("capabilities")
+        .iter()
+        .map(|id| id.as_str().expect("an operationId"))
+        .collect();
+    listed.sort_unstable();
+    let mut served: Vec<&str> = SERVED.iter().map(|(id, _, _)| *id).collect();
+    served.sort_unstable();
+    assert_eq!(listed, served);
+    for (id, method, path) in SERVED {
+        let answer = call(&f, method, path, Some("{}"));
+        // A run id that no run has is a 404 `not_found` of the operation itself, as is the reply to no body.
+        assert_ne!(answer.status, 405, "{id} takes {method}");
+        assert_ne!(answer.status, 401, "{id} is behind the token it was given");
+    }
+    // An operation that is not listed is not answered: not the events of a run, and not the three of the library.
+    assert_eq!(
+        call(&f, "GET", "/api/runs/20261024-0412-a7b3c/events", None).code(),
+        "not_found"
+    );
+    for (method, path, body) in [
+        ("GET", "/api/library", None),
+        ("GET", "/api/library/hello", None),
+        ("POST", "/api/library/hello/copy", Some("{\"as\":\"mine\"}")),
+    ] {
+        let reply = call(&f, method, path, body);
+        assert_eq!(
+            (reply.status, reply.code().as_str()),
+            (404, "not_found"),
+            "{method} {path}"
+        );
+    }
+}
+
+/// The agents of the contract's example for `listAgents`, as `(id, summary)`. The contract file is the one that the
+/// Designer and the stub are checked against, so a list that matches it matches them.
+fn contract_agents() -> Vec<(String, String)> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../workflow-canvas/api/openapi.yaml");
+    let text = fs::read_to_string(path).expect("the contract is in the repository");
+    let after = text
+        .split("operationId: listAgents")
+        .nth(1)
+        .expect("the contract has listAgents");
+    let example = after
+        .split("example:\n")
+        .nth(1)
+        .and_then(|rest| rest.split("'401':").next())
+        .expect("listAgents has an example");
+    let mut agents = Vec::new();
+    let mut id = None;
+    for line in example.lines().map(str::trim) {
+        if let Some(found) = line.strip_prefix("- id: ") {
+            id = Some(found.to_string());
+        } else if let (Some(summary), Some(id)) = (line.strip_prefix("summary: "), id.take()) {
+            agents.push((id, summary.to_string()));
+        }
+    }
+    agents
+}
+
+#[test]
+fn listagents_gives_the_agents_of_the_contract_example() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let json = call(&f, "GET", "/api/agents", None).json();
+    let text = |agent: &Json, key: &str| agent.get(key).and_then(Json::as_str).unwrap().to_string();
+    let got: Vec<(String, String)> = json
+        .get("agents")
+        .and_then(Json::as_array)
+        .expect("agents")
+        .iter()
+        .map(|agent| (text(agent, "id"), text(agent, "summary")))
+        .collect();
+    let want = contract_agents();
+    assert_eq!(want.len(), 8, "the example was read: {want:?}");
+    assert_eq!(got, want);
+}
+
+#[test]
+fn listagents_gives_the_specialist_agents_in_the_order_of_their_ids() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let reply = call(&f, "GET", "/api/agents", None);
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    assert_eq!(reply.header("x-konductor-api"), Some("1"));
+    let json = reply.json();
+    let agents = json.get("agents").and_then(Json::as_array).expect("agents");
+    let ids: Vec<&str> = agents
+        .iter()
+        .map(|agent| agent.get("id").and_then(Json::as_str).unwrap())
+        .collect();
+    assert_eq!(
+        ids,
+        [
+            "k-architect",
+            "k-browser",
+            "k-developer",
+            "k-media-analyzer",
+            "k-product-manager",
+            "k-quality-assurance",
+            "k-researcher",
+            "k-tpm"
+        ]
+    );
+    let mut sorted = ids.clone();
+    sorted.sort_unstable();
+    assert_eq!(ids, sorted, "in the order of the ids");
+    for agent in agents {
+        let id = agent.get("id").and_then(Json::as_str).unwrap();
+        let summary = agent.get("summary").and_then(Json::as_str).unwrap();
+        assert!(workflow_core::rules::is_name(id), "{id} is a name");
+        assert!(
+            (1..=120).contains(&summary.chars().count()),
+            "{id} has a line of 1 to 120 characters"
+        );
+    }
+    // An orchestrator is not an agent that a stage can name.
+    assert!(!ids
+        .iter()
+        .any(|id| id.contains("orchestrator") || *id == "konductor"));
+}
+
+/// A list that needs the token, its own Host and a GET, as every other call does.
+fn assert_list_is_guarded(f: &Fixture, path: &str) {
+    let no_token = |n: &str, v: String| if n == "Authorization" { None } else { Some(v) };
+    let bad_host = |n: &str, v: String| {
+        if n == "Host" {
+            Some("evil.example".to_string())
+        } else {
+            Some(v)
+        }
+    };
+    assert_eq!(
+        call_with(f, "GET", path, None, &no_token).code(),
+        "unauthorized",
+        "{path}"
+    );
+    assert_eq!(
+        call_with(f, "GET", path, None, &bad_host).code(),
+        "forbidden_host",
+        "{path}"
+    );
+    let post = call(f, "POST", path, Some("{}"));
+    assert_eq!(post.code(), "method_not_allowed", "{path}");
+    assert_eq!(post.header("allow"), Some("GET"), "{path}");
+}
+
+#[test]
+fn the_lists_take_the_token_and_a_get_like_every_other_call() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    assert_list_is_guarded(&f, "/api/agents");
+    assert_list_is_guarded(&f, "/api/runs");
 }
 
 #[test]
@@ -1317,6 +1535,146 @@ fn getworkflow_returns_the_text_the_hash_and_the_view() {
         call(&f, "GET", "/api/workflow?name=hello&name=hello", None).code(),
         "bad_name"
     );
+}
+
+/// The keys of the `agent` kind in the answer, as `(key, type, required)`.
+fn agent_fields(json: &Json) -> Vec<(String, String, bool)> {
+    json.get("stage_fields")
+        .and_then(|fields| fields.get("agent"))
+        .and_then(Json::as_array)
+        .expect("stage_fields has the agent kind")
+        .iter()
+        .map(|field| {
+            (
+                field.get("key").and_then(Json::as_str).unwrap().to_string(),
+                field
+                    .get("type")
+                    .and_then(Json::as_str)
+                    .unwrap()
+                    .to_string(),
+                field.get("required") == Some(&Json::Bool(true)),
+            )
+        })
+        .collect()
+}
+
+/// The `stage_fields` of the contract's first example for `getWorkflow`, read from the contract file as a value. The
+/// block is plain: a list of fields, each a few `key: value` lines, with a string, a number, a boolean or a list of
+/// words for a value.
+fn contract_stage_fields() -> Json {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../workflow-canvas/api/openapi.yaml");
+    let text = fs::read_to_string(path).expect("the contract is in the repository");
+    let block = text
+        .split("                    stage_fields:\n")
+        .nth(1)
+        .expect("the contract has an example with stage_fields");
+    let mut fields: Vec<Json> = Vec::new();
+    for line in block.lines() {
+        let indent = line.len() - line.trim_start().len();
+        if indent < 22 {
+            break;
+        }
+        let line = line.trim();
+        if line == "agent:" {
+            continue;
+        }
+        let (key, value) = match line.strip_prefix("- ") {
+            Some(first) => {
+                fields.push(Json::object());
+                first.split_once(": ").expect("a key and a value")
+            }
+            None => line.split_once(": ").expect("a key and a value"),
+        };
+        let value = if let Some(list) = value.strip_prefix('[').and_then(|v| v.strip_suffix(']')) {
+            Json::Array(list.split(", ").map(Json::str).collect())
+        } else if let Some(quoted) = value.strip_prefix('\'').and_then(|v| v.strip_suffix('\'')) {
+            Json::str(quoted)
+        } else if value == "true" || value == "false" {
+            Json::Bool(value == "true")
+        } else if let Ok(number) = value.parse::<usize>() {
+            Json::number(number)
+        } else {
+            Json::str(value)
+        };
+        if let Some(Json::Object(map)) = fields.last_mut() {
+            map.insert(key.to_string(), value);
+        }
+    }
+    let mut kinds = Json::object();
+    kinds.insert("agent", Json::Array(fields));
+    kinds
+}
+
+#[test]
+fn getworkflow_says_which_keys_of_a_stage_a_client_may_edit_and_what_each_takes() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let json = call(&f, "GET", "/api/workflow", None).json();
+    // The whole of it is the contract's example: a change to a pattern, a limit or the order of the fields turns this
+    // red, and not only a change to a key.
+    assert_eq!(json.get("stage_fields"), Some(&contract_stage_fields()));
+    let want = [
+        ("name", "name", true),
+        ("agent", "name", true),
+        ("prompt", "text", false),
+        ("prompt_file", "path", false),
+        ("outcome", "text", false),
+    ]
+    .map(|(key, kind, required)| (key.to_string(), kind.to_string(), required));
+    assert_eq!(agent_fields(&json), want);
+    let fields = json
+        .get("stage_fields")
+        .and_then(|f| f.get("agent"))
+        .and_then(Json::as_array)
+        .unwrap();
+    let by_key = |key: &str| {
+        fields
+            .iter()
+            .find(|f| f.get("key").and_then(Json::as_str) == Some(key))
+            .unwrap()
+    };
+    // The limits are the ones the checker enforces.
+    let prompt = by_key("prompt");
+    assert_eq!(prompt.get("min_length").and_then(Json::as_u64), Some(1));
+    assert_eq!(
+        prompt.get("max_length").and_then(Json::as_u64),
+        Some(32_768)
+    );
+    assert_eq!(
+        prompt.get("excludes"),
+        Some(&Json::Array(vec![Json::str("prompt_file")]))
+    );
+    assert_eq!(
+        by_key("prompt_file").get("excludes"),
+        Some(&Json::Array(vec![Json::str("prompt")]))
+    );
+    let name = by_key("name");
+    assert_eq!(name.get("max_length").and_then(Json::as_u64), Some(64));
+    assert_eq!(
+        name.get("reserved"),
+        Some(&Json::Array(
+            ["start", "end", "run", "halt"].map(Json::str).to_vec()
+        ))
+    );
+    assert_eq!(
+        name.get("pattern").and_then(Json::as_str),
+        Some("^[a-z0-9][a-z0-9-]{0,63}$")
+    );
+}
+
+#[test]
+fn getworkflow_has_the_stage_fields_when_the_view_is_null() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let broken = HELLO.replace("version: 0.1.0", "version: '1.1'");
+    fs::write(
+        f.project.path().join(".konductor/workflows/hello.yml"),
+        broken,
+    )
+    .unwrap();
+    let json = call(&f, "GET", "/api/workflow", None).json();
+    assert_eq!(json.get("view"), Some(&Json::Null));
+    assert_eq!(agent_fields(&json).len(), 5);
 }
 
 #[test]
@@ -1849,6 +2207,7 @@ fn dead_run(project: &Path) -> String {
         run_id: run_id.clone(),
         workflow: "hello".to_string(),
         harness: "fake".to_string(),
+        goal: "Say hello".to_string(),
         status: RunStatus::Running,
         started_at: 1_700_000_000_000,
         finished_at: None,
@@ -1875,6 +2234,649 @@ fn dead_run(project: &Path) -> String {
     };
     store.write_state(&run_id, &run.to_text()).unwrap();
     run_id
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// listRuns
+
+/// Writes the state of a run of `workflow` that started at `started` (a UTC time), with the id `id`, whose owner is
+/// gone, so a run that says `running` reads as halted.
+fn write_run(
+    project: &Path,
+    id: &str,
+    workflow: &str,
+    goal: &str,
+    started: &str,
+    status: RunStatus,
+) {
+    let mut store = FileRunStore::open(project).unwrap();
+    fs::create_dir(store.runs_dir().join(id)).unwrap();
+    let finished = status != RunStatus::Running;
+    let run = Run {
+        run_id: id.to_string(),
+        workflow: workflow.to_string(),
+        harness: "fake".to_string(),
+        goal: goal.to_string(),
+        status,
+        started_at: parse_timestamp(started).unwrap(),
+        finished_at: finished.then(|| parse_timestamp(started).unwrap()),
+        exit_code: finished.then_some(0),
+        stages: vec![StageState {
+            name: "write".to_string(),
+            status: if finished {
+                StageStatus::Passed
+            } else {
+                StageStatus::Running
+            },
+            reported_outputs: Vec::new(),
+        }],
+        checks: BTreeMap::new(),
+        owner: Owner {
+            pid: 4_000_000,
+            started: "2026-01-01T00:00:00Z".to_string(),
+        },
+        session_group: None,
+    };
+    store.write_state(id, &run.to_text()).unwrap();
+}
+
+fn rows_of(reply: &Reply) -> Vec<Json> {
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    reply
+        .json()
+        .get("runs")
+        .and_then(Json::as_array)
+        .expect("runs")
+        .to_vec()
+}
+
+fn field(row: &Json, key: &str) -> String {
+    row.get(key).and_then(Json::as_str).unwrap().to_string()
+}
+
+#[test]
+fn listruns_is_empty_before_the_first_run_and_leaves_no_folder_behind() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    assert!(rows_of(&call(&f, "GET", "/api/runs", None)).is_empty());
+    assert!(!f.project.path().join(".konductor/runs").exists());
+}
+
+#[test]
+fn listruns_gives_the_runs_of_the_root_newest_first_each_with_its_goal() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    write_run(
+        project,
+        "20261024-0412-aaaaa",
+        "hello",
+        "Add a greeting",
+        "2026-10-24T04:12:05Z",
+        RunStatus::Passed,
+    );
+    write_run(
+        project,
+        "20261024-0430-bbbbb",
+        "hello",
+        "Add a changelog line",
+        "2026-10-24T04:30:11Z",
+        RunStatus::Halted,
+    );
+    write_run(
+        project,
+        "20261024-0501-ccccc",
+        "other",
+        "Not mine",
+        "2026-10-24T05:01:00Z",
+        RunStatus::Passed,
+    );
+    let rows = rows_of(&call(&f, "GET", "/api/runs", None));
+    let got: Vec<(String, String, String, String)> = rows
+        .iter()
+        .map(|r| {
+            (
+                field(r, "run_id"),
+                field(r, "started_at"),
+                field(r, "status"),
+                field(r, "goal"),
+            )
+        })
+        .collect();
+    let want = [
+        (
+            "20261024-0430-bbbbb",
+            "2026-10-24T04:30:11Z",
+            "halted",
+            "Add a changelog line",
+        ),
+        (
+            "20261024-0412-aaaaa",
+            "2026-10-24T04:12:05Z",
+            "passed",
+            "Add a greeting",
+        ),
+    ]
+    .map(|(a, b, c, d)| (a.to_string(), b.to_string(), c.to_string(), d.to_string()));
+    assert_eq!(got, want, "a run of another workflow is not listed");
+    assert!(rows
+        .iter()
+        .all(|r| r.get("goal_truncated") == Some(&Json::Bool(false))));
+    // The listed run can be read, and the one that is not listed can be read too.
+    assert_eq!(
+        call(&f, "GET", "/api/runs/20261024-0430-bbbbb", None).status,
+        200
+    );
+    assert_eq!(
+        call(&f, "GET", "/api/runs/20261024-0501-ccccc", None).status,
+        200
+    );
+}
+
+#[test]
+fn listruns_returns_at_most_limit_runs_and_refuses_a_limit_that_is_not_valid() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    write_run(
+        project,
+        "20261024-0412-aaaaa",
+        "hello",
+        "One",
+        "2026-10-24T04:12:05Z",
+        RunStatus::Passed,
+    );
+    write_run(
+        project,
+        "20261024-0430-bbbbb",
+        "hello",
+        "Two",
+        "2026-10-24T04:30:11Z",
+        RunStatus::Passed,
+    );
+    write_run(
+        project,
+        "20261024-0431-ccccc",
+        "hello",
+        "Three",
+        "2026-10-24T04:31:00Z",
+        RunStatus::Passed,
+    );
+    let goals = |query: &str| -> Vec<String> {
+        rows_of(&call(&f, "GET", &format!("/api/runs{query}"), None))
+            .iter()
+            .map(|r| field(r, "goal"))
+            .collect()
+    };
+    assert_eq!(goals("?limit=1"), ["Three"]);
+    assert_eq!(goals("?limit=2"), ["Three", "Two"]);
+    assert_eq!(goals("?limit=200").len(), 3);
+    assert_eq!(goals("").len(), 3);
+    for query in [
+        "?limit=0",
+        "?limit=201",
+        "?limit=all",
+        "?limit=",
+        "?limit=-1",
+        "?limit=%2B1",
+        "?limit=01",
+        "?limit=1.0",
+        "?limit=99999999999999999999",
+        "?limit=1&limit=1",
+    ] {
+        let reply = call(&f, "GET", &format!("/api/runs{query}"), None);
+        assert_eq!(
+            (reply.status, reply.code().as_str()),
+            (400, "bad_request"),
+            "{query}"
+        );
+    }
+}
+
+#[test]
+fn listruns_orders_the_runs_of_one_second_by_when_they_started() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    // Made in this order, which is the order they started in. Their ids say nothing about it.
+    let made = [
+        "20261024-0412-bbbbb",
+        "20261024-0412-aaaaa",
+        "20261024-0412-ccccc",
+    ];
+    for id in made {
+        write_run(
+            project,
+            id,
+            "hello",
+            id,
+            "2026-10-24T04:12:05Z",
+            RunStatus::Passed,
+        );
+        // The file system stamps a folder with a clock that ticks every few milliseconds.
+        std::thread::sleep(Duration::from_millis(30));
+    }
+    write_run(
+        project,
+        "20261024-0412-ddddd",
+        "hello",
+        "later",
+        "2026-10-24T04:12:06Z",
+        RunStatus::Passed,
+    );
+    let ids = |query: &str| -> Vec<String> {
+        rows_of(&call(&f, "GET", &format!("/api/runs{query}"), None))
+            .iter()
+            .map(|r| field(r, "run_id"))
+            .collect()
+    };
+    // A file system that keeps no creation time leaves the order of the ids.
+    let has_creation_time = fs::metadata(project.join(".konductor/runs/20261024-0412-bbbbb"))
+        .and_then(|meta| meta.created())
+        .is_ok();
+    let want_one_second = if has_creation_time {
+        made.iter().rev().copied().collect::<Vec<_>>()
+    } else {
+        vec![
+            "20261024-0412-ccccc",
+            "20261024-0412-bbbbb",
+            "20261024-0412-aaaaa",
+        ]
+    };
+    let mut want = vec!["20261024-0412-ddddd"];
+    want.extend(want_one_second.iter().copied());
+    assert_eq!(ids(""), want);
+    // With a limit, a second that is cut in the middle still keeps the newest of its runs.
+    assert_eq!(ids("?limit=2"), want[..2]);
+}
+
+#[test]
+fn listruns_cuts_a_goal_over_the_limit_at_a_character_and_keeps_one_at_the_limit_whole() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let at_limit = "😀".repeat(2048);
+    let over = "é".repeat(2049);
+    write_run(
+        project,
+        "20261024-0412-aaaaa",
+        "hello",
+        &at_limit,
+        "2026-10-24T04:12:05Z",
+        RunStatus::Passed,
+    );
+    write_run(
+        project,
+        "20261024-0413-bbbbb",
+        "hello",
+        &over,
+        "2026-10-24T04:13:05Z",
+        RunStatus::Passed,
+    );
+    let rows = rows_of(&call(&f, "GET", "/api/runs", None));
+    assert_eq!(field(&rows[0], "goal"), "é".repeat(2048));
+    assert_eq!(rows[0].get("goal_truncated"), Some(&Json::Bool(true)));
+    assert_eq!(field(&rows[1], "goal"), at_limit);
+    assert_eq!(rows[1].get("goal_truncated"), Some(&Json::Bool(false)));
+}
+
+#[test]
+fn listruns_lists_a_run_from_before_goals_were_kept_with_an_empty_goal() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    write_run(
+        project,
+        "20261024-0412-aaaaa",
+        "hello",
+        "gone",
+        "2026-10-24T04:12:05Z",
+        RunStatus::Passed,
+    );
+    let state = project.join(".konductor/runs/20261024-0412-aaaaa/state.json");
+    let text = fs::read_to_string(&state)
+        .unwrap()
+        .replace("  \"goal\": \"gone\",\n", "");
+    assert!(!text.contains("goal"));
+    fs::write(&state, text).unwrap();
+    let rows = rows_of(&call(&f, "GET", "/api/runs", None));
+    assert_eq!(field(&rows[0], "goal"), "");
+    assert_eq!(rows[0].get("goal_truncated"), Some(&Json::Bool(false)));
+}
+
+/// The ids and start times of `count` runs, one to a minute, from midnight of 24 October 2026.
+fn runs_one_to_a_minute(count: usize) -> Vec<(String, String)> {
+    (0..count)
+        .map(|n| {
+            let (hour, minute) = (n / 60, n % 60);
+            (
+                format!("20261024-{hour:02}{minute:02}-aaaaa"),
+                format!("2026-10-24T{hour:02}:{minute:02}:00Z"),
+            )
+        })
+        .collect()
+}
+
+/// A list settles the runs it returns, and only those: the many others that say `running` with no owner are not
+/// rewritten, so a store left with thousands of crashed runs costs a request no more than a store with a few.
+#[test]
+fn listruns_settles_only_the_rows_it_returns() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let runs = runs_one_to_a_minute(120);
+    for (id, at) in &runs {
+        write_run(project, id, "hello", "Say hello", at, RunStatus::Running);
+    }
+    let asked = Instant::now();
+    let rows = rows_of(&call(&f, "GET", "/api/runs?limit=5", None));
+    assert!(
+        asked.elapsed() < Duration::from_secs(3),
+        "{:?}",
+        asked.elapsed()
+    );
+    // The five newest, each read as halted.
+    let listed: Vec<String> = rows.iter().map(|r| field(r, "run_id")).collect();
+    let expected: Vec<String> = runs
+        .iter()
+        .rev()
+        .take(5)
+        .map(|(id, _)| id.clone())
+        .collect();
+    assert_eq!(listed, expected);
+    assert!(rows.iter().all(|r| field(r, "status") == "halted"));
+    // On disk only those five were ended.
+    let halted: Vec<&String> = runs
+        .iter()
+        .map(|(id, _)| id)
+        .filter(|id| run_state(project, id).status == RunStatus::Halted)
+        .collect();
+    assert_eq!(halted.len(), 5, "{halted:?}");
+}
+
+/// A run whose folder cannot be written is left as it is and reads `running`, in the list and in `getRun`: it does not
+/// make the whole history fail, and the other runs are still ended.
+#[test]
+fn a_run_in_a_folder_that_cannot_be_written_reads_running_and_does_not_fail_the_list() {
+    use std::os::unix::fs::PermissionsExt;
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let runs = runs_one_to_a_minute(5);
+    for (id, at) in &runs {
+        write_run(project, id, "hello", "Say hello", at, RunStatus::Running);
+    }
+    let store = FileRunStore::existing(project).unwrap().unwrap();
+    let locked_id = &runs[2].0;
+    let locked = store.runs_dir().join(locked_id);
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o500)).unwrap();
+    // A user who can write anyway (root) cannot make the folder unwritable: nothing to test then.
+    let probe = locked.join("probe");
+    if fs::write(&probe, "x").is_ok() {
+        fs::remove_file(&probe).unwrap();
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o700)).unwrap();
+        return;
+    }
+    let listed = call(&f, "GET", "/api/runs?limit=5", None);
+    let single = call(&f, "GET", &format!("/api/runs/{locked_id}"), None);
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o700)).unwrap();
+    let rows = rows_of(&listed);
+    assert_eq!(rows.len(), 5);
+    for row in &rows {
+        let expected = if field(row, "run_id") == *locked_id {
+            "running"
+        } else {
+            "halted"
+        };
+        assert_eq!(field(row, "status"), expected, "{row:?}");
+    }
+    assert_eq!(single.status, 200, "{}", single.body);
+    let status = single
+        .json()
+        .get("run")
+        .and_then(|run| run.get("status"))
+        .and_then(Json::as_str)
+        .map(str::to_string);
+    assert_eq!(status.as_deref(), Some("running"));
+    assert_eq!(run_state(project, locked_id).status, RunStatus::Running);
+}
+
+/// A folder that is a link to another run's folder is not a run: `getRun` does not follow it and the list leaves it
+/// out. A name that is no run id and a run that does not exist are refused the same way.
+#[test]
+fn getrun_and_listruns_do_not_follow_a_link_in_the_place_of_a_run_folder() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    write_run(
+        project,
+        "20261024-0100-aaaaa",
+        "hello",
+        "Say hello",
+        "2026-10-24T01:00:00Z",
+        RunStatus::Passed,
+    );
+    let store = FileRunStore::existing(project).unwrap().unwrap();
+    let linked = "20261024-0200-bbbbb";
+    std::os::unix::fs::symlink(
+        store.runs_dir().join("20261024-0100-aaaaa"),
+        store.runs_dir().join(linked),
+    )
+    .unwrap();
+    for id in [linked, "20261024-0300-ccccc", "20261024-0100-AAAAA", ".."] {
+        let reply = call(&f, "GET", &format!("/api/runs/{id}"), None);
+        assert_eq!(reply.status, 404, "{id}: {}", reply.body);
+    }
+    let ok = call(&f, "GET", "/api/runs/20261024-0100-aaaaa", None);
+    assert_eq!(ok.status, 200, "{}", ok.body);
+    let ids: Vec<String> = rows_of(&call(&f, "GET", "/api/runs", None))
+        .iter()
+        .map(|r| field(r, "run_id"))
+        .collect();
+    assert_eq!(ids, vec!["20261024-0100-aaaaa".to_string()]);
+}
+
+/// A start is not kept waiting by a list of a store full of crashed runs.
+#[test]
+fn a_start_is_not_held_up_by_a_list_of_many_abandoned_runs() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    trust(&f);
+    let project = f.project.path();
+    for (id, at) in &runs_one_to_a_minute(120) {
+        write_run(project, id, "hello", "Say hello", at, RunStatus::Running);
+    }
+    std::thread::scope(|scope| {
+        let listing = scope.spawn(|| call(&f, "GET", "/api/runs?limit=5", None));
+        std::thread::sleep(Duration::from_millis(20));
+        let asked = Instant::now();
+        let started = call(&f, "POST", "/api/run", Some(run_body()));
+        assert_eq!(started.status, 202, "{}", started.body);
+        assert!(
+            asked.elapsed() < Duration::from_secs(5),
+            "{:?}",
+            asked.elapsed()
+        );
+        assert_eq!(rows_of(&listing.join().unwrap()).len(), 5);
+    });
+}
+
+/// A goal that is not a string reads as no goal, so a state with one is still listed, and a run that says `running`
+/// with no owner is still ended.
+#[test]
+fn listruns_reads_a_goal_that_is_not_a_string_as_empty_and_still_ends_the_run() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    write_run(
+        project,
+        "20261024-0412-aaaaa",
+        "hello",
+        "gone",
+        "2026-10-24T04:12:05Z",
+        RunStatus::Running,
+    );
+    let state = project.join(".konductor/runs/20261024-0412-aaaaa/state.json");
+    let text = fs::read_to_string(&state)
+        .unwrap()
+        .replace("\"goal\": \"gone\"", "\"goal\": null");
+    assert!(text.contains("\"goal\": null"));
+    fs::write(&state, text).unwrap();
+    let rows = rows_of(&call(&f, "GET", "/api/runs", None));
+    assert_eq!(rows.len(), 1);
+    assert_eq!(field(&rows[0], "goal"), "");
+    assert_eq!(field(&rows[0], "status"), "halted");
+    assert_eq!(
+        run_state(project, "20261024-0412-aaaaa").status,
+        RunStatus::Halted
+    );
+}
+
+/// With no `limit` a list has 50 rows, and with 200 it has all 51.
+#[test]
+fn listruns_gives_fifty_rows_without_a_limit() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    for (id, at) in &runs_one_to_a_minute(51) {
+        write_run(
+            f.project.path(),
+            id,
+            "hello",
+            "Say hello",
+            at,
+            RunStatus::Passed,
+        );
+    }
+    assert_eq!(rows_of(&call(&f, "GET", "/api/runs", None)).len(), 50);
+    assert_eq!(
+        rows_of(&call(&f, "GET", "/api/runs?limit=200", None)).len(),
+        51
+    );
+}
+
+/// A minute is read whole: two runs whose ids are in one minute, and whose order by id is against their order by the
+/// second they started in, give the later one for `limit=1`.
+#[test]
+fn listruns_reads_a_minute_whole_before_it_cuts_to_the_limit() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    write_run(
+        project,
+        "20261024-0412-zzzzz",
+        "hello",
+        "Early",
+        "2026-10-24T04:12:05Z",
+        RunStatus::Passed,
+    );
+    write_run(
+        project,
+        "20261024-0412-aaaaa",
+        "hello",
+        "Late",
+        "2026-10-24T04:12:50Z",
+        RunStatus::Passed,
+    );
+    let rows = rows_of(&call(&f, "GET", "/api/runs?limit=1", None));
+    assert_eq!(rows.len(), 1);
+    assert_eq!(field(&rows[0], "goal"), "Late");
+}
+
+#[test]
+fn listruns_skips_a_run_folder_that_has_no_readable_state() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    write_run(
+        project,
+        "20261024-0412-aaaaa",
+        "hello",
+        "Fine",
+        "2026-10-24T04:12:05Z",
+        RunStatus::Passed,
+    );
+    fs::create_dir(project.join(".konductor/runs/20261024-0413-bbbbb")).unwrap();
+    fs::create_dir(project.join(".konductor/runs/20261024-0414-ccccc")).unwrap();
+    fs::write(
+        project.join(".konductor/runs/20261024-0414-ccccc/state.json"),
+        "not json",
+    )
+    .unwrap();
+    let rows = rows_of(&call(&f, "GET", "/api/runs", None));
+    assert_eq!(rows.len(), 1);
+    assert_eq!(field(&rows[0], "run_id"), "20261024-0412-aaaaa");
+}
+
+#[test]
+fn a_folder_whose_state_names_another_run_is_neither_listed_nor_read() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    write_run(
+        project,
+        "20261024-0412-aaaaa",
+        "hello",
+        "Fine",
+        "2026-10-24T04:12:05Z",
+        RunStatus::Passed,
+    );
+    // A copy of the folder under another run id: its state still says `20261024-0412-aaaaa`.
+    let runs = project.join(".konductor/runs");
+    fs::create_dir(runs.join("20261024-0413-bbbbb")).unwrap();
+    fs::copy(
+        runs.join("20261024-0412-aaaaa/state.json"),
+        runs.join("20261024-0413-bbbbb/state.json"),
+    )
+    .unwrap();
+    let rows = rows_of(&call(&f, "GET", "/api/runs", None));
+    assert_eq!(rows.len(), 1);
+    assert_eq!(field(&rows[0], "run_id"), "20261024-0412-aaaaa");
+    let copy = call(&f, "GET", "/api/runs/20261024-0413-bbbbb", None);
+    assert_eq!(copy.status, 404, "{}", copy.body);
+    let own = call(&f, "GET", "/api/runs/20261024-0412-aaaaa", None);
+    assert_eq!(own.status, 200, "{}", own.body);
+}
+
+#[test]
+fn listruns_reads_a_run_whose_owner_is_gone_as_halted_like_getrun() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = dead_run(f.project.path());
+    let rows = rows_of(&call(&f, "GET", "/api/runs", None));
+    assert_eq!(rows.len(), 1);
+    assert_eq!(field(&rows[0], "run_id"), run_id);
+    assert_eq!(field(&rows[0], "status"), "halted");
+    assert_eq!(field(&rows[0], "goal"), "Say hello");
+}
+
+#[test]
+fn listruns_shows_the_run_that_is_active_as_running_and_a_run_started_by_the_api_with_its_goal() {
+    let _serial = one_at_a_time();
+    let dir = TempDir::new("canvas-list-live");
+    let fifo = dir.path().join("hold");
+    assert!(Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap()
+        .success());
+    let f = signed_in_with(Some(fifo.clone()));
+    trust(&f);
+    let started = call(
+        &f,
+        "POST",
+        "/api/run",
+        Some("{\"params\":{\"goal\":\"Say it twice\"}}"),
+    );
+    assert_eq!(started.status, 202, "{}", started.body);
+    let run_id = field(&started.json(), "run_id");
+    let rows = rows_of(&call(&f, "GET", "/api/runs", None));
+    assert_eq!(rows.len(), 1);
+    assert_eq!(field(&rows[0], "run_id"), run_id);
+    assert_eq!(field(&rows[0], "status"), "running");
+    assert_eq!(field(&rows[0], "goal"), "Say it twice");
+    // Let the run end, so the server can stop.
+    fs::write(&fifo, "go").unwrap();
+    wait_for_status(&f, &run_id, "passed");
 }
 
 #[test]
