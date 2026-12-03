@@ -103,6 +103,7 @@ describe('POST /api/run', () => {
     ],
     ['a name that is not a param name', { params: { goal: 'x', Topic: 'y' } }],
     ['a goal of 2049 characters', { params: { goal: 'x'.repeat(2049) } }],
+    ['a goal with a NUL character', { params: { goal: 'a\u0000b' } }],
   ])('is bad_params with %s', async (_, body) => {
     const reply = await stub().client.post(RUN, body);
     expectContract(reply, 'POST', RUN);

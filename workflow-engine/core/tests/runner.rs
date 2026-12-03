@@ -966,6 +966,7 @@ fn the_state_document_has_the_contract_fields_and_reads_back() {
   }},
   "exit_code": 1,
   "finished_at": "2026-11-05T12:30:01Z",
+  "goal": "Ship it.",
   "harness": "fake",
   "order": [
     "plan",
@@ -999,6 +1000,23 @@ fn the_state_document_has_the_contract_fields_and_reads_back() {
     );
     assert_eq!(text, expected);
     assert_eq!(Run::from_text(&text), Some(run));
+}
+
+#[test]
+fn a_state_document_from_before_the_goal_was_recorded_or_with_a_goal_that_is_not_a_string_reads_with_an_empty_goal(
+) {
+    let (run, _, _) = run_through(&["plan"], &[("plan", reply(SUCCESS))]);
+    assert_eq!(run.goal, "Ship it.");
+    let old = run.to_text().replace("  \"goal\": \"Ship it.\",\n", "");
+    assert!(!old.contains("goal"), "{old}");
+    let read = Run::from_text(&old).expect("an old document reads");
+    assert_eq!(read.goal, "");
+    // A goal that is not a string counts as none, as a damaged record does, so it never keeps its run from being read.
+    for odd in ["7", "null", "[]"] {
+        let damaged = old.replace("\"harness\"", &format!("\"goal\": {odd},\n  \"harness\""));
+        let read = Run::from_text(&damaged).unwrap_or_else(|| panic!("a goal of {odd} reads"));
+        assert_eq!(read.goal, "", "{odd}");
+    }
 }
 
 #[test]
