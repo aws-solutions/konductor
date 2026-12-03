@@ -37,8 +37,13 @@ test('lists the stages of the recipe before a run, with none of them run', async
   await expect(rows).toBeVisible();
   await expect(canvas.stageRow('draft')).toContainText('No run yet');
   await expect(canvas.stageRow('draft')).toContainText('Nothing has run yet');
-  // No run, so no panel to open on a stage.
+  // No run, so no panel to open on a stage, and nothing on a row to press:
+  // the keyboard is not sent through one control per stage for nothing.
   await expect(canvas.page.getByTestId('run-stage-panel')).toHaveCount(0);
+  await expect(rows.getByRole('button')).toHaveCount(0);
+  await expect(
+    rows.getByRole('list', { name: 'Stages of this recipe' }),
+  ).toBeVisible();
 });
 
 test('lists every stage of a run with its state, latest line and time', async ({

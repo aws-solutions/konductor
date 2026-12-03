@@ -53,6 +53,7 @@ function floor(
     workflowOfThisRun = true,
     harness = 'kiro-cli',
     harnessOfThisRun = true,
+    runJoined = false,
     checksFailure,
   }: {
     runId?: string;
@@ -61,6 +62,7 @@ function floor(
     workflowOfThisRun?: boolean;
     harness?: string;
     harnessOfThisRun?: boolean;
+    runJoined?: boolean;
     checksFailure?: string;
   } = {},
 ) {
@@ -69,6 +71,7 @@ function floor(
       workflow={HELLO_VIEW}
       harness={harness}
       harnessOfThisRun={harnessOfThisRun}
+      runJoined={runJoined}
       text={HELLO_TEXT}
       workflowOfThisRun={workflowOfThisRun}
       run={run}
@@ -369,6 +372,22 @@ describe('RunFloor', () => {
     );
   });
 
+  // A press before a run only set a pick that nothing read, and the run's own
+  // start dropped it again, so the keyboard walked a control per stage for
+  // nothing. A long recipe made that thirty of them.
+  it('leaves the pre-run rows as items to read, with nothing to press', () => {
+    renderFloor(undefined);
+    const side = screen.getByTestId('run-stages-only');
+
+    expect(within(side).queryAllByRole('button')).toHaveLength(0);
+    expect(
+      within(side).getByRole('list', { name: 'Stages of this recipe' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByTestId('stages-row-draft').getAttribute('data-quiet'),
+    ).toBe('true');
+  });
+
   it('leaves the past runs to the Runs place', () => {
     renderFloor(RUNNING);
 
@@ -583,12 +602,23 @@ describe('RunFloor drawing a run it is not the file of', () => {
   });
 
   it('says the time it shows is counted from when the page began watching', () => {
-    drawElsewhere({ harnessOfThisRun: false });
+    drawElsewhere({ runJoined: true });
     const agent = screen.getByRole('tabpanel', { name: 'Agent' });
 
     expect(
       within(agent).getByText(/counted from when this page began watching/),
     ).toBeTruthy();
+  });
+
+  // An unread harness says nothing about the clock, so the two notes are no
+  // longer tied: a run this page started is timed from its own start.
+  it('says nothing about the time when only the harness is unread', () => {
+    drawElsewhere({ harnessOfThisRun: false });
+    const agent = screen.getByRole('tabpanel', { name: 'Agent' });
+
+    expect(
+      within(agent).queryByText(/counted from when this page began watching/),
+    ).toBeNull();
   });
 
   it('shows no time for a stage it never saw start', () => {
