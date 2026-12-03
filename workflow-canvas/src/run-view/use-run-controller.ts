@@ -14,6 +14,7 @@ import {
   runProgress,
   type RunProgress,
 } from '../execution/core/run-progress';
+import { attentionFor, type Attention } from '../execution/core/attention';
 import type { FollowedRun } from '../execution/core/run-follow';
 import type { StageSpans } from '../execution/core/stage-clock';
 import { useStageClock } from '../execution/use-stage-clock';
@@ -164,6 +165,16 @@ export interface RunController {
   startRun(): void;
   /** The last start refused because the workflow is not trusted. */
   readonly trust: TrustRefused | undefined;
+  /**
+   * What the run is waiting for the person to do, when it is waiting. This
+   * release has one such moment: a start the server refused because the
+   * recipe is not trusted, which only a person can put right. It stands while
+   * the refusal stands, whether its dialog is open or closed, because closing
+   * the dialog does not trust the recipe.
+   */
+  readonly attention: Attention | undefined;
+  /** Opens again what answers the attention: for a trust refusal, its dialog. */
+  openAttention(): void;
   /** Repeats the refused start with the same params. */
   runAgain(goal: string): void;
   /** Records that the trust dialog was closed. */
@@ -296,6 +307,7 @@ export function useRunController({
     begin,
     forget,
     closeTrust,
+    openTrust,
   } = useRunStart({
     port: { start: ports.start },
     ...(runMemory ? { memory: runMemory } : {}),
@@ -374,6 +386,16 @@ export function useRunController({
     reread: checksRereadKey(runId, run, runFinished),
   });
   const notice = startNotice(started);
+  // The recipe is not trusted, so the run is waiting for the person. The
+  // pattern is keyed by a stage, and the stage that would have run first is
+  // the one nothing can start at: that card, that row and the notice all say
+  // the same thing.
+  const refusedForTrust = trustRefusalOf(started);
+  const firstStage = runSource.source.view.stages[0]?.name;
+  const attention =
+    refusedForTrust !== undefined && firstStage !== undefined
+      ? attentionFor(firstStage, 'trust_required')
+      : undefined;
   // A start whose outcome is unknown counts as a run at risk: the server may
   // have taken it, and this page is the only one that could pick it up again,
   // so it must still warn before it swaps the workflow away.
@@ -393,7 +415,14 @@ export function useRunController({
     ...(progress?.outcome === 'halted' && progress.blocked?.reason !== undefined
       ? { reason: progress.blocked.reason }
       : {}),
-    ...(notice ? { error: `${notice.header} ${notice.message}` } : {}),
+    // A refusal the person is waited on for is announced as the attention
+    // sentence alone: one message, in the page's own words. The server's
+    // sentence for it says "workflow", which is the word the command line
+    // uses, and it reaches the person through the dialog instead.
+    ...(notice && !attention
+      ? { error: `${notice.header} ${notice.message}` }
+      : {}),
+    ...(attention ? { attention: attention.sentence } : {}),
     ...(follow.status.kind === 'failed' || gone
       ? { error: followMessage(follow) }
       : {}),
@@ -433,6 +462,8 @@ export function useRunController({
       if (refused) begin(refused.params);
     },
     closeTrust,
+    attention,
+    openAttention: openTrust,
     followAgain: follow.retry,
   };
 }

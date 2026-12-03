@@ -52,7 +52,8 @@ function trustStateOf(trust: TrustRefused | undefined): ExecutionState {
  * the page, which keeps that controller whether this view is on show or not,
  * so a change of tab does not stop the only follower of a run. A trust
  * refusal opens a dialog with the command that trusts the recipe. It adds no
- * live region: the run status is announced once, elsewhere on the page.
+ * live region: the run status is announced once, elsewhere on the page, and
+ * the sentence of a run waiting for the person rides with it.
  */
 export function RunView({
   controller,
@@ -112,7 +113,12 @@ export function RunView({
           Design has changes that are not saved. A run uses the saved recipe.
         </Alert>
       )}
-      {notice && (
+      {/* A refusal the run is waiting on the person for says so once, in
+          the attention notice, with the control that answers it and the
+          page's own noun for a recipe. The server's sentence for it reaches
+          the person through the dialog that notice opens, so this alert is
+          for the refusals nothing is waiting on. */}
+      {notice && controller.attention === undefined && (
         <Alert
           type="error"
           header={notice.header}
@@ -166,6 +172,10 @@ export function RunView({
         checksFailure={controller.checksFailure}
         spans={controller.stageSpans}
         nowMs={controller.nowMs}
+        attention={controller.attention}
+        // The notice's button opens the trust dialog again: closing it does
+        // not trust the recipe, so the run is still waiting for the person.
+        onAttention={controller.openAttention}
         focusRequest={startFocus.current.request}
         reasonSentence={reasonSentence}
       />

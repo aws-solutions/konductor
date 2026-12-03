@@ -36,6 +36,7 @@
   --wf-run-track: #e0dad0;
   --wf-run-line-bg: #faf8f4;
   --wf-run-line-text: #56516a;
+  --wf-attention: #8a5a00;
 
   display: flex;
   flex-direction: column;
@@ -80,6 +81,7 @@
   --wf-run-track: #2a2450;
   --wf-run-line-bg: #1c1740;
   --wf-run-line-text: #9c93b8;
+  --wf-attention: #f5b454;
 }
 
 .wf-canvas .react-flow__attribution a {
@@ -602,6 +604,52 @@
 }
 
 /*
+ * A stage the run is waiting for the person at. The card glows in the
+ * attention colour and carries a ribbon over its top edge, which is the same
+ * mark its row in the Stages list and the notice in the floor bar use:
+ * `execution/core/attention.ts` holds the one set of words.
+ *
+ * The glow breathes, so a card that needs a person is found without reading
+ * the whole drawing. Under reduced motion it stops and stays a steady
+ * outline, because the outline, not the movement, is what carries the
+ * meaning.
+ */
+.wf-node-stage[data-attention='true'] .wf-node-body {
+  stroke: var(--wf-attention);
+  stroke-width: 2;
+  animation: wf-attention-glow 1.8s ease-in-out infinite;
+}
+
+@keyframes wf-attention-glow {
+  50% {
+    stroke-width: 3.5;
+  }
+}
+
+.wf-attention-ribbon {
+  position: absolute;
+  z-index: 4;
+  top: -11px;
+  left: 14px;
+  padding: 1px 9px;
+  border: 1px solid var(--wf-attention);
+  border-radius: 999px;
+  background: var(--wf-node-bg);
+  color: var(--wf-attention);
+  font: 600 9.5px var(--wf-font-code);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wf-node-stage[data-attention='true'] .wf-node-body {
+    animation: none;
+    stroke-width: 3;
+  }
+}
+
+/*
  * A run order port is a green dot on the middle of the top edge (in) or the
  * bottom edge (out). `--wf-port-dot-size` matches PORT_DOT_SIZE in
  * card-shape.ts.
@@ -679,6 +727,12 @@
   .wf-node-intent .wf-node-body {
     fill: Canvas;
     stroke: CanvasText;
+  }
+
+  .wf-attention-ribbon {
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
   }
 
   .wf-node {
