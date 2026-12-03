@@ -197,10 +197,11 @@ export function RunFloor({
           // start the run never got past still marks the stage it waits at.
           <section className="wf-floor-stages" data-testid="run-stages-only">
             <p className="wf-floor-stages-title">Stages</p>
+            {/* No run, so nothing a pick could open: the rows are there to
+                read, and pressing one would do nothing. */}
             <StagesList
               rows={rows}
               picked={undefined}
-              onPick={setPicked}
               label="Stages of this recipe"
             />
           </section>

@@ -54,7 +54,12 @@
   cursor: pointer;
 }
 
-.wf-stages-row:hover {
+/* A row with nothing to open: there to read, so it offers no press. */
+.wf-stages-row[data-quiet='true'] {
+  cursor: default;
+}
+
+.wf-stages-row:not([data-quiet='true']):hover {
   border-color: var(--wf-stages-work);
 }
 

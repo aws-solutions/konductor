@@ -102,6 +102,41 @@ describe('StagesList', () => {
     expect(row('draft').textContent).not.toContain('waiting for you');
   });
 
+  it('leaves the rows as plain items when nothing can be picked', () => {
+    render(
+      <StagesList
+        rows={ROWS}
+        picked={undefined}
+        label="Stages of this recipe"
+      />,
+    );
+
+    // Every row is still read as part of the list; none of them is a control
+    // the keyboard has to step through to reach what is below.
+    expect(
+      screen
+        .getByRole('list', { name: 'Stages of this recipe' })
+        .querySelectorAll('.wf-stages-row'),
+    ).toHaveLength(2);
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    expect(row('review').textContent).toBe('reviewRunningReading PLAN.md0:07');
+    expect(row('review').getAttribute('data-quiet')).toBe('true');
+  });
+
+  it('still marks the state and the waiting stage on a plain row', () => {
+    render(
+      <StagesList
+        rows={[{ ...ROWS[1]!, waiting: true }, ROWS[0]!]}
+        picked={undefined}
+        label="Stages of this recipe"
+      />,
+    );
+
+    expect(row('review').getAttribute('data-waiting')).toBe('true');
+    expect(row('review').textContent).toContain('waiting for you');
+    expect(row('draft').getAttribute('data-state')).toBe('passed');
+  });
+
   it('says so for a recipe with no stages', () => {
     drawList([]);
 

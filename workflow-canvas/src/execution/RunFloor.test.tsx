@@ -372,6 +372,22 @@ describe('RunFloor', () => {
     );
   });
 
+  // A press before a run only set a pick that nothing read, and the run's own
+  // start dropped it again, so the keyboard walked a control per stage for
+  // nothing. A long recipe made that thirty of them.
+  it('leaves the pre-run rows as items to read, with nothing to press', () => {
+    renderFloor(undefined);
+    const side = screen.getByTestId('run-stages-only');
+
+    expect(within(side).queryAllByRole('button')).toHaveLength(0);
+    expect(
+      within(side).getByRole('list', { name: 'Stages of this recipe' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByTestId('stages-row-draft').getAttribute('data-quiet'),
+    ).toBe('true');
+  });
+
   it('leaves the past runs to the Runs place', () => {
     renderFloor(RUNNING);
 
