@@ -69,7 +69,9 @@ strands() {
   cost=
   [ -n "$logs" ] && [ -d "$logs/run" ] && cost=$(bj spent "$logs/run" 1970-01-01T00:00:00Z | cut -d' ' -f2)
   case "$cost" in ''|0) cost=$(sed -n 's/.*cost USD \([0-9.]*\).*/\1/p' "$a" | tail -n 1) ;; esac
-  echo "${cost:-$cap} $(basename "$a")" >> "$DB/strands-usd"
+  # The trial runs --not-counted (D-366), so its spend line and log line say so (Fable, 2026-12-03).
+  echo "${cost:-$cap} $(basename "$a") NOT COUNTED" >> "$DB/strands-usd"
+  echo "strands: NOT COUNTED trial, USD ${cost:-$cap} ($(basename "$a"); unsandboxed, HOME isolated, AWS keys from env only)"
   return "$rc"
 }
 
@@ -107,6 +109,11 @@ batch_run() {
     need_left usd 0.01 "the Strands trial"
   fi
   db_step strands strands
+  # db_step leaves an empty done mark on success; this step's mark says the trial was not counted, once.
+  if [ ! -s "$DB/steps/strands.done" ]; then
+    echo "NOT COUNTED: one Strands trial on the host (--not-counted, D-366), USD $(spent_of usd)" > "$DB/steps/strands.done"
+    say "strands: ok (NOT COUNTED)"
+  fi
   db_step read read_step
 }
 
