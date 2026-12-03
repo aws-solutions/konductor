@@ -15,6 +15,7 @@
 //! swap [`http`] and [`server`] and keep the functions of [`api`].
 
 mod api;
+mod events;
 mod guards;
 mod http;
 mod pages;
@@ -27,7 +28,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use workflow_core::ports::{Clock, RunStore};
+use workflow_core::ports::{Clock, PortError, RunStore};
 use workflow_core::run::{Run, RunStatus};
 use workflow_core::runner::sweep_session;
 use workflow_core::Checked;
@@ -35,8 +36,10 @@ use workflow_core::Checked;
 use crate::file_source::FileSource;
 use crate::launcher::SystemLauncher;
 use crate::lookup::{Found, Scope};
+use crate::run_events::RunEvents;
 use crate::run_store::FileRunStore;
 
+pub use events::{MAX_WAITS_IN_ALL, MAX_WAITS_PER_RUN, OWNER_CHECK, WAIT_TICK};
 pub use guards::{new_secret, same_secret, LAUNCH_WINDOW_MS};
 pub use http::{
     DRAIN_TIMEOUT, MAX_BODY_BYTES, MAX_HEADERS, MAX_HEAD_BYTES, MAX_REQUEST_LINE, WRITE_CHUNK_BYTES,
@@ -51,6 +54,9 @@ pub struct StartRequest<'a> {
     pub checked: &'a Checked,
     pub found: &'a Found,
     pub goal: &'a str,
+    /// The hub of the server. The entry gives it to the store of the run as its sink, and to the harness as its console
+    /// taps, so that the events of the run reach the readers of this server.
+    pub events: &'a Arc<RunEvents>,
 }
 
 /// A run that started. The run goes on in `handle`'s thread.
@@ -101,7 +107,16 @@ pub struct CanvasConfig {
     pub page_dir: PathBuf,
     pub launch_code: String,
     pub entry: Arc<dyn RunEntry>,
+    /// The clock of the server. The hub of console lines counts the keep time of a finished run on it too.
     pub clock: Arc<dyn Clock + Send + Sync>,
+    /// How often a poll that waits for an event looks again. [`WAIT_TICK`] unless a test sets it.
+    pub wait_tick: Duration,
+    /// How often a poll that waits checks that the owner of its run lives. [`OWNER_CHECK`] unless a test sets it.
+    pub owner_check: Duration,
+    /// At most this many polls wait for one run, and at most `max_waits_in_all` wait in all. A poll over a limit is
+    /// answered at once with no events, so it holds no connection. [`MAX_WAITS_PER_RUN`] and [`MAX_WAITS_IN_ALL`].
+    pub max_waits_per_run: usize,
+    pub max_waits_in_all: usize,
 }
 
 /// Why a server did not start.
@@ -129,6 +144,20 @@ pub struct Shared {
     pub(crate) starts: Mutex<()>,
     pub(crate) active: Mutex<Option<Active>>,
     pub(crate) stopping: AtomicBool,
+    /// The console lines and the numbering that they share with the stored events.
+    pub(crate) events: Arc<RunEvents>,
+    /// The polls that wait for an event.
+    pub(crate) waits: events::Waits,
+}
+
+impl Shared {
+    /// The run store of the project that every route uses, with the hub as its sink. A store that has none would number
+    /// the events that it writes without knowing the lines that were already given out. `None` when the project has
+    /// never made a run.
+    pub(crate) fn store(&self) -> Result<Option<FileRunStore>, PortError> {
+        Ok(FileRunStore::existing(&self.config.project_root)?
+            .map(|store| store.with_sink(self.events.clone())))
+    }
 }
 
 /// A running canvas server.
@@ -147,6 +176,7 @@ impl CanvasServer {
         listener.set_nonblocking(true).map_err(CanvasError::Bind)?;
         let port = listener.local_addr().map_err(CanvasError::Bind)?.port();
         let gate = guards::SessionGate::new(config.launch_code.clone(), config.clock.now_ms());
+        let events = RunEvents::new(config.clock.clone());
         let shared = Arc::new(Shared {
             config,
             port,
@@ -156,6 +186,8 @@ impl CanvasServer {
             starts: Mutex::new(()),
             active: Mutex::new(None),
             stopping: AtomicBool::new(false),
+            events,
+            waits: events::Waits::default(),
         });
         let accept = {
             let shared = Arc::clone(&shared);
@@ -172,6 +204,17 @@ impl CanvasServer {
 
     pub fn port(&self) -> u16 {
         self.shared.port
+    }
+
+    /// How many polls of `GET /api/runs/{id}/events` are waiting for an event now. A test reads it to know that a poll
+    /// has begun to wait, and that one has ended and given its place back, with no sleep.
+    pub fn waiting_polls(&self) -> usize {
+        self.shared.waits.waiting()
+    }
+
+    /// The hub that holds the console lines of the runs this server started.
+    pub fn events(&self) -> Arc<RunEvents> {
+        Arc::clone(&self.shared.events)
     }
 
     /// `http://127.0.0.1:<port>/#<code>`. The code is in the fragment, which a browser never sends to a server.
@@ -282,6 +325,10 @@ mod tests {
             launch_code: "code".to_string(),
             entry: entry.clone(),
             clock: Arc::new(SystemClock),
+            wait_tick: WAIT_TICK,
+            owner_check: OWNER_CHECK,
+            max_waits_per_run: MAX_WAITS_PER_RUN,
+            max_waits_in_all: MAX_WAITS_IN_ALL,
         })
         .unwrap();
         (server, entry, dir)

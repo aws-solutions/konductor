@@ -46,8 +46,8 @@ has no canvas server yet.
   which replays scripted replies and is for tests only.
   The canvas server (`canvas/`) is the HTTP adapter of step 1g. It adds no port to the core. It binds `127.0.0.1` only,
   answers the operations of [the canvas contract](../workflow-canvas/api/openapi.yaml) from the checker, the file source
-  and the run state (all but `getRunEvents`, `createWorkflow` and the three operations of the workflow library, which
-  the session leaves out of its `capabilities`: it lists 8 of the 13), and serves the built page with a
+  and the run state (all but `createWorkflow` and the three operations of the workflow library, which the session
+  leaves out of its `capabilities`: it lists 9 of the 13), and serves the built page with a
   `Content-Security-Policy` header that has `frame-ancestors 'none'`. It uses the standard library only: one thread for
   each connection, at most 32 open
   at once, a request line of at most 8 KiB, a header block of at most 32 KiB with at most 64 headers, and a body of at
@@ -63,7 +63,10 @@ has no canvas server yet.
   wrote into, and a sync that fails is logged and not reported, since the file is already in place. It checks the `Host`
   and `Origin` of every call, trades a one-time launch code for a session token, and compares secrets in constant time.
   A run starts through a `RunEntry` that the command passes in, so the server holds no trust or harness code, and
-  `getRun` ends a run whose owner is gone by the dead-owner rule. To use another transport, replace `canvas/http.rs` and
+  `getRun` ends a run whose owner is gone by the dead-owner rule. `getRunEvents` (`canvas/events.rs`) merges the stored
+  events of `events.jsonl` with the console lines of the hub, answers up to the hub's snapshot so no stored event is
+  skipped, and holds a poll in its connection's thread for up to 25 seconds, with at most 2 waiting polls for a run and 4
+  in all (`CanvasConfig` fields), checking every few seconds that the owner of its run lives. To use another transport, replace `canvas/http.rs` and
   `canvas/server.rs` and keep the functions in `canvas/api.rs`.
   `harness_choice.rs` decides which harness a run may use: the name given, or else the one runner harness that the
   install index records, which the CLI reads and passes in.

@@ -1279,7 +1279,15 @@ directory or anything bigger is treated as not there, and a link is never follow
   second old, then one that is being sent a page, then one that has shown no token, then one that is still sending the
   body of a request. It never closes one whose request is being worked on, so a local process cannot keep the page away
   by holding sockets and a save in progress is not cut off. If every connection is at work, the new one is refused. A
-  request must arrive within 15 seconds and its answer be written within 15. Ctrl+C (or the terminate signal) ends the
+  request must arrive within 15 seconds and its answer be written within 15. The page follows a run through `GET
+  /api/runs/{id}/events`, a long poll of the stage changes and the end of the run, which are in `events.jsonl` in the
+  run folder, and of the lines that a `kiro-cli` or `fake` session prints, which the server keeps in memory for the runs
+  it started and for 60 seconds after they end. A run that `flow run` started in a terminal has its stage events and no
+  lines. A poll waits up to 25 seconds in the thread of its connection. At most 2 polls wait for one run and 4 in all,
+  and another is answered at once with no events, so waiting polls never fill the 32 connections. That answer costs one read of the run state, and the server does not
+  enforce the 1 second wait that a client keeps before it asks again, so a client that loops with no wait still makes
+  requests that each hold a connection for that read. The call that reads a
+  run whose log is behind its state completes the log when the workspace lock is free. Ctrl+C (or the terminate signal) ends the
   sessions of a live run with their process group and then the server, with exit `0`. A second signal ends the program
   at once and leaves the session to end by its own time limit, and the run stays `running` until the next `flow view` or
   `flow run` looks at it. If the server is killed instead, the next `flow run` or `flow view` run ends what is left, by

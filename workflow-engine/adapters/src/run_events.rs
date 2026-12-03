@@ -16,6 +16,7 @@ use std::fmt::Debug;
 use std::fs::{File, OpenOptions};
 use std::io::{ErrorKind, Read, Write};
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use workflow_core::events::{
@@ -79,9 +80,24 @@ fn append_lock(run_id: &str) -> Arc<Mutex<()>> {
 /// documentation. Nothing outside a test calls them.
 #[doc(hidden)]
 pub mod test_hooks {
+    use std::sync::atomic::Ordering;
     use std::sync::TryLockError;
 
-    use super::append_lock;
+    use super::{append_lock, PublishHook, RunEvents};
+
+    /// Sets, or with `None` clears, the hook that runs between the append of a stored event and its publish. A test
+    /// uses it to stop a store at that point.
+    pub fn set_publish_hook(hub: &RunEvents, hook: Option<PublishHook>) {
+        *hub.publish_hook
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = hook;
+    }
+
+    /// How many times the ring of a run was copied for a reader, by `snapshot` or `snapshot_after`. A test reads it to
+    /// see that a poll that waits copies nothing.
+    pub fn ring_copies(hub: &RunEvents) -> u64 {
+        hub.ring_copies.load(Ordering::SeqCst)
+    }
 
     /// Whether some thread holds the append lock of a run. A test uses it to show that a sink is called under the lock.
     pub fn append_lock_is_held(run_id: &str) -> bool {
@@ -305,12 +321,25 @@ struct RunLines {
 pub struct RunEvents {
     runs: Mutex<BTreeMap<String, RunLines>>,
     clock: Arc<dyn Clock + Send + Sync>,
+    /// Called when the store says an event is in the file, before the hub takes note of it. A test sets it to stop the
+    /// store at the point between the append and the publish.
+    publish_hook: Mutex<Option<PublishHook>>,
+    /// How many times the ring of a run was copied for a reader. A test reads it to see that a poll that waits copies
+    /// nothing.
+    ring_copies: AtomicU64,
 }
 
-/// What a reader sees of one run: the highest number given out and the lines still kept, in order.
+/// What [`test_hooks::set_publish_hook`] takes.
+pub type PublishHook = Arc<dyn Fn() + Send + Sync>;
+
+/// What a reader sees of one run: the highest number given out, the highest number handed to the store, and the lines
+/// still kept, in order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConsoleSnapshot {
     pub high_water: u64,
+    /// The highest number handed to the store. It is a stored event that is in the file or being appended. A reader
+    /// that does not find it in the file holds back every line above it.
+    pub reserved: u64,
     pub lines: Vec<Event>,
 }
 
@@ -326,6 +355,8 @@ impl RunEvents {
         Arc::new(RunEvents {
             runs: Mutex::new(BTreeMap::new()),
             clock,
+            publish_hook: Mutex::new(None),
+            ring_copies: AtomicU64::new(0),
         })
     }
 
@@ -347,19 +378,44 @@ impl RunEvents {
 
     /// The highest number given out for the run and the lines still kept.
     pub fn snapshot(&self, run_id: &str) -> ConsoleSnapshot {
+        self.snapshot_after(run_id, 0)
+    }
+
+    /// [`RunEvents::snapshot`] for a reader that has everything up to `after`: when the run's highest number is not above
+    /// `after`, the lines are left out, there is no sweep and the ring is not copied.
+    pub fn snapshot_after(&self, run_id: &str, after: u64) -> ConsoleSnapshot {
         let now = self.clock.now_ms();
         let mut runs = self.locked();
+        if let Some(run) = runs.get(run_id) {
+            if after > 0 && run.high_water <= after {
+                return ConsoleSnapshot {
+                    high_water: run.high_water,
+                    reserved: run.reserved,
+                    lines: Vec::new(),
+                };
+            }
+        }
         runs.values_mut().for_each(|run| expire(run, now));
+        self.ring_copies.fetch_add(1, Ordering::SeqCst);
         runs.get(run_id).map_or(
             ConsoleSnapshot {
                 high_water: 0,
+                reserved: 0,
                 lines: Vec::new(),
             },
             |run| ConsoleSnapshot {
                 high_water: run.high_water,
+                reserved: run.reserved,
                 lines: run.ring.iter().cloned().collect(),
             },
         )
+    }
+
+    /// The highest number given out for the run: one integer under the lock, no sweep and no copy of the lines. A
+    /// waiting poll asks it on every tick, so it must stay this cheap. Lines the sweep would drop still count here,
+    /// which is harmless: the number only says that something changed.
+    pub fn high_water(&self, run_id: &str) -> u64 {
+        self.locked().get(run_id).map_or(0, |run| run.high_water)
     }
 
     fn locked(&self) -> MutexGuard<'_, BTreeMap<String, RunLines>> {
@@ -443,6 +499,14 @@ impl EventSink for RunEvents {
     }
 
     fn published(&self, run_id: &str, seq: u64, stage_running: Option<usize>) {
+        let hook = self
+            .publish_hook
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone();
+        if let Some(hook) = hook {
+            hook();
+        }
         let mut runs = self.locked();
         let run = runs.entry(run_id.to_string()).or_default();
         run.high_water = run.high_water.max(seq);
