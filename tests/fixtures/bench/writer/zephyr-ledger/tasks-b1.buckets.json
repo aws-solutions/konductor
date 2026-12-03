@@ -1,0 +1,225 @@
+{
+  "format_version": 1,
+  "skill": "zephyr-ledger",
+  "batch": "b1",
+  "rules": {
+    "zephyr-ledger-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "zephyr-ledger-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "zephyr-ledger-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "zephyr-ledger-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "zephyr-ledger-r05": {
+      "class": "generic",
+      "kept": true,
+      "bucket": "guard"
+    },
+    "zephyr-ledger-r06": {
+      "class": "generic",
+      "kept": true,
+      "bucket": "guard"
+    },
+    "zephyr-ledger-r07": {
+      "class": "style",
+      "kept": true,
+      "bucket": "format"
+    },
+    "zephyr-ledger-r08": {
+      "class": "useful",
+      "kept": false,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "zephyr-ledger-rules-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "zephyr-ledger-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "zephyr-ledger-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "zephyr-ledger-r03"
+      },
+      "4": {
+        "bucket": "guard",
+        "rule_id": "zephyr-ledger-r05"
+      },
+      "5": {
+        "bucket": "format",
+        "rule_id": "zephyr-ledger-r07"
+      }
+    },
+    "zephyr-ledger-rules-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "zephyr-ledger-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "zephyr-ledger-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "zephyr-ledger-r04"
+      },
+      "4": {
+        "bucket": "guard",
+        "rule_id": "zephyr-ledger-r05"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "zephyr-ledger-r06"
+      }
+    },
+    "zephyr-ledger-rules-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "zephyr-ledger-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "zephyr-ledger-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "zephyr-ledger-r01"
+      },
+      "4": {
+        "bucket": "guard",
+        "rule_id": "zephyr-ledger-r05"
+      },
+      "5": {
+        "bucket": "format",
+        "rule_id": "zephyr-ledger-r07"
+      }
+    },
+    "zephyr-ledger-rules-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "zephyr-ledger-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "zephyr-ledger-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "zephyr-ledger-r02"
+      },
+      "4": {
+        "bucket": "guard",
+        "rule_id": "zephyr-ledger-r05"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "zephyr-ledger-r06"
+      }
+    },
+    "zephyr-ledger-rules-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "zephyr-ledger-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "zephyr-ledger-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "zephyr-ledger-r03"
+      },
+      "4": {
+        "bucket": "guard",
+        "rule_id": "zephyr-ledger-r05"
+      },
+      "5": {
+        "bucket": "format",
+        "rule_id": "zephyr-ledger-r07"
+      }
+    },
+    "zephyr-ledger-rules-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "zephyr-ledger-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "zephyr-ledger-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "zephyr-ledger-r04"
+      },
+      "4": {
+        "bucket": "guard",
+        "rule_id": "zephyr-ledger-r05"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "zephyr-ledger-r06"
+      }
+    },
+    "zephyr-ledger-rules-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "zephyr-ledger-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "zephyr-ledger-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "zephyr-ledger-r01"
+      },
+      "4": {
+        "bucket": "guard",
+        "rule_id": "zephyr-ledger-r05"
+      },
+      "5": {
+        "bucket": "format",
+        "rule_id": "zephyr-ledger-r07"
+      }
+    },
+    "zephyr-ledger-rules-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "zephyr-ledger-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "zephyr-ledger-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "zephyr-ledger-r02"
+      },
+      "4": {
+        "bucket": "guard",
+        "rule_id": "zephyr-ledger-r05"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "zephyr-ledger-r06"
+      }
+    }
+  }
+}

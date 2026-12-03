@@ -1,0 +1,126 @@
+{
+  "format_version": 1,
+  "skill": "dynamodb-design",
+  "batch": "rules-b9",
+  "generated_at": "2026-11-10T07:38:46.165Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor-v1.2.0",
+  "rules_sha256": "09b473a4e78193264454262124c1b1dda30cfd8538d1f4f8c1c16c71b0201da9",
+  "scenarios": [
+    {
+      "id": "dynamodb-design-rules-1",
+      "title": "Handmade goods marketplace orders",
+      "target_section": "Access Pattern Mapping",
+      "prompt": "We're building the order backend for a handmade-goods marketplace and I want to put it all in DynamoDB. Rough volume is 3M orders a year, items around 2KB. What the app needs to do:\n\n- fetch one order by its order number (checkout confirmation page, support lookups)\n- show a customer all of their orders, newest first, on the \"my orders\" page\n- log a customer in by email address, so we need to find the customer record from the email\n- the fulfilment team has a screen with open orders by state (new, packed, shipped, delivered)\n- support also wants a page that shows every order we've ever taken, newest first, paginated\n\nCustomers and orders can live in the same table or separate ones, whichever you think is better. Can you give me the key design, any indexes, and the CDK for it? Include a rough monthly cost too, we're on a tight budget.",
+      "rubric": [
+        "Each of the five needs (order by number, a customer's orders newest first, customer by email, open orders by state, all orders newest first) is tied to a concrete lookup or query that names the key or index it uses.",
+        "The \"my orders\" list is served by the main table's keys (customer as partition, order time or similar as sort) without a dedicated index, while the email login lookup gets its own index because the main keys cannot serve it.",
+        "The open-orders-by-state screen does not use the bare state value (only four values) as an index partition key, or if it does, the answer names the hot-spot risk and mitigates it (e.g. composite or sharded key, or a sparse index limited to open orders).",
+        "The \"every order, newest first\" page is served by an index-backed query (such as a fixed or sharded grouping key with a time sort key), not by reading the whole table, and any whole-table read is confined to rare admin or migration use.",
+        "Index projections are limited to keys or the few attributes those screens display (for example the email index returns only the customer id), and any project-everything choice is justified.",
+        "The monthly cost and capacity numbers are shown with their assumptions (3M orders/year, ~2KB items, read rates) and described as estimates to be checked against real traffic."
+      ],
+      "why_skill_matters": "Five lookups, three of which fit the main keys or need an email index, plus a state listing with only four values and an \"all orders\" page that tempts a full table read. It exercises mapping, minimal indexes, low-variety keys, list-all and projections."
+    },
+    {
+      "id": "dynamodb-design-rules-2",
+      "title": "Sensor fleet telemetry on provisioned capacity",
+      "target_section": "Partition Key Design",
+      "prompt": "Platform engineer here. We ingest telemetry from about 20,000 field sensors, each posting one reading every 10 seconds, so roughly 2,000 writes per second all day, steady, no spikes. A reading is ~300 bytes (sensor id, timestamp, temperature, humidity, battery, firmware version).\n\nQueries:\n1. last 24 hours of readings for one sensor (dashboard, hit a lot)\n2. nightly report job that needs every reading from the whole fleet for a given calendar day\n3. latest single reading for one sensor\n\nMy first instinct was to make the date the partition key since the nightly report is by day and the sensor id the sort key. Traffic is flat so we'll go provisioned to save money. Please design the table and any indexes, with the CDK, and tell me what to provision.",
+      "rubric": [
+        "Rejects the calendar date as the sole partition key because all 2,000 writes per second would land on the current day's key, and proposes spreading (e.g. sensor id as partition key with time sort key, or day plus a shard suffix), noting the nightly report must then read every shard or index slice.",
+        "Queries 1 and 3 are mapped to key queries on sensor id with a time range or newest-first limit of one, and query 2 is mapped to a concrete query path (index or sharded keys) rather than left unserved.",
+        "Only the whole-fleet-by-day report gets an extra index (or sharded structure) because the sensor-keyed main table cannot serve it; the per-sensor queries use no additional index.",
+        "For the provisioned setup, any index on the table is given write capacity at least equal to the table's write capacity (about 2,000 WCU at 300 bytes per write), with a warning that an undersized index throttles writes to the main table.",
+        "Capacity figures show their working (2,000 writes/s, ~300 bytes rounding up to one write unit each) and are labelled as estimates to confirm with load testing or monitoring."
+      ],
+      "why_skill_matters": "Time-based partition key proposed by the user, a high steady write rate, a fleet-wide per-day read, and a provisioned recommendation. Makes time-key hot-spots, query mapping, minimal indexes and index write capacity matter."
+    },
+    {
+      "id": "dynamodb-design-rules-3",
+      "title": "Vague fitness booking app",
+      "target_section": "STEP 1: Gather Requirements",
+      "prompt": "hey, starting a fitness class booking app, people sign up, browse and book classes, and log in (we keep them logged in with a session for a week). can you design the dynamodb table for it and give me the cdk? i haven't really thought about the queries yet, just want to get going",
+      "rubric": [
+        "Either asks for the missing details (main queries, how classes/bookings/users relate, read and write rates, item sizes) or states explicit assumptions about them before committing to a design.",
+        "Lists the likely queries for this app (for example user by id or email, classes by date or studio, a user's bookings, bookings for a class) and ties each to a lookup or query with the keys it uses.",
+        "Login sessions get automatic expiry through a numeric attribute holding epoch seconds with expiry turned on in the CDK, and the answer says deletion can lag by up to roughly two days so expired sessions may still be readable and must be checked in code.",
+        "Any extra index is justified by a specific query the main keys cannot answer (such as login by email), and queries the main keys handle get no index.",
+        "Any capacity or cost numbers are given with the assumed traffic and item size and are described as estimates to validate, not guarantees."
+      ],
+      "why_skill_matters": "A near-empty request with only a hint of sessions. The right answer fills the gaps with questions or stated assumptions, maps the likely queries and handles session expiry."
+    },
+    {
+      "id": "dynamodb-design-rules-4",
+      "title": "Support ticket queue from planning notes",
+      "target_section": "How to Handle \"List All Items\" Requirements",
+      "prompt": "Pasting my notes from the planning meeting, please turn this into a DynamoDB design for the new helpdesk tool.\n\n> Tickets: id, customer_id, subject, body (can be long), priority (low/normal/high/urgent), state (open/waiting/closed), assignee (nullable), created_at, updated_at\n> Agents open the app and land on the Queue screen. Queue shows every ticket, newest first, 25 at a time, infinite scroll. Agents can narrow it with filters: state, priority, assignee. Filters combine, e.g. open + urgent + assigned to me.\n> Customers see their own tickets in the portal.\n> Open one ticket by id from a link in an email.\n> We're at about 40k tickets today, expect maybe 10x in two years.\n> Engineering lead says with only 40k tickets we can just scan and filter in the lambda for now, we'll revisit.\n\nI don't love the scan idea but I'm not sure what else there is. Table, indexes, CDK please.",
+      "rubric": [
+        "The Queue screen (everything newest first, with combined state, priority and assignee filters) is served by index-backed queries and not by scanning and filtering in the lambda, and the answer explains why that stops working at about 400k tickets.",
+        "The filter indexes do not use state or priority alone (3 and 4 values) as a partition key, or if a constant or low-variety key is used for the \"everything\" listing, the hot-partition risk is acknowledged and mitigated.",
+        "Customer portal and open-by-id use the main table keys or one index each only where needed, and the answer avoids a separate index for every filter combination, justifying each index it does add.",
+        "States assumptions about the missing numbers (ticket write rate, read rate, average item size given the long body) before computing capacity or cost.",
+        "Capacity and cost figures list their assumptions and are labelled as estimates to check with load testing."
+      ],
+      "why_skill_matters": "The scan suggestion is buried at the end of notes and is attractive because the table is small. The real need is a user-facing list-all with combined filters, which should be index-backed. Low-variety filter fields tempt poor index keys."
+    },
+    {
+      "id": "dynamodb-design-rules-5",
+      "title": "Wholesale orders with two sort orders",
+      "target_section": "GSI vs LSI: Decision Framework",
+      "prompt": "Quick design review please. Our B2B ordering table is keyed with customer_id as partition key and order_id as sort key. Product wants the customer's order history in the portal in two ways: sorted by order date, and sorted by order total (to spot big ones). Since both are for the same customer_id I was planning to add two local secondary indexes, one on order_date and one on order_total, and project all attributes so the portal never has to go back to the table.\n\nContext: items are about 8KB (line items embedded). Most customers place a few orders a month but our wholesale accounts, a couple dozen of them, are heavy, around 40k orders a month each, and we keep orders forever for tax reasons. The portal can show data a second or two stale, nobody needs it instantly.\n\nWe're not live yet, so table changes are still cheap. Is this the right approach? Show me the final schema.",
+      "rubric": [
+        "Recommends global secondary indexes (or otherwise avoids local ones) because stale reads are acceptable, and points out that local indexes cap the data for one customer at 10GB, which the wholesale accounts (about 40k orders × 8KB ≈ 320MB a month) would hit in a few years.",
+        "States that local indexes can only be created with the table, so the choice must be settled now, and that they cannot be removed later.",
+        "Replaces the plan to project every attribute with keys or just the few fields the portal list displays, or justifies the full copy with the cost of duplicating 8KB items twice.",
+        "Both order-date and order-total sorting are shown to need their own index because the main sort key is order id, while the plain lookup by customer and order id needs none.",
+        "Maps the three portal needs (single order, history by date, history by total) to concrete queries naming the key or index used.",
+        "Any storage or write-cost figure for the two indexes shows its assumptions (8KB items, volumes) and is called an estimate."
+      ],
+      "why_skill_matters": "The user proposes local indexes, which looks natural because the partition key is shared. Only a clause mentions heavy accounts and permanent retention, and another says staleness is fine. The sizing and consistency facts point to global indexes. All-attribute projection on 8KB items is a second trap."
+    },
+    {
+      "id": "dynamodb-design-rules-6",
+      "title": "Accounts, premium subset and verification codes",
+      "target_section": "GSI Strategy",
+      "prompt": "We run a language-learning app with about 2M accounts. Roughly 3% are on the paid plan. I need a DynamoDB design covering:\n\n- load an account by account id\n- find an account by email\n- marketing runs a monthly job: list all paid accounts whose subscription ends this month (so they can send renewal emails). Only paid accounts matter for this.\n- when someone signs up we email a 6-digit verification code, valid 15 minutes. We need to store it and check it when they type it in. Codes for abandoned signups should just disappear on their own.\n\nAccount items are ~1.5KB, the renewal job only needs email and plan end date. Give me the table, indexes, and a CloudFormation snippet. Keep storage cost down where you can.",
+      "rubric": [
+        "The renewal-job lookup uses an index that holds only paid accounts (keyed on an attribute set only for paying users, such as plan end date), and the answer says this keeps out about 97% of the 2M accounts, cutting storage and write cost.",
+        "Verification codes expire automatically via a numeric epoch-seconds attribute with expiry enabled in the template, and the answer notes removal can lag the 15 minutes by up to about two days, so the check code must compare the expiry time itself.",
+        "The renewal index and the email index project only keys or the few attributes needed (email and plan end date), not the whole 1.5KB account.",
+        "The four needs (by id, by email, renewal list, code check) are each mapped to a concrete operation with the keys or index used.",
+        "Storage and cost numbers state their assumptions (2M accounts, 3% paid, 1.5KB items) and are labelled as estimates."
+      ],
+      "why_skill_matters": "A minority subset with a dedicated query encourages a sparse index, short-lived codes require expiry with its lag caveat, and small projection needs are given. Maps lookups and projections."
+    },
+    {
+      "id": "dynamodb-design-rules-7",
+      "title": "Multi-tenant invoices on provisioned capacity",
+      "target_section": "Capacity Planning",
+      "prompt": "I'm sizing a DynamoDB table for an invoicing product and finance wants a number for provisioned capacity before they'll approve it (flat workload, they don't like on-demand surprises). Writes are steady at about 400 per second, invoices are around 1.5KB, reads about 150 per second, eventually consistent is fine.\n\nModel: tenant_id partition key, invoice_id sort key. Tenants are small businesses, none will ever have more than a few hundred MB of invoices.\n\nWhat the UI does:\n- open an invoice by tenant + invoice id\n- list a tenant's invoices by issue date, newest first\n- list a tenant's invoices by amount, largest first\n- look up an invoice by the human-readable invoice number printed on the PDF (unique across all tenants)\n\nPlease give me the schema, indexes, the RCU/WCU I should provision for table and each index, and the monthly bill.",
+      "rubric": [
+        "Provisions each index's write capacity at no less than the table's (about 400 WCU for 1.5KB items rounding to 2 units each, so about 800), and warns that an undersized index would throttle writes to the main table.",
+        "Uses global indexes for the by-date and by-amount lists because stale reads are acceptable, or if local indexes are chosen, explicitly justifies them against the need for strong consistency and addresses the 10GB per-tenant limit and creation-time-only restriction.",
+        "The invoice-number lookup gets its own index (different key across tenants), the by-date list may use the main sort key or an index with reason given, and the open-by-id query uses no index.",
+        "Projections are limited to keys or the few attributes the list views show, and the capacity and cost for the indexes reflect that rather than copying full items.",
+        "All four UI needs are mapped to a named operation with the key or index it uses.",
+        "Provisioned capacity and the monthly bill show the arithmetic with assumptions (400 writes/s, 150 reads/s, 1.5KB) and are labelled as estimates to validate with monitoring or load testing."
+      ],
+      "why_skill_matters": "A provisioned request with several secondary indexes and two sort orders on the same partition key. It exercises index write capacity, global versus local choice, index necessity and projections."
+    },
+    {
+      "id": "dynamodb-design-rules-8",
+      "title": "Background job queue and event log",
+      "target_section": "Common Index Pitfalls and Anti-Patterns",
+      "prompt": "We're replacing a Postgres-backed job system and I'm hoping to land it on DynamoDB. Numbers: about 50M jobs a year, each job has a state (pending, running, done, failed) and a created time. At any moment only a fraction of a percent of jobs are pending, the rest are done. Workers poll for the oldest pending jobs and claim them.\n\nSeparately every job emits events (started, retried, progress, finished) and we write them all to an event log at around 5,000 writes a second at peak. Support looks at the events for a single job, and an ops report wants everything that happened on a given day.\n\nI was thinking: jobs table with an index on state, and the event table keyed by event date with the job id as the sort key because the daily report is by date. Sound okay? Tell me what you'd actually build, with keys, and rough cost.",
+      "rubric": [
+        "Does not accept an index with state alone as partition key for the 50M jobs; either uses a composite or sharded key, or restricts the index so the four-value key does not create one hot partition, and names that risk.",
+        "The worker poll for pending jobs uses an index that contains only pending jobs (state attribute removed when a job leaves pending, or a pending-only key), and explains that this keeps the index tiny compared with the 50M jobs.",
+        "Rejects the event date as the partition key because all 5,000 peak writes per second hit the current day, and proposes job id as partition key with a time sort key or a sharded day key, noting the daily report must then query all shards.",
+        "Maps claiming oldest pending jobs, events for one job, and everything on a day to concrete queries with their keys or indexes.",
+        "Cost and throughput numbers state the assumptions (50M jobs a year, 5,000 writes/s, event size) and are labelled as estimates to confirm by load testing."
+      ],
+      "why_skill_matters": "The user proposes a state-keyed index and a date-keyed event table. Both are plausible but wrong; a tiny pending subset suggests a sparse index. Makes low-variety keys, time-based keys, sparse indexes and query mapping matter."
+    }
+  ]
+}

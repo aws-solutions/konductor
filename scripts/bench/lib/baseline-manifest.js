@@ -33,20 +33,12 @@ const { loadChecked, FormatError, MANIFEST_KEY } = require('./formats');
 const { loadBaseline } = require('./baseline');
 const { BATCH_NAME } = require('./names');
 const { sha256 } = require('./provenance');
+const { AWS_EXAMPLE_ACCOUNTS } = require('./identifiers');
 const { classifySecrets, redact } = require('./redact');
 const { BYTE_ORDER_MARK, readFile } = require('./read-file');
 
 const MANIFEST_NAME = 'MANIFEST.json';
 
-/**
- * Account ids that AWS documentation uses in its examples. A 12-digit number of any other value could belong to a
- * real account, so it is refused.
- */
-const AWS_EXAMPLE_ACCOUNTS = Object.freeze([
-  '123456789012',
-  '111122223333',
-  '444455556666',
-]);
 // Key and token shapes beyond the AWS ones the redactor knows. Each needs the full length of a real value, so prose that
 // only names the kind of secret is not a finding.
 const OTHER_SECRET_SHAPES = Object.freeze([
@@ -56,6 +48,13 @@ const OTHER_SECRET_SHAPES = Object.freeze([
     pattern: /\b(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]{30,}/g,
   },
   { name: 'slack_token', pattern: /\bxox[abprs]-[A-Za-z0-9-]{20,}/g },
+  {
+    // An incoming-webhook URL is a secret by itself: whoever holds it can post to the channel. The workspace and
+    // channel ids and the 24-character secret of a real one are matched with room to spare on the secret.
+    name: 'slack_webhook',
+    pattern:
+      /\bhooks\.slack\.com\/services\/T[A-Za-z0-9_]{6,}\/B[A-Za-z0-9_]{6,}\/[A-Za-z0-9_]{20,}/g,
+  },
   { name: 'google_api_key', pattern: /\bAIza[0-9A-Za-z_-]{35}\b/g },
   {
     name: 'jwt',
@@ -315,10 +314,12 @@ function verifyBaselines(layout) {
 
 module.exports = {
   MANIFEST_NAME,
+  AWS_EXAMPLE_ACCOUNTS,
   buildManifest,
   writeManifest,
   checkBaselineFiles,
   verifyBaselines,
   scanText,
   scanFile,
+  printable,
 };

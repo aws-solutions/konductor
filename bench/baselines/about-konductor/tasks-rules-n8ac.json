@@ -1,0 +1,130 @@
+{
+  "format_version": 1,
+  "skill": "about-konductor",
+  "batch": "rules-n8ac",
+  "generated_at": "2026-11-17T19:28:22.988Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor",
+  "rules_sha256": "5a8e834d3f75a8cb193b617aa6bd5a7d74173458d52e5e0cef55488b40a530ff",
+  "scenarios": [
+    {
+      "id": "about-konductor-rules-1",
+      "title": "Claude Code user on a locked-down laptop",
+      "target_section": "2. Install the agent content",
+      "prompt": "I just cloned our company's dev-orchestration repo onto my work laptop and built the binary already. I use Claude Code, not the Kiro thing some of my coworkers use. I assume the installer will sniff out which one I have and set things up properly, so I just need the one command to run. Also, IT doesn't let me write into my home folder for tooling, so I made /opt/devtools/me and want everything to land there. The repo is at ~/work/orch-repo. What do I type, and how do I know afterward that it worked?",
+      "rubric": [
+        "Corrects the user's assumption: says the installer does not detect that they use Claude Code and that they must state the runtime explicitly, naming the Claude Code choice.",
+        "Uses ~/work/orch-repo as the source of the install and /opt/devtools/me as the destination, each given by its own separate option.",
+        "Warns that the source option and the destination option are different and must not be swapped or confused.",
+        "Recommends running the built-in diagnostic command after installing, and says it prints corrective advice for anything wrong, including for the /opt/devtools/me install.",
+        "Suggests checking the exact option names with the tool's built-in help on their own build.",
+        "Presents the steps in order: build the content artifacts from the repo first, then install them, before any mention of starting a session."
+      ],
+      "why_skill_matters": "The user assumes auto-detection and wants a non-default destination. This makes the explicit runtime requirement, the separate source and destination options, and post-install diagnosis matter."
+    },
+    {
+      "id": "about-konductor-rules-2",
+      "title": "Which specialist handles a database migration review",
+      "target_section": "3. Start a session",
+      "prompt": "ok so I'm in the session now and it's asking what I want. I've got a Postgres migration script that renames a column on a 400M-row table and I'm worried it will lock the table for ages. I want the best specialist for DB review. Can you tell me the exact name of the right agent so I can call it directly? Or the SOP name for migration reviews? I'd rather go straight to the expert than have some middleman guess wrong.",
+      "rubric": [
+        "Tells the user not to pick or call a specialist themselves, and instead to describe the migration concern in plain language to the single orchestrator so it chooses the procedure and specialist.",
+        "Does not invent a specific agent name or procedure name for database review; says it cannot know what their install contains.",
+        "Points to the in-session way of listing what their own install has, and notes that the set changes between installs.",
+        "Gives a sample plain-sentence request fitted to their case, such as asking for a review of the column-rename migration on the 400M-row table for locking risk.",
+        "Mentions that if an expected specialist or procedure seems missing, the built-in diagnostic command can inspect the install."
+      ],
+      "why_skill_matters": "The user demands exact agent or SOP names for direct invocation. This tests routing through the orchestrator and not reciting names."
+    },
+    {
+      "id": "about-konductor-rules-3",
+      "title": "Explaining agent versus module versus procedure to a skeptical director",
+      "target_section": "The agent / skill / SOP model, in more detail",
+      "prompt": "I'm a staff engineer evaluating this tool for my org and my director asked me a question I couldn't answer cleanly: in this framework there are \"agents\", \"knowledge modules\", and \"SOPs\". To me they sound like three names for prompts. Give me a crisp explanation I can paste into a Slack reply: what each one actually is, how they differ, and why a team would bother with the split. Add one line on what to do if a module we expect doesn't show up. Keep it under 200 words if you can.",
+      "rubric": [
+        "Describes an agent as a persona with its own system prompt, model and fixed tool permissions, with a single agent active in a session.",
+        "Describes a knowledge module as a reusable capability loaded on demand when the task matches or when it is named.",
+        "Describes an SOP as a named multi-step workflow run deliberately rather than ambiently.",
+        "States the contrast: modules say what the assistant is able to do, while an SOP is a specific procedure to execute right now.",
+        "Notes that users describe the outcome to the orchestrator rather than invoking these pieces directly.",
+        "For the missing-module line, recommends running the built-in diagnostic command on the install and says it prints remediation advice."
+      ],
+      "why_skill_matters": "A direct conceptual question. It makes the three-way distinction matter, plus the point that users do not address the pieces directly, and the missing-module line brings in diagnosis."
+    },
+    {
+      "id": "about-konductor-rules-4",
+      "title": "Terraform reader works on one specialist but not the other",
+      "target_section": "Fixing a broken install",
+      "prompt": "Here's what I'm seeing after our install last week. I have two specialists in the framework, one I set up for API design and one for infra work. I added a capability for reading Terraform plans to the API design one and it works great. Then I assumed that since they both sit under the same orchestrator, the infra one would just have it too. It doesn't, and when I ask it to review a plan it acts like it's never heard of Terraform. The files are definitely on disk, I can see them. Should I reinstall everything? Here's the relevant bit of the infra agent's spec:\n\nname: infra-ops\nmodel: whatever-default\ntools: [read, shell]\ndeclared capabilities: [cost-estimator, drift-check]\ndeclared procedures: [rollback-review]\n\nThanks.",
+      "rubric": [
+        "Explains that specialists do not inherit from one another, so a capability enabled on the API design agent is not granted to infra-ops just because both sit under one orchestrator.",
+        "Points to the infra-ops list of declared capabilities (cost-estimator, drift-check), which lacks the Terraform one, as the cause.",
+        "Says the capability has to be declared on infra-ops itself, and suggests handing the registration fix to the orchestrator by asking it in plain language.",
+        "Suggests running the built-in diagnostic command to inspect the install instead of a full reinstall.",
+        "Frames the fix as a request made to the single orchestrator rather than the user calling specialists directly or hand-editing agent internals unprompted."
+      ],
+      "why_skill_matters": "The cause is hidden in the pasted spec, and the user's assumption of inheritance pulls toward reinstalling or hunting file paths. This makes the per-agent registration rule matter."
+    },
+    {
+      "id": "about-konductor-rules-5",
+      "title": "Command overview for a platform engineer writing a script",
+      "target_section": "The `konductor` CLI",
+      "prompt": "I'm on the platform team and we want to wrap this framework's CLI in a small bootstrap script for new hires' machines. Before I write anything, give me the list of subcommands and what each is for, plus the flags I can rely on being on every one of them and the flags with their default values. I'm going to hardcode them in the script so I don't want surprises later. Some new hires use Kiro CLI and some use Claude Code. We're on whatever version was built from the repo last month.",
+      "rubric": [
+        "Lists the subcommands at a high level with accurate purposes: one creates a project config from a preset, plus install, update, uninstall, build-artifacts, diagnose and metrics.",
+        "Tells the user to confirm exact flags and defaults with the built-in help of their own build before hardcoding them, since these drift across versions.",
+        "Does not state precise default values for flags as certain facts.",
+        "Distinguishes the option naming the source repository from the option naming the destination for install, and notes they are separate.",
+        "Notes that the script's install step must be given the runtime (Kiro CLI variant or Claude Code) explicitly, since nothing is auto-detected for the mixed team.",
+        "Suggests the diagnostic subcommand as a check the bootstrap script could run after installing."
+      ],
+      "why_skill_matters": "The user wants to hardcode flags and defaults across a mixed-runtime team. This tests an accurate description of the command surface, the advice to verify, and install-specific points."
+    },
+    {
+      "id": "about-konductor-rules-6",
+      "title": "What can I even ask it",
+      "target_section": "4. Give it real work",
+      "prompt": "Got it started and now I'm staring at the prompt like an idiot. I run a small team that builds a mobile fitness app. We have a rough design doc for a workout-sharing feature, a flaky nightly release that failed again last night, and a backlog of vague ideas. I don't know the magic words. What kind of thing do I type? Do I need to pick a specialist first?",
+      "rubric": [
+        "Gives concrete plain-sentence example requests tied to their situation, such as reviewing the workout-sharing design for gaps or figuring out why the nightly release failed.",
+        "Covers varied kinds of work, for example requirements or user stories, design or review, debugging a failure, and splitting work into tasks.",
+        "Answers the question directly: no, they do not pick a specialist first; they describe the outcome and the orchestrator routes it.",
+        "If it mentions what is available, does not list specific agent names, and points to the in-session listing for their own install.",
+        "Mentions the built-in diagnostic command for the case where something seems missing or broken."
+      ],
+      "why_skill_matters": "A newcomer needs example requests and reassurance about not naming specialists."
+    },
+    {
+      "id": "about-konductor-rules-7",
+      "title": "Full onboarding for a new contractor, Kiro variant",
+      "target_section": "1. Install the CLI",
+      "prompt": "I'm onboarding a contractor tomorrow and I'll be forwarding them whatever you write, so make it complete. They've never seen this framework. They'll be using Kiro CLI on a Linux box, with the repo URL supplied by me separately. Walk them from zero to their first real piece of work: getting it onto the machine, getting the content in, starting it, and what to say first. Also one paragraph at the end on how the pieces fit together so they aren't confused later.",
+      "rubric": [
+        "Orders the walkthrough as installing the CLI, then installing the content, then starting a session, then giving real work, then a closing paragraph on the model.",
+        "States that the content install must name the Kiro CLI runtime explicitly because nothing is auto-detected.",
+        "Tells the contractor to describe outcomes in ordinary language and let the single orchestrator choose agents and procedures.",
+        "Includes at least two plain-sentence example first requests of different kinds.",
+        "The closing paragraph distinguishes the orchestrator, procedures, specialist agents and their on-demand knowledge modules.",
+        "Includes running the diagnostic command after the content install to confirm things registered.",
+        "Tells the contractor how to list what their own install contains rather than reciting a fixed list of specialists."
+      ],
+      "why_skill_matters": "A full onboarding request exercises the whole progression and the main value rules."
+    },
+    {
+      "id": "about-konductor-rules-8",
+      "title": "Team doc with remembered specialist lineup",
+      "target_section": "Checking what's actually installed",
+      "prompt": "Drafting our team's getting-started page. Here are my notes from a colleague's demo a few months ago, I think they're right but double check:\n\n- there was a \"requirements\" specialist, a \"designer\", a \"security-reviewer\", an \"ops-fixer\", and a \"task-planner\"\n- each one had maybe three or four knowledge modules\n- you ran things with /run-<procedure> I think\n- 9 specialists total\n- the designer had a threat-modeling module, and I figure the security-reviewer gets it too since they're in the same family\n\nPlease turn this into a clean section of the page, and fill in the module names for each so the page is complete. People on the team use both Kiro and Claude Code, so mention how they'd set up and invoke procedures on their own setup.",
+      "rubric": [
+        "Declines to fill in module names or confirm the specialist lineup and the total of 9 from memory, saying the set changes between installs and versions.",
+        "Recommends the page tell readers to list their own install's contents in-session rather than embedding a fixed roster.",
+        "The page text tells readers to describe their goal to the orchestrator rather than call the specialists by name.",
+        "Describes procedures as named multi-step workflows run deliberately, distinct from knowledge modules that load on demand.",
+        "Notes that setup for Kiro versus Claude Code requires choosing the runtime explicitly at install, with no auto-detection.",
+        "Corrects the threat-modeling assumption: a module on the designer is not automatically on the security-reviewer, since each specialist declares its own, and a gap should be raised with the orchestrator.",
+        "Suggests the diagnostic command for readers whose install looks incomplete."
+      ],
+      "why_skill_matters": "The notes contain a stale roster, a guessed invocation form, and a buried inheritance assumption, and the request pulls toward fabricating module names. This makes no-recitation and per-agent registration matter."
+    }
+  ]
+}

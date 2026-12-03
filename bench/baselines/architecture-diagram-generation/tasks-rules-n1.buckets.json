@@ -1,0 +1,267 @@
+{
+  "format_version": 1,
+  "skill": "architecture-diagram-generation",
+  "batch": "rules-n1",
+  "rules": {
+    "architecture-diagram-generation-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "architecture-diagram-generation-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "architecture-diagram-generation-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "architecture-diagram-generation-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "architecture-diagram-generation-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "architecture-diagram-generation-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "architecture-diagram-generation-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "architecture-diagram-generation-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "architecture-diagram-generation-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "architecture-diagram-generation-r10": {
+      "class": "generic",
+      "kept": false,
+      "bucket": "guard"
+    },
+    "architecture-diagram-generation-r11": {
+      "class": "generic",
+      "kept": true,
+      "bucket": "guard"
+    },
+    "architecture-diagram-generation-r12": {
+      "class": "style",
+      "kept": true,
+      "bucket": "format"
+    }
+  },
+  "scenarios": {
+    "architecture-diagram-generation-rules-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r11"
+      },
+      "7": {
+        "bucket": "format",
+        "rule_id": "architecture-diagram-generation-r12"
+      }
+    },
+    "architecture-diagram-generation-rules-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r06"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r11"
+      }
+    },
+    "architecture-diagram-generation-rules-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r07"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r05"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r11"
+      },
+      "7": {
+        "bucket": "format",
+        "rule_id": "architecture-diagram-generation-r12"
+      }
+    },
+    "architecture-diagram-generation-rules-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r08"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r05"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r11"
+      }
+    },
+    "architecture-diagram-generation-rules-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r09"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r09"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r06"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r11"
+      },
+      "7": {
+        "bucket": "format",
+        "rule_id": "architecture-diagram-generation-r12"
+      }
+    },
+    "architecture-diagram-generation-rules-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r05"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r11"
+      },
+      "7": {
+        "bucket": "format",
+        "rule_id": "architecture-diagram-generation-r12"
+      }
+    },
+    "architecture-diagram-generation-rules-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r05"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r11"
+      }
+    }
+  }
+}

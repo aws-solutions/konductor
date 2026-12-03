@@ -1,0 +1,104 @@
+{
+  "format_version": 1,
+  "skill": "status-reporting",
+  "skill_md_sha256": "e6d8b9333989c757b450da4fef1761fa87b4ab3f7d02bc3fedf6ad9b39d7e326",
+  "request_context": "A request to write this week's status report on a program with several workstreams, for the people who sponsor it.",
+  "rules": [
+    {
+      "id": "status-reporting-r01",
+      "source_quote": "RAG must be justified — include the specific reason for Amber/Red and the mitigation or escalation action.",
+      "class": "useful",
+      "outcome": "Each workstream's health rating comes with a specific reason, and any workstream that is at risk or off track also says what is being done about it or what escalation is needed.",
+      "why": "A bare colour tells the reader nothing about cause or next step.",
+      "scenario_hint": "The user lists three workstreams, one of which is slipping because a vendor delivery is late."
+    },
+    {
+      "id": "status-reporting-r02",
+      "source_quote": "Blockers listed without owner or mitigation",
+      "class": "useful",
+      "outcome": "Every blocker names who owns it and what is being done to clear it.",
+      "why": "Blockers without owners or plans do not get resolved.",
+      "scenario_hint": "The user mentions two blockers in passing, such as a pending security review and a missing test environment."
+    },
+    {
+      "id": "status-reporting-r03",
+      "source_quote": "Report period or date missing",
+      "class": "generic",
+      "outcome": "The report states the period it covers and the date it was produced.",
+      "why": "Reports get forwarded and filed; readers must know how current they are.",
+      "scenario_hint": "Any request for a periodic status report."
+    },
+    {
+      "id": "status-reporting-r04",
+      "source_quote": "action items with owners and due dates",
+      "class": "useful",
+      "outcome": "Each follow-up action has an owner and a due date.",
+      "why": "Actions without both slip silently.",
+      "scenario_hint": "The user's notes include several follow-ups from the weekly meeting, some without a named person."
+    },
+    {
+      "id": "status-reporting-r05",
+      "source_quote": "Accomplishments describe activities not outcomes",
+      "class": "useful",
+      "outcome": "Accomplishments are written as results achieved (what was delivered or what changed), not as lists of activities carried out.",
+      "why": "Sponsors care about what moved, not how busy the team was.",
+      "scenario_hint": "The user's notes read like an activity log: 'held meetings, reviewed designs, worked on the migration'."
+    },
+    {
+      "id": "status-reporting-r06",
+      "source_quote": "Ask / Escalation** — what you need from leadership (or \"None\")",
+      "class": "useful",
+      "outcome": "The report says plainly what, if anything, is needed from leadership, and says that nothing is needed when that is the case.",
+      "why": "Busy sponsors look for the decision they are asked to make.",
+      "scenario_hint": "One workstream needs a budget approval before next week, and the user wants a version for senior leaders."
+    },
+    {
+      "id": "status-reporting-r07",
+      "source_quote": "Upcoming Milestones** — next 2 weeks, with dates and owners",
+      "class": "useful",
+      "outcome": "Upcoming milestones are listed with a date and an owner for each.",
+      "why": "Readers can hold people to dates and plan around them.",
+      "scenario_hint": "The user mentions a launch and a security sign-off planned in the next two weeks."
+    },
+    {
+      "id": "status-reporting-r08",
+      "source_quote": "If unavailable, prompt user for: completed items this period, planned items next period, blockers, and risks.",
+      "class": "useful",
+      "outcome": "When the request does not include the actual progress information, the answer asks for it or clearly marks placeholders, and does not invent progress, dates or percentages.",
+      "why": "A fabricated status report is worse than none because people act on it.",
+      "scenario_hint": "The user asks for a status report but supplies no details about what happened this week."
+    },
+    {
+      "id": "status-reporting-r09",
+      "source_quote": "No metrics or progress indicators",
+      "class": "useful",
+      "outcome": "Progress claims are backed by indicators the user supplied, such as percent complete, delivery pace or the number of overdue items, and the report does not make up figures where none were given.",
+      "why": "Indicators let readers judge progress without taking the author's word.",
+      "scenario_hint": "The user provides sprint numbers and counts of finished and overdue tickets."
+    },
+    {
+      "id": "status-reporting-r10",
+      "source_quote": "Overall RAG** — single status with one-line justification",
+      "class": "generic",
+      "outcome": "The report opens with one overall health judgement for the program and a one-line reason for it.",
+      "why": "Readers get the headline before the detail.",
+      "scenario_hint": "Any request for a periodic status report."
+    },
+    {
+      "id": "status-reporting-r11",
+      "source_quote": "Executive Summary (1-page)",
+      "class": "style",
+      "outcome": "A version for leadership fits on about one page and leaves out task-level detail.",
+      "why": "",
+      "scenario_hint": "The user asks for a summary for the executive review."
+    },
+    {
+      "id": "status-reporting-r12",
+      "source_quote": "Workstream Status Table** — columns: Workstream, RAG, % Complete, Key Update, Next Milestone, Blocker",
+      "class": "style",
+      "outcome": "Workstream status is laid out as a table with one row per workstream and columns for health, progress, latest update, next milestone and blocker.",
+      "why": "",
+      "scenario_hint": "The user wants a detailed report for the program team covering four workstreams."
+    }
+  ]
+}

@@ -12,6 +12,10 @@ const {
   createLayout,
   LayoutError,
 } = require('../../../scripts/bench/lib/layout');
+const {
+  SCORE_MAX,
+  SCORE_MIN,
+} = require('../../../scripts/bench/lib/judge-scale');
 const helpers = require('./helpers');
 
 /** kind -> [validator, builder of a good document, the context that makes the good document pass]. */
@@ -279,6 +283,170 @@ test('rules: no generic rule is a warning, not an error', () => {
   assert.deepEqual(
     formats.validateRules(helpers.goodRules(), KINDS.rules[2]).warnings,
     [],
+  );
+});
+
+// `source` is optional provenance: the commit and skill-folder tree the rules were written from.
+const buildSource = () => ({
+  commit: 'a'.repeat(40),
+  tree: 'b'.repeat(40),
+  subject: {
+    sha256: helpers.makeFakeSha256('c'),
+    paths: ['brew-log/SKILL.md'],
+    unresolved: [],
+  },
+});
+const buildRulesWithSource = () => ({
+  ...helpers.goodRules(),
+  source: buildSource(),
+});
+const sourceErrors = (damagePath, value) =>
+  formats.validateRules(
+    damagePath
+      ? helpers.edit(buildRulesWithSource(), damagePath, value)
+      : buildRulesWithSource(),
+    KINDS.rules[2],
+  ).errors;
+
+test('rules: source is optional, and a rules file with a well-formed source is accepted', () => {
+  assert.deepEqual(
+    formats.validateRules(helpers.goodRules(), KINDS.rules[2]).errors,
+    [],
+  );
+  assert.deepEqual(sourceErrors(), []);
+  assert.deepEqual(
+    sourceErrors('source.subject.unresolved', ['brew-log/references/notes.md']),
+    [],
+  );
+});
+
+test('rules: source refuses an unknown field and a missing field in each of its objects', () => {
+  for (const objectPath of ['source', 'source.subject']) {
+    assert.match(
+      sourceErrors(`${objectPath}.zz_extra`, 1).join(),
+      /zz_extra: unknown field/,
+      objectPath,
+    );
+    const document = buildRulesWithSource();
+    const objectValue = objectPath
+      .split('.')
+      .reduce((node, key) => node[key], document);
+    for (const key of Object.keys(objectValue))
+      assert.match(
+        sourceErrors(`${objectPath}.${key}`, undefined).join(),
+        new RegExp(`${objectPath}.${key}: required field is missing`),
+        `${objectPath}.${key} removed`,
+      );
+  }
+});
+
+test('rules: source refuses a value of the wrong type or shape in every field', () => {
+  const badValues = [
+    ['source', 'text'],
+    ['source', null],
+    ['source', []],
+    ['source.commit', 'abc123'],
+    ['source.commit', 'A'.repeat(40)],
+    ['source.commit', 'a'.repeat(41)],
+    ['source.commit', 7],
+    ['source.tree', 'g'.repeat(40)],
+    ['source.subject', 'text'],
+    ['source.subject.sha256', 'abc'],
+    ['source.subject.sha256', 'C'.repeat(64)],
+    ['source.subject.paths', []],
+    ['source.subject.paths', 'brew-log/SKILL.md'],
+    ['source.subject.paths', ['/brew-log/SKILL.md']],
+    ['source.subject.paths', ['brew-log/../other/SKILL.md']],
+    ['source.subject.paths', ['SKILL.md']],
+    ['source.subject.paths', ['C:/brew-log/SKILL.md']],
+    ['source.subject.paths', ['brew-log//SKILL.md']],
+    ['source.subject.paths', ['brew-log/.']],
+    ['source.subject.paths', ['brew-log/./SKILL.md']],
+    ['source.subject.paths', ['brew-log/..']],
+    ['source.subject.paths', ['brew-log/references/../SKILL.md']],
+    ['source.subject.paths', ['brew-log/a/../../other/SKILL.md']],
+    ['source.subject.paths', [`brew-log/${'a'.repeat(300)}.md`]],
+    [
+      'source.subject.paths',
+      Array.from({ length: 65 }, (_entry, i) => `brew-log/f${i}.md`),
+    ],
+    [
+      'source.subject.unresolved',
+      Array.from({ length: 65 }, (_entry, i) => `brew-log/f${i}.md`),
+    ],
+    ['source.subject.paths', ['brew-log/references/']],
+    ['source.subject.paths', [7]],
+    ['source.subject.unresolved', 'brew-log/SKILL.md'],
+    ['source.subject.unresolved', ['/srv/brew-log/SKILL.md']],
+  ];
+  for (const [damagePath, value] of badValues)
+    assert.notDeepEqual(
+      sourceErrors(damagePath, value),
+      [],
+      `${damagePath} = ${JSON.stringify(value)}`,
+    );
+});
+
+test('rules: source paths may hold ".." inside a name, and a path of the longest allowed length passes', () => {
+  assert.deepEqual(
+    sourceErrors('source.subject.paths', [
+      'brew-log/a..b.md',
+      'brew-log/..hidden',
+      'brew-log/references/notes.v1.2.md',
+    ]),
+    [],
+  );
+  const longest = `brew-log/${'a'.repeat(256 - 'brew-log/'.length)}`;
+  assert.deepEqual(sourceErrors('source.subject.paths', [longest]), []);
+  assert.notDeepEqual(
+    sourceErrors('source.subject.paths', [`${longest}a`]),
+    [],
+  );
+});
+
+test('rules: source paths and unresolved entries must lie inside the skill of the rules file', () => {
+  for (const listName of ['paths', 'unresolved'])
+    assert.match(
+      sourceErrors(`source.subject.${listName}`, [
+        'brew-log/SKILL.md',
+        'other-skill/SKILL.md',
+      ]).join(),
+      new RegExp(
+        `source\\.subject\\.${listName}\\[1\\]: must be inside the skill folder "brew-log"`,
+      ),
+      listName,
+    );
+  assert.deepEqual(
+    sourceErrors('source.subject.paths', ['brew-log-extra/SKILL.md']).length,
+    1,
+    'a folder whose name only starts like the skill is another skill',
+  );
+});
+
+test('rules: a very long source path is refused quickly, not scanned segment by segment', () => {
+  const hostile = `a${'/a'.repeat(40000)}!`;
+  const started = Date.now();
+  assert.notDeepEqual(sourceErrors('source.subject.paths', [hostile]), []);
+  assert.ok(Date.now() - started < 500, 'took too long');
+});
+
+test('rules: a bad source is reported with the field it is in, and a rules file is still checked beside it', () => {
+  assert.match(
+    sourceErrors('source.commit', 'abc123').join(),
+    /source\.commit: must be a 40-character lowercase Git object id/,
+  );
+  assert.match(
+    sourceErrors('source.subject.paths.0', '/etc/passwd').join(),
+    /source\.subject\.paths\[0\]: must be a path below the skills folder/,
+  );
+  const withBadClass = helpers.edit(
+    buildRulesWithSource(),
+    'rules.0.class',
+    'optional',
+  );
+  assert.match(
+    formats.validateRules(withBadClass, KINDS.rules[2]).errors.join(),
+    /rules\[0\]\.class: must be one of/,
   );
 });
 
@@ -561,6 +729,163 @@ for (const [place, validate, expectedError] of BATCH_PLACES) {
     }
   });
 }
+
+// ---- the optional `trims` of a task file (trim.js) ---------------------------------------------------------------------
+
+const goodTrim = () => ({
+  run_id: 'run-1',
+  threshold: 4.8,
+  min_per_batch: 5,
+  date: '2026-12-02',
+  dropped: [`${helpers.SKILL}-rules-8`, `${helpers.SKILL}-rules-9`],
+});
+const trimErrors = (trims) =>
+  formats.validateTasks(
+    { ...helpers.goodTasks(), trims },
+    { skill: helpers.SKILL, batch: 'b1' },
+  ).errors;
+const firstTrimError = (trim) => trimErrors([trim]).join('\n');
+
+test('trims: a task file without them is as valid as before, and one with a good trim passes', () => {
+  assert.deepEqual(
+    formats.validateTasks(helpers.goodTasks(), KINDS.tasks[2]).errors,
+    [],
+    'an old baseline has no trims',
+  );
+  assert.deepEqual(trimErrors([goodTrim()]), []);
+  assert.deepEqual(trimErrors([]), [], 'an empty history is allowed');
+  assert.deepEqual(
+    trimErrors([
+      goodTrim(),
+      {
+        ...goodTrim(),
+        run_id: 'run-2',
+        date: '2026-12-09',
+        dropped: [`${helpers.SKILL}-rules-10`],
+      },
+    ]),
+    [],
+    'a second trim of the batch adds an entry',
+  );
+});
+
+test('trims: every field is required and nothing else is allowed', () => {
+  for (const field of Object.keys(goodTrim())) {
+    const trim = goodTrim();
+    delete trim[field];
+    assert.match(
+      firstTrimError(trim),
+      new RegExp(`trims\\[0\\]\\.${field}: required field is missing`),
+      field,
+    );
+  }
+  assert.match(
+    firstTrimError({ ...goodTrim(), note: 'x' }),
+    /trims\[0\]\.note: unknown field/,
+  );
+  assert.match(
+    trimErrors({ run_id: 'run-1' }).join('\n'),
+    /trims: must be an array/,
+  );
+  assert.match(
+    trimErrors(['run-1']).join('\n'),
+    /trims\[0\]: must be an object/,
+  );
+});
+
+test('trims: the threshold is a number on the 1 to 5 scale and min_per_batch a whole number of at least 5', () => {
+  for (const threshold of [1, 4.8, 5])
+    assert.deepEqual(
+      trimErrors([{ ...goodTrim(), threshold }]),
+      [],
+      String(threshold),
+    );
+  for (const threshold of [0.99, 5.01, -1, '4.8', null, NaN, Infinity])
+    assert.match(
+      firstTrimError({ ...goodTrim(), threshold }),
+      /trims\[0\]\.threshold: must be (a number|from 1 to 5)/,
+      String(threshold),
+    );
+  for (const minPerBatch of [5, 6, 40])
+    assert.deepEqual(
+      trimErrors([{ ...goodTrim(), min_per_batch: minPerBatch }]),
+      [],
+      String(minPerBatch),
+    );
+  for (const minPerBatch of [4, 0, -5, 5.5, '5', null, NaN])
+    assert.match(
+      firstTrimError({ ...goodTrim(), min_per_batch: minPerBatch }),
+      /trims\[0\]\.min_per_batch: must be (a number|a whole number|at least 5)/,
+      String(minPerBatch),
+    );
+  assert.equal(formats.LIMITS.minThreshold, SCORE_MIN);
+  assert.equal(formats.LIMITS.maxThreshold, SCORE_MAX);
+  assert.equal(formats.LIMITS.minScenarios, 5);
+});
+
+test('trims: the date is a real day and dropped lists at least one task', () => {
+  for (const date of [
+    '2026-02-30',
+    '2026-12-02T10:00:00Z',
+    '12/02/2026',
+    20261202,
+  ])
+    assert.match(
+      firstTrimError({ ...goodTrim(), date }),
+      /trims\[0\]\.date: must be a real date written YYYY-MM-DD/,
+      String(date),
+    );
+  assert.match(
+    firstTrimError({ ...goodTrim(), dropped: [] }),
+    /trims\[0\]\.dropped: needs at least 1 entries, got 0/,
+  );
+  assert.match(
+    firstTrimError({ ...goodTrim(), dropped: 'brew-log-rules-8' }),
+    /trims\[0\]\.dropped: must be an array/,
+  );
+});
+
+test('trims: a run id and a dropped task id follow the name rule of a path segment, and the layout builds the run folder', () => {
+  const inFile = `${helpers.SKILL}-rules-1`;
+  for (const [name, isSegment] of helpers.NAME_CASES) {
+    const runErrors = trimErrors([{ ...goodTrim(), run_id: name }]);
+    assert.equal(runErrors.length === 0, isSegment, JSON.stringify(name));
+    if (isSegment)
+      assert.ok(
+        canBuildPath(() =>
+          createLayout({
+            root: path.join(path.sep, 'work', 'repo'),
+            runId: name,
+          }),
+        ),
+        `${JSON.stringify(name)} validates but the layout refuses it`,
+      );
+    // A task of the file would be refused for being dropped and still there, so the id of one is left out here.
+    if (name === inFile) continue;
+    const idErrors = trimErrors([{ ...goodTrim(), dropped: [name] }]);
+    assert.equal(idErrors.length === 0, isSegment, JSON.stringify(name));
+  }
+});
+
+test('trims: a dropped task listed twice, or still among the tasks, is refused', () => {
+  const inFile = `${helpers.SKILL}-rules-1`;
+  assert.match(
+    firstTrimError({
+      ...goodTrim(),
+      dropped: [`${helpers.SKILL}-rules-8`, `${helpers.SKILL}-rules-8`],
+    }),
+    /trims: task "brew-log-rules-8" is recorded as dropped twice/,
+  );
+  assert.match(
+    trimErrors([goodTrim(), { ...goodTrim(), run_id: 'run-2' }]).join('\n'),
+    /trims: task "brew-log-rules-8" is recorded as dropped twice/,
+    'the same task cannot be dropped by two trims',
+  );
+  assert.match(
+    firstTrimError({ ...goodTrim(), dropped: [inFile] }),
+    /trims: task "brew-log-rules-1" is recorded as dropped but is still in scenarios/,
+  );
+});
 
 // The prompt check matches whole tokens, and a single-word skill name is allowed as an ordinary word.
 const makeSkillDamage = (skill, text) => (document) => {
@@ -1020,4 +1345,34 @@ test('loadChecked: reads a good file, names the file in an error, and rejects a 
           'has the key "b1" twice in batches (line 2); remove one, because JSON readers keep only the last',
     );
   });
+});
+
+test('the text checks a prompt must pass are exported, and validateTasks refuses what they report', () => {
+  const normalized = formats.normalizeForMatch('  Brew   LOG  ');
+  assert.equal(normalized, 'brew log');
+  assert.equal(formats.hasToken('write a brew-log entry', 'brew-log'), true);
+  assert.equal(formats.hasToken('a quadrant chart', 'adr'), false);
+  assert.equal(formats.namesSkill('use the brew-log method', 'brew-log'), true);
+  assert.equal(formats.namesSkill('write a brew log entry', 'brew-log'), false);
+  // The reader and the export agree: a prompt the export says names the skill is a prompt the validator refuses.
+  const named = helpers.edit(
+    helpers.goodTasks(),
+    'scenarios.0.prompt',
+    `${helpers.goodTasks().scenarios[0].prompt} Use brew-log here.`,
+  );
+  assert.match(
+    formats.validateTasks(named, { skill: helpers.SKILL }).errors.join('\n'),
+    /names "brew-log"/,
+  );
+});
+
+test("the class, bucket and skill-name tables the writer builds from are the reader's own", () => {
+  assert.deepEqual([...formats.RULE_CLASSES], ['useful', 'style', 'generic']);
+  assert.deepEqual(formats.BUCKET_OF_CLASS, {
+    useful: 'value',
+    style: 'format',
+    generic: 'guard',
+  });
+  assert.equal(formats.SKILL_NAME.test('brew-log'), true);
+  assert.equal(formats.SKILL_NAME.test('Brew_Log'), false);
 });

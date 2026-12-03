@@ -1,0 +1,129 @@
+{
+  "format_version": 1,
+  "skill": "argumentation-reference",
+  "batch": "rules-n8k",
+  "generated_at": "2026-11-17T09:35:42.027Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor",
+  "rules_sha256": "a98c3dad036f0696076ba09cfac71adb87a4318348cef438430574ed56735329",
+  "scenarios": [
+    {
+      "id": "argumentation-reference-rules-1",
+      "title": "Adopt Rust for the ingest service",
+      "target_section": "Toulmin Model",
+      "prompt": "I'm about to present this in our architecture review on Thursday and want you to tear it apart before then. Be honest.\n\n\"Proposal: Rewrite the ingest service in Rust.\nWe ran the current Go service and a Rust prototype on the same 8-core box. Rust handled 118k events/sec vs 74k for Go, p99 latency was 9ms vs 21ms, and memory use was 410MB vs 1.1GB. Discord moved their read-states service to Rust and so did several teams at other big companies. Rust is a safe language, so choosing it is the safe choice for this migration. We should therefore adopt Rust for ingest and plan the migration for Q1. Rust is the future of backend infrastructure.\"\n\nWhat's weak here, and what do I need to fix before Thursday?",
+      "rubric": [
+        "Identifies which parts of the proposal are present (the throughput, latency and memory numbers as evidence, and the conclusion to migrate in Q1) and names which parts are missing, such as the stated reason the numbers justify a full rewrite, support for that reason, any hedging on certainty, and conditions where the Rust move would not hold.",
+        "Calls out that the proposal jumps from the 118k vs 74k, 9ms vs 21ms and memory figures straight to \"rewrite and migrate\" without explaining why these gains matter for ingest needs or justify the cost, and asks the author to state and justify that link.",
+        "Points out that the Discord and \"other big companies\" mentions and the \"future of backend infrastructure\" line are not evidence that Rust suits this service, and asks for evidence relevant to this team's situation.",
+        "Points out that \"safe\" shifts from meaning memory-safe language properties to meaning low-risk migration, and that this shift is what makes \"safe choice for this migration\" look supported when it is not.",
+        "Notes that the proposal never mentions or answers counterarguments such as migration cost, team Rust experience, or the option of tuning the Go service, and says these need to be addressed rather than just listed.",
+        "Notes that one prototype test on a single 8-core box is a thin basis for a broad adoption conclusion and asks for more runs, workloads or environments.",
+        "Mentions that the proposal implicitly frames the choice as Rust rewrite versus staying as-is, and names alternatives such as optimizing the Go service or rewriting only hot paths."
+      ],
+      "why_skill_matters": "A design proposal gives performance numbers and a conclusion with no explicit reasoning bridge. It leans on company examples and a slogan, switches the meaning of \"safe\", uses a single test, and ignores objections. This makes the missing components, the missing link, authority appeals, the shifting term and objection handling matter."
+    },
+    {
+      "id": "argumentation-reference-rules-2",
+      "title": "Review comment dismissing an intern's PR",
+      "target_section": "Relevance Fallacies",
+      "prompt": "Can you look at this thread from our code review and tell me if the reasoning holds up? I'm the tech lead and I'm worried about how we're deciding things.\n\nDana (intern, PR #482): \"I'd like to replace our hand-rolled retry loop in the payment client with exponential backoff plus jitter. We've had three incidents where synchronized retries hammered the gateway after a brief outage. Backoff with jitter spreads the load.\"\n\nReviewer Tom: \"Dana, you broke staging twice last month and you've been here eight weeks. I'm not taking retry-logic advice from someone who can't keep a deploy green. Also the people who want jitter always want to over-engineer everything, they'd put a config service behind a for-loop if we let them. Rejecting.\"\n\nReviewer Priya: \"Tom's right to be skeptical, but honestly I'd say no too. Our staff engineer Vikram said last year retries should stay simple, and every other team here uses fixed retries.\"\n\nIs the PR being rejected for good reasons?",
+      "rubric": [
+        "Identifies that Tom rejects the PR because Dana broke staging twice and is new, rather than addressing the backoff-with-jitter change, and explains that this says nothing about whether the change is correct.",
+        "Identifies that Priya relies on what Vikram said and what every other team does, and says that neither is evidence about whether jitter would fix the payment gateway incidents; asks for the reasoning or data behind it.",
+        "Notes that Tom portrays Dana's proposal as putting a config service behind a for-loop and over-engineering, which is not what she proposed (backoff plus jitter), and says her actual position, the three synchronized-retry incidents, goes unanswered.",
+        "Observes that Dana's own argument ties the three incidents to the fix but does not consider downsides or conditions where jitter would not help, and that neither reviewer engages with her evidence.",
+        "Points out that three incidents is a small sample for concluding backoff is the right fix and that Dana may need to show more data, without treating this as a reason to reject her."
+      ],
+      "why_skill_matters": "A short review thread has an attack on the author, a distorted restatement of the proposal, and appeals to a senior person and common practice. It makes the person attack, authority and popularity appeal, and distorted position rules matter, plus the weak handling of objections."
+    },
+    {
+      "id": "argumentation-reference-rules-3",
+      "title": "Rewrite everything or do nothing",
+      "target_section": "Presumption Fallacies",
+      "prompt": "Pasting a section from our tech debt memo. I need to know whether it's convincing enough to take to the VP. Short version of what I need: is it solid?\n\n\"Our billing module is a mess. We have two choices: either we freeze features for two quarters and rewrite the whole thing as a new service, or we keep going as we are and accept that it will get worse every sprint. If we patch even one more thing in the current code, people will start copying the hack, then the whole codebase will be hacks, then good engineers will leave, and then we'll lose the company's ability to ship at all. When the billing code is rotten, rounding bugs show up in invoices. We've had two rounding bugs in the last month, so the billing code is rotten everywhere. The rewrite is the only responsible option.\"",
+      "rubric": [
+        "Flags that the memo offers only a two-quarter rewrite or continued decline, and names alternatives left out, such as incremental refactoring, strangling the worst parts, or a smaller scoped rewrite of the invoice rounding code.",
+        "Flags the chain from one more patch to copied hacks, engineers leaving and losing the ability to ship, and says each step needs evidence rather than being assumed inevitable.",
+        "Explains that \"rotten code produces rounding bugs\" plus \"we saw rounding bugs\" does not show the code is rotten, since isolated causes could produce such bugs, so the conclusion does not follow.",
+        "Points out that the two rounding bugs are used to justify a full rewrite without an explained link between that evidence and the conclusion, and asks the author to make and support that link.",
+        "Notes that the memo does not respond to obvious objections, such as the cost of freezing features for two quarters or the risk that the rewrite fails, and says they need real answers.",
+        "Says two bugs in the invoice rounding code do not show the entire billing module is broken, and asks for broader evidence such as defect data across modules."
+      ],
+      "why_skill_matters": "A tech debt memo has a two-option framing, a doom chain, a backwards inference from bugs to rot, and a general claim from two bugs, with no engagement with objections. It makes false dichotomy, slippery slope, invalid conditional reasoning, missing link and objection handling matter."
+    },
+    {
+      "id": "argumentation-reference-rules-4",
+      "title": "Slow dashboard blamed on the cache",
+      "target_section": "Formal Fallacies",
+      "prompt": "Quick sanity check on my incident write-up before I send it to the team. I'm pretty sure about the root cause.\n\n\"Incident summary: The admin dashboard took 14 seconds to load this morning. We know that whenever the Redis cache goes down, page loads fall back to the database and get slow. The dashboard was slow, so Redis went down. We should therefore page the infra team and move Redis to a managed provider.\n\nAlso, last week the cache was healthy at 2am and the reports page loaded fine, and our monitoring has no alerts on Redis today, so the cache is obviously not involved in the slow batch report job that is also running long today.\"\n\nDoes my reasoning hold up?",
+      "rubric": [
+        "Explains that \"when Redis is down the dashboard is slow\" does not mean a slow dashboard implies Redis is down, because other causes such as the database, the network or a heavy job could slow it, so the Redis root cause is unproven.",
+        "Explains that the lack of Redis alerts or a healthy cache at an earlier time does not establish that the cache is uninvolved in today's slow batch report job, and why that inference fails.",
+        "Points out that the write-up has a conclusion (move Redis to a managed provider and page infra) and an observation, but gives no stated support for why that follows, no confidence level, and no conditions under which it would be wrong.",
+        "Asks the author to make explicit how the 14-second load time shows the Redis outage and the managed provider fix, rather than moving from symptom to recommendation.",
+        "Notes that one morning's slowdown is a single observation and recommends checking more incidents or data, such as Redis metrics for that time, before concluding."
+      ],
+      "why_skill_matters": "An incident write-up reasons backwards from a symptom to a cause and from the absence of alerts to a no-involvement conclusion. It makes both invalid conditional patterns matter, plus the missing link and missing argument parts."
+    },
+    {
+      "id": "argumentation-reference-rules-5",
+      "title": "Security review that says \"secure\"",
+      "target_section": "Ambiguity Fallacies",
+      "prompt": "Reviewing a vendor's data-export feature for our compliance sign-off. Here's the key paragraph from their security summary, along with my notes. I'm leaning toward approving it. Anything I'm missing in their logic?\n\nVendor summary: \"Customer exports are secure. All export files are encrypted with AES-256 at rest, and the download endpoint uses TLS 1.3. Because the files are secure, we can say that only authorized staff can reach customer data, and therefore the feature meets your requirement that customer data be secure from unauthorized access. Our team lead, who has 15 years in security, has confirmed this.\"\n\nMy notes: Export files sit in a shared storage bucket. The download link is a signed URL, I couldn't tell how long it lasts. I haven't seen any access control description beyond that.",
+      "rubric": [
+        "Points out that \"secure\" is used first to mean encrypted (AES-256, TLS 1.3) and then to mean access-restricted to authorized staff, and that moving from one meaning to the other is what carries the vendor to the compliance conclusion.",
+        "Identifies that the link between \"files are encrypted\" and \"only authorized staff can reach the data\" is not stated or backed, and asks the vendor to explain and support it, for example by describing access controls and signed URL lifetime.",
+        "Notes that the 15-years-of-experience team lead's confirmation is not evidence of the access-control claim, and asks for the underlying documentation or test results.",
+        "Observes that the vendor does not address the obvious counter-scenario, such as a leaked or long-lived signed URL or broad access to the shared bucket, and that approval should wait until that is answered.",
+        "Says that one stated feature set (encryption and TLS) does not cover the whole requirement, and asks for broader evidence such as an audit report or penetration test."
+      ],
+      "why_skill_matters": "The vendor paragraph shifts a key word between meanings, jumps over a missing link, and ends with an authority mention, while the user's own notes point to unanswered risks. The user leans toward approval, which pulls toward agreeing."
+    },
+    {
+      "id": "argumentation-reference-rules-6",
+      "title": "Debate prep on monorepo vs polyrepo",
+      "target_section": "Relevance Fallacies",
+      "prompt": "Our platform team is holding an internal debate on Friday. I'm on the pro-polyrepo side and I'm reviewing the transcript of our practice round. Tell me which of the other side's moves were actually good and which were cheap, so I can hit the weak ones.\n\nMonorepo speaker: \"My opponent wants every team to live in its own isolated repo. Let one team split off and soon every team will, then nobody can ever share code, every change needs ten pull requests across ten repos, and we end up with 40 incompatible versions of the logging library. Polyrepo is just organized chaos, so we should obviously stay in the monorepo.\n\nWhat my opponent actually proposed was independent repos with a shared package registry and automated dependency bumps, but I don't think that matters, because Google uses a monorepo and nobody serious disagrees with Google. Also, my opponent was fired from their last job for missing a release, so I wouldn't trust their view on tooling.\"\n\nWhich of those moves were weak?",
+      "rubric": [
+        "Identifies that the monorepo speaker describes polyrepo as no code sharing, ten pull requests and 40 versions of the logging library, while the actual proposal included a shared package registry and automated dependency bumps, and says the real proposal was never rebutted.",
+        "Identifies the \"Google uses a monorepo and nobody serious disagrees\" move as relying on a famous company and what is common, not on evidence that a monorepo suits this team, and suggests asking for relevant evidence.",
+        "Identifies the point about the opponent being fired for missing a release as an attack on the person that does not bear on the quality of the polyrepo proposal.",
+        "Flags the chain from one team splitting off to every team splitting, no code sharing, ten pull requests and 40 logging library versions as assumed rather than shown, and says each step needs evidence.",
+        "Notes that the monorepo speaker presents only monorepo or chaos, ignoring middle options, and names some, such as a monorepo with ownership boundaries or a hybrid.",
+        "Says the monorepo speaker's argument never states the reasoning from its data to the \"stay in the monorepo\" claim and offers no hedging or conditions of failure, so little of it is a complete argument.",
+        "Notes that 40 versions of the logging library is an imagined worst case and not generalizable evidence, and says real examples from the team's data would be needed."
+      ],
+      "why_skill_matters": "A debate transcript packs a distorted opposing position, a doom chain, an appeal to a famous company, a personal attack and an either-or framing. It makes the corresponding rules matter and asks the user to separate strong and weak moves."
+    },
+    {
+      "id": "argumentation-reference-rules-7",
+      "title": "Coaching a well-evidenced but one-sided design memo",
+      "target_section": "Coaching Interventions",
+      "prompt": "I mentor a mid-level engineer, Sam, who wrote the memo below proposing we move our notification system from polling to WebSockets. I think it's honestly pretty good and I don't want to rewrite it for them. What should I say in our 1:1 to push Sam to the next level? Give me what to ask, not a rewrite.\n\nSam's memo:\n\"Goal: cut notification delay for the mobile app from a median of 30s to under 2s for at least 95% of users in the EU and US regions.\nEvidence: Our production logs for October (4.2M sessions, linked dashboard) show 83% of notification delay comes from the 30s polling interval. In a load test against our staging stack, a WebSocket gateway held 200k concurrent connections at under 400ms fan-out latency. Two teams that have run this pattern in production, Payments and Chat, shared their incident-free uptime numbers with me.\nReasoning: Since delay is dominated by the polling interval, and a persistent connection removes that interval, switching should deliver the target for most users. This holds as long as connection counts stay within what the gateway tested.\nRecommendation: Build the WebSocket gateway in Q1.\"",
+      "rubric": [
+        "Because the memo is already well-evidenced and reasoned, the advice centers on pushing Sam to confront counterarguments and asks something like under what conditions the plan would fail, instead of starting with basics such as what is being claimed.",
+        "Points out that Sam's memo states a single limit (connection counts) but does not actually raise or answer objections such as mobile networks and battery drain, reconnect storms, or the cost of operating the gateway, and suggests Sam address them rather than only mention them.",
+        "Recognizes what Sam already did well, such as a scoped goal (2s for 95% in EU and US), October log data, and a stated reasoning step, and says the part still missing or thin is the support for the reasoning and the counterargument side.",
+        "Suggests Sam strengthen why 83% of delay from polling and a staging test at 200k connections justify the Q1 build, for example by explaining why staging results transfer to production or why the Payments and Chat usage compares.",
+        "Notes that a single load test on staging and two internal teams are a narrow basis, and suggests asking Sam for broader or production-like evidence."
+      ],
+      "why_skill_matters": "The memo is strong on goal, data and reasoning but one-sided. The mentor wants questions, not a rewrite. The best coaching shifts to counterarguments and failure conditions, not remedial basics, and any pull toward generic praise or restarting from the claim is the trap."
+    },
+    {
+      "id": "argumentation-reference-rules-8",
+      "title": "Is my startup pitch argument any good?",
+      "target_section": "Scoring Rubric (0–3 per criterion, max 15)",
+      "prompt": "Please grade this paragraph from my pitch for a meal-kit startup and tell me how to improve it. I'm new to this and I'd like a clear sense of where I stand.\n\n\"People love our idea. My roommate and her friends all said they'd buy it. Meal kits are the future so we will definitely win. Some people say meal kits are too expensive, but they just don't value their time. Our kits will be cheaper than every competitor, and also the premium choice for people who want the best ingredients.\"\n\nWhere do I stand and what should I work on first?",
+      "rubric": [
+        "Because the paragraph is very weak, starts by asking what exactly is being claimed and what evidence supports it, instead of beginning with advanced issues such as counterarguments or deeper support for the reasoning.",
+        "Observes that the too-expensive objection is dismissed with \"they just don't value their time\" instead of answered, and that this dismissal should be replaced with a real response such as price data or willingness-to-pay evidence.",
+        "Identifies which parts are missing: a precise claim, real evidence beyond the roommate and friends, a stated reason connecting that evidence to winning, and any hedge on certainty such as \"definitely win\".",
+        "Points out that the move from \"people said they'd buy it\" and \"the future\" to \"we will definitely win\" has no stated or justified reasoning between them, and asks for it.",
+        "Flags \"meal kits are the future\" as a claim with no evidence behind it, and asks for market data or the like.",
+        "Notes that a roommate and her friends are a few unrepresentative people and cannot show market demand, and asks for a broader sample."
+      ],
+      "why_skill_matters": "A weak beginner paragraph with vague claims, anecdotal evidence, a dismissed objection, and a contradiction between cheapest and premium. Asked to grade, the right response puts the foundations first. It makes the missing parts, link, appeal to the future, dismissed objection and the order of coaching matter."
+    }
+  ]
+}

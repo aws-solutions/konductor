@@ -1,0 +1,135 @@
+{
+  "format_version": 1,
+  "skill": "non-functional-requirements",
+  "batch": "rules-n8b",
+  "generated_at": "2026-11-17T20:19:23.450Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor",
+  "rules_sha256": "1df86c645e4d2e6a314a89a1c804b9baa2a9e7096e571b46ab2bc0dbd729ffc3",
+  "scenarios": [
+    {
+      "id": "non-functional-requirements-rules-1",
+      "title": "Retail order API design called fast and reliable",
+      "target_section": "Performance",
+      "prompt": "Here's the design summary for our new order service. Can you pull the non-functional requirements out of it so QA can start planning load tests?\n\nOrder Service v2 – design summary\n- REST API on ECS Fargate behind an ALB, PostgreSQL (RDS Multi-AZ) for orders, Redis for the product cache.\n- Endpoints: GET /orders/{id}, GET /orders?customer=..., POST /orders, PATCH /orders/{id}/status, DELETE /orders/{id}.\n- The API needs to be fast, even during sales events. Browsing and order lookup should feel instant. Placing an order can take a bit longer but should never feel broken.\n- The service must be reliable and highly available; customers shouldn't notice outages.\n- Peak last Black Friday was about 1,800 order lookups per second and about 150 new orders per second. We expect 2x growth.\n- Data is protected in the usual way.",
+      "rubric": [
+        "Replaces \"fast\", \"instant\", \"a bit longer\", \"highly available\" and \"usual way\" from the order service text with concrete numeric or named targets.",
+        "Gives median and 99th percentile latency figures for the order service, plus throughput in requests per second derived from the stated 1,800 lookups/s and 150 orders/s with 2x growth (about 3,600 and 300).",
+        "Sets different latency and throughput targets for the GET lookup/list endpoints than for POST/PATCH/DELETE order changes, rather than one shared figure.",
+        "Expresses availability for the order service as an uptime percentage with numeric RTO and RPO values for the RDS-backed orders data.",
+        "Suggests defining what the order service does when targets cannot be met during a sale peak, such as serving cached reads or queuing order placement.",
+        "Lists the problems in the design text ordered from must-fix to should-fix to optional."
+      ],
+      "why_skill_matters": "The design uses only adjectives for speed and availability, mixes read and write endpoints, and gives peak numbers that must be turned into throughput targets. It makes vague terms, percentiles, read/write split and availability with RTO/RPO matter."
+    },
+    {
+      "id": "non-functional-requirements-rules-2",
+      "title": "Telehealth patient portal handling health data",
+      "target_section": "Security",
+      "prompt": "We're a small telehealth startup in the US and I need NFRs for the security side of our patient portal design, since our auditor meeting is next month. Design notes below.\n\n- Patients sign up with email and password, view visit notes, lab results and prescriptions, and message their doctor.\n- Doctors use the same portal from clinic networks.\n- Payments for copays go through a third-party processor; we collect the card number on our own form and pass it along.\n- Data lives in an S3 bucket (documents) and an Aurora database.\n- We want it to be very secure and meet all the relevant healthcare and payment rules.\n- Messages and documents are sensitive, so they should be protected everywhere.\n- Support staff sometimes need to look at patient records to fix issues.\n\nPlease write up the security NFRs and anything that looks weak.",
+      "rubric": [
+        "Names a specific authentication method for patients and for doctors/support staff (for example MFA, OIDC/SAML SSO or TOTP) instead of leaving email and password alone.",
+        "Gives specific encryption standards for data in transit (such as TLS 1.2 or higher) and at rest for the S3 bucket and Aurora database (such as AES-256 with managed keys).",
+        "Ties the lab results, prescriptions and messages to HIPAA by name and the card collection form to PCI DSS by name.",
+        "Turns \"very secure\" and \"protected everywhere\" into checkable targets rather than repeating those phrases.",
+        "Suggests stating what the portal does in a reduced mode if a security control is unavailable, such as the identity provider being down.",
+        "Orders the weaknesses found from most serious to least serious."
+      ],
+      "why_skill_matters": "Health and card data appear with only vague security language. It makes named auth, encryption standards, HIPAA and PCI DSS, and measurable wording matter."
+    },
+    {
+      "id": "non-functional-requirements-rules-3",
+      "title": "Autoscaled image processing fleet",
+      "target_section": "Scalability",
+      "prompt": "Design for our photo-resizing service, need the scaling NFRs please.\n\nUsers upload photos through an API; uploads land in S3 and an event puts a job on SQS. A pool of EC2 workers (c6i.large) behind an Auto Scaling group pulls jobs, resizes into 4 sizes and writes back. An ALB fronts the upload API (2 small API instances). Normal load is roughly 40 uploads/min, but campaign days hit about 2,000 uploads/min for an hour or two. Resizing one photo takes about 3 seconds of CPU. We want the pool to grow when busy and shrink when it's quiet so we don't waste money. Don't scale too jumpy.\n\nI also need observability basics: we'll use CloudWatch and X-Ray, but nobody has decided what to collect.",
+      "rubric": [
+        "States minimum and maximum worker counts for the resizing pool, with numbers justified by the 40 and 2,000 uploads/min and 3 second job time.",
+        "Gives separate numeric scale-out and scale-in thresholds (such as queue depth or CPU percentage with duration) and a cooldown, addressing the \"not too jumpy\" remark.",
+        "Lists specific metrics to collect from CloudWatch for the SQS queue and workers, plus a log retention in days.",
+        "Gives an X-Ray trace sampling rate as a percentage.",
+        "Avoids saying \"grow when busy\" or \"shrink when quiet\" and states measurable triggers instead.",
+        "Suggests defining behavior when the job backlog exceeds what the maximum pool can drain, such as delayed processing or serving only one size first."
+      ],
+      "why_skill_matters": "Autoscaled compute with vague triggers, and observability left undecided. It makes min/max and thresholds, metrics, retention and sampling matter."
+    },
+    {
+      "id": "non-functional-requirements-rules-4",
+      "title": "Serverless notification backend with a budget line",
+      "target_section": "Cost",
+      "prompt": "Our team is building a push/email notification backend, all serverless: API Gateway -> Lambda (Node.js, 512 MB) -> DynamoDB, with SNS and SES for delivery. Callers send a notification request (write) and the mobile app fetches a user's inbox (read). Expected 20M notifications/month at launch, maybe 60M within a year. Finance asked us to \"keep it cheap\" and the product owner wants it \"snappy\". Some Lambdas will sit idle overnight.\n\nCan you pull the NFRs from this so I can put them in the design review? Especially what to say to finance. Keep it short, I'm in a hurry.",
+      "rubric": [
+        "Replaces \"keep it cheap\" and \"snappy\" with numeric targets: a monthly spend ceiling and latency figures.",
+        "Gives separate latency targets for sending a notification (write) and for fetching the inbox (read).",
+        "Proposes a numeric cold start latency limit for the Node.js Lambdas, given they idle overnight.",
+        "Gives p50 and p99 latencies and requests per second derived from 20M and 60M notifications a month (about 8 and 23 per second on average, with a peak factor).",
+        "Suggests a degraded behavior such as queuing or delaying emails when the cost or latency targets are exceeded.",
+        "Groups gaps from must-fix to nice-to-have."
+      ],
+      "why_skill_matters": "Serverless design with cost wording that is vague, read and write paths, and volume figures. It makes cost numbers, cold start, read/write split and percentiles matter."
+    },
+    {
+      "id": "non-functional-requirements-rules-5",
+      "title": "Payment ledger with a clause hiding the recovery gap",
+      "target_section": "Availability",
+      "prompt": "Reviewing the design for our merchant payments ledger before it goes to the architecture board. Extract the NFRs, please. Excerpt follows (it's a long doc, I pasted the relevant parts).\n\n3.1 Overview: The ledger records every captured card payment for roughly 4,000 merchants. It runs in two AWS regions, eu-west-1 primary and eu-central-1 standby, on Aurora PostgreSQL with a cross-region replica.\n3.2 API: Merchants query balances and transaction history (read) and the payment gateway posts ledger entries (write). Peak is 900 postings/s and 300 balance queries/s.\n3.3 Latency: Posting a ledger entry must complete in under 120 ms for 99% of requests. Balance queries should be under 60 ms for 99% of requests.\n3.4 Operations: Failover to the standby region is manual and is performed by the on-call engineer after approval from the duty manager. Replica lag is typically a few seconds but can reach minutes during batch settlement at 02:00 UTC.\n3.5 Availability: The platform team targets high availability for the ledger. Nightly snapshots are kept for 14 days.\n3.6 Compliance: Card data is not stored; ledger entries reference tokens. Auditors review annually.",
+      "rubric": [
+        "Converts \"high availability\" into an uptime percentage and numeric RTO, accounting for manual failover needing on-call plus duty manager approval.",
+        "Sets a numeric RPO and points out that nightly snapshots (up to 24 hours) and replica lag of minutes during 02:00 settlement cannot meet a tight RPO as designed.",
+        "Adds a p50 alongside the stated 99% figures (120 ms and 60 ms) and states throughput of 900 postings/s and 300 queries/s.",
+        "Keeps the posting (write) and balance query (read) targets separate.",
+        "Names a specific standard such as PCI DSS for the ledger and token handling rather than \"auditors review annually\".",
+        "Suggests defining reduced behavior, such as read-only balances, when the primary region fails or the replica lags.",
+        "Orders the findings from must-fix to optional."
+      ],
+      "why_skill_matters": "Latency is already well specified, so the gap is in availability: a vague statement, manual failover, snapshots and replica lag that conflict with any RPO. It makes the availability numbers and the conflict matter, plus p50 and compliance naming."
+    },
+    {
+      "id": "non-functional-requirements-rules-6",
+      "title": "Observability for an internal HR microservice mesh",
+      "target_section": "Observability",
+      "prompt": "We're a mid-size company, I own platform for a set of 6 internal microservices (HR, payroll, leave, directory, notifications, reporting) on Kubernetes. Right now each team does its own logging; some use Loki, some print to stdout and nobody knows where it goes. Tracing exists in the directory service only. Payroll handles salary data of about 3,000 employees in the EU, so the legal team keeps asking about \"retaining enough but not too much\".\n\nI want to write the observability NFRs for the next architecture review. Here is what leadership said in the kickoff: \"We need good visibility and proper tracing, and logs kept for a sensible period.\" What should the NFRs say? Also mention anything else in the setup that worries you.",
+      "rubric": [
+        "Lists concrete metrics per service (such as request rate, error rate, latency percentiles, saturation) rather than \"good visibility\".",
+        "States a log retention in days, and a trace sampling percentage, for the six services, possibly different for payroll.",
+        "Ties payroll log retention and personal data handling to GDPR by name.",
+        "Replaces \"good visibility\", \"proper tracing\" and \"sensible period\" with numeric targets.",
+        "Requires an encryption standard and an authentication method for access to the logs and traces that include salary-related data.",
+        "Suggests how telemetry behaves if the logging backend is overloaded, such as sampling down or dropping debug logs while keeping errors.",
+        "Orders the worries from most to least important."
+      ],
+      "why_skill_matters": "Vague observability goals, inconsistent tooling and EU salary data. It makes metrics, retention, sampling, GDPR naming and vague wording matter."
+    },
+    {
+      "id": "non-functional-requirements-rules-7",
+      "title": "Gaming leaderboard with numbers buried in prose",
+      "target_section": "Performance",
+      "prompt": "Hey, can you extract NFRs from this? It's from our wiki, written by someone who has left.\n\n\"Leaderboard service. Runs on Lambda behind API Gateway, scores in DynamoDB. Players view the top 100 and their own rank; the game servers submit match scores when a match ends. Things went well in the soft launch: we saw 5k concurrent players and everything was OK, with rank lookups coming back quickly (around 80 ms average, people said it was fine). Score submits were slower but nobody complained. For the real launch we're expecting 10x concurrent players. Players check the board mostly after matches, so around 1 lookup per player per 5 minutes, and a match is about 10 minutes with 8 players. Infra: Lambda with 1 GB memory, provisioned concurrency not set. We use the same Cognito pool as the game login.\"\n\nI need something I can hand to the load-test team.",
+      "rubric": [
+        "Derives requests per second from the prose: about 50,000 players with one lookup per 5 minutes (roughly 170 reads/s) and score submits from matches of 8 players per 10 minutes (about 600 submits/s of match-level... or a computed figure), stating the arithmetic.",
+        "Gives p50 and p99 targets instead of keeping only the \"80 ms average\" figure.",
+        "Gives separate numeric targets for rank/top-100 reads and for score submissions, rather than one figure.",
+        "Proposes a numeric cold start latency requirement because provisioned concurrency is not set and the launch load is 10x.",
+        "Does not accept \"quickly\", \"fine\" and \"slower\" as targets, and replaces them with numbers.",
+        "Suggests a defined fallback, such as serving a cached top 100 or delaying score writes, when targets are missed at launch.",
+        "Orders the gaps from must-fix to optional."
+      ],
+      "why_skill_matters": "The numbers are hidden in anecdote: an average, soft-launch concurrency, a 10x increase and per-player rates. Read and write behavior are described loosely. Serverless with no provisioned concurrency. It makes percentile, rps, read/write split, cold start and vague wording matter."
+    },
+    {
+      "id": "non-functional-requirements-rules-8",
+      "title": "Mobile banking backend moving to autoscaling",
+      "target_section": "Scalability",
+      "prompt": "Need NFRs for our retail banking mobile backend redesign. Context: 1.2M customers, Java services on EKS behind an ALB, currently fixed at 12 pods and it falls over at month-end salary day when logins and transfers triple. Move to autoscaling. The security team told us \"bank-grade\" and the compliance officer mentioned \"all the usual EU requirements\" for payments. Customers log in with username and password plus SMS code today. Balance and history reads are the most common call; transfers are rarer but must not be lost or duplicated. Please write the NFRs I can give to the engineering leads, and flag anything missing. Be thorough.",
+      "rubric": [
+        "Gives min and max pod counts (relative to the current fixed 12 and the tripled month-end load) and separate scale-out and scale-in thresholds.",
+        "Names specific authentication (such as MFA with app-based or hardware factor, noting the weakness of SMS codes) and encryption standards for transit and at rest.",
+        "Maps the \"usual EU requirements\" to named standards such as PSD2 (strong customer authentication), GDPR and PCI DSS.",
+        "Sets separate targets for balance and history reads and for transfers (writes).",
+        "Gives an uptime percentage plus numeric RTO and RPO, with the RPO for transfers being close to zero given \"must not be lost\".",
+        "Suggests degraded behavior for the month-end peak, such as read-only mode or transfer queuing when scaling limits are reached.",
+        "Orders the missing items from must-fix to optional."
+      ],
+      "why_skill_matters": "A bank with fixed capacity and vague \"bank-grade\" and \"usual EU requirements\". It makes scaling thresholds, auth and encryption, named regulation, read/write split and availability numbers matter."
+    }
+  ]
+}

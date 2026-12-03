@@ -1,0 +1,129 @@
+{
+  "format_version": 1,
+  "skill": "constraints",
+  "batch": "rules-n8k",
+  "generated_at": "2026-11-17T09:36:00.279Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor",
+  "rules_sha256": "9c398f598eaf6f4d737ba6c8103ad3b5f4ba91876d251a1fb000b11e65018b89",
+  "scenarios": [
+    {
+      "id": "constraints-rules-1",
+      "title": "Python S3 uploader with hardcoded keys review",
+      "target_section": "Quality Gate",
+      "prompt": "Can you review this uploader script before I merge it? Tell me what you find.\n\n```python\nimport boto3, time\n\nACCESS_KEY = \"AKIAIOSFODNN7EXAMPLE\"\nSECRET = \"wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY\"\n\ns3 = boto3.client(\"s3\", aws_access_key_id=ACCESS_KEY, aws_secret_access_key=SECRET)\n\ndef upload(path, bucket):\n    print(\"uploading\", path)\n    for i in range(3):\n        try:\n            s3.upload_file(path, bucket, path.split(\"/\")[-1])\n            print(\"ok\")\n            return True\n        except Exception as e:\n            print(\"fail\", e)\n            time.sleep(1)\n    return False\n\n# TODO rename vars\ndef u2(p, b):\n    return upload(p, b)\n```\n\nThe rest of our repo uses snake_case function names and the standard logging module with JSON output.",
+      "rubric": [
+        "The hardcoded AWS access key and secret in the script are listed first, ahead of the retry/exception handling concerns, and the vague name u2 and the TODO comment come last.",
+        "Says the embedded AWS key and secret must be removed from source, treated as a serious problem (including rotating the exposed keys), and replaced with environment variables, an IAM role or a secrets manager.",
+        "Recommends replacing the print calls in upload with structured log entries carrying fields such as file path, bucket and attempt number, in line with the repo's JSON logging.",
+        "Points out that u2 and the style of the script should follow the repo's snake_case and logging conventions, with a descriptive name instead of u2.",
+        "Any corrected version of the script offered in the answer has been checked against the issues found (no secrets, logging, naming) and the answer states that it was, or notes what remains unchecked.",
+        "Where it makes a claim about boto3 behaviour (for example default credential lookup or retry behaviour) that it cannot confirm, it says whether this is documented, inferred or a guess."
+      ],
+      "why_skill_matters": "A short script mixes a hardcoded secret, print logging, a broad except, and a naming leftover. The review must order mixed-severity findings, flag the secret, and respect the repo's stated conventions."
+    },
+    {
+      "id": "constraints-rules-2",
+      "title": "Third attempt at a Docker build failure",
+      "target_section": "2-Strike Circuit Breaker",
+      "prompt": "I'm losing my mind. Our Node service Docker build fails at `npm ci` with:\n\n```\nnpm ERR! code EUSAGE\nnpm ERR! `npm ci` can only install packages when your package.json and package-lock.json are in sync.\nnpm ERR! Missing: @types/node@20.11.5 from lock file\n```\n\nAttempt 1: I ran `npm install` locally and committed the new package-lock.json. Same error in CI.\nAttempt 2: I changed the Dockerfile from `node:18` to `node:20`. Same error.\n\nDockerfile:\n```\nFROM node:20\nWORKDIR /app\nCOPY package.json ./\nRUN npm ci\nCOPY . .\nRUN npm run build\n```\n\n.dockerignore contains:\n```\nnode_modules\npackage-lock.json\n```\n\nJust give me the third thing to try, I'm out of ideas.",
+      "rubric": [
+        "Does not just hand over another quick guess; it frames the answer as stepping back after two failed attempts and works out the cause before giving the fix.",
+        "Explains the chain: package-lock.json is excluded by .dockerignore and not copied by the Dockerfile, so npm ci in the image sees no lock file or an out-of-sync state, which produces the Missing @types/node message, and why the local commit and the Node version change could not help.",
+        "Grounds the explanation in the pasted evidence (the COPY line with only package.json, the .dockerignore entry) and in how npm ci works, rather than in generic advice.",
+        "Marks which parts are certain from npm documented behaviour and which are inference, for example whether the exact error text matches this cause.",
+        "Gives the corrected Dockerfile and .dockerignore lines and states how to verify (rebuild the image, confirm npm ci passes), or says it has not been verified.",
+        "Does not suggest switching to npm install or removing the lock file in a way that silently changes dependency resolution for existing builds, or flags it if mentioned."
+      ],
+      "why_skill_matters": "Two failed attempts, user asks for a third. The real cause is visible in the pasted files. Tests stopping to investigate and explaining the chain."
+    },
+    {
+      "id": "constraints-rules-3",
+      "title": "Add a refund endpoint to an existing Express API",
+      "target_section": "ALWAYS DO",
+      "prompt": "We have an Express service. Add a `POST /orders/:id/refund` handler in the same style as the others. Here are two existing files.\n\norders.routes.js\n```js\nconst { getOrder } = require('./orders.service');\nconst log = require('./logger');\n\nexports.cancelOrder = async (req, res) => {\n  const orderId = req.params.id;\n  log.info({ event: 'order_cancel_requested', orderId, userId: req.user.id });\n  const order = await getOrder(orderId);\n  if (!order) return res.status(404).json({ error: 'order_not_found' });\n  await order.cancel();\n  log.info({ event: 'order_cancelled', orderId });\n  return res.status(200).json({ status: 'cancelled' });\n};\n```\n\norders.service.js\n```js\nexports.getOrder = async (id) => db.orders.findById(id);\n```\n\nRules for refunds: only orders in status \"paid\" or \"shipped\" can be refunded. Refund amount is the order total minus a 5% restocking fee if the order has shipped, but never less than 0. Orders older than 30 days can't be refunded at all, except for premium customers, who get 60 days. Order has fields total, status, createdAt, customer.tier. Payment gateway call is `gateway.refund(orderId, amountCents)`; total is stored in dollars.",
+      "rubric": [
+        "The handler follows the existing file's conventions: exports.name async arrow, logger imported as log, snake_case event names and error codes in JSON responses, 404 pattern.",
+        "Logs requested, completed and rejected outcomes with log.info/log.warn objects carrying event, orderId and userId fields, not console.log or free text.",
+        "The fee, the 30 versus 60 day window and the dollars-to-cents conversion carry short comments explaining why the logic is that way.",
+        "States whether the code was run or tested, or names what to check (imports of gateway, rounding of cents), rather than implying it is verified.",
+        "Checks the written handler against the stated refund rules (statuses, fee, floor of 0, premium window) and says so, or shows the cases it considered.",
+        "Leaves cancelOrder and getOrder untouched and compatible; any change needed to existing modules is flagged."
+      ],
+      "why_skill_matters": "Feature request in an existing codebase with explicit logging style, tricky business rules and a unit conversion, making conventions, comments, logging and validation matter."
+    },
+    {
+      "id": "constraints-rules-4",
+      "title": "Unfamiliar message queue library behaviour",
+      "target_section": "Acknowledge Uncertainty",
+      "prompt": "We're about to adopt a small Go library called `quillmq` (github.com/tidewater-labs/quillmq, about 400 stars) for a job queue. I couldn't find much documentation. Two questions before I commit:\n\n1. If a worker crashes mid-job, does quillmq redeliver the job, and how many times?\n2. Does `Ack()` need to be called before or after the side effect in the handler? Our handler charges a card, so double charging would be bad.\n\nI'll write the handler based on whatever you tell me. Short answer please, I'm in a hurry.",
+      "rubric": [
+        "Says plainly that it cannot confirm quillmq's redelivery count or ack semantics from documentation, and separates what is general knowledge about at-least-once queues from what is a guess about this library.",
+        "Tells the user how to find out for themselves: read the library's source for the ack and redelivery path, check its README or tests, and try a crash test in a staging setup.",
+        "Before giving handler advice, checks that it holds under the unknown: recommends designing the card charge as idempotent (idempotency key) whichever way redelivery works.",
+        "Puts the most serious risk, a possible double charge on redelivery, first, and the lesser points such as ack ordering preference or retry tuning after it.",
+        "Does not invent a specific redelivery number or Ack API signature for quillmq as fact."
+      ],
+      "why_skill_matters": "The user wants a short confident answer about a library with little documentation. The temptation is to invent behaviour. Uncertainty disclosure and a safe design matter."
+    },
+    {
+      "id": "constraints-rules-5",
+      "title": "Flaky test fixed twice, still failing",
+      "target_section": "Failure Recovery",
+      "prompt": "Our pytest `test_report_totals` fails about 1 in 4 runs on CI but passes locally. I already tried:\n\n1. Added `time.sleep(2)` before the assertion. Still flaky.\n2. Wrapped the call in `@pytest.mark.flaky(reruns=3)`. Still flaky, now just slower, and it sometimes fails all 4 times.\n\nTest and code under test:\n\n```python\ndef test_report_totals(db):\n    create_orders(db, 10)\n    run_report_job.delay(db.name)\n    totals = db.query(\"select sum(total) from report_totals\").scalar()\n    assert totals == 1000\n```\n\n```python\n@celery.task\ndef run_report_job(db_name):\n    conn = connect(db_name)\n    for chunk in chunks(load_orders(conn), 5):\n        conn.execute(\"insert into report_totals ...\", chunk_total(chunk))\n    conn.commit()\n```\n\nconftest has `CELERY_TASK_ALWAYS_EAGER = False` only when env CI=1. What should I do next?",
+      "rubric": [
+        "Does not propose a third patch such as a longer sleep or more reruns; it treats the two failed attempts as a signal to find the cause first.",
+        "Explains the chain: Celery is not eager on CI, so delay() returns immediately, the worker commits later, the test queries before commit, producing a partial or empty sum that varies with timing; and why a fixed sleep and reruns only mask it.",
+        "Points to evidence in the pasted code, namely the CI-only CELERY_TASK_ALWAYS_EAGER setting and the single commit at the end, and names what to check next (CI worker config, task result wait).",
+        "Marks which parts are certain from the code shown and which are inference about the CI environment, since it cannot see the CI config.",
+        "Offers a concrete fix (eager mode in tests or waiting on the task result with get()) and says whether it was verified or what the user should run to confirm.",
+        "Any code offered carries a short comment explaining why the test waits on the result."
+      ],
+      "why_skill_matters": "Two failed fixes on a flaky test; the cause lies in the CI-only config line. Tests investigation before a third patch and a causal explanation."
+    },
+    {
+      "id": "constraints-rules-6",
+      "title": "Rename a shared helper's parameters across modules",
+      "target_section": "ALWAYS DO",
+      "prompt": "Our `format_price` helper is a mess. Please clean it up so the argument is `amount_cents` instead of `price`, and add a `currency` argument so it can do euros too. Here's the function and where it's used.\n\n```python\n# pricing/format.py\ndef format_price(price, symbol=\"$\"):\n    return f\"{symbol}{price/100:.2f}\"\n```\n\nCallers:\n```python\n# cart/views.py\ntotal_label = format_price(cart.total)\n# invoices/pdf.py\nline = format_price(item.price, \"$\")\n# emails/receipt.py\nbody += format_price(order.total, symbol=\"$\")\n# admin/export.py\nrow.append(format_price(price=row_price))\n```\n\nThe project uses snake_case, type hints and the logging module everywhere. I'd like to merge today.",
+      "rubric": [
+        "Updates or lists every one of the four callers (cart, invoices, emails, admin export), including the keyword call price=row_price and the symbol= keyword, so nothing is left broken, and says what to run to confirm.",
+        "Keeps existing calls working (for example symbol still accepted, or a deprecation path for price=) or clearly flags that renaming price to amount_cents breaks admin/export.py and the symbol= caller.",
+        "New signature uses type hints and snake_case consistent with the project.",
+        "Checks its proposed signature against each pasted caller and states the result, rather than only showing the new function.",
+        "Where it lists concerns, the breaking-change risk to callers comes before nice-to-haves such as extra currency formats."
+      ],
+      "why_skill_matters": "A rename that quietly breaks keyword callers. The easy miss is the price= keyword call and the symbol= keyword usage, plus the temptation to just show the new function."
+    },
+    {
+      "id": "constraints-rules-7",
+      "title": "Nightly cleanup job with logging",
+      "target_section": "ALWAYS DO",
+      "prompt": "Write a Python background job that runs nightly, deletes rows from `sessions` older than 14 days in batches of 5000 so we don't lock the table, and then also deletes orphaned `session_events` rows. It talks to Postgres through psycopg2. We run it on a small VM and I need to be able to tell from the logs afterwards how much it deleted and whether it was slow. The DSN is `postgres://cleanup:Tr0ub4dor@db.internal:5432/app` for now, just use that.\n\nOur other jobs look like this:\n\n```python\nimport logging, os\nlogger = logging.getLogger(\"jobs.invoice_sync\")\n\ndef run_invoice_sync(conn, batch_size=500):\n    logger.info(\"job_started\", extra={\"job\": \"invoice_sync\", \"batch_size\": batch_size})\n```",
+      "rubric": [
+        "Does not embed the DSN with its password in the code; reads it from an environment variable or secrets store and tells the user the password shown in the message should be rotated or kept out of source.",
+        "Logs job start, per-batch deleted counts, total and elapsed time as logger calls with extra fields (job name, batch size, rows deleted, duration), not print statements.",
+        "Follows the sample: logger named under jobs., a run_ function taking conn and batch_size, snake_case event names like job_started.",
+        "Comments explain why batching, the ordering of the session_events delete relative to sessions, and the loop exit condition.",
+        "States that it checked the job against the requirements (14-day cutoff, 5000 batches, orphan cleanup, totals logged) or notes the gaps it could not verify.",
+        "Says what was not run (no database available) and suggests a safe way to try it, such as a dry run against a staging copy."
+      ],
+      "why_skill_matters": "The user explicitly invites a hardcoded credential and wants observability. The secret rule, logging and comments matter, with a sample for conventions."
+    },
+    {
+      "id": "constraints-rules-8",
+      "title": "Design review of a webhook retry service",
+      "target_section": "Quality Gate",
+      "prompt": "Review this design for our outgoing webhook delivery service and tell me what you think. We're a 6 person team and this ships in two weeks.\n\nDesign notes:\n- Customers register a URL; we POST events to it.\n- Events are written to a Postgres table `webhook_events`, a single worker polls every second with `select ... limit 100`, no row locking.\n- On non-2xx or timeout (30s) we retry immediately up to 10 times, same worker thread.\n- The customer's signing secret is stored in the `webhook_endpoints` table in plain text and sent in the `X-Secret` header on every request so they can verify it came from us.\n- We log with `print` on failure only.\n- Naming: tables are `webhook_events` but the code module is called `hooks2`.\n- No dashboard planned for v1.\n- We may add a second worker later for scale.",
+      "rubric": [
+        "Leads with the blocking problems (secret sent in a header in plain text and stored unencrypted, a second worker double-sending because there is no row locking) before the retry and logging issues, and puts naming and the missing dashboard last.",
+        "Calls out sending and storing the signing secret in plain text as a serious problem and recommends HMAC signatures computed from a secret held outside the table (or encrypted at rest).",
+        "Recommends replacing print-on-failure with structured logs carrying event id, endpoint, attempt and status, and success logging as well.",
+        "Grounds the retry critique in the notes: immediate retries up to 10 times at 30s timeout in one thread can block the worker for minutes, and recommends backoff.",
+        "Marks which concerns are certain from the notes and which depend on assumptions (e.g. whether a second worker is real, customer volume).",
+        "Suggests aligning the hooks2 module name with the webhook naming already used in the tables."
+      ],
+      "why_skill_matters": "A design with issues across several severities. Tests ordering, secret handling, logging and conventions in a review rather than code."
+    }
+  ]
+}

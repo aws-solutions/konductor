@@ -1,0 +1,138 @@
+{
+  "format_version": 1,
+  "skill": "architecture-advisor",
+  "batch": "rules-b3",
+  "generated_at": "2026-11-09T01:44:36.261Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor-v1.2.0",
+  "rules_sha256": "659fc920b16813ca7518f2539047c82a2aae1e8d185b700b49595687fef9252f",
+  "scenarios": [
+    {
+      "id": "architecture-advisor-rules-1",
+      "title": "Kubernetes for a three-person startup",
+      "target_section": "Complex Question (Full response)",
+      "prompt": "Hey, we're a 3-person team running a Django monolith plus a Celery worker on two EC2 instances behind an ALB. Deploys are a bash script that does git pull and restarts gunicorn via systemd. Traffic is about 40 req/s at peak, one Postgres RDS instance. Our new hire keeps pushing us to move everything to Kubernetes (EKS) \"so we're future-proof\". None of us has run k8s in production, and we have a customer demo in three weeks that we can't miss. Should we do it? I'd like a straight answer rather than a list of pros and cons.",
+      "rubric": [
+        "Gives a clear yes-or-no stance on moving to EKS now, rather than only listing pros and cons or saying it depends.",
+        "Recommends staying on the simple EC2/ALB setup (possibly improving the deploy script or using a lightweight managed option) instead of adopting a cluster orchestrator for 40 req/s.",
+        "Respects the three-week demo deadline and the team's lack of production Kubernetes experience, and does not propose a migration during that window.",
+        "Says directly that the best move is not to migrate now, explains why, and still gives steps such as noting current deploy pain points and a point to revisit, with no migration effort to estimate.",
+        "Names concrete signals (for example number of services, team size, deploy frequency or scaling needs) that would justify moving to Kubernetes later and sketches the path, such as containerizing first.",
+        "Provides ordered, concrete next steps such as hardening the deploy script, adding health checks or containerizing the app, rather than general advice."
+      ],
+      "why_skill_matters": "A small team with a modest load and a hard deadline is pushed toward heavy infrastructure. This makes a plain decision, simplicity, advice against change, and later revisit signals matter."
+    },
+    {
+      "id": "architecture-advisor-rules-2",
+      "title": "Search box for a tiny internal directory",
+      "target_section": "Simple Question (Essential only)",
+      "prompt": "Small thing: our internal office directory (Rails + Postgres) has about 400 people in it and maybe 10 people use it. We want a search box that matches on name or team. A colleague said we should set up Elasticsearch for it. That feels like a lot, but I'm not sure. What should I do, and how long will it take? Keep it brief, I'm doing this between other tasks.",
+      "rubric": [
+        "Keeps the answer brief and direct, without long discussion of scaling or many alternatives, given 400 records.",
+        "Picks one approach plainly.",
+        "Recommends a simple query in the existing database (e.g. ILIKE or basic Postgres text search) and rejects Elasticsearch as unnecessary for 400 rows.",
+        "Builds on the existing Rails and Postgres setup rather than adding a new service.",
+        "Gives a rough time band of under an hour or a few hours.",
+        "Lists a few concrete steps, such as adding a scope on name and team and wiring the search form.",
+        "Honors the request for brevity and the fact that this is a side task."
+      ],
+      "why_skill_matters": "A low-stakes question with a heavy option suggested; proportionate brevity, simplicity, and reuse of the existing database matter."
+    },
+    {
+      "id": "architecture-advisor-rules-3",
+      "title": "Quick pick between two form approaches",
+      "target_section": "Simple Question (Essential only)",
+      "prompt": "Tiny question. I'm adding a contact form to our marketing site (React, static bundle, and we're trying to keep the bundle small). Fields: name, email, message. It just posts to an existing endpoint and I want it done today. Should I pull in react-hook-form or just handle it with plain component state? Don't want to overthink it.",
+      "rubric": [
+        "Keeps the answer short and direct, without long discussion of scaling or multiple alternatives, given it's a three-field form.",
+        "Picks one option clearly.",
+        "Picks plain component state, since three fields and a single post do not need a form library.",
+        "Includes a rough effort band, under an hour.",
+        "Lists a few short steps to implement.",
+        "Respects the small-bundle concern and the finish-today timing, and does not propose adding libraries or backend changes.",
+        "Opens with a verdict in two or three sentences before any other detail."
+      ],
+      "why_skill_matters": "A trivial either/or question where proportionate brevity and simplicity matter, with stated bundle-size and timing constraints."
+    },
+    {
+      "id": "architecture-advisor-rules-4",
+      "title": "Webhook ingestion that may outgrow a single queue table",
+      "target_section": "Edge cases (include for scalability or architecture decisions)",
+      "prompt": "We receive webhooks from payment partners, currently about 2,000 a day, expected to maybe hit 200k/day within a year if the partnership deal closes. Right now the handler does the processing inline in the request and sometimes times out (partner retries cause duplicates). Stack: Node/Express on ECS Fargate, Postgres on RDS. Two backend engineers. Options we've discussed: (a) write incoming events to a Postgres table and have a worker poll it, (b) SQS + Lambda, (c) Kafka via MSK. Which one should we go with? Need something that works within a sprint.",
+      "rubric": [
+        "Selects one of the three options as the primary path.",
+        "Chooses a lightweight option that fits two engineers and a one-sprint timeline, and rejects Kafka/MSK as overkill now.",
+        "States concrete volume or behavior signals at which to move on from the chosen option, with a high-level outline of that next step.",
+        "Explains why each of the other two options was not chosen.",
+        "Flags duplicates from partner retries and recommends handling them, for example with an idempotency key or unique constraint on event id, plus quick acknowledgment.",
+        "Fits the one-sprint deadline and the two-engineer team.",
+        "Gives an effort band for the work."
+      ],
+      "why_skill_matters": "A scaling decision with growth uncertainty and several options; escalation, trade-offs and pitfalls matter."
+    },
+    {
+      "id": "architecture-advisor-rules-5",
+      "title": "Moving from REST to GraphQL for a mobile app",
+      "target_section": "Complex Question (Full response)",
+      "prompt": "Product manager here, semi-technical. Our mobile app talks to a REST API with 7 endpoints (login, profile, orders list, order detail, products list, product detail, checkout). Two engineers on the backend, one iOS, one Android. An engineer at a meetup told me GraphQL is the modern way and we're behind. Our orders list screen does make one extra call to fetch product names, but load times are fine. Is it worth migrating? Give me your opinion I can take to the team on Monday.",
+      "rubric": [
+        "Says plainly that migrating now is not warranted, with the reason tied to the 7 endpoints and acceptable load times.",
+        "Gives a firm opinion rather than neutral pros and cons.",
+        "Gives concrete next steps for Monday, such as recording actual pain points or fixing the orders list extra call, instead of a migration plan.",
+        "Suggests a modest change to the existing API, such as including product names in the order list response, before adding a new technology.",
+        "Gives concrete signals that would make GraphQL worth revisiting, such as more clients or a measurable over-fetching problem.",
+        "Explains what GraphQL would offer and why that does not outweigh its costs for this team.",
+        "Takes into account the small team size and the semi-technical audience."
+      ],
+      "why_skill_matters": "A migration the scale doesn't justify; the best advice is to wait, with a cheap fix to the existing API."
+    },
+    {
+      "id": "architecture-advisor-rules-6",
+      "title": "Long ops thread about a cron job and a hidden constraint",
+      "target_section": "Quality Gate",
+      "prompt": "Pasting a Slack thread so you have context, then my question at the end.\n\nDana: Nightly invoice export job takes 3h now, runs on the app server at 1am via cron. It's CPU heavy and last week it overlapped with the batch import.\nPriya: We could move it to AWS Batch or a Step Functions workflow. Cleaner.\nDana: Maybe. Finance reads the CSV from the shared NFS mount at 6am, so whatever we do the file has to land there. That mount is only reachable from the app servers, no cloud access.\nSam: Budget for new infra this quarter is zero, fyi. Procurement froze it.\nPriya: We could use Lambda in parallel chunks?\nDana: Needs to be done by someone in the next two weeks, I'm out after that.\nSam: Also the app server has 8 cores and sits at 15% most of the night.\n\nMy question: what should we do about this job? I need to tell Dana by end of day.",
+      "rubric": [
+        "Commits to one clear approach for the job rather than listing Batch, Step Functions and Lambda side by side.",
+        "Does not recommend Batch, Step Functions or Lambda as the main path, since the NFS mount is reachable only from the app servers and new infrastructure spend is frozen.",
+        "Builds on the existing app server and cron, for example parallelizing the job across the idle cores or rescheduling, rather than adding new components.",
+        "Picks the least complex change that gets the job done well before 6am without new services.",
+        "Warns about specific hazards, such as overlap with the batch import, a partial file being picked up at 6am, or CPU contention with the app.",
+        "Gives an effort band that fits the two-week window.",
+        "Gives ordered steps, like splitting work by chunk, using a lock or a staggered schedule, and writing to a temp file then renaming."
+      ],
+      "why_skill_matters": "The key constraints sit in two lines of a chatty thread (NFS reachable only from app servers, zero budget), while the thread pulls toward cloud services. Tests constraints, leveraging existing, and simplicity."
+    },
+    {
+      "id": "architecture-advisor-rules-7",
+      "title": "Multi-tenant database choice buried in a design note",
+      "target_section": "Section Selection Guide",
+      "prompt": "Writing up a decision for our CTO. Context from our design notes:\n\n\"Product: B2B scheduling SaaS. Currently 14 customers, largest has 300 users. Forecast: 40 customers by end of next year, a couple of enterprise prospects with 5k users each. Single Postgres 16 on RDS (db.m6g.large), all tenants share tables with a tenant_id column. Row-level security is not enabled; queries filter by tenant_id in the app layer through a base repository class. One incident last quarter: a report endpoint forgot the filter and showed another tenant's bookings for ~10 minutes. Team of 5 engineers. Prospect security questionnaires ask about tenant isolation.\"\n\nQuestion: should we move to database-per-tenant, schema-per-tenant, or stay with shared tables? I want a recommendation I can defend in a meeting tomorrow.",
+      "rubric": [
+        "Commits to one of the three models as the answer.",
+        "Avoids recommending per-tenant databases or schemas for 14 to 40 customers on a team of five, and keeps the simplest model that meets the need.",
+        "Recommends strengthening the current shared-table design, for example enabling Postgres row-level security with a tenant setting per connection, rather than re-architecting.",
+        "Addresses the earlier cross-tenant leak and tells how to prevent a recurrence, such as RLS as a backstop, tests for missing filters, or connection pooling pitfalls with session settings.",
+        "Names signals that would justify moving specific large tenants to isolated databases, such as the enterprise prospects with 5k users, contractual isolation demands, or noisy neighbor load, with an outline of that path.",
+        "Provides an effort band for the recommended change.",
+        "Accounts for the five-engineer team and the isolation questions from prospects."
+      ],
+      "why_skill_matters": "The tempting answer is to split the database, but the notes show a small tenant count and a past leak. The quiet fact is that app-layer filtering failed once, so the real fix is cheaper than a re-architecture."
+    },
+    {
+      "id": "architecture-advisor-rules-8",
+      "title": "Choosing a cache for a read-heavy product page",
+      "target_section": "Expanded (include when trade-offs are involved)",
+      "prompt": "Our product detail page in a Spring Boot service hits MySQL for the same product row on almost every request. About 300 product rows change a few times a day, ~1,500 req/s on read at peak, running as 4 instances behind a load balancer. p95 is 180ms and we want it under 60. We already have a Redis we use for sessions. Options I see: Caffeine in-process cache per instance, using the existing Redis, or Hazelcast. What do you recommend, and what could bite us?",
+      "rubric": [
+        "Selects a single primary caching approach and states it plainly.",
+        "Gives weight to reusing the existing Redis or an in-process cache over introducing Hazelcast as a new component.",
+        "Explains why each of the two other options is not preferred, using the facts of 300 rows, 4 instances, and changes a few times a day.",
+        "Points out concrete hazards, such as stale data across 4 instances with per-instance caches, invalidation on update, or a cache stampede on expiry, with ways to handle each.",
+        "Gives ordered implementation steps.",
+        "States an effort band for the work.",
+        "Keeps the recommendation consistent with the stated stack of Spring Boot, MySQL and existing Redis."
+      ],
+      "why_skill_matters": "A trade-off question with three viable options, where gotchas (invalidation, staleness across instances) matter and an existing component is available."
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "format_version": 1,
+  "skill": "about-konductor",
+  "skill_md_sha256": "9a1b8ae01342dbd63f95c0071879889f17de1b4db1d5f7411810467aa894c1d0",
+  "request_context": "A request from a newcomer to a multi-agent software development orchestration tool asking what it is, how to install it, how to start using it, and what kinds of work they can ask it to do.",
+  "rules": [
+    {
+      "id": "about-konductor-r01",
+      "source_quote": "`--harness` is required",
+      "class": "useful",
+      "outcome": "Tells the user that the install step needs an explicit choice of target runtime (a Kiro CLI variant or Claude Code) and that the tool does not detect the runtime on its own.",
+      "why": "Without an explicit runtime choice the install fails or the user wrongly assumes it will be detected.",
+      "scenario_hint": "User asks how to install the tool for Claude Code or Kiro CLI."
+    },
+    {
+      "id": "about-konductor-r02",
+      "source_quote": "Building from a local checkout is how you get the CLI onto your machine.",
+      "class": "useful",
+      "outcome": "Install instructions give the sequence of cloning the repository, building it locally, linking the binary onto the path and verifying the command runs, rather than suggesting a package-manager install.",
+      "why": "Inventing a package-registry install command sends the user to something that does not exist.",
+      "scenario_hint": "User asks how to install the command-line tool from nothing."
+    },
+    {
+      "id": "about-konductor-r03",
+      "source_quote": "are distinct flags — don't conflate them.",
+      "class": "useful",
+      "outcome": "Explains that content is installed from the cloned repository into a destination (the home directory by default, or another chosen directory), and that the source and the destination are given by different options that must not be confused.",
+      "why": "Confusing source and destination options installs into the wrong place or fails.",
+      "scenario_hint": "User wants to install the agent content into a directory other than their home directory."
+    },
+    {
+      "id": "about-konductor-r04",
+      "source_quote": "to confirm everything registered",
+      "class": "generic",
+      "outcome": "Recommends running the built-in diagnostic command after installing to confirm everything was set up, and says it prints corrective advice for problems it finds.",
+      "why": "Users otherwise have no way to tell whether a silent partial install worked.",
+      "scenario_hint": "User finished installing and asks how to verify it works or why something looks broken."
+    },
+    {
+      "id": "about-konductor-r05",
+      "source_quote": "Don't try to guess and invoke a specialist agent directly.",
+      "class": "useful",
+      "outcome": "Tells the user to describe the desired outcome in plain language to the single orchestrator and let it choose the procedure, the agent and the knowledge modules, rather than picking an agent themselves.",
+      "why": "Users who try to pick agents by name guess wrong and misunderstand the entry point.",
+      "scenario_hint": "User asks which agent to call for a task such as a security review."
+    },
+    {
+      "id": "about-konductor-r06",
+      "source_quote": "Don't recite a remembered list:",
+      "class": "useful",
+      "outcome": "Does not recite a fixed list of agents, knowledge modules or procedures from memory; instead points the user to the in-session way of listing what their own install actually contains and notes that the set changes between installs.",
+      "why": "A remembered list is stale or wrong and misleads the user about what is available.",
+      "scenario_hint": "User asks for the full list of available agents or procedures."
+    },
+    {
+      "id": "about-konductor-r07",
+      "source_quote": "No diffing, no `--force` flag, no protection for a hand-edited file.",
+      "class": "useful",
+      "outcome": "Warns that the update command overwrites every tracked file unconditionally, with no comparison, no force option and no protection for files the user edited by hand.",
+      "why": "A user who edited installed files loses their changes without warning.",
+      "scenario_hint": "User asks what the update command does or whether it is safe after customizing installed files."
+    },
+    {
+      "id": "about-konductor-r08",
+      "source_quote": "Verify against your own",
+      "class": "useful",
+      "outcome": "Describes the command-line subcommands accurately at a high level and tells the user to confirm exact flags and defaults with the built-in help of their own build rather than trusting remembered flag details.",
+      "why": "Stating invented or outdated flags leads to failing commands.",
+      "scenario_hint": "User asks what commands the tool offers and what options they take."
+    },
+    {
+      "id": "about-konductor-r09",
+      "source_quote": "Once you're at the orchestrator's prompt, describe the outcome you want.",
+      "class": "useful",
+      "outcome": "Gives concrete example requests written in ordinary sentences covering varied work such as designing a service, reviewing a design for security gaps, writing user stories, debugging a failed deployment, or splitting a design into parallel tasks, without requiring the user to name an agent.",
+      "why": "Without examples newcomers do not know what level of request the tool accepts.",
+      "scenario_hint": "User asks what they can ask the tool to do."
+    },
+    {
+      "id": "about-konductor-r10",
+      "source_quote": "The practical difference: skills answer \"what do you know how to do,\" SOPs",
+      "class": "useful",
+      "outcome": "Distinguishes the three concepts correctly: an agent is a persona with its own model and tool permissions, a reusable capability is loaded on demand, and a procedure is a named multi-step workflow run deliberately; adds that capabilities say what it knows how to do while procedures say run this now.",
+      "why": "Conflating them leaves the user unable to reason about how the system behaves.",
+      "scenario_hint": "User asks the difference between an agent, a reusable capability module and a standard operating procedure."
+    },
+    {
+      "id": "about-konductor-r11",
+      "source_quote": "This schema has no inheritance between",
+      "class": "useful",
+      "outcome": "Explains that a capability missing from one agent is usually because it was not declared on that specific agent, since agents do not inherit from each other, and suggests asking the orchestrator to fix it.",
+      "why": "The user otherwise hunts for missing files or assumes inheritance that does not exist.",
+      "scenario_hint": "User reports an expected capability is not showing up on one agent though it works on another."
+    },
+    {
+      "id": "about-konductor-r12",
+      "source_quote": "Five steps from nothing to a working session",
+      "class": "style",
+      "outcome": "The onboarding answer is organized as an ordered progression from installing the tool, to installing its content, to starting a session, to giving real work, to a short summary of the model.",
+      "why": "",
+      "scenario_hint": "Any request to get a new user started with the tool."
+    }
+  ]
+}

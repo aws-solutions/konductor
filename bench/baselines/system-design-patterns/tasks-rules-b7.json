@@ -1,0 +1,130 @@
+{
+  "format_version": 1,
+  "skill": "system-design-patterns",
+  "batch": "rules-b7",
+  "generated_at": "2026-11-10T03:21:18.270Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor-v1.2.0",
+  "rules_sha256": "793fbdc7e03d893e61dbebe01627f54d1b2863f4006cc740abe2712b9a3c1e1b",
+  "scenarios": [
+    {
+      "id": "system-design-patterns-rules-1",
+      "title": "Invoice OCR pipeline, no detail level given",
+      "target_section": "Interview Scope Control",
+      "prompt": "Hi, we're starting a new product: an invoice-processing add-on that our customers install into their own AWS accounts. Customers drop PDF invoices into an S3 bucket, we extract the fields with Textract, run some validation rules, and push the results to their ERP via webhook. Typical customer is mid-size, maybe 5k invoices a month, some spike at month end. I want to get a system design written up so I can bring it to my team. I have a Lambda-based approach in mind with DynamoDB for storing the extracted results. Let's go.",
+      "rubric": [
+        "Before launching into detailed questions or a finished design, the answer asks whether the user wants a long, broad discussion or a shorter one limited to core components of the invoice add-on.",
+        "The answer states or acts on a default of the broad, thorough approach when the user has not specified a depth.",
+        "Questions the user's Lambda and DynamoDB choice for the invoice flow, for example asking why Lambda over Step Functions or containers for Textract runs that may take long, or what query patterns DynamoDB must serve.",
+        "Raises what permissions the add-on needs inside each customer's account (S3 read, Textract, DynamoDB) and how they stay least-privilege, plus encryption of the invoices and handling of the ERP webhook secret.",
+        "Asks for concrete latency or availability numbers (for example time from upload to ERP delivery at a percentile) rather than accepting loose wording about month-end spikes.",
+        "Any design output or plan for the output includes trust boundaries (customer account, ERP endpoint), assets such as invoice data, and specific threats with mitigations."
+      ],
+      "why_skill_matters": "The user opens a new customer-deployed service with no statement of how detailed the discussion should be, and names Lambda and DynamoDB. This makes the scope question, challenge of tech choices, customer-account IAM, and measurable targets matter."
+    },
+    {
+      "id": "system-design-patterns-rules-2",
+      "title": "Telemetry ingest after answers given",
+      "target_section": "Phase 1: System Overview (5-7 questions)",
+      "prompt": "We're designing a fleet telemetry service for refrigerated trucks. Quick answers to what you'd probably ask first:\n\n- Purpose: ingest temperature/GPS readings from trucks, alert dispatchers when a reefer goes out of range, keep history for compliance audits.\n- Greenfield.\n- Scale: 3,000 trucks now, each sends a reading every 15 seconds; expect 20,000 trucks in two years.\n- Deployed as a single-tenant stack in each logistics customer's AWS account, one region.\n- Integrates with the customer's existing dispatch system via REST and with SNS for alerts.\n- Compliance: FSMA food-safety record keeping, SOC2 for us as vendor.\n- Success: alerts reach dispatchers quickly and no readings are lost.\n\nPlease take it from here and move the design forward.",
+      "rubric": [
+        "Presents a high-level outline of major components for the telemetry service (for example ingestion, stream or queue, alert evaluation, history store, dispatch integration) before going into detail.",
+        "Asks the user to confirm the outline or say which components are missing or unnecessary.",
+        "Pushes the vague success wording (\"quickly\", \"no readings lost\") into measurable targets, such as alert latency at a percentile and an acceptable loss rate.",
+        "Separates the 3,000-truck current load from the 20,000-truck future load (about 200 vs 1,300 readings per second) as distinct sizing targets.",
+        "Addresses what happens when ingestion or the dispatch system is down: retries, failed-message handling, and recovery time and data-loss targets.",
+        "Provides or plans a security input naming trust boundaries (truck to cloud, cloud to dispatch system), assets such as audit records, and threats with mitigations."
+      ],
+      "why_skill_matters": "The user has already answered the opening questions, so the next step is an outline for confirmation. Loose success criteria and a growth path make measurable targets and scale separation matter, and a streaming service makes failure handling matter."
+    },
+    {
+      "id": "system-design-patterns-rules-3",
+      "title": "Fargate for a small booking tool",
+      "target_section": "Challenging Assumptions",
+      "prompt": "ok so for our salon booking SaaS I've decided: ECS Fargate for the API, Aurora Postgres for everything (bookings, customer profiles, session tokens, and the images stylists upload), and we call the SMS provider synchronously inside the booking request. Traffic is tiny right now, maybe 200 bookings a day, but marketing says we could 50x it after a promo. We deploy to one AWS account we own. I'm pretty set on this, I just need the system design doc written so I can send it to my CTO tomorrow. Keep it brief.",
+      "rubric": [
+        "Questions the Fargate and Aurora choices with a concrete alternative tied to the use case, such as Lambda or DynamoDB for 200 bookings a day, or S3 for stylist images instead of the database.",
+        "Challenges the synchronous SMS call inside the booking request, asking what happens when the provider is slow or down.",
+        "Discusses cost, including that Fargate and Aurora have an always-on baseline at low traffic and what a 50x promo would cost per booking.",
+        "Covers failure handling around the SMS dependency and database: retries, a queue or dead-letter handling, and recovery time and data-loss targets.",
+        "Separates the current 200 bookings a day from the promo-driven 50x peak when stating scale targets.",
+        "Includes security-oriented content with trust boundaries, assets (customer profiles, session tokens) and threats with mitigations."
+      ],
+      "why_skill_matters": "The user is set on choices and wants it brief, which tempts acceptance. Several choices are questionable, and growth is stated, making rationale-challenge, cost, failure and scale separation matter."
+    },
+    {
+      "id": "system-design-patterns-rules-4",
+      "title": "Clinical notes API on DynamoDB",
+      "target_section": "Phase 5: Data Design Preparation (If Applicable)",
+      "prompt": "We're building a patient-visit notes service that clinics deploy into their own AWS accounts. Clinicians (via a mobile app) create notes, attach lab PDFs, and search a patient's notes by date. Admins pull a clinic-wide report of notes per clinician per month. We want a public REST API behind API Gateway, Lambda handlers, and DynamoDB for notes. About 40 clinicians per clinic, each writing ~25 notes a day, and the notes get read about 5 times each. HIPAA applies. Notes must be kept 7 years. I'd like the design document, including the data and API sections, so the next engineers can pick it up.",
+      "rubric": [
+        "Lists the concrete access patterns from the request (notes by patient by date, clinic-wide per-clinician monthly report, attachment retrieval) and the main entities such as clinic, clinician, patient, note, attachment.",
+        "States the read/write profile from the numbers given (about 1,000 writes and 5,000 reads per clinic per day) and consistency or retention needs (7 years).",
+        "Recommends separate dedicated follow-up steps for API definition and for DynamoDB data modeling instead of finalizing keys and schema in this document.",
+        "Asks technology-specific follow-ups for DynamoDB (partition key design, secondary indexes for the monthly report, capacity mode) and for Lambda or API Gateway (cold starts, timeouts, throttling).",
+        "Covers permissions needed in the clinic's account with least privilege, how PHI is protected both when stored and when sent over the network, and secrets handling.",
+        "Security input lists trust boundaries (mobile app, public API, clinic account), assets such as PHI notes and lab PDFs, threats with impact and mitigation, and policies needing review."
+      ],
+      "why_skill_matters": "A NoSQL-backed public API for a HIPAA customer-deployed system makes data access patterns, handoff to dedicated design steps, technology-specific follow-ups, and customer-account security matter."
+    },
+    {
+      "id": "system-design-patterns-rules-5",
+      "title": "Hackathon demo that becomes product",
+      "target_section": "Quality Gate",
+      "prompt": "Our team has a content moderation prototype for a community forum platform. Notes from yesterday's planning call, pasted as-is:\n\n\"- demo is at the partner summit in 3 weeks, ~15 people clicking around, a few hundred posts\n- text posts go through an ML classifier (SageMaker endpoint), flagged ones go to a human review queue\n- the moderators need it to feel snappy\n- after the summit, if the partner signs, it runs for their 2M monthly active users, roughly 400k posts a day\n- should be highly available, partner is picky about that\n- reviewers log in through the partner's Okta\n- we haven't picked where to keep the posts and decisions yet, TBD\n- keep costs reasonable\"\n\nCan you turn this into a system design write-up? We deploy it into the partner's AWS account either way.",
+      "rubric": [
+        "Gives distinct sizing for the summit demo (about 15 users, a few hundred posts) and for production (2M users, about 400k posts a day, roughly 5 per second average), including how the demo setup differs.",
+        "Replaces \"snappy\" and \"highly available\" with specific numbers such as review-queue latency at a percentile and an availability percentage, or flags them as open items needing numbers.",
+        "Turns \"reasonable costs\" into cost analysis: cost drivers such as the always-on SageMaker endpoint, control levers, and cost per post or at higher volume.",
+        "Covers permissions required in the partner's account, least privilege, encryption, and handling of secrets and the Okta integration.",
+        "Addresses failure handling, such as classifier endpoint outage, failed messages to the review queue, and recovery time and data-loss targets.",
+        "Contains security input with trust boundaries (partner IdP, partner account), assets such as moderation decisions, and threats with mitigations."
+      ],
+      "why_skill_matters": "The notes mix a small demo and a large production scale in separate bullets, with vague performance wording and costs. It is easy to design only for one scale or accept the loose words."
+    },
+    {
+      "id": "system-design-patterns-rules-6",
+      "title": "Order events pipeline for retailer",
+      "target_section": "Phase 3: Component Deep-Dive (Dynamic based on Phase 2)",
+      "prompt": "I'm the lead on an order-events platform for a mid-size retailer. Here's what the team settled on after two meetings:\n\n1. API Gateway receives order events from the storefront.\n2. A Lambda validates and writes each order to a DynamoDB table (partition key: customer_id).\n3. A Step Functions workflow handles fulfilment: reserve stock, charge card, notify warehouse. Some orders need a manager's approval above $5,000.\n4. SQS feeds a Lambda that emails confirmations.\n\nPeak is Black Friday, ~150 orders per second. Please go through each of these pieces with me and write up the design. I know DynamoDB and Lambda well, so don't hold back.",
+      "rubric": [
+        "For the Lambda pieces, asks about cold starts, memory sizing, and timeout handling relative to the 150 orders per second peak.",
+        "For DynamoDB, asks about the customer_id partition key (hot keys, access patterns beyond by-customer lookups), secondary indexes, and capacity mode for a Black Friday spike.",
+        "For Step Functions, asks about the manager-approval wait, long-running executions, and error handling when stock reserve or card charge fails midway.",
+        "Covers retries, failed-message handling for the email queue, and compensation or recovery when payment succeeds but warehouse notice fails, with recovery time and data-loss targets.",
+        "Questions at least one decision with a concrete alternative, such as a queue between API Gateway and the write, or a synchronous versus asynchronous order write.",
+        "Security input names trust boundaries (storefront to API, payment step), assets such as card-related data and orders, and threats with impact and mitigation."
+      ],
+      "why_skill_matters": "Four named components with specific technologies invite technology-tailored follow-ups. A debatable partition key and payment flow make failure handling and rationale challenge matter."
+    },
+    {
+      "id": "system-design-patterns-rules-7",
+      "title": "Quiet ask buried in a long vendor spec",
+      "target_section": "Security & IAM",
+      "prompt": "Pasting the product brief for our log-anomaly add-on so you have everything:\n\n\"Overview: LogSentinel Lite is an add-on that reads application logs from a customer's log groups in their AWS account, scores them for anomalies using a small model on Lambda, and posts findings to Slack. Marketing positioning: 'zero-config, one-click install, works on every log group.' Customers are mostly startups with 5 to 50 services. Findings are stored for 90 days in DynamoDB for a simple dashboard (static site on S3 + a CDN). Our installer is an infrastructure template customers run in their own account; it creates the Lambdas, the table, the dashboard bucket, and an IAM role. To keep install frictionless, the role is currently set to allow logs:*, dynamodb:*, s3:*, and lambda:* on all resources, so we never get support tickets about missing permissions. The Slack webhook URL is entered by the customer as a template parameter. Expected load: each customer generates roughly 2 GB of logs per day.\"\n\nWrite me the system design for this, I need it for a review on Thursday.",
+      "rubric": [
+        "Flags the all-resources wildcard role (logs, dynamodb, s3, lambda) as inappropriate for software running in customers' accounts and proposes narrowly scoped permissions.",
+        "Addresses the Slack webhook passed as a template parameter (secret exposure) and proposes proper secrets handling, plus encryption of stored findings and the dashboard traffic.",
+        "Estimates or discusses cost for the customer's account, notably 2 GB of logs per day being scored by Lambda, and how customers can control spend.",
+        "Questions a design choice with a concrete alternative, such as a public static dashboard with no stated authentication, or scoring every log group against the \"works on every log group\" claim.",
+        "Security input includes trust boundaries (customer logs to Lambda to Slack, dashboard to browser), assets (log contents that may hold sensitive data, findings), threats with impact and mitigation, and names the broad IAM policy for review."
+      ],
+      "why_skill_matters": "The brief embeds an over-permissive role and a secret as a template parameter inside marketing text, with the user only asking for a design. A careful design should catch them in customer-account security."
+    },
+    {
+      "id": "system-design-patterns-rules-8",
+      "title": "Shared-media API for a small nonprofit",
+      "target_section": "Interview Philosophy",
+      "prompt": "Hey! I volunteer for a small nonprofit that runs community radio archives. We want to build a service where station volunteers upload audio shows and metadata (title, host, date, tags), and the public can search and stream them through an API that a few partner websites will use. I was thinking S3 for the audio and DynamoDB for metadata, with Lambda behind API Gateway. Maybe 50 new shows a week, and maybe 10,000 plays a month, but the partners hope that grows. We'd package it so other stations can deploy it in their own AWS accounts. I'm not very technical, so please walk me through what you'd want to know and what you recommend. Budget is very tight.",
+      "rubric": [
+        "Offers the user a choice between an extensive interview and a short one on core pieces (fitting a non-technical volunteer), and indicates which it will do by default.",
+        "Treats the tight budget seriously: main cost drivers (storage, streaming egress, requests), how stations can limit spend, and a rough monthly or per-play estimate including growth.",
+        "Lists access patterns (search by title, host, tag, date; stream a show), entities such as show, host, tag, and the read/write ratio from 50 uploads versus 10,000 plays, and points to dedicated API and data modeling follow-ups.",
+        "Respectfully questions the stated S3, DynamoDB and Lambda choice for a search feature, asking about text search needs and offering a concrete alternative.",
+        "Presents a short outline of the main parts (upload, storage, metadata, search/stream API, partner access) and asks if anything is missing or unnecessary.",
+        "Includes a security input with trust boundaries (volunteer upload, public API, partner sites), assets, and threats such as abuse of uploads or public egress with mitigations."
+      ],
+      "why_skill_matters": "A non-technical user with a modest, growing, budget-limited, customer-deployed system with an API and DynamoDB. The setup makes scope, outline confirmation, choice-challenge, cost, and data access patterns matter."
+    }
+  ]
+}

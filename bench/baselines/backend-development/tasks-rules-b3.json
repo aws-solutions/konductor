@@ -1,0 +1,126 @@
+{
+  "format_version": 1,
+  "skill": "backend-development",
+  "batch": "rules-b3",
+  "generated_at": "2026-11-09T01:44:17.314Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor-v1.2.0",
+  "rules_sha256": "9f38e9f51bf3c5a526d4e3caf8e8cd630a7790943fd1b7c8df5a41b58290121a",
+  "scenarios": [
+    {
+      "id": "backend-development-rules-1",
+      "title": "Zero discount charged as ten percent",
+      "target_section": "Core Principles",
+      "prompt": "Support says customers on our comped staff promo (discountPercent set to 0) are still getting 10% off, which is wrong in the other direction for the finance team. Default for a missing value should stay 10. Can you fix pricing.ts? Also the try/catch at the bottom just returns null and nobody knows why an order failed, please sort that out too.\n\n```ts\nexport function priceOrder(order: any) {\n  try {\n    const pct = order.discountPercent || 10;\n    var total = 0;\n    for (let i = 0; i < order.items.length; i++) {\n      total = total + order.items[i].price * order.items[i].qty;\n    }\n    // TODO rename d\n    const d = total * pct / 100;\n    return { total: total - d, discount: d };\n  } catch (e) {\n    return null;\n  }\n}\n```\n\nPlease just show me what to change.",
+      "rubric": [
+        "The default for discountPercent is changed so an explicit 0 stays 0 and only a missing (null/undefined) value falls back to 10.",
+        "The var loop, the \"rename d\" TODO and the variable names in priceOrder are left alone, so the diff is limited to the discount default and the error handling that were requested.",
+        "If the any on the order parameter is mentioned or changed, it is replaced with a precise order/item shape rather than kept or spread to new places; no new any is introduced in the new code.",
+        "The null-returning catch is replaced by handling that surfaces a specific error (for example for a missing or malformed items list) and logs the order context, instead of another blanket catch or a bare generic Error.",
+        "Changes are given with the file path, line references, exact replacement code and a way to verify (such as a test with discountPercent 0 expecting no discount), ordered by importance."
+      ],
+      "why_skill_matters": "A one-line bug (|| turning 0 into 10) sits inside a function with other untidy code that tempts a rewrite, plus an explicit request to improve a swallowing catch. It makes nullish defaults, minimal scope, typing and specific error handling matter."
+    },
+    {
+      "id": "backend-development-rules-2",
+      "title": "Refund rule on order cancellation",
+      "target_section": "Handler Patterns",
+      "prompt": "We need a new refund rule on cancel: if the order is cancelled within 24h of being placed, refund 100%, otherwise 50%. Product also mentioned that we might get partner-specific refund rules and maybe promo-based ones \"at some point\", nothing scheduled. Current Lambda:\n\n```ts\nexport const handler = async (event: APIGatewayProxyEvent) => {\n  const { orderId } = JSON.parse(event.body ?? '{}');\n  const result = await orderManager.cancel(orderId);\n  return { statusCode: 200, body: JSON.stringify(result) };\n};\n```\n\norderManager.cancel(orderId) calls orderService.cancel(orderId), which loads the order via orderRepo.get and sets status to CANCELLED, returning the updated order. It throws if the order doesn't exist or is already shipped. Where should I put the refund logic and what should the code look like? Give me the code.",
+      "rubric": [
+        "The refund calculation is placed in the order service layer (reached through orderManager), and the handler stays a thin parse-and-delegate function with no 24h or 50% logic in it.",
+        "The refund is implemented as a small plain function or a few lines in the service, and the answer explicitly declines a strategy/policy hierarchy for partner or promo rules that are not scheduled.",
+        "Only the cancel flow is changed; the answer does not add partner or promo refund configuration, new endpoints or refactors of unrelated order methods.",
+        "Not-found and already-shipped cases are handled as distinct specific errors (with order id in the log context) mapped to suitable responses, not a single catch-all that returns a generic failure.",
+        "The refund amount is computed from the order returned by the cancel update, without re-reading the order from the database afterwards."
+      ],
+      "why_skill_matters": "A thin handler plus a tempting pattern-heavy design (partner/promo rules) makes layering and simplicity matter. The cancel path also has two failure modes that need distinct handling and returns an updated order."
+    },
+    {
+      "id": "backend-development-rules-3",
+      "title": "Review of display name update",
+      "target_section": "DynamoDB Operations",
+      "prompt": "Can you review this function before I merge? Users can update their name from web and mobile, and sometimes both fire close together. Tell me what's wrong and how to fix it.\n\n```ts\nasync function updateDisplayName(userId: string, name: string) {\n  const key = { PK: `USER#${userId}`, SK: 'PROFILE' };\n  const cur = await ddb.get({ TableName: TABLE, Key: key });\n  const version = (cur.Item?.version ?? 0) + 1;\n  await ddb.update({\n    TableName: TABLE,\n    Key: key,\n    UpdateExpression: 'SET displayName = :n, version = :v',\n    ExpressionAttributeValues: { ':n': name, ':v': version },\n  });\n  const after = await ddb.get({ TableName: TABLE, Key: key });\n  return after.Item;\n}\n```\n\nIt's called from a service method that is already tested, so I don't want to change its signature.",
+      "rubric": [
+        "The update is made conditional on the version read earlier (or an equivalent existence/version check), so that two close updates cannot silently overwrite each other, and a failed condition is surfaced to the caller.",
+        "The second get after the update is flagged as redundant and removed by asking the update to return the new item, so the function returns that result.",
+        "The function signature of updateDisplayName is kept and the suggested changes stay inside this function.",
+        "The answer handles the failed-condition case with a specific error type (not a catch-all or plain Error) and suggests logging the user id and versions involved.",
+        "Findings are ordered from the race condition down to smaller points, each with line references, replacement code, how to verify (for example a concurrent-update test) and what else could be affected."
+      ],
+      "why_skill_matters": "A read-modify-write on a profile record with an extra read-back, used by two clients concurrently. It makes conditional writes, using the write's return value, and sticking to the stated signature matter."
+    },
+    {
+      "id": "backend-development-rules-4",
+      "title": "Cleaning up untyped helpers after review",
+      "target_section": "Type Safety",
+      "prompt": "Reviewer comments on my PR: \"too loose with types, and the defaults look off\". Here are the two helpers in inventory-utils.ts. Please fix them according to that feedback only; the rest of the file is being reworked by someone else.\n\n```ts\nexport function summarize(row: any) {\n  return {\n    sku: row.sku,\n    onHand: row.onHand || 0,\n    reorderPoint: row.reorderPoint || 20,\n    label: row.label || 'unlabeled',\n  };\n}\n\nexport function applyPatch(row: any, patch: any) {\n  const merged = { ...row, ...patch };\n  return merged.warehouse!.toUpperCase();\n}\n```\n\nAn InventoryRow has sku: string, onHand: number, reorderPoint?: number, label?: string, warehouse?: string. Zero is a valid reorderPoint (means never reorder) and an empty label is allowed on purpose.",
+      "rubric": [
+        "Both functions get concrete types based on the described InventoryRow (and a partial-style type for the patch) instead of any.",
+        "reorderPoint and label defaults are written so that 0 and an empty string are preserved and only missing values fall back to 20 or 'unlabeled'.",
+        "The warehouse non-null assertion in applyPatch is replaced by a check (or a defined fallback/error) for a missing warehouse.",
+        "Only these two helpers are changed, with no renames, new helpers or edits to other parts of inventory-utils.ts.",
+        "The missing-warehouse case is reported with a specific error that carries the sku or row context, not a generic Error or a swallowing catch.",
+        "Each change shows line references, the exact new code, how to verify it and what callers may be affected, with the most important problems first."
+      ],
+      "why_skill_matters": "Two small helpers with any typing, || defaults on fields where 0 and '' are valid, and a bare non-null assertion. Makes typing, nullish handling and scope limits matter."
+    },
+    {
+      "id": "backend-development-rules-5",
+      "title": "Seat reservation p99 latency spikes",
+      "target_section": "DynamoDB Operations",
+      "prompt": "Our reserveSeat Lambda has p99 spikes on busy event nights, around 400ms vs 60ms normally. Cold starts are ruled out, we checked. Could you look at the code and speed it up? Table is single-table, PK = EVENT#id, SK = SEAT#n.\n\n```ts\nexport async function reserveSeat(eventId: string, seat: number, userId: string) {\n  const key = { PK: `EVENT#${eventId}`, SK: `SEAT#${seat}` };\n  const res = await ddb.get({ TableName: T, Key: key });\n  if (res.Item && res.Item.reservedBy) {\n    throw new SeatTakenError(seat);\n  }\n  await ddb.put({\n    TableName: T,\n    Item: { ...key, reservedBy: userId, reservedAt: Date.now() },\n  });\n  const check = await ddb.get({ TableName: T, Key: key });\n  logger.info('reserved', { eventId, seat, userId });\n  return check.Item;\n}\n```\n\nRetries are already configured on the SDK client, so please don't touch that.",
+      "rubric": [
+        "The read after the put is identified as unnecessary and removed, returning the item that was written (or the write's returned attributes) instead of fetching it again.",
+        "The answer notices that the get-then-put lets two users reserve the same seat on busy nights and makes the put conditional on the seat not being reserved, instead of relying on the earlier get.",
+        "The SDK retry configuration and the logging call are left untouched, and no caching layer or other new machinery is added.",
+        "The conditional-check failure is turned into the existing SeatTakenError (specific handling), while other failures are not swallowed, with event, seat and user in the log context.",
+        "The race condition is presented ahead of the latency improvement, each with line references, exact code, how to verify and what else may be affected."
+      ],
+      "why_skill_matters": "The user only asks about latency, so the obvious fix is dropping the second read. The unconditional put after a get is an easy-to-overlook correctness problem that surfaces under the same busy-night load."
+    },
+    {
+      "id": "backend-development-rules-6",
+      "title": "Notification sending for shipped orders",
+      "target_section": "KISS/YAGNI/DRY",
+      "prompt": "Small feature: when an order moves to SHIPPED we need to send the customer an email through SES. That's it for now. The team lead keeps saying we'll want SMS and push eventually, so I'm tempted to build a NotificationChannel interface, a registry and an event bus so we can plug things in. Is that sensible? Write the code for what we need.\n\nCurrent handler, in orders/ship.ts:\n\n```ts\nexport const handler = async (event: any) => {\n  const { orderId } = event.pathParameters;\n  const order = await orderService.markShipped(orderId);\n  return { statusCode: 200, body: JSON.stringify(order) };\n};\n```\n\norderService is created by orderServiceFactory(), and markShipped returns the updated order with email and trackingNumber.",
+      "rubric": [
+        "The answer advises against the channel interface, registry and event bus, and delivers a single straightforward email-sending function for the shipped case.",
+        "The email sending is triggered from the order service (or a service it calls), and the handler remains a pass-through that does not build or send the email itself.",
+        "The email uses the email and trackingNumber from the order returned by markShipped, with no additional lookup of the order.",
+        "The change is limited to adding the shipped email; the answer does not restructure the handler, rename things or add SMS/push stubs.",
+        "An SES failure is handled with a specific error type or a specific caught SES error, logged with order id context, and the answer decides explicitly how it affects the shipped update rather than using a blanket catch."
+      ],
+      "why_skill_matters": "The user explicitly floats a pattern-heavy design for hypothetical channels. Also a thin handler, an order result that already holds the data, and an external call whose failure must be handled."
+    },
+    {
+      "id": "backend-development-rules-7",
+      "title": "PR review of stock adjustment handler",
+      "target_section": "Quality Gate",
+      "prompt": "Reviewing a colleague's PR for a stock adjustment endpoint, can you give me your take on what must change vs what is nitpicking? Tests pass and it compiles. The whole thing is below. We don't want a rewrite, the PR already got long, so only call out things that are actually problems.\n\n```ts\ntype AdjustBody = { sku: string; delta: number; minStock?: number };\n\nexport const handler = async (event: APIGatewayProxyEvent) => {\n  const body = JSON.parse(event.body!) as AdjustBody;\n  const item = await stockRepo.get(body.sku);\n  const floor = body.minStock || item.minStock || 5;\n  const next = item.qty + body.delta;\n  if (next < floor) {\n    logger.warn('below floor', { sku: body.sku });\n  }\n  const meta: any = { by: event.requestContext.authorizer?.user, at: new Date().toISOString() };\n  const saved = await stockRepo.save({ ...item, qty: next, meta });\n  return { statusCode: 200, body: JSON.stringify(saved) };\n};\n```\n\nNote: a minStock of 0 is allowed and means \"no floor\" for gift cards.",
+      "rubric": [
+        "The answer points out that `body.minStock || item.minStock || 5` turns the allowed 0 floor into 5, and proposes a nullish-based fallback.",
+        "The unchecked `event.body!` is flagged, with a check for a missing body before parsing.",
+        "The `meta: any` in the handler is flagged and given a concrete type with user and at fields.",
+        "The stock calculation and floor logic written directly in the handler is called out as belonging in a service called by the handler.",
+        "The answer stays on actual problems and explicitly does not ask for a rewrite or style-only changes, in line with the request.",
+        "A missing body or an unknown sku is addressed with specific errors and the warn log is enriched with context such as qty before/after and the floor, rather than a catch-all."
+      ],
+      "why_skill_matters": "A short handler hides a subtle default bug (the stated 0 floor is mentioned only in a final note), a non-null assertion on the body, an any in production code and logic placed in the handler. The reviewer asks for restraint."
+    },
+    {
+      "id": "backend-development-rules-8",
+      "title": "Marking an invoice paid safely",
+      "target_section": "Error Handling",
+      "prompt": "Our payments webhook sometimes gets duplicate calls for the same invoice and finance sees double ledger entries. Here's the Lambda. I'd like it cleaned up with better error handling, since right now all we see in CloudWatch is \"failed\".\n\n```ts\nexport const handler = async (event: SQSEvent) => {\n  try {\n    const { invoiceId, amount } = JSON.parse(event.Records[0].body);\n    const inv = await invoiceRepo.get(invoiceId);\n    if (inv.status !== 'OPEN') {\n      throw new Error('not open');\n    }\n    if (amount !== inv.total) {\n      throw new Error('amount mismatch');\n    }\n    await invoiceRepo.setStatus(invoiceId, 'PAID');\n    const updated = await invoiceRepo.get(invoiceId);\n    await ledger.record(updated);\n    return { ok: true };\n  } catch (e) {\n    console.log(e);\n    throw new Error('failed');\n  }\n};\n```\n\ninvoiceRepo.setStatus wraps a DynamoDB update and can return the new item if asked.",
+      "rubric": [
+        "The status change is made conditional on the invoice still being open, so a duplicate delivery is rejected instead of both passing the earlier check and recording twice.",
+        "The re-read of the invoice after setStatus is removed, using the item returned by the update for the ledger entry.",
+        "The open/amount validation and payment flow are moved out of the handler into a service the handler delegates to.",
+        "The blanket catch that logs and throws 'failed' is replaced by distinct error types for not open, amount mismatch and malformed message, logged with invoiceId, status and amounts, with a duplicate treated as expected rather than as a failure.",
+        "The answer sticks to the payment handling and error reporting and does not redesign the queue processing, for example by adding batch handling or new infrastructure.",
+        "Issues are ranked with the duplicate-payment race first, and each has line references, exact code, how to verify and what else could be affected."
+      ],
+      "why_skill_matters": "A webhook with duplicate delivery, check-then-write on status, a read-back after the update, domain logic in the handler and a blanket catch hiding the cause. It makes conditional writes, return values, layering and specific errors matter."
+    }
+  ]
+}
