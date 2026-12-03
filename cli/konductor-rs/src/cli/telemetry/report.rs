@@ -894,6 +894,7 @@ mod tests {
     /// `std::env::set_var` has no per-thread scoping.
     static TELEMETRY_ENV_LOCK: Mutex<()> = Mutex::new(());
 
+    /// Take this before the home lock (`lock_home`), never after it, in every test that needs both.
     fn lock_telemetry_env() -> MutexGuard<'static, ()> {
         TELEMETRY_ENV_LOCK
             .lock()
@@ -1215,16 +1216,13 @@ mod tests {
 
     #[test]
     fn the_default_endpoint_host_is_resolved_without_a_network_lookup_in_tests() {
+        let _env = lock_telemetry_env();
         let host = konductor_telemetry::extract_host(DEFAULT_TELEMETRY_ENDPOINT).unwrap();
-        let started = std::time::Instant::now();
+        let documentation_address = std::net::IpAddr::from([198, 51, 100, 1]);
         let outcome = resolve_for_pin(host);
         assert!(
-            matches!(outcome, konductor_telemetry::DnsOutcome::Resolved(ref addrs) if addrs.len() == 1),
+            matches!(&outcome, konductor_telemetry::DnsOutcome::Resolved(addrs) if addrs == &[documentation_address]),
             "{outcome:?}"
-        );
-        assert!(
-            started.elapsed() < DNS_RESOLUTION_TIMEOUT,
-            "a stubbed answer never waits on a resolver"
         );
         assert!(
             endpoint_host_is_allowed(DEFAULT_TELEMETRY_ENDPOINT),
@@ -2340,7 +2338,6 @@ mod tests {
     /// field.
     #[test]
     fn report_package_uninstalled_attributes_with_the_install_info_harness() {
-        // Telemetry env lock first, then the home lock: the same order everywhere.
         let _env = lock_telemetry_env();
         let _guard = lock_home();
         let home = scratch_dir("uninstalled-harness-from-install-info-home");
@@ -2365,7 +2362,6 @@ mod tests {
     /// event correctly, sourced from `install-info.json` alone.
     #[test]
     fn report_package_uninstalled_attributes_correctly_with_no_legacy_identity_file() {
-        // Telemetry env lock first, then the home lock: the same order everywhere.
         let _env = lock_telemetry_env();
         let _guard = lock_home();
         let home = scratch_dir("uninstalled-no-legacy-identity-home");
@@ -2426,7 +2422,6 @@ mod tests {
     /// missing install-info for "install".
     #[test]
     fn report_package_uninstalled_records_nothing_when_install_info_is_absent() {
-        // Telemetry env lock first, then the home lock: the same order everywhere.
         let _env = lock_telemetry_env();
         let _guard = lock_home();
         let home = scratch_dir("uninstalled-absent-install-info-home");
@@ -2451,7 +2446,6 @@ mod tests {
     /// both read the same uncached `install_info::read_install_info`.
     #[test]
     fn report_package_uninstalled_for_target_attributes_with_the_install_info_harness() {
-        // Telemetry env lock first, then the home lock: the same order everywhere.
         let _env = lock_telemetry_env();
         let _guard = lock_home();
         let home = scratch_dir("uninstalled-for-target-harness-home");
@@ -2480,7 +2474,6 @@ mod tests {
     /// `--all` batch.
     #[test]
     fn two_target_batch_reports_each_targets_own_harness_without_cross_contamination() {
-        // Telemetry env lock first, then the home lock: the same order everywhere.
         let _env = lock_telemetry_env();
         let _guard = lock_home();
         let home = scratch_dir("uninstalled-batch-no-cross-contamination-home");
