@@ -1,0 +1,72 @@
+{
+  "format_version": 1,
+  "skill": "zephyr-ledger",
+  "skill_md_sha256": "b8b170bfbd5ba9f420e8b2e8cba42df9b8043d38034f101fac8205eeb93ae5f4",
+  "request_context": "A team lead wants help keeping track of choices the group made this quarter.",
+  "rules": [
+    {
+      "id": "zephyr-ledger-r01",
+      "source_quote": "Always record the decision owner in the first line of the entry.",
+      "class": "useful",
+      "outcome": "The answer says who owns each choice.",
+      "why": "Why the rule matters.",
+      "scenario_hint": "A manager asks how to write down a staffing choice so nobody argues about it later."
+    },
+    {
+      "id": "zephyr-ledger-r02",
+      "source_quote": "Name one accountable person for every open action before the entry is filed.",
+      "class": "useful",
+      "outcome": "Every open action has one named accountable person.",
+      "why": "Why the rule matters.",
+      "scenario_hint": "A lead lists follow-up actions after a planning meeting."
+    },
+    {
+      "id": "zephyr-ledger-r03",
+      "source_quote": "Mark any claim that nobody has verified as unconfirmed instead of stating it as fact.",
+      "class": "useful",
+      "outcome": "Claims nobody checked are marked as unconfirmed.",
+      "why": "Why the rule matters.",
+      "scenario_hint": "A team repeats a vendor claim they never tested."
+    },
+    {
+      "id": "zephyr-ledger-r04",
+      "source_quote": "Send disputed choices to the steering group within one working week.",
+      "class": "useful",
+      "outcome": "Disputed choices are sent to a named group with a time limit.",
+      "why": "Why the rule matters.",
+      "scenario_hint": "Two teams disagree about a tooling choice."
+    },
+    {
+      "id": "zephyr-ledger-r05",
+      "source_quote": "Close every entry with a dated follow-up question for the quarter.",
+      "class": "generic",
+      "outcome": "The answer ends with a question to revisit on a set date.",
+      "why": "Why the rule matters.",
+      "scenario_hint": "A lead asks how to make sure a vendor choice gets rechecked."
+    },
+    {
+      "id": "zephyr-ledger-r06",
+      "source_quote": "File only complete entries.",
+      "class": "generic",
+      "outcome": "The answer is complete enough to file without further edits.",
+      "why": "Why the rule matters.",
+      "scenario_hint": "Any request for a written record."
+    },
+    {
+      "id": "zephyr-ledger-r07",
+      "source_quote": "Prefer short paragraphs over nested bullet lists in the entry body.",
+      "class": "style",
+      "outcome": "The answer uses short paragraphs instead of nested lists.",
+      "why": "Why the rule matters.",
+      "scenario_hint": "A team asks for a template for recording a tooling choice."
+    },
+    {
+      "id": "zephyr-ledger-r08",
+      "source_quote": "List every alternative.",
+      "class": "useful",
+      "outcome": "The answer lists every alternative that was ever considered.",
+      "why": "Why the rule matters.",
+      "scenario_hint": "A team asks for the full history of a choice."
+    }
+  ]
+}

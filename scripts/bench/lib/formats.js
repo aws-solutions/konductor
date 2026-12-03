@@ -42,6 +42,10 @@ const LIMITS = Object.freeze({
   // "names a rule's quote" check. 12 is the length of the shortest checklist item. The length is counted on the
   // trimmed text (normalizeForMatch), the value that is matched against prompts, so padding with spaces cannot pass.
   minQuoteChars: 12,
+  // The ends of the 1 to 5 judge scale (judge-scale.js SCORE_MIN and SCORE_MAX, which this file cannot load without a
+  // cycle). A trim threshold outside it would drop nothing or everything, so a recorded one must lie inside.
+  minThreshold: 1,
+  maxThreshold: 5,
 });
 
 const RULE_CLASSES = Object.freeze(['useful', 'style', 'generic']);
@@ -101,6 +105,21 @@ const createStringCheck =
       );
     else if (pattern && !pattern.test(value))
       errors.push(`${fieldPath}: ${hint}`);
+  };
+/** A finite number from `min` to `max`, and a whole number when `whole` is set. */
+const createNumberCheck =
+  ({ min, max = Infinity, whole = false }) =>
+  (value, fieldPath, errors) => {
+    if (typeof value !== 'number' || !Number.isFinite(value))
+      return void errors.push(`${fieldPath}: must be a number`);
+    if (whole && !Number.isInteger(value))
+      errors.push(`${fieldPath}: must be a whole number`);
+    else if (value < min || value > max)
+      errors.push(
+        max === Infinity
+          ? `${fieldPath}: must be at least ${min}, got ${value}`
+          : `${fieldPath}: must be from ${min} to ${max}, got ${value}`,
+      );
   };
 const checkBoolean = (value, fieldPath, errors) => {
   if (typeof value !== 'boolean')
@@ -427,9 +446,30 @@ const SCENARIO = createShapeCheck(
   { why_skill_matters: checkText },
 );
 
+// A run id becomes a folder name (layout.js), so it follows the same rule as a task id.
+const RUN_ID_HINT =
+  'must be a run id usable in a file name: letters, digits, ".", "_" and "-", starting with a letter or digit, no ".."';
+const checkRunId = createStringCheck({
+  pattern: SAFE_SEGMENT,
+  hint: RUN_ID_HINT,
+});
+/** One trim of this batch (trim.js): the run that decided it, the settings it used and the tasks it removed. */
+const TRIM = createShapeCheck({
+  run_id: checkRunId,
+  threshold: createNumberCheck({
+    min: LIMITS.minThreshold,
+    max: LIMITS.maxThreshold,
+  }),
+  min_per_batch: createNumberCheck({ min: LIMITS.minScenarios, whole: true }),
+  date: checkDay,
+  dropped: createArrayCheck(checkTaskId, { min: 1 }),
+});
+
 /**
  * context: { skill, batch } expected values (the folder and the file name), { rules } the parsed rules
  * file. With rules, a prompt that names the skill, a rule id or a rule's quote is refused.
+ *
+ * `trims` is optional: a file that was never trimmed, or was trimmed before trims were recorded, has none.
  */
 const validateTasks = makeValidator(
   {
@@ -441,7 +481,7 @@ const validateTasks = makeValidator(
     rules_sha256: checkSha256Hex,
     scenarios: createArrayCheck(SCENARIO, { min: LIMITS.minScenarios }),
   },
-  {},
+  { trims: createArrayCheck(TRIM) },
   (tasksFile, context, errors) => {
     if (context.skill !== undefined && tasksFile.skill !== context.skill)
       errors.push(
@@ -461,6 +501,21 @@ const validateTasks = makeValidator(
       errors.push(
         `scenarios: ids ${quoteAll(group)} differ only in case; a file system that ignores case would give them one file`,
       );
+    if (tasksFile.trims) {
+      // A task a trim dropped is gone from the file for good: listing it twice, or beside the tasks that stayed,
+      // means the history and the tasks disagree.
+      const dropped = tasksFile.trims.flatMap((trim) => trim.dropped);
+      const staying = new Set(
+        tasksFile.scenarios.map((scenario) => scenario.id),
+      );
+      for (const id of findDuplicates(dropped))
+        errors.push(`trims: task "${id}" is recorded as dropped twice`);
+      for (const id of new Set(dropped))
+        if (staying.has(id))
+          errors.push(
+            `trims: task "${id}" is recorded as dropped but is still in scenarios`,
+          );
+    }
     tasksFile.scenarios.forEach((scenario, index) => {
       const promptPath = `scenarios[${index}].prompt`;
       if (countWords(scenario.prompt) < LIMITS.minPromptWords)
@@ -701,7 +756,10 @@ function loadChecked(kind, file, context = {}) {
 
 module.exports = {
   BUCKETS,
+  BUCKET_OF_CLASS,
   LIMITS,
+  RULE_CLASSES,
+  SKILL_NAME,
   FormatError,
   validateRules,
   validateTasks,
@@ -710,4 +768,9 @@ module.exports = {
   validateManifest,
   MANIFEST_KEY,
   loadChecked,
+  // The text checks behind "a prompt must not name the skill, a rule or a rule id", shared with the baseline writer so
+  // that what it accepts cannot drift from what this reader accepts.
+  normalizeForMatch,
+  hasToken,
+  namesSkill,
 };

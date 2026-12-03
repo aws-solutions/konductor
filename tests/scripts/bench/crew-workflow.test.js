@@ -99,6 +99,7 @@ const REPORT = {
   exit_code: 0,
   report_md: `${REPO}/bench/out/r1/report.md`,
   report_json: `${REPO}/bench/out/r1/report.json`,
+  report_html: `${REPO}/bench/out/r1/report.html`,
   controls_status: 'NONE',
   labels_published: true,
   labels: { 'brew-log': 'no change' },
@@ -190,6 +191,66 @@ test('the workflow source names no machine path, account id, profile, role or cr
 // ---- the loop ---------------------------------------------------------------------------------------------------
 
 test(
+  'a report that built the page names it in the outcome; one that did not says the page was not written and why',
+  needsPython,
+  () => {
+    const html = `${REPO}/bench/out/r1/report.html`;
+    const head = `controls NONE; labels brew-log: no change; report ${REPO}/bench/out/r1/report.md`;
+    const withPage = runWorkflow(GOOD, {
+      report: { ...REPORT, report_html: html },
+    });
+    assert.equal(withPage.result.status, 'OK');
+    assert.equal(withPage.result.reason, `${head} and page ${html}`);
+    const withoutPage = runWorkflow(GOOD, {
+      report: {
+        ...REPORT,
+        report_html: '',
+        report_html_error: 'TypeError: page bug',
+      },
+    });
+    assert.equal(withoutPage.result.status, 'OK');
+    assert.equal(
+      withoutPage.result.reason,
+      `${head}; page not written: TypeError: page bug`,
+    );
+    const noReason = runWorkflow(GOOD, {
+      report: { ...REPORT, report_html: '' },
+    });
+    assert.equal(
+      noReason.result.reason,
+      `${head}; page not written: no reason given`,
+    );
+  },
+);
+
+test(
+  'a page that was not written is named on a run that ended in a STOP, and on one whose labels are withheld',
+  needsPython,
+  () => {
+    const noPage = {
+      ...REPORT,
+      report_html: '',
+      report_html_error: 'RangeError: too long',
+    };
+    const stopped = runWorkflow(GOOD, {
+      next: [stopReply('spend', 'projected $31.20 is above max_usd $30.00')],
+      report: noPage,
+    });
+    assert.equal(
+      stopped.result.reason,
+      'STOP spend: projected $31.20 is above max_usd $30.00; page not written: RangeError: too long',
+    );
+    const withheld = runWorkflow(GOOD, {
+      report: { ...noPage, controls_status: 'FAIL', labels_published: false },
+    });
+    assert.equal(
+      withheld.result.reason,
+      `STOP controls: controls FAIL; labels withheld, read ${REPORT.report_md}; page not written: RangeError: too long`,
+    );
+  },
+);
+
+test(
   'a run: next names a job, the job is launched and waited for, next says done, then the report',
   needsPython,
   () => {
@@ -205,7 +266,7 @@ test(
     assert.equal(out.result.status, 'OK');
     assert.equal(
       out.result.reason,
-      `controls NONE; labels brew-log: no change; report ${REPO}/bench/out/r1/report.md`,
+      `controls NONE; labels brew-log: no change; report ${REPO}/bench/out/r1/report.md and page ${REPORT.report_html}`,
     );
     assert.equal(out.result.passes, 2);
     assert.deepEqual(out.result.inputs, {
@@ -1055,6 +1116,8 @@ test(
           exit_code: 'number',
           report_md: 'string',
           report_json: 'string',
+          report_html: 'string',
+          report_html_error: 'string',
           controls_status: 'string',
           labels_published: 'boolean',
           labels: 'object',

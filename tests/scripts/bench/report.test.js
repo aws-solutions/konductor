@@ -560,6 +560,221 @@ test('controls: FAIL withholds the suggested verdicts with the labels; report.js
     /\| `helps-skill` \| withheld \(controls: FAIL\) \| withheld \|/,
   );
   assert.doesNotMatch(md, /Suggested verdict: \*\*/);
+  assert.match(
+    md,
+    /\| `helps-skill` \| withheld \(controls: FAIL\) \| withheld \| withheld \| 16 of 16 \|/,
+    'the NO DATA reason is part of the label and is withheld; the loaded count is not',
+  );
+});
+
+test('the label table shows the loaded count and the short NO DATA reason, and report.json holds both', () => {
+  // Batch b3 has no judge job, so helps-skill is NO DATA with the reason "not read".
+  const noData = entryOf('helps-skill', {
+    label: { batches: ['b1', 'b2', 'b3'] },
+  });
+  const summary = report.buildReport({
+    runId: 'r1',
+    generatedAt: GENERATED_AT,
+    skills: [entryOf('harm-skill'), noData],
+    readings: readingsWith('conventions-skill'),
+  });
+  assert.equal(summary.skills[0].no_data_reason, null);
+  assert.deepEqual(summary.skills[0].with_loaded, {
+    loaded: 16,
+    attempted: 16,
+    unknown: 0,
+  });
+  assert.equal(summary.skills[1].no_data_reason, 'not read');
+  const md = report.renderReportMarkdown(summary);
+  assert.match(
+    md,
+    /\| Skill \| Label \| Suggested verdict \| No data because \| With loaded \(A\) \| A gap \|/,
+  );
+  assert.match(
+    md,
+    /\| `harm-skill` \| \*\*harm\*\* \| prune \| n\/a \| 16 of 16 \|/,
+  );
+  assert.match(
+    md,
+    /\| `helps-skill` \| \*\*NO DATA\*\* \| no data \| not read \| 16 of 16 \|/,
+  );
+  // A skill that could not be read has no loaded count.
+  const gone = {
+    label: labelSkill({
+      summary: { skill: 'gone-skill', error: 'no judge job' },
+      batches: BATCHES,
+    }),
+    summary: { skill: 'gone-skill', error: 'no judge job' },
+    details: report.skillDetails({
+      summary: { skill: 'gone-skill', error: 'no judge job' },
+    }),
+  };
+  const missing = report.renderReportMarkdown(
+    report.buildReport({
+      runId: 'r1',
+      generatedAt: GENERATED_AT,
+      skills: [gone],
+      readings: readingsWith('conventions-skill'),
+    }),
+  );
+  assert.match(
+    missing,
+    /\| `gone-skill` \| \*\*NO DATA\*\* \| no data \| not read \| n\/a \|/,
+  );
+  // A with answer that is missing or stale is shown as unknown, never as loaded.
+  const withUnknown = report.buildReport({
+    runId: 'r1',
+    generatedAt: GENERATED_AT,
+    skills: [entryOf('harm-skill')],
+    readings: readingsWith('conventions-skill'),
+  });
+  withUnknown.skills[0].with_loaded = { loaded: 11, attempted: 16, unknown: 5 };
+  assert.match(
+    report.renderReportMarkdown(withUnknown),
+    /\| `harm-skill` \| \*\*harm\*\* \| prune \| n\/a \| 11 of 16, 5 unknown \|/,
+  );
+});
+
+// ---- the trims of a skill's task bank ----------------------------------------------------------------------------------
+
+const trimOf = (overrides = {}) => ({
+  run_id: 'run-1',
+  threshold: 4.8,
+  min_per_batch: 5,
+  date: '2026-12-02',
+  dropped: ['t1'],
+  ...overrides,
+});
+const batchesWith = (trimsByBatch) =>
+  Object.entries(trimsByBatch).map(([batch, trims]) => ({
+    batch,
+    tasks: trims ? { trims } : {},
+  }));
+
+test('trimHistory: a baseline with no trims has an empty history', () => {
+  assert.deepEqual(report.trimHistory([]), []);
+  assert.deepEqual(report.trimHistory(batchesWith({ b1: null, b2: null })), []);
+});
+
+test('trimHistory: the entries one trim wrote in several batches are one trim, listed by batch', () => {
+  const history = report.trimHistory(
+    batchesWith({
+      b1: [trimOf({ dropped: ['a', 'b'] })],
+      b2: [trimOf({ dropped: ['c'] })],
+      b3: null,
+    }),
+  );
+  assert.deepEqual(history, [
+    {
+      run_id: 'run-1',
+      date: '2026-12-02',
+      threshold: 4.8,
+      min_per_batch: 5,
+      dropped: { b1: ['a', 'b'], b2: ['c'] },
+    },
+  ]);
+});
+
+test('trimHistory: trims of different runs, or with other settings, stay apart and come oldest first', () => {
+  const history = report.trimHistory(
+    batchesWith({
+      b1: [
+        trimOf({ run_id: 'run-2', date: '2026-12-09', dropped: ['d'] }),
+        trimOf({ run_id: 'run-1', date: '2026-11-17', dropped: ['a'] }),
+      ],
+      b2: [
+        trimOf({ run_id: 'run-1', date: '2026-11-17', dropped: ['b'] }),
+        trimOf({
+          run_id: 'run-1',
+          date: '2026-11-17',
+          threshold: 4.9,
+          dropped: ['c'],
+        }),
+      ],
+    }),
+  );
+  assert.deepEqual(
+    history.map((trim) => [trim.run_id, trim.date, trim.threshold]),
+    [
+      ['run-1', '2026-11-17', 4.8],
+      ['run-1', '2026-11-17', 4.9],
+      ['run-2', '2026-12-09', 4.8],
+    ],
+  );
+  assert.deepEqual(history[0].dropped, { b1: ['a'], b2: ['b'] });
+});
+
+test('trimHistory: trims of one day keep the order the task files list them in, whichever batch comes first', () => {
+  const sameDay = (runId, dropped) =>
+    trimOf({ run_id: runId, date: '2026-12-02', dropped });
+  // Batch a was trimmed by run-z only; batch b by run-a and then run-z. So run-a came first.
+  const runs = (batches) =>
+    report.trimHistory(batches).map((trim) => trim.run_id);
+  const a = [sameDay('run-z', ['x'])];
+  const b = [sameDay('run-a', ['y']), sameDay('run-z', ['z'])];
+  assert.deepEqual(runs(batchesWith({ a, b })), ['run-a', 'run-z']);
+  assert.deepEqual(runs(batchesWith({ b, a })), ['run-a', 'run-z']);
+  // Run ids that sort the other way round are not reordered by their names.
+  const c = [sameDay('run-z', ['x']), sameDay('run-a', ['y'])];
+  assert.deepEqual(runs(batchesWith({ c })), ['run-z', 'run-a']);
+});
+
+test('trimHistory: files that disagree on the order of two same-day trims give key order, not a failure', () => {
+  const sameDay = (runId, dropped) =>
+    trimOf({ run_id: runId, date: '2026-12-02', dropped });
+  const first = [sameDay('run-b', ['x']), sameDay('run-a', ['y'])];
+  const second = [sameDay('run-a', ['z']), sameDay('run-b', ['w'])];
+  const runs = (batches) =>
+    report.trimHistory(batches).map((trim) => trim.run_id);
+  assert.deepEqual(runs(batchesWith({ first, second })), ['run-a', 'run-b']);
+  assert.deepEqual(runs(batchesWith({ second, first })), ['run-a', 'run-b']);
+});
+
+test('a skill with trims gets one Trims line in its section, and report.json holds them; a skill with none gets no line', () => {
+  const trimmed = entryOf('helps-skill');
+  trimmed.trims = report.trimHistory(
+    batchesWith({
+      b1: [trimOf({ dropped: ['a', 'b'] })],
+      b2: [trimOf({ dropped: ['c'] })],
+    }),
+  );
+  const summary = report.buildReport({
+    runId: 'r1',
+    generatedAt: GENERATED_AT,
+    skills: [trimmed, entryOf('harm-skill')],
+    readings: readingsWith('conventions-skill'),
+  });
+  assert.deepEqual(summary.skills[0].trims, trimmed.trims);
+  assert.deepEqual(summary.skills[1].trims, [], 'the default is no trims');
+  const md = report.renderReportMarkdown(summary);
+  const lines = md.split('\n').filter((line) => line.startsWith('- Trims:'));
+  assert.deepEqual(lines, [
+    '- Trims: run `run-1` on 2026-12-02 dropped 3 tasks (threshold 4.8, at least 5 per batch).',
+  ]);
+  const helpsSection = md.slice(
+    md.indexOf('## helps-skill'),
+    md.indexOf('## harm-skill'),
+  );
+  assert.ok(helpsSection.includes('- Trims:'), 'the line is in its skill');
+});
+
+test('the Trims line says task for one and prints a run id on one line, as for any free text', () => {
+  const trimmed = entryOf('helps-skill');
+  trimmed.trims = [
+    {
+      ...trimOf({ run_id: 'run`x' }),
+      dropped: { b1: ['a'] },
+    },
+  ];
+  const md = report.renderReportMarkdown(
+    report.buildReport({
+      runId: 'r1',
+      generatedAt: GENERATED_AT,
+      skills: [trimmed],
+      readings: readingsWith('conventions-skill'),
+    }),
+  );
+  assert.match(md, /- Trims: run `run'x` on 2026-12-02 dropped 1 task \(/);
 });
 
 test('the suggested verdicts: a summary table before the labels, a column, and a verdict and action per skill', () => {

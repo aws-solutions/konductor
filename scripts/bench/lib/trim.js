@@ -34,6 +34,12 @@
  * After a trim the run's report no longer matches the baselines (fewer tasks), so the next trim of that run is refused
  * as stale until `report` is run again, and the message says the run was trimmed already.
  *
+ * The history. Each task file the trim rewrites gains one entry in its optional `trims` list: { run_id, threshold,
+ * min_per_batch, date, dropped: [task ids of that batch] }, so a later report can say which trims a skill's task bank
+ * went through. It lives in the task file because that file is the one the trim already rewrites, the manifest already
+ * hashes and formats.js already checks; a separate file would be a new kind of baseline file for the layout, the
+ * manifest and the loader. A batch the trim leaves alone gets no entry. `--dry-run` writes nothing, so it records nothing.
+ *
  * Rules and items. A task holds the checklist items of reading B, each tagged with a rule in its bucket file. Dropping a
  * task can leave a batch with no item for a rule (`rules_emptied` in the printed line names those); reading B pools
  * the batches, so that is allowed as long as another batch of the skill still has an item for the rule.
@@ -287,7 +293,8 @@ const emptiedRules = (before, after) =>
  * `files` holds only the task and bucket files that change, already checked against their formats; `before` is the
  * text the plan was made from, which applyChanges compares with the file just before it replaces it. `kept_ids` is
  * there with `listKept`. `rules_emptied` lists the rules whose last item in the batch leaves with the dropped
- * tasks. Throws UsageError when a rule would have no item left in any batch of its skill.
+ * tasks. Each rewritten task file also gets its `trims` entry for this trim, dated `date` (YYYY-MM-DD). Throws
+ * UsageError when a rule would have no item left in any batch of its skill.
  */
 function planTrim({
   layout,
@@ -296,6 +303,7 @@ function planTrim({
   outcomeJobs,
   threshold,
   minPerBatch,
+  date,
   listKept = false,
 }) {
   const summary = {};
@@ -354,6 +362,16 @@ function planTrim({
       const nextTasks = {
         ...tasks,
         scenarios: tasks.scenarios.filter((scenario) => keep.has(scenario.id)),
+        trims: [
+          ...(tasks.trims || []),
+          {
+            run_id: layout.runId,
+            threshold,
+            min_per_batch: minPerBatch,
+            date,
+            dropped: decision.dropped.map((entry) => entry.id),
+          },
+        ],
       };
       const nextBuckets = {
         ...buckets,
@@ -527,6 +545,7 @@ function runTrim({
     outcomeJobs,
     threshold,
     minPerBatch,
+    date: new Date(now()).toISOString().slice(0, 10),
     listKept,
   });
   const result = {
