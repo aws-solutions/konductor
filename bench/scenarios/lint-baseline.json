@@ -1,7 +1,6 @@
 {
   "_comment": "Known `scenarios lint` findings, each with the DEBT row that tracks it. Shrink-only: a fixed finding must be removed (the lint fails on a stale entry); never add one for a new task. Rules: bench/scenarios/lint.js and lint-files.js.",
   "known": {
-    "probe-coverage-no-yes|judge-share|checks": "D-81",
     "probe-coverage-no-yes|rubric-count|rubric": "D-225 (FW-31: under 3 judged criteria on 2026-11-23; FW-32 rewrites the LITE ones)",
     "probe-e2e-caller-answer|judge-share|checks": "D-81",
     "probe-e2e-caller-answer|rubric-count|rubric": "D-225 (FW-31: under 3 judged criteria on 2026-11-23; FW-32 rewrites the LITE ones)",

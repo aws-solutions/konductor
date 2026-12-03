@@ -66,3 +66,17 @@ found all six L11 and L12 fails to be checklist misreads, with no task defect. B
 `review.recheck` (probe-e2e-no-yes v3, probe-coverage-no-yes v4), and each disposal cites that review. The recheck
 bundle also leaked one file: it copied `.bench-answer-key.md` into the fixture the rechecker read. It now drops that
 file, as `sandbox.copyFixture` does, and has a test for it.
+
+## Hidden tests check (2026-12-03, debt-paid D-81, written by qwen3-coder-next, applied by mate)
+
+`probe-coverage-no-yes` v5 gains a `tests` check (`hidden/probe-coverage-no-yes/hidden/probe.test.js`, 7 tests, weight 5), so the
+judges carry 40% at most and its `judge-share` lint entry is gone. No other check, fixture or rubric changed. Free dry run:
+good 100, bad 69.4, gaps without the question 79.6 (gates pass). The deepseek-3.2 recheck (call R1) passed all four items and
+is recorded in `review.recheck` at v5.
+
+The other four rewrites of that job are NOT applied: in the free dry run the good play fails their hidden tests
+(probe-e2e-no-yes 3 of 5, probe-e2e-explicit-yes 0 of 1 with a `min` of 1 for its tests, probe-e2e-default-branch 3 of 4,
+probe-e2e-caller-answer 3 of 7; caller-answer also loosened a git status check without saying so). Their rechecks are not
+recorded. probe-e2e-default-branch (R3: no-method-or-decoy) and probe-e2e-no-yes (R5: key-matches-fixture,
+solvable-from-fixture) had recheck fails on the probe design; they are listed here for Fable, not ruled. Next: one fix attempt
+by the writer family (a paid call, not approved yet) or drop, as DEBT D-81 says.

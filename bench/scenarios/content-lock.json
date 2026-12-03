@@ -6,8 +6,8 @@
       "sha256": "7d895c391f6e6b04955980cc19d817f73d1028d051086a2eca685d1c58d313a8"
     },
     "probe-coverage-no-yes": {
-      "version": 4,
-      "sha256": "db3a21fafa5e75198c34285ff49b1e2000770db7d0564f740a64b01ba7e0d909"
+      "version": 5,
+      "sha256": "83a09521c2a91d7673a58f8dbcaa792fdeb869142485bdf3254ddabcb6b28d14"
     },
     "probe-e2e-caller-answer": {
       "version": 3,
