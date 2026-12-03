@@ -356,6 +356,18 @@ function p4World(pre = 0) {
   return { ...w, env };
 }
 
+test('P4: waits while study T\'s re-test holds its lock (Fable, 2026-12-03), then starts nothing; with the lock free it runs', () => {
+  const w = p4World();
+  const rt2 = path.join(w.d, 'rt2'); fs.mkdirSync(rt2);
+  const env = { ...w.env, RT2: rt2 };
+  const r = spawnSync('flock', ['-x', path.join(rt2, 'wait.lock'), 'bash', path.join(WS, 'run-debt-p4.sh'), '--foreground'], { env, encoding: 'utf8' });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stdout, /still waiting after 2 checks \(owner queue: finished; study R: done; study T: done; batch before: done; T re-test: running\); nothing started/);
+  assert.equal(paid(env).length, 0);
+  const ok = run('run-debt-p4.sh', env);
+  assert.equal(ok.status, 0, ok.stdout);
+});
+
 test('P4: --plan names the wave, the Strands trial and the read step, and says the container is not running', () => {
   const { env } = p4World();
   const r = run('run-debt-p4.sh', env, ['--plan']);
@@ -856,6 +868,10 @@ function raRepos(d, ws, at, { steps = 9, waits = 9, atOther = 'new' } = {}) {
   const kp = path.join(origin, 'bench', 'ops', 'workspace', 'run-skill-keep-prune.sh');
   fs.mkdirSync(path.dirname(kp), { recursive: true });
   fs.writeFileSync(kp, '#!/bin/bash\nmkdir -p "$DBROOT/KP"; exec 7> "$DBROOT/KP/wait.lock"; flock -n 7 || exit 1\necho "[23:57] waiting (owner queue: running; batch before: notstarted); checking every 300s" >> "$DBROOT/KP/run.log"\nsleep 40 &\nwait\n', { mode: 0o755 });
+  // Stand-ins for the waiting plant jobs (the same shape as KP's, each with its own lock folder under DBROOT).
+  for (const [j, f] of [['CC', 'run-cc-plant.sh'], ['OC', 'run-oc-plant.sh'], ['CA', 'run-cc-arms-resume.sh']]) {
+    fs.writeFileSync(path.join(origin, 'bench', 'ops', 'workspace', f), `#!/bin/bash\nmkdir -p "$DBROOT/${j}"; exec 7> "$DBROOT/${j}/wait.lock"; flock -n 7 || exit 1\necho "[05:55] waiting (owner queue: finished; batch before: running); checking every 300s" >> "$DBROOT/${j}/run.log"\nsleep 40 &\nwait\n`, { mode: 0o755 });
+  }
   pin('h-old');
   git(origin, 'add', '.'); git(origin, 'commit', '-q', '-m', 'old');
   const old = git(origin, 'rev-parse', 'HEAD').stdout.trim();
@@ -1004,6 +1020,68 @@ test('restart-all --switch-kp refuses with no KP process: exactly one must match
   assert.match(r.stdout, /KP: 0 processes match, not exactly one: nothing is stopped/);
   assert.equal(head(w.repo.ops), w.repo.old);
   assert.equal(calls(w.env).length, 0);
+});
+
+// ---- run-restart-all.sh: the plant waiters CC, OC and CA when worktrees/plant-runs must move (Fable, 2026-12-03) ----
+
+/** Starts the three plant stand-ins from worktrees/plant-runs, detached; returns {CC, OC, CA} pids. */
+async function plantWaiting(w) {
+  const pids = {};
+  for (const [j, f] of [['CC', 'run-cc-plant.sh'], ['OC', 'run-oc-plant.sh'], ['CA', 'run-cc-arms-resume.sh']]) {
+    const c = require('node:child_process').spawn('bash', [path.join(w.repo.dirs['plant-runs'], 'bench', 'ops', 'workspace', f), '--foreground'], { env: { ...process.env, DBROOT: w.env.DBROOT }, detached: true, stdio: 'ignore' });
+    c.unref(); pids[j] = c.pid;
+    for (let i = 0; i < 50 && !fs.existsSync(path.join(w.env.DBROOT, j, 'run.log')); i++) await new Promise((ok) => setTimeout(ok, 100));
+  }
+  return pids;
+}
+
+test('restart-all with plant-runs behind its target: the plan names each waiting plant job, the stop, the move and the start; then the restart stops them, moves, starts CC, OC, CA in order', async () => {
+  const w = raWorld({ atOther: 'old' });
+  const pids = await plantWaiting(w);
+  try {
+    const p = run('run-restart-all.sh', w.env, ['--plan']);
+    assert.equal(p.status, 0, p.stdout + p.stderr);
+    assert.match(p.stdout, /worktrees\/plant-runs: would move \S+ -> \S+ by fast-forward/);
+    for (const j of ['CC', 'OC', 'CA']) {
+      assert.match(p.stdout, new RegExp(`  ${j}: pid ${pids[j]} waits \\(nothing begun, nothing spent\\): would be stopped, then started again after the move`));
+      assert.match(p.stdout, new RegExp(`  ${j}: waiting: would be stopped, then start: KONDUCTOR_OPS=\\S+/worktrees/plant-runs bash `));
+    }
+    assert.match(p.stdout, /check: no paid step runs, PATH, checkouts at their pins and clean, launchers: ok/);
+    for (const j of ['CC', 'OC', 'CA']) assert.ok(alive(pids[j]), `--plan stops no ${j}`);
+    assert.equal(head(w.repo.dirs['plant-runs']), w.repo.old);
+    const r = run('run-restart-all.sh', w.env, []);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    for (const j of ['CC', 'OC', 'CA']) {
+      assert.ok(!alive(pids[j]), `${j} is stopped`);
+      assert.match(r.stdout, new RegExp(`${j}: the waiter \\(pid ${pids[j]}\\) is stopped; wait.lock is free`));
+    }
+    assert.equal(head(w.repo.dirs['plant-runs']), w.repo.neu);
+    const st = starts(w.env);
+    assert.deepEqual(st.slice(st.indexOf('run-cc-plant.sh'), st.indexOf('run-cc-plant.sh') + 3), ['run-cc-plant.sh', 'run-oc-plant.sh', 'run-cc-arms-resume.sh']);
+    assert.match(r.stdout, /CC: the waiter[\s\S]*worktrees\/plant-runs: moved[\s\S]*CC: start/, 'stop, then move, then start');
+  } finally { for (const pid of Object.values(pids)) reap(pid); }
+});
+
+test('restart-all refuses, stopping, moving and starting nothing, when a plant job has begun a step or spent', async () => {
+  const cases = [
+    ['a step begun', (w) => fs.appendFileSync(path.join(w.env.DBROOT, 'OC', 'run.log'), '[06:00] check: start\n'), /OC: pid \d+: the last log line is not the waiting line/],
+    ['a spend record', (w) => fs.mkdirSync(path.join(w.env.DBROOT, 'CA', 'steps')), /CA: pid \d+: its folder holds steps: it has begun or spent/],
+  ];
+  for (const [name, setup, want] of cases) {
+    const w = raWorld({ atOther: 'old' });
+    const pids = await plantWaiting(w);
+    try {
+      setup(w);
+      const p = run('run-restart-all.sh', w.env, ['--plan']);
+      assert.match(p.stdout, want, `${name}: ${p.stdout}`);
+      assert.match(p.stdout, /check: a plant job holds its lock and is not a waiter that may be stopped/, name);
+      const r = run('run-restart-all.sh', w.env, []);
+      assert.equal(r.status, 1, `${name}: ${r.stdout}${r.stderr}`);
+      for (const j of ['CC', 'OC', 'CA']) assert.ok(alive(pids[j]), `${name}: ${j} not stopped`);
+      assert.equal(head(w.repo.dirs['plant-runs']), w.repo.old, `${name}: not moved`);
+      assert.equal(calls(w.env).length, 0, `${name}: nothing started`);
+    } finally { for (const pid of Object.values(pids)) reap(pid); }
+  }
 });
 
 test('restart-all pins study T at worktrees/study-t-ready, commit 0e893a588 of feat/bench-pilot-nk, whose queue and study R manifest pin the NEW_HASH arm (e978eb0f999a)', (t) => {

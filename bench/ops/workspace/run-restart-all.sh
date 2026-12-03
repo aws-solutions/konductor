@@ -60,6 +60,10 @@
 # and P4 refused). The planned partial end of feat (ab17249fa) is laid on debt-batches' commit as 37f9adc6e (crew/mate/debt-batches-d334, a
 # fast-forward of 252f7740b): a cap refusal ends the job partial (exit 4), db_step records it done (partial) and the batch goes on.
 # Only worktrees/debt-batches moves.
+# Eighth restart (2026-12-03, Fable AGREE with changes on the P3 partial fix): debt-batches moves 37f9adc6e to 27c4bb2ce (a done mark
+# names every call whose kiro-cli exit was not 0; a batch waits while study T's re-test runs), and worktrees/plant-runs moves 74855cfcb
+# to 387402af4, the same planned partial end on crew/mate/plant-runs-svc. The CC, OC and CA waiters run from it, so they are stopped first (see
+# PLANT_JOBS), the checkout moves by fast-forward, and they start again in order.
 # NEW_HASH is the pass 9 arm e978eb0f999a (built 2026-12-01 from the stack top 289ceaabc, PR 430; pass 8 57e487c3199a is retired and moves aside); NEW_Q and NEW_T hold it. The
 # owner runs this only after Fable's AGREE FREEZE of that hash; set to PENDING, the restart refuses.
 # Test overrides (each needs a test OWN_LOCK, D-332): RA_KP_TO, RA_KP_WORK (--switch-kp), RA_QSTART_WAIT, RA_OLD, RA_OLD_T, RA_NEW_Q, RA_NEW_T, RA_NEW_HASH, RA_FU,
@@ -77,8 +81,8 @@ OLD_T=${RA_OLD_T:-f85074435d36f6488f97699ce5ed89e2d1975c75}
 NEW_Q=${RA_NEW_Q:-f61f2a81c9441d91be12c19c1192436a6beda416}
 NEW_T=${RA_NEW_T:-0e893a58834480d66be191aa30c35380aff093ad}
 NEW_R=${RA_NEW_R:-5d70d484c946b5c6f268155f8de18625fd1389e0}
-NEW_DB=${RA_NEW_DB:-37f9adc6ecae20cbfa2786f66744b3eb64f9e004}
-NEW_PR=${RA_NEW_PR:-74855cfcb9c847f2a304671e885c0b9f770d116f}
+NEW_DB=${RA_NEW_DB:-27c4bb2ce1a58ea95686558b50bad09b70981b0e}
+NEW_PR=${RA_NEW_PR:-387402af45a71182444c03f0bdad5dd74f08487f}
 # RA_SAFE: the files a move may change under a study's finished runs (the kiro-cli preflight retry), one extended regex.
 RA_SAFE='^bench/(plugins/kiro-cli/harness[.]js|runner/lib/login-check[.]js|runner/lib/transient[.]js|runner/test/kiro-preflight-retry[.]test[.]js|sdk/index[.]js)$'
 NEW_CTX=${RA_NEW_CTX:-d3954d9b9328855df2374526e53388096733a312}
@@ -176,6 +180,55 @@ ra_job_held() {
   if [ "$1" = plant ]; then for b in CC OC CA; do held "$DBROOT/$b/wait.lock" && return 0; done; return 1; fi
   held "$(ra_job_lock "$1")"
 }
+# The plant jobs CC, OC and CA run from worktrees/plant-runs. Their waiters are live bash processes that read their script while it runs,
+# so that checkout never moves under them (Fable, 2026-12-03). When it must move and some of them wait, the restart stops exactly those
+# waiters first, moves the checkout, and starts the jobs again in order. A waiter is stopped only when, for its job: exactly one process
+# runs the job's script from worktrees/plant-runs; the last line of its log is the waiting line; its folder holds nothing but run.log and
+# wait.lock (no step begun, nothing spent); and no other process runs from worktrees/plant-runs. Else the restart refuses.
+PLANT_JOBS='CC OC CA'
+# ra_plant_switch: true when worktrees/plant-runs must move and a plant job holds its wait.lock.
+ra_plant_switch() {
+  [ "$(git -C "$WS/worktrees/plant-runs" rev-parse HEAD 2> /dev/null)" != "$NEW_PR" ] && ra_job_held plant
+}
+# ra_plant_pids JOB: the pids that run JOB's script from worktrees/plant-runs, one a line.
+ra_plant_pids() {
+  local s
+  s=$(awk -v j="$1" '$1 == j { print $3 }' <<< "$JOBS")
+  pgrep -f "$WS/worktrees/plant-runs/bench/ops/workspace/$s" | grep -vxF -e "$$" -e "$PPID" | sort -u
+}
+# ra_plant_lines: what the switch would do, one line a job (and a refusal line where a check fails); exit 1 when any check fails.
+ra_plant_lines() {
+  local j pids n last left all= bad=0 other
+  for j in $PLANT_JOBS; do
+    held "$DBROOT/$j/wait.lock" || continue
+    pids=$(ra_plant_pids "$j"); n=$(grep -c . <<< "$pids")
+    [ "$n" = 1 ] || { echo "  $j: $n processes run its script from worktrees/plant-runs, not exactly one: nothing is stopped"; bad=1; continue; }
+    all="$all $pids"
+    last=$(grep -v '^[[:space:]]*$' "$DBROOT/$j/run.log" 2> /dev/null | tail -n 1)
+    [[ "$last" == *"waiting ("* ]] || { echo "  $j: pid $pids: the last log line is not the waiting line ($last): it has begun a step; nothing is stopped"; bad=1; continue; }
+    left=$(cd "$DBROOT/$j" && ls -A | grep -vxF -e run.log -e wait.lock | paste -sd' ' -)
+    [ -z "$left" ] || { echo "  $j: pid $pids: its folder holds $left: it has begun or spent; nothing is stopped"; bad=1; continue; }
+    echo "  $j: pid $pids waits (nothing begun, nothing spent): would be stopped, then started again after the move"
+  done
+  other=$(pgrep -f "$WS/worktrees/plant-runs/" | grep -vxF -e "$$" -e "$PPID" | grep -vxF $(for p in $all; do printf -- '-e %s ' "$p"; done) -e 0 | head -n 1)
+  [ -z "$other" ] || { echo "  another process runs from worktrees/plant-runs (pid $other: $(ps -o args= -p "$other" | cut -c1-80)): nothing is stopped"; bad=1; }
+  return "$bad"
+}
+# ra_plant_stop: stops every waiting plant job (each pid with its sleeping child), then waits up to 20 s for each wait.lock to be free.
+ra_plant_stop() {
+  local j pid n
+  for j in $PLANT_JOBS; do
+    held "$DBROOT/$j/wait.lock" || continue
+    pid=$(ra_plant_pids "$j")
+    pkill -TERM -P "$pid" 2> /dev/null; kill -TERM "$pid" 2> /dev/null
+    n=0
+    while held "$DBROOT/$j/wait.lock"; do
+      [ "$n" -lt 20 ] || stop "$j's wait.lock is still held 20 s after the stop; worktrees/plant-runs is not moved and nothing more started"
+      sleep 1; n=$((n + 1))
+    done
+    say "$j: the waiter (pid $pid) is stopped; wait.lock is free"
+  done
+}
 # ra_pins_job KIND: true for the jobs whose checkout must pin the frozen arm (the queue and studies R and T).
 ra_pins_job() { case "$1" in queue | R | T) return 0 ;; esac; return 1; }
 # arm_pins_of CHECKOUT: "<queue ARM_HASH> <R manifest baseArmHash>" in that checkout.
@@ -228,7 +281,11 @@ ra_move_why() {
     fi
     git -C "$WS/$co" cat-file -e "$to^{commit}" 2> /dev/null || git -C "$WS/$co" fetch -q origin "$br" 2> /dev/null
     git -C "$WS/$co" merge-base --is-ancestor "$head" "$to" 2> /dev/null || { echo "$co at ${head:0:9} is not behind ${to:0:9} (no fast-forward)"; return; }
-    ra_job_held "$job" && { echo "the $job job holds its lock: $co is not moved while it runs"; return; }
+    if [ "$job" = plant ] && ra_job_held plant; then
+      ra_plant_lines > /dev/null || { echo "a plant job holds its lock and is not a waiter that may be stopped (see --plan): $co is not moved"; return; }
+    else
+      ra_job_held "$job" && { echo "the $job job holds its lock: $co is not moved while it runs"; return; }
+    fi
     [ ! -e "$(ra_job_runs "$job")" ] || [ -z "$(git -C "$WS/$co" diff --name-only "$head" "$to" | grep -vE "$RA_SAFE")" ] \
       || { echo "study $job has runs ($(ra_job_runs "$job")): $co is not moved under them"; return; }
   done <<< "$MOVES"
@@ -249,6 +306,7 @@ ra_move() {
       git -C "$WS/$co" fetch -q origin "$br" || stop "could not get $br into $co; nothing started"
     fi
     git -C "$WS/$co" merge-base --is-ancestor HEAD "$to" || stop "${to:0:9} is not a fast-forward of $co; nothing started"
+    [ "$job" != plant ] || ! ra_job_held plant || { ra_plant_lines > /dev/null || stop "a plant waiter changed since the checks; nothing moved"; ra_plant_stop; }
     from=$(git -C "$WS/$co" rev-parse HEAD)
     git -C "$WS/$co" merge --ff-only -q "$to" || stop "the fast-forward of $co failed; nothing started"
     ! ra_pins_job "$job" || [ "$(arm_pins_of "$co")" = "$NEW_HASH $NEW_HASH" ] || stop "$co moved to ${to:0:9} but pins arm '$(arm_pins_of "$co")', not ${NEW_HASH:0:12}; nothing started"
@@ -280,6 +338,7 @@ ra_plan() {
     at=$(git -C "$WS/$co" rev-parse HEAD 2> /dev/null)
     if [ "$at" = "$to" ]; then echo "  $co: at ${to:0:9}"; else echo "  $co: would move ${at:0:9} -> ${to:0:9} by fast-forward"; fi
   done <<< "$MOVES"
+  if ra_plant_switch; then echo "  plant waiters (worktrees/plant-runs moves, so each is stopped first, then started again in order):"; ra_plant_lines; fi
   spent=$(node "$HERE/../prompt-fixes/study.js" spent "$SPR" 2> /dev/null | cut -d' ' -f1); spent=${spent:-0}
   left=$(node -p "Math.round((270 - $spent) * 100) / 100")
   if [ "$(rec variantHash)" = "$OLD_HASH" ]; then
@@ -293,7 +352,7 @@ ra_plan() {
   echo "  queue steps: ${n:-unknown} at ${NEW_Q:0:9}; the waiters wait for: $(for co in worktrees/v5p4 worktrees/refs-split worktrees/study-t-ready worktrees/debt-batches worktrees/plant-runs; do at=$(awk -v c="$co" '$1 == c { print $3 }' <<< "$MOVES"); printf '%s %s; ' "${co#worktrees/}" "$(ra_waits_of "$co" "${at:-HEAD}" | sed 's/^queue: all \([0-9]*\) steps done$/\1/' | paste -sd/ -)"; done)"
   while read -r name co s kind args; do
     case "$(job_state "$name" "$kind")" in
-      running) echo "  $name: running or waiting: skipped" ;;
+      running) if [ "$co" = worktrees/plant-runs ] && ra_plant_switch; then echo "  $name: waiting: would be stopped, then start: KONDUCTOR_OPS=$WS/$co bash $WS/scripts/$s${args:+ $args}"; else echo "  $name: running or waiting: skipped"; fi ;;
       done) echo "  $name: done: skipped" ;;
       *) echo "  $name: would start: KONDUCTOR_OPS=$WS/$co bash $WS/scripts/$s${args:+ $args}" ;;
     esac

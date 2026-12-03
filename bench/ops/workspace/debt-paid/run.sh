@@ -75,6 +75,9 @@ calls_of() { awk -v j="$JOB" '$1 == j' "$JOBS"; }
 has_result() { [ -e "$STATE/results/$1" ] || [ -e "$STATE/results/$1.json" ]; }
 done_calls() { calls_of | while read -r _j c _r; do has_result "$c" && echo "$c"; done; }
 left_calls() { calls_of | while read -r _j c _r; do has_result "$c" || echo "$c"; done | paste -sd, - | sed 's/,/, /g'; }
+# rc_calls: the ledger's calls whose kiro-cli exit was not 0, as "W1 rc=124" joined by ", " (a timeout that still left a result
+# counts as done; Fable 2026-12-03: name it, so a cap refusal after it does not hide it).
+rc_calls() { touch "$LEDGER"; awk '{ for (i = 4; i <= NF; i++) if ($i ~ /^rc=/ && $i != "rc=0") print $1 " " $i }' "$LEDGER" | paste -sd, - | sed 's/,/, /g'; }
 
 # Why a paid call may not start now, or nothing.
 busy() {
@@ -191,7 +194,7 @@ EOF
 $(calls_of)
 EOF
   say "spent $(spent) counted of $CAP; results in $STATE/results"
-  [ "$rc" = "$CAP_PARTIAL_EXIT" ] && partial_end "job $JOB: $(done_calls | wc -l) of $n calls done, spent $(spent) of $CAP counted credits; not done: $(left_calls)"
+  [ "$rc" = "$CAP_PARTIAL_EXIT" ] && partial_end "job $JOB: $(done_calls | wc -l) of $n calls done, spent $(spent) of $CAP counted credits; not done: $(left_calls)$(r=$(rc_calls); [ -z "$r" ] || echo "; rc not 0: $r")"
   return "$rc"
 }
 main
