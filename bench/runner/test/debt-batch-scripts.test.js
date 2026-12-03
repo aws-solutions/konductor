@@ -904,6 +904,14 @@ async function kpWaiting(world) {
   for (let i = 0; i < 50 && !fs.existsSync(path.join(world.env.DBROOT, 'KP', 'run.log')); i++) await new Promise((ok) => setTimeout(ok, 100));
   return child.pid;
 }
+/** A second KP-like process of worktrees/ops (same command line, its own lock folder so it does not wait on the first). */
+async function kpSecond(world) {
+  const script = path.join(world.repo.ops, 'bench', 'ops', 'workspace', 'run-skill-keep-prune.sh');
+  const child = require('node:child_process').spawn('bash', [script, 'stages', '--foreground'], { env: { ...process.env, DBROOT: path.join(world.d, 'debt2') }, detached: true, stdio: 'ignore' });
+  child.unref();
+  for (let i = 0; i < 50 && !fs.existsSync(path.join(world.d, 'debt2', 'KP', 'run.log')); i++) await new Promise((ok) => setTimeout(ok, 100));
+  return child.pid;
+}
 const alive = (pid) => { try { return !/^\d+ \([^)]*\) Z/.test(fs.readFileSync(`/proc/${pid}/stat`, 'utf8')); } catch { return false; } };
 const switchEnv = (w) => ({ ...w.env, RA_KP_TO: w.repo.neu, RA_KP_WORK: path.join(w.d, 'kpwork') });
 const reap = (pid) => { try { process.kill(-pid); } catch { /* gone */ } };
@@ -914,6 +922,7 @@ test('restart-all --switch-kp --plan: names the KP process, its waiting line, th
   try {
     const r = run('run-restart-all.sh', switchEnv(w), ['--switch-kp', '--plan']);
     assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, new RegExp(`KP: exactly one process matches: pid ${pid}: bash \\S+/worktrees/ops/bench/ops/workspace/run-skill-keep-prune\\.sh stages --foreground`));
     assert.match(r.stdout, new RegExp(`KP: pid ${pid} would be stopped`));
     assert.match(r.stdout, /KP log: the last line is the waiting line: ok/);
     assert.match(r.stdout, /KP work folder \S+ is empty \(nothing spent\): ok/);
@@ -949,6 +958,7 @@ test('restart-all --switch-kp refuses, killing, moving and starting nothing: a K
       const c = require('node:child_process').spawn('bash', ['-c', 'sleep 30; :', path.join(w.repo.ops, 'marker')], { detached: true, stdio: 'ignore' });
       c.unref(); w.extra = c.pid; await new Promise((ok) => setTimeout(ok, 200));
     }, /another process runs from worktrees\/ops/],
+    ['a second KP process', async (w) => { w.second = await kpSecond(w); }, /KP: 2 processes match, not exactly one: nothing is stopped/],
     ['a target that is not ahead', async (w) => { git(w.repo.ops, 'checkout', '-q', '--detach', w.repo.neu); w.targetOld = true; }, /is not ahead of worktrees\/ops/],
   ];
   for (const [name, setup, want] of cases) {
@@ -963,8 +973,17 @@ test('restart-all --switch-kp refuses, killing, moving and starting nothing: a K
       assert.ok(alive(pid), `${name}: KP not killed`);
       assert.equal(head(w.repo.ops), before, `${name}: ops not moved`);
       assert.equal(calls(w.env).length, 0, `${name}: nothing started`);
-    } finally { reap(pid); if (w.extra) reap(w.extra); }
+    } finally { reap(pid); if (w.extra) reap(w.extra); if (w.second) reap(w.second); }
   }
+});
+
+test('restart-all --switch-kp refuses with no KP process: exactly one must match; nothing moves or starts', () => {
+  const w = raWorld();
+  const r = run('run-restart-all.sh', switchEnv(w), ['--switch-kp']);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /KP: 0 processes match, not exactly one: nothing is stopped/);
+  assert.equal(head(w.repo.ops), w.repo.old);
+  assert.equal(calls(w.env).length, 0);
 });
 
 test('restart-all: starts the queue first and waits for its lock, then R, T, P1 to P4, CC, CA and KP; a waiting OC and a done batch are skipped', async () => {

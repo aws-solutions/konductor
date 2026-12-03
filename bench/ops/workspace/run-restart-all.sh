@@ -293,7 +293,8 @@ ra_plan() {
 
 # ra_switch_kp PLAN: moves the waiting KP batch to the new order (Fable, 2026-12-02). KP waited on P7, which nothing starts, so the
 # owner stops it and starts it again from a worktrees/ops at the commit this script runs from (RA_KP_TO). Every check comes first and
-# is printed; PLAN=1 stops after them (nothing killed, moved or started). Checks: the KP log's last line is still the waiting line;
+# is printed; PLAN=1 stops after them (nothing killed, moved or started). Checks: exactly one process runs the KP script of
+# worktrees/ops (Fable, 2026-12-02; its pid and command line are printed), the KP log's last line is still the waiting line;
 # its work folder is empty (nothing spent); worktrees/ops is clean, behind the target by fast-forward and used by no other process.
 # Then: stop it and its sleeping child, confirm wait.lock is free, fast-forward, start it through its launcher. It never touches a
 # KP that has begun a step.
@@ -304,13 +305,16 @@ ra_switch_kp() {
   [ -d "$ops" ] || stop "no checkout at $ops"
   at=$(git -C "$ops" rev-parse HEAD 2> /dev/null)
   pids=$(pgrep -f "$ops/bench/ops/workspace/run-skill-keep-prune.sh stages" | grep -vxF -e "$$" -e "$PPID" | sort -u)
-  if [ -n "$pids" ]; then
-    for pid in $pids; do echo "  KP: pid $pid would be stopped (with its sleeping child)"; done
+  n=$(grep -c . <<< "$pids")
+  if [ "$n" = 1 ]; then
+    echo "  KP: exactly one process matches: pid $pids: $(tr '\0' ' ' < "/proc/$pids/cmdline" 2> /dev/null | sed 's/ $//')"
+    echo "  KP: pid $pids would be stopped (with its sleeping child)"
     last=$(grep -v '^[[:space:]]*$' "$log" 2> /dev/null | tail -n 1)
     if [[ "$last" == *"waiting ("* ]]; then echo "  KP log: the last line is the waiting line: ok"
     else echo "  KP log: the last line is not the waiting line ($last): KP has begun a step; nothing is stopped"; bad=1; fi
-  elif held "$lock"; then echo "  KP: wait.lock is held but no KP process of $ops was found; nothing is stopped"; bad=1
-  else echo "  KP: no waiting KP process: nothing to stop"; fi
+  else
+    echo "  KP: $n processes match, not exactly one: nothing is stopped$(for pid in $pids; do printf ' (pid %s)' "$pid"; done)"; bad=1
+  fi
   if [ -z "$(find "$work" -mindepth 1 -print -quit 2> /dev/null)" ]; then echo "  KP work folder $work is empty (nothing spent): ok"
   else echo "  KP work folder $work is not empty: KP has spent or written; nothing is stopped"; bad=1; fi
   if [ -n "$(git -C "$ops" status --porcelain 2> /dev/null)" ]; then echo "  worktrees/ops has local changes"; bad=1; fi
