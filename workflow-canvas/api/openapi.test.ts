@@ -1212,13 +1212,36 @@ describe('workflow canvas API contract', () => {
       );
     });
 
+    it('says that version 1.15.1 refuses a goal with a NUL character', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.15\.1 adds nothing: a `goal` that holds a NUL character is refused with 422 `bad_params`/,
+      );
+    });
+
+    it('lists a goal with a NUL character among the checks of the body of a run', () => {
+      expect(words(spec.info.description)).toMatch(
+        /a missing or empty `goal`, a `goal` that holds a NUL character, a key that is not a param name/,
+      );
+    });
+
+    it('says in the schema of the goal that it holds no NUL character', () => {
+      const request = spec.components.schemas['RunRequest'] as unknown as {
+        properties: {
+          params: { properties: { goal: { description: string } } };
+        };
+      };
+      expect(
+        words(request.properties.params.properties.goal.description),
+      ).toMatch(/at most 2048 characters, with no NUL character/);
+    });
+
     it('keeps the major version of the document equal to api_version', () => {
       const session = jsonBodyOf(spec, 'POST /api/session', '200');
       const { api_version: apiVersion } = session.example as {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.15.0');
+      expect(info.version).toBe('1.15.1');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };

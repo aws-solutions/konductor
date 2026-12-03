@@ -75,6 +75,7 @@ npm run api:lint    # Only the API contract test
 npm run stub        # The stub API on http://127.0.0.1:5174
 npm run test:stub   # Only the stub API tests
 npm run test:e2e    # Playwright, headless Chromium, against the stub or WC_API_TARGET
+scripts/e2e-real.sh <konductor>  # Playwright against `flow view` with a stand-in kiro-cli (see below)
 npm run screenshots # Regenerate e2e/screenshots/*.png
 ```
 
@@ -378,6 +379,54 @@ launch code `e2e-launch-code-0123456789`, and run the tests within 60 seconds
 of it listening. The launch code works once, so restart the server before each run;
 a second run against the same server fails with a 401.
 
+### Run the page against the Rust server
+
+`konductor flow view <name>` is the real server. It prints a launch address, `http://127.0.0.1:<port>/#<code>`, and
+serves the page from the folder named by `KONDUCTOR_CANVAS_DIR` (build it with `npm run build`, which makes `dist/`).
+To use the dev server or the e2e tests with it, give the origin to `WC_API_TARGET`. Start `flow view` from a project
+that has the workflow, a folder with `.konductor/workflows/hello.yml`:
+
+```bash
+npm run build                   # in workflow-canvas/
+cd /path/to/a/project/that/has/hello
+KONDUCTOR_CANVAS_DIR=/path/to/workflow-canvas/dist konductor flow view hello --harness claude
+# in another terminal, in workflow-canvas/:
+WC_API_TARGET=http://127.0.0.1:<port> npm run dev
+```
+
+Open `http://127.0.0.1:5173/#<code>` with the code that `flow view` printed. The code works once, for 60 seconds. A
+workflow that you save with changes needs `konductor flow trust <name>` again before a run, and the canvas shows the
+command. For tests, `--harness fake` with `KONDUCTOR_FAKE_SCRIPT` replays scripted replies, and then
+`KONDUCTOR_LAUNCH_CODE` sets the launch code, as `STUB_LAUNCH_CODE` does for the stub. The e2e tests need the code
+`e2e-launch-code-0123456789` and a trusted workflow, so run `konductor flow trust <name> --yes` first.
+
+To run the HTTP tests of the stub against the real server, set `WC_SERVER_BIN` to the `konductor` binary:
+
+```bash
+WC_SERVER_BIN=/path/to/konductor npx vitest run stub-api
+```
+
+CI runs this on each pull request that changes `workflow-canvas/`, `workflow-engine/` or `cli/`, in
+`.github/workflows/workflow-canvas-real-server.yml`: it builds the binary, runs `npm run test:stub` with the variable
+set, and then runs the end-to-end tests against the same binary with `scripts/e2e-real.sh` (see below).
+
+Each test then starts `flow view` on a temporary project with the sample workflow, its prompt files and a fake harness.
+The fixtures of the stub are put into the real server: an `untrusted` root has no trust record, a `busy` one has a
+process that holds the workspace lock, a blocked stage is a fake reply that ends it badly, and a missing harness is
+one that is not on the `PATH`. A root with no file starts with a placeholder that the test removes once the server is
+up, because `flow view` of a name with no file is a usage error. Run it with `TMPDIR` set to a folder outside your home
+folder, since a scratch project there can see the agent files of the home folder above it. Of the 1082 tests, 978 pass
+and 104 are skipped (`test-support/real-server-skips.ts` names each opt-in skip and why). The skips are 14 tests that
+read the stub's clock, ids or start times, expect the stub's harness `kiro-cli`, compare message prose or the launch
+window, or ask for `/` to be a 404 (the real server serves the page there); 3 tests of blocked reasons that the first
+release cannot produce; 3 tests of the stub's reusable launch code; 17 tests of `getRunEvents`; 14 tests of an engine
+feature that has not landed (12 need the data-between-stages keys, slice 2: declared params and outputs, and 2 need the
+check keys, slice 3a, and the slice that lands removes each skip); 35 tests of the workflow library (`GET
+/api/library`, `GET /api/library/{name}` and `POST /api/library/{name}/copy`); and 18 tests of `createWorkflow`
+(`POST /api/workflows`), which the real server has no route for. The server does not serve `getRunEvents`, the three
+operations of the library or `createWorkflow`, so `capabilities` lists the other 8 of the 13 operations of the
+contract, and the server answers each of those. Without the variable all 1082 run on the stub.
+
 ### The shared corpus
 
 `api/corpus/` holds workflow files, `<case>.yml`, with the diagnostics and the view that a check must give, in
@@ -389,6 +438,16 @@ each test keeps checking its own side. The files also have to match each other: 
 Every diagnostic code has a case. There is no case with a valid `prompt_file`, because the corpus has no prompt
 files. To add one, write the `.yml`, run `UPDATE_CORPUS=1 cargo test -p workflow-adapters --test corpus` in
 `workflow-engine/`, and check that the stub agrees. For a listed divergence, write the stub's answer to `<case>.json`.
+
+`scripts/e2e-real.sh <path to konductor>` runs the functional project against the real server, except 10 cases that need
+a feature the server does not have (one of slice 2, eight of the library and one of `createWorkflow`). It makes a
+temporary project with the sample workflow and Kiro agent files, puts a stand-in `kiro-cli` first on the `PATH` (it
+waits two seconds and reports success, so a stage shows `Running`), trusts the workflow, starts
+`flow view hello --harness kiro-cli`, and runs Playwright with `WC_API_TARGET` and `WC_LAUNCH_CODE` set from the
+printed address, inside the 60 seconds that the code lasts. The e2e tests read the launch code from `WC_LAUNCH_CODE`
+and fall back to the stub's own code. The same tests run with `--harness fake` against a server started with
+`KONDUCTOR_LAUNCH_CODE`, but six of them then fail on purpose: they assert the harness `kiro-cli` and a stage that is
+`Running`, and the fake harness reports `fake` and finishes at once.
 
 The `editing` project (`e2e/editing`) saves over the root workflow, so it runs
 only against the stub. With `WC_API_TARGET` set it is left out of the project
