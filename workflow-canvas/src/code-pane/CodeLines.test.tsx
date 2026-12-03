@@ -71,3 +71,44 @@ describe('CodeLines that follow the end', () => {
     expect(box.scrollTop).toBe(0);
   });
 });
+
+describe('CodeLines with resetOn', () => {
+  it('starts at the first line when the value changes, in the same box', () => {
+    const view = render(
+      <CodeLines lines={linesUpTo(10)} label="File" resetOn="draft" />,
+    );
+    const box = screen.getByRole('region', { name: 'File' });
+    measure(box);
+    box.scrollTop = 40;
+    box.focus();
+
+    view.rerender(
+      <CodeLines lines={linesUpTo(10)} label="File" resetOn="review" />,
+    );
+
+    expect(box.scrollTop).toBe(0);
+    expect(document.activeElement).toBe(box);
+  });
+
+  it('follows the end again when the value changes, after a scroll up', () => {
+    const view = render(
+      <CodeLines lines={linesUpTo(10)} label="Console" followEnd resetOn="a" />,
+    );
+    const box = screen.getByRole('region', { name: 'Console' });
+    measure(box);
+    view.rerender(
+      <CodeLines lines={linesUpTo(10)} label="Console" followEnd resetOn="a" />,
+    );
+    box.scrollTop = 20;
+    fireEvent.scroll(box);
+
+    view.rerender(
+      <CodeLines lines={linesUpTo(12)} label="Console" followEnd resetOn="b" />,
+    );
+    expect(box.scrollTop).toBe(12 * LINE_PX - BOX_PX);
+    view.rerender(
+      <CodeLines lines={linesUpTo(14)} label="Console" followEnd resetOn="b" />,
+    );
+    expect(box.scrollTop).toBe(14 * LINE_PX - BOX_PX);
+  });
+});

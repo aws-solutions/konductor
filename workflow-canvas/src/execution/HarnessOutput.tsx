@@ -43,22 +43,31 @@ export function HarnessOutput({
   const [jump, setJump] = useState(0);
   const pane = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
-  const jumpFocused = useRef(false);
+  const jumpControl = useRef<HTMLButtonElement>(null);
+  // Whether the keyboard was in the box of lines. A box taken off the page
+  // fires no blur, so this can outlast it; it is acted on only while the
+  // keyboard is on the body, where that removal leaves it.
+  const boxHeld = useRef(false);
   const { name } = stage;
   const { lines, dropped } = panelLines(stage);
+  const scope = `${runId ?? ''}:${name}`;
   // Another stage, and another run of the same stage, start at their own last
   // line and follow it. Without the run, a box scrolled up in one run would
   // offer Jump to latest over the empty output of the next one. Following
-  // takes that control off the page, so a keyboard on it goes to the new
-  // lines first, or to the title while the stage has printed none.
+  // takes that control off the page, and a stage that has printed nothing has
+  // no box, so a keyboard on either goes to the new lines, or to the title.
   useEffect(() => {
-    if (jumpFocused.current) {
+    const held = document.activeElement;
+    const onJump = held !== null && held === jumpControl.current;
+    const lostBox =
+      boxHeld.current && (held === null || held === document.body);
+    if (onJump || lostBox) {
       const box = pane.current?.querySelector('.wf-code-scroll');
       (box instanceof HTMLElement ? box : title.current)?.focus();
-      jumpFocused.current = false;
     }
+    boxHeld.current = pane.current?.contains(document.activeElement) ?? false;
     setFollowing(true);
-  }, [name, runId]);
+  }, [scope]);
   return (
     <section className="wf-harness" data-testid="run-harness-output">
       <div className="wf-harness-head">
@@ -72,14 +81,7 @@ export function HarnessOutput({
           <Button
             variant="inline-link"
             data-testid="run-output-jump"
-            nativeButtonAttributes={{
-              onFocus: () => {
-                jumpFocused.current = true;
-              },
-              onBlur: () => {
-                jumpFocused.current = false;
-              },
-            }}
+            nativeButtonAttributes={{ ref: jumpControl }}
             onClick={() => {
               // The box is following again once it has jumped, which takes
               // this control off the page. The focus goes to the box first,
@@ -104,9 +106,18 @@ export function HarnessOutput({
           )}
           {/* The box of lines takes its colours, its edge and its focus ring
               from this scope, which code-pane.css declares them in. */}
-          <div className="wf-code-pane" ref={pane}>
+          <div
+            className="wf-code-pane"
+            ref={pane}
+            onFocus={() => {
+              boxHeld.current = true;
+            }}
+            onBlur={() => {
+              boxHeld.current = false;
+            }}
+          >
             <CodeLines
-              key={`${runId ?? ''}:${name}`}
+              resetOn={scope}
               lines={lines}
               label={`Harness output of ${name}`}
               describedBy={noteId}

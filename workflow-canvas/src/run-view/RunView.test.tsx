@@ -468,26 +468,25 @@ describe('RunView when a run starts', () => {
     );
   });
 
-  it('shows the YAML of the next stage in a box of its own, from the top', async () => {
+  it('shows the YAML of the next stage from the top, keeping the keyboard in it', async () => {
     const { events } = drawn();
     await press();
     await answer(events, eventsAnswer([running(1, 'draft')]));
     fireEvent.click(screen.getByRole('tab', { name: 'YAML' }));
-    const draftBox = screen.getByRole('region', {
+    const yamlBox = screen.getByRole('region', {
       name: 'Lines of stage draft',
     });
+    yamlBox.scrollTop = 40;
+    yamlBox.focus();
 
     await answer(
       events,
       eventsAnswer([passed(2, 'draft'), running(3, 'review')]),
     );
 
-    // A box carried over would keep the scroll it had in the stage before.
-    const reviewBox = screen.getByRole('region', {
-      name: 'Lines of stage review',
-    });
-    expect(reviewBox).not.toBe(draftBox);
-    expect(draftBox.isConnected).toBe(false);
+    expect(yamlBox.getAttribute('aria-label')).toBe('Lines of stage review');
+    expect(yamlBox.scrollTop).toBe(0);
+    expect(document.activeElement).toBe(yamlBox);
   });
 
   it('keeps that heading out of the Tab order', async () => {
