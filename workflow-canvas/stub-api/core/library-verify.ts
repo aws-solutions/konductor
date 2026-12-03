@@ -33,7 +33,10 @@ export const VERIFY_TEXT = `# SPDX-License-Identifier: Apache-2.0
 # picks each from the project's own manifests and wrappers at run time. So the
 # stage runs the command it detected and writes the outcome on one pinned line,
 # and the check reads that line. \`grep\` has to be on PATH for those checks to
-# run at all, which is a dependency the format gives no way to declare.
+# run at all, which is a dependency the format gives no way to declare. The
+# runner must find \`grep\` on a fixed system PATH, not one the project under
+# verification can extend: a checkout that ships its own \`grep\` would otherwise
+# pass every gate.
 #
 # Each checked stage writes two files: a one-line status, which is all its check
 # reads, and a log carrying the command, the exit code and the output that the
@@ -43,7 +46,11 @@ export const VERIFY_TEXT = `# SPDX-License-Identifier: Apache-2.0
 # The four \`run\` checks are the SOP's four "MUST NOT proceed" gates, in Steps 1
 # to 4. A stage whose \`done_when\` check fails is blocked, and a blocked stage
 # halts a sequential run, so a failed build stops the run before the tests run
-# against a build that is not there. Step 1 asks the user to define success
+# against a build that is not there. The halt comes before the evidence stage,
+# so a run that fails a gate writes no evidence report: the failure is in the
+# failing stage's own log, and Step 7's failure sections are not reached. Not
+# halting would break the SOP's "MUST NOT proceed", which outranks the report.
+# Step 1 asks the user to define success
 # criteria when there are none; an unattended run has nobody to ask, so the
 # pre-check stage takes the SOP's own alternative and reads them from the plan
 # in the workspace, and halts the run when neither the param nor the plan has

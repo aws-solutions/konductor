@@ -265,6 +265,12 @@ fails if the two copies drift apart, so edit the file and copy it across in
 the same change. Each review stage of it names the review skill it loads, in
 its prompt, because the format has no key for a skill.
 
+`library/k-comprehensive-search` and `library/k-context-gathering` are served
+the same way, from their files in `workflow-engine/library/`, embedded by
+`stub-api/core/library-comprehensive-search.ts` and
+`stub-api/core/library-context-gathering.ts`, with
+`stub-api/core/library-search-ports.test.ts` holding each copy to its file.
+
 `library/k-code-cleanup` and `library/k-pre-cr-critique` are served the same
 way, from
 [`workflow-engine/library/k-code-cleanup.yml`](../workflow-engine/library/k-code-cleanup.yml)
@@ -311,8 +317,8 @@ The Library lists its ready entries first and its planned ones after, each group
 by name.
 
 The page calls `GET /api/library`, `GET /api/library/{name}` and
-`POST /api/library/{name}/copy`. The local stub serves the ten ready entries
-ported from SOPs, plus the seven planned ones. A successful
+`POST /api/library/{name}/copy`. The local stub serves every SOP ported so far
+as a ready entry, plus the planned ones. A successful
 copy moves the session root to the new project recipe, which starts untrusted.
 Save, check, and run requests name the recipe the page shows; a stale page
 gets 403 `read_only_workflow`, changes nothing, and must reload. The Library
