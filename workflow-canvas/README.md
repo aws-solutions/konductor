@@ -646,9 +646,14 @@ them back.
 - The side dots are for output links and keep their own behaviour: a
   run-order dot never draws a data link, whichever dot the drag started from,
   and neither end of a data link can be dragged, because a link is drawn from
-  the prompt that names the output rather than from the stage list. The links
-  are drawn one layer below the arrows, so a link crossing the gap between two
-  cards cannot take the drag that moves the end of an arrow.
+  the prompt that names the output rather than from the stage list.
+- A link runs from one card's side dot to another's and crosses the gap
+  between the cards, so the two kinds of line share that gap. The link's path
+  keeps its own clicks there, which is how a link is selected and deleted; the
+  end of an arrow is taken hold of in the band just outside the card, below
+  where a link crosses. The dot's hit area sits mostly inside the card to
+  leave that band free, and the name of an output is a label the pointer goes
+  straight through.
 
 **Deleting a stage** happens in two places, through one path:
 

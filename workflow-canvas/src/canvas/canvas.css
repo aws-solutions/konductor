@@ -151,7 +151,16 @@
   stroke: var(--wf-port);
 }
 
-/* The name of an output rides its link as a small pill. */
+/*
+ * The name of an output rides its link as a small pill. It is read, not
+ * worked: the link's own path takes the clicks, and the pill lets the pointer
+ * through so it cannot swallow a drag of an arrow that passes under it.
+ */
+.wf-canvas .react-flow__edge.wf-data-edge .react-flow__edge-text,
+.wf-canvas .react-flow__edge.wf-data-edge .react-flow__edge-textbg {
+  pointer-events: none;
+}
+
 .wf-canvas .react-flow__edge.wf-data-edge .react-flow__edge-text {
   fill: var(--wf-port);
   font: 700 10px var(--wf-font-code);
@@ -650,11 +659,13 @@
 /*
  * Where the run order can be changed, a run-order dot is something to take
  * hold of. The dot keeps its zero height, so an arrow still meets the border
- * of the card, and a box around it takes the pointer instead.
+ * of the card, and a box around it takes the pointer instead. The box sits
+ * mostly inside the card: just outside it is where the end of the arrow is
+ * taken hold of, and the two must not fight over the same pixels.
  */
 .react-flow .wf-port-join::after {
   position: absolute;
-  top: -8px;
+  top: -4px;
   left: -4px;
   width: 18px;
   height: 16px;

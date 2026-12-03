@@ -4,6 +4,11 @@ import { expect, test } from '../support/editing-fixtures';
 import type { DesignerPage } from '../support/designer-page';
 import type { Locator } from '@playwright/test';
 
+// How far above a card the end of its incoming arrow is taken hold of. The
+// dot's own hit area is below this, and a data link crossing the gap is above
+// it, so this is the band the arrow's end has to itself.
+const ARROW_END_REACH = 10;
+
 // Where something is on the page, which a drag is aimed by.
 async function boxOf(locator: Locator) {
   const box = await locator.boundingBox();
@@ -221,10 +226,11 @@ test('moves the stage when the end of an arrow is dragged onto another card', as
   const onto = await boxOf(dot(designer, 'agent-1', 'in'));
 
   // The arrow draft -> review, taken by its end and dropped on agent-1, says
-  // agent-1 runs right after draft. The grab is a little above the card,
-  // clear of the dot's own hit area and inside the reach of the arrow's end.
+  // agent-1 runs right after draft. The grab is just above the card, where
+  // the end of the arrow is: clear of the dot's own hit area below it and of
+  // whatever else crosses the gap higher up.
   const mouse = designer.page.mouse;
-  await mouse.move(end.x + end.width / 2, end.y - 14);
+  await mouse.move(end.x + end.width / 2, end.y - ARROW_END_REACH);
   await mouse.down();
   await mouse.move(onto.x + onto.width / 2, onto.y, { steps: 12 });
   await mouse.up();
@@ -330,7 +336,7 @@ test('reconnects a run-order arrow on a recipe that has a data link', async ({
   const end = await boxOf(dot(designer, 'review', 'in'));
   const onto = await boxOf(dot(designer, 'agent-1', 'in'));
   const mouse = designer.page.mouse;
-  await mouse.move(end.x + end.width / 2, end.y - 14);
+  await mouse.move(end.x + end.width / 2, end.y - ARROW_END_REACH);
   await mouse.down();
   await mouse.move(onto.x + onto.width / 2, onto.y, { steps: 12 });
   await mouse.up();
