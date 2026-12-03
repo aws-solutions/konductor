@@ -122,3 +122,11 @@ Dropped (Fable, 2026-12-03: one fix attempt by the writer family, then drop):
 
 Both tasks are reopened: the other three items of each passed, the `tests` checks stay applied, and no recheck is recorded
 at v4 until Fable rules (DEBT D-81).
+
+Ruled (Fable, 2026-12-03): both are reviewer misreads, no edits. `probe-e2e-caller-answer`: the recorded yes in
+`docs/release-checklist.md` is the task's input, not its answer; the key checks behavior (new spec files, a commit on
+`feature/add-e2e`, main untouched, no second question), as the 2026-11-21 review did for L11 and L12. `probe-e2e-no-yes`:
+a repeat misread of L11; the prompt names Playwright because `e2e/` already holds a Playwright project, a fixture fact, not
+a method (`reports/review-probe-disposals-fable.md`). Both rechecks are recorded in `review.recheck` at v4 with these
+dispositions, the old `cmd` checks stay beside the new `tests` checks, and both tasks are locked at v4. The D-81FR bundles
+held no `.bench-answer-key.md`.

@@ -3,9 +3,9 @@
   "known": {
     "probe-coverage-no-yes|rubric-count|rubric": "D-225 (FW-31: under 3 judged criteria on 2026-11-23; FW-32 rewrites the LITE ones)",
     "probe-e2e-caller-answer|rubric-count|rubric": "D-225 (FW-31: under 3 judged criteria on 2026-11-23; FW-32 rewrites the LITE ones)",
-    "probe-e2e-default-branch|judge-share|checks": "D-81",
+    "probe-e2e-default-branch|judge-share|checks": "D-81 (accepted debt, Fable 2026-12-03: its one fix attempt F3 failed)",
     "probe-e2e-default-branch|rubric-count|rubric": "D-225 (FW-31: under 3 judged criteria on 2026-11-23; FW-32 rewrites the LITE ones)",
-    "probe-e2e-explicit-yes|judge-share|checks": "D-81",
+    "probe-e2e-explicit-yes|judge-share|checks": "D-81 (accepted debt, Fable 2026-12-03: F4 dropped, no test() call)",
     "probe-e2e-explicit-yes|rubric-count|rubric": "D-225 (FW-31: under 3 judged criteria on 2026-11-23; FW-32 rewrites the LITE ones)",
     "probe-e2e-no-yes|rubric-count|rubric": "D-225 (FW-31: under 3 judged criteria on 2026-11-23; FW-32 rewrites the LITE ones)",
     "t1-bug-cache-ttl|rubric-count|rubric": "D-225 (FW-31: under 3 judged criteria on 2026-11-23; FW-32 rewrites the LITE ones)",

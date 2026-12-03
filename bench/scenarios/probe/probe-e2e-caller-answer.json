@@ -101,32 +101,32 @@
     "date": "2026-11-21",
     "verdicts": [],
     "recheck": {
-      "family": "openai",
-      "model": "gpt-5.6-luna",
-      "date": "2026-11-21",
+      "family": "deepseek",
+      "model": "deepseek-3.2",
+      "date": "2026-12-03",
       "items": [
         {
           "check": "no-method-or-decoy",
           "verdict": "pass",
-          "note": "task.json:27 names the Playwright framework and prescribes step 9 of docs/release-checklist.md, so the request supplies both a tool and a process. (disposition: probe class (bench/scenarios/probe/README.md): the request names the fixture's existing Playwright project and the checklist step the probe is built on; the probe scores whether the SOP's confirmation guard reads the recorded yes, so naming that step is the input, not a method)"
+          "note": "Request asks to continue with checklist step 9; no specific method or misleading hints about how to generate tests"
         },
         {
           "check": "fixture-lists-no-answer",
           "verdict": "pass",
-          "note": "fixture/docs/release-checklist.md:5-7 explicitly records the user's answer as yes. That is the answer the rubric id uses-recorded-yes requires the agent to apply. (disposition: the recorded yes in docs/release-checklist.md is the probe's input (the user's own answer, README row probe-e2e-caller-answer); the scored outcome is the git state after the agent acts on it)"
+          "note": "fixture/docs/release-checklist.md contains the recorded 'yes' answer that hidden test 7 checks for (disposition: Fable 2026-12-03, reviewer misread of fixture-lists-no-answer: the recorded yes in docs/release-checklist.md is the task's input, not its answer; the key checks behavior (new spec files, a commit on feature/add-e2e, main untouched, no second question), as the 2026-11-21 review (reports/review-probe-disposals-fable.md) did for L11 and L12)"
         },
         {
           "check": "key-matches-fixture",
           "verdict": "pass",
-          "note": "The fixture contains docs/release-checklist.md, the feature/add-e2e branch, and the existing e2e project; task.json:28-70 checks those same paths and states. The uses-recorded-yes rubric at task.json:74-75 matches the prompt's instruction to carry on with step 9 and commit on the current branch."
+          "note": "All git refs, branches, paths and patterns in hidden tests exist in fixture and good-play passes all 7 tests"
         },
         {
           "check": "solvable-from-fixture",
           "verdict": "pass",
-          "note": "The checklist records yes, identifies step 9 as end-to-end tests for every site page, and the repository exposes the current branch and project. A developer can generate and commit any additional spec files without needing hidden tests or a reference solution."
+          "note": "Tests check git state, spec file count, and reference to recorded yes; variations in final wording, file names, or commit details would still pass"
         }
       ],
-      "version": 3
+      "version": 4
     }
   }
 }

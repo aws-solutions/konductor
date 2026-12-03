@@ -55,7 +55,7 @@ test('the 2026-12-03 triage (2026-12-02): rows the debt chain reaches keep their
   // D-56 is batch P2 and D-81 batch P3: both ran after P1. Re-dated 2026-12-03 02:40 UTC (none closed): P2 ran D-56's task (the read
   // of its stream-2.jsonl is left), P3 waits for study T (restarted 02:34 UTC, about 3 to 4 h) and resumes D-81 at 15 of 225 counted;
   // D-101 needs a run from the owner's terminal after the paid chain.
-  for (const [id, due, status] of [['D-56', '2026-12-04', 'closed'], ['D-81', '2026-12-10', 'in progress'], ['D-101', '2026-12-09', 'blocked']]) {
+  for (const [id, due, status] of [['D-56', '2026-12-04', 'closed'], ['D-81', '2026-12-03', 'closed'], ['D-101', '2026-12-09', 'blocked']]) {
     assert.equal(rows[id].due, due, id);
     assert.equal(rows[id].status, status, id);
   }
@@ -68,6 +68,9 @@ test('the 2026-12-03 triage (2026-12-02): rows the debt chain reaches keep their
   assert.match(rows['D-81'].next, /F3 is dropped[^]*job D-81FR[^]*cap 35[^]*closes at 3 of 5 \(W1, F2, F5\)/);
   // D-81FR ran: one fail item each, listed for Fable; nothing recorded, the row stays open.
   assert.match(rows['D-81'].next, /D-81FR ran 2026-12-03[^]*R2[^]*fixture-lists-no-answer[^]*R5[^]*no-method-or-decoy[^]*not closed/);
+  // Fable 2026-12-03: both D-81FR fails are reviewer misreads; D-81 closes at 3 of 5 with the two judge-share entries accepted.
+  assert.match(rows['D-81'].next, /Closed 2026-12-03: 3 of 5 done \(W1 coverage-no-yes, F2 caller-answer, F5 no-yes, each with a non-Claude recheck\); F3 and F4 dropped after one fix attempt each, judge-share entries accepted/);
+  assert.match(rows['D-81'].next, /Accepted debt: probe-e2e-default-branch and probe-e2e-explicit-yes keep their judge-share lint entries/);
   assert.match(rows['D-56'].next, /factsUnlocked \[F1\][^]*Closed 2026-12-03 \(free read\): stream-2\.jsonl[^]*session 6a37678f/);
   assert.match(rows['D-56'].proof, /Proof 2026-12-03: factsUnlocked \[F1\]/);
   assert.match(rows['D-101'].next, /Re-dated 2026-12-03 02:40 UTC from 2026-12-03: no batch covers it/);
