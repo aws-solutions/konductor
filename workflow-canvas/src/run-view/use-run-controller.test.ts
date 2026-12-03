@@ -5,10 +5,12 @@ import { RunAlreadyActive, RunStartUnsure } from '../execution/core';
 import {
   EventWaits,
   HeldEvents,
+  HeldRunStates,
   eventsAnswer,
   passed,
   running,
   finished,
+  runStateOf,
 } from '../test-support/held-events';
 import type { CheckStates, ReadChecks } from '../execution/core/run-checks';
 import { UNFOLLOWED_RUN_REASON } from './run-start';
@@ -462,5 +464,122 @@ describe('useRunController, a save while the run goes on', () => {
       'review',
     ]);
     expect(result.current.runSource.ofThisRun).toBe(false);
+  });
+});
+
+describe('useRunController on a server with no event stream', () => {
+  function polling() {
+    const states = new HeldRunStates();
+    const ports: RunViewPorts = {
+      start: vi.fn(() => Promise.resolve(RUN_ID)),
+      readEvents: undefined,
+      readRunState: states.readRunState,
+      listRuns: vi.fn(() => Promise.resolve([])),
+      readChecks: vi.fn(() => Promise.resolve({})),
+      scheduler: new EventWaits(),
+      now: () => NOW,
+    };
+    const { result } = renderHook(() =>
+      useRunController({
+        saved: savedSourceOf(STAGES),
+        params: { kind: 'ready', declared: [] },
+        ports,
+      }),
+    );
+    return {
+      states,
+      result,
+      started: async () => {
+        await act(async () => result.current.startRun());
+      },
+      answer: async (state: Parameters<HeldRunStates['answer']>[0]) => {
+        await act(async () => {
+          states.answer(state);
+        });
+      },
+    };
+  }
+
+  const DRAFTING = runStateOf({
+    draft: { status: 'running' },
+    review: { status: 'pending' },
+  });
+
+  const PASSED = runStateOf(
+    { draft: { status: 'passed' }, review: { status: 'passed' } },
+    { status: 'passed', exitCode: 0 },
+  );
+
+  it('follows the run it started by reading it', async () => {
+    const { result, started, states } = polling();
+
+    await started();
+
+    expect(result.current.runGoing).toBe(true);
+    expect(result.current.lifecycle.active).toBe(true);
+    expect(states.calls).toEqual([RUN_ID]);
+  });
+
+  it('shows each stage as the run reports it', async () => {
+    const { result, started, answer } = polling();
+    await started();
+
+    await answer(DRAFTING);
+
+    expect(result.current.run?.stages.map((stage) => stage.status)).toEqual([
+      'running',
+      'pending',
+    ]);
+    expect(result.current.progress?.outcome).toBeUndefined();
+  });
+
+  it('says the run ended and turns Run back on', async () => {
+    const { result, started, answer } = polling();
+    await started();
+
+    await answer(PASSED);
+
+    expect(result.current.ended).toBe(true);
+    expect(result.current.progress?.outcome).toBe('passed');
+    // The header swaps Stop run back for Run on this, and the run that ended
+    // is no longer the reason a start is off.
+    expect(result.current.runGoing).toBe(false);
+    expect(result.current.lifecycle.active).toBe(false);
+    expect(result.current.disabledReason).not.toBe('A run is in progress.');
+  });
+
+  it('says the run halted at the stage that blocked it', async () => {
+    const { result, started, answer } = polling();
+    await started();
+
+    await answer(
+      runStateOf(
+        {
+          draft: { status: 'passed' },
+          review: { status: 'blocked', reason: 'RESULT_MISSING' },
+        },
+        { status: 'halted', exitCode: 1 },
+      ),
+    );
+
+    expect(result.current.progress?.outcome).toBe('halted');
+    expect(result.current.run?.stages[1]).toMatchObject({
+      status: 'blocked',
+      reason: 'RESULT_MISSING',
+    });
+  });
+
+  it('offers Follow again once the reads give up', async () => {
+    const { result, started, states } = polling();
+    await started();
+
+    while (states.waiting) {
+      await act(async () => {
+        states.drop();
+      });
+    }
+
+    expect(result.current.follow.status.kind).toBe('failed');
+    expect(result.current.canFollowAgain).toBe(true);
   });
 });

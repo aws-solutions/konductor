@@ -17,7 +17,9 @@ import './harness-output.css';
  * source for the lines on the card and the lines here.
  *
  * The lines are live only: the server drops them a minute after the run ends
- * and the page saves none, which it says. It holds at most
+ * and the page saves none, which it says. A server that reports no output at
+ * all has `reason` instead, in place of both notes, so the box says why it is
+ * empty rather than offering lines that cannot come. It holds at most
  * `PANEL_LINE_LIMIT` lines of the stage and says when an earlier one is not
  * among them. It stays on its last line as lines arrive, until the person
  * scrolls up; a Jump to latest control then comes, which puts it back and
@@ -27,6 +29,7 @@ export function HarnessOutput({
   stage,
   runId,
   runFinished,
+  reason,
 }: {
   /** The stage as `applyRunEvents` keeps it, with its lines oldest first. */
   stage: FollowedStage;
@@ -37,6 +40,8 @@ export function HarnessOutput({
   runId: string | undefined;
   /** Whether the run has ended, so no further line can come. */
   runFinished: boolean;
+  /** Why no output is reported at all, on a server that reports none. */
+  reason?: string | undefined;
 }) {
   const noteId = useId();
   const [following, setFollowing] = useState(true);
@@ -85,7 +90,7 @@ export function HarnessOutput({
           Harness output
         </h3>
         <p className="wf-harness-note" id={noteId}>
-          Live only, not saved. At most {PANEL_LINE_LIMIT} lines.
+          {reason ?? `Live only, not saved. At most ${PANEL_LINE_LIMIT} lines.`}
         </p>
         {!following && (
           <Button
@@ -100,7 +105,7 @@ export function HarnessOutput({
       </div>
       {lines.length === 0 ? (
         <p className="wf-harness-note">
-          {consoleEmptyText(stage, runFinished)}
+          {reason ?? consoleEmptyText(stage, runFinished)}
         </p>
       ) : (
         <>

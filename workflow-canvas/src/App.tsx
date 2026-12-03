@@ -13,7 +13,8 @@ import {
 import {
   createReasonOf,
   libraryReasonsOf,
-  liveProgressReasonOf,
+  liveOutputReasonOf,
+  STAGE_OUTPUT_UNAVAILABLE,
 } from './api/capabilities';
 import { Breadcrumbs } from './chrome/Breadcrumbs';
 import './chrome/chrome.css';
@@ -94,6 +95,7 @@ const NO_RUN_PORTS: RunViewPorts = {
   start: () =>
     Promise.reject(new Error('The page has no session to start a run with.')),
   readEvents: undefined,
+  readRunState: undefined,
   listRuns: undefined,
   readChecks: undefined,
   scheduler: timerScheduler,
@@ -217,9 +219,15 @@ export function App({
   const capabilities = opened?.capabilities;
   const libraryReasons = libraryReasonsOf(capabilities);
   const createReason = createReasonOf(capabilities);
-  const liveProgressReason = liveProgressReasonOf(capabilities);
+  const liveOutputReason = liveOutputReasonOf(capabilities);
+  // Without the event stream a run is followed by reading the run itself,
+  // which reports the state of every stage and no console line. The reads of
+  // the run go to both followers: the one of the Run view and the one a run
+  // opened in the Runs place has.
   const readEvents =
-    liveProgressReason === undefined ? nextPorts?.readEvents : undefined;
+    liveOutputReason === undefined ? nextPorts?.readEvents : undefined;
+  const readRunState =
+    liveOutputReason === undefined ? undefined : nextPorts?.readRunState;
   const [view, setView] = useState<ViewId>('designer');
   const [canvasView, setCanvasView] = useState<CanvasView>('designer');
   const [submittedText, setSubmittedText] = useState<string>();
@@ -252,13 +260,22 @@ export function App({
             start: (params, signal) =>
               nextPorts.startRun(workflowName, params, signal),
             readEvents,
+            readRunState,
             listRuns: (signal) => nextPorts.listRuns(signal),
             readChecks: nextPorts.readChecks,
             scheduler,
             now: () => Date.now(),
           }
         : NO_RUN_PORTS,
-    [nextPorts, opened, readEvents, runs, scheduler, workflowName],
+    [
+      nextPorts,
+      opened,
+      readEvents,
+      readRunState,
+      runs,
+      scheduler,
+      workflowName,
+    ],
   );
   // The page follows the run, not the view that draws it: a person who looks
   // at Design must not take the only follower off the page.
@@ -336,9 +353,12 @@ export function App({
                 reasonSentence={reasonSentence}
                 unsaved={unsaved}
                 {...(workflowName === undefined ? {} : { workflowName })}
-                {...(liveProgressReason === undefined
+                {...(liveOutputReason === undefined
                   ? {}
-                  : { liveProgressReason })}
+                  : {
+                      liveOutputReason,
+                      stageOutputReason: STAGE_OUTPUT_UNAVAILABLE,
+                    })}
               />
             ),
           },
@@ -393,6 +413,7 @@ export function App({
           harness={loaded.harness}
           text={editor.state.saved.text}
           readEvents={readEvents}
+          readRunState={readRunState}
           readRunHarness={nextPorts.readRunHarness}
           scheduler={scheduler}
           now={() => Date.now()}

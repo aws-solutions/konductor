@@ -23,6 +23,8 @@ import type { RunSummaryRow } from '../execution/core/run-history';
 import {
   EventWaits,
   HeldEvents,
+  HeldRunStates,
+  runStateOf,
   blocked,
   eventsAnswer,
   finished,
@@ -55,7 +57,8 @@ function Drawn({
   runMemory,
   reasonSentence,
   workflowName,
-  liveProgressReason,
+  liveOutputReason,
+  stageOutputReason,
   onRunState,
 }: {
   stages: readonly string[];
@@ -68,7 +71,8 @@ function Drawn({
   runMemory?: RunMemory;
   reasonSentence?: (code: string) => string | undefined;
   workflowName?: string;
-  liveProgressReason?: string;
+  liveOutputReason?: string;
+  stageOutputReason?: string;
   onRunState?: (state: RunLifecycle) => void;
 }) {
   const controller = useRunController({
@@ -101,7 +105,8 @@ function Drawn({
         text={HELLO_TEXT}
         {...(workflowName === undefined ? {} : { workflowName })}
         {...(reasonSentence ? { reasonSentence } : {})}
-        {...(liveProgressReason === undefined ? {} : { liveProgressReason })}
+        {...(liveOutputReason === undefined ? {} : { liveOutputReason })}
+        {...(stageOutputReason === undefined ? {} : { stageOutputReason })}
       />
     </>
   );
@@ -157,8 +162,9 @@ function drawn({
   checkStates = {},
   checksFail,
   clock,
-  liveProgressReason,
+  liveOutputReason,
   noEventStream = false,
+  stageOutputReason,
   onRunState,
 }: {
   startResult?: Promise<string>;
@@ -184,14 +190,20 @@ function drawn({
   checksFail?: string;
   /** A clock the test moves, for the elapsed time. */
   clock?: { now: () => number };
-  /** The reason the view says live progress is not available, when it is not. */
-  liveProgressReason?: string;
-  /** The server does not serve `getRunEvents`, so the page follows nothing. */
+  /** The reason the view says no output of a stage is reported, when none is. */
+  liveOutputReason?: string;
+  /**
+   * The server does not serve `getRunEvents`, so the page follows the run by
+   * reading it instead.
+   */
   noEventStream?: boolean;
+  /** The reason the Agent view says no output is reported, when none is. */
+  stageOutputReason?: string;
   /** Told where the run is, as the page is. */
   onRunState?: (state: RunLifecycle) => void;
 } = {}) {
   const events = new HeldEvents();
+  const states = new HeldRunStates();
   const waits = new EventWaits();
   let starts = 0;
   const start = vi.fn(() => {
@@ -217,6 +229,7 @@ function drawn({
   const ports: RunViewPorts = {
     start,
     readEvents: noEventStream ? undefined : events.readEvents,
+    ...(noEventStream ? { readRunState: states.readRunState } : {}),
     listRuns,
     readChecks,
     scheduler: waits,
@@ -233,7 +246,8 @@ function drawn({
       {...(memory ? { runMemory: memory } : {})}
       {...(reasonSentence ? { reasonSentence } : {})}
       {...(workflowName === undefined ? {} : { workflowName })}
-      {...(liveProgressReason === undefined ? {} : { liveProgressReason })}
+      {...(liveOutputReason === undefined ? {} : { liveOutputReason })}
+      {...(stageOutputReason === undefined ? {} : { stageOutputReason })}
       {...(onRunState ? { onRunState } : {})}
     />
   );
@@ -300,6 +314,7 @@ function drawn({
     );
   return {
     events,
+    states,
     start,
     listRuns,
     readChecks,
@@ -420,7 +435,7 @@ describe('RunView before a run', () => {
     );
   });
 
-  it('says nothing about live progress when the server reports it', () => {
+  it('says nothing about the output of a stage when the server reports it', () => {
     drawn();
 
     expect(screen.queryByTestId('no-live-progress-note')).toBeNull();
@@ -428,27 +443,82 @@ describe('RunView before a run', () => {
 });
 
 describe('RunView on a server with no event stream', () => {
-  const REASON = 'This version of Konductor does not report live progress.';
+  const REASON = 'This version does not report the output of a stage.';
+  const PASSED = runStateOf(
+    { draft: { status: 'passed' }, review: { status: 'passed' } },
+    { status: 'passed', exitCode: 0 },
+  );
 
-  it('says live progress is not available', () => {
-    drawn({ noEventStream: true, liveProgressReason: REASON });
+  const open = () => drawn({ noEventStream: true, liveOutputReason: REASON });
+
+  it('says the output of a stage is not reported', () => {
+    open();
 
     expect(screen.getByTestId('no-live-progress-note').textContent).toContain(
       REASON,
     );
   });
 
-  it('starts the run, follows nothing, and offers no Follow again', async () => {
-    const { start } = drawn({
-      noEventStream: true,
-      liveProgressReason: REASON,
-    });
+  it('starts the run and follows it by reading the run', async () => {
+    const { start, states } = open();
 
     await press();
 
     expect(start).toHaveBeenCalled();
+    expect(states.calls).toEqual([RUN_ID]);
     expect(screen.queryByTestId('run-follow-error')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Stop run' })).toBeNull();
+  });
+
+  it('shows each stage as the run reports it', async () => {
+    const { states } = open();
+    await press();
+
+    await act(async () => {
+      states.answer(
+        runStateOf({
+          draft: { status: 'running' },
+          review: { status: 'pending' },
+        }),
+      );
+    });
+
+    expect(screen.getByTestId('run-progress').textContent).toContain('draft');
+  });
+
+  it('says the run passed and swaps Stop run back for Run', async () => {
+    const { states } = open();
+    await press();
+
+    await act(async () => {
+      states.answer(PASSED);
+    });
+
+    expect(screen.getByTestId('run-progress').textContent).toContain(
+      'Run passed.',
+    );
+    expect(isOff(runButton())).toBe(false);
+  });
+
+  it('says why the Agent view shows no output', async () => {
+    const { states } = drawn({
+      noEventStream: true,
+      liveOutputReason: REASON,
+      stageOutputReason: 'No output is reported here.',
+    });
+    await press();
+
+    await act(async () => {
+      states.answer(
+        runStateOf({
+          draft: { status: 'running' },
+          review: { status: 'pending' },
+        }),
+      );
+    });
+
+    const box = screen.getByTestId('run-harness-output').textContent;
+    expect(box).toContain('No output is reported here.');
+    expect(box).not.toContain('Live only, not saved.');
   });
 });
 

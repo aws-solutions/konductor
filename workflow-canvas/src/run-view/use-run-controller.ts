@@ -19,6 +19,7 @@ import type { FollowedRun } from '../execution/core/run-follow';
 import type { StageSpans } from '../execution/core/stage-clock';
 import { useStageClock } from '../execution/use-stage-clock';
 import type { ReadEvents } from '../run-client/follow-run-events';
+import type { ReadRunState } from '../run-client/poll-run';
 import {
   useFollowRun,
   type FollowRunState,
@@ -72,8 +73,16 @@ import { useRunStart } from './use-run-start';
 export interface RunViewPorts {
   /** Starts a run with its params, as `POST /api/run` does. */
   readonly start: StartRun;
-  /** Reads the events of a run; `undefined` without a session. */
+  /**
+   * Reads the events of a run; `undefined` without a session, and for a
+   * server that does not serve the event stream.
+   */
   readonly readEvents: ReadEvents | undefined;
+  /**
+   * Reads the state of a run, which follows it when `readEvents` is
+   * undefined; `undefined` without a session.
+   */
+  readonly readRunState?: ReadRunState | undefined;
   /** Lists the past runs; `undefined` without a session. */
   readonly listRuns: ListRuns | undefined;
   /** Reads the state of the run's checks; `undefined` without a session. */
@@ -328,6 +337,7 @@ export function useRunController({
   );
   const follow = useFollowRun({
     readEvents: ports.readEvents,
+    readRunState: ports.readRunState,
     scheduler: ports.scheduler,
     now: ports.now,
     runId,
@@ -407,11 +417,13 @@ export function useRunController({
   // kept run id is dropped, so no swap warning could save the run. A person
   // who wants it back presses Follow again, which the view offers, or reloads;
   // warning about a lost run on the way out would only talk them out of the
-  // very thing that gets them going again. A server with no event stream
-  // follows nothing either, and never will, so a run started against it must
-  // not leave Run as Stop run for the life of the page.
+  // very thing that gets them going again. A page with no read of a run at
+  // all follows nothing either, and never will, so a run started against it
+  // must not leave Run as Stop run for the life of the page.
   const unfollowed =
-    status === 'failed' || gone || ports.readEvents === undefined;
+    status === 'failed' ||
+    gone ||
+    (ports.readEvents === undefined && ports.readRunState === undefined);
   const lifecycle: RunLifecycle = {
     active: atRisk && !runFinished && !unfollowed,
     status: progress ? progressText(progress) : '',

@@ -50,6 +50,7 @@ export function RunFloor({
   checksFailure,
   spans = NO_STAGE_SPANS,
   nowMs = 0,
+  outputReason,
   attention,
   onAttention = () => undefined,
   focusRequest = 0,
@@ -106,6 +107,11 @@ export function RunFloor({
   spans?: StageSpans;
   /** The time the elapsed figures are read against, in milliseconds. */
   nowMs?: number;
+  /**
+   * Why no output of a stage is reported at all, on a server that reports
+   * none. The Agent view says it in place of the output box's notes.
+   */
+  outputReason?: string | undefined;
   /**
    * What the run is waiting for the person to do, when it is waiting. The
    * stage it names takes the ribbon on its card and the first row of the
@@ -244,6 +250,7 @@ export function RunFloor({
             reported={shownReported}
             runId={runId}
             runFinished={runFinished}
+            outputReason={outputReason}
             checks={stageCheckRows(shown.name, checks)}
             reasonSentence={reasonSentence}
             spans={spans}

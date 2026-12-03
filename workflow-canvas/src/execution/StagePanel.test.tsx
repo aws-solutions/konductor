@@ -40,6 +40,7 @@ function renderPanel({
   harnessOfThisRun = true,
   spans = { draft: { startedAt: 2_000 } },
   nowMs = 9_000,
+  outputReason,
 }: {
   stage?: FollowedStage;
   workflow?: WorkflowView;
@@ -49,6 +50,7 @@ function renderPanel({
   harnessOfThisRun?: boolean;
   spans?: StageSpans;
   nowMs?: number;
+  outputReason?: string;
 } = {}) {
   return render(
     <Panel
@@ -59,6 +61,7 @@ function renderPanel({
       text={text}
       runId="20261024-0412-a7b3c"
       runFinished={runFinished}
+      outputReason={outputReason}
       checks={checks}
       reasonSentence={reasonSentence}
       spans={spans}
@@ -141,6 +144,18 @@ describe('StagePanel', () => {
     expect(screen.getByTestId('run-harness-output').textContent).toContain(
       'Live only, not saved.',
     );
+  });
+
+  it('says why there is no output on a server that reports none', () => {
+    renderPanel({
+      stage: stageOf({ console: [] }),
+      outputReason: 'This version reports no output.',
+    });
+    const box = screen.getByTestId('run-harness-output').textContent;
+
+    expect(box).toContain('This version reports no output.');
+    expect(box).not.toContain('Live only, not saved.');
+    expect(box).not.toContain('No output yet');
   });
 
   it('says nothing about the harness when it is the one the run used', () => {

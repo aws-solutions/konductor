@@ -97,6 +97,7 @@ function AgentTab({
   runId,
   runFinished,
   elapsedMs,
+  outputReason,
 }: {
   stage: FollowedStage;
   keys: StagePanelView;
@@ -105,6 +106,8 @@ function AgentTab({
   runFinished: boolean;
   /** How long the page watched the stage work, or `undefined` if it did not. */
   elapsedMs: number | undefined;
+  /** Why no output is reported at all, on a server that reports none. */
+  outputReason: string | undefined;
 }) {
   return (
     <div className="wf-stage-agent">
@@ -126,7 +129,12 @@ function AgentTab({
           <p className="wf-stage-note">{TIME_FROM_WATCHING}</p>
         </>
       )}
-      <HarnessOutput stage={stage} runId={runId} runFinished={runFinished} />
+      <HarnessOutput
+        stage={stage}
+        runId={runId}
+        runFinished={runFinished}
+        reason={outputReason}
+      />
     </div>
   );
 }
@@ -214,6 +222,7 @@ export function StagePanel({
   reported = true,
   runId,
   runFinished,
+  outputReason,
   checks,
   reasonSentence,
   spans,
@@ -252,6 +261,8 @@ export function StagePanel({
   runId: string | undefined;
   /** Whether the run has ended. */
   runFinished: boolean;
+  /** Why no output is reported at all, on a server that reports none. */
+  outputReason?: string | undefined;
   /** The checks this stage waits for, in the order of the file. */
   checks: readonly CheckRow[];
   reasonSentence: ReasonSentence;
@@ -318,6 +329,7 @@ export function StagePanel({
                   runId={runId}
                   runFinished={runFinished}
                   elapsedMs={elapsedMs}
+                  outputReason={outputReason}
                 />
               ),
             },

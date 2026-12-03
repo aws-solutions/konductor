@@ -64,7 +64,8 @@ export function RunView({
   workflowName,
   reasonSentence = () => undefined,
   unsaved = false,
-  liveProgressReason,
+  liveOutputReason,
+  stageOutputReason,
 }: {
   /** Where the run is, and the ways to act on it, as the page holds them. */
   controller: RunController;
@@ -91,10 +92,12 @@ export function RunView({
   /** Whether Design has changes that a run will not use. */
   unsaved?: boolean;
   /**
-   * Why this server cannot be watched as a run goes, when it cannot. The run
-   * still starts and still finishes; this page just does not see it happen.
+   * Why this server reports no output of a stage, when it does not. The run
+   * is still followed: its stages and its end are read from the run itself.
    */
-  liveProgressReason?: string;
+  liveOutputReason?: string;
+  /** The same, in the words the Agent view's output box says it in. */
+  stageOutputReason?: string;
 }) {
   const { follow, history, notice } = controller;
   // A run that has just started takes the keyboard to the Agent view's
@@ -119,9 +122,9 @@ export function RunView({
           Design has changes that are not saved. A run uses the saved recipe.
         </Alert>
       )}
-      {liveProgressReason !== undefined && (
+      {liveOutputReason !== undefined && (
         <Alert type="info" data-testid="no-live-progress-note">
-          {liveProgressReason}
+          {liveOutputReason}
         </Alert>
       )}
       {/* A refusal the run is waiting on the person for says so once, in
@@ -183,6 +186,7 @@ export function RunView({
         checksFailure={controller.checksFailure}
         spans={controller.stageSpans}
         nowMs={controller.nowMs}
+        outputReason={stageOutputReason}
         attention={controller.attention}
         // The notice's button opens the trust dialog again: closing it does
         // not trust the recipe, so the run is still waiting for the person.
