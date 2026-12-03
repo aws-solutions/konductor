@@ -63,6 +63,26 @@ test('opens the trust dialog again from the notice', async ({ canvas }) => {
   );
 });
 
+test('opens the trust dialog from the waiting row of the Stages list', async ({
+  canvas,
+}) => {
+  await refusedForTrust(canvas);
+  await canvas.page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(canvas.page.getByTestId('trust-dialog')).toBeHidden();
+
+  // The row says the same words as the notice, so pressing it does the same
+  // thing. Before a run it is the only row with anything to open.
+  await canvas.stageRow(FIRST).click();
+
+  await expect(canvas.page.getByTestId('trust-dialog')).toBeVisible();
+  await expect(canvas.page.getByTestId('trust-command')).toHaveText(
+    'konductor flow trust hello',
+  );
+  await expect(
+    canvas.page.getByTestId('run-stages-only').getByRole('button'),
+  ).toHaveCount(1);
+});
+
 test('says what is waiting once, in one sentence', async ({ canvas }) => {
   await refusedForTrust(canvas);
 
