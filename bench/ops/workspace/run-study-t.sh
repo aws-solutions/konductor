@@ -237,7 +237,10 @@ plan() {
   local why q r out
   echo "study T: do the split skills give the model every tail fact, in the core and only in a reference (free plan: nothing written, nothing run)"
   [ "$RETEST" = 0 ] || echo "re-test of $(node -p "require('$MANIFEST').retest.tasks.length") tasks ($(node -p "require('$MANIFEST').retest.tasks.join(', ')")), each under its owner agent, in $RT"
-  echo "runs: $(node "$H" cells | wc -l), one bench call each, one at a time, each under its task owner ($(node -p "[...new Set(Object.values(require('$MANIFEST').tasks).map((t) => t.owner))].join(' and ')")): 10 tail-fact tasks (a core fact and a reference fact for each of the five split skills, e2e-test-strategy and test-coverage-analysis included), 3 runs of each on the split arm and 1 on the baseline; pinned kiro-cli $KBIN (sha256 ${KBIN_PIN:0:12}); model claude-sonnet-5.5, effort high"
+  if [ "$RETEST" = 1 ]; then what=$(node "$H" describe); else what="$(node "$H" describe) (10 tail-fact tasks: a core fact and a reference fact for each of the five split skills, e2e-test-strategy and test-coverage-analysis included)"; fi
+  echo "runs: $(node "$H" cells | wc -l), one bench call each, one at a time: $what; pinned kiro-cli $KBIN (sha256 ${KBIN_PIN:0:12}); model claude-sonnet-5.5, effort high"
+  echo "pass bar: $(node "$H" pass-reps) of $(node "$H" pass-reps) split runs carry the fact (a reference fact also at or above the baseline rate)"
+  [ "$RETEST" = 0 ] || echo "alternative (not approved): $(node -p "const a = require('$MANIFEST').retest.alternative; a.splitReps + ' split reps, ' + a.runs + ' runs, cap ' + a.capCredits + ': ' + a.note")"
   echo "forecast: $(node "$H" forecast)"
   echo "cap: $(cap_of) credits, hard run limit $(lim_of) each; a run starts only with its limit left under the cap; there is no cap flag"
   echo "arms: the split skills on the frozen v5q arm (variant hash $(node "$H" base-hash | cut -c1-12), from study R's manifest, not pinned here): study R's get arm if its get_skill route read, else its fs arm; the baseline is the frozen arm unchanged"

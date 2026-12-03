@@ -206,15 +206,20 @@ test('evaluate: a task whose split runs never loaded the skill is NOT TESTED (th
   assert.doesNotMatch(T.renderEvaluation(e), /BELOW THE BAR/);
 });
 
-test('the re-test view: only the four retargeted tasks, 16 runs, cap 50 at 2.5 a run; each run uses its task owner as the entry agent', () => {
+test('the re-test view: only the four retargeted tasks, 2 split and 1 baseline each (12 runs, rep by rep), cap 50 at 2.5 a run, pass bar 2 of 2; each run uses its task owner', () => {
   const r = T.retestView(manifest);
   assert.deepEqual(Object.keys(r.tasks), ['tail-e2e-priority', 'tail-e2e-schedule', 'tail-tca-readiness', 'tail-tca-mix']);
-  assert.equal(T.cells(r).length, 16);
-  assert.deepEqual(T.forecast(r), { runs: 16, mid: 40, high: 64, worst: 112, limit: 7, cap: 50 });
+  const c = T.cells(r);
+  assert.equal(c.length, 12);
+  assert.deepEqual(c.map((x) => x.rep), [1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2], 'rep by rep: a cap stop leaves the tasks even');
+  assert.deepEqual(T.forecast(r), { runs: 12, mid: 30, high: 48, worst: 84, limit: 7, cap: 50 });
+  assert.equal(T.describe(r), '4 tasks, 2 split and 1 baseline each, under k-quality-assurance');
+  assert.equal(T.describe(manifest), '10 tasks, 3 split and 1 baseline each, under k-architect and k-quality-assurance');
+  assert.match(T.evaluate(path.join(mkScratch('refs-tail-none2-'), 'nope'), r).verdict, /^INCOMPLETE: 0 of 4 tasks read \(4 without 2 usable split runs\)/);
   assert.equal(T.agentOf('tail-e2e-priority', r), 'k-quality-assurance');
   assert.equal(T.agentOf('tail-iam-tls', manifest), 'k-architect');
   const out = execFileSync(process.execPath, [path.join(__dirname, '..', '..', 'ops', 'prompt-fixes', 'refstail.js'), 'forecast'], { encoding: 'utf8', env: { ...process.env, REFS_TAIL_RETEST: '1' } });
-  assert.match(out, /16 runs, mid 40, high 64, worst case 112 of the cap 50 \(limit 7 a run\)/);
+  assert.match(out, /12 runs, mid 30, high 48, worst case 84 of the cap 50 \(limit 7 a run\)/);
 });
 
 // ---- the stop rule ----

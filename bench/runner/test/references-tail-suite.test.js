@@ -61,14 +61,16 @@ test("each task's target agent lists the task's skill in its skillNames at study
   for (const id of ['tail-e2e-priority', 'tail-e2e-schedule', 'tail-tca-readiness', 'tail-tca-mix']) assert.equal(manifest.tasks[id].owner, 'k-quality-assurance', id);
 });
 
-test('the re-test of the four tasks (Fable, 2026-12-03): 12 split and 4 baseline runs at about 2.5 credits fit the proposed cap of 50, in their own folder', () => {
+test('the re-test of the four tasks (Fable, 2026-12-03): 2 split and 1 baseline run each, 12 runs, whose high forecast fits the proposed cap of 50, in their own folder; 3 split reps at cap 70 is the alternative', () => {
   const r = manifest.retest;
   assert.deepEqual(r.tasks, ['tail-e2e-priority', 'tail-e2e-schedule', 'tail-tca-readiness', 'tail-tca-mix']);
   assert.equal(r.capCredits, 50);
   assert.notEqual(r.folder, '/var/tmp/konductor-refs-tail', 'the finished study T folder is never written');
-  const runs = r.tasks.length * (manifest.cells.reps['refs-tail-split'] + manifest.cells.reps['refs-tail-base']);
-  assert.equal(runs, 16);
-  assert.ok(runs * r.perRun <= r.capCredits, 'the mid forecast is under the cap');
+  assert.deepEqual(r.reps, { 'refs-tail-split': 2, 'refs-tail-base': 1 });
+  const runs = r.tasks.length * (r.reps['refs-tail-split'] + r.reps['refs-tail-base']);
+  assert.equal(runs, 12);
+  assert.ok(runs * r.perRun * manifest.creditEstimate.highFactor <= r.capCredits, 'the high forecast is under the cap');
+  assert.deepEqual([r.alternative.splitReps, r.alternative.capCredits], [3, 70]);
 });
 
 test('40 runs at the hard run limit stay under the approved cap of 300 credits, and the mid and high forecasts leave room', () => {

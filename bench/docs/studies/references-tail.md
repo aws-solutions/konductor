@@ -63,7 +63,7 @@ bash bench/ops/workspace/run-study-t.sh --prepare-only   # builds T's arms (free
 bash bench/ops/workspace/run-study-t.sh           # PAID: detaches, waits, checks the gate, then runs; tail -f the log it prints
 ```
 
-The re-test of the four tasks the first run could not test (Fable, 2026-12-03) is the same script with `--retest` first: only the manifest's `retest.tasks`, 12 split and 4 baseline runs, under `k-quality-assurance`, in `/var/tmp/konductor-refs-tail-2` (the first run's folder is kept), with the proposed cap of 50 (never raised; 2.5 a run measured in the first run gives a mid forecast of 40):
+The re-test of the four tasks the first run could not test (Fable, 2026-12-03) is the same script with `--retest` first: only the manifest's `retest.tasks`, 2 split runs and 1 baseline run each (12 runs, pass bar 2 of 2, rep by rep so a cap stop leaves the tasks even), under `k-quality-assurance`, in `/var/tmp/konductor-refs-tail-2` (the first run's folder is kept), with the proposed cap of 50 (never raised; 2.5 a run measured in the first run gives mid 30, high 48). The alternative the owner may choose instead: 3 split runs a task (pass bar 3 of 3), 16 runs, cap 70 (`retest.alternative`, not approved):
 
 ```
 bash bench/ops/workspace/run-study-t.sh --retest --plan

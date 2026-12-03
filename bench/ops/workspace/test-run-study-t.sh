@@ -243,14 +243,15 @@ fresh; rm -f "$T/childenv"
 (cd "$T" && REFS_REFUSED_FILE=/tmp/x bash "$SUT" --plan > "$T/out" 2>&1); [ $? = 2 ] && grep -q 'unset REFS_REFUSED_FILE' "$T/out" || fail "the guard did not name the variable to unset: $(head -2 "$T/out")"
 ok
 
-# 11c. --retest (Fable, 2026-12-03): the four tasks retargeted to k-quality-assurance, 12 split and 4 baseline runs, cap 50, in their own folder;
+# 11c. --retest (Fable, 2026-12-03): the four tasks retargeted to k-quality-assurance, 2 split and 1 baseline run each (12), cap 50, in their own folder;
 #      the plan says so and writes nothing; a run uses k-quality-assurance as the entry agent
 fresh; RRT=$T/rt2
 RT=$RRT run --retest --plan || fail "--retest --plan exit: $(tail -3 "$T/out")"
-grep -q '^runs: 16, one bench call each' "$T/out" && grep -q 'forecast: 16 runs, mid 40, high 64, worst case 112 of the cap 50 (limit 7 a run)' "$T/out" && grep -q 'cap: 50 credits' "$T/out" && grep -q 're-test of 4 tasks' "$T/out" || fail "retest plan: $(head -5 "$T/out")"
+grep -q '^runs: 12, one bench call each, one at a time: 4 tasks, 2 split and 1 baseline each, under k-quality-assurance; ' "$T/out" && grep -q 'forecast: 12 runs, mid 30, high 48, worst case 84 of the cap 50 (limit 7 a run)' "$T/out"
+grep -q '^pass bar: 2 of 2 split runs' "$T/out" && grep -q '^alternative (not approved): 3 split reps, 16 runs, cap 70' "$T/out" && grep -q 'cap: 50 credits' "$T/out" && grep -q 're-test of 4 tasks' "$T/out" || fail "retest plan: $(head -5 "$T/out")"
 [ ! -e "$RRT" ] && [ ! -s "$CALLS" ] || fail "--retest --plan wrote or called the bench"
 FAKE_CREDITS=2 RT=$RRT run --retest --foreground || fail "retest run exit: $(tail -3 "$T/out")"
-[ "$(nruns)" = 16 ] && grep '^run ' "$CALLS" | sed -n 1p | grep -q "tasks=tail-e2e-priority arms=refs-tail-split=dir:$RRT/arms/refs-split-get/tree agent=refs-tail-split=k-quality-assurance " || fail "retest runs: $(nruns); $(grep '^run ' "$CALLS" | sed -n 1p)"
+[ "$(nruns)" = 12 ] && grep '^run ' "$CALLS" | sed -n 1p | grep -q "tasks=tail-e2e-priority arms=refs-tail-split=dir:$RRT/arms/refs-split-get/tree agent=refs-tail-split=k-quality-assurance " || fail "retest runs: $(nruns); $(grep '^run ' "$CALLS" | sed -n 1p)"
 ! grep '^run ' "$CALLS" | grep -q 'tail-iam\|tail-policy\|tail-humanize' || fail "the retest ran a task outside the four"
 ok
 

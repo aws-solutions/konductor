@@ -264,16 +264,26 @@
   },
   "entryNote": "Each run's entry agent is its task's owner (refstail.js agent-of), which must list the task's skill in its skillNames: the skills server filters get_skill by them. The e2e-test-strategy and test-coverage-analysis tasks go to k-quality-assurance (Fable, 2026-12-03): in the first run they targeted k-architect, which lists neither, so get_skill refused them in all 16 runs.",
   "retest": {
-    "note": "Fable, 2026-12-03: the four tasks the first run could not test (the agent could not load the skill), now under k-quality-assurance. Same arms and reps (3 split, 1 baseline), 16 runs, proposed cap 50 (never raised), in their own folder; run-study-t.sh --retest.",
+    "note": "Fable, 2026-12-03: the four tasks the first run could not test (the agent could not load the skill), now under k-quality-assurance. 2 split runs and 1 baseline run each (12 runs, pass bar 2 of 2), so the high forecast (48) stays inside the proposed cap of 50, never raised; the owner has approved no cap yet. Same arms, rep by rep, in their own folder; run-study-t.sh --retest.",
     "tasks": [
       "tail-e2e-priority",
       "tail-e2e-schedule",
       "tail-tca-readiness",
       "tail-tca-mix"
     ],
+    "reps": {
+      "refs-tail-split": 2,
+      "refs-tail-base": 1
+    },
     "folder": "/var/tmp/konductor-refs-tail-2",
     "capCredits": 50,
     "perRun": 2.5,
-    "basis": "study T measured 100.22 credits for its 40 runs on 2026-12-03 (2.5 a run, the largest 5.7)"
+    "basis": "study T measured 100.22 credits for its 40 runs on 2026-12-03 (2.5 a run, the largest 5.7)",
+    "alternative": {
+      "splitReps": 3,
+      "runs": 16,
+      "capCredits": 70,
+      "note": "the owner may choose this instead: 3 split runs a task (pass bar 3 of 3, as in the first run), 16 runs, high 64, cap 70; not approved"
+    }
   }
 }

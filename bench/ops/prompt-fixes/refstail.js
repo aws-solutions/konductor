@@ -31,11 +31,16 @@ function retestView(m) {
   const keep = (list) => list.filter((t) => r.tasks.includes(t));
   return {
     ...m, retestOf: r, tasks: Object.fromEntries(r.tasks.map((t) => [t, m.tasks[t]])),
-    cells: { ...m.cells, tasks: Object.fromEntries(Object.entries(m.cells.tasks).map(([a, l]) => [a, keep(l)])) },
+    cells: { ...m.cells, reps: r.reps ?? m.cells.reps, tasks: Object.fromEntries(Object.entries(m.cells.tasks).map(([a, l]) => [a, keep(l)])) },
     limits: { ...m.limits, capCredits: r.capCredits }, creditEstimate: { ...m.creditEstimate, perRun: r.perRun },
   };
 }
 const loadManifest = (file = MANIFEST) => { const m = JSON.parse(fs.readFileSync(file, 'utf8')); return process.env.REFS_TAIL_RETEST === '1' ? retestView(m) : m; };
+/** One line on what runs: the task count, the reps of each arm and the owner agents, from the manifest (or its re-test view). */
+function describe(m = loadManifest()) {
+  const owners = [...new Set(Object.values(m.tasks).map((t) => t.owner))];
+  return `${Object.keys(m.tasks).length} tasks, ${m.cells.reps['refs-tail-split']} split and ${m.cells.reps['refs-tail-base']} baseline each, under ${owners.join(' and ')}`;
+}
 /** The entry agent of a task's runs: its owner, which lists the task's skill (the skills server filters get_skill by skillNames). */
 const agentOf = (task, m = loadManifest()) => m.tasks[task]?.owner ?? m.entry;
 const round1 = (x) => Math.round(x * 10) / 10;
@@ -112,13 +117,13 @@ function evaluate(runsDir, m = loadManifest()) {
   const verdict = pending ? `INCOMPLETE: ${out.length - pending} of ${out.length} tasks read (${pending} without ${need} usable split runs)`
     : untested.length ? `${n(untested.length, 'not tested')}: the agent could not load the skill (${untested.map((r) => r.task).join(', ')}). ${failed.length ? `BELOW THE BAR: ${failed.map((r) => r.task).join(', ')}` : 'The others pass.'}`
       : failed.length ? `BELOW THE BAR: ${failed.map((r) => r.task).join(', ')}` : `PASS: all ${out.length} tasks carry their fact in ${need} of ${need} split runs`;
-  return { rows: out, pending, verdict };
+  return { rows: out, pending, verdict, need };
 }
 
 function renderEvaluation(ev) {
   const L = ['# Study T: tail facts on the split skills', '', ev.verdict, '', '| task | skill | kind | split runs with the fact | baseline runs with the fact | bar |', '|---|---|---|---:|---:|---|'];
   for (const r of ev.rows) L.push(`| ${r.task} | ${r.skill} | ${r.kind} | ${r.split}/${r.splitRuns} | ${r.base}/${r.baseRuns}${r.baselineHint ? ' (hint)' : ''} | ${!r.complete ? 'not yet' : r.notTested ? 'not tested: skill not loaded' : r.pass ? 'pass' : 'below'} |`);
-  L.push('', 'Bar: a core fact in every split run; a reference fact in every split run and at a rate at or above the baseline.', '', 'A baseline marked (hint) is shown only as a hint: the fact may be known to a model without the skill, and one baseline run is too few to compare. Those tasks are judged on the split arm alone, 3 of 3.');
+  L.push('', 'Bar: a core fact in every split run; a reference fact in every split run and at a rate at or above the baseline.', '', `A baseline marked (hint) is shown only as a hint: the fact may be known to a model without the skill, and one baseline run is too few to compare. Those tasks are judged on the split arm alone, ${ev.need ?? 3} of ${ev.need ?? 3}.`);
   return L.join('\n');
 }
 
@@ -130,6 +135,8 @@ function main(argv) {
   else if (cmd === 'limits' && !a.length) console.log(`${m.limits.capCredits} ${m.limits.runLimitCredits}`);
   else if (cmd === 'entry' && !a.length) console.log(m.entry);
   else if (cmd === 'agent-of' && a.length === 1) console.log(agentOf(a[0], m));
+  else if (cmd === 'describe' && !a.length) console.log(describe(m));
+  else if (cmd === 'pass-reps' && !a.length) console.log(m.cells.reps['refs-tail-split']);
   else if (cmd === 'base-hash' && !a.length) console.log(baseHash());
   else if (cmd === 'skill-of' && a.length === 1) console.log(m.tasks[a[0]]?.skill ?? '');
   else if (cmd === 'gate' && a.length === 1) {
@@ -146,10 +153,10 @@ function main(argv) {
     for (const h of hits) console.log(`${h.arm} ${h.task} r${h.rep}: ${h.path}: ${String(h.message).replace(/\s+/g, ' ')}`);
     if (hits.length) return 1;
   } else if (cmd === 'evaluate' && a.length === 1) console.log(renderEvaluation(evaluate(a[0], m)));
-  else { console.error('usage: refstail.js cells | forecast | limits | entry | base-hash | skill-of TASK | agent-of TASK | gate REPORT | specs RR RARM | prefixes DIR | prefix-of DIR TASK | refused RUNS | evaluate RUNS'); return 64; }
+  else { console.error('usage: refstail.js cells | forecast | limits | entry | base-hash | skill-of TASK | agent-of TASK | describe | pass-reps | gate REPORT | specs RR RARM | prefixes DIR | prefix-of DIR TASK | refused RUNS | evaluate RUNS'); return 64; }
   return 0;
 }
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { loadManifest, refsSource, baseHash, cells, forecast, gate, armSpecs, refused, evaluate, renderEvaluation, retestView, agentOf };
+module.exports = { loadManifest, refsSource, baseHash, cells, forecast, gate, armSpecs, refused, evaluate, renderEvaluation, retestView, agentOf, describe };
