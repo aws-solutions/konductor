@@ -534,7 +534,10 @@ only its own `$R/release` and is not touched. r3 replaces 3 r2 cases (p6 v25 -> 
 r2 results on v25, v30 and v12 stay in r2's table; r3's table starts fresh for v26, v41 and v42; no pooling across
 releases on those three. Gate B passed on the three new variants (2026-12-03 18:08 UTC, 0 not as expected, both runs
 the same; counted set `gate-results/d351-v26-v41-v42-2026-12-03.txt`), so r3 may be used for counted trials once
-signed. `plant-wave.sh` without `PLANT_KBIN` now takes the pinned
+signed. The owner signed it on 2026-12-03: `/var/tmp/plant-counted-r3/release`, 212 tasks, kiro-cli 3.7.0, manifest
+SHA-256 `3ad685e9d7b9...` (verified against the runner's pinned keys). Waves 2 and 3 run on it inside the container
+after `QH_R=/var/tmp/plant-counted-r3 bash bench/ops/quiet-host/quiet-host.sh renew`; `plant-wave.sh` reuses the
+signed release there and checks intake, the pin and the policy test again before any trial. `plant-wave.sh` without `PLANT_KBIN` now takes the pinned
 build, not the Kiro CLI on `PATH`. Whether engine v3 behaves the same on 3.7.0 is shown only by a first real trial.
 
 **Wave 0 and wave 1.** The same command; wave 1 drops the two `--isolate` flags and runs on the quiet host, where the
