@@ -42,7 +42,7 @@ function mapPrompt(id) {
   return tmpl.replace('{{TASK}}', () => text).replace('{{CATALOG}}', () => list);
 }
 
-const REWRITE = (ids) => `\n\n## How to work and what to leave\n\nThe current directory holds ${ids.map((i) => `\`tasks/${i}/\``).join(', ')}: \`task.json\` (the request in \`prompt\`, its \`checks\` and \`rubric\`), \`fixture/\` (the folder the agent starts in), \`hidden/\` (the hidden tests or key, copied over the folder root before they run), \`solution/\` (the reference change, an overlay on the fixture) and \`edits.md\` (earlier edits). Change these files in place; keep the task id and do not change \`version\`. Work only inside the current directory and use no network. Before you finish, run the hidden tests on the fixture with the solution laid over it, and on the untouched fixture. Then write \`rewrite.json\`: {"tasks": {"<id>": {"changed": ["paths you changed"], "why": "two or three sentences", "hiddenPass": {"solution": "n/m", "fixture": "n/m"}}}}. Then stop.\n`;
+const REWRITE = (ids) => `\n\n## How to work and what to leave\n\nThe current directory holds ${ids.map((i) => `\`tasks/${i}/\``).join(', ')}: \`task.json\` (the request in \`prompt\`, its \`checks\` and \`rubric\`), \`fixture/\` (the folder the agent starts in), \`hidden/\` (the hidden tests or key, copied over the folder root before they run), \`solution/\` (the reference change, an overlay on the fixture) and \`edits.md\` (earlier edits). Change these files in place; keep the task id and do not change \`version\`. Work only inside the current directory and use no network. Before you finish, run the hidden tests on the fixture with the solution laid over it, and on the untouched fixture. Then write \`rewrite.json\` in the current directory, next to \`tasks/\` and not inside a task folder: {"tasks": {"<id>": {"changed": ["paths you changed"], "why": "two or three sentences", "hiddenPass": {"solution": "n/m", "fixture": "n/m"}}}}. Then stop.\n`;
 
 /** Fills DIR for a write call and returns its prompt. */
 function writePrompt(job, name, dir, ids) {
@@ -89,6 +89,25 @@ function recheckPrompt(dir, ids) {
   return fs.readFileSync(path.join(RECHECK, 'prompt.md'), 'utf8');
 }
 
+/** True when DIR holds the writer's rewrite.json. A writer that left it inside tasks/<id>/ beside task.json (qwen3-coder-next on D-81 W1,
+ * 2026-12-03: the job stopped with NORESULT though it had done the work) has the notes lifted to the top of DIR, merged by task id; the
+ * nested files stay. recheckPrompt reads the notes from the top. */
+function liftRewrite(dir) {
+  if (fs.existsSync(path.join(dir, 'rewrite.json'))) return true;
+  const tasks = path.join(dir, 'tasks');
+  if (!fs.existsSync(tasks)) return false;
+  const merged = {};
+  for (const id of fs.readdirSync(tasks)) {
+    const f = path.join(tasks, id, 'rewrite.json');
+    let j;
+    try { j = JSON.parse(fs.readFileSync(f, 'utf8')); } catch { continue; }
+    Object.assign(merged, j.tasks ?? { [id]: j });
+  }
+  if (!Object.keys(merged).length) return false;
+  fs.writeFileSync(path.join(dir, 'rewrite.json'), `${JSON.stringify({ tasks: merged }, null, 2)}\n`);
+  return true;
+}
+
 /** Keeps a call's result; false when it left none. Map: the reply's JSON with names outside the catalogue dropped. */
 function keepResult(kind, stream, dir, out) {
   if (kind === 'map') {
@@ -106,7 +125,7 @@ function keepResult(kind, stream, dir, out) {
     fs.copyFileSync(path.join(dir, 'recheck.json'), out);
     return true;
   }
-  if (!['rewrite.json', 'task-draft.json'].some((f) => fs.existsSync(path.join(dir, f)))) return false;
+  if (!fs.existsSync(path.join(dir, 'task-draft.json')) && !liftRewrite(dir)) return false;
   fs.cpSync(dir, out, { recursive: true });
   return true;
 }

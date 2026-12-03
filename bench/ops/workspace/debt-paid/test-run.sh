@@ -10,6 +10,10 @@
 #   case 6: a new-task writer (task-draft.json) is laid out as tasks/<id>/ for its recheck
 #   case 7: another paid job running (after WAIT_MAX), or another debt-paid run holding the lock, refuses --go before any call
 #   case 16: a load blip waits (LOADAVG high, then low), then the job runs; a load that stays high stops after WAIT_MAX, no call
+#   case 17: a writer that leaves rewrite.json inside tasks/<id>/ (D-81 W1, 2026-12-03: 'NORESULT W1 (exit 0)') has its result kept, the file lifted to
+#            the result's top, where the recheck reads its notes
+#   case 18: a call already counted in the ledger whose output is still on disk but left no result (the D-81 W1 state) is read again, free:
+#            the result is kept and no new call is made, so the job resumes at spent 15 with nothing counted twice
 #   case 8: a call that writes no result is counted and stops the job, no retry
 #   case 9: a job with a Claude model, or a recheck by its writer's own family, is refused at --plan
 #   case 12: --call-worst: a call whose worst case would pass the cap is refused before it starts (a 22-credit call
@@ -43,7 +47,9 @@ printf '{"type":"metadata","data":{"meteringUsage":[{"unit":"credit","value":%s}
 case $kind in
   map) printf '%s\n' '{"type":"runFinished","data":{"status":"success","finalText":"{\"targetSkills\":[\"code-review\",\"no-such-skill\"],\"targetSop\":\"k-verify\",\"targetAgent\":null,\"why\":\"stub\"}"}}' ;;
   write) for d in tasks/*/; do node -e 'const f=process.argv[1];const t=JSON.parse(require("fs").readFileSync(f,"utf8"));t.prompt+=" STUB-REWRITE";require("fs").writeFileSync(f,JSON.stringify(t))' "$d/task.json"; done
-         echo '{"tasks":{}}' > rewrite.json ;;
+         echo '{"tasks":{"stub":{"why":"nested note"}}}' > rewrite.json
+         # STUB_NESTED: a writer that puts rewrite.json inside the task folder, as qwen3-coder-next did for D-81 W1 on 2026-12-03
+         [ -n "${STUB_NESTED:-}" ] && mv rewrite.json "$(ls -d tasks/*/ | head -n 1)" ;;
   author) mkdir -p fixture hidden solution; echo x > fixture/README.md; echo y > hidden/a.test.js
           echo '{"id":"stub","prompt":"STUB-NEW","checks":[],"rubric":[]}' > task-draft.json ;;
   recheck) cat tasks/*/task.json > seen.txt; echo '{"tasks":{}}' > recheck.json ;;
@@ -199,6 +205,17 @@ echo "4.79 4.10 3.90 1/100 1" > "$T/loadavg"
 : > "$T/calls"; LOADAVG="$T/loadavg" WAIT_MAX=2 WAIT_STEP=1 run lb D-132 --go; rc=$?
 [ "$rc" = 1 ] && [ "$(calls)" = 0 ] && grep -q 'STOP: load 4.79 is 4 or more for [0-9]*s; nothing more started; rerun this command later (it resumes)' "$T/log" \
   && ok "a load that stays high stops after WAIT_MAX, no call, resumable" || { bad "load stop: rc $rc, calls $(calls)"; tail -3 "$T/log"; }
+
+# case 17: rewrite.json inside the task folder (D-81 W1 stopped the job with NORESULT though the writer did the work)
+: > "$T/calls"; STUB_NESTED=1 STUB_CREDITS=22 run nw D-159 --go; rc=$?
+[ "$rc" = 0 ] && [ "$(calls)" = 2 ] && ! grep -q NORESULT "$T/log" && [ -f "$T/nw/results/W1/rewrite.json" ] && grep -q 'nested note' "$T/nw/results/W1/rewrite.json" \
+  && ok "a rewrite.json inside the task folder is kept and lifted to the result's top" || { bad "nested rewrite.json: rc $rc, calls $(calls)"; tail -3 "$T/log"; }
+
+# case 18: the D-81 W1 state: counted in the ledger, call.out and the work folder on disk, no result. A rerun keeps the result without a call.
+rm -rf "$T/nw/results/W1" "$T/nw/results/R1.json"; sed -i '/^R1 /d' "$T/nw/ledger"; : > "$T/calls"
+STUB_NESTED=1 STUB_CREDITS=22 run nw D-159 --go; rc=$?
+[ "$rc" = 0 ] && [ "$(calls)" = 1 ] && grep -q 'kept the result of the earlier W1' "$T/log" && [ -f "$T/nw/results/W1/rewrite.json" ] && [ "$(grep -c '^W1 ' "$T/nw/ledger")" = 1 ] \
+  && ok "an earlier counted call with its output on disk is kept without a new call (W1 counted once)" || { bad "salvage: rc $rc, calls $(calls), ledger $(cat "$T/nw/ledger")"; tail -3 "$T/log"; }
 
 [ "$fail" = 0 ] && echo "ALL PASS" || echo "SOME FAILED"
 exit "$fail"

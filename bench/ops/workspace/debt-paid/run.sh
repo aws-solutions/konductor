@@ -103,6 +103,13 @@ call() {
   local name=$1 kind=$2 model=$3 from=$4 w h prompt real counted rc=0 out worst
   shift 4
   w=$WORK/calls/$name
+  out=$STATE/results/$name; [ "$kind" = write ] || out=$out.json
+  # A call already counted in the ledger whose output is still on disk but kept no result (D-81 W1, 2026-12-03: the writer did the work and
+  # left rewrite.json where the engine did not look) is read again first, free: a result found keeps the call, counted once, and no new call is made.
+  mkdir -p "$STATE/results"
+  if grep -q "^$name " "$LEDGER" && [ -s "$w/call.out" ] && prep result "$kind" "$w/call.out" "$w/work" "$out"; then
+    say "kept the result of the earlier $name (already counted)"; return 0
+  fi
   wait_free busy
   rm -rf -- "$w"; mkdir -p "$w/work" "$STATE/results"
   prompt=$(FROM=$([ "$from" = - ] || echo "$STATE/results/$from") prep prompt "$kind" "$JOB" "$name" "$w/work" "$@") || { say "prompt or bundle failed for $name"; return 3; }
@@ -119,7 +126,6 @@ call() {
   real=$(prep credits "$w/call.out")
   counted=$(awk -v r="$real" -v m="$COUNT_MIN" 'BEGIN { if (r == "NaN" || r + 0 < m) print m; else print r + 0 }')
   echo "$name $model $counted real=$real rc=$rc worst=$worst $(date -u +%FT%TZ)" >> "$LEDGER"
-  out=$STATE/results/$name; [ "$kind" = write ] || out=$out.json
   if prep result "$kind" "$w/call.out" "$w/work" "$out"; then say "ok $name: counted $counted (real $real)"
   else say "NORESULT $name (exit $rc, see $w/call.err); the job stops, no retry"; return 3; fi
 }
