@@ -44,6 +44,7 @@ import {
   goalText,
   sameGoalSource,
   startDisabledReason,
+  runWasJoined,
   startNotice,
   trustRefusalOf,
   type GoalSource,
@@ -136,6 +137,11 @@ export interface RunController {
    * record of what it saw; `watchStages` says what it leaves out.
    */
   readonly stageSpans: StageSpans;
+  /**
+   * Whether the page joined a run the server already had, so the stage times
+   * it holds start from the join. The Agent tab says so beside them.
+   */
+  readonly runJoined: boolean;
   /**
    * The time the elapsed figures are read against, in milliseconds. It moves
    * while the run goes on and stops with it, so every elapsed time on the
@@ -445,6 +451,7 @@ export function useRunController({
     runGoing: runId !== undefined && !runFinished && !unfollowed,
     runId,
     stageSpans,
+    runJoined: runWasJoined(started),
     nowMs: clockNow,
     goalTouched: own?.goal !== undefined || started.kind !== 'idle',
     canFollowAgain: status === 'failed',

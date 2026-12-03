@@ -48,6 +48,7 @@ export function RunFloor({
   ended = false,
   checks = NO_CHECKS,
   checksFailure,
+  runJoined = false,
   spans = NO_STAGE_SPANS,
   nowMs = 0,
   attention,
@@ -102,6 +103,11 @@ export function RunFloor({
   checks?: readonly CheckRow[];
   /** Why the states of those checks could not be read, if that happened. */
   checksFailure?: string | undefined;
+  /**
+   * Whether the page joined the run rather than starting it, so its stage
+   * times are counted from the join.
+   */
+  runJoined?: boolean;
   /** What the page watched of each stage, from `useStageClock`. */
   spans?: StageSpans;
   /** The time the elapsed figures are read against, in milliseconds. */
@@ -218,10 +224,13 @@ export function RunFloor({
           // start the run never got past still marks the stage it waits at.
           <section className="wf-floor-stages" data-testid="run-stages-only">
             <p className="wf-floor-stages-title">Stages</p>
+            {/* No run, so nothing a pick could open: the rows are there to
+                read. The waiting row is the one with somewhere to go, and it
+                goes where the notice's button goes. */}
             <StagesList
               rows={rows}
               picked={undefined}
-              onPick={setPicked}
+              onAttention={onAttention}
               label="Stages of this recipe"
             />
           </section>
@@ -246,6 +255,7 @@ export function RunFloor({
             runFinished={runFinished}
             checks={stageCheckRows(shown.name, checks)}
             reasonSentence={reasonSentence}
+            runJoined={runJoined}
             spans={spans}
             nowMs={nowMs}
             rows={rows}

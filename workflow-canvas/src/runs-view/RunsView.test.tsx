@@ -13,6 +13,7 @@ import {
   DURATION_NOT_IN_LIST,
   type ReadRunHarness,
 } from '../execution/core/runs-place';
+import { NO_STAGE_SPANS } from '../execution/core/stage-clock';
 import { STATE_NOT_REPORTED } from '../execution/core/stage-detail';
 import {
   EventWaits,
@@ -59,6 +60,9 @@ const NO_LIVE_RUN: LiveRun = {
   ended: false,
   source: SAVED_SOURCE,
   ofThisRun: false,
+  joined: false,
+  stageSpans: NO_STAGE_SPANS,
+  nowMs: 0,
   status: FOLLOWING,
   canFollowAgain: false,
   followAgain: () => {},
@@ -146,6 +150,9 @@ function liveRunOf(over: Partial<LiveRun> = {}): LiveRun {
     ended: false,
     source: SAVED_SOURCE,
     ofThisRun: true,
+    joined: false,
+    stageSpans: NO_STAGE_SPANS,
+    nowMs: 0,
     status: FOLLOWING,
     canFollowAgain: false,
     followAgain: () => {},
@@ -333,6 +340,69 @@ describe('RunsView, a run that is opened', () => {
         '[aria-live]:not([id^="react-flow__aria-live"]), [role="status"], [role="alert"]',
       ),
     ).toBeNull();
+  });
+});
+
+describe('RunsView, the stage time of a run that is opened', () => {
+  const TIME_FROM_WATCHING =
+    'The API gives a stage no start time, so the time above is counted from when this page began watching the run, not from when the stage began.';
+
+  const timeTile = () =>
+    [
+      ...screen
+        .getByTestId('run-stage-panel')
+        .querySelectorAll('.wf-stage-tile'),
+    ]
+      .map((tile) => tile.textContent ?? '')
+      .find((text) => text.startsWith('Time')) ?? '';
+
+  it('shows what the page watched of the live run it is given', async () => {
+    drawn({
+      live: liveRunOf({
+        stageSpans: { review: { startedAt: 2_000 } },
+        nowMs: 9_000,
+      }),
+    });
+
+    openRun(LIVE_ID);
+    await settle();
+
+    expect(timeTile()).toBe('Time0:07');
+  });
+
+  it('says the time is counted from the join for a live run it joined', async () => {
+    drawn({
+      live: liveRunOf({
+        joined: true,
+        stageSpans: { review: { startedAt: 2_000 } },
+        nowMs: 9_000,
+      }),
+    });
+
+    openRun(LIVE_ID);
+    await settle();
+
+    expect(screen.getByText(TIME_FROM_WATCHING)).toBeTruthy();
+  });
+
+  // This place watches no run but the live one, so a past run has no time of
+  // its own and nothing to say about where one came from.
+  it('leaves a past run with no time and no note about one', async () => {
+    const { events } = drawn();
+
+    openRun(PASSED_ID);
+    await settle();
+    await act(async () => {
+      events.answer(
+        eventsAnswer([passed(1, 'draft'), finished(2, 'passed')], {
+          done: true,
+        }),
+      );
+    });
+    await settle();
+
+    expect(timeTile()).toBe('TimeNot watched');
+    expect(screen.queryByText(TIME_FROM_WATCHING)).toBeNull();
   });
 });
 

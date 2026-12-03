@@ -28,6 +28,7 @@ import {
   waitingForRunEvents,
   type ReadRunHarness,
 } from '../execution/core/runs-place';
+import { NO_STAGE_SPANS, type StageSpans } from '../execution/core/stage-clock';
 import type { ReasonSentence } from '../execution/core/stage-detail';
 import type { ReadEvents } from '../run-client/follow-run-events';
 import type { FollowStatus } from '../run-client/use-follow-run';
@@ -59,6 +60,12 @@ export interface LiveRun {
    * the state it was last read in with nothing to say the reads had stopped.
    */
   readonly status: FollowStatus;
+  /** Whether the page joined that run instead of starting it. */
+  readonly joined: boolean;
+  /** What the page watched of each stage of that run, from `useStageClock`. */
+  readonly stageSpans: StageSpans;
+  /** The time its elapsed figures are read against, in milliseconds. */
+  readonly nowMs: number;
   /** Whether the page can take its following of that run up again. */
   readonly canFollowAgain: boolean;
   /** Takes the page's following of that run up again. */
@@ -379,6 +386,12 @@ export function RunsView({
           progress={progress}
           ended={ended}
           reasonSentence={reasonSentence}
+          // Only the live run is watched from here, so only that one has
+          // stage times. Any other run shows Time: Not watched, with nothing
+          // said about where a time came from.
+          runJoined={isLive && live.joined}
+          spans={isLive ? live.stageSpans : NO_STAGE_SPANS}
+          nowMs={isLive ? live.nowMs : 0}
         />
       </OpenedRun>
     );
