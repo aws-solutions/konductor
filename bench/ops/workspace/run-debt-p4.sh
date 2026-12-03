@@ -13,8 +13,8 @@
 #            makes all its own checks (the container, its quiet-host check YES, the kiro-cli pin on host and container, the
 #            plan is 70 trials and cap 45, a fresh out dir). This batch already holds the prompt-fix lock, so the wave takes a
 #            lock of its own here ($DB/wave1.lock), and its spend ledger is this batch's ($DB/wave1-spend.tsv).
-#   strands  strands-counted-trial.sh --cap-usd <the USD left, 1 at first>: one counted Strands trial (D-195). It stops unless
-#            its three gates pass (user namespaces, load under 4, a quiet host). Each attempt's output streams to
+#   strands  strands-counted-trial.sh --cap-usd <the USD left, 1 at first> --not-counted: one NOT COUNTED Strands trial on the
+#            host (D-195, D-366; the host is never quiet). It stops on a load of 4 or more. Each attempt's output streams to
 #            $DB/strands-attempt-<time>.log. Its USD spend is read from the trial's own run ledger (the folder its "logs:" line
 #            names, <dir>/run/**/credit-ledger.jsonl), else its "cost USD" line, else the whole USD left, and is recorded with the
 #            attempt's name in $DB/strands-usd. A rerun is refused while an attempt that printed its PAID line has no record
@@ -59,7 +59,10 @@ strands() {
   local rc=0 cap cost logs a
   cap=$(left_of usd)
   a=$DB/strands-attempt-$(date -u +%Y%m%dT%H%M%S).log
-  bash "$STRANDS_SH" --cap-usd "$cap" 2>&1 | tee "$a"
+  # --not-counted (2026-12-03): this step runs on the owner's dev host, whose Kiro Crew gateway and other listeners mean
+  # it can never pass the quiet-host check; KR k9c5fffd6 asks for zero mismatches on a real model under the cap, not a
+  # counted trial. The runner marks the trial not counted itself; the counted rule is unchanged.
+  bash "$STRANDS_SH" --cap-usd "$cap" --not-counted 2>&1 | tee "$a"
   rc=${PIPESTATUS[0]}
   grep -q '^PAID:' "$a" || return "$rc"
   logs=$(sed -n 's/^logs: //p' "$a" | tail -n 1)
@@ -81,7 +84,7 @@ read_step() {
 
 batch_plan() {
   echo "step wave1: counted plant wave 1 (70 trials) in the quiet-host container, cap 45 credits (run-plant-wave1.sh; worst $WAVE_WORST counted before it starts)"
-  echo "step strands: one counted Strands trial, --cap-usd 1 (strands-counted-trial.sh; it stops unless user namespaces, load under 4 and a quiet host pass)"
+  echo "step strands: one NOT COUNTED Strands trial on the host, --cap-usd 1 --not-counted (strands-counted-trial.sh; it stops on a load of 4 or more; the sandbox and quiet-host gates are reported, the host is never quiet)"
   echo "step read (free): $DB/read.txt for D-11 (cost against the bill) and D-128 (p7 spread)"
   echo "forecast: about 30 credits and USD 0.003; worst case 45 credits and USD 1"
   if container_up; then

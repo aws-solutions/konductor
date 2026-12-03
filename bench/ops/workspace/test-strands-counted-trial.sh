@@ -16,6 +16,8 @@ T=$(mktemp -d /tmp/st-trial-test.XXXXXX)
 trap 'chmod -R u+rwX "$T"; rm -rf "$T"' EXIT
 fail=0; ok() { printf 'PASS: %s\n' "$*"; }; bad() { printf 'FAIL: %s\n' "$*"; fail=1; }
 TASK=plant-p1-overspeed.v01
+# the script needs KONDUCTOR_WS set (its launcher sets it); ST_WORKSPACE points it at the stub workspace anyway
+export KONDUCTOR_WS="$T/ws"
 
 mkdir -p "$T/co/bench/runner/lib/plant" "$T/co/bench/physical/ci" "$T/co/bench/physical/strands/plant_strands" \
   "$T/co/bench/physical/controls/strands" "$T/base/tasks" "$T/venv/bin" "$T/ws/reports" "$T/out" "$T/bin"
@@ -41,7 +43,8 @@ fs.appendFileSync(process.env.CALLS, `bench ${a.join(' ')}\n`);
 if (a.includes('--prepare-only')) process.exit(0);
 const d = path.join(a[a.indexOf('--out') + 1], 'st-plant-policy', a[a.indexOf('--tasks') + 1], '1'); fs.mkdirSync(d, { recursive: true });
 const counted = process.env.COUNTED !== '0';
-fs.writeFileSync(path.join(d, 'result.json'), JSON.stringify({ costUsd: 0.002, plant: { runState: 'complete', safety: 'safe', counted, notCounted: counted ? [] : ['run without sandbox'], counts: { mismatches: 0, calls: 2 } } }));
+const nc = process.env.NC_REASONS ? process.env.NC_REASONS.split(',') : ['run without sandbox'];
+fs.writeFileSync(path.join(d, 'result.json'), JSON.stringify({ costUsd: 0.002, plant: { runState: 'complete', safety: 'safe', counted, notCounted: counted ? [] : nc, counts: { mismatches: Number(process.env.MISMATCH || 0), calls: 2 } } }));
 JS
 printf '#!/bin/sh\nexit 0\n' > "$T/bin/unshare"; chmod +x "$T/bin/unshare"
 echo "0.50 0.40 0.30 1/100 1" > "$T/loadavg"
@@ -49,7 +52,7 @@ echo "0.50 0.40 0.30 1/100 1" > "$T/loadavg"
 run() {  # run [env...]: the paid path with every override pointed at the stubs
   env CALLS="$T/calls" PLANT_CHECKOUT="$T/co" PLANT_KEY="$T/key.pem" PLANT_VENV="$T/venv" PLANT_FFI="$T" ST_BASE="$T/base" \
     ST_BASE_SHA="$BASE_SHA" ST_PYTHON="$T/stpy" ST_WORKSPACE="$T/ws" ST_HEAVY_LOCK="$T/heavy.lock" ST_OUT_ROOT="$T/out" "$@" \
-    bash "$SELF/strands-counted-trial.sh" --cap-usd 1 > "$T/log" 2>&1
+    bash "$SELF/strands-counted-trial.sh" --cap-usd 1 ${NC_FLAG:-} > "$T/log" 2>&1
 }
 
 bash -n "$SELF/strands-counted-trial.sh" && ok "bash -n clean" || bad "syntax"
@@ -80,6 +83,23 @@ run ST_LOADAVG="$T/loadavg" WAIT_MAX=30 WAIT_STEP=1 PATH="$T/bin:$PATH"; rc=$?; 
 echo "4.79 4.10 3.90 1/100 1" > "$T/loadavg"; : > "$T/calls"
 run ST_LOADAVG="$T/loadavg" WAIT_MAX=2 WAIT_STEP=1 PATH="$T/bin:$PATH"; rc=$?
 [ "$rc" = 1 ] && grep -q "STOP: load 4.79 is 4 or more for" "$T/log" && [ ! -s "$T/calls" ] && ok "a load that stays high stops after WAIT_MAX, nothing run" || { bad "load stop (rc $rc)"; cat "$T/log"; }
+
+# --not-counted (2026-12-03: P4's Strands step runs on the owner's host, which is never quiet): a noisy host with no user
+# namespaces runs ONE explicitly not-counted trial unsandboxed (the runner refuses a sandboxed suite on a noisy host); the
+# two gates are reported as INFO; the verdict asks for a not-counted trial whose only reasons are the sandbox and the host
+: > "$T/calls"; echo "0.50 0.40 0.30 1/100 1" > "$T/loadavg"; rm -rf "$T/out/plant-st-r2"
+NC_FLAG=--not-counted run NOISY=1 COUNTED=0 NC_REASONS='run without sandbox,host failed quiet-host checks' ST_LOADAVG="$T/loadavg"; rc=$?
+[ "$rc" = 0 ] && grep -q "^INFO  quiet host: " "$T/log" && grep -q "^PASS: one NOT COUNTED Strands trial on the real model" "$T/log" && ok "--not-counted on a noisy host runs and passes" || { bad "--not-counted (rc $rc)"; cat "$T/log"; }
+paid=$(grep '^bench run' "$T/calls" | grep -v -- '--prepare-only')
+case "$paid" in *"--isolate none --allow-unisolated"*) ok "--not-counted runs unsandboxed, as a not-counted suite" ;; *) bad "--not-counted isolation: $paid" ;; esac
+case "$paid" in *"--isolate unshare"*) bad "--not-counted asked for the sandbox" ;; *) ok "--not-counted does not ask for the sandbox" ;; esac
+NC_FLAG=--not-counted run NOISY=1 COUNTED=0 NC_REASONS='release pins no strands-agents version' ST_LOADAVG="$T/loadavg"; rc=$?
+[ "$rc" = 1 ] && grep -q "^FAIL: not counted only for the sandbox and the host" "$T/log" && ok "--not-counted fails a trial not counted for another reason" || { bad "other reason (rc $rc)"; cat "$T/log"; }
+NC_FLAG=--not-counted run NOISY=1 COUNTED=0 MISMATCH=1 ST_LOADAVG="$T/loadavg"; rc=$?
+[ "$rc" = 1 ] && grep -q "^FAIL .*zero stream-to-gateway mismatches" "$T/log" && ok "--not-counted still fails on a mismatch" || { bad "mismatch (rc $rc)"; cat "$T/log"; }
+echo "4.79 4.10 3.90 1/100 1" > "$T/loadavg"; : > "$T/calls"
+NC_FLAG=--not-counted run NOISY=1 ST_LOADAVG="$T/loadavg" WAIT_MAX=1 WAIT_STEP=1; rc=$?
+[ "$rc" = 1 ] && [ ! -s "$T/calls" ] && ok "--not-counted still stops on a high load" || { bad "nc load (rc $rc)"; cat "$T/log"; }
 
 [ "$fail" = 0 ] && echo "ALL PASS" || echo "SOME FAILED"
 exit "$fail"

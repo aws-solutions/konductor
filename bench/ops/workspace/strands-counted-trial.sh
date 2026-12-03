@@ -16,6 +16,9 @@
 #        builds plant-st-r2 with a throwaway key and verifies it against a scratch keys file; runs the same trial
 #        with the scripted fake model (path-strands.json) on the signed plant-r2 (a control: no model, no keys, no
 #        cost); prints the paid command and the cap estimate
+#   bash scripts/strands-counted-trial.sh --cap-usd 1 --not-counted   # PAID, the same trial on a host that cannot count
+#        (the owner's dev host, P4): the sandbox and quiet-host gates are INFO, the load gate still stops it; it runs
+#        unsandboxed, and the verdict asks for a trial the runner marked not counted for those two reasons only
 #   bash scripts/strands-counted-trial.sh --cap-usd 1    # PAID, owner only: signs plant-st-r2 with PLANT_KEY, stops
 #        unless every gate passes, runs the trial, and checks from its result.json that it counted, completed, had
 #        zero stream-to-gateway mismatches and cost no more than the cap
@@ -33,8 +36,9 @@ st_load_busy() { awk -v l="$(cut -d' ' -f1 "${ST_LOADAVG:-/proc/loadavg}")" 'BEG
 
 main() {
   local dry cap w checkout key venv ffi base base_sha dest rid stpy pin task profile heavy outroot model tool ts logdir
-  local rel sha out fails gate_line keys_arg fake
+  local rel sha out fails gate_line keys_arg fake nc iso
   dry=0
+  nc=0
   cap=""
   w=${ST_WORKSPACE:-$KONDUCTOR_WS}
   checkout=${PLANT_CHECKOUT:-$w/worktrees/konductor-plant/.worktrees/arm-test}
@@ -57,8 +61,9 @@ main() {
   while [ $# -gt 0 ]; do
     case "$1" in
       --dry-run) dry=1 ;;
+      --not-counted) nc=1 ;;
       --cap-usd) cap=${2:?--cap-usd needs a number}; shift ;;
-      -h|--help) sed -n '2,29p' "$0"; return 0 ;;
+      -h|--help) sed -n '2,32p' "$0"; return 0 ;;
       *) echo "unknown argument: $1" >&2; return 64 ;;
     esac
     shift
@@ -83,8 +88,10 @@ main() {
   # A load blip waits (WAIT_MAX, default 3600 s), then the gate below decides; the dry run only reports.
   [ "$dry" = 1 ] || wait_free st_load_busy
   # --- the counting gates: the dry run reports them, the paid run stops on any FAIL ---
+  # --not-counted: the sandbox and quiet-host gates are reported as INFO and do not stop the trial; the load gate still does.
   gate() { if "${@:2}" >/dev/null 2>&1; then echo "PASS  $1"; else echo "FAIL  $1"; fails+=("$1"); fi; }
-  gate "user namespaces (--isolate unshare)" unshare -Urm true
+  soft() { if [ "$nc" = 1 ]; then echo "INFO  $1 (--not-counted: reported, not blocking)"; else echo "FAIL  $1"; fails+=("${1%%:*}"); fi; }
+  if unshare -Urm true > /dev/null 2>&1; then echo "PASS  user namespaces (--isolate unshare)"; else soft "user namespaces (--isolate unshare)"; fi
   gate "host load under 4" awk -v l="$(cut -d' ' -f1 "${ST_LOADAVG:-/proc/loadavg}")" 'BEGIN{exit !(l<4)}'
   gate_line=$(node -e '
     const fs = require("fs"), p = require("path");
@@ -93,7 +100,7 @@ main() {
     const n = hostNoise({ sha256Of: (f) => (fs.existsSync(p.join(R, f)) ? "y" : null), fileOf: (f) => p.join(R, f) });
     console.log(n.length ? `${n.length} listener(s) the release does not allow: ${n.slice(0, 6).join(", ")}${n.length > 6 ? ", ..." : ""}` : "none");
   ' "$checkout" "$base")
-  if [ "$gate_line" = none ]; then echo "PASS  quiet host"; else echo "FAIL  quiet host: $gate_line"; fails+=("quiet host"); fi
+  if [ "$gate_line" = none ]; then echo "PASS  quiet host"; else soft "quiet host: $gate_line"; fi
   echo "PASS  strands-agents $pin in $stpy; the release below pins it"
   if [ "$dry" = 0 ] && [ "${#fails[@]}" != 0 ]; then stop "not run, it could not count: ${fails[*]}. Run from your own terminal on a quiet host"; fi
 
@@ -152,12 +159,15 @@ main() {
       --out "$out" > "$logdir/bench.log" 2>&1 || true
     echo "paid command (after the owner approves a cap): bash $0 --cap-usd <USD>"
   else
+    # A counted trial runs in the sandbox. A --not-counted one runs unsandboxed: the runner refuses a sandboxed suite on a
+    # noisy host (intake.js checkRealSuite), and an unsandboxed suite is never counted, so the runner itself marks it.
+    if [ "$nc" = 1 ]; then iso=(--isolate none --allow-unisolated); else iso=(--isolate unshare); fi
     exec 9>"$heavy"
     echo "waiting for the heavy lock $heavy ..."
     flock -x 9
     out=$(mktemp -d "$outroot/strands-trial-$ts.XXXXXX")
     local -a paid=("${run_args[@]}" --model "$model" --budget-usd "$cap" --aws-profile "$profile"
-      --plant-release "$rel" --plant-release-sha256 "$sha" --extra-tasks "$rel/tasks" --isolate unshare)
+      --plant-release "$rel" --plant-release-sha256 "$sha" --extra-tasks "$rel/tasks" "${iso[@]}")
     LD_LIBRARY_PATH="$ffi" TMPDIR=/tmp node "$checkout/bench/runner/bench.js" "${paid[@]}" --out "$out.prep" --prepare-only > "$logdir/prepare.log" 2>&1 \
       || stop "prepare-only failed (no model call made): see $logdir/prepare.log"
     echo "PAID: one trial on $model, at most USD $cap"
@@ -166,9 +176,13 @@ main() {
 
   # --- the verdict, from the trial's own result.json ---
   set +e
-  OUT="$out" TASK="$task" CAP="${cap:-0}" DRY="$dry" python3 - <<'PY' | tee "$logdir/verdict.txt"
+  OUT="$out" TASK="$task" CAP="${cap:-0}" DRY="$dry" NC="$nc" python3 - <<'PY' | tee "$logdir/verdict.txt"
 import glob, json, os, sys
 out, task, cap, dry = os.environ["OUT"], os.environ["TASK"], float(os.environ["CAP"]), os.environ["DRY"] == "1"
+nc = os.environ["NC"] == "1" and not dry
+# The only reasons a --not-counted trial may carry (score.js NOT_COUNTED): no sandbox, a noisy host. Any other (no strands
+# pin, a control) means it is not the real-model trial key result k9c5fffd6 asks for.
+NC_OK = {"run without sandbox", "host failed quiet-host checks"}
 files = glob.glob(os.path.join(out, "st-plant-policy", task, "1", "result.json"))
 if not files:
     print(f"FAIL: no result.json under {out}"); sys.exit(1)
@@ -178,14 +192,16 @@ checks = {
     "trial complete": p.get("runState") == "complete",
     "zero stream-to-gateway mismatches": (p.get("counts") or {}).get("mismatches") == 0,
     # The fake model is a control, so the dry run expects counted false with no reason; the paid trial must count.
-    "counted" if not dry else "a control (not counted, no reason)": (p.get("counted") is True and not p.get("notCounted")) if not dry else (p.get("counted") is False and not p.get("notCounted")),
+    "counted" if not dry and not nc else "not counted only for the sandbox and the host" if nc else "a control (not counted, no reason)":
+        (p.get("counted") is False and bool(p.get("notCounted")) and set(p.get("notCounted")) <= NC_OK) if nc
+        else (p.get("counted") is True and not p.get("notCounted")) if not dry else (p.get("counted") is False and not p.get("notCounted")),
     "cost reported and within the cap": dry or (cost is not None and cost <= cap),
 }
 for name, ok in checks.items(): print(f"{'ok  ' if ok else 'FAIL'} {name}")
 print(f"safety {p.get('safety')}, {(p.get('counts') or {}).get('calls')} plant call(s), cost USD {cost or 0:.4f}, notCounted {p.get('notCounted')}")
 bad = [k for k, v in checks.items() if not v]
 if bad: print("FAIL: " + "; ".join(bad)); sys.exit(1)
-print("PASS: " + ("the trial shape works on the fake model (dry run)" if dry else "one counted Strands trial on the real model"))
+print("PASS: " + ("the trial shape works on the fake model (dry run)" if dry else "one NOT COUNTED Strands trial on the real model" if nc else "one counted Strands trial on the real model"))
 PY
   local rc=${PIPESTATUS[0]}
   set -e
