@@ -61,7 +61,7 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
     title: 'Design document creation',
     summary: 'Turn requirements into a reviewed design document.',
     status: 'planned',
-    waits: 'The workflow needs human gates.',
+    waits: 'The recipe needs human gates.',
   },
   {
     name: 'library/k-e2e-test-generation',
@@ -70,7 +70,7 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
       'Crawl a deployed application and write end-to-end tests for what it found.',
     status: 'planned',
     waits:
-      'The workflow needs a human gate to confirm the scope, and a way to pick one of its two kinds of output.',
+      'The recipe needs a human gate to confirm the scope, and a way to pick one of its two kinds of output.',
   },
   {
     name: 'library/k-existing-design-review',
@@ -78,7 +78,7 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
     summary: 'Review a finished set of design artifacts across ten dimensions.',
     status: 'planned',
     waits:
-      'The workflow needs a human gate to confirm which artifacts it reviews.',
+      'The recipe needs a human gate to confirm which artifacts it reviews.',
   },
   {
     name: 'library/k-full-sdlc',
@@ -87,7 +87,7 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
       'Take a feature from codebase analysis through design, implementation, review and tests.',
     status: 'planned',
     waits:
-      'The workflow needs to call other workflows, and it needs human gates and fix loops.',
+      'The recipe needs to call other workflows, and it needs human gates and fix loops.',
   },
   {
     name: 'library/k-light-ui-testing',
@@ -96,7 +96,7 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
       'Discover a deployed page, write test prompts for it, and run them in a browser.',
     status: 'planned',
     waits:
-      'The workflow needs human gates, including one to approve the prompts before they run against a live page.',
+      'The recipe needs human gates, including one to approve the prompts before they run against a live page.',
   },
   {
     name: 'library/k-principal-engineer-design-review',
@@ -105,7 +105,7 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
       'Check a design document against the comments a principal engineer would leave.',
     status: 'planned',
     waits:
-      'The workflow needs a review loop that repeats until no serious finding is left.',
+      'The recipe needs a review loop that repeats until no serious finding is left.',
   },
   {
     name: 'library/kiro-spec-workflow',
@@ -114,7 +114,7 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
       'Turn requirements and design notes into a spec: requirements, design and tasks.',
     status: 'planned',
     waits:
-      'The workflow needs a human approval at each of its three steps, and a loop to revise what is rejected.',
+      'The recipe needs a human approval at each of its three steps, and a loop to revise what is rejected.',
   },
 ];
 

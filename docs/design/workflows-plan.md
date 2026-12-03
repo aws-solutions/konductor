@@ -492,8 +492,8 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   dropped. Gathering runs on `k-developer` and the three stages that judge what was gathered run on `k-architect`,
   which is the agent Step 3 escalates to. No stage of either port declares `outcome`, for the reason 11a gives.
   The canvas stub serves both ports' text for their Library rows, with a test holding each embedded copy
-  byte-identical to its file, and the Library now advertises all ten SOPs that are workflows: three ready and seven
-  planned, each planned row with one sentence saying what it waits for. `about-konductor` and `k-delegate` are not
+  byte-identical to its file, and the Library now advertises every ported SOP as a ready row and seven more as
+  planned rows, each planned row with one sentence saying what it waits for. `about-konductor` and `k-delegate` are not
   advertised: neither is a workflow.
   `core/tests/library_search_ports.rs` holds each SOP's steps to a stage or to a written reason, holds every stage to
   an agent that can write and to declaring and referencing its own outputs, holds each scoped search to reading the

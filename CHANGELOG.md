@@ -98,8 +98,8 @@ reference.
   `capabilities`, which lists 8 of the 13 operations. A run's state document keeps its `goal`, so `flow run --json`
   prints it too, and a run folder is made with mode 0700 and its `state.json` with 0600; a document from before reads
   with an empty goal.
-- `library/k-comprehensive-search` and `library/k-context-gathering` are shipped recipes, ported from their SOPs. The
-  Library lists all ten SOPs that are workflows: three ready and seven planned with a line saying what each waits for.
+- `library/k-comprehensive-search` and `library/k-context-gathering` are shipped workflows, ported from their SOPs.
+  The Library lists each ported SOP as ready, and seven more as planned with a line saying what each waits for.
 
 ### Changed
 
