@@ -64,6 +64,113 @@ fn show_is_byte_identical_whatever_the_order_of_the_yaml_keys() {
     assert_eq!(a.to_json().compact(), b.to_json().compact());
 }
 
+const DATA_A: &str = "params:
+  topic:
+    type: string
+    default: the README
+    required: false
+  goal:
+    default: Do it.
+stages:
+  - name: plan
+    agent: k-architect
+    outputs:
+      zeta: Z.md
+      alpha: A.md
+    prompt: Plan {run.topic}.
+";
+
+const DATA_B: &str = "stages:
+  - prompt: Plan {run.topic}.
+    outputs:
+      alpha: A.md
+      zeta: Z.md
+    agent: k-architect
+    name: plan
+params:
+  goal:
+    default: Do it.
+  topic:
+    required: false
+    default: the README
+    type: string
+";
+
+fn data_text(order: &str) -> String {
+    let (top, stages) = if order == DATA_A {
+        (true, DATA_A)
+    } else {
+        (false, DATA_B)
+    };
+    let head = "format: konductor/1\nname: t\nversion: 0.1.0\nintent:\n  outcome: Do it.\n";
+    if top {
+        format!("{head}{stages}")
+    } else {
+        format!(
+            "version: 0.1.0\nname: t\nintent:\n  outcome: Do it.\nformat: konductor/1\n{stages}"
+        )
+    }
+}
+
+#[test]
+fn show_lists_outputs_and_params_and_is_unchanged_for_a_workflow_without_them() {
+    let shown = check(&data_text(DATA_A)).workflow.unwrap().to_json();
+    let plan = &shown.get("stages").and_then(Json::as_array).unwrap()[0];
+    assert_eq!(
+        plan.get("outputs"),
+        Some(&Json::Object(
+            [("alpha", "A.md"), ("zeta", "Z.md")]
+                .iter()
+                .map(|(k, v)| (k.to_string(), Json::str(v)))
+                .collect()
+        ))
+    );
+    let topic = shown.get("params").and_then(|p| p.get("topic")).unwrap();
+    assert_eq!(topic.get("type").and_then(Json::as_str), Some("string"));
+    assert_eq!(topic.get("required"), Some(&Json::Bool(false)));
+    // The same data in another order of keys is the same bytes, and the output is sorted.
+    let other = check(&data_text(DATA_B)).workflow.unwrap().to_json();
+    assert_eq!(shown.pretty(), other.pretty());
+    assert!(shown.compact().find("\"alpha\"") < shown.compact().find("\"zeta\""));
+    // A workflow with none of them has no `outputs` key and no extra param keys.
+    let plain = check(VALID).workflow.unwrap().to_json();
+    let stage = &plain.get("stages").and_then(Json::as_array).unwrap()[0];
+    assert!(stage.get("outputs").is_none());
+    assert_eq!(
+        plain.get("params"),
+        Some(&{
+            let mut params = Json::object();
+            params.insert("goal", Json::object());
+            params
+        })
+    );
+}
+
+#[test]
+fn an_ordered_object_keeps_its_order_and_equals_an_object_with_the_same_entries() {
+    let mut ordered = Json::ordered();
+    ordered.insert("zeta", Json::number(1));
+    ordered.insert("alpha", Json::str("x"));
+    ordered.insert("zeta", Json::number(2));
+    assert_eq!(ordered.compact(), "{\"zeta\":2,\"alpha\":\"x\"}");
+    assert_eq!(ordered.get("alpha").and_then(Json::as_str), Some("x"));
+    let parsed = workflow_core::json::parse("{\"alpha\": \"x\", \"zeta\": 2}").unwrap();
+    assert_eq!(ordered, parsed);
+    assert_eq!(parsed, ordered);
+    // Different entries are different, and an ordered object nests inside either kind.
+    let mut other = Json::ordered();
+    other.insert("alpha", Json::str("y"));
+    other.insert("zeta", Json::number(2));
+    assert_ne!(ordered, other);
+    let mut outer = Json::object();
+    outer.insert("inner", ordered.clone());
+    let nested =
+        workflow_core::json::parse("{\"inner\": {\"zeta\": 2, \"alpha\": \"x\"}}").unwrap();
+    assert_eq!(outer, nested);
+    assert_eq!(Json::ordered().compact(), "{}");
+    assert_ne!(Json::ordered(), Json::Array(Vec::new()));
+}
+
 #[test]
 fn the_check_report_is_byte_identical_whatever_the_order_of_the_yaml_keys() {
     let a = check_with(ORDER_A, &source());

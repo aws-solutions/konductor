@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.17.2
+  version: 1.17.3
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -93,7 +93,15 @@ info:
     1.15.1: a param value that holds a NUL character is refused with 422
     `bad_params`, as a goal is, and so is a run whose rendered stage prompt is
     over 102400 bytes. No server could start a session with either, so no call
-    that worked is refused now.
+    that worked is refused now. Version
+    1.17.3 adds nothing, in the same sense: it defines the escape for text
+    that matches the reference pattern but is meant as text, and text whose
+    first part is neither `run` nor a stage of the file is now
+    `INVALID_VALUE`, where `NOT_SUPPORTED_BY_THIS_BUILD` said that the
+    escape was not defined. No file could write that text before, so no file
+    that was accepted changes meaning. A NUL character in a `prompt`, in the text
+    of a `prompt_file` or in a param `default` is `INVALID_VALUE`: a program
+    cannot be given one, so such a file could never run.
 
     **Conventions**
 
@@ -456,11 +464,16 @@ info:
 
     Text in the shape of a reference whose first part is neither `run` nor a
     stage of the file names no input at all, so it is literal text that
-    matches the pattern. The escape for writing such text is still to come,
-    so there is no way to write it yet, and it is
-    `NOT_SUPPORTED_BY_THIS_BUILD` at the text. The two answers differ on
-    purpose: one says a reference points at the wrong thing, the other that
-    the text cannot be written at all until the escape arrives.
+    matches the pattern. It is `INVALID_VALUE` at the text, and the message
+    says how to write it as text: put a backslash before the brace. A run of
+    backslashes directly before a reference-shaped match is the escape: each
+    pair is one backslash of the text, and a backslash left over makes the
+    braces plain text and is dropped. A backslash anywhere else is plain
+    text. The rule is about the text after YAML has read it, so a
+    double-quoted YAML string writes each backslash twice. A param value and
+    a rendered output path are never read again for references. At most 20
+    findings are given for one prompt, so one with thousands of references gets
+    the first few.
 
     Any other brace is plain text, so a JSON shape such as
     `{severity, file, line}` and a number such as `{1.5}` are left as they
@@ -560,11 +573,11 @@ info:
     | `RESERVED_NAME`               | the stage's `name`           | A stage is named `start`, `end`, `run` or `halt`. |
     | `DUPLICATE_STAGE`             | the later stage's `name`     | A stage name is already used by an earlier stage. |
     | `NAME_MISMATCH`               | `name`                       | `name` is not the name of the file. |
-    | `INVALID_VALUE`               | the value                    | `version` is a string that is not a semantic version, such as `'1.1'` (`suggestion` is `0.1.0`). `intent.outcome` or `stages[].outcome` is empty, has a line break or is over 300 characters. `stages` has no entry or more than 40. A `prompt` is empty or over 32768 characters. A path breaks the path rules. A check id is used twice. A check has neither or both of `file` and `run`. A `run` check is an empty list. A `done_when` names an id that is no check of `intent.accept`. A `prompt` and a `prompt_file` are both set. A reference in a `prompt` names a param the file does not declare, an output the named stage does not declare, or a stage that runs later. A param's `default` is over 65536 characters. |
+    | `INVALID_VALUE`               | the value                    | `version` is a string that is not a semantic version, such as `'1.1'` (`suggestion` is `0.1.0`). `intent.outcome` or `stages[].outcome` is empty, has a line break or is over 300 characters. `stages` has no entry or more than 40. A `prompt` is empty or over 32768 characters. A path breaks the path rules. A check id is used twice. A check has neither or both of `file` and `run`. A `run` check is an empty list. A `done_when` names an id that is no check of `intent.accept`. A `prompt` and a `prompt_file` are both set. A reference in a `prompt` names a param the file does not declare, an output the named stage does not declare, or a stage that runs later, or its first part is neither `run` nor a stage of the file (text that matches the pattern and needs the escape). A param's `default` is over 65536 characters, or the goal's `default` is over 2048, the limit of a goal, so that a file whose default goal no run could take is refused where it is written. A `prompt`, the text of a `prompt_file` or a param `default` holds a NUL character. |
     | `UNSUPPORTED_FORMAT`          | the value                    | `format` is a string other than `konductor/1`. |
     | `STAGE_KIND_MISSING`          | the stage                    | A stage has no key that names its kind. |
     | `STAGE_KIND_AMBIGUOUS`        | the stage                    | A stage has more than one key that names its kind. |
-    | `NOT_SUPPORTED_BY_THIS_BUILD` | the key, or the value        | A key of a later slice, the string form of `intent`, a param `type` other than `string`, or text in the shape of a reference whose first part is neither `run` nor a stage of the file, which needs the escape that is still to come. The message names the slice, or says the escape is not defined. |
+    | `NOT_SUPPORTED_BY_THIS_BUILD` | the key, or the value        | A key of a later slice, the string form of `intent`, or a param `type` other than `string`. The message names the slice. |
 servers:
   - url: http://127.0.0.1:{port}
     description: |
@@ -2615,8 +2628,11 @@ components:
         scope is `run` or a stage name, and the name is a param or an output
         name. This pattern is normative: text that does not match it is plain
         text, so a JSON shape such as `{severity, file, line}` and a number
-        such as `{1.5}` are left as they are. The schema is here to fix the
-        grammar; no field of the API carries one reference on its own.
+        such as `{1.5}` are left as they are. A backslash before the brace
+        writes the text as it is: pairs of backslashes are one backslash, and
+        a backslash left over makes the braces plain text. The schema is here
+        to fix the grammar; no field of the API carries one reference on its
+        own.
     ParamName:
       type: string
       pattern: '^[a-z][a-z0-9_]{0,63}$'

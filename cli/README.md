@@ -1133,7 +1133,13 @@ directory or anything bigger is treated as not there, and a link is never follow
   given the stage prompt, and the stage passes when the session exits 0 and its final message ends with a valid
   `KONDUCTOR_RESULT {"status": "success", "outputs": [...]}` line. Otherwise the stage is `blocked` with a reason
   (`RESULT_MISSING`, `RESULT_INVALID`, `RESULT_FAILURE`, `SESSION_FAILED` or `TIMEOUT`), the run is
-  `halted`, and the later stages stay `pending`. The harness decides a time-out: a stage is `TIMEOUT` only when its
+  `halted`, and the later stages stay `pending`. A stage that declares `outputs` also needs each file new or changed
+  since before its session: a file that is not there, or is a link, a folder or a pipe, is `OUTPUT_MISSING`, and one
+  with the same size, time and content is `OUTPUT_UNCHANGED`. The file that blocked the stage is named on standard
+  error and is not part of the run state. An output path may not go through a link, so a repo with `docs -> ../shared`
+  must declare the real path. A file over 16 MiB, or past 64 MiB of outputs in one stage, is judged by its size and
+  time only. A reference such as `{run.topic}` or `{plan.design}` in a prompt is filled in from the params of the run and
+  the declared path of the output, and `\{run.topic}` writes the text as it is. The harness decides a time-out: a stage is `TIMEOUT` only when its
   session reports that it ran past the 30-minute limit. The time a stage took is recorded for information and never
   blocks a stage that finished. The checks in `intent.accept` are recorded as `deferred`; nothing runs
   them yet. `--goal` sets the goal, at most 2048 characters, and without it the workflow's default goal is used. A

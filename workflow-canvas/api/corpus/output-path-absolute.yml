@@ -1,0 +1,10 @@
+format: konductor/1
+name: output-path-absolute
+version: 0.1.0
+intent:
+  outcome: Say hello
+stages:
+  - name: write
+    agent: k-developer
+    outputs:
+      plan: /etc/passwd

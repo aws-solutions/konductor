@@ -166,6 +166,29 @@ fn check_passes_on_the_hello_plan_example() {
 }
 
 #[test]
+fn the_example_with_data_between_stages_checks_clean() {
+    let path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../workflow-engine/examples/hello-data.yml");
+    let text = std::fs::read_to_string(path).expect("read workflow-engine/examples/hello-data.yml");
+    assert!(
+        text.contains("{run.topic}") && text.contains("{note.note}") && text.contains("outputs:")
+    );
+    let project = Project::new("hello-data");
+    project.write("hello-data.yml", &text);
+    let output = project.flow(&["check", "hello-data"]);
+    assert_eq!(exit(&output), 0, "{}", stdout(&output));
+    assert_eq!(ok_lines(&output).0, "ok: hello-data (project, 2 stages)");
+    // `flow show` lists the param and the outputs.
+    let shown = project.flow(&["show", "hello-data"]);
+    assert_eq!(exit(&shown), 0);
+    let out = stdout(&shown);
+    assert!(
+        out.contains("\"outputs\"") && out.contains("\"topic\""),
+        "{out}"
+    );
+}
+
+#[test]
 fn check_finds_the_workflow_in_the_home_folder_when_the_project_has_none() {
     let project = Project::new("home");
     project.write_user("hello-plan.yml", &hello_plan());

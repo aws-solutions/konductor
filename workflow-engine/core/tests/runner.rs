@@ -609,11 +609,7 @@ fn given(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
 
 /// The text a stage is given after the shared preamble: the authored prompt as rendered.
 fn authored(prepared: &Prepared) -> String {
-    let marker = "All file paths are relative to the project root.\n\n";
-    let prompt = &prepared.prompts[0];
-    let from = prompt.find(marker).unwrap() + marker.len();
-    let ending = format!("\n\n{RESULT_ENDING}");
-    prompt[from..].strip_suffix(&ending).unwrap().to_string()
+    authored_of(prepared, 0)
 }
 
 #[test]
@@ -1841,9 +1837,15 @@ fn a_reference_to_an_output_renders_as_the_declared_path() {
 }
 
 fn authored_of(prepared: &Prepared, index: usize) -> String {
-    let marker = "All file paths are relative to the project root.\n\n";
+    // After the line about paths, and the line about files a stage must write when it has one, comes a blank line.
+    let marker = "All file paths are relative to the project root.\n";
     let prompt = &prepared.prompts[index];
-    let from = prompt.find(marker).unwrap() + marker.len();
+    let after = prompt.find(marker).unwrap() + marker.len();
+    let from = if prompt[after..].starts_with('\n') {
+        after + 1
+    } else {
+        after + prompt[after..].find("\n\n").unwrap() + 2
+    };
     let ending = format!("\n\n{RESULT_ENDING}");
     prompt[from..].strip_suffix(&ending).unwrap().to_string()
 }

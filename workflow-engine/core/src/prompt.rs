@@ -18,8 +18,9 @@ Use \"failure\" as the status if you could not do the work. List each file you w
 /// The shared text of stage `current` (an index into `stages`): the fixed preamble, then the authored prompt or the
 /// fallback line. Line ends become `\n`, surrounding white space is trimmed, and there is no final newline.
 ///
-/// A stage that declares `outcome` gets the line `Stage outcome: <outcome>` right after the workflow outcome. Slice 1
-/// has no `outputs`, so the line `Files this stage must write: ...` is never part of it.
+/// A stage that declares `outcome` gets the line `Stage outcome: <outcome>` right after the workflow outcome, and a stage
+/// that declares `outputs` gets the line `Files this stage must write: <paths>.` after the line about file paths, with
+/// each path once.
 ///
 /// # Panics
 ///
@@ -64,9 +65,21 @@ fn shared_text(
         format!("Later stages: {}.", stage_list(&stages[current + 1..])),
         "Anything earlier stages produced is in the workspace files.".to_string(),
         "All file paths are relative to the project root.".to_string(),
-        String::new(),
-        authored,
     ]);
+    if !stage.outputs.is_empty() {
+        // A path that two names declare is one file, so it is listed once.
+        let mut paths: Vec<&str> = Vec::new();
+        for (_, path) in &stage.outputs {
+            if !paths.contains(&path.as_str()) {
+                paths.push(path);
+            }
+        }
+        lines.push(format!(
+            "Files this stage must write: {}.",
+            paths.join(", ")
+        ));
+    }
+    lines.extend([String::new(), authored]);
     lines.join("\n")
 }
 

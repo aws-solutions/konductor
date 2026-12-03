@@ -281,6 +281,173 @@ fn the_goal_flag_reaches_the_run_and_json_prints_the_state() {
     assert_eq!(stderr(&output), "");
 }
 
+// --- data between stages ---------------------------------------------------------------------------------------------
+
+fn hello_data() -> String {
+    let path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../workflow-engine/examples/hello-data.yml");
+    std::fs::read_to_string(path).expect("read workflow-engine/examples/hello-data.yml")
+}
+
+/// A script for `hello-data` whose stages succeed, with the `writes` of each given as JSON.
+fn data_script(note_writes: &str, summary_writes: &str) -> String {
+    format!(
+        r#"{{"stages": {{"note": {{"reply": "{SUCCESS}", "writes": {note_writes}}},
+            "summary": {{"reply": "{SUCCESS}", "writes": {summary_writes}}}}}}}"#
+    )
+}
+
+const WRITE_NOTE: &str = r#"[{"path": "NOTE.md", "content": "a note"}]"#;
+const WRITE_SUMMARY: &str = r#"[{"path": "SUMMARY.md", "content": "a summary"}]"#;
+
+impl Project {
+    /// `flow run hello-data` on the fake harness with `script`, plus `extra`.
+    fn run_data(&self, script: &str, extra: &[&str]) -> Output {
+        let path = self.write("script.json", script);
+        let path = path.to_str().unwrap();
+        let mut args = vec![
+            "run",
+            "hello-data",
+            "--harness",
+            "fake",
+            "--fake-script",
+            path,
+        ];
+        args.extend_from_slice(extra);
+        self.flow(&args)
+    }
+}
+
+fn data_project(label: &str) -> Project {
+    let project = Project::new(label);
+    project.write(".konductor/workflows/hello-data.yml", &hello_data());
+    project
+}
+
+#[test]
+fn a_run_with_a_param_and_a_declared_output_passes_and_blocks_without_the_file() {
+    let project = data_project("data-run");
+    let script = data_script(WRITE_NOTE, WRITE_SUMMARY);
+    let output = project.run_data(&script, &["--param", "topic=the CHANGELOG"]);
+    assert_eq!(exit(&output), 0, "{}", stderr(&output));
+    assert!(project.root.join("NOTE.md").is_file() && project.root.join("SUMMARY.md").is_file());
+    assert_eq!(project.only_state()["status"], "passed");
+
+    // The param is rendered into the prompt of the stage that uses it: a value that fits as a param (30000 four-byte
+    // characters) and makes that prompt too long for a command line is a usage error, with the stage named.
+    let project = data_project("data-run-long");
+    let long = format!("topic={}", "😀".repeat(30_000));
+    let output = project.run_data(&script, &["--param", &long]);
+    assert_eq!(exit(&output), 64, "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains("The prompt of stage `note` has"),
+        "{}",
+        stderr(&output)
+    );
+    assert!(project.run_ids().is_empty());
+
+    // The same run in a project where the stage leaves no file behind.
+    let project = data_project("data-run-missing");
+    let output = project.run_data(&data_script("[]", "[]"), &[]);
+    assert_eq!(exit(&output), 1, "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output).lines().next(),
+        Some("stage note: blocked (OUTPUT_MISSING)")
+    );
+    let state = project.only_state();
+    assert_eq!(state["stages"]["note"]["reason"], "OUTPUT_MISSING");
+    assert_eq!(state["stages"]["summary"]["status"], "pending");
+}
+
+#[test]
+fn a_blocked_output_is_named_on_standard_error() {
+    // One case for each way an output can be refused. The stage line is on standard output, and the file that blocked
+    // the stage is on standard error, never in the run state.
+    struct Case {
+        label: &'static str,
+        setup: fn(&Project),
+        reason: &'static str,
+        said: &'static str,
+    }
+    let cases = [
+        Case {
+            label: "not-there",
+            setup: |_| {},
+            reason: "OUTPUT_MISSING",
+            said: "stage note: NOTE.md: not there",
+        },
+        Case {
+            label: "unchanged",
+            setup: |project| {
+                project.write("NOTE.md", "old");
+            },
+            reason: "OUTPUT_UNCHANGED",
+            said: "stage note: NOTE.md: not changed by the stage",
+        },
+        Case {
+            label: "pipe",
+            setup: |project| {
+                let status = Command::new("mkfifo")
+                    .arg(project.root.join("NOTE.md"))
+                    .status()
+                    .unwrap();
+                assert!(status.success());
+            },
+            reason: "OUTPUT_MISSING",
+            said: "stage note: NOTE.md: is not a regular file",
+        },
+        Case {
+            label: "link",
+            setup: |project| {
+                let target = scratch_dir("data-link-target");
+                std::os::unix::fs::symlink(&target, project.root.join("docs")).unwrap();
+            },
+            reason: "OUTPUT_MISSING",
+            said: "stage note: docs/NOTE.md: a link at docs",
+        },
+    ];
+    for case in cases {
+        let project = Project::new(&format!("blocked-{}", case.label));
+        let text = if case.label == "link" {
+            hello_data().replace("note: NOTE.md", "note: docs/NOTE.md")
+        } else {
+            hello_data()
+        };
+        project.write(".konductor/workflows/hello-data.yml", &text);
+        (case.setup)(&project);
+        let output = project.run_data(&data_script("[]", "[]"), &[]);
+        let err = stderr(&output);
+        assert_eq!(exit(&output), 1, "{}: {err}", case.label);
+        assert_eq!(
+            stdout(&output).lines().next(),
+            Some(format!("stage note: blocked ({})", case.reason).as_str()),
+            "{}",
+            case.label
+        );
+        assert!(err.contains(case.said), "{}: {err}", case.label);
+        let state = std::fs::read_to_string(project.root.join(format!(
+            ".konductor/runs/{}/state.json",
+            project.run_ids()[0]
+        )))
+        .unwrap();
+        assert!(state.contains(case.reason), "{}", case.label);
+        // Nothing of the line on standard error is stored: not the file, and not what was wrong with it.
+        for text in [
+            "NOTE.md",
+            "not there",
+            "not changed",
+            "is not a regular file",
+            "a link at",
+        ] {
+            assert!(
+                !state.contains(text),
+                "{}: {text} is in the state",
+                case.label
+            );
+        }
+    }
+}
+
 #[test]
 fn param_flag_refuses_a_bad_argument() {
     let project = Project::new("param-refused");

@@ -1168,3 +1168,108 @@ fn a_script_is_refused_for_a_writes_item_that_is_not_well_formed() {
         assert!(Script::parse(&text).is_err(), "{bad}");
     }
 }
+
+// --- params and output paths in the prompts -------------------------------------------------------------------------
+
+/// A harness that records the prompt of each session and passes the session on to the fake harness.
+struct Recording<'a> {
+    inner: FakeHarness,
+    prompts: &'a std::cell::RefCell<Vec<String>>,
+}
+
+impl Harness for Recording<'_> {
+    fn run_session(&mut self, session: &Session) -> workflow_core::ports::SessionOutcome {
+        self.prompts.borrow_mut().push(session.prompt.to_string());
+        self.inner.run_session(session)
+    }
+}
+
+const WITH_DATA: &str = "format: konductor/1
+version: 0.1.0
+intent:
+  outcome: Review a change
+params:
+  topic:
+    default: the README
+  notes: {}
+stages:
+  - name: plan
+    agent: k-architect
+    outputs:
+      design: docs/DESIGN.md
+    prompt: Plan {run.topic} for {run.goal}{run.notes}. Write {plan.design}.
+  - name: build
+    agent: k-developer
+    prompt: Build from {plan.design}. Keep \\{run.topic} as text.
+";
+
+#[test]
+fn a_run_renders_params_and_output_paths_into_the_prompts() {
+    let _serial = one_at_a_time();
+    let project = TempDir::new("render-data");
+    let source = workflow_adapters::FileSource::under(project.path());
+    let checked = check_text("with-data", WITH_DATA, &source);
+    assert_eq!(checked.diagnostics, vec![]);
+    let params = BTreeMap::from([("topic".to_string(), "the CHANGELOG".to_string())]);
+    let prepared = prepare(checked.workflow.unwrap(), Some("Ship it."), &params).unwrap();
+    let mut store = FileRunStore::open(project.path()).unwrap();
+    let mut lock = FileRunLock::new(project.path());
+    let clock = Rc::new(SimulatedClock::default());
+    let started = start(
+        &prepared,
+        "fake",
+        current_owner(),
+        &mut store,
+        &mut lock,
+        &*clock,
+        &mut SystemLauncher::new(),
+    )
+    .unwrap();
+    let mut run = started.run;
+    let plan = format!(
+        r#"{{"reply": "{SUCCESS_JSON}", "writes": [{{"path": "docs/DESIGN.md", "content": "d"}}]}}"#
+    );
+    let build = format!(r#"{{"reply": "{SUCCESS_JSON}"}}"#);
+    let script = Script::parse(&format!(
+        r#"{{"stages": {{"plan": {plan}, "build": {build}}}}}"#
+    ))
+    .unwrap();
+    let prompts = std::cell::RefCell::new(Vec::new());
+    let mut harness = Recording {
+        inner: FakeHarness::new(script, Rc::clone(&clock)).with_root(project.path()),
+        prompts: &prompts,
+    };
+    execute(
+        &mut run,
+        &prepared,
+        &mut harness,
+        &*clock,
+        &mut store,
+        &mut ProjectDir::new(project.path()),
+        &mut |_, _| {},
+    )
+    .unwrap();
+    lock.release();
+    assert_eq!(run.status, RunStatus::Passed);
+    let prompts = prompts.borrow();
+    assert!(
+        prompts[0].contains("Files this stage must write: docs/DESIGN.md.\n"),
+        "{}",
+        prompts[0]
+    );
+    assert!(
+        prompts[0].ends_with(&format!(
+            "Plan the CHANGELOG for Ship it.. Write docs/DESIGN.md.\n\n{}",
+            workflow_core::prompt::RESULT_ENDING
+        )),
+        "{}",
+        prompts[0]
+    );
+    // The second stage sees the path and not the content, and the escaped reference is text.
+    assert!(
+        prompts[1].contains("Build from docs/DESIGN.md. Keep {run.topic} as text."),
+        "{}",
+        prompts[1]
+    );
+    assert!(!prompts[1].contains("Files this stage must write"));
+}
