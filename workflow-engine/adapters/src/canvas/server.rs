@@ -15,8 +15,7 @@ use super::guards::{bearer, json_content_type, local_host, origin_allowed};
 use super::http::{
     drain_rest, read_body, read_head, respond, Head, ReadError, Response, MAX_BODY_BYTES,
 };
-use super::new_file;
-use super::Shared;
+use super::{library, new_file, Shared};
 
 /// The most connections open at once. When all are taken, a new one closes another to take its place, in this order:
 /// the oldest connection that has not yet passed the token check and is older than [`YOUNG_GRACE`]; the oldest that is
@@ -196,6 +195,9 @@ pub(super) const OPERATIONS: &[&str] = &[
     "getRunEvents",
     "listAgents",
     "listRuns",
+    "listLibrary",
+    "getLibraryWorkflow",
+    "copyLibraryWorkflow",
 ];
 
 /// What the router decided a path is.
@@ -209,7 +211,16 @@ enum Route {
     Runs,
     RunStatus(String),
     RunEvents(String),
+    Library,
+    /// The raw path segment of `library/<name>`, which carries its `/` as `%2F`.
+    LibraryEntry(String),
+    LibraryCopy(String),
     Page,
+}
+
+/// A path segment: not empty, and no `/` in it. An unencoded `/` makes another path.
+fn segment(text: &str) -> Option<&str> {
+    (!text.is_empty() && !text.contains('/')).then_some(text)
 }
 
 fn route_of(path: &str) -> Option<Route> {
@@ -221,18 +232,26 @@ fn route_of(path: &str) -> Option<Route> {
         "/api/agents" => Some(Route::Agents),
         "/api/run" => Some(Route::Run),
         "/api/runs" => Some(Route::Runs),
-        p if p == "/api" || p.starts_with("/api/") => match p.strip_prefix("/api/runs/") {
-            Some(id) if !id.is_empty() && !id.contains('/') => {
-                Some(Route::RunStatus(id.to_string()))
+        "/api/library" => Some(Route::Library),
+        p if p == "/api" || p.starts_with("/api/") => {
+            if let Some(id) = p.strip_prefix("/api/runs/").and_then(segment) {
+                return Some(Route::RunStatus(id.to_string()));
             }
-            Some(rest) => match rest.strip_suffix("/events") {
-                Some(id) if !id.is_empty() && !id.contains('/') => {
-                    Some(Route::RunEvents(id.to_string()))
+            if let Some(rest) = p.strip_prefix("/api/runs/") {
+                return rest
+                    .strip_suffix("/events")
+                    .and_then(segment)
+                    .map(|id| Route::RunEvents(id.to_string()));
+            }
+            let rest = p.strip_prefix("/api/library/")?;
+            match rest.split_once('/') {
+                None => segment(rest).map(|name| Route::LibraryEntry(name.to_string())),
+                Some((name, "copy")) => {
+                    segment(name).map(|name| Route::LibraryCopy(name.to_string()))
                 }
-                _ => None,
-            },
-            None => None,
-        },
+                Some(_) => None,
+            }
+        }
         _ => Some(Route::Page),
     }
 }
@@ -240,10 +259,16 @@ fn route_of(path: &str) -> Option<Route> {
 fn allowed_methods(route: &Route) -> &'static [&'static str] {
     match route {
         Route::Workflow => &["GET", "PUT"],
-        Route::Session | Route::Create | Route::Validate | Route::Run => &["POST"],
-        Route::Agents | Route::Runs | Route::RunStatus(_) | Route::RunEvents(_) | Route::Page => {
-            &["GET"]
+        Route::Session | Route::Create | Route::Validate | Route::Run | Route::LibraryCopy(_) => {
+            &["POST"]
         }
+        Route::Agents
+        | Route::Runs
+        | Route::RunStatus(_)
+        | Route::RunEvents(_)
+        | Route::Library
+        | Route::LibraryEntry(_)
+        | Route::Page => &["GET"],
     }
 }
 
@@ -413,6 +438,9 @@ fn answer(
         Route::Runs => api::list_runs(shared, &values_in(query, "limit")),
         Route::RunStatus(id) => api::get_run(shared, id),
         Route::RunEvents(id) => super::events::get_run_events(shared, stream, id, query),
+        Route::Library => library::list_library(shared),
+        Route::LibraryEntry(name) => library::get_library_workflow(shared, name),
+        Route::LibraryCopy(name) => library::copy_library_workflow(shared, name, &body),
         Route::Page => unreachable!("a page is answered above"),
     };
     done(
@@ -660,6 +688,16 @@ mod tests {
             source: FileSource::under(&dir.join("project")),
             scope: Scope::Project,
             new_files: Ok(FileSource::under(&dir.join("project"))),
+            library: Arc::new(
+                crate::shipped::Library::from_rows(vec![crate::shipped::Row {
+                    stem: "review".to_string(),
+                    title: "Review".to_string(),
+                    summary: "A review.".to_string(),
+                    waits: None,
+                    text: Some(WORKFLOW.replace("name: hello\n", "")),
+                }])
+                .unwrap(),
+            ),
             project_root: dir.join("project"),
             harness: "fake".to_string(),
             konductor_version: "0.0.0-test".to_string(),
@@ -788,6 +826,25 @@ mod tests {
         let _ = std::fs::remove_dir_all(file.ancestors().nth(4).unwrap());
     }
 
+    /// The same for a copy: no file is made and the root stays.
+    #[test]
+    fn a_copy_by_a_connection_that_lost_the_exchange_creates_no_file() {
+        let (server, _entry, token, file) = served("copy");
+        let body = "{\"as\":\"mine\"}";
+        let answer = answer_while_evicted(
+            &server.shared,
+            "POST",
+            "/api/library/library%2Freview/copy",
+            &token,
+            body,
+        );
+        assert!(answer.is_none(), "no answer is made");
+        assert!(!file.with_file_name("mine.yml").exists());
+        assert_eq!(server.shared.root().name, "hello");
+        drop(server);
+        let _ = std::fs::remove_dir_all(file.ancestors().nth(4).unwrap());
+    }
+
     /// The same for a start: the entry is not asked, so no run is started.
     #[test]
     fn a_start_by_a_connection_that_lost_the_exchange_starts_no_run() {
@@ -866,6 +923,25 @@ mod tests {
         assert!(matches!(route_of("/api/agents"), Some(Route::Agents)));
         assert!(route_of("/api/runs/").is_none());
         assert!(route_of("/api/runs/a/b").is_none());
+        assert!(matches!(route_of("/api/library"), Some(Route::Library)));
+        assert!(matches!(
+            route_of("/api/library/library%2Fx"),
+            Some(Route::LibraryEntry(name)) if name == "library%2Fx"
+        ));
+        assert!(matches!(
+            route_of("/api/library/library%2Fx/copy"),
+            Some(Route::LibraryCopy(name)) if name == "library%2Fx"
+        ));
+        // An unencoded slash is another path.
+        for other in [
+            "/api/library/",
+            "/api/library/a/b",
+            "/api/library/a/copy/b",
+            "/api/library//copy",
+            "/api/library/a/",
+        ] {
+            assert!(route_of(other).is_none(), "{other}");
+        }
         assert!(route_of("/api/other").is_none());
         assert!(route_of("/api").is_none());
         assert!(matches!(route_of("/"), Some(Route::Page)));

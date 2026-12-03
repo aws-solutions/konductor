@@ -102,7 +102,7 @@ function invalidReady(entry: ShippedWorkflow): boolean {
   return checkWorkflowText(entry.text, name).view === null;
 }
 
-/** The library rows in their display order, without workflow text. */
+/** The library rows in the order of their names, without workflow text. */
 export function listLibrary(
   entries: readonly unknown[] = SHIPPED_LIBRARY,
 ): LibraryEntry[] {
@@ -122,7 +122,9 @@ export function listLibrary(
       'The server could not read or write its files.',
     );
   }
-  return rows.map((entry): LibraryEntry =>
+  const byName = (a: { name: string }, b: { name: string }) =>
+    a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+  return [...rows].sort(byName).map((entry): LibraryEntry =>
     entry.status === 'ready'
       ? {
           name: entry.name,

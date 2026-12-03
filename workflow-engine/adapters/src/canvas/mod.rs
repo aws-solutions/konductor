@@ -18,6 +18,7 @@ mod api;
 mod events;
 mod guards;
 mod http;
+mod library;
 mod new_file;
 mod pages;
 mod server;
@@ -39,6 +40,7 @@ use crate::launcher::SystemLauncher;
 use crate::lookup::{Found, Scope};
 use crate::run_events::RunEvents;
 use crate::run_store::FileRunStore;
+use crate::shipped::Library;
 
 pub use events::{MAX_WAITS_IN_ALL, MAX_WAITS_PER_RUN, OWNER_CHECK, WAIT_TICK};
 pub use guards::{new_secret, same_secret, LAUNCH_WINDOW_MS};
@@ -101,6 +103,8 @@ pub struct CanvasConfig {
     /// Where a new file goes: the project's workflow folder, whatever folder the root came from, or the sentence that
     /// tells the user how to get one when the session has no project.
     pub new_files: Result<FileSource, String>,
+    /// The workflows built into the binary, which the library operations list, open and copy.
+    pub library: Arc<Library>,
     /// The folder with `.konductor/`, where the run state is kept.
     pub project_root: PathBuf,
     /// The harness that runs use. The session reports it.
@@ -357,6 +361,7 @@ mod tests {
             source: FileSource::under(&dir.join("project")),
             scope: Scope::Project,
             new_files: Ok(FileSource::under(&dir.join("project"))),
+            library: Arc::new(Library::none()),
             project_root: dir.join("project"),
             harness: "fake".to_string(),
             konductor_version: "0.0.0-test".to_string(),

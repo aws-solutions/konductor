@@ -68,22 +68,19 @@ esac
 origin=${address%%/#*}
 code=${address##*/#}
 
-# Eight cases are left out, each for a feature the real server does not have yet. One whole title per entry, checked
+# Seven cases are left out, each for something the real server does not have yet. One whole title per entry, checked
 # against the sources below: a half title split over two shell lines once went on skipping a test that had been
 # renamed, and nothing said so.
 # - "shows what the server says about a param it refuses" (next-run-params.spec.ts): the engine does not read declared
 #   params yet (slice 2); the real server answers "Only a goal is allowed."; removed by a later step.
-# - the six cases of library.spec.ts that list the shipped recipes, open one, copy from one (a copy whose name clashes
+# - the five cases of library.spec.ts that open a ready library workflow, copy from one (a copy whose name clashes
 #   included) or run axe over the list, and the one case of library-preview-tray.spec.ts that opens one: the real
-#   server does not serve the workflow library yet; removed by a later step.
-# The text and the greyed controls a person reads in place of the library and the create route are asserted here by
-# e2e/tests/capabilities.spec.ts, axe in both themes included, which answers POST /api/session with fewer operations
-# than the run's own session, so it reads the same against either server. The accessibility of a served library is not
-# covered against the real server and cannot be until it serves one.
+#   server lists the review workflow as planned until the engine reads its keys, so it has no ready entry to open;
+#   removed by that step.
+# The case that keeps a planned workflow unavailable with its reason runs against the real server.
 skips=(
   'shows what the server says about a param it refuses'
   'lists and opens a ready library workflow read-only'
-  'keeps a planned workflow unavailable with its reason'
   'keeps Start from unavailable while a run is active'
   'shows a copy refusal when a run starts after the dialog opens'
   'reports a workflow name clash without closing the dialog'

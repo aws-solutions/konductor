@@ -65,6 +65,7 @@ impl ApiError {
             "too_large" => (413, "The request body is too large."),
             "invalid_workflow" => (422, "The workflow has errors."),
             "bad_params" => (422, "The run needs a goal."),
+            "not_available" => (422, "This library workflow is not available yet."),
             _ => (500, "The server could not read or write its files."),
         };
         ApiError {
@@ -189,9 +190,20 @@ fn check(root: &Root, name: &str, text: &str) -> Checked {
 /// The editable document of a workflow file: what `getWorkflow` answers for the root, and what a create answers for
 /// the file it wrote.
 pub(super) fn document(name: &str, bytes: &[u8], text: &str, checked: &Checked) -> Json {
+    document_with(name, bytes, text, checked, false)
+}
+
+/// [`document`] for a file that may be read only, such as a library entry.
+pub(super) fn document_with(
+    name: &str,
+    bytes: &[u8],
+    text: &str,
+    checked: &Checked,
+    read_only: bool,
+) -> Json {
     let mut doc = Json::object();
     doc.insert("name", Json::str(name));
-    doc.insert("read_only", Json::Bool(false));
+    doc.insert("read_only", Json::Bool(read_only));
     // The same for every text, so a client has it when `view` is null too.
     doc.insert("stage_fields", stage_fields());
     doc.insert("hash", Json::str(&sha256_hex(bytes)));

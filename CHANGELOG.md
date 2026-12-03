@@ -47,6 +47,10 @@ reference.
   anything, becomes the root of the session, and starts untrusted unless these exact bytes were confirmed under this
   name before. A session with no project folder answers 409
   `no_project`, a new error code of the canvas contract (version 1.17.0).
+- The canvas server serves the workflow library: the list, a read-only entry and a copy into the project. A copy is made
+  by the same write as a create. The review workflow is listed as planned, with its reason, and a copy of it is refused
+  with 422 `not_available`, until this build reads every key of its file. `flow view` of a ready built-in workflow
+  says it can be copied from the Library page, and of a planned one says why it waits.
 - `konductor flow check` and `konductor flow show` validate a workflow file and print its resolved form as JSON. The
   engine behind them is the Rust workspace in `workflow-engine/`, with its own CI.
 - `konductor flow run <name> --harness fake` runs a workflow on the `fake` harness, which replays scripted replies. It is
@@ -104,8 +108,7 @@ reference.
   the stub and the Rust loader both check.
 - - The canvas server answers `stage_fields` on the workflow, `listAgents` and `listRuns`, and its session reports
   `konductor_version`, `capabilities` and `limits`, so the page loads on the real server as it does on the stub.
-  The three operations of the workflow library are not served and are not in `capabilities`,
-  which lists 10 of the 13 operations. A run's state document keeps its `goal`, so `flow run --json`
+  The `capabilities` of the session list all 13 operations. A run's state document keeps its `goal`, so `flow run --json`
   prints it too, and a run folder is made with mode 0700 and its `state.json` with 0600; a document from before reads
   with an empty goal.
 - The workflow canvas reads the session's `capabilities` and greys the Library, New recipe and live run progress with a plain reason on a server that does not serve them, instead of showing its 404.
