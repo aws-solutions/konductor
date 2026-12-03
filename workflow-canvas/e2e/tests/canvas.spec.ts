@@ -486,3 +486,19 @@ test('explains what to do when the address has no launch code', async ({
     page.getByText(/Start flow view again and open the address it prints/),
   ).toBeVisible();
 });
+
+test('keeps a gap between the checks and params chips of the intent', async ({
+  canvas,
+}) => {
+  const intent = canvas.node('node-intent');
+  const checks = await intent
+    .getByRole('button', { name: /^checks \d+, edit acceptance checks$/ })
+    .boundingBox();
+  const params = await intent
+    .getByRole('button', { name: /^params \d+, edit declared parameters$/ })
+    .boundingBox();
+
+  expect(checks).not.toBeNull();
+  expect(params).not.toBeNull();
+  expect(params!.x - (checks!.x + checks!.width)).toBeGreaterThanOrEqual(4);
+});

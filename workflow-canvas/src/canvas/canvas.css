@@ -579,17 +579,14 @@
   line-clamp: 2;
 }
 
-.wf-intent-checks-position,
-.wf-intent-params-position {
-  position: absolute !important;
-  right: 14px !important;
-  bottom: 10px !important;
+.wf-intent-controls {
+  position: absolute;
+  right: 14px;
+  bottom: 10px;
   z-index: 2;
-  pointer-events: all !important;
-}
-
-.wf-intent-checks-position {
-  right: 106px !important;
+  display: flex;
+  gap: 8px;
+  pointer-events: all;
 }
 
 /* The same counts where the drawing cannot be edited, as plain text. */
