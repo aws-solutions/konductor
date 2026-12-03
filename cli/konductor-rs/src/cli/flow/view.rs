@@ -1,0 +1,952 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// view.rs: `konductor flow view <name> [--harness h]`.
+//
+// It starts the canvas server (`workflow_adapters::canvas`) on the loopback address and prints the launch address on
+// one line. It finds the workflow, and keeps the run lock, the run state and the sessions of a run, in the project root
+// that `flow run` finds, so that the two cannot run in one checkout at once. Where no root can be found it works on the
+// working folder as `flow check` and `flow show` do, needs no `$HOME` and never exits 64 or 77 for the root. A workflow
+// with errors does not stop the server, so that it can be fixed in the Designer. Only a file that is not there is a
+// usage error.
+//
+// A run that the canvas starts goes through the same checks as `flow run`: the trust gate (without the question), the
+// workspace lock, the harness and the runner. The canvas never grants trust. If the workflow needs confirmation and
+// there is a terminal, the question is asked here, before the server starts, with the summary `flow trust` shows.
+//
+// Exit codes: 0 when the server was stopped, 64 for a usage error (a bad name, `library/<name>`, a harness that cannot
+// be chosen, a name that matches no file), 74 when the page folder is missing or the port cannot be bound.
+
+use std::collections::BTreeMap;
+use std::ffi::OsString;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
+
+use workflow_adapters::canvas::{
+    new_secret, CanvasConfig, CanvasError, CanvasServer, RunEntry, StartRefusal, StartRequest,
+    StartedRun,
+};
+use workflow_adapters::process::current_owner;
+use workflow_adapters::run_lock::Peek;
+use workflow_adapters::{
+    config_folders, find_program, resolve_harness, FileAgentCatalog, FileRunLock, FileRunStore,
+    FileTrustStore, HarnessChoice, InstalledFiles, Script, SimulatedClock, StdTerminal,
+    SystemClock, SystemLauncher, NO_TIMEOUT_WARNING,
+};
+use workflow_core::ports::{RunLock, Terminal, TrustStore};
+use workflow_core::runner::{execute, prepare, start, GuardedHarness, StartError, SweepResult};
+use workflow_core::trust::{decide, ConfigFile, Verdict};
+use workflow_core::{parse_reference, Reference, ReferenceError};
+
+use super::{
+    build_harness, config_unchanged, confirmed, find, halt_message, repo_key, run_assessment,
+    summary_text, usage_error, Assessment, Context, Programs, Subject, TrustPorts, EXIT_RECORD,
+};
+use super::{find_project_root, RootError};
+use crate::cli::flow_harness::installed_runners;
+use crate::cli::output::{self, ColorMode};
+
+/// The environment variable that names the folder of the built page.
+const CANVAS_DIR_ENV: &str = "KONDUCTOR_CANVAS_DIR";
+/// What the stop line says about a second signal: the handlers of `flow view` run the default action on it.
+const SECOND_SIGNAL_NOTE: &str =
+    "A second signal ends this program at once and leaves the session to end by its own \
+     time limit, and the run stays `running` until the next `flow view` or `flow run` looks at it.";
+/// The launch code for the browser tests. It is read only with the `fake` harness, which is for tests, so a real
+/// session always gets a code from the random source.
+const TEST_LAUNCH_CODE_ENV: &str = "KONDUCTOR_LAUNCH_CODE";
+/// How long a live run gets to end its session after the server is told to stop.
+const STOP_GRACE: Duration = Duration::from_secs(20);
+
+/// The inputs of `flow view` besides the folders.
+pub(super) struct Args {
+    pub name: String,
+    pub harness: Option<String>,
+    pub fake_script: Option<PathBuf>,
+    pub fake_script_env: Option<OsString>,
+}
+
+/// The folder of the built page: `KONDUCTOR_CANVAS_DIR`, else `dist/` next to this program.
+fn page_dir() -> Option<PathBuf> {
+    match std::env::var_os(CANVAS_DIR_ENV).filter(|v| !v.is_empty()) {
+        Some(dir) => Some(PathBuf::from(dir)),
+        None => Some(std::env::current_exe().ok()?.parent()?.join("dist")),
+    }
+}
+
+/// The most files and folders of the page folder that are looked at.
+const MAX_SCANNED_PAGE_ENTRIES: usize = 10_000;
+
+/// Why the page folder is not served, and the file or folder in it that this is about.
+struct Unsafe {
+    path: PathBuf,
+    reason: &'static str,
+}
+
+/// The first file or folder under `dir`, `dir` included, that every user can write to, or that cannot be checked: an
+/// entry that cannot be read, or more than `max_scanned` entries. Whatever cannot be shown safe is refused. Links are
+/// not followed. A `dir` that is not there is not this function's concern.
+fn unsafe_page_entry(dir: &Path, max_scanned: usize) -> Option<Unsafe> {
+    use std::os::unix::fs::PermissionsExt;
+    let mut pending = vec![dir.to_path_buf()];
+    let mut seen = 0;
+    while let Some(path) = pending.pop() {
+        seen += 1;
+        if seen > max_scanned {
+            return Some(Unsafe {
+                path,
+                reason: "is in a folder with more entries than can be checked",
+            });
+        }
+        let meta = match std::fs::symlink_metadata(&path) {
+            Ok(meta) => meta,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound && path == dir => return None,
+            Err(_) => {
+                return Some(Unsafe {
+                    path,
+                    reason: "cannot be read",
+                })
+            }
+        };
+        if meta.file_type().is_symlink() {
+            continue;
+        }
+        if meta.permissions().mode() & 0o002 != 0 {
+            return Some(Unsafe {
+                path,
+                reason: "can be written by every user",
+            });
+        }
+        if !meta.is_dir() {
+            continue;
+        }
+        match std::fs::read_dir(&path) {
+            Ok(entries) => {
+                for entry in entries {
+                    match entry {
+                        Ok(entry) => pending.push(entry.path()),
+                        Err(_) => {
+                            return Some(Unsafe {
+                                path,
+                                reason: "cannot be read",
+                            })
+                        }
+                    }
+                }
+            }
+            Err(_) => {
+                return Some(Unsafe {
+                    path,
+                    reason: "cannot be read",
+                })
+            }
+        }
+    }
+    None
+}
+
+/// A refusal when the page folder is the `dist/` next to the program and every user can write to it or to a file in
+/// it, since they could change the page that runs in the browser with a session token. Only the world-writable bit
+/// counts: with a umask of 002 a group-writable folder is the normal result of a build, and the group is the user's
+/// own. A folder named by the variable is the user's choice.
+fn writable_by_others() -> Option<String> {
+    if std::env::var_os(CANVAS_DIR_ENV).is_some_and(|v| !v.is_empty()) {
+        return None;
+    }
+    let dir = page_dir()?;
+    let found = unsafe_page_entry(&dir, MAX_SCANNED_PAGE_ENTRIES)?;
+    Some(format!(
+        "The page folder {} holds {}, which {}, so it is not served. Fix that, or set {CANVAS_DIR_ENV}.",
+        dir.display(),
+        found.path.display(),
+        found.reason
+    ))
+}
+
+pub(super) fn view(
+    args: Args,
+    cwd: &Path,
+    home: Option<&Path>,
+    json: bool,
+    color: ColorMode,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> u8 {
+    let context = Context {
+        cwd,
+        project_root: cwd,
+        home,
+        json,
+        color,
+    };
+    // `library/<name>` is refused before anything is looked up.
+    match parse_reference(&args.name) {
+        Ok(Reference::Local(_)) => {}
+        Ok(Reference::Shipped(_)) => {
+            let message = "Shipped workflows (`library/<name>`) are not available yet.";
+            return usage_error(message, &context, out, err);
+        }
+        Err(ReferenceError::InvalidName) => {
+            let message = format!("A workflow name {}.", workflow_core::rules::NAME_RULE);
+            return usage_error(&message, &context, out, err);
+        }
+    }
+    let choice = match resolve_harness(
+        args.harness.as_deref(),
+        installed_runners(home),
+        args.fake_script.as_deref(),
+        args.fake_script_env.as_deref(),
+    ) {
+        Ok(choice) => choice,
+        Err(refusal) => return usage_error(&refusal.to_string(), &context, out, err),
+    };
+    let script = match &choice {
+        HarnessChoice::Fake { script } => match Script::load(script) {
+            Ok(script) => Some(script),
+            Err(why) => {
+                let message = format!("The fake script cannot be used: {why}.");
+                return usage_error(&message, &context, out, err);
+            }
+        },
+        _ => {
+            // A session starts in the project root, which is the working folder or above it, so a working folder that
+            // is not UTF-8 is refused here. A path that is not UTF-8 cannot be given to the launcher.
+            if cwd.to_str().is_none() {
+                return usage_error(
+                    "The working folder is not valid UTF-8, so a session cannot start in it.",
+                    &context,
+                    out,
+                    err,
+                );
+            }
+            None
+        }
+    };
+    // The workflow is looked up from the project root, through the same `find` that `flow run` uses, so the file that
+    // the canvas shows, saves and runs is the one `flow run` would run. Without a project root a run is refused anyway,
+    // and the lookup stays in the working folder, as for `flow check`.
+    let run_root = run_root(cwd, home);
+    let lookup = lookup_context(&context, &run_root);
+    let (name, found, _skipped) = match find(&lookup, &args.name, out, err) {
+        Ok(found) => found,
+        Err(code) => return code,
+    };
+    let checked = workflow_core::check_text(&name, &found.text, &found.source);
+    if !checked.is_valid() && !json {
+        let _ = writeln!(
+            err,
+            "note: The workflow has {} error(s). The page cannot draw it, and a run is refused. Fix the file by \
+             hand, then reload the page.",
+            checked.errors()
+        );
+    }
+
+    if let Some(message) = writable_by_others() {
+        return fail(&message, EXIT_RECORD, &context, out, err);
+    }
+    let Some(page_dir) = page_dir().filter(|dir| dir.join("index.html").is_file()) else {
+        let message = format!(
+            "The canvas page was not found. Set {CANVAS_DIR_ENV} to the folder of a built page, which \
+             `npm run build` in workflow-canvas/ makes as dist/."
+        );
+        return fail(&message, EXIT_RECORD, &context, out, err);
+    };
+
+    // A workflow that is not in a project is refused a run, as `flow run` refuses it, so asking about trust would
+    // record nothing that a run could use.
+    match &run_root {
+        Err(fix) if !json => {
+            let _ = writeln!(
+                err,
+                "note: {fix} Until then a run from the canvas is refused."
+            );
+        }
+        Err(_) => {}
+        Ok(root) => {
+            // The question reads the files that the run will read, so it is made from the project root, as the
+            // question of `flow trust` is.
+            let trust_context = Context {
+                project_root: root,
+                ..context
+            };
+            ask_to_trust(&trust_context, &choice, &name, &checked, &found);
+        }
+    }
+
+    let test_code = std::env::var(TEST_LAUNCH_CODE_ENV)
+        .ok()
+        .filter(|code| !code.is_empty() && matches!(choice, HarnessChoice::Fake { .. }));
+    let launch_code = match test_code.map_or_else(new_secret, Ok) {
+        Ok(code) => code,
+        Err(_) => {
+            return fail(
+                "No random source could be read.",
+                EXIT_RECORD,
+                &context,
+                out,
+                err,
+            )
+        }
+    };
+    // Set by the first Ctrl+C, terminate signal or hangup. The loop below ends the server on it, and the launcher of a
+    // live run ends that run's session on it, as the launcher of `flow run` does.
+    let stop = Arc::new(AtomicBool::new(false));
+    let entry = ViewEntry {
+        interrupt: Arc::clone(&stop),
+        cwd: cwd.to_path_buf(),
+        home: home.map(Path::to_path_buf),
+        choice: choice.clone(),
+        script,
+        color,
+        run_root: run_root.clone(),
+    };
+    let config = CanvasConfig {
+        root: name.clone(),
+        source: found.source.clone(),
+        scope: found.scope,
+        // Where the run state is read. With no project root no run starts, so the working folder only has to be a
+        // place where there is nothing to read.
+        project_root: run_root.unwrap_or_else(|_| cwd.to_path_buf()),
+        harness: choice.name().to_string(),
+        konductor_version: env!("CARGO_PKG_VERSION").to_string(),
+        page_dir,
+        launch_code,
+        entry: Arc::new(entry),
+        clock: Arc::new(SystemClock),
+    };
+    let server = match CanvasServer::start(config) {
+        Ok(server) => server,
+        Err(CanvasError::Page(why)) => return fail(&why, EXIT_RECORD, &context, out, err),
+        Err(CanvasError::Bind(why)) => {
+            let message = format!("The canvas server could not start: {why}.");
+            return fail(&message, EXIT_RECORD, &context, out, err);
+        }
+    };
+    if let Err(error) = stop_on_signal(&stop) {
+        server.stop(Duration::ZERO);
+        let message = format!("The signal handlers could not be set: {error}.");
+        return fail(&message, EXIT_RECORD, &context, out, err);
+    }
+    // The only line on standard output. It holds the launch code, and nothing else does.
+    let _ = writeln!(out, "{}", server.launch_address());
+    let _ = out.flush();
+    while !stop.load(Ordering::SeqCst) {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    server.stop(STOP_GRACE);
+    0
+}
+
+fn fail(
+    message: &str,
+    code: u8,
+    context: &Context,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> u8 {
+    super::runtime_error(message, context, out, err);
+    code
+}
+
+/// What the trust rules make of the workflow on this harness, with the agent catalog that the run will use, as
+/// `flow run` makes it: the summary, the ambiguity check and the hash all read the files that the harness reads.
+fn assess_for(
+    context: &Context,
+    choice: &HarnessChoice,
+    checked: &workflow_core::Checked,
+    found: &workflow_adapters::Found,
+) -> Assessment {
+    // The one function `flow run` uses, so the two cannot drift apart.
+    run_assessment(context, checked, found, choice)
+}
+
+/// The question of `flow trust`, asked before the server starts, for a workflow that needs it. A no, a missing
+/// terminal and a record that cannot be kept leave the workflow untrusted, and the server starts anyway: a run then
+/// answers `trust_required`.
+fn ask_to_trust(
+    context: &Context,
+    choice: &HarnessChoice,
+    name: &str,
+    checked: &workflow_core::Checked,
+    found: &workflow_adapters::Found,
+) {
+    if !checked.is_valid() {
+        return;
+    }
+    let assessment = assess_for(context, choice, checked, found);
+    let Some(hash) = assessment.hash.as_deref() else {
+        return;
+    };
+    if !assessment.needed || !assessment.ambiguous_agents.is_empty() {
+        return;
+    }
+    let Ok(key) = repo_key(context) else { return };
+    let mut store = FileTrustStore::new(context.home);
+    let mut terminal = StdTerminal;
+    let recorded = store.recorded(&key, name);
+    if !matches!(
+        decide(hash, recorded.as_deref(), None),
+        Verdict::Unconfirmed
+    ) || !terminal.is_available()
+        || store.can_record().is_err()
+    {
+        return;
+    }
+    let subject = Subject {
+        name,
+        checked,
+        found,
+        assessment: &assessment,
+    };
+    let Some(summary) = summary_text(&subject) else {
+        return;
+    };
+    let mut ports = TrustPorts {
+        store: &mut store,
+        terminal: &mut terminal,
+    };
+    // `flow view` runs nothing at this point, so the question does not say it will.
+    if confirmed(&mut ports, &summary, hash, false) {
+        if let Err(error) = ports.store.record(&key, name, hash) {
+            let _ = writeln!(
+                std::io::stderr(),
+                "warning: The trust record was not kept: {}",
+                error.0
+            );
+        }
+    } else {
+        let _ = writeln!(
+            std::io::stderr(),
+            "Not trusted: a run is refused until you run `konductor flow trust {name}`."
+        );
+    }
+}
+
+/// What the server calls to start a run: the checks of `flow run`, in the order of the contract.
+struct ViewEntry {
+    /// Set when the server is told to stop. The launcher of each session watches it.
+    interrupt: Arc<AtomicBool>,
+    cwd: PathBuf,
+    home: Option<PathBuf>,
+    choice: HarnessChoice,
+    script: Option<Script>,
+    color: ColorMode,
+    /// The project root, where the run lock, the run store and the sessions are, as for `flow run`. Or the fix to
+    /// show when the run would be refused as a run of `flow run` is: the workflow is not in a project.
+    run_root: Result<PathBuf, String>,
+}
+
+/// The context that a workflow is looked up with: the project root when there is one, as in `flow run`, else the
+/// working folder.
+fn lookup_context<'a>(base: &Context<'a>, root: &'a Result<PathBuf, String>) -> Context<'a> {
+    Context {
+        project_root: root.as_deref().unwrap_or(base.cwd),
+        ..*base
+    }
+}
+
+/// The folder that holds the run lock, the run store and the sessions of a run from the canvas: the project root, found
+/// as `flow run` finds it, up to the git top folder, so that a view started in a subfolder and a run started in the
+/// project contend for one lock. Or the sentence for the `fix` of a run that is refused because the workflow is not in
+/// a project: with no `.konductor/` at or above the working folder, with no usable `HOME`, or with a root that is the
+/// home folder, there is nothing a trust record could be keyed by.
+fn run_root(cwd: &Path, home: Option<&Path>) -> Result<PathBuf, String> {
+    match find_project_root(cwd, home) {
+        Ok(root) => Ok(root),
+        Err(RootError::HomeUnusable) => Err(
+            "HOME must be set to an absolute path before the workflow can be trusted. Set it and start flow view \
+             again."
+                .to_string(),
+        ),
+        Err(RootError::IsHome) => Err(
+            "The workflow is in your home folder. Move it into a project, a folder that has a .konductor folder, and \
+             start flow view there."
+                .to_string(),
+        ),
+        Err(RootError::NoKonductor) => Err(
+            "The workflow must be in a project, a folder that has a .konductor folder. Start flow view there."
+                .to_string(),
+        ),
+    }
+}
+
+impl ViewEntry {
+    fn context<'a>(&'a self, root: &'a Path) -> Context<'a> {
+        Context {
+            cwd: &self.cwd,
+            project_root: root,
+            home: self.home.as_deref(),
+            json: false,
+            color: self.color,
+        }
+    }
+
+    /// The name of the program that the harness starts, if it is a real one.
+    fn program(&self) -> Option<&'static str> {
+        match self.choice {
+            HarnessChoice::KiroCli => Some("kiro-cli"),
+            HarnessChoice::Claude => Some("claude"),
+            HarnessChoice::Fake { .. } => None,
+        }
+    }
+}
+
+impl RunEntry for ViewEntry {
+    fn start(&self, request: &StartRequest) -> Result<StartedRun, StartRefusal> {
+        let root = match &self.run_root {
+            Ok(root) => root,
+            Err(fix) => return Err(StartRefusal::TrustImpossible(fix.clone())),
+        };
+        let context = self.context(root);
+        // Trust is read again from the files as they are now. The canvas has no way to grant it.
+        let assessment = assess_for(&context, &self.choice, request.checked, request.found);
+        let Some(hash) = assessment.hash.clone() else {
+            return Err(StartRefusal::TrustRequired);
+        };
+        if !assessment.ambiguous_agents.is_empty() {
+            return Err(StartRefusal::TrustRequired);
+        }
+        if assessment.needed {
+            // A repository that cannot be keyed has no record, so nothing in it is trusted.
+            let key = repo_key(&context).map_err(|_| StartRefusal::TrustRequired)?;
+            let recorded = FileTrustStore::new(context.home).recorded(&key, request.name);
+            if !matches!(decide(&hash, recorded.as_deref(), None), Verdict::Trusted) {
+                return Err(StartRefusal::TrustRequired);
+            }
+        }
+        match FileRunLock::peek(root).map_err(|error| StartRefusal::Storage(error.0))? {
+            Peek::Held(record) => {
+                return Err(StartRefusal::AlreadyRunning(record.map(|r| r.run_id)))
+            }
+            Peek::Free => {}
+        }
+        // `flow run` has no such answer: a program that is missing fails the stage with `SESSION_FAILED`. The canvas
+        // contract has `harness_unavailable` for it, so the program is looked for before a run is made.
+        // The program is looked for in the absolute folders of `PATH` only, as `flow run` does, and the path found is
+        // the one that runs.
+        let mut found_program = None;
+        if let Some(program) = self.program() {
+            found_program =
+                find_program(&[program], None).and_then(|path| path.to_str().map(str::to_string));
+            if found_program.is_none() {
+                return Err(StartRefusal::HarnessUnavailable {
+                    error: format!("{program} is not installed."),
+                    fix: format!("Install {program} and sign in, then try again."),
+                });
+            }
+        }
+        let workflow =
+            request.checked.workflow.clone().ok_or_else(|| {
+                StartRefusal::Storage("the workflow was not resolved".to_string())
+            })?;
+        let prepared = prepare(workflow, Some(request.goal), &BTreeMap::new())
+            .map_err(|error| StartRefusal::BadParams(error.message()))?;
+        let mut store = FileRunStore::open(root).map_err(|error| StartRefusal::Storage(error.0))?;
+        let mut lock = FileRunLock::new(root);
+        let mut launcher = SystemLauncher::new();
+        let started = {
+            let clock = SimulatedClock::default();
+            start(
+                &prepared,
+                self.choice.name(),
+                current_owner(),
+                &mut store,
+                &mut lock,
+                &clock,
+                &mut launcher,
+            )
+        }
+        .map_err(|error| match error {
+            StartError::AlreadyRunning(holder) => StartRefusal::AlreadyRunning(Some(holder.run_id)),
+            StartError::UnreadableLock => StartRefusal::AlreadyRunning(None),
+            StartError::Port(error) => StartRefusal::Storage(error.0),
+        })?;
+        for swept in &started.swept {
+            match &swept.result {
+                SweepResult::Ended => {
+                    let _ = writeln!(
+                        std::io::stderr(),
+                        "note: Run {} left a session running in process group {}. It was ended.",
+                        swept.run_id,
+                        swept.group.pgid
+                    );
+                }
+                SweepResult::Failed(why) => {
+                    let _ = writeln!(
+                        std::io::stderr(),
+                        "warning: Run {} left a session running in process group {}, and it could not be ended: {why}",
+                        swept.run_id,
+                        swept.group.pgid
+                    );
+                }
+                _ => {}
+            }
+        }
+        for ended in &started.recovered {
+            let _ = writeln!(
+                std::io::stderr(),
+                "note: Run {} was left running by process {}, which is gone. It now reads as {}.",
+                ended.run_id,
+                ended.owner.pid,
+                ended.status.as_str()
+            );
+        }
+        for stuck in &started.unrecovered {
+            let _ = writeln!(
+                std::io::stderr(),
+                "warning: Run {} was left running by a process that is gone, but it could not be ended, so it still \
+                 reads as running: {}",
+                stuck.run_id,
+                stuck.error.0
+            );
+        }
+        let run_id = started.run.run_id.clone();
+        let (cwd, home, root) = (self.cwd.clone(), self.home.clone(), root.clone());
+        let (choice, script, color) = (self.choice.clone(), self.script.clone(), self.color);
+        let interrupt = Arc::clone(&self.interrupt);
+        let inputs = request.checked.trust_inputs.clone();
+        let (installed, config, needed) =
+            (assessment.installed, assessment.config, assessment.needed);
+        let name = request.name.to_string();
+        let handle = std::thread::spawn(move || {
+            run_in_background(
+                interrupt,
+                found_program,
+                started.run,
+                &prepared,
+                &mut store,
+                lock,
+                &choice,
+                script,
+                &cwd,
+                &root,
+                home.as_deref(),
+                color,
+                &name,
+                needed,
+                &inputs,
+                &installed,
+                &config,
+                &hash,
+            );
+        });
+        Ok(StartedRun { run_id, handle })
+    }
+}
+
+/// Runs the stages of a started run, as `flow run` does after it has started one. The harness is built here, on the
+/// thread that uses it.
+#[allow(clippy::too_many_arguments)]
+fn run_in_background(
+    interrupt: Arc<AtomicBool>,
+    program: Option<String>,
+    mut run: workflow_core::run::Run,
+    prepared: &workflow_core::runner::Prepared,
+    store: &mut FileRunStore,
+    mut lock: FileRunLock,
+    choice: &HarnessChoice,
+    script: Option<Script>,
+    cwd: &Path,
+    root: &Path,
+    home: Option<&Path>,
+    color: ColorMode,
+    name: &str,
+    needed: bool,
+    inputs: &workflow_core::trust::TrustInputs,
+    installed: &InstalledFiles,
+    confirmed_files: &[ConfigFile],
+    confirmed_hash: &str,
+) {
+    let clock = Rc::new(SimulatedClock::default());
+    let mut launcher = SystemLauncher::new()
+        .with_interrupt(interrupt)
+        .with_second_signal_note(SECOND_SIGNAL_NOTE);
+    // Without `timeout` the stage limit lasts only while this process does, as `flow run` says before its first session.
+    if matches!(choice, HarnessChoice::KiroCli) && !launcher.guards_limit() {
+        let _ = writeln!(std::io::stderr(), "warning: {NO_TIMEOUT_WARNING}");
+    }
+    let kiro_catalog = FileAgentCatalog::new(root, home);
+    let claude_catalog = FileAgentCatalog::new(root, home)
+        .with_folders_above(config_folders(root, home).get(1..).unwrap_or_default());
+    let mut inner = build_harness(
+        choice,
+        script,
+        &clock,
+        &mut launcher,
+        &kiro_catalog,
+        &claude_catalog,
+        Programs {
+            kiro: program.as_deref(),
+            claude: program.as_deref(),
+        },
+        root,
+        color,
+    );
+    // The runner reads the tool configuration files again before each session, as `flow run` does.
+    let context = Context {
+        cwd,
+        project_root: root,
+        home,
+        json: false,
+        color,
+    };
+    let unchanged =
+        || config_unchanged(&context, installed, inputs, confirmed_files, confirmed_hash);
+    let mut harness = GuardedHarness::new(&mut *inner, &unchanged);
+    if let Err(error) = execute(
+        &mut run,
+        prepared,
+        &mut harness,
+        &*clock,
+        store,
+        &mut |_| {},
+    ) {
+        // The run reads `halted` on the next start, which takes the lock this run gives back.
+        let prefix = output::error_prefix(color, "konductor flow:");
+        let _ = writeln!(
+            std::io::stderr(),
+            "{prefix} The run state could not be written: {}",
+            error.0
+        );
+    }
+    lock.release();
+    if let Some(stage) = harness.refused_stage().map(str::to_string) {
+        let prefix = output::error_prefix(color, "konductor flow:");
+        let found = harness.refused_cause().unwrap_or_default();
+        let message = halt_message(needed, &stage, found, name);
+        let _ = writeln!(std::io::stderr(), "{prefix} {message}");
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Signals
+
+/// Makes Ctrl+C, the terminate signal and a closed terminal set `stop`, so that the server ends cleanly instead of the
+/// process. A second signal runs the default action, so it ends the process while the first is still waiting for a
+/// session to end. The conditional action goes first: it reads the flag before the first signal sets it.
+fn stop_on_signal(stop: &Arc<AtomicBool>) -> std::io::Result<()> {
+    use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
+    use signal_hook::flag;
+    for signal in [SIGINT, SIGTERM, SIGHUP] {
+        flag::register_conditional_default(signal, Arc::clone(stop))?;
+        flag::register(signal, Arc::clone(stop))?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PROJECT: &str = concat!(
+        "format: konductor/1\n",
+        "name: x\n",
+        "version: 0.1.0\n",
+        "intent:\n",
+        "  outcome: Project\n",
+        "stages:\n",
+        "  - name: write\n",
+        "    agent: k-developer\n"
+    );
+    const HOME: &str = concat!(
+        "format: konductor/1\n",
+        "name: x\n",
+        "version: 0.1.0\n",
+        "intent:\n",
+        "  outcome: Home\n",
+        "stages:\n",
+        "  - name: write\n",
+        "    agent: k-developer\n"
+    );
+
+    /// A git checkout with `.konductor/` at its top, a folder below it, and a home folder, each in a scratch folder.
+    struct Scratch {
+        top: PathBuf,
+        repo: PathBuf,
+        below: PathBuf,
+        home: PathBuf,
+    }
+
+    impl Scratch {
+        fn new(label: &str, in_project: bool, in_home: bool) -> Scratch {
+            let top = std::env::temp_dir().join(format!(
+                "konductor-view-lookup-{label}-{}-{}",
+                std::process::id(),
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()
+            ));
+            let repo = top.join("repo");
+            let below = repo.join("sub/deeper");
+            let home = top.join("home");
+            std::fs::create_dir_all(repo.join(".git")).unwrap();
+            std::fs::create_dir_all(repo.join(".konductor/workflows")).unwrap();
+            std::fs::create_dir_all(&below).unwrap();
+            std::fs::create_dir_all(home.join(".konductor/workflows")).unwrap();
+            if in_project {
+                std::fs::write(repo.join(".konductor/workflows/x.yml"), PROJECT).unwrap();
+            }
+            if in_home {
+                std::fs::write(home.join(".konductor/workflows/x.yml"), HOME).unwrap();
+            }
+            Scratch {
+                top,
+                repo,
+                below,
+                home,
+            }
+        }
+    }
+
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.top);
+        }
+    }
+
+    /// What `flow run` resolves for `x` from `start`: its project root, then the lookup of `run_workflow`.
+    fn resolved_by_run(start: &Path, home: &Path) -> Option<(String, String)> {
+        let root = find_project_root(start, Some(home)).ok()?;
+        let context = Context {
+            cwd: start,
+            project_root: &root,
+            home: Some(home),
+            json: true,
+            color: ColorMode::disabled(),
+        };
+        let (_, found, _) = find(&context, "x", &mut Vec::new(), &mut Vec::new()).ok()?;
+        Some((format!("{:?} {:?}", found.scope, found.source), found.text))
+    }
+
+    /// What `flow view` resolves for `x` from `start`: the root and the context of `view`, then the same `find`.
+    fn resolved_by_view(start: &Path, home: &Path) -> Option<(String, String)> {
+        let base = Context {
+            cwd: start,
+            project_root: start,
+            home: Some(home),
+            json: true,
+            color: ColorMode::disabled(),
+        };
+        let root = run_root(start, Some(home));
+        let context = lookup_context(&base, &root);
+        let (_, found, _) = find(&context, "x", &mut Vec::new(), &mut Vec::new()).ok()?;
+        Some((format!("{:?} {:?}", found.scope, found.source), found.text))
+    }
+
+    /// Whatever is where, from the root and from a folder below it, `view` and `run` resolve the same file.
+    #[test]
+    fn view_and_run_resolve_the_same_file_from_every_folder() {
+        for (label, in_project, in_home) in [
+            ("project-only", true, false),
+            ("home-only", false, true),
+            ("both", true, true),
+        ] {
+            let scratch = Scratch::new(label, in_project, in_home);
+            for start in [&scratch.repo, &scratch.below] {
+                assert_eq!(
+                    resolved_by_view(start, &scratch.home),
+                    resolved_by_run(start, &scratch.home),
+                    "{label} from {}",
+                    start.display()
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_project_only_workflow_is_found_from_a_subfolder_by_view_as_by_run() {
+        let scratch = Scratch::new("below-project", true, false);
+        let found = resolved_by_view(&scratch.below, &scratch.home).expect("view finds it");
+        assert_eq!(found.1, PROJECT);
+        assert!(
+            found.0.contains(scratch.repo.to_str().unwrap()),
+            "{}",
+            found.0
+        );
+        assert_eq!(Some(found), resolved_by_run(&scratch.below, &scratch.home));
+    }
+
+    /// The project file shadows the home file, so the question of trust and its record belong to the project one.
+    #[test]
+    fn a_workflow_in_both_the_project_and_home_resolves_to_the_project_one_from_a_subfolder() {
+        let scratch = Scratch::new("below-both", true, true);
+        let found = resolved_by_view(&scratch.below, &scratch.home).expect("view finds it");
+        assert_eq!(found.1, PROJECT);
+        assert_eq!(Some(found), resolved_by_run(&scratch.below, &scratch.home));
+    }
+
+    /// With no project root, `view` keeps looking in the working folder and the home folder, as `flow check` does.
+    #[test]
+    fn without_a_project_root_view_looks_in_the_working_folder_and_home() {
+        let scratch = Scratch::new("no-root", false, true);
+        let found = resolved_by_view(&scratch.top, &scratch.home).expect("the home file");
+        assert_eq!(found.1, HOME);
+    }
+
+    fn page_folder(label: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "konductor-view-page-{label}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(dir.join("assets")).unwrap();
+        std::fs::write(dir.join("index.html"), "x").unwrap();
+        std::fs::write(dir.join("assets/app.js"), "x").unwrap();
+        dir
+    }
+
+    fn set_mode(path: &Path, mode: u32) {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+    }
+
+    #[test]
+    fn a_page_folder_that_only_its_owner_can_write_is_served() {
+        let dir = page_folder("clean");
+        assert!(unsafe_page_entry(&dir, 10_000).is_none());
+        assert!(unsafe_page_entry(&dir.join("missing"), 10_000).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_world_writable_file_in_the_page_folder_is_refused() {
+        let dir = page_folder("writable");
+        set_mode(&dir.join("assets/app.js"), 0o666);
+        let found = unsafe_page_entry(&dir, 10_000).expect("refused");
+        assert_eq!(found.path, dir.join("assets/app.js"));
+        assert_eq!(found.reason, "can be written by every user");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// What the scan cannot read, it cannot show safe, so it refuses. A user who can read it anyway (root) skips this.
+    #[test]
+    fn a_folder_that_cannot_be_read_is_refused() {
+        let dir = page_folder("unreadable");
+        set_mode(&dir.join("assets"), 0o000);
+        if std::fs::read_dir(dir.join("assets")).is_ok() {
+            set_mode(&dir.join("assets"), 0o755);
+            let _ = std::fs::remove_dir_all(&dir);
+            return;
+        }
+        let found = unsafe_page_entry(&dir, 10_000).expect("refused");
+        assert_eq!(found.path, dir.join("assets"));
+        assert_eq!(found.reason, "cannot be read");
+        set_mode(&dir.join("assets"), 0o755);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_page_folder_with_more_entries_than_the_scan_takes_is_refused() {
+        let dir = page_folder("many");
+        assert!(unsafe_page_entry(&dir, 3).is_some());
+        assert!(unsafe_page_entry(&dir, 4).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
