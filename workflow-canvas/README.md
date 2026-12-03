@@ -994,8 +994,11 @@ draws the floor of the one that is opened.
   long stage cannot grow the page without end. It stays on its last line as
   lines arrive, until the person scrolls up; a **Jump to latest** control then
   appears, which puts it back and follows again. That control takes itself off
-  the page once the box follows again, so the jump moves the keyboard to the
-  box of lines first rather than leaving it on the document body. It jumps
+  the page once the box follows again, whether by the jump, by a new stage
+  beginning, or by the lines no longer overflowing, so a keyboard on it moves
+  to the box of lines first rather than being left on the document body. A
+  stage that has printed nothing has no box yet, so the keyboard goes to the
+  **Harness output** title instead. It jumps
   with no animation, so it does not move against a reduced motion setting.
   Another stage, and another run of the same stage, start the box at their own
   last line and following, so a box scrolled up in one run does not offer to
