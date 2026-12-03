@@ -389,6 +389,12 @@ test('P4: wave 1 under the batch lock and ledger, then the Strands trial with US
   assert.match(j[1], /^strands args=--cap-usd 1 --not-counted /);
   assert.match(fs.readFileSync(path.join(env.DBROOT, 'P4', 'read.txt'), 'utf8'), /D-11.*costUsd[\s\S]*D-128.*p7/);
   assert.match(r.stdout, /batch P4: done; spent 30 counted credits and USD 0.003/);
+  // Fable 2026-12-03: the Strands trial is NOT COUNTED, and its log line, its spend line and the step's done mark say so
+  const p4 = path.join(env.DBROOT, 'P4');
+  assert.match(fs.readFileSync(path.join(p4, 'strands.log'), 'utf8'), /^strands: NOT COUNTED trial, USD 0\.003 /m);
+  assert.match(fs.readFileSync(path.join(p4, 'strands-usd'), 'utf8'), /^0\.003 strands-attempt-\S+\.log NOT COUNTED\n$/);
+  assert.match(fs.readFileSync(path.join(p4, 'steps', 'strands.done'), 'utf8'), /^NOT COUNTED/);
+  assert.match(r.stdout, /strands: ok \(NOT COUNTED\)/);
   assert.equal(run('run-debt-p4.sh', env).status, 0);
   assert.equal(calls(env).length, 2);
 });

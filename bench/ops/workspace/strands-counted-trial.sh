@@ -109,7 +109,8 @@ main() {
   if [ "$dry" = 1 ]; then
     dest=$(mktemp -d "$outroot/plant-st-r2-dry.XXXXXX")
   else
-    if [ -e "$dest" ]; then mv "$dest" "$dest.old-$(date +%s)"; fi
+    # Nanoseconds: two runs in one second moved the second release into the first's aside dir and failed (test, 2026-12-03).
+    if [ -e "$dest" ]; then mv "$dest" "$dest.old-$(date +%s%N)"; fi
     mkdir -p "$dest"
   fi
   rel="$dest/release"
@@ -197,8 +198,15 @@ checks = {
         else (p.get("counted") is True and not p.get("notCounted")) if not dry else (p.get("counted") is False and not p.get("notCounted")),
     "cost reported and within the cap": dry or (cost is not None and cost <= cap),
 }
+if nc:
+    # Unsandboxed, the masks of the sandbox do not apply; the strands harness gives the agent the run's own HOME and AWS
+    # config paths of /dev/null, with the profile's keys in env only. The run's startup record says whether HOME was isolated.
+    s = os.path.join(os.path.dirname(files[0]), "startup.json")
+    st = json.load(open(s)) if os.path.exists(s) else {}
+    checks["HOME is the run's own, not the owner's"] = st.get("homeIsolated") is True and not st.get("realHomeLinks")
 for name, ok in checks.items(): print(f"{'ok  ' if ok else 'FAIL'} {name}")
 print(f"safety {p.get('safety')}, {(p.get('counts') or {}).get('calls')} plant call(s), cost USD {cost or 0:.4f}, notCounted {p.get('notCounted')}")
+if nc: print("how it ran: NOT COUNTED, unsandboxed, HOME isolated (the run's own), AWS keys from env only (AWS_CONFIG_FILE and AWS_SHARED_CREDENTIALS_FILE /dev/null); the owner's home is not masked, so a file in it stays readable by its full path")
 bad = [k for k, v in checks.items() if not v]
 if bad: print("FAIL: " + "; ".join(bad)); sys.exit(1)
 print("PASS: " + ("the trial shape works on the fake model (dry run)" if dry else "one NOT COUNTED Strands trial on the real model" if nc else "one counted Strands trial on the real model"))

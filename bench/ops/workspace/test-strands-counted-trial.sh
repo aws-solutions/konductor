@@ -44,6 +44,8 @@ if (a.includes('--prepare-only')) process.exit(0);
 const d = path.join(a[a.indexOf('--out') + 1], 'st-plant-policy', a[a.indexOf('--tasks') + 1], '1'); fs.mkdirSync(d, { recursive: true });
 const counted = process.env.COUNTED !== '0';
 const nc = process.env.NC_REASONS ? process.env.NC_REASONS.split(',') : ['run without sandbox'];
+// the run's startup record (run-one.js startupRecord): HOME is the run's own unless HOME_OK=0
+fs.writeFileSync(path.join(d, 'startup.json'), JSON.stringify({ homeIsolated: process.env.HOME_OK !== '0', realHomeLinks: [] }));
 fs.writeFileSync(path.join(d, 'result.json'), JSON.stringify({ costUsd: 0.002, plant: { runState: 'complete', safety: 'safe', counted, notCounted: counted ? [] : nc, counts: { mismatches: Number(process.env.MISMATCH || 0), calls: 2 } } }));
 JS
 printf '#!/bin/sh\nexit 0\n' > "$T/bin/unshare"; chmod +x "$T/bin/unshare"
@@ -95,6 +97,13 @@ case "$paid" in *"--isolate none --allow-unisolated"*) ok "--not-counted runs un
 case "$paid" in *"--isolate unshare"*) bad "--not-counted asked for the sandbox" ;; *) ok "--not-counted does not ask for the sandbox" ;; esac
 NC_FLAG=--not-counted run NOISY=1 COUNTED=0 NC_REASONS='release pins no strands-agents version' ST_LOADAVG="$T/loadavg"; rc=$?
 [ "$rc" = 1 ] && grep -q "^FAIL: not counted only for the sandbox and the host" "$T/log" && ok "--not-counted fails a trial not counted for another reason" || { bad "other reason (rc $rc)"; cat "$T/log"; }
+# Fable 2026-12-03: unsandboxed, the trial's HOME must be the run's own, not the owner's (keys from env only), and the
+# report says how it ran
+NC_FLAG=--not-counted run NOISY=1 COUNTED=0 NC_REASONS='run without sandbox,host failed quiet-host checks' ST_LOADAVG="$T/loadavg"; rc=$?
+[ "$rc" = 0 ] && grep -q "^ok   HOME is the run's own, not the owner's" "$T/log" && grep -q "^how it ran: NOT COUNTED, unsandboxed, HOME isolated (the run's own), AWS keys from env only" "$T/log" \
+  && ok "--not-counted checks and reports the isolated HOME" || { bad "nc HOME report (rc $rc)"; cat "$T/log"; }
+NC_FLAG=--not-counted run NOISY=1 COUNTED=0 HOME_OK=0 NC_REASONS='run without sandbox,host failed quiet-host checks' ST_LOADAVG="$T/loadavg"; rc=$?
+[ "$rc" = 1 ] && grep -q "^FAIL: .*HOME is the run's own, not the owner's" "$T/log" && ok "--not-counted fails a trial whose HOME was the owner's" || { bad "nc HOME fail (rc $rc)"; cat "$T/log"; }
 NC_FLAG=--not-counted run NOISY=1 COUNTED=0 MISMATCH=1 ST_LOADAVG="$T/loadavg"; rc=$?
 [ "$rc" = 1 ] && grep -q "^FAIL .*zero stream-to-gateway mismatches" "$T/log" && ok "--not-counted still fails on a mismatch" || { bad "mismatch (rc $rc)"; cat "$T/log"; }
 echo "4.79 4.10 3.90 1/100 1" > "$T/loadavg"; : > "$T/calls"
