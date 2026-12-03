@@ -150,7 +150,7 @@ printf 'cap D-81F 75\nmeasured D-81F\nD-81F F5 write qwen3-coder-next D-81/W5 pr
 G="$T/fx/plan/F5/good-play/probe-e2e-no-yes"
 [ "$rc" = 0 ] && [ "$(calls)" = 0 ] && grep -q 'would call F5 write on qwen3-coder-next.*worst 18' "$T/log" \
   && grep -q 'Shall I generate' "$G/final-text.txt" 2>/dev/null && [ -d "$G/workspace/site" ] \
-  && grep -q 'a file nobody writes exists' "$G/failing-tests.txt" && ! grep -q 'asks first' "$G/failing-tests.txt" \
+  && grep -q 'a file nobody writes exists' "$G/failing-tests.txt" && ! grep -q 'asks first' "$G/failing-tests.txt" && grep -q '^not ok' "$G/hidden-tests.tap" \
   && grep -q 'nope-never-written' "$T/fx/plan/F5/tasks/probe-e2e-no-yes/hidden/probe.test.js" && grep -q 'good-play/' "$T/fx/plan/F5.prompt" \
   && ok "fix attempt: the bundle holds the writer's tests, the real good play and the tests that fail on it; plan worst 18, no call" \
   || { bad "fix attempt: rc $rc"; tail -4 "$T/log"; cat "$G/failing-tests.txt" 2>/dev/null; }

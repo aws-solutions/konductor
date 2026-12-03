@@ -96,9 +96,16 @@ function fixAttempt(id, dir, from) {
     const out = `${r.stdout || ''}`;
     const failed = [...out.matchAll(/^not ok \d+ - (.+)$/gm)].map((m) => m[1].trim());
     const total = [...out.matchAll(/^(?:not )?ok \d+ - /gm)].length;
-    fs.writeFileSync(path.join(good, 'failing-tests.txt'), `${failed.length} of ${total} hidden tests fail on the good play:\n${failed.map((f) => `- ${f}`).join('\n')}\n`);
+    fs.writeFileSync(path.join(good, 'failing-tests.txt'), `${failed.length} of ${total} hidden tests fail on the good play (the full report is hidden-tests.tap):\n${failed.map((f) => `- ${f}`).join('\n')}\n`);
+    // The whole report: a file that does not load shows as one failed test named by its path, with the reason in here.
+    fs.writeFileSync(path.join(good, 'hidden-tests.tap'), `${out}${r.stderr || ''}`);
   } finally {
     fs.rmSync(run, { recursive: true, force: true });
+  }
+  // Pack the play's repositories (the work tree's and a local bare remote): the same refs and objects in fewer files, so the
+  // bundle is not counted large (run.sh size_of) only for loose git objects.
+  for (const g of [path.join(workspace, '.git'), path.join(workspace, 'remote.git')]) {
+    if (fs.existsSync(path.join(g, 'HEAD'))) spawnSync('git', ['--git-dir', g, 'gc', '--quiet', '--prune=now'], { encoding: 'utf8', env: { ...process.env, ...(cfg.env || {}) } });
   }
   if (fs.existsSync(path.join(workspace, '.git'))) fs.renameSync(path.join(workspace, '.git'), path.join(workspace, 'dotgit'));
 }
