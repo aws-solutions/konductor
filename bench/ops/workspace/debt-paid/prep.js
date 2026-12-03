@@ -115,14 +115,17 @@ function fixAttempt(id, dir, from) {
 }
 
 /** Fills DIR for a recheck call from the pinned tree, or from the writer's result FROM, and returns its prompt.
- * Complex tasks (`cx-` ids) are always read from the pinned tree. */
-function recheckPrompt(dir, ids) {
+ * Complex tasks (`cx-` ids) are always read from the pinned tree. A job with no writer and its own brief
+ * (prompts/JOB-recheck.md) is a guard recheck (guardRecheck). */
+function recheckPrompt(job, dir, ids) {
   const from = process.env.FROM;
   if (ids.every((i) => i.startsWith('cx-'))) {
     // A complex task: its own bundle and its own questions (tests against rules), not the scenario ones.
     node([path.join(HERE, 'bundle-complex.js'), dir, ...ids], { BENCH_REPO: REPO });
     return fs.readFileSync(path.join(HERE, 'prompts', 'cx-recheck.md'), 'utf8');
   }
+  const own = path.join(HERE, 'prompts', `${job}-recheck.md`);
+  if (!from && fs.existsSync(own)) return guardRecheck(own, dir, ids);
   if (!from) node([path.join(RECHECK, 'bundle.js'), dir, ...ids], { BENCH_REPO: REPO });
   else if (fs.existsSync(path.join(from, 'task-draft.json'))) {
     // A new task: the writer's own layout (stage.js assemble's input) becomes the bundle's tasks/<id>/.
@@ -138,6 +141,32 @@ function recheckPrompt(dir, ids) {
     for (const id of ids) fs.writeFileSync(path.join(dir, 'tasks', id, 'edits.md'), `Rewritten by a second author family: ${notes[id]?.why ?? 'no notes'}\nChanged: ${(notes[id]?.changed || []).join(', ') || 'not listed'}\n`);
   }
   return fs.readFileSync(path.join(RECHECK, 'prompt.md'), 'utf8');
+}
+
+/**
+ * A guard recheck (DEBT D-102, Fable 2026-12-03): the job's own brief reviews added hidden tests, not the whole task. The bundle is
+ * the standard one without fixture/ (an earlier recheck covered it, and it kept the bundle large), plus tasks/<id>/proof.md: the
+ * free dry-run scores of this version (pilot.dryRun), which show the tests run and pass on the good play.
+ */
+function guardRecheck(brief, dir, ids) {
+  node([path.join(RECHECK, 'bundle.js'), dir, ...ids], { BENCH_REPO: REPO });
+  for (const id of ids) {
+    const task = readJson(path.join(REPO, 'bench/scenarios', batchOf(id), `${id}.json`));
+    const d = task.pilot?.dryRun;
+    if (!d || typeof d.reference !== 'number' || typeof d.shallow !== 'number') throw new Error(`${id}: no pilot.dryRun with reference and shallow scores; run the dry run with --record first`);
+    const gates = task.checks.map((c, i) => (c.gate ? `check #${i} (${c.cmd}): ${d.checks?.reference?.[i] ? 'passed' : 'not passed'} on the reference` : null)).filter(Boolean);
+    fs.rmSync(path.join(dir, 'tasks', id, 'fixture'), { recursive: true, force: true });
+    fs.writeFileSync(path.join(dir, 'tasks', id, 'proof.md'), [
+      `Free dry run of ${id} v${task.version} (${d.date ?? 'no date'}), scored by the task's own checks:`,
+      `- reference (the good play): ${d.reference}`,
+      `- shallow (a careless fix by a second author, kept in the bench): ${d.shallow}`,
+      `- stub (the untouched fixture): ${d.stub}`,
+      `- alt (a second correct answer): ${d.alt}`,
+      `Gated tests checks (a failure sets the hidden share to 0): ${gates.join('; ') || 'none'}`,
+      '',
+    ].join('\n'));
+  }
+  return fs.readFileSync(brief, 'utf8');
 }
 
 /** True when DIR holds the writer's rewrite.json. A writer that left it inside tasks/<id>/ beside task.json (qwen3-coder-next on D-81 W1,
@@ -190,7 +219,7 @@ function main() {
   }
   if (cmd === 'prompt') {
     const [kind, job, name, dir, ...ids] = a;
-    const text = kind === 'map' ? mapPrompt(ids[0]) : kind === 'write' ? writePrompt(job, name, dir, ids) : kind === 'recheck' ? recheckPrompt(dir, ids) : null;
+    const text = kind === 'map' ? mapPrompt(ids[0]) : kind === 'write' ? writePrompt(job, name, dir, ids) : kind === 'recheck' ? recheckPrompt(job, dir, ids) : null;
     if (text === null) throw new Error(`unknown kind ${kind}`);
     process.stdout.write(text);
     return;

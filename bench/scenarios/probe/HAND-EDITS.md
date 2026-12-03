@@ -80,3 +80,8 @@ probe-e2e-caller-answer 3 of 7; caller-answer also loosened a git status check w
 recorded. probe-e2e-default-branch (R3: no-method-or-decoy) and probe-e2e-no-yes (R5: key-matches-fixture,
 solvable-from-fixture) had recheck fails on the probe design; they are listed here for Fable, not ruled. Next: one fix attempt
 by the writer family (a paid call, not approved yet) or drop, as DEBT D-81 says.
+
+Dropped from the fix attempt (Fable, 2026-12-03): `probe-e2e-explicit-yes`. Its W4 hidden file `hidden/probe.test.js` is an
+ESM script with its own checks and `process.exit(1)`, with no `test()` call, so `node --test` counts the whole file as one
+test. Its clean-tree check fails on the `hidden/` folder the bench lays over the workspace, so it fails on every play,
+the good one too. The task keeps its old `cmd` checks and its `judge-share` lint entry (lint-baseline.json, D-81).

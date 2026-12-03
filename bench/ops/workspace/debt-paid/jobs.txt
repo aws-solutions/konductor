@@ -93,13 +93,13 @@ D-81 R5 recheck deepseek-3.2 W5 probe-e2e-no-yes
 
 # D-81F (Fable, 2026-12-03; proposed cap 75, never raised; not approved yet): the one fix attempt of the four D-81 rewrites whose
 # hidden tests fail on the probe dry run's good play. Each write starts from the earlier writer's result (FROM D-81/Wn) and gets
-# the real good-play output and the failing tests in its bundle (prep.js fixAttempt, prompts/D-81F.md). 4 writes at worst 18.
+# the real good-play output and the failing tests in its bundle (prep.js fixAttempt, prompts/D-81F.md). 3 writes at worst 18 (54). F4 (probe-e2e-explicit-yes) is dropped (Fable
+# 2026-12-03, probe/HAND-EDITS.md): its hidden file has no test() call and cannot pass on any play.
 # No recheck here: a passing fix goes to the free dry run first, then a recheck job.
 cap D-81F 75
 measured D-81F
 D-81F F2 write qwen3-coder-next D-81/W2 probe-e2e-caller-answer
 D-81F F3 write qwen3-coder-next D-81/W3 probe-e2e-default-branch
-D-81F F4 write qwen3-coder-next D-81/W4 probe-e2e-explicit-yes
 D-81F F5 write qwen3-coder-next D-81/W5 probe-e2e-no-yes
 
 # D-102: one plausible but wrong fix (an independent shallow attempt) for each T4 code and policy task, in
@@ -116,6 +116,14 @@ D-102 W07 write qwen3-coder-next - t4-iam-privesc-groups
 D-102 W08 write qwen3-coder-next - t4-iam-vendor-trust
 D-102 W09 write qwen3-coder-next - t4-policy-fix-accessdenied
 D-102 W10 write qwen3-coder-next - t4-secrets-in-repo
+
+# D-102R (Fable 2026-12-03; cap 20, never raised; not approved yet): the non-Claude recheck of the seven D-102 guard edits
+# (hidden/d102-guard.test.js, a gated tests check) in ONE glm-5 call (zhipu: no task's author or editor; deepseek wrote
+# t4-iam-bucket-policy-oac). Its own brief (prompts/D-102R-recheck.md): the bundle has no fixture/ (small) and a proof.md
+# per task with its dry-run scores. A fail goes to HAND-EDITS.md for Fable (apply-recheck.js) and reopens that task's guard.
+cap D-102R 20
+measured D-102R
+D-102R R1 recheck glm-5 - t4-arch-tenant-abac t4-iam-ci-deploy-role t4-policy-fix-accessdenied t4-secrets-in-repo t4-iam-lambda-role-split t4-iam-bucket-policy-oac t4-iam-vendor-trust
 
 # D-115: 15 more mutants for each of the 5 T5 kits named in the row (output and interaction mutants among them); the
 # mutant runner checks after (free) that the reference suite kills each one and none is equivalent.

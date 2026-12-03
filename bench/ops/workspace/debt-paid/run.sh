@@ -21,7 +21,8 @@
 # an opencode run; a script that only waits, such as the restart chain's, is not one), while
 # another debt-paid run holds JOB_LOCK. While the heavy lock is held, another paid call runs or the load is 4 or more it waits (wait_free in
 # ../../lib.sh: every WAIT_STEP seconds, 60, up to WAIT_MAX, 3600), before --go starts and before each call, then stops; a rerun resumes.
-# Families: no Claude model; a recheck's family differs from its writer's. The results are a worker's to apply
+# Families: no Claude model; a recheck's family differs from its writer's, and a recheck with no writer (FROM -) of
+# scenario tasks differs from each task's author and editor family (apply-recheck.js families). The results are a worker's to apply
 # (free): a map is compared with the task's targets and changes one only on the owner's yes; a rewrite or a new task
 # goes into the pack with its version bumped, its free gates run and the recheck recorded in review.recheck.
 #
@@ -161,6 +162,11 @@ main() {
   while read -r _j name kind model from ids; do check_line "$name" "$kind" "$model" "$from"; n=$((n + 1)); done <<EOF
 $(calls_of)
 EOF
+  # A recheck with no writer reviews the tasks as they are, so its family must differ from each one's author and editor.
+  if calls_of | awk '$3 == "recheck" && $5 == "-" && $6 !~ /^cx-/ { f = 1 } END { exit !f }'; then
+    fam=$(node "$HERE/apply-recheck.js" families "$PIN_REPO" "$JOBS" "$JOB" 2>&1) || { printf '%s\n' "$fam" | grep -v ': ok$'; stop "a reviewer shares a task's author or editor family, or a task is missing"; }
+    say "families: $(printf '%s\n' "$fam" | grep -c ': ok$') ok (reviewer against each task's author and editor)"
+  fi
   if [ "$MODE" = --plan ]; then
     mkdir -p "$WORK/plan"
     while read -r _j name kind model from ids; do

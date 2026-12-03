@@ -19,6 +19,9 @@
 #   case 20: a fix attempt (D-81F, Fable 2026-12-03): a write whose FROM names another job's writer result (D-81/W5) gets that
 #            writer's task and hidden tests in its bundle, the probe dry run's real good-play output (the workspace and
 #            BENCH_FINAL_TEXT) in good-play/<id>/, and the hidden tests that fail on it in failing-tests.txt; --plan builds it free
+#   case 21: a guard recheck (D-102R, Fable 2026-12-03): a recheck job with its own brief (prompts/JOB-recheck.md) gets a bundle
+#            without fixture/ and a proof.md per task (its dry-run scores); --plan checks the families against each task's author
+#            and editor, so a deepseek reviewer of a deepseek-authored task stops it
 #   case 8: a call that writes no result is counted and stops the job, no retry
 #   case 9: a job with a Claude model, or a recheck by its writer's own family, is refused at --plan
 #   case 12: --call-worst: a call whose worst case would pass the cap is refused before it starts (a 22-credit call
@@ -158,6 +161,22 @@ G="$T/fx/plan/F5/good-play/probe-e2e-no-yes"
 printf 'cap D-81F 75\nD-81F F9 write qwen3-coder-next D-81/W9 probe-e2e-no-yes\n' > "$T/jobs-fix2"
 JOBS="$T/jobs-fix2" run fx2 D-81F --plan; rc=$?
 [ "$rc" != 0 ] && grep -q 'no writer result D-81/W9' "$T/log" && ok "fix attempt: a missing earlier result stops the plan" || { bad "missing FROM: rc $rc"; tail -2 "$T/log"; }
+
+# case 21: a guard recheck (D-102R, Fable 2026-12-03): the job's own brief, no fixture/ in the bundle, each task's dry-run proof
+G7="t4-arch-tenant-abac t4-iam-ci-deploy-role t4-policy-fix-accessdenied t4-secrets-in-repo t4-iam-lambda-role-split t4-iam-bucket-policy-oac t4-iam-vendor-trust"
+printf 'cap D-102R 20\nmeasured D-102R\nD-102R R1 recheck glm-5 - %s\n' "$G7" > "$T/jobs-guard"
+: > "$T/calls"; JOBS="$T/jobs-guard" run gr D-102R --plan; rc=$?
+B="$T/gr/plan/R1/tasks"
+[ "$rc" = 0 ] && [ "$(calls)" = 0 ] && [ "$(ls "$B" | wc -l)" = 7 ] && [ -z "$(ls -d "$B"/*/fixture 2>/dev/null)" ] \
+  && [ "$(grep -l 'shallow' "$B"/*/proof.md | wc -l)" = 7 ] && grep -q 'reference (the good play): 100' "$B/t4-iam-vendor-trust/proof.md" \
+  && [ -f "$B/t4-iam-vendor-trust/hidden/hidden/d102-guard.test.js" ] && grep -q 'd102-guard' "$T/gr/plan/R1.prompt" && grep -q 'families: 7 ok' "$T/log" \
+  && grep -q 'bundle small; counted 15 or more, worst 17' "$T/log" && grep -q 'worst case: 17 counted, within the 20 cap' "$T/log" \
+  && ok "guard recheck: own brief, bundle with no fixture/ and a dry-run proof per task, families ok, small, worst 17 within 20" \
+  || { bad "guard recheck: rc $rc"; tail -4 "$T/log"; }
+printf 'cap D-102R 20\nD-102R R1 recheck deepseek-3.2 - t4-iam-bucket-policy-oac\n' > "$T/jobs-guard2"
+: > "$T/calls"; JOBS="$T/jobs-guard2" run gr2 D-102R --plan; rc=$?
+[ "$rc" != 0 ] && [ "$(calls)" = 0 ] && grep -q "shares a task's author or editor family" "$T/log" \
+  && ok "guard recheck: a reviewer of the task author's family (deepseek on bucket-oac) stops the plan" || { bad "guard family clash: rc $rc"; tail -3 "$T/log"; }
 
 # case 8
 : > "$T/calls"; STUB_NOJSON=1 run j D-132 --go; rc=$?

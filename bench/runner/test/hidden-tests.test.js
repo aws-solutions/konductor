@@ -58,6 +58,16 @@ test('aggregateHidden sums tests checks and ignores the rest', () => {
   assert.deepEqual(aggregateHidden([{ type: 'tests', tests: { passed: 2, total: 2 } }]), { passed: 2, total: 2, unparsed: false });
 });
 
+// D-102 (Fable 2026-12-03): a failed gated tests check zeroes the hidden figure of a real run too (90 of 92 becomes 0 of 92).
+test('aggregateHidden reports 0 of the total, flagged gated, when a gate check fails', () => {
+  const run = (guard) => [
+    { type: 'tests', tests: { passed: 89, total: 90 } },
+    { type: 'tests', gate: true, tests: { passed: guard, total: 2 } },
+  ];
+  assert.deepEqual(aggregateHidden(run(2)), { passed: 91, total: 92, unparsed: false });
+  assert.deepEqual(aggregateHidden(run(1)), { passed: 0, total: 92, unparsed: false, gated: true });
+});
+
 test('tests check passes only when every hidden test passes and records the counts', () => {
   const s = setup({ good: 3 });
   try {

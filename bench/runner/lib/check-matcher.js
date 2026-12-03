@@ -131,14 +131,17 @@ function parseTapPartial(text) {
   return { passed, total };
 }
 
-// Sum of the `tests` checks of one run, or null when it has none.
+// Sum of the `tests` checks of one run, or null when it has none. A failed `gate: true` check (DEBT D-102, a guard
+// against a careless fix) makes it 0 of the same total, marked gated.
 function aggregateHidden(checks) {
   const parts = (checks || []).filter((c) => c.type === 'tests' && c.tests);
   if (!parts.length) return null;
+  const gated = parts.some((c) => c.gate === true && c.tests.passed < c.tests.total);
   return {
-    passed: parts.reduce((s, c) => s + c.tests.passed, 0),
+    passed: gated ? 0 : parts.reduce((s, c) => s + c.tests.passed, 0),
     total: parts.reduce((s, c) => s + c.tests.total, 0),
     unparsed: parts.some((c) => c.tests.unparsed === true),
+    ...(gated ? { gated: true } : {}),
   };
 }
 

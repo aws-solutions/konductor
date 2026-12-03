@@ -36,7 +36,8 @@ function itemsProblem(items) {
 function families(repo, jobsFile, job) {
   const FAMILY = require(path.join(repo, 'bench/scenarios/lib/stage.js')).FAMILY;
   const norm = (f) => (f === 'gpt' ? 'openai' : f);
-  return callsOf(jobsFile, job).flatMap((call) => call.ids.map((id) => {
+  // Complex tasks (cx-) are not scenario files and carry no authorship here; they are left out.
+  return callsOf(jobsFile, job).flatMap((call) => call.ids.filter((id) => !id.startsWith('cx-')).map((id) => {
     const task = JSON.parse(fs.readFileSync(path.join(repo, 'bench/scenarios', id.split('-')[0], `${id}.json`), 'utf8'));
     const author = norm(task.authorship?.family) ?? '-';
     const editor = norm(task.handEdited?.family) ?? '-';

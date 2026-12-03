@@ -70,6 +70,7 @@ is the docs owner's page and points here.
 | `debt-paid/measured.txt` | The highest measured cost of a debt-paid call by model, kind and bundle size: each call's worst case in `debt-paid/run.sh`. |
 | `debt-paid/prompts/D-81.md` | The D-81 second-author brief: a `tests` check for a probe task. |
 | `debt-paid/prompts/D-102.md` | The D-102 second-author brief: a shallow answer that is not a copy of the empty one. |
+| `debt-paid/prompts/D-102R-recheck.md` | The D-102R guard recheck brief (a recheck job's own brief, `prompts/JOB-recheck.md`): the added `d102-guard.test.js` asserts only paths that exist in the task, and a correct fix cannot trip it. Its bundle has no `fixture/` and a `proof.md` per task with the dry-run scores. Until D-102R passes, no paid run uses the seven guarded T4 tasks. |
 | `debt-paid/prompts/D-115.md` | The D-115 second-author brief: the testing task's mutant kit. |
 | `debt-paid/prompts/D-123-W1.md` | The D-123 writer brief: an env-free shared limiter in `t5-qa-flaky-fix`. |
 | `debt-paid/prompts/D-137-W1.md` | What the dropped `t1-refactor-permission-boundary` drafts got wrong, added to its T1 author prompt. |
