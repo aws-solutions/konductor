@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import Button from '@cloudscape-design/components/button';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { CodeLines } from '../code-pane/CodeLines';
 import {
   consoleEmptyText,
@@ -51,6 +51,16 @@ export function HarnessOutput({
   const { name } = stage;
   const { lines, dropped } = panelLines(stage);
   const scope = `${runId ?? ''}:${name}`;
+  // Following again takes Jump to latest off the page, by a jump or by the
+  // box landing at its end on its own, so a keyboard on it goes to the lines
+  // first rather than to the document body.
+  const followChanged = useCallback((next: boolean) => {
+    if (next && document.activeElement === jumpControl.current) {
+      const box = pane.current?.querySelector('.wf-code-scroll');
+      if (box instanceof HTMLElement) box.focus();
+    }
+    setFollowing(next);
+  }, []);
   // Another stage, and another run of the same stage, start at their own last
   // line and follow it. Without the run, a box scrolled up in one run would
   // offer Jump to latest over the empty output of the next one. Following
@@ -82,14 +92,7 @@ export function HarnessOutput({
             variant="inline-link"
             data-testid="run-output-jump"
             nativeButtonAttributes={{ ref: jumpControl }}
-            onClick={() => {
-              // The box is following again once it has jumped, which takes
-              // this control off the page. The focus goes to the box first,
-              // where the lines are, rather than to the document body.
-              const box = pane.current?.querySelector('.wf-code-scroll');
-              if (box instanceof HTMLElement) box.focus();
-              setJump((asked) => asked + 1);
-            }}
+            onClick={() => setJump((asked) => asked + 1)}
           >
             Jump to latest
           </Button>
@@ -122,7 +125,7 @@ export function HarnessOutput({
               label={`Harness output of ${name}`}
               describedBy={noteId}
               followEnd
-              onFollowChange={setFollowing}
+              onFollowChange={followChanged}
               jumpRequest={jump}
             />
           </div>
