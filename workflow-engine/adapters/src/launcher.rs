@@ -117,7 +117,12 @@ pub struct SystemLauncher {
     search: Option<OsString>,
     /// Where the `kill` program is looked for, instead of its usual places. `None` is the usual places.
     kill_search: Option<Vec<PathBuf>>,
+    /// What the line printed when a stop begins says about a second signal.
+    second_signal: &'static str,
 }
+
+/// What a second signal does when the owner only sets the flag, as `flow run` does.
+const SECOND_SIGNAL_IGNORED: &str = "Another signal is ignored until it has ended.";
 
 impl Default for SystemLauncher {
     fn default() -> SystemLauncher {
@@ -138,7 +143,15 @@ impl SystemLauncher {
             interrupt: None,
             search: None,
             kill_search: None,
+            second_signal: SECOND_SIGNAL_IGNORED,
         }
+    }
+
+    /// Says in the line printed when a stop begins what a second signal does, for an owner whose handler ends the
+    /// process on it.
+    pub fn with_second_signal_note(mut self, note: &'static str) -> SystemLauncher {
+        self.second_signal = note;
+        self
     }
 
     /// Looks for the `kill` program only at `paths`. A test uses it to start with no `kill`, as on an image that has
@@ -414,9 +427,9 @@ impl ProcessLauncher for SystemLauncher {
                     // not cut the grace period short, and only SIGKILL ends this process at once.
                     let _ = writeln!(
                         std::io::stderr(),
-                        "konductor flow: stopping the session, which can take up to {} seconds. Another signal is \
-                         ignored until it has ended.",
-                        self.grace.as_secs().max(1)
+                        "konductor flow: stopping the session, which can take up to {} seconds. {}",
+                        self.grace.as_secs().max(1),
+                        self.second_signal
                     );
                     self.stop_group(pgid, Some(&mut child));
                     break LaunchEnd::Interrupted;
