@@ -33,8 +33,8 @@ use workflow_adapters::process::current_owner;
 use workflow_adapters::run_lock::Peek;
 use workflow_adapters::{
     config_folders, find_program, resolve_harness, FileAgentCatalog, FileRunLock, FileRunStore,
-    FileTrustStore, HarnessChoice, InstalledFiles, Script, SimulatedClock, StdTerminal,
-    SystemClock, SystemLauncher, NO_TIMEOUT_WARNING,
+    FileTrustStore, HarnessChoice, HarnessRefusal, InstalledFiles, Script, SimulatedClock,
+    StdTerminal, SystemClock, SystemLauncher, NO_TIMEOUT_WARNING,
 };
 use workflow_core::ports::{RunLock, Terminal, TrustStore};
 use workflow_core::runner::{execute, prepare, start, GuardedHarness, StartError, SweepResult};
@@ -203,6 +203,11 @@ pub(super) fn view(
         Ok(choice) => choice,
         Err(refusal) => return usage_error(&refusal.to_string(), &context, out, err),
     };
+    // The canvas lists no ACP harness, so a run from the page never uses one.
+    if choice.is_acp() {
+        let refusal = HarnessRefusal::NotForView(args.harness.clone().unwrap_or_default());
+        return usage_error(&refusal.to_string(), &context, out, err);
+    }
     let script = match &choice {
         HarnessChoice::Fake { script } => match Script::load(script) {
             Ok(script) => Some(script),
@@ -487,8 +492,9 @@ impl ViewEntry {
     /// The name of the program that the harness starts, if it is a real one.
     fn program(&self) -> Option<&'static str> {
         match self.choice {
-            HarnessChoice::KiroCli => Some("kiro-cli"),
+            HarnessChoice::KiroCli | HarnessChoice::KiroCliAcp => Some("kiro-cli"),
             HarnessChoice::Claude => Some("claude"),
+            HarnessChoice::ClaudeAcp => Some("claude-agent-acp"),
             HarnessChoice::Fake { .. } => None,
         }
     }
@@ -681,6 +687,7 @@ fn run_in_background(
         Programs {
             kiro: program.as_deref(),
             claude: program.as_deref(),
+            claude_acp: program.as_deref(),
         },
         root,
         color,
