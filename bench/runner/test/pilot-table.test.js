@@ -136,8 +136,10 @@ test('the table lists every run, the totals and the tasks that need a second run
   assert.match(text, /hand-edited with no re-check 1\./);
   assert.match(text, /7 run\(s\), 14\.00 credits/);
   assert.match(text, /Second run for noisy tasks: t8-a,t8-b/);
-  assert.match(text, /script-made copies of the reference, not independent attempts/);
-  assert.match(text, /For T4 code tasks the shallow answer equals the empty answer, so the shallow gate says nothing there/);
+  assert.match(text, /script-made copies of the reference, not independent attempts, except an independent shallow attempt where pilot\.dryRun\.shallow is recorded \(D-102\)/);
+  assert.match(text, /^Independent shallow scores \(pilot\.dryRun\.shallow, D-102\): none recorded for the tasks in this table\.$/m);
+  const withShallow = pilotRows([w1, w2], { packDir: pack }).map((r) => (r.task === 't9-hard' ? { ...r, shallow: 31.5 } : r));
+  assert.match(renderTable(withShallow), /^Independent shallow scores \(pilot\.dryRun\.shallow, D-102\): t9-hard 32\. Tasks without one: [^\n]*t9-easy/m);
 });
 
 test('the batch summary counts runs, distinct tasks and flagged tasks per batch, and sums to the whole table', () => {

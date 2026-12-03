@@ -1323,6 +1323,11 @@
               "type": "number",
               "minimum": 0
             },
+            "shallow": {
+              "description": "The score of an independent shallow answer (answers/<id>/shallow, a careless fix by a second author, DEBT D-102); lazy is the higher of the two.",
+              "type": "number",
+              "minimum": 0
+            },
             "checks": {
               "description": "Per check, in task order, whether the reference and the stub passed it in the dry run (scenarios pilot-table reads a check they agree on as insensitive).",
               "type": "object",

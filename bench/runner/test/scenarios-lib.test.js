@@ -300,10 +300,29 @@ test('pilot.dryRun records per check, in task order, whether the reference and t
   assert.deepEqual(validate(loadSchema('task').properties.pilot, pilotWith(null, res, '2026-11-21')), []);
 });
 
-test('pilot.dryRun takes the higher of the lazy and the shallow score', () => {
+test('pilot.dryRun takes the higher of the lazy and the shallow score, and keeps the independent shallow score apart (D-102)', () => {
   const res = { scores: { reference: 100, stub: 5, lazy: 20, alt: 90, shallow: 38 }, pass: true };
   assert.equal(pilotWith(null, res, 'd').dryRun.lazy, 38);
+  assert.equal(pilotWith(null, res, 'd').dryRun.shallow, 38);
+  assert.equal('shallow' in pilotWith(null, { ...res, scores: { ...res.scores, shallow: undefined } }, 'd').dryRun, false);
+  const { validate, loadSchema } = require('../lib/schema.js');
+  assert.deepEqual(validate(loadSchema('task').properties.pilot, pilotWith(null, res, '2026-12-03')), []);
   assert.equal(pilotWith(null, { ...res, scores: { ...res.scores, shallow: undefined } }, 'd').dryRun.lazy, 20);
+});
+
+test('an independent shallow answer on disk (answers/<id>/shallow, D-102) is scored as the shallow mode', () => {
+  const root = tmp();
+  try {
+    const dir = path.join(root, 'tz');
+    write(path.join(dir, 'answers', 'tz-a', 'shallow', 'f.txt'), 'x\n');
+    const cfg = loadConfig({ dir });
+    const names = (id) => cfg.modes({ id }).map((m) => m.name);
+    assert.ok(names('tz-a').includes('shallow'));
+    assert.equal(cfg.modes({ id: 'tz-a' }).find((m) => m.name === 'shallow').overlay, path.join(dir, 'answers', 'tz-a', 'shallow'));
+    assert.ok(!names('tz-b').includes('shallow'), 'no folder, no mode');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('the stage assembles a task from the batch builder and lays out its parts, with no model call', () => {

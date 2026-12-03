@@ -65,7 +65,8 @@ function defaultModes(task, cfg) {
   ];
   // `other`: a hand-written correct answer that differs from the reference in substance (other wording, an accepted
   // equivalent figure, findings in another valid place), gated like alt (dry-run.js).
-  for (const kind of ['lazy', 'alt', 'other']) {
+  // `shallow`: an independent careless fix written by a second author (DEBT D-102), gated like lazy (40 or less).
+  for (const kind of ['lazy', 'shallow', 'alt', 'other']) {
     const d = cfg.answerDir(task.id, kind);
     if (fs.existsSync(d)) modes.push({ name: kind, overlay: d, conversation: conv(kind) });
   }

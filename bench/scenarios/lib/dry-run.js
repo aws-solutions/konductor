@@ -7,6 +7,8 @@
 //   stub       the untouched fixture (an agent that changed nothing), repeated the same way;
 //   lazy, alt  a shallow answer and a second correct answer, when the batch has them (answers/<id>/{lazy,alt} by
 //              default; `bench/scenarios/lib/answers.js` writes mechanical ones), scored once each;
+//   shallow    an independent careless fix by a second author (answers/<id>/shallow, DEBT D-102), gated at 40 like lazy
+//              and recorded apart as pilot.dryRun.shallow;
 //   other      a hand-written correct answer that differs in substance (answers/<id>/other), gated at 80 like alt;
 //   variants   any other answers the batch config names (for example T2's dump review), scored once each.
 // It also checks that every `tests` check runs under a per-test timeout, that the task file loads in the runner, and,
@@ -167,7 +169,7 @@ function pilotWith(pilot, res, date) {
   // on as insensitive, so a run that flips it is noisy on its first run (DEBT D-88).
   const passes = (m) => (Array.isArray(res.modes?.[m]?.results) ? [...res.modes[m].results].sort((x, y) => x.i - y.i).map((x) => Boolean(x.passed)) : null);
   const checks = passes('reference') && passes('stub') ? { reference: passes('reference'), stub: passes('stub') } : null;
-  const dryRun = { reference: s.reference, stub: s.stub, lazy, alt: s.alt, ...(checks ? { checks } : {}), date };
+  const dryRun = { reference: s.reference, stub: s.stub, lazy, alt: s.alt, ...(typeof s.shallow === 'number' ? { shallow: s.shallow } : {}), ...(checks ? { checks } : {}), date };
   return { scores: {}, ...(pilot || {}), reference: s.reference, stub: s.stub, dryRun, decision: res.pass ? 'keep' : 'fix', date };
 }
 
