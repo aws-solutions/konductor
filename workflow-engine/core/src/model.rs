@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 use crate::json::Json;
+use crate::template::Template;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Workflow {
@@ -29,10 +30,12 @@ pub struct Check {
     pub file: String,
 }
 
+/// A param as the file wrote it: a key the file leaves out is `None`.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Param {
     pub description: Option<String>,
     pub default: Option<String>,
+    pub required: Option<bool>,
 }
 
 /// An agent stage. `outcome` is the optional line saying what the stage should produce. `prompt` is the authored prompt text, from `prompt` or read from `prompt_file`. A stage with
@@ -44,6 +47,8 @@ pub struct Stage {
     pub outcome: Option<String>,
     pub prompt: Option<String>,
     pub prompt_file: Option<String>,
+    /// `prompt` parsed for references, when it holds any. The runner renders it with the params of the run.
+    pub template: Option<Template>,
 }
 
 impl Workflow {

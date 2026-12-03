@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Calls POST /api/run and GET /api/runs/{id} over HTTP; time is a fake clock. */
 import { describe, expect, it } from 'vitest';
+import { MAX_PARAM_CHARS } from '../core/contract.ts';
 import { STAGE_REASONS } from '../core/model.ts';
 import { DEFAULT_STAGE_MS } from '../core/runs.ts';
 import {
@@ -104,11 +105,49 @@ describe('POST /api/run', () => {
     ['a name that is not a param name', { params: { goal: 'x', Topic: 'y' } }],
     ['a goal of 2049 characters', { params: { goal: 'x'.repeat(2049) } }],
     ['a goal with a NUL character', { params: { goal: 'a\u0000b' } }],
+    ['a goal of white space only', { params: { goal: '  \n ' } }],
   ])('is bad_params with %s', async (_, body) => {
     const reply = await stub().client.post(RUN, body);
     expectContract(reply, 'POST', RUN);
     expect(reply.status).toBe(422);
     expect(reply.body).toMatchObject({ code: 'bad_params' });
+  });
+
+  it('says so when a param holds a NUL character', async () => {
+    const body = { params: { goal: 'x', topic: 'a\u0000b' } };
+    const reply = await stub().client.post(RUN, body);
+    expectError(reply, 422, 'bad_params');
+    expect((reply.body as { error: string }).error).toContain('NUL');
+  });
+
+  it('judges a blank goal by the white space of the engine', async () => {
+    // Rust trims U+0085 and not U+FEFF, and JavaScript the other way round.
+    const next = await stub().client.post(RUN, { params: { goal: '\u0085' } });
+    expectError(next, 422, 'bad_params');
+    const bom = await stub().client.post(RUN, { params: { goal: '\uFEFF' } });
+    expect(bom.status).toBe(202);
+  });
+
+  it('checks the params in name order, as the engine does', async () => {
+    const params = {
+      goal: 'x',
+      b: 'a\u0000b',
+      a: 'x'.repeat(MAX_PARAM_CHARS + 1),
+    };
+    const reply = await stub().client.post(RUN, { params });
+    expectError(reply, 422, 'bad_params');
+    const { error } = reply.body as { error: string };
+    expect(error).toContain('`a`');
+    expect(error).not.toContain('NUL');
+  });
+
+  it('does not echo a param name that starts like a credential', async () => {
+    const body = { params: { goal: 'x', ghp_abcdef: 'v' } };
+    const reply = await stub().client.post(RUN, body);
+    expectError(reply, 422, 'bad_params');
+    const { error } = reply.body as { error: string };
+    expect(error).not.toContain('ghp_');
+    expect(error).toContain('(not shown)');
   });
 
   it('accepts a goal of 2048 code points', async () => {
@@ -124,6 +163,16 @@ describe('POST /api/run', () => {
     ['a goal that is not a string', { params: { goal: 7 } }],
     ['a param that is not a string', { params: { goal: 'x', topic: 7 } }],
     ['another field', { params: { goal: 'x' }, extra: 1 }],
+    // The shape of every value comes before any limit or rule about a value.
+    [
+      'a goal over the limit and a param that is not a string',
+      { params: { goal: 'x'.repeat(3000), topic: 5 } },
+    ],
+    ['no goal and a param that is not a string', { params: { topic: 5 } }],
+    [
+      'a bad name and, after it, a value that is not a string',
+      { params: { goal: 'x', Topic: 'y', topic: 5 } },
+    ],
   ])('is a bad request with %s', async (_, body) => {
     expectError(await stub().client.post(RUN, body), 400, 'bad_request');
   });
@@ -554,6 +603,14 @@ describe('POST /api/run of a workflow that declares data', () => {
     expectContract(reply, 'POST', RUN);
     expectError(reply, 422, 'bad_params');
     expect((reply.body as { error: string }).error).toContain('65536');
+  });
+
+  it('is bad_params with a declared param that holds a NUL character', async () => {
+    const body = { params: { goal: 'g', topic: 'a\u0000b' } };
+    const reply = await stub().client.post(RUN, body);
+    expectContract(reply, 'POST', RUN);
+    expectError(reply, 422, 'bad_params');
+    expect((reply.body as { error: string }).error).toContain('NUL');
   });
 
   it('keeps the goal on its own, smaller limit', async () => {

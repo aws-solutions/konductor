@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.17.0
+  version: 1.17.1
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -89,7 +89,11 @@ info:
     departures of a server from the operation text of `getRunEvents` to the
     paragraph "Run events, as a server does them": an `after` above the last
     `seq` of a run that has ended, and a run that has ended whose log is
-    behind its state.
+    behind its state. Version 1.17.1 adds nothing, in the same sense as
+    1.15.1: a param value that holds a NUL character is refused with 422
+    `bad_params`, as a goal is, and so is a run whose rendered stage prompt is
+    over 102400 bytes. No server could start a session with either, so no call
+    that worked is refused now.
 
     **Conventions**
 
@@ -128,9 +132,9 @@ info:
     - Every response carries `X-Konductor-Api: 1` and `Cache-Control: no-store`.
     - A request body is at most 1 MiB. The `text` of a workflow is at most
       262144 bytes (256 KiB) of UTF-8, a `goal` is at most 2048 characters,
-      and every other param of a run is at most 65536 characters (64 KiB). A
-      larger body or text is 413 `too_large`. A value over its own limit is
-      422 `bad_params`. Here and below, a length in characters counts Unicode
+      and every other param of a run is at most 65536 characters (64 KiB for
+      ASCII text). A larger body or text is 413 `too_large`. A value over its
+      own limit is 422 `bad_params`. Here and below, a length in characters counts Unicode
       code points, not bytes or UTF-16 units, as `maxLength` does in JSON
       Schema.
     - A failure of the server's own storage is 500 `io_error` with a fixed
@@ -153,7 +157,7 @@ info:
     of the file or of the run (404, 409). For `createWorkflow` and a Library
     copy that state begins with a session that has no project folder (409
     `no_project`), before a name that is taken. The body's shape includes the
-    `params` of a run: a missing or empty `goal`, a `goal` that holds a NUL
+    `params` of a run: a missing or empty `goal`, a value that holds a NUL
     character, a key that is not a param name, a value that is not a string, and a value over its own limit are all
     422 `bad_params` (400 `bad_request` for a value that is not a string)
     before anything about the run is looked at. `POST /api/run` has no text in
@@ -162,9 +166,11 @@ info:
     the saved file, so its remaining order is 404 for the file, then 422
     `invalid_workflow`, then the params against the declaration, as 422
     `bad_params`: first a param the workflow does not declare, then a param it
-    declares as `required` with neither a value in the call nor a `default`. After the params come 409 `trust_required`, then
-    409 `already_running`, then 409 `harness_unavailable`. A workflow that is not trusted is refused
-    before anything about the runs is looked at, so a refused call neither
+    declares as `required` with neither a value in the call nor a `default`,
+    then a rendered stage prompt over 102400 bytes. After the params come 409
+    `trust_required`, then 409 `already_running`, then 409
+    `harness_unavailable`. A workflow that is not trusted is refused before
+    anything about the runs is looked at, so a refused call neither
     reveals nor touches the state of a run. These orders are normative, so that
     two servers answer one bad call with one status.
 
@@ -1966,9 +1972,10 @@ paths:
             The saved workflow has errors (`invalid_workflow`, with
             `diagnostics`), or the `params` are wrong (`bad_params`): no
             `goal` or an empty one, a key that is not a param name, a `goal`
-            over 2048 characters or another value over 65536, a param the
-            workflow does not declare, or a param it declares as `required`
-            with neither a value here nor a `default`.
+            over 2048 characters or another value over 65536, a value with a
+            NUL character, a param the workflow does not declare, a param it
+            declares as `required` with neither a value here nor a `default`,
+            or a rendered stage prompt over 102400 bytes.
           content:
             application/json:
               schema:
@@ -2704,8 +2711,8 @@ components:
           maxLength: 65536
           description: |
             The value a run takes when it sends none, at most 65536
-            characters (64 KiB), the same limit as a value sent with the run.
-            A longer one is `INVALID_VALUE` at the value.
+            characters (64 KiB for ASCII text), the same limit as a value sent
+            with the run. A longer one is `INVALID_VALUE` at the value.
         required:
           type: boolean
     Stage:
@@ -3247,9 +3254,9 @@ components:
             maxLength: 65536
             description: |
               The value of a param the workflow declares, at most 65536
-              characters (64 KiB). A param the workflow does not declare is
-              `bad_params`, and one over the limit is too. The `goal` has its
-              own, smaller limit.
+              characters (64 KiB for ASCII text). A param the workflow does not
+              declare is `bad_params`, and one over the limit or with a NUL
+              character is too. The `goal` has its own, smaller limit.
           description: |
             The inputs of the run: the goal, and a value for each param the
             workflow declares. A param left out takes its `default`, and a
@@ -3259,7 +3266,7 @@ components:
               type: string
               minLength: 1
               maxLength: 2048
-              description: What the run should achieve, at most 2048 characters, with no NUL character. Every stage is given it.
+              description: What the run should achieve, at most 2048 characters, with no NUL character and not only white space. Every stage is given it.
     Agent:
       type: object
       required: [id, summary]

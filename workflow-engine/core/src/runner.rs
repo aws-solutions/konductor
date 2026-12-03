@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 
 use crate::limits::{
-    MAX_GOAL_CHARS, MAX_PARAM_BYTES, MAX_PROMPT_BYTES, MAX_SESSION_OUTPUT_BYTES,
+    MAX_GOAL_CHARS, MAX_PARAM_CHARS, MAX_PROMPT_BYTES, MAX_SESSION_OUTPUT_BYTES,
     STAGE_TIME_LIMIT_MS,
 };
 use crate::model::Workflow;
@@ -17,10 +17,12 @@ use crate::ports::{
     Claim, Clock, GroupState, Harness, LockRecord, Owner, PortError, ProcessGroup, ProcessLauncher,
     RunLock, RunStore, Session, SessionEnd, SessionOutcome,
 };
-use crate::prompt::runner_prompt;
+use crate::prompt::rendered_runner_prompt;
+use crate::report::quote;
 use crate::result::{parse_result, Reason, StageResult};
-use crate::rules::code_points;
+use crate::rules::{code_points, is_param_name};
 use crate::run::{whole_second, CheckState, Run, RunStatus, StageState, StageStatus};
+use crate::template::Values;
 use crate::time::{is_run_id, run_id_prefix};
 
 /// A run's inputs, checked, with the prompt of each stage rendered.
@@ -28,11 +30,15 @@ use crate::time::{is_run_id, run_id_prefix};
 pub struct Prepared {
     pub workflow: Workflow,
     pub goal: String,
+    /// The value of each declared param that has one, `goal` included. A param with no value is not in the map, and
+    /// renders as nothing. The run state does not keep them.
+    pub params: BTreeMap<String, String>,
     /// The full text each stage's session is given, in stage order.
     pub prompts: Vec<String>,
 }
 
-/// An input of a run that breaks a limit. Each one is a usage error (exit 64) before anything runs.
+/// An input of a run that breaks a rule. Each one is a usage error (exit 64) before anything runs, and a `bad_params`
+/// answer on the canvas. No message holds a value, and a name goes through [`quote`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UsageError {
     /// No `--goal`, and the workflow declares no default.
@@ -42,14 +48,32 @@ pub enum UsageError {
     GoalTooLong {
         chars: usize,
     },
-    /// `flow run` has no `--param` yet and passes no params, so only a direct caller of [`prepare`] meets this.
-    ParamTooLarge {
+    GoalHasNul,
+    /// The key of a param is not a param name.
+    BadParamName {
         name: String,
-        bytes: usize,
+    },
+    /// The workflow does not declare the param.
+    UnknownParam {
+        name: String,
+    },
+    /// The param is `required`, and it has neither a value nor a default.
+    MissingParam {
+        name: String,
+    },
+    ParamTooLong {
+        name: String,
+        chars: usize,
+    },
+    ParamHasNul {
+        name: String,
     },
     PromptTooLarge {
         stage: String,
         bytes: usize,
+    },
+    PromptHasNul {
+        stage: String,
     },
 }
 
@@ -66,19 +90,64 @@ impl UsageError {
             UsageError::GoalTooLong { chars } => format!(
                 "The goal has {chars} characters, and the limit is {MAX_GOAL_CHARS}."
             ),
-            UsageError::ParamTooLarge { name, bytes } => format!(
-                "The param `{name}` has {bytes} bytes, and the limit is {MAX_PARAM_BYTES}."
+            UsageError::GoalHasNul => "The goal cannot hold a NUL character.".to_string(),
+            UsageError::BadParamName { name } => {
+                format!("{} is not a param name.", quote(name))
+            }
+            UsageError::UnknownParam { name } => {
+                format!("The workflow does not declare the param {}.", quote(name))
+            }
+            UsageError::MissingParam { name } => format!(
+                "The param {} is required and has no default, so the run needs a value for it.",
+                quote(name)
             ),
+            UsageError::ParamTooLong { name, chars } => format!(
+                "The param {} has {chars} characters, and the limit is {MAX_PARAM_CHARS}.",
+                quote(name)
+            ),
+            UsageError::ParamHasNul { name } => {
+                format!("The param {} cannot hold a NUL character.", quote(name))
+            }
             UsageError::PromptTooLarge { stage, bytes } => format!(
                 "The prompt of stage `{stage}` has {bytes} bytes, and the limit is {MAX_PROMPT_BYTES}."
             ),
+            UsageError::PromptHasNul { stage } => {
+                format!("The prompt of stage `{stage}` would hold a NUL character.")
+            }
         }
     }
 }
 
-/// Checks the goal and the params against their limits and renders the prompt of every stage, so that a prompt over its
-/// limit is refused before the first stage starts. `goal` is the `--goal` text; without it the workflow's default is
-/// used. `params` are the params other than `goal`.
+/// The checks of one param that need no workflow: its name, its length in code points, and no NUL. An empty value is a
+/// value.
+pub fn check_param(name: &str, value: &str) -> Result<(), UsageError> {
+    if !is_param_name(name) {
+        return Err(UsageError::BadParamName {
+            name: name.to_string(),
+        });
+    }
+    let chars = code_points(value);
+    if chars > MAX_PARAM_CHARS {
+        return Err(UsageError::ParamTooLong {
+            name: name.to_string(),
+            chars,
+        });
+    }
+    if value.contains('\0') {
+        return Err(UsageError::ParamHasNul {
+            name: name.to_string(),
+        });
+    }
+    Ok(())
+}
+
+/// Checks the goal and the params and renders the prompt of every stage, so that a bad input is refused before the
+/// first stage starts. `goal` is the `--goal` text; without it the workflow's default is used. `params` are the params
+/// other than `goal`.
+///
+/// The order is the canvas contract's: the goal, then each param on its own (name, length, NUL), then the params
+/// against the workflow's declaration (an undeclared one, then a `required` one with no value), then the rendered
+/// prompts.
 pub fn prepare(
     workflow: Workflow,
     goal: Option<&str>,
@@ -95,15 +164,50 @@ pub fn prepare(
     if chars > MAX_GOAL_CHARS {
         return Err(UsageError::GoalTooLong { chars });
     }
-    if let Some((name, value)) = params.iter().find(|(_, v)| v.len() > MAX_PARAM_BYTES) {
-        return Err(UsageError::ParamTooLarge {
-            name: name.clone(),
-            bytes: value.len(),
-        });
+    if goal.contains('\0') {
+        return Err(UsageError::GoalHasNul);
     }
+    for (name, value) in params {
+        check_param(name, value)?;
+    }
+    if let Some(name) = params
+        .keys()
+        .find(|name| *name == "goal" || !workflow.params.contains_key(*name))
+    {
+        return Err(UsageError::UnknownParam { name: name.clone() });
+    }
+    let mut values = BTreeMap::from([("goal".to_string(), goal.clone())]);
+    for (name, param) in workflow.params.iter().filter(|(name, _)| *name != "goal") {
+        match params.get(name).or(param.default.as_ref()) {
+            Some(value) => {
+                values.insert(name.clone(), value.clone());
+            }
+            None if param.required == Some(true) => {
+                return Err(UsageError::MissingParam { name: name.clone() })
+            }
+            None => {}
+        }
+    }
+    // No output is declared in this release, so a reference to one renders as nothing.
+    let outputs = BTreeMap::new();
+    let rendering = Values {
+        params: &values,
+        outputs: &outputs,
+    };
     let mut prompts = Vec::with_capacity(workflow.stages.len());
     for (index, stage) in workflow.stages.iter().enumerate() {
-        let prompt = runner_prompt(&goal, &workflow.intent.outcome, &workflow.stages, index);
+        let prompt = rendered_runner_prompt(
+            &goal,
+            &workflow.intent.outcome,
+            &workflow.stages,
+            index,
+            &rendering,
+        );
+        if prompt.contains('\0') {
+            return Err(UsageError::PromptHasNul {
+                stage: stage.name.clone(),
+            });
+        }
         if prompt.len() > MAX_PROMPT_BYTES {
             return Err(UsageError::PromptTooLarge {
                 stage: stage.name.clone(),
@@ -115,6 +219,7 @@ pub fn prepare(
     Ok(Prepared {
         workflow,
         goal,
+        params: values,
         prompts,
     })
 }

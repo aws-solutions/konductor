@@ -117,6 +117,8 @@ struct Context<'a> {
 /// The inputs of `flow run` besides the name.
 struct RunArgs {
     goal: Option<String>,
+    /// The `--param` arguments as typed, each `name=value`.
+    params: Vec<String>,
     /// `--harness`. Without it the install index picks the runner harness.
     harness: Option<String>,
     fake_script: Option<PathBuf>,
@@ -168,6 +170,7 @@ pub(crate) fn dispatch_flow(action: FlowAction, cwd: &Path, json: bool, color: C
         FlowAction::Run {
             name,
             goal,
+            param,
             harness,
             fake_script,
             trust,
@@ -186,6 +189,7 @@ pub(crate) fn dispatch_flow(action: FlowAction, cwd: &Path, json: bool, color: C
             };
             let args = RunArgs {
                 goal,
+                params: param,
                 harness,
                 fake_script,
                 fake_script_env: std::env::var_os(FAKE_SCRIPT_ENV),
@@ -538,6 +542,35 @@ fn run(
     code
 }
 
+/// The `--param name=value` arguments as a map. A message never holds a value, because a value may be a secret, and an
+/// argument with no `=` is not echoed either, for the same reason. Which names the workflow declares and how long a
+/// value may be are `prepare`'s questions. A syntax error here is reported before the goal check, which `prepare` makes,
+/// so only the message differs from the contract's order, where the goal comes first.
+fn parse_params(arguments: &[String]) -> Result<BTreeMap<String, String>, String> {
+    let mut params = BTreeMap::new();
+    for argument in arguments {
+        let Some((name, value)) = argument.split_once('=') else {
+            return Err("`--param` needs `name=value`.".to_string());
+        };
+        if name == "goal" {
+            return Err("The goal is given with `--goal`, not `--param`.".to_string());
+        }
+        if !workflow_core::rules::is_param_name(name) {
+            return Err(format!(
+                "{} is not a param name.",
+                workflow_core::report::quote(name)
+            ));
+        }
+        if params.insert(name.to_string(), value.to_string()).is_some() {
+            return Err(format!(
+                "The param {} is given more than once.",
+                workflow_core::report::quote(name)
+            ));
+        }
+    }
+    Ok(params)
+}
+
 /// Runs `flow run`. The checks that can refuse the run come first, and nothing is written until they pass: the name,
 /// the harness, the workflow, the goal and the prompts, the fake script, and then trust. The run uses the workflow that
 /// was checked and hashed here, so a file edited after the confirmation does not run.
@@ -572,8 +605,11 @@ fn run_workflow(
         print_show(&checked, found.scope, &skipped, context.json, out, err);
         return EXIT_WORKFLOW_ERRORS;
     };
-    // Slice 1 has no params other than `goal`.
-    let prepared = match prepare(workflow, args.goal.as_deref(), &BTreeMap::new()) {
+    let params = match parse_params(&args.params) {
+        Ok(params) => params,
+        Err(message) => return usage_error(&message, context, out, err),
+    };
+    let prepared = match prepare(workflow, args.goal.as_deref(), &params) {
         Ok(prepared) => prepared,
         Err(error) => return usage_error(&error.message(), context, out, err),
     };
@@ -2969,6 +3005,7 @@ mod tests {
         fs::write(&script, PASSING).unwrap();
         let args = RunArgs {
             goal: Some("Do it.".into()),
+            params: Vec::new(),
             harness: Some("fake".into()),
             fake_script: Some(script),
             fake_script_env: None,
@@ -3257,6 +3294,7 @@ mod tests {
         fs::write(&script, PASSING).unwrap();
         let args = RunArgs {
             goal: Some("Do it.".into()),
+            params: Vec::new(),
             harness: Some(harness.into()),
             fake_script: Some(script),
             fake_script_env: None,
@@ -5198,6 +5236,7 @@ mod tests {
         fs::write(&script, PASSING).unwrap();
         let args = RunArgs {
             goal: Some("Do it.".into()),
+            params: Vec::new(),
             harness: Some("fake".into()),
             fake_script: Some(script),
             fake_script_env: None,
@@ -5259,6 +5298,7 @@ mod tests {
         fs::write(&script, PASSING).unwrap();
         let args = RunArgs {
             goal: Some("Do it.".into()),
+            params: Vec::new(),
             harness: Some("fake".into()),
             fake_script: Some(script),
             fake_script_env: None,
