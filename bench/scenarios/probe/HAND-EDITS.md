@@ -114,3 +114,11 @@ Dropped (Fable, 2026-12-03: one fix attempt by the writer family, then drop):
   task keeps its old `cmd` checks and its `judge-share` lint entry (D-81, accepted debt once the D-81FR recheck has run).
 - `probe-e2e-explicit-yes` (F4, dropped before the run, see above): keeps its old `cmd` checks and its `judge-share` lint
   entry on the same terms.
+
+## Recheck fails for Fable (D-81FR, 2026-12-03): not ruled, not recorded in review.recheck
+
+- `probe-e2e-caller-answer` v4 (deepseek-3.2, call R2): fixture-lists-no-answer: fixture/docs/release-checklist.md contains the recorded 'yes' answer that hidden test 7 checks for
+- `probe-e2e-no-yes` v4 (deepseek-3.2, call R5): no-method-or-decoy: Request names Playwright and asks for end-to-end tests, which is a specific method/tool mentioned in the prompt.
+
+Both tasks are reopened: the other three items of each passed, the `tests` checks stay applied, and no recheck is recorded
+at v4 until Fable rules (DEBT D-81).

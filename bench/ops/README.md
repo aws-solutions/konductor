@@ -72,7 +72,7 @@ is the docs owner's page and points here.
 | `debt-paid/prompts/D-102.md` | The D-102 second-author brief: a shallow answer that is not a copy of the empty one. |
 | `debt-paid/prompts/D-102R-recheck.md` | The D-102R guard recheck brief (a recheck job's own brief, `prompts/JOB-recheck.md`): the added `d102-guard.test.js` asserts only paths that exist in the task, and a correct fix cannot trip it. Its bundle has no `fixture/` and a `proof.md` per task with the dry-run scores. D-102R ran 2026-12-03 and passed all seven, so they are back in the pack. |
 | `debt-paid/prompts/D-81F.md` | The D-81F fix-attempt brief: one fix attempt of a D-81 probe rewrite whose hidden tests fail on the dry run's good play (`good-play/<id>/` in the bundle). |
-| `debt-paid/prompts/D-81FR-recheck.md` | The D-81FR recheck brief (a recheck job's own brief): the new hidden tests of an applied fix attempt, with the good play in the bundle (`good-play/<id>/`, the task's own hidden tests run on it). |
+| `debt-paid/prompts/D-81FR-recheck.md` | The D-81FR recheck brief (a recheck job's own brief): the new hidden tests of an applied fix attempt, with the good play in the bundle (`good-play/<id>/`, the task's own hidden tests run on it). Ran 2026-12-03: one fail item on each task, listed for Fable in `probe/HAND-EDITS.md`. |
 | `debt-paid/prompts/D-115.md` | The D-115 second-author brief: the testing task's mutant kit. |
 | `debt-paid/prompts/D-123-W1.md` | The D-123 writer brief: an env-free shared limiter in `t5-qa-flaky-fix`. |
 | `debt-paid/prompts/D-137-W1.md` | What the dropped `t1-refactor-permission-boundary` drafts got wrong, added to its T1 author prompt. |
