@@ -75,6 +75,31 @@ The paid start waits, **holding no lock**, while the owner queue holds its lock 
 
 Run it from a clean checkout of the bench branch that holds the runner fixes (D-314, D-315), not from the checkout the owner queue or study R runs in.
 
+## Result of the re-test (2026-12-03)
+
+The re-test ran 12 runs and ended 15:23 UTC at 31.18 credits of the cap of 50. Report:
+`/var/tmp/konductor-refs-tail-2/report/tail-report.md`. **PASS: all 4 tasks carry their fact in 2 of 2 split runs.**
+
+| Task | Skill | Kind | Split runs with the fact | Baseline run with the fact |
+|---|---|---|---:|---:|
+| `tail-e2e-priority` | `e2e-test-strategy` | core | 2/2 | 1/1 |
+| `tail-e2e-schedule` | `e2e-test-strategy` | reference | 2/2 | 1/1 (hint) |
+| `tail-tca-readiness` | `test-coverage-analysis` | core | 2/2 | 1/1 (hint) |
+| `tail-tca-mix` | `test-coverage-analysis` | reference | 2/2 | 1/1 |
+
+All 12 runs ended `success` and all loaded their skill. Every split run loaded the whole `SKILL.md` through `get_skill`
+(about 20 to 23 KB). Each baseline run got only the cut preview (`get_skill` 1,037 bytes, then one or two partial reads of
+1 to 3.5 KB of a 31 to 33 KB file), and still carried the fact in 4 of 4.
+
+Two things to read with the PASS:
+
+- **The baseline carries every fact too.** With only the cut preview, the baseline reached the fact on all four tasks, the
+  two not marked hint included (`tail-e2e-priority`, `tail-tca-mix`). So these four tasks do not separate the split skill
+  from the cut one: the split loses no fact here, but the test does not show that the split adds one.
+- **One reference fact came without its reference.** `tail-e2e-schedule` split r1 carried the reference fact (15-30 and
+  30-60 minutes) without reading `references/stage-details.md`; r2 read it. The fact is a hint task, so a model may know it.
+  The other reference task read its reference in 2 of 2 runs.
+
 ## What this cannot show
 
 - It does not show that a model chooses to read a reference when it is not forced to load the skill; the forced-load prefix makes the load reliable so the study measures the facts.

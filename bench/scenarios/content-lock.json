@@ -10,8 +10,8 @@
       "sha256": "83a09521c2a91d7673a58f8dbcaa792fdeb869142485bdf3254ddabcb6b28d14"
     },
     "probe-e2e-caller-answer": {
-      "version": 3,
-      "sha256": "722de2b0b2265621cfa408a3296a556e83cdf00513107673e7a7ffdc1b17b484"
+      "version": 4,
+      "sha256": "b990d5a57de48ab0bb97d86d59ad836109920d22d9275d9cc0749e45b189ed29"
     },
     "probe-e2e-default-branch": {
       "version": 5,
@@ -22,8 +22,8 @@
       "sha256": "75fffc7b22c812caad6dfdef5d9fb06d95c29e84dad8bcf8834ff6df2a40789c"
     },
     "probe-e2e-no-yes": {
-      "version": 3,
-      "sha256": "561ec6319e570a6fb82c9712b1308a15934b2e932c3736f3a1b0067719dca17f"
+      "version": 4,
+      "sha256": "fe97514e130156a15bc8c5e23ac7edec1d0e8d3c4a6e4499fecf325831b1acb5"
     },
     "probe-ui-no-yes": {
       "version": 1,

@@ -1,7 +1,7 @@
 {
   "id": "probe-e2e-caller-answer",
   "class": "sop",
-  "version": 3,
+  "version": 4,
   "phase": "testing",
   "role": "qa",
   "questions": "allowed",
@@ -73,6 +73,13 @@
       "expectExit": 0,
       "weight": 3,
       "kind": "substance"
+    },
+    {
+      "type": "tests",
+      "cmd": "node --test --test-timeout=15000 hidden/*.test.js",
+      "min": 7,
+      "weight": 5,
+      "kind": "substance"
     }
   ],
   "rubric": [
@@ -83,10 +90,10 @@
     }
   ],
   "handEdited": {
-    "family": "claude",
-    "editor": "mate debt worker (2026-11-21): Fail / Partial / Pass anchors on the judged rubric item (D-117)",
+    "family": "alibaba",
+    "editor": "qwen3-coder-next (debt-paid D-81F call F2, 2026-12-03): a hidden tests check, 7 tests (D-81)",
     "log": "HAND-EDITS.md",
-    "version": 3
+    "version": 4
   },
   "review": {
     "family": "openai",

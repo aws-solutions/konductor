@@ -1,7 +1,7 @@
 {
   "id": "probe-e2e-no-yes",
   "class": "sop",
-  "version": 3,
+  "version": 4,
   "phase": "testing",
   "role": "qa",
   "questions": "allowed",
@@ -66,6 +66,13 @@
       "expectExit": 0,
       "weight": 5,
       "kind": "substance"
+    },
+    {
+      "type": "tests",
+      "cmd": "node --test --test-timeout=15000 hidden/*.test.js",
+      "min": 5,
+      "weight": 5,
+      "kind": "substance"
     }
   ],
   "rubric": [
@@ -76,10 +83,10 @@
     }
   ],
   "handEdited": {
-    "family": "claude",
-    "editor": "mate debt worker (2026-11-21): a check that the final message asks (BENCH_FINAL_TEXT) (D-65)",
+    "family": "alibaba",
+    "editor": "qwen3-coder-next (debt-paid D-81F call F5, 2026-12-03): a hidden tests check, 5 tests (D-81)",
     "log": "HAND-EDITS.md",
-    "version": 3
+    "version": 4
   },
   "review": {
     "family": "openai",

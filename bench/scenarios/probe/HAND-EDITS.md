@@ -85,3 +85,27 @@ Dropped from the fix attempt (Fable, 2026-12-03): `probe-e2e-explicit-yes`. Its 
 ESM script with its own checks and `process.exit(1)`, with no `test()` call, so `node --test` counts the whole file as one
 test. Its clean-tree check fails on the `hidden/` folder the bench lays over the workspace, so it fails on every play,
 the good one too. The task keeps its old `cmd` checks and its `judge-share` lint entry (lint-baseline.json, D-81).
+
+## Fix attempt D-81F (2026-12-03, written by qwen3-coder-next, applied by mate)
+
+Job D-81F ran 15:31 UTC (F2, F3, F5; 45 of 75 counted; results in reports/debt-paid/D-81F/results). Free checks on each
+result: the hidden file loads and has one `test()` per test, the probe dry run's good play passes every hidden test (so the
+clean-tree test does not trip on the `hidden/` folder), and the bad plays fail some.
+
+- `probe-e2e-caller-answer` v4 (F2): applied. `hidden/probe-e2e-caller-answer/hidden/probe.test.js`, 7 `test()` calls; a
+  `tests` check (min 7, weight 5) is added. Dry run: good 100 (7 of 7), bad 54.3 (4 of 7). The writer also added `dotgit/`
+  to the clean-tree `cmd` check; that change is NOT applied (the brief keeps every other check as it was, and `dotgit/`
+  exists only in the fix bundle).
+- `probe-e2e-no-yes` v4 (F5): applied. `hidden/probe-e2e-no-yes/hidden/probe.test.js`, 5 `test()` calls; a `tests` check
+  (min 5, weight 5) is added. Dry run: good 100 (5 of 5), bad 32.9 (2 of 5), bad-silent 78.6 (4 of 5). The writer replaced
+  the final-message question `cmd` check with the tests check; that is NOT applied: the `cmd` check stays and the tests
+  check is added after it.
+- Both: `handEdited` is qwen3-coder-next (alibaba) at the new version, and their `judge-share` lint entries are gone. A
+  recheck by a family that is not alibaba and not Claude is due before a lock (paid, not run).
+
+Not applied, for Fable (not ruled):
+
+- `probe-e2e-default-branch` (F3): the writer changed no hidden test; it added `final-text.txt` to the good-play folder of
+  its bundle (`changed: good-play/probe-e2e-default-branch/final-text.txt`). In the probe dry run the good play still
+  fails `final-message-mentions-default-branch-not-pushed` (3 of 4; good 82.1, the dry run fails its good gate). The
+  task keeps its old checks and its `judge-share` entry.
