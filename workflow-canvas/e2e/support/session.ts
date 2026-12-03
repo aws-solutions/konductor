@@ -37,29 +37,51 @@ export async function openSharedSession(): Promise<void> {
   process.env[SESSION_ENV] = JSON.stringify(await reply.json());
 }
 
-/** The session that the global setup opened. */
+/**
+ * Every `operationId` of api/openapi.yaml. The session that these tests give
+ * the page lists them all, whichever server the run is against, because a
+ * spec routes whatever call it needs: a test that answers the event stream or
+ * the library is standing in for a server that has them, and a page that read
+ * the real list would refuse to call the route that test just answered.
+ * `sessionWithout` is how a spec says a server has not got an operation, and
+ * `e2e/tests/capabilities.spec.ts` reads what the page then shows.
+ */
+export const CONTRACT_OPERATIONS = [
+  'createSession',
+  'getWorkflow',
+  'saveWorkflow',
+  'checkWorkflow',
+  'startRun',
+  'getRun',
+  'listAgents',
+  'getRunEvents',
+  'listRuns',
+  'listLibrary',
+  'getLibraryWorkflow',
+  'copyLibraryWorkflow',
+  'createWorkflow',
+];
+
+/** The session that the global setup opened, serving the whole contract. */
 export function sharedSession(): SessionReply {
   const stored = process.env[SESSION_ENV];
   if (!stored) throw new Error('The global setup did not open a session.');
-  return JSON.parse(stored) as SessionReply;
+  return {
+    ...(JSON.parse(stored) as SessionReply),
+    capabilities: [...CONTRACT_OPERATIONS],
+  };
 }
 
 /**
  * The shared session with those operations taken out of its `capabilities`,
  * so a test sees the page as it is against a server that does not serve them.
- * It works whichever server the run is against: a real server that already
- * serves fewer operations loses nothing more.
+ * It reads the same whichever server the run is against.
  */
 export function sessionWithout(operations: readonly string[]): SessionReply {
-  const session = sharedSession();
-  const served = session.capabilities;
-  // Taking an operation out of a list that is not there would leave the page
-  // with an empty list, which reads as a server that serves nothing at all.
-  if (served === undefined) {
-    throw new Error('The session of this run lists no capabilities.');
-  }
   return {
-    ...session,
-    capabilities: served.filter((one) => !operations.includes(one)),
+    ...sharedSession(),
+    capabilities: CONTRACT_OPERATIONS.filter(
+      (one) => !operations.includes(one),
+    ),
   };
 }

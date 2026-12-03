@@ -76,6 +76,8 @@ code=${address##*/#}
 # - "keeps the tray on a read-only preview" (library-preview-tray.spec.ts): it opens a library workflow.
 # - "reports a name clash, and drops it once the name changes" (new-workflow.spec.ts): the real server has no create
 #   route yet.
+# What the page shows instead of those features is covered here by e2e/tests/capabilities.spec.ts, which answers
+# POST /api/session with fewer operations than the run's own session, so it reads the same against either server.
 skipped='shows what the server says about a param it refuses|lists ready and planned workflows with focusable'
 skipped="$skipped unavailable actions|has no accessibility violations in the Library in both themes"
 skipped="$skipped|lists and opens a ready library workflow read-only|keeps a planned workflow unavailable with its reason"
