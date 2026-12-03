@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { CheckState } from './CheckState';
 import type { CheckRow } from './core/run-checks';
 import type { FollowedStage } from './core/run-follow';
@@ -24,6 +24,7 @@ export function StageDetail({
   runFinished,
   reported = true,
   checks = NO_CHECKS,
+  focusRequest = 0,
   reasonSentence,
 }: {
   /** The stage as `applyRunEvents` keeps it. */
@@ -38,15 +39,33 @@ export function StageDetail({
   reported?: boolean;
   /** The checks this stage waits for, in the order of the file. */
   checks?: readonly CheckRow[];
+  /**
+   * A changed non-zero value takes the keyboard to this heading. The Run view
+   * asks for that when a run starts: the Run the person pressed goes with the
+   * panel it was in, and the Stop run that replaces it is disabled, so
+   * without this the focus would fall to the document body.
+   */
+  focusRequest?: number;
   /** Gives the sentence for a reason code, as the run view says it. */
   reasonSentence: ReasonSentence;
 }) {
   const headingId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
   const blocked = blockedText(stage, reasonSentence);
+  useEffect(() => {
+    if (focusRequest) heading.current?.focus({ preventScroll: true });
+  }, [focusRequest]);
   return (
     <section className="wf-stage-detail" aria-labelledby={headingId}>
       <div className="wf-stage-detail-head">
-        <h2 className="wf-stage-detail-title" id={headingId}>
+        {/* `tabIndex` of -1 keeps the heading out of the Tab order and lets
+            the view hand it the keyboard. */}
+        <h2
+          ref={heading}
+          className="wf-stage-detail-title"
+          id={headingId}
+          tabIndex={-1}
+        >
           {stage.name}
         </h2>
         {reported && (

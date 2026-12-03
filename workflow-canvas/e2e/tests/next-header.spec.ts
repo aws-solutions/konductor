@@ -113,3 +113,34 @@ test('offers Stop run while the run goes on, and says it cannot', async ({
   await expect(canvas.stopRun).toBeVisible();
   await expect(canvas.stopRun).toBeDisabled();
 });
+
+test('sends the keyboard to the opened stage when a run starts', async ({
+  canvas,
+}) => {
+  await answerRunWith(canvas.page, [running(1, 'draft')], [], {
+    finished: false,
+  });
+  await canvas.selectTab('Run');
+  await canvas.openGoal();
+
+  await canvas.runButton.press('Enter');
+
+  // Stop run stands where the pressed Run was and is off, so the keyboard
+  // goes to the heading of the stage the run opened instead of the body.
+  await expect(canvas.stopRun).toBeDisabled();
+  await expect(
+    canvas.stageDetail('draft').getByRole('heading', { level: 2 }),
+  ).toBeFocused();
+});
+
+test('gives the keyboard back to Run when the goal panel is closed', async ({
+  canvas,
+}) => {
+  await canvas.selectTab('Run');
+  await canvas.openGoal();
+
+  await canvas.page.keyboard.press('Escape');
+
+  await expect(canvas.goalPanel).toHaveCount(0);
+  await expect(canvas.runOpener).toBeFocused();
+});

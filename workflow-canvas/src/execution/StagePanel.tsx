@@ -211,6 +211,7 @@ export function StagePanel({
   reasonSentence,
   spans,
   nowMs,
+  focusRequest = 0,
   tab,
   onTab,
 }: {
@@ -249,6 +250,8 @@ export function StagePanel({
   spans: StageSpans;
   /** The time the elapsed figure is read against, in milliseconds. */
   nowMs: number;
+  /** A changed non-zero value takes the keyboard to the stage's heading. */
+  focusRequest?: number;
   /** The chosen tab, which the caller holds so it outlives this panel. */
   tab: string;
   /** Told the tab a person chose. */
@@ -264,6 +267,7 @@ export function StagePanel({
         runFinished={runFinished}
         reported={reported}
         checks={checks}
+        focusRequest={focusRequest}
         reasonSentence={reasonSentence}
       />
       {keys !== undefined && (

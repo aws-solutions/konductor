@@ -24,6 +24,15 @@
   overflow-wrap: anywhere;
 }
 
+/* The view hands this heading the keyboard when a run starts, so the ring is
+   on :focus and not :focus-visible: a browser draws no visible ring for a
+   focus the page asked for after a press of the mouse, and the person who
+   just started a run would be left with no sign of where they are. */
+.wf-stage-detail-title:focus {
+  outline: 2px solid var(--wf-color-accent);
+  outline-offset: 3px;
+}
+
 .wf-stage-detail-state,
 .wf-stage-detail-reason {
   margin: 0;

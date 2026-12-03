@@ -936,8 +936,11 @@ draws the floor of the one that is opened.
   values, then the page follows the run through `GET /api/runs/{id}/events`, a
   long poll the server may hold open for `LONG_POLL_WAIT_S` seconds. Enter in
   the Goal box starts a run, like the button; Enter in another input adds a
-  line. A start the server takes replaces Run with **Stop run** and moves the
-  keyboard to it, because the Run that was focused goes with the panel. A
+  line. A start the server takes replaces Run with **Stop run**, which is off,
+  so the keyboard goes to the heading of the Agent view instead: the Run that
+  was pressed leaves the page with the panel, and a disabled button cannot
+  hold focus. Closing the panel any other way, with Escape or a click
+  outside, puts the keyboard back on the **Run** that opened it. A
   start the server refuses leaves the panel open with the typed values in it,
   so the refusal is read beside the boxes it is about. A start whose outcome
   the page cannot tell keeps Run where it is, off, with the reason on it: the

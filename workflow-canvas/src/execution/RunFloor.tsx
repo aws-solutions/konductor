@@ -46,6 +46,7 @@ export function RunFloor({
   checksFailure,
   spans = NO_STAGE_SPANS,
   nowMs = 0,
+  focusRequest = 0,
   reasonSentence,
 }: {
   /**
@@ -99,6 +100,11 @@ export function RunFloor({
   spans?: StageSpans;
   /** The time the elapsed figures are read against, in milliseconds. */
   nowMs?: number;
+  /**
+   * A changed non-zero value takes the keyboard to the heading of the stage
+   * on show. The Run view asks for that when a run starts.
+   */
+  focusRequest?: number;
   reasonSentence: ReasonSentence;
 }) {
   const [picked, setPicked] = useState<string>();
@@ -185,6 +191,7 @@ export function RunFloor({
             reasonSentence={reasonSentence}
             spans={spans}
             nowMs={nowMs}
+            focusRequest={focusRequest}
             tab={tab}
             onTab={setTab}
           />

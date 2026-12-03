@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import Alert from '@cloudscape-design/components/alert';
+import { useRef } from 'react';
 import SpaceBetween from '@cloudscape-design/components/space-between';
 import type { WorkflowView } from '../api/types';
 import type { ExecutionState } from '../execution/core';
@@ -89,6 +90,21 @@ export function RunView({
   unsaved?: boolean;
 }) {
   const { follow, history, notice } = controller;
+  // A run that has just started takes the keyboard to the Agent view's
+  // heading. The Run the person pressed goes with the panel it was in, and
+  // the Stop run that stands in its place is disabled, so without this the
+  // focus fell to the document body and a keyboard user lost their place.
+  // The run itself is announced once, by the one live region of the page.
+  const startFocus = useRef({ runId: controller.runId, request: 0 });
+  if (startFocus.current.runId !== controller.runId) {
+    startFocus.current = {
+      runId: controller.runId,
+      request:
+        controller.runId === undefined
+          ? startFocus.current.request
+          : startFocus.current.request + 1,
+    };
+  }
   return (
     <SpaceBetween size="m">
       {unsaved && (
@@ -150,6 +166,7 @@ export function RunView({
         checksFailure={controller.checksFailure}
         spans={controller.stageSpans}
         nowMs={controller.nowMs}
+        focusRequest={startFocus.current.request}
         reasonSentence={reasonSentence}
       />
     </SpaceBetween>

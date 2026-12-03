@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import Button, { type ButtonProps } from '@cloudscape-design/components/button';
+import Button from '@cloudscape-design/components/button';
 import FormField from '@cloudscape-design/components/form-field';
 import Input from '@cloudscape-design/components/input';
 import SpaceBetween from '@cloudscape-design/components/space-between';
@@ -31,8 +31,9 @@ export const CANNOT_STOP_RUN =
  *
  * A start that the server refuses leaves the panel open, with the refusal on
  * the page and the typed values still in their boxes; a start the server
- * takes puts the keyboard on Stop run, which is what stands in Run's place
- * from then on.
+ * takes closes it, and the Run view takes the keyboard to the Agent view's
+ * heading, since the Stop run that stands in Run's place is disabled and
+ * cannot hold it.
  */
 export function RunGoalMenu({
   goal,
@@ -61,16 +62,14 @@ export function RunGoalMenu({
   onStart: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const stop = useRef<ButtonProps.Ref>(null);
   const wasRunning = useRef(running);
-  // A start the server took replaces Run with Stop run. The keyboard was on
-  // the Run inside the panel, which goes with it, so it is moved to the
-  // control that takes its place rather than left on the document.
+  // A start the server took replaces Run with Stop run, so the panel closes.
+  // The keyboard is not sent to that Stop run: it is disabled, a disabled
+  // button cannot hold focus, and the focus fell to the document body. The
+  // Run view moves the keyboard to the Agent view's heading instead, which
+  // is the thing a person watches the run by.
   useEffect(() => {
-    if (running && !wasRunning.current) {
-      setOpen(false);
-      stop.current?.focus();
-    }
+    if (running && !wasRunning.current) setOpen(false);
     wasRunning.current = running;
   }, [running]);
   // An untouched box of a recipe with no default goal is empty because
@@ -81,7 +80,6 @@ export function RunGoalMenu({
   if (running) {
     return (
       <Button
-        ref={stop}
         disabled
         // Not `disabledReason`: that draws a Cloudscape tooltip into a
         // portal at the end of the document, which lands outside every

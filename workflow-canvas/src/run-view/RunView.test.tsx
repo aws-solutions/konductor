@@ -435,6 +435,30 @@ describe('RunView when a run starts', () => {
     expect(start).toHaveBeenCalledTimes(1);
   });
 
+  it('takes the keyboard to the Agent view heading when the run starts', async () => {
+    drawn();
+
+    await press();
+
+    // Stop run is disabled and cannot hold focus, and the Run that was
+    // pressed went with the panel, so the keyboard lands on the heading of
+    // the stage the run is watched by.
+    const heading = screen.getByRole('heading', { level: 2, name: 'draft' });
+    expect(document.activeElement).toBe(heading);
+    expect(heading.getAttribute('tabindex')).toBe('-1');
+  });
+
+  it('keeps that heading out of the Tab order', async () => {
+    drawn();
+
+    await press();
+
+    // It is reachable only because the view hands it the keyboard; Tab
+    // still walks the controls of the page.
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'draft' }).tabIndex,
+    ).toBe(-1);
+  });
   it('offers Stop run in place of Run while the run goes on', async () => {
     drawn();
 
@@ -1697,6 +1721,23 @@ describe('RunView when a run is refused because the workflow is not trusted', ()
     expect(modal()?.isVisible()).toBe(true);
   });
 
+  it('gives the keyboard back to the Run opener when Escape shuts the panel', async () => {
+    drawn();
+    const opener = screen.getByTestId('run-open-goal');
+    openGoal();
+    expect(screen.getByTestId('run-goal-panel')).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.keyDown(screen.getByTestId('run-goal-panel'), {
+        key: 'Escape',
+      });
+    });
+
+    // The Goal box that held the keyboard went with the panel, so the
+    // keyboard goes back to the control that opened it, not to the document.
+    expect(screen.queryByTestId('run-goal-panel')).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
   it('moves focus into the dialog, and back to Run when it closes', async () => {
     refused(untrusted());
     runButton().focus();
