@@ -100,9 +100,9 @@ reference.
   with an empty goal.
 - Six more shipped workflows ported from agent SOPs: `library/k-comprehensive-search`, `library/k-context-gathering`,
   `library/k-code-cleanup`, `library/k-pre-cr-critique`, `library/k-plan` and `library/k-verify`. The Library lists
-  fourteen of the seventeen SOPs that are workflows, each planned one with a line saying what it waits for, and the
-  engine still refuses their later keys because it validates at the first slice. `k-verify` is the first with
-  `intent.accept[].run` checks, which stop the run when the build, the tests or lint fail.
+  each ported SOP as ready, and seven more as planned with a line saying what each waits for. The engine still refuses
+  their later keys because it validates at the first slice. `k-verify` is the first with `intent.accept[].run`
+  checks, which stop the run when the build, the tests or lint fail.
 
 ### Changed
 

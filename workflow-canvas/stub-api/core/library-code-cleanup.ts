@@ -33,11 +33,10 @@ export const CODE_CLEANUP_TEXT = `# SPDX-License-Identifier: Apache-2.0
 # param default can hold, so \`branch\` has no default and the first stage is
 # told that an empty value means the branch that is checked out.
 #
-# The format has no key for ending a run early, so Step 1's "stop if what is
-# left is empty" becomes one \`Scope status:\` line that the first stage always
-# writes and every later stage carries. A run with nothing to clean writes a
-# report that says so, rather than one whose zero removals read as a clean
-# result.
+# The SOP has no early stop. The port adds one \`Scope status:\` line that the
+# first stage always writes and every later stage carries, so a run with
+# nothing in scope writes a report that says so, rather than one whose zero
+# removals read as a clean result.
 #
 # Each stage writes its declared output whatever happens. A declared output
 # that is absent blocks its stage, and a blocked stage halts a sequential run,
