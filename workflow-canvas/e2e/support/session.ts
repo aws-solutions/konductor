@@ -14,6 +14,7 @@ export interface SessionReply {
   root: string;
   harness: string;
   api_version: number;
+  capabilities?: string[];
 }
 
 /**
@@ -41,4 +42,24 @@ export function sharedSession(): SessionReply {
   const stored = process.env[SESSION_ENV];
   if (!stored) throw new Error('The global setup did not open a session.');
   return JSON.parse(stored) as SessionReply;
+}
+
+/**
+ * The shared session with those operations taken out of its `capabilities`,
+ * so a test sees the page as it is against a server that does not serve them.
+ * It works whichever server the run is against: a real server that already
+ * serves fewer operations loses nothing more.
+ */
+export function sessionWithout(operations: readonly string[]): SessionReply {
+  const session = sharedSession();
+  const served = session.capabilities;
+  // Taking an operation out of a list that is not there would leave the page
+  // with an empty list, which reads as a server that serves nothing at all.
+  if (served === undefined) {
+    throw new Error('The session of this run lists no capabilities.');
+  }
+  return {
+    ...session,
+    capabilities: served.filter((one) => !operations.includes(one)),
+  };
 }

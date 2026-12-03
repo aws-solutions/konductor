@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test as base, type Page } from '@playwright/test';
 import { STUB_LAUNCH_CODE } from '../../playwright.shared';
-import { sharedSession } from './session';
+import { sessionWithout, sharedSession } from './session';
 import { WorkflowCanvasPage } from './workflow-canvas-page';
 
 export { expect } from '@playwright/test';
@@ -24,6 +24,23 @@ export const test = base.extend<{ canvas: WorkflowCanvasPage }>({
     await use(canvas);
   },
 });
+
+/**
+ * Opens the page on a session that does not serve those operations, so the
+ * controls for them are greyed with the reason. The route goes on before the
+ * load, which is why this does not use the `canvas` fixture.
+ */
+export async function openWithout(
+  page: Page,
+  operations: readonly string[],
+): Promise<WorkflowCanvasPage> {
+  await page.route('**/api/session', (route) =>
+    route.fulfill({ json: sessionWithout(operations) }),
+  );
+  const canvas = new WorkflowCanvasPage(page);
+  await canvas.open(STUB_LAUNCH_CODE);
+  return canvas;
+}
 
 /** The params a test has the workflow declare beside the goal. */
 export const DECLARED_PARAMS = {
