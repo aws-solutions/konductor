@@ -3,7 +3,11 @@
 # run-ctx-test.sh: the context-fix test (reports/context-strategies-test-plan-2026-12-02.md, Fable): konductor arms that add context-fix drafts to
 # the frozen pass 9 arm, run against the pass 9 runs of the v5q study. One fixed script: the arms, cells, cap and stop rule come from a manifest
 # (CTX_MANIFEST, default bench/suites/context-fixes.manifest.json; read by ops/prompt-fixes/ctxtest.js). Owner terminal only; cap from the manifest
-# (each test has the owner's approved cap, CAP_MAX: context-fixes 1,600, pr427-tdd 700, pr446-handoffs 500, ctx-s4-s6 1,450, ctx-s1-s25 1,050; no cap flag, and a plan cap above it is refused).
+# (each test has the owner's approved cap, CAP_MAX: context-fixes 1,600, pr427-tdd 700, pr446-handoffs 500, ctx-s4-s6 1,450, ctx-s1-s25 1,050,
+# skillpr-433-pilot 66; no cap flag, and a plan cap above it is refused).
+# A selection cell (manifest `selection: SKILL`, the skill PR tests) runs one frozen selection request of SKILL: the free plan writes the set's
+# tasks once into $CT/selection-tasks/SKILL (bench.js cap select --write-tasks), and each run gets --extra-tasks that folder, --stop-on first-load
+# and --max-tool-calls 4, as cap trigger --mode live runs them; the report scores whether the skill loaded and prices a run.
 #
 #   bash run-ctx-test.sh [--test NAME] --plan   NAME is a plan file bench/suites/NAME.manifest.json (default context-fixes); each test has
 #                                        its own arms, cells, cap, folder (the manifest's folder) and lock. Free: builds and freezes the arms the first time (their only write), then prints the cells, the cap,
@@ -96,6 +100,7 @@ case "$TEST" in
   pr446-handoffs) CAP_MAX=500 ;;
   ctx-s4-s6) CAP_MAX=1450 ;;
   ctx-s1-s25) CAP_MAX=1050 ;;
+  skillpr-433-pilot) CAP_MAX=66 ;;
   *) CAP_MAX=0 ;;
 esac
 D314_FIX=0edff505f
@@ -127,6 +132,22 @@ ctx_build_arms() {
   done < <(node "$H" arms)
 }
 
+# ctx_selection_tasks: writes each selection skill's frozen requests as bench tasks into $CT/selection-tasks/SKILL (free; a written
+# folder is kept, so every run reads the same files), then stops when a selection cell's task is not there.
+ctx_selection_tasks() {
+  local s task why
+  while read -r s; do
+    [ -d "$CT/selection-tasks/$s" ] && continue
+    rm -rf "$CT/selection-tasks/$s.part"
+    node "$BENCH_JS" cap select --skill "$s" --write-tasks "$CT/selection-tasks/$s.part" --repo-root "$R" > /dev/null || stop "cannot write the selection tasks of $s"
+    mv "$CT/selection-tasks/$s.part" "$CT/selection-tasks/$s"
+  done < <(node "$H" selection-skills)
+  while read -r task s; do
+    [ -s "$CT/selection-tasks/$s/$task.json" ] || stop "no selection task $task in $CT/selection-tasks/$s"
+  done < <(node "$H" selection-cells)
+  return 0
+}
+
 # ctx_checks: every condition a paid run needs that does not change run to run; stops with the first failure.
 ctx_checks() {
   local why
@@ -140,7 +161,7 @@ ctx_checks() {
 
 # ctx_run TASK ARM REP: one paid run into $RUNS/TASK/ARM/rREP after the checks and the spend check.
 ctx_run() {
-  local task=$1 arm=$2 rep=$3 U here unknown left need lim floor cap tmo spec rc=0 why
+  local task=$1 arm=$2 rep=$3 U here unknown left need lim floor cap tmo spec rc=0 why sel
   local -a A=()
   U=$RUNS/$task/$arm/r$rep
   [ -e "$U.done" ] && return 0
@@ -168,6 +189,8 @@ ctx_run() {
     --isolate unshare --seed "$SEED" --model claude-sonnet-5.5 --effort high --agent-engine v3 --kiro-bin "$KBIN" --cache "$CACHE"
     --budget-credits "$left" --run-credit-limit "$lim" --run-credit-limit-mode hard --out "$U")
   tmo=$(node "$H" timeout "$task"); [ "$tmo" = - ] || A+=(--timeout-sec "$tmo")
+  sel=$(node "$H" selection "$task")
+  [ "$sel" = - ] || A+=(--extra-tasks "$CT/selection-tasks/$sel" --stop-on first-load --max-tool-calls 4)
   [ -f "$U/run-config.json" ] && A+=(--resume)
   mkdir -p "$(dirname "$U")"
   say "$task $arm r$rep: start (spent $here of $cap credits, hard run limit $lim)"
@@ -203,6 +226,7 @@ run_test() {
   exec 6> "$QUEUE_LOCK"; flock -n 6 || stop "the owner queue started again ($QUEUE_LOCK); nothing started"
   exec 9> "$OWN_LOCK"; flock -n 9 || stop "another prompt-fix step holds $OWN_LOCK; nothing started"
   ctx_checks
+  ctx_selection_tasks
   [ -s "$CT/bench-sha" ] || git -C "$R" rev-parse HEAD > "$CT/bench-sha"
   say "context-fix test: start (R $(git -C "$R" rev-parse --short HEAD 2> /dev/null), cap $(ctx_cap_of) credits, hard run limit $(limit 2) a run)"
   while read -r task arm rep; do ctx_run "$task" "$arm" "$rep" || break; done < <(node "$H" cells)
@@ -223,6 +247,8 @@ ctx_plan() {
   while read -r name _ _; do
     echo "arm $name: $(node -e "const p = require('$CT/arms/$name/plan.json'); console.log('variant hash ' + p.variantHash + ', tree hash ' + p.treeHash + ', draft ' + p.draft.slice(0, 9) + ', built at bench ' + p.benchSha.slice(0, 9))")"
   done < <(node "$H" arms)
+  ctx_selection_tasks
+  while read -r name; do echo "selection tasks: $name in $CT/selection-tasks/$name ($(find "$CT/selection-tasks/$name" -maxdepth 1 -name '*.json' | wc -l) requests of its frozen set; each run stops at its first skill load, at most 4 tool calls)"; done < <(node "$H" selection-skills)
   echo "arm konductor-adaptive-v5q (A/A): the frozen pass 9 arm, variant hash $(node -p "require('$V5Q/plan.json').variantHash.slice(0, 12)" 2> /dev/null || echo 'missing')"
   echo "order: $(node "$H" order)"
   echo "cells (task arm runs):"

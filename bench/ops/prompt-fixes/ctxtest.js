@@ -22,6 +22,9 @@
 //   node ctxtest.js after                        the folders of the tests this one runs after (manifest `after`: names or paths)
 //   node ctxtest.js rules-check CT BASE          for a manifest with rulesCheck: each specialist's rule lines in the pass 9 arm that
 //                                                its arm's installed text no longer holds (moved is fine, lost is listed)
+//   node ctxtest.js selection TASK               the skill of a selection cell's task (its frozen selection request), or "-"
+//   node ctxtest.js selection-skills             the skills whose selection tasks the test writes (cap select --write-tasks)
+//   node ctxtest.js selection-cells              one "task skill" line per selection task
 // RUNS is the test's runs folder (RUNS/TASK/ARM/rN); BASE is the frozen v5q folder (plan.json, runs/V5Q/TASK/ARM/rN).
 
 const fs = require('node:fs');
@@ -104,9 +107,18 @@ function spec(ct, base, name, m = M()) {
 /** The scenario folder of a pack task: t6-req-data-export is bench/scenarios/t6. */
 const scenarioOf = (task) => `bench/scenarios/${task.split('-')[0]}`;
 
+/**
+ * A selection cell (`selection: SKILL`) runs one request of the skill's frozen selection set (bench/cap/baselines/SKILL/selection.json)
+ * as the task `cap select --write-tasks` writes for it, stopped at the first skill load. These are the skill of a cell's task, or '-'
+ * for a pack task, and the skills whose tasks the test writes.
+ */
+const selectionOf = (task, m = M()) => m.cells.find((c) => c.task === task)?.selection ?? '-';
+const selectionSkills = (m = M()) => [...new Set(m.cells.map((c) => c.selection).filter(Boolean))];
+
 /** '' when every task's scenario folder at R is the one at the pass 9 bench commit, so its v5q runs stay the baseline; else why not. */
 function baseline(r, m = M()) {
-  const tasks = [...new Set(m.cells.map((c) => c.task))];
+  // A selection task has no scenario folder and no v5q run: both arms run it in this test.
+  const tasks = [...new Set(m.cells.filter((c) => !c.selection).map((c) => c.task))];
   for (const t of tasks) {
     // answers/ holds the spec probes' wrong answers (sign-spec-probes.sh), which no task run reads.
     const d = spawnSync('git', ['-C', r, 'diff', '--quiet', m.base.benchSha, 'HEAD', '--', scenarioOf(t), `:(exclude)${scenarioOf(t)}/answers`]);
@@ -245,9 +257,12 @@ function testFirst(resultFile) {
 
 /** The markdown report: per task, each arm's runs against the pass 9 and vanilla v5q runs. */
 function report(runs, base, r, m = M()) {
-  const tasks = [...new Set(m.cells.map((c) => c.task))];
-  const lines = [`# Context-fix test (${m.study})`, '', 'Hidden tests, credits and overhead per arm, means over finished runs. The pass 9 and vanilla rows are the v5q runs (the baseline); the A/A row is pass 9 run again in this test.', ''];
-  lines.push('| task | arm | runs | hidden tests % | credits | helper tool calls | repeat reads | results > 10 KB | skill KB |', '|---|---|---|---|---|---|---|---|---|');
+  const tasks = [...new Set(m.cells.filter((c) => !c.selection).map((c) => c.task))];
+  const lines = [`# Context-fix test (${m.study})`, ''];
+  if (tasks.length) {
+    lines.push('Hidden tests, credits and overhead per arm, means over finished runs. The pass 9 and vanilla rows are the v5q runs (the baseline); the A/A row is pass 9 run again in this test.', '');
+    lines.push('| task | arm | runs | hidden tests % | credits | helper tool calls | repeat reads | results > 10 KB | skill KB |', '|---|---|---|---|---|---|---|---|---|');
+  }
   const rowsOf = (task) => [
     ['vanilla (v5q)', cellDir(path.join(base, 'runs'), 'V5Q', task, m.base.vanilla)],
     ['pass 9 (v5q)', cellDir(path.join(base, 'runs'), 'V5Q', task, m.base.arm)],
@@ -278,7 +293,40 @@ function report(runs, base, r, m = M()) {
       lines.push(`| ${label} | ${res.length} | ${sc.tests.map((n) => `${res.filter((x) => x[n]).length} of ${res.length}`).join(' | ')} |`);
     }
   }
+  if (selectionSkills(m).length) lines.push(...selectionLines(runs, m));
   return `${lines.join('\n')}\n`;
+}
+
+/**
+ * The report section of the selection cells: per run whether the skill loaded (read as `cap trigger` reads a live run, trigger.js
+ * liveRows), per arm the load and none requests it got right, and the largest run's credits, which prices the full set (times 1.2).
+ */
+function selectionLines(runs, m) {
+  const { liveRows } = require('../../cap/trigger.js');
+  const f1 = (x) => (x === null || x === undefined ? 'n/a' : String(round1(x)));
+  const out = ['', '## Selection requests', '', 'One run a request and arm, stopped at the first skill load. Right: the skill loaded on a load request, or did not on a none request.', '',
+    '| skill | request | expect | arm | loaded it | others loaded | credits |', '|---|---|---|---|---|---|---|'];
+  const per = new Map();
+  const all = [];
+  for (const c of m.cells.filter((x) => x.selection)) {
+    for (const f of results(cellDir(runs, '', c.task, c.arm))) {
+      const res = JSON.parse(fs.readFileSync(f, 'utf8'));
+      if (typeof res.credits === 'number') all.push(res.credits);
+      const { rows, dropped } = liveRows([res], { kind: 'skill', name: c.selection });
+      if (!rows.length) { out.push(`| ${c.selection} | ${c.task} | - | ${c.arm} | not read (${Object.keys(dropped).filter((k) => dropped[k]).join(', ')}) | - | ${f1(res.credits)} |`); continue; }
+      const row = rows[0];
+      const a = per.get(c.arm) ?? { load: [0, 0], none: [0, 0], credits: [] };
+      a[row.expect][1]++;
+      if (row.expect === 'load' ? row.hit : !row.hit) a[row.expect][0]++;
+      if (typeof row.credits === 'number') a.credits.push(row.credits);
+      per.set(c.arm, a);
+      out.push(`| ${c.selection} | ${row.queryId} | ${row.expect} | ${c.arm} | ${row.hit ? 'yes' : 'no'} | ${row.fired.join(', ') || '-'} | ${f1(row.credits)} |`);
+    }
+  }
+  out.push('', '| arm | load right | none right | credits max | credits mean |', '|---|---|---|---|---|');
+  for (const [arm, a] of per) out.push(`| ${arm} | ${a.load[0]} of ${a.load[1]} | ${a.none[0]} of ${a.none[1]} | ${f1(a.credits.length ? Math.max(...a.credits) : null)} | ${f1(mean(a.credits))} |`);
+  if (all.length) out.push('', `Price: largest selection run ${f1(Math.max(...all))} credits; times 1.2: ${f1(Math.max(...all) * 1.2)} a run for the rest of the set.`);
+  return out;
 }
 
 /** The folders of the tests this one runs after: a manifest name (its `folder`) or an absolute path. */
@@ -328,10 +376,13 @@ function main(argv) {
   else if (cmd === 'after' && a.length === 0) for (const f of after(m)) console.log(f);
   else if (cmd === 'order' && a.length === 0) console.log(m.order === 'interleave' ? 'interleaved by run (rep 1 of every cell, then rep 2, ...)' : 'cell by cell');
   else if (cmd === 'rules-check' && a.length === 2) { const x = rulesCheck(a[0], a[1], m); if (x) console.log(x); }
-  else { console.error('usage: ctxtest.js cells | limits | arms | forecast | remaining RUNS | timeout TASK | freeze DIR NAME ARM HASH BENCH KSHA DRAFT | spec CT BASE NAME | check CT BASE | baseline R | stop RUNS BASE TASK ARM | drift RUNS BASE | report RUNS BASE R'); return 64; }
+  else if (cmd === 'selection' && a.length === 1) console.log(selectionOf(a[0], m));
+  else if (cmd === 'selection-skills' && a.length === 0) for (const s of selectionSkills(m)) console.log(s);
+  else if (cmd === 'selection-cells' && a.length === 0) for (const t of new Set(m.cells.filter((c) => c.selection).map((c) => `${c.task} ${c.selection}`))) console.log(t);
+  else { console.error('usage: ctxtest.js cells | limits | arms | forecast | remaining RUNS | timeout TASK | freeze DIR NAME ARM HASH BENCH KSHA DRAFT | spec CT BASE NAME | check CT BASE | baseline R | stop RUNS BASE TASK ARM | drift RUNS BASE | report RUNS BASE R | selection TASK | selection-skills | selection-cells'); return 64; }
   return 0;
 }
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report };
+module.exports = { selectionOf, selectionSkills, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report };

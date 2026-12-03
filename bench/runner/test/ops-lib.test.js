@@ -119,7 +119,7 @@ test('wait_free waits while its check names a reason, stops after WAIT_MAX, and 
 test('docker_mount_users: a path mounted by any container (running or stopped) is in use; a failed docker keeps it; no docker, nothing', () => {
   const { spawnSync } = require('node:child_process');
   const lib = path.join(__dirname, '..', '..', 'ops', 'lib.sh');
-  const d = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'dmu-'));
+  const d = mkScratch('ops-lib-dmu-');
   const dk = path.join(d, 'docker');
   // a stub docker: two containers (one stopped); konductor-quiet mounts /ws/worktrees/quiet-host, the other /var/tmp/x
   fs.writeFileSync(dk, '#!/bin/sh\n[ -n "$DK_FAIL" ] && exit 1\ncase "$1" in\n  ps) echo a1; echo b2 ;;\n  inspect) echo "/konductor-quiet /ws/worktrees/quiet-host /var/tmp/plant-counted-r2"; echo "/old-stopped /var/tmp/x" ;;\nesac\n', { mode: 0o755 });

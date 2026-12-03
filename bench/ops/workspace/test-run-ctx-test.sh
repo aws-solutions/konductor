@@ -5,7 +5,8 @@
 # lists the cells, the cap, the worst case and the arm hashes and writes no run; a manifest cap above 1,600 is refused; the paid path waits holding
 # no lock, then runs every cell in order with its arm, the hard limit, the seed and t6's timeout, holding the queue and prompt-fix locks, writes the
 # report (hidden tests, the t6 scope tests, overhead) and resumes with no call; the stop rule ends a cell; A/A drift stops the test; a cap stop ends
-# it partial with a PARTIAL report; a wrong kiro-cli sha, a changed arm tree and a pass 9 arm of another hash stop it; a bad argument exits 64.
+# it partial with a PARTIAL report; a wrong kiro-cli sha, a changed arm tree and a pass 9 arm of another hash stop it; a bad argument exits 64;
+# selection cells get their written tasks folder, --stop-on first-load and --max-tool-calls 4, and a missing selection task stops the test.
 #   bash test-run-ctx-test.sh
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -37,7 +38,12 @@ const fs = require('fs'); const path = require('path');
 const [cmd, ...rest] = process.argv.slice(2);
 const opt = (k) => { const i = rest.indexOf('--' + k); return i < 0 ? null : rest[i + 1]; };
 const held = (f) => !!f && require('child_process').spawnSync('flock', ['-n', f, 'true']).status !== 0;
-fs.appendFileSync(process.env.CALLS, `${cmd} qheld=${held(process.env.QLOCK) ? 'yes' : 'no'} oheld=${held(process.env.OLOCK) ? 'yes' : 'no'} suite=${opt('suite')} tasks=${opt('tasks')} arms=${opt('arms')} off=${opt('replicate-offset')} seed=${opt('seed')} timeout=${opt('timeout-sec')} limit=${opt('run-credit-limit')} mode=${opt('run-credit-limit-mode')} kiro=${opt('kiro-bin')}\n`);
+fs.appendFileSync(process.env.CALLS, `${cmd} qheld=${held(process.env.QLOCK) ? 'yes' : 'no'} oheld=${held(process.env.OLOCK) ? 'yes' : 'no'} suite=${opt('suite')} tasks=${opt('tasks')} arms=${opt('arms')} off=${opt('replicate-offset')} seed=${opt('seed')} timeout=${opt('timeout-sec')} limit=${opt('run-credit-limit')} mode=${opt('run-credit-limit-mode')} kiro=${opt('kiro-bin')} extra=${opt('extra-tasks')} stopon=${opt('stop-on')} mtc=${opt('max-tool-calls')} skill=${opt('skill')}\n`);
+if (cmd === 'cap' && rest[0] === 'select') {
+  // cap select --write-tasks DIR: one task file per id in FAKE_SEL_TASKS
+  const dir = opt('write-tasks'); fs.mkdirSync(dir, { recursive: true });
+  for (const id of String(process.env.FAKE_SEL_TASKS || '').split(',').filter(Boolean)) fs.writeFileSync(path.join(dir, id + '.json'), '{}');
+}
 if (cmd === 'run') {
   const out = opt('out'); fs.mkdirSync(out, { recursive: true });
   fs.writeFileSync(path.join(out, 'run-config.json'), '{}');
@@ -46,7 +52,10 @@ if (cmd === 'run') {
   const arm = String(opt('arms')).split('=')[0]; const task = opt('tasks');
   const d = path.join(out, arm, task, '1'); fs.mkdirSync(path.join(d, 'workspace', 'docs'), { recursive: true });
   const passed = (JSON.parse(process.env.FAKE_HIDDEN || '{}'))[arm] ?? 7;
-  fs.writeFileSync(path.join(d, 'result.json'), JSON.stringify({ armId: arm, taskId: task, credits, hiddenTests: { passed, total: 10 }, skillBytesLoaded: 2048 }));
+  // a selection task (trg-...): stopped at its first skill load, the skills FAKE_LOAD names for the arm
+  const sel = task.startsWith('trg-') ? { status: 'error', flags: ['earlyStopped'], capInvocation: {}, hiddenTests: null,
+    skillsLoaded: ((JSON.parse(process.env.FAKE_LOAD || '{}'))[arm] ?? []).map((name) => ({ name })), triggerQuery: { queryId: task.replace(/^trg-skill-s-/, ''), expect: task.includes('-load-') ? 'load' : 'none', rep: 1 } } : {};
+  fs.writeFileSync(path.join(d, 'result.json'), JSON.stringify({ armId: arm, taskId: task, credits, hiddenTests: { passed, total: 10 }, skillBytesLoaded: 2048, ...sel }));
   fs.writeFileSync(path.join(d, 'workspace', 'docs', 'requirements.md'), '# r\n');
   process.exit(Number(process.env.FAKE_EXIT || 0));
 }
@@ -70,7 +79,8 @@ fresh() {
 run() {
   R=$REPO CT=$CT S4=$S4 QDIR=$QDIR QUEUE_LOCK=$T/qlock REST_LOCK=$T/rest.lock RR=$RR RT=$RT DBROOT=$T/db OWN_LOCK=$T/lock HEAVY_LOCK=$T/heavy BENCH_JS=$T/bench.js KBIN=$T/kiro \
     KBIN_PIN=${KBIN_PIN_T:-$KSHA} CACHE=$T/cache CTX_MANIFEST=${MAN_T:-$T/manifest.json} REFS_REFUSED_FILE=$T/refused HOST_CHECK=0 GIT_CHECK=0 POLL_S=${POLL_T:-0} QWAIT_MAX=${QWAIT_T:-2} \
-    WAIT_MAX=0 WAIT_STEP=0 CALLS=$CALLS QLOCK=$T/qlock OLOCK=$T/lock FAKE_CREDITS=${FAKE_CREDITS:-3} FAKE_HIDDEN=${FAKE_HIDDEN:-} FAKE_EXIT=${FAKE_EXIT:-0} bash "$SUT" "$@" > "$T/out" 2>&1
+    WAIT_MAX=0 WAIT_STEP=0 CALLS=$CALLS QLOCK=$T/qlock OLOCK=$T/lock FAKE_CREDITS=${FAKE_CREDITS:-3} FAKE_HIDDEN=${FAKE_HIDDEN:-} FAKE_EXIT=${FAKE_EXIT:-0} \
+    FAKE_SEL_TASKS=${FAKE_SEL_TASKS:-} FAKE_LOAD=${FAKE_LOAD:-} bash "$SUT" "$@" > "$T/out" 2>&1
 }
 nruns() { grep -c '^run ' "$CALLS"; }
 touch "$T/rest.lock"
@@ -188,6 +198,27 @@ MAN_T=$T/manifest3.json run --plan; grep -q 'order: interleaved by run' "$T/out"
 # a test is named by its plan file: an unknown or malformed name is a usage error
 run --test no-such-test --plan; [ $? = 64 ] && grep -q 'no plan file' "$T/out" || fail "unknown test"
 run --test 'Bad/Name' --plan; [ $? = 64 ] || fail "bad test name"
+ok
+
+# 12. selection cells (the #433 pilot's shape): the plan writes the skill's frozen selection requests as tasks once (cap select --write-tasks
+#     into the test folder); each run gets that folder, --stop-on first-load and --max-tool-calls 4; the report scores the first loads;
+#     a cell whose task the folder lacks stops before any run
+SEL1=trg-skill-s-s-sel-load-0; SEL2=trg-skill-s-s-sel-none-1
+cat > "$T/manifest4.json" <<EOF
+{ "study": "stub4", "cap": 200, "runLimit": 10, "runFloor": 11, "forecastFactor": 1, "stopAfter": 2, "stopPoints": 10, "driftPoints": 10,
+  "base": { "arm": "konductor-adaptive-v5q", "vanilla": "vanilla", "variantHash": "$HASH", "benchSha": "040d3a11421bec977b8df348076ec448505cbb16" },
+  "arms": [ { "name": "ctx-a", "with": "v5q", "draft": "aaaa" } ],
+  "cells": [ { "arm": "konductor-adaptive-v5q", "task": "$SEL1", "runs": 1, "mean": 2, "selection": "s" }, { "arm": "ctx-a", "task": "$SEL1", "runs": 1, "mean": 2, "selection": "s" },
+             { "arm": "konductor-adaptive-v5q", "task": "$SEL2", "runs": 1, "mean": 2, "selection": "s" }, { "arm": "ctx-a", "task": "$SEL2", "runs": 1, "mean": 2, "selection": "s" } ],
+  "timeouts": {}, "scopeTests": {} }
+EOF
+fresh; MAN_T=$T/manifest4.json FAKE_SEL_TASKS=$SEL1,$SEL2 run --plan || fail "selection plan exit: $(tail -3 "$T/out")"
+grep -q "selection tasks: s in $CT/selection-tasks/s" "$T/out" && [ -s "$CT/selection-tasks/s/$SEL1.json" ] && [ "$(nruns)" = 0 ] || fail "selection plan: $(grep selection "$T/out")"
+grep -q '^cap qheld=no .* skill=s$' "$CALLS" || fail "cap select call: $(cat "$CALLS")"
+: > "$CALLS"; MAN_T=$T/manifest4.json FAKE_LOAD='{"ctx-a":["s"]}' FAKE_CREDITS=1.5 run --foreground || fail "selection run exit: $(tail -3 "$T/out")"
+[ "$(nruns)" = 4 ] && [ "$(grep -c "^run .* extra=$CT/selection-tasks/s stopon=first-load mtc=4 " "$CALLS")" = 4 ] && ! grep -q '^cap ' "$CALLS" || fail "selection runs: $(cat "$CALLS")"
+grep -q '| s | s-sel-load-0 | load | ctx-a | yes | - | 1.5 |' "$CT/report/report.md" && grep -q '| konductor-adaptive-v5q | 0 of 1 | 1 of 1 | 1.5 |' "$CT/report/report.md" || fail "selection report: $(cat "$CT/report/report.md")"
+fresh; MAN_T=$T/manifest4.json FAKE_SEL_TASKS=$SEL1 run --foreground; [ $? = 1 ] && grep -q "no selection task $SEL2" "$T/out" && [ "$(nruns)" = 0 ] || fail "missing selection task: $(tail -2 "$T/out")"
 ok
 
 echo "ALL PASS ($pass groups)"

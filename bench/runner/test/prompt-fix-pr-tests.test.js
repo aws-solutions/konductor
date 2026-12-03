@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// The #427 and #446 test plans (run-ctx-test.sh --test pr427-tdd / pr446-handoffs) and ctxtest.js's test-first and rules checks.
+// The #427, #446 and skill PR #433 pilot test plans (run-ctx-test.sh --test pr427-tdd / pr446-handoffs / skillpr-433-pilot), ctxtest.js's
+// test-first and rules checks, and its selection cells.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { tmp } = require('./helpers.js');
-const { cells, forecast, after, testFirst, rulesCheck } = require('../../ops/prompt-fixes/ctxtest.js');
+const { cells, forecast, after, testFirst, rulesCheck, baseline, report, selectionOf, selectionSkills } = require('../../ops/prompt-fixes/ctxtest.js');
+const { writeTasks } = require('../../cap/selection.js');
 
 const load = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../suites', `${n}.manifest.json`), 'utf8'));
 
@@ -63,4 +65,51 @@ test('rulesCheck: a line moved into another listed context file is kept; a dropp
   const m = { rulesCheck: { arm: 'a', agents: ['k-x'] } };
   assert.match(rulesCheck(ct(moved), planDir(p9), m), /k-x: every line .* ok/);
   assert.match(rulesCheck(ct(lost), planDir(p9), m), /k-x: 1 line\(s\) .*"Rule two\."/);
+});
+
+test('skillpr-433-pilot: 4 frozen selection requests (2 load, 2 none) on pass 9 and on #433, interleaved, cap 66, each next run counted at 16.5', () => {
+  const m = load('skillpr-433-pilot');
+  const c = cells(m);
+  assert.equal(c.length, 8);
+  assert.deepEqual(c.map(([, arm]) => arm), Array.from({ length: 8 }, (_, i) => (i % 2 ? 'skillpr-433' : 'konductor-adaptive-v5q')));
+  assert.equal(m.cap, 66);
+  assert.equal(m.runFloor, 16.5, '1.1 x the hard limit 15');
+  assert.ok(Math.floor(m.cap / m.runFloor) >= 4, 'two runs an arm are sure to start');
+  assert.ok(forecast(m).withFactor <= m.cap);
+  assert.deepEqual(after(m), ['/var/tmp/konductor-ctx-s1-s25-test']);
+  assert.equal(m.arms[0].draft, '57d2977c0469c1ef55c3207a832414ac4586092e');
+  // Every cell's task is one cap select --write-tasks makes from the skill's frozen set, and the kinds are 2 load and 2 none.
+  const kinds = [];
+  for (const s of selectionSkills(m)) {
+    const set = JSON.parse(fs.readFileSync(path.join(__dirname, '../../cap/baselines', s, 'selection.json'), 'utf8'));
+    const made = new Map(writeTasks({ name: s, set, dir: tmp() }).map((t) => [t.taskId, t.query.expect]));
+    for (const cell of m.cells.filter((x) => x.selection === s && x.arm === 'skillpr-433')) { assert.ok(made.has(cell.task), cell.task); kinds.push(made.get(cell.task)); }
+  }
+  assert.deepEqual(kinds.sort(), ['load', 'load', 'none', 'none']);
+  assert.equal(selectionOf(m.cells[0].task, m), 'design-quality-check');
+  assert.equal(selectionOf('t2-dr-rate-limits', m), '-');
+});
+
+test('selection cells: no pass 9 scenario baseline is asked of them, and the report scores each run by its first skill load', () => {
+  const runs = tmp();
+  const task = 'trg-skill-s-s-sel-load-0';
+  const m = { study: 'x', base: { arm: 'p9', vanilla: 'v', benchSha: 'nope' }, scopeTests: {}, cells: [
+    { arm: 'p9', task, runs: 1, mean: 1, selection: 's' }, { arm: 'a', task, runs: 1, mean: 1, selection: 's' },
+    { arm: 'p9', task: 'trg-skill-s-s-sel-none-1', runs: 1, mean: 1, selection: 's' }] };
+  assert.equal(baseline(tmp(), m), '', 'a selection task has no scenario folder to compare');
+  const put = (t, arm, queryId, expect, loaded, credits) => {
+    const d = path.join(runs, t, arm, 'r1', arm, t, '1');
+    fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(d, 'result.json'), JSON.stringify({ status: 'error', flags: ['earlyStopped'], credits, capInvocation: {}, skillsLoaded: loaded.map((name) => ({ name })), triggerQuery: { queryId, expect, rep: 1 } }));
+  };
+  put(task, 'p9', 'sel-load-0', 'load', ['other'], 1.2);
+  put(task, 'a', 'sel-load-0', 'load', ['s'], 2.5);
+  put('trg-skill-s-s-sel-none-1', 'p9', 'sel-none-1', 'none', [], 0.8);
+  const r = report(runs, tmp(), tmp(), m);
+  assert.match(r, /## Selection requests/);
+  assert.match(r, /\| s \| sel-load-0 \| load \| p9 \| no \| other \| 1\.2 \|/);
+  assert.match(r, /\| s \| sel-load-0 \| load \| a \| yes \| - \| 2\.5 \|/);
+  assert.match(r, /\| p9 \| 0 of 1 \| 1 of 1 \| 1\.2 \|/);
+  assert.match(r, /largest selection run 2\.5 credits; times 1\.2: 3 a run/);
+  assert.doesNotMatch(r, /\| hidden tests % \|/, 'no pack table when every cell is a selection cell');
 });
