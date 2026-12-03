@@ -284,8 +284,25 @@ and held to the file by their own drift tests. `library/k-verify` is the first
 shipped recipe with `run` checks: each one reads a one-line status file that the
 stage before it wrote, so a build, test or lint failure stops the run.
 
+`library/k-code-review-workflow` and `library/k-codebase-analysis` are ported
+the same way, from `agent-sops/k-code-review-workflow.sop.md` and
+`agent-sops/k-codebase-analysis.sop.md`, with their text in
+[`workflow-engine/library/k-code-review-workflow.yml`](../workflow-engine/library/k-code-review-workflow.yml)
+and
+[`workflow-engine/library/k-codebase-analysis.yml`](../workflow-engine/library/k-codebase-analysis.yml),
+embedded by `stub-api/core/library-code-review-workflow.ts` and
+`stub-api/core/library-codebase-analysis.ts` and held to the file by
+`stub-api/core/library-analysis-ports.test.ts`. The code review recipe names the
+review skill it loads per file category, as the adversarial one does, and leaves
+its own adversarial step to whoever runs that recipe next, writing the inputs for
+it to a handoff file. The analysis recipe writes each section to its own file and
+assembles them into one report at the end.
+
+The Library lists its ready entries first and its planned ones after, each group
+by name.
+
 The page calls `GET /api/library`, `GET /api/library/{name}` and
-`POST /api/library/{name}/copy`. The local stub serves the seven ready entries
+`POST /api/library/{name}/copy`. The local stub serves the nine ready entries
 ported from SOPs, plus the seven planned ones. A successful
 copy moves the session root to the new project recipe, which starts untrusted.
 Save, check, and run requests name the recipe the page shows; a stale page
