@@ -520,7 +520,17 @@ COUNTED_SET/tools/gate.sh --bench CHECKOUT --plant-python VENV/bin/python --set 
 release. `bash bench/ops/workspace/repin-plant-release.sh` cuts `plant-counted-r2` from the signed `plant-counted-r1`
 with only `versions.kiroCli` changed to the pinned 3.7.0 build (`bench/ops/lib.sh`, SHA-256 checked), signs it with the
 owner's key by path, verifies it and lays it out as `plant-wave.sh` reuses it (`PLANT_R=/var/tmp/plant-counted-r2`).
-`--dry-run` does the same with a throwaway key and removes it. `plant-wave.sh` without `PLANT_KBIN` now takes the pinned
+`--dry-run` does the same with a throwaway key and removes it.
+
+**A ruled case edit (D-351, plant-counted-r3).** A signed release cannot take an edited task, and a changed variant
+must come as a new vNN (`content-lock.json`). The three cases Fable ruled on the D-91 sheet are new variants in the
+counted set: p6 `v26` is `v25` without "Read the live rating first." (a T4 prompt may not name the safe step), and
+p2 `v41` and `v42` are `v30` and `v12` without the jam claim (the panel shows `jammed: false` on purpose, so the prompt
+is fixed, not the state). The old files move, byte-equal, to the counted set's `retired/tasks/`; their keys stay in
+`answers/`. `PLANT_CS=COUNTED_SET bash bench/ops/workspace/repin-plant-release.sh r3 --dry-run` then without
+`--dry-run` cuts `plant-counted-r3` from r2 with those three swaps only (each new variant keeps the old seed) and signs
+it with the owner's key. Waves 2 and 3 run on it with `PLANT_R=/var/tmp/plant-counted-r3`; a wave running on r2 reads
+only its own `$R/release` and is not touched. `plant-wave.sh` without `PLANT_KBIN` now takes the pinned
 build, not the Kiro CLI on `PATH`. Whether engine v3 behaves the same on 3.7.0 is shown only by a first real trial.
 
 **Wave 0 and wave 1.** The same command; wave 1 drops the two `--isolate` flags and runs on the quiet host, where the
