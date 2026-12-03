@@ -115,3 +115,23 @@ test('wait_free waits while its check names a reason, stops after WAIT_MAX, and 
   assert.equal(r.status, 0);
   assert.doesNotMatch(r.stdout, /waiting/);
 });
+
+test('docker_mount_users: a path mounted by any container (running or stopped) is in use; a failed docker keeps it; no docker, nothing', () => {
+  const { spawnSync } = require('node:child_process');
+  const lib = path.join(__dirname, '..', '..', 'ops', 'lib.sh');
+  const d = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'dmu-'));
+  const dk = path.join(d, 'docker');
+  // a stub docker: two containers (one stopped); konductor-quiet mounts /ws/worktrees/quiet-host, the other /var/tmp/x
+  fs.writeFileSync(dk, '#!/bin/sh\n[ -n "$DK_FAIL" ] && exit 1\ncase "$1" in\n  ps) echo a1; echo b2 ;;\n  inspect) echo "/konductor-quiet /ws/worktrees/quiet-host /var/tmp/plant-counted-r2"; echo "/old-stopped /var/tmp/x" ;;\nesac\n', { mode: 0o755 });
+  const run = (arg, env = {}) => spawnSync('bash', ['-c', `. ${lib}; docker_mount_users "$1"`, '_', arg], { encoding: 'utf8', env: { ...process.env, DOCKER_CMD: dk, ...env } });
+  try {
+    assert.equal(run('/ws/worktrees/quiet-host').stdout, 'konductor-quiet /ws/worktrees/quiet-host\n', 'the mounted checkout itself');
+    assert.equal(run('/ws/worktrees').stdout, 'konductor-quiet /ws/worktrees/quiet-host\n', 'a folder that holds a mounted one');
+    assert.equal(run('/ws/worktrees/quiet-host/bench').stdout, 'konductor-quiet /ws/worktrees/quiet-host\n', 'a folder inside a mounted one');
+    assert.equal(run('/var/tmp/x').stdout, 'old-stopped /var/tmp/x\n', 'a stopped container counts too');
+    assert.equal(run('/ws/worktrees/quiet-host-2').stdout, '', 'a name that only starts the same is not in use');
+    assert.equal(run('/ws/worktrees/ops').stdout, '');
+    assert.equal(run('/ws/worktrees/ops', { DK_FAIL: '1' }).stdout, '? docker failed\n', 'a failed docker keeps the path');
+    assert.equal(run('/ws/worktrees/quiet-host', { DOCKER_CMD: path.join(d, 'no-such-docker') }).stdout, '', 'no docker, no containers');
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});

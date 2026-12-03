@@ -64,6 +64,9 @@
 # names every call whose kiro-cli exit was not 0; a batch waits while study T's re-test runs), and worktrees/plant-runs moves 74855cfcb
 # to 387402af4, the same planned partial end on crew/mate/plant-runs-svc. The CC, OC and CA waiters run from it, so they are stopped first (see
 # PLANT_JOBS), the checkout moves by fast-forward, and they start again in order.
+# Ninth restart (2026-12-03 15:24 UTC: P4's wave 1 found the quiet-host container's /work/konductor empty, its host checkout removed).
+# After quiet-host.sh renew, debt-batches moves 27c4bb2ce to eea625a52: run-plant-wave1.sh stops early when that checkout is empty or
+# its plant-wave.sh differs (cmp) from the pin's. Only worktrees/debt-batches moves; P4 has not started its wave.
 # NEW_HASH is the pass 9 arm e978eb0f999a (built 2026-12-01 from the stack top 289ceaabc, PR 430; pass 8 57e487c3199a is retired and moves aside); NEW_Q and NEW_T hold it. The
 # owner runs this only after Fable's AGREE FREEZE of that hash; set to PENDING, the restart refuses.
 # Test overrides (each needs a test OWN_LOCK, D-332): RA_KP_TO, RA_KP_WORK (--switch-kp), RA_QSTART_WAIT, RA_OLD, RA_OLD_T, RA_NEW_Q, RA_NEW_T, RA_NEW_HASH, RA_FU,
@@ -81,7 +84,7 @@ OLD_T=${RA_OLD_T:-f85074435d36f6488f97699ce5ed89e2d1975c75}
 NEW_Q=${RA_NEW_Q:-f61f2a81c9441d91be12c19c1192436a6beda416}
 NEW_T=${RA_NEW_T:-0e893a58834480d66be191aa30c35380aff093ad}
 NEW_R=${RA_NEW_R:-5d70d484c946b5c6f268155f8de18625fd1389e0}
-NEW_DB=${RA_NEW_DB:-27c4bb2ce1a58ea95686558b50bad09b70981b0e}
+NEW_DB=${RA_NEW_DB:-eea625a523f47ce05178deeb6a3a086ff4f05a93}
 NEW_PR=${RA_NEW_PR:-387402af45a71182444c03f0bdad5dd74f08487f}
 # RA_SAFE: the files a move may change under a study's finished runs (the kiro-cli preflight retry), one extended regex.
 RA_SAFE='^bench/(plugins/kiro-cli/harness[.]js|runner/lib/login-check[.]js|runner/lib/transient[.]js|runner/test/kiro-preflight-retry[.]test[.]js|sdk/index[.]js)$'

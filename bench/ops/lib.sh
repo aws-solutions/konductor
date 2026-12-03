@@ -97,6 +97,25 @@ wait_free() {
   done
 }
 
+# docker_mount_users PATH: one "CONTAINER SOURCE" line for each container of `docker ps -a` (running or stopped) with a bind
+# mount whose host source is PATH, inside it, or holds it. A worktree cleanup counts any line as "in use": a container is no
+# host process, and removing its mounted checkout left /work/konductor empty in konductor-quiet (2026-12-03, P4 stopped).
+# Without a docker command there are no containers and nothing is printed; when docker fails, one "? docker failed" line, so
+# the caller keeps the path. DOCKER_CMD stands in for docker (tests).
+docker_mount_users() {
+  dk=${DOCKER_CMD:-docker}
+  command -v "$dk" > /dev/null 2>&1 || return 0
+  ids=$("$dk" ps -aq 2> /dev/null) || { echo "? docker failed"; return 0; }
+  [ -n "$ids" ] || return 0
+  # shellcheck disable=SC2086
+  mounts=$("$dk" inspect -f '{{.Name}}{{range .Mounts}} {{.Source}}{{end}}' $ids 2> /dev/null) || { echo "? docker failed"; return 0; }
+  printf '%s\n' "$mounts" | while read -r cn srcs; do
+    for s in $srcs; do
+      case "$s/" in "${1%/}"/*) echo "${cn#/} $s" ;; *) case "${1%/}/" in "$s"/*) echo "${cn#/} $s" ;; esac ;; esac
+    done
+  done
+}
+
 # The paid queue a late study runs after (run-ctx-test.sh and run-rerun-v5.sh). The caller sets QUEUE_LOCK, REST_LOCK, OWN_LOCK, QW_RR
 # (study R's folder), QW_RT (study T's), DBROOT and CHAIN_BATCHES (the restart chain's batches), TEST_DIRS (the folders of the tests
 # to run after), POLL_S and QWAIT_MAX (0: no limit). Each job holds FOLDER/wait.lock while it waits or runs.

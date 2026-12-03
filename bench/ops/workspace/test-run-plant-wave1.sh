@@ -26,6 +26,8 @@ case "$1 $2" in
   "container inspect") [ "${DK_DOWN:-0}" = 1 ] && exit 1; echo true; exit 0 ;;
 esac
 case "$*" in *"test -f /work/konductor/bench/scripts/plant-wave.sh"*) [ "${DK_NOWAVE:-0}" = 1 ] && exit 1; exit 0 ;; esac
+# the container's plant-wave.sh: the batch pin's own copy, or another text with DK_OTHERWAVE=1
+case "$*" in *"cat /work/konductor/bench/scripts/plant-wave.sh"*) [ "${DK_OTHERWAVE:-0}" = 1 ] && { echo "# another plant-wave.sh"; exit 0; }; cat "$PIN_WAVE"; exit 0 ;; esac
 case "$*" in
   *"plant-wave.sh 1 --plan"*) echo "part main: 35 tasks x 2 arms x 1 replicate = ${DK_TRIALS:-70} trials; ceiling 45 credits; expected about 25.9 credits"
     echo "wave 1 total: ${DK_TRIALS:-70} trials, ceiling ${DK_CAP:-45} credits, expected about 25.9 credits (pilot mean 0.37 a trial)" ;;
@@ -40,6 +42,7 @@ cat > "$T/qh.sh" <<'S'
 #!/usr/bin/env bash
 "$QH_DOCKER" exec konductor-quiet bash -lc "node bench.js plant-host-check"
 S
+export PIN_WAVE="$SELF/../../scripts/plant-wave.sh"
 export CALLS="$T/calls.log" KSHA W1_R="$T/r" W1_DOCKER="$T/docker" W1_QH="$T/qh.sh" W1_LOCK="$T/lock" W1_LEDGER="$T/ledger.tsv" \
   W1_KIRO_BIN="$T/kiro" W1_KIRO_SHA="$KSHA"
 run() { : > "$CALLS"; bash "$SCRIPT" "$@" > "$T/out.txt" 2>&1; }
@@ -61,6 +64,9 @@ DK_DOWN=1 run; [ $? = 1 ] && grep -q 'not running' "$T/out.txt" && [ "$(paid_cal
 # the container's /work/konductor is empty (its host checkout was removed, 2026-12-03): a clear stop that says to renew it
 DK_NOWAVE=1 run; [ $? = 1 ] && grep -q "has no bench/scripts/plant-wave.sh: its host checkout was removed or moved; recreate it, then bash quiet-host.sh renew" "$T/out.txt" \
   && [ "$(paid_calls)" = 0 ] && ok "an empty /work/konductor refused with the renew step" || { bad "empty checkout"; cat "$T/out.txt"; }
+# a container plant-wave.sh that is not the batch pin's copy (cmp) is refused too (Fable, 2026-12-03)
+DK_OTHERWAVE=1 run; [ $? = 1 ] && grep -q "plant-wave.sh differs from the batch pin's" "$T/out.txt" && [ "$(paid_calls)" = 0 ] \
+  && ok "another plant-wave.sh in the container refused" || { bad "plant-wave.sh differs"; cat "$T/out.txt"; }
 DK_CAP=60 run; [ $? = 1 ] && grep -q 'is not 70 trials with cap 45' "$T/out.txt" && [ "$(paid_calls)" = 0 ] && ok "another cap refused" || bad "cap in plan"
 DK_TRIALS=71 run; [ $? = 1 ] && [ "$(paid_calls)" = 0 ] && ok "another trial count refused" || bad "trials in plan"
 W1_KIRO_SHA=deadbeef run; [ $? = 1 ] && grep -q 'not the pinned kiro-cli' "$T/out.txt" && [ "$(paid_calls)" = 0 ] && ok "host kiro-cli pin refused" || bad "host pin"
