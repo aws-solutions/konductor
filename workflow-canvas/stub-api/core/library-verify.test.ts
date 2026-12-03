@@ -76,7 +76,7 @@ describe('the shipped verification workflow', () => {
     ]);
   });
 
-  it('gives every stage to k-developer, the one agent with a shell', () => {
+  it('gives every stage to k-developer, which runs build, test and lint commands', () => {
     const agents = checked.view?.stages.map((stage) => stage.agent) ?? [];
     expect(agents).toEqual(Array.from({ length: 6 }, () => 'k-developer'));
   });
@@ -163,8 +163,8 @@ describe('the shipped verification workflow', () => {
       report: 'verification-evidence.md',
     });
 
-    // The evidence report is assembled from the logs, never from the status
-    // lines the checks read.
+    // The logs carry the commands and counts. `{lint.status}` is read only
+    // to tell a skipped lint from a failed one.
     const evidence = byName.get('evidence')?.prompt ?? '';
     for (const log of ['build', 'tests', 'lint']) {
       expect(evidence).toContain(`{${log}.log}`);

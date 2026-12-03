@@ -492,8 +492,8 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   dropped. Gathering runs on `k-developer` and the three stages that judge what was gathered run on `k-architect`,
   which is the agent Step 3 escalates to. No stage of either port declares `outcome`, for the reason 11a gives.
   The canvas stub serves both ports' text for their Library rows, with a test holding each embedded copy
-  byte-identical to its file, and the Library now advertises all ten SOPs that are workflows, seven of them
-  planned, each planned row with one sentence saying what it waits for. `about-konductor` and `k-delegate` are not
+  byte-identical to its file, and the Library now advertises every ported SOP as a ready row and seven more as
+  planned rows, each planned row with one sentence saying what it waits for. `about-konductor` and `k-delegate` are not
   advertised: neither is a workflow.
   `core/tests/library_search_ports.rs` holds each SOP's steps to a stage or to a written reason, holds every stage to
   an agent that can write and to declaring and referencing its own outputs, holds each scoped search to reading the
@@ -504,9 +504,10 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   find-slop, clean, review, report) and `workflow-engine/library/k-pre-cr-critique.yml` (six stages: resolve, gather,
   critique, resolve-issues, finalize, present). Every stage of both runs on `k-developer`: both SOPs are its own, the
   cleanup port's Step 4 skills (`backend-review` and `frontend-review`) are its alone, and neither SOP asks for an
-  independent checker, so neither port splits the personas the way the review port does. The format has no key for
-  ending a run early, so each port's "stop if there is nothing in scope" becomes one `Scope status:` line that one
-  stage writes and every later stage carries, and a run with nothing to do writes a report or a critique document that
+  independent checker, so neither port splits the personas the way the review port does. The critique SOP stops when
+  nothing is in scope and the format has no key for ending a run early, so that stop becomes one `Scope status:` line
+  that one stage writes and every later stage carries; the cleanup SOP has no early stop and its port adds the same
+  line, and a run with nothing to do writes a report or a critique document that
   says so rather than one whose zero counts read as a clean result. The cleanup port carries which review skill ran on
   its own `Review skills run:` line, because its SOP skips a file type that neither skill covers. It is also the first
   shipped port that changes source files, and the key that would let it declare which files a run may change belongs
@@ -601,8 +602,8 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   report heading and each pinned rating out of the SOP that writes it rather than copying it, holds the analysis
   refusal to a check whose status file its own stage declares, and holds each stage prompt to a golden file. It
   touches no engine source. The canvas stub serves both ports' text for two more ready Library rows, held
-  byte-identical to their files by their own test, and the Library's nine ready rows are listed before its seven
-  planned ones, each group by name. Left for the engine: the same list the plan and verification ports leave, for
+  byte-identical to their files by their own test, and the Library's ready rows are listed before its planned
+  ones, each group by name. Left for the engine: the same list the plan and verification ports leave, for
   these two files, including a review run with no backend files and an analysis run against a path that holds no
   source.
 - **The ports still to write:** `k-test-coverage-review` is ready to port. The seven planned Library rows wait

@@ -230,7 +230,7 @@ describe('the Library rows of this release', () => {
 
     expect(planned).toHaveLength(7);
     for (const entry of planned) {
-      expect(entry.waits).toMatch(/^The workflow needs .+\.$/);
+      expect(entry.waits).toMatch(/^The recipe needs .+\.$/);
       expect(entry.text).toBeUndefined();
     }
   });
