@@ -237,7 +237,7 @@ pub(crate) fn append_missing(
         }
         let at_ms = match body {
             EventBody::RunFinished { .. } => run.finished_at.unwrap_or(whole_second(now_ms)),
-            EventBody::StageState { .. } => whole_second(now_ms),
+            EventBody::StageState { .. } | EventBody::Console { .. } => whole_second(now_ms),
         };
         let event = Event { seq, at_ms, body };
         let text = format!("{prefix}{}\n", to_line(&event));

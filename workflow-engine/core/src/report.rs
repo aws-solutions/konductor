@@ -86,10 +86,63 @@ pub fn quote(text: &str) -> String {
     }
 }
 
-const NOT_SHOWN: &str = "(not shown)";
+pub(crate) const NOT_SHOWN: &str = "(not shown)";
+
+/// A character that a credential is made of: a letter, a digit, or one of `+ / _ -`. A `=` is not in the set, because
+/// console text ends a token at it, so a base64 padding never reaches the test.
+pub(crate) fn is_key_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || matches!(c, '+' | '/' | '_' | '-')
+}
+
+/// Whether one token of console text may be a credential. A message quotes with [`quote`], which shows only short plain
+/// values. Console text keeps its words, paths and URLs, so this asks only the secret questions, of a token that
+/// has no control characters and no punctuation at either end:
+/// - it has the shape of a known credential: `AKIA` or `ASIA` and 16 or more key characters, `xox`, a letter and `-`,
+///   `sk-` and 20 or more key characters, or `ghp_`, `gho_`, `ghs_`, `github_pat_` or `eyJ` and anything after it. A
+///   word that only starts like one, such as `Asia`, `xoxo` or `sk-learn`, is not hidden;
+/// - or it has 20 or more characters that are all key characters, with a digit and a letter. A token with a `/` also
+///   needs an upper case letter, a lower case letter and a digit, because a path is usually all lower case and a key
+///   is not. A dot is outside the set, so a file name or a host name never matches.
+pub(crate) fn looks_like_secret(token: &str) -> bool {
+    has_key_prefix(token) || has_key_shape(token)
+}
+
+/// The prefixes are matched in the letter case that the services use, so a word such as `eyjafjallajokull` is not taken
+/// for a token.
+fn has_key_prefix(token: &str) -> bool {
+    let key_tail =
+        |tail: &str, least: usize| tail.chars().count() >= least && tail.chars().all(is_key_char);
+    if let Some(tail) = token
+        .strip_prefix("AKIA")
+        .or_else(|| token.strip_prefix("ASIA"))
+    {
+        return key_tail(tail, 16);
+    }
+    if let Some(tail) = token.strip_prefix("sk-") {
+        return key_tail(tail, 20);
+    }
+    if let Some(tail) = token.strip_prefix("xox") {
+        let mut chars = tail.chars();
+        return chars.next().is_some_and(|c| c.is_ascii_lowercase()) && chars.next() == Some('-');
+    }
+    ["ghp_", "gho_", "ghs_", "github_pat_", "eyJ"]
+        .iter()
+        .any(|prefix| token.starts_with(prefix))
+}
+
+fn has_key_shape(token: &str) -> bool {
+    if token.chars().count() < 20 || !token.chars().all(is_key_char) {
+        return false;
+    }
+    let has = |test: fn(&char) -> bool| token.chars().any(|c| test(&c));
+    if !has(char::is_ascii_digit) || !has(char::is_ascii_alphabetic) {
+        return false;
+    }
+    !token.contains('/') || (has(char::is_ascii_uppercase) && has(char::is_ascii_lowercase))
+}
 
 // Prefixes that credentials of well-known services start with.
-fn has_secret_prefix(text: &str) -> bool {
+pub(crate) fn has_secret_prefix(text: &str) -> bool {
     let lower = text.to_ascii_lowercase();
     [
         "akia",
