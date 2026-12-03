@@ -109,11 +109,15 @@ fn is_divergence(name: &str) -> bool {
     KNOWN_DIVERGENCES.iter().any(|(case, _)| *case == name)
 }
 
+/// A file of the folder that is not a case: the paths that both loaders' path rules are held to.
+const NOT_A_CASE: &str = "path-vectors.json";
+
 /// The names of the files in the corpus folder with this ending, without the ending.
 fn stems(suffix: &str, not_suffix: Option<&str>) -> std::collections::BTreeSet<String> {
     fs::read_dir(corpus_dir())
         .expect("the corpus folder")
         .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .filter(|name| name != NOT_A_CASE)
         .filter(|name| {
             name.ends_with(suffix) && not_suffix.is_none_or(|other| !name.ends_with(other))
         })
@@ -207,6 +211,7 @@ fn every_diagnostic_code_is_in_the_corpus() {
         let path = entry.unwrap().path();
         if path.extension().is_some_and(|e| e == "json")
             && !path.to_string_lossy().ends_with(".rust.json")
+            && path.file_name().is_some_and(|name| name != NOT_A_CASE)
         {
             let value = json::parse(&fs::read_to_string(&path).unwrap()).unwrap();
             for d in value.get("diagnostics").and_then(Json::as_array).unwrap() {

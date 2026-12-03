@@ -1,11 +1,116 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Names, versions and paths.
 
+use std::fs;
+use std::path::PathBuf;
+
+use workflow_core::json::{self, Json};
 use workflow_core::reference::{parse_reference, Reference, ReferenceError};
 use workflow_core::rules::{
-    code_points, is_name, is_reserved_stage_name, is_semver, path_problem, template_references,
-    PathProblem,
+    code_points, is_name, is_output_name, is_param_name, is_reserved_stage_name, is_semver,
+    path_problem, template_references, PathProblem, NAME, OUTPUT_NAME, PARAM_NAME, PATH_PATTERN,
 };
+
+fn canvas_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../workflow-canvas/api")
+}
+
+/// The `pattern` of a schema in the contract, read from the file as text.
+fn contract_pattern(schema: &str) -> String {
+    let text = fs::read_to_string(canvas_dir().join("openapi.yaml")).unwrap();
+    let header = format!("    {schema}:");
+    let mut lines = text.lines().skip_while(|line| *line != header);
+    assert!(lines.next().is_some(), "{schema} is not in the contract");
+    let line = lines
+        .take_while(|line| line.starts_with("      "))
+        .find_map(|line| line.trim_start().strip_prefix("pattern: "))
+        .unwrap_or_else(|| panic!("{schema} has no pattern"));
+    line.trim_matches('\'').to_string()
+}
+
+#[test]
+fn the_name_patterns_equal_the_patterns_of_the_contract() {
+    assert_eq!(NAME.pattern(), contract_pattern("Name"));
+    assert_eq!(OUTPUT_NAME.pattern(), contract_pattern("OutputName"));
+    assert_eq!(PARAM_NAME.pattern(), contract_pattern("ParamName"));
+    assert_eq!(PATH_PATTERN, contract_pattern("Path"));
+}
+
+#[test]
+fn an_output_name_starts_with_a_letter_and_a_param_name_allows_underscores() {
+    let long_ok = "a".repeat(64);
+    let long_bad = "a".repeat(65);
+    for good in ["a", "a1", "a-b", "design", "diff-input", long_ok.as_str()] {
+        assert!(is_output_name(good), "{good}");
+    }
+    for bad in [
+        "",
+        "1a",
+        "-a",
+        "a_b",
+        "A",
+        "é",
+        "a b",
+        "a\n",
+        long_bad.as_str(),
+    ] {
+        assert!(!is_output_name(bad), "{bad:?}");
+    }
+    for good in ["a", "a1", "a_b", "diff_input", "pr_url", long_ok.as_str()] {
+        assert!(is_param_name(good), "{good}");
+    }
+    for bad in [
+        "",
+        "1a",
+        "_a",
+        "a-b",
+        "A",
+        "é",
+        "a b",
+        "a\n",
+        long_bad.as_str(),
+    ] {
+        assert!(!is_param_name(bad), "{bad:?}");
+    }
+}
+
+#[test]
+fn the_three_name_kinds_differ_only_where_the_table_says() {
+    // A stage may be named `1`, a name for an output or a param may not.
+    assert!(is_name("1") && !is_output_name("1") && !is_param_name("1"));
+    assert!(is_name("a-b") && is_output_name("a-b") && !is_param_name("a-b"));
+    assert!(!is_name("a_b") && !is_output_name("a_b") && is_param_name("a_b"));
+    for rule in [NAME, OUTPUT_NAME, PARAM_NAME] {
+        assert_eq!(rule.max_chars, 64);
+    }
+    assert_eq!(
+        NAME.rule,
+        "must use lower-case letters, digits and hyphens, start with a letter or digit, and have at most 64 characters"
+    );
+    assert_eq!(
+        OUTPUT_NAME.rule,
+        "must use lower-case letters, digits and hyphens, start with a letter, and have at most 64 characters"
+    );
+    assert_eq!(
+        PARAM_NAME.rule,
+        "must use lower-case letters, digits and underscores, start with a letter, and have at most 64 characters"
+    );
+}
+
+#[test]
+fn path_problem_agrees_with_the_shared_vectors() {
+    let text = fs::read_to_string(canvas_dir().join("corpus/path-vectors.json")).unwrap();
+    let file = json::parse(&text).unwrap();
+    let vectors = file.get("vectors").and_then(Json::as_array).unwrap();
+    assert!(vectors.len() > 40, "{} vectors", vectors.len());
+    for vector in vectors {
+        let path = vector.get("path").and_then(Json::as_str).unwrap();
+        let Some(Json::Bool(valid)) = vector.get("valid") else {
+            panic!("{path:?} has no valid flag");
+        };
+        assert_eq!(path_problem(path).is_none(), *valid, "{path:?}");
+    }
+}
 
 #[test]
 fn a_name_follows_the_pattern_of_the_spec() {
