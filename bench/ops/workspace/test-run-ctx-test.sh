@@ -77,10 +77,10 @@ fresh() {
   for r in 1 2 3; do baseline_run t6-req-data-export konductor-adaptive-v5q $r 7; baseline_run t6-req-data-export vanilla $r 8; baseline_run t2-dr-rate-limits konductor-adaptive-v5q $r 6; done
 }
 run() {
-  R=$REPO CT=$CT S4=$S4 QDIR=$QDIR QUEUE_LOCK=$T/qlock REST_LOCK=$T/rest.lock RR=$RR RT=$RT DBROOT=$T/db OWN_LOCK=$T/lock HEAVY_LOCK=$T/heavy BENCH_JS=$T/bench.js KBIN=$T/kiro \
+  R=$REPO CT=${CT_T:-$CT} S4=$S4 QDIR=$QDIR QUEUE_LOCK=$T/qlock REST_LOCK=$T/rest.lock RR=$RR RT=$RT DBROOT=$T/db OWN_LOCK=$T/lock HEAVY_LOCK=$T/heavy BENCH_JS=$T/bench.js KBIN=$T/kiro \
     KBIN_PIN=${KBIN_PIN_T:-$KSHA} CACHE=$T/cache CTX_MANIFEST=${MAN_T:-$T/manifest.json} REFS_REFUSED_FILE=$T/refused HOST_CHECK=0 GIT_CHECK=0 POLL_S=${POLL_T:-0} QWAIT_MAX=${QWAIT_T:-2} \
     WAIT_MAX=0 WAIT_STEP=0 CALLS=$CALLS QLOCK=$T/qlock OLOCK=$T/lock FAKE_CREDITS=${FAKE_CREDITS:-3} FAKE_HIDDEN=${FAKE_HIDDEN:-} FAKE_EXIT=${FAKE_EXIT:-0} \
-    FAKE_SEL_TASKS=${FAKE_SEL_TASKS:-} FAKE_LOAD=${FAKE_LOAD:-} bash "$SUT" "$@" > "$T/out" 2>&1
+    FAKE_SEL_TASKS=${FAKE_SEL_TASKS:-} FAKE_LOAD=${FAKE_LOAD:-} bash "$SUT" "$@" > "${OUT_T:-$T/out}" 2>&1
 }
 nruns() { grep -c '^run ' "$CALLS"; }
 touch "$T/rest.lock"
@@ -262,6 +262,33 @@ ok
 node -e 'const m = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); m.arms.push({ name: "ctx-c", with: "v5q", draft: "" }); require("fs").writeFileSync(process.argv[2], JSON.stringify(m))' "$T/manifest.json" "$T/manifest9.json"
 fresh; MAN_T=$T/manifest9.json run --plan; rc=$?
 [ "$rc" = 1 ] && grep -q 'arm ctx-c has no draft commit yet: set its draft in the plan file' "$T/out" && [ ! -s "$CALLS" ] && [ ! -e "$CT/arms/ctx-c" ] || fail "empty draft: rc $rc; $(tail -2 "$T/out")"
+ok
+
+# 17. four chained tests started at the same moment (the owner's 21:28 restart of skillpr-433-pilot, -433-full, -435, -436): q2 runs
+#     after q1, q3 after q2, q4 after q3. Each one's lock check took the prompt-fix lock for an instant, so the first test's own take of
+#     it failed ('another prompt-fix step holds ...') and the next stopped on 'ended without its report'. Now none stops: each waits
+#     for the one before it, and all four run, in order, to their reports. Every folder holds a stale wait.lock, as after the 19:3x stops.
+fresh
+for i in 1 2 3 4; do
+  rm -rf "$T/q$i"; mkdir -p "$T/q$i"; : > "$T/q$i/wait.lock"
+  node -e 'const m = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); Object.assign(m, { arms: [m.arms[0]], cells: [{ arm: "ctx-a", task: "t2-dr-rate-limits", runs: 1, mean: 5 }], after: process.argv[3] ? [process.argv[3]] : [], scopeTests: {}, timeouts: {} }); require("fs").writeFileSync(process.argv[2], JSON.stringify(m))' "$T/manifest.json" "$T/mq$i.json" "$([ "$i" = 1 ] || echo "$T/q$((i - 1))")"
+  CTX_MANIFEST=$T/mq$i.json node "$H" freeze "$T/q$i/arms" ctx-a "ctx-a=dir:$T/trees/a" h1 b1 k aaaa > /dev/null
+done
+# The waiters' lock checks, made sure: a loop takes the prompt-fix lock for 20 ms out of every 40 the whole time. And q1 starts last,
+# half a second after the others, so they first see its stale wait.lock unheld with no report, as q1 has not taken it yet.
+( while :; do flock -n "$T/lock" sleep 0.02; sleep 0.02; done ) & PROBE=$!
+pids=
+for i in 2 3 4 1; do
+  [ "$i" = 1 ] && sleep 0.5
+  CT_T=$T/q$i OUT_T=$T/out$i MAN_T=$T/mq$i.json POLL_T=1 QWAIT_T=60 run --foreground & pids="$pids $!"
+done
+rcs=; for p in $pids; do wait "$p"; rcs="$rcs $?"; done
+kill "$PROBE"; wait "$PROBE" 2> /dev/null
+[ "$rcs" = " 0 0 0 0" ] || fail "four at once: exits$rcs; $(for i in 1 2 3 4; do grep -h STOP "$T/out$i"; done | head -4)"
+! grep -q 'STOP' "$T/out1" "$T/out2" "$T/out3" "$T/out4" || fail "four at once: a STOP line: $(grep -h STOP "$T"/out[1-4] | head -2)"
+for i in 1 2 3 4; do [ -s "$T/q$i/report/report.md" ] || fail "four at once: q$i has no report"; done
+for i in 2 3 4; do [ "$T/q$((i - 1))/report/report.md" -ot "$T/q$i/report/report.md" ] || fail "q$i ended before q$((i - 1)): $(head -2 "$T/out$i")"; done
+[ "$(nruns)" = 4 ] || fail "four at once: $(nruns) runs"
 ok
 
 echo "ALL PASS ($pass groups)"

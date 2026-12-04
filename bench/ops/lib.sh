@@ -140,17 +140,24 @@ script_path_users() {
 # held_lock FILE: true when FILE exists and another process holds a lock on it.
 held_lock() { [ -e "$1" ] && ! flock -n "$1" true 2> /dev/null; }
 # queue_busy: what is still waiting or running (the owner queue, the study chain, another prompt-fix step, studies R and T, the batches,
-# the tests), comma-joined; empty when all are free.
+# the tests), comma-joined; empty when all are free. The tests to run after come first, alone: while one of them waits or runs, the
+# other locks are not checked, so a job behind an unfinished test never takes the prompt-fix lock, not even for held_lock's instant.
 queue_busy() {
   why=
+  for b in $TEST_DIRS; do held_lock "$b/wait.lock" && why="${why:+$why, }the test in $b"; done
+  [ -z "$why" ] || { echo "$why"; return 0; }
   held_lock "$QUEUE_LOCK" && why="the owner queue"
   held_lock "$REST_LOCK" && why="${why:+$why, }the study chain"
   held_lock "$OWN_LOCK" && why="${why:+$why, }another prompt-fix step ($OWN_LOCK)"
   held_lock "$QW_RR/wait.lock" && why="${why:+$why, }study R"
   held_lock "$QW_RT/wait.lock" && why="${why:+$why, }study T"
   for b in $CHAIN_BATCHES; do held_lock "$DBROOT/$b/wait.lock" && why="${why:+$why, }batch $b"; done
-  for b in $TEST_DIRS; do held_lock "$b/wait.lock" && why="${why:+$why, }the test in $b"; done
   echo "$why"
+}
+# tests_unreported: true when a test to run after has no report yet (done or not, started or not).
+tests_unreported() {
+  for b in $TEST_DIRS; do [ -s "$b/report/report.md" ] || return 0; done
+  return 1
 }
 # queue_chain_why: empty when every queue job that started (its wait lock file exists) is done: study R with its report, study T with
 # its report or its gate's refusal, a batch with its done mark, a test with its report; else the first that stopped. Not busy is not
@@ -162,10 +169,19 @@ queue_chain_why() {
   for b in $TEST_DIRS; do [ ! -e "$b/wait.lock" ] || [ -s "$b/report/report.md" ] || { echo "the test in $b ended without its report"; return 0; }; done
   return 0
 }
-# queue_wait: waits, holding no lock, until queue_busy is empty, then stops when a queue job ended without being done.
+# queue_wait: waits, holding no lock, until queue_busy is empty, then stops when a queue job ended without being done. Jobs started at
+# the same moment (the owner's 2026-12-04 21:28 restart) may find a test they run after not yet holding its lock, with a stale
+# wait.lock and no report: so with a test unreported it looks once more, one poll later, before it goes on or stops.
 queue_wait() {
-  qn=0
-  while qb=$(queue_busy); [ -n "$qb" ]; do
+  qn=0; looked=0
+  while :; do
+    qb=$(queue_busy)
+    if [ -z "$qb" ]; then
+      { [ "$looked" = 1 ] || ! tests_unreported; } && break
+      looked=1; qb="the tests it runs after to start (looking once more)"
+    else
+      looked=0
+    fi
     { [ "$qn" = 0 ] || [ $((qn % 12)) = 0 ]; } && say "waiting for $qb; checking every ${POLL_S}s"
     qn=$((qn + 1))
     [ "$QWAIT_MAX" = 0 ] || [ "$qn" -le "$QWAIT_MAX" ] || stop "still waiting after $QWAIT_MAX checks ($qb); nothing started"

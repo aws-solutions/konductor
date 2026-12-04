@@ -226,18 +226,34 @@ write_report() {
   if [ -d "$CT/stopped" ]; then { echo; echo "## Cells the stop rule ended"; echo; cat "$CT"/stopped/*; } >> "$CT/report/report.md"; fi
 }
 
+# ctx_take_locks: waits for the queue and the tests this one runs after (lib.sh queue_wait), checks the fit gate (a plan with fitGate:
+# the full skill PR tests; 'refused: does not fit' ends it, nothing spent), then takes the queue lock and the prompt-fix lock. A lock
+# check of another waiting job holds a lock for an instant, and a job may start between the wait and the take; on either it lets go of
+# what it took and waits again instead of stopping (the 2026-12-04 21:28 restart: four tests started at once and the first one stopped).
+ctx_take_locks() {
+  local why
+  while :; do
+    queue_wait
+    why=$(node "$H" fit-gate) || { say "$why"; exit 1; }
+    [ "$why" = "no fit gate" ] || say "fit gate: $why"
+    exec 6> "$QUEUE_LOCK"
+    if flock -w 10 6; then
+      exec 9> "$OWN_LOCK"
+      flock -w 10 9 && return 0
+    fi
+    exec 6>&- 9>&-
+    say "the owner queue or another prompt-fix step took its lock after the wait; waiting again"
+  done
+}
+
 run_test() {
   local task arm rep line why
   mkdir -p "$CT"
-  exec 7> "$CT/wait.lock"; flock -n 7 || stop "another run-ctx-test.sh is waiting or running ($CT/wait.lock)"
+  # -w: a waiter behind this test checks this lock by taking it for an instant (lib.sh held_lock).
+  exec 7> "$CT/wait.lock"; flock -w 10 7 || stop "another run-ctx-test.sh is waiting or running ($CT/wait.lock)"
   ctx_checks
   aws_fine || stop "AWS profile $PROFILE is missing or expired: run mwinit, then this script again (it resumes)"
-  queue_wait
-  # The fit gate (a plan with fitGate: the full skill PR tests): after the tests it waits for, before any lock or spend.
-  why=$(node "$H" fit-gate) || { say "$why"; exit 1; }
-  [ "$why" = "no fit gate" ] || say "fit gate: $why"
-  exec 6> "$QUEUE_LOCK"; flock -n 6 || stop "the owner queue started again ($QUEUE_LOCK); nothing started"
-  exec 9> "$OWN_LOCK"; flock -n 9 || stop "another prompt-fix step holds $OWN_LOCK; nothing started"
+  ctx_take_locks
   ctx_checks
   ctx_selection_tasks
   [ -s "$CT/bench-sha" ] || git -C "$R" rev-parse HEAD > "$CT/bench-sha"
