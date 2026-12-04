@@ -255,21 +255,8 @@ function familiesCriterion(jg, t) {
   return C('families', label, true, 'FAIL', `judge pass invalid: ${enough} of ${jg.families.length} families scored >= ${pct(t.familyScoredMin)} of runs; ${list}`, threshold);
 }
 
-function evaluate(f, t = THRESHOLDS) {
-  const out = [];
-  const add = (c) => out.push(c);
-
-  const rp = f.replicates.min;
-  add(C('replicates', 'Replicates per cell', true, rp >= t.replicatesPass ? 'PASS' : rp >= t.replicatesFail ? 'WARN' : 'FAIL', `min ${rp} per arm and task${f.replicates.cell ? ` (${f.replicates.cell})` : ''}`, `>= ${t.replicatesPass} PASS, ${t.replicatesFail} WARN, fewer FAIL`));
-
-  if (!f.study.comparison) add(C('aa', 'A/A arm or same-ref repeat', true, 'N/A', 'single arm', 'needs two or more arms'));
-  else if (f.aaArms || f.sameRefRepeat) add(C('aa', 'A/A arm or same-ref repeat', true, 'PASS', f.aaArms ? `${f.aaArms.join(' and ')} are the same ref` : 'a same-ref repeat from another run directory', 'present'));
-  else add(C('aa', 'A/A arm or same-ref repeat', true, 'WARN', 'none: no noise floor', 'present'));
-
-  if (!f.study.capability) add(C('controls', 'Known-answer controls', true, 'N/A', 'not a capability study', 'a positive and a negative control'));
-  else if (f.controls.positive > 0 && f.controls.negative > 0) add(C('controls', 'Known-answer controls', true, 'PASS', `${f.controls.positive} positive, ${f.controls.negative} negative`, 'a positive and a negative control'));
-  else add(C('controls', 'Known-answer controls', true, 'WARN', `${f.controls.positive} positive, ${f.controls.negative} negative (not recorded)`, 'a positive and a negative control'));
-
+/** The judging and calibration criteria of the diligence list: coverage, families, agreement, parse failures, orderings, truncation and human calibration; each goes to `add`. */
+function judgingCriteria(f, t, add) {
   const jg = f.judging;
   const needsJudging = jg.rubricTasks > 0;
   if (!jg.present && !needsJudging) {
@@ -296,6 +283,24 @@ function evaluate(f, t = THRESHOLDS) {
     add(C('calibration', 'Human calibration', false, f.calibration.kappa >= t.kappaMin ? 'PASS' : 'WARN', `kappa ${f.calibration.kappa.toFixed(2)}${f.calibration.kappa >= t.kappaMin ? '' : ' (uncalibrated)'}${perRater}`, `kappa >= ${t.kappaMin}`));
   }
   else add(C('calibration', 'Human calibration', false, 'WARN', 'uncalibrated: no calibration result recorded', `kappa >= ${t.kappaMin}`));
+}
+
+function evaluate(f, t = THRESHOLDS) {
+  const out = [];
+  const add = (c) => out.push(c);
+
+  const rp = f.replicates.min;
+  add(C('replicates', 'Replicates per cell', true, rp >= t.replicatesPass ? 'PASS' : rp >= t.replicatesFail ? 'WARN' : 'FAIL', `min ${rp} per arm and task${f.replicates.cell ? ` (${f.replicates.cell})` : ''}`, `>= ${t.replicatesPass} PASS, ${t.replicatesFail} WARN, fewer FAIL`));
+
+  if (!f.study.comparison) add(C('aa', 'A/A arm or same-ref repeat', true, 'N/A', 'single arm', 'needs two or more arms'));
+  else if (f.aaArms || f.sameRefRepeat) add(C('aa', 'A/A arm or same-ref repeat', true, 'PASS', f.aaArms ? `${f.aaArms.join(' and ')} are the same ref` : 'a same-ref repeat from another run directory', 'present'));
+  else add(C('aa', 'A/A arm or same-ref repeat', true, 'WARN', 'none: no noise floor', 'present'));
+
+  if (!f.study.capability) add(C('controls', 'Known-answer controls', true, 'N/A', 'not a capability study', 'a positive and a negative control'));
+  else if (f.controls.positive > 0 && f.controls.negative > 0) add(C('controls', 'Known-answer controls', true, 'PASS', `${f.controls.positive} positive, ${f.controls.negative} negative`, 'a positive and a negative control'));
+  else add(C('controls', 'Known-answer controls', true, 'WARN', `${f.controls.positive} positive, ${f.controls.negative} negative (not recorded)`, 'a positive and a negative control'));
+
+  judgingCriteria(f, t, add);
 
   const ck = f.checks;
   if (!ck.withChecks) add(C('checks', 'Checks rechecked and current', false, 'N/A', 'no checks', 'all runs carry the current checks revision'));
