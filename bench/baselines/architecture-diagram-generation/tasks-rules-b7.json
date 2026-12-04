@@ -1,0 +1,137 @@
+{
+  "format_version": 1,
+  "skill": "architecture-diagram-generation",
+  "batch": "rules-b7",
+  "generated_at": "2026-11-10T03:21:22.752Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor-v1.2.0",
+  "rules_sha256": "b457326edfbcf41d931220faceca89d9f121ad66a481f2dd57c4e2322a166194",
+  "scenarios": [
+    {
+      "id": "architecture-diagram-generation-rules-1",
+      "title": "Static site with private order backend",
+      "target_section": "2. Service Scope Representation",
+      "prompt": "I need a draw.io diagram file for our bakery ordering app so I can import it and tweak it. Here's the design:\n\n- Customers hit bakery-shop.example via Route 53 DNS.\n- A CDN sits in front of an S3 bucket holding the static storefront (React build) and also forwards /api/* calls to an application load balancer.\n- WAF is attached to the CDN.\n- The ALB is in public subnets of our VPC in us-west-2 and sends traffic to ECS Fargate tasks in private subnets (port 8080, JSON).\n- The Fargate tasks read/write an RDS PostgreSQL instance in private subnets (port 5432).\n- Order photos are uploaded by the tasks to a second S3 bucket.\n\nSingle AWS account, called bakery-prod. Please give me the full XML.",
+      "rubric": [
+        "Route 53, the CDN, WAF and both S3 buckets are drawn inside the bakery-prod account but outside the VPC boundary.",
+        "The ALB, ECS Fargate tasks and RDS PostgreSQL are placed inside the VPC in us-west-2.",
+        "Arrows run from customers to DNS/CDN, CDN to S3 and to the ALB, ALB to Fargate, and Fargate to RDS and to the photo bucket, each pointing in the direction of the request or write.",
+        "Links are labeled with details such as HTTPS, port 8080 JSON and port 5432 PostgreSQL.",
+        "A boundary for the bakery-prod account is drawn around the resources, along with the us-west-2 region and the VPC.",
+        "The XML is complete and well-formed, with unique ids and edges whose source and target match existing elements.",
+        "A title at the top names the bakery ordering app and says what this diagram shows."
+      ],
+      "why_skill_matters": "Combines account-wide storage, CDN, DNS and firewall with VPC compute in a single account, so scope placement, flow direction, labels and account boundary matter."
+    },
+    {
+      "id": "architecture-diagram-generation-rules-2",
+      "title": "API with functions and a VPC database",
+      "target_section": "2. Service Scope Representation",
+      "prompt": "Can you make me an editable diagram of this for a design review? Internal expense-report tool, us-east-1, account \"fin-apps\".\n\nEmployees sign in through a Cognito user pool. Requests go to an API Gateway REST API, which invokes Lambda functions. The Lambda functions store receipts metadata in DynamoDB and also query an Aurora PostgreSQL cluster that lives in our VPC private subnets (the Lambdas are attached to the VPC for that). A couple of EC2 instances in the same VPC run a nightly reconciliation job that reads from Aurora. Lambda replies go back to API Gateway, and API Gateway returns the response to the employee's browser.\n\nOutput the XML.",
+      "rubric": [
+        "Cognito, API Gateway, Lambda and DynamoDB sit inside the us-east-1 region but outside the VPC, while Aurora PostgreSQL and the EC2 reconciliation instances sit inside the VPC.",
+        "Arrows go from the employee to API Gateway, API Gateway to Lambda, Lambda to DynamoDB and Aurora, and EC2 to Aurora, matching who initiates each call.",
+        "The Lambda-to-API Gateway reply and the API Gateway-to-browser response are drawn dashed, distinct from solid request arrows.",
+        "Connections carry labels such as HTTPS/JSON for the API calls and PostgreSQL port 5432 for the database links.",
+        "The fin-apps account boundary encloses the region and VPC.",
+        "The XML is well-formed, with unique ids and edges referencing existing elements."
+      ],
+      "why_skill_matters": "Mixes regional serverless services with VPC resources and explicitly mentions replies, so scope, return traffic, labels and account boundary matter."
+    },
+    {
+      "id": "architecture-diagram-generation-rules-3",
+      "title": "Three-account analytics platform with a second region",
+      "target_section": "Multi-Account Architecture Template",
+      "prompt": "We're documenting our analytics platform for the architecture board, and the deck has room for several slides, though they hate crowded pictures. We run three AWS accounts:\n\n1. prod-analytics (111122223333): in us-east-1 and eu-west-1, Kinesis Data Streams ingest events and a Lambda transforms them and writes to a regional S3 data lake bucket. The two lake buckets replicate to each other. Only in us-east-1, an EMR cluster in a VPC (private subnets) reads the lake and writes aggregates to Redshift, also in the VPC.\n2. dev-analytics (444455556666): us-east-1 only, same layout but smaller, with a test S3 bucket and a Lambda. Developers promote code by pushing artifacts to the shared account.\n3. shared-services (123456789012): us-east-1, holds a CodeArtifact repository and an S3 bucket with build artifacts. Prod pulls artifacts from it over HTTPS; dev pushes to it.\n\nPlease produce the draw.io XML covering all of this. The board will mostly care about the production setup, and wants to see at a glance which flows are in which region.",
+      "rubric": [
+        "prod-analytics, dev-analytics and shared-services are each drawn as their own account boundary containing their own resources, with the cross-account links shown: prod pulling artifacts from shared-services and dev pushing to it, with arrows in those directions.",
+        "Flows in us-east-1 and flows in eu-west-1 are given two distinct arrow colors, and the answer says which color belongs to which region.",
+        "The answer provides more than one diagram, each focused on a distinct slice such as production, the dev/shared promotion path, or the VPC analytics tier, instead of one crowded picture.",
+        "At least one diagram is dedicated to the production prod-analytics environment.",
+        "The S3 buckets (both data lakes, the test bucket, the artifacts bucket) are inside their account but not inside any VPC.",
+        "EMR and Redshift are inside the prod VPC, while Kinesis and Lambda are in the region but outside it.",
+        "Each XML document is complete, with unique ids, valid parent references and edges that point to existing elements."
+      ],
+      "why_skill_matters": "Three accounts with cross-account artifact flow, a second prod region, and a request for several slides with a production focus; scope, account, region-colour and splitting rules all matter."
+    },
+    {
+      "id": "architecture-diagram-generation-rules-4",
+      "title": "Active-active ticketing across two regions",
+      "target_section": "3. Connection and Data Flow Standards",
+      "prompt": "Sketching the DR story for our concert ticketing platform and I want one diagram file I can open in draw.io. Account: tix-prod. We run active-active in us-east-1 and eu-west-1.\n\nRoute 53 does latency-based routing to an API Gateway in each region. Each API Gateway invokes Lambda functions that read and write a DynamoDB global table (replicated between the two regions over the AWS backbone). Each region also has an ElastiCache Redis cluster inside a VPC for seat-hold locks, accessed by the Lambdas on port 6379. Static assets come from an S3 bucket behind a CDN.\n\nI'd like the two regions' traffic to be easy to tell apart at a glance without a spaghetti of lines.",
+      "rubric": [
+        "Traffic for us-east-1 and traffic for eu-west-1 use two clearly different arrow colors, and the answer says which color is which region.",
+        "The diagram avoids clutter, for example by not duplicating every link redundantly.",
+        "Route 53 and the S3 bucket with its CDN are inside tix-prod but outside any region's VPC.",
+        "API Gateway, Lambda and DynamoDB sit in each region but outside the VPC, with ElastiCache Redis inside each region's VPC.",
+        "A tix-prod account boundary encloses both region boundaries.",
+        "The Lambda-to-Redis link is labeled with port 6379, and other links with HTTPS or a data type.",
+        "The XML is well-formed with unique ids and valid edge endpoints."
+      ],
+      "why_skill_matters": "Two-region active-active with an explicit wish for distinguishable traffic."
+    },
+    {
+      "id": "architecture-diagram-generation-rules-5",
+      "title": "Large platform with prod, staging and many services",
+      "target_section": "2. Break Down Complexity",
+      "prompt": "Our logistics platform is big and I've been told one picture won't cut it for the architecture review. Please produce the draw.io diagram(s) for it. Environments: prod and staging, both in us-east-1, in accounts logi-prod and logi-staging.\n\nServices in each env: Route 53, CDN + S3 for the web app, Cognito, API Gateway, about 12 Lambda microservices, DynamoDB tables for shipments and tracking, SQS queues between services, SNS for notifications, an ECS Fargate cluster in a VPC running the route-optimizer, an RDS PostgreSQL for billing in the same VPC, EventBridge for scheduling, CloudWatch for logs and alarms, and a Kinesis stream for GPS telemetry. Staging is a scaled-down copy.\n\nDon't leave out anything important, but I don't want an unreadable hairball either.",
+      "rubric": [
+        "The answer splits the system into several focused diagrams, each covering a distinct area such as edge/web, API and microservices, or the VPC compute and data.",
+        "At least one diagram depicts the logi-prod production environment specifically.",
+        "Production and staging are shown as separate accounts rather than merged, or the answer explains why only the prod account is drawn in a given diagram.",
+        "Fargate and RDS are inside the VPC, while Lambda, API Gateway, DynamoDB and Cognito are outside it.",
+        "Route 53, the CDN and S3 are placed outside the VPC.",
+        "Each XML document is well-formed with unique ids and valid references.",
+        "Each diagram has its own descriptive title naming the logistics platform and the focus of that diagram."
+      ],
+      "why_skill_matters": "Many services and two environments push toward splitting and a prod-focused diagram."
+    },
+    {
+      "id": "architecture-diagram-generation-rules-6",
+      "title": "Photo upload flow with a reply buried in the notes",
+      "target_section": "5. Create Connections",
+      "prompt": "hey, quick one. need an importable diagram for the wiki, notes from the design call below. account is \"photoshare-prod\", eu-central-1.\n\n> - mobile app uploads photo to API Gateway (HTTPS, multipart)\n> - API Gateway triggers a Lambda \"ingest\"\n> - ingest writes the original to the S3 bucket \"originals\" and puts a job in SQS\n> - a worker on EC2 in the private subnets of our VPC polls the queue (it pulls, the queue never pushes to it), resizes the image, and writes thumbnails to S3 \"thumbs\"\n> - worker updates the image row in RDS MySQL (3306)\n> - once ingest finishes it hands a 202 + image id back to API Gateway, which relays it to the app\n> - users browse thumbs through the CDN, with Route 53 in front\n\nthx",
+      "rubric": [
+        "The arrow between the EC2 worker and SQS points from the worker to the queue (or is clearly a poll by the worker), not from SQS to the worker.",
+        "The 202 response from ingest to API Gateway and from API Gateway to the app is drawn as dashed arrows, separate from the solid upload requests.",
+        "Links are labeled, for example HTTPS multipart on the upload, 3306 MySQL on the database link, and a poll label on the queue link.",
+        "S3 buckets, the CDN and Route 53 are not inside the VPC.",
+        "The EC2 worker and RDS MySQL are inside the VPC, while API Gateway, Lambda and SQS are outside it in the region.",
+        "The photoshare-prod account boundary encloses the eu-central-1 region and the VPC.",
+        "The XML is complete, with unique ids and edges referencing existing elements."
+      ],
+      "why_skill_matters": "The queue poll direction and the buried reply are easy to get wrong; the queue is often drawn pushing to the worker."
+    },
+    {
+      "id": "architecture-diagram-generation-rules-7",
+      "title": "Two-account SaaS with a web firewall in the edge account",
+      "target_section": "4. Add AWS Services",
+      "prompt": "Writing up our customer portal for a security review. Can you generate the draw.io XML? Notes, copied from the wiki:\n\nEdge account \"portal-edge\" (us-east-1): Route 53 hosted zone, a CDN distribution with WAF attached, and an S3 bucket with the static front end. The CDN's dynamic origin is a public ALB living in the app account's VPC (the ALB only accepts traffic from the CDN's IP ranges, TLS 1.2 on 443).\n\nApp account \"portal-app\" (us-east-1): the VPC has the ALB in public subnets, ECS tasks in private subnets (8443), and an RDS PostgreSQL. Cognito handles customer sign-in, and the ECS tasks validate tokens against the Cognito user pool over HTTPS. App logs ship to an S3 log bucket in the same app account. The ECS role is assumed by nobody outside portal-app. Ops use IAM Identity Center from the edge account to log in to the app account console.\n\nKeep it tight, security folks will read it.",
+      "rubric": [
+        "portal-edge and portal-app are separate account boundaries, each with its own resources, and the cross-account CDN-to-ALB link (HTTPS 443) and the ops access from the edge account to the app account are drawn.",
+        "Route 53, the CDN, WAF, IAM Identity Center and the S3 buckets (front end in the edge account, log bucket in the app account) are outside any VPC, even though the ALB they point at is in a VPC.",
+        "The ALB, ECS tasks and RDS PostgreSQL are in the portal-app VPC, while Cognito is in the region but outside the VPC.",
+        "The CDN-to-ALB arrow points from the CDN to the ALB, and the ECS-to-Cognito token validation arrow points from ECS to Cognito.",
+        "Labels are present, such as HTTPS/TLS 443 on the CDN-to-ALB link, 8443 on the ALB-to-ECS link and HTTPS on the Cognito link.",
+        "The XML is well-formed, with unique ids and valid edge endpoints, including edges that cross account containers."
+      ],
+      "why_skill_matters": "The S3 log bucket and the VPC-resident ALB targeted by an edge-account CDN pull toward misplacing account-wide services or merging accounts."
+    },
+    {
+      "id": "architecture-diagram-generation-rules-8",
+      "title": "Small single-account blog on a budget",
+      "target_section": "Single Account Architecture Template",
+      "prompt": "I'm putting my personal photography blog on AWS and want a clean diagram I can open in draw.io. Nothing fancy: a Route 53 domain, a CDN, and an S3 bucket for the static site. Comments go to an API Gateway endpoint that triggers one Lambda, which stores them in a DynamoDB table. I only have the one account (called \"my-blog\") and it's all in us-east-1. No VPC at all.\n\nPlease give me the XML.",
+      "rubric": [
+        "The diagram includes a boundary for the my-blog account and a us-east-1 region boundary around the services, even though the setup is small.",
+        "Route 53, the CDN and the S3 bucket are placed inside the account and not inside a VPC.",
+        "API Gateway, Lambda and DynamoDB are inside the us-east-1 region, and no VPC box is invented around them.",
+        "Arrows go from the reader to Route 53/CDN to S3, and from the commenter to API Gateway to Lambda to DynamoDB.",
+        "The links are labeled, for example HTTPS for browser traffic and a data-type label for the comment JSON.",
+        "The XML is complete and well-formed, with unique ids and valid edge endpoints.",
+        "A title at the top names the photography blog and what the diagram shows."
+      ],
+      "why_skill_matters": "A minimal control-like case where the account boundary still matters, and regional versus account-wide placement is straightforward."
+    }
+  ]
+}

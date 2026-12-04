@@ -65,11 +65,11 @@ function withSource(tree) {
   rehash(tree.dir, { sources: { [PILOT]: { ...src, subject_sha256: unit.sha256 } } });
 }
 
-test('36 baselines (31 of Michael Lin\'s, 5 signed pilot ones) pass the full verifier against this tree, every one with a status (K-7 retired two)', () => {
+test('57 baselines (52 of Michael Lin\'s, 5 signed pilot ones) pass the full verifier against this tree, every one with a status (K-7 retired two)', () => {
   const v = verifyBaselines({ dir: BASELINES_DIR, skillsDir: SKILLS });
   assert.deepEqual(v.problems, []);
-  assert.equal(v.skillCount, 36);
-  assert.equal(v.fileCount, 224); // 185 files + 39 kept-<batch>.json (his trims, shared store)
+  assert.equal(v.skillCount, 57);
+  assert.equal(v.fileCount, 329); // 185 files + 39 kept-<batch>.json (his trims, shared store) + 105 of his #485 folders
   const status = baselineStatus({ skillsDir: SKILLS });
   const by = Object.fromEntries(status.map((s) => [s.skill, s.status]));
   // K-7 (owner yes, 2026-11-24): the folded asana-sprint-planning and adr-generator baselines are retired; the merged
@@ -79,7 +79,10 @@ test('36 baselines (31 of Michael Lin\'s, 5 signed pilot ones) pass the full ver
   assert.equal(by['dynamodb-validation'], 'removed');
   assert.equal(by['sprint-planning'], 'stale');
   const count = (s) => status.filter((x) => x.status === s).length;
-  assert.equal(count('fresh') + count('stale') + count('folded') + count('removed'), 36);
+  assert.equal(count('fresh') + count('stale') + count('folded') + count('removed'), 57);
+  // Michael Lin's #485 folders came in stale against main and unsigned (DEBT D-428): none may count as fresh here.
+  for (const skill of ['about-konductor', 'dynamodb-design', 'smithy-modeling'])
+    assert.equal(by[skill], 'stale', skill);
 });
 
 test('the verifier refuses an unlisted file, a missing listed file, invalid rules and a repeated key', (t) => {

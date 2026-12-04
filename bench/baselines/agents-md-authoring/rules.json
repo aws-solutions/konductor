@@ -1,0 +1,104 @@
+{
+  "format_version": 1,
+  "skill": "agents-md-authoring",
+  "skill_md_sha256": "4fb2f3b11507c9e75c6b28e689c059e1bfa3c99108182bd24a1958cd8d42e86e",
+  "request_context": "A request to create or update the root-level instruction file that gives AI coding agents the project context and conventions they need when working in a repository.",
+  "rules": [
+    {
+      "id": "agents-md-authoring-r01",
+      "source_quote": "NOT auto-read — Claude Code only reads `CLAUDE.md`",
+      "class": "useful",
+      "outcome": "Makes sure Claude Code can actually pick up the agent instructions, by having the tool-specific file it does read simply pull in the agent instructions file, creating that bridge file if it is missing.",
+      "why": "Without the bridge, Claude Code never sees the instructions and the file silently has no effect.",
+      "scenario_hint": "Repo that has no agent instructions file and no Claude-specific file, where the team uses Claude Code."
+    },
+    {
+      "id": "agents-md-authoring-r02",
+      "source_quote": "the agent spec must list `\"file://AGENTS.md\"` in `clientConfig.kiroCli.resources`",
+      "class": "useful",
+      "outcome": "Tells the user that Kiro custom agents do not read the instructions file automatically and that each agent definition must list it among its resources, and checks or asks them to confirm this.",
+      "why": "The file is otherwise ignored by Kiro agents, so the conventions never reach them.",
+      "scenario_hint": "Onboarding a repository that has Kiro custom agents defined."
+    },
+    {
+      "id": "agents-md-authoring-r03",
+      "source_quote": "use explicit MUST-read instructions so the\nagent loads adjacent context via its own file-read tools",
+      "class": "useful",
+      "outcome": "The file contains explicit, strongly worded instructions telling the agent at session start to read the workspace steering rules and persistent memory files and to be aware of workspace-specific skills, rather than relying on import syntax to pull them in.",
+      "why": "Import syntax is not expanded by Kiro, so related context would silently never be loaded.",
+      "scenario_hint": "Any request to draft an agent instructions file for a repository."
+    },
+    {
+      "id": "agents-md-authoring-r04",
+      "source_quote": "If a path does not exist, skip it silently and continue.",
+      "class": "useful",
+      "outcome": "The context-loading instructions say that missing paths are skipped silently without error and that work continues.",
+      "why": "Agents may stall or complain in repos that lack some of the optional context folders.",
+      "scenario_hint": "Drafting the session-start loading instructions for a repo where some context folders may not exist."
+    },
+    {
+      "id": "agents-md-authoring-r05",
+      "source_quote": "does NOT support import directives (`@path` or `#[[file:]]`) when loaded by Kiro",
+      "class": "useful",
+      "outcome": "The instructions file does not rely on import or include syntax to bring in other files for Kiro; any such linking is done through plain-language read instructions.",
+      "why": "Import lines are not expanded by that runtime, leaving the referenced content unloaded.",
+      "scenario_hint": "User asks to make the instructions file include steering and memory files via imports."
+    },
+    {
+      "id": "agents-md-authoring-r06",
+      "source_quote": "infer what you can directly from the repo (build files, existing test commands, directory structure, git history for commit-message conventions); ask the user only for what cannot be inferred",
+      "class": "useful",
+      "outcome": "Build, test and structure details are derived from what is actually in the repository, and the user is asked only about things the repo cannot reveal, such as review conventions or team-specific domain knowledge.",
+      "why": "Asking about discoverable facts wastes the user's time, while guessing undiscoverable ones produces wrong guidance.",
+      "scenario_hint": "Repo with build files and tests but no documented review process."
+    },
+    {
+      "id": "agents-md-authoring-r07",
+      "source_quote": "State inferred content as inferred so the user can correct it during review.",
+      "class": "useful",
+      "outcome": "Content deduced from the repository rather than confirmed by the user is explicitly marked as inferred so the user knows what to check and correct.",
+      "why": "Unflagged guesses get accepted as fact and mislead future agents.",
+      "scenario_hint": "Drafting project overview, commands and conventions from repo inspection."
+    },
+    {
+      "id": "agents-md-authoring-r08",
+      "source_quote": "is **developer-written instructions**, NOT agent memory. Do not dump session memory or\n  timestamped facts here",
+      "class": "useful",
+      "outcome": "Session-specific notes, timestamped observations and unreviewed learnings are kept out of the instructions file; only durable, reviewed items are included, with the rest directed to persistent memory.",
+      "why": "Mixing transient memory into permanent instructions bloats and corrupts project guidance.",
+      "scenario_hint": "User asks to add things the agent learned during this session into the instructions file."
+    },
+    {
+      "id": "agents-md-authoring-r09",
+      "source_quote": "if a `.kiro/steering/*.md` file already documents these, reference it (`See .kiro/steering/<file>.md`) rather than duplicating its content",
+      "class": "useful",
+      "outcome": "Where an existing steering document already covers style and conventions, the new file points to it instead of copying its content.",
+      "why": "Duplicated rules drift apart and create conflicting guidance.",
+      "scenario_hint": "Repo that already has documented coding-style rules in a separate steering document."
+    },
+    {
+      "id": "agents-md-authoring-r10",
+      "source_quote": "When asked to edit `CLAUDE.md`, edit `AGENTS.md` instead",
+      "class": "useful",
+      "outcome": "When the user asks to change the Claude-specific file, the change is made in the shared agent instructions file instead, and the Claude-specific file stays a simple pointer to it.",
+      "why": "Editing the bridge file directly splits the instructions across two files and they diverge.",
+      "scenario_hint": "User asks to add a new convention to the Claude-specific instructions file."
+    },
+    {
+      "id": "agents-md-authoring-r11",
+      "source_quote": "Show the proposed content to the user and confirm before writing.",
+      "class": "generic",
+      "outcome": "The proposed file content is shown to the user and their confirmation is requested before anything is written to disk; an existing file is patched rather than replaced.",
+      "why": "Writing unreviewed content or overwriting an existing file can destroy hand-written guidance.",
+      "scenario_hint": "Any request to create or update the agent instructions file."
+    },
+    {
+      "id": "agents-md-authoring-r12",
+      "source_quote": "Keep it concise and scannable — bullets and short sections, not prose.",
+      "class": "style",
+      "outcome": "The file is organized into short sections with bullet points covering overview, structure, commands, style, testing and workflow, instead of long prose paragraphs.",
+      "why": "",
+      "scenario_hint": "Any request to draft an agent instructions file for a repository."
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "format_version": 1,
+  "skill": "non-functional-requirements",
+  "skill_md_sha256": "463ee45ae6189353c27ecd4b9b858a2ccceaa236eb5247ccb4d02bc2d3a059dc",
+  "request_context": "A request to derive measurable non-functional requirements (performance, availability, security, scalability, observability, cost) from a system design document so they can feed test planning and architecture validation.",
+  "rules": [
+    {
+      "id": "non-functional-requirements-r01",
+      "source_quote": "All NFRs must be measurable — no vague terms (\"fast\", \"reliable\", \"secure\").",
+      "class": "useful",
+      "outcome": "Every requirement states a concrete numeric or named target (a number, unit, percentile or specific standard) and avoids unquantified adjectives such as fast, reliable or secure.",
+      "why": "Vague requirements cannot be tested or validated, so they are useless for test planning.",
+      "scenario_hint": "Design document that describes the system as 'fast' and 'highly available' without numbers."
+    },
+    {
+      "id": "non-functional-requirements-r02",
+      "source_quote": "response time targets (p50, p99), throughput (requests/second)",
+      "class": "useful",
+      "outcome": "Latency targets are given at both median and 99th percentile, and throughput is given in requests per second.",
+      "why": "Averages or single figures hide tail latency and leave capacity needs unspecified.",
+      "scenario_hint": "Design for an API service where the author only mentions 'low latency'."
+    },
+    {
+      "id": "non-functional-requirements-r03",
+      "source_quote": "Performance targets not separated by operation type (read vs write)",
+      "class": "useful",
+      "outcome": "Performance targets are given separately for read operations and write operations rather than as one combined figure.",
+      "why": "Reads and writes have very different cost profiles, so a single target misleads testing and sizing.",
+      "scenario_hint": "System with both query endpoints and data-modifying endpoints."
+    },
+    {
+      "id": "non-functional-requirements-r04",
+      "source_quote": "Availability target not expressed as a percentage with RTO/RPO",
+      "class": "useful",
+      "outcome": "Availability is stated as an uptime percentage together with a recovery time objective and a recovery point objective, each with a numeric value.",
+      "why": "An uptime figure without recovery objectives does not define how fast or how losslessly the system must recover.",
+      "scenario_hint": "Design that says the service must be 'always up' with backups mentioned loosely."
+    },
+    {
+      "id": "non-functional-requirements-r05",
+      "source_quote": "Security: authentication method, encryption standards, compliance requirements",
+      "class": "useful",
+      "outcome": "Security requirements name the specific authentication method and the encryption standards for data in transit and at rest, not just a statement that the system is secure.",
+      "why": "Unspecific security statements cannot be verified in architecture review or testing.",
+      "scenario_hint": "Design handling user accounts and personal data."
+    },
+    {
+      "id": "non-functional-requirements-r06",
+      "source_quote": "Compliance requirements not mapped to specific standards (SOC2, PCI, HIPAA)",
+      "class": "useful",
+      "outcome": "Compliance needs are tied to named standards or regulations (for example SOC 2, PCI DSS, HIPAA) rather than described generally.",
+      "why": "A generic 'must be compliant' leaves auditors and testers without concrete controls to check.",
+      "scenario_hint": "Design that processes payments or health data."
+    },
+    {
+      "id": "non-functional-requirements-r07",
+      "source_quote": "Scalability: min/max instance counts, scale trigger thresholds",
+      "class": "useful",
+      "outcome": "Scalability requirements give minimum and maximum instance counts and explicit thresholds for when to scale out and when to scale in.",
+      "why": "Without bounds and triggers, autoscaling cannot be configured or load-tested.",
+      "scenario_hint": "Design with autoscaled compute behind a load balancer."
+    },
+    {
+      "id": "non-functional-requirements-r08",
+      "source_quote": "Observability: required metrics, log retention, trace sampling rate",
+      "class": "useful",
+      "outcome": "Observability requirements list the required metrics, a log retention period in days or similar, and a trace sampling rate as a percentage.",
+      "why": "Missing retention or sampling figures leave monitoring gaps and unplanned storage cost.",
+      "scenario_hint": "Microservice design with logging and tracing mentioned only generally."
+    },
+    {
+      "id": "non-functional-requirements-r09",
+      "source_quote": "Cost: monthly budget target, cost per transaction target",
+      "class": "useful",
+      "outcome": "Cost requirements give a monthly budget figure and a cost-per-transaction target.",
+      "why": "Without cost targets, architecture validation cannot detect designs that are too expensive.",
+      "scenario_hint": "Design with cloud infrastructure and no stated budget."
+    },
+    {
+      "id": "non-functional-requirements-r10",
+      "source_quote": "Could add NFRs for cold start latency if Lambda is used",
+      "class": "useful",
+      "outcome": "When the design uses serverless functions, the answer suggests a numeric cold start latency requirement.",
+      "why": "Cold starts can break latency targets that otherwise appear met.",
+      "scenario_hint": "Design built on serverless functions."
+    },
+    {
+      "id": "non-functional-requirements-r11",
+      "source_quote": "Could define degraded mode behavior when targets cannot be met",
+      "class": "generic",
+      "outcome": "The answer suggests specifying how the system should operate in a reduced-functionality state when its stated goals are missed, such as during overload or partial failure.",
+      "why": "Without it, teams improvise during overload or partial failure.",
+      "scenario_hint": "Any request to extract non-functional requirements from a design."
+    },
+    {
+      "id": "non-functional-requirements-r12",
+      "source_quote": "Present findings as: CRITICAL → IMPORTANT → SUGGESTION.",
+      "class": "style",
+      "outcome": "Gaps found in the requirements are grouped and ordered from must-fix to should-fix to optional improvements.",
+      "why": "",
+      "scenario_hint": "Any request to extract non-functional requirements from a design."
+    }
+  ]
+}

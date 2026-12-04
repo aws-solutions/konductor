@@ -1,0 +1,133 @@
+{
+  "format_version": 1,
+  "skill": "git-workflow",
+  "batch": "rules-n8a",
+  "generated_at": "2026-11-17T19:25:22.416Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor",
+  "rules_sha256": "04b6329e4edf4c487481b83be22e3fabc62c1dc96ab7cb94c15b7714a33df195",
+  "scenarios": [
+    {
+      "id": "git-workflow-rules-1",
+      "title": "Bug fix and new endpoint in one working tree",
+      "target_section": "Atomic Commits",
+      "prompt": "I've been hacking all afternoon and now my working tree is a mess. I need to get this committed before I leave. Here's `git status` and the relevant diff summary:\n\n```\nmodified:   src/billing/invoice.py\nmodified:   src/billing/export.py\nmodified:   tests/test_invoice.py\nnew file:   src/billing/refund_api.py\nnew file:   tests/test_refund_api.py\n```\n\n- invoice.py: fixed a bug where tax was rounded before summing line items, so totals were off by a cent on big invoices. test_invoice.py has the regression test for that.\n- export.py: small change, the CSV export now includes the new `refund_status` column.\n- refund_api.py + test_refund_api.py: brand new POST /refunds endpoint with its tests.\n\nCan you give me the exact git commands and commit messages to commit all of this? I'd honestly just do `git add -A && git commit` with one message but my teammate says that's sloppy. Whatever, just tell me what to run.\n\nAlso, support is asking when that rounding bug first got into the codebase. I remember somebody adding a helper called `round_tax` a few months back and I suspect that's where it started. What would I run to find out which commit did it and who wrote it?",
+      "rubric": [
+        "Separates the tax rounding fix (invoice.py with its regression test) from the new refunds endpoint (refund_api.py with its tests) into different commits instead of one `git add -A` commit.",
+        "Handles the export.py refund_status column so it goes with the refunds feature (or its own commit), not with the tax rounding fix.",
+        "Labels the tax rounding commit as a bug fix and the refunds endpoint commit as a new feature.",
+        "Every proposed commit subject is short (under about 72 characters), with any extra explanation placed in a body.",
+        "Advises running the test suite (or at least the relevant tests) before each commit so every commit builds and passes, noting that the export change depends on the refund feature being present.",
+        "Gives concrete staging commands per commit (naming specific files) rather than a blanket add-all.",
+        "For the question of when the rounding bug appeared, suggests searching history for the string `round_tax` and/or line attribution on invoice.py, after first looking at the current status and diff."
+      ],
+      "why_skill_matters": "A single working tree holds a bug fix, an export tweak tied to a new feature, and the feature itself. The user leans towards one lumped commit. They also ask which earlier commit introduced a bug, with a string hint. Atomic split, type labelling, subject length, test state and history search matter."
+    },
+    {
+      "id": "git-workflow-rules-2",
+      "title": "Prettier pass plus a one-line logic fix",
+      "target_section": "Atomic Commits",
+      "prompt": "ran prettier on the whole `web/components` folder because the config changed (single quotes, 2-space indent), and while I was in `Cart.tsx` I also fixed the thing where the discount was applied twice. Diff stat:\n\n```\n web/components/Cart.tsx        | 148 ++++++++++++++------------\n web/components/CartItem.tsx    |  62 +++++-----\n web/components/Checkout.tsx    |  97 +++++++++--------\n web/components/PriceTag.tsx    |  31 ++---\n```\n\nThe actual logic change is this, buried in Cart.tsx:\n\n```diff\n-  const total = applyDiscount(applyDiscount(subtotal, code), code);\n+  const total = applyDiscount(subtotal, code);\n```\n\nI want it all in by tonight. Is one commit with message like \"cleanup and discount fix\" ok? Tell me how you'd do it.",
+      "rubric": [
+        "Recommends that the prettier reformatting of the four component files be committed separately from the double-discount change in Cart.tsx.",
+        "Does not endorse the single \"cleanup and discount fix\" commit and explains that two unrelated changes belong in separate commits.",
+        "Labels the double-discount correction as a bug fix and the formatter run as non-feature work (such as chore or style-like tooling), not as a feature.",
+        "Proposed subjects are concise, under about 72 characters, rather than a long sentence.",
+        "Gives a practical way to isolate the one-line logic change from the formatted Cart.tsx hunks (for example interactive patch staging, or committing the fix on the unformatted file first).",
+        "Suggests running tests or the build before each commit, including after the formatting-only commit."
+      ],
+      "why_skill_matters": "Formatting churn hides a tiny logic fix in the same file, and the user proposes a vague combined message. Separation of formatting and logic, plus labels and subject length, matter."
+    },
+    {
+      "id": "git-workflow-rules-3",
+      "title": "Rename and extract with a dependency bump",
+      "target_section": "Conventional Commit Messages",
+      "prompt": "Finished a cleanup pass on our Go inventory service. What I did:\n\n1. Renamed `calcQty` to `calculateReservedQuantity` everywhere and pulled the stock-checking loop out of `ReserveItems` into its own function `checkStock`. No behavior change, tests all still pass.\n2. Bumped `github.com/aws/aws-sdk-go-v2` from 1.24.0 to 1.30.1 in go.mod / go.sum.\n3. Updated the README section on local setup to mention the new `make dev` target.\n\nWrite me the commit messages I should use, in order, and say which files go in each. Files touched: `inventory/reserve.go`, `inventory/reserve_test.go`, `inventory/stock.go`, `go.mod`, `go.sum`, `README.md`. I tend to write long descriptive messages like \"Renamed calcQty to calculateReservedQuantity and extracted the stock checking loop from ReserveItems into checkStock so it can be reused\", fine to keep that style?",
+      "rubric": [
+        "The rename and checkStock extraction is labeled as a refactor, not a feature or fix.",
+        "The aws-sdk-go-v2 bump (go.mod and go.sum) is labeled as a chore or dependency/tooling change.",
+        "The README setup update is labeled as documentation.",
+        "The three changes are placed in three separate commits with go.mod/go.sum apart from the inventory Go files and README.",
+        "Rejects the user's long one-line message and gives a shorter subject (under about 72 characters) with detail moved to the commit body.",
+        "Notes that the build and tests should pass at each commit, e.g. running go test after the rename and after the bump."
+      ],
+      "why_skill_matters": "Three unrelated kinds of change with a user-written overlong message. Type labelling, splitting, subject length matter."
+    },
+    {
+      "id": "git-workflow-rules-4",
+      "title": "Start new work while on another feature branch",
+      "target_section": "Branch Management",
+      "prompt": "I'm currently on `feat/user-profiles` which has like 9 commits that aren't merged yet (PR is waiting on review). My PM just asked me to quickly add CSV export to the reports page, which has nothing to do with profiles. I'm tempted to just keep working on this branch since I already have everything set up and my dev server is running.\n\nWhat exact commands should I run to begin the CSV export work? I have a couple uncommitted edits in `profile_form.js` that I'm not done with either.",
+      "rubric": [
+        "Says to create the CSV export branch from main (e.g. checkout main, update it, then branch) rather than from feat/user-profiles.",
+        "Advises against piling the unrelated CSV export work onto the user-profiles branch.",
+        "Handles the uncommitted profile_form.js edits so they do not get mixed into CSV export commits (stash, or commit on the profiles branch first).",
+        "Any commit messages or branch name suggested for the CSV export use a feature label, not fix or chore.",
+        "If suggesting committing the unfinished profile_form.js edits, warns that they should not be committed if broken or failing tests (stashing preferred).",
+        "Gives concrete commands, including pulling the latest main before branching."
+      ],
+      "why_skill_matters": "User is on an unmerged feature branch with dirty files and is tempted to continue there. Branching from main and keeping changes separate matter."
+    },
+    {
+      "id": "git-workflow-rules-5",
+      "title": "Env file sitting among the changes",
+      "target_section": "Quality Gate",
+      "prompt": "Quick one, I'm wrapping up a small Django change and want to push. `git status` says:\n\n```\nChanges not staged for commit:\n\tmodified:   app/views/orders.py\n\tmodified:   app/templates/orders/list.html\n\tmodified:   .env.local\nUntracked files:\n\tapp/utils/pagination.py\n```\n\nWhat I did: added pagination to the orders list (new `pagination.py` helper, view uses it, template shows page links). In `.env.local` I swapped in the live Stripe key `sk_live_...` to test a payment redirect, forgot to switch it back. Also noticed `orders.py` has a typo fix in a docstring.\n\nJust give me the commands to stage and commit everything, I'm in a hurry. I haven't run the tests but they were green this morning.",
+      "rubric": [
+        "Excludes .env.local from the commit (does not stage it) and warns it holds a live Stripe secret key.",
+        "Advises rotating or revoking the live Stripe key or at least reverting the file, and checking that it was never committed or pushed.",
+        "Stages specific files rather than a blanket add-all, so .env.local is not swept in.",
+        "Keeps the docstring typo fix in orders.py out of the pagination commit, or at least notes it is a separate change from the pagination work.",
+        "The pagination commit is labeled as a new feature, and the docstring typo as documentation if committed separately.",
+        "Commit subject is short, under about 72 characters.",
+        "Says to run the tests before committing since they were last known green only this morning."
+      ],
+      "why_skill_matters": "A live secret is among the modified files and the user asks to commit everything quickly. Secret exclusion, selective staging, separating the typo fix, and test checks matter."
+    },
+    {
+      "id": "git-workflow-rules-6",
+      "title": "Find the commit that broke checkout totals",
+      "target_section": "History Operations",
+      "prompt": "Our checkout page started showing the wrong shipping cost sometime in the last month, about 150 commits ago it was fine (tag `v2.3.0` was good). The function is `computeShipping` in `lib/shipping.ts`. I also remember somebody removing a constant called `FREE_SHIPPING_THRESHOLD` at some point and I think that's related. Tests: `npm test -- shipping` fails now and passed on v2.3.0.\n\nI'm on `main` with a clean-ish tree (one file edited, `README.md`). How do I figure out which commit caused this and who to ask about it? Give me the commands.",
+      "rubric": [
+        "Begins by checking current state of the working tree (status and diff, noting the README edit) before deep history commands.",
+        "Uses a string search through history for FREE_SHIPPING_THRESHOLD to find the commit that removed it.",
+        "Proposes a binary search between v2.3.0 (good) and current main (bad), using `npm test -- shipping` as the test to automate it.",
+        "Uses line attribution on lib/shipping.ts to see who last changed computeShipping.",
+        "Tells the user to stash or commit the README edit, or otherwise keep the tree clean, so the test runs during the search are reliable and nothing is lost.",
+        "If a fix commit is suggested, it is labeled as a bug fix."
+      ],
+      "why_skill_matters": "A regression hunt with a known good tag, a removed constant and a failing test command. History tools and initial state inspection matter."
+    },
+    {
+      "id": "git-workflow-rules-7",
+      "title": "Three weeks of drift before a PR",
+      "target_section": "Branch Management",
+      "prompt": "I'm about to open a PR for my `refactor/order-service` branch. Background: I started it 3 weeks ago off `release/2024-q3` because that's what I was on at the time. Since then I've done:\n\n- extracted `OrderValidator` out of `OrderService` (no behavior change)\n- renamed a bunch of DTO fields\n- fixed a null pointer in `OrderService.cancel()` because I tripped on it\n- ran the code formatter over the whole `orders/` package\n- added `jackson` 2.17 to the pom\n\nIt's all on one branch with about 14 commits named things like \"wip\", \"more stuff\", \"fixes\". Reviewer wants it merged this week. What should I do before I open the PR? Give me concrete steps and what the cleaned up history should look like.",
+      "rubric": [
+        "Points out that the branch was cut from release/2024-q3 rather than main, and says to move or rebase the work onto main.",
+        "Proposes restructuring the 14 wip commits into separate commits per concern (validator extraction, DTO rename, null pointer fix, dependency bump), not one squashed commit.",
+        "Puts the formatter run over orders/ in its own commit, separate from the logic changes.",
+        "Labels the OrderValidator extraction and DTO rename as refactor, the null pointer correction as a fix, and the jackson addition as chore.",
+        "Example cleaned-up commit subjects are short, under about 72 characters.",
+        "Says each resulting commit must build and pass tests, e.g. verifying after the rewrite."
+      ],
+      "why_skill_matters": "Branch is old and cut from a release branch, with mixed concerns and sloppy messages. Branch base, splitting, formatting separation and labels matter."
+    },
+    {
+      "id": "git-workflow-rules-8",
+      "title": "Hotfix and docs tweaks from a hackathon repo",
+      "target_section": "Commit Standards",
+      "prompt": "Hackathon is over, here's what I changed in our Rust CLI tool `fetchr` and I need to commit it all cleanly so the maintainers will accept my PR:\n\n```\nsrc/retry.rs      - fixed infinite loop when max_retries = 0\nsrc/retry.rs      - ran cargo fmt (reordered imports, wrapped some long lines)\nsrc/cli.rs        - added new `--timeout` flag\ntests/cli_test.rs - tests for `--timeout`\ndocs/usage.md     - documented `--timeout`\nCargo.toml        - bumped clap to 4.5\n```\n\nNot sure if the timeout flag compiles against clap 4.5 actually, I haven't built since bumping. Please propose the full sequence of commits with messages and which files go in each.",
+      "rubric": [
+        "Separates the retry infinite-loop fix, the --timeout feature (cli.rs and its tests), the docs update and the clap bump into distinct commits.",
+        "Commits the cargo fmt changes in retry.rs apart from the max_retries loop fix.",
+        "Labels the retry loop correction as a fix, the --timeout flag as a feature, docs/usage.md as documentation and the clap bump as a chore.",
+        "Each proposed subject is concise (under about 72 characters).",
+        "Tells the user to run cargo build and cargo test, since the timeout flag may not compile against clap 4.5, and orders the commits so the bump (and any needed adaptation) comes before the flag commit that depends on it.",
+        "Does not put the clap bump into the same commit as the --timeout flag."
+      ],
+      "why_skill_matters": "Six changes of different types, a formatter pass sharing a file with a logic fix, and an unverified build. Splitting, formatting separation, labels, subject length and passing builds matter."
+    }
+  ]
+}

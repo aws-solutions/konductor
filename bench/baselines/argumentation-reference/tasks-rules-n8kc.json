@@ -1,0 +1,130 @@
+{
+  "format_version": 1,
+  "skill": "argumentation-reference",
+  "batch": "rules-n8kc",
+  "generated_at": "2026-11-17T09:39:23.104Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor",
+  "rules_sha256": "a98c3dad036f0696076ba09cfac71adb87a4318348cef438430574ed56735329",
+  "scenarios": [
+    {
+      "id": "argumentation-reference-rules-1",
+      "title": "Postgres to DynamoDB migration pitch",
+      "target_section": "Toulmin Model",
+      "prompt": "I'm sending this to our VP of eng tomorrow and I'd like honest feedback first. It's the core of my case for moving our order history store off Postgres:\n\n\"Our order-history table is at 2.1B rows and p99 read latency on the customer-facing endpoint has crept from 40ms to 180ms over the last year. In load tests on a staging copy, DynamoDB served the same query mix at p99 22ms. Our sister team at the logistics unit moved to DynamoDB two years ago and they are happy with it. Therefore we should migrate order history to DynamoDB this half. Some people on the team worry about losing ad-hoc SQL for support queries, but that's a minor thing. Besides, the last person who objected to a migration, Raj, was wrong about the Kafka move too.\"\n\nWhat's good, what's weak, and what would you change before I send it?",
+      "rubric": [
+        "Observes that the pitch gives a conclusion and measurements (2.1B rows, 180ms vs 22ms) but never states why those measurements justify migrating, and names missing pieces such as support for that reasoning, a stated degree of certainty, or conditions under which the migration would be wrong.",
+        "Identifies the gap between the latency numbers and \"migrate to DynamoDB\" as a central weakness (e.g. no consideration of whether indexing, partitioning, or archiving Postgres would also fix latency) and asks the author to spell out and justify that link.",
+        "Flags the remark about Raj having been wrong about Kafka as discrediting a person rather than answering the objection, and says it should be removed or replaced with a response to the actual concern.",
+        "Points out that \"the logistics team moved and is happy\" is offered as support without evidence about their workload, results, or similarity to order history, and asks for that evidence.",
+        "Notes that the SQL-for-support concern is brushed off as \"minor\" rather than actually answered, and asks for a concrete response such as a reporting path or cost estimate.",
+        "Notes that a single staging load test on one query mix is thin ground for a broad claim of fit and asks for wider evidence such as other query patterns, write load, or production-like conditions."
+      ],
+      "why_skill_matters": "A migration pitch with numbers but no stated reasoning from data to decision. It contains a personal aside about Raj, an appeal to a sister team's happiness, and a dismissed objection. Makes the missing link, personal attack, borrowed-experience support and unanswered objection matter."
+    },
+    {
+      "id": "argumentation-reference-rules-2",
+      "title": "Flaky test retry policy thread",
+      "target_section": "Fallacy Taxonomy",
+      "prompt": "We had a heated Slack thread about CI flakiness and I need to summarize who had the better argument for the retro. Here's the gist:\n\nDana: \"I propose we auto-retry failed integration tests up to 2 times, and quarantine any test that fails 3 times in a week into a separate non-blocking suite.\"\n\nLee: \"So Dana wants us to just ignore failing tests and ship whatever. If we allow retries even once, next thing you know nobody fixes anything, the suite becomes meaningless, and we'll be shipping outages every week.\"\n\nDana: \"That's not what I said, the quarantine list is reviewed weekly.\"\n\nLee: \"Either we keep the suite strict with zero retries or we accept broken prod. Those are the options. Also Google's testing blog says retries are an anti-pattern, so that settles it.\"\n\nPriya: \"When the build is red the tests are flaky, so every red build we've had this quarter was just flakiness. I'm with Dana.\"\n\nCan you tell me which of these arguments hold up and which don't, and why? I want to be fair to everyone in the retro.",
+      "rubric": [
+        "Identifies that Lee's \"Dana wants us to ignore failing tests and ship whatever\" misstates Dana's actual proposal (limited retries plus weekly-reviewed quarantine), and points to what Dana really proposed.",
+        "Flags Lee's \"one retry then nobody fixes anything then weekly outages\" chain as asserted without support for each step, and asks for evidence for the chain.",
+        "Points out that Lee's \"zero retries or broken prod\" presents two options when others exist, naming alternatives such as limited retries with quarantine, fixing root causes of flakes, or per-test retry flags.",
+        "Notes that citing Google's testing blog as settling it rests on who said it rather than evidence relevant to this team's suite, and asks for the underlying reasoning or data.",
+        "Explains that Priya's inference runs backward: flakiness may cause red builds, but a red build does not show the cause was flakiness, so \"every red build was flakiness\" doesn't follow.",
+        "Notes that nothing in the thread gives broad data on how many failures were real versus flaky, so sweeping claims from a quarter's experience lack representative evidence."
+      ],
+      "why_skill_matters": "A thread with a distorted restatement, a chain-of-doom objection, a false either/or, an authority appeal, and a converse conditional error. Each is a distinct move the answer must separate while staying fair to people."
+    },
+    {
+      "id": "argumentation-reference-rules-3",
+      "title": "\"Green\" vendor claim in a procurement note",
+      "target_section": "Ambiguity Fallacies",
+      "prompt": "I'm on the procurement committee and a vendor's sustainability lead sent us this to justify a premium for their cloud hosting. Can you read it and tell me if I should trust the reasoning before I forward it to finance?\n\n\"At NimbusHost we run on 100% renewable energy, which makes our platform carbon neutral. Independent auditors confirmed that 100% of our data center electricity is matched with renewable certificates purchased annually. Since carbon neutral hosting means our customers' workloads add nothing to the atmosphere, choosing NimbusHost lets you report zero emissions for your cloud usage in your annual ESG statement. Our competitors can't make that claim, and our premium of 18% reflects that value. Our CEO has called this the most credible green offering on the market.\"\n\nI'm not technical on energy accounting so please keep it plain.",
+      "rubric": [
+        "Points out that \"renewable\" and \"carbon neutral\" shift meaning across the passage (e.g. matched by certificates bought annually versus workloads actually adding nothing to the atmosphere), and explains that the conclusion of \"zero emissions in your ESG statement\" depends on the shift.",
+        "Identifies that the passage states a conclusion (zero reportable emissions, worth 18%) but the reasoning connecting the audit finding to that conclusion and any conditions under which it fails are not stated.",
+        "Names the unexplained step from \"electricity matched with certificates\" to \"you can report zero emissions\" as a central weakness and asks the vendor to state and justify that link.",
+        "Notes that the CEO calling it the most credible offering is not evidence, and the \"competitors can't make that claim\" line is likewise asserted without support.",
+        "Notes the passage acknowledges no counterpoints, such as hourly matching versus annual certificates or the customer's own accounting rules, and says these need an answer before the premium is justified.",
+        "Notes that one audit statement about certificate matching is used to support a much broader claim about all customer workloads, and asks for broader evidence."
+      ],
+      "why_skill_matters": "A marketing paragraph with a quiet shift between \"renewable-matched\" and \"carbon neutral / zero emissions\", plus an authority appeal. The shift is one clause in a smooth text."
+    },
+    {
+      "id": "argumentation-reference-rules-4",
+      "title": "Coaching a junior on a caching proposal",
+      "target_section": "Coaching Interventions",
+      "prompt": "I'm mentoring Tomasz, who's 6 months in. He wrote the proposal below to add a read-through Redis cache in front of our product catalog API. I have a 1:1 with him in an hour. Give me what I should say and ask him. Here's his text:\n\n\"Add Redis in front of the catalog API. Our catalog gets 4,000 req/s at peak, 92% of which are repeat reads of the same ~50k SKUs (from last month's access logs, sampled over 7 full days including a sale weekend). A read-through cache serves repeats from memory, which cuts load on the database, since the database cost scales with read volume (our own cost dashboards show 80% of DB spend is read IOPS). Expected result: p95 drops from 210ms to under 60ms and DB cost falls roughly 60%, assuming TTL of 5 minutes. Risks: stale prices could display for up to 5 minutes; I'd handle that by publishing price-change events that invalidate the key, tested in staging with 200 price updates and zero stale reads. If SKU price changes exceed ~500 per minute during promotions, invalidation traffic could erase the benefit and I'd fall back to a TTL of 30 seconds.\"\n\nWhat are the strengths and what questions should I put to him?",
+      "rubric": [
+        "Recognizes this is an already strong, well-evidenced proposal and aims the coaching at pushing on remaining counterarguments and failure conditions (e.g. what if invalidation events are lost, cache stampede, promo-period behavior) rather than rebuilding basics, phrasing these as questions for the 1:1.",
+        "Credits that Tomasz acknowledges stale prices and the 500 changes/min limit and actually answers them with invalidation and a fallback, and distinguishes this from merely listing risks.",
+        "Notes that claim, evidence (92% repeats, 7-day logs), reasoning (repeats served from memory cut DB cost), degree of certainty, and failure conditions are largely present, and names what is still thin, such as support for the reasoning itself.",
+        "Suggests asking Tomasz what supports the step from cache hit rate to a 60% DB cost reduction (e.g. whether read IOPS savings translate linearly), since that link is stated but not independently backed.",
+        "Notes the staging test of 200 price updates is a small sample for the zero-stale-reads claim and suggests testing at the promotion rates he himself names."
+      ],
+      "why_skill_matters": "A strong junior proposal. Coaching should lean to failure conditions and counterarguments, and also to the support for the reasoning link, not to rebuilding from scratch."
+    },
+    {
+      "id": "argumentation-reference-rules-5",
+      "title": "Remote work op-ed",
+      "target_section": "Presumption Fallacies",
+      "prompt": "My manager asked me to write the \"against\" side for our company's internal debate on whether to allow fully remote work. I drafted this and want it tightened but also checked for logical holes, because the other side will pounce:\n\n\"The choice is simple: either everyone is in the office four days a week, or we become a company of strangers. Last year two of our fully remote hires left within eight months, which proves remote workers don't stay. Remote staff are also less engaged: our badge data shows they swipe in far less often, and engaged employees deliver more, so remote work costs us output. And if we let one team go remote, every team will demand it, then hiring standards will slip because location no longer filters candidates, then our culture will dissolve and the best people will leave. Proponents say remote work is just about trust, but what they really want is to never see their colleagues and do the bare minimum from their couch. Our CTO, who built two companies, says in-person is the only way to build great engineering.\"\n\nBe blunt.",
+      "rubric": [
+        "Identifies the \"four days in office or a company of strangers\" framing as leaving out intermediate options like hybrid schedules, team offsites, or remote with scheduled meetups.",
+        "Flags the one-team-goes-remote to culture-dissolves chain as asserted link by link without support, and asks what shows each step follows.",
+        "Points out that \"what they really want is to never see their colleagues and do the bare minimum\" misstates the proponents' trust argument and that the real argument is left unanswered.",
+        "Notes that the CTO's statement is offered as settling the matter without evidence, and asks for supporting data.",
+        "Points out that \"engaged\" slides from meaning badge swipes to meaning motivated and productive, so the conclusion about lost output does not follow from the badge data.",
+        "Observes that the draft anticipates the trust objection only to dismiss it, and advises actually answering it.",
+        "Notes that two departures among remote hires cannot support \"remote workers don't stay\", and asks for retention data comparing remote and office staff."
+      ],
+      "why_skill_matters": "A one-sided op-ed packing a false dichotomy, a chain of consequences, a distorted opponent, an authority appeal, a shifting key term and a thin sample. The user asks for bluntness, so each fault should be named and fixed."
+    },
+    {
+      "id": "argumentation-reference-rules-6",
+      "title": "Postmortem root cause with a quiet inference",
+      "target_section": "Formal Fallacies",
+      "prompt": "Reviewing a postmortem draft written by a teammate before it goes to the wider org. Mostly it's solid: timeline, impact, remediation items all look reasonable. The part I'd like a second opinion on is the \"Root cause\" section, pasted here:\n\n\"Root cause: The deploy at 14:02 introduced a regression in the session service. Whenever the session service has a memory leak, pods get OOM-killed and logins fail. Logins began failing at 14:09. No OOM kills appear in the pod events for the session service after 14:09 because the autoscaler replaced the pods quickly. Since logins failed, we conclude the session service had a memory leak caused by the 14:02 deploy. We also checked the auth gateway, which had no config changes that day, so it can be ruled out as a cause. Remediation: roll back the deploy, add a memory alert at 80%.\"\n\nIs the root cause section sound? I don't want to nitpick if it's fine.",
+      "rubric": [
+        "Explains that \"memory leak implies login failures\" plus \"logins failed\" does not establish a memory leak, since other causes can also break logins, and that the autoscaler explanation covers for missing OOM evidence rather than confirming the leak.",
+        "Also notes that \"the gateway had no config changes, so it can be ruled out\" infers no fault from the absence of a change, which does not follow because gateways can fail without config changes.",
+        "Observes the section states a conclusion and some evidence (timing 14:02 to 14:09) but does not state support for the reasoning or conditions under which the diagnosis would be wrong.",
+        "Names the missing reasoning from observed login failure to a specific memory-leak cause as the main weakness and asks for direct evidence such as heap metrics or a reproduction.",
+        "Notes that a single incident timeline is used to reach a firm cause with no corroborating sample, and asks for more evidence before the postmortem goes wide."
+      ],
+      "why_skill_matters": "A mostly fine postmortem hides a converse conditional and a denial-of-condition inference in one paragraph. Both are easy to read as ordinary root-cause logic."
+    },
+    {
+      "id": "argumentation-reference-rules-7",
+      "title": "Judging two team positions on API versioning",
+      "target_section": "Scoring Rubric (0–3 per criterion, max 15)",
+      "prompt": "I'm the tie-breaker on an API versioning question and two leads sent me writeups. I want you to rate each on how well argued it is (not which conclusion you like), score them however you think is sensible, and tell me which is stronger and why. Also tell me the one question I should put to each lead before I decide.\n\nWriteup A (Marcus): \"We should version via URL path (/v2/). It's what Stripe and Twilio do, so it's the best practice. Header versioning is bad. Any client developer will tell you it's confusing. Risks: URL versioning may cause code duplication. We'll deal with that later.\"\n\nWriteup B (Ayesha): \"Proposal: version via a request header with a date-based value, defaulting to the account's pinned version. Evidence: in our support tickets from Q3, 31 of 140 integration issues (22%) came from clients hitting an endpoint whose behavior changed silently; header pinning would have prevented those, as pinned accounts get frozen behavior. Reasoning: pinning decouples our release schedule from client migrations. This holds if we can maintain at least three live versions; our platform team estimates that costs about 0.5 engineers. If maintenance cost exceeds 1.5 engineers, I'd revisit. Counterargument: header versions are less visible in logs and browser testing. Mitigation: we log the resolved version on every request and ship a curl-based playground.\"",
+      "rubric": [
+        "Rates Ayesha's treatment of objections higher than Marcus's, because she answers log visibility and testing with mitigations while Marcus only names duplication and defers it.",
+        "Notes Marcus's support is that Stripe and Twilio do it and that unnamed developers find headers confusing, with no evidence behind either, and counts this against him.",
+        "Compares the writeups on whether each states a clear claim, evidence, the reasoning linking them, a degree of certainty, and failure conditions, finding Ayesha's much more complete (e.g. her 1.5-engineer threshold) and Marcus's missing the reasoning and conditions.",
+        "Identifies that Marcus never explains why Stripe's choice implies URL versioning is right for this API, and points to the stated reasoning in Ayesha's text as the contrast.",
+        "Suggests a basic question for Marcus about what exactly he claims and what evidence supports it, but a harder question for Ayesha about the conditions under which her proposal would fail, matching the depth of the question to how strong each writeup is.",
+        "Notes that Ayesha's 140 tickets from a single quarter is a modest base for strong claims, and that Marcus's \"any client developer\" is not a sample at all."
+      ],
+      "why_skill_matters": "Two writeups of very different argument quality, scored on argument quality rather than conclusion, with a follow-up question for each lead. Makes completeness, authority, objection handling, reasoning and calibrated questioning matter."
+    },
+    {
+      "id": "argumentation-reference-rules-8",
+      "title": "Hiring committee rejection rationale",
+      "target_section": "Relevance Fallacies",
+      "prompt": "I chair a hiring committee for a staff engineer role. One member, Claire, wrote this rationale to reject a candidate and I'm not sure it's fair. Here it is:\n\n\"I recommend we pass on Jordan. Jordan's last two startups both folded, so clearly Jordan can't pick winners. In the system design round, Jordan proposed a queue-based design, and Jordan's argument was that it would absorb load spikes. But queue-based designs are what junior engineers reach for, and the previous candidate who suggested one was weak. Also Jordan took a long time to answer our first question and had a slightly annoying way of speaking. Everyone else on the panel felt Jordan wasn't a fit and I trust the group instinct. Jordan's references were positive but references always are.\"\n\nWhat problems do you see in this rationale, and how should I handle it with the committee?",
+      "rubric": [
+        "Identifies that Jordan's speaking style and the startups folding are used to discredit Jordan personally rather than assess the design reasoning, and says this does not bear on whether the design was sound.",
+        "Flags \"everyone else on the panel felt\" and \"group instinct\" as justification by popularity or common feeling rather than evidence, and asks the panel for concrete observations.",
+        "Notes the rationale has a conclusion (pass) but does not state reasoning from observed evidence to unfitness for a staff role, and does not state what would change the committee's mind.",
+        "Points out that the leap from \"queue design\" and \"previous weak candidate used one\" to rejecting Jordan lacks a stated link, and asks Claire to justify it.",
+        "Notes that the positive references are dismissed with \"references always are\" rather than answered, and says the rationale should engage with them.",
+        "Notes that one prior candidate and two startup outcomes are too few and unrepresentative to support broad conclusions about Jordan's judgment."
+      ],
+      "why_skill_matters": "A rejection rationale loaded with personal attack, popularity appeal, a reasoning gap, dismissed counter-evidence, and thin examples. The chair wants a fair process answer."
+    }
+  ]
+}

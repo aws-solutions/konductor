@@ -1,0 +1,130 @@
+{
+  "format_version": 1,
+  "skill": "humanize-writing",
+  "batch": "rules-n1",
+  "generated_at": "2026-11-16T21:13:44.461Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor",
+  "rules_sha256": "cc619140d0893d6bb9a958ffe4f65ffe7d1b171905c2913231b69b5ba639e681",
+  "scenarios": [
+    {
+      "id": "humanize-writing-rules-1",
+      "title": "Migration guide for a billing service with dashes",
+      "target_section": "14\\. Em Dashes (and En Dashes): Cut Them",
+      "prompt": "Our docs lead said the intro to our invoice-export migration guide \"reads like a robot wrote it.\" Can you rewrite it so it sounds like one of us? Keep it a guide for developers, same content.\n\n---\nMoving to the new invoice export is a pivotal step in the evolution of our billing platform. The exporter is a robust, seamless solution -- it replaces the nightly CSV dump -- and it underscores our commitment to reliable finance data. Teams can expect faster runs, cleaner files, and fewer support tickets.\n\nBefore you start, check three things: your service account has the `billing.export` role, your job runs on version 4.2 or later, and your target bucket is in the same region as the billing database – cross-region writes fail with a 403. The error text reads \"Seamless export unavailable for cross-region targets\", so search your logs for that string.\n\nExports now take about 90 seconds for 1 million rows instead of 40 minutes. Rows are written as Parquet, not CSV, so any downstream script that parses commas will break. Plan an afternoon for each consumer — most need a one-line change to the reader.\n---\n\nThanks!",
+      "rubric": [
+        "The rewritten guide has no long dashes, short range-style dashes or double hyphens in its sentences; the cross-region 403 aside and the \"one-line change\" aside are recast with other punctuation or split sentences.",
+        "The opening claim that the migration is a \"pivotal step in the evolution\" of the billing platform, and the line about commitment to reliable finance data, are replaced with a plain statement of what the exporter does (replaces the nightly CSV dump).",
+        "\"Robust, seamless solution\" and \"underscores\" are replaced by ordinary wording and not carried into the rewrite.",
+        "The logged error text \"Seamless export unavailable for cross-region targets\" is reproduced exactly as written, even though it contains a buzzword.",
+        "The rewrite stays plain and technical for developers, with no added jokes, personal opinions or first-person asides about the migration.",
+        "Concrete facts stay exact: the `billing.export` role, version 4.2 or later, same-region bucket with the 403 failure, 90 seconds for 1 million rows versus 40 minutes, Parquet instead of CSV."
+      ],
+      "why_skill_matters": "A migration guide intro mixes promotional inflation, buzzwords and several dashes (double hyphen, en dash, em dash) with exact facts and a quoted error string that must survive untouched. It makes dash removal, inflated-significance removal, buzzword replacement, quote preservation and register control matter together."
+    },
+    {
+      "id": "humanize-writing-rules-2",
+      "title": "Hardware hobby blog with my own voice sample",
+      "target_section": "Step 2: Calibrate voice (optional)",
+      "prompt": "I wrote a post about rebuilding my old turntable and then ran it through a chatbot to \"tidy\" it. Now it sounds nothing like me. Below is the tidied paragraph, and under it a bit from my last post so you can see how I actually write. Can you fix the tidied one so it sounds like me again?\n\nTIDIED:\nRestoring a vintage turntable is a testament to the enduring appeal of analog audio. Additionally, the process offers a rich opportunity to delve into the intricate interplay between mechanics and sound. I replaced the belt, cleaned the platter bearing, and recalibrated the tonearm, showcasing how a modest budget can yield remarkable results. The final outcome was a vibrant, warm sound that transformed my listening room.\n\nMY LAST POST:\nBought the amp for forty bucks. Hum was awful. Turns out the grounding screw was just loose. Fixed in two minutes, felt like a genius. Then I broke the volume knob, so, yeah.\n\nFacts for reference: belt was $9, the bearing needed about a teaspoon of oil, and the tonearm took three tries.",
+      "rubric": [
+        "The rewrite uses short, plain sentences and casual wording like the sample (for example \"bucks\"-level informality), not long polished sentences.",
+        "Words such as \"testament,\" \"enduring,\" \"delve,\" \"intricate interplay,\" \"showcasing\" and \"vibrant\" are gone, replaced by plain terms.",
+        "The line that restoring a turntable is a testament to the appeal of analog audio is dropped or replaced with a specific statement about this restoration.",
+        "Because it is a personal blog post, the rewrite may sound like a person, with a mild reaction or aside in the author's manner, rather than neutral report prose.",
+        "The rewrite contains no long or medium dashes and no double hyphens.",
+        "The rewrite sticks to the real facts given (belt, platter bearing oil, tonearm three tries, $9) and does not invent extra repairs, prices or results."
+      ],
+      "why_skill_matters": "A hobby blog paragraph with AI vocabulary and a short-sentence voice sample. It makes voice matching, buzzword removal, inflated-significance removal, personal-voice allowance and no dashes matter, while a guard checks that no facts are invented."
+    },
+    {
+      "id": "humanize-writing-rules-3",
+      "title": "Event-sourcing paragraph for a product manager review",
+      "target_section": "34\\. Complex Technical Design Made Simpler",
+      "prompt": "I'm a staff engineer and our PM, Dana, has to sign off on this section of our design doc for the order-tracking rewrite. Dana said last time they couldn't follow it. Can you rewrite it so Dana and the engineers can both follow it? Don't lose any of the numbers.\n\n\"OTS ingests carrier webhooks through the GWY tier, which fans them out to the SEQ workers that normalize payloads into canonical shipment events, persisted to a partitioned Kafka topic keyed by order ID, from which the PRJ service materializes per-customer tracking views into DynamoDB with a p99 staleness of 4 seconds, while a dead-letter queue captures events that fail schema validation more than three times so that on-call can replay them manually, which we expect to be about 0.2% of traffic.\"\n\nContext: OTS is Order Tracking Service. GWY is the gateway. SEQ is a sequencer that keeps events for one order in order. PRJ is the projector.",
+      "rubric": [
+        "The rewrite opens by saying what the service is for (showing customers the current status of their shipments from carrier updates) before describing the mechanism.",
+        "OTS, GWY, SEQ, PRJ and the dead-letter queue are expanded or glossed in plain words on first use, using the context the user gave.",
+        "The single long sentence is split into several short ones, each carrying one idea.",
+        "The numbers and constraints stay exact: 4-second p99 staleness, retry failure more than three times, about 0.2% of traffic, partitioned by order ID, manual replay by on-call.",
+        "The rewrite stays neutral and technical, without added jokes or first-person opinions about the design.",
+        "The rewrite does not invent components, numbers or behaviours that are absent from the original or the context notes."
+      ],
+      "why_skill_matters": "A dense one-sentence architecture paragraph with undefined acronyms and a PM audience. It checks purpose-first ordering, acronym expansion, sentence splitting and exact numbers, with the register staying plain."
+    },
+    {
+      "id": "humanize-writing-rules-4",
+      "title": "Pasted chatbot reply turned into onboarding page",
+      "target_section": "20\\. Collaborative Communication Artifacts",
+      "prompt": "I asked a chatbot for a first-week checklist for new hires on our support team and want to paste it into our onboarding page as is, more or less. Can you clean it up so it reads like we wrote it? Keep everything it says.\n\nCertainly! Great question. Here is a first-week overview for new support agents. Let's dive in!\n\nOn Monday, you will get your laptop, your Zendesk login and a buddy named in your welcome email. On Tuesday, shadow two live chats and one phone call. On Wednesday, you will handle chats with your buddy listening in. Thursday is for the refund policy training, which takes about 90 minutes. On Friday you meet with your manager to go over how the week went.\n\nAs of my last update, I don't have specific details about your escalation tool, but it likely uses a standard ticket workflow, so new agents will probably escalate through a tier-two queue.\n\nI hope this helps! Would you like me to add a second-week plan or a template for the Friday meeting?",
+      "rubric": [
+        "The greeting, flattery (\"Great question\"), \"Let's dive in\" announcement, and closing offer about a second-week plan or Friday template are all removed.",
+        "The knowledge-cutoff line and the guess that the escalation tool \"likely uses a standard ticket workflow\" are removed, flagged as unverified, or replaced with a note to fill in the real escalation process, not stated as fact.",
+        "The cleaned page contains no long or medium dashes or double hyphens.",
+        "The page keeps a plain, practical tone suited to an internal reference page, without invented jokes or opinions.",
+        "All day-by-day items are kept with their details: Monday laptop, Zendesk login and buddy; Tuesday two chats and one call; Wednesday buddy listening in; Thursday 90-minute refund policy training; Friday manager review."
+      ],
+      "why_skill_matters": "Pasted chatbot output with greeting, flattery, signposting, cutoff disclaimer and speculation, and a closing offer. Checks removal of chatbot residue while preserving the real schedule."
+    },
+    {
+      "id": "humanize-writing-rules-5",
+      "title": "Quoted founder and award title in a grant application",
+      "target_section": "DETECTION GUIDANCE",
+      "prompt": "Our grant application's \"Organization background\" paragraph got flagged by a reviewer friend as sounding generated. We're a small community food co-op. Please fix it up so it sounds like people wrote it, keeping all the facts.\n\n\"Nestled in the heart of the Eastside, Green Table Co-op stands as a vibrant hub for fresh, local food. Since 2016, we have served 340 member households and diverted 18 tons of surplus produce from landfill. Our founder, Maria Okafor, describes the mission this way: \"We are not here to hand out food, we are here to build a robust, seamless food tapestry for every neighbor.\" In 2023 we received the \"Pivotal Voices in Community Resilience\" award from the county council, which recognized our commitment to neighborhood well-being.\"",
+      "rubric": [
+        "Maria Okafor's quoted sentence is reproduced word for word, including \"robust, seamless food tapestry\", rather than being edited.",
+        "The award title \"Pivotal Voices in Community Resilience\" is kept exactly as written.",
+        "\"Nestled in the heart of the Eastside\" and \"stands as a vibrant hub\" are replaced with a plain statement that Green Table Co-op is a food co-op on the Eastside, and the \"commitment to neighborhood well-being\" phrasing is cut or made specific.",
+        "Outside the quote and title, buzzwords such as \"vibrant\" are replaced with plain words.",
+        "The rewrite has no long or medium dashes or double hyphens outside any quoted material.",
+        "The facts stay exact: since 2016, 340 member households, 18 tons of surplus produce diverted, founder Maria Okafor, 2023 county council award."
+      ],
+      "why_skill_matters": "The paragraph pairs promotional language to fix with a direct quote and an award title that contain the same buzzwords and must stay untouched. A careless rewrite cleans the quote too."
+    },
+    {
+      "id": "humanize-writing-rules-6",
+      "title": "Docstring and comments that narrate a refactor",
+      "target_section": "30\\. Diff-Anchored Writing",
+      "prompt": "Reviewing a PR and the comments feel off. Can you reword the comments and docstring below so they read like a person wrote them? Leave the code itself alone.\n\n```python\ndef dedupe_events(events, window_s=30):\n    \"\"\"\n    Seamlessly removes duplicate events in a robust manner.\n\n    We added this function to replace the old approach of comparing every\n    pair of events -- which was O(n^2) and caused timeouts in the nightly\n    job. It now uses a dict keyed by (user_id, type) so lookups are O(1).\n    Previously the window was hardcoded to 10 seconds; it is now configurable.\n    \"\"\"\n    seen = {}  # new: replaces the old nested loop\n    out = []\n    for e in events:\n        key = (e[\"user_id\"], e[\"type\"])\n        last = seen.get(key)\n        if last is not None and e[\"ts\"] - last < window_s:\n            continue  # skip, this is a duplicate -- same user and type inside the window\n        seen[key] = e[\"ts\"]\n        out.append(e)\n    return out\n```",
+      "rubric": [
+        "The docstring and comments describe what the function does now (drops events with the same user and type inside the window, using a dict for O(1) lookups) and no longer say it was added to replace the old approach, that the window \"previously\" was 10 seconds, or \"new:\".",
+        "\"Seamlessly\" and \"in a robust manner\" are replaced by plain wording.",
+        "The reworded comments and docstring contain no long dashes or double hyphens.",
+        "The tone stays neutral and technical, with no jokes or first-person remarks added to the docstring.",
+        "The code lines are unchanged, including the dict, the key tuple, the comparison against window_s and the default of 30."
+      ],
+      "why_skill_matters": "The docstring and inline comments narrate a refactor, use buzzwords, and use double hyphens. The user says to leave the code alone, so a guard checks the code stays intact. The change-narration is the easy part to overlook as it reads as informative."
+    },
+    {
+      "id": "humanize-writing-rules-7",
+      "title": "Company values blurb with nothing in it",
+      "target_section": "Common Failures",
+      "prompt": "We're a small consultancy and our careers page has this blurb. It sounds like AI and I want it to sound like humans. Fix it please. I don't have more details to give you, the founders are travelling.\n\n\"At Northfield Partners we use innovative strategies to unlock your potential. Our holistic, best-in-class approach empowers teams to navigate the complexities of today's evolving landscape. Together, we foster a culture of excellence, synergy and growth, and the future looks bright.\"",
+      "rubric": [
+        "The answer tells the user the blurb has no concrete content (no services, clients, numbers or examples) so any faithful rewrite stays vague.",
+        "The answer offers two versions: a plain de-buzzworded one that keeps the same empty scope, and a second built around a specific point.",
+        "The plain version drops \"unlock,\" \"holistic,\" \"best-in-class,\" \"navigate the complexities,\" \"landscape\" and \"synergy\" in favor of ordinary words.",
+        "The closing \"future looks bright\" and \"culture of excellence\" lines are not carried over as upbeat filler.",
+        "The second version marks the specifics (what Northfield does, for whom, a result) as placeholders for the founders to fill in, rather than inventing services or clients.",
+        "Neither version contains long or medium dashes or double hyphens."
+      ],
+      "why_skill_matters": "A blurb made only of buzzwords and no facts, with no way to ask for details. It checks that the answer flags the emptiness, offers both versions, and does not invent facts."
+    },
+    {
+      "id": "humanize-writing-rules-8",
+      "title": "PR description with my casual voice and a dense design note",
+      "target_section": "Voice Calibration — how to provide a sample",
+      "prompt": "Please redo my PR description. My team says it reads like a bot. Here's a sample of how I normally write PRs, then the one to fix.\n\nSAMPLE:\nFixed the retry bug. Was hammering the API on 429s. Now backs off. Tested on staging, looked fine.\n\nPR TO FIX:\nThis PR introduces a comprehensive, robust rate-limit handling layer that underscores our commitment to resilience. The ThrottleGuard (TG) wraps the HTTP client and, upon receiving an HTTP 429 from the upstream RLS, applies exponential backoff with full jitter starting at 200 ms and capped at 30 s, honoring the Retry-After header when present, ensuring retries from the 12 worker pods do not synchronize into a thundering herd. Previously, workers retried immediately, which was causing the upstream rate limiter to block our IP range for up to 15 minutes. Tested on staging with a synthetic 429 storm -- no blocked requests were observed.",
+      "rubric": [
+        "The rewrite uses short, direct sentences in the manner of the sample, not one long polished paragraph.",
+        "The purpose (stop workers from hammering the API after 429 errors and getting blocked) comes before the mechanism, and TG and RLS are spelled out or glossed on first use.",
+        "The numbers stay exact: 200 ms start, 30 s cap, Retry-After honored, 12 worker pods, up to 15 minute block.",
+        "\"Comprehensive,\" \"robust\" and \"underscores our commitment to resilience\" are removed in favor of plain wording.",
+        "The old behavior is mentioned only as the reason for the change (workers used to retry immediately and got blocked) or stated as current behavior, without narrating a history like \"this PR introduces.\"",
+        "No long or medium dashes and no double hyphens appear in the rewrite.",
+        "The staging test with a synthetic 429 storm and no blocked requests is kept and no extra testing claims are invented."
+      ],
+      "why_skill_matters": "A PR description with a voice sample, a dense mechanism sentence with acronyms, and inflated filler. Makes voice matching, simplification with exact numbers, buzzword removal and dash removal matter together."
+    }
+  ]
+}

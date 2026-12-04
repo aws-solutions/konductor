@@ -1,0 +1,104 @@
+{
+  "format_version": 1,
+  "skill": "backend-development",
+  "skill_md_sha256": "4104ea735791428b5bd6a9513ae12718b2da2ed8295878363f00abf4ff55b805",
+  "request_context": "A request to fix, add or improve server-side cloud function code, business logic and database operations, with changes kept small and focused.",
+  "rules": [
+    {
+      "id": "backend-development-r01",
+      "source_quote": "Make minimal changes — only fix the specific issue.",
+      "class": "useful",
+      "outcome": "The change is limited to the specific problem asked about, with no unrelated refactoring, renaming or extra features bundled in.",
+      "why": "Unrequested edits enlarge the diff, add regression risk and make review harder.",
+      "scenario_hint": "Request to fix one reported problem in a file that also contains other untidy code."
+    },
+    {
+      "id": "backend-development-r02",
+      "source_quote": "Only introduce patterns (Strategy, Observer) when they solve a real, existing problem — not hypothetical future needs.",
+      "class": "useful",
+      "outcome": "The answer picks the simplest solution and does not add design patterns or abstractions for speculative future needs; where over-engineering is proposed or present, it says so plainly.",
+      "why": "Speculative abstractions add complexity and maintenance cost without solving an actual problem.",
+      "scenario_hint": "Request for a feature where a pattern-heavy design is tempting but a simple function would do."
+    },
+    {
+      "id": "backend-development-r03",
+      "source_quote": "Handlers delegate to a business facade — no direct business logic in handlers",
+      "class": "useful",
+      "outcome": "The entry-point function only delegates to a higher-level orchestration layer; business logic is placed in the service layer, not in the entry point itself.",
+      "why": "Logic in entry points breaks layering and makes it hard to reuse and test.",
+      "scenario_hint": "Request to add new behaviour to a Lambda handler that currently has little logic."
+    },
+    {
+      "id": "backend-development-r04",
+      "source_quote": "Data access through repository interfaces — no direct database calls",
+      "class": "useful",
+      "outcome": "Database access goes through repository abstractions; the answer does not call the database client directly from handlers or business services, and flags such code as a serious problem.",
+      "why": "Bypassing the data layer couples logic to storage and breaks the architecture.",
+      "scenario_hint": "Code where a service queries the database client directly."
+    },
+    {
+      "id": "backend-development-r05",
+      "source_quote": "No extra queries — use return values from write operations",
+      "class": "useful",
+      "outcome": "Where a write already returns the updated item, the answer uses that result instead of issuing an additional read afterwards, and flags the redundant read.",
+      "why": "Extra reads add latency and cost and open a window for inconsistent data.",
+      "scenario_hint": "Update function that writes a record and then reads it back."
+    },
+    {
+      "id": "backend-development-r06",
+      "source_quote": "Atomic operations use transactions for multi-item updates",
+      "class": "useful",
+      "outcome": "Updates touching several records are made all-or-nothing in a single transaction, and separate sequential writes are treated as a serious race and consistency risk.",
+      "why": "Partial failures or concurrent requests leave data corrupted.",
+      "scenario_hint": "Change that updates two related records in separate calls."
+    },
+    {
+      "id": "backend-development-r07",
+      "source_quote": "Use conditional writes to prevent race conditions",
+      "class": "useful",
+      "outcome": "Writes that could collide under concurrent requests carry a condition (for example on existence or version) so conflicting updates are rejected rather than silently overwriting.",
+      "why": "Without conditions, concurrent requests overwrite each other's data.",
+      "scenario_hint": "Read-modify-write logic on a record that several requests may update at once."
+    },
+    {
+      "id": "backend-development-r08",
+      "source_quote": "No `any` types in production code (test mocks are the only exception)",
+      "class": "useful",
+      "outcome": "Production code in the answer uses no loose any typing, using precise types or partial/picked/omitted variants instead; looseness is accepted only in test mocks.",
+      "why": "Loose types hide bugs the compiler would otherwise catch.",
+      "scenario_hint": "Code review fix for functions with untyped parameters or results."
+    },
+    {
+      "id": "backend-development-r09",
+      "source_quote": "Use `??` for null/undefined checks, not `||`",
+      "class": "useful",
+      "outcome": "Defaults for missing values use nullish coalescing so legitimate falsy values such as 0, empty string or false are preserved, and non-null assertions are preceded by a check.",
+      "why": "Using logical-or replaces valid falsy values and non-null assertions can crash at runtime.",
+      "scenario_hint": "Code that defaults a numeric or string field that may legitimately be 0 or empty."
+    },
+    {
+      "id": "backend-development-r10",
+      "source_quote": "Catch specific errors, not catch-all handlers",
+      "class": "generic",
+      "outcome": "Errors are handled by specific error types with context-rich structured logs, rather than a blanket catch that hides the cause or throws a generic error.",
+      "why": "Catch-all handlers mask real failures and make debugging hard.",
+      "scenario_hint": "Any request to add or improve error handling in backend code."
+    },
+    {
+      "id": "backend-development-r11",
+      "source_quote": "Create shared fixture factories for test data — not inline objects",
+      "class": "useful",
+      "outcome": "Tests build data with shared reusable factory helpers rather than inline literals, use order-independent assertions for collections, and cover edge cases such as null values, empty arrays and boundaries.",
+      "why": "Inline data duplicates setup and brittle ordering assertions cause flaky tests.",
+      "scenario_hint": "Request to add or improve unit tests for a service method."
+    },
+    {
+      "id": "backend-development-r12",
+      "source_quote": "Present findings as: CRITICAL → IMPORTANT → SUGGESTION.",
+      "class": "style",
+      "outcome": "Findings are ordered from most to least severe, with must-fix issues clearly separated from should-fix and optional ones, and each change gives file, line numbers, exact code, how to verify and what else may be affected.",
+      "why": "",
+      "scenario_hint": "Any request to fix or review backend code quality issues."
+    }
+  ]
+}

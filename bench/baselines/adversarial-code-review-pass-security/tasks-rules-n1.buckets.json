@@ -1,0 +1,257 @@
+{
+  "format_version": 1,
+  "skill": "adversarial-code-review-pass-security",
+  "batch": "rules-n1",
+  "rules": {
+    "adversarial-code-review-pass-security-r01": {
+      "class": "useful",
+      "kept": false,
+      "bucket": "value"
+    },
+    "adversarial-code-review-pass-security-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "adversarial-code-review-pass-security-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "adversarial-code-review-pass-security-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "adversarial-code-review-pass-security-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "adversarial-code-review-pass-security-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "adversarial-code-review-pass-security-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "adversarial-code-review-pass-security-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "adversarial-code-review-pass-security-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "adversarial-code-review-pass-security-r10": {
+      "class": "generic",
+      "kept": true,
+      "bucket": "guard"
+    },
+    "adversarial-code-review-pass-security-r11": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "adversarial-code-review-pass-security-r12": {
+      "class": "style",
+      "kept": true,
+      "bucket": "format"
+    }
+  },
+  "scenarios": {
+    "adversarial-code-review-pass-security-rules-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r09"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r02"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "adversarial-code-review-pass-security-r10"
+      }
+    },
+    "adversarial-code-review-pass-security-rules-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r07"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r11"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "adversarial-code-review-pass-security-r10"
+      }
+    },
+    "adversarial-code-review-pass-security-rules-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r08"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r08"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r11"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "adversarial-code-review-pass-security-r10"
+      }
+    },
+    "adversarial-code-review-pass-security-rules-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r05"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r09"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r11"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "adversarial-code-review-pass-security-r10"
+      }
+    },
+    "adversarial-code-review-pass-security-rules-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r09"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r02"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "adversarial-code-review-pass-security-r10"
+      },
+      "6": {
+        "bucket": "format",
+        "rule_id": "adversarial-code-review-pass-security-r12"
+      }
+    },
+    "adversarial-code-review-pass-security-rules-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r09"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r07"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "adversarial-code-review-pass-security-r10"
+      }
+    },
+    "adversarial-code-review-pass-security-rules-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r09"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r11"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "adversarial-code-review-pass-security-r10"
+      }
+    },
+    "adversarial-code-review-pass-security-rules-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-security-r08"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "adversarial-code-review-pass-security-r10"
+      }
+    }
+  }
+}

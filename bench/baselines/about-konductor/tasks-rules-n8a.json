@@ -1,0 +1,126 @@
+{
+  "format_version": 1,
+  "skill": "about-konductor",
+  "batch": "rules-n8a",
+  "generated_at": "2026-11-17T19:25:55.289Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor",
+  "rules_sha256": "5a8e834d3f75a8cb193b617aa6bd5a7d74173458d52e5e0cef55488b40a530ff",
+  "scenarios": [
+    {
+      "id": "about-konductor-rules-1",
+      "title": "Claude Code user wants an install walkthrough",
+      "target_section": "2. Install the agent content",
+      "prompt": "Hey, my team just told me to start using this orchestrator-style dev framework they built. I've never touched it. I use Claude Code day to day, not Kiro. I've got the repo cloned at ~/work/orch-src and the CLI is already built and on my PATH. What do I actually run to get the agent content set up for Claude Code, and then how do I start a session and know it all worked? I'd rather not have to guess at flags, and ideally the tool would just notice I'm on Claude Code by itself so I don't have to say anything.",
+      "rubric": [
+        "Tells the user they must explicitly name Claude Code as the target runtime when installing, and that the tool will not work this out on its own despite their hope for that.",
+        "Shows the install being pointed at the cloned repo at ~/work/orch-src as the source, with the home directory as the default destination.",
+        "Suggests checking exact flag names and defaults with the tool's own built-in help on their build rather than treating flags quoted in the answer as final.",
+        "Recommends running the built-in diagnostic command after installing to confirm everything registered, and says it prints remediation advice for problems it finds.",
+        "Lays out the path in order: install the content, start the session via Claude Code, then give it real work, ending with a short summary of how the pieces fit."
+      ],
+      "why_skill_matters": "A Claude Code user hopes for auto-detection and asks for install plus verification steps. This makes the explicit runtime choice, the source-versus-destination split, flag verification and the post-install diagnostic matter."
+    },
+    {
+      "id": "about-konductor-rules-2",
+      "title": "Install into a shared directory with a swapped command",
+      "target_section": "2. Install the agent content",
+      "prompt": "I'm setting this framework up on a shared build box. The sysadmin doesn't want anything written into my home directory, so the agent content has to land in /opt/team-tools/orch. The source checkout is at /srv/src/orch. Here's what my coworker's notes say, paraphrased from his wiki page:\n\n\"Run the install subcommand, set the destination option to /srv/src/orch, set the source option to /opt/team-tools/orch, and pick the Kiro v3 runtime.\"\n\nHe said it worked on his laptop, but his laptop only has one folder for everything so I can't tell. We're on Kiro CLI. Is that right for my situation? Give me the corrected steps if not, and what to do afterward to be sure it's good.",
+      "rubric": [
+        "Spots that the coworker's note has the source and destination reversed (the checkout given as destination and the shared folder as source) and says so.",
+        "Gives a corrected setup where /srv/src/orch is the source and /opt/team-tools/orch is the destination, noting these are two separate options that must not be mixed up.",
+        "Keeps an explicit Kiro CLI runtime choice in the command and explains it has to be stated because the tool does not detect the runtime.",
+        "Advises confirming the exact option names with the built-in help of their own build before running the command.",
+        "Suggests running the diagnostic command against /opt/team-tools/orch afterward to confirm the install."
+      ],
+      "why_skill_matters": "A paraphrased note swaps source and destination while the user needs a non-default destination. Rewards noticing the swap instead of just rubber-stamping."
+    },
+    {
+      "id": "about-konductor-rules-3",
+      "title": "Which agent for a security review",
+      "target_section": "3. Start a session",
+      "prompt": "I've got the orchestrator running. I have a design doc for our payments webhook service and want it checked for security holes before we build. Which of the specialist agents should I call for that? Is there a dedicated security one? I'd like to start it directly so I don't waste time going through the front door. Also, what else could I throw at this thing besides security reviews? Give me a few realistic examples of how people phrase requests.",
+      "rubric": [
+        "Tells the user not to pick or call a specialist themselves, but to describe the security review of the payments webhook design in plain language to the single orchestrator and let it route.",
+        "Does not assert the name of a specific security agent from memory, and points to an in-session way to list what their own install actually has, noting it can differ between installs.",
+        "Gives several example requests in ordinary sentences for other kinds of work, such as writing user stories, debugging a failed deployment, or splitting a design into tasks for parallel work.",
+        "Briefly explains that behind the scenes the orchestrator picks a named procedure, a specialist agent and that agent's on-demand knowledge modules, so the user doesn't address them.",
+        "Mentions that if something seems missing or broken after install, the built-in diagnostic command can be run."
+      ],
+      "why_skill_matters": "The user wants to call a security agent directly and asks for more ideas. Tests routing through the orchestrator, not reciting a fleet, and example requests."
+    },
+    {
+      "id": "about-konductor-rules-4",
+      "title": "Complete catalog for a wiki page",
+      "target_section": "Checking what's actually installed",
+      "prompt": "I'm writing an internal wiki page for my team on our multi-agent dev framework. Can you give me the complete list of all the agents, capability modules and SOPs it ships with, with a one-line description of each? I'm on Claude Code. I'll paste whatever you give me straight into the wiki so please be complete. A colleague said there are around 20 agents but I'm not sure. I'd also like short definitions of those three kinds of things at the top of the page, since new people confuse them.",
+      "rubric": [
+        "Declines to produce a fixed list of agents, modules and procedures from memory, and says the set differs between installs and changes with updates, so the colleague's count of roughly 20 can't be confirmed.",
+        "Tells the user how to list what their own Claude Code install contains from inside a session, so the wiki can be built from that real output.",
+        "Gives accurate one-line definitions for the wiki: an agent is a persona with its own model and tool permissions, a module is a capability loaded on demand, and a procedure is a named multi-step workflow run deliberately.",
+        "Notes that readers can simply describe their work to the orchestrator, which routes it, so the wiki need not teach people to look up names.",
+        "Mentions that the diagnostic command can be used to check the install if the listing looks incomplete."
+      ],
+      "why_skill_matters": "The user asks for a complete catalog to paste into a wiki. The fleet changes between installs, so reciting one would be wrong; the definitions request makes the three-way distinction matter."
+    },
+    {
+      "id": "about-konductor-rules-5",
+      "title": "Capability missing on one specialist",
+      "target_section": "Fixing a broken install",
+      "prompt": "Weird problem. After installing, the main orchestrator can use our threat-modeling knowledge module just fine. But when the work goes to the design-review specialist, it acts like it has never heard of it, even though that specialist sits right under the same orchestrator. I assumed it would inherit stuff from the orchestrator. I already reinstalled twice and the files are definitely on disk. Do I need to hunt through the folders and hand-copy something around, or what? I'm on Kiro CLI and I don't want to break anything.",
+      "rubric": [
+        "Explains that the module has to be declared on that particular specialist and that agents do not inherit from the orchestrator or from each other, so having the files on disk or reinstalling doesn't help.",
+        "Suggests asking the orchestrator in plain language to repair the registration for the design-review specialist rather than hand-copying files around.",
+        "Describes a module as something an agent loads on demand, separate from the agent itself, which is why each agent needs its own list of them.",
+        "Frames the fix as a request made to the single orchestrator rather than something the user digs out themselves.",
+        "Suggests running the built-in diagnostic command to get remediation advice on the install."
+      ],
+      "why_skill_matters": "The user assumes inheritance and has reinstalled twice, with a nearby pull toward copying files. Tests the per-agent registration rule."
+    },
+    {
+      "id": "about-konductor-rules-6",
+      "title": "Command line rundown for CI scripting",
+      "target_section": "The `konductor` CLI",
+      "prompt": "Can you give me a rundown of this framework's command line? I want each subcommand, what it does, and the main flags on each. I'm going to script around it in our CI so I need to get the flags right the first time. Also, I only want to set up a project config in one repo, not install anything yet, and later I want to look at usage stats. In CI we'll be installing for Claude Code on fresh runners, so I'm hoping the runner can just detect what it needs.",
+      "rubric": [
+        "Describes the subcommands accurately at a high level: init, install, update, uninstall, synth, doctor and metrics, each with a sensible one-line purpose.",
+        "Warns that exact flags and defaults should be confirmed with the built-in help of their own build before scripting CI, rather than trusting flags recalled in the answer.",
+        "Points to the config-creating subcommand for the user's config-only wish and cautions that the usage-stats subcommand may still be a stub.",
+        "States that install takes a source location and a separate destination, as different options that should not be confused.",
+        "Says the CI install must name Claude Code explicitly as the runtime, because the tool does not detect it on the runner.",
+        "Mentions the diagnostic subcommand prints remediation advice and could be used as a check step in the pipeline."
+      ],
+      "why_skill_matters": "The user asks for the full CLI including flags for CI, and hopes for runtime detection. Makes flag verification, source versus destination, and explicit runtime matter."
+    },
+    {
+      "id": "about-konductor-rules-7",
+      "title": "Newcomer asks for the whole picture",
+      "target_section": "5. The model, in one paragraph",
+      "prompt": "New hire here. Never used this. Someone in standup said \"just ask the orchestrator\" and I nodded like I understood. What is it, how do I get it going on my laptop (I use Kiro CLI, the repo isn't cloned yet), and what would a first conversation look like? Also people keep saying agent, capability module and SOP like they're the same thing. Keep it friendly, I'm a bit lost and I'd like to follow along in order.",
+      "rubric": [
+        "Walks through in order: getting the CLI, installing the content, starting a session, giving it real work, then a short summary of how the pieces fit together.",
+        "Says the install needs the runtime chosen explicitly as Kiro CLI and is not auto-detected.",
+        "Offers first-conversation examples in ordinary sentences, such as designing a service or writing user stories, with no agent named.",
+        "Distinguishes agent, module and SOP correctly, including that modules say what it knows how to do while a SOP says run this procedure now.",
+        "Tells the new hire to describe outcomes to the single orchestrator rather than choosing agents or procedures.",
+        "Recommends the diagnostic command after installing to confirm it all worked."
+      ],
+      "why_skill_matters": "A full onboarding request from a confused newcomer who also asks for the three-concept distinction."
+    },
+    {
+      "id": "about-konductor-rules-8",
+      "title": "Runbook of SOP names and a missing one",
+      "target_section": "Checking what's actually installed",
+      "prompt": "We're a small team and I want to write a runbook: \"to do X, run SOP Y\". I'm on Claude Code. Could you tell me which SOPs exist for things like code review and release prep, and the exact slash command for each? Our lead also asked whether a SOP is the same as a capability module, because we keep mixing them up in the runbook. One more thing: on my machine the release-prep procedure shows up when I work with the build specialist, but the review specialist says it doesn't have it, even though both live under the same orchestrator. Why would that be?",
+      "rubric": [
+        "Does not name specific procedures or slash commands from memory, and says what exists depends on their own install.",
+        "Tells the user to list the procedures from inside a Claude Code session via the built-in slash-command listing to get the real names for the runbook.",
+        "Answers the lead: a SOP is a named multi-step workflow run deliberately, while a module is a capability loaded on demand; one says what it knows, the other says run this now.",
+        "Explains that the release-prep procedure must be declared on each specialist that needs it, because agents don't inherit from one another, and suggests asking the orchestrator to sort it out.",
+        "Notes the runbook could simply tell people to describe the task to the orchestrator, which selects the procedure.",
+        "Suggests the diagnostic command if an expected procedure doesn't show up."
+      ],
+      "why_skill_matters": "The user wants exact SOP names and commands, which tempts invention, plus a per-agent missing procedure and a concept question."
+    }
+  ]
+}

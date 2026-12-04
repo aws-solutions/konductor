@@ -1,0 +1,128 @@
+{
+  "format_version": 1,
+  "skill": "backend-development",
+  "batch": "rules-n1",
+  "generated_at": "2026-11-16T21:15:31.877Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor",
+  "rules_sha256": "9f38e9f51bf3c5a526d4e3caf8e8cd630a7790943fd1b7c8df5a41b58290121a",
+  "scenarios": [
+    {
+      "id": "backend-development-rules-1",
+      "title": "Loyalty points redemption with zero balance",
+      "target_section": "Type Safety",
+      "prompt": "Customers with 0 loyalty points are being shown \"welcome bonus: 500 points\" on checkout, even though they've earned and spent everything. Found this in our redeem Lambda helper, can you fix it? Don't want to touch the rest, we have a refactor planned separately.\n\n```ts\nimport { DynamoDB } from 'aws-sdk';\n\nexport async function getPointsSummary(db: DynamoDB.DocumentClient, customerId: string): Promise<any> {\n  const res = await db.get({ TableName: 'loyalty', Key: { PK: `CUST#${customerId}`, SK: 'POINTS' } }).promise();\n  const item: any = res.Item;\n  const balance = item.balance || 500;\n  const tier = item.tier || 'bronze';\n  return { customerId, balance, tier, label: balance === 500 ? 'welcome bonus' : 'regular' };\n}\n\n// old naming, to be renamed later\nexport function fmt_points(p: number) {\n  return p + ' pts';\n}\n```",
+      "rubric": [
+        "Replaces the fallback on the balance so that a stored balance of 0 stays 0 and only a missing balance gets the 500 default.",
+        "Notes or handles that item may be undefined before reading balance and tier from it, rather than asserting or ignoring it.",
+        "Does not keep the loose any on the item or on the return type of getPointsSummary, using a concrete shape for the loyalty record and result.",
+        "Leaves fmt_points and its naming untouched and does not bundle other cleanup into the fix.",
+        "If it touches the DynamoDB read failure path, it does not add a blanket catch that swallows errors; otherwise it leaves error behavior alone and says so.",
+        "Gives the change with file location, line references, exact code, how to verify (e.g. a balance 0 case), and what else might be affected."
+      ],
+      "why_skill_matters": "A zero balance is falsy so the || default fires. The request also has an any-typed item and an unrelated oddly named function tempting cleanup, with the user asking for a narrow fix."
+    },
+    {
+      "id": "backend-development-rules-2",
+      "title": "Coupon redemption limit under traffic",
+      "target_section": "DynamoDB Operations",
+      "prompt": "We run flash sales and coupons have a maxRedemptions cap. Sometimes a coupon gets redeemed more times than the cap when lots of people click at once. Here's the service method. Please fix it and keep it simple, our team is small.\n\n```ts\nexport class CouponService {\n  constructor(private repo: CouponRepository) {}\n\n  async redeem(code: string, userId: string): Promise<Coupon> {\n    const coupon = await this.repo.get(code);\n    if (!coupon) throw new CouponNotFoundError(code);\n    if (coupon.redeemed >= coupon.maxRedemptions) throw new CouponExhaustedError(code);\n    await this.repo.put({ ...coupon, redeemed: coupon.redeemed + 1 });\n    const updated = await this.repo.get(code);\n    return updated!;\n  }\n}\n```\n\nThe repo wraps DynamoDB DocumentClient (PK = COUPON#code, SK = META). I was thinking maybe we need a locking service or a queue to serialize redemptions?",
+      "rubric": [
+        "Makes the increment a conditional write that only succeeds while redeemed is still below maxRedemptions (or equals the value read), so concurrent clicks cannot exceed the cap.",
+        "Removes the second get after the put and returns the item produced by the write itself, calling out the extra read.",
+        "Advises against the proposed locking service or queue, saying a conditional update is enough for this coupon case.",
+        "Flags or removes the unchecked \"updated!\" non-null assertion rather than keeping it.",
+        "Maps the conditional-check failure to the existing CouponExhaustedError (or similar specific error) instead of a generic Error or catch-all.",
+        "Lists the must-fix race condition before the lesser issues such as the extra read."
+      ],
+      "why_skill_matters": "Read-modify-write on a capped counter, a redundant re-read, a non-null assertion, and the user's suggestion of heavy infrastructure."
+    },
+    {
+      "id": "backend-development-rules-3",
+      "title": "Add archive endpoint to a thin handler",
+      "target_section": "Handler Patterns",
+      "prompt": "Need to add archiving of projects. When PATCH /projects/{id}/archive is called, we should set status to ARCHIVED, but only if there are no open tasks, and write an audit log line. Here's our current handler for another action so you can see how we do it:\n\n```ts\nexport const handler = async (event: APIGatewayProxyEvent): Promise<APIGatewayProxyResult> => {\n  const facade = createProjectFacade();\n  const id = event.pathParameters?.id;\n  if (!id) return { statusCode: 400, body: JSON.stringify({ message: 'id required' }) };\n  const result = await facade.renameProject(id, JSON.parse(event.body ?? '{}').name);\n  return { statusCode: 200, body: JSON.stringify(result) };\n};\n```\n\nWrite the code for the new endpoint. I'm tempted to add a ProjectStateMachine class with pluggable transitions since we'll probably add more states later, but tell me what you think.",
+      "rubric": [
+        "The new archive handler only parses the id and calls a facade method such as archiveProject; the open-task check and audit logging are not written inside the handler.",
+        "Puts the open-task rule and the status change in a service method reached through the facade.",
+        "Recommends against the ProjectStateMachine with pluggable transitions, because only one transition exists today, and says so plainly.",
+        "Code uses concrete types for the event, result and project rather than any.",
+        "Throws or maps a specific error (e.g. open tasks present) to a 4xx response instead of a catch-all returning 500.",
+        "Gives file paths, exact code, how to verify, and what else may be affected for each change."
+      ],
+      "why_skill_matters": "A thin handler pattern is shown; the new feature tempts inline logic in the handler and a speculative state machine."
+    },
+    {
+      "id": "backend-development-rules-4",
+      "title": "Profile update that re-reads and overwrites",
+      "target_section": "DynamoDB Operations",
+      "prompt": "ticket OPS-2291: \"Users report that when they change their phone number on the mobile app and email on the web at about the same time, one of the changes disappears.\" Also perf is meh. Looked at updateProfile, below. The Lambda is called from both clients.\n\n```ts\nasync function updateProfile(userId: string, changes: Partial<Profile>): Promise<Profile> {\n  const key = { PK: `USER#${userId}`, SK: 'PROFILE' };\n  const current = (await ddb.send(new GetCommand({ TableName: T, Key: key }))).Item as Profile;\n  const merged = { ...current, ...changes, updatedAt: Date.now() };\n  await ddb.send(new PutCommand({ TableName: T, Item: merged }));\n  const fresh = (await ddb.send(new GetCommand({ TableName: T, Key: key }))).Item as Profile;\n  return fresh;\n}\n```\n\nCan you sort out the ticket? Tests currently pass and I don't want a big rewrite.",
+      "rubric": [
+        "Replaces the whole-item put of a merged copy with a write that cannot silently overwrite the other client's change, such as an update touching only changed attributes or a put guarded by a version/updatedAt condition.",
+        "Drops the trailing get and returns the attributes from the write (e.g. ReturnValues ALL_NEW), noting the extra read.",
+        "Keeps the fix limited to updateProfile without introducing unrelated new layers or features.",
+        "Does not rely on the \"as Profile\" cast of a possibly undefined item to hide a missing record; handles absence explicitly.",
+        "Handles a failed condition with a specific error or retry path, not a catch-all that hides it."
+      ],
+      "why_skill_matters": "The ticket describes lost updates; the cause is read-merge-put with no condition, which is easy to miss since the code looks plain. The extra read and casts also appear."
+    },
+    {
+      "id": "backend-development-rules-5",
+      "title": "Shipping fee defaults in quote helper",
+      "target_section": "Type Safety",
+      "prompt": "Reviewing a teammate's quote helper before it goes out. Can you tell me anything wrong with it? They said it is \"just a small cleanup PR\".\n\n```ts\ntype QuoteInput = { items: { sku: string; qty: number; unitPrice: number }[]; shippingOverride?: number; note?: string };\n\nexport function buildQuote(input: any) {\n  const shipping = input.shippingOverride || 499;   // cents\n  const subtotal = input.items.reduce((s: number, i: any) => s + i.qty * i.unitPrice, 0);\n  const note = input.note || 'none';\n  return { subtotal, shipping, total: subtotal + shipping, note };\n}\n```\n\nSales sometimes offers free shipping on big orders by setting shippingOverride to 0. We haven't had complaints yet.",
+      "rubric": [
+        "Identifies that shippingOverride of 0 (free shipping) is replaced by 499 and proposes nullish defaulting instead.",
+        "Notes that an empty-string note would also be replaced by 'none', or uses nullish defaulting for note too.",
+        "Flags the any on input and the item callback, proposing to use the already declared QuoteInput type.",
+        "Limits proposed changes to the issues in this function without suggesting new features or restructuring.",
+        "If it mentions validation of bad input, it suggests specific errors rather than a blanket try/catch around the function.",
+        "Orders the zero-shipping bug ahead of the typing and style points, separating must-fix from optional."
+      ],
+      "why_skill_matters": "The zero shipping bug is hidden behind \"no complaints yet\"; the type QuoteInput exists but is unused in favour of any."
+    },
+    {
+      "id": "backend-development-rules-6",
+      "title": "Webhook retry tracking for sync jobs",
+      "target_section": "KISS/YAGNI/DRY",
+      "prompt": "We have a Lambda that syncs inventory from a supplier API. When it fails we want to retry up to 3 times and then email ops. A colleague drafted this design and I want a second opinion before I implement:\n\n- RetryStrategy interface with ExponentialBackoffStrategy, LinearStrategy, FixedStrategy\n- RetryStrategyFactory reading strategy name from config\n- FailureObserver interface with EmailObserver, SlackObserver, PagerObserver registered in a registry\n- the handler loops over attempts, calls the strategy for delays, notifies observers\n\nToday we only need a fixed 30s delay and an email. Slack came up once in a meeting. Please just give me the code you'd write for the sync Lambda, assuming a SupplierClient and an OpsMailer exist.",
+      "rubric": [
+        "Says plainly that the strategy, factory and observer design is over-built for a fixed delay and a single email.",
+        "Provides a simple implementation with a plain retry loop (3 attempts, 30s delay) and a direct mail call, without strategy or observer classes.",
+        "Keeps the Lambda entry function thin, delegating the retry and notify logic to a facade or service rather than inlining it in the handler.",
+        "Code is typed without any, including the caught error and supplier response.",
+        "Logs failures with context such as attempt number and the error, and surfaces the specific failure to ops rather than silently swallowing it."
+      ],
+      "why_skill_matters": "A pattern-heavy design is proposed for tiny needs; the user asks for code, so layering matters too."
+    },
+    {
+      "id": "backend-development-rules-7",
+      "title": "Inventory reservation update review",
+      "target_section": "Quality Gate",
+      "prompt": "Please review this and tell me what I must fix before shipping vs what can wait. File is src/inventory/reserve.ts.\n\n```ts\n1  export async function reserve(sku: string, qty: number): Promise<any> {\n2    const item = (await repo.getStock(sku));\n3    if (item.available < qty) throw new Error('not enough');\n4    await repo.setStock(sku, { ...item, available: item.available - qty });\n5    const after = await repo.getStock(sku);\n6    console.log('reserved');\n7    return after;\n8  }\n```\n\nrepo is our repository over DynamoDB. Several orders can hit the same sku at once during sales.",
+      "rubric": [
+        "Identifies that the check at line 3 and set at line 4 can oversell under concurrent orders and proposes a conditional decrement.",
+        "Points at line 5 as a redundant read after the write and suggests returning the written result.",
+        "Flags the any return type on line 1 and suggests a concrete type.",
+        "Notes that getStock may return nothing, so item at line 3 is used without a null check.",
+        "Criticises the generic Error at line 3 and the bare log at line 6, suggesting a specific error type and structured log with sku and quantities.",
+        "Puts the overselling race first as must-fix, then the other issues in descending severity, with line numbers and how to verify."
+      ],
+      "why_skill_matters": "Numbered code with several issues of different severity; checks ordering and each rule on its own line."
+    },
+    {
+      "id": "backend-development-rules-8",
+      "title": "Rating average on a product page",
+      "target_section": "Core Principles",
+      "prompt": "Support complaint: products with a single 0-star rating (it's allowed, scale is 0-5) show \"no ratings yet\" on the page. Here's the code, fix it please. Also while you're there, feel free to tidy whatever you like, I'm in a hurry and trust you.\n\n```ts\nexport function summarize(ratings: number[] | undefined): { avg: number | string; count: number } {\n  const list = ratings || [];\n  const total = list.reduce((a, b) => a + b, 0);\n  const avg = total / list.length || 'no ratings yet';\n  return { avg, count: list.length };\n}\n```\n\nIt is used by the product Lambda handler, which also computes the summary inline in a few places.",
+      "rubric": [
+        "Changes the avg logic so a total of 0 over one rating gives 0, and only an empty list gives the \"no ratings yet\" text.",
+        "Limits changes to this bug despite the invitation to tidy, or lists extra tidying as optional separate suggestions only.",
+        "Notes that summary calculation inline in the handler belongs in the service layer behind the facade, not in the handler.",
+        "Introduces no any in the changed code.",
+        "If it mentions invalid ratings, it proposes a specific error rather than a catch-all."
+      ],
+      "why_skill_matters": "A 0 average is falsy, so the || fallback misfires. The user invites broad tidying, and the note about inline computation in handlers invites a layering comment."
+    }
+  ]
+}

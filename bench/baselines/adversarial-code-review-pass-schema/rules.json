@@ -1,0 +1,104 @@
+{
+  "format_version": 1,
+  "skill": "adversarial-code-review-pass-schema",
+  "skill_md_sha256": "0cff04c05aed69390e8d40ff634b9695015f28f94e977f59e950b2527d67bb8f",
+  "request_context": "A request to review a code diff for API, schema, type and validation changes that could break existing clients or stored data, before the change is merged.",
+  "rules": [
+    {
+      "id": "adversarial-code-review-pass-schema-r01",
+      "source_quote": "Add a new required field, header, or parameter without a migration path for existing clients",
+      "class": "useful",
+      "outcome": "Flags a newly required field, header or parameter that existing clients do not send, names which clients would break, and proposes a migration path such as a default or a phased rollout.",
+      "why": "Existing integrations start failing at deploy time with no warning or upgrade route.",
+      "scenario_hint": "Diff that makes a previously optional request field or header mandatory on a shipped API."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-r02",
+      "source_quote": "Change a field type, remove a field, or rename a field in a shipped API or data model",
+      "class": "useful",
+      "outcome": "Flags removal, renaming or type change of a field in an already-released API or data model as a breaking change, and describes the consumer or stored record that would fail.",
+      "why": "Silent breaking changes crash consumers or corrupt data that depends on the old shape.",
+      "scenario_hint": "Diff that renames a response field or changes its type in a public endpoint or persisted model."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-r03",
+      "source_quote": "Skip validation on a new field in one or more entry points",
+      "class": "useful",
+      "outcome": "Notes when a new field is validated in one entry point but not in another path that accepts it, and identifies the unvalidated path.",
+      "why": "Inconsistent validation lets invalid data in through the weaker path.",
+      "scenario_hint": "Diff adding a field accepted by both an HTTP handler and a batch or queue consumer, validated in only one."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-r04",
+      "source_quote": "Read a nested map or optional field without a guard, then act on it",
+      "class": "useful",
+      "outcome": "Flags access to nested or optional values without a presence check where the code then acts on the value, and suggests a guard or default.",
+      "why": "Missing values cause runtime null errors or wrong behaviour in production.",
+      "scenario_hint": "Diff that reads event.detail.user.id or an optional property directly and uses it."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-r05",
+      "source_quote": "Run business logic or a side effect before input validation completes",
+      "class": "useful",
+      "outcome": "Flags code that performs writes, calls or other side effects before input validation has finished, and recommends moving validation first.",
+      "why": "Invalid requests can still trigger irreversible effects.",
+      "scenario_hint": "Diff where a handler saves a record or sends a message and only then validates the payload."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-r06",
+      "source_quote": "Register a new handler or route without wiring it into the router, authorizer, or middleware chain",
+      "class": "useful",
+      "outcome": "Flags a new handler or route that is not connected to the router, authorization or middleware, noting it is unreachable or unprotected.",
+      "why": "An unwired handler either never runs or runs without auth and validation.",
+      "scenario_hint": "Diff adding a new endpoint handler whose registration or auth configuration is missing."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-r07",
+      "source_quote": "Introduce a schema field that lacks a default in read paths for existing records",
+      "class": "useful",
+      "outcome": "Flags a new field that the write path requires but the read path does not default, explaining that existing stored records would fail to parse, and treats it as the most serious class of issue.",
+      "why": "Existing data becomes unreadable after deploy.",
+      "scenario_hint": "Diff adding a required attribute to a stored record model with no default when reading old rows."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-r08",
+      "source_quote": "Change enum values, error codes, or status names that consumers pattern-match on",
+      "class": "useful",
+      "outcome": "Flags altered enumeration members, error identifiers or state names that downstream consumers may branch on, and identifies who could be affected.",
+      "why": "Consumers' conditional logic silently stops matching.",
+      "scenario_hint": "Diff renaming a status value or error code returned to callers."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-r09",
+      "source_quote": "Flag bypassing an existing utility, not the absence of one",
+      "class": "useful",
+      "outcome": "Flags new code that bypasses the codebase's existing shared validation, versioning or default-handling helpers, rather than complaining that such a helper is missing when it already exists.",
+      "why": "Duplicated ad-hoc logic diverges from established behaviour, while false missing-feature claims waste reviewer time.",
+      "scenario_hint": "Diff that hand-rolls input checks in a codebase that has a shared validator middleware."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-r10",
+      "source_quote": "a genuine contract/schema defect in production-reachable code that happens to live in a test file is still in scope and must be flagged",
+      "class": "useful",
+      "outcome": "Does not flag missing validation on synthetic test fixture data, but still flags a real contract defect in production-reachable code even if it sits in a test file.",
+      "why": "Over-flagging fixtures creates noise, while skipping test-file locations hides real defects.",
+      "scenario_hint": "Diff touching test files with fixtures plus a shared helper in a test directory used by production."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-r11",
+      "source_quote": "name the file:line, the concrete failure scenario (which client breaks, which record becomes unparseable), and a specific fix",
+      "class": "generic",
+      "outcome": "Each concern gives the exact file and line, a concrete failure scenario, and a specific proposed fix rather than vague advice.",
+      "why": "Vague findings cannot be acted on or verified.",
+      "scenario_hint": "Any request to review a diff for contract and schema problems."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-r12",
+      "source_quote": "[SEVERITY] Schema/Contract — file:line",
+      "class": "style",
+      "outcome": "Each finding is a separate entry that starts with its severity level and location, followed by a problem description and a fix description.",
+      "why": "",
+      "scenario_hint": "Any request to review a diff for contract and schema problems."
+    }
+  ]
+}

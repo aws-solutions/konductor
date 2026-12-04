@@ -1,0 +1,129 @@
+{
+  "format_version": 1,
+  "skill": "dynamodb-design",
+  "batch": "rules-n1",
+  "generated_at": "2026-11-16T21:27:55.910Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor",
+  "rules_sha256": "09b473a4e78193264454262124c1b1dda30cfd8538d1f4f8c1c16c71b0201da9",
+  "scenarios": [
+    {
+      "id": "dynamodb-design-rules-1",
+      "title": "Public library loans and overdue notices",
+      "target_section": "Access Pattern Mapping",
+      "prompt": "I'm helping a regional library network move its lending system onto DynamoDB. There are about 120k members, 900k physical copies and roughly 3 million loan records a year. Staff screens and the member app need these:\n\n1. Scan a member's card, show their profile.\n2. Show a member's current loans, and their full loan history, newest first.\n3. Scan a copy's barcode and see which title it is and whether it's out.\n4. Look up a title by ISBN and list the copies we own at a given branch.\n5. A nightly job that sends notices for loans that are overdue. At any moment only about 1.5% of loans are overdue, and a loan stops being overdue once it's returned.\n\nCan you propose a DynamoDB design for this? I'd like to know exactly how each of those five would be answered, what the keys look like, and any extra lookups you think are justified. Rough sizing is welcome too; average loan record is around 600 bytes.",
+      "rubric": [
+        "Each of the five library needs (card scan, member current/history loans, barcode lookup, ISBN with branch copies, overdue notices) is tied to a specific key lookup or key/index query with the keys named, and none is left unserved.",
+        "Extra indexes are added only for lookups the main keys cannot do (e.g. barcode or ISBN or overdue), each with a stated reason, while member-card lookup and member loan history are served from the main keys without a dedicated index.",
+        "The overdue-notice need is handled with an index that holds only loans carrying an overdue marker (about 1.5% of loans), removed once returned, and the answer explains the smaller storage/write cost versus indexing every loan.",
+        "Index projections are kept to keys or the few attributes the notice job and screens need (e.g. member contact reference, due date), not every attribute of the loan record, or any full projection is justified.",
+        "The overdue-notice job is answered with a query on an index, and the answer does not fall back to reading the whole set of loans with a filter for production use.",
+        "Any sizing or cost figures (loans per year, 600-byte records) come with stated assumptions and are labeled as estimates to confirm by load testing or monitoring."
+      ],
+      "why_skill_matters": "A multi-lookup library system with one minority subset (overdue loans at 1.5%) and several lookups that the main keys can or cannot serve. Makes mapping, justified indexes, a minority-only index, projections and avoidance of full reads matter."
+    },
+    {
+      "id": "dynamodb-design-rules-2",
+      "title": "Match history for a mobile game on provisioned capacity",
+      "target_section": "Partition Key Design",
+      "prompt": "We're a small studio with a competitive mobile game. At peak we finish about 6,000 matches a minute and each match produces one summary record per player (10 players per match, roughly 700 bytes each). Traffic is very steady day to day because of our player base in fixed time zones, so we plan to use provisioned capacity with auto scaling to keep the bill down.\n\nWhat the backend has to do:\n- Show a player their last 50 matches.\n- A daily recap job that pulls all of yesterday's match summaries for analytics export.\n- A leaderboard per region (we have 6 regions) showing the top 100 by rating.\n- Show one match's full set of 10 summaries.\n\nMy teammate suggested using the match date as the main key since the recap job is the biggest consumer, and a region key for the leaderboard. I'm not sure. Please propose the keys and any secondary indexes, and give me provisioned read/write numbers I can take to the team, including whatever the indexes will need.",
+      "rubric": [
+        "Rejects or mitigates the match-date-as-main-key idea: explains that all new summaries (about 100k per minute) would land on the current day's key, and either keys by player/match instead or spreads each day across many suffixes, noting the recap job must then read every suffix.",
+        "Does not use region alone as the key of the leaderboard index (only 6 values), or explicitly addresses the concentration risk with a mitigation such as spreading or a bounded precomputed structure.",
+        "Sets write capacity for each secondary index at least equal to the base write capacity and warns that an under-sized index causes throttling of writes to the main data.",
+        "Each of the four needs (last 50 matches by player, yesterday's recap, regional top 100, one match's ten summaries) is mapped to a concrete key query or index query with keys stated.",
+        "Index projections are limited to what the leaderboard or recap reads need (e.g. rating, player name) rather than full records, or any full projection is justified.",
+        "Capacity numbers show their arithmetic with assumptions (match rate, 10 players, 700 bytes) and are labeled as estimates to validate with load tests or consumed-capacity monitoring."
+      ],
+      "why_skill_matters": "Steady write-heavy event data with a tempting time-based key from a teammate, a 6-value region key, and a provisioned plan with indexes. Triggers time-key avoidance, low-variety key handling, and index write capacity."
+    },
+    {
+      "id": "dynamodb-design-rules-3",
+      "title": "Property listings with agent views and sort orders",
+      "target_section": "GSI vs LSI: Decision Framework",
+      "prompt": "Building a property listing site for a few cities. I haven't thought hard about traffic yet, we're pre-launch, just know we want it to feel fast. Listings have status (draft, active, sold, withdrawn), city, agent, price, bedrooms, created date.\n\nScreens:\n- Home page: \"newest active listings\" across everything, paginated.\n- City page: active listings in a city, newest first.\n- Agent dashboard: all of one agent's listings, and the agent can flip the sort between newest and lowest price. Agents expect to see a listing they just edited right away in either sort order.\n- Listing detail by listing number.\n\nMy first instinct was a key on status so \"active\" is easy to fetch. A colleague says to just scan and filter in code because the data is small now. What would you do? Include the keys, indexes, and the code to create it (CDK is fine).",
+      "rubric": [
+        "Does not make status alone the key for fetching active listings (4 values, nearly all reads on \"active\"), or explicitly mitigates that concentration; offers a better-distributed alternative such as city-based or spread keys.",
+        "Serves the home-page \"newest active across everything\" and city pages with an index-backed query, not by scanning and filtering in code, and labels any full read as only acceptable for a tiny never-growing set or admin/migration use.",
+        "For the agent's two sort orders, picks a global index by default, or a local index only with the reason (agents see their edits immediately) and the caveats stated: a per-agent size cap and that a local index can only be created with the table.",
+        "Because traffic and volumes were not given, states explicit assumptions (listing count, reads/writes per second, item size) or asks for them before committing to capacity or cost figures.",
+        "Listing-detail by listing number and the agent's newest-first list are served from the main keys, with indexes added only for the patterns they cannot serve, each with a reason.",
+        "Any capacity, latency or cost numbers are labeled as estimates and tied to the stated assumptions, to be checked with load testing."
+      ],
+      "why_skill_matters": "No traffic data given, a tempting low-variety status key, a colleague proposing a scan, and a second sort order per agent with a read-your-writes wish. Makes r03, r05, r06, r12, r02 matter."
+    },
+    {
+      "id": "dynamodb-design-rules-4",
+      "title": "Recipe sharing app, barely specified",
+      "target_section": "STEP 1: Gather Requirements",
+      "prompt": "hi! I'm a solo dev making a recipe sharing app on the side. People post recipes with photos, follow other cooks, save recipes to collections and leave comments. I want to use DynamoDB because I've heard it's cheap and scales. Can you just design the table(s) for me and give me CDK to deploy? Thanks!",
+      "rubric": [
+        "Asks for or explicitly assumes the missing basics before settling the design: the main screens/queries (e.g. recipe page, a cook's recipes, feed from followed cooks, comments per recipe), expected read and write rates, and item sizes.",
+        "Lists concrete assumed lookups for recipes, follows, collections and comments, and for each names the operation and keys that serve it, so none of the described features is left without a way to be read.",
+        "Any secondary index proposed (e.g. for the feed or for finding who follows a cook) is tied to a specific lookup that the main keys cannot serve, and lookups that fit the main keys get no extra index.",
+        "Index projections are kept to keys or a few named attributes, and photos are kept out of items (stored elsewhere, referenced by key) rather than projected or embedded.",
+        "Any cost or capacity numbers are shown as estimates with the assumed traffic and item sizes, and the answer says they need checking against real usage."
+      ],
+      "why_skill_matters": "A deliberately vague request with several entities and no traffic. The answer should ask or state assumptions, then map the guessed queries."
+    },
+    {
+      "id": "dynamodb-design-rules-5",
+      "title": "Small clinic scheduling with magic links",
+      "target_section": "TTL (Time-To-Live)",
+      "prompt": "Hi, I run a tiny dev shop and we're building scheduling for a physiotherapy clinic with 3 therapists and about 400 appointments a month (will maybe triple next year). Honestly I was going to keep this dead simple. Here are the notes from the clinic owner:\n\n\"Patients get a text message with a sign-in link, no passwords. The link only works for 10 minutes, and we don't want old links lying around in the system. Patients can see their own upcoming and past appointments and cancel up to 24 hours before. Each therapist has a calendar view of their own day or week. At the front desk, Priya needs one screen listing everybody's appointments for today, across all therapists, sorted by time, so she can check people in. We also need to find a patient by phone number when they call. Appointment notes are internal and should be kept for 7 years.\"\n\nI'm thinking one DynamoDB table and I'd probably just scan for the front desk screen since we're so small. Can you sketch the design and queries?",
+      "rubric": [
+        "The sign-in links get automatic expiry using a numeric attribute holding an epoch time in seconds set 10 minutes ahead, and the answer says deletion is not immediate (up to about two days), so the code must also check expiry when a link is used.",
+        "The front-desk \"everyone's appointments today sorted by time\" screen is served by a query on a day-based key or index, rather than a scan; if a scan is mentioned it is labeled as acceptable only for a tiny, never-growing set, with the tripling growth noted.",
+        "Each described need (patient's upcoming/past appointments, therapist day/week calendar, front-desk day list, find patient by phone) is mapped to a specific key or index query with keys named.",
+        "Phone-number lookup and the front-desk day list are given indexes or key designs because the main keys cannot serve them, while patient and therapist calendars use the main keys and get no redundant indexes.",
+        "Any sizing or cost remarks use stated assumptions (400 appointments a month, tripling) and are described as estimates rather than guarantees."
+      ],
+      "why_skill_matters": "One clause (10 minute link, don't keep old ones) is easy to overlook among scheduling needs, and the small size pulls toward a scan for the front-desk screen. Makes automatic expiry and scan avoidance matter."
+    },
+    {
+      "id": "dynamodb-design-rules-6",
+      "title": "Retail loyalty points ledger, provisioned sizing",
+      "target_section": "Capacity Planning",
+      "prompt": "Retail chain, 140 stores, loyalty program with 4M members. Every purchase writes one points ledger entry (about 1.5 KB). Volume is steady at roughly 300 writes per second all day, with reads around 900 per second (mostly \"show member's balance and last 20 entries\"). Finance wants us on provisioned capacity because it's flat, and they want specific RCU/WCU figures.\n\nOther needs:\n- Each night the settlement report needs all entries from the previous day, grouped by store. Someone proposed making the day the partition key and the entry time the sort key because \"that's what the report reads\".\n- Customer service looks up entries by receipt number.\n- Raw swipe-level entries older than 90 days are summarised into monthly statements elsewhere and can be dropped from this store; we don't want to write a cleanup job.\n- Members can also be found by their phone number in the app.\n\nPlease design it, include the capacity you'd provision for the base and for any secondary indexes, and write the CDK.",
+      "rubric": [
+        "Gives provisioned write capacity for each secondary index that is at least the base write figure (around 300 entries/sec at 1.5 KB, so about 450 units after rounding up) and warns that an index under-provisioned relative to that throttles writes to the ledger.",
+        "Does not accept the day as the partition key for the ledger (all 300 writes per second would hit one value); keys by member or spreads the day over many suffixes, and notes the nightly report then reads every suffix or uses a separate index.",
+        "Entries older than 90 days are dropped via automatic expiry with a numeric epoch-seconds attribute set at write time (writing the expiry about 90 days ahead), and the answer notes deletions can lag by up to about two days.",
+        "Index projections are limited to what the lookup needs (e.g. keys plus a few fields for receipt or phone lookups), not full 1.5 KB entries, or any full projection is justified.",
+        "Receipt-number and phone-number lookups get indexes with a stated reason, while balance/last-20 by member is served from the main keys without its own index.",
+        "Capacity and cost figures show the arithmetic with assumptions (300 writes/s, 900 reads/s, 1.5 KB, consistency of reads) and are labeled estimates to validate by load testing or by watching consumed capacity, not final commitments for finance."
+      ],
+      "why_skill_matters": "Flat provisioned workload with indexes, a proposed date partition key, an unwanted cleanup job, and extra lookups. Makes r08, r04, r10, r07, r02 matter."
+    },
+    {
+      "id": "dynamodb-design-rules-7",
+      "title": "Extending a shipments store with an exceptions view",
+      "target_section": "Common Index Pitfalls and Anti-Patterns",
+      "prompt": "We have a shipment tracking service already running. Current setup of the data store: one table keyed by shipment id, on provisioned capacity with 200 read units and 400 write units. It has one secondary index called by-carrier, keyed on carrier with pickup time as the sort value, projecting every attribute of the item, provisioned at 100 read units and 100 write units.\n\nWe have 6 carriers, about 350 writes/sec of status updates overall, items around 2 KB with the full scan history embedded. Ops now wants a screen showing shipments currently in \"exception\" state (customs hold, damaged, address problem) so they can chase them. Roughly 2% of shipments are in exception at any time, and they leave that state when resolved. Each row on the screen needs the shipment id, carrier, exception reason and customer name.\n\nSince by-carrier already exists, I was going to just add another index in the same style, keyed on the status. Can you write the change (CDK is fine) and tell me if anything else needs touching?",
+      "rubric": [
+        "Proposes an index that contains only shipments currently in exception (an attribute present only while in that state and removed when resolved), and explains the saving versus indexing all shipments (about 2% of items).",
+        "Does not key the new index on the status alone (a handful of values, all queries on one), or addresses the concentration risk; also flags that by-carrier has only 6 partition values and is a risk at 350 writes/sec.",
+        "The new index projects only the fields the screen shows (shipment id, carrier, reason, customer name), not the whole 2 KB item, and the answer calls out that the existing by-carrier index projects everything and suggests revisiting it.",
+        "Notes that by-carrier has 100 write units against a base of 400 and that this undersizing throttles base writes; the new index's write capacity is set with that in mind (at least the base write figure, or lower only with sparseness justified).",
+        "The new index is justified by the exception screen being unservable from the main shipment key, and the answer does not add further indexes beyond what the request needs.",
+        "Any capacity or cost estimate for the change shows assumptions (350 writes/s, 2 KB items, 2% in exception) and is labeled as an estimate to validate by monitoring."
+      ],
+      "why_skill_matters": "The existing setup pulls toward copying a low-variety, full-projection index style. The minority subset (2%) is buried in prose and the undersized existing index is nearby. Makes r09, r03, r07, r08, r02 matter."
+    },
+    {
+      "id": "dynamodb-design-rules-8",
+      "title": "Consulting timesheets with weekly and per-project views",
+      "target_section": "LSI-1: [IndexName] [if applicable]",
+      "prompt": "Internal tool for a consulting firm, about 2,500 consultants. Each logs time entries (consultant, date, project code, hours, note), averaging maybe 6 entries a day, so over the years a single consultant can pile up tens of thousands of entries. Needs:\n\n1. A consultant's entries for a date range (the weekly timesheet view).\n2. The same consultant's entries for one project, newest first, for billing disputes.\n3. Finance totals per project per month (can run as a batch overnight, and it's fine if it reads a lot).\n4. At the end of each week payroll locks a timesheet; the lock step reads the entries right after the consultant saves, and must never see stale data.\n5. Look up a single entry by its id when a dispute references it.\n\nI read that a secondary index with the same partition key and a different sort key is the right tool for #2. Is that right here, or is something else better? Please lay out the keys and how each of the five needs gets answered.",
+      "rubric": [
+        "Explains the choice for need 2: either picks a global index (the project view tolerates slight staleness and entries grow without bound), or picks a local index only after addressing its per-consultant size cap (tens of thousands of entries) and creation-only-at-table-time limitation; need 4 is served from the main keys with consistent reads.",
+        "Every one of the five needs is mapped to a concrete operation: date-range key query, project index query, the finance batch approach, consistent-read key query for the lock step, and entry-id lookup, with keys named.",
+        "Adds only the indexes needed (project view, entry-id lookup if main keys cannot serve it), each with a reason, and does not create an index for the weekly date-range view that the main keys already serve.",
+        "Index projections are limited to what the project view or finance need (e.g. hours, date, project code), not every attribute including the note, or full projection is justified.",
+        "The finance monthly totals batch is not described as a general-purpose scan run in production; it is either backed by an index/export or clearly labeled as an offline batch job acceptable for admin or analytics use.",
+        "Any entry-volume or capacity numbers (2,500 consultants × 6 entries a day) show assumptions and are labeled estimates to verify through load testing or monitoring."
+      ],
+      "why_skill_matters": "The user suggests a same-partition-key secondary index, and the data per consultant grows without bound, with one need for freshest reads. Tests the default-to-global choice with correct caveats and mapping of a batch need."
+    }
+  ]
+}

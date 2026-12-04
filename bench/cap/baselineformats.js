@@ -353,15 +353,23 @@ const checkDay = (value, fieldPath, errors) => {
 const nullable = (check) => (value, fieldPath, errors) => {
   if (value !== null) check(value, fieldPath, errors);
 };
-const checkUnitPath = createStringCheck({ pattern: /^[a-z0-9][a-z0-9-]*\/(?!.*\.\.)[A-Za-z0-9._/-]+$/, hint: 'must be a path below skills/, such as plan-review/SKILL.md' });
+// Relative, no empty segment, no trailing "/", no "." or ".." segment; each segment is matched once, so the check is linear.
+// Limits of 256 characters and 64 entries are from Michael Lin's #485 (formats.js), which this file followed.
+const MAX_UNIT_PATH_CHARS = 256;
+const MAX_UNIT_PATHS = 64;
+const checkUnitPath = createStringCheck({
+  max: MAX_UNIT_PATH_CHARS,
+  pattern: /^[a-z0-9][a-z0-9-]*(?:\/(?!\.{1,2}(?:\/|$))[A-Za-z0-9._-]+)+$/,
+  hint: 'must be a path below the skills folder, such as plan-review/SKILL.md',
+});
 /** rules.source: where the rules were written from. */
 const SOURCE = createShapeCheck({
   commit: checkGitObject,
   tree: checkGitObject,
   subject: createShapeCheck({
     sha256: createStringCheck({ pattern: SHA256, hint: 'must be 64 lowercase hex characters (SHA-256)' }),
-    paths: createArrayCheck(checkUnitPath, { min: 1 }),
-    unresolved: createArrayCheck(checkUnitPath),
+    paths: createArrayCheck(checkUnitPath, { min: 1, max: MAX_UNIT_PATHS }),
+    unresolved: createArrayCheck(checkUnitPath, { max: MAX_UNIT_PATHS }),
   }),
 });
 /** One manifest.sources entry. */
@@ -416,6 +424,15 @@ const validateRules = makeValidator(
     if (context.skill !== undefined && rulesFile.skill !== context.skill)
       errors.push(
         `skill: "${rulesFile.skill}" does not match the folder "${context.skill}"`,
+      );
+    for (const listName of ['paths', 'unresolved'])
+      (rulesFile.source?.subject?.[listName] ?? []).forEach(
+        (skillPath, index) => {
+          if (!skillPath.startsWith(`${rulesFile.skill}/`))
+            errors.push(
+              `source.subject.${listName}[${index}]: must be inside the skill folder "${rulesFile.skill}"`,
+            );
+        },
       );
     const idPattern = new RegExp(`^${rulesFile.skill}-r\\d{2,}$`);
     rulesFile.rules.forEach((rule, index) => {

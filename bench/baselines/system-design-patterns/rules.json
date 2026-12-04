@@ -1,0 +1,104 @@
+{
+  "format_version": 1,
+  "skill": "system-design-patterns",
+  "skill_md_sha256": "2c6920d3f8b23331c1627327f9bd372f22a374e38ec0b8bcac1285cf88ded291",
+  "request_context": "A request to help design a new cloud service or feature by interviewing the requester about their needs and producing an architecture write-up with supporting inputs for security analysis and diagramming.",
+  "rules": [
+    {
+      "id": "system-design-patterns-r01",
+      "source_quote": "Would you prefer a **comprehensive interview** (20+ questions covering all aspects) or a **focused interview** (5-10 questions on core components)?",
+      "class": "useful",
+      "outcome": "Before diving into questions, the assistant asks the user whether they want a long, broad interview or a shorter one focused on core components, and assumes the broad one if no preference is given.",
+      "why": "Without agreeing on depth up front, the interview may be too shallow for a complex system or too heavy for a small feature.",
+      "scenario_hint": "User opens a new service design request without saying how detailed the discussion should be."
+    },
+    {
+      "id": "system-design-patterns-r02",
+      "source_quote": "Present a high-level architecture outline with major components. Ask: \"Does this outline capture your vision? Any components missing or unnecessary?\"",
+      "class": "useful",
+      "outcome": "After gathering the initial business context, scale and goals, the assistant presents a high-level outline of the major components and asks the user to confirm it or point out missing or unneeded pieces.",
+      "why": "Skipping early validation lets a wrong overall shape propagate into all later detailed design.",
+      "scenario_hint": "User has just answered the opening questions about purpose, scale and compliance for a new system."
+    },
+    {
+      "id": "system-design-patterns-r03",
+      "source_quote": "_Challenge_: \"Why this choice? Have you considered [alternative] for [specific use case]?\"",
+      "class": "useful",
+      "outcome": "When the user states a technology or design choice, the assistant questions the rationale and raises a concrete alternative for a specific use case, rather than simply accepting it.",
+      "why": "Unexamined choices lock in poor trade-offs that are costly to reverse later.",
+      "scenario_hint": "User states they will use a particular compute or storage option for their system."
+    },
+    {
+      "id": "system-design-patterns-r04",
+      "source_quote": "If DynamoDB chosen → Ask about partition key design, GSI strategy, capacity mode",
+      "class": "useful",
+      "outcome": "Follow-up questions are tailored to the chosen technology, for example asking about key design, secondary indexes and capacity mode for a key-value store, or cold starts, memory and timeouts for functions.",
+      "why": "Generic questions miss the technology-specific pitfalls that most often cause production problems.",
+      "scenario_hint": "User picks a specific managed database or function runtime during the component discussion."
+    },
+    {
+      "id": "system-design-patterns-r05",
+      "source_quote": "What IAM permissions does the solution require in customer accounts?",
+      "class": "useful",
+      "outcome": "The design explicitly covers what permissions the solution needs in the customers' own cloud accounts, how least privilege is applied, how data is protected both stored and while moving over the network, and how secrets are handled.",
+      "why": "Packaged software deployed into customer accounts that over-requests permissions or ignores encryption fails security review.",
+      "scenario_hint": "Design of software that customers deploy into their own cloud accounts."
+    },
+    {
+      "id": "system-design-patterns-r06",
+      "source_quote": "Have you estimated cost at 10x scale? What's the cost per transaction?",
+      "class": "useful",
+      "outcome": "The design addresses cost: main cost drivers per component, how customers can control spend, and an estimate such as cost per transaction or at ten times expected load.",
+      "why": "Designs with no cost view often turn out to be unaffordable at scale.",
+      "scenario_hint": "Design discussion for a service expected to grow significantly in traffic."
+    },
+    {
+      "id": "system-design-patterns-r07",
+      "source_quote": "What's your disaster recovery plan? RTO/RPO targets?",
+      "class": "useful",
+      "outcome": "The design states failure handling and recovery: retry behaviour, handling of failed messages, protection against failing dependencies, and explicit recovery time and data-loss targets.",
+      "why": "Without explicit recovery targets, resilience is left to chance and cannot be tested or agreed.",
+      "scenario_hint": "Design of an asynchronous or multi-component service where components can fail."
+    },
+    {
+      "id": "system-design-patterns-r08",
+      "source_quote": "Performance targets are vague (\"fast\") instead of specific (\"<500ms p99\")",
+      "class": "useful",
+      "outcome": "Performance and availability targets are stated as specific measurable numbers, such as a latency percentile threshold, rather than vague words like fast.",
+      "why": "Vague targets cannot be verified and lead to disagreement about whether the system meets its goals.",
+      "scenario_hint": "User describes performance needs loosely, saying the system should be fast or highly available."
+    },
+    {
+      "id": "system-design-patterns-r09",
+      "source_quote": "Scale requirements not separated between demo and production",
+      "class": "useful",
+      "outcome": "Scale expectations for a demo or early environment are distinguished from those for full production use.",
+      "why": "Sizing production for a demo, or the reverse, wastes money or causes outages.",
+      "scenario_hint": "Design for a system that will first be shown as a prototype and later run in production."
+    },
+    {
+      "id": "system-design-patterns-r10",
+      "source_quote": "Based on these patterns, I recommend using the **Smithy Expert** prompt for API design and **DynamoDB Design Expert** maker/checker pair for data modeling.",
+      "class": "useful",
+      "outcome": "When the system uses a key-value database or exposes an API, the design lists the data access patterns, entities and read/write profile, and recommends dedicated follow-up steps for API definition and data modeling.",
+      "why": "Without captured access patterns, later data modeling starts from guesses and produces poor schemas.",
+      "scenario_hint": "Design of a system backed by a NoSQL table with a public API."
+    },
+    {
+      "id": "system-design-patterns-r11",
+      "source_quote": "Threat Scenarios",
+      "class": "generic",
+      "outcome": "The output includes a security-oriented input listing trust boundaries, assets to protect, concrete threat scenarios with impact and mitigation, and the permission policies needing review.",
+      "why": "Without it, security analysis starts from scratch and risks miss boundary crossings.",
+      "scenario_hint": "Any request to produce a system design for a new service."
+    },
+    {
+      "id": "system-design-patterns-r12",
+      "source_quote": "Ask: \"Fix these issues? [y/n]\"",
+      "class": "style",
+      "outcome": "Before finalizing, the assistant reviews its own output for gaps, lists them ordered from most to least severe, and ends by asking whether the user wants them fixed.",
+      "why": "",
+      "scenario_hint": "Any request to produce a system design document for a new service."
+    }
+  ]
+}

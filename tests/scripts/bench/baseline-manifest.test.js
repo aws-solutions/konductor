@@ -215,14 +215,45 @@ test('the check reports a finding in a file that the manifest lists, and the fin
   });
 });
 
-test('scanText finds a private key header, a GitHub, Slack or Google key and a JWT, and not prose that names them', () => {
+test('the check refuses a Slack webhook URL in a prompt, and names the file but not the URL', () => {
+  helpers.withFixtureCopy((dir, layout) => {
+    const webhook = [
+      'https://hooks.slack',
+      '.com/services/T04K9X2QW/B05LM7ZP3/',
+      'q8Vn2RkTz4YcJd6HfWb1sXe9',
+    ].join('');
+    helpers.update(baselineFile(layout, 'brew-log/tasks-b1.json'), (tasks) => {
+      tasks.scenarios[0].prompt += ` SLACK_WEBHOOK: ${webhook}`;
+    });
+    writeManifest(layout);
+    const { problems } = verifyBaselines(layout);
+    assert.deepEqual(problems, [
+      'brew-log/tasks-b1.json: credential-shaped text (slack_webhook, 1 found)',
+    ]);
+    assert.ok(!problems.join().includes('q8Vn2R'));
+  });
+});
+
+test('scanText finds a private key header, a GitHub, Slack, Google or SendGrid key, a Slack webhook URL and a JWT, and not prose that names them', () => {
   const shapes = {
     private_key: ['-----BEGIN RSA', ' PRIVATE KEY-----'].join(''),
     github_token: ['gh', 'p_', 'a1B2c3D4'.repeat(5)].join(''),
     slack_token: ['xo', 'xb-', '1234567890-abcdefghijkl'].join(''),
+    slack_webhook: [
+      'https://hooks.slack',
+      '.com/services/T00000000/B00000000/',
+      'a1B2c3D4e5F6g7H8i9J0k1L2',
+    ].join(''),
     google_api_key: ['AI', 'zaSy', 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q'].join(
       '',
     ),
+    sendgrid_key: [
+      'S',
+      'G.',
+      'a1B2c3D4e5F6g7H8i9J0k1',
+      '.',
+      'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8s9T0u1V',
+    ].join(''),
     jwt: [
       'ey',
       'JhbGciOiJIUzI1NiJ9.',
@@ -239,7 +270,7 @@ test('scanText finds a private key header, a GitHub, Slack or Google key and a J
   assert.deepEqual(
     scanText(
       's/tasks-b1.json',
-      'Rotate the private key, the GitHub token (ghp_ prefix) and the Slack xoxb token.',
+      'Rotate the private key, the GitHub token (ghp_ prefix), the SendGrid SG. key and the Slack xoxb token.',
     ),
     [],
   );
@@ -516,9 +547,37 @@ test('scanText: a Linux home path, a canary, several matches of one shape and th
   assert.equal(count(shapes.slack(19)), 0);
   for (const letter of ['a', 'p', 'r', 's'])
     assert.equal(count(`xox${letter}-${'a'.repeat(20)}`), 1, letter);
+  const webhook = (workspace, channel, secret) =>
+    ['hooks.slack', `.com/services/${workspace}/${channel}/${secret}`].join('');
+  const webhookSecret = 'a'.repeat(24);
+  assert.equal(
+    count(
+      `${webhook('T04K9X2QW', 'B05LM7ZP3', webhookSecret)} ${webhook('T04K9X2QW', 'B05LM7ZP3', webhookSecret)}`,
+    ),
+    2,
+  );
+  assert.equal(count(webhook('T04K9X2QW', 'B05LM7ZP3', 'a'.repeat(20))), 1);
+  assert.equal(
+    count(webhook('T04K9X2QW', 'B05LM7ZP3', 'a'.repeat(19))),
+    0,
+    'a secret shorter than a real one is an example',
+  );
+  assert.equal(
+    count(webhook('T04K9X2QW', 'B05LM7ZP3', 'a'.repeat(16))),
+    0,
+    'the example in the security baselines',
+  );
+  assert.equal(count(webhook('T0', 'B05LM7ZP3', webhookSecret)), 0);
+  assert.equal(count(webhook('T04K9X2QW', 'C05LM7ZP3', webhookSecret)), 0);
   assert.equal(count(`${shapes.google(35)} ${shapes.google(35)}`), 2);
   assert.equal(count(shapes.google(34)), 0);
   assert.equal(count(shapes.google(36)), 0, 'a longer word is not a key');
+  const sendgrid = (id, secret) =>
+    ['S', `G.${'a'.repeat(id)}.${'b'.repeat(secret)}`].join('');
+  assert.equal(count(`${sendgrid(22, 43)} ${sendgrid(22, 43)}`), 2);
+  assert.equal(count(sendgrid(21, 43)), 0);
+  assert.equal(count(sendgrid(22, 42)), 0, 'a shortened example is not a key');
+  assert.equal(count(sendgrid(22, 44)), 0, 'a longer word is not a key');
   assert.equal(count(`${shapes.jwt(10)} ${shapes.jwt(10)}`), 2);
   assert.equal(count(shapes.jwt(9)), 0);
   const pem = ['-----BEGIN RSA PRIVATE', ' KEY-----'].join('');

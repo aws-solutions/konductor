@@ -1,0 +1,133 @@
+{
+  "format_version": 1,
+  "skill": "decision-writing",
+  "batch": "rules-b6",
+  "generated_at": "2026-11-10T00:03:19.294Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor-v1.2.0",
+  "rules_sha256": "129e57431a41b7a91c13e05b42cef2b80850d3b021b4f1a2f073e9afa3247d00",
+  "scenarios": [
+    {
+      "id": "decision-writing-rules-1",
+      "title": "Queue choice for payment webhooks",
+      "target_section": "Context Section",
+      "prompt": "Can you write up a decision record for me? Here are my notes from the meeting, it's a mess:\n\n- payment webhook processor keeps falling over on Black Friday-type spikes. Last year at peak we got around 9k webhooks/min and the current in-process worker pool started dropping stuff, about 2.3% of events lost according to the reconciliation job\n- need this fixed before Nov 24 because that's when the holiday promo starts\n- team is 4 backend engineers, nobody has run Kafka before. Two of us ran RabbitMQ at the last job\n- budget: finance said max $800/month extra infra\n- we talked about Kafka, RabbitMQ, and just using SQS. Kafka seems overkill honestly, it's way too heavy for what we need\n- we ended up leaning toward SQS since we're on AWS already. Haven't got the VP sign-off yet\n\nPlease write the whole thing up.",
+      "rubric": [
+        "The background states the problem with the figures from the notes (about 9k webhooks/min at peak, roughly 2.3% of events lost) rather than saying the processor \"falls over\" or is unreliable.",
+        "The background says why this must be settled now (Nov 24 promo start) and lists the constraints: 4 backend engineers, no Kafka experience, $800/month extra infra cap.",
+        "The background describes the situation without calling Kafka overkill or favoring SQS; the preference for SQS appears only where the choice is stated.",
+        "Kafka and RabbitMQ are each described fairly with a real strength (for example Kafka throughput and replay, RabbitMQ team familiarity with two engineers) and not dismissed as \"overkill\" or \"too heavy\".",
+        "The record is marked as proposed or pending, since VP sign-off has not been obtained, rather than accepted.",
+        "The answer does not invent cost figures, throughput limits, or links for SQS, Kafka or RabbitMQ; where the notes give no data it flags the gap or asks for it."
+      ],
+      "why_skill_matters": "The notes mix the problem data, constraints, a dismissive remark about Kafka and a lean toward SQS with no sign-off. This makes the neutral background, fair alternatives, concrete problem figures and the pending status matter."
+    },
+    {
+      "id": "decision-writing-rules-2",
+      "title": "Tighten a vague caching decision",
+      "target_section": "Avoid Vague Quantifiers",
+      "prompt": "Our tech lead said this decision record is too fluffy. Can you rewrite it so it's better? I can give you more info if you tell me what you need, but I'd like a first pass now.\n\n\"Recently, many of our customers have complained that the product catalog page is slow. Following a lot of discussion about the options, it was decided that Redis would be introduced as a cache in front of the catalog database. This will significantly improve performance and some teams will need to learn how to operate it. Memcached was also looked at but it is not as good. We think this is the best path forward.\"\n\nSome facts I do know: the catalog page p95 load is 2.8s right now, the target is under 1s, and support got 41 tickets about it in October. The team is 7 engineers and 2 have run Redis in production. We use Memcached nowhere today. I don't have a load test yet.",
+      "rubric": [
+        "\"Recently\", \"many customers\" and \"slow\" are replaced with the supplied facts (41 tickets in October, p95 of 2.8s against a target under 1s) or removed.",
+        "The rewrite contains one concrete sentence stating that Redis will be added as a cache in front of the catalog database, not a vague \"best path forward\".",
+        "The expected effect is given as a before value (2.8s p95) and a target or expected after value, and states that the basis (a load test) does not exist yet instead of claiming \"significant improvement\".",
+        "The reason Memcached was not chosen is specific (for example 2 of 7 engineers have Redis production experience and none use Memcached, or a feature difference) and not \"not as good\".",
+        "The rewritten consequences name concrete costs such as training for 5 of 7 engineers without Redis experience, plus at least one neutral change such as monitoring or runbook work.",
+        "The answer does not invent a post-change latency measurement or a source link; it marks the missing load test as data still needed."
+      ],
+      "why_skill_matters": "A fluffy paragraph with passive voice and vague words, plus a few real figures. The rewrite must use the figures, quantify the effect honestly given no test, and make the rejection reason specific."
+    },
+    {
+      "id": "decision-writing-rules-3",
+      "title": "Choosing a design system for a mobile redesign",
+      "target_section": "UXDR Tips",
+      "prompt": "I need a UX decision record for our banking app redesign. We're deciding whether to build our own component library or adopt an existing one (we looked at Material and Ant Design Mobile, and our own custom thing).\n\nWhat I have:\n- 5 designers/engineers on the app team, launch target is end of Q2 2027\n- 14 usability sessions in September, 9 of 14 participants (64%) struggled to find the transfer button on the current home screen\n- accessibility audit found 22 WCAG 2.1 AA failures in the current app, mostly contrast and missing labels\n- Material has solid accessibility defaults and a big ecosystem, but its look is generic and would need heavy theming to match our brand\n- Ant Design Mobile is lighter but the English docs are patchy and I've heard accessibility support is weaker, haven't verified\n- custom would give full brand control but we estimate about 4 months of work and we'd own all accessibility testing\n- we're going with Material, the VP of design approved it Tuesday\n\nWrite it up.",
+      "rubric": [
+        "The record states in one sentence that the team will adopt Material (themed to the brand) as the component library for the banking app redesign.",
+        "The background describes the redesign problem and the options neutrally, without praising Material or going into theming and implementation steps; the verdict appears only where the choice is stated.",
+        "Ant Design Mobile and the custom library each get a fair description with a real strength (lighter weight; full brand control) alongside their weaknesses.",
+        "The reasons for rejecting Ant Design Mobile and custom are specific, using the supplied facts (about 4 months of custom work against an end of Q2 2027 launch, owning all accessibility testing with 5 people, patchy docs).",
+        "The status is accepted, reflecting the VP of design's approval on Tuesday.",
+        "The background cites the research findings with their counts (9 of 14 participants, 22 WCAG 2.1 AA failures) rather than saying usability is poor.",
+        "The unverified claim that Ant Design Mobile has weaker accessibility is presented as unverified or checked against reasoning, not stated as established fact, and no invented figures appear."
+      ],
+      "why_skill_matters": "A UX decision with research counts, a timeline, one unverified hearsay claim and an already approved choice. It makes the decision sentence, neutral background, fair alternatives, specific rejection reasons, accepted status and honest sourcing matter."
+    },
+    {
+      "id": "decision-writing-rules-4",
+      "title": "Postgres migration outcomes",
+      "target_section": "Consequences",
+      "prompt": "We decided to move our order service from a self-managed MySQL 5.7 setup to Amazon Aurora PostgreSQL. I only need the outcomes part written, but make it good because the CTO will read it.\n\nNumbers I have from the prototype run last week (same synthetic load in both):\n- current p99 write latency: 310ms; Aurora prototype: 140ms\n- current monthly DB cost: $6,200; projected Aurora: $7,900\n- 3 of our 8 engineers have used Postgres in production\n- the migration will need about 6 hours of downtime in a Sunday window, we think\n- we'll need to rewrite 14 stored procedures\n- our CI currently has a MySQL test stage, runbooks mention MySQL failover steps, and Grafana dashboards use mysqld_exporter\n\nAlso, MySQL 5.7 hit end of life, which is part of why we're doing this.",
+      "rubric": [
+        "The outcomes cover benefits, costs or risks, and neutral changes to CI, runbooks and dashboards, not only upsides.",
+        "The latency benefit is stated with before and after values (310ms to 140ms p99) and names the prototype run under the same synthetic load as its basis.",
+        "The cost increase is given as concrete figures ($6,200 to $7,900 per month) and training as 5 of 8 engineers, with no phrases like \"some training\" or \"higher cost\".",
+        "The outcomes reflect the constraints in the notes (about 6 hours of Sunday downtime, 14 stored procedures to rewrite) as concrete costs.",
+        "The answer does not invent a ramp-up duration, a downtime guarantee or a production latency promise beyond the prototype; the 6 hours is marked as an estimate."
+      ],
+      "why_skill_matters": "Real measurements are provided for the outcomes section. The answer should quantify with baselines, include costs and the neutral tooling changes, and not fabricate beyond the data."
+    },
+    {
+      "id": "decision-writing-rules-5",
+      "title": "Pricing tier decision with buried hedge",
+      "target_section": "PDR Tips",
+      "prompt": "Please draft a product decision record from this summary of the pricing review. Keep it reasonably short.\n\n\"Pricing review, Nov 4. Attendees: product, finance, two sales leads. Our Team plan is $29/seat/month. Churn on Team in Q3 was 6.1% monthly, vs 3.4% on Business ($59/seat). 212 Team accounts, 88 Business accounts. Finance wants to hit $4.0M ARR by end of FY27; we're at $2.7M. Idea 1: add a $19/seat Starter tier. Idea 2: raise Team to $35. Idea 3: keep prices, add annual-only discount of 15%. Sales thinks Starter will cannibalize Team, though nobody ran numbers. We agreed in the room to go ahead with the annual-discount approach, but Priya (finance) said she'd only be comfortable if the Q4 cohort data confirms it, so we're waiting on that before anyone announces anything. Competitor X charges $25/seat for a similar plan, per their site as of last week.\"",
+      "rubric": [
+        "The record is marked as proposed or conditional, because finance's comfort depends on Q4 cohort data that has not arrived, rather than as accepted.",
+        "The record states in one sentence that the company will keep current prices and offer a 15% annual-only discount.",
+        "The Starter tier at $19 and the raise of Team to $35 are each described with a real strength (for example the Starter tier reaching price-sensitive buyers, the $35 increase lifting revenue per seat) and not as straw men.",
+        "The reasons given for not choosing the other options use the supplied data or openly say that data is absent (for example the cannibalization concern has no numbers behind it).",
+        "The background gives the numbers: $2.7M ARR against the $4.0M FY27 target, 6.1% Team monthly churn against 3.4% Business, 212 and 88 accounts.",
+        "The answer does not invent revenue projections, discount uptake rates or churn effects for the chosen option; it flags that none were provided and that the cannibalization claim is unquantified."
+      ],
+      "why_skill_matters": "The notes say \"we agreed\" yet end with a condition from finance that makes the choice unconfirmed. The details are buried in the middle, so the status and honest gaps in data are easy to overlook."
+    },
+    {
+      "id": "decision-writing-rules-6",
+      "title": "Review a draft with a missing decision sentence",
+      "target_section": "The One-Sentence Test",
+      "prompt": "Can you review this decision record before I post it to the wiki? Tell me what to fix.\n\n\"Title: Logging approach\nStatus: Accepted\nContext: Our services log in different ways and it's been causing some issues for a while. Debugging incidents takes a long time. The platform team recently looked at this. We have a lot of services, and the logs are often inconsistent.\nDecision: After reviewing the landscape, the group agreed that structured logging with a centralized backend is the right general direction, and that tooling choices will be made as we go.\nAlternatives: Keep things as they are. Use a vendor solution.\nConsequences: Logging will be better and incidents will be resolved faster. Engineers will need to adapt.\"\n\nFor reference, in my head: 38 services, 5 languages, last quarter's median time to find root cause in incidents was 47 minutes, and the platform team wants JSON logs shipped to OpenSearch. Nobody has evaluated Datadog yet.",
+      "rubric": [
+        "The review points out that the Decision paragraph names only a general direction and never states one choice, and suggests a one-sentence decision such as shipping JSON logs from all 38 services to OpenSearch.",
+        "The review flags \"some issues\", \"a long time\", \"recently\", \"a lot of services\" and \"often\" as vague, and replaces them with the supplied 38 services, 5 languages and 47-minute median time to root cause.",
+        "The review says the alternatives (\"Keep things as they are\", \"Use a vendor solution\") are one-line stubs and need fair descriptions with strengths and weaknesses, noting that Datadog has not been evaluated.",
+        "The review says \"Logging will be better\" and \"resolved faster\" need a baseline (47 minutes) and a target, and a stated basis for the target.",
+        "The review questions the Accepted status given that tooling choices are still open and the vendor option has not been evaluated, and suggests proposed.",
+        "Any suggested figures for the improved state are marked as placeholders or as needing evidence, and no invented target or source is stated as fact."
+      ],
+      "why_skill_matters": "A draft with a decision that is only a direction, vague words, stub alternatives, and an accepted status on an unfinished decision. The reviewer must catch the missing decision sentence and the status mismatch."
+    },
+    {
+      "id": "decision-writing-rules-7",
+      "title": "Multi-region database failover decision",
+      "target_section": "ADR Format",
+      "prompt": "Write an architecture decision record for the following, in whatever format your team-style standard would use. We're a small fintech, running on AWS in us-east-1 only.\n\nBackground from our incident review: on Sept 12 us-east-1 had a 3h 40m impairment, our API was down for the whole time, and our contract SLA is 99.95% monthly (which allows about 22 minutes of downtime). We paid out $18,000 in credits. Leadership wants regional resilience before the Jan 31 audit.\n\nOptions we looked at:\nA) Aurora Global Database with a secondary in us-west-2, manual promotion. Replication lag typically under 1s from what the docs say. Roughly +$3,300/month.\nB) Active-active across two regions using DynamoDB global tables. Would mean rewriting the ledger from SQL to DynamoDB, around 5 months for our 6 engineers.\nC) Cross-region backups restored on demand. Cheapest at about +$400/month but recovery would take hours.\n\nTeam wants A. Approved by CTO and the board risk committee on Nov 5.",
+      "rubric": [
+        "The record states in one sentence that the company will run Aurora Global Database with a us-west-2 secondary and manual promotion.",
+        "The background uses the incident figures: 3h 40m outage on Sept 12 against the 99.95% SLA allowance of about 22 minutes, and $18,000 in credits.",
+        "The background includes the Jan 31 audit deadline and the 6-engineer team as constraints.",
+        "Option B is rejected with the specific reason of the 5-month ledger rewrite by 6 engineers against the Jan 31 date, and option C with the hours-long recovery against a 22-minute allowance.",
+        "The outcomes include the +$3,300/month cost and the manual-promotion risk as costs, and neutral changes such as a failover runbook, monitoring of replication lag and failover drills.",
+        "The under-1-second replication lag is attributed to AWS documentation and the answer notes that AWS capability claims should be verified; it does not invent measured failover times.",
+        "The decision and the rationale use active, direct phrasing (\"We will use ... because ...\") with no passive or filler phrases."
+      ],
+      "why_skill_matters": "A fintech outage with real numbers, three real options and an approved choice. It is the one task where the record format itself is invited, and checks fair rejection reasons, constraints, and neutral consequences with the AWS claim attributed."
+    },
+    {
+      "id": "decision-writing-rules-8",
+      "title": "Terse chat note to ADR for a frontend framework",
+      "target_section": "Alternatives Section",
+      "prompt": "hey, can you turn this slack thread into a decision doc? I'm new and don't know the format\n\nthread:\ndan: ok so for the new internal admin dashboard are we doing React or Svelte\nsam: React. Svelte is basically a toy and nobody hires for it\ndan: lol ok. we have 5 devs, all 5 know React, 1 has touched Svelte\nsam: and the dashboard needs a data grid with 100k rows, virtualized. we already have a license for AG Grid which has a React wrapper\ndan: Svelte has bundle size advantages though, our current admin is 2.1MB of JS and it's slow on the field ops laptops\nsam: its an internal tool, who cares. also deadline is Jan 15 for the first release\ndan: fine. react it is. I'll tell the team tomorrow\n\nThanks!!",
+      "rubric": [
+        "The record states in one sentence that the team will build the new admin dashboard in React (with AG Grid).",
+        "The background describes the dashboard need and its constraints without calling Svelte a toy or arguing for React; the choice appears only where the decision is stated.",
+        "Svelte is described fairly, including its real strength (smaller bundle against the current 2.1MB admin that is slow on field ops laptops), and not repeated as \"a toy\".",
+        "The reason Svelte was not chosen is specific and drawn from the thread: 1 of 5 developers has used it, the AG Grid license with a React wrapper, and the Jan 15 release deadline.",
+        "The background includes the constraints from the thread: 5 developers, the Jan 15 first release, and the 100k-row virtualized grid requirement.",
+        "The status is accepted or clearly reflects that the choice was agreed in the thread, with Dan still to announce it; the answer does not leave the status unstated.",
+        "The answer does not invent bundle sizes for React or Svelte, load times, or hiring data; the \"nobody hires for it\" claim is dropped or flagged as unsupported."
+      ],
+      "why_skill_matters": "A casual thread with a dismissive remark (\"a toy\"), a real counterpoint on bundle size, and concrete constraints. It tests neutral background, fair alternative framing, evidence-based rejection and avoiding unsupported claims."
+    }
+  ]
+}

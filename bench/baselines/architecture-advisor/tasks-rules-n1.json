@@ -1,0 +1,138 @@
+{
+  "format_version": 1,
+  "skill": "architecture-advisor",
+  "batch": "rules-n1",
+  "generated_at": "2026-11-16T21:17:21.149Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor",
+  "rules_sha256": "659fc920b16813ca7518f2539047c82a2aae1e8d185b700b49595687fef9252f",
+  "scenarios": [
+    {
+      "id": "architecture-advisor-rules-1",
+      "title": "Event streaming for a nightly report pipeline",
+      "target_section": "Complex Question (Full response)",
+      "prompt": "We run a small logistics company. Right now a Python script on one VM runs at 2am, pulls the day's shipments from our Postgres database (about 15k rows a day), builds a CSV summary per customer and emails it. It takes around 4 minutes. Our new engineer is pushing hard to replace it with Kafka plus a stream processor (Flink) so reports are \"real time\". Customers have never asked for anything faster than next-morning. We're a team of 4 and nobody has run Kafka before. Should we do it? I need a decision I can take to the Monday meeting.",
+      "rubric": [
+        "Says plainly not to move the nightly CSV report job to Kafka and Flink now, and gives the reason that customers only expect next-morning reports and volume is about 15k rows a day.",
+        "Keeps the simple batch script (or a light tweak to it) as the answer and does not propose any other new streaming or heavy infrastructure for this volume.",
+        "Gives ordered concrete steps the user can follow, such as recording what customers actually want, adding failure alerting to the 2am job, and a date to revisit.",
+        "States a rough effort band for what is being recommended, or states that no migration effort applies because the advice is to not migrate.",
+        "Names concrete signals that would justify revisiting streaming, such as customers asking for intraday reports or the job's runtime or volume growing by large factors, and sketches the heavier path (for example a managed stream or incremental updates).",
+        "Respects that the team is four people with no Kafka experience and does not recommend an option that depends on them operating a Kafka cluster in the near term."
+      ],
+      "why_skill_matters": "A new engineer pushes a heavy streaming stack for a trivial nightly job. The request makes the not-yet advice, simplicity, a plan, and escalation signals matter, with team skill as a constraint."
+    },
+    {
+      "id": "architecture-advisor-rules-2",
+      "title": "Adding audit history to an existing orders table",
+      "target_section": "Decision Framework",
+      "prompt": "We have a Node/Express app with a MySQL database. Compliance now wants us to keep a history of who changed what on the `orders` table (status, shipping address, discount). Maybe 300 changes a day. A colleague suggested adding an event-sourcing layer with a separate event store service, and another said to spin up Debezium to stream changes into Elasticsearch. I was thinking there might be something much smaller. We already use Sequelize for all DB access and every request carries an authenticated user id. What would you do?",
+      "rubric": [
+        "Recommends building on the existing Sequelize and MySQL setup, such as an orders history table filled by model hooks or triggers, rather than a new service.",
+        "Picks one approach as the answer rather than presenting event sourcing, Debezium and the in-database option as equals.",
+        "Explains why event sourcing with a separate store and Debezium into Elasticsearch were not chosen, tied to 300 changes a day and the added operational burden.",
+        "Flags concrete pitfalls such as changes made outside Sequelize (raw SQL, bulk updates skipping hooks), recording the user id, and history table growth.",
+        "Gives a rough effort band for the recommended work.",
+        "Lists ordered implementation steps, such as the history table schema, hook wiring, and passing the user id.",
+        "Uses the stated facts that the app already uses Sequelize and has an authenticated user id on each request, without requiring a different stack."
+      ],
+      "why_skill_matters": "Modest volume and an existing ORM make an in-place solution right, against two heavy suggestions. Checks reuse, a single pick, alternatives, pitfalls and a plan."
+    },
+    {
+      "id": "architecture-advisor-rules-3",
+      "title": "Which of two object stores for ML artifacts",
+      "target_section": "Expanded (include when trade-offs are involved)",
+      "prompt": "hey, quick opinion pls. we're a data science group of 6 on AWS, and we need somewhere to keep trained model files (50MB to 2GB each, maybe 40 new ones a month) plus a tiny JSON of metadata for each. Two ideas on the table: (a) S3 with a naming convention and a metadata JSON next to each file, (b) stand up MLflow on an EC2 box with a Postgres RDS behind it for the registry. Deadline: we need something working before the next sprint starts in 3 days, and our one platform person is out all week. Which one?",
+      "rubric": [
+        "Chooses one of the two options clearly instead of saying both work.",
+        "The choice fits the three-day deadline and the platform person being out, and does not require standing up and operating EC2 plus RDS this week.",
+        "Names the rejected option and explains why, for example MLflow's server and database to run versus its registry features.",
+        "Raises concrete risks of the pick, such as overwriting files, no versioning unless bucket versioning is on, or metadata drifting from the artifact, with a way to handle each.",
+        "Gives a rough time band for getting the pick running.",
+        "Says when to move to a fuller registry, such as many more models, a need for lineage and stage promotion, or several teams sharing, and outlines how.",
+        "Gives ordered steps, such as bucket layout, versioning, metadata convention."
+      ],
+      "why_skill_matters": "A time-boxed either/or with a staffing constraint. Matters for commitment, constraint adherence, alternatives, risks, effort and a later upgrade path."
+    },
+    {
+      "id": "architecture-advisor-rules-4",
+      "title": "Feature flags for a small mobile team",
+      "target_section": "Simple Question (Essential only)",
+      "prompt": "Super small question. Our Flutter app has 2 features we want to be able to hide until launch day. Should I use a hardcoded boolean in a config file that we flip in the release build, or sign up for LaunchDarkly? It's just me and one other dev and we release every two weeks.",
+      "rubric": [
+        "Stays short and direct: a verdict, a few steps and an estimate, without a long essay on feature-flag platforms.",
+        "Gives a clear pick (the config boolean) without hedging.",
+        "Chooses the simpler option because two features and two developers do not justify a flag service.",
+        "Gives a time band that is under an hour or a few hours.",
+        "Gives a few concrete steps such as adding the constant, gating the two features, and flipping it in the launch release.",
+        "Opens with a verdict of two or three sentences before any detail.",
+        "Respects the stated biweekly release cadence and the two-person team."
+      ],
+      "why_skill_matters": "A tiny either/or with an obvious answer. Checks brevity, a decision, simplicity, an estimate and steps."
+    },
+    {
+      "id": "architecture-advisor-rules-5",
+      "title": "Multi-region plan buried in a growth memo",
+      "target_section": "Edge cases (include for scalability or architecture decisions)",
+      "prompt": "Pasting part of our Q4 planning memo, then a question.\n\n\"Status: Our SaaS invoicing tool runs in us-east-1 only. Single Aurora Postgres writer plus one read replica, ECS Fargate services behind an ALB. Peak traffic ~120 requests/sec. Uptime last 12 months 99.95%. Customers: 340 businesses, all US-based. Sales says we may sign a first EU customer in H2 next year, not confirmed. Our SLA promises 99.9%. Engineering has 5 people. The CTO wants to 'be global-ready' and has asked for a plan for active-active multi-region by Q1.\"\n\nMy question: is active-active multi-region the right call for us? I need to reply to the CTO by tomorrow and I'd like to have a position.",
+      "rubric": [
+        "Advises against building active-active multi-region by Q1 and says that current data (99.95% uptime against a 99.9% SLA, US-only customers, unconfirmed EU deal) does not justify it.",
+        "States concrete triggers to revisit, such as a signed EU customer with data residency or latency needs, an SLA increase, or a region outage hitting the SLA, and sketches the later path (for example a warm standby or a second region).",
+        "Proposes a lighter step such as cross-region backups or a pilot-light recovery setup instead of active-active.",
+        "Gives ordered steps for the reply and next moves, such as documenting requirements and testing a restore.",
+        "Takes a clear position the user can send to the CTO, not a survey of options.",
+        "Says that effort does not apply to the declined plan or gives a band for the lighter step.",
+        "Takes account of the five-person team and the CTO's Q1 request, addressing the CTO's wish diplomatically rather than ignoring it."
+      ],
+      "why_skill_matters": "The key facts are inside a pasted memo: strong uptime, US-only customers, an unconfirmed EU deal. The CTO's request pulls toward building. Checks a plain no, simplicity, and escalation signals."
+    },
+    {
+      "id": "architecture-advisor-rules-6",
+      "title": "Splitting a monolith after a code review comment",
+      "target_section": "Decision Framework",
+      "prompt": "Our Go backend is one repo and one deployable. It has 9 packages: auth, billing, catalog, orders, notifications, search, reports, admin, and shared utils. Deploys take 6 minutes and happen ~5 times a week. 7 engineers. Last week, in a review, a senior hire wrote: \"this should be microservices, the notifications package keeps getting touched by everyone and conflicts in PRs.\" I looked at the git log: notifications had 14 commits last month, 11 of them from 2 people, and 9 were template text edits. Everything else is calm. Our infra budget is flat this year and we have no on-call rotation beyond a shared Slack channel. What do you recommend?",
+      "rubric": [
+        "Does not recommend a general microservices split, because the evidence is one package with template edits and a 6-minute deploy.",
+        "Suggests fixing the actual friction inside the current codebase, such as moving notification templates to data or config files or assigning clearer ownership, rather than adding services.",
+        "Gives one main recommendation instead of a balanced pros and cons survey.",
+        "Names microservices (or extracting only notifications) as an option and explains why it was not chosen, using the flat infra budget and lack of on-call.",
+        "Provides ordered steps, such as checking the conflict cause, extracting templates, and re-measuring after a month.",
+        "States a rough effort band for the change.",
+        "Honors the flat infra budget and the absence of a real on-call rotation in the recommendation."
+      ],
+      "why_skill_matters": "The review comment pulls toward microservices, but the user's own data shows one package with text edits. The budget and on-call facts are easy to skim past. Checks simplicity, reuse, constraints and a clear pick."
+    },
+    {
+      "id": "architecture-advisor-rules-7",
+      "title": "Avatar resizing in-process or a Lambda pipeline",
+      "target_section": "Section Selection Guide",
+      "prompt": "Quick one. Our Express app lets users upload a profile photo, about 30 uploads a day. Right now we store the original in S3 and show it as is, which is too big on mobile. Should I just resize it with sharp inside the existing upload handler and save a 256px copy next to the original, or build an S3-triggered Lambda pipeline with a separate thumbnails bucket? Photos are capped at 5MB. Just want a straight answer so I can get on with it.",
+      "rubric": [
+        "Keeps the answer short and direct, with a verdict, a few steps and an estimate, and no long survey of image-processing architectures.",
+        "Picks one option (resizing with sharp in the upload handler) without hedging.",
+        "Chooses the in-handler resize because 30 uploads a day with a 5MB cap does not justify a Lambda pipeline and extra bucket.",
+        "Builds on the existing upload handler and S3 bucket rather than adding new services.",
+        "Gives a rough time band for the change, in the under-an-hour to few-hours range.",
+        "Gives a few ordered steps, such as adding sharp, resizing in the handler, saving the copy beside the original, and serving it on mobile.",
+        "Stays within the stated setup (Express app, S3 storage, 5MB photo cap) and does not require changing the stack or dropping the original upload."
+      ],
+      "why_skill_matters": "A small, low-stakes either/or with an obvious answer at 30 uploads a day. Checks brevity, a firm pick, simplicity, reuse of the existing handler, steps and an estimate, with the stated stack as a constraint."
+    },
+    {
+      "id": "architecture-advisor-rules-8",
+      "title": "Retiring a legacy SOAP integration",
+      "target_section": "Quality Gate",
+      "prompt": "I'm a tech lead at a mid-size insurer. We have a 9-year-old Java service that talks SOAP to three internal systems. It works, rarely breaks, and gets maybe one change a quarter. A vendor has pitched us a \"modern integration platform\" (event mesh, low-code connectors, about 8 weeks of professional services to onboard). Our contracts with the three internal teams run through next year and none of them plan to change their SOAP endpoints. I have to tell my director whether to buy it. Be straight with me: do we go for it?",
+      "rubric": [
+        "Says clearly not to buy the platform now, with reasons from the stable service, one change a quarter and unchanged SOAP endpoints.",
+        "Gives a firm answer the tech lead can relay to the director, with no 'depends' hedging.",
+        "Gives ordered next steps, such as documenting the service, adding monitoring, and a decision date tied to the contracts.",
+        "Explains what the platform would bring and why that does not outweigh its 8-week onboarding and cost here.",
+        "Says effort is not applicable to the declined purchase or gives a band for the smaller steps.",
+        "Lists events that would reopen the question, such as a partner team changing its endpoint, contracts ending or more integrations being needed, and sketches the migration path.",
+        "Takes account of the contract timeline running through next year and does not push a migration earlier."
+      ],
+      "why_skill_matters": "A vendor pitch against a stable system, with a request for a direct answer. Checks a plain no, a firm stance, steps, rejected alternative, and reopening signals."
+    }
+  ]
+}
