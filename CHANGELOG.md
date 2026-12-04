@@ -37,6 +37,16 @@ reference.
   `yaml` parser so that only the bytes of the value change (a `>-` block scalar included), refuses with the reason a
   prompt that would not read back as typed, shows a `prompt_file` read-only, and says that saving a prompt ends trust.
   `yaml` is now a dependency of the page.
+- The adversarial pull request review workflow is built into the binary. `flow check`, `show`, `run` and `trust` find it
+  as `library/k-adversarial-pull-request-review` and, after the project and user folders, by its bare name. It cannot
+  run until the build reads all its keys. `flow view` still refuses it. A project or user file that was passed over
+  (a link, over the size limit, not UTF-8) and has the name of a built-in workflow is now a usage error (exit 64) for
+  every command that looks the name up, where it used to fall through. The trust record of a built-in workflow is keyed
+  by `library/<name>`, so a project file with the same stem keeps its own.
+- The canvas server serves `createWorkflow`. A new file is written to the project's workflow folder without replacing
+  anything, becomes the root of the session, and starts untrusted unless these exact bytes were confirmed under this
+  name before. A session with no project folder answers 409
+  `no_project`, a new error code of the canvas contract (version 1.17.0).
 - `konductor flow check` and `konductor flow show` validate a workflow file and print its resolved form as JSON. The
   engine behind them is the Rust workspace in `workflow-engine/`, with its own CI.
 - `konductor flow run <name> --harness fake` runs a workflow on the `fake` harness, which replays scripted replies. It is
@@ -94,8 +104,8 @@ reference.
   the stub and the Rust loader both check.
 - - The canvas server answers `stage_fields` on the workflow, `listAgents` and `listRuns`, and its session reports
   `konductor_version`, `capabilities` and `limits`, so the page loads on the real server as it does on the stub.
-  `createWorkflow` and the three operations of the workflow library are not served and are not in `capabilities`,
-  which lists 9 of the 13 operations. A run's state document keeps its `goal`, so `flow run --json`
+  The three operations of the workflow library are not served and are not in `capabilities`,
+  which lists 10 of the 13 operations. A run's state document keeps its `goal`, so `flow run --json`
   prints it too, and a run folder is made with mode 0700 and its `state.json` with 0600; a document from before reads
   with an empty goal.
 - Each run folder holds `events.jsonl`, a log of its stage changes and its end, and `konductor flow view` serves it
