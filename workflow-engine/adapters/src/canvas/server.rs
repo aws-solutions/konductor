@@ -15,6 +15,7 @@ use super::guards::{bearer, json_content_type, local_host, origin_allowed};
 use super::http::{
     drain_rest, read_body, read_head, respond, Head, ReadError, Response, MAX_BODY_BYTES,
 };
+use super::new_file;
 use super::Shared;
 
 /// The most connections open at once. When all are taken, a new one closes another to take its place, in this order:
@@ -189,6 +190,7 @@ pub(super) const OPERATIONS: &[&str] = &[
     "getWorkflow",
     "saveWorkflow",
     "checkWorkflow",
+    "createWorkflow",
     "startRun",
     "getRun",
     "getRunEvents",
@@ -200,6 +202,7 @@ pub(super) const OPERATIONS: &[&str] = &[
 enum Route {
     Session,
     Workflow,
+    Create,
     Validate,
     Agents,
     Run,
@@ -213,6 +216,7 @@ fn route_of(path: &str) -> Option<Route> {
     match path {
         "/api/session" => Some(Route::Session),
         "/api/workflow" => Some(Route::Workflow),
+        "/api/workflows" => Some(Route::Create),
         "/api/validate" => Some(Route::Validate),
         "/api/agents" => Some(Route::Agents),
         "/api/run" => Some(Route::Run),
@@ -236,7 +240,7 @@ fn route_of(path: &str) -> Option<Route> {
 fn allowed_methods(route: &Route) -> &'static [&'static str] {
     match route {
         Route::Workflow => &["GET", "PUT"],
-        Route::Session | Route::Validate | Route::Run => &["POST"],
+        Route::Session | Route::Create | Route::Validate | Route::Run => &["POST"],
         Route::Agents | Route::Runs | Route::RunStatus(_) | Route::RunEvents(_) | Route::Page => {
             &["GET"]
         }
@@ -402,6 +406,7 @@ fn answer(
         Route::Session => api::create_session(shared, &body),
         Route::Workflow if head.method == "GET" => api::get_workflow(shared, &names_in(query)),
         Route::Workflow => api::save_workflow(shared, &body),
+        Route::Create => new_file::create_workflow(shared, &body),
         Route::Validate => api::check_workflow(shared, &body),
         Route::Agents => api::list_agents(),
         Route::Run => api::start_run(shared, &body),
@@ -654,6 +659,7 @@ mod tests {
             root: "hello".to_string(),
             source: FileSource::under(&dir.join("project")),
             scope: Scope::Project,
+            new_files: Ok(FileSource::under(&dir.join("project"))),
             project_root: dir.join("project"),
             harness: "fake".to_string(),
             konductor_version: "0.0.0-test".to_string(),
@@ -764,6 +770,20 @@ mod tests {
             WORKFLOW,
             "the file is as it was"
         );
+        drop(server);
+        let _ = std::fs::remove_dir_all(file.ancestors().nth(4).unwrap());
+    }
+
+    /// The same for a create: no file is made and the root stays.
+    #[test]
+    fn a_create_by_a_connection_that_lost_the_exchange_creates_no_file() {
+        let (server, _entry, token, file) = served("create");
+        let text = WORKFLOW.replace("name: hello", "name: fresh");
+        let body = format!("{{\"name\":\"fresh\",\"text\":{text:?}}}");
+        let answer = answer_while_evicted(&server.shared, "POST", "/api/workflows", &token, &body);
+        assert!(answer.is_none(), "no answer is made");
+        assert!(!file.with_file_name("fresh.yml").exists());
+        assert_eq!(server.shared.root().name, "hello");
         drop(server);
         let _ = std::fs::remove_dir_all(file.ancestors().nth(4).unwrap());
     }

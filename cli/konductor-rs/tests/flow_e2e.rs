@@ -500,13 +500,13 @@ fn a_bad_name_exits_64() {
 }
 
 #[test]
-fn a_shipped_name_exits_64_and_says_shipped_workflows_are_not_available_yet() {
+fn a_shipped_name_the_binary_does_not_have_exits_64_and_says_so() {
     let project = Project::new("library");
     for command in ["check", "show"] {
         let output = project.flow(&[command, "library/x"]);
         assert_eq!(exit(&output), 64);
         assert!(
-            stderr(&output).contains("are not available yet"),
+            stderr(&output).contains("No built-in workflow named `library/x`."),
             "{}",
             stderr(&output)
         );
