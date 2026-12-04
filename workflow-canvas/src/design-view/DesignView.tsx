@@ -470,6 +470,26 @@ export function DesignView({
     heldFor.current = draft;
     setAnnouncement(({ count }) => ({ text, count: count + 1 }));
   }, []);
+  // An edit that says what it did, a stage added, moved or deleted or a link
+  // drawn or removed, is answered by those words. `Flow valid` from the check
+  // of the draft it made adds nothing, so it does not replace them; a check
+  // that finds a problem is still said.
+  const editSaid = useRef<object | undefined>(undefined);
+  const saidFor = useRef<object | undefined>(undefined);
+  const announceEdit = useCallback(
+    (text: string) => {
+      editSaid.current = state.draft;
+      setAnnouncement(({ count }) => ({ text, count: count + 1 }));
+    },
+    [state.draft],
+  );
+  useEffect(() => {
+    if (editSaid.current === undefined || editSaid.current === state.draft) {
+      return;
+    }
+    editSaid.current = undefined;
+    saidFor.current = state.draft;
+  }, [state.draft]);
   const findingsRef = useRef<HTMLDivElement>(null);
   const [linkMessage, setLinkMessage] = useState<string>();
   const [linkRequest, setLinkRequest] = useState<LinkRequest>();
@@ -486,10 +506,17 @@ export function DesignView({
     },
     [announceHeld, state.draft],
   );
+  const showLinkDone = useCallback(
+    (message: string) => {
+      setLinkMessage(message);
+      announceEdit(message);
+    },
+    [announceEdit],
+  );
   const announceLinked = useCallback(
     (source: string, output: string, target: string) =>
-      showLinkMessage(`Linked ${source}.${output} to ${target}.`),
-    [showLinkMessage],
+      showLinkDone(`Linked ${source}.${output} to ${target}.`),
+    [showLinkDone],
   );
   const paramNameErrors = useMemo(
     () =>
@@ -642,6 +669,7 @@ export function DesignView({
     // stay. A later edit makes another draft, which this no longer matches,
     // and that edit's answer is spoken however long an error has stood.
     if (heldFor.current === state.draft) return;
+    if (saidFor.current === state.draft && draft.status === 'valid') return;
     if (announcedCheck.current === checkWords) return;
     announcedCheck.current = checkWords;
     setAnnouncement(({ count }) => ({ text: checkWords, count: count + 1 }));
@@ -828,12 +856,9 @@ export function DesignView({
       const name = nextStageName(state.draft);
       editor.insert(index, agent);
       setOpens((count) => count + 1);
-      setAnnouncement(({ count }) => ({
-        text: `Stage ${name} added with ${agent}.`,
-        count: count + 1,
-      }));
+      announceEdit(`Stage ${name} added with ${agent}.`);
     },
-    [editor, insertDisabledReason, state.draft],
+    [announceEdit, editor, insertDisabledReason, state.draft],
   );
 
   // What a refused move said. It is shown until the next move is tried, so
@@ -877,12 +902,11 @@ export function DesignView({
       setDeleteMessage(undefined);
       editor.remove(stage.id);
       if (askedFrom === 'panel') setOpens((count) => count + 1);
-      setAnnouncement(({ count }) => ({
-        text: `Deleted stage ${stage.name || 'with no name'}. Undo brings it back.`,
-        count: count + 1,
-      }));
+      announceEdit(
+        `Deleted stage ${stage.name || 'with no name'}. Undo brings it back.`,
+      );
     },
-    [announceHeld, deleteBlocker, editor, state.draft],
+    [announceEdit, announceHeld, deleteBlocker, editor, state.draft],
   );
   // Moves a stage, wherever the ask came from. A refusal is shown where the
   // ask was made: beside the arrow for an ask about an arrow, above the
@@ -902,12 +926,11 @@ export function DesignView({
       setMoveMessage(undefined);
       setArrowNote(undefined);
       editor.move(stageId, to);
-      setAnnouncement(({ count }) => ({
-        text: `Stage ${stage.name} moved to step ${to + 1} of ${state.draft.stages.length}.`,
-        count: count + 1,
-      }));
+      announceEdit(
+        `Stage ${stage.name} moved to step ${to + 1} of ${state.draft.stages.length}.`,
+      );
     },
-    [editor, refuse, state],
+    [announceEdit, editor, refuse, state],
   );
   // Where a card dropped at `index` lands: dropping below where it came from
   // leaves one fewer card above it.
@@ -1155,7 +1178,7 @@ export function DesignView({
       if (generated) {
         editor.unlinkOutput(sourceId, targetId, output);
         select(targetId);
-        showLinkMessage(`Link ${output} removed.`);
+        showLinkDone(`Link ${output} removed.`);
         return;
       }
       select(targetId);
@@ -1164,7 +1187,7 @@ export function DesignView({
         'This reference lives in the prompt text. Edit the prompt to remove it.',
       );
     },
-    [editor, select, showLinkMessage, stageIdFromNode],
+    [editor, select, showLinkDone, showLinkMessage, stageIdFromNode],
   );
 
   return (
