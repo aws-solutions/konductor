@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Page } from '@playwright/test';
 
+import { POLL_GAP_MS } from '../../src/run-client/poll-run';
+
 const RUN_ID = '20261024-0412-a7b3c';
 
 /** Makes the page's call to start a run fail with the status and body. */
@@ -109,24 +111,35 @@ export function runBody(
 /**
  * Answers the calls of a run that is followed by reading it, for a server
  * that does not serve the event stream: the start is accepted, the past runs
- * are the rows given, and each read of the run gives the next body, with the
- * last one standing for every read after it. The event stream answers the
- * 404 the real server does, so a page that called it anyway would be seen to.
+ * are the rows given, and the run reads walk the bodies given, one for each
+ * gap the poller waits, with the last one standing for every read after
+ * them. The event stream answers the 404 the real server does, so a page
+ * that called it anyway would be seen to.
  */
 export async function answerRunStates(
   page: Page,
   bodies: readonly ReturnType<typeof runBody>[],
   runs: readonly ReturnType<typeof runRow>[] = [runRow('running')],
 ): Promise<void> {
-  let read = 0;
+  // The body is picked by the time since the first read, not by a count of
+  // reads: the poller, the checks reader and the harness reader all call this
+  // same path, so a cursor that moved on every request would hand a poll
+  // whichever body the other readers had left, and adding or dropping one of
+  // their reads would silently remap the sequence. Each body holds the gap
+  // the poller waits, and the half gap centres a poll in its own window.
+  let firstRead: number | undefined;
   await page.route('**/api/run', (route) =>
     route.fulfill({ status: 202, json: { run_id: RUN_ID } }),
   );
   await page.route('**/api/runs', (route) => route.fulfill({ json: { runs } }));
   await page.route('**/api/runs/*', (route) => {
-    const body = bodies[Math.min(read, bodies.length - 1)];
-    read += 1;
-    return route.fulfill({ json: body });
+    firstRead ??= Date.now();
+    const gaps = Math.floor(
+      (Date.now() - firstRead + POLL_GAP_MS / 2) / POLL_GAP_MS,
+    );
+    return route.fulfill({
+      json: bodies[Math.min(gaps, bodies.length - 1)],
+    });
   });
   // Registered last, so it wins over the read above for this path.
   await page.route('**/api/runs/*/events*', (route) =>
