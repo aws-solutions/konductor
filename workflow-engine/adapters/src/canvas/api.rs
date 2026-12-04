@@ -500,14 +500,12 @@ fn run_json(run: &Run) -> Json {
         "exit_code",
         "order",
         "stages",
+        "checks",
     ] {
         if let Some(value) = state.get(key) {
             out.insert(key, value.clone());
         }
     }
-    // The contract requires `checks`. The engine refuses check keys until slice 3a, so no workflow declares a check and
-    // the empty map is the true answer.
-    out.insert("checks", Json::object());
     out
 }
 
