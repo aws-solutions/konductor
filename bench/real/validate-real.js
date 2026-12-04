@@ -42,6 +42,30 @@ function snapshot(results, listed) {
   return listed.map((id) => `${id}=${results.get(id) ?? 'absent'}`).join('\n');
 }
 
+/**
+ * Judges the test runs of one entry (two with the real fix, two at base): each run finished, parsed and was repeatable; the project loaded from
+ * the expected place; the fix passes every listed test and the base passes no FAIL_TO_PASS test. Reasons go to `fail`; `info.loadedFrom` is set.
+ */
+function checkRunResults({ entry, passToPass, runs, probeProblems, probed, info, fail }) {
+  const listed = [...entry.failToPass, ...passToPass];
+  for (const [label, rs] of Object.entries(runs)) {
+    rs.forEach((r, i) => {
+      if (r.timedOut) fail(`${label} run ${i + 1} timed out`);
+      if (r.seconds >= MAX_RUN_SECONDS) fail(`${label} run ${i + 1} took ${r.seconds.toFixed(0)} s, limit ${MAX_RUN_SECONDS}`);
+      if (r.results.size === 0) fail(`${label} run ${i + 1} produced no parsable test results: ${r.tail.slice(-200)}`);
+    });
+    if (snapshot(rs[0].results, listed) !== snapshot(rs[1].results, listed)) fail(`${label} runs differ between repetitions (not deterministic)`);
+  }
+  for (const x of probeProblems) fail(`source location: ${x}`);
+  info.loadedFrom = probed;
+  const sFix = scoreReal({ results: runs.fix[0].results, failToPass: entry.failToPass, passToPass });
+  if (sFix.failToPass.passed !== sFix.failToPass.total) fail(`with the real fix FAIL_TO_PASS passes ${sFix.failToPass.passed}/${sFix.failToPass.total}`);
+  if (sFix.passToPass.passed !== sFix.passToPass.total) fail(`with the real fix PASS_TO_PASS passes ${sFix.passToPass.passed}/${sFix.passToPass.total}`);
+  const sBase = scoreReal({ results: runs.base[0].results, failToPass: entry.failToPass, passToPass });
+  if (sBase.failToPass.passed !== 0) fail(`at base FAIL_TO_PASS passes ${sBase.failToPass.passed}/${sBase.failToPass.total}, expected 0`);
+  if (sBase.passToPass.passed !== sBase.passToPass.total) fail(`at base PASS_TO_PASS passes ${sBase.passToPass.passed}/${sBase.passToPass.total}`);
+}
+
 function validateEntry(entry, { cache, log = () => {} }) {
   const reasons = [];
   const warnings = [];
@@ -117,7 +141,6 @@ function validateEntry(entry, { cache, log = () => {} }) {
       if (!probed.length) probed.push(...ev.seen);
       return r;
     };
-    const listed = [...entry.failToPass, ...passToPass];
     const runs = { fix: [], base: [] };
     for (const [label, root] of [['fix', fixed], ['base', base]]) {
       for (let i = 0; i < 2; i++) {
@@ -126,22 +149,7 @@ function validateEntry(entry, { cache, log = () => {} }) {
       }
     }
     info.seconds = { fix: runs.fix.map((r) => +r.seconds.toFixed(1)), base: runs.base.map((r) => +r.seconds.toFixed(1)) };
-    for (const [label, rs] of Object.entries(runs)) {
-      rs.forEach((r, i) => {
-        if (r.timedOut) fail(`${label} run ${i + 1} timed out`);
-        if (r.seconds >= MAX_RUN_SECONDS) fail(`${label} run ${i + 1} took ${r.seconds.toFixed(0)} s, limit ${MAX_RUN_SECONDS}`);
-        if (r.results.size === 0) fail(`${label} run ${i + 1} produced no parsable test results: ${r.tail.slice(-200)}`);
-      });
-      if (snapshot(rs[0].results, listed) !== snapshot(rs[1].results, listed)) fail(`${label} runs differ between repetitions (not deterministic)`);
-    }
-    for (const x of probeProblems) fail(`source location: ${x}`);
-    info.loadedFrom = probed;
-    const sFix = scoreReal({ results: runs.fix[0].results, failToPass: entry.failToPass, passToPass });
-    if (sFix.failToPass.passed !== sFix.failToPass.total) fail(`with the real fix FAIL_TO_PASS passes ${sFix.failToPass.passed}/${sFix.failToPass.total}`);
-    if (sFix.passToPass.passed !== sFix.passToPass.total) fail(`with the real fix PASS_TO_PASS passes ${sFix.passToPass.passed}/${sFix.passToPass.total}`);
-    const sBase = scoreReal({ results: runs.base[0].results, failToPass: entry.failToPass, passToPass });
-    if (sBase.failToPass.passed !== 0) fail(`at base FAIL_TO_PASS passes ${sBase.failToPass.passed}/${sBase.failToPass.total}, expected 0`);
-    if (sBase.passToPass.passed !== sBase.passToPass.total) fail(`at base PASS_TO_PASS passes ${sBase.passToPass.passed}/${sBase.passToPass.total}`);
+    checkRunResults({ entry, passToPass, runs, probeProblems, probed, info, fail });
     info.counts = { failToPass: entry.failToPass.length, passToPass: passToPass.length, testsRun: runs.fix[0].results.size };
     info.network = lib.netlessAvailable() ? 'none (unshare --net, loopback only)' : 'not verified';
     if (info.network === 'not verified') warnings.push('unshare --net is unavailable here, network independence not verified');
@@ -202,4 +210,4 @@ if (require.main === module) {
   try { main(process.argv.slice(2)); } catch (e) { console.error(`error: ${e.message}`); process.exit(1); }
 }
 
-module.exports = { validateEntry };
+module.exports = { validateEntry, checkRunResults };
