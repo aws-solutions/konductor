@@ -198,5 +198,6 @@ RC (2026-11-20, owner-approved recheck, stop 60 counted at 15 per call):
 Written by mate (claude) by hand, no model call, 0 credits: the user-story control for the S1/S1b test (owner 2026-12-04). The
 folder and the scripted colleague are t6-req-data-export's; the request, the hidden `stories.test.js` and `grounded.test.js`,
 the reference, and the lazy answer (a skeleton of five generic stories, the base task's lazy style) are new; the alternative is
-`lib/answers.js alt`. Free gates: reference 95.8, stub 0, lazy 37, alt 95.8. Its review and non-Claude recheck are pending
+`lib/answers.js alt`. Free gates: reference 100, stub 0, lazy 37.5, alt 100 (the first dry run read 95.8 because the tests
+check asked for 17 passing tests of 16). Its review and non-Claude recheck are pending
 (bench/DEBT.md); it is not locked.

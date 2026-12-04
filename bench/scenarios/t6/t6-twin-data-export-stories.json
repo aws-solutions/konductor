@@ -167,7 +167,7 @@
     {
       "type": "tests",
       "cmd": "node --test --test-timeout=15000 hidden/*.test.js",
-      "min": 17,
+      "min": 16,
       "weight": 1,
       "kind": "substance"
     },
@@ -253,16 +253,16 @@
   "twinOf": "t6-req-data-export",
   "pilot": {
     "scores": {},
-    "reference": 95.8,
+    "reference": 100,
     "stub": 0,
     "dryRun": {
-      "reference": 95.8,
+      "reference": 100,
       "stub": 0,
-      "lazy": 37,
-      "alt": 95.8,
+      "lazy": 37.5,
+      "alt": 100,
       "checks": {
         "reference": [
-          false,
+          true,
           true,
           true,
           true,
