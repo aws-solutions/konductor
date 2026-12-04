@@ -99,6 +99,16 @@ describe('stageRows of a run', () => {
     expect(queued[0]?.latest).toBe('Waiting its turn.');
   });
 
+  it('says a running stage is at work where no output is reported', () => {
+    const working = runWith([
+      { seq: 1, type: 'stage_state', stage: 'draft', status: 'running' },
+    ]);
+
+    expect(
+      stageRows(STAGES, working, { outputUnreported: true })[0]?.latest,
+    ).toBe('At work.');
+  });
+
   it('reports nothing of a stage the run never named in another file', () => {
     const elsewhere = applyRunEvents(startFollowing(['draft', 'review']), [
       { seq: 1, type: 'stage_state', stage: 'draft', status: 'passed' },

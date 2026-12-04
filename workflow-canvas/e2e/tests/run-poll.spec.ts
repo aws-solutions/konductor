@@ -119,6 +119,9 @@ test('says in the Agent view that no output is reported, in Run and in Runs', as
   await expect(
     page.getByText('Started, and has printed nothing yet.'),
   ).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Stages' }).click();
+  await expect(page.getByTestId('stages-list')).toContainText('At work.');
+  await page.getByRole('tab', { name: 'Agent' }).click();
 
   await canvas.selectTab('Runs');
   await page.getByRole('button', { name: `Open run ${RUN_ID}` }).click();
