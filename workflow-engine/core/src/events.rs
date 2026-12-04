@@ -3,11 +3,17 @@
 //!
 //! The run state is the truth and the events are shown from it. [`missing`] is the one rule that ties them together: it
 //! gives the events that take what a log already says to what a state says, so the same code writes the events of a
-//! normal state write and completes a log that a crash cut short. This module does no IO.
+//! normal state write and completes a log that a crash cut short. A console event, a line that a session printed, is
+//! shown to clients with the others but never stored, and this module holds the rules that clean such a line and the
+//! tap that a session gives its lines to. It does no IO.
 
 use std::collections::BTreeMap;
+use std::fmt;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 use crate::json::{self, Json};
+use crate::report::{is_key_char, looks_like_secret, NOT_SHOWN};
 use crate::result::Reason;
 use crate::run::{Run, RunStatus, StageStatus, HALTED_EXIT_CODE};
 use crate::time::{format_timestamp, parse_timestamp};
@@ -23,6 +29,9 @@ pub enum EventBody {
     StageState { stage: String, status: StageStatus },
     /// The run ended. `status` is `Passed` or `Halted`.
     RunFinished { status: RunStatus, exit_code: u8 },
+    /// A line a session printed. `n` counts the lines kept for the stage from 1. The log never holds one: [`to_line`]
+    /// writes the form a client is served, and [`from_line`] refuses it.
+    Console { stage: String, n: u64, text: String },
 }
 
 /// An event with its number and time. `at_ms` is in whole seconds, as the stored line keeps it.
@@ -96,6 +105,8 @@ impl Progress {
             EventBody::RunFinished { status, exit_code } => {
                 self.finished = Some((*status, *exit_code));
             }
+            // A line says nothing about the state of a stage.
+            EventBody::Console { .. } => {}
         }
     }
 
@@ -176,6 +187,12 @@ pub fn to_line(event: &Event) -> String {
             object.insert("status", Json::str(status.as_str()));
             object.insert("exit_code", Json::Number(u64::from(*exit_code)));
         }
+        EventBody::Console { stage, n, text } => {
+            object.insert("type", Json::str("console"));
+            object.insert("stage", Json::str(stage));
+            object.insert("n", Json::Number(*n));
+            object.insert("text", Json::str(text));
+        }
     }
     object.compact()
 }
@@ -218,6 +235,196 @@ pub fn from_line(line: &str) -> Option<Event> {
         _ => return None,
     };
     Some(Event { seq, at_ms, body })
+}
+
+/// The most bytes of one console line, as UTF-8.
+pub const MAX_CONSOLE_BYTES: usize = 8192;
+/// The most console lines kept for a run.
+pub const MAX_CONSOLE_LINES: usize = 1000;
+/// How long the lines of a finished run are kept, from the time the keeper saw the run end.
+pub const CONSOLE_KEEP_MS: u64 = 60_000;
+
+/// The characters, besides white space, that end a token of console text: quote marks, `, ; ( ) [ ] { } < > = : |`, and
+/// the characters that glue a secret to what is around it in a URL or an escaped string, `\ & @ # ~ ? % * $ ^`.
+const TOKEN_ENDS: &str = "\"'`,;()[]{}<>=:|\\&@#~?%*$^";
+
+/// The line a client may be shown: colour sequences gone, other control characters turned into spaces, each token that
+/// may be a credential replaced by `(not shown)`, and at most [`MAX_CONSOLE_BYTES`] bytes. `None` for a line with
+/// nothing left in it. The value of a secret is gone before the line is kept anywhere.
+pub fn console_text(raw: &str) -> Option<String> {
+    let text = redact_line(raw);
+    let text = cut_line(&text, MAX_CONSOLE_BYTES).trim_end();
+    (!text.trim().is_empty()).then(|| text.to_string())
+}
+
+/// Removes the escape sequences that start with `ESC [` (colour, cursor) or `ESC ]` (title, link), and a lone `ESC`.
+fn strip_escapes(raw: &str) -> String {
+    let mut clean = String::with_capacity(raw.len());
+    let mut chars = raw.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '\u{1b}' => match chars.peek() {
+                Some('[') => {
+                    chars.next();
+                    // A sequence ends with a character from `@` to `~`.
+                    for end in chars.by_ref() {
+                        if ('\u{40}'..='\u{7e}').contains(&end) {
+                            break;
+                        }
+                    }
+                }
+                Some(']') => {
+                    chars.next();
+                    // A title or a link ends with BEL or ESC and a backslash.
+                    while let Some(end) = chars.next() {
+                        if end == '\u{7}' {
+                            break;
+                        }
+                        if end == '\u{1b}' {
+                            chars.next_if_eq(&'\\');
+                            break;
+                        }
+                    }
+                }
+                _ => {}
+            },
+            c => clean.push(c),
+        }
+    }
+    clean
+}
+
+/// A Unicode format character (category Cf), such as a zero width space, which shows nothing and so can sit inside a
+/// secret without changing how it reads.
+fn is_format(c: char) -> bool {
+    matches!(c,
+        '\u{ad}' | '\u{600}'..='\u{605}' | '\u{61c}' | '\u{6dd}' | '\u{70f}' | '\u{180e}'
+        | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2064}'
+        | '\u{2066}'..='\u{206f}' | '\u{feff}' | '\u{fff9}'..='\u{fffb}' | '\u{e0001}'
+        | '\u{e0020}'..='\u{e007f}')
+}
+
+/// Writes one token of console text to `out`, with the part that may be a credential replaced by `(not shown)`. The
+/// part is what lies between the first and the last key character, so punctuation at either end stays. Control and
+/// format characters inside it are left out of the test, so a NUL or a zero width space cannot hide a secret.
+fn push_token(token: &str, out: &mut String) {
+    let first = token.char_indices().find(|(_, c)| is_key_char(*c));
+    let last = token.char_indices().rev().find(|(_, c)| is_key_char(*c));
+    let (Some((start, _)), Some((end, last_char))) = (first, last) else {
+        out.push_str(token);
+        return;
+    };
+    let end = end + last_char.len_utf8();
+    let judged: String = token[start..end]
+        .chars()
+        .filter(|c| !c.is_control() && !is_format(*c))
+        .collect();
+    if looks_like_secret(&judged) {
+        out.push_str(&token[..start]);
+        out.push_str(NOT_SHOWN);
+        out.push_str(&token[end..]);
+    } else {
+        out.push_str(token);
+    }
+}
+
+/// Strips colour and other escape sequences, replaces each part of the text that may be a credential by `(not shown)`,
+/// and turns the control characters that are left (a tab stays) into spaces.
+///
+/// A token ends at white space, a quote mark, or one of `, ; ( ) [ ] { } < > = : |` and `\ & @ # ~ ? % * $ ^`, so each
+/// side of `key=value`, of `?key=value&other=1` and of `user:secret@host` is judged alone. A token is judged from its
+/// first to its last key character, so a full stop or a bang after a secret does not hide it. A token with a full stop
+/// inside, such as a file name, is never judged as a secret, and neither is a secret that is split over two lines. A
+/// token of 20 or more letters, digits and `+ / _ -` that holds a digit and a letter is hidden even when it is an id or
+/// a git hash, and a token with a `/` is hidden when it also mixes upper case, lower case and a digit: a line with
+/// `/Users/jsmith/Documents/MyProject2/src` shows `(not shown)` for that path.
+pub fn redact_line(raw: &str) -> String {
+    let text = strip_escapes(raw);
+    let mut out = String::with_capacity(text.len());
+    let mut token = String::new();
+    for c in text.chars() {
+        if c.is_whitespace() || TOKEN_ENDS.contains(c) {
+            push_token(&token, &mut out);
+            token.clear();
+            out.push(c);
+        } else {
+            token.push(c);
+        }
+    }
+    push_token(&token, &mut out);
+    out.chars()
+        .map(|c| if c.is_control() && c != '\t' { ' ' } else { c })
+        .collect()
+}
+
+/// The first `max` bytes of `text`, cut so that no character is split.
+pub fn cut_line(text: &str, max: usize) -> &str {
+    let mut end = max.min(text.len());
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    &text[..end]
+}
+
+/// Where the lines of one session go. It is made for one launch: the session's stage is fixed in it, and it is closed
+/// when the launch returns, so a process that outlives its session and goes on printing gives no line to the stage
+/// that follows.
+#[derive(Clone)]
+pub struct ConsoleTap {
+    give: Arc<dyn Fn(&str) + Send + Sync>,
+    closed: Arc<AtomicBool>,
+}
+
+impl ConsoleTap {
+    pub fn new(give: Arc<dyn Fn(&str) + Send + Sync>) -> ConsoleTap {
+        ConsoleTap {
+            give,
+            closed: Arc::new(AtomicBool::new(false)),
+        }
+    }
+
+    /// Gives one line, unless the tap is closed.
+    pub fn line(&self, text: &str) {
+        if !self.is_closed() {
+            (self.give)(text);
+        }
+    }
+
+    pub fn close(&self) {
+        self.closed.store(true, Ordering::SeqCst);
+    }
+
+    pub fn is_closed(&self) -> bool {
+        self.closed.load(Ordering::SeqCst)
+    }
+}
+
+impl fmt::Debug for ConsoleTap {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "ConsoleTap(closed: {})", self.is_closed())
+    }
+}
+
+/// What a harness takes to hand the lines of its sessions on: it makes the tap of one stage's session. A harness that
+/// has none gives its lines to no one.
+#[derive(Clone)]
+pub struct ConsoleTaps(Arc<dyn Fn(&str) -> ConsoleTap + Send + Sync>);
+
+impl ConsoleTaps {
+    pub fn new(make: Arc<dyn Fn(&str) -> ConsoleTap + Send + Sync>) -> ConsoleTaps {
+        ConsoleTaps(make)
+    }
+
+    /// The tap for a session of `stage`.
+    pub fn tap(&self, stage: &str) -> ConsoleTap {
+        (self.0)(stage)
+    }
+}
+
+impl fmt::Debug for ConsoleTaps {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ConsoleTaps")
+    }
 }
 
 #[cfg(test)]
@@ -505,5 +712,348 @@ mod tests {
                 .iter()
                 .all(|(_, s)| *s != StageStatus::Pending));
         }
+    }
+
+    const HIDDEN: &str = "(not shown)";
+    const AWS_KEY: &str = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY";
+
+    #[test]
+    fn a_token_with_a_known_prefix_is_not_shown() {
+        for token in [
+            "AKIAIOSFODNN7EXAMPLE",
+            "ASIAIOSFODNN7EXAMPLE",
+            "asia1234567890abcdef",
+            "ghp_x",
+            "gho_x",
+            "ghs_x",
+            "github_pat_x",
+            "xoxb-1",
+            "xoxp-abc",
+            "sk-abcdefghijklmnopqrst",
+            "eyJhbGciOi",
+        ] {
+            assert_eq!(redact_line(token), HIDDEN, "{token}");
+            assert_eq!(
+                redact_line(&format!("key {token}, ok")),
+                format!("key {HIDDEN}, ok")
+            );
+        }
+    }
+
+    #[test]
+    fn a_word_that_only_starts_like_a_credential_prefix_is_kept() {
+        for line in [
+            "Asia Pacific region, asiatic, xoxo, xox, xoxb, sk-learn, sk-, akia, AKIAsmall, sk-abcdefghijklmnopqr",
+            "the asia-short name and xox-1 and Xoxo!",
+            // The services write their prefixes in one letter case, so a word in another case is a word.
+            "eyjafjallajokull and Eyjafjalla and EYJ and GHP_x and Gho_x and akiaxxxxxxxxxxxxxxxx",
+        ] {
+            assert_eq!(redact_line(line), line);
+        }
+    }
+
+    #[test]
+    fn a_secret_glued_to_other_characters_is_still_not_shown() {
+        const SECRET: &str = "AbC123dEf456GhI789jKl012mNo";
+        // Each character on either side, which is how a secret sits in a URL, a path or an escaped string.
+        for glue in [
+            '\\', '&', '@', '#', '~', '!', '?', '%', '*', '$', '^', '.', ',', ')', '/',
+        ] {
+            for line in [format!("{SECRET}{glue}"), format!("{glue}{SECRET}")] {
+                let shown = redact_line(&line);
+                assert!(!shown.contains("AbC123"), "{line}: {shown}");
+                assert!(shown.contains(HIDDEN), "{line}: {shown}");
+            }
+        }
+        for glue in ['\\', '&', '@', '#', '~', '?', '%', '*', '$', '^'] {
+            let line = format!("a{glue}{SECRET}{glue}b");
+            assert_eq!(redact_line(&line), format!("a{glue}{HIDDEN}{glue}b"));
+        }
+        for (line, shown) in [
+            (
+                format!(r#"{{\"token\":\"{SECRET}\"}}"#),
+                format!(r#"{{\"token\":\"{HIDDEN}\"}}"#),
+            ),
+            (
+                format!("https://h/p?key={SECRET}&x=1"),
+                format!("https://h/p?key={HIDDEN}&x=1"),
+            ),
+            (
+                format!("https://user:{SECRET}@host.example.com/repo.git"),
+                format!("https://user:{HIDDEN}@host.example.com/repo.git"),
+            ),
+            (
+                format!("the token is {SECRET}."),
+                format!("the token is {HIDDEN}."),
+            ),
+            (format!("token {SECRET}!"), format!("token {HIDDEN}!")),
+            (format!("tok={SECRET}#frag"), format!("tok={HIDDEN}#frag")),
+            (
+                r"-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7VJTUt9Us8cKj\n-----END PRIVATE KEY-----"
+                    .to_string(),
+                // The `n` of the literal `\n` before the key is glued to it and goes with it.
+                format!(r"-----BEGIN PRIVATE KEY-----\{HIDDEN}\n-----END PRIVATE KEY-----"),
+            ),
+        ] {
+            assert_eq!(redact_line(&line), shown);
+        }
+    }
+
+    #[test]
+    fn control_and_format_characters_inside_a_token_do_not_hide_it() {
+        let wide = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b";
+        for line in [
+            "ghp_abc\0defghijklmnopqrstuvwxyz0123456789".to_string(),
+            "g\u{200b}hp_abcdefghijklmnopqrstuvwxyz0123456789".to_string(),
+            format!("{}\u{feff}{}", &wide[..20], &wide[20..]),
+            format!("{}\u{7}{}", &wide[..20], &wide[20..]),
+            "AKIA\u{202e}1234567890ABCDEF".to_string(),
+        ] {
+            let shown = redact_line(&line);
+            assert_eq!(shown, HIDDEN, "{line:?}");
+        }
+        // The control characters that are not part of a secret are still spaces.
+        assert_eq!(redact_line("a\0b\u{7}c"), "a b c");
+    }
+
+    #[test]
+    fn each_character_that_ends_a_token_ends_it() {
+        const SECRET: &str = "AbC123dEf456GhI789jKl012mNo";
+        // Written out, so that a character taken from the constant fails here.
+        for end in "\"'`,;()[]{}<>=:|\\&@#~?%*$^".chars() {
+            let line = format!("a{end}{SECRET}{end}b");
+            assert_eq!(redact_line(&line), format!("a{end}{HIDDEN}{end}b"), "{end}");
+        }
+        for end in [' ', '\t', '\n', '\u{a0}', '\u{2003}'] {
+            let line = format!("a{end}{SECRET}{end}b");
+            assert_eq!(
+                redact_line(&line),
+                format!("a{}{HIDDEN}{}b", fix(end), fix(end)),
+                "{end:?}"
+            );
+        }
+        fn fix(c: char) -> char {
+            if c.is_control() && c != '\t' {
+                ' '
+            } else {
+                c
+            }
+        }
+    }
+
+    #[test]
+    fn a_key_needs_a_digit_a_letter_and_its_own_characters() {
+        // The plus, the underscore, the dash and the slash are key characters, so each can be the one that makes 20.
+        for key in [
+            "aaaaaaaaaa+bbbbbbbbb1",
+            "aaaaaaaaaa_bbbbbbbbb1",
+            "aaaaaaaaaa-bbbbbbbbb1",
+            "aB1/aB1/aB1/aB1/aB1/",
+        ] {
+            assert_eq!(redact_line(key), HIDDEN, "{key}");
+        }
+        // A base64 padding ends the token and is kept.
+        assert_eq!(
+            redact_line("aB3+aB3+aB3+aB3+aB3+aB3+=="),
+            format!("{HIDDEN}==")
+        );
+        // Twenty digits are a number, and twenty letters are a word.
+        for plain in [
+            "12345678901234567890",
+            "abcdefghijklmnopqrst",
+            "a/b/c/d/e/f/g/h/i/j/1",
+        ] {
+            assert_eq!(redact_line(plain), plain, "{plain}");
+        }
+        // Any other character in the token makes it a name, a host or a sentence.
+        assert_eq!(
+            redact_line("aaaaaaaaaa.bbbbbbbbb1"),
+            "aaaaaaaaaa.bbbbbbbbb1"
+        );
+        assert_eq!(
+            redact_line("aaaaaaaaaa~bbbbbbbbb1"),
+            "aaaaaaaaaa~bbbbbbbbb1"
+        );
+    }
+
+    #[test]
+    fn a_secret_that_straddles_the_cut_is_hidden_whole() {
+        let key = "ab12cd34ef56gh78ij90kl12mn34op56qr78st90";
+        let line = format!("{}{key} after", " ".repeat(MAX_CONSOLE_BYTES - 12));
+        let shown = console_text(&line).unwrap();
+        assert!(shown.len() <= MAX_CONSOLE_BYTES);
+        assert!(shown.contains(HIDDEN), "{shown}");
+        assert!(!shown.contains(&key[..8]), "{shown}");
+    }
+
+    #[test]
+    fn a_token_of_twenty_or_forty_key_characters_is_not_shown_and_one_less_is() {
+        let twenty = format!("a1{}", "b".repeat(18));
+        let nineteen = format!("a1{}", "b".repeat(17));
+        assert_eq!(redact_line(&twenty), HIDDEN);
+        assert_eq!(redact_line(&nineteen), nineteen);
+        let forty = format!("a1{}", "b".repeat(38));
+        assert_eq!(redact_line(&forty), HIDDEN);
+        // Without a digit, 39 letters are a word and not a key.
+        let letters = "b".repeat(39);
+        assert_eq!(redact_line(&letters), letters);
+        // The key alphabet is letters, digits and `+/=_-`: one more character outside it keeps the token.
+        let dotted = format!("a1.{}", "b".repeat(30));
+        assert_eq!(redact_line(&dotted), dotted);
+    }
+
+    #[test]
+    fn a_sentence_and_a_short_path_are_kept() {
+        for line in [
+            "Writing the plan to PLAN.md now",
+            "see src/lib.rs line 12",
+            "Wrote 3 files in 12ms to src/lib.rs",
+            "  indented\tand tabbed",
+        ] {
+            assert_eq!(redact_line(line), line);
+        }
+    }
+
+    #[test]
+    fn a_line_with_a_path_a_url_and_done_passes_unchanged() {
+        let words = vec!["word"; 20].join(" ");
+        let line = format!("{words} src/lib.rs https://x.y/z Done! **bold**");
+        assert_eq!(redact_line(&line), line);
+        let secrets = format!(
+            "{AWS_KEY} ghp_abcdefghijklmnopqrstuvwxyz0123456789 {}",
+            "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b"
+        );
+        assert_eq!(redact_line(&secrets), format!("{HIDDEN} {HIDDEN} {HIDDEN}"));
+    }
+
+    #[test]
+    fn a_corpus_of_secrets_is_replaced_and_a_corpus_of_plain_text_is_kept() {
+        let secrets = [
+            AWS_KEY,
+            "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U",
+            "ghp_abcdefghijklmnopqrstuvwxyz0123456789",
+            "4f9a8c7d6e5b4a3f2e1d0c9b8a7f6e5d",
+            "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7VJTUt9Us8cKj",
+        ];
+        for secret in secrets {
+            assert_eq!(redact_line(secret), HIDDEN, "{secret}");
+        }
+        assert_eq!(
+            redact_line("Authorization: Bearer 4f9a8c7d6e5b4a3f2e1d0c9b8a7f6e5d"),
+            format!("Authorization: Bearer {HIDDEN}")
+        );
+        let plain = [
+            "src/lib.rs",
+            "https://x.y/z",
+            "Done!",
+            "20261024-0412-a7b3c",
+            "workflows-1c-decisions.md",
+            "/home/smkrol/workspaces/Konductor/worktrees/workflow-prototype",
+            "workflow-engine/adapters/src/canvas/events",
+            "/tmp/run-20261024/stage1",
+            "docs/design/workflows-1c-decisions",
+            "----------------------------------------",
+        ];
+        for line in plain {
+            assert_eq!(redact_line(line), line, "{line}");
+        }
+        // A dotless word of 20 characters with a digit and a letter is hidden: the known cost of the rule.
+        assert_eq!(redact_line("workflows-1c-decisions"), HIDDEN);
+    }
+
+    /// The documented cost of the rule: an id with no dot that is 20 or more key characters with a digit and a letter
+    /// is hidden like a key, and so is a path with a `/` that also mixes upper case, lower case and a digit, because a
+    /// real secret has the same shape. A path in one case, or with a dot, is kept.
+    #[test]
+    fn a_long_path_or_id_that_mixes_case_and_digits_is_hidden_like_a_key() {
+        assert_eq!(
+            redact_line("Reading /Users/jsmith/Documents/MyProject2/src"),
+            format!("Reading {HIDDEN}")
+        );
+        assert_eq!(
+            redact_line("id 123e4567-e89b-12d3-a456-426614174000 done"),
+            format!("id {HIDDEN} done")
+        );
+        assert_eq!(
+            redact_line("Reading /users/jsmith/documents/myproject2/src.rs"),
+            "Reading /users/jsmith/documents/myproject2/src.rs"
+        );
+    }
+
+    #[test]
+    fn each_token_of_a_key_value_pair_is_judged_alone() {
+        assert_eq!(
+            redact_line("AWS_KEY=AKIA1234567890ABCDEF"),
+            format!("AWS_KEY={HIDDEN}")
+        );
+        assert_eq!(
+            redact_line(r#"{"token":"ghp_abc","user":"me"}"#),
+            format!(r#"{{"token":"{HIDDEN}","user":"me"}}"#)
+        );
+        assert_eq!(redact_line("a|b;c(d)"), "a|b;c(d)");
+    }
+
+    #[test]
+    fn a_line_is_cut_at_8192_bytes_on_a_character_boundary() {
+        let text = "a".repeat(8191) + "\u{1F600}";
+        let cut = cut_line(&text, MAX_CONSOLE_BYTES);
+        assert_eq!(cut.len(), 8191);
+        let exact = "a".repeat(8192);
+        assert_eq!(cut_line(&exact, MAX_CONSOLE_BYTES).len(), 8192);
+        let over = "a".repeat(8193);
+        assert_eq!(cut_line(&over, MAX_CONSOLE_BYTES).len(), 8192);
+        assert_eq!(cut_line("\u{1F600}", 3), "");
+        assert_eq!(cut_line("short", MAX_CONSOLE_BYTES), "short");
+        // The cut comes after redaction, so a line of 9000 plain characters is 8192 bytes of the line.
+        let long = format!("{} tail", "word ".repeat(2000));
+        assert_eq!(console_text(&long).unwrap().len(), 8192);
+    }
+
+    #[test]
+    fn colour_codes_are_removed_and_other_control_characters_become_spaces() {
+        let raw = "\u{1b}[1;31mred\u{1b}[0m\u{7}\r\n\tx\u{0}\u{1b}]0;title\u{7}y\u{1b}z";
+        assert_eq!(redact_line(raw), "red   \tx yz");
+        assert!(!redact_line(raw)
+            .chars()
+            .any(|c| c.is_control() && c != '\t'));
+    }
+
+    #[test]
+    fn a_blank_line_is_not_a_line() {
+        for raw in ["", "   ", "\t \r", "\u{1b}[0m", "\u{7}"] {
+            assert_eq!(console_text(raw), None, "{raw:?}");
+        }
+        assert_eq!(console_text("a ").as_deref(), Some("a"));
+    }
+
+    #[test]
+    fn a_closed_tap_gives_no_line_and_a_console_line_is_never_read_back() {
+        use std::sync::Mutex;
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let sink = Arc::clone(&seen);
+        let tap = ConsoleTap::new(Arc::new(move |line: &str| {
+            sink.lock().unwrap().push(line.to_string());
+        }));
+        tap.line("one");
+        tap.close();
+        tap.line("two");
+        assert!(tap.is_closed());
+        assert_eq!(*seen.lock().unwrap(), ["one"]);
+
+        let event = Event {
+            seq: 3,
+            at_ms: parse_timestamp("2026-10-24T04:12:05Z").unwrap(),
+            body: EventBody::Console {
+                stage: "write".to_string(),
+                n: 2,
+                text: "hi".to_string(),
+            },
+        };
+        let line = to_line(&event);
+        assert_eq!(
+            line,
+            r#"{"at":"2026-10-24T04:12:05Z","n":2,"seq":3,"stage":"write","text":"hi","type":"console"}"#
+        );
+        assert_eq!(from_line(&line), None);
     }
 }

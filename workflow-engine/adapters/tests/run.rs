@@ -45,10 +45,8 @@ fn script(entries: &[(&str, &str)]) -> Script {
         script.stages.insert(
             stage.to_string(),
             Entry {
-                reply: reply.to_string(),
-                exit_status: 0,
                 duration_ms: 500,
-                wait_for: None,
+                ..Entry::new(*reply)
             },
         );
     }

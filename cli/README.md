@@ -1506,7 +1506,12 @@ The script is named by `--fake-script <path>` or by `KONDUCTOR_FAKE_SCRIPT`, and
 script gives the reply, the exit status and the duration the session pretends to have, and the format is described in
 [`workflow-engine/adapters/src/fake_harness.rs`](../workflow-engine/adapters/src/fake_harness.rs). A duration past the
 30-minute stage limit makes the fake report that the session timed out. A stage whose script entry has `wait_for` waits
-at most the 30-minute stage limit for it, then reports a time-out in the same way.
+at most the 30-minute stage limit for it, then reports a time-out in the same way. An entry may also have `console`, a
+list of the lines the session prints. `flow run` gives its lines to no one, so the key changes nothing there. When a
+server keeps console lines, a part of a line that may be a credential is replaced by `(not shown)`. Words, paths and
+URLs stay, except that a token of 20 or more letters, digits and `+ / _ -` that holds a digit and a letter is hidden even
+when it is an id or a git hash, and a token with a `/` is hidden only when it also mixes upper case, lower case and a
+digit, such as `/Users/jsmith/Documents/MyProject2/src`.
 
 ---
 

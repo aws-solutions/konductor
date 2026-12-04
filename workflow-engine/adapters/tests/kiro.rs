@@ -25,6 +25,7 @@ use workflow_adapters::{
     InstalledFiles, KiroEngine, KiroHarness, SimulatedClock, SystemLauncher, TimeoutFlavor,
     NO_TIMEOUT_WARNING,
 };
+use workflow_core::events::{ConsoleTap, ConsoleTaps};
 use workflow_core::limits::{MAX_PROMPT_BYTES, MAX_SESSION_OUTPUT_BYTES, MAX_SESSION_STDERR_BYTES};
 use workflow_core::ports::{
     GroupState, Harness, Launch, LaunchEnd, Launched, ProcessGroup, ProcessLauncher, RunLock,
@@ -910,6 +911,50 @@ fn a_kiro_session_that_exits_124_early_is_a_failed_session_and_not_a_timeout() {
     assert_eq!(
         workflow_core::runner::judge(&outcome),
         Err(Reason::SessionFailed)
+    );
+}
+
+#[test]
+fn a_kiro_session_gives_each_line_of_its_output_to_the_tap_of_its_stage() {
+    let _serial = one_at_a_time();
+    let kiro = Kiro::new(&[("k-a", V2_AGENT)]);
+    let program = kiro.program(&format!("echo working\necho '{SUCCESS}'"));
+    let (_, note) = notes();
+    let mut launcher = SystemLauncher::new();
+    let catalog = kiro.catalog();
+    let lines: Arc<std::sync::Mutex<Vec<String>>> = Arc::default();
+    let taps_seen = Arc::clone(&lines);
+    let taps = ConsoleTaps::new(Arc::new(move |stage: &str| {
+        let (stage, seen) = (stage.to_string(), Arc::clone(&taps_seen));
+        ConsoleTap::new(Arc::new(move |line: &str| {
+            seen.lock().unwrap().push(format!("{stage}: {line}"));
+        }))
+    }));
+    let mut harness = KiroHarness::new(
+        &mut launcher,
+        &catalog,
+        program.to_str().unwrap(),
+        kiro.project.path().to_str().unwrap(),
+        note,
+    )
+    .with_console(Some(taps));
+    // A program that was written a moment ago can be busy for the system, which reads as a session that did not start.
+    // The start is tried again a fixed number of times.
+    let mut outcome = None;
+    for _ in 0..100 {
+        let tried = harness.run_session(&session("plan", "k-a", "p"));
+        if tried.end != SessionEnd::NotStarted {
+            outcome = Some(tried);
+            break;
+        }
+        lines.lock().unwrap().clear();
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let outcome = outcome.expect("the session did not start in 100 tries");
+    assert_eq!(outcome.end, SessionEnd::Exited(0));
+    assert_eq!(
+        *lines.lock().unwrap(),
+        ["plan: working".to_string(), format!("plan: {SUCCESS}")]
     );
 }
 

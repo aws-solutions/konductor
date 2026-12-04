@@ -179,10 +179,8 @@ impl RunEntry for TestEntry {
                 script.stages.insert(
                     stage.to_string(),
                     Entry {
-                        reply: SUCCESS.to_string(),
-                        exit_status: 0,
-                        duration_ms: 0,
                         wait_for: if n == 0 { hold.clone() } else { None },
+                        ..Entry::new(SUCCESS)
                     },
                 );
             }
