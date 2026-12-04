@@ -17,14 +17,14 @@
 //! filesystem root (see `config_folders`). Claude Code finds `.claude/agents/` that way, and the other paths are searched in every one of those folders because a tool that
 //! looks only in the folder it starts in costs nothing to over-cover.
 //!
-//! A file that Konductor's install manifest records, and that still has the hash the install gave it, is left out, so
-//! a project install does not ask on every run. Only a markdown file can be left out, and only when its front matter is
-//! readable and has none of `hooks`, `mcpServers`, `permissionMode`, `tools`, `allowedTools`, `allowed-tools` or
-//! `memory`, which can start a program, add a server, change how permission prompts work or grant a tool. The manifest
-//! is a file of the repo and vouches for itself, so every other file counts whatever it says: the settings and MCP
-//! files, the files under `.claude/hooks/` and `.kiro/agents/`, scripts and any other file that a skill or a command
-//! can run, and a markdown file whose front matter has one of those keys or cannot be read. A hash of each file kept in
-//! the install index of the user's home would lift this restriction.
+//! A file that a Konductor install recorded in the install index of the user's home, and that still has the hash the
+//! install gave it, is left out, so a project install does not ask on every run. The caller passes those records as
+//! `installed`; the manifest in the repo is never consulted, because a pull can change a file and that manifest
+//! together. Only a markdown file can be left out, and only when its front matter is readable and has none of `hooks`,
+//! `mcpServers`, `permissionMode`, `tools`, `allowedTools`, `allowed-tools` or `memory`, which can start a program, add
+//! a server, change how permission prompts work or grant a tool. Every other file counts whatever the records say: the
+//! settings and MCP files, the files under `.claude/hooks/` and `.kiro/agents/`, scripts and any other file that a
+//! skill or a command can run, and a markdown file whose front matter has one of those keys or cannot be read.
 //!
 //! The scan never skips what it cannot read. Anything it cannot hash from its content, whether a read or stat failed,
 //! a link to a folder, a link that leads nowhere, a folder with more than [`MAX_ENTRIES`] entries, a folder nested
@@ -135,8 +135,9 @@ pub fn record_root(project_root: &Path, home: Option<&Path>) -> PathBuf {
 /// the folder the harness will run in, and goes up through the folders of `config_folders`, so a folder between `start`
 /// and the root of the install is covered. Paths are relative to the record root (`record_root`), with `/` between the
 /// parts. A folder above the record root, which a search without a git root reaches, is shown with one `..` part for
-/// each level it is above, so the hash of a project does not depend on where the project is, only on what is above it. `installed` names files relative to `install_root`, the folder that the install manifest sits in. Only
-/// the files in that folder are left out for being installed.
+/// each level it is above, so the hash of a project does not depend on where the project is, only on what is above it.
+/// `installed` names files, relative to `install_root`, that an install recorded with the hash it gave them. Only the
+/// files in that folder are left out for being installed.
 ///
 /// When any entry cannot be read in full, the result is `Err` with every such entry, sorted by path, and no file is
 /// returned: there is nothing to hash.
@@ -165,7 +166,7 @@ pub fn scan(
         };
         scan.run();
         unreadable.append(&mut scan.unreadable);
-        // Only the folder the manifest sits in is the folder an install writes to.
+        // Only the folder the install recorded is the folder an install writes to.
         let canonical = fs::canonicalize(folder).unwrap_or_else(|_| folder.clone());
         let from_install = if canonical == install_root {
             Some(installed)
@@ -178,8 +179,8 @@ pub fn scan(
                     .path
                     .strip_prefix(&prefix_with_slash(&prefix))
                     .unwrap_or(&file.path);
-                // The manifest vouches for a file only when the file cannot carry anything that runs.
-                !manifest_may_vouch(inside, &file.bytes)
+                // A record vouches for a file only when the file cannot carry anything that runs.
+                !install_may_vouch(inside, &file.bytes)
                     || !installed.contains(&(inside.to_string(), sha256_hex(&file.bytes)))
             }
             None => true,
@@ -193,12 +194,17 @@ pub fn scan(
     Ok(found)
 }
 
-/// Whether the install manifest may exempt a file from the trust hash. `path` is relative to the folder the manifest
-/// sits in, with `/` between the parts. Only a markdown file whose front matter is readable and has none of
-/// `CARRYING_KEYS` may be exempt. Every other file counts, because a skill or a command can run it (a script under
-/// `.claude/skills/`), or the harness loads it as configuration. A markdown file this cannot read counts too.
-fn manifest_may_vouch(path: &str, bytes: &[u8]) -> bool {
-    if path.starts_with(".claude/hooks/") || !path.to_ascii_lowercase().ends_with(".md") {
+/// Whether an install record may exempt a file from the trust hash. `path` is relative to the folder the install wrote
+/// to, with `/` between the parts. Only a markdown file whose front matter is readable and has none of `CARRYING_KEYS`
+/// may be exempt. Every other file counts, because a skill or a command can run it (a script under
+/// `.claude/skills/`), or the harness loads it as configuration. A markdown file this cannot read counts too, and so
+/// does every file under `.claude/hooks/` or `.kiro/agents/`, in any letter case.
+fn install_may_vouch(path: &str, bytes: &[u8]) -> bool {
+    let lower = path.to_ascii_lowercase();
+    if lower.starts_with(".claude/hooks/")
+        || lower.starts_with(".kiro/agents/")
+        || !lower.ends_with(".md")
+    {
         return false;
     }
     let Ok(text) = std::str::from_utf8(bytes) else {
@@ -527,6 +533,31 @@ impl Scan<'_> {
             } else {
                 self.read_entry(&child);
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::install_may_vouch;
+
+    /// The scan reads those folders in one letter case only, so a path in another case never reaches the rule on a
+    /// case-sensitive disk. The rule still lowercases both folders, so a case-insensitive disk gets no way around it.
+    #[test]
+    fn a_record_never_vouches_for_a_file_under_the_hook_or_agent_folders_in_any_letter_case() {
+        let plain = b"no front matter";
+        assert!(install_may_vouch(".claude/commands/x.md", plain));
+        for path in [
+            ".claude/hooks/x.md",
+            ".Claude/Hooks/x.md",
+            ".CLAUDE/HOOKS/x.md",
+            ".claude/hooks/x.sh",
+            ".Claude/Hooks/x.sh",
+            ".kiro/agents/x.md",
+            ".Kiro/Agents/x.md",
+            ".KIRO/AGENTS/x.md",
+        ] {
+            assert!(!install_may_vouch(path, plain), "{path}");
         }
     }
 }

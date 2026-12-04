@@ -94,7 +94,7 @@ A Claude agent file with `memory: user`, `project` or `local` gets Read, Write a
 `tools` list. YAML writes those values in many forms (quoted, with an escape, an alias or a tag, a block scalar, after a
 tab and a comment, or on the next line), so when the file has a `tools` list and a `memory` key, the tools are shown as
 unreadable unless the value is a plain word of letters that is not one of the three (`memory: none`). `memory` is listed
-on the "also sets" line. The install manifest never exempts a markdown file that has a `memory` key.
+on the "also sets" line. An install record never exempts a markdown file that has a `memory` key.
 
 ### Which file declares the agent
 
@@ -115,7 +115,7 @@ first, `---yaml`). A `---` anywhere in the front matter but on the closing line 
 an indented block) does the same, because a reader may end the front matter at the first `---`. The id counts only when
 it is in the front matter, up to that first `---`: another agent's file that names the id in its body, or in a
 description after a `---`, is not this agent and is not unreadable. A value with two hyphens in a row (`a--b`) is not
-affected. The install manifest never exempts such a file in the config scan. A byte that is not UTF-8 in an agent file
+affected. An install record never exempts such a file in the config scan. A byte that is not UTF-8 in an agent file
 reads as U+FFFD, so the file is still looked at. It is then shown as `tools: unreadable` instead of the home folder's
 agent. A plain name that is another agent, such as `<id>-helper`, or a comment that names the id on another agent's
 `name` line, is not this agent and is not unreadable. A front matter this build reads in full, with no `name`, is not an
