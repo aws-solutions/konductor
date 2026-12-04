@@ -764,28 +764,25 @@ fn the_evidence_stage_carries_step_5_without_the_confirmation_the_port_cannot_as
     );
 
     // None of that path runs a CDK command. The three the SOP gates on the user's confirmation are named in one
-    // sentence of the evidence stage and nowhere else, so no stage can pick one up under another verb or in another
-    // case: a command counted once in that prompt is inside `NOT_RUN`.
+    // sentence of the evidence stage and in no other stage, whatever the case, so no stage can pick one up under
+    // another verb or spelling: a command counted once in that prompt is inside `NOT_RUN`.
     assert!(
         evidence.contains(NOT_RUN),
         "the evidence stage reports the three commands as not run, and why: {NOT_RUN}",
     );
+    let evidence_lowercase = evidence.to_lowercase();
     for command in CDK_COMMANDS {
         assert_eq!(
-            evidence.matches(&format!("`{command}`")).count(),
+            evidence_lowercase.matches(command).count(),
             1,
             "the evidence stage names {command} once, in the sentence saying it was not run",
         );
     }
-    assert!(
-        evidence.contains(NOT_RUN),
-        "the sentence that names the three commands is the one saying they were not run: {NOT_RUN}",
-    );
     for stage in stages_of(&text) {
         if stage.name == "evidence" {
             continue;
         }
-        let prompt = stage.prompt.clone().unwrap_or_default();
+        let prompt = stage.prompt.clone().unwrap_or_default().to_lowercase();
         for command in CDK_COMMANDS {
             assert!(
                 !prompt.contains(command),
