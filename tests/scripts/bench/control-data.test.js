@@ -46,6 +46,7 @@ const controlLayout = {
   tasksFile: (skill, batch) => path.join(CONTROL_DIR, `tasks-${batch}.json`),
   bucketsFile: (skill, batch) =>
     path.join(CONTROL_DIR, `tasks-${batch}.buckets.json`),
+  keptFile: (skill, batch) => path.join(CONTROL_DIR, `kept-${batch}.json`),
   skillMd: () => SKILL_MD,
 };
 

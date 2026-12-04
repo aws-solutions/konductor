@@ -69,7 +69,7 @@ test('36 baselines (31 of Michael Lin\'s, 5 signed pilot ones) pass the full ver
   const v = verifyBaselines({ dir: BASELINES_DIR, skillsDir: SKILLS });
   assert.deepEqual(v.problems, []);
   assert.equal(v.skillCount, 36);
-  assert.equal(v.fileCount, 185);
+  assert.equal(v.fileCount, 224); // 185 files + 39 kept-<batch>.json (his trims, shared store)
   const status = baselineStatus({ skillsDir: SKILLS });
   const by = Object.fromEntries(status.map((s) => [s.skill, s.status]));
   // K-7 (owner yes, 2026-11-24): the folded asana-sprint-planning and adr-generator baselines are retired; the merged

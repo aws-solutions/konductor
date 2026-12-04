@@ -18,6 +18,7 @@ const { CONTROL_SKILLS, isControlName } = require('./layout');
 const { fileSha256 } = require('./provenance');
 const { readFile, readJsonFile } = require('./read-file');
 const { SAFE_SEGMENT } = require('./names');
+const { scenariosOf } = require('../../../bench/cap/keptbank');
 
 /**
  * Whether `file` exists. Only "not there" (ENOENT) is false. Any other failure (a symlink loop, a folder without
@@ -107,10 +108,15 @@ function loadBaseline(layout, skill) {
       rules,
       tasks,
     });
+    // The frozen tasks file holds the full bank. A batch that was trimmed runs its kept tasks, as it did before the
+    // store was shared (bench/cap/keptbank.js). The buckets were checked against the full bank above.
+    const kept = tasks && fs.existsSync(layout.keptFile(skill, batch))
+      ? readChecked(layout.keptFile(skill, batch), 'kept', { skill, batch, tasks })
+      : null;
     if (tasks)
       baseline.batches.push({
         batch,
-        tasks,
+        tasks: kept ? { ...tasks, scenarios: scenariosOf(tasks, kept) } : tasks,
         // The bucket of each checklist item; null when the sidecar failed its check (listed in problems).
         buckets: buckets || null,
         stale: rulesSha !== null && tasks.rules_sha256 !== rulesSha,

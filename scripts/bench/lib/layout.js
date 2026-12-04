@@ -179,6 +179,12 @@ function createLayout({ root = REPO_ROOT, runId = DEFAULT_RUN_ID } = {}) {
         baselineDir(skill),
         `tasks-${requireSafeSegment('batch', batch)}.buckets.json`,
       ),
+    // The trims of a batch (shared store): the task ids each kept. Absent when the batch was never trimmed.
+    keptFile: (skill, batch) =>
+      path.join(
+        baselineDir(skill),
+        `kept-${requireSafeSegment('batch', batch)}.json`,
+      ),
 
     answerFile: (skill, batch, taskId, arm) =>
       path.join(

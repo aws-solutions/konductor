@@ -7,6 +7,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
+const path = require('path');
 
 const { createLayout } = require('../../../scripts/bench/lib/layout');
 const { buildPlan } = require('../../../scripts/bench/lib/plan');
@@ -21,11 +22,16 @@ const {
 const helpers = require('./helpers');
 
 const layout = createLayout();
-const skills = fs
+const allFolders = fs
   .readdirSync(layout.baselinesDir, { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name)
   .sort();
+// A skill the manifest marks as removed from the tree keeps its baseline as a record: it has no SKILL.md to plan from.
+const { identities = {} } = JSON.parse(
+  fs.readFileSync(layout.manifestFile, 'utf8'),
+);
+const skills = allFolders.filter((name) => identities[name]?.how !== 'removed');
 
 /**
  * A batch holds eight tasks as written. A trim of easy tasks removes some, down to the task file format's minimum
@@ -39,8 +45,18 @@ const BATCHES_PER_SKILL = 2;
 test('the committed baselines match MANIFEST.json and hold no credential, home path or account number', () => {
   const { problems, fileCount, skillCount } = verifyBaselines(layout);
   assert.deepEqual(problems, []);
-  assert.equal(skillCount, skills.length);
-  assert.equal(fileCount, skills.length * (1 + 2 * BATCHES_PER_SKILL));
+  assert.equal(skillCount, allFolders.length);
+  // rules, two task files and two bucket files for each skill, plus the optional files of the shared store
+  // (selection.json, kept-<batch>.json).
+  const optional = allFolders.flatMap((name) =>
+    fs
+      .readdirSync(path.join(layout.baselinesDir, name))
+      .filter((file) => /^(selection|kept-.+)\.json$/.test(file)),
+  );
+  assert.equal(
+    fileCount,
+    allFolders.length * (1 + 2 * BATCHES_PER_SKILL) + optional.length,
+  );
 });
 
 test('plan reads every committed skill: ready, or rules stale when SKILL.md changed after the rules were frozen', () => {

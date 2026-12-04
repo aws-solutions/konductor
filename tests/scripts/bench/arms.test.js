@@ -1811,9 +1811,17 @@ test('a sentence that starts with a pronoun right after a cut sentence goes with
   );
 });
 
-// The one pair of the agent specs that the lostSkills check refuses: the entry of `deliberation-panel` ends with a pointer to
-// `socratic-elicitation`, and the whole entry goes with the skill, so the check refuses the pair.
-const REFUSED_REAL_PAIRS = ['k-product-manager / deliberation-panel'];
+// The pairs of the agent specs that the lostSkills check refuses: the entry of the skill ends with a pointer to another
+// skill of the same agent, and the whole entry goes with the skill, so the check refuses the pair. Read from the agent
+// specs of the merged tree (2026-12-04): main's specs changed since the list had one pair, `k-product-manager /
+// deliberation-panel`, which no longer refuses.
+const REFUSED_REAL_PAIRS = [
+  'k-architect / doc-accuracy-analyzer',
+  'k-product-manager / doc-accuracy-analyzer',
+  'konductor-cmux-orchestrator / delegation-protocol',
+  'konductor-mux-orchestrator / delegation-protocol',
+  'konductor / verification',
+];
 
 function realPairs() {
   const agentsDir = path.join(__dirname, '..', '..', '..', 'agents');

@@ -82,7 +82,7 @@ function listBaselineFiles(layout) {
   const problems = [];
   const unchecked = new Set();
   for (const entry of listFolder(layout.baselinesDir)) {
-    if (entry.name === MANIFEST_NAME && entry.isFile()) continue;
+    if ((entry.name === MANIFEST_NAME || entry.name === 'README.md') && entry.isFile()) continue;
     if (entry.name === MANIFEST_NAME) {
       problems.push(
         `${MANIFEST_NAME}: must be a regular file, not a folder or a link`,
@@ -101,7 +101,7 @@ function listBaselineFiles(layout) {
       if (!file.isFile() || !MANIFEST_KEY.test(key)) {
         unchecked.add(entry.name);
         problems.push(
-          `${key}: not a baseline file (rules.json, tasks-<batch>.json or tasks-<batch>.buckets.json)`,
+          `${key}: not a baseline file (rules.json, selection.json, tasks-<batch>.json, tasks-<batch>.buckets.json or kept-<batch>.json)`,
         );
       } else files.set(key, path.join(folder, file.name));
     }
@@ -204,9 +204,28 @@ function buildManifest(layout) {
   };
 }
 
+/**
+ * The manifest keys cap adds (`sources`, `identities`), as they stand on disk, so a rewrite of the file list keeps
+ * them. Empty when there is no readable manifest.
+ */
+function extraManifestKeys(layout) {
+  try {
+    const { sources, identities } = loadChecked('manifest', layout.manifestFile).data;
+    return { ...(sources && { sources }), ...(identities && { identities }) };
+  } catch {
+    return {};
+  }
+}
+
+/** Skills a manifest identity marks as removed from the tree: the baseline stays as a record and needs no SKILL.md. */
+function removedSkills(layout) {
+  const { identities = {} } = extraManifestKeys(layout);
+  return new Set(Object.entries(identities).filter(([, identity]) => identity.how === 'removed').map(([skill]) => skill));
+}
+
 /** Writes MANIFEST.json through a temporary file in the same folder, so a cut-off write never leaves half a manifest. */
 function writeManifest(layout) {
-  const text = `${JSON.stringify(buildManifest(layout), null, 2)}\n`;
+  const text = `${JSON.stringify({ ...buildManifest(layout), ...extraManifestKeys(layout) }, null, 2)}\n`;
   const temporary = `${layout.manifestFile}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
   try {
     fs.writeFileSync(temporary, text, { flag: 'wx' });
@@ -266,7 +285,8 @@ function verifyBaselines(layout) {
   const skills = [
     ...new Set([...files.keys()].map((key) => key.split('/')[0])),
   ];
-  for (const skill of skills.filter((name) => !unchecked.has(name))) {
+  const removed = removedSkills(layout);
+  for (const skill of skills.filter((name) => !unchecked.has(name) && !removed.has(name))) {
     let baseline;
     try {
       baseline = loadBaseline(layout, skill);

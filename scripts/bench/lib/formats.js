@@ -671,12 +671,20 @@ const validateManifest = makeValidator({
 
 // ---- reading a file ---------------------------------------------------------------------------
 
+// bench/baselines is one store read by this benchmark and by bench/cap, so the rules, tasks, buckets and manifest
+// are checked by the superset validator of cap (bench/cap/baselineformats.js: same formats, plus cap's optional
+// rules `source`, manifest `sources` and `identities`, selection.json and kept-<batch>.json). The copies of his
+// validators above stay until each pair is unified, in a commit of its own.
+const shared = require('../../../bench/cap/baselineformats');
+
 const VALIDATORS = Object.freeze({
-  rules: validateRules,
-  tasks: validateTasks,
-  buckets: validateBuckets,
+  rules: shared.validateRules,
+  tasks: shared.validateTasks,
+  buckets: shared.validateBuckets,
   exclusions: validateExclusions,
-  manifest: validateManifest,
+  manifest: shared.validateManifest,
+  selection: shared.validateSelection,
+  kept: shared.validateKept,
 });
 
 class FormatError extends Error {
@@ -715,11 +723,11 @@ module.exports = {
   BUCKETS,
   LIMITS,
   FormatError,
-  validateRules,
-  validateTasks,
-  validateBuckets,
+  validateRules: shared.validateRules,
+  validateTasks: shared.validateTasks,
+  validateBuckets: shared.validateBuckets,
   validateExclusions,
-  validateManifest,
-  MANIFEST_KEY,
+  validateManifest: shared.validateManifest,
+  MANIFEST_KEY: shared.MANIFEST_KEY,
   loadChecked,
 };

@@ -122,7 +122,7 @@ test('anything that is not a baseline file is a problem: a stray name, a folder,
       path.join(folder, 'rules.json'),
       path.join(folder, 'tasks-b8.json'),
     );
-    fs.writeFileSync(path.join(layout.baselinesDir, 'README.md'), 'x');
+    fs.writeFileSync(path.join(layout.baselinesDir, 'NOTES.md'), 'x');
     const { problems } = verifyBaselines(layout);
     for (const name of ['notes.txt', 'tasks-b9.json', 'tasks-b8.json'])
       assert.ok(
@@ -133,7 +133,7 @@ test('anything that is not a baseline file is a problem: a stray name, a folder,
       );
     assert.ok(
       problems.includes(
-        'README.md: only a skill folder and MANIFEST.json belong in bench/baselines/',
+        'NOTES.md: only a skill folder and MANIFEST.json belong in bench/baselines/',
       ),
     );
   });

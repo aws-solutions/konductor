@@ -126,8 +126,12 @@ const createNumberCheck =
       return void errors.push(`${fieldPath}: must be a number`);
     if (whole && !Number.isInteger(value))
       errors.push(`${fieldPath}: must be a whole number`);
-    else if (value < min) errors.push(`${fieldPath}: must be at least ${min}, got ${value}`);
-    else if (value > max) errors.push(`${fieldPath}: must be at most ${max}, got ${value}`);
+    else if (value < min || value > max)
+      errors.push(
+        max === Infinity
+          ? `${fieldPath}: must be at least ${min}, got ${value}`
+          : `${fieldPath}: must be from ${min} to ${max}, got ${value}`,
+      );
   };
 const checkBoolean = (value, fieldPath, errors) => {
   if (typeof value !== 'boolean')
@@ -433,6 +437,22 @@ const validateRules = makeValidator(
   },
 );
 
+const RUN_ID_HINT =
+  'must be a run id usable in a file name: letters, digits, ".", "_" and "-", starting with a letter or digit, no ".."';
+
+/**
+ * One trim of this batch as his `trim` command records it in the tasks file (optional `trims`): the run that decided
+ * it, the settings it used and the tasks it removed from the file. The shared store records a trim as kept-<batch>.json
+ * instead (validateKept); `trims` stays readable so a tasks file written by his command still passes.
+ */
+const DROPPED_TRIM = createShapeCheck({
+  run_id: createStringCheck({ pattern: SAFE_SEGMENT, hint: RUN_ID_HINT }),
+  threshold: createNumberCheck({ min: 1, max: 5 }),
+  min_per_batch: createNumberCheck({ min: LIMITS.minScenarios, whole: true }),
+  date: checkDay,
+  dropped: createArrayCheck(checkTaskId, { min: 1 }),
+});
+
 // ---- task file -----------------------------------------------------------------------------
 
 const SCENARIO = createShapeCheck(
@@ -463,8 +483,17 @@ const validateTasks = makeValidator(
     rules_sha256: checkSha256Hex,
     scenarios: createArrayCheck(SCENARIO, { min: LIMITS.minScenarios }),
   },
-  {},
+  { trims: createArrayCheck(DROPPED_TRIM) },
   (tasksFile, context, errors) => {
+    if (tasksFile.trims) {
+      // A task a trim dropped is gone from the file for good: listing it twice, or beside the tasks that stayed,
+      // means the history and the tasks disagree.
+      const dropped = tasksFile.trims.flatMap((trim) => trim.dropped);
+      const staying = new Set(tasksFile.scenarios.map((scenario) => scenario.id));
+      for (const id of findDuplicates(dropped)) errors.push(`trims: task "${id}" is recorded as dropped twice`);
+      for (const id of new Set(dropped))
+        if (staying.has(id)) errors.push(`trims: task "${id}" is recorded as dropped but is still in scenarios`);
+    }
     if (context.skill !== undefined && tasksFile.skill !== context.skill)
       errors.push(
         `skill: "${tasksFile.skill}" does not match the folder "${context.skill}"`,
@@ -668,7 +697,7 @@ const validateSelection = makeValidator(
  * records the kept ids here, so the full bank and the trimmed bank both rebuild from one copy (keptbank.js).
  */
 const KEPT_TRIM = createShapeCheck({
-  run_id: createStringCheck({ pattern: SAFE_SEGMENT, hint: 'must be a run id usable in a file name' }),
+  run_id: createStringCheck({ pattern: SAFE_SEGMENT, hint: RUN_ID_HINT }),
   threshold: createNumberCheck({ min: 1, max: 5 }),
   min_per_batch: createNumberCheck({ min: LIMITS.minScenarios, whole: true }),
   date: checkDay,

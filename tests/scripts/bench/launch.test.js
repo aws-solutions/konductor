@@ -252,7 +252,7 @@ test("resolveJobRequest: the root that is checked is the root the job gets; anot
   });
   assert.equal(
     resolveJobRequest('pairs', {
-      skills: 'adr-generator',
+      skills: 'code-review',
       config: path.join(REPO_ROOT, 'bench', 'config.example.json'),
     }).layout.root,
     REPO_ROOT,
