@@ -398,6 +398,16 @@ describe('RunFloor', () => {
   // With a trust refusal there is no run, so the outlined row sits in the
   // pre-run list. It says the words the notice says, so it opens the same
   // thing, and it is the only row there with anywhere to go.
+  it('makes no button of the waiting row when nothing answers it', () => {
+    render(
+      floor(undefined, { attention: attentionFor('draft', 'trust_required') }),
+    );
+
+    expect(
+      within(screen.getByTestId('run-stages-only')).queryAllByRole('button'),
+    ).toHaveLength(0);
+  });
+
   it('opens what the waiting stage waits for from its pre-run row', () => {
     const onAttention = vi.fn();
     render(
