@@ -1002,6 +1002,33 @@ describe('DesignView, the YAML tab', () => {
     expect(live()).toBe(OUTPUT_NAME_ERROR);
   });
 
+  // The check that settled before the error said `Flow valid` already, so a
+  // fix whose text the check has read must still be answered, not skipped as
+  // words said before.
+  it('says the status when a field is fixed after a check settled', async () => {
+    const { scheduler } = drawn();
+    const live = () => screen.getByTestId('designer-live').textContent ?? '';
+    await openProperties();
+    await act(async () => {
+      fireEvent.click(button('Add output'));
+    });
+    const outputField = (name: string) =>
+      within(panelOf('Properties')).getByRole('textbox', { name });
+    await typeInto(outputField('Output name 1'), 'notes');
+    await typeInto(outputField('Output path 1'), 'notes.md');
+    await checkNow(scheduler);
+    expect(live()).toBe('Flow valid');
+
+    await typeInto(outputField('Output name 1'), 'Bad_Name');
+    await checkNow(scheduler);
+    expect(live()).toBe(OUTPUT_NAME_ERROR);
+
+    await typeInto(outputField('Output name 1'), 'notes');
+    await checkNow(scheduler);
+
+    expect(live()).toBe('Flow valid');
+  });
+
   it('keeps a parameter name error when the same field goes wrong twice', async () => {
     const { scheduler } = drawn();
     const live = () => screen.getByTestId('designer-live').textContent ?? '';
