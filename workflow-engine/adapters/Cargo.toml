@@ -6,6 +6,9 @@ description = "The parts of the workflow engine that touch the world: files, run
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
+# The shipped workflows are embedded from `../library`, a folder outside this crate, so `cargo package` cannot
+# include it.
+publish = false
 
 [lib]
 name = "workflow_adapters"
