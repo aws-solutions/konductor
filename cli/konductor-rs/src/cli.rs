@@ -668,9 +668,9 @@ pub enum FlowAction {
         fake_script: Option<std::path::PathBuf>,
     },
     /// Show what a workflow will run and record that you trust it, or remove
-    /// that record. A project workflow, and any workflow in a repository
-    /// that has tool configuration files, runs only after this. Exit 77
-    /// when you answer no or there is no terminal.
+    /// that record. A project workflow, any workflow with a `run` check, and
+    /// any workflow in a repository that has tool configuration files, runs
+    /// only after this. Exit 77 when you answer no or there is no terminal.
     Trust {
         /// The workflow name, which is its file name without `.yml`.
         #[arg(required_unless_present = "revoke")]

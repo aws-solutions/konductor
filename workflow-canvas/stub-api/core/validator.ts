@@ -11,6 +11,10 @@ import {
   MAX_GOAL_CHARS,
   MAX_INTENT_CHARS,
   MAX_PARAM_CHARS,
+  MAX_DONE_WHEN_IDS,
+  MAX_RUN_ARGV,
+  MAX_RUN_CHARS,
+  MAX_RUN_WORD_CHARS,
   MIN_RUN_ARGV,
   MAX_PROMPT_CHARS,
   MAX_STAGES,
@@ -541,10 +545,60 @@ function readArgv(
     ctx.reporter.report('INVALID_VALUE', path, spanOf(list), message);
     return undefined;
   }
-  const words = list.items.map((item, index) =>
-    readWord(item, [...path, index], ctx),
-  );
-  return words.every((word) => word !== undefined) ? words : undefined;
+  if (list.items.length > MAX_RUN_ARGV) {
+    const message = `\`run\` must have at most ${MAX_RUN_ARGV} entries.`;
+    ctx.reporter.report('INVALID_VALUE', path, spanOf(list), message);
+    return undefined;
+  }
+  let complete = true;
+  let total = 0;
+  const words = list.items.map((item, index) => {
+    const at = [...path, index];
+    const word = readWord(item, at, ctx);
+    if (word === undefined) {
+      complete = false;
+      return undefined;
+    }
+    const length = codePointLength(word);
+    total += length;
+    const problem = wordProblem(word, length, index);
+    if (problem !== undefined) {
+      ctx.reporter.report('INVALID_VALUE', at, spanOf(item), problem);
+      complete = false;
+    }
+    return word;
+  });
+  if (complete && total > MAX_RUN_CHARS) {
+    const message = `The words of \`run\` must have at most ${MAX_RUN_CHARS} characters in all.`;
+    ctx.reporter.report('INVALID_VALUE', path, spanOf(list), message);
+    return undefined;
+  }
+  return complete ? (words as string[]) : undefined;
+}
+
+// What is wrong with one word of a `run`, if anything. The program, the first
+// word, must not leave the project.
+function wordProblem(
+  word: string,
+  length: number,
+  index: number,
+): string | undefined {
+  if (word.includes('\0')) {
+    return 'A word of `run` cannot hold a NUL character.';
+  }
+  if (/\p{Cc}/u.test(word)) {
+    return 'A word of `run` cannot hold a control character, such as a line break.';
+  }
+  if (index === 0 && word === '') {
+    return 'The program of `run` cannot be empty.';
+  }
+  if (length > MAX_RUN_WORD_CHARS) {
+    return `A word of \`run\` must have at most ${MAX_RUN_WORD_CHARS} characters.`;
+  }
+  if (index === 0 && word.split('/').includes('..')) {
+    return 'The program of `run` cannot have a `..` part: it would leave the project.';
+  }
+  return undefined;
 }
 
 // One word of a `run` command, or one id of a `done_when`, as it is written
@@ -832,6 +886,11 @@ function readDoneWhen(
   if (!isSeq(list)) {
     const message = '`done_when` must be a list of check ids.';
     ctx.reporter.report('WRONG_TYPE', donePath, valueSpanOf(entry), message);
+    return undefined;
+  }
+  if (list.items.length > MAX_DONE_WHEN_IDS) {
+    const message = `\`done_when\` must have at most ${MAX_DONE_WHEN_IDS} ids.`;
+    ctx.reporter.report('INVALID_VALUE', donePath, spanOf(list), message);
     return undefined;
   }
   const ids = list.items.flatMap((item, index) => {

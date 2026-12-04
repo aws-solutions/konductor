@@ -54,19 +54,10 @@ impl WorkflowSource for NoFiles {
     }
 }
 
-/// The cases where the two loaders differ on purpose. The stub on integration reads the check keys; the Rust loader
-/// answers NOT_SUPPORTED_BY_THIS_BUILD until slice 3a lands. The fixture holds the stub's
-/// answer. Each case must keep differing: `listed_divergences_still_diverge` fails when the Rust loader catches up, so
-/// the entry is removed then and the case is held to the fixture like any other.
+/// The cases where the two loaders differ on purpose. The fixture holds the stub's answer. Each case must keep
+/// differing: `listed_divergences_still_diverge` fails when the Rust loader catches up, so the entry is removed then
+/// and the case is held to the fixture like any other.
 const KNOWN_DIVERGENCES: &[(&str, &str)] = &[
-    (
-        "check-both",
-        "the stub reads the `run` check key; the Rust loader answers NOT_SUPPORTED_BY_THIS_BUILD until slice 3a",
-    ),
-    (
-        "check-both-flow",
-        "the stub reads the `run` check key; the Rust loader answers NOT_SUPPORTED_BY_THIS_BUILD until slice 3a",
-    ),
     (
         "anchor",
         "an anchor on a collection: the contract gives no position for it, and the two parsers start the range differently",

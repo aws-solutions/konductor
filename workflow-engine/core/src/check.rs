@@ -167,7 +167,7 @@ pub(crate) struct Checker<'a> {
     build: Slice,
     pub(crate) problems: Vec<Problem>,
     stage_names: Vec<Option<String>>,
-    check_ids: BTreeSet<String>,
+    pub(crate) check_ids: BTreeSet<String>,
     // The names of the params the file declares, for the references of the prompts.
     pub(crate) declared_params: BTreeSet<String>,
     // What the references of each stage need, to be checked once every stage is read.
@@ -185,7 +185,7 @@ pub(crate) fn child(path: &[Seg], key: &str) -> Vec<Seg> {
     out
 }
 
-fn child_index(path: &[Seg], index: usize) -> Vec<Seg> {
+pub(crate) fn child_index(path: &[Seg], index: usize) -> Vec<Seg> {
     let mut out = path.to_vec();
     out.push(Seg::Index(index));
     out
@@ -524,37 +524,27 @@ impl<'a> Checker<'a> {
                 None
             }
         };
-        // `run` is a later-slice key, and it is reported as such. It still counts as the check's kind.
-        let has_run = map
-            .entries
-            .iter()
-            .any(|e| !e.duplicate && e.key.text == "run");
-        let file = match (entries.get("file"), has_run) {
-            (Some(_), true) => {
-                self.report(
-                    Code::InvalidValue,
-                    at,
-                    map.span,
-                    "A check needs exactly one of `file` or `run`, not both.",
-                );
-                None
-            }
-            (None, false) => {
-                self.report(
-                    Code::InvalidValue,
-                    at,
-                    map.span,
-                    "A check needs one of `file` or `run`.",
-                );
-                None
-            }
-            (Some(entry), false) => self.path_of(entry, &child(at, "file")).map(str::to_string),
-            (None, true) => None,
+        // Both values are read, so a problem in either is reported, and then the count of kinds is.
+        let file = entries
+            .get("file")
+            .map(|entry| self.path_of(entry, &child(at, "file")).map(str::to_string));
+        let run = entries
+            .get("run")
+            .map(|entry| self.read_argv(entry, &child(at, "run")));
+        if entries.contains_key("file") == entries.contains_key("run") {
+            self.report(
+                Code::InvalidValue,
+                at,
+                map.span,
+                "A check needs exactly one of `file` and `run`.",
+            );
+        }
+        let kind = match (file, run) {
+            (Some(file), None) => CheckKind::File(file?),
+            (None, Some(run)) => CheckKind::Run(run?),
+            _ => return None,
         };
-        Some(Check {
-            id: id?,
-            kind: CheckKind::File(file?),
-        })
+        Some(Check { id: id?, kind })
     }
 
     fn read_check_id(&mut self, entry: &Entry, at: &[Seg]) -> Option<String> {
@@ -675,6 +665,9 @@ impl<'a> Checker<'a> {
         let outputs = entries
             .get("outputs")
             .map(|entry| self.read_outputs(entry, at));
+        let done_when = entries
+            .get("done_when")
+            .map(|entry| self.read_done_when(entry, at));
         let declared: BTreeSet<String> = entries
             .get("outputs")
             .map(|entry| Self::well_formed_output_names(entry))
@@ -694,7 +687,11 @@ impl<'a> Checker<'a> {
             (None, None) => (None, None, true),
         };
 
-        if !prompt_ok || matches!(outcome, Some(None)) || matches!(outputs, Some(None)) {
+        if !prompt_ok
+            || matches!(outcome, Some(None))
+            || matches!(outputs, Some(None))
+            || matches!(done_when, Some(None))
+        {
             return None;
         }
         Some(Stage {
@@ -705,7 +702,7 @@ impl<'a> Checker<'a> {
             prompt_file,
             template,
             outputs: outputs.flatten().unwrap_or_default(),
-            done_when: Vec::new(),
+            done_when: done_when.flatten().unwrap_or_default(),
         })
     }
 

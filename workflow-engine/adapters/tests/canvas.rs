@@ -1912,6 +1912,75 @@ fn getworkflow_returns_params_and_outputs_in_the_order_of_the_file() {
     assert_eq!(stages[1].get("outputs"), Some(&Json::object()));
 }
 
+const WITH_CHECKS: &str = "format: konductor/1
+name: hello
+version: 0.1.0
+intent:
+  outcome: Say hello
+  accept:
+    - id: tests-pass
+      run: [make, test]
+    - id: plan-exists
+      file: PLAN.md
+stages:
+  - name: write
+    agent: k-developer
+    done_when: [tests-pass, tests-pass, plan-exists]
+  - name: review
+    agent: k-quality-assurance
+    done_when: []
+  - name: ship
+    agent: k-developer
+";
+
+#[test]
+fn getworkflow_returns_run_checks_and_done_when() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    write_root(&f, WITH_CHECKS);
+    let reply = call(&f, "GET", "/api/workflow", None);
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    let view = reply.json().get("view").cloned().unwrap();
+    let accept = view
+        .get("intent")
+        .and_then(|i| i.get("accept"))
+        .and_then(Json::as_array)
+        .unwrap();
+    let words: Vec<&str> = accept[0]
+        .get("run")
+        .and_then(Json::as_array)
+        .unwrap()
+        .iter()
+        .filter_map(Json::as_str)
+        .collect();
+    assert_eq!(words, ["make", "test"]);
+    assert_eq!(
+        accept[1].get("file").and_then(Json::as_str),
+        Some("PLAN.md")
+    );
+    assert!(accept[1].get("run").is_none());
+    let stages = view.get("stages").and_then(Json::as_array).unwrap();
+    let ids = |stage: &Json| -> Option<Vec<String>> {
+        stage.get("done_when").and_then(Json::as_array).map(|list| {
+            list.iter()
+                .filter_map(Json::as_str)
+                .map(str::to_string)
+                .collect()
+        })
+    };
+    // The ids come as the file lists them, a repeat included, and an empty list is kept. A stage with no key has none.
+    assert_eq!(
+        ids(&stages[0]),
+        Some(vec![
+            "tests-pass".to_string(),
+            "tests-pass".to_string(),
+            "plan-exists".to_string()
+        ])
+    );
+    assert_eq!(ids(&stages[1]), Some(Vec::new()));
+    assert_eq!(ids(&stages[2]), None);
+}
+
 #[test]
 fn a_save_with_params_and_outputs_is_accepted_and_written_as_sent() {
     let _serial = one_at_a_time();

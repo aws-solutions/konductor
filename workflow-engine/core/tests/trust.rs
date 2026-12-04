@@ -281,6 +281,15 @@ fn the_summary_lists_each_run_check_and_marks_a_program_in_the_repo() {
         "{text}"
     );
     assert!(!text.contains("plan-exists"), "{text}");
+    // An absolute path is not said to be in the project.
+    let absolute = summary_for(&workflow_with(vec![run_check(
+        "abs",
+        &["/usr/bin/curl", "x"],
+    )]));
+    assert!(
+        absolute.contains("  abs: /usr/bin/curl x (a program named by a path)\n"),
+        "{absolute}"
+    );
     assert!(summary_for(&workflow_with(Vec::new())).contains("Run checks: none\n"));
 }
 
