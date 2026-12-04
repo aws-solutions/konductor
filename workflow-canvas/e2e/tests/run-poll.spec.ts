@@ -44,7 +44,12 @@ const HALTED = runBody(
 );
 
 test('follows a run to Passed by reading the run', async ({ page }) => {
-  await answerRunStates(page, [QUEUED, DRAFTING, REVIEWING, PASSED]);
+  const script = await answerRunStates(page, [
+    QUEUED,
+    DRAFTING,
+    REVIEWING,
+    PASSED,
+  ]);
   const canvas = await openWithout(page, NO_EVENTS);
   await canvas.selectTab('Run');
 
@@ -54,11 +59,16 @@ test('follows a run to Passed by reading the run', async ({ page }) => {
 
   await canvas.startRun('Add a greeting');
 
+  await expect(canvas.stageCard('draft')).toContainText('Queued');
+  await script.next();
+
   await expect(canvas.stageCard('draft')).toContainText('Running');
   await expect(canvas.stageCard('review')).toContainText('Queued');
+  await script.next();
 
   await expect(canvas.stageCard('draft')).toContainText('Passed');
   await expect(canvas.stageCard('review')).toContainText('Running');
+  await script.next();
 
   await expect(canvas.stageCard('review')).toContainText('Passed');
   await expect(page.getByTestId('run-progress')).toContainText('Run passed.');
@@ -73,11 +83,14 @@ test('follows a run to Passed by reading the run', async ({ page }) => {
 test('follows a run to Blocked and says which stage stopped it', async ({
   page,
 }) => {
-  await answerRunStates(page, [DRAFTING, HALTED]);
+  const script = await answerRunStates(page, [DRAFTING, HALTED]);
   const canvas = await openWithout(page, NO_EVENTS);
   await canvas.selectTab('Run');
 
   await canvas.startRun('Add a greeting');
+
+  await expect(canvas.stageCard('draft')).toContainText('Running');
+  await script.next();
 
   await expect(canvas.stageCard('review')).toContainText('Blocked');
   await expect(page.getByTestId('run-progress')).toContainText('review');

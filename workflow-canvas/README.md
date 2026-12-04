@@ -1504,6 +1504,11 @@ The stub runs one run at a time and never fails a stage. So a test that starts
 a real run on it waits for the end of the run, and the tests of a stage that
 stopped the run, a refused run and a run that is still going answer the run
 calls themselves (`e2e/support/run-routes.ts`).
+A test that follows a run by reading it scripts the states with
+`answerRunStates`, which answers every read with the state it is on until the
+test calls `next()`. The test asserts each state on screen before it steps, so
+neither the poll rate nor another reader of `GET /api/runs/{id}` can skip a
+state, and each answer carries the index of the state it holds.
 A test that starts another run on the stub must also wait for its end, or the
 next test gets a 409. For the same reason, if that one test fails and Playwright
 retries it, the retry gets a 409 and follows the run still going.
