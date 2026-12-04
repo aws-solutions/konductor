@@ -764,8 +764,8 @@ fn the_evidence_stage_carries_step_5_without_the_confirmation_the_port_cannot_as
     );
 
     // None of that path runs a CDK command. The three the SOP gates on the user's confirmation are named in one
-    // sentence of the evidence stage and in no other stage, whatever the case, so no stage can pick one up under
-    // another verb or spelling: a command counted once in that prompt is inside `NOT_RUN`.
+    // sentence of the evidence stage and in no other stage, whatever the case, so no stage names one in another
+    // case: a command counted once in that prompt is inside `NOT_RUN`.
     assert!(
         evidence.contains(NOT_RUN),
         "the evidence stage reports the three commands as not run, and why: {NOT_RUN}",
