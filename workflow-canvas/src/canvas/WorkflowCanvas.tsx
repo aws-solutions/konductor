@@ -397,7 +397,6 @@ export function WorkflowCanvas({
               ...edge,
               ...DATA_LABEL_PILL,
               className: 'wf-data-edge',
-              deletable: deleteReason(edge) === undefined,
               focusable: true,
               selectable: true,
               // A data link is drawn from the prompt that names the output,
@@ -412,17 +411,13 @@ export function WorkflowCanvas({
               ...(edge.output
                 ? { ...DATA_LABEL_PILL, className: 'wf-data-edge' }
                 : {}),
-              // An arrow holds nothing of its own to delete: React Flow must
-              // not take it out of the drawing, because the stage list is
-              // what draws it. The keys and the menu move a stage instead.
-              deletable: false,
               focusable: edge.output === undefined && orderEdits,
               selectable: edge.output === undefined && orderEdits,
               reconnectable: edge.output === undefined && orderEdits,
               selected: edge.id === selectedEdgeId,
             },
       ),
-    [deleteReason, graph.edges, links, orderEdits, selectedEdgeId],
+    [graph.edges, links, orderEdits, selectedEdgeId],
   );
   const nodes = useMemo(
     () => (onSelect ? markSelectable(graph.nodes, selectedId) : graph.nodes),
@@ -523,7 +518,6 @@ export function WorkflowCanvas({
       deletion,
       onProblems,
       onSelect,
-      orderReason,
       removeLink,
       reorder,
       selectedEdgeId,
@@ -649,14 +643,6 @@ export function WorkflowCanvas({
       reorder?.onAfter(source, target);
     },
     [graph.edges, orderReason, reorder],
-  );
-  const onEdgesDelete = useCallback(
-    (deleted: Edge[]) => {
-      for (const edge of deleted) {
-        removeLink(graph.edges.find((candidate) => candidate.id === edge.id));
-      }
-    },
-    [graph.edges, removeLink],
   );
   // Whether this canvas does anything with the edge that was clicked: a data
   // link where it links, a run-order arrow where it reorders.
@@ -792,13 +778,16 @@ export function WorkflowCanvas({
                 (orderEdits && orderReason === undefined)
               }
               elementsSelectable={onSelect !== undefined}
+              // React Flow's own delete key listens on the whole page and
+              // takes every picked link wherever the key was pressed, so
+              // onKeyDown is the one path for Delete and Backspace.
+              deleteKeyCode={null}
               edgesFocusable={links || orderEdits}
               edgesReconnectable={false}
               reconnectRadius={RECONNECT_RADIUS}
               onConnect={onConnect}
               onReconnect={onReconnect}
               onEdgesChange={onEdgesChange}
-              onEdgesDelete={onEdgesDelete}
               onEdgeClick={onEdgeClick}
               onEdgeContextMenu={onEdgeContextMenu}
               onNodesChange={onNodesChange}
