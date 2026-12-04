@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.17.5
+  version: 1.17.6
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -109,7 +109,9 @@ info:
     file may hold in a `run` check and in a `done_when`, and says in words how
     a check runs. A file with a `run` of more than 64 entries, or a `done_when`
     of more than 64 ids, was checked and saved as valid before and is refused
-    now, but no server could run it, so no file that ran is refused.
+    now, but no server could run it, so no file that ran is refused. Version
+    1.17.6 adds nothing a client must handle: `already_running` can come with
+    no `run_id`, which the field already allowed, while a verify holds the lock.
 
     **Conventions**
 
@@ -307,7 +309,9 @@ info:
     long as it runs, and the lock records the PID and the start time of the
     process that owns it. So `already_running` covers a run started by any
     process in the workspace, such as `konductor flow run` in a terminal, and
-    not only a run started through this API. When the owner exits normally, it
+    not only a run started through this API. The lock is held too while
+    `konductor flow verify` runs the checks of a finished run, for at most one
+    hour. Then `already_running` has no `run_id`, because no run is active. When the owner exits normally, it
     kills its sessions and checks with their process group. When the owner is
     killed, the system frees the lock, and a session may still be running. The
     next run in the workspace, by any process, ends that session before it
@@ -3752,7 +3756,10 @@ components:
             `createWorkflow` and `copyLibraryWorkflow` leave it out.
         run_id:
           $ref: '#/components/schemas/RunId'
-          description: With `already_running`. The run that is active.
+          description: |
+            With `already_running`. The run that is active. It is left out
+            while `konductor flow verify` holds the lock, and when the owner of
+            the lock is not known.
         diagnostics:
           type: array
           description: With `invalid_workflow`.

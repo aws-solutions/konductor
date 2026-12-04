@@ -1353,6 +1353,27 @@ describe('workflow canvas API contract', () => {
       );
     });
 
+    it('says in the note of version 1.17.6 that a verify holds the lock and already_running then has no run_id', () => {
+      const description = words(spec.info.description);
+      expect(description).toMatch(
+        /The lock is held too while `konductor flow verify` runs the checks of a finished run, for at most one hour\. Then `already_running` has no `run_id`, because no run is active/,
+      );
+      expect(description).toMatch(
+        /Version 1\.17\.6 adds nothing a client must handle: `already_running` can come with no `run_id`, which the field already allowed, while a verify holds the lock/,
+      );
+      const error = (
+        spec.components as unknown as {
+          schemas: Record<
+            string,
+            { properties?: Record<string, { description?: string }> }
+          >;
+        }
+      ).schemas.Error;
+      expect(words(error?.properties?.run_id?.description ?? '')).toMatch(
+        /It is left out while `konductor flow verify` holds the lock, and when the owner of the lock is not known/,
+      );
+    });
+
     it('says how a check passes and how it runs', () => {
       const description = words(spec.info.description);
       expect(description).toMatch(
@@ -1467,7 +1488,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.17.5');
+      expect(info.version).toBe('1.17.6');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };

@@ -613,6 +613,22 @@ fn a_canvas_run_with_a_failing_check_logs_the_check_and_tells_the_page_only_the_
     for text in ["widget-broke", "exit 4", "note-has-text: exit"] {
         assert!(!answer.contains(text), "{text} is in the answer: {answer}");
     }
+    // A run from the canvas keeps where its workflow was found and a hash of the file, as `flow run` does.
+    let state: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(
+            project
+                .root
+                .join(format!(".konductor/runs/{run_id}/state.json")),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(state["scope"], "project", "{state}");
+    assert_eq!(
+        state["workflow_hash"].as_str().map(str::len),
+        Some(64),
+        "{state}"
+    );
     assert_eq!(view.stop("HUP").code(), Some(0));
     let log = rx.recv_timeout(Duration::from_secs(5)).unwrap_or_default();
     assert!(
@@ -711,6 +727,93 @@ fn a_canvas_run_with_a_run_check_and_no_timeout_program_says_so_in_the_log() {
         "{log}"
     );
     std::fs::remove_dir_all(&bin_dir).ok();
+}
+
+/// While `flow verify` works, a start from the canvas is refused as `already_running` with no run id, because the lock is
+/// held by a verify and there is no run to point the page at.
+#[test]
+fn a_start_from_the_canvas_is_refused_without_a_run_id_while_a_verify_holds_the_lock() {
+    let project = Project::new("verify-lock");
+    std::fs::write(
+        project.root.join(".konductor/workflows/hello-checks.yml"),
+        checks_example(),
+    )
+    .unwrap();
+    let script = project.home.join("verify-script.json");
+    std::fs::write(
+        &script,
+        format!(
+            r#"{{"stages": {{"note": {{"reply": "{SUCCESS}", "writes": [{{"path": "NOTE.md", "content": "text"}}]}}}}}}"#
+        ),
+    )
+    .unwrap();
+    let trusted = project.run(&["flow", "trust", "hello-checks", "--yes"]);
+    assert_eq!(code_of(&trusted), 0);
+    let made = project.run(&[
+        "flow",
+        "run",
+        "hello-checks",
+        "--harness",
+        "fake",
+        "--fake-script",
+        script.to_str().unwrap(),
+    ]);
+    assert_eq!(
+        code_of(&made),
+        0,
+        "{}",
+        String::from_utf8_lossy(&made.stderr)
+    );
+    let run_id = std::fs::read_dir(project.root.join(".konductor/runs"))
+        .unwrap()
+        .map(|e| e.unwrap())
+        .find(|e| e.file_type().unwrap().is_dir())
+        .unwrap()
+        .file_name()
+        .to_string_lossy()
+        .into_owned();
+    // The check now waits, so the verify holds the lock until it is stopped. The change to the file is confirmed again.
+    std::fs::write(
+        project.root.join(".konductor/workflows/hello-checks.yml"),
+        checks_example().replace(
+            "run: [test, -s, NOTE.md]",
+            "run: [sh, -c, 'echo begun > check-began; sleep 300']",
+        ),
+    )
+    .unwrap();
+    let trusted = project.run(&["flow", "trust", "hello-checks", "--yes"]);
+    assert_eq!(code_of(&trusted), 0);
+    let mut verify = project
+        .command(&["flow", "verify", &run_id])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let began = project.root.join("check-began");
+    let until = Instant::now() + Duration::from_secs(30);
+    while !began.exists() {
+        assert!(Instant::now() < until, "the check never began");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let mut view = project.view_with_env(
+        &project.root,
+        &["flow", "view", "hello-checks", "--harness", "fake"],
+        &[("KONDUCTOR_FAKE_SCRIPT", script.to_str().unwrap())],
+    );
+    view.sign_in();
+    let (status, _, body) = view.call("POST", "/api/run", Some("{\"params\":{\"goal\":\"g\"}}"));
+    assert_eq!(status, 409, "{body}");
+    let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(json["code"], "already_running", "{body}");
+    assert!(json.get("run_id").is_none(), "{body}");
+    assert_eq!(
+        json["error"],
+        "A `konductor flow verify` is checking a finished run. Try again when it ends."
+    );
+    let _ = Command::new("kill")
+        .args(["-INT", &verify.id().to_string()])
+        .status();
+    let _ = verify.wait();
 }
 
 /// A signal that comes while the stage is still in its session keeps its check from starting: the run goes on to the

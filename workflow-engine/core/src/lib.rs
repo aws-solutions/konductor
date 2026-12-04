@@ -29,6 +29,7 @@ pub mod source_map;
 pub mod template;
 pub mod time;
 pub mod trust;
+pub mod verify;
 pub mod view;
 pub mod yaml;
 

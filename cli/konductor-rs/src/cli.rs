@@ -667,6 +667,22 @@ pub enum FlowAction {
         #[arg(long = "fake-script", hide = true)]
         fake_script: Option<std::path::PathBuf>,
     },
+    /// Run every check of the workflow that a run used, once, and say whether
+    /// they all pass: `passed`, `failed` or `unverified` (the workflow has no
+    /// check). A check that passed is recorded as verified in the state of the
+    /// run, and nothing else in it changes. It uses the workflow file as it is
+    /// now, and asks for the same confirmation as `flow run`. Exit 0 for
+    /// `passed` and `unverified`, 1 for `failed`, 64 for a usage error, 65
+    /// when the workflow has errors, 75 when another run or verify is active,
+    /// 77 when it is not confirmed.
+    Verify {
+        /// The id of the run whose workflow to verify.
+        run_id: String,
+        /// The trust hash of the workflow, to verify it once without being
+        /// asked. `KONDUCTOR_TRUST` sets it too; this flag wins.
+        #[arg(long)]
+        trust: Option<String>,
+    },
     /// Show what a workflow will run and record that you trust it, or remove
     /// that record. A project workflow, any workflow with a `run` check, and
     /// any workflow in a repository that has tool configuration files, runs
@@ -1163,13 +1179,13 @@ mod tests {
     }
 
     #[test]
-    fn flow_names_only_the_check_show_run_view_and_trust_actions() {
+    fn flow_names_only_the_check_show_run_view_verify_and_trust_actions() {
         let command = Cli::command();
         let flow = command
             .find_subcommand(Commands::FLOW)
             .expect("flow command");
         let names: Vec<&str> = flow.get_subcommands().map(|c| c.get_name()).collect();
-        assert_eq!(names, ["check", "show", "run", "view", "trust"]);
+        assert_eq!(names, ["check", "show", "run", "view", "verify", "trust"]);
     }
 
     #[test]

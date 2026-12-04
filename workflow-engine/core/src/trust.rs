@@ -167,6 +167,8 @@ pub struct SummaryInput<'a> {
     pub inputs: &'a TrustInputs,
     pub config: &'a [ConfigFile],
     pub catalog: &'a dyn AgentCatalog,
+    /// Whether the summary lists the agents. `flow verify` starts no agent, so it leaves them out.
+    pub show_agents: bool,
 }
 
 /// The summary of what will run, ahead of the question (spec: "Asking").
@@ -179,15 +181,17 @@ pub fn render_summary(input: &SummaryInput) -> String {
     out.push_str(&format!("Path: {}\n", plain(input.path)));
     out.push_str(&format!("Trust hash: {}\n\n", input.hash));
 
-    out.push_str("Agents the stages run as:\n");
-    for agent in agent_ids(input.workflow) {
-        out.push_str(&format!("  {}\n", plain(agent)));
-        let definitions = input.catalog.definitions(agent);
-        if definitions.is_empty() {
-            out.push_str("    no definition found in the project or in your home folder\n");
-        }
-        for definition in &definitions {
-            out.push_str(&definition_line(definition));
+    if input.show_agents {
+        out.push_str("Agents the stages run as:\n");
+        for agent in agent_ids(input.workflow) {
+            out.push_str(&format!("  {}\n", plain(agent)));
+            let definitions = input.catalog.definitions(agent);
+            if definitions.is_empty() {
+                out.push_str("    no definition found in the project or in your home folder\n");
+            }
+            for definition in &definitions {
+                out.push_str(&definition_line(definition));
+            }
         }
     }
 

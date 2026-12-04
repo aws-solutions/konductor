@@ -27,6 +27,8 @@ pub enum CheckEnd {
     Failed(String),
     /// The program ran past its limit, or the time for checks was spent.
     TimedOut(String),
+    /// The program could not be started: it was not found, the guard refused it, or the launcher could not start it.
+    NotStarted(String),
     /// The owner was interrupted while the program ran.
     Interrupted,
 }
@@ -86,6 +88,11 @@ impl CheckBudget {
 
     pub fn left_ms(&self) -> u64 {
         self.left_ms
+    }
+
+    /// Takes `ms` out of what is left.
+    pub fn spend(&mut self, ms: u64) {
+        self.left_ms = self.left_ms.saturating_sub(ms);
     }
 }
 
@@ -152,16 +159,16 @@ pub fn run_check(
         },
         CheckKind::Run(argv) => {
             let Some(ports) = project.checks.as_mut() else {
-                return CheckEnd::Failed("this run has no way to start a program".to_string());
+                return CheckEnd::NotStarted("this run has no way to start a program".to_string());
             };
             let Some((word, args)) = argv.split_first() else {
-                return CheckEnd::Failed("the check has no program to run".to_string());
+                return CheckEnd::NotStarted("the check has no program to run".to_string());
             };
             let Some(program) = resolve_program(word, ports.root, ports.find_program) else {
-                return CheckEnd::Failed(format!("{word}: program not found"));
+                return CheckEnd::NotStarted(format!("{word}: program not found"));
             };
             if let Err(cause) = (ports.unchanged)() {
-                return CheckEnd::Failed(cause);
+                return CheckEnd::NotStarted(cause);
             }
             let launched = ports.launcher.launch(
                 &crate::ports::Launch {
@@ -199,7 +206,7 @@ pub fn run_check(
                 LaunchEnd::TimedOut => {
                     CheckEnd::TimedOut(with_output("timed out".to_string(), &mut shown))
                 }
-                LaunchEnd::NotStarted(why) => CheckEnd::Failed(why),
+                LaunchEnd::NotStarted(why) => CheckEnd::NotStarted(why),
                 LaunchEnd::Interrupted => CheckEnd::Interrupted,
             }
         }
@@ -207,7 +214,7 @@ pub fn run_check(
 }
 
 /// The time on the clock of the checks, or 0 when the run has no way to run a check.
-fn now_ms(project: &Project) -> u64 {
+pub(crate) fn now_ms(project: &Project) -> u64 {
     project
         .checks
         .as_ref()
@@ -274,7 +281,9 @@ pub fn gate_stage(
                 run.checks.insert(id.to_string(), CheckState::Verified);
                 store.write_state(&run.run_id, &run.to_text())?;
             }
-            CheckEnd::Failed(why) => return Ok(Err(blocked(Reason::CheckFailed, &why))),
+            CheckEnd::Failed(why) | CheckEnd::NotStarted(why) => {
+                return Ok(Err(blocked(Reason::CheckFailed, &why)));
+            }
             CheckEnd::TimedOut(why) => return Ok(Err(blocked(Reason::Timeout, &why))),
             CheckEnd::Interrupted => {
                 return Ok(Err(blocked(Reason::SessionFailed, "interrupted")));
