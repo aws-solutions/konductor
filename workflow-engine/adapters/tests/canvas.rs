@@ -4901,6 +4901,71 @@ fn a_reader_never_skips_a_stored_event_appended_between_its_two_reads() {
     assert_eq!(kinds_of(&after), ["write passed", "review running"]);
 }
 
+/// A line that arrives while a stored event is appended and not yet published is numbered above that event. The hub's
+/// highest number then jumps past the event, and a reader that read in that window must still give the event, the line
+/// and the event that follows, each once and in order, with a cursor that never passes one it has not given.
+#[test]
+fn a_line_that_arrives_before_a_stored_event_is_published_does_not_make_a_reader_skip_it() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let hub = f.server.as_ref().unwrap().events();
+    let run_id = put_run_with(
+        project,
+        [StageStatus::Running, StageStatus::Pending],
+        RunStatus::Running,
+        true,
+        Some(hub.clone()),
+    );
+    let _owner = OtherOwner::start(project, &run_id);
+    let (entered_tx, entered_rx) = mpsc::channel();
+    let (proceed_tx, proceed_rx) = mpsc::channel::<()>();
+    let (entered_tx, proceed_rx) = (Mutex::new(entered_tx), Mutex::new(proceed_rx));
+    let first = AtomicBool::new(true);
+    test_hooks::set_publish_hook(
+        &hub,
+        Some(Arc::new(move || {
+            if first.swap(false, Ordering::SeqCst) {
+                let _ = entered_tx.lock().unwrap().send(());
+                let _ = proceed_rx.lock().unwrap().recv();
+            }
+        })),
+    );
+    let (project_path, hub_for_writer, id) = (project.to_path_buf(), hub.clone(), run_id.clone());
+    let writer = std::thread::spawn(move || {
+        rewrite_run(
+            &project_path,
+            &id,
+            [StageStatus::Passed, StageStatus::Running],
+            RunStatus::Running,
+            Some(hub_for_writer),
+            true,
+        );
+    });
+    entered_rx
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the store reached the hook");
+    // The file holds event 2 and the hub has not published it. A line of the running stage takes the number 3.
+    hub.taps(&run_id, vec!["write".to_string(), "review".to_string()])
+        .tap("write")
+        .line("a line in the window");
+    assert_eq!(hub.snapshot(&run_id).high_water, 3);
+    let during = call(&f, "GET", &events_path(&run_id, "?after=1"), None);
+    assert_eq!(
+        kinds_of(&during),
+        ["write passed", "console write 1"],
+        "{}",
+        during.body
+    );
+    assert_eq!(next_of(&during), 3);
+    proceed_tx.send(()).unwrap();
+    writer.join().unwrap();
+    // Asking from the cursor it was given, a follower gets the event that came after the line, and nothing twice.
+    let after = call(&f, "GET", &events_path(&run_id, "?after=3"), None);
+    assert_eq!(kinds_of(&after), ["review running"], "{}", after.body);
+    assert_eq!(next_of(&after), 4);
+}
+
 #[test]
 fn a_store_with_the_hub_numbers_a_halt_above_the_lines_and_one_without_does_not() {
     let _serial = one_at_a_time();
