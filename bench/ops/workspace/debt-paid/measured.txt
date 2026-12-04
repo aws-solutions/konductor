@@ -4,7 +4,8 @@
 # of that kind and size. A bundle is large at LARGE_KB (default 500) KB or more; a recheck whose writer has not run yet
 # counts as large. Add a line when a call costs more than its line says.
 # Kind judge-usd is different: one quality-pack judge call on the opencode backend, in USD (not credits), read by
-# run-judge-panel-test.sh; its size is the stored judge prompt's, large at LARGE_KB too.
+# run-judge-panel-test.sh; its size is the stored judge prompt's, large at LARGE_KB too. Kind judge-credits is the same call on the
+# kiro-cli backend, in credits: a stated ceiling of 15 per call (the owner's rule for a call whose cost is unknown) until measured.
 #   MODEL KIND SIZE WORST  where it was measured
 glm-5 recheck large 111            D-275 C3, 110.061 real on the 688 KB CardDemo bundle (2026-11-27)
 glm-5 recheck small 19             D-102R R1, 18.155 on the seven-task T4 guard bundle (2026-12-03; was 17 from the t9 review, 16.16)
@@ -28,3 +29,5 @@ mistral-large-3 judge-usd small 0.025  not measured: the stated worst case, 26k 
 gpt-6-luna judge-usd small 0.0066  not measured: the stated worst case, 26k in and 8k out at USD 0.1/0.5 per 1M (global profile, opencode 1.19.5's list), panel test 2b (2026-12-02)
 amazon-ergo judge-usd small 0.18   not measured: a stated ceiling, the price was not read: 26k in and 8k out at USD 3/12 per 1M (0.174), rounded up (2026-12-04); replace with the highest measured call after the calibration
 minimax-m2.5 judge-usd small 0.02  measured, 24 calls, highest 0.0119 (2026-12-01), the first panel test
+amazon-ergo judge-credits small 15   not measured: the stated ceiling, 15 credits for a call of unknown cost (owner, 2026-12-04); kiro-cli lists amazon-ergo at rate 1.2; replace with the highest measured call after the probe
+amazon-ergo judge-credits large 15   not measured: as the small line

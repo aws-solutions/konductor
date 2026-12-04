@@ -11,8 +11,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
-const { counted, tokenGuard } = require('../../ops/prompt-fixes/rejudge.js');
-const { items, storedPromptKb, tableRows, barLine } = require('../../ops/rating-sheet/panel-test.js');
+const { counted, countedCredits, creditGuard, tokenGuard } = require('../../ops/prompt-fixes/rejudge.js');
+const { items, storedPromptKb, tableRows, barLine, listedLine } = require('../../ops/rating-sheet/panel-test.js');
 
 const OPS = path.join(__dirname, '..', '..', 'ops');
 const sh = (body) => spawnSync('sh', ['-c', `. "${path.join(OPS, 'lib.sh')}"; ${body}`], { encoding: 'utf8' });
@@ -76,6 +76,63 @@ test('tokenGuard: a call over USD 0.18, over 26k in or 8k out, or with usd 0 and
     // a call Bedrock refused (model identifier invalid, 2026-12-04) is a failed call, said as such, not an unpriced one
     ergoLedger(dir, [{ usd: 0, tokens: null, ok: false }]);
     assert.match(tokenGuard(dir, SINCE, 'amazon-ergo', lim)[0], /a live call failed/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// Ergo on kiro-cli: the judge call is billed in credits and the call reports them (or not).
+const creditLedger = (dir, calls) => {
+  const d = path.join(dir, 'A', 'r1', 'judge', 'quality-pack');
+  fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(d, 'credit-ledger.jsonl'), calls.map((c, i) => JSON.stringify({ at: `2026-12-05T10:00:0${i}.000Z`, kind: 'judge', unit: 'credits', judge: 'amazon-ergo', cached: false, ok: true, ...c })).join('\n'));
+};
+
+test('countedCredits: a live call counts at its credits, an unknown cost at 15 or the highest seen, a cached call at 0, a USD line not at all', () => {
+  const dir = mkScratch('panel-credits-counted-');
+  try {
+    creditLedger(dir, [
+      { credits: 4.2 },
+      { credits: null }, // unknown: 15
+      { credits: 0, cached: true },
+      { credits: 22 }, // a real cost above the worst case counts as real
+      { credits: null }, // unknown after a 22: the highest seen
+      { unit: 'usd', usd: 1 },
+    ]);
+    assert.equal(countedCredits(dir, SINCE, {}), 4.2 + 15 + 22 + 22);
+    assert.equal(countedCredits(dir, SINCE, { 'amazon-ergo': 30 }), 30 * 4, 'a judge in worst counts at least its worst case per live call');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('creditGuard: a failed call or a call over the ceiling is a violation; a stored judge asked live only when it must be cached', () => {
+  const dir = mkScratch('panel-credits-guard-');
+  try {
+    const anchors = ['gpt-5.6-luna', 'deepseek-3.2'];
+    creditLedger(dir, [{ credits: 6 }, { judge: 'gpt-5.6-luna', credits: 0, cached: true }, { judge: 'deepseek-3.2', credits: 0, cached: true }]);
+    assert.deepEqual(creditGuard(dir, SINCE, ['amazon-ergo'], anchors, 15), []);
+    creditLedger(dir, [{ credits: 6 }, { judge: 'deepseek-3.2', credits: 0.3 }]);
+    assert.match(creditGuard(dir, SINCE, ['amazon-ergo'], anchors, 15)[0], /deepseek-3\.2.*asked live.*cache missed/);
+    assert.deepEqual(creditGuard(dir, SINCE, ['amazon-ergo'], [], 15), [], 'on kiro-cli the third judges run live by design');
+    creditLedger(dir, [{ credits: 15.5 }]);
+    assert.match(creditGuard(dir, SINCE, ['amazon-ergo'], [], 15)[0], /15\.5 credits.*ceiling 15/);
+    creditLedger(dir, [{ credits: null, ok: false }]);
+    assert.match(creditGuard(dir, SINCE, ['amazon-ergo'], [], 15)[0], /a live call failed/);
+    // the judges named are all checked: a third judge's failed or costly call stops the step too
+    creditLedger(dir, [{ credits: 6 }, { judge: 'gpt-5.6-luna', credits: null, ok: false }, { judge: 'deepseek-3.2', credits: 16 }]);
+    const bad = creditGuard(dir, SINCE, ['amazon-ergo', 'gpt-5.6-luna', 'deepseek-3.2'], [], 15).join('\n');
+    assert.match(bad, /gpt-5\.6-luna: a live call failed/);
+    assert.match(bad, /deepseek-3\.2: a call cost 16 credits/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('listedLine: a model in the kiro-cli list is ok, a missing one says so, no auth database or a failed listing is not checked', () => {
+  const dir = mkScratch('panel-listed-');
+  try {
+    const auth = path.join(dir, 'data.sqlite3');
+    const list = () => JSON.stringify({ models: [{ model_id: 'auto' }, { model_id: 'amazon-ergo' }] });
+    assert.equal(listedLine('kiro', 'amazon-ergo', auth, list), 'not checked (no kiro-cli auth database)');
+    fs.writeFileSync(auth, '');
+    assert.equal(listedLine('kiro', 'amazon-ergo', auth, list), 'ok');
+    assert.match(listedLine('kiro', 'amazon-ergo-2', auth, list), /^NOT listed/);
+    assert.match(listedLine('kiro', 'amazon-ergo', auth, () => { throw new Error('boom\nmore'); }), /^not checked \(boom\)/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

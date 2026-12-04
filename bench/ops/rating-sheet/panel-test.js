@@ -6,6 +6,7 @@
 // large each stored judge prompt is, and the table of candidate judges against the owner's and Fable's ratings. It calls
 // no model and writes nothing. Item lines name run folders, which carry the arm: the script reads them, never prints them.
 //   node panel-test.js items KEY                     "ITEM RUN" per sheet item, in item order
+//   node panel-test.js listed KIRO_BIN MODEL [AUTH_DB]  ok, NOT listed, or not checked: does the kiro-cli list MODEL (chat --list-models)
 //   node panel-test.js size RUN_DIR                  the largest judge prompt stored in RUN_DIR/judge/cache, in KB (0 if none)
 //   node panel-test.js table SHEET_DIR KEY RUNS J1,J2 [STORED]
 //                                                    per judge: pass rate, agreement and kappa against the owner's sheet
@@ -90,6 +91,25 @@ function barLine(rows) {
   return `bar (kappa vs Fable ${KAPPA_BAR} or more; Fable is a Claude-family rater, so this is agreement with a Claude reader): ${rows.map(one).join('; ')}`;
 }
 
+/**
+ * Whether the kiro-cli at `kiroBin` lists `model` (`chat --list-models`, free: no model is called), for the plan. `authDb` is the
+ * kiro-cli login the listing needs, `list(kiroBin, authDb)` returns the listing's JSON (the bench's listModels under a scratch HOME
+ * by default). Returns 'ok', 'NOT listed (a start would stop)', or 'not checked (why)' when there is no login or the listing fails.
+ */
+function listedLine(kiroBin, model, authDb, list = defaultList) {
+  if (!fs.existsSync(authDb)) return 'not checked (no kiro-cli auth database)';
+  try {
+    const ids = JSON.parse(list(kiroBin, authDb)).models.map((m) => m.model_id);
+    return ids.includes(model) ? 'ok' : 'NOT listed (a start would stop)';
+  } catch (e) { return `not checked (${String(e.message).split('\n')[0].slice(0, 80)})`; }
+}
+
+function defaultList(kiroBin, authDb) {
+  const os = require('node:os');
+  const scratch = fs.mkdtempSync(path.join(process.env.KIROCREW_SCRATCH || os.tmpdir(), 'panel-listed-'));
+  try { return require('../../plugins/kiro-cli/harness.js').listModels(kiroBin, authDb, scratch, [], 'v2', { waitsMs: [] }); } finally { fs.rmSync(scratch, { recursive: true, force: true }); }
+}
+
 function main(argv) {
   const at = argv.indexOf('--pack-rev');
   const packRev = at < 0 ? null : argv[at + 1];
@@ -97,6 +117,7 @@ function main(argv) {
   const [cmd, a, b, c, d, e] = argv;
   if (cmd === 'items' && a) { for (const it of items(readJson(a))) console.log(`${it.itemId} ${it.run}`); return 0; }
   if (cmd === 'size' && a) { console.log(storedPromptKb(a)); return 0; }
+  if (cmd === 'listed' && a && b) { console.log(listedLine(a, b, c || require('../../runner/lib/sandbox.js').defaultAuthDb())); return 0; }
   if (cmd === 'table' && a && b && c && d) {
     const sheet = readJson(path.join(a, 'sheet.json'));
     const fable = readJson(path.join(a, 'sheet-fable.json'));
@@ -114,4 +135,4 @@ if (require.main === module) {
   try { process.exitCode = main(process.argv.slice(2)); } catch (e) { console.error(`panel test: ${e.message}`); process.exitCode = 1; }
 }
 
-module.exports = { items, storedPromptKb, recordsOf, tableRows, formatTable, barLine, STORED_PANEL };
+module.exports = { items, storedPromptKb, recordsOf, tableRows, formatTable, barLine, listedLine, STORED_PANEL };

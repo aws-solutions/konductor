@@ -33,3 +33,26 @@ process.exit(1);
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+// Ergo is judged on kiro-cli (owner, 2026-12-04): one headless call, the model passed by its kiro id, no tool trusted, a scratch HOME
+// that is not the real one, and the prompt as the one message (the same prompt and schema as every other judge).
+test('the kiro judge call for amazon-ergo is headless, trusts no tool, and runs in a scratch HOME', async () => {
+  const root = mkScratch('kbench-judge-ergo-');
+  try {
+    const probe = path.join(root, 'seen.json');
+    const bin = path.join(root, 'kiro-cli');
+    fs.writeFileSync(bin, `#!/usr/bin/env node
+require('fs').writeFileSync(${JSON.stringify(probe)}, JSON.stringify({ args: process.argv.slice(2), home: process.env.HOME }));
+process.exit(1);
+`, { mode: 0o755 });
+    const authDb = path.join(root, 'data.sqlite3');
+    fs.writeFileSync(authDb, '');
+    const call = makeKiroCaller({ authDb, timeoutMs: 20000, scratchRoot: root, kiroBin: bin });
+    await call({ model: 'amazon-ergo', prompt: 'JUDGE PROMPT' });
+    const seen = JSON.parse(fs.readFileSync(probe, 'utf8'));
+    assert.deepStrictEqual(seen.args, ['chat', '--no-interactive', '--model', 'amazon-ergo', '--trust-tools=', '--output-format', 'stream-json', 'JUDGE PROMPT']);
+    assert.ok(seen.home.startsWith(root) && seen.home !== require('node:os').homedir(), `HOME ${seen.home} is not a scratch HOME`);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

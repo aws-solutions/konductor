@@ -47,7 +47,7 @@ NEEDS=aws
 BENCH_JS_GIVEN=${BENCH_JS:-}   # lib.sh would default it to this checkout's bench; the judging runs from JR's
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 if [ -z "${OWN_LOCK:-}" ] || [ "$OWN_LOCK" = /var/tmp/konductor-prompt-fix.lock ]; then
-  for v in S JP_SHEET JP_LOCK JP_JR JP_PIN; do
+  for v in S JP_SHEET JP_LOCK JP_JR JP_PIN JP_KIRO_BIN JP_KIRO_SHA JP_AUTH_DB; do
     if [ -n "${!v:-}" ]; then echo "refusing: $v is set (a test override) but OWN_LOCK is not a test lock (D-332)" >&2; exit 2; fi
   done
 fi
@@ -62,13 +62,16 @@ PACK_NAME=quality
 MODE=paid
 PROBE=0
 CAP_SET=0
+BACKEND=opencode
 PROBE_CAP=0.25   # one Ergo call (0.18) plus the two cached third judges counted at their worst case (0.02 + 0.03)
 # A judge opencode cannot price (it reports USD 0 for a model it does not know) is priced from its recorded tokens: the
 # limits are IN:OUT:MAXUSD:MAXIN:MAXOUT, USD per 1M tokens in and out, then the ceiling of one call. Ergo's price is an
 # assumption (owner and Fable, 2026-12-04); a step with such a judge starts with --probe, one item under USD 0.2, and
 # the rest only after the probe's tokens stayed inside the ceiling ($DB/probe-ok).
 ERGO_LIMITS=3:12:0.18:26000:8000
-jp_limits_of() { case "$1" in amazon-ergo) echo "$ERGO_LIMITS" ;; esac; }
+jp_limits_of() { [ "$BACKEND" = opencode ] || return 0; case "$1" in amazon-ergo) echo "$ERGO_LIMITS" ;; esac; }
+# jp_probe_first_of J: 1 for a judge whose cost is read from a probe item before the rest starts (Ergo, on either backend).
+jp_probe_first_of() { case "$1" in amazon-ergo) echo 1 ;; esac; }
 # The arguments: --pack NAME, --judges A,B and --cap USD (each once, before the mode), then --plan or --foreground or nothing.
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -76,11 +79,26 @@ while [ $# -gt 0 ]; do
     --judges) [ $# -ge 2 ] || { echo "usage: --judges A,B"; exit 64; }; CANDIDATES=$2; shift 2 ;;
     --cap) [ $# -ge 2 ] || { echo "usage: --cap USD"; exit 64; }; CAP=$2; CAP_SET=1; shift 2 ;;
     --probe) PROBE=1; shift ;;
+    --judge-backend) [ $# -ge 2 ] || { echo "usage: --judge-backend opencode|kiro"; exit 64; }; BACKEND=$2; shift 2 ;;
     --plan) MODE=plan; shift ;;
     --foreground) MODE=fg; shift ;;
-    *) echo "usage: bash $0 [--pack quality|quality-strict] [--judges A,B] [--cap USD] [--probe] [--plan | --foreground]  (the cap is USD $CAP_MAX at most)"; exit 64 ;;
+    *) echo "usage: bash $0 [--pack quality|quality-strict] [--judges A,B] [--judge-backend opencode|kiro] [--cap AMOUNT] [--probe] [--plan | --foreground]  (the cap is USD $CAP_MAX at most, or credits with kiro)"; exit 64 ;;
   esac
 done
+# The backend sets the unit of every amount: opencode on Bedrock spends USD (cap USD 2 by default, 5 at most); kiro-cli spends
+# credits, read from each call's own report (an unknown cost counts at 15), with no default cap: the owner's approved cap is passed.
+case "$BACKEND" in
+  opencode) UNIT=usd; KIND=judge-usd ;;
+  kiro) UNIT=credits; KIND=judge-credits; CAP_MAX=1100; PROBE_CAP=45 ;;   # 45: the three judges of one item at the 15-credit ceiling
+  *) echo "--judge-backend $BACKEND: the backends are opencode and kiro"; exit 64 ;;
+esac
+# amt N: an amount with its unit, as the logs and the plan print it.
+amt() { if [ "$UNIT" = usd ]; then echo "USD $1"; else echo "$1 credits"; fi; }
+# capt N: the cap as the second number of "counted X of CAP": plain in USD (as before), with its unit in credits.
+capt() { if [ "$UNIT" = usd ]; then echo "$1"; else echo "$1 credits"; fi; }
+if [ "$UNIT" = credits ] && [ "$CAP_SET" = 0 ] && [ "$PROBE" = 0 ]; then
+  if [ "$MODE" = plan ]; then CAP=$CAP_MAX; else echo "a kiro-cli run needs --cap CREDITS (at most $CAP_MAX): the cap the owner approved"; exit 64; fi
+fi
 # The pack the candidates are judged on. quality: the sheet's pack PACK_REV, from the pinned old checkout, with a cached stored
 # judge as the third family. quality-strict (owner approved 2026-12-02): the stricter pass wording, revision STRICT_REV, from a
 # checkout pinned at the commit that holds it; no cache fits new wording, so every call is live and three candidates of three
@@ -96,9 +114,9 @@ case "$PACK_NAME" in
 esac
 if [ "$PROBE" = 1 ]; then
   [ "$CAP_SET" = 1 ] || CAP=$PROBE_CAP
-  node -e "process.exit(Number(process.argv[1]) <= $PROBE_CAP ? 0 : 1)" "$CAP" || { echo "--probe: the cap is a number at most USD $PROBE_CAP (one item)"; exit 64; }
+  node -e "process.exit(Number(process.argv[1]) <= $PROBE_CAP ? 0 : 1)" "$CAP" || { echo "--probe: the cap is a number at most $(amt "$PROBE_CAP") (one item)"; exit 64; }
 fi
-node -e "const c = Number(process.argv[1]); process.exit(Number.isFinite(c) && c > 0 && c <= $CAP_MAX ? 0 : 1)" "$CAP" || { echo "--cap $CAP: the cap is a number above 0 and at most USD $CAP_MAX (the default is USD 2; USD $CAP_MAX is the most)"; exit 64; }
+node -e "const c = Number(process.argv[1]); process.exit(Number.isFinite(c) && c > 0 && c <= $CAP_MAX ? 0 : 1)" "$CAP" || { echo "--cap $CAP: the cap is a number above 0 and at most $(amt "$CAP_MAX") ($([ "$UNIT" = usd ] && echo 'the default is USD 2; ')$(amt "$CAP_MAX") is the most)"; exit 64; }
 ANCHORS='gpt-5.6-luna deepseek-3.2 qwen3-coder-next'
 [ "$PACK_NAME" = quality ] || ANCHORS=   # new wording: no stored call to take from the cache
 # PIN: 777a5068d (the last commit on pack PACK_REV) plus the opencode ids of kimi-k2.5, mistral-large-3 and gpt-6-luna
@@ -108,7 +126,11 @@ PIN_BRANCH=crew/mate/panel-pin3
 [ "$PACK_NAME" = quality ] || { PIN=$STRICT_PIN; PIN_BRANCH=feat/bench-pilot-nk; }
 PIN=${JP_PIN:-$PIN}
 REGION=us-east-1
-KIND=judge-usd
+# The kiro-cli judge is the pinned 3.7.0, the build the agent runs use (it lists amazon-ergo, rate 1.2 credits), checked by sha256;
+# never the kiro-cli on PATH, which is not touched.
+KIRO_BIN=${JP_KIRO_BIN:-/var/tmp/k2x2/bin/kiro-cli-3.7.0/kiro-cli}
+KIRO_SHA=${JP_KIRO_SHA:-0ce273779a370e22d5ea1809a373d320c64c00dba0409a0ed9e9def2ab587874}
+CREDITS_CEILING=15   # one kiro-cli judge call: the owner's rule counts an unknown cost at 15 credits, and a known one over it stops the step
 LARGE_KB=500
 S=${S:-/var/tmp/konductor-prompt-fix-v4}
 STORED=$S/followup/pack-$PACK_REV/runs
@@ -117,6 +139,7 @@ KEY=$S/followup/rating-sheet/key.json
 SHEET=${JP_SHEET:-$KONDUCTOR_WS/reports/rating-sheet-2026-11-30}
 DB=$S/followup/panel-test-$JUDGE_REV
 [ "$CANDIDATES" = "$FIRST" ] && [ "$PACK_NAME" = quality ] || DB=$DB-${CANDIDATES//,/+}
+[ "$BACKEND" = kiro ] && DB=$DB-kiro   # its own folder: the other backend's items and ledger are in another unit
 OUT=$DB/runs
 LOG=$DB/run.log
 JP_LOCK=${JP_LOCK:-/var/tmp/konductor-judge-panel.lock}
@@ -201,19 +224,37 @@ jr_at_pin() {
   git -C "$JR" merge-base --is-ancestor HEAD "$PIN" 2> /dev/null && git -C "$JR" merge -q --ff-only "$PIN" && say "judging checkout $JR moved to ${PIN:0:9} by fast-forward"
   return 0
 }
-jp_judge_args() { echo --judge-backend opencode --aws-export-profile "$PROFILE" --aws-profile "$PROFILE" --extra-tasks "$(pack_extra_tasks "$JR" "$TASKS_C")" --criteria-pack "$PACK_NAME" --concurrency 1; }
+jp_judge_args() {
+  local backend
+  if [ "$BACKEND" = kiro ]; then backend="--judge-backend kiro --kiro-bin $KIRO_BIN"   # kiro-cli: its own login, no AWS flag
+  else backend="--judge-backend opencode --aws-export-profile $PROFILE --aws-profile $PROFILE"; fi
+  echo $backend --extra-tasks "$(pack_extra_tasks "$JR" "$TASKS_C")" --criteria-pack "$PACK_NAME" --concurrency 1
+}
+# jp_kiro_why: empty unless the kiro backend's pinned binary is missing or its sha256 differs from the pin; else why. The bench
+# judges only with this binary, never the kiro-cli on PATH.
+jp_kiro_why() {
+  local have
+  [ "$BACKEND" = kiro ] || return 0
+  [ -x "$KIRO_BIN" ] || { echo "kiro-cli: the pinned binary $KIRO_BIN is missing"; return; }
+  have=$(sha256sum "$KIRO_BIN" | cut -d' ' -f1)
+  [ "$have" = "$KIRO_SHA" ] || echo "kiro-cli: $KIRO_BIN has sha256 $have, not the pinned $KIRO_SHA"
+}
 items() { node "$PT_JS" items "$KEY"; }
 jp_size_of() { [ "$(node "$PT_JS" size "$STORED/$1")" -lt "$LARGE_KB" ] && echo small || echo large; }
 # jp_worst_of JUDGE SIZE: one call's worst case: the measured line or the largest charge this step has seen, whichever is larger.
 jp_worst_of() {
   local seen=0
-  [ -d "$OUT" ] && [ -s "$DB/started-at" ] && seen=$(node "$RJ_JS" max-call "$OUT" "$(cat "$DB/started-at")" "$1")
+  [ "$UNIT" = usd ] && [ -d "$OUT" ] && [ -s "$DB/started-at" ] && seen=$(node "$RJ_JS" max-call "$OUT" "$(cat "$DB/started-at")" "$1")
   node -p "Math.max($(measured_of "$MEASURED" "$1" "$KIND" "$2"), $seen)"
 }
 # item_worst RUN ANCHOR: the worst case of an item: one call of each candidate and of the stored third judge ANCHOR on its stored
 # prompt's size. The anchor's call is cached when the plan checks it, but it is counted too, so the cap holds even if that
 # cache missed at run time and the anchor were asked live (Fable, AGREE WITH A LIMIT on a3f231b8c).
-item_worst() { local j w=0 z; z=$(jp_size_of "$1"); for j in ${CANDIDATES//,/ } ${2//,/ }; do w=$(calc "$w + $(jp_worst_of "$j" "$z")"); done; echo "$w"; }
+item_worst() {
+  local j w=0 z anchors=${2//,/ }; z=$(jp_size_of "$1")
+  for j in ${CANDIDATES//,/ } $anchors; do w=$(calc "$w + $(jp_worst_of "$j" "$z")"); done
+  echo "$w"
+}
 # The line the plan and the table print: the run folders of the copy name the arms.
 FOLDER_WARN="Do not open the folder ${DB##*/}/runs until the 30-cell blind sheet is rated: its folder names carry arm names."
 # jp_prices_arg: J=IN:OUT for each candidate priced from its tokens (rejudge.js counted), comma-joined; empty when none is.
@@ -226,6 +267,11 @@ jp_prices_arg() {
 # MAXIN or MAXOUT tokens, a price over MAXUSD, or no tokens at all on a call of cost 0).
 jp_guard() {
   local j l bad
+  if [ "$UNIT" = credits ]; then
+    # kiro-cli: a failed call or a call over 15 credits, by the candidate or a third judge (all run live), stops the step.
+    bad=$(node "$RJ_JS" cguard "$OUT" "$(cat "$DB/started-at")" "$CANDIDATES${2:+,$2}" "" "$CREDITS_CEILING") || stop "$1: $bad; nothing more started"
+    return 0
+  fi
   for j in ${CANDIDATES//,/ }; do
     l=$(jp_limits_of "$j"); [ -n "$l" ] || continue
     bad=$(node "$RJ_JS" guard "$OUT" "$(cat "$DB/started-at")" "$j" "$l") || stop "$1: $bad; nothing more started"
@@ -235,6 +281,10 @@ jp_guard() {
 jp_probe_done() {
   local j l t tin tout price
   for j in ${CANDIDATES//,/ }; do
+    if [ "$UNIT" = credits ] && [ -n "$(jp_probe_first_of "$j")" ]; then
+      say "probe: $j cost $(counted) credits for its call (an unknown cost counts at $CREDITS_CEILING); measured.txt line to add: $j $KIND small $(counted) measured, 1 call ($(date +%F))"
+      continue
+    fi
     l=$(jp_limits_of "$j"); [ -n "$l" ] || continue
     t=$(node "$RJ_JS" tokens "$OUT" "$(cat "$DB/started-at")" "$j"); tin=${t% *}; tout=${t#* }
     price=$(node -p "const [i, o] = '$l'.split(':').map(Number); (($tin * i + $tout * o) / 1e6)")
@@ -247,7 +297,7 @@ jp_probe_why() {
   local j
   [ "$PROBE" = 0 ] || return 0
   for j in ${CANDIDATES//,/ }; do
-    [ -n "$(jp_limits_of "$j")" ] && [ ! -e "$DB/probe-ok" ] && { echo "$j: run the probe first (--probe: one item under USD $PROBE_CAP); its tokens confirm the price ceiling before the rest"; return; }
+    [ -n "$(jp_probe_first_of "$j")" ] && [ ! -e "$DB/probe-ok" ] && { echo "$j: run the probe first (--probe: one item under $(amt "$PROBE_CAP")); its call confirms the cost ceiling before the rest"; return; }
   done
 }
 # jp_items: the items this start judges: all, or the first for the probe.
@@ -255,6 +305,10 @@ jp_items() { if [ "$PROBE" = 1 ]; then items | head -n 1; else items; fi; }
 counted() {
   [ -d "$OUT" ] && [ -s "$DB/started-at" ] || { echo 0; return; }
   local j z=small pairs=
+  if [ "$UNIT" = credits ]; then   # the stored judges' calls are cached and cost 0; a live one is caught by jp_guard and counts at its real cost
+    node "$RJ_JS" ccounted "$OUT" "$(cat "$DB/started-at")"   # each call at the credits it reported, an unknown cost at 15
+    return
+  fi
   for j in ${CANDIDATES//,/ } $ANCHORS; do pairs="$pairs${pairs:+,}$j=$(jp_worst_of "$j" "$z")"; done
   node "$RJ_JS" counted "$OUT" "$(cat "$DB/started-at")" "$pairs" "$(jp_prices_arg)"
 }
@@ -278,6 +332,8 @@ anchor_of() {
     echo "$out" | grep -q "revision $PACK_REV" || { echo "not judged on pack $PACK_REV"; return 1; }
     c=$(echo "$out" | sed -n 's/.*already cached: \([0-9]*\) of \([0-9]*\).*/\1/p' | tail -n 1)
     t=$(echo "$out" | sed -n 's/.*already cached: \([0-9]*\) of \([0-9]*\).*/\2/p' | tail -n 1)
+    # kiro-cli: the stored calls were made on the other backend and cannot hit this cache, so the third judges run live and need no cache
+    [ "$BACKEND" = kiro ] && { echo "$set"; return 0; }
     [ -n "$c" ] && [ "${t:-0}" -gt 0 ] && [ "$c" = "$need" ] && [ "$t" = $((ncand + need)) ] && { echo "$set"; return 0; }
   done
   echo "no stored judge's call is cached: the prompt is not the stored one"; return 1
@@ -303,15 +359,16 @@ anchor_sets() {
 third_of() {
   case "$1" in
     '') echo "no third judge: three candidates, every call live" ;;
-    *,*) echo "cached third judges ${1//,/, }" ;;
-    *) echo "cached third judge $1" ;;
+    *,*) if [ "$BACKEND" = kiro ]; then echo "live third judges ${1//,/, }"; else echo "cached third judges ${1//,/, }"; fi ;;
+    *) if [ "$BACKEND" = kiro ]; then echo "live third judge $1"; else echo "cached third judge $1"; fi ;;
   esac
 }
 # stored_ref: where the table reads the stored panel: the quote-scorer-2 copy when it exists, else the pack rejudge's copy.
 stored_ref() { if [ -d "$STORED_REF" ]; then echo "$STORED_REF"; else echo "$STORED"; fi; }
 jp_checks() {
   [ ! -e "$REFUSED" ] || stop "$REFUSED exists: a refused read stopped the studies; fix the install, then remove it by hand"
-  aws_ok || stop "AWS profile $PROFILE is missing or expired: run mwinit (and keep scripts/keep-creds-fresh.sh running), then this command again (it resumes)"
+  [ "$BACKEND" = kiro ] || aws_ok || stop "AWS profile $PROFILE is missing or expired: run mwinit (and keep scripts/keep-creds-fresh.sh running), then this command again (it resumes)"
+  [ -z "$(jp_kiro_why)" ] || stop "$(jp_kiro_why)"
   [ "$GIT_CHECK" = 0 ] || [ -z "$(git -C "$R" status --porcelain)" ] || stop "$R has local changes: use a clean checkout"
   [ -d "$JR" ] || stop "no judging checkout at $JR (a paid start adds it at ${PIN:0:9})"
   [ "$(git -C "$JR" rev-parse HEAD 2> /dev/null)" = "$PIN" ] || stop "$JR is not at the pin ${PIN:0:9}; nothing started"
@@ -334,17 +391,17 @@ judge_item() {
   w=$(item_worst "$run" "$anchor")
   left=$(calc "$CAP - $(counted)")
   # A cap stop is a planned partial end (Fable, 2026-12-01): the items judged so far get their table, the rest are named.
-  if ! node -e "process.exit($left >= $w ? 0 : 1)"; then cap_stop "cap: USD $(counted) counted of $CAP, and $id may cost up to $w; nothing more started"; return "$CAP_PARTIAL_EXIT"; fi
+  if ! node -e "process.exit($left >= $w ? 0 : 1)"; then cap_stop "cap: $(amt "$(counted)") counted of $CAP, and $id may cost up to $w; nothing more started"; return "$CAP_PARTIAL_EXIT"; fi
   copy_run_clean "$STORED/$run" "$U"
   at=$(stat -c %s "$U.judge-quality.log" 2> /dev/null || echo 0)
-  say "$id: judge (counted USD $(counted) of $CAP, worst case $w; $(third_of "$anchor"))"
-  db_clean_run KONDUCTOR_WS="$KONDUCTOR_WS" JUDGE_LOAD_MAX=4 JUDGE_PAUSE_LOG="$LOG" nice -n 19 node "$BENCH_JS" judge --run "$U" --judges "$CANDIDATES${anchor:+,$anchor}" $(jp_judge_args) --budget-usd "$left" >> "$U.judge-quality.log" 2>&1 || rc=$?
+  say "$id: judge (counted $(amt "$(counted)") of $CAP, worst case $w; $(third_of "$anchor"))"
+  db_clean_run KONDUCTOR_WS="$KONDUCTOR_WS" JUDGE_LOAD_MAX=4 JUDGE_PAUSE_LOG="$LOG" nice -n 19 node "$BENCH_JS" judge --run "$U" --judges "$CANDIDATES${anchor:+,$anchor}" $(jp_judge_args) --budget-"$UNIT" "$left" >> "$U.judge-quality.log" 2>&1 || rc=$?
   # bench judge exits 3 on its --budget-usd guard (a cap stop: the item is not marked judged, so the table leaves it out) and on a
   # stopped caller (repeated credential failures: a real error).
   # Only this run's part of the log counts: a guard line left by an earlier run must not turn a real exit 3 into a cap stop.
-  if [ "$rc" = 3 ] && tail -c +$((at + 1)) "$U.judge-quality.log" | grep -q 'usd guard: HARD STOP'; then cap_stop "bench judge reached its --budget-usd $left on $id; that item is not counted"; return "$CAP_PARTIAL_EXIT"; fi
+  if [ "$rc" = 3 ] && tail -c +$((at + 1)) "$U.judge-quality.log" | grep -Eq '(usd|credit) guard: HARD STOP'; then cap_stop "bench judge reached its --budget-$UNIT $left on $id; that item is not counted"; return "$CAP_PARTIAL_EXIT"; fi
   [ "$rc" = 0 ] || stop "$id: judge exit $rc (see the item's .judge-quality.log under $OUT); rerun to resume"
-  jp_guard "$id"
+  jp_guard "$id" "$anchor"
   touch "$U.judged"
 }
 
@@ -354,7 +411,7 @@ jp_run_all() {
   exec 8> "$JP_LOCK"; flock -n 8 || jp_refuse "another panel test holds $JP_LOCK"
   jp_checks
   since > /dev/null
-  say "panel test: start ($CANDIDATES on pack $PACK_NAME $JUDGE_REV, cap USD $CAP; R $(git -C "$R" rev-parse --short HEAD 2> /dev/null))"
+  say "panel test: start ($CANDIDATES on pack $PACK_NAME $JUDGE_REV, cap $(amt "$CAP"); R $(git -C "$R" rev-parse --short HEAD 2> /dev/null))"
   while read -r id run; do judge_item "$id" "$run" || break; done < <(jp_items)
   [ "$PROBE" = 0 ] || [ -n "$CAP_STOP" ] || jp_probe_done
   n=$(items | while read -r id run; do [ -e "$OUT/$run.judged" ] && echo "$id"; done | wc -l)
@@ -363,22 +420,27 @@ jp_run_all() {
     [ -z "$CAP_STOP" ] || { echo "PARTIAL: $n of $(items | wc -l) items; not run: $left_items ($CAP_STOP)"; echo; }
     node "$PT_JS" table "$SHEET" "$KEY" "$OUT" "$CANDIDATES" "$(stored_ref)" $([ "$PACK_NAME" = quality ] || echo --pack-rev "$JUDGE_REV") && echo && echo "$FOLDER_WARN"
   } > "$DB/table.md" || stop "the table failed"
-  say "panel test: $n items judged; counted USD $(counted) of $CAP (real $(node "$RJ_JS" spent "$OUT" "$(cat "$DB/started-at")")); table: $DB/table.md"
+  say "panel test: $n items judged; counted $(amt "$(counted)") of $(capt "$CAP")$([ "$UNIT" = usd ] && echo " (real $(node "$RJ_JS" spent "$OUT" "$(cat "$DB/started-at")"))"); table: $DB/table.md"
   cat "$DB/table.md"
-  [ -z "$CAP_STOP" ] || partial_end "panel test: $n of $(items | wc -l) items judged, counted USD $(counted) of $CAP; not run: $left_items"
+  [ -z "$CAP_STOP" ] || partial_end "panel test: $n of $(items | wc -l) items judged, counted $(amt "$(counted)") of $(capt "$CAP"); not run: $left_items"
 }
 
 jp_plan() {
   local id run z w hit total=0 all=0 hits=0 calls=0 dropped= panel_set= j fams= nfam
   echo "judge panel test (free plan: nothing written, no model called)"
   echo "judging checkout: $JR at the pin ${PIN:0:9} (pack $PACK_NAME $JUDGE_REV); now $(git -C "$JR" rev-parse --short HEAD 2> /dev/null || echo 'missing: a paid start adds it')$([ -d "$JR" ] && [ "$(git -C "$JR" rev-parse HEAD 2> /dev/null)" != "$PIN" ] && echo '; a paid start moves it by fast-forward when clean and behind')"
-  echo "judges: $CANDIDATES (families $(for j in ${CANDIDATES//,/ }; do printf '%s ' "$(family_of "$j")"; done| sed 's/ $//; s/ /, /g')); $([ "$PACK_NAME" = quality ] && echo 'a stored judge from the cache as the third family (free)' || echo 'no stored third judge (new wording: every call live)'); no Anthropic model; output folder $DB"
+  echo "judges: $CANDIDATES (families $(for j in ${CANDIDATES//,/ }; do printf '%s ' "$(family_of "$j")"; done| sed 's/ $//; s/ /, /g')); $([ "$BACKEND" = kiro ] && echo 'stored judges asked live on kiro-cli as the other families (their stored calls are on another backend)' || { [ "$PACK_NAME" = quality ] && echo 'a stored judge from the cache as the third family (free)'; } || echo 'no stored third judge (new wording: every call live)'); no Anthropic model; output folder $DB"
   why=$(jp_judges_why); [ -z "$why" ] || echo "check: judges: $why (a start would stop)"
   why=$(jp_cost_why); [ -z "$why" ] || echo "check: $why (a start would stop)"
-  echo "Bedrock access (free, read only):"
-  for j in ${CANDIDATES//,/ }; do echo "  $(access_line "$j")"; done
+  if [ "$BACKEND" = kiro ]; then
+    echo "backend: kiro-cli, spend in credits: $KIRO_BIN ($("$KIRO_BIN" --version 2> /dev/null | head -n 1)), $(why=$(jp_kiro_why); [ -z "$why" ] && echo 'sha256 ok (the pin)' || echo "$why (a start would stop)")"
+    for j in ${CANDIDATES//,/ }; do echo "  $j in the kiro-cli model list: $(node "$PT_JS" listed "$KIRO_BIN" "$j" "${JP_AUTH_DB:-}" 2> /dev/null || echo 'not checked (the listing failed)')"; done
+  else
+    echo "Bedrock access (free, read only):"
+    for j in ${CANDIDATES//,/ }; do echo "  $(access_line "$j")"; done
+  fi
   echo "items: $(items | wc -l) of the sheet ($KEY), pack $PACK_REV, bundles from $STORED"
-  [ "$PROBE" = 0 ] || echo "probe: $(jp_items | wc -l) of $(items | wc -l) items, cap USD $CAP; its tokens must stay inside the ceiling before the rest starts"
+  [ "$PROBE" = 0 ] || echo "probe: $(jp_items | wc -l) of $(items | wc -l) items, cap $(amt "$CAP"); its cost must stay inside the ceiling before the rest starts"
   why=$(jp_probe_why); [ -z "$why" ] || echo "check: $why (a start would stop)"
   while read -r id run; do
     if ! why=$(anchor_of "$run"); then echo "  $id: STOP ($why; a paid start would stop here)"; continue; fi
@@ -387,23 +449,30 @@ jp_plan() {
     hits=$(calc "$hits + $hit"); all=$(calc "$all + $w"); calls=$((calls + 2))
     if [ "$z" = large ] && [ -z "$(awk -v k="$KIND" '$2 == k && $3 == "large"' "$MEASURED")" ]; then dropped="$dropped $id(no measured large line)"; continue; fi
     if node -e "process.exit($total + $w <= $CAP ? 0 : 1)"; then total=$(calc "$total + $w"); else dropped="$dropped $id(cap)"; fi
-    echo "  $id: $z prompt ($(node "$PT_JS" size "$STORED/$run") KB), worst case USD $w, $(third_of "$why")$(item_done "$run" && echo ', done')"
+    echo "  $id: $z prompt ($(node "$PT_JS" size "$STORED/$run") KB), worst case $(amt "$w"), $(third_of "$why")$(item_done "$run" && echo ', done')"
   done < <(jp_items)
   for j in ${CANDIDATES//,/ } ${panel_set//,/ }; do case " $fams " in *" $(family_of "$j") "*) ;; *) fams="$fams $(family_of "$j")" ;; esac; done
   nfam=$(echo "$fams" | wc -w); fams=${fams# }
   echo "panel: $CANDIDATES${panel_set:+,$panel_set}: $nfam families (${fams// /, }); SR-24 needs at least 3: $([ "$nfam" -ge 3 ] && echo ok || echo 'NOT met, a start would stop')"
-  calls=$((calls / 2 * $(echo "${CANDIDATES//,/ }" | wc -w)))
+  # one call per candidate per item; on kiro-cli the third judges are live too (the stored calls cannot hit this backend's cache)
+  calls=$((calls / 2 * $(echo "${CANDIDATES//,/ }" $([ "$BACKEND" = kiro ] && echo "${panel_set//,/ }") | wc -w)))
+  if [ "$UNIT" = credits ]; then
+    echo "calls: $calls live (the candidate and the third judges, on kiro-cli); worst case $(amt "$all") ($CREDITS_CEILING per call: what a call that reports no cost counts at; a call over it stops the step); cap $(amt "$CAP") ($(amt "$CAP_MAX") at most)"
+    if [ -z "$dropped" ]; then echo "fit: all items fit under $(amt "$CAP")"; else echo "fit: NOT all; dropped:$dropped"; fi
+  else
   if [ -z "$ANCHORS" ]; then echo "calls: $calls live (one per candidate per item, none cached); worst case USD $all, every call counted; cap USD $CAP (USD $CAP_MAX at most, never raised)"
   else echo "calls: $calls live (one per candidate per item); worst case USD $all, counting each stored third judge's call as if its cache missed (USD $hits with every stored call cached, as the plan found); cap USD $CAP (USD $CAP_MAX at most, never raised)"; fi
   if [ -z "$dropped" ]; then echo "fit: all items fit under USD $CAP$([ -z "$ANCHORS" ] || echo ', even if every stored call missed')"
   elif node -e "process.exit($hits <= $CAP ? 0 : 1)"; then echo "fit: all items start while the stored calls stay cached (USD $hits); if every stored call missed, these would not start:$dropped (the cap is not raised)"
   else echo "fit: NOT all; dropped:$dropped (the cap is not raised)"; fi
+  fi
   echo "$FOLDER_WARN"
-  echo "per-call worst case: $(for j in ${CANDIDATES//,/ } $ANCHORS; do printf '%s %s; ' "$j" "$(jp_worst_of "$j" small)"; done)(measured.txt kind $KIND, or the largest charge seen if larger; a judge with no line of its own is refused)"
-  echo "spent so far: counted USD $(counted)$([ -s "$DB/started-at" ] || echo ' (not started)')"
+  echo "per-call worst case: $(for j in ${CANDIDATES//,/ } $([ "$UNIT" = usd ] && echo $ANCHORS); do printf '%s %s; ' "$j" "$(jp_worst_of "$j" small)"; done)(measured.txt kind $KIND, or the largest charge seen if larger; a judge with no line of its own is refused)"
+  echo "spent so far: counted $(amt "$(counted)")$([ -s "$DB/started-at" ] || echo ' (not started)')"
   echo "beside the queue: yes; it needs neither $QUEUE_LOCK nor $OWN_LOCK (now $(held "$OWN_LOCK" && echo held || echo free)); it waits only on load 4 or the heavy lock (load now $(cut -d' ' -f1 "${LOADAVG:-/proc/loadavg}"))"
   if [ -e "$REFUSED" ]; then echo "check: $REFUSED: PRESENT (a start would stop)"; else echo "check: no refused read recorded: ok"; fi
-  if aws_ok; then echo "check: AWS profile $PROFILE: ok"; else echo "check: AWS profile $PROFILE: NO (run mwinit; a start would stop before the first call)"; fi
+  if [ "$BACKEND" = kiro ]; then :
+  elif aws_ok; then echo "check: AWS profile $PROFILE: ok"; else echo "check: AWS profile $PROFILE: NO (run mwinit; a start would stop before the first call)"; fi
   if [ "$GIT_CHECK" = 0 ] || [ -z "$(git -C "$R" status --porcelain)" ]; then echo "check: clean checkout: ok"; else echo "check: $R has local changes (a paid start would stop)"; fi
   if [ -d "$JR" ] && [ "$(jp_pack_rev "$JR")" = "$JUDGE_REV" ]; then echo "check: pack in $JR hashes to $JUDGE_REV: ok"; else echo "check: pack in $JR does not hash to $JUDGE_REV (a paid start would stop)"; fi
   if [ "$PACK_NAME" != quality ]; then
@@ -417,6 +486,7 @@ jp_plan() {
 why=$(jp_judges_why); [ "$MODE" = plan ] || [ -z "$why" ] || { echo "--judges $CANDIDATES: $why"; exit 64; }
 why=$(jp_cost_why); [ "$MODE" = plan ] || [ -z "$why" ] || jp_refuse "$why"
 why=$(jp_probe_why); [ "$MODE" = plan ] || [ -z "$why" ] || jp_refuse "$why"
+why=$(jp_kiro_why); [ "$MODE" = plan ] || [ -z "$why" ] || jp_refuse "$why"
 case "$MODE" in
   plan) jp_plan ;;
   fg) DB_CHILD=${DB_CHILD:-0} jp_run_all ;;
@@ -426,6 +496,6 @@ case "$MODE" in
     jr_at_pin
     jp_checks
     mkdir -p "$DB"
-    DB_CHILD=1 setsid nohup bash "$0" --pack "$PACK_NAME" --judges "$CANDIDATES" --cap "$CAP" $([ "$PROBE" = 0 ] || echo --probe) --foreground >> "$LOG" 2>&1 < /dev/null &
-    echo "judge panel test started (pid $!): $CANDIDATES on the 24 sheet items, cap USD $CAP. Watch: tail -f $LOG" ;;
+    DB_CHILD=1 setsid nohup bash "$0" --pack "$PACK_NAME" --judges "$CANDIDATES" --judge-backend "$BACKEND" --cap "$CAP" $([ "$PROBE" = 0 ] || echo --probe) --foreground >> "$LOG" 2>&1 < /dev/null &
+    echo "judge panel test started (pid $!): $CANDIDATES on the 24 sheet items, cap $(amt "$CAP"). Watch: tail -f $LOG" ;;
 esac

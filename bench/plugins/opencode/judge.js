@@ -48,7 +48,9 @@ const OPENCODE_MODELS = {
 // Models set by config, not source (judge-models.json): an id, a `region` of their own (the caller's region otherwise),
 // and notes the code ignores (account, profileArn, note). Amazon Ergo is here: a global inference profile in us-west-2.
 const CONFIGURED = JSON.parse(fs.readFileSync(path.join(__dirname, 'judge-models.json'), 'utf8'));
-for (const [logical, { bedrockId, region, temperature, limit }] of Object.entries(CONFIGURED)) OPENCODE_MODELS[logical] = { bedrockId, region, temperature, limit };
+for (const [logical, { disabled, bedrockId, region, temperature, limit }] of Object.entries(CONFIGURED)) {
+  if (!disabled) OPENCODE_MODELS[logical] = { bedrockId, region, temperature, limit };   // a disabled entry stays in the file as a noted fallback and maps nothing
+}
 
 const known = () => Object.keys(OPENCODE_MODELS).join(', ');
 

@@ -9,6 +9,8 @@
 //   node rejudge.js counted DIR SINCE J1=W1,... [J=IN:OUT,...]  USD with each live call of J1 counted at least W1 (see counted());
 //                                                the optional prices (USD per 1M tokens in and out) price a call from its tokens
 //   node rejudge.js guard DIR SINCE J IN:OUT:MAXUSD:MAXIN:MAXOUT  the live calls of J over a ceiling, one line each; exit 1 if any
+//   node rejudge.js ccounted DIR SINCE [J1=W1,...]  credits of the live kiro-cli judge calls (unknown cost at 15), each counted at least W
+//   node rejudge.js cguard DIR SINCE J1,J2 ANCHORS MAX  the failed or over-MAX calls of the kiro-cli judges J1,J2, and any call of a judge in ANCHORS (may be empty) asked live; exit 1 if any
 //   node rejudge.js tokens DIR SINCE J            the highest input and output tokens of one live call of J, "IN OUT"
 //   node rejudge.js probe DIR RUNS [MIN_SHARE]   per judge over the RUNS probe runs under DIR: runs read in full, tool
 //                                                calls made, runs scored, USD; then "PICK a,b" (exit 0) or "STOP: why"
@@ -20,6 +22,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { ledgerDirs, LEDGER_FILE, UNKNOWN_USD_FLOOR } = require('../../runner/lib/credit-ledger.js');
+const { creditsOf, unitOf } = require('../../core/spend.js');
 const { familyOf } = require('../../judge/family.js');
 
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -52,6 +55,41 @@ function spent(dir, since) {
 /** The highest known single-call USD of `judges` under `dir` since `since`. */
 function maxCall(dir, since, judges) {
   return judgeLines(dir, since).filter((e) => judges.includes(e.judge) && finite(e.usd)).reduce((m, e) => Math.max(m, e.usd), 0);
+}
+
+/**
+ * Counted credits of the live judge calls under `dir` since `since` (kiro-cli judges bill credits): a call counts at its
+ * credits, an unknown cost at the larger of core/spend.js UNKNOWN_FLOOR (15) and the highest cost seen (creditsOf), a
+ * cached call at 0, a USD line not at all. A judge in `worst` ({ judge: credits }) counts at least that per live call.
+ * Rounded to 1/10000.
+ */
+function countedCredits(dir, since, worst) {
+  let total = 0; let max = 0;
+  for (const e of judgeLines(dir, since)) {
+    if (unitOf(e) !== 'credits' || e.cached) continue;
+    const v = creditsOf(e, max);
+    max = Math.max(max, v);
+    total += e.judge in worst ? Math.max(v, worst[e.judge]) : v;
+  }
+  return Math.round(total * 10000) / 10000;
+}
+
+/**
+ * The live kiro-cli judge calls under `dir` since `since` that break the step's rules, one sentence each: a call of any of
+ * `judges` that failed, a call of one of them over `maxCredits` (known cost), or a call of a judge in `anchors` (the stored
+ * judges that must be cached) that was asked live, since its cache missed and it spent credits it should not. Empty when
+ * every call is inside.
+ */
+function creditGuard(dir, since, judges, anchors, maxCredits) {
+  const names = [].concat(judges);
+  const out = [];
+  for (const e of judgeLines(dir, since)) {
+    if (unitOf(e) !== 'credits' || e.cached) continue;
+    if (names.includes(e.judge) && e.ok === false) out.push(`${e.judge}: a live call failed (no answer); see the item's .judge-quality.log`);
+    else if (names.includes(e.judge) && finite(e.credits) && e.credits > maxCredits) out.push(`${e.judge}: a call cost ${e.credits} credits, over the ceiling ${maxCredits}`);
+    else if (anchors.includes(e.judge)) out.push(`${e.judge}: a stored judge was asked live (its cache missed), so it spent credits`);
+  }
+  return out;
 }
 
 /** The USD of a call's recorded tokens at `price` ({ in, out }, USD per 1M tokens), or null when it recorded none. */
@@ -161,6 +199,16 @@ function main(argv) {
   const [cmd, a, b, c] = argv;
   if (cmd === 'spent' && a && b) { console.log(spent(a, b)); return 0; }
   if (cmd === 'max-call' && a && b && c) { console.log(maxCall(a, b, c.split(','))); return 0; }
+  if (cmd === 'ccounted' && a && b) {
+    const worst = Object.fromEntries((c ?? '').split(',').filter(Boolean).map((p) => { const [j, w] = p.split('='); return [j, Number(w)]; }));
+    console.log(countedCredits(a, b, worst));
+    return 0;
+  }
+  if (cmd === 'cguard' && a && b && c && process.argv[6] !== undefined && process.argv[7]) {
+    const bad = creditGuard(a, b, c.split(','), process.argv[6].split(',').filter(Boolean), Number(process.argv[7]));
+    bad.forEach((l) => console.log(l));
+    return bad.length ? 1 : 0;
+  }
   if (cmd === 'counted' && a && b && c) {
     const pairs = (text, fn) => Object.fromEntries(text.split(',').filter(Boolean).map((p) => { const [j, v] = p.split('='); return [j, fn(v)]; }));
     const price = (v) => { const [i, o] = v.split(':').map(Number); return { in: i, out: o }; };
@@ -190,4 +238,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { spent, counted, tokenGuard, maxTokens, maxCall, probeSummary };
+module.exports = { spent, counted, countedCredits, creditGuard, tokenGuard, maxTokens, maxCall, probeSummary };
