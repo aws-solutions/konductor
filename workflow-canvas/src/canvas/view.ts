@@ -46,8 +46,8 @@ const ZOOM_FLOOR_MARGIN = 0.95;
 /**
  * How far from the end of an arrow a drag can start and still take that end,
  * rather than drawing a new arrow. The run-order dot's hit box reaches 4
- * pixels past the card, and React Flow's own 10 pixels leave too little band
- * beyond it.
+ * pixels past the card above the in dot and 12 below the out dot, so React
+ * Flow's own 10 pixels would leave no band beyond the out dot.
  */
 export const RECONNECT_RADIUS = 20;
 

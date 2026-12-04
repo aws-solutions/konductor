@@ -661,7 +661,11 @@ export function DesignView({
   // flow valid are two answers of `Flow valid`, and holding the words alone
   // would leave the second edit with nothing said about it at all.
   const announcedCheck = useRef<string | undefined>(undefined);
+  // An edit reaches the check two renders after the draft changes, so until
+  // the check holds the text of this draft its status is the last edit's.
+  const checkIsOfDraft = draft.text === (written ?? shown);
   useEffect(() => {
+    if (!checkIsOfDraft) return;
     if (!SETTLED_CHECKS.has(draft.status)) {
       announcedCheck.current = undefined;
       return;
@@ -687,7 +691,7 @@ export function DesignView({
     if (announcedCheck.current === checkWords) return;
     announcedCheck.current = checkWords;
     setAnnouncement(({ count }) => ({ text: checkWords, count: count + 1 }));
-  }, [checkWords, draft.status, state.draft]);
+  }, [checkIsOfDraft, checkWords, draft.status, state.draft]);
   const announcedCheckFailure = useRef<string | undefined>(undefined);
   useEffect(() => {
     const failure = checkFieldFailure ?? doneWhenFailure;
