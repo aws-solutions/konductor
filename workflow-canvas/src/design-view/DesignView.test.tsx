@@ -923,6 +923,61 @@ describe('DesignView, the YAML tab', () => {
     expect(live()).toBe('Flow valid');
   });
 
+  // A raw edit keeps the draft, so after a refusal the text can leave the
+  // held text and come back to it; the check that comes back is a new answer.
+  it('answers Undo then Redo of a raw edit after a refused delete', async () => {
+    const { scheduler } = drawn();
+    const live = () => screen.getByTestId('designer-live').textContent ?? '';
+    await openProperties();
+    await act(async () => {
+      fireEvent.click(button('Delete stage'));
+    });
+    await openYaml();
+    const box = screen.getByTestId('yaml-text') as HTMLTextAreaElement;
+    await typeInto(box, `${box.value}# typed\n`);
+    await checkNow(scheduler);
+    await act(async () => {
+      fireEvent.keyDown(
+        screen.getByTestId('node-stage-review').parentElement!,
+        {
+          key: 'Delete',
+        },
+      );
+    });
+    expect(live()).toContain('typed over');
+
+    await act(async () => {
+      fireEvent.click(button('Undo'));
+    });
+    await act(async () => {
+      fireEvent.click(button('Redo'));
+    });
+    await checkNow(scheduler);
+
+    expect(live()).toBe('Flow valid');
+  });
+
+  it('says a valid check after Undo back from a raw edit made under kept words', async () => {
+    const { scheduler } = drawn({ answers: [badAnswer] });
+    const live = () => screen.getByTestId('designer-live').textContent ?? '';
+    await openProperties();
+    await act(async () => {
+      fireEvent.click(button('Delete stage'));
+    });
+    await openYaml();
+    const box = screen.getByTestId('yaml-text') as HTMLTextAreaElement;
+    await typeInto(box, `${box.value}# typed\n`);
+    await checkNow(scheduler);
+    expect(live()).toBe('Flow needs fixes');
+
+    await act(async () => {
+      fireEvent.click(button('Undo'));
+    });
+    await checkNow(scheduler);
+
+    expect(live()).toBe('Flow valid');
+  });
+
   it('answers a Redo back to a deleted stage with its check', async () => {
     const { scheduler } = drawn();
     const node = () =>
