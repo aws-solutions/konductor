@@ -64,7 +64,7 @@ const REPLACED_SETTINGS = Object.freeze({
 const MAX_SUBJECT_CONCURRENCY = 32;
 // The same ceiling for the judge calls of one seat: each call holds an opencode process.
 const MAX_JUDGE_CONCURRENCY = 32;
-// And for the checklist writer calls of one job, which run through the same opencode client.
+// The ceiling for the checklist writer calls of one job: each call holds an opencode process, as with the two above.
 const MAX_CHECKLIST_CONCURRENCY = 32;
 const isPlainObject = (value) =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
