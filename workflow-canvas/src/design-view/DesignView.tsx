@@ -681,12 +681,13 @@ export function DesignView({
     if (!checkIsOfDraft) return;
     const isHeld = (hold: Hold | undefined) =>
       hold?.draft === state.draft && hold.text === draft.text;
+    // The text moved off a hold, so the check that comes back to it later
+    // is a new answer, not the held one. A lost session settles every
+    // status at once, so this cannot wait for a check to start.
+    if (heldFor.current?.text !== draft.text) heldFor.current = undefined;
+    if (saidFor.current?.text !== draft.text) saidFor.current = undefined;
     if (!SETTLED_CHECKS.has(draft.status)) {
       announcedCheck.current = undefined;
-      // The text moved off a hold, so the check that comes back to it later
-      // is a new answer, not the held one.
-      if (heldFor.current?.text !== draft.text) heldFor.current = undefined;
-      if (saidFor.current?.text !== draft.text) saidFor.current = undefined;
       return;
     }
     // The held words and this check answer the same draft, so the words
