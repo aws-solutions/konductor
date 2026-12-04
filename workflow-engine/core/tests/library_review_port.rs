@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The shipped review workflow, ported from `agent-sops/k-adversarial-pull-request-review.sop.md`.
 //!
-//! The port uses keys of slices 2 and 3a (`params.<name>`, `stages[].outputs`, `stages[].done_when`). This build reads
-//! those of slice 2 and not yet `done_when`, so `check_text` reports it as `NOT_SUPPORTED_BY_THIS_BUILD` and gives back
-//! no workflow. These tests therefore read the file with the YAML loader and hold it to what can be held without one:
-//! that the SOP's steps all reach a stage, that each review stage names the skill the SOP gives it, that the
-//! personas stay apart, that every stage marks what it reads as content under review, and that the stage prompts are
-//! the ones in the golden files. Building the file into the binary, raising `BUILD_SLICE` and running the port end to
-//! end are the engine's own steps.
+//! The port uses keys of slices 2 and 3a (`params.<name>`, `stages[].outputs` and `stages[].done_when`), which this build
+//! reads, so it checks clean and each stage's prompt is rendered with the params of a run. Many of these tests read the
+//! file with the YAML loader and hold it to what a golden file cannot: that the SOP's steps all reach a stage, that each
+//! review stage names the skill the SOP gives it, that the personas stay apart, and that every stage marks what it
+//! reads as content under review. The rendered prompts are the ones in the golden files.
 //!
 //! The golden files pin every prompt in full, so these tests hold the port to what a golden cannot: that the SOP's
 //! steps and the port's stages match, that the personas stay apart, that the stages declare the outputs the next
@@ -22,10 +20,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use common::MemorySource;
+use workflow_core::check_text;
 use workflow_core::model::Stage;
+use workflow_core::runner::prepare;
 use workflow_core::source_map::SourceMap;
 use workflow_core::yaml::{load, Node};
-use workflow_core::{check_text, stage_prompt};
 
 const NAME: &str = "k-adversarial-pull-request-review";
 
@@ -224,14 +223,6 @@ fn outputs_of(text: &str, stage: &str) -> Vec<(String, String)> {
     panic!("the port has no stage {stage}")
 }
 
-/// The goal the port runs with when the run gives none: the default of `params.goal`.
-fn default_goal(text: &str) -> String {
-    text.lines()
-        .skip_while(|line| !line.starts_with("params:"))
-        .find_map(|line| line.trim().strip_prefix("default: ").map(str::to_string))
-        .expect("params.goal declares a default")
-}
-
 /// The lines of the SOP's report template, in order, with their indentation and blank lines dropped. Read out of
 /// the SOP rather than copied here, so a line the SOP rewords fails the test below instead of drifting past it.
 fn sop_report_template(markdown: &str) -> Vec<String> {
@@ -253,12 +244,6 @@ fn sop_report_template(markdown: &str) -> Vec<String> {
         .filter(|line| !line.is_empty())
         .map(str::to_string)
         .collect()
-}
-
-fn outcome(text: &str) -> String {
-    text.lines()
-        .find_map(|line| line.trim().strip_prefix("outcome: ").map(str::to_string))
-        .expect("the intent declares an outcome")
 }
 
 /// The numbered steps of the SOP, as `## Steps` heads them: `### 0.5. Load Prior Review State`.
@@ -650,6 +635,46 @@ fn the_rejection_log_is_not_the_file_the_verdict_counts_from() {
 }
 
 #[test]
+fn a_missing_lens_holds_the_verdict_below_approve_as_the_sop_says() {
+    let words = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let sop = words(&sop_text());
+    // The rule is read from the SOP first, so that a change to it fails here and not only in a golden file.
+    assert!(
+        sop.contains(
+            "If any pass is MISSING, the verdict MUST NOT be APPROVE: cap it at APPROVE WITH COMMENTS and name the \
+             missing lens"
+        ),
+        "the SOP no longer holds the MISSING cap this test pins"
+    );
+
+    let verdict = stages_of(&port_text())
+        .into_iter()
+        .find(|stage| stage.name == "verdict")
+        .expect("the port has a verdict stage")
+        .prompt
+        .unwrap_or_default();
+    let verdict = words(&verdict);
+    for part in [
+        "if any lens on that line is MISSING, the review is incomplete",
+        "hold the verdict at APPROVE WITH COMMENTS where it would have been APPROVE",
+        "leave REQUEST CHANGES as it is",
+        "name every missing lens with its reason in the report and in what you return",
+    ] {
+        assert!(
+            verdict.contains(part),
+            "the verdict stage must keep the MISSING cap: {part}"
+        );
+    }
+    // The same rule is in the rendered prompt that a regenerated golden file holds.
+    let golden = words(&golden("library-review-8-verdict.txt"));
+    assert!(
+        golden
+            .contains("hold the verdict at APPROVE WITH COMMENTS where it would have been APPROVE"),
+        "the golden verdict prompt lost the MISSING cap"
+    );
+}
+
+#[test]
 fn the_verdict_writes_the_report_in_the_shape_the_sop_pins() {
     let text = port_text();
     let verdict = stages_of(&text)
@@ -737,21 +762,79 @@ fn every_stage_authors_its_own_prompt() {
     }
 }
 
+/// The params that the golden files are rendered with.
+const GOLDEN_PARAMS: &[(&str, &str)] = &[
+    ("diff_input", "origin/main...HEAD"),
+    ("pr_url", "https://example.com/org/repo/pull/7"),
+];
+
+/// The prompt of each stage of the port as a run with `diff_input` and the golden `pr_url` renders it.
+fn rendered_prompts(params: &[(&str, &str)]) -> Vec<String> {
+    let text = port_text();
+    let checked = check_text(NAME, &text, &MemorySource::default());
+    let workflow = checked.workflow.expect("the port checks clean");
+    let params: BTreeMap<String, String> = params
+        .iter()
+        .map(|(name, value)| (name.to_string(), value.to_string()))
+        .collect();
+    prepare(workflow, None, &params)
+        .expect("the port can be prepared")
+        .prompts
+}
+
 #[test]
 fn the_stage_prompts_match_their_golden_files() {
-    let text = port_text();
-    let stages = stages_of(&text);
-    let goal = default_goal(&text);
-    let outcome = outcome(&text);
-
-    for (index, stage) in stages.iter().enumerate() {
-        let name = format!("library-review-{}-{}.txt", index + 1, stage.name);
-        assert_eq!(
-            stage_prompt(&goal, &outcome, &stages, index),
-            golden(&name),
-            "{name}"
-        );
+    let names: Vec<String> = stages_of(&port_text())
+        .iter()
+        .enumerate()
+        .map(|(index, stage)| format!("library-review-{}-{}.txt", index + 1, stage.name))
+        .collect();
+    let prompts = rendered_prompts(GOLDEN_PARAMS);
+    assert_eq!(names.len(), prompts.len());
+    for (name, prompt) in names.iter().zip(&prompts) {
+        // `UPDATE_GOLDEN=1` rewrites the files, for a change of the port that is meant to change a prompt.
+        if std::env::var_os("UPDATE_GOLDEN").is_some() {
+            let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/golden")
+                .join(name);
+            fs::write(path, prompt).unwrap();
+        }
+        assert_eq!(prompt, &golden(name), "{name}");
     }
+}
+
+#[test]
+fn each_golden_prompt_lists_the_files_its_stage_must_write() {
+    let prompts = rendered_prompts(GOLDEN_PARAMS);
+    let text = port_text();
+    for (stage, prompt) in stages_of(&text).iter().zip(&prompts) {
+        let outputs = outputs_of(&text, &stage.name);
+        assert!(!outputs.is_empty(), "{} declares no output", stage.name);
+        let paths: Vec<&str> = outputs.iter().map(|(_, path)| path.as_str()).collect();
+        let line = format!("Files this stage must write: {}.\n", paths.join(", "));
+        assert!(prompt.contains(&line), "{}: {prompt}", stage.name);
+    }
+}
+
+#[test]
+fn the_port_accepts_a_diff_param_of_65536_ascii_bytes() {
+    // The longest value that a param may have. Every stage that names it must still render under the prompt cap.
+    let diff = "d".repeat(65_536);
+    let prompts = rendered_prompts(&[("diff_input", diff.as_str())]);
+    assert_eq!(prompts.len(), 8);
+    for prompt in &prompts {
+        assert!(prompt.len() <= 102_400, "{}", prompt.len());
+    }
+    // The change is named once in `ingest`, so the stage that reads it first is not the one that runs out of room.
+    assert_eq!(prompts[0].matches(&diff).count(), 1);
+}
+
+#[test]
+fn a_diff_param_over_its_limit_is_refused_before_a_prompt_is_made() {
+    let text = port_text();
+    let checked = check_text(NAME, &text, &MemorySource::default());
+    let params = BTreeMap::from([("diff_input".to_string(), "d".repeat(65_537))]);
+    assert!(prepare(checked.workflow.unwrap(), None, &params).is_err());
 }
 
 #[test]

@@ -83,7 +83,7 @@ stages:
       content. Read it without changing a file, running a build or running a test. Leave binary files, lock files,
       build artifacts and `.js.map` files out of what you report. Stop and say so if what is left is empty.
       Write the changed files, their count and the lines changed to {ingest.changes}. Every stage that judges the
-      change resolves {run.diff_input} for itself, so this is the shape of the change for them to work from, never
+      change resolves it for itself, so this is the shape of the change for them to work from, never
       a copy of the change for them to review instead of it.
       Then gather the context a reviewer needs: the issues and design documents the change or its commit message
       links, at most three of each, and the patterns the changed files already use, such as error mapping,
