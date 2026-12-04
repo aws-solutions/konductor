@@ -110,6 +110,7 @@ const ERROR_CODES_BY_STATUS: Record<string, string[]> = {
     'already_running',
     'harness_unavailable',
     'trust_required',
+    'no_project',
   ],
   '413': ['too_large'],
   '422': ['invalid_workflow', 'bad_params', 'not_available'],
@@ -1220,7 +1221,57 @@ describe('workflow canvas API contract', () => {
 
     it('says that version 1.16.1 only describes what a server does with run events', () => {
       expect(words(spec.info.description)).toMatch(
-        /Version 1\.16\.1 adds nothing: it only describes what a server does with run events, in the paragraph "Run events, as a server does them", and no call changes/,
+        /Version 1\.16\.1 follows 1\.15\.1 and adds nothing: it only describes what a server does with run events, in the paragraph "Run events, as a server does them", and no call changes/,
+      );
+    });
+
+    it('says that version 1.17.0 only adds the no_project code and where a new file goes', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.17\.0 only adds the error code `no_project`, and says where `createWorkflow` and a Library copy write: the project's workflow folder/,
+      );
+    });
+
+    it('answers a create with no project folder as 409 no_project, with a fix', () => {
+      const body = jsonBodyOf(spec, 'POST /api/workflows', '409');
+      const example = namedExample(body, 'noProject') as {
+        code: string;
+        fix: string;
+        error: string;
+      };
+      expect(example.code).toBe('no_project');
+      expect(example.fix).toMatch(/Start `flow view` in a project/);
+      expect(example.error).toMatch(/no project folder to write in/);
+      const copy = jsonBodyOf(spec, 'POST /api/library/{name}/copy', '409');
+      expect(namedExample(copy, 'noProject')).toEqual(example);
+    });
+
+    it('places no_project in the order of checks and says that its fix depends on the cause', () => {
+      expect(words(spec.info.description)).toMatch(
+        /that state begins with a session that has no project folder \(409 `no_project`\), before a name that is taken/,
+      );
+      const error = spec.components.schemas['Error'] as unknown as {
+        properties: { fix: { description: string } };
+      };
+      expect(words(error.properties.fix.description)).toMatch(
+        /so the sentence depends on the cause/,
+      );
+    });
+
+    it('leaves current_hash out of a create or a copy that finds the name taken', () => {
+      for (const operation of [
+        'POST /api/workflows',
+        'POST /api/library/{name}/copy',
+      ]) {
+        const body = jsonBodyOf(spec, operation, '409');
+        expect(namedExample(body, 'conflict')).not.toHaveProperty(
+          'current_hash',
+        );
+      }
+      const error = spec.components.schemas['Error'] as unknown as {
+        properties: { current_hash: { description: string } };
+      };
+      expect(words(error.properties.current_hash.description)).toMatch(
+        /`createWorkflow` and `copyLibraryWorkflow` leave it out/,
       );
     });
 
@@ -1247,7 +1298,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.16.1');
+      expect(info.version).toBe('1.17.0');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };
@@ -1560,6 +1611,19 @@ describe('workflow canvas API contract', () => {
       );
       expect(text).toMatch(
         /A part of a line that may be a credential is replaced by `\(not shown\)`\. That holds for a token of 20 or more letters, digits and `\+ \/ _ -` that holds a digit and a letter, even when it is an id or a git hash, and for a token with a `\/` only when it also mixes upper case, lower case and a digit/,
+      );
+    });
+
+    it('says how a server answers an after past the end of a finished run and a log that is behind its state', () => {
+      const text = words(spec.info.description);
+      expect(text).toMatch(
+        /An `after` above the last `seq` of a run that has ended is not the 400 `bad_request` of the operation text: the answer is 200 with no events, `next` equal to `after` and `finished` true when the log holds `run_finished`\. The 400 stays for a run that is still running/,
+      );
+      expect(text).toMatch(
+        /A run that has ended whose log is behind its state is answered at once with no events and `finished` false, for as long as another run holds the workspace lock and for as long as the run folder cannot be written, because the server completes the log only when it holds that lock and can write\. A run made before the log existed starts in this state\. A client that sees no end in such a run asks `getRun`, whose `status` says that the run has ended/,
+      );
+      expect(text).toMatch(
+        /It also adds two departures of a server from the operation text of `getRunEvents` to the paragraph "Run events, as a server does them"/,
       );
     });
 

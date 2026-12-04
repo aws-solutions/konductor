@@ -18,13 +18,14 @@ mod api;
 mod events;
 mod guards;
 mod http;
+mod new_file;
 mod pages;
 mod server;
 
 use std::net::{Ipv4Addr, SocketAddr, TcpListener};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -92,11 +93,14 @@ pub trait RunEntry: Send + Sync {
 
 /// What a server needs.
 pub struct CanvasConfig {
-    /// The workflow the session opens. Only this one can be loaded, saved, checked and run.
+    /// The workflow the session opens. Only the root can be loaded, saved, checked and run, and a create moves it.
     pub root: String,
     /// The folder of workflows that holds it, and the scope that folder stands for.
     pub source: FileSource,
     pub scope: Scope,
+    /// Where a new file goes: the project's workflow folder, whatever folder the root came from, or the sentence that
+    /// tells the user how to get one when the session has no project.
+    pub new_files: Result<FileSource, String>,
     /// The folder with `.konductor/`, where the run state is kept.
     pub project_root: PathBuf,
     /// The harness that runs use. The session reports it.
@@ -133,11 +137,27 @@ pub(crate) struct Active {
     pub handle: JoinHandle<()>,
 }
 
+/// The workflow the session is on. A create moves all of it at once.
+#[derive(Debug, Clone)]
+pub(crate) struct Root {
+    pub name: String,
+    pub source: FileSource,
+    pub scope: Scope,
+    /// Counts the moves. A call that began on an earlier root compares it, because two roots can have the same name,
+    /// source and scope, and a file source has no equality.
+    pub generation: u64,
+}
+
 pub struct Shared {
     pub(crate) config: CanvasConfig,
     pub(crate) port: u16,
     pub(crate) pages: pages::Pages,
     pub(crate) gate: Mutex<guards::SessionGate>,
+    /// The session's workflow. Every call reads it once with [`Shared::root`] and uses that one value to the end.
+    ///
+    /// Lock order: `starts`, then `saves`, then this one for writing. `starts` goes first because a reader of a run
+    /// holds it for a while, and a create that waits on it then holds nothing that a save needs.
+    pub(crate) root: RwLock<Root>,
     /// One save at a time.
     pub(crate) saves: Mutex<()>,
     /// One start at a time, and no start while a reader looks at the lock.
@@ -160,6 +180,17 @@ impl Shared {
     }
 }
 
+impl Shared {
+    /// The root as it is now. A poisoned lock is read through, as the other locks are, because a panic in another call
+    /// leaves the root whole: it is only ever replaced.
+    pub(crate) fn root(&self) -> Root {
+        self.root
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+}
+
 /// A running canvas server.
 pub struct CanvasServer {
     shared: Arc<Shared>,
@@ -177,11 +208,18 @@ impl CanvasServer {
         let port = listener.local_addr().map_err(CanvasError::Bind)?.port();
         let gate = guards::SessionGate::new(config.launch_code.clone(), config.clock.now_ms());
         let events = RunEvents::new(config.clock.clone());
+        let root = Root {
+            name: config.root.clone(),
+            source: config.source.clone(),
+            scope: config.scope,
+            generation: 0,
+        };
         let shared = Arc::new(Shared {
             config,
             port,
             pages,
             gate: Mutex::new(gate),
+            root: RwLock::new(root),
             saves: Mutex::new(()),
             starts: Mutex::new(()),
             active: Mutex::new(None),
@@ -318,6 +356,7 @@ mod tests {
             root: "hello".to_string(),
             source: FileSource::under(&dir.join("project")),
             scope: Scope::Project,
+            new_files: Ok(FileSource::under(&dir.join("project"))),
             project_root: dir.join("project"),
             harness: "fake".to_string(),
             konductor_version: "0.0.0-test".to_string(),
