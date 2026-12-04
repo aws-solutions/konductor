@@ -74,14 +74,14 @@ export const COMPREHENSIVE_SEARCH_TEXT = `# SPDX-License-Identifier: Apache-2.0
 format: konductor/1
 version: 0.1.0
 intent:
-  outcome: The codebase and the external documentation are searched for the target with every variation worth trying, and the findings are deduplicated into one answer with file paths and line numbers
+  outcome: The codebase and the AWS documentation are searched for the target with every variation worth trying, and the findings are deduplicated into one answer with file paths and line numbers
   accept:
     - id: results-written
       file: search-results.md
 params:
   goal:
     description: What the search is for.
-    default: Search the codebase and the external documentation thoroughly for the target.
+    default: Search the codebase and the AWS documentation thoroughly for the target.
   search_target:
     description: 'What to search for: a pattern, a term, a concept, or a documentation topic.'
     required: true
@@ -133,9 +133,8 @@ stages:
   - name: search-docs
     agent: k-developer
     prompt: >-
-      Read {plan.patterns}, then search the external documentation for {run.search_target} and the variations that
-      plan names. Prefer the official documentation of the library, service or tool the target belongs to over
-      anything written about it elsewhere, and collect the examples a reader would need.
+      Read {plan.patterns}, then search the AWS documentation for {run.search_target} and the variations that plan
+      names, and collect the examples a reader would need.
       The SOP gives this search to \`k-researcher\`, which cannot leave a file behind, so it runs here. Search the AWS
       documentation only, through the AWS documentation tools (\`aws___search_documentation\` and
       \`aws___read_documentation\`). Use no general web search and no general web fetch, on any harness, including one
