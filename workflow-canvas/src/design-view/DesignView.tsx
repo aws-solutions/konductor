@@ -461,15 +461,18 @@ export function DesignView({
   const [paramOpens, setParamOpens] = useState(0);
   const [checkOpens, setCheckOpens] = useState(0);
   const [announcement, setAnnouncement] = useState({ text: '', count: 0 });
-  // The draft a field error or a refusal was announced against. Each edit
-  // makes a new draft, so this says which edit the live region is holding
-  // for: the check still answering that draft cannot replace the words, and
-  // the check that answers a later edit is not held by them.
+  // The draft a field error or a refusal was announced against. The check
+  // still answering that draft cannot replace the words. A hold answers one
+  // check and goes with the draft: Undo and Redo bring back the very draft an
+  // earlier hold was for, and their check is their only answer.
   const heldFor = useRef<object | undefined>(undefined);
   const announceHeld = useCallback((text: string, draft: object) => {
     heldFor.current = draft;
     setAnnouncement(({ count }) => ({ text, count: count + 1 }));
   }, []);
+  useEffect(() => {
+    if (heldFor.current !== state.draft) heldFor.current = undefined;
+  }, [state.draft]);
   // An edit that says what it did, a stage added, moved or deleted or a link
   // drawn or removed, is answered by those words. `Flow valid` from the check
   // of the draft it made adds nothing, so it does not replace them; a check
@@ -484,11 +487,10 @@ export function DesignView({
     [state.draft],
   );
   useEffect(() => {
-    if (editSaid.current === undefined || editSaid.current === state.draft) {
-      return;
-    }
-    editSaid.current = undefined;
-    saidFor.current = state.draft;
+    const edited =
+      editSaid.current !== undefined && editSaid.current !== state.draft;
+    if (edited) editSaid.current = undefined;
+    saidFor.current = edited ? state.draft : undefined;
   }, [state.draft]);
   const findingsRef = useRef<HTMLDivElement>(null);
   const [linkMessage, setLinkMessage] = useState<string>();
@@ -643,10 +645,9 @@ export function DesignView({
   // a moment after the keystroke that raised the error: without the hold,
   // someone who typed an invalid name heard the error replaced by `Flow
   // valid`, which is both the wrong answer to what they just did and the loss
-  // of the error itself. The status is delayed and not dropped: once the
-  // field is right again it is announced if it is still news, which is the
-  // `spent` branch below, for a fix that leaves the text as the check already
-  // read it and so starts no check of its own.
+  // of the error itself. The status is delayed and not dropped: fixing the
+  // field makes a new draft, which runs this effect again, so the status is
+  // said then even when the text is as the check already read it.
   //
   // The hold follows the edit, not the error. Holding while any error stood
   // silenced every check for as long as it stood, whatever edit it came from,
@@ -668,8 +669,14 @@ export function DesignView({
     // The held words and this check answer the same draft, so the words
     // stay. A later edit makes another draft, which this no longer matches,
     // and that edit's answer is spoken however long an error has stood.
-    if (heldFor.current === state.draft) return;
-    if (saidFor.current === state.draft && draft.status === 'valid') return;
+    if (heldFor.current === state.draft) {
+      heldFor.current = undefined;
+      return;
+    }
+    if (saidFor.current === state.draft) {
+      saidFor.current = undefined;
+      if (draft.status === 'valid') return;
+    }
     if (announcedCheck.current === checkWords) return;
     announcedCheck.current = checkWords;
     setAnnouncement(({ count }) => ({ text: checkWords, count: count + 1 }));

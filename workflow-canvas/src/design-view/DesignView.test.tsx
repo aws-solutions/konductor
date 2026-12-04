@@ -779,7 +779,9 @@ describe('DesignView, the YAML tab', () => {
   });
 
   it('keeps a refused delete over the check of the delete before it', async () => {
-    const { scheduler } = drawn();
+    // The check of the delete finds a problem, which the delete's own words
+    // would not hold back: only the refusal's hold keeps its reason.
+    const { scheduler } = drawn({ answers: [badAnswer] });
     const live = () => screen.getByTestId('designer-live').textContent ?? '';
     await openProperties();
     await act(async () => {
@@ -797,6 +799,58 @@ describe('DesignView, the YAML tab', () => {
     await checkNow(scheduler);
 
     expect(live()).toBe('A recipe needs at least one stage.');
+  });
+
+  it('keeps what an added stage did over the valid check of the draft it made', async () => {
+    const { scheduler } = drawn();
+    const live = () => screen.getByTestId('designer-live').textContent ?? '';
+    await settle();
+
+    await act(async () => {
+      fireEvent.click(button('Add agent-1'));
+    });
+    await checkNow(scheduler);
+
+    expect(live()).toMatch(/^Stage agent-1 added with /);
+  });
+
+  it('keeps what a move did over the valid check of the draft it made', async () => {
+    const { scheduler } = drawn();
+    const live = () => screen.getByTestId('designer-live').textContent ?? '';
+    await openProperties();
+
+    await act(async () => {
+      fireEvent.click(button('Move down'));
+    });
+    await checkNow(scheduler);
+
+    expect(live()).toBe('Stage draft moved to step 2 of 2.');
+  });
+
+  it('answers a Redo back to a deleted stage with its check', async () => {
+    const { scheduler } = drawn();
+    const node = () =>
+      screen.getByTestId('designer-live').querySelector('span');
+    await openProperties();
+    await act(async () => {
+      fireEvent.click(button('Delete stage'));
+    });
+    await checkNow(scheduler);
+    await act(async () => {
+      fireEvent.click(button('Undo'));
+    });
+    await checkNow(scheduler);
+    const afterUndo = node();
+
+    await act(async () => {
+      fireEvent.click(button('Redo'));
+    });
+    await checkNow(scheduler);
+
+    // The draft Redo brings back is the one the delete made, so a hold left
+    // on it would swallow this check, and Redo says nothing else.
+    expect(node()?.textContent).toBe('Flow valid');
+    expect(node()).not.toBe(afterUndo);
   });
 
   // Two edits that both leave the flow valid are two answers, so each one is
