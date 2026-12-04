@@ -647,7 +647,7 @@ export function DesignView({
   // valid`, which is both the wrong answer to what they just did and the loss
   // of the error itself. The status is delayed and not dropped: fixing the
   // field makes a new draft, which runs this effect again, so the status is
-  // said then even when the text is as the check already read it.
+  // said then, also when a check settled before the error was typed.
   //
   // The hold follows the edit, not the error. Holding while any error stood
   // silenced every check for as long as it stood, whatever edit it came from,
@@ -669,13 +669,20 @@ export function DesignView({
     // The held words and this check answer the same draft, so the words
     // stay. A later edit makes another draft, which this no longer matches,
     // and that edit's answer is spoken however long an error has stood.
+    // A held check is not spoken, so it is not the last thing said: the
+    // next run of this effect, such as the edit that fixes the field, says
+    // the status even when no new check started.
     if (heldFor.current === state.draft) {
       heldFor.current = undefined;
+      announcedCheck.current = undefined;
       return;
     }
     if (saidFor.current === state.draft) {
       saidFor.current = undefined;
-      if (draft.status === 'valid') return;
+      if (draft.status === 'valid') {
+        announcedCheck.current = undefined;
+        return;
+      }
     }
     if (announcedCheck.current === checkWords) return;
     announcedCheck.current = checkWords;
