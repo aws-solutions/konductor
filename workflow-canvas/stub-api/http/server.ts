@@ -45,6 +45,13 @@ export interface StubOptions {
   pause?: (ms: number) => Promise<void>;
   /** Operations the session does not report; see `stub-api/capabilities.ts`. */
   without?: readonly string[];
+  /**
+   * Holds the first stage of a run until the test calls `release()`. The stub
+   * ignores it: its run waits for its clock, which a long poll moves. The real
+   * server puts its fake harness on a pipe, so a test does not depend on how
+   * fast the harness ends a run.
+   */
+  hold?: boolean;
 }
 
 export interface RunningStub {

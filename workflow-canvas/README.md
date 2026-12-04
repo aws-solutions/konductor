@@ -121,7 +121,8 @@ run by polling `GET /api/runs/{id}`, or with the long poll of
 `GET /api/runs/{id}/events`: numbered events for stage changes, the end of the
 run and console lines. A client resumes from the last number it read. Console
 lines are live only: the server keeps at most the last 1000 of a run, while the
-run is active and for 60 seconds after `run_finished`, and never stores them.
+run is active and for up to 60 seconds after `run_finished` (for at most 4 finished
+runs), and never stores them.
 `GET /api/runs` lists the runs of the workflow, newest first, with each run's
 start time, status and goal (cut to the goal limit, with `goal_truncated`
 saying so). The session response also says which
@@ -443,17 +444,21 @@ The fixtures of the stub are put into the real server: an `untrusted` root has n
 process that holds the workspace lock, a blocked stage is a fake reply that ends it badly, and a missing harness is
 one that is not on the `PATH`. A root with no file starts with a placeholder that the test removes once the server is
 up, because `flow view` of a name with no file is a usage error. Run it with `TMPDIR` set to a folder outside your home
-folder, since a scratch project there can see the agent files of the home folder above it. Of the 1082 tests, 978 pass
-and 104 are skipped (`test-support/real-server-skips.ts` names each opt-in skip and why). The skips are 14 tests that
+folder, since a scratch project there can see the agent files of the home folder above it. Of the 1082 tests, 993 pass
+and 89 are skipped (`test-support/real-server-skips.ts` names each opt-in skip and why). A test that follows a run
+starts it with `useStub({ hold: true })`: the real server holds the first stage of its fake script on a pipe until
+`release()` writes to it, so the test does not depend on how fast the fake harness ends a run, and the stub ignores
+the option. The skips are 14 tests that
 read the stub's clock, ids or start times, expect the stub's harness `kiro-cli`, compare message prose or the launch
 window, or ask for `/` to be a 404 (the real server serves the page there); 3 tests of blocked reasons that the first
-release cannot produce; 3 tests of the stub's reusable launch code; 17 tests of `getRunEvents`; 14 tests of an engine
+release cannot produce; 3 tests of the stub's reusable launch code; 2 tests of `getRunEvents` that read the 60 second
+keep time of console lines, which the Rust tests pin with a clock they move; 14 tests of an engine
 feature that has not landed (12 need the data-between-stages keys, slice 2: declared params and outputs, and 2 need the
 check keys, slice 3a, and the slice that lands removes each skip); 35 tests of the workflow library (`GET
 /api/library`, `GET /api/library/{name}` and `POST /api/library/{name}/copy`); and 18 tests of `createWorkflow`
-(`POST /api/workflows`), which the real server has no route for. The server does not serve `getRunEvents`, the three
-operations of the library or `createWorkflow`, so `capabilities` lists the other 8 of the 13 operations of the
-contract, and the server answers each of those. Without the variable all 1082 run on the stub.
+(`POST /api/workflows`), which the real server has no route for. The server does not serve the three operations of the
+library or `createWorkflow`, so `capabilities` lists the other 9 of the 13 operations of the contract, and the server
+answers each of those. Without the variable all 1082 run on the stub.
 
 The page reads that list and greys what the server has not got, rather than showing the server's own 404 sentence,
 "There is no such path.", to a person who has no idea what a path is. The Library and **New recipe** are covered in

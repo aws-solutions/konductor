@@ -17,11 +17,14 @@ use std::time::{Duration, Instant};
 
 use common::TempDir;
 use workflow_adapters::canvas::{
-    CanvasConfig, CanvasServer, RunEntry, StartRefusal, StartRequest, StartedRun,
+    CanvasConfig, CanvasServer, RunEntry, StartRefusal, StartRequest, StartedRun, MAX_WAITS_IN_ALL,
+    MAX_WAITS_PER_RUN,
 };
 use workflow_adapters::fake_harness::Entry;
 use workflow_adapters::process::current_owner;
+use workflow_adapters::run_events::{test_hooks, RunEvents};
 use workflow_adapters::run_lock::Peek;
+use workflow_adapters::EventSink;
 use workflow_adapters::{
     FakeHarness, FileRunLock, FileRunStore, FileSource, FileTrustStore, Scope, Script,
     SimulatedClock, SystemClock, SystemLauncher,
@@ -113,6 +116,10 @@ struct TestEntry {
     /// A start waits here for a unit before it does anything, so that a request stays at work as long as a test
     /// wants. `None` does not wait.
     start_gate: Option<Arc<Mutex<mpsc::Receiver<()>>>>,
+    /// Told when a start has reached its gate, which is while the server holds its lock for starts.
+    start_entered: Mutex<Option<mpsc::Sender<()>>>,
+    /// The lines that the first stage prints. `None` is the two lines of the stub.
+    console: Mutex<Option<Vec<String>>>,
 }
 
 impl TestEntry {
@@ -127,6 +134,9 @@ impl TestEntry {
 
 impl RunEntry for TestEntry {
     fn start(&self, request: &StartRequest) -> Result<StartedRun, StartRefusal> {
+        if let Some(entered) = self.start_entered.lock().unwrap().take() {
+            let _ = entered.send(());
+        }
         if let Some(gate) = &self.start_gate {
             let _ = gate.lock().unwrap().recv();
         }
@@ -149,8 +159,9 @@ impl RunEntry for TestEntry {
         }
         let workflow = request.checked.workflow.clone().unwrap();
         let prepared = prepare(workflow, Some(request.goal), &BTreeMap::new()).unwrap();
-        let mut store =
-            FileRunStore::open(&self.project).map_err(|error| StartRefusal::Storage(error.0))?;
+        let mut store = FileRunStore::open(&self.project)
+            .map_err(|error| StartRefusal::Storage(error.0))?
+            .with_sink(request.events.clone());
         let mut lock = FileRunLock::new(&self.project);
         let mut launcher = SystemLauncher::new();
         let started = start(
@@ -170,8 +181,12 @@ impl RunEntry for TestEntry {
             workflow_core::runner::StartError::Port(error) => StartRefusal::Storage(error.0),
         })?;
         let run_id = started.run.run_id.clone();
+        let taps = request
+            .events
+            .taps(&run_id, vec!["write".to_string(), "review".to_string()]);
         let hold = self.hold.clone();
         let live = self.live.clone();
+        let console = self.console.lock().unwrap().clone();
         let cwd = self.project.to_string_lossy().into_owned();
         let handle = std::thread::spawn(move || {
             let mut script = Script::default();
@@ -179,10 +194,9 @@ impl RunEntry for TestEntry {
                 script.stages.insert(
                     stage.to_string(),
                     Entry {
-                        reply: SUCCESS.to_string(),
-                        exit_status: 0,
-                        duration_ms: 0,
                         wait_for: if n == 0 { hold.clone() } else { None },
+                        console: if n == 0 { console.clone() } else { None },
+                        ..Entry::new(SUCCESS)
                     },
                 );
             }
@@ -193,7 +207,9 @@ impl RunEntry for TestEntry {
                     launcher: SystemLauncher::new(),
                     cwd,
                 }),
-                None => Box::new(FakeHarness::new(script, Rc::clone(&clock))),
+                None => {
+                    Box::new(FakeHarness::new(script, Rc::clone(&clock)).with_console(Some(taps)))
+                }
             };
             let mut run = started.run;
             let _ = execute(
@@ -215,6 +231,7 @@ struct Fixture {
     home: TempDir,
     _page: TempDir,
     entry: Arc<TestEntry>,
+    clock: Arc<TestClock>,
     server: Option<CanvasServer>,
     port: u16,
     token: Option<String>,
@@ -228,10 +245,23 @@ fn fixture_with(hold: Option<PathBuf>, live: Option<Live>) -> Fixture {
     build_fixture(hold, live, None)
 }
 
+/// How often a poll that waits checks its owner, in a test that does not care.
+const OWNER_CHECK: Duration = Duration::from_millis(50);
+
 fn build_fixture(
     hold: Option<PathBuf>,
     live: Option<Live>,
     start_gate: Option<Arc<Mutex<mpsc::Receiver<()>>>>,
+) -> Fixture {
+    build_fixture_checking(hold, live, start_gate, OWNER_CHECK)
+}
+
+/// A fixture whose polls check their owner every `owner_check`: a test sets it high to see what else wakes a poll.
+fn build_fixture_checking(
+    hold: Option<PathBuf>,
+    live: Option<Live>,
+    start_gate: Option<Arc<Mutex<mpsc::Receiver<()>>>>,
+    owner_check: Duration,
 ) -> Fixture {
     let project = TempDir::new("canvas-project");
     let home = TempDir::new("canvas-home");
@@ -250,19 +280,17 @@ fn build_fixture(
         live,
         harness_missing: AtomicBool::new(false),
         start_gate,
+        start_entered: Mutex::new(None),
+        console: Mutex::new(None),
     });
-    let server = CanvasServer::start(CanvasConfig {
-        root: "hello".to_string(),
-        source: FileSource::under(project.path()),
-        scope: Scope::Project,
-        project_root: project.path().to_path_buf(),
-        harness: "fake".to_string(),
-        konductor_version: "1.2.3-test".to_string(),
-        page_dir: page.path().to_path_buf(),
-        launch_code: CODE.to_string(),
-        entry: entry.clone(),
-        clock: Arc::new(SystemClock),
-    })
+    let clock = Arc::new(TestClock::default());
+    let server = CanvasServer::start(config_of(
+        project.path(),
+        page.path(),
+        entry.clone(),
+        clock.clone(),
+        owner_check,
+    ))
     .expect("the server starts");
     let port = server.port();
     Fixture {
@@ -270,9 +298,54 @@ fn build_fixture(
         home,
         _page: page,
         entry,
+        clock,
         server: Some(server),
         port,
         token: None,
+    }
+}
+
+/// The wall clock plus a time that a test adds by hand, so a test can say that a minute has passed.
+#[derive(Debug, Default)]
+struct TestClock {
+    added_ms: std::sync::atomic::AtomicU64,
+}
+
+impl TestClock {
+    fn advance(&self, ms: u64) {
+        self.added_ms.fetch_add(ms, Ordering::SeqCst);
+    }
+}
+
+impl workflow_core::ports::Clock for TestClock {
+    fn now_ms(&self) -> u64 {
+        workflow_core::ports::Clock::now_ms(&SystemClock) + self.added_ms.load(Ordering::SeqCst)
+    }
+}
+
+fn config_of(
+    project: &Path,
+    page: &Path,
+    entry: Arc<TestEntry>,
+    clock: Arc<TestClock>,
+    owner_check: Duration,
+) -> CanvasConfig {
+    CanvasConfig {
+        root: "hello".to_string(),
+        source: FileSource::under(project),
+        scope: Scope::Project,
+        project_root: project.to_path_buf(),
+        harness: "fake".to_string(),
+        konductor_version: "1.2.3-test".to_string(),
+        page_dir: page.to_path_buf(),
+        launch_code: CODE.to_string(),
+        entry,
+        clock,
+        // A short tick, so that a poll that waits notices an event and an owner that died soon. No test waits on it.
+        wait_tick: Duration::from_millis(10),
+        owner_check,
+        max_waits_per_run: MAX_WAITS_PER_RUN,
+        max_waits_in_all: MAX_WAITS_IN_ALL,
     }
 }
 
@@ -314,8 +387,20 @@ impl Reply {
 /// Sends raw bytes and reads the answer to the end.
 fn raw(port: u16, request: &[u8]) -> Reply {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    // A call is answered in a few seconds, and a poll in its `wait` and a few more. A server that does not answer is a
+    // red test at that time and not a test that hangs.
+    let text = String::from_utf8_lossy(request);
+    let wait = text
+        .split_once("wait=")
+        .map(|(_, rest)| {
+            rest.chars()
+                .take_while(char::is_ascii_digit)
+                .collect::<String>()
+        })
+        .and_then(|digits| digits.parse::<u64>().ok())
+        .unwrap_or(0);
     stream
-        .set_read_timeout(Some(Duration::from_secs(10)))
+        .set_read_timeout(Some(Duration::from_secs(5 + wait)))
         .unwrap();
     let _ = stream.write_all(request);
     let mut bytes = Vec::new();
@@ -379,19 +464,13 @@ fn signed_in() -> Fixture {
 }
 
 fn signed_in_with(hold: Option<PathBuf>) -> Fixture {
-    let mut f = fixture(hold);
-    let reply = call(
-        &f,
-        "POST",
-        "/api/session",
-        Some(&format!("{{\"code\":\"{CODE}\"}}")),
-    );
-    assert_eq!(reply.status, 200, "{}", reply.body);
-    f.token = reply
-        .json()
-        .get("token")
-        .and_then(Json::as_str)
-        .map(str::to_string);
+    signed_in_checking(hold, OWNER_CHECK)
+}
+
+/// [`signed_in_with`] whose polls check their owner every `owner_check`.
+fn signed_in_checking(hold: Option<PathBuf>, owner_check: Duration) -> Fixture {
+    let mut f = build_fixture_checking(hold, None, None, owner_check);
+    sign_in(&mut f);
     f
 }
 
@@ -449,9 +528,6 @@ struct OtherOwner(Child);
 
 impl OtherOwner {
     fn start(project: &Path, run_id: &str) -> OtherOwner {
-        let mut store = FileRunStore::open(project).unwrap();
-        let _ = &mut store;
-        let lock = FileRunLock::new(project);
         let record = LockRecord {
             owner: Owner {
                 pid: 1,
@@ -459,7 +535,15 @@ impl OtherOwner {
             },
             run_id: run_id.to_string(),
         };
-        fs::write(lock.path(), record.to_text()).unwrap();
+        OtherOwner::start_with_text(project, &record.to_text())
+    }
+
+    /// Holds the lock with `text` as the record in the lock file.
+    fn start_with_text(project: &Path, text: &str) -> OtherOwner {
+        let mut store = FileRunStore::open(project).unwrap();
+        let _ = &mut store;
+        let lock = FileRunLock::new(project);
+        fs::write(lock.path(), text).unwrap();
         // One process holds the lock: the shell opens the file, takes the lock on it and becomes `sleep`.
         let child = Command::new("sh")
             .arg("-c")
@@ -1302,13 +1386,18 @@ fn the_session_says_which_server_it_is_what_it_serves_and_its_limits() {
 }
 
 /// What the server answers on each operation of the contract that it serves, with the method and path.
-const SERVED: [(&str, &str, &str); 8] = [
+const SERVED: [(&str, &str, &str); 9] = [
     ("createSession", "POST", "/api/session"),
     ("getWorkflow", "GET", "/api/workflow"),
     ("saveWorkflow", "PUT", "/api/workflow"),
     ("checkWorkflow", "POST", "/api/validate"),
     ("startRun", "POST", "/api/run"),
     ("getRun", "GET", "/api/runs/20261024-0412-a7b3c"),
+    (
+        "getRunEvents",
+        "GET",
+        "/api/runs/20261024-0412-a7b3c/events",
+    ),
     ("listAgents", "GET", "/api/agents"),
     ("listRuns", "GET", "/api/runs"),
 ];
@@ -1335,11 +1424,7 @@ fn the_capabilities_are_the_operations_that_the_server_answers_and_no_others() {
         assert_ne!(answer.status, 405, "{id} takes {method}");
         assert_ne!(answer.status, 401, "{id} is behind the token it was given");
     }
-    // An operation that is not listed is not answered: not the events of a run, and not the three of the library.
-    assert_eq!(
-        call(&f, "GET", "/api/runs/20261024-0412-a7b3c/events", None).code(),
-        "not_found"
-    );
+    // An operation that is not listed is not answered: not the three of the library.
     for (method, path, body) in [
         ("GET", "/api/library", None),
         ("GET", "/api/library/hello", None),
@@ -2196,7 +2281,7 @@ fn a_second_run_is_refused_while_the_first_holds_the_lock() {
         Some(run_id.as_str())
     );
     // Release the session, and the run ends.
-    fs::write(&fifo, "go").unwrap();
+    release_pipe(&fifo);
     wait_for_status(&f, &run_id, "passed");
 }
 
@@ -2875,7 +2960,7 @@ fn listruns_shows_the_run_that_is_active_as_running_and_a_run_started_by_the_api
     assert_eq!(field(&rows[0], "status"), "running");
     assert_eq!(field(&rows[0], "goal"), "Say it twice");
     // Let the run end, so the server can stop.
-    fs::write(&fifo, "go").unwrap();
+    release_pipe(&fifo);
     wait_for_status(&f, &run_id, "passed");
 }
 
@@ -2977,6 +3062,1816 @@ fn getrun_in_a_project_that_never_ran_anything_makes_no_folder() {
         "not_found"
     );
     assert!(!f.project.path().join(".konductor/runs").exists());
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// getRunEvents
+
+fn get_at(port: u16, token: &str, path: &str) -> Reply {
+    let head = format!(
+        "GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAuthorization: Bearer {token}\r\n\r\n"
+    );
+    raw(port, head.as_bytes())
+}
+
+fn events_in(reply: &Reply) -> Vec<Json> {
+    reply
+        .json()
+        .get("events")
+        .and_then(Json::as_array)
+        .expect("events")
+        .to_vec()
+}
+
+fn seq_of(event: &Json) -> u64 {
+    event.get("seq").and_then(Json::as_u64).expect("seq")
+}
+
+fn kind_of(event: &Json) -> String {
+    let kind = event.get("type").and_then(Json::as_str).expect("type");
+    match (kind, event.get("status").and_then(Json::as_str)) {
+        ("stage_state", Some(status)) => format!(
+            "{} {status}",
+            event.get("stage").and_then(Json::as_str).unwrap_or("")
+        ),
+        ("console", _) => format!(
+            "console {} {}",
+            event.get("stage").and_then(Json::as_str).unwrap_or(""),
+            event.get("n").and_then(Json::as_u64).unwrap_or(0)
+        ),
+        (kind, Some(status)) => format!("{kind} {status}"),
+        (kind, None) => kind.to_string(),
+    }
+}
+
+fn next_of(reply: &Reply) -> u64 {
+    reply
+        .json()
+        .get("next")
+        .and_then(Json::as_u64)
+        .expect("next")
+}
+
+fn finished_of(reply: &Reply) -> bool {
+    reply.json().get("finished") == Some(&Json::Bool(true))
+}
+
+fn events_path(run_id: &str, query: &str) -> String {
+    format!("/api/runs/{run_id}/events{query}")
+}
+
+/// Waits for `count` polls to be waiting. The count comes from the server and nothing sleeps: the loop gives up the
+/// processor between looks and ends at a deadline.
+fn await_waiting(f: &Fixture, count: usize) {
+    let server = f.server.as_ref().expect("a server");
+    let until = Instant::now() + Duration::from_secs(20);
+    while server.waiting_polls() != count {
+        assert!(
+            Instant::now() < until,
+            "{} polls wait, not {count}",
+            server.waiting_polls()
+        );
+        std::thread::yield_now();
+    }
+}
+
+/// Writes to the pipe that a run waits on. The open does not block: a run that never reached the pipe, as when a poll or
+/// a start is broken, is a red test after a few seconds and not a hang.
+fn release_pipe(fifo: &Path) {
+    use std::os::unix::fs::OpenOptionsExt;
+    let until = Instant::now() + Duration::from_secs(10);
+    loop {
+        match fs::OpenOptions::new()
+            .write(true)
+            .custom_flags(libc::O_NONBLOCK)
+            .open(fifo)
+        {
+            Ok(mut pipe) => return pipe.write_all(b"go").unwrap(),
+            Err(error) if error.raw_os_error() == Some(libc::ENXIO) => {
+                assert!(Instant::now() < until, "nothing reads the pipe");
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            Err(error) => panic!("{error}"),
+        }
+    }
+}
+
+/// A run held on its first stage by a pipe. The fake harness has printed nothing and passed nothing until the pipe is
+/// written to, whatever the speed of the machine.
+struct Held {
+    f: Fixture,
+    fifo: PathBuf,
+    run_id: String,
+    _dir: TempDir,
+}
+
+/// A test that fails while the run is on its pipe must not leave it there: the pipe is written to when the test ends,
+/// without waiting for a reader, so the run ends and the server stops in its own time and not at the grace period.
+impl Drop for Held {
+    fn drop(&mut self) {
+        use std::os::unix::fs::OpenOptionsExt;
+        if let Ok(mut pipe) = fs::OpenOptions::new()
+            .write(true)
+            .custom_flags(libc::O_NONBLOCK)
+            .open(&self.fifo)
+        {
+            let _ = pipe.write_all(b"go");
+        }
+    }
+}
+
+impl Held {
+    fn release(&self) {
+        release_pipe(&self.fifo);
+    }
+
+    fn token(&self) -> String {
+        self.f.token.clone().unwrap()
+    }
+
+    fn poll(&self, query: &str) -> Reply {
+        call(&self.f, "GET", &events_path(&self.run_id, query), None)
+    }
+}
+
+fn held() -> Held {
+    let dir = TempDir::new("canvas-events-hold");
+    let fifo = dir.path().join("hold");
+    assert!(Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap()
+        .success());
+    // The owner check is a minute away, so only a stored event or a line wakes a poll: a poll that is not woken by one
+    // answers a minute late and the test fails. The tests of a dead owner use the short check.
+    let f = signed_in_checking(Some(fifo.clone()), Duration::from_secs(60));
+    trust(&f);
+    let first = call(&f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(first.status, 202);
+    let run_id = first
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    let held = Held {
+        f,
+        fifo,
+        run_id,
+        _dir: dir,
+    };
+    // The first event is written just after the state, so the first call waits for it and gives it.
+    let first = held.poll("?wait=5");
+    assert_eq!(events_in(&first).len(), 1, "{}", first.body);
+    held
+}
+
+/// Reads the events of a run to the end, in calls that wait up to 5 seconds, and checks what each answer says on the
+/// way: the numbers rise by one, and `finished` is true only in the answer that holds `run_finished`. A run that has
+/// not ended in 20 calls is a failed test and not a loop with no end.
+fn follow(port: u16, token: &str, run_id: &str) -> Vec<Json> {
+    let mut all: Vec<Json> = Vec::new();
+    let mut after = 0;
+    for _call in 0..MOST_FOLLOW_CALLS {
+        let reply = get_at(
+            port,
+            token,
+            &events_path(run_id, &format!("?after={after}&wait=5")),
+        );
+        assert_eq!(reply.status, 200, "{}", reply.body);
+        let events = events_in(&reply);
+        let ends = events
+            .iter()
+            .any(|e| kind_of(e).starts_with("run_finished"));
+        assert_eq!(finished_of(&reply), ends, "{}", reply.body);
+        for event in events {
+            if let Some(last) = all.last() {
+                assert!(seq_of(&event) > seq_of(last), "{}", reply.body);
+            }
+            all.push(event);
+        }
+        after = next_of(&reply);
+        if finished_of(&reply) {
+            return all;
+        }
+    }
+    panic!(
+        "the run did not end in {MOST_FOLLOW_CALLS} calls: {} events",
+        all.len()
+    );
+}
+
+/// The most calls that [`follow`] makes. A run of the tests has about ten events.
+const MOST_FOLLOW_CALLS: usize = 20;
+
+/// Makes a run folder with the state of a run that `write` and `review` have these statuses in. The owner is a process
+/// that does not exist. `logged` writes the state through a store, which logs its events, and not, writes the file alone.
+fn put_run(project: &Path, stages: [StageStatus; 2], status: RunStatus, logged: bool) -> String {
+    put_run_with(project, stages, status, logged, None)
+}
+
+/// [`put_run`] with the hub of a server as the sink of the store that writes the state, which a run of that server has.
+fn put_run_with(
+    project: &Path,
+    stages: [StageStatus; 2],
+    status: RunStatus,
+    logged: bool,
+    hub: Option<Arc<RunEvents>>,
+) -> String {
+    let mut store = FileRunStore::open(project).unwrap();
+    if let Some(hub) = hub {
+        store = store.with_sink(hub);
+    }
+    let run_id = store.reserve("20261024-0412").unwrap();
+    let finished = status != RunStatus::Running;
+    let run = Run {
+        run_id: run_id.clone(),
+        workflow: "hello".to_string(),
+        harness: "fake".to_string(),
+        goal: "Say hello".to_string(),
+        status,
+        started_at: 1_700_000_000_000,
+        finished_at: finished.then_some(1_700_000_050_000),
+        exit_code: finished.then_some(u8::from(status == RunStatus::Halted)),
+        stages: ["write", "review"]
+            .iter()
+            .zip(stages)
+            .map(|(name, status)| StageState {
+                name: name.to_string(),
+                status,
+                reported_outputs: Vec::new(),
+            })
+            .collect(),
+        checks: BTreeMap::new(),
+        owner: Owner {
+            pid: 4_000_000,
+            started: "2026-01-01T00:00:00Z".to_string(),
+        },
+        session_group: None,
+    };
+    if logged {
+        store.write_state(&run_id, &run.to_text()).unwrap();
+    } else {
+        let path = project
+            .join(".konductor/runs")
+            .join(&run_id)
+            .join("state.json");
+        fs::write(path, run.to_text()).unwrap();
+    }
+    run_id
+}
+
+fn events_file(project: &Path, run_id: &str) -> PathBuf {
+    project
+        .join(".konductor/runs")
+        .join(run_id)
+        .join("events.jsonl")
+}
+
+#[test]
+fn events_are_listed_in_capabilities_and_answer_on_their_path() {
+    let _serial = one_at_a_time();
+    let mut f = fixture(None);
+    let json = session_of(&mut f);
+    let listed: Vec<&str> = json
+        .get("capabilities")
+        .and_then(Json::as_array)
+        .unwrap()
+        .iter()
+        .filter_map(Json::as_str)
+        .collect();
+    assert!(listed.contains(&"getRunEvents"), "{listed:?}");
+    let reply = call(&f, "GET", &events_path("20261024-0412-a7b3c", ""), None);
+    assert_eq!(
+        (reply.status, reply.code().as_str()),
+        (404, "not_found"),
+        "{}",
+        reply.body
+    );
+    assert_eq!(
+        reply.json().get("error").and_then(Json::as_str),
+        Some("There is no run with this id.")
+    );
+}
+
+#[test]
+fn events_check_the_guards_in_the_order_of_the_contract() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let path = events_path("20261024-0412-a7b3c", "?after=x");
+    let code = |reply: Reply| (reply.status, reply.code());
+    // Host, then the method, then Origin, then the token, and the query last of these.
+    let bad_host = call_with(&f, "GET", &path, None, &|name, v| {
+        (name != "Host")
+            .then_some(v)
+            .or(Some("evil.example".to_string()))
+    });
+    assert_eq!(code(bad_host), (403, "forbidden_host".to_string()));
+    let post = call(&f, "POST", &path, Some("{}"));
+    assert_eq!(post.status, 405);
+    assert_eq!(post.header("allow"), Some("GET"));
+    let cross_site = {
+        let head = format!(
+            "GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nOrigin: http://evil.example\r\nAuthorization: Bearer {}\r\n\r\n",
+            f.port,
+            f.token.clone().unwrap()
+        );
+        raw(f.port, head.as_bytes())
+    };
+    assert_eq!(code(cross_site), (403, "forbidden_origin".to_string()));
+    let no_token = call_with(&f, "GET", &path, None, &|name, v| {
+        (name != "Authorization").then_some(v)
+    });
+    assert_eq!(code(no_token), (401, "unauthorized".to_string()));
+    // With everything right, the query is checked next.
+    assert_eq!(
+        code(call(&f, "GET", &path, None)),
+        (400, "bad_request".to_string())
+    );
+}
+
+#[test]
+fn events_check_the_query_then_the_run_then_after() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let unknown = "20261024-0412-a7b3c";
+    // The query comes before the run.
+    let reply = call(&f, "GET", &events_path(unknown, "?wait=26"), None);
+    assert_eq!((reply.status, reply.code().as_str()), (400, "bad_request"));
+    assert_eq!(
+        reply.json().get("error").and_then(Json::as_str),
+        Some("`wait` is not valid.")
+    );
+    // Then the run, for a run that is not there and for an id that is no id.
+    for id in [unknown, "not-a-run-id", "20261024-0412-A7B3C"] {
+        let reply = call(&f, "GET", &events_path(id, "?after=99"), None);
+        assert_eq!(
+            (reply.status, reply.code().as_str()),
+            (404, "not_found"),
+            "{id}"
+        );
+    }
+    // Then `after` against the run.
+    let run_id = put_run(
+        f.project.path(),
+        [StageStatus::Running, StageStatus::Pending],
+        RunStatus::Running,
+        true,
+    );
+    let _owner = OtherOwner::start(f.project.path(), &run_id);
+    let past = call(&f, "GET", &events_path(&run_id, "?after=2"), None);
+    assert_eq!((past.status, past.code().as_str()), (400, "bad_request"));
+    assert_eq!(
+        past.json().get("error").and_then(Json::as_str),
+        Some("`after` is past the last event of the run.")
+    );
+    assert_eq!(
+        call(&f, "GET", &events_path(&run_id, "?after=1"), None).status,
+        200
+    );
+}
+
+#[test]
+fn events_refuse_an_after_or_a_wait_that_is_not_a_whole_number_in_range_or_is_given_twice() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let id = "20261024-0412-a7b3c";
+    for query in [
+        "?after=01",
+        "?after=-1",
+        "?after=%2B1",
+        "?after=1.5",
+        "?after=abc",
+        "?after=",
+        "?after=1e3",
+        "?after=99999999999999999",
+        "?after=1&after=2",
+        "?wait=26",
+        "?wait=01",
+        "?wait=-1",
+        "?wait=x",
+        "?wait=1&wait=2",
+    ] {
+        let reply = call(&f, "GET", &events_path(id, query), None);
+        assert_eq!(
+            (reply.status, reply.code().as_str()),
+            (400, "bad_request"),
+            "{query}"
+        );
+    }
+    // The edges of what is valid reach the run, which is not there.
+    for query in [
+        "",
+        "?after=0&wait=0",
+        "?after=9999999999999999&wait=25&other=1",
+    ] {
+        let reply = call(&f, "GET", &events_path(id, query), None);
+        assert_eq!(reply.status, 404, "{query}");
+    }
+}
+
+#[test]
+fn a_held_run_answers_at_once_with_its_running_event_and_no_more() {
+    let _serial = one_at_a_time();
+    let held = held();
+    let reply = held.poll("");
+    assert_eq!(reply.status, 200);
+    let events = events_in(&reply);
+    assert_eq!(events.len(), 1, "{}", reply.body);
+    assert_eq!(kind_of(&events[0]), "write running");
+    assert_eq!(
+        events[0].get("run_id").and_then(Json::as_str),
+        Some(held.run_id.as_str())
+    );
+    assert_eq!(
+        (seq_of(&events[0]), next_of(&reply), finished_of(&reply)),
+        (1, 1, false)
+    );
+    held.release();
+}
+
+#[test]
+fn a_poll_that_waits_is_answered_when_the_held_stage_is_released() {
+    let _serial = one_at_a_time();
+    let held = held();
+    let (port, token, id) = (held.f.port, held.token(), held.run_id.clone());
+    let poll =
+        std::thread::spawn(move || get_at(port, &token, &events_path(&id, "?after=1&wait=5")));
+    await_waiting(&held.f, 1);
+    held.release();
+    let reply = poll.join().unwrap();
+    let events = events_in(&reply);
+    assert!(!events.is_empty(), "{}", reply.body);
+    assert_eq!(seq_of(&events[0]), 2);
+    assert_eq!(kind_of(&events[0]), "console write 1");
+}
+
+/// The only thing that changes while the poll waits is the hub: a console line is numbered and the log does not grow,
+/// and the owner check is a minute away. A poll that does not watch the hub would answer when its wait ran out.
+#[test]
+fn a_waiting_poll_is_woken_by_a_new_console_line_alone() {
+    let _serial = one_at_a_time();
+    let held = held();
+    let hub = held.f.server.as_ref().unwrap().events();
+    let log = events_file(held.f.project.path(), &held.run_id);
+    let length_before = fs::metadata(&log).unwrap().len();
+    let (sender, receiver) = mpsc::channel();
+    let (port, token, id) = (held.f.port, held.token(), held.run_id.clone());
+    let poll = std::thread::spawn(move || {
+        let _ = sender.send(get_at(port, &token, &events_path(&id, "?after=1&wait=25")));
+    });
+    await_waiting(&held.f, 1);
+    hub.taps(
+        &held.run_id,
+        vec!["write".to_string(), "review".to_string()],
+    )
+    .tap("write")
+    .line("a live line");
+    let reply = receiver
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the poll woke for the line");
+    assert_eq!(kinds_of(&reply), ["console write 1"], "{}", reply.body);
+    assert_eq!(next_of(&reply), 2);
+    assert_eq!(
+        fs::metadata(&log).unwrap().len(),
+        length_before,
+        "the log did not grow, so only the hub can have woken the poll"
+    );
+    held.release();
+    poll.join().unwrap();
+}
+
+#[test]
+fn a_wait_that_runs_out_answers_with_no_events_and_the_same_next() {
+    let _serial = one_at_a_time();
+    let held = held();
+    let started = Instant::now();
+    let reply = held.poll("?after=1&wait=1");
+    assert!(
+        started.elapsed() >= Duration::from_millis(900),
+        "{:?}",
+        started.elapsed()
+    );
+    assert_eq!(
+        (
+            events_in(&reply).len(),
+            next_of(&reply),
+            finished_of(&reply)
+        ),
+        (0, 1, false)
+    );
+    held.release();
+}
+
+#[test]
+fn a_poll_on_a_finished_run_answers_at_once_whatever_its_wait() {
+    let _serial = one_at_a_time();
+    let held = held();
+    held.release();
+    let all = follow(held.f.port, &held.token(), &held.run_id);
+    let last = seq_of(all.last().unwrap());
+    let started = Instant::now();
+    let reply = held.poll(&format!("?after={last}&wait=25"));
+    assert!(
+        started.elapsed() < Duration::from_secs(5),
+        "{:?}",
+        started.elapsed()
+    );
+    assert_eq!(
+        (
+            events_in(&reply).len(),
+            next_of(&reply),
+            finished_of(&reply)
+        ),
+        (0, last, true)
+    );
+}
+
+#[test]
+fn a_follower_that_follows_to_the_end_reads_every_event_in_order() {
+    let _serial = one_at_a_time();
+    let held = held();
+    held.release();
+    let all = follow(held.f.port, &held.token(), &held.run_id);
+    let kinds: Vec<String> = all.iter().map(kind_of).collect();
+    assert_eq!(
+        kinds,
+        [
+            "write running",
+            "console write 1",
+            "console write 2",
+            "write passed",
+            "review running",
+            "console review 1",
+            "console review 2",
+            "review passed",
+            "run_finished passed"
+        ]
+    );
+    // With no line dropped, the numbers are one run of the whole numbers from 1.
+    let numbers: Vec<u64> = all.iter().map(seq_of).collect();
+    assert_eq!(numbers, (1..=9).collect::<Vec<u64>>());
+}
+
+#[test]
+fn a_follower_reads_the_lines_of_a_stage_before_run_finished() {
+    let _serial = one_at_a_time();
+    let held = held();
+    held.release();
+    let all = follow(held.f.port, &held.token(), &held.run_id);
+    let text = |e: &Json| {
+        e.get("text")
+            .and_then(Json::as_str)
+            .unwrap_or("")
+            .to_string()
+    };
+    let lines: Vec<(String, String)> = all
+        .iter()
+        .filter(|e| e.get("type").and_then(Json::as_str) == Some("console"))
+        .map(|e| (kind_of(e), text(e)))
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            (
+                "console write 1".to_string(),
+                "Working on the write stage.".to_string()
+            ),
+            (
+                "console write 2".to_string(),
+                "Writing the result of the write stage.".to_string()
+            ),
+            (
+                "console review 1".to_string(),
+                "Working on the review stage.".to_string()
+            ),
+            (
+                "console review 2".to_string(),
+                "Writing the result of the review stage.".to_string()
+            ),
+        ]
+    );
+    let finished_at = all
+        .iter()
+        .position(|e| kind_of(e).starts_with("run_finished"))
+        .unwrap();
+    let last_line = all
+        .iter()
+        .rposition(|e| kind_of(e).starts_with("console"))
+        .unwrap();
+    assert!(last_line < finished_at);
+}
+
+#[test]
+fn the_events_of_a_run_replay_to_what_getrun_says_at_each_step() {
+    let _serial = one_at_a_time();
+    let held = held();
+    let status_of = |held: &Held| -> BTreeMap<String, String> {
+        let run = call(&held.f, "GET", &format!("/api/runs/{}", held.run_id), None)
+            .json()
+            .get("run")
+            .cloned()
+            .unwrap();
+        let stages = run.get("stages").cloned().unwrap();
+        run.get("order")
+            .and_then(Json::as_array)
+            .unwrap()
+            .iter()
+            .filter_map(Json::as_str)
+            .map(|name| {
+                let status = stages
+                    .get(name)
+                    .and_then(|s| s.get("status"))
+                    .and_then(Json::as_str);
+                (name.to_string(), status.unwrap_or("").to_string())
+            })
+            .collect()
+    };
+    let replayed = |events: &[Json]| -> BTreeMap<String, String> {
+        let mut map: BTreeMap<String, String> = ["write", "review"]
+            .iter()
+            .map(|n| (n.to_string(), "pending".to_string()))
+            .collect();
+        for e in events {
+            if e.get("type").and_then(Json::as_str) == Some("stage_state") {
+                map.insert(
+                    e.get("stage").and_then(Json::as_str).unwrap().to_string(),
+                    e.get("status").and_then(Json::as_str).unwrap().to_string(),
+                );
+            }
+        }
+        map
+    };
+    let first = events_in(&held.poll(""));
+    assert_eq!(replayed(&first), status_of(&held));
+    held.release();
+    let all = follow(held.f.port, &held.token(), &held.run_id);
+    wait_for_status(&held.f, &held.run_id, "passed");
+    assert_eq!(replayed(&all), status_of(&held));
+}
+
+#[test]
+fn two_polls_wait_and_the_others_are_answered_at_once() {
+    let _serial = one_at_a_time();
+    let held = held();
+    let (sender, receiver) = mpsc::channel();
+    let polls: Vec<_> = (0..5)
+        .map(|_| {
+            let (port, token, id, sender) = (
+                held.f.port,
+                held.token(),
+                held.run_id.clone(),
+                sender.clone(),
+            );
+            std::thread::spawn(move || {
+                let _ = sender.send(get_at(port, &token, &events_path(&id, "?after=1&wait=25")));
+            })
+        })
+        .collect();
+    for _ in 0..3 {
+        let reply = receiver
+            .recv_timeout(Duration::from_secs(10))
+            .expect("three answer at once");
+        assert_eq!(
+            (
+                events_in(&reply).len(),
+                next_of(&reply),
+                finished_of(&reply)
+            ),
+            (0, 1, false)
+        );
+    }
+    assert_eq!(held.f.server.as_ref().unwrap().waiting_polls(), 2);
+    assert!(receiver.try_recv().is_err(), "a fourth poll answered");
+    held.release();
+    for _ in 0..2 {
+        let reply = receiver
+            .recv_timeout(Duration::from_secs(10))
+            .expect("the two that waited");
+        assert!(!events_in(&reply).is_empty());
+    }
+    for poll in polls {
+        poll.join().unwrap();
+    }
+}
+
+#[test]
+fn an_honest_call_is_answered_while_two_polls_wait() {
+    let _serial = one_at_a_time();
+    let held = held();
+    let (sender, receiver) = mpsc::channel();
+    let polls: Vec<_> = (0..32)
+        .map(|_| {
+            let (port, token, id, sender) = (
+                held.f.port,
+                held.token(),
+                held.run_id.clone(),
+                sender.clone(),
+            );
+            std::thread::spawn(move || {
+                let _ = sender.send(get_at(port, &token, &events_path(&id, "?after=1&wait=25")));
+            })
+        })
+        .collect();
+    for _ in 0..30 {
+        let reply = receiver
+            .recv_timeout(Duration::from_secs(20))
+            .expect("thirty answer at once");
+        assert_eq!(reply.status, 200);
+    }
+    assert_eq!(held.f.server.as_ref().unwrap().waiting_polls(), 2);
+    let started = Instant::now();
+    assert_eq!(call(&held.f, "GET", "/api/workflow", None).status, 200);
+    assert_eq!(
+        call(&held.f, "GET", &format!("/api/runs/{}", held.run_id), None).status,
+        200
+    );
+    assert!(
+        started.elapsed() < Duration::from_secs(2),
+        "{:?}",
+        started.elapsed()
+    );
+    assert!(TcpStream::connect(("127.0.0.1", held.f.port)).is_ok());
+    held.release();
+    for poll in polls {
+        poll.join().unwrap();
+    }
+}
+
+#[test]
+fn a_poll_gives_its_place_back_when_it_ends_by_answer_by_time_or_by_the_client_leaving() {
+    let _serial = one_at_a_time();
+    let held = held();
+    // By time.
+    held.poll("?after=1&wait=1");
+    assert_eq!(held.f.server.as_ref().unwrap().waiting_polls(), 0);
+    // By the client leaving: its socket is closed after the poll began to wait.
+    let mut stream = TcpStream::connect(("127.0.0.1", held.f.port)).unwrap();
+    let request = format!(
+        "GET {} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAuthorization: Bearer {}\r\n\r\n",
+        events_path(&held.run_id, "?after=1&wait=25"),
+        held.f.port,
+        held.token()
+    );
+    stream.write_all(request.as_bytes()).unwrap();
+    await_waiting(&held.f, 1);
+    drop(stream);
+    await_waiting(&held.f, 0);
+    // By an answer.
+    let (port, token, id) = (held.f.port, held.token(), held.run_id.clone());
+    let poll =
+        std::thread::spawn(move || get_at(port, &token, &events_path(&id, "?after=1&wait=25")));
+    await_waiting(&held.f, 1);
+    held.release();
+    poll.join().unwrap();
+    assert_eq!(held.f.server.as_ref().unwrap().waiting_polls(), 0);
+    // Each place came back: two polls wait again on a new run once this one ends.
+    wait_for_status(&held.f, &held.run_id, "passed");
+}
+
+#[test]
+fn a_client_that_half_closes_after_its_request_still_gets_its_answer() {
+    let _serial = one_at_a_time();
+    let held = held();
+    let mut stream = TcpStream::connect(("127.0.0.1", held.f.port)).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .unwrap();
+    let request = format!(
+        "GET {} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAuthorization: Bearer {}\r\n\r\n",
+        events_path(&held.run_id, "?after=1&wait=25"),
+        held.f.port,
+        held.token()
+    );
+    stream.write_all(request.as_bytes()).unwrap();
+    stream.shutdown(std::net::Shutdown::Write).unwrap();
+    let mut bytes = Vec::new();
+    let _ = stream.read_to_end(&mut bytes);
+    let text = String::from_utf8_lossy(&bytes);
+    assert!(text.starts_with("HTTP/1.1 200"), "{text}");
+    assert!(text.contains("\"events\":[]"), "{text}");
+    held.release();
+}
+
+#[test]
+fn a_poll_over_a_wait_limit_is_answered_at_once_with_no_extra_header() {
+    let _serial = one_at_a_time();
+    let held = held();
+    let polls: Vec<_> = (0..2)
+        .map(|_| {
+            let (port, token, id) = (held.f.port, held.token(), held.run_id.clone());
+            std::thread::spawn(move || get_at(port, &token, &events_path(&id, "?after=1&wait=25")))
+        })
+        .collect();
+    await_waiting(&held.f, 2);
+    let third = held.poll("?after=1&wait=25");
+    assert_eq!(third.status, 200);
+    assert_eq!(
+        (
+            events_in(&third).len(),
+            next_of(&third),
+            finished_of(&third)
+        ),
+        (0, 1, false)
+    );
+    assert!(third.header("retry-after").is_none());
+    held.release();
+    for poll in polls {
+        poll.join().unwrap();
+    }
+}
+
+#[test]
+fn a_poll_ends_when_the_server_stops() {
+    let _serial = one_at_a_time();
+    let mut held = held();
+    let (sender, receiver) = mpsc::channel();
+    let polls: Vec<_> = (0..2)
+        .map(|_| {
+            let (port, token, id, sender) = (
+                held.f.port,
+                held.token(),
+                held.run_id.clone(),
+                sender.clone(),
+            );
+            std::thread::spawn(move || {
+                let _ = sender.send(get_at(port, &token, &events_path(&id, "?after=1&wait=25")));
+            })
+        })
+        .collect();
+    await_waiting(&held.f, 2);
+    held.f.server.take().unwrap().stop(Duration::from_secs(1));
+    for _ in 0..2 {
+        let reply = receiver
+            .recv_timeout(Duration::from_secs(10))
+            .expect("a poll ended with the server");
+        assert_eq!(reply.status, 200);
+    }
+    held.release();
+    for poll in polls {
+        poll.join().unwrap();
+    }
+}
+
+#[test]
+fn the_last_thousand_lines_are_kept_and_the_answer_skips_the_seq_of_the_rest() {
+    let _serial = one_at_a_time();
+    let dir = TempDir::new("canvas-events-many");
+    let fifo = dir.path().join("hold");
+    assert!(Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap()
+        .success());
+    let f = signed_in_with(Some(fifo.clone()));
+    *f.entry.console.lock().unwrap() = Some((0..1200).map(|n| format!("line {n}")).collect());
+    trust(&f);
+    let first = call(&f, "POST", "/api/run", Some(run_body()));
+    let run_id = first
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    release_pipe(&fifo);
+    // Read from the start after the run has ended, so no line was read before the ring dropped it.
+    wait_for_status(&f, &run_id, "passed");
+    let all = follow(f.port, f.token.as_ref().unwrap(), &run_id);
+    let lines: Vec<&Json> = all
+        .iter()
+        .filter(|e| kind_of(e).starts_with("console write"))
+        .collect();
+    // The ring holds the last 1000 lines of the run: 1200 of `write` and 2 of `review` are 1202, and 202 are gone.
+    assert_eq!(lines.len(), 998);
+    let all_lines = all
+        .iter()
+        .filter(|e| kind_of(e).starts_with("console"))
+        .count();
+    assert_eq!(all_lines, 1000);
+    // Number 1 is `write running`, and the first 202 lines took 2 to 203.
+    assert_eq!(seq_of(lines[0]), 204);
+    assert_eq!(lines[0].get("n").and_then(Json::as_u64), Some(203));
+    assert_eq!(
+        lines[0].get("text").and_then(Json::as_str),
+        Some("line 202")
+    );
+}
+
+/// The state of a run as it is now, with the statuses of its two stages and its own status changed, written through a
+/// store that logs it, or as a file alone.
+fn rewrite_run(
+    project: &Path,
+    run_id: &str,
+    stages: [StageStatus; 2],
+    status: RunStatus,
+    hub: Option<Arc<RunEvents>>,
+    logged: bool,
+) {
+    let mut store = FileRunStore::existing(project).unwrap().unwrap();
+    if let Some(hub) = hub {
+        store = store.with_sink(hub);
+    }
+    let mut run = Run::from_text(&store.read_state(run_id).unwrap().unwrap()).unwrap();
+    for (state, status) in run.stages.iter_mut().zip(stages) {
+        state.status = status;
+    }
+    run.status = status;
+    if status != RunStatus::Running {
+        run.finished_at = Some(1_700_000_050_000);
+        run.exit_code = Some(u8::from(status == RunStatus::Halted));
+    }
+    if logged {
+        store.write_state(run_id, &run.to_text()).unwrap();
+    } else {
+        let path = project
+            .join(".konductor/runs")
+            .join(run_id)
+            .join("state.json");
+        fs::write(path, run.to_text()).unwrap();
+    }
+}
+
+fn sign_in(f: &mut Fixture) {
+    let reply = call(
+        f,
+        "POST",
+        "/api/session",
+        Some(&format!("{{\"code\":\"{CODE}\"}}")),
+    );
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    f.token = reply
+        .json()
+        .get("token")
+        .and_then(Json::as_str)
+        .map(str::to_string);
+}
+
+/// Stops the server and starts another on the same project, as a restart of `flow view` does. The old token is gone.
+fn restart(f: &mut Fixture) {
+    f.server.take().unwrap().stop(Duration::from_secs(5));
+    let config = config_of(
+        f.project.path(),
+        f._page.path(),
+        f.entry.clone(),
+        f.clock.clone(),
+        OWNER_CHECK,
+    );
+    let server = CanvasServer::start(config).expect("the server starts again");
+    f.port = server.port();
+    f.server = Some(server);
+    f.token = None;
+    sign_in(f);
+}
+
+fn kinds_of(reply: &Reply) -> Vec<String> {
+    events_in(reply).iter().map(kind_of).collect()
+}
+
+#[test]
+fn a_secret_looking_value_in_a_line_is_removed_and_a_long_line_is_cut() {
+    let _serial = one_at_a_time();
+    let dir = TempDir::new("canvas-events-secret");
+    let fifo = dir.path().join("hold");
+    assert!(Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap()
+        .success());
+    let f = signed_in_with(Some(fifo.clone()));
+    *f.entry.console.lock().unwrap() = Some(vec![
+        "key ghp_abcdefghijklmnopqrstuvwxyz0123456789 end".to_string(),
+        "word ".repeat(1900),
+    ]);
+    trust(&f);
+    let first = call(&f, "POST", "/api/run", Some(run_body()));
+    let run_id = first
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    release_pipe(&fifo);
+    wait_for_status(&f, &run_id, "passed");
+    let all = follow(f.port, f.token.as_ref().unwrap(), &run_id);
+    let text = |kind: &str| {
+        all.iter()
+            .find(|e| kind_of(e) == kind)
+            .and_then(|e| e.get("text").and_then(Json::as_str))
+            .map(str::to_string)
+            .unwrap_or_else(|| panic!("no {kind}"))
+    };
+    assert_eq!(text("console write 1"), "key (not shown) end");
+    assert_eq!(text("console write 2").len(), 8192);
+}
+
+#[test]
+fn console_lines_are_gone_sixty_seconds_after_run_finished() {
+    let _serial = one_at_a_time();
+    let held = held();
+    held.release();
+    wait_for_status(&held.f, &held.run_id, "passed");
+    let with_lines = follow(held.f.port, &held.token(), &held.run_id);
+    assert_eq!(with_lines.len(), 9);
+    // At 59 seconds the lines are still kept, and at 61 they are gone and their numbers are skipped.
+    held.f.clock.advance(59_000);
+    assert_eq!(follow(held.f.port, &held.token(), &held.run_id).len(), 9);
+    held.f.clock.advance(2_000);
+    let after = follow(held.f.port, &held.token(), &held.run_id);
+    let kinds: Vec<String> = after.iter().map(kind_of).collect();
+    assert_eq!(
+        kinds,
+        [
+            "write running",
+            "write passed",
+            "review running",
+            "review passed",
+            "run_finished passed"
+        ]
+    );
+    let numbers: Vec<u64> = after.iter().map(seq_of).collect();
+    assert_eq!(numbers, [1, 4, 5, 8, 9]);
+}
+
+#[test]
+fn a_follower_whose_lines_are_gone_gets_an_empty_finished_answer_and_not_a_400() {
+    let _serial = one_at_a_time();
+    let held = held();
+    // For a run that is still active, a number the run has not given out is a mistake.
+    let ahead = held.poll("?after=5");
+    assert_eq!((ahead.status, ahead.code().as_str()), (400, "bad_request"));
+    held.release();
+    wait_for_status(&held.f, &held.run_id, "passed");
+    follow(held.f.port, &held.token(), &held.run_id);
+    held.f.clock.advance(61_000);
+    // A follower that read lines which are gone is above the last stored number.
+    let reply = held.poll("?after=12&wait=25");
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    assert_eq!(
+        (
+            events_in(&reply).len(),
+            next_of(&reply),
+            finished_of(&reply)
+        ),
+        (0, 12, true)
+    );
+}
+
+#[test]
+fn an_answer_holds_at_most_one_mebibyte_of_events_and_the_rest_follows() {
+    let _serial = one_at_a_time();
+    let dir = TempDir::new("canvas-events-big");
+    let fifo = dir.path().join("hold");
+    assert!(Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap()
+        .success());
+    let f = signed_in_with(Some(fifo.clone()));
+    *f.entry.console.lock().unwrap() = Some((0..200).map(|_| "word ".repeat(1600)).collect());
+    trust(&f);
+    let first = call(&f, "POST", "/api/run", Some(run_body()));
+    let run_id = first
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    release_pipe(&fifo);
+    wait_for_status(&f, &run_id, "passed");
+    let (mut after, mut answers, mut biggest, mut lines) = (0, 0, 0, 0);
+    loop {
+        let reply = get_at(
+            f.port,
+            f.token.as_ref().unwrap(),
+            &events_path(&run_id, &format!("?after={after}&wait=5")),
+        );
+        answers += 1;
+        biggest = biggest.max(reply.body.len());
+        let events = events_in(&reply);
+        lines += events
+            .iter()
+            .filter(|e| kind_of(e).starts_with("console write"))
+            .count();
+        if answers == 1 {
+            assert!(!finished_of(&reply), "the first answer is only a part");
+        }
+        after = next_of(&reply);
+        if finished_of(&reply) {
+            break;
+        }
+    }
+    assert_eq!(lines, 200);
+    assert!(answers >= 2, "{answers}");
+    assert!(biggest <= 1_048_576 + 16_384, "{biggest}");
+}
+
+#[test]
+fn a_run_that_another_process_owns_has_stage_events_and_no_console() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let run_id = put_run(
+        project,
+        [StageStatus::Running, StageStatus::Pending],
+        RunStatus::Running,
+        true,
+    );
+    let _owner = OtherOwner::start(project, &run_id);
+    let first = call(&f, "GET", &events_path(&run_id, ""), None);
+    assert_eq!(kinds_of(&first), ["write running"]);
+    // The owner goes on, writing through a store that knows no hub.
+    rewrite_run(
+        project,
+        &run_id,
+        [StageStatus::Passed, StageStatus::Running],
+        RunStatus::Running,
+        None,
+        true,
+    );
+    let next = call(&f, "GET", &events_path(&run_id, "?after=1&wait=5"), None);
+    assert_eq!(kinds_of(&next), ["write passed", "review running"]);
+    assert!(!next.body.contains("\"console\""));
+}
+
+#[test]
+fn a_run_whose_owner_died_reads_halted_with_one_blocked_and_one_run_finished() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = dead_run(f.project.path());
+    for _ in 0..2 {
+        let reply = call(&f, "GET", &events_path(&run_id, ""), None);
+        assert_eq!(
+            kinds_of(&reply),
+            ["write running", "write blocked", "run_finished halted"],
+            "{}",
+            reply.body
+        );
+        assert!(finished_of(&reply));
+        let numbers: Vec<u64> = events_in(&reply).iter().map(seq_of).collect();
+        assert_eq!(numbers, [1, 2, 3]);
+    }
+}
+
+#[test]
+fn a_poll_on_a_run_whose_owner_dies_ends_with_the_halt_events_before_its_wait_runs_out() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = dead_run(f.project.path());
+    // The lock is held by a live process, so the run reads as running.
+    let owner = OtherOwner::start(f.project.path(), &run_id);
+    let (sender, receiver) = mpsc::channel();
+    let (port, token, id) = (f.port, f.token.clone().unwrap(), run_id.clone());
+    let poll = std::thread::spawn(move || {
+        let _ = sender.send(get_at(port, &token, &events_path(&id, "?after=1&wait=25")));
+    });
+    await_waiting(&f, 1);
+    drop(owner);
+    let started = Instant::now();
+    let reply = receiver
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the poll ended");
+    assert!(started.elapsed() < Duration::from_secs(10));
+    assert_eq!(
+        kinds_of(&reply),
+        ["write blocked", "run_finished halted"],
+        "{}",
+        reply.body
+    );
+    assert!(finished_of(&reply));
+    poll.join().unwrap();
+}
+
+/// Opens the gate of a start when it is dropped, so a test that fails with a start at its gate does not wait for the
+/// start while the server is stopped. Declare it after the fixture: it is dropped first.
+struct OpenOnDrop(mpsc::Sender<()>);
+
+impl Drop for OpenOnDrop {
+    fn drop(&mut self) {
+        let _ = self.0.send(());
+    }
+}
+
+#[test]
+fn a_poll_does_not_block_on_a_slow_sweep() {
+    let _serial = one_at_a_time();
+    let (gate, gate_rx) = mpsc::channel();
+    let mut f = build_fixture(None, None, Some(Arc::new(Mutex::new(gate_rx))));
+    let _open = OpenOnDrop(gate.clone());
+    sign_in(&mut f);
+    let (entered_tx, entered_rx) = mpsc::channel();
+    *f.entry.start_entered.lock().unwrap() = Some(entered_tx);
+    let run_id = dead_run(f.project.path());
+    let _owner = OtherOwner::start(f.project.path(), &run_id);
+    let (sender, receiver) = mpsc::channel();
+    let (port, token, id) = (f.port, f.token.clone().unwrap(), run_id.clone());
+    let poll = std::thread::spawn(move || {
+        let _ = sender.send(get_at(port, &token, &events_path(&id, "?after=1&wait=1")));
+    });
+    await_waiting(&f, 1);
+    // A start is at its gate, holding the lock that a sweep holds.
+    let (port, token) = (f.port, f.token.clone().unwrap());
+    let start = std::thread::spawn(move || {
+        let head = format!(
+            "POST /api/run HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: http://127.0.0.1:{port}\r\nContent-Type: application/json\r\nAuthorization: Bearer {token}\r\nContent-Length: {}\r\n\r\n{}",
+            run_body().len(),
+            run_body()
+        );
+        raw(port, head.as_bytes())
+    });
+    entered_rx
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the start reached its gate");
+    // The poll still ends at its own deadline while the start is held.
+    let reply = receiver
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the poll ended at its deadline");
+    assert_eq!(reply.status, 200);
+    assert_eq!(events_in(&reply).len(), 0);
+    gate.send(()).unwrap();
+    start.join().unwrap();
+    poll.join().unwrap();
+}
+
+/// A start sits at its gate holding the lock `starts`, and a poll that looks for the first time still answers: it is not
+/// held up by a start or a sweep, for a run that is running and for a finished run whose log is behind its state.
+#[test]
+fn the_first_look_of_a_poll_does_not_wait_for_a_start() {
+    let _serial = one_at_a_time();
+    let (gate, gate_rx) = mpsc::channel();
+    let mut f = build_fixture(None, None, Some(Arc::new(Mutex::new(gate_rx))));
+    let _open = OpenOnDrop(gate.clone());
+    sign_in(&mut f);
+    let (entered_tx, entered_rx) = mpsc::channel();
+    *f.entry.start_entered.lock().unwrap() = Some(entered_tx);
+    let live = dead_run(f.project.path());
+    let behind = put_run(
+        f.project.path(),
+        [StageStatus::Passed, StageStatus::Passed],
+        RunStatus::Passed,
+        false,
+    );
+    let owner = OtherOwner::start(f.project.path(), &live);
+    let (port, token) = (f.port, f.token.clone().unwrap());
+    let start = std::thread::spawn(move || {
+        let head = format!(
+            "POST /api/run HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: http://127.0.0.1:{port}\r\nContent-Type: application/json\r\nAuthorization: Bearer {token}\r\nContent-Length: {}\r\n\r\n{}",
+            run_body().len(),
+            run_body()
+        );
+        raw(port, head.as_bytes())
+    });
+    entered_rx
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the start reached its gate");
+    // The run is running, and its state is served as it is. A call that waits for the start ends with no answer.
+    let running = call(&f, "GET", &events_path(&live, "?after=1"), None);
+    assert_eq!(running.status, 200, "{}", running.body);
+    assert_eq!(
+        (events_in(&running).len(), finished_of(&running)),
+        (0, false)
+    );
+    // The log is behind the state and cannot be completed now: what is there is served, and the run is not finished.
+    let late = call(&f, "GET", &events_path(&behind, ""), None);
+    assert_eq!(late.status, 200, "{}", late.body);
+    assert_eq!((events_in(&late).len(), finished_of(&late)), (0, false));
+    gate.send(()).unwrap();
+    start.join().unwrap();
+    drop(owner);
+}
+
+/// A poll that waits for a run that another process owns still wakes when that process appends to the log. Nothing else
+/// wakes it here: the hub has heard of nothing and the check of the owner is an hour away.
+#[test]
+fn a_poll_is_woken_by_the_log_growing_and_by_nothing_else() {
+    let _serial = one_at_a_time();
+    let mut f = build_fixture_checking(None, None, None, Duration::from_secs(3600));
+    sign_in(&mut f);
+    let run_id = dead_run(f.project.path());
+    let _owner = OtherOwner::start(f.project.path(), &run_id);
+    let (sender, receiver) = mpsc::channel();
+    let (port, token, id) = (f.port, f.token.clone().unwrap(), run_id.clone());
+    let poll = std::thread::spawn(move || {
+        let _ = sender.send(get_at(port, &token, &events_path(&id, "?after=1&wait=25")));
+    });
+    await_waiting(&f, 1);
+    rewrite_run(
+        f.project.path(),
+        &run_id,
+        [StageStatus::Passed, StageStatus::Running],
+        RunStatus::Running,
+        None,
+        true,
+    );
+    let reply = receiver
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the poll woke when the log grew");
+    assert_eq!(
+        kinds_of(&reply),
+        ["write passed", "review running"],
+        "{}",
+        reply.body
+    );
+    poll.join().unwrap();
+}
+
+/// A line that follows a number that is not yet in the log is held back with all that follows it. A stored event is
+/// reserved its number before it is appended, so a line takes the number after it, and a reader must not answer past
+/// the event that is still on its way.
+#[test]
+fn a_line_that_follows_a_number_not_yet_in_the_log_is_held_back() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let hub = f.server.as_ref().unwrap().events();
+    let run_id = dead_run(f.project.path());
+    let _owner = OtherOwner::start(f.project.path(), &run_id);
+    hub.published(&run_id, 1, Some(0));
+    let taps = hub.taps(&run_id, vec!["write".to_string(), "review".to_string()]);
+    taps.tap("write").line("one");
+    // The store has the number 3 and has not appended the event yet, and a line comes after it.
+    assert_eq!(hub.reserve(&run_id, 1), 3);
+    taps.tap("write").line("two");
+    let reply = call(&f, "GET", &events_path(&run_id, "?after=1"), None);
+    assert_eq!(kinds_of(&reply), ["console write 1"], "{}", reply.body);
+    assert_eq!(next_of(&reply), 2);
+    // A number just below the oldest line is held back the same way: the event 2 is chosen, not written, and the
+    // first line of the run takes 3, so a follower must not be given 3 and miss 2.
+    let other = dead_run(f.project.path());
+    hub.published(&other, 1, Some(0));
+    assert_eq!(hub.reserve(&other, 1), 2);
+    hub.taps(&other, vec!["write".to_string(), "review".to_string()])
+        .tap("write")
+        .line("late");
+    let reply = call(&f, "GET", &events_path(&other, "?after=1"), None);
+    assert_eq!(events_in(&reply).len(), 0, "{}", reply.body);
+    assert_eq!(next_of(&reply), 1);
+}
+
+/// A poll that waits looks at the hub on every tick and must not copy the ring of lines to do it, and a reader that has
+/// all that the hub gave out does not copy it either.
+#[test]
+fn a_poll_that_waits_does_not_copy_the_ring() {
+    let _serial = one_at_a_time();
+    let held = held();
+    let hub = held.f.server.as_ref().unwrap().events();
+    let before = test_hooks::ring_copies(&hub);
+    // A full second of ticks, at ten milliseconds each.
+    let reply = held.poll("?after=1&wait=1");
+    assert_eq!((events_in(&reply).len(), next_of(&reply)), (0, 1));
+    assert_eq!(test_hooks::ring_copies(&hub), before);
+    held.release();
+}
+
+/// A poll over a wait limit that has nothing new is answered from the counters of the hub and the waits: a log that
+/// cannot be read does not change that, so the answer takes no read of the log, no lock of `starts` and no copy.
+#[test]
+fn a_poll_over_a_wait_limit_is_answered_from_counters_alone() {
+    use std::os::unix::fs::PermissionsExt;
+    let _serial = one_at_a_time();
+    let mut f = build_fixture_checking(None, None, None, Duration::from_secs(3600));
+    sign_in(&mut f);
+    let hub = f.server.as_ref().unwrap().events();
+    let run_id = dead_run(f.project.path());
+    let _owner = OtherOwner::start(f.project.path(), &run_id);
+    hub.published(&run_id, 1, Some(0));
+    let (sender, receiver) = mpsc::channel();
+    let polls: Vec<_> = (0..2)
+        .map(|_| {
+            let (port, token, id, sender) = (
+                f.port,
+                f.token.clone().unwrap(),
+                run_id.clone(),
+                sender.clone(),
+            );
+            std::thread::spawn(move || {
+                let _ = sender.send(get_at(port, &token, &events_path(&id, "?after=1&wait=25")));
+            })
+        })
+        .collect();
+    await_waiting(&f, 2);
+    let log = events_file(f.project.path(), &run_id);
+    fs::set_permissions(&log, fs::Permissions::from_mode(0o000)).unwrap();
+    // A user who can read anyway (root) cannot make the log unreadable: nothing to test then.
+    if fs::read(&log).is_ok() {
+        fs::set_permissions(&log, fs::Permissions::from_mode(0o600)).unwrap();
+        f.server.take().unwrap().stop(Duration::from_secs(1));
+        for poll in polls {
+            poll.join().unwrap();
+        }
+        return;
+    }
+    let copies = test_hooks::ring_copies(&hub);
+    let third = call(&f, "GET", &events_path(&run_id, "?after=1&wait=25"), None);
+    fs::set_permissions(&log, fs::Permissions::from_mode(0o600)).unwrap();
+    assert_eq!(third.status, 200, "{}", third.body);
+    assert_eq!(
+        (
+            events_in(&third).len(),
+            next_of(&third),
+            finished_of(&third)
+        ),
+        (0, 1, false)
+    );
+    assert_eq!(test_hooks::ring_copies(&hub), copies);
+    f.server.take().unwrap().stop(Duration::from_secs(1));
+    for poll in polls {
+        poll.join().unwrap();
+    }
+    drop(receiver);
+}
+
+/// The over-limit answer for a run that the hub knows nothing of, as one of another process, takes the full look and is
+/// still answered at once.
+#[test]
+fn a_poll_over_a_wait_limit_for_a_run_of_another_process_is_answered_at_once() {
+    let _serial = one_at_a_time();
+    let mut f = build_fixture_checking(None, None, None, Duration::from_secs(3600));
+    sign_in(&mut f);
+    let run_id = dead_run(f.project.path());
+    let _owner = OtherOwner::start(f.project.path(), &run_id);
+    let polls: Vec<_> = (0..2)
+        .map(|_| {
+            let (port, token, id) = (f.port, f.token.clone().unwrap(), run_id.clone());
+            std::thread::spawn(move || get_at(port, &token, &events_path(&id, "?after=1&wait=25")))
+        })
+        .collect();
+    await_waiting(&f, 2);
+    let asked = Instant::now();
+    let third = call(&f, "GET", &events_path(&run_id, "?after=1&wait=25"), None);
+    assert!(
+        asked.elapsed() < Duration::from_secs(5),
+        "{:?}",
+        asked.elapsed()
+    );
+    assert_eq!(third.status, 200, "{}", third.body);
+    assert_eq!((events_in(&third).len(), next_of(&third)), (0, 1));
+    assert_eq!(f.server.as_ref().unwrap().waiting_polls(), 2);
+    f.server.take().unwrap().stop(Duration::from_secs(1));
+    for poll in polls {
+        poll.join().unwrap();
+    }
+}
+
+/// A finished run whose log cannot be completed because its folder cannot be written is served as it is, as `getRun`
+/// serves it: 200, what the log holds, and not finished.
+#[test]
+fn a_run_folder_that_cannot_be_written_serves_what_is_there_and_not_finished() {
+    use std::os::unix::fs::PermissionsExt;
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let run_id = put_run(
+        project,
+        [StageStatus::Passed, StageStatus::Passed],
+        RunStatus::Passed,
+        false,
+    );
+    let folder = project.join(".konductor/runs").join(&run_id);
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o500)).unwrap();
+    // A user who can write anyway (root) cannot make the folder unwritable: nothing to test then.
+    let probe = folder.join("probe");
+    if fs::write(&probe, "x").is_ok() {
+        fs::remove_file(&probe).unwrap();
+        fs::set_permissions(&folder, fs::Permissions::from_mode(0o700)).unwrap();
+        return;
+    }
+    let events = call(&f, "GET", &events_path(&run_id, ""), None);
+    let run = call(&f, "GET", &format!("/api/runs/{run_id}"), None);
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o700)).unwrap();
+    assert_eq!(run.status, 200, "{}", run.body);
+    assert_eq!(events.status, 200, "{}", events.body);
+    assert_eq!((events_in(&events).len(), finished_of(&events)), (0, false));
+}
+
+#[test]
+fn a_finished_run_with_no_events_file_gets_its_events_back_from_its_state() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = put_run(
+        f.project.path(),
+        [StageStatus::Passed, StageStatus::Passed],
+        RunStatus::Passed,
+        false,
+    );
+    let reply = call(&f, "GET", &events_path(&run_id, ""), None);
+    assert_eq!(
+        kinds_of(&reply),
+        [
+            "write running",
+            "write passed",
+            "review running",
+            "review passed",
+            "run_finished passed"
+        ]
+    );
+    assert!(finished_of(&reply));
+}
+
+#[test]
+fn a_finished_run_is_healed_only_when_the_workspace_lock_is_free() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let run_id = put_run(
+        project,
+        [StageStatus::Passed, StageStatus::Passed],
+        RunStatus::Passed,
+        false,
+    );
+    // Another run holds the lock: this one is served as it is and is not written to.
+    let other = OtherOwner::start(project, "20261024-0412-yyyyy");
+    let held_by_other = call(&f, "GET", &events_path(&run_id, ""), None);
+    assert_eq!(kinds_of(&held_by_other), Vec::<String>::new());
+    assert!(!finished_of(&held_by_other));
+    assert!(!events_file(project, &run_id).exists());
+    drop(other);
+    // The lock of the run itself is skipped too: its owner is finishing.
+    let own = OtherOwner::start(project, &run_id);
+    assert!(!finished_of(&call(
+        &f,
+        "GET",
+        &events_path(&run_id, ""),
+        None
+    )));
+    assert!(!events_file(project, &run_id).exists());
+    drop(own);
+    let free = call(&f, "GET", &events_path(&run_id, ""), None);
+    assert_eq!(kinds_of(&free).len(), 5);
+    assert!(finished_of(&free));
+}
+
+#[test]
+fn a_finished_run_answers_not_finished_until_the_server_can_complete_it() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let run_id = put_run(
+        project,
+        [StageStatus::Running, StageStatus::Pending],
+        RunStatus::Running,
+        true,
+    );
+    // The run ended, and the log was not completed: a crash between the two writes.
+    rewrite_run(
+        project,
+        &run_id,
+        [StageStatus::Passed, StageStatus::Passed],
+        RunStatus::Passed,
+        None,
+        false,
+    );
+    let other = OtherOwner::start(project, "20261024-0412-yyyyy");
+    // The run is not running, so a poll has nothing to wait for, whatever its `wait`: it is answered at once with
+    // `finished` false, and a client that sees that asks again after its back-off.
+    let behind = call(&f, "GET", &events_path(&run_id, ""), None);
+    assert_eq!(kinds_of(&behind), ["write running"]);
+    assert!(!finished_of(&behind));
+    // A poll that has read all there is: nothing in the log is above its `after`, and it must not wait for 25 seconds.
+    let asked = Instant::now();
+    let caught_up = call(&f, "GET", &events_path(&run_id, "?after=1&wait=25"), None);
+    assert!(
+        asked.elapsed() < Duration::from_secs(5),
+        "{:?}",
+        asked.elapsed()
+    );
+    assert_eq!((events_in(&caught_up).len(), next_of(&caught_up)), (0, 1));
+    assert!(!finished_of(&caught_up));
+    drop(other);
+    let done = call(&f, "GET", &events_path(&run_id, ""), None);
+    assert_eq!(
+        kinds_of(&done).last().map(String::as_str),
+        Some("run_finished passed")
+    );
+    assert!(finished_of(&done));
+}
+
+#[test]
+fn the_events_of_a_run_are_the_same_after_the_server_restarts_and_the_numbers_go_on() {
+    let _serial = one_at_a_time();
+    let dir = TempDir::new("canvas-events-restart");
+    let fifo = dir.path().join("hold");
+    assert!(Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap()
+        .success());
+    let mut f = signed_in_with(Some(fifo.clone()));
+    trust(&f);
+    let first = call(&f, "POST", "/api/run", Some(run_body()));
+    let run_id = first
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    release_pipe(&fifo);
+    wait_for_status(&f, &run_id, "passed");
+    let before = follow(f.port, f.token.as_ref().unwrap(), &run_id);
+    restart(&mut f);
+    let after = follow(f.port, f.token.as_ref().unwrap(), &run_id);
+    let stored = |events: &[Json]| -> Vec<(u64, String)> {
+        events
+            .iter()
+            .filter(|e| !kind_of(e).starts_with("console"))
+            .map(|e| (seq_of(e), kind_of(e)))
+            .collect()
+    };
+    assert_eq!(stored(&after), stored(&before));
+    assert!(after.iter().all(|e| !kind_of(e).starts_with("console")));
+    // A run that was left running is ended after the restart, and its numbers follow the file.
+    let left = dead_run(f.project.path());
+    let reply = call(&f, "GET", &events_path(&left, ""), None);
+    let numbers: Vec<u64> = events_in(&reply).iter().map(seq_of).collect();
+    assert_eq!(numbers, [1, 2, 3]);
+    assert_eq!(
+        kinds_of(&reply),
+        ["write running", "write blocked", "run_finished halted"]
+    );
+}
+
+/// A check of what a run owns holds the workspace lock for a moment, and says so with `"kind":"verify"` in the record,
+/// and an empty `run_id`, as `flow verify` writes it. A reader must not read it as the owner of a run: it ends no run,
+/// completes no log and writes no event while the lock is held, and does both once it is free.
+#[test]
+fn a_lock_record_of_kind_verify_is_no_run_owner_and_nothing_is_ended_healed_or_written() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let dead = dead_run(project);
+    let finished = put_run(
+        project,
+        [StageStatus::Passed, StageStatus::Passed],
+        RunStatus::Passed,
+        false,
+    );
+    let record =
+        "{\"kind\":\"verify\",\"pid\":1,\"run_id\":\"\",\"started\":\"2026-01-01T00:00:00Z\"}";
+    let verify = OtherOwner::start_with_text(project, record);
+    // The run that was left running keeps what it has, and is not ended by a reader.
+    let still = call(&f, "GET", &events_path(&dead, ""), None);
+    assert_eq!(kinds_of(&still), ["write running"]);
+    assert!(!finished_of(&still));
+    let state = call(&f, "GET", &format!("/api/runs/{dead}"), None);
+    assert_eq!(
+        state
+            .json()
+            .get("run")
+            .and_then(|r| r.get("status"))
+            .and_then(Json::as_str),
+        Some("running")
+    );
+    // The run that ended is served from its log, which is not completed.
+    let behind = call(&f, "GET", &events_path(&finished, ""), None);
+    assert_eq!(kinds_of(&behind), Vec::<String>::new());
+    assert!(!events_file(project, &finished).exists());
+    // Nothing was written for either run.
+    assert_eq!(
+        fs::read_to_string(events_file(project, &dead))
+            .unwrap()
+            .lines()
+            .count(),
+        1
+    );
+    drop(verify);
+    let ended = call(&f, "GET", &events_path(&dead, ""), None);
+    assert_eq!(
+        kinds_of(&ended),
+        ["write running", "write blocked", "run_finished halted"]
+    );
+    assert_eq!(
+        kinds_of(&call(&f, "GET", &events_path(&finished, ""), None)).len(),
+        5
+    );
+}
+
+#[test]
+fn events_are_not_given_for_a_run_whose_folder_is_a_link() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let run_id = dead_run(project);
+    let runs = project.join(".konductor/runs");
+    fs::rename(runs.join(&run_id), runs.join("elsewhere")).unwrap();
+    std::os::unix::fs::symlink(runs.join("elsewhere"), runs.join(&run_id)).unwrap();
+    let reply = call(&f, "GET", &events_path(&run_id, ""), None);
+    assert_eq!((reply.status, reply.code().as_str()), (404, "not_found"));
+}
+
+#[test]
+fn an_unreadable_events_file_is_a_500_io_error_without_a_path() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let run_id = put_run(
+        project,
+        [StageStatus::Passed, StageStatus::Passed],
+        RunStatus::Passed,
+        false,
+    );
+    fs::create_dir(events_file(project, &run_id)).unwrap();
+    let reply = call(&f, "GET", &events_path(&run_id, ""), None);
+    assert_eq!((reply.status, reply.code().as_str()), (500, "io_error"));
+    assert!(
+        !reply.body.contains(project.to_str().unwrap()),
+        "{}",
+        reply.body
+    );
+}
+
+#[test]
+fn a_reader_never_skips_a_stored_event_appended_between_its_two_reads() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let hub = f.server.as_ref().unwrap().events();
+    let run_id = put_run_with(
+        project,
+        [StageStatus::Running, StageStatus::Pending],
+        RunStatus::Running,
+        true,
+        Some(hub.clone()),
+    );
+    let _owner = OtherOwner::start(project, &run_id);
+    // The store stops after it has appended an event and before it tells the hub.
+    let (entered_tx, entered_rx) = mpsc::channel();
+    let (proceed_tx, proceed_rx) = mpsc::channel::<()>();
+    let (entered_tx, proceed_rx) = (Mutex::new(entered_tx), Mutex::new(proceed_rx));
+    let first = AtomicBool::new(true);
+    test_hooks::set_publish_hook(
+        &hub,
+        Some(Arc::new(move || {
+            if first.swap(false, Ordering::SeqCst) {
+                let _ = entered_tx.lock().unwrap().send(());
+                let _ = proceed_rx.lock().unwrap().recv();
+            }
+        })),
+    );
+    let (project_path, hub_for_writer, id) = (project.to_path_buf(), hub.clone(), run_id.clone());
+    let writer = std::thread::spawn(move || {
+        rewrite_run(
+            &project_path,
+            &id,
+            [StageStatus::Passed, StageStatus::Running],
+            RunStatus::Running,
+            Some(hub_for_writer),
+            true,
+        );
+    });
+    entered_rx
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the store reached the hook");
+    // The file holds event 2 and the hub has not heard of it, so a reader answers up to what the hub covers.
+    let during = call(&f, "GET", &events_path(&run_id, "?after=1"), None);
+    assert_eq!(
+        (events_in(&during).len(), next_of(&during)),
+        (0, 1),
+        "{}",
+        during.body
+    );
+    proceed_tx.send(()).unwrap();
+    writer.join().unwrap();
+    let after = call(&f, "GET", &events_path(&run_id, "?after=1"), None);
+    assert_eq!(kinds_of(&after), ["write passed", "review running"]);
+}
+
+#[test]
+fn a_store_with_the_hub_numbers_a_halt_above_the_lines_and_one_without_does_not() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let hub = f.server.as_ref().unwrap().events();
+    let run_id = dead_run(project);
+    // The run was started by this server: the hub heard of its first event and was given two lines.
+    hub.published(&run_id, 1, Some(0));
+    let taps = hub.taps(&run_id, vec!["write".to_string(), "review".to_string()]);
+    taps.tap("write").line("one");
+    taps.tap("write").line("two");
+    // The owner is gone, and the read that ends the run writes through the store of the server.
+    assert_eq!(
+        call(&f, "GET", &format!("/api/runs/{run_id}"), None).status,
+        200
+    );
+    let numbers: Vec<u64> = FileRunStore::existing(project)
+        .unwrap()
+        .unwrap()
+        .read_events(&run_id)
+        .unwrap()
+        .iter()
+        .map(|e| e.seq)
+        .collect();
+    assert_eq!(numbers, [1, 4, 5]);
+    // A store with no hub numbers from the file alone.
+    let other = dead_run(project);
+    let mut bare = FileRunStore::existing(project).unwrap().unwrap();
+    let mut state = Run::from_text(&bare.read_state(&other).unwrap().unwrap()).unwrap();
+    state.stages[0].status = StageStatus::Passed;
+    bare.write_state(&other, &state.to_text()).unwrap();
+    let numbers: Vec<u64> = bare
+        .read_events(&other)
+        .unwrap()
+        .iter()
+        .map(|e| e.seq)
+        .collect();
+    assert_eq!(numbers, [1, 2]);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
