@@ -49,6 +49,8 @@ You need Node 22 or newer, the `claude` and `opencode` CLIs on `PATH`, and an AW
 
    `OPTS` holds flags for `next` and `report`, such as `--config my-settings.json`. To try the loop with no model call, set `RUN=stub-try` and `OPTS="--provider stub"`. `MAX_USD` and `MAX_MINUTES` are this run's limits: `next` answers `stop` when either is reached, and the loop prints `STOP` with the reason. Finished work stays on disk, so running the loop again resumes where it stopped.
 
+   For a long run that nobody watches, use `scripts/bench/run-loop.sh` instead. It takes the same five values as environment variables (`SKILLS=... RUN=... MAX_USD=... MAX_MINUTES=... OPTS=... scripts/bench/run-loop.sh`) and runs the same loop. It also goes on past a job that exits 3 (partial), stops when `next` names the same job twice with no progress or names a job with no command, and prints a start and an end line a watcher can look for. Its whole body is read before it starts, so editing the file during a run does not change that run.
+
 4. Read `bench/out/<run>/report.md`. Include both controls (`convention-control,dose-ladder`) before trusting a label; see Controls. The two controls add about $21 at the upper estimate (p90), so `MAX_USD` must be at least 21 for a run of the controls alone.
 
 A full run of one skill costs about $10, with an upper estimate (p90) of about $17 (see Settings and cost). The default `max_usd` of 30 covers one skill per run at the upper estimate, though not the full margin `plan` advises (about $35 per skill), and the default `total_cap_usd` of 100 about six skills in all at the upper estimate, or two at that margin; see Spend limits and the ledger before you raise them.
