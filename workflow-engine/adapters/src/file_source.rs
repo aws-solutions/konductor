@@ -68,6 +68,8 @@ pub struct FileSource {
     base: PathBuf,
     // The directories from `base` to the folder.
     folder: Vec<&'static str>,
+    // A source with no folder behind it: it reads nothing and writes nothing.
+    empty: bool,
 }
 
 impl FileSource {
@@ -77,6 +79,31 @@ impl FileSource {
         FileSource {
             base: base.to_path_buf(),
             folder: vec![".konductor", "workflows"],
+            empty: false,
+        }
+    }
+
+    /// A source with no folder behind it. It has no workflow and no prompt file, and a write is refused. A workflow
+    /// that is built into the binary is checked against it, so a `prompt_file` it names is not found.
+    pub fn empty() -> FileSource {
+        FileSource {
+            base: PathBuf::new(),
+            folder: Vec::new(),
+            empty: true,
+        }
+    }
+
+    /// Whether the workflow folder can be listed. A folder that is not there can, because it has nothing to hide. Where
+    /// it cannot, an unreadable result for a name says nothing about the name, and where it can, the name is taken.
+    pub fn can_list_folder(&self) -> bool {
+        if self.empty {
+            return true;
+        }
+        let mut folder = self.base.clone();
+        folder.extend(&self.folder);
+        match fs::read_dir(&folder) {
+            Ok(_) => true,
+            Err(error) => error.kind() == std::io::ErrorKind::NotFound,
         }
     }
 
@@ -123,6 +150,9 @@ impl FileSource {
         if !is_name(name) {
             return Err(WriteError::Other("not a workflow name".to_string()));
         }
+        if self.empty {
+            return Err(WriteError::Other("this source has no folder".to_string()));
+        }
         let mut folder = self.base.clone();
         // The folders that this write makes: the entry of each is in its parent, which is synced too.
         let mut parents_to_sync: Vec<PathBuf> = Vec::new();
@@ -144,9 +174,12 @@ impl FileSource {
         }
         let path = folder.join(format!("{name}.yml"));
         if fs::symlink_metadata(&path).is_ok_and(|m| !m.is_file()) {
-            return Err(WriteError::Other(
-                "the file is a link or not a regular file".to_string(),
-            ));
+            // To an exclusive writer a link or a folder at the name is the name being taken, like a file.
+            return Err(if exclusive {
+                WriteError::Exists
+            } else {
+                WriteError::Other("the file is a link or not a regular file".to_string())
+            });
         }
         // A replaced file keeps the permissions it had, and its temporary file has them from the first byte. A new file
         // gets the default of the process, which is what an editor would give it.
@@ -221,6 +254,9 @@ impl FileSource {
     }
 
     fn read_below(&self, components: &[&str]) -> Result<Option<Vec<u8>>, Skip> {
+        if self.empty {
+            return Ok(None);
+        }
         let mut path = self.base.clone();
         let steps: Vec<&str> = self
             .folder
@@ -497,6 +533,59 @@ mod tests {
     }
 
     #[test]
+    fn an_exclusive_write_does_not_replace_a_name_that_appears_after_the_look() {
+        let dir = scratch("late-name");
+        let source = FileSource::under(&dir);
+        let path = dir.join(".konductor/workflows/plan.yml");
+        // The name is free when the write begins, and another process makes it just before the link.
+        let late = |from: &Path, to: &Path| {
+            fs::write(to, b"theirs")?;
+            fs::hard_link(from, to)
+        };
+        assert_eq!(
+            source.write_workflow_linking("plan", b"mine", true, &late, &sync_dir),
+            Err(WriteError::Exists)
+        );
+        assert_eq!(fs::read(&path).expect("read"), b"theirs");
+        let left: Vec<_> = fs::read_dir(path.parent().expect("folder"))
+            .expect("list")
+            .map(|e| e.expect("entry").file_name())
+            .collect();
+        assert_eq!(left.len(), 1, "no temporary file is left: {left:?}");
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_exclusive_write_over_a_link_or_folder_is_exists_not_other() {
+        let dir = scratch("occupied");
+        let source = FileSource::under(&dir);
+        let folder = dir.join(".konductor/workflows");
+        fs::create_dir_all(&folder).expect("folder");
+        fs::write(dir.join("outside.yml"), b"outside").expect("outside");
+        std::os::unix::fs::symlink(dir.join("outside.yml"), folder.join("linked.yml"))
+            .expect("link");
+        fs::create_dir(folder.join("dir.yml")).expect("dir");
+        for name in ["linked", "dir"] {
+            assert_eq!(
+                source.write_workflow(name, b"mine", true),
+                Err(WriteError::Exists),
+                "{name}"
+            );
+            // A writer that may replace still refuses them, and says so as a failure.
+            assert!(
+                matches!(
+                    source.write_workflow(name, b"mine", false),
+                    Err(WriteError::Other(_))
+                ),
+                "{name}"
+            );
+        }
+        assert_eq!(fs::read(dir.join("outside.yml")).expect("read"), b"outside");
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
     fn same_file_compares_device_and_inode() {
         let dir = scratch("inode");
         let (a, b) = (dir.join("a"), dir.join("b"));
@@ -512,5 +601,17 @@ mod tests {
             "two files with equal content are not one file"
         );
         fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn an_empty_source_has_nothing_and_refuses_a_write() {
+        let source = FileSource::empty();
+        assert_eq!(source.try_workflow_bytes("plan"), Ok(None));
+        assert_eq!(source.workflow_bytes("plan"), None);
+        assert_eq!(source.prompt_file_bytes("plan.md"), None);
+        assert!(matches!(
+            source.write_workflow("plan", b"x", true),
+            Err(WriteError::Other(_))
+        ));
     }
 }

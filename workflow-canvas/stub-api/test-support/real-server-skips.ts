@@ -30,8 +30,6 @@ const CONSOLE_KEEP =
   'pins the 60 second keep time of console lines, which the Rust tests pin with a clock they move';
 
 const LIBRARY = 'the real server does not serve the workflow library yet';
-const CREATE =
-  'the real server does not serve createWorkflow yet, and the create route is a follow-up';
 const SLICE_2 =
   'the engine does not read data-between-stages keys yet (slice 2)';
 const SLICE_3A = 'the engine does not read check keys yet (slice 3a)';
@@ -126,8 +124,12 @@ const SKIPS: Skip[] = [
     why: LIBRARY,
   },
   {
-    test: /^POST \/api\/workflows (?!with a text of its own > writes no file when it refuses the text)/,
-    why: CREATE,
+    test: /^POST \/api\/workflows on a server with no agent installed > reports the empty catalog/,
+    why: 'the real server lists its fixed set of specialists, and has no way to start with an empty catalog',
+  },
+  {
+    test: /^POST \/api\/workflows when the workspace is busy > creates nothing while a run is active, then creates after it/,
+    why: CLOCK,
   },
 ];
 

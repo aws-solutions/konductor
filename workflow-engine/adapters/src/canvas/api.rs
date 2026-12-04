@@ -27,7 +27,7 @@ use crate::process::current_owner;
 use crate::run_lock::FileRunLock;
 use crate::run_store::FileRunStore;
 
-use super::{Active, Shared, StartRefusal, StartRequest};
+use super::{Active, Root, Shared, StartRefusal, StartRequest};
 
 /// A refusal, with the status and fields that go with its code.
 #[derive(Debug)]
@@ -57,6 +57,11 @@ impl ApiError {
             "already_running" => (409, "A run is already active in this workspace."),
             "harness_unavailable" => (409, "The harness is not available."),
             "trust_required" => (409, "The workflow is not trusted yet."),
+            "no_project" => (
+                409,
+                "This session has no project folder to write in. Start `flow view` in a project, a folder that has a \
+                 .konductor folder.",
+            ),
             "too_large" => (413, "The request body is too large."),
             "invalid_workflow" => (422, "The workflow has errors."),
             "bad_params" => (422, "The run needs a goal."),
@@ -76,7 +81,7 @@ impl ApiError {
         self
     }
 
-    fn with(mut self, key: &'static str, value: Json) -> ApiError {
+    pub(super) fn with(mut self, key: &'static str, value: Json) -> ApiError {
         self.extra.push((key, value));
         self
     }
@@ -113,7 +118,7 @@ pub(super) fn io_error(cause: impl std::fmt::Debug) -> ApiError {
     ApiError::new("io_error")
 }
 
-fn text_of(body: &Json, key: &str) -> Result<Option<String>, ApiError> {
+pub(super) fn text_of(body: &Json, key: &str) -> Result<Option<String>, ApiError> {
     match body.get(key) {
         None => Ok(None),
         Some(Json::Str(text)) => Ok(Some(text.clone())),
@@ -122,7 +127,7 @@ fn text_of(body: &Json, key: &str) -> Result<Option<String>, ApiError> {
 }
 
 /// The body must be an object with no field outside `allowed`.
-fn only_fields(body: &Json, allowed: &[&str]) -> Result<(), ApiError> {
+pub(super) fn only_fields(body: &Json, allowed: &[&str]) -> Result<(), ApiError> {
     match body {
         Json::Object(map) if map.keys().all(|k| allowed.contains(&k.as_str())) => Ok(()),
         _ => Err(ApiError::new("bad_request")),
@@ -130,23 +135,26 @@ fn only_fields(body: &Json, allowed: &[&str]) -> Result<(), ApiError> {
 }
 
 /// A `name` that is left out is the root. One that is not a name is `bad_name`.
-fn name_or_root(shared: &Shared, name: Option<String>) -> Result<String, ApiError> {
+fn name_or_root(root: &Root, name: Option<String>) -> Result<String, ApiError> {
     match name {
-        None => Ok(shared.config.root.clone()),
+        None => Ok(root.name.clone()),
         Some(name) if is_name(&name) => Ok(name),
         Some(_) => Err(ApiError::new("bad_name")),
     }
 }
 
-fn writable_name(shared: &Shared, name: Option<String>) -> Result<String, ApiError> {
-    let target = name_or_root(shared, name)?;
-    if target == shared.config.root {
+/// The refusal for a page that shows a root the session has left. The wording is the contract's example.
+fn stale_root() -> ApiError {
+    ApiError::new("read_only_workflow")
+        .message("The session root changed. Reload the page before saving, checking, or running.")
+}
+
+fn writable_name(root: &Root, name: Option<String>) -> Result<String, ApiError> {
+    let target = name_or_root(root, name)?;
+    if target == root.name {
         Ok(target)
     } else {
-        // The wording of the contract's example: a name other than the root is a page that shows a stale root.
-        Err(ApiError::new("read_only_workflow").message(
-            "The session root changed. Reload the page before saving, checking, or running.",
-        ))
+        Err(stale_root())
     }
 }
 
@@ -158,8 +166,8 @@ enum RootFile {
 
 /// Reads the root file. A link, a directory, an oversize file and one that is not UTF-8 are 404, as the contract's
 /// "The file" says, and nothing is read through them.
-fn read_root(shared: &Shared) -> Result<RootFile, ApiError> {
-    match shared.config.source.try_workflow_bytes(&shared.config.root) {
+fn read_root(root: &Root) -> Result<RootFile, ApiError> {
+    match root.source.try_workflow_bytes(&root.name) {
         Ok(None) => Ok(RootFile::Missing),
         Ok(Some(bytes)) => match decode_file(bytes.clone()) {
             Some(text) => Ok(RootFile::There { bytes, text }),
@@ -174,8 +182,23 @@ fn unusable_file() -> ApiError {
     ApiError::new("not_found").message("The workflow file cannot be used.")
 }
 
-fn check(shared: &Shared, name: &str, text: &str) -> Checked {
-    check_text(name, text, &shared.config.source)
+fn check(root: &Root, name: &str, text: &str) -> Checked {
+    check_text(name, text, &root.source)
+}
+
+/// The editable document of a workflow file: what `getWorkflow` answers for the root, and what a create answers for
+/// the file it wrote.
+pub(super) fn document(name: &str, bytes: &[u8], text: &str, checked: &Checked) -> Json {
+    let mut doc = Json::object();
+    doc.insert("name", Json::str(name));
+    doc.insert("read_only", Json::Bool(false));
+    // The same for every text, so a client has it when `view` is null too.
+    doc.insert("stage_fields", stage_fields());
+    doc.insert("hash", Json::str(&sha256_hex(bytes)));
+    doc.insert("view", checked_view(checked, text));
+    doc.insert("diagnostics", diagnostics_json(&checked.diagnostics));
+    doc.insert("text", Json::str(text));
+    doc
 }
 
 /// `getWorkflow`. `names` are the values of the `name` query parameter.
@@ -183,41 +206,38 @@ pub fn get_workflow(shared: &Shared, names: &[String]) -> Result<Reply, ApiError
     if names.len() > 1 {
         return Err(ApiError::new("bad_name"));
     }
-    let target = name_or_root(shared, names.first().cloned())?;
-    if target != shared.config.root {
+    let root = shared.root();
+    let target = name_or_root(&root, names.first().cloned())?;
+    if target != root.name {
         return Err(ApiError::new("not_found").message("There is no workflow with this name."));
     }
-    let mut doc = Json::object();
-    doc.insert("name", Json::str(&target));
-    doc.insert("read_only", Json::Bool(false));
-    // The same for every text, so a client has it when `view` is null too.
-    doc.insert("stage_fields", stage_fields());
-    match read_root(shared)? {
+    match read_root(&root)? {
         RootFile::Missing => {
+            let mut doc = Json::object();
+            doc.insert("name", Json::str(&target));
+            doc.insert("read_only", Json::Bool(false));
+            doc.insert("stage_fields", stage_fields());
             doc.insert("text", Json::Null);
             doc.insert("hash", Json::Null);
             doc.insert("view", Json::Null);
             doc.insert("diagnostics", Json::Array(Vec::new()));
+            ok(doc)
         }
         RootFile::There { bytes, text } => {
-            let checked = check(shared, &target, &text);
-            doc.insert("hash", Json::str(&sha256_hex(&bytes)));
-            doc.insert("view", checked_view(&checked, &text));
-            doc.insert("diagnostics", diagnostics_json(&checked.diagnostics));
-            doc.insert("text", Json::Str(text));
+            let checked = check(&root, &target, &text);
+            ok(document(&target, &bytes, &text, &checked))
         }
     }
-    ok(doc)
 }
 
-fn too_large_text(text: &str) -> Result<(), ApiError> {
+pub(super) fn too_large_text(text: &str) -> Result<(), ApiError> {
     if text.len() > MAX_FILE_BYTES {
         return Err(ApiError::new("too_large").message("The workflow text is too large."));
     }
     Ok(())
 }
 
-fn invalid(checked: &Checked) -> ApiError {
+pub(super) fn invalid(checked: &Checked) -> ApiError {
     ApiError::new("invalid_workflow").with("diagnostics", diagnostics_json(&checked.diagnostics))
 }
 
@@ -233,14 +253,25 @@ pub fn check_workflow(shared: &Shared, body: &Json) -> Result<Reply, ApiError> {
     only_fields(body, &["name", "text"])?;
     let text = text_of(body, "text")?.ok_or_else(|| ApiError::new("bad_request"))?;
     let name = text_of(body, "name")?;
-    let target = writable_name(shared, name)?;
+    let root = shared.root();
+    let target = writable_name(&root, name)?;
     too_large_text(&text)?;
-    ok(check_response(&check(shared, &target, &text), &text))
+    ok(check_response(&check(&root, &target, &text), &text))
 }
 
 /// `saveWorkflow`. Saves are one at a time, so the check of `base_hash` and the write are one step with respect to
 /// any other save.
 pub fn save_workflow(shared: &Shared, body: &Json) -> Result<Reply, ApiError> {
+    save_workflow_with(shared, body, &|| {})
+}
+
+/// [`save_workflow`] with `before_lock` called after the body is checked and before the save waits for its lock, which
+/// is the point a create can move the root in between.
+pub(super) fn save_workflow_with(
+    shared: &Shared,
+    body: &Json,
+    before_lock: &dyn Fn(),
+) -> Result<Reply, ApiError> {
     only_fields(body, &["name", "text", "base_hash"])?;
     let text = text_of(body, "text")?.ok_or_else(|| ApiError::new("bad_request"))?;
     let base_hash = match body.get("base_hash") {
@@ -248,20 +279,27 @@ pub fn save_workflow(shared: &Shared, body: &Json) -> Result<Reply, ApiError> {
         Some(Json::Str(hash)) => Some(hash.clone()),
         _ => return Err(ApiError::new("bad_request")),
     };
-    let target = writable_name(shared, text_of(body, "name")?)?;
+    let began_on = shared.root();
+    let target = writable_name(&began_on, text_of(body, "name")?)?;
     if base_hash.as_deref().is_some_and(|h| !is_hash(h)) {
         return Err(ApiError::new("bad_hash"));
     }
     too_large_text(&text)?;
-    let checked = check(shared, &target, &text);
+    let checked = check(&began_on, &target, &text);
     if !checked.is_valid() {
         return Err(invalid(&checked));
     }
+    before_lock();
     let _one_save = shared
         .saves
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let current = match read_root(shared)? {
+    // A create that moved the root while this save waited leaves it saving a file the page no longer shows.
+    let root = shared.root();
+    if root.generation != began_on.generation {
+        return Err(stale_root());
+    }
+    let current = match read_root(&root)? {
         RootFile::Missing => None,
         RootFile::There { bytes, .. } => Some(bytes),
     };
@@ -272,7 +310,7 @@ pub fn save_workflow(shared: &Shared, body: &Json) -> Result<Reply, ApiError> {
             None => error.message("The file no longer exists."),
         }
     };
-    let source = &shared.config.source;
+    let source = &root.source;
     match (&base_hash, &current) {
         (None, Some(bytes)) => {
             return Err(conflict(Some(bytes)).message("The file already exists."))
@@ -286,7 +324,7 @@ pub fn save_workflow(shared: &Shared, body: &Json) -> Result<Reply, ApiError> {
         (None, None) => match source.write_workflow(&target, text.as_bytes(), true) {
             Ok(()) => {}
             Err(WriteError::Exists) => {
-                return Err(match read_root(shared) {
+                return Err(match read_root(&root) {
                     Ok(RootFile::There { bytes, .. }) => {
                         conflict(Some(&bytes)).message("The file already exists.")
                     }
@@ -341,30 +379,46 @@ fn read_goal(body: &Json) -> Result<String, ApiError> {
 
 /// `startRun`: the file, the workflow, trust, an active run, the harness, in that order.
 pub fn start_run(shared: &Shared, body: &Json) -> Result<Reply, ApiError> {
+    start_run_with(shared, body, &|| {})
+}
+
+/// [`start_run`] with `before_lock` called after the file is checked and before the start waits for its lock, which is
+/// the point a create can move the root in between.
+pub(super) fn start_run_with(
+    shared: &Shared,
+    body: &Json,
+    before_lock: &dyn Fn(),
+) -> Result<Reply, ApiError> {
     let goal = read_goal(body)?;
+    let began_on = shared.root();
     // After the body: a malformed `name` is `bad_name`, and a name other than the root is `read_only_workflow`.
-    writable_name(shared, text_of(body, "name")?)?;
-    let root = &shared.config.root;
-    let text = match read_root(shared)? {
+    writable_name(&began_on, text_of(body, "name")?)?;
+    let root = &began_on.name;
+    let text = match read_root(&began_on)? {
         RootFile::Missing => {
             return Err(ApiError::new("not_found").message("The workflow has not been saved yet."))
         }
         RootFile::There { text, .. } => text,
     };
-    let checked = check(shared, root, &text);
+    let checked = check(&began_on, root, &text);
     if !checked.is_valid() {
         return Err(invalid(&checked));
     }
     let found = Found {
-        scope: shared.config.scope,
+        scope: began_on.scope,
         text,
-        source: shared.config.source.clone(),
+        source: began_on.source.clone(),
     };
+    before_lock();
     // One start at a time, so that two calls cannot both pass the check of the lock before either holds it.
     let _one_start = shared
         .starts
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
+    // A create holds this lock while it moves the root, so a start that waited for it sees the move here.
+    if shared.root().generation != began_on.generation {
+        return Err(stale_root());
+    }
     // A server that is stopping starts nothing: its run would outlive the shutdown. `stop` takes the same lock before
     // it looks for a live run, so a start either finishes before that or is refused here.
     if shared.stopping.load(std::sync::atomic::Ordering::SeqCst) {
@@ -592,7 +646,8 @@ fn minute_of(run_id: &str) -> &str {
 /// abandoned runs costs a request no more than one with a few.
 pub fn list_runs(shared: &Shared, limits: &[String]) -> Result<Reply, ApiError> {
     let limit = read_limit(limits)?;
-    let root = &shared.config.root;
+    let current = shared.root();
+    let root = &current.name;
     let mut rows = Vec::new();
     let mut store = shared.store().map_err(io_error)?;
     let runs_dir = store.as_ref().map(|store| store.runs_dir().to_path_buf());
@@ -727,7 +782,7 @@ pub fn create_session(shared: &Shared, body: &Json) -> Result<Reply, ApiError> {
         .ok_or_else(|| ApiError::new("invalid_code"))?;
     let mut session = Json::object();
     session.insert("token", Json::Str(token));
-    session.insert("root", Json::str(&shared.config.root));
+    session.insert("root", Json::str(&shared.root().name));
     session.insert("harness", Json::str(&shared.config.harness));
     session.insert("api_version", Json::number(1));
     session.insert(

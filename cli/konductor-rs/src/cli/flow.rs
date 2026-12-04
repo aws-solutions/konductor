@@ -8,18 +8,18 @@
 // module only wires them to the command line and decides the output and the exit code.
 //
 // Exit codes: 0 when the workflow has no errors (and, for `run`, the run passed), 1 when a run halted, 64 for a usage
-// error (a bad name, `library/<name>`, a name that matches no file, or a bad `run` input), 65 when the workflow has
+// error (a bad name, a name that matches no file or only a skipped one, or a bad `run` input), 65 when the workflow has
 // errors, 74 when the trust record cannot be kept, or cannot be changed because it is damaged or newer (a record that
 // cannot be read only trusts nothing), or when `flow run` or `flow trust` needs HOME and it is unset or not an absolute
 // path, 75 when the workspace lock refuses the run, 77 when the workflow is not trusted and the user said no, there was
 // no terminal, or a `--trust` hash did not match, or when the project root would be the home folder. Never 2, which
 // the CLI reserves.
 //
-// A bare name is looked up in `<project>/.konductor/workflows/` and then in `~/.konductor/workflows/`. For `flow run`
+// A bare name is looked up in `<project>/.konductor/workflows/`, then in `~/.konductor/workflows/`, then among the
+// workflows built into the binary. `library/<name>` names a built-in workflow and skips the two folders. For `flow run`
 // and `flow trust`, the project root is resolved by `find_project_root` (D-001): it walks upward from the current
 // directory and stops at the git top folder (the folder that holds `.git`), and it refuses a root that is `$HOME`
 // before it searches for `.konductor/`. `flow check` and `flow show` still use the current directory as in 1c.
-// `library/<name>` names a shipped workflow, and none exist yet.
 //
 // Harness: `--harness` takes `kiro-cli`, `claude` or `fake`. Without it the one runner harness that the install index
 // records is used (`flow_harness.rs` reads the index). A stage whose agent the harness cannot see is a usage error (exit
@@ -44,8 +44,9 @@ use workflow_adapters::process::current_owner;
 use workflow_adapters::{
     config_folders, find_program, record_root, resolve_harness, scan_repo_config, ClaudeHarness,
     FakeHarness, FileAgentCatalog, FileRunLock, FileRunStore, FileTrustStore, Found, HarnessChoice,
-    InstalledFiles, KiroHarness, Located, Lookup, Scope, Script, SimulatedClock, Skip, Skipped,
-    StdTerminal, SystemLauncher, FAKE_SCRIPT_ENV, NO_TIMEOUT_WARNING,
+    InstalledFiles, KiroHarness, Library, Located, Lookup, Scope, Script, ShippedName,
+    SimulatedClock, Skip, Skipped, StdTerminal, SystemLauncher, FAKE_SCRIPT_ENV,
+    NO_TIMEOUT_WARNING,
 };
 use workflow_core::events::ConsoleTaps;
 use workflow_core::json::Json;
@@ -107,6 +108,8 @@ struct Context<'a> {
     /// The folder with `.konductor/`, where workflows, runs and the install manifest are kept.
     project_root: &'a Path,
     home: Option<&'a Path>,
+    /// The workflows built into the binary.
+    library: &'a Library,
     json: bool,
     color: ColorMode,
 }
@@ -147,6 +150,7 @@ pub(crate) fn dispatch_flow(action: FlowAction, cwd: &Path, json: bool, color: C
                 home: home.as_deref(),
                 json,
                 color,
+                library: Library::builtin(),
             };
             run(Command::Check, &context, &name, out, err)
         }
@@ -157,6 +161,7 @@ pub(crate) fn dispatch_flow(action: FlowAction, cwd: &Path, json: bool, color: C
                 home: home.as_deref(),
                 json,
                 color,
+                library: Library::builtin(),
             };
             run(Command::Show, &context, &name, out, err)
         }
@@ -177,6 +182,7 @@ pub(crate) fn dispatch_flow(action: FlowAction, cwd: &Path, json: bool, color: C
                 home: home.as_deref(),
                 json,
                 color,
+                library: Library::builtin(),
             };
             let args = RunArgs {
                 goal,
@@ -226,6 +232,7 @@ pub(crate) fn dispatch_flow(action: FlowAction, cwd: &Path, json: bool, color: C
                 home: home.as_deref(),
                 json,
                 color,
+                library: Library::builtin(),
             };
             let mut ports = TrustPorts {
                 store: &mut FileTrustStore::new(context.home),
@@ -370,6 +377,7 @@ fn scope_name(scope: Scope) -> &'static str {
     match scope {
         Scope::Project => "project",
         Scope::User => "user",
+        Scope::Shipped => "shipped",
     }
 }
 
@@ -417,25 +425,36 @@ fn skipped_sentences(skipped: &[Skipped], name: &str) -> Vec<String> {
         .collect()
 }
 
-/// The workflow a name refers to, or the exit code of the usage error that was reported.
+/// The workflow a name refers to, or the exit code of the usage error that was reported. For a shipped workflow the name
+/// is its stem, and [`Found::reference`] gives the name a user types.
 fn find(
     context: &Context,
     name: &str,
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> Result<(String, workflow_adapters::Found, Vec<Skipped>), u8> {
+    let lookup = Lookup::new(context.project_root, context.home).with_shipped(context.library);
     let name = match parse_reference(name) {
         Ok(Reference::Local(name)) => name,
-        Ok(Reference::Shipped(_)) => {
-            let message = "Shipped workflows (`library/<name>`) are not available yet.";
-            return Err(usage_error(message, context, out, err));
+        Ok(Reference::Shipped(stem)) => {
+            return match lookup.find_shipped(&stem) {
+                ShippedName::Found(found) => Ok((stem, found, Vec::new())),
+                ShippedName::Planned => {
+                    let message = format!("`library/{stem}` is planned and not in this build yet.");
+                    Err(usage_error(&message, context, out, err))
+                }
+                ShippedName::Unknown => {
+                    let message = format!("No built-in workflow named `library/{stem}`.");
+                    Err(usage_error(&message, context, out, err))
+                }
+            };
         }
         Err(ReferenceError::InvalidName) => {
             let message = format!("A workflow name {}.", workflow_core::rules::NAME_RULE);
             return Err(usage_error(&message, context, out, err));
         }
     };
-    let Located { found, skipped } = Lookup::new(context.project_root, context.home).find(&name);
+    let Located { found, skipped } = lookup.find(&name);
     let Some(found) = found else {
         let searched = if context.home.is_some() {
             "in the current directory and in your home folder."
@@ -451,6 +470,17 @@ fn find(
         }
         return Err(usage_error(&message, context, out, err));
     };
+    // A shipped workflow is reached only when no file of the name could be used. If a nearer file was passed over, the
+    // name may mean that file, so the lookup stops instead of quietly running the shipped one in its place.
+    if let (Scope::Shipped, Some(passed_over)) = (found.scope, skipped.first()) {
+        let message = format!(
+            "The {} file `{name}.yml` {}, so it was skipped, and a built-in workflow has the same name. Fix or remove \
+             the file, or name the built-in one as `library/{name}`.",
+            scope_name(passed_over.scope),
+            passed_over.reason.reason()
+        );
+        return Err(usage_error(&message, context, out, err));
+    }
     // The user can only tell which file was used if they are told, and told what was passed over to reach it.
     if !context.json {
         for sentence in skipped_sentences(&skipped, &name) {
@@ -458,6 +488,18 @@ fn find(
         }
     }
     Ok((name, found, skipped))
+}
+
+/// The errors of a built-in workflow are about the copy in the binary, and there is no file of the user's to look for.
+/// One line on stderr says so. Under `--json` the report carries `"scope":"shipped"` and nothing is added.
+fn note_built_in_errors(context: &Context, found: &Found, checked: &Checked, err: &mut dyn Write) {
+    if found.scope == Scope::Shipped && !checked.is_valid() && !context.json {
+        let _ = writeln!(
+            err,
+            "note: {} is built into konductor, and this build cannot read all of its keys yet.",
+            found.reference(&checked.name)
+        );
+    }
 }
 
 /// Runs `flow check` or `flow show`.
@@ -473,6 +515,7 @@ fn run(
         Err(code) => return code,
     };
     let checked = check_text(&name, &found.text, &found.source);
+    note_built_in_errors(context, &found, &checked, err);
     let code = if checked.is_valid() {
         0
     } else {
@@ -521,6 +564,10 @@ fn run_workflow(
         Err(code) => return code,
     };
     let checked = check_text(&name, &found.text, &found.source);
+    note_built_in_errors(context, &found, &checked, err);
+    // What the user types and the trust record is keyed by. It is the name of a project or user file, and
+    // `library/<name>` for a shipped one, so the two never share a record.
+    let reference = found.reference(&name);
     let Some(workflow) = checked.workflow.clone() else {
         print_show(&checked, found.scope, &skipped, context.json, out, err);
         return EXIT_WORKFLOW_ERRORS;
@@ -597,7 +644,7 @@ fn run_workflow(
 
     let assessment = run_assessment(context, &checked, &found, &choice);
     let subject = Subject {
-        name: &name,
+        name: &reference,
         checked: &checked,
         found: &found,
         assessment: &assessment,
@@ -733,7 +780,7 @@ fn run_workflow(
     if let Some(stage) = harness.refused_stage().map(str::to_string) {
         let prefix = output::error_prefix(context.color, "konductor flow:");
         let found = harness.refused_cause().unwrap_or_default();
-        let message = halt_message(assessment.needed, &stage, found, &name);
+        let message = halt_message(assessment.needed, &stage, found, &reference);
         let _ = writeln!(err, "{prefix} {message}");
     }
     if let Err(error) = executed {
@@ -1549,6 +1596,8 @@ fn display_path(name: &str, scope: Scope) -> String {
     match scope {
         Scope::Project => format!(".konductor/workflows/{name}.yml"),
         Scope::User => format!("~/.konductor/workflows/{name}.yml"),
+        // `name` is the reference here, `library/<name>`.
+        Scope::Shipped => format!("{name} (built into konductor)"),
     }
 }
 
@@ -1800,6 +1849,9 @@ fn trust_workflow(
         Err(code) => return code,
     };
     let checked = check_text(&name, &found.text, &found.source);
+    note_built_in_errors(context, &found, &checked, err);
+    // The record is keyed by `library/<name>` for a shipped workflow, so a project file of the same stem keeps its own.
+    let reference = found.reference(&name);
     if !checked.is_valid() {
         print_show(&checked, found.scope, &[], context.json, out, err);
         return EXIT_WORKFLOW_ERRORS;
@@ -1812,24 +1864,28 @@ fn trust_workflow(
         Summary::of_trust(context),
     );
     let subject = Subject {
-        name: &name,
+        name: &reference,
         checked: &checked,
         found: &found,
         assessment: &assessment,
     };
     let Some(hash) = assessment.hash.as_deref() else {
-        return refuse_unreadable_config(&name, &assessment, context, out, err);
+        return refuse_unreadable_config(&reference, &assessment, context, out, err);
     };
     if !assessment.ambiguous_agents.is_empty() {
-        return refuse_ambiguous_agent(&name, &assessment, context, out, err);
+        return refuse_ambiguous_agent(&reference, &assessment, context, out, err);
     }
     if !assessment.needed {
         let message = format!(
-            "No trust is needed for the {} workflow `{name}`: this repository has no tool configuration files. \
+            "No trust is needed for the {} workflow `{reference}`: this repository has no tool configuration files. \
              Nothing was recorded.",
-            scope_name(found.scope)
+            if found.scope == Scope::Shipped {
+                "built-in"
+            } else {
+                scope_name(found.scope)
+            }
         );
-        return print_trust_result(context, &name, hash, false, &message, out);
+        return print_trust_result(context, &reference, hash, false, &message, out);
     }
     let key = match repo_key(context) {
         Ok(key) => key,
@@ -1838,14 +1894,14 @@ fn trust_workflow(
     if let Err(error) = ports.store.can_record() {
         return record_error(&error.0, context, out, err);
     }
-    if !yes && ports.store.recorded(&key, &name).as_deref() == Some(hash) {
-        let message = format!("`{name}` is already trusted ({hash}).");
-        return print_trust_result(context, &name, hash, true, &message, out);
+    if !yes && ports.store.recorded(&key, &reference).as_deref() == Some(hash) {
+        let message = format!("`{reference}` is already trusted ({hash}).");
+        return print_trust_result(context, &reference, hash, true, &message, out);
     }
     if !yes {
         if !ports.terminal.is_available() {
             let message = format!(
-                "There is no terminal to ask, so `{name}` was not trusted. Run `konductor flow trust {name}` in a \
+                "There is no terminal to ask, so `{reference}` was not trusted. Run `konductor flow trust {reference}` in a \
                  terminal, or pass `--yes` to confirm without being asked."
             );
             return refuse_without_terminal(&message, context, out, err);
@@ -1854,15 +1910,15 @@ fn trust_workflow(
             return runtime_error("The workflow cannot be summarised.", context, out, err);
         };
         if !confirmed(ports, &summary, hash, true) {
-            let message = format!("The workflow `{name}` was not trusted.");
+            let message = format!("The workflow `{reference}` was not trusted.");
             return not_trusted(&message, hash, context, out, err);
         }
     }
-    if let Err(error) = ports.store.record(&key, &name, hash) {
+    if let Err(error) = ports.store.record(&key, &reference, hash) {
         return record_error(&error.0, context, out, err);
     }
-    let message = format!("Trusted `{name}` ({hash}).");
-    print_trust_result(context, &name, hash, true, &message, out)
+    let message = format!("Trusted `{reference}` ({hash}).");
+    print_trust_result(context, &reference, hash, true, &message, out)
 }
 
 /// `flow trust --revoke <name>`.
@@ -1874,11 +1930,9 @@ fn revoke_trust(
     err: &mut dyn Write,
 ) -> u8 {
     let name = match parse_reference(name) {
+        // The record of a shipped workflow is keyed by its `library/<name>`, as the one that `flow trust` makes.
         Ok(Reference::Local(name)) => name,
-        Ok(Reference::Shipped(_)) => {
-            let message = "Shipped workflows (`library/<name>`) are not available yet.";
-            return usage_error(message, context, out, err);
-        }
+        Ok(Reference::Shipped(stem)) => format!("library/{stem}"),
         Err(ReferenceError::InvalidName) => {
             let message = format!("A workflow name {}.", workflow_core::rules::NAME_RULE);
             return usage_error(&message, context, out, err);
@@ -2004,6 +2058,17 @@ mod tests {
         name: &str,
         json: bool,
     ) -> (u8, String, String) {
+        run_with_table(scratch, home, command, name, json, Library::builtin())
+    }
+
+    fn run_with_table(
+        scratch: &Scratch,
+        home: Option<&Path>,
+        command: Command,
+        name: &str,
+        json: bool,
+        library: &Library,
+    ) -> (u8, String, String) {
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let context = Context {
             cwd: &scratch.0,
@@ -2011,6 +2076,7 @@ mod tests {
             home,
             json,
             color: ColorMode::disabled(),
+            library,
         };
         let code = run(command, &context, name, &mut out, &mut err);
         (
@@ -2101,7 +2167,10 @@ mod tests {
         }
         let (code, _, err) = run_in(&scratch, Command::Show, "library/x", false);
         assert_eq!(code, EXIT_USAGE_ERROR);
-        assert!(err.contains("are not available yet"), "{err}");
+        assert!(
+            err.contains("No built-in workflow named `library/x`."),
+            "{err}"
+        );
     }
 
     #[test]
@@ -2118,6 +2187,543 @@ mod tests {
         let (code, out, err) = run_in(&scratch, Command::Check, "library/x", true);
         assert_eq!((code, err.as_str()), (EXIT_USAGE_ERROR, ""));
         assert!(out.starts_with("{\"command\":\"flow\",\"error\":"), "{out}");
+    }
+
+    /// A table with `plan`, which checks clean, and `waiting`, which has no text. The review workflow of the real table
+    /// cannot check clean in this build, so the tests that run or trust a shipped workflow use this one.
+    fn table() -> Library {
+        use workflow_adapters::Row;
+        let row = |stem: &str, text: Option<&str>| Row {
+            stem: stem.to_string(),
+            title: "A title".to_string(),
+            summary: "A summary.".to_string(),
+            waits: text.is_none().then(|| "It waits.".to_string()),
+            text: text.map(str::to_string),
+        };
+        Library::from_rows(vec![row("plan", Some(VALID)), row("waiting", None)]).unwrap()
+    }
+
+    #[test]
+    fn a_shipped_name_is_read_from_the_binary_not_from_a_folder() {
+        let scratch = Scratch::new("shipped-read");
+        let table = table();
+        for name in ["library/plan", "plan"] {
+            let (code, out, err) = run_with_table(
+                &scratch,
+                Some(&scratch.1),
+                Command::Check,
+                name,
+                false,
+                &table,
+            );
+            assert_eq!(
+                (code, first_line(&out), err.as_str()),
+                (0, "ok: plan (shipped, 1 stage)", ""),
+                "{name}"
+            );
+        }
+        // A project file and a user file of the same stem are not where `library/plan` looks.
+        scratch.write("plan.yml", VALID);
+        scratch.write_user("plan.yml", VALID);
+        let (code, out, err) = run_with_table(
+            &scratch,
+            Some(&scratch.1),
+            Command::Check,
+            "library/plan",
+            false,
+            &table,
+        );
+        assert_eq!(
+            (code, first_line(&out), err.as_str()),
+            (0, "ok: plan (shipped, 1 stage)", "")
+        );
+        let (_, out, _) = run_with_table(
+            &scratch,
+            Some(&scratch.1),
+            Command::Check,
+            "plan",
+            false,
+            &table,
+        );
+        assert_eq!(first_line(&out), "ok: plan (project, 1 stage)");
+        std::fs::remove_file(scratch.0.join(".konductor/workflows/plan.yml")).unwrap();
+        std::fs::remove_file(scratch.1.join(".konductor/workflows/plan.yml")).unwrap();
+        let (code, out, _) = run_with_table(
+            &scratch,
+            Some(&scratch.1),
+            Command::Check,
+            "library/plan",
+            true,
+            &table,
+        );
+        assert_eq!(code, 0, "{out}");
+        assert!(out.contains("\"scope\":\"shipped\""), "{out}");
+        assert!(out.contains("\"skipped\":[]"), "{out}");
+        let (code, out, _) = run_with_table(
+            &scratch,
+            Some(&scratch.1),
+            Command::Show,
+            "library/plan",
+            false,
+            &table,
+        );
+        assert_eq!(code, 0, "{out}");
+        assert!(out.starts_with("{\n") && out.contains("\"plan\""), "{out}");
+        assert!(!scratch.0.join(".konductor/runs").exists());
+    }
+
+    #[test]
+    fn the_review_workflow_is_found_in_the_binary_by_both_names() {
+        let scratch = Scratch::new("shipped-review");
+        for name in [
+            "library/k-adversarial-pull-request-review",
+            "k-adversarial-pull-request-review",
+        ] {
+            let (code, out, err) = run_in(&scratch, Command::Check, name, false);
+            assert_ne!(code, EXIT_USAGE_ERROR, "{name}: {err}");
+            // Until the build reads every key of the file, it reports the keys it cannot read and nothing else.
+            if code != 0 {
+                assert_eq!(code, EXIT_WORKFLOW_ERRORS, "{name}");
+                for line in out.lines().filter(|line| line.contains(": error ")) {
+                    assert!(line.contains("NOT_SUPPORTED_BY_THIS_BUILD"), "{line}");
+                }
+                // One line on stderr says the errors are about the copy in the binary.
+                assert_eq!(
+                    err,
+                    "note: library/k-adversarial-pull-request-review is built into konductor, and this build cannot \
+                     read all of its keys yet.\n",
+                    "{name}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_bare_name_falls_through_project_then_user_then_shipped() {
+        let scratch = Scratch::new("shipped-order");
+        let table = table();
+        let place = |scratch: &Scratch| {
+            let (code, out, err) = run_with_table(
+                scratch,
+                Some(&scratch.1),
+                Command::Check,
+                "plan",
+                false,
+                &table,
+            );
+            assert_eq!((code, err.as_str()), (0, ""), "{out}");
+            first_line(&out).to_string()
+        };
+        assert_eq!(place(&scratch), "ok: plan (shipped, 1 stage)");
+        scratch.write_user("plan.yml", VALID);
+        assert_eq!(place(&scratch), "ok: plan (user, 1 stage)");
+        scratch.write("plan.yml", VALID);
+        assert_eq!(place(&scratch), "ok: plan (project, 1 stage)");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_skipped_project_link_with_no_shipped_namesake_falls_through_to_the_user_file() {
+        let scratch = Scratch::new("shipped-link-note");
+        let table = table();
+        scratch.write_user("other.yml", &VALID.replace("plan", "other"));
+        fs::write(scratch.0.join("target.yml"), "x").unwrap();
+        std::os::unix::fs::symlink(
+            scratch.0.join("target.yml"),
+            scratch.0.join(".konductor/workflows/other.yml"),
+        )
+        .unwrap();
+        let (code, out, err) = run_with_table(
+            &scratch,
+            Some(&scratch.1),
+            Command::Check,
+            "other",
+            false,
+            &table,
+        );
+        assert_eq!(code, 0, "{out} {err}");
+        assert_eq!(first_line(&out), "ok: other (user, 1 stage)");
+        assert_eq!(
+            err,
+            "note: Skipped the project file other.yml because it is a link.\n"
+        );
+    }
+
+    #[test]
+    fn an_unknown_shipped_name_is_a_usage_error() {
+        let scratch = Scratch::new("shipped-unknown");
+        let table = table();
+        let (code, out, err) = run_with_table(
+            &scratch,
+            Some(&scratch.1),
+            Command::Check,
+            "library/ghost",
+            false,
+            &table,
+        );
+        assert_eq!((code, out.as_str()), (EXIT_USAGE_ERROR, ""));
+        assert_eq!(
+            err,
+            "konductor flow: No built-in workflow named `library/ghost`.\n"
+        );
+    }
+
+    #[test]
+    fn a_planned_shipped_name_is_planned_not_unknown() {
+        let scratch = Scratch::new("shipped-planned");
+        let table = table();
+        let (code, _, err) = run_with_table(
+            &scratch,
+            Some(&scratch.1),
+            Command::Check,
+            "library/waiting",
+            false,
+            &table,
+        );
+        assert_eq!(code, EXIT_USAGE_ERROR);
+        assert_eq!(
+            err,
+            "konductor flow: `library/waiting` is planned and not in this build yet.\n"
+        );
+        // A bare name that only a planned row has is not a workflow of this build.
+        let (code, _, err) = run_with_table(
+            &scratch,
+            Some(&scratch.1),
+            Command::Check,
+            "waiting",
+            false,
+            &table,
+        );
+        assert_eq!(code, EXIT_USAGE_ERROR);
+        assert!(err.contains("No workflow named `waiting`"), "{err}");
+    }
+
+    #[test]
+    fn a_skipped_file_with_a_shipped_name_is_a_usage_error_in_every_command() {
+        let table = table();
+        let not_utf8: &[u8] = &[0xff, 0xfe];
+        let too_large = vec![b'#'; 262_145];
+        // Which file is passed over, and the start of the sentence for the nearest of them.
+        type Case<'a> = (&'a str, Option<&'a [u8]>, Option<&'a [u8]>, &'a str);
+        let cases: [Case; 3] = [
+            (
+                "project",
+                Some(not_utf8),
+                None,
+                "The project file `plan.yml` is not UTF-8",
+            ),
+            (
+                "user",
+                None,
+                Some(&too_large),
+                "The user file `plan.yml` is over 256 KiB",
+            ),
+            (
+                "both",
+                Some(not_utf8),
+                Some(not_utf8),
+                "The project file `plan.yml` is not UTF-8",
+            ),
+        ];
+        for (label, project, user, expected) in cases {
+            let scratch = Scratch::new(label);
+            if let Some(bytes) = project {
+                fs::write(scratch.0.join(".konductor/workflows/plan.yml"), bytes).unwrap();
+            }
+            if let Some(bytes) = user {
+                fs::write(scratch.1.join(".konductor/workflows/plan.yml"), bytes).unwrap();
+            }
+            let sentence = format!(
+                "{expected}, so it was skipped, and a built-in workflow has the same name. Fix or remove the file, or \
+                 name the built-in one as `library/plan`."
+            );
+            let mut quiet = Scripted::new(false, &[]);
+            let check = |command| {
+                run_with_table(&scratch, Some(&scratch.1), command, "plan", false, &table)
+            };
+            let results = [
+                ("check", check(Command::Check)),
+                ("show", check(Command::Show)),
+                (
+                    "trust",
+                    trust_cmd_in(
+                        &scratch,
+                        &mut quiet,
+                        Some("plan"),
+                        true,
+                        None,
+                        false,
+                        &table,
+                    ),
+                ),
+                (
+                    "run",
+                    run_trusted_named(
+                        &scratch, &scratch.0, &mut quiet, None, false, "plan", &table,
+                    ),
+                ),
+            ];
+            for (command, (code, out, err)) in results {
+                assert_eq!(code, EXIT_USAGE_ERROR, "{label} {command}: {out} {err}");
+                assert_eq!(out, "", "{label} {command}");
+                assert_eq!(
+                    err,
+                    format!("konductor flow: {sentence}\n"),
+                    "{label} {command}"
+                );
+            }
+            assert!(!ran(&scratch), "{label}");
+            // The shipped workflow is still there by its own name.
+            let (code, out, _) = run_with_table(
+                &scratch,
+                Some(&scratch.1),
+                Command::Check,
+                "library/plan",
+                false,
+                &table,
+            );
+            assert_eq!(
+                (code, first_line(&out)),
+                (0, "ok: plan (shipped, 1 stage)"),
+                "{label}"
+            );
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_linked_project_file_with_a_shipped_name_is_a_usage_error() {
+        let scratch = Scratch::new("shipped-link");
+        let table = table();
+        fs::write(scratch.0.join("target.yml"), VALID).unwrap();
+        std::os::unix::fs::symlink(
+            scratch.0.join("target.yml"),
+            scratch.0.join(".konductor/workflows/plan.yml"),
+        )
+        .unwrap();
+        let (code, _, err) = run_with_table(
+            &scratch,
+            Some(&scratch.1),
+            Command::Check,
+            "plan",
+            false,
+            &table,
+        );
+        assert_eq!(code, EXIT_USAGE_ERROR);
+        assert!(
+            err.contains("The project file `plan.yml` is a link, so it was skipped"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn a_skipped_file_followed_by_a_usable_one_falls_through_even_with_a_shipped_namesake() {
+        let scratch = Scratch::new("shipped-skip-then-user");
+        let table = table();
+        fs::write(
+            scratch.0.join(".konductor/workflows/plan.yml"),
+            [0xff_u8, 0xfe],
+        )
+        .unwrap();
+        scratch.write_user("plan.yml", VALID);
+        let (code, out, err) = run_with_table(
+            &scratch,
+            Some(&scratch.1),
+            Command::Check,
+            "plan",
+            false,
+            &table,
+        );
+        assert_eq!(code, 0, "{out} {err}");
+        assert_eq!(first_line(&out), "ok: plan (user, 1 stage)");
+        assert_eq!(
+            err,
+            "note: Skipped the project file plan.yml because it is not UTF-8.\n"
+        );
+    }
+
+    /// A repository with a tool configuration file, which makes every workflow in it need trust.
+    fn with_tool_configuration(scratch: &Scratch) {
+        fs::create_dir_all(scratch.0.join(".claude")).unwrap();
+        fs::write(scratch.0.join(".claude/settings.json"), "{}").unwrap();
+    }
+
+    #[test]
+    fn trust_of_a_shipped_workflow_follows_the_spec() {
+        let table = table();
+        // A repository with no tool configuration files: nothing to confirm, and no record.
+        let clean = Scratch::new("shipped-trust-clean");
+        let mut quiet = Scripted::new(false, &[]);
+        let (code, out, _) = trust_cmd_in(
+            &clean,
+            &mut quiet,
+            Some("library/plan"),
+            false,
+            None,
+            false,
+            &table,
+        );
+        assert_eq!(code, 0);
+        assert!(
+            out.contains("No trust is needed for the built-in workflow `library/plan`"),
+            "{out}"
+        );
+        assert!(!clean.1.join(".konductor/trust.json").exists());
+        let (code, out, err) = run_trusted_named(
+            &clean,
+            &clean.0,
+            &mut quiet,
+            None,
+            false,
+            "library/plan",
+            &table,
+        );
+        assert_eq!(code, 0, "{out} {err}");
+        assert!(ran(&clean));
+
+        // With one, it asks, and the record is keyed `library/plan`.
+        let configured = Scratch::new("shipped-trust-config");
+        with_tool_configuration(&configured);
+        let mut terminal = Scripted::new(true, &[true]);
+        let (code, out, err) = run_trusted_named(
+            &configured,
+            &configured.0,
+            &mut terminal,
+            None,
+            false,
+            "library/plan",
+            &table,
+        );
+        assert_eq!(code, 0, "{out} {err}");
+        assert!(
+            terminal.shown[0].contains("library/plan (built into konductor)"),
+            "{}",
+            terminal.shown[0]
+        );
+        let record = fs::read_to_string(configured.1.join(".konductor/trust.json")).unwrap();
+        assert!(record.contains("library/plan"), "{record}");
+        let (code, _, _) = run_trusted_named(
+            &configured,
+            &configured.0,
+            &mut quiet,
+            None,
+            false,
+            "library/plan",
+            &table,
+        );
+        assert_eq!(code, 0, "trusted now");
+    }
+
+    #[test]
+    fn a_project_record_does_not_trust_the_shipped_workflow_of_the_same_stem() {
+        let table = table();
+        let scratch = Scratch::new("shipped-trust-key");
+        with_tool_configuration(&scratch);
+        scratch.write("plan.yml", VALID);
+        let mut quiet = Scripted::new(false, &[]);
+        let (code, _, _) = trust_cmd_in(
+            &scratch,
+            &mut quiet,
+            Some("plan"),
+            true,
+            None,
+            false,
+            &table,
+        );
+        assert_eq!(code, 0);
+        let project = run_trusted_named(
+            &scratch, &scratch.0, &mut quiet, None, false, "plan", &table,
+        );
+        assert_eq!(project.0, 0, "{} {}", project.1, project.2);
+        let shipped = run_trusted_named(
+            &scratch,
+            &scratch.0,
+            &mut quiet,
+            None,
+            false,
+            "library/plan",
+            &table,
+        );
+        assert_eq!(shipped.0, EXIT_NOT_TRUSTED, "{} {}", shipped.1, shipped.2);
+    }
+
+    #[test]
+    fn revoking_a_shipped_record_removes_only_it() {
+        let table = table();
+        let scratch = Scratch::new("shipped-revoke");
+        with_tool_configuration(&scratch);
+        scratch.write("plan.yml", VALID);
+        let mut quiet = Scripted::new(false, &[]);
+        for name in ["plan", "library/plan"] {
+            let (code, _, _) =
+                trust_cmd_in(&scratch, &mut quiet, Some(name), true, None, false, &table);
+            assert_eq!(code, 0, "{name}");
+        }
+        let (code, out, _) = trust_cmd_in(
+            &scratch,
+            &mut quiet,
+            None,
+            false,
+            Some("library/plan"),
+            false,
+            &table,
+        );
+        assert_eq!(
+            (code, out.as_str()),
+            (0, "Removed the trust record of `library/plan`.\n")
+        );
+        let shipped = run_trusted_named(
+            &scratch,
+            &scratch.0,
+            &mut quiet,
+            None,
+            false,
+            "library/plan",
+            &table,
+        );
+        assert_eq!(shipped.0, EXIT_NOT_TRUSTED);
+        let project = run_trusted_named(
+            &scratch, &scratch.0, &mut quiet, None, false, "plan", &table,
+        );
+        assert_eq!(project.0, 0, "{} {}", project.1, project.2);
+        let (code, out, _) = trust_cmd_in(
+            &scratch,
+            &mut quiet,
+            None,
+            false,
+            Some("library/plan"),
+            false,
+            &table,
+        );
+        assert_eq!(
+            (code, out.as_str()),
+            (
+                0,
+                "`library/plan` has no trust record. Nothing was removed.\n"
+            )
+        );
+    }
+
+    #[test]
+    fn a_shipped_run_records_the_stem() {
+        let table = table();
+        let scratch = Scratch::new("shipped-run");
+        let mut quiet = Scripted::new(false, &[]);
+        let (code, out, err) = run_trusted_named(
+            &scratch,
+            &scratch.0,
+            &mut quiet,
+            None,
+            true,
+            "library/plan",
+            &table,
+        );
+        assert_eq!(code, 0, "{out} {err}");
+        // The run state names the workflow by its stem, which is a valid workflow name, and the run lives in the
+        // project root like any other.
+        assert!(out.contains("\"workflow\":\"plan\""), "{out}");
+        assert!(scratch.0.join(".konductor/runs/lock").is_file());
+        assert!(!scratch.1.join(".konductor/runs").exists());
     }
 
     #[test]
@@ -2339,6 +2945,26 @@ mod tests {
         offered: Option<&str>,
         json: bool,
     ) -> (u8, String, String) {
+        run_trusted_named(
+            scratch,
+            project,
+            terminal,
+            offered,
+            json,
+            "plan",
+            Library::builtin(),
+        )
+    }
+
+    fn run_trusted_named(
+        scratch: &Scratch,
+        project: &Path,
+        terminal: &mut Scripted,
+        offered: Option<&str>,
+        json: bool,
+        name: &str,
+        library: &Library,
+    ) -> (u8, String, String) {
         let script = scratch.0.join("script.json");
         fs::write(&script, PASSING).unwrap();
         let args = RunArgs {
@@ -2360,8 +2986,9 @@ mod tests {
             home: Some(&scratch.1),
             json,
             color: ColorMode::disabled(),
+            library,
         };
-        let code = run_workflow(&context, "plan", &args, &mut ports, &mut out, &mut err);
+        let code = run_workflow(&context, name, &args, &mut ports, &mut out, &mut err);
         (
             code,
             String::from_utf8(out).unwrap(),
@@ -2647,6 +3274,7 @@ mod tests {
             home: Some(&scratch.1),
             json: false,
             color: ColorMode::disabled(),
+            library: Library::builtin(),
         };
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let code = run_workflow(&context, "plan", &args, &mut ports, &mut out, &mut err);
@@ -2756,6 +3384,7 @@ mod tests {
             home: Some(&scratch.1),
             json: false,
             color: ColorMode::disabled(),
+            library: Library::builtin(),
         };
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let code = trust_workflow(&context, "plan", false, &mut ports, &mut out, &mut err);
@@ -3013,6 +3642,7 @@ mod tests {
                     home: Some(&scratch.1),
                     json: false,
                     color: ColorMode::disabled(),
+                    library: Library::builtin(),
                 };
                 let run_tool = {
                     use workflow_core::ports::{AgentCatalog, AgentTools, Runner};
@@ -3126,6 +3756,7 @@ mod tests {
                         home: Some(&scratch.1),
                         json: false,
                         color: ColorMode::disabled(),
+                        library: Library::builtin(),
                     };
                     // The files that a later run of each harness reads.
                     let kiro_reads = FileAgentCatalog::new(&project, Some(&scratch.1))
@@ -3369,6 +4000,7 @@ mod tests {
                         home: Some(&scratch.1),
                         json: false,
                         color: ColorMode::disabled(),
+                        library: Library::builtin(),
                     };
                     let mut terminal = Scripted::new(true, &[true]);
                     let mut store = FileTrustStore::new(Some(&scratch.1));
@@ -3694,6 +4326,7 @@ mod tests {
                         home: Some(&scratch.1),
                         json: false,
                         color: ColorMode::disabled(),
+                        library: Library::builtin(),
                     };
                     let mut terminal = Scripted::new(true, &[true]);
                     let mut store = FileTrustStore::new(Some(&scratch.1));
@@ -3778,6 +4411,7 @@ mod tests {
             home: Some(&scratch.1),
             json: false,
             color: ColorMode::disabled(),
+            library: Library::builtin(),
         };
         let found = match find(&context, "plan", &mut Vec::new(), &mut Vec::new()) {
             Ok((_, found, _)) => found,
@@ -4155,6 +4789,7 @@ mod tests {
             home: Some(&scratch.1),
             json: false,
             color: ColorMode::disabled(),
+            library: Library::builtin(),
         };
         let hash_with = |installed: &InstalledFiles| {
             workflow_core::trust::TrustInputs::default()
@@ -4187,6 +4822,26 @@ mod tests {
         revoke: Option<&str>,
         json: bool,
     ) -> (u8, String, String) {
+        trust_cmd_in(
+            scratch,
+            terminal,
+            name,
+            yes,
+            revoke,
+            json,
+            Library::builtin(),
+        )
+    }
+
+    fn trust_cmd_in(
+        scratch: &Scratch,
+        terminal: &mut Scripted,
+        name: Option<&str>,
+        yes: bool,
+        revoke: Option<&str>,
+        json: bool,
+        library: &Library,
+    ) -> (u8, String, String) {
         let mut store = FileTrustStore::new(Some(&scratch.1));
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let context = Context {
@@ -4195,6 +4850,7 @@ mod tests {
             home: Some(&scratch.1),
             json,
             color: ColorMode::disabled(),
+            library,
         };
         let code = match (name, revoke) {
             (_, Some(revoked)) => revoke_trust(&context, revoked, &mut store, &mut out, &mut err),
@@ -4553,6 +5209,7 @@ mod tests {
             home: Some(&scratch.1),
             json: true,
             color: ColorMode::disabled(),
+            library: Library::builtin(),
         };
         let (mut out, mut err) = (Vec::new(), Vec::new());
         // An empty folder is not a marker; a folder nested too deep is.
@@ -4613,6 +5270,7 @@ mod tests {
             home: None,
             json: false,
             color: ColorMode::disabled(),
+            library: Library::builtin(),
         };
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let code = run_workflow(&context, "plan", &args, &mut ports, &mut out, &mut err);
@@ -4706,6 +5364,7 @@ mod tests {
             home: Some(&home),
             json: false,
             color: ColorMode::disabled(),
+            library: Library::builtin(),
         };
         let config = scan_config(&context, &InstalledFiles::new()).expect("readable");
         let hash = checked.trust_inputs.hash(&config);
@@ -4789,6 +5448,7 @@ mod tests {
             home: Some(&home),
             json: false,
             color: ColorMode::disabled(),
+            library: Library::builtin(),
         };
         let installed = InstalledFiles::new();
         let config = scan_config(&context, &installed).expect("readable");
@@ -4837,6 +5497,7 @@ mod tests {
             home: Some(&home),
             json: false,
             color: ColorMode::disabled(),
+            library: Library::builtin(),
         };
         // The manifest vouches for the settings file, and it is still counted.
         let installed: InstalledFiles = std::collections::BTreeSet::from([(
@@ -4987,6 +5648,7 @@ mod tests {
                 home: Some(home),
                 json: false,
                 color: ColorMode::disabled(),
+                library: Library::builtin(),
             };
             repo_key(&context).unwrap()
         };
@@ -5006,6 +5668,7 @@ mod tests {
                 home: Some(&home),
                 json: false,
                 color: ColorMode::disabled(),
+                library: Library::builtin(),
             };
             let mut terminal = Scripted::new(true, &[true]);
             let mut store = FileTrustStore::new(Some(&home));
