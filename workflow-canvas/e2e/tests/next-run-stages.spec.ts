@@ -28,6 +28,25 @@ async function ranToSecondStage(canvas: WorkflowCanvasPage): Promise<void> {
   await expect(canvas.runStatus).toContainText('Running review.');
 }
 
+test('keeps each pre-run row inside its list, so none is clipped', async ({
+  canvas,
+}) => {
+  await canvas.selectTab('Run');
+  const list = canvas.page.getByTestId('run-stages-only');
+  await expect(list).toBeVisible();
+
+  const overflow = await list.evaluate((section) => {
+    const edge = section.querySelector('ul, ol')?.getBoundingClientRect();
+    if (!edge) return [Number.NaN];
+    return [...section.querySelectorAll('.wf-stages-row')].map(
+      (row) => row.getBoundingClientRect().right - edge.right,
+    );
+  });
+
+  expect(overflow.length).toBeGreaterThan(0);
+  for (const past of overflow) expect(past).toBeLessThanOrEqual(0.5);
+});
+
 test('lists the stages of the recipe before a run, with none of them run', async ({
   canvas,
 }) => {
