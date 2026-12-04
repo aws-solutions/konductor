@@ -42,7 +42,7 @@ concurrency:
 jobs:
   build:
     name: Build the konductor binary
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Checkout
@@ -102,7 +102,7 @@ jobs:
       - name: Check the image holds the Chromium this Playwright needs
         working-directory: workflow-canvas
         run: |
-          revision="$(node -p 'JSON.parse(require("fs").readFileSync("node_modules/playwright-core/browsers.json")).browsers.find((b) => b.name === "chromium").revision')"
+          revision="$(node -p 'JSON.parse(require("fs").readFileSync("node_modules/playwright-core/browsers.json")).browsers.find((b) => b.name === "chromium-headless-shell").revision')"
           test -d "$PLAYWRIGHT_BROWSERS_PATH/chromium_headless_shell-$revision" || {
             echo "::error::The image has no Chromium $revision. Set its tag to the @playwright/test version in package-lock.json."
             exit 1
