@@ -306,13 +306,8 @@ function armNoise(pairs, headDirs) {
     : { available: false, method: 'pooled over paired A/A cells', spread: null, pts: null, pairs: [] };
 }
 
-/**
- * dirs: run directories (each a finished run, usually one per suite). Returns the verdict data:
- * { baselineLabel, arms: [one entry per arm label], dirs, skippedDirs, notes, unit, rules }.
- */
-function buildVerdict({ dirs, benchDir, extraDirs = [], baseline = 'vanilla', scoringFile, profile = null, qualityPack = null, quoteRule = null, withSensitivity = true }) {
-  const tasks = loadTasks(benchDir, { extraDirs });
-  const weights = loadScoring(scoringFile, { allowPack: Boolean(qualityPack) });
+/** Loads each run directory that has the baseline arm; the others are listed in skippedDirs. Throws when none has it. */
+function loadInputs({ dirs, tasks, baseline, scoringFile, qualityPack, quoteRule }) {
   const inputs = [];
   const skippedDirs = [];
   const excluded = [];
@@ -328,6 +323,42 @@ function buildVerdict({ dirs, benchDir, extraDirs = [], baseline = 'vanilla', sc
     inputs.push({ src, dir: run.dir, run, a, rows: a.rows.map((r) => normalize(r, src)), ledger: readLedger(run.dir), controls: readOptional(path.join(run.dir, 'controls-check.json')) });
   }
   if (!inputs.length) throw new Error(`no run directory has the baseline arm "${baseline}"`);
+  return { inputs, skippedDirs, excluded };
+}
+
+/** The notes under the verdict: arms that share an id, run directories left out, excluded runs, the multiple-comparison widening and zero-filled runs. */
+function verdictNotes({ arms, skippedDirs, excluded, comparisons }) {
+  const notes = [];
+  const byId = new Map();
+  for (const a of arms) byId.set(a.armId, [...(byId.get(a.armId) || []), a.label]);
+  for (const [id, ls] of byId) if (ls.length > 1) notes.push(`${id} appears at ${ls.length} commits: ${ls.join(', ')}. They are separate arms and are never merged.`);
+  for (const s of skippedDirs) notes.push(`${s.dir} was left out: ${s.reason}.`);
+  if (excluded.length) notes.push(exclusionNote(excluded));
+  if (comparisons > 1) notes.push(`${comparisons} arms are compared with the baseline, so each quality interval is widened to the Bonferroni level of ${levelText(1 - 0.05 / comparisons)} (0.05 divided by ${comparisons}) to keep the chance of any false call near 5%. An arm that cleared 95% alone can need more cells here.`);
+  if (arms.some((a) => a.failedAsZero)) notes.push('A run that failed or timed out with nothing to score counts as quality 0. Infra errors and model mismatches are left out of quality and listed, and a side with more than a fifth of its runs in that state gets no call.');
+  return notes;
+}
+
+/** One summary row per run directory: suite, model, rating, counts, run and arm lists, ledger totals, controls, profile check and judges. */
+function dirInfoOf(inputs, profile) {
+  return inputs.map((i) => {
+    const check = profile ? profileCheck(profile, { facts: i.a.facts, judgments: i.run.judgments }) : null;
+    return {
+      dir: i.dir, suite: i.run.config.suite ?? null, model: i.run.config.model ?? null, rating: i.a.card.rating, counts: i.a.card.counts, runs: i.rows.length,
+      arms: [...new Set(i.rows.map((r) => r.label))], ledger: i.ledger.exists ? i.ledger.totals : null, controls: i.controls, profile: check ? { name: profile.name, met: check.met, items: check.items } : null,
+      judges: i.a.facts.judging.judges, profileName: i.run.config.profile?.name ?? null,
+    };
+  });
+}
+
+/**
+ * dirs: run directories (each a finished run, usually one per suite). Returns the verdict data:
+ * { baselineLabel, arms: [one entry per arm label], dirs, skippedDirs, notes, unit, rules }.
+ */
+function buildVerdict({ dirs, benchDir, extraDirs = [], baseline = 'vanilla', scoringFile, profile = null, qualityPack = null, quoteRule = null, withSensitivity = true }) {
+  const tasks = loadTasks(benchDir, { extraDirs });
+  const weights = loadScoring(scoringFile, { allowPack: Boolean(qualityPack) });
+  const { inputs, skippedDirs, excluded } = loadInputs({ dirs, tasks, baseline, scoringFile, qualityPack, quoteRule });
 
   const all = inputs.flatMap((i) => i.rows);
   const unit = inputs[0].a.scores.unit;
@@ -402,23 +433,9 @@ function buildVerdict({ dirs, benchDir, extraDirs = [], baseline = 'vanilla', sc
     return out;
   });
 
-  const notes = [];
-  const byId = new Map();
-  for (const a of arms) byId.set(a.armId, [...(byId.get(a.armId) || []), a.label]);
-  for (const [id, ls] of byId) if (ls.length > 1) notes.push(`${id} appears at ${ls.length} commits: ${ls.join(', ')}. They are separate arms and are never merged.`);
-  for (const s of skippedDirs) notes.push(`${s.dir} was left out: ${s.reason}.`);
-  if (excluded.length) notes.push(exclusionNote(excluded));
-  if (comparisons > 1) notes.push(`${comparisons} arms are compared with the baseline, so each quality interval is widened to the Bonferroni level of ${levelText(1 - 0.05 / comparisons)} (0.05 divided by ${comparisons}) to keep the chance of any false call near 5%. An arm that cleared 95% alone can need more cells here.`);
-  if (arms.some((a) => a.failedAsZero)) notes.push('A run that failed or timed out with nothing to score counts as quality 0. Infra errors and model mismatches are left out of quality and listed, and a side with more than a fifth of its runs in that state gets no call.');
+  const notes = verdictNotes({ arms, skippedDirs, excluded, comparisons });
 
-  const dirInfo = inputs.map((i) => {
-    const check = profile ? profileCheck(profile, { facts: i.a.facts, judgments: i.run.judgments }) : null;
-    return {
-      dir: i.dir, suite: i.run.config.suite ?? null, model: i.run.config.model ?? null, rating: i.a.card.rating, counts: i.a.card.counts, runs: i.rows.length,
-      arms: [...new Set(i.rows.map((r) => r.label))], ledger: i.ledger.exists ? i.ledger.totals : null, controls: i.controls, profile: check ? { name: profile.name, met: check.met, items: check.items } : null,
-      judges: i.a.facts.judging.judges, profileName: i.run.config.profile?.name ?? null,
-    };
-  });
+  const dirInfo = dirInfoOf(inputs, profile);
   const quote = mergeQuote(inputs.map((i) => i.a.quote));
   const result = { schemaVersion: 1, baseline, baselineLabel, comparisons, unit: unit === 'USD' ? 'USD' : 'credits', ...(harness ? { harness } : {}), arms, dirs: dirInfo, skippedDirs, notes, weights, noiseFloorPts: NOISE_FLOOR_PTS, quote };
   // The same verdict under the other quote rule, so the page can say whether the call depends on the rule.
