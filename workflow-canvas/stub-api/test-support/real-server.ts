@@ -95,7 +95,7 @@ export const BUSY_RUN_ID = '20261024-0412-00001';
 
 const SUCCESS = 'KONDUCTOR_RESULT {"status": "success", "outputs": []}';
 
-/** The reply of the fake harness that ends a stage with this reason, if the first release can. */
+/** The reply of the fake harness that ends a stage with this reason. */
 const BLOCKING_REPLY: Partial<Record<StageReason, object>> = {
   RESULT_MISSING: { reply: 'I forgot to report.' },
   RESULT_INVALID: { reply: 'KONDUCTOR_RESULT {not json' },
@@ -112,9 +112,8 @@ const OUTPUT_REASONS: readonly StageReason[] = [
   'OUTPUT_UNCHANGED',
 ];
 
-/** Whether this release of the server can produce this reason. */
-export const canBlockFor = (reason: StageReason): boolean =>
-  reason in BLOCKING_REPLY || OUTPUT_REASONS.includes(reason);
+/** The check that a blocked stage is made to name and fail: a file that nothing writes. */
+const BLOCKED_CHECK = 'readme-exists';
 
 /** The output that a blocked stage is made to declare and leave alone. */
 const BLOCKED_OUTPUT = { name: 'blocked', path: 'BLOCKED.md' };
@@ -151,6 +150,57 @@ function declaredOutputs(text: string): Map<string, Output[]> {
     }
   }
   return found;
+}
+
+/**
+ * The files that the `file` checks of each stage need, by stage name: the
+ * paths of the checks that its `done_when` lists, read from the text. A real
+ * run judges the check, so the fake has to leave the file. Only the block
+ * style of `accept` and the flow style of `done_when` that the samples use is
+ * read, and a `run` check needs no file.
+ */
+function checkedFiles(text: string): Map<string, string[]> {
+  const files = new Map<string, string>();
+  let id = '';
+  for (const line of text.split('\n')) {
+    const named = /^ {4}- id: ([a-z0-9-]+)$/.exec(line);
+    if (named) id = named[1] ?? '';
+    const file = /^ {6}file: (\S+)$/.exec(line);
+    if (file && id) files.set(id, file[1] ?? '');
+  }
+  const found = new Map<string, string[]>();
+  let stage = '';
+  for (const line of text.split('\n')) {
+    const named = /^ {2}- name: ([a-z0-9-]+)$/.exec(line);
+    if (named) stage = named[1] ?? '';
+    const listed = /^ {4}done_when: \[(.*)\]$/.exec(line);
+    if (listed && stage) {
+      const paths = (listed[1] ?? '')
+        .split(',')
+        .map((item) => files.get(item.trim()))
+        .filter((path): path is string => path !== undefined);
+      found.set(stage, paths);
+    }
+  }
+  return found;
+}
+
+/** The workflow with a stage that names the check that fails, a file that nothing writes. */
+export function withBlockedCheck(text: string, stage: string): string {
+  if (!text.includes(`- id: ${BLOCKED_CHECK}\n`)) {
+    throw new Error(`the workflow has no check ${BLOCKED_CHECK}`);
+  }
+  const agent = new RegExp(`(^ {2}- name: ${stage}\\n {4}agent: .*\\n)`, 'm');
+  if (checkedFiles(text).has(stage)) {
+    throw new Error(`stage ${stage} already names checks`);
+  }
+  const changed = text.replace(agent, `$1    done_when: [${BLOCKED_CHECK}]\n`);
+  if (changed === text) {
+    throw new Error(
+      `stage ${stage} has no \`agent\` line right after its name`,
+    );
+  }
+  return changed;
 }
 
 /** The workflow with a stage that declares the output a blocked stage leaves alone. */
@@ -234,11 +284,6 @@ export async function startRealServer(
 ): Promise<RealServer> {
   const root = options.root ?? SAMPLE_ROOT;
   const behavior = options.behavior ?? FIXTURES[root]?.behavior ?? {};
-  if (behavior.blocks && !canBlockFor(behavior.blocks.reason)) {
-    throw new NotApplicable(
-      'the first release cannot end a stage for this reason',
-    );
-  }
   // `flow view` of a name with no file is a usage error, so a root with no file
   // starts with a placeholder, which the test removes once the server is up.
   const given = (options.files ?? SAMPLE_FILES)[root];
@@ -251,10 +296,10 @@ export async function startRealServer(
     : undefined;
   const forOutput =
     blocked !== undefined && OUTPUT_REASONS.includes(blocked.reason);
-  const text =
-    forOutput && blockedStage
-      ? withBlockedOutput(original, blockedStage)
-      : original;
+  const forCheck = blocked?.reason === 'CHECK_FAILED';
+  let text = original;
+  if (forOutput && blockedStage) text = withBlockedOutput(text, blockedStage);
+  if (forCheck && blockedStage) text = withBlockedCheck(text, blockedStage);
   const files = { ...(options.files ?? SAMPLE_FILES), [root]: text };
   const dir = mkdtempSync(join(tmpdir(), 'wc-real-server-'));
   const project = join(dir, 'project');
@@ -285,6 +330,7 @@ export async function startRealServer(
   }
   // The fake writes each file that a stage declares, except the one that the case leaves alone.
   const declared = declaredOutputs(text);
+  const checked = checkedFiles(text);
   const left =
     forOutput && blockedStage
       ? { stage: blockedStage, output: BLOCKED_OUTPUT.name }
@@ -294,9 +340,18 @@ export async function startRealServer(
       blocked && index === Math.min(blocked.stage, stages.length - 1)
         ? BLOCKING_REPLY[blocked.reason]
         : undefined;
-    const writes = (declared.get(stage) ?? [])
-      .filter((o) => !(left?.stage === stage && left.output === o.name))
-      .map((o) => ({ path: o.path, content: `${o.name}\n` }));
+    const writes = [
+      ...(declared.get(stage) ?? [])
+        .filter((o) => !(left?.stage === stage && left.output === o.name))
+        .map((o) => ({ path: o.path, content: `${o.name}\n` })),
+      ...(forCheck && stage === blockedStage
+        ? []
+        : (checked.get(stage) ?? [])
+      ).map((path) => ({
+        path,
+        content: 'checked\n',
+      })),
+    ];
     const held = options.hold && index === 0 ? { wait_for: pipe } : {};
     const session = { ...(stop ?? { reply: SUCCESS }), ...held };
     return [stage, writes.length > 0 ? { ...session, writes } : session];

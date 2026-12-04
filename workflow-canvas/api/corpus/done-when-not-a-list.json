@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "WRONG_TYPE",
+      "column": 16,
+      "end_column": 21,
+      "end_line": 12,
+      "file": "done-when-not-a-list.yml",
+      "line": 12,
+      "path": "stages.write.done_when",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

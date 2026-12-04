@@ -189,6 +189,44 @@ fn the_example_with_data_between_stages_checks_clean() {
 }
 
 #[test]
+fn the_example_with_a_run_check_checks_clean() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../workflow-engine/examples/hello-checks.yml");
+    let text =
+        std::fs::read_to_string(path).expect("read workflow-engine/examples/hello-checks.yml");
+    assert!(text.contains("run: [test, -s, NOTE.md]") && text.contains("done_when:"));
+    let project = Project::new("hello-checks");
+    project.write("hello-checks.yml", &text);
+    let output = project.flow(&["check", "hello-checks"]);
+    assert_eq!(exit(&output), 0, "{}", stdout(&output));
+    assert_eq!(ok_lines(&output).0, "ok: hello-checks (project, 1 stage)");
+    // `flow show` lists the command and the ids.
+    let shown = project.flow(&["show", "hello-checks"]);
+    assert_eq!(exit(&shown), 0);
+    let out = stdout(&shown);
+    assert!(
+        out.contains("\"run\"") && out.contains("\"done_when\"") && out.contains("\"-s\""),
+        "{out}"
+    );
+}
+
+#[test]
+fn check_accepts_run_and_done_when_and_refuses_what_they_may_not_hold() {
+    let good = "format: konductor/1\nname: c\nversion: 0.1.0\nintent:\n  outcome: o\n  accept:\n    - id: a\n      run: RUN\nstages:\n  - name: s\n    agent: k-developer\n    done_when: [a]\n";
+    let project = Project::new("run-keys");
+    for (label, run, expected) in [
+        ("ok", "[make, test]", 0),
+        ("empty", "[]", 65),
+        ("string", "make", 65),
+        ("dotdot", "[../make]", 65),
+    ] {
+        project.write("c.yml", &good.replace("RUN", run));
+        let output = project.flow(&["check", "c"]);
+        assert_eq!(exit(&output), expected, "{label}: {}", stdout(&output));
+    }
+}
+
+#[test]
 fn check_finds_the_workflow_in_the_home_folder_when_the_project_has_none() {
     let project = Project::new("home");
     project.write_user("hello-plan.yml", &hello_plan());
@@ -280,7 +318,7 @@ fn check_of_broken_files_exits_65_with_the_expected_codes() {
             "later-slice",
             good.replace(
                 "    agent: k-architect\n",
-                "    agent: k-architect\n    done_when: [plan-exists]\n",
+                "    agent: k-architect\n    on_fail: stop\n",
             ),
             vec!["NOT_SUPPORTED_BY_THIS_BUILD"],
         ),

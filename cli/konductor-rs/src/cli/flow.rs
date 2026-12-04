@@ -28,8 +28,8 @@
 // Interrupts: on Kiro CLI and on Claude Code, SIGINT, SIGTERM and SIGHUP end the running session's process group
 // through the launcher and halt the run (`flow_interrupt.rs`). The command exits 1 like any halted run.
 //
-// Trust: a project workflow, and any workflow in a repository that has tool configuration files, runs only after
-// the user confirmed its trust hash. The hash is made from the bytes the loader parsed (`workflow_core::trust`). The
+// Trust: a project workflow, any workflow with a `run` check, and any workflow in a repository that has tool
+// configuration files, runs only after the user confirmed its trust hash. The hash is made from the bytes the loader parsed (`workflow_core::trust`). The
 // record is `~/.konductor/trust.json`.
 
 use std::collections::BTreeMap;
@@ -1852,13 +1852,24 @@ fn gate(
             Err(not_trusted(&message, hash, context, out, err))
         }
         Verdict::Unconfirmed if !ports.terminal.is_available() => {
-            let why = if assessment.config.is_empty() {
-                String::new()
-            } else {
-                " This repository has tool configuration files that a headless run loads, so every workflow in it \
-                 needs this."
-                    .to_string()
-            };
+            let mut why = String::new();
+            if subject
+                .checked
+                .workflow
+                .as_ref()
+                .is_some_and(workflow_core::Workflow::has_run_check)
+            {
+                why.push_str(
+                    " The workflow has a `run` check, which starts a program with your rights, so it needs this in \
+                     every scope.",
+                );
+            }
+            if !assessment.config.is_empty() {
+                why.push_str(
+                    " This repository has tool configuration files that a headless run loads, so every workflow in it \
+                     needs this.",
+                );
+            }
             let message = format!(
                 "The workflow `{name}` is not trusted, and there is no terminal to ask, so nothing ran.{why} Review \
                  it and the files it lists with `konductor flow trust {name}` in a terminal. To run it once without \

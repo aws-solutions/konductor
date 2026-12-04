@@ -22,7 +22,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use common::MemorySource;
-use workflow_core::diagnostic::Code;
 use workflow_core::model::Stage;
 use workflow_core::source_map::SourceMap;
 use workflow_core::yaml::{load, Node};
@@ -756,25 +755,9 @@ fn the_stage_prompts_match_their_golden_files() {
 }
 
 #[test]
-fn this_build_refuses_the_port_only_for_the_keys_of_slice_3a() {
+fn the_port_checks_clean_at_this_build() {
     let text = port_text();
     let checked = check_text(NAME, &text, &MemorySource::default());
-
-    let unexpected: Vec<&str> = checked
-        .diagnostics
-        .iter()
-        .filter(|d| d.code != Code::NotSupportedByThisBuild)
-        .map(|d| d.code.as_str())
-        .collect();
-    assert_eq!(unexpected, Vec::<&str>::new(), "{:#?}", checked.diagnostics);
-    let slices: std::collections::BTreeSet<String> = checked
-        .diagnostics
-        .iter()
-        .filter_map(|d| d.slice.map(|s| s.to_string()))
-        .collect();
-    assert_eq!(
-        slices,
-        ["3a".to_string()].into(),
-        "this build is at slice 2, so only the check keys of the port are refused; raise BUILD_SLICE to 3a and replace this test"
-    );
+    assert_eq!(checked.diagnostics, vec![], "{:#?}", checked.diagnostics);
+    assert!(checked.workflow.is_some());
 }

@@ -993,3 +993,52 @@ fn flow_trust_refuses_a_project_root_that_is_the_home_folder_and_keeps_no_record
     );
     assert!(!project.record().exists());
 }
+
+fn hello_checks() -> String {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../workflow-engine/examples/hello-checks.yml");
+    std::fs::read_to_string(path).expect("read hello-checks.yml")
+}
+
+const CHECKS_SCRIPT: &str = r#"{"stages": {"note": {
+    "reply": "KONDUCTOR_RESULT {\"status\": \"success\", \"outputs\": [\"NOTE.md\"]}",
+    "writes": [{"path": "NOTE.md", "content": "a note"}]}}}"#;
+
+#[test]
+fn a_user_workflow_with_a_run_check_asks_in_a_repo_with_no_tool_configuration() {
+    let project = Project::new("run-check");
+    project.write("script.json", CHECKS_SCRIPT);
+    project.write_user("hello-checks.yml", &hello_checks());
+    let output = project.run("hello-checks", &[]);
+    assert_eq!(exit(&output), 77, "{}", stderr(&output));
+    assert!(
+        stderr(&output)
+            .contains("The workflow has a `run` check, which starts a program with your rights"),
+        "{}",
+        stderr(&output)
+    );
+    assert!(!project.ran(), "nothing ran");
+    // With no terminal the question cannot be asked, and `--yes` records the answer.
+    assert_eq!(exit(&project.flow(&["trust", "hello-checks"])), 77);
+    assert!(!project.record().exists());
+    assert_eq!(exit(&project.flow(&["trust", "hello-checks", "--yes"])), 0);
+    assert!(project.record().exists());
+    let output = project.run("hello-checks", &[]);
+    assert_eq!(exit(&output), 0, "{}", stderr(&output));
+    // The command is part of what was confirmed, so a changed argument asks again.
+    project.write_user(
+        "hello-checks.yml",
+        &hello_checks().replace("[test, -s, NOTE.md]", "[test, -f, NOTE.md]"),
+    );
+    assert_eq!(exit(&project.run("hello-checks", &[])), 77);
+}
+
+#[test]
+fn a_user_workflow_with_only_file_checks_needs_no_trust_in_a_clean_repo() {
+    let project = Project::new("file-checks");
+    project.write_user("hello-plan.yml", &hello_plan());
+    std::fs::remove_file(project.root.join(".konductor/workflows/hello-plan.yml")).unwrap();
+    let output = project.flow(&["trust", "hello-plan"]);
+    assert_eq!(exit(&output), 0, "{}", stderr(&output));
+    assert!(stdout(&output).contains("No trust is needed"));
+}
