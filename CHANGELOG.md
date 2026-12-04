@@ -105,6 +105,7 @@ reference.
 - The workflow canvas announces "Ready. Press Run to start." only once a workflow has loaded.
 - The workflow canvas draws run-order ports as small dots that show on hover, focus or select, in place of jigsaw tabs.
 - The workflow canvas API session response reports `konductor_version`, `capabilities` and `limits`.
+- `konductor update` now prints its `warning:` line (for a failed index write or an unreadable `install-info.json`) on standard error, as `konductor install` does, and no longer on standard output. With `--json` the warning stays in the `warning` field of the document.
 
 ### Security
 

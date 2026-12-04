@@ -4743,6 +4743,92 @@ mod tests {
         fs::remove_dir_all(&target).ok();
     }
 
+    fn record_of(strategy: &str, path: &str) -> index::FileRecord {
+        index::FileRecord {
+            strategy: strategy.to_string(),
+            path: path.to_string(),
+            sha256: "a".repeat(64),
+        }
+    }
+
+    fn index_text() -> String {
+        std::fs::read_to_string(index::index_path(index::env_home_dir().as_deref()).unwrap())
+            .unwrap()
+    }
+
+    #[test]
+    fn uninstalling_one_strategy_drops_only_its_recorded_hashes() {
+        let _home = HomeGuard::new("uninstall-one-drops-records-home");
+        let target = scratch_home("uninstall-one-drops-records");
+        seed_multi_strategy_target(
+            &target,
+            "kiro-cli-v2",
+            vec![(".kiro/agents/a.json", b"{}", Provenance::Created)],
+        );
+        seed_multi_strategy_target(
+            &target,
+            "claude",
+            vec![(".claude/agents/a.md", b"body", Provenance::Created)],
+        );
+        let canonical = index::canonicalize_target_dir(&target).unwrap();
+        index::write_index(
+            index::IndexEntry::new(
+                canonical.clone(),
+                vec!["kiro-cli-v2".to_string(), "claude".to_string()],
+                "2026-01-15T09:30:00Z".to_string(),
+                index::IndexEntryStatus::Complete,
+            )
+            .with_files(vec![
+                record_of("kiro-cli-v2", ".kiro/agents/a.json"),
+                record_of("claude", ".claude/agents/a.md"),
+            ]),
+        )
+        .unwrap();
+
+        uninstall_one(&canonical, Some("kiro-cli-v2"), true, false).unwrap();
+
+        let index = index::read_index().unwrap().unwrap();
+        let entry = index.installs.iter().find(|e| e.target_dir == canonical);
+        assert_eq!(
+            entry.unwrap().files,
+            vec![record_of("claude", ".claude/agents/a.md")]
+        );
+        // A read would hide a stale record, so the file itself is checked.
+        let text = index_text();
+        assert!(!text.contains(".kiro/agents/a.json"), "{text}");
+        assert!(text.contains(".claude/agents/a.md"), "{text}");
+        fs::remove_dir_all(&target).ok();
+    }
+
+    #[test]
+    fn uninstalling_the_last_strategy_removes_the_records() {
+        let _home = HomeGuard::new("uninstall-last-drops-records-home");
+        let target = scratch_home("uninstall-last-drops-records");
+        seed_target(
+            &target,
+            vec![(".kiro/agents/a.json", b"{}", Provenance::Created, None)],
+        );
+        let canonical = index::canonicalize_target_dir(&target).unwrap();
+        index::write_index(
+            index::IndexEntry::new(
+                canonical.clone(),
+                vec!["kiro-cli-v2".to_string()],
+                "2026-01-15T09:30:00Z".to_string(),
+                index::IndexEntryStatus::Complete,
+            )
+            .with_files(vec![record_of("kiro-cli-v2", ".kiro/agents/a.json")]),
+        )
+        .unwrap();
+
+        uninstall_one(&canonical, None, true, false).unwrap();
+
+        let index = index::read_index().unwrap().unwrap();
+        assert!(index.installs.iter().all(|e| e.target_dir != canonical));
+        let text = index_text();
+        assert!(!text.contains(".kiro/agents/a.json"), "{text}");
+        fs::remove_dir_all(&target).ok();
+    }
+
     /// A non-matching `--harness` value at a 2+-strategy target is a
     /// usage error naming what IS tracked, and touches nothing --
     /// neither slot's files, manifest, or index entry.
