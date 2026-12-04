@@ -33,7 +33,7 @@ function setup(config = {}, opts = {}) {
 }
 
 test('each logical panel id maps to its Bedrock id, agent and temperature setting', () => {
-  assert.deepEqual(Object.keys(OPENCODE_MODELS).sort(), ['deepseek-3.2', 'glm-5', 'gpt-5.6-luna', 'gpt-6-luna', 'kimi-k2.5', 'minimax-m2.5', 'mistral-large-3', 'qwen3-coder-next']);
+  assert.deepEqual(Object.keys(OPENCODE_MODELS).sort(), ['amazon-ergo', 'deepseek-3.2', 'glm-5', 'gpt-5.6-luna', 'gpt-6-luna', 'kimi-k2.5', 'minimax-m2.5', 'mistral-large-3', 'qwen3-coder-next']);
   const m = (l) => { const x = opencodeModel(l); return [x.bedrockId, x.agent, x.temperature]; };
   assert.deepEqual(m('gpt-5.6-luna'), ['global.openai.gpt-5.6-luna', 'judge-notemp', null]);
   assert.deepEqual(m('deepseek-3.2'), ['deepseek.v3.2', 'judge', 0]);
@@ -359,5 +359,32 @@ test('every try waits at the load gate first (JUDGE_LOAD_MAX in the env; run-jud
     assert.equal(r.error, undefined, r.error);
     assert.deepEqual(order, ['gate:0'], 'the gate ran once, before the one call');
     assert.equal(s.calls().length, 1);
+  } finally { s.cleanup(); }
+});
+
+// Amazon Ergo is reached only through a global cross-region inference profile; its id, region and account are a config
+// value (bench/plugins/opencode/judge-models.json), not source. The profile may route a call to any region.
+test('amazon-ergo maps to the global inference profile in us-west-2 from the config file, and every spelling of it is family ergo', () => {
+  const cfgFile = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'plugins', 'opencode', 'judge-models.json'), 'utf8'));
+  const m = opencodeModel('amazon-ergo');
+  assert.deepEqual([m.bedrockId, m.region, m.agent], ['global.amazon.ergo-1.0', 'us-west-2', 'judge']);
+  assert.equal(cfgFile['amazon-ergo'].profileArn, 'arn:aws:bedrock:us-west-2:145494715079:inference-profile/global.amazon.ergo-1.0');
+  const { familyOf } = require('../../judge/family.js');
+  for (const id of ['amazon-ergo', m.bedrockId, cfgFile['amazon-ergo'].profileArn]) assert.equal(familyOf(id), 'ergo', id);
+  assert.equal(opencodeModel('deepseek-3.2').region, undefined, 'the other judges keep the caller region');
+  assert.throws(() => checkOpencodeJudges(['amazon-ergo', 'global.amazon.ergo-1.0']), /Bedrock model id; use the panel id "amazon-ergo"/);
+});
+
+test('a call for amazon-ergo runs in its own region, us-west-2, while the caller region stays us-east-1 for the others', async () => {
+  const s = setup();
+  try {
+    const r = await s.mk()({ model: 'amazon-ergo', prompt: RUBRIC_PROMPT });
+    assert.equal(r.error, undefined, r.error);
+    const [c] = s.calls();
+    assert.equal(c.args[c.args.indexOf('-m') + 1], 'amazon-bedrock/global.amazon.ergo-1.0');
+    assert.equal(c.env.AWS_REGION, 'us-west-2');
+    assert.equal(c.env.AWS_DEFAULT_REGION, 'us-west-2');
+    assert.equal(JSON.parse(c.config).provider['amazon-bedrock'].options.region, 'us-west-2');
+    assert.equal(r.bedrockModelId, 'global.amazon.ergo-1.0');
   } finally { s.cleanup(); }
 });
