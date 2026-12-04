@@ -139,6 +139,43 @@ function unitsOk(waves) {
   return true;
 }
 
+/** The identifying fields of a section: id, title, line range, bytes, estimated tokens and kind. */
+function secInfo(s) {
+  return { id: s.id, title: s.title, startLine: s.startLine, endLine: s.endLine, bytes: s.bytes, estTokens: s.estTokens, kind: s.kind };
+}
+
+/**
+ * The result for one section `s` (the `k`th): the remove check from wave 2 and the move check from wave 3 against their controls, and the
+ * action they support: remove, move, keep or untested. `aaSpread` is the wave-1 noise floor, used when a wave has no A/A pair of its own.
+ */
+function sectionResult(s, k, { w2: wave2, w3: wave3, aaSpread: aa2 }) {
+  const info = secInfo(s);
+  const ctl2 = armOf(wave2, 'ctl');
+  const rmArm = armOf(wave2, `rm${k}`);
+  const ctl3 = armOf(wave3, 'ctl');
+  const mvArm = armOf(wave3, `mv${k}`);
+  const aaFor = (w) => { const a = armOf(w, 'ctl-b'); const c = armOf(w, 'ctl'); if (!a || !c) return aa2; const x = compareArms(a.scores, c.scores); return x.delta === null ? aa2 : Math.abs(x.delta); };
+  const rm = rmArm && ctl2 ? variantStatus(rmArm, ctl2, aaFor(wave2)) : null;
+  const mv = mvArm && ctl3 ? variantStatus(mvArm, ctl3, aaFor(wave3)) : null;
+  const opened = wave3?.opened && Object.hasOwn(wave3.opened, `mv${k}`) ? wave3.opened[`mv${k}`] : null;
+  const ev = { rm, mv, opened, nHead: (rm ?? mv)?.nHead ?? 0, nBase: (rm ?? mv)?.nBase ?? 0 };
+  const out = { ...info, action: 'untested', note: '', confidence: 'low', tokensSaved: 0, evidence: ev };
+  const ok = (x) => x && (x.status === 'safe' || x.status === 'gained');
+  if (ok(rm)) { out.action = 'remove'; out.confidence = confidenceOf(rm); out.tokensSaved = s.estTokens; out.evidence = { ...ev, nHead: rm.nHead, nBase: rm.nBase }; }
+  else if (ok(mv)) {
+    const openWhen = defaultOpenWhen({ title: s.title, kind: s.kind });
+    const pointerTokens = Math.round(pointerBytes(s, { openWhen }) / 4);
+    out.action = 'move'; out.openWhen = openWhen; out.pointerTokens = pointerTokens; out.confidence = confidenceOf(mv); out.tokensSaved = Math.max(0, s.estTokens - pointerTokens);
+    out.evidence = { ...ev, nHead: mv.nHead, nBase: mv.nBase };
+    if (opened === 0) out.note = 'the reference file was never opened in the move arm, so the move behaves like a removal there; check a removal before relying on it';
+  } else if (rm || mv) {
+    out.action = 'keep';
+    const lostSide = [rm, mv].find((x) => x?.status === 'lost');
+    out.note = lostSide ? `${rm?.status === 'lost' ? 'removal' : 'move'} lost quality (${fmtCi(lostSide)})` : `unclear: ${(rm ?? mv).reason}`;
+  }
+  return out;
+}
+
 /**
  * skill: { id, name, estTokens, sections:[{id,title,level,startLine,endLine,kind,bytes,estTokens}] }.
  * controls: { trusted: true|false|null }. waves: [{ wave, arms: { ctl, 'ctl-b', del | rm<k> | mv<k>: { scores, credits, loaded } }, opened }].
@@ -221,38 +258,6 @@ function decideSkill({ skill, controls, waves }) {
     ...base, decision: 'PRUNE', confidence: cutConf, verdict, reasons: [need, ...lines, ...notes], tokensSaved: saved, sections: results,
     next: [...(cuts.length > 1 ? ['run the combined cut as one arm against ctl before merging (combined)'] : []), 'review the patch'],
   };
-
-  function secInfo(s) {
-    return { id: s.id, title: s.title, startLine: s.startLine, endLine: s.endLine, bytes: s.bytes, estTokens: s.estTokens, kind: s.kind };
-  }
-
-  function sectionResult(s, k, { w2: wave2, w3: wave3, aaSpread: aa2 }) {
-    const info = secInfo(s);
-    const ctl2 = armOf(wave2, 'ctl');
-    const rmArm = armOf(wave2, `rm${k}`);
-    const ctl3 = armOf(wave3, 'ctl');
-    const mvArm = armOf(wave3, `mv${k}`);
-    const aaFor = (w) => { const a = armOf(w, 'ctl-b'); const c = armOf(w, 'ctl'); if (!a || !c) return aa2; const x = compareArms(a.scores, c.scores); return x.delta === null ? aa2 : Math.abs(x.delta); };
-    const rm = rmArm && ctl2 ? variantStatus(rmArm, ctl2, aaFor(wave2)) : null;
-    const mv = mvArm && ctl3 ? variantStatus(mvArm, ctl3, aaFor(wave3)) : null;
-    const opened = wave3?.opened && Object.hasOwn(wave3.opened, `mv${k}`) ? wave3.opened[`mv${k}`] : null;
-    const ev = { rm, mv, opened, nHead: (rm ?? mv)?.nHead ?? 0, nBase: (rm ?? mv)?.nBase ?? 0 };
-    const out = { ...info, action: 'untested', note: '', confidence: 'low', tokensSaved: 0, evidence: ev };
-    const ok = (x) => x && (x.status === 'safe' || x.status === 'gained');
-    if (ok(rm)) { out.action = 'remove'; out.confidence = confidenceOf(rm); out.tokensSaved = s.estTokens; out.evidence = { ...ev, nHead: rm.nHead, nBase: rm.nBase }; }
-    else if (ok(mv)) {
-      const openWhen = defaultOpenWhen({ title: s.title, kind: s.kind });
-      const pointerTokens = Math.round(pointerBytes(s, { openWhen }) / 4);
-      out.action = 'move'; out.openWhen = openWhen; out.pointerTokens = pointerTokens; out.confidence = confidenceOf(mv); out.tokensSaved = Math.max(0, s.estTokens - pointerTokens);
-      out.evidence = { ...ev, nHead: mv.nHead, nBase: mv.nBase };
-      if (opened === 0) out.note = 'the reference file was never opened in the move arm, so the move behaves like a removal there; check a removal before relying on it';
-    } else if (rm || mv) {
-      out.action = 'keep';
-      const lostSide = [rm, mv].find((x) => x?.status === 'lost');
-      out.note = lostSide ? `${rm?.status === 'lost' ? 'removal' : 'move'} lost quality (${fmtCi(lostSide)})` : `unclear: ${(rm ?? mv).reason}`;
-    }
-    return out;
-  }
 }
 
 const STATUS_VERDICT = { lost: 'helps', gained: 'hurts', safe: 'none', unclear: 'unmeasurable' };
