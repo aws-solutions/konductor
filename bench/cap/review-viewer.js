@@ -81,6 +81,47 @@ function progress(data, state) {
   return { done, total };
 }
 
+/** Returns el(tag, attrs, kids): an element made with `doc`; attrs `text` and `class` set textContent and className, the rest are attributes. */
+function makeEl(doc) {
+  return (tag, attrs, kids) => {
+    const n = doc.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (k === 'text') n.textContent = v;
+      else if (k === 'class') n.className = v;
+      else n.setAttribute(k, v);
+    }
+    for (const k of kids || []) if (k) n.appendChild(k);
+    return n;
+  };
+}
+
+/** One criterion's row: pass, partial and fail radios, a clear button and an evidence quote box. `cur` is the output's rating; `save` runs after every change. */
+function criterionRowOf(el, cur, o, c, save) {
+  const name = `${o.itemId}:${c.id}`;
+  const choices = ['pass', 'partial', 'fail'].map((v) => {
+    const input = el('input', { type: 'radio', name, value: v, id: `${name}:${v}` });
+    input.checked = cur.labels[c.id] === v;
+    input.addEventListener('change', () => { cur.labels[c.id] = v; save(); });
+    return el('label', { class: `choice ${v}`, for: `${name}:${v}` }, [input, el('span', { text: v })]);
+  });
+  const clear = el('button', { type: 'button', class: 'clear', text: 'clear' });
+  clear.addEventListener('click', () => { cur.labels[c.id] = null; for (const ch of choices) ch.firstChild.checked = false; save(); });
+  const quote = el('input', { type: 'text', class: 'quote', placeholder: 'evidence quote (optional)' });
+  quote.value = cur.evidence[c.id] || '';
+  quote.addEventListener('input', () => { cur.evidence[c.id] = quote.value; save(); });
+  return el('div', { class: 'crit' }, [el('div', { class: 'cid', text: c.id }), el('div', { class: 'choices' }, [...choices, clear]), quote]);
+}
+
+/** Offers `body` as a downloaded JSON file called `name` through a temporary link. */
+function downloadJson({ doc, win, el, body, name }) {
+  const url = win.URL.createObjectURL(new win.Blob([body], { type: 'application/json' }));
+  const a = el('a', { href: url, download: name });
+  doc.body.appendChild(a);
+  a.click();
+  a.remove();
+  win.setTimeout(() => win.URL.revokeObjectURL(url), 1000);
+}
+
 // Wires the page. Every piece of run content goes in through textContent, never as markup.
 function viewerMain(data, doc, win) {
   const storeKey = `bench-review:${data.viewerId}`;
@@ -92,16 +133,7 @@ function viewerMain(data, doc, win) {
     if (saved) mergeRatings(data, state, JSON.parse(saved));
   } catch (e) { /* no storage under this browser's file:// rules, or a stale entry: start blank */ }
 
-  const el = (tag, attrs, kids) => {
-    const n = doc.createElement(tag);
-    for (const [k, v] of Object.entries(attrs || {})) {
-      if (k === 'text') n.textContent = v;
-      else if (k === 'class') n.className = v;
-      else n.setAttribute(k, v);
-    }
-    for (const k of kids || []) if (k) n.appendChild(k);
-    return n;
-  };
+  const el = makeEl(doc);
   const save = () => {
     dirty = true;
     try { win.localStorage.setItem(storeKey, JSON.stringify(ratingsPayload(data, state, null))); } catch (e) { /* storage unavailable */ }
@@ -113,22 +145,7 @@ function viewerMain(data, doc, win) {
     statusEl.textContent = `${p.done} of ${p.total} outputs fully rated${dirty ? ', changes not yet downloaded' : ''}${msg ? `. ${msg}` : ''}`;
   };
 
-  function criterionRow(g, o, c) {
-    const cur = state.items[o.itemId];
-    const name = `${o.itemId}:${c.id}`;
-    const choices = ['pass', 'partial', 'fail'].map((v) => {
-      const input = el('input', { type: 'radio', name, value: v, id: `${name}:${v}` });
-      input.checked = cur.labels[c.id] === v;
-      input.addEventListener('change', () => { cur.labels[c.id] = v; save(); });
-      return el('label', { class: `choice ${v}`, for: `${name}:${v}` }, [input, el('span', { text: v })]);
-    });
-    const clear = el('button', { type: 'button', class: 'clear', text: 'clear' });
-    clear.addEventListener('click', () => { cur.labels[c.id] = null; for (const ch of choices) ch.firstChild.checked = false; save(); });
-    const quote = el('input', { type: 'text', class: 'quote', placeholder: 'evidence quote (optional)' });
-    quote.value = cur.evidence[c.id] || '';
-    quote.addEventListener('input', () => { cur.evidence[c.id] = quote.value; save(); });
-    return el('div', { class: 'crit' }, [el('div', { class: 'cid', text: c.id }), el('div', { class: 'choices' }, [...choices, clear]), quote]);
-  }
+  const criterionRow = (o, c) => criterionRowOf(el, state.items[o.itemId], o, c, save);
 
   function render() {
     const root = doc.getElementById('group');
@@ -151,7 +168,7 @@ function viewerMain(data, doc, win) {
       notes.addEventListener('input', () => { cur.notes = notes.value; save(); });
       cols.appendChild(el('section', { class: 'out' }, [
         el('h3', { text: `Output ${o.label}` }),
-        el('div', { class: 'crits' }, g.task.rubric.map((c) => criterionRow(g, o, c))),
+        el('div', { class: 'crits' }, g.task.rubric.map((c) => criterionRow(o, c))),
         notes,
         el('pre', { class: 'bundle', text: o.bundle }),
       ]));
@@ -172,13 +189,7 @@ function viewerMain(data, doc, win) {
     if (i >= 0) go(i); else status('every output is rated');
   });
   doc.getElementById('download').addEventListener('click', () => {
-    const body = JSON.stringify(ratingsPayload(data, state, new Date().toISOString()), null, 2);
-    const url = win.URL.createObjectURL(new win.Blob([body], { type: 'application/json' }));
-    const a = el('a', { href: url, download: `ratings-${data.viewerId}.json` });
-    doc.body.appendChild(a);
-    a.click();
-    a.remove();
-    win.setTimeout(() => win.URL.revokeObjectURL(url), 1000);
+    downloadJson({ doc, win, el, body: JSON.stringify(ratingsPayload(data, state, new Date().toISOString()), null, 2), name: `ratings-${data.viewerId}.json` });
     dirty = false;
     status('downloaded');
   });
@@ -243,7 +254,8 @@ function embedJson(value) {
 function pageScript() {
   return [
     '"use strict";',
-    emptyState.toString(), mergeRatings.toString(), ratingsPayload.toString(), progress.toString(), viewerMain.toString(),
+    emptyState.toString(), mergeRatings.toString(), ratingsPayload.toString(), progress.toString(),
+    makeEl.toString(), criterionRowOf.toString(), downloadJson.toString(), viewerMain.toString(),
     'viewerMain(JSON.parse(document.getElementById("review-data").textContent), document, window);',
   ].join('\n');
 }
