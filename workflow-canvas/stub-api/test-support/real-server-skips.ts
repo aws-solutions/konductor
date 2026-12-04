@@ -32,8 +32,6 @@ const CONSOLE_KEEP =
 const LIBRARY = 'the real server does not serve the workflow library yet';
 const PROMPT_CAP =
   'the real server refuses a rendered prompt over 100 KiB, which the stub does not cap, and a param of 65536 four-byte characters makes one';
-const NO_FILE_WRITTEN =
-  "the stub's stages write no file, so a stage with a declared output passes on the stub, and on the real server it is blocked until the fake script writes the file";
 const SLICE_3A = 'the engine does not read check keys yet (slice 3a)';
 
 const SKIPS: Skip[] = [
@@ -96,10 +94,6 @@ const SKIPS: Skip[] = [
   {
     test: /^POST \/api\/run of a workflow that declares data > takes a declared param of 65536 code points$/,
     why: PROMPT_CAP,
-  },
-  {
-    test: /^POST \/api\/run when (an unwritten output is not declared|the unwritten output is only on the prototype) > /,
-    why: NO_FILE_WRITTEN,
   },
   {
     test: /^the checks of a run over HTTP > (defers every declared check|verifies the check of a stage)/,

@@ -42,6 +42,8 @@ export interface RealServer {
   launchCode: string;
   /** Lets the held first stage go. A server that holds nothing ignores it. */
   release(): Promise<void>;
+  /** The folder where the server keeps the state of each run, for a test that waits on a run. */
+  runsDir: string;
   close(): Promise<void>;
 }
 
@@ -104,9 +106,70 @@ const BLOCKING_REPLY: Partial<Record<StageReason, object>> = {
   TIMEOUT: { reply: SUCCESS, duration_ms: 31 * 60_000 },
 };
 
-/** Whether the first release of the server can produce this reason. */
+/** The reasons that a stage gets from the files it declares, not from its reply. */
+const OUTPUT_REASONS: readonly StageReason[] = [
+  'OUTPUT_MISSING',
+  'OUTPUT_UNCHANGED',
+];
+
+/** Whether this release of the server can produce this reason. */
 export const canBlockFor = (reason: StageReason): boolean =>
-  reason in BLOCKING_REPLY;
+  reason in BLOCKING_REPLY || OUTPUT_REASONS.includes(reason);
+
+/** The output that a blocked stage is made to declare and leave alone. */
+const BLOCKED_OUTPUT = { name: 'blocked', path: 'BLOCKED.md' };
+
+/** One file that a stage declares: its output name and its path. */
+interface Output {
+  name: string;
+  path: string;
+}
+
+/**
+ * The outputs that each stage of a workflow declares, in the order of the
+ * file, read from its text. Only the block style that the samples use is read.
+ */
+function declaredOutputs(text: string): Map<string, Output[]> {
+  const found = new Map<string, Output[]>();
+  let stage = '';
+  let inOutputs = false;
+  for (const line of text.split('\n')) {
+    const named = /^ {2}- name: ([a-z0-9-]+)$/.exec(line);
+    if (named) {
+      stage = named[1] ?? '';
+      inOutputs = false;
+      found.set(stage, []);
+    } else if (/^ {4}outputs:\s*$/.test(line)) {
+      inOutputs = true;
+    } else if (inOutputs) {
+      const output = /^ {6}([a-z][a-z0-9-]*): (\S+)$/.exec(line);
+      if (output)
+        found
+          .get(stage)
+          ?.push({ name: output[1] ?? '', path: output[2] ?? '' });
+      else inOutputs = false;
+    }
+  }
+  return found;
+}
+
+/** The workflow with a stage that declares the output a blocked stage leaves alone. */
+export function withBlockedOutput(text: string, stage: string): string {
+  const agent = new RegExp(`(^ {2}- name: ${stage}\\n {4}agent: .*\\n)`, 'm');
+  if (declaredOutputs(text).get(stage)?.length) {
+    throw new Error(`stage ${stage} already declares outputs`);
+  }
+  const changed = text.replace(
+    agent,
+    `$1    outputs:\n      ${BLOCKED_OUTPUT.name}: ${BLOCKED_OUTPUT.path}\n`,
+  );
+  if (changed === text) {
+    throw new Error(
+      `stage ${stage} has no \`agent\` line right after its name`,
+    );
+  }
+  return changed;
+}
 
 function stageNames(text: string): string[] {
   return [...text.matchAll(/^ {2}- name: ([a-z0-9-]+)$/gm)].map(
@@ -179,7 +242,19 @@ export async function startRealServer(
   // `flow view` of a name with no file is a usage error, so a root with no file
   // starts with a placeholder, which the test removes once the server is up.
   const given = (options.files ?? SAMPLE_FILES)[root];
-  const text = given ?? placeholder(root);
+  const original = given ?? placeholder(root);
+  const stages = stageNames(original);
+  const blocked = behavior.blocks;
+  // A stage that is blocked for an output declares one, which the fake leaves alone.
+  const blockedStage = blocked
+    ? stages[Math.min(blocked.stage, stages.length - 1)]
+    : undefined;
+  const forOutput =
+    blocked !== undefined && OUTPUT_REASONS.includes(blocked.reason);
+  const text =
+    forOutput && blockedStage
+      ? withBlockedOutput(original, blockedStage)
+      : original;
   const files = { ...(options.files ?? SAMPLE_FILES), [root]: text };
   const dir = mkdtempSync(join(tmpdir(), 'wc-real-server-'));
   const project = join(dir, 'project');
@@ -201,18 +276,30 @@ export async function startRealServer(
       writeFileSync(join(workflows, m[1] ?? ''), 'Review the draft.');
     }
   }
-  const stages = stageNames(text);
-  const blocked = behavior.blocks;
   // The fake harness reads this pipe to its end before the first stage goes on.
   const pipe = join(dir, 'hold');
   if (options.hold) execFileSync('mkfifo', [pipe]);
+  // An output that an earlier case left alone was there before the run, before its session.
+  if (blocked?.reason === 'OUTPUT_UNCHANGED') {
+    writeFileSync(join(project, BLOCKED_OUTPUT.path), 'from before the run\n');
+  }
+  // The fake writes each file that a stage declares, except the one that the case leaves alone.
+  const declared = declaredOutputs(text);
+  const left =
+    forOutput && blockedStage
+      ? { stage: blockedStage, output: BLOCKED_OUTPUT.name }
+      : behavior.unwrittenOutput;
   const entries = stages.map((stage, index) => {
     const stop =
       blocked && index === Math.min(blocked.stage, stages.length - 1)
         ? BLOCKING_REPLY[blocked.reason]
         : undefined;
+    const writes = (declared.get(stage) ?? [])
+      .filter((o) => !(left?.stage === stage && left.output === o.name))
+      .map((o) => ({ path: o.path, content: `${o.name}\n` }));
     const held = options.hold && index === 0 ? { wait_for: pipe } : {};
-    return [stage, { ...(stop ?? { reply: SUCCESS }), ...held }];
+    const session = { ...(stop ?? { reply: SUCCESS }), ...held };
+    return [stage, writes.length > 0 ? { ...session, writes } : session];
   });
   const script = join(dir, 'script.json');
   writeFileSync(
@@ -279,6 +366,7 @@ export async function startRealServer(
     origin: `http://127.0.0.1:${match[1]}`,
     port: Number(match[1]),
     launchCode: match[2] ?? '',
+    runsDir: join(project, '.konductor/runs'),
     release: async () => {
       if (options.hold) await writeToPipe(pipe, 10_000);
     },
