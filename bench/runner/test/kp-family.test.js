@@ -50,3 +50,17 @@ test('a panel with no judge from another family is unjudged; an unknown judge or
   assert.match(odd.seats[0].why, /unknown/);
   assert.match(odd.seats[2].why, /already has the deepseek family/);
 });
+
+test('panelRefusal: the one pre-run check both runners call; fewer than 3 seated families is refused before any paid call', () => {
+  const { panelRefusal } = require('../../judge/family.js');
+  const ok = { subjectModel: 'claude-sonnet-5.5', judges: ['gpt-5', 'deepseek-v3.2', 'glm-4.6'] };
+  assert.equal(panelRefusal(ok), null);
+  // his example config: a Claude agent with a Claude judge seat
+  const own = panelRefusal({ subjectModel: 'claude-sonnet-5.5', judges: ['claude-opus-5', 'gpt-5', 'glm-4.6'] });
+  assert.match(own, /2 of 3 judge families seated/);
+  assert.match(own, /agent's own family \(claude\)/);
+  assert.match(panelRefusal({ subjectModel: 'claude-sonnet-5.5', judges: ['gpt-5', 'gpt-5.1', 'glm-4.6'] }), /another seat already has the gpt family/);
+  assert.match(panelRefusal({ subjectModel: 'auto', judges: ['gpt-5', 'deepseek-v3.2', 'glm-4.6'] }), /agent's model family is unknown/);
+  assert.match(panelRefusal({ subjectModel: 'claude-sonnet-5.5', judges: [] }), /0 of 3/);
+  assert.equal(panelRefusal({ subjectModel: 'claude-sonnet-5.5', judges: ['gpt-5', 'glm-4.6'], min: 2 }), null);
+});

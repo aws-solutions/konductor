@@ -78,4 +78,21 @@ function judgeSeats({ subjectModel, judges = [] }) {
   return { judged: true, why: null, subject, seats };
 }
 
-module.exports = { MODEL_FAMILIES, FAMILIES, familyOf, judgeSeats };
+/** The fewest judge families a verdict panel needs. */
+const MIN_PANEL_FAMILIES = 3;
+
+/**
+ * The pre-run check for a judge panel, the one both benches call at config load and before each judge job.
+ * Returns null when at least `min` judges are seated (known family, not the agent's, one per family), else the reason
+ * the run is refused. The caller refuses before any paid call.
+ */
+function panelRefusal({ subjectModel, judges = [], min = MIN_PANEL_FAMILIES }) {
+  const r = judgeSeats({ subjectModel, judges });
+  const seated = r.seats.filter((s) => s.seated).length;
+  if (seated >= min) return null;
+  if (!r.subject.family) return r.why;
+  const unseated = r.seats.filter((s) => !s.seated).map((s) => `"${s.model}": ${s.why}`);
+  return `${seated} of ${min} judge families seated (SR-24)${unseated.length ? `; ${unseated.join('; ')}` : ''}`;
+}
+
+module.exports = { MODEL_FAMILIES, FAMILIES, MIN_PANEL_FAMILIES, familyOf, judgeSeats, panelRefusal };
