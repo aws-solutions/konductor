@@ -112,6 +112,11 @@ pub(super) fn ok(body: Json) -> Result<Reply, ApiError> {
     Ok(Reply { status: 200, body })
 }
 
+/// What a refusal says while a `konductor flow verify` holds the workspace lock. A verify is no run, so the reply has
+/// no `run_id`.
+pub(super) const VERIFYING_MESSAGE: &str =
+    "A `konductor flow verify` is checking a finished run. Try again when it ends.";
+
 /// A failure of the server's own storage. The client gets the fixed sentence of the contract, and the cause goes to
 /// standard error with the path it names, so that whoever started the server can see what failed.
 pub(super) fn io_error(cause: impl std::fmt::Debug) -> ApiError {
@@ -483,6 +488,9 @@ pub(super) fn start_run_with(
                 "Run `konductor flow trust {root}` in a terminal, then try again."
             )),
         )),
+        Err(StartRefusal::Verifying) => {
+            Err(ApiError::new("already_running").message(VERIFYING_MESSAGE.to_string()))
+        }
         Err(StartRefusal::AlreadyRunning(run_id)) => {
             let error = ApiError::new("already_running");
             Err(match run_id {

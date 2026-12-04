@@ -38,6 +38,10 @@ pub struct Prepared {
     pub params: BTreeMap<String, String>,
     /// The full text each stage's session is given, in stage order.
     pub prompts: Vec<String>,
+    /// Where the workflow was found (`project`, `user` or `shipped`) and the SHA-256 of its file, which the caller sets
+    /// and the run state keeps for `flow verify`. [`prepare`] leaves both unset.
+    pub scope: Option<String>,
+    pub workflow_hash: Option<String>,
 }
 
 /// An input of a run that breaks a rule. Each one is a usage error (exit 64) before anything runs, and a `bad_params`
@@ -233,6 +237,8 @@ pub fn prepare(
         goal,
         params: values,
         prompts,
+        scope: None,
+        workflow_hash: None,
     })
 }
 
@@ -534,6 +540,8 @@ fn begin(
             .collect(),
         owner: record.owner.clone(),
         session_group: None,
+        scope: prepared.scope.clone(),
+        workflow_hash: prepared.workflow_hash.clone(),
     };
     store.write_state(run_id, &run.to_text())?;
     Ok(Started {

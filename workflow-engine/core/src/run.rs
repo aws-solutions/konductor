@@ -100,6 +100,12 @@ pub struct Run {
     /// while a session runs and cleared by the next state write after it ends, and by [`Run::halt`] and
     /// [`Run::pass`].
     pub session_group: Option<ProcessGroup>,
+    /// Where the workflow of this run was found: `project`, `user` or `shipped`, or a word of a later build. A document from before it was recorded
+    /// has none, and `flow verify` then looks the name up as a bare name.
+    pub scope: Option<String>,
+    /// The SHA-256 of the bytes of the workflow file the run started with, so `flow verify` can say that the file changed
+    /// since. A document from before it was recorded has none.
+    pub workflow_hash: Option<String>,
 }
 
 /// A time in milliseconds, cut to the whole second, which is what the state document keeps.
@@ -174,6 +180,12 @@ impl Run {
         root.insert("owner", self.owner.to_json());
         if let Some(group) = &self.session_group {
             root.insert("session_group", group.to_json());
+        }
+        if let Some(scope) = &self.scope {
+            root.insert("scope", Json::str(scope));
+        }
+        if let Some(hash) = &self.workflow_hash {
+            root.insert("workflow_hash", Json::str(hash));
         }
         root
     }
@@ -266,6 +278,20 @@ impl Run {
             // A document from before step 1f-1 has no record. A record that cannot be read counts as none, so a damaged
             // one never keeps its run from being ended.
             session_group: root.get("session_group").and_then(ProcessGroup::from_json),
+            // Both are optional, and a value that cannot be read counts as none.
+            scope: root
+                .get("scope")
+                .and_then(Json::as_str)
+                // A word of a later build is kept, so a verify can refuse it and not look a bare name up.
+                .filter(|scope| {
+                    (1..=16).contains(&scope.len()) && scope.chars().all(|c| c.is_ascii_lowercase())
+                })
+                .map(str::to_string),
+            workflow_hash: root
+                .get("workflow_hash")
+                .and_then(Json::as_str)
+                .filter(|hash| hash.len() == 64 && hash.chars().all(|c| c.is_ascii_hexdigit()))
+                .map(str::to_string),
         })
     }
 }
