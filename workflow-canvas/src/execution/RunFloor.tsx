@@ -52,7 +52,7 @@ export function RunFloor({
   spans = NO_STAGE_SPANS,
   nowMs = 0,
   attention,
-  onAttention = () => undefined,
+  onAttention,
   focusRequest = 0,
   reasonSentence,
 }: {
@@ -199,7 +199,10 @@ export function RunFloor({
             <>
               {/* What the run waits for goes in the flow of the bar, above
                   the drawing: nothing of the drawing is ever under it. */}
-              <AttentionNotice attention={attention} onAct={onAttention} />
+              <AttentionNotice
+                attention={attention}
+                onAct={onAttention ?? (() => undefined)}
+              />
               {progress && (
                 <RunProgressStrip
                   bare
@@ -230,7 +233,7 @@ export function RunFloor({
             <StagesList
               rows={rows}
               picked={undefined}
-              onAttention={onAttention}
+              {...(onAttention ? { onAttention } : {})}
               label="Stages of this recipe"
             />
           </section>
