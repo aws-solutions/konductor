@@ -5,7 +5,7 @@
 # (CTX_MANIFEST, default bench/suites/context-fixes.manifest.json; read by ops/prompt-fixes/ctxtest.js). Owner terminal only; cap from the manifest
 # (each test has the owner's approved cap, CAP_MAX: context-fixes 1,600, pr427-tdd 700, pr446-handoffs 500, ctx-s4-s6 1,450, ctx-s1-s25 1,050,
 # skillpr-433-pilot 66, the full skill PR tests skillpr-433-full 150, skillpr-435 379 and skillpr-436 150 (total 679, owner
-# 2026-12-04); no cap flag, and a plan cap above it is refused). A plan with fitGate (the full skill PR tests) checks it after
+# 2026-12-04), pr427-retest 190 (owner 2026-12-04); no cap flag, and a plan cap above it is refused). A plan with fitGate (the full skill PR tests) checks it after
 # the tests it waits for and before any lock or spend: 'refused: does not fit' with the numbers ends it, nothing spent.
 # A selection cell (manifest `selection: SKILL`, the skill PR tests) runs one frozen selection request of SKILL: the free plan writes the set's
 # tasks once into $CT/selection-tasks/SKILL (bench.js cap select --write-tasks), and each run gets --extra-tasks that folder, --stop-on first-load
@@ -107,6 +107,8 @@ case "$TEST" in
   skillpr-433-full) CAP_MAX=150 ;;
   skillpr-435) CAP_MAX=379 ;;
   skillpr-436) CAP_MAX=150 ;;
+  # The #427 retest after its edit (owner 2026-12-04): t8 only, 4 runs per arm.
+  pr427-retest) CAP_MAX=190 ;;
   *) CAP_MAX=0 ;;
 esac
 D314_FIX=0edff505f
@@ -131,6 +133,8 @@ ctx_build_arms() {
   local name with draft
   while read -r name with draft; do
     [ -s "$CT/arms/$name/plan.json" ] && continue
+    # A plan made before its PR head is known (pr427-retest) carries an empty draft until it is set.
+    [ -n "$draft" ] || stop "arm $name has no draft commit yet: set its draft in the plan file"
     git -C "$R" cat-file -e "$draft^{commit}" 2> /dev/null || stop "the draft commit $draft of arm $name is not in $R's repository"
     build_arm "$R" "$CT/arms/$name/build" "$name" "$with" "$draft"
     node "$H" freeze "$CT/arms" "$name" "$BUILT_ARM" "$BUILT_HASH" "$(git -C "$R" rev-parse HEAD)" "$KSHA" "$draft" > /dev/null || stop "cannot freeze arm $name"

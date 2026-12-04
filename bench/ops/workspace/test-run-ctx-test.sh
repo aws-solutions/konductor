@@ -257,4 +257,11 @@ fresh; MAN_T=$T/manifest8.json FAKE_CREDITS=51 run --foreground; rc=$?
 [ "$rc" = 4 ] && [ "$(nruns)" = 1 ] && grep -q '^run .* limit=50 mode=hard ' "$CALLS" && grep -q '49 left is under the 55 a run may cost' "$T/out" || fail "limit 50: rc $rc, $(nruns) runs; $(tail -2 "$T/out")"
 ok
 
+# 16. an arm whose draft is not set yet (the #427 retest before the owner sends the PR head): the plan stops before it builds
+#     anything, naming the arm, with no bench call
+node -e 'const m = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); m.arms.push({ name: "ctx-c", with: "v5q", draft: "" }); require("fs").writeFileSync(process.argv[2], JSON.stringify(m))' "$T/manifest.json" "$T/manifest9.json"
+fresh; MAN_T=$T/manifest9.json run --plan; rc=$?
+[ "$rc" = 1 ] && grep -q 'arm ctx-c has no draft commit yet: set its draft in the plan file' "$T/out" && [ ! -s "$CALLS" ] && [ ! -e "$CT/arms/ctx-c" ] || fail "empty draft: rc $rc; $(tail -2 "$T/out")"
+ok
+
 echo "ALL PASS ($pass groups)"

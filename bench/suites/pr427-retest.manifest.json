@@ -1,0 +1,30 @@
+{
+  "_comment": "Retest of PR #427 after its edit (owner approved 2026-12-04, cap 190 credits; Fable's review reports/pr427-446-review-fable-2026-12-04.md in the mate workspace): t8-bug-retry-storm only, the bug shape where both arms skipped the test, 4 runs a cell, pass 9 (A/A) against pass 9 + #427, interleaved (pass 9, #427, then the next rep) so a partial end leaves both sides even or one apart. t9 is out: its v2 key capped every arm at 5/15 (D-373). Means: the measured t8 runs of the #427 test (pass 9 23.8, #427 23.1; 23.4 both); largest run 39.5, so the hard run limit is 40 and each next run is counted at 44 (1.1 x 40, D-347). At 23.4 a run, 8 runs forecast 187 of 190, but a run starts only while the credits left cover 44, so the cap ends it after about 6 or 7 runs; 8 runs need about 230. Test first is scored with the shell-write reader of d4e9fa646. The #427 arm is built from the PR head after its edit: draft is empty until the owner sends that head, and an empty draft stops the plan before any arm is built. Waits for skillpr-436. Read by run-ctx-test.sh --test pr427-retest and ops/prompt-fixes/ctxtest.js.",
+  "study": "pr427-retest-2026-12-04",
+  "folder": "/var/tmp/konductor-pr427-retest",
+  "after": ["skillpr-436"],
+  "cap": 190,
+  "runLimit": 40,
+  "runFloor": 44,
+  "forecastFactor": 1.0,
+  "stopAfter": 3,
+  "stopPoints": 10,
+  "driftPoints": 10,
+  "base": {
+    "arm": "konductor-adaptive-v5q",
+    "vanilla": "vanilla",
+    "variantHash": "e978eb0f999a1ed9de04ca3468ebbdb07b79f879e71b7f6b5252b6b79f4be8d0",
+    "benchSha": "040d3a11421bec977b8df348076ec448505cbb16"
+  },
+  "arms": [
+    { "name": "pr427", "with": "v5q", "draft": "", "branch": "", "fixes": "#427 tests-first rule, after its edit (head to come from the owner)" }
+  ],
+  "cells": [
+    { "arm": "konductor-adaptive-v5q", "task": "t8-bug-retry-storm", "runs": 4, "mean": 23.4 },
+    { "arm": "pr427", "task": "t8-bug-retry-storm", "runs": 4, "mean": 23.4 }
+  ],
+  "timeouts": {},
+  "scopeTests": {},
+  "report": { "testFirst": true },
+  "order": "interleave"
+}

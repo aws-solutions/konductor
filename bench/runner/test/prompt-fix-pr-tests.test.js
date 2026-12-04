@@ -26,6 +26,21 @@ test('pr427-tdd: 16 runs interleaved (t8 A, t8 B, t9 A, t9 B, then the next rep)
   assert.ok(forecast(m).withFactor <= m.cap);
 });
 
+test('pr427-retest (owner 2026-12-04): t8 only, 4 runs per arm interleaved, cap 190, after skillpr-436, test-first scored; arm draft not set yet', () => {
+  const m = load('pr427-retest');
+  assert.deepEqual(cells(m).slice(0, 4).map(([task, arm, rep]) => `${arm} ${task} ${rep}`), ['konductor-adaptive-v5q t8-bug-retry-storm 1', 'pr427 t8-bug-retry-storm 1', 'konductor-adaptive-v5q t8-bug-retry-storm 2', 'pr427 t8-bug-retry-storm 2']);
+  assert.equal(cells(m).length, 8);
+  assert.equal(m.cap, 190);
+  assert.deepEqual(after(m), ['/var/tmp/konductor-skillpr-436']);
+  assert.equal(m.report.testFirst, true);
+  // the measured t8 runs of the #427 test: largest 39.5, so a hard limit of 40 and each next run counted at 1.1 x 40
+  assert.equal(m.runLimit, 40); assert.equal(m.runFloor, 44);
+  assert.ok(forecast(m).expected <= m.cap, JSON.stringify(forecast(m)));
+  // the #427 head after its edit is not known yet: an empty draft stops the plan before any arm is built
+  assert.equal(m.arms[0].name, 'pr427'); assert.equal(m.arms[0].draft, '');
+  assert.notEqual(m.folder, load('pr427-tdd').folder);
+});
+
 test('pr446-handoffs: t4 x3 then t12 x5, cap 500, after the ctx test and #427; the forecast with the factor fits', () => {
   const m = load('pr446-handoffs');
   assert.equal(cells(m).length, 8);
