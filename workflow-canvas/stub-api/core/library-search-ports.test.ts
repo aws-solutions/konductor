@@ -205,7 +205,6 @@ describe('the Library rows of this release', () => {
   it('advertises every port that is written and every one that waits', () => {
     expect(SHIPPED_LIBRARY.map((entry) => entry.name)).toEqual([
       'library/k-adversarial-pull-request-review',
-      'library/k-code-cleanup',
       'library/k-code-review-workflow',
       'library/k-codebase-analysis',
       'library/k-comprehensive-search',
@@ -214,6 +213,7 @@ describe('the Library rows of this release', () => {
       'library/k-pre-cr-critique',
       'library/k-test-coverage-review',
       'library/k-verify',
+      'library/k-code-cleanup',
       'library/k-design-doc-creation',
       'library/k-e2e-test-generation',
       'library/k-existing-design-review',
@@ -229,7 +229,7 @@ describe('the Library rows of this release', () => {
       (entry) => entry.status === 'planned',
     );
 
-    expect(planned).toHaveLength(7);
+    expect(planned).toHaveLength(8);
     for (const entry of planned) {
       expect(entry.waits).toMatch(/^The recipe needs .+\.$/);
       expect(entry.text).toBeUndefined();

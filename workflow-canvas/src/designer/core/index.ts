@@ -30,6 +30,7 @@ export {
   type EditEvent,
   type EditSlot,
   type EditState,
+  type RestorePoint,
   type SaveState,
   type Submission,
 } from './edit-state';

@@ -74,6 +74,13 @@ const DATA_LABEL_PILL = {
 /** What choosing a stage leads to, which the keyboard instructions say. */
 export type SelectionOpens = 'properties' | 'detail';
 
+/**
+ * How a stage was chosen. A choice with the pointer leaves the focus where
+ * the person put it, on the card; a choice with a key moves it on to what
+ * the choice opens, which is where the keyboard was heading.
+ */
+export type SelectedBy = 'pointer' | 'key';
+
 /** Which stage is selected and what to do when another one is chosen. */
 export interface CanvasSelection {
   /** The id of the selected node. */
@@ -86,9 +93,10 @@ export interface CanvasSelection {
   opens?: SelectionOpens;
   /**
    * Called with the id of the stage node that was clicked, or chosen with
-   * Enter or Space, also when it is the selected one already.
+   * Enter or Space, also when it is the selected one already, and with how
+   * the choice was made.
    */
-  onSelect(nodeId: string): void;
+  onSelect(nodeId: string, by: SelectedBy): void;
   /** Moves focus from a stage problem summary to the full findings. */
   onProblems?(nodeId: string): void;
   /** Opens the workflow parameter editor from the intent card. */
@@ -118,6 +126,16 @@ export interface CanvasLinking {
 export interface CanvasInsertion {
   disabledReason?: string;
   onInsert(index: number, agent: string): void;
+}
+
+/** Deletes the stage a person asks to delete in the drawing. */
+export interface CanvasDeletion {
+  /**
+   * Called with the id of the stage node that Delete or Backspace was pressed
+   * on. The caller holds the one rule for whether a stage can go and says why
+   * when it cannot, so the drawing asks and does not decide.
+   */
+  onDelete(nodeId: string): void;
 }
 
 /** Moves a stage to another place in the run order. */
@@ -150,6 +168,33 @@ function dropIndex(root: HTMLElement, y: number): number {
   return found < 0 ? stages.length : found;
 }
 
+/**
+ * Moves the focus on once the card whose stage was asked to go has gone: to
+ * the card that took its place, or to the one before it, or to the drawing
+ * itself when the card deleted was the only one left in it.
+ *
+ * The drawing loses the card a render after the ask, so this waits for it,
+ * and an ask that was refused leaves the card where it is and the focus with
+ * it. Three frames are plenty for the render and bound the wait.
+ */
+function focusWhenGone(
+  root: HTMLElement,
+  nodeId: string,
+  place: number,
+  tries = 3,
+): void {
+  const stages = stageElements(root);
+  if (stages.some((stage) => stage.dataset.id === nodeId)) {
+    if (tries > 0) {
+      requestAnimationFrame(() =>
+        focusWhenGone(root, nodeId, place, tries - 1),
+      );
+    }
+    return;
+  }
+  (stages[place] ?? stages[place - 1] ?? root).focus();
+}
+
 function markDrop(root: HTMLElement, index?: number): void {
   const stages = stageElements(root);
   for (const stage of stages) {
@@ -166,14 +211,16 @@ function markDrop(root: HTMLElement, index?: number): void {
  * moves no node itself; with `reorder`, a card is dragged by its grip to
  * change the order of the stages. With `linking`, stage data ports can be connected and
  * selected data edges can be deleted. With `selection`, a stage can be chosen
- * by a click, Enter or Space; without it the canvas is read-only. Each node
- * can be reached with the Tab key, which also brings it into view.
+ * by a click, Enter or Space; without it the canvas is read-only. With
+ * `deletion`, Delete or Backspace on a card asks for that stage to go. Each
+ * node can be reached with the Tab key, which also brings it into view.
  */
 export function WorkflowCanvas({
   graph,
   selection,
   insertion,
   linking,
+  deletion,
   reorder,
   floor,
 }: {
@@ -181,6 +228,8 @@ export function WorkflowCanvas({
   selection?: CanvasSelection;
   insertion?: CanvasInsertion;
   linking?: CanvasLinking;
+  /** Deletes a stage from the drawing. Without it, no key deletes one. */
+  deletion?: CanvasDeletion;
   /** Moves a stage in the run order. Without it, no card can be dragged. */
   reorder?: CanvasReorder;
   /** The bar above the drawing. Without it the drawing has none. */
@@ -235,6 +284,20 @@ export function WorkflowCanvas({
     },
     [deleteReason, linking],
   );
+  // Deletes the stage of the card the key was pressed on, and moves the focus
+  // on once that card has gone. The card may stay: a recipe keeps its last
+  // stage, and a frozen recipe or one with a save in flight takes no change.
+  const deleteStage = useCallback(
+    (card: HTMLElement) => {
+      const nodeId = card.dataset.id;
+      if (nodeId === undefined || !deletion) return;
+      const held = root.current ?? document.body;
+      const place = stageElements(held).indexOf(card);
+      deletion.onDelete(nodeId);
+      requestAnimationFrame(() => focusWhenGone(held, nodeId, place));
+    },
+    [deletion],
+  );
   const edges = useMemo(
     () =>
       graph.edges.map((edge) =>
@@ -282,9 +345,16 @@ export function WorkflowCanvas({
       }
       if (onParams && target.closest('[data-intent-params="true"]')) {
         onParams();
+        return;
       }
+      // Choosing a card asks for its keys every time, not only when the
+      // choice changes: React Flow reports no selection change for the card
+      // that is picked already, and that card's Delete and Move controls are
+      // in Properties, which the ask is what opens.
+      const card = target.closest<HTMLElement>('.react-flow__node-stage');
+      if (onSelect && card) onSelect(card.dataset.id ?? '', 'pointer');
     },
-    [onChecks, onParams, onProblems],
+    [onChecks, onParams, onProblems, onSelect],
   );
   // The nodes carry React Flow's `nokey` class (see markSelectable), so it
   // leaves their keys alone: Escape no longer drops focus, and a key is not
@@ -292,10 +362,21 @@ export function WorkflowCanvas({
   // also when it is the selected one already.
   const onKeyDown = useCallback(
     (event: KeyboardEvent<HTMLDivElement>) => {
-      if (
-        selectedLink &&
-        (event.key === 'Delete' || event.key === 'Backspace')
-      ) {
+      const asksDelete = event.key === 'Delete' || event.key === 'Backspace';
+      // The key acts on the card it was pressed on, which is the card the
+      // person is looking at. Nothing on a card is typed into, so no keys of
+      // a text box are taken here.
+      const card =
+        event.target instanceof HTMLElement &&
+        event.target.classList.contains('react-flow__node-stage')
+          ? event.target
+          : undefined;
+      if (asksDelete && card && deletion) {
+        event.preventDefault();
+        deleteStage(card);
+        return;
+      }
+      if (selectedLink && asksDelete) {
         event.preventDefault();
         removeLink(selectedLink);
         return;
@@ -316,9 +397,9 @@ export function WorkflowCanvas({
       if (!node.classList.contains('react-flow__node-stage')) return;
       if (event.key !== 'Enter' && event.key !== ' ') return;
       event.preventDefault();
-      onSelect(node.dataset.id ?? '');
+      onSelect(node.dataset.id ?? '', 'key');
     },
-    [onProblems, onSelect, removeLink, selectedLink],
+    [deleteStage, deletion, onProblems, onSelect, removeLink, selectedLink],
   );
   const onEdgesChange = useCallback((changes: EdgeChange[]) => {
     setSelectedEdgeId((current) => {
@@ -334,7 +415,11 @@ export function WorkflowCanvas({
   const onNodesChange = useCallback(
     (changes: NodeChange[]) => {
       for (const change of changes) {
-        if (change.type === 'select' && change.selected) onSelect?.(change.id);
+        // React Flow reports a selection change for a click; Enter and Space
+        // are this canvas's own, and are answered above.
+        if (change.type === 'select' && change.selected) {
+          onSelect?.(change.id, 'pointer');
+        }
       }
     },
     [onSelect],
@@ -447,6 +532,10 @@ export function WorkflowCanvas({
           className="wf-canvas"
           role="region"
           aria-label="Recipe graph"
+          /* The focus lands here when the last card of the drawing goes, so
+             it stays inside the drawing rather than falling to the page. It
+             is no tab stop: -1 keeps it out of the tab order. */
+          tabIndex={-1}
           onClick={onClick}
           onKeyDown={onKeyDown}
           onDragOver={onDragOver}
