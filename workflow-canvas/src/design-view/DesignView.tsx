@@ -41,6 +41,7 @@ import {
   undoShortcut,
   type ShortcutKey,
 } from '../designer-view/use-edit-history';
+import { inTextField } from '../designer-view/in-text-field';
 import { useYamlDraft } from '../designer-view/use-yaml-draft';
 import type { DraftStatus, ValidatePort } from '../designer-view/yaml-draft';
 import {
@@ -66,6 +67,7 @@ import {
   promptFieldOf,
   rawTextOf,
   READ_ONLY_REASON,
+  type RestorePoint,
   textBlocker,
   textOf,
   writeBlocker,
@@ -107,8 +109,18 @@ interface LinkRequest {
   readonly values: LinkDialogValues;
 }
 
-const EARLIER_TEXT_NOTE =
-  'YAML shows an earlier version of the edits. The drawing and Properties show the current edits, which Save writes; press Redo to come back.';
+/**
+ * Whether two steps of the history are the same step. A step with a text a
+ * save could write is told by that text: a step restored from the history
+ * writes its own text again, and recording it must leave the redo list
+ * alone. Two steps with no such text are the same step only when they hold
+ * the same draft, so every change to a draft the writer cannot write yet is
+ * a step of its own.
+ */
+const sameStep = (one: RestorePoint, other: RestorePoint) =>
+  one.text !== undefined || other.text !== undefined
+    ? one.text === other.text
+    : one.draft === other.draft;
 
 const count = (n: number) => n.toLocaleString('en-US');
 
@@ -188,6 +200,9 @@ function Findings({ diagnostics }: { diagnostics: readonly Finding[] }) {
   );
 }
 
+/** Why a stage cannot be deleted: a recipe runs nothing without one. */
+const LAST_STAGE_REASON = 'A recipe needs at least one stage.';
+
 /**
  * What the greyed tray of a read-only recipe says. A recipe opened from the
  * Library cannot be edited where it stands, so the tray says the way on
@@ -243,11 +258,11 @@ function shortcutKeyOf(event: globalThis.KeyboardEvent): ShortcutKey {
  * stands, on the same base hash and with the same conflict rules, and the
  * keys of a stage are read-only until it is saved or the file is loaded
  * again, because the stages on the page describe the file and not the text
- * typed over it. Undo and redo through a raw edit adopt the text they show,
- * so the editor and Save use that text too. Undo and redo through stage edits
- * can show an earlier text while the current stages stay in the editor. Those
- * texts belong to the load in `loaded`: another load is another workflow, and
- * the history starts over for it.
+ * typed over it. Undo and redo move the whole recipe: each step carries the
+ * draft that writes its text, so the drawing, the keys of a stage, the
+ * parameters, the checks and the text go back together and Save writes what
+ * is shown. Those steps belong to the load in `loaded`: another load is
+ * another workflow, and the history starts over for it.
  */
 export function DesignView({
   editor,
@@ -293,13 +308,22 @@ export function DesignView({
   // none: `refusal` then says why, Save is shut, and the pane shows the file
   // as it stands rather than a text no save could produce.
   const written = useMemo(() => textOf(state), [state]);
-  const text = written ?? savedText;
   const rawText = rawTextOf(state);
   // The text the save in flight sent, kept so a later edit does not change
   // what the places of the stages are read for.
   const [sent, setSent] = useState<string>();
   const sentText = submittedText ?? sent;
-  const history = useEditHistory(savedText);
+  // The step the recipe is at. A point carries the draft that writes its
+  // text, so a step back puts the whole recipe back and not the text alone.
+  const history = useEditHistory<RestorePoint>(
+    {
+      text: savedText,
+      shown: savedText,
+      draft: state.draft,
+      selectedId: state.selectedId,
+    },
+    sameStep,
+  );
   const draft = useYamlDraft({
     initialText: savedText,
     name: state.saved.name,
@@ -307,16 +331,7 @@ export function DesignView({
     validate,
     scheduler,
   });
-  const {
-    record,
-    reset,
-    undo,
-    redo,
-    undoText,
-    redoText,
-    undoAdoptsText,
-    redoAdoptsText,
-  } = history;
+  const { record, reset, undo, redo, undoPoint, redoPoint } = history;
   const { edit } = draft;
   // The history holds the texts of one draft, so it is of the load that
   // opened that draft. The load the page hands over says which: a save gives
@@ -329,8 +344,13 @@ export function DesignView({
   useEffect(() => {
     if (held.current === loaded) return;
     held.current = loaded;
-    reset(savedText);
-  }, [loaded, savedText, reset]);
+    reset({
+      text: savedText,
+      shown: savedText,
+      draft: state.draft,
+      selectedId: state.selectedId,
+    });
+  }, [loaded, reset, savedText, state.draft, state.selectedId]);
   // The draft opens its text unchecked, so the keys of a stage are read from
   // a check of the file as it was loaded, and where each stage of the draft
   // came from in that same file is read beside it.
@@ -350,32 +370,35 @@ export function DesignView({
       ? { submitted: sentText }
       : {}),
   });
-  // A change of the stages makes a text; the text shown is the one the
-  // history points at, and that is the text the check reads. Whole-text edits
-  // are marked so undo and redo can adopt the text they cross. A draft with no
-  // text a save could write records nothing: the history holds texts a save
-  // can write, so undo always lands on one.
+  // Every change of the recipe is a step, and the draft that made it is kept
+  // with it, so a step back restores the recipe. A draft the writer cannot
+  // write in place yet, as a half-filled output row leaves it, is a step
+  // too: it has no text of its own, and the step goes on showing the newest
+  // text a save could write, which is what the pane and the check read.
+  const shown = history.point.shown;
   useEffect(() => {
-    if (written !== undefined) {
-      record(written, rawText === undefined ? 'stages' : 'text');
-    }
-  }, [rawText, record, written]);
-  useEffect(() => edit(history.text), [edit, history.text]);
+    record({
+      ...(written === undefined ? {} : { text: written }),
+      shown: written ?? shown,
+      draft: state.draft,
+      selectedId: state.selectedId,
+    });
+  }, [record, shown, state.draft, state.selectedId, written]);
+  useEffect(() => edit(shown), [edit, shown]);
 
   const answer = draft.answer;
-  const showingEarlier = history.text !== text;
   // The list is about the text on screen. The editor's check, which holds a
-  // refused save's findings, is about the draft, so it joins only while the
-  // box shows the draft's text and its line numbers point into it.
+  // refused save's findings, is about the draft that was sent, so it joins
+  // only while that draft is still the one on the page: a step of the history
+  // is a change of the recipe, which makes a revision the check has not
+  // answered for.
   const findings = useMemo(
     () =>
       mergeFindings(
         answer?.diagnostics ?? [],
-        !showingEarlier && state.check.revision === state.revision
-          ? state.check.diagnostics
-          : [],
+        state.check.revision === state.revision ? state.check.diagnostics : [],
       ),
-    [answer, showingEarlier, state.check, state.revision],
+    [answer, state.check, state.revision],
   );
   // The view of the text as it is now, when a check of it has answered with
   // one. Anything else is a view of an earlier text, which names the stages
@@ -424,6 +447,9 @@ export function DesignView({
   // Counts the times a stage has been chosen in the drawing, so the side
   // column opens its keys each time, as the drawing says it will.
   const [opens, setOpens] = useState(0);
+  // Choosing a card with the pointer shows its keys and leaves the focus on
+  // the card, so the keys of the drawing still reach it.
+  const [picks, setPicks] = useState(0);
   const [paramOpens, setParamOpens] = useState(0);
   const [checkOpens, setCheckOpens] = useState(0);
   const [announcement, setAnnouncement] = useState({ text: '', count: 0 });
@@ -618,13 +644,14 @@ export function DesignView({
   const selection = useMemo<CanvasSelection>(
     () => ({
       selectedId: stageNodeId(state.selectedId),
-      onSelect: (nodeId) => {
+      onSelect: (nodeId, by) => {
         const stage = state.draft.stages.find(
           (candidate) => stageNodeId(candidate.id) === nodeId,
         );
         if (!stage) return;
         select(stage.id);
-        setOpens((count) => count + 1);
+        if (by === 'key') setOpens((count) => count + 1);
+        else setPicks((count) => count + 1);
       },
       onParams: () => setParamOpens((count) => count + 1),
       onProblems: (nodeId) => {
@@ -796,6 +823,38 @@ export function DesignView({
   // What a refused move said. It is shown until the next move is tried, so
   // the reason stays on the page while the person reads it.
   const [moveMessage, setMoveMessage] = useState<string>();
+  // What a refused delete said, kept on the page the same way.
+  const [deleteMessage, setDeleteMessage] = useState<string>();
+  const deleteBlocker =
+    frozen ?? (canRemoveStage(state.draft) ? undefined : LAST_STAGE_REASON);
+  // Deletes a stage, whether the ask came from the button in Properties or
+  // from the key on the card: one path, one set of reasons for refusing, one
+  // announcement. The ask from the drawing leaves the focus to the drawing,
+  // which moves it to the card that took the deleted one's place.
+  const deleteStage = useCallback(
+    (stageId: string, askedFrom: 'panel' | 'drawing') => {
+      const stage = state.draft.stages.find(
+        (candidate) => candidate.id === stageId,
+      );
+      if (!stage) return;
+      if (deleteBlocker !== undefined) {
+        setDeleteMessage(deleteBlocker);
+        setAnnouncement(({ count }) => ({
+          text: deleteBlocker,
+          count: count + 1,
+        }));
+        return;
+      }
+      setDeleteMessage(undefined);
+      editor.remove(stage.id);
+      if (askedFrom === 'panel') setOpens((count) => count + 1);
+      setAnnouncement(({ count }) => ({
+        text: `Deleted stage ${stage.name || 'with no name'}. Undo brings it back.`,
+        count: count + 1,
+      }));
+    },
+    [deleteBlocker, editor, state.draft.stages],
+  );
   const moveTo = useCallback(
     (stageId: string, to: number) => {
       const place = state.draft.stages.findIndex(
@@ -837,41 +896,27 @@ export function DesignView({
   // Why the text cannot be typed into now, if it cannot: read-only, a load,
   // or a save on its way to the server.
   const blocked = textBlocker(state);
-  // A step adopts its text when it crosses a raw edit, and also whenever the
-  // editor holds a raw text other than the one it lands on: otherwise the box
-  // would move while Save still wrote the raw text.
-  const holdsOther = (next: string | undefined) =>
-    rawText !== undefined && next !== undefined && next !== rawText;
-  const undoAdopts = undoAdoptsText || holdsOther(undoText);
-  const redoAdopts = redoAdoptsText || holdsOther(redoText);
+  // A step moves the whole recipe, so it is refused for the same reasons
+  // typing the text over is: a read-only recipe, a load, or a save in flight.
   const stepHistory = useCallback(
     (asked: 'undo' | 'redo') => {
       const undoing = asked === 'undo';
-      const next = undoing ? undoText : redoText;
-      const adopts = undoing ? undoAdopts : redoAdopts;
-      if (!editable || next === undefined || (adopts && blocked !== undefined))
-        return;
-      if (adopts) editor.setText(next);
+      const point = undoing ? undoPoint : redoPoint;
+      if (!editable || point === undefined || blocked !== undefined) return;
+      editor.restore(point);
       if (undoing) undo();
       else redo();
     },
-    [
-      blocked,
-      editable,
-      editor,
-      redo,
-      redoAdopts,
-      redoText,
-      undo,
-      undoAdopts,
-      undoText,
-    ],
+    [blocked, editable, editor, redo, redoPoint, undo, undoPoint],
   );
 
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       const asked = undoShortcut(shortcutKeyOf(event));
       if (asked === undefined) return;
+      // Inside a box a person types in, the undo of the box wins: it takes
+      // back the keystrokes, which is what the press asked for there.
+      if (inTextField(event.target)) return;
       event.preventDefault();
       stepHistory(asked);
     };
@@ -1066,11 +1111,6 @@ export function DesignView({
             {frozen}
           </Alert>
         )}
-        {showingEarlier && (
-          <Alert type="warning" data-testid="earlier-text-note">
-            {EARLIER_TEXT_NOTE}
-          </Alert>
-        )}
         {pageRefusal !== undefined && (
           <Alert type="warning" data-testid="save-refused">
             {pageRefusal}
@@ -1113,9 +1153,21 @@ export function DesignView({
             type="warning"
             data-testid="move-refused"
             dismissible
+            dismissAriaLabel="Dismiss the reason the move was refused"
             onDismiss={() => setMoveMessage(undefined)}
           >
             {moveMessage}
+          </Alert>
+        )}
+        {deleteMessage && (
+          <Alert
+            type="warning"
+            data-testid="delete-refused"
+            dismissible
+            dismissAriaLabel="Dismiss the reason the delete was refused"
+            onDismiss={() => setDeleteMessage(undefined)}
+          >
+            {deleteMessage}
           </Alert>
         )}
         <DesignerLayout
@@ -1132,17 +1184,13 @@ export function DesignView({
                 },
                 undo: {
                   disabled:
-                    !editable ||
-                    !history.canUndo ||
-                    (undoAdopts && blocked !== undefined),
+                    !editable || !history.canUndo || blocked !== undefined,
                   ...(editable ? {} : { disabledReason: READ_ONLY_REASON }),
                   onClick: onUndo,
                 },
                 redo: {
                   disabled:
-                    !editable ||
-                    !history.canRedo ||
-                    (redoAdopts && blocked !== undefined),
+                    !editable || !history.canRedo || blocked !== undefined,
                   ...(editable ? {} : { disabledReason: READ_ONLY_REASON }),
                   onClick: onRedo,
                 },
@@ -1165,26 +1213,40 @@ export function DesignView({
                   : { disabledReason: insertDisabledReason }),
                 onInsert: insertAgent,
               }}
+              deletion={{
+                onDelete: (nodeId) => {
+                  const stageId = stageIdFromNode(nodeId);
+                  if (stageId !== undefined) deleteStage(stageId, 'drawing');
+                },
+              }}
             />
           }
           yaml={{
             file: state.saved.name,
-            text: history.text,
+            text: shown,
             ...(marked ? { stage: marked } : {}),
             // Typing writes the text into the editor and into the history in
             // one event, so a single render carries both and the caret stays
             // where it was. While the box is blocked nothing is taken, so the
-            // history cannot hold a text the editor refused.
+            // history cannot hold a text the editor refused. The point keeps
+            // the draft as it stands, which cannot write a text typed over
+            // the file, so a step back to it adopts that text whole.
             onChange: (next: string) => {
               if (blocked !== undefined) return;
               editor.setText(next);
-              record(next, 'text');
+              record({
+                text: next,
+                shown: next,
+                draft: state.draft,
+                selectedId: state.selectedId,
+              });
             },
             ...(blocked === undefined ? {} : { blocked }),
           }}
           stage={stage}
           agents={agents}
           openProperties={opens}
+          showProperties={picks}
           openParams={paramOpens}
           openChecks={checkOpens}
           params={state.draft.params}
@@ -1277,22 +1339,10 @@ export function DesignView({
               }
             : {})}
           onStageDelete={() => {
-            if (
-              !picked ||
-              frozen !== undefined ||
-              !canRemoveStage(state.draft)
-            ) {
-              return;
-            }
-            editor.remove(picked.id);
-            setOpens((count) => count + 1);
-            setAnnouncement(({ count }) => ({
-              text: `Stage ${picked.name || 'with no name'} deleted.`,
-              count: count + 1,
-            }));
+            if (picked) deleteStage(picked.id, 'panel');
           }}
-          deleteDisabled={frozen !== undefined || !canRemoveStage(state.draft)}
-          deleteDisabledReason={frozen ?? 'A recipe needs at least one stage.'}
+          deleteDisabled={deleteBlocker !== undefined}
+          deleteDisabledReason={deleteBlocker ?? LAST_STAGE_REASON}
         >
           <SpaceBetween size="s">
             {!controlsInPageHeader && (

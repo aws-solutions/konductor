@@ -19,6 +19,7 @@ import {
   textOf,
   type DraftCheck,
   type EditState,
+  type RestorePoint,
 } from './core';
 
 /** The state of the Designer's editing and the ways to change it. */
@@ -63,6 +64,8 @@ export interface Editor {
   removeParam(id: string): void;
   /** Types the whole text over, so the stages of the draft go stale. */
   setText(text: string): void;
+  /** Puts the whole recipe back to a step of the edit history. */
+  restore(point: RestorePoint): void;
   remove(id: string): void;
   /** Writes the draft; does nothing when it cannot be saved. */
   save(): void;
@@ -172,6 +175,7 @@ export function useEditor(
         addParam: () => dispatch({ type: 'add-param' }),
         removeParam: (id) => dispatch({ type: 'remove-param', id }),
         setText: (text) => dispatch({ type: 'set-text', text }),
+        restore: (point) => dispatch({ type: 'restore', point }),
         remove: (id) => dispatch({ type: 'remove', id }),
         move: (id, to) => dispatch({ type: 'move', id, to }),
         save,

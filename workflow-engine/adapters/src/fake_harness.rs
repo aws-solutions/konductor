@@ -16,6 +16,11 @@
 //!   hold a session open until the test writes to the pipe. The fake waits at most the session's time limit, in real
 //!   time, and then reports that the session timed out, so a pipe that no one writes to cannot hold a run forever.
 //!
+//! - `console` (optional) is the list of lines the session prints before it replies, to the console tap of the harness
+//!   if it has one. Without the key a stage prints two lines, `Working on the <stage> stage.` and `Writing the result
+//!   of the <stage> stage.`. `[]` prints none. The lines come after `wait_for` is read and before the reply, so a
+//!   session that is held has printed none.
+//!
 //! A stage with no entry is a session that could not start.
 
 use std::collections::BTreeMap;
@@ -24,6 +29,7 @@ use std::rc::Rc;
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 
+use workflow_core::events::ConsoleTaps;
 use workflow_core::json::{self, Json};
 use workflow_core::ports::{Harness, Session, SessionEnd, SessionOutcome};
 
@@ -40,6 +46,21 @@ pub struct Entry {
     pub exit_status: i32,
     pub duration_ms: u64,
     pub wait_for: Option<PathBuf>,
+    /// The lines the session prints. `None` is the two lines every stage prints by default.
+    pub console: Option<Vec<String>>,
+}
+
+impl Entry {
+    /// A session that replies `reply`, exits 0 at once, waits for nothing and prints the default lines.
+    pub fn new(reply: impl Into<String>) -> Entry {
+        Entry {
+            reply: reply.into(),
+            exit_status: 0,
+            duration_ms: 0,
+            wait_for: None,
+            console: None,
+        }
+    }
 }
 
 /// The scripted sessions, by stage name.
@@ -84,7 +105,7 @@ fn parse_entry(value: &Json) -> Result<Entry, String> {
     let Json::Object(map) = value else {
         return Err("must be an object".to_string());
     };
-    let known = ["reply", "exit_status", "duration_ms", "wait_for"];
+    let known = ["reply", "exit_status", "duration_ms", "wait_for", "console"];
     if let Some(key) = map.keys().find(|k| !known.contains(&k.as_str())) {
         return Err(format!("has an unknown key `{key}`"));
     }
@@ -114,11 +135,26 @@ fn parse_entry(value: &Json) -> Result<Entry, String> {
                 .ok_or("has a `wait_for` that is not a string")?,
         )),
     };
+    let console = match value.get("console") {
+        None => None,
+        Some(lines) => Some(
+            lines
+                .as_array()
+                .and_then(|items| {
+                    items
+                        .iter()
+                        .map(|item| item.as_str().map(str::to_string))
+                        .collect::<Option<Vec<_>>>()
+                })
+                .ok_or("has a `console` that is not a list of strings")?,
+        ),
+    };
     Ok(Entry {
         reply,
         exit_status,
         duration_ms,
         wait_for,
+        console,
     })
 }
 
@@ -127,11 +163,38 @@ fn parse_entry(value: &Json) -> Result<Entry, String> {
 pub struct FakeHarness {
     script: Script,
     clock: Rc<SimulatedClock>,
+    console: Option<ConsoleTaps>,
 }
 
 impl FakeHarness {
     pub fn new(script: Script, clock: Rc<SimulatedClock>) -> FakeHarness {
-        FakeHarness { script, clock }
+        FakeHarness {
+            script,
+            clock,
+            console: None,
+        }
+    }
+
+    /// The harness gives the lines of each session to the tap that `console` makes for the stage.
+    pub fn with_console(mut self, console: Option<ConsoleTaps>) -> FakeHarness {
+        self.console = console;
+        self
+    }
+
+    /// Prints the lines of a session to its tap, and closes the tap.
+    fn print(&self, stage: &str, entry: &Entry) {
+        let Some(taps) = &self.console else {
+            return;
+        };
+        let tap = taps.tap(stage);
+        match &entry.console {
+            Some(lines) => lines.iter().for_each(|line| tap.line(line)),
+            None => {
+                tap.line(&format!("Working on the {stage} stage."));
+                tap.line(&format!("Writing the result of the {stage} stage."));
+            }
+        }
+        tap.close();
     }
 }
 
@@ -161,6 +224,7 @@ impl Harness for FakeHarness {
                 }
             }
         }
+        self.print(session.stage, entry);
         if entry.duration_ms > session.time_limit_ms {
             self.clock.advance(session.time_limit_ms);
             return SessionOutcome {
