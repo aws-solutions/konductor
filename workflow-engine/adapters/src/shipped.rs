@@ -18,7 +18,9 @@ use crate::file_source::FileSource;
 const REVIEW: &str = include_str!("../../library/k-adversarial-pull-request-review.yml");
 const COMPREHENSIVE_SEARCH: &str = include_str!("../../library/k-comprehensive-search.yml");
 const CONTEXT_GATHERING: &str = include_str!("../../library/k-context-gathering.yml");
+const PLAN: &str = include_str!("../../library/k-plan.yml");
 const PRE_CR_CRITIQUE: &str = include_str!("../../library/k-pre-cr-critique.yml");
+const VERIFY: &str = include_str!("../../library/k-verify.yml");
 
 /// The most rows a table may have.
 pub const MAX_ROWS: usize = 100;
@@ -198,6 +200,15 @@ fn builtin_rows() -> Vec<Row> {
             text: Some(CONTEXT_GATHERING.to_string()),
         },
         Row {
+            stem: "k-plan".to_string(),
+            title: "Work breakdown plan".to_string(),
+            summary:
+                "Break an objective into tasks with success criteria, dependencies, owners and a buffered effort baseline."
+                    .to_string(),
+            waits: None,
+            text: Some(PLAN.to_string()),
+        },
+        Row {
             stem: "k-pre-cr-critique".to_string(),
             title: "Pre-review code critique".to_string(),
             summary:
@@ -205,6 +216,15 @@ fn builtin_rows() -> Vec<Row> {
                     .to_string(),
             waits: None,
             text: Some(PRE_CR_CRITIQUE.to_string()),
+        },
+        Row {
+            stem: "k-verify".to_string(),
+            title: "Verification with evidence".to_string(),
+            summary:
+                "Build, test, lint and manually verify a change, and collect the evidence for each into one report."
+                    .to_string(),
+            waits: None,
+            text: Some(VERIFY.to_string()),
         },
         Row {
             stem: "k-design-doc-creation".to_string(),
@@ -336,8 +356,8 @@ stages:
     #[test]
     fn the_builtin_table_follows_its_own_rules_and_is_in_name_order() {
         let table = Library::from_rows(builtin_rows()).expect("the builtin rows");
-        assert_eq!(table.entries().len(), 5);
-        assert!(Library::builtin().entries().len() == 5);
+        assert_eq!(table.entries().len(), 7);
+        assert!(Library::builtin().entries().len() == 7);
         let stems: Vec<_> = table.entries().iter().map(|e| e.stem.as_str()).collect();
         assert_eq!(
             stems,
@@ -346,7 +366,9 @@ stages:
                 "k-comprehensive-search",
                 "k-context-gathering",
                 "k-design-doc-creation",
-                "k-pre-cr-critique"
+                "k-plan",
+                "k-pre-cr-critique",
+                "k-verify"
             ]
         );
     }
