@@ -416,6 +416,9 @@ export function App({
           text={editor.state.saved.text}
           readEvents={readEvents}
           readRunState={readRunState}
+          {...(liveOutputReason === undefined
+            ? {}
+            : { outputReason: STAGE_OUTPUT_UNAVAILABLE })}
           readRunHarness={nextPorts.readRunHarness}
           scheduler={scheduler}
           now={() => Date.now()}

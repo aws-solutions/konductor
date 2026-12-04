@@ -103,7 +103,9 @@ test('follows a run to Blocked and says which stage stopped it', async ({
   await expect(canvas.stopRun).toBeHidden();
 });
 
-test('says in the Agent view that no output is reported', async ({ page }) => {
+test('says in the Agent view that no output is reported, in Run and in Runs', async ({
+  page,
+}) => {
   await answerRunStates(page, [DRAFTING]);
   const canvas = await openWithout(page, NO_EVENTS);
   await canvas.selectTab('Run');
@@ -111,6 +113,12 @@ test('says in the Agent view that no output is reported', async ({ page }) => {
   await canvas.startRun('Add a greeting');
 
   const box = page.getByTestId('run-harness-output');
+  await expect(box.getByText(NO_OUTPUT)).toHaveCount(1);
+  await expect(box).not.toContainText('Live only, not saved.');
+
+  await canvas.selectTab('Runs');
+  await page.getByRole('button', { name: `Open run ${RUN_ID}` }).click();
+
   await expect(box.getByText(NO_OUTPUT)).toHaveCount(1);
   await expect(box).not.toContainText('Live only, not saved.');
 });

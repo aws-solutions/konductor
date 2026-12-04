@@ -210,6 +210,7 @@ export function RunsView({
   now,
   live,
   reasonSentence,
+  outputReason,
 }: {
   /** The past runs, as `GET /api/runs` lists them. */
   runs: readonly RunSummaryRow[];
@@ -243,6 +244,8 @@ export function RunsView({
   now: () => number;
   live: LiveRun;
   reasonSentence: ReasonSentence;
+  /** Why no stage output is reported, on a server that reports none. */
+  outputReason?: string | undefined;
 }) {
   const [opened, setOpened] = useState<string>();
   const rows = historyRows(runs);
@@ -398,6 +401,7 @@ export function RunsView({
           progress={progress}
           ended={ended}
           reasonSentence={reasonSentence}
+          outputReason={outputReason}
           // Only the live run is watched from here, so only that one has
           // stage times. Any other run shows Time: Not watched, with nothing
           // said about where a time came from.
