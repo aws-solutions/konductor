@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { AriaLabelConfig } from '@xyflow/react';
-import { STAGE_DELETE_HINT } from './port-hints';
+import { ARROW_DELETE_HINT, STAGE_DELETE_HINT } from './port-hints';
 
 const READ_ONLY =
   'Read-only recipe graph. Nodes cannot be moved, selected or edited. Use the zoom controls to change the view.';
@@ -28,7 +28,7 @@ export const SELECTABLE_ARIA_LABELS: Partial<AriaLabelConfig> = {
   'node.a11yDescription.default': SELECTABLE,
   'node.a11yDescription.keyboardDisabled': SELECTABLE,
   'node.a11yDescription.ariaLiveMessage': () => '',
-  'edge.a11yDescription.default': SELECTABLE,
+  'edge.a11yDescription.default': `Recipe graph arrow. Press Enter or Space to pick it. ${ARROW_DELETE_HINT}`,
 };
 
 const DETAIL =
