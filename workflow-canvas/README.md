@@ -641,13 +641,17 @@ the drawing rather than over it, so no card is hidden behind it. The pill is
 no live region of its own: the view announces each check that settles
 (`Flow valid`, `Flow needs fixes`, or why the check failed) through its one
 live region, and says nothing while a keystroke puts the check back to
-waiting. Every settled check is announced, the ones that repeat the last
-words included, because each check answers the edit that started it: two
-edits that both leave the flow valid are told twice. A wrong value in a field of the side panel holds the check back,
-because that region takes one announcement at a time and the error is the
-answer to what was just typed: the check reads the text without the refused
-value, so it would otherwise say `Flow valid` over the error. Fixing the field
-lets the held status be announced.
+waiting. Each check answers the edit that started it, so two keystrokes that
+both leave the flow valid are told twice. Three things are said in place of a
+check, because that region takes one announcement at a time. A wrong value in
+a field of the side panel holds back the check of that edit: the check reads
+the text without the refused value, so it would otherwise say `Flow valid`
+over the error, and fixing the field lets the held status be announced. A
+refused delete, move or link holds back the check of the edit before it the
+same way. An edit that says what it did, a stage added, moved or deleted or a
+link drawn or removed, keeps its words over a check that finds the flow valid;
+a check that finds a problem is still said. Each hold answers one check, so
+Undo and Redo, which say nothing of their own, are answered by theirs.
 
 The Run view and the Runs place draw the same bar with the file, what the
 recipe holds and **Fit**. Undo and Redo are left out there because there is no

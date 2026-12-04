@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expectNoAccessibilityViolations } from '../support/accessibility';
 import { expect, test } from '../support/editing-fixtures';
+import { holdChecks } from '../support/check-hold';
 import type { DesignerPage } from '../support/designer-page';
 
 const DRAFT_OUTCOME = '    outcome: Add the greeting to README.md\n';
@@ -100,6 +101,26 @@ test('deletes generated links with Backspace', async ({ designer }) => {
   await expect(designer.page.getByTestId('designer-live')).toHaveText(
     'Link design removed.',
   );
+});
+
+test('keeps Link removed over the valid check of the draft it made', async ({
+  designer,
+}) => {
+  await saveYaml(designer, (text) =>
+    withReference(text, 'Read {draft.design}.'),
+  );
+  const pill = designer.page.getByTestId('yaml-check-status');
+  const live = designer.page.getByTestId('designer-live');
+  const checks = await holdChecks(designer.page);
+
+  await edge(designer).click();
+  await designer.page.keyboard.press('Delete');
+  await expect(live).toHaveText('Link design removed.');
+  await expect(pill).toHaveAttribute('data-check', 'pending');
+  checks.release();
+
+  await expect(pill).toHaveAttribute('data-check', 'valid');
+  await expect(live).toHaveText('Link design removed.');
 });
 
 test('keeps a picked link when Backspace lands on a run-order arrow', async ({
