@@ -6,7 +6,10 @@
 // the two families that read. It calls no model and writes nothing.
 //   node rejudge.js spent DIR SINCE              USD of the judge calls under DIR logged at or after SINCE (ISO time)
 //   node rejudge.js max-call DIR SINCE J1,J2     the highest single call of judges J1,J2 since SINCE, in USD (0 if none)
-//   node rejudge.js counted DIR SINCE J1=W1,...  USD with each live call of J1 counted at least W1 (see counted())
+//   node rejudge.js counted DIR SINCE J1=W1,... [J=IN:OUT,...]  USD with each live call of J1 counted at least W1 (see counted());
+//                                                the optional prices (USD per 1M tokens in and out) price a call from its tokens
+//   node rejudge.js guard DIR SINCE J IN:OUT:MAXUSD:MAXIN:MAXOUT  the live calls of J over a ceiling, one line each; exit 1 if any
+//   node rejudge.js tokens DIR SINCE J            the highest input and output tokens of one live call of J, "IN OUT"
 //   node rejudge.js probe DIR RUNS [MIN_SHARE]   per judge over the RUNS probe runs under DIR: runs read in full, tool
 //                                                calls made, runs scored, USD; then "PICK a,b" (exit 0) or "STOP: why"
 //                                                (exit 1). A judge qualifies when it read at least MIN_SHARE (0.9) of
@@ -51,20 +54,59 @@ function maxCall(dir, since, judges) {
   return judgeLines(dir, since).filter((e) => judges.includes(e.judge) && finite(e.usd)).reduce((m, e) => Math.max(m, e.usd), 0);
 }
 
+/** The USD of a call's recorded tokens at `price` ({ in, out }, USD per 1M tokens), or null when it recorded none. */
+function tokenUsd(tokens, price) {
+  return tokens && finite(tokens.input) && finite(tokens.output) ? (tokens.input * price.in + tokens.output * price.out) / 1e6 : null;
+}
+
 /**
  * Counted USD of the live judge calls under `dir` since `since`: each live call of a judge in `worst` ({ judge: usd })
  * counts at the larger of its real cost and that judge's worst case, so a call whose cost the backend reports as 0 or
  * not at all never counts as free; other judges' live calls count at their real cost (or `spent`'s floor). Cached calls
- * cost nothing. Rounded to 1/10000.
+ * cost nothing. A judge in `prices` ({ judge: { in, out } }, USD per 1M tokens: opencode costs a model it does not know
+ * at 0) counts at the larger of its real cost and its recorded tokens at that price; with no tokens and no real cost it
+ * counts at its worst case. Rounded to 1/10000.
  */
-function counted(dir, since, worst) {
+function counted(dir, since, worst, prices = {}) {
   let usd = 0;
   for (const e of judgeLines(dir, since)) {
     if (e.unit !== 'usd' || e.cached) continue;
-    const real = finite(e.usd) ? e.usd : UNKNOWN_USD_FLOOR;
-    usd += e.judge in worst ? Math.max(real, worst[e.judge]) : real;
+    const real = finite(e.usd) ? e.usd : null;
+    if (e.judge in prices) {
+      const byTokens = tokenUsd(e.tokens, prices[e.judge]);
+      usd += byTokens === null && !real ? (worst[e.judge] ?? UNKNOWN_USD_FLOOR) : Math.max(real ?? 0, byTokens ?? 0);
+      continue;
+    }
+    const r = real ?? UNKNOWN_USD_FLOOR;
+    usd += e.judge in worst ? Math.max(r, worst[e.judge]) : r;
   }
   return Math.round(usd * 10000) / 10000;
+}
+
+/** The highest input and output tokens of one live call of `judge` under `dir` since `since`: { input, output } (0, 0 if none). */
+function maxTokens(dir, since, judge) {
+  const live = judgeLines(dir, since).filter((e) => e.unit === 'usd' && !e.cached && e.judge === judge && e.tokens);
+  return { input: Math.max(0, ...live.map((e) => e.tokens.input || 0)), output: Math.max(0, ...live.map((e) => e.tokens.output || 0)) };
+}
+
+/**
+ * The live calls of `judge` under `dir` since `since` that pass a ceiling `lim` ({ in, out, maxUsd, maxIn, maxOut }; in and
+ * out are USD per 1M tokens), one sentence each: tokens over maxIn or maxOut, a token price or real cost over maxUsd, or a
+ * call of cost 0 with no tokens (unpriced, never free). Empty when every call is inside.
+ */
+function tokenGuard(dir, since, judge, lim) {
+  const out = [];
+  for (const e of judgeLines(dir, since)) {
+    if (e.unit !== 'usd' || e.cached || e.judge !== judge) continue;
+    const t = e.tokens;
+    const byTokens = tokenUsd(t, lim);
+    if (byTokens === null && !(finite(e.usd) && e.usd > 0)) { out.push(`${judge}: no tokens recorded on a live call of cost 0, so it is unpriced`); continue; }
+    if (t && t.input > lim.maxIn) out.push(`${judge}: a call used ${t.input} input tokens, over the ceiling ${lim.maxIn}`);
+    if (t && t.output > lim.maxOut) out.push(`${judge}: a call used ${t.output} output tokens, over the ceiling ${lim.maxOut}`);
+    const price = Math.max(finite(e.usd) ? e.usd : 0, byTokens ?? 0);
+    if (price > lim.maxUsd) out.push(`${judge}: a call cost USD ${Math.round(price * 10000) / 10000} (its tokens at the assumed price, or its real cost), over the ceiling ${lim.maxUsd}`);
+  }
+  return out;
 }
 
 /** Every judgments.json under `dir`. */
@@ -118,7 +160,19 @@ function main(argv) {
   const [cmd, a, b, c] = argv;
   if (cmd === 'spent' && a && b) { console.log(spent(a, b)); return 0; }
   if (cmd === 'max-call' && a && b && c) { console.log(maxCall(a, b, c.split(','))); return 0; }
-  if (cmd === 'counted' && a && b && c) { console.log(counted(a, b, Object.fromEntries(c.split(',').map((p) => { const [j, w] = p.split('='); return [j, Number(w)]; })))); return 0; }
+  if (cmd === 'counted' && a && b && c) {
+    const pairs = (text, fn) => Object.fromEntries(text.split(',').filter(Boolean).map((p) => { const [j, v] = p.split('='); return [j, fn(v)]; }));
+    const price = (v) => { const [i, o] = v.split(':').map(Number); return { in: i, out: o }; };
+    console.log(counted(a, b, pairs(c, Number), pairs(process.argv[6] ?? '', price)));
+    return 0;
+  }
+  if (cmd === 'tokens' && a && b && c) { const t = maxTokens(a, b, c); console.log(`${t.input} ${t.output}`); return 0; }
+  if (cmd === 'guard' && a && b && c && process.argv[6]) {
+    const [i, o, maxUsd, maxIn, maxOut] = process.argv[6].split(':').map(Number);
+    const bad = tokenGuard(a, b, c, { in: i, out: o, maxUsd, maxIn, maxOut });
+    bad.forEach((l) => console.log(l));
+    return bad.length ? 1 : 0;
+  }
   if (cmd === 'probe' && a && b) {
     const s = probeSummary(a, Number(b), c === undefined ? 0.9 : Number(c));
     console.log('judge              family    read in full  tool calls  scored  USD');
@@ -135,4 +189,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { spent, counted, maxCall, probeSummary };
+module.exports = { spent, counted, tokenGuard, maxTokens, maxCall, probeSummary };

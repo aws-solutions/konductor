@@ -40,10 +40,12 @@ if (plan) {
 }
 const d = path.join(run, 'judge', 'quality-pack'); fs.mkdirSync(d, { recursive: true });
 const at = new Date().toISOString();
-const line = (judge, usd, cached) => JSON.stringify({ at, kind: 'judge', unit: 'usd', judge, mode: 'quality-pack', usd, cached, ok: true });
+// tok: a file the test writes; the first judge's live call then reports USD 0 and these tokens, as opencode does for a model it cannot price.
+const tokFile = path.join(__dirname, 'tok'); const tok = fs.existsSync(tokFile) ? JSON.parse(fs.readFileSync(tokFile, 'utf8')) : null;
+const line = (judge, usd, cached, tokens) => JSON.stringify({ at, kind: 'judge', unit: 'usd', judge, mode: 'quality-pack', usd, cached, ok: true, ...(tokens ? { tokens } : {}) });
 const anchorLive = fs.existsSync(path.join(__dirname, 'anchor-live'));
 const js = opt('judges').split(','); const [j0, ja] = [js[0], js[js.length - 1]]; const mid = js.slice(1, -1);
-fs.appendFileSync(path.join(d, 'credit-ledger.jsonl'), [line(j0, 0.02, false), ...mid.map((j) => line(j, 0, false)), line(ja, 0, !anchorLive)].join('\n') + '\n');
+fs.appendFileSync(path.join(d, 'credit-ledger.jsonl'), [tok ? line(j0, tok.usd ?? 0, false, tok.tokens) : line(j0, 0.02, false), ...mid.map((j) => line(j, 0, false)), line(ja, 0, !anchorLive)].join('\n') + '\n');
 const rec = (judge, verdict) => ({ judge, packRevision: rev, criteria: [{ id: 'c1', status: 'judged', verdict }, { id: 'c2', status: 'judged', verdict: 'fail' }] });
 fs.writeFileSync(path.join(run, 'judgments-quality.json'), JSON.stringify({ records: [rec(j0, 'pass'), ...mid.map((j) => rec(j, 'partial')), rec(ja, 'pass')] }));
 if (fs.existsSync(path.join(run, 'BUDGET-STOP'))) { console.error('usd guard: HARD STOP, this command spent past 100% of --budget-usd; no further call started'); process.exit(3); }
@@ -83,7 +85,7 @@ paid() { awk '/plan=false/ { n++ } END { print n + 0 }' "$T/calls" 2> /dev/null 
 
 # 1. --plan: the calls, the worst case, the cap and the fit; nothing written, no paid call
 fresh; run --plan || fail "--plan exit"
-for s in 'calls: 6 live' 'worst case USD 0.3, counting each stored third judge' 'USD 0.24 with every stored call cached' 'cap USD 2 (USD 5 at most, never raised)' 'glm-5: amazon-bedrock/zai.glm-5: ok in us-east-1' 'fit: all items fit under USD 2, even if every stored call missed' 'glm-5 0.04; minimax-m2.5 0.04; gpt-5.6-luna 0.02; deepseek-3.2 0.03; qwen3-coder-next 0.03' 'Do not open the folder panel-test-e1daa0ab7c06/runs until the 30-cell blind sheet is rated: its folder names carry arm names.' 'beside the queue: yes' 'check: AWS profile default: ok' 'families glm, minimax' 'cached third judge gpt-5.6-luna' 'hashes to e1daa0ab7c06: ok'; do grep -qF "$s" "$T/out" || fail "--plan lacks '$s'"; done
+for s in 'calls: 6 live' 'worst case USD 0.24, counting each stored third judge' 'USD 0.18 with every stored call cached' 'cap USD 2 (USD 5 at most, never raised)' 'glm-5: amazon-bedrock/zai.glm-5: ok in us-east-1' 'fit: all items fit under USD 2, even if every stored call missed' 'glm-5 0.04; minimax-m2.5 0.02; gpt-5.6-luna 0.02; deepseek-3.2 0.03; qwen3-coder-next 0.03' 'Do not open the folder panel-test-e1daa0ab7c06/runs until the 30-cell blind sheet is rated: its folder names carry arm names.' 'beside the queue: yes' 'check: AWS profile default: ok' 'families glm, minimax' 'cached third judge gpt-5.6-luna' 'hashes to e1daa0ab7c06: ok'; do grep -qF "$s" "$T/out" || fail "--plan lacks '$s'"; done
 [ ! -e "$S/followup/panel-test-e1daa0ab7c06" ] && [ "$(paid)" = 0 ] || fail "--plan wrote or paid"
 grep -q "output folder $S/followup/panel-test-e1daa0ab7c06\$" "$T/out" || fail "the first test's folder"
 ok
@@ -92,8 +94,8 @@ fresh; mkdir -p "$OUT/X/t/a/r1/judge/quality-pack"; date -u +%Y-%m-%dT%H:%M:%S.0
 echo '{"at":"2099-01-01T00:00:00.000Z","kind":"judge","unit":"usd","judge":"glm-5","usd":0.9,"cached":false}' > "$OUT/X/t/a/r1/judge/quality-pack/credit-ledger.jsonl"
 run --plan || fail "--plan 2 exit"
 grep -qF 'fit: NOT all; dropped: item-03(cap)' "$T/out" || fail "no dropped items: $(grep fit: "$T/out")"
-# the totals count every item, the dropped one too: 3 items at 0.9 + 0.04 + 0.02 = 2.88 (2.82 with the stored calls cached)
-grep -qF 'calls: 6 live (one per candidate per item); worst case USD 2.88, ' "$T/out" && grep -qF '(USD 2.82 with every stored call cached' "$T/out" || fail "totals: $(grep calls: "$T/out")"
+# the totals count every item, the dropped one too: 3 items at 0.9 + 0.02 + 0.02 = 2.82 (2.76 with the stored calls cached)
+grep -qF 'calls: 6 live (one per candidate per item); worst case USD 2.82, ' "$T/out" && grep -qF '(USD 2.76 with every stored call cached' "$T/out" || fail "totals: $(grep calls: "$T/out")"
 ok
 # 3. the paid path: each item judged with the two candidates and luna, clean env, nice 19, load gate; the table; stored copy unchanged
 fresh; AWS_PROFILE=stale run --foreground || fail "paid exit: $(tail -3 "$T/out")"
@@ -103,8 +105,8 @@ grep -q 'plan=false' "$T/calls" || fail "no paid call"
 [ "$(ls "$OUT"/A/*/*/*.judged | wc -l)" = 3 ] || fail "judged marks"
 [ ! -e "$OUT/A/t1/vanilla/r1/judge/raw" ] && [ -e "$OUT/A/t1/vanilla/r1/judge/cache/abc.json" ] || fail "copy kept raw or lost the cache"
 grep -q '| glm-5 | glm | candidate | 6 | 50% | 100% |' "$S/followup/panel-test-e1daa0ab7c06/table.md" || fail "table: $(cat "$S/followup/panel-test-e1daa0ab7c06/table.md")"
-grep -q 'counted USD 0.24 of 2 (real 0.06)' "$T/out" || fail "counted line (minimax's 0 counts at its worst case)"
-grep -q 'item-01: judge (counted USD 0 of 2, worst case 0.1; cached third judge gpt-5.6-luna)' "$T/out" || fail "the item worst case leaves out the third judge"
+grep -q 'counted USD 0.18 of 2 (real 0.06)' "$T/out" || fail "counted line (minimax's 0 counts at its worst case)"
+grep -q 'item-01: judge (counted USD 0 of 2, worst case 0.08; cached third judge gpt-5.6-luna)' "$T/out" || fail "the item worst case leaves out the third judge"
 grep -qx 'Do not open the folder panel-test-e1daa0ab7c06/runs until the 30-cell blind sheet is rated: its folder names carry arm names.' "$S/followup/panel-test-e1daa0ab7c06/table.md" || fail "the table lacks the folder warning"
 [ "$(snapshot)" = "$BEFORE" ] || fail "the stored copy changed"
 grep -q -E 'vanilla|konductor-adaptive' "$S/followup/panel-test-e1daa0ab7c06/run.log" && fail "the log names a run or an arm"
@@ -113,7 +115,7 @@ grep -q -E 'vanilla|konductor-adaptive' "$S/followup/panel-test-e1daa0ab7c06/run
 ok
 # 3b. a stored third judge whose cache missed at run time (asked live) counts at its worst case, so the cap still holds
 fresh; touch "$T/anchor-live"; run --foreground || fail "anchor-live exit: $(tail -2 "$T/out")"
-grep -q 'counted USD 0.3 of 2 (real 0.06)' "$T/out" || fail "a live third judge is not counted at its worst case: $(grep counted "$T/out" | tail -1)"
+grep -q 'counted USD 0.24 of 2 (real 0.06)' "$T/out" || fail "a live third judge is not counted at its worst case: $(grep counted "$T/out" | tail -1)"
 rm -f "$T/anchor-live"
 ok
 # 4. the cap: an item whose worst case does not fit the counted spend does not start, and the step ends partial (exit 4):
@@ -261,15 +263,43 @@ ok
 fresh; run --judges amazon-ergo --cap 5 --plan || fail "ergo plan exit"
 for s in 'families ergo' 'cap USD 5 (USD 5 at most' 'amazon-ergo 0.18;' 'amazon-ergo: amazon-bedrock/global.amazon.ergo-1.0: ok in us-west-2' 'cached third judge gpt-5.6-luna' 'fit: all items fit under USD 5'; do grep -qF "$s" "$T/out" || fail "ergo plan lacks '$s'"; done
 [ "$(paid)" = 0 ] || fail "ergo plan paid"
-fresh; run --judges amazon-ergo --cap 5 --foreground || fail "ergo paid exit: $(tail -3 "$T/out")"
-[ "$(grep -c 'plan=false judges=amazon-ergo,gpt-5.6-luna ' "$T/calls")" = 3 ] || fail "ergo paid calls: $(grep plan=false "$T/calls")"
+ED=$S/followup/panel-test-e1daa0ab7c06-amazon-ergo
+ergo_calls() { [ "$(grep -c 'plan=false judges=amazon-ergo,gpt-5.6-luna ' "$T/calls")" = "$1" ] || fail "ergo paid calls (want $1): $(grep plan=false "$T/calls")"; }
+# 14b. a start with no probe is refused: Ergo's price is an assumption until a probe has read its tokens
+fresh; rm -rf "$ED" "$T/tok"; run --judges amazon-ergo --cap 5 --foreground; rc=$?
+[ "$rc" = 1 ] && grep -q '^REFUSED: amazon-ergo: run the probe first' "$T/out" && [ "$(paid)" = 0 ] || fail "no probe not refused: rc $rc"
+# 14c. the probe: one item under USD 0.2 (--cap above it is refused), its plan names it
+run --judges amazon-ergo --probe --cap 0.3 --plan; [ $? = 64 ] || fail "a probe cap above 0.2 not refused"
+run --judges amazon-ergo --probe --plan || fail "probe plan exit"
+for s in 'probe: 1 of 3 items' 'cap USD 0.2 ' 'calls: 1 live'; do grep -qF "$s" "$T/out" || fail "probe plan lacks '$s': $(grep -E 'calls:|probe' "$T/out")"; done
+[ "$(paid)" = 0 ] && [ ! -e "$ED" ] || fail "probe plan paid or wrote"
+# 14d. the probe, paid: one call, USD 0 from opencode but 20000 in / 3000 out tokens, priced at 3/12 per 1M = USD 0.096
+echo '{"usd":0,"tokens":{"input":20000,"output":3000}}' > "$T/tok"
+run --judges amazon-ergo --probe --foreground || fail "probe exit: $(tail -3 "$T/out")"
+ergo_calls 1
+grep -q 'counted USD 0.096 of 0.2 ' "$T/out" || fail "probe counted: $(grep counted "$T/out" | tail -1)"
+grep -qF 'measured.txt line to add: amazon-ergo judge-usd small' "$T/out" && grep -q 'tokens in 20000 out 3000' "$T/out" || fail "the probe does not print its tokens line: $(tail -5 "$T/out")"
+[ -e "$ED/probe-ok" ] && [ -e "$ED/runs/A/t1/vanilla/r1.judged" ] && [ ! -e "$ED/runs/A/t1/konductor-adaptive/r1.judged" ] || fail "probe marks"
+# 14e. the rest, after the probe: the other two items, the probe's item skipped, the probe's spend counted (0.096 each, 0.288)
+run --judges amazon-ergo --cap 5 --foreground || fail "rest exit: $(tail -3 "$T/out")"
+ergo_calls 3
 [ "$(grep -c 'plan=false .* --aws-profile default ' "$T/calls")" = 3 ] || fail "the judge calls do not name --aws-profile default"
-grep 'plan=false' "$T/calls" | grep -q -- '--budget-usd' || fail "no --budget-usd on the judge calls"
-rm -rf "$S/followup/panel-test-e1daa0ab7c06-amazon-ergo"
-fresh; run --judges amazon-ergo --cap 0.5 --foreground; rc=$?
-[ "$rc" = 4 ] && grep -q 'CAP STOP' "$T/out" && [ "$(paid)" -ge 1 ] && [ "$(paid)" -lt 3 ] || fail "ergo cap stop: rc $rc paid $(paid)"
-grep -q 'PARTIAL' "$S/followup/panel-test-e1daa0ab7c06-amazon-ergo/table.md" || fail "the partial table is not marked"
-rm -rf "$S/followup/panel-test-e1daa0ab7c06-amazon-ergo"
+grep -q 'counted USD 0.288 of 5 ' "$T/out" || fail "rest counted: $(grep counted "$T/out" | tail -1)"
+grep -q 'item-01: done before, skipped' "$T/out" || fail "the probe item was judged again"
+# 14f. a probe call over a ceiling stops the step and gives no probe-ok: over 26k in, over 8k out, a real cost over USD 0.18,
+#      no tokens at all (unpriced); a rest start after it is refused
+for t in '{"usd":0,"tokens":{"input":27000,"output":100}}:over the ceiling 26000' '{"usd":0,"tokens":{"input":100,"output":8100}}:over the ceiling 8000' '{"usd":0.19,"tokens":{"input":100,"output":100}}:cost USD 0.19' '{"usd":0,"tokens":null}:no tokens recorded'; do
+  fresh; rm -rf "$ED"; echo "${t%:*}" > "$T/tok"
+  run --judges amazon-ergo --probe --foreground; rc=$?
+  { [ "$rc" != 0 ] && grep -q "${t##*:}" "$T/out" && [ ! -e "$ED/probe-ok" ]; } || fail "ceiling '${t##*:}': rc $rc: $(tail -3 "$T/out")"
+  run --judges amazon-ergo --cap 5 --foreground; [ $? = 1 ] && [ "$(paid)" = 1 ] || fail "a rest start after a failed probe ran"
+done
+# 14g. the cap: with the probe done, an item whose worst case (0.18 + 0.02) does not fit the counted spend does not start
+fresh; rm -rf "$ED"; mkdir -p "$ED"; touch "$ED/probe-ok"; echo '{"usd":0,"tokens":{"input":20000,"output":3000}}' > "$T/tok"
+run --judges amazon-ergo --cap 0.25 --foreground; rc=$?
+[ "$rc" = 4 ] && grep -q 'CAP STOP' "$T/out" && [ "$(paid)" = 1 ] || fail "ergo cap stop: rc $rc paid $(paid)"
+grep -q 'PARTIAL' "$ED/table.md" || fail "the partial table is not marked"
+rm -rf "$ED" "$T/tok"
 fresh; run --judges grok-4 --cap 5 --plan || fail "grok plan exit"
 grep -qF 'check: grok-4: no cost line of its own in measured.txt (a start would stop)' "$T/out" || fail "no unknown-cost check: $(grep -i 'grok' "$T/out")"
 run --judges grok-4 --cap 5 --foreground; rc=$?

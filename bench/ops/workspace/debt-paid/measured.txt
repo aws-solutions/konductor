@@ -27,4 +27,4 @@ kimi-k2.5 judge-usd small 0.04     not measured: the stated worst case, 26k toke
 mistral-large-3 judge-usd small 0.025  not measured: the stated worst case, 26k in and 8k out at USD 0.5/1.5 per 1M (opencode 1.19.5's list), panel test 2b (2026-12-02)
 gpt-6-luna judge-usd small 0.0066  not measured: the stated worst case, 26k in and 8k out at USD 0.1/0.5 per 1M (global profile, opencode 1.19.5's list), panel test 2b (2026-12-02)
 amazon-ergo judge-usd small 0.18   not measured: a stated ceiling, the price was not read: 26k in and 8k out at USD 3/12 per 1M (0.174), rounded up (2026-12-04); replace with the highest measured call after the calibration
-minimax-m2.5 judge-usd small 0.04  not measured: the value the first panel test (2026-12-01) priced it at as the fallback, the highest line of the kind; now a line of its own, as a judge with no line is refused (2026-12-04)
+minimax-m2.5 judge-usd small 0.02  measured, 24 calls, highest 0.0119 (2026-12-01), the first panel test

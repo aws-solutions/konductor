@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
-const { counted } = require('../../ops/prompt-fixes/rejudge.js');
+const { counted, tokenGuard } = require('../../ops/prompt-fixes/rejudge.js');
 const { items, storedPromptKb, tableRows, barLine } = require('../../ops/rating-sheet/panel-test.js');
 
 const OPS = path.join(__dirname, '..', '..', 'ops');
@@ -32,6 +32,47 @@ test('counted: a live candidate call counts at the larger of its real cost and i
       line('2026-12-01T10:00:04.000Z', 'deepseek-3.2', 0.003),
     ].join('\n'));
     assert.equal(counted(dir, '2026-12-01T00:00:00.000Z', { 'glm-5': 0.04, 'minimax-m2.5': 0.04 }), 0.153);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// Ergo: opencode prices a model it does not know at USD 0, so a call is priced from its recorded tokens at the assumed rate.
+const ERGO = { in: 3, out: 12 };
+const ergoLedger = (dir, calls) => {
+  const d = path.join(dir, 'A', 'r1', 'judge', 'quality-pack');
+  fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(d, 'credit-ledger.jsonl'), calls.map((c, i) => JSON.stringify({ at: `2026-12-05T10:00:0${i}.000Z`, kind: 'judge', unit: 'usd', judge: 'amazon-ergo', cached: false, ...c })).join('\n'));
+};
+const SINCE = '2026-12-05T00:00:00.000Z';
+
+test('counted with a token price: usd 0 with tokens is priced from the tokens, never free; no tokens counts at the worst case', () => {
+  const dir = mkScratch('panel-ergo-counted-');
+  try {
+    ergoLedger(dir, [
+      { usd: 0, tokens: { input: 10000, output: 2000 } }, // 0.03 + 0.024
+      { usd: 0, tokens: null }, // unpriced and no tokens: the worst case
+      { usd: 0.2, tokens: { input: 1000, output: 100 } }, // a real cost above the token price counts as real
+    ]);
+    assert.equal(counted(dir, SINCE, { 'amazon-ergo': 0.18 }, { 'amazon-ergo': ERGO }), 0.434);
+    assert.equal(counted(dir, SINCE, { 'amazon-ergo': 0.18 }), 0.56, 'without a price table every call counts at its worst case, as before');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('tokenGuard: a call over USD 0.18, over 26k in or 8k out, or with usd 0 and no tokens is a violation; a cached call is not', () => {
+  const dir = mkScratch('panel-ergo-guard-');
+  const lim = { in: 3, out: 12, maxUsd: 0.18, maxIn: 26000, maxOut: 8000 };
+  try {
+    ergoLedger(dir, [{ usd: 0, tokens: { input: 20000, output: 3000 } }, { usd: 0, cached: true, tokens: null }]);
+    assert.deepEqual(tokenGuard(dir, SINCE, 'amazon-ergo', lim), []);
+    ergoLedger(dir, [{ usd: 0, tokens: { input: 26001, output: 100 } }]);
+    assert.match(tokenGuard(dir, SINCE, 'amazon-ergo', lim)[0], /26001 input tokens.*26000/);
+    ergoLedger(dir, [{ usd: 0, tokens: { input: 1000, output: 8001 } }]);
+    assert.match(tokenGuard(dir, SINCE, 'amazon-ergo', lim)[0], /8001 output tokens.*8000/);
+    ergoLedger(dir, [{ usd: 0, tokens: { input: 25000, output: 7000 } }]); // 0.075 + 0.084 = 0.159: inside
+    assert.deepEqual(tokenGuard(dir, SINCE, 'amazon-ergo', lim), []);
+    ergoLedger(dir, [{ usd: 0, tokens: { input: 25900, output: 7990 } }, { usd: 0.19, tokens: { input: 100, output: 100 } }]); // 0.1737 inside; the real USD 0.19 is over
+    assert.match(tokenGuard(dir, SINCE, 'amazon-ergo', lim).join('\n'), /USD 0\.19 .*0\.18/);
+    ergoLedger(dir, [{ usd: 0, tokens: null }]);
+    assert.match(tokenGuard(dir, SINCE, 'amazon-ergo', lim)[0], /no tokens recorded/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

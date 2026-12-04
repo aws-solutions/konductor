@@ -60,15 +60,25 @@ FIRST=glm-5,minimax-m2.5
 CANDIDATES=
 PACK_NAME=quality
 MODE=paid
+PROBE=0
+CAP_SET=0
+PROBE_CAP=0.2
+# A judge opencode cannot price (it reports USD 0 for a model it does not know) is priced from its recorded tokens: the
+# limits are IN:OUT:MAXUSD:MAXIN:MAXOUT, USD per 1M tokens in and out, then the ceiling of one call. Ergo's price is an
+# assumption (owner and Fable, 2026-12-04); a step with such a judge starts with --probe, one item under USD 0.2, and
+# the rest only after the probe's tokens stayed inside the ceiling ($DB/probe-ok).
+ERGO_LIMITS=3:12:0.18:26000:8000
+jp_limits_of() { case "$1" in amazon-ergo) echo "$ERGO_LIMITS" ;; esac; }
 # The arguments: --pack NAME, --judges A,B and --cap USD (each once, before the mode), then --plan or --foreground or nothing.
 while [ $# -gt 0 ]; do
   case "$1" in
     --pack) [ $# -ge 2 ] || { echo "usage: --pack NAME"; exit 64; }; PACK_NAME=$2; shift 2 ;;
     --judges) [ $# -ge 2 ] || { echo "usage: --judges A,B"; exit 64; }; CANDIDATES=$2; shift 2 ;;
-    --cap) [ $# -ge 2 ] || { echo "usage: --cap USD"; exit 64; }; CAP=$2; shift 2 ;;
+    --cap) [ $# -ge 2 ] || { echo "usage: --cap USD"; exit 64; }; CAP=$2; CAP_SET=1; shift 2 ;;
+    --probe) PROBE=1; shift ;;
     --plan) MODE=plan; shift ;;
     --foreground) MODE=fg; shift ;;
-    *) echo "usage: bash $0 [--pack quality|quality-strict] [--judges A,B] [--cap USD] [--plan | --foreground]  (the cap is USD $CAP_MAX at most)"; exit 64 ;;
+    *) echo "usage: bash $0 [--pack quality|quality-strict] [--judges A,B] [--cap USD] [--probe] [--plan | --foreground]  (the cap is USD $CAP_MAX at most)"; exit 64 ;;
   esac
 done
 # The pack the candidates are judged on. quality: the sheet's pack PACK_REV, from the pinned old checkout, with a cached stored
@@ -84,6 +94,10 @@ case "$PACK_NAME" in
   quality-strict) JUDGE_REV=$STRICT_REV; CANDIDATES=${CANDIDATES:-gpt-5.6-luna,deepseek-3.2,qwen3-coder-next} ;;
   *) echo "--pack $PACK_NAME: the packs are quality and quality-strict"; exit 64 ;;
 esac
+if [ "$PROBE" = 1 ]; then
+  [ "$CAP_SET" = 1 ] || CAP=$PROBE_CAP
+  node -e "process.exit(Number(process.argv[1]) <= $PROBE_CAP ? 0 : 1)" "$CAP" || { echo "--probe: the cap is a number at most USD $PROBE_CAP (one item)"; exit 64; }
+fi
 node -e "const c = Number(process.argv[1]); process.exit(Number.isFinite(c) && c > 0 && c <= $CAP_MAX ? 0 : 1)" "$CAP" || { echo "--cap $CAP: the cap is a number above 0 and at most USD $CAP_MAX (the default is USD 2; USD $CAP_MAX is the most)"; exit 64; }
 ANCHORS='gpt-5.6-luna deepseek-3.2 qwen3-coder-next'
 [ "$PACK_NAME" = quality ] || ANCHORS=   # new wording: no stored call to take from the cache
@@ -179,11 +193,47 @@ jp_worst_of() {
 item_worst() { local j w=0 z; z=$(jp_size_of "$1"); for j in ${CANDIDATES//,/ } $2; do w=$(calc "$w + $(jp_worst_of "$j" "$z")"); done; echo "$w"; }
 # The line the plan and the table print: the run folders of the copy name the arms.
 FOLDER_WARN="Do not open the folder ${DB##*/}/runs until the 30-cell blind sheet is rated: its folder names carry arm names."
+# jp_prices_arg: J=IN:OUT for each candidate priced from its tokens (rejudge.js counted), comma-joined; empty when none is.
+jp_prices_arg() {
+  local j l out=
+  for j in ${CANDIDATES//,/ }; do l=$(jp_limits_of "$j"); [ -z "$l" ] || out="$out${out:+,}$j=$(echo "$l" | cut -d: -f1,2)"; done
+  echo "$out"
+}
+# jp_guard ID: after an item, stops the step when a live call of a token-priced candidate passed its ceiling (more than
+# MAXIN or MAXOUT tokens, a price over MAXUSD, or no tokens at all on a call of cost 0).
+jp_guard() {
+  local j l bad
+  for j in ${CANDIDATES//,/ }; do
+    l=$(jp_limits_of "$j"); [ -n "$l" ] || continue
+    bad=$(node "$RJ_JS" guard "$OUT" "$(cat "$DB/started-at")" "$j" "$l") || stop "$1: $bad; nothing more started"
+  done
+}
+# jp_probe_done: the probe is done: marks it and prints each token-priced candidate's highest call and the measured.txt line to add.
+jp_probe_done() {
+  local j l t tin tout price
+  for j in ${CANDIDATES//,/ }; do
+    l=$(jp_limits_of "$j"); [ -n "$l" ] || continue
+    t=$(node "$RJ_JS" tokens "$OUT" "$(cat "$DB/started-at")" "$j"); tin=${t% *}; tout=${t#* }
+    price=$(node -p "const [i, o] = '$l'.split(':').map(Number); (($tin * i + $tout * o) / 1e6)")
+    say "probe: $j tokens in $tin out $tout, USD $price at the assumed price; measured.txt line to add: $j $KIND small $(node -p "Math.ceil($price * 100) / 100") measured, 1 call, tokens in $tin out $tout ($(date +%F))"
+  done
+  touch "$DB/probe-ok"
+}
+# jp_probe_why: empty unless a token-priced candidate has no finished probe ($DB/probe-ok) and this is not the probe.
+jp_probe_why() {
+  local j
+  [ "$PROBE" = 0 ] || return 0
+  for j in ${CANDIDATES//,/ }; do
+    [ -n "$(jp_limits_of "$j")" ] && [ ! -e "$DB/probe-ok" ] && { echo "$j: run the probe first (--probe: one item under USD $PROBE_CAP); its tokens confirm the price ceiling before the rest"; return; }
+  done
+}
+# jp_items: the items this start judges: all, or the first for the probe.
+jp_items() { if [ "$PROBE" = 1 ]; then items | head -n 1; else items; fi; }
 counted() {
   [ -d "$OUT" ] && [ -s "$DB/started-at" ] || { echo 0; return; }
   local j z=small pairs=
   for j in ${CANDIDATES//,/ } $ANCHORS; do pairs="$pairs${pairs:+,}$j=$(jp_worst_of "$j" "$z")"; done
-  node "$RJ_JS" counted "$OUT" "$(cat "$DB/started-at")" "$pairs"
+  node "$RJ_JS" counted "$OUT" "$(cat "$DB/started-at")" "$pairs" "$(jp_prices_arg)"
 }
 # anchor_of RUN: the stored judge whose call on RUN is cached (bench judge --plan on the stored copy, only read, finds the bundle
 # blind, on PACK_REV, and one call cached of one per candidate plus the stored judge's), printed; else why not, and exit 1.
@@ -245,6 +295,7 @@ judge_item() {
   if [ "$rc" = 3 ] && tail -c +$((at + 1)) "$U.judge-quality.log" | grep -q 'usd guard: HARD STOP'; then cap_stop "bench judge reached its --budget-usd $left on $id; that item is not counted"; return "$CAP_PARTIAL_EXIT"; fi
   [ "$rc" = 0 ] || stop "$id: judge exit $rc (see the item's .judge-quality.log under $OUT); rerun to resume"
   touch "$U.judged"
+  jp_guard "$id"
 }
 
 jp_run_all() {
@@ -254,7 +305,8 @@ jp_run_all() {
   jp_checks
   since > /dev/null
   say "panel test: start ($CANDIDATES on pack $PACK_NAME $JUDGE_REV, cap USD $CAP; R $(git -C "$R" rev-parse --short HEAD 2> /dev/null))"
-  while read -r id run; do judge_item "$id" "$run" || break; done < <(items)
+  while read -r id run; do judge_item "$id" "$run" || break; done < <(jp_items)
+  [ "$PROBE" = 0 ] || [ -n "$CAP_STOP" ] || jp_probe_done
   n=$(items | while read -r id run; do [ -e "$OUT/$run.judged" ] && echo "$id"; done | wc -l)
   left_items=$(items | while read -r id run; do [ -e "$OUT/$run.judged" ] || echo "$id"; done | paste -sd, - | sed 's/,/, /g')
   {
@@ -276,6 +328,8 @@ jp_plan() {
   echo "Bedrock access (free, read only):"
   for j in ${CANDIDATES//,/ }; do echo "  $(access_line "$j")"; done
   echo "items: $(items | wc -l) of the sheet ($KEY), pack $PACK_REV, bundles from $STORED"
+  [ "$PROBE" = 0 ] || echo "probe: $(jp_items | wc -l) of $(items | wc -l) items, cap USD $CAP; its tokens must stay inside the ceiling before the rest starts"
+  why=$(jp_probe_why); [ -z "$why" ] || echo "check: $why (a start would stop)"
   while read -r id run; do
     if ! why=$(anchor_of "$run"); then echo "  $id: STOP ($why; a paid start would stop here)"; continue; fi
     z=$(jp_size_of "$run"); w=$(item_worst "$run" "$why"); hit=$(item_worst "$run" "")
@@ -283,7 +337,7 @@ jp_plan() {
     if [ "$z" = large ] && [ -z "$(awk -v k="$KIND" '$2 == k && $3 == "large"' "$MEASURED")" ]; then dropped="$dropped $id(no measured large line)"; continue; fi
     if node -e "process.exit($total + $w <= $CAP ? 0 : 1)"; then total=$(calc "$total + $w"); else dropped="$dropped $id(cap)"; fi
     echo "  $id: $z prompt ($(node "$PT_JS" size "$STORED/$run") KB), worst case USD $w, $(third_of "$why")$([ -e "$OUT/$run.judged" ] && echo ', done')"
-  done < <(items)
+  done < <(jp_items)
   calls=$((calls / 2 * $(echo "${CANDIDATES//,/ }" | wc -w)))
   if [ -z "$ANCHORS" ]; then echo "calls: $calls live (one per candidate per item, none cached); worst case USD $all, every call counted; cap USD $CAP (USD $CAP_MAX at most, never raised)"
   else echo "calls: $calls live (one per candidate per item); worst case USD $all, counting each stored third judge's call as if its cache missed (USD $hits with every stored call cached, as the plan found); cap USD $CAP (USD $CAP_MAX at most, never raised)"; fi
@@ -308,6 +362,7 @@ jp_plan() {
 
 why=$(jp_judges_why); [ "$MODE" = plan ] || [ -z "$why" ] || { echo "--judges $CANDIDATES: $why"; exit 64; }
 why=$(jp_cost_why); [ "$MODE" = plan ] || [ -z "$why" ] || jp_refuse "$why"
+why=$(jp_probe_why); [ "$MODE" = plan ] || [ -z "$why" ] || jp_refuse "$why"
 case "$MODE" in
   plan) jp_plan ;;
   fg) DB_CHILD=${DB_CHILD:-0} jp_run_all ;;
@@ -317,6 +372,6 @@ case "$MODE" in
     jr_at_pin
     jp_checks
     mkdir -p "$DB"
-    DB_CHILD=1 setsid nohup bash "$0" --pack "$PACK_NAME" --judges "$CANDIDATES" --cap "$CAP" --foreground >> "$LOG" 2>&1 < /dev/null &
+    DB_CHILD=1 setsid nohup bash "$0" --pack "$PACK_NAME" --judges "$CANDIDATES" --cap "$CAP" $([ "$PROBE" = 0 ] || echo --probe) --foreground >> "$LOG" 2>&1 < /dev/null &
     echo "judge panel test started (pid $!): $CANDIDATES on the 24 sheet items, cap USD $CAP. Watch: tail -f $LOG" ;;
 esac
