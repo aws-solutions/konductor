@@ -31,7 +31,7 @@ use std::time::{Duration, Instant};
 
 use workflow_core::ports::{Clock, PortError, RunStore};
 use workflow_core::run::{Run, RunStatus};
-use workflow_core::runner::sweep_session;
+use workflow_core::runner::{sweep_session, Prepared};
 use workflow_core::Checked;
 
 use crate::file_source::FileSource;
@@ -49,12 +49,13 @@ pub use server::{
     FIRST_BYTE_TIMEOUT, HEAD_TIMEOUT, MAX_CONNECTIONS, REQUEST_TIMEOUT, WRITE_TIMEOUT, YOUNG_GRACE,
 };
 
-/// What the server hands the entry to start a run: the saved workflow, checked with no errors, and the goal.
+/// What the server hands the entry to start a run: the saved workflow, checked with no errors, and the run's inputs,
+/// checked and rendered.
 pub struct StartRequest<'a> {
     pub name: &'a str,
     pub checked: &'a Checked,
     pub found: &'a Found,
-    pub goal: &'a str,
+    pub prepared: &'a Prepared,
     /// The hub of the server. The entry gives it to the store of the run as its sink, and to the harness as its console
     /// taps, so that the events of the run reach the readers of this server.
     pub events: &'a Arc<RunEvents>,
@@ -79,8 +80,6 @@ pub enum StartRefusal {
         error: String,
         fix: String,
     },
-    /// The inputs of the run break a limit, such as a prompt over its size. The text says which.
-    BadParams(String),
     /// The run state could not be written. The text is for standard error and never for the client.
     Storage(String),
 }

@@ -282,6 +282,63 @@ fn the_goal_flag_reaches_the_run_and_json_prints_the_state() {
 }
 
 #[test]
+fn param_flag_refuses_a_bad_argument() {
+    let project = Project::new("param-refused");
+    let over = format!("big={}", "x".repeat(65_537));
+    let cases: [(&[&str], &str); 11] = [
+        (&["--param", "S3CRETVALUE"], "needs `name=value`"),
+        (&["--param", "Topic=S3CRETVALUE"], "is not a param name"),
+        (&["--param", "goal=S3CRETVALUE"], "`--goal`"),
+        (
+            &["--param", "a=S3CRETVALUE", "--param", "a=other"],
+            "more than once",
+        ),
+        (
+            &["--param", "topic=S3CRETVALUE"],
+            "does not declare the param `topic`",
+        ),
+        (&["--param", &over], "65536"),
+        (
+            &["--param", "abcdefghijkl1mnop=S3CRETVALUE"],
+            "does not declare the param (not shown)",
+        ),
+        // A name that is refused by the command line itself is never echoed when it looks like a secret.
+        (
+            &["--param", "AKIAIOSFODNN7EXAMPLE=S3CRETVALUE"],
+            "(not shown) is not a param name",
+        ),
+        (
+            &[
+                "--param",
+                "abcdefghijkl1mnop=a",
+                "--param",
+                "abcdefghijkl1mnop=S3CRETVALUE",
+            ],
+            "The param (not shown) is given more than once",
+        ),
+        // Names that are properties of an object in another language are plain names here.
+        (
+            &["--param", "constructor=S3CRETVALUE"],
+            "does not declare the param `constructor`",
+        ),
+        (
+            &["--param", "__proto__=S3CRETVALUE"],
+            "`__proto__` is not a param name",
+        ),
+    ];
+    for (extra, message) in cases {
+        let output = project.run_with_script(&passing_script(), extra);
+        let err = stderr(&output);
+        assert_eq!(exit(&output), 64, "{extra:?}: {err}");
+        assert!(err.contains(message), "{extra:?}: {err}");
+        assert!(!err.contains("S3CRETVALUE"), "{extra:?}: {err}");
+        assert!(!err.contains("abcdefghijkl1mnop"), "{extra:?}: {err}");
+        assert!(!err.contains("AKIAIOSFODNN7EXAMPLE"), "{extra:?}: {err}");
+        assert!(project.run_ids().is_empty(), "{extra:?}");
+    }
+}
+
+#[test]
 fn the_final_line_of_a_fake_run_names_the_harness_so_it_cannot_pass_for_a_real_run() {
     let project = Project::new("fake-label");
     let output = project.run_with_script(&passing_script(), &[]);
