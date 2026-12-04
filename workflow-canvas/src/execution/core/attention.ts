@@ -9,11 +9,9 @@
  *
  * The next one is a human-gate stage (`review` or `input`): the run stops at
  * that stage until a person answers it. Adding it is a member here and a row
- * in `WORDS` below; everything that draws the pattern — the ribbon on the
- * card, the row at the top of the Stages list, the notice in the floor bar
- * and the one announcement, is keyed by the stage and the reason and needs
- * no change. The gate's own Approve and Reject are not part of this pattern
- * and are not built.
+ * in `WORDS` below. What draws the pattern is keyed by the stage and the
+ * reason and needs no change. The gate's own Approve and Reject are not part
+ * of this pattern and are not built.
  */
 export type AttentionReason = 'trust_required';
 
