@@ -245,6 +245,31 @@ function rubricOfCell({ executed, judges, rubricIdx, rawScoreOf, lengthByKey, st
   return { rubric, rubricPolicyCell };
 }
 
+/** Median and interval of each efficiency measure over the clean passes `good`; adds each measure's values to `series` under its name. */
+function efficiencyOf(good, basis, series) {
+  const efficiency = {};
+  for (const [name, get] of Object.entries(basis.efficiency)) {
+    const vals = good.map((e) => num(get(e.result))).filter((v) => v !== null);
+    series[name] = vals;
+    efficiency[name] = medianCI(vals);
+    if (name === 'estTokens') efficiency[name].isEstimate = true;
+  }
+  return efficiency;
+}
+
+/** Autonomy series for `compare`; they stay empty (and so are skipped there) for runs with no autonomy data. */
+function autonomySeries(executed) {
+  const withData = executed.filter((e) => hasAutonomyData(e.result));
+  const fraction = (key) => withData.map((e) => e.result[key]).filter((h) => h && h.total > 0).map((h) => h.passed / h.total);
+  return {
+    interjections: withData.map((e) => num(e.result.interjections)).filter((v) => v !== null),
+    unmatchedQuestions: withData.map((e) => num(e.result.unmatchedQuestions)).filter((v) => v !== null),
+    intendedFraction: fraction('intendedTests'),
+    invariantFraction: fraction('invariantTests'),
+    completedWithoutHelp: withData.map((e) => e.result.completedWithoutHelp).filter((v) => typeof v === 'boolean').map(Number),
+  };
+}
+
 function buildCell(entries, { judges, rubricIdx, pairRecords, isBaseline, disagreeScore, notJudged = [], stamped = false, lengthByKey = null, basis = BASIS.credits, rawScoreOf = (rec) => rec.scoreRaw ?? rec.score, noQuestionTasks = new Set() }) {
   const charged = basis.charged;
   const executed = entries.filter((e) => e.result.status !== 'budget_skipped');
@@ -275,21 +300,8 @@ function buildCell(entries, { judges, rubricIdx, pairRecords, isBaseline, disagr
     checkPassRate: executed.map((e) => (outcome.get(e) === 'good' ? 1 : 0)),
     [basis.perSuccess]: executed.map((e) => [charged(e.result), outcome.get(e) === 'good' ? 1 : 0]),
   };
-  const efficiency = {};
-  for (const [name, get] of Object.entries(basis.efficiency)) {
-    const vals = good.map((e) => num(get(e.result))).filter((v) => v !== null);
-    series[name] = vals;
-    efficiency[name] = medianCI(vals);
-    if (name === 'estTokens') efficiency[name].isEstimate = true;
-  }
-
-  // Autonomy series feed `compare`; they stay empty (and so are skipped there) for runs with no autonomy data.
-  const withData = executed.filter((e) => hasAutonomyData(e.result));
-  series.interjections = withData.map((e) => num(e.result.interjections)).filter((v) => v !== null);
-  series.unmatchedQuestions = withData.map((e) => num(e.result.unmatchedQuestions)).filter((v) => v !== null);
-  series.intendedFraction = withData.map((e) => e.result.intendedTests).filter((h) => h && h.total > 0).map((h) => h.passed / h.total);
-  series.invariantFraction = withData.map((e) => e.result.invariantTests).filter((h) => h && h.total > 0).map((h) => h.passed / h.total);
-  series.completedWithoutHelp = withData.map((e) => e.result.completedWithoutHelp).filter((v) => typeof v === 'boolean').map(Number);
+  const efficiency = efficiencyOf(good, basis, series);
+  Object.assign(series, autonomySeries(executed));
 
   const byKey = new Map(executed.map((e) => [keyOf(e), e]));
   const flags = [];
