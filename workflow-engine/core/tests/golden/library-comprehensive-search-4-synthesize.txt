@@ -1,5 +1,5 @@
-Goal: Search the codebase and the external documentation thoroughly for the target.
-Workflow outcome: The codebase and the external documentation are searched for the target with every variation worth trying, and the findings are deduplicated into one answer with file paths and line numbers
+Goal: Search the codebase and the AWS documentation thoroughly for the target.
+Workflow outcome: The codebase and the AWS documentation are searched for the target with every variation worth trying, and the findings are deduplicated into one answer with file paths and line numbers
 
 You are stage 4 of 4: synthesize.
 Earlier stages: plan (k-developer), search-codebase (k-developer), search-docs (k-developer).

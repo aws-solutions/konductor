@@ -500,15 +500,17 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   dropped. Gathering runs on `k-developer` and the three stages that judge what was gathered run on `k-architect`, which
   is the agent Step 3 escalates to. No stage of either port declares `outcome`, for the reason 11a gives.
   The canvas stub serves both ports' text for their Library rows, with a test holding each embedded copy
-  byte-identical to its file, and the Library now advertises every ported SOP as a ready row and the recipes that are
-  still waiting as planned rows, each planned row with one sentence saying what it waits for. `about-konductor` and
+  byte-identical to its file, and the stub's Library advertises every ported SOP as a ready row and the recipes that
+  are still waiting as planned rows, each planned row with one sentence saying what it waits for. `about-konductor` and
   `k-delegate` are not advertised: neither is a workflow.
   `core/tests/library_search_ports.rs` holds each SOP's steps to a stage, to a written reason, or to a listed
   relaxation its port's header has to carry, holds every stage to an agent that can write and to declaring and
   referencing its own outputs, holds each scoped search to reading the scope and writing its status line, holds both
   documentation stages to the AWS documentation and away from the open web, holds the context summary to carrying what
-  the left-out step gated on, and holds each stage prompt to a golden file. It touches no engine source. Left for the
-  engine: the same list 11a leaves, for these two files.
+  the left-out step gated on, and holds each stage prompt to a golden file. Each port has a row in
+  `adapters/src/shipped.rs`, so the engine builds its file into the binary and finds it as `library/<name>`, and this
+  build reports the row as planned until it can read every key of the file. Left for the engine: 11a's list without
+  building the file in and reaching it from the lookup, for these two files.
   `library/k-pre-cr-critique` is written too, as `workflow-engine/library/k-pre-cr-critique.yml` (six stages: resolve,
   gather, critique, resolve-issues, finalize, present). Every stage runs on `k-developer`: the SOP is its own, and it
   asks for no independent checker, so the port does not split the personas the way the review port does. The SOP stops
@@ -522,10 +524,12 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   a stage, holds the port to its agent, holds the declared outputs and the references that read them, holds the scope
   line to reaching the last stage, holds every stage to the SOP's read-only rule, holds the critique document to the
   SOP's own template lines, and holds each stage prompt to a golden file. The canvas stub serves the port's text for one
-  new ready Library row, with a test that holds the embedded copy byte-identical to its file. Left for the engine: build
-  the file into the binary under `library/<name>`, raise `BUILD_SLICE` past 3a so its `params.<name>`,
-  `stages[].outputs` and `stages[].done_when` are honored rather than reported as `NOT_SUPPORTED_BY_THIS_BUILD`, and run
-  it on the fake and the real harnesses, including a critique run over 500 lines.
+  new ready Library row, with a test that holds the embedded copy byte-identical to its file, and it has a row in
+  `adapters/src/shipped.rs`, so the engine builds the file into the binary and finds it as `library/<name>` and reports
+  the row as planned until it can read every key. Left for the engine: raise `BUILD_SLICE` past 3a so its
+  `params.<name>`, `stages[].outputs` and `stages[].done_when` are honored rather than reported as
+  `NOT_SUPPORTED_BY_THIS_BUILD`, and run it on the fake and the real harnesses, including a critique run over 500
+  lines.
   `k-code-cleanup` was ported alongside it and stays a planned Library row. It is the first port that would change
   source files, and the only thing limiting what it changes was its own prompts: shipped recipes run without a trust
   prompt, on Claude every tool in `k-developer`'s list is pre-approved, and `intent.writes` is a later slice that takes
