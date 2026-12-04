@@ -411,7 +411,7 @@ info:
     | `stages[].agent`          | yes, in an agent stage  | An agent id. It also says that the stage is an agent stage.                                   | 1     |
     | `stages[].prompt`         | no                      | Text of 1 to 32768 characters.                                                                | 1     |
     | `stages[].prompt_file`    | no                      | A path, relative to the folder of the workflow file, of a file that holds the prompt.         | 1     |
-    | `stages[].outcome`        | no                      | One line of 1 to 300 characters saying what the stage should produce.                         | 2     |
+    | `stages[].outcome`        | no                      | One line of 1 to 300 characters saying what the stage should produce.                         | 1     |
     | `stages[].outputs`        | no                      | A mapping of output names to paths.                                                           | 2     |
     | `stages[].outputs.<name>` | no                      | A path the stage must leave behind, under an output name.                                     | 2     |
     | `stages[].done_when`      | no                      | A list of check ids from `intent.accept`. It defaults to an empty list.                        | 3a    |

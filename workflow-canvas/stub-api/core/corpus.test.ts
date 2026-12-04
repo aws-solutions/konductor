@@ -15,7 +15,9 @@ import { describe, expect, it } from 'vitest';
 import { checkWorkflowText } from './validator.ts';
 
 const DIR = fileURLToPath(new URL('../../api/corpus/', import.meta.url));
-const files = readdirSync(DIR);
+// The paths that both path rules are held to. It is test data, not a case.
+const NOT_A_CASE = 'path-vectors.json';
+const files = readdirSync(DIR).filter((file) => file !== NOT_A_CASE);
 
 function stems(suffix: string, notSuffix?: string): string[] {
   return files
