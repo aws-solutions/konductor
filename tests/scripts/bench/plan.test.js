@@ -516,6 +516,29 @@ test('an agent spec that cannot be parsed is a problem of the skill that needs a
   });
 });
 
+test('a pair the arm builder refuses is a problem of the skill in the plan, with the reason, not an abort at stage 1', () => {
+  helpers.withFixtureCopy((dir, layout) => {
+    const spec = agentSpec(layout, 'k-developer');
+    const json = JSON.parse(fs.readFileSync(spec, 'utf8'));
+    // One line that names both declared skills: removing brew-log from the without arm also removes pantry-note.
+    json.config.systemPrompt +=
+      '\n\nAfter each brew, run brew-log first and pantry-note second.';
+    fs.writeFileSync(spec, JSON.stringify(json));
+    const plan = planFor(dir);
+    const [row] = plan.skills;
+    assert.deepEqual(
+      [plan.ok, row.status, row.agent],
+      [false, 'invalid agent spec', null],
+    );
+    assert.match(
+      plan.refused.join('\n'),
+      /^brew-log: k-developer\.agent-spec\.json: config\.systemPrompt: removing every reference to brew-log .* pantry-note/,
+    );
+    assert.match(renderPlan(plan), /invalid agent spec/);
+    assert.equal(planOn(dir).code, 1);
+  });
+});
+
 test('an agent spec that starts with a byte order mark still declares its skills', () => {
   helpers.withFixtureCopy((dir, layout) => {
     const spec = agentSpec(layout, 'k-developer');

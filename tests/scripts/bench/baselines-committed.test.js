@@ -1,23 +1,32 @@
 // SPDX-License-Identifier: Apache-2.0
-// Tests of the baselines committed under bench/baselines/ (the real ones, not the fixture): the manifest check passes,
-// `plan` can read every skill that has one, and each record of bench/exclusions.json names a committed task. They read
-// the committed files only and change nothing.
+// Tests of the baselines committed under bench/baselines/ (the real ones, not the fixture): `plan` can read every skill
+// that has one, and each record of bench/exclusions.json names a committed task. They read the committed files and the
+// live agents/ and skills/, and change nothing. The manifest and secret scan of the baselines is in
+// baselines-manifest.test.js, which reads no agent or skill; the test here adds the per-skill format and SKILL.md
+// checks of verifyBaselines, which do.
 'use strict';
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
+const os = require('os');
+const path = require('path');
 
 const { createLayout } = require('../../../scripts/bench/lib/layout');
 const { buildPlan } = require('../../../scripts/bench/lib/plan');
+const {
+  verifyBaselines,
+} = require('../../../scripts/bench/lib/baseline-manifest');
+const { buildArms, removeArms } = require('../../../scripts/bench/lib/arms');
+const {
+  resolveAgent,
+  AgentSpecError,
+} = require('../../../scripts/bench/lib/skills');
 const {
   loadExclusions,
   knownTaskIds,
   unmatchedExclusions,
 } = require('../../../scripts/bench/lib/baseline');
-const {
-  verifyBaselines,
-} = require('../../../scripts/bench/lib/baseline-manifest');
 const helpers = require('./helpers');
 
 const layout = createLayout();
@@ -36,11 +45,15 @@ const MAX_TASKS_PER_BATCH = 8;
 const MIN_TASKS_PER_BATCH = 5;
 const BATCHES_PER_SKILL = 2;
 
-test('the committed baselines match MANIFEST.json and hold no credential, home path or account number', () => {
-  const { problems, fileCount, skillCount } = verifyBaselines(layout);
+// Skills whose chosen agent the arm builder refuses today (the agent prompt puts the skill and another declared skill on
+// one line), so `plan` shows them as `invalid agent spec` and no run can start on them. The list shrinks when the
+// agent prompt gets a line for each skill.
+const SKILLS_WITH_REFUSED_AGENT = ['doc-accuracy-analyzer'];
+
+test('every committed baseline passes the per-skill format check against the live skills/', () => {
+  const { problems, skillCount } = verifyBaselines(layout);
   assert.deepEqual(problems, []);
   assert.equal(skillCount, skills.length);
-  assert.equal(fileCount, skills.length * (1 + 2 * BATCHES_PER_SKILL));
 });
 
 test('plan reads every committed skill: ready, or rules stale when SKILL.md changed after the rules were frozen', () => {
@@ -49,15 +62,23 @@ test('plan reads every committed skill: ready, or rules stale when SKILL.md chan
     config: helpers.exampleConfig(),
     skills,
   });
+  const refused = plan.skills
+    .filter((entry) => entry.status === 'invalid agent spec')
+    .map((entry) => entry.skill);
   assert.deepEqual(
-    plan.skills.map((entry) => [entry.skill, entry.problems]),
-    skills.map((skill) => [skill, []]),
+    refused,
+    SKILLS_WITH_REFUSED_AGENT,
+    'the skills whose agent the arm builder refuses changed; edit SKILLS_WITH_REFUSED_AGENT, or give each skill its own line in the agent prompt in agents/',
   );
-  for (const entry of plan.skills)
+  for (const entry of plan.skills.filter(
+    (row) => !refused.includes(row.skill),
+  )) {
+    assert.deepEqual(entry.problems, [], entry.skill);
     assert.ok(
       ['ready', 'rules stale'].includes(entry.status),
       `${entry.skill}: ${entry.status}`,
     );
+  }
 });
 
 // The reading A exclusions of bench/exclusions.json. A record added or removed changes this list on purpose.
@@ -90,6 +111,8 @@ test('every committed skill has two batches of five to eight tasks, and reading 
     skills,
   });
   for (const entry of plan.skills) {
+    // A skill whose agent is refused is not planned, so it has no batches here.
+    if (SKILLS_WITH_REFUSED_AGENT.includes(entry.skill)) continue;
     assert.equal(entry.batches.length, BATCHES_PER_SKILL, entry.skill);
     for (const batch of entry.batches) {
       assert.ok(
@@ -103,5 +126,39 @@ test('every committed skill has two batches of five to eight tasks, and reading 
         `${entry.skill} ${batch.batch}`,
       );
     }
+  }
+});
+
+test('plan says invalid agent spec for a committed skill exactly when buildArms refuses the agent that plan chose', () => {
+  const plan = buildPlan({ layout, config: helpers.exampleConfig(), skills });
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'plan-arms-'));
+  try {
+    for (const row of plan.skills) {
+      const { agent } = resolveAgent(row.skill, {
+        agentsDir: layout.agentsDir,
+      });
+      let refusal = null;
+      try {
+        removeArms(
+          buildArms(row.skill, {
+            skillsDir: layout.skillsDir,
+            agentsDir: layout.agentsDir,
+            agent,
+            tmpRoot,
+          }),
+        );
+      } catch (error) {
+        // Only the arm builder's refusal of a spec is a result here; any other error is a real failure.
+        if (!(error instanceof AgentSpecError)) throw error;
+        refusal = error.message;
+      }
+      assert.equal(
+        row.status === 'invalid agent spec',
+        refusal !== null,
+        `${row.skill} on ${agent}: plan says ${row.status}, buildArms ${refusal ?? 'builds the arms'}`,
+      );
+    }
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
 });

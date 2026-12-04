@@ -22,12 +22,12 @@
 #                     tree, producing per-harness output under dist/. Used
 #                     by the GitHub Actions release workflow
 #                     (.github/workflows/release.yml).
-#   claude-plugin       Regenerate generated/claude-plugin/{agents,skills}/
+#   claude-plugin       Regenerate dist/claude-plugin/{agents,skills}/
 #                     from agents/*.agent-spec.json, skills/*/SKILL.md, and
 #                     agent-sops/*.sop.md, via `konductor synth` and
 #                     `konductor install --harness claude` against a
 #                     throwaway scratch HOME/target -- see
-#                     generated/claude-plugin/README.md and
+#                     docs/guides/claude-plugin-build.md and
 #                     scripts/generate-claude-plugin.sh for the full
 #                     procedure. Output is gitignored -- see .gitignore --
 #                     so this is a local/CI build step, never something to
@@ -75,7 +75,7 @@
 .PHONY: all build fmt lint install link synth claude-plugin claude-plugin-check version-check notice-check \
         test test-rust test-schema-dump test-py test-skills-sh clean help \
         guide guide-check guide-sync guide-html guide-record kiro-power-check \
-        sop-orchestration-check sop-gate-facts-check bench-check
+        sop-orchestration-check sop-gate-facts-check bench-check bench-live-check
 
 all: build
 
@@ -91,7 +91,7 @@ help:
 	@echo "  make link               Symlink cli binary into ~/.local/bin (cli only)"
 	@echo "  make synth              Build the konductor CLI and run 'konductor synth',"
 	@echo "                          producing per-harness output under dist/ (cli only)"
-	@echo "  make claude-plugin      Regenerate generated/claude-plugin/ (gitignored)"
+	@echo "  make claude-plugin      Regenerate dist/claude-plugin/ (gitignored)"
 	@echo "  make claude-plugin-check  Regenerate + validate the flat plugin tree (no commits, no push)"
 	@echo "  make test               Run test in cli/, mcp/, and shared/"
 	@echo "  make test-rust          Run Rust unit tests, cli/mcp/shared (no internet required)"
@@ -101,6 +101,7 @@ help:
 	@echo "  make notice-check       Fail if NOTICE.txt is out of date with the shipped crates"
 	@echo "  make test-skills-sh     Run every tests/skills/*/*.sh regression test"
 	@echo "  make bench-check        Run the skill benchmark tests (scripts/bench/, offline)"
+	@echo "  make bench-live-check   Run the benchmark tests that read the real agents/ and skills/ (a warning in CI)"
 	@echo "  make sop-orchestration-check  Check the gated SOP list against agent-sops/"
 	@echo "  make sop-gate-facts-check  Check gated SOP text against its gate boundaries"
 	@echo "  make clean              Remove build artifacts in cli/, mcp/, and shared/"
@@ -168,7 +169,8 @@ KONDUCTOR_BIN := build/cli/konductor
 # an actual environment variable (`TARGET=... make synth`) does. This makes
 # both invocation styles behave the same.
 # --claude-bundled-mcp-servers pre-wires AWS MCP into dist/claude/agents/*.md
-# for the STANDALONE Claude Code install too, not just the plugin path --
+# and the dist/kiro-cli-v2 and dist/kiro-v3 agent files, so the standalone
+# Claude Code and Kiro installs get it too, not just the plugin path --
 # see scripts/claude-plugin-mcp-servers.json (the single source of truth
 # scripts/read-bundled-mcp-servers.sh reads) and cli/konductor-rs/src/cli.rs's
 # own doc comment on this flag. The launch command/args baked into
@@ -188,7 +190,7 @@ synth:
 claude-plugin:
 	$(MAKE) -C cli build TARGET=$(TARGET)
 	@test -x "$(KONDUCTOR_BIN)" || { echo "error: $(KONDUCTOR_BIN) not found; run 'make -C cli build' first" >&2; exit 1; }
-	KONDUCTOR_BIN=$(KONDUCTOR_BIN) scripts/generate-claude-plugin.sh
+	KONDUCTOR_BIN=$(KONDUCTOR_BIN) scripts/generate-claude-plugin.sh --out dist/claude-plugin
 
 # ── claude-plugin-check ──────────────────────────────────────────────────────
 # Validates the committed marketplace.json, then assembles and validates the
@@ -263,11 +265,8 @@ test-py:
 
 # ── test-skills-sh ────────────────────────────────────────────────────────────
 # Globbed so new tests are picked up. SKILLS_SH_EXCLUDE lists tests known to
-# fail on main; remove an entry once its test passes.
-#   persistent-memory/test-nonbullet-injection.sh writes its URL allowlist to
-#   .asdlc/memory-config.json, but memory-validator.sh reads
-#   .konductor/memory-config.json, so the two disallowed-URL cases pass through.
-SKILLS_SH_EXCLUDE := tests/skills/persistent-memory/test-nonbullet-injection.sh
+# fail on main; remove an entry once its test passes. Empty today.
+SKILLS_SH_EXCLUDE :=
 test-skills-sh:
 	@failed=""; \
 	for f in tests/skills/*/*.sh; do \
@@ -281,10 +280,20 @@ test-skills-sh:
 # Tests for the skill benchmark (scripts/bench/). They read the committed
 # fixtures in tests/fixtures/bench/ and need only node: no network, no AWS, no
 # model call. Node 22 or newer, as package.json "engines" says; CI sets it up
-# with actions/setup-node. The file list is expanded by the shell, and
-# `npm test` also runs these through its glob.
+# with actions/setup-node. The file list is expanded by make, and `npm test`
+# also runs these through its glob.
+#
+# BENCH_LIVE_TESTS read the real agents/ and skills/, which other PRs change on
+# their own (an agent prompt, a renamed skill). They run in bench-live-check,
+# which CI reports as a warning, so an unrelated change on main cannot fail
+# bench-check. `npm run test:bench` runs both.
+BENCH_LIVE_TESTS := tests/scripts/bench/baselines-committed.test.js \
+                    tests/scripts/bench/real-agent-specs.test.js
 bench-check:
-	node --test tests/scripts/bench/*.test.js
+	node --test $(filter-out $(BENCH_LIVE_TESTS),$(wildcard tests/scripts/bench/*.test.js))
+
+bench-live-check:
+	node --test $(BENCH_LIVE_TESTS)
 
 # ── test ──────────────────────────────────────────────────────────────────────
 # Delegates to each subdirectory's own `test` target, which already encodes

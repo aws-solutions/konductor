@@ -22,6 +22,12 @@ const helpers = require('./helpers');
 const { resolveJobRequest, launchJob, LaunchRefusedError, JOB_SCRIPT } =
   launchLib;
 const SKILL = helpers.SKILL;
+/** Any skill of this checkout, read at run time so a skill that main renames or removes does not break the test. */
+const LIVE_SKILL = fs
+  .readdirSync(path.join(REPO_ROOT, 'skills'), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name)
+  .sort()[0];
 const LAUNCH_JS = path.join(REPO_ROOT, 'scripts', 'bench', 'launch.js');
 const mode = (file) => fs.statSync(file).mode & 0o777;
 const DEAD_PID = 99999999;
@@ -252,7 +258,7 @@ test("resolveJobRequest: the root that is checked is the root the job gets; anot
   });
   assert.equal(
     resolveJobRequest('pairs', {
-      skills: 'adr-generator',
+      skills: LIVE_SKILL,
       config: path.join(REPO_ROOT, 'bench', 'config.example.json'),
     }).layout.root,
     REPO_ROOT,

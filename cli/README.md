@@ -7,10 +7,7 @@ a Konductor-managed repository. It handles installation, configuration, and diag
 for the agent, skill and SOP content that Konductor manages — it does not itself run
 SDLC workflows (that's the Konductor Kiro agent's job).
 
-> **Status:** `init`, `install`, `update`, `uninstall`, `synth`, `doctor`, and
-> `verify-run` now perform real work (see [Current state](#current-state)). The remaining command
-> (`metrics`) is still a **stub** - it parses arguments and validates input correctly,
-> but does not yet perform real work.
+> **Status:** all commands perform real work (see [Current state](#current-state)).
 
 ---
 
@@ -184,7 +181,9 @@ dist/
 Each Kiro CLI v2 and v3 agent's `prompt` ends with a generated `## Your skills`
 block listing the agent's declared skills with a rule for when to load one.
 Skills whose description starts "MUST USE for every" (today only `constraints`)
-are left out, since they claim every task. Claude Code agents get no block.
+are left out, since they claim every task. Each Claude Code agent file ends with a
+`## Skills you can load` block instead, listing only the declared skills it does not preload
+(see the preload paragraph below).
 
 The filename carries no architecture or OS: the packaged content (agent/skill/SOP
 markdown and JSON config, no compiled code) is architecture- and OS-independent within
@@ -200,6 +199,68 @@ On success, `synth` prints two summary lines to stdout: what was written
 (agent/skill/SOP/context counts and the output root) and the packaged
 artifact's filename. `dist/` is gitignored - inspect the output with a
 plain directory listing, e.g. `find dist -maxdepth 3`.
+
+Claude Code injects every skill in an agent's `clientConfig.claudeCli.skills` into each
+subagent it spawns, so `synth` measures that preload. It prints a `konductor: warning:` line to
+stderr for any agent over 32 KiB or 32 names; past 32 names it lists the skills Claude Code would
+drop. The command still succeeds. `-v` adds one
+`claude preload: <agent> <bytes> B, <n> skill(s)` line per agent, and `--json` carries the same
+figures in a `claude_preload` array. Each agent file lists the declared skills it does not
+preload, to be loaded with the `Skill` tool, so `synth` also warns when an agent has such skills
+but an explicit `clientConfig.claudeCli.tools` list without `Skill`.
+
+---
+
+## `metrics`
+
+```bash
+konductor metrics [--since 7d] [--by agent|model|day|repo] [--json]
+```
+
+Scans local Claude Code (`~/.claude/projects`, or `$CLAUDE_CONFIG_DIR`) and Kiro
+(`~/.kiro/sessions`, or `$KIRO_HOME`) session files, and keeps sessions run by a
+Konductor agent. That means an agent installed by any tracked install
+(`~/.konductor/installs`) or by the Claude Code marketplace plugin. Usage is reported
+per harness in its native unit: tokens for Claude Code, credits for Kiro. The two are
+never summed. Parsed results are cached in `~/.konductor/usage/records.jsonl` (mode
+`0600`), so sessions stay counted after the harness deletes its own files. Nothing is
+sent anywhere.
+
+| Option | Default | Values |
+|---|---|---|
+| `--since` | `7d` | `<n>h`, `<n>d`, or `<n>w` |
+| `--by` | `agent` | `agent`, `model`, `day` (UTC, by session start), `repo` |
+| `--json` | off | Machine-readable output, described below |
+
+Usage is counted per whole session. A session active at any point in the window
+counts in full, and `--by day` dates it by its start, so a long session can appear on
+a day before the window.
+
+The `requests` column is harness-native and not comparable across harnesses: API
+requests for Claude Code, Kiro's own request count for Kiro CLI v2, and prompt turns
+for Kiro v3.
+
+Exit codes: `0` on success, including when nothing is found; `1` when `HOME` is unset;
+`64` for a bad flag value.
+
+`--json` prints one object:
+
+| Key | Meaning |
+|---|---|
+| `since`, `by` | The options used |
+| `konductor_agents_known` | How many distinct Konductor agents were found installed |
+| `harnesses[]` | One entry per harness with data: `harness`, `unit` (`tokens` or `credits`), `rows[]`, and `total` |
+| `unparsed_files` | Session files in the window that couldn't be parsed |
+| `unreadable_files` | Session files that couldn't be opened, or aren't regular files (a FIFO, device, or directory with a session file's name). These are skipped, never read |
+| `stale_files` | Changed files that couldn't be re-read; their last good data is used |
+| `unreadable_cache_lines` | Cache lines that couldn't be read. They are kept unchanged |
+
+Each row and `total` has the same fields:
+- `key`, `files`, `requests`, `subagent_runs`;
+- the token fields: `input_tokens`, `cache_write_tokens`, `cache_read_tokens`, `output_tokens`, `thinking_tokens`, `web_search_requests`;
+- `credits`.
+
+A value the harness doesn't record is `null`, never `0`. Claude Code rows have null `credits`, Kiro rows have null token fields, and `subagent_runs` is set only for Kiro v3.
 
 ---
 
@@ -228,6 +289,95 @@ change too - even a lone foreign marker (e.g. a `.kiro/` directory left over fro
 unrelated Kiro CLI use) no longer steers selection, so `--harness claude` installs
 Claude Code content there regardless. `kiro-v3` installs for Kiro CLI's V3 (KAS) engine,
 via its own `KiroCliV3InstallStrategy`.
+
+After a `kiro-cli-v2` install the summary is followed by one line naming the kiro-cli
+versions the agents' explicit v2 tool lists were checked against (2.36.0 and 3.0.0) and
+the `/tools` command that re-checks them on another version against the installed
+`<target>/.kiro/agents/k-developer.json`; it informs only and gates nothing.
+
+### Claude Code permission rules for the AWS MCP server
+
+When a `--harness claude` install includes an agent that uses the `aws-mcp` server
+(`konductor`, `k-architect` and `k-developer` today), it merges two kinds of rules into
+`<target>/.claude/settings.json` (`~/.claude/settings.json` for the default `$HOME` target).
+An agent uses the server when its frontmatter lists it under `mcpServers` or its `tools`
+grants `mcp__aws-mcp` or any `mcp__aws-mcp__<tool>`, so a custom synth without
+`--claude-bundled-mcp-servers aws-mcp` still gets the ask rules. CRLF frontmatter is read
+the same way. An agent file whose frontmatter cannot be read (missing, unclosed or not
+YAML) is skipped with a `konductor install: warning:` naming the file.
+
+- An ask rule in `permissions.ask` for every `aws-mcp` tool outside the five read-only
+  ones: `mcp__aws-mcp__aws___run_script`, `mcp__aws-mcp__aws___get_presigned_url` and
+  `mcp__aws-mcp__aws___get_tasks`. Claude Code asks before every call to them. They act on
+  AWS with your credentials (`aws___run_script` runs agent-written Python). Install takes the
+  server's tools from a fixed list, not from a live call: the eight the server listed through
+  `mcp-proxy-for-aws-cli` 2.0.0 when the list was last checked. The proxy relays the hosted
+  server's list, so the server can add tools. `k-architect` and `k-developer` are granted only
+  the listed tools by name, so a new one stays unavailable to them until it is classified.
+  Claude Code checks ask rules before allow rules, so it still asks under a broad
+  `mcp__aws-mcp__*` allow.
+- The union of those agents' Kiro `allowedTools` for `aws-mcp` in `permissions.allow`, as
+  `mcp__aws-mcp__<tool>`, so Claude Code pre-approves the same read-only tools Kiro CLI
+  does. Only the five read-only tools (`aws___retrieve_skill`, `aws___search_documentation`,
+  `aws___read_documentation`, `aws___list_regions`, `aws___get_regional_availability`) can
+  get an allow rule: `synth` leaves any other `aws-mcp` tool out with a
+  `konductor: warning:`, and install never writes one, even from a hand-edited sidecar.
+  `synth` records them in `dist/claude/agents/_mcp_allowed_tools.json`. A dist
+  without that file (synthed by an older konductor) gets only the ask rules, and install
+  says so. Only single named tools are recorded: `synth` leaves out a whole-server
+  (`@aws-mcp`) or wildcard (`@aws-mcp/*`) entry, or any name that is not letters, digits,
+  `_` and `-`, and prints a `konductor: warning:` naming the agent and entry. A wildcard
+  allow would also cover the ask-gated tools. Install still rejects a sidecar with such a
+  name.
+
+The merge only appends. It never removes or reorders your entries, and a reinstall that
+adds nothing leaves the file untouched. If one of your entries already covers a rule (a
+`deny` rule, an exact `allow` of an ask-gated tool, or an `ask` rule covering a read-only
+tool), install keeps yours, leaves that rule out and prints one line naming your entry.
+Install records in its manifest the entries it appended, and `uninstall` removes exactly
+those. It keeps the entries you already had, the rest of `settings.json` and the file
+itself, and it refuses a symlinked `.claude` or `settings.json` with a warning naming the
+entries to remove by hand. A second `uninstall` changes nothing.
+
+These rules live in that settings file's scope, so they apply to every Claude Code session
+that reads it, not only to Konductor's agents: every session for the default `$HOME` install
+(`~/.claude/settings.json`), and every session in the project for a `--target` install
+(`<target>/.claude/settings.json`, which a team may commit). Claude Code has no per-agent
+permission settings.
+
+When the settings file cannot take the rules (a symlinked `.claude` or `settings.json`,
+malformed JSON, a `permissions` that is not an object, or a `permissions.ask`, `allow` or
+`deny` that is not an array), install writes none of them and still exits 0. It ends with a
+block on stderr headed `konductor install: AWS MCP permission rules were NOT written` that
+names the file and the reason and prints the rules as JSON to merge into the file's
+`permissions` object by hand. `install --json` carries the same outcome in an `aws_mcp_rules`
+field: `{"written": false, "file": ..., "reason": ..., "rules": {"permissions": {...}}}`, with
+`written: true` and `reason: null` when the merge succeeded, and `null` when no installed agent
+uses `aws-mcp`.
+
+No ask rule is written for a tool when:
+
+- Konductor is installed as a Claude Code plugin (see below).
+- The settings file cannot take the rules, as above.
+- One of your entries already covers the tool: a `deny` rule, or an exact `allow` of it.
+
+Under `konductor-mux-orchestrator` and `konductor-cmux-orchestrator`,
+`KONDUCTOR_DISPATCH_PERMISSION_MODE` (or the plugin's `dispatch_permission_mode` option) sets
+how each Claude Code pane starts. An `interactive` pane, the default, is a normal session. A
+`headless` pane runs `claude -p --permission-mode acceptEdits --permission-prompts none`, and the
+opt-in `bypass` pane runs `claude --dangerously-skip-permissions -p`. Claude Code's
+[permission modes](https://code.claude.com/docs/en/permission-modes) docs say an explicit ask
+rule is still enforced in `bypassPermissions`, and that a `-p` run denies a call that would
+prompt. So when the settings file holding the rules applies to a pane (every pane for the
+default `$HOME` install, and only panes running in the target project for a `--target`
+install), an `interactive` pane asks you before each call to the ask-gated tools, and a
+`headless` or `bypass` pane cannot call them. Plugin installs get no rule (see below). Run work
+that needs them from `konductor` or an `interactive` pane, where you can approve each call.
+
+The Claude Code plugin cannot ship permission rules. Plugin users add
+`mcp__plugin_konductor_aws-mcp__<tool>` for each ask-gated tool to `permissions.ask`
+themselves (see
+[Install from the Claude plugin marketplace](../docs/user-guide/tasks/install-claude-plugin-marketplace.md)).
 
 ### `--version <v>` and `--force`: content-version tracking
 
@@ -663,12 +813,13 @@ lock file; a partial uninstall and `--dry-run` leave it. The manifest's own lock
 (`.konductor/.manifest.lock`) is not removed, so `.konductor/` is not empty after a full
 uninstall.
 
-`--dry-run` reports exactly which files would be removed for every selected target,
-without touching the filesystem in any way, flagging each individual path that has
-diverged from its manifest-recorded hash (i.e. would have local edits destroyed) - distinct
-from an unmodified tracked path, both in plain-text (`(local edits would be destroyed)`)
-and `--json` (a per-path `"diverged"` boolean), not just an aggregate count. Without
-`--dry-run`, a real uninstall proceeds directly, with no confirmation prompt of any kind.
+`--dry-run` reports what a real run would do for every selected target, without touching
+the filesystem in any way. It lists the files a real run would remove, marking a
+Kiro-rewritten agent as `(rewritten by Kiro; removed)`, then the files it would keep because
+they changed since install, then the matching Kiro agent backups it would leave. The
+"would remove" count covers removals only. See [`uninstall --json`](#uninstall---json) for
+the JSON shape. Without `--dry-run`, a real uninstall proceeds directly, with no
+confirmation prompt of any kind.
 
 Uses `update`'s `--target`/`--all` selection table above exactly, with no divergence:
 a bare invocation (`--target` omitted, `--all` not passed) against 2+ tracked installs
@@ -682,15 +833,44 @@ treats this as a non-fatal prune - it removes the stale tracked install entry an
 reports `stale: true` rather than failing, since there is nothing left on disk to
 protect.
 
-`uninstall` reports how many deleted files had a hash that diverged from the manifest's
-recorded hash (i.e. a file that was hand-edited after install and is about to be deleted
-anyway), naming the specific diverged file paths - a disclosure, not a safeguard that
-blocks deletion.
+`uninstall` keeps a tracked file whose content no longer matches the manifest's recorded
+hash, prints a warning naming it, and still exits `0`. The kept file is still live (the
+runtime keeps loading it) but is no longer tracked once the manifest entry is gone. For a
+kept Kiro CLI v3 hook document the warning also names the Konductor hook entries to
+remove, and the document's lock file is left with it. One exception covers Kiro CLI's
+`kiro-cli agent upgrade`, which rewrites each `.kiro/agents/<name>.json` in place and
+saves the original as `<name>.json.bak`: when that backup hashes to the manifest's
+recorded hash, the rewritten agent file is removed and listed. Uninstall never deletes a
+`.bak` file. It prints a warning listing, by full path, each backup that matches the
+manifest (next to a rewritten or an unchanged agent file) and suggests removing them by
+hand. A backup that does not match is neither touched nor listed, and `.bak` files
+anywhere else are ignored. This rule cannot tell Kiro's rewrite from an edit you make
+after `kiro-cli agent upgrade`: the backup still matches, so an agent file edited after
+the upgrade is removed too.
 
 Exit codes: `0` on success, `64` (`EXIT_USAGE_ERROR`) on any usage error (including the
 2+-tracked-installs ambiguity case), `65` (`EXIT_VERIFY_FAILED`) on an unsupported index
 schema version, `6` (`EXIT_SUCCESS_WITH_WARNINGS`) when everything this uninstall was
 responsible for succeeded but a tracked `--link-bin` symlink could not be removed.
+
+### `uninstall --json`
+
+A real run's document (one per target, or one `succeeded` entry per target under `--all`)
+carries `files_deleted`, `diverged_deleted` and `diverged_paths` (only Kiro-rewritten agent
+files), `kept_changed` (a count) and `kept_changed_paths` (relative paths), `kept_backups`
+(absolute paths of the matching Kiro agent backups left in place), plus `dirs_removed`,
+`stale` and the `--link-bin` fields. The plain-text warnings about kept files and backups
+are not printed under `--json`.
+
+A `--dry-run` document (one per target, or one `previewed` entry per target under `--all`)
+carries:
+
+- `would_delete`: only the files a real run removes, each `{"path", "diverged"}`, where
+  `diverged` is `true` only for a Kiro-rewritten agent;
+- `would_keep`: the relative paths of files a real run keeps because they changed since
+  install;
+- `would_delete_count` and `would_keep_count`: the lengths of those two arrays;
+- `kept_backups`: as in the real run.
 
 ---
 
@@ -720,6 +900,7 @@ rather than re-implementing any validation.
 | `config`            | `.konductor/config.yml` loads and validates, via `config`'s own loader.                                                                                                    |
 | `container_runtime` | Probes `docker`/`podman`/`nerdctl`/`finch` on PATH, in that order - informational only.                                                                                    |
 | `index_status`      | Compares `~/.konductor/installs`'s cached status for the target against that target's real manifest status - catches an install/update interrupted between the two writes. |
+| `orchestration`     | `orchestration.mode` in `~/.konductor/config.yml` is `auto`, `coordinator` or unset; a project-file value is reported as ignored (`warn` when it differs from the mode sessions run, `info` when it matches). Per installed harness, the session-start hook is wired, its `konductor` binary is executable, and its `--install-root` is this target; under `coordinator`, the persona files are installed and load within the hook's output budget (`failed` when the digest is over budget or the install path too long), and an install root outside your home that is not a git checkout root is `warn`, since a session started in a subdirectory of it falls back to `auto`. A missing piece is `failed` under `coordinator` and `warn` otherwise. A hook entry not in the form `install` writes is `warn` with its command shown. |
 | `cli_version`       | Machine-wide, runs exactly once even under `--all`. Compares the running `konductor` binary's own version against the latest published GitHub release. `warn` severity only when stale - never `failed`, never affects `doctor`'s own exit code. |
 | `content_version`   | Per-target, runs once per tracked target under `--all`. Compares that target's recorded content version (`agent_version` in `install-info.json`) against the latest published release. Fully independent of `cli_version` - no shared check name, summary line, or comparison logic. |
 
@@ -900,6 +1081,12 @@ phase-gated SOP, and reports one exit code. Today only `k-full-sdlc` lists its p
 and gate boundaries in `cli/gate-config/sop-orchestration.yml`, so only its sessions can
 pass. The SOP name comes from the file name (`<sop>-<digit>...`).
 
+The session keys it reads come from `gate_facts` in the same file: `gate_<phase>_result`,
+`gate_<phase>_evidence`, `gate_<phase>_checker`, and `gate_<phase>_override` for each boundary, and
+`run.data.max_fix_cycles` for the fix-cycle cap. `k-full-sdlc`'s Progress Tracking section says
+when it writes each one, and `make sop-orchestration-check` fails when a gated SOP stops naming
+the keys of its boundaries.
+
 It reads the session file (at most 1 MiB), checks that the evidence files the session
 names exist (it never opens them), and reads the effective config (preset, then
 `~/.konductor/config.yml`, then `<cwd>/.konductor/config.yml`) for
@@ -938,7 +1125,7 @@ The first row that fires sets the exit; every firing reason prints.
 | V1 | The file is missing, unreadable, not UTF-8, a symlink, outside the root, or rejected by the YAML loader. A `config.yml` that is present but invalid | `SESSION_INVALID`, `CONFIG_INVALID` | 65 |
 | V2 | `schema_version` is not 1, a status outside the skill's enums, a SOP name not in the gated list or with no `phases`, or session phases that differ from that list | `RECORD_INTEGRITY` | 65 |
 | V3 | A phase `COMPLETED` after an earlier `PENDING` or `IN_PROGRESS` one, `run_status: completed` with a phase not `COMPLETED` or `SKIPPED`, or a `SKIPPED` phase with no `skip_reason` | `PHASE_ORDER`, `PHASE_INCOMPLETE`, `SKIP_UNEXPLAINED` | 65 |
-| V4 | A gate phase is `COMPLETED` (per registered feature for a feature gate) with no `gate_<phase>_result`, an approval result other than `approved`, or no `gate_<phase>_evidence` naming a file in the project | `GATE_MISSING`, `APPROVAL_MISSING`, `EVIDENCE_MISSING` | 65 |
+| V4 | A gate phase is `COMPLETED` (per registered feature for a feature gate) with no `gate_<phase>_result`, an approval result other than `approved`, or no `gate_<phase>_evidence` naming a file inside the root | `GATE_MISSING`, `APPROVAL_MISSING`, `EVIDENCE_MISSING` | 65 |
 | V5 | A phase is `BLOCKED`, or a per-feature phase stays `IN_PROGRESS` after a later phase completed | `HALTED` | 1 |
 | V6 | A feature's `fix_cycles_used` is above the cap: `run.data.max_fix_cycles`, or 2 when none is recorded. Also checks the run-level `doc_fix_cycles_used` | `BUDGET_EXCEEDED` | 3 |
 | V7 | A check-threshold or loop-exit `gate_<phase>_result` ranks at or above the effective threshold. A word in no severity list ranks as CRITICAL | `FINDING_UNRESOLVED` | 2 |
@@ -991,6 +1178,75 @@ kiro-cli chat --agent konductor                      # start a session
 Skill bodies load lazily via the `fs_read` tool: an interactive session prompts for
 approval the first time an agent reads a skill, and a `--no-interactive` run needs
 `--trust-tools=fs_read` (or `--trust-all-tools`) to read skills without prompting.
+
+### Orchestration mode
+
+`orchestration.mode` picks how `konductor` works: `auto` (the default: chooses per task whether to work alone or use specialists, and says so in a `Plan:` line) or
+`coordinator` (read-only, every change goes to a specialist). Set it by hand in the user layer:
+
+```yaml
+# ~/.konductor/config.yml
+orchestration:
+  mode: coordinator   # or auto (the default)
+```
+
+- Only `~/.konductor/config.yml` is read. A project `.konductor/config.yml` value is ignored, and
+  the `doctor` `orchestration` check reports it: `warn` when it differs from the mode in effect,
+  `info` when it matches.
+- `config set` does not set this key. It writes the project layer, and it keeps an existing
+  `orchestration:` section in that file intact.
+- The value is exactly `auto` or `coordinator`. A change applies from the next session, with no
+  reinstall; `install` and `update` never rewrite it.
+- `install` wires a session-start hook for `konductor` on every harness, also under
+  `--no-telemetry`: a standalone document `.kiro/hooks/konductor-orchestration-hooks.json` on
+  Kiro CLI v3, a `SessionStart` block in the Claude Code hooks settings file, and an `agentSpawn`
+  entry in `.kiro/agents/konductor.json` on Kiro CLI v2. `uninstall` removes them.
+- The mode applies to `konductor` and to any installed agent that loads the `k-direct-work.md`
+  context, so a fork or custom distribution that renames the orchestrator keeps the mode. On Kiro
+  CLI v2 that agent's own file gets the `agentSpawn` entry, and `doctor` checks the entry in every
+  such file. An agent that loads the routing rules instead, like the mux and cmux orchestrators,
+  always coordinates and gets no mode line.
+- Under `coordinator` the hook prints `Orchestration: coordinator`, a line telling `konductor` to
+  read the installed `k-orchestrator-routing-rules.md` in full, and the short coordinator digest
+  (under 2,500 bytes in total). Only the mode line and the Step 1 pointer are trusted; the summary
+  lines are a preview of the file. Under `auto`, or with no setting, it prints nothing, except that on a Claude Code resume or
+  compact it prints `Orchestration: auto`, so a session that changed mode sees the change.
+- The hook acts only for the install that wired it: it looks for the nearest install that owns
+  `konductor` for the harness that fired it from the working directory upward and in your home directory, and prints nothing
+  unless that install is the one named by its own `--install-root`. `konductor` follows the rules
+  file the hook names only when the install is under your home directory, or its root is the
+  project root: the working directory itself or a git checkout root that contains it. For an
+  install anywhere else the hook prints a fallback line (below) and the session runs as `auto`.
+  Install under your home directory or the project root for coordinator mode.
+- When it cannot apply `coordinator` to a session of a mode agent (`konductor`, or any agent that
+  loads `k-direct-work.md`), it prints one line, `Orchestration: auto (fallback: <reason>)`, and
+  the session runs as `auto`. The reasons: unset `HOME` on Claude Code or Kiro CLI v2, an
+  unreadable or unparsable config file, an unknown value, a missing rules file, or an install
+  outside the locations above. An agent file over 1 MiB, which the hook cannot check for
+  `k-direct-work.md`, gets the same line.
+- The first reply of every mode agent session states the mode: the hook's line, or
+  `Orchestration: auto (default)` when no line arrived. `Orchestration: auto (default)` with
+  `coordinator` set means the hook output did not reach the session; run `konductor doctor`.
+
+Kiro CLI v3 and Claude Code installed with `konductor install` are supported. The Claude Code plugin does not wire the hook, so coordinator mode is not available there. Claude Code is wired to run the hook again on `/clear`,
+`/compact` and resume (tested on resume only); Kiro CLI v3 may not after `/compact`, so start a new
+session if a `coordinator` session starts writing files itself. Kiro CLI v2 is not supported: the hook is wired as above, but its
+delivery is untested, and when it does not arrive the session runs as `auto` and the first reply
+says `Orchestration: auto (default)`.
+
+Alternatives considered: a separate coordinator agent that loads the routing rules as a static
+resource (as the mux and cmux orchestrators do) needs no hook, no output budget and no trust
+carve-out, but adds a fourth orchestrator to keep in parity and gives up switching by config under
+one agent name. An install-time profile (install or update writes the agent with the routing rules
+or the direct-work file as its static resource) keeps the single name and the config key but needs
+`konductor update` after each change. The hook keeps the single name and switches at the next
+session; the cost is the output budget, the digest and the rule 11 carve-out bounded to two context
+directories.
+
+The hook runs the hidden command `konductor __orchestration-hook`. Like `__telemetry-hook`, it is
+not part of the command surface: it reads the harness payload on stdin, acts only for a
+`konductor` session, exits 0 on every payload, and writes nothing to stderr. A bad flag exits 64
+like any other usage error.
 
 ---
 
@@ -1075,7 +1331,7 @@ approval the first time an agent reads a skill, and a `--no-interactive` run nee
     guidance
   - `verify-run` checking a SOP session file against its gate boundaries and
     reporting one exit code, including exit code 2 for an unresolved gating finding
-- **Stubs:** `metrics` still prints "not yet implemented."
+  - `metrics` reporting local token and credit usage of Konductor sessions per harness
 - **Not yet started:** the run-engine/conductor (which will read/write
   `.konductor/run-state.json`-shaped documents), and `.konductor/runs/` storage.
 
@@ -1097,7 +1353,10 @@ approval the first time an agent reads a skill, and a `--no-interactive` run nee
   an alternative for installing from a local checkout.
 - SOPs are synthed into `dist/kiro-cli-v2/sops/` but are not installed anywhere; there is
   no runtime discovery path for them yet.
-- `metrics` is a stub (see above).
+- `metrics`: Kiro session formats are undocumented, Claude Code
+  subagent output tokens are not reported (their transcripts hold placeholder values),
+  and Kiro v3 subagent credits are not split from the parent session (whether the parent
+  includes them is still being verified, see #289).
 - `update` and `uninstall` have no same-target concurrency protection: running two
   `konductor` invocations against the same target directory at once is unsupported and
   can corrupt the manifest, index, or on-disk files. Serialize invocations per target.
