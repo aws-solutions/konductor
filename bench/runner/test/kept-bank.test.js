@@ -44,6 +44,16 @@ test('a kept id that is not a task, a repeat, or fewer than min_per_batch kept a
   assert.ok(refused([trim(IDS.slice(0, 5), { surprise: 1 })]), 'an unknown field is refused');
 });
 
+test('droppedTrims gives each trim as the tasks it dropped from the bank before it, the form the report reads', () => {
+  const { droppedTrims } = require('../../cap/keptbank.js');
+  const file = keptFile([trim(IDS.slice(0, 7)), trim(IDS.slice(0, 5), { run_id: 'run-2026-12-02', date: '2026-12-02' })]);
+  assert.deepEqual(droppedTrims(TASKS, file).map((t) => [t.run_id, t.date, t.dropped]), [
+    ['run-2026-12-01', '2026-12-01', [IDS[7]]],
+    ['run-2026-12-02', '2026-12-02', [IDS[5], IDS[6]]],
+  ]);
+  assert.deepEqual(droppedTrims(TASKS, null), []);
+});
+
 test('kept-<batch>.json is a baseline file: the manifest may list it and the loader reads it', () => {
   assert.match(`${SKILL}/kept-${BATCH}.json`, MANIFEST_KEY);
   const dir = tmp();

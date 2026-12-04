@@ -28,17 +28,16 @@
  *
  * What changes. Per batch: the tasks with both means at or above the threshold are dropped, except that a batch keeps at
  * least `minPerBatch` tasks (the file format's minimum): the dropped tasks whose lower arm mean is lowest come back
- * first. A task with no counted reading A judgment (excluded from A, or not judged) is never dropped. Task files, bucket files and the
+ * first. A task with no counted reading A judgment (excluded from A, or not judged) is never dropped. The kept files and the
  * manifest are written through temporary files and renamed; `--dry-run` writes nothing.
  *
  * After a trim the run's report no longer matches the baselines (fewer tasks), so the next trim of that run is refused
  * as stale until `report` is run again, and the message says the run was trimmed already.
  *
- * The history. Each task file the trim rewrites gains one entry in its optional `trims` list: { run_id, threshold,
- * min_per_batch, date, dropped: [task ids of that batch] }, so a later report can say which trims a skill's task bank
- * went through. It lives in the task file because that file is the one the trim already rewrites, the manifest already
- * hashes and formats.js already checks; a separate file would be a new kind of baseline file for the layout, the
- * manifest and the loader. A batch the trim leaves alone gets no entry. `--dry-run` writes nothing, so it records nothing.
+ * The history. Each batch the trim changes gains one entry in its kept-<batch>.json (shared store; the tasks and bucket files keep the full bank): { run_id, threshold,
+ * min_per_batch, date, kept: [task ids that stay] }, so a later report can say which trims a skill's task bank
+ * went through. The full bank stays in the tasks file, so a verdict made on the full set and one made on the trimmed
+ * set both rebuild from one copy (bench/cap/keptbank.js). A batch the trim leaves alone gets no entry. `--dry-run` writes nothing, so it records nothing.
  *
  * Rules and items. A task holds the checklist items of reading B, each tagged with a rule in its bucket file. Dropping a
  * task can leave a batch with no item for a rule (`rules_emptied` in the printed line names those); reading B pools
@@ -52,7 +51,8 @@ const { isDeepStrictEqual } = require('util');
 
 const { UsageError } = require('./cli-args');
 const { verifyBaselines, writeManifest } = require('./baseline-manifest');
-const { LIMITS, validateBuckets, validateTasks } = require('./formats');
+const { LIMITS, validateKept } = require('./formats');
+const { scenariosOf } = require('../../../bench/cap/keptbank');
 const { taskGaps } = require('./judge-job');
 const { SCORE_MAX, SCORE_MIN } = require('./judge-scale');
 const { minCounted } = require('./labels');
@@ -62,6 +62,7 @@ const { round4 } = require('./gap-stats');
 const { CONVENTION_CONTROL } = require('./readings-report');
 const { DOSE_LADDER } = require('./controls');
 
+const NEW_FILE_MODE = 0o644;
 const DEFAULT_THRESHOLD = 4.8;
 /** A batch below the format's minimum is not a valid task file, so the minimum cannot be set lower. */
 const DEFAULT_MIN_PER_BATCH = LIMITS.minScenarios;
@@ -321,15 +322,19 @@ function planTrim({
     const rows = new Map(
       gaps.map((row) => [`${row.batch}\u0000${row.task_id}`, row]),
     );
-    const rules = readJsonFile(layout.rulesFile(skill));
     summary[skill] = {};
     const rulesBefore = new Set();
     const rulesAfter = new Set();
     for (const batch of layout.batches(skill)) {
       const tasksFile = layout.tasksFile(skill, batch);
-      const tasksSource = readFile(tasksFile, 'utf8');
-      const tasks = parseJson(tasksSource, tasksFile);
-      const entries = tasks.scenarios.map((scenario) => {
+      const tasks = parseJson(readFile(tasksFile, 'utf8'), tasksFile);
+      // The shared store keeps the full bank in the tasks file and records each trim in kept-<batch>.json. A trim
+      // works on the bank the earlier trims left, so a task an earlier trim dropped does not come back.
+      const keptFile = layout.keptFile(skill, batch);
+      const keptSource = fs.existsSync(keptFile) ? readFile(keptFile, 'utf8') : null;
+      const kept = keptSource === null ? null : parseJson(keptSource, keptFile);
+      const bank = scenariosOf(tasks, kept);
+      const entries = bank.map((scenario) => {
         const row = rows.get(`${batch}\u0000${scenario.id}`);
         const counted = Boolean(row && row.counted);
         return {
@@ -341,12 +346,12 @@ function planTrim({
       const decision = decideBatch(entries, { threshold, minPerBatch });
       const keep = new Set(decision.kept);
       const bucketsFile = layout.bucketsFile(skill, batch);
-      const bucketsSource = readFile(bucketsFile, 'utf8');
-      const buckets = parseJson(bucketsSource, bucketsFile);
-      const before = rulesWithItems(buckets, Object.keys(buckets.scenarios));
+
+      const buckets = parseJson(readFile(bucketsFile, 'utf8'), bucketsFile);
+      const before = rulesWithItems(buckets, bank.map((scenario) => scenario.id));
       const after = rulesWithItems(
         buckets,
-        Object.keys(buckets.scenarios).filter((id) => keep.has(id)),
+        bank.map((scenario) => scenario.id).filter((id) => keep.has(id)),
       );
       before.forEach((id) => rulesBefore.add(id));
       after.forEach((id) => rulesAfter.add(id));
@@ -359,46 +364,32 @@ function planTrim({
         ...(emptied.length ? { rules_emptied: emptied } : {}),
       };
       if (!decision.dropped.length) continue;
-      const nextTasks = {
-        ...tasks,
-        scenarios: tasks.scenarios.filter((scenario) => keep.has(scenario.id)),
+      const nextKept = {
+        format_version: 1,
+        skill,
+        batch,
         trims: [
-          ...(tasks.trims || []),
+          ...(kept ? kept.trims : []),
           {
             run_id: layout.runId,
             threshold,
             min_per_batch: minPerBatch,
             date,
-            dropped: decision.dropped.map((entry) => entry.id),
+            kept: decision.kept,
           },
         ],
       };
-      const nextBuckets = {
-        ...buckets,
-        scenarios: Object.fromEntries(
-          Object.entries(buckets.scenarios).filter(([id]) => keep.has(id)),
-        ),
-      };
-      const problems = [
-        ...validateTasks(nextTasks, { skill, batch, rules }).errors,
-        ...validateBuckets(nextBuckets, { rules, tasks: nextTasks }).errors,
-      ];
+      const problems = validateKept(nextKept, { skill, batch, tasks }).errors;
       if (problems.length)
         throw new Error(
           `the trimmed ${skill} ${batch} would not be a valid baseline: ${problems[0]}`,
         );
-      files.push(
-        {
-          file: tasksFile,
-          text: `${JSON.stringify(nextTasks, null, 2)}\n`,
-          before: tasksSource,
-        },
-        {
-          file: bucketsFile,
-          text: `${JSON.stringify(nextBuckets, null, 2)}\n`,
-          before: bucketsSource,
-        },
-      );
+      // Only the kept file changes: the tasks and bucket files keep the full bank. `before` is null for a new file.
+      files.push({
+        file: keptFile,
+        text: `${JSON.stringify(nextKept, null, 2)}\n`,
+        before: keptSource,
+      });
     }
     // Reading B pools the batches of a skill, so a rule needs an item in one of them.
     const lost = emptiedRules(rulesBefore, rulesAfter);
@@ -422,7 +413,8 @@ function writeFiles(files) {
   try {
     for (const { file, text } of files) {
       target = file;
-      const mode = fs.statSync(file).mode & 0o777;
+      // A file that is not there yet (a first kept file) gets the mode a committed baseline file has.
+      const mode = fs.existsSync(file) ? fs.statSync(file).mode & 0o777 : NEW_FILE_MODE;
       const temporary = `${file}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
       temporaries.push(temporary);
       fs.writeFileSync(temporary, text, { mode, flag: 'wx' });
@@ -472,8 +464,10 @@ function applyChanges({
     ...files.map(({ file, before }) => ({ file, text: before })),
     { file: layout.manifestFile, text: manifestBefore },
   ];
+  // `text` null: the file did not exist when the plan was made (a first kept file), and must still not exist.
+  const currentText = (file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null);
   const changed = originals
-    .filter(({ file, text }) => fs.readFileSync(file, 'utf8') !== text)
+    .filter(({ file, text }) => currentText(file) !== text)
     .map(({ file }) => file);
   if (changed.length)
     throw new UsageError(
@@ -486,7 +480,9 @@ function applyChanges({
     const notRestored = [];
     for (const original of originals) {
       try {
-        writeSet([original]);
+        // A file that did not exist before is put back by removing it.
+        if (original.text === null) fs.rmSync(original.file, { force: true });
+        else writeSet([original]);
       } catch {
         notRestored.push(original.file);
       }

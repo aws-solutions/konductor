@@ -16,4 +16,20 @@ function scenariosOf(tasks, kept) {
   return tasks.scenarios.filter((s) => keep.has(s.id));
 }
 
-module.exports = { scenariosOf };
+/**
+ * The trims of a batch in the form his `trims` field has: { run_id, threshold, min_per_batch, date, dropped }, where
+ * `dropped` is the tasks that trim removed from the bank the one before it left. The report reads this form.
+ * @returns {object[]} empty when `kept` is null
+ */
+function droppedTrims(tasks, kept) {
+  if (!kept) return [];
+  let bank = tasks.scenarios.map((s) => s.id);
+  return kept.trims.map(({ kept: ids, ...rest }) => {
+    const stay = new Set(ids);
+    const dropped = bank.filter((id) => !stay.has(id));
+    bank = bank.filter((id) => stay.has(id));
+    return { ...rest, dropped };
+  });
+}
+
+module.exports = { scenariosOf, droppedTrims };

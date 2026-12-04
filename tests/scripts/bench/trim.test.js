@@ -22,6 +22,7 @@ const {
 const { createLayout } = require('../../../scripts/bench/lib/layout');
 const { UsageError } = require('../../../scripts/bench/lib/cli-args');
 const trim = require('../../../scripts/bench/lib/trim');
+const { scenariosOf } = require('../../../bench/cap/keptbank');
 const helpers = require('./helpers');
 
 const SKILL = helpers.SKILL;
@@ -445,7 +446,16 @@ function snapshot(dir) {
   );
 }
 
+/** The kept-<batch>.json of a batch (shared store: a trim is recorded there, the tasks file keeps the full bank), or null. */
+const keptOf = (layout, batch) =>
+  fs.existsSync(layout.keptFile(SKILL, batch))
+    ? helpers.readJson(layout.keptFile(SKILL, batch))
+    : null;
+/** The ids of the tasks that stay after the trims of a batch: the kept bank. */
 const taskIds = (layout, batch) =>
+  scenariosOf(helpers.readJson(layout.tasksFile(SKILL, batch)), keptOf(layout, batch)).map((s) => s.id);
+/** The ids of the full bank in the frozen tasks file, which a trim never rewrites. */
+const fullIds = (layout, batch) =>
   helpers.readJson(layout.tasksFile(SKILL, batch)).scenarios.map((s) => s.id);
 const bucketIds = (layout, batch) =>
   Object.keys(helpers.readJson(layout.bucketsFile(SKILL, batch)).scenarios);
@@ -499,20 +509,19 @@ test('trim: drops the easy tasks, restores up to the minimum, keeps a task with 
       ids.b2.slice(0, 3).concat(ids.b2.slice(4)),
     );
     assert.equal(taskIds(layout, 'b3').length, 8);
+    // The shared store keeps the full bank: the tasks and bucket files are not rewritten; the trim is a kept file.
     for (const batch of ['b1', 'b2', 'b3'])
-      assert.deepEqual(bucketIds(layout, batch), taskIds(layout, batch), batch);
-    // The manifest was rewritten and the whole baseline passes its check; an untouched file is not rewritten.
+      assert.deepEqual(bucketIds(layout, batch), fullIds(layout, batch), batch);
+    assert.equal(fullIds(layout, 'b1').length, 8);
+    assert.equal(keptOf(layout, 'b3'), null, 'a batch the trim left alone has no kept file');
+    // The manifest was rewritten (it lists the kept files) and the whole baseline passes its check.
     assert.deepEqual(verifyBaselines(layout).problems, []);
     assert.deepEqual(
       fs.readFileSync(layout.tasksFile(SKILL, 'b3')),
       unchangedB3,
     );
     if (process.platform !== 'win32')
-      for (const file of [
-        layout.tasksFile(SKILL, 'b1'),
-        layout.bucketsFile(SKILL, 'b2'),
-      ])
-        assert.equal(fs.statSync(file).mode & 0o777, 0o664, file);
+      assert.equal(fs.statSync(layout.keptFile(SKILL, 'b1')).mode & 0o777, 0o644);
     assert.deepEqual(
       fs
         .readdirSync(path.dirname(layout.tasksFile(SKILL, 'b1')))
@@ -573,7 +582,7 @@ test('trim: a task leaves only when both arms are easy; one that scores lower wi
       ids.b2.slice(0, 2),
     );
     assert.deepEqual(taskIds(layout, 'b1'), line.skills[SKILL].b1.kept_ids);
-    assert.deepEqual(bucketIds(layout, 'b1'), taskIds(layout, 'b1'));
+    assert.deepEqual(bucketIds(layout, 'b1'), fullIds(layout, 'b1'));
     assert.deepEqual(verifyBaselines(layout).problems, []);
   }));
 
@@ -623,40 +632,47 @@ const trimClock = () => Date.parse(`${TRIM_DAY}T10:00:00Z`);
 const tasksOf = (layout, batch) =>
   helpers.readJson(layout.tasksFile(SKILL, batch));
 
-test('trim: records the trim in each task file it rewrites, and only in those', () =>
+test('trim: records the trim in the kept file of each batch it trims, and only in those; the tasks file is not rewritten', () =>
   helpers.withTmp((dir) => {
     const { layout, ids, collect } = setup(dir);
-    const { code, io, line } = trimCommand(dir, collect, [], {
+    const tasksBefore = fs.readFileSync(layout.tasksFile(SKILL, 'b1'));
+    const { code, io } = trimCommand(dir, collect, [], {
       now: trimClock,
     });
     assert.equal(code, 0, io.errors);
-    const droppedIn = (batch) =>
-      line.skills[SKILL][batch].dropped.map((entry) => entry.id);
-    assert.deepEqual(tasksOf(layout, 'b1').trims, [
-      {
-        run_id: RUN,
-        threshold: 4.8,
-        min_per_batch: 5,
-        date: TRIM_DAY,
-        dropped: [ids.b1[2], ids.b1[3], ids.b1[6]],
-      },
-    ]);
-    assert.deepEqual(tasksOf(layout, 'b2').trims, [
-      {
-        run_id: RUN,
-        threshold: 4.8,
-        min_per_batch: 5,
-        date: TRIM_DAY,
-        dropped: droppedIn('b2'),
-      },
-    ]);
-    assert.equal(
-      Object.hasOwn(tasksOf(layout, 'b3'), 'trims'),
-      false,
-      'a batch the trim left alone has no entry',
-    );
+    assert.deepEqual(keptOf(layout, 'b1'), {
+      format_version: 1,
+      skill: SKILL,
+      batch: 'b1',
+      trims: [
+        {
+          run_id: RUN,
+          threshold: 4.8,
+          min_per_batch: 5,
+          date: TRIM_DAY,
+          kept: [ids.b1[0], ids.b1[1], ids.b1[4], ids.b1[5], ids.b1[7]],
+        },
+      ],
+    });
+    assert.deepEqual(keptOf(layout, 'b2').trims[0].kept, taskIds(layout, 'b2'));
+    assert.equal(keptOf(layout, 'b3'), null, 'a batch the trim left alone has no kept file');
+    assert.deepEqual(fs.readFileSync(layout.tasksFile(SKILL, 'b1')), tasksBefore);
+    assert.equal(Object.hasOwn(tasksOf(layout, 'b1'), 'trims'), false, 'the tasks file gets no trims field');
     // The record is part of the baseline: the manifest holds its hash and the formats accept it.
     assert.deepEqual(verifyBaselines(layout).problems, []);
+  }));
+
+test('trim: the loader gives the report the trims as the tasks they dropped, from the kept file', () =>
+  helpers.withTmp((dir) => {
+    const { layout, ids, collect } = setup(dir);
+    const { code, io } = trimCommand(dir, collect, [], { now: trimClock });
+    assert.equal(code, 0, io.errors);
+    const { loadBaseline } = require('../../../scripts/bench/lib/baseline');
+    const b1 = loadBaseline(layout, SKILL).batches.find((b) => b.batch === 'b1');
+    assert.deepEqual(b1.tasks.trims.map((t) => [t.run_id, t.date, t.dropped]), [
+      [RUN, TRIM_DAY, [ids.b1[2], ids.b1[3], ids.b1[6]]],
+    ]);
+    assert.equal(b1.tasks.scenarios.length, 5);
   }));
 
 test('trim: the record carries the threshold and minimum the command was given', () =>
@@ -671,48 +687,48 @@ test('trim: the record carries the threshold and minimum the command was given',
     assert.equal(code, 0, io.errors);
     for (const [batch, summary] of Object.entries(line.skills[SKILL])) {
       if (!summary.dropped.length) continue;
-      const [record] = tasksOf(layout, batch).trims;
+      const [record] = keptOf(layout, batch).trims;
       assert.equal(record.threshold, 4.9, batch);
       assert.equal(record.min_per_batch, 6, batch);
+      const gone = new Set(summary.dropped.map((entry) => entry.id));
       assert.deepEqual(
-        record.dropped,
-        summary.dropped.map((entry) => entry.id),
+        record.kept,
+        fullIds(layout, batch).filter((id) => !gone.has(id)),
         batch,
       );
     }
   }));
 
-test('trim --dry-run records nothing in the task files', () =>
+test('trim --dry-run writes no kept file', () =>
   helpers.withTmp((dir) => {
     const { layout, collect } = setup(dir);
     const { code } = trimCommand(dir, collect, ['--dry-run'], {
       now: trimClock,
     });
     assert.equal(code, 0);
-    for (const batch of ['b1', 'b2', 'b3'])
-      assert.equal(Object.hasOwn(tasksOf(layout, batch), 'trims'), false);
+    for (const batch of ['b1', 'b2', 'b3']) assert.equal(keptOf(layout, batch), null);
   }));
 
-test('trim: a later trim adds its entry after the earlier ones, and the earlier entries stay as they were', () =>
+test('trim: a later trim adds its entry after the earlier ones, works on the bank the earlier trim left, and the earlier entries stay as they were', () =>
   helpers.withTmp((dir) => {
     const { layout, ids, collect } = setup(dir);
+    // An earlier trim that kept b1's first six tasks; the two it dropped must not come back.
     const earlier = {
       run_id: 'earlier-run',
       threshold: 4.8,
       min_per_batch: 5,
       date: '2026-11-17',
-      dropped: ['brew-log-rules-gone'],
+      kept: ids.b1.slice(0, 6),
     };
-    const file = layout.tasksFile(SKILL, 'b1');
-    helpers.write(file, { ...tasksOf(layout, 'b1'), trims: [earlier] });
+    helpers.write(layout.keptFile(SKILL, 'b1'), { format_version: 1, skill: SKILL, batch: 'b1', trims: [earlier] });
     writeManifest(layout);
     const { code, io } = trimCommand(dir, collect, [], { now: trimClock });
     assert.equal(code, 0, io.errors);
-    const { trims } = tasksOf(layout, 'b1');
+    const { trims } = keptOf(layout, 'b1');
     assert.equal(trims.length, 2);
     assert.deepEqual(trims[0], earlier);
     assert.equal(trims[1].run_id, RUN);
-    assert.deepEqual(trims[1].dropped, [ids.b1[2], ids.b1[3], ids.b1[6]]);
+    for (const id of trims[1].kept) assert.ok(earlier.kept.includes(id), `${id} was dropped by the earlier trim`);
     assert.deepEqual(verifyBaselines(layout).problems, []);
   }));
 
@@ -1099,12 +1115,15 @@ test('trim: a file edited after the plan was made is not replaced, and nothing i
 test('trim: a file edited while the plan is made is caught by the command', () =>
   helpers.withTmp((dir) => {
     const { layout, collect } = setup(dir);
-    const edited = layout.tasksFile(SKILL, 'b1');
-    // The bucket file of b3 is read after b1 is planned, so this edit lands between the plan and the write.
+    const edited = layout.keptFile(SKILL, 'b1');
+    // The bucket file of b3 is read after b1 is planned, so this write lands between the plan and the write of the
+    // plan: b1 had no kept file when it was planned.
+    let b3Reads = 0;
     const racing = Object.create(layout, {
       bucketsFile: {
         value: (skill, batch) => {
-          if (batch === 'b3') fs.appendFileSync(edited, ' ');
+          // The first read of b3's buckets is the baseline check before the plan; the second is the plan itself.
+          if (batch === 'b3' && (b3Reads += 1) === 2) fs.writeFileSync(edited, '{}');
           return layout.bucketsFile(skill, batch);
         },
       },
@@ -1116,10 +1135,10 @@ test('trim: a file edited while the plan is made is caught by the command', () =
           config: helpers.exampleConfig(),
           collect,
         }),
-      /tasks-b1\.json changed after the trim was planned, so nothing was written; run trim again/,
+      /kept-b1\.json changed after the trim was planned, so nothing was written; run trim again/,
     );
     assert.equal(verifyBaselines(layout).problems.length > 0, true);
-    assert.equal(taskIds(layout, 'b2').length, 6, 'no other file was replaced');
+    assert.equal(keptOf(layout, 'b2'), null, 'no other file was written');
   }));
 
 test('trim: a file that cannot be put back after a failed write is named, and the others are restored', () =>
@@ -1167,7 +1186,14 @@ test('trim: a write that fails from the second rename on, with the restore faili
   helpers.withTmp((dir) => {
     const { layout, collect } = setup(dir);
     const real = fs.renameSync;
+    const realRm = fs.rmSync;
     let renames = 0;
+    // A first kept file is put back by removing it: make that removal fail too.
+    t.mock.method(fs, 'rmSync', (target, options) => {
+      if (String(target) === layout.keptFile(SKILL, 'b1'))
+        throw Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' });
+      return realRm(target, options);
+    });
     t.mock.method(fs, 'renameSync', (from, to) => {
       renames += 1;
       if (renames >= 2)
@@ -1187,7 +1213,7 @@ test('trim: a write that fails from the second rename on, with the restore faili
       lines[1],
       /^error: these files could not be put back and may be half trimmed: .*run git checkout -- bench\/baselines$/,
     );
-    assert.ok(lines[1].includes(layout.bucketsFile(SKILL, 'b1')), lines[1]);
+    assert.ok(lines[1].includes(layout.keptFile(SKILL, 'b1')), lines[1]);
     assert.equal(lines.length, 2);
   }));
 

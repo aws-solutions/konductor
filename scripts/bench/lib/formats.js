@@ -728,6 +728,7 @@ module.exports = {
   validateBuckets: shared.validateBuckets,
   validateExclusions,
   validateManifest: shared.validateManifest,
+  validateKept: shared.validateKept,
   MANIFEST_KEY: shared.MANIFEST_KEY,
   loadChecked,
 };
