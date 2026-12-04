@@ -3,7 +3,6 @@
 import { isMap } from 'yaml';
 import { MAX_TEXT_BYTES } from './contract.ts';
 import { ApiError } from './errors.ts';
-import { CODE_CLEANUP_TEXT } from './library-code-cleanup.ts';
 import { CODE_REVIEW_WORKFLOW_TEXT } from './library-code-review-workflow.ts';
 import { CODEBASE_ANALYSIS_TEXT } from './library-codebase-analysis.ts';
 import { COMPREHENSIVE_SEARCH_TEXT } from './library-comprehensive-search.ts';
@@ -45,14 +44,6 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
     summary: 'Review a pull request for security, integrity, and schema risks.',
     status: 'ready',
     text: REVIEW_TEXT,
-  },
-  {
-    name: 'library/k-code-cleanup',
-    title: 'Code cleanup',
-    summary:
-      "Remove the generated slop from a branch's changed files, then review what is left.",
-    status: 'ready',
-    text: CODE_CLEANUP_TEXT,
   },
   {
     name: 'library/k-code-review-workflow',
@@ -109,6 +100,15 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
       'Build, test, lint and manually verify a change, and collect the evidence for each into one report.',
     status: 'ready',
     text: VERIFY_TEXT,
+  },
+  {
+    name: 'library/k-code-cleanup',
+    title: 'Code cleanup',
+    summary:
+      "Remove the generated slop from a branch's changed files, then review what is left.",
+    status: 'planned',
+    waits:
+      'The recipe needs a way to hold a run to the files it may change (#543).',
   },
   {
     name: 'library/k-design-doc-creation',

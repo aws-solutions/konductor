@@ -17,3 +17,7 @@ export const DRAG_HINT = 'Drag onto the drawing, or press Enter';
 /** What dragging a stage card does, which the card says on hover. */
 export const STAGE_DRAG_HINT =
   'Drag to another place in the order, or use Move up and Move down';
+
+/** What deleting the picked stage card takes, which the keyboard says. */
+export const STAGE_DELETE_HINT =
+  'Press Delete to delete the stage; Undo brings it back.';
