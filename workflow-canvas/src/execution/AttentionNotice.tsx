@@ -10,11 +10,9 @@ import './attention-notice.css';
  * stage's card and the first row of the Stages list; all three read the words
  * of one reason, from `attentionFor`.
  *
- * It sits in the flow of the bar and draws over nothing. An earlier version
- * floated it over the foot of the drawing, where it covered the lower part of
- * the second stage card: the pane places cards in its whole height and knows
- * nothing of an overlay, so the message meant to explain the run hid part of
- * it. Nothing of the drawing may sit under this, at two stages or at forty.
+ * It sits in the flow of the bar and draws over nothing: the pane places
+ * cards in its whole height and knows nothing of an overlay. Nothing of the
+ * drawing may sit under this, at two stages or at forty.
  *
  * It is not a live region. The sentence is announced once, where the run is
  * announced, so a screen reader hears it once rather than again at every
