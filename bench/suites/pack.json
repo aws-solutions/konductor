@@ -176,6 +176,7 @@
     "t6-req-tpm-cutover",
     "t6-req-volunteer-shifts",
     "t6-twin-clinic-costs",
+    "t6-twin-data-export-stories",
     "t7-dep-conflicts",
     "t7-dev-breakdown",
     "t7-freeze-forecast",
@@ -222,7 +223,7 @@
   "listHashes": {
     "lite": "2fc6018c16cd263157c2fa86cffac714d0a768b29825fecbff90c85497d30ad2",
     "standard": "c7faf8039651e4fa78ce7cf5f9c0c85dbe60ce7d9182a43444e9aa09f55e776e",
-    "full": "5fd813558179425bf0a11e9b640989a74f3e4300ece71d109fd467eff6edd3e7"
+    "full": "bc35edb374178f4f11430406e36f71044b6955038af8fbd7c5805408f6d99982"
   },
   "levels": {
     "plan-only-export-limit": ["full"],
@@ -383,6 +384,7 @@
     "t6-req-tpm-cutover": ["standard","full"],
     "t6-req-volunteer-shifts": ["full"],
     "t6-twin-clinic-costs": ["standard","full"],
+    "t6-twin-data-export-stories": ["full"],
     "t7-dep-conflicts": ["full"],
     "t7-dev-breakdown": ["full"],
     "t7-freeze-forecast": ["full"],

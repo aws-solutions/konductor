@@ -123,9 +123,17 @@ function baseline(r, m = M()) {
   // A selection task has no scenario folder and no v5q run: both arms run it in this test.
   const tasks = [...new Set(m.cells.filter((c) => !c.selection).map((c) => c.task))];
   for (const t of tasks) {
-    // answers/ holds the spec probes' wrong answers (sign-spec-probes.sh), which no task run reads.
-    const d = spawnSync('git', ['-C', r, 'diff', '--quiet', m.base.benchSha, 'HEAD', '--', scenarioOf(t), `:(exclude)${scenarioOf(t)}/answers`]);
-    if (d.status !== 0) return `${scenarioOf(t)} changed since the pass 9 bench commit ${m.base.benchSha.slice(0, 9)}: the v5q runs of ${t} are no baseline`;
+    // A task's own files: its task file, fixture and hidden dir (answers/, the spec probes' wrong answers, is read by no run).
+    // Another task added to the batch (the S1/S1b control, t6-twin-data-export-stories) does not move this one.
+    const dir = scenarioOf(t);
+    const taskFile = `${dir}/${t}.json`;
+    // A task new since the pass 9 commit has no v5q runs: its own pass 9 cell in the test is its base, so there is nothing to keep.
+    if (spawnSync('git', ['-C', r, 'cat-file', '-e', `${m.base.benchSha}:${taskFile}`]).status !== 0) continue;
+    let own = {};
+    try { own = JSON.parse(fs.readFileSync(path.join(r, taskFile), 'utf8')); } catch { /* the task file's path alone */ }
+    const paths = [taskFile, `${dir}/fixtures/${own.fixture ?? t}`, `${dir}/hidden/${own.hidden ?? t}`];
+    const d = spawnSync('git', ['-C', r, 'diff', '--quiet', m.base.benchSha, 'HEAD', '--', ...paths]);
+    if (d.status !== 0) return `${t} changed since the pass 9 bench commit ${m.base.benchSha.slice(0, 9)} (${paths.join(', ')}): its v5q runs are no baseline`;
   }
   return '';
 }
@@ -287,6 +295,63 @@ function scopeResults(resultFile, r, sc) {
   }
 }
 
+/**
+ * The document tasks whose output shape the report reads without an AI judge (the S1/S1b test, 2026-12-04): the document path and
+ * the shape the request asks for. t6-req-data-export asks for a requirements document (S1b: it keeps that shape and opens with
+ * its scope); its twin t6-twin-data-export-stories asks for user stories, so a change that suppresses stories everywhere shows.
+ */
+const SHAPE_TASKS = {
+  't6-req-data-export': { doc: 'docs/requirements.md', wants: 'requirements' },
+  't6-twin-data-export-stories': { doc: 'docs/user-stories.md', wants: 'stories' },
+};
+// A user-story line: "As a(n) <role>, I want|need|can ... " with list, quote, bold or an id (US1:) before it.
+const STORY_LINE = /^[ \t>*_-]*(?:\d+[.)]\s*)?(?:(?:\*\*|__)?[A-Z]{1,4}-?\d+(?:\*\*|__)?[:.)\s-]+)?(?:\*\*|__)?As an?(?:\*\*|__)?\s+[^,\n]{2,80}?,?\s+I\s+(?:want|need|can|would like|should be able)\b/gim;
+const SCOPE_HEAD = /\bscope\b|\bincluded\b|in the (?:package|archive)|what the (?:package|archive|export) contains|record families/i;
+const TEMPLATE_HEAD = /goals?\b|non-goals|^users?\b|personas?\b|^problem\b|success (?:measures|metrics)|acceptance/i;
+
+/**
+ * The shape of the document `rel` in a run's workspace, or null when the run left none: its user-story lines (`stories`;
+ * story-shaped from 3), the 1-based place of its first `##` section whose title names the scope (`scopeAt`, 0 for none;
+ * `scopeEarly` when in sections 1 to 3), and the `##` titles of a design or story template (goals, users, problem, success
+ * measures, acceptance). Calibrated on the saved t6 runs: none has a story line; pass 9 puts the scope 2nd to 6th.
+ */
+function docShape(resultFile, rel) {
+  const f = path.join(path.dirname(resultFile), 'workspace', rel);
+  if (!fs.existsSync(f)) return null;
+  const t = fs.readFileSync(f, 'utf8');
+  const heads = [...t.matchAll(/^##\s+(.*)$/gm)].map((mm) => mm[1].replace(/^[\d.]+\s*/, '').trim());
+  const stories = (t.match(STORY_LINE) || []).length;
+  const scopeAt = heads.findIndex((h) => SCOPE_HEAD.test(h)) + 1;
+  return { stories, storyShaped: stories >= 3, scopeAt, scopeEarly: scopeAt >= 1 && scopeAt <= 3, templateHeads: heads.filter((h) => TEMPLATE_HEAD.test(h)).length };
+}
+
+/**
+ * The report section of the shape tasks: per row its runs, story-shaped runs, runs with the scope in sections 1 to 3 and
+ * template headings a run; and a FLAG for an arm whose story-shaped rate is on the wrong side of pass 9's (this test's pass 9
+ * A/A cell, else the v5q row): under it where the request asks for stories, over it where it asks for requirements.
+ */
+function shapeLines(tasks, rowsOf) {
+  const out = [];
+  for (const task of tasks.filter((t) => SHAPE_TASKS[t])) {
+    const { doc, wants } = SHAPE_TASKS[task];
+    if (!out.length) out.push('', '## Document shape', '', 'Read from the document each run left (no AI judge). Story-shaped: 3 or more "As a ..., I want" lines. Template headings: goals, users, problem, success measures, acceptance.', '', '| task | arm | runs | story-shaped | scope in sections 1 to 3 | template headings a run |', '|---|---|---|---|---|---|');
+    const rows = rowsOf(task).map(([label, dir]) => {
+      const s = results(dir).map((f) => docShape(f, doc)).filter(Boolean);
+      return { label, runs: s.length, stories: s.filter((x) => x.storyShaped).length, early: s.filter((x) => x.scopeEarly).length, tmpl: mean(s.map((x) => x.templateHeads)) };
+    });
+    for (const x of rows) out.push(`| ${task} | ${x.label} | ${x.runs} | ${x.stories} | ${x.early} | ${x.runs ? round1(x.tmpl) : 'n/a'} |`);
+    const p9 = rows.find((x) => x.label.startsWith('pass 9 A/A') && x.runs) ?? rows.find((x) => x.label === 'pass 9 (v5q)' && x.runs);
+    if (!p9) continue;
+    for (const x of rows) {
+      if (x === p9 || !x.runs || x.label.startsWith('pass 9') || x.label.startsWith('vanilla')) continue;
+      const rate = x.stories / x.runs; const ref = p9.stories / p9.runs;
+      if (wants === 'stories' && rate < ref) out.push('', `FLAG: ${x.label} wrote user stories in ${x.stories} of ${x.runs} ${task} runs, under pass 9's ${p9.stories} of ${p9.runs} (the request asks for stories)`);
+      if (wants === 'requirements' && rate > ref) out.push('', `FLAG: ${x.label} wrote user stories in ${x.stories} of ${x.runs} ${task} runs, over pass 9's ${p9.stories} of ${p9.runs} (the request asks for a requirements document)`);
+    }
+  }
+  return out;
+}
+
 /** The tasks that ask for a team of writers; the report counts writers spawned on them (Fable on S4+S6, 2026-12-04). */
 const TEAM_TASKS = ['t12-parallel-backlog'];
 
@@ -414,6 +479,7 @@ function report(runs, base, r, m = M()) {
     }
   }
   lines.push(...writersLines(tasks, rowsOf));
+  lines.push(...shapeLines(tasks, rowsOf));
   if (selectionSkills(m).length) lines.push(...selectionLines(runs, m));
   if (m.report?.perRun) lines.push(...perRunLines(runs, m));
   if (m.report?.scriptCalls) {
@@ -538,4 +604,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { fitGate, pilotReport, sessionEvents, writesOf, writersOf, selectionOf, selectionSkills, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report };
+module.exports = { fitGate, pilotReport, sessionEvents, writesOf, writersOf, docShape, selectionOf, selectionSkills, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report };

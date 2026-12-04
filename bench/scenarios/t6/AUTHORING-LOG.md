@@ -192,3 +192,11 @@ RC (2026-11-20, owner-approved recheck, stop 60 counted at 15 per call):
 | t6-architect-idea-spike | recheck | minimax-m2.5 | 1.23 | 4 of 4 pass |
 
 - Earlier recheck by deepseek-3.2 failed no-method-or-decoy (the 1.1 s average was said to be in the prompt); it was overruled because the figure is only in the judge rubric and fixture/pitch/pitch-note.md. minimax-m2.5 (minimax) found the same: the decoy is in the fixture, not the request. Both are in `review.recheck` notes. No task edit.
+
+## t6-twin-data-export-stories (2026-12-04)
+
+Written by mate (claude) by hand, no model call, 0 credits: the user-story control for the S1/S1b test (owner 2026-12-04). The
+folder and the scripted colleague are t6-req-data-export's; the request, the hidden `stories.test.js` and `grounded.test.js`,
+the reference, and the lazy answer (a skeleton of five generic stories, the base task's lazy style) are new; the alternative is
+`lib/answers.js alt`. Free gates: reference 95.8, stub 0, lazy 37, alt 95.8. Its review and non-Claude recheck are pending
+(bench/DEBT.md); it is not locked.

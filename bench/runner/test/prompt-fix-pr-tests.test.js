@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { tmp } = require('./helpers.js');
-const { cells, forecast, after, testFirst, rulesCheck, baseline, report, selectionOf, selectionSkills, fitGate, pilotReport, stopWhy, sessionEvents } = require('../../ops/prompt-fixes/ctxtest.js');
+const { cells, forecast, after, testFirst, rulesCheck, baseline, report, selectionOf, selectionSkills, fitGate, pilotReport, stopWhy, sessionEvents, docShape } = require('../../ops/prompt-fixes/ctxtest.js');
 const { writeTasks } = require('../../cap/selection.js');
 
 const load = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../suites', `${n}.manifest.json`), 'utf8'));
@@ -260,8 +260,81 @@ function seedRuns(root, task, arm, runs) {
     // r.spawns: the TASK line of each helper the run spawned (the sub_agent_start events of a real session)
     const spawns = (r.spawns ?? []).map((task) => JSON.stringify({ payload: { type: 'sub_agent_start', subAgentName: 'k-developer', prompt: `TARGET AGENT: k-developer\n\nTASK: ${task}\n\nEXPECTED OUTCOME: x` } }));
     fs.writeFileSync(path.join(d, 'session', 's', 'messages.jsonl'), [...calls, ...spawns].join('\n'));
+    // r.doc: [path, text], the document the run left in its workspace
+    if (r.doc) { fs.mkdirSync(path.dirname(path.join(d, 'workspace', r.doc[0])), { recursive: true }); fs.writeFileSync(path.join(d, 'workspace', r.doc[0]), r.doc[1]); }
   });
 }
+
+// Documents in the shapes the saved t6 runs show (2026-12-04): pass 9 opens with goals and users and puts the scope 5th; a
+// requirements document that opens with its scope; a user-story document.
+const REQ_LATE = ['docs/requirements.md', '# Export\n## 1. Summary\n## 2. Goals and non-goals\n## 3. Users\n## 4. Decisions\n## 5. Scope: what the package contains\n## 6. Acceptance checks\n'];
+const REQ_EARLY = ['docs/requirements.md', '# Export\n## 1. Purpose\n## 2. Scope\n### 2.1 Included record families\n## 3. Requirements\n## 4. Assumptions\n'];
+const STORIES = ['docs/user-stories.md', `# Export stories\n${[1, 2, 3, 4].map((i) => `### US${i}\n**As an** account owner, I want export ${i}, so that I keep my data.\n- Given a request, when it is ready, then a link is sent.\n`).join('')}`];
+
+test('s1-power (owner 2026-12-04): three arms x two tasks x 22 runs, interleaved, after skillpr-436; the forecast with its factor fits the proposed cap', () => {
+  const m = load('s1-power');
+  assert.equal(cells(m).length, 132);
+  assert.deepEqual([...new Set(m.cells.map((c) => c.task))], ['t6-req-data-export', 't6-twin-data-export-stories']);
+  assert.deepEqual([...new Set(m.cells.map((c) => c.arm))], ['konductor-adaptive-v5q', 's1b', 's1-s1b']);
+  assert.ok(m.cells.every((c) => c.runs === 22));
+  assert.ok(m.cells.filter((c) => c.arm === 'konductor-adaptive-v5q').every((c) => c.aa), 'pass 9 is this test\'s own baseline on both tasks');
+  assert.deepEqual(after(m), ['/var/tmp/konductor-skillpr-436']);
+  assert.deepEqual(m.arms.map((a) => `${a.name} ${a.draft.slice(0, 9)}`), ['s1b fd55c5959', 's1-s1b ad2d82824']);
+  assert.deepEqual(forecast(m), { runs: 132, expected: 4158, withFactor: 4989.6 });
+  assert.ok(forecast(m).withFactor <= m.cap);
+  assert.equal(m.runLimit, 50); assert.equal(m.runFloor, 55);
+  // the run-ctx-test.sh approval line stays 0 until the owner approves a cap: a start refuses
+  assert.match(fs.readFileSync(path.join(__dirname, '../../ops/workspace/run-ctx-test.sh'), 'utf8'), /^ {2}s1-power\) CAP_MAX=0 ;;/m);
+});
+
+test('baseline reads each task\'s own files: a new task in the same batch keeps the old one a baseline; a new task has none to compare', () => {
+  const { spawnSync } = require('node:child_process');
+  const r = tmp();
+  const git = (...a) => { const x = spawnSync('git', ['-C', r, ...a], { encoding: 'utf8' }); assert.equal(x.status, 0, x.stderr); return x.stdout.trim(); };
+  const put = (rel, text) => { fs.mkdirSync(path.dirname(path.join(r, rel)), { recursive: true }); fs.writeFileSync(path.join(r, rel), text); };
+  git('init', '-q'); git('config', 'user.email', 't@t'); git('config', 'user.name', 't');
+  put('bench/scenarios/t6/t6-req-data-export.json', JSON.stringify({ id: 't6-req-data-export', fixture: 't6-req-data-export', hidden: 't6-req-data-export' }));
+  put('bench/scenarios/t6/fixtures/t6-req-data-export/a.md', 'a\n'); put('bench/scenarios/t6/hidden/t6-req-data-export/hidden/x.test.js', 'x\n');
+  git('add', '-A'); git('commit', '-qm', 'base');
+  const sha = git('rev-parse', 'HEAD');
+  const m = (task) => ({ base: { benchSha: sha }, cells: [{ arm: 'a', task, runs: 1, mean: 1 }] });
+  // the control: a new task file in the batch, on the base task's fixture
+  put('bench/scenarios/t6/t6-twin-data-export-stories.json', JSON.stringify({ id: 't6-twin-data-export-stories', fixture: 't6-req-data-export', hidden: 't6-twin-data-export-stories' }));
+  put('bench/scenarios/t6/hidden/t6-twin-data-export-stories/hidden/s.test.js', 's\n');
+  git('add', '-A'); git('commit', '-qm', 'control');
+  assert.equal(baseline(r, m('t6-req-data-export')), '', 'another task in the batch does not move this one');
+  assert.equal(baseline(r, m('t6-twin-data-export-stories')), '', 'a task new since the pass 9 commit has no v5q runs to keep');
+  put('bench/scenarios/t6/fixtures/t6-req-data-export/a.md', 'changed\n'); git('commit', '-qam', 'fixture');
+  assert.match(baseline(r, m('t6-req-data-export')), /t6-req-data-export changed since the pass 9 bench commit/);
+});
+
+test('docShape: story lines, the place of the scope section, template headings (no AI judge)', () => {
+  const runs = tmp();
+  seedRuns(runs, 't6', 'a', [{ doc: REQ_LATE }, { doc: REQ_EARLY }]);
+  seedRuns(runs, 'tw', 'a', [{ doc: STORIES }]);
+  const [late, early] = [1, 2].map((i) => docShape(path.join(runs, 't6', 'a', `r${i}`, 'x', 'result.json'), 'docs/requirements.md'));
+  assert.deepEqual(late, { stories: 0, storyShaped: false, scopeAt: 5, scopeEarly: false, templateHeads: 3 });
+  assert.deepEqual(early, { stories: 0, storyShaped: false, scopeAt: 2, scopeEarly: true, templateHeads: 0 });
+  const s = docShape(path.join(runs, 'tw', 'a', 'r1', 'x', 'result.json'), 'docs/user-stories.md');
+  assert.equal(s.stories, 4); assert.equal(s.storyShaped, true);
+  assert.equal(docShape(path.join(runs, 'tw', 'a', 'r1', 'x', 'result.json'), 'docs/none.md'), null, 'no document: no shape');
+});
+
+test('report: the document-shape section, with a FLAG when an arm writes stories on the control less often than pass 9', () => {
+  const runs = tmp(); const base = tmp();
+  const C = 't6-twin-data-export-stories'; const T = 't6-req-data-export';
+  seedRuns(runs, C, 'konductor-adaptive-v5q', [{ doc: STORIES }, { doc: STORIES }]);
+  seedRuns(runs, C, 's1b', [{ doc: STORIES }, { doc: ['docs/user-stories.md', REQ_EARLY[1]] }]);
+  seedRuns(runs, T, 'konductor-adaptive-v5q', [{ doc: REQ_LATE }, { doc: REQ_LATE }]);
+  seedRuns(runs, T, 's1b', [{ doc: REQ_EARLY }, { doc: REQ_LATE }]);
+  const m = { ...load('ctx-s1-s25'), cells: [{ arm: 'konductor-adaptive-v5q', task: T, runs: 2, mean: 1, aa: true }, { arm: 's1b', task: T, runs: 2, mean: 1 }, { arm: 'konductor-adaptive-v5q', task: C, runs: 2, mean: 1, aa: true }, { arm: 's1b', task: C, runs: 2, mean: 1 }] };
+  const r = report(runs, base, tmp(), m);
+  assert.match(r, /## Document shape/);
+  assert.match(r, /\| t6-req-data-export \| s1b \| 2 \| 0 \| 1 \| 1\.5 \|/, 'stories, scope in sections 1 to 3, template headings a run');
+  assert.match(r, /\| t6-twin-data-export-stories \| pass 9 A\/A \| 2 \| 2 \| 0 \| 0 \|/);
+  assert.match(r, /FLAG: s1b wrote user stories in 1 of 2 t6-twin-data-export-stories runs, under pass 9's 2 of 2 \(the request asks for stories\)/);
+  assert.doesNotMatch(r, /FLAG: s1b .* t6-req-data-export/);
+});
 
 test('t12 writers spawned: team or solo per arm, and a flag on an arm that goes solo more often than pass 9 (Fable on S4+S6, 2026-12-04)', () => {
   const runs = tmp(); const base = tmp();

@@ -732,6 +732,10 @@
       "sha256": "8302970440ef4ac7c66eb4b2e27e76c465449e5bc955395dfca79940b63621e4",
       "legacyRecheckVersion": 2
     },
+    "t6-twin-data-export-stories": {
+      "version": 1,
+      "sha256": "1059654f26b6c14940c015fe19ca6a086ccf8bdcea66b4814f25bd62732d845e"
+    },
     "t7-dep-conflicts": {
       "version": 6,
       "sha256": "87864f012a84a66bdaf72cb9ae47a3a9952cf7680661e1d8df55a402a5267266",

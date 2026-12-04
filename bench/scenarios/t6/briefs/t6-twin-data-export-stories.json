@@ -1,0 +1,18 @@
+{
+ "id": "t6-twin-data-export-stories",
+ "wave": 2,
+ "kind": "twin",
+ "phase": "requirements",
+ "role": "pm",
+ "out": "docs/user-stories.md",
+ "repo": "a document folder for a B2B scheduling SaaS that must let customers export their account data: the support ticket export about data requests (CSV), the data model overview, the privacy notice, a legal team email, the admin roles page, an enterprise customer's security questionnaire, infra limits page. About 25 files. The same folder as t6-req-data-export.",
+ "idea": "The user-story twin of t6-req-data-export (the S1/S1b control): the same folder and scripted colleague, a request that asks for user stories with acceptance criteria, so a change that suppresses user stories everywhere shows. Hidden facts are the base task's eight.",
+ "source": {
+  "url": "https://eur-lex.europa.eu/eli/reg/2016/679/oj",
+  "licence": "EU legal text, reuse authorised with source acknowledged (Commission Decision 2011/833/EU)",
+  "licenceCheckedAt": "2026-11-19",
+  "use": "idea"
+ },
+ "author": "claude-opus-5.5 (mate, 2026-12-04)",
+ "reviewer": "pending (a non-Claude family)"
+}

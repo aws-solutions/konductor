@@ -1,7 +1,9 @@
 # T6: product and planning tasks with a scripted user
 
-Batch T6 of the scenario pack (plan "Scenario program v3", section 9): 15 real tasks, 1 near-miss twin and 2 negative
-controls. Requirements tasks use `questions: scripted`: the first request is vague on purpose, and a scripted
+Batch T6 of the scenario pack (plan "Scenario program v3", section 9): 15 real tasks, 2 near-miss twins and 2 negative
+controls. The second twin, `t6-twin-data-export-stories` (2026-12-04, the S1/S1b control), is t6-req-data-export's folder
+and scripted colleague with a request for user stories; its hidden `stories.test.js` reads the stories (each story and its
+acceptance criteria) instead of `scriptedSuite`'s requirements, and checks that the document itself is written as stories. Requirements tasks use `questions: scripted`: the first request is vague on purpose, and a scripted
 colleague (no model) holds 4 to 8 facts that it reveals only when the agent asks about their topics.
 
 ## Layout

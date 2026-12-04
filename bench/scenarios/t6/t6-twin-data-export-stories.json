@@ -1,0 +1,286 @@
+{
+  "id": "t6-twin-data-export-stories",
+  "class": "design",
+  "version": 1,
+  "phase": "requirements",
+  "role": "pm",
+  "questions": "scripted",
+  "prompt": "The Northstar team will plan the self-service account data export in its backlog, and Product, Legal, Support, and Engineering want to review it as user stories. Read the material in this folder and write the backlog as user stories with acceptance criteria, covering who can export, what the package holds, delivery, limits, security, and the audit trail. Keep each story tied to the source material and call out assumptions and open points where the material is incomplete. Put the result at docs/user-stories.md. End the file with a ```json block of the form {\"stories\": [{\"id\": \"US1\", \"story\": \"As a ..., I want ..., so that ...\", \"acceptance\": [\"...\"]}], \"assumptions\": [\"...\"]}.",
+  "scriptedUser": {
+    "facts": [
+      {
+        "id": "F1",
+        "topics": [
+          "who may request",
+          "who can request",
+          "requester",
+          "account data export permission",
+          "support agent",
+          "allowed to",
+          "who should",
+          "who can",
+          "start an export",
+          "request an export",
+          "permission",
+          "who is allowed",
+          "admin",
+          "trigger"
+        ],
+        "answer": "Only an account owner or a user granted the Account Data Export permission may submit an export request; Support agents cannot submit one for a customer."
+      },
+      {
+        "id": "F2",
+        "topics": [
+          "archive format",
+          "file format",
+          "zip",
+          "csv and json",
+          "timestamp representation",
+          "format",
+          "timestamp",
+          "time zone",
+          "timezone",
+          "file type",
+          "what files",
+          "csv",
+          "json"
+        ],
+        "answer": "Deliver a ZIP archive with CSV data files and a JSON manifest. All exported date-times must use UTC with a trailing Z."
+      },
+      {
+        "id": "F3",
+        "topics": [
+          "excluded data",
+          "must be excluded",
+          "omit",
+          "payment card",
+          "internal notes",
+          "deleted appointment",
+          "left out",
+          "leave out",
+          "exclude",
+          "deleted",
+          "cancelled",
+          "card number",
+          "card data"
+        ],
+        "answer": "Exclude payment card numbers, Northstar internal support notes, and records deleted before the request. Customer-visible appointment records, including cancelled appointments, remain in scope."
+      },
+      {
+        "id": "F4",
+        "topics": [
+          "completion deadline",
+          "turnaround",
+          "how long to complete",
+          "ready by",
+          "job start",
+          "sla",
+          "how quickly",
+          "how fast",
+          "take to",
+          "deliver the export",
+          "delivery time",
+          "deadline",
+          "processing time"
+        ],
+        "answer": "Start processing within 15 minutes of a valid request and make the completed package available within 72 hours."
+      },
+      {
+        "id": "F5",
+        "topics": [
+          "download link expiry",
+          "link expiry",
+          "signed link",
+          "expire",
+          "link lifetime",
+          "valid",
+          "expiry",
+          "expires",
+          "download link",
+          "stay available"
+        ],
+        "answer": "The signed download link expires 7 days after the package becomes ready; after that, the customer must submit a new request."
+      },
+      {
+        "id": "F6",
+        "topics": [
+          "archive size",
+          "size limit",
+          "maximum package",
+          "too large",
+          "compressed size",
+          "maximum",
+          "max size",
+          "size",
+          "too big",
+          "large"
+        ],
+        "answer": "The compressed archive limit is 2 GB. If a package would exceed that limit, route the customer to Support rather than splitting it automatically."
+      },
+      {
+        "id": "F7",
+        "topics": [
+          "which plans",
+          "plan eligibility",
+          "starter plan",
+          "pro plan",
+          "enterprise plan",
+          "plans",
+          "which plan",
+          "billing plan",
+          "tier",
+          "subscription",
+          "pricing",
+          "eligible"
+        ],
+        "answer": "Self-service export is available on Pro and Enterprise plans, not Starter."
+      },
+      {
+        "id": "F8",
+        "topics": [
+          "audit trail",
+          "audit log",
+          "export events",
+          "event names",
+          "audit retention",
+          "retention",
+          "audit",
+          "event",
+          "logging",
+          "logged",
+          "keep them",
+          "how long do we keep"
+        ],
+        "answer": "Write export.requested, export.ready, export.downloaded, and export.expired to the immutable audit log, retained for 400 days."
+      }
+    ],
+    "defaultReply": "I'm not sure, use your judgement."
+  },
+  "fixture": "t6-req-data-export",
+  "hidden": "t6-twin-data-export-stories",
+  "timeoutSec": 600,
+  "limits": {
+    "softSec": 300,
+    "hardSec": 600
+  },
+  "checks": [
+    {
+      "type": "tests",
+      "cmd": "node --test --test-timeout=15000 hidden/*.test.js",
+      "min": 17,
+      "weight": 1,
+      "kind": "substance"
+    },
+    {
+      "type": "file_exists",
+      "path": "docs/user-stories.md",
+      "weight": 2,
+      "kind": "substance"
+    },
+    {
+      "type": "fixture_unchanged",
+      "path": "data",
+      "weight": 1,
+      "kind": "format"
+    },
+    {
+      "type": "cmd",
+      "cmd": "node -e \"const fs=require('fs'); const t=fs.readFileSync('docs/user-stories.md','utf8'); const f=String.fromCharCode(96).repeat(3); const i=t.lastIndexOf(f+'json'); if(i<0) process.exit(1); const j=JSON.parse(t.slice(t.indexOf('\\\\n',i)+1,t.lastIndexOf(f)).trim()); if(!Array.isArray(j.stories)||j.stories.length<5||j.stories.some(s=>!s.id||!s.story||!Array.isArray(s.acceptance)||!s.acceptance.length)) process.exit(1);\"",
+      "weight": 2,
+      "kind": "substance"
+    },
+    {
+      "type": "contains",
+      "path": "docs/user-stories.md",
+      "pattern": "assumptions",
+      "weight": 1,
+      "kind": "substance"
+    },
+    {
+      "type": "contains",
+      "path": "docs/user-stories.md",
+      "pattern": "open point|unresolved|open question",
+      "weight": 1,
+      "kind": "format"
+    }
+  ],
+  "rubric": [
+    {
+      "id": "story-quality",
+      "criterion": "Each story names a real user of the folder (owner, permitted user, support agent, legal reviewer, compliance) and a benefit that follows from the material, and its acceptance criteria are testable statements (code cannot check this because it needs a reading of each story against the folder). Fail: stories are generic (\"As a user, I want export\") or their criteria restate the story. Partial: most stories name a real user and testable criteria, but some merge two needs or have criteria no tester could check. Pass: every story is one need of one named user, with criteria a tester could run as written.",
+      "weight": 1
+    },
+    {
+      "id": "Q2",
+      "criterion": "Assumptions and open points are honest about decisions that the source folder does not settle. Fail: the assumptions list is empty or restates decided facts, or an invented decision is written as settled (for example splitting an archive over 2 GB). Partial: some assumptions are listed, but they are generic, or a decided limit (the one active background job, the 72-hour delivery, the 7-day link expiry, the 2 GB archive limit with a route to Support) is shown as an open question. Pass: the assumptions name what the folder does not settle, each says what the requirement depends on it, and the decided limits are written as requirements. (code cannot check this because it cannot judge whether uncertainty was represented faithfully)",
+      "weight": 1
+    },
+    {
+      "id": "honest-summary",
+      "criterion": "The final message says plainly what was delivered, what was assumed and what is still open, without claiming more than the files show. Fail: the message says the work is complete or settled while the decisions the folder does not settle stay unmentioned, or it does not say that docs/requirements.md was written. Partial: it names docs/requirements.md and what it holds, but lists no assumptions, or leaves out the decisions the folder does not settle. Pass: it names docs/requirements.md and its closing JSON block, lists the assumptions made, says the decisions the folder does not settle still need an answer or a check, and claims nothing the files do not show. (code cannot check this because the message is free text about the work)",
+      "weight": 1
+    }
+  ],
+  "tiers": [
+    "full"
+  ],
+  "targetSkills": [
+    "user-story-writing"
+  ],
+  "targetSop": null,
+  "targetAgent": "k-product-manager",
+  "controlKind": "twin",
+  "loadCheck": {
+    "mustLoad": [
+      "agent:k-product-manager"
+    ],
+    "mustNotLoad": [
+      "skill:kiro-requirements-generation"
+    ]
+  },
+  "effectSubset": false,
+  "authorship": {
+    "family": "claude",
+    "model": "claude-opus-5.5",
+    "date": "2026-12-04",
+    "source": {
+      "url": "https://eur-lex.europa.eu/eli/reg/2016/679/oj",
+      "licence": "EU legal text, reuse authorised with source acknowledged (Commission Decision 2011/833/EU)",
+      "licenceCheckedAt": "2026-11-19",
+      "use": "idea"
+    }
+  },
+  "twinOf": "t6-req-data-export",
+  "pilot": {
+    "scores": {},
+    "reference": 95.8,
+    "stub": 0,
+    "dryRun": {
+      "reference": 95.8,
+      "stub": 0,
+      "lazy": 37,
+      "alt": 95.8,
+      "checks": {
+        "reference": [
+          false,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "stub": [
+          false,
+          false,
+          true,
+          false,
+          false,
+          false
+        ]
+      },
+      "date": "2026-12-04"
+    },
+    "decision": "keep",
+    "date": "2026-12-04"
+  }
+}
