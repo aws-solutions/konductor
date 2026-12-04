@@ -236,4 +236,25 @@ MAN_T=$T/manifest5.json FAKE_SEL_TASKS=$SEL1,$SEL2 FAKE_CREDITS=1.5 run --foregr
 [ "$(nruns)" = 4 ] && grep -q 'fit gate: fits: 80 #433 runs at 1.8' "$T/out" || fail "fitting gate runs: $(nruns); $(grep -i fit "$T/out")"
 ok
 
+# 14. the gate reads what a real pilot run writes (Fable 2026-12-04): a pilot-shaped plan run with no CT override writes its plan
+#     folder's runs/ and report/report.md, and a gate pointed at that folder prices it; no hand-made pilot files
+PF=$T/pf; rm -rf "$PF"
+node -e 'const m = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); m.folder = process.argv[2]; require("fs").writeFileSync(process.argv[3], JSON.stringify(m))' "$T/manifest4.json" "$PF" "$T/manifest6.json"
+node -e 'const m = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); m.fitGate.pilotFolder = process.argv[2]; require("fs").writeFileSync(process.argv[3], JSON.stringify(m))' "$T/manifest5.json" "$PF" "$T/manifest7.json"
+fresh; CTX_MANIFEST=$T/manifest6.json node "$H" freeze "$PF/arms" ctx-a "ctx-a=dir:$T/trees/a" h1 b1 k aaaa > /dev/null
+CT_KEEP=$CT; CT=
+MAN_T=$T/manifest6.json FAKE_SEL_TASKS=$SEL1,$SEL2 run --plan || fail "pilot-shaped plan: $(tail -3 "$T/out")"
+MAN_T=$T/manifest6.json FAKE_SEL_TASKS=$SEL1,$SEL2 FAKE_CREDITS=1.5 run --foreground || fail "pilot-shaped run: $(tail -3 "$T/out")"
+CT=$CT_KEEP
+[ -s "$PF/report/report.md" ] && [ "$(find "$PF/runs" -name result.json | wc -l)" = 4 ] || fail "the pilot run did not write $PF/report/report.md and 4 runs"
+fresh; MAN_T=$T/manifest7.json FAKE_SEL_TASKS=$SEL1,$SEL2 run --plan; grep -q '^fit gate: fits: 80 #433 runs at 1.8 (largest pilot run 1.5 x 1.2)' "$T/out" || fail "gate on a real pilot folder: $(grep -i fit "$T/out")"
+ok
+
+# 15. the #435 and #436 limit (Fable 2026-12-04): each run gets the hard limit 50; a run charged 51 is kept as a result, and the next one
+#     needs 55 (1.1 x 50) left, so a 100-credit cap stops after it, partial, with nothing more started
+node -e 'const m = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); Object.assign(m, { cap: 100, runLimit: 50, runFloor: 55 }); require("fs").writeFileSync(process.argv[2], JSON.stringify(m))' "$T/manifest.json" "$T/manifest8.json"
+fresh; MAN_T=$T/manifest8.json FAKE_CREDITS=51 run --foreground; rc=$?
+[ "$rc" = 4 ] && [ "$(nruns)" = 1 ] && grep -q '^run .* limit=50 mode=hard ' "$CALLS" && grep -q '49 left is under the 55 a run may cost' "$T/out" || fail "limit 50: rc $rc, $(nruns) runs; $(tail -2 "$T/out")"
+ok
+
 echo "ALL PASS ($pass groups)"

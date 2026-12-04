@@ -158,12 +158,16 @@ const readFolder = (e) => path.join(e.folder ?? planNamed(e.test).folder, ...(e.
  * Returns { fits, line }. A pilot without its report has no measured price, so it refuses. `fitGate: { from: NAME }` reads
  * NAME's gate; `pilotFolder` stands in for the pilot's folder (tests).
  */
+const gateOf = (m) => (m.fitGate && m.fitGate.from ? planNamed(m.fitGate.from).fitGate : m.fitGate);
+/** The pilot's report a fit gate reads: where run-ctx-test.sh writes it, the pilot plan's folder + report/report.md. */
+const pilotReport = (m) => { const g = gateOf(m); return path.join(g.pilotFolder ?? planNamed(g.pilot).folder, 'report', 'report.md'); };
+
 function fitGate(m = M()) {
-  let g = m.fitGate;
+  const g = gateOf(m);
   if (!g) return { fits: true, line: 'no fit gate' };
-  if (g.from) g = planNamed(g.from).fitGate;
-  const folder = g.pilotFolder ?? planNamed(g.pilot).folder;
-  if (!fs.existsSync(path.join(folder, 'report', 'report.md'))) return { fits: false, line: `refused: does not fit: the pilot ${g.pilot} has no report yet, so there is no measured price; nothing spent` };
+  const rep = pilotReport(m);
+  const folder = path.dirname(path.dirname(rep));
+  if (!fs.existsSync(rep)) return { fits: false, line: `refused: does not fit: the pilot ${g.pilot} has no report yet at ${rep}, so there is no measured price; nothing spent` };
   const charged = results(path.join(folder, 'runs')).map((f) => JSON.parse(fs.readFileSync(f, 'utf8')).credits).filter((x) => typeof x === 'number');
   if (!charged.length) return { fits: false, line: `refused: does not fit: the pilot ${g.pilot} has no charged run; nothing spent` };
   const r2 = (x) => Math.round(x * 100) / 100;
@@ -455,4 +459,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { fitGate, selectionOf, selectionSkills, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report };
+module.exports = { fitGate, pilotReport, selectionOf, selectionSkills, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report };

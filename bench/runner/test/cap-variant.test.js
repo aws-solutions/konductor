@@ -501,6 +501,24 @@ test('overlay adds a new scripts/ file (skill PR #436 score.py) and lists it', (
     const v = s.build({ overlay: [`skill:alpha=${dir}`] });
     assert.equal(fs.readFileSync(path.join(v.dir, 'skills/alpha/scripts/score.py'), 'utf8'), '# SPDX-License-Identifier: Apache-2.0\nprint(1)\n');
     assert.deepEqual(v.meta.ops[0].files, ['SKILL.md', 'scripts/score.py']);
+    // the script's bytes are in the variant hash: another score.py is another arm
+    const w = s.build({ overlay: [`skill:alpha=${overlayDir(s.root, { refs: { 'scripts/score.py': '# SPDX-License-Identifier: Apache-2.0\nprint(2)\n' } })}`] });
+    assert.notEqual(w.meta.variantHash, v.meta.variantHash);
+    // a scripts/ link is refused like a references/ one
+    const l = overlayDir(s.root, { refs: { 'scripts/score.py': 'x' } });
+    fs.symlinkSync('/etc/hostname', path.join(l, 'scripts/link.py'));
+    assert.throws(() => s.build({ overlay: [`skill:alpha=${l}`] }), /regular file/);
+  } finally { s.done(); }
+});
+
+test('overlay will not overwrite a scripts/ file the base already has', () => {
+  const s = setup();
+  try {
+    const own = makeCapRepo(mkScratch('captest-'), {
+      files: (repo) => { require('./cap-helpers.js').writeFiles(repo); write(path.join(repo, 'skills/alpha/scripts/score.py'), 'old\n'); },
+    });
+    const dir = overlayDir(s.root, { refs: { 'scripts/score.py': 'new\n' } });
+    assert.throws(() => buildVariant({ repo: own.repo, base: 'v0', overlay: [`skill:alpha=${dir}`], scratch: s.out }), /already has scripts\/score\.py/);
   } finally { s.done(); }
 });
 

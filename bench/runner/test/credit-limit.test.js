@@ -206,6 +206,21 @@ test('v3: a one-shot run whose measured creditSplit passes the limit is killed, 
   } finally { s.cleanup(); }
 });
 
+// Skill PR tests #435 and #436 (Fable 2026-12-04): hard limit 50; a run measured at 51 is stopped, and charged 51.
+test('v3: under the skill PR tests\' hard limit 50, a run measured at 51 credits is killed and charged 51', async () => {
+  const s = setup({ creditSplit: [10, 30, 51], contextUsage: [1], hangAfterContext: true }, { engine: 'v3', limit: 50, mode: 'hard' });
+  try {
+    const r = await s.run();
+    const { pid } = JSON.parse(fs.readFileSync(s.started(1), 'utf8'));
+    assert.equal(alive(pid), false, 'the fake agent is gone');
+    assert.equal(r.status, 'limit');
+    assert.match(r.error, /per-run credit limit 50 reached at 51\.000 credits/);
+    assert.equal(r.creditLimit, 50);
+    assert.equal(CREDITS(r).killedAt, 51);
+    assert.deepEqual(validateResult(r), []);
+  } finally { s.cleanup(); }
+});
+
 test('the meter reads creditSplit from v3 session folders: growth since it started, never lower, links skipped (D-297)', () => {
   const root = tmp();
   const split = (main, delegated = 0) => `${JSON.stringify({ payload: { type: 'session_metadata', key: 'creditSplit', value: { main, delegated, auxiliary: 0.5 } } })}\n`;
