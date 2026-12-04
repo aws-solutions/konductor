@@ -501,8 +501,8 @@ Every diagnostic code has a case. There is no case with a valid `prompt_file`, b
 files. To add one, write the `.yml`, run `UPDATE_CORPUS=1 cargo test -p workflow-adapters --test corpus` in
 `workflow-engine/`, and check that the stub agrees. For a listed divergence, write the stub's answer to `<case>.json`.
 
-`scripts/e2e-real.sh <path to konductor>` runs the functional project against the real server, except 9 cases that need
-a feature the server does not have (one of slice 2 and eight of the library). It makes a
+`scripts/e2e-real.sh <path to konductor>` runs the functional project against the real server, except 8 cases that need
+a feature the server does not have (one of slice 2 and seven of the library; the script names each). It makes a
 temporary project with the sample workflow and Kiro agent files, puts a stand-in `kiro-cli` first on the `PATH` (it
 waits two seconds and reports success, so a stage shows `Running`), trusts the workflow, starts
 `flow view hello --harness kiro-cli`, and runs Playwright with `WC_API_TARGET` and `WC_LAUNCH_CODE` set from the
