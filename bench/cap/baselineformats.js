@@ -860,6 +860,10 @@ function loadChecked(kind, file, context = {}) {
 
 module.exports = {
   BUCKETS,
+  BUCKET_OF_CLASS,
+  RULE_CLASSES,
+  SKILL_NAME,
+  hasToken,
   FormatError,
   validateRules,
   validateTasks,
