@@ -886,7 +886,7 @@ node bench/tasks/validate-tasks.js --only-extra --extra-tasks DIR/NAME/tasks
   scratch HOME and empty cwd, inside the same read-only namespace as the agent (`--isolate`, `--hide`).
   `--kiro-bin PATH` picks the binary; each call's raw stream is kept in `<out>/judge/raw/`.
 - Judges come from `--judges`, else the suite file, else `gpt-5.6-luna`, `deepseek-3.2`, `amazon-ergo`
-  (`glm-5`, `qwen3-coder-next`, `minimax-m2.5` also work). `amazon-ergo` (Amazon Ergo) is the `ergo` family, apart from `nova`. It is uncalibrated until `calibrate.js` passes it, as `deepseek-3.2` is. It runs on the kiro backend as `--model amazon-ergo`; the opencode backend has no Bedrock id for it yet (DEBT D-375), so a default panel is refused there until one is added. The judge phase refuses a panel with fewer than 3 eligible
+  (`glm-5`, `qwen3-coder-next`, `minimax-m2.5` also work). `amazon-ergo` (Amazon Ergo) is the `ergo` family, apart from `nova`. It is uncalibrated until `calibrate.js` passes it, as `deepseek-3.2` is. It runs on the kiro backend as `--model amazon-ergo`, and on the opencode backend through the global inference profile `global.amazon.ergo-1.0` in us-west-2 (see the Judge backends table). The judge phase refuses a panel with fewer than 3 eligible
   families (SR-24, `judge/family.js`: a known family, not the agent's, one judge each) unless `--allow-small-panel`
   (recorded in `judgments.json`, flagged in the report). Claude models and the subject model's family are refused.
 - Aggregation (SR-24): a run's rubric score, graded grade and quality-pack score is the median over its judges, and NO
@@ -990,8 +990,11 @@ Panel ids stay the logical names, so the family rules (never Claude, never the s
 | kimi-k2.5 | moonshotai.kimi-k2.5 | 0 |
 | mistral-large-3 | mistral.mistral-large-3-675b-instruct | 0 |
 | gpt-6-luna | global.openai.gpt-6-luna | not sent (see below) |
+| amazon-ergo | global.amazon.ergo-1.0 | 0 (runs in us-west-2, see below) |
 
 A raw Bedrock id is refused as a judge name (its family would read differently); an id with no mapping is refused before any call.
+
+Amazon Ergo. Ergo 1.0 is offered only as a global cross-region inference profile, `arn:aws:bedrock:us-west-2:145494715079:inference-profile/global.amazon.ergo-1.0`. Its id, region and account are config, in `bench/plugins/opencode/judge-models.json`, and a model entry there may carry its own `region`: the Ergo call then runs in us-west-2 (config, credentials profile region and environment) while the other judges stay in the caller's region (us-east-1 by default). The credentials profile must belong to account 145494715079, since an inference profile is invoked from its own account; the bench never adds credentials. A global profile may serve a call from any region, so the region of the model that answered is not fixed. A judge report records the Ergo region as `us-west-2`, which is where the call was sent. Ergo's context limit (128000 here) and its acceptance of temperature 0 are not confirmed; the first calibration call checks both.
 
 Temperature. gpt-5.6-luna rejects the temperature field on Bedrock, so luna cannot run at temperature 0; it uses the model's default sampling, and opencode also sends reasoning effort "medium" for it, which a raw Converse call does not. For the other four the agent asks for temperature 0 and the model entry allows a temperature, because opencode drops the value for a model it does not know to accept one. This was checked on opencode 1.19.5 by capturing the request it sends to a local stand-in endpoint (no model call): temperature 0 was sent for those four, none for luna, and minimax-m2.5 also gets top_p 0.95 and top_k 40 from opencode's defaults. opencode's log and session database do not record the request, so a run cannot confirm this per call. `judgments.json` records `temperatureApplied` per judge as configured, not as observed.
 

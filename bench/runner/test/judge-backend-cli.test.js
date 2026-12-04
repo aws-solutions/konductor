@@ -19,7 +19,7 @@ test('judge --judge-backend opencode runs end to end through the fake binary and
     assert.match(r.stdout, /usd: this command \$0\.\d+/);
     const j = readJ(run);
     assert.equal(j.backend, 'opencode');
-    assert.deepEqual(j.judges, ['deepseek-3.2', 'glm-5', 'gpt-5.6-luna']);
+    assert.deepEqual(j.judges, ['amazon-ergo', 'deepseek-3.2', 'gpt-5.6-luna']);
     assert.equal(j.backendInfo.opencodeVersion, '1.19.5');
     assert.equal(j.backendInfo.region, 'us-east-1');
     assert.equal(j.backendInfo.systemPromptSha256, systemPromptSha256());
@@ -79,9 +79,9 @@ test('refusals: unknown backend, judge-cmd with opencode, budget-credits with op
     assert.match(s.oc(run, '--judge-cmd', FAKE_JUDGE).stderr, /--judge-cmd and --judge-backend opencode cannot be used together/);
     assert.match(s.oc(run, '--budget-credits', '5').stderr, /--budget-credits does not apply to the opencode backend; use --budget-usd/);
     assert.match(s.cli([...base, '--judges', 'gpt-test', '--allow-small-panel', '--judge-cmd', FAKE_JUDGE, '--budget-usd', '1']).stderr, /--budget-usd applies to the opencode backend only/);
-    const noCreds = s.cli([...base, '--judges', 'gpt-5.6-luna,deepseek-3.2,glm-5', '--judge-backend', 'opencode', '--opencode-bin', s.fake.file]);
+    const noCreds = s.cli([...base, '--judge-backend', 'opencode', '--opencode-bin', s.fake.file]);
     assert.match(noCreds.stderr, /--aws-creds-file is required/);
-    const badProfile = s.cli([...base, '--judges', 'gpt-5.6-luna,deepseek-3.2,glm-5', '--judge-backend', 'opencode', '--opencode-bin', s.fake.file, '--aws-creds-file', s.creds, '--aws-profile', 'nope']);
+    const badProfile = s.cli([...base, '--judge-backend', 'opencode', '--opencode-bin', s.fake.file, '--aws-creds-file', s.creds, '--aws-profile', 'nope']);
     assert.match(badProfile.stderr, /profile "nope" not found/);
     assert.equal(fs.existsSync(path.join(run, 'judgments.json')), false);
     assert.equal(s.calls().length, 0);
@@ -101,15 +101,19 @@ test('with the opencode backend a judge needs a Bedrock mapping: a raw Bedrock i
   } finally { s.cleanup(); }
 });
 
-test('GPT subject on opencode: luna is dropped, and the default panel holds amazon-ergo, which has no Bedrock id yet, so it is refused before any call', () => {
+test('GPT subject: luna is dropped, glm-5 joins, and the three judges map to their Bedrock ids (Ergo through its us-west-2 profile)', () => {
   const s = sandbox({ model: 'gpt-5.6-sol' });
   try {
     const run = s.mkRun('r');
-    const r = s.ocRaw(run, '--mode', 'rubric');
-    assert.notEqual(r.status, 0);
-    assert.match(r.stderr, /no Bedrock mapping for judge "amazon-ergo"/);
-    assert.equal(s.calls().length, 0);
-    assert.equal(fs.existsSync(path.join(run, 'judgments.json')), false);
+    const r = s.oc(run, '--mode', 'rubric');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /dropped gpt-5\.6-luna, added glm-5/);
+    const j = readJ(run);
+    assert.deepEqual(j.judges, ['amazon-ergo', 'deepseek-3.2', 'glm-5']);
+    assert.deepEqual(Object.values(j.backendInfo.models).map((m) => m.bedrockModelId).sort(), ['deepseek.v3.2', 'global.amazon.ergo-1.0', 'zai.glm-5']);
+    assert.equal(j.backendInfo.models['amazon-ergo'].region, 'us-west-2');
+    const models = new Set(s.calls().map((c) => c.args[c.args.indexOf('-m') + 1]));
+    assert.deepEqual([...models].sort(), ['amazon-bedrock/deepseek.v3.2', 'amazon-bedrock/global.amazon.ergo-1.0', 'amazon-bedrock/zai.glm-5']);
   } finally { s.cleanup(); }
 });
 

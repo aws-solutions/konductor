@@ -45,6 +45,11 @@ const OPENCODE_MODELS = {
   'gpt-6-luna': { bedrockId: 'global.openai.gpt-6-luna', temperature: null, limit: { context: 900000, output: 8000 } },
 };
 
+// Models set by config, not source (judge-models.json): an id, a `region` of their own (the caller's region otherwise),
+// and notes the code ignores (account, profileArn, note). Amazon Ergo is here: a global inference profile in us-west-2.
+const CONFIGURED = JSON.parse(fs.readFileSync(path.join(__dirname, 'judge-models.json'), 'utf8'));
+for (const [logical, { bedrockId, region, temperature, limit }] of Object.entries(CONFIGURED)) OPENCODE_MODELS[logical] = { bedrockId, region, temperature, limit };
+
 const known = () => Object.keys(OPENCODE_MODELS).join(', ');
 
 /** The Bedrock model, agent and temperature of a logical panel id. Throws on an id with no mapping. */
@@ -141,7 +146,7 @@ function callerInfo({ opencodeVersion, sha256, region, awsProfile }) {
     backend: OPENCODE_BACKEND, opencodeVersion, binarySha256: sha256, region, awsProfile, systemPrompt: JUDGE_SYSTEM_PROMPT, systemPromptSha256: systemPromptSha256(),
     models: (judges) => Object.fromEntries(judges.map((j) => {
       const m = opencodeModel(j);
-      return [j, { bedrockModelId: m.bedrockId, agent: m.agent, temperature: m.temperature, temperatureApplied: m.temperature !== null }];
+      return [j, { bedrockModelId: m.bedrockId, ...(m.region ? { region: m.region } : {}), agent: m.agent, temperature: m.temperature, temperatureApplied: m.temperature !== null }];
     })),
   };
 }
@@ -205,6 +210,7 @@ function makeOpencodeCaller({
   // `loadGate` runs before each try: off unless JUDGE_LOAD_MAX is set (bench/runner/lib/load-gate.js), then no call starts while the host load is at or over it.
   async function attempt(m, model, prompt, readCopy = null) {
     await loadGate();
+    const callRegion = m.region ?? region;
     if (readCopy && !isolated) return { text: '', credits: 0, latencyMs: 0, error: `the read judge view needs OS isolation with the credentials file hidden (--isolate unshare or sandbox-exec); this caller has none: ${noIsolation()}` };
     const { root, home, cwd, tmpdir, promptPath, outPath, errPath } = makeAttemptScratch(scratchRoot);
     try {
@@ -213,14 +219,14 @@ function makeOpencodeCaller({
         if (above.length) return { text: '', credits: 0, latencyMs: 0, error: `the read judge view refused: an instruction file above the copy would be attached to every read (${above.join(', ')}); use a scratch root with none above it` };
         sdk.judgeReadCopy.writeCopy(cwd, readCopy.files);
       }
-      fs.writeFileSync(path.join(home, oc.CONFIG_REL, 'opencode.json'), `${JSON.stringify(configJson(m, { region, profile: awsProfile }, { read: Boolean(readCopy) }), null, 2)}\n`);
+      fs.writeFileSync(path.join(home, oc.CONFIG_REL, 'opencode.json'), `${JSON.stringify(configJson(m, { region: callRegion, profile: awsProfile }, { read: Boolean(readCopy) }), null, 2)}\n`);
       if (credentials) {
         let creds;
         try { creds = await credentials.current(); } catch (e) { return { text: '', credits: 0, latencyMs: 0, error: `no usable AWS credentials: ${scrub(e.message)}`, auth: true }; }
-        writeCredentials({ home, profile: awsProfile, region, creds });
-      } else installCredentials({ credsFile, profile: awsProfile, home, region });
+        writeCredentials({ home, profile: awsProfile, region: callRegion, creds });
+      } else installCredentials({ credsFile, profile: awsProfile, home, region: callRegion });
       fs.writeFileSync(promptPath, prompt);
-      const env = judgeEnv({ awsProfile, home, tmpdir, region, read: Boolean(readCopy) });
+      const env = judgeEnv({ awsProfile, home, tmpdir, region: callRegion, read: Boolean(readCopy) });
       const args = ['run', '--dir', cwd, '--agent', m.agent, '-m', `${oc.PROVIDER}/${m.bedrockId}`, '--format', 'json', '--title', oc.TITLE];
       let w = { file: bin, args };
       if (readCopy) {

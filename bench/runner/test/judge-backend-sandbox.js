@@ -25,11 +25,9 @@ function sandbox({ model } = {}) {
   const tmpdir = path.join(root, 'tmpdir');
   fs.mkdirSync(tmpdir);
   const cli = (args, env = {}) => spawnSync('node', [BENCH, ...args], { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: home, TMPDIR: tmpdir, ...env } });
-  // `oc` seats a panel the opencode backend can map (amazon-ergo, in the built-in default, has no Bedrock id yet); a later --judges in `extra` wins.
-  const ocRaw = (run, ...extra) => cli(['judge', '--run', run, '--bench-dir', bench, '--judge-backend', 'opencode', '--opencode-bin', fake.file, '--aws-creds-file', creds, '--aws-profile', 'bench', '--aws-region', 'us-east-1', ...extra]);
-  const oc = (run, ...extra) => ocRaw(run, '--judges', 'gpt-5.6-luna,deepseek-3.2,glm-5', ...extra);
+  const oc = (run, ...extra) => cli(['judge', '--run', run, '--bench-dir', bench, '--judge-backend', 'opencode', '--opencode-bin', fake.file, '--aws-creds-file', creds, '--aws-profile', 'bench', '--aws-region', 'us-east-1', ...extra]);
   const calls = () => (fs.existsSync(path.join(root, 'calls')) ? fake.calls() : []);
-  return { root, bench, mkRun, fake, creds, cli, oc, ocRaw, calls, tmpdir, cleanup: () => fs.rmSync(root, { recursive: true, force: true }) };
+  return { root, bench, mkRun, fake, creds, cli, oc, calls, tmpdir, cleanup: () => fs.rmSync(root, { recursive: true, force: true }) };
 }
 const readJ = (run) => JSON.parse(fs.readFileSync(path.join(run, 'judgments.json'), 'utf8'));
 
