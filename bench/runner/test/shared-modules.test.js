@@ -17,6 +17,7 @@ const PAIRS = [
   ['scripts/bench/lib/sanitize.js', 'bench/cap/sanitize.js'],
   ['scripts/bench/lib/formats.js', 'bench/cap/baselineformats.js'],
   ['bench/cap/doseladder.js', 'scripts/bench/lib/dose-ladder.js'],
+  ['bench/cap/gaptext.js', 'scripts/bench/lib/report-text.js'],
 ];
 
 for (const [shim, impl] of PAIRS) {
