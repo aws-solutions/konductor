@@ -14,6 +14,7 @@ const ROOT = path.join(__dirname, '..', '..', '..');
 const PAIRS = [
   // [his module, the one implementation]
   ['scripts/bench/lib/gap-stats.js', 'bench/cap/gapstats.js'],
+  ['scripts/bench/lib/sanitize.js', 'bench/cap/sanitize.js'],
 ];
 
 for (const [his, ours] of PAIRS) {
