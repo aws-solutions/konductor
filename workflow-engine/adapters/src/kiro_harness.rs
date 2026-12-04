@@ -137,6 +137,7 @@ impl Harness for KiroHarness<'_> {
             time_limit_ms: session.time_limit_ms,
             keep_output_bytes: MAX_SESSION_OUTPUT_BYTES,
             keep_head_bytes: 0,
+            merge_errors: false,
         };
         let launched = match &self.console {
             Some(taps) => self

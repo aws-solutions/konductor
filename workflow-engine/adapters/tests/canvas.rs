@@ -26,15 +26,17 @@ use workflow_adapters::run_events::{test_hooks, RunEvents};
 use workflow_adapters::run_lock::Peek;
 use workflow_adapters::EventSink;
 use workflow_adapters::{
-    FakeHarness, FileRunLock, FileRunStore, FileSource, FileTrustStore, Scope, Script,
+    check_ports, FakeHarness, FileRunLock, FileRunStore, FileSource, FileTrustStore, Scope, Script,
     SimulatedClock, SystemClock, SystemLauncher,
 };
+use workflow_core::checks::Project;
 use workflow_core::json::{self, Json};
+use workflow_core::model::{Check, CheckKind};
 use workflow_core::ports::{
     GroupState, Harness, Launch, LaunchEnd, LockRecord, Owner, ProcessGroup, ProcessLauncher,
     RunLock, RunStore, Session, SessionEnd, SessionOutcome, TrustStore,
 };
-use workflow_core::run::{Run, RunStatus, StageState, StageStatus};
+use workflow_core::run::{CheckState, Run, RunStatus, StageState, StageStatus};
 use workflow_core::runner::{execute, start};
 use workflow_core::time::parse_timestamp;
 use workflow_core::trust::{decide, sha256_hex, Verdict};
@@ -89,6 +91,7 @@ impl Harness for LiveHarness {
                 time_limit_ms: 120_000,
                 keep_output_bytes: 1024,
                 keep_head_bytes: 0,
+                merge_errors: false,
             },
             started,
         );
@@ -122,6 +125,9 @@ struct TestEntry {
     console: Mutex<Option<Vec<String>>>,
     /// The inputs of each run that the server asked this entry to start, as it was handed them.
     seen: Mutex<Vec<workflow_core::runner::Prepared>>,
+    /// A shell command that becomes a `run` check on the first stage, so a test can hold a run inside a check. No
+    /// workflow file can declare one yet. `None` adds no check.
+    check_script: Mutex<Option<String>>,
 }
 
 impl TestEntry {
@@ -162,8 +168,17 @@ impl RunEntry for TestEntry {
                 fix: "Install claude and sign in, then try again.".to_string(),
             });
         }
-        let prepared = request.prepared.clone();
+        let mut prepared = request.prepared.clone();
         self.seen.lock().unwrap().push(prepared.clone());
+        if let Some(script) = self.check_script.lock().unwrap().clone() {
+            prepared.workflow.intent.accept.push(Check {
+                id: "gate".to_string(),
+                kind: CheckKind::Run(vec!["sh".to_string(), "-c".to_string(), script]),
+            });
+            prepared.workflow.stages[0]
+                .done_when
+                .push("gate".to_string());
+        }
         let mut store = FileRunStore::open(&self.project)
             .map_err(|error| StartRefusal::Storage(error.0))?
             .with_sink(request.events.clone());
@@ -193,6 +208,7 @@ impl RunEntry for TestEntry {
         let live = self.live.clone();
         let console = self.console.lock().unwrap().clone();
         let cwd = self.project.to_string_lossy().into_owned();
+        let cwd_for_checks = cwd.clone();
         let handle = std::thread::spawn(move || {
             let mut script = Script::default();
             for (n, stage) in ["write", "review"].iter().enumerate() {
@@ -217,13 +233,24 @@ impl RunEntry for TestEntry {
                 }
             };
             let mut run = started.run;
+            let mut check_launcher = SystemLauncher::new();
+            let unchanged = || Ok(());
+            let mut files = NoFiles;
+            let mut project = Project {
+                files: &mut files,
+                checks: Some(check_ports(
+                    &mut check_launcher,
+                    &unchanged,
+                    &cwd_for_checks,
+                )),
+            };
             let _ = execute(
                 &mut run,
                 &prepared,
                 &mut *harness,
                 &*clock,
                 &mut store,
-                &mut NoFiles,
+                &mut project,
                 &mut |_, _| {},
             );
             lock.release();
@@ -326,6 +353,7 @@ fn build_fixture_with(
         start_entered: Mutex::new(None),
         console: Mutex::new(None),
         seen: Mutex::new(Vec::new()),
+        check_script: Mutex::new(None),
     });
     let clock = Arc::new(TestClock::default());
     let server = CanvasServer::start(config_of(
@@ -3371,12 +3399,19 @@ fn getrun_of_a_run_whose_owner_is_gone_reads_halted_and_the_state_is_written() {
 }
 
 /// There is no JSON schema validator in these tests, so this asserts the keys that the contract's `Run` requires and the
-/// shape of `checks`: present, an object, and empty, because the engine refuses check keys until slice 3a.
+/// shape of `checks`: one state for each check the state document holds, whatever kind the check is.
 #[test]
-fn a_run_answer_has_every_key_the_contract_requires_and_an_empty_checks_map() {
+fn a_run_answer_holds_one_check_state_for_each_check() {
     let _serial = one_at_a_time();
     let f = signed_in();
     let run_id = dead_run(f.project.path());
+    let mut store = FileRunStore::open(f.project.path()).unwrap();
+    let mut held = Run::from_text(&store.read_state(&run_id).unwrap().unwrap()).unwrap();
+    held.checks
+        .insert("tests-pass".to_string(), CheckState::Verified);
+    held.checks
+        .insert("plan-exists".to_string(), CheckState::Deferred);
+    store.write_state(&run_id, &held.to_text()).unwrap();
     let reply = call(&f, "GET", &format!("/api/runs/{run_id}"), None);
     assert_eq!(reply.status, 200, "{}", reply.body);
     let run = reply.json().get("run").cloned().unwrap();
@@ -3399,7 +3434,19 @@ fn a_run_answer_has_every_key_the_contract_requires_and_an_empty_checks_map() {
             "workflow",
         ]
     );
-    assert_eq!(run.get("checks"), Some(&Json::object()));
+    let checks = run.get("checks").expect("checks");
+    assert_eq!(
+        checks.get("tests-pass").and_then(Json::as_str),
+        Some("verified")
+    );
+    assert_eq!(
+        checks.get("plan-exists").and_then(Json::as_str),
+        Some("deferred")
+    );
+    let Json::Object(entries) = checks else {
+        panic!("checks is not an object");
+    };
+    assert_eq!(entries.len(), 2);
 }
 
 #[test]
@@ -5809,6 +5856,7 @@ fn eight_creates_of_one_name_through_two_servers_give_one_success() {
         start_entered: Mutex::new(None),
         console: Mutex::new(None),
         seen: Mutex::new(Vec::new()),
+        check_script: Mutex::new(None),
     });
     let second = CanvasServer::start(CanvasConfig {
         root: "hello".to_string(),
@@ -5897,6 +5945,101 @@ fn the_create_path_answers_405_with_allow_and_no_other_method() {
     }
     // The path of the root is another path, and `/api/workflows/x` is no path.
     assert_eq!(call(&f, "GET", "/api/workflows/x", None).status, 404);
+}
+
+/// Waits until `path` exists.
+fn wait_for_file(path: &Path) {
+    let until = Instant::now() + Duration::from_secs(20);
+    while !path.exists() {
+        assert!(Instant::now() < until, "{} was not made", path.display());
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// Writes to a named pipe that a program reads, and fails the test if no reader takes it within 20 seconds. A plain
+/// write waits for a reader for ever, so a check that never reached its read would hang the whole test binary.
+fn release_fifo(path: &Path) {
+    let target = path.to_path_buf();
+    let writer = std::thread::spawn(move || fs::write(target, "go").unwrap());
+    let until = Instant::now() + Duration::from_secs(20);
+    while !writer.is_finished() {
+        assert!(Instant::now() < until, "nothing read the pipe");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    writer.join().unwrap();
+}
+
+/// Starts a run whose first stage has a `run` check that runs `script`, and gives its id once the check has begun,
+/// which the script says by making `check-started` in the project.
+fn start_run_held_in_a_check(f: &Fixture, script: &str) -> String {
+    *f.entry.check_script.lock().unwrap() = Some(script.to_string());
+    trust(f);
+    let reply = call(f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(reply.status, 202, "{}", reply.body);
+    let run_id = reply
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    wait_for_file(&f.project.path().join("check-started"));
+    run_id
+}
+
+#[test]
+fn getrun_shows_the_stage_running_and_the_check_deferred_while_the_check_runs() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let fifo = f.project.path().join("check-fifo");
+    assert!(Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap()
+        .success());
+    let run_id = start_run_held_in_a_check(&f, "echo here > check-started; cat check-fifo");
+    let reply = call(&f, "GET", &format!("/api/runs/{run_id}"), None);
+    let run = reply.json().get("run").cloned().unwrap();
+    assert_eq!(run.get("status").and_then(Json::as_str), Some("running"));
+    let first = run.get("stages").and_then(|s| s.get("write")).unwrap();
+    assert_eq!(first.get("status").and_then(Json::as_str), Some("running"));
+    assert_eq!(
+        run.get("checks")
+            .and_then(|c| c.get("gate"))
+            .and_then(Json::as_str),
+        Some("deferred")
+    );
+    // The check ends and passes, and the run goes on to its end with the check verified.
+    release_fifo(&fifo);
+    let done = wait_for_status(&f, &run_id, "passed");
+    assert_eq!(
+        done.get("checks")
+            .and_then(|c| c.get("gate"))
+            .and_then(Json::as_str),
+        Some("verified")
+    );
+}
+
+#[test]
+fn stopping_the_server_ends_a_check_that_is_running() {
+    let _serial = one_at_a_time();
+    let mut f = signed_in();
+    let run_id = start_run_held_in_a_check(&f, "echo here > check-started; sleep 300 & wait");
+    let group = wait_for_group(f.project.path(), &run_id);
+    f.server.take().unwrap().stop(Duration::from_secs(30));
+    let run = run_state(f.project.path(), &run_id);
+    assert_eq!(run.status, RunStatus::Halted);
+    // The check ends with a signal, which is a status that is not 0, so the stage reads `CHECK_FAILED`.
+    assert_eq!(
+        stage_status(&run, "write"),
+        StageStatus::Blocked(workflow_core::Reason::CheckFailed)
+    );
+    assert_eq!(run.checks["gate"], CheckState::Deferred);
+    assert_eq!(FileRunLock::peek(f.project.path()).unwrap(), Peek::Free);
+    assert_eq!(
+        SystemLauncher::new().group_state(&group),
+        GroupState::Gone,
+        "the check is left running"
+    );
 }
 
 fn signed_in_with_live(live: Live) -> Fixture {

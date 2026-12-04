@@ -3,11 +3,13 @@
 //! records the states (D8, D21).
 //!
 //! A stage passes on a valid result that reports success and on its evidence: each file it declares in `outputs` must
-//! be new or changed since before its session. No `done_when` check runs yet, and every check in `intent.accept` stays
-//! `deferred`. A blocked stage halts the run, and the stages after it stay `pending`.
+//! be new or changed since before its session, and each check it names in `done_when` must pass, in order. A check
+//! that passes is `verified`, and one that no stage named stays `deferred`. A blocked stage halts the run, and the
+//! stages after it stay `pending`.
 
 use std::collections::BTreeMap;
 
+use crate::checks::{gate_stage, CheckBudget, Project};
 use crate::evidence;
 use crate::limits::{
     MAX_GOAL_CHARS, MAX_PARAM_CHARS, MAX_PROMPT_BYTES, MAX_SESSION_OUTPUT_BYTES,
@@ -16,7 +18,7 @@ use crate::limits::{
 use crate::model::Workflow;
 use crate::ports::{
     Claim, Clock, GroupState, Harness, LockRecord, Owner, PortError, ProcessGroup, ProcessLauncher,
-    ProjectFiles, RunLock, RunStore, Session, SessionEnd, SessionOutcome,
+    RunLock, RunStore, Session, SessionEnd, SessionOutcome,
 };
 use crate::prompt::rendered_runner_prompt;
 use crate::report::quote;
@@ -478,8 +480,9 @@ fn begin(
 /// moment in between leaves the record for the next run to find (D24).
 ///
 /// A stage passes on a valid result that reports success and on the evidence: each file it declares in `outputs` is
-/// new or changed since before its session, as `files` shows. It is written `passed` once, after all of that is
-/// judged, so a stage that is `passed` in the state never turns `blocked`.
+/// new or changed since before its session, as `project` shows, and then each check in its `done_when` passes, in order.
+/// It is written `passed` once, after all of that is judged, so a stage that is `passed` in the state never turns
+/// `blocked`.
 ///
 /// `report` is told about each stage when it ends, with a line for a person that names what blocked it, when the
 /// runner has one. The line is never stored. Returns when the run has `passed` or `halted`. A store error stops the run
@@ -490,9 +493,15 @@ pub fn execute(
     harness: &mut dyn Harness,
     clock: &dyn Clock,
     store: &mut dyn RunStore,
-    files: &mut dyn ProjectFiles,
+    project: &mut Project,
     report: &mut dyn FnMut(&StageState, Option<&str>),
 ) -> Result<(), PortError> {
+    let mut budget = project
+        .checks
+        .as_ref()
+        .map_or_else(CheckBudget::standard, |ports| {
+            CheckBudget::new(ports.total_ms)
+        });
     for (index, stage) in prepared.workflow.stages.iter().enumerate() {
         run.stages[index].status = StageStatus::Running;
         store.write_state(&run.run_id, &run.to_text())?;
@@ -501,7 +510,7 @@ pub fn execute(
             .iter()
             .map(|(_, path)| path.as_str())
             .collect();
-        let before = evidence::snapshot(files, &paths);
+        let before = evidence::snapshot(&mut *project.files, &paths);
         let outcome = harness.run_session_recorded(
             &Session {
                 stage: &stage.name,
@@ -525,10 +534,16 @@ pub fn execute(
         let verdict = judge(&outcome)
             .map_err(|reason| (reason, None))
             .and_then(|result| {
-                evidence::judge(&before, files)
+                evidence::judge(&before, &mut *project.files)
                     .map(|()| result)
                     .map_err(|failure| (failure.reason, Some(failure.detail)))
             });
+        let verdict = match verdict {
+            Ok(result) => gate_stage(stage, &prepared.workflow, run, project, store, &mut budget)?
+                .map(|()| result)
+                .map_err(|blocked| (blocked.reason, Some(blocked.detail))),
+            Err(blocked) => Err(blocked),
+        };
         match verdict {
             Ok(result) => {
                 run.stages[index].status = StageStatus::Passed;

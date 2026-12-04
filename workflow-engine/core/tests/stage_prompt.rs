@@ -33,6 +33,7 @@ fn stage(name: &str, agent: &str, prompt: Option<&str>) -> Stage {
         prompt_file: None,
         template: None,
         outputs: Vec::new(),
+        done_when: Vec::new(),
     }
 }
 

@@ -32,10 +32,11 @@ use workflow_adapters::process::current_owner;
 use workflow_adapters::run_events::RunEvents;
 use workflow_adapters::run_lock::Peek;
 use workflow_adapters::{
-    config_folders, find_program, resolve_harness, FileAgentCatalog, FileRunLock, FileRunStore,
-    FileSource, FileTrustStore, HarnessChoice, InstalledFiles, Library, ProjectDir, Scope, Script,
-    SimulatedClock, StdTerminal, SystemClock, SystemLauncher, NO_TIMEOUT_WARNING,
+    check_ports, config_folders, find_program, resolve_harness, FileAgentCatalog, FileRunLock,
+    FileRunStore, FileSource, FileTrustStore, HarnessChoice, InstalledFiles, Library, ProjectDir,
+    Scope, Script, SimulatedClock, StdTerminal, SystemClock, SystemLauncher, NO_TIMEOUT_WARNING,
 };
+use workflow_core::checks::Project;
 use workflow_core::events::ConsoleTaps;
 use workflow_core::ports::{RunLock, Terminal, TrustStore};
 use workflow_core::run::Run;
@@ -710,11 +711,18 @@ fn run_in_background(
     console: Option<ConsoleTaps>,
 ) {
     let clock = Rc::new(SimulatedClock::default());
+    // The harness holds a mutable borrow of the launcher below, so the checks get one of their own.
+    let mut check_launcher = SystemLauncher::new()
+        .with_interrupt(Arc::clone(&interrupt))
+        .with_second_signal_note(SECOND_SIGNAL_NOTE);
     let mut launcher = SystemLauncher::new()
         .with_interrupt(interrupt)
         .with_second_signal_note(SECOND_SIGNAL_NOTE);
-    // Without `timeout` the stage limit lasts only while this process does, as `flow run` says before its first session.
-    if matches!(choice, HarnessChoice::KiroCli) && !launcher.guards_limit() {
+    // Without `timeout` the stage limit lasts only while this process does, as `flow run` says before its first session
+    // and before the first check.
+    if (matches!(choice, HarnessChoice::KiroCli) || prepared.workflow.has_run_check())
+        && !launcher.guards_limit()
+    {
         let _ = writeln!(std::io::stderr(), "warning: {NO_TIMEOUT_WARNING}");
     }
     let kiro_catalog = FileAgentCatalog::new(root, home);
@@ -747,13 +755,19 @@ fn run_in_background(
     let unchanged =
         || config_unchanged(&context, installed, inputs, confirmed_files, confirmed_hash);
     let mut harness = GuardedHarness::new(&mut *inner, &unchanged);
+    let mut files = ProjectDir::new(root);
+    let root_text = root.to_string_lossy();
+    let mut project = Project {
+        files: &mut files,
+        checks: Some(check_ports(&mut check_launcher, &unchanged, &root_text)),
+    };
     if let Err(error) = execute(
         &mut run,
         prepared,
         &mut harness,
         &*clock,
         store,
-        &mut ProjectDir::new(root),
+        &mut project,
         &mut |stage, detail| {
             // The page shows the reason code only. What blocked the stage goes to the log of the server.
             if let Some(detail) = detail {
