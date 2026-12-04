@@ -16,6 +16,8 @@ use workflow_core::rules::is_name;
 use crate::file_source::FileSource;
 
 const REVIEW: &str = include_str!("../../library/k-adversarial-pull-request-review.yml");
+const CODE_REVIEW_WORKFLOW: &str = include_str!("../../library/k-code-review-workflow.yml");
+const CODEBASE_ANALYSIS: &str = include_str!("../../library/k-codebase-analysis.yml");
 const COMPREHENSIVE_SEARCH: &str = include_str!("../../library/k-comprehensive-search.yml");
 const CONTEXT_GATHERING: &str = include_str!("../../library/k-context-gathering.yml");
 const PLAN: &str = include_str!("../../library/k-plan.yml");
@@ -181,6 +183,24 @@ fn builtin_rows() -> Vec<Row> {
             summary: "Review a pull request for security, integrity, and schema risks.".to_string(),
             waits: None,
             text: Some(REVIEW.to_string()),
+        },
+        Row {
+            stem: "k-code-review-workflow".to_string(),
+            title: "Code review workflow".to_string(),
+            summary:
+                "Review the changed backend, frontend and infrastructure files with the skill that covers each, then critique the findings."
+                    .to_string(),
+            waits: None,
+            text: Some(CODE_REVIEW_WORKFLOW.to_string()),
+        },
+        Row {
+            stem: "k-codebase-analysis".to_string(),
+            title: "Codebase analysis".to_string(),
+            summary:
+                "Report the architecture, principles, patterns, dependencies, quality and technical debt of a codebase, with diagrams."
+                    .to_string(),
+            waits: None,
+            text: Some(CODEBASE_ANALYSIS.to_string()),
         },
         Row {
             stem: "k-comprehensive-search".to_string(),
@@ -356,13 +376,15 @@ stages:
     #[test]
     fn the_builtin_table_follows_its_own_rules_and_is_in_name_order() {
         let table = Library::from_rows(builtin_rows()).expect("the builtin rows");
-        assert_eq!(table.entries().len(), 7);
-        assert!(Library::builtin().entries().len() == 7);
+        assert_eq!(table.entries().len(), 9);
+        assert!(Library::builtin().entries().len() == 9);
         let stems: Vec<_> = table.entries().iter().map(|e| e.stem.as_str()).collect();
         assert_eq!(
             stems,
             [
                 "k-adversarial-pull-request-review",
+                "k-code-review-workflow",
+                "k-codebase-analysis",
                 "k-comprehensive-search",
                 "k-context-gathering",
                 "k-design-doc-creation",
