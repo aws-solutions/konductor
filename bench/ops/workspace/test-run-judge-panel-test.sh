@@ -53,6 +53,7 @@ const rev = opt('criteria-pack') === 'quality-strict' ? fs.readFileSync(path.joi
 const famJs = [path.join(__dirname, '..', 'judge', 'family.js'), '@REPO@/bench/judge/family.js'].find((f) => fs.existsSync(f));
 const familyOf = require(famJs).familyOf;
 const panel = (opt('judges') || '').split(',').filter(Boolean);
+const seededIn = (r, j) => { const c = path.join(r, 'judge', 'cache'); return fs.existsSync(c) && fs.readdirSync(c).some((f) => { try { const e = JSON.parse(fs.readFileSync(path.join(c, f), 'utf8')); return e.model === j && e.reusedFrom; } catch { return false; } }); };
 const eligible = new Set(panel.map((j) => familyOf(j)).filter(Boolean));
 if (cmd === 'judge' && panel.length && eligible.size < 3) {
   const unknown = panel.filter((j) => !familyOf(j)).map((j) => `${j}: its model family is unknown`);
@@ -61,8 +62,9 @@ if (cmd === 'judge' && panel.length && eligible.size < 3) {
 }
 fs.appendFileSync(path.join(__dirname, 'calls'), `${cmd} ${path.basename(path.dirname(path.dirname(run)))} plan=${plan} judges=${opt('judges')} budget=${opt('budget-usd') ?? opt('budget-credits')} nice=${os.getPriority()} load=${process.env.JUDGE_LOAD_MAX || ''} pause=${process.env.JUDGE_PAUSE_LOG ? 'set' : ''} aws=${process.env.AWS_PROFILE || ''} args=${rest.join(' ')}\n`);
 if (plan) {
-  // the stored panel's judges are cached unless the run holds a NOT-CACHED-<judge> mark
-  const cached = panel.filter((j) => ['gpt-5.6-luna', 'deepseek-3.2', 'qwen3-coder-next'].includes(j) && !fs.existsSync(path.join(run, `NOT-CACHED-${j}`))).length;
+  // the stored panel's judges are cached unless the run holds a NOT-CACHED-<judge> mark; on kiro-cli only when the run's cache holds
+  // their stored reply copied in under the kiro key (seeded, with reusedFrom)
+  const cached = panel.filter((j) => ['gpt-5.6-luna', 'deepseek-3.2', 'qwen3-coder-next'].includes(j) && !fs.existsSync(path.join(run, `NOT-CACHED-${j}`)) && (opt('judge-backend') !== 'kiro' || seededIn(run, j))).length;
   const n = panel.length;
   console.log(`arm cues: none (every bundle is blind)\npack quality revision ${rev}: ${n} judge call(s)\nalready cached: ${cached} of ${n} (free); live calls: ${n - cached}`);
   process.exit(0);
@@ -76,12 +78,12 @@ const tokFile = path.join(__dirname, 'tok'); const tok = fs.existsSync(tokFile) 
 const kiro = opt('judge-backend') === 'kiro';
 const credFile = path.join(__dirname, 'cred'); const cred = fs.existsSync(credFile) ? JSON.parse(fs.readFileSync(credFile, 'utf8')) : { credits: 6 };
 const line = (judge, usd, cached, tokens, ok = true) => JSON.stringify(kiro
-  ? { at, kind: 'judge', unit: 'credits', judge, mode: 'quality-pack', credits: cached ? 0 : (judge === js0 ? cred.credits : (cred.other ?? 2)), cached, ok: judge === js0 && !cached ? (cred.ok ?? true) : ok }
+  ? { at, kind: 'judge', unit: 'credits', judge, mode: 'quality-pack', credits: cached ? 0 : (judge === js0 ? cred.credits : 2), cached, ok: judge === js0 && !cached ? (cred.ok ?? true) : ok }
   : { at, kind: 'judge', unit: 'usd', judge, mode: 'quality-pack', usd, cached, ok, ...(tokens ? { tokens } : {}) });
 const anchorLive = fs.existsSync(path.join(__dirname, 'anchor-live'));
 const js = opt('judges').split(','); const [j0, ja] = [js[0], js[js.length - 1]]; const mid = js.slice(1, -1);
 const js0 = j0;
-fs.appendFileSync(path.join(d, 'credit-ledger.jsonl'), [tok ? line(j0, tok.usd ?? 0, false, tok.tokens, tok.ok ?? true) : line(j0, 0.02, false), ...mid.map((j) => line(j, 0, !kiro && ['gpt-5.6-luna', 'deepseek-3.2', 'qwen3-coder-next'].includes(j) && !anchorLive)), line(ja, 0, !kiro && !anchorLive)].join('\n') + '\n');
+fs.appendFileSync(path.join(d, 'credit-ledger.jsonl'), [tok ? line(j0, tok.usd ?? 0, false, tok.tokens, tok.ok ?? true) : line(j0, 0.02, false), ...mid.map((j) => line(j, 0, ['gpt-5.6-luna', 'deepseek-3.2', 'qwen3-coder-next'].includes(j) && (!kiro || seededIn(run, j)) && !anchorLive)), line(ja, 0, (!kiro || seededIn(run, ja)) && !anchorLive)].join('\n') + '\n');
 const rec = (judge, verdict) => ({ judge, packRevision: rev, criteria: [{ id: 'c1', status: 'judged', verdict }, { id: 'c2', status: 'judged', verdict: 'fail' }] });
 fs.writeFileSync(path.join(run, 'judgments-quality.json'), JSON.stringify({ records: [rec(j0, 'pass'), ...mid.map((j) => rec(j, 'partial')), rec(ja, 'pass')] }));
 if (fs.existsSync(path.join(run, 'BUDGET-STOP'))) { console.error(kiro ? 'credit guard: HARD STOP, this command spent past 100% of --budget-credits; calls in flight were counted, and no further call started' : 'usd guard: HARD STOP, this command spent past 100% of --budget-usd; no further call started'); process.exit(3); }
@@ -98,7 +100,8 @@ fs.writeFileSync(T + '/sheet/sheet.json', JSON.stringify(sheet('pass'))); fs.wri
 for (const r of Object.values(runs)) {
   const d = S + '/followup/pack-e1daa0ab7c06/runs/' + r;
   fs.mkdirSync(d + '/judge/cache', { recursive: true }); fs.mkdirSync(d + '/judge/raw', { recursive: true });
-  fs.writeFileSync(d + '/judge/cache/abc.json', JSON.stringify({ model: 'gpt-5.6-luna', prompt: 'x'.repeat(40000) }));
+  fs.writeFileSync(d + '/judge/cache/abc.json', JSON.stringify({ model: 'gpt-5.6-luna', prompt: 'x'.repeat(40000), response: '{}', backend: 'opencode' }));
+  fs.writeFileSync(d + '/judge/cache/def.json', JSON.stringify({ model: 'deepseek-3.2', prompt: 'x'.repeat(40000), response: '{}', backend: 'opencode' }));
   fs.writeFileSync(d + '/judgments-quality.json', JSON.stringify({ records: [{ judge: 'gpt-5.6-luna', packRevision: 'e1daa0ab7c06', criteria: [] }] }));
   fs.writeFileSync(d + '/summary.json', '{}');
 }" "$S" "$T" || fail "fixture"
@@ -376,54 +379,61 @@ run --judges grok-4 --cap 5 --foreground; rc=$?
 [ "$rc" = 1 ] && grep -q '^REFUSED: grok-4: no cost line of its own' "$T/out" && [ "$(paid)" = 0 ] || fail "unknown cost not refused: rc $rc"
 ok
 # 15. Ergo on kiro-cli (owner, 2026-12-04: the Bedrock route is parked): the same panel test through --judge-backend kiro. The judge is
-#     the pinned kiro-cli (its sha256 checked), spend is credits from each call's own report (an unknown cost counts at 15), no
-#     AWS is needed, and the calibration plan prices every call at 15 credits. The folder is its own (suffix -kiro). The stored
-#     luna and deepseek calls were made on the other backend and do not hit the cache here, so the two third judges run live on
-#     kiro-cli too (three calls an item: Ergo, luna, deepseek).
+#     the pinned kiro-cli (its sha256 checked), spend is credits from each call's own report (an unknown cost counts at 15), and no
+#     AWS is needed. The two third-family judges are the stored panel's replies (owner): copied into the run copy's cache under the
+#     kiro key and served from it, never called; a stored reply that does not match (judge id, prompt, view) stops the item. Every
+#     candidate call is priced at 15 credits in the plan. The folder is its own (suffix -kiro).
 ED2=$S/followup/panel-test-e1daa0ab7c06-amazon-ergo-kiro
 kiro() { run --judge-backend kiro "$@"; }
 ergo_k() { [ "$(grep -c 'plan=false judges=amazon-ergo,gpt-5.6-luna,deepseek-3.2 ' "$T/calls")" = "$1" ] || fail "kiro ergo paid calls (want $1): $(grep plan=false "$T/calls")"; }
 fresh; rm -rf "$ED2" "$T/cred"
 kiro --judges amazon-ergo --probe --plan || fail "kiro probe plan exit"
-for s in 'backend: kiro-cli, spend in credits' 'kiro-cli 3.7.0' 'sha256 ok' 'families ergo' 'probe: 1 of 3 items, cap 45 credits' 'amazon-ergo 15;' 'item-01: small prompt (40 KB), worst case 45 credits, live third judges gpt-5.6-luna, deepseek-3.2' 'panel: amazon-ergo,gpt-5.6-luna,deepseek-3.2: 3 families (ergo, gpt, deepseek); SR-24 needs at least 3: ok' 'calls: 3 live' 'worst case 45 credits' 'amazon-ergo in the kiro-cli model list: not checked'; do grep -qF "$s" "$T/out" || fail "kiro probe plan lacks '$s': $(head -30 "$T/out")"; done
+for s in 'backend: kiro-cli, spend in credits' 'kiro-cli 3.7.0' 'sha256 ok' 'families ergo' 'two stored judges from the stored panel' 'probe: 1 of 3 items, cap 15 credits' 'amazon-ergo 15;' 'item-01: small prompt (40 KB), worst case 15 credits, cached third judges gpt-5.6-luna, deepseek-3.2 (stored replies, 0 credits)' 'panel: amazon-ergo,gpt-5.6-luna,deepseek-3.2: 3 families (ergo, gpt, deepseek); SR-24 needs at least 3: ok' 'calls: 1 live' 'worst case 15 credits' 'amazon-ergo in the kiro-cli model list: not checked'; do grep -qF "$s" "$T/out" || fail "kiro probe plan lacks '$s': $(head -30 "$T/out")"; done
 grep -qi 'bedrock\|AWS profile' "$T/out" && fail "the kiro plan mentions AWS: $(grep -i 'bedrock\|aws' "$T/out")"
 [ "$(paid)" = 0 ] && [ ! -e "$ED2" ] || fail "kiro probe plan paid or wrote"
-# the full plan: 3 sheet items here are 9 calls, 135 credits worst (the real sheet: 24 items, 72 calls, 1080); the cap is required, at most 1100
+[ -z "$(find "$STORED" -name '*.json' -newer "$T/load" -path '*judge/cache*')" ] || fail "the plan wrote into the stored cache"
+# a stored reply that would not hit (here: the stored deepseek reply of item-01 is missing) stops that item in the plan
+mv "$STORED/A/t1/vanilla/r1/judge/cache/def.json" "$T/def.json.saved"
+kiro --judges amazon-ergo --probe --plan || fail "kiro probe plan 2 exit"
+grep -qF "item-01: STOP (no stored judge's call is cached" "$T/out" || fail "a missing stored reply did not stop the item: $(grep item-01 "$T/out")"
+mv "$T/def.json.saved" "$STORED/A/t1/vanilla/r1/judge/cache/def.json"
+# the full plan: 3 sheet items are 3 calls, 45 credits worst (the real sheet: 24 items, 360); the cap is required, at most 400
 kiro --judges amazon-ergo --cap 360 --plan || fail "kiro full plan exit"
-for s in 'calls: 9 live' 'worst case 135 credits' 'cap 360 credits (1100 credits at most' 'fit: all items fit under 360 credits'; do grep -qF "$s" "$T/out" || fail "kiro full plan lacks '$s': $(grep -E 'calls:|fit:' "$T/out")"; done
+for s in 'calls: 3 live' 'worst case 45 credits' 'cap 360 credits (400 credits at most' 'fit: all items fit under 360 credits'; do grep -qF "$s" "$T/out" || fail "kiro full plan lacks '$s': $(grep -E 'calls:|fit:' "$T/out")"; done
 kiro --judges amazon-ergo --foreground; [ $? = 64 ] && grep -q 'needs --cap' "$T/out" || fail "a kiro start with no --cap not refused: $(head -2 "$T/out")"
-kiro --judges amazon-ergo --cap 1101 --foreground; [ $? = 64 ] || fail "--cap 1101 credits not refused"
+kiro --judges amazon-ergo --cap 401 --foreground; [ $? = 64 ] || fail "--cap 401 credits not refused"
 # the pinned binary: its sha256 must match; a mismatch refuses before any call
 env $(envs) JP_KIRO_SHA=0000 bash "$SUT" --judge-backend kiro --judges amazon-ergo --probe --foreground > "$T/out" 2>&1; rc=$?
 [ "$rc" = 1 ] && grep -q '^REFUSED: .*kiro-cli.*sha256' "$T/out" && [ "$(paid)" = 0 ] || fail "a wrong kiro sha256 was not refused: rc $rc: $(head -2 "$T/out")"
-# the probe: one item, three calls; Ergo reports 6 credits, each third judge 2 (10 in all)
-echo '{"credits":6,"other":2}' > "$T/cred"
+# the probe: one call, Ergo reports 6 credits; luna and deepseek are served from the seeded cache (0 credits)
+echo '{"credits":6}' > "$T/cred"
 kiro --judges amazon-ergo --probe --foreground || fail "kiro probe exit: $(tail -3 "$T/out")"
 ergo_k 1
-grep -q -- '--judge-backend kiro --kiro-bin '"$T"'/kiro-cli .*--budget-credits 45$' "$T/calls" || fail "kiro judge args: $(grep plan=false "$T/calls")"
+grep -q -- '--judge-backend kiro --kiro-bin '"$T"'/kiro-cli .*--budget-credits 15$' "$T/calls" || fail "kiro judge args: $(grep plan=false "$T/calls")"
 grep -q -- '--aws' "$T/calls" && fail "an AWS flag reached the kiro judge call"
-grep -q 'counted 10 credits of 45 credits' "$T/out" || fail "kiro probe counted: $(grep counted "$T/out" | tail -1)"
+grep -q 'counted 6 credits of 15 credits' "$T/out" || fail "kiro probe counted: $(grep counted "$T/out" | tail -1)"
+[ "$(grep -l '"reusedFrom"' "$ED2"/runs/A/t1/vanilla/r1/judge/cache/*.json | wc -l)" = 2 ] || fail "the run copy does not hold the two stored replies"
 grep -qF 'measured.txt line to add: amazon-ergo judge-credits small' "$T/out" || fail "no credits line to add: $(tail -4 "$T/out")"
 [ -e "$ED2/probe-ok" ] || fail "no probe-ok"
-# the rest: the other two items, the probe's item skipped (10 credits each, 30 in all)
+# the rest: the other two items, the probe's item skipped (6 credits each, 18 in all)
 kiro --judges amazon-ergo --cap 360 --foreground || fail "kiro rest exit: $(tail -3 "$T/out")"
 ergo_k 3
-grep -q 'counted 30 credits of 360 credits' "$T/out" || fail "kiro rest counted: $(grep counted "$T/out" | tail -1)"
-# a call that reports no credits counts at 15, never 0 (Ergo 15, each third judge 2: 19 an item)
-rm -rf "$ED2"; echo '{"credits":null,"other":2}' > "$T/cred"; fresh
+grep -q 'counted 18 credits of 360 credits' "$T/out" || fail "kiro rest counted: $(grep counted "$T/out" | tail -1)"
+# a call that reports no credits counts at 15, never 0
+rm -rf "$ED2"; echo '{"credits":null}' > "$T/cred"; fresh
 kiro --judges amazon-ergo --probe --foreground || fail "kiro unknown-cost probe exit: $(tail -3 "$T/out")"
-grep -q 'counted 19 credits of 45 credits' "$T/out" || fail "an unknown cost not counted at 15: $(grep counted "$T/out" | tail -1)"
+grep -q 'counted 15 credits of 15 credits' "$T/out" || fail "an unknown cost not counted at 15: $(grep counted "$T/out" | tail -1)"
 kiro --judges amazon-ergo --cap 360 --foreground || fail "kiro unknown-cost rest exit"
-grep -q 'counted 57 credits of 360 credits' "$T/out" || fail "unknown costs not counted at 15 each: $(grep counted "$T/out" | tail -1)"
-# a failed call and a call over 15 credits each stop the probe, with no probe-ok and no judged mark
-for t in '{"credits":6,"ok":false,"other":2}:a live call failed' '{"credits":15.5,"other":2}:over the ceiling 15'; do
-  rm -rf "$ED2"; fresh; echo "${t%:*}" > "$T/cred"
+grep -q 'counted 45 credits of 360 credits' "$T/out" || fail "unknown costs not counted at 15 each: $(grep counted "$T/out" | tail -1)"
+# a failed call, a call over 15 credits, and a stored judge asked live each stop the probe, with no probe-ok and no judged mark
+for t in '{"credits":6,"ok":false}:a live call failed' '{"credits":15.5}:over the ceiling 15' '{"credits":6}:asked live'; do
+  rm -rf "$ED2"; fresh; echo "${t%:*}" > "$T/cred"; case "$t" in *asked\ live) touch "$T/anchor-live" ;; esac
   kiro --judges amazon-ergo --probe --foreground; rc=$?
   { [ "$rc" != 0 ] && grep -q "${t##*:}" "$T/out" && [ ! -e "$ED2/probe-ok" ] && [ ! -e "$ED2/runs/A/t1/vanilla/r1.judged" ]; } || fail "kiro stop '${t##*:}': rc $rc: $(tail -3 "$T/out")"
 done
-# the cap: with the probe done, an item whose worst case (45) does not fit what is left does not start
-rm -rf "$ED2"; fresh; mkdir -p "$ED2"; touch "$ED2/probe-ok"; echo '{"credits":6,"other":2}' > "$T/cred"
-kiro --judges amazon-ergo --cap 50 --foreground; rc=$?
+# the cap: with the probe done, an item whose worst case (15) does not fit what is left does not start
+rm -rf "$ED2"; fresh; mkdir -p "$ED2"; touch "$ED2/probe-ok"; echo '{"credits":6}' > "$T/cred"
+kiro --judges amazon-ergo --cap 20 --foreground; rc=$?
 [ "$rc" = 4 ] && grep -q 'CAP STOP' "$T/out" && [ "$(paid)" = 1 ] || fail "kiro cap stop: rc $rc paid $(paid)"
 grep -q 'PARTIAL' "$ED2/table.md" || fail "the kiro partial table is not marked"
 rm -rf "$ED2" "$T/cred"

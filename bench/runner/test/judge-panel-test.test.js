@@ -12,7 +12,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
 const { counted, countedCredits, creditGuard, tokenGuard } = require('../../ops/prompt-fixes/rejudge.js');
-const { items, storedPromptKb, tableRows, barLine, listedLine } = require('../../ops/rating-sheet/panel-test.js');
+const { items, storedPromptKb, tableRows, barLine, listedLine, seedStored } = require('../../ops/rating-sheet/panel-test.js');
 
 const OPS = path.join(__dirname, '..', '..', 'ops');
 const sh = (body) => spawnSync('sh', ['-c', `. "${path.join(OPS, 'lib.sh')}"; ${body}`], { encoding: 'utf8' });
@@ -120,6 +120,39 @@ test('creditGuard: a failed call or a call over the ceiling is a violation; a st
     const bad = creditGuard(dir, SINCE, ['amazon-ergo', 'gpt-5.6-luna', 'deepseek-3.2'], [], 15).join('\n');
     assert.match(bad, /gpt-5\.6-luna: a live call failed/);
     assert.match(bad, /deepseek-3\.2: a call cost 16 credits/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// Ergo on kiro-cli takes its two third-family judges from the stored panel (owner, 2026-12-04): their stored replies are copied into
+// the run copy's judge cache under the kiro key, so the judge command serves them from the cache (credits 0) and never calls them.
+test('seedStored: a stored reply is served by the kiro cache key for the same judge, prompt and view parts; other judges are not copied', () => {
+  const { hasCachedReply } = require('../../judge/model.js');
+  const dir = mkScratch('panel-seed-');
+  try {
+    const src = path.join(dir, 'stored'); const dst = path.join(dir, 'copy');
+    fs.mkdirSync(path.join(src, 'judge', 'cache'), { recursive: true });
+    const entry = (model, prompt, extra = {}) => ({ model, promptSha: 'salted-sha', prompt, response: `{"from":"${model}"}`, credits: 0, latencyMs: 9, backend: 'opencode', bedrockModelId: `b.${model}`, usd: 0.01, ...extra });
+    fs.writeFileSync(path.join(src, 'judge', 'cache', 'a.json'), JSON.stringify(entry('gpt-5.6-luna', 'PROMPT-1')));
+    fs.writeFileSync(path.join(src, 'judge', 'cache', 'b.json'), JSON.stringify(entry('deepseek-3.2', 'PROMPT-1', { cacheParts: ['view:read', 'sha:1'], viewRecord: { reads: 2 } })));
+    fs.writeFileSync(path.join(src, 'judge', 'cache', 'c.json'), JSON.stringify(entry('qwen3-coder-next', 'PROMPT-1')));
+    const r = seedStored(src, dst, ['gpt-5.6-luna', 'deepseek-3.2']);
+    assert.deepEqual(r, { seeded: 2, skipped: 0 });
+    const cache = path.join(dst, 'judge', 'cache');
+    assert.equal(hasCachedReply(cache, { model: 'gpt-5.6-luna', prompt: 'PROMPT-1' }), true);
+    assert.equal(hasCachedReply(cache, { model: 'deepseek-3.2', prompt: 'PROMPT-1', parts: ['view:read', 'sha:1'] }), true);
+    assert.equal(hasCachedReply(cache, { model: 'gpt-5.6-luna', prompt: 'PROMPT-2' }), false, 'another prompt hash is a miss');
+    assert.equal(hasCachedReply(cache, { model: 'deepseek-3.2', prompt: 'PROMPT-1' }), false, 'other view parts are a miss');
+    assert.equal(hasCachedReply(cache, { model: 'qwen3-coder-next', prompt: 'PROMPT-1' }), false, 'a judge not named is not copied');
+    const seededFiles = fs.readdirSync(cache).map((f) => JSON.parse(fs.readFileSync(path.join(cache, f), 'utf8')));
+    for (const e of seededFiles) {
+      assert.equal(e.reusedFrom.backend, 'opencode');
+      assert.equal(e.reusedFrom.bedrockModelId, `b.${e.model}`);
+      assert.equal(e.credits, 0);
+    }
+    assert.deepEqual(seededFiles.find((e) => e.model === 'deepseek-3.2').viewRecord, { reads: 2 });
+    // a second seed overwrites nothing; the stored cache is left as it was
+    assert.deepEqual(seedStored(src, dst, ['gpt-5.6-luna', 'deepseek-3.2']), { seeded: 0, skipped: 2 });
+    assert.deepEqual(fs.readdirSync(path.join(src, 'judge', 'cache')).sort(), ['a.json', 'b.json', 'c.json']);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

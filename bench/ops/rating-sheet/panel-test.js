@@ -6,6 +6,7 @@
 // large each stored judge prompt is, and the table of candidate judges against the owner's and Fable's ratings. It calls
 // no model and writes nothing. Item lines name run folders, which carry the arm: the script reads them, never prints them.
 //   node panel-test.js items KEY                     "ITEM RUN" per sheet item, in item order
+//   node panel-test.js seed STORED_RUN COPY_RUN J1,J2  copies J1,J2's stored replies into COPY_RUN's judge cache under the kiro key
 //   node panel-test.js listed KIRO_BIN MODEL [AUTH_DB]  ok, NOT listed, or not checked: does the kiro-cli list MODEL (chat --list-models)
 //   node panel-test.js size RUN_DIR                  the largest judge prompt stored in RUN_DIR/judge/cache, in KB (0 if none)
 //   node panel-test.js table SHEET_DIR KEY RUNS J1,J2 [STORED]
@@ -110,6 +111,37 @@ function defaultList(kiroBin, authDb) {
   try { return require('../../plugins/kiro-cli/harness.js').listModels(kiroBin, authDb, scratch, [], 'v2', { waitsMs: [] }); } finally { fs.rmSync(scratch, { recursive: true, force: true }); }
 }
 
+/**
+ * Copies the stored replies of `judges` from the run `srcRun` (read only) into the judge cache of the run copy `dstRun`, under the
+ * key the kiro backend reads (judge/model.js cacheFileOf with no salt: the judge model id, the exact prompt and the view's cache
+ * parts). The judge command on the kiro backend then serves those judges from the cache, at 0 credits, and never calls them; a
+ * prompt that differs in one byte, another view, or another judge id is a miss, which the plan sees. Each copy records where it
+ * came from (`reusedFrom`: the stored backend, Bedrock model and file). An entry already in the copy is never overwritten.
+ * Returns { seeded, skipped }.
+ */
+function seedStored(srcRun, dstRun, judges) {
+  const { cacheFileOf } = require('../../judge/model.js');
+  const srcDir = path.join(srcRun, 'judge', 'cache');
+  const dstDir = path.join(dstRun, 'judge', 'cache');
+  let seeded = 0; let skipped = 0;
+  const files = fs.existsSync(srcDir) ? fs.readdirSync(srcDir).filter((f) => f.endsWith('.json') && !f.endsWith('.rejected.json')) : [];
+  for (const f of files) {
+    let e;
+    try { e = JSON.parse(fs.readFileSync(path.join(srcDir, f), 'utf8')); } catch { continue; }
+    if (!judges.includes(e.model) || typeof e.prompt !== 'string' || typeof e.response !== 'string') continue;
+    const parts = Array.isArray(e.cacheParts) && e.cacheParts.length ? e.cacheParts : null;
+    const { sha, file } = cacheFileOf(dstDir, { model: e.model, prompt: e.prompt, parts });
+    if (fs.existsSync(file)) { skipped++; continue; }
+    fs.mkdirSync(dstDir, { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({
+      model: e.model, promptSha: sha, prompt: e.prompt, ...(parts ? { cacheParts: parts } : {}), response: e.response, credits: 0, latencyMs: e.latencyMs,
+      ...(e.viewRecord ? { viewRecord: e.viewRecord } : {}), reusedFrom: { backend: e.backend ?? null, bedrockModelId: e.bedrockModelId ?? null, file: path.join(srcDir, f) },
+    }));
+    seeded++;
+  }
+  return { seeded, skipped };
+}
+
 function main(argv) {
   const at = argv.indexOf('--pack-rev');
   const packRev = at < 0 ? null : argv[at + 1];
@@ -117,6 +149,7 @@ function main(argv) {
   const [cmd, a, b, c, d, e] = argv;
   if (cmd === 'items' && a) { for (const it of items(readJson(a))) console.log(`${it.itemId} ${it.run}`); return 0; }
   if (cmd === 'size' && a) { console.log(storedPromptKb(a)); return 0; }
+  if (cmd === 'seed' && a && b && c) { const r = seedStored(a, b, c.split(',')); console.log(`${r.seeded} seeded, ${r.skipped} there already`); return 0; }
   if (cmd === 'listed' && a && b) { console.log(listedLine(a, b, c || require('../../runner/lib/sandbox.js').defaultAuthDb())); return 0; }
   if (cmd === 'table' && a && b && c && d) {
     const sheet = readJson(path.join(a, 'sheet.json'));
@@ -135,4 +168,4 @@ if (require.main === module) {
   try { process.exitCode = main(process.argv.slice(2)); } catch (e) { console.error(`panel test: ${e.message}`); process.exitCode = 1; }
 }
 
-module.exports = { items, storedPromptKb, recordsOf, tableRows, formatTable, barLine, listedLine, STORED_PANEL };
+module.exports = { items, storedPromptKb, recordsOf, tableRows, formatTable, barLine, listedLine, seedStored, STORED_PANEL };

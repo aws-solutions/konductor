@@ -89,7 +89,7 @@ done
 # credits, read from each call's own report (an unknown cost counts at 15), with no default cap: the owner's approved cap is passed.
 case "$BACKEND" in
   opencode) UNIT=usd; KIND=judge-usd ;;
-  kiro) UNIT=credits; KIND=judge-credits; CAP_MAX=1100; PROBE_CAP=45 ;;   # 45: the three judges of one item at the 15-credit ceiling
+  kiro) UNIT=credits; KIND=judge-credits; CAP_MAX=400; PROBE_CAP=15 ;;   # 15: one candidate call; the third judges are the stored replies (0 credits)
   *) echo "--judge-backend $BACKEND: the backends are opencode and kiro"; exit 64 ;;
 esac
 # amt N: an amount with its unit, as the logs and the plan print it.
@@ -252,6 +252,7 @@ jp_worst_of() {
 # cache missed at run time and the anchor were asked live (Fable, AGREE WITH A LIMIT on a3f231b8c).
 item_worst() {
   local j w=0 z anchors=${2//,/ }; z=$(jp_size_of "$1")
+  [ "$UNIT" = usd ] || anchors=   # credits: the stored replies cost 0 (the plan proves each one hits; a live one stops the step)
   for j in ${CANDIDATES//,/ } $anchors; do w=$(calc "$w + $(jp_worst_of "$j" "$z")"); done
   echo "$w"
 }
@@ -268,8 +269,8 @@ jp_prices_arg() {
 jp_guard() {
   local j l bad
   if [ "$UNIT" = credits ]; then
-    # kiro-cli: a failed call or a call over 15 credits, by the candidate or a third judge (all run live), stops the step.
-    bad=$(node "$RJ_JS" cguard "$OUT" "$(cat "$DB/started-at")" "$CANDIDATES${2:+,$2}" "" "$CREDITS_CEILING") || stop "$1: $bad; nothing more started"
+    # kiro-cli: a failed candidate call, a candidate call over 15 credits, or a stored judge asked live (its stored reply missed) stops the step.
+    bad=$(node "$RJ_JS" cguard "$OUT" "$(cat "$DB/started-at")" "$CANDIDATES" "$2" "$CREDITS_CEILING") || stop "$1: $bad; nothing more started"
     return 0
   fi
   for j in ${CANDIDATES//,/ }; do
@@ -315,6 +316,18 @@ counted() {
 # anchor_of RUN: the stored judge whose call on RUN is cached (bench judge --plan on the stored copy, only read, finds the bundle
 # blind, on PACK_REV, and one call cached of one per candidate plus the stored judge's), printed; else why not, and exit 1.
 # The stored judge is of a family no candidate holds: gpt-6-luna as a candidate rules out the stored gpt-5.6-luna.
+# jp_kiro_plan RUN SET: bench judge --plan on the kiro backend for the candidates and the stored judges SET, read on a scratch copy of
+# the stored run whose cache also holds SET's stored replies under the kiro key; the copy is removed after. Prints the plan.
+jp_kiro_plan() {
+  local tmp out rc=0
+  tmp=$(mktemp -d)
+  copy_run_clean "$STORED/$1" "$tmp/run"
+  node "$PT_JS" seed "$STORED/$1" "$tmp/run" "$2" > /dev/null || { rm -rf "$tmp"; return 1; }
+  out=$(node "$BENCH_JS" judge --run "$tmp/run" --judges "$CANDIDATES,$2" $(jp_judge_args) --plan 2>&1) || rc=$?
+  rm -rf "$tmp"
+  echo "$out"
+  return "$rc"
+}
 anchor_of() {
   local set need ncand out c t
   if [ "$PACK_NAME" != quality ]; then
@@ -327,13 +340,17 @@ anchor_of() {
   ncand=$(echo "${CANDIDATES//,/ }" | wc -w)
   for set in $(anchor_sets); do
     need=$(echo "${set//,/ }" | wc -w)
-    out=$(node "$BENCH_JS" judge --run "$STORED/$1" --judges "$CANDIDATES,$set" $(jp_judge_args) --plan 2>&1) || { echo "bench judge --plan failed: $(echo "$out" | tail -n 1)"; return 1; }
+    if [ "$BACKEND" = kiro ]; then
+      # kiro-cli: the stored replies were cached under the opencode key, so the plan reads a scratch copy of the run whose cache
+      # also holds them under the kiro key (seed). They hit only for the same judge id, prompt and view parts as stored.
+      out=$(jp_kiro_plan "$1" "$set") || { echo "bench judge --plan failed: $(echo "$out" | tail -n 1)"; return 1; }
+    else
+      out=$(node "$BENCH_JS" judge --run "$STORED/$1" --judges "$CANDIDATES,$set" $(jp_judge_args) --plan 2>&1) || { echo "bench judge --plan failed: $(echo "$out" | tail -n 1)"; return 1; }
+    fi
     echo "$out" | grep -q '^arm cues: none' || { echo "arm cues in the bundle"; return 1; }
     echo "$out" | grep -q "revision $PACK_REV" || { echo "not judged on pack $PACK_REV"; return 1; }
     c=$(echo "$out" | sed -n 's/.*already cached: \([0-9]*\) of \([0-9]*\).*/\1/p' | tail -n 1)
     t=$(echo "$out" | sed -n 's/.*already cached: \([0-9]*\) of \([0-9]*\).*/\2/p' | tail -n 1)
-    # kiro-cli: the stored calls were made on the other backend and cannot hit this cache, so the third judges run live and need no cache
-    [ "$BACKEND" = kiro ] && { echo "$set"; return 0; }
     [ -n "$c" ] && [ "${t:-0}" -gt 0 ] && [ "$c" = "$need" ] && [ "$t" = $((ncand + need)) ] && { echo "$set"; return 0; }
   done
   echo "no stored judge's call is cached: the prompt is not the stored one"; return 1
@@ -359,8 +376,8 @@ anchor_sets() {
 third_of() {
   case "$1" in
     '') echo "no third judge: three candidates, every call live" ;;
-    *,*) if [ "$BACKEND" = kiro ]; then echo "live third judges ${1//,/, }"; else echo "cached third judges ${1//,/, }"; fi ;;
-    *) if [ "$BACKEND" = kiro ]; then echo "live third judge $1"; else echo "cached third judge $1"; fi ;;
+    *,*) echo "cached third judges ${1//,/, }$([ "$BACKEND" = kiro ] && echo ' (stored replies, 0 credits)')" ;;
+    *) echo "cached third judge $1$([ "$BACKEND" = kiro ] && echo ' (stored reply, 0 credits)')" ;;
   esac
 }
 # stored_ref: where the table reads the stored panel: the quote-scorer-2 copy when it exists, else the pack rejudge's copy.
@@ -393,6 +410,8 @@ judge_item() {
   # A cap stop is a planned partial end (Fable, 2026-12-01): the items judged so far get their table, the rest are named.
   if ! node -e "process.exit($left >= $w ? 0 : 1)"; then cap_stop "cap: $(amt "$(counted)") counted of $CAP, and $id may cost up to $w; nothing more started"; return "$CAP_PARTIAL_EXIT"; fi
   copy_run_clean "$STORED/$run" "$U"
+  # kiro-cli: the stored third judges' replies go into the copy's cache under the kiro key, so the judge reads them and calls only the candidate
+  [ "$BACKEND" != kiro ] || node "$PT_JS" seed "$STORED/$run" "$U" "$anchor" > /dev/null || stop "$id: the stored replies of $anchor could not be copied; nothing more started"
   at=$(stat -c %s "$U.judge-quality.log" 2> /dev/null || echo 0)
   say "$id: judge (counted $(amt "$(counted)") of $CAP, worst case $w; $(third_of "$anchor"))"
   db_clean_run KONDUCTOR_WS="$KONDUCTOR_WS" JUDGE_LOAD_MAX=4 JUDGE_PAUSE_LOG="$LOG" nice -n 19 node "$BENCH_JS" judge --run "$U" --judges "$CANDIDATES${anchor:+,$anchor}" $(jp_judge_args) --budget-"$UNIT" "$left" >> "$U.judge-quality.log" 2>&1 || rc=$?
@@ -429,7 +448,7 @@ jp_plan() {
   local id run z w hit total=0 all=0 hits=0 calls=0 dropped= panel_set= j fams= nfam
   echo "judge panel test (free plan: nothing written, no model called)"
   echo "judging checkout: $JR at the pin ${PIN:0:9} (pack $PACK_NAME $JUDGE_REV); now $(git -C "$JR" rev-parse --short HEAD 2> /dev/null || echo 'missing: a paid start adds it')$([ -d "$JR" ] && [ "$(git -C "$JR" rev-parse HEAD 2> /dev/null)" != "$PIN" ] && echo '; a paid start moves it by fast-forward when clean and behind')"
-  echo "judges: $CANDIDATES (families $(for j in ${CANDIDATES//,/ }; do printf '%s ' "$(family_of "$j")"; done| sed 's/ $//; s/ /, /g')); $([ "$BACKEND" = kiro ] && echo 'stored judges asked live on kiro-cli as the other families (their stored calls are on another backend)' || { [ "$PACK_NAME" = quality ] && echo 'a stored judge from the cache as the third family (free)'; } || echo 'no stored third judge (new wording: every call live)'); no Anthropic model; output folder $DB"
+  echo "judges: $CANDIDATES (families $(for j in ${CANDIDATES//,/ }; do printf '%s ' "$(family_of "$j")"; done| sed 's/ $//; s/ /, /g')); $([ "$BACKEND" = kiro ] && echo 'two stored judges from the stored panel as the other families (their stored replies, read only, 0 credits, never called)' || { [ "$PACK_NAME" = quality ] && echo 'a stored judge from the cache as the third family (free)'; } || echo 'no stored third judge (new wording: every call live)'); no Anthropic model; output folder $DB"
   why=$(jp_judges_why); [ -z "$why" ] || echo "check: judges: $why (a start would stop)"
   why=$(jp_cost_why); [ -z "$why" ] || echo "check: $why (a start would stop)"
   if [ "$BACKEND" = kiro ]; then
@@ -454,10 +473,9 @@ jp_plan() {
   for j in ${CANDIDATES//,/ } ${panel_set//,/ }; do case " $fams " in *" $(family_of "$j") "*) ;; *) fams="$fams $(family_of "$j")" ;; esac; done
   nfam=$(echo "$fams" | wc -w); fams=${fams# }
   echo "panel: $CANDIDATES${panel_set:+,$panel_set}: $nfam families (${fams// /, }); SR-24 needs at least 3: $([ "$nfam" -ge 3 ] && echo ok || echo 'NOT met, a start would stop')"
-  # one call per candidate per item; on kiro-cli the third judges are live too (the stored calls cannot hit this backend's cache)
-  calls=$((calls / 2 * $(echo "${CANDIDATES//,/ }" $([ "$BACKEND" = kiro ] && echo "${panel_set//,/ }") | wc -w)))
+  calls=$((calls / 2 * $(echo "${CANDIDATES//,/ }" | wc -w)))
   if [ "$UNIT" = credits ]; then
-    echo "calls: $calls live (the candidate and the third judges, on kiro-cli); worst case $(amt "$all") ($CREDITS_CEILING per call: what a call that reports no cost counts at; a call over it stops the step); cap $(amt "$CAP") ($(amt "$CAP_MAX") at most)"
+    echo "calls: $calls live (one per candidate per item, on kiro-cli; the third judges are stored replies, 0 credits); worst case $(amt "$all") ($CREDITS_CEILING per call: what a call that reports no cost counts at; a call over it stops the step); cap $(amt "$CAP") ($(amt "$CAP_MAX") at most)"
     if [ -z "$dropped" ]; then echo "fit: all items fit under $(amt "$CAP")"; else echo "fit: NOT all; dropped:$dropped"; fi
   else
   if [ -z "$ANCHORS" ]; then echo "calls: $calls live (one per candidate per item, none cached); worst case USD $all, every call counted; cap USD $CAP (USD $CAP_MAX at most, never raised)"

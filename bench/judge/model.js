@@ -160,4 +160,4 @@ function withCache(caller, dir, { salt = null, parts = null } = {}) {
   };
 }
 
-module.exports = { makeKiroCaller, makeCmdCaller, withCache, hasCachedReply };
+module.exports = { makeKiroCaller, makeCmdCaller, withCache, hasCachedReply, cacheFileOf };
