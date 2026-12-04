@@ -117,6 +117,12 @@ interface LinkRequest {
   readonly values: LinkDialogValues;
 }
 
+// Who a live-region hold is for: a draft and the text its check reads.
+interface Hold {
+  readonly draft: object;
+  readonly text: string;
+}
+
 /**
  * Whether two steps of the history are the same step. A step with a text a
  * save could write is told by that text: a step restored from the history
@@ -125,12 +131,6 @@ interface LinkRequest {
  * the same draft, so every change to a draft the writer cannot write yet is
  * a step of its own.
  */
-// Who a live-region hold is for: a draft and the text its check reads.
-interface Hold {
-  readonly draft: object;
-  readonly text: string;
-}
-
 const sameStep = (one: RestorePoint, other: RestorePoint) =>
   one.text !== undefined || other.text !== undefined
     ? one.text === other.text
@@ -683,11 +683,16 @@ export function DesignView({
       hold?.draft === state.draft && hold.text === draft.text;
     if (!SETTLED_CHECKS.has(draft.status)) {
       announcedCheck.current = undefined;
+      // The text moved off a hold, so the check that comes back to it later
+      // is a new answer, not the held one.
+      if (heldFor.current?.text !== draft.text) heldFor.current = undefined;
+      if (saidFor.current?.text !== draft.text) saidFor.current = undefined;
       return;
     }
     // The held words and this check answer the same draft, so the words
-    // stay. A later edit makes another draft, which this no longer matches,
-    // and that edit's answer is spoken however long an error has stood.
+    // stay. A later edit makes another draft or another text, which this no
+    // longer matches, and that edit's answer is spoken however long an error
+    // has stood.
     // A held check is not spoken, so it is not the last thing said: the
     // next run of this effect, such as the edit that fixes the field, says
     // the status even when no new check started.
@@ -696,7 +701,6 @@ export function DesignView({
       announcedCheck.current = undefined;
       return;
     }
-    heldFor.current = undefined;
     if (isHeld(saidFor.current)) {
       saidFor.current = undefined;
       if (draft.status === 'valid') {
@@ -704,7 +708,6 @@ export function DesignView({
         return;
       }
     }
-    saidFor.current = undefined;
     if (announcedCheck.current === checkWords) return;
     announcedCheck.current = checkWords;
     setAnnouncement(({ count }) => ({ text: checkWords, count: count + 1 }));
