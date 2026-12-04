@@ -713,9 +713,11 @@
 /*
  * Where the run order can be changed, a run-order dot is something to take
  * hold of. The dot keeps its zero height, so an arrow still meets the border
- * of the card, and a box around it takes the pointer instead. The box sits
- * mostly inside the card: just outside it is where the end of the arrow is
- * taken hold of, and the two must not fight over the same pixels.
+ * of the card, and a box around it takes the pointer instead. The box is
+ * placed the same for both dots, so it sits mostly inside the card for the
+ * in dot and mostly outside it for the out dot. Past the box is where the end
+ * of the arrow is taken hold of, and the two must not fight over the same
+ * pixels: `RECONNECT_RADIUS` in view.ts reaches beyond both.
  */
 .react-flow .wf-port-join::after {
   position: absolute;
