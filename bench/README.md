@@ -122,6 +122,44 @@ loads at the right time. bench refuses to give a verdict it cannot back. A perso
 
 ---
 
+## 🧰 Skill tests (from feat/skill-benchmark)
+
+Michael Lin's skill benchmark lives in `scripts/bench/` (its own [README](../scripts/bench/README.md)). It asks one
+question: does a skill make an agent's answers better? It runs each frozen task with and without the skill, and three
+judges score each answer. Run these from the repository root. Each command below is free, and each was run on this
+branch.
+
+```bash
+# His driver. `plan` prices a run offline; `next` and `report` read the files on disk. Nothing is spent.
+node scripts/bench/bench.js plan --skills code-review --config bench/config.example.json
+node scripts/bench/bench.js --help                   # plan, next, report, cost-profile, trim
+
+# The baseline check: every file against MANIFEST.json, no secrets, every skill valid.
+node scripts/bench/baseline-manifest.js check
+
+# His tests (no network, no model; `make bench-check` runs the same files):
+node --test tests/scripts/bench/*.test.js
+```
+
+A live run (`next` names each job) calls Bedrock and costs USD, so it needs your approval and a cap first; see
+[Safety and caps](docs/safety-and-caps.md). `trim --dry-run` prints which tasks a trusted run would drop and writes
+nothing.
+
+**Where the files are.** Both benches read one baseline store, `bench/baselines/`: `<skill>/rules.json`,
+`tasks-<batch>.json` (the full task bank), the buckets file beside it, `MANIFEST.json` for the hashes, and
+`selection.json` for skills with a selection test. A trim is recorded in `<skill>/kept-<batch>.json`: the ids it kept.
+His driver runs the kept tasks (`plan` shows 6 and 5 for `code-review`), and the tasks file is not rewritten, so the
+full bank stays. The validator is `cap/baselineformats.js`, and his `scripts/bench/lib/formats.js` is the same module.
+
+**The same job in `cap/`.** Keep or prune a skill is `node bench/runner/bench.js cap keep-prune --skill NAME --run
+stub-ID --out DIR` (stub data, free; it reads the baseline from the shared store and today counts the full bank, 16 of
+16 tasks for `code-review`). The selection test is `cap select --skill NAME --run stub-ID --out DIR`, and a draft
+baseline is checked and frozen with `cap baseline-sign` and `cap baseline-freeze`. His `plan` and `report` have no `cap`
+twin yet: `cap skill-plan` plans a study over many skills, which is a different question. D-369 in [DEBT.md](DEBT.md)
+lists the modules that are still two copies.
+
+---
+
 ## 📖 Words you will meet
 
 | Word | What it means |
