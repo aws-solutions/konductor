@@ -12,16 +12,17 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const PAIRS = [
-  // [his module, the one implementation]
+  // [the path that re-exports, the one implementation]; the implementation sits where the superset's other code is
   ['scripts/bench/lib/gap-stats.js', 'bench/cap/gapstats.js'],
   ['scripts/bench/lib/sanitize.js', 'bench/cap/sanitize.js'],
   ['scripts/bench/lib/formats.js', 'bench/cap/baselineformats.js'],
+  ['bench/cap/doseladder.js', 'scripts/bench/lib/dose-ladder.js'],
 ];
 
-for (const [his, ours] of PAIRS) {
-  test(`${his} is the one implementation ${ours}`, () => {
-    assert.equal(require(path.join(ROOT, his)), require(path.join(ROOT, ours)));
-    const lines = fs.readFileSync(path.join(ROOT, his), 'utf8').split('\n').filter((l) => l.trim() && !l.trim().startsWith('//'));
-    assert.equal(lines.length, 2, `${his} is a re-export: 'use strict' and one require`);
+for (const [shim, impl] of PAIRS) {
+  test(`${shim} is the one implementation ${impl}`, () => {
+    assert.equal(require(path.join(ROOT, shim)), require(path.join(ROOT, impl)));
+    const lines = fs.readFileSync(path.join(ROOT, shim), 'utf8').split('\n').filter((l) => l.trim() && !l.trim().startsWith('//'));
+    assert.equal(lines.length, 2, `${shim} is a re-export: 'use strict' and one require`);
   });
 }
