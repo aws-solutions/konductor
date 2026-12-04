@@ -51,12 +51,14 @@ const CONTEXT_STAGE_OF_STEP: &[(&str, &str)] = &[
     ("4", "synthesize"),
 ];
 
-/// A rule a step reaches a stage with, but in a weaker form than its SOP writes it, and the words the port's own
-/// header has to carry so the relaxation is written down rather than read off the file. A step is mapped, left out,
-/// or mapped and listed here.
-const CONTEXT_RELAXED: &[(&str, &str)] = &[(
+/// A rule a step reaches a stage with, but in a weaker form than its SOP writes it: the step, the words the port's
+/// own header has to carry so the relaxation is written down rather than read off the file, and the rule as the SOP
+/// writes it, so a reworded SOP fails here instead of leaving the header quoting a rule nobody holds. A step is
+/// mapped, left out, or mapped and listed here.
+const CONTEXT_RELAXED: &[(&str, &str, &str)] = &[(
     "2",
     "Step 2's \"MUST NOT proceed to synthesis without answering all questions\" is relaxed here",
+    "You MUST NOT proceed to synthesis without answering all questions",
 )];
 
 /// Each step `k-context-gathering` leaves out, and why. A step is here or in `CONTEXT_STAGE_OF_STEP`, never in
@@ -321,13 +323,18 @@ fn every_step_of_the_context_sop_reaches_a_stage_or_is_left_out_with_a_reason() 
 fn a_step_the_context_port_relaxes_is_written_down_rather_than_read_as_fully_ported() {
     let text = port_text(CONTEXT);
     let header = header_prose(&text);
+    let sop = sop_text(CONTEXT);
 
-    for (step, said) in CONTEXT_RELAXED {
+    for (step, said, rule) in CONTEXT_RELAXED {
         assert!(
             CONTEXT_STAGE_OF_STEP
                 .iter()
                 .any(|(number, _)| number == step),
             "step {step} of {CONTEXT} is relaxed, not left out, so it still maps to a stage",
+        );
+        assert!(
+            sop.contains(rule),
+            "the SOP still writes the rule step {step} relaxes: {rule}",
         );
         assert!(
             header.contains(said),

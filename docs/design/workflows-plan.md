@@ -500,15 +500,17 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   dropped. Gathering runs on `k-developer` and the three stages that judge what was gathered run on `k-architect`, which
   is the agent Step 3 escalates to. No stage of either port declares `outcome`, for the reason 11a gives.
   The canvas stub serves both ports' text for their Library rows, with a test holding each embedded copy
-  byte-identical to its file, and the Library now advertises every ported SOP as a ready row and the recipes that are
-  still waiting as planned rows, each planned row with one sentence saying what it waits for. `about-konductor` and
+  byte-identical to its file, and the stub's Library advertises every ported SOP as a ready row and the recipes that
+  are still waiting as planned rows, each planned row with one sentence saying what it waits for. `about-konductor` and
   `k-delegate` are not advertised: neither is a workflow.
   `core/tests/library_search_ports.rs` holds each SOP's steps to a stage, to a written reason, or to a listed
   relaxation its port's header has to carry, holds every stage to an agent that can write and to declaring and
   referencing its own outputs, holds each scoped search to reading the scope and writing its status line, holds both
   documentation stages to the AWS documentation and away from the open web, holds the context summary to carrying what
-  the left-out step gated on, and holds each stage prompt to a golden file. It touches no engine source. Left for the
-  engine: the same list 11a leaves, for these two files.
+  the left-out step gated on, and holds each stage prompt to a golden file. Each port has a row in
+  `adapters/src/shipped.rs`, so the engine builds its file into the binary and finds it as `library/<name>`, and this
+  build reports the row as planned until it can read every key of the file. Left for the engine: 11a's list without
+  building the file in and reaching it from the lookup, for these two files.
   `library/k-pre-cr-critique` is written too, as `workflow-engine/library/k-pre-cr-critique.yml` (six stages: resolve,
   gather, critique, resolve-issues, finalize, present). Every stage runs on `k-developer`: the SOP is its own, and it
   asks for no independent checker, so the port does not split the personas the way the review port does. The SOP stops
@@ -522,10 +524,12 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   a stage, holds the port to its agent, holds the declared outputs and the references that read them, holds the scope
   line to reaching the last stage, holds every stage to the SOP's read-only rule, holds the critique document to the
   SOP's own template lines, and holds each stage prompt to a golden file. The canvas stub serves the port's text for one
-  new ready Library row, with a test that holds the embedded copy byte-identical to its file. Left for the engine: build
-  the file into the binary under `library/<name>`, raise `BUILD_SLICE` past 3a so its `params.<name>`,
-  `stages[].outputs` and `stages[].done_when` are honored rather than reported as `NOT_SUPPORTED_BY_THIS_BUILD`, and run
-  it on the fake and the real harnesses, including a critique run over 500 lines.
+  new ready Library row, with a test that holds the embedded copy byte-identical to its file, and it has a row in
+  `adapters/src/shipped.rs`, so the engine builds the file into the binary and finds it as `library/<name>` and reports
+  the row as planned until it can read every key. Left for the engine: raise `BUILD_SLICE` past 3a so its
+  `params.<name>`, `stages[].outputs` and `stages[].done_when` are honored rather than reported as
+  `NOT_SUPPORTED_BY_THIS_BUILD`, and run it on the fake and the real harnesses, including a critique run over 500
+  lines.
   `k-code-cleanup` was ported alongside it and stays a planned Library row. It is the first port that would change
   source files, and the only thing limiting what it changes was its own prompts: shipped recipes run without a trust
   prompt, on Claude every tool in `k-developer`'s list is pre-approved, and `intent.writes` is a later slice that takes
@@ -542,16 +546,21 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   section headings are pinned, four of them the SOP's own, because the verification port reads the success criteria
   out of that file.
   `workflow-engine/library/k-verify.yml` runs six `k-developer` stages, pre-check, build, tests, lint, manual and
-  evidence. Step 5, CDK verification, is left out: it runs only on a project that holds CDK code and no key decides
-  whether a stage runs, and its commands execute the CDK app and reach an AWS account, which the SOP will not allow
-  without a confirmation the format cannot ask for. The evidence stage records those three commands as not run, with
-  the reason, which is what the SOP's own report shape asks for. It is the first port with `intent.accept[].run`: four
+  evidence. Of Step 5, CDK verification, only the confirmed path is left out: `cdk synth`, `cdk ls` and `cdk diff`
+  execute the CDK app and reach an AWS account, which the SOP will not allow without a confirmation the format cannot
+  ask for, and the evidence stage records those three commands as not run, with the reason, which is what the SOP's
+  own report shape asks for. The evidence stage carries the step's no-confirmation path, which runs no CDK command:
+  validate an existing `cdk.out/` template, or read the stacks and the constructs where there is none, and flag any
+  unexpected stack change, each with a line of its own in the final checklist. The step's "only on a project that
+  holds CDK infrastructure code" condition stays in prose, because no key decides whether a stage runs. It is the first port with `intent.accept[].run`: four
   argv checks, each reading with `grep` a one-line status file that its stage declares as an output. The build, test
   and lint commands come from the project's own manifests and wrappers at run time, while an argv holds no reference
   and is fixed when the port is written, so the stage runs the command it detected and the check reads the line it
   wrote. Each of those stages keeps its log in a second output, so a failure quoted in a log cannot match the line a
-  check tests. The four checks are the SOP's four "MUST NOT proceed" gates: a stage whose `done_when` check fails is
-  blocked and halts the run, so a failed build stops the run before the tests. A check in `intent.accept` has no
+  check tests. Each check greps a line the judged stage wrote about its own work, so the gates hold the status the
+  stage reports for itself and nothing in the port builds, tests or lints anything. The four are the SOP's four
+  "MUST NOT proceed" gates: a stage whose `done_when` check fails is blocked and halts the run, so a stage that
+  reports a failed build halts the run before the tests. A check in `intent.accept` has no
   freshness rule, and the runner's rule for an unchanged declared output is what stops a status line left by an
   earlier run from carrying a stage. The lint check passes on `lint: skipped` as well, because the SOP counts a
   project with no linter as skipped and not as failed. Step 6's manual verification has no gate between stages and no
@@ -560,9 +569,11 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   each port to the agent its SOP asks for, holds every stage to marking what it reads as content and to reading an
   earlier stage's declared output, reads each pinned report heading out of the SOP that writes it rather than copying
   it, holds every gate of the verification SOP to a check whose status file its own stage declares, and holds each
-  stage prompt to a golden file. It touches no engine source. The canvas stub serves both ports' text for two more
-  ready Library rows, each held byte-identical to its file by its own test. Left for the engine: build both files into
-  the binary, raise `BUILD_SLICE` past 3a so their `params.<name>`, `stages[].outputs`, `stages[].done_when` and
+  stage prompt to a golden file. The canvas stub serves both ports' text for two more ready Library rows, each held
+  byte-identical to its file by its own test, and each port has a row in `adapters/src/shipped.rs`, so the engine
+  builds both files into the binary and finds each as `library/<name>` and reports the rows as planned until it can
+  read every key. Left for the engine: raise `BUILD_SLICE` past 3a so their `params.<name>`, `stages[].outputs`,
+  `stages[].done_when` and
   `intent.accept[].run` are honored rather than reported as `NOT_SUPPORTED_BY_THIS_BUILD`, run the argv checks for
   real, which needs `grep` on the host's PATH, and run both ports on the fake and the real harnesses, including a
   verification run whose build fails and halts before the tests. The golden files then gain the `Files this stage must
