@@ -183,7 +183,7 @@ fn builtin_rows() -> Vec<Row> {
             stem: "k-comprehensive-search".to_string(),
             title: "Comprehensive search".to_string(),
             summary:
-                "Search the codebase and the external documentation for a term and every variation of it."
+                "Search the codebase and the AWS documentation for a term and every variation of it."
                     .to_string(),
             waits: None,
             text: Some(COMPREHENSIVE_SEARCH.to_string()),

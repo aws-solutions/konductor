@@ -44,7 +44,7 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
     name: 'library/k-comprehensive-search',
     title: 'Comprehensive search',
     summary:
-      'Search the codebase and the external documentation for a term and every variation of it.',
+      'Search the codebase and the AWS documentation for a term and every variation of it.',
     status: 'ready',
     text: COMPREHENSIVE_SEARCH_TEXT,
   },

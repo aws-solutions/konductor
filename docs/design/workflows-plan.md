@@ -500,15 +500,17 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   dropped. Gathering runs on `k-developer` and the three stages that judge what was gathered run on `k-architect`, which
   is the agent Step 3 escalates to. No stage of either port declares `outcome`, for the reason 11a gives.
   The canvas stub serves both ports' text for their Library rows, with a test holding each embedded copy
-  byte-identical to its file, and the Library now advertises every ported SOP as a ready row and seven more as
+  byte-identical to its file, and the stub's Library advertises every ported SOP as a ready row and seven more as
   planned rows, each planned row with one sentence saying what it waits for. `about-konductor` and `k-delegate` are not
   advertised: neither is a workflow.
   `core/tests/library_search_ports.rs` holds each SOP's steps to a stage, to a written reason, or to a listed
   relaxation its port's header has to carry, holds every stage to an agent that can write and to declaring and
   referencing its own outputs, holds each scoped search to reading the scope and writing its status line, holds both
   documentation stages to the AWS documentation and away from the open web, holds the context summary to carrying what
-  the left-out step gated on, and holds each stage prompt to a golden file. It touches no engine source. Left for the
-  engine: the same list 11a leaves, for these two files.
+  the left-out step gated on, and holds each stage prompt to a golden file. Each port has a row in
+  `adapters/src/shipped.rs`, so the engine builds its file into the binary and finds it as `library/<name>`, and this
+  build reports the row as planned until it can read every key of the file. Left for the engine: 11a's list without
+  building the file in and reaching it from the lookup, for these two files.
 - **The ports still to write:** `k-code-cleanup`, `k-code-review-workflow`, `k-codebase-analysis`, `k-plan`,
   `k-pre-cr-critique`, `k-test-coverage-review` and `k-verify` are ready to port. The seven planned Library rows wait
   on slices 4, 5, 7, 12 and 13, as their rows say.
