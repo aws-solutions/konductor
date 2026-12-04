@@ -60,15 +60,34 @@ function recordsOf(sheet, key, judges, runsRoot, requireJudged = Boolean(runsRoo
  * fable: {...} }. A judge with no paired rating has null figures. `candidatePack` reads the candidates on another pack
  * revision (a rescore under new wording); the stored panel stays on the sheet's pack, so the table shows both.
  */
-function tableRows({ sheet, fable, key, runsRoot, candidates, stored, storedRoot = null, candidatePack = sheet.pack }) {
+function tableRows({ sheet, fable, key, runsRoot, candidates, stored, storedRoot = null, candidatePack = sheet.pack, exclude = [] }) {
   const rows = [];
   for (const [role, judges, root, requireJudged, pack] of [['candidate', candidates, runsRoot, true, candidatePack], ['stored panel', stored, storedRoot, false, sheet.pack]]) {
     const recs = recordsOf(sheet, key, judges, root, requireJudged, pack);
+    for (const itemId of exclude) recs[itemId] = [];   // `exclude`: items left out of every number (an unblinded item)
     const vsOwner = scoreSheet({ sheet, records: recs }).judges;
     const vsFable = scoreSheet({ sheet: fable, records: recs }).judges;
     for (const j of judges) rows.push({ judge: j, family: familyOf(j), role, owner: vsOwner[j] ?? null, fable: vsFable[j] ?? null });
   }
   return rows;
+}
+
+/**
+ * The items whose other judges in the candidates' run copy (the stored third judges the panel test seated beside them) are not
+ * the usual set, the one most items have: [{ itemId, panel: [judges] }], in item order. Only items with a `.judged` mark count.
+ */
+function oddPanels({ key, runsRoot, candidates }) {
+  const sets = [];
+  for (const it of items(key)) {
+    const f = path.join(runsRoot, it.run, 'judgments-quality.json');
+    if (!fs.existsSync(path.join(runsRoot, `${it.run}.judged`)) || !fs.existsSync(f)) continue;
+    const others = [...new Set(readJson(f).records.map((r) => r.judge).filter((j) => !candidates.includes(j)))].sort();
+    sets.push({ itemId: it.itemId, panel: others });
+  }
+  const count = new Map();
+  for (const s of sets) count.set(s.panel.join(','), (count.get(s.panel.join(',')) ?? 0) + 1);
+  const usual = [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  return sets.filter((s) => s.panel.join(',') !== usual);
 }
 
 const pct = (v) => (v === null || v === undefined ? 'n/a' : `${Math.round(v * 100)}%`);
@@ -143,9 +162,11 @@ function seedStored(srcRun, dstRun, judges) {
 }
 
 function main(argv) {
-  const at = argv.indexOf('--pack-rev');
-  const packRev = at < 0 ? null : argv[at + 1];
-  if (at >= 0) argv = [...argv.slice(0, at), ...argv.slice(at + 2)];
+  // flag NAME: the value after --NAME, taken out of argv, or null
+  const flag = (name) => { const at = argv.indexOf(`--${name}`); if (at < 0) return null; const v = argv[at + 1]; argv = [...argv.slice(0, at), ...argv.slice(at + 2)]; return v; };
+  const packRev = flag('pack-rev');
+  const exclude = (flag('exclude') ?? '').split(',').filter(Boolean);
+  const note = flag('note');
   const [cmd, a, b, c, d, e] = argv;
   if (cmd === 'items' && a) { for (const it of items(readJson(a))) console.log(`${it.itemId} ${it.run}`); return 0; }
   if (cmd === 'size' && a) { console.log(storedPromptKb(a)); return 0; }
@@ -154,10 +175,19 @@ function main(argv) {
   if (cmd === 'table' && a && b && c && d) {
     const sheet = readJson(path.join(a, 'sheet.json'));
     const fable = readJson(path.join(a, 'sheet-fable.json'));
-    const rows = tableRows({ sheet, fable, key: readJson(b), runsRoot: c, candidates: d.split(','), stored: STORED_PANEL, storedRoot: e ?? null, candidatePack: packRev ?? sheet.pack });
-    console.log(`pack ${sheet.pack}${packRev ? `; candidates judged on pack ${packRev}` : ''}; candidates read from ${c}; the stored panel from ${e ?? 'the pack rejudge'}`);
+    const key = readJson(b);
+    const args = { sheet, fable, key, runsRoot: c, candidates: d.split(','), stored: STORED_PANEL, storedRoot: e ?? null, candidatePack: packRev ?? sheet.pack };
+    const rows = tableRows({ ...args, exclude });
+    console.log(`pack ${sheet.pack}${packRev ? `; candidates judged on pack ${packRev}` : ''}; candidates read from ${c}; the stored panel from ${e ?? 'the pack rejudge'}${exclude.length ? `; left out of the numbers: ${exclude.join(', ')}` : ''}`);
     console.log(formatTable(rows));
-    if (packRev) console.log(`\n${barLine(rows)}`);
+    if (exclude.length) {
+      const fig = (r) => `${r.judge}: ${r.owner?.n ?? 0} ratings vs owner, agreement ${pct(r.owner?.agreement)}, kappa vs owner ${k2(r.owner?.kappa)}; agreement vs Fable ${pct(r.fable?.agreement)}, kappa vs Fable ${k2(r.fable?.kappa)}`;
+      console.log(`\nwith ${exclude.join(', ')} (flagged): ${tableRows(args).filter((r) => r.role === 'candidate').map(fig).join('; ')}`);
+    }
+    const odd = oddPanels({ key, runsRoot: c, candidates: args.candidates });
+    if (odd.length) console.log(`\npanels other than the usual: ${odd.map((o) => `${o.itemId}: panel: ${o.panel.map((j) => familyOf(j) ?? j).join(', ')}`).join('; ')}`);
+    if (packRev || exclude.length || note) console.log(`\n${barLine(rows)}`);
+    if (note) console.log(`\nresult note: ${note}`);
     return 0;
   }
   console.error('usage: panel-test.js items KEY | size RUN_DIR | table SHEET_DIR KEY RUNS J1,J2 [STORED] [--pack-rev REV]');
@@ -168,4 +198,4 @@ if (require.main === module) {
   try { process.exitCode = main(process.argv.slice(2)); } catch (e) { console.error(`panel test: ${e.message}`); process.exitCode = 1; }
 }
 
-module.exports = { items, storedPromptKb, recordsOf, tableRows, formatTable, barLine, listedLine, seedStored, STORED_PANEL };
+module.exports = { items, storedPromptKb, recordsOf, tableRows, oddPanels, formatTable, barLine, listedLine, seedStored, STORED_PANEL };

@@ -130,6 +130,10 @@ REGION=us-east-1
 # never the kiro-cli on PATH, which is not touched.
 KIRO_BIN=${JP_KIRO_BIN:-/var/tmp/k2x2/bin/kiro-cli-3.7.0/kiro-cli}
 KIRO_SHA=${JP_KIRO_SHA:-0ce273779a370e22d5ea1809a373d320c64c00dba0409a0ed9e9def2ab587874}
+# The Ergo calibration table (Fable on cf1ad4eb1, 2026-12-04): item-01 was seen unblinded, so it runs (it is the probe) but is left out
+# of the numbers and shown flagged; the result line records the system-prompt gap of the stored third judges.
+TABLE_EXTRA=()
+[ "$BACKEND" = kiro ] && TABLE_EXTRA=(--exclude item-01 --note "system prompt: Ergo on kiro-cli has none; the stored third judges were made with the opencode one-line judge system prompt (the judge prompt, schema and checks are the same)")
 CREDITS_CEILING=15   # one kiro-cli judge call: the owner's rule counts an unknown cost at 15 credits, and a known one over it stops the step
 LARGE_KB=500
 S=${S:-/var/tmp/konductor-prompt-fix-v4}
@@ -437,7 +441,7 @@ jp_run_all() {
   left_items=$(items | while read -r id run; do [ -e "$OUT/$run.judged" ] || echo "$id"; done | paste -sd, - | sed 's/,/, /g')
   {
     [ -z "$CAP_STOP" ] || { echo "PARTIAL: $n of $(items | wc -l) items; not run: $left_items ($CAP_STOP)"; echo; }
-    node "$PT_JS" table "$SHEET" "$KEY" "$OUT" "$CANDIDATES" "$(stored_ref)" $([ "$PACK_NAME" = quality ] || echo --pack-rev "$JUDGE_REV") && echo && echo "$FOLDER_WARN"
+    node "$PT_JS" table "$SHEET" "$KEY" "$OUT" "$CANDIDATES" "$(stored_ref)" $([ "$PACK_NAME" = quality ] || echo --pack-rev "$JUDGE_REV") "${TABLE_EXTRA[@]}" && echo && echo "$FOLDER_WARN"
   } > "$DB/table.md" || stop "the table failed"
   say "panel test: $n items judged; counted $(amt "$(counted)") of $(capt "$CAP")$([ "$UNIT" = usd ] && echo " (real $(node "$RJ_JS" spent "$OUT" "$(cat "$DB/started-at")"))"); table: $DB/table.md"
   cat "$DB/table.md"

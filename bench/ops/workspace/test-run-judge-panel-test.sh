@@ -419,6 +419,9 @@ grep -qF 'measured.txt line to add: amazon-ergo judge-credits small' "$T/out" ||
 kiro --judges amazon-ergo --cap 360 --foreground || fail "kiro rest exit: $(tail -3 "$T/out")"
 ergo_k 3
 grep -q 'counted 18 credits of 360 credits' "$T/out" || fail "kiro rest counted: $(grep counted "$T/out" | tail -1)"
+# the table (Fable on cf1ad4eb1): item-01 runs (the probe) but is left out of Ergo's numbers and shown flagged; the result line
+# records the system-prompt gap of the stored third judges
+for s in 'left out of the numbers: item-01' 'with item-01 (flagged): amazon-ergo:' 'result note: system prompt: Ergo on kiro-cli has none; the stored third judges were made with the opencode one-line judge system prompt'; do grep -qF "$s" "$ED2/table.md" || fail "the kiro table lacks '$s': $(cat "$ED2/table.md")"; done
 # a call that reports no credits counts at 15, never 0
 rm -rf "$ED2"; echo '{"credits":null}' > "$T/cred"; fresh
 kiro --judges amazon-ergo --probe --foreground || fail "kiro unknown-cost probe exit: $(tail -3 "$T/out")"

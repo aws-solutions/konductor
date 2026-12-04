@@ -12,7 +12,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
 const { counted, countedCredits, creditGuard, tokenGuard } = require('../../ops/prompt-fixes/rejudge.js');
-const { items, storedPromptKb, tableRows, barLine, listedLine, seedStored } = require('../../ops/rating-sheet/panel-test.js');
+const { items, storedPromptKb, tableRows, barLine, listedLine, seedStored, oddPanels } = require('../../ops/rating-sheet/panel-test.js');
 
 const OPS = path.join(__dirname, '..', '..', 'ops');
 const sh = (body) => spawnSync('sh', ['-c', `. "${path.join(OPS, 'lib.sh')}"; ${body}`], { encoding: 'utf8' });
@@ -196,6 +196,48 @@ test('the table pairs each candidate with the owner and with Fable, with its pas
     const sheet = (v) => ({ pack: 'P', items: ['item-01', 'item-02'].map((itemId) => ({ itemId, labels: { c1: { verdict: v }, c2: { verdict: 'fail' } } })) });
     const rows = tableRows({ sheet: sheet('pass'), fable: sheet('partial'), key: { root: dir, items: { 'item-01': { run: 'r1' }, 'item-02': { run: 'r2' } } }, runsRoot: runs, candidates: ['glm-5', 'minimax-m2.5'], stored: [] });
     assert.deepEqual(rows.map((r) => [r.judge, r.family, r.owner.n, r.owner.passRate, r.owner.agreement, r.fable.agreement]), [['glm-5', 'glm', 2, 0.5, 1, 0.5], ['minimax-m2.5', 'minimax', 2, 0, 0.5, 1]]);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// Fable on cf1ad4eb1 (2026-12-04): Ergo's numbers leave out the unblinded item-01 (kappa on the rest and, flagged, on all), the table
+// names the items whose stored third judges are not the usual pair, and the result line records the system-prompt gap.
+test('the Ergo table: --exclude leaves an item out of the main numbers and shows them with it flagged; odd panels and a note are printed', () => {
+  const dir = mkScratch('panel-ergo-table-');
+  try {
+    const runs = path.join(dir, 'runs');
+    const rec = (judge, v) => ({ judge, packRevision: 'P', criteria: [{ id: 'c1', status: 'judged', verdict: v }, { id: 'c2', status: 'judged', verdict: 'fail' }] });
+    const runOf = { 'item-01': 'r1', 'item-02': 'r2', 'item-03': 'r3' };
+    const thirds = { r1: ['gpt-5.6-luna', 'deepseek-3.2'], r2: ['gpt-5.6-luna', 'deepseek-3.2'], r3: ['deepseek-3.2', 'qwen3-coder-next'] };
+    for (const [r, t] of Object.entries(thirds)) {
+      fs.mkdirSync(path.join(runs, r), { recursive: true });
+      // Ergo agrees with the owner on r2 and r3 and not on r1 (the item that is left out)
+      fs.writeFileSync(path.join(runs, r, 'judgments-quality.json'), JSON.stringify({ records: [rec('amazon-ergo', r === 'r1' ? 'fail' : 'pass'), ...t.map((j) => rec(j, 'pass'))] }));
+      fs.writeFileSync(path.join(runs, `${r}.judged`), '');
+    }
+    const sheet = (v) => ({ pack: 'P', items: Object.keys(runOf).map((itemId) => ({ itemId, labels: { c1: { verdict: v }, c2: { verdict: 'fail' } } })) });
+    const key = { root: dir, items: Object.fromEntries(Object.entries(runOf).map(([i, r]) => [i, { run: r }])) };
+    const base = { sheet: sheet('pass'), fable: sheet('pass'), key, runsRoot: runs, candidates: ['amazon-ergo'], stored: [] };
+    const all = tableRows(base)[0];
+    const kept = tableRows({ ...base, exclude: ['item-01'] })[0];
+    assert.equal(all.owner.n, 6);
+    assert.equal(kept.owner.n, 4);
+    assert.equal(kept.owner.agreement, 1);
+    assert.ok(all.owner.agreement < 1);
+    assert.deepEqual(oddPanels({ key, runsRoot: runs, candidates: ['amazon-ergo'] }), [{ itemId: 'item-03', panel: ['deepseek-3.2', 'qwen3-coder-next'] }]);
+    const out = spawnSync('node', [path.join(OPS, 'rating-sheet', 'panel-test.js'), 'table', path.join(dir, 'sheet'), path.join(dir, 'key.json'), runs, 'amazon-ergo', '--exclude', 'item-01', '--note', 'system prompt: none on kiro-cli; the stored third judges had the opencode one-line prompt'], { encoding: 'utf8', cwd: dir, input: '' });
+    assert.equal(out.status, 1, 'no sheet dir yet');
+    fs.mkdirSync(path.join(dir, 'sheet'));
+    fs.writeFileSync(path.join(dir, 'sheet', 'sheet.json'), JSON.stringify(sheet('pass')));
+    fs.writeFileSync(path.join(dir, 'sheet', 'sheet-fable.json'), JSON.stringify(sheet('pass')));
+    fs.writeFileSync(path.join(dir, 'key.json'), JSON.stringify(key));
+    const ok = spawnSync('node', [path.join(OPS, 'rating-sheet', 'panel-test.js'), 'table', path.join(dir, 'sheet'), path.join(dir, 'key.json'), runs, 'amazon-ergo', '--exclude', 'item-01', '--note', 'system prompt: none on kiro-cli; the stored third judges had the opencode one-line prompt'], { encoding: 'utf8' });
+    assert.equal(ok.status, 0, ok.stderr);
+    assert.match(ok.stdout, /left out of the numbers: item-01/);
+    assert.match(ok.stdout, /\| amazon-ergo \| ergo \| candidate \| 4 \|/);
+    assert.match(ok.stdout, /with item-01 \(flagged\): amazon-ergo: 6 ratings vs owner, agreement 83%, kappa vs owner [-0-9.n/a]+; agreement vs Fable 83%, kappa vs Fable [-0-9.n/a]+/);
+    assert.match(ok.stdout, /item-03: panel: deepseek, qwen/);
+    assert.match(ok.stdout, /^bar \(kappa vs Fable 0\.4 or more/m);
+    assert.match(ok.stdout, /result note: system prompt: none on kiro-cli; the stored third judges had the opencode one-line prompt/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
