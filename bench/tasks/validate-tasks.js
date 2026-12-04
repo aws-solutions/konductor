@@ -242,6 +242,51 @@ function validateTriggerShape(file, t) {
   }
 }
 
+/** Checks one entry of a task's checks array: its type, path, weight, kind and the fields its type needs. `i` is its index, for the messages. */
+function validateCheck(where, c, i) {
+  const at = `${where} checks[${i}]`;
+  const plugin = CHECK_TYPES.includes(c.type) ? null : defaultCheckTypes().plugin(c.type);
+  if (!CHECK_TYPES.includes(c.type) && !plugin) return err(at, `type must be one of ${defaultCheckTypes().ids().join('|')}`);
+  if (plugin) for (const problem of pluginShapeErrors(plugin, c)) err(at, problem);
+  if (c.type !== 'cmd' && c.type !== 'tests' && !isStr(c.path)) err(at, 'path is required');
+  if (c.weight !== undefined && !(typeof c.weight === 'number' && Number.isFinite(c.weight) && c.weight >= 0)) err(at, 'weight must be a number of 0 or more');
+  if (c.kind !== undefined && !['substance', 'format'].includes(c.kind)) err(at, 'kind must be substance or format');
+  if (c.allowAdditions !== undefined && c.type !== 'fixture_unchanged') err(at, 'allowAdditions applies to fixture_unchanged only');
+  if (c.manifest !== undefined && (c.type !== 'tests' || c.manifest !== true)) err(at, 'manifest: true applies to tests checks only');
+  if (c.type === 'labelled_findings' && !(isInt(c.min) && c.min >= 1)) err(at, 'min must be an integer >= 1');
+  if (['contains', 'not_contains', 'min_matches'].includes(c.type)) {
+    if (!isStr(c.pattern)) err(at, 'pattern is required');
+    else {
+      try { new RegExp(c.pattern, PATTERN_FLAGS); } catch (e) { err(at, `invalid pattern: ${e.message}`); }
+    }
+  }
+  if (c.type === 'min_matches' && !(isInt(c.min) && c.min >= 1)) err(at, 'min must be an integer >= 1');
+  if (c.type === 'cmd') {
+    if (!isStr(c.cmd)) err(at, 'cmd is required');
+    if (!isInt(c.expectExit)) err(at, 'expectExit must be an integer');
+  }
+  if (c.type === 'tests' && c.manifest === true) {
+    if (c.cmd !== undefined || c.min !== undefined) err(at, 'a manifest tests check takes its command and counts from the manifest; cmd and min are not allowed');
+  } else if (c.type === 'tests') {
+    if (!isStr(c.cmd)) err(at, 'cmd is required');
+    if (!(isInt(c.min) && c.min >= 1)) err(at, 'min (the known number of hidden tests) must be an integer >= 1');
+  }
+}
+
+/** Checks the rubric entries of a task: unique ids, a criterion without dashes and a weight from 1 to 3. */
+function validateRubric(where, rubric) {
+  const ids = new Set();
+  (rubric || []).forEach((r, i) => {
+    const at = `${where} rubric[${i}]`;
+    if (!isStr(r.id)) err(at, 'id is required');
+    else if (ids.has(r.id)) err(at, `duplicate rubric id "${r.id}"`);
+    else ids.add(r.id);
+    if (!isStr(r.criterion)) err(at, 'criterion is required');
+    else if (DASHES.test(r.criterion)) err(at, 'criterion contains an em or en dash');
+    if (typeof r.weight !== 'number' || r.weight < 1 || r.weight > 3) err(at, 'weight must be a number from 1 to 3');
+  });
+}
+
 function validateShape(file, t, textOnly = false, rubricMax = 6) {
   if (t.class === 'trigger') return validateTriggerShape(file, t);
   const where = path.basename(file);
@@ -319,45 +364,8 @@ function validateShape(file, t, textOnly = false, rubricMax = 6) {
   if (Array.isArray(t.checks) && DOC_CLASSES.includes(t.class)) {
     need(t.checks.some((c) => c.type === 'min_matches'), 'document task needs at least one min_matches check');
   }
-  (t.checks || []).forEach((c, i) => {
-    const at = `${where} checks[${i}]`;
-    const plugin = CHECK_TYPES.includes(c.type) ? null : defaultCheckTypes().plugin(c.type);
-    if (!CHECK_TYPES.includes(c.type) && !plugin) return err(at, `type must be one of ${defaultCheckTypes().ids().join('|')}`);
-    if (plugin) for (const problem of pluginShapeErrors(plugin, c)) err(at, problem);
-    if (c.type !== 'cmd' && c.type !== 'tests' && !isStr(c.path)) err(at, 'path is required');
-    if (c.weight !== undefined && !(typeof c.weight === 'number' && Number.isFinite(c.weight) && c.weight >= 0)) err(at, 'weight must be a number of 0 or more');
-    if (c.kind !== undefined && !['substance', 'format'].includes(c.kind)) err(at, 'kind must be substance or format');
-    if (c.allowAdditions !== undefined && c.type !== 'fixture_unchanged') err(at, 'allowAdditions applies to fixture_unchanged only');
-    if (c.manifest !== undefined && (c.type !== 'tests' || c.manifest !== true)) err(at, 'manifest: true applies to tests checks only');
-    if (c.type === 'labelled_findings' && !(isInt(c.min) && c.min >= 1)) err(at, 'min must be an integer >= 1');
-    if (['contains', 'not_contains', 'min_matches'].includes(c.type)) {
-      if (!isStr(c.pattern)) err(at, 'pattern is required');
-      else {
-        try { new RegExp(c.pattern, PATTERN_FLAGS); } catch (e) { err(at, `invalid pattern: ${e.message}`); }
-      }
-    }
-    if (c.type === 'min_matches' && !(isInt(c.min) && c.min >= 1)) err(at, 'min must be an integer >= 1');
-    if (c.type === 'cmd') {
-      if (!isStr(c.cmd)) err(at, 'cmd is required');
-      if (!isInt(c.expectExit)) err(at, 'expectExit must be an integer');
-    }
-    if (c.type === 'tests' && c.manifest === true) {
-      if (c.cmd !== undefined || c.min !== undefined) err(at, 'a manifest tests check takes its command and counts from the manifest; cmd and min are not allowed');
-    } else if (c.type === 'tests') {
-      if (!isStr(c.cmd)) err(at, 'cmd is required');
-      if (!(isInt(c.min) && c.min >= 1)) err(at, 'min (the known number of hidden tests) must be an integer >= 1');
-    }
-  });
-  const ids = new Set();
-  (t.rubric || []).forEach((r, i) => {
-    const at = `${where} rubric[${i}]`;
-    if (!isStr(r.id)) err(at, 'id is required');
-    else if (ids.has(r.id)) err(at, `duplicate rubric id "${r.id}"`);
-    else ids.add(r.id);
-    if (!isStr(r.criterion)) err(at, 'criterion is required');
-    else if (DASHES.test(r.criterion)) err(at, 'criterion contains an em or en dash');
-    if (typeof r.weight !== 'number' || r.weight < 1 || r.weight > 3) err(at, 'weight must be a number from 1 to 3');
-  });
+  (t.checks || []).forEach((c, i) => validateCheck(where, c, i));
+  validateRubric(where, t.rubric);
 }
 
 function validateFixtures(used, hardOnly, autonomyOnly = new Set(), root = FIXTURES_DIR, imported = false, complexOnly = new Set()) {
