@@ -4,7 +4,7 @@
  * The shipped critique workflow the stub advertises, embedded as the real
  * server embeds it. It is the text of
  * `workflow-engine/library/k-pre-cr-critique.yml`, byte for byte:
- * `library-critique-ports.test.ts` fails if the two drift apart. Edit the
+ * `library-critique-port.test.ts` fails if the two drift apart. Edit the
  * file and copy it here, never one alone.
  *
  * A shipped source has no `name` key, as the Library rules say: the
