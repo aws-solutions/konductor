@@ -21,6 +21,7 @@ pub mod repo_config;
 pub mod run_events;
 pub mod run_lock;
 pub mod run_store;
+pub mod shipped;
 pub mod terminal;
 pub mod trust_store;
 
@@ -37,10 +38,11 @@ pub use harness_choice::{
 };
 pub use kiro_harness::{kiro_args, KiroHarness};
 pub use launcher::{find_program, SystemLauncher, TimeoutFlavor, NO_TIMEOUT_WARNING};
-pub use lookup::{Found, Located, Lookup, Scope, Skipped};
+pub use lookup::{Found, Located, Lookup, Scope, ShippedName, Skipped};
 pub use repo_config::{config_folders, record_root, scan as scan_repo_config, InstalledFiles};
 pub use run_events::{EventSink, NoEvents};
 pub use run_lock::FileRunLock;
 pub use run_store::{ensure_runs_ignored, FileRunStore};
+pub use shipped::{Entry, Library, Row, Status};
 pub use terminal::StdTerminal;
 pub use trust_store::FileTrustStore;
