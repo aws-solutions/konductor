@@ -522,6 +522,33 @@ function sealResult(result, { harness, ctx, installsWindow, outDir }) {
   return out;
 }
 
+/** postProcess, with a failure recorded in `acc.meta.infraError` instead of thrown. */
+function postProcessNoThrow(args) {
+  try {
+    postProcess(args);
+  } catch (e) {
+    args.acc.meta.infraError = [args.acc.meta.infraError, `post-processing failed: ${e.message}`].filter(Boolean).join(' | ');
+  }
+}
+
+/**
+ * What happens once the agent has exited: the plant run finishes, credentials are removed from the run home, the introspect probe closes
+ * and a tampered live-output file is flagged. Adds to `meta` (flags, tamperedFiles, infraError); never throws on a probe failure.
+ */
+async function afterAgentExit({ plantRun, harness, home, probe, meta, exec }) {
+  if (plantRun) await plantRun.finish();
+  harness.removeCredentials(home);
+  if (probe) {
+    meta.flags.push('introspect');
+    try { await probe.afterExit(); } catch (e) { meta.flags.push('introspectFailed'); process.stderr.write(`[bench] introspect: ${e.message}\n`); }
+  }
+  if (exec?.tamperedFiles?.length) {
+    meta.flags.push('stdioTampered');
+    meta.tamperedFiles = exec.tamperedFiles;
+    meta.infraError = [meta.infraError, `live output replaced by the agent, not moved: ${exec.tamperedFiles.join(', ')}`].filter(Boolean).join(' | ');
+  }
+}
+
 async function executeRun({ arm, task, replicate, ctx, prepared, outDir, inFlightAtStart = null }) {
   const { config } = ctx;
   const harness = harnessFor(arm);
@@ -603,25 +630,9 @@ async function executeRun({ arm, task, replicate, ctx, prepared, outDir, inFligh
         meta.infraError = e.message;
         exec = { timedOut: false, exitCode: null, wallClockMs: null, error: e.message };
       }
-      if (plantRun) await plantRun.finish();
-      harness.removeCredentials(home);
-      if (probe) {
-        meta.flags.push('introspect');
-        try { await probe.afterExit(); } catch (e) { meta.flags.push('introspectFailed'); process.stderr.write(`[bench] introspect: ${e.message}\n`); }
-      }
-      if (exec?.tamperedFiles?.length) {
-        meta.flags.push('stdioTampered');
-        meta.tamperedFiles = exec.tamperedFiles;
-        meta.infraError = [meta.infraError, `live output replaced by the agent, not moved: ${exec.tamperedFiles.join(', ')}`].filter(Boolean).join(' | ');
-      }
+      await afterAgentExit({ plantRun, harness, home, probe, meta, exec });
 
-      if (fs.existsSync(path.join(outDir, 'stream.jsonl'))) {
-        try {
-          postProcess({ acc, task, arm, ctx, outDir, runRoot, home, cwd, iso, tripwire, conv });
-        } catch (e) {
-          meta.infraError = [meta.infraError, `post-processing failed: ${e.message}`].filter(Boolean).join(' | ');
-        }
-      }
+      if (fs.existsSync(path.join(outDir, 'stream.jsonl'))) postProcessNoThrow({ acc, task, arm, ctx, outDir, runRoot, home, cwd, iso, tripwire, conv });
       noteOutcome(meta, { agg: acc.agg, exec, outDir });
       plantRun?.scoreInto(meta, { agg: acc.agg, exec, outDir });
       noteFinalize(meta, harness, outDir, ctx);
