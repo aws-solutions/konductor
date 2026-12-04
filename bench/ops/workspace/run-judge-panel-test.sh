@@ -15,8 +15,8 @@
 # and counted. A start needs the pack's revision log to say Fable's AGREE FREEZE. The table reads the candidates on STRICT_REV
 # and the stored panel on PACK_REV, so the same judges show before and after, with the 0.4 bar line against Fable.
 # One fixed script for every panel test (Fable, 2026-12-02): --judges names the candidates (default glm-5,minimax-m2.5, the first
-# test), each a panel id the opencode backend maps, none of the Claude family and no two of one family; --cap may lower the cap
-# below USD 2, never raise it (USD 2 is the default and the most). Each judge list writes its own folder: the first test's is
+# test), each a panel id the opencode backend maps, none of the Claude family and no two of one family; --cap sets the cap: USD 2
+# by default, at most USD 5 (the Ergo calibration, owner approved 2026-12-04 at USD 5; never above it). Each judge list writes its own folder: the first test's is
 # panel-test-PACK_REV, any other panel-test-PACK_REV-A+B, so a second test never resumes the first one's items.
 # No Anthropic model judges. One stored judge sits on each item's panel as the third family bench judge needs (SR-24): the first
 # of luna, deepseek and qwen of a family no candidate holds whose stored call on that item is in the judge cache, so it is free.
@@ -53,8 +53,8 @@ if [ -z "${OWN_LOCK:-}" ] || [ "$OWN_LOCK" = /var/tmp/konductor-prompt-fix.lock 
 fi
 . "$HERE/debt-batch/lib.sh"
 : "${KONDUCTOR_WS:?set KONDUCTOR_WS to the owner workspace (the launcher in <workspace>/scripts sets it)}"
-CAP_MAX=2
-CAP=$CAP_MAX
+CAP_MAX=5
+CAP=2
 PACK_REV=e1daa0ab7c06
 FIRST=glm-5,minimax-m2.5
 CANDIDATES=
@@ -84,13 +84,13 @@ case "$PACK_NAME" in
   quality-strict) JUDGE_REV=$STRICT_REV; CANDIDATES=${CANDIDATES:-gpt-5.6-luna,deepseek-3.2,qwen3-coder-next} ;;
   *) echo "--pack $PACK_NAME: the packs are quality and quality-strict"; exit 64 ;;
 esac
-node -e "const c = Number(process.argv[1]); process.exit(Number.isFinite(c) && c > 0 && c <= $CAP_MAX ? 0 : 1)" "$CAP" || { echo "--cap $CAP: the cap is a number above 0 and at most USD $CAP_MAX (it may be lowered, never raised)"; exit 64; }
+node -e "const c = Number(process.argv[1]); process.exit(Number.isFinite(c) && c > 0 && c <= $CAP_MAX ? 0 : 1)" "$CAP" || { echo "--cap $CAP: the cap is a number above 0 and at most USD $CAP_MAX (the default is USD 2; USD $CAP_MAX is the most)"; exit 64; }
 ANCHORS='gpt-5.6-luna deepseek-3.2 qwen3-coder-next'
 [ "$PACK_NAME" = quality ] || ANCHORS=   # new wording: no stored call to take from the cache
 # PIN: 777a5068d (the last commit on pack PACK_REV) plus the opencode ids of kimi-k2.5, mistral-large-3 and gpt-6-luna
-# (crew/mate/panel-pin2).
-PIN=c8183797b2fc320bc46552f77ddadc6d3268dea1
-PIN_BRANCH=crew/mate/panel-pin2
+# (crew/mate/panel-pin2), plus the amazon-ergo judge (family ergo, global.amazon.ergo-1.0 in us-west-2; crew/mate/panel-pin3).
+PIN=a261f7e7c64a03b9db2eb7d4fdcadb95dd317f27
+PIN_BRANCH=crew/mate/panel-pin3
 [ "$PACK_NAME" = quality ] || { PIN=$STRICT_PIN; PIN_BRANCH=feat/bench-pilot-nk; }
 PIN=${JP_PIN:-$PIN}
 REGION=us-east-1
@@ -136,14 +136,25 @@ jp_frozen_by() { (cd "$JR/bench" && node -p "((require('./judge/pack/load.js').p
 FREEZE_BY='Fable, AGREE FREEZE'
 # bedrock_id_of JUDGE: the Bedrock model id JR's opencode backend maps the panel id to, or empty when it maps none.
 bedrock_id_of() { node -p "(require('$JR/bench/plugins/opencode/judge.js').OPENCODE_MODELS['$1'] || {}).bedrockId || ''" 2> /dev/null; }
-# access_line JUDGE: free: whether this account sees the model on Bedrock in REGION (aws bedrock get-foundation-model, read only).
+# bedrock_region_of JUDGE: the region of the model's own config (Ergo: us-west-2), else REGION.
+bedrock_region_of() { node -p "(require('$JR/bench/plugins/opencode/judge.js').OPENCODE_MODELS['$1'] || {}).region || '$REGION'" 2> /dev/null; }
+# access_line JUDGE: free: whether this account sees the model on Bedrock in its region (aws bedrock get-foundation-model, or
+# get-inference-profile for a global.* id, which is a cross-region profile; read only).
 access_line() {
-  local id
-  id=$(bedrock_id_of "$1")
+  local id region
+  id=$(bedrock_id_of "$1"); region=$(bedrock_region_of "$1")
   [ -n "$id" ] || { echo "$1: not in the opencode map at $JR (a start would stop)"; return; }
   if [ "$HOST_CHECK" = 0 ]; then echo "$1: amazon-bedrock/$id (access not checked: HOST_CHECK=0)"; return; fi
-  if aws bedrock get-foundation-model --model-identifier "$id" --region "$REGION" --profile "$PROFILE" > /dev/null 2>&1; then echo "$1: amazon-bedrock/$id: ok in $REGION"
-  else echo "$1: amazon-bedrock/$id: NOT seen in $REGION (expired profile, no access, or another id)"; fi
+  if case "$id" in global.*) aws bedrock get-inference-profile --inference-profile-identifier "$id" --region "$region" --profile "$PROFILE" ;; *) aws bedrock get-foundation-model --model-identifier "$id" --region "$region" --profile "$PROFILE" ;; esac > /dev/null 2>&1; then echo "$1: amazon-bedrock/$id: ok in $region"
+  else echo "$1: amazon-bedrock/$id: NOT seen in $region (expired profile, no access, or another id)"; fi
+}
+# jp_cost_why: empty when every candidate has a cost line of its own in measured.txt (kind $KIND, a number above 0); else the
+# first that has none. A judge with no line is never priced from another model's line (owner, 2026-12-04).
+jp_cost_why() {
+  local j
+  for j in ${CANDIDATES//,/ }; do
+    awk -v m="$j" -v k="$KIND" '/^#/ { next } $1 == m && $2 == k && $4 + 0 > 0 { f = 1 } END { exit f ? 0 : 1 }' "$MEASURED" || { echo "$j: no cost line of its own in measured.txt"; return; }
+  done
 }
 # jr_at_pin: moves JR to PIN by fast-forward when it is clean and behind PIN; never otherwise.
 jr_at_pin() {
@@ -153,7 +164,7 @@ jr_at_pin() {
   git -C "$JR" merge-base --is-ancestor HEAD "$PIN" 2> /dev/null && git -C "$JR" merge -q --ff-only "$PIN" && say "judging checkout $JR moved to ${PIN:0:9} by fast-forward"
   return 0
 }
-jp_judge_args() { echo --judge-backend opencode --aws-export-profile "$PROFILE" --extra-tasks "$(pack_extra_tasks "$JR" "$TASKS_C")" --criteria-pack "$PACK_NAME" --concurrency 1; }
+jp_judge_args() { echo --judge-backend opencode --aws-export-profile "$PROFILE" --aws-profile "$PROFILE" --extra-tasks "$(pack_extra_tasks "$JR" "$TASKS_C")" --criteria-pack "$PACK_NAME" --concurrency 1; }
 items() { node "$PT_JS" items "$KEY"; }
 jp_size_of() { [ "$(node "$PT_JS" size "$STORED/$1")" -lt "$LARGE_KB" ] && echo small || echo large; }
 # jp_worst_of JUDGE SIZE: one call's worst case: the measured line or the largest charge this step has seen, whichever is larger.
@@ -261,6 +272,7 @@ jp_plan() {
   echo "judging checkout: $JR at the pin ${PIN:0:9} (pack $PACK_NAME $JUDGE_REV); now $(git -C "$JR" rev-parse --short HEAD 2> /dev/null || echo 'missing: a paid start adds it')$([ -d "$JR" ] && [ "$(git -C "$JR" rev-parse HEAD 2> /dev/null)" != "$PIN" ] && echo '; a paid start moves it by fast-forward when clean and behind')"
   echo "judges: $CANDIDATES (families $(for j in ${CANDIDATES//,/ }; do printf '%s ' "$(family_of "$j")"; done| sed 's/ $//; s/ /, /g')); $([ "$PACK_NAME" = quality ] && echo 'a stored judge from the cache as the third family (free)' || echo 'no stored third judge (new wording: every call live)'); no Anthropic model; output folder $DB"
   why=$(jp_judges_why); [ -z "$why" ] || echo "check: judges: $why (a start would stop)"
+  why=$(jp_cost_why); [ -z "$why" ] || echo "check: $why (a start would stop)"
   echo "Bedrock access (free, read only):"
   for j in ${CANDIDATES//,/ }; do echo "  $(access_line "$j")"; done
   echo "items: $(items | wc -l) of the sheet ($KEY), pack $PACK_REV, bundles from $STORED"
@@ -279,7 +291,7 @@ jp_plan() {
   elif node -e "process.exit($hits <= $CAP ? 0 : 1)"; then echo "fit: all items start while the stored calls stay cached (USD $hits); if every stored call missed, these would not start:$dropped (the cap is not raised)"
   else echo "fit: NOT all; dropped:$dropped (the cap is not raised)"; fi
   echo "$FOLDER_WARN"
-  echo "per-call worst case: $(for j in ${CANDIDATES//,/ } $ANCHORS; do printf '%s %s; ' "$j" "$(jp_worst_of "$j" small)"; done)(measured.txt kind $KIND, or the largest charge seen if larger; a judge with no line of its own takes the highest of the kind)"
+  echo "per-call worst case: $(for j in ${CANDIDATES//,/ } $ANCHORS; do printf '%s %s; ' "$j" "$(jp_worst_of "$j" small)"; done)(measured.txt kind $KIND, or the largest charge seen if larger; a judge with no line of its own is refused)"
   echo "spent so far: counted USD $(counted)$([ -s "$DB/started-at" ] || echo ' (not started)')"
   echo "beside the queue: yes; it needs neither $QUEUE_LOCK nor $OWN_LOCK (now $(held "$OWN_LOCK" && echo held || echo free)); it waits only on load 4 or the heavy lock (load now $(cut -d' ' -f1 "${LOADAVG:-/proc/loadavg}"))"
   if [ -e "$REFUSED" ]; then echo "check: $REFUSED: PRESENT (a start would stop)"; else echo "check: no refused read recorded: ok"; fi
@@ -295,6 +307,7 @@ jp_plan() {
 }
 
 why=$(jp_judges_why); [ "$MODE" = plan ] || [ -z "$why" ] || { echo "--judges $CANDIDATES: $why"; exit 64; }
+why=$(jp_cost_why); [ "$MODE" = plan ] || [ -z "$why" ] || jp_refuse "$why"
 case "$MODE" in
   plan) jp_plan ;;
   fg) DB_CHILD=${DB_CHILD:-0} jp_run_all ;;

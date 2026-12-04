@@ -23,14 +23,14 @@ S=$T/S
 STORED=$S/followup/pack-e1daa0ab7c06/runs
 OUT=$S/followup/panel-test-e1daa0ab7c06/runs
 mkdir -p "$T/bin" "$T/ws" "$T/sheet" "$S/followup/rating-sheet" "$S/tasks-c/tasks"
-printf '#!/bin/sh\n[ -e %s/aws-expired ] && exit 255\ncase "$*" in *get-foundation-model*) [ -e %s/no-bedrock ] && exit 254 ;; esac\nexit 0\n' "$T" "$T" > "$T/bin/aws"; chmod +x "$T/bin/aws"
+printf '#!/bin/sh\n[ -e %s/aws-expired ] && exit 255\ncase "$*" in *get-foundation-model*|*get-inference-profile*) [ -e %s/no-bedrock ] && exit 254 ;; esac\nexit 0\n' "$T" "$T" > "$T/bin/aws"; chmod +x "$T/bin/aws"
 cat > "$T/bench.js" <<'EOF'
 const fs = require('fs'); const path = require('path'); const os = require('os');
 const [cmd, ...rest] = process.argv.slice(2);
 const opt = (k) => { const i = rest.indexOf('--' + k); return i < 0 ? null : rest[i + 1]; };
 const run = opt('run'); const plan = rest.includes('--plan');
 const rev = opt('criteria-pack') === 'quality-strict' ? fs.readFileSync(path.join(__dirname, 'strict-rev'), 'utf8').trim() : 'e1daa0ab7c06';
-fs.appendFileSync(path.join(__dirname, 'calls'), `${cmd} ${path.basename(path.dirname(path.dirname(run)))} plan=${plan} judges=${opt('judges')} budget=${opt('budget-usd')} nice=${os.getPriority()} load=${process.env.JUDGE_LOAD_MAX || ''} pause=${process.env.JUDGE_PAUSE_LOG ? 'set' : ''} aws=${process.env.AWS_PROFILE || ''}\n`);
+fs.appendFileSync(path.join(__dirname, 'calls'), `${cmd} ${path.basename(path.dirname(path.dirname(run)))} plan=${plan} judges=${opt('judges')} budget=${opt('budget-usd')} nice=${os.getPriority()} load=${process.env.JUDGE_LOAD_MAX || ''} pause=${process.env.JUDGE_PAUSE_LOG ? 'set' : ''} aws=${process.env.AWS_PROFILE || ''} args=${rest.join(' ')}\n`);
 if (plan) {
   const anchor = opt('judges').split(',').pop();
   const cached = fs.existsSync(path.join(run, `NOT-CACHED-${anchor}`)) ? 0 : 1;
@@ -71,7 +71,7 @@ echo '{ "extraTasks": [] }' > "$T/jr/bench/suites/pack.json"
 git -C "$T/jr" init -q && git -C "$T/jr" add -A && git -C "$T/jr" -c user.email=t@t -c user.name=t commit -qm jr || fail "jr git"
 # The pin adds the opencode map (as the real pin adds kimi and mistral): a checkout at the commit before it is behind the pin.
 mkdir -p "$T/jr/bench/plugins/opencode"
-echo "module.exports = { OPENCODE_MODELS: { 'glm-5': { bedrockId: 'zai.glm-5' }, 'minimax-m2.5': { bedrockId: 'minimax.minimax-m2.5' }, 'kimi-k2.5': { bedrockId: 'moonshotai.kimi-k2.5' }, 'mistral-large-3': { bedrockId: 'mistral.mistral-large-3-675b-instruct' }, 'gpt-6-luna': { bedrockId: 'global.openai.gpt-6-luna' } } };" > "$T/jr/bench/plugins/opencode/judge.js"
+echo "module.exports = { OPENCODE_MODELS: { 'glm-5': { bedrockId: 'zai.glm-5' }, 'minimax-m2.5': { bedrockId: 'minimax.minimax-m2.5' }, 'kimi-k2.5': { bedrockId: 'moonshotai.kimi-k2.5' }, 'mistral-large-3': { bedrockId: 'mistral.mistral-large-3-675b-instruct' }, 'gpt-6-luna': { bedrockId: 'global.openai.gpt-6-luna' }, 'amazon-ergo': { bedrockId: 'global.amazon.ergo-1.0', region: 'us-west-2' }, 'grok-4': { bedrockId: 'xai.grok-4' } } };" > "$T/jr/bench/plugins/opencode/judge.js"
 git -C "$T/jr" add -A && git -C "$T/jr" -c user.email=t@t -c user.name=t commit -qm map || fail "jr git 2"
 PIN=$(git -C "$T/jr" rev-parse HEAD)
 snapshot() { (cd "$STORED" && find . -type f -exec sha256sum {} + | sort); }
@@ -83,7 +83,7 @@ paid() { awk '/plan=false/ { n++ } END { print n + 0 }' "$T/calls" 2> /dev/null 
 
 # 1. --plan: the calls, the worst case, the cap and the fit; nothing written, no paid call
 fresh; run --plan || fail "--plan exit"
-for s in 'calls: 6 live' 'worst case USD 0.3, counting each stored third judge' 'USD 0.24 with every stored call cached' 'cap USD 2 (USD 2 at most, never raised)' 'glm-5: amazon-bedrock/zai.glm-5: ok in us-east-1' 'fit: all items fit under USD 2, even if every stored call missed' 'glm-5 0.04; minimax-m2.5 0.04; gpt-5.6-luna 0.02; deepseek-3.2 0.03; qwen3-coder-next 0.03' 'Do not open the folder panel-test-e1daa0ab7c06/runs until the 30-cell blind sheet is rated: its folder names carry arm names.' 'beside the queue: yes' 'check: AWS profile default: ok' 'families glm, minimax' 'cached third judge gpt-5.6-luna' 'hashes to e1daa0ab7c06: ok'; do grep -qF "$s" "$T/out" || fail "--plan lacks '$s'"; done
+for s in 'calls: 6 live' 'worst case USD 0.3, counting each stored third judge' 'USD 0.24 with every stored call cached' 'cap USD 2 (USD 5 at most, never raised)' 'glm-5: amazon-bedrock/zai.glm-5: ok in us-east-1' 'fit: all items fit under USD 2, even if every stored call missed' 'glm-5 0.04; minimax-m2.5 0.04; gpt-5.6-luna 0.02; deepseek-3.2 0.03; qwen3-coder-next 0.03' 'Do not open the folder panel-test-e1daa0ab7c06/runs until the 30-cell blind sheet is rated: its folder names carry arm names.' 'beside the queue: yes' 'check: AWS profile default: ok' 'families glm, minimax' 'cached third judge gpt-5.6-luna' 'hashes to e1daa0ab7c06: ok'; do grep -qF "$s" "$T/out" || fail "--plan lacks '$s'"; done
 [ ! -e "$S/followup/panel-test-e1daa0ab7c06" ] && [ "$(paid)" = 0 ] || fail "--plan wrote or paid"
 grep -q "output folder $S/followup/panel-test-e1daa0ab7c06\$" "$T/out" || fail "the first test's folder"
 ok
@@ -98,7 +98,7 @@ ok
 # 3. the paid path: each item judged with the two candidates and luna, clean env, nice 19, load gate; the table; stored copy unchanged
 fresh; AWS_PROFILE=stale run --foreground || fail "paid exit: $(tail -3 "$T/out")"
 [ "$(paid)" = 3 ] || fail "paid calls: $(paid)"
-grep 'plan=false' "$T/calls" | grep -v -q 'judges=glm-5,minimax-m2.5,gpt-5.6-luna budget=[0-9.]* nice=19 load=4 pause=set aws=$' && fail "paid call args: $(grep plan=false "$T/calls")"
+grep 'plan=false' "$T/calls" | grep -v -q 'judges=glm-5,minimax-m2.5,gpt-5.6-luna budget=[0-9.]* nice=19 load=4 pause=set aws= args=' && fail "paid call args: $(grep plan=false "$T/calls")"
 grep -q 'plan=false' "$T/calls" || fail "no paid call"
 [ "$(ls "$OUT"/A/*/*/*.judged | wc -l)" = 3 ] || fail "judged marks"
 [ ! -e "$OUT/A/t1/vanilla/r1/judge/raw" ] && [ -e "$OUT/A/t1/vanilla/r1/judge/cache/abc.json" ] || fail "copy kept raw or lost the cache"
@@ -168,14 +168,14 @@ pkill -f "$SUT --pack"; sleep 0.5
 ok
 # 8. a test override without a test lock is refused; a bad argument exits 64
 fresh; S="$S" KONDUCTOR_WS="$T/ws" bash "$SUT" --plan > "$T/out" 2>&1; [ $? = 2 ] && grep -q 'refusing: S is set' "$T/out" || fail "D-332"
-run --cap 5; [ $? = 64 ] || fail "bad argument"
+run --cap 6; [ $? = 64 ] || fail "bad argument"
 run --bogus; [ $? = 64 ] || fail "unknown argument"
 ok
 # 9. --judges and --cap: another judge list has its own folder, its families and each candidate's Bedrock access in the plan;
 #    its paid path judges with those candidates under the lowered cap and leaves the first test's folder alone
 D2=$S/followup/panel-test-e1daa0ab7c06-kimi-k2.5+mistral-large-3
 fresh; rm -rf "$D2"; run --judges kimi-k2.5,mistral-large-3 --cap 1 --plan || fail "--judges plan exit"
-for s in 'families kimi, mistral' "output folder $D2" 'kimi-k2.5: amazon-bedrock/moonshotai.kimi-k2.5: ok in us-east-1' 'mistral-large-3: amazon-bedrock/mistral.mistral-large-3-675b-instruct: ok in us-east-1' 'calls: 6 live' 'cap USD 1 (USD 2 at most' 'kimi-k2.5 0.04; mistral-large-3 0.025;'; do grep -qF "$s" "$T/out" || fail "--judges plan lacks '$s'"; done
+for s in 'families kimi, mistral' "output folder $D2" 'kimi-k2.5: amazon-bedrock/moonshotai.kimi-k2.5: ok in us-east-1' 'mistral-large-3: amazon-bedrock/mistral.mistral-large-3-675b-instruct: ok in us-east-1' 'calls: 6 live' 'cap USD 1 (USD 5 at most' 'kimi-k2.5 0.04; mistral-large-3 0.025;'; do grep -qF "$s" "$T/out" || fail "--judges plan lacks '$s'"; done
 grep -q '^check: judges' "$T/out" && fail "a good judge list is flagged"
 [ ! -e "$D2" ] && [ "$(paid)" = 0 ] || fail "--judges plan wrote or paid"
 touch "$T/no-bedrock"; run --judges kimi-k2.5,mistral-large-3 --plan || fail "no-bedrock plan exit"
@@ -190,11 +190,12 @@ rm -rf "$D2"
 ok
 # 10. the cap may be lowered, never raised; a Claude judge, two of one family or an unknown model are refused (exit 64), and the
 #     plan names why
-fresh; for c in 3 2.01 0 -1 abc; do run --cap "$c" --plan; [ $? = 64 ] || fail "--cap $c not refused"; done
+fresh; for c in 6 5.01 0 -1 abc; do run --cap "$c" --plan; [ $? = 64 ] || fail "--cap $c not refused"; done
 # a typed quote is data, not code: refused with the usage line (Fable, 2026-12-02)
 run --cap "1'" --plan; [ $? = 64 ] && grep -q "^--cap 1': the cap is a number" "$T/out" || fail "--cap with a quote: $(head -3 "$T/out")"
 run --cap "9');process.exit(0);('" --plan; [ $? = 64 ] || fail "a quoted --cap ran as code and passed the check"
 run --cap 2 --plan || fail "--cap 2 refused"
+run --cap 5 --plan || fail "--cap 5 refused"
 for j in glm-5,claude-opus-5 glm-5,zai.glm-5 glm-5,nosuch-model; do
   run --judges "$j" --foreground; [ $? = 64 ] || fail "--judges $j not refused"
   run --judges "$j" --plan; grep -q '^check: judges: .*(a start would stop)' "$T/out" || fail "--judges $j plan: no check line"
@@ -253,5 +254,25 @@ grep -q 'counted USD 0.24 of 2 ' "$T/out" || fail "strict counted: $(grep counte
 srun --judges kimi-k2.5,mistral-large-3 --foreground; [ $? = 64 ] || fail "two candidates on the strict pack were not refused"
 run --pack nosuch --plan; [ $? = 64 ] || fail "an unknown pack was not refused"
 rm -rf "$D3" "$T/anchor-live" "$T/frozen"
+ok
+# 14. Amazon Ergo calibration (owner approved 2026-12-04: USD 5, --aws-profile default): the plan prices Ergo from its own measured
+#     line and reads its access through its inference profile in us-west-2; the judge calls name --aws-profile default; a cap that
+#     fits fewer items ends partial; a judge with no cost line of its own is refused (never priced from another model's line)
+fresh; run --judges amazon-ergo --cap 5 --plan || fail "ergo plan exit"
+for s in 'families ergo' 'cap USD 5 (USD 5 at most' 'amazon-ergo 0.18;' 'amazon-ergo: amazon-bedrock/global.amazon.ergo-1.0: ok in us-west-2' 'cached third judge gpt-5.6-luna' 'fit: all items fit under USD 5'; do grep -qF "$s" "$T/out" || fail "ergo plan lacks '$s'"; done
+[ "$(paid)" = 0 ] || fail "ergo plan paid"
+fresh; run --judges amazon-ergo --cap 5 --foreground || fail "ergo paid exit: $(tail -3 "$T/out")"
+[ "$(grep -c 'plan=false judges=amazon-ergo,gpt-5.6-luna ' "$T/calls")" = 3 ] || fail "ergo paid calls: $(grep plan=false "$T/calls")"
+[ "$(grep -c 'plan=false .* --aws-profile default ' "$T/calls")" = 3 ] || fail "the judge calls do not name --aws-profile default"
+grep 'plan=false' "$T/calls" | grep -q -- '--budget-usd' || fail "no --budget-usd on the judge calls"
+rm -rf "$S/followup/panel-test-e1daa0ab7c06-amazon-ergo"
+fresh; run --judges amazon-ergo --cap 0.5 --foreground; rc=$?
+[ "$rc" = 4 ] && grep -q 'CAP STOP' "$T/out" && [ "$(paid)" -ge 1 ] && [ "$(paid)" -lt 3 ] || fail "ergo cap stop: rc $rc paid $(paid)"
+grep -q 'PARTIAL' "$S/followup/panel-test-e1daa0ab7c06-amazon-ergo/table.md" || fail "the partial table is not marked"
+rm -rf "$S/followup/panel-test-e1daa0ab7c06-amazon-ergo"
+fresh; run --judges grok-4 --cap 5 --plan || fail "grok plan exit"
+grep -qF 'check: grok-4: no cost line of its own in measured.txt (a start would stop)' "$T/out" || fail "no unknown-cost check: $(grep -i 'grok' "$T/out")"
+run --judges grok-4 --cap 5 --foreground; rc=$?
+[ "$rc" = 1 ] && grep -q '^REFUSED: grok-4: no cost line of its own' "$T/out" && [ "$(paid)" = 0 ] || fail "unknown cost not refused: rc $rc"
 ok
 echo "ALL PASS ($pass cases)"
