@@ -222,6 +222,54 @@ fn hello_plan_passes_on_the_fake_harness() {
 }
 
 #[test]
+fn a_run_leaves_an_events_file_with_a_line_for_each_transition() {
+    use std::os::unix::fs::PermissionsExt;
+    let project = Project::new("events");
+    let output = project.run_with_script(&passing_script(), &[]);
+    assert_eq!(exit(&output), 0, "{}", stderr(&output));
+    let state = project.only_state();
+    let path = project.root.join(format!(
+        ".konductor/runs/{}/events.jsonl",
+        state["run_id"].as_str().unwrap()
+    ));
+    let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o600, "{mode:o}");
+    let lines: Vec<serde_json::Value> = std::fs::read_to_string(&path)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    let shape: Vec<(u64, String, String)> = lines
+        .iter()
+        .map(|line| {
+            (
+                line["seq"].as_u64().unwrap(),
+                format!(
+                    "{} {}",
+                    line["type"].as_str().unwrap(),
+                    line["stage"].as_str().unwrap_or("")
+                ),
+                line["status"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect();
+    let expected: Vec<(u64, String, String)> = [
+        (1, "stage_state plan", "running"),
+        (2, "stage_state plan", "passed"),
+        (3, "stage_state implement", "running"),
+        (4, "stage_state implement", "passed"),
+        (5, "run_finished ", "passed"),
+    ]
+    .iter()
+    .map(|(n, kind, status)| (*n, kind.to_string(), status.to_string()))
+    .collect();
+    assert_eq!(shape, expected);
+    // The end of the run has the time of the state, and the output of `flow run` has no word of the events.
+    assert_eq!(lines[4]["at"], state["finished_at"]);
+    assert!(!stdout(&output).contains("events"), "{}", stdout(&output));
+}
+
+#[test]
 fn the_goal_flag_reaches_the_run_and_json_prints_the_state() {
     let project = Project::new("json");
     let output = project.run_with_script(&passing_script(), &["--goal", "Mine.", "--json"]);
