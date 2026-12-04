@@ -40,6 +40,7 @@ use std::rc::Rc;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
+use workflow_adapters::members::{swept_lines, Audience};
 use workflow_adapters::process::current_owner;
 use workflow_adapters::{
     config_folders, find_program, record_root, resolve_harness, scan_repo_config, ClaudeHarness,
@@ -50,12 +51,9 @@ use workflow_adapters::{
 };
 use workflow_core::events::ConsoleTaps;
 use workflow_core::json::Json;
-use workflow_core::ports::{
-    AgentCatalog, Harness, ProcessGroup, RunLock, Runner, Terminal, TrustStore,
-};
+use workflow_core::ports::{AgentCatalog, Harness, RunLock, Runner, Terminal, TrustStore};
 use workflow_core::run::{Run, RunStatus, StageState, StageStatus};
-use workflow_core::runner::{execute, prepare, start, GuardedHarness, StartError, SweepResult};
-use workflow_core::time::format_timestamp;
+use workflow_core::runner::{execute, prepare, start, GuardedHarness, StartError};
 use workflow_core::trust::{
     ambiguous_agents, decide, needs_trust, render_summary, AmbiguousAgent, ConfigFile,
     SummaryInput, TrustInputs, UnreadableConfig, Verdict,
@@ -124,6 +122,8 @@ struct RunArgs {
     fake_script_env: Option<OsString>,
     /// The hash from `--trust`, or else from `KONDUCTOR_TRUST`.
     trust: Option<String>,
+    /// `--end-leftovers`: the sweep of an abandoned run also ends a marked process that left the group.
+    end_leftovers: bool,
 }
 
 /// The record and the person that the trust gate talks to.
@@ -171,6 +171,7 @@ pub(crate) fn dispatch_flow(action: FlowAction, cwd: &Path, json: bool, color: C
             harness,
             fake_script,
             trust,
+            end_leftovers,
         } => {
             let project_root = match find_project_root(cwd, home.as_deref()) {
                 Ok(root) => root,
@@ -189,6 +190,7 @@ pub(crate) fn dispatch_flow(action: FlowAction, cwd: &Path, json: bool, color: C
                 harness,
                 fake_script,
                 fake_script_env: std::env::var_os(FAKE_SCRIPT_ENV),
+                end_leftovers,
                 trust: trust.or_else(|| {
                     std::env::var(TRUST_ENV)
                         .ok()
@@ -205,11 +207,13 @@ pub(crate) fn dispatch_flow(action: FlowAction, cwd: &Path, json: bool, color: C
             name,
             harness,
             fake_script,
+            end_leftovers,
         } => view::view(
             view::Args {
                 name,
                 harness,
                 fake_script,
+                end_leftovers,
                 fake_script_env: std::env::var_os(FAKE_SCRIPT_ENV),
             },
             cwd,
@@ -670,7 +674,9 @@ fn run_workflow(
             return runtime_error(&message, context, out, err);
         }
     }
-    let mut launcher = SystemLauncher::new().with_interrupt(Arc::clone(&interrupt));
+    let mut launcher = SystemLauncher::new()
+        .with_interrupt(Arc::clone(&interrupt))
+        .with_end_leftovers(args.end_leftovers);
     // Without `timeout` the stage limit lasts only while this process does. One line says so before the first session.
     if matches!(choice, HarnessChoice::KiroCli) && !launcher.guards_limit() {
         let _ = writeln!(err, "warning: {NO_TIMEOUT_WARNING}");
@@ -688,27 +694,16 @@ fn run_workflow(
         Err(error) => return refused(&error, &lock, context, out, err),
     };
     for swept in &started.swept {
-        match &swept.result {
-            SweepResult::Ended if !context.json => {
-                let _ = writeln!(
-                    err,
-                    "note: Run {} left a session running in process group {}{}. It was ended.",
-                    swept.run_id,
-                    swept.group.pgid,
-                    deadline_note(&swept.group)
-                );
-            }
-            // Shown under `--json` too, since a session may still be running.
-            SweepResult::Failed(why) => {
-                let _ = writeln!(
-                    err,
-                    "warning: Run {} left a session running in process group {}{}, and it could not be ended: {why}",
-                    swept.run_id,
-                    swept.group.pgid,
-                    deadline_note(&swept.group)
-                );
-            }
-            _ => {}
+        for line in swept_lines(
+            swept,
+            if context.json {
+                Audience::Json
+            } else {
+                Audience::Terminal
+            },
+            true,
+        ) {
+            let _ = writeln!(err, "{line}");
         }
     }
     if !context.json {
@@ -791,13 +786,6 @@ fn run_workflow(
         RunStatus::Passed => 0,
         _ => EXIT_HALTED,
     }
-}
-
-/// ` (its time limit ends at 2026-11-05T12:30:00Z)` for a group recorded with a deadline, and nothing for an older one.
-fn deadline_note(group: &ProcessGroup) -> String {
-    group.deadline_ms.map_or_else(String::new, |ms| {
-        format!(" (its time limit ends at {})", format_timestamp(ms))
-    })
 }
 
 /// The programs of the real harnesses, as found in the absolute folders of `PATH`. Only the one a run uses is read.
@@ -1989,22 +1977,6 @@ mod tests {
     use std::path::PathBuf;
     use workflow_core::ports::{Session, SessionEnd, SessionOutcome};
 
-    #[test]
-    fn a_swept_group_names_its_deadline_only_when_the_record_has_one() {
-        let mut group = ProcessGroup {
-            pgid: 42,
-            started: "x".to_string(),
-            deadline_ms: None,
-            marker: None,
-        };
-        assert_eq!(deadline_note(&group), "");
-        group.deadline_ms = Some(1_793_881_800_000);
-        assert_eq!(
-            deadline_note(&group),
-            " (its time limit ends at 2026-11-05T12:30:00Z)"
-        );
-    }
-
     const VALID: &str = "format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Do it.\nstages:\n  - name: plan\n    agent: k-architect\n";
 
     /// A project folder and a home folder.
@@ -2974,6 +2946,7 @@ mod tests {
             fake_script: Some(script),
             fake_script_env: None,
             trust: offered.map(str::to_string),
+            end_leftovers: false,
         };
         let mut store = FileTrustStore::new(Some(&scratch.1));
         let mut ports = TrustPorts {
@@ -3262,6 +3235,7 @@ mod tests {
             fake_script: Some(script),
             fake_script_env: None,
             trust: None,
+            end_leftovers: false,
         };
         let mut terminal = Scripted::new(true, &[false]);
         let mut store = FileTrustStore::new(Some(&scratch.1));
@@ -5203,6 +5177,7 @@ mod tests {
             fake_script: Some(script),
             fake_script_env: None,
             trust: None,
+            end_leftovers: false,
         };
         let context = Context {
             cwd: &scratch.0,
@@ -5264,6 +5239,7 @@ mod tests {
             fake_script: Some(script),
             fake_script_env: None,
             trust: None,
+            end_leftovers: false,
         };
         let context = Context {
             cwd: &scratch.0,

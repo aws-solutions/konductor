@@ -635,6 +635,12 @@ pub enum FlowAction {
         /// wins. Nothing is recorded.
         #[arg(long)]
         trust: Option<String>,
+        /// After a hard kill, also end the processes that carry the session
+        /// marker but left the process group, such as a tmux server or a
+        /// build daemon. Without it they are listed and left running, because
+        /// a person may have other terminals in them.
+        #[arg(long = "end-leftovers")]
+        end_leftovers: bool,
     },
     /// Start the workflow canvas on a workflow, on the loopback address, and
     /// print the launch address on one line. The address holds a one-time
@@ -658,6 +664,12 @@ pub enum FlowAction {
         /// is for tests.
         #[arg(long = "fake-script", hide = true)]
         fake_script: Option<std::path::PathBuf>,
+        /// After a hard kill, a run started from the canvas also ends the
+        /// processes that carry the session marker but left the process
+        /// group, such as a tmux server or a build daemon. Without it they
+        /// are listed and left running.
+        #[arg(long = "end-leftovers")]
+        end_leftovers: bool,
     },
     /// Show what a workflow will run and record that you trust it, or remove
     /// that record. A project workflow, and any workflow in a repository
@@ -1234,9 +1246,11 @@ mod tests {
                         harness,
                         fake_script,
                         trust,
+                        end_leftovers,
                     },
             }) => {
                 assert_eq!(trust, None);
+                assert!(!end_leftovers);
                 assert_eq!(name, "hello-plan");
                 assert_eq!(goal.as_deref(), Some("Do it."));
                 assert_eq!(harness.as_deref(), Some("fake"));
@@ -1261,6 +1275,45 @@ mod tests {
         assert_eq!(parse(&["a"]), (Some("a".into()), false, None));
         assert_eq!(parse(&["a", "--yes"]), (Some("a".into()), true, None));
         assert_eq!(parse(&["--revoke", "a"]), (None, false, Some("a".into())));
+    }
+
+    /// `--end-leftovers` is for the two commands that sweep an abandoned run when a run starts. The others refuse it
+    /// as an unknown argument, which is a usage error (64).
+    #[test]
+    fn end_leftovers_is_accepted_by_flow_run_and_flow_view_only() {
+        let parse = |command: &str| {
+            Cli::try_parse_from(["konductor", Commands::FLOW, command, "a", "--end-leftovers"])
+        };
+        match parse("run").unwrap().command {
+            Some(Commands::Flow {
+                action: FlowAction::Run { end_leftovers, .. },
+            }) => assert!(end_leftovers),
+            other => panic!("expected Flow run, got {other:?}"),
+        }
+        match parse("view").unwrap().command {
+            Some(Commands::Flow {
+                action: FlowAction::View { end_leftovers, .. },
+            }) => assert!(end_leftovers),
+            other => panic!("expected Flow view, got {other:?}"),
+        }
+        for command in ["check", "show", "trust"] {
+            let error = parse(command).unwrap_err();
+            assert_eq!(
+                error.kind(),
+                clap::error::ErrorKind::UnknownArgument,
+                "{command}"
+            );
+        }
+        // Without the flag it is off.
+        match Cli::try_parse_from(["konductor", Commands::FLOW, "run", "a"])
+            .unwrap()
+            .command
+        {
+            Some(Commands::Flow {
+                action: FlowAction::Run { end_leftovers, .. },
+            }) => assert!(!end_leftovers),
+            other => panic!("expected Flow run, got {other:?}"),
+        }
     }
 
     #[test]

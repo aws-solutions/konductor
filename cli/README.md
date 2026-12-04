@@ -1079,10 +1079,10 @@ stdout instead:
 ```bash
 konductor flow check <name> [--json]
 konductor flow show <name> [--json]
-konductor flow run <name> [--harness <kiro-cli|claude|fake>] [--fake-script <path>] [--goal "..."] [--trust <hash>] [--json]
+konductor flow run <name> [--harness <kiro-cli|claude|fake>] [--fake-script <path>] [--goal "..."] [--trust <hash>] [--end-leftovers] [--json]
 konductor flow trust <name> [--yes]
 konductor flow trust --revoke <name>
-konductor flow view <name> [--harness <kiro-cli|claude|fake>] [--fake-script <path>]
+konductor flow view <name> [--harness <kiro-cli|claude|fake>] [--fake-script <path>] [--end-leftovers]
 ```
 
 A workflow is a YAML file, `<name>.yml`, that lists the stages of a piece of work and the agent that does each one.
@@ -1230,14 +1230,32 @@ directory or anything bigger is treated as not there, and a link is never follow
   first, it ends the recorded group, if it still exists and its leader has the recorded start time, before it marks the
   old run `halted`, and prints `note: Run <id> left a session running in process group <n> (its time limit ends at
   <time>). It was ended.` The time is the deadline that the run state records with the group, in UTC to the second; a
-  state file from before it was recorded has no such part. A group whose start time differs is left alone. A group whose
-  leader has ended and left members behind cannot be matched to the record, so it is not ended, and it gets a `warning:`
-  line, as does any group that cannot be ended; the warning is also shown under `--json`. A group is left without a
-  leader when the owner is dead and a member outlives the leader: for example the program exits by itself while it has a
-  background child (any background process, not only one that ignores the terminate signal), and `timeout` exits with
-  it. The next run then drops the record with a warning, and the child keeps running with no limit. With GNU `timeout`
-  and a live owner the whole group is ended. Matching members of such a group is tracked in #388
-  (https://github.com/aws-solutions/konductor/issues/388). If that run's state cannot be written, the new run still
+  state file from before it was recorded has no such part. A group whose start time differs is left alone. A group is
+  left without a leader when the owner is dead and a member outlives the leader: for example the program exits by itself
+  while it has a background child (any background process, not only one that ignores the terminate signal), and
+  `timeout` exits with it. Such a group cannot be matched to the record. On Linux each session also carries a random
+  marker in its environment (`KONDUCTOR_SESSION_MARKER`), and the run state records it with the group. After a hard
+  kill, the next run also ends the processes of yours that still carry the marker and are still in the recorded process
+  group (the terminate signal, 10 seconds, then the kill), and prints `note: Run <id> left <n> process(es) that still
+  carried the session marker (process group <g>): <name> <pid>, ... They were ended.` A process that carries the marker
+  but is in another group, such as a daemon that the session started (a tmux server, an ssh control master, a build
+  daemon), is not ended, because you may have terminals open in it, and neither is whatever a command run from the
+  session such as `systemctl --user import-environment` made carry it. The run lists each one on standard error, with its
+  number, command name and start time, and says how to end it: `kill <pid> ...` yourself, or `--end-leftovers` on
+  `flow run` or `flow view`, which makes the sweep end those too. The flag is accepted by those two commands only; the
+  sweep that the canvas server makes of a run that was left while the server runs lists such processes in its log and
+  never ends them. The record is dropped with the run, so the list is shown once. The process that sweeps and its
+  ancestors are never ended. It cannot find a process that built a new environment, and it never touches a process of
+  yours whose environment it cannot read (it set itself non-dumpable, or its environment is longer than 256 KiB).
+  There are often about a hundred of those, so a person is told only when the group could not be shown to be gone (its number is in use by another
+  process, or it could not be told): then a `warning:` line says how many there were. Under `--json` and in the log of
+  the canvas server the count is always given. A process that could not be ended gets a `warning:` line, the record is
+  dropped with the run, and the next run does not look again. A group that cannot be ended gets a `warning:` line too;
+  the warnings are also shown under `--json`. A scan reads `/proc` about every 20 ms while it waits for the processes
+  to end, and a stubborn process makes the sweep wait up to about 12 seconds (24 if the group is stubborn too). macOS is
+  not covered, because it has no `/proc`: there the next run drops the record of a leaderless group with a warning that
+  says so, and the member keeps running with no limit. With GNU `timeout` and a live owner the whole group is ended. If
+  that run's state cannot be written, the new run still
   starts, and a `warning:` line on stderr, also under `--json`, names the run, which still reads as `running`. A lock
   that is held but whose record cannot be read, or that another start is taking at that moment, also exits `75`. Under
   `--json` the envelope's `code` tells them apart: `already_running` (with `run_id` and `pid`) or `lock_unreadable`.

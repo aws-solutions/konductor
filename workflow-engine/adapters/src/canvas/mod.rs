@@ -24,7 +24,7 @@ mod server;
 
 use std::net::{Ipv4Addr, SocketAddr, TcpListener};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -168,6 +168,10 @@ pub struct Shared {
     pub(crate) events: Arc<RunEvents>,
     /// The polls that wait for an event.
     pub(crate) waits: events::Waits,
+    /// The grace period, in milliseconds, that the sweep of an abandoned run gives a process before it kills it.
+    pub(crate) settle_grace_ms: AtomicU64,
+    /// Where the lines that the server writes to its log are also kept, when a caller asked for them.
+    pub(crate) log_copy: Mutex<Option<Arc<Mutex<Vec<String>>>>>,
 }
 
 impl Shared {
@@ -197,7 +201,48 @@ pub struct CanvasServer {
     accept: Option<JoinHandle<()>>,
 }
 
+impl Shared {
+    /// Writes lines to the standard error of the server, and to the copy that a caller asked for.
+    pub(crate) fn log_lines(&self, lines: &[String]) {
+        for line in lines {
+            eprintln!("{line}");
+        }
+        let copy = self
+            .log_copy
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        if let Some(copy) = copy {
+            copy.lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .extend(lines.iter().cloned());
+        }
+    }
+}
+
 impl CanvasServer {
+    /// Gives the sweep of an abandoned run a grace period of `ms` milliseconds, instead of the production one. A test
+    /// uses it so that a settle does not wait ten seconds.
+    pub fn set_settle_grace_ms(&self, ms: u64) {
+        self.shared.settle_grace_ms.store(ms, Ordering::SeqCst);
+    }
+
+    /// The grace period, in milliseconds, that the sweep of an abandoned run gives a process before it kills it.
+    pub fn settle_grace_ms(&self) -> u64 {
+        self.shared.settle_grace_ms.load(Ordering::SeqCst)
+    }
+
+    /// The lines that the server writes to its log from now on, kept in the returned list as well as written.
+    pub fn capture_log(&self) -> Arc<Mutex<Vec<String>>> {
+        let copy = Arc::new(Mutex::new(Vec::new()));
+        *self
+            .shared
+            .log_copy
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Arc::clone(&copy));
+        copy
+    }
+
     /// Binds `127.0.0.1` on a port the system picks and starts answering. The launch window opens now, so the caller
     /// prints [`CanvasServer::launch_address`] at once.
     pub fn start(config: CanvasConfig) -> Result<CanvasServer, CanvasError> {
@@ -226,6 +271,8 @@ impl CanvasServer {
             stopping: AtomicBool::new(false),
             events,
             waits: events::Waits::default(),
+            settle_grace_ms: AtomicU64::new(workflow_core::limits::KILL_GRACE_MS),
+            log_copy: Mutex::new(None),
         });
         let accept = {
             let shared = Arc::clone(&shared);
@@ -296,7 +343,8 @@ impl CanvasServer {
 }
 
 /// Ends the process group that the live run recorded for its session, so that the run's own thread sees the session
-/// end and halts the run.
+/// end and halts the run. The run is live, so this never looks for members by marker: that is for a run whose owner is
+/// dead ([`workflow_core::runner::sweep_abandoned`]), and the loop that calls this runs every 100 ms.
 fn end_live_session(project_root: &std::path::Path, run_id: &str) {
     let Ok(Some(store)) = FileRunStore::existing(project_root) else {
         return;
