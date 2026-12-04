@@ -1,18 +1,18 @@
 {
   "amazon-ergo": {
-    "bedrockId": "us.amazon.ergo-1.0",
+    "bedrockId": "global.amazon.ergo-1.0",
     "region": "us-west-2",
     "account": "145494715079",
     "provider": "amazon",
     "family": "ergo",
-    "profileArn": "arn:aws:bedrock:us-west-2:145494715079:inference-profile/us.amazon.ergo-1.0",
+    "profileArn": "arn:aws:bedrock:us-west-2:145494715079:inference-profile/global.amazon.ergo-1.0",
     "temperature": 0,
     "limit": { "context": 128000, "output": 8000 },
     "fallback": {
-      "bedrockId": "global.amazon.ergo-1.0",
-      "profileArn": "arn:aws:bedrock:us-west-2:145494715079:inference-profile/global.amazon.ergo-1.0",
-      "note": "The global profile may be served from any region. Its first call (2026-12-04, as id global.amazon.ergo-1.0 through opencode) came back 400 'The provided model identifier is invalid'; the cause is not yet known, so the US profile is tried first."
+      "bedrockId": "us.amazon.ergo-1.0",
+      "profileArn": "arn:aws:bedrock:us-west-2:145494715079:inference-profile/us.amazon.ergo-1.0",
+      "note": "The US-only profile. A direct call on the public bedrock-runtime us-west-2 endpoint rejected it, by id and by ARN, as 'The provided model identifier is invalid' (owner, 2026-12-04, request id 0c1d814d-6f78-4b93-a33a-e325633b1dac), so it is a noted fallback only."
     },
-    "note": "Amazon Ergo 1.0 is offered as a US cross-region inference profile (us-only routing) and a global one. The caller needs credentials of the account above. Context limit and temperature are not confirmed: check them on the first successful call."
+    "note": "Amazon Ergo 1.0 is called through its global cross-region inference profile (owner, 2026-12-04), never a plain model id. A global profile may be served from any region. The caller needs credentials of the account above. The first call of the probe came back 400 'The provided model identifier is invalid' as this id through opencode; the cause is open and the owner is testing it directly. Context limit and temperature are not confirmed: check them on the first successful call."
   }
 }
