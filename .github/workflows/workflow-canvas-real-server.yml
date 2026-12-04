@@ -3,12 +3,13 @@
 # Runs the HTTP tests of the canvas stub (workflow-canvas/stub-api) against the real server,
 # `konductor flow view`, so a change to the Rust server that differs from the contract, such
 # as a status, a field or the order of the guards, fails here and does not merge green. The
-# job builds the `konductor` binary and runs `npm run test:stub` with WC_SERVER_BIN set to it.
+# build job makes the `konductor` binary, and the real-server job runs `npm run test:stub`
+# with WC_SERVER_BIN set to it.
 # Each test then starts `flow view` on a temporary project with a fake harness. The cases that
 # the real server does not answer yet are skipped one by one, each with its reason, in
 # workflow-canvas/stub-api/test-support/real-server-skips.ts.
 #
-# The job then runs the Playwright tests in Chromium against the same binary, with
+# That job then runs the Playwright tests in Chromium against the same binary, with
 # scripts/e2e-real.sh: it builds the page, starts `flow view` on a temporary project with a
 # stand-in `kiro-cli` and runs the functional project with the launch code of that server.
 #
@@ -39,10 +40,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  real-server:
-    name: Real server, HTTP suite and end-to-end (Chromium)
+  build:
+    name: Build the konductor binary
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -52,6 +53,35 @@ jobs:
       - name: Set up Rust toolchain
         uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
 
+      - name: Build the konductor binary
+        working-directory: cli/konductor-rs
+        run: cargo build --locked
+
+      - name: Upload the binary
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: konductor-real-server
+          path: cli/konductor-rs/target/debug/konductor
+          if-no-files-found: error
+          retention-days: 1
+
+  real-server:
+    name: Real server, HTTP suite and end-to-end (Chromium)
+    needs: build
+    runs-on: ubuntu-latest
+    # The browser and its system packages come in the image, as in the e2e
+    # job of workflow-canvas.yml. The image has no C toolchain, so the binary
+    # is built in the job above and handed over.
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      options: --user 1001
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -59,27 +89,37 @@ jobs:
           cache: npm
           cache-dependency-path: workflow-canvas/package-lock.json
 
-      - name: Build the konductor binary
-        working-directory: cli/konductor-rs
-        run: cargo build --locked
+      - name: Download the binary
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: konductor-real-server
+          path: konductor-bin
 
       - name: Install dependencies
         working-directory: workflow-canvas
         run: npm ci --ignore-scripts
 
+      - name: Check the image holds the Chromium this Playwright needs
+        working-directory: workflow-canvas
+        run: |
+          revision="$(node -p 'JSON.parse(require("fs").readFileSync("node_modules/playwright-core/browsers.json")).browsers.find((b) => b.name === "chromium").revision')"
+          test -d "$PLAYWRIGHT_BROWSERS_PATH/chromium_headless_shell-$revision" || {
+            echo "::error::The image has no Chromium $revision. Set its tag to the @playwright/test version in package-lock.json."
+            exit 1
+          }
+
+      # An artifact does not keep the file mode, so the binary is made
+      # executable again before either suite starts it.
+      - name: Make the binary executable
+        run: chmod +x "$GITHUB_WORKSPACE/konductor-bin/konductor"
+
       - name: HTTP suite against the real server
         working-directory: workflow-canvas
-        env:
-          WC_SERVER_BIN: ${{ github.workspace }}/cli/konductor-rs/target/debug/konductor
-        run: npm run test:stub
-
-      - name: Install Chromium
-        working-directory: workflow-canvas
-        run: npx playwright install --with-deps chromium
+        run: WC_SERVER_BIN="$GITHUB_WORKSPACE/konductor-bin/konductor" npm run test:stub
 
       - name: End-to-end tests against the real server
         working-directory: workflow-canvas
-        run: scripts/e2e-real.sh "$GITHUB_WORKSPACE/cli/konductor-rs/target/debug/konductor"
+        run: scripts/e2e-real.sh "$GITHUB_WORKSPACE/konductor-bin/konductor"
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
