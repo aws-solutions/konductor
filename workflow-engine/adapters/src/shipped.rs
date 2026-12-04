@@ -16,6 +16,8 @@ use workflow_core::rules::is_name;
 use crate::file_source::FileSource;
 
 const REVIEW: &str = include_str!("../../library/k-adversarial-pull-request-review.yml");
+const COMPREHENSIVE_SEARCH: &str = include_str!("../../library/k-comprehensive-search.yml");
+const CONTEXT_GATHERING: &str = include_str!("../../library/k-context-gathering.yml");
 
 /// The most rows a table may have.
 pub const MAX_ROWS: usize = 100;
@@ -178,6 +180,23 @@ fn builtin_rows() -> Vec<Row> {
             text: Some(REVIEW.to_string()),
         },
         Row {
+            stem: "k-comprehensive-search".to_string(),
+            title: "Comprehensive search".to_string(),
+            summary:
+                "Search the codebase and the external documentation for a term and every variation of it."
+                    .to_string(),
+            waits: None,
+            text: Some(COMPREHENSIVE_SEARCH.to_string()),
+        },
+        Row {
+            stem: "k-context-gathering".to_string(),
+            title: "Context gathering".to_string(),
+            summary: "Gather the context an implementation needs, and say how complex the work is."
+                .to_string(),
+            waits: None,
+            text: Some(CONTEXT_GATHERING.to_string()),
+        },
+        Row {
             stem: "k-design-doc-creation".to_string(),
             title: "Design document creation".to_string(),
             summary: "Turn requirements into a reviewed design document.".to_string(),
@@ -307,12 +326,17 @@ stages:
     #[test]
     fn the_builtin_table_follows_its_own_rules_and_is_in_name_order() {
         let table = Library::from_rows(builtin_rows()).expect("the builtin rows");
-        assert_eq!(table.entries().len(), 2);
-        assert!(Library::builtin().entries().len() == 2);
+        assert_eq!(table.entries().len(), 4);
+        assert!(Library::builtin().entries().len() == 4);
         let stems: Vec<_> = table.entries().iter().map(|e| e.stem.as_str()).collect();
         assert_eq!(
             stems,
-            ["k-adversarial-pull-request-review", "k-design-doc-creation"]
+            [
+                "k-adversarial-pull-request-review",
+                "k-comprehensive-search",
+                "k-context-gathering",
+                "k-design-doc-creation"
+            ]
         );
     }
 
