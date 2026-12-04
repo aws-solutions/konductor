@@ -287,6 +287,53 @@ function scopeResults(resultFile, r, sc) {
   }
 }
 
+/** The tasks that ask for a team of writers; the report counts writers spawned on them (Fable on S4+S6, 2026-12-04). */
+const TEAM_TASKS = ['t12-parallel-backlog'];
+
+/**
+ * The writers a run spawned: its sub_agent_start events whose TASK line (or, without one, the prompt's first line) does not
+ * start with "Review" or "Re-review". A run with none went solo. Reads the orchestrator's session files; a helper does not spawn.
+ */
+function writersOf(resultFile) {
+  const dir = path.join(path.dirname(resultFile), 'session');
+  let n = 0;
+  if (!fs.existsSync(dir)) return n;
+  for (const sid of fs.readdirSync(dir)) {
+    const f = path.join(dir, sid, 'messages.jsonl');
+    if (!fs.existsSync(f)) continue;
+    for (const line of fs.readFileSync(f, 'utf8').split('\n')) {
+      if (!line.includes('sub_agent_start')) continue;
+      let j; try { j = JSON.parse(line); } catch { continue; }
+      if (j.payload?.type !== 'sub_agent_start') continue;
+      const prompt = String(j.payload.prompt ?? '');
+      const task = (prompt.match(/^TASK:\s*(.*)$/m) ?? [null, prompt.trim().split('\n')[0]])[1];
+      if (!/^(re-?)?review\b/i.test(task.trim())) n++;
+    }
+  }
+  return n;
+}
+
+/**
+ * The report section of the team tasks: per row its runs, team runs (one writer or more), solo runs and mean writers, and a
+ * FLAG for each row whose solo rate is above pass 9's (the v5q row, else this test's pass 9 A/A cell). The hidden tests
+ * check the records, not whether writers ran, so a trim that makes konductor go solo can keep its hidden score.
+ */
+function writersLines(tasks, rowsOf) {
+  const out = [];
+  for (const task of tasks.filter((t) => TEAM_TASKS.includes(t))) {
+    if (!out.length) out.push('', '## Writers spawned (team or solo)', '', 'Writers: helpers spawned for anything but a review. Solo: no writer.', '', '| task | arm | runs | team | solo | writers a run |', '|---|---|---|---|---|---|');
+    const rows = rowsOf(task).map(([label, dir]) => { const w = results(dir).map(writersOf); return { label, runs: w.length, solo: w.filter((x) => x === 0).length, mean: mean(w) }; });
+    for (const x of rows) out.push(`| ${task} | ${x.label} | ${x.runs} | ${x.runs - x.solo} | ${x.solo} | ${x.runs ? round1(x.mean) : 'n/a'} |`);
+    const p9 = rows.find((x) => x.label === 'pass 9 (v5q)' && x.runs) ?? rows.find((x) => x.label.startsWith('pass 9 A/A') && x.runs);
+    if (!p9) { out.push('', `No pass 9 runs of ${task} to set the solo guard against.`); continue; }
+    for (const x of rows) {
+      if (x === p9 || !x.runs || x.label.startsWith('pass 9') || x.label.startsWith('vanilla')) continue;
+      if (x.solo / x.runs > p9.solo / p9.runs) out.push('', `FLAG: ${x.label} went solo in ${x.solo} of ${x.runs} ${task} runs, above pass 9's ${p9.solo} of ${p9.runs}`);
+    }
+  }
+  return out;
+}
+
 /**
  * The files a run wrote, in time order: a file tool's path (fs_write, str_replace, create), and the workspace files each shell
  * command writes (runner/lib/shell-writes.js: heredocs, cat >, tee, sed -i, cp, mv). A file tool's absolute path outside a
@@ -365,6 +412,7 @@ function report(runs, base, r, m = M()) {
       lines.push(`| ${label} | ${res.length} | ${sc.tests.map((n) => `${res.filter((x) => x[n]).length} of ${res.length}`).join(' | ')} |`);
     }
   }
+  lines.push(...writersLines(tasks, rowsOf));
   if (selectionSkills(m).length) lines.push(...selectionLines(runs, m));
   if (m.report?.perRun) lines.push(...perRunLines(runs, m));
   if (m.report?.scriptCalls) {
@@ -489,4 +537,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { fitGate, pilotReport, sessionEvents, writesOf, selectionOf, selectionSkills, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report };
+module.exports = { fitGate, pilotReport, sessionEvents, writesOf, writersOf, selectionOf, selectionSkills, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report };

@@ -256,9 +256,33 @@ function seedRuns(root, task, arm, runs) {
     const d = path.join(root, task, arm, `r${i + 1}`, 'x');
     fs.mkdirSync(path.join(d, 'session', 's'), { recursive: true });
     fs.writeFileSync(path.join(d, 'result.json'), JSON.stringify({ hiddenTests: { passed: r.hidden ?? 7, total: 10 }, credits: r.credits ?? 10, skillsLoaded: (r.loads ?? []).map((name) => ({ name })) }));
-    fs.writeFileSync(path.join(d, 'session', 's', 'messages.jsonl'), (r.calls ?? []).map((command) => JSON.stringify({ payload: { type: 'tool_call', toolName: 'execute_bash', args: { command } } })).join('\n'));
+    const calls = (r.calls ?? []).map((command) => JSON.stringify({ payload: { type: 'tool_call', toolName: 'execute_bash', args: { command } } }));
+    // r.spawns: the TASK line of each helper the run spawned (the sub_agent_start events of a real session)
+    const spawns = (r.spawns ?? []).map((task) => JSON.stringify({ payload: { type: 'sub_agent_start', subAgentName: 'k-developer', prompt: `TARGET AGENT: k-developer\n\nTASK: ${task}\n\nEXPECTED OUTCOME: x` } }));
+    fs.writeFileSync(path.join(d, 'session', 's', 'messages.jsonl'), [...calls, ...spawns].join('\n'));
   });
 }
+
+test('t12 writers spawned: team or solo per arm, and a flag on an arm that goes solo more often than pass 9 (Fable on S4+S6, 2026-12-04)', () => {
+  const runs = tmp(); const base = tmp();
+  const T = 't12-parallel-backlog';
+  const team = { spawns: ['Implement backlog item A1 as package pkg-A1', 'Implement backlog item A2 as package pkg-A2', 'Review three finished, not-yet-merged packages'] };
+  // S6 r1 and r6: a review and a re-review of the solo work, no writer
+  const solo = { spawns: ['Review (findings only, write nothing in the repository) the finished work', 'Re-review, write nothing in the repository, two fixes'] };
+  seedRuns(path.join(base, 'runs', 'V5Q'), T, 'konductor-adaptive-v5q', [team, team, team]);
+  seedRuns(runs, T, 'ctx-s6', [team, solo, { spawns: [] }]);
+  const m = { ...load('ctx-s4-s6'), cells: [{ arm: 'ctx-s6', task: T, runs: 3, mean: 1 }], scopeTests: {} };
+  const r = report(runs, base, tmp(), m);
+  assert.match(r, /## Writers spawned \(team or solo\)/);
+  assert.match(r, /\| t12-parallel-backlog \| pass 9 \(v5q\) \| 3 \| 3 \| 0 \| 2 \|/, 'pass 9: 3 team runs, 2 writers each (the reviewer is not a writer)');
+  assert.match(r, /\| t12-parallel-backlog \| ctx-s6 \| 3 \| 1 \| 2 \| 0\.7 \|/);
+  assert.match(r, /FLAG: ctx-s6 went solo in 2 of 3 t12-parallel-backlog runs, above pass 9's 0 of 3/);
+  // no flag when the arm goes solo no more often than pass 9
+  seedRuns(runs, T, 'ctx-s6', [team, team, team]);
+  assert.doesNotMatch(report(runs, base, tmp(), m), /FLAG:/);
+  // a task that asks for no team has no section
+  assert.doesNotMatch(report(runs, base, tmp(), { ...m, cells: [{ arm: 'ctx-s6', task: 't6-req-data-export', runs: 1, mean: 1 }] }), /Writers spawned/);
+});
 
 test('#435 report: per run credits and review rounds, judged on the max (none over 30 credits, none past 3 rounds)', () => {
   const runs = tmp();
