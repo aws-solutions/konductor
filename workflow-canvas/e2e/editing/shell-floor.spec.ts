@@ -32,13 +32,13 @@ test('steps the edit history from the floor bar', async ({ designer }) => {
 
   await bar.getByRole('button', { name: 'Undo' }).click();
 
-  // A stage edit undone shows the earlier text while the stages on the page
-  // stay as they are, which the view says in its own note.
-  await expect(designer.page.getByTestId('earlier-text-note')).toBeVisible();
+  // A step moves the whole recipe: the drawing goes back with the text.
+  await expect(designer.stage('draft')).toBeVisible();
+  await expect(designer.stage('drafting')).toHaveCount(0);
 
   await bar.getByRole('button', { name: 'Redo' }).click();
 
-  await expect(designer.page.getByTestId('earlier-text-note')).toHaveCount(0);
+  await expect(designer.stage('drafting')).toBeVisible();
 });
 
 test('counts an output link in the summary', async ({ designer }) => {
