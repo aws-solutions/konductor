@@ -103,12 +103,21 @@ impl Lookup {
     /// that the file rules treat as not there, such as a link or one over the size limit, does not hide a farther one,
     /// and is listed in `skipped` so the caller can say which file was used and why a nearer one was not.
     pub fn find(&self, name: &str) -> Located {
+        self.find_in(name, None)
+    }
+
+    /// Like [`Lookup::find`], but only in the folder of `scope` when one is given. A run records where its workflow was
+    /// found, and `flow verify` asks for that one, so a file of the same name in a nearer folder does not stand in for it.
+    pub fn find_in(&self, name: &str, only: Option<Scope>) -> Located {
         let mut skipped = Vec::new();
         let candidates = [
             (Scope::Project, Some(&self.project)),
             (Scope::User, self.user.as_ref()),
         ];
         for (scope, source) in candidates {
+            if only.is_some_and(|wanted| wanted != scope) {
+                continue;
+            }
             let Some(source) = source else { continue };
             let bytes = match source.try_workflow_bytes(name) {
                 Ok(Some(bytes)) => bytes,
@@ -136,10 +145,13 @@ impl Lookup {
                 }),
             }
         }
-        // A planned row is not a workflow of this build, so a bare name that only it has is not found.
+        // A planned row is not a workflow of this build, so a bare name that only it has is not found. The built-in
+        // ones are looked at only when no folder was asked for, or when the built-in ones were.
         let found = match self.find_shipped(name) {
-            ShippedName::Found(found) => Some(found),
-            ShippedName::Planned | ShippedName::Unknown => None,
+            ShippedName::Found(found) if only.is_none_or(|wanted| wanted == Scope::Shipped) => {
+                Some(found)
+            }
+            _ => None,
         };
         Located { found, skipped }
     }

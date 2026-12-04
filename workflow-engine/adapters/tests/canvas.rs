@@ -2779,6 +2779,8 @@ fn dead_run(project: &Path) -> String {
             started: "2026-01-01T00:00:00Z".to_string(),
         },
         session_group: None,
+        scope: None,
+        workflow_hash: None,
     };
     store.write_state(&run_id, &run.to_text()).unwrap();
     run_id
@@ -2824,6 +2826,8 @@ fn write_run(
             started: "2026-01-01T00:00:00Z".to_string(),
         },
         session_group: None,
+        scope: None,
+        workflow_hash: None,
     };
     store.write_state(id, &run.to_text()).unwrap();
 }
@@ -3790,6 +3794,8 @@ fn put_run_with(
             started: "2026-01-01T00:00:00Z".to_string(),
         },
         session_group: None,
+        scope: None,
+        workflow_hash: None,
     };
     if logged {
         store.write_state(&run_id, &run.to_text()).unwrap();
@@ -5173,10 +5179,11 @@ fn the_events_of_a_run_are_the_same_after_the_server_restarts_and_the_numbers_go
 }
 
 /// A check of what a run owns holds the workspace lock for a moment, and says so with `"kind":"verify"` in the record,
-/// and an empty `run_id`, as `flow verify` writes it. A reader must not read it as the owner of a run: it ends no run,
-/// completes no log and writes no event while the lock is held, and does both once it is free.
+/// and an empty `run_id`, as `flow verify` writes it: the text here is the one `LockRecord::verify` gives. A reader
+/// must not read it as the owner of a run: it ends no run, completes no log and writes no event while the lock is
+/// held, and does both once it is free.
 #[test]
-fn a_lock_record_of_kind_verify_is_no_run_owner_and_nothing_is_ended_healed_or_written() {
+fn a_verify_lock_is_not_the_owner_of_a_run() {
     let _serial = one_at_a_time();
     let f = signed_in();
     let project = f.project.path();
@@ -5187,9 +5194,13 @@ fn a_lock_record_of_kind_verify_is_no_run_owner_and_nothing_is_ended_healed_or_w
         RunStatus::Passed,
         false,
     );
-    let record =
-        "{\"kind\":\"verify\",\"pid\":1,\"run_id\":\"\",\"started\":\"2026-01-01T00:00:00Z\"}";
-    let verify = OtherOwner::start_with_text(project, record);
+    let record = LockRecord::verify(Owner {
+        pid: 1,
+        started: "2026-01-01T00:00:00Z".to_string(),
+    })
+    .to_text();
+    assert!(record.contains("\"kind\":\"verify\""), "{record}");
+    let verify = OtherOwner::start_with_text(project, &record);
     // The run that was left running keeps what it has, and is not ended by a reader.
     let still = call(&f, "GET", &events_path(&dead, ""), None);
     assert_eq!(kinds_of(&still), ["write running"]);

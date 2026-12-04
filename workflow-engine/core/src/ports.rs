@@ -278,19 +278,37 @@ pub struct LockRecord {
 }
 
 impl LockRecord {
+    /// The record of a `flow verify`, which holds the lock but runs no run: its `run_id` is empty and the text has
+    /// `"kind": "verify"`.
+    pub fn verify(owner: Owner) -> LockRecord {
+        LockRecord {
+            owner,
+            run_id: String::new(),
+        }
+    }
+
+    /// Whether this is the record of a `flow verify` and not of a run.
+    pub fn is_verify(&self) -> bool {
+        self.run_id.is_empty()
+    }
+
     /// The text of the lock file. Keys are sorted, and there is no final newline.
     pub fn to_text(&self) -> String {
         let mut object = self.owner.to_json();
         object.insert("run_id", Json::str(&self.run_id));
+        if self.is_verify() {
+            object.insert("kind", Json::str("verify"));
+        }
         object.compact()
     }
 
     /// The record in a lock file's text, or `None` if the text is not one. The run id must match the run id pattern,
-    /// since a message prints it.
+    /// since a message prints it, unless the record is a verify's, which names no run.
     pub fn from_text(text: &str) -> Option<LockRecord> {
         let value = json::parse(text).ok()?;
         let run_id = value.get("run_id")?.as_str()?;
-        if !is_run_id(run_id) {
+        let verify = value.get("kind").and_then(Json::as_str) == Some("verify");
+        if verify != run_id.is_empty() || (!verify && !is_run_id(run_id)) {
             return None;
         }
         Some(LockRecord {

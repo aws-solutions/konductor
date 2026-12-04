@@ -469,6 +469,10 @@ pub(super) fn start_run_with(
                 "Run `konductor flow trust {root}` in a terminal, then try again."
             )),
         )),
+        Err(StartRefusal::Verifying) => Err(ApiError::new("already_running").message(
+            "A `konductor flow verify` is checking a finished run. Try again when it ends."
+                .to_string(),
+        )),
         Err(StartRefusal::AlreadyRunning(run_id)) => {
             let error = ApiError::new("already_running");
             Err(match run_id {

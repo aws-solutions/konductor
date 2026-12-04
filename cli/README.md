@@ -1080,6 +1080,7 @@ stdout instead:
 konductor flow check <name> [--json]
 konductor flow show <name> [--json]
 konductor flow run <name> [--harness <kiro-cli|claude|fake>] [--fake-script <path>] [--goal "..."] [--param name=value]... [--trust <hash>] [--json]
+konductor flow verify <run-id> [--trust <hash>] [--json]
 konductor flow trust <name> [--yes]
 konductor flow trust --revoke <name>
 konductor flow view <name> [--harness <kiro-cli|claude|fake>] [--fake-script <path>]
@@ -1092,6 +1093,24 @@ and `flow show` only read files. `flow run` writes only under `.konductor/`, whi
 `runs/` line of `.konductor/.gitignore`, and in `.konductor/runs/` the lock files `lock` and `claim` and one folder per
 run. A run refused before that (exit `64` or `65`) writes nothing, and one that the lock refuses (exit `75`) leaves only
 those files. `install`, `update` and `uninstall` never write to `.konductor/workflows/`.
+
+`flow verify <run-id>` runs every check of the workflow that a run used, once each, in the order of the file, and none
+is skipped after one that does not pass. It prints one line for each check (`check tests-pass: verified`, `failed
+(exit 2)`, `timed out`, `could not start` for a program that was not found or was refused, or `interrupted` for the
+check that was running when you pressed Ctrl+C), the last 20 lines of the output of a check that did not pass on
+standard error, and then `run <id>: passed`, `failed` or `unverified` (the workflow declares no check). It exits `0`
+for `passed` and `unverified` and `1` for `failed`, and never `2`. With `--json` it prints one object with `run_id`,
+`workflow`, `result` and `checks` (each id is `verified`, `failed`, `timed_out`, `not_started` or `interrupted`). It
+looks up the workflow where the run found it (the folder is kept in the state of the run), uses the file as it is now,
+and says when it changed since the run. It asks for the same confirmation as `flow run`, and `--trust <hash>` or
+`KONDUCTOR_TRUST` give the hash without a question. The summary has the commands of the `run` checks and no agents,
+because a verify starts no agent, and an agent file that is wrong does not stop it. It holds the workspace lock while it
+works, for at most one hour, so a `flow run` meanwhile exits `75`, and a start from the canvas is answered
+`already_running` with no run id. A `run` check needs the `timeout` or `gtimeout` program, so that a killed verify cannot
+leave the program running: without one `flow verify` exits `64` for a workflow with a `run` check. A check that passed
+is recorded as `verified` in the state of the run, one that did not as `deferred`, and only for the checks the run
+already holds. Nothing else in the run changes, and an interrupted verify writes nothing. If the result cannot be
+written, it is printed first and then reported, with exit `1`.
 
 A bare `<name>` is looked up in `.konductor/workflows/` of the current directory, then in `~/.konductor/workflows/`.
 `flow run` and `flow trust` first find their project root. It walks up from the current directory to the git top

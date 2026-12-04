@@ -29,6 +29,8 @@ has no canvas server yet.
   port: a `file` check looks for a regular file, and a `run` check starts a program with no shell, in the project
   folder, with a 10 minute limit and a one hour total for the run. `run` and `done_when` are read from slice 3a, which
   this build honors.
+  `verify.rs` runs every check of a workflow once for `flow verify`, and gives the result to write into the checks of a
+  finished run.
 - `adapters` holds what touches the world: the file source and the lookup of a bare name in `.konductor/workflows/` of
   the project and then of the home folder and then among the workflows built into the binary (`shipped.rs`, which embeds
   the files of `library/` and works out whether this build can read each); the run store and
