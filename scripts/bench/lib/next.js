@@ -36,8 +36,9 @@
  * to REASON_MAX_CHARS characters.
  *
  * A job that ends with work left (exit 3, partial) is named again by the next `next`: a failed call is tried again
- * on the next run. The loop that runs the jobs stops on a job's non-zero exit, so a failure that repeats costs one
- * try per rerun and not one per loop.
+ * on the next run. The Quickstart loop and the Crew workflow stop on a job's non-zero exit, so a failure that repeats
+ * costs one try per rerun and not one per loop. scripts/bench/run-loop.sh goes on past exit 3 and is bounded by its
+ * no-progress check and its pass limit instead.
  */
 'use strict';
 
