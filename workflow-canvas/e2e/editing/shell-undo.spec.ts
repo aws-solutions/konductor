@@ -69,6 +69,14 @@ test('joins each added stage to the one before it', async ({ designer }) => {
   await expectStages(designer, ['draft', 'review', 'agent-1', 'agent-2']);
 
   await expect(runOrderEdges(designer)).toHaveCount(4);
+  for (const label of [
+    'Run order from stage review to stage agent-1',
+    'Run order from stage agent-1 to stage agent-2',
+  ]) {
+    await expect(
+      designer.graph.locator(`.react-flow__edge[aria-label="${label}"]`),
+    ).toHaveCount(1);
+  }
 });
 
 test('takes an added stage and its edge back, and brings both forward again', async ({
