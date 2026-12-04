@@ -827,6 +827,65 @@ describe('DesignView, the YAML tab', () => {
     expect(live()).toBe('Stage draft moved to step 2 of 2.');
   });
 
+  // A check settled before the edit is the last edit's answer, not this
+  // one's, so it must not spend the edit's hold.
+  describe('after a check has settled', () => {
+    async function settled() {
+      const { scheduler } = drawn({
+        answers: [goodAnswer(HELLO_DOCUMENT.text ?? '')],
+      });
+      await openProperties();
+      await typeInto(nameInput(), 'drafting');
+      await checkNow(scheduler);
+      expect(live()).toBe('Flow valid');
+      return scheduler;
+    }
+    const live = () => screen.getByTestId('designer-live').textContent ?? '';
+
+    it('keeps what a delete did over the valid check of the draft it made', async () => {
+      const scheduler = await settled();
+      await act(async () => {
+        fireEvent.click(button('Delete stage'));
+      });
+      await checkNow(scheduler);
+
+      expect(live()).toBe('Deleted stage drafting. Undo brings it back.');
+    });
+
+    it('keeps what an added stage did over the valid check of the draft it made', async () => {
+      const scheduler = await settled();
+      await act(async () => {
+        fireEvent.click(button('Add agent-1'));
+      });
+      await checkNow(scheduler);
+
+      expect(live()).toMatch(/^Stage agent-1 added with /);
+    });
+
+    it('keeps what a move did over the valid check of the draft it made', async () => {
+      const scheduler = await settled();
+      await act(async () => {
+        fireEvent.click(button('Move down'));
+      });
+      await checkNow(scheduler);
+
+      expect(live()).toBe('Stage drafting moved to step 2 of 2.');
+    });
+
+    it('answers a rename after kept edit words with its own check only', async () => {
+      const scheduler = await settled();
+      await act(async () => {
+        fireEvent.click(button('Move down'));
+      });
+      await checkNow(scheduler);
+      await typeInto(nameInput(), 'drafting-again');
+
+      expect(live()).toBe('Stage drafting moved to step 2 of 2.');
+      await checkNow(scheduler);
+      expect(live()).toBe('Flow valid');
+    });
+  });
+
   it('answers a Redo back to a deleted stage with its check', async () => {
     const { scheduler } = drawn();
     const node = () =>
@@ -1027,6 +1086,31 @@ describe('DesignView, the YAML tab', () => {
     await checkNow(scheduler);
 
     expect(live()).toBe('Flow valid');
+  });
+
+  it('answers a field fixed to a new value with that value check only', async () => {
+    const { scheduler } = drawn({
+      answers: [goodAnswer(HELLO_DOCUMENT.text ?? ''), badAnswer],
+    });
+    const live = () => screen.getByTestId('designer-live').textContent ?? '';
+    await openProperties();
+    await act(async () => {
+      fireEvent.click(button('Add output'));
+    });
+    const outputField = (name: string) =>
+      within(panelOf('Properties')).getByRole('textbox', { name });
+    await typeInto(outputField('Output name 1'), 'notes');
+    await typeInto(outputField('Output path 1'), 'notes.md');
+    await checkNow(scheduler);
+    await typeInto(outputField('Output name 1'), 'Bad_Name');
+    await checkNow(scheduler);
+
+    await typeInto(outputField('Output name 1'), 'notes-two');
+
+    // The fix makes new text, so the error stands until its own check.
+    expect(live()).toBe(OUTPUT_NAME_ERROR);
+    await checkNow(scheduler);
+    expect(live()).toBe('Flow needs fixes');
   });
 
   it('keeps a parameter name error when the same field goes wrong twice', async () => {
