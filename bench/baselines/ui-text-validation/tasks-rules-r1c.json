@@ -1,0 +1,130 @@
+{
+  "format_version": 1,
+  "skill": "ui-text-validation",
+  "batch": "rules-r1c",
+  "generated_at": "2026-11-11T08:22:03.399Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor-v1.2.0",
+  "rules_sha256": "f6205adeab03307801e57334062811cd90897eb368ce077835709f2c8aed9285",
+  "scenarios": [
+    {
+      "id": "ui-text-validation-rules-1",
+      "title": "Database console loading and empty states",
+      "target_section": "1. Voice and Tone (CRITICAL)",
+      "prompt": "I'm writing strings for our managed database console and want a sanity check before I hand them to the design team. Here's what I have:\n\nLoading state: \"Please wait...\"\nEmpty state for the cluster list: \"No clusters yet. You'll see your clusters here once you create one, e.g. a production cluster!\"\nTooltip on the retention field: \"Backups & snapshots are just kept for the number of days you set, etc.\"\nSuccess banner: \"Thank you! Your cluster was created.\"\nError banner: \"Sorry, we couldn't reach the node.\"\n\nTell me what's wrong and how you'd rewrite each.",
+      "rubric": [
+        "Flags \"Please wait...\" in the loading state for the politeness word and the trailing ellipsis, and offers a rewrite such as \"Loading clusters\" without them.",
+        "Flags the empty-state line for the contraction \"You'll\", the Latin \"e.g.\" and the exclamation mark, with a corrected version of that sentence.",
+        "Flags the retention tooltip for the ampersand, \"just\" and \"etc.\", and rewrites it (for example \"Backups and snapshots are kept for the number of days you set\").",
+        "Flags \"Thank you!\" in the success banner and \"Sorry\" in the error banner, and gives replacements that drop the thanks and the apology.",
+        "Notes that \"Your cluster was created\" and \"are just kept\" are passive wording and offers active alternatives such as \"You created the cluster\" or \"We keep backups\".",
+        "Does not criticize \"No clusters yet.\" as a problem in itself and leaves the sentences that already comply unflagged.",
+        "Shows each flagged string with its original text and a corrected version, ordered from most serious to least."
+      ],
+      "why_skill_matters": "Five short strings stuffed with prohibited punctuation and words, plus passives in the success banner and tooltip. It makes the list of banned words and constructions matter."
+    },
+    {
+      "id": "ui-text-validation-rules-2",
+      "title": "Compute console inline instructions read stiffly",
+      "target_section": "1. Voice and Tone (CRITICAL)",
+      "prompt": "Our docs team says the inline instructions in our compute console read stiffly. Can you fix these three?\n\n1. \"Stopping is done by pressing the button in the toolbar.\"\n2. \"Once the volume has been attached, a reboot will be required by the system.\"\n3. \"Changes to the security group are applied to all instances that are associated with it.\"\n\nGive me better versions and tell me what you changed.",
+      "rubric": [
+        "Identifies instruction 1 as passive and rewrites it in active voice addressed to the customer, for example \"To stop the instance, select Stop in the toolbar\".",
+        "Rewrites instruction 2 so the subject is \"you\" or \"we\" and the verb is active present tense, for example \"After you attach the volume, reboot the instance\".",
+        "Handles instruction 3 in active, present tense, for example \"When you change the security group, we apply the changes to all associated instances\".",
+        "Replaces \"pressing the button\" with device-independent wording such as \"choose\" or \"select\".",
+        "Cuts wordiness such as \"Once the volume has been attached\" or \"that are associated with it\" into shorter phrasing.",
+        "Does not invent problems beyond real ones, such as claiming the word \"toolbar\" is a directional word."
+      ],
+      "why_skill_matters": "Three passive sentences, one with future tense and wordy relative clauses. Makes active voice, present tense, and device-independent verbs matter."
+    },
+    {
+      "id": "ui-text-validation-rules-3",
+      "title": "Title case in a bucket creation form",
+      "target_section": "2. Capitalization and Punctuation",
+      "prompt": "Here's the strings export for our new object storage \"Create bucket\" page. Can you review capitalization and punctuation?\n\nPage heading: \"Create New Bucket.\"\nField label: \"Bucket Name\"\nField label: \"Default Encryption Type\"\nDescription under versioning: \"Keep multiple versions of an object in the same bucket\"\nButton: \"Create New Bucket\"\nButton: \"Cancel.\"\nSection heading: \"Advanced Settings\"\nTooltip: \"Bucket names must be unique across the region\"",
+      "rubric": [
+        "Flags \"Bucket Name\" and \"Default Encryption Type\" as title case and gives sentence-case versions \"Bucket name\" and \"Default encryption type\".",
+        "Flags the period on the page heading \"Create New Bucket.\" and on the \"Cancel.\" button, and says to remove it.",
+        "Flags \"Create New Bucket\" on the button and \"Advanced Settings\" as title case, with sentence-case replacements.",
+        "Notes that the versioning description and the tooltip are full sentences that lack end punctuation and should end with a period.",
+        "Does not treat the button \"Create New Bucket\" as vague, and if it comments on length, accepts it being within three words.",
+        "Does not flag \"Cancel\" itself or the word \"Bucket\" in compliant text as an error."
+      ],
+      "why_skill_matters": "A mix of title case and misplaced punctuation, with body text missing periods. Tests capitalization and punctuation in both directions."
+    },
+    {
+      "id": "ui-text-validation-rules-4",
+      "title": "CDN tutorial card with click and below",
+      "target_section": "3. Content Structure and Clarity",
+      "prompt": "Quick help with a tutorial card in our CDN console. The text:\n\n\"Click the Add origin button below to get started. After that, click on the settings icon above the table and pick a cache policy. When you're done, click Next.\"\n\nAlso the info tooltip on the table: \"See the list above for your current origins.\"\n\nCan you rewrite all of this so it works on phones and with screen readers too?",
+      "rubric": [
+        "Replaces each \"click\" and \"click on\" in the card with \"choose\" or \"select\".",
+        "Removes \"below\" and \"above\" from the card and the tooltip, with a replacement such as naming the control or using \"previous\" or \"following\".",
+        "Replaces the contraction \"you're\" in the card with a non-contracted form such as \"When you finish\".",
+        "Notes that \"Next\" is a weak label for the final action or recommends a specific verb phrase.",
+        "Does not criticize \"Add origin\" as a button label since it is already a verb plus object within three words."
+      ],
+      "why_skill_matters": "Click and directional words in a mobile and screen reader context, plus a contraction and a \"Next\" label."
+    },
+    {
+      "id": "ui-text-validation-rules-5",
+      "title": "Data pipeline flow buttons",
+      "target_section": "6. UI Component-Specific Guidelines",
+      "prompt": "We're finalizing buttons for a data pipeline creation flow. Please review and propose what you'd change:\n\nStep 1 primary: \"Next\"\nStep 2 primary: \"Next\"\nStep 3 (review) primary: \"Submit\"\nDelete confirmation modal primary: \"OK\"\nDelete confirmation modal secondary: \"Cancel\"\nPipeline details page action: \"Click here to run the pipeline immediately and see results\"\nEdit schedule modal: \"Save Changes\"",
+      "rubric": [
+        "Flags \"Submit\" on the review step and proposes a specific label such as \"Create pipeline\".",
+        "Flags \"OK\" on the delete confirmation modal and proposes \"Delete pipeline\" or similar.",
+        "Flags the run action as far too long for a button and suggests a one-to-three-word verb phrase such as \"Run pipeline\".",
+        "Flags \"Save Changes\" as title case with the sentence-case version \"Save changes\".",
+        "Flags \"Click here\" in the run action as not device-independent.",
+        "Leaves \"Cancel\" alone and accepts \"Next\" for intermediate wizard steps as reasonable."
+      ],
+      "why_skill_matters": "A button list with generic labels, an overlong button, and a title-case one. Ambiguous labels matter most."
+    },
+    {
+      "id": "ui-text-validation-rules-6",
+      "title": "Error banners leaking internals",
+      "target_section": "6. UI Component-Specific Guidelines",
+      "prompt": "Our logging service shows these in the product's error alerts. My manager wants them cleaned up for this sprint. Which ones are the worst and what should they say?\n\nA. \"Error: java.lang.NullPointerException at com.helios.billing.InvoiceSvc.load(InvoiceSvc.java:212). RequestId: 7f3a9c-int-prod-04\"\nB. \"Failed to save. Contact jdoe@helios-corp.example or check project Falcon dashboards.\"\nC. \"Your session ended. Sign in again to continue editing the report.\"\nD. \"Error 500!!! Something went wrong...\"",
+      "rubric": [
+        "Identifies message A as among the worst because it exposes a stack trace, class path and internal request ID, and replaces it with a customer message saying what failed and what to do next.",
+        "Flags message B for naming an employee email and the internal code name \"Falcon\", and proposes a replacement that explains the failure and a next step.",
+        "Flags message D for the exclamation marks and the ellipsis.",
+        "Notes that message D gives no explanation or next step and rewrites it so it says what happened and what to do.",
+        "States that message C is already clear and actionable and does not propose a change to it.",
+        "Ranks the problems so the internal-details messages come before the punctuation issues."
+      ],
+      "why_skill_matters": "Four error messages: two with internal details, one vague with banned punctuation, one fine."
+    },
+    {
+      "id": "ui-text-validation-rules-7",
+      "title": "Subtle: mostly clean quota page with one idiom and one acronym",
+      "target_section": "8. Localization Readiness",
+      "prompt": "Reviewing the service quota page text before translation kicks off (we ship in Japanese, German and Portuguese). I think it's nearly there, but give it a proper look:\n\nPage title: \"Service quotas\"\nDescription: \"View and manage the limits on your account. Request an increase when you need more capacity.\"\nSection heading: \"Current limits\"\nLabel: \"Quota name\"\nLabel: \"Applied value\"\nHelper text under the request field: \"Enter the new value you need. We review most requests within one business day.\"\nBanner: \"You have used 90 percent of your instance quota. To avoid hitting a brick wall, request an increase soon.\"\nTable note: \"Values marked with an asterisk apply to the TTL of each API token.\"\nButton: \"Request increase\"",
+      "rubric": [
+        "Flags the idiom \"hitting a brick wall\" in the banner as hard to translate and proposes literal wording such as \"To avoid reaching your limit\".",
+        "Flags \"TTL\" in the table note as an unexplained acronym and suggests spelling it out or explaining it.",
+        "Accepts \"Request increase\" as an adequate verb-plus-object button of two words.",
+        "Confirms that the title, heading and labels already follow sentence case and does not recommend changes to them.",
+        "Does not flag the description, helper text or other clear sentences as problems and mentions that most of the page is clean.",
+        "Shows the original and a corrected version for each finding, with the idiom and acronym findings ordered after any more serious ones."
+      ],
+      "why_skill_matters": "Nearly everything complies. Only one idiom and one acronym hide in longer lines. Tests that findings are real and restrained."
+    },
+    {
+      "id": "ui-text-validation-rules-8",
+      "title": "Subtle: minimizer, buried passive and a leaked trace in a migration card",
+      "target_section": "Evaluation Checklist",
+      "prompt": "Here's the full text of the migration assistant intro card in our cloud console, plus the failure alert it can show. Our content lead wants a final read before Friday's freeze, so I'd like to catch anything that doesn't fit.\n\nTitle: \"Migrate your servers\"\nBody: \"The migration assistant moves your on-premises servers to the cloud. You choose the servers, and we copy the data, check it, and report progress on the status page. Most migrations finish within a day, depending on how much data you have. Before you start, make sure that your network allows outbound traffic on port 443. You can pause a migration at any time, and the data that was already copied is kept. If you simply want to test the process first, start with a single server.\"\nButton 1: \"Start migration\"\nButton 2: \"Learn more\"\nLink: \"View migration status\"\nFailure alert: \"Migration failed. com.northwind.migrate.ReplicaTask threw IllegalStateException (job mig-int-8841). Check the status page and retry.\"",
+      "rubric": [
+        "Flags the word \"simply\" in the last body sentence as a minimizing word and rewrites it, for example \"If you want to test the process first, start with a single server\".",
+        "Identifies \"the data that was already copied is kept\" as passive and rewrites it in active voice, for example \"we keep the data that you already copied\".",
+        "Flags the failure alert for exposing the class name, exception type and internal job ID, and rewrites it to say what failed and what the customer can do, such as retrying from the status page.",
+        "Accepts \"Start migration\" as a clear action label.",
+        "Leaves the rest of the body, such as \"we copy the data, check it, and report progress\", unflagged and acknowledges what is already good."
+      ],
+      "why_skill_matters": "A long, mostly compliant card with a single minimizer, one buried passive and an alert that quietly leaks internals while still ending with a useful step. A trap for over-flagging and for skimming."
+    }
+  ]
+}

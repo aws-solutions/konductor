@@ -1,0 +1,269 @@
+{
+  "format_version": 1,
+  "skill": "argumentation-reference",
+  "batch": "rules-n8k",
+  "rules": {
+    "argumentation-reference-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "argumentation-reference-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "argumentation-reference-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "argumentation-reference-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "argumentation-reference-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "argumentation-reference-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "argumentation-reference-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "argumentation-reference-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "argumentation-reference-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "argumentation-reference-r10": {
+      "class": "generic",
+      "kept": true,
+      "bucket": "guard"
+    },
+    "argumentation-reference-r11": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "argumentation-reference-r12": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "argumentation-reference-rules-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r09"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r12"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "argumentation-reference-r10"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r06"
+      }
+    },
+    "argumentation-reference-rules-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r12"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "argumentation-reference-r10"
+      }
+    },
+    "argumentation-reference-rules-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r08"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r12"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "argumentation-reference-r10"
+      }
+    },
+    "argumentation-reference-rules-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r08"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r08"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r02"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "argumentation-reference-r10"
+      }
+    },
+    "argumentation-reference-rules-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r09"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r12"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "argumentation-reference-r10"
+      }
+    },
+    "argumentation-reference-rules-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r06"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r01"
+      },
+      "7": {
+        "bucket": "guard",
+        "rule_id": "argumentation-reference-r10"
+      }
+    },
+    "argumentation-reference-rules-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r11"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r12"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r02"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "argumentation-reference-r10"
+      }
+    },
+    "argumentation-reference-rules-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r11"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r12"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "argumentation-reference-r04"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "argumentation-reference-r10"
+      }
+    }
+  }
+}

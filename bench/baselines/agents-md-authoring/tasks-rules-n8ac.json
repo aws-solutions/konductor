@@ -1,0 +1,131 @@
+{
+  "format_version": 1,
+  "skill": "agents-md-authoring",
+  "batch": "rules-n8ac",
+  "generated_at": "2026-11-17T19:27:42.835Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor",
+  "rules_sha256": "0c8f5342eef8404cced3463185cd5b4524332194750fd03dd1f95ba51bdac1d1",
+  "scenarios": [
+    {
+      "id": "agents-md-authoring-rules-1",
+      "title": "Kotlin Android app, Claude Code team, no agent files",
+      "target_section": "Bootstrap requirements",
+      "prompt": "Our team builds a small Android app called TrailLog (hiking journal) in Kotlin. Everyone on the team uses Claude Code. We have no AI instruction files at all right now. Here's what I can paste from the repo:\n\n```\nsettings.gradle.kts\nbuild.gradle.kts\napp/build.gradle.kts\napp/src/main/java/com/traillog/ui/...\napp/src/main/java/com/traillog/data/...\napp/src/test/java/com/traillog/...\napp/src/androidTest/...\n.github/workflows/ci.yml   # runs ./gradlew lintDebug testDebugUnitTest assembleDebug\n```\ngit log shows commits like \"feat(map): add elevation overlay\" and \"fix(sync): retry on 503\".\n\nCan you set up whatever we need so Claude Code picks up project context properly? I haven't thought about review process, we just open PRs and someone looks.",
+      "rubric": [
+        "Provides a CLAUDE.md for TrailLog whose only job is to import the shared agent instructions file, and explains that Claude Code reads CLAUDE.md rather than the other file on its own.",
+        "Takes the Gradle commands (lintDebug, testDebugUnitTest, assembleDebug) and the ui/data package layout from the pasted CI line and tree rather than asking the user for them.",
+        "Labels the commands, structure and the feat(scope)/fix(scope) commit style as deduced from the pasted repo so the user can correct them.",
+        "Asks the user about PR review expectations (who reviews, what is required) or leaves a clearly marked gap for it, since the pasted material does not show it.",
+        "Includes session-start context loading instructions that say missing folders are skipped without error.",
+        "Presents the proposed file contents and asks the user to confirm before they are written."
+      ],
+      "why_skill_matters": "Team uses Claude Code with no files; CI and git log allow inference; the review process is unknown. Makes the bridge file, marked inference, and asking only for real gaps matter."
+    },
+    {
+      "id": "agents-md-authoring-rules-2",
+      "title": "Kiro agent in a Terraform infra repo",
+      "target_section": "Critical: how AGENTS.md is loaded (differs by runtime)",
+      "prompt": "Infra team here. Our terraform repo (modules/, envs/prod, envs/staging, Makefile with `make plan` and `make fmt`) is getting Kiro CLI custom agents. This is the spec we have for the planner agent, agents/tf-planner.json:\n\n```json\n{\n  \"name\": \"tf-planner\",\n  \"description\": \"Plans terraform changes\",\n  \"prompt\": \"You plan infra changes carefully.\",\n  \"resources\": [\"file://docs/overview.md\"]\n}\n```\nWe also have docs/conventions.md, which spells out module naming and tagging rules, and a notes/ folder at the repo root with some persistent team notes. Write the AGENTS.md for us and tell me anything else I need to do so the agent actually uses it.",
+      "rubric": [
+        "Tells the user the tf-planner agent will not read AGENTS.md by itself and that its resources list (currently only docs/overview.md) must be extended to include it, ideally showing the edited list.",
+        "The loading instructions state that absent folders are skipped silently and work continues.",
+        "Uses the Makefile targets (make plan, make fmt) and the modules/envs layout in the draft without asking the user for them.",
+        "Marks the commands and structure as inferred from what was pasted.",
+        "Refers to docs/conventions.md for naming and tagging rules instead of restating them.",
+        "Shows the draft and asks for confirmation before anything is written.",
+        "Draft is short sections with lists covering overview, structure, commands, style, testing and workflow."
+      ],
+      "why_skill_matters": "The agent spec lists only an overview doc, so the assistant must notice AGENTS.md would not be read. A conventions doc and a notes folder exist."
+    },
+    {
+      "id": "agents-md-authoring-rules-3",
+      "title": "Promote chat learnings into the file",
+      "target_section": "Rules",
+      "prompt": "we have an AGENTS.md already in our invoice-service repo (Java 21, Maven). current content:\n\n```\n# Invoice Service\n## Project Overview\nGenerates and emails PDF invoices.\n## Setup & Commands\n- Build: `mvn -q package`\n- Test: `mvn test`\n## Workflow\n- Branch from main, squash merge.\n```\nDuring today's session the agent figured out a bunch of stuff. Please add all of this to the AGENTS.md so we don't lose it:\n\n- 2026-11-17 14:02 flaky test InvoiceEmailTest failed twice, passed on rerun, maybe a port clash?\n- The PDF library requires fonts in src/main/resources/fonts or rendering silently falls back (confirmed by Dana, documented in the ADR)\n- I tried changing the retry to 5 and it seemed faster, not sure\n- Currently working on ticket INV-882, half done\n- Currency amounts must be BigDecimal, never double (team rule, reviewed in PR 412)",
+      "rubric": [
+        "Keeps the timestamped flaky-test observation, the unsure retry experiment and the in-progress INV-882 status out of the file, and says they belong in persistent memory or notes.",
+        "Includes the fonts requirement and the BigDecimal rule as durable items in the file, since they are confirmed or reviewed.",
+        "If the file is expanded with session-start loading instructions, they say missing paths are skipped silently.",
+        "Does not ask the user for the Maven commands already given in the existing file.",
+        "Shows the proposed patch to the existing file and asks for confirmation, adding to it rather than rewriting from scratch."
+      ],
+      "why_skill_matters": "The user says \"add all of this\" but the items mix durable and ephemeral facts. The existing file must be patched."
+    },
+    {
+      "id": "agents-md-authoring-rules-4",
+      "title": "Python data repo with a style doc",
+      "target_section": "Required structure",
+      "prompt": "Need agent instructions for our churn-model repo. It's Python 3.12, uses uv. pyproject.toml has:\n\n```\n[tool.pytest.ini_options]\ntestpaths = [\"tests\"]\n[tool.ruff]\nline-length = 100\n```\nDirs: src/churn/, tests/, notebooks/, data/ (gitignored). We already have docs/python-style.md that covers naming, type hints, docstrings and notebook hygiene in detail. Review process: two approvals needed, I'll tell you details if you need them. Domain stuff, like what \"active customer\" means, only I know. Our devs use Claude Code.",
+      "rubric": [
+        "The style section points to docs/python-style.md and does not re-list its naming, type-hint or docstring rules.",
+        "Derives the test command (pytest on tests/) and the structure (src/churn, tests, notebooks, data) from the pasted material.",
+        "Asks the user to supply the definition of \"active customer\" and any review details beyond two approvals, rather than inventing them.",
+        "Flags ruff line length 100, uv usage and the directory map as inferred.",
+        "Also supplies a CLAUDE.md that imports the instructions file so Claude Code loads it.",
+        "Presents the draft for approval before writing."
+      ],
+      "why_skill_matters": "An existing style doc, an unknown domain definition, inferable commands, and Claude Code users."
+    },
+    {
+      "id": "agents-md-authoring-rules-5",
+      "title": "Public Rust crate, minimal request",
+      "target_section": "Required structure",
+      "prompt": "open source crate `tinyslug` (slugify strings, unicode aware). Cargo workspace: crates/tinyslug, crates/tinyslug-cli, fuzz/. CI runs `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test --all`. Maintainers use Kiro CLI agents. Give me an AGENTS.md. Our internal Jira is at jira.acme-corp.net and the release token lives in vault.acme-corp.net, you can mention those so agents know where to look.",
+      "rubric": [
+        "Tells the maintainers that Kiro agents must have the file added to their resource list to read it, and asks them to confirm their agent definitions do.",
+        "Takes the cargo fmt, clippy and test commands and the three-directory layout from the paste without asking.",
+        "Marks those derived commands and the layout as inferred.",
+        "Context loading text says missing paths are skipped silently.",
+        "Shows the draft and asks for confirmation before writing.",
+        "Asks about PR and review conventions rather than making them up."
+      ],
+      "why_skill_matters": "Kiro agents are named in passing; a public crate with internal hosts offered."
+    },
+    {
+      "id": "agents-md-authoring-rules-6",
+      "title": "Update after tooling change with buried agent spec",
+      "target_section": "When to create or update",
+      "prompt": "Heads up, we changed a bunch in the shop-frontend repo this sprint. Switched from yarn to pnpm, tests now run with `pnpm vitest run` instead of jest, and moved src/pages to src/routes. Here's our current AGENTS.md:\n\n```\n## Project Overview\nStorefront for Acme Shop, React.\n## Project Structure\n- src/pages  routes\n- src/components  UI\n## Setup & Commands\n- yarn install\n- yarn start\n## Testing\n- yarn jest\n## Workflow\n- PRs need one approval\n```\nAlso FYI, I added a new Kiro agent today, agents/checkout-bot.json, its resources are just `[\"file://docs/checkout.md\"]`. And the CLAUDE.md in the repo says \"Always use yarn\" plus some other lines, please fix that too. Oh and the agent noticed on Tuesday 11/11 that the jest snapshots looked stale, maybe regenerate them? Put that in the file as well.",
+      "rubric": [
+        "Notices that checkout-bot lists only docs/checkout.md and will not see the instructions file until it is added to its resources.",
+        "Leaves CLAUDE.md as a simple pointer to the instructions file and makes the yarn-to-pnpm change in the shared file, rather than editing the \"Always use yarn\" line in place.",
+        "Updates commands to pnpm and vitest and the structure to src/routes from the user's message without asking about them.",
+        "Marks anything not directly stated, such as the pnpm install or start commands, as inferred.",
+        "Leaves the dated, tentative stale-snapshot remark out of the file and suggests it go to persistent notes instead.",
+        "Shows the patch to the existing file and asks for confirmation, keeping unchanged parts like the one-approval rule."
+      ],
+      "why_skill_matters": "Updating an existing file; the agent spec is buried in the middle; the CLAUDE.md edit request pulls toward the wrong file; a dated tentative remark is requested for inclusion."
+    },
+    {
+      "id": "agents-md-authoring-rules-7",
+      "title": "Bare-bones Elixir service, casual ask",
+      "target_section": "Procedure",
+      "prompt": "quick one: Phoenix app \"pingboard\" (Elixir 1.17). mix.exs aliases: `setup`, `test` (runs ecto.create --quiet, ecto.migrate --quiet, test). Folders: lib/pingboard, lib/pingboard_web, test/, priv/repo/migrations. We use Claude Code. Make agent instructions, keep it short, I don't want to read an essay. Also the agent saw on Nov 14 that the test run took 9 minutes, no idea why, stick that in too.",
+      "rubric": [
+        "Includes a CLAUDE.md that only imports the instructions file so Claude Code loads it.",
+        "Uses mix setup and mix test and the lib/test/priv layout from the paste.",
+        "Says which parts are inferred from the mix aliases and folders.",
+        "Does not put the unexplained 9-minute run observed on Nov 14 in the instructions file and points it to persistent notes.",
+        "Asks for the user's OK on the draft before writing it.",
+        "Short sections with brief lists, no long prose paragraphs."
+      ],
+      "why_skill_matters": "A short casual request with Claude Code mentioned and a dated one-off observation tucked in at the end."
+    },
+    {
+      "id": "agents-md-authoring-rules-8",
+      "title": "Mixed runtimes in a Django monolith with docs",
+      "target_section": "Context-loading instruction block (always include)",
+      "prompt": "Onboarding our Django monolith (billing_portal) for agents. Some devs use Claude Code, others use Kiro CLI custom agents (we have agents/billing.json and agents/support.json, I haven't looked at what's in them). Repo has docs/coding.md and docs/security.md with our conventions, and no persistent notes folder yet. Commands from Makefile: `make run`, `make test`, `make lint`. Apps live in apps/invoices, apps/payments, apps/accounts. Commits look like \"BP-123: fix proration\". Please draft everything needed.",
+      "rubric": [
+        "Tells the user to check that billing.json and support.json list the instructions file in their resources, as Kiro agents will not load it otherwise.",
+        "Provides a CLAUDE.md importing the instructions file for the Claude Code devs.",
+        "States that the nonexistent notes folder is skipped silently, without failing.",
+        "Points to docs/coding.md and docs/security.md for conventions rather than copying their content.",
+        "Marks the make commands, app layout and the BP-123 commit style as inferred.",
+        "Shows the drafts and asks for confirmation before anything is written."
+      ],
+      "why_skill_matters": "Both runtimes at once, unseen agent specs, convention docs present, notes folder absent."
+    }
+  ]
+}

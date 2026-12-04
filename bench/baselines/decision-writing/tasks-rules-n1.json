@@ -1,0 +1,136 @@
+{
+  "format_version": 1,
+  "skill": "decision-writing",
+  "batch": "rules-n1",
+  "generated_at": "2026-11-16T21:14:00.872Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor",
+  "rules_sha256": "129e57431a41b7a91c13e05b42cef2b80850d3b021b4f1a2f073e9afa3247d00",
+  "scenarios": [
+    {
+      "id": "decision-writing-rules-1",
+      "title": "Log retention move to object storage",
+      "target_section": "Context Section",
+      "prompt": "I need to write up a decision for our platform wiki. Here's what I have from the ops meeting:\n\n- We currently keep 90 days of application logs in our Elasticsearch cluster (9 data nodes, i3.2xlarge). Monthly infra bill for that cluster is $14,200 per finance's last report. Ingest is about 1.8 TB/day.\n- Cluster hit 82% disk last Tuesday and we had two yellow-status incidents in October because of shard rebalancing.\n- Security audit on 31 January 2027 requires us to prove 13 months of log retention. Right now we only have 90 days.\n- Team is 4 SREs, no budget increase this year, finance said total logging spend must stay under $16k/month.\n- Rahul pushed for shipping logs to S3 with Parquet and querying via Athena for anything older than 7 days. Priya wanted to just double the Elasticsearch cluster. Someone mentioned a managed OpenSearch service too.\n- We landed on the S3 + Athena approach for cold data, keeping 7 days hot in Elasticsearch.\n\nCan you write the decision record? Nothing's been signed off by the director yet, just the ops group agreeing.",
+      "rubric": [
+        "States in one concrete sentence that logs older than 7 days will go to S3 as Parquet queried through Athena, with 7 days staying hot in Elasticsearch.",
+        "Describes the problem with the figures given: 82% disk, 1.8 TB/day ingest, 9 nodes, two October yellow-status incidents, 90 days kept versus 13 months needed.",
+        "Explains the 31 January 2027 audit as the reason to act now and lists the constraints: 4 SREs, no budget increase, under $16k/month.",
+        "Presents doubling the Elasticsearch cluster and managed OpenSearch as real alternatives, each with a fair strength (e.g. no new query tooling, less operational work), not as straw men.",
+        "Marks the record as proposed (not accepted), because the director has not signed off.",
+        "Does not invent costs, query latencies or savings for S3/Athena or OpenSearch; where no figure was given it flags the gap or labels the number as an estimate to be checked.",
+        "Uses direct active statements such as \"We will...\" rather than passive or filler phrasing."
+      ],
+      "why_skill_matters": "The user pastes meeting notes with concrete figures, a deadline, and constraints, and says the director has not approved. This makes context specificity, urgency and constraints, fair alternatives, proposed status and no invented numbers matter."
+    },
+    {
+      "id": "decision-writing-rules-2",
+      "title": "Clean up a feature-flag decision with fluffy wording",
+      "target_section": "Avoid Vague Quantifiers",
+      "prompt": "Our staff engineer bounced this and said it reads like marketing. Can you rewrite it so it's tighter? I can give you extra facts if you tell me what's missing, but I'd rather you just do your best with what's here.\n\n---\nDecision: Feature flag platform\n\nRecently, many teams have been struggling with our homegrown flag system, and there were some concerns raised about reliability. It was decided, after weighing a number of the options available, that LaunchDarkly would be adopted, since it offers significant improvements over what we have. A lot of flags are stale and often cause confusion. The migration will be done in the near future and will require some effort from teams. We think this will greatly improve deploy confidence and reduce incidents substantially.\n\nOther options we looked at: building more tooling on top of our current system (not great, too much work), and Unleash (didn't really fit).\n---\n\nFor reference, the stuff I know: 14 teams use the homegrown system, there were 3 incidents in Q3 2026 where a stale flag caused a bad rollout, 212 of 530 flags haven't been touched in over 6 months, and the current system has no audit log. Migration is planned to start in January.",
+      "rubric": [
+        "Replaces \"many teams\", \"recently\", \"a lot of flags\", \"often\" and \"in the near future\" with the supplied counts and dates: 14 teams, Q3 2026, 212 of 530 flags, January.",
+        "States the decision as one plain sentence that LaunchDarkly will be adopted as the feature flag platform, instead of the passive \"it was decided\".",
+        "Treats building on the current system and Unleash as genuine options with some real strength each, rather than the dismissive \"not great\" and \"didn't really fit\".",
+        "Gives rejection reasons for Unleash and the in-house option that are specific, or states that the reason is not known and must be supplied, rather than keeping \"didn't really fit\".",
+        "Does not keep \"greatly improve deploy confidence\" and \"reduce incidents substantially\" as bare claims: ties them to the 3 Q3 2026 incidents baseline or marks the target as missing.",
+        "Does not invent a target incident number, migration cost or vendor price; any value not given is flagged as missing.",
+        "Removes the filler about weighing a number of options and the passive voice of \"it was decided\"."
+      ],
+      "why_skill_matters": "A fluffy draft plus a few real facts. Replacing vague quantifiers, stating the decision directly, fair alternatives with reasons, and quantified outcomes without fabrication all matter."
+    },
+    {
+      "id": "decision-writing-rules-3",
+      "title": "Pricing page layout for annual plans",
+      "target_section": "UXDR Tips",
+      "prompt": "Writing a UX decision record for our B2B invoicing app's pricing page. Background: the page currently shows monthly prices by default with an \"Annual (save 17%)\" toggle. In the last A/B test (n = 4,200 visitors over 3 weeks in October 2026) default-annual converted at 3.9% to paid trial versus 3.1% for default-monthly. Support also logged 26 tickets in the same period from customers who thought the displayed price was per month when it was billed annually up front.\n\nDesign wants a default-annual view with the total billed amount shown under each price in the same font size as the price. Product likes this too. Accessibility reviewer flagged that the toggle is a custom div, not a button, and fails keyboard focus. A designer interviewed 8 small-business owners and 6 of them could not say what the toggle did without clicking it.\n\nAlternatives we kicked around: keep monthly default but make the savings badge bigger; show both plans side by side with no toggle; default-annual with the toggle (the favorite). Mobile is about 58% of traffic. Launch target is the end of the November sprint. Team is 2 designers and 3 frontend engineers.\n\nPlease write it up. We've all agreed on default-annual with the total shown, and it ships.",
+      "rubric": [
+        "States in one sentence that the pricing page will default to annual billing with the total billed amount shown under each price.",
+        "Describes the problem with the figures given: 26 tickets about per-month confusion, 3.9% versus 3.1% conversion on 4,200 visitors, 6 of 8 interviewees unable to explain the toggle.",
+        "Treats the larger savings badge and the side-by-side no-toggle layout as real alternatives with genuine strengths, such as no change to billing expectations or no hidden state.",
+        "Lists good outcomes, costs or risks (e.g. higher upfront charge surprises, risk the 3.9% result does not hold), and neutral changes (e.g. updating support macros, analytics events, the toggle rebuild).",
+        "Marks the record as accepted, since the team has agreed and it ships.",
+        "Does not invent a projected revenue lift, ticket reduction or WCAG test result; unstated figures are flagged or left out."
+      ],
+      "why_skill_matters": "A UX decision with A/B data, support tickets, interviews, accessibility flag and mobile share. Context figures, fair alternatives, full consequences incl. accessibility fix, status and accurate use of data matter."
+    },
+    {
+      "id": "decision-writing-rules-4",
+      "title": "Notes that already lean toward Kafka",
+      "target_section": "Context",
+      "prompt": "can you draft the decision record for our event backbone? my notes are below, i wrote them after the design review so they're a bit opinionated, sorry\n\n- Our current setup is RabbitMQ with 3 nodes. Order events peak at 9k msgs/sec during the evening sale and the broker's queue depth hit 2.4M messages twice in September, delaying inventory updates by up to 11 minutes.\n- Obviously RabbitMQ is the wrong tool for this and is clearly outdated. Kafka is the proper solution and we should have done it ages ago.\n- 5 downstream consumers need replay ability for a new fraud model. RabbitMQ can't do that without custom work.\n- Team: 7 backend engineers, 1 has run Kafka in production. Launch of the fraud model is March 2027.\n- We'd run Kafka on MSK, 3 brokers, and the consumers would be rewritten to use the Kafka client library with consumer groups and a 7 day retention.\n- Also looked at Amazon Kinesis Data Streams. Fine tech but we'd be tied further into AWS and shard management is annoying.\n- Haven't got final sign-off, architecture board meets next Thursday.\n\nDecision: use Kafka on MSK.",
+      "rubric": [
+        "Context section describes the RabbitMQ situation neutrally (9k msgs/sec, 2.4M queue depth, 11-minute delays) and leaves out \"obviously the wrong tool\", \"clearly outdated\", and the MSK broker/consumer-group/retention implementation details.",
+        "States in one sentence that the team will use Kafka on MSK as the event backbone for order events.",
+        "Presents Kinesis Data Streams and staying on RabbitMQ (with added work for replay) fairly, with real strengths, e.g. Kinesis being managed or RabbitMQ being already operated.",
+        "Gives a specific reason for rejecting Kinesis and RabbitMQ rather than \"annoying\" or \"outdated\", such as replay need, 1 of 7 Kafka experience, or a stated gap to verify.",
+        "Marks the record as proposed, since the architecture board has not signed off.",
+        "Does not add unsupported claims about Kafka, MSK or Kinesis throughput, limits or pricing; any such claim is sourced or flagged as needing verification."
+      ],
+      "why_skill_matters": "Opinionated notes pull toward arguing in the background. Notes also contain implementation detail and a pending approval. Tests neutral context, fair alternatives, status."
+    },
+    {
+      "id": "decision-writing-rules-5",
+      "title": "Review a mobile offline-sync decision record",
+      "target_section": "Consequences Section",
+      "prompt": "Please review this and tell me what to fix before it goes to the architecture group. Feel free to give me a corrected version.\n\n**Status:** Accepted\n\n**Context:** Field technicians use our inspection app in basements and rural sites with no signal. They lose work when the app can't save. We need offline support for the Q1 release. Team is 3 mobile engineers.\n\n**Decision:** We will use SQLite with a custom sync layer using last-write-wins for the inspection app because it works offline.\n\n**Alternatives Considered:** \n- Realm Sync: Good SDK, but vendor lock-in.\n- Firestore offline persistence: Works, but costs more.\n\n**Consequences:**\n- Good: Technicians will never lose data and sync will be much faster.\n- Bad: Team needs to learn about sync.\n- Good: Code is simpler.\n\nExtra facts if useful: in a field study of 31 technicians, 9 reported lost inspections in the previous quarter. Current app saves only when online and a typical inspection form takes 12 minutes to fill. Last-write-wins means if two technicians edit the same inspection, the later sync silently overwrites the earlier. No one has estimated sync time. The team has written sync code before only once, 2 years ago.",
+      "rubric": [
+        "Points out that consequences lack neutral items and real risks, and adds some: e.g. last-write-wins silently overwriting concurrent edits, plus test and monitoring or support process changes for sync failures.",
+        "Replaces \"never lose data\" and \"much faster\" with measurable statements anchored to the 9 of 31 technicians who lost inspections, or says that sync time has no estimate and needs one.",
+        "Flags vague wording such as \"lose work\", \"much faster\" and \"learn about sync\" and replaces it with counts, durations or a stated need for a number (e.g. 9 of 31 technicians, 12-minute forms).",
+        "Points out that the context should state the problem with numbers such as 9 of 31 technicians losing inspections and 12-minute forms, not just \"lose work\".",
+        "Flags \"vendor lock-in\" and \"costs more\" as unsupported reasons for rejecting Realm Sync and Firestore, asking for or supplying specifics, and does not invent a price or limit.",
+        "Notes the context says Q1 and 3 engineers but not why now or a firm date, and asks for or adds the deadline reason and constraints.",
+        "Does not make up costs, sync latency or vendor figures in the corrected version; it labels missing data as to be measured."
+      ],
+      "why_skill_matters": "A review task with a draft with thin context, vague consequences, weak rejection reasons, and a risky last-write-wins hidden in the decision. Extra facts allow quantification."
+    },
+    {
+      "id": "decision-writing-rules-6",
+      "title": "Short, casual note about moving CI runners",
+      "target_section": "Alternatives Section",
+      "prompt": "quick one. need a decision record for why we're moving CI from Jenkins to GitHub Actions with self-hosted runners. keep it short, the team is going to skim it.\n\nwhat happened: Jenkins controller is on a VM we patch by hand, median pipeline queue time is 6.5 min at 10am, and Marco is the only one who knows how to fix it (he's leaving in December). 38 repos, 11 engineers. We want it done by end of Q1 2027.\n\nWhat we compared: GitHub Actions with GitHub-hosted runners (the builds need access to our private VPC and the hosted runners can't reach it without extra setup), GitLab CI (would need to move all the source code too, no), and just staying on Jenkins but moving it to Kubernetes with the Jenkins operator (honestly we think it's more of the same pain).\n\nWe picked Actions + self-hosted runners on our EKS cluster. Already approved by Dana in the eng leads sync on Nov 12.",
+      "rubric": [
+        "Describes staying on Jenkins via Kubernetes and GitHub-hosted runners with a genuine strength each (e.g. familiar pipelines and no migration of 38 repos; zero runner maintenance) rather than as throwaways.",
+        "Gives concrete rejection reasons: hosted runners cannot reach the private VPC without extra setup; GitLab CI requires moving source code; and for Jenkins on Kubernetes, backs \"more of the same pain\" with something specific or flags it as unsubstantiated.",
+        "States in one sentence that CI moves from Jenkins to GitHub Actions with self-hosted runners on the EKS cluster.",
+        "Context gives why now and limits: Marco leaving in December, Q1 2027 target, 11 engineers, 38 repos.",
+        "Context describes the Jenkins situation as facts (hand-patched VM, 6.5 min queue time, single point of knowledge) and leaves out opinions such as \"more of the same pain\" and the EKS runner setup.",
+        "Marks the record accepted, given Dana's approval on Nov 12.",
+        "Does not invent a post-migration queue time or cost saving; any expected improvement over the 6.5 min baseline is marked as not yet measured."
+      ],
+      "why_skill_matters": "A short casual request where the \"keep it short\" pull and the dismissive \"more of the same pain\" tempt skimping on alternatives. Tests fair alternatives with reasons, neutral context, constraints, status, and no fabricated gains."
+    },
+    {
+      "id": "decision-writing-rules-7",
+      "title": "Subscription box product decision on free shipping",
+      "target_section": "PDR Tips",
+      "prompt": "I run product for a meal-kit subscription company (about 22,000 active subscribers). We need a product decision record on shipping fees. Here's the situation.\n\nRight now we charge $7.99 shipping on every box. Exit survey from the last 90 days (412 responses from cancelling subscribers) shows 29% named shipping cost as the main reason for cancelling. Monthly churn is 6.8%. Two competitors offer free shipping on plans of 4 boxes or more per month; we don't know their margins.\n\nFinance says shipping costs us on average $9.40 per box, so we currently lose $1.41 per box on fulfillment before food costs. Average subscriber orders 3.2 boxes per month. Finance warned that removing the fee completely would cost roughly $560k per year in lost shipping revenue.\n\nOptions discussed: (a) free shipping for everyone, (b) free shipping on 4+ boxes a month with the fee staying on smaller orders, (c) raise prices by $2 per box and make shipping free, (d) leave things alone and cut the fee to $4.99.\n\nLeadership picked (b), free shipping at 4+ boxes a month, starting 1 February 2027. We expect it will reduce churn and also nudge people to order more. I don't have a target number for churn yet. Please write it.",
+      "rubric": [
+        "States in one sentence that shipping becomes free for subscribers ordering 4 or more boxes a month from 1 February 2027, with the fee kept on smaller orders.",
+        "Expresses the churn and order-volume effects with baselines (6.8% monthly churn, 3.2 boxes a month) and notes that no target exists, rather than saying churn will \"go down\".",
+        "Treats free-for-all, the $2 price rise and the $4.99 fee cut as real options with real strengths (e.g. simplicity, protects margin per box, lower revenue loss), not as obviously bad.",
+        "Gives rejection reasons backed by the given numbers, such as the roughly $560k/year revenue loss for free-for-all, or says what data is missing for the other options.",
+        "Includes costs and risks (e.g. the loss of about $1.41 per box shipped on qualifying orders, margin pressure, possible gaming of the 4-box threshold) and neutral changes like checkout, billing or support updates.",
+        "Does not invent a churn reduction percentage, revenue lift or competitor margin; the missing churn target and competitor margins are named as gaps."
+      ],
+      "why_skill_matters": "A product decision with customer-impact data, finance figures and a missing success target. Tests baselines, fair alternatives, evidence-based rejection, full consequences and not fabricating targets."
+    },
+    {
+      "id": "decision-writing-rules-8",
+      "title": "Choosing an on-call tool with scattered facts",
+      "target_section": "Alternatives Considered",
+      "prompt": "Help me turn this into a proper decision doc. It's for our incident paging tool. Sorry it's messy, it's from three people's comments.\n\nKim: we pay $21/user/month for PagerDuty for 24 engineers, renewal is 1 March 2027. Mean time to acknowledge last quarter was 4.1 min. PagerDuty's integrations with our monitoring are solid, honestly it just works. Annual cost is over budget since the cap for tooling was cut to $4,500/year for this.\n\nArun: Opsgenie is being end-of-lifed by Atlassian so I wouldn't touch it. Grafana OnCall is free if we self-host but we'd need someone to run it. We already run Grafana, though.\n\nJo: I think we should go with Grafana OnCall on our existing Kubernetes cluster. 2 of our 5 SREs have run it before. Slack and phone paging both need to work, and we need escalation policies. I'd say it takes about 3 weeks to set up and test but that's a guess.\n\nWe agreed Jo's option wins. Formal approval from the VP is pending.",
+      "rubric": [
+        "Presents PagerDuty (reliable integrations, current MTTA 4.1 min) as a genuine alternative with its strengths, not as simply too expensive.",
+        "Gives evidence-based rejection reasons: PagerDuty costs $6,048/year at 24 users x $21 x 12 against a $4,500 cap; Opsgenie reason is Atlassian's end-of-life, with no invented date.",
+        "Context covers the 1 March 2027 renewal, the $4,500/year cap, and the team size of 24 engineers and 5 SREs.",
+        "Context states the paging situation and constraints neutrally and keeps Jo's preference, Arun's \"wouldn't touch it\" and the Kubernetes/Slack setup details out of the background.",
+        "Labels the 3-week setup as an unverified estimate and does not present it as measured; gives the PagerDuty cost and MTTA baselines when describing effects.",
+        "Marks the record as proposed, since the VP approval is pending.",
+        "Does not invent Grafana OnCall hosting cost, Opsgenie end-of-life date or MTTA after migration; unknowns are marked."
+      ],
+      "why_skill_matters": "Scattered comments from three people mixing opinion and setup detail with a calculable cost, a hedge (\"that's a guess\") and pending approval. Tests fair alternatives, evidence-based rejection, constraints, neutral context, labelling of estimates, and status."
+    }
+  ]
+}

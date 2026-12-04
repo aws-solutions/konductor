@@ -54,7 +54,19 @@ const OTHER_SECRET_SHAPES = Object.freeze([
     pattern: /\b(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]{30,}/g,
   },
   { name: 'slack_token', pattern: /\bxox[abprs]-[A-Za-z0-9-]{20,}/g },
+  {
+    // An incoming-webhook URL is a secret by itself: whoever holds it can post to the channel. The workspace and
+    // channel ids and the 24-character secret of a real one are matched with room to spare on the secret.
+    name: 'slack_webhook',
+    pattern:
+      /\bhooks\.slack\.com\/services\/T[A-Za-z0-9_]{6,}\/B[A-Za-z0-9_]{6,}\/[A-Za-z0-9_]{20,}/g,
+  },
   { name: 'google_api_key', pattern: /\bAIza[0-9A-Za-z_-]{35}\b/g },
+  {
+    // A SendGrid API key is SG., a 22-character id, a dot and a 43-character secret.
+    name: 'sendgrid_key',
+    pattern: /\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g,
+  },
   {
     name: 'jwt',
     pattern:

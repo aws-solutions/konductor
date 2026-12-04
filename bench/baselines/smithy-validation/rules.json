@@ -1,0 +1,104 @@
+{
+  "format_version": 1,
+  "skill": "smithy-validation",
+  "skill_md_sha256": "da6b0e21c86edb9249b03c10a16257ce9d24a807a695c04ec579df4bff4c3202",
+  "request_context": "A request to review an API model definition written in Smithy for quality, safety and production readiness before it is handed to implementation.",
+  "rules": [
+    {
+      "id": "smithy-validation-r01",
+      "source_quote": "Sensitive data (PII, credentials) not marked with `@sensitive`",
+      "class": "useful",
+      "outcome": "Flags fields that carry passwords, tokens, email addresses or other personal data that are not marked as sensitive, treats this as a must-fix problem, and shows the trait to add.",
+      "why": "Unmarked sensitive fields can be logged or exposed in generated clients and tooling.",
+      "scenario_hint": "Model has a user structure with email, password or access token fields lacking sensitivity markings."
+    },
+    {
+      "id": "smithy-validation-r02",
+      "source_quote": "Missing `@auth` traits on operations that require authentication",
+      "class": "useful",
+      "outcome": "Flags operations that need authentication but declare no authentication requirement on the operation or service, as a must-fix problem, and suggests how to declare it.",
+      "why": "Operations may ship unauthenticated and expose protected data or actions.",
+      "scenario_hint": "Model defines mutating or user-data operations with no authentication scheme on the service or operations."
+    },
+    {
+      "id": "smithy-validation-r03",
+      "source_quote": "Breaking changes introduced to existing operations",
+      "class": "useful",
+      "outcome": "When the model changes an existing API, identifies changes that break existing clients (removed or renamed members, newly required fields, changed types) as must-fix and notes that a version bump or migration path is needed.",
+      "why": "Unflagged breaking changes break deployed clients.",
+      "scenario_hint": "Review of an updated model alongside a previous version where a field became required or was removed."
+    },
+    {
+      "id": "smithy-validation-r04",
+      "source_quote": "List operations without pagination support",
+      "class": "useful",
+      "outcome": "Flags list operations that return unbounded results without paging, and recommends continuation tokens plus a bounded page size with a sensible default and maximum.",
+      "why": "Unbounded responses cause latency, memory problems and unstable clients as data grows.",
+      "scenario_hint": "Model has a list operation returning a full collection with no paging inputs or outputs."
+    },
+    {
+      "id": "smithy-validation-r05",
+      "source_quote": "Specific error types defined (not GenericError)",
+      "class": "useful",
+      "outcome": "Flags operations that have no declared errors or only a vague catch-all error, and recommends distinct client-fault and server-fault error shapes with appropriate HTTP status codes and helpful context fields.",
+      "why": "Clients cannot react appropriately to different failures without specific typed errors.",
+      "scenario_hint": "Operations declare a single generic error or none, or use a wrong status code for an error."
+    },
+    {
+      "id": "smithy-validation-r06",
+      "source_quote": "Wrong HTTP methods (GET for mutations)",
+      "class": "useful",
+      "outcome": "Flags operations whose HTTP method or safety markers do not match their behavior, such as a read-only lookup using a mutating method or a state change bound to GET, and proposes the correct method and idempotency or read-only marking.",
+      "why": "Wrong methods break caching, retries and REST expectations.",
+      "scenario_hint": "Model has a delete or update operation bound to GET, or a lookup lacking read-only marking."
+    },
+    {
+      "id": "smithy-validation-r07",
+      "source_quote": "Unconstrained strings (no @length or @pattern)",
+      "class": "useful",
+      "outcome": "Points out string and numeric members that lack length, pattern or range limits and required markers where needed, and gives concrete constrained replacements with units where relevant.",
+      "why": "Unconstrained inputs allow invalid data and injection and weaken generated code.",
+      "scenario_hint": "Model uses plain strings and numbers for IDs, names, quantities or temperatures with no limits."
+    },
+    {
+      "id": "smithy-validation-r08",
+      "source_quote": "Invalid Smithy syntax that blocks code generation",
+      "class": "useful",
+      "outcome": "Identifies syntax or structural errors such as undefined shape references, missing namespace or missing version declaration, and treats those that block code generation as must-fix with the corrected code.",
+      "why": "Structural errors stop the model from building at all.",
+      "scenario_hint": "Model references a shape that is not defined, omits the namespace, or has malformed trait syntax."
+    },
+    {
+      "id": "smithy-validation-r09",
+      "source_quote": "Single file exceeding 500 lines without logical splits",
+      "class": "useful",
+      "outcome": "For a large model in one file, recommends splitting it into logically grouped files such as service, operations, types and errors, and avoids recommending splits for small models.",
+      "why": "Oversized single files hinder maintenance and parallel work, while needless splitting adds clutter.",
+      "scenario_hint": "Review of a model with many operations all defined in one long file."
+    },
+    {
+      "id": "smithy-validation-r10",
+      "source_quote": "Naming conventions followed consistently",
+      "class": "generic",
+      "outcome": "Flags names that break convention, such as underscore-separated member names, vague names like Data or Info, or unclear abbreviations, and proposes clearer names.",
+      "why": "Inconsistent or cryptic names make the API hard to use and generated code awkward.",
+      "scenario_hint": "Any request to review a Smithy model with naming inconsistencies."
+    },
+    {
+      "id": "smithy-validation-r11",
+      "source_quote": "Present findings as: CRITICAL → IMPORTANT → SUGGESTION.",
+      "class": "style",
+      "outcome": "Findings are grouped and ordered from most to least severe, with must-fix issues clearly separated from should-fix and optional improvements.",
+      "why": "",
+      "scenario_hint": "Any request to review a Smithy model."
+    },
+    {
+      "id": "smithy-validation-r12",
+      "source_quote": "Acknowledge Good Practices",
+      "class": "style",
+      "outcome": "Includes a short section noting what the model already does well, and each issue cites its exact location and gives a concrete fix.",
+      "why": "",
+      "scenario_hint": "Any request to review a Smithy model."
+    }
+  ]
+}

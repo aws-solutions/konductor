@@ -1,0 +1,131 @@
+{
+  "format_version": 1,
+  "skill": "humanize-writing",
+  "batch": "rules-b7",
+  "generated_at": "2026-11-10T03:22:30.379Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor-v1.2.0",
+  "rules_sha256": "cc619140d0893d6bb9a958ffe4f65ffe7d1b171905c2913231b69b5ba639e681",
+  "scenarios": [
+    {
+      "id": "humanize-writing-rules-1",
+      "title": "README for a small CLI with brochure praise",
+      "target_section": "4\\. Promotional and Advertisement-like Language",
+      "prompt": "My teammate pasted this README intro for our log-trimming CLI and it reads like a sales page. Can you rewrite it so it sounds like an engineer wrote it? Keep all the facts.\n\n```\n# logtrim\n\nlogtrim is a groundbreaking, best-in-class command-line utility that serves as a testament to our commitment to developer productivity. Nestled at the heart of your DevOps workflow, it delivers a seamless and robust experience for navigating the complexities of the modern logging landscape.\n\nlogtrim reads log files — including gzip-compressed ones — and removes duplicate lines, strips ANSI color codes, and truncates lines longer than 4096 characters. It processes roughly 200 MB/s on a single core and keeps memory use under 50 MB, even for multi-gigabyte files. It was built to replace our old awk script, which was painfully slow on big files.\n\nWhether you are a solo developer or part of a large enterprise team, logtrim empowers you to unlock the full potential of your logs. The future looks bright for log management, and logtrim is leading the way.\n\nInstall with `pip install logtrim`, then run `logtrim app.log > clean.log`.\n```",
+      "rubric": [
+        "The opening claims about logtrim being groundbreaking, a testament to a commitment, and nestled in the heart of a workflow are replaced by a plain statement that it is a command-line tool that cleans log files.",
+        "Buzzwords such as seamless, robust, navigating the complexities, landscape and unlock the full potential do not survive in the rewrite.",
+        "The rewrite has no em dashes, en dashes or double hyphens, including where the original set off \"including gzip-compressed ones\".",
+        "The rewrite stays neutral and technical, with no jokes, opinions or first-person asides added to the README.",
+        "The closing lines about the bright future of log management and logtrim leading the way are removed or replaced with something concrete rather than another upbeat sentence.",
+        "The mention of the old awk script is turned into a description of what logtrim does now (for example its speed on large files) rather than a story of replacing the earlier script.",
+        "The concrete facts are kept exactly: gzip support, duplicate removal, ANSI stripping, the 4096-character truncation, about 200 MB/s on one core, under 50 MB memory, and the pip install and run commands."
+      ],
+      "why_skill_matters": "A README with promotional language, buzzwords, a dash aside, a replacement-story sentence and an upbeat closer. Makes brochure praise, vocabulary, dashes, neutral tone, current-state description and generic endings matter while concrete numbers must survive."
+    },
+    {
+      "id": "humanize-writing-rules-2",
+      "title": "Design doc paragraph full of acronyms",
+      "target_section": "34\\. Complex Technical Design Made Simpler",
+      "prompt": "I need to share this design doc paragraph with our product managers on Thursday, but I've been told nobody outside my team can parse it. Please rewrite it so both engineers and PMs get it. Don't lose any of the technical detail.\n\n\"The ingestion tier leverages a Kafka-backed CDC pipeline wherein Debezium connectors capture row-level mutations from the OLTP Postgres primary, which are then serialized to Avro, published to partitioned topics keyed by tenant ID, and consumed by a Flink job that performs windowed deduplication over a 30-second tumbling window before upserting into the ClickHouse analytics store, with p99 end-to-end lag held under 5 seconds and a documented failure mode in which a connector restart can replay up to 30 seconds of events, producing transient duplicate counts on dashboards until the next compaction.\"",
+      "rubric": [
+        "The rewrite opens with what the pipeline does and why it exists (getting changes from the main database into the analytics store for dashboards) before naming Kafka, Debezium or Flink.",
+        "Acronyms and tool names such as CDC, OLTP and Avro are expanded or glossed in plain words on first use.",
+        "The single long sentence is split into several shorter ones, each carrying one idea.",
+        "The exact figures and failure mode stay: 30-second window, p99 lag under 5 seconds, a connector restart replaying up to 30 seconds of events, and temporary duplicate counts until compaction.",
+        "The word \"leverages\" and similar stock phrasing such as \"wherein\" are replaced with plain wording.",
+        "The result stays neutral technical documentation with no invented opinions, jokes or first-person remarks.",
+        "The rewrite does not invent new facts such as extra components, numbers or guarantees not in the original."
+      ],
+      "why_skill_matters": "A dense one-sentence architecture description with many acronyms for a mixed audience. Tests purpose-first ordering, glossing, splitting, exact facts and plain vocabulary."
+    },
+    {
+      "id": "humanize-writing-rules-3",
+      "title": "Blog post edited in my own voice",
+      "target_section": "Step 2: Calibrate voice (optional)",
+      "prompt": "This draft of my blog post came out of a chatbot and I can tell. I want it to sound like me. Here's a bit of how I normally write:\n\n\"Moved my homelab to a new box last week. Took two evenings. The old NAS was loud, so that was the main reason. Power draw dropped by half, which I did not expect. Still haven't sorted the backups, though. Next weekend, maybe.\"\n\nHere's the draft:\n\n\"Migrating a homelab is a transformative journey — one that showcases the importance of careful planning. In this post, I delve into my recent move to a quieter, more efficient server, highlighting the benefits of modern hardware. The new machine offers a seamless blend of performance, efficiency, and silence, ensuring a vibrant and robust setup. Power consumption was reduced from 80 watts to 40 watts, underscoring the value of upgrading. Ultimately, this experience serves as a testament to the power of tinkering.\"",
+      "rubric": [
+        "The rewrite uses short, plain sentences like the sample, with casual wording rather than polished or academic phrasing.",
+        "Words like delve, showcases, seamless, vibrant, robust, underscoring and testament are gone.",
+        "The rewrite contains no em dashes, en dashes or double hyphens.",
+        "The claims that the move is a transformative journey and a testament to tinkering are replaced with a modest statement of what was actually done.",
+        "The rewrite keeps the 80 watts to 40 watts figure and the quieter server as its concrete details, stated in the author's plain manner.",
+        "The rewrite adds no invented specifics such as hardware models, dates or costs that are not in the draft or sample."
+      ],
+      "why_skill_matters": "A chatbot-flavored blog draft plus a voice sample. Makes author voice matching, vocabulary, dash and inflation matter."
+    },
+    {
+      "id": "humanize-writing-rules-4",
+      "title": "Docstring that narrates a change",
+      "target_section": "30\\. Diff-Anchored Writing",
+      "prompt": "Can you clean up these comments and the docstring? They read weird to me, like a changelog. Only touch the comments and docstring, not the code.\n\n```python\ndef find_duplicates(items):\n    \"\"\"\n    Added to replace the old approach of comparing every pair of items,\n    which was slow. Previously this took O(n^2) time. It now uses a set,\n    so it was refactored to run in O(n) time on average.\n    Returns the list of items that appear more than once.\n    \"\"\"\n    # Changed from a nested loop to a set lookup\n    seen = set()\n    dupes = []\n    for item in items:\n        # New: check membership before adding\n        if item in seen:\n            dupes.append(item)\n        seen.add(item)\n    return dupes\n```",
+      "rubric": [
+        "The docstring describes what the function does now (returns items appearing more than once, using a set for O(n) average time) without saying it was added, replaced, previously slower or refactored.",
+        "The inline comments \"Changed from a nested loop\" and \"New: check membership\" are rewritten to describe what the lines do, not the edit history.",
+        "The comments stay neutral and technical with no opinions or jokes.",
+        "Stock filler phrasing is not introduced, and the wording stays ordinary.",
+        "The code statements themselves are unchanged and the O(n) average-time claim is kept exact."
+      ],
+      "why_skill_matters": "Docstring and comments narrate changes. The user asks only for comment cleanup, so rewriting code would be wrong."
+    },
+    {
+      "id": "humanize-writing-rules-5",
+      "title": "Pasted chatbot answer to publish as a wiki page",
+      "target_section": "20\\. Collaborative Communication Artifacts",
+      "prompt": "I copied this out of a chat and want to drop it on our team wiki as the \"Release freeze\" page. Make it read like a normal wiki page instead of a chat answer.\n\n\"Sure thing! Great question. Below is a summary of our release freeze process. Let's get into it.\n\nA freeze starts every year on December 15 and ends on January 5. During this time, only fixes for severity-1 incidents may ship — all other deploys are blocked by the pipeline. Requests for exceptions go to the on-call release manager, who must approve them in writing. The rules follow our internal doc \"Robust Release Playbook v2\". The VP of Engineering put it this way: \"We want a seamless, bulletproof freeze.\"\n\nAs of my last update, I don't have details on who the release manager is for 2026, but it is likely a senior engineer from the platform team.\n\nHope that's useful! Feel free to ask if you want me to go deeper on exceptions or add a section on rollbacks.\"",
+      "rubric": [
+        "The opening \"Sure thing! Great question\", the \"Below is a summary\" and \"Let's get into it\" lines are removed, so the page begins with the freeze facts.",
+        "The closing \"Hope that's useful\" and the offer to go deeper on exceptions or add a rollbacks section are removed and no new offer is added.",
+        "The sentence guessing that the 2026 release manager is likely a senior platform engineer is dropped or turned into a plain statement that the name is not recorded, rather than kept as a guess.",
+        "The VP's quoted words \"We want a seamless, bulletproof freeze.\" and the document title \"Robust Release Playbook v2\" appear unchanged.",
+        "No em dashes, en dashes or double hyphens remain, including in the severity-1 sentence.",
+        "The facts stay: December 15 to January 5, severity-1 fixes only, pipeline blocks other deploys, exceptions via the on-call release manager with written approval."
+      ],
+      "why_skill_matters": "Chat residue plus a speculative gap-fill, with a quote and a document title that contain buzzwords and must stay. Tests removal of greetings, offers, announcements, cutoff talk, the dash and quote preservation."
+    },
+    {
+      "id": "humanize-writing-rules-6",
+      "title": "Press quote and book title inside a business case",
+      "target_section": "What NOT to flag (false positives)",
+      "prompt": "Here's a section of a business case for a new warehouse scanning system. It's too puffy. Please tighten the wording so it sounds human, but keep it a business case.\n\n\"Our pilot at the Reno site demonstrated a pivotal shift in how we manage inventory. As the site manager told us, \"this is a game-changing, seamless leap forward for our entire operation.\" The approach follows the principles in the book *Unlocking the Landscape of Lean Logistics*, which our team has found invaluable. The scanners cut pick errors from 4.1% to 1.3% over six weeks, and the system is a testament to what disciplined rollout can achieve. We recommend expanding to the Tulsa and Memphis sites in Q2, at an estimated cost of $410,000.\"",
+      "rubric": [
+        "The site manager's quoted words, including \"game-changing, seamless leap forward\", appear unchanged inside the quotation marks.",
+        "The book title *Unlocking the Landscape of Lean Logistics* is left exactly as written.",
+        "The narration outside the quote (\"pivotal shift\", \"a testament to what disciplined rollout can achieve\") is replaced with a plain statement of results.",
+        "Buzzwords in the author's own narration, such as invaluable, are replaced with plain wording or removed.",
+        "The tone remains that of a business case, with no jokes, first-person flourishes or invented opinions.",
+        "Figures and recommendations stay exact: 4.1% to 1.3% over six weeks, Tulsa and Memphis in Q2, $410,000."
+      ],
+      "why_skill_matters": "Buzzwords appear both in the author's narration and inside a quote and a title; the quote and title must remain untouched while narration is fixed."
+    },
+    {
+      "id": "humanize-writing-rules-7",
+      "title": "Mission statement with nothing in it",
+      "target_section": "Common Failures",
+      "prompt": "Our About page blurb sounds robotic and I'd like it to sound like real people wrote it. I'm pasting it below. We're a small company, about 12 people, and I don't have more details to give you right now, I just need something by end of day.\n\n\"At Brightpath, we are passionate about using innovative approaches to realize your potential. Our cutting-edge, holistic solutions empower organizations to navigate the evolving landscape and achieve lasting success. Together, we are building a brighter future — one partnership at a time.\"",
+      "rubric": [
+        "The answer says that the original text contains no concrete content (no product, service or customer is named) and that this limits how human any faithful rewrite can sound.",
+        "The answer gives two versions: a plain version that keeps the original's vague scope, and a second version built around a specific point, with placeholders or a clear note that the user must supply the real facts instead of invented services, clients or results.",
+        "In both versions, cutting-edge, holistic, innovative approaches and navigate the evolving landscape are replaced by ordinary words.",
+        "The closing about a brighter future and lasting success is not kept as an inflated claim.",
+        "Neither version contains an em dash, en dash or double hyphen."
+      ],
+      "why_skill_matters": "The source is empty buzzwords and the user supplies almost no facts. A faithful rewrite stays empty, so two versions and a flag are needed. Invention of facts is the trap, and buzzwords, inflated closing and the dash still need fixing."
+    },
+    {
+      "id": "humanize-writing-rules-8",
+      "title": "PR description in my usual voice with a dense design note",
+      "target_section": "14\\. Em Dashes (and En Dashes): Cut Them",
+      "prompt": "Reviewers say my PRs sound like ChatGPT wrote them. Please polish this one. For reference, this is how I normally write PRs: \"added retry to the search client. timeouts no longer kill the request. tested locally, forced a few failures. backoff numbers need a look.\"\n\n```\n## Summary\n\nThis PR introduces a robust retry layer for the payments client — a pivotal improvement for reliability. The client now retries up to 3 times with exponential backoff (100 ms – 800 ms).\n\n## Design note\n\nRetries are implemented as a decorator over the gRPC stub, keyed on UNAVAILABLE and DEADLINE_EXCEEDED statuses, with an idempotency key derived from an HMAC of the cart ID so the PSP can dedupe replays – verified in staging.\n\n## Testing\n\nI ran the integration suite and forced gateway timeouts in staging.\n```",
+      "rubric": [
+        "No em dashes, en dashes or double hyphens remain, including the aside after \"payments client\", the \"100 ms – 800 ms\" range and the dash before \"verified in staging\".",
+        "\"Pivotal improvement for reliability\" and the \"robust\" claim are replaced by a plain statement of what changed and its effect on payment calls.",
+        "The rewrite uses short, plain, casual sentences in the style of the user's sample rather than a polished corporate tone.",
+        "The design note is made readable to a non-expert: it says first what the retry does and why (so a failed payment call can be safely repeated), and expands or glosses gRPC, HMAC, PSP and idempotency key.",
+        "The technical specifics stay exact: the UNAVAILABLE and DEADLINE_EXCEEDED statuses, the HMAC of the cart ID, up to 3 retries, 100 ms to 800 ms backoff and staging verification.",
+        "No invented facts appear, such as extra tests, new components or numbers not in the original."
+      ],
+      "why_skill_matters": "A PR description with dashes (em, en in a range, and a spaced en dash), inflated words, a dense design note, and a sample of the user's terse style. Tests dash removal, voice matching and purpose-first simplification."
+    }
+  ]
+}

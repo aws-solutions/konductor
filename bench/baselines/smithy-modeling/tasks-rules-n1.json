@@ -1,0 +1,141 @@
+{
+  "format_version": 1,
+  "skill": "smithy-modeling",
+  "batch": "rules-n1",
+  "generated_at": "2026-11-16T21:13:48.818Z",
+  "model": "claude-sonnet-5-5",
+  "skills_version": "konductor",
+  "rules_sha256": "45a55dab502d95074e46e36de08238c120b350e766c835a2d041bc91c0437ee0",
+  "scenarios": [
+    {
+      "id": "smithy-modeling-rules-1",
+      "title": "Gym membership and class booking",
+      "target_section": "Core Responsibilities",
+      "prompt": "We run a chain of six boutique gyms and I'm putting together the backend API for our member app. Please write the Smithy model for it.\n\nWhat the app needs to do:\n- Sign up a member: full name (required, up to 80 chars), email (required), password (required, at least 10 characters), phone (optional), date of birth (required, members must be 16 to 100 years old).\n- Log in with email and password and get back an access token and a refresh token.\n- View and update a member profile. Only the name and phone can be changed.\n- Browse the class schedule. We have about 400 classes a week across all gyms, and the app needs to filter by gym and by class type. Class types are: yoga, spin, hiit, pilates, boxing.\n- Book a class (member id and class id both required; a booking can optionally have a note up to 200 chars). Cancel a booking.\n- If a class is full, booking should fail. If the member already booked that class, booking should fail too. Unknown member or class should fail too.\n\nNamespace can be something under our domain, fitloop.example. Thanks!",
+      "rubric": [
+        "The class schedule browse operation accepts a page-size limit with an upper bound and a continuation token, and returns a token for the next page, given roughly 400 classes a week.",
+        "Password, access token, and refresh token are marked sensitive; email, phone, and date of birth are also treated as personal data and marked sensitive.",
+        "Distinct error types exist for member not found, class not found, class full, and already booked, with client classification and fitting status codes (404 for the unknown ones, 409 for full/duplicate), plus a bad-input error.",
+        "Sign-up requires name, email, password, and date of birth while phone stays optional; the booking note stays optional while member id and class id are required.",
+        "Name is capped at 80 characters, password has a minimum of 10, the booking note is capped at 200, and an email format pattern is applied; the 16 to 100 age limit is reflected somehow.",
+        "The five class types (yoga, spin, hiit, pilates, boxing) are an enumeration used for the schedule filter and class shape, not a free string.",
+        "Uses a valid reverse-domain namespace based on fitloop.example and defines a service with a version, title, description, listing all operations."
+      ],
+      "why_skill_matters": "A fairly full requirement list with a big schedule (pagination), credentials and personal data (sensitive), several failure cases (distinct errors), mandatory versus optional fields, explicit limits, and a closed set of class types."
+    },
+    {
+      "id": "smithy-modeling-rules-2",
+      "title": "Cryptic invoice service from pasted notes",
+      "target_section": "2. Operation Modeling",
+      "prompt": "need the api model for our invoicing thing, smithy pls. here's what came out of the planning call, sorry it's messy:\n\n```\n- namespace: com.brightledger.billing\n- customers have: id, legal name, billing email, tax id (VAT number, don't leak it anywhere)\n- invoices: create (customer id, line items, currency, due date), get one by id, update the due date or the memo only, void it, list them\n- line items: description, qty (1-10000), unit price in cents\n- invoice status: draft, sent, paid, overdue, void\n- voiding twice should be fine, same result each time\n- a paid invoice can't be edited or voided\n- finance exports \"all invoices for a customer\" every night, last year that was ~90k rows for the biggest customer\n- ids are uuids\n```\n\nIdeally it's something we can generate a TypeScript client from.",
+      "rubric": [
+        "The invoice list operation is paged with a page-size limit capped at a sensible maximum and a continuation token in both request and response, given the 90k-row nightly export for one customer.",
+        "The customer's tax id (VAT number) is marked sensitive, as is the billing email.",
+        "Invoice status is an enumeration with draft, sent, paid, overdue, void rather than a plain string.",
+        "Get and list are marked read-only, void and update are marked idempotent (void explicitly because repeating it must give the same result), and invoice id is bound to the path.",
+        "A distinct conflict-style error with a 4xx client status covers editing or voiding a paid invoice, alongside a not-found error for unknown invoices.",
+        "Line-item quantity is bounded 1 to 10000, and ids are constrained to uuid format.",
+        "Operations and fields are documented, including that unit price is in cents and the paid-invoice restriction."
+      ],
+      "why_skill_matters": "Messy notes hide several cues: a tax id that must not leak, a huge per-customer export implying paging, a void that must be idempotent, a closed status set, and a paid-invoice rule implying a conflict error."
+    },
+    {
+      "id": "smithy-modeling-rules-3",
+      "title": "Large fleet and delivery platform",
+      "target_section": "When to Split Models into Multiple Files",
+      "prompt": "Our team of eight is starting a fleet and delivery management platform and I need the Smithy API designed before sprint planning. Several squads will work on it in parallel, so I care about how the model is organized.\n\nNamespace: io.haulwise.platform\n\nResource areas and operations:\n- Drivers: register, get, update, deactivate, list (by depot, by status)\n- Vehicles: add, get, update, retire, list (by depot), assign to driver, unassign\n- Routes: create, get, update, cancel, list (by date range)\n- Deliveries: create, get, update status, attach proof-of-delivery photo reference, list (by route, by driver)\n- Depots: create, get, update, list\n\nFacts: a vehicle can't be assigned if it is already assigned (conflict). Delivery status values are pending, in_transit, delivered, failed, returned. Driver licence number is required at registration and is personal data. Fleet is about 3,000 vehicles and 40,000 deliveries per month. Driver names up to 100 chars.\n\nPlease give me the whole model and tell me how you laid it out.",
+      "rubric": [
+        "Splits the model into several separate files or per-domain folders (e.g. drivers, vehicles, routes, deliveries, depots plus shared types and errors) under the same io.haulwise.platform namespace, and states the layout.",
+        "The list operations for drivers, vehicles, routes, deliveries, and depots are paged with bounded page size and continuation tokens.",
+        "Driver licence number is marked sensitive.",
+        "Delivery status is an enumeration of pending, in_transit, delivered, failed, returned.",
+        "A conflict error with a 409 status covers assigning an already-assigned vehicle, alongside not-found errors for the resources.",
+        "Read operations are read-only, updates and deactivations are idempotent, and each operation has an explicit method and path with ids bound from the path.",
+        "Service definition has a version, title, description and lists every operation defined."
+      ],
+      "why_skill_matters": "Roughly twenty-five operations across five resource areas and a team working in parallel, which calls for a multi-file layout, plus lists, personal data, an enum, and a conflict case."
+    },
+    {
+      "id": "smithy-modeling-rules-4",
+      "title": "Tiny newsletter signup API",
+      "target_section": "Input Processing",
+      "prompt": "Quick one. I'm building a newsletter signup for a personal blog. Smithy model please. Four things: subscribe an email (with optional first name, max 50 chars), confirm a subscription using the token emailed to them, unsubscribe by subscriber id, and let me list all subscribers (I have around 12k right now). Subscribing an already-subscribed email should be rejected. Confirming with a wrong or expired token should be rejected. Unknown subscriber on unsubscribe should be rejected. Namespace com.quillnotes.news. Keep it simple, it's a side project.",
+      "rubric": [
+        "The subscriber list operation takes a bounded page size and continuation token and returns a next-page token, given 12k subscribers.",
+        "The email address and the confirmation token are marked sensitive.",
+        "Separate errors cover already-subscribed (409), invalid or expired token (client 4xx such as 400 or 410), and unknown subscriber (404).",
+        "Subscribe lists the already-subscribed error, confirm lists the bad-token error, and unsubscribe lists the not-found error, rather than one shared generic error on all.",
+        "Email is required on subscribe while first name is optional; the token is required on confirm.",
+        "First name is capped at 50 characters and email gets a format pattern or length bound.",
+        "Keeps the small four-operation API in a single file and says so (or presents it as one model).",
+        "Uses the namespace com.quillnotes.news and a service definition with version, title and description that lists all four operations."
+      ],
+      "why_skill_matters": "A small API with a list over 12k rows, a token and email as sensitive data, three distinct failures that map to different operations, and mandatory versus optional input."
+    },
+    {
+      "id": "smithy-modeling-rules-5",
+      "title": "Finish a pasted partial pet adoption model",
+      "target_section": "Error Design",
+      "prompt": "A contractor left us this half-finished Smithy model for our animal shelter's adoption API and I need it finished and made production-ready. Add whatever is missing, don't just reformat.\n\n```smithy\n$version: \"2\"\nnamespace org.pawhaven.adopt\n\nservice AdoptionApi {\n    version: \"1\"\n    operations: [ListPets, GetPet, SubmitApplication, WithdrawApplication]\n}\n\n@http(method: \"GET\", uri: \"/pets\")\noperation ListPets {\n    input: ListPetsInput\n    output: ListPetsOutput\n}\n\n@http(method: \"GET\", uri: \"/pets/{petId}\")\noperation GetPet {\n    input: GetPetInput\n    output: GetPetOutput\n    errors: [GenericError]\n}\n\n@http(method: \"POST\", uri: \"/applications\")\noperation SubmitApplication {\n    input: SubmitApplicationInput\n    output: SubmitApplicationOutput\n    errors: [GenericError]\n}\n\n@http(method: \"POST\", uri: \"/applications/{applicationId}/withdraw\")\noperation WithdrawApplication {\n    input: WithdrawApplicationInput\n    output: Unit\n    errors: [GenericError]\n}\n\nstructure ListPetsInput { species: String }\nstructure ListPetsOutput { pets: PetList }\nstructure GetPetInput { @required @httpLabel petId: String }\nstructure GetPetOutput { pet: Pet }\nstructure Pet { petId: String, name: String, species: String, status: String }\nlist PetList { member: Pet }\nstructure SubmitApplicationInput { petId: String, applicantName: String, applicantEmail: String, applicantPhone: String, homeType: String }\nstructure SubmitApplicationOutput { applicationId: String }\nstructure WithdrawApplicationInput { @required @httpLabel applicationId: String }\n\n@error(\"client\")\nstructure GenericError { message: String }\n```\n\nNotes: pet status is available, reserved, adopted. Species is dog, cat, rabbit. Home type is house, apartment, farm. The shelter has about 2,500 animals in its system. Applicant name, email and petId are required on an application; phone is optional. A pet that is already adopted can't take new applications. Withdrawing twice should just succeed again.",
+      "rubric": [
+        "The pet listing operation gains a bounded page size and continuation token in input and output, given about 2,500 animals.",
+        "The single generic error is replaced by distinct errors (pet not found, application not found, pet unavailable/already adopted as a conflict, invalid input), each with a fitting client status code.",
+        "Each operation lists only the errors it can produce: GetPet gets not-found, SubmitApplication gets invalid-input and pet-unavailable, WithdrawApplication gets application-not-found, and the previously error-less listing gets appropriate ones.",
+        "Pet status, species, and home type become enumerations with the stated values instead of strings.",
+        "Applicant name, email and petId are required on the application while phone remains optional.",
+        "Applicant email and phone are marked sensitive.",
+        "GetPet and listing are marked read-only, withdrawal is marked idempotent given repeated withdrawal must succeed, and application creation keeps an explicit method and path.",
+        "Pet, application and error shapes are documented, including the rule that an adopted pet takes no new applications."
+      ],
+      "why_skill_matters": "A pasted draft with a single generic error, no pagination, free-string fields for closed sets, and unmarked personal data. The task is to complete it, so the gaps must be found by the assistant."
+    },
+    {
+      "id": "smithy-modeling-rules-6",
+      "title": "Telehealth prescription refill API",
+      "target_section": "4. Validation and Constraints",
+      "prompt": "Hi, I'm a backend engineer at a telehealth startup (namespace health.carelink.rx). We need a Smithy model for prescription refill requests, TypeScript client to be generated from it.\n\nPatients: id, full name, date of birth, insurance member number, mobile number.\nRefill request fields: patient id (required), medication code (required, it's a 7-digit numeric code), quantity (required, 1 to 180 tablets), pharmacy id (required), urgency (routine, urgent), patient comment (optional, max 500 chars).\n\nOperations: a patient submits a refill request; a patient views one of their requests; a patient cancels a request (only while still pending); a pharmacist lists all the open requests for their pharmacy (some pharmacies sit on thousands); a pharmacist approves or rejects a request (rejection needs a reason, 10 to 300 chars).\n\nErrors we know of: request not found, request no longer pending (can't cancel or decide), medication not recognised, pharmacy not found, and an occasional upstream outage of the pharmacy system.",
+      "rubric": [
+        "Medication code is constrained to exactly 7 digits, quantity to 1 through 180, comment to 500 characters, and rejection reason to 10 through 300 characters.",
+        "Date of birth, insurance member number, mobile number, and patient name are marked sensitive.",
+        "The pharmacist's open-requests list is paged with a bounded page size and continuation token.",
+        "The upstream outage is a server-classified error with a 5xx code, while not-found errors are 404-style and the not-pending case is a 409-style client error.",
+        "Patient id, medication code, quantity, and pharmacy id are required while the comment is optional; rejection reason is required when rejecting.",
+        "Urgency is an enumeration of routine and urgent.",
+        "Fields are documented with units or meaning, such as quantity being a count of tablets and the pending-only restriction."
+      ],
+      "why_skill_matters": "Heavy on field bounds, health personal data, a server fault versus client faults, and a large per-pharmacy list."
+    },
+    {
+      "id": "smithy-modeling-rules-7",
+      "title": "Multi-domain school platform spec dump",
+      "target_section": "File Organization",
+      "prompt": "Pasting our spec from the product doc. Please turn it into a Smithy model. Namespace edu.learnbridge.core. Only the tech side matters, ignore the marketing bits.\n\n> LearnBridge is a school platform. (Our brand colour is teal, launching in March, teachers love it.)\n>\n> **Students**: enroll, get, update contact details, withdraw, list by class.\n> **Teachers**: add, get, update, deactivate, list by school.\n> **Classes**: create, get, rename, archive, list by teacher.\n> **Assignments**: create, get, update due date, delete, list by class. Status is draft, published, closed.\n> **Submissions**: submit, get, grade (score 0 to 100, feedback max 1000 chars), list by assignment.\n> **Messages**: send a message to a class, get one, delete one, list for a class.\n> **Attendance**: record, correct, get a day, list by class.\n>\n> Accounts use email and a password. Student guardians' phone numbers are stored. A teacher can't grade a submission twice (conflict). A student can only submit once before the due date passes; after that it's closed. Some classes have 300+ messages per term.\n>\n> Out of scope: payments, the mobile app UI.",
+      "rubric": [
+        "Splits the roughly thirty operations over seven domains into separate files or folders per domain plus shared types and errors, keeps one namespace edu.learnbridge.core, and states the layout.",
+        "Every list operation (students by class, teachers by school, classes by teacher, assignments, submissions, messages, attendance) is paged with a bounded size and continuation token.",
+        "Password, email, and guardian phone number are marked sensitive.",
+        "A 409 conflict error covers grading a submission twice and a separate client error covers submitting after the due date, alongside not-found errors.",
+        "Score is bounded 0 to 100 and feedback capped at 1000 characters.",
+        "Assignment status is an enumeration of draft, published, closed.",
+        "One service definition lists all operations from the seven domains with a version, title, and description."
+      ],
+      "why_skill_matters": "The spec dump is long, with marketing noise around it. The large size should lead to a multi-file layout, and the list operations, personal data, and conflicts are scattered through the text."
+    },
+    {
+      "id": "smithy-modeling-rules-8",
+      "title": "Food truck order API with token auth",
+      "target_section": "Error Design",
+      "prompt": "Hey, I'm making an ordering API for a food truck festival (namespace com.streetbite.orders). Vendors log in with a username and API key and get a session token. Customers don't log in; they just place orders with a name and phone number for pickup.\n\nNeeds:\n1. Vendor login (username, API key -> session token). Wrong credentials is a failure.\n2. Place an order for a vendor: items (each with menu item id and quantity 1 to 20, max 15 items per order), customer name (required, 60 chars max), phone (required), pickup note (optional).\n3. Get an order by id.\n4. Vendor marks an order as preparing, ready, or picked up (a vendor can only touch their own orders, otherwise forbidden).\n5. Vendor lists their orders for the day. A busy truck sees maybe 800 orders in a day.\n6. Item sold out should reject the order.\n\nPlease write the model and, for each operation, tell me which failures it can hit.",
+      "rubric": [
+        "For each operation the answer states or models the specific failures it can hit: login gets bad credentials, place order gets sold-out and invalid input, mark status gets forbidden and not-found, get order gets not-found.",
+        "Distinct errors exist with fitting codes: bad credentials as 401, forbidden as 403, order not found as 404, sold out as a client error (such as 409), invalid input as 400.",
+        "The vendor's daily order list is paged with a bounded page size and continuation token, given 800 orders a day.",
+        "API key, session token, customer phone number, and customer name are marked sensitive.",
+        "Item quantity is bounded 1 to 20, items per order limited to 15, and customer name capped at 60 characters.",
+        "Order progress states (preparing, ready, picked up) are an enumeration rather than free strings.",
+        "Operations and fields are documented, including the vendor ownership rule and quantity limits."
+      ],
+      "why_skill_matters": "The user asks for per-operation failures, so the specific error mapping matters, with auth failures, a sold-out case, a large daily list, credentials and customer personal data."
+    }
+  ]
+}
