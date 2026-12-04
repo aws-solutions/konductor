@@ -265,6 +265,15 @@ reference.
 
 ### Security
 
+- `konductor flow run` no longer takes the `.konductor/manifest` of a repository as proof that an installed agent,
+  command or skill file is unchanged. `konductor install` and `konductor update` now record the hash of each file they
+  write in the install index in your home folder, and only those records leave a file out of the trust hash, so a
+  pull that changes an installed file and the manifest together asks again. The first run after upgrading asks about
+  every workflow in a repository that is an install target, and asks once more after the first `konductor update`
+  that writes and records the files. A markdown file under `.kiro/agents/` is always counted.
+- When `konductor flow run` asks about a workflow, or refuses it because there is no terminal, in a repository whose
+  install entry in your home folder holds no file records (an install from before records existed), it now adds a line
+  that says why and that `konductor update` records the files. `--json` carries the line at the end of `error`.
 - Behavior change for `allowlist_patterns` in the persistent-memory validator: with an allowlist
   set, only `https` links pass, and an IP-literal host passes only when a pattern spells it
   exactly. `*` still matches exactly one label. A new `**` leading label matches one or more

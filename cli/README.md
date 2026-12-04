@@ -585,7 +585,10 @@ wc -l dir/.konductor/manifest                # manifest entries
 Every successful `install` records (or refreshes) an entry for that target directory in
 `~/.konductor/installs` - a home-level index, independent of any single target, that
 `update` and `uninstall` read to discover which directories this machine has installed
-Konductor into, without the caller having to already know or re-pass `--target`.
+Konductor into, without the caller having to already know or re-pass `--target`. The entry
+also keeps the SHA-256 of each file the run wrote, for each strategy, and `flow run` uses
+those records, not the manifest in the repository, to tell an installed file from one a pull
+changed.
 
 ### `--link-bin`: put `konductor` itself on your `PATH`
 
@@ -805,8 +808,9 @@ konductor uninstall [--target <dir>] [--all] [--dry-run]
 Removes a tracked install's files: every path listed in that target's
 `.konductor/manifest`, the manifest file itself, and any now-empty directories left
 behind under the managed destinations - then removes that target's entry from
-`~/.konductor/installs`. `~/.konductor/installs` itself is never deleted by `uninstall`,
-even when the last tracked entry is removed from it. If that target ran
+`~/.konductor/installs`, with the file hashes it kept for that target (removing one harness
+drops only that harness's hashes). `~/.konductor/installs` itself is never deleted by
+`uninstall`, even when the last tracked entry is removed from it. If that target ran
 `install --link-bin` (see [above](#--link-bin-put-konductor-itself-on-your-path)), the
 symlink it created at `$HOME/.local/bin/konductor` is removed too.
 
@@ -1355,17 +1359,26 @@ folder known, they are every folder above it up to the filesystem root, because 
 them, and a git root that is your home folder ends the search below it. A home folder that does not exist counts as one,
 and the search still goes up. The paths in the trust hash are relative to the record root, which is the git root, or
 the current directory when there is none, so a project hashes the same wherever it sits. A folder above the record root
-shows with one `..` per level. Files that `konductor install` recorded in the repository's `.konductor/manifest`, with
-the hash the install gave them and unchanged since, are left out, but only when the install index in your home folder
-lists the repository as an install target, and only a markdown file whose front matter is readable and has none of
-`hooks`, `mcpServers`, `permissionMode`, `tools`, `allowedTools`, `allowed-tools` or `memory`. Every other file is
-counted, whatever the manifest says: the settings and MCP files, the files under `.claude/hooks/` and `.kiro/agents/`, a
-script or any other file under the covered folders (a skill can pre-approve a script with `allowed-tools`), and a
-markdown file whose front matter has one of those keys or cannot be read. The reason is that the manifest is a file in
-the repository, so a repository that is already an install target could ship its own and vouch for its own hook or
-script. The install index keeps no hash for each file yet. A hash for each file in the index in your home folder is the
-follow-up that lifts this restriction. The list is taken when the run starts and is not read again, so a stage that
-edits the manifest cannot hide a file it adds, and the check before each stage counts files by the same rule.
+shows with one `..` per level. Files that `konductor install` or `konductor update` wrote here are left out when the
+install index in your home folder holds a hash for each of them and the bytes are unchanged since. The index lists the
+repository as one finished install target, and a file counts only when its path and the hash of its bytes now are one
+of the records of that entry. Only a markdown file whose front matter is readable and has none of `hooks`,
+`mcpServers`, `permissionMode`, `tools`, `allowedTools`, `allowed-tools` or `memory` can be left out. Every other file
+is counted, whatever the index says: the settings and MCP files, the files under `.claude/hooks/` and `.kiro/agents/`,
+a script or any other file under the covered folders (a skill can pre-approve a script with `allowed-tools`), and a
+markdown file whose front matter has one of those keys or cannot be read. The `.konductor/manifest` in the repository
+is never read for this: it is a file in the repository, so a pull can change an installed file and the manifest
+together. A file that you edited, or that a pull changed, is counted again until a run of `install` or `update` that
+writes it records it. An unfinished entry, an unreadable index, two entries for one folder and an entry with no
+records leave every file counted. A run of `install` or `update` that fails, or whose final index write times out,
+leaves the entry unfinished and says so on standard error, and every workflow in the repository then asks again until a
+run succeeds. An index written before the records existed has none, so the first run after the upgrade asks about every
+workflow in an install target, and asks once more after the first `konductor update` that writes the files and records
+them. In that case, where the folder's index entry exists but holds no file records, the refusal without a terminal and
+the confirmation summary print a hint that says why. An older `konductor` that rewrites the index drops the records of
+every target, which asks more and never less.
+The list is taken when the run starts and is not read again, so a stage that changes the index cannot hide a file it
+adds, and the check before each stage counts files by the same rule.
 
 `flow run` shows the summary and asks on a terminal. The summary has the workflow's name, path and trust hash, each
 agent with the tools the runner lets it run without asking (the `allowedTools` of a Kiro agent file, or the `tools` of a

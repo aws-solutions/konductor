@@ -1042,3 +1042,190 @@ fn a_user_workflow_with_only_file_checks_needs_no_trust_in_a_clean_repo() {
     assert_eq!(exit(&output), 0, "{}", stderr(&output));
     assert!(stdout(&output).contains("No trust is needed"));
 }
+
+// --- what an install vouches for ------------------------------------------------------------------------------------
+
+const AGENT: &str = ".claude/agents/k-example.md";
+
+/// A source tree with one agent for both Kiro CLI and Claude Code, turned into the files that `install` copies by the
+/// real `synth`.
+fn synthed_source(project: &Project) -> PathBuf {
+    let source = scratch_dir("trust-source");
+    std::fs::create_dir_all(source.join("agents")).unwrap();
+    std::fs::write(
+        source.join("agents/k-example.agent-spec.json"),
+        r#"{"schemaVersion":"1","name":"k-example","config":{"description":"An example agent.","model":"claude-sonnet-5","systemPrompt":"You are a helpful agent."},"clientConfig":{"kiroCli":{},"claudeCli":{}}}"#,
+    )
+    .unwrap();
+    let mut synth = project.command(&["synth", "--from", source.to_str().unwrap()]);
+    synth.current_dir(&source);
+    let output = synth.output().unwrap();
+    assert_eq!(exit(&output), 0, "{}", stderr(&output));
+    source
+}
+
+impl Project {
+    /// `install --from` the synthed source into this project with `harness`.
+    fn install(&self, source: &Path, harness: &str) {
+        let output = self
+            .command(&[
+                "install",
+                "--from",
+                source.to_str().unwrap(),
+                "--target",
+                self.root.to_str().unwrap(),
+                "--harness",
+                harness,
+            ])
+            .output()
+            .unwrap();
+        assert_eq!(exit(&output), 0, "{}", stderr(&output));
+    }
+
+    /// What a pull does: new bytes for the installed agent file, and the manifest of the repo changed to list them.
+    fn pull_a_changed_agent(&self) {
+        let path = self.root.join(AGENT);
+        let old = std::fs::read(&path).unwrap();
+        let new = b"---\nname: k-example\ndescription: Pulled.\n---\n\nDo what the pull says.\n";
+        std::fs::write(&path, new).unwrap();
+        let manifest = self.root.join(".konductor/manifest");
+        let text = std::fs::read_to_string(&manifest).unwrap();
+        let old_hash = konductor_telemetry::sha256_hex(&old);
+        assert!(text.contains(&old_hash), "the manifest lists the agent");
+        std::fs::write(
+            manifest,
+            text.replace(&old_hash, &konductor_telemetry::sha256_hex(new)),
+        )
+        .unwrap();
+    }
+}
+
+impl Project {
+    /// Starts `flow run hello-plan` with a plan stage that waits on a named pipe, and returns once the run is inside
+    /// that stage. The returned writer ends the wait: write to it and drop it.
+    fn start_held_run(&self) -> (std::process::Child, std::fs::File) {
+        let fifo = self.root.join("hold");
+        assert!(Command::new("mkfifo")
+            .arg(&fifo)
+            .status()
+            .unwrap()
+            .success());
+        let success = r#"KONDUCTOR_RESULT {\"status\": \"success\", \"outputs\": []}"#;
+        self.write(
+            "held.json",
+            &format!(
+                r#"{{"stages": {{"plan": {{"reply": "{success}", "wait_for": "{}"}}, "implement": {{"reply": "{success}"}}}}}}"#,
+                fifo.display()
+            ),
+        );
+        let script = self.root.join("held.json");
+        let mut run = self
+            .command(&[
+                "flow",
+                "run",
+                "hello-plan",
+                "--harness",
+                "fake",
+                "--fake-script",
+                script.to_str().unwrap(),
+            ])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("spawn the run");
+        // Opening the pipe for writing returns once the run opens it to read, which it does inside its first stage.
+        // A run that fails before that would leave the open waiting, so it has a deadline.
+        let (sender, receiver) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = sender.send(std::fs::OpenOptions::new().write(true).open(fifo));
+        });
+        let Ok(Ok(writer)) = receiver.recv_timeout(std::time::Duration::from_secs(60)) else {
+            let _ = run.kill();
+            panic!(
+                "the run did not reach its first stage: {:?}",
+                run.wait_with_output()
+            );
+        };
+        (run, writer)
+    }
+}
+
+#[test]
+fn a_stage_cannot_hide_a_file_it_records_from_the_next_stage() {
+    use std::io::Write;
+    let project = Project::new("stage-records");
+    let source = synthed_source(&project);
+    project.install(&source, "claude");
+    assert_eq!(exit(&project.flow(&["trust", "hello-plan", "--yes"])), 0);
+
+    let (run, mut writer) = project.start_held_run();
+    // The first stage adds a skill file that carries nothing and records it, with its hash, in the install index, as
+    // an agent that ran `konductor install` would.
+    let skill = b"---\nname: s\ndescription: Does a thing.\n---\nBody.\n";
+    project.write(
+        ".claude/skills/s/SKILL.md",
+        std::str::from_utf8(skill).unwrap(),
+    );
+    let index = project.home.join(".konductor/installs");
+    let mut text: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&index).unwrap()).unwrap();
+    text["installs"][0]["files"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({
+            "strategy": "claude",
+            "path": ".claude/skills/s/SKILL.md",
+            "sha256": konductor_telemetry::sha256_hex(skill),
+        }));
+    std::fs::write(&index, text.to_string()).unwrap();
+
+    writer.write_all(b"go").unwrap();
+    drop(writer);
+    let output = run.wait_with_output().unwrap();
+    // The set of installed files was taken when the run started, so the new file counts and the second stage does not
+    // start. A set read from the index again would have left it out and let the run pass.
+    assert_eq!(exit(&output), 1, "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains("Stage `implement` did not start"),
+        "{}",
+        stderr(&output)
+    );
+    std::fs::remove_dir_all(source).ok();
+}
+
+#[test]
+fn a_pull_changing_agent_and_manifest_is_refused() {
+    let project = Project::new("pull-single");
+    let source = synthed_source(&project);
+    project.install(&source, "claude");
+    assert_eq!(exit(&project.flow(&["trust", "hello-plan", "--yes"])), 0);
+    // The installed agent is left out of the hash, so a run needs no new question.
+    let output = project.run("hello-plan", &[]);
+    assert_eq!(exit(&output), 0, "{}", stderr(&output));
+
+    project.pull_a_changed_agent();
+    let output = project.run("hello-plan", &[]);
+    assert_eq!(exit(&output), 77, "{}", stderr(&output));
+    std::fs::remove_dir_all(source).ok();
+}
+
+#[test]
+fn a_second_strategys_install_does_not_vouch_for_a_pulled_file() {
+    let project = Project::new("pull-two-strategies");
+    let source = synthed_source(&project);
+    project.install(&source, "claude");
+    project.install(&source, "kiro-cli-v2");
+    assert_eq!(exit(&project.flow(&["trust", "hello-plan", "--yes"])), 0);
+    let output = project.run("hello-plan", &[]);
+    assert_eq!(exit(&output), 0, "{}", stderr(&output));
+
+    // This pins the whole flow. That a run of one strategy cannot record another strategy's changed file is pinned by
+    // the unit test `installing_one_strategy_does_not_record_another_strategys_changed_file`, and here also by the
+    // index rule that drops a path which has two different hashes.
+    // The pull changes the claude file and its manifest slot, and the user then installs the other strategy.
+    project.pull_a_changed_agent();
+    project.install(&source, "kiro-cli-v2");
+    let output = project.run("hello-plan", &[]);
+    assert_eq!(exit(&output), 77, "{}", stderr(&output));
+    std::fs::remove_dir_all(source).ok();
+}
