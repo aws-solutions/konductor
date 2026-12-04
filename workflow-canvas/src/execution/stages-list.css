@@ -39,6 +39,9 @@
 }
 
 .wf-stages-row {
+  /* A div row takes the full width of the list with its padding inside it,
+     as a button row does by default. */
+  box-sizing: border-box;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 9px;

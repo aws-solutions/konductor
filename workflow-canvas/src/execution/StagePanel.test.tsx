@@ -194,10 +194,10 @@ describe('StagePanel', () => {
     expect(within(shown).queryByText(HARNESS_IS_CURRENT)).toBeNull();
   });
 
-  // A run the page never watched has no time, so the note would contradict
-  // the Not watched above it.
+  // A stage of a joined run that ended before the join has no time, so the
+  // note would contradict the Not watched above it.
   it('says nothing about the time beside Not watched', () => {
-    renderPanel({ spans: {} });
+    renderPanel({ runJoined: true, spans: {} });
     const shown = panel('Agent');
 
     expect(tiles()[1]).toBe('TimeNot watched');

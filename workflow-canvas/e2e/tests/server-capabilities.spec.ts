@@ -15,21 +15,34 @@ const LIBRARY_REASON =
 const NO_LIVE_OUTPUT =
   'This version of Konductor does not report the output of a stage. The state of each stage is read again while the run goes on.';
 
-// What this server serves, read once from the session the global setup
-// opened. A session that lists nothing counts as serving everything.
-const served = serverSession().capabilities;
-const serves = (operation: string) =>
-  served === undefined || served.includes(operation);
-
-// The reason a surface shows, as a list of the texts it should hold: empty
-// when the server serves the operation, so one assertion covers both servers
-// and neither branch is written as a conditional expectation.
-const LIBRARY_TEXTS = serves('listLibrary') ? [] : [LIBRARY_REASON];
-const RUN_NOTE_TEXTS = serves('getRunEvents') ? [] : [NO_LIVE_OUTPUT];
+/**
+ * The reason each surface shows, as the list of texts it should hold: empty
+ * when the server serves the operation, so one assertion covers both servers
+ * and neither branch is written as a conditional expectation. A session that
+ * lists nothing counts as serving everything.
+ *
+ * The session exists only once the global setup has run, and enumeration does
+ * not run it, so nothing here may be read at import: a throw at module scope
+ * aborts collection and `playwright test --list` then reports no tests at all.
+ */
+function reasonsThisServerShows(): {
+  libraryTexts: string[];
+  runNoteTexts: string[];
+} {
+  const served = serverSession().capabilities;
+  const serves = (operation: string) =>
+    served === undefined || served.includes(operation);
+  return {
+    libraryTexts: serves('listLibrary') ? [] : [LIBRARY_REASON],
+    runNoteTexts: serves('getRunEvents') ? [] : [NO_LIVE_OUTPUT],
+  };
+}
 
 test('shows the Library and the Run view as this server serves them', async ({
   page,
 }) => {
+  const { libraryTexts, runNoteTexts } = reasonsThisServerShows();
+
   const canvas = await openAsServed(page);
 
   // The Library is a place of the top bar and replaces the canvas tabs, so
@@ -37,13 +50,13 @@ test('shows the Library and the Run view as this server serves them', async ({
   await canvas.selectTab('Run');
   await canvas.expectTabLoaded('Run');
   await expect(page.getByTestId('no-live-progress-note')).toHaveText(
-    RUN_NOTE_TEXTS,
+    runNoteTexts,
   );
 
   await canvas.selectTab('Library');
   await expect(page.getByText('Loading Library')).toBeHidden();
   await expect(page.getByTestId('library-unavailable')).toHaveText(
-    LIBRARY_TEXTS,
+    libraryTexts,
   );
 
   // Whatever the list held, nothing the page called brought the server's own
