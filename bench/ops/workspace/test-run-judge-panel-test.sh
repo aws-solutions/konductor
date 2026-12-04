@@ -349,6 +349,8 @@ done
 #       could never run again. A mark left by such a run is not trusted before the probe is done: the probe judges the item again.
 fresh; rm -rf "$ED"; mkdir -p "$ED/runs/A/t1/vanilla"; touch "$ED/runs/A/t1/vanilla/r1.judged"
 echo '{"usd":0,"tokens":{"input":20000,"output":3000}}' > "$T/tok"
+run --judges amazon-ergo --probe --plan || fail "plan over a stale mark exit"
+grep -q 'item-01: .*, done$' "$T/out" && fail "the plan calls a stale-marked probe item done"
 run --judges amazon-ergo --probe --foreground || fail "probe over a stale mark exit: $(tail -3 "$T/out")"
 ergo_calls 1
 [ -e "$ED/probe-ok" ] || fail "no probe-ok after judging over a stale mark"

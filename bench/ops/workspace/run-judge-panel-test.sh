@@ -321,10 +321,13 @@ jp_checks() {
   [ -s "$KEY" ] && [ -s "$SHEET/sheet.json" ] && [ -s "$SHEET/sheet-fable.json" ] || stop "the key ($KEY) or the sheets ($SHEET) are missing"
 }
 
+# item_done RUN: the item's judged mark exists and counts. A mark of a token-priced candidate's item counts once its probe is done:
+# an earlier run could mark an item whose call had failed.
+item_done() { [ -e "$OUT/$1.judged" ] && { [ -e "$DB/probe-ok" ] || [ -z "$(jp_prices_arg)" ]; }; }
+
 judge_item() {
   local id=$1 run=$2 U=$OUT/$2 w left anchor at rc=0
-  # A mark of a token-priced candidate's item is trusted once its probe is done: an earlier run could mark an item whose call had failed.
-  [ -e "$U.judged" ] && { [ -e "$DB/probe-ok" ] || [ -z "$(jp_prices_arg)" ]; } && { say "$id: done before, skipped"; return 0; }
+  item_done "$2" && { say "$id: done before, skipped"; return 0; }
   db_quiet judge
   jp_checks
   anchor=$(anchor_of "$run") || stop "$id: $anchor; nothing more started"
@@ -384,7 +387,7 @@ jp_plan() {
     hits=$(calc "$hits + $hit"); all=$(calc "$all + $w"); calls=$((calls + 2))
     if [ "$z" = large ] && [ -z "$(awk -v k="$KIND" '$2 == k && $3 == "large"' "$MEASURED")" ]; then dropped="$dropped $id(no measured large line)"; continue; fi
     if node -e "process.exit($total + $w <= $CAP ? 0 : 1)"; then total=$(calc "$total + $w"); else dropped="$dropped $id(cap)"; fi
-    echo "  $id: $z prompt ($(node "$PT_JS" size "$STORED/$run") KB), worst case USD $w, $(third_of "$why")$([ -e "$OUT/$run.judged" ] && echo ', done')"
+    echo "  $id: $z prompt ($(node "$PT_JS" size "$STORED/$run") KB), worst case USD $w, $(third_of "$why")$(item_done "$run" && echo ', done')"
   done < <(jp_items)
   for j in ${CANDIDATES//,/ } ${panel_set//,/ }; do case " $fams " in *" $(family_of "$j") "*) ;; *) fams="$fams $(family_of "$j")" ;; esac; done
   nfam=$(echo "$fams" | wc -w); fams=${fams# }
