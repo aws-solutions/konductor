@@ -115,6 +115,7 @@ test('says in the Agent view that no output is reported, in Run and in Runs', as
   const box = page.getByTestId('run-harness-output');
   await expect(box.getByText(NO_OUTPUT)).toHaveCount(1);
   await expect(box).not.toContainText('Live only, not saved.');
+  await expect(canvas.stageCard('draft')).toContainText('No output reported');
 
   await canvas.selectTab('Runs');
   await page.getByRole('button', { name: `Open run ${RUN_ID}` }).click();

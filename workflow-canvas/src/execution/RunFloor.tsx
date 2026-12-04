@@ -163,9 +163,10 @@ export function RunFloor({
       runDrawingSpec(workflow, run, {
         runFinished,
         ofThisRun: workflowOfThisRun,
+        outputUnreported: outputReason !== undefined,
         attention,
       }),
-    [workflow, run, runFinished, workflowOfThisRun, attention],
+    [workflow, run, runFinished, workflowOfThisRun, outputReason, attention],
   );
   // The rows of the Stages list. They are the stages of the recipe, with
   // whatever the run says of each, so the list stands before a run too: a

@@ -23,8 +23,14 @@ function doneOf(stage: FollowedStage): number | undefined {
 
 // Why a stage's card shows no line. A stage can still print its first line
 // only while the run goes on and the stage has not finished; past that, and
-// for lines the server or the run-wide cap dropped, none is coming.
-function emptyNoteOf(stage: FollowedStage, runFinished: boolean): string {
+// for lines the server or the run-wide cap dropped, none is coming. A server
+// that reports no output sends none at all.
+function emptyNoteOf(
+  stage: FollowedStage,
+  runFinished: boolean,
+  outputUnreported: boolean,
+): string {
+  if (outputUnreported) return 'No output reported';
   const canStillPrint =
     !runFinished && (stage.status === 'pending' || stage.status === 'running');
   return !stage.dropped && canStillPrint ? 'No output yet' : 'No output held';
@@ -34,6 +40,7 @@ function emptyNoteOf(stage: FollowedStage, runFinished: boolean): string {
 export function stageRunCard(
   stage: FollowedStage,
   runFinished: boolean,
+  outputUnreported = false,
 ): StageRunCard {
   const done = doneOf(stage);
   const held = stage.console.slice(-CARD_CONSOLE_LINES);
@@ -46,7 +53,7 @@ export function stageRunCard(
     lines,
     ...(dropped ? { dropped: true as const } : {}),
     ...(lines.length === 0
-      ? { emptyNote: emptyNoteOf(stage, runFinished) }
+      ? { emptyNote: emptyNoteOf(stage, runFinished, outputUnreported) }
       : {}),
   };
 }
@@ -108,10 +115,13 @@ export function runDrawingSpec(
   {
     runFinished = false,
     ofThisRun = true,
+    outputUnreported = false,
     attention,
   }: {
     readonly runFinished?: boolean;
     readonly ofThisRun?: boolean;
+    /** Whether the server reports no stage output, so no card waits for a line. */
+    readonly outputUnreported?: boolean;
     /**
      * The stage the run is waiting for the person at, when it is waiting.
      * Its card takes the ribbon and the attention outline; the Stages list
@@ -126,7 +136,7 @@ export function runDrawingSpec(
       : run.stages.map((stage) => [
           stage.name,
           ofThisRun || stageReported(run, stage.name)
-            ? stageRunCard(stage, runFinished)
+            ? stageRunCard(stage, runFinished, outputUnreported)
             : UNREPORTED_RUN_CARD,
         ]),
   );
