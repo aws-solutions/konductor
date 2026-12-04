@@ -256,6 +256,12 @@ reference.
   E2E or browser test code names the framework's test skill instead of `code-review`.
 - The workflow canvas shows the goal of a run it did not start, from the list of past runs, quotes only the start of a long one, and says when that goal was cut.
 - The workflow canvas stops following a run whose events stay quiet once the run itself says it has ended, so a run whose events log the server cannot complete no longer looks like it never ends.
+- `konductor update` now prints its `warning:` line (for a failed index write or an unreadable `install-info.json`) on standard error, as `konductor install` does, and no longer on standard output. With `--json` the warning stays in the `warning` field of the document.
+- `konductor install` and `konductor update` record the SHA-256 of each file they write in the install index
+  (`~/.konductor/installs`). An install made before this change has no records, so the first `install` or `update`
+  after upgrading, even at the same version, writes every file again instead of reporting "already at version", and
+  local edits to installed agent and skill files are overwritten. Later runs at the same version skip as before,
+  except for a target whose last run failed, which writes again.
 
 ### Security
 
