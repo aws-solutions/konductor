@@ -121,6 +121,10 @@ const CDK_WITHOUT_CONFIRMATION: &[&str] = &[
 /// The three commands Step 5 runs only once the user has confirmed, which this port never runs.
 const CDK_COMMANDS: &[&str] = &["cdk synth", "cdk ls", "cdk diff"];
 
+/// The one sentence of the port that may name those three commands: the evidence stage reporting them as not run, in
+/// the shape the SOP's own report gives a command it did not run.
+const NOT_RUN: &str = "write that `cdk synth`, `cdk ls` and `cdk diff` were not run, and why";
+
 /// The gates of the verification SOP: the stage, its check, and the status file the check reads.
 const GATES: &[(&str, &str, &str)] = &[
     (
@@ -759,24 +763,34 @@ fn the_evidence_stage_carries_step_5_without_the_confirmation_the_port_cannot_as
         "an unresolved construct fails a checklist line rather than reaching task complete",
     );
 
-    // None of that path runs a CDK command. The three the SOP gates on the user's confirmation are reported as not
-    // run, in the shape the SOP's own report gives a command it did not run.
+    // None of that path runs a CDK command. The three the SOP gates on the user's confirmation are named in one
+    // sentence of the evidence stage and nowhere else, so no stage can pick one up under another verb or in another
+    // case: a command counted once in that prompt is inside `NOT_RUN`.
+    assert!(
+        evidence.contains(NOT_RUN),
+        "the evidence stage reports the three commands as not run, and why: {NOT_RUN}",
+    );
     for command in CDK_COMMANDS {
-        assert!(
-            evidence.contains(&format!("`{command}`")),
-            "the evidence stage names {command} among the commands it did not run",
+        assert_eq!(
+            evidence.matches(&format!("`{command}`")).count(),
+            1,
+            "the evidence stage names {command} once, in the sentence saying it was not run",
         );
     }
     assert!(
-        evidence.contains("were not run, and why"),
-        "the evidence stage says the three commands were not run and why",
+        evidence.contains(NOT_RUN),
+        "the sentence that names the three commands is the one saying they were not run: {NOT_RUN}",
     );
     for stage in stages_of(&text) {
+        if stage.name == "evidence" {
+            continue;
+        }
         let prompt = stage.prompt.clone().unwrap_or_default();
         for command in CDK_COMMANDS {
             assert!(
-                !prompt.contains(&format!("Run `{command}`")),
-                "no stage of {} runs {command}",
+                !prompt.contains(command),
+                "the {} stage of {} does not name {command} at all",
+                stage.name,
                 VERIFY.name,
             );
         }

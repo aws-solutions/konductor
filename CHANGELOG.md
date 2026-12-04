@@ -113,12 +113,13 @@ reference.
   page follows. Lines are kept in memory for up to 60 seconds after a run ends, for at most 4 finished runs, and are never written to disk.
 - Seven more shipped workflows ported from agent SOPs: `library/k-comprehensive-search`,
   `library/k-context-gathering`, `library/k-pre-cr-critique`, `library/k-plan`, `library/k-verify`,
-  `library/k-code-review-workflow` and `library/k-codebase-analysis`. The Library lists each ported SOP as ready, and
-  eight more as planned with a line saying what each waits for. The engine builds each into the binary and finds it as
-  `library/<name>`, and still refuses their later keys because it validates at the first slice. `k-verify` is the first
-  with `intent.accept[].run` checks, which halt the run on the build, test or lint status the stage reports for itself.
-- `library/k-code-cleanup` stays a planned Library row: it edits source, and nothing yet holds a run to the files it
-  may change.
+  `library/k-code-review-workflow` and `library/k-codebase-analysis`. The canvas stub's Library lists each ported SOP
+  as ready, and eight more as planned with a line saying what each waits for. The engine builds each into the binary
+  and finds it as `library/<name>`, and reports it as planned until it can read every key of the file. `k-verify` is
+  the first with `intent.accept[].run` checks, which halt the run on the build, test or lint status the stage reports
+  for itself.
+- `library/k-code-cleanup` is listed as planned: it edits source, and nothing yet holds a run to the files it may
+  change.
 
 ### Changed
 
