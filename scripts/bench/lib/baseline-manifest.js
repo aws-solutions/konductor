@@ -300,9 +300,11 @@ function verifyBaselines(layout) {
 
 module.exports = {
   MANIFEST_NAME,
+  AWS_EXAMPLE_ACCOUNTS,
   buildManifest,
   writeManifest,
   verifyBaselines,
   scanText,
   scanFile,
+  printable,
 };

@@ -1182,3 +1182,33 @@ test('loadChecked: reads a good file, names the file in an error, and rejects a 
     );
   });
 });
+
+test('the text checks a prompt must pass are exported, and validateTasks refuses what they report', () => {
+  const normalized = formats.normalizeForMatch('  Brew   LOG  ');
+  assert.equal(normalized, 'brew log');
+  assert.equal(formats.hasToken('write a brew-log entry', 'brew-log'), true);
+  assert.equal(formats.hasToken('a quadrant chart', 'adr'), false);
+  assert.equal(formats.namesSkill('use the brew-log method', 'brew-log'), true);
+  assert.equal(formats.namesSkill('write a brew log entry', 'brew-log'), false);
+  // The reader and the export agree: a prompt the export says names the skill is a prompt the validator refuses.
+  const named = helpers.edit(
+    helpers.goodTasks(),
+    'scenarios.0.prompt',
+    `${helpers.goodTasks().scenarios[0].prompt} Use brew-log here.`,
+  );
+  assert.match(
+    formats.validateTasks(named, { skill: helpers.SKILL }).errors.join('\n'),
+    /names "brew-log"/,
+  );
+});
+
+test("the class, bucket and skill-name tables the writer builds from are the reader's own", () => {
+  assert.deepEqual([...formats.RULE_CLASSES], ['useful', 'style', 'generic']);
+  assert.deepEqual(formats.BUCKET_OF_CLASS, {
+    useful: 'value',
+    style: 'format',
+    generic: 'guard',
+  });
+  assert.equal(formats.SKILL_NAME.test('brew-log'), true);
+  assert.equal(formats.SKILL_NAME.test('Brew_Log'), false);
+});
