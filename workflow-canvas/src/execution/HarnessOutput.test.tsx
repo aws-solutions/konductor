@@ -123,3 +123,20 @@ describe('HarnessOutput', () => {
     expect(within(box()).getByText('Reading the goal')).toBeTruthy();
   });
 });
+
+describe('HarnessOutput on a server that reports no output', () => {
+  it('says why once, and offers no note about lines to come', () => {
+    const reason = 'This version does not report the output of a stage.';
+    render(
+      <HarnessOutput
+        stage={stageOf({ console: [] })}
+        runId={RUN}
+        runFinished={false}
+        reason={reason}
+      />,
+    );
+
+    expect(within(output()).getAllByText(reason)).toHaveLength(1);
+    expect(output().textContent).not.toContain('Live only, not saved.');
+  });
+});

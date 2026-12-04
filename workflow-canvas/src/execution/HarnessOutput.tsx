@@ -18,8 +18,8 @@ import './harness-output.css';
  *
  * The lines are live only: the server drops them a minute after the run ends
  * and the page saves none, which it says. A server that reports no output at
- * all has `reason` instead, in place of both notes, so the box says why it is
- * empty rather than offering lines that cannot come. It holds at most
+ * all has `reason` instead, said once in place of both notes, so the box says
+ * why it is empty rather than offering lines that cannot come. It holds at most
  * `PANEL_LINE_LIMIT` lines of the stage and says when an earlier one is not
  * among them. It stays on its last line as lines arrive, until the person
  * scrolls up; a Jump to latest control then comes, which puts it back and
@@ -104,9 +104,11 @@ export function HarnessOutput({
         )}
       </div>
       {lines.length === 0 ? (
-        <p className="wf-harness-note">
-          {reason ?? consoleEmptyText(stage, runFinished)}
-        </p>
+        reason === undefined && (
+          <p className="wf-harness-note">
+            {consoleEmptyText(stage, runFinished)}
+          </p>
+        )
       ) : (
         <>
           {dropped && (

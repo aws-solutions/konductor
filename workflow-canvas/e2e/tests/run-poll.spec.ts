@@ -111,7 +111,7 @@ test('says in the Agent view that no output is reported', async ({ page }) => {
   await canvas.startRun('Add a greeting');
 
   const box = page.getByTestId('run-harness-output');
-  await expect(box).toContainText(NO_OUTPUT);
+  await expect(box.getByText(NO_OUTPUT)).toHaveCount(1);
   await expect(box).not.toContainText('Live only, not saved.');
 });
 
