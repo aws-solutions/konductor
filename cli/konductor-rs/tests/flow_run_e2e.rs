@@ -848,7 +848,7 @@ fn a_shipped_or_bad_name_is_a_usage_error() {
     ]);
     assert_eq!(exit(&output), 64);
     assert!(
-        stderr(&output).contains("are not available yet"),
+        stderr(&output).contains("No built-in workflow named `library/hello-plan`."),
         "{}",
         stderr(&output)
     );
