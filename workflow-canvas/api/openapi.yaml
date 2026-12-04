@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.17.8
+  version: 1.17.9
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -119,7 +119,10 @@ info:
     and `as` is checked before the library id of a copy. No call that worked
     is refused by any of them. Version 1.17.8 adds nothing a client must
     handle: `already_running` can come with no `run_id`, which the field
-    already allowed, while a verify holds the lock.
+    already allowed, while a verify holds the lock. Version 1.17.9 adds
+    nothing: it makes the operation text of `getRunEvents` and its 400 response
+    say the same as that paragraph for an `after` above the last `seq` of a run
+    that has ended, and no call changes.
 
     **Conventions**
 
@@ -391,16 +394,16 @@ info:
     least one event, `next` is the `seq` of the last event in it, and
     `finished` is false until an answer reaches `run_finished`, so a client
     that reads a long run calls again. An `after` above the last `seq` of a
-    run that has ended is not the 400 `bad_request` of the operation text: the
-    answer is 200 with no events, `next` equal to `after` and `finished` true
-    when the log holds `run_finished`. The 400 stays for a run that is still
-    running. A run that has ended whose log is behind its state is answered
-    at once with no events and `finished` false, for as long as another run
-    holds the workspace lock and for as long as the run folder cannot be
-    written, because the server completes the log only when it holds that lock
-    and can write. A run made before the log existed starts in this state. A
-    client that sees no end in such a run asks `getRun`, whose `status` says
-    that the run has ended. A server keeps the console lines of at
+    run that has ended gets 200 with no events, `next` equal to `after` and
+    `finished` true when the log holds `run_finished`. The 400 `bad_request`
+    stays for a run that is still running. A run that has ended whose log is
+    behind its state is answered at once with no events and `finished` false,
+    for as long as another run holds the workspace lock and for as long as the
+    run folder cannot be written, because the server completes the log only
+    when it holds that lock and can write. A run made before the log existed
+    starts in this state. A client that sees no end in such a run asks
+    `getRun`, whose `status` says that the run has ended. A server keeps the
+    console lines of at
     most 4 finished runs, so a line can be gone before the 60 seconds are up.
     The 60 seconds are counted on the server's own clock from when it saw the
     run end, and not from the `at` of `run_finished`. A part of a line that
@@ -2244,7 +2247,10 @@ paths:
         The checks come in this order: the query (400 `bad_request`), the run
         (404 `not_found`, for a malformed id as well), then `after` against
         the run (400 `bad_request` when it is above the last `seq` the run
-        has given out).
+        has given out and the run is still running; for a run that has ended
+        it is 200 with no events, `next` equal to `after` and `finished` true
+        when the log holds `run_finished`). See **Run events, as a server does
+        them** for the other places where a server answers otherwise.
       tags: [Run]
       parameters:
         - name: id
@@ -2350,7 +2356,8 @@ paths:
               $ref: '#/components/headers/XKonductorApi'
           description: |
             `after` or `wait` is not a whole number in range, is given more
-            than once, or `after` is above the last `seq` of the run.
+            than once, or `after` is above the last `seq` of a run that is
+            still running.
           content:
             application/json:
               schema:
