@@ -46,6 +46,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { redact, cutAtCodePoint } = require('./redact');
 const { callCost } = require('./cost-profile');
+const spend = require('../../../bench/core/spend');
 
 const LIMITS = Object.freeze(['max_usd', 'total_cap_usd']);
 const LOCK_STALE_MS = 60000;
@@ -171,6 +172,19 @@ function reservationFor(config, kind, model, costProfile) {
 
 const isTornMarker = (row) => row?.type === TORN_ROW_TYPE;
 
+/**
+ * The unit of a row: "usd" (the unit of every row written before the field existed) or "credits". Counting goes
+ * through core/spend.js, the one spend count of the bench, so the two units never add together.
+ */
+const rowUnit = (row) => row.unit ?? 'usd';
+const asSpendRow = (row) => ({ ...row, unit: rowUnit(row) });
+
+/** A USD row needs its cost (there is no USD floor); a credits row without one counts at the 15 credit floor. */
+function hasValidCost(row) {
+  if (rowUnit(row) === 'credits') return true;
+  return rowUnit(row) === 'usd' && isMoney(row.usd);
+}
+
 function parseRows(text, file) {
   const lines = text.split('\n');
   const isMidAppend = text !== '' && !text.endsWith('\n'); // an unfinished last line may be another job writing
@@ -203,7 +217,7 @@ function parseRows(text, file) {
       (row.type === 'settle' ||
         (row.type === 'reserve' && Number.isFinite(Date.parse(row.expires)))) &&
       typeof row.id === 'string' &&
-      isMoney(row.usd) &&
+      hasValidCost(row) &&
       OPTIONAL_TEXT_FIELDS.every(
         (field) => row[field] == null || typeof row[field] === 'string',
       );
@@ -221,7 +235,38 @@ function parseRows(text, file) {
  * (the cost profile rebuild). A missing file is a read error here, not an empty ledger.
  */
 function readLedgerRows(file) {
-  return parseRows(fs.readFileSync(file, 'utf8'), file);
+  // USD rows only: its callers read `usd`, and a credits row has none.
+  return parseRows(fs.readFileSync(file, 'utf8'), file).filter(
+    (row) => rowUnit(row) === 'usd',
+  );
+}
+
+/**
+ * The credits rows of a ledger, counted by core/spend.js: { total, reserved, calls }. They never reach the USD totals
+ * or the USD limits. A settled call counts creditsOf its row (an unknown cost counts at least 15); a reservation
+ * with no settle row counts as reserved until `expires`, then as spent, like a USD reservation.
+ */
+function creditTotals(allRows, nowMs) {
+  const credits = { total: 0, reserved: 0, calls: 0 };
+  const rows = allRows.filter((row) => rowUnit(row) === 'credits');
+  const settled = new Set(rows.filter((row) => row.type === 'settle').map((row) => row.id));
+  const counted = new Set();
+  let maxSeen = 0;
+  for (const row of rows) {
+    const known = spend.knownCredits(row);
+    if (known !== null) maxSeen = Math.max(maxSeen, known);
+    if (row.type === 'settle') {
+      if (counted.has(row.id)) continue;
+      counted.add(row.id);
+      credits.total += spend.creditsOf(asSpendRow(row), maxSeen);
+      credits.calls += 1;
+    } else if (!settled.has(row.id)) {
+      const amount = spend.creditsOf(asSpendRow(row), maxSeen);
+      if (Date.parse(row.expires) > nowMs) credits.reserved += amount;
+      else credits.total += amount;
+    }
+  }
+  return credits;
 }
 
 /**
@@ -241,11 +286,13 @@ function readLedger(file, { now = Date.now } = {}) {
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
   }
-  const rows = parseRows(text, file);
+  const allRows = parseRows(text, file);
+  const rows = allRows.filter((row) => rowUnit(row) === 'usd');
   const settled = new Set(
-    rows.filter((row) => row.type === 'settle').map((row) => row.id),
+    allRows.filter((row) => row.type === 'settle').map((row) => row.id),
   );
   const totals = {
+    credits: creditTotals(allRows, now()),
     total: 0,
     reserved: 0,
     calls: 0,
