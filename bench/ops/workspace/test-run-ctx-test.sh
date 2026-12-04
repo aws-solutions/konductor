@@ -307,4 +307,17 @@ MAN_T=$T/manifest10.json FAKE_CREDITS=3 run --cap 9 --foreground; rc=$?
 [ "$rc" = 4 ] && grep -q 'cap: .* spent of 9' "$T/out" && [ "$(nruns)" -le 2 ] || fail "capAtStart with --cap 9: rc $rc, $(nruns) runs; $(tail -2 "$T/out")"
 ok
 
+# 19. the futility look end to end (s1-power, Fable 2026-12-04; here 3 runs a cell for speed, 11 in the plan): interleaved pass 9 and
+#     ctx-a cells on t6; once both have 3 runs, ctx-a not above pass 9 stops the test with its report, and nothing more is spent; above it,
+#     every run goes on
+node -e 'const m = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); Object.assign(m, { arms: [m.arms[0]], order: "interleave", futility: { task: "t6-req-data-export", arm: "ctx-a", after: 3 }, cells: [{ arm: "konductor-adaptive-v5q", task: "t6-req-data-export", runs: 5, mean: 5, aa: true }, { arm: "ctx-a", task: "t6-req-data-export", runs: 5, mean: 5 }] }); require("fs").writeFileSync(process.argv[2], JSON.stringify(m))' "$T/manifest.json" "$T/manifest11.json"
+fresh; MAN_T=$T/manifest11.json run --foreground; rc=$?
+[ "$rc" = 1 ] && grep -q "futility: ctx-a 70% is not above pass 9's 70% on t6-req-data-export after 3 runs a cell" "$T/out" && [ "$(nruns)" = 6 ] || fail "futile: rc $rc, $(nruns) runs; $(grep -E 'futility|STOP' "$T/out" | tail -2)"
+[ -s "$CT/report/report.md" ] || fail "futility stop wrote no report"
+spent=$(node "$BENCH_REAL/ops/prompt-fixes/study.js" spent "$CT/runs" | cut -d' ' -f1)
+[ "$spent" = 18 ] || fail "futile: spent $spent, want 6 runs at 3 = 18"
+fresh; MAN_T=$T/manifest11.json FAKE_HIDDEN='{"ctx-a":9}' run --foreground || fail "not futile: $(tail -2 "$T/out")"
+[ "$(nruns)" = 10 ] && ! grep -q 'futility:' "$T/out" || fail "not futile: $(nruns) runs; $(grep futility "$T/out" | tail -1)"
+ok
+
 echo "ALL PASS ($pass groups)"
