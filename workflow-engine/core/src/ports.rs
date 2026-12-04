@@ -15,6 +15,13 @@ pub trait Clock {
     fn now_ms(&self) -> u64;
 }
 
+/// A borrowed clock is a clock, so a test can give one clock to the launcher it moves and to the code that reads it.
+impl<T: Clock + ?Sized> Clock for &T {
+    fn now_ms(&self) -> u64 {
+        (**self).now_ms()
+    }
+}
+
 /// One agent session: a fresh headless session per agent stage (D21).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Session<'a> {
@@ -143,6 +150,10 @@ pub struct Launch<'a> {
     /// How much of the start of its standard output to keep as well: the first this many bytes. 0 keeps none, which is
     /// what a caller that reads only the tail asks for.
     pub keep_head_bytes: usize,
+    /// Whether standard error goes into the same stream as standard output, so that `output` holds both in the order
+    /// the program wrote them and `errors` is empty. A caller that shows the last lines of what a program printed asks
+    /// for it, so that the tail is what the program wrote last and not the end of one stream.
+    pub merge_errors: bool,
 }
 
 /// How a launched program ended.

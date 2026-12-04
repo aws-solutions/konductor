@@ -9,7 +9,7 @@ use crate::check::Checked;
 use crate::diagnostic::Diagnostic;
 use crate::json::Json;
 use crate::limits::{MAX_OUTCOME_CHARS, MAX_PROMPT_CHARS};
-use crate::model::{Param, ParamType, Workflow};
+use crate::model::{Check, Param, ParamType, Workflow};
 use crate::rules::{NAME, PATH_PATTERN, RESERVED_STAGE_NAMES};
 use crate::source_map::SourceMap;
 use crate::yaml::{load, Map, Node, Seq};
@@ -46,17 +46,7 @@ pub fn workflow_view(workflow: &Workflow, text: &str) -> Json {
     let mut intent = Json::object();
     intent.insert("outcome", Json::str(&workflow.intent.outcome));
     if has_accept {
-        let accept = workflow
-            .intent
-            .accept
-            .iter()
-            .map(|check| {
-                let mut object = Json::object();
-                object.insert("id", Json::str(&check.id));
-                object.insert("file", Json::str(&check.file));
-                object
-            })
-            .collect();
+        let accept = workflow.intent.accept.iter().map(Check::to_json).collect();
         intent.insert("accept", Json::Array(accept));
     }
     view.insert("intent", intent);

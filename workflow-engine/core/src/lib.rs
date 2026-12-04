@@ -8,6 +8,7 @@
 
 pub mod check;
 mod check_data;
+pub mod checks;
 pub mod diagnostic;
 pub mod events;
 pub mod evidence;

@@ -7,10 +7,11 @@ use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 
 use common::NoFiles;
+use workflow_core::checks::Project;
 use workflow_core::limits::{
     MAX_GOAL_CHARS, MAX_PROMPT_BYTES, MAX_SESSION_OUTPUT_BYTES, STAGE_TIME_LIMIT_MS,
 };
-use workflow_core::model::{Check, Intent, Param, Stage, Workflow};
+use workflow_core::model::{Check, CheckKind, Intent, Param, Stage, Workflow};
 use workflow_core::ports::{
     Claim, Clock, GroupState, Harness, Launch, LaunchEnd, Launched, LockRecord, Owner, PortError,
     ProcessGroup, ProcessLauncher, RunLock, RunStore, Session, SessionEnd, SessionOutcome,
@@ -196,6 +197,7 @@ fn stage(name: &str, agent: &str) -> Stage {
         prompt_file: None,
         template: None,
         outputs: Vec::new(),
+        done_when: Vec::new(),
     }
 }
 
@@ -216,7 +218,7 @@ fn workflow(stage_names: &[&str]) -> Workflow {
             outcome: "Done.".to_string(),
             accept: vec![Check {
                 id: "plan-exists".to_string(),
-                file: "PLAN.md".to_string(),
+                kind: CheckKind::File("PLAN.md".to_string()),
             }],
         },
         params,
@@ -263,7 +265,7 @@ fn run_through(stage_names: &[&str], replies: &[(&str, Reply)]) -> (Run, MemoryS
         &mut harness,
         &clock,
         &mut store,
-        &mut NoFiles,
+        &mut Project::files_only(&mut NoFiles),
         &mut |stage, _| {
             reported.push(format!("{}:{}", stage.name, stage.status.as_str()));
         },
@@ -356,7 +358,7 @@ fn each_session_gets_its_stage_agent_and_full_prompt() {
         &mut harness,
         &clock,
         &mut store,
-        &mut NoFiles,
+        &mut Project::files_only(&mut NoFiles),
         &mut |_, _| {},
     )
     .unwrap();
@@ -1498,7 +1500,7 @@ fn the_group_is_saved_while_the_session_runs_and_gone_from_the_next_write() {
         &mut harness,
         &clock,
         &mut shared,
-        &mut NoFiles,
+        &mut Project::files_only(&mut NoFiles),
         &mut |_, _| {},
     )
     .unwrap();
@@ -1587,7 +1589,7 @@ fn a_group_that_cannot_be_recorded_is_reported_to_the_harness_and_the_stage_is_b
         &mut harness,
         &clock,
         &mut store,
-        &mut NoFiles,
+        &mut Project::files_only(&mut NoFiles),
         &mut |_, _| {},
     )
     .unwrap();
@@ -1759,7 +1761,7 @@ fn a_blocked_stage_is_never_written_passed_first() {
         &mut harness,
         &clock,
         &mut store,
-        &mut NoFiles,
+        &mut Project::files_only(&mut NoFiles),
         &mut |stage, detail| details.push((stage.name.clone(), detail.map(str::to_string))),
     )
     .unwrap();

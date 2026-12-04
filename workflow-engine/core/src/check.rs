@@ -14,7 +14,7 @@ use crate::keys::{
     INTENT_STRING_FORM,
 };
 use crate::limits::{MAX_OUTCOME_CHARS, MAX_PROMPT_CHARS, MAX_STAGES, MIN_STAGES};
-use crate::model::{Check, Intent, Stage, Workflow};
+use crate::model::{Check, CheckKind, Intent, Stage, Workflow};
 use crate::report::{quote, to_diagnostics, Problem, Seg, Span};
 use crate::rules::{
     code_points, decode_file, is_name, is_reserved_stage_name, is_semver, path_problem, NAME_RULE,
@@ -553,7 +553,7 @@ impl<'a> Checker<'a> {
         };
         Some(Check {
             id: id?,
-            file: file?,
+            kind: CheckKind::File(file?),
         })
     }
 
@@ -705,6 +705,7 @@ impl<'a> Checker<'a> {
             prompt_file,
             template,
             outputs: outputs.flatten().unwrap_or_default(),
+            done_when: Vec::new(),
         })
     }
 

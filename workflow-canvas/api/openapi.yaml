@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.17.3
+  version: 1.17.4
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -101,7 +101,11 @@ info:
     escape was not defined. No file could write that text before, so no file
     that was accepted changes meaning. A NUL character in a `prompt`, in the text
     of a `prompt_file` or in a param `default` is `INVALID_VALUE`: a program
-    cannot be given one, so such a file could never run.
+    cannot be given one, so such a file could never run. Version 1.17.4 adds
+    nothing either: it says in words what a server already answers for a
+    check that it ran and that did not pass. That check reads `deferred`, and
+    the stage that named it is `blocked` with the reason that says why. Only a
+    check that passed reads `verified`.
 
     **Conventions**
 
@@ -3553,8 +3557,9 @@ components:
       type: string
       enum: [verified, deferred]
       description: |
-        `verified`: the server ran the check. `deferred`: it has not been
-        checked yet. These are the check states of the run state that the
+        `verified`: the server ran the check and it passed. `deferred`: every
+        other check, one that has not been run and one that was run and did
+        not pass. These are the check states of the run state that the
         runner keeps, so a client reads the same two words from either.
     Run:
       type: object
@@ -3629,8 +3634,9 @@ components:
             The state of each check of `intent.accept`, by check id. This is
             the `checks` map of the run state that the runner keeps, with the
             same two states, so the run a client reads here and the run on
-            disk say the same thing. A check the server has run is `verified`
-            and every other one is `deferred`.
+            disk say the same thing. A check the server has run and that passed
+            is `verified`, and every other one is `deferred`, a check that
+            failed included: the `reason` of the blocked stage says why.
       allOf:
         - if:
             properties:
