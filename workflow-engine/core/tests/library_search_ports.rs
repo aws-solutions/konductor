@@ -6,7 +6,9 @@
 //! slice 3a (`stages[].done_when`), which this build does not know yet, so `check_text` reports each of them as
 //! `NOT_SUPPORTED_BY_THIS_BUILD` and gives back no workflow. These tests therefore read the files with the YAML
 //! loader and hold them to what can be held at slice 1: that each SOP's steps all reach a stage or are left out
-//! with a written reason, that no stage goes to an agent that cannot leave a file behind, that each stage declares
+//! with a written reason, that a step whose rule the port gives up says so in the port's own header, that the
+//! documentation stages read the AWS documentation and not the open web, that no stage goes to an agent that
+//! cannot leave a file behind, that each stage declares
 //! and references the outputs the next stage reads, that every stage marks what it reads as content it is working
 //! on rather than instructions, and that the stage prompts are the ones in the golden files. Building the files
 //! into the binary, raising `BUILD_SLICE` and running the ports end to end are the engine's own steps.
@@ -40,13 +42,22 @@ const SEARCH_STAGE_OF_STEP: &[(&str, &str)] = &[
     ("3", "synthesize"),
 ];
 
-/// Each step of `k-context-gathering`, by its heading number, and the stage that does it.
+/// Each step of `k-context-gathering`, by its heading number, and the stage that does it. A step here reaches a
+/// stage; it is not thereby ported whole, and `CONTEXT_RELAXED` names the rule Step 2 gives up.
 const CONTEXT_STAGE_OF_STEP: &[(&str, &str)] = &[
     ("1", "gather"),
     ("2", "questions"),
     ("3", "complexity"),
     ("4", "synthesize"),
 ];
+
+/// A rule a step reaches a stage with, but in a weaker form than its SOP writes it, and the words the port's own
+/// header has to carry so the relaxation is written down rather than read off the file. A step is mapped, left out,
+/// or mapped and listed here.
+const CONTEXT_RELAXED: &[(&str, &str)] = &[(
+    "2",
+    "Step 2's \"MUST NOT proceed to synthesis without answering all questions\" is relaxed here",
+)];
 
 /// Each step `k-context-gathering` leaves out, and why. A step is here or in `CONTEXT_STAGE_OF_STEP`, never in
 /// neither.
@@ -70,9 +81,19 @@ const CONTEXT_BOUNDARY: &str =
 /// both run every time and each reads the scope itself and says on its first line which answer this was.
 const SCOPED_SEARCHES: &[&str] = &["search-codebase", "search-docs"];
 
-/// The line a scoped search writes first. "Not asked for", "could not complete" and "found nothing" are three
-/// different answers, and an empty findings file tells them apart from none of them.
+/// The line a scoped search writes first. "Not asked for", "could not complete", "outside the AWS documentation"
+/// and "found nothing" are different answers, and an empty findings file tells them apart from none of them.
 const SEARCH_STATUS: &str = "`Search status:";
+
+/// The stage of each port that reads external documentation, and the agent it runs on. `k-researcher` cannot hold a
+/// stage, so this work moved to an agent with a shell and a file write, where a fetched page is text that could
+/// steer commands. Until a stage can run with fewer tools than its agent (#542) the prompt is the only guard, so
+/// each of these stages reads the AWS documentation and not the open web.
+const DOCUMENTATION_STAGES: &[(&str, &str)] = &[(SEARCH, "search-docs"), (CONTEXT, "gather")];
+
+/// The sentence that gives the open web up, and the issue whose landing brings it back.
+const NO_OPEN_WEB: &str = "Use no general web search and no general web fetch, on any harness";
+const OPEN_WEB_ISSUE: &str = "#542";
 
 fn repo_file(relative: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -95,6 +116,16 @@ fn golden(name: &str) -> String {
         .join("tests/golden")
         .join(name);
     fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()))
+}
+
+/// A port's leading comment block as one line of prose, so a phrase can be looked for without depending on where
+/// its comment lines happen to wrap.
+fn header_prose(text: &str) -> String {
+    text.lines()
+        .take_while(|line| line.starts_with('#'))
+        .flat_map(|line| line.trim_start_matches('#').split_whitespace())
+        .collect::<Vec<&str>>()
+        .join(" ")
 }
 
 /// The value of a key of a mapping, as its scalar text.
@@ -284,6 +315,60 @@ fn every_step_of_the_search_sop_reaches_a_stage() {
 #[test]
 fn every_step_of_the_context_sop_reaches_a_stage_or_is_left_out_with_a_reason() {
     assert_parity(CONTEXT, CONTEXT, CONTEXT_STAGE_OF_STEP, CONTEXT_LEFT_OUT, 5);
+}
+
+#[test]
+fn a_step_the_context_port_relaxes_is_written_down_rather_than_read_as_fully_ported() {
+    let text = port_text(CONTEXT);
+    let header = header_prose(&text);
+
+    for (step, said) in CONTEXT_RELAXED {
+        assert!(
+            CONTEXT_STAGE_OF_STEP
+                .iter()
+                .any(|(number, _)| number == step),
+            "step {step} of {CONTEXT} is relaxed, not left out, so it still maps to a stage",
+        );
+        assert!(
+            header.contains(said),
+            "step {step} of {CONTEXT} gives a rule up, so the header must say so: {said}",
+        );
+    }
+
+    // The questions stage holds the relaxed rule, so it states Step 2's own rule rather than crediting it to the
+    // left-out implementation step, which forbids something else.
+    let questions = prompt_of(&stages_of(&text), "questions");
+    assert!(
+        questions.contains("Step 2 of the SOP would not let the run reach synthesis"),
+        "the questions stage names the rule it relaxes, which is Step 2's own",
+    );
+    assert!(
+        questions.contains("that rule is relaxed"),
+        "the questions stage says the rule is relaxed rather than enforced",
+    );
+}
+
+#[test]
+fn the_documentation_stages_read_the_aws_documentation_and_not_the_open_web() {
+    for (port, stage) in DOCUMENTATION_STAGES {
+        let text = port_text(port);
+        let prompt = prompt_of(&stages_of(&text), stage);
+        assert!(
+            prompt.contains("the AWS documentation tools"),
+            "the stage {stage} of {port} reads documentation through the AWS documentation tools",
+        );
+        assert!(
+            prompt.contains(NO_OPEN_WEB),
+            "the stage {stage} of {port} gives the open web up on every harness: {NO_OPEN_WEB}",
+        );
+
+        // The prompt is the whole guard, so the header has to carry what brings the open web back.
+        let header = header_prose(&text);
+        assert!(
+            header.contains(OPEN_WEB_ISSUE),
+            "the header of {port} names the issue that would let a stage run with fewer tools than its agent",
+        );
+    }
 }
 
 #[test]
