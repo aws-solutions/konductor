@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.16.1
+  version: 1.17.0
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -81,8 +81,15 @@ info:
     Version 1.15.1 adds nothing: a `goal` that holds a NUL character is refused
     with 422 `bad_params`, as an empty goal is. No server could start a session
     with such a goal, so no call that worked is refused now. Version 1.16.1
-    adds nothing: it only describes what a server does with run events, in the
-    paragraph "Run events, as a server does them", and no call changes.
+    follows 1.15.1 and adds nothing: it only describes what a server does with
+    run events, in the paragraph "Run events, as a server does them", and no
+    call changes. Version 1.17.0 only adds the error code `no_project`, and
+    says where `createWorkflow` and a Library copy write: the project's
+    workflow folder, whatever folder the root came from. It also adds two
+    departures of a server from the operation text of `getRunEvents` to the
+    paragraph "Run events, as a server does them": an `after` above the last
+    `seq` of a run that has ended, and a run that has ended whose log is
+    behind its state.
 
     **Conventions**
 
@@ -143,7 +150,9 @@ info:
     `POST /api/session`), `Content-Type`, body size, the body's shape (JSON,
     fields, types), `name` format, `name` is the root, `base_hash` format, the
     workflow text (413 over the limit, then 422 for errors), and last the state
-    of the file or of the run (404, 409). The body's shape includes the
+    of the file or of the run (404, 409). For `createWorkflow` and a Library
+    copy that state begins with a session that has no project folder (409
+    `no_project`), before a name that is taken. The body's shape includes the
     `params` of a run: a missing or empty `goal`, a `goal` that holds a NUL
     character, a key that is not a param name, a value that is not a string, and a value over its own limit are all
     422 `bad_params` (400 `bad_request` for a value that is not a string)
@@ -196,7 +205,11 @@ info:
     `base_hash` of `null`. A Library copy is refused with 409
     `already_running`, including the active `run_id`, while any run in the
     workspace is active. That refusal creates no file and does not move the
-    root.
+    root. A create or a copy whose name is also the name of the root, because
+    the root is a file in the user's folder and the name is free in the
+    project's, moves the root to the project file of that name. A page that
+    still shows the other file is protected by `base_hash` on a save and by
+    trust on a run, because its requests carry only the name.
 
     **The file.** The file is `<name>.yml` in the server's workflow folder. It
     is opened by that name only. A path that is a link, a directory or any
@@ -342,7 +355,17 @@ info:
     such an answer. An answer holds about 1 MiB of event text at most and at
     least one event, `next` is the `seq` of the last event in it, and
     `finished` is false until an answer reaches `run_finished`, so a client
-    that reads a long run calls again. A server keeps the console lines of at
+    that reads a long run calls again. An `after` above the last `seq` of a
+    run that has ended is not the 400 `bad_request` of the operation text: the
+    answer is 200 with no events, `next` equal to `after` and `finished` true
+    when the log holds `run_finished`. The 400 stays for a run that is still
+    running. A run that has ended whose log is behind its state is answered
+    at once with no events and `finished` false, for as long as another run
+    holds the workspace lock and for as long as the run folder cannot be
+    written, because the server completes the log only when it holds that lock
+    and can write. A run made before the log existed starts in this state. A
+    client that sees no end in such a run asks `getRun`, whose `status` says
+    that the run has ended. A server keeps the console lines of at
     most 4 finished runs, so a line can be gone before the 60 seconds are up.
     The 60 seconds are counted on the server's own clock from when it saw the
     run end, and not from the `at` of `run_finished`. A part of a line that
@@ -955,10 +978,13 @@ paths:
       operationId: createWorkflow
       summary: Create a workflow
       description: |
-        Creates `<name>.yml` in the workflow folder and makes it the root of
-        this session. The answer is the ordinary, editable workflow document
-        that the page can open without another launch-code exchange, as a
-        library copy's is, and the new file starts untrusted.
+        Creates `<name>.yml` in the project's workflow folder,
+        `<project root>/.konductor/workflows`, whatever folder the root came
+        from, and makes it the root of this session. The answer is the
+        ordinary, editable workflow document that the page can open without
+        another launch-code exchange, as a library copy's is. The new file has
+        no trust record of its own: it is untrusted unless the user confirmed
+        these exact bytes under this name before.
 
         `text` is the file to write, and the caller always supplies it. It is
         held to the rules of `PUT /api/workflow`: it must pass the same check
@@ -967,9 +993,13 @@ paths:
         `invalid_workflow` diagnostics.
 
         The refusals come in this order: the body (400), the text (413, then
-        422), a name the workflow folder already has (409 `conflict`, never
-        overwritten), and a run active anywhere in the workspace (409
-        `already_running`, which names that run). Each one writes no file and
+        422), a session with no project folder to write in (409
+        `no_project`), a name the workflow folder already has (409
+        `conflict`, never overwritten), and a run active anywhere in the
+        workspace (409 `already_running`, which names that run). Anything at
+        all that has the name, including a link, a folder or a file the server
+        cannot read, is a `conflict`, and it carries no `current_hash`. Only a
+        workflow folder that cannot be listed is a storage failure (500). Each refusal writes no file and
         leaves the root where it was.
       tags: [Workflow]
       requestBody:
@@ -1069,12 +1099,16 @@ paths:
           headers:
             X-Konductor-Api:
               $ref: '#/components/headers/XKonductorApi'
-          description: The workflow folder has this name, or a run is active.
+          description: >-
+            The session has no project folder, the workflow folder has this
+            name, or a run is active.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
               examples:
+                noProject:
+                  $ref: '#/components/examples/NoProjectError'
                 conflict:
                   value:
                     error: A workflow with this name already exists.
@@ -1402,12 +1436,16 @@ paths:
           headers:
             X-Konductor-Api:
               $ref: '#/components/headers/XKonductorApi'
-          description: The requested name exists, or a run is active.
+          description: >-
+            The session has no project folder, the requested name exists, or a
+            run is active. A copy follows the rules of `createWorkflow`.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
               examples:
+                noProject:
+                  $ref: '#/components/examples/NoProjectError'
                 conflict:
                   value:
                     error: A workflow with this name already exists.
@@ -2442,6 +2480,16 @@ components:
       value:
         error: This path does not accept that method.
         code: method_not_allowed
+    NoProjectError:
+      summary: The session has no project folder to write a new workflow in
+      value:
+        error: >-
+          This session has no project folder to write in. Start `flow view` in
+          a project, a folder that has a .konductor folder.
+        code: no_project
+        fix: >-
+          Start `flow view` in a project, a folder that has a .konductor
+          folder.
     BadNameError:
       summary: The name is not a valid workflow name
       value:
@@ -3623,6 +3671,7 @@ components:
         - invalid_workflow
         - bad_params
         - not_available
+        - no_project
         - io_error
     Error:
       type: object
@@ -3639,7 +3688,9 @@ components:
           $ref: '#/components/schemas/ErrorCode'
         current_hash:
           $ref: '#/components/schemas/Hash'
-          description: With `conflict`, when the file exists. The hash of the file now.
+          description: >-
+            With `conflict`, when the file exists. The hash of the file now.
+            `createWorkflow` and `copyLibraryWorkflow` leave it out.
         run_id:
           $ref: '#/components/schemas/RunId'
           description: With `already_running`. The run that is active.
@@ -3651,6 +3702,6 @@ components:
         fix:
           type: string
           description: |
-            With `harness_unavailable` and `trust_required`. What to do about
-            it. For `trust_required` it holds the exact command between
-            backticks.
+            With `harness_unavailable`, `trust_required` and `no_project`. What
+            to do about it, so the sentence depends on the cause. For
+            `trust_required` it holds the exact command between backticks.

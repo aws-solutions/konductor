@@ -24,6 +24,7 @@ export const STATUS_BY_CODE: Record<ErrorCode, number> = {
   invalid_workflow: 422,
   bad_params: 422,
   not_available: 422,
+  no_project: 409,
   io_error: 500,
 };
 
