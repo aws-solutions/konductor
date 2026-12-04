@@ -978,6 +978,45 @@ describe('DesignView, the YAML tab', () => {
     expect(live()).toBe('Flow valid');
   });
 
+  // A lost session settles every status at once, so a hold must go when the
+  // text leaves it even though no check starts in between.
+  it('says Check failed once over edits after a refusal on a lost session', async () => {
+    const scheduler = new FakeScheduler();
+    const validate = vi.fn(async (request: ValidateRequest) => {
+      if (request.text === HELLO_TEXT) return goodAnswer(request.text);
+      throw new SessionLost('The session is gone.');
+    });
+    render(
+      <Harness
+        edits={acceptingEdits()}
+        scheduler={scheduler}
+        validate={validate}
+      />,
+    );
+    const live = () => screen.getByTestId('designer-live').textContent ?? '';
+    await settle();
+    await openYaml();
+    const box = () => screen.getByTestId('yaml-text') as HTMLTextAreaElement;
+    await typeInto(box(), `${HELLO_TEXT}# one\n`);
+    await checkNow(scheduler);
+    await act(async () => {
+      fireEvent.keyDown(
+        screen.getByTestId('node-stage-review').parentElement!,
+        {
+          key: 'Delete',
+        },
+      );
+    });
+    expect(live()).toContain('typed over');
+
+    for (const text of ['# two', '# one', '# three']) {
+      await typeInto(box(), `${HELLO_TEXT}${text}\n`);
+      await checkNow(scheduler);
+    }
+
+    expect(live()).toContain('typed over');
+  });
+
   it('answers a Redo back to a deleted stage with its check', async () => {
     const { scheduler } = drawn();
     const node = () =>
