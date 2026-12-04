@@ -184,13 +184,14 @@ fn prepare_stream(stream: &TcpStream) -> std::io::Result<()> {
 
 /// The `operationId` of each operation of the contract that this server serves. The session lists them as its
 /// capabilities, so an operation that is not served is not here. A test calls each of them on its path.
-pub(super) const OPERATIONS: [&str; 8] = [
+pub(super) const OPERATIONS: &[&str] = &[
     "createSession",
     "getWorkflow",
     "saveWorkflow",
     "checkWorkflow",
     "startRun",
     "getRun",
+    "getRunEvents",
     "listAgents",
     "listRuns",
 ];
@@ -204,6 +205,7 @@ enum Route {
     Run,
     Runs,
     RunStatus(String),
+    RunEvents(String),
     Page,
 }
 
@@ -219,7 +221,13 @@ fn route_of(path: &str) -> Option<Route> {
             Some(id) if !id.is_empty() && !id.contains('/') => {
                 Some(Route::RunStatus(id.to_string()))
             }
-            _ => None,
+            Some(rest) => match rest.strip_suffix("/events") {
+                Some(id) if !id.is_empty() && !id.contains('/') => {
+                    Some(Route::RunEvents(id.to_string()))
+                }
+                _ => None,
+            },
+            None => None,
         },
         _ => Some(Route::Page),
     }
@@ -229,7 +237,9 @@ fn allowed_methods(route: &Route) -> &'static [&'static str] {
     match route {
         Route::Workflow => &["GET", "PUT"],
         Route::Session | Route::Validate | Route::Run => &["POST"],
-        Route::Agents | Route::Runs | Route::RunStatus(_) | Route::Page => &["GET"],
+        Route::Agents | Route::Runs | Route::RunStatus(_) | Route::RunEvents(_) | Route::Page => {
+            &["GET"]
+        }
     }
 }
 
@@ -397,6 +407,7 @@ fn answer(
         Route::Run => api::start_run(shared, &body),
         Route::Runs => api::list_runs(shared, &values_in(query, "limit")),
         Route::RunStatus(id) => api::get_run(shared, id),
+        Route::RunEvents(id) => super::events::get_run_events(shared, stream, id, query),
         Route::Page => unreachable!("a page is answered above"),
     };
     done(
@@ -424,7 +435,7 @@ fn page(shared: &Shared, path: &str) -> Response {
 }
 
 /// The values of the parameter `wanted` in a query string, decoded. Another parameter is ignored.
-fn values_in(query: &str, wanted: &str) -> Vec<String> {
+pub(super) fn values_in(query: &str, wanted: &str) -> Vec<String> {
     query
         .split('&')
         .filter_map(|pair| {
@@ -650,6 +661,10 @@ mod tests {
             launch_code: "code".to_string(),
             entry: entry.clone(),
             clock: Arc::new(SystemClock),
+            wait_tick: crate::canvas::WAIT_TICK,
+            owner_check: crate::canvas::OWNER_CHECK,
+            max_waits_per_run: crate::canvas::MAX_WAITS_PER_RUN,
+            max_waits_in_all: crate::canvas::MAX_WAITS_IN_ALL,
         })
         .unwrap();
         let now = server.shared.config.clock.now_ms();

@@ -752,6 +752,53 @@ describe('DesignView, the YAML tab', () => {
     ).toBeNull();
   });
 
+  it('keeps what a delete did over the valid check of the draft it made', async () => {
+    const { scheduler } = drawn();
+    const live = () => screen.getByTestId('designer-live').textContent ?? '';
+    await openProperties();
+
+    await act(async () => {
+      fireEvent.click(button('Delete stage'));
+    });
+    await checkNow(scheduler);
+
+    expect(live()).toBe('Deleted stage draft. Undo brings it back.');
+  });
+
+  it('says a problem the check finds after a delete', async () => {
+    const { scheduler } = drawn({ answers: [badAnswer] });
+    const live = () => screen.getByTestId('designer-live').textContent ?? '';
+    await openProperties();
+
+    await act(async () => {
+      fireEvent.click(button('Delete stage'));
+    });
+    await checkNow(scheduler);
+
+    expect(live()).toBe('Flow needs fixes');
+  });
+
+  it('keeps a refused delete over the check of the delete before it', async () => {
+    const { scheduler } = drawn();
+    const live = () => screen.getByTestId('designer-live').textContent ?? '';
+    await openProperties();
+    await act(async () => {
+      fireEvent.click(button('Delete stage'));
+    });
+
+    await act(async () => {
+      fireEvent.keyDown(
+        screen.getByTestId('node-stage-review').parentElement!,
+        {
+          key: 'Delete',
+        },
+      );
+    });
+    await checkNow(scheduler);
+
+    expect(live()).toBe('A recipe needs at least one stage.');
+  });
+
   // Two edits that both leave the flow valid are two answers, so each one is
   // announced: the words repeat, the event does not.
   it('announces every settled check, including one that repeats the last words', async () => {
@@ -817,11 +864,10 @@ describe('DesignView, the YAML tab', () => {
   });
 
   // The hold is on the check that answers the same edit, not on the error
-  // standing. A wrong value left in a field used to silence every check after
-  // it, so an edit elsewhere got no answer at all.
+  // standing. A hold on the error would silence every check after it, so an
+  // edit elsewhere would get no answer at all.
   // The reviewer's case: a field error nobody has touched since must not take
-  // the answer away from the edit that comes after it. The hold used to be on
-  // the error standing, so one wrong value silenced every later check.
+  // the answer away from the edit that comes after it.
   it('answers a later edit while an untouched field error stands', async () => {
     const scheduler = new FakeScheduler();
     render(

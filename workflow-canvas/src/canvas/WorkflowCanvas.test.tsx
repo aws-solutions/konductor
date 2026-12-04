@@ -314,3 +314,22 @@ describe('WorkflowCanvas, on a click on a stage card', () => {
 // The actions of a run-order arrow are not tested here: React Flow draws no
 // edge until it has measured both of its nodes, and jsdom measures nothing,
 // so no arrow reaches this DOM. They are covered in e2e/editing/shell-arrows.
+
+describe('WorkflowCanvas, what a screen reader hears on an arrow', () => {
+  it('says what Delete does to an arrow, not to a stage', () => {
+    render(
+      <WorkflowCanvas
+        graph={GRAPH}
+        selection={{ selectedId: undefined, onSelect: vi.fn() }}
+      />,
+    );
+    const node = document.querySelector('[id^="react-flow__node-desc"]');
+    const edge = document.querySelector('[id^="react-flow__edge-desc"]');
+
+    expect(node?.textContent).toContain('Press Delete to delete the stage');
+    expect(edge?.textContent).toContain(
+      'moves the stage a picked run-order arrow points at to the end',
+    );
+    expect(edge?.textContent).not.toContain('delete the stage');
+  });
+});
