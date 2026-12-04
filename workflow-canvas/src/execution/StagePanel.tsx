@@ -124,7 +124,9 @@ function AgentTab({
       {!harnessOfThisRun && (
         <p className="wf-stage-note">{HARNESS_NOT_OF_RUN}</p>
       )}
-      {runJoined && <p className="wf-stage-note">{TIME_FROM_WATCHING}</p>}
+      {runJoined && elapsedMs !== undefined && (
+        <p className="wf-stage-note">{TIME_FROM_WATCHING}</p>
+      )}
       <HarnessOutput stage={stage} runId={runId} runFinished={runFinished} />
     </div>
   );

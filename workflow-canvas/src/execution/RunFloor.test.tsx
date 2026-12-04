@@ -546,7 +546,14 @@ describe('RunFloor drawing a run it is not the file of', () => {
   });
 
   it('says the time it shows is counted from when the page began watching', () => {
-    drawElsewhere({ runJoined: true });
+    // The note sits beside a time, so the open stage is one the page watched.
+    render(
+      floor(RUNNING, {
+        workflowOfThisRun: false,
+        harness: 'claude-code',
+        runJoined: true,
+      }),
+    );
     const agent = screen.getByRole('tabpanel', { name: 'Agent' });
 
     expect(
