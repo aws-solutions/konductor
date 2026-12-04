@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { tmp } = require('./helpers.js');
-const { cells, forecast, after, driftWhy } = require('../../ops/prompt-fixes/ctxtest.js');
+const { cells, forecast, after, driftWhy, report } = require('../../ops/prompt-fixes/ctxtest.js');
 
 const load = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../suites', `${n}.manifest.json`), 'utf8'));
 
@@ -43,6 +43,18 @@ test('ctxtest.js timeout: a plan with no timeouts prints "-" (the task file\'s o
     { encoding: 'utf8', env: { ...process.env, CTX_PLAN: path.join(__dirname, '../../suites/ctx-s1-s25.manifest.json') } });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout.trim(), '-');
+});
+
+test('report: a plan with no scopeTests (ctx-s1-s25) writes its report, not a crash (2026-12-04 19:35 "STOP: the report failed")', () => {
+  const m = load('ctx-s1-s25');
+  assert.equal('scopeTests' in m, false, 'the plan the live test ran has no scopeTests');
+  const runs = tmp();
+  const d = path.join(runs, 't2-dr-rate-limits', 'ctx-s1', 'r1', 'x');
+  fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(d, 'result.json'), JSON.stringify({ credits: 20, hiddenTests: { passed: 9, total: 10 } }));
+  const r = report(runs, tmp(), tmp(), m);
+  assert.match(r, /\| t2-dr-rate-limits \| ctx-s1 \| 1 \| 90 \|/);
+  assert.doesNotMatch(r, /the scope tests/);
 });
 
 test('driftWhy checks every A/A cell: the second task\'s drift stops the test too', () => {

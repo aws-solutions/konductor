@@ -405,7 +405,8 @@ function report(runs, base, r, m = M()) {
       }
     }
   }
-  for (const [task, sc] of Object.entries(m.scopeTests)) {
+  // scopeTests is optional: ctx-s1-s25 has none (its report crashed here on 2026-12-04 and stopped the chain behind it).
+  for (const [task, sc] of Object.entries(m.scopeTests ?? {})) {
     lines.push('', `## ${task}: the scope tests`, '', `| arm | runs | ${sc.tests.join(' | ')} |`, `|---|---|${sc.tests.map(() => '---').join('|')}|`);
     for (const [label, dir] of rowsOf(task)) {
       const res = results(dir).map((f) => scopeResults(f, r, sc)).filter(Boolean);
