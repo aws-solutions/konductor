@@ -22,6 +22,8 @@
 //   node ctxtest.js after                        the folders of the tests this one runs after (manifest `after`: names or paths)
 //   node ctxtest.js rules-check CT BASE          for a manifest with rulesCheck: each specialist's rule lines in the pass 9 arm that
 //                                                its arm's installed text no longer holds (moved is fine, lost is listed)
+//   node ctxtest.js fit-gate                     the manifest's fitGate (the full skill PR tests): 'fits: ...' exit 0, or
+//                                                'refused: does not fit: ...' exit 1; 'no fit gate' exit 0 without one
 //   node ctxtest.js selection TASK               the skill of a selection cell's task (its frozen selection request), or "-"
 //   node ctxtest.js selection-skills             the skills whose selection tasks the test writes (cap select --write-tasks)
 //   node ctxtest.js selection-cells              one "task skill" line per selection task
@@ -145,6 +147,35 @@ const hiddenPct = (r) => (r.hiddenTests && r.hiddenTests.total ? (100 * r.hidden
 const cellDir = (root, batch, task, arm) => path.join(root, batch, task, arm);
 const scores = (dir) => results(dir).map((f) => hiddenPct(JSON.parse(fs.readFileSync(f, 'utf8')))).filter((x) => x !== null);
 
+/** A plan file by test name (bench/suites/NAME.manifest.json). */
+const planNamed = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../suites', `${name}.manifest.json`), 'utf8'));
+/** The runs folder of a readAgainst entry: its own `folder`, or the named test's folder. */
+const readFolder = (e) => path.join(e.folder ?? planNamed(e.test).folder, ...(e.folder ? [] : ['runs']));
+
+/**
+ * The fit gate of the full skill PR tests (owner, 2026-12-04): prices the `priced` test's runs at the pilot's largest run
+ * times `factor`, adds the caps of the `capped` tests (each ends partial at its cap), and fits when the sum is within `total`.
+ * Returns { fits, line }. A pilot without its report has no measured price, so it refuses. `fitGate: { from: NAME }` reads
+ * NAME's gate; `pilotFolder` stands in for the pilot's folder (tests).
+ */
+function fitGate(m = M()) {
+  let g = m.fitGate;
+  if (!g) return { fits: true, line: 'no fit gate' };
+  if (g.from) g = planNamed(g.from).fitGate;
+  const folder = g.pilotFolder ?? planNamed(g.pilot).folder;
+  if (!fs.existsSync(path.join(folder, 'report', 'report.md'))) return { fits: false, line: `refused: does not fit: the pilot ${g.pilot} has no report yet, so there is no measured price; nothing spent` };
+  const charged = results(path.join(folder, 'runs')).map((f) => JSON.parse(fs.readFileSync(f, 'utf8')).credits).filter((x) => typeof x === 'number');
+  if (!charged.length) return { fits: false, line: `refused: does not fit: the pilot ${g.pilot} has no charged run; nothing spent` };
+  const r2 = (x) => Math.round(x * 100) / 100;
+  const largest = Math.max(...charged);
+  const price = r2(largest * g.factor);
+  const runs = cells(planNamed(g.priced)).length;
+  const caps = g.capped.map((n) => planNamed(n).cap);
+  const total = r2(runs * price + caps.reduce((a, b) => a + b, 0));
+  const sum = `${runs} #433 runs at ${price} (largest pilot run ${largest} x ${g.factor}) = ${r2(runs * price)} + caps ${caps.join(' + ')} = ${total}`;
+  return total <= g.total ? { fits: true, line: `fits: ${sum} of ${g.total}` } : { fits: false, line: `refused: does not fit: ${sum} over ${g.total}; nothing spent` };
+}
+
 /** The cell's stop reason by Fable's rule, or ''. Noise range: the A/A runs on the task when there are any, else the pass 9 runs. */
 function stopWhy(runs, base, task, arm, m = M()) {
   const cell = m.cells.find((c) => c.task === task && c.arm === arm);
@@ -157,11 +188,17 @@ function stopWhy(runs, base, task, arm, m = M()) {
   // No v5q run of the task (t8, t9): this test's own pass 9 cell is the A side, as the reference and the range.
   let old = scores(cellDir(path.join(base, 'runs'), 'V5Q', task, m.base.arm));
   if (!old.length) old = aa;
+  // readAgainst (skill PR #436): no pass 9 run of the task here, so another test's arm is the reference and the range.
+  let refName = 'pass 9';
+  if (!old.length && m.readAgainst) {
+    for (const e of m.readAgainst) old = old.concat(scores(cellDir(readFolder(e), '', task, e.arm)));
+    if (old.length) { aa = old; refName = m.readAgainst.map((e) => e.label).join(', '); }
+  }
   if (!old.length) return '';
   const range = aa.length ? aa : old;
   const mu = mean(mine); const ref = mean(old);
   const outside = mu < Math.min(...range) || mu > Math.max(...range);
-  if (mu < ref - m.stopPoints && outside) return `${task} ${arm}: hidden tests ${round1(mu)}% after ${mine.length} runs, more than ${m.stopPoints} points under pass 9's ${round1(ref)}% and outside the ${aa.length ? 'A/A' : 'pass 9'} range ${round1(Math.min(...range))} to ${round1(Math.max(...range))}`;
+  if (mu < ref - m.stopPoints && outside) return `${task} ${arm}: hidden tests ${round1(mu)}% after ${mine.length} runs, more than ${m.stopPoints} points under ${refName}'s ${round1(ref)}% and outside the ${aa.length ? (refName === 'pass 9' ? 'A/A' : refName) : 'pass 9'} range ${round1(Math.min(...range))} to ${round1(Math.max(...range))}`;
   return '';
 }
 
@@ -267,6 +304,7 @@ function report(runs, base, r, m = M()) {
     ['vanilla (v5q)', cellDir(path.join(base, 'runs'), 'V5Q', task, m.base.vanilla)],
     ['pass 9 (v5q)', cellDir(path.join(base, 'runs'), 'V5Q', task, m.base.arm)],
     ...(m.aaFrom && !m.cells.some((c) => c.task === task && c.aa) ? [['pass 9 A/A (reused)', cellDir(m.aaFrom, '', task, m.base.arm)]] : []),
+    ...(m.readAgainst ?? []).map((e) => [e.label, cellDir(readFolder(e), '', task, e.arm)]),
     ...m.cells.filter((c) => c.task === task).map((c) => [c.aa ? 'pass 9 A/A' : c.arm, cellDir(runs, '', task, c.arm)]),
   ];
   const f1 = (x) => (x === null ? 'n/a' : String(round1(x)));
@@ -294,7 +332,38 @@ function report(runs, base, r, m = M()) {
     }
   }
   if (selectionSkills(m).length) lines.push(...selectionLines(runs, m));
+  if (m.report?.perRun) lines.push(...perRunLines(runs, m));
+  if (m.report?.scriptCalls) {
+    const s = m.report.scriptCalls;
+    for (const c of m.cells) {
+      const fs2 = results(cellDir(runs, '', c.task, c.arm));
+      const n = fs2.filter((f) => sessionEvents(f).some((e) => e.type === 'tool_call' && JSON.stringify(e.args ?? {}).includes(s))).length;
+      lines.push('', `${s} called in ${n} of ${fs2.length} runs (${c.arm}, ${c.task})`);
+    }
+  }
   return `${lines.join('\n')}\n`;
+}
+
+/**
+ * Skill PR #435's rule, judged on the max, not the mean: per run of the `perRun.arms` cells its hidden tests, credits and
+ * review rounds (loads of the `perRun.skills`), then ready only when no run is over `maxCredits` or past `maxRounds`.
+ */
+function perRunLines(runs, m) {
+  const p = m.report.perRun;
+  const out = ['', '## Per run (judged on the max)', '', `Review rounds: loads of ${p.skills.join(' or ')}.`, '', '| task | arm | run | hidden tests % | credits | review rounds |', '|---|---|---|---|---|---|'];
+  let maxC = 0; let maxR = 0;
+  for (const c of m.cells.filter((x) => p.arms.includes(x.arm))) {
+    results(cellDir(runs, '', c.task, c.arm)).forEach((f, i) => {
+      const r = JSON.parse(fs.readFileSync(f, 'utf8'));
+      const rounds = (r.skillsLoaded ?? []).filter((s) => p.skills.includes(s.name)).length;
+      maxC = Math.max(maxC, r.credits ?? 0); maxR = Math.max(maxR, rounds);
+      out.push(`| ${c.task} | ${c.arm} | ${i + 1} | ${round1(hiddenPct(r) ?? 0)} | ${round1(r.credits ?? 0)} | ${rounds} |`);
+    });
+  }
+  const ok = maxC <= p.maxCredits && maxR <= p.maxRounds;
+  out.push('', ok ? `ready on the max: max credits ${round1(maxC)} (none over ${p.maxCredits}), max review rounds ${maxR} (none past ${p.maxRounds})`
+    : `not ready: max credits ${round1(maxC)}${maxC > p.maxCredits ? ` (over ${p.maxCredits})` : ''}, max review rounds ${maxR}${maxR > p.maxRounds ? ` (past ${p.maxRounds})` : ''}`);
+  return out;
 }
 
 /**
@@ -376,6 +445,7 @@ function main(argv) {
   else if (cmd === 'after' && a.length === 0) for (const f of after(m)) console.log(f);
   else if (cmd === 'order' && a.length === 0) console.log(m.order === 'interleave' ? 'interleaved by run (rep 1 of every cell, then rep 2, ...)' : 'cell by cell');
   else if (cmd === 'rules-check' && a.length === 2) { const x = rulesCheck(a[0], a[1], m); if (x) console.log(x); }
+  else if (cmd === 'fit-gate' && a.length === 0) { const g = fitGate(m); console.log(g.line); return g.fits ? 0 : 1; }
   else if (cmd === 'selection' && a.length === 1) console.log(selectionOf(a[0], m));
   else if (cmd === 'selection-skills' && a.length === 0) for (const s of selectionSkills(m)) console.log(s);
   else if (cmd === 'selection-cells' && a.length === 0) for (const t of new Set(m.cells.filter((c) => c.selection).map((c) => `${c.task} ${c.selection}`))) console.log(t);
@@ -385,4 +455,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { selectionOf, selectionSkills, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report };
+module.exports = { fitGate, selectionOf, selectionSkills, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report };

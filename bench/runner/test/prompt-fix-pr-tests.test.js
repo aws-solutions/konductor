@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { tmp } = require('./helpers.js');
-const { cells, forecast, after, testFirst, rulesCheck, baseline, report, selectionOf, selectionSkills } = require('../../ops/prompt-fixes/ctxtest.js');
+const { cells, forecast, after, testFirst, rulesCheck, baseline, report, selectionOf, selectionSkills, fitGate, stopWhy } = require('../../ops/prompt-fixes/ctxtest.js');
 const { writeTasks } = require('../../cap/selection.js');
 
 const load = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../suites', `${n}.manifest.json`), 'utf8'));
@@ -112,4 +112,82 @@ test('selection cells: no pass 9 scenario baseline is asked of them, and the rep
   assert.match(r, /\| p9 \| 0 of 1 \| 1 of 1 \| 1\.2 \|/);
   assert.match(r, /largest selection run 2\.5 credits; times 1\.2: 3 a run/);
   assert.doesNotMatch(r, /\| hidden tests % \|/, 'no pack table when every cell is a selection cell');
+});
+
+// ---- the full skill PR tests (owner approved 2026-12-04, total cap 679): three plan files chained after the pilot ----
+
+test('skillpr full: 80 #433 selection runs after the pilot, #435 (4 + 5 + 5) after it, #436 (5) after #435; caps 150 + 379 + 150 = 679', () => {
+  const a = load('skillpr-433-full'); const b = load('skillpr-435'); const c = load('skillpr-436');
+  assert.equal(cells(a).length, 80);
+  assert.equal(new Set(a.cells.map((x) => x.task)).size, 20);
+  assert.deepEqual(after(a), ['/var/tmp/konductor-skillpr-433-pilot']);
+  assert.deepEqual(after(b), ['/var/tmp/konductor-skillpr-433-full']);
+  assert.deepEqual(after(c), ['/var/tmp/konductor-skillpr-435']);
+  assert.equal(a.cap + b.cap + c.cap, 679);
+  assert.equal(a.runLimit, 15); assert.equal(a.runFloor, 16.5);
+  assert.deepEqual(b.cells.map((x) => `${x.arm} ${x.task} ${x.runs}`), ['skillpr-435 t2-dr-rate-limits 4', 'konductor-adaptive-v5q t2-dr-doc-ready-for-review 5', 'skillpr-435 t2-dr-doc-ready-for-review 5']);
+  assert.deepEqual(c.cells.map((x) => `${x.arm} ${x.task} ${x.runs}`), ['skillpr-436 t2-dr-doc-ready-for-review 5']);
+  assert.equal(b.arms[0].draft.slice(0, 9), '22fc87844'); assert.equal(c.arms[0].draft.slice(0, 9), 'a57b9365d');
+  assert.equal(a.arms[0].draft, load('skillpr-433-pilot').arms[0].draft, 'the full set reuses the pilot\'s #433 arm');
+});
+
+/** A pilot folder whose report is written and whose runs charged CREDITS each (result.json credits). */
+function pilotWith(credits, { report: rep = true } = {}) {
+  const d = tmp();
+  credits.forEach((cr, i) => {
+    const r = path.join(d, 'runs', `t${i}`, 'a', 'r1', 'a', `t${i}`, '1');
+    fs.mkdirSync(r, { recursive: true });
+    fs.writeFileSync(path.join(r, 'result.json'), JSON.stringify({ credits: cr }));
+  });
+  if (rep) { fs.mkdirSync(path.join(d, 'report'), { recursive: true }); fs.writeFileSync(path.join(d, 'report', 'report.md'), 'x'); }
+  return d;
+}
+const gateOf = (pilotDir) => ({ ...load('skillpr-433-full'), fitGate: { ...load('skillpr-433-full').fitGate, pilotFolder: pilotDir } });
+
+test('fitGate: prices the 80 runs at the pilot\'s largest run x 1.2 and adds the other two caps; fits 679 or refuses with the numbers', () => {
+  const ok = fitGate(gateOf(pilotWith([1.2, 1.5, 1.4])));
+  assert.equal(ok.fits, true);
+  assert.match(ok.line, /^fits: 80 #433 runs at 1\.8 \(largest pilot run 1\.5 x 1\.2\) = 144 \+ caps 379 \+ 150 = 673 of 679$/);
+  const no = fitGate(gateOf(pilotWith([1.2, 2.0])));
+  assert.equal(no.fits, false);
+  assert.match(no.line, /^refused: does not fit: 80 #433 runs at 2\.4 \(largest pilot run 2 x 1\.2\) = 192 \+ caps 379 \+ 150 = 721 over 679; nothing spent$/);
+  const early = fitGate(gateOf(pilotWith([1.2], { report: false })));
+  assert.equal(early.fits, false);
+  assert.match(early.line, /^refused: does not fit: the pilot skillpr-433-pilot has no report yet, so there is no measured price; nothing spent$/);
+  // the other two plan files take the same gate
+  assert.deepEqual(load('skillpr-435').fitGate, { from: 'skillpr-433-full' });
+  assert.deepEqual(load('skillpr-436').fitGate, { from: 'skillpr-433-full' });
+});
+
+/** A results tree RUNS/TASK/ARM/rN/x/result.json; each run { hidden, credits, loads: [skill...], calls: ['cmd'...] }. */
+function seedRuns(root, task, arm, runs) {
+  runs.forEach((r, i) => {
+    const d = path.join(root, task, arm, `r${i + 1}`, 'x');
+    fs.mkdirSync(path.join(d, 'session', 's'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'result.json'), JSON.stringify({ hiddenTests: { passed: r.hidden ?? 7, total: 10 }, credits: r.credits ?? 10, skillsLoaded: (r.loads ?? []).map((name) => ({ name })) }));
+    fs.writeFileSync(path.join(d, 'session', 's', 'messages.jsonl'), (r.calls ?? []).map((command) => JSON.stringify({ payload: { type: 'tool_call', toolName: 'execute_bash', args: { command } } })).join('\n'));
+  });
+}
+
+test('#435 report: per run credits and review rounds, judged on the max (none over 30 credits, none past 3 rounds)', () => {
+  const runs = tmp();
+  const m = { ...load('skillpr-435'), cells: [{ arm: 'skillpr-435', task: 't2', runs: 2, mean: 1 }] };
+  seedRuns(runs, 't2', 'skillpr-435', [{ credits: 18, loads: ['adversarial-design-review'] }, { credits: 31, loads: ['adversarial-design-review', 'adversarial-design-review', 'adversarial-design-review', 'adversarial-design-review'] }]);
+  const r = report(runs, tmp(), tmp(), m);
+  assert.match(r, /## Per run \(judged on the max\)/);
+  assert.match(r, /\| t2 \| skillpr-435 \| 2 \| 70 \| 31 \| 4 \|/);
+  assert.match(r, /not ready: max credits 31 \(over 30\), max review rounds 4 \(past 3\)/);
+  seedRuns(runs, 't2', 'skillpr-435', [{ credits: 18, loads: ['adversarial-design-review'] }, { credits: 22, loads: ['design-quality-check', 'design-quality-check'] }]);
+  assert.match(report(runs, tmp(), tmp(), m), /ready on the max: max credits 22 \(none over 30\), max review rounds 2 \(none past 3\)/);
+});
+
+test('#436 report and stop rule: read against #435\'s doc-ready runs; score.py calls counted per run', () => {
+  const runs = tmp(); const other = tmp();
+  const m = { ...load('skillpr-436'), readAgainst: [{ folder: other, arm: 'skillpr-435', label: '#435' }] };
+  seedRuns(other, 't2-dr-doc-ready-for-review', 'skillpr-435', [{ hidden: 8 }, { hidden: 8 }, { hidden: 8 }, { hidden: 8 }]);
+  seedRuns(runs, 't2-dr-doc-ready-for-review', 'skillpr-436', [{ hidden: 6, calls: ['python3 skills/design-quality-check/scripts/score.py d.md'] }, { hidden: 6 }, { hidden: 6, calls: ['python3 score.py'] }, { hidden: 6 }]);
+  const r = report(runs, tmp(), tmp(), m);
+  assert.match(r, /\| t2-dr-doc-ready-for-review \| #435 \| 4 \| 80 \|/);
+  assert.match(r, /score\.py called in 2 of 4 runs \(skillpr-436, t2-dr-doc-ready-for-review\)/);
+  assert.match(stopWhy(runs, tmp(), 't2-dr-doc-ready-for-review', 'skillpr-436', m), /60% after 4 runs, more than 10 points under #435's 80%/);
 });

@@ -1,0 +1,32 @@
+{
+  "_comment": "Skill PR tests, full run, part 2 of 3 (owner approved 2026-12-04; cap 379 of the total 679; reports/skill-pr-tests-plan-2026-12-03.md). #435 caps review loops: the arm is pass 9 with the PR head's (48c81278e) 9 SKILL.md files copied whole (draft 22fc87844, crew/mate/skillpr-arm-435). Cells, interleaved: t2-dr-rate-limits on #435 x4 against the 5 existing v5q pass 9 runs; t2-dr-doc-ready-for-review on a fresh pass 9 cell x5 (no v5q run exists) and on #435 x5. Judged on the max, not the mean (report.perRun): ready = no run past 3 review rounds (loads of adversarial-design-review or design-quality-check) and no run over 30 credits. Means are the v5q pass 9 means (rate-limits 27.8, doc-ready 22.6); the forecast with its factor passes the cap, so the cap may end it partial (both doc-ready arms stay even). Waits for skillpr-433-full; starts only if skillpr-433-full's fit gate fits. Read by run-ctx-test.sh --test skillpr-435.",
+  "study": "skillpr-435-2026-12-04",
+  "folder": "/var/tmp/konductor-skillpr-435",
+  "after": ["skillpr-433-full"],
+  "cap": 379,
+  "runLimit": 80,
+  "runFloor": 15,
+  "forecastFactor": 1.2,
+  "stopAfter": 4,
+  "stopPoints": 10,
+  "driftPoints": 10,
+  "order": "interleave",
+  "fitGate": { "from": "skillpr-433-full" },
+  "base": {
+    "arm": "konductor-adaptive-v5q",
+    "vanilla": "vanilla",
+    "variantHash": "e978eb0f999a1ed9de04ca3468ebbdb07b79f879e71b7f6b5252b6b79f4be8d0",
+    "benchSha": "040d3a11421bec977b8df348076ec448505cbb16"
+  },
+  "arms": [
+    { "name": "skillpr-435", "with": "v5q", "draft": "22fc878447edb3e9b948171f262c0073ef6018e0", "branch": "crew/mate/skillpr-arm-435", "fixes": "PR #435 (head 48c81278e), files copied whole" }
+  ],
+  "cells": [
+    { "arm": "skillpr-435", "task": "t2-dr-rate-limits", "runs": 4, "mean": 27.8 },
+    { "arm": "konductor-adaptive-v5q", "task": "t2-dr-doc-ready-for-review", "runs": 5, "mean": 22.6 },
+    { "arm": "skillpr-435", "task": "t2-dr-doc-ready-for-review", "runs": 5, "mean": 22.6 }
+  ],
+  "report": { "perRun": { "arms": ["skillpr-435"], "skills": ["adversarial-design-review", "design-quality-check"], "maxCredits": 30, "maxRounds": 3 } },
+  "timeouts": {},
+  "scopeTests": {}
+}

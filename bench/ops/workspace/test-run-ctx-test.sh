@@ -221,4 +221,19 @@ grep -q '| s | s-sel-load-0 | load | ctx-a | yes | - | 1.5 |' "$CT/report/report
 fresh; MAN_T=$T/manifest4.json FAKE_SEL_TASKS=$SEL1 run --foreground; [ $? = 1 ] && grep -q "no selection task $SEL2" "$T/out" && [ "$(nruns)" = 0 ] || fail "missing selection task: $(tail -2 "$T/out")"
 ok
 
+# 13. the fit gate (the full skill PR tests, owner 2026-12-04, total 679): with no pilot report, or a pilot price that does
+#     not fit, the test exits 'refused: does not fit' with the numbers and makes no run; with a price that fits it runs; the plan
+#     prints the gate's line
+node -e 'const m = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); m.fitGate = { pilot: "skillpr-433-pilot", pilotFolder: process.argv[2], factor: 1.2, total: 679, priced: "skillpr-433-full", capped: ["skillpr-435", "skillpr-436"] }; require("fs").writeFileSync(process.argv[3], JSON.stringify(m))' "$T/manifest4.json" "$T/pilot" "$T/manifest5.json"
+pilot_run() { local d=$T/pilot/runs/t/a/r1/a/t/1; mkdir -p "$d"; echo "{\"credits\":$1}" > "$d/result.json"; }
+fresh; rm -rf "$T/pilot"; pilot_run 1.5
+MAN_T=$T/manifest5.json FAKE_SEL_TASKS=$SEL1,$SEL2 run --foreground; [ $? = 1 ] && grep -q 'refused: does not fit: the pilot skillpr-433-pilot has no report yet' "$T/out" && [ "$(nruns)" = 0 ] || fail "gate without a pilot report: $(tail -2 "$T/out")"
+mkdir -p "$T/pilot/report"; echo r > "$T/pilot/report/report.md"; pilot_run 2.0
+MAN_T=$T/manifest5.json FAKE_SEL_TASKS=$SEL1,$SEL2 run --foreground; [ $? = 1 ] && grep -q 'refused: does not fit: 80 #433 runs at 2.4 .* = 721 over 679; nothing spent' "$T/out" && [ "$(nruns)" = 0 ] || fail "gate over 679: $(tail -2 "$T/out")"
+pilot_run 1.5; : > "$CALLS"
+MAN_T=$T/manifest5.json FAKE_SEL_TASKS=$SEL1,$SEL2 run --plan; grep -q '^fit gate: fits: 80 #433 runs at 1.8 .* = 673 of 679 (checked again at the start' "$T/out" || fail "plan lacks the gate line: $(grep -i fit "$T/out")"
+MAN_T=$T/manifest5.json FAKE_SEL_TASKS=$SEL1,$SEL2 FAKE_CREDITS=1.5 run --foreground || fail "gate that fits: $(tail -3 "$T/out")"
+[ "$(nruns)" = 4 ] && grep -q 'fit gate: fits: 80 #433 runs at 1.8' "$T/out" || fail "fitting gate runs: $(nruns); $(grep -i fit "$T/out")"
+ok
+
 echo "ALL PASS ($pass groups)"
