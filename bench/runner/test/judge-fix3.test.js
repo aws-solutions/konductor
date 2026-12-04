@@ -175,7 +175,8 @@ test('the shipped suites resolve to the gpt, deepseek and glm panel', () => {
     assert.deepEqual(r.judges, ['gpt-5.6-luna', 'deepseek-3.2', 'glm-5'], name);
     assert.equal(r.small, false);
   }
-  assert.deepEqual(DEFAULT_JUDGES, ['gpt-5.6-luna', 'deepseek-3.2', 'glm-5']);
+  // Shipped suites keep their own recorded panel; the built-in default (no suite panel) is luna, deepseek, Ergo (qwen and glm stay callable).
+  assert.deepEqual(DEFAULT_JUDGES, ['gpt-5.6-luna', 'deepseek-3.2', 'amazon-ergo']);
 });
 
 test('fewer than 3 model families is refused unless --allow-small-panel; --judges overrides the suite', () => {

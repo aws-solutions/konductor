@@ -39,6 +39,15 @@ test('the review case: gpt-oss and gpt-5 are one family, so the panel has two fa
   assert.equal(familyOf('us.meta.llama4-maverick'), 'llama');
 });
 
+test('Amazon Ergo is its own family, apart from Nova, and seats beside gpt and deepseek', () => {
+  assert.equal(familyOf('amazon-ergo'), 'ergo');
+  assert.equal(familyOf('Amazon-Ergo'), 'ergo');
+  assert.equal(familyOf('amazon.nova-pro'), 'nova');
+  assert.doesNotThrow(() => checkPanel(['gpt-5.6-luna', 'deepseek-3.2', 'amazon-ergo'], { minFamilies: 3 }));
+  assert.doesNotThrow(() => checkPanel(['amazon-ergo', 'amazon.nova-pro']));
+  assert.throws(() => checkJudgeModel('amazon-ergo', 'amazon-ergo'), /same family/);
+});
+
 test('a judge of unknown family never counts as a family', () => {
   assert.throws(() => checkPanel(['my-house-model-7']), /0 known model family/);
   assert.throws(() => checkPanel(['my-house-model-7', 'other-model-2', 'gpt-5'], { minFamilies: 3 }), /1 known model family/);

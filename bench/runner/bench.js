@@ -139,7 +139,7 @@ const USAGE = `Usage:
        A real pass prints the backend and the panel before its first call)
        (--judge-backend opencode asks the panel through opencode run on Amazon Bedrock (tools off, a one-line system prompt, temperature 0 where the model takes one)
        instead of kiro-cli. It needs --aws-creds-file, costs USD (--budget-usd, not --budget-credits) and cannot be combined with --judge-cmd. Panel ids stay the same
-       (gpt-5.6-luna, deepseek-3.2, glm-5, qwen3-coder-next, minimax-m2.5) and are mapped to Bedrock ids. One results directory keeps one backend; kiro is the default)
+       (gpt-5.6-luna, deepseek-3.2, glm-5, qwen3-coder-next, minimax-m2.5; amazon-ergo has no Bedrock id yet) and are mapped to Bedrock ids. One results directory keeps one backend; kiro is the default)
        (--mode takes rubric, pairwise, graded. graded asks for a 1 to 5 grade of each response in both answer orders and reports where the preference flipped
        with position. --profile detailed makes rubric,pairwise,graded the default modes. Every call is a line in credit-ledger.jsonl)
   node bench/runner/bench.js explain --run DIR [--arm A] [--task T] [--rep N] [--brief] [--scoring FILE] [--bench-dir DIR] [--extra-tasks DIR,DIR]

@@ -91,10 +91,10 @@ test('the model is written into every installed agent of a GPT arm', () => {
 
 // ---- the judge panel ----
 
-test('the default panel drops the gpt family for a gpt subject and takes deepseek, glm and qwen3-coder-next', () => {
+test('the default panel drops the gpt family for a gpt subject and takes deepseek, Ergo and glm', () => {
   const r = resolveJudges({ subjectModel: GPT });
-  assert.deepEqual(r.judges, ['deepseek-3.2', 'glm-5', 'qwen3-coder-next']);
-  assert.deepEqual(r.substituted, { dropped: ['gpt-5.6-luna'], added: ['qwen3-coder-next'] });
+  assert.deepEqual(r.judges, ['deepseek-3.2', 'amazon-ergo', 'glm-5']);
+  assert.deepEqual(r.substituted, { dropped: ['gpt-5.6-luna'], added: ['glm-5'] });
   assert.equal(r.small, false);
   const fams = r.judges.map(familyOf);
   assert.equal(new Set(fams).size, 3);
@@ -102,16 +102,16 @@ test('the default panel drops the gpt family for a gpt subject and takes deepsee
 });
 
 test('the same drop-and-substitute applies to a suite panel, and a Claude subject keeps the default panel untouched', () => {
-  assert.deepEqual(resolveJudges({ suiteJudges: ['gpt-5.6-luna', 'deepseek-3.2', 'glm-5'], subjectModel: GPT }).judges, ['deepseek-3.2', 'glm-5', 'qwen3-coder-next']);
+  assert.deepEqual(resolveJudges({ suiteJudges: ['gpt-5.6-luna', 'deepseek-3.2', 'glm-5'], subjectModel: GPT }).judges, ['deepseek-3.2', 'glm-5', 'amazon-ergo']);
   const claude = resolveJudges({ subjectModel: 'claude-sonnet-5.5' });
   assert.deepEqual(claude.judges, DEFAULT_JUDGES);
   assert.equal(claude.substituted, undefined);
   assert.deepEqual(resolveJudges({}).judges, DEFAULT_JUDGES, 'no subject, no change');
 });
 
-test('a deepseek subject swaps in qwen3-coder-next; the substitutes never include a Claude model or the subject family', () => {
+test('a deepseek subject swaps in glm-5; the substitutes never include a Claude model or the subject family', () => {
   const r = resolveJudges({ subjectModel: 'deepseek-3.2' });
-  assert.deepEqual(r.judges, ['gpt-5.6-luna', 'glm-5', 'qwen3-coder-next']);
+  assert.deepEqual(r.judges, ['gpt-5.6-luna', 'amazon-ergo', 'glm-5']);
   for (const subject of [GPT, 'deepseek-3.2', 'glm-5', 'qwen3-coder-next', 'minimax-m2.5']) {
     const p = resolveJudges({ subjectModel: subject });
     assert.ok(p.judges.length >= 3, subject);
@@ -132,10 +132,10 @@ test('judge on a gpt-5.6-sol run uses the substituted panel and records its fami
     const runDir = makeRun(path.join(root, 'run'), bench, [{ arm: 'vanilla', model: GPT }, { arm: 'k', model: GPT }], { model: GPT });
     const r = spawnSync('node', [BENCH_JS, 'judge', '--run', runDir, '--bench-dir', bench, '--judge-cmd', FAKE_JUDGE, '--mode', 'rubric'], { encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
-    assert.match(r.stdout, /subject gpt-5\.6-sol: judge panel dropped gpt-5\.6-luna, added qwen3-coder-next/);
+    assert.match(r.stdout, /subject gpt-5\.6-sol: judge panel dropped gpt-5\.6-luna, added glm-5/);
     const j = JSON.parse(fs.readFileSync(path.join(runDir, 'judgments.json'), 'utf8'));
-    assert.deepEqual(j.judges, ['deepseek-3.2', 'glm-5', 'qwen3-coder-next']);
-    assert.deepEqual(j.panel, { families: ['deepseek', 'glm', 'qwen'], small: false });
+    assert.deepEqual(j.judges, ['amazon-ergo', 'deepseek-3.2', 'glm-5']);
+    assert.deepEqual(j.panel, { families: ['ergo', 'deepseek', 'glm'], small: false });
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 

@@ -42,8 +42,9 @@ const { buildFactorial, renderFactorial, factorialCharts, SPECS: FACTORIAL_CELLS
 const { toMarkdown } = require('../report/doc.js');
 const { MODES: JUDGE_MODES } = require('../judge/config.js');
 
-// One judge per model family: gpt, deepseek, glm. Override with --judges (qwen3-coder-next, minimax-m2.5 also work).
-const DEFAULT_JUDGES = ['gpt-5.6-luna', 'deepseek-3.2', 'glm-5'];
+// One judge per model family: gpt, deepseek, ergo (Amazon Ergo, its own family, not Nova; owner 2026-12-04). Ergo is
+// uncalibrated until calibrate.js passes it, as deepseek is. Override with --judges (glm-5, qwen3-coder-next, minimax-m2.5 also work).
+const DEFAULT_JUDGES = ['gpt-5.6-luna', 'deepseek-3.2', 'amazon-ergo'];
 
 function need(opts, name) {
   if (!opts[name] || opts[name] === true) throw new Error(`--${name} is required`);
@@ -80,10 +81,10 @@ function explicitLimitsOf(opts) {
 }
 
 // Taken in this order to replace a judge dropped for sharing the subject's family.
-const SUBSTITUTE_JUDGES = ['deepseek-3.2', 'glm-5', 'qwen3-coder-next', 'minimax-m2.5'];
+const SUBSTITUTE_JUDGES = ['deepseek-3.2', 'amazon-ergo', 'glm-5', 'qwen3-coder-next', 'minimax-m2.5'];
 
 // A default or suite panel never keeps a judge from the subject's own family: it is dropped and replaced from SUBSTITUTE_JUDGES
-// (one per family, never Claude), so a panel for a GPT subject becomes deepseek, glm and qwen. Judges named with --judges are not changed.
+// (one per family, never Claude), so the default panel for a GPT subject becomes deepseek, ergo and glm. Judges named with --judges are not changed.
 function adaptPanel(judges, subjectModel) {
   const subject = subjectModel ? familyOf(subjectModel) : null;
   if (!subject) return { judges };
