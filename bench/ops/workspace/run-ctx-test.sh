@@ -5,8 +5,9 @@
 # (CTX_MANIFEST, default bench/suites/context-fixes.manifest.json; read by ops/prompt-fixes/ctxtest.js). Owner terminal only; cap from the manifest
 # (each test has the owner's approved cap, CAP_MAX: context-fixes 1,600, pr427-tdd 700, pr446-handoffs 500, ctx-s4-s6 1,450, ctx-s1-s25 1,050,
 # skillpr-433-pilot 66, the full skill PR tests skillpr-433-full 150, skillpr-435 379 and skillpr-436 150 (total 679, owner
-# 2026-12-04), pr427-retest 190 (owner 2026-12-04), s1-power 0 until the owner approves its cap; no cap flag, and a plan cap
-# above it is refused). A plan with fitGate (the full skill PR tests) checks it after
+# 2026-12-04), pr427-retest 190 (owner 2026-12-04), s1-power at most 3,856; a plan cap above it is refused). --cap CREDITS sets the
+# cap of a start (at most CAP_MAX; the plan prints it); a plan with capAtStart (s1-power) starts only with it. --optional runs the
+# plan's optional arms too (s1-power's S1+S1b). A plan with fitGate (the full skill PR tests) checks it after
 # the tests it waits for and before any lock or spend: 'refused: does not fit' with the numbers ends it, nothing spent.
 # A selection cell (manifest `selection: SKILL`, the skill PR tests) runs one frozen selection request of SKILL: the free plan writes the set's
 # tasks once into $CT/selection-tasks/SKILL (bench.js cap select --write-tasks), and each run gets --extra-tasks that folder, --stop-on first-load
@@ -52,10 +53,14 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 TEST=context-fixes
 TEST_SET=0
 MODE=paid
-ctx_usage() { echo "usage: bash $0 [--test NAME] [--plan | --foreground]  (the cap comes from the plan file; there is no cap flag)"; exit 64; }
+CAP_FLAG=
+OPTIONAL=0
+ctx_usage() { echo "usage: bash $0 [--test NAME] [--cap CREDITS] [--optional] [--plan | --foreground]  (without --cap the cap is the plan file's; a plan with capAtStart needs --cap; --optional adds the plan's optional arms)"; exit 64; }
 while [ $# -gt 0 ]; do
   case "$1" in
     --test) [ $# -ge 2 ] || ctx_usage; TEST=$2; TEST_SET=1; shift 2 ;;
+    --cap) [ $# -ge 2 ] || ctx_usage; CAP_FLAG=$2; shift 2; case "$CAP_FLAG" in '' | *[!0-9.]* | *.*.*) ctx_usage ;; esac ;;
+    --optional) OPTIONAL=1; shift ;;
     --plan) MODE=plan; shift ;;
     --foreground) MODE=fg; shift ;;
     *) ctx_usage ;;
@@ -110,8 +115,9 @@ case "$TEST" in
   skillpr-436) CAP_MAX=150 ;;
   # The #427 retest after its edit (owner 2026-12-04): t8 only, 4 runs per arm.
   pr427-retest) CAP_MAX=190 ;;
-  # The S1/S1b powered test (owner 2026-12-04): priced, not yet approved; 0 refuses a start until the owner sets the cap here.
-  s1-power) CAP_MAX=0 ;;
+  # The S1/S1b powered test (owner 2026-12-04): the ceiling is its 3-arm forecast with the 1.2 factor; its plan has capAtStart, so a
+  # start needs --cap CREDITS (the cap the owner approves, at most this), and nobody edits this line to set it.
+  s1-power) CAP_MAX=3856 ;;
   *) CAP_MAX=0 ;;
 esac
 D314_FIX=0edff505f
@@ -125,7 +131,14 @@ REFS_REFUSED_FILE=${REFS_REFUSED_FILE:-/var/tmp/konductor-refs-split/REFUSED}
 QW_RR=$RR; QW_RT=$RT; TEST_DIRS=$(node "$H" after)
 
 limit() { node "$H" limits | cut -d' ' -f"$1"; }
-ctx_cap_of() { limit 1; }
+# The cap of this start: --cap N when given (the owner's approval on the start line), else the plan file's.
+ctx_cap_of() { if [ -n "$CAP_FLAG" ]; then echo "$CAP_FLAG"; else limit 1; fi; }
+CAP_AT_START=$(node -p "require('$CTX_PLAN').capAtStart === true ? 1 : 0")
+# A cap above the approved ceiling, or a capAtStart plan started without --cap, is a usage error: nothing starts, nothing is spent.
+if [ -n "$CAP_FLAG" ] && ! node -e "process.exit($CAP_FLAG > 0 && $CAP_FLAG <= $CAP_MAX ? 0 : 1)"; then echo "--cap $CAP_FLAG is above the approved $CAP_MAX credits (or not above 0): a cap is never raised here"; exit 64; fi
+if [ "$CAP_AT_START" = 1 ] && [ -z "$CAP_FLAG" ] && [ "$MODE" != plan ]; then echo "a start of this test needs --cap CREDITS (at most $CAP_MAX): the cap the owner approves"; exit 64; fi
+# --optional: ctxtest.js reads the plan's optional arms' cells too (CTX_OPTIONAL); without it they are left out of every count.
+CTX_OPTIONAL=$OPTIONAL; export CTX_OPTIONAL
 aws_fine() { [ "$HOST_CHECK" = 0 ] || aws sts get-caller-identity --profile "$PROFILE" > /dev/null 2>&1; }
 
 # cap_why: empty when the manifest's cap is at most the approved CAP_MAX.
@@ -216,6 +229,8 @@ ctx_run() {
     *) stop "bench exit $rc on $task $arm r$rep (see $U.log); rerun to resume" ;;
   esac
   why=$(node "$H" drift "$RUNS" "$V5Q") || { write_report; stop "$why"; }
+  # The plan's futility look (s1-power): one look once both cells have their runs; a stop ends the test with its report.
+  why=$(node "$H" futility "$RUNS") || { write_report; stop "$why"; }
   if ! why=$(node "$H" stop "$RUNS" "$V5Q" "$task" "$arm"); then
     mkdir -p "$CT/stopped"; echo "$why" > "$CT/stopped/$task.$arm"; say "cell stopped by the rule: $why"
   fi
@@ -287,9 +302,12 @@ ctx_plan() {
   node "$H" cells | awk '{n[$1" "$2]++; if (!s[$1" "$2]++) o[++k]=$1" "$2} END {for (i=1;i<=k;i++) print "  " o[i] " x" n[o[i]]}'
   echo "runs: $(node "$H" cells | wc -l), one bench call each, parallel 1; pinned kiro-cli $KBIN (sha256 ${KBIN_PIN:0:12}); model claude-sonnet-5.5, effort high, seed $SEED; t6 --timeout-sec $(node "$H" timeout t6-req-data-export)"
   echo "forecast at the v5q means: $(node "$H" forecast)"
-  echo "cap: $(ctx_cap_of) credits (approved $CAP_MAX; no cap flag); hard run limit $(limit 2) a run, floor $(limit 3); a run starts only while the credits left cover the larger of its limit and the largest charge seen; from $(node -p "0.6 * $(ctx_cap_of)") spent, only while spent plus the runs left stay within the cap"
+  if [ -n "$CAP_FLAG" ]; then echo "cap: $CAP_FLAG credits (--cap; at most $CAP_MAX)"; elif [ "$CAP_AT_START" = 1 ]; then echo "cap: a start needs --cap CREDITS, at most $CAP_MAX (the cap the owner approves)"; fi
+  [ "$CAP_AT_START" = 1 ] && [ -z "$CAP_FLAG" ] || echo "cap: $(ctx_cap_of) credits (approved $CAP_MAX; $([ -n "$CAP_FLAG" ] && echo "from --cap" || echo "no cap flag")); hard run limit $(limit 2) a run, floor $(limit 3); a run starts only while the credits left cover the larger of its limit and the largest charge seen; from $(node -p "0.6 * $(ctx_cap_of)") spent, only while spent plus the runs left stay within the cap"
   echo "worst case: $(node -p "$(node "$H" cells | wc -l) * $(limit 2)") credits if every run hit its limit; the cap stops the test first (partial, exit 4)"
   echo "stop rule: $(node -p "const m = require('$CTX_PLAN'); 'after ' + m.stopAfter + ' runs a cell stops if more than ' + m.stopPoints + ' points under pass 9 and outside the A range (the A/A cell, or this test\\'s own pass 9 cell where no v5q run of the task exists); the test stops if an A/A cell is more than ' + m.driftPoints + ' points off the pass 9 runs'")"
+  node -p "const f = require('$CTX_PLAN').futility; f ? 'futility: one look once ' + f.arm + ' and pass 9 have ' + f.after + ' runs each on ' + f.task + '; ' + f.arm + ' not above pass 9 there stops the test' : ''" | grep . || true
+  node -p "const o = (require('$CTX_PLAN').arms || []).filter((a) => a.optional).map((a) => a.name); o.length ? 'optional arms: ' + o.join(', ') + ' ' + ($OPTIONAL ? 'in (--optional)' : 'out (add --optional to run them)') : ''" | grep . || true
   echo "after: $(node "$H" after | paste -sd' ' -) (each must be done: its report written)"
   why=$(node "$H" fit-gate); [ "$why" = "no fit gate" ] || echo "fit gate: $why (checked again at the start, after the tests it waits for)"
   why=$(node "$H" rules-check "$CT" "$V5Q" 2> /dev/null) && [ -n "$why" ] && echo "$why"
@@ -310,6 +328,6 @@ case "$MODE" in
   paid)
     mkdir -p "$CT"
     if (exec 7> "$CT/wait.lock" && flock -n 7); then :; else echo "another run-ctx-test.sh is waiting or running ($CT/wait.lock); nothing started"; exit 1; fi
-    CT_CHILD=1 setsid nohup bash "$0" --test "$TEST" --foreground >> "$LOG" 2>&1 < /dev/null &
+    CT_CHILD=1 setsid nohup bash "$0" --test "$TEST" ${CAP_FLAG:+--cap "$CAP_FLAG"} $([ "$OPTIONAL" = 1 ] && echo --optional) --foreground >> "$LOG" 2>&1 < /dev/null &
     echo "test $TEST started (pid $!): it waits for the owner queue, studies R and T, the batches and the tests before it, then runs. Watch: tail -f $LOG" ;;
 esac

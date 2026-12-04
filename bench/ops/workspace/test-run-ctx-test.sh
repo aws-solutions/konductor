@@ -167,7 +167,7 @@ ok
 
 # 10. a failed run stops the test; a bad argument exits 64
 fresh; FAKE_EXIT=7 run --foreground; [ $? = 1 ] && grep -q 'bench exit 7' "$T/out" && [ "$(nruns)" = 1 ] || fail "exit 7"
-run --cap 5; [ $? = 64 ] || fail "usage exit"
+run --budget 5; [ $? = 64 ] || fail "usage exit"
 ok
 
 # 11. a second plan file (the #427 test's shape): its own cells on a task with no v5q run, where its own pass 9 cell is the A side for the
@@ -289,6 +289,22 @@ kill "$PROBE"; wait "$PROBE" 2> /dev/null
 for i in 1 2 3 4; do [ -s "$T/q$i/report/report.md" ] || fail "four at once: q$i has no report"; done
 for i in 2 3 4; do [ "$T/q$((i - 1))/report/report.md" -ot "$T/q$i/report/report.md" ] || fail "q$i ended before q$((i - 1)): $(head -2 "$T/out$i")"; done
 [ "$(nruns)" = 4 ] || fail "four at once: $(nruns) runs"
+ok
+
+# 18. --cap N on the start line (the s1-power test, owner 2026-12-04: the owner never edits this script to set a cap): the plan prints it,
+#     the runs spend within it, a cap above the script's ceiling is refused with no bench call, and a plan with capAtStart starts only with it
+fresh; run --cap 150 --plan || fail "cap flag plan: $(tail -2 "$T/out")"
+grep -qF 'cap: 150 credits (--cap; at most 1600)' "$T/out" || fail "plan lacks the flag's cap: $(grep '^cap:' "$T/out")"
+run --cap 1700 --foreground; rc=$?
+[ "$rc" = 64 ] && grep -q -- '--cap 1700 is above the approved 1600 credits' "$T/out" && [ ! -s "$CALLS" ] || fail "cap above the ceiling: rc $rc; $(tail -1 "$T/out")"
+run --cap x --plan; [ $? = 64 ] || fail "a cap that is no number"
+node -e 'const m = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); m.capAtStart = true; require("fs").writeFileSync(process.argv[2], JSON.stringify(m))' "$T/manifest.json" "$T/manifest10.json"
+fresh; MAN_T=$T/manifest10.json run --plan || fail "capAtStart plan: $(tail -2 "$T/out")"
+grep -qF 'cap: a start needs --cap CREDITS, at most 1600 (the cap the owner approves)' "$T/out" || fail "capAtStart plan line: $(grep '^cap:' "$T/out")"
+MAN_T=$T/manifest10.json run --foreground; rc=$?
+[ "$rc" = 64 ] && grep -q 'a start of this test needs --cap CREDITS' "$T/out" && [ ! -s "$CALLS" ] || fail "capAtStart without --cap: rc $rc; $(tail -1 "$T/out")"
+MAN_T=$T/manifest10.json FAKE_CREDITS=3 run --cap 9 --foreground; rc=$?
+[ "$rc" = 4 ] && grep -q 'cap: .* spent of 9' "$T/out" && [ "$(nruns)" -le 2 ] || fail "capAtStart with --cap 9: rc $rc, $(nruns) runs; $(tail -2 "$T/out")"
 ok
 
 echo "ALL PASS ($pass groups)"

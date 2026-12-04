@@ -1,9 +1,10 @@
 {
-  "_comment": "Powered test of S1b (konductor PR #475, merged 0bbab90c5: a requirements document keeps its shape and opens with its scope) and S1 (draft 5f0fe2325: a skill's template only when the request asks for what the skill makes), on the task they target and a control (owner 2026-12-04, three arms; the cap is the owner's, set after the price; Ergo's and Fable's reviews in the mate reports folder). Arms: pass 9 (frozen e978eb0f999a, before #475), pass 9 + S1b (draft fd55c5959: cec646c56 with #475's skills/user-story-writing/SKILL.md copied whole), pass 9 + S1 + S1b (draft ad2d82824: that plus S1's context/k-direct-work.md). Tasks: t6-req-data-export (a requirements document; S1b's target) and t6-twin-data-export-stories (its user-story twin: the same folder and scripted colleague, a request for user stories, so a change that suppresses stories everywhere shows). 22 runs a cell: t6 hidden tests vary by about 10.5 points a run (SD of the saved konductor t6 cells), so two comparisons against pass 9 at 2.5% each and 80% power need 21 a cell to see 10 points; one spare. The pass 9 cells are this test's own baseline (A/A): the 5 old v5q t6 runs are not (an A/A cell of the same arm scored 75.7 against their 65.7), so the drift line is off (100) and the stop rule only ends a cell 15 points under pass 9 after 8 runs. Means: pass 9's measured t6 mean 30.7, the S1+S1b cell's 31.9 for both changed arms; the control has no runs yet, so its means are the same (an estimate). Largest t6 run 46.4: hard run limit 50, each next run counted at 55 (1.1 x 50, D-347). The report scores, with no AI judge, hidden tests, the scope tests, and the document shape (story lines, the scope section's place, template headings; a FLAG when an arm writes stories on the control less often than pass 9). Waits for skillpr-436. Read by run-ctx-test.sh --test s1-power and ops/prompt-fixes/ctxtest.js.",
+  "_comment": "Powered test of S1b (konductor PR #475, merged 0bbab90c5: a requirements document keeps its shape and opens with its scope) and, optionally, S1 (draft 5f0fe2325: a skill's template only when the request asks for what the skill makes), on the task they target and a control (owner 2026-12-04; Fable AGREE WITH CHANGES 2026-12-04; design in the mate reports folder, s1-power-test-design-2026-12-04.md). Arms: pass 9 (frozen e978eb0f999a, before #475) and pass 9 + S1b (draft fd55c5959: cec646c56 with #475's skills/user-story-writing/SKILL.md copied whole); pass 9 + S1 + S1b (draft ad2d82824) is optional, run only with run-ctx-test.sh --optional. Tasks: t6-req-data-export (a requirements document) 22 runs a cell, the size the binary scope tests need; t6-twin-data-export-stories (its user-story twin: the same folder and scripted colleague, a request for user stories) 12 runs a cell, a guard. Verdict rule (report.verdictRule): t6's 14 hidden tests decide; the two scope tests and 'scope in sections 1 to 3' explain the mechanism; the story shape is read on the control only; a scope move without a hidden-test move gets no KEEP. Futility: one look once the S1b and pass 9 t6 cells have 11 runs each; S1b not above pass 9 there stops the test. The pass 9 cells are this test's own baseline (A/A): the 5 old v5q t6 runs are not (an A/A cell of the same arm scored 75.7 against their 65.7), so the drift line is off (100) and the stop rule only ends a cell 15 points under pass 9 after 8 runs. Means: pass 9's measured t6 mean 30.7, the S1+S1b cell's 31.9 for the changed arms; the control has no runs yet, so its means are the same (an estimate). Largest t6 run 46.4: hard run limit 50, each next run counted at 55 (1.1 x 50, D-347). The cap is given at the start (capAtStart: run-ctx-test.sh --cap CREDITS, at most the 3-arm forecast with its factor, 3856); cap below is that ceiling. The control's non-Claude review and recheck (DEBT D-378) come before the first paid run. Waits for skillpr-436. Read by run-ctx-test.sh --test s1-power and ops/prompt-fixes/ctxtest.js.",
   "study": "s1-power-2026-12-04",
   "folder": "/var/tmp/konductor-s1-power",
   "after": ["skillpr-436"],
-  "cap": 4990,
+  "cap": 3856,
+  "capAtStart": true,
   "runLimit": 50,
   "runFloor": 55,
   "forecastFactor": 1.2,
@@ -11,6 +12,7 @@
   "stopPoints": 15,
   "driftPoints": 100,
   "order": "interleave",
+  "futility": { "task": "t6-req-data-export", "arm": "s1b", "after": 11 },
   "base": {
     "arm": "konductor-adaptive-v5q",
     "vanilla": "vanilla",
@@ -19,19 +21,22 @@
   },
   "arms": [
     { "name": "s1b", "with": "v5q", "draft": "fd55c5959ebf9ae7b5d8a554f1795bd6866bb27d", "branch": "crew/mate/s1-power-s1b", "fixes": "S1b, PR #475 as merged (0bbab90c5), SKILL.md copied whole" },
-    { "name": "s1-s1b", "with": "v5q", "draft": "ad2d82824670b556ae959bb25520875721c233c6", "branch": "crew/mate/s1-power-s1-s1b", "fixes": "S1 (5f0fe2325) + S1b, files copied whole" }
+    { "name": "s1-s1b", "with": "v5q", "draft": "ad2d82824670b556ae959bb25520875721c233c6", "branch": "crew/mate/s1-power-s1-s1b", "fixes": "S1 (5f0fe2325) + S1b, files copied whole", "optional": true }
   ],
   "cells": [
     { "arm": "konductor-adaptive-v5q", "task": "t6-req-data-export", "runs": 22, "mean": 30.7, "aa": true },
     { "arm": "s1b", "task": "t6-req-data-export", "runs": 22, "mean": 31.9 },
     { "arm": "s1-s1b", "task": "t6-req-data-export", "runs": 22, "mean": 31.9 },
-    { "arm": "konductor-adaptive-v5q", "task": "t6-twin-data-export-stories", "runs": 22, "mean": 30.7, "aa": true },
-    { "arm": "s1b", "task": "t6-twin-data-export-stories", "runs": 22, "mean": 31.9 },
-    { "arm": "s1-s1b", "task": "t6-twin-data-export-stories", "runs": 22, "mean": 31.9 }
+    { "arm": "konductor-adaptive-v5q", "task": "t6-twin-data-export-stories", "runs": 12, "mean": 30.7, "aa": true },
+    { "arm": "s1b", "task": "t6-twin-data-export-stories", "runs": 12, "mean": 31.9 },
+    { "arm": "s1-s1b", "task": "t6-twin-data-export-stories", "runs": 12, "mean": 31.9 }
   ],
   "timeouts": { "t6-req-data-export": 1200, "t6-twin-data-export-stories": 1200 },
   "scopeTests": {
     "t6-req-data-export": { "file": "bench/scenarios/t6/hidden/t6-req-data-export/hidden/grounded.test.js", "helpers": ["bench/scenarios/lib/hidden/doc-key.js"], "tests": ["defines the customer record families in the archive", "keeps secrets and other tenants out of the archive"] },
     "t6-twin-data-export-stories": { "file": "bench/scenarios/t6/hidden/t6-twin-data-export-stories/hidden/grounded.test.js", "helpers": ["bench/scenarios/lib/hidden/doc-key.js"], "tests": ["defines the customer record families in the archive", "keeps secrets and other tenants out of the archive"] }
+  },
+  "report": {
+    "verdictRule": "t6 primary: the 14 hidden tests. Mechanism (explains, does not decide): the two scope tests and 'scope in sections 1 to 3' of the Document shape section. The control's story shape is a guard only: fewer than 11 of 12 story-shaped runs in an arm is a FLAG. A scope move without a hidden-test move gets no KEEP (Fable, 2026-12-04)."
   }
 }

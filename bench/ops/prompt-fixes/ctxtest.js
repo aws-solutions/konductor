@@ -38,7 +38,16 @@ const { shellWrites, workPath } = require('../../runner/lib/shell-writes.js');
 
 // The plan file: run-ctx-test.sh sets CTX_PLAN (from --test NAME); CTX_MANIFEST is the tests' override.
 const MANIFEST = process.env.CTX_PLAN || process.env.CTX_MANIFEST || path.join(__dirname, '../../suites/context-fixes.manifest.json');
-const M = () => JSON.parse(fs.readFileSync(MANIFEST, 'utf8'));
+/**
+ * The plan without its optional arms (`optional: true`, the S1+S1b arm of s1-power) and their cells, unless `on`: run-ctx-test.sh
+ * --optional sets CTX_OPTIONAL=1. Every count (cells, forecast, arms to build, remaining) reads the plan through this.
+ */
+function withOptional(m, on = process.env.CTX_OPTIONAL === '1') {
+  const off = new Set((m.arms ?? []).filter((a) => a.optional && !on).map((a) => a.name));
+  if (!off.size) return m;
+  return { ...m, arms: m.arms.filter((a) => !off.has(a.name)), cells: m.cells.filter((c) => !off.has(c.arm)) };
+}
+const M = () => withOptional(JSON.parse(fs.readFileSync(MANIFEST, 'utf8')));
 const round1 = (x) => Math.round(x * 10) / 10;
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 const armDir = (spec) => spec.slice(spec.indexOf('=dir:') + 5);
@@ -189,6 +198,22 @@ function fitGate(m = M()) {
   return total <= g.total ? { fits: true, line: `fits: ${sum} of ${g.total}` } : { fits: false, line: `refused: does not fit: ${sum} over ${g.total}; nothing spent` };
 }
 
+/**
+ * The plan's futility look (`futility: { task, arm, after }`, Fable on s1-power 2026-12-04), or '': once the arm's cell and the
+ * pass 9 A/A cell on the task both have `after` runs, the hidden-test means of their first `after` runs (by rep) are compared once;
+ * the arm not above pass 9 stops the test. Later runs never reopen the look.
+ */
+function futilityWhy(runs, m = M()) {
+  const f = m.futility;
+  if (!f) return '';
+  const rep = (p) => Number((p.match(/\/r(\d+)\//) ?? [0, 0])[1]);
+  const first = (arm) => results(cellDir(runs, '', f.task, arm)).sort((a, b) => rep(a) - rep(b)).slice(0, f.after).map((p) => hiddenPct(JSON.parse(fs.readFileSync(p, 'utf8')))).filter((x) => x !== null);
+  const mine = first(f.arm); const p9 = first(m.base.arm);
+  if (mine.length < f.after || p9.length < f.after) return '';
+  if (mean(mine) > mean(p9)) return '';
+  return `futility: ${f.arm} ${round1(mean(mine))}% is not above pass 9's ${round1(mean(p9))}% on ${f.task} after ${f.after} runs a cell (one look, Fable's rule); the test stops`;
+}
+
 /** The cell's stop reason by Fable's rule, or ''. Noise range: the A/A runs on the task when there are any, else the pass 9 runs. */
 function stopWhy(runs, base, task, arm, m = M()) {
   const cell = m.cells.find((c) => c.task === task && c.arm === arm);
@@ -302,7 +327,8 @@ function scopeResults(resultFile, r, sc) {
  */
 const SHAPE_TASKS = {
   't6-req-data-export': { doc: 'docs/requirements.md', wants: 'requirements' },
-  't6-twin-data-export-stories': { doc: 'docs/user-stories.md', wants: 'stories' },
+  // Fable 2026-12-04: fewer than 11 of 12 story-shaped runs in any arm is a flag (the guard against suppressing stories).
+  't6-twin-data-export-stories': { doc: 'docs/user-stories.md', wants: 'stories', minStories: [11, 12] },
 };
 // A user-story line: "As a(n) <role>, I want|need|can ... " with list, quote, bold or an id (US1:) before it.
 const STORY_LINE = /^[ \t>*_-]*(?:\d+[.)]\s*)?(?:(?:\*\*|__)?[A-Z]{1,4}-?\d+(?:\*\*|__)?[:.)\s-]+)?(?:\*\*|__)?As an?(?:\*\*|__)?\s+[^,\n]{2,80}?,?\s+I\s+(?:want|need|can|would like|should be able)\b/gim;
@@ -327,8 +353,8 @@ function docShape(resultFile, rel) {
 
 /**
  * The report section of the shape tasks: per row its runs, story-shaped runs, runs with the scope in sections 1 to 3 and
- * template headings a run; and a FLAG for an arm whose story-shaped rate is on the wrong side of pass 9's (this test's pass 9
- * A/A cell, else the v5q row): under it where the request asks for stories, over it where it asks for requirements.
+ * template headings a run; and, on a task that asks for stories, a FLAG for each arm (pass 9 too) whose story-shaped share is
+ * under the task's `minStories` (11 of 12). On a requirements task the shape is shown, never flagged.
  */
 function shapeLines(tasks, rowsOf) {
   const out = [];
@@ -340,13 +366,12 @@ function shapeLines(tasks, rowsOf) {
       return { label, runs: s.length, stories: s.filter((x) => x.storyShaped).length, early: s.filter((x) => x.scopeEarly).length, tmpl: mean(s.map((x) => x.templateHeads)) };
     });
     for (const x of rows) out.push(`| ${task} | ${x.label} | ${x.runs} | ${x.stories} | ${x.early} | ${x.runs ? round1(x.tmpl) : 'n/a'} |`);
-    const p9 = rows.find((x) => x.label.startsWith('pass 9 A/A') && x.runs) ?? rows.find((x) => x.label === 'pass 9 (v5q)' && x.runs);
-    if (!p9) continue;
+    // The story shape is a guard on the task that asks for stories only; on a requirements task it is not read as a verdict.
+    const min = SHAPE_TASKS[task].minStories;
+    if (wants !== 'stories' || !min) continue;
     for (const x of rows) {
-      if (x === p9 || !x.runs || x.label.startsWith('pass 9') || x.label.startsWith('vanilla')) continue;
-      const rate = x.stories / x.runs; const ref = p9.stories / p9.runs;
-      if (wants === 'stories' && rate < ref) out.push('', `FLAG: ${x.label} wrote user stories in ${x.stories} of ${x.runs} ${task} runs, under pass 9's ${p9.stories} of ${p9.runs} (the request asks for stories)`);
-      if (wants === 'requirements' && rate > ref) out.push('', `FLAG: ${x.label} wrote user stories in ${x.stories} of ${x.runs} ${task} runs, over pass 9's ${p9.stories} of ${p9.runs} (the request asks for a requirements document)`);
+      if (!x.runs || x.label.startsWith('vanilla')) continue;
+      if (x.stories / x.runs < min[0] / min[1]) out.push('', `FLAG: ${x.label} wrote user stories in ${x.stories} of ${x.runs} ${task} runs, under ${min[0]} of ${min[1]} (the request asks for stories)`);
     }
   }
   return out;
@@ -435,6 +460,8 @@ function testFirst(resultFile) {
 function report(runs, base, r, m = M()) {
   const tasks = [...new Set(m.cells.filter((c) => !c.selection).map((c) => c.task))];
   const lines = [`# Context-fix test (${m.study})`, ''];
+  // The plan's own reading rule (s1-power: which metric decides, which only explains), printed before any table.
+  if (m.report?.verdictRule) lines.push('## Verdict rule', '', m.report.verdictRule, '');
   if (tasks.length) {
     lines.push('Hidden tests, credits and overhead per arm, means over finished runs. The pass 9 and vanilla rows are the v5q runs (the baseline); the A/A row is pass 9 run again in this test.', '');
     lines.push('| task | arm | runs | hidden tests % | credits | helper tool calls | repeat reads | results > 10 KB | skill KB |', '|---|---|---|---|---|---|---|---|---|');
@@ -590,6 +617,7 @@ function main(argv) {
   else if (cmd === 'baseline' && a.length === 1) return fail(baseline(a[0], m));
   else if (cmd === 'stop' && a.length === 4) return fail(stopWhy(a[0], a[1], a[2], a[3], m));
   else if (cmd === 'drift' && a.length === 2) return fail(driftWhy(a[0], a[1], m));
+  else if (cmd === 'futility' && a.length === 1) return fail(futilityWhy(a[0], m));
   else if (cmd === 'report' && a.length === 3) process.stdout.write(report(a[0], a[1], a[2], m));
   else if (cmd === 'after' && a.length === 0) for (const f of after(m)) console.log(f);
   else if (cmd === 'order' && a.length === 0) console.log(m.order === 'interleave' ? 'interleaved by run (rep 1 of every cell, then rep 2, ...)' : 'cell by cell');
@@ -604,4 +632,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { fitGate, pilotReport, sessionEvents, writesOf, writersOf, docShape, selectionOf, selectionSkills, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report };
+module.exports = { fitGate, pilotReport, sessionEvents, writesOf, writersOf, docShape, withOptional, futilityWhy, selectionOf, selectionSkills, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report };

@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { tmp } = require('./helpers.js');
-const { cells, forecast, after, testFirst, rulesCheck, baseline, report, selectionOf, selectionSkills, fitGate, pilotReport, stopWhy, sessionEvents, docShape } = require('../../ops/prompt-fixes/ctxtest.js');
+const { cells, forecast, after, testFirst, rulesCheck, baseline, report, selectionOf, selectionSkills, fitGate, pilotReport, stopWhy, sessionEvents, docShape, withOptional, futilityWhy } = require('../../ops/prompt-fixes/ctxtest.js');
 const { writeTasks } = require('../../cap/selection.js');
 
 const load = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../suites', `${n}.manifest.json`), 'utf8'));
@@ -271,20 +271,48 @@ const REQ_LATE = ['docs/requirements.md', '# Export\n## 1. Summary\n## 2. Goals 
 const REQ_EARLY = ['docs/requirements.md', '# Export\n## 1. Purpose\n## 2. Scope\n### 2.1 Included record families\n## 3. Requirements\n## 4. Assumptions\n'];
 const STORIES = ['docs/user-stories.md', `# Export stories\n${[1, 2, 3, 4].map((i) => `### US${i}\n**As an** account owner, I want export ${i}, so that I keep my data.\n- Given a request, when it is ready, then a link is sent.\n`).join('')}`];
 
-test('s1-power (owner 2026-12-04): three arms x two tasks x 22 runs, interleaved, after skillpr-436; the forecast with its factor fits the proposed cap', () => {
+test('s1-power (Fable 2026-12-04): t6 22 a cell, the control 12; S1+S1b optional (--optional); both variants priced; --cap at start, at most the 3-arm forecast', () => {
   const m = load('s1-power');
-  assert.equal(cells(m).length, 132);
-  assert.deepEqual([...new Set(m.cells.map((c) => c.task))], ['t6-req-data-export', 't6-twin-data-export-stories']);
-  assert.deepEqual([...new Set(m.cells.map((c) => c.arm))], ['konductor-adaptive-v5q', 's1b', 's1-s1b']);
-  assert.ok(m.cells.every((c) => c.runs === 22));
+  const two = withOptional(m, false); const three = withOptional(m, true);
+  assert.deepEqual([...new Set(two.cells.map((c) => c.arm))], ['konductor-adaptive-v5q', 's1b']);
+  assert.deepEqual(two.arms.map((a) => a.name), ['s1b'], 'an optional arm is not built or run without --optional');
+  assert.deepEqual([...new Set(three.cells.map((c) => c.arm))], ['konductor-adaptive-v5q', 's1b', 's1-s1b']);
+  assert.ok(m.cells.every((c) => c.runs === (c.task === 't6-req-data-export' ? 22 : 12)));
+  assert.deepEqual(forecast(two), { runs: 68, expected: 2128.4, withFactor: 2554.1 });
+  assert.deepEqual(forecast(three), { runs: 102, expected: 3213, withFactor: 3855.6 });
+  assert.equal(cells(two).length * m.runLimit, 3400); assert.equal(cells(three).length * m.runLimit, 5100);
   assert.ok(m.cells.filter((c) => c.arm === 'konductor-adaptive-v5q').every((c) => c.aa), 'pass 9 is this test\'s own baseline on both tasks');
   assert.deepEqual(after(m), ['/var/tmp/konductor-skillpr-436']);
-  assert.deepEqual(m.arms.map((a) => `${a.name} ${a.draft.slice(0, 9)}`), ['s1b fd55c5959', 's1-s1b ad2d82824']);
-  assert.deepEqual(forecast(m), { runs: 132, expected: 4158, withFactor: 4989.6 });
-  assert.ok(forecast(m).withFactor <= m.cap);
+  assert.deepEqual(m.arms.map((a) => `${a.name} ${a.draft.slice(0, 9)}${a.optional ? ' optional' : ''}`), ['s1b fd55c5959', 's1-s1b ad2d82824 optional']);
+  assert.deepEqual(m.futility, { task: 't6-req-data-export', arm: 's1b', after: 11 });
+  assert.equal(m.capAtStart, true);
   assert.equal(m.runLimit, 50); assert.equal(m.runFloor, 55);
-  // the run-ctx-test.sh approval line stays 0 until the owner approves a cap: a start refuses
-  assert.match(fs.readFileSync(path.join(__dirname, '../../ops/workspace/run-ctx-test.sh'), 'utf8'), /^ {2}s1-power\) CAP_MAX=0 ;;/m);
+  // the ceiling --cap may approve is the 3-arm forecast with its factor
+  assert.match(fs.readFileSync(path.join(__dirname, '../../ops/workspace/run-ctx-test.sh'), 'utf8'), /^ {2}s1-power\) CAP_MAX=3856 ;;/m);
+});
+
+test('futility (Fable 2026-12-04): one look at the first 11 t6 runs of each cell; S1b not above pass 9 stops the test', () => {
+  const runs = tmp();
+  const T = 't6-req-data-export';
+  const m = { ...load('s1-power'), cells: [{ arm: 'konductor-adaptive-v5q', task: T, runs: 22, mean: 1, aa: true }, { arm: 's1b', task: T, runs: 22, mean: 1 }] };
+  const eleven = (hidden) => Array.from({ length: 11 }, () => ({ hidden }));
+  seedRuns(runs, T, 'konductor-adaptive-v5q', eleven(8));
+  seedRuns(runs, T, 's1b', eleven(8).slice(0, 10));
+  assert.equal(futilityWhy(runs, m), '', 'no look before both cells have 11 runs');
+  seedRuns(runs, T, 's1b', eleven(8));
+  assert.match(futilityWhy(runs, m), /futility: s1b 80% is not above pass 9's 80% on t6-req-data-export after 11 runs a cell/);
+  seedRuns(runs, T, 's1b', eleven(9));
+  assert.equal(futilityWhy(runs, m), '');
+  // the look is at the first 11 runs only (by rep, r10 after r9): later runs do not reopen it
+  seedRuns(runs, T, 's1b', [...eleven(9), { hidden: 0 }, { hidden: 0 }]);
+  assert.equal(futilityWhy(runs, m), '');
+  assert.equal(futilityWhy(runs, { ...m, futility: undefined }), '', 'a plan with no futility look never stops on it');
+});
+
+test('report: the verdict rule of the plan is printed above the tables', () => {
+  const r = report(tmp(), tmp(), tmp(), { ...load('s1-power'), cells: [{ arm: 's1b', task: 't6-req-data-export', runs: 1, mean: 1 }], scopeTests: {} });
+  assert.match(r, /## Verdict rule\n\nt6 primary: the 14 hidden tests\./);
+  assert.match(r, /a scope move without a hidden-test move gets no KEEP/i);
 });
 
 test('baseline reads each task\'s own files: a new task in the same batch keeps the old one a baseline; a new task has none to compare', () => {
@@ -332,8 +360,10 @@ test('report: the document-shape section, with a FLAG when an arm writes stories
   assert.match(r, /## Document shape/);
   assert.match(r, /\| t6-req-data-export \| s1b \| 2 \| 0 \| 1 \| 1\.5 \|/, 'stories, scope in sections 1 to 3, template headings a run');
   assert.match(r, /\| t6-twin-data-export-stories \| pass 9 A\/A \| 2 \| 2 \| 0 \| 0 \|/);
-  assert.match(r, /FLAG: s1b wrote user stories in 1 of 2 t6-twin-data-export-stories runs, under pass 9's 2 of 2 \(the request asks for stories\)/);
-  assert.doesNotMatch(r, /FLAG: s1b .* t6-req-data-export/);
+  // Fable 2026-12-04: on the control, fewer than 11 of 12 story-shaped runs in any arm is a flag; on t6 the shape is not a guard
+  assert.match(r, /FLAG: s1b wrote user stories in 1 of 2 t6-twin-data-export-stories runs, under 11 of 12 \(the request asks for stories\)/);
+  assert.doesNotMatch(r, /FLAG: pass 9/);
+  assert.doesNotMatch(r, /FLAG: .* t6-req-data-export/);
 });
 
 test('t12 writers spawned: team or solo per arm, and a flag on an arm that goes solo more often than pass 9 (Fable on S4+S6, 2026-12-04)', () => {
