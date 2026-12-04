@@ -99,13 +99,13 @@ pub struct Reply {
     pub body: Json,
 }
 
-fn ok(body: Json) -> Result<Reply, ApiError> {
+pub(super) fn ok(body: Json) -> Result<Reply, ApiError> {
     Ok(Reply { status: 200, body })
 }
 
 /// A failure of the server's own storage. The client gets the fixed sentence of the contract, and the cause goes to
 /// standard error with the path it names, so that whoever started the server can see what failed.
-fn io_error(cause: impl std::fmt::Debug) -> ApiError {
+pub(super) fn io_error(cause: impl std::fmt::Debug) -> ApiError {
     let _ = writeln!(
         std::io::stderr(),
         "konductor flow view: storage error: {cause:?}"
@@ -375,6 +375,7 @@ pub fn start_run(shared: &Shared, body: &Json) -> Result<Reply, ApiError> {
         checked: &checked,
         found: &found,
         goal: &goal,
+        events: &shared.events,
     };
     match shared.config.entry.start(&request) {
         Ok(started) => {
@@ -442,7 +443,7 @@ fn run_json(run: &Run) -> Json {
     out
 }
 
-fn read_run(store: &FileRunStore, run_id: &str) -> Result<Option<Run>, PortError> {
+pub(super) fn read_run(store: &FileRunStore, run_id: &str) -> Result<Option<Run>, PortError> {
     // Only a real folder of this name counts: not a link, not a file, not a name that is no run id. One look at the
     // folder is enough, so a read does not cost more as the history grows.
     if !is_run_id(run_id)
@@ -461,16 +462,30 @@ fn read_run(store: &FileRunStore, run_id: &str) -> Result<Option<Run>, PortError
 /// lock: a lock that is held means its owner lives, and the state is read as it is. A lock that is free means the owner
 /// is gone. The reader then holds the lock, reads the state again and ends the run only if it still says `running`.
 /// `None` when the run is gone after that.
-fn settled(shared: &Shared, store: &mut FileRunStore, run: Run) -> Result<Option<Run>, ApiError> {
+pub(super) fn settled(
+    shared: &Shared,
+    store: &mut FileRunStore,
+    run: Run,
+) -> Result<Option<Run>, ApiError> {
     if run.status != RunStatus::Running {
         return Ok(Some(run));
     }
-    let root = &shared.config.project_root;
     // A start takes the lock for a moment too, and a reader must not make it think another run is active.
     let _quiet = shared
         .starts
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
+    settle_locked(shared, store, run)
+}
+
+/// The part of [`settled`] that runs with `starts` held, so a caller that must not wait for it can take it with
+/// `try_lock`.
+pub(super) fn settle_locked(
+    shared: &Shared,
+    store: &mut FileRunStore,
+    run: Run,
+) -> Result<Option<Run>, ApiError> {
+    let root = &shared.config.project_root;
     let mut lock = FileRunLock::new(root);
     let record = LockRecord {
         owner: current_owner(),
@@ -517,8 +532,7 @@ pub fn get_run(shared: &Shared, run_id: &str) -> Result<Reply, ApiError> {
     if !is_run_id(run_id) {
         return Err(missing());
     }
-    let Some(mut store) = FileRunStore::existing(&shared.config.project_root).map_err(io_error)?
-    else {
+    let Some(mut store) = shared.store().map_err(io_error)? else {
         return Err(missing());
     };
     let run = read_run(&store, run_id)
@@ -580,7 +594,7 @@ pub fn list_runs(shared: &Shared, limits: &[String]) -> Result<Reply, ApiError> 
     let limit = read_limit(limits)?;
     let root = &shared.config.root;
     let mut rows = Vec::new();
-    let mut store = FileRunStore::existing(&shared.config.project_root).map_err(io_error)?;
+    let mut store = shared.store().map_err(io_error)?;
     let runs_dir = store.as_ref().map(|store| store.runs_dir().to_path_buf());
     if let Some(store) = store.as_mut() {
         let mut ids = store.list().map_err(io_error)?;

@@ -59,6 +59,11 @@
 //! make two starts look equal. Where there is no `/proc`, which is macOS, it is read with `ps -o lstart=` under
 //! `LC_ALL=C`, to the second. The text is for this module only. The leader is also checked to lead its own group.
 //!
+//! **Console lines.** A launch with a console tap ([`ProcessLauncher::launch_tapped`]) gives each line of the program's
+//! standard output to the tap as the program writes it, through a splitter that holds at most 64 KiB of an unfinished
+//! line. The tap is closed when the launch returns, so a reader that is still running, or a process that left the
+//! group, gives no line to the session that follows. Standard error is never given to the tap.
+//!
 //! **No inherited files.** Rust opens every file with close-on-exec, so a session does not inherit the run lock or any
 //! other file this process holds. The session gets no standard input. Its standard error is read on its own thread, and
 //! the last [`MAX_SESSION_STDERR_BYTES`] of it go back to the caller for the terminal.
@@ -74,6 +79,7 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use workflow_core::events::ConsoleTap;
 use workflow_core::limits::{KILL_GRACE_MS, MAX_SESSION_STDERR_BYTES};
 use workflow_core::ports::{
     GroupState, Launch, LaunchEnd, Launched, ProcessGroup, ProcessLauncher,
@@ -253,6 +259,59 @@ impl Tail {
     }
 }
 
+/// The most bytes of one unfinished line that [`LineSplitter`] holds.
+const MAX_PENDING_LINE_BYTES: usize = 64 * 1024;
+
+/// Cuts a byte stream into lines. It holds at most [`MAX_PENDING_LINE_BYTES`] of an unfinished line: past that it gives
+/// the line cut there and drops the rest of it up to the next newline, so a program that never writes one cannot make
+/// it grow.
+#[derive(Default)]
+struct LineSplitter {
+    pending: Vec<u8>,
+    /// The rest of a line that was given cut is being dropped.
+    skipping: bool,
+}
+
+impl LineSplitter {
+    fn push(&mut self, bytes: &[u8], give: &mut dyn FnMut(&str)) {
+        for piece in bytes.split_inclusive(|&b| b == b'\n') {
+            let (body, ends) = match piece.strip_suffix(b"\n") {
+                Some(body) => (body, true),
+                None => (piece, false),
+            };
+            if !self.skipping {
+                let room = MAX_PENDING_LINE_BYTES - self.pending.len();
+                self.pending
+                    .extend_from_slice(&body[..room.min(body.len())]);
+                if body.len() > room {
+                    self.give(give);
+                    self.skipping = true;
+                }
+            }
+            if ends {
+                if !self.skipping {
+                    self.give(give);
+                }
+                self.skipping = false;
+            }
+        }
+    }
+
+    /// Gives what is left, a last line that no newline ended.
+    fn finish(&mut self, give: &mut dyn FnMut(&str)) {
+        if !self.skipping && !self.pending.is_empty() {
+            self.give(give);
+        }
+        self.skipping = false;
+    }
+
+    fn give(&mut self, give: &mut dyn FnMut(&str)) {
+        let line = String::from_utf8_lossy(&self.pending).into_owned();
+        self.pending.clear();
+        give(line.strip_suffix('\r').unwrap_or(&line));
+    }
+}
+
 /// Reads `stream` on its own thread from the start, keeping its last `keep` bytes and its first `keep_head` bytes, so a chatty program never blocks on
 /// a full pipe. The receiver gets a message when the stream ends. `None` if the thread could not start.
 fn read_tail(
@@ -260,6 +319,7 @@ fn read_tail(
     name: &str,
     keep: usize,
     keep_head: usize,
+    tap: Option<ConsoleTap>,
 ) -> Option<(Arc<Mutex<Tail>>, Receiver<()>)> {
     let tail = Arc::new(Mutex::new(Tail {
         bytes: Vec::new(),
@@ -273,6 +333,7 @@ fn read_tail(
         .name(name.to_string())
         .spawn(move || {
             let mut chunk = [0u8; 16 * 1024];
+            let mut lines = LineSplitter::default();
             while let Ok(n) = stream.read(&mut chunk) {
                 if n == 0 {
                     break;
@@ -281,6 +342,12 @@ fn read_tail(
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner)
                     .push(&chunk[..n]);
+                if let Some(tap) = &tap {
+                    lines.push(&chunk[..n], &mut |line| tap.line(line));
+                }
+            }
+            if let Some(tap) = &tap {
+                lines.finish(&mut |line| tap.line(line));
             }
             let _ = done.send(());
         })
@@ -288,10 +355,12 @@ fn read_tail(
     Some((tail, finished))
 }
 
-impl ProcessLauncher for SystemLauncher {
-    fn launch(
+impl SystemLauncher {
+    /// Runs a launch. Each line the program writes to its standard output goes to `tap` as it is written.
+    fn launch_with(
         &mut self,
         launch: &Launch,
+        tap: Option<&ConsoleTap>,
         started: &mut dyn FnMut(&ProcessGroup) -> Result<(), String>,
     ) -> Launched {
         let ended = |end: LaunchEnd| Launched {
@@ -364,12 +433,12 @@ impl ProcessLauncher for SystemLauncher {
                 "session-output",
                 launch.keep_output_bytes,
                 launch.keep_head_bytes,
+                tap.cloned(),
             )
         });
-        let err = child
-            .stderr
-            .take()
-            .and_then(|stream| read_tail(stream, "session-errors", MAX_SESSION_STDERR_BYTES, 0));
+        let err = child.stderr.take().and_then(|stream| {
+            read_tail(stream, "session-errors", MAX_SESSION_STDERR_BYTES, 0, None)
+        });
         let (Some((tail, finished)), Some((error_tail, errors_finished))) = (out, err) else {
             self.stop_group(pgid, Some(&mut child));
             return not_started("its output could not be read".to_string());
@@ -473,6 +542,29 @@ impl ProcessLauncher for SystemLauncher {
             head,
             errors: text(&error_tail, MAX_SESSION_STDERR_BYTES),
         }
+    }
+}
+
+impl ProcessLauncher for SystemLauncher {
+    fn launch(
+        &mut self,
+        launch: &Launch,
+        started: &mut dyn FnMut(&ProcessGroup) -> Result<(), String>,
+    ) -> Launched {
+        self.launch_with(launch, None, started)
+    }
+
+    fn launch_tapped(
+        &mut self,
+        launch: &Launch,
+        tap: &ConsoleTap,
+        started: &mut dyn FnMut(&ProcessGroup) -> Result<(), String>,
+    ) -> Launched {
+        let launched = self.launch_with(launch, Some(tap), started);
+        // The reader of the output can outlive the launch, by one grace period at most, and a process that left the
+        // group can go on writing. Neither gives a line to whatever session comes next.
+        tap.close();
+        launched
     }
 
     fn group_state(&mut self, group: &ProcessGroup) -> GroupState {
@@ -885,6 +977,46 @@ mod tests {
             // The head never grows past what was asked for.
             assert_eq!(tail.head.len(), 12);
         }
+    }
+
+    /// The limit of a pending line, written out so that a changed constant fails the tests.
+    const LIMIT: usize = 64 * 1024;
+
+    fn split(chunks: &[&[u8]]) -> Vec<String> {
+        let mut splitter = LineSplitter::default();
+        let mut lines = Vec::new();
+        for chunk in chunks {
+            splitter.push(chunk, &mut |line| lines.push(line.to_string()));
+            assert!(splitter.pending.len() <= LIMIT);
+        }
+        splitter.finish(&mut |line| lines.push(line.to_string()));
+        lines
+    }
+
+    #[test]
+    fn lines_are_cut_wherever_the_chunks_end() {
+        assert_eq!(split(&[b"a\nb\r\nc"]), ["a", "b", "c"]);
+        assert_eq!(split(&[b"a", b"b\n", b"\n", b"c", b"d"]), ["ab", "", "cd"]);
+        assert_eq!(split(&[b"x\n"]), ["x"]);
+        assert_eq!(split(&[]), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_line_with_no_newline_is_given_cut_and_the_rest_of_it_is_dropped_with_bounded_memory() {
+        let chunk = vec![b'x'; 16 * 1024];
+        let mut chunks: Vec<&[u8]> = vec![&chunk; 640];
+        // Ten mebibytes of one line, then a newline and a short line.
+        chunks.push(b"\nnext");
+        let lines = split(&chunks);
+        assert_eq!(lines.len(), 2);
+        assert_eq!(lines[0].len(), LIMIT);
+        assert_eq!(lines[1], "next");
+        // A line of exactly the limit is whole, and one byte more is cut.
+        let exact = vec![b'y'; LIMIT];
+        assert_eq!(split(&[&exact, b"\n"])[0].len(), LIMIT);
+        let over = vec![b'y'; LIMIT + 1];
+        let lines = split(&[&over, b"\n", b"z\n"]);
+        assert_eq!((lines[0].len(), lines[1].as_str()), (LIMIT, "z"));
     }
 
     #[test]

@@ -12,7 +12,16 @@
  * `harnessUnavailable` is a harness that is not on the `PATH`.
  */
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  constants,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  rmSync,
+  writeFileSync,
+  writeSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -31,6 +40,8 @@ export interface RealServer {
   port: number;
   origin: string;
   launchCode: string;
+  /** Lets the held first stage go. A server that holds nothing ignores it. */
+  release(): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -39,6 +50,35 @@ export interface RealOptions {
   root?: string;
   behavior?: Behavior;
   launchCode: string;
+  /** The first stage of a run waits on a pipe until `release()`. */
+  hold?: boolean;
+}
+
+const sleep = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Writes to the pipe that holds a stage. A pipe opened for writing with no
+ * reader at the other end fails with ENXIO, so the open is tried again until
+ * the fake harness has it open for reading, or the time is up.
+ */
+async function writeToPipe(pipe: string, giveUpAfterMs: number) {
+  const until = Date.now() + giveUpAfterMs;
+  for (;;) {
+    try {
+      const fd = openSync(pipe, constants.O_WRONLY | constants.O_NONBLOCK);
+      try {
+        writeSync(fd, 'go');
+      } finally {
+        closeSync(fd);
+      }
+      return;
+    } catch (error) {
+      const { code } = error as { code?: string };
+      if (code !== 'ENXIO' || Date.now() >= until) return;
+      await sleep(10);
+    }
+  }
 }
 
 /** The exit status of a command for a workflow that has errors. */
@@ -163,12 +203,16 @@ export async function startRealServer(
   }
   const stages = stageNames(text);
   const blocked = behavior.blocks;
+  // The fake harness reads this pipe to its end before the first stage goes on.
+  const pipe = join(dir, 'hold');
+  if (options.hold) execFileSync('mkfifo', [pipe]);
   const entries = stages.map((stage, index) => {
     const stop =
       blocked && index === Math.min(blocked.stage, stages.length - 1)
         ? BLOCKING_REPLY[blocked.reason]
         : undefined;
-    return [stage, stop ?? { reply: SUCCESS }];
+    const held = options.hold && index === 0 ? { wait_for: pipe } : {};
+    return [stage, { ...(stop ?? { reply: SUCCESS }), ...held }];
   });
   const script = join(dir, 'script.json');
   writeFileSync(
@@ -235,13 +279,19 @@ export async function startRealServer(
     origin: `http://127.0.0.1:${match[1]}`,
     port: Number(match[1]),
     launchCode: match[2] ?? '',
-    close: () =>
-      new Promise((resolve) => {
+    release: async () => {
+      if (options.hold) await writeToPipe(pipe, 10_000);
+    },
+    close: async () => {
+      // A run that is still held would keep the server from stopping until its grace period ends.
+      if (options.hold) await writeToPipe(pipe, 200);
+      await new Promise<void>((resolve) => {
         child.once('exit', () => {
           cleanup();
           resolve();
         });
         child.kill('SIGTERM');
-      }),
+      });
+    },
   };
 }
