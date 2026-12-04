@@ -339,7 +339,7 @@ test('D-258: an answer judge input does not pass is never judged, scores nothing
 
 test('every copied module names Michael Lin, its pull request and commit on line 2, and the rule dates are his', () => {
   const cap = path.join(REPO, 'bench', 'cap');
-  for (const f of ['gapstats.js', 'labels.js', 'passrules.js', 'stubprovider.js', 'checkedjson.js', 'baselineformats.js', 'baselineverify.js']) {
+  for (const f of ['gapstats.js', 'labels.js', 'passrules.js', 'stubprovider.js', 'baselineformats.js', 'baselineverify.js']) {
     const [first, second] = fs.readFileSync(path.join(cap, f), 'utf8').split('\n');
     assert.equal(first, '// SPDX-License-Identifier: Apache-2.0', f);
     assert.match(second, /Michael Lin's .*pull request #\d+.*commit [0-9a-f]{8}/, f);

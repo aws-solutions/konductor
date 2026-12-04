@@ -129,4 +129,5 @@ module.exports = {
   parseJson,
   readJsonFile,
   JsonFileError,
+  findDuplicateKey,
 };
