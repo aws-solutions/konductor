@@ -1,11 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A bare name resolves to the project file, then the user file.
+//! A bare name resolves to the project file, then the user file, then the workflow built into the binary.
 
 mod common;
 
 use common::{TempDir, WORKFLOWS};
-use workflow_adapters::{Lookup, Scope, Skip, Skipped};
+use workflow_adapters::{Library, Lookup, Row, Scope, ShippedName, Skip, Skipped};
 use workflow_core::WorkflowSource;
+
+/// A table with one workflow that has a text and one that has none.
+fn table() -> Library {
+    let row = |stem: &str, text: Option<&str>| Row {
+        stem: stem.to_string(),
+        title: "A title".to_string(),
+        summary: "A summary.".to_string(),
+        waits: text.is_none().then(|| "It waits.".to_string()),
+        text: text.map(str::to_string),
+    };
+    Library::from_rows(vec![row("plan", Some("shipped")), row("later", None)]).expect("table")
+}
 
 #[test]
 fn the_project_file_wins_over_the_user_file() {
@@ -78,6 +90,117 @@ fn a_project_file_that_is_treated_as_not_there_does_not_hide_the_user_file() {
         .found
         .expect("found");
     assert_eq!(found.scope, Scope::User);
+}
+
+#[test]
+fn lookup_order_is_project_user_shipped() {
+    let project = TempDir::new("project");
+    let home = TempDir::new("home");
+    let table = table();
+    let lookup = || Lookup::new(project.path(), Some(home.path())).with_shipped(&table);
+
+    let found = lookup().find("plan").found.expect("shipped");
+    assert_eq!(found.scope, Scope::Shipped);
+    assert_eq!(found.text, "shipped");
+
+    home.write(&format!("{WORKFLOWS}/plan.yml"), b"user");
+    let found = lookup().find("plan").found.expect("user");
+    assert_eq!((found.scope, found.text.as_str()), (Scope::User, "user"));
+
+    project.write(&format!("{WORKFLOWS}/plan.yml"), b"project");
+    let found = lookup().find("plan").found.expect("project");
+    assert_eq!(
+        (found.scope, found.text.as_str()),
+        (Scope::Project, "project")
+    );
+}
+
+#[test]
+fn a_lookup_with_no_table_never_finds_a_shipped_workflow() {
+    let project = TempDir::new("project");
+    let located = Lookup::new(project.path(), None).find("plan");
+    assert!(located.found.is_none());
+    assert!(matches!(
+        Lookup::new(project.path(), None).find_shipped("plan"),
+        ShippedName::Unknown
+    ));
+}
+
+#[test]
+fn a_shipped_workflow_has_no_folder_so_it_has_no_prompt_files() {
+    let project = TempDir::new("project");
+    // A file of the same name in the project folder is not where a shipped workflow reads its prompt files.
+    project.write(&format!("{WORKFLOWS}/plan.md"), b"project prompt");
+    let table = table();
+    let found = Lookup::new(project.path(), None)
+        .with_shipped(&table)
+        .find("plan")
+        .found
+        .expect("shipped");
+    assert_eq!(found.source.prompt_file_bytes("plan.md"), None);
+}
+
+#[test]
+fn a_planned_row_is_not_found_by_a_bare_name_and_is_planned_by_its_library_name() {
+    let project = TempDir::new("project");
+    let table = table();
+    let lookup = Lookup::new(project.path(), None).with_shipped(&table);
+    assert!(lookup.find("later").found.is_none());
+    assert!(matches!(lookup.find_shipped("later"), ShippedName::Planned));
+    assert!(matches!(
+        lookup.find_shipped("absent"),
+        ShippedName::Unknown
+    ));
+    assert!(matches!(lookup.find_shipped("plan"), ShippedName::Found(_)));
+}
+
+#[test]
+fn a_library_name_skips_the_project_and_user_files() {
+    let project = TempDir::new("project");
+    project.write(&format!("{WORKFLOWS}/plan.yml"), b"project");
+    let table = table();
+    let ShippedName::Found(found) = Lookup::new(project.path(), None)
+        .with_shipped(&table)
+        .find_shipped("plan")
+    else {
+        panic!("not found");
+    };
+    assert_eq!(
+        (found.scope, found.text.as_str()),
+        (Scope::Shipped, "shipped")
+    );
+}
+
+#[test]
+fn the_reference_of_a_shipped_workflow_carries_the_library_prefix() {
+    let project = TempDir::new("project");
+    project.write(&format!("{WORKFLOWS}/plan.yml"), b"project");
+    let table = table();
+    let lookup = Lookup::new(project.path(), None).with_shipped(&table);
+    let ShippedName::Found(shipped) = lookup.find_shipped("plan") else {
+        panic!("not found");
+    };
+    assert_eq!(shipped.reference("plan"), "library/plan");
+    let project_file = lookup.find("plan").found.expect("project");
+    assert_eq!(project_file.reference("plan"), "plan");
+}
+
+#[test]
+fn a_skipped_file_is_listed_when_the_lookup_reaches_the_shipped_workflow() {
+    let project = TempDir::new("project");
+    project.write(&format!("{WORKFLOWS}/plan.yml"), &[0xff, 0xfe]);
+    let table = table();
+    let located = Lookup::new(project.path(), None)
+        .with_shipped(&table)
+        .find("plan");
+    assert_eq!(located.found.expect("shipped").scope, Scope::Shipped);
+    assert_eq!(
+        located.skipped,
+        [Skipped {
+            scope: Scope::Project,
+            reason: Skip::NotUtf8
+        }]
+    );
 }
 
 #[test]
