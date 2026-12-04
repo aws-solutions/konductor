@@ -1095,22 +1095,23 @@ draws the floor of the one that is opened.
   **Stages** is every stage of the recipe as a row, its kind icon, its name,
   where it is, the latest line of its output and how long it worked, so a
   person reaches any stage without hunting for its card in a long drawing. A
-  row picks that stage, exactly as clicking its card does, and each row is a
-  button, so the keyboard reaches them in the order they are shown. Picking a
-  row leaves the keyboard on that row: the panel beside it is not rebuilt for
-  the new stage, so focus does not fall to the document body. Every row
-  reads the stage states and the `console` lines the run already streams, and
-  the page's own watch of how long each stage worked; nothing in it is
-  fetched. Before a run the side of the floor holds that list on its own,
-  where the Agent view goes once there is a run to open one on, with every row
-  saying it has not run. The
-  keys are read from the file the run is drawn against, so a save that takes a
-  stage out of the file leaves a run this page started as it was. The tab
-  chosen stays chosen as the run moves from stage to stage: with no card
-  picked the panel follows the stage at work, so a run is watched without
-  choosing anything. A stage with no keys to show belongs to a run drawn
-  against the file as it is saved now, which is a run this page did not start,
-  or to a run whose events name a stage the file does not have.
+  row picks that stage, exactly as clicking its card does. During a run each
+  row is a button, so the keyboard reaches them in the order they are shown;
+  before a run the rows are plain items to read, except the one waiting for
+  you, which opens what it waits for. Picking a row leaves the keyboard on
+  that row: the panel beside it is not rebuilt for the new stage, so focus
+  does not fall to the document body. Every row reads the stage states and the
+  `console` lines the run already streams, and the page's own watch of how
+  long each stage worked; nothing in it is fetched. Before a run the side of
+  the floor holds that list on its own, where the Agent view goes once there
+  is a run to open one on, with every row saying it has not run. The keys are
+  read from the file the run is drawn against, so a save that takes a stage
+  out of the file leaves a run this page started as it was. The tab chosen
+  stays chosen as the run moves from stage to stage: with no card picked the
+  panel follows the stage at work, so a run is watched without choosing
+  anything. A stage with no keys to show belongs to a run drawn against the
+  file as it is saved now, which is a run this page did not start, or to a run
+  whose events name a stage the file does not have.
 - **Doing now** is the latest line the stage's harness printed, because the
   run streams `console` events and nothing finer; for a stage that has printed
   none it says where the stage is instead. **Time** is how long this page
