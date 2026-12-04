@@ -34,6 +34,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { treeHash } = require('./carddemo-git.js');
+const { shellWrites, workPath } = require('../../runner/lib/shell-writes.js');
 
 // The plan file: run-ctx-test.sh sets CTX_PLAN (from --test NAME); CTX_MANIFEST is the tests' override.
 const MANIFEST = process.env.CTX_PLAN || process.env.CTX_MANIFEST || path.join(__dirname, '../../suites/context-fixes.manifest.json');
@@ -219,7 +220,11 @@ function driftWhy(runs, base, m = M()) {
   return '';
 }
 
-/** Every tool call and result of a run's session (the orchestrator's and each helper's), with `helper` set for the helpers'. */
+/**
+ * Every tool call and result of a run's session (the orchestrator's and each helper's), with `helper` set for the helpers',
+ * in time order: the files are merged by each line's timestamp (a helper works while the orchestrator waits, so appending
+ * its file put its writes after every later orchestrator write). Lines without a timestamp keep their file order.
+ */
 function sessionEvents(resultFile) {
   const dir = path.join(path.dirname(resultFile), 'session');
   const out = [];
@@ -234,11 +239,11 @@ function sessionEvents(resultFile) {
         if (!line) continue;
         let j; try { j = JSON.parse(line); } catch { continue; }
         const p = j.payload;
-        if (p && (p.type === 'tool_call' || p.type === 'tool_result')) out.push({ ...p, helper });
+        if (p && (p.type === 'tool_call' || p.type === 'tool_result')) out.push({ ...p, helper, at: j.timestamp ?? '' });
       }
     }
   }
-  return out;
+  return out.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
 }
 
 const READ_CMD = /(?:^|[;&|(]\s*|\s)(?:cat|head|tail|wc\s+-l|sed\s+-n\s+\S+)\s+((?:-\S+\s+)*)([^\s;&|<>]+)/g;
@@ -283,15 +288,33 @@ function scopeResults(resultFile, r, sc) {
 }
 
 /**
- * Whether the run wrote a test before its first code write: the first write (fs_write, str_replace, create) to a path that looks like
- * a test (test/ or tests/ or *.test.* or test_*), against the first write to any other code file. null when the run wrote no code.
+ * The files a run wrote, in time order: a file tool's path (fs_write, str_replace, create), and the workspace files each shell
+ * command writes (runner/lib/shell-writes.js: heredocs, cat >, tee, sed -i, cp, mv). A file tool's absolute path outside a
+ * /work/ folder is kept as given; a scratch copy in the workspace (a hidden folder) is not a write.
+ */
+function writesOf(resultFile) {
+  const out = [];
+  for (const e of sessionEvents(resultFile)) {
+    if (e.type !== 'tool_call') continue;
+    if (e.toolName === 'execute_bash') out.push(...shellWrites(e.args?.command));
+    else if (/^(fs_write|str_replace|create|write|edit)/.test(e.toolName ?? '') && e.args?.path) {
+      const p = workPath(e.args.path, '');
+      if (p) out.push(p); else if (path.isAbsolute(e.args.path) && !e.args.path.includes('/work/')) out.push(e.args.path);
+    }
+  }
+  return out;
+}
+
+/**
+ * Whether the run wrote a test before its first code write: the first write (writesOf) to a path that looks like a test (test/
+ * or tests/ or *.test.* or test_*), against the first write to any other code file. null when the run wrote no code.
  */
 function testFirst(resultFile) {
-  const writes = sessionEvents(resultFile).filter((e) => e.type === 'tool_call' && /^(fs_write|str_replace|create|write|edit)/.test(e.toolName ?? '') && e.args?.path);
+  const writes = writesOf(resultFile);
   const isTest = (p) => /(^|\/)(tests?|__tests__|hidden)\/|\.test\.|(^|\/)test_[^/]*$|_test\.[a-z]+$/.test(p);
   const isCode = (p) => /\.(js|mjs|cjs|ts|py|go|rs|java|rb)$/.test(p);
-  const t = writes.findIndex((w) => isTest(w.args.path));
-  const c = writes.findIndex((w) => isCode(w.args.path) && !isTest(w.args.path));
+  const t = writes.findIndex(isTest);
+  const c = writes.findIndex((p) => isCode(p) && !isTest(p));
   if (c < 0) return null;
   return t >= 0 && t < c;
 }
@@ -304,13 +327,19 @@ function report(runs, base, r, m = M()) {
     lines.push('Hidden tests, credits and overhead per arm, means over finished runs. The pass 9 and vanilla rows are the v5q runs (the baseline); the A/A row is pass 9 run again in this test.', '');
     lines.push('| task | arm | runs | hidden tests % | credits | helper tool calls | repeat reads | results > 10 KB | skill KB |', '|---|---|---|---|---|---|---|---|---|');
   }
-  const rowsOf = (task) => [
+  // The baseline rows read other tests' folders; one with no runs of the task (no v5q run of t8 or t9 exists) is dropped and
+  // named under the table. This test's own cells always show.
+  const baseRows = (task) => [
     ['vanilla (v5q)', cellDir(path.join(base, 'runs'), 'V5Q', task, m.base.vanilla)],
     ['pass 9 (v5q)', cellDir(path.join(base, 'runs'), 'V5Q', task, m.base.arm)],
     ...(m.aaFrom && !m.cells.some((c) => c.task === task && c.aa) ? [['pass 9 A/A (reused)', cellDir(m.aaFrom, '', task, m.base.arm)]] : []),
     ...(m.readAgainst ?? []).map((e) => [e.label, cellDir(readFolder(e), '', task, e.arm)]),
+  ];
+  const rowsOf = (task) => [
+    ...baseRows(task).filter(([, dir]) => results(dir).length),
     ...m.cells.filter((c) => c.task === task).map((c) => [c.aa ? 'pass 9 A/A' : c.arm, cellDir(runs, '', task, c.arm)]),
   ];
+  const noBase = tasks.filter((task) => !baseRows(task).slice(0, 2).some(([, dir]) => results(dir).length));
   const f1 = (x) => (x === null ? 'n/a' : String(round1(x)));
   for (const task of tasks) {
     for (const [label, dir] of rowsOf(task)) {
@@ -319,6 +348,7 @@ function report(runs, base, r, m = M()) {
       lines.push(`| ${task} | ${label} | ${o.length} | ${f1(avg('hidden'))} | ${f1(avg('credits'))} | ${f1(avg('helperCalls'))} | ${f1(avg('repeats'))} | ${f1(avg('big'))} | ${f1(avg('skillKb'))} |`);
     }
   }
+  if (noBase.length) lines.push('', ...noBase.map((task) => `${task} has no v5q baseline runs (pass 9 and vanilla were not run on it): its rows are this test's cells only.`));
   if (m.report?.testFirst) {
     lines.push('', '## A test written before the code', '', '| task | arm | runs | test first | code first | no code |', '|---|---|---|---|---|---|');
     for (const task of tasks) {
@@ -459,4 +489,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { fitGate, pilotReport, selectionOf, selectionSkills, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report };
+module.exports = { fitGate, pilotReport, sessionEvents, writesOf, selectionOf, selectionSkills, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report };

@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { tmp } = require('./helpers.js');
-const { cells, forecast, after, testFirst, rulesCheck, baseline, report, selectionOf, selectionSkills, fitGate, pilotReport, stopWhy } = require('../../ops/prompt-fixes/ctxtest.js');
+const { cells, forecast, after, testFirst, rulesCheck, baseline, report, selectionOf, selectionSkills, fitGate, pilotReport, stopWhy, sessionEvents } = require('../../ops/prompt-fixes/ctxtest.js');
 const { writeTasks } = require('../../cap/selection.js');
 
 const load = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../suites', `${n}.manifest.json`), 'utf8'));
@@ -52,6 +52,66 @@ test('testFirst: a test file written before the first code file is true; code fi
   assert.equal(testFirst(runWith([['fs_write', '/w/test/retry.test.js'], ['fs_write', '/w/src/retry.js']])), true);
   assert.equal(testFirst(runWith([['fs_write', '/w/src/retry.js'], ['fs_write', '/w/test/retry.test.js']])), false);
   assert.equal(testFirst(runWith([['fs_write', '/w/docs/notes.md']])), null);
+});
+
+/**
+ * A run whose session has the main agent's calls in messages.jsonl and a helper's in sub-executions/h.jsonl. Each call is
+ * [at, who, toolName, args]: `at` an ISO time, `who` 'main' or 'helper'.
+ */
+function runWithCalls(calls) {
+  const d = tmp();
+  const s = path.join(d, 'session', 'sess_x');
+  fs.mkdirSync(path.join(s, 'sub-executions'), { recursive: true });
+  fs.writeFileSync(path.join(d, 'result.json'), '{}');
+  const line = ([at, , toolName, args]) => JSON.stringify({ timestamp: at, payload: { type: 'tool_call', toolName, args } });
+  fs.writeFileSync(path.join(s, 'messages.jsonl'), calls.filter((c) => c[1] === 'main').map(line).join('\n'));
+  fs.writeFileSync(path.join(s, 'sub-executions', 'h.jsonl'), calls.filter((c) => c[1] === 'helper').map(line).join('\n'));
+  return path.join(d, 'result.json');
+}
+const W = '/tmp/w-NArZ09/r-wpurvT/work';
+const sh = (command) => ({ command });
+// The #427 t8 runs' shell writes (2026-12-04): a python3 heredoc that rewrites src/shared-http-client.js, cat > into a test file.
+const PY_SRC = `cd ${W} && python3 - <<'E'\np='src/shared-http-client.js'\ns=open(p).read()\ns=s.replace("a","b")\nopen(p,'w').write(s)\nE`;
+const PY_TEST = `cd ${W} && python3 - <<'E'\np='test/client.incident.test.js'\ns=open(p).read()\nopen(p,'w').write(s+"x")\nE`;
+
+test('testFirst reads shell writes by target path: python3 heredoc, cat >, tee, sed -i, cp and mv into the workspace (#427 t8 shapes)', () => {
+  // t8 pass 9 r2: the python heredoc changes the code at 07:28, the test at 07:30
+  assert.equal(testFirst(runWithCalls([['2026-12-04T07:28:54Z', 'main', 'execute_bash', sh(PY_SRC)], ['2026-12-04T07:30:16Z', 'main', 'execute_bash', sh(PY_TEST)]])), false);
+  // t8 pass 9 r3: fs_write of the test, then the python heredoc on the code
+  assert.equal(testFirst(runWithCalls([['2026-12-04T07:55:06Z', 'main', 'fs_write', { path: `${W}/test/client.retry-pressure.test.js` }], ['2026-12-04T07:55:33Z', 'main', 'execute_bash', sh(PY_SRC)]])), true);
+  // a run that only wrote code through the shell is code first, not "no code"
+  assert.equal(testFirst(runWithCalls([['2026-12-04T06:59:37Z', 'main', 'execute_bash', sh(PY_SRC)]])), false);
+  for (const cmd of [`cd ${W} && cat > test/a.test.js <<'E'\nx\nE`, `cd ${W} && printf x | tee test/a.test.js`, `cd ${W} && sed -i 's/a/b/' test/a.test.js`,
+    `cd ${W} && cp /tmp/x.js test/a.test.js`, `cd ${W} && mv a.js test/a.test.js`, `cd ${W} && cat >> test/a.test.js <<'E'\nx\nE`]) {
+    assert.equal(testFirst(runWithCalls([['2026-12-04T08:00:00Z', 'main', 'execute_bash', sh(cmd)], ['2026-12-04T08:01:00Z', 'main', 'execute_bash', sh(PY_SRC)]])), true, cmd);
+  }
+  // in one command, the earlier write counts first
+  assert.equal(testFirst(runWithCalls([['2026-12-04T08:00:00Z', 'main', 'execute_bash', sh(`cd ${W} && cat > test/a.test.js <<'E'\nx\nE\ncat > src/a.js <<'E'\ny\nE`)]])), true);
+});
+
+test('testFirst: scratch copies are no workspace write (a hidden folder in the workspace, a cd elsewhere, a path outside it, a read)', () => {
+  for (const cmd of [`cd ${W} && mkdir -p .tmp/src && cat > .tmp/src/shared-http-client.js <<'E'\nx\nE`, `cd ${W} && cp src/shared-http-client.js .tmp-red/fixed.js`,
+    `D=$(mktemp -d) && cp -r src test $D/ && cd $D && python3 - <<'E'\np='src/shared-http-client.js'\nopen(p,'w').write('x')\nE`, 'cd /tmp/mut && cat > src/a.js <<\'E\'\nx\nE',
+    `cd ${W} && cp src/shared-http-client.js ../new-client.bak`, `cd ${W} && node --test test/ > /tmp/out.txt 2>&1`, `cd ${W} && cp src/shared-http-client.js ~/bak.js`, `cd ${W} && python3 - <<'E'\ns=open('src/shared-http-client.js').read()\nprint(len(s))\nE`]) {
+    assert.equal(testFirst(runWithCalls([['2026-12-04T08:00:00Z', 'main', 'execute_bash', sh(cmd)]])), null, cmd);
+  }
+});
+
+test('sessionEvents merges the helpers\' calls with the main agent\'s by time: a helper test written before the main code write counts first', () => {
+  const f = runWithCalls([['2026-12-04T10:02:00Z', 'main', 'fs_write', { path: `${W}/src/a.js` }], ['2026-12-04T10:01:00Z', 'helper', 'fs_write', { path: `${W}/test/a.test.js` }]]);
+  assert.equal(testFirst(f), true);
+  assert.deepEqual(sessionEvents(f).map((e) => [e.helper, e.args.path.replace(`${W}/`, '')]), [[true, 'test/a.test.js'], [false, 'src/a.js']]);
+});
+
+test('report: a task with no v5q baseline runs drops its vanilla and pass 9 (v5q) rows and says so', () => {
+  const runs = tmp(); const base = tmp();
+  const m = { ...load('pr427-tdd'), cells: [{ arm: 'pr427', task: 't8-bug-retry-storm', runs: 1, mean: 1 }], scopeTests: {} };
+  fs.mkdirSync(path.join(runs, 't8-bug-retry-storm', 'pr427', 'r1', 'x'), { recursive: true });
+  fs.writeFileSync(path.join(runs, 't8-bug-retry-storm', 'pr427', 'r1', 'x', 'result.json'), JSON.stringify({ credits: 3, hiddenTests: { passed: 10, total: 10 } }));
+  const r = report(runs, base, tmp(), m);
+  assert.doesNotMatch(r, /\(v5q\)/);
+  assert.match(r, /\| t8-bug-retry-storm \| pr427 \| 1 \| 100 \|/);
+  assert.match(r, /t8-bug-retry-storm has no v5q baseline runs \(pass 9 and vanilla were not run on it\)/);
 });
 
 test('rulesCheck: a line moved into another listed context file is kept; a dropped line is listed', () => {
