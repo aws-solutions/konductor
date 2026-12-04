@@ -1091,7 +1091,17 @@ fn usage_errors_exit_64() {
     }
     let output = project.run(&["flow", "view", "library/hello", "--harness", "fake"]);
     assert!(String::from_utf8_lossy(&output.stderr)
-        .contains("Shipped workflows (`library/<name>`) are not available yet."));
+        .contains("No built-in workflow named `library/hello`."));
+    let output = project.run(&[
+        "flow",
+        "view",
+        "library/k-adversarial-pull-request-review",
+        "--harness",
+        "fake",
+    ]);
+    assert_eq!(code_of(&output), 64);
+    assert!(String::from_utf8_lossy(&output.stderr)
+        .contains("A built-in workflow cannot be the root of a canvas session."));
     // `fake` with no script is a usage error as well.
     let mut command = project.command(&["flow", "view", "hello-plan", "--harness", "fake"]);
     command.env_remove("KONDUCTOR_FAKE_SCRIPT");
