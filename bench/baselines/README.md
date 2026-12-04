@@ -2,7 +2,7 @@
 
 33 baselines were copied from Michael Lin's `bench/baselines/` (pull requests #268 to #271, commit `33b385f9`), same repository, Apache-2.0, byte-identical to his. On 2026-11-29 five pilot baselines the owner signed off (`../baseline-signoffs.json`) replaced two of them (`design-quality-check`, `doc-accuracy-analyzer`) and added three (`adversarial-design-review`, `threat-modeling`, `verification`): 36 folders now, 31 of them his. His other two, `asana-sprint-planning` and `adr-generator`, were retired on 2026-11-24 (owner decision, DEBT K-7): both skills were folded into others (`sprint-planning`, `decision-writing`), so their old tasks no longer test a skill; the merged skills get fresh baselines in the next approved baseline run. `MANIFEST.json` holds his hashes for them, plus one cap field, `identities`.
 
-Each skill folder has `rules.json` (the skill's rules and the hash of the SKILL.md they came from) and two batches of 8 tasks (`tasks-<batch>.json`, with `.buckets.json` sidecars). A folder may also have `selection.json`, the requests for the selection test (`cap select`): at least 3 that should load the skill and 3 that should not, none naming it. None of the 35 has one yet; each is drafted and checked as the baseline rule in design 20.10 says.
+Each skill folder has `rules.json` (the skill's rules and the hash of the SKILL.md they came from) and two batches of 8 tasks (`tasks-<batch>.json`, with `.buckets.json` sidecars). A folder may also have `kept-<batch>.json`, which records each trim of the batch as the task ids it kept (the tasks file keeps the full set; `cap/keptbank.js` rebuilds either bank). A folder may also have `selection.json`, the requests for the selection test (`cap select`): at least 3 that should load the skill and 3 that should not, none naming it. None of the 35 has one yet; each is drafted and checked as the baseline rule in design 20.10 says.
 
 ## Adding a baseline
 
@@ -12,7 +12,7 @@ A new or rewritten baseline comes from a draft folder (`../baseline-drafts/`, ma
 
 `cap/baselineverify.js` is his baseline verifier, ported. `cap keep-prune` runs it on the whole folder before it reads any baseline, and one problem anywhere refuses every run. It checks:
 
-- only skill folders, `MANIFEST.json` and this README are here, and each file is `rules.json`, `tasks-<batch>.json` or `tasks-<batch>.buckets.json`;
+- only skill folders, `MANIFEST.json` and this README are here, and each file is `rules.json`, `selection.json`, `tasks-<batch>.json`, `tasks-<batch>.buckets.json` or `kept-<batch>.json`;
 - every file (`selection.json` included) is listed in the manifest with its hash, and every listed file exists;
 - every file passes its format (`cap/baselineformats.js`) and agrees with the others: skill and batch names, rule ids, buckets, and the quotes of a current `rules.json` against `SKILL.md`;
 - no file holds credential-shaped text, a home-directory path or a real-looking account number;

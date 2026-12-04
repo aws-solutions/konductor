@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Ported from Michael Lin's scripts/bench/lib/baseline.js and baseline-manifest.js (pull request #229 and the baseline series to pull request #271, at commit 33b385f9), same repository and Apache-2.0 licence. His checks are kept; cap changes, dated 2026-11-17, are named below.
 /**
- * The frozen-baseline verifier: checks bench/cap/baselines as a whole before any baseline is read. (Not to be confused
+ * The frozen-baseline verifier: checks bench/baselines as a whole before any baseline is read. (Not to be confused
  * with cap/baseline.js, the audit-lint ratchet.) Nothing here throws for a bad baseline: problems come back as strings.
  *
  *   verifyBaselines   problems that stop every keep-or-prune run:
  *                       - an entry that is not a skill folder, MANIFEST.json or README.md, or a file that is not
- *                         rules.json, selection.json, tasks-<batch>.json or tasks-<batch>.buckets.json;
+ *                         rules.json, selection.json, tasks-<batch>.json, tasks-<batch>.buckets.json or kept-<batch>.json;
  *                       - a file the manifest does not list, a listed file that is gone, a changed hash;
  *                       - credential-shaped text, a home-directory path, or a 12-digit number that is not an AWS
  *                         documentation account id, in any file;
@@ -90,7 +90,7 @@ const batchesOf = (folder) => (fs.existsSync(folder) ? fs.readdirSync(folder).fi
  * @param {string} o.dir the baselines folder
  * @param {string} o.skillsDir the skills/ folder of the tree under test, for SKILL.md
  * @param {string} o.skill the skill folder name
- * @returns {{ skill, hasBaseline, rules, rulesStale, skillMissing, batches: {batch, tasks, buckets, stale}[], selection, problems, warnings }}
+ * @returns {{ skill, hasBaseline, rules, rulesStale, skillMissing, batches: {batch, tasks, buckets, kept, stale}[], selection, problems, warnings }}
  *   `selection` is the checked selection.json, or null when the baseline has none.
  */
 function readSkillBaseline({ dir, skillsDir, skill }) {
@@ -129,7 +129,10 @@ function readSkillBaseline({ dir, skillsDir, skill }) {
   for (const batch of batchNames) {
     const tasks = readChecked(path.join(folder, `tasks-${batch}.json`), 'tasks', { skill, batch, rules });
     const buckets = readChecked(path.join(folder, `tasks-${batch}.buckets.json`), 'buckets', { rules, tasks });
-    if (tasks) out.batches.push({ batch, tasks, buckets: buckets || null, stale: rulesSha !== null && tasks.rules_sha256 !== rulesSha });
+    // Shared store: the trims of this batch, when it has any (kept-<batch>.json); null otherwise.
+    const keptFile = path.join(folder, `kept-${batch}.json`);
+    const kept = tasks && fs.existsSync(keptFile) ? readChecked(keptFile, 'kept', { skill, batch, tasks }) : null;
+    if (tasks) out.batches.push({ batch, tasks, buckets: buckets || null, kept: kept || null, stale: rulesSha !== null && tasks.rules_sha256 !== rulesSha });
   }
   // cap: the selection requests, when the baseline has them (null otherwise).
   const selectionFile = path.join(folder, 'selection.json');
@@ -152,7 +155,7 @@ function listBaselineFiles(dir) {
       const key = `${entry.name}/${file.name}`;
       if (!file.isFile() || !MANIFEST_KEY.test(key)) {
         unchecked.add(entry.name);
-        problems.push(`${key}: not a baseline file (rules.json, selection.json, tasks-<batch>.json or tasks-<batch>.buckets.json)`);
+        problems.push(`${key}: not a baseline file (rules.json, selection.json, tasks-<batch>.json, tasks-<batch>.buckets.json or kept-<batch>.json)`);
       } else files.set(key, path.join(dir, entry.name, file.name));
     }
   }

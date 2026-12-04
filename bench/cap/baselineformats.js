@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copied from Michael Lin's scripts/bench/lib/formats.js (pull request #228, at commit 33b385f9), same repository and Apache-2.0 licence. cap changes, dated 2026-11-17: the exclusions format is left out (cap has no exclusions file); rules.json may carry `source`, and MANIFEST.json `sources` and `identities` (all optional, so his 35 files still pass unchanged).
 /**
- * Validators for the frozen-baseline file formats under bench/cap/baselines:
+ * Validators for the frozen-baseline file formats under bench/baselines:
  *
  *   validateRules      rules.json
  *   validateTasks      tasks-<batch>.json
@@ -117,6 +117,17 @@ const createStringCheck =
       );
     else if (pattern && !pattern.test(value))
       errors.push(`${fieldPath}: ${hint}`);
+  };
+// A finite number in [min, max]; `whole` also needs an integer. Same name and rules as his createNumberCheck (formats.js).
+const createNumberCheck =
+  ({ min = -Infinity, max = Infinity, whole = false } = {}) =>
+  (value, fieldPath, errors) => {
+    if (typeof value !== 'number' || !Number.isFinite(value))
+      return void errors.push(`${fieldPath}: must be a number`);
+    if (whole && !Number.isInteger(value))
+      errors.push(`${fieldPath}: must be a whole number`);
+    else if (value < min) errors.push(`${fieldPath}: must be at least ${min}, got ${value}`);
+    else if (value > max) errors.push(`${fieldPath}: must be at most ${max}, got ${value}`);
   };
 const checkBoolean = (value, fieldPath, errors) => {
   if (typeof value !== 'boolean')
@@ -649,18 +660,56 @@ const validateSelection = makeValidator(
   },
 );
 
+// ---- kept tasks of a trim (shared-store addition, 2026-12-04) -----------------------------------
+
+/**
+ * One trim of a batch (his `trim` command): the run that decided it, the settings it used and the task ids it KEPT.
+ * His own tasks file lists the ids a trim dropped and removes them; the shared store keeps the full tasks file and
+ * records the kept ids here, so the full bank and the trimmed bank both rebuild from one copy (keptbank.js).
+ */
+const KEPT_TRIM = createShapeCheck({
+  run_id: createStringCheck({ pattern: SAFE_SEGMENT, hint: 'must be a run id usable in a file name' }),
+  threshold: createNumberCheck({ min: 1, max: 5 }),
+  min_per_batch: createNumberCheck({ min: LIMITS.minScenarios, whole: true }),
+  date: checkDay,
+  kept: createArrayCheck(checkTaskId, { min: LIMITS.minScenarios }),
+});
+
+/**
+ * kept-<batch>.json: { format_version, skill, batch, trims: [{ run_id, threshold, min_per_batch, date, kept }] }, the
+ * latest trim last. context: { skill, batch } the folder and file name, { tasks } the parsed tasks file of the batch.
+ */
+const validateKept = makeValidator(
+  { skill: checkSkillName, batch: checkBatchName, trims: createArrayCheck(KEPT_TRIM, { min: 1 }) },
+  {},
+  (file, context, errors) => {
+    if (context.skill !== undefined && file.skill !== context.skill)
+      errors.push(`skill: "${file.skill}" does not match the folder "${context.skill}"`);
+    if (context.batch !== undefined && file.batch !== context.batch)
+      errors.push(`batch: "${file.batch}" does not match the file name, which says "${context.batch}"`);
+    const known = context.tasks ? new Set(context.tasks.scenarios.map((s) => s.id)) : null;
+    file.trims.forEach((trim, index) => {
+      for (const id of findDuplicates(trim.kept)) errors.push(`trims[${index}].kept: task "${id}" is listed twice`);
+      if (trim.kept.length < trim.min_per_batch)
+        errors.push(`trims[${index}].kept: ${trim.kept.length} kept, fewer than min_per_batch ${trim.min_per_batch}`);
+      for (const id of known ? trim.kept.filter((k) => !known.has(k)) : [])
+        errors.push(`trims[${index}].kept: "${id}" is not a task of the batch`);
+    });
+  },
+);
+
 // ---- the manifest of the committed baseline files ---------------------------------------------
 
 // Every key is the path of one baseline file below bench/baselines/, and nothing else is a key.
 const MANIFEST_KEY =
-  /^[a-z0-9][a-z0-9-]{0,127}\/(?:rules|selection|tasks-[a-z0-9][a-z0-9-]{0,127}(?:\.buckets)?)\.json$/;
+  /^[a-z0-9][a-z0-9-]{0,127}\/(?:rules|selection|tasks-[a-z0-9][a-z0-9-]{0,127}(?:\.buckets)?|kept-[a-z0-9][a-z0-9-]{0,127})\.json$/;
 
 const validateManifest = makeValidator(
   {
     files: createRecordCheck(
       checkSha256Hex,
       MANIFEST_KEY,
-      'must be <skill>/rules.json, <skill>/selection.json, <skill>/tasks-<batch>.json or <skill>/tasks-<batch>.buckets.json',
+      'must be <skill>/rules.json, <skill>/selection.json, <skill>/tasks-<batch>.json, <skill>/tasks-<batch>.buckets.json or <skill>/kept-<batch>.json',
     ),
   },
   {
@@ -689,6 +738,7 @@ const VALIDATORS = Object.freeze({
   buckets: validateBuckets,
   manifest: validateManifest,
   selection: validateSelection,
+  kept: validateKept,
 });
 
 class FormatError extends Error {
@@ -731,6 +781,7 @@ module.exports = {
   validateBuckets,
   validateManifest,
   validateSelection,
+  validateKept,
   MIN_SELECTION_EACH,
   MANIFEST_KEY,
   loadChecked,
