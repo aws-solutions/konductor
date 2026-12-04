@@ -43,8 +43,8 @@ export function PageHeaderActions<Id extends string>({
   /**
    * The goal of the run and the control that starts or stops it, which `App`
    * builds from the Run view's controller. It shows only while that view is
-   * the one on show: a
-   * control that starts a run belongs beside the run it would be watched on.
+   * the one on show: a control that starts a run belongs beside the run it
+   * would be watched on.
    */
   runControls?: ReactNode;
   focusRequest?: number;
