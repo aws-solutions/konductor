@@ -7,7 +7,7 @@
 // result is given (--selection FILE). Only skills are checked: an agent, SOP, context or steering name is refused.
 // Two providers: the stub (a stub- run id, spends nothing) and the paid kiro provider (kppaid.js: quick depth only, a
 // credit cap checked before every call, a signed-off frozen baseline, and a free --dry-run). A baseline read from any
-// folder other than bench/cap/baselines (--baselines DIR) is a draft: its record can never open the whole-skill call.
+// folder other than bench/baselines (--baselines DIR) is a draft: its record can never open the whole-skill call.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -118,7 +118,7 @@ function paidOf(opts, provider) {
 /** The command: parses flags, runs runKeepPrune (or the free --dry-run plan) and prints the record table (or --json). */
 function cmdKeepPrune(opts) {
   const name = val(opts.skill);
-  if (!name) throw new Error('--skill NAME is required (a skill with a baseline under bench/cap/baselines, or --baselines DIR)');
+  if (!name) throw new Error('--skill NAME is required (a skill with a baseline under bench/baselines, or --baselines DIR)');
   const runId = val(opts.run);
   if (!runId) throw new Error('--run ID is required (stub-<name> on the stub)');
   const reps = val(opts.replicates);

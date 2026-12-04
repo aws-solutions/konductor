@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The drafted pilot baselines of the skill keep-or-prune restart (bench/cap/baseline-drafts): five skills, each with
 // rules, two batches of 8 tasks and a selection set, checked by the same verifier as the frozen baselines. Drafts are
-// not frozen: no run reads them until a person signs them off and they move to bench/cap/baselines. No model, no spend.
+// not frozen: no run reads them until a person signs them off and they move to bench/baselines. No model, no spend.
 'use strict';
 
 const test = require('node:test');

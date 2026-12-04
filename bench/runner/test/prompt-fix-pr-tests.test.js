@@ -81,7 +81,7 @@ test('skillpr-433-pilot: 4 frozen selection requests (2 load, 2 none) on pass 9 
   // Every cell's task is one cap select --write-tasks makes from the skill's frozen set, and the kinds are 2 load and 2 none.
   const kinds = [];
   for (const s of selectionSkills(m)) {
-    const set = JSON.parse(fs.readFileSync(path.join(__dirname, '../../cap/baselines', s, 'selection.json'), 'utf8'));
+    const set = JSON.parse(fs.readFileSync(path.join(__dirname, '../../baselines', s, 'selection.json'), 'utf8'));
     const made = new Map(writeTasks({ name: s, set, dir: tmp() }).map((t) => [t.taskId, t.query.expect]));
     for (const cell of m.cells.filter((x) => x.selection === s && x.arm === 'skillpr-433')) { assert.ok(made.has(cell.task), cell.task); kinds.push(made.get(cell.task)); }
   }

@@ -7,7 +7,7 @@
 //                     --stub-behaviour fake, a fake model picks a skill from each request and the tree's skill index
 //   --from-run DIR    scores a finished bench run of the selection tasks (results already paid for and approved)
 //   --write-tasks DIR writes the selection tasks for a later run; running them is a paid run the owner approves first
-// --baselines DIR reads a draft folder (bench/cap/baseline-drafts) in place of bench/cap/baselines; any other folder's
+// --baselines DIR reads a draft folder (bench/cap/baseline-drafts) in place of bench/baselines; any other folder's
 // requests are a draft, so the result can never open the whole-skill call.
 
 const fs = require('node:fs');

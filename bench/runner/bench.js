@@ -382,8 +382,8 @@ const USAGE = `Usage:
   node bench/runner/bench.js cap baseline-freeze --from DIR --skill NAME [--to DIR] [--signoffs FILE] [--repo-root DIR]
        (the keep-or-prune check at a quick and a deep depth under Michael Lin's copied rules; writes DIR/<run>/records/NAME.json with both verdicts side by side. Free on the stub;
        the kiro provider is paid (quick depth, every call counted at 15 credits against the cap, a frozen baseline signed off for its bytes; its dry run is free and prints the call count).
-       A baselines folder other than bench/cap/baselines is a draft, and its results are labelled draft. baseline-sign records the owner's sign-off of a draft folder's exact bytes; baseline-freeze
-       moves a signed draft into bench/cap/baselines and merges its MANIFEST.json, and refuses without that sign-off. Both free)
+       A baselines folder other than bench/baselines is a draft, and its results are labelled draft. baseline-sign records the owner's sign-off of a draft folder's exact bytes; baseline-freeze
+       moves a signed draft into bench/baselines and merges its MANIFEST.json, and refuses without that sign-off. Both free)
   node bench/runner/bench.js cap units [--kind agent|sop|context] [--coverage FILE] [--out FILE] [--repo-root DIR] [--json] [--list]
   node bench/runner/bench.js cap unit-stage --kind agent|sop|context --unit NAME --run stub-ID [--out DIR] [--provider stub] [--delegation FILE] [--repo-root DIR]
   node bench/runner/bench.js cap unit-stage --kind agent|sop|context --unit NAME --provider kiro --run ID --cap N --ledger FILE --work DIR [--depth quick] [--model M] [--judges A,B,C] [--baselines DIR] [--controls-only] [--role-line] [--out DIR] [--kiro-bin PATH] [--kiro-sha HEX] [--auth-db PATH] [--repo-root DIR] [--dry-run]

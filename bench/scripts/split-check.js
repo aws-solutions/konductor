@@ -9,7 +9,7 @@
 //
 //   node bench/scripts/split-check.js [--repo DIR] [--skills-dir DIR] [--baselines DIR] [--skill a,b] [--json]
 //
-// --repo is a tree with skills/ and bench/cap/baselines/ (default: this checkout). Exit 1 when a quote is missing
+// --repo is a tree with skills/ and bench/baselines/ (default: this checkout). Exit 1 when a quote is missing
 // from the unit or a skill cannot be read, 0 otherwise. A moved quote is reported and does not fail.
 
 const fs = require('node:fs');
@@ -70,7 +70,7 @@ function main(argv) {
   const repo = path.resolve(flag('--repo') ?? REPO);
   const results = checkAll({
     skillsDir: path.resolve(flag('--skills-dir') ?? path.join(repo, 'skills')),
-    baselinesDir: path.resolve(flag('--baselines') ?? path.join(repo, 'bench', 'cap', 'baselines')),
+    baselinesDir: path.resolve(flag('--baselines') ?? path.join(repo, 'bench', 'baselines')),
     only: flag('--skill')?.split(','),
   });
   console.log(argv.includes('--json') ? JSON.stringify(results, null, 2) : render(results));

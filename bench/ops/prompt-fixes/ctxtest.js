@@ -110,7 +110,7 @@ function spec(ct, base, name, m = M()) {
 const scenarioOf = (task) => `bench/scenarios/${task.split('-')[0]}`;
 
 /**
- * A selection cell (`selection: SKILL`) runs one request of the skill's frozen selection set (bench/cap/baselines/SKILL/selection.json)
+ * A selection cell (`selection: SKILL`) runs one request of the skill's frozen selection set (bench/baselines/SKILL/selection.json)
  * as the task `cap select --write-tasks` writes for it, stopped at the first skill load. These are the skill of a cell's task, or '-'
  * for a pack task, and the skills whose tasks the test writes.
  */

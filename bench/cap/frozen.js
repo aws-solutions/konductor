@@ -23,7 +23,7 @@ const { verifyBaselines, MANIFEST_NAME } = require('./baselineverify.js');
 const { subjectManifest } = require('./subjectunit.js');
 
 const CAP_DIR = __dirname;
-const BASELINES_DIR = path.join(CAP_DIR, 'baselines');
+const BASELINES_DIR = path.join(CAP_DIR, '..', 'baselines');
 const CONTROLS_DIR = path.join(CAP_DIR, 'controls');
 const CONVENTION = 'convention-control';
 const TASKS_FILE = /^tasks-(.+)\.json$/;
@@ -94,7 +94,7 @@ function statusOf(b, manifest, skillsDir) {
  * @param {object} o
  * @param {string} o.name the skill (or the old name of a renamed or folded skill)
  * @param {string} o.skillsDir the skills/ folder of the tree under test
- * @param {string} [o.dir] the baselines folder (default bench/cap/baselines)
+ * @param {string} [o.dir] the baselines folder (default bench/baselines)
  * @returns {object} { name, skill: { name, text, sha256 }, unit, batches, bWaiting, staleWhy, identity, identityWhy,
  *   recorded: { legacy, unitSha256, source }, selection, manifestSha256 }. `unit` is today's subject manifest;
  *   `bWaiting` lists batches whose reading B waits (stale rules or tasks); `selection` is { set, sha256 } for a frozen

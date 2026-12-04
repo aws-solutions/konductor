@@ -45,7 +45,7 @@ function makeStale(dir, skill) {
 function rig() {
   const root = tmp();
   const drafts = copyFolder(path.join(CAP, 'baseline-drafts'), path.join(root, 'drafts'), [SKILL, 'verification']);
-  const frozen = copyFolder(path.join(CAP, 'baselines'), path.join(root, 'frozen'), ['frontend-review', SKILL]);
+  const frozen = copyFolder(path.join(CAP, '..', 'baselines'), path.join(root, 'frozen'), ['frontend-review', SKILL]);
   makeStale(frozen, SKILL);
   return { root, drafts, frozen, signoffs: path.join(root, 'signoffs.json'), out: path.join(root, 'out') };
 }
@@ -79,7 +79,7 @@ test('cap select reads a draft folder: the result is a draft, and it keeps the w
   assert.ok(kp.wholeSkill.why.some((w) => /draft folder/.test(w)), kp.wholeSkill.why.join('; '));
 });
 
-test('the commands label any --baselines folder other than bench/cap/baselines as draft, and --write-tasks reads it', (t) => {
+test('the commands label any --baselines folder other than bench/baselines as draft, and --write-tasks reads it', (t) => {
   const r = rig();
   t.after(() => fs.rmSync(r.root, { recursive: true, force: true }));
   const opts = { skill: SKILL, 'repo-root': REPO, baselines: r.drafts, out: r.out };

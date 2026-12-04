@@ -85,14 +85,14 @@ test('the free dry run prints the call count by section and the cap check, and m
   const r = rig();
   t.after(() => fs.rmSync(r.root, { recursive: true, force: true }));
   const opts = { skill: SKILL, 'repo-root': REPO, baselines: r.frozen, signoffs: r.signoffs, out: r.base.outDir, run: 'kp-skill', provider: 'kiro', cap: '3600', ledger: r.paid.ledger, work: r.paid.workDir, 'dry-run': true };
-  // The rig's frozen folder stands in for bench/cap/baselines, so the plan is called directly with draft false.
+  // The rig's frozen folder stands in for bench/baselines, so the plan is called directly with draft false.
   const out = withLog(r, () => printed(() => printSkillPlan({ ...r.base, paid: { ...r.paid, cap: 7200 }, draft: false })));
   assert.match(out, /dry run, no call made: verification at quick depth/);
   assert.match(out, /the skill: 240 calls, 0 cached \(free\), 240 new, 3,600 counted/, out);
   assert.match(out, /convention control: \d+ calls/);
   assert.match(out, /at most 7,200 counted credits; cap 7,200.*: fits/);
   assert.doesNotMatch(out, /would stop/);
-  // The command labels any folder other than bench/cap/baselines draft, and a paid run would refuse it.
+  // The command labels any folder other than bench/baselines draft, and a paid run would refuse it.
   const draft = withLog(r, () => printed(() => cmdKeepPrune(opts)));
   assert.match(draft, /\(draft folder\)/);
   assert.match(draft, /would stop before the first call: .*draft folder/);

@@ -42,7 +42,7 @@ function pilotRepo(t) {
   const repo = path.join(root, 'repo');
   const baselinesDir = path.join(root, 'baselines');
   writePilotSkill(path.join(repo, 'skills'));
-  fs.cpSync(path.join(REPO, 'bench', 'cap', 'baselines', PILOT), path.join(baselinesDir, PILOT), { recursive: true });
+  fs.cpSync(path.join(REPO, 'bench', 'baselines', PILOT), path.join(baselinesDir, PILOT), { recursive: true });
   const files = {};
   for (const f of fs.readdirSync(path.join(baselinesDir, PILOT)).sort()) files[`${PILOT}/${f}`] = require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(baselinesDir, PILOT, f))).digest('hex');
   fs.writeFileSync(path.join(baselinesDir, 'MANIFEST.json'), JSON.stringify({ format_version: 1, files }));

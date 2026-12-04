@@ -193,7 +193,7 @@ function wholeSkillGate({ selection, unitSha256 = null, staleWhy, identityWhy, d
  * @param {object|null} [o.baseline] { manifestSha256, legacy, unitSha256, source, staleWhy } from the frozen baseline
  * @param {object|null} [o.identity] { name, replacedBy, how, approvedBy, why } for a renamed or folded skill
  * @param {object|null} [o.selection] the separate selection result, or null when none was measured
- * @param {string|null} [o.draftWhy] why the baseline is a draft (read outside bench/cap/baselines); it keeps wholeSkill NO DATA
+ * @param {string|null} [o.draftWhy] why the baseline is a draft (read outside bench/baselines); it keeps wholeSkill NO DATA
  * @param {object|null} [o.quick] the quick block; [o.deep] the deep block (either may be null when not run)
  * @param {object} [o.scope] { kind: skill | section | rule, id, lines }
  * @param {string} [o.createdAt] ISO time

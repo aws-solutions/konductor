@@ -20,8 +20,8 @@ const { minCounted } = require('./labels.js');
 /** The line the with arm reads ahead of the skill's text. */
 const SKILL_FRAME = 'The skill below is loaded for this request. Follow it.';
 
-/** The reason a result read from `dir` is a draft: any folder other than bench/cap/baselines. */
-const draftWhy = (dir) => `the baseline is read from a draft folder (${dir}), not bench/cap/baselines: a draft result is never a verdict`;
+/** The reason a result read from `dir` is a draft: any folder other than bench/baselines. */
+const draftWhy = (dir) => `the baseline is read from a draft folder (${dir}), not bench/baselines: a draft result is never a verdict`;
 
 /** True when `dir` is not the frozen baselines folder; the commands label such a run draft. */
 const isDraftDir = (dir) => path.resolve(dir) !== BASELINES_DIR;

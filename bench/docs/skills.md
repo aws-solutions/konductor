@@ -132,7 +132,7 @@ node bench/runner/bench.js cap keep-prune --skill plan-review --run stub-pilot -
 ```
 
 A record turns stale, and says NO DATA, when the skill's files change after its baseline was frozen. Frozen
-baselines live in `bench/cap/baselines/`, hashed in its `MANIFEST.json`.
+baselines live in `bench/baselines/`, hashed in its `MANIFEST.json`.
 
 > [!IMPORTANT]
 > **Common mistakes.** Stub numbers are not results. A forced-load gain is not a reason to keep a whole skill.

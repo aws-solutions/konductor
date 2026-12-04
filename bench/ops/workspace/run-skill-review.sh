@@ -10,7 +10,7 @@
 #   bash bench/ops/workspace/run-skill-review.sh --cap-credits 150    # PAID: the cap is a required, explicit number
 #
 # It calls only the pinned kiro-cli (bench/ops/lib.sh, SHA-256 checked), holds the heavy lock while it spends, and writes
-# the reviewed drafts to $KP_REVIEW_WORK/reviewed, never into bench/cap/baseline-drafts or bench/cap/baselines, so the
+# the reviewed drafts to $KP_REVIEW_WORK/reviewed, never into bench/cap/baseline-drafts or bench/baselines, so the
 # signed bytes stay as signed. A rerun resumes after the last finished call. Env: KP_REVIEW_WORK (default
 # /var/tmp/konductor-skill-review), KP_HEAVY_LOCK (default /var/tmp/konductor-heavy.lock).
 set -euo pipefail
