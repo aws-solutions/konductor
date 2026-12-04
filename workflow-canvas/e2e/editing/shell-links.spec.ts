@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Locator } from '@playwright/test';
 import { expectNoAccessibilityViolations } from '../support/accessibility';
+import { holdChecks } from '../support/check-hold';
 import { expect, test } from '../support/editing-fixtures';
 import type { DesignerPage } from '../support/designer-page';
 
@@ -398,4 +399,26 @@ test('the keyboard path links, saves and reloads', async ({ designer }) => {
   await designer.expectStatus('Saved');
   await designer.page.reload();
   await expect(dataEdge(designer, 'design')).toBeVisible();
+});
+
+test('keeps Linked over the valid check of the draft it made', async ({
+  designer,
+}) => {
+  const dialog = designer.page.getByTestId('link-output-dialog');
+  const pill = designer.page.getByTestId('yaml-check-status');
+  const live = designer.page.getByTestId('designer-live');
+  const checks = await holdChecks(designer.page);
+
+  await dragLink(designer, 'draft', 'review');
+  await dialog.getByRole('textbox', { name: 'Output name' }).fill('design');
+  await dialog.getByRole('textbox', { name: 'Output path' }).fill('DESIGN.md');
+  await dialog
+    .getByRole('button', { name: 'Link output', exact: true })
+    .click();
+  await expect(live).toHaveText('Linked draft.design to review.');
+  await expect(pill).toHaveAttribute('data-check', 'pending');
+  checks.release();
+
+  await expect(pill).toHaveAttribute('data-check', 'valid');
+  await expect(live).toHaveText('Linked draft.design to review.');
 });
