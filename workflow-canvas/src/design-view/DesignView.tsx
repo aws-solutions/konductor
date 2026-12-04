@@ -125,6 +125,12 @@ interface LinkRequest {
  * the same draft, so every change to a draft the writer cannot write yet is
  * a step of its own.
  */
+// Who a live-region hold is for: a draft and the text its check reads.
+interface Hold {
+  readonly draft: object;
+  readonly text: string;
+}
+
 const sameStep = (one: RestorePoint, other: RestorePoint) =>
   one.text !== undefined || other.text !== undefined
     ? one.text === other.text
@@ -384,6 +390,9 @@ export function DesignView({
   // too: it has no text of its own, and the step goes on showing the newest
   // text a save could write, which is what the pane and the check read.
   const shown = history.point.shown;
+  // The text the check reads for the draft on the page, which a hold names.
+  const textNow = useRef('');
+  textNow.current = written ?? shown;
   useEffect(() => {
     record({
       ...(written === undefined ? {} : { text: written }),
@@ -461,24 +470,26 @@ export function DesignView({
   const [paramOpens, setParamOpens] = useState(0);
   const [checkOpens, setCheckOpens] = useState(0);
   const [announcement, setAnnouncement] = useState({ text: '', count: 0 });
-  // The draft a field error or a refusal was announced against. The check
-  // still answering that draft cannot replace the words. A hold answers one
-  // check and goes with the draft: Undo and Redo bring back the very draft an
-  // earlier hold was for, and their check is their only answer.
-  const heldFor = useRef<object | undefined>(undefined);
+  // The draft a field error or a refusal was announced against, with the
+  // text the check reads for it. The check of that text cannot replace the
+  // words. A hold answers one check and goes with the draft or the text:
+  // Undo and Redo bring back the very draft an earlier hold was for, and a
+  // raw edit changes the text under the same draft, and the check of either
+  // is its only answer.
+  const heldFor = useRef<Hold | undefined>(undefined);
   const announceHeld = useCallback((text: string, draft: object) => {
-    heldFor.current = draft;
+    heldFor.current = { draft, text: textNow.current };
     setAnnouncement(({ count }) => ({ text, count: count + 1 }));
   }, []);
   useEffect(() => {
-    if (heldFor.current !== state.draft) heldFor.current = undefined;
+    if (heldFor.current?.draft !== state.draft) heldFor.current = undefined;
   }, [state.draft]);
   // An edit that says what it did, a stage added, moved or deleted or a link
   // drawn or removed, is answered by those words. `Flow valid` from the check
   // of the draft it made adds nothing, so it does not replace them; a check
   // that finds a problem is still said.
   const editSaid = useRef<object | undefined>(undefined);
-  const saidFor = useRef<object | undefined>(undefined);
+  const saidFor = useRef<Hold | undefined>(undefined);
   const announceEdit = useCallback(
     (text: string) => {
       editSaid.current = state.draft;
@@ -490,7 +501,9 @@ export function DesignView({
     const edited =
       editSaid.current !== undefined && editSaid.current !== state.draft;
     if (edited) editSaid.current = undefined;
-    saidFor.current = edited ? state.draft : undefined;
+    saidFor.current = edited
+      ? { draft: state.draft, text: textNow.current }
+      : undefined;
   }, [state.draft]);
   const findingsRef = useRef<HTMLDivElement>(null);
   const [linkMessage, setLinkMessage] = useState<string>();
@@ -592,7 +605,7 @@ export function DesignView({
     const edited = editedField.current;
     editedField.current = undefined;
     if (edited !== undefined && failingFields.has(edited)) {
-      heldFor.current = state.draft;
+      heldFor.current = { draft: state.draft, text: textNow.current };
     }
   }, [failingFields, state.draft]);
   const announcedNameFailure = useRef(false);
@@ -666,6 +679,8 @@ export function DesignView({
   const checkIsOfDraft = draft.text === (written ?? shown);
   useEffect(() => {
     if (!checkIsOfDraft) return;
+    const isHeld = (hold: Hold | undefined) =>
+      hold?.draft === state.draft && hold.text === draft.text;
     if (!SETTLED_CHECKS.has(draft.status)) {
       announcedCheck.current = undefined;
       return;
@@ -676,22 +691,24 @@ export function DesignView({
     // A held check is not spoken, so it is not the last thing said: the
     // next run of this effect, such as the edit that fixes the field, says
     // the status even when no new check started.
-    if (heldFor.current === state.draft) {
+    if (isHeld(heldFor.current)) {
       heldFor.current = undefined;
       announcedCheck.current = undefined;
       return;
     }
-    if (saidFor.current === state.draft) {
+    heldFor.current = undefined;
+    if (isHeld(saidFor.current)) {
       saidFor.current = undefined;
       if (draft.status === 'valid') {
         announcedCheck.current = undefined;
         return;
       }
     }
+    saidFor.current = undefined;
     if (announcedCheck.current === checkWords) return;
     announcedCheck.current = checkWords;
     setAnnouncement(({ count }) => ({ text: checkWords, count: count + 1 }));
-  }, [checkIsOfDraft, checkWords, draft.status, state.draft]);
+  }, [checkIsOfDraft, checkWords, draft.status, draft.text, state.draft]);
   const announcedCheckFailure = useRef<string | undefined>(undefined);
   useEffect(() => {
     const failure = checkFieldFailure ?? doneWhenFailure;
