@@ -5418,6 +5418,55 @@ fn stopping_the_server_ends_the_live_session_and_the_run_reads_halted() {
     );
 }
 
+/// A run that says `running` with a dead owner, whose session lost its leader and has a member that ignores `TERM`, is
+/// settled by a read of the run: the member is ended through the marker, the run reads halted, and the read returns within
+/// the grace period (1 second here) and some slack (it is the one wait of the sweep, because the group step has
+/// nothing to wait for when the leader is gone).
+#[cfg(target_os = "linux")]
+#[test]
+fn the_canvas_settles_a_run_whose_session_lost_its_leader() {
+    let _serial = one_at_a_time();
+    let session = common::leaderless::Leaderless::start("canvas-leaderless");
+    let f = signed_in();
+    let run_id = dead_run(f.project.path());
+    let mut store = FileRunStore::open(f.project.path()).unwrap();
+    let mut run = run_state(f.project.path(), &run_id);
+    run.session_group = Some(session.group.clone());
+    store.write_state(&run_id, &run.to_text()).unwrap();
+    assert!(session.member_runs());
+    // A server that nobody set gives the settle grace period, which is shorter than the one of a start.
+    assert_eq!(
+        f.server.as_ref().unwrap().settle_grace_ms(),
+        workflow_adapters::canvas::SETTLE_GRACE_MS
+    );
+    f.server.as_ref().unwrap().set_settle_grace_ms(1000);
+    let log = f.server.as_ref().unwrap().capture_log();
+
+    let asked = Instant::now();
+    let reply = call(&f, "GET", &format!("/api/runs/{run_id}"), None);
+    let took = asked.elapsed();
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    let answered = reply.json().get("run").cloned().unwrap();
+    assert_eq!(
+        answered.get("status").and_then(Json::as_str),
+        Some("halted")
+    );
+    assert!(!session.member_runs(), "the member was left running");
+    // The member ignores `TERM`, so the sweep could not end it before the grace period (1 second) was over. No upper
+    // bound on the time is asserted: how long a busy host takes is not what this test is about.
+    assert!(took >= Duration::from_millis(900), "{took:?}");
+    // What the sweep did is in the log of the server, not only in the run that reads halted.
+    let lines = log.lock().unwrap().clone();
+    assert!(
+        lines.iter().any(|line| line.contains(&format!(
+            "left 1 process(es) that still carried the session marker (process group {})",
+            session.group.pgid
+        ))),
+        "{lines:?}"
+    );
+    assert_eq!(run_state(f.project.path(), &run_id).session_group, None);
+}
+
 #[test]
 fn a_session_that_starts_in_the_gap_between_two_stages_is_ended_too() {
     let _serial = one_at_a_time();

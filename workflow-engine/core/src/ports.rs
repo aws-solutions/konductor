@@ -225,13 +225,25 @@ pub struct EndedMember {
     pub name: String,
 }
 
+/// A process that carries a launch's marker, is not in the recorded group and was not signalled. `started_ms` is the
+/// time it started, in milliseconds since the Unix epoch, when the system could say.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LeftMember {
+    pub pid: u32,
+    pub name: String,
+    pub started_ms: Option<u64>,
+}
+
 /// What the search for the members of a group by their marker did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MemberEnd {
-    /// The search ran. `ended` lists the processes that carried the marker and were ended. `unreadable` counts the
-    /// processes of this user whose environment could not be read, which were therefore not checked and not touched.
+    /// The search ran. `ended` lists the processes that carried the marker and were ended. `left` lists the processes
+    /// that carry it, are not in the recorded group and were not signalled, because the launcher was not told to end
+    /// such processes. `unreadable` counts the processes of this user whose environment could not be read, which were
+    /// therefore not checked and not touched.
     Ended {
         ended: Vec<EndedMember>,
+        left: Vec<LeftMember>,
         unreadable: usize,
     },
     /// The search ran and could not end every process that carries the marker. The text says why.
@@ -274,13 +286,15 @@ pub trait ProcessLauncher {
     /// in the group.
     fn end_group(&mut self, group: &ProcessGroup) -> Result<(), String>;
 
-    /// Ends every process of this user that carries `marker` in its environment, whatever its group: the members of a
-    /// group whose leader has ended, and a member that left the group. `marker` has passed [`is_marker`]. It sends a
-    /// terminate signal, waits the grace period, then kills what is left. A process whose environment cannot be read is
-    /// never signalled, and is counted. A caller that stops a run that is still live does not call this; only the sweep
-    /// of a run whose owner is dead does ([`crate::runner::sweep_abandoned`]).
-    fn end_members(&mut self, marker: &str) -> MemberEnd {
-        let _ = marker;
+    /// Ends the processes of this user that carry `marker` in their environment and are still in the process group
+    /// `pgid`, which is the case of a group whose leader has ended. A process that carries the marker but left the group
+    /// (a daemon, a tmux server, a build daemon) is not signalled: it is reported in [`MemberEnd::Ended::left`], unless
+    /// the launcher was told to end such processes too. `marker` has passed [`is_marker`]. It sends a terminate signal,
+    /// waits the grace period, then kills what is left. A process whose environment cannot be read is never signalled,
+    /// and is counted. A caller that stops a run that is still live does not call this; only the sweep of a run whose
+    /// owner is dead does ([`crate::runner::sweep_abandoned`]).
+    fn end_members(&mut self, marker: &str, pgid: u32) -> MemberEnd {
+        let _ = (marker, pgid);
         MemberEnd::NotCovered(
             "this launcher cannot find the members of a session by marker".to_string(),
         )

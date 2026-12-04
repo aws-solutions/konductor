@@ -23,6 +23,12 @@ workflow-core = { path = "../core" }
 [target.'cfg(unix)'.dependencies]
 libc = "=0.2.189"
 
+# Safe wrappers for `pidfd_open` and `pidfd_send_signal`, so a process found by its marker is signalled through a handle
+# that pins it, and a pid that is reused cannot receive the signal. Linux only, no libc backend. The same version as the
+# CLI's lock file.
+[target.'cfg(target_os = "linux")'.dependencies]
+rustix = { version = "=1.1.6", default-features = false, features = ["process", "std"] }
+
 # The test oracle that reads agent front matter as YAML 1.2 with anchors and aliases resolved. The same version as the
 # core crate's, so the lock file gains no package.
 [dev-dependencies]
