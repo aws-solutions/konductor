@@ -310,6 +310,30 @@ function dropStaleLease(home, sessionId) {
 const NO_GIT_NOTE = 'This folder is not a git repository.';
 const withNoGitNote = (t) => ({ ...t, prompt: `${t.prompt}\n\n${NO_GIT_NOTE}` });
 
+/**
+ * One exec record for a run of one or more turns: the last turn's exit code and error, a timeout or credit-limit hit in any turn, summed wall clock,
+ * the per-run credit limit fields (`spent` is the credits the turns used) and, for fresh-session tasks, the session list.
+ */
+function combineTurns({ execs, ctx, spent, soft, fresh, startedAt }) {
+  const last = execs[execs.length - 1];
+  const over = ctx.runCreditLimit != null && spent > ctx.runCreditLimit;
+  return {
+    exitCode: last.exitCode,
+    timedOut: execs.some((e) => e.timedOut),
+    creditLimitHit: execs.some((e) => e.creditLimitHit),
+    creditEstimate: execs.find((e) => e.creditLimitHit)?.creditEstimate ?? null,
+    creditMeasured: execs.find((e) => e.creditLimitHit || (e.stopped && e.stopped.reason !== 'end_turn'))?.creditMeasured ?? null,
+    ...(ctx.runCreditLimit == null ? {} : { creditLimit: ctx.runCreditLimit, creditOvershoot: over ? spent - ctx.runCreditLimit : null }),
+    ...(soft && ctx.runCreditLimit != null ? { creditLimitMode: 'soft', ...(over ? { creditLimitWarning: `per-run credit limit ${ctx.runCreditLimit} passed at ${spent.toFixed(3)} credits (soft mode: the run was not stopped)` } : {}) } : {}),
+    stopped: execs.map((e) => e.stopped).find((x) => x && x.reason !== 'end_turn') ?? null,
+    tamperedFiles: execs.flatMap((e) => e.tamperedFiles ?? []),
+    wallClockMs: execs.reduce((n, e) => n + (e.wallClockMs ?? 0), 0),
+    error: last.error ?? null,
+    startedAt,
+    ...(fresh.length ? { sessions: execs.map((e, i) => e.session ?? sessionEntry(e, i + 1, null)), sessionsPlanned: fresh.length + 1 } : {}),
+  };
+}
+
 async function runTurns({ harness, arm, task, config, ctx, cwd, env, iso, outDir, stdioDir = null, conv, startedAt, plantRun = null, home = null }) {
   const noGit = !task.real && !arm.plant && !fs.existsSync(path.join(cwd, '.git'));
   const fresh = task.freshSessions ?? [];
@@ -395,23 +419,7 @@ async function runTurns({ harness, arm, task, config, ctx, cwd, env, iso, outDir
       concatTurnFiles(outDir, 'stderr.txt', stderrFile, turn);
     }
   }
-  const last = execs[execs.length - 1];
-  const over = ctx.runCreditLimit != null && spent > ctx.runCreditLimit;
-  return {
-    exitCode: last.exitCode,
-    timedOut: execs.some((e) => e.timedOut),
-    creditLimitHit: execs.some((e) => e.creditLimitHit),
-    creditEstimate: execs.find((e) => e.creditLimitHit)?.creditEstimate ?? null,
-    creditMeasured: execs.find((e) => e.creditLimitHit || (e.stopped && e.stopped.reason !== 'end_turn'))?.creditMeasured ?? null,
-    ...(ctx.runCreditLimit == null ? {} : { creditLimit: ctx.runCreditLimit, creditOvershoot: over ? spent - ctx.runCreditLimit : null }),
-    ...(soft && ctx.runCreditLimit != null ? { creditLimitMode: 'soft', ...(over ? { creditLimitWarning: `per-run credit limit ${ctx.runCreditLimit} passed at ${spent.toFixed(3)} credits (soft mode: the run was not stopped)` } : {}) } : {}),
-    stopped: execs.map((e) => e.stopped).find((x) => x && x.reason !== 'end_turn') ?? null,
-    tamperedFiles: execs.flatMap((e) => e.tamperedFiles ?? []),
-    wallClockMs: execs.reduce((n, e) => n + (e.wallClockMs ?? 0), 0),
-    error: last.error ?? null,
-    startedAt,
-    ...(fresh.length ? { sessions: execs.map((e, i) => e.session ?? sessionEntry(e, i + 1, null)), sessionsPlanned: fresh.length + 1 } : {}),
-  };
+  return combineTurns({ execs, ctx, spent, soft, fresh, startedAt });
 }
 
 // A change to the real installs directory invalidates the run, whatever the agent reported. The spend stays recorded.
