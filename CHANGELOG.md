@@ -105,7 +105,7 @@ reference.
   `library/k-context-gathering`, `library/k-pre-cr-critique`, `library/k-plan` and `library/k-verify`. The Library
   lists each ported SOP as ready, and eight more as planned with a line saying what each waits for. The engine still
   refuses their later keys because it validates at the first slice. `k-verify` is the first with
-  `intent.accept[].run` checks, which stop the run when the build, the tests or lint fail.
+  `intent.accept[].run` checks, which halt the run on the build, test or lint status the stage reports for itself.
 - `library/k-code-cleanup` stays a planned Library row: it edits source, and nothing yet holds a run to the files it
   may change.
 

@@ -79,11 +79,14 @@ const LEFT_OUT: &[(&str, &[(&str, &str)])] = &[
         VERIFY.name,
         &[(
             "5",
-            "CDK verification runs only on a project that holds CDK infrastructure code, and no key decides \
-             whether a stage runs. Its commands also run the CDK app's own code, and `cdk diff` reads a deployed \
-             stack, which the SOP will not allow until the user confirms that the app is trusted here and names the \
-             credentials; there is no key for that confirmation either. The evidence stage records the three \
-             commands as not run, with the reason, which is what the SOP's own report shape asks for.",
+            "Only the confirmed path of CDK verification is left out. `cdk synth`, `cdk ls` and `cdk diff` run the \
+             CDK app's own code, and `cdk diff` reads a deployed stack, which the SOP will not allow until the user \
+             confirms that the app is trusted here and names the credentials; there is no key for that \
+             confirmation, and an unattended run has nobody to ask. The evidence stage records the three commands \
+             as not run, with the reason, and carries the SOP's no-confirmation path, which runs no CDK command: it \
+             validates an existing `cdk.out/` template or reads the stacks and constructs, and flags any \
+             unexpected stack change. The step's \"only on a project that holds CDK code\" condition stays in \
+             prose, because no key decides whether a stage runs.",
         )],
     ),
 ];
@@ -106,6 +109,17 @@ const ASSIGNABLE: &[&str] = &[
     "k-tpm",
     "k-media-analyzer",
 ];
+
+/// What Step 5 asks for without the user's confirmation, in the words the SOP writes them. None of it runs a CDK
+/// command or reaches an AWS account, and an unattended run can never get the confirmation, so this is the only
+/// path the port would ever take and the evidence stage has to carry all of it.
+const CDK_WITHOUT_CONFIRMATION: &[&str] = &[
+    "validate an existing `cdk.out/` template if one is present, or read the stacks and constructs",
+    "flag any unexpected stack changes",
+];
+
+/// The three commands Step 5 runs only once the user has confirmed, which this port never runs.
+const CDK_COMMANDS: &[&str] = &["cdk synth", "cdk ls", "cdk diff"];
 
 /// The gates of the verification SOP: the stage, its check, and the status file the check reads.
 const GATES: &[(&str, &str, &str)] = &[
@@ -652,8 +666,9 @@ fn every_gate_the_verification_sop_forbids_proceeding_past_is_a_check() {
     let checks = accept_of(&text);
 
     // Steps 1 to 4 each forbid proceeding when their own step did not pass. A stage whose `done_when` check fails
-    // is blocked, and a blocked stage halts a sequential run, so each of those four steps becomes a check rather
-    // than a sentence a later stage has to believe.
+    // is blocked, and a blocked stage halts a sequential run, so each of those four steps halts the run on the
+    // status its own stage reported. The check greps that status line; it does not build, test or lint anything
+    // itself, so what it holds is the report and not the work.
     for (stage, id, status) in GATES {
         assert_eq!(
             done_when_of(&text, stage),
@@ -706,6 +721,66 @@ fn every_gate_the_verification_sop_forbids_proceeding_past_is_a_check() {
     // Step 6 has no gate between stages: the SOP shapes the manual report but fixes no line in it, so nothing
     // machine-checks the observation and the evidence report carries it.
     assert_eq!(done_when_of(&text, "manual"), Vec::<String>::new());
+}
+
+#[test]
+fn the_evidence_stage_carries_step_5_without_the_confirmation_the_port_cannot_ask_for() {
+    let text = port_text(&VERIFY);
+    let sop = sop_text(&VERIFY);
+    let evidence = prompt_of(&text, "evidence");
+
+    for asked in CDK_WITHOUT_CONFIRMATION {
+        assert!(
+            sop.contains(asked),
+            "the SOP asks for this without confirmation: {asked}",
+        );
+    }
+
+    // The template is the one thing a CDK project may not have, so the fallback has to be there too: a project with
+    // broken constructs and no `cdk.out/` must not reach the end of the checklist unexamined.
+    assert!(
+        evidence.contains("Where the workspace holds a `cdk.out/` template, validate it"),
+        "the evidence stage validates an existing template",
+    );
+    assert!(
+        evidence.contains("Where it holds none, read the stacks and the constructs"),
+        "the evidence stage reads the stacks and constructs when there is no template",
+    );
+    assert!(
+        evidence.contains("neither is optional"),
+        "the evidence stage does one of the two rather than mentioning them",
+    );
+    assert!(
+        evidence.contains("whether any stack change is unexpected"),
+        "the evidence stage flags unexpected stack changes, as the SOP asks",
+    );
+    assert!(
+        evidence.contains("the CDK stacks hold together"),
+        "an unresolved construct fails a checklist line rather than reaching task complete",
+    );
+
+    // None of that path runs a CDK command. The three the SOP gates on the user's confirmation are reported as not
+    // run, in the shape the SOP's own report gives a command it did not run.
+    for command in CDK_COMMANDS {
+        assert!(
+            evidence.contains(&format!("`{command}`")),
+            "the evidence stage names {command} among the commands it did not run",
+        );
+    }
+    assert!(
+        evidence.contains("were not run, and why"),
+        "the evidence stage says the three commands were not run and why",
+    );
+    for stage in stages_of(&text) {
+        let prompt = stage.prompt.clone().unwrap_or_default();
+        for command in CDK_COMMANDS {
+            assert!(
+                !prompt.contains(&format!("Run `{command}`")),
+                "no stage of {} runs {command}",
+                VERIFY.name,
+            );
+        }
+    }
 }
 
 #[test]

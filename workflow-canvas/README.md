@@ -289,8 +289,11 @@ and
 [`workflow-engine/library/k-verify.yml`](../workflow-engine/library/k-verify.yml),
 embedded by `stub-api/core/library-plan.ts` and `stub-api/core/library-verify.ts`
 and held to the file by their own drift tests. `library/k-verify` is the first
-shipped recipe with `run` checks: each one reads a one-line status file that the
-stage before it wrote, so a build, test or lint failure stops the run.
+shipped recipe with `run` checks. Each one greps a one-line status file the
+stage wrote about its own work, so the gate holds the build, test or lint status
+the stage reported, and halts the run on a reported failure. Nothing in the
+recipe runs a build, a test or a linter itself: re-running the command a stage
+recorded would mean executing a command that stage chose.
 
 The page calls `GET /api/library`, `GET /api/library/{name}` and
 `POST /api/library/{name}/copy`. The local stub serves every SOP ported so far
