@@ -68,6 +68,8 @@ pub struct FileSource {
     base: PathBuf,
     // The directories from `base` to the folder.
     folder: Vec<&'static str>,
+    // A source with no folder behind it: it reads nothing and writes nothing.
+    empty: bool,
 }
 
 impl FileSource {
@@ -77,6 +79,17 @@ impl FileSource {
         FileSource {
             base: base.to_path_buf(),
             folder: vec![".konductor", "workflows"],
+            empty: false,
+        }
+    }
+
+    /// A source with no folder behind it. It has no workflow and no prompt file, and a write is refused. A workflow
+    /// that is built into the binary is checked against it, so a `prompt_file` it names is not found.
+    pub fn empty() -> FileSource {
+        FileSource {
+            base: PathBuf::new(),
+            folder: Vec::new(),
+            empty: true,
         }
     }
 
@@ -122,6 +135,9 @@ impl FileSource {
     ) -> Result<(), WriteError> {
         if !is_name(name) {
             return Err(WriteError::Other("not a workflow name".to_string()));
+        }
+        if self.empty {
+            return Err(WriteError::Other("this source has no folder".to_string()));
         }
         let mut folder = self.base.clone();
         // The folders that this write makes: the entry of each is in its parent, which is synced too.
@@ -221,6 +237,9 @@ impl FileSource {
     }
 
     fn read_below(&self, components: &[&str]) -> Result<Option<Vec<u8>>, Skip> {
+        if self.empty {
+            return Ok(None);
+        }
         let mut path = self.base.clone();
         let steps: Vec<&str> = self
             .folder
@@ -512,5 +531,17 @@ mod tests {
             "two files with equal content are not one file"
         );
         fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn an_empty_source_has_nothing_and_refuses_a_write() {
+        let source = FileSource::empty();
+        assert_eq!(source.try_workflow_bytes("plan"), Ok(None));
+        assert_eq!(source.workflow_bytes("plan"), None);
+        assert_eq!(source.prompt_file_bytes("plan.md"), None);
+        assert!(matches!(
+            source.write_workflow("plan", b"x", true),
+            Err(WriteError::Other(_))
+        ));
     }
 }

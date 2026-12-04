@@ -26,7 +26,9 @@ has no canvas server yet.
   stops the session, because the callback that records it returns a `Result`. `trust.rs` holds the
   trust hash and its byte layout, the verdict on a `--trust` hash, and the summary the user reads before confirming.
 - `adapters` holds what touches the world: the file source and the lookup of a bare name in `.konductor/workflows/` of
-  the project and then of the home folder; the run store and the workspace lock under `.konductor/runs/` (each state
+  the project and then of the home folder and then among the workflows built into the binary (`shipped.rs`, which embeds
+  the files of `library/` and works out whether this build can read each); the run store and
+  the workspace lock under `.konductor/runs/` (each state
   write also appends the stage changes and the end of the run to `events.jsonl` in the run folder, after the state, and
   the next state write of the run completes a log that a crash cut short; the log is for display, so no decision reads
   it); an in-memory hub of console lines (`run_events.rs`), which a harness gives the lines of a session through a
