@@ -94,15 +94,20 @@ reference.
   the stub and the Rust loader both check.
 - - The canvas server answers `stage_fields` on the workflow, `listAgents` and `listRuns`, and its session reports
   `konductor_version`, `capabilities` and `limits`, so the page loads on the real server as it does on the stub.
-  `getRunEvents`, `createWorkflow` and the three operations of the workflow library are not served and are not in
-  `capabilities`, which lists 8 of the 13 operations. A run's state document keeps its `goal`, so `flow run --json`
+  `createWorkflow` and the three operations of the workflow library are not served and are not in `capabilities`,
+  which lists 9 of the 13 operations. A run's state document keeps its `goal`, so `flow run --json`
   prints it too, and a run folder is made with mode 0700 and its `state.json` with 0600; a document from before reads
   with an empty goal.
-- Six more shipped workflows ported from agent SOPs: `library/k-comprehensive-search`, `library/k-context-gathering`,
-  `library/k-code-cleanup`, `library/k-pre-cr-critique`, `library/k-plan` and `library/k-verify`. The Library lists
-  each ported SOP as ready, and seven more as planned with a line saying what each waits for. The engine still refuses
-  their later keys because it validates at the first slice. `k-verify` is the first with `intent.accept[].run`
-  checks, which stop the run when the build, the tests or lint fail.
+- Each run folder holds `events.jsonl`, a log of its stage changes and its end, and `konductor flow view` serves it
+  with the console lines of `kiro-cli` and fake sessions through `GET /api/runs/{id}/events`, a long poll that the
+  page follows. Lines are kept in memory for up to 60 seconds after a run ends, for at most 4 finished runs, and are never written to disk.
+- Five more shipped workflows ported from agent SOPs: `library/k-comprehensive-search`,
+  `library/k-context-gathering`, `library/k-pre-cr-critique`, `library/k-plan` and `library/k-verify`. The Library
+  lists each ported SOP as ready, and eight more as planned with a line saying what each waits for. The engine still
+  refuses their later keys because it validates at the first slice. `k-verify` is the first with
+  `intent.accept[].run` checks, which stop the run when the build, the tests or lint fail.
+- `library/k-code-cleanup` stays a planned Library row: it edits source, and nothing yet holds a run to the files it
+  may change.
 
 ### Changed
 

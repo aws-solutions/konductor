@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.15.1
+  version: 1.16.1
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -80,7 +80,9 @@ info:
     `createWorkflow`, which writes a new workflow file and makes it the root.
     Version 1.15.1 adds nothing: a `goal` that holds a NUL character is refused
     with 422 `bad_params`, as an empty goal is. No server could start a session
-    with such a goal, so no call that worked is refused now.
+    with such a goal, so no call that worked is refused now. Version 1.16.1
+    adds nothing: it only describes what a server does with run events, in the
+    paragraph "Run events, as a server does them", and no call changes.
 
     **Conventions**
 
@@ -317,11 +319,11 @@ info:
     the same moment.
 
     A console line is live only. Before it leaves the server, any value that
-    looks like a secret is removed from it, as from an `error`, and it is cut
-    to at most 8192 bytes of UTF-8 at a character boundary. The server keeps
-    the lines of a run in memory, at most the last 1000, and stores them
-    nowhere. It keeps them while the run is active and for 60 seconds after
-    the `at` of its `run_finished`, then drops them. So a client that was
+    looks like a secret is removed from it (the note below says which), and it
+    is cut to at most 8192 bytes of UTF-8 at a character boundary. The server
+    keeps the lines of a run in memory, at most the last 1000, and stores them
+    nowhere. It keeps them while the run is active and for up to 60 seconds
+    after its `run_finished`, then drops them. So a client that was
     following the run gets every line before `run_finished`, even the lines a
     stage printed just before it ended. After those 60 seconds, or after the
     server restarts, the run's events have no console lines. So a `seq` can
@@ -332,6 +334,23 @@ info:
     an event stream. A call needs the session token and the same `Host` and
     `Origin` checks as any `GET`, and the server holds at most one wait per
     call, of at most 25 seconds.
+
+    **Run events, as a server does them.** An answer can come before `wait`
+    seconds are up with no events and `finished` false: when the server
+    limits the calls that wait, when the client has gone, or when the server
+    is stopping. A client waits at least 1 second before it calls again after
+    such an answer. An answer holds about 1 MiB of event text at most and at
+    least one event, `next` is the `seq` of the last event in it, and
+    `finished` is false until an answer reaches `run_finished`, so a client
+    that reads a long run calls again. A server keeps the console lines of at
+    most 4 finished runs, so a line can be gone before the 60 seconds are up.
+    The 60 seconds are counted on the server's own clock from when it saw the
+    run end, and not from the `at` of `run_finished`. A part of a line that
+    may be a credential is replaced by `(not shown)`. That holds for a token
+    of 20 or more letters, digits and `+ / _ -` that holds a digit and a
+    letter, even when it is an id or a git hash, and for a token with a `/`
+    only when it also mixes upper case, lower case and a digit, because a
+    real secret has the same shape.
 
     **Workflow text.** A workflow is one YAML file, `<name>.yml`. The text is
     YAML 1.2 read with the core schema. So only `true` and `false` (in the

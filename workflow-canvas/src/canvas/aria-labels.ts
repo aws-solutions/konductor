@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { AriaLabelConfig } from '@xyflow/react';
+import { STAGE_DELETE_HINT } from './port-hints';
 
 const READ_ONLY =
   'Read-only recipe graph. Nodes cannot be moved, selected or edited. Use the zoom controls to change the view.';
@@ -16,7 +17,8 @@ export const READ_ONLY_ARIA_LABELS: Partial<AriaLabelConfig> = {
 };
 
 const SELECTABLE =
-  'Recipe graph node. On a stage, press Enter or Space to edit it in Properties. The intent and the end cannot be edited.';
+  'Recipe graph node. On a stage, press Enter or Space to edit it in Properties. ' +
+  `${STAGE_DELETE_HINT} The intent and the end cannot be edited.`;
 
 /**
  * Instructions for a canvas on which a stage can be selected. Nothing else

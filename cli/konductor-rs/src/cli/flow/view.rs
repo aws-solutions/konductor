@@ -27,16 +27,19 @@ use std::time::Duration;
 
 use workflow_adapters::canvas::{
     new_secret, CanvasConfig, CanvasError, CanvasServer, RunEntry, StartRefusal, StartRequest,
-    StartedRun,
+    StartedRun, MAX_WAITS_IN_ALL, MAX_WAITS_PER_RUN, OWNER_CHECK, WAIT_TICK,
 };
 use workflow_adapters::process::current_owner;
+use workflow_adapters::run_events::RunEvents;
 use workflow_adapters::run_lock::Peek;
 use workflow_adapters::{
     config_folders, find_program, resolve_harness, FileAgentCatalog, FileRunLock, FileRunStore,
     FileTrustStore, HarnessChoice, InstalledFiles, Script, SimulatedClock, StdTerminal,
     SystemClock, SystemLauncher, NO_TIMEOUT_WARNING,
 };
+use workflow_core::events::ConsoleTaps;
 use workflow_core::ports::{RunLock, Terminal, TrustStore};
+use workflow_core::run::Run;
 use workflow_core::runner::{execute, prepare, start, GuardedHarness, StartError, SweepResult};
 use workflow_core::trust::{decide, ConfigFile, Verdict};
 use workflow_core::{parse_reference, Reference, ReferenceError};
@@ -316,6 +319,10 @@ pub(super) fn view(
         launch_code,
         entry: Arc::new(entry),
         clock: Arc::new(SystemClock),
+        wait_tick: WAIT_TICK,
+        owner_check: OWNER_CHECK,
+        max_waits_per_run: MAX_WAITS_PER_RUN,
+        max_waits_in_all: MAX_WAITS_IN_ALL,
     };
     let server = match CanvasServer::start(config) {
         Ok(server) => server,
@@ -544,7 +551,9 @@ impl RunEntry for ViewEntry {
             })?;
         let prepared = prepare(workflow, Some(request.goal), &BTreeMap::new())
             .map_err(|error| StartRefusal::BadParams(error.message()))?;
-        let mut store = FileRunStore::open(root).map_err(|error| StartRefusal::Storage(error.0))?;
+        let mut store = FileRunStore::open(root)
+            .map_err(|error| StartRefusal::Storage(error.0))?
+            .with_sink(request.events.clone());
         let mut lock = FileRunLock::new(root);
         let mut launcher = SystemLauncher::new();
         let started = {
@@ -604,6 +613,7 @@ impl RunEntry for ViewEntry {
             );
         }
         let run_id = started.run.run_id.clone();
+        let console = console_taps(request.events, &started.run, &self.choice);
         let (cwd, home, root) = (self.cwd.clone(), self.home.clone(), root.clone());
         let (choice, script, color) = (self.choice.clone(), self.script.clone(), self.color);
         let interrupt = Arc::clone(&self.interrupt);
@@ -631,10 +641,22 @@ impl RunEntry for ViewEntry {
                 &installed,
                 &config,
                 &hash,
+                console,
             );
         });
         Ok(StartedRun { run_id, handle })
     }
+}
+
+/// Where the lines of the sessions of a run go: the hub of the server, for the harnesses whose sessions print as they
+/// go. `claude` prints one document when its session ends, so it has no lines and gets none.
+fn console_taps(events: &Arc<RunEvents>, run: &Run, choice: &HarnessChoice) -> Option<ConsoleTaps> {
+    matches!(choice, HarnessChoice::KiroCli | HarnessChoice::Fake { .. }).then(|| {
+        events.taps(
+            &run.run_id,
+            run.stages.iter().map(|stage| stage.name.clone()).collect(),
+        )
+    })
 }
 
 /// Runs the stages of a started run, as `flow run` does after it has started one. The harness is built here, on the
@@ -659,6 +681,7 @@ fn run_in_background(
     installed: &InstalledFiles,
     confirmed_files: &[ConfigFile],
     confirmed_hash: &str,
+    console: Option<ConsoleTaps>,
 ) {
     let clock = Rc::new(SimulatedClock::default());
     let mut launcher = SystemLauncher::new()
@@ -684,6 +707,7 @@ fn run_in_background(
         },
         root,
         color,
+        console,
     );
     // The runner reads the tool configuration files again before each session, as `flow run` does.
     let context = Context {
@@ -948,5 +972,34 @@ mod tests {
         assert!(unsafe_page_entry(&dir, 3).is_some());
         assert!(unsafe_page_entry(&dir, 4).is_none());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_console_tap_is_given_to_kiro_and_fake_only() {
+        let events = RunEvents::new(Arc::new(SystemClock));
+        let run = Run::from_text(
+            r#"{"checks": {}, "exit_code": null, "finished_at": null, "harness": "fake",
+            "order": ["write"], "owner": {"pid": 1, "started": "s"}, "reported_outputs": {},
+            "run_id": "20261105-1200-aaaaa", "stages": {"write": {"status": "pending"}},
+            "started_at": "2026-11-05T12:00:00Z", "status": "running", "workflow": "x"}"#,
+        )
+        .unwrap();
+        for (label, choice, wanted) in [
+            ("kiro-cli", HarnessChoice::KiroCli, true),
+            (
+                "fake",
+                HarnessChoice::Fake {
+                    script: PathBuf::from("script.json"),
+                },
+                true,
+            ),
+            ("claude", HarnessChoice::Claude, false),
+        ] {
+            assert_eq!(
+                console_taps(&events, &run, &choice).is_some(),
+                wanted,
+                "{label}"
+            );
+        }
     }
 }

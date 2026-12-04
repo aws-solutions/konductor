@@ -120,7 +120,8 @@ run by polling `GET /api/runs/{id}`, or with the long poll of
 `GET /api/runs/{id}/events`: numbered events for stage changes, the end of the
 run and console lines. A client resumes from the last number it read. Console
 lines are live only: the server keeps at most the last 1000 of a run, while the
-run is active and for 60 seconds after `run_finished`, and never stores them.
+run is active and for up to 60 seconds after `run_finished` (for at most 4 finished
+runs), and never stores them.
 `GET /api/runs` lists the runs of the workflow, newest first, with each run's
 start time, status and goal (cut to the goal limit, with `goal_truncated`
 saying so). The session response also says which
@@ -271,14 +272,15 @@ the same way, from their files in `workflow-engine/library/`, embedded by
 `stub-api/core/library-context-gathering.ts`, with
 `stub-api/core/library-search-ports.test.ts` holding each copy to its file.
 
-`library/k-code-cleanup` and `library/k-pre-cr-critique` are served the same
-way, from
-[`workflow-engine/library/k-code-cleanup.yml`](../workflow-engine/library/k-code-cleanup.yml)
-and
+`library/k-pre-cr-critique` is served the same way, from
 [`workflow-engine/library/k-pre-cr-critique.yml`](../workflow-engine/library/k-pre-cr-critique.yml),
-embedded in `stub-api/core/library-code-cleanup.ts` and
-`stub-api/core/library-pre-cr-critique.ts`, with
-`stub-api/core/library-critique-ports.test.ts` holding each copy to its file.
+embedded in `stub-api/core/library-pre-cr-critique.ts`, with
+`stub-api/core/library-critique-port.test.ts` holding the copy to its file.
+
+`library/k-code-cleanup` is a planned row, not a ready one. It is the one SOP
+here that edits source, and nothing below the prompt can yet hold a run to the
+files it may change, so its row says what it waits for and the recipe arrives
+with that mechanism.
 
 `library/k-plan` and `library/k-verify` are ported the same way, from
 `agent-sops/k-plan.sop.md` and `agent-sops/k-verify.sop.md`, with their text in
@@ -440,17 +442,21 @@ The fixtures of the stub are put into the real server: an `untrusted` root has n
 process that holds the workspace lock, a blocked stage is a fake reply that ends it badly, and a missing harness is
 one that is not on the `PATH`. A root with no file starts with a placeholder that the test removes once the server is
 up, because `flow view` of a name with no file is a usage error. Run it with `TMPDIR` set to a folder outside your home
-folder, since a scratch project there can see the agent files of the home folder above it. Of the 1082 tests, 978 pass
-and 104 are skipped (`test-support/real-server-skips.ts` names each opt-in skip and why). The skips are 14 tests that
+folder, since a scratch project there can see the agent files of the home folder above it. Of the 1082 tests, 993 pass
+and 89 are skipped (`test-support/real-server-skips.ts` names each opt-in skip and why). A test that follows a run
+starts it with `useStub({ hold: true })`: the real server holds the first stage of its fake script on a pipe until
+`release()` writes to it, so the test does not depend on how fast the fake harness ends a run, and the stub ignores
+the option. The skips are 14 tests that
 read the stub's clock, ids or start times, expect the stub's harness `kiro-cli`, compare message prose or the launch
 window, or ask for `/` to be a 404 (the real server serves the page there); 3 tests of blocked reasons that the first
-release cannot produce; 3 tests of the stub's reusable launch code; 17 tests of `getRunEvents`; 14 tests of an engine
+release cannot produce; 3 tests of the stub's reusable launch code; 2 tests of `getRunEvents` that read the 60 second
+keep time of console lines, which the Rust tests pin with a clock they move; 14 tests of an engine
 feature that has not landed (12 need the data-between-stages keys, slice 2: declared params and outputs, and 2 need the
 check keys, slice 3a, and the slice that lands removes each skip); 35 tests of the workflow library (`GET
 /api/library`, `GET /api/library/{name}` and `POST /api/library/{name}/copy`); and 18 tests of `createWorkflow`
-(`POST /api/workflows`), which the real server has no route for. The server does not serve `getRunEvents`, the three
-operations of the library or `createWorkflow`, so `capabilities` lists the other 8 of the 13 operations of the
-contract, and the server answers each of those. Without the variable all 1082 run on the stub.
+(`POST /api/workflows`), which the real server has no route for. The server does not serve the three operations of the
+library or `createWorkflow`, so `capabilities` lists the other 9 of the 13 operations of the contract, and the server
+answers each of those. Without the variable all 1082 run on the stub.
 
 ### The shared corpus
 
@@ -624,7 +630,13 @@ The rest wraps the core, so the rules can be tested without a browser:
   data dot of one ends up under it. A stage can be selected,
   with a click or with Enter or Space on the node. The keyboard instructions
   say what that opens, which the caller states: the keys of the stage in
-  Design, and what the stage is doing in Run. A drawing that cannot be edited
+  Design, and what the stage is doing in Run. Choosing a card asks for its
+  keys every time, the card that is picked already included, because React
+  Flow reports no change for that one and its controls are in Properties.
+  **Delete** or **Backspace** on a card asks for that stage to go; the drawing
+  asks and the view decides, so the key and the button refuse for the same
+  reasons. Once the card is gone the focus moves to the card that took its
+  place, or to the last card when the one deleted was last. A drawing that cannot be edited
   shows no data handle and offers no action on an output link, though it still
   draws those links. Each node can be reached with the Tab key and has a name
   for screen readers, which ends with "selected" for the selected stage. The
@@ -689,11 +701,39 @@ the stage declares it. **Delete stage** stays at the bottom. A stage may also
 have a `prompt_file`, which the page shows as a read-only path and a save
 keeps. **Move up** and **Move down** sit above it.
 
+Choosing a stage card in the drawing shows the Properties tab, so **Delete
+stage**, **Move up** and **Move down** are in front of the person who just
+picked the card. The ask waits while the caret is in the YAML box, so the
+tabs do not move out from under someone typing there.
+
+**Deleting a stage** happens in two places, through one path:
+
+- **Delete stage** in Properties.
+- **Delete** or **Backspace** on a stage card in the drawing.
+
+Both refuse for the same reasons, and the button carries each as its tooltip:
+a recipe keeps at least one stage, the keys of a stage cannot change while a
+raw edit is pending, and nothing changes while a save is in flight. A refused
+key says the reason in a warning the person can dismiss, because a key press
+has no tooltip to read. A delete says `Deleted stage <name>. Undo brings it
+back.` in the one live region, and **Undo** does bring it back.
+
 The **YAML** pane edits the whole file. Typing over it freezes Add and every
 stage field until that raw edit is saved or typed back. **Save** writes the
-text exactly as shown. Typing and history steps that would replace the raw text
-pause while a save is running. Undo and Redo adopt the text they show,
-including when the editor already holds a different raw text.
+text exactly as shown. Typing and history steps pause while a save is running.
+
+**Undo** and **Redo** move the whole recipe. Each step of the history holds the
+draft of the recipe, and the text it writes when the writer can write it, so the
+drawing, Properties, the parameters, the checks and the YAML all land on the same
+step, and **Save** writes what is shown. A change that leaves the draft
+unwritable, as a new output row with no name does, is a step of its own: a step
+back takes the row away and a step forward puts it back as it was, empty, with
+**Save** still shut until it is filled in. The YAML pane keeps showing the newest
+text a save could write. Undoing every edit leaves the recipe at the file, with nothing to save.
+A step back to a text that was typed over the file is taken as typed text, so
+the stage fields freeze again and say why. `Ctrl`/`Cmd`+`Z` and `Shift`+`Ctrl`
+/`Cmd`+`Z` do the same from the page, but not inside a box you type in: there
+the box's own undo takes back the keystrokes.
 
 - **Add stage** adds a stage at the end, named `agent-1` (the first free
   `agent-N`) with the agent `k-developer`, selects it and moves focus to its
@@ -836,8 +876,9 @@ breaks.
   the text under the field in the warning style) and Save stays on.
 - **A refused save** (422) shows its findings in the Design view's warning
   list. Those findings stay until the text changes; checking the unchanged text
-  does not clear them. The list is about the text in the YAML box, so while
-  Undo shows an earlier text it leaves them out, and Redo brings them back.
+  does not clear them. The list is about the recipe on the page, so a step of
+  the history leaves them out: that step is a change the refused save never
+  answered for, and the check of its text is what speaks for it.
   A refusal with no error among its findings shows the
   sentence of the server as a failure, so it is never silent.
 - **A conflict** (409) means the file changed after the page loaded. Nothing
