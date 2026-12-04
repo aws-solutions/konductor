@@ -93,6 +93,20 @@ impl FileSource {
         }
     }
 
+    /// Whether the workflow folder can be listed. A folder that is not there can, because it has nothing to hide. Where
+    /// it cannot, an unreadable result for a name says nothing about the name, and where it can, the name is taken.
+    pub fn can_list_folder(&self) -> bool {
+        if self.empty {
+            return true;
+        }
+        let mut folder = self.base.clone();
+        folder.extend(&self.folder);
+        match fs::read_dir(&folder) {
+            Ok(_) => true,
+            Err(error) => error.kind() == std::io::ErrorKind::NotFound,
+        }
+    }
+
     /// The bytes of workflow `name`. `Ok(None)` if nothing of that name is there, and `Err` if something is there
     /// that the file rules do not allow the engine to read.
     pub fn try_workflow_bytes(&self, name: &str) -> Result<Option<Vec<u8>>, Skip> {
@@ -160,9 +174,12 @@ impl FileSource {
         }
         let path = folder.join(format!("{name}.yml"));
         if fs::symlink_metadata(&path).is_ok_and(|m| !m.is_file()) {
-            return Err(WriteError::Other(
-                "the file is a link or not a regular file".to_string(),
-            ));
+            // To an exclusive writer a link or a folder at the name is the name being taken, like a file.
+            return Err(if exclusive {
+                WriteError::Exists
+            } else {
+                WriteError::Other("the file is a link or not a regular file".to_string())
+            });
         }
         // A replaced file keeps the permissions it had, and its temporary file has them from the first byte. A new file
         // gets the default of the process, which is what an editor would give it.
@@ -512,6 +529,59 @@ mod tests {
             .map(|e| e.expect("entry").file_name())
             .collect();
         assert_eq!(left.len(), 1, "{left:?}");
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn an_exclusive_write_does_not_replace_a_name_that_appears_after_the_look() {
+        let dir = scratch("late-name");
+        let source = FileSource::under(&dir);
+        let path = dir.join(".konductor/workflows/plan.yml");
+        // The name is free when the write begins, and another process makes it just before the link.
+        let late = |from: &Path, to: &Path| {
+            fs::write(to, b"theirs")?;
+            fs::hard_link(from, to)
+        };
+        assert_eq!(
+            source.write_workflow_linking("plan", b"mine", true, &late, &sync_dir),
+            Err(WriteError::Exists)
+        );
+        assert_eq!(fs::read(&path).expect("read"), b"theirs");
+        let left: Vec<_> = fs::read_dir(path.parent().expect("folder"))
+            .expect("list")
+            .map(|e| e.expect("entry").file_name())
+            .collect();
+        assert_eq!(left.len(), 1, "no temporary file is left: {left:?}");
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_exclusive_write_over_a_link_or_folder_is_exists_not_other() {
+        let dir = scratch("occupied");
+        let source = FileSource::under(&dir);
+        let folder = dir.join(".konductor/workflows");
+        fs::create_dir_all(&folder).expect("folder");
+        fs::write(dir.join("outside.yml"), b"outside").expect("outside");
+        std::os::unix::fs::symlink(dir.join("outside.yml"), folder.join("linked.yml"))
+            .expect("link");
+        fs::create_dir(folder.join("dir.yml")).expect("dir");
+        for name in ["linked", "dir"] {
+            assert_eq!(
+                source.write_workflow(name, b"mine", true),
+                Err(WriteError::Exists),
+                "{name}"
+            );
+            // A writer that may replace still refuses them, and says so as a failure.
+            assert!(
+                matches!(
+                    source.write_workflow(name, b"mine", false),
+                    Err(WriteError::Other(_))
+                ),
+                "{name}"
+            );
+        }
+        assert_eq!(fs::read(dir.join("outside.yml")).expect("read"), b"outside");
         fs::remove_dir_all(dir).ok();
     }
 
