@@ -111,6 +111,9 @@ test('keeps Link removed over the valid check of the draft it made', async ({
   );
   const pill = designer.page.getByTestId('yaml-check-status');
   const live = designer.page.getByTestId('designer-live');
+  // A check settled before the edit is the last edit's answer.
+  await designer.add.click();
+  await expect(pill).toHaveAttribute('data-check', 'valid');
   const checks = await holdChecks(designer.page);
 
   await edge(designer).click();
