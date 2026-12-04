@@ -59,9 +59,12 @@ test('says the output of a stage is not reported, and still follows the run', as
   );
 
   await canvas.startRun('Add a greeting');
-  // The run is read through `GET /api/runs/{id}`, so there is no banner
-  // saying the run is no longer followed and no Follow again button that
-  // cannot work. `run-poll.spec.ts` drives such a run to its end.
+  // The run is read through `GET /api/runs/{id}` to its end, on the stub and
+  // on a real server alike, and the header offers Run again.
+  await expect(page.getByTestId('run-progress')).toContainText('Run passed.', {
+    timeout: 30_000,
+  });
+  await expect(canvas.runOpener).toBeVisible();
   await expect(page.getByTestId('run-follow-error')).toBeHidden();
   await expect(page.getByText('There is no such path.')).toBeHidden();
 

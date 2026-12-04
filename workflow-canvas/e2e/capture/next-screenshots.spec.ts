@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import type { Page } from '@playwright/test';
 import { expect, test } from '../support/editing-fixtures';
 import {
   openDeclaringChecks,
@@ -139,7 +140,7 @@ test('capture the Run view on a server with no event stream in the dark mode', a
   await saveFullPageScreenshot(page, 'next-run-no-live-progress-dark');
 });
 
-test('capture a run followed by reading the run', async ({ page }) => {
+async function capturePolledRun(page: Page, name: string, dark = false) {
   // The elapsed time is read from the clock, which is held so the label, and
   // the PNG with it, do not change with the moment of the capture. Only the
   // clock is held, not the timers, so the reads of the run still happen.
@@ -150,6 +151,7 @@ test('capture a run followed by reading the run', async ({ page }) => {
     [runRow('running')],
   );
   const canvas = await openWithout(page, ['getRunEvents']);
+  if (dark) await canvas.switchTheme();
   await canvas.selectTab('Run');
   await canvas.startRun('Add a greeting to the README');
   await expect(canvas.stageCard('review')).toContainText('Running');
@@ -159,7 +161,17 @@ test('capture a run followed by reading the run', async ({ page }) => {
   await page.mouse.move(0, 0);
   await canvas.stopRun.blur();
 
-  await saveFullPageScreenshot(page, 'next-run-polled');
+  await saveFullPageScreenshot(page, name);
+}
+
+test('capture a run followed by reading the run', async ({ page }) => {
+  await capturePolledRun(page, 'next-run-polled');
+});
+
+test('capture a run followed by reading the run in the dark mode', async ({
+  page,
+}) => {
+  await capturePolledRun(page, 'next-run-polled-dark', true);
 });
 
 test('capture a read-only Library workflow', async ({ canvas }) => {

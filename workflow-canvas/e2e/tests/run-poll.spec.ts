@@ -5,6 +5,7 @@
  * run is read through `GET /api/runs/{id}` instead, which reports the state
  * of every stage and the end of the run but no console line.
  */
+import { expectNoAccessibilityViolations } from '../support/accessibility';
 import { expect, openWithout, test } from '../support/fixtures';
 import { answerRunStates, runBody, runRow } from '../support/run-routes';
 
@@ -78,6 +79,10 @@ test('follows a run to Passed by reading the run', async ({ page }) => {
   await expect(canvas.stopRun).toBeHidden();
   await expect(page.getByTestId('run-follow-error')).toBeHidden();
   await expect(page.getByText('There is no such path.')).toBeHidden();
+  await expectNoAccessibilityViolations(page);
+
+  await canvas.switchTheme();
+  await expectNoAccessibilityViolations(page);
 });
 
 test('follows a run to Blocked and says which stage stopped it', async ({
