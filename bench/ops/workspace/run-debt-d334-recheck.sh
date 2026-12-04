@@ -13,40 +13,5 @@
 # records each all-pass task in review.recheck at its current version and lists any fail in the scenario's HAND-EDITS.md for
 # Fable, without ruling on it. Engine and rules: debt-paid/run.sh. The tasks are read from its own checkout,
 # $KONDUCTOR_WS/worktrees/d334-recheck (made at origin/feat/bench-pilot-nk on the first run), so push the task changes first.
-set -u
-HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-MODE=--plan CAP= WORST=
-while [ $# -gt 0 ]; do
-  case "$1" in
-    --plan|--go) MODE=$1 ;;
-    --cap) shift; CAP=${1:-} ;;
-    --call-worst) shift; WORST=${1:-} ;;
-    *) echo "usage: bash $0 [--plan | --go --cap N [--call-worst N]]"; exit 64 ;;
-  esac
-  shift
-done
-if [ "$MODE" = --go ]; then
-  case "$CAP" in ''|*[!0-9]*) echo "--go needs --cap N, N a whole number of counted credits (the owner approved 90)"; exit 64 ;; esac
-  [ "$CAP" -ge 15 ] || { echo "--cap $CAP leaves no room for one 15-credit call"; exit 64; }
-  [ "$CAP" -le 90 ] || { echo "--cap $CAP is above the 90 the owner approved (2026-11-30); a higher cap needs a new approval"; exit 64; }
-fi
-: "${KONDUCTOR_WS:?set KONDUCTOR_WS to the owner workspace (the launcher in <workspace>/scripts sets it)}"
-. "$HERE/debt-paid/own-pin.sh"
-own_pin D-334 "$KONDUCTOR_WS/worktrees/d334-recheck"
-# fam_check: the reviewer's family against each task's author and editor, from the checkout (it exists after the first plan).
-fam_check() {
-  echo "families (reviewer against each task's author and editor):"
-  node "$HERE/debt-paid/apply-recheck.js" families "$PIN_REPO" "${JOBS:-$HERE/debt-paid/jobs.txt}" D-334 || { echo "STOP: a reviewer shares the task's author or editor family"; return 1; }
-}
-FAM_DONE=0
-if [ -e "$PIN_REPO/.git" ]; then fam_check || exit 1; FAM_DONE=1; fi
-[ "$MODE" = --plan ] || [ "$FAM_DONE" = 1 ] || { echo "STOP: no checkout $PIN_REPO yet: run --plan first (it checks the families)"; exit 1; }
-if [ -n "$CAP" ]; then
-  JOBS=$(mktemp "${TMPDIR:-/var/tmp}/d334-jobs.XXXXXX") || exit 1
-  trap 'rm -f -- "$JOBS"' EXIT
-  awk -v c="$CAP" '$1 == "cap" && $2 == "D-334" { $3 = c } { print }' "$HERE/debt-paid/jobs.txt" > "$JOBS"
-  export JOBS
-fi
-# Not exec: the trap above must run when the engine ends.
-bash "$HERE/debt-paid/run.sh" D-334 "$MODE" ${WORST:+--call-worst "$WORST"} || exit $?
-[ "$FAM_DONE" = 1 ] || fam_check
+# Body: debt-paid/recheck-job.sh.
+exec bash "$(dirname "$0")/debt-paid/recheck-job.sh" D-334 90 d334-recheck "$@"

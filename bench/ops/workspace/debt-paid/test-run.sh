@@ -29,6 +29,8 @@
 #   cases 11 and 13 (the D-275 and D-284 wrappers) went with the wrappers (B-025 step 4, G5), and case 10 (the five
 #   one-line wrappers of D-123, D-132, D-137, D-159, D-167) in the 2026-12-02 cleanup (D-352): the owner runs
 #   `debt-paid/run.sh <ID>`, and case 1 plans every job in jobs.txt that way
+#   cases 13b and 13c: the D-334 and D-378 recheck wrappers (run-debt-d334-recheck.sh, run-debt-d378-recheck.sh): --plan checks
+#            the families free, --go needs the owner's --cap and refuses one above the approved cap
 #   case 14: a kiro-cli whose sha256 is not KIRO_SHA, or a bare name, stops --go before any call (D-312)
 #   case 15: measured.txt sets a call's worst case by model, kind and bundle size: a glm-5 recheck of the large CardDemo
 #            bundle has worst 111 (D-275's 110.061) and is refused under cap 100 before it starts, and runs under cap 130;
@@ -77,7 +79,7 @@ counted() { awk '{ s += $3 } END { printf "%g", s + 0 }' "$1"; }
 bash -n "$HERE/run.sh" && ok "bash -n clean" || bad syntax
 
 # case 1
-for want in 'D-132 2 30 30' 'D-167 12 180 180' 'D-123 2 30 30' 'D-159 2 30 75' 'D-137 4 60 60' 'D-275 6 90 105' 'D-284 3 45 45' 'D-334 4 60 90'; do
+for want in 'D-132 2 30 30' 'D-167 12 180 180' 'D-123 2 30 30' 'D-159 2 30 75' 'D-137 4 60 60' 'D-275 6 90 105' 'D-284 3 45 45' 'D-334 4 60 90' 'D-378 2 30 45'; do
   read -r job n floor cap <<<"$want"
   : > "$T/calls"; run p1 "$job" --plan; rc=$?
   [ "$rc" = 0 ] && [ "$(calls)" = 0 ] && grep -q "plan: $n calls, at least $floor counted of the $cap cap" "$T/log" && [ ! -s "$T/p1/ledger" ] \
@@ -231,6 +233,24 @@ B5=$T/d334/calls
 [ "$rc" = 0 ] && [ "$(calls)" = 4 ] && [ "$(counted "$T/d334/ledger")" = 60 ] && [ "$(grep -c 'deepseek-3.2 recheck' "$T/calls")" = 2 ] \
   && [ "$(ls "$B5/Q1/work/tasks" | wc -l)" = 3 ] && [ "$(ls "$B5/Q4/work/tasks" | wc -l)" = 1 ] && [ -e "$B5/Q2/work/tasks/t1-bug-event-listeners/edits.md" ] \
   && ok "D-334: four rechecks, 3+3+3+1 tasks, each bundle with its edits, 60 counted" || { bad "D-334 go: rc $rc, calls $(calls), ledger $(cat "$T/d334/ledger" 2>/dev/null)"; tail -3 "$T/log"; }
+
+# case 13c: D-378, the S1/S1b control task (claude-authored) rechecked by glm-5 then deepseek-3.2, cap 45 (owner 2026-12-04)
+W6=$HERE/../run-debt-d378-recheck.sh
+d378() { ROOT="$T/d378" PIN_REPO="$PIN" PIN_CLEAN=0 KIRO="$T/kiro" KIRO_SHA="$KSHA" HEAVY_LOCK="$T/heavy.lock" HOST_CHECK=0 JOB_LOCK="$T/job.lock" \
+  PAID_PAT=no-such-paid-job-x9 CALLS="$T/calls" bash "$W6" "$@" > "$T/log" 2>&1; }
+: > "$T/calls"; d378 --plan; rc=$?
+[ "$rc" = 0 ] && [ "$(calls)" = 0 ] && [ "$(grep -c ': ok$' "$T/log")" = 2 ] && grep -q 'plan: 2 calls, at least 30 counted of the 45 cap' "$T/log" \
+  && grep -q 'worst case: [0-9.]* counted, within the 45 cap' "$T/log" \
+  && ok "D-378 --plan: two non-Claude reviewers of the claude-authored task, 2 calls, worst within 45, no call" || { bad "D-378 plan: rc $rc"; tail -4 "$T/log"; }
+: > "$T/calls"; d378 --go; rc=$?
+[ "$rc" = 64 ] && [ "$(calls)" = 0 ] && ok "D-378 --go needs the owner's own --cap" || bad "D-378 --go without --cap: rc $rc"
+: > "$T/calls"; d378 --go --cap 46; rc=$?
+[ "$rc" = 64 ] && [ "$(calls)" = 0 ] && ok "D-378 --go refuses a cap above the approved 45" || bad "D-378 --cap 46: rc $rc"
+: > "$T/calls"; d378 --go --cap 45; rc=$?
+B6=$T/d378/calls
+[ "$rc" = 0 ] && [ "$(calls)" = 2 ] && [ "$(counted "$T/d378/ledger")" = 30 ] && [ "$(awk '$3 == "recheck" { print $2 }' "$T/calls" | paste -sd' ')" = 'glm-5 deepseek-3.2' ] \
+  && [ -e "$B6/R1/work/tasks/t6-twin-data-export-stories/task.json" ] && [ -e "$B6/R2/work/tasks/t6-twin-data-export-stories/task.json" ] \
+  && ok "D-378: glm-5 then deepseek-3.2 recheck t6-twin-data-export-stories, 30 counted" || { bad "D-378 go: rc $rc, calls $(cat "$T/calls"), ledger $(cat "$T/d378/ledger" 2>/dev/null)"; tail -3 "$T/log"; }
 
 # case 14
 rm -rf "$T/q"; : > "$T/calls"; KSHA=0000 run q D-132 --go; rc=$?

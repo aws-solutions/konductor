@@ -1,4 +1,4 @@
-# The paid debt jobs: the first five are rows 2 to 6 of reports/debt-paid-runs-2026-11-24.md, D-275 is the CardDemo recheck, D-284 the recheck of three time-limit-only versions. Read by run.sh.
+# The paid debt jobs: the first five are rows 2 to 6 of reports/debt-paid-runs-2026-11-24.md, D-275 is the CardDemo recheck, D-284 the recheck of three time-limit-only versions; later jobs say what they are above their lines. Read by run.sh.
 #   cap JOB COUNTED            the job's hard cap in counted credits (the table's figure)
 #   measured JOB               the job's calls take their worst case from measured.txt (by model, kind and bundle size)
 #   JOB NAME KIND MODEL FROM ID...
@@ -73,6 +73,14 @@ D-334 Q1 recheck deepseek-3.2 - t1-impl-job-retry t5-qa-checkout-strategy t5-qa-
 D-334 Q2 recheck glm-5 - t1-bug-event-listeners t1-ref-esm-migrate t6-req-field-inspections
 D-334 Q3 recheck qwen3-coder-next - t2-dr-notify-fanout t11-wide-settings-refactor t12-delegated-worker-fix
 D-334 Q4 recheck deepseek-3.2 - t9-review-checkout-ui
+
+# D-378: the S1/S1b control task (written by mate, claude; never reviewed) rechecked, task and hidden-test key, by two
+# non-Claude families, glm-5 then deepseek-3.2; no writer, so FROM is -. Owner cap: 45, approved 2026-12-04 (30 at the
+# 15 floor; worst cases 19 and 16 from measured.txt). Run by run-debt-d378-recheck.sh.
+cap D-378 45
+measured D-378
+D-378 R1 recheck glm-5 - t6-twin-data-export-stories
+D-378 R2 recheck deepseek-3.2 - t6-twin-data-export-stories
 
 # Batch P3 (owner sign-off 2026-12-01, reports/debt-signoff-pack-2026-12-01.md; run by run-debt-p3.sh, cap 575 = 225 + 230 + 120).
 # The writer is qwen3-coder-next: neither the author nor the reviewer family of any of these tasks. One brief per job
