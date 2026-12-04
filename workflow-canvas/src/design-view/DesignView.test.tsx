@@ -886,6 +886,43 @@ describe('DesignView, the YAML tab', () => {
     });
   });
 
+  // A refusal holds the check of its own text. A raw edit keeps the draft and
+  // changes the text, so its check is its answer and must be said.
+  it('answers a raw edit after a refused delete with its check', async () => {
+    const { scheduler } = drawn({
+      answers: [goodAnswer(HELLO_DOCUMENT.text ?? ''), badAnswer],
+    });
+    const live = () => screen.getByTestId('designer-live').textContent ?? '';
+    await openProperties();
+    await act(async () => {
+      fireEvent.click(button('Delete stage'));
+    });
+    await checkNow(scheduler);
+    await act(async () => {
+      fireEvent.keyDown(
+        screen.getByTestId('node-stage-review').parentElement!,
+        {
+          key: 'Delete',
+        },
+      );
+    });
+    expect(live()).toBe('A recipe needs at least one stage.');
+
+    await openYaml();
+    const box = screen.getByTestId('yaml-text');
+    await typeInto(box, `${(box as HTMLTextAreaElement).value}# typed\n`);
+    await checkNow(scheduler);
+
+    expect(live()).toBe('Flow needs fixes');
+
+    await act(async () => {
+      fireEvent.click(button('Undo'));
+    });
+    await checkNow(scheduler);
+
+    expect(live()).toBe('Flow valid');
+  });
+
   it('answers a Redo back to a deleted stage with its check', async () => {
     const { scheduler } = drawn();
     const node = () =>
