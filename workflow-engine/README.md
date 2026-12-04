@@ -14,7 +14,9 @@ has no canvas server yet.
 
 - `core` holds the format: the YAML loader, the key table, the checks, the diagnostics, the limits, the path rules and
   the stable JSON. It also holds the stage prompt (`prompt.rs`), the stage result parser (`result.rs`), the run, stage
-  and check states (`run.rs`) and the runner (`runner.rs`), which also holds the guard that stops a session when the repo
+  and check states (`run.rs`), the events of a run (`events.rs`: the event types, the rule that says which events a state
+  lacks in a log, the stored line, the rules that clean a console line, and the tap a session gives its lines to) and the
+  runner (`runner.rs`), which also holds the guard that stops a session when the repo
   tool configuration changed after the confirmation. It does no IO. `core/tests/purity.rs` fails the build if the
   crate reads a file, opens a socket, starts a process, reads the environment, the clock or a random source, uses
   `unsafe`, or depends on a crate that is not in its allow list. The world reaches it through ports: `WorkflowSource`,
@@ -24,8 +26,15 @@ has no canvas server yet.
   stops the session, because the callback that records it returns a `Result`. `trust.rs` holds the
   trust hash and its byte layout, the verdict on a `--trust` hash, and the summary the user reads before confirming.
 - `adapters` holds what touches the world: the file source and the lookup of a bare name in `.konductor/workflows/` of
-  the project and then of the home folder; the run store and the workspace lock under `.konductor/runs/`; the system
-  clock; the trust record `~/.konductor/trust.json`; the scan of the repo tool configuration files; the agent catalog,
+  the project and then of the home folder; the run store and the workspace lock under `.konductor/runs/` (each state
+  write also appends the stage changes and the end of the run to `events.jsonl` in the run folder, after the state, and
+  the next state write of the run completes a log that a crash cut short; the log is for display, so no decision reads
+  it); an in-memory hub of console lines (`run_events.rs`), which a harness gives the lines of a session through a
+  console tap, and which redacts, cuts and numbers them with the stored events and keeps them for a bounded time (a
+  token of 20 or more letters, digits and `+ / _ -` that holds a digit and a letter is hidden even when it is an id or
+  a git hash, and a token with a `/` is hidden only when it also mixes upper case, lower case and a digit, such as
+  `/Users/jsmith/Documents/MyProject2/src`, because a real secret has the same shape); the
+  system clock; the trust record `~/.konductor/trust.json`; the scan of the repo tool configuration files; the agent catalog,
   which reads the tools of a Kiro or Claude agent definition; the terminal; the process launcher (`launcher.rs`), which
   starts a program as the leader of its own process group, under the system `timeout` (or `gtimeout`) when one is on
   `PATH`, so that the limit outlives the owner, and runs it directly with a warning when there is none, keeps the tail
@@ -37,8 +46,8 @@ has no canvas server yet.
   which replays scripted replies and is for tests only.
   The canvas server (`canvas/`) is the HTTP adapter of step 1g. It adds no port to the core. It binds `127.0.0.1` only,
   answers the operations of [the canvas contract](../workflow-canvas/api/openapi.yaml) from the checker, the file source
-  and the run state (all but `getRunEvents`, `createWorkflow` and the three operations of the workflow library, which
-  the session leaves out of its `capabilities`: it lists 8 of the 13), and serves the built page with a
+  and the run state (all but `createWorkflow` and the three operations of the workflow library, which the session
+  leaves out of its `capabilities`: it lists 9 of the 13), and serves the built page with a
   `Content-Security-Policy` header that has `frame-ancestors 'none'`. It uses the standard library only: one thread for
   each connection, at most 32 open
   at once, a request line of at most 8 KiB, a header block of at most 32 KiB with at most 64 headers, and a body of at
@@ -54,7 +63,10 @@ has no canvas server yet.
   wrote into, and a sync that fails is logged and not reported, since the file is already in place. It checks the `Host`
   and `Origin` of every call, trades a one-time launch code for a session token, and compares secrets in constant time.
   A run starts through a `RunEntry` that the command passes in, so the server holds no trust or harness code, and
-  `getRun` ends a run whose owner is gone by the dead-owner rule. To use another transport, replace `canvas/http.rs` and
+  `getRun` ends a run whose owner is gone by the dead-owner rule. `getRunEvents` (`canvas/events.rs`) merges the stored
+  events of `events.jsonl` with the console lines of the hub, answers up to the hub's snapshot so no stored event is
+  skipped, and holds a poll in its connection's thread for up to 25 seconds, with at most 2 waiting polls for a run and 4
+  in all (`CanvasConfig` fields), checking every few seconds that the owner of its run lives. To use another transport, replace `canvas/http.rs` and
   `canvas/server.rs` and keep the functions in `canvas/api.rs`.
   `harness_choice.rs` decides which harness a run may use: the name given, or else the one runner harness that the
   install index records, which the CLI reads and passes in.

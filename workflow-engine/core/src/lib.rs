@@ -8,6 +8,7 @@
 
 pub mod check;
 pub mod diagnostic;
+pub mod events;
 pub mod json;
 pub mod keys;
 pub mod limits;

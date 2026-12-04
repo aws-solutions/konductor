@@ -47,6 +47,7 @@ use workflow_adapters::{
     InstalledFiles, KiroHarness, Located, Lookup, Scope, Script, SimulatedClock, Skip, Skipped,
     StdTerminal, SystemLauncher, FAKE_SCRIPT_ENV, NO_TIMEOUT_WARNING,
 };
+use workflow_core::events::ConsoleTaps;
 use workflow_core::json::Json;
 use workflow_core::ports::{
     AgentCatalog, Harness, ProcessGroup, RunLock, Runner, Terminal, TrustStore,
@@ -697,6 +698,7 @@ fn run_workflow(
         },
         context.project_root,
         context.color,
+        None,
     );
     // The confirmation covers what was on disk when it was given. The runner reads the tool configuration files again
     // before each session, so an edit made while the summary was on screen, or by an earlier stage, does not run under
@@ -759,7 +761,8 @@ struct Programs<'a> {
 
 /// The harness of a run. `script` is the loaded fake script, which only the `fake` harness has. A real harness starts
 /// its sessions in `project_root` and says on standard error when one does not end well. The caller has checked that
-/// the program of a real harness was found.
+/// the program of a real harness was found. `console` is where the harness gives the lines its sessions print as they
+/// print them: the fake harness and `kiro-cli` take it, and `claude` prints one document at the end and has no lines.
 #[allow(clippy::too_many_arguments)]
 fn build_harness<'a>(
     choice: &HarnessChoice,
@@ -771,9 +774,10 @@ fn build_harness<'a>(
     programs: Programs<'_>,
     project_root: &Path,
     color: ColorMode,
+    console: Option<ConsoleTaps>,
 ) -> Box<dyn Harness + 'a> {
     match script {
-        Some(script) => Box::new(FakeHarness::new(script, Rc::clone(clock))),
+        Some(script) => Box::new(FakeHarness::new(script, Rc::clone(clock)).with_console(console)),
         None => {
             let cwd = project_root.to_string_lossy();
             let prefix = output::error_prefix(color, "konductor flow:");
@@ -789,13 +793,16 @@ fn build_harness<'a>(
                     &cwd,
                     note,
                 )),
-                _ => Box::new(KiroHarness::new(
-                    launcher,
-                    kiro_catalog,
-                    programs.kiro.expect("checked above: kiro-cli was found"),
-                    &cwd,
-                    note,
-                )),
+                _ => Box::new(
+                    KiroHarness::new(
+                        launcher,
+                        kiro_catalog,
+                        programs.kiro.expect("checked above: kiro-cli was found"),
+                        &cwd,
+                        note,
+                    )
+                    .with_console(console),
+                ),
             }
         }
     }

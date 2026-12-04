@@ -470,36 +470,45 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   the Rust core until the engine raises `BUILD_SLICE`.
 - **YAML keys:** none new. Each port uses the keys 11a used.
 - **Done so far:** `library/k-comprehensive-search` and `library/k-context-gathering` are written, as
-  `workflow-engine/library/k-comprehensive-search.yml` (4 stages) and
-  `workflow-engine/library/k-context-gathering.yml` (4 stages). Both SOPs give a stage to `k-researcher`, which
-  cannot leave a file behind on either harness (D21), so the documentation search and the pattern gathering run on
-  `k-developer` instead. That costs the open web on Kiro CLI, where `k-developer` carries the AWS documentation tools
-  and no general web search or fetch, and both ports say so in their headers and have the stage report which tools it
-  lacked rather than an empty search. Both SOPs also run their searches at the same time, which waits for slice 6; the
-  parallelism is lost and the context isolation is not, because a reference renders an output's path rather than its
-  content, so the raw match output stays in a file and only the synthesis reads it. That is also what the SOPs' own
-  "write a handoff file over about 100 lines" rule asks for, so neither port needs one.
+  `workflow-engine/library/k-comprehensive-search.yml` (4 stages) and `workflow-engine/library/k-context-gathering.yml`
+  (4 stages). Both SOPs give a stage to `k-researcher`, which cannot leave a file behind on either harness (D21), so the
+  documentation search and the pattern gathering run on `k-developer` instead. Both ports give the open web up for that
+  move, on every harness: the documentation search and the gathering stage read the AWS documentation only, through
+  `aws___search_documentation` and `aws___read_documentation`, with no general web search and no general web fetch. On
+  `k-researcher` that reading sat behind an agent with no shell and no file write; `k-developer` has both, and on Claude
+  every tool in its list runs without asking, so a fetched page would be untrusted text reaching a session that can run
+  commands. A stage cannot yet run with fewer tools than its agent, which is the narrowing this would otherwise use
+  (issue #542), so the prompt is the only guard and the [threats table](workflows.md#threats) carries a row for it. Both
+  ports say all of this in their headers, the open web comes back once #542 lands, and each stage reports a topic the
+  AWS documentation does not cover rather than an empty search. Both SOPs also run their searches at the same time,
+  which waits for slice 6; the parallelism is lost and the context isolation is not, because a reference renders an
+  output's path rather than its content, so the raw match output stays in a file and only the synthesis reads it. That
+  is also what the SOPs' own "write a handoff file over about 100 lines" rule asks for, so neither port needs one.
   `k-comprehensive-search` cannot turn a stage off for a `search_scope` of `codebase` or `documentation`, because
   conditions are slice 12, so both searches run every time and each reads the scope itself and opens its findings file
-  with a `Search status:` line: not asked for, could not complete, or searched. An empty file tells those apart from
-  none of them, and the synthesis reads which answer it was off that line. The SOP's summary template heads its two
-  source sections by agent, and the port heads them by search instead, because a heading naming `k-researcher` would
-  say a run did something it did not.
+  with a `Search status:` line: not asked for, could not complete, outside the AWS documentation, or searched. An empty
+  file tells those apart from none of them, and the synthesis reads which answer it was off that line. The SOP's summary
+  template heads its two source sections by agent, and the port heads them by search instead, because a heading naming
+  `k-researcher` would say a run did something it did not.
   `k-context-gathering` leaves out Step 5, "Proceed to Implementation", which is the SOP's handoff to the planning SOP
   and produces no artifact; the port carries the two facts that step checks instead, so the synthesis ends the summary
-  with the count of unanswered questions and with the complexity stage's `Recommendation:` line, word for word. Step
-  3's escalation is a recommendation the SOP asks to be written down, not a pause for a person, so no human gate is
-  dropped. Gathering runs on `k-developer` and the three stages that judge what was gathered run on `k-architect`,
-  which is the agent Step 3 escalates to. No stage of either port declares `outcome`, for the reason 11a gives.
+  with the count of unanswered questions and with the complexity stage's `Recommendation:` line, word for word. Step 2's
+  "MUST NOT proceed to synthesis without answering all questions" is relaxed rather than ported: there is no loop yet,
+  so a question the context cannot answer is recorded as unanswered and reaches the summary with the run. The port's
+  header says so and the parity test lists the step as relaxed, so a mapped step does not read as a step ported whole.
+  Step 3's escalation is a recommendation the SOP asks to be written down, not a pause for a person, so no human gate is
+  dropped. Gathering runs on `k-developer` and the three stages that judge what was gathered run on `k-architect`, which
+  is the agent Step 3 escalates to. No stage of either port declares `outcome`, for the reason 11a gives.
   The canvas stub serves both ports' text for their Library rows, with a test holding each embedded copy
   byte-identical to its file, and the Library now advertises every ported SOP as a ready row and seven more as
   planned rows, each planned row with one sentence saying what it waits for. `about-konductor` and `k-delegate` are not
   advertised: neither is a workflow.
-  `core/tests/library_search_ports.rs` holds each SOP's steps to a stage or to a written reason, holds every stage to
-  an agent that can write and to declaring and referencing its own outputs, holds each scoped search to reading the
-  scope and writing its status line, holds the context summary to carrying what the left-out step gated on, and holds
-  each stage prompt to a golden file. It touches no engine source. Left for the engine: the same list 11a leaves,
-  for these two files.
+  `core/tests/library_search_ports.rs` holds each SOP's steps to a stage, to a written reason, or to a listed
+  relaxation its port's header has to carry, holds every stage to an agent that can write and to declaring and
+  referencing its own outputs, holds each scoped search to reading the scope and writing its status line, holds both
+  documentation stages to the AWS documentation and away from the open web, holds the context summary to carrying what
+  the left-out step gated on, and holds each stage prompt to a golden file. It touches no engine source. Left for the
+  engine: the same list 11a leaves, for these two files.
   The critique ports are written too: `workflow-engine/library/k-code-cleanup.yml` (five stages: changed-files,
   find-slop, clean, review, report) and `workflow-engine/library/k-pre-cr-critique.yml` (six stages: resolve, gather,
   critique, resolve-issues, finalize, present). Every stage of both runs on `k-developer`: both SOPs are its own, the

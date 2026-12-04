@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The ports the runner reaches the world through. The core defines them and the adapters crate implements them.
 
+use crate::events::ConsoleTap;
 use crate::json::{self, Json};
 use crate::time::{format_timestamp, is_run_id, parse_timestamp};
 
@@ -171,6 +172,19 @@ pub trait ProcessLauncher {
         launch: &Launch,
         started: &mut dyn FnMut(&ProcessGroup) -> Result<(), String>,
     ) -> Launched;
+
+    /// Like [`ProcessLauncher::launch`], and gives each line the program writes to its standard output to `tap` as the
+    /// program writes it, and closes the tap when it returns. A launcher that cannot do that gives no line.
+    fn launch_tapped(
+        &mut self,
+        launch: &Launch,
+        tap: &ConsoleTap,
+        started: &mut dyn FnMut(&ProcessGroup) -> Result<(), String>,
+    ) -> Launched {
+        let launched = self.launch(launch, started);
+        tap.close();
+        launched
+    }
 
     /// Whether `group` still exists, and whether it is the group that was recorded.
     fn group_state(&mut self, group: &ProcessGroup) -> GroupState;
