@@ -1056,8 +1056,8 @@ draws the floor of the one that is opened.
   watched the stage be at work: the contract times a run and not its stages,
   so `useStageClock` keeps the page's own record (`watchStages`), a stage the
   page never saw start shows **Not watched** rather than a `0:00` it cannot
-  claim, and a run the page joined says the figure is counted from when it
-  began watching. **Harness** is the one shown on the cards, with the same
+  claim, and a stage the page did watch in a run it joined says the figure is
+  counted from when it began watching. **Harness** is the one shown on the cards, with the same
   note when it is the current setting and not the run's own.
 - Under those tiles is the output the harness streams: live lines only,
   read-only, with nothing to type into. It keeps at most `PANEL_LINE_LIMIT`
