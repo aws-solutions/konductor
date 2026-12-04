@@ -431,7 +431,7 @@ test('runChecklists: --dry-run lists every pending and copied checklist and make
     assert.ok(summary.worst_case_usd >= summary.projected_usd);
   }));
 
-test('runChecklists: at most 4 writer calls run at once, and the file time is the job clock', () =>
+test('runChecklists: at most checklist_concurrency (4 by default) writer calls run at once, and the file time is the job clock', () =>
   helpers.withTmpAsync(async (dir) => {
     fs.cpSync(helpers.fixtureRoot(), dir, { recursive: true });
     const layout = createLayout({ root: dir });
@@ -454,8 +454,8 @@ test('runChecklists: at most 4 writer calls run at once, and the file time is th
     assert.equal(summary.status, 'done');
     assert.equal(summary.results.written.length, 9);
     assert.equal(summary.results.copied.length, 0);
-    assert.equal(most, checklistJob.CHECKLIST_CONCURRENCY);
-    assert.equal(checklistJob.CHECKLIST_CONCURRENCY, 4);
+    assert.equal(most, helpers.exampleConfig().checklist_concurrency);
+    assert.equal(helpers.exampleConfig().checklist_concurrency, 4);
     const written = helpers.readJson(
       layout.checklistFile(SKILL, 'b1', 'brew-log-rules-1'),
     );
@@ -1604,4 +1604,38 @@ test('resolveJobRequest: a ladder that fails its audit is refused with the audit
         }),
       /fails the dose ladder audit: .*no D0/,
     );
+  }));
+
+test('runChecklists: checklist_concurrency sets how many writer calls run at once', () =>
+  helpers.withTmpAsync(async (dir) => {
+    fs.cpSync(helpers.fixtureRoot(), dir, { recursive: true });
+    const layout = createLayout({ root: dir });
+    addBatchB2(layout);
+    helpers.update(layout.tasksFile(SKILL, 'b2'), (tasks) => {
+      for (const entry of tasks.scenarios)
+        entry.prompt = `${entry.prompt} This one is for the second batch.`;
+    });
+    for (const width of [1, 2, 7]) {
+      fs.rmSync(path.join(layout.runDir, 'checklists'), {
+        recursive: true,
+        force: true,
+      });
+      let inFlight = 0;
+      let most = 0;
+      const stub = stubCall(async (args) => {
+        inFlight += 1;
+        most = Math.max(most, inFlight);
+        await new Promise((resolve) => setImmediate(resolve));
+        inFlight -= 1;
+        return okReply(args);
+      });
+      const config = {
+        ...loadConfig({ defaultFile: layout.configFile }),
+        checklist_concurrency: width,
+      };
+      const summary = await run(layout, stub, { config });
+      assert.equal(summary.status, 'done', `width ${width}`);
+      assert.equal(summary.results.written.length, 9, `width ${width}`);
+      assert.equal(most, width, `width ${width}`);
+    }
   }));
