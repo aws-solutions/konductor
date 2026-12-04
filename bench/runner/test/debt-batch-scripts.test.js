@@ -54,6 +54,23 @@ function world({ queue = 'finished', r = 'done', t = 'done', steps = 8 } = {}) {
 }
 
 const run = (script, env, args = ['--foreground']) => spawnSync('bash', [path.join(WS, script), ...args], { env, encoding: 'utf8' });
+/**
+ * A PATH that holds every command of the current PATH except `name`: a folder of links to each entry of each PATH
+ * folder, the first one winning, skipping `name`. Dropping the folders that hold `name` would also drop bash, env and
+ * flock when they sit beside it (rg is in /usr/bin on this host), and the script under test would not start.
+ */
+function pathWithout(name) {
+  const dir = mkScratch('nopath-');
+  for (const folder of process.env.PATH.split(':')) {
+    let entries = [];
+    try { entries = fs.readdirSync(folder); } catch { continue; }
+    for (const entry of entries) {
+      if (entry === name) continue;
+      try { fs.symlinkSync(path.join(folder, entry), path.join(dir, entry)); } catch { /* an earlier folder already has it */ }
+    }
+  }
+  return dir;
+}
 const calls = (env) => (fs.existsSync(env.CALLS) ? fs.readFileSync(env.CALLS, 'utf8').trim().split('\n').filter(Boolean) : []);
 const paid = (env) => calls(env).filter((l) => l.includes('plan=false'));
 
@@ -675,8 +692,7 @@ test('CC: waits for P4, then runs the Claude Code plant check once with the pinn
 
 test('OC: waits for CC, then runs the OpenCode plant check once with the pinned opencode, rg from PATH and the profile\'s credentials file', () => {
   const norg = plantWorld('CC');
-  const bare = process.env.PATH.split(':').filter((d) => !fs.existsSync(path.join(d, 'rg'))).join(':');
-  const n = run('run-oc-plant.sh', { ...norg.env, PATH: bare });
+  const n = run('run-oc-plant.sh', { ...norg.env, PATH: pathWithout('rg') });
   assert.notEqual(n.status, 0);
   assert.match(n.stdout, /no ripgrep: put rg on PATH/);
   assert.equal(calls(norg.env).length, 0);
