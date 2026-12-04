@@ -73,6 +73,9 @@ test('tokenGuard: a call over USD 0.18, over 26k in or 8k out, or with usd 0 and
     assert.match(tokenGuard(dir, SINCE, 'amazon-ergo', lim).join('\n'), /USD 0\.19 .*0\.18/);
     ergoLedger(dir, [{ usd: 0, tokens: null }]);
     assert.match(tokenGuard(dir, SINCE, 'amazon-ergo', lim)[0], /no tokens recorded/);
+    // a call Bedrock refused (model identifier invalid, 2026-12-04) is a failed call, said as such, not an unpriced one
+    ergoLedger(dir, [{ usd: 0, tokens: null, ok: false }]);
+    assert.match(tokenGuard(dir, SINCE, 'amazon-ergo', lim)[0], /a live call failed/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

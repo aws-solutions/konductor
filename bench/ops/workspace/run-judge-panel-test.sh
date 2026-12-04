@@ -102,8 +102,8 @@ node -e "const c = Number(process.argv[1]); process.exit(Number.isFinite(c) && c
 ANCHORS='gpt-5.6-luna deepseek-3.2 qwen3-coder-next'
 [ "$PACK_NAME" = quality ] || ANCHORS=   # new wording: no stored call to take from the cache
 # PIN: 777a5068d (the last commit on pack PACK_REV) plus the opencode ids of kimi-k2.5, mistral-large-3 and gpt-6-luna
-# (crew/mate/panel-pin2), plus the amazon-ergo judge (family ergo, global.amazon.ergo-1.0 in us-west-2; crew/mate/panel-pin3).
-PIN=a261f7e7c64a03b9db2eb7d4fdcadb95dd317f27
+# (crew/mate/panel-pin2), plus the amazon-ergo judge (family ergo, us.amazon.ergo-1.0 in us-west-2, global as fallback; crew/mate/panel-pin3).
+PIN=33c3aa30a774cf36d7f43c27afe74791fcbc9d40
 PIN_BRANCH=crew/mate/panel-pin3
 [ "$PACK_NAME" = quality ] || { PIN=$STRICT_PIN; PIN_BRANCH=feat/bench-pilot-nk; }
 PIN=${JP_PIN:-$PIN}
@@ -159,8 +159,31 @@ access_line() {
   id=$(bedrock_id_of "$1"); region=$(bedrock_region_of "$1")
   [ -n "$id" ] || { echo "$1: not in the opencode map at $JR (a start would stop)"; return; }
   if [ "$HOST_CHECK" = 0 ]; then echo "$1: amazon-bedrock/$id (access not checked: HOST_CHECK=0)"; return; fi
-  if case "$id" in global.*) aws bedrock get-inference-profile --inference-profile-identifier "$id" --region "$region" --profile "$PROFILE" ;; *) aws bedrock get-foundation-model --model-identifier "$id" --region "$region" --profile "$PROFILE" ;; esac > /dev/null 2>&1; then echo "$1: amazon-bedrock/$id: ok in $region"
+  if is_profile_id "$id"; then
+    if st=$(profile_status "$1" "$id" "$region"); then echo "$1: amazon-bedrock/$id: inference profile $st in $region"
+    else echo "$1: amazon-bedrock/$id: NOT seen in $region ($st)"; fi
+    return
+  fi
+  if aws bedrock get-foundation-model --model-identifier "$id" --region "$region" --profile "$PROFILE" > /dev/null 2>&1; then echo "$1: amazon-bedrock/$id: ok in $region"
   else echo "$1: amazon-bedrock/$id: NOT seen in $region (expired profile, no access, or another id)"; fi
+}
+# is_profile_id ID: true for an inference profile id (a geo or global prefix, as global.amazon.ergo-1.0) or its ARN; those are not
+# foundation models, so get-foundation-model cannot see them.
+is_profile_id() { case "$1" in global.* | us.* | eu.* | apac.* | jp.* | au.* | ca.* | arn:*:inference-profile/*) return 0 ;; *) return 1 ;; esac; }
+# profile_arn_of JUDGE: the profile ARN the judge config (judge-models.json in JR) records for the judge, or empty.
+profile_arn_of() { node -p "(require('$JR/bench/plugins/opencode/judge-models.json')['$1'] || {}).profileArn || ''" 2> /dev/null; }
+# profile_status JUDGE ID REGION: prints the status of the inference profile (ACTIVE) and returns 0 when aws finds it, by id, then
+# by ARN (get-inference-profile), then in the list of system-defined profiles; else prints aws's first error line and returns 1.
+profile_status() {
+  local ident out first= arn
+  arn=$(profile_arn_of "$1")
+  out=$(aws bedrock list-inference-profiles --type-equals SYSTEM_DEFINED --region "$3" --profile "$PROFILE" --query "inferenceProfileSummaries[?inferenceProfileId=='$2'].status | [0]" --output text 2>&1) && [ -n "$out" ] && [ "$out" != None ] && { echo "$out"; return 0; }
+  first=$(echo "$out" | tail -n 1)
+  for ident in "$2" $arn; do
+    out=$(aws bedrock get-inference-profile --inference-profile-identifier "$ident" --region "$3" --profile "$PROFILE" --query status --output text 2>&1) && { echo "$out"; return 0; }
+  done
+  echo "${first:-$(echo "$out" | tail -n 1)}" | sed 's/^An error occurred (\([A-Za-z]*\)).*/\1: &/'
+  return 1
 }
 # jp_cost_why: empty when every candidate has a cost line of its own in measured.txt (kind $KIND, a number above 0); else the
 # first that has none. A judge with no line is never priced from another model's line (owner, 2026-12-04).
@@ -300,7 +323,8 @@ jp_checks() {
 
 judge_item() {
   local id=$1 run=$2 U=$OUT/$2 w left anchor at rc=0
-  [ -e "$U.judged" ] && { say "$id: done before, skipped"; return 0; }
+  # A mark of a token-priced candidate's item is trusted once its probe is done: an earlier run could mark an item whose call had failed.
+  [ -e "$U.judged" ] && { [ -e "$DB/probe-ok" ] || [ -z "$(jp_prices_arg)" ]; } && { say "$id: done before, skipped"; return 0; }
   db_quiet judge
   jp_checks
   anchor=$(anchor_of "$run") || stop "$id: $anchor; nothing more started"
@@ -317,8 +341,8 @@ judge_item() {
   # Only this run's part of the log counts: a guard line left by an earlier run must not turn a real exit 3 into a cap stop.
   if [ "$rc" = 3 ] && tail -c +$((at + 1)) "$U.judge-quality.log" | grep -q 'usd guard: HARD STOP'; then cap_stop "bench judge reached its --budget-usd $left on $id; that item is not counted"; return "$CAP_PARTIAL_EXIT"; fi
   [ "$rc" = 0 ] || stop "$id: judge exit $rc (see the item's .judge-quality.log under $OUT); rerun to resume"
-  touch "$U.judged"
   jp_guard "$id"
+  touch "$U.judged"
 }
 
 jp_run_all() {

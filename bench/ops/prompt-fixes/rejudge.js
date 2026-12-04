@@ -98,6 +98,7 @@ function tokenGuard(dir, since, judge, lim) {
   const out = [];
   for (const e of judgeLines(dir, since)) {
     if (e.unit !== 'usd' || e.cached || e.judge !== judge) continue;
+    if (e.ok === false) { out.push(`${judge}: a live call failed (no answer, so no tokens); see the item's .judge-quality.log`); continue; }
     const t = e.tokens;
     const byTokens = tokenUsd(t, lim);
     if (byTokens === null && !(finite(e.usd) && e.usd > 0)) { out.push(`${judge}: no tokens recorded on a live call of cost 0, so it is unpriced`); continue; }

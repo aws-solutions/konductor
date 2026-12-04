@@ -174,7 +174,7 @@ test('panel rules run on the logical ids; the GPT subject swaps luna for glm-5 a
   assert.deepEqual(r.judges, ['deepseek-3.2', 'amazon-ergo', 'glm-5']);
   assert.deepEqual(r.substituted.dropped, ['gpt-5.6-luna']);
   assert.doesNotThrow(() => checkOpencodeJudges(r.judges));
-  assert.deepEqual(r.judges.map((j) => opencodeModel(j).bedrockId), ['deepseek.v3.2', 'global.amazon.ergo-1.0', 'zai.glm-5']);
+  assert.deepEqual(r.judges.map((j) => opencodeModel(j).bedrockId), ['deepseek.v3.2', 'us.amazon.ergo-1.0', 'zai.glm-5']);
   const claude = resolveJudges({ subjectModel: 'claude-sonnet-5.5' });
   assert.deepEqual(claude.judges, ['gpt-5.6-luna', 'deepseek-3.2', 'amazon-ergo']);
   assert.throws(() => resolveJudges({ cliJudges: 'gpt-5.6-luna,gpt-5.6-sol,glm-5', subjectModel: 'claude-sonnet-5.5' }), /both gpt models/);

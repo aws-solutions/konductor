@@ -23,7 +23,26 @@ S=$T/S
 STORED=$S/followup/pack-e1daa0ab7c06/runs
 OUT=$S/followup/panel-test-e1daa0ab7c06/runs
 mkdir -p "$T/bin" "$T/ws" "$T/sheet" "$S/followup/rating-sheet" "$S/tasks-c/tasks"
-printf '#!/bin/sh\n[ -e %s/aws-expired ] && exit 255\ncase "$*" in *get-foundation-model*|*get-inference-profile*) [ -e %s/no-bedrock ] && exit 254 ;; esac\nexit 0\n' "$T" "$T" > "$T/bin/aws"; chmod +x "$T/bin/aws"
+cat > "$T/bin/aws" <<STUB
+#!/bin/sh
+# A stub of the read-only aws calls the plan makes. Switches (files in $T): aws-expired, no-bedrock (every lookup fails), only-arn
+# (an inference profile is found by its ARN only), only-list (get-inference-profile fails, list-inference-profiles finds it).
+[ -e $T/aws-expired ] && exit 255
+case "\$*" in
+  *get-foundation-model*) [ -e $T/no-bedrock ] && exit 254 ;;
+  *get-inference-profile*)
+    [ -e $T/no-bedrock ] && { echo "An error occurred (AccessDeniedException) when calling the GetInferenceProfile operation" >&2; exit 254; }
+    [ -e $T/only-list ] && { echo "An error occurred (ResourceNotFoundException) when calling the GetInferenceProfile operation" >&2; exit 254; }
+    if [ -e $T/only-arn ]; then case "\$*" in *"identifier arn:"*) echo ACTIVE; exit 0 ;; esac; echo "An error occurred (ValidationException)" >&2; exit 254; fi
+    echo ACTIVE ;;
+  *list-inference-profiles*)
+    [ -e $T/only-arn ] && { echo "An error occurred (ValidationException) when calling the ListInferenceProfiles operation" >&2; exit 254; }
+    [ -e $T/no-bedrock ] && { echo "An error occurred (AccessDeniedException) when calling the ListInferenceProfiles operation" >&2; exit 254; }
+    echo ACTIVE ;;
+esac
+exit 0
+STUB
+chmod +x "$T/bin/aws"
 cat > "$T/bench.js" <<'EOF'
 const fs = require('fs'); const path = require('path'); const os = require('os');
 const [cmd, ...rest] = process.argv.slice(2);
@@ -52,10 +71,10 @@ const d = path.join(run, 'judge', 'quality-pack'); fs.mkdirSync(d, { recursive: 
 const at = new Date().toISOString();
 // tok: a file the test writes; the first judge's live call then reports USD 0 and these tokens, as opencode does for a model it cannot price.
 const tokFile = path.join(__dirname, 'tok'); const tok = fs.existsSync(tokFile) ? JSON.parse(fs.readFileSync(tokFile, 'utf8')) : null;
-const line = (judge, usd, cached, tokens) => JSON.stringify({ at, kind: 'judge', unit: 'usd', judge, mode: 'quality-pack', usd, cached, ok: true, ...(tokens ? { tokens } : {}) });
+const line = (judge, usd, cached, tokens, ok = true) => JSON.stringify({ at, kind: 'judge', unit: 'usd', judge, mode: 'quality-pack', usd, cached, ok, ...(tokens ? { tokens } : {}) });
 const anchorLive = fs.existsSync(path.join(__dirname, 'anchor-live'));
 const js = opt('judges').split(','); const [j0, ja] = [js[0], js[js.length - 1]]; const mid = js.slice(1, -1);
-fs.appendFileSync(path.join(d, 'credit-ledger.jsonl'), [tok ? line(j0, tok.usd ?? 0, false, tok.tokens) : line(j0, 0.02, false), ...mid.map((j) => line(j, 0, ['gpt-5.6-luna', 'deepseek-3.2', 'qwen3-coder-next'].includes(j) && !anchorLive)), line(ja, 0, !anchorLive)].join('\n') + '\n');
+fs.appendFileSync(path.join(d, 'credit-ledger.jsonl'), [tok ? line(j0, tok.usd ?? 0, false, tok.tokens, tok.ok ?? true) : line(j0, 0.02, false), ...mid.map((j) => line(j, 0, ['gpt-5.6-luna', 'deepseek-3.2', 'qwen3-coder-next'].includes(j) && !anchorLive)), line(ja, 0, !anchorLive)].join('\n') + '\n');
 const rec = (judge, verdict) => ({ judge, packRevision: rev, criteria: [{ id: 'c1', status: 'judged', verdict }, { id: 'c2', status: 'judged', verdict: 'fail' }] });
 fs.writeFileSync(path.join(run, 'judgments-quality.json'), JSON.stringify({ records: [rec(j0, 'pass'), ...mid.map((j) => rec(j, 'partial')), rec(ja, 'pass')] }));
 if (fs.existsSync(path.join(run, 'BUDGET-STOP'))) { console.error('usd guard: HARD STOP, this command spent past 100% of --budget-usd; no further call started'); process.exit(3); }
@@ -85,6 +104,7 @@ git -C "$T/jr" init -q && git -C "$T/jr" add -A && git -C "$T/jr" -c user.email=
 # The pin adds the opencode map (as the real pin adds kimi and mistral): a checkout at the commit before it is behind the pin.
 mkdir -p "$T/jr/bench/plugins/opencode"
 echo "module.exports = { OPENCODE_MODELS: { 'glm-5': { bedrockId: 'zai.glm-5' }, 'minimax-m2.5': { bedrockId: 'minimax.minimax-m2.5' }, 'kimi-k2.5': { bedrockId: 'moonshotai.kimi-k2.5' }, 'mistral-large-3': { bedrockId: 'mistral.mistral-large-3-675b-instruct' }, 'gpt-6-luna': { bedrockId: 'global.openai.gpt-6-luna' }, 'amazon-ergo': { bedrockId: 'global.amazon.ergo-1.0', region: 'us-west-2' }, 'grok-4': { bedrockId: 'xai.grok-4' } } };" > "$T/jr/bench/plugins/opencode/judge.js"
+echo '{ "amazon-ergo": { "bedrockId": "global.amazon.ergo-1.0", "region": "us-west-2", "profileArn": "arn:aws:bedrock:us-west-2:145494715079:inference-profile/global.amazon.ergo-1.0" } }' > "$T/jr/bench/plugins/opencode/judge-models.json"
 git -C "$T/jr" add -A && git -C "$T/jr" -c user.email=t@t -c user.name=t commit -qm map || fail "jr git 2"
 PIN=$(git -C "$T/jr" rev-parse HEAD)
 snapshot() { (cd "$STORED" && find . -type f -exec sha256sum {} + | sort); }
@@ -272,8 +292,17 @@ ok
 #     line and reads its access through its inference profile in us-west-2; the judge calls name --aws-profile default; a cap that
 #     fits fewer items ends partial; a judge with no cost line of its own is refused (never priced from another model's line)
 fresh; run --judges amazon-ergo --cap 5 --plan || fail "ergo plan exit"
-for s in 'families ergo' 'cap USD 5 (USD 5 at most' 'amazon-ergo 0.18;' 'amazon-ergo: amazon-bedrock/global.amazon.ergo-1.0: ok in us-west-2' 'cached third judges gpt-5.6-luna, deepseek-3.2' 'panel: amazon-ergo,gpt-5.6-luna,deepseek-3.2: 3 families (ergo, gpt, deepseek); SR-24 needs at least 3: ok' 'fit: all items'; do grep -qF "$s" "$T/out" || fail "ergo plan lacks '$s'"; done
+for s in 'families ergo' 'cap USD 5 (USD 5 at most' 'amazon-ergo 0.18;' 'amazon-ergo: amazon-bedrock/global.amazon.ergo-1.0: inference profile ACTIVE in us-west-2' 'cached third judges gpt-5.6-luna, deepseek-3.2' 'panel: amazon-ergo,gpt-5.6-luna,deepseek-3.2: 3 families (ergo, gpt, deepseek); SR-24 needs at least 3: ok' 'fit: all items'; do grep -qF "$s" "$T/out" || fail "ergo plan lacks '$s'"; done
 [ "$(paid)" = 0 ] || fail "ergo plan paid"
+# the access check reads an inference profile with get-inference-profile (by id, then by ARN), then list-inference-profiles, and says what
+# aws said when none finds it; a foundation-model lookup is never used for it
+touch "$T/only-arn"; run --judges amazon-ergo --probe --plan || fail "ergo plan only-arn exit"
+grep -qF 'amazon-ergo: amazon-bedrock/global.amazon.ergo-1.0: inference profile ACTIVE in us-west-2' "$T/out" || fail "profile not found by its ARN: $(grep 'amazon-ergo:' "$T/out")"
+rm -f "$T/only-arn"; touch "$T/only-list"; run --judges amazon-ergo --probe --plan || fail "ergo plan only-list exit"
+grep -qF 'amazon-ergo: amazon-bedrock/global.amazon.ergo-1.0: inference profile ACTIVE in us-west-2' "$T/out" || fail "profile not found by list: $(grep 'amazon-ergo:' "$T/out")"
+rm -f "$T/only-list"; touch "$T/no-bedrock"; run --judges amazon-ergo --probe --plan || fail "ergo plan no-bedrock exit"
+grep -qF 'amazon-ergo: amazon-bedrock/global.amazon.ergo-1.0: NOT seen in us-west-2 (AccessDeniedException' "$T/out" || fail "missing profile not said with aws's error: $(grep 'amazon-ergo:' "$T/out")"
+rm -f "$T/no-bedrock"
 ED=$S/followup/panel-test-e1daa0ab7c06-amazon-ergo
 ergo_calls() { [ "$(grep -c 'plan=false judges=amazon-ergo,gpt-5.6-luna,deepseek-3.2 ' "$T/calls")" = "$1" ] || fail "ergo paid calls (want $1): $(grep plan=false "$T/calls")"; }
 # 14b. a start with no probe is refused: Ergo's price is an assumption until a probe has read its tokens
@@ -309,12 +338,20 @@ grep -q 'counted USD 0.288 of 5 ' "$T/out" || fail "rest counted: $(grep counted
 grep -q 'item-01: done before, skipped' "$T/out" || fail "the probe item was judged again"
 # 14f. a probe call over a ceiling stops the step and gives no probe-ok: over 26k in, over 8k out, a real cost over USD 0.18,
 #      no tokens at all (unpriced); a rest start after it is refused
-for t in '{"usd":0,"tokens":{"input":27000,"output":100}}:over the ceiling 26000' '{"usd":0,"tokens":{"input":100,"output":8100}}:over the ceiling 8000' '{"usd":0.19,"tokens":{"input":100,"output":100}}:cost USD 0.19' '{"usd":0,"tokens":null}:no tokens recorded'; do
+for t in '{"usd":0,"tokens":{"input":27000,"output":100}}:over the ceiling 26000' '{"usd":0,"tokens":{"input":100,"output":8100}}:over the ceiling 8000' '{"usd":0.19,"tokens":{"input":100,"output":100}}:cost USD 0.19' '{"usd":0,"tokens":null}:no tokens recorded' '{"usd":0,"tokens":null,"ok":false}:a live call failed'; do
   fresh; rm -rf "$ED"; echo "${t%:*}" > "$T/tok"
   run --judges amazon-ergo --probe --foreground; rc=$?
   { [ "$rc" != 0 ] && grep -q "${t##*:}" "$T/out" && [ ! -e "$ED/probe-ok" ]; } || fail "ceiling '${t##*:}': rc $rc: $(tail -3 "$T/out")"
   run --judges amazon-ergo --cap 5 --foreground; [ $? = 1 ] && [ "$(paid)" = 1 ] || fail "a rest start after a failed probe ran"
+  [ ! -e "$ED/runs/A/t1/vanilla/r1.judged" ] || fail "a stopped probe item was marked judged"
 done
+# 14f2. the probe of 2026-12-04 16:21: Ergo's call failed (Bedrock: model identifier invalid), the item was marked judged and the probe
+#       could never run again. A mark left by such a run is not trusted before the probe is done: the probe judges the item again.
+fresh; rm -rf "$ED"; mkdir -p "$ED/runs/A/t1/vanilla"; touch "$ED/runs/A/t1/vanilla/r1.judged"
+echo '{"usd":0,"tokens":{"input":20000,"output":3000}}' > "$T/tok"
+run --judges amazon-ergo --probe --foreground || fail "probe over a stale mark exit: $(tail -3 "$T/out")"
+ergo_calls 1
+[ -e "$ED/probe-ok" ] || fail "no probe-ok after judging over a stale mark"
 # 14g. the cap: with the probe done, an item whose worst case (0.18 + 0.02) does not fit the counted spend does not start
 fresh; rm -rf "$ED"; mkdir -p "$ED"; touch "$ED/probe-ok"; echo '{"usd":0,"tokens":{"input":20000,"output":3000}}' > "$T/tok"
 run --judges amazon-ergo --cap 0.25 --foreground; rc=$?
