@@ -169,18 +169,35 @@ describe('POST /api/workflows when the workspace is busy', () => {
   });
 });
 
+describe('POST /api/workflows while another process holds the workspace', () => {
+  const stub = useStub({ root: 'busy' });
+
+  it('refuses with the run of that process and writes nothing', async () => {
+    const reply = await stub().client.post(PATH, {
+      name: 'my-workflow',
+      text: oneStage('my-workflow'),
+    });
+
+    expectError(reply, 409, 'already_running');
+    expect(reply.body).toMatchObject({ run_id: expect.any(String) });
+    expect(await stub().client.get('/api/workflow')).toMatchObject({
+      status: 200,
+      body: { name: 'busy' },
+    });
+  });
+});
+
 describe('POST /api/workflows on a name it cannot use', () => {
   const stub = useStub();
 
   it('never overwrites an existing workflow', async () => {
-    expectError(
-      await stub().client.post(PATH, {
-        name: 'hello',
-        text: oneStage('hello'),
-      }),
-      409,
-      'conflict',
-    );
+    const reply = await stub().client.post(PATH, {
+      name: 'hello',
+      text: oneStage('hello'),
+    });
+    expectError(reply, 409, 'conflict');
+    // The caller asked for a new name, so the answer holds no hash of the file that has it.
+    expect(reply.body).not.toHaveProperty('current_hash');
     expect(await stub().client.get('/api/workflow')).toMatchObject({
       status: 200,
       body: { name: 'hello', text: expect.stringContaining('name: hello') },
