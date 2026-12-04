@@ -1218,6 +1218,12 @@ describe('workflow canvas API contract', () => {
       );
     });
 
+    it('says that version 1.16.1 only describes what a server does with run events', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.16\.1 adds nothing: it only describes what a server does with run events, in the paragraph "Run events, as a server does them", and no call changes/,
+      );
+    });
+
     it('lists a goal with a NUL character among the checks of the body of a run', () => {
       expect(words(spec.info.description)).toMatch(
         /a missing or empty `goal`, a `goal` that holds a NUL character, a key that is not a param name/,
@@ -1241,7 +1247,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.15.1');
+      expect(info.version).toBe('1.16.1');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };
@@ -1522,7 +1528,7 @@ describe('workflow canvas API contract', () => {
       expect(text).toMatch(/at most 8192 bytes of UTF-8/);
       expect(text).toMatch(/stores them nowhere/);
       expect(text).toMatch(
-        /for 60 seconds after the `at` of its `run_finished`, then drops them/,
+        /for up to 60 seconds after its `run_finished`, then drops them/,
       );
       expect(text).toMatch(
         /a client that was following the run gets every line before `run_finished`/,
@@ -1532,6 +1538,29 @@ describe('workflow canvas API contract', () => {
         'get'
       ]!.parameters!.find((p) => p.name === 'wait');
       expect(wait?.schema?.['maximum']).toBe(25);
+    });
+
+    it('says what a server does with an early answer, a page, the keep time and the redaction', () => {
+      const text = words(spec.info.description);
+      expect(text).toMatch(/\*\*Run events, as a server does them\.\*\*/);
+      expect(text).toMatch(
+        /An answer can come before `wait` seconds are up with no events and `finished` false: when the server limits the calls that wait, when the client has gone, or when the server is stopping/,
+      );
+      expect(text).toMatch(
+        /A client waits at least 1 second before it calls again after such an answer/,
+      );
+      expect(text).toMatch(
+        /An answer holds about 1 MiB of event text at most and at least one event, `next` is the `seq` of the last event in it, and `finished` is false until an answer reaches `run_finished`/,
+      );
+      expect(text).toMatch(
+        /A server keeps the console lines of at most 4 finished runs, so a line can be gone before the 60 seconds are up/,
+      );
+      expect(text).toMatch(
+        /The 60 seconds are counted on the server's own clock from when it saw the run end, and not from the `at` of `run_finished`/,
+      );
+      expect(text).toMatch(
+        /A part of a line that may be a credential is replaced by `\(not shown\)`\. That holds for a token of 20 or more letters, digits and `\+ \/ _ -` that holds a digit and a letter, even when it is an id or a git hash, and for a token with a `\/` only when it also mixes upper case, lower case and a digit/,
+      );
     });
 
     it('refuses a stage event that moves a stage to pending', () => {

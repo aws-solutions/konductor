@@ -1200,9 +1200,13 @@ directory or anything bigger is treated as not there, and a link is never follow
 
   The run state is `.konductor/runs/<run-id>/state.json` under the project root, replaced whole at each change. It holds
   the `goal` of the run, so `flow run --json`, which prints the state, shows it too, and on Unix the run folder is made
-  with mode 0700 and `state.json` with 0600. While a session runs the state also holds `session_group`, its process
-  group and the start time of that group's leader, and the next state write after the session ends removes it. `flow
-  run` makes sure `.konductor/.gitignore` has the line `runs/` (as `init` writes it) and adds it if it is missing,
+  with mode 0700 and `state.json` with 0600. Next to it the run folder holds `events.jsonl` (mode 0600), a log with one
+  line for each stage change and one for the end of the run, written after the state it follows from. It is for display
+  only: nothing that decides reads it, and the next state write of the run completes a log that a crash between the two
+  writes cut short. A failed append prints one `warning:` line on standard error for the run, naming the file and not its
+  folder, and does not fail the run. While a session runs the state also holds `session_group`, its process group and
+  the start time of that group's leader, and the next state write after the session ends removes it. `flow run` makes
+  sure `.konductor/.gitignore` has the line `runs/` (as `init` writes it) and adds it if it is missing,
   keeping every other line. Only one run is active in a workspace: the run holds an OS file lock on
   `.konductor/runs/lock`, which records the PID of the process that owns it, its start time (UTC, to the second) and the
   run id, and a second `flow run` exits `75` with a message that names that PID. The lock ends when its process ends,
@@ -1275,7 +1279,15 @@ directory or anything bigger is treated as not there, and a link is never follow
   second old, then one that is being sent a page, then one that has shown no token, then one that is still sending the
   body of a request. It never closes one whose request is being worked on, so a local process cannot keep the page away
   by holding sockets and a save in progress is not cut off. If every connection is at work, the new one is refused. A
-  request must arrive within 15 seconds and its answer be written within 15. Ctrl+C (or the terminate signal) ends the
+  request must arrive within 15 seconds and its answer be written within 15. The page follows a run through `GET
+  /api/runs/{id}/events`, a long poll of the stage changes and the end of the run, which are in `events.jsonl` in the
+  run folder, and of the lines that a `kiro-cli` or `fake` session prints, which the server keeps in memory for the runs
+  it started and for 60 seconds after they end. A run that `flow run` started in a terminal has its stage events and no
+  lines. A poll waits up to 25 seconds in the thread of its connection. At most 2 polls wait for one run and 4 in all,
+  and another is answered at once with no events, so waiting polls never fill the 32 connections. That answer costs one read of the run state, and the server does not
+  enforce the 1 second wait that a client keeps before it asks again, so a client that loops with no wait still makes
+  requests that each hold a connection for that read. The call that reads a
+  run whose log is behind its state completes the log when the workspace lock is free. Ctrl+C (or the terminate signal) ends the
   sessions of a live run with their process group and then the server, with exit `0`. A second signal ends the program
   at once and leaves the session to end by its own time limit, and the run stays `running` until the next `flow view` or
   `flow run` looks at it. If the server is killed instead, the next `flow run` or `flow view` run ends what is left, by
@@ -1502,7 +1514,12 @@ The script is named by `--fake-script <path>` or by `KONDUCTOR_FAKE_SCRIPT`, and
 script gives the reply, the exit status and the duration the session pretends to have, and the format is described in
 [`workflow-engine/adapters/src/fake_harness.rs`](../workflow-engine/adapters/src/fake_harness.rs). A duration past the
 30-minute stage limit makes the fake report that the session timed out. A stage whose script entry has `wait_for` waits
-at most the 30-minute stage limit for it, then reports a time-out in the same way.
+at most the 30-minute stage limit for it, then reports a time-out in the same way. An entry may also have `console`, a
+list of the lines the session prints. `flow run` gives its lines to no one, so the key changes nothing there. When a
+server keeps console lines, a part of a line that may be a credential is replaced by `(not shown)`. Words, paths and
+URLs stay, except that a token of 20 or more letters, digits and `+ / _ -` that holds a digit and a letter is hidden even
+when it is an id or a git hash, and a token with a `/` is hidden only when it also mixes upper case, lower case and a
+digit, such as `/Users/jsmith/Documents/MyProject2/src`.
 
 ---
 
