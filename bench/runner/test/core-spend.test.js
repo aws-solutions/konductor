@@ -67,3 +67,9 @@ test('an unknown credit cost counts at the larger of 15 and the highest credit c
   const rows = [{ unit: 'usd', usd: 99 }, { credits: 40 }, { kind: 'run' }];
   assert.deepEqual(spend.totalsOf(rows), { credits: 80, usd: 99 });
 });
+
+test('creditsOf is 0 for any USD row, even one that carries a stray credits or charged field', () => {
+  assert.equal(spend.creditsOf({ unit: 'usd', usd: 0.5, credits: 40 }), 0);
+  assert.equal(spend.creditsOf({ unit: 'usd', usd: 0.5, charged: 7 }), 0);
+  assert.deepEqual(spend.totalsOf([{ unit: 'usd', usd: 0.5, credits: 40 }]), { credits: 0, usd: 0.5 });
+});

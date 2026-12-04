@@ -29,12 +29,13 @@ const knownCredits = (entry) => (finite(entry.charged) ? entry.charged : finite(
 
 /**
  * The credits a ledger line counts at: its known cost, else the larger of UNKNOWN_FLOOR and `maxSeen` (the highest
- * known cost of a line read before it). A USD line with no credit figure adds no credits.
+ * known cost of a line read before it). A USD line adds no credits, whatever other fields it carries.
  */
 function creditsOf(entry, maxSeen = 0) {
+  if (entry.unit === 'usd') return 0; // a USD row adds no credits, whatever other fields it carries
   const known = knownCredits(entry);
   if (known !== null) return known;
-  return entry.unit === 'usd' ? 0 : Math.max(UNKNOWN_FLOOR, maxSeen);
+  return Math.max(UNKNOWN_FLOOR, maxSeen);
 }
 
 /** The unit of a ledger line: 'usd' when it says so, else 'credits' (every older line has no unit). */
