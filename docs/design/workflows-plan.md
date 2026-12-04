@@ -548,36 +548,34 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   `workflow-engine/library/k-verify.yml` runs six `k-developer` stages, pre-check, build, tests, lint, manual and
   evidence. Of Step 5, CDK verification, only the confirmed path is left out: `cdk synth`, `cdk ls` and `cdk diff`
   execute the CDK app and reach an AWS account, which the SOP will not allow without a confirmation the format cannot
-  ask for, and the evidence stage records those three commands as not run, with the reason, which is what the SOP's
-  own report shape asks for. The evidence stage carries the step's no-confirmation path, which runs no CDK command:
-  validate an existing `cdk.out/` template, or read the stacks and the constructs where there is none, and flag any
-  unexpected stack change, each with a line of its own in the final checklist. The step's "only on a project that
-  holds CDK infrastructure code" condition stays in prose, because no key decides whether a stage runs. It is the first port with `intent.accept[].run`: four
-  argv checks, each reading with `grep` a one-line status file that its stage declares as an output. The build, test
-  and lint commands come from the project's own manifests and wrappers at run time, while an argv holds no reference
-  and is fixed when the port is written, so the stage runs the command it detected and the check reads the line it
-  wrote. Each of those stages keeps its log in a second output, so a failure quoted in a log cannot match the line a
-  check tests. Each check greps a line the judged stage wrote about its own work, so the gates hold the status the
-  stage reports for itself and nothing in the port builds, tests or lints anything. The four are the SOP's four
-  "MUST NOT proceed" gates: a stage whose `done_when` check fails is blocked and halts the run, so a stage that
-  reports a failed build halts the run before the tests. A check in `intent.accept` has no
-  freshness rule, and the runner's rule for an unchanged declared output is what stops a status line left by an
-  earlier run from carrying a stage. The lint check passes on `lint: skipped` as well, because the SOP counts a
-  project with no linter as skipped and not as failed. Step 6's manual verification has no gate between stages and no
-  line the SOP fixes, so nothing machine-checks the observation and the evidence report carries it.
-  `core/tests/library_plan_verify_ports.rs` holds every step of both SOPs to a stage or to a written reason, holds
-  each port to the agent its SOP asks for, holds every stage to marking what it reads as content and to reading an
-  earlier stage's declared output, reads each pinned report heading out of the SOP that writes it rather than copying
-  it, holds every gate of the verification SOP to a check whose status file its own stage declares, and holds each
-  stage prompt to a golden file. The canvas stub serves both ports' text for two more ready Library rows, each held
-  byte-identical to its file by its own test, and each port has a row in `adapters/src/shipped.rs`, so the engine
-  builds both files into the binary and finds each as `library/<name>` and reports the rows as planned until it can
-  read every key. Left for the engine: raise `BUILD_SLICE` past 3a so their `params.<name>`, `stages[].outputs`,
-  `stages[].done_when` and
-  `intent.accept[].run` are honored rather than reported as `NOT_SUPPORTED_BY_THIS_BUILD`, run the argv checks for
-  real, which needs `grep` on the host's PATH, and run both ports on the fake and the real harnesses, including a
-  verification run whose build fails and halts before the tests. The golden files then gain the `Files this stage must
-  write:` line of slice 2 and are regenerated.
+  ask for, and the evidence stage records those three commands as not run, with the reason, which is what the SOP's own
+  report shape asks for. The evidence stage carries the step's no-confirmation path, which runs no CDK command: validate
+  an existing `cdk.out/` template, or read the stacks and the constructs where there is none, and flag any unexpected
+  stack change, with one line in the final checklist covering both. The step's "only on a project that holds CDK
+  infrastructure code" condition stays in prose, because no key decides whether a stage runs. It is the first port with
+  `intent.accept[].run`: four argv checks, each reading with `grep` a one-line status file that its stage declares as an
+  output. The build, test and lint commands come from the project's own manifests and wrappers at run time, while an
+  argv holds no reference and is fixed when the port is written, so the stage runs the command it detected and the check
+  reads the line it wrote. Each of those stages keeps its log in a second output, so a failure quoted in a log cannot
+  match the line a check tests. Each check greps a line the judged stage wrote about its own work, so the gates hold the
+  status the stage reports for itself and nothing in the port builds, tests or lints anything. The four are the SOP's
+  four "MUST NOT proceed" gates: a stage whose `done_when` check fails is blocked and halts the run, so a stage that
+  reports a failed build halts the run before the tests. A check in `intent.accept` has no freshness rule, and the
+  runner's rule for an unchanged declared output is what stops a status line left by an earlier run from carrying a
+  stage. The lint check passes on `lint: skipped` as well, because the SOP counts a project with no linter as skipped
+  and not as failed. Step 6's manual verification has no gate between stages and no line the SOP fixes, so nothing
+  machine-checks the observation and the evidence report carries it. `core/tests/library_plan_verify_ports.rs` holds
+  every step of both SOPs to a stage or to a written reason, holds each port to the agent its SOP asks for, holds every
+  stage to marking what it reads as content and to reading an earlier stage's declared output, reads each pinned report
+  heading out of the SOP that writes it rather than copying it, holds every gate of the verification SOP to a check
+  whose status file its own stage declares, and holds each stage prompt to a golden file. The canvas stub serves both
+  ports' text for two more ready Library rows, each held byte-identical to its file by its own test, and each port has a
+  row in `adapters/src/shipped.rs`, so the engine builds both files into the binary and finds each as `library/<name>`
+  and reports the rows as planned until it can read every key. Left for the engine: raise `BUILD_SLICE` past 3a so their
+  `params.<name>`, `stages[].outputs`, `stages[].done_when` and `intent.accept[].run` are honored rather than reported
+  as `NOT_SUPPORTED_BY_THIS_BUILD`, run the argv checks for real, which needs `grep` on the host's PATH, and run both
+  ports on the fake and the real harnesses, including a verification run whose build fails and halts before the tests.
+  The golden files then gain the `Files this stage must write:` line of slice 2 and are regenerated.
   The review-and-analysis ports are written too. `workflow-engine/library/k-code-review-workflow.yml` runs eight
   stages, discover, categorize, review-backend, review-frontend, review-infra, consolidate, critique and report. Step
   6, the adversarial review, is left out: that step runs nothing itself, since it forbids running the adversarial SOP
