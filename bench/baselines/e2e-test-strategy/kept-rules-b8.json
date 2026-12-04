@@ -1,0 +1,21 @@
+{
+  "format_version": 1,
+  "skill": "e2e-test-strategy",
+  "batch": "rules-b8",
+  "trims": [
+    {
+      "run_id": "skill-benchmark-trim-492032378",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-11-17",
+      "kept": [
+        "e2e-test-strategy-rules-1",
+        "e2e-test-strategy-rules-2",
+        "e2e-test-strategy-rules-4",
+        "e2e-test-strategy-rules-6",
+        "e2e-test-strategy-rules-7",
+        "e2e-test-strategy-rules-8"
+      ]
+    }
+  ]
+}

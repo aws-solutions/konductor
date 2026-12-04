@@ -1,0 +1,22 @@
+{
+  "format_version": 1,
+  "skill": "dynamodb-validation",
+  "batch": "rules-b9",
+  "trims": [
+    {
+      "run_id": "skill-benchmark-trim-492032378",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-11-17",
+      "kept": [
+        "dynamodb-validation-rules-1",
+        "dynamodb-validation-rules-2",
+        "dynamodb-validation-rules-3",
+        "dynamodb-validation-rules-4",
+        "dynamodb-validation-rules-5",
+        "dynamodb-validation-rules-6",
+        "dynamodb-validation-rules-8"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "format_version": 1,
+  "skill": "frontend-development",
+  "batch": "rules-b5",
+  "trims": [
+    {
+      "run_id": "skill-benchmark-trim-492032378",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-11-17",
+      "kept": [
+        "frontend-development-rules-4",
+        "frontend-development-rules-5",
+        "frontend-development-rules-6",
+        "frontend-development-rules-7",
+        "frontend-development-rules-8"
+      ]
+    }
+  ]
+}

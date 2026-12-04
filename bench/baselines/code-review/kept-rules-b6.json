@@ -1,0 +1,21 @@
+{
+  "format_version": 1,
+  "skill": "code-review",
+  "batch": "rules-b6",
+  "trims": [
+    {
+      "run_id": "skill-benchmark-trim-492032378",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-11-17",
+      "kept": [
+        "code-review-rules-2",
+        "code-review-rules-3",
+        "code-review-rules-4",
+        "code-review-rules-6",
+        "code-review-rules-7",
+        "code-review-rules-8"
+      ]
+    }
+  ]
+}

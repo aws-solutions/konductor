@@ -48,3 +48,20 @@ node_modules/
 playwright-report/
 test-results/
 k-verify.workflow.json
+
+# `make claude-plugin` output (scripts/generate-claude-plugin.sh), rendered
+# from agents/*.agent-spec.json, skills/*/SKILL.md, and agent-sops/*.sop.md
+# via `konductor synth`/`konductor install --harness claude` -- never
+# committed to main. The actual published Claude Code plugin content lives
+# on the `release/plugins` branch, reached via a candidate branch and draft
+# PR built by .github/workflows/release.yml's `publish-claude-plugin` job;
+# see generated/claude-plugin/README.md.
+generated/claude-plugin/agents/
+generated/claude-plugin/skills/
+
+# Skill benchmark run output: answers, checklists, judgments, the spend
+# ledger and reports (scripts/bench/lib/layout.js). Committed baselines live
+# in bench/baselines/ and are not ignored.
+bench/out/
+# Personal benchmark settings. Copy bench/config.example.json to start one.
+bench/config.json

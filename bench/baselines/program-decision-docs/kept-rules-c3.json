@@ -1,0 +1,21 @@
+{
+  "format_version": 1,
+  "skill": "program-decision-docs",
+  "batch": "rules-c3",
+  "trims": [
+    {
+      "run_id": "skill-benchmark-trim-492032378",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-11-17",
+      "kept": [
+        "program-decision-docs-rules-1",
+        "program-decision-docs-rules-2",
+        "program-decision-docs-rules-4",
+        "program-decision-docs-rules-5",
+        "program-decision-docs-rules-6",
+        "program-decision-docs-rules-7"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "format_version": 1,
+  "skill": "security-remediation",
+  "batch": "rules-c1",
+  "trims": [
+    {
+      "run_id": "skill-benchmark-trim-492032378",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-11-17",
+      "kept": [
+        "security-remediation-rules-1",
+        "security-remediation-rules-2",
+        "security-remediation-rules-3",
+        "security-remediation-rules-4",
+        "security-remediation-rules-6",
+        "security-remediation-rules-7",
+        "security-remediation-rules-8"
+      ]
+    }
+  ]
+}

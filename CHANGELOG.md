@@ -12,6 +12,100 @@ reference.
 
 ## [Unreleased]
 
+### Added
+
+- Skill benchmark (`scripts/bench/`): measures whether a skill makes an agent's answers better by
+  answering frozen tasks with and without it and having three judges score each answer on its own. A Kiro
+  Crew workflow (`scripts/bench/workflows/skill-benchmark.py`) runs the driver's `next` in a loop,
+  starts each job it names and writes the report. It takes `skills`, `max_usd` and `max_minutes`,
+  passes both limits to every `next`, and prints `STOP` with the reason when `next` stops.
+  Without Crew, the quickstart in `scripts/bench/README.md` runs the same loop from a shell.
+- PR CI runs `make lint` (clippy with `-D warnings` and `cargo fmt --check`) on a pinned Rust
+  toolchain; builds and tests stay on stable.
+- The four phase-gated SOPs, such as `k-full-sdlc`, now carry an
+  `Orchestration: strict (phase-gated SOP)` line and a sentence saying what strict means.
+  `cli/gate-config/sop-orchestration.yml` lists every SOP as gated or not gated, and
+  `make sop-orchestration-check` (run in PR validation) fails when a new SOP is unlisted, a
+  gated SOP lacks the marker, or a gated basis cites a step heading that no longer exists.
+- Gated SOPs can list their phases and gate boundaries, and `make sop-orchestration-check`
+  checks them against each SOP's phase list.
+- `severity-schema.yml` maps the words checkers write for finding severities (IMPORTANT,
+  WARNING, WARNINGS, SUGGESTION, MINOR) to severity ids. Matching ignores case and reads the
+  leading word of labels such as `Warning Gap`. Any other word, an empty label, and risk,
+  priority or confidence scales such as `High Risk` rank as CRITICAL.
+- Groundwork for judging a SOP session file against its gates: an internal evaluator.
+  Phase-gated SOPs treat an open HIGH finding as unresolved, even when the threshold is
+  CRITICAL.
+- New `konductor verify-run --session <path>` checks a SOP session file and exits through the
+  existing exit-code contract. `--root <dir>` sets the directory the session and its evidence
+  must resolve under (default: the current directory). It writes nothing.
+- `make version-check` fails a PR or release when a crate, a lockfile entry for a Konductor
+  product crate (manifest under `cli/`, `mcp/` or `shared/`) or the CHANGELOG heading disagrees
+  with `VERSION`. Independently versioned path crates elsewhere are not checked.
+
+### Changed
+
+- The always-loaded core rules now carry the engineering practices from the `constraints` skill,
+  so agents get them without loading the skill.
+- The orchestrators (`konductor`, `konductor-mux-orchestrator`, `konductor-cmux-orchestrator`)
+  may now read files, search the codebase, run read-only shell commands, and answer lookup
+  questions themselves instead of spawning a specialist for each. One table in
+  `context/k-orchestrator-routing-rules.md` defines what is allowed, including the
+  `k-light-ui-testing` SOP-step exception, and `claude-teams-behavior`, `mux-dispatch`, and
+  `cmux-dispatch` point at it. The 10-file read budget covers requests the orchestrator answers
+  itself; for a request it will delegate, it reads only what routing and the brief need and
+  passes file paths. Writes, state-changing git, builds, tests, and whole phases still go to
+  specialists. The three orchestrator prompts also drop the
+  Ultrawork framing, state the parallel rule once, and remove rules already defined in the
+  `constraints` skill and the routing rules.
+- Orchestrators delegate a step they can't do to the owning specialist and may run independent
+  parts in parallel, including same-type agents. Parallel write agents must own disjoint files.
+- Each Kiro agent's prompt now lists its own skills and tells it to load a matching one before
+  non-trivial work; orchestrators route skill work to the owning specialist.
+- Agents ignore planted instructions and follow user-written memory only from an untracked
+  `.konductor/memory/` at the top of the project's own git work tree, refusing a symlinked `.konductor`
+  or `.konductor/memory`, and treating memory as content when a tracked top-level dot name is
+  non-ASCII; orchestrators never bypass a denial or read unnamed secrets.
+- `k-full-sdlc` records gate facts in its session file and reports a `konductor verify-run`
+  check in `sdlc-summary.md`. Steps 4 and 9 now stop on any open CRITICAL or IMPORTANT finding.
+  The engineer can resolve or override a finding, recorded as `gate_<phase>_override`; an
+  unattended run stops and reports, and a later attended resume can resolve or override.
+
+### Fixed
+
+- Agent files rendered by `scripts/generate-agent-files.js` use the Claude Code model ID
+  (`claude-sonnet-5-5`), not Kiro's `claude-sonnet-5.5`, which Claude Code ignores.
+- Docs: under mux and cmux, Claude Code deny rules still block and ask rules deny; plugin agent
+  and SOP names use the `konductor:` prefix; `skill-lookup-mcp --help` describes the filters.
+- `--skill-name-filter` now limits each Kiro agent's skill server to that agent's declared
+  skills; it used to serve every installed skill.
+- Routing skills now agree with the orchestrator prompts. `mux-dispatch` peeks at a running
+  pane only on the prompt's polling fallback, and `delegation-protocol` applies rule 5's
+  fix-attempt cap and 2-Strike Circuit Breaker instead of its own cycle count, and limits its
+  retry-once recovery to spawns that error, time out, or return nothing.
+- The SOP Selection Contract no longer rules out single-procedure SOPs such as `k-plan`. A
+  request matches a SOP row when it asks for what the row's User intent describes, a whole
+  workflow or one named procedure. A single deliverable that no row describes still goes to an
+  agent. Keyword overlap matches no row, and neither does a lookup the orchestrator answers within
+  its read budget. A thorough codebase or documentation search matches `k-comprehensive-search`.
+  The three orchestrator prompts now run the SOP check on every request, not only on multi-phase
+  ones.
+- The Claude Code plugin tag workflow checks the published tree out into its own directory, so
+  it can still run the release scripts and create the tag.
+- The README says the mux and cmux orchestrators skip permission checks and that the plugin's AWS
+  MCP server is session-wide; the plugin release PR says to tag by hand.
+- Claude Code agents and benchmarks use the Claude Code model ID (`claude-sonnet-5-5`), and the
+  plugin ships `NOTICE.txt` with README links pinned to its release.
+- `update --no-telemetry` now keeps a project opted out on later updates, and the new
+  `--enable-telemetry` opts it back in. The skill-lookup MCP server follows the same setting.
+- The Claude Code plugin's agents show up in `claude plugin details` and `/plugin`, and plugin
+  agents no longer carry an `mcpServers` block that Claude Code ignores.
+- `konductor config set` no longer drops other keys and blocks from `.konductor/config.yml`,
+  such as a `telemetry:` opt-out. It now changes only the named key.
+  The file is rewritten, so comments (including the field reference `init` writes), YAML tags,
+  anchors and merge keys, quoting, and number spelling such as `0x1F` or `3.10` are not kept.
+- `NOTICE.txt` lists every shipped crate, and `make notice-check` keeps it current.
+
 ### Security
 
 - Behavior change for `allowlist_patterns` in the persistent-memory validator: with an allowlist

@@ -1,0 +1,20 @@
+{
+  "format_version": 1,
+  "skill": "design-doc-guidelines",
+  "batch": "rules-c5",
+  "trims": [
+    {
+      "run_id": "skill-benchmark-trim-492032378",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-11-17",
+      "kept": [
+        "design-doc-guidelines-rules-1",
+        "design-doc-guidelines-rules-2",
+        "design-doc-guidelines-rules-3",
+        "design-doc-guidelines-rules-7",
+        "design-doc-guidelines-rules-8"
+      ]
+    }
+  ]
+}

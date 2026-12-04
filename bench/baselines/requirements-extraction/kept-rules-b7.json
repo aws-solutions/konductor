@@ -1,0 +1,22 @@
+{
+  "format_version": 1,
+  "skill": "requirements-extraction",
+  "batch": "rules-b7",
+  "trims": [
+    {
+      "run_id": "skill-benchmark-trim-492032378",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-11-17",
+      "kept": [
+        "requirements-extraction-rules-1",
+        "requirements-extraction-rules-2",
+        "requirements-extraction-rules-3",
+        "requirements-extraction-rules-4",
+        "requirements-extraction-rules-5",
+        "requirements-extraction-rules-6",
+        "requirements-extraction-rules-7"
+      ]
+    }
+  ]
+}

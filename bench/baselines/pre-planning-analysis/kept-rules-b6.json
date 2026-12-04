@@ -1,0 +1,22 @@
+{
+  "format_version": 1,
+  "skill": "pre-planning-analysis",
+  "batch": "rules-b6",
+  "trims": [
+    {
+      "run_id": "skill-benchmark-trim-492032378",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-11-17",
+      "kept": [
+        "pre-planning-analysis-rules-1",
+        "pre-planning-analysis-rules-3",
+        "pre-planning-analysis-rules-4",
+        "pre-planning-analysis-rules-5",
+        "pre-planning-analysis-rules-6",
+        "pre-planning-analysis-rules-7",
+        "pre-planning-analysis-rules-8"
+      ]
+    }
+  ]
+}

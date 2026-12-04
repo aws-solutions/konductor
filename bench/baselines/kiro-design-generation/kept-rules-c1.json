@@ -1,0 +1,22 @@
+{
+  "format_version": 1,
+  "skill": "kiro-design-generation",
+  "batch": "rules-c1",
+  "trims": [
+    {
+      "run_id": "skill-benchmark-trim-492032378",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-11-17",
+      "kept": [
+        "kiro-design-generation-rules-1",
+        "kiro-design-generation-rules-2",
+        "kiro-design-generation-rules-3",
+        "kiro-design-generation-rules-4",
+        "kiro-design-generation-rules-5",
+        "kiro-design-generation-rules-6",
+        "kiro-design-generation-rules-7"
+      ]
+    }
+  ]
+}

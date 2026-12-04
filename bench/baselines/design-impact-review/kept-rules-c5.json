@@ -1,0 +1,22 @@
+{
+  "format_version": 1,
+  "skill": "design-impact-review",
+  "batch": "rules-c5",
+  "trims": [
+    {
+      "run_id": "skill-benchmark-trim-492032378",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-11-17",
+      "kept": [
+        "design-impact-review-rules-1",
+        "design-impact-review-rules-2",
+        "design-impact-review-rules-3",
+        "design-impact-review-rules-5",
+        "design-impact-review-rules-6",
+        "design-impact-review-rules-7",
+        "design-impact-review-rules-8"
+      ]
+    }
+  ]
+}

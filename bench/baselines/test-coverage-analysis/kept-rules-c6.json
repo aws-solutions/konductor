@@ -1,0 +1,21 @@
+{
+  "format_version": 1,
+  "skill": "test-coverage-analysis",
+  "batch": "rules-c6",
+  "trims": [
+    {
+      "run_id": "skill-benchmark-trim-492032378",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-11-17",
+      "kept": [
+        "test-coverage-analysis-rules-1",
+        "test-coverage-analysis-rules-3",
+        "test-coverage-analysis-rules-4",
+        "test-coverage-analysis-rules-6",
+        "test-coverage-analysis-rules-7",
+        "test-coverage-analysis-rules-8"
+      ]
+    }
+  ]
+}

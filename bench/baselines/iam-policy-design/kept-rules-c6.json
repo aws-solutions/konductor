@@ -1,0 +1,22 @@
+{
+  "format_version": 1,
+  "skill": "iam-policy-design",
+  "batch": "rules-c6",
+  "trims": [
+    {
+      "run_id": "skill-benchmark-trim-492032378",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-11-17",
+      "kept": [
+        "iam-policy-design-rules-1",
+        "iam-policy-design-rules-2",
+        "iam-policy-design-rules-3",
+        "iam-policy-design-rules-4",
+        "iam-policy-design-rules-5",
+        "iam-policy-design-rules-6",
+        "iam-policy-design-rules-7"
+      ]
+    }
+  ]
+}

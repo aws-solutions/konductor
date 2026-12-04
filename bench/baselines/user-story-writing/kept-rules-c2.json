@@ -1,0 +1,22 @@
+{
+  "format_version": 1,
+  "skill": "user-story-writing",
+  "batch": "rules-c2",
+  "trims": [
+    {
+      "run_id": "skill-benchmark-trim-492032378",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-11-17",
+      "kept": [
+        "user-story-writing-rules-1",
+        "user-story-writing-rules-2",
+        "user-story-writing-rules-3",
+        "user-story-writing-rules-4",
+        "user-story-writing-rules-5",
+        "user-story-writing-rules-6",
+        "user-story-writing-rules-8"
+      ]
+    }
+  ]
+}

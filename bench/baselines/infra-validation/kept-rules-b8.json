@@ -1,0 +1,22 @@
+{
+  "format_version": 1,
+  "skill": "infra-validation",
+  "batch": "rules-b8",
+  "trims": [
+    {
+      "run_id": "skill-benchmark-trim-492032378",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-11-17",
+      "kept": [
+        "infra-validation-rules-1",
+        "infra-validation-rules-2",
+        "infra-validation-rules-3",
+        "infra-validation-rules-4",
+        "infra-validation-rules-5",
+        "infra-validation-rules-7",
+        "infra-validation-rules-8"
+      ]
+    }
+  ]
+}

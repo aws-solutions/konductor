@@ -1,0 +1,22 @@
+{
+  "format_version": 1,
+  "skill": "sprint-planning",
+  "batch": "rules-c3",
+  "trims": [
+    {
+      "run_id": "skill-benchmark-trim-492032378",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-11-17",
+      "kept": [
+        "sprint-planning-rules-1",
+        "sprint-planning-rules-2",
+        "sprint-planning-rules-3",
+        "sprint-planning-rules-4",
+        "sprint-planning-rules-6",
+        "sprint-planning-rules-7",
+        "sprint-planning-rules-8"
+      ]
+    }
+  ]
+}

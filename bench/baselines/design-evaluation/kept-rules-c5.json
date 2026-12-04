@@ -1,0 +1,22 @@
+{
+  "format_version": 1,
+  "skill": "design-evaluation",
+  "batch": "rules-c5",
+  "trims": [
+    {
+      "run_id": "skill-benchmark-trim-492032378",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-11-17",
+      "kept": [
+        "design-evaluation-rules-1",
+        "design-evaluation-rules-2",
+        "design-evaluation-rules-4",
+        "design-evaluation-rules-5",
+        "design-evaluation-rules-6",
+        "design-evaluation-rules-7",
+        "design-evaluation-rules-8"
+      ]
+    }
+  ]
+}

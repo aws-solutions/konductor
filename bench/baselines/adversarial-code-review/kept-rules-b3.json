@@ -1,0 +1,21 @@
+{
+  "format_version": 1,
+  "skill": "adversarial-code-review",
+  "batch": "rules-b3",
+  "trims": [
+    {
+      "run_id": "skill-benchmark-trim-492032378",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-11-17",
+      "kept": [
+        "adversarial-code-review-rules-1",
+        "adversarial-code-review-rules-2",
+        "adversarial-code-review-rules-4",
+        "adversarial-code-review-rules-5",
+        "adversarial-code-review-rules-7",
+        "adversarial-code-review-rules-8"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "format_version": 1,
+  "skill": "risk-management",
+  "batch": "rules-b4",
+  "trims": [
+    {
+      "run_id": "skill-benchmark-trim-492032378",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-11-17",
+      "kept": [
+        "risk-management-rules-1",
+        "risk-management-rules-2",
+        "risk-management-rules-3",
+        "risk-management-rules-4",
+        "risk-management-rules-5",
+        "risk-management-rules-6",
+        "risk-management-rules-8"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "format_version": 1,
+  "skill": "policy-validation",
+  "batch": "rules-b8",
+  "trims": [
+    {
+      "run_id": "skill-benchmark-trim-492032378",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-11-17",
+      "kept": [
+        "policy-validation-rules-1",
+        "policy-validation-rules-3",
+        "policy-validation-rules-4",
+        "policy-validation-rules-5",
+        "policy-validation-rules-6",
+        "policy-validation-rules-7"
+      ]
+    }
+  ]
+}
