@@ -400,6 +400,31 @@ function runsMode({ opts, cap, outDir, benchDir, extraTasks, base }) {
   console.log(`wrote ${path.join(outDir, `${name}.md`)}`);
 }
 
+/**
+ * The cross-check of a proxy trigger run: live results for a sample (`--crosscheck`) or for a finished live run (`--crosscheck-run`), compared
+ * with the predictions of the proxy in `score`. Returns { cross, liveCredits }; cross is null when no live results were asked for.
+ */
+async function trigCrossCheck({ crossFraction, score, liveArgs }) {
+  const { opts, cap, queries, seed, log } = liveArgs;
+  let cross = null;
+  let liveCredits = 0;
+  let liveResults = null;
+  if (opts['crosscheck-run'] && opts['crosscheck-run'] !== true) {
+    liveResults = loadRun(path.resolve(opts['crosscheck-run'])).runs.map((r) => r.result);
+  } else if (crossFraction > 0) {
+    const sample = trig.crossCheckSample(queries, crossFraction, seed);
+    log(`cross-check: ${sample.length} of ${queries.length} queries run live`);
+    const live = await liveRun({ ...liveArgs, queries: sample });
+    liveResults = live ? live.results : null;
+  }
+  if (liveResults) {
+    const ls = liveScore(liveResults, cap);
+    liveCredits = ls.credits;
+    cross = crossCheck(trig.crossPairs(score, ls.score));
+  }
+  return { cross, liveCredits };
+}
+
 async function cmdTrigger(opts) {
   const { repo, benchDir, base, extraTasks } = common(opts);
   const capId = opts.cap && opts.cap !== true ? opts.cap : null;
@@ -474,23 +499,7 @@ async function cmdTrigger(opts) {
     const score = scoreTrigger(proxy.rows);
     const summary = summarizeProxy(proxy.rows);
 
-    // The cross-check: live results for a sample, or for a finished live run, against the proxy's predictions.
-    let cross = null;
-    let liveCredits = 0;
-    let liveResults = null;
-    if (opts['crosscheck-run'] && opts['crosscheck-run'] !== true) {
-      liveResults = loadRun(path.resolve(opts['crosscheck-run'])).runs.map((r) => r.result);
-    } else if (crossFraction > 0) {
-      const sample = trig.crossCheckSample(queries, crossFraction, seed);
-      log(`cross-check: ${sample.length} of ${queries.length} queries run live`);
-      const live = await liveRun({ opts, cap, queries: sample, reps, harness, base, outDir, repo, benchDir, extraTasks, seed, log, profile });
-      liveResults = live ? live.results : null;
-    }
-    if (liveResults) {
-      const ls = liveScore(liveResults, cap);
-      liveCredits = ls.credits;
-      cross = crossCheck(trig.crossPairs(score, ls.score));
-    }
+    const { cross, liveCredits } = await trigCrossCheck({ crossFraction, score, liveArgs: { opts, cap, queries, reps, harness, base, outDir, repo, benchDir, extraTasks, seed, log, profile } });
     const report = trig.renderTriggerReport({
       cap, harness, mode, split: splitLabel, reps, score, proxy: summary, credits: proxy.spent, calls: proxy.calls.length, label: cross ? cross.label : null, model, surface: surface.source,
       crossCheck: cross, skipped: proxy.skipped.length,

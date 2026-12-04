@@ -54,6 +54,30 @@ const writtenPath = (input) => (input && typeof input === 'object' ? input.path 
 
 // ---- Kiro (engine v2 and v3) ----
 
+/**
+ * Pushes the timeline entry for one tool_call update `u` and returns it: a delegation (also opened in `open` and, when it names a subtask,
+ * in `subtasks`), a skills-server call, or a plain tool call. `agent` is the agent that made the call; `meta` is `u._meta.kiro`.
+ */
+function kiroToolEntry({ u, meta, agent, push, subtasks, open }) {
+  const input = u.rawInput && typeof u.rawInput === 'object' ? { ...u.rawInput } : {};
+  const tool = toolNameOf(u);
+  const sk = skillsCallOf(u);
+  let entry;
+  if (tool === SUBAGENT_TOOL) {
+    const target = subagentTargets(input, { nameIsAgent: isV3Call(u) })[0];
+    entry = push({ kind: 'delegate', agent, target, input, id: u.toolCallId, status: null });
+    const d2 = { agent: target, entry, exec: null, done: false };
+    entry.open = d2;
+    if (meta.agentSubtaskId) subtasks.set(meta.agentSubtaskId, d2);
+    open.push(d2);
+  } else if (sk) {
+    entry = push({ kind: sk.tool === FIND_SKILLS ? 'skill-find' : 'skill-load', agent, input: mcpInputOf(input) ?? {}, deferred: sk.deferred, id: u.toolCallId, status: null });
+  } else {
+    entry = push({ kind: 'tool', agent, tool: tool ?? u.title ?? 'unknown', title: u.title ?? null, input, id: u.toolCallId, status: null });
+  }
+  return entry;
+}
+
 function kiroTimeline(events) {
   const entries = [];
   const calls = new Map();
@@ -118,22 +142,7 @@ function kiroTimeline(events) {
       flush();
       if (u.toolCallId && calls.has(u.toolCallId)) { Object.assign(calls.get(u.toolCallId).input ?? {}, u.rawInput ?? {}); continue; }
       const agent = agentOfCall(u);
-      const input = u.rawInput && typeof u.rawInput === 'object' ? { ...u.rawInput } : {};
-      const tool = toolNameOf(u);
-      const sk = skillsCallOf(u);
-      let entry;
-      if (tool === SUBAGENT_TOOL) {
-        const target = subagentTargets(input, { nameIsAgent: isV3Call(u) })[0];
-        entry = push({ kind: 'delegate', agent, target, input, id: u.toolCallId, status: null });
-        const d2 = { agent: target, entry, exec: null, done: false };
-        entry.open = d2;
-        if (meta.agentSubtaskId) subtasks.set(meta.agentSubtaskId, d2);
-        open.push(d2);
-      } else if (sk) {
-        entry = push({ kind: sk.tool === FIND_SKILLS ? 'skill-find' : 'skill-load', agent, input: mcpInputOf(input) ?? {}, deferred: sk.deferred, id: u.toolCallId, status: null });
-      } else {
-        entry = push({ kind: 'tool', agent, tool: tool ?? u.title ?? 'unknown', title: u.title ?? null, input, id: u.toolCallId, status: null });
-      }
+      const entry = kiroToolEntry({ u, meta, agent, push, subtasks, open });
       if (u.toolCallId) calls.set(u.toolCallId, entry);
       continue;
     }

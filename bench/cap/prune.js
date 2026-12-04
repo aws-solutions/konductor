@@ -151,6 +151,62 @@ function signalsFor(rec) {
 const emptyCounts = () => Object.fromEntries([...CLASSES.filter((c) => c !== 'KEEP'), 'KEEP', 'KEEP (provisional)'].map((c) => [c, 0]));
 const labelOf = (c) => (c.class === 'KEEP' && c.provisional ? 'KEEP (provisional)' : c.class);
 
+/** One row per ref and harness with its run count; pushes a warning to `warnings` for each way the runs differ from the base. */
+function summarizeRefs({ scan, audit, harnesses, warnings }) {
+  const refRows = new Map();
+  for (const r of scan.runs) {
+    const k = `${r.harness}|${r.refKey}`;
+    const cur = refRows.get(k) ?? { ref: r.refKey, harness: r.harness, variant: r.variant, matchesBase: r.variant || !audit.base.commitSha ? null : r.refKey.endsWith(`@${audit.base.commitSha.slice(0, 7)}`), runs: 0, coarse: 0 };
+    cur.runs++;
+    if (r.delegationUnnamed) cur.coarse++;
+    refRows.set(k, cur);
+  }
+  const refs = [...refRows.values()].sort((a, b) => (a.harness + a.ref < b.harness + b.ref ? -1 : 1));
+  if (new Set(refs.filter((r) => !r.variant).map((r) => `${r.harness}|${r.ref.split('@')[0]}`)).size < refs.filter((r) => !r.variant).length) {
+    warnings.push('one ref name appears at more than one commit; each commit is its own row below');
+  }
+  const offBase = refs.filter((r) => r.matchesBase === false);
+  if (offBase.length) warnings.push(`runs built from a different commit than the base ${audit.base.label}: ${[...new Set(offBase.map((r) => r.ref))].join(', ')}; their exposure comes from the installed agent filter where the run kept it, otherwise from the base tree`);
+  if (refs.length > 1) warnings.push(`overall counts combine ${refs.length} ref rows (${refs.map((r) => `${r.ref} on ${r.harness}`).join(', ')}); the per-ref counts are in each capability's byRef and in the usage table`);
+  if (harnesses.includes(INDEX_RUNTIME) && scan.runs.some((r) => r.harness === INDEX_RUNTIME)) warnings.push('opencode loads come from the parent session only; subagent sessions are not in the stream');
+  return refs;
+}
+
+/** What the skills cost each harness: opencode pays for every description at startup, kiro-cli only for the bytes a load returns. */
+function buildCostContext({ skills, usage, harnesses, audit }) {
+  const oc = skills.map((c) => ({ id: c.id, bytes: Buffer.byteLength(c.name) + Buffer.byteLength(c.description.text) })).sort((a, b) => b.bytes - a.bytes || (a.id < b.id ? -1 : 1));
+  const ocTotal = oc.reduce((n, c) => n + c.bytes, 0);
+  const kiroLoads = harnesses.includes(FILTER_RUNTIME) ? Object.values(usage[FILTER_RUNTIME]).reduce((a, t) => ({ loads: a.loads + t.loads, bytes: a.bytes + t.bytes }), { loads: 0, bytes: 0 }) : { loads: 0, bytes: 0 };
+  return {
+    estimateNote: 'Token figures are bytes / 4, an estimate, not a tokenizer count.',
+    opencode: {
+      skillCount: skills.length, indexBytes: ocTotal, estTokens: estTokens(ocTotal), indexBytesAudit: audit.startup.opencode?.skillIndexBytes ?? null,
+      note: 'opencode puts the name and description of every skill in each session at startup, so every description is paid for whether or not the skill loads.',
+      top: oc.slice(0, 10).map((c) => ({ id: c.id, bytes: c.bytes, estTokens: estTokens(c.bytes), share: ocTotal ? c.bytes / ocTotal : 0 })),
+    },
+    kiro: {
+      note: 'kiro-cli loads a skill on demand through get_skill, so an unused skill adds nothing to a session; the cost is the bytes a load returns.',
+      skillDescriptionBytesAtStartup: 0,
+      observedLoads: { loads: kiroLoads.loads, bytes: kiroLoads.bytes, meanBytesPerLoad: kiroLoads.loads ? Math.round(kiroLoads.bytes / kiroLoads.loads) : null },
+      agentStartup: audit.startup.kiro,
+    },
+  };
+}
+
+/** The fixed notes at the end of the report; `baseLabel` names the base tree the exposure rule refers to. */
+function buildNotes(baseLabel) {
+  return [
+    'Every class is a recommendation based on the inputs listed above, never a deletion. A person decides.',
+    'Only skills are classified. SOPs are prompts on kiro-cli, and agents and context files are not assessed here.',
+    `Exposure counts non-vanilla runs that offered the skill: kiro-cli by the entry agent's own installed skill filter (else the agents listing it at ${baseLabel}) plus any agent the stream shows the run delegating to; opencode by every run. Runs with an unnamed delegation are labelled coarse.`,
+    'Exposed means an agent in the run could load the skill, not that the task needed it. The runs were not built around each skill, so FIX is a prompt to check discovery, not proof of a discovery problem.',
+    'A load rate shows the agent picks a skill up. It is not evidence the skill improves a result; only the evidence file or a controlled run is.',
+    'The evidence file is maintained by hand.',
+    LOAD_RATE_NOTE,
+    OWN_THRESHOLDS_NOTE,
+  ];
+}
+
 /**
  * Builds the report. `runDirs` are run directories (read only); `evidence` is { file, rows, warnings } from loadEvidence.
  * Throws on an unresolvable base, an invalid harness or a minExposure under MIN_EXPOSURE_FLOOR.
@@ -219,51 +275,11 @@ function buildPruneReport({ repo, base, harness = 'both', benchDir, runDirs = []
     };
   });
 
-  const refRows = new Map();
-  for (const r of scan.runs) {
-    const k = `${r.harness}|${r.refKey}`;
-    const cur = refRows.get(k) ?? { ref: r.refKey, harness: r.harness, variant: r.variant, matchesBase: r.variant || !audit.base.commitSha ? null : r.refKey.endsWith(`@${audit.base.commitSha.slice(0, 7)}`), runs: 0, coarse: 0 };
-    cur.runs++;
-    if (r.delegationUnnamed) cur.coarse++;
-    refRows.set(k, cur);
-  }
-  const refs = [...refRows.values()].sort((a, b) => (a.harness + a.ref < b.harness + b.ref ? -1 : 1));
-  if (new Set(refs.filter((r) => !r.variant).map((r) => `${r.harness}|${r.ref.split('@')[0]}`)).size < refs.filter((r) => !r.variant).length) {
-    warnings.push('one ref name appears at more than one commit; each commit is its own row below');
-  }
-  const offBase = refs.filter((r) => r.matchesBase === false);
-  if (offBase.length) warnings.push(`runs built from a different commit than the base ${audit.base.label}: ${[...new Set(offBase.map((r) => r.ref))].join(', ')}; their exposure comes from the installed agent filter where the run kept it, otherwise from the base tree`);
-  if (refs.length > 1) warnings.push(`overall counts combine ${refs.length} ref rows (${refs.map((r) => `${r.ref} on ${r.harness}`).join(', ')}); the per-ref counts are in each capability's byRef and in the usage table`);
-  if (harnesses.includes(INDEX_RUNTIME) && scan.runs.some((r) => r.harness === INDEX_RUNTIME)) warnings.push('opencode loads come from the parent session only; subagent sessions are not in the stream');
+  const refs = summarizeRefs({ scan, audit, harnesses, warnings });
 
-    const oc = skills.map((c) => ({ id: c.id, bytes: Buffer.byteLength(c.name) + Buffer.byteLength(c.description.text) })).sort((a, b) => b.bytes - a.bytes || (a.id < b.id ? -1 : 1));
-  const ocTotal = oc.reduce((n, c) => n + c.bytes, 0);
-  const kiroLoads = harnesses.includes(FILTER_RUNTIME) ? Object.values(usage[FILTER_RUNTIME]).reduce((a, t) => ({ loads: a.loads + t.loads, bytes: a.bytes + t.bytes }), { loads: 0, bytes: 0 }) : { loads: 0, bytes: 0 };
-  const costContext = {
-    estimateNote: 'Token figures are bytes / 4, an estimate, not a tokenizer count.',
-    opencode: {
-      skillCount: skills.length, indexBytes: ocTotal, estTokens: estTokens(ocTotal), indexBytesAudit: audit.startup.opencode?.skillIndexBytes ?? null,
-      note: 'opencode puts the name and description of every skill in each session at startup, so every description is paid for whether or not the skill loads.',
-      top: oc.slice(0, 10).map((c) => ({ id: c.id, bytes: c.bytes, estTokens: estTokens(c.bytes), share: ocTotal ? c.bytes / ocTotal : 0 })),
-    },
-    kiro: {
-      note: 'kiro-cli loads a skill on demand through get_skill, so an unused skill adds nothing to a session; the cost is the bytes a load returns.',
-      skillDescriptionBytesAtStartup: 0,
-      observedLoads: { loads: kiroLoads.loads, bytes: kiroLoads.bytes, meanBytesPerLoad: kiroLoads.loads ? Math.round(kiroLoads.bytes / kiroLoads.loads) : null },
-      agentStartup: audit.startup.kiro,
-    },
-  };
+  const costContext = buildCostContext({ skills, usage, harnesses, audit });
 
-  const notes = [
-    'Every class is a recommendation based on the inputs listed above, never a deletion. A person decides.',
-    'Only skills are classified. SOPs are prompts on kiro-cli, and agents and context files are not assessed here.',
-    `Exposure counts non-vanilla runs that offered the skill: kiro-cli by the entry agent's own installed skill filter (else the agents listing it at ${audit.base.label}) plus any agent the stream shows the run delegating to; opencode by every run. Runs with an unnamed delegation are labelled coarse.`,
-    'Exposed means an agent in the run could load the skill, not that the task needed it. The runs were not built around each skill, so FIX is a prompt to check discovery, not proof of a discovery problem.',
-    'A load rate shows the agent picks a skill up. It is not evidence the skill improves a result; only the evidence file or a controlled run is.',
-    'The evidence file is maintained by hand.',
-    LOAD_RATE_NOTE,
-    OWN_THRESHOLDS_NOTE,
-  ];
+  const notes = buildNotes(audit.base.label);
 
   return {
     schemaVersion: 1, toolVersion: TOOL_VERSION, createdAt: now.toISOString(), harnesses, minExposure,

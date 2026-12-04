@@ -290,6 +290,26 @@ function resolveRun(key, keyFile, runOpt) {
   return runDir;
 }
 
+/** The raters other than `raterId` that have ratings on file under `ratersRoot`; throws when one does not fit this review page. */
+function otherRaters(ratersRoot, raterId, key) {
+  const others = fs.existsSync(ratersRoot) ? fs.readdirSync(ratersRoot).filter((d) => d !== raterId && fs.existsSync(path.join(ratersRoot, d, 'ratings.json'))) : [];
+  for (const id of others) {
+    let r = null;
+    try { r = readJson(path.join(ratersRoot, id, 'ratings.json')); } catch { /* reported below */ }
+    const bad = r ? validateRatings(Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'raterId')), key) : ['unreadable'];
+    if (bad.length) throw new ReviewError(`rater "${id}" on file in ${ratersRoot} does not fit this page (${bad[0]}); move that directory aside before importing. Nothing was written`);
+  }
+  return others;
+}
+
+/** One level of backup: the pooled result this import replaces is kept as result.prev.json (any older .prev is replaced). Returns the backup path or null. */
+function backUpResult(savePath) {
+  if (!fs.existsSync(savePath)) return null;
+  const backupPath = savePath.replace(/(\.json)?$/, '.prev.json');
+  fs.copyFileSync(savePath, backupPath);
+  return backupPath;
+}
+
 /**
  * Validates one rater's ratings, keeps them under raters/<rater>/ next to the key, and rescores every rater on file.
  *
@@ -336,13 +356,7 @@ function importRatings({ ratingsFile, keyFile, run: runOpt, rater: raterOpt, out
   }
 
   const ratersRoot = path.join(dir, 'raters');
-  const others = fs.existsSync(ratersRoot) ? fs.readdirSync(ratersRoot).filter((d) => d !== raterId && fs.existsSync(path.join(ratersRoot, d, 'ratings.json'))) : [];
-  for (const id of others) {
-    let r = null;
-    try { r = readJson(path.join(ratersRoot, id, 'ratings.json')); } catch { /* reported below */ }
-    const bad = r ? validateRatings(Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'raterId')), key) : ['unreadable'];
-    if (bad.length) throw new ReviewError(`rater "${id}" on file in ${ratersRoot} does not fit this page (${bad[0]}); move that directory aside before importing. Nothing was written`);
-  }
+  const others = otherRaters(ratersRoot, raterId, key);
 
   // Every rater on file plus this one, scored in a staging directory first; files are put in place only after all
   // scoring succeeded, the backup first and this rater's ratings.json last, so a failure at any point leaves this rater
@@ -395,12 +409,7 @@ function importRatings({ ratingsFile, keyFile, run: runOpt, rater: raterOpt, out
     fs.rmSync(stage, { recursive: true, force: true });
   }
 
-  // One level of backup: the pooled result this import replaces is kept as result.prev.json (any older .prev is replaced).
-  let backupPath = null;
-  if (fs.existsSync(savePath)) {
-    backupPath = savePath.replace(/(\.json)?$/, '.prev.json');
-    fs.copyFileSync(savePath, backupPath);
-  }
+  const backupPath = backUpResult(savePath);
   for (const [file, value] of files) writeJson(file, value);
   writeJson(savePath, res);
   writeJson(raterFile, ratingsOf.get(raterId));

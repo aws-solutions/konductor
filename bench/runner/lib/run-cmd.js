@@ -526,22 +526,76 @@ function finishRun({ opts, batchWindow, batchFrom, plantSuite, outDir, runConfig
   if (profile?.calibrationSample) writeSampleOf(profile, outDir, log);
 }
 
-async function cmdRun(opts, deps = {}) {
-  // Everything the runner reads from its own checkout later is read or hashed now, so a branch switch mid-study fails fast.
-  preloadSchemas();
+/** Resolves --bench-dir and --suites-dir, checks --suite names a suite, and selects its tasks (throws on a bad flag). */
+function loadSuiteTasks(opts) {
   const benchDir = opts['bench-dir'] ? path.resolve(opts['bench-dir']) : BENCH_DIR;
   const suitesDir = opts['suites-dir'] && opts['suites-dir'] !== true ? path.resolve(opts['suites-dir']) : null;
   if (opts['suites-dir'] !== undefined && (!suitesDir || !fs.existsSync(suitesDir) || !fs.statSync(suitesDir).isDirectory())) throw new Error(`--suites-dir directory not found: ${suitesDir ?? '(no value)'}`);
   if (!isSuiteName(opts.suite, benchDir, suitesDir)) {
     throw new Error(`--suite ${SUITE_NAMES.join('|')}|skilleval-SKILL is required${opts.suite ? `; no suite "${opts.suite}" (searched ${suiteDirs(benchDir, suitesDir).join(', ')})` : ''}`);
   }
-  const { extraDirs, suite, levelPlan, timeoutOverride, tasks } = selectTasks(opts, benchDir, suitesDir);
-  // Real tasks read their base tree from a local cache filled beforehand; stop here, not after the arms are built.
-  const prepareOnly = Boolean(opts['prepare-only']);
+  return { benchDir, suitesDir, ...selectTasks(opts, benchDir, suitesDir) };
+}
+
+/**
+ * Real tasks read their base tree from a local cache filled beforehand; stop here, not after the arms are built.
+ * With prepareOnly nothing is checked. Sets BENCH_REAL_CACHE when a cache is used.
+ */
+function prepareRealTasks({ opts, tasks, prepareOnly }) {
   const realTasks = prepareOnly ? [] : tasks.filter((t) => t.real);
   const realCache = realTasks.length ? reallib.resolveCache(opts['real-cache'] && opts['real-cache'] !== true ? opts['real-cache'] : undefined) : null;
   if (realCache) process.env.BENCH_REAL_CACHE = realCache;
   const realPins = realCache ? real.preflight(realTasks, { cache: realCache }) : null;
+  return { realTasks, realCache, realPins };
+}
+
+/** Throws when a flag that belongs to a harness is given and no arm of that harness runs. */
+function checkOwnFlags(opts, runtimes) {
+  for (const d of DESCRIPTORS) {
+    if (runtimes.includes(d.id)) continue;
+    for (const flag of d.flags.own) if (opts[flag] !== undefined) throw new Error(`--${flag} applies to ${d.proseName}${d.armPrefix ? ` (${d.armPrefix})` : ''} arms only`);
+  }
+}
+
+/** --prepare-only: the checks a real run makes before it needs credentials or a binary (a plant suite's shape is checked at intake), then the prepare step. */
+function prepareOnlyChecked({ opts, arms, runtimes, repo, agentEngine, tasks, benchDir, parallel }) {
+  for (const runtime of runtimes) checkHarnessFlags({ opts, tasks, runtime });
+  if (arms.some((a) => a.plant)) checkSuiteShape({ arms, tasks, parallel });
+  return prepareOnlyRun({ opts, arms, runtimes, repo, agentEngine, tasks, benchDir, log: (m) => console.error(`[bench ${new Date().toISOString().slice(11, 19)}] ${m}`) });
+}
+
+/** Writes the run's record files before any run starts: run config, one file per variant, and env.json. */
+function writeRunFiles({ outDir, runConfig, variants, envArgs }) {
+  writeRunConfig(outDir, runConfig);
+  for (const v of variants) writeJsonFile(path.join(outDir, 'variants', `${v.variantId}.json`), v);
+  writeEnvJson(envArgs);
+}
+
+/** The harness's own run options (runOptions): Claude Code's per-run budget and region, Strands' Bedrock model and keys. */
+function harnessRunOptions({ harness, opts, deps }) {
+  const runOpts = harness.runOptions ? harness.runOptions({ opts, deps }) : {};
+  if (opts['aws-region'] !== undefined && runOpts.region === undefined) throw new Error('--aws-region applies to Claude Code (cc-) arms only; judge commands take it separately');
+  const { runBudgetUsd = null, region: ccRegion = null, stModel = null, stCreds = null } = runOpts;
+  return { runBudgetUsd, ccRegion, stModel, stCreds };
+}
+
+/** The context every run shares: task input snapshot, paths, config and a fresh installs gate. */
+function newRunCtx({ opts, tasks, kiro, repo, cacheDir, realCache, cargoTarget, scratchDir, authDb, config, envKeep }) {
+  return {
+    taskInputs: snapshotTaskInputs(tasks),
+    kiroBin: kiro?.bin, repo, cacheDir, realCache, cargoTarget, cargoOnline: Boolean(opts['cargo-online']), scratchDir, authDb, config, envKeep,
+    envInfo: null,
+    installsGate: createInstallsGate(),
+    ...(opts.introspect ? { introspect: true } : {}),
+  };
+}
+
+async function cmdRun(opts, deps = {}) {
+  // Everything the runner reads from its own checkout later is read or hashed now, so a branch switch mid-study fails fast.
+  preloadSchemas();
+  const { benchDir, suitesDir, extraDirs, suite, levelPlan, timeoutOverride, tasks } = loadSuiteTasks(opts);
+  const prepareOnly = Boolean(opts['prepare-only']);
+  const { realTasks, realCache, realPins } = prepareRealTasks({ opts, tasks, prepareOnly });
   const profile = optionalProfile(opts.profile);
   const replicates = profile ? replicatesFor(profile, opts.replicates) : opts.replicates ? intOpt(opts.replicates, 'replicates') : suite.replicates;
   const replicateOffset = replicateOffsetOpt(opts);
@@ -550,16 +604,8 @@ async function cmdRun(opts, deps = {}) {
   const { arms, armIds, armOpts, aa, variants } = resolveRunArms({ opts, suite, tasks, repo: REPO, benchDir, profile });
   const runtimes = [...new Set(arms.map((a) => harnessFor(a).id))];
   const agentEngine = engineOpt(opts, runtimes);
-  for (const d of DESCRIPTORS) {
-    if (runtimes.includes(d.id)) continue;
-    for (const flag of d.flags.own) if (opts[flag] !== undefined) throw new Error(`--${flag} applies to ${d.proseName}${d.armPrefix ? ` (${d.armPrefix})` : ''} arms only`);
-  }
-  if (prepareOnly) {
-    // The checks a real run makes before it needs credentials or a binary; a plant suite's shape is checked at intake.
-    for (const runtime of runtimes) checkHarnessFlags({ opts, tasks, runtime });
-    if (arms.some((a) => a.plant)) checkSuiteShape({ arms, tasks, parallel });
-    return prepareOnlyRun({ opts, arms, runtimes, repo: REPO, agentEngine, tasks, benchDir, log: (m) => console.error(`[bench ${new Date().toISOString().slice(11, 19)}] ${m}`) });
-  }
+  checkOwnFlags(opts, runtimes);
+  if (prepareOnly) return prepareOnlyChecked({ opts, arms, runtimes, repo: REPO, agentEngine, tasks, benchDir, parallel });
   if (runtimes.length > 1) throw new Error(`arms from different harnesses cannot share one run (${arms.map((a) => `${a.id}: ${harnessFor(a).id}`).join(', ')}); run them separately with different --out`);
   const desc = descriptorOf(runtimes[0]);
   const unit = desc.costUnit;
@@ -584,10 +630,7 @@ async function cmdRun(opts, deps = {}) {
   // Pins python3 for the agent, the checks and the gateway (S6); refuses when tasks run Python and 3.12 is not found.
   const pythonPin = pinPython({ tasks, scratchDir, benchDir, flag: strOpt(opts.python), plantPython: strOpt(opts['plant-python']) });
 
-  // The harness's own run options (runOptions): Claude Code's per-run budget and region, Strands' Bedrock model and keys.
-  const runOpts = harness.runOptions ? harness.runOptions({ opts, deps }) : {};
-  if (opts['aws-region'] !== undefined && runOpts.region === undefined) throw new Error('--aws-region applies to Claude Code (cc-) arms only; judge commands take it separately');
-  const { runBudgetUsd = null, region: ccRegion = null, stModel = null, stCreds = null } = runOpts;
+  const { runBudgetUsd, ccRegion, stModel, stCreds } = harnessRunOptions({ harness, opts, deps });
   // A Strands run on Bedrock spends money. It needs --budget-usd (what is left of it is each run's hard cap, enforced
   // in the launcher before every model call) and --aws-profile (only that profile's exported keys reach the agent).
   // Strands arms are plant arms, and a plant suite runs at --parallel 1 (intake.js), so no two runs share what is left.
@@ -606,13 +649,7 @@ async function cmdRun(opts, deps = {}) {
     // Before any arm is built: a login that has lapsed would only fail every run, so stop here (exit 6).
     const loginCheck = makeLoginCheck({ isUsd, kiroBin: kiro?.bin, authDb, scratchDir, envKeep, agentEngine: config.agentEngine, check: deps.checkLogin });
     if (!(await loginOk(loginCheck, log))) return;
-    const ctx = {
-      taskInputs: snapshotTaskInputs(tasks),
-      kiroBin: kiro?.bin, repo: REPO, cacheDir, realCache, cargoTarget, cargoOnline: Boolean(opts['cargo-online']), scratchDir, authDb, config, envKeep,
-      envInfo: null,
-      installsGate: createInstallsGate(),
-      ...(opts.introspect ? { introspect: true } : {}),
-    };
+    const ctx = newRunCtx({ opts, tasks, kiro, repo: REPO, cacheDir, realCache, cargoTarget, scratchDir, authDb, config, envKeep });
     log(`isolation gate: hashing ${ctx.installsGate.dirs.join(', ')} before and after each run and the batch`);
     const batchWindow = ctx.installsGate.begin();
     const batchFrom = new Date().toISOString();
@@ -623,11 +660,10 @@ async function cmdRun(opts, deps = {}) {
 
     const home = fs.realpathSync(os.homedir());
     const tripExtra = list(opts['tripwire-exclude']);
-    ctx.isolation = isolation;
-    ctx.hide = [...list(opts.hide), ...list(process.env.BENCH_HIDE_EXTRA)];
-    ctx.mask = maskPaths({ benchDir, extraDirs, outDir, awsCredsFile });
-    Object.assign(ctx, { runCreditLimit, runCreditLimitMode, stopOn, maxToolCalls });
-    ctx.keyRoots = [benchDir];
+    Object.assign(ctx, {
+      isolation, hide: [...list(opts.hide), ...list(process.env.BENCH_HIDE_EXTRA)], mask: maskPaths({ benchDir, extraDirs, outDir, awsCredsFile }),
+      runCreditLimit, runCreditLimitMode, stopOn, maxToolCalls, keyRoots: [benchDir],
+    });
     if (arms.some((a) => a.plant)) plantSuite = await setUpPlantSuite({ opts, arms, tasks, parallel, outDir, ctx, repo: REPO, deps, isolation, harness, scratchDir, log });
     ctx.tripwire = tripwireOf({ opts, home, repo: REPO, tripExtra, outDir, cacheDir, cargoTarget, scratchDir, realCache });
     ctx.envInfo = envInfoOf({ runtime: runtimes[0], ctx, ccRegion, outDir, authDb, scratchDir, envKeep, config });
@@ -638,9 +674,7 @@ async function cmdRun(opts, deps = {}) {
       built: { ctx, arms, variants, pythonPin, prepared, errors, armDrift, plantSuite, kiro, realPins, realCache, realTasks, interpreters, toolchainCheck },
       paths: { REPO, benchDir, suitesDir },
     });
-    writeRunConfig(outDir, runConfig);
-    for (const v of variants) writeJsonFile(path.join(outDir, 'variants', `${v.variantId}.json`), v);
-    writeEnvJson({ outDir, runtime: runtimes[0], ctx, config, envKeep, stCreds, interpreters, arms });
+    writeRunFiles({ outDir, runConfig, variants, envArgs: { outDir, runtime: runtimes[0], ctx, config, envKeep, stCreds, interpreters, arms } });
 
     log(`out=${outDir}`);
     const { results, observed, charged, studyLine, guard, authStop, fill } = await runAll({

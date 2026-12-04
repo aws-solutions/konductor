@@ -213,6 +213,28 @@ function spawnTree(events) {
 
 const bump = (obj, key) => { obj[key] = (obj[key] || 0) + 1; };
 
+/** Folds one `system` event into `out`: the init record, hooks, permission denials, API retries and subagent task start and end. */
+function applySystemEvent(out, ev) {
+  if (ev.subtype === 'init') {
+    out.initCount++;
+    out.init = out.init ?? {
+      model: ev.model ?? null, permissionMode: ev.permissionMode ?? null, version: ev.claude_code_version ?? null, apiKeySource: ev.apiKeySource ?? null,
+      tools: list(ev.tools), agents: list(ev.agents), skills: list(ev.skills), plugins: list(ev.plugins).map((p) => p?.name ?? p), mcpServers: list(ev.mcp_servers),
+    };
+  } else if (ev.subtype === 'hook_started' || ev.subtype === 'hook_response') {
+    out.hooks.push({ subtype: ev.subtype, event: ev.hook_event ?? null, name: ev.hook_name ?? null, outcome: ev.outcome ?? null, exitCode: ev.exit_code ?? null });
+  } else if (ev.subtype === 'permission_denied') {
+    out.permissionDeniedEvents++;
+  } else if (ev.subtype === 'api_retry') {
+    bump(out.retries, String(ev.error ?? 'unknown'));
+  } else if (ev.subtype === 'task_started') {
+    out.tasks.push({ id: ev.task_id ?? null, toolUseId: ev.tool_use_id ?? null, type: ev.subagent_type ?? null, depth: ev.spawn_depth ?? null, status: null, summary: null });
+  } else if (ev.subtype === 'task_notification') {
+    const t = out.tasks.find((x) => x.id === ev.task_id) ?? out.tasks.find((x) => x.toolUseId === ev.tool_use_id);
+    if (t) { t.status = ev.status ?? null; t.summary = ev.summary ?? null; }
+  }
+}
+
 /**
  * One aggregate over a whole stream.
  * expectedModel: the canonical model the run must use. rates: optional per-million USD rates by canonical model
@@ -242,24 +264,7 @@ function aggregateEvents(events, { expectedModel = null, rates = null } = {}) {
     if (!ev || typeof ev !== 'object') continue;
     if (typeof ev.session_id === 'string') sessionIds.add(ev.session_id);
     if (ev.type === 'system') {
-      if (ev.subtype === 'init') {
-        out.initCount++;
-        out.init = out.init ?? {
-          model: ev.model ?? null, permissionMode: ev.permissionMode ?? null, version: ev.claude_code_version ?? null, apiKeySource: ev.apiKeySource ?? null,
-          tools: list(ev.tools), agents: list(ev.agents), skills: list(ev.skills), plugins: list(ev.plugins).map((p) => p?.name ?? p), mcpServers: list(ev.mcp_servers),
-        };
-      } else if (ev.subtype === 'hook_started' || ev.subtype === 'hook_response') {
-        out.hooks.push({ subtype: ev.subtype, event: ev.hook_event ?? null, name: ev.hook_name ?? null, outcome: ev.outcome ?? null, exitCode: ev.exit_code ?? null });
-      } else if (ev.subtype === 'permission_denied') {
-        out.permissionDeniedEvents++;
-      } else if (ev.subtype === 'api_retry') {
-        bump(out.retries, String(ev.error ?? 'unknown'));
-      } else if (ev.subtype === 'task_started') {
-        out.tasks.push({ id: ev.task_id ?? null, toolUseId: ev.tool_use_id ?? null, type: ev.subagent_type ?? null, depth: ev.spawn_depth ?? null, status: null, summary: null });
-      } else if (ev.subtype === 'task_notification') {
-        const t = out.tasks.find((x) => x.id === ev.task_id) ?? out.tasks.find((x) => x.toolUseId === ev.tool_use_id);
-        if (t) { t.status = ev.status ?? null; t.summary = ev.summary ?? null; }
-      }
+      applySystemEvent(out, ev);
     } else if (ev.type === 'assistant') {
       const msg = ev.message ?? {};
       if (msg.id) addUsage(usageById, msg.id, msg.usage);

@@ -84,8 +84,6 @@ is the docs owner's page and points here.
 | `kp-pilot-lib.sh` | Shared steps of the keep-or-prune pilot wrappers. Sourced, not run. |
 | `lite-fill.js` | Free helper for `run-lite-konductor-v2.sh`: reads results and moves `.done` markers. |
 | `lite-helper.js` | Free helper of the LITE runs: `run-rerun-v5.sh` uses its `gate`. Reads files only. |
-| `lite-rejudge-estimate.js` | Free cost estimate of the retired `run-lite-rejudge.sh` (2026-12-02); no caller now, kept for D-352's next pass. |
-| `lite-rejudge-gap.js` | The judged gap per task, first pass against the re-judge. Free. No caller since `run-lite-rejudge.sh` was retired (2026-12-02); kept for D-352's next pass. |
 | `rebuild-arm-venv.sh` | Checks (`--check`) or rebuilds the arm venv on a Python 3.12 outside the Kiro Crew runtime, with the pinned wheels; keeps the old one as `.broken`. Free; downloads wheels. |
 | `refs-study-lib.sh` | The helpers study R (`run-refs-split.sh`) and study T (`run-study-t.sh`) share: the owner queue state, the runner and frozen-arm checks, the quiet-host wait and `calc`. Sourced, not run; each script sets `BASE_JS` first (D-336). |
 | `run-arm-test-on-head.sh` | Runs `arm-signed-release-test-v2.sh` on the current origin head. |

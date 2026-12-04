@@ -107,6 +107,38 @@ function runOutcome({ config, exec, agg, session, orch, transcript, meta }) {
   return { status, error, flags, meta, fromStream, sessionModel };
 }
 
+/**
+ * The spend and usage fields of a result, in the order the result file has always had them: credits and their censoring, the per-run
+ * credit limit, model calls, tokens, cost, region. `usd` is true for a harness billed in dollars; `censored` marks a run killed before its metering finished.
+ */
+function spendFields({ usd, credits, censored, creditsCensored, meta, usage, agg, session, fromStream, env }) {
+  return {
+    credits,
+    creditsCensored,
+    creditsLowerBound: creditsCensored ? credits ?? 0 : null,
+    creditsCharged: null,
+    creditsSessionTotal: meta.creditsSessionTotal ?? null,
+    ...(meta.creditLimit != null ? { creditLimit: meta.creditLimit, creditOvershoot: meta.creditOvershoot ?? null } : {}),
+    // The engine v3 estimate (credit-watch.js) at which the per-run limit killed the run; never metered credits.
+    ...(meta.creditEstimate != null ? { creditEstimate: meta.creditEstimate } : {}),
+    ...(meta.creditMeasured != null ? { creditMeasured: meta.creditMeasured } : {}),
+    ...(meta.creditLimitMode ? { creditLimitMode: meta.creditLimitMode } : {}),
+    ...(meta.creditLimitWarning ? { creditLimitWarning: meta.creditLimitWarning } : {}),
+    modelCalls: usd
+      ? (usage ? { meteringEntries: usage.modelCalls, totalRequestCount: usage.modelCalls } : null)
+      : agg
+        ? { meteringEntries: fromStream.meteringEntries, totalRequestCount: session?.totalRequestCount ?? null }
+        : null,
+    // kiro-cli runs have no `usage`; their counts come from the stream when kiro-cli reports them (null when it does not).
+    tokens: usage?.tokens ?? agg?.tokens ?? null,
+    costUsd: usage?.costUsd ?? null,
+    costCensored: usd ? censored : null,
+    costUsdCharged: null,
+    sessionsRolledUp: usage?.sessions ?? null,
+    region: usd ? env?.region ?? null : null,
+  };
+}
+
 function buildResult({ arm, task, replicate, config, exec, agg, session, usage = null, skills = null, orch = null, planCall = null, checks, transcript, env, meta: metaIn = {}, conv = null }) {
   const runtime = arm.runtime ?? DEFAULT_RUNTIME;
   const usd = costUnitOf(runtime) === 'usd';
@@ -144,29 +176,7 @@ function buildResult({ arm, task, replicate, config, exec, agg, session, usage =
     runStartedAt: exec.startedAt ?? null,
     wallClockMs: exec.wallClockMs,
     turnDurationMs: fromStream.turnDurationMs,
-    credits,
-    creditsCensored,
-    creditsLowerBound: creditsCensored ? credits ?? 0 : null,
-    creditsCharged: null,
-    creditsSessionTotal: meta.creditsSessionTotal ?? null,
-    ...(meta.creditLimit != null ? { creditLimit: meta.creditLimit, creditOvershoot: meta.creditOvershoot ?? null } : {}),
-    // The engine v3 estimate (credit-watch.js) at which the per-run limit killed the run; never metered credits.
-    ...(meta.creditEstimate != null ? { creditEstimate: meta.creditEstimate } : {}),
-    ...(meta.creditMeasured != null ? { creditMeasured: meta.creditMeasured } : {}),
-    ...(meta.creditLimitMode ? { creditLimitMode: meta.creditLimitMode } : {}),
-    ...(meta.creditLimitWarning ? { creditLimitWarning: meta.creditLimitWarning } : {}),
-    modelCalls: usd
-      ? (usage ? { meteringEntries: usage.modelCalls, totalRequestCount: usage.modelCalls } : null)
-      : agg
-        ? { meteringEntries: fromStream.meteringEntries, totalRequestCount: session?.totalRequestCount ?? null }
-        : null,
-    // kiro-cli runs have no `usage`; their counts come from the stream when kiro-cli reports them (null when it does not).
-    tokens: usage?.tokens ?? agg?.tokens ?? null,
-    costUsd: usage?.costUsd ?? null,
-    costCensored: usd ? censored : null,
-    costUsdCharged: null,
-    sessionsRolledUp: usage?.sessions ?? null,
-    region: usd ? env?.region ?? null : null,
+    ...spendFields({ usd, credits, censored, creditsCensored, meta, usage, agg, session, fromStream, env }),
     toolCalls: fromStream.toolCalls,
     workToolCalls: fromStream.workToolCalls,
     toolNames: fromStream.toolNames,

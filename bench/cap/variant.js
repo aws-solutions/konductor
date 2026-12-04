@@ -217,8 +217,9 @@ function checkCandidate(kind, name, text) {
   }
 }
 
-// Files of an overlay directory: SKILL.md and references/** only, regular files only, sorted. Anything else is refused
-// so a variant cannot smuggle scripts or other skill files into the arm.
+// Files of an overlay directory: SKILL.md, references/** and scripts/** only, regular files only, sorted. Anything else is
+// refused. scripts/ is allowed so a skill PR that adds one (#436's score.py) can be tested; opOverlay still refuses to
+// overwrite any file the base has, and every file is listed in the op and the variant hash.
 function overlayFiles(dir) {
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new Error(`overlay directory not found: ${dir}`);
   const out = [];
@@ -227,7 +228,7 @@ function overlayFiles(dir) {
       const r = rel ? `${rel}/${e.name}` : e.name;
       if (e.isSymbolicLink() || (!e.isDirectory() && !e.isFile())) throw new Error(`overlay ${dir}: ${r} must be a regular file`);
       if (e.isDirectory()) { walk(path.join(d, e.name), r); continue; }
-      if (r !== 'SKILL.md' && !r.startsWith('references/')) throw new Error(`overlay ${dir}: only SKILL.md and references/ files are allowed (found ${r})`);
+      if (r !== 'SKILL.md' && !r.startsWith('references/') && !r.startsWith('scripts/')) throw new Error(`overlay ${dir}: only SKILL.md, references/ and scripts/ files are allowed (found ${r})`);
       out.push(r);
     }
   };
@@ -253,7 +254,7 @@ function opOverlay(tree, arg) {
   const root = path.join(tree, 'skills', name);
   for (const f of files) assertInside(tree, path.join(root, f));
   for (const f of files) {
-    if (f !== 'SKILL.md' && fs.existsSync(path.join(root, f))) throw new Error(`${id} already has ${f} at the base ref; an overlay adds reference files and does not overwrite them`);
+    if (f !== 'SKILL.md' && fs.existsSync(path.join(root, f))) throw new Error(`${id} already has ${f} at the base ref; an overlay adds files and does not overwrite them`);
   }
   const before = readSha(dest);
   for (const f of files) {

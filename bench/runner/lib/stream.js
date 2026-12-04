@@ -381,8 +381,9 @@ function addTokens(acc, t) {
   return out;
 }
 
-function aggregateStream(events) {
-  const out = {
+/** The aggregate of a stream with no events: every counter at zero, every reading null. */
+function emptyAggregate() {
+  return {
     tokens: null,
     sessionId: null,
     sessionIds: [],
@@ -406,6 +407,22 @@ function aggregateStream(events) {
     finalTextTruncated: null,
     askedUser: null,
   };
+}
+
+/** Adds metering entries to `out`: credit entries sum their `valueKey` field into credits; other units are listed once in nonCreditUnits. */
+function addMetering(out, entries, valueKey) {
+  for (const m of entries || []) {
+    if (m.unit !== 'credit') {
+      if (!out.nonCreditUnits.includes(m.unit)) out.nonCreditUnits.push(m.unit);
+      continue;
+    }
+    out.credits += Number(m[valueKey]) || 0;
+    out.meteringEntries++;
+  }
+}
+
+function aggregateStream(events) {
+  const out = emptyAggregate();
   const seenToolCalls = new Set();
   const skillCallIds = new Set();
   const skillErrorIds = new Set();
@@ -428,14 +445,7 @@ function aggregateStream(events) {
         // Subagent turns nest inside the parent turn, so the last value (the parent's) is the whole turn.
         if (typeof d.turnDurationMs === 'number') lastTurnDurationMs = d.turnDurationMs;
         out.tokens = addTokens(out.tokens, tokensOf(d));
-        for (const m of d.meteringUsage || []) {
-          if (m.unit !== 'credit') {
-            if (!out.nonCreditUnits.includes(m.unit)) out.nonCreditUnits.push(m.unit);
-            continue;
-          }
-          out.credits += Number(m.value) || 0;
-          out.meteringEntries++;
-        }
+        addMetering(out, d.meteringUsage, 'value');
         break;
       case 'sessionUpdate': {
         const u = d.update || {};
@@ -448,14 +458,7 @@ function aggregateStream(events) {
           if (turnKey) countedTurns.add(turnKey);
           if (typeof k.elapsedTime === 'number') lastTurnDurationMs = k.elapsedTime;
           out.tokens = addTokens(out.tokens, tokensOf(k));
-          for (const m of k.promptTurnSummaries || []) {
-            if (m.unit !== 'credit') {
-              if (!out.nonCreditUnits.includes(m.unit)) out.nonCreditUnits.push(m.unit);
-              continue;
-            }
-            out.credits += Number(m.usage) || 0;
-            out.meteringEntries++;
-          }
+          addMetering(out, k.promptTurnSummaries, 'usage');
           break;
         }
         // Engine v3 reports the session's settings; the model option starts at "auto" and then holds the model the session runs on.

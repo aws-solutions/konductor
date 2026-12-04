@@ -206,6 +206,40 @@ function planAssumptions({ credits, creditsPerRun, obs, model, armConfig, target
   ];
 }
 
+/** The name and text of every skill, and the agent specs, of the base tree `b` (from resolveBase); the tree is cleaned up after the read. */
+function readBaseTree(b) {
+  try {
+    const sc = scanRepo(b.dir);
+    return { texts: new Map([...sc.values()].filter((c) => c.kind === 'skill').map((c) => [c.name, c.text])), specs: loadAgentSpecs(b.dir) };
+  } finally { b.cleanup(); }
+}
+
+/** Skill name (lower case) to { task: number of runs of that task that loaded the skill }. */
+function tasksLoadedByName(runs) {
+  const byName = new Map();
+  for (const run of runs) {
+    for (const l of Object.values(run.loads)) {
+      const m = byName.get(l.name.toLowerCase()) ?? {};
+      m[run.task] = (m[run.task] ?? 0) + 1;
+      byName.set(l.name.toLowerCase(), m);
+    }
+  }
+  return byName;
+}
+
+const part = (w) => ({ runs: w.runs, credits: w.credits, judgeUsd: w.judgeUsd, wallHours: w.wallHours });
+
+/** Gives each skill that shares a screen a zero-cost wave 1 for it, and recomputes the skill's worst and expected cost from its waves. */
+function applyScreens(out, screens, scale) {
+  for (const sc of screens) {
+    for (const m of out.filter((x) => x.screen === sc.id)) {
+      m.waves[0] = { wave: 1, shared: sc.id, arms: ['ctl', 'ctl-b', 'del'], conditional: false, condition: null, share: 1, ...scale(0, 0) };
+      m.cost.worst = addCosts(m.waves.map(part));
+      m.cost.expected = addCosts(m.waves.map((w) => weighted(part(w), w.share)));
+    }
+  }
+}
+
 /**
  * The plan as data. Throws for an unknown tier or skill. `runDirs` are finished run directories (read only).
  * Cost: `creditsPerRun` ({low,mid,high}) wins over the observed figures; with neither, credits are null.
@@ -228,26 +262,13 @@ function planSkillStudy({
   const tasks = loadTasks(benchDir, { extraDirs: extraTasks });
 
   const b = resolveBase(base, repo);
-  let texts;
-  let specs;
-  try {
-    const sc = scanRepo(b.dir);
-    texts = new Map([...sc.values()].filter((c) => c.kind === 'skill').map((c) => [c.name, c.text]));
-    specs = loadAgentSpecs(b.dir);
-  } finally { b.cleanup(); }
+  const { texts, specs } = readBaseTree(b);
 
   const caps = report.capabilities;
   const names = new Set(caps.map((c) => c.name));
   for (const n of skills ?? []) if (!names.has(n.replace(/^skill:/, ''))) throw new Error(`unknown skill "${n}" at ${report.base.label}`);
 
-  const tasksLoadedBy = new Map();
-  for (const run of scan.runs) {
-    for (const l of Object.values(run.loads)) {
-      const m = tasksLoadedBy.get(l.name.toLowerCase()) ?? {};
-      m[run.task] = (m[run.task] ?? 0) + 1;
-      tasksLoadedBy.set(l.name.toLowerCase(), m);
-    }
-  }
+  const tasksLoadedBy = tasksLoadedByName(scan.runs);
 
   const per = (c) => c.harnesses[STUDY_RUNTIME];
   const tiering = assignTiers(caps.map((c) => ({ id: c.id, name: c.name, bytes: c.bytes, loaded: per(c).loads.runsLoaded, neighbours: c.neighbours })), { largeNames, largeTop, duplicatePairs });
@@ -295,14 +316,7 @@ function planSkillStudy({
   }
 
   const screens = screen ? buildScreens({ recs: out, tasks, repsN, scale, screenTasks }) : [];
-  const part = (w) => ({ runs: w.runs, credits: w.credits, judgeUsd: w.judgeUsd, wallHours: w.wallHours });
-  for (const sc of screens) {
-    for (const m of out.filter((x) => x.screen === sc.id)) {
-      m.waves[0] = { wave: 1, shared: sc.id, arms: ['ctl', 'ctl-b', 'del'], conditional: false, condition: null, share: 1, ...scale(0, 0) };
-      m.cost.worst = addCosts(m.waves.map(part));
-      m.cost.expected = addCosts(m.waves.map((w) => weighted(part(w), w.share)));
-    }
-  }
+  applyScreens(out, screens, scale);
 
   const order = (a, b) => TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier) || b.exposure.runsLoaded - a.exposure.runsLoaded || b.bytes - a.bytes || (a.name < b.name ? -1 : 1);
   out.sort(order);

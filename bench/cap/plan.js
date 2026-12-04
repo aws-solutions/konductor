@@ -68,6 +68,36 @@ function estimate({ tasks, arms, reps }) {
   return { total: perArm.reduce((n, a) => n + a.credits, 0) * reps, lowerBound: perArm.some((a) => a.lowerBound), lines: perArm, reps };
 }
 
+/** Reads what a plan needs from the base tree `b`: the registry entry of `cap`, the tasks, the agent specs and the acting agents. Cleans the tree up; throws when `cap` is not at the base. */
+function readCapBase({ b, cap, benchDir, extraTasks, actingAgents }) {
+  let reg;
+  let acting;
+  let specs;
+  let tasks;
+  try {
+    const scan = scanRepo(b.dir);
+    if (!scan.has(cap)) throw new Error(`${cap} does not exist at the base ref ${b.label}`);
+    specs = loadAgentSpecs(b.dir);
+    reg = loadRegistry(benchDir).entries.find((e) => e.data?.id === cap)?.data ?? null;
+    tasks = loadTasks(benchDir, { extraDirs: extraTasks });
+    acting = actingAgents && actingAgents.length ? actingAgents : reg?.expect?.[ACTING_RUNTIME]?.actingAgents?.length ? reg.expect[ACTING_RUNTIME].actingAgents : DEFAULT_ACTING;
+  } finally { b.cleanup(); }
+  return { reg, acting, specs, tasks };
+}
+
+/** Pushes a warning for each task scored by a judged rubric or without recorded headroom or at the ceiling; throws for a regex-only task unless `allowRegex`. */
+function taskWarnings({ picked, reg, allowRegex, warnings }) {
+  for (const t of picked) {
+    if (scoringOf(t) === 'regex-only') {
+      if (!allowRegex) throw new Error(`task ${t.id} is scored by checks alone (no hidden tests, no rubric). Regex-only tasks are not accepted for lift (design D5b); pass --allow-regex to override`);
+      warnings.push(`task ${t.id} is regex-only (--allow-regex); read its lift with caution and run recheck first`);
+    } else if (scoringOf(t) === 'rubric') warnings.push(`task ${t.id} is scored by a judged rubric: run the judge step before reading lift`);
+    const h = reg?.tasks.headroom?.[t.id];
+    if (!h) warnings.push(`no recorded headroom for ${t.id}: run a calibration pass (the without arm, 3 reps) first, or lift may sit at the ceiling`);
+    else if (h.vanillaPass > CEILING) warnings.push(`${t.id} is at the ceiling (vanilla pass ${h.vanillaPass} > ${CEILING}): exclude it from lift, use it for non-inferiority only`);
+  }
+}
+
 /**
  * The plan as data plus printable text. Throws (the CLI exits 2) for: an unknown capability, mode or task; no tasks;
  * a lift task scored by checks alone (unless allowRegex); a capability the acting agent cannot reach (unless force);
@@ -84,18 +114,7 @@ function planCap({
   if (!Number.isInteger(replicates) || replicates < 1) throw new Error('--reps must be an integer >= 1');
 
   const b = resolveBase(base, repoRoot);
-  let reg;
-  let acting;
-  let specs;
-  let tasks;
-  try {
-    const scan = scanRepo(b.dir);
-    if (!scan.has(cap)) throw new Error(`${cap} does not exist at the base ref ${b.label}`);
-    specs = loadAgentSpecs(b.dir);
-    reg = loadRegistry(benchDir).entries.find((e) => e.data?.id === cap)?.data ?? null;
-    tasks = loadTasks(benchDir, { extraDirs: extraTasks });
-    acting = actingAgents && actingAgents.length ? actingAgents : reg?.expect?.[ACTING_RUNTIME]?.actingAgents?.length ? reg.expect[ACTING_RUNTIME].actingAgents : DEFAULT_ACTING;
-  } finally { b.cleanup(); }
+  const { reg, acting, specs, tasks } = readCapBase({ b, cap, benchDir, extraTasks, actingAgents });
   if (b.kind !== 'git') throw new Error('cap plan needs a git ref as --base (variants are built from git archive)');
 
   const ids = taskIds.length ? taskIds : mode === 'trigger' ? reg?.tasks.trigger ?? [] : reg?.tasks.lift ?? [];
@@ -108,17 +127,7 @@ function planCap({
     if (!force) throw new Error(`${msg}. Pass --force to plan its lift anyway`);
     warnings.push(`${msg} (--force)`);
   }
-  if (mode !== 'trigger') {
-    for (const t of picked) {
-      if (scoringOf(t) === 'regex-only') {
-        if (!allowRegex) throw new Error(`task ${t.id} is scored by checks alone (no hidden tests, no rubric). Regex-only tasks are not accepted for lift (design D5b); pass --allow-regex to override`);
-        warnings.push(`task ${t.id} is regex-only (--allow-regex); read its lift with caution and run recheck first`);
-      } else if (scoringOf(t) === 'rubric') warnings.push(`task ${t.id} is scored by a judged rubric: run the judge step before reading lift`);
-      const h = reg?.tasks.headroom?.[t.id];
-      if (!h) warnings.push(`no recorded headroom for ${t.id}: run a calibration pass (the without arm, 3 reps) first, or lift may sit at the ceiling`);
-      else if (h.vanillaPass > CEILING) warnings.push(`${t.id} is at the ceiling (vanilla pass ${h.vanillaPass} > ${CEILING}): exclude it from lift, use it for non-inferiority only`);
-    }
-  }
+  if (mode !== 'trigger') taskWarnings({ picked, reg, allowRegex, warnings });
 
   const refName = base === 'main' ? 'origin/main' : b.ref;
   const variantOps = mode === 'improve'

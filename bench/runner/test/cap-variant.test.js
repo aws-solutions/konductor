@@ -484,12 +484,23 @@ test('overlay refuses a directory without SKILL.md, a name change, stray files, 
   try {
     assert.throws(() => s.build({ overlay: [`skill:alpha=${overlayDir(s.root, { skill: null })}`] }), /SKILL\.md/);
     assert.throws(() => s.build({ overlay: [`skill:alpha=${overlayDir(s.root, { skill: '---\nname: other\n---\n\nx\n' })}`] }), /must stay "alpha"/);
-    assert.throws(() => s.build({ overlay: [`skill:alpha=${overlayDir(s.root, { refs: { 'scripts/run.sh': 'x' } })}`] }), /only SKILL\.md and references\//);
+    assert.throws(() => s.build({ overlay: [`skill:alpha=${overlayDir(s.root, { refs: { 'notes.txt': 'x' } })}`] }), /only SKILL\.md, references\/ and scripts\//);
+    assert.throws(() => s.build({ overlay: [`skill:alpha=${overlayDir(s.root, { refs: { 'assets/a.png': 'x' } })}`] }), /only SKILL\.md, references\/ and scripts\//);
     assert.throws(() => s.build({ overlay: [`skill:nope=${overlayDir(s.root)}`] }), /does not exist at the base ref/);
     assert.throws(() => s.build({ overlay: [`agent:konductor=${overlayDir(s.root)}`] }), /skills only/);
     const dir = overlayDir(s.root);
     fs.symlinkSync('/etc/hostname', path.join(dir, 'references/link.md'));
     assert.throws(() => s.build({ overlay: [`skill:alpha=${dir}`] }), /regular file/);
+  } finally { s.done(); }
+});
+
+test('overlay adds a new scripts/ file (skill PR #436 score.py) and lists it', () => {
+  const s = setup();
+  try {
+    const dir = overlayDir(s.root, { refs: { 'scripts/score.py': '# SPDX-License-Identifier: Apache-2.0\nprint(1)\n' } });
+    const v = s.build({ overlay: [`skill:alpha=${dir}`] });
+    assert.equal(fs.readFileSync(path.join(v.dir, 'skills/alpha/scripts/score.py'), 'utf8'), '# SPDX-License-Identifier: Apache-2.0\nprint(1)\n');
+    assert.deepEqual(v.meta.ops[0].files, ['SKILL.md', 'scripts/score.py']);
   } finally { s.done(); }
 });
 

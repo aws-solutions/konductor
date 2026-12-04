@@ -358,6 +358,24 @@ function finishGate({ batchWindow, results, gateStrict, batchFrom, outDir, log }
   return installsGate;
 }
 
+/** Counts runs in a row that could not log in or start the agent; trips the stop once `authStop.limit` is reached. A run that did start resets the count. */
+function countStartFailures(authStop, trip, r) {
+  if (!r.authFailure && !r.launchFailure) authStop.consecutive = 0;
+  else if (++authStop.consecutive >= authStop.limit) {
+    if (r.authFailure) trip(`${authStop.consecutive} consecutive runs could not log in (${r.authFailure}); no further run started`);
+    else trip(`${authStop.consecutive} consecutive runs could not start the agent: agent binary missing or replaced during the run (${r.launchFailure}); no further run started`, 'launch');
+  }
+}
+
+/** Logs the end of one cell: its status and spend, the credit-limit warning if any, and the `cell` event. `charge` is what the ledger charged for it. */
+function logCellDone({ r, arm, task, replicate, unit, charge, ledger, log }) {
+  const spent = unit === 'usd' ? r.costUsd : r.credits;
+  const censored = unit === 'usd' ? r.costCensored : r.creditsCensored;
+  log(`done ${arm.id} / ${task.id} / #${replicate}: ${r.status}, ${spent == null ? 'n/a' : spent.toFixed(3)} ${unit}${censored ? ` (censored, charged ${charge.toFixed(3)})` : ''}${r.authFailure ? ' (login failure, no turn ran, charged 0)' : ''}${r.launchFailure ? ' (agent binary could not be launched, no turn ran, charged 0)' : ''}${r.creditOvershoot > 0 ? ` (${r.creditOvershoot.toFixed(3)} over the run credit limit ${r.creditLimit})` : ''}, ${r.wallClockMs == null ? 'n/a' : (r.wallClockMs / 1000).toFixed(1) + 's'} (charged ${ledger.charged.toFixed(3)})`);
+  if (r.creditLimitWarning) log(`warning ${arm.id} / ${task.id} / #${replicate}: ${r.creditLimitWarning}`);
+  log.event?.(r.status === 'success' ? 'info' : 'warn', 'cell', { arm: arm.id, task: task.id, replicate, status: r.status, spent, unit, censored: Boolean(censored), charged: charge });
+}
+
 async function runAll({ tasks, arms, prepared, prepErrors, replicates, parallel, budgetCredits, censoredFloor, seed, outDir, ctx, state, log, costOf = CREDITS, unit = 'credits', creditLedger = null, gateStrict = false, replicateOffset = 0, resume = null, maxAuthFailures = DEFAULT_MAX_AUTH_FAILURES, loginCheck = null, loginCheckEveryMs = DEFAULT_CHECK_EVERY_MS, throttleRetry = DEFAULT_THROTTLE_RETRY, pairOrder = 'konductor-first', fillBudget = null }) {
   const ledger = makeLedger({ budgetCredits, floor: censoredFloor, runsPerReplicate: tasks.length * arms.length, costOf });
   // The study ledger only tracks unless a budget was given; then it also stops new launches at 90% of that budget.
@@ -429,18 +447,9 @@ async function runAll({ tasks, arms, prepared, prepErrors, replicates, parallel,
       study.record({ kind: 'run', unit, arm: arm.id, task: task.id, replicate, status: r.status, credits: seen.known ? seen.observed : null, charged: charge, censored: seen.censored, ...(r.authFailure ? { infra: 'auth' } : r.launchFailure ? { infra: 'launch' } : {}) });
       log(study.line());
       writeResult(outDir, arm, task, replicate, r);
-      state.spent = ledger.observed;
-      state.charged = ledger.charged;
-      if (!r.authFailure && !r.launchFailure) authStop.consecutive = 0;
-      else if (++authStop.consecutive >= authStop.limit) {
-        if (r.authFailure) trip(`${authStop.consecutive} consecutive runs could not log in (${r.authFailure}); no further run started`);
-        else trip(`${authStop.consecutive} consecutive runs could not start the agent: agent binary missing or replaced during the run (${r.launchFailure}); no further run started`, 'launch');
-      }
-      const spent = unit === 'usd' ? r.costUsd : r.credits;
-      const censored = unit === 'usd' ? r.costCensored : r.creditsCensored;
-      log(`done ${arm.id} / ${task.id} / #${replicate}: ${r.status}, ${spent == null ? 'n/a' : spent.toFixed(3)} ${unit}${censored ? ` (censored, charged ${charge.toFixed(3)})` : ''}${r.authFailure ? ' (login failure, no turn ran, charged 0)' : ''}${r.launchFailure ? ' (agent binary could not be launched, no turn ran, charged 0)' : ''}${r.creditOvershoot > 0 ? ` (${r.creditOvershoot.toFixed(3)} over the run credit limit ${r.creditLimit})` : ''}, ${r.wallClockMs == null ? 'n/a' : (r.wallClockMs / 1000).toFixed(1) + 's'} (charged ${ledger.charged.toFixed(3)})`);
-      if (r.creditLimitWarning) log(`warning ${arm.id} / ${task.id} / #${replicate}: ${r.creditLimitWarning}`);
-      log.event?.(r.status === 'success' ? 'info' : 'warn', 'cell', { arm: arm.id, task: task.id, replicate, status: r.status, spent, unit, censored: Boolean(censored), charged: charge });
+      Object.assign(state, { spent: ledger.observed, charged: ledger.charged });
+      countStartFailures(authStop, trip, r);
+      logCellDone({ r, arm, task, replicate, unit, charge, ledger, log });
     }
     if (aside) {
       r.resumedFrom = path.basename(aside);
