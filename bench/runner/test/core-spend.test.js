@@ -41,3 +41,29 @@ test('the three ledger readers agree with the one count', () => {
     assert.equal(ledgerSpent(path.join(dir, 'kp.jsonl')), 15 + 3 + 15, 'a torn line in the paid ledger counts as one more call at 15');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('one ledger, two units: credit rows and USD rows never add together', () => {
+  const rows = [
+    { kind: 'run', credits: 10 },
+    { kind: 'judge', unit: 'usd', usd: 0.25 },
+    { kind: 'run', unit: 'credits', charged: 5 },
+    { kind: 'judge', unit: 'usd', usd: 0.5 },
+  ];
+  assert.deepEqual(spend.totalsOf(rows), { credits: 15, usd: 0.75 });
+  assert.equal(spend.unitOf({ credits: 1 }), 'credits', 'a row with no unit is credits');
+  assert.equal(spend.unitOf({ unit: 'usd', usd: 1 }), 'usd');
+});
+
+test('an unknown cost counts 15 credits only for unit credits; a USD row with no cost is refused, never defaulted', () => {
+  assert.deepEqual(spend.totalsOf([{ kind: 'run' }]), { credits: 15, usd: 0 });
+  assert.deepEqual(spend.totalsOf([{ kind: 'run', unit: 'credits' }]), { credits: 15, usd: 0 });
+  assert.throws(() => spend.totalsOf([{ kind: 'judge', unit: 'usd' }]), /USD row with no cost/);
+  assert.throws(() => spend.totalsOf([{ kind: 'judge', unit: 'usd', usd: null, credits: 0 }]), /USD row with no cost/);
+  assert.throws(() => spend.totalsOf([{ kind: 'judge', unit: 'usd', usd: 'x' }]), /USD row with no cost/);
+  assert.throws(() => spend.usdOf({ unit: 'credits', credits: 3 }), /not a USD row/);
+});
+
+test('an unknown credit cost counts at the larger of 15 and the highest credit cost seen, and a USD cost never raises it', () => {
+  const rows = [{ unit: 'usd', usd: 99 }, { credits: 40 }, { kind: 'run' }];
+  assert.deepEqual(spend.totalsOf(rows), { credits: 80, usd: 99 });
+});

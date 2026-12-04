@@ -37,4 +37,33 @@ function creditsOf(entry, maxSeen = 0) {
   return entry.unit === 'usd' ? 0 : Math.max(UNKNOWN_FLOOR, maxSeen);
 }
 
-module.exports = { UNKNOWN_FLOOR, readJsonl, knownCredits, creditsOf };
+/** The unit of a ledger line: 'usd' when it says so, else 'credits' (every older line has no unit). */
+const unitOf = (entry) => (entry.unit === 'usd' ? 'usd' : 'credits');
+
+/**
+ * The USD a USD line was charged. A USD line with no finite cost is refused: there is no USD floor, so a missing cost
+ * must never read as 0 or as a default.
+ */
+function usdOf(entry) {
+  if (unitOf(entry) !== 'usd') throw new Error('not a USD row');
+  if (!finite(entry.usd)) throw new Error('USD row with no cost: its spend is unknown, so the ledger is refused');
+  return entry.usd;
+}
+
+/**
+ * The totals of a mixed ledger: { credits, usd }. One reader, two units that never add together. A credit line with
+ * no known cost counts per creditsOf (UNKNOWN_FLOOR at least); a USD line with no cost throws (usdOf).
+ */
+function totalsOf(entries) {
+  const totals = { credits: 0, usd: 0 };
+  let maxSeen = 0;
+  for (const entry of entries) {
+    if (unitOf(entry) === 'usd') { totals.usd += usdOf(entry); continue; }
+    const known = knownCredits(entry);
+    if (known !== null) maxSeen = Math.max(maxSeen, known);
+    totals.credits += creditsOf(entry, maxSeen);
+  }
+  return totals;
+}
+
+module.exports = { UNKNOWN_FLOOR, readJsonl, knownCredits, creditsOf, unitOf, usdOf, totalsOf };
