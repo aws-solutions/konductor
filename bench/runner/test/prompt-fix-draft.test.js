@@ -53,7 +53,7 @@ test('layDraft: a changed context file and SKILL.md are replaced, new references
   assert.equal(files.get('skills/s/SKILL.md'), '---\nname: s\n---\ns2\n');
 });
 
-test('layDraft (skill PR #436): a new scripts/ file makes an overlay, and an overlay carries the whole skill folder of the draft, its unchanged files too', () => {
+test('layDraft (skill PR #436): a new scripts/ file makes an overlay; an overlay carries only new files, an unchanged one stays at the base', () => {
   const base0 = { ...BASE_FILES, 'skills/u/SKILL.md': '---\nname: u\n---\nu\n', 'skills/u/references/kept.md': 'kept\n' };
   const { dir, base, draft } = repoWith(base0, (d) => write(d, { 'skills/s/scripts/score.py': '# SPDX-License-Identifier: Apache-2.0\nprint(1)\n', 'skills/u/references/new.md': 'new\n', 'skills/u/SKILL.md': '---\nname: u\n---\nu2\n' }));
   const files = new Map();
@@ -61,7 +61,7 @@ test('layDraft (skill PR #436): a new scripts/ file makes an overlay, and an ove
   assert.deepEqual(out.overlay, ['s', 'u']);
   assert.equal(files.get('skills/s/scripts/score.py'), '# SPDX-License-Identifier: Apache-2.0\nprint(1)\n');
   assert.equal(files.get('skills/s/SKILL.md'), '---\nname: s\n---\ns\n', 'an unchanged SKILL.md of an overlay skill comes along');
-  assert.equal(files.get('skills/u/references/kept.md'), 'kept\n', 'an unchanged reference of an overlay skill is not dropped');
+  assert.equal(files.has('skills/u/references/kept.md'), false, 'an unchanged reference stays in the base tree (cap variant refuses to overwrite it)');
   assert.equal(files.get('skills/u/references/new.md'), 'new\n');
   assert.equal(files.get('skills/u/SKILL.md'), '---\nname: u\n---\nu2\n');
 });

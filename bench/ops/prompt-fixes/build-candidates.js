@@ -20,8 +20,8 @@
 // --draft REF lays a konductor draft commit over the set: every installed file REF changes against PASS9_TREE (the konductor
 // commit whose files the pass 9 arm carries) is written as REF has it, after a check that the set gives that file exactly as
 // PASS9_TREE has it, so the draft is the arm's only difference. A changed context file, agent spec, SOP or SKILL.md is replaced
-// (a spec compares as JSON); a skill that gains references/ or scripts/ files is laid on as an overlay (the whole skill folder as
-// the draft has it, so its unchanged files come too); a new
+// (a spec compares as JSON); a skill that gains references/ or scripts/ files is laid on as an overlay (its SKILL.md and the
+// new files; its other files stay as the base has them); a new
 // context file is carried only as the cap variant's add (ARM_FILES.add, to its addTo agents); a change to the mux or cmux
 // orchestrator spec (installed, never run: NOT_RUN) is skipped and listed. Any other change stops the build.
 // Exit 1 when an edit's text is not found exactly once (the c042 text moved); 64 on a usage error.
@@ -85,7 +85,7 @@ function onlyAddsContext(before, after, added) {
 /**
  * Lays the draft commit `ref` over `files` (the edit set's output; `readBase` reads a file the set did not touch). Returns the ids to
  * replace ({ id: rel }) and the skills to overlay. Throws when the set does not give a drafted file as PASS9_TREE has it, or when the
- * draft changes anything but context files, SKILL.md files and new references/ files.
+ * draft changes anything but context files, SKILL.md files and new references/ or scripts/ files.
  */
 function layDraft(repo, ref, files, readBase, base = PASS9_TREE) {
   const r = spawnSync('git', ['-C', repo, 'diff', '--name-status', '--no-renames', base, ref, '--', 'agents', 'agent-sops', 'context', 'skills'], { encoding: 'utf8' });
@@ -113,14 +113,9 @@ function layDraft(repo, ref, files, readBase, base = PASS9_TREE) {
     files.set(rel, draft(rel));
     replace[id] = rel;
   }
-  // An overlay replaces the whole skill folder, so it carries every file the draft has there: an unchanged reference
-  // (iam-policy-design's compliance-checklists.md at skill PR #436) would otherwise be dropped from the arm.
   for (const name of overlay) {
     const rel = `skills/${name}/SKILL.md`;
     if (!files.has(rel)) files.set(rel, readBase(rel));
-    const ls = spawnSync('git', ['-C', repo, 'ls-tree', '-r', '--name-only', ref, '--', `skills/${name}/`], { encoding: 'utf8' });
-    if (ls.status !== 0) throw new Error(`cannot list skills/${name} at ${ref}: ${ls.stderr.trim()}`);
-    for (const f of ls.stdout.split('\n').filter(Boolean)) if (f !== rel && !files.has(f)) files.set(f, draft(f));
     delete replace[`skill:${name}`];
   }
   return { replace, overlay: [...overlay].sort(), skipped };

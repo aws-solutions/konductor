@@ -340,7 +340,7 @@ const USAGE = `Usage:
        [--preset skills-only|bare|noskills] [--hook list|nudge|filler] [--verify] [--force] [--acting-agent A] [--agent-engine v2|v3] [--cache DIR] [--cargo-target DIR]
        [--cargo-online] [--repo-root DIR] [--bench-dir DIR] [--json]
        (builds a dir: arm from git archive of the base ref with the capability dropped, replaced or added, and prints the arm string for the run command.
-       --overlay skill:NAME=DIR replaces SKILL.md and adds references/** from DIR in one step (a section moved out of a skill); it never overwrites a reference file.
+       --overlay skill:NAME=DIR replaces SKILL.md and adds references/** and scripts/** from DIR in one step (a section moved out of a skill); it never overwrites a base file.
        --hook list adds a userPromptSubmit hook to konductor that prints every skill name and a line to check the list and load a matching
        skill before starting (design A, no matching, under 3,000 bytes); --hook nudge prints the 3 skills whose trigger lines best match the
        request (design B, a local matcher, not run: a documented negative result); --hook filler prints neutral text the size of the list, the control.
