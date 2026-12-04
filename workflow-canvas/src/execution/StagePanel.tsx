@@ -115,7 +115,11 @@ function AgentTab({
   return (
     <div className="wf-stage-agent">
       <div className="wf-stage-tiles">
-        <Tile label="Doing now" value={doingNowText(stage, runFinished)} wide />
+        <Tile
+          label="Doing now"
+          value={doingNowText(stage, runFinished, outputReason !== undefined)}
+          wide
+        />
         <Tile
           label="Time"
           value={

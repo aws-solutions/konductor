@@ -179,8 +179,10 @@ export function RunFloor({
         spans,
         nowMs,
         attention,
+        outputUnreported: outputReason !== undefined,
       }),
     [
+      outputReason,
       workflow.stages,
       run,
       runFinished,

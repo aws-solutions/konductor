@@ -61,7 +61,10 @@ export function stageRows(
     spans = {},
     nowMs = 0,
     attention,
+    outputUnreported = false,
   }: {
+    /** Whether the server reports no stage output. */
+    readonly outputUnreported?: boolean;
     readonly runFinished?: boolean;
     /** Whether the stages drawn are the ones the run used. */
     readonly ofThisRun?: boolean;
@@ -99,7 +102,7 @@ export function stageRows(
       name: stage.name,
       agent: stage.agent,
       word: stageStateWord(followed.status, runFinished),
-      latest: doingNowText(followed, runFinished),
+      latest: doingNowText(followed, runFinished, outputUnreported),
       ...(elapsed === undefined ? {} : { elapsed: formatElapsed(elapsed) }),
       state: followed.status,
       waiting,

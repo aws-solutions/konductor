@@ -116,6 +116,9 @@ test('says in the Agent view that no output is reported, in Run and in Runs', as
   await expect(box.getByText(NO_OUTPUT)).toHaveCount(1);
   await expect(box).not.toContainText('Live only, not saved.');
   await expect(canvas.stageCard('draft')).toContainText('No output reported');
+  await expect(
+    page.getByText('Started, and has printed nothing yet.'),
+  ).toHaveCount(0);
 
   await canvas.selectTab('Runs');
   await page.getByRole('button', { name: `Open run ${RUN_ID}` }).click();
