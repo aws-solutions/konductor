@@ -200,6 +200,9 @@ function Findings({ diagnostics }: { diagnostics: readonly Finding[] }) {
   );
 }
 
+/** Why a stage cannot be deleted: a recipe runs nothing without one. */
+const LAST_STAGE_REASON = 'A recipe needs at least one stage.';
+
 /**
  * What the greyed tray of a read-only recipe says. A recipe opened from the
  * Library cannot be edited where it stands, so the tray says the way on
@@ -444,6 +447,9 @@ export function DesignView({
   // Counts the times a stage has been chosen in the drawing, so the side
   // column opens its keys each time, as the drawing says it will.
   const [opens, setOpens] = useState(0);
+  // Choosing a card with the pointer shows its keys and leaves the focus on
+  // the card, so the keys of the drawing still reach it.
+  const [picks, setPicks] = useState(0);
   const [paramOpens, setParamOpens] = useState(0);
   const [checkOpens, setCheckOpens] = useState(0);
   const [announcement, setAnnouncement] = useState({ text: '', count: 0 });
@@ -638,13 +644,14 @@ export function DesignView({
   const selection = useMemo<CanvasSelection>(
     () => ({
       selectedId: stageNodeId(state.selectedId),
-      onSelect: (nodeId) => {
+      onSelect: (nodeId, by) => {
         const stage = state.draft.stages.find(
           (candidate) => stageNodeId(candidate.id) === nodeId,
         );
         if (!stage) return;
         select(stage.id);
-        setOpens((count) => count + 1);
+        if (by === 'key') setOpens((count) => count + 1);
+        else setPicks((count) => count + 1);
       },
       onParams: () => setParamOpens((count) => count + 1),
       onProblems: (nodeId) => {
@@ -816,6 +823,38 @@ export function DesignView({
   // What a refused move said. It is shown until the next move is tried, so
   // the reason stays on the page while the person reads it.
   const [moveMessage, setMoveMessage] = useState<string>();
+  // What a refused delete said, kept on the page the same way.
+  const [deleteMessage, setDeleteMessage] = useState<string>();
+  const deleteBlocker =
+    frozen ?? (canRemoveStage(state.draft) ? undefined : LAST_STAGE_REASON);
+  // Deletes a stage, whether the ask came from the button in Properties or
+  // from the key on the card: one path, one set of reasons for refusing, one
+  // announcement. The ask from the drawing leaves the focus to the drawing,
+  // which moves it to the card that took the deleted one's place.
+  const deleteStage = useCallback(
+    (stageId: string, askedFrom: 'panel' | 'drawing') => {
+      const stage = state.draft.stages.find(
+        (candidate) => candidate.id === stageId,
+      );
+      if (!stage) return;
+      if (deleteBlocker !== undefined) {
+        setDeleteMessage(deleteBlocker);
+        setAnnouncement(({ count }) => ({
+          text: deleteBlocker,
+          count: count + 1,
+        }));
+        return;
+      }
+      setDeleteMessage(undefined);
+      editor.remove(stage.id);
+      if (askedFrom === 'panel') setOpens((count) => count + 1);
+      setAnnouncement(({ count }) => ({
+        text: `Deleted stage ${stage.name || 'with no name'}. Undo brings it back.`,
+        count: count + 1,
+      }));
+    },
+    [deleteBlocker, editor, state.draft.stages],
+  );
   const moveTo = useCallback(
     (stageId: string, to: number) => {
       const place = state.draft.stages.findIndex(
@@ -1114,9 +1153,21 @@ export function DesignView({
             type="warning"
             data-testid="move-refused"
             dismissible
+            dismissAriaLabel="Dismiss the reason the move was refused"
             onDismiss={() => setMoveMessage(undefined)}
           >
             {moveMessage}
+          </Alert>
+        )}
+        {deleteMessage && (
+          <Alert
+            type="warning"
+            data-testid="delete-refused"
+            dismissible
+            dismissAriaLabel="Dismiss the reason the delete was refused"
+            onDismiss={() => setDeleteMessage(undefined)}
+          >
+            {deleteMessage}
           </Alert>
         )}
         <DesignerLayout
@@ -1162,6 +1213,12 @@ export function DesignView({
                   : { disabledReason: insertDisabledReason }),
                 onInsert: insertAgent,
               }}
+              deletion={{
+                onDelete: (nodeId) => {
+                  const stageId = stageIdFromNode(nodeId);
+                  if (stageId !== undefined) deleteStage(stageId, 'drawing');
+                },
+              }}
             />
           }
           yaml={{
@@ -1189,6 +1246,7 @@ export function DesignView({
           stage={stage}
           agents={agents}
           openProperties={opens}
+          showProperties={picks}
           openParams={paramOpens}
           openChecks={checkOpens}
           params={state.draft.params}
@@ -1281,22 +1339,10 @@ export function DesignView({
               }
             : {})}
           onStageDelete={() => {
-            if (
-              !picked ||
-              frozen !== undefined ||
-              !canRemoveStage(state.draft)
-            ) {
-              return;
-            }
-            editor.remove(picked.id);
-            setOpens((count) => count + 1);
-            setAnnouncement(({ count }) => ({
-              text: `Stage ${picked.name || 'with no name'} deleted.`,
-              count: count + 1,
-            }));
+            if (picked) deleteStage(picked.id, 'panel');
           }}
-          deleteDisabled={frozen !== undefined || !canRemoveStage(state.draft)}
-          deleteDisabledReason={frozen ?? 'A recipe needs at least one stage.'}
+          deleteDisabled={deleteBlocker !== undefined}
+          deleteDisabledReason={deleteBlocker ?? LAST_STAGE_REASON}
         >
           <SpaceBetween size="s">
             {!controlsInPageHeader && (
