@@ -1,19 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The two shipped critique workflows, ported from `agent-sops/k-code-cleanup.sop.md` and
-//! `agent-sops/k-pre-cr-critique.sop.md`.
+//! The shipped critique workflow, ported from `agent-sops/k-pre-cr-critique.sop.md`.
 //!
-//! Both ports use keys of slices 2 and 3a (`params.<name>`, `stages[].outputs`, `stages[].done_when`), which this
+//! `k-code-cleanup` was written alongside it and is a planned Library row instead. It is the one SOP here that
+//! edits source, and a run cannot yet be held to the files it may change, so the prompts were the whole limit. Its
+//! row says what it waits for, and the port comes back with that mechanism.
+//!
+//! The port uses keys of slices 2 and 3a (`params.<name>`, `stages[].outputs`, `stages[].done_when`), which this
 //! build does not know yet, so `check_text` reports each of them as `NOT_SUPPORTED_BY_THIS_BUILD` and gives back no
-//! workflow. These tests therefore read each file with the YAML loader and hold it to what can be held at slice 1,
+//! workflow. These tests therefore read the file with the YAML loader and hold it to what can be held at slice 1,
 //! the way `library_review_port.rs` does: that the SOP's steps all reach a stage, that no stage goes to an agent
 //! that cannot write its files, that every stage marks what it reads as content under review, and that the stage
-//! prompts are the ones in the golden files. Building the files into the binary, raising `BUILD_SLICE` and running
-//! the ports end to end are the engine's own steps.
+//! prompts are the ones in the golden files. Building the file into the binary, raising `BUILD_SLICE` and running
+//! the port end to end are the engine's own steps.
 //!
-//! The golden files pin every prompt in full, so these tests hold each port to what a golden cannot: the mapping
+//! The golden files pin every prompt in full, so these tests hold the port to what a golden cannot: the mapping
 //! between the SOP's steps and the port's stages, the declared outputs the next stage reads, the status line that
-//! carries an empty scope to the last stage, the skills the cleanup SOP names, the read-only rule the critique SOP
-//! is built on, and the critique document's shape as the SOP itself writes it.
+//! carries an empty scope to the last stage, the read-only rule the SOP is built on, and the critique document's
+//! shape as the SOP itself writes it.
 
 mod common;
 
@@ -28,7 +31,6 @@ use workflow_core::source_map::SourceMap;
 use workflow_core::yaml::{load, Node};
 use workflow_core::{check_text, stage_prompt};
 
-const CLEANUP: &str = "k-code-cleanup";
 const CRITIQUE: &str = "k-pre-cr-critique";
 
 /// What every stage says about everything it reads, because each one is a fresh session reading work derived from a
@@ -41,28 +43,14 @@ const CONTENT_BOUNDARY: &str =
 /// reporting a clean result.
 const SCOPE_STATUS: &str = "`Scope status:";
 
-/// The line that says which review skill ran. A skill that ran and found nothing and a skill that never ran are
-/// different answers, and the cleanup report may not merge them.
-const REVIEW_SKILLS_RUN: &str = "`Review skills run:";
-
-/// The stages that write or carry the scope line, in the order they do it. The cleanup port writes it in its first
-/// stage; the critique port writes it in its second, because the first only resolves parameters.
-const CLEANUP_CARRIES_SCOPE: &[&str] = &["changed-files", "find-slop", "clean", "review", "report"];
+/// The stages that carry the scope line, in the order they do it. The port writes it in its second stage, because
+/// the first only resolves parameters.
 const CRITIQUE_CARRIES_SCOPE: &[&str] = &[
     "gather",
     "critique",
     "resolve-issues",
     "finalize",
     "present",
-];
-
-/// Each step of `k-code-cleanup`, by its heading number, and the stage that does it.
-const CLEANUP_STAGE_OF_STEP: &[(&str, &str)] = &[
-    ("1", "changed-files"),
-    ("2", "find-slop"),
-    ("3", "clean"),
-    ("4", "review"),
-    ("5", "report"),
 ];
 
 /// Each step of `k-pre-cr-critique`, by its heading number, and the stage that does it.
@@ -74,12 +62,6 @@ const CRITIQUE_STAGE_OF_STEP: &[(&str, &str)] = &[
     ("5", "finalize"),
     ("6", "present"),
 ];
-
-/// The skills `k-code-cleanup` Step 4 names, and the stage that loads them.
-const CLEANUP_SKILLS: &[&str] = &["backend-review", "frontend-review"];
-
-/// The sections `k-code-cleanup` Step 5 fixes for its report.
-const CLEANUP_REPORT_SECTIONS: &[&str] = &["Removed Items", "Preserved Items", "Review Findings"];
 
 /// The lines of the critique document that `k-pre-cr-critique` Step 5 fixes. Each one is held to being a line of
 /// the SOP as well as a line of the port, so a line the SOP rewords fails this test instead of drifting past it.
@@ -255,12 +237,10 @@ fn sop_steps(markdown: &str) -> Vec<String> {
         .collect()
 }
 
-/// Both ports, with the SOP each one comes from and the step-to-stage map it claims.
+/// The port, with the SOP it comes from and the step-to-stage map it claims. A list of one, so a second critique
+/// port joins it without rewriting the tests that walk it.
 fn ports() -> Vec<(&'static str, &'static [(&'static str, &'static str)])> {
-    vec![
-        (CLEANUP, CLEANUP_STAGE_OF_STEP),
-        (CRITIQUE, CRITIQUE_STAGE_OF_STEP),
-    ]
+    vec![(CRITIQUE, CRITIQUE_STAGE_OF_STEP)]
 }
 
 /// The golden files are named by the port's short slug, as the review port's are.
@@ -269,9 +249,9 @@ fn golden_slug(name: &str) -> &str {
 }
 
 #[test]
-fn every_step_of_each_sop_reaches_a_stage() {
-    // Neither SOP has a step left out: both are a fixed sequence, so a step with no stage is a missing step rather
-    // than a documented drop.
+fn every_step_of_the_sop_reaches_a_stage() {
+    // The SOP has no step left out: it is a fixed sequence, so a step with no stage is a missing step rather than a
+    // documented drop.
     for (name, map) in ports() {
         let steps = sop_steps(&sop_text(name));
         assert!(steps.len() >= 5, "{name} has numbered steps: {steps:?}",);
@@ -285,7 +265,7 @@ fn every_step_of_each_sop_reaches_a_stage() {
 }
 
 #[test]
-fn every_stage_of_each_port_does_a_step_of_its_sop() {
+fn every_stage_of_the_port_does_a_step_of_its_sop() {
     for (name, map) in ports() {
         let steps = sop_steps(&sop_text(name));
         let names: Vec<String> = stages_of(&port_text(name))
@@ -314,7 +294,7 @@ fn every_stage_of_each_port_does_a_step_of_its_sop() {
 #[test]
 fn no_stage_goes_to_an_agent_that_cannot_write_its_files() {
     // `k-researcher` is the one shipped agent with no shell or file-write tool on either harness, so no stage of
-    // either port can use it: every stage here leaves its work in a file.
+    // the port can use it: every stage here leaves its work in a file.
     for (name, _) in ports() {
         for stage in stages_of(&port_text(name)) {
             assert_ne!(
@@ -327,9 +307,9 @@ fn no_stage_goes_to_an_agent_that_cannot_write_its_files() {
 }
 
 #[test]
-fn both_ports_run_on_the_agent_that_carries_their_sop() {
-    // Both SOPs are `k-developer`'s own, and the cleanup port's Step 4 skills are its alone. Neither SOP asks for an
-    // independent checker, so neither port splits the personas the way the review port does.
+fn the_port_runs_on_the_agent_that_carries_its_sop() {
+    // The SOP is `k-developer`'s own, and it asks for no independent checker, so the port does not split the
+    // personas the way the review port does.
     for (name, _) in ports() {
         let agents: BTreeMap<String, String> = stages_of(&port_text(name))
             .into_iter()
@@ -376,11 +356,8 @@ fn every_stage_authors_its_own_prompt() {
 }
 
 #[test]
-fn an_empty_scope_reaches_the_last_stage_of_each_port() {
-    for (name, carriers) in [
-        (CLEANUP, CLEANUP_CARRIES_SCOPE),
-        (CRITIQUE, CRITIQUE_CARRIES_SCOPE),
-    ] {
+fn an_empty_scope_reaches_the_last_stage_of_the_port() {
+    for (name, carriers) in [(CRITIQUE, CRITIQUE_CARRIES_SCOPE)] {
         let stages = stages_of(&port_text(name));
         for stage in carriers {
             assert!(
@@ -388,138 +365,6 @@ fn an_empty_scope_reaches_the_last_stage_of_each_port() {
                 "the stage {stage} of {name} must carry the line that says whether anything is in scope",
             );
         }
-    }
-}
-
-#[test]
-fn the_cleanup_port_passes_its_work_through_declared_outputs() {
-    let text = port_text(CLEANUP);
-    let stages = stages_of(&text);
-
-    assert_eq!(
-        outputs_of(&text, "changed-files"),
-        vec![(
-            "changes".to_string(),
-            "code-cleanup/changed-files.md".to_string()
-        )],
-    );
-    assert_eq!(
-        outputs_of(&text, "find-slop"),
-        vec![("findings".to_string(), "code-cleanup/slop.md".to_string())],
-    );
-    // What was changed and what was deliberately left alone are separate outputs, because the report has a section
-    // for each and the review stage judges only the files this run touched.
-    assert_eq!(
-        outputs_of(&text, "clean"),
-        vec![
-            ("applied".to_string(), "code-cleanup/applied.md".to_string()),
-            (
-                "preserved".to_string(),
-                "code-cleanup/preserved.md".to_string()
-            ),
-        ],
-    );
-    assert_eq!(
-        outputs_of(&text, "review"),
-        vec![(
-            "findings".to_string(),
-            "code-cleanup/review-findings.md".to_string()
-        )],
-    );
-
-    for (stage, reference) in [
-        ("find-slop", "{changed-files.changes}"),
-        ("clean", "{find-slop.findings}"),
-        ("review", "{clean.applied}"),
-        ("report", "{find-slop.findings}"),
-        ("report", "{clean.preserved}"),
-        ("report", "{review.findings}"),
-    ] {
-        assert!(
-            prompt_of(&stages, stage).contains(reference),
-            "the stage {stage} must read {reference}",
-        );
-    }
-}
-
-#[test]
-fn the_cleanup_review_stage_loads_the_skills_the_sop_names() {
-    let text = port_text(CLEANUP);
-    let sop = sop_text(CLEANUP);
-    let review = prompt_of(&stages_of(&text), "review");
-
-    for skill in CLEANUP_SKILLS {
-        assert!(
-            sop.contains(&format!("`{skill}`")),
-            "{CLEANUP} names the skill {skill}",
-        );
-        assert!(
-            review.contains(&format!("the skill `{skill}`")),
-            "the review stage must load the skill {skill}",
-        );
-    }
-    // Which skill ran travels to the report, because the SOP skips a file type that neither skill covers.
-    for stage in ["review", "report"] {
-        assert!(
-            prompt_of(&stages_of(&text), stage).contains(REVIEW_SKILLS_RUN),
-            "the stage {stage} must carry the line that says which skill ran",
-        );
-    }
-}
-
-#[test]
-fn the_cleanup_report_has_the_sections_the_sop_fixes() {
-    let text = port_text(CLEANUP);
-    let sop = sop_text(CLEANUP);
-    let report = prompt_of(&stages_of(&text), "report");
-
-    for section in CLEANUP_REPORT_SECTIONS {
-        assert!(
-            sop.contains(section),
-            "{CLEANUP} names the section {section}"
-        );
-        assert!(
-            report.contains(&format!("`## {section}`")),
-            "the report must pin the section heading {section}",
-        );
-    }
-    assert_eq!(
-        outputs_of(&text, "report"),
-        vec![("report".to_string(), "cleanup-report.md".to_string())],
-        "the declared output is the fixed path the check names",
-    );
-    // The declared output and the check name one fixed path, because the format defines no reference in either, so
-    // the stage writes that file every time and copies it where the run asked.
-    for reference in ["{report.report}", "{run.output_file}"] {
-        assert!(
-            report.contains(reference),
-            "the report stage must reference {reference}",
-        );
-    }
-}
-
-#[test]
-fn the_cleanup_port_keeps_its_edits_inside_what_the_slop_pass_wrote_down() {
-    let text = port_text(CLEANUP);
-    let stages = stages_of(&text);
-
-    // Declaring the files a run may change, and warning about any other, is a later slice, so the limit lives in
-    // the prompts: the clean stage applies the slop pass's findings and nothing else, and leaves the shape of the
-    // code alone.
-    let clean = prompt_of(&stages, "clean");
-    assert!(
-        clean.contains("Make no change this workflow has not already written down"),
-        "the clean stage may apply only what the slop pass wrote down",
-    );
-    assert!(
-        clean.contains("Alter no control flow, no return value and no function signature"),
-        "the clean stage must leave the shape of the code alone",
-    );
-    for stage in ["changed-files", "find-slop", "review", "report"] {
-        assert!(
-            prompt_of(&stages, stage).contains("no build"),
-            "the stage {stage} runs no build",
-        );
     }
 }
 
@@ -685,7 +530,7 @@ fn the_stage_prompts_match_their_golden_files() {
 }
 
 #[test]
-fn this_build_refuses_both_ports_only_for_the_keys_of_slices_2_and_3a() {
+fn this_build_refuses_the_port_only_for_the_keys_of_slices_2_and_3a() {
     for (name, _) in ports() {
         let text = port_text(name);
         let checked = check_text(name, &text, &MemorySource::default());

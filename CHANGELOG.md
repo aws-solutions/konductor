@@ -101,10 +101,12 @@ reference.
 - Each run folder holds `events.jsonl`, a log of its stage changes and its end, and `konductor flow view` serves it
   with the console lines of `kiro-cli` and fake sessions through `GET /api/runs/{id}/events`, a long poll that the
   page follows. Lines are kept in memory for up to 60 seconds after a run ends, for at most 4 finished runs, and are never written to disk.
-- Four more shipped workflows ported from agent SOPs: `library/k-comprehensive-search`, `library/k-context-gathering`,
-  `library/k-code-cleanup` and `library/k-pre-cr-critique`. The Library lists each ported SOP as ready, and seven more
-  as planned with a line saying what each waits for. The engine still refuses their later keys because it validates
-  at the first slice.
+- Three more shipped workflows ported from agent SOPs: `library/k-comprehensive-search`,
+  `library/k-context-gathering` and `library/k-pre-cr-critique`. The Library lists each ported SOP as ready, and eight
+  more as planned with a line saying what each waits for. The engine still refuses their later keys because it
+  validates at the first slice.
+- `library/k-code-cleanup` stays a planned Library row: it edits source, and nothing yet holds a run to the files it
+  may change.
 
 ### Changed
 

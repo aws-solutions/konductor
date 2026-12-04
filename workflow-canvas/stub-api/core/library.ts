@@ -3,7 +3,6 @@
 import { isMap } from 'yaml';
 import { MAX_TEXT_BYTES } from './contract.ts';
 import { ApiError } from './errors.ts';
-import { CODE_CLEANUP_TEXT } from './library-code-cleanup.ts';
 import { COMPREHENSIVE_SEARCH_TEXT } from './library-comprehensive-search.ts';
 import { CONTEXT_GATHERING_TEXT } from './library-context-gathering.ts';
 import { PRE_CR_CRITIQUE_TEXT } from './library-pre-cr-critique.ts';
@@ -43,14 +42,6 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
     text: REVIEW_TEXT,
   },
   {
-    name: 'library/k-code-cleanup',
-    title: 'Code cleanup',
-    summary:
-      "Remove the generated slop from a branch's changed files, then review what is left.",
-    status: 'ready',
-    text: CODE_CLEANUP_TEXT,
-  },
-  {
     name: 'library/k-comprehensive-search',
     title: 'Comprehensive search',
     summary:
@@ -73,6 +64,15 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
       'Critique local changes across six dimensions and decide each finding, changing no file.',
     status: 'ready',
     text: PRE_CR_CRITIQUE_TEXT,
+  },
+  {
+    name: 'library/k-code-cleanup',
+    title: 'Code cleanup',
+    summary:
+      "Remove the generated slop from a branch's changed files, then review what is left.",
+    status: 'planned',
+    waits:
+      'The recipe needs a way to hold a run to the files it may change (#543).',
   },
   {
     name: 'library/k-design-doc-creation',

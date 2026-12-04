@@ -500,42 +500,40 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   dropped. Gathering runs on `k-developer` and the three stages that judge what was gathered run on `k-architect`, which
   is the agent Step 3 escalates to. No stage of either port declares `outcome`, for the reason 11a gives.
   The canvas stub serves both ports' text for their Library rows, with a test holding each embedded copy
-  byte-identical to its file, and the Library now advertises every ported SOP as a ready row and seven more as
-  planned rows, each planned row with one sentence saying what it waits for. `about-konductor` and `k-delegate` are not
-  advertised: neither is a workflow.
+  byte-identical to its file, and the Library now advertises every ported SOP as a ready row and the recipes that are
+  still waiting as planned rows, each planned row with one sentence saying what it waits for. `about-konductor` and
+  `k-delegate` are not advertised: neither is a workflow.
   `core/tests/library_search_ports.rs` holds each SOP's steps to a stage, to a written reason, or to a listed
   relaxation its port's header has to carry, holds every stage to an agent that can write and to declaring and
   referencing its own outputs, holds each scoped search to reading the scope and writing its status line, holds both
   documentation stages to the AWS documentation and away from the open web, holds the context summary to carrying what
   the left-out step gated on, and holds each stage prompt to a golden file. It touches no engine source. Left for the
   engine: the same list 11a leaves, for these two files.
-  The critique ports are written too: `workflow-engine/library/k-code-cleanup.yml` (five stages: changed-files,
-  find-slop, clean, review, report) and `workflow-engine/library/k-pre-cr-critique.yml` (six stages: resolve, gather,
-  critique, resolve-issues, finalize, present). Every stage of both runs on `k-developer`: both SOPs are its own, the
-  cleanup port's Step 4 skills (`backend-review` and `frontend-review`) are its alone, and neither SOP asks for an
-  independent checker, so neither port splits the personas the way the review port does. The critique SOP stops when
-  nothing is in scope and the format has no key for ending a run early, so that stop becomes one `Scope status:` line
-  that one stage writes and every later stage carries; the cleanup SOP has no early stop and its port adds the same
-  line, and a run with nothing to do writes a report or a critique document that
-  says so rather than one whose zero counts read as a clean result. The cleanup port carries which review skill ran on
-  its own `Review skills run:` line, because its SOP skips a file type that neither skill covers. It is also the first
-  shipped port that changes source files, and the key that would let it declare which files a run may change belongs
-  to a later slice, so the limit lives in its prompts. The critique port leaves out `mode: interactive` and declares
+  `library/k-pre-cr-critique` is written too, as `workflow-engine/library/k-pre-cr-critique.yml` (six stages: resolve,
+  gather, critique, resolve-issues, finalize, present). Every stage runs on `k-developer`: the SOP is its own, and it
+  asks for no independent checker, so the port does not split the personas the way the review port does. The SOP stops
+  when nothing is in scope and the format has no key for ending a run early, so that stop becomes one `Scope status:`
+  line that one stage writes and every later stage carries, and a run with nothing to do writes a critique document that
+  says so rather than one whose zero counts read as a clean result. The port leaves out `mode: interactive` and declares
   no `mode` param: that path needs a human-input stage and per-stage conditions, and its SOP's own parameter section
   defaults away from it, so no gate is dropped. Its critique document's shape is the SOP's own, pinned line for line,
   and because `critique-NNN.md` is numbered at run time the `finalize` stage declares a fixed path for the check and
-  writes the SOP's numbered file in `output_dir` as well. `core/tests/library_critique_ports.rs` holds every SOP step
-  to a stage, holds both ports to their agent, holds the declared outputs and the references that read them, holds the
-  scope line to reaching the last stage, holds the cleanup review stage to its two skills, holds every critique stage
-  to the SOP's read-only rule, holds the critique document to the SOP's own template lines, and holds each stage
-  prompt to a golden file. The canvas stub serves both ports' text for two new ready Library rows, with a test that
-  holds each embedded copy byte-identical to its file. Left for the engine: build both files into the binary under
-  `library/<name>`, raise `BUILD_SLICE` past 3a so their `params.<name>`, `stages[].outputs` and `stages[].done_when`
-  are honored rather than reported as `NOT_SUPPORTED_BY_THIS_BUILD`, and run them on the fake and the real harnesses,
-  including a cleanup run whose diff is empty and a critique run over 500 lines.
+  writes the SOP's numbered file in `output_dir` as well. `core/tests/library_critique_port.rs` holds every SOP step to
+  a stage, holds the port to its agent, holds the declared outputs and the references that read them, holds the scope
+  line to reaching the last stage, holds every stage to the SOP's read-only rule, holds the critique document to the
+  SOP's own template lines, and holds each stage prompt to a golden file. The canvas stub serves the port's text for one
+  new ready Library row, with a test that holds the embedded copy byte-identical to its file. Left for the engine: build
+  the file into the binary under `library/<name>`, raise `BUILD_SLICE` past 3a so its `params.<name>`,
+  `stages[].outputs` and `stages[].done_when` are honored rather than reported as `NOT_SUPPORTED_BY_THIS_BUILD`, and run
+  it on the fake and the real harnesses, including a critique run over 500 lines.
+  `k-code-cleanup` was ported alongside it and stays a planned Library row. It is the first port that would change
+  source files, and the only thing limiting what it changes was its own prompts: shipped recipes run without a trust
+  prompt, on Claude every tool in `k-developer`'s list is pre-approved, and `intent.writes` is a later slice that takes
+  fixed paths and so cannot name `{run.source_dir}`. The row waits on a way to hold a run to the files it may change
+  (#543), and the port returns with it.
 - **The ports still to write:** `k-code-review-workflow`, `k-codebase-analysis`, `k-plan`,
-  `k-test-coverage-review` and `k-verify` are ready to port. The seven planned Library rows wait
-  on slices 4, 5, 7, 12 and 13, as their rows say.
+  `k-test-coverage-review` and `k-verify` are ready to port. Each planned Library row says what it waits for: slices
+  4, 5, 7, 12 and 13, and for `k-code-cleanup` a way to hold a run to the files it may change.
 - **Also in this slice:** the `fallback_sop` key, so a harness with no workflows falls back to the SOP.
 
 ## Slices not in the first release
