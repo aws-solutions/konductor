@@ -173,16 +173,19 @@ CI runs it on each pull request, and `npm test` includes it.
 
 ## Creating a workflow
 
-`POST /api/workflows` writes `<name>.yml` in the workflow folder and makes it
-the root of this session, as a Library copy does, and the new file starts
-untrusted. The body carries the `name` and the `text` to write, both required.
+`POST /api/workflows` writes `<name>.yml` in the project's workflow folder,
+whatever folder the root came from, and makes it the root of this session, as a
+Library copy does. A session with no project folder answers 409 `no_project`.
+The new file starts untrusted unless these exact bytes were confirmed under
+this name before. The body carries the `name` and the `text` to write, both required.
 The text is held to the rules of a save: it must pass the same check as
 `POST /api/validate` with no errors, a `name` key in it must equal the `name`
 asked for, and it is refused with the same 413 and the same 422
 `invalid_workflow` diagnostics. The check does not require the agents the text
 names to be installed, so a server with an empty agent catalog still creates.
 
-The refusals come in this order: the body, the text, a name the folder already
+The refusals come in this order: the body, the text, a session with no project
+folder (409 `no_project`), a name the folder already
 has (409 `conflict`, never overwritten), and a run active anywhere in the
 workspace (409 `already_running`, which names that run). Each one writes no
 file and leaves the root where it was. If a create gets no reply, a 408, 429
@@ -445,8 +448,8 @@ The fixtures of the stub are put into the real server: an `untrusted` root has n
 process that holds the workspace lock, a blocked stage is a fake reply that ends it badly, and a missing harness is
 one that is not on the `PATH`. A root with no file starts with a placeholder that the test removes once the server is
 up, because `flow view` of a name with no file is a usage error. Run it with `TMPDIR` set to a folder outside your home
-folder, since a scratch project there can see the agent files of the home folder above it. Of the 1082 tests, 993 pass
-and 89 are skipped (`test-support/real-server-skips.ts` names each opt-in skip and why). A test that follows a run
+folder, since a scratch project there can see the agent files of the home folder above it. Of the 1083 tests, 1010 pass
+and 73 are skipped (`test-support/real-server-skips.ts` names each opt-in skip and why). A test that follows a run
 starts it with `useStub({ hold: true })`: the real server holds the first stage of its fake script on a pipe until
 `release()` writes to it, so the test does not depend on how fast the fake harness ends a run, and the stub ignores
 the option. The skips are 14 tests that
@@ -456,10 +459,10 @@ release cannot produce; 3 tests of the stub's reusable launch code; 2 tests of `
 keep time of console lines, which the Rust tests pin with a clock they move; 14 tests of an engine
 feature that has not landed (12 need the data-between-stages keys, slice 2: declared params and outputs, and 2 need the
 check keys, slice 3a, and the slice that lands removes each skip); 35 tests of the workflow library (`GET
-/api/library`, `GET /api/library/{name}` and `POST /api/library/{name}/copy`); and 18 tests of `createWorkflow`
-(`POST /api/workflows`), which the real server has no route for. The server does not serve the three operations of the
-library or `createWorkflow`, so `capabilities` lists the other 9 of the 13 operations of the contract, and the server
-answers each of those. Without the variable all 1082 run on the stub.
+/api/library`, `GET /api/library/{name}` and `POST /api/library/{name}/copy`); and 2 tests of `createWorkflow`
+(`POST /api/workflows`), one that reads the stub clock and one that starts the stub with no agent, which the real server
+cannot do. The server does not serve the three operations of the library, so `capabilities` lists the other 10 of the 13
+operations of the contract, and the server answers each of those. Without the variable all 1083 run on the stub.
 
 ### The shared corpus
 
@@ -473,8 +476,8 @@ Every diagnostic code has a case. There is no case with a valid `prompt_file`, b
 files. To add one, write the `.yml`, run `UPDATE_CORPUS=1 cargo test -p workflow-adapters --test corpus` in
 `workflow-engine/`, and check that the stub agrees. For a listed divergence, write the stub's answer to `<case>.json`.
 
-`scripts/e2e-real.sh <path to konductor>` runs the functional project against the real server, except 10 cases that need
-a feature the server does not have (one of slice 2, eight of the library and one of `createWorkflow`). It makes a
+`scripts/e2e-real.sh <path to konductor>` runs the functional project against the real server, except 9 cases that need
+a feature the server does not have (one of slice 2 and eight of the library). It makes a
 temporary project with the sample workflow and Kiro agent files, puts a stand-in `kiro-cli` first on the `PATH` (it
 waits two seconds and reports success, so a stage shows `Running`), trusts the workflow, starts
 `flow view hello --harness kiro-cli`, and runs Playwright with `WC_API_TARGET` and `WC_LAUNCH_CODE` set from the

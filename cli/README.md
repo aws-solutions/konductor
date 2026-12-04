@@ -1100,15 +1100,26 @@ folder (the folder that holds `.git`) and takes the nearest folder that has `.ko
 `.konductor/` or reading anything in the home folder. `HOME` must be set to an absolute path, or it exits `74`. A git
 folder with no `.konductor/` up to its top is a usage error (`64`, "no .konductor/ found, run konductor init"). With no
 git folder, the current directory is the root. `HOME` is compared by path, after resolving links.
-The name follows the pattern `^[a-z0-9][a-z0-9-]{0,63}$`. `library/<name>` names a shipped workflow, and none exist
-yet, so it is a usage error.
+The name follows the pattern `^[a-z0-9][a-z0-9-]{0,63}$`. A bare name that no file has falls back to the workflows that
+are built into the program, and `library/<name>` names one of them and skips both folders. Today that is
+`library/k-adversarial-pull-request-review`, `library/k-comprehensive-search`, `library/k-context-gathering` and
+`library/k-pre-cr-critique`. Each
+of their files uses keys that this build cannot read yet, so `flow check` and `flow run` of them exit `65` with the
+diagnostics of those keys. `library/<name>` of a name the program does not have
+exits `64`, and so does one that is planned and has no text yet. A project or user file that was passed over (a link, a
+file over the size limit, a file that is not UTF-8 or cannot be read) and has the name of a built-in workflow is a usage
+error (`64`) for every command that looks the name up: fix or remove the file, or name the built-in one as
+`library/<name>`. A built-in workflow needs no confirmation in a repository with no tool configuration files, and its
+trust record is keyed by `library/<name>`, so a project file with the same stem keeps its own.
+`flow trust --revoke library/<name>` removes it. When a built-in workflow has errors in this build, a note on stderr
+says it is built into the program, so there is no file to look for.
 
-The text output says which folder the file came from, as in `ok: plan (user, 2 stages)`. When a nearer file exists but
-the engine passed over it (a link, a file over the size limit, a file that is not UTF-8 or cannot be read), a note on
-stderr says so, and the farther file is used. The JSON report of `flow check`, and the failure report of `flow show`,
-name the folder in `scope` (`project` or `user`) and list the files passed over in `skipped`, each with its `scope`
-and a `reason` (`link`, `not_regular`, `too_large`, `not_utf8` or `unreadable`). The resolved workflow that `flow show`
-prints has neither.
+The text output says which folder the file came from, as in `ok: plan (user, 2 stages)`, where the folder is `project`,
+`user` or `shipped` (a built-in workflow). When a nearer file exists but the engine passed over it (a link, a file over
+the size limit, a file that is not UTF-8 or cannot be read), a note on stderr says so, and the farther file is used. The
+JSON report of `flow check`, and the failure report of `flow show`, name the folder in `scope` (`project`, `user` or
+`shipped`) and list the files passed over in `skipped`, each with its `scope` and a `reason` (`link`, `not_regular`,
+`too_large`, `not_utf8` or `unreadable`). The resolved workflow that `flow show` prints has neither.
 
 The engine reads a file only if it is a regular UTF-8 file with the expected name, of at most 262144 bytes. A link, a
 directory or anything bigger is treated as not there, and a link is never followed.
@@ -1241,7 +1252,9 @@ directory or anything bigger is treated as not there, and a link is never follow
   summary or the question. `flow trust --revoke <name>` removes the record. On a workflow that needs no trust (see
   below), `flow trust` says so, exits 0 and writes nothing. There is no repo-wide form.
 
-- `flow view <name>` starts the workflow canvas, a page that edits, checks, saves and runs one workflow, on the loopback
+- `flow view <name>` starts the workflow canvas, a page that edits, checks, saves and runs one workflow, and makes a new
+  one in the project's `.konductor/workflows/` (a session with no project folder answers `no_project`; with no git
+  folder and no `.konductor/`, the working folder is the project), on the loopback
   address (`127.0.0.1`, a port the system picks, never another address) and prints one line:
   `http://127.0.0.1:<port>/#<code>`. Open it in a browser. It opens no browser itself. The code is in the fragment,
   which a browser never sends to a server. It works once and for 60 seconds, so open the address at once, or stop the
@@ -1257,8 +1270,9 @@ directory or anything bigger is treated as not there, and a link is never follow
   not decided yet. `flow view` looks for the workflow as `flow run` does: in `.konductor/workflows/` of the project
   root, found as `flow run` finds it, and then in `~/.konductor/workflows/`, so a project file shadows a home file of
   the same name, from a subfolder too. Where no project root can be found it looks in the current directory, as `flow
-  check` and `flow show` do, and needs no `HOME`. `library/<name>` exits `64` before anything is looked up. A workflow
-  with errors does not stop it, but the page cannot draw it and shows an error line: fix the file by hand, then reload
+  check` and `flow show` do, and needs no `HOME`. `library/<name>`, and a bare name that only the program has, exit
+  `64` and start no server, because a built-in workflow cannot be the root of a session. A workflow with errors does
+  not stop it, but the page cannot draw it and shows an error line: fix the file by hand, then reload
   the page. A name that matches no file is a usage error. `--harness` follows the rule of `flow run`: it is required
   when no install records a runner, and `fake` needs `--fake-script <path>` or `KONDUCTOR_FAKE_SCRIPT`. The canvas shows
   the harness that was chosen. A run started in the canvas goes through the same entry as `flow run`: the trust re-check
@@ -1494,8 +1508,9 @@ trust --revoke` exit `74` and name the file. Move the file aside to start a new 
 never need trust.
 
 Exit codes: `0` when the workflow has no errors (for `flow run`, when the run passed), `1` when a run halted, `64` for a
-usage error (a bad name, `library/<name>`, a name that matches no file, a bad `flow run` input, no `--harness` when
-none or both runner harnesses are installed, or a stage agent that the harness cannot see),
+usage error (a bad name, a `library/<name>` that the program does not have or that is planned, a name that matches no
+file or only a file that was passed over, `flow view` of a built-in workflow, a bad `flow run` input, no `--harness`
+when none or both runner harnesses are installed, or a stage agent that the harness cannot see),
 `65` when the workflow has errors, `74` when the trust record cannot be kept or changed (no usable home folder, a file
 error, or a record that is damaged or from a newer Konductor; a record that cannot be read only trusts nothing), or when
 `flow run` or `flow trust` needs `HOME` and it is unset or not an absolute path, or when `flow view` has no page folder
