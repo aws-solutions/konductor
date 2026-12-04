@@ -492,6 +492,99 @@ fn a_signal_ends_the_live_session_of_a_run_and_the_server_exits_0() {
     assert_eq!(state["status"], "halted", "{state}");
 }
 
+/// A real session on a stand-in `kiro-cli` that prints a line and then waits on a pipe. The line reaches the events of
+/// the run while the session is still held, so it is read as the session prints it and not when the stage ends.
+#[test]
+fn a_kiro_session_prints_lines_that_reach_the_events_route_while_the_session_still_runs() {
+    use std::os::unix::fs::PermissionsExt;
+    let project = Project::new("kiro-lines");
+    for agent in ["k-architect", "k-developer"] {
+        let file = project.root.join(format!(".kiro/agents/{agent}.json"));
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(
+            &file,
+            format!(r#"{{"name":"{agent}","allowedTools":["fs_read","fs_write"]}}"#),
+        )
+        .unwrap();
+    }
+    let fifo = project.programs.join("hold");
+    assert!(Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap()
+        .success());
+    let mark = project.programs.join("seen-first");
+    let program = project.programs.join("kiro-cli");
+    std::fs::write(
+        &program,
+        format!(
+            "#!/bin/sh\necho 'Reading the plan.'\nif [ ! -e '{mark}' ]; then touch '{mark}'; read held < '{fifo}'; fi\n\
+             echo 'KONDUCTOR_RESULT {{\"status\": \"success\", \"outputs\": [\"PLAN.md\"]}}'\n",
+            mark = mark.display(),
+            fifo = fifo.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let trusted = project.run(&["flow", "trust", "hello-plan", "--yes"]);
+    assert_eq!(
+        code_of(&trusted),
+        0,
+        "{}",
+        String::from_utf8_lossy(&trusted.stderr)
+    );
+
+    let mut view = project.view_with(&["flow", "view", "hello-plan", "--harness", "kiro-cli"]);
+    view.sign_in();
+    let goal = "{\"params\":{\"goal\":\"Write the plan\"}}";
+    let (status, _, body) = view.call("POST", "/api/run", Some(goal));
+    assert_eq!(status, 202, "{body}");
+    let run_id = serde_json::from_str::<serde_json::Value>(&body).unwrap()["run_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    // Calls that wait up to 5 seconds for an event, until the line is there. The session is held on the pipe, so the
+    // line can only have come while it ran.
+    let until = Instant::now() + Duration::from_secs(60);
+    let mut after = 0;
+    let line = loop {
+        let path = format!("/api/runs/{run_id}/events?after={after}&wait=5");
+        let (status, _, body) = view.call("GET", &path, None);
+        assert_eq!(status, 200, "{body}");
+        let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+        after = json["next"].as_u64().unwrap();
+        let found = json["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|event| event["type"] == "console")
+            .cloned();
+        if let Some(event) = found {
+            break event;
+        }
+        assert!(Instant::now() < until, "the line never came: {body}");
+    };
+    assert_eq!(line["stage"], "plan");
+    assert_eq!(line["n"], 1);
+    assert_eq!(line["text"], "Reading the plan.");
+    let (_, _, running) = view.call("GET", &format!("/api/runs/{run_id}"), None);
+    let running: serde_json::Value = serde_json::from_str(&running).unwrap();
+    assert_eq!(running["run"]["status"], "running", "{running}");
+    // Release the session and let the run end.
+    std::fs::write(&fifo, "go").unwrap();
+    let until = Instant::now() + Duration::from_secs(60);
+    loop {
+        let path = format!("/api/runs/{run_id}/events?after={after}&wait=5");
+        let (_, _, body) = view.call("GET", &path, None);
+        let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+        after = json["next"].as_u64().unwrap();
+        if json["finished"] == true {
+            break;
+        }
+        assert!(Instant::now() < until, "the run never ended: {body}");
+    }
+}
+
 /// A session that ignores the terminate signal keeps the first stop waiting. The second signal then runs the default
 /// action, so the server dies from it instead of waiting out the grace period.
 #[test]
