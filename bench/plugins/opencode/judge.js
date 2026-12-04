@@ -114,6 +114,57 @@ function cacheSaltOf(model) {
   return `opencode\n${systemPromptSha256()}\n${m.bedrockId}\n${m.temperature === null ? 'no-temperature' : `temperature-${m.temperature}`}`;
 }
 
+/**
+ * Runs `once()` until a result is not throttled or `maxAttempts` is reached, waiting `backoffMs * 2^i` (at most `maxBackoffMs`)
+ * between tries. Returns the last result, the summed latency, the number of retries and the number of throttled tries.
+ */
+async function retryThrottled(once, { maxAttempts, backoffMs, maxBackoffMs, sleep }) {
+  let retries = 0;
+  let throttled = 0;
+  let latencyMs = 0;
+  let last = null;
+  for (let i = 0; i < maxAttempts; i++) {
+    last = await once();
+    latencyMs += last.latencyMs ?? 0;
+    if (!last.throttled) break;
+    throttled++;
+    if (i === maxAttempts - 1) break;
+    retries++;
+    await sleep(Math.min(maxBackoffMs, backoffMs * 2 ** i));
+  }
+  return { last, latencyMs, retries, throttled };
+}
+
+/** What the caller reports about itself in a judge report: backend, binary, region, system prompt and the Bedrock model of each judge. */
+function callerInfo({ opencodeVersion, sha256, region, awsProfile }) {
+  return {
+    backend: OPENCODE_BACKEND, opencodeVersion, binarySha256: sha256, region, awsProfile, systemPrompt: JUDGE_SYSTEM_PROMPT, systemPromptSha256: systemPromptSha256(),
+    models: (judges) => Object.fromEntries(judges.map((j) => {
+      const m = opencodeModel(j);
+      return [j, { bedrockModelId: m.bedrockId, agent: m.agent, temperature: m.temperature, temperatureApplied: m.temperature !== null }];
+    })),
+  };
+}
+
+/** The environment of one opencode judge call: the bench's opencode env, the region, no compaction, and the read-view settings when `read`. */
+function judgeEnv({ awsProfile, home, tmpdir, region, read }) {
+  const { env } = oc.envSetup({ arm: { vanilla: true }, config: {}, ctx: { awsProfile }, home, tmpdir });
+  env.AWS_REGION = region;
+  env.AWS_DEFAULT_REGION = region;
+  return Object.assign(env, NO_COMPACTION_ENV, read ? READ_ENV : {});
+}
+
+/** Makes one try's scratch root under `scratchRoot` (tracked for cleanup) with its home, working folder, tmp dir and the three file paths. */
+function makeAttemptScratch(scratchRoot) {
+  const root = fs.mkdtempSync(path.join(scratchRoot, 'jdg-oc-'));
+  procs.trackScratch(root);
+  const home = path.join(root, 'home');
+  const cwd = path.join(root, 'cwd');
+  const tmpdir = path.join(root, 'tmp');
+  for (const d of [path.join(home, oc.CONFIG_REL), cwd, tmpdir]) fs.mkdirSync(d, { recursive: true });
+  return { root, home, cwd, tmpdir, promptPath: path.join(root, 'prompt.txt'), outPath: path.join(root, 'stdout.jsonl'), errPath: path.join(root, 'stderr.txt') };
+}
+
 // Credentials come from a shared-credentials file (read again for every call, so a file rewritten in place is picked up), or
 // from `credentials`, a provider made by makeExportedCredentials (runner/lib/aws-creds.js) that refreshes them itself. After
 // `maxAuthFailures` calls in a row whose credentials Bedrock rejected, the caller stops: `stopReason()` says why, and every
@@ -155,15 +206,7 @@ function makeOpencodeCaller({
   async function attempt(m, model, prompt, readCopy = null) {
     await loadGate();
     if (readCopy && !isolated) return { text: '', credits: 0, latencyMs: 0, error: `the read judge view needs OS isolation with the credentials file hidden (--isolate unshare or sandbox-exec); this caller has none: ${noIsolation()}` };
-    const root = fs.mkdtempSync(path.join(scratchRoot, 'jdg-oc-'));
-    procs.trackScratch(root);
-    const home = path.join(root, 'home');
-    const cwd = path.join(root, 'cwd');
-    const tmpdir = path.join(root, 'tmp');
-    for (const d of [path.join(home, oc.CONFIG_REL), cwd, tmpdir]) fs.mkdirSync(d, { recursive: true });
-    const promptPath = path.join(root, 'prompt.txt');
-    const outPath = path.join(root, 'stdout.jsonl');
-    const errPath = path.join(root, 'stderr.txt');
+    const { root, home, cwd, tmpdir, promptPath, outPath, errPath } = makeAttemptScratch(scratchRoot);
     try {
       if (readCopy) {
         const above = sdk.judgeReadCopy.instructionFilesAbove(cwd);
@@ -177,10 +220,7 @@ function makeOpencodeCaller({
         writeCredentials({ home, profile: awsProfile, region, creds });
       } else installCredentials({ credsFile, profile: awsProfile, home, region });
       fs.writeFileSync(promptPath, prompt);
-      const { env } = oc.envSetup({ arm: { vanilla: true }, config: {}, ctx: { awsProfile }, home, tmpdir });
-      env.AWS_REGION = region;
-      env.AWS_DEFAULT_REGION = region;
-      Object.assign(env, NO_COMPACTION_ENV, readCopy ? READ_ENV : {});
+      const env = judgeEnv({ awsProfile, home, tmpdir, region, read: Boolean(readCopy) });
       const args = ['run', '--dir', cwd, '--agent', m.agent, '-m', `${oc.PROVIDER}/${m.bedrockId}`, '--format', 'json', '--title', oc.TITLE];
       let w = { file: bin, args };
       if (readCopy) {
@@ -214,19 +254,7 @@ function makeOpencodeCaller({
     if (stopped) return { text: '', credits: 0, latencyMs: 0, error: stopped };
     let m;
     try { m = opencodeModel(model); } catch (e) { return { text: '', credits: 0, latencyMs: 0, error: e.message }; }
-    let retries = 0;
-    let throttled = 0;
-    let latencyMs = 0;
-    let last = null;
-    for (let i = 0; i < maxAttempts; i++) {
-      last = await attempt(m, model, prompt, readCopy);
-      latencyMs += last.latencyMs ?? 0;
-      if (!last.throttled) break;
-      throttled++;
-      if (i === maxAttempts - 1) break;
-      retries++;
-      await sleep(Math.min(maxBackoffMs, backoffMs * 2 ** i));
-    }
+    const { last, latencyMs, retries, throttled } = await retryThrottled(() => attempt(m, model, prompt, readCopy), { maxAttempts, backoffMs, maxBackoffMs, sleep });
     const { throttled: wasThrottled, auth, ...result } = last;
     if (wasThrottled) result.error = `throttled by Bedrock after ${maxAttempts} attempts: ${result.error}`;
     if (auth || /^Bedrock credentials were rejected/.test(result.error ?? '')) {
@@ -240,13 +268,7 @@ function makeOpencodeCaller({
   caller.offers = () => (isolated ? ['isolation'] : []);
   caller.why = () => (isolated ? null : noIsolation());
 
-  caller.info = {
-    backend: OPENCODE_BACKEND, opencodeVersion, binarySha256: sha256, region, awsProfile, systemPrompt: JUDGE_SYSTEM_PROMPT, systemPromptSha256: systemPromptSha256(),
-    models: (judges) => Object.fromEntries(judges.map((j) => {
-      const m = opencodeModel(j);
-      return [j, { bedrockModelId: m.bedrockId, agent: m.agent, temperature: m.temperature, temperatureApplied: m.temperature !== null }];
-    })),
-  };
+  caller.info = callerInfo({ opencodeVersion, sha256, region, awsProfile });
   caller.cacheSalt = cacheSaltOf;
   return caller;
 }
