@@ -43,7 +43,7 @@
 
 const path = require('path');
 
-const { runChecklists, CHECKLIST_CONCURRENCY } = require('./checklist-job');
+const { runChecklists } = require('./checklist-job');
 const { UsageError } = require('./cli-args');
 const { judgeConcurrency } = require('./config');
 const { callCost } = require('./cost-profile');
@@ -119,7 +119,8 @@ async function dryRunOf(step, { layout, config, skills, ladder, jobOptions }) {
       pending: summary.pending,
       usd: summary.projected_usd,
       minutes:
-        waves(summary.pending, CHECKLIST_CONCURRENCY) * MINUTES_PER_CALL.writer,
+        waves(summary.pending, config.checklist_concurrency) *
+        MINUTES_PER_CALL.writer,
     };
   }
   const summary = await runJudging({

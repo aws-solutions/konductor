@@ -59,6 +59,7 @@ test('the example holds the expected default settings', () => {
     },
     runner_profile: 'legacy',
     subject_concurrency: 6,
+    checklist_concurrency: 4,
   });
 });
 
@@ -538,6 +539,18 @@ const REFUSED = [
   ],
   [{ subject_concurrency: 2.5 }, /subject_concurrency: must be a whole number/],
   [{ subject_concurrency: '4' }, /subject_concurrency: must be a whole number/],
+  [
+    { checklist_concurrency: 0 },
+    /checklist_concurrency: must be a whole number from 1 to 32/,
+  ],
+  [
+    { checklist_concurrency: 33 },
+    /checklist_concurrency: must be a whole number from 1 to 32/,
+  ],
+  [
+    { checklist_concurrency: 1.5 },
+    /checklist_concurrency: must be a whole number/,
+  ],
   [
     { stop_usd: 100, hard_cap_usd: 150 },
     /stop_usd: replaced by total_cap_usd[\s\S]*hard_cap_usd: replaced by total_cap_usd/,
