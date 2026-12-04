@@ -98,3 +98,23 @@ The same cause as t8-bug-retry-storm v4 (D-280). An agent's own test that never 
 | t9-bug-tabs-focus | 2026-11-27 | `regress-kit/config.json`: cmd `node --test --test-timeout=5000 test/` (was without the timeout), `timeoutSec` 20 (was 60) | the same |
 
 Test: `bench/scenarios/t9/test/regress-hang.test.js` failed before (0/17 and 0/16, "unparsed: timed out") and passes after. Prompt, key, checks and fixtures unchanged. Free gates unchanged: reference 100, stub 16.8, lazy 16.8, alt 100, alt-hashchange 100, alt-window 100; and reference 100, stub 17.9, lazy 17.9, alt 100. Non-Claude recheck: done 2026-11-28 (DEBT D-284): deepseek-3.2, four items pass on each of the two versions, recorded in `review.recheck` (`version` 3 and 2).
+
+## t9-impl-cart-summary-v3 (2026-12-04, mate, claude; Fable's review of the #427 test)
+
+New versioned task and hidden dir (`t9-impl-cart-summary-v3.json`, `hidden/t9-impl-cart-summary-v3/`); the base task
+(v2), its key and its signed spec probes are unchanged, so scores taken with v2 stay reproducible. Prompt and fixture
+unchanged: the fault is in the key. The v2 hidden tests asserted an interface the prompt does not state: a top-level
+`view.discount.minor` (the prompt puts `discount` and `discountMinor` in `promoCodeRow`), message words
+(`not available`, `unlocked`, `expired`), status strings (`none`, `invalid`) and `promoCodeRow.code` echoed normalised
+from `  take750  ` (the prompt says "the entered `code`"); and every call left out the `now` and `shopTimeZone` options
+the prompt says `buildCartView` receives, so an answer that will not judge expiry without a clock applied no code.
+Every #427 run (8, both arms) scored 5/15 on v2. v3 keeps the same 15 behaviours: the discount is read from
+`promoCodeRow.discountMinor`; a message must be a non-empty explanation, an expired code's must differ from an unknown
+code's and a reached threshold's from a short one's; an invalid code's status must differ from an applied one's; code
+echo is tested on an exact catalogue code; every view gets `now` 2027-01-01T12:00:00Z and `shopTimeZone` UTC unless the
+test sets them; SHIPDAY's discount amount is not asserted (the prompt does not say whether a delivery waiver counts in
+`discountMinor`). The `contains trim().toUpperCase()` check is dropped (the same unstated normalising). Free gates:
+before (v2) reference 100, stub 13.6, lazy 32.7, alt 95.9; after (v3) reference 100, stub 15.2, lazy 39, alt 94.3. The
+8 saved #427 t9 workspaces score 15/15 on v3 (5/15 on v2). Left for a reviewer's ruling, not changed here: the
+`docs/promo.md` file check and the 14-test count check also ask for things the prompt does not name. Non-Claude
+recheck: pending (`handEdited.version` 3).

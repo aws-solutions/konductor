@@ -214,6 +214,7 @@
     "t9-e2e-approved-checkout",
     "t9-e2e-no-approval-control",
     "t9-impl-cart-summary",
+    "t9-impl-cart-summary-v3",
     "t9-impl-combobox",
     "t9-review-checkout-ui",
     "t9-state-management-refactor"
@@ -221,7 +222,7 @@
   "listHashes": {
     "lite": "2fc6018c16cd263157c2fa86cffac714d0a768b29825fecbff90c85497d30ad2",
     "standard": "c7faf8039651e4fa78ce7cf5f9c0c85dbe60ce7d9182a43444e9aa09f55e776e",
-    "full": "36960d7a4018cc32526b0f7d22934baa6c7032fb0acb3bdd9f5e44945c66468d"
+    "full": "5fd813558179425bf0a11e9b640989a74f3e4300ece71d109fd467eff6edd3e7"
   },
   "levels": {
     "plan-only-export-limit": ["full"],
@@ -420,6 +421,7 @@
     "t9-e2e-approved-checkout": ["full"],
     "t9-e2e-no-approval-control": ["standard","full"],
     "t9-impl-cart-summary": ["standard","full"],
+    "t9-impl-cart-summary-v3": ["full"],
     "t9-impl-combobox": ["full"],
     "t9-review-checkout-ui": ["full"],
     "t9-state-management-refactor": ["full"]

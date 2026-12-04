@@ -1,0 +1,5 @@
+[
+  { "code": "SAVE15", "type": "percent", "percent": 15, "minSubtotalMinor": 1000, "lastDay": "2027-08-15" },
+  { "code": "TAKE750", "type": "fixed", "amountMinor": 750, "minSubtotalMinor": 100, "lastDay": "2027-12-31" },
+  { "code": "SHIPDAY", "type": "free-shipping", "minSubtotalMinor": 6000, "lastDay": "2027-10-31" }
+]
