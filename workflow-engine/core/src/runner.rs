@@ -2,12 +2,13 @@
 //! The runner: checks the inputs of a run, takes the workspace lock, runs each agent stage in a fresh session and
 //! records the states (D8, D21).
 //!
-//! A stage passes on a valid result that reports success. Slice 1 has no declared outputs and no `done_when` checks, so
-//! nothing else is judged yet, and every check in `intent.accept` stays `deferred`. A blocked stage halts the run, and
-//! the stages after it stay `pending`.
+//! A stage passes on a valid result that reports success and on its evidence: each file it declares in `outputs` must
+//! be new or changed since before its session. No `done_when` check runs yet, and every check in `intent.accept` stays
+//! `deferred`. A blocked stage halts the run, and the stages after it stay `pending`.
 
 use std::collections::BTreeMap;
 
+use crate::evidence;
 use crate::limits::{
     MAX_GOAL_CHARS, MAX_PARAM_CHARS, MAX_PROMPT_BYTES, MAX_SESSION_OUTPUT_BYTES,
     STAGE_TIME_LIMIT_MS,
@@ -15,7 +16,7 @@ use crate::limits::{
 use crate::model::Workflow;
 use crate::ports::{
     Claim, Clock, GroupState, Harness, LockRecord, Owner, PortError, ProcessGroup, ProcessLauncher,
-    RunLock, RunStore, Session, SessionEnd, SessionOutcome,
+    ProjectFiles, RunLock, RunStore, Session, SessionEnd, SessionOutcome,
 };
 use crate::prompt::rendered_runner_prompt;
 use crate::report::quote;
@@ -188,8 +189,17 @@ pub fn prepare(
             None => {}
         }
     }
-    // No output is declared in this release, so a reference to one renders as nothing.
-    let outputs = BTreeMap::new();
+    // A reference to an output renders as the path the stage declares for it, never as the file's content.
+    let outputs: BTreeMap<(String, String), String> = workflow
+        .stages
+        .iter()
+        .flat_map(|stage| {
+            stage
+                .outputs
+                .iter()
+                .map(|(name, path)| ((stage.name.clone(), name.clone()), path.clone()))
+        })
+        .collect();
     let rendering = Values {
         params: &values,
         outputs: &outputs,
@@ -465,20 +475,33 @@ fn begin(
 
 /// Runs each stage of a started run in order and saves the state after each change. A session's process group is
 /// saved the moment the harness reports it, and removed by the next write after the session ends, so a kill at any
-/// moment in between leaves the record for the next run to find (D24). `report` is told about each stage when it
-/// ends. Returns when the run has `passed` or `halted`. A store error stops the run and is returned; the run then
-/// reads as `halted` on the next start, which takes the lock this run gave back.
+/// moment in between leaves the record for the next run to find (D24).
+///
+/// A stage passes on a valid result that reports success and on the evidence: each file it declares in `outputs` is
+/// new or changed since before its session, as `files` shows. It is written `passed` once, after all of that is
+/// judged, so a stage that is `passed` in the state never turns `blocked`.
+///
+/// `report` is told about each stage when it ends, with a line for a person that names what blocked it, when the
+/// runner has one. The line is never stored. Returns when the run has `passed` or `halted`. A store error stops the run
+/// and is returned; the run then reads as `halted` on the next start, which takes the lock this run gave back.
 pub fn execute(
     run: &mut Run,
     prepared: &Prepared,
     harness: &mut dyn Harness,
     clock: &dyn Clock,
     store: &mut dyn RunStore,
-    report: &mut dyn FnMut(&StageState),
+    files: &mut dyn ProjectFiles,
+    report: &mut dyn FnMut(&StageState, Option<&str>),
 ) -> Result<(), PortError> {
     for (index, stage) in prepared.workflow.stages.iter().enumerate() {
         run.stages[index].status = StageStatus::Running;
         store.write_state(&run.run_id, &run.to_text())?;
+        let paths: Vec<&str> = stage
+            .outputs
+            .iter()
+            .map(|(_, path)| path.as_str())
+            .collect();
+        let before = evidence::snapshot(files, &paths);
         let outcome = harness.run_session_recorded(
             &Session {
                 stage: &stage.name,
@@ -499,20 +522,27 @@ pub fn execute(
             },
         );
         run.session_group = None;
-        match judge(&outcome) {
+        let verdict = judge(&outcome)
+            .map_err(|reason| (reason, None))
+            .and_then(|result| {
+                evidence::judge(&before, files)
+                    .map(|()| result)
+                    .map_err(|failure| (failure.reason, Some(failure.detail)))
+            });
+        match verdict {
             Ok(result) => {
                 run.stages[index].status = StageStatus::Passed;
                 run.stages[index].reported_outputs = result.outputs;
             }
-            Err(reason) => {
+            Err((reason, detail)) => {
                 run.halt(index, reason, clock.now_ms());
                 store.write_state(&run.run_id, &run.to_text())?;
-                report(&run.stages[index]);
+                report(&run.stages[index], detail.as_deref());
                 return Ok(());
             }
         }
         store.write_state(&run.run_id, &run.to_text())?;
-        report(&run.stages[index]);
+        report(&run.stages[index], None);
     }
     run.pass(clock.now_ms());
     store.write_state(&run.run_id, &run.to_text())

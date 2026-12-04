@@ -54,6 +54,8 @@ pub struct Stage {
     pub outcome: Option<String>,
     pub prompt: Option<String>,
     pub prompt_file: Option<String>,
+    /// The files this stage must leave behind, as output name and path, in the order the file declares them.
+    pub outputs: Vec<(String, String)>,
     /// `prompt` parsed for references, when it holds any. The runner renders it with the params of the run.
     pub template: Option<Template>,
 }

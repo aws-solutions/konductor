@@ -18,7 +18,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use common::TempDir;
+use common::{NoFiles, TempDir};
 use workflow_adapters::process::current_owner;
 use workflow_adapters::{
     config_folders, scan_repo_config, FileAgentCatalog, FileRunLock, FileRunStore, FileSource,
@@ -1793,7 +1793,8 @@ fn the_group_is_in_the_state_while_the_session_runs_and_gone_when_it_ends() {
         &mut harness,
         &*clock,
         &mut store,
-        &mut |_| {},
+        &mut NoFiles,
+        &mut |_, _| {},
     )
     .unwrap();
     let group = watcher
@@ -1879,7 +1880,8 @@ fn the_second_session_never_starts_when_a_tool_configuration_file_changes_betwee
         &mut guarded,
         &*clock,
         &mut store,
-        &mut |_| {},
+        &mut NoFiles,
+        &mut |_, _| {},
     )
     .unwrap();
     let refused = guarded.refused_stage().map(str::to_string);
