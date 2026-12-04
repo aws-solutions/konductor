@@ -26,8 +26,8 @@ const HARNESS =
 const STUB_TIMES =
   'expects the start times of the stub clock, and the real server stamps its own';
 
-const EVENTS =
-  'the real server does not serve getRunEvents until the events step adds the event sink and events.jsonl';
+const CONSOLE_KEEP =
+  'pins the 60 second keep time of console lines, which the Rust tests pin with a clock they move';
 
 const LIBRARY = 'the real server does not serve the workflow library yet';
 const CREATE =
@@ -94,8 +94,8 @@ const SKIPS: Skip[] = [
     why: CLOCK,
   },
   {
-    test: /^GET \/api\/runs\/\{id}\/events(?! > is not_found)/,
-    why: EVENTS,
+    test: /^GET \/api\/runs\/\{id}\/events > (gives a follower the last lines of a run that just finished|answers at once for a run that finished over a minute ago, with no console line)$/,
+    why: CONSOLE_KEEP,
   },
   {
     test: /^POST \/api\/run of a workflow that declares data > (?!keeps the goal on its own|refuses a name that is only an inherited property)/,

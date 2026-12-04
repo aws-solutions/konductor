@@ -17,6 +17,11 @@ export interface TestStub {
   stub: Pick<RunningStub, 'host' | 'port' | 'origin' | 'launchCode' | 'close'>;
   clock: FakeClock;
   client: StubClient;
+  /**
+   * Lets the first stage of a run that was started with `hold: true` go. On the
+   * stub it does nothing, because its run goes on as the clock moves.
+   */
+  release(): Promise<void>;
 }
 
 /** Starts a stub whose clock and run ids the test controls. */
@@ -35,7 +40,12 @@ export async function openStub(options: StubOptions = {}): Promise<TestStub> {
     },
     ...options,
   });
-  return { stub, clock, client: new StubClient(stub.port) };
+  return {
+    stub,
+    clock,
+    client: new StubClient(stub.port),
+    release: () => Promise.resolve(),
+  };
 }
 
 /**
@@ -75,6 +85,7 @@ async function openRealServer(
     stub: server,
     clock: new SettleClock(),
     client: new StubClient(server.port),
+    release: () => server.release(),
   };
 }
 
@@ -110,7 +121,9 @@ export function useStub(
     if (signedIn) await signIn(current);
   });
   afterEach(async () => {
+    // A case that was skipped in `beforeEach` has no server of its own, so the one of the case before it is not closed twice.
     await current?.stub.close();
+    current = undefined;
   });
   return () => {
     if (!current) throw new Error('useStub: no test is running');

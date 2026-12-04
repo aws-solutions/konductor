@@ -29,3 +29,10 @@ export const RUN_AFTER_HINT =
 /** What deleting the picked stage card takes, which the keyboard says. */
 export const STAGE_DELETE_HINT =
   'Press Delete to delete the stage; Undo brings it back.';
+
+/**
+ * What Delete does on a picked arrow, which the keyboard says. A data link is
+ * taken out; a run-order arrow holds nothing of its own, so its stage moves.
+ */
+export const ARROW_DELETE_HINT =
+  'Delete removes a picked data link, or moves the stage a picked run-order arrow points at to the end. Undo brings either back.';

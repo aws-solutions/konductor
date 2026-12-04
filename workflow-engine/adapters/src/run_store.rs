@@ -2,18 +2,29 @@
 //! Run state on disk: `<project root>/.konductor/runs/<run-id>/state.json`, git-ignored through
 //! `.konductor/.gitignore`.
 //!
+//! Each state write also appends the stage changes it makes to `events.jsonl` in the same folder (see
+//! [`crate::run_events`]), after the state is in place. The state is the truth: a failed append is reported on standard
+//! error and does not fail the write.
+//!
 //! Nothing is read or written through a link: `.konductor`, `runs`, a run folder, `state.json` and `.gitignore` must
 //! each be what they say, or the store refuses. A state document is replaced as one step: it is written to a new file
 //! in the same folder and renamed over the old one.
 
 use std::collections::hash_map::RandomState;
+use std::collections::BTreeSet;
 use std::fs::{self, File, OpenOptions};
 use std::hash::{BuildHasher, Hasher};
 use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-use workflow_core::ports::{PortError, RunStore};
+use workflow_core::events::Event;
+use workflow_core::ports::{Clock, PortError, RunStore};
+use workflow_core::run::Run;
 use workflow_core::time::is_run_id;
+
+use crate::clock::SystemClock;
+use crate::run_events::{append_missing, read_log, EventSink, NoEvents, EVENTS_FILE};
 
 /// The folder under the project root that holds the runs.
 pub const RUNS_DIR: &str = ".konductor/runs";
@@ -36,6 +47,9 @@ const SUFFIX_CHARS: &[u8] = b"abcdefghijklmnopqrstuvwxyz0123456789";
 #[derive(Debug, Clone)]
 pub struct FileRunStore {
     runs: PathBuf,
+    sink: Arc<dyn EventSink>,
+    /// The runs whose failed append this store has already told, so a run that fails at every write tells it once.
+    warned: BTreeSet<String>,
 }
 
 impl FileRunStore {
@@ -45,7 +59,7 @@ impl FileRunStore {
         ensure_runs_ignored(project_root)?;
         let runs = project_root.join(RUNS_DIR);
         make_dir(&runs)?;
-        Ok(FileRunStore { runs })
+        Ok(FileRunStore::at(runs))
     }
 
     /// The store of a project that already has `.konductor/runs/`, or `None` if it has none. Nothing is made, so a
@@ -53,7 +67,7 @@ impl FileRunStore {
     pub fn existing(project_root: &Path) -> Result<Option<FileRunStore>, PortError> {
         let runs = project_root.join(RUNS_DIR);
         match fs::symlink_metadata(&runs) {
-            Ok(meta) if meta.is_dir() => Ok(Some(FileRunStore { runs })),
+            Ok(meta) if meta.is_dir() => Ok(Some(FileRunStore::at(runs))),
             Ok(_) => Err(PortError(format!(
                 "{} is not a folder (a link is not followed)",
                 runs.display()
@@ -61,6 +75,44 @@ impl FileRunStore {
             Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
             Err(e) => Err(io_error("could not read", &runs, e)),
         }
+    }
+
+    fn at(runs: PathBuf) -> FileRunStore {
+        FileRunStore {
+            runs,
+            sink: Arc::new(NoEvents),
+            warned: BTreeSet::new(),
+        }
+    }
+
+    /// The store with `sink` told about each event it appends and asked for its number.
+    pub fn with_sink(mut self, sink: Arc<dyn EventSink>) -> FileRunStore {
+        self.sink = sink;
+        self
+    }
+
+    /// Appends the events that the state of a run has and its log lacks. A write of the state does this itself. This is
+    /// for a reader that finds the log behind the state, such as one left by a crash between the two writes. It is safe
+    /// to call twice, and a log that is ahead of the state is left as it is.
+    ///
+    /// Only the holder of the workspace lock may call it. That lock is what keeps another process from appending to the
+    /// same run at the same time, and this method does not check it.
+    pub fn reconcile_events(&self, run_id: &str) -> Result<(), PortError> {
+        let Some(text) = self.read_state(run_id)? else {
+            return Ok(());
+        };
+        let Some(run) = Run::from_text(&text) else {
+            return Ok(());
+        };
+        let dir = self.run_dir(run_id)?;
+        append_missing(&dir, run_id, &run, &*self.sink, SystemClock.now_ms())
+    }
+
+    /// The events in the log of a run, in file order. A line that is not an event is skipped, and so is one whose
+    /// number does not rise. A run with no log has none, and a link, a pipe or a file over 1 MiB is an error.
+    pub fn read_events(&self, run_id: &str) -> Result<Vec<Event>, PortError> {
+        let path = self.run_dir(run_id)?.join(EVENTS_FILE);
+        Ok(read_log(&path, false)?.events)
     }
 
     /// `<project root>/.konductor/runs`.
@@ -112,6 +164,15 @@ impl RunStore for FileRunStore {
             temp_path,
         )?;
         remove_stale_temps(&dir);
+        if let Some(run) = Run::from_text(text) {
+            if let Err(error) =
+                append_missing(&dir, run_id, &run, &*self.sink, SystemClock.now_ms())
+            {
+                if self.warned.insert(run_id.to_string()) {
+                    let _ = writeln!(std::io::stderr(), "{}", events_warning(run_id, &error));
+                }
+            }
+        }
         Ok(())
     }
 
@@ -137,6 +198,14 @@ impl RunStore for FileRunStore {
         ids.sort();
         Ok(ids)
     }
+}
+
+/// The line that tells a failed append. It names the run and the log file, and no folder.
+fn events_warning(run_id: &str, error: &PortError) -> String {
+    format!(
+        "warning: The events of run {run_id} were not recorded: {}",
+        error.0
+    )
 }
 
 /// Removes the temp files that state writes in `dir` left behind, such as one from a writer that crashed before its
@@ -239,7 +308,7 @@ pub(crate) fn write_replacing(path: &Path, bytes: &[u8]) -> Result<(), PortError
 }
 
 /// The mode of a run state file: the owner reads and writes it, and nobody else. A state holds the goal of a run.
-const PRIVATE_FILE: u32 = 0o600;
+pub(crate) const PRIVATE_FILE: u32 = 0o600;
 /// The mode of a run folder: only the owner enters it.
 #[cfg(unix)]
 const PRIVATE_DIR: u32 = 0o700;

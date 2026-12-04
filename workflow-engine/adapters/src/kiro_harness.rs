@@ -19,6 +19,7 @@
 //! The trust re-check is not here. The runner puts `GuardedHarness` in front of this harness, so a session starts only
 //! while the repo tool configuration is unchanged.
 
+use workflow_core::events::ConsoleTaps;
 use workflow_core::limits::MAX_SESSION_OUTPUT_BYTES;
 use workflow_core::ports::{
     Harness, Launch, LaunchEnd, ProcessGroup, ProcessLauncher, Session, SessionEnd, SessionOutcome,
@@ -69,6 +70,8 @@ pub struct KiroHarness<'a> {
     /// Told when a session does not end well: one line with the stage and why, and under it the tail of the session's
     /// standard error, if it printed any. It is for the terminal and is not part of the run state.
     note: Box<dyn FnMut(&str) + 'a>,
+    /// Where the lines a session prints go as it prints them. `None` keeps them for the final message only.
+    console: Option<ConsoleTaps>,
 }
 
 impl<'a> KiroHarness<'a> {
@@ -87,7 +90,14 @@ impl<'a> KiroHarness<'a> {
             program: program.to_string(),
             cwd: cwd.to_string(),
             note,
+            console: None,
         }
+    }
+
+    /// The harness gives each line a session prints to the tap that `console` makes for the stage.
+    pub fn with_console(mut self, console: Option<ConsoleTaps>) -> KiroHarness<'a> {
+        self.console = console;
+        self
     }
 
     fn refuse(&mut self, stage: &str, why: &str) -> SessionOutcome {
@@ -120,17 +130,20 @@ impl Harness for KiroHarness<'_> {
             Err(why) => return self.refuse(session.stage, &why),
         };
         let args = kiro_args(session.agent, engine, session.prompt);
-        let launched = self.launcher.launch(
-            &Launch {
-                program: &self.program,
-                args: &args,
-                cwd: &self.cwd,
-                time_limit_ms: session.time_limit_ms,
-                keep_output_bytes: MAX_SESSION_OUTPUT_BYTES,
-                keep_head_bytes: 0,
-            },
-            started,
-        );
+        let launch = Launch {
+            program: &self.program,
+            args: &args,
+            cwd: &self.cwd,
+            time_limit_ms: session.time_limit_ms,
+            keep_output_bytes: MAX_SESSION_OUTPUT_BYTES,
+            keep_head_bytes: 0,
+        };
+        let launched = match &self.console {
+            Some(taps) => self
+                .launcher
+                .launch_tapped(&launch, &taps.tap(session.stage), started),
+            None => self.launcher.launch(&launch, started),
+        };
         let stage = session.stage;
         let end = match launched.end {
             LaunchEnd::Exited(0) => SessionEnd::Exited(0),

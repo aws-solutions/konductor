@@ -102,6 +102,47 @@ test('deletes generated links with Backspace', async ({ designer }) => {
   );
 });
 
+test('keeps a picked link when Backspace lands on a run-order arrow', async ({
+  designer,
+}) => {
+  await saveYaml(designer, (text) =>
+    withReference(text, 'Read {draft.design}.'),
+  );
+  await edge(designer).click();
+
+  await designer.graph
+    .locator(
+      '.react-flow__edge[aria-label="Run order from intent to stage draft"]',
+    )
+    .focus();
+  await designer.page.keyboard.press('Backspace');
+
+  await expect(edge(designer)).toBeVisible();
+  await expect(designer.page.getByTestId('designer-live')).not.toHaveText(
+    'Link design removed.',
+  );
+});
+
+test('keeps a picked link when Backspace lands on a floor-bar button', async ({
+  designer,
+}) => {
+  await saveYaml(designer, (text) =>
+    withReference(text, 'Read {draft.design}.'),
+  );
+  await edge(designer).click();
+
+  await designer.page
+    .getByTestId('floor-bar')
+    .getByRole('button', { name: 'Undo' })
+    .focus();
+  await designer.page.keyboard.press('Backspace');
+
+  await expect(edge(designer)).toBeVisible();
+  await expect(designer.page.getByTestId('designer-live')).not.toHaveText(
+    'Link design removed.',
+  );
+});
+
 test('opens the edge menu from the keyboard and deletes the link', async ({
   designer,
 }) => {
