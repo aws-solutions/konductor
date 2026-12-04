@@ -295,7 +295,7 @@ fn the_slice_of_the_diagnostic_matches_the_reserved_keys_table_of_the_spec() {
     // A key that this build reads has no such diagnostic.
     for (path, tag) in SPEC_KEYS
         .iter()
-        .filter(|(_, tag)| !matches!(*tag, "1" | "2"))
+        .filter(|(_, tag)| !matches!(*tag, "1" | "2" | "3a"))
     {
         let checked = check(&with_key(path));
         let slice = checked
@@ -386,6 +386,15 @@ const NO_EFFECT_ON_ITS_OWN: &[&str] = &[
     "stages",
 ];
 
+/// The base workflow with a `run` check that no stage names, which a `done_when` needs to name.
+fn with_checks_only() -> String {
+    VALID.replacen(
+        "  outcome: Do it.",
+        "  outcome: Do it.\n  accept:\n    - id: a\n      run: [make]",
+        1,
+    )
+}
+
 /// The base workflow with the key at `path` set to a valid value that differs from the default.
 fn with_effective_key(path: &str) -> String {
     let edit = |from: &str, to: &str| VALID.replacen(from, to, 1);
@@ -401,6 +410,15 @@ fn with_effective_key(path: &str) -> String {
         "intent.accept" | "intent.accept[].id" | "intent.accept[].file" => edit(
             "  outcome: Do it.",
             "  outcome: Do it.\n  accept:\n    - id: a\n      file: A.md",
+        ),
+        "intent.accept[].run" => edit(
+            "  outcome: Do it.",
+            "  outcome: Do it.\n  accept:\n    - id: a\n      run: [make, test]",
+        ),
+        "stages[].done_when" => with_checks_only().replacen(
+            "    agent: k-architect",
+            "    agent: k-architect\n    done_when: [a]",
+            1,
         ),
         "params.goal.description" => {
             format!("{VALID}params:\n  goal:\n    description: What to do.\n")
@@ -439,7 +457,14 @@ fn every_key_this_build_honors_changes_the_resolved_workflow() {
             entry.path
         );
         let resolved = checked.workflow.expect("a valid workflow");
-        // A key that is read and dropped leaves the workflow as the base.
+        // A key that is read and dropped leaves the workflow as the base. A key that needs another key to be valid
+        // is held against a base that has that key, so that only the key under test differs.
+        let base = match entry.path {
+            "stages[].done_when" => check(&with_checks_only())
+                .workflow
+                .expect("a base with a check"),
+            _ => base.clone(),
+        };
         assert_ne!(
             resolved, base,
             "{} has no effect on the workflow",

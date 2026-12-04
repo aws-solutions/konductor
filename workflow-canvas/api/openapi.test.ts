@@ -1340,6 +1340,70 @@ describe('workflow canvas API contract', () => {
       );
     });
 
+    it('says in the note of version 1.17.5 what a run check and a done_when may hold', () => {
+      const description = words(spec.info.description);
+      expect(description).toMatch(
+        /A `run` has at most 64 entries, each at most 4096 characters and all together at most 8192\. No entry holds a control character, a NUL character or a line break included\. The first entry, the program, is not empty and has no `\.\.` part/,
+      );
+      expect(description).toMatch(
+        /and one with more than 64 ids is `INVALID_VALUE`/,
+      );
+      expect(description).toMatch(
+        /Version 1\.17\.5 adds limits to what a file may hold in a `run` check and in a `done_when`, and says in words how a check runs\. A file with a `run` of more than 64 entries, or a `done_when` of more than 64 ids, was checked and saved as valid before and is refused now, but no server could run it, so no file that ran is refused/,
+      );
+    });
+
+    it('says how a check passes and how it runs', () => {
+      const description = words(spec.info.description);
+      expect(description).toMatch(
+        /A `file` check passes when its path is a regular file in the project: a link, a folder or a pipe at the path counts as not there/,
+      );
+      expect(description).toMatch(
+        /It runs directly, with no shell, in the project root, with the environment of the server, and it passes when the command exits 0\. Where the system has `timeout` or `gtimeout`, the command runs under it, so the limit holds even if the server is killed\. A check may run for 10 minutes, and all the checks of one run share one hour\. A check that runs past its limit, or that would start after the hour is spent, blocks its stage with `TIMEOUT`/,
+      );
+      expect(description).toMatch(
+        /A `done_when` is given in the view when the file has the key, even when it is empty, and so is `outputs`/,
+      );
+    });
+
+    it('lists the limits of a run check and a done_when in the INVALID_VALUE row and the schemas', () => {
+      const text = words(spec.info.description);
+      const row = text.match(/\| `INVALID_VALUE` +\|[^|]*\|[^|]*\|/)?.[0] ?? '';
+      expect(row).toMatch(
+        /A `run` check is an empty list, has more than 64 entries, an entry over 4096 characters, more than 8192 characters in all, an entry that holds a control character, an empty program, or a program with a `\.\.` part\. A `done_when` names an id that is no check of `intent.accept` or has more than 64 ids/,
+      );
+      const schemas = (
+        spec.components as unknown as {
+          schemas: Record<
+            string,
+            {
+              description?: string;
+              properties?: Record<string, { description?: string }>;
+              oneOf?: Array<{
+                properties?: Record<string, { description?: string }>;
+              }>;
+            }
+          >;
+        }
+      ).schemas;
+      const run = schemas.Check?.oneOf?.[1]?.properties?.run?.description ?? '';
+      expect(words(run)).toMatch(
+        /an entry that holds a control character, a NUL character included, an empty first entry, a first entry with a `\.\.` part, and a list of more than 8192 characters in all/,
+      );
+      expect(words(run)).toMatch(/more than 64 entries/);
+      const doneWhen = schemas.Stage?.properties?.done_when?.description ?? '';
+      expect(words(doneWhen)).toMatch(
+        /A list of more than 64 ids is `INVALID_VALUE`\. The view has this key when the file has it, even when it is empty/,
+      );
+      const outputs = schemas.Stage?.properties?.outputs?.description ?? '';
+      expect(words(outputs)).toMatch(
+        /The view has this key when the file has it, even when it is empty/,
+      );
+      expect(words(schemas.Check?.description ?? '')).toMatch(
+        /A `file` check passes when its path is a regular file in the project, and a link, a folder or a pipe counts as not there\. A `run` check passes when its command exits 0\. It runs with no shell, in the project root, under `timeout` where there is one, for at most 10 minutes, and all the checks of a run share one hour/,
+      );
+    });
+
     it('keeps the escape out of the NOT_SUPPORTED row and puts it in the INVALID_VALUE row', () => {
       const text = words(spec.info.description);
       const row = (code: string) =>
@@ -1403,7 +1467,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.17.4');
+      expect(info.version).toBe('1.17.5');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };
@@ -1914,7 +1978,7 @@ describe('workflow canvas API contract', () => {
     it('says what a check of each kind means and when its declaration is wrong', () => {
       const description = words(spec.info.description);
       expect(description).toMatch(
-        /A `run` check is a command and its arguments as a list of strings, with at least one entry, run directly with no shell in the project root, and it passes when the command exits 0/,
+        /A `run` check is a command and its arguments as a list of strings, with at least one entry\. It runs directly, with no shell, in the project root/,
       );
       expect(description).toMatch(
         /An id that is no check of `intent\.accept` is `INVALID_VALUE` at the entry/,

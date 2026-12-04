@@ -339,7 +339,9 @@ fn run_check_commands(workflow: &Workflow) -> Vec<String> {
         .filter_map(|check| match &check.kind {
             CheckKind::Run(argv) => {
                 let words: Vec<String> = argv.iter().map(|word| quote_word(word)).collect();
+                // A link in the project can point outside it, so the note says what the path is and not where it ends.
                 let note = match argv.first() {
+                    Some(program) if program.starts_with('/') => " (a program named by a path)",
                     Some(program) if program.contains('/') => " (a program in the project)",
                     _ => "",
                 };

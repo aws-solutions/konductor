@@ -4,14 +4,18 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::check::{child, Checker};
+use crate::check::{child, child_index, Checker};
 use crate::diagnostic::Code;
 use crate::keys::PARAM_TYPE_SLICE;
-use crate::limits::{MAX_GOAL_CHARS, MAX_PARAM_CHARS};
+use crate::limits::{
+    MAX_DONE_WHEN_IDS, MAX_GOAL_CHARS, MAX_PARAM_CHARS, MAX_RUN_CHARS, MAX_RUN_WORDS,
+    MAX_RUN_WORD_CHARS, MIN_RUN_WORDS,
+};
 use crate::model::{Param, ParamType};
 use crate::report::{quote, Problem, Seg, Span};
 use crate::rules::{
-    code_points, is_output_name, is_param_name, template_references, OUTPUT_NAME, PARAM_NAME,
+    code_points, is_name, is_output_name, is_param_name, template_references, NAME_RULE,
+    OUTPUT_NAME, PARAM_NAME,
 };
 use crate::template::{parse, Reference, Template};
 use crate::yaml::{Entry, Node, ScalarKind};
@@ -269,6 +273,123 @@ impl Checker<'_> {
             }
         }
         complete.then_some(outputs)
+    }
+
+    /// Reads the `run` of a check: a command and its arguments, as a list of strings. The program is the first word.
+    pub(crate) fn read_argv(&mut self, entry: &Entry, at: &[Seg]) -> Option<Vec<String>> {
+        let Node::Seq(list) = &entry.value else {
+            let message = "`run` must be a list of strings.";
+            self.report(Code::WrongType, at, entry.value_span(), message);
+            return None;
+        };
+        if list.items.len() < MIN_RUN_WORDS {
+            let message = format!("`run` must have at least {MIN_RUN_WORDS} entry.");
+            self.report(Code::InvalidValue, at, list.span, message);
+            return None;
+        }
+        if list.items.len() > MAX_RUN_WORDS {
+            let message = format!("`run` must have at most {MAX_RUN_WORDS} entries.");
+            self.report(Code::InvalidValue, at, list.span, message);
+            return None;
+        }
+        let mut words = Vec::new();
+        let mut complete = true;
+        let mut total = 0;
+        for (index, item) in list.items.iter().enumerate() {
+            let item_at = child_index(at, index);
+            let word = match item {
+                Node::Scalar(scalar) if scalar.is_string() => scalar.text.as_str(),
+                _ => {
+                    let message = "Every entry of `run` must be a string.";
+                    self.report(Code::WrongType, &item_at, item.span(), message);
+                    complete = false;
+                    continue;
+                }
+            };
+            let length = code_points(word);
+            total += length;
+            let problem = if word.contains('\0') {
+                Some("A word of `run` cannot hold a NUL character.".to_string())
+            } else if word.chars().any(char::is_control) {
+                Some(
+                    "A word of `run` cannot hold a control character, such as a line break."
+                        .to_string(),
+                )
+            } else if index == 0 && word.is_empty() {
+                Some("The program of `run` cannot be empty.".to_string())
+            } else if length > MAX_RUN_WORD_CHARS {
+                Some(format!(
+                    "A word of `run` must have at most {MAX_RUN_WORD_CHARS} characters."
+                ))
+            } else if index == 0 && word.split('/').any(|part| part == "..") {
+                Some(
+                    "The program of `run` cannot have a `..` part: it would leave the project."
+                        .to_string(),
+                )
+            } else {
+                None
+            };
+            if let Some(message) = problem {
+                self.report(Code::InvalidValue, &item_at, item.span(), message);
+                complete = false;
+            }
+            words.push(word.to_string());
+        }
+        if complete && total > MAX_RUN_CHARS {
+            let message =
+                format!("The words of `run` must have at most {MAX_RUN_CHARS} characters in all.");
+            self.report(Code::InvalidValue, at, list.span, message);
+            return None;
+        }
+        complete.then_some(words)
+    }
+
+    /// Reads `done_when`: the ids of the checks that must pass before the stage does. An id may repeat, and it runs once.
+    pub(crate) fn read_done_when(&mut self, entry: &Entry, at: &[Seg]) -> Option<Vec<String>> {
+        let done_at = child(at, "done_when");
+        let Node::Seq(list) = &entry.value else {
+            let message = "`done_when` must be a list of check ids.";
+            self.report(Code::WrongType, &done_at, entry.value_span(), message);
+            return None;
+        };
+        if list.items.len() > MAX_DONE_WHEN_IDS {
+            let message = format!("`done_when` must have at most {MAX_DONE_WHEN_IDS} ids.");
+            self.report(Code::InvalidValue, &done_at, list.span, message);
+            return None;
+        }
+        let mut ids = Vec::new();
+        let mut complete = true;
+        for (index, item) in list.items.iter().enumerate() {
+            let item_at = child_index(&done_at, index);
+            let Node::Scalar(scalar) = item else {
+                let message = "Every entry of `done_when` must be a string.";
+                self.report(Code::WrongType, &item_at, item.span(), message);
+                complete = false;
+                continue;
+            };
+            if !scalar.is_string() {
+                let message = "Every entry of `done_when` must be a string.";
+                self.report(Code::WrongType, &item_at, item.span(), message);
+                complete = false;
+                continue;
+            }
+            let id = scalar.text.as_str();
+            if !is_name(id) {
+                let message = format!("A check id {NAME_RULE}.");
+                self.report(Code::InvalidName, &item_at, item.span(), message);
+                complete = false;
+            } else if !self.check_ids.contains(id) {
+                let message = format!(
+                    "There is no check with the id {} in `intent.accept`.",
+                    quote(id)
+                );
+                self.report(Code::InvalidValue, &item_at, item.span(), message);
+                complete = false;
+            } else {
+                ids.push(id.to_string());
+            }
+        }
+        complete.then_some(ids)
     }
 
     /// Checks every reference of every prompt, in the order of the stages: `{run.<param>}` names a param of the run,

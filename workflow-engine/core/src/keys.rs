@@ -37,7 +37,7 @@ impl fmt::Display for Slice {
 }
 
 /// Which slice this build is. Raising it is how a slice ships.
-pub const BUILD_SLICE: Slice = Slice::whole(2);
+pub const BUILD_SLICE: Slice = Slice::step(3, 'a');
 
 const S1: Slice = Slice::whole(1);
 const S2: Slice = Slice::whole(2);

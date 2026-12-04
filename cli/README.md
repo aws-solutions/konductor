@@ -1141,8 +1141,15 @@ directory or anything bigger is treated as not there, and a link is never follow
   time only. A reference such as `{run.topic}` or `{plan.design}` in a prompt is filled in from the params of the run and
   the declared path of the output, and `\{run.topic}` writes the text as it is. The harness decides a time-out: a stage is `TIMEOUT` only when its
   session reports that it ran past the 30-minute limit. The time a stage took is recorded for information and never
-  blocks a stage that finished. The checks in `intent.accept` are recorded as `deferred`; nothing runs
-  them yet. `--goal` sets the goal, at most 2048 characters, and without it the workflow's default goal is used. A
+  blocks a stage that finished. A stage that lists checks in `done_when` runs them in order after its outputs are
+  judged: a `file` check passes for a regular file in the project, and a `run` check starts its command with no shell,
+  in the project folder, in its own process group, and passes when it exits 0. Each check may run for 10 minutes, and all
+  the checks of a run share one hour. A passed check is `verified` in the run state, and one that did not pass, or that
+  no stage names, stays `deferred`. A check that does not pass blocks the stage with `CHECK_FAILED` (or `TIMEOUT`, or
+  `SESSION_FAILED` when you interrupt it), the run halts, and the check and the last 20 lines of its output are on
+  standard error and never in the state. A workflow with a `run` check asks for your confirmation in every scope, and the
+  summary shows the whole command. Where there is no `timeout` or `gtimeout` program, the limit of a check lasts only
+  while this command runs, and a warning says so. `--goal` sets the goal, at most 2048 characters, and without it the workflow's default goal is used. A
   `--goal` that is empty or only white space is a usage error, and so is a rendered stage prompt over 100 KiB.
   `--param name=value` gives a param that the workflow declares, once for each param. A param left out takes its
   default, and a `required` one with no default must be given. An argument with no `=`, a name that is not a param
@@ -1322,8 +1329,11 @@ directory or anything bigger is treated as not there, and a link is never follow
   http://127.0.0.1:34227/#d5f803450de8a39b039fc7a1d5e265e2e4d21fddcf3445438c184c0fe3496b32
   ```
 
-**Trust.** A project workflow runs only after you confirm it, once for each workflow. A user workflow needs no
-confirmation, unless the repository has tool configuration files. A headless run loads some of them without asking, and
+**Trust.** A project workflow runs only after you confirm it, once for each workflow. So does any workflow with a
+`run` check, in every scope, because the check starts a program with your rights. The summary shows each command whole.
+A program named by a relative path is marked "a program in the project", and a link inside the repository can still
+point outside it, so read the command and not only the mark. Any other user workflow needs no confirmation, unless the
+repository has tool configuration files. A headless run loads some of them without asking, and
 others can approve a tool or start a program: `.claude/settings.json`, `.claude/settings.local.json`, `.mcp.json`,
 `.kiro/settings/mcp.json`, and the files under `.kiro/agents/`, `.claude/agents/`, `.claude/commands/`,
 `.claude/skills/` and `.claude/hooks/`. Then every workflow run there needs it. Git usually ignores
