@@ -30,11 +30,21 @@ const [cmd, ...rest] = process.argv.slice(2);
 const opt = (k) => { const i = rest.indexOf('--' + k); return i < 0 ? null : rest[i + 1]; };
 const run = opt('run'); const plan = rest.includes('--plan');
 const rev = opt('criteria-pack') === 'quality-strict' ? fs.readFileSync(path.join(__dirname, 'strict-rev'), 'utf8').trim() : 'e1daa0ab7c06';
+// SR-24 as the real judge command applies it: a family table (the tree's own when this stub sits in a checkout), at least 3 known families.
+const famJs = [path.join(__dirname, '..', 'judge', 'family.js'), '@REPO@/bench/judge/family.js'].find((f) => fs.existsSync(f));
+const familyOf = require(famJs).familyOf;
+const panel = (opt('judges') || '').split(',').filter(Boolean);
+const eligible = new Set(panel.map((j) => familyOf(j)).filter(Boolean));
+if (cmd === 'judge' && panel.length && eligible.size < 3) {
+  const unknown = panel.filter((j) => !familyOf(j)).map((j) => `${j}: its model family is unknown`);
+  console.error(`the judge panel has ${eligible.size} eligible model families (${panel.filter((j) => familyOf(j)).join(', ')}); SR-24 needs at least 3${unknown.length ? `; not eligible: ${unknown.join('; ')}` : ''}`);
+  process.exit(1);
+}
 fs.appendFileSync(path.join(__dirname, 'calls'), `${cmd} ${path.basename(path.dirname(path.dirname(run)))} plan=${plan} judges=${opt('judges')} budget=${opt('budget-usd')} nice=${os.getPriority()} load=${process.env.JUDGE_LOAD_MAX || ''} pause=${process.env.JUDGE_PAUSE_LOG ? 'set' : ''} aws=${process.env.AWS_PROFILE || ''} args=${rest.join(' ')}\n`);
 if (plan) {
-  const anchor = opt('judges').split(',').pop();
-  const cached = fs.existsSync(path.join(run, `NOT-CACHED-${anchor}`)) ? 0 : 1;
-  const n = opt('judges').split(',').length;
+  // the stored panel's judges are cached unless the run holds a NOT-CACHED-<judge> mark
+  const cached = panel.filter((j) => ['gpt-5.6-luna', 'deepseek-3.2', 'qwen3-coder-next'].includes(j) && !fs.existsSync(path.join(run, `NOT-CACHED-${j}`))).length;
+  const n = panel.length;
   console.log(`arm cues: none (every bundle is blind)\npack quality revision ${rev}: ${n} judge call(s)\nalready cached: ${cached} of ${n} (free); live calls: ${n - cached}`);
   process.exit(0);
 }
@@ -45,12 +55,13 @@ const tokFile = path.join(__dirname, 'tok'); const tok = fs.existsSync(tokFile) 
 const line = (judge, usd, cached, tokens) => JSON.stringify({ at, kind: 'judge', unit: 'usd', judge, mode: 'quality-pack', usd, cached, ok: true, ...(tokens ? { tokens } : {}) });
 const anchorLive = fs.existsSync(path.join(__dirname, 'anchor-live'));
 const js = opt('judges').split(','); const [j0, ja] = [js[0], js[js.length - 1]]; const mid = js.slice(1, -1);
-fs.appendFileSync(path.join(d, 'credit-ledger.jsonl'), [tok ? line(j0, tok.usd ?? 0, false, tok.tokens) : line(j0, 0.02, false), ...mid.map((j) => line(j, 0, false)), line(ja, 0, !anchorLive)].join('\n') + '\n');
+fs.appendFileSync(path.join(d, 'credit-ledger.jsonl'), [tok ? line(j0, tok.usd ?? 0, false, tok.tokens) : line(j0, 0.02, false), ...mid.map((j) => line(j, 0, ['gpt-5.6-luna', 'deepseek-3.2', 'qwen3-coder-next'].includes(j) && !anchorLive)), line(ja, 0, !anchorLive)].join('\n') + '\n');
 const rec = (judge, verdict) => ({ judge, packRevision: rev, criteria: [{ id: 'c1', status: 'judged', verdict }, { id: 'c2', status: 'judged', verdict: 'fail' }] });
 fs.writeFileSync(path.join(run, 'judgments-quality.json'), JSON.stringify({ records: [rec(j0, 'pass'), ...mid.map((j) => rec(j, 'partial')), rec(ja, 'pass')] }));
 if (fs.existsSync(path.join(run, 'BUDGET-STOP'))) { console.error('usd guard: HARD STOP, this command spent past 100% of --budget-usd; no further call started'); process.exit(3); }
 if (fs.existsSync(path.join(run, 'CALLER-STOP'))) { console.error('opencode: repeated credential failures; the remaining calls were not made'); process.exit(3); }
 EOF
+node -e "const f = process.argv[1]; const fs = require('fs'); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('@REPO@', process.argv[2]))" "$T/bench.js" "$REPO" || fail "bench stub"
 # The key (three items), the sheets, and the stored copy of each run: a stored judge cache entry and old records.
 node -e "
 const fs = require('fs'); const S = process.argv[1]; const T = process.argv[2];
@@ -261,23 +272,33 @@ ok
 #     line and reads its access through its inference profile in us-west-2; the judge calls name --aws-profile default; a cap that
 #     fits fewer items ends partial; a judge with no cost line of its own is refused (never priced from another model's line)
 fresh; run --judges amazon-ergo --cap 5 --plan || fail "ergo plan exit"
-for s in 'families ergo' 'cap USD 5 (USD 5 at most' 'amazon-ergo 0.18;' 'amazon-ergo: amazon-bedrock/global.amazon.ergo-1.0: ok in us-west-2' 'cached third judge gpt-5.6-luna' 'fit: all items fit under USD 5'; do grep -qF "$s" "$T/out" || fail "ergo plan lacks '$s'"; done
+for s in 'families ergo' 'cap USD 5 (USD 5 at most' 'amazon-ergo 0.18;' 'amazon-ergo: amazon-bedrock/global.amazon.ergo-1.0: ok in us-west-2' 'cached third judges gpt-5.6-luna, deepseek-3.2' 'panel: amazon-ergo,gpt-5.6-luna,deepseek-3.2: 3 families (ergo, gpt, deepseek); SR-24 needs at least 3: ok' 'fit: all items'; do grep -qF "$s" "$T/out" || fail "ergo plan lacks '$s'"; done
 [ "$(paid)" = 0 ] || fail "ergo plan paid"
 ED=$S/followup/panel-test-e1daa0ab7c06-amazon-ergo
-ergo_calls() { [ "$(grep -c 'plan=false judges=amazon-ergo,gpt-5.6-luna ' "$T/calls")" = "$1" ] || fail "ergo paid calls (want $1): $(grep plan=false "$T/calls")"; }
+ergo_calls() { [ "$(grep -c 'plan=false judges=amazon-ergo,gpt-5.6-luna,deepseek-3.2 ' "$T/calls")" = "$1" ] || fail "ergo paid calls (want $1): $(grep plan=false "$T/calls")"; }
 # 14b. a start with no probe is refused: Ergo's price is an assumption until a probe has read its tokens
 fresh; rm -rf "$ED" "$T/tok"; run --judges amazon-ergo --cap 5 --foreground; rc=$?
 [ "$rc" = 1 ] && grep -q '^REFUSED: amazon-ergo: run the probe first' "$T/out" && [ "$(paid)" = 0 ] || fail "no probe not refused: rc $rc"
 # 14c. the probe: one item under USD 0.2 (--cap above it is refused), its plan names it
-run --judges amazon-ergo --probe --cap 0.3 --plan; [ $? = 64 ] || fail "a probe cap above 0.2 not refused"
+run --judges amazon-ergo --probe --cap 0.3 --plan; [ $? = 64 ] || fail "a probe cap above 0.25 not refused"
 run --judges amazon-ergo --probe --plan || fail "probe plan exit"
-for s in 'probe: 1 of 3 items' 'cap USD 0.2 ' 'calls: 1 live'; do grep -qF "$s" "$T/out" || fail "probe plan lacks '$s': $(grep -E 'calls:|probe' "$T/out")"; done
+for s in 'probe: 1 of 3 items' 'cap USD 0.25 ' 'calls: 1 live' 'item-01: small prompt' 'cached third judges gpt-5.6-luna, deepseek-3.2' '3 families (ergo, gpt, deepseek); SR-24 needs at least 3: ok'; do grep -qF "$s" "$T/out" || fail "probe plan lacks '$s': $(grep -E 'calls:|probe' "$T/out")"; done
 [ "$(paid)" = 0 ] && [ ! -e "$ED" ] || fail "probe plan paid or wrote"
+# the second stored judge: with deepseek's call not cached the pair is luna and qwen; with only luna cached the plan stops (a panel of
+# two families is never accepted, and --allow-small-panel is never passed)
+touch "$STORED/A/t1/vanilla/r1/NOT-CACHED-deepseek-3.2"
+run --judges amazon-ergo --probe --plan || fail "probe plan 2 exit"
+grep -qF 'item-01: small prompt (40 KB), worst case USD 0.23, cached third judges gpt-5.6-luna, qwen3-coder-next' "$T/out" || fail "no luna and qwen pair: $(grep item-01 "$T/out")"
+touch "$STORED/A/t1/vanilla/r1/NOT-CACHED-qwen3-coder-next"
+run --judges amazon-ergo --probe --plan || fail "probe plan 3 exit"
+grep -qF "item-01: STOP (no stored judge's call is cached" "$T/out" || fail "one cached stored judge did not stop: $(grep item-01 "$T/out")"
+grep -q 'allow-small-panel' "$T/calls" 2> /dev/null && fail "--allow-small-panel was passed"
+find "$STORED" -name 'NOT-CACHED-*' -delete
 # 14d. the probe, paid: one call, USD 0 from opencode but 20000 in / 3000 out tokens, priced at 3/12 per 1M = USD 0.096
 echo '{"usd":0,"tokens":{"input":20000,"output":3000}}' > "$T/tok"
 run --judges amazon-ergo --probe --foreground || fail "probe exit: $(tail -3 "$T/out")"
 ergo_calls 1
-grep -q 'counted USD 0.096 of 0.2 ' "$T/out" || fail "probe counted: $(grep counted "$T/out" | tail -1)"
+grep -q 'counted USD 0.096 of 0.25 ' "$T/out" || fail "probe counted: $(grep counted "$T/out" | tail -1)"
 grep -qF 'measured.txt line to add: amazon-ergo judge-usd small' "$T/out" && grep -q 'tokens in 20000 out 3000' "$T/out" || fail "the probe does not print its tokens line: $(tail -5 "$T/out")"
 [ -e "$ED/probe-ok" ] && [ -e "$ED/runs/A/t1/vanilla/r1.judged" ] && [ ! -e "$ED/runs/A/t1/konductor-adaptive/r1.judged" ] || fail "probe marks"
 # 14e. the rest, after the probe: the other two items, the probe's item skipped, the probe's spend counted (0.096 each, 0.288)

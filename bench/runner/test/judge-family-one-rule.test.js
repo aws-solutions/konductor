@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { MODEL_FAMILIES, familyOf } = require('../../judge/family.js');
+const { MODEL_FAMILIES, familyOf, providerOf } = require('../../judge/family.js');
 const config = require('../../judge/config.js');
 const { checkPanel, checkJudgeModel, families } = config;
 
@@ -46,6 +46,18 @@ test('Amazon Ergo is its own family, apart from Nova, and seats beside gpt and d
   assert.doesNotThrow(() => checkPanel(['gpt-5.6-luna', 'deepseek-3.2', 'amazon-ergo'], { minFamilies: 3 }));
   assert.doesNotThrow(() => checkPanel(['amazon-ergo', 'amazon.nova-pro']));
   assert.throws(() => checkJudgeModel('amazon-ergo', 'amazon-ergo'), /same family/);
+});
+
+// Owner ruling 2026-12-04: Ergo and Nova are both Amazon models (one provider) but two families, so they can sit on one panel.
+test('ergo and nova are different families of one provider, amazon; the judge config records both fields', () => {
+  assert.notEqual(familyOf('amazon-ergo'), familyOf('amazon.nova-pro'));
+  assert.deepEqual([familyOf('amazon-ergo'), providerOf('amazon-ergo')], ['ergo', 'amazon']);
+  assert.deepEqual([familyOf('amazon.nova-pro'), providerOf('amazon.nova-pro')], ['nova', 'amazon']);
+  assert.equal(providerOf('my-house-model-7'), null);
+  assert.deepEqual(checkPanel(['amazon-ergo', 'amazon.nova-pro', 'gpt-5.6-luna'], { minFamilies: 3 }), undefined, 'one provider, two families: both seat');
+  const cfg = JSON.parse(fs.readFileSync(path.join(BENCH, 'plugins', 'opencode', 'judge-models.json'), 'utf8'))['amazon-ergo'];
+  assert.deepEqual([cfg.provider, cfg.family], ['amazon', 'ergo']);
+  assert.equal(cfg.family, familyOf('amazon-ergo'), 'the config family is the one family.js reads');
 });
 
 test('a judge of unknown family never counts as a family', () => {

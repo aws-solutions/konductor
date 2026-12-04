@@ -35,8 +35,20 @@ const FAMILIES = Object.freeze([
   ['kimi', /(^|[^a-z])(kimi|moonshot)(?![a-z])/],
   ['nova', /(^|[^a-z])nova(?![a-z])/],
   ['minimax', /minimax/],
-  ['ergo', /(^|[^a-z])ergo(?![a-z])/],
+  ['ergo', /(^|[^a-z])ergo(?![a-z])/], // Amazon Ergo: its own family, apart from nova (owner ruling, 2026-12-04)
 ]);
+
+// The provider that offers each family. Several families may share a provider: Ergo and Nova are both Amazon's, and are two
+// families (owner ruling, 2026-12-04), so they seat on one panel. The family rule keys on the family, never on the provider.
+const FAMILY_PROVIDER = Object.freeze({
+  claude: 'anthropic', gpt: 'openai', gemini: 'google', deepseek: 'deepseek', glm: 'zhipu', grok: 'xai', llama: 'meta',
+  mistral: 'mistral', qwen: 'alibaba', kimi: 'moonshot', nova: 'amazon', ergo: 'amazon', minimax: 'minimax',
+});
+
+/** The provider of a model id (from its family), or null when the family is unknown. */
+function providerOf(id) {
+  return FAMILY_PROVIDER[familyOf(id)] ?? null;
+}
 
 /**
  * The model family of a model id, or null when the id names no known family or names more than one. `id` may carry a
@@ -96,4 +108,4 @@ function panelRefusal({ subjectModel, judges = [], min = MIN_PANEL_FAMILIES }) {
   return `${seated} of ${min} judge families seated (SR-24)${unseated.length ? `; ${unseated.join('; ')}` : ''}`;
 }
 
-module.exports = { MODEL_FAMILIES, FAMILIES, MIN_PANEL_FAMILIES, familyOf, judgeSeats, panelRefusal };
+module.exports = { MODEL_FAMILIES, FAMILIES, FAMILY_PROVIDER, MIN_PANEL_FAMILIES, familyOf, providerOf, judgeSeats, panelRefusal };

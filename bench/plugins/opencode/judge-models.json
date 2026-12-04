@@ -3,6 +3,8 @@
     "bedrockId": "global.amazon.ergo-1.0",
     "region": "us-west-2",
     "account": "145494715079",
+    "provider": "amazon",
+    "family": "ergo",
     "profileArn": "arn:aws:bedrock:us-west-2:145494715079:inference-profile/global.amazon.ergo-1.0",
     "temperature": 0,
     "limit": { "context": 128000, "output": 8000 },

@@ -62,7 +62,7 @@ PACK_NAME=quality
 MODE=paid
 PROBE=0
 CAP_SET=0
-PROBE_CAP=0.2
+PROBE_CAP=0.25   # one Ergo call (0.18) plus the two cached third judges counted at their worst case (0.02 + 0.03)
 # A judge opencode cannot price (it reports USD 0 for a model it does not know) is priced from its recorded tokens: the
 # limits are IN:OUT:MAXUSD:MAXIN:MAXOUT, USD per 1M tokens in and out, then the ceiling of one call. Ergo's price is an
 # assumption (owner and Fable, 2026-12-04); a step with such a judge starts with --probe, one item under USD 0.2, and
@@ -190,7 +190,7 @@ jp_worst_of() {
 # item_worst RUN ANCHOR: the worst case of an item: one call of each candidate and of the stored third judge ANCHOR on its stored
 # prompt's size. The anchor's call is cached when the plan checks it, but it is counted too, so the cap holds even if that
 # cache missed at run time and the anchor were asked live (Fable, AGREE WITH A LIMIT on a3f231b8c).
-item_worst() { local j w=0 z; z=$(jp_size_of "$1"); for j in ${CANDIDATES//,/ } $2; do w=$(calc "$w + $(jp_worst_of "$j" "$z")"); done; echo "$w"; }
+item_worst() { local j w=0 z; z=$(jp_size_of "$1"); for j in ${CANDIDATES//,/ } ${2//,/ }; do w=$(calc "$w + $(jp_worst_of "$j" "$z")"); done; echo "$w"; }
 # The line the plan and the table print: the run folders of the copy name the arms.
 FOLDER_WARN="Do not open the folder ${DB##*/}/runs until the 30-cell blind sheet is rated: its folder names carry arm names."
 # jp_prices_arg: J=IN:OUT for each candidate priced from its tokens (rejudge.js counted), comma-joined; empty when none is.
@@ -239,7 +239,7 @@ counted() {
 # blind, on PACK_REV, and one call cached of one per candidate plus the stored judge's), printed; else why not, and exit 1.
 # The stored judge is of a family no candidate holds: gpt-6-luna as a candidate rules out the stored gpt-5.6-luna.
 anchor_of() {
-  local a out c t
+  local set need ncand out c t
   if [ "$PACK_NAME" != quality ]; then
     # New wording: no stored call fits, so there is no third judge to take from the cache; the bundle must still be blind.
     out=$(node "$BENCH_JS" judge --run "$STORED/$1" --judges "$CANDIDATES" $(jp_judge_args) --plan 2>&1) || { echo "bench judge --plan failed: $(echo "$out" | tail -n 1)"; return 1; }
@@ -247,20 +247,43 @@ anchor_of() {
     echo "$out" | grep -q "revision $JUDGE_REV" || { echo "not judged on pack $JUDGE_REV"; return 1; }
     return 0
   fi
-  for a in $ANCHORS; do
-    case ",$CANDIDATES," in *",$a,"*) continue ;; esac
-    for j in ${CANDIDATES//,/ }; do [ "$(family_of "$a")" != "$(family_of "$j")" ] || continue 2; done
-    out=$(node "$BENCH_JS" judge --run "$STORED/$1" --judges "$CANDIDATES,$a" $(jp_judge_args) --plan 2>&1) || { echo "bench judge --plan failed: $(echo "$out" | tail -n 1)"; return 1; }
+  ncand=$(echo "${CANDIDATES//,/ }" | wc -w)
+  for set in $(anchor_sets); do
+    need=$(echo "${set//,/ }" | wc -w)
+    out=$(node "$BENCH_JS" judge --run "$STORED/$1" --judges "$CANDIDATES,$set" $(jp_judge_args) --plan 2>&1) || { echo "bench judge --plan failed: $(echo "$out" | tail -n 1)"; return 1; }
     echo "$out" | grep -q '^arm cues: none' || { echo "arm cues in the bundle"; return 1; }
     echo "$out" | grep -q "revision $PACK_REV" || { echo "not judged on pack $PACK_REV"; return 1; }
     c=$(echo "$out" | sed -n 's/.*already cached: \([0-9]*\) of \([0-9]*\).*/\1/p' | tail -n 1)
     t=$(echo "$out" | sed -n 's/.*already cached: \([0-9]*\) of \([0-9]*\).*/\2/p' | tail -n 1)
-    [ -n "$c" ] && [ "${t:-0}" -gt 0 ] && [ "$c" = 1 ] && [ "$t" = $(($(echo "${CANDIDATES//,/ }" | wc -w) + 1)) ] && { echo "$a"; return 0; }
+    [ -n "$c" ] && [ "${t:-0}" -gt 0 ] && [ "$c" = "$need" ] && [ "$t" = $((ncand + need)) ] && { echo "$set"; return 0; }
   done
   echo "no stored judge's call is cached: the prompt is not the stored one"; return 1
 }
-# third_of ANCHOR: the log and plan words for the third judge an item has, or for none.
-third_of() { if [ -n "$1" ]; then echo "cached third judge $1"; else echo "no third judge: three candidates, every call live"; fi; }
+# anchor_sets: the stored third-judge sets to try, in order, each comma-joined. One stored judge when the candidates hold two
+# families or more; with one candidate, two, so the panel reaches the 3 families SR-24 needs (never --allow-small-panel, which turns
+# scores into NO DATA). A stored judge is of a family no candidate and no other stored judge of its set holds.
+anchor_sets() {
+  local a b j ok_a ok_b n
+  n=$(echo "${CANDIDATES//,/ }" | wc -w)
+  for a in $ANCHORS; do
+    ok_a=1; for j in ${CANDIDATES//,/ }; do [ "$j" != "$a" ] && [ "$(family_of "$a")" != "$(family_of "$j")" ] || ok_a=0; done
+    [ "$ok_a" = 1 ] || continue
+    if [ "$n" -ge 2 ]; then echo "$a"; continue; fi
+    for b in $ANCHORS; do
+      [ "$b" != "$a" ] && [[ "$ANCHORS" == *"$a"*"$b"* ]] || continue
+      ok_b=1; for j in ${CANDIDATES//,/ }; do [ "$(family_of "$b")" != "$(family_of "$j")" ] || ok_b=0; done
+      [ "$ok_b" = 1 ] && [ "$(family_of "$a")" != "$(family_of "$b")" ] && echo "$a,$b"
+    done
+  done
+}
+# third_of ANCHORS: the log and plan words for the stored third judge(s) an item has, or for none.
+third_of() {
+  case "$1" in
+    '') echo "no third judge: three candidates, every call live" ;;
+    *,*) echo "cached third judges ${1//,/, }" ;;
+    *) echo "cached third judge $1" ;;
+  esac
+}
 # stored_ref: where the table reads the stored panel: the quote-scorer-2 copy when it exists, else the pack rejudge's copy.
 stored_ref() { if [ -d "$STORED_REF" ]; then echo "$STORED_REF"; else echo "$STORED"; fi; }
 jp_checks() {
@@ -319,7 +342,7 @@ jp_run_all() {
 }
 
 jp_plan() {
-  local id run z w hit total=0 all=0 hits=0 calls=0 dropped=
+  local id run z w hit total=0 all=0 hits=0 calls=0 dropped= panel_set= j fams= nfam
   echo "judge panel test (free plan: nothing written, no model called)"
   echo "judging checkout: $JR at the pin ${PIN:0:9} (pack $PACK_NAME $JUDGE_REV); now $(git -C "$JR" rev-parse --short HEAD 2> /dev/null || echo 'missing: a paid start adds it')$([ -d "$JR" ] && [ "$(git -C "$JR" rev-parse HEAD 2> /dev/null)" != "$PIN" ] && echo '; a paid start moves it by fast-forward when clean and behind')"
   echo "judges: $CANDIDATES (families $(for j in ${CANDIDATES//,/ }; do printf '%s ' "$(family_of "$j")"; done| sed 's/ $//; s/ /, /g')); $([ "$PACK_NAME" = quality ] && echo 'a stored judge from the cache as the third family (free)' || echo 'no stored third judge (new wording: every call live)'); no Anthropic model; output folder $DB"
@@ -332,12 +355,16 @@ jp_plan() {
   why=$(jp_probe_why); [ -z "$why" ] || echo "check: $why (a start would stop)"
   while read -r id run; do
     if ! why=$(anchor_of "$run"); then echo "  $id: STOP ($why; a paid start would stop here)"; continue; fi
+    [ -n "$panel_set" ] || panel_set=$why
     z=$(jp_size_of "$run"); w=$(item_worst "$run" "$why"); hit=$(item_worst "$run" "")
     hits=$(calc "$hits + $hit"); all=$(calc "$all + $w"); calls=$((calls + 2))
     if [ "$z" = large ] && [ -z "$(awk -v k="$KIND" '$2 == k && $3 == "large"' "$MEASURED")" ]; then dropped="$dropped $id(no measured large line)"; continue; fi
     if node -e "process.exit($total + $w <= $CAP ? 0 : 1)"; then total=$(calc "$total + $w"); else dropped="$dropped $id(cap)"; fi
     echo "  $id: $z prompt ($(node "$PT_JS" size "$STORED/$run") KB), worst case USD $w, $(third_of "$why")$([ -e "$OUT/$run.judged" ] && echo ', done')"
   done < <(jp_items)
+  for j in ${CANDIDATES//,/ } ${panel_set//,/ }; do case " $fams " in *" $(family_of "$j") "*) ;; *) fams="$fams $(family_of "$j")" ;; esac; done
+  nfam=$(echo "$fams" | wc -w); fams=${fams# }
+  echo "panel: $CANDIDATES${panel_set:+,$panel_set}: $nfam families (${fams// /, }); SR-24 needs at least 3: $([ "$nfam" -ge 3 ] && echo ok || echo 'NOT met, a start would stop')"
   calls=$((calls / 2 * $(echo "${CANDIDATES//,/ }" | wc -w)))
   if [ -z "$ANCHORS" ]; then echo "calls: $calls live (one per candidate per item, none cached); worst case USD $all, every call counted; cap USD $CAP (USD $CAP_MAX at most, never raised)"
   else echo "calls: $calls live (one per candidate per item); worst case USD $all, counting each stored third judge's call as if its cache missed (USD $hits with every stored call cached, as the plan found); cap USD $CAP (USD $CAP_MAX at most, never raised)"; fi
