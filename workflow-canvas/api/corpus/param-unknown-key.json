@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "UNKNOWN_KEY",
+      "column": 5,
+      "end_column": 11,
+      "end_line": 8,
+      "file": "param-unknown-key.yml",
+      "line": 8,
+      "path": "params.topic.format",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

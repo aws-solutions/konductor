@@ -9,7 +9,7 @@ use crate::check::Checked;
 use crate::diagnostic::Diagnostic;
 use crate::json::Json;
 use crate::limits::{MAX_OUTCOME_CHARS, MAX_PROMPT_CHARS};
-use crate::model::Workflow;
+use crate::model::{Param, ParamType, Workflow};
 use crate::rules::{NAME, PATH_PATTERN, RESERVED_STAGE_NAMES};
 use crate::source_map::SourceMap;
 use crate::yaml::{load, Map, Node, Seq};
@@ -37,7 +37,6 @@ pub fn workflow_view(workflow: &Workflow, text: &str) -> Json {
         .and_then(|r| as_map(entry(r, "intent")))
         .is_some_and(|i| entry(i, "accept").is_some());
     let params = root.and_then(|r| entry(r, "params"));
-    let goal_declared = as_map(params).is_some_and(|p| entry(p, "goal").is_some());
 
     let mut view = Json::object();
     view.insert("format", Json::str(&workflow.format));
@@ -62,17 +61,14 @@ pub fn workflow_view(workflow: &Workflow, text: &str) -> Json {
     }
     view.insert("intent", intent);
 
-    if params.is_some() {
-        let mut declared = Json::object();
-        if let (true, Some(goal)) = (goal_declared, workflow.params.get("goal")) {
-            let mut object = Json::object();
-            if let Some(description) = &goal.description {
-                object.insert("description", Json::str(description));
+    if let Some(params) = as_map(params) {
+        // The params in the order of the file, as the contract says.
+        let mut declared = Json::ordered();
+        for found in params.entries.iter().filter(|e| !e.duplicate) {
+            let name = found.key.text.as_str();
+            if let Some(param) = workflow.params.get(name) {
+                declared.insert(name, param_view(param));
             }
-            if let Some(default) = &goal.default {
-                object.insert("default", Json::str(default));
-            }
-            declared.insert("goal", object);
         }
         view.insert("params", declared);
     }
@@ -103,12 +99,42 @@ pub fn workflow_view(workflow: &Workflow, text: &str) -> Json {
                 (None, Some(prompt)) => object.insert("prompt", Json::str(prompt)),
                 (None, None) => {}
             }
+            // Present when the file has the key, even empty, in the order of the file.
+            let written = match stage_nodes.and_then(|seq| seq.items.get(index)) {
+                Some(Node::Map(stage_map)) => entry(stage_map, "outputs").is_some(),
+                _ => false,
+            };
+            if written {
+                let mut outputs = Json::ordered();
+                for (name, path) in &stage.outputs {
+                    outputs.insert(name, Json::str(path));
+                }
+                object.insert("outputs", outputs);
+            }
             object.insert("range", stage_range(stage_nodes, index, text, &source_map));
             object
         })
         .collect();
     view.insert("stages", Json::Array(stages));
     view
+}
+
+/// A param as the file wrote it: a key that the file leaves out is left out.
+fn param_view(param: &Param) -> Json {
+    let mut object = Json::object();
+    if let Some(ParamType::String) = param.kind {
+        object.insert("type", Json::str("string"));
+    }
+    if let Some(description) = &param.description {
+        object.insert("description", Json::str(description));
+    }
+    if let Some(default) = &param.default {
+        object.insert("default", Json::str(default));
+    }
+    if let Some(required) = param.required {
+        object.insert("required", Json::Bool(required));
+    }
+    object
 }
 
 /// The lines of the text that a stage takes up, counted from 1 as a diagnostic counts them, both included. The first

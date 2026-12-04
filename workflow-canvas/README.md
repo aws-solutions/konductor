@@ -419,21 +419,22 @@ The fixtures of the stub are put into the real server: an `untrusted` root has n
 process that holds the workspace lock, a blocked stage is a fake reply that ends it badly, and a missing harness is
 one that is not on the `PATH`. A root with no file starts with a placeholder that the test removes once the server is
 up, because `flow view` of a name with no file is a usage error. Run it with `TMPDIR` set to a folder outside your home
-folder, since a scratch project there can see the agent files of the home folder above it. Of the 1093 tests, 1018 pass
-and 75 are skipped (`test-support/real-server-skips.ts` names each opt-in skip and why). A test that follows a run
+folder, since a scratch project there can see the agent files of the home folder above it. Of the 1133 tests, 1069 pass
+and 64 are skipped (`test-support/real-server-skips.ts` names each opt-in skip and why). A test that follows a run
 starts it with `useStub({ hold: true })`: the real server holds the first stage of its fake script on a pipe until
 `release()` writes to it, so the test does not depend on how fast the fake harness ends a run, and the stub ignores
 the option. The skips are 14 tests that
 read the stub's clock, ids or start times, expect the stub's harness `kiro-cli`, compare message prose or the launch
 window, or ask for `/` to be a 404 (the real server serves the page there); 3 tests of blocked reasons that the first
 release cannot produce; 3 tests of the stub's reusable launch code; 2 tests of `getRunEvents` that read the 60 second
-keep time of console lines, which the Rust tests pin with a clock they move; 16 tests of an engine
-feature that has not landed (14 need the data-between-stages keys, slice 2: declared params and outputs, and 2 need the
-check keys, slice 3a, and the slice that lands removes each skip); 35 tests of the workflow library (`GET
+keep time of console lines, which the Rust tests pin with a clock they move; 5 tests that need more
+than the stub gives (one makes a prompt over the 100 KiB cap that the stub does not have, two declare an output that the
+stub's stages never write, and 2 need the check keys, slice 3a, and the step that gives them what they need removes
+each skip); 35 tests of the workflow library (`GET
 /api/library`, `GET /api/library/{name}` and `POST /api/library/{name}/copy`); and 2 tests of `createWorkflow`
 (`POST /api/workflows`), one that reads the stub clock and one that starts the stub with no agent, which the real server
 cannot do. The server does not serve the three operations of the library, so `capabilities` lists the other 10 of the 13
-operations of the contract, and the server answers each of those. Without the variable all 1093 run on the stub.
+operations of the contract, and the server answers each of those. Without the variable all 1133 run on the stub.
 
 ### The shared corpus
 

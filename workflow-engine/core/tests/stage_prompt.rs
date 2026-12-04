@@ -108,6 +108,48 @@ fn the_prompt_has_no_final_newline_and_no_outputs_line() {
     }
 }
 
+fn with_outputs(mut stage: Stage, outputs: &[(&str, &str)]) -> Stage {
+    stage.outputs = outputs
+        .iter()
+        .map(|(name, path)| (name.to_string(), path.to_string()))
+        .collect();
+    stage
+}
+
+#[test]
+fn a_stage_with_outputs_gets_the_files_line_and_one_without_is_unchanged() {
+    let declared = [
+        with_outputs(
+            stage("design", "k-architect", Some("Design it.")),
+            &[("design", "DESIGN.md"), ("notes", "docs/notes.md")],
+        ),
+        stage("build", "k-developer", Some("Build it.")),
+    ];
+    assert_eq!(
+        stage_prompt("Write it.", "Done.", &declared, 0),
+        golden("stage-outputs-authored.txt")
+    );
+    let fallback = [
+        with_outputs(
+            stage("design", "k-architect", None),
+            &[("design", "DESIGN.md")],
+        ),
+        stage("build", "k-developer", Some("Build it.")),
+    ];
+    assert_eq!(
+        stage_prompt("Write it.", "Done.", &fallback, 0),
+        golden("stage-outputs-fallback.txt")
+    );
+    // The second stage declares nothing, so its preamble has no such line, and an empty list is the same as none.
+    let none = stage_prompt("Write it.", "Done.", &declared, 1);
+    assert!(!none.contains("Files this stage must write"));
+    let empty = [with_outputs(stage("a", "k-a", Some("x")), &[])];
+    assert_eq!(
+        stage_prompt("g", "o", &empty, 0),
+        stage_prompt("g", "o", &[stage("a", "k-a", Some("x"))], 0)
+    );
+}
+
 fn with_outcome(mut stage: Stage, outcome: &str) -> Stage {
     stage.outcome = Some(outcome.to_string());
     stage

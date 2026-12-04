@@ -54,8 +54,8 @@ impl WorkflowSource for NoFiles {
     }
 }
 
-/// The cases where the two loaders differ on purpose. The stub on integration reads the data-between-stages and check
-/// keys; the Rust loader answers NOT_SUPPORTED_BY_THIS_BUILD until slices 2 and 3a land. The fixture holds the stub's
+/// The cases where the two loaders differ on purpose. The stub on integration reads the check keys; the Rust loader
+/// answers NOT_SUPPORTED_BY_THIS_BUILD until slice 3a lands. The fixture holds the stub's
 /// answer. Each case must keep differing: `listed_divergences_still_diverge` fails when the Rust loader catches up, so
 /// the entry is removed then and the case is held to the fixture like any other.
 const KNOWN_DIVERGENCES: &[(&str, &str)] = &[
@@ -66,14 +66,6 @@ const KNOWN_DIVERGENCES: &[(&str, &str)] = &[
     (
         "check-both-flow",
         "the stub reads the `run` check key; the Rust loader answers NOT_SUPPORTED_BY_THIS_BUILD until slice 3a",
-    ),
-    (
-        "later-keys",
-        "the stub reads the `outputs` key; the Rust loader answers NOT_SUPPORTED_BY_THIS_BUILD until slice 2",
-    ),
-    (
-        "param-slice-2",
-        "the stub reads params other than `goal`; the Rust loader answers NOT_SUPPORTED_BY_THIS_BUILD until slice 2",
     ),
     (
         "anchor",
@@ -98,6 +90,10 @@ const KNOWN_DIVERGENCES: &[(&str, &str)] = &[
     (
         "nbsp",
         "the line of the syntax error for a no-break space where a space belongs: the two parsers give different lines",
+    ),
+    (
+        "escape-double-single-backslash",
+        "the column of the syntax error for `\\{` in a double-quoted string: the two parsers differ",
     ),
     (
         "stage-empty-flow",
