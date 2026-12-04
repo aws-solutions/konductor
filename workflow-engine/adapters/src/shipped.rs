@@ -18,6 +18,7 @@ use crate::file_source::FileSource;
 const REVIEW: &str = include_str!("../../library/k-adversarial-pull-request-review.yml");
 const COMPREHENSIVE_SEARCH: &str = include_str!("../../library/k-comprehensive-search.yml");
 const CONTEXT_GATHERING: &str = include_str!("../../library/k-context-gathering.yml");
+const PRE_CR_CRITIQUE: &str = include_str!("../../library/k-pre-cr-critique.yml");
 
 /// The most rows a table may have.
 pub const MAX_ROWS: usize = 100;
@@ -197,6 +198,15 @@ fn builtin_rows() -> Vec<Row> {
             text: Some(CONTEXT_GATHERING.to_string()),
         },
         Row {
+            stem: "k-pre-cr-critique".to_string(),
+            title: "Pre-review code critique".to_string(),
+            summary:
+                "Critique local changes across six dimensions and decide each finding, changing no file."
+                    .to_string(),
+            waits: None,
+            text: Some(PRE_CR_CRITIQUE.to_string()),
+        },
+        Row {
             stem: "k-design-doc-creation".to_string(),
             title: "Design document creation".to_string(),
             summary: "Turn requirements into a reviewed design document.".to_string(),
@@ -326,8 +336,8 @@ stages:
     #[test]
     fn the_builtin_table_follows_its_own_rules_and_is_in_name_order() {
         let table = Library::from_rows(builtin_rows()).expect("the builtin rows");
-        assert_eq!(table.entries().len(), 4);
-        assert!(Library::builtin().entries().len() == 4);
+        assert_eq!(table.entries().len(), 5);
+        assert!(Library::builtin().entries().len() == 5);
         let stems: Vec<_> = table.entries().iter().map(|e| e.stem.as_str()).collect();
         assert_eq!(
             stems,
@@ -335,7 +345,8 @@ stages:
                 "k-adversarial-pull-request-review",
                 "k-comprehensive-search",
                 "k-context-gathering",
-                "k-design-doc-creation"
+                "k-design-doc-creation",
+                "k-pre-cr-critique"
             ]
         );
     }
