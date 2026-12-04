@@ -51,8 +51,8 @@ if (a[1] === 'trigger') {
 process.exit(0);
 `;
 
-/** A world where the owner queue, studies R and T and batch P7 are over, with a fake bench and a test lock. */
-function world({ p7 = 'done' } = {}) {
+/** A world where the owner queue, studies R and T and batch CA are over, with a fake bench and a test lock. */
+function world({ ca = 'done' } = {}) {
   const d = mkScratch('kp-stages-');
   const qdir = path.join(d, 'queue');
   fs.mkdirSync(qdir);
@@ -61,7 +61,7 @@ function world({ p7 = 'done' } = {}) {
   fs.writeFileSync(path.join(d, 'rr', 'report', 'refs-report.json'), '{}');
   fs.mkdirSync(path.join(d, 'rt', 'report'), { recursive: true });
   fs.writeFileSync(path.join(d, 'rt', 'report', 'tail-report.md'), '# T\n');
-  if (p7 === 'done') { fs.mkdirSync(path.join(d, 'debt', 'P7'), { recursive: true }); fs.writeFileSync(path.join(d, 'debt', 'P7', 'done'), ''); }
+  if (ca === 'done') { fs.mkdirSync(path.join(d, 'debt', 'CA'), { recursive: true }); fs.writeFileSync(path.join(d, 'debt', 'CA', 'done'), ''); }
   fs.writeFileSync(path.join(d, 'bench.js'), FAKE_BENCH);
   const kbin = path.join(d, 'kiro-cli');
   fs.writeFileSync(kbin, '#!/bin/sh\nexit 0\n');
@@ -93,12 +93,12 @@ test('KP --plan: rows, the fixed caps 960 and 360 (1320 in all), each step\'s wo
   assert.match(r.stdout, /step deleg: k-architect, 8 requests x 3 reps = 24 runs, hard limit 15 a run; each run counted at 16\.5 \(1\.1 x 15, the overshoot margin\); worst case 396 counted; step cap 360: 21 of 24 runs are sure to start \(--budget-credits 358\.5\)/);
   assert.match(r.stdout, /result labelled 'cost only, draft request set: no keep-or-prune verdict'/);
   assert.match(r.stdout, /step caps 960 \+ 360 = 1320, the batch cap: ok/);
-  assert.match(r.stdout, /waits for .*batch P7 done/);
+  assert.match(r.stdout, /waits for .*batch CA done/);
   assert.equal(paidAuthor(env).length + triggers(env).length, 0);
   assert.ok(!fs.existsSync(db), 'the plan writes nothing');
 });
 
-test('KP: after P7, the 8 unit baselines under one ledger and the step cap, with the pinned kiro-cli and the baselines outside the checkout; then the delegation run; resumes with no call', () => {
+test('KP: after CA, the 8 unit baselines under one ledger and the step cap, with the pinned kiro-cli and the baselines outside the checkout; then the delegation run; resumes with no call', () => {
   const { env, db, sha } = world();
   const r = run(env);
   assert.equal(r.status, 0, r.stdout + r.stderr);
@@ -169,8 +169,8 @@ test('KP: the cap stops a step partial, never raised: a unit refused by its spen
   assert.match(fs.readFileSync(path.join(y.db, 'steps', 'deleg.done'), 'utf8'), /deleg stopped at its cap 360: 360 spent, under the 16.5 one run may cost/);
 });
 
-test('KP: waits holding no lock for batch P7, and a test override without a test lock is refused (D-332)', () => {
-  const { env } = world({ p7: 'notstarted' });
+test('KP: waits holding no lock for batch CA, and a test override without a test lock is refused (D-332)', () => {
+  const { env } = world({ ca: 'notstarted' });
   const r = run(env);
   assert.notEqual(r.status, 0);
   assert.match(r.stdout, /still waiting after 2 checks .*batch before: notstarted/);
