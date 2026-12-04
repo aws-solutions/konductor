@@ -102,8 +102,8 @@ node -e "const c = Number(process.argv[1]); process.exit(Number.isFinite(c) && c
 ANCHORS='gpt-5.6-luna deepseek-3.2 qwen3-coder-next'
 [ "$PACK_NAME" = quality ] || ANCHORS=   # new wording: no stored call to take from the cache
 # PIN: 777a5068d (the last commit on pack PACK_REV) plus the opencode ids of kimi-k2.5, mistral-large-3 and gpt-6-luna
-# (crew/mate/panel-pin2), plus the amazon-ergo judge (family ergo, us.amazon.ergo-1.0 in us-west-2, global as fallback; crew/mate/panel-pin3).
-PIN=33c3aa30a774cf36d7f43c27afe74791fcbc9d40
+# (crew/mate/panel-pin2), plus the amazon-ergo judge (family ergo, global.amazon.ergo-1.0 in us-west-2, us as fallback; crew/mate/panel-pin3).
+PIN=acdc1927f0bc81f5d2b27e0a9f764aa3817833c7
 PIN_BRANCH=crew/mate/panel-pin3
 [ "$PACK_NAME" = quality ] || { PIN=$STRICT_PIN; PIN_BRANCH=feat/bench-pilot-nk; }
 PIN=${JP_PIN:-$PIN}

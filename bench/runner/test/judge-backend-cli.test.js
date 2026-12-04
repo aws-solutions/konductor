@@ -110,10 +110,10 @@ test('GPT subject: luna is dropped, glm-5 joins, and the three judges map to the
     assert.match(r.stdout, /dropped gpt-5\.6-luna, added glm-5/);
     const j = readJ(run);
     assert.deepEqual(j.judges, ['amazon-ergo', 'deepseek-3.2', 'glm-5']);
-    assert.deepEqual(Object.values(j.backendInfo.models).map((m) => m.bedrockModelId).sort(), ['deepseek.v3.2', 'us.amazon.ergo-1.0', 'zai.glm-5']);
+    assert.deepEqual(Object.values(j.backendInfo.models).map((m) => m.bedrockModelId).sort(), ['deepseek.v3.2', 'global.amazon.ergo-1.0', 'zai.glm-5']);
     assert.equal(j.backendInfo.models['amazon-ergo'].region, 'us-west-2');
     const models = new Set(s.calls().map((c) => c.args[c.args.indexOf('-m') + 1]));
-    assert.deepEqual([...models].sort(), ['amazon-bedrock/deepseek.v3.2', 'amazon-bedrock/us.amazon.ergo-1.0', 'amazon-bedrock/zai.glm-5']);
+    assert.deepEqual([...models].sort(), ['amazon-bedrock/deepseek.v3.2', 'amazon-bedrock/global.amazon.ergo-1.0', 'amazon-bedrock/zai.glm-5']);
   } finally { s.cleanup(); }
 });
 

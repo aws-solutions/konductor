@@ -365,17 +365,18 @@ test('every try waits at the load gate first (JUDGE_LOAD_MAX in the env), and no
 
 // Amazon Ergo is reached only through a global cross-region inference profile; its id, region and account are a config
 // value (bench/plugins/opencode/judge-models.json), not source. The profile may route a call to any region.
-test('amazon-ergo maps to the US inference profile in us-west-2 from the config file, and every spelling of it is family ergo', () => {
+test('amazon-ergo maps to the global inference profile in us-west-2 from the config file, and every spelling of it is family ergo', () => {
   const cfgFile = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'plugins', 'opencode', 'judge-models.json'), 'utf8'));
   const m = opencodeModel('amazon-ergo');
-  assert.deepEqual([m.bedrockId, m.region, m.agent], ['us.amazon.ergo-1.0', 'us-west-2', 'judge']);
-  assert.equal(cfgFile['amazon-ergo'].profileArn, 'arn:aws:bedrock:us-west-2:145494715079:inference-profile/us.amazon.ergo-1.0');
-  // US-only routing is the id; the global profile is the noted fallback (owner, 2026-12-04), which the code does not read
-  assert.equal(cfgFile['amazon-ergo'].fallback.bedrockId, 'global.amazon.ergo-1.0');
+  assert.deepEqual([m.bedrockId, m.region, m.agent], ['global.amazon.ergo-1.0', 'us-west-2', 'judge']);
+  assert.equal(cfgFile['amazon-ergo'].profileArn, 'arn:aws:bedrock:us-west-2:145494715079:inference-profile/global.amazon.ergo-1.0');
+  // The global inference profile is the id (owner, 2026-12-04), never a plain model id; the US profile is the noted fallback, which the code does not read
+  assert.match(m.bedrockId, /^global\./);
+  assert.equal(cfgFile['amazon-ergo'].fallback.bedrockId, 'us.amazon.ergo-1.0');
   const { familyOf } = require('../../judge/family.js');
   for (const id of ['amazon-ergo', m.bedrockId, cfgFile['amazon-ergo'].profileArn]) assert.equal(familyOf(id), 'ergo', id);
   assert.equal(opencodeModel('deepseek-3.2').region, undefined, 'the other judges keep the caller region');
-  assert.throws(() => checkOpencodeJudges(['amazon-ergo', 'us.amazon.ergo-1.0']), /Bedrock model id; use the panel id "amazon-ergo"/);
+  assert.throws(() => checkOpencodeJudges(['amazon-ergo', 'global.amazon.ergo-1.0']), /Bedrock model id; use the panel id "amazon-ergo"/);
 });
 
 test('a call for amazon-ergo runs in its own region, us-west-2, while the caller region stays us-east-1 for the others', async () => {
@@ -384,10 +385,10 @@ test('a call for amazon-ergo runs in its own region, us-west-2, while the caller
     const r = await s.mk()({ model: 'amazon-ergo', prompt: RUBRIC_PROMPT });
     assert.equal(r.error, undefined, r.error);
     const [c] = s.calls();
-    assert.equal(c.args[c.args.indexOf('-m') + 1], 'amazon-bedrock/us.amazon.ergo-1.0');
+    assert.equal(c.args[c.args.indexOf('-m') + 1], 'amazon-bedrock/global.amazon.ergo-1.0');
     assert.equal(c.env.AWS_REGION, 'us-west-2');
     assert.equal(c.env.AWS_DEFAULT_REGION, 'us-west-2');
     assert.equal(JSON.parse(c.config).provider['amazon-bedrock'].options.region, 'us-west-2');
-    assert.equal(r.bedrockModelId, 'us.amazon.ergo-1.0');
+    assert.equal(r.bedrockModelId, 'global.amazon.ergo-1.0');
   } finally { s.cleanup(); }
 });
