@@ -54,6 +54,12 @@ const LIMITS = Object.freeze({
   minItemChars: 12,
   maxItemChars: 400,
   minReasonChars: 20,
+  // An exclusion reason is read by a person and printed in the reports; a few sentences say why a task was left out.
+  maxReasonChars: 500,
+  // The ends of the 1 to 5 judge scale (judge-scale.js SCORE_MIN and SCORE_MAX, which this file cannot load without a
+  // cycle). A trim threshold outside it would drop nothing or everything, so a recorded one must lie inside.
+  minThreshold: 1,
+  maxThreshold: 5,
   // A quote of one or two common words ("the") would match inside almost any prompt, and every prompt would fail the
   // "names a rule's quote" check. 12 is the length of the shortest checklist item. The length is counted on the
   // trimmed text (normalizeForMatch), the value that is matched against prompts, so padding with spaces cannot pass.
@@ -447,7 +453,7 @@ const RUN_ID_HINT =
  */
 const DROPPED_TRIM = createShapeCheck({
   run_id: createStringCheck({ pattern: SAFE_SEGMENT, hint: RUN_ID_HINT }),
-  threshold: createNumberCheck({ min: 1, max: 5 }),
+  threshold: createNumberCheck({ min: LIMITS.minThreshold, max: LIMITS.maxThreshold }),
   min_per_batch: createNumberCheck({ min: LIMITS.minScenarios, whole: true }),
   date: checkDay,
   dropped: createArrayCheck(checkTaskId, { min: 1 }),
@@ -689,6 +695,51 @@ const validateSelection = makeValidator(
   },
 );
 
+// ---- exclusions (his bench/exclusions.json, moved here when the two format files became one) ----------------
+
+/** The scales a task may be excluded from: reading A (`outcome`) only; reading B (`items`) is never excluded. */
+const checkScales = (value, fieldPath, errors) => {
+  if (Array.isArray(value) && value.includes('items')) {
+    return void errors.push(
+      `${fieldPath}: "items" (reading B) cannot be excluded; a task cannot be hidden from the reading that measures rule-following`,
+    );
+  }
+  if (!Array.isArray(value) || value.length !== 1 || value[0] !== 'outcome')
+    errors.push(`${fieldPath}: must be exactly ["outcome"]`);
+};
+
+const EXCLUSION = createShapeCheck({
+  id: checkTaskId,
+  scales: checkScales,
+  reason: createStringCheck({
+    min: LIMITS.minReasonChars,
+    max: LIMITS.maxReasonChars,
+  }),
+  date: checkDay,
+});
+
+/** bench/exclusions.json: { format_version, batches: { <batch>: { scenarios: [{ id, scales, reason, date }] } } }. */
+const validateExclusions = makeValidator(
+  {
+    batches: createRecordCheck(
+      createShapeCheck({ scenarios: createArrayCheck(EXCLUSION) }),
+      BATCH_NAME,
+      'must be a batch name: lowercase letters, digits and "-", starting with a letter or digit',
+    ),
+  },
+  {},
+  (exclusionsFile, context, errors) => {
+    for (const [batch, entry] of Object.entries(exclusionsFile.batches)) {
+      for (const id of findDuplicates(entry.scenarios.map((scenario) => scenario.id)))
+        errors.push(`batches.${batch}.scenarios: task "${id}" is listed twice`);
+      for (const group of findCaseOnlyDifferences(entry.scenarios.map((scenario) => scenario.id)))
+        errors.push(
+          `batches.${batch}.scenarios: tasks ${quoteAll(group)} differ only in case; a file system that ignores case would treat them as one`,
+        );
+    }
+  },
+);
+
 // ---- kept tasks of a trim (shared-store addition, 2026-12-04) -----------------------------------
 
 /**
@@ -698,7 +749,7 @@ const validateSelection = makeValidator(
  */
 const KEPT_TRIM = createShapeCheck({
   run_id: createStringCheck({ pattern: SAFE_SEGMENT, hint: RUN_ID_HINT }),
-  threshold: createNumberCheck({ min: 1, max: 5 }),
+  threshold: createNumberCheck({ min: LIMITS.minThreshold, max: LIMITS.maxThreshold }),
   min_per_batch: createNumberCheck({ min: LIMITS.minScenarios, whole: true }),
   date: checkDay,
   kept: createArrayCheck(checkTaskId, { min: LIMITS.minScenarios }),
@@ -765,6 +816,7 @@ const VALIDATORS = Object.freeze({
   rules: validateRules,
   tasks: validateTasks,
   buckets: validateBuckets,
+  exclusions: validateExclusions,
   manifest: validateManifest,
   selection: validateSelection,
   kept: validateKept,
@@ -809,6 +861,8 @@ module.exports = {
   validateTasks,
   validateBuckets,
   validateManifest,
+  validateExclusions,
+  LIMITS,
   validateSelection,
   validateKept,
   MIN_SELECTION_EACH,
