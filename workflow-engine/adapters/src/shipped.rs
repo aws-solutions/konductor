@@ -22,6 +22,7 @@ const COMPREHENSIVE_SEARCH: &str = include_str!("../../library/k-comprehensive-s
 const CONTEXT_GATHERING: &str = include_str!("../../library/k-context-gathering.yml");
 const PLAN: &str = include_str!("../../library/k-plan.yml");
 const PRE_CR_CRITIQUE: &str = include_str!("../../library/k-pre-cr-critique.yml");
+const TEST_COVERAGE_REVIEW: &str = include_str!("../../library/k-test-coverage-review.yml");
 const VERIFY: &str = include_str!("../../library/k-verify.yml");
 
 /// The most rows a table may have.
@@ -238,6 +239,15 @@ fn builtin_rows() -> Vec<Row> {
             text: Some(PRE_CR_CRITIQUE.to_string()),
         },
         Row {
+            stem: "k-test-coverage-review".to_string(),
+            title: "Test coverage review".to_string(),
+            summary:
+                "Find the gaps in the test coverage, plan the end-to-end and security tests for them, and say whether the work is ready for release."
+                    .to_string(),
+            waits: None,
+            text: Some(TEST_COVERAGE_REVIEW.to_string()),
+        },
+        Row {
             stem: "k-verify".to_string(),
             title: "Verification with evidence".to_string(),
             summary:
@@ -376,8 +386,8 @@ stages:
     #[test]
     fn the_builtin_table_follows_its_own_rules_and_is_in_name_order() {
         let table = Library::from_rows(builtin_rows()).expect("the builtin rows");
-        assert_eq!(table.entries().len(), 9);
-        assert!(Library::builtin().entries().len() == 9);
+        assert_eq!(table.entries().len(), 10);
+        assert!(Library::builtin().entries().len() == 10);
         let stems: Vec<_> = table.entries().iter().map(|e| e.stem.as_str()).collect();
         assert_eq!(
             stems,
@@ -390,6 +400,7 @@ stages:
                 "k-design-doc-creation",
                 "k-plan",
                 "k-pre-cr-critique",
+                "k-test-coverage-review",
                 "k-verify"
             ]
         );
