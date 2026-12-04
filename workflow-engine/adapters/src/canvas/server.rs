@@ -480,6 +480,7 @@ fn decode(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_scratch::Scratch;
 
     #[test]
     fn the_name_parameter_is_decoded_and_counted() {
@@ -645,11 +646,29 @@ mod tests {
 
     const WORKFLOW: &str = "format: konductor/1\nname: hello\nversion: 0.1.0\nintent:\n  outcome: Say hello\nstages:\n  - name: write\n    agent: k-developer\n";
 
+    /// The workflow file of a served project. It keeps the scratch folder of the project, which is removed when this is
+    /// dropped.
+    struct ServedFile {
+        path: std::path::PathBuf,
+        _dir: Scratch,
+    }
+
+    impl std::ops::Deref for ServedFile {
+        type Target = std::path::PathBuf;
+        fn deref(&self) -> &std::path::PathBuf {
+            &self.path
+        }
+    }
+
+    impl AsRef<std::path::Path> for ServedFile {
+        fn as_ref(&self) -> &std::path::Path {
+            &self.path
+        }
+    }
+
     /// A server on a scratch project, its entry, a session token, and the path of the workflow file.
-    fn served(label: &str) -> (CanvasServer, Arc<Counting>, String, std::path::PathBuf) {
-        let dir =
-            std::env::temp_dir().join(format!("canvas-server-{label}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+    fn served(label: &str) -> (CanvasServer, Arc<Counting>, String, ServedFile) {
+        let dir = Scratch::new(&format!("canvas-server-{label}"));
         std::fs::create_dir_all(dir.join("project/.konductor/workflows")).unwrap();
         std::fs::create_dir_all(dir.join("page")).unwrap();
         std::fs::write(dir.join("page/index.html"), "<html></html>").unwrap();
@@ -682,7 +701,10 @@ mod tests {
             .exchange("code", now, new_secret)
             .unwrap()
             .unwrap();
-        let file = dir.join("project/.konductor/workflows/hello.yml");
+        let file = ServedFile {
+            path: dir.join("project/.konductor/workflows/hello.yml"),
+            _dir: dir,
+        };
         (server, entry, token, file)
     }
 

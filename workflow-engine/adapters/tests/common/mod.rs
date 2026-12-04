@@ -16,10 +16,15 @@ static COUNTER: AtomicUsize = AtomicUsize::new(0);
 impl TempDir {
     pub fn new(label: &str) -> TempDir {
         let n = COUNTER.fetch_add(1, Ordering::SeqCst);
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |since| since.as_nanos());
         let path = std::env::temp_dir().join(format!(
-            "workflow-adapters-{label}-{}-{n}",
+            "workflow-adapters-{label}-{}-{n}-{nanos}",
             std::process::id()
         ));
+        // A folder of that name from an earlier run is not this test's.
+        let _ = fs::remove_dir_all(&path);
         fs::create_dir_all(&path).expect("create temp dir");
         TempDir { path }
     }
