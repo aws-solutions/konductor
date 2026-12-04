@@ -42,6 +42,8 @@ concurrency:
 jobs:
   build:
     name: Build the konductor binary
+    # Pinned to the release the noble image is built on, so the binary links
+    # against the glibc the real-server job runs it with.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
