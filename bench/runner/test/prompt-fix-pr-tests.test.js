@@ -490,9 +490,10 @@ test('#436 report and stop rule: read against #435\'s doc-ready runs; score.py c
 
 const { namedPaths, SELECTION_FIXTURE } = require('../../cap/trigger.js');
 
-test('selection tasks run on trigger-docs, which holds every file and folder the 20 #433 requests name (the requests unchanged)', () => {
+// D-380: also the three other skills whose frozen requests name files (36 of their 50 requests in all five skills).
+test('selection tasks run on trigger-docs, which holds every file and folder the frozen requests of the five file-naming skills name (the requests unchanged)', () => {
   assert.equal(SELECTION_FIXTURE, 'trigger-docs');
-  for (const s of ['design-quality-check', 'doc-accuracy-analyzer']) {
+  for (const s of ['design-quality-check', 'doc-accuracy-analyzer', 'adversarial-design-review', 'threat-modeling', 'verification']) {
     const set = JSON.parse(fs.readFileSync(path.join(__dirname, '../../baselines', s, 'selection.json'), 'utf8'));
     const dir = tmp();
     const made = writeTasks({ name: s, set, dir });
