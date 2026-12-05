@@ -205,6 +205,8 @@ describe('the Library rows of this release', () => {
   it('advertises every port that is written and every one that waits', () => {
     expect(SHIPPED_LIBRARY.map((entry) => entry.name)).toEqual([
       'library/k-adversarial-pull-request-review',
+      'library/k-code-review-workflow',
+      'library/k-codebase-analysis',
       'library/k-comprehensive-search',
       'library/k-context-gathering',
       'library/k-plan',

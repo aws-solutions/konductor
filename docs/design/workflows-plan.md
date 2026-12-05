@@ -576,9 +576,59 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   as `NOT_SUPPORTED_BY_THIS_BUILD`, run the argv checks for real, which needs `grep` on the host's PATH, and run both
   ports on the fake and the real harnesses, including a verification run whose build fails and halts before the tests.
   The golden files then gain the `Files this stage must write:` line of slice 2 and are regenerated.
-- **The ports still to write:** `k-code-review-workflow`, `k-codebase-analysis` and
-  `k-test-coverage-review` are ready to port. Each planned Library row says what it waits for: slices 4, 5, 7,
-  12 and 13, and for `k-code-cleanup` a way to hold a run to the files it may change.
+  The review-and-analysis ports are written too. `workflow-engine/library/k-code-review-workflow.yml` runs eight
+  stages, discover, categorize, review-backend, review-frontend, review-infra, consolidate, critique and report. Step
+  6, the adversarial review, is left out: that step runs nothing itself, since it forbids running the adversarial SOP
+  or spawning an agent for it, and its whole product is a note asking the orchestrator to run
+  `k-adversarial-pull-request-review` next. The orchestrator is in no agent list a stage may name, and calling another
+  workflow from a stage waits for slice 7, so the note has no recipient inside a run. The report stage writes it as a
+  file the caller can act on, carrying the diff, the pull request url and the report path that step names as inputs,
+  and keeps the SOP's own `Adversarial pass:` line for a pass that has not run, word for word, so a reader of the
+  report is told the pass is outstanding. No human gate goes with it: Step 6 asks a coordinator to run a second
+  procedure, not a person to decide anything. That step's one in-run decision survives, because skipping the pass for
+  a frontend-only review is a value of `review_type`, which every stage can read, so the report stage picks between
+  the two `Adversarial pass:` lines the SOP fixes for those cases. Step 3 runs a review skill per category and skips a
+  category with no files; no key turns a stage off, so all three review stages run every time, each reading
+  `review_type` and the category lists itself and opening its findings file with a `Review status:` line that tells
+  reviewed, skipped for no files, skipped out of scope and could not complete apart. Which categories ran reaches the
+  end on one `Categories reviewed:` line that `consolidate` writes and `critique` copies forward, because rejecting a
+  category's findings is not the same as that category not being reviewed. A MISSING category on that line also makes
+  the verdict `NEEDS FIXES` whatever the counts are, which is the port's one addition to the SOP's verdict rule and is
+  recorded in the file's header, because a category that could not be reviewed leaves the finding set incomplete. The
+  critique is the independent checker and runs on `k-architect`, with its rejection log in its own second output so a
+  rejected finding cannot be counted with the kept ones; the report runs on `k-developer`, which Step 6 names as the
+  report's owner. Step 1's ask for a `base_branch` has nobody to ask here, so the discover stage takes the SOP's own
+  unattended path and records which of the three sources the review worked from on a fixed `Diff source:` line the
+  report reads.
+  `workflow-engine/library/k-codebase-analysis.yml` runs ten `k-developer` stages, resolve, map, architecture, solid,
+  patterns, dependencies, quality, security, debt and report, one per step with nothing left out. `focus_areas` is not
+  declared: its whole purpose is to turn a section's step on or off, conditions are slice 12, and a declared param the
+  port then ignores would be a lie, so every section runs and the report's `Scope:` line reads `all`, the SOP's own
+  value for every section. What goes with the param is the SOP's own answer to a codebase too large for one pass,
+  which was to narrow the scope and run again. The SOP has each section append to `output_file` as it goes, and nine
+  stages cannot share one declared output, so each section writes its own file and the report stage assembles them
+  under exactly the headings the SOP's own steps name, in its order; what that loses is the SOP's note that several
+  runs accumulate in one `output_file`. Step 1's "MUST NOT proceed" is the port's one gate and is a check rather than
+  a sentence: the resolve stage writes a one-line status file, which is also its declared output, and an
+  `intent.accept[].run` check reads that line with `grep`, so a path that does not exist or holds no source halts the
+  run before the map stage scans nothing. The three Mermaid diagrams the SOP fixes, the module structure, the
+  component graph and the integrations, live in their stages' prompts, because the format has no key for a diagram,
+  and the report carries each block across unchanged. The SOP asks for no independent checker, so this port does not
+  split the personas the way the review port does, and every stage says it runs none of the code it reads.
+  `core/tests/library_analysis_ports.rs` holds every step of both SOPs to a stage or to a written reason, holds the
+  review findings to a checker that wrote none of them, holds each review stage to its own skill and to reading the
+  scope and writing its status line, holds the `Categories reviewed:` line to reaching the report, reads each pinned
+  report heading and each pinned rating out of the SOP that writes it rather than copying it, holds the analysis
+  refusal to a check whose status file its own stage declares, and holds each stage prompt to a golden file. The canvas
+  stub serves both ports' text for two more ready Library rows, held byte-identical to their files by their own test,
+  and the stub's ready rows are listed before its planned ones, each group by workflow name rather than by the title a
+  card shows. Each port has a row in `adapters/src/shipped.rs`, so the engine builds both files into the binary and
+  finds each as `library/<name>` and reports the rows as planned until it can read every key. Left for the engine: the
+  plan and verification ports' list without building the files in and reaching them from the lookup, for these two
+  files, including a review run with no backend files and an analysis run against a path that holds no source.
+- **The ports still to write:** `k-test-coverage-review` is ready to port. Each planned Library row says
+  what it waits for: slices 4, 5, 7, 12 and 13, and for `k-code-cleanup` a way to hold a run to the files it
+  may change.
 - **Also in this slice:** the `fallback_sop` key, so a harness with no workflows falls back to the SOP.
 
 ## Slices not in the first release
@@ -605,8 +655,8 @@ Each stub gives Adds, Needs and Demo. A full section is written when the slice i
   user confirms it. Needs 8. Demo: you can ask the agent to change a
   workflow and get a patch.
 - **11b, later ports and `fallback_sop`.** Adds the remaining SOP ports and the `fallback_sop` key. Needs 11a and slices
-  2 to 7. Demo: you can run another SOP as a workflow, and fall back to the SOP on a harness with no workflows. Six of
-  the ports are written; see [slice 11b](#slice-11b-later-sop-ports).
+  2 to 7. Demo: you can run another SOP as a workflow, and fall back to the SOP on a harness with no workflows. The
+  ports written so far are in [slice 11b](#slice-11b-later-sop-ports).
 - **12, runner-only features.** Adds `runner_options`, conditions, per-item stages, a budget and worktrees.
   Needs 4 and 6. Demo: you can cap a run's cost and isolate a stage in a worktree.
 - **13, planned keys.** Adds the [slice 13 keys](workflows-spec.md#planned-keys-slice-13). Needs 2. Demo: you can set a
