@@ -321,6 +321,6 @@ describe('the Library rows of this release', () => {
     ]);
     expect(ready).toEqual([...ready].sort());
     expect(planned).toEqual([...planned].sort());
-    expect(ready).toHaveLength(8);
+    expect(ready).toHaveLength(9);
   });
 });

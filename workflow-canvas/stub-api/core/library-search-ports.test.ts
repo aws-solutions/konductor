@@ -211,6 +211,7 @@ describe('the Library rows of this release', () => {
       'library/k-context-gathering',
       'library/k-plan',
       'library/k-pre-cr-critique',
+      'library/k-test-coverage-review',
       'library/k-verify',
       'library/k-code-cleanup',
       'library/k-design-doc-creation',

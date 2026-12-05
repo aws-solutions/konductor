@@ -10,6 +10,7 @@ import { CONTEXT_GATHERING_TEXT } from './library-context-gathering.ts';
 import { PLAN_TEXT } from './library-plan.ts';
 import { PRE_CR_CRITIQUE_TEXT } from './library-pre-cr-critique.ts';
 import { REVIEW_TEXT } from './library-review.ts';
+import { TEST_COVERAGE_REVIEW_TEXT } from './library-test-coverage-review.ts';
 import { VERIFY_TEXT } from './library-verify.ts';
 import { entriesOf, parseDocuments } from './yaml-subset.ts';
 import { checkWorkflowText } from './validator.ts';
@@ -92,6 +93,14 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
       'Critique local changes across six dimensions and decide each finding, changing no file.',
     status: 'ready',
     text: PRE_CR_CRITIQUE_TEXT,
+  },
+  {
+    name: 'library/k-test-coverage-review',
+    title: 'Test coverage review',
+    summary:
+      'Find the gaps in the test coverage, plan the end-to-end and security tests for them, and say whether the work is ready for release.',
+    status: 'ready',
+    text: TEST_COVERAGE_REVIEW_TEXT,
   },
   {
     name: 'library/k-verify',

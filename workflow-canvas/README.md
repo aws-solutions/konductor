@@ -313,6 +313,16 @@ its own adversarial step to whoever runs that recipe next, writing the inputs fo
 it to a handoff file. The analysis recipe writes each section to its own file and
 assembles them into one report at the end.
 
+`library/k-test-coverage-review` is ported the same way, from
+`agent-sops/k-test-coverage-review.sop.md`, with its text in
+[`workflow-engine/library/k-test-coverage-review.yml`](../workflow-engine/library/k-test-coverage-review.yml),
+embedded by `stub-api/core/library-test-coverage-review.ts` and held to the file
+by `stub-api/core/library-coverage-port.test.ts`. It is the one shipped recipe
+with a required parameter that carries a decision rather than a path: it will not
+plan tests without the user's own `scope_confirmed`. A run that passes anything
+other than `true` stops at the confirm stage, and a run that omits the parameter
+is a usage error.
+
 The Library lists its ready entries first and its planned ones after, each group
 by workflow name. That is the `library/<name>` id rather than the title on the
 card, so the titles a reader sees are not always in alphabetical order.

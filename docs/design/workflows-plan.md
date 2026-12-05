@@ -626,9 +626,42 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   finds each as `library/<name>` and reports the rows as planned until it can read every key. Left for the engine: the
   plan and verification ports' list without building the files in and reaching them from the lookup, for these two
   files, including a review run with no backend files and an analysis run against a path that holds no source.
-- **The ports still to write:** `k-test-coverage-review` is ready to port. Each planned Library row says
-  what it waits for: slices 4, 5, 7, 12 and 13, and for `k-code-cleanup` a way to hold a run to the files it
-  may change.
+  The coverage port is written too. `workflow-engine/library/k-test-coverage-review.yml` runs seven stages,
+  discover, coverage, confirm, e2e-strategy, security-tests, report and present, one per step of
+  `agent-sops/k-test-coverage-review.sop.md` with nothing left out. Step 3's scope confirmation reaches a stage
+  because the SOP gives an unattended caller its own path through it: a `scope_confirmed` the user set authorises
+  the planning for whatever gaps the analysis finds, and the SOP's own text requires a parallel or unattended
+  caller to set it, because the prompt has nobody to answer it. A run of this workflow is that caller, so the param
+  is required, its description says the value must be the user's own answer, and the confirm stage writes a status
+  line that an `intent.accept[].run` check reads, so a run nobody authorised halts before any planning rather than
+  carrying on past a sentence a later stage would have to believe. The human decision is kept as a precondition of
+  the run instead of a pause inside it. Two of Step 3's other paths are not taken and neither is a gate: `dry_run`
+  ends the run at that step, which needs a key for ending a run early, and the counts it would report are what the
+  discover stage writes anyway; `scope_declined` turns Step 4 off and nothing else, which needs conditions, and
+  because the SOP still runs Steps 5 to 7 on that path while `scope_confirmed` is required here, a caller who
+  declined the planning reaches neither the security test plan nor the report through this port. Neither param is
+  declared. Step 1's
+  "MUST NOT proceed" is the port's second check, on the same pattern. Three stages name the skill their step
+  delegates to, `test-coverage-analysis`, `e2e-test-strategy` and `security-test-generation`, and each is told to
+  pass the paths the SOP hands it so that none searches its own defaults or stops for a path it already has. The
+  security skill can write a task list and defer the real test content to a person; the SOP will not have that
+  counted as a clean pass, so the stage writes its quality gate on one fixed `Security findings:` line that says
+  NOT EVALUATED in that case and never zero, and the report and the presenting stage both read it as a critical
+  gap. Step 7 produces no artifact of its own, since the report already carries the recommendation, so that stage
+  declares no output, as the critique port's own presenting stage does. The discovery is a directory scan and goes
+  to `k-developer`; everything after it goes to `k-quality-assurance`, whose own welcome list offers this
+  procedure. `core/tests/library_coverage_port.rs` holds every step to a stage, holds the port to declaring no
+  param it reads nothing with, holds both refusals to a check whose status file its own stage declares, holds the
+  authorisation to being read off the run rather than set by a stage, holds the unevaluated security pass to never
+  reading as a clean one, reads each pinned report heading out of the SOP that writes it, and holds each stage
+  prompt to a golden file. The canvas stub serves the port's text for one more ready Library row, held byte-identical
+  to its file by its own test, and the port has a row in `adapters/src/shipped.rs`, so the engine builds the file into
+  the binary and finds it as `library/<name>` and reports the row as planned until it can read every key. Left for the
+  engine: the other ports' list without building the file in and reaching it from the lookup, for this file, including
+  a run whose `scope_confirmed` is `false` and one whose security skill writes only a task list.
+- **The ports still to write:** none. Every SOP that is a workflow, needs no later slice and can be held to
+  what it changes is ported. Each planned Library row says what it waits for: slices 4, 5, 7, 12 and 13, and
+  for `k-code-cleanup` a way to hold a run to the files it may change.
 - **Also in this slice:** the `fallback_sop` key, so a harness with no workflows falls back to the SOP.
 
 ## Slices not in the first release
