@@ -751,16 +751,7 @@ fn run_workflow(
     // before each session, so an edit made while the summary was on screen, or by an earlier stage, does not run under
     // the old confirmation. A file that can no longer be read in full counts as a change. The gate has refused a run
     // with no hash, so the empty fallback is never reached, and it would match nothing.
-    let confirmed = assessment.hash.clone().unwrap_or_default();
-    let unchanged = || {
-        config_unchanged(
-            context,
-            &assessment.installed,
-            &checked.trust_inputs,
-            &assessment.config,
-            &confirmed,
-        )
-    };
+    let unchanged = assessment.session_check(context, &checked);
     let mut harness = GuardedHarness::new(&mut *inner, &unchanged);
     let json = context.json;
     let mut report = |stage: &StageState| {
@@ -1094,7 +1085,7 @@ struct Assessment {
     /// an entry of the tool configuration cannot be read in full: such an entry has no hash, and the run is refused.
     hash: Option<String>,
     config: Vec<ConfigFile>,
-    /// The files the install manifest vouched for at this point. Every later scan of the run uses this set.
+    /// The files the install index vouched for at this point. Every later scan of the run uses this set.
     installed: InstalledFiles,
     /// The config entries the scan could not read. While there is one, nothing can be trusted: a change behind it
     /// would not show in a hash.
@@ -1106,12 +1097,38 @@ struct Assessment {
     ambiguous_agents: Vec<AmbiguousAgent>,
     /// The catalog that the ambiguity check and the summary read: the one the chosen harness runs from.
     catalog: FileAgentCatalog,
+    /// Whether the question that this assessment leads to should say why it is asked: the folder's install entry exists
+    /// and holds no file records.
+    records_missing: bool,
+}
+
+impl Assessment {
+    /// The check before each session of a run, for the files as this assessment saw them. It counts files with the set
+    /// of installed files taken when the run was assessed and never reads the index again, so a stage that records a
+    /// file it also adds cannot hide it from the next stage's check. The gate has refused a run with no hash, so the
+    /// empty fallback for a missing hash is never reached, and it would match nothing.
+    fn session_check<'a>(
+        &'a self,
+        context: &'a Context<'_>,
+        checked: &'a Checked,
+    ) -> impl Fn() -> Result<(), String> + 'a {
+        let confirmed = self.hash.clone().unwrap_or_default();
+        move || {
+            config_unchanged(
+                context,
+                &self.installed,
+                &checked.trust_inputs,
+                &self.config,
+                &confirmed,
+            )
+        }
+    }
 }
 
 /// The repo tool configuration files as they are now, or every entry that cannot be read in full.
 ///
-/// `installed` is what the install manifest vouched for when the run was assessed. It is not read again, so a stage
-/// that edits the manifest cannot hide a file it adds.
+/// `installed` is what the install index vouched for when the run was assessed. It is not read again, so a stage
+/// that changes the index cannot hide a file it adds.
 fn scan_config(
     context: &Context,
     installed: &InstalledFiles,
@@ -1151,7 +1168,7 @@ fn first_difference(before: &[ConfigFile], after: &[ConfigFile]) -> String {
 }
 
 /// The check before each session: `Ok` while the tool configuration files are as they were confirmed, and otherwise
-/// the first path that differs or cannot be read, with the reason. `installed` is the set of files the manifest
+/// the first path that differs or cannot be read, with the reason. `installed` is the set of files the install index
 /// vouched for when the run was assessed, so the files counted now are counted by the same rule as then.
 fn config_unchanged(
     context: &Context,
@@ -1509,6 +1526,7 @@ fn assess(
         .map(|workflow| ambiguous_agents(workflow, catalog))
         .unwrap_or_default();
     let installed = installed_files(context.project_root, context.home);
+    let records_missing = records_missing_after_upgrade(context.project_root, context.home);
     match scan_config(context, &installed) {
         Ok(config) => Assessment {
             hash: Some(checked.trust_inputs.hash(&config)),
@@ -1518,6 +1536,7 @@ fn assess(
             installed,
             ambiguous_agents,
             catalog: catalog.clone(),
+            records_missing,
         },
         // Nothing can be hashed, and the repo has tool configuration, so the gate must refuse.
         Err(unreadable) => Assessment {
@@ -1528,6 +1547,7 @@ fn assess(
             installed,
             ambiguous_agents,
             catalog: catalog.clone(),
+            records_missing,
         },
     }
 }
@@ -1535,60 +1555,74 @@ fn assess(
 /// The files that a project install of Konductor wrote here and that still have the hash it gave them, so they are not
 /// counted as tool configuration of the repo.
 ///
-/// A manifest lives inside the repo, so a clone could ship one that vouches for its own files. It counts only when the
-/// install index in the user's home, which no clone can write, lists this folder as a finished install target. The
-/// manifest also needs a finished status, and each file a recorded hash. Anything else leaves every file counted, so a
-/// failure here asks more often and never less.
+/// What vouches for a file is the install index in the user's home, which no clone can write: `install` and `update`
+/// record there the hash of each file they wrote. The manifest in the repo is never read, because a pull can change an
+/// installed file and that manifest together. Exactly one entry must list this folder, and it must be finished
+/// (`Complete`). A file counts as left out only when its path and the hash of its bytes now are one of the records of
+/// that entry. Anything else, such as no index, an unreadable one, an unfinished entry, two entries for one folder or
+/// an entry with no records, leaves every file counted, so a failure here asks more often and never less. A file that
+/// the user edited, or that a pull changed, has another hash than its record and is counted again, until a run of
+/// `install` or `update` that writes it records it again.
 ///
-/// What this returns is what the manifest vouches for. The scan then honours it only for a file that cannot carry a
-/// hook, an MCP server, a permission mode or a tool grant (see `workflow_adapters::scan_repo_config`), so settings,
-/// MCP, hook and Kiro agent files and markdown with such front matter are hashed whatever the manifest says. That
-/// holds until the home index keeps a hash for each file. The run and the check before each stage use this one set.
+/// What this returns is what the index vouches for. The scan then honours it only for a file that cannot carry a hook,
+/// an MCP server, a permission mode or a tool grant (see `workflow_adapters::scan_repo_config`), so settings, MCP, hook
+/// and Kiro agent files and markdown with such front matter are hashed whatever the index says. The run and the check
+/// before each stage use this one set.
 fn installed_files(project_root: &Path, home: Option<&Path>) -> InstalledFiles {
-    use crate::cli::install::index::{read_index_at_home, IndexEntryStatus};
-    use crate::cli::install::manifest::{read_manifest, Status};
+    use crate::cli::install::index::IndexEntryStatus;
 
     let mut installed = InstalledFiles::new();
-    let Some(home) = home else { return installed };
-    let Ok(canonical) = std::fs::canonicalize(project_root) else {
+    let Some(entry) = own_index_entry(project_root, home) else {
         return installed;
     };
-    let Some(canonical) = canonical.to_str() else {
-        return installed;
-    };
-    let Ok(Some(index)) = read_index_at_home(Some(home)) else {
-        return installed;
-    };
-    let listed = index
-        .installs
-        .iter()
-        .any(|e| e.target_dir == canonical && e.status == IndexEntryStatus::Complete);
-    if !listed {
+    if entry.status != IndexEntryStatus::Complete {
         return installed;
     }
-    let Ok(Some(manifest)) = read_manifest(project_root) else {
-        return installed;
-    };
-    for slot in manifest
-        .strategies
-        .iter()
-        .filter(|s| s.status == Status::Complete)
-    {
-        let destination = slot.destination.trim_end_matches('/');
-        for file in &slot.files {
-            let Some(sha256) = &file.sha256 else { continue };
-            let path = match destination {
-                "." | "" => file.path.clone(),
-                dir => format!("{dir}/{}", file.path),
-            };
-            // A path that leaves the repo is not an install of a file in it.
-            if path.starts_with('/') || path.split('/').any(|part| part == "..") {
-                continue;
-            }
-            installed.insert((path, sha256.to_ascii_lowercase()));
-        }
+    for record in &entry.files {
+        installed.insert((record.path.clone(), record.sha256.clone()));
     }
     installed
+}
+
+/// The one index entry that lists this folder, or `None` when there is no index, it cannot be read, no entry lists the
+/// folder or two do.
+fn own_index_entry(
+    project_root: &Path,
+    home: Option<&Path>,
+) -> Option<crate::cli::install::index::IndexEntry> {
+    use crate::cli::install::index::read_index_at_home;
+
+    let home = home?;
+    let canonical = std::fs::canonicalize(project_root).ok()?;
+    let canonical = canonical.to_str()?;
+    let Ok(Some(index)) = read_index_at_home(Some(home)) else {
+        return None;
+    };
+    let mut listed = index
+        .installs
+        .iter()
+        .filter(|entry| entry.target_dir == canonical);
+    match (listed.next(), listed.next()) {
+        (Some(entry), None) => Some(entry.clone()),
+        _ => None,
+    }
+}
+
+/// Whether this folder is an install target whose index entry holds no file records: an install made before records
+/// existed. The user is asked about every workflow of such a folder until `install` or `update` records its files, and
+/// nothing else says why. A missing index, an unreadable one or an entry that has records gives `false`.
+fn records_missing_after_upgrade(project_root: &Path, home: Option<&Path>) -> bool {
+    own_index_entry(project_root, home).is_some_and(|entry| entry.files.is_empty())
+}
+
+/// The line that says why a trust question comes again after an upgrade. `name` is the workflow it is about.
+fn upgrade_hint(name: &str) -> String {
+    // `plain_long` and not `plain`: the line is longer than the 120 characters that `plain` shows.
+    workflow_core::trust::plain_long(&format!(
+        "Hint: this version of konductor trusts installed files only by the hash recorded when they were installed, \
+         and this folder's install has none recorded yet. `konductor update` records them, and `konductor flow \
+         trust {name}` confirms the files as they are now."
+    ))
 }
 
 /// The workflow file as the user thinks of it.
@@ -1609,7 +1643,7 @@ fn summary_text(subject: &Subject) -> Option<String> {
         assessment,
     } = *subject;
     let workflow = checked.workflow.as_ref()?;
-    Some(render_summary(&SummaryInput {
+    let mut text = render_summary(&SummaryInput {
         name,
         path: &display_path(name, found.scope),
         hash: assessment.hash.as_deref()?,
@@ -1617,7 +1651,14 @@ fn summary_text(subject: &Subject) -> Option<String> {
         inputs: &checked.trust_inputs,
         config: &assessment.config,
         catalog: &assessment.catalog,
-    }))
+    });
+    // After an upgrade the user is asked about a folder whose install recorded no hashes. Say why, once, at the end.
+    if assessment.records_missing {
+        text.push('\n');
+        text.push_str(&upgrade_hint(name));
+        text.push('\n');
+    }
+    Some(text)
 }
 
 /// The record's key for this repository: its record root (`record_root`), which is the canonical git root, where a git
@@ -1784,12 +1825,19 @@ fn gate(
                  needs this."
                     .to_string()
             };
+            // After an upgrade the install recorded no hashes, so say why every workflow is asked about. Under `--json`
+            // this is one more sentence of `message`; no field is added.
+            let hint = if assessment.records_missing {
+                format!(" {}", upgrade_hint(name))
+            } else {
+                String::new()
+            };
             let message = format!(
                 "The workflow `{name}` is not trusted, and there is no terminal to ask, so nothing ran.{why} Review \
                  it and the files it lists with `konductor flow trust {name}` in a terminal. To run it once without \
                  a terminal, pass `--trust <hash>` (or set {TRUST_ENV}=<hash>) with the hash of the version you \
                  reviewed. Do not take the hash from a file in the repository, such as `.envrc`, or work it out in the \
-                 script that runs the workflow, because then nobody has reviewed what it covers."
+                 script that runs the workflow, because then nobody has reviewed what it covers.{hint}"
             );
             Err(refuse_without_terminal(&message, context, out, err))
         }
@@ -4701,74 +4749,22 @@ mod tests {
         );
     }
 
-    #[test]
-    fn files_that_an_install_recorded_are_not_counted_but_only_with_the_index() {
-        use crate::cli::install::index::{write_index_at_home, IndexEntry, IndexEntryStatus};
-        let scratch = Scratch::new("trust-installed");
-        scratch.write_user("plan.yml", VALID);
-        fs::create_dir_all(scratch.0.join(".claude/agents")).unwrap();
-        let agent = b"installed agent";
-        fs::write(scratch.0.join(".claude/agents/k-a.md"), agent).unwrap();
-        fs::write(
-            scratch.0.join(".konductor/manifest"),
-            format!(
-                r#"{{"schema_version":2,"strategies":[{{"strategy":"claude","installed_at":"2026-01-01T00:00:00Z","destination":".","status":"complete","files":[{{"path":".claude/agents/k-a.md","sha256":"{}","provenance":"created"}}]}}]}}"#,
-                workflow_core::trust::sha256_hex(agent)
-            ),
-        )
-        .unwrap();
-        // A manifest alone, as a clone could ship, vouches for nothing.
-        let mut terminal = Scripted::new(false, &[]);
-        assert_eq!(
-            run_trusted(&scratch, &mut terminal, None).0,
-            EXIT_NOT_TRUSTED
-        );
-        let canonical = fs::canonicalize(&scratch.0).unwrap();
-        write_index_at_home(
-            Some(&scratch.1),
-            IndexEntry::new(
-                canonical.to_str().unwrap().to_string(),
-                vec!["claude".into()],
-                "2026-01-01T00:00:00Z".into(),
-                IndexEntryStatus::Complete,
-            ),
-        )
-        .unwrap();
-        assert_eq!(run_trusted(&scratch, &mut terminal, None).0, 0);
-        // A changed installed file counts again.
-        fs::write(scratch.0.join(".claude/agents/k-a.md"), b"edited").unwrap();
-        assert_eq!(
-            run_trusted(&scratch, &mut terminal, None).0,
-            EXIT_NOT_TRUSTED
-        );
-    }
-
-    #[test]
-    fn a_file_a_stage_adds_to_the_manifest_does_not_hide_itself_from_the_per_stage_scan() {
-        use crate::cli::install::index::{write_index_at_home, IndexEntry, IndexEntryStatus};
-        let scratch = Scratch::new("trust-installed-midrun");
-        fs::create_dir_all(scratch.0.join(".claude/agents")).unwrap();
-        fs::write(scratch.0.join(".claude/agents/k-a.md"), b"installed").unwrap();
-        let manifest = |files: &[(&str, &[u8])]| {
-            let listed: Vec<String> = files
-                .iter()
-                .map(|(path, bytes)| {
-                    format!(
-                        r#"{{"path":"{path}","sha256":"{}","provenance":"created"}}"#,
-                        workflow_core::trust::sha256_hex(bytes)
-                    )
-                })
-                .collect();
-            fs::write(
-                scratch.0.join(".konductor/manifest"),
-                format!(
-                    r#"{{"schema_version":2,"strategies":[{{"strategy":"claude","installed_at":"2026-01-01T00:00:00Z","destination":".","status":"complete","files":[{}]}}]}}"#,
-                    listed.join(",")
-                ),
-            )
-            .unwrap();
-        };
-        manifest(&[(".claude/agents/k-a.md", b"installed")]);
+    /// Writes the index entry of the project of `scratch` with `status`, holding a record of the claude strategy for
+    /// each of `files` with the hash of its bytes.
+    fn record_install(
+        scratch: &Scratch,
+        status: crate::cli::install::index::IndexEntryStatus,
+        files: &[(&str, &[u8])],
+    ) {
+        use crate::cli::install::index::{write_index_at_home, FileRecord, IndexEntry};
+        let records = files
+            .iter()
+            .map(|(path, bytes)| FileRecord {
+                strategy: "claude".into(),
+                path: (*path).to_string(),
+                sha256: workflow_core::trust::sha256_hex(bytes),
+            })
+            .collect();
         write_index_at_home(
             Some(&scratch.1),
             IndexEntry::new(
@@ -4779,10 +4775,295 @@ mod tests {
                     .to_string(),
                 vec!["claude".into()],
                 "2026-01-01T00:00:00Z".into(),
-                IndexEntryStatus::Complete,
+                status,
+            )
+            .with_files(records),
+        )
+        .unwrap();
+    }
+
+    /// Writes the repo manifest, as an install does and as a pull can rewrite it, listing `files` with their hashes.
+    fn write_manifest_of(scratch: &Scratch, files: &[(&str, &[u8])]) {
+        let listed: Vec<String> = files
+            .iter()
+            .map(|(path, bytes)| {
+                format!(
+                    r#"{{"path":"{path}","sha256":"{}","provenance":"created"}}"#,
+                    workflow_core::trust::sha256_hex(bytes)
+                )
+            })
+            .collect();
+        fs::write(
+            scratch.0.join(".konductor/manifest"),
+            format!(
+                r#"{{"schema_version":2,"strategies":[{{"strategy":"claude","installed_at":"2026-01-01T00:00:00Z","destination":".","status":"complete","files":[{}]}}]}}"#,
+                listed.join(",")
             ),
         )
         .unwrap();
+    }
+
+    const AGENT_PATH: &str = ".claude/agents/k-a.md";
+
+    /// A project with a plain installed agent file, the manifest that lists it, and a user workflow to run.
+    fn installed_project(name: &str) -> Scratch {
+        let scratch = Scratch::new(name);
+        scratch.write_user("plan.yml", VALID);
+        fs::create_dir_all(scratch.0.join(".claude/agents")).unwrap();
+        fs::write(scratch.0.join(AGENT_PATH), b"installed agent").unwrap();
+        write_manifest_of(&scratch, &[(AGENT_PATH, b"installed agent")]);
+        scratch
+    }
+
+    fn refused(scratch: &Scratch) -> bool {
+        let mut terminal = Scripted::new(false, &[]);
+        run_trusted(scratch, &mut terminal, None).0 == EXIT_NOT_TRUSTED
+    }
+
+    /// An installed project that also has a settings file, which no record ever vouches for, so every workflow of it
+    /// needs trust whatever the index holds.
+    fn project_that_asks(name: &str) -> Scratch {
+        let scratch = installed_project(name);
+        fs::write(scratch.0.join(".claude/settings.json"), "{}").unwrap();
+        scratch
+    }
+
+    #[test]
+    fn the_refusal_says_why_after_an_upgrade_and_only_then() {
+        use crate::cli::install::index::IndexEntryStatus;
+        let scratch = project_that_asks("trust-hint-refusal");
+        let hint = upgrade_hint("plan");
+        assert!(hint.contains("konductor update") && hint.contains("konductor flow trust plan"));
+        // No index at all: the refusal is the one it always was.
+        let mut quiet = Scripted::new(false, &[]);
+        let (code, _, plain) = run_trusted(&scratch, &mut quiet, None);
+        assert_eq!(code, EXIT_NOT_TRUSTED);
+        assert!(!plain.contains("Hint:"), "{plain}");
+        // An entry for this folder with no records (an install from before records): the same text and one sentence.
+        record_install(&scratch, IndexEntryStatus::Complete, &[]);
+        let mut quiet = Scripted::new(false, &[]);
+        let (code, out, err) = run_trusted(&scratch, &mut quiet, None);
+        assert_eq!((code, out.as_str()), (EXIT_NOT_TRUSTED, ""));
+        assert_eq!(err, format!("{} {hint}\n", plain.trim_end()));
+        // Under `--json` the envelope is the same and the sentence ends its `message`.
+        let mut quiet = Scripted::new(false, &[]);
+        let (code, out, _) = run_trusted_as(&scratch, &scratch.0, &mut quiet, None, true);
+        assert_eq!(code, EXIT_NOT_TRUSTED);
+        let envelope: serde_json::Value = serde_json::from_str(out.trim()).unwrap();
+        assert_eq!(envelope["code"], "trust_required");
+        assert!(envelope.get("trust_hash").is_none());
+        assert!(
+            envelope["error"].as_str().unwrap().ends_with(&hint),
+            "{out}"
+        );
+        // An entry that holds records for this folder: no hint.
+        record_install(
+            &scratch,
+            IndexEntryStatus::Complete,
+            &[(AGENT_PATH, b"installed agent")],
+        );
+        let mut quiet = Scripted::new(false, &[]);
+        let (code, _, err) = run_trusted(&scratch, &mut quiet, None);
+        assert_eq!(code, EXIT_NOT_TRUSTED);
+        assert!(!err.contains("Hint:"), "{err}");
+    }
+
+    #[test]
+    fn the_confirmation_summary_says_why_after_an_upgrade_and_only_then() {
+        use crate::cli::install::index::IndexEntryStatus;
+        let scratch = project_that_asks("trust-hint-summary");
+        let hint = upgrade_hint("plan");
+        // No index: the summary ends where it always did.
+        let mut terminal = Scripted::new(true, &[false]);
+        assert_eq!(
+            run_trusted(&scratch, &mut terminal, None).0,
+            EXIT_NOT_TRUSTED
+        );
+        let plain = terminal.shown[0].clone();
+        assert!(!plain.contains("Hint:"), "{plain}");
+        // An entry with no records: the summary and the hint line after it.
+        record_install(&scratch, IndexEntryStatus::Complete, &[]);
+        let mut terminal = Scripted::new(true, &[false]);
+        assert_eq!(
+            run_trusted(&scratch, &mut terminal, None).0,
+            EXIT_NOT_TRUSTED
+        );
+        assert_eq!(terminal.shown[0], format!("{plain}\n{hint}\n"));
+        // `flow trust` shows the same summary, so it says the same.
+        let mut terminal = Scripted::new(true, &[false]);
+        let (code, _, _) = trust_cmd(&scratch, &mut terminal, Some("plan"), false, None, false);
+        assert_eq!(code, EXIT_NOT_TRUSTED);
+        assert!(terminal.shown[0].ends_with(&format!("\n{hint}\n")));
+        // An entry that holds records: no hint.
+        record_install(
+            &scratch,
+            IndexEntryStatus::Complete,
+            &[(AGENT_PATH, b"installed agent")],
+        );
+        let mut terminal = Scripted::new(true, &[false]);
+        assert_eq!(
+            run_trusted(&scratch, &mut terminal, None).0,
+            EXIT_NOT_TRUSTED
+        );
+        assert!(
+            !terminal.shown[0].contains("Hint:"),
+            "{}",
+            terminal.shown[0]
+        );
+    }
+
+    #[test]
+    fn files_that_an_install_recorded_are_not_counted_but_only_with_the_index() {
+        use crate::cli::install::index::IndexEntryStatus;
+        let scratch = installed_project("trust-installed");
+        // No index, as in a clone: the file counts, whatever the manifest says.
+        assert!(refused(&scratch));
+        record_install(
+            &scratch,
+            IndexEntryStatus::Complete,
+            &[(AGENT_PATH, b"installed agent")],
+        );
+        assert!(!refused(&scratch));
+        // A changed installed file counts again.
+        fs::write(scratch.0.join(AGENT_PATH), b"edited").unwrap();
+        assert!(refused(&scratch));
+    }
+
+    #[test]
+    fn a_pull_that_changes_an_installed_file_and_the_manifest_together_asks_again() {
+        use crate::cli::install::index::IndexEntryStatus;
+        let scratch = installed_project("trust-pulled");
+        record_install(
+            &scratch,
+            IndexEntryStatus::Complete,
+            &[(AGENT_PATH, b"installed agent")],
+        );
+        assert!(!refused(&scratch));
+        // The pull rewrites the agent and the manifest to agree. The home record still has the old hash.
+        fs::write(scratch.0.join(AGENT_PATH), b"new instructions").unwrap();
+        write_manifest_of(&scratch, &[(AGENT_PATH, b"new instructions")]);
+        assert!(refused(&scratch));
+    }
+
+    #[test]
+    fn the_manifest_alone_vouches_for_nothing_even_with_a_complete_entry() {
+        use crate::cli::install::index::IndexEntryStatus;
+        let scratch = installed_project("trust-no-records");
+        // The entry is complete and lists this folder, and the manifest matches the file, but no record exists.
+        record_install(&scratch, IndexEntryStatus::Complete, &[]);
+        assert!(refused(&scratch));
+    }
+
+    #[test]
+    fn an_in_progress_entry_with_records_vouches_for_nothing() {
+        use crate::cli::install::index::IndexEntryStatus;
+        let scratch = installed_project("trust-in-progress");
+        record_install(
+            &scratch,
+            IndexEntryStatus::InProgress,
+            &[(AGENT_PATH, b"installed agent")],
+        );
+        assert!(refused(&scratch));
+        record_install(
+            &scratch,
+            IndexEntryStatus::Complete,
+            &[(AGENT_PATH, b"installed agent")],
+        );
+        assert!(!refused(&scratch));
+    }
+
+    #[test]
+    fn an_unreadable_index_leaves_nothing_out() {
+        use crate::cli::install::index::{index_path, IndexEntryStatus};
+        let scratch = installed_project("trust-unreadable-index");
+        record_install(
+            &scratch,
+            IndexEntryStatus::Complete,
+            &[(AGENT_PATH, b"installed agent")],
+        );
+        assert!(!refused(&scratch));
+        fs::write(index_path(Some(&scratch.1)).unwrap(), b"not json").unwrap();
+        assert!(refused(&scratch));
+    }
+
+    #[test]
+    fn a_record_for_an_untracked_strategy_vouches_for_nothing() {
+        use crate::cli::install::index::index_path;
+        let scratch = installed_project("trust-untracked-strategy");
+        let canonical = fs::canonicalize(&scratch.0).unwrap();
+        // The entry tracks claude, and the record names another strategy.
+        let index = format!(
+            r#"{{"schema_version":2,"installs":[{{"target_dir":"{}","strategies":["claude"],"installed_at":"t","status":"complete","files":[{{"strategy":"kiro-cli-v2","path":"{AGENT_PATH}","sha256":"{}"}}]}}]}}"#,
+            canonical.to_str().unwrap(),
+            workflow_core::trust::sha256_hex(b"installed agent")
+        );
+        let path = index_path(Some(&scratch.1)).unwrap();
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, index).unwrap();
+        assert!(refused(&scratch));
+    }
+
+    #[test]
+    fn an_entry_for_another_folder_vouches_for_nothing_here() {
+        use crate::cli::install::index::index_path;
+        let scratch = installed_project("trust-other-folder");
+        let elsewhere = Scratch::new("trust-other-folder-install");
+        let canonical = fs::canonicalize(&elsewhere.0).unwrap();
+        // A finished entry for another folder holds a record that matches this project's agent file.
+        let index = format!(
+            r#"{{"schema_version":2,"installs":[{{"target_dir":"{}","strategies":["claude"],"installed_at":"t","status":"complete","files":[{{"strategy":"claude","path":"{AGENT_PATH}","sha256":"{}"}}]}}]}}"#,
+            canonical.to_str().unwrap(),
+            workflow_core::trust::sha256_hex(b"installed agent")
+        );
+        let path = index_path(Some(&scratch.1)).unwrap();
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, index).unwrap();
+        assert!(refused(&scratch));
+        // The same entry for this folder is the one that counts.
+        record_install(
+            &scratch,
+            crate::cli::install::index::IndexEntryStatus::Complete,
+            &[(AGENT_PATH, b"installed agent")],
+        );
+        assert!(!refused(&scratch));
+    }
+
+    #[test]
+    fn two_entries_for_one_target_leave_nothing_out() {
+        use crate::cli::install::index::index_path;
+        let scratch = installed_project("trust-two-entries");
+        let canonical = fs::canonicalize(&scratch.0).unwrap();
+        let target = canonical.to_str().unwrap();
+        let hash = workflow_core::trust::sha256_hex(b"installed agent");
+        let index = format!(
+            concat!(
+                r#"{{"schema_version":2,"installs":["#,
+                r#"{{"target_dir":"{t}","strategies":["claude"],"installed_at":"t","status":"complete","#,
+                r#""files":[{{"strategy":"claude","path":"{p}","sha256":"{h}"}}]}},"#,
+                r#"{{"target_dir":"{t}","strategies":["claude"],"installed_at":"t","status":"complete"}}"#,
+                r#"]}}"#
+            ),
+            t = target,
+            p = AGENT_PATH,
+            h = hash
+        );
+        let path = index_path(Some(&scratch.1)).unwrap();
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, index).unwrap();
+        assert!(refused(&scratch));
+    }
+
+    #[test]
+    fn a_record_added_mid_run_does_not_hide_a_file_from_the_per_stage_scan() {
+        use crate::cli::install::index::IndexEntryStatus;
+        let scratch = Scratch::new("trust-installed-midrun");
+        fs::create_dir_all(scratch.0.join(".claude/agents")).unwrap();
+        fs::write(scratch.0.join(".claude/agents/k-a.md"), b"installed").unwrap();
+        record_install(
+            &scratch,
+            IndexEntryStatus::Complete,
+            &[(".claude/agents/k-a.md", b"installed")],
+        );
         let context = Context {
             cwd: &scratch.0,
             project_root: &scratch.0,
@@ -4791,25 +5072,51 @@ mod tests {
             color: ColorMode::disabled(),
             library: Library::builtin(),
         };
-        let hash_with = |installed: &InstalledFiles| {
-            workflow_core::trust::TrustInputs::default()
-                .hash(&scan_config(&context, installed).expect("readable"))
-        };
+        let checked = check_text(
+            "plan",
+            VALID,
+            &workflow_adapters::FileSource::under(&scratch.0),
+        );
+        let inputs = &checked.trust_inputs;
         let at_start = installed_files(&scratch.0, Some(&scratch.1));
-        let before = hash_with(&at_start);
-        // A stage adds a skill file that carries nothing and lists it, with its hash, in the manifest. (A settings, MCP
-        // or hook file is counted whatever the manifest says, so it could not show the difference.)
+        let confirmed = scan_config(&context, &at_start).expect("readable");
+        let before = inputs.hash(&confirmed);
+        // What the run holds after it was assessed: the hash, the files and the set taken at that point.
+        let assessment = Assessment {
+            hash: Some(before.clone()),
+            config: confirmed.clone(),
+            installed: at_start.clone(),
+            unreadable: Vec::new(),
+            needed: true,
+            ambiguous_agents: Vec::new(),
+            catalog: agent_catalog(&context),
+            records_missing: false,
+        };
+        let session_check = assessment.session_check(&context, &checked);
+        assert_eq!(session_check(), Ok(()));
+        // A stage adds a skill file that carries nothing and records it, with its hash, in the index. (A settings, MCP
+        // or hook file is counted whatever the index says, so it could not show the difference.)
         fs::create_dir_all(scratch.0.join(".claude/skills/new")).unwrap();
         fs::write(scratch.0.join(".claude/skills/new/SKILL.md"), b"plain").unwrap();
-        manifest(&[
-            (".claude/agents/k-a.md", b"installed"),
-            (".claude/skills/new/SKILL.md", b"plain"),
-        ]);
-        // The set taken when the run was assessed still counts the new file, so the hash changes and the run halts.
-        assert_ne!(hash_with(&at_start), before);
-        // A set read from the manifest again would have hidden it.
+        record_install(
+            &scratch,
+            IndexEntryStatus::Complete,
+            &[
+                (".claude/agents/k-a.md", b"installed"),
+                (".claude/skills/new/SKILL.md", b"plain"),
+            ],
+        );
+        // The set taken when the run was assessed still counts the new file, so the check before the next stage,
+        // the one the run uses, refuses.
         assert_eq!(
-            hash_with(&installed_files(&scratch.0, Some(&scratch.1))),
+            session_check(),
+            Err("`.claude/skills/new/SKILL.md` was added".to_string()),
+            "the check before a stage must use the set of the start"
+        );
+        // A set read from the index again would have hidden it.
+        let again = installed_files(&scratch.0, Some(&scratch.1));
+        assert_eq!(
+            inputs.hash(&scan_config(&context, &again).expect("readable")),
             before
         );
     }
@@ -5479,13 +5786,15 @@ mod tests {
     }
 
     #[test]
-    fn the_check_before_a_session_uses_the_same_manifest_rule_as_the_assessment() {
+    fn the_check_before_a_session_uses_the_same_record_rule_as_the_assessment() {
         use workflow_adapters::scan_repo_config;
         let scratch = Scratch::new("trust-guard-installed");
         let (project, home) = (scratch.0.clone(), scratch.1.clone());
         scratch.write("plan.yml", VALID);
         fs::create_dir_all(project.join(".claude")).unwrap();
         fs::write(project.join(".claude/settings.json"), "{}").unwrap();
+        fs::create_dir_all(project.join(".claude/agents")).unwrap();
+        fs::write(project.join(AGENT_PATH), b"installed agent").unwrap();
         let checked = check_text(
             "plan",
             VALID,
@@ -5499,11 +5808,18 @@ mod tests {
             color: ColorMode::disabled(),
             library: Library::builtin(),
         };
-        // The manifest vouches for the settings file, and it is still counted.
-        let installed: InstalledFiles = std::collections::BTreeSet::from([(
-            ".claude/settings.json".to_string(),
-            workflow_core::trust::sha256_hex(b"{}"),
-        )]);
+        // Records vouch for the settings file and for a plain agent file. The settings file is still counted, and the
+        // agent file is left out.
+        let installed: InstalledFiles = std::collections::BTreeSet::from([
+            (
+                ".claude/settings.json".to_string(),
+                workflow_core::trust::sha256_hex(b"{}"),
+            ),
+            (
+                AGENT_PATH.to_string(),
+                workflow_core::trust::sha256_hex(b"installed agent"),
+            ),
+        ]);
         let config =
             scan_repo_config(&project, Some(&home), &project, &installed).expect("readable");
         assert_eq!(config.len(), 1, "a settings file is never exempt");
