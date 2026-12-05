@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
   CREATE_UNAVAILABLE,
   LIBRARY_UNAVAILABLE,
-  LIVE_PROGRESS_UNAVAILABLE,
+  LIVE_OUTPUT_UNAVAILABLE,
   createReasonOf,
   libraryReasonsOf,
-  liveProgressReasonOf,
+  liveOutputReasonOf,
   serves,
 } from './capabilities';
 
@@ -79,9 +79,9 @@ describe('createReasonOf', () => {
   });
 });
 
-describe('liveProgressReasonOf', () => {
+describe('liveOutputReasonOf', () => {
   it('gives the reason only when getRunEvents is not served', () => {
-    expect(liveProgressReasonOf(EVERY_OPERATION)).toBeUndefined();
-    expect(liveProgressReasonOf(REAL_SERVER)).toBe(LIVE_PROGRESS_UNAVAILABLE);
+    expect(liveOutputReasonOf(EVERY_OPERATION)).toBeUndefined();
+    expect(liveOutputReasonOf(REAL_SERVER)).toBe(LIVE_OUTPUT_UNAVAILABLE);
   });
 });

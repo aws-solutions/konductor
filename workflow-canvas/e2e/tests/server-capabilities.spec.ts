@@ -12,8 +12,8 @@ import { serverSession } from '../support/session';
 
 const LIBRARY_REASON =
   'This version of Konductor does not have the recipe library yet.';
-const NO_LIVE_PROGRESS =
-  'This version of Konductor does not report live progress. Open Runs to see how the run ended.';
+const NO_LIVE_OUTPUT =
+  'This version of Konductor does not report the output of a stage. The state of each stage is read again while the run goes on.';
 
 /**
  * The reason each surface shows, as the list of texts it should hold: empty
@@ -34,7 +34,7 @@ function reasonsThisServerShows(): {
     served === undefined || served.includes(operation);
   return {
     libraryTexts: serves('listLibrary') ? [] : [LIBRARY_REASON],
-    runNoteTexts: serves('getRunEvents') ? [] : [NO_LIVE_PROGRESS],
+    runNoteTexts: serves('getRunEvents') ? [] : [NO_LIVE_OUTPUT],
   };
 }
 

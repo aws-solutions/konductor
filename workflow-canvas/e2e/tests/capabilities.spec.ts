@@ -18,8 +18,8 @@ const LIBRARY_REASON =
   'This version of Konductor does not have the recipe library yet.';
 const CREATE_REASON =
   'This version of Konductor cannot create a recipe from the page yet.';
-const NO_LIVE_PROGRESS =
-  'This version of Konductor does not report live progress. Open Runs to see how the run ended.';
+const NO_LIVE_OUTPUT =
+  'This version of Konductor does not report the output of a stage. The state of each stage is read again while the run goes on.';
 const EVERY_UNAVAILABLE = [
   ...LIBRARY_OPERATIONS,
   'createWorkflow',
@@ -48,25 +48,25 @@ test('greys New recipe when the server cannot create one', async ({ page }) => {
   await expect(page.getByRole('tooltip')).toContainText(CREATE_REASON);
 });
 
-test('says live progress is not available and follows nothing', async ({
+test('says the output of a stage is not reported, and still follows the run', async ({
   page,
 }) => {
   const canvas = await openWithout(page, ['getRunEvents']);
   await canvas.selectTab('Run');
 
   await expect(page.getByTestId('no-live-progress-note')).toHaveText(
-    NO_LIVE_PROGRESS,
+    NO_LIVE_OUTPUT,
   );
 
   await canvas.startRun('Add a greeting');
-  // Nothing was followed, so there is no banner saying the run is no longer
-  // followed and no Follow again button that cannot work. The run started,
-  // and the Runs place is where it is read.
+  // The run is read through `GET /api/runs/{id}` to its end, on the stub and
+  // on a real server alike, and the header offers Run again.
+  await expect(page.getByTestId('run-progress')).toContainText('Run passed.', {
+    timeout: 30_000,
+  });
+  await expect(canvas.runOpener).toBeVisible();
   await expect(page.getByTestId('run-follow-error')).toBeHidden();
   await expect(page.getByText('There is no such path.')).toBeHidden();
-  // Run is off for the life of the page; its reason, which says where the
-  // outcome is, is asserted in src/run-view/use-run-controller.test.ts.
-  await expect(canvas.runButton).toHaveAttribute('aria-disabled', 'true');
 
   await canvas.selectTab('Runs');
   await expect(page.getByTestId('runs-row').first()).toBeVisible();

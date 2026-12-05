@@ -892,6 +892,137 @@ describe('createNextPorts, the checks of a run', () => {
   });
 });
 
+describe('createNextPorts, the state of a run', () => {
+  const signal = () => new AbortController().signal;
+
+  const RUNNING = {
+    run: {
+      run_id: RUN_ID,
+      status: 'running',
+      exit_code: null,
+      finished_at: null,
+      order: ['draft', 'review'],
+      stages: { draft: { status: 'running' }, review: { status: 'pending' } },
+      checks: {},
+    },
+  };
+
+  it('reads the status of the run and of each of its stages', async () => {
+    const { calls, fetchFn } = serverOf({ body: RUNNING });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const reply = await ports.readRunState(RUN_ID, signal());
+
+    expect(calls[0]?.path).toBe(`/api/runs/${RUN_ID}`);
+    expect(headerOf(calls[0])).toBe(`Bearer ${TOKEN}`);
+    expect(reply).toEqual({
+      ok: true,
+      state: {
+        status: 'running',
+        order: ['draft', 'review'],
+        stages: { draft: { status: 'running' }, review: { status: 'pending' } },
+        exitCode: null,
+      },
+    });
+  });
+
+  it('reads the end of a run and when it ended', async () => {
+    const { fetchFn } = serverOf({
+      body: {
+        run: {
+          ...RUNNING.run,
+          status: 'passed',
+          exit_code: 0,
+          finished_at: '2026-10-24T04:12:49Z',
+          stages: { draft: { status: 'passed' }, review: { status: 'passed' } },
+        },
+      },
+    });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const reply = await ports.readRunState(RUN_ID, signal());
+
+    expect(reply).toMatchObject({
+      ok: true,
+      state: {
+        status: 'passed',
+        exitCode: 0,
+        finishedAt: Date.parse('2026-10-24T04:12:49Z'),
+      },
+    });
+  });
+
+  it('reads the reason of a blocked stage', async () => {
+    const { fetchFn } = serverOf({
+      body: {
+        run: {
+          ...RUNNING.run,
+          status: 'halted',
+          exit_code: 1,
+          stages: {
+            draft: { status: 'passed' },
+            review: { status: 'blocked', reason: 'RESULT_MISSING' },
+          },
+        },
+      },
+    });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const reply = await ports.readRunState(RUN_ID, signal());
+
+    expect(reply).toMatchObject({
+      ok: true,
+      state: {
+        stages: { review: { status: 'blocked', reason: 'RESULT_MISSING' } },
+      },
+    });
+  });
+
+  it.each([
+    ['no run', { status: 'running' }],
+    [
+      'a status it does not know',
+      { run: { ...RUNNING.run, status: 'queued' } },
+    ],
+    ['no order', { run: { ...RUNNING.run, order: undefined } }],
+    ['no stages', { run: { ...RUNNING.run, stages: undefined } }],
+    [
+      'an order naming a stage the stages have not got',
+      { run: { ...RUNNING.run, order: ['draft', 'gone'] } },
+    ],
+    [
+      'a stage state it does not know',
+      { run: { ...RUNNING.run, stages: { draft: { status: 'waiting' } } } },
+    ],
+    [
+      'an exit code that is neither a number nor null',
+      { run: { ...RUNNING.run, exit_code: 'none' } },
+    ],
+  ])('refuses a reply with %s', async (_what, body) => {
+    const { fetchFn } = serverOf({ body });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    expect(await ports.readRunState(RUN_ID, signal())).toMatchObject({
+      ok: false,
+      status: 200,
+    });
+  });
+
+  it('gives the status and the sentence of an answer that carried no run', async () => {
+    const { fetchFn } = serverOf({
+      status: 404,
+      body: { code: 'not_found', error: 'There is no such run.' },
+    });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    expect(await ports.readRunState(RUN_ID, signal())).toEqual({
+      ok: false,
+      status: 404,
+      message: 'There is no such run.',
+    });
+  });
+});
+
 describe('createNextPorts, the harness of a run', () => {
   const signal = () => new AbortController().signal;
 

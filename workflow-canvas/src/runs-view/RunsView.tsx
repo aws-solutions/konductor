@@ -33,6 +33,7 @@ import type { ReasonSentence } from '../execution/core/stage-detail';
 import type { ReadEvents } from '../run-client/follow-run-events';
 import type { FollowStatus } from '../run-client/use-follow-run';
 import { useFollowRun } from '../run-client/use-follow-run';
+import type { ReadRunState } from '../run-client/poll-run';
 import { FollowAlerts } from '../run-view/FollowAlerts';
 import type { RunSource } from '../run-view/run-source';
 import { runTiming } from '../run-view/run-timing';
@@ -176,7 +177,8 @@ function OpenedRun({
  * place is opened and when a run opened here ends while the list still has
  * it running: the list holds the runs of other windows too, so leaving it as
  * the page last read it would keep a run that has since started or ended out
- * of it. A run opened here is read through its events, from the first one,
+ * of it. A run opened here is read through its events, from the first one, or
+ * by reading the run itself on a server that does not serve those events,
  * which is how the page takes a run up again after a reload. The run the page
  * is already following is not read again: its state comes straight from the
  * follower the page keeps.
@@ -202,11 +204,13 @@ export function RunsView({
   harness,
   text,
   readEvents,
+  readRunState,
   readRunHarness,
   scheduler,
   now,
   live,
   reasonSentence,
+  outputReason,
 }: {
   /** The past runs, as `GET /api/runs` lists them. */
   runs: readonly RunSummaryRow[];
@@ -219,8 +223,16 @@ export function RunsView({
   harness: string;
   /** The text of the saved file, for the YAML of a picked stage. */
   text: string;
-  /** Reads the events of a run; `undefined` without a session. */
+  /**
+   * Reads the events of a run; `undefined` without a session, and for a
+   * server that does not serve the event stream.
+   */
   readEvents: ReadEvents | undefined;
+  /**
+   * Reads the state of a run, which follows a run opened here when
+   * `readEvents` is undefined; `undefined` without a session.
+   */
+  readRunState?: ReadRunState | undefined;
   /**
    * Reads the harness a run used; `undefined` without a session. A run this
    * page did not start has its own harness read through this, since neither
@@ -232,6 +244,8 @@ export function RunsView({
   now: () => number;
   live: LiveRun;
   reasonSentence: ReasonSentence;
+  /** Why no stage output is reported, on a server that reports none. */
+  outputReason?: string | undefined;
 }) {
   const [opened, setOpened] = useState<string>();
   const rows = historyRows(runs);
@@ -281,6 +295,7 @@ export function RunsView({
   // The page follows its own run already, so only another run is read here.
   const follow = useFollowRun({
     readEvents,
+    readRunState,
     scheduler,
     now,
     runId: isLive ? undefined : opened,
@@ -386,6 +401,7 @@ export function RunsView({
           progress={progress}
           ended={ended}
           reasonSentence={reasonSentence}
+          outputReason={outputReason}
           // Only the live run is watched from here, so only that one has
           // stage times. Any other run shows Time: Not watched, with nothing
           // said about where a time came from.

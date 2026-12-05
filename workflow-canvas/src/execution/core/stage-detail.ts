@@ -34,11 +34,13 @@ export function stageStateWord(
  * What the stage is doing now: the latest line its harness printed, or, for a
  * stage that has printed none, where the stage is in the run. The run streams
  * `console` events and nothing finer, so the latest line is the whole of what
- * the page can say a stage is doing.
+ * the page can say a stage is doing. On a server that reports no output, a
+ * stage at work is not said to be about to print.
  */
 export function doingNowText(
   stage: FollowedStage,
   runFinished: boolean,
+  outputUnreported = false,
 ): string {
   const latest = stage.console.at(-1);
   if (latest !== undefined) return latest.text;
@@ -46,8 +48,9 @@ export function doingNowText(
     case 'pending':
       return runFinished ? 'It did not run.' : 'Waiting its turn.';
     case 'running':
-      return runFinished
-        ? 'It was at work when the run ended.'
+      if (runFinished) return 'It was at work when the run ended.';
+      return outputUnreported
+        ? 'At work.'
         : 'Started, and has printed nothing yet.';
     case 'passed':
       return 'Finished.';

@@ -51,6 +51,7 @@ export function RunFloor({
   runJoined = false,
   spans = NO_STAGE_SPANS,
   nowMs = 0,
+  outputReason,
   attention,
   onAttention,
   focusRequest = 0,
@@ -113,6 +114,11 @@ export function RunFloor({
   /** The time the elapsed figures are read against, in milliseconds. */
   nowMs?: number;
   /**
+   * Why no output of a stage is reported at all, on a server that reports
+   * none. The Agent view says it in place of the output box's notes.
+   */
+  outputReason?: string | undefined;
+  /**
    * What the run is waiting for the person to do, when it is waiting. The
    * stage it names takes the ribbon on its card and the first row of the
    * Stages list, and the notice in the floor bar says it.
@@ -157,9 +163,10 @@ export function RunFloor({
       runDrawingSpec(workflow, run, {
         runFinished,
         ofThisRun: workflowOfThisRun,
+        outputUnreported: outputReason !== undefined,
         attention,
       }),
-    [workflow, run, runFinished, workflowOfThisRun, attention],
+    [workflow, run, runFinished, workflowOfThisRun, outputReason, attention],
   );
   // The rows of the Stages list. They are the stages of the recipe, with
   // whatever the run says of each, so the list stands before a run too: a
@@ -172,8 +179,10 @@ export function RunFloor({
         spans,
         nowMs,
         attention,
+        outputUnreported: outputReason !== undefined,
       }),
     [
+      outputReason,
       workflow.stages,
       run,
       runFinished,
@@ -256,6 +265,7 @@ export function RunFloor({
             reported={shownReported}
             runId={runId}
             runFinished={runFinished}
+            outputReason={outputReason}
             checks={stageCheckRows(shown.name, checks)}
             reasonSentence={reasonSentence}
             runJoined={runJoined}

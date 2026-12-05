@@ -2,7 +2,7 @@
 /**
  * Checks that the run client does no IO of its own: the network and the clock
  * come in through its ports. It may import its own modules, the run core's
- * reducer and scheduler port, and the retry rule of the API client. Its
+ * reducers and scheduler port, and the retry rule of the API client. Its
  * hooks may import React as well.
  */
 import { fileURLToPath } from 'node:url';
@@ -18,6 +18,7 @@ const RULES: PurityRules = {
   dir: fileURLToPath(new URL('../src/run-client/', import.meta.url)),
   allowedPackages: new Set([
     '../execution/core/run-follow',
+    '../execution/core/run-state',
     '../execution/core/ports',
     '../execution/core/timestamp',
   ]),
