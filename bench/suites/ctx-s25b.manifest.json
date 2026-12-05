@@ -1,0 +1,32 @@
+{
+  "_comment": "Test of PRs #545 and #546 as they stand after review (Fable 2026-12-05, reports/sage-fixes-review-fable-2026-12-05.md in the mate workspace): S2 and S5 were measured as one arm (ctx-s25), and only S2 changed (the reviewer exception; the full-quote clause restored), so one arm again. ctx-s25b = draft c023f7ab0 on branch crew/mate/ctx-arm-s25b: pass 9 (cec646c56) plus skills/delegation-protocol/SKILL.md from #545 head 6e4a9581c and context/k-core-rules.md from #546 head 097b9603c, copied whole (each file at the merge base equals pass 9's). t12-parallel-backlog x6, read against the 12-04 runs of ctx-s1-s25: ctx-s25 x6 (readAgainst, a report row) and its pass 9 A/A x4 (aaFrom, the A/A range); no A/A cell of its own while the tasks' files are those of the pass 9 bench commit (the baseline check). Means: the v5q pass 9 t12 credits, 60.6 a run: 6 runs forecast 364 of 420. Hard run limit 80 and floor 15 as ctx-s1-s25 (ctx-s25's largest t12 run was 80.4), so the sixth run starts while 5 runs average under about 68. Cap 420 given at the start (capAtStart: run-ctx-test.sh --cap 420, refused above 420). No tests to run after: the locks keep tests one at a time. Read by run-ctx-test.sh --test ctx-s25b and ops/prompt-fixes/ctxtest.js.",
+  "study": "ctx-s25b-2026-12-05",
+  "folder": "/var/tmp/konductor-ctx-s25b-test",
+  "after": [],
+  "capAtStart": true,
+  "cap": 420,
+  "runLimit": 80,
+  "runFloor": 15,
+  "forecastFactor": 1.0,
+  "stopAfter": 4,
+  "stopPoints": 10,
+  "driftPoints": 10,
+  "aaFrom": "/var/tmp/konductor-ctx-s1-s25-test/runs",
+  "base": {
+    "arm": "konductor-adaptive-v5q",
+    "vanilla": "vanilla",
+    "variantHash": "e978eb0f999a1ed9de04ca3468ebbdb07b79f879e71b7f6b5252b6b79f4be8d0",
+    "benchSha": "040d3a11421bec977b8df348076ec448505cbb16"
+  },
+  "arms": [
+    { "name": "ctx-s25b", "with": "v5q", "draft": "c023f7ab0df356d42bd402bccc7f4ac74de4b691", "branch": "crew/mate/ctx-arm-s25b", "fixes": "PR #545 (head 6e4a9581c) and PR #546 (head 097b9603c), files copied whole" }
+  ],
+  "cells": [
+    { "arm": "ctx-s25b", "task": "t12-parallel-backlog", "runs": 6, "mean": 60.6 }
+  ],
+  "readAgainst": [
+    { "test": "ctx-s1-s25", "arm": "ctx-s25", "label": "ctx-s25 (ctx-s1-s25 test)" }
+  ],
+  "timeouts": {},
+  "scopeTests": {}
+}

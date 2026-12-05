@@ -1,0 +1,31 @@
+{
+  "_comment": "Test of PR #427 as it stands after review (Fable 2026-12-05, reports/sage-fixes-review-fable-2026-12-05.md in the mate workspace): the pr427-retest plan as written, with the #427 arm rebuilt from head cec3827b4, in a fresh folder (pr427-retest's froze the arm of head 9780f7888 and ran one pass 9 run before it stopped). The arm is draft 831d24053 on branch crew/mate/pr427-arm-final: pass 9 (cec646c56) plus the PR's one changed installed file, context/k-direct-work.md, copied whole from the head (the file at the merge base equals pass 9's). t8-bug-retry-storm only, 4 runs a cell, pass 9 (A/A) against pass 9 + #427, interleaved. Means 23.4 (the #427 test's measured t8 runs); hard run limit 40, each next run counted at 44 (1.1 x 40, D-347): forecast 187 of 190, but the next-run check ends it after about 6 or 7 runs. Test first is scored with the shell-write reader of d4e9fa646. t8 is solo, so the writer-brief sentence does not fire here. Cap 190 given at the start (capAtStart: run-ctx-test.sh --cap 190, refused above 190). No tests to run after: the locks keep tests one at a time. Read by run-ctx-test.sh --test pr427-final and ops/prompt-fixes/ctxtest.js.",
+  "study": "pr427-final-2026-12-05",
+  "folder": "/var/tmp/konductor-pr427-final",
+  "after": [],
+  "capAtStart": true,
+  "cap": 190,
+  "runLimit": 40,
+  "runFloor": 44,
+  "forecastFactor": 1.0,
+  "stopAfter": 3,
+  "stopPoints": 10,
+  "driftPoints": 10,
+  "base": {
+    "arm": "konductor-adaptive-v5q",
+    "vanilla": "vanilla",
+    "variantHash": "e978eb0f999a1ed9de04ca3468ebbdb07b79f879e71b7f6b5252b6b79f4be8d0",
+    "benchSha": "040d3a11421bec977b8df348076ec448505cbb16"
+  },
+  "arms": [
+    { "name": "pr427", "with": "v5q", "draft": "831d24053a49ebdcf8af633369471754489d4732", "branch": "crew/mate/pr427-arm-final", "fixes": "PR #427 (head cec3827b4, after review), context/k-direct-work.md copied whole" }
+  ],
+  "cells": [
+    { "arm": "konductor-adaptive-v5q", "task": "t8-bug-retry-storm", "runs": 4, "mean": 23.4 },
+    { "arm": "pr427", "task": "t8-bug-retry-storm", "runs": 4, "mean": 23.4 }
+  ],
+  "timeouts": {},
+  "scopeTests": {},
+  "report": { "testFirst": true },
+  "order": "interleave"
+}

@@ -562,3 +562,35 @@ test('earlyFloor: the plan\'s earlyStopFloor, or the set\'s largest finished run
   assert.equal(earlyFloor(runs, m), 3.1);
   assert.equal(earlyFloor(runs, { cells: [] }), null, 'a plan without earlyStopFloor keeps the runner default');
 });
+
+const ctxScript = () => fs.readFileSync(path.join(__dirname, '../../ops/workspace/run-ctx-test.sh'), 'utf8');
+
+test('ctx-s25b (Fable 2026-12-05): t12 x6 of #545 after its revert with #546, read against ctx-s25 x6 and its pass 9 A/A x4, cap 420 at start', () => {
+  const m = load('ctx-s25b'); const old = load('ctx-s1-s25');
+  assert.deepEqual(cells(m).map(([task, arm, rep]) => `${arm} ${task} ${rep}`), [1, 2, 3, 4, 5, 6].map((r) => `ctx-s25b t12-parallel-backlog ${r}`));
+  assert.equal(m.cap, 420); assert.equal(m.capAtStart, true, 'a start needs --cap (at most 420)');
+  assert.match(ctxScript(), /^ {2}ctx-s25b\) CAP_MAX=420 ;;/m);
+  assert.deepEqual(after(m), [], 'a stopped test it ran after would hold it forever');
+  assert.deepEqual(m.base, old.base, 'the same pass 9 baseline as ctx-s25');
+  // the reference runs of 12-04: the A/A range is ctx-s1-s25's pass 9 A/A cell, ctx-s25's runs are a report row
+  assert.equal(m.aaFrom, `${old.folder}/runs`);
+  assert.deepEqual(m.readAgainst.map((e) => `${e.test} ${e.arm}`), ['ctx-s1-s25 ctx-s25']);
+  // ctx-s25's largest t12 run was 80.4, so the same hard limit as ctx-s1-s25; 6 x 60.6 fits the cap
+  assert.deepEqual([m.runLimit, m.runFloor, m.stopAfter, m.stopPoints], [old.runLimit, old.runFloor, 4, 10]);
+  assert.ok(forecast(m).withFactor <= m.cap, JSON.stringify(forecast(m)));
+  assert.equal(m.arms[0].name, 'ctx-s25b'); assert.equal(m.arms[0].with, 'v5q');
+  assert.match(m.arms[0].draft, /^c023f7ab0[0-9a-f]{31}$/); assert.equal(m.arms[0].branch, 'crew/mate/ctx-arm-s25b');
+  assert.notEqual(m.folder, old.folder);
+});
+
+test('pr427-final (Fable 2026-12-05): the pr427-retest plan with the arm rebuilt from #427 head cec3827b4, in a fresh folder, cap 190 at start', () => {
+  const m = load('pr427-final'); const old = load('pr427-retest');
+  assert.deepEqual(cells(m), cells(old), 'the same 8 runs, interleaved');
+  assert.equal(m.cap, 190); assert.equal(m.capAtStart, true);
+  assert.match(ctxScript(), /^ {2}pr427-final\) CAP_MAX=190 ;;/m);
+  assert.deepEqual(after(m), []);
+  for (const k of ['base', 'runLimit', 'runFloor', 'forecastFactor', 'stopAfter', 'stopPoints', 'driftPoints', 'report', 'order']) assert.deepEqual(m[k], old[k], k);
+  assert.equal(m.arms[0].name, 'pr427');
+  assert.match(m.arms[0].draft, /^831d24053[0-9a-f]{31}$/); assert.equal(m.arms[0].branch, 'crew/mate/pr427-arm-final');
+  assert.notEqual(m.folder, old.folder, 'the old folder froze the arm of head 9780f7888');
+});
