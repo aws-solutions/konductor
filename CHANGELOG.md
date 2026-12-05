@@ -89,6 +89,9 @@ reference.
 - Before reviewing, checking or writing a design doc, konductor loads the skill the request's
   words point to: `adversarial-design-review`, `design-quality-check`, `doc-accuracy-analyzer` or
   `system-design-patterns`.
+- The Specialist handoffs rules move from `context/k-core-rules.md` to a new
+  `context/k-specialist-rules.md`, which only the eight `k-*` specialists load. konductor's prompt
+  drops the `k-light-ui-testing` direct-execution exception.
 - konductor's 50-line review exemption counts the whole request (one file, at most 50 lines, no
   branch or merge, no other writer, nothing touching auth, secrets, data or infrastructure, checks
   passed); a team plan is never exempt. Every final reply after a file change carries one gate line,
