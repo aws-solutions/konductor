@@ -276,6 +276,16 @@ the same way, from their files in `workflow-engine/library/`, embedded by
 `stub-api/core/library-context-gathering.ts`, with
 `stub-api/core/library-search-ports.test.ts` holding each copy to its file.
 
+`library/k-pre-cr-critique` is served the same way, from
+[`workflow-engine/library/k-pre-cr-critique.yml`](../workflow-engine/library/k-pre-cr-critique.yml),
+embedded in `stub-api/core/library-pre-cr-critique.ts`, with
+`stub-api/core/library-critique-port.test.ts` holding the copy to its file.
+
+`library/k-code-cleanup` is a planned row, not a ready one. It is the one SOP
+here that edits source, and nothing below the prompt can yet hold a run to the
+files it may change, so its row says what it waits for and the recipe arrives
+with that mechanism.
+
 The page calls `GET /api/library`, `GET /api/library/{name}` and
 `POST /api/library/{name}/copy`. The local stub serves every SOP ported so far
 as a ready entry, plus the planned ones. A successful
