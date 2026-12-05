@@ -235,6 +235,10 @@ async function setUpPlantSuite({ opts, arms, tasks, parallel, outDir, ctx, repo,
   try {
     ctx.plant = plantSuite;
     plantSuite.log = log;
+    if (plantSuite.controlBin) {
+      log(`plant: --kiro-bin ${ctx.kiroBin} lies under --hide; the control runs from its staged copy ${plantSuite.controlBin} (D-393)`);
+      ctx.kiroBin = plantSuite.controlBin;
+    }
     ctx.mask.push(...plantSuite.mask);
     if (isolation.mode === 'unshare') {
       const walls = await preflightWalls({ ctx, suite: plantSuite, repo, outDir, makeIso: (root, plantRun) => makeIso(ctx, arms[0], root, null, { plantRun }) });

@@ -36,11 +36,11 @@ function runScript({ unshareOk = true, tap = '', nodeCode = 0, args = [] }) {
 
 const summary = (pass, fail, skipped) => `# tests ${pass + fail + skipped}\n# pass ${pass}\n# fail ${fail}\n# skipped ${skipped}\n`;
 
-test('--list names the eighteen test files of D-6, and every one exists', () => {
+test('--list names the nineteen test files of D-6 and D-393, and every one exists', () => {
   const r = runScript({ args: ['--list'] });
   assert.equal(r.status, 0, r.stderr);
   const files = r.stdout.trim().split('\n');
-  assert.equal(files.length, 18);
+  assert.equal(files.length, 19);
   for (const f of ['plant-walls.test.js', 'isolate.test.js', 'judge-opencode-read.test.js', 'resume.test.js', 'introspect-kiro-run.test.js', 'stdio-outside-scratch.test.js']) assert.ok(files.includes(f), f);
   for (const f of files) assert.ok(fs.existsSync(path.join(BENCH, 'runner', 'test', f)), f);
   assert.equal(r.nodeArgs, null, '--list runs no test');

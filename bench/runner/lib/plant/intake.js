@@ -19,6 +19,7 @@ const { readEnvironment, NOT_COUNTED } = require('./score.js');
 const { AGENT_ENGINES, descriptorOf } = require('../harness/runtime.js');
 const { hasPlantReader } = require('./stream-match.js');
 const { hostNoise } = require('./walls.js');
+const { stageControlBin } = require('./control-stage.js');
 const procs = require('../procs.js');
 
 const POLICY_FILES = ['policy/plant.cedar', 'policy/plant.cedarschema', 'sensor-limits.json'];
@@ -317,6 +318,19 @@ function checkRealSuite({ release, ctx, runtime, outDir, home, versionOfBin, noi
 }
 
 /**
+ * The staged --kiro-bin of a Kiro CLI control suite whose control lies under --hide (D-393), else null: the suite then
+ * runs the given binary. The stage goes in `privateRoot`, so the suite's dispose removes it. Throws ReleaseRefused when
+ * a hide covers a --kiro-bin that is not a bench control. shortcut: Kiro CLI controls only; stage --claude-bin and
+ * opencode controls the same way when one must run under --hide.
+ */
+function controlBinOf({ control, runtime, ctx, privateRoot }) {
+  if (!control || runtime !== 'kiro-cli' || !ctx.kiroBin) return null;
+  const bin = stageControlBin({ bin: ctx.kiroBin, hide: ctx.hide ?? [], stageParent: privateRoot });
+  if (bin === null) throw new ReleaseRefused(`--kiro-bin ${ctx.kiroBin} lies under --hide and is not a bench control in physical/controls`);
+  return bin === ctx.kiroBin ? null : bin;
+}
+
+/**
  * The preflight of a plant suite (7.1). Returns the suite context the runs use, or throws ReleaseRefused.
  *
  * `opts` holds the run flags (--plant-release, --plant-release-sha256, --plant-python, --kiro-bin); `arms`, `tasks` and
@@ -356,8 +370,9 @@ function preparePlantSuite({ opts, arms, tasks, parallel, outDir, ctx, repo, key
     if (!release.sha256Of(REFUSAL_RULE)) throw new ReleaseRefused(`the release lacks ${REFUSAL_RULE}`);
     const python = opts['plant-python'] && opts['plant-python'] !== true ? opts['plant-python'] : 'python3';
     checkWheels(release.manifest.wheels, python);
+    const controlBin = controlBinOf({ control, runtime, ctx, privateRoot });
     return {
-      release, privateRoot, socketParent, control, toy, hostNoise: noise, deadlines, makeToken, readListeners,
+      release, privateRoot, socketParent, control, toy, hostNoise: noise, deadlines, makeToken, readListeners, controlBin,
       ...countingOf({ control, mode: ctx.isolation.mode, noise, reasons: kind.notCounted }),
       python,
       isolationMode: ctx.isolation.mode,

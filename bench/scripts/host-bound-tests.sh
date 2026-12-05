@@ -6,7 +6,7 @@
 # works. It stops at once on a host that refuses user namespaces, and fails when any test is still skipped for the
 # sandbox or any test fails.
 #
-#   bash bench/scripts/host-bound-tests.sh          # run the eighteen files
+#   bash bench/scripts/host-bound-tests.sh          # run the nineteen files
 #   bash bench/scripts/host-bound-tests.sh --list   # print the file names and run nothing
 #
 # Overrides, for the stub test only: HBT_UNSHARE (the unshare command) and HBT_NODE (the node command).
@@ -19,7 +19,7 @@ node_cmd=${HBT_NODE:-node}
 # Every runner test that skips on the unshare probe belongs here; host-bound-tests-script.test.js fails on one left out.
 files=(plant-walls.test.js isolate.test.js judge-opencode-read.test.js cap-p2-runner.test.js run-cmd-flag-legality.test.js arm-drift.test.js resume.test.js claude-code-harness.test.js
   hidden-run.test.js introspect-kiro-run.test.js isolate-default-hide.test.js isolate-nested-hide.test.js isolate-offline.test.js plant-lifecycle.test.js
-  real-e2e.test.js real-mask.test.js real-run.test.js stdio-outside-scratch.test.js)
+  real-e2e.test.js real-mask.test.js real-run.test.js stdio-outside-scratch.test.js plant-control-stage.test.js)
 
 if [ "${1:-}" = "--list" ]; then printf '%s\n' "${files[@]}"; exit 0; fi
 stop() { echo "STOP: $*" >&2; exit 1; }
