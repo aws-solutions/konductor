@@ -1,7 +1,7 @@
 ---
 name: design-quality-check
-description: 'Scores a design doc for writing quality, structure and KISS/YAGNI. Use when asked if a doc is ready for review. Triggers: "check doc quality", "slop detection", "is this doc ready".'
-version: 1.0.3
+description: 'Scores a design doc for writing quality, structure and KISS/YAGNI. Use when asked if a doc is ready for review. Triggers: "check doc quality", "slop detection", "is this doc ready". Not for writing or restructuring (use design-doc-guidelines).'
+version: 1.0.4
 tags: [skill, design, quality, slop-detection, completeness, clarity, checker]
 ---
 

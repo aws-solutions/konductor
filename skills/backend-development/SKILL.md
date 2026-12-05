@@ -1,7 +1,7 @@
 ---
 name: backend-development
-description: Implements backend changes for Lambda handlers, service layers, and DynamoDB operations. Use when fixing code quality issues, adding features, or optimizing backend logic in a TypeScript/Node codebase. Keeps changes minimal and surgical.
-version: 1.1.0
+description: Implements backend changes to Lambda handlers, service layers and DynamoDB operations in a TypeScript/Node codebase. Use when fixing code quality issues, adding features or optimizing backend logic. Not for Cloudscape UI (use frontend-development).
+version: 1.1.1
 tags: [skill, backend, lambda, dynamodb, typescript, nodejs, implementation]
 ---
 
