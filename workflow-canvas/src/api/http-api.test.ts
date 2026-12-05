@@ -181,6 +181,32 @@ describe('createHttpApi', () => {
     });
   });
 
+  it('reads the capabilities of a session that lists them', async () => {
+    const { api } = apiFor(
+      reply({ ...SESSION_BODY, capabilities: ['getWorkflow', 'startRun'] }),
+    );
+
+    expect((await api.createSession('c')).capabilities).toEqual([
+      'getWorkflow',
+      'startRun',
+    ]);
+  });
+
+  it('leaves out the capabilities of a session that lists none', async () => {
+    const { api } = apiFor(reply(SESSION_BODY));
+
+    expect(await api.createSession('c')).not.toHaveProperty('capabilities');
+  });
+
+  it.each([
+    ['capabilities that are not a list', 'listLibrary'],
+    ['a capability that is not a string', [1]],
+  ])('refuses a session with %s', async (_what, capabilities) => {
+    const { api } = apiFor(reply({ ...SESSION_BODY, capabilities }));
+
+    await expect(api.createSession('c')).rejects.toBeInstanceOf(ApiError);
+  });
+
   it.each(['kiro-cli', 'claude', 'fake', 'future-harness'])(
     'reads a session of the harness %s, as it is',
     async (harness) => {

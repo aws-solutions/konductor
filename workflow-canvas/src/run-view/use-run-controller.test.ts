@@ -11,7 +11,7 @@ import {
   finished,
 } from '../test-support/held-events';
 import type { CheckStates, ReadChecks } from '../execution/core/run-checks';
-import { UNFOLLOWED_RUN_REASON } from './run-start';
+import { UNFOLLOWED_RUN_REASON, UNREAD_RUN_REASON } from './run-start';
 import { savedSourceOf } from '../test-support/fixtures';
 import type { RunSource } from './run-source';
 import { useRunController, type RunViewPorts } from './use-run-controller';
@@ -56,6 +56,21 @@ describe('useRunController, what it tells the page', () => {
 
     expect(result.current.lifecycle.active).toBe(true);
     expect(result.current.lifecycle.error).toBeUndefined();
+  });
+
+  it('follows nothing on a server with no event stream, and holds no run', async () => {
+    const { result, started } = following({ readEvents: undefined });
+
+    await started();
+
+    expect(result.current.follow.status.kind).toBe('idle');
+    expect(result.current.runGoing).toBe(false);
+    expect(result.current.canFollowAgain).toBe(false);
+    expect(result.current.lifecycle.active).toBe(false);
+    expect(result.current.lifecycle.error).toBeUndefined();
+    // The run was accepted and nothing here will see it end, so the reason
+    // says where the outcome is and how to get Run back.
+    expect(result.current.disabledReason).toBe(UNREAD_RUN_REASON);
   });
 
   // The page has one live region for the run, so the sentence it is given

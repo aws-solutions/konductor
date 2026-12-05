@@ -9,6 +9,11 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 import { HELLO_DOCUMENT, loaded } from '../test-support/fixtures';
 import { ApiError } from '../api/api';
+import {
+  CREATE_UNAVAILABLE,
+  LIBRARY_UNAVAILABLE,
+  type LibraryReasons,
+} from '../api/capabilities';
 import { ROOT_UNCERTAIN_CODE, type NextPorts } from '../next-ui/next-http';
 import { fakeNextPorts } from '../test-support/next-ports';
 import { LibraryView } from './LibraryView';
@@ -46,6 +51,8 @@ function subject(
   options: {
     activeRunReason?: string;
     beforeRootMove?: (what: string) => boolean;
+    library?: LibraryReasons;
+    createReason?: string;
   } = {},
 ) {
   const ports = fakeNextPorts({
@@ -95,6 +102,8 @@ function switchPorts(
   options: {
     activeRunReason?: string;
     beforeRootMove?: (what: string) => boolean;
+    library?: LibraryReasons;
+    createReason?: string;
   } = {},
 ) {
   view.rerender(
@@ -162,6 +171,79 @@ describe('LibraryView', () => {
     });
     expect(previewStart.getAttribute('aria-disabled')).toBe('true');
     expect((previewStart as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('says the library is not in this version and asks for no list', async () => {
+    const view = subject(
+      {},
+      {
+        library: {
+          list: LIBRARY_UNAVAILABLE,
+          open: LIBRARY_UNAVAILABLE,
+          copy: LIBRARY_UNAVAILABLE,
+        },
+      },
+    );
+
+    expect((await screen.findByTestId('library-unavailable')).textContent).toBe(
+      LIBRARY_UNAVAILABLE,
+    );
+    expect(view.ports.listLibrary).not.toHaveBeenCalled();
+  });
+
+  it('greys Open and Start from with the reason of the server', async () => {
+    subject(
+      {},
+      { library: { open: LIBRARY_UNAVAILABLE, copy: LIBRARY_UNAVAILABLE } },
+    );
+    await screen.findByText(READY.title);
+
+    for (const name of [`Open ${READY.title}`, `Start from ${READY.title}`]) {
+      const button = screen.getByRole('button', { name });
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      expect((button as HTMLButtonElement).disabled).toBe(false);
+    }
+    expect(screen.getAllByText(LIBRARY_UNAVAILABLE).length).toBeGreaterThan(0);
+    expect(screen.queryByTestId('library-unavailable')).toBeNull();
+  });
+
+  it('asks for no recipe when the server cannot open one', async () => {
+    const view = subject({}, { library: { open: LIBRARY_UNAVAILABLE } });
+    await screen.findByText(READY.title);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: `Open ${READY.title}` }),
+    );
+
+    expect(view.ports.getLibrary).not.toHaveBeenCalled();
+  });
+
+  it('opens no copy dialog when the server cannot copy', async () => {
+    subject({}, { library: { copy: LIBRARY_UNAVAILABLE } });
+    await screen.findByText(READY.title);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: `Start from ${READY.title}` }),
+    );
+
+    // Start from fills the name of the copy when it opens the dialog, so an
+    // empty box is the dialog never having been offered.
+    expect(
+      (screen.getByLabelText('Recipe name') as HTMLInputElement).value,
+    ).toBe('');
+  });
+
+  it('greys New recipe when the server cannot create one', async () => {
+    const view = subject({}, { createReason: CREATE_UNAVAILABLE });
+    await screen.findByText(READY.title);
+
+    const button = screen.getByRole('button', { name: 'New recipe' });
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(button);
+    expect(
+      screen.queryByRole('dialog', { name: /New recipe: Step/ }),
+    ).toBeNull();
+    expect(view.ports.createWorkflow).not.toHaveBeenCalled();
   });
 
   it('blocks a copy when a run starts after its dialog opens', async () => {

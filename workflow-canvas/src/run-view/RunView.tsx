@@ -64,6 +64,7 @@ export function RunView({
   workflowName,
   reasonSentence = () => undefined,
   unsaved = false,
+  liveProgressReason,
 }: {
   /** Where the run is, and the ways to act on it, as the page holds them. */
   controller: RunController;
@@ -89,6 +90,11 @@ export function RunView({
   reasonSentence?: ReasonSentence;
   /** Whether Design has changes that a run will not use. */
   unsaved?: boolean;
+  /**
+   * Why this server cannot be watched as a run goes, when it cannot. The run
+   * still starts and still finishes; this page just does not see it happen.
+   */
+  liveProgressReason?: string;
 }) {
   const { follow, history, notice } = controller;
   // A run that has just started takes the keyboard to the Agent view's
@@ -111,6 +117,11 @@ export function RunView({
       {unsaved && (
         <Alert type="info" data-testid="unsaved-note">
           Design has changes that are not saved. A run uses the saved recipe.
+        </Alert>
+      )}
+      {liveProgressReason !== undefined && (
+        <Alert type="info" data-testid="no-live-progress-note">
+          {liveProgressReason}
         </Alert>
       )}
       {/* A refusal the run is waiting on the person for says so once, in

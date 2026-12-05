@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test } from '../support/editing-fixtures';
-import { openDeclaringChecks, openDeclaringParams } from '../support/fixtures';
+import {
+  openDeclaringChecks,
+  openDeclaringParams,
+  openWithout,
+} from '../support/fixtures';
 import {
   answerRunWith,
   blocked,
@@ -79,6 +83,58 @@ test('capture the New recipe review step in the dark mode', async ({
   await expect(wizard.getByText('review-this-change.yml')).toBeVisible();
 
   await saveFullPageScreenshot(canvas.page, 'next-new-workflow-review-dark');
+});
+
+test('capture the Library on a server that has not got it', async ({
+  page,
+}) => {
+  const canvas = await openWithout(page, [
+    'listLibrary',
+    'getLibraryWorkflow',
+    'copyLibraryWorkflow',
+    'createWorkflow',
+  ]);
+  await canvas.selectTab('Library');
+  await expect(page.getByTestId('library-unavailable')).toBeVisible();
+
+  await saveFullPageScreenshot(page, 'next-library-unavailable');
+});
+
+test('capture the Library on a server that has not got it in the dark mode', async ({
+  page,
+}) => {
+  const canvas = await openWithout(page, [
+    'listLibrary',
+    'getLibraryWorkflow',
+    'copyLibraryWorkflow',
+    'createWorkflow',
+  ]);
+  await canvas.switchTheme();
+  await canvas.selectTab('Library');
+  await expect(page.getByTestId('library-unavailable')).toBeVisible();
+
+  await saveFullPageScreenshot(page, 'next-library-unavailable-dark');
+});
+
+test('capture the Run view on a server with no event stream', async ({
+  page,
+}) => {
+  const canvas = await openWithout(page, ['getRunEvents']);
+  await canvas.selectTab('Run');
+  await expect(page.getByTestId('no-live-progress-note')).toBeVisible();
+
+  await saveFullPageScreenshot(page, 'next-run-no-live-progress');
+});
+
+test('capture the Run view on a server with no event stream in the dark mode', async ({
+  page,
+}) => {
+  const canvas = await openWithout(page, ['getRunEvents']);
+  await canvas.switchTheme();
+  await canvas.selectTab('Run');
+  await expect(page.getByTestId('no-live-progress-note')).toBeVisible();
+
+  await saveFullPageScreenshot(page, 'next-run-no-live-progress-dark');
 });
 
 test('capture a read-only Library workflow', async ({ canvas }) => {
