@@ -135,7 +135,7 @@ test('--write appends one backfill line per recovered run to the ledger and neve
     const added = after.slice(before.length).trim().split('\n').map((l) => JSON.parse(l));
     assert.deepEqual(added.map((e) => [e.kind, e.arm, e.task, e.credits, e.charged]).sort(), [['backfill', 'orch', 't1', 9.25, 9.25], ['backfill', 'vanilla', 't1', 2.5, 2.5]]);
     assert.ok(added.every((e) => e.unit === 'credits' && e.censored === false && e.at === '2026-11-01T09:00:00.000Z'));
-    assert.equal(readLedger(cell).totals.total, 1 + 2.5 + 9.25, 'the timeout keeps its 1.0 charge; the corrected runs add their credits');
+    assert.equal(readLedger(cell).totals.total, 15 + 2.5 + 9.25, 'the timeout (censored, no metered credits) counts at the 15 floor, not its 1.0 estimate; the corrected runs add their credits');
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -159,7 +159,7 @@ test('an interrupted write is finished by the next one without a duplicate ledge
     fs.copyFileSync(path.join(dir, `result.json${PRE_BACKFILL}`), path.join(dir, 'result.json'));
     backfillAll({ runDir: cell, write: true, now: NOW });
     assert.equal(read(cell, 'vanilla', 't1').credits, 2.5);
-    assert.equal(readLedger(cell).totals.total, 1 + 2.5 + 9.25);
+    assert.equal(readLedger(cell).totals.total, 15 + 2.5 + 9.25);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 

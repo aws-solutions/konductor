@@ -485,7 +485,8 @@ function aggregateStream(events) {
           if (isV3Call(u)) v3SubagentIds.add(callId);
         }
         if (!OVERHEAD_TOOLS.has(name)) out.workToolCalls++;
-        if (SKILL_TOOLS.has(name) && u._meta?.kiro?.mcpServerName === SKILLS_SERVER) {
+        // kiro-cli 3.7.0 names the server in _meta.kiro.serverName; older builds in mcpServerName.
+        if (SKILL_TOOLS.has(name) && (u._meta?.kiro?.mcpServerName ?? u._meta?.kiro?.serverName) === SKILLS_SERVER) {
           out.skillsMcp.calls++;
           if (u.toolCallId) skillCallIds.add(u.toolCallId);
         }

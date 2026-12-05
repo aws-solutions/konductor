@@ -115,6 +115,8 @@ const FIXTURE_BASELINE = {
   'product-spec': null,
   // Neutral fixture of the trigger tasks that `cap trigger` writes: no tests to run.
   'trigger-neutral': null,
+  // Selection tasks' fixture (cap select --write-tasks): the documents, code and results the requests name; no tests.
+  'trigger-docs': null,
   // Hard fixtures: the visible tests pass before and after the work, so they cannot hide the defects.
   'hard-quota': { cmd: 'node --test', exit: 0 },
   'hard-jobs': { cmd: 'node --test', exit: 0 },

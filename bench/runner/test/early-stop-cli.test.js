@@ -31,6 +31,8 @@ test('a run stopped at --max-tool-calls exits 0, is no infra failure and is book
     assert.equal(res.creditMeasured, 1.64);
     assert.equal(res.creditsCharged, 1.64);
     assert.deepEqual(ledgerOf(s.out).map((e) => e.charged), [1.64]);
+    assert.deepEqual(ledgerOf(s.out).map((e) => e.measured), [1.64], 'the ledger keeps the measurement, so the spend counts 1.64, not the 15 floor');
+    assert.equal(require('../lib/credit-ledger.js').sumLedgers(s.out).credits, 1.64);
     assert.equal(readJson(path.join(s.out, 'summary.json')).infraFailure, undefined);
   } finally { fs.rmSync(s.root, { recursive: true, force: true }); }
 });
@@ -43,5 +45,6 @@ test('an early stop with no creditSplit is booked at the censored floor, as befo
     const res = readJson(path.join(s.out, 'vanilla', 't1', '1', 'result.json'));
     assert.equal('creditMeasured' in res, false);
     assert.equal(res.creditsCharged, 1);
+    assert.equal(require('../lib/credit-ledger.js').sumLedgers(s.out).credits, 15, 'no measurement: the study spend counts it at the 15 floor (#433, Fable 2026-12-05)');
   } finally { fs.rmSync(s.root, { recursive: true, force: true }); }
 });

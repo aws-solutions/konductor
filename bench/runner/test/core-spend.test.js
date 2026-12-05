@@ -31,6 +31,16 @@ test('creditsOf: known cost as is, charge over credits, an unknown cost at the l
   assert.equal(spend.creditsOf({ unit: 'usd', credits: null }, 40), 0, 'a USD line adds no credits');
 });
 
+test('a censored run with no metered credits counts at 15 at least, not at its estimated charge (#433, Fable 2026-12-05)', () => {
+  const line = { kind: 'run', credits: null, charged: 0.598, censored: true };
+  assert.equal(spend.creditsOf(line, 0), 15);
+  assert.equal(spend.creditsOf({ ...line, measured: 0.598 }, 0), 0.598, 'an early stop the credit watch measured (creditMeasured) counts what it measured');
+  assert.equal(spend.creditsOf({ ...line, charged: 22 }, 0), 22, 'a charge above the floor stands');
+  assert.equal(spend.knownCredits(line), 15, 'counted as known, so a run-ctx-test ledger does not stop on it as unknown');
+  assert.equal(spend.creditsOf({ credits: 0.4, charged: 0.6, censored: true }, 0), 0.6, 'metered credits keep their charge');
+  assert.equal(spend.totalsOf([line, { credits: 1.2 }]).credits, 16.2);
+});
+
 test('the three ledger readers agree with the one count', () => {
   const dir = tmp();
   try {

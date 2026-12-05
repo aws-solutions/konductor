@@ -132,3 +132,9 @@ test('skillsMcpOk is null without skill calls, true when a call succeeds, false 
   const other = aggregateStream(parseStream([mcpCall('a', 'find_skills', 'someone-else'), mcpResult('a', false)].join('\n')).events);
   assert.equal(other.skillsMcpOk, null);
 });
+
+test('skillsMcpOk reads kiro-cli 3.7.0 calls, which name the server in _meta.kiro.serverName and the tool in the title (#433: null on all 80 runs)', () => {
+  const call = (id) => line({ type: 'sessionUpdate', data: { sessionId: 's1', update: { sessionUpdate: 'tool_call', toolCallId: id, title: '@konductor-skills/get_skill', rawInput: { name: 'x' }, _meta: { kiro: { serverName: 'konductor-skills', toolOrigin: 'default' } } } } });
+  assert.equal(aggregateStream(parseStream([call('a'), mcpResult('a', false)].join('\n')).events).skillsMcpOk, true);
+  assert.equal(aggregateStream(parseStream([call('a'), mcpResult('a', true)].join('\n')).events).skillsMcpOk, false);
+});

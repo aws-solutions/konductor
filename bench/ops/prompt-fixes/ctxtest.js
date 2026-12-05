@@ -547,7 +547,13 @@ function perRunLines(runs, m) {
  * liveRows), per arm the load and none requests it got right, and the largest run's credits, which prices the full set (times 1.2).
  */
 function selectionLines(runs, m) {
-  const { liveRows } = require('../../cap/trigger.js');
+  const { liveRows, namedPaths } = require('../../cap/trigger.js');
+  // The paths the run's request (prompt.txt) names that its workspace does not hold; none when the run kept no prompt.
+  const missingNamed = (dir) => {
+    const p = path.join(dir, 'prompt.txt');
+    if (!fs.existsSync(p)) return [];
+    return namedPaths(fs.readFileSync(p, 'utf8')).filter((n) => !fs.existsSync(path.join(dir, 'workspace', n)));
+  };
   const f1 = (x) => (x === null || x === undefined ? 'n/a' : String(round1(x)));
   const out = ['', '## Selection requests', '', 'One run a request and arm, stopped at the first skill load. Right: the skill loaded on a load request, or did not on a none request.', '',
     '| skill | request | expect | arm | loaded it | others loaded | credits |', '|---|---|---|---|---|---|---|'];
@@ -557,19 +563,27 @@ function selectionLines(runs, m) {
     for (const f of results(cellDir(runs, '', c.task, c.arm))) {
       const res = JSON.parse(fs.readFileSync(f, 'utf8'));
       if (typeof res.credits === 'number') all.push(res.credits);
+      const a = per.get(c.arm) ?? { load: [0, 0], none: [0, 0], credits: [], noDoc: 0 };
+      per.set(c.arm, a);
+      // Found-file guard (#433, Fable 2026-12-05): a request that names a file its run's workspace lacks never reached the skill
+      // decision, so the run is a test error, not a load or a miss.
+      const missing = missingNamed(path.dirname(f));
+      if (missing.length) {
+        a.noDoc++;
+        out.push(`| ${c.selection} | ${res.triggerQuery?.queryId ?? c.task} | ${res.triggerQuery?.expect ?? '-'} | ${c.arm} | no document (test error: ${missing.join(', ')} missing) | - | ${f1(res.credits)} |`);
+        continue;
+      }
       const { rows, dropped } = liveRows([res], { kind: 'skill', name: c.selection });
       if (!rows.length) { out.push(`| ${c.selection} | ${c.task} | - | ${c.arm} | not read (${Object.keys(dropped).filter((k) => dropped[k]).join(', ')}) | - | ${f1(res.credits)} |`); continue; }
       const row = rows[0];
-      const a = per.get(c.arm) ?? { load: [0, 0], none: [0, 0], credits: [] };
       a[row.expect][1]++;
       if (row.expect === 'load' ? row.hit : !row.hit) a[row.expect][0]++;
       if (typeof row.credits === 'number') a.credits.push(row.credits);
-      per.set(c.arm, a);
       out.push(`| ${c.selection} | ${row.queryId} | ${row.expect} | ${c.arm} | ${row.hit ? 'yes' : 'no'} | ${row.fired.join(', ') || '-'} | ${f1(row.credits)} |`);
     }
   }
-  out.push('', '| arm | load right | none right | credits max | credits mean |', '|---|---|---|---|---|');
-  for (const [arm, a] of per) out.push(`| ${arm} | ${a.load[0]} of ${a.load[1]} | ${a.none[0]} of ${a.none[1]} | ${f1(a.credits.length ? Math.max(...a.credits) : null)} | ${f1(mean(a.credits))} |`);
+  out.push('', '| arm | load right | none right | credits max | credits mean | test errors (no document) |', '|---|---|---|---|---|---|');
+  for (const [arm, a] of per) out.push(`| ${arm} | ${a.load[0]} of ${a.load[1]} | ${a.none[0]} of ${a.none[1]} | ${f1(a.credits.length ? Math.max(...a.credits) : null)} | ${f1(mean(a.credits))} | ${a.noDoc} |`);
   if (all.length) out.push('', `Price: largest selection run ${f1(Math.max(...all))} credits; times 1.2: ${f1(Math.max(...all) * 1.2)} a run for the rest of the set.`);
   return out;
 }

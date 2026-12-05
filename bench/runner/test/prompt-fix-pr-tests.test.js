@@ -419,3 +419,66 @@ test('#436 report and stop rule: read against #435\'s doc-ready runs; score.py c
   assert.match(r, /score\.py called in 2 of 4 runs \(skillpr-436, t2-dr-doc-ready-for-review\)/);
   assert.match(stopWhy(runs, tmp(), 't2-dr-doc-ready-for-review', 'skillpr-436', m), /60% after 4 runs, more than 10 points under #435's 80%/);
 });
+
+// ---- the #433 retest (Fable 2026-12-05, reports/pr433-review-fable-2026-12-05.md): the selection fixture holds the documents ----
+
+const { namedPaths, SELECTION_FIXTURE } = require('../../cap/trigger.js');
+
+test('selection tasks run on trigger-docs, which holds every file and folder the 20 #433 requests name (the requests unchanged)', () => {
+  assert.equal(SELECTION_FIXTURE, 'trigger-docs');
+  for (const s of ['design-quality-check', 'doc-accuracy-analyzer']) {
+    const set = JSON.parse(fs.readFileSync(path.join(__dirname, '../../baselines', s, 'selection.json'), 'utf8'));
+    const dir = tmp();
+    const made = writeTasks({ name: s, set, dir });
+    assert.equal(made.length, 10);
+    for (const { taskId, query } of made) {
+      const task = JSON.parse(fs.readFileSync(path.join(dir, `${taskId}.json`), 'utf8'));
+      assert.equal(task.fixture, 'trigger-docs', taskId);
+      assert.equal(task.prompt, query.text, 'the request text is the frozen one');
+      for (const p of namedPaths(task.prompt)) assert.ok(fs.existsSync(path.join(dir, 'fixtures', 'trigger-docs', p)), `${taskId} names ${p}, which the fixture lacks`);
+    }
+    assert.ok(fs.existsSync(path.join(dir, 'fixtures', 'trigger-docs', '.bench-answer-key.md')));
+  }
+});
+
+test('namedPaths: files with an extension and folders ending in /, never a URL', () => {
+  assert.deepEqual(namedPaths('check docs/rfc/0042-cache-layer.md and proposal.md, results in perf/ before Thursday'), ['docs/rfc/0042-cache-layer.md', 'proposal.md', 'perf/']);
+  assert.deepEqual(namedPaths('see https://example.com/a.md and the README'), []);
+  assert.deepEqual(namedPaths("'kinesis supports 10k records/sec per shard'"), []);
+});
+
+test('selection report: a run whose request names a file missing from its workspace is a test error (no document), not a skill miss', () => {
+  const runs = tmp();
+  const task = 'trg-skill-s-s-sel-load-0';
+  const m = { study: 'x', base: { arm: 'p9', vanilla: 'v', benchSha: 'nope' }, scopeTests: {}, cells: [
+    { arm: 'p9', task, runs: 2, mean: 1, selection: 's' }] };
+  const put = (rep, files, loaded) => {
+    const d = path.join(runs, task, 'p9', `r${rep}`, 'p9', task, String(rep));
+    fs.mkdirSync(path.join(d, 'workspace'), { recursive: true });
+    for (const f of files) { fs.mkdirSync(path.dirname(path.join(d, 'workspace', f)), { recursive: true }); fs.writeFileSync(path.join(d, 'workspace', f), 'x'); }
+    fs.writeFileSync(path.join(d, 'prompt.txt'), 'Is docs/design/a.md ready for review?');
+    fs.writeFileSync(path.join(d, 'result.json'), JSON.stringify({ status: 'error', flags: ['earlyStopped'], credits: 1, capInvocation: {}, skillsLoaded: loaded.map((name) => ({ name })), triggerQuery: { queryId: 'sel-load-0', expect: 'load', rep } }));
+  };
+  put(1, [], []);
+  put(2, ['docs/design/a.md'], ['s']);
+  const r = report(runs, tmp(), tmp(), m);
+  assert.match(r, /\| s \| sel-load-0 \| load \| p9 \| no document \(test error: docs\/design\/a\.md missing\) \| - \| 1 \|/);
+  assert.match(r, /\| s \| sel-load-0 \| load \| p9 \| yes \| - \| 1 \|/);
+  assert.match(r, /\| p9 \| 1 of 1 \| 0 of 0 \| 1 \| 1 \| 1 \|/, 'the test error is counted apart, not in load right');
+});
+
+test('skillpr-433-retest: the same 80 runs on trigger-docs, after skillpr-436, cap at start (--cap, at most 184), forecast about 100', () => {
+  const a = load('skillpr-433-full'); const r = load('skillpr-433-retest');
+  assert.equal(cells(r).length, 80);
+  assert.deepEqual(r.cells.map((c) => `${c.arm} ${c.task} ${c.runs} ${c.selection}`), a.cells.map((c) => `${c.arm} ${c.task} ${c.runs} ${c.selection}`));
+  assert.deepEqual(r.arms, a.arms, 'the same #433 arm');
+  assert.deepEqual(r.base, a.base);
+  assert.deepEqual(after(r), ['/var/tmp/konductor-skillpr-436']);
+  assert.equal(r.folder, '/var/tmp/konductor-skillpr-433-retest');
+  assert.equal(r.capAtStart, true); assert.equal(r.cap, 184);
+  assert.equal(r.fitGate, undefined, 'priced from the full run, not the pilot');
+  assert.equal(r.runLimit, 15); assert.equal(r.runFloor, 16.5);
+  const f = forecast(r);
+  assert.ok(f.expected >= 90 && f.expected <= 110, `expected ${f.expected}`);
+  assert.ok(f.withFactor <= r.cap);
+});

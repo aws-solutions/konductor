@@ -24,8 +24,17 @@ function readJsonl(file) {
   return out;
 }
 
-/** The known credit cost of a ledger line (its charge, else its credits), or null when it has none. */
-const knownCredits = (entry) => (finite(entry.charged) ? entry.charged : finite(entry.credits) ? entry.credits : null);
+/**
+ * The known credit cost of a ledger line (its charge, else its credits), or null when it has none. A censored run with
+ * no metered credits (killed before its metering, e.g. an early stop) and no measured cost counts at UNKNOWN_FLOOR at
+ * least (#433, Fable 2026-12-05), as known: a reader that stops on unknown lines does not stop on it. One with `measured`
+ * (the credit watch's live reading at the kill) counts its charge.
+ */
+const knownCredits = (entry) => {
+  // A line that records the credit watch's own measurement of the killed run (`measured`, orchestrate.js) is known.
+  if (entry.censored === true && !finite(entry.credits) && !finite(entry.measured)) return Math.max(UNKNOWN_FLOOR, finite(entry.charged) ? entry.charged : 0);
+  return finite(entry.charged) ? entry.charged : finite(entry.credits) ? entry.credits : null;
+};
 
 /**
  * The credits a ledger line counts at: its known cost, else the larger of UNKNOWN_FLOOR and `maxSeen` (the highest

@@ -444,7 +444,7 @@ async function runAll({ tasks, arms, prepared, prepErrors, replicates, parallel,
       const charge = ledger.add(r);
       if (unit === 'usd') r.costUsdCharged = charge; else r.creditsCharged = charge;
       const seen = costOf(r);
-      study.record({ kind: 'run', unit, arm: arm.id, task: task.id, replicate, status: r.status, credits: seen.known ? seen.observed : null, charged: charge, censored: seen.censored, ...(r.authFailure ? { infra: 'auth' } : r.launchFailure ? { infra: 'launch' } : {}) });
+      study.record({ kind: 'run', unit, arm: arm.id, task: task.id, replicate, status: r.status, credits: seen.known ? seen.observed : null, charged: charge, censored: seen.censored, ...(seen.censored && Number.isFinite(r.creditMeasured) ? { measured: r.creditMeasured } : {}), ...(r.authFailure ? { infra: 'auth' } : r.launchFailure ? { infra: 'launch' } : {}) });
       log(study.line());
       writeResult(outDir, arm, task, replicate, r);
       Object.assign(state, { spent: ledger.observed, charged: ledger.charged });

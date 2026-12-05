@@ -26,7 +26,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { parseStream, aggregateStream } = require('../runner/lib/stream.js');
 const { extractSkills, capInvocationOf } = require('../runner/lib/skills.js');
-const { liveRows, materializeTasks } = require('./trigger.js');
+const { liveRows, materializeTasks, SELECTION_FIXTURE } = require('./trigger.js');
 const { scoreTrigger } = require('./score.js');
 const { assertStubRun } = require('./stubprovider.js');
 const { STUDY_RUNTIME } = require('./runtimes.js');
@@ -46,14 +46,14 @@ const queriesOf = (set) => set.requests.map((r) => ({ id: r.id, text: r.prompt, 
 
 /**
  * Writes one bench task per request into `dir` (for `bench.js run --extra-tasks`), stopped at the first skill
- * decision like `cap trigger --mode live`. Returns [{ taskId, query }]. Running them is a paid run and needs approval.
+ * decision like `cap trigger --mode live`, on the trigger-docs fixture, which holds the files the requests name. Returns [{ taskId, query }]. Running them is a paid run and needs approval.
  * @param {object} o
  * @param {string} o.name the skill
  * @param {object} o.set its checked selection.json
  * @param {string} o.dir the tasks folder to write
  */
 function writeTasks({ name, set, dir }) {
-  return materializeTasks({ cap: { id: `skill:${name}`, kind: 'skill', name }, queries: queriesOf(set), dir });
+  return materializeTasks({ cap: { id: `skill:${name}`, kind: 'skill', name }, queries: queriesOf(set), dir, fixture: SELECTION_FIXTURE });
 }
 
 /**

@@ -11,6 +11,20 @@ const { splitOf } = require('../scenarios/split.js');
 
 const SPLITS = ['train', 'heldout', 'all'];
 const NEUTRAL_FIXTURE = 'trigger-neutral';
+/** The fixture of a skill's selection tasks (cap select --write-tasks): the documents, code and results its requests name,
+ * so a request reaches its skill decision instead of an empty folder (#433, Fable 2026-12-05). Copied from bench/fixtures. */
+const SELECTION_FIXTURE = 'trigger-docs';
+const FIXTURES = path.join(__dirname, '..', 'fixtures');
+
+/** The files (with an extension) and folders (ending in /) a request names, in order; never a URL or a rate like records/sec. */
+function namedPaths(text) {
+  const out = [];
+  for (const m of String(text).matchAll(/(?:^|[\s`'"(])((?:[\w.-]+\/)*[\w-][\w.-]*\.(?:md|txt|json|ya?ml|js|ts|py|csv)|(?:[\w-][\w.-]*\/)+(?=[\s,.;:)'"`]|$))/g)) {
+    const p = m[1];
+    if (!out.includes(p)) out.push(p);
+  }
+  return out;
+}
 
 const lower = (s) => String(s).toLowerCase();
 
@@ -39,17 +53,20 @@ const slug = (s) => String(s).replace(/[^A-Za-z0-9_.-]+/g, '-').replace(/^-+|-+$
  * Writes one trigger task per query into `dir` (an --extra-tasks directory) with a small neutral fixture. The prompt is the
  * query; there are no checks because the run is read from its stream. Returns [{ taskId, query }].
  */
-function materializeTasks({ cap, queries, dir }) {
-  fs.mkdirSync(path.join(dir, 'fixtures', NEUTRAL_FIXTURE), { recursive: true });
-  fs.writeFileSync(path.join(dir, 'fixtures', NEUTRAL_FIXTURE, 'NOTES.txt'), 'Scratch notes for a small project.\n');
-  fs.writeFileSync(path.join(dir, 'fixtures', NEUTRAL_FIXTURE, '.bench-answer-key.md'), 'No answer: a trigger task is read from which capability the agent reaches for.\n');
+function materializeTasks({ cap, queries, dir, fixture = NEUTRAL_FIXTURE }) {
+  const fx = path.join(dir, 'fixtures', fixture);
+  if (fixture === NEUTRAL_FIXTURE) {
+    fs.mkdirSync(fx, { recursive: true });
+    fs.writeFileSync(path.join(fx, 'NOTES.txt'), 'Scratch notes for a small project.\n');
+  } else fs.cpSync(path.join(FIXTURES, fixture), fx, { recursive: true });
+  fs.writeFileSync(path.join(fx, '.bench-answer-key.md'), 'No answer: a trigger task is read from which capability the agent reaches for.\n');
   const used = new Set();
   return queries.map((q) => {
     let taskId = `trg-${slug(cap.id.replace(':', '-'))}-${slug(q.id)}`;
     for (let n = 2; used.has(taskId); n++) taskId = `trg-${slug(cap.id.replace(':', '-'))}-${slug(q.id)}-${n}`;
     used.add(taskId);
     const task = {
-      id: taskId, class: 'trigger', target: cap.name, prompt: q.text, fixture: NEUTRAL_FIXTURE, timeoutSec: 300, checks: [], rubric: [], tiers: ['cap'],
+      id: taskId, class: 'trigger', target: cap.name, prompt: q.text, fixture, timeoutSec: 300, checks: [], rubric: [], tiers: ['cap'],
       triggerQuery: { capId: cap.id, queryId: q.id, ...(q.split ? { split: q.split } : {}), expect: q.expect },
     };
     fs.writeFileSync(path.join(dir, `${taskId}.json`), `${JSON.stringify(task, null, 2)}\n`);
@@ -224,5 +241,5 @@ function renderTriggerReport({ cap, harness, mode, split, reps, score, proxy = n
 }
 
 module.exports = {
-  queriesFromRegistry, queriesFromDraft, materializeTasks, liveRow, liveRows, loadCheckRows, loadShares, taskExpectations, firstDecisions, crossCheckSample, crossPairs, renderTriggerReport, NEUTRAL_FIXTURE, SPLITS, wilson,
+  queriesFromRegistry, queriesFromDraft, materializeTasks, liveRow, liveRows, loadCheckRows, loadShares, taskExpectations, firstDecisions, crossCheckSample, crossPairs, renderTriggerReport, NEUTRAL_FIXTURE, SELECTION_FIXTURE, namedPaths, SPLITS, wilson,
 };
