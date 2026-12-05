@@ -102,8 +102,24 @@ export function isUsableStageName(value: string): boolean {
 export function isShowable(value: string): boolean {
   const plain = /^[\w.~-]{1,24}$/.test(value);
   const looksSecret = value.length >= 12 && /\d/.test(value);
-  return plain && !looksSecret;
+  const lower = value.toLowerCase();
+  return (
+    plain && !looksSecret && !SECRET_PREFIXES.some((p) => lower.startsWith(p))
+  );
 }
+
+// The prefixes of the credentials of well-known services, as the engine has them.
+const SECRET_PREFIXES = [
+  'akia',
+  'asia',
+  'ghp_',
+  'gho_',
+  'ghs_',
+  'github_pat_',
+  'xox',
+  'sk-',
+  'eyj',
+];
 
 /** A value in backticks, or `(not shown)` when it may be a secret. */
 export function quoteValue(value: string): string {

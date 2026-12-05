@@ -66,10 +66,13 @@ export function object<T extends object>(shape: {
 const runParams: Reader<Record<string, string>> = (value) => {
   if (!isRecord(value)) throw badRequest();
   const badParams = (message: string) => new ApiError('bad_params', message);
+  // The shape comes first: a value that is not a string is a malformed body,
+  // whatever its key and whatever else is wrong.
+  for (const given of Object.values(value)) string(given);
   const { goal, ...others } = value;
   if (goal === undefined) throw badParams('The run needs a goal.');
   const text = paramValue(goal, 'goal', MAX_GOAL_CHARS);
-  if (codePointLength(text) < 1) throw badParams('The run needs a goal.');
+  if (text.trim() === '') throw badParams('The run needs a goal.');
   // A NUL cannot be passed to a program, so a session could not start with it.
   if (text.includes('\u0000')) {
     throw badParams('The goal cannot hold a NUL character.');
@@ -80,6 +83,11 @@ const runParams: Reader<Record<string, string>> = (value) => {
       throw badParams(`${quoteValue(name)} is not a param name.`);
     }
     params[name] = paramValue(given, name, MAX_PARAM_CHARS);
+    if (params[name].includes('\u0000')) {
+      throw badParams(
+        `The param ${quoteValue(name)} cannot hold a NUL character.`,
+      );
+    }
   }
   return params;
 };

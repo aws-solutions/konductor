@@ -1275,9 +1275,44 @@ describe('workflow canvas API contract', () => {
       );
     });
 
-    it('lists a goal with a NUL character among the checks of the body of a run', () => {
+    it('lists a NUL character and a prompt over its cap among the causes of a 422 of a run', () => {
+      const run = spec.paths['/api/run']?.['post']?.responses?.['422'];
+      const text = words(
+        (run as unknown as { description: string }).description,
+      );
+      expect(text).toMatch(
+        /a value with a NUL character, a param the workflow does not declare/,
+      );
+      expect(text).toMatch(/or a rendered stage prompt over 102400 bytes\./);
+    });
+
+    it('says in the schema of a param value that a NUL character is refused', () => {
+      const request = spec.components.schemas['RunRequest'] as unknown as {
+        properties: {
+          params: {
+            additionalProperties: { description: string };
+            properties: { goal: { description: string } };
+          };
+        };
+      };
+      const { params } = request.properties;
+      expect(words(params.additionalProperties.description)).toMatch(
+        /and one over the limit or with a NUL character is too/,
+      );
+      expect(words(params.properties.goal.description)).toMatch(
+        /with no NUL character and not only white space/,
+      );
+    });
+
+    it('says that version 1.17.2 refuses a param with a NUL character and a prompt over its cap', () => {
       expect(words(spec.info.description)).toMatch(
-        /a missing or empty `goal`, a `goal` that holds a NUL character, a key that is not a param name/,
+        /Version 1\.17\.2 adds nothing, in the same sense as 1\.15\.1: a param value that holds a NUL character is refused with 422 `bad_params`, as a goal is, and so is a run whose rendered stage prompt is over 102400 bytes/,
+      );
+    });
+
+    it('lists a value with a NUL character among the checks of the body of a run', () => {
+      expect(words(spec.info.description)).toMatch(
+        /a missing or empty `goal`, a value that holds a NUL character, a key that is not a param name/,
       );
     });
 
@@ -1298,7 +1333,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.17.0');
+      expect(info.version).toBe('1.17.2');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };
@@ -1822,14 +1857,14 @@ describe('workflow canvas API contract', () => {
     it('gives a param other than the goal its own, larger limit', () => {
       const description = words(spec.info.description);
       expect(description).toContain(
-        'a `goal` is at most 2048 characters, and every other param of a run is at most 65536 characters (64 KiB)',
+        'a `goal` is at most 2048 characters, and every other param of a run is at most 65536 characters (64 KiB for ASCII text)',
       );
       const run = spec.paths['/api/run']?.['post']?.responses?.['422'];
       const text = words(
         (run as unknown as { description: string }).description,
       );
       expect(text).toMatch(
-        /a `goal` over 2048 characters or another value over 65536, a param the workflow does not declare, or a param it declares as `required`/,
+        /a `goal` over 2048 characters or another value over 65536, a value with a NUL character, a param the workflow does not declare, a param it declares as `required`/,
       );
     });
 
@@ -1974,7 +2009,7 @@ describe('workflow canvas API contract', () => {
     it('checks the params and trust after the workflow, and before the active run and the harness', () => {
       const description = words(spec.info.description);
       expect(description).toMatch(
-        /after the body, a malformed `name` is 400 `bad_name`, a `name` other than the root is 403 `read_only_workflow`, and then the server reads the saved file, so its remaining order is 404 for the file, then 422 `invalid_workflow`, then the params against the declaration, as 422 `bad_params`: first a param the workflow does not declare, then a param it declares as `required` with neither a value in the call nor a `default`\. After the params come 409 `trust_required`, then 409 `already_running`, then 409 `harness_unavailable`/,
+        /after the body, a malformed `name` is 400 `bad_name`, a `name` other than the root is 403 `read_only_workflow`, and then the server reads the saved file, so its remaining order is 404 for the file, then 422 `invalid_workflow`, then the params against the declaration, as 422 `bad_params`: first a param the workflow does not declare, then a param it declares as `required` with neither a value in the call nor a `default`, then a rendered stage prompt over 102400 bytes\. After the params come 409 `trust_required`, then 409 `already_running`, then 409 `harness_unavailable`/,
       );
       const run = spec.paths['/api/run']?.['post']?.responses?.['409'];
       const text = words(
