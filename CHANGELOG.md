@@ -38,6 +38,8 @@ reference.
 
 ### Fixed
 
+- `get_skill` reads `<skill>/references/<file>` with the `.md` left off (a file part with no `.`),
+  as skills often cite their reference files in prose. Before, that name was refused as not allowed.
 - The skills `humanize-writing`, `policy-validation`, `iam-policy-design`, `e2e-test-strategy` and
   `test-coverage-analysis` were larger than the 30,000 JSON-escaped characters a tool result
   carries, so a model loading one got a short preview and worked from memory. Each now has a core
@@ -54,6 +56,16 @@ reference.
 
 ### Changed
 
+- `verification` now names the tasks a user types in its description and has an evidence table by change type.
+- `verification` runs the same tests before and after a refactor instead of RED and GREEN. It runs the checker
+  the Verification Protocol names: an orchestrator that lacks it spawns the reviewer, and a specialist says
+  which checker still has to run. Its "When You Cannot Verify" rule says: with no tests, or tests that cannot
+  run, say so and never write "tests pass" without output from the session.
+- `user-story-writing` keeps a requirements document in the shape the request asks for, unless the
+  request asks for stories, and applies only the Quality Gate checks that fit requirements. The document
+  opens with one sentence naming everything in scope and one naming everything out of scope, marking
+  anything the request and the documents it names do not say as an assumption. Its description now
+  names requirements documents.
 - konductor in `auto` mode now chooses per task between working alone and a team (one spawned
   `k-developer` per independent part, or the owner of each phase in order), and says which in a
   `Plan:` line. Two or more sizable independent parts, or three or more phases end to end, make a
@@ -132,7 +144,7 @@ reference.
 
 ### Changed
 
-- 21 skill descriptions now end with "Not for X (use Y)" naming the closest neighbor, among them
+- 20 skill descriptions now end with "Not for X (use Y)" naming the closest neighbor, among them
   `backend-review` and `frontend-review`, `mux-dispatch` and `cmux-dispatch`, `design-doc-guidelines` and
   `design-quality-check`, and `infra-validation`, `policy-validation` and `smithy-validation`, so the text a
   model chooses from says where each skill stops.
