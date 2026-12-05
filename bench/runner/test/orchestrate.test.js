@@ -64,6 +64,19 @@ test('ledger charges a run killed by the per-run credit limit max(its estimate, 
   assert.equal(ledger.add({ armId: 'b', credits: null, creditsCensored: true, flags: ['earlyStopped'] }), 1);
 });
 
+// D-283 (Fable 2026-12-01): a one-replicate driver never has a median, so a one-hour timeout was charged the 1.0 floor.
+test('ledger charges a timed-out run its credit watch reading when no median is higher, capped by the per-run limit', () => {
+  const ledger = makeLedger({ budgetCredits: 1000, floor: 1, runsPerReplicate: 2 });
+  const timeout = (extra) => ({ armId: 'a', status: 'timeout', credits: null, creditsCensored: true, flags: [], ...extra });
+  assert.equal(ledger.add(timeout({ creditEstimate: 30 })), 30, 'the estimate, not the floor');
+  assert.equal(ledger.add(timeout({ creditMeasured: 12, creditEstimate: 30 })), 12, 'a measured creditSplit is used before the estimate');
+  assert.equal(ledger.add(timeout({ creditEstimate: 30, creditLimit: 15 })), 15, 'capped by the per-run limit');
+  assert.equal(ledger.add(timeout({})), 1, 'no reading: the floor');
+  ledger.add({ armId: 'a', credits: 40, creditsCensored: false });
+  assert.equal(ledger.add(timeout({ creditEstimate: 30 })), 40, 'a higher median stays');
+  assert.equal(ledger.add({ armId: 'b', status: 'error', credits: null, creditsCensored: true, flags: [], creditEstimate: 30 }), 1, 'only a timeout reads the estimate');
+});
+
 test('ledger skips whole later replicates when the next one is projected to overshoot', () => {
   const ledger = makeLedger({ budgetCredits: 13, runsPerReplicate: 2 });
   assert.equal(ledger.shouldSkip({ replicate: 1 }), false);

@@ -139,6 +139,11 @@ const CREDITS = (r) => ({
   killedAt: r.flags?.includes('creditLimit') && r.creditLimit != null ? Math.max(r.creditLimit, r.creditMeasured ?? r.creditEstimate ?? 0)
     : r.flags?.includes('earlyStopped') && r.creditMeasured != null ? r.creditMeasured : null,
   early: !r.flags?.includes('creditLimit') && Boolean(r.flags?.includes('earlyStopped')),
+  // D-283: a timeout's credit watch reading at the kill (measured creditSplit, else the context_usage estimate), capped by
+  // the per-run limit when one is set. shortcut: the watch runs only with --run-credit-limit, so a run with no limit has
+  // no reading and keeps the median or floor; give the watch its own switch if such runs need it.
+  timedOutAt: r.status === 'timeout' && (r.creditMeasured ?? r.creditEstimate) != null
+    ? Math.min(r.creditMeasured ?? r.creditEstimate, r.creditLimit ?? Infinity) : null,
 });
 const USD = (r) => ({ observed: r.costUsd || 0, censored: Boolean(r.costCensored), known: r.costUsd != null });
 
@@ -149,16 +154,17 @@ function makeLedger({ budgetCredits: initialBudget, floor = DEFAULT_CENSORED_FLO
   const ledger = { observed: 0, charged: 0, runs: 0, largest: 0 };
   let reason = null;
   ledger.add = (r) => {
-    const { observed, censored, known, killedAt = null, early = false } = costOf(r);
+    const { observed, censored, known, killedAt = null, early = false, timedOutAt = null } = costOf(r);
     let charge = observed;
     // A run killed at the per-run limit spent up to the limit (more on v2 when metered past it); any other censored
-    // run (a timeout, an early stop) is charged the arm's median finished run, or the floor.
+    // run (a timeout, an early stop) is charged the arm's median finished run, or the floor; a timeout is charged at
+    // least its credit watch reading (timedOutAt, D-283).
     // shortcut: an early stop the credit watch measured is charged the larger of that reading and the floor (--censored-floor,
     // the set's largest finished run; Fable 2026-12-05). The reading misses the request in flight at the kill, so this is a
     // lower-bound rule for short runs (selection runs of a few tool calls), not for long runs; those keep a limit kill.
     if (censored && killedAt != null && early) charge = Math.max(observed, killedAt, floor);
     else if (censored && killedAt != null) charge = Math.max(observed, killedAt);
-    else if (censored) charge = Math.max(observed, median(completed.get(r.armId) || []) ?? floor);
+    else if (censored) charge = Math.max(observed, median(completed.get(r.armId) || []) ?? floor, timedOutAt ?? 0);
     else if (known) completed.set(r.armId, [...(completed.get(r.armId) || []), observed]);
     ledger.observed += observed;
     ledger.charged += charge;

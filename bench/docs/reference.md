@@ -817,7 +817,8 @@ node bench/tasks/validate-tasks.js --only-extra --extra-tasks DIR/NAME/tasks
   is true and `creditsLowerBound` is the known floor. The budget guard charges a run that the per-run
   credit limit killed (flag `creditLimit`) the larger of the limit and its `creditEstimate`, and any
   other such run the median of the arm's completed runs in this command, or `--censored-floor`
-  (default 1.0), stored as `creditsCharged`; reports use
+  (default 1.0), stored as `creditsCharged`. A timeout under `--run-credit-limit` is charged at least the credit
+  watch's reading at the kill (`creditMeasured`, else `creditEstimate`), capped by the limit (D-283); reports use
   that value, never 0. Failure rates sit beside every cost figure. `turnDurationMs` is null without
   a `runFinished` event.
 - Engine v3 reports credits only at turn end (a `turn_completion` summary in the stream), never before. A single prompt is one turn, sub-agents

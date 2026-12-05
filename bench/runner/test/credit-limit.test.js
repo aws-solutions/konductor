@@ -23,9 +23,13 @@ const config = (agentEngine) => ({ model: 'claude-sonnet-5.5', effort: 'high', a
 const ASK = 'I found the timeout setting.\n\nShould the timeout be in seconds or milliseconds?';
 const AUTONOMY = { clarifications: [{ id: 'unit', topic: 'unit', keywords: ['seconds?', 'milliseconds?'], answer: 'Seconds.' }] };
 
-function setup(cfg, { engine, limit, mode, autonomy = false }) {
+function setup(cfg, { engine, limit, mode, autonomy = false, timeoutSec = null }) {
   const root = tmp();
   const bench = makeBench(path.join(root, 'bench'));
+  if (timeoutSec != null) {
+    const t = JSON.parse(fs.readFileSync(path.join(bench, 'tasks/t1.json'), 'utf8'));
+    write(path.join(bench, 'tasks/t1.json'), JSON.stringify({ ...t, timeoutSec }));
+  }
   if (autonomy) {
     const t = JSON.parse(fs.readFileSync(path.join(bench, 'tasks/t1.json'), 'utf8'));
     write(path.join(bench, 'tasks/t1.json'), JSON.stringify({ ...t, class: 'autonomy', tiers: ['autonomy'], timeoutSec: 60, autonomy: AUTONOMY }));
@@ -172,6 +176,20 @@ test('v3: a one-shot run whose estimated credits pass the limit is killed and re
     assert.equal(r.creditLimit, 2);
     assert.ok(r.creditEstimate > 2, `the estimate at the kill is its own field: ${r.creditEstimate}`);
     assert.match(r.error, new RegExp(`estimated ${r.creditEstimate.toFixed(3)} credits`));
+    assert.deepEqual(validateResult(r), []);
+  } finally { s.cleanup(); }
+});
+
+// D-283: a timeout under the limit keeps the credit watch's reading, so the ledger charges it, not the 1.0 floor.
+test('v3: a run that times out under the limit records the context_usage estimate at the kill, which the ledger charges (D-283)', async () => {
+  const s = setup({ contextUsage: [20, 30, 40], hangAfterContext: true }, { engine: 'v3', limit: 50, timeoutSec: 2 });
+  try {
+    const r = await s.run();
+    assert.equal(r.status, 'timeout', r.error);
+    assert.equal(r.flags.includes('creditLimit'), false);
+    assert.equal(r.creditsCensored, true);
+    assert.ok(Math.abs(r.creditEstimate - estimateCredits(90)) < 1e-9, `the estimate at the timeout: ${r.creditEstimate}`);
+    assert.ok(Math.abs(CREDITS(r).timedOutAt - estimateCredits(90)) < 1e-9);
     assert.deepEqual(validateResult(r), []);
   } finally { s.cleanup(); }
 });

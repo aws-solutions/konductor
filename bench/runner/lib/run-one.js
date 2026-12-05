@@ -108,6 +108,8 @@ function spawnWithTimeout(cmd, args, { cwd, env, timeoutMs, stdoutPath, stderrPa
       const credits = meter ? meter.poll() : null;
       // An early stop (stop watcher) is booked at the session's measured creditSplit when it wrote one (D-299).
       if (stopped && stopped.reason !== 'end_turn' && !metered && meter?.measured()) metered = { measured: meter.live() };
+      // A timeout keeps the watch's reading at the kill, so the ledger charges it rather than the floor (D-283).
+      if (timedOut && !limitHit && !metered && meter) metered = meter.measured() ? { measured: meter.live() } : meter.estimated() ? { estimate: meter.live() } : null;
       closeAll();
       resolve({ ...result, credits, creditLimitHit: limitHit, creditEstimate: metered?.estimate ?? null, creditMeasured: metered?.measured ?? null, stopped, tamperedFiles: tampered });
     };
@@ -321,8 +323,8 @@ function combineTurns({ execs, ctx, spent, soft, fresh, startedAt }) {
     exitCode: last.exitCode,
     timedOut: execs.some((e) => e.timedOut),
     creditLimitHit: execs.some((e) => e.creditLimitHit),
-    creditEstimate: execs.find((e) => e.creditLimitHit)?.creditEstimate ?? null,
-    creditMeasured: execs.find((e) => e.creditLimitHit || (e.stopped && e.stopped.reason !== 'end_turn'))?.creditMeasured ?? null,
+    creditEstimate: execs.find((e) => e.creditLimitHit || e.timedOut)?.creditEstimate ?? null,
+    creditMeasured: execs.find((e) => e.creditLimitHit || e.timedOut || (e.stopped && e.stopped.reason !== 'end_turn'))?.creditMeasured ?? null,
     ...(ctx.runCreditLimit == null ? {} : { creditLimit: ctx.runCreditLimit, creditOvershoot: over ? spent - ctx.runCreditLimit : null }),
     ...(soft && ctx.runCreditLimit != null ? { creditLimitMode: 'soft', ...(over ? { creditLimitWarning: `per-run credit limit ${ctx.runCreditLimit} passed at ${spent.toFixed(3)} credits (soft mode: the run was not stopped)` } : {}) } : {}),
     stopped: execs.map((e) => e.stopped).find((x) => x && x.reason !== 'end_turn') ?? null,
@@ -392,7 +394,7 @@ async function runTurns({ harness, arm, task, config, ctx, cwd, env, iso, outDir
       } else if (exec.stopped) {
         exec.error = `stopped early: ${exec.stopped.reason} (${exec.stopped.detail})`;
       }
-      if (exec.creditLimitHit && exec.creditEstimate != null) exec.creditEstimate += spent;
+      if ((exec.creditLimitHit || exec.timedOut) && exec.creditEstimate != null) exec.creditEstimate += spent;
       if (exec.creditMeasured != null) exec.creditMeasured += spent;
       if (exec.creditLimitHit) exec.error = `per-run credit limit ${ctx.runCreditLimit} reached at ${limitText(exec.creditMeasured != null ? { measured: exec.creditMeasured } : exec.creditEstimate == null ? spent : { estimate: exec.creditEstimate })}`;
       execs.push(exec);

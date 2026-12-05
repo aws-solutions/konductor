@@ -397,7 +397,9 @@ One run is a folder `<out>/<arm>/<task>/<replicate>/`:
 ## Appendix B: reading results in depth
 
 **Censored runs.** A run that timed out has unseen spend. The ledger charges it the median of the arm's finished
-runs, or `--censored-floor` (default 1.0), never 0. `result.json` keeps the known floor as `creditsLowerBound` and
+runs, or `--censored-floor` (default 1.0), never 0. With `--run-credit-limit` set, the credit watch's reading at
+the timeout (the session's measured creditSplit, else the context_usage estimate) is charged when it is higher,
+capped by the limit (D-283). `result.json` keeps the known floor as `creditsLowerBound` and
 the charge as `creditsCharged`. Treat the cost of an arm with many censored runs as a lower bound. Observed credits
 are what the stream metered; charged credits are what the ledger counts. They match for a finished run. Kiro engine
 v3 meters only at the end of a turn, so a killed v3 run has no observed spend at all.
