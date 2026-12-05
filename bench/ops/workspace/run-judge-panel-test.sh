@@ -268,18 +268,19 @@ jp_prices_arg() {
   for j in ${CANDIDATES//,/ }; do l=$(jp_limits_of "$j"); [ -z "$l" ] || out="$out${out:+,}$j=$(echo "$l" | cut -d: -f1,2)"; done
   echo "$out"
 }
-# jp_guard ID: after an item, stops the step when a live call of a token-priced candidate passed its ceiling (more than
-# MAXIN or MAXOUT tokens, a price over MAXUSD, or no tokens at all on a call of cost 0).
+# jp_guard ID ANCHOR SINCE: after an item, stops the step when a live call of a token-priced candidate passed its ceiling (more
+# than MAXIN or MAXOUT tokens, a price over MAXUSD, or no tokens at all on a call of cost 0). Only the calls logged at or after
+# SINCE (the item's own call start) are checked: the ledger keeps an earlier run's failed call, which must not stop a rerun.
 jp_guard() {
   local j l bad
   if [ "$UNIT" = credits ]; then
     # kiro-cli: a failed candidate call, a candidate call over 15 credits, or a stored judge asked live (its stored reply missed) stops the step.
-    bad=$(node "$RJ_JS" cguard "$OUT" "$(cat "$DB/started-at")" "$CANDIDATES" "$2" "$CREDITS_CEILING") || stop "$1: $bad; nothing more started"
+    bad=$(node "$RJ_JS" cguard "$OUT" "$3" "$CANDIDATES" "$2" "$CREDITS_CEILING") || stop "$1: $bad; nothing more started"
     return 0
   fi
   for j in ${CANDIDATES//,/ }; do
     l=$(jp_limits_of "$j"); [ -n "$l" ] || continue
-    bad=$(node "$RJ_JS" guard "$OUT" "$(cat "$DB/started-at")" "$j" "$l") || stop "$1: $bad; nothing more started"
+    bad=$(node "$RJ_JS" guard "$OUT" "$3" "$j" "$l") || stop "$1: $bad; nothing more started"
   done
 }
 # jp_probe_done: the probe is done: marks it and prints each token-priced candidate's highest call and the measured.txt line to add.
@@ -404,7 +405,7 @@ jp_checks() {
 item_done() { [ -e "$OUT/$1.judged" ] && { [ -e "$DB/probe-ok" ] || [ -z "$(jp_prices_arg)" ]; }; }
 
 judge_item() {
-  local id=$1 run=$2 U=$OUT/$2 w left anchor at rc=0
+  local id=$1 run=$2 U=$OUT/$2 w left anchor at t0 rc=0
   item_done "$2" && { say "$id: done before, skipped"; return 0; }
   db_quiet judge
   jp_checks
@@ -417,6 +418,7 @@ judge_item() {
   # kiro-cli: the stored third judges' replies go into the copy's cache under the kiro key, so the judge reads them and calls only the candidate
   [ "$BACKEND" != kiro ] || node "$PT_JS" seed "$STORED/$run" "$U" "$anchor" > /dev/null || stop "$id: the stored replies of $anchor could not be copied; nothing more started"
   at=$(stat -c %s "$U.judge-quality.log" 2> /dev/null || echo 0)
+  t0=$(date -u +%FT%T.%3NZ)
   say "$id: judge (counted $(amt "$(counted)") of $CAP, worst case $w; $(third_of "$anchor"))"
   db_clean_run KONDUCTOR_WS="$KONDUCTOR_WS" JUDGE_LOAD_MAX=4 JUDGE_PAUSE_LOG="$LOG" nice -n 19 node "$BENCH_JS" judge --run "$U" --judges "$CANDIDATES${anchor:+,$anchor}" $(jp_judge_args) --budget-"$UNIT" "$left" >> "$U.judge-quality.log" 2>&1 || rc=$?
   # bench judge exits 3 on its --budget-usd guard (a cap stop: the item is not marked judged, so the table leaves it out) and on a
@@ -424,7 +426,7 @@ judge_item() {
   # Only this run's part of the log counts: a guard line left by an earlier run must not turn a real exit 3 into a cap stop.
   if [ "$rc" = 3 ] && tail -c +$((at + 1)) "$U.judge-quality.log" | grep -Eq '(usd|credit) guard: HARD STOP'; then cap_stop "bench judge reached its --budget-$UNIT $left on $id; that item is not counted"; return "$CAP_PARTIAL_EXIT"; fi
   [ "$rc" = 0 ] || stop "$id: judge exit $rc (see the item's .judge-quality.log under $OUT); rerun to resume"
-  jp_guard "$id" "$anchor"
+  jp_guard "$id" "$anchor" "$t0"
   touch "$U.judged"
 }
 

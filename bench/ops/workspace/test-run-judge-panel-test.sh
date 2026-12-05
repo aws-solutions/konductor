@@ -434,6 +434,17 @@ for t in '{"credits":6,"ok":false}:a live call failed' '{"credits":15.5}:over th
   kiro --judges amazon-ergo --probe --foreground; rc=$?
   { [ "$rc" != 0 ] && grep -q "${t##*:}" "$T/out" && [ ! -e "$ED2/probe-ok" ] && [ ! -e "$ED2/runs/A/t1/vanilla/r1.judged" ]; } || fail "kiro stop '${t##*:}': rc $rc: $(tail -3 "$T/out")"
 done
+# the rerun of 2026-12-05 14:12: item-02's Ergo call failed on 12-04 and passed on the rerun, but the guard read the old failed
+# line (the ledger keeps it and started-at is the first start), so every rerun stopped. Only this item's own call is checked now;
+# the old call still counts (6 + 6 failed + 6 + 6 = 24 credits).
+rm -rf "$ED2"; fresh; echo '{"credits":6}' > "$T/cred"
+kiro --judges amazon-ergo --probe --foreground || fail "kiro rerun probe exit: $(tail -3 "$T/out")"
+echo '{"credits":6,"ok":false}' > "$T/cred"
+kiro --judges amazon-ergo --cap 360 --foreground; [ $? != 0 ] && grep -q 'item-02: amazon-ergo: a live call failed' "$T/out" || fail "a failed item-02 call did not stop: $(tail -3 "$T/out")"
+echo '{"credits":6}' > "$T/cred"; sleep 0.01
+kiro --judges amazon-ergo --cap 360 --foreground || fail "a rerun stopped on an earlier failed call: $(tail -3 "$T/out")"
+[ -e "$ED2/runs/A/t1/konductor-adaptive/r1.judged" ] || fail "the rerun did not mark the failed item judged"
+grep -q 'counted 24 credits of 360 credits' "$T/out" || fail "the old failed call is not counted: $(grep counted "$T/out" | tail -1)"
 # the cap: with the probe done, an item whose worst case (15) does not fit what is left does not start
 rm -rf "$ED2"; fresh; mkdir -p "$ED2"; touch "$ED2/probe-ok"; echo '{"credits":6}' > "$T/cred"
 kiro --judges amazon-ergo --cap 20 --foreground; rc=$?
