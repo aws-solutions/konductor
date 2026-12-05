@@ -104,7 +104,7 @@ Validate security designs across ten categories. The checks of the four scored c
 
 ### Checks the Scores Use
 
-The four scored categories are reviewed against these checks. A check that has no kind in STEP 4's `--kinds` list (unused permissions, unencrypted backups or snapshots, missing encryption for logs, missing CloudWatch Logs) is still reported as a finding but deducts nothing; a kind with no check here (`no_trust_policy`, `no_security_alarms`) is counted from the matching bullet in STEP 4. `references/validation-categories.md` has the detection logic and the "Flag as" lines behind them.
+The four scored categories are reviewed against these checks. A check that has no kind in STEP 4's `--kinds` list (unused permissions, unencrypted backups or snapshots, missing encryption for logs, missing CloudWatch Logs, and over-permissive or not-least-privilege policies that are not managed policies) is still reported as a finding but deducts nothing; the default-encryption check counts under `unencrypted_data_store` only; a kind with no check here (`no_trust_policy`, `no_security_alarms`) is counted from the matching bullet in STEP 4. `references/validation-categories.md` has the detection logic and the "Flag as" lines behind them.
 
 **Category 1: IAM POLICY DESIGN**
 
@@ -182,21 +182,24 @@ For each issue found:
 
 ### STEP 4: Calculate Security Metrics Using Structured Scoring Rubric
 
-Calculate scores using the following rubric. Count the findings of each kind, then run the score script. It applies the rubric below and the weights after it, so a score is never added up by hand:
+Calculate scores using the following rubric. Count the findings of each kind, then run the score script. It applies the rubric below and the weights after it:
 
 ```bash
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"
 PROJECT="" CHECKOUT=""
 [ -n "$ROOT" ] && [ -f "$ROOT/.konductor/manifest" ] && PROJECT="$ROOT/.konductor/skills/policy-validation"
 [ -n "$ROOT" ] && grep -qs '"name": *"konductor"' "$ROOT/.claude-plugin/marketplace.json" && CHECKOUT="$ROOT/skills/policy-validation"
+SCRIPT=""
 for d in "${CLAUDE_SKILL_DIR}" "${SKILLS_HOME:-$HOME/.konductor/skills}/policy-validation" "$PROJECT" "$CHECKOUT"; do
-  [ -n "$d" ] && [ -f "$d/scripts/score.py" ] && { python3 "$d/scripts/score.py" --counts '{"iam": {"<kind>": <N>}, "audit": {"<kind>": <N>}}'; break; }
+  [ -n "$d" ] && [ -f "$d/scripts/score.py" ] && { SCRIPT="$d/scripts/score.py"; break; }
 done
+[ -n "$SCRIPT" ] || { echo "ERROR: score.py not found; score by hand" >&2; exit 1; }
+python3 "$SCRIPT" --counts '{"iam": {"<kind>": <N>}, "audit": {"<kind>": <N>}}'
 ```
 
-Replace each `<kind>` with a kind name and each `<N>` with its count. Run the script with `--kinds` to list every kind with the bullet below it stands for and its points. A flat kind (a bullet with no "per" or "each") deducts once however many roles or resources it hits, so do not multiply its count yourself. For the SUGGESTION compliance bullet, count a gap under `suggestion_gap`, or under `minor_documentation_gap` when it is only minor missing documentation, never both.
+The category keys are `iam`, `encryption`, `audit` and `compliance`. Replace each `<kind>` with a kind name and each `<N>` with its count. Run the last line with `--kinds` in place of `--counts '...'` to list every kind with the bullet below it stands for and its points. A flat kind (a bullet with no "per" or "each") deducts once however many roles or resources it hits, so do not multiply its count yourself. For the SUGGESTION compliance bullet, count a gap under `suggestion_gap`, or under `minor_documentation_gap` when it is only minor missing documentation, never both.
 
-The script prints each category score with the deductions behind it, the overall score, the formula to write out, and the status. The overall score is the weighted sum below, rounded half up to a whole number. If the loop prints nothing (the script or `python3` is missing), score by hand from the lists below and say in the report that the scores were computed by hand. If the script prints an `error:` line, read it and correct the counts; the loop hides the script's exit status, so the `error:` line is the signal.
+The script prints each category score with the deductions behind it, the overall score, the formula to write out, and the status. The overall score is the weighted sum below, rounded half up to a whole number. If the block prints `ERROR:` or `python3` is missing, score by hand from the lists below and say in the report that the scores were computed by hand. If the script prints an `error:` line, read it and correct the counts.
 
 #### **IAM Policy Security Score (0-100)**
 

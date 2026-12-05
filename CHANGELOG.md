@@ -65,7 +65,7 @@ reference.
   `design-impact-review`, `trade-off-evaluator`, `docx-conversion`, `external-research` and
   `agents-md-authoring` now say what to do when a step fails.
 - `design-quality-check` and `policy-validation` ship a `scripts/score.py` that turns finding counts into
-  the score, so a score is no longer added up by hand. `iam-policy-design`, `policy-validation` and
+  the score. `iam-policy-design`, `policy-validation` and
   `infra-validation` gain a table of wrong and right examples.
 - konductor in `auto` mode now chooses per task between working alone and a team (one spawned
   `k-developer` per independent part, or the owner of each phase in order), and says which in a

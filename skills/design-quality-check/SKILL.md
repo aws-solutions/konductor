@@ -53,19 +53,22 @@ Do NOT use when:
 
    Flag unjustified complexity as `yagni_violation`.
 
-5. **Score** - Count the IMPORTANT issues (`missing_section` issues included), the SUGGESTION issues and the missing sections, then run the score script. It applies the Rubric table below, so the bands live in one place:
+5. **Score** - Count the IMPORTANT issues (`missing_section` issues included), the SUGGESTION issues and the missing sections, then run the score script. It applies the Rubric table below:
 
    ```bash
    ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"
    PROJECT="" CHECKOUT=""
    [ -n "$ROOT" ] && [ -f "$ROOT/.konductor/manifest" ] && PROJECT="$ROOT/.konductor/skills/design-quality-check"
    [ -n "$ROOT" ] && grep -qs '"name": *"konductor"' "$ROOT/.claude-plugin/marketplace.json" && CHECKOUT="$ROOT/skills/design-quality-check"
+   SCRIPT=""
    for d in "${CLAUDE_SKILL_DIR}" "${SKILLS_HOME:-$HOME/.konductor/skills}/design-quality-check" "$PROJECT" "$CHECKOUT"; do
-     [ -n "$d" ] && [ -f "$d/scripts/score.py" ] && { python3 "$d/scripts/score.py" --important <N> --suggestion <N> --missing-sections <N>; break; }
+     [ -n "$d" ] && [ -f "$d/scripts/score.py" ] && { SCRIPT="$d/scripts/score.py"; break; }
    done
+   [ -n "$SCRIPT" ] || { echo "ERROR: score.py not found; score by hand" >&2; exit 1; }
+   python3 "$SCRIPT" --important <N> --suggestion <N> --missing-sections <N>
    ```
 
-   Replace each `<N>` with its count. It prints, for example, `{"score": 3, "gate": "Advance with revision notes", "advance": true, ...}`. If the loop prints nothing (the script or `python3` is missing), read the Rubric table, score by hand, and say in the output that the score was computed by hand. If the script prints an `error:` line, read it and correct the counts; the loop hides the script's exit status, so the `error:` line is the signal.
+   Replace each `<N>` with its count. It prints, for example, `{"score": 3, "gate": "Advance with revision notes", "advance": true, ...}`. If the block prints `ERROR:` or `python3` is missing, read the Rubric table, score by hand, and say in the output that the score was computed by hand. If the script prints an `error:` line, read it and correct the counts.
 
 6. **Output** - Return:
 
