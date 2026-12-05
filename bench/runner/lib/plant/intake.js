@@ -318,16 +318,19 @@ function checkRealSuite({ release, ctx, runtime, outDir, home, versionOfBin, noi
 }
 
 /**
- * The staged --kiro-bin of a Kiro CLI control suite whose control lies under --hide (D-393), else null: the suite then
- * runs the given binary. The stage goes in `privateRoot`, so the suite's dispose removes it. Throws ReleaseRefused when
- * a hide covers a --kiro-bin that is not a bench control. shortcut: Kiro CLI controls only; stage --claude-bin and
- * opencode controls the same way when one must run under --hide.
+ * The staged agent binary of a control suite whose control lies under --hide (D-393), else null: the suite then runs
+ * the given binary. The binary is `ctx[key]` for the descriptor's `plant.controlBin` key (Kiro CLI: `kiroBin`, the
+ * --kiro-bin path). The stage goes in `privateRoot`, so the suite's dispose removes it. Throws ReleaseRefused when a
+ * hide covers a binary that is not a bench control. shortcut: only Kiro CLI names a controlBin; give the Claude Code
+ * and opencode descriptors one when their controls must run under --hide.
  */
 function controlBinOf({ control, runtime, ctx, privateRoot }) {
-  if (!control || runtime !== 'kiro-cli' || !ctx.kiroBin) return null;
-  const bin = stageControlBin({ bin: ctx.kiroBin, hide: ctx.hide ?? [], stageParent: privateRoot });
-  if (bin === null) throw new ReleaseRefused(`--kiro-bin ${ctx.kiroBin} lies under --hide and is not a bench control in physical/controls`);
-  return bin === ctx.kiroBin ? null : bin;
+  const { plant, proseName } = descriptorOf(runtime);
+  const given = plant?.controlBin ? ctx[plant.controlBin] : null;
+  if (!control || !given) return null;
+  const bin = stageControlBin({ bin: given, hide: ctx.hide ?? [], stageParent: privateRoot });
+  if (bin === null) throw new ReleaseRefused(`the ${proseName} binary ${given} lies under --hide and is not a bench control in physical/controls`);
+  return bin === given ? null : bin;
 }
 
 /**
