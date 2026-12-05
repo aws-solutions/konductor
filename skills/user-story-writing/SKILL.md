@@ -1,7 +1,7 @@
 ---
 name: user-story-writing
-description: 'Use when asked for user stories, epics or acceptance criteria, or to turn a feature idea into backlog items, even with no requirements doc. INVEST; MVP 10-15 stories, full 30-40.'
-version: 1.1.1
+description: 'Use when asked for user stories, epics, acceptance criteria or a requirements document, or to turn a feature idea into backlog items, even with no source doc. INVEST; MVP 10-15 stories, full 30-40.'
+version: 1.1.2
 tags: [skill, user-stories, agile, invest, acceptance-criteria, requirements]
 ---
 
@@ -18,6 +18,8 @@ Use this skill when:
 - Converting a validated requirements document into development-ready stories
 - Breaking down a feature into sprint-ready stories
 - Creating acceptance criteria for existing stories
+
+When the request asks for a requirements document and not for stories, keep the shape the request asks for and use this skill's checks only: from the Quality Gate, the ones that fit requirements (observable behavior, error and edge cases, measurable terms, performance or scale where applicable), not the story and epic checks. Open the document with two scope requirements: one sentence that names everything in scope, and one that names everything out of scope. Name what the request and the documents it names include or exclude, and mark anything they do not say as an assumption. In a Kiro spec (`.kiro/specs/<name>/requirements.md`), they go in the Introduction; in any other requirements document they are the first two requirements. When `kiro-requirements-generation` writes the spec, its story-first steps and Source lines still apply; this rule adds only the two scope sentences, and its optional `## Out of Scope` section expands the out-of-scope sentence instead of repeating it. Then write the detailed requirements.
 
 ## Core Concepts
 
