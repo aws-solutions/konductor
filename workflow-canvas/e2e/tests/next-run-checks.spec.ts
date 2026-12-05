@@ -143,20 +143,15 @@ test('reads the run for its checks a bounded number of times, never polling', as
   // The events of this run arrive in one page, so the run is read when it
   // starts and when that page changes it: one read per change and no more.
   // The two fall into one when the events are answered before the first read
-  // is made, which is a matter of timing, so both counts are right here.
+  // is made. The read after the end starts in an effect, so it can land just
+  // after `Run passed.` shows; the count is watched for three seconds rather
+  // than taken at that moment. A page that polled once a second would pass
+  // two reads well inside that window.
+  await expect(
+    expect.poll(() => reads.length, { timeout: 3000 }).toBeGreaterThan(2),
+  ).rejects.toThrow();
   expect(reads.length).toBeGreaterThanOrEqual(1);
   expect(reads.length).toBeLessThanOrEqual(2);
-  const made = reads.length;
-
-  // Nothing reads it again: the wait for another read runs out, where a page
-  // that polled would make one within a second.
-  await expect(
-    canvas.page.waitForRequest(
-      (request) => /^\/api\/runs\/[^/]+$/.test(new URL(request.url()).pathname),
-      { timeout: 1500 },
-    ),
-  ).rejects.toThrow();
-  expect(reads).toHaveLength(made);
 });
 
 test('has no accessibility violations with the checks shown', async ({

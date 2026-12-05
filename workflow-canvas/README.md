@@ -593,11 +593,15 @@ The rest wraps the core, so the rules can be tested without a browser:
   draw: loading, error, or empty (no file yet, or a file with errors, with
   their messages). Once there is one, the Design and Run views draw it (next section).
 - `canvas/` draws the graph with [React Flow](https://reactflow.dev)
-  (`@xyflow/react`). The canvas does not move a node itself and run-order
-  handles cannot be connected; a stage card is dragged by its grip, which
-  changes the order of the stages rather than the place of the card. In the
-  Design view, dedicated data handles create output links, and each one says
-  on hover what dragging it does.
+  (`@xyflow/react`). The canvas does not move a node itself; a stage card is
+  dragged by its grip, which changes the order of the stages rather than the
+  place of the card. In the Design view the run-order dots join two cards,
+  which moves a stage in that order, and dedicated data handles create output
+  links. Each dot says on hover what dragging it does. Whenever the set of
+  nodes changes, the canvas measures every node's dots again
+  (`RefreshHandles`): a stage that stops being the last one gains a run-order
+  out dot, and React Flow keeps the dots it measured when a node was first
+  drawn, so without that the arrow into a stage just added is never drawn.
   The view can be panned and zoomed with the corner zoom buttons, fitted again
   with **Fit** on the floor bar, and read as a whole on the map in its bottom
   right corner. The map is only read: React Flow draws it as an image no key
@@ -637,13 +641,17 @@ the drawing rather than over it, so no card is hidden behind it. The pill is
 no live region of its own: the view announces each check that settles
 (`Flow valid`, `Flow needs fixes`, or why the check failed) through its one
 live region, and says nothing while a keystroke puts the check back to
-waiting. Every settled check is announced, the ones that repeat the last
-words included, because each check answers the edit that started it: two
-edits that both leave the flow valid are told twice. A wrong value in a field of the side panel holds the check back,
-because that region takes one announcement at a time and the error is the
-answer to what was just typed: the check reads the text without the refused
-value, so it would otherwise say `Flow valid` over the error. Fixing the field
-lets the held status be announced.
+waiting. Each check answers the edit that started it, so two keystrokes that
+both leave the flow valid are told twice. Three things are said in place of a
+check, because that region takes one announcement at a time. A wrong value in
+a field of the side panel holds back the check of that edit: the check reads
+the text without the refused value, so it would otherwise say `Flow valid`
+over the error, and fixing the field lets the held status be announced. A
+refused delete, move or link holds back the check of the edit before it the
+same way. An edit that says what it did, a stage added, moved or deleted or a
+link drawn or removed, keeps its words over a check that finds the flow valid;
+a check that finds a problem is still said. Each hold answers one check, so
+Undo and Redo, which say nothing of their own, are answered by theirs.
 
 The Run view and the Runs place draw the same bar with the file, what the
 recipe holds and **Fit**. Undo and Redo are left out there because there is no
@@ -682,6 +690,41 @@ Choosing a stage card in the drawing shows the Properties tab, so **Delete
 stage**, **Move up** and **Move down** are in front of the person who just
 picked the card. The ask waits while the caret is in the YAML box, so the
 tabs do not move out from under someone typing there.
+
+**The run-order arrows** are the order of the `stages` list drawn, so every
+action on one is a move of a stage in that list, through the same writer and
+the same refusals as **Move up** and **Move down**. **Undo** takes any of
+them back.
+
+- **Joining two run-order dots** says "run that stage right after this one".
+  Drag from the dot under one card to the dot above another, in either
+  direction; the dot on the intent card means "run this stage first".
+- **Dragging the end of an arrow** onto another card says the same thing.
+- **Delete**, **Backspace**, or **Move _stage_ to the end** on a picked arrow
+  cuts the stage the arrow points at out of its place: the stage before it
+  runs straight on to the one after, and that stage runs last.
+- **Move _stage_ after...** on a picked arrow offers the other stages, which
+  is the keyboard path to the same moves.
+- A refused ask says why beside the arrow it was asked at, and beside no
+  other: the reason goes with the arrow, and it goes when that arrow is no
+  longer the picked one or the recipe takes another step. A stage that already
+  runs last says so and nothing changes, and so does a recipe that takes no
+  change at all, which is what `Delete` on an arrow answers while a raw edit
+  or a save is pending.
+- The last stage carries the stop mark in place of a run-order out dot, so
+  there is nothing to drag from it. To put a stage after it, take the arrow
+  into that stage and use **Move _stage_ to the end**.
+- The side dots are for output links and keep their own behaviour: a
+  run-order dot never draws a data link, whichever dot the drag started from,
+  and neither end of a data link can be dragged, because a link is drawn from
+  the prompt that names the output rather than from the stage list.
+- A link runs from one card's side dot to another's and crosses the gap
+  between the cards, so the two kinds of line share that gap. The link's path
+  keeps its own clicks there, which is how a link is selected and deleted; the
+  end of an arrow is taken hold of in the band just outside the card, below
+  where a link crosses. The dot's hit area sits mostly inside the card to
+  leave that band free, and the name of an output is a label the pointer goes
+  straight through.
 
 **Deleting a stage** happens in two places, through one path:
 
