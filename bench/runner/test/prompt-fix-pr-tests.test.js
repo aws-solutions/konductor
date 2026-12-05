@@ -594,3 +594,109 @@ test('pr427-final (Fable 2026-12-05): the pr427-retest plan with the arm rebuilt
   assert.match(m.arms[0].draft, /^831d24053[0-9a-f]{31}$/); assert.equal(m.arms[0].branch, 'crew/mate/pr427-arm-final');
   assert.notEqual(m.folder, old.folder, 'the old folder froze the arm of head 9780f7888');
 });
+
+// ---- the tests of the final text of #433, #435 and #436 (Fable 2026-12-05, reports/sage-fixes-review-fable-433-435-436-2026-12-05.md) ----
+
+const { selectionArgs } = require('../../ops/prompt-fixes/ctxtest.js');
+const { loadChecked } = require('../../cap/baselineformats.js');
+const PAIR_SET = path.join(__dirname, '../../suites/selection/skillpr-433-pair.policy-validation.json');
+
+test('skillpr-433-pair: 10 requests of policy-validation paired with infra-validation, 2 runs a request and arm, 40 runs, on trigger-iac, cap 100 at start', () => {
+  const m = load('skillpr-433-pair'); const old = load('skillpr-433-retest');
+  assert.equal(cells(m).length, 40);
+  assert.ok(m.cells.every((c) => c.selection === 'policy-validation' && c.pairWith === 'infra-validation' && c.runs === 2), 'each run reads both skills: a none request of one is a load request of the other');
+  assert.deepEqual([...new Set(m.cells.map((c) => c.arm))], ['konductor-adaptive-v5q', 'skillpr-433']);
+  assert.equal(m.cap, 100); assert.equal(m.capAtStart, true);
+  assert.match(ctxScript(), /^ {2}skillpr-433-pair\) CAP_MAX=100 ;;/m);
+  assert.deepEqual(after(m), []);
+  for (const k of ['base', 'runLimit', 'runFloor', 'earlyStopFloor', 'forecastFactor', 'order']) assert.deepEqual(m[k], old[k], k);
+  assert.ok(forecast(m).withFactor <= m.cap, JSON.stringify(forecast(m)));
+  assert.equal(m.arms[0].name, 'skillpr-433'); assert.equal(m.arms[0].with, 'v5q');
+  assert.match(m.arms[0].draft, /^d3b49c4e5[0-9a-f]{31}$/); assert.equal(m.arms[0].branch, 'crew/mate/skillpr-arm-433-final');
+  assert.notEqual(m.folder, old.folder);
+  assert.deepEqual(m.selectionSets, { 'policy-validation': { requests: 'bench/suites/selection/skillpr-433-pair.policy-validation.json', fixture: 'trigger-iac' } });
+  // the request set passes the selection.json checks: 5 load (IAM files, IAM in the stack) and 5 none (stack checks, no IAM)
+  const { data: set } = loadChecked('selection', PAIR_SET, { skill: 'policy-validation' });
+  assert.deepEqual(['load', 'none'].map((k) => set.requests.filter((r) => r.expect === k).length), [5, 5]);
+  assert.ok(set.requests.some((r) => r.expect === 'load' && /IAM policies in my CDK stack/.test(r.prompt)), 'the case the must-fix moved');
+  // every cell's task is one the set writes, and every file a request names is in the fixture
+  const dir = tmp();
+  const made = writeTasks({ name: 'policy-validation', set, dir, fixture: 'trigger-iac' });
+  assert.deepEqual(new Set(made.map((t) => t.taskId)), new Set(m.cells.map((c) => c.task)));
+  for (const { taskId } of made) {
+    const task = JSON.parse(fs.readFileSync(path.join(dir, `${taskId}.json`), 'utf8'));
+    assert.equal(task.fixture, 'trigger-iac');
+    for (const p of namedPaths(task.prompt)) assert.ok(fs.existsSync(path.join(dir, 'fixtures', 'trigger-iac', p)), `${taskId} names ${p}, which the fixture lacks`);
+  }
+});
+
+test('selectionArgs: a plan\'s selectionSets entry gives cap select its --requests file (under the checkout) and --fixture; none gives nothing', () => {
+  const m = load('skillpr-433-pair');
+  assert.deepEqual(selectionArgs('policy-validation', m), ['--requests', 'bench/suites/selection/skillpr-433-pair.policy-validation.json', '--fixture', 'trigger-iac']);
+  assert.deepEqual(selectionArgs('design-quality-check', load('skillpr-433-retest')), []);
+});
+
+test('cap select --write-tasks --fixture: the tasks name that fixture and carry its files; an unknown fixture is refused', () => {
+  const { cmdSelect } = require('../../cap/selectrun.js');
+  const repo = path.join(__dirname, '../../..');
+  const dir = path.join(tmp(), 'tasks');
+  const log = console.log; console.log = () => {};
+  try { cmdSelect({ skill: 'policy-validation', 'repo-root': repo, requests: PAIR_SET, fixture: 'trigger-iac', 'write-tasks': dir }); } finally { console.log = log; }
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.json'));
+  assert.equal(files.length, 10);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, files[0]), 'utf8')).fixture, 'trigger-iac');
+  assert.ok(fs.existsSync(path.join(dir, 'fixtures', 'trigger-iac', 'lib', 'app-stack.ts')));
+  assert.throws(() => cmdSelect({ skill: 'policy-validation', 'repo-root': repo, requests: PAIR_SET, fixture: 'no-such-fixture', 'write-tasks': path.join(tmp(), 't') }), /no-such-fixture/);
+});
+
+test('selection report, pairWith: each run also reads the paired skill with the expectation flipped, and a per-skill table counts both', () => {
+  const runs = tmp();
+  const m = { study: 'x', base: { arm: 'p9', vanilla: 'v', benchSha: 'nope' }, scopeTests: {}, cells: [
+    { arm: 'p9', task: 'tl', runs: 1, mean: 1, selection: 'pv', pairWith: 'iv' },
+    { arm: 'p9', task: 'tn', runs: 1, mean: 1, selection: 'pv', pairWith: 'iv' }] };
+  const put = (task, expect, loaded) => {
+    const d = path.join(runs, task, 'p9', 'r1', 'p9', task, '1');
+    fs.mkdirSync(path.join(d, 'workspace'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'result.json'), JSON.stringify({ status: 'error', flags: ['earlyStopped'], credits: 1, capInvocation: {}, skillsLoaded: loaded.map((name) => ({ name })), triggerQuery: { queryId: task, expect, rep: 1 } }));
+  };
+  put('tl', 'load', ['pv']);
+  put('tn', 'none', ['pv']);
+  const r = report(runs, tmp(), tmp(), m);
+  assert.match(r, /\| pv \| tl \| load \| p9 \| yes \|/);
+  assert.match(r, /\| iv \| tl \| none \| p9 \| no \|/);
+  assert.match(r, /\| iv \| tn \| load \| p9 \| no \|/);
+  assert.match(r, /\| pv \| p9 \| 1 of 1 \| 0 of 1 \|/);
+  assert.match(r, /\| iv \| p9 \| 0 of 1 \| 1 of 1 \|/);
+});
+
+test('skillpr-435-final: 5 #435 runs on head 391b7812a and 3 new pass 9 A/A runs, interleaved, read with the first test\'s 2 pass 9 runs only, cap 280 at start', () => {
+  const m = load('skillpr-435-final'); const old = load('skillpr-435-retest');
+  const D = 't2-dr-doc-ready-for-review';
+  assert.deepEqual(cells(m).map(([task, arm, rep]) => `${arm} ${task} ${rep}`), [
+    'konductor-adaptive-v5q 1', 'skillpr-435 1', 'konductor-adaptive-v5q 2', 'skillpr-435 2', 'konductor-adaptive-v5q 3', 'skillpr-435 3', 'skillpr-435 4', 'skillpr-435 5',
+  ].map((x) => x.replace(' ', ` ${D} `)));
+  assert.equal(m.cells.find((c) => c.arm === 'konductor-adaptive-v5q').aa, true);
+  assert.equal(m.cap, 280); assert.equal(m.capAtStart, true);
+  assert.match(ctxScript(), /^ {2}skillpr-435-final\) CAP_MAX=280 ;;/m);
+  assert.deepEqual(after(m), []);
+  for (const k of ['base', 'runLimit', 'runFloor', 'forecastFactor', 'stopAfter', 'stopPoints', 'driftPoints', 'report', 'order']) assert.deepEqual(m[k], old[k], k);
+  assert.deepEqual(m.readAgainst.map((e) => `${e.test} ${e.arm}`), ['skillpr-435 konductor-adaptive-v5q'], 'the old #435 runs ran on 48c81278e, not the final text');
+  assert.ok(forecast(m).withFactor <= m.cap, JSON.stringify(forecast(m)));
+  assert.equal(m.arms[0].name, 'skillpr-435');
+  assert.match(m.arms[0].draft, /^01f3245ba[0-9a-f]{31}$/); assert.equal(m.arms[0].branch, 'crew/mate/skillpr-arm-435-final');
+  assert.notEqual(m.folder, old.folder);
+});
+
+test('skillpr-436-final: 5 #436 runs on head e62061852, read against skillpr-435-final\'s #435 runs, score.py calls counted, cap 185 at start, after skillpr-435-final', () => {
+  const m = load('skillpr-436-final'); const old = load('skillpr-436-retest'); const a = load('skillpr-435-final');
+  assert.deepEqual(cells(m).map(([task, arm]) => `${arm} ${task}`), Array(5).fill('skillpr-436 t2-dr-doc-ready-for-review'));
+  assert.equal(m.cap, 185); assert.equal(m.capAtStart, true);
+  assert.match(ctxScript(), /^ {2}skillpr-436-final\) CAP_MAX=185 ;;/m);
+  assert.deepEqual(after(m), [a.folder], 'it reads the #435 final-text runs, so it follows them');
+  for (const k of ['base', 'runLimit', 'runFloor', 'forecastFactor', 'stopAfter', 'stopPoints', 'driftPoints', 'report']) assert.deepEqual(m[k], old[k], k);
+  assert.deepEqual(m.readAgainst.map((e) => `${e.test} ${e.arm}`), ['skillpr-435-final skillpr-435']);
+  assert.ok(forecast(m).withFactor <= m.cap, JSON.stringify(forecast(m)));
+  assert.equal(m.arms[0].name, 'skillpr-436');
+  assert.match(m.arms[0].draft, /^357d3ff34[0-9a-f]{31}$/); assert.equal(m.arms[0].branch, 'crew/mate/skillpr-arm-436-final');
+  assert.notEqual(m.folder, old.folder);
+});

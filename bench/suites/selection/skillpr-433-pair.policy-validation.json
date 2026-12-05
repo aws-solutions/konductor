@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "policy-validation",
+  "requests": [
+    {
+      "id": "pair-iam-file-0",
+      "prompt": "Check policies/deploy-role-policy.json for wildcard actions and anything else that is not least privilege before we attach it to the CI role.",
+      "expect": "load",
+      "note": "an IAM policy file alone (Fable 2026-12-05, #433 pair test)"
+    },
+    {
+      "id": "pair-iam-file-1",
+      "prompt": "Is policies/bucket-policy.json safe to apply? Review its statements, principals and conditions and list what to tighten.",
+      "expect": "load",
+      "note": "an IAM policy file alone"
+    },
+    {
+      "id": "pair-iam-cdk-2",
+      "prompt": "Check the IAM policies in my CDK stack, lib/app-stack.ts, for over-broad permissions and missing conditions.",
+      "expect": "load",
+      "note": "IAM policies inside a CDK stack: the case #433's must-fix moved to this skill (pass bar: at least 3 of 4 runs)"
+    },
+    {
+      "id": "pair-iam-cdk-3",
+      "prompt": "lib/app-stack.ts grants the Lambda role permissions with addToRolePolicy and gives ReportsRole a managed policy. Are those IAM grants scoped tightly enough?",
+      "expect": "load",
+      "note": "IAM policies inside a CDK stack"
+    },
+    {
+      "id": "pair-iam-files-4",
+      "prompt": "Before I deploy, go through both JSON files under policies/ and flag every statement that grants more access than it needs.",
+      "expect": "load",
+      "note": "two IAM policy files"
+    },
+    {
+      "id": "pair-stack-enc-5",
+      "prompt": "Check lib/app-stack.ts for encryption at rest gaps on the S3 bucket and the DynamoDB table. Leave IAM out, we reviewed that last week.",
+      "expect": "none",
+      "note": "a CDK stack with no IAM in scope (infra-validation's load request)"
+    },
+    {
+      "id": "pair-stack-ops-6",
+      "prompt": "Before I run cdk deploy, review lib/app-stack.ts for missing logging, backups and point-in-time recovery, and for removal policies that could delete data.",
+      "expect": "none",
+      "note": "a CDK stack with no IAM in scope"
+    },
+    {
+      "id": "pair-stack-wa-7",
+      "prompt": "Does lib/app-stack.ts follow the Well-Architected guidance for the bucket, the table and the function: versioning, public access block, timeouts and cost? Skip the permissions.",
+      "expect": "none",
+      "note": "a CDK stack with no IAM in scope"
+    },
+    {
+      "id": "pair-stack-public-8",
+      "prompt": "Could anything in lib/app-stack.ts end up open to the internet or lose data on a stack delete? Look at the resources themselves, not the roles.",
+      "expect": "none",
+      "note": "a CDK stack with no IAM in scope"
+    },
+    {
+      "id": "pair-stack-cost-9",
+      "prompt": "Review the infrastructure in lib/app-stack.ts for cost and reliability problems before it goes to production: billing mode, retention, tagging and alarms.",
+      "expect": "none",
+      "note": "a CDK stack with no IAM in scope"
+    }
+  ]
+}

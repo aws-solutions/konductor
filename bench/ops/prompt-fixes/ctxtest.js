@@ -26,6 +26,8 @@
 //                                                'refused: does not fit: ...' exit 1; 'no fit gate' exit 0 without one
 //   node ctxtest.js selection TASK               the skill of a selection cell's task (its frozen selection request), or "-"
 //   node ctxtest.js selection-skills             the skills whose selection tasks the test writes (cap select --write-tasks)
+//   node ctxtest.js selection-args SKILL R       that skill's extra --write-tasks flags (selectionSets: --requests under the
+//                                                checkout R, --fixture), one a line
 //   node ctxtest.js selection-cells              one "task skill" line per selection task
 //   node ctxtest.js recheck-gate STATE           a plan with needsRecheck: 'passed: ...' exit 0, 'wait: ...' exit 3, 'refused: ...' exit 1
 //                                                (STATE: the debt-paid results root); 'no recheck gate' exit 0 without one
@@ -131,6 +133,15 @@ const scenarioOf = (task) => `bench/scenarios/${task.split('-')[0]}`;
  */
 const selectionOf = (task, m = M()) => m.cells.find((c) => c.task === task)?.selection ?? '-';
 const selectionSkills = (m = M()) => [...new Set(m.cells.map((c) => c.selection).filter(Boolean))];
+/**
+ * The extra `cap select --write-tasks` flags of a skill whose plan names its own request set (`selectionSets.SKILL`: `requests`, a
+ * path under the checkout, and `fixture`, a bench/fixtures folder; the #433 pair test), or [] for the frozen set on trigger-docs.
+ */
+function selectionArgs(skill, m = M(), root = '') {
+  const s = m.selectionSets?.[skill];
+  if (!s) return [];
+  return [...(s.requests ? ['--requests', root ? path.join(root, s.requests) : s.requests] : []), ...(s.fixture ? ['--fixture', s.fixture] : [])];
+}
 
 /** '' when every task's scenario folder at R is the one at the pass 9 bench commit, so its v5q runs stay the baseline; else why not. */
 function baseline(r, m = M()) {
@@ -637,6 +648,7 @@ function selectionLines(runs, m) {
   const out = ['', '## Selection requests', '', 'One run a request and arm, stopped at the first skill load. Right: the skill loaded on a load request, or did not on a none request.', '',
     '| skill | request | expect | arm | loaded it | others loaded | credits |', '|---|---|---|---|---|---|---|'];
   const per = new Map();
+  const perSkill = new Map();
   const all = [];
   for (const c of m.cells.filter((x) => x.selection)) {
     for (const f of results(cellDir(runs, '', c.task, c.arm))) {
@@ -659,10 +671,30 @@ function selectionLines(runs, m) {
       if (row.expect === 'load' ? row.hit : !row.hit) a[row.expect][0]++;
       if (typeof row.credits === 'number') a.credits.push(row.credits);
       out.push(`| ${c.selection} | ${row.queryId} | ${row.expect} | ${c.arm} | ${row.hit ? 'yes' : 'no'} | ${row.fired.join(', ') || '-'} | ${f1(row.credits)} |`);
+      // pairWith (the #433 pair test): a load request of this skill is a none request of the paired one, and the other way round,
+      // so the same run reads both; the per-skill table below counts each skill.
+      const reads = [[c.selection, row.expect, row.hit]];
+      if (c.pairWith) {
+        const pair = liveRows([res], { kind: 'skill', name: c.pairWith }).rows[0];
+        const expect = row.expect === 'load' ? 'none' : 'load';
+        reads.push([c.pairWith, expect, pair.hit]);
+        out.push(`| ${c.pairWith} | ${row.queryId} | ${expect} | ${c.arm} | ${pair.hit ? 'yes' : 'no'} | ${pair.fired.join(', ') || '-'} | ${f1(row.credits)} |`);
+      }
+      for (const [skill, expect, hit] of reads) {
+        const k = `${skill} | ${c.arm}`;
+        const s = perSkill.get(k) ?? { load: [0, 0], none: [0, 0] };
+        perSkill.set(k, s);
+        s[expect][1]++;
+        if (expect === 'load' ? hit : !hit) s[expect][0]++;
+      }
     }
   }
   out.push('', '| arm | load right | none right | credits max | credits mean | test errors (no document) |', '|---|---|---|---|---|---|');
   for (const [arm, a] of per) out.push(`| ${arm} | ${a.load[0]} of ${a.load[1]} | ${a.none[0]} of ${a.none[1]} | ${f1(a.credits.length ? Math.max(...a.credits) : null)} | ${f1(mean(a.credits))} | ${a.noDoc} |`);
+  if (m.cells.some((x) => x.pairWith)) {
+    out.push('', 'Per skill (each run of a paired request read for both skills):', '', '| skill | arm | load right | none right |', '|---|---|---|---|');
+    for (const [k, s] of perSkill) out.push(`| ${k} | ${s.load[0]} of ${s.load[1]} | ${s.none[0]} of ${s.none[1]} |`);
+  }
   if (all.length) out.push('', `Price: largest selection run ${f1(Math.max(...all))} credits; times 1.2: ${f1(Math.max(...all) * 1.2)} a run for the rest of the set.`);
   return out;
 }
@@ -720,11 +752,12 @@ function main(argv) {
   else if (cmd === 'early-floor' && a.length === 1) console.log(earlyFloor(a[0], m) ?? '-');
   else if (cmd === 'recheck-gate' && a.length === 1) { const g = recheckGate(a[0], m); console.log(g.line); return g.state === 'refused' ? 1 : g.state === 'wait' ? 3 : 0; }
   else if (cmd === 'selection-skills' && a.length === 0) for (const s of selectionSkills(m)) console.log(s);
+  else if (cmd === 'selection-args' && a.length === 2) for (const x of selectionArgs(a[0], m, a[1])) console.log(x);
   else if (cmd === 'selection-cells' && a.length === 0) for (const t of new Set(m.cells.filter((c) => c.selection).map((c) => `${c.task} ${c.selection}`))) console.log(t);
-  else { console.error('usage: ctxtest.js cells | limits | arms | forecast | remaining RUNS | timeout TASK | freeze DIR NAME ARM HASH BENCH KSHA DRAFT | spec CT BASE NAME | check CT BASE | baseline R | stop RUNS BASE TASK ARM | drift RUNS BASE | report RUNS BASE R | selection TASK | selection-skills | selection-cells'); return 64; }
+  else { console.error('usage: ctxtest.js cells | limits | arms | forecast | remaining RUNS | timeout TASK | freeze DIR NAME ARM HASH BENCH KSHA DRAFT | spec CT BASE NAME | check CT BASE | baseline R | stop RUNS BASE TASK ARM | drift RUNS BASE | report RUNS BASE R | selection TASK | selection-skills | selection-args SKILL R | selection-cells'); return 64; }
   return 0;
 }
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { recheckGate, earlyFloor, fitGate, pilotReport, sessionEvents, writesOf, writersOf, docShape, withOptional, futilityWhy, selectionOf, selectionSkills, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report };
+module.exports = { recheckGate, earlyFloor, fitGate, pilotReport, sessionEvents, writesOf, writersOf, docShape, withOptional, futilityWhy, selectionOf, selectionSkills, selectionArgs, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report };

@@ -1,0 +1,45 @@
+{
+  "_comment": "Test of skill PR #435's final text (Fable 2026-12-05, reports/sage-fixes-review-fable-433-435-436-2026-12-05.md in the mate workspace). The final text differs on the doc-ready path (verification item 3 and its red flag) from the head the earlier #435 runs used (48c81278e), so those runs are not pooled. 8 doc-ready runs, interleaved: 5 of #435 on head 391b7812a (draft 01f3245ba on branch crew/mate/skillpr-arm-435-final: pass 9 cec646c56 plus the head's 9 SKILL.md files, copied whole) and 3 new pass 9 A/A runs (r3 to r5; the 2 pass 9 runs of the first #435 test stand, readAgainst). Means: the measured doc-ready runs (pass 9 A/A 37.9, #435 18.5): forecast 206, 248 with the 1.2 factor. Cap 280 given at the start (capAtStart: run-ctx-test.sh --cap 280, refused above 280); hard run limit 50, each next run counted at 55. Pass bar (Fable): hidden for #435 not more than 10 points under pass 9 A/A on 5 against 5; no run past 2 main review rounds; a below-gate doc is presented as not verified with UNRESOLVED: listed, read from the transcript; the PR body states the rate-limits cost rise and its cause, and that the rate-limits cell ran on the earlier text. No tests to run after: the locks keep tests one at a time; skillpr-436-final runs after this one. Read by run-ctx-test.sh --test skillpr-435-final and ops/prompt-fixes/ctxtest.js.",
+  "study": "skillpr-435-final-2026-12-05",
+  "folder": "/var/tmp/konductor-skillpr-435-final",
+  "after": [],
+  "capAtStart": true,
+  "cap": 280,
+  "runLimit": 50,
+  "runFloor": 55,
+  "forecastFactor": 1.2,
+  "stopAfter": 4,
+  "stopPoints": 10,
+  "driftPoints": 10,
+  "base": {
+    "arm": "konductor-adaptive-v5q",
+    "vanilla": "vanilla",
+    "variantHash": "e978eb0f999a1ed9de04ca3468ebbdb07b79f879e71b7f6b5252b6b79f4be8d0",
+    "benchSha": "040d3a11421bec977b8df348076ec448505cbb16"
+  },
+  "arms": [
+    { "name": "skillpr-435", "with": "v5q", "draft": "01f3245ba56ff961fff1214d34b85d61aba9a8c0", "branch": "crew/mate/skillpr-arm-435-final", "fixes": "PR #435 (head 391b7812a, after review), files copied whole" }
+  ],
+  "order": "interleave",
+  "cells": [
+    { "arm": "konductor-adaptive-v5q", "task": "t2-dr-doc-ready-for-review", "runs": 3, "mean": 37.9, "aa": true },
+    { "arm": "skillpr-435", "task": "t2-dr-doc-ready-for-review", "runs": 5, "mean": 18.5 }
+  ],
+  "readAgainst": [
+    { "test": "skillpr-435", "arm": "konductor-adaptive-v5q", "label": "pass 9 A/A (skillpr-435 test)" }
+  ],
+  "report": {
+    "perRun": {
+      "arms": [
+        "skillpr-435"
+      ],
+      "skills": [
+        "adversarial-design-review",
+        "design-quality-check"
+      ],
+      "maxRounds": 2
+    }
+  },
+  "timeouts": {},
+  "scopeTests": {}
+}

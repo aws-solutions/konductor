@@ -5,7 +5,7 @@
 # (CTX_MANIFEST, default bench/suites/context-fixes.manifest.json; read by ops/prompt-fixes/ctxtest.js). Owner terminal only; cap from the manifest
 # (each test has the owner's approved cap, CAP_MAX: context-fixes 1,600, pr427-tdd 700, pr446-handoffs 500, ctx-s4-s6 1,450, ctx-s1-s25 1,050,
 # skillpr-433-pilot 66, the full skill PR tests skillpr-433-full 150, skillpr-435 379 and skillpr-436 150 (total 679, owner
-# 2026-12-04), pr427-retest 190 (owner 2026-12-04), s1-power at most 3,856, skillpr-433-retest 184, skillpr-435-retest 220, skillpr-436-retest 165 (owner 2026-12-05), ctx-s25b 420 and pr427-final 190 (Fable 2026-12-05); a plan cap
+# 2026-12-04), pr427-retest 190 (owner 2026-12-04), s1-power at most 3,856, skillpr-433-retest 184, skillpr-435-retest 220, skillpr-436-retest 165 (owner 2026-12-05), ctx-s25b 420 and pr427-final 190, skillpr-433-pair 100, skillpr-435-final 280 and skillpr-436-final 185 (Fable 2026-12-05); a plan cap
 # above it is refused). --cap CREDITS sets the
 # cap of a start (at most CAP_MAX; the plan prints it); a plan with capAtStart (s1-power) starts only with it. --optional runs the
 # plan's optional arms too (s1-power's S1+S1b). A plan with fitGate (the full skill PR tests) checks it after
@@ -129,6 +129,10 @@ case "$TEST" in
   # The tests of the final PR text (Fable 2026-12-05): #545 with #546 on t12 (ctx-s25b), #427 on t8 (pr427-final); capAtStart.
   ctx-s25b) CAP_MAX=420 ;;
   pr427-final) CAP_MAX=190 ;;
+  # The tests of the final text of skill PRs #433, #435 and #436 (Fable 2026-12-05), in that order; capAtStart.
+  skillpr-433-pair) CAP_MAX=100 ;;
+  skillpr-435-final) CAP_MAX=280 ;;
+  skillpr-436-final) CAP_MAX=185 ;;
   *) CAP_MAX=0 ;;
 esac
 D314_FIX=0edff505f
@@ -173,10 +177,13 @@ ctx_build_arms() {
 # folder is kept, so every run reads the same files), then stops when a selection cell's task is not there.
 ctx_selection_tasks() {
   local s task why
+  local -a extra
   while read -r s; do
     [ -d "$CT/selection-tasks/$s" ] && continue
     rm -rf "$CT/selection-tasks/$s.part"
-    node "$BENCH_JS" cap select --skill "$s" --write-tasks "$CT/selection-tasks/$s.part" --repo-root "$R" > /dev/null || stop "cannot write the selection tasks of $s"
+    # A plan's own request set and fixture for the skill (selectionSets, the #433 pair test); none for the frozen set.
+    mapfile -t extra < <(node "$H" selection-args "$s" "$R")
+    node "$BENCH_JS" cap select --skill "$s" --write-tasks "$CT/selection-tasks/$s.part" --repo-root "$R" "${extra[@]}" > /dev/null || stop "cannot write the selection tasks of $s"
     mv "$CT/selection-tasks/$s.part" "$CT/selection-tasks/$s"
   done < <(node "$H" selection-skills)
   while read -r task s; do

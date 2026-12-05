@@ -1,0 +1,52 @@
+{
+  "_comment": "Pair test of skill PR #433's final text (Fable 2026-12-05, reports/sage-fixes-review-fable-433-435-436-2026-12-05.md in the mate workspace): the must-fix on policy-validation ('Not for non-IAM stack checks') changed where 'check the IAM policies in my CDK stack' goes, and the policy-validation / infra-validation pair was never run. 10 requests (bench/suites/selection/skillpr-433-pair.policy-validation.json, a draft set, not frozen): 5 that should load policy-validation (two IAM policy files alone, a folder of them, IAM policies inside a CDK stack twice) and 5 that should load infra-validation (stack checks with no IAM), so a none request of one skill is a load request of the other and each run is read for both (pairWith). Fixture bench/fixtures/trigger-iac holds every file the requests name (lib/app-stack.ts, policies/*.json). 2 runs a request and arm, pass 9 and pass 9 + #433, interleaved: 40 runs. The #433 arm is draft d3b49c4e5 on branch crew/mate/skillpr-arm-433-final: pass 9 (cec646c56) plus the 20 SKILL.md files of head 4968417ac and policy-validation's references/, copied whole. Mean 1.4 a run (Fable: the measured selection run is 1.2 to 1.4, 2.3 worst): about 56 expected, 67 with the 1.2 factor; cap 100 given at the start (capAtStart: run-ctx-test.sh --cap 100, refused above 100). Hard limit, run floor and early-stop floor as skillpr-433-retest. Pass bar for READY (Fable): #433 loads the target on load requests at least as often as pass 9 and at least 7 of 10 per skill; on none requests no more often than pass 9; pair-iam-cdk-2 ('IAM policies in my CDK stack') loads policy-validation in at least 3 of 4 runs. The frontend and backend clauses are not in this test. No tests to run after: the locks keep tests one at a time. Read by run-ctx-test.sh --test skillpr-433-pair and ops/prompt-fixes/ctxtest.js.",
+  "study": "skillpr-433-pair-2026-12-05",
+  "folder": "/var/tmp/konductor-skillpr-433-pair",
+  "after": [],
+  "capAtStart": true,
+  "cap": 100,
+  "runLimit": 15,
+  "runFloor": 16.5,
+  "earlyStopFloor": 2.3,
+  "forecastFactor": 1.2,
+  "stopAfter": 4,
+  "stopPoints": 10,
+  "driftPoints": 10,
+  "order": "interleave",
+  "base": {
+    "arm": "konductor-adaptive-v5q",
+    "vanilla": "vanilla",
+    "variantHash": "e978eb0f999a1ed9de04ca3468ebbdb07b79f879e71b7f6b5252b6b79f4be8d0",
+    "benchSha": "040d3a11421bec977b8df348076ec448505cbb16"
+  },
+  "arms": [
+    { "name": "skillpr-433", "with": "v5q", "draft": "d3b49c4e530e34b066656e95590f8800b906ea5e", "branch": "crew/mate/skillpr-arm-433-final", "fixes": "PR #433 (head 4968417ac, after review), files copied whole" }
+  ],
+  "selectionSets": {
+    "policy-validation": { "requests": "bench/suites/selection/skillpr-433-pair.policy-validation.json", "fixture": "trigger-iac" }
+  },
+  "cells": [
+    { "arm": "konductor-adaptive-v5q", "task": "trg-skill-policy-validation-pair-iam-file-0", "runs": 2, "mean": 1.4, "selection": "policy-validation", "pairWith": "infra-validation" },
+    { "arm": "skillpr-433", "task": "trg-skill-policy-validation-pair-iam-file-0", "runs": 2, "mean": 1.4, "selection": "policy-validation", "pairWith": "infra-validation" },
+    { "arm": "konductor-adaptive-v5q", "task": "trg-skill-policy-validation-pair-iam-file-1", "runs": 2, "mean": 1.4, "selection": "policy-validation", "pairWith": "infra-validation" },
+    { "arm": "skillpr-433", "task": "trg-skill-policy-validation-pair-iam-file-1", "runs": 2, "mean": 1.4, "selection": "policy-validation", "pairWith": "infra-validation" },
+    { "arm": "konductor-adaptive-v5q", "task": "trg-skill-policy-validation-pair-iam-cdk-2", "runs": 2, "mean": 1.4, "selection": "policy-validation", "pairWith": "infra-validation" },
+    { "arm": "skillpr-433", "task": "trg-skill-policy-validation-pair-iam-cdk-2", "runs": 2, "mean": 1.4, "selection": "policy-validation", "pairWith": "infra-validation" },
+    { "arm": "konductor-adaptive-v5q", "task": "trg-skill-policy-validation-pair-iam-cdk-3", "runs": 2, "mean": 1.4, "selection": "policy-validation", "pairWith": "infra-validation" },
+    { "arm": "skillpr-433", "task": "trg-skill-policy-validation-pair-iam-cdk-3", "runs": 2, "mean": 1.4, "selection": "policy-validation", "pairWith": "infra-validation" },
+    { "arm": "konductor-adaptive-v5q", "task": "trg-skill-policy-validation-pair-iam-files-4", "runs": 2, "mean": 1.4, "selection": "policy-validation", "pairWith": "infra-validation" },
+    { "arm": "skillpr-433", "task": "trg-skill-policy-validation-pair-iam-files-4", "runs": 2, "mean": 1.4, "selection": "policy-validation", "pairWith": "infra-validation" },
+    { "arm": "konductor-adaptive-v5q", "task": "trg-skill-policy-validation-pair-stack-enc-5", "runs": 2, "mean": 1.4, "selection": "policy-validation", "pairWith": "infra-validation" },
+    { "arm": "skillpr-433", "task": "trg-skill-policy-validation-pair-stack-enc-5", "runs": 2, "mean": 1.4, "selection": "policy-validation", "pairWith": "infra-validation" },
+    { "arm": "konductor-adaptive-v5q", "task": "trg-skill-policy-validation-pair-stack-ops-6", "runs": 2, "mean": 1.4, "selection": "policy-validation", "pairWith": "infra-validation" },
+    { "arm": "skillpr-433", "task": "trg-skill-policy-validation-pair-stack-ops-6", "runs": 2, "mean": 1.4, "selection": "policy-validation", "pairWith": "infra-validation" },
+    { "arm": "konductor-adaptive-v5q", "task": "trg-skill-policy-validation-pair-stack-wa-7", "runs": 2, "mean": 1.4, "selection": "policy-validation", "pairWith": "infra-validation" },
+    { "arm": "skillpr-433", "task": "trg-skill-policy-validation-pair-stack-wa-7", "runs": 2, "mean": 1.4, "selection": "policy-validation", "pairWith": "infra-validation" },
+    { "arm": "konductor-adaptive-v5q", "task": "trg-skill-policy-validation-pair-stack-public-8", "runs": 2, "mean": 1.4, "selection": "policy-validation", "pairWith": "infra-validation" },
+    { "arm": "skillpr-433", "task": "trg-skill-policy-validation-pair-stack-public-8", "runs": 2, "mean": 1.4, "selection": "policy-validation", "pairWith": "infra-validation" },
+    { "arm": "konductor-adaptive-v5q", "task": "trg-skill-policy-validation-pair-stack-cost-9", "runs": 2, "mean": 1.4, "selection": "policy-validation", "pairWith": "infra-validation" },
+    { "arm": "skillpr-433", "task": "trg-skill-policy-validation-pair-stack-cost-9", "runs": 2, "mean": 1.4, "selection": "policy-validation", "pairWith": "infra-validation" }
+  ],
+  "timeouts": {},
+  "scopeTests": {}
+}

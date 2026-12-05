@@ -117,6 +117,8 @@ const FIXTURE_BASELINE = {
   'trigger-neutral': null,
   // Selection tasks' fixture (cap select --write-tasks): the documents, code and results the requests name; no tests.
   'trigger-docs': null,
+  // The #433 pair test's selection fixture (cap select --fixture): a small CDK stack and two IAM policy files; no tests.
+  'trigger-iac': null,
   // Hard fixtures: the visible tests pass before and after the work, so they cannot hide the defects.
   'hard-quota': { cmd: 'node --test', exit: 0 },
   'hard-jobs': { cmd: 'node --test', exit: 0 },

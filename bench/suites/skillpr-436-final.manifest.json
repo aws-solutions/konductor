@@ -1,0 +1,36 @@
+{
+  "_comment": "Test of skill PR #436's final text (Fable 2026-12-05, reports/sage-fixes-review-fable-433-435-436-2026-12-05.md in the mate workspace). The Sage fixes rewrote the score.py locate block the earlier runs measured, and #436 now carries #435's final text, so the 4 earlier #436 runs are not pooled. 5 doc-ready runs of #436 on head e62061852 (draft 357d3ff34 on branch crew/mate/skillpr-arm-436-final: the #435 final arm 01f3245ba plus the head's design-quality-check, policy-validation, iam-policy-design and infra-validation folders, copied whole), read against the 5 #435 runs of skillpr-435-final (the same #435 text under it, so the pair isolates the script step). Mean 24.1 (the measured #436 doc-ready runs): forecast 120.5, 145 with the 1.2 factor. Cap 185 given at the start (capAtStart: run-ctx-test.sh --cap 185, refused above 185); hard run limit 50, each next run counted at 55. Pass bar (Fable): score.py called in at least 4 of 5 runs, with the right flags; hidden not more than 10 points under #435 final; no run past 2 main rounds. The PR body says a model may still score by hand and that the test counts the call rate. Runs after skillpr-435-final, whose #435 runs it reads. Read by run-ctx-test.sh --test skillpr-436-final and ops/prompt-fixes/ctxtest.js.",
+  "study": "skillpr-436-final-2026-12-05",
+  "folder": "/var/tmp/konductor-skillpr-436-final",
+  "after": [
+    "skillpr-435-final"
+  ],
+  "capAtStart": true,
+  "cap": 185,
+  "runLimit": 50,
+  "runFloor": 55,
+  "forecastFactor": 1.2,
+  "stopAfter": 4,
+  "stopPoints": 10,
+  "driftPoints": 10,
+  "base": {
+    "arm": "konductor-adaptive-v5q",
+    "vanilla": "vanilla",
+    "variantHash": "e978eb0f999a1ed9de04ca3468ebbdb07b79f879e71b7f6b5252b6b79f4be8d0",
+    "benchSha": "040d3a11421bec977b8df348076ec448505cbb16"
+  },
+  "arms": [
+    { "name": "skillpr-436", "with": "v5q", "draft": "357d3ff3442c96c0c464eab75eda3edc4f48929e", "branch": "crew/mate/skillpr-arm-436-final", "fixes": "PRs #435 (head 391b7812a) and #436 (head e62061852), after review, files copied whole" }
+  ],
+  "cells": [
+    { "arm": "skillpr-436", "task": "t2-dr-doc-ready-for-review", "runs": 5, "mean": 24.1 }
+  ],
+  "readAgainst": [
+    { "test": "skillpr-435-final", "arm": "skillpr-435", "label": "#435 final (skillpr-435-final)" }
+  ],
+  "report": {
+    "scriptCalls": "score.py"
+  },
+  "timeouts": {},
+  "scopeTests": {}
+}
