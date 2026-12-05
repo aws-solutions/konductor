@@ -32,13 +32,13 @@ def test_specialist_paragraph_points_without_restating():
     assert "check what each part actually touched" not in text
 
 
-def test_brief_hands_over_found_facts_with_the_request():
+def test_brief_hands_over_found_facts_and_still_quotes_the_request():
     text = flat()
     assert (
         "In CONTEXT, except in a reviewer's brief, name the files the specialist must read and the facts you "
         "already found (paths, line numbers, numbers), so it does not search again." in text
     )
-    assert "These facts come with the request, not in place of it." in text
+    assert "the brief still quotes the user's request in full." in text
     assert text.index("uses `none`, not `N/A`.") < text.index("so it does not search again")
 
 
