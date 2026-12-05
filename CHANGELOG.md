@@ -56,6 +56,10 @@ reference.
 
 ### Changed
 
+- 20 skill descriptions now end with "Not for X (use Y)" naming the closest neighbor, among them
+  `backend-review` and `frontend-review`, `mux-dispatch` and `cmux-dispatch`, `design-doc-guidelines` and
+  `design-quality-check`, and `infra-validation`, `policy-validation` and `smithy-validation`, so the text a
+  model chooses from says where each skill stops.
 - `verification` now names the tasks a user types in its description and has an evidence table by change type.
 - `verification` runs the same tests before and after a refactor instead of RED and GREEN. It runs the checker
   the Verification Protocol names: an orchestrator that lacks it spawns the reviewer, and a specialist says
@@ -141,13 +145,6 @@ reference.
   write, in place of the old before-reporting-done rule; the new Self-Check bullet catches any
   other file change. Its self-review also reads uncommitted and untracked files, and a brief for
   E2E or browser test code names the framework's test skill instead of `code-review`.
-
-### Changed
-
-- 20 skill descriptions now end with "Not for X (use Y)" naming the closest neighbor, among them
-  `backend-review` and `frontend-review`, `mux-dispatch` and `cmux-dispatch`, `design-doc-guidelines` and
-  `design-quality-check`, and `infra-validation`, `policy-validation` and `smithy-validation`, so the text a
-  model chooses from says where each skill stops.
 
 ## [2.0.0] - 2026-11-25
 

@@ -1,7 +1,7 @@
 ---
 name: design-doc-guidelines
 description: 'Use when writing, reviewing or restructuring a design doc, RFC, spec, ADR or one-pager. Triggers: "review my design", "tighten this spec", "is this too technical?". Not for a quality score (use design-quality-check).'
-version: 1
+version: 2
 ---
 
 # Design Doc Review
