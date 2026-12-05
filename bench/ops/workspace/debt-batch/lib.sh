@@ -246,7 +246,9 @@ db_plan_checks() {
   if needs aws; then if aws_ok; then echo "check: AWS profile $PROFILE: ok"; else echo "check: AWS profile $PROFILE: NO (run mwinit)"; fi; fi
   if [ "$GIT_CHECK" = 0 ] || [ -z "$(git -C "$R" status --porcelain)" ]; then echo "check: clean checkout: ok"; else echo "check: $R has local changes (a paid start would stop)"; fi
   if held "$OWN_LOCK"; then echo "check: $OWN_LOCK: HELD now (a start waits for the queue first)"; else echo "check: $OWN_LOCK: free"; fi
-  echo "progress: spent $(if [ -s "$DB/started-at" ]; then echo "$(bj spent "$DB" "$(cat "$DB/started-at")")"; else echo '0 0 (not started)'; fi) (credits usd); steps done: $(ls "$DB/steps" 2> /dev/null | sed 's/\.done$//' | paste -sd, - || true)"
+  # spent_of, not the run-folder ledgers alone: a batch that spends elsewhere (P4's wave ledger) defines its own (D-365).
+  # Only once started: spent_of's since() writes the start mark, and a plan writes nothing.
+  echo "progress: spent $(if [ -s "$DB/started-at" ]; then echo "$(spent_of credits) $(spent_of usd)"; else echo '0 0 (not started)'; fi) (credits usd); steps done: $(ls "$DB/steps" 2> /dev/null | sed 's/\.done$//' | paste -sd, - || true)"
 }
 
 # db_run: the paid part after the waits: the locks, then batch_run, then the done mark.

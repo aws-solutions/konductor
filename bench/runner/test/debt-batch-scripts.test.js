@@ -396,6 +396,17 @@ test('P4: --plan names the wave, the Strands trial and the read step, and says t
   assert.equal(calls(env).length, 0);
 });
 
+test('P4: --plan\'s progress line reads the batch\'s own spend (spent_of), so wave 1\'s 40.8 credits show (D-365)', () => {
+  const { env } = p4World(40.8);
+  fs.writeFileSync(path.join(env.DBROOT, 'P4', 'started-at'), '2026-12-01T00:00:00.000Z\n');
+  const r = run('run-debt-p4.sh', env, ['--plan']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /^progress: spent 40\.8 0 \(credits usd\)/m);
+  const fresh = p4World();
+  assert.match(run('run-debt-p4.sh', fresh.env, ['--plan']).stdout, /^progress: spent 0 0 \(not started\) \(credits usd\)/m);
+  assert.ok(!fs.existsSync(path.join(fresh.env.DBROOT, 'P4', 'started-at')), '--plan writes no start mark');
+});
+
 test('P4: wave 1 under the batch lock and ledger, then the Strands trial with USD 1, then the free read; resumes with no call', () => {
   const { env } = p4World();
   const r = run('run-debt-p4.sh', env);
