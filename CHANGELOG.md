@@ -113,6 +113,10 @@ reference.
 - Each run folder holds `events.jsonl`, a log of its stage changes and its end, and `konductor flow view` serves it
   with the console lines of `kiro-cli` and fake sessions through `GET /api/runs/{id}/events`, a long poll that the
   page follows. Lines are kept in memory for up to 60 seconds after a run ends, for at most 4 finished runs, and are never written to disk.
+- `library/k-comprehensive-search` and `library/k-context-gathering` are shipped workflows, ported from their SOPs.
+  The canvas stub's Library lists each ported SOP as ready, and seven more as planned with a line saying what each
+  waits for. The engine builds each into the binary and finds it as `library/<name>`, and reports it as planned until
+  it can read every key of the file.
 
 ### Changed
 

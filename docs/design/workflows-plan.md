@@ -463,6 +463,59 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   which needs the retry and continue-after-block semantics of a later slice. The golden files then gain the
   `Files this stage must write:` line of slice 2 and are regenerated.
 
+## Slice 11b: later SOP ports
+
+- **Why now:** the first port proved the format carries a procedure. The rest of the ports are what make the Library
+  worth opening, and each one is written and tested on its own, in the state 11a left: served by the stub, refused by
+  the Rust core until the engine raises `BUILD_SLICE`.
+- **YAML keys:** none new. Each port uses the keys 11a used.
+- **Done so far:** `library/k-comprehensive-search` and `library/k-context-gathering` are written, as
+  `workflow-engine/library/k-comprehensive-search.yml` (4 stages) and `workflow-engine/library/k-context-gathering.yml`
+  (4 stages). Both SOPs give a stage to `k-researcher`, which cannot leave a file behind on either harness (D21), so the
+  documentation search and the pattern gathering run on `k-developer` instead. Both ports give the open web up for that
+  move, on every harness: the documentation search and the gathering stage read the AWS documentation only, through
+  `aws___search_documentation` and `aws___read_documentation`, with no general web search and no general web fetch. On
+  `k-researcher` that reading sat behind an agent with no shell and no file write; `k-developer` has both, and on Claude
+  every tool in its list runs without asking, so a fetched page would be untrusted text reaching a session that can run
+  commands. A stage cannot yet run with fewer tools than its agent, which is the narrowing this would otherwise use
+  (issue #542), so the prompt is the only guard and the [threats table](workflows.md#threats) carries a row for it. Both
+  ports say all of this in their headers, the open web comes back once #542 lands, and each stage reports a topic the
+  AWS documentation does not cover rather than an empty search. Both SOPs also run their searches at the same time,
+  which waits for slice 6; the parallelism is lost and the context isolation is not, because a reference renders an
+  output's path rather than its content, so the raw match output stays in a file and only the synthesis reads it. That
+  is also what the SOPs' own "write a handoff file over about 100 lines" rule asks for, so neither port needs one.
+  `k-comprehensive-search` cannot turn a stage off for a `search_scope` of `codebase` or `documentation`, because
+  conditions are slice 12, so both searches run every time and each reads the scope itself and opens its findings file
+  with a `Search status:` line: not asked for, could not complete, outside the AWS documentation, or searched. An empty
+  file tells those apart from none of them, and the synthesis reads which answer it was off that line. The SOP's summary
+  template heads its two source sections by agent, and the port heads them by search instead, because a heading naming
+  `k-researcher` would say a run did something it did not.
+  `k-context-gathering` leaves out Step 5, "Proceed to Implementation", which is the SOP's handoff to the planning SOP
+  and produces no artifact; the port carries the two facts that step checks instead, so the synthesis ends the summary
+  with the count of unanswered questions and with the complexity stage's `Recommendation:` line, word for word. Step 2's
+  "MUST NOT proceed to synthesis without answering all questions" is relaxed rather than ported: there is no loop yet,
+  so a question the context cannot answer is recorded as unanswered and reaches the summary with the run. The port's
+  header says so and the parity test lists the step as relaxed, so a mapped step does not read as a step ported whole.
+  Step 3's escalation is a recommendation the SOP asks to be written down, not a pause for a person, so no human gate is
+  dropped. Gathering runs on `k-developer` and the three stages that judge what was gathered run on `k-architect`, which
+  is the agent Step 3 escalates to. No stage of either port declares `outcome`, for the reason 11a gives.
+  The canvas stub serves both ports' text for their Library rows, with a test holding each embedded copy
+  byte-identical to its file, and the stub's Library advertises every ported SOP as a ready row and seven more as
+  planned rows, each planned row with one sentence saying what it waits for. `about-konductor` and `k-delegate` are not
+  advertised: neither is a workflow.
+  `core/tests/library_search_ports.rs` holds each SOP's steps to a stage, to a written reason, or to a listed
+  relaxation its port's header has to carry, holds every stage to an agent that can write and to declaring and
+  referencing its own outputs, holds each scoped search to reading the scope and writing its status line, holds both
+  documentation stages to the AWS documentation and away from the open web, holds the context summary to carrying what
+  the left-out step gated on, and holds each stage prompt to a golden file. Each port has a row in
+  `adapters/src/shipped.rs`, so the engine builds its file into the binary and finds it as `library/<name>`, and this
+  build reports the row as planned until it can read every key of the file. Left for the engine: 11a's list without
+  building the file in and reaching it from the lookup, for these two files.
+- **The ports still to write:** `k-code-cleanup`, `k-code-review-workflow`, `k-codebase-analysis`, `k-plan`,
+  `k-pre-cr-critique`, `k-test-coverage-review` and `k-verify` are ready to port. The seven planned Library rows wait
+  on slices 4, 5, 7, 12 and 13, as their rows say.
+- **Also in this slice:** the `fallback_sop` key, so a harness with no workflows falls back to the SOP.
+
 ## Slices not in the first release
 
 Each stub gives Adds, Needs and Demo. A full section is written when the slice is scheduled.
@@ -487,7 +540,8 @@ Each stub gives Adds, Needs and Demo. A full section is written when the slice i
   user confirms it. Needs 8. Demo: you can ask the agent to change a
   workflow and get a patch.
 - **11b, later ports and `fallback_sop`.** Adds the remaining SOP ports and the `fallback_sop` key. Needs 11a and slices
-  2 to 7. Demo: you can run another SOP as a workflow, and fall back to the SOP on a harness with no workflows.
+  2 to 7. Demo: you can run another SOP as a workflow, and fall back to the SOP on a harness with no workflows. Two of
+  the ports are written; see [slice 11b](#slice-11b-later-sop-ports).
 - **12, runner-only features.** Adds `runner_options`, conditions, per-item stages, a budget and worktrees.
   Needs 4 and 6. Demo: you can cap a run's cost and isolate a stage in a worktree.
 - **13, planned keys.** Adds the [slice 13 keys](workflows-spec.md#planned-keys-slice-13). Needs 2. Demo: you can set a

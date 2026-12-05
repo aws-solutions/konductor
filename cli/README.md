@@ -1102,8 +1102,9 @@ folder with no `.konductor/` up to its top is a usage error (`64`, "no .konducto
 git folder, the current directory is the root. `HOME` is compared by path, after resolving links.
 The name follows the pattern `^[a-z0-9][a-z0-9-]{0,63}$`. A bare name that no file has falls back to the workflows that
 are built into the program, and `library/<name>` names one of them and skips both folders. Today that is
-`library/k-adversarial-pull-request-review`. Its file uses keys that this build cannot read yet, so `flow check` and
-`flow run` of it exit `65` with the diagnostics of those keys. `library/<name>` of a name the program does not have
+`library/k-adversarial-pull-request-review`, `library/k-comprehensive-search` and `library/k-context-gathering`. Each
+of their files uses keys that this build cannot read yet, so `flow check` and `flow run` of them exit `65` with the
+diagnostics of those keys. `library/<name>` of a name the program does not have
 exits `64`, and so does one that is planned and has no text yet. A project or user file that was passed over (a link, a
 file over the size limit, a file that is not UTF-8 or cannot be read) and has the name of a built-in workflow is a usage
 error (`64`) for every command that looks the name up: fix or remove the file, or name the built-in one as

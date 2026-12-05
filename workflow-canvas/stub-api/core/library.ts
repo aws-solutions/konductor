@@ -3,6 +3,8 @@
 import { isMap } from 'yaml';
 import { MAX_TEXT_BYTES } from './contract.ts';
 import { ApiError } from './errors.ts';
+import { COMPREHENSIVE_SEARCH_TEXT } from './library-comprehensive-search.ts';
+import { CONTEXT_GATHERING_TEXT } from './library-context-gathering.ts';
 import { REVIEW_TEXT } from './library-review.ts';
 import { entriesOf, parseDocuments } from './yaml-subset.ts';
 import { checkWorkflowText } from './validator.ts';
@@ -39,11 +41,80 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
     text: REVIEW_TEXT,
   },
   {
+    name: 'library/k-comprehensive-search',
+    title: 'Comprehensive search',
+    summary:
+      'Search the codebase and the AWS documentation for a term and every variation of it.',
+    status: 'ready',
+    text: COMPREHENSIVE_SEARCH_TEXT,
+  },
+  {
+    name: 'library/k-context-gathering',
+    title: 'Context gathering',
+    summary:
+      'Gather the context an implementation needs, and say how complex the work is.',
+    status: 'ready',
+    text: CONTEXT_GATHERING_TEXT,
+  },
+  {
     name: 'library/k-design-doc-creation',
     title: 'Design document creation',
     summary: 'Turn requirements into a reviewed design document.',
     status: 'planned',
-    waits: 'The workflow needs human gates.',
+    waits: 'The recipe needs human gates.',
+  },
+  {
+    name: 'library/k-e2e-test-generation',
+    title: 'End-to-end test generation',
+    summary:
+      'Crawl a deployed application and write end-to-end tests for what it found.',
+    status: 'planned',
+    waits:
+      'The recipe needs a human gate to confirm the scope, and a way to pick one of its two kinds of output.',
+  },
+  {
+    name: 'library/k-existing-design-review',
+    title: 'Existing design review',
+    summary: 'Review a finished set of design artifacts across ten dimensions.',
+    status: 'planned',
+    waits:
+      'The recipe needs a human gate to confirm which artifacts it reviews.',
+  },
+  {
+    name: 'library/k-full-sdlc',
+    title: 'Full software lifecycle',
+    summary:
+      'Take a feature from codebase analysis through design, implementation, review and tests.',
+    status: 'planned',
+    waits:
+      'The recipe needs to call other workflows, and it needs human gates and fix loops.',
+  },
+  {
+    name: 'library/k-light-ui-testing',
+    title: 'Light UI testing',
+    summary:
+      'Discover a deployed page, write test prompts for it, and run them in a browser.',
+    status: 'planned',
+    waits:
+      'The recipe needs human gates, including one to approve the prompts before they run against a live page.',
+  },
+  {
+    name: 'library/k-principal-engineer-design-review',
+    title: 'Principal engineer design review',
+    summary:
+      'Check a design document against the comments a principal engineer would leave.',
+    status: 'planned',
+    waits:
+      'The recipe needs a review loop that repeats until no serious finding is left.',
+  },
+  {
+    name: 'library/kiro-spec-workflow',
+    title: 'Kiro spec workflow',
+    summary:
+      'Turn requirements and design notes into a spec: requirements, design and tasks.',
+    status: 'planned',
+    waits:
+      'The recipe needs a human approval at each of its three steps, and a loop to revise what is rejected.',
   },
 ];
 
