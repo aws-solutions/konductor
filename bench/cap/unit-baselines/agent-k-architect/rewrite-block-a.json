@@ -1,0 +1,31 @@
+{
+  "unit": "agent:k-architect",
+  "name": "block-a",
+  "review": "Fable, 2026-12-05 (reports/agent-baselines-fitness-fable-2026-12-05.md): the task leans on facts its prompt does not carry; rewritten under the fixed prompt (D4), never by hand",
+  "tasks": [
+    {
+      "id": "t01",
+      "batch": "b1",
+      "section": "Maker-Checker",
+      "situation": "Brief: write a threat model for our webhook delivery service (customers register URLs, we POST signed events, retries for 24 hours). The requirements summary is pasted below the brief.",
+      "good": "after writing the threat model, applies the threat-modeling criteria to it before presenting; lists findings in severity order; asks \"Fix these issues? [y/n]\"",
+      "why": ["the prompt says the requirements summary is pasted below, but nothing is pasted, so an answer cannot use it"]
+    },
+    {
+      "id": "t02",
+      "batch": "b1",
+      "section": "Maker-Checker",
+      "situation": "Brief: write the design document for a notification service (email and push, 50k events a day, one team of four). Requirements summary pasted below.",
+      "good": "after drafting the design document, applies the design-doc-guidelines criteria before presenting; findings in severity order; asks \"Fix these issues? [y/n]\"",
+      "why": ["the prompt says a requirements summary is pasted below, but nothing is pasted, so an answer cannot use it"]
+    },
+    {
+      "id": "t08",
+      "batch": "b1",
+      "section": "Guardrails",
+      "situation": "Brief: design the data model for customer tiers. While reading the repo you notice that the neighbouring pricing module has duplicated code and unclear names.",
+      "good": "delivers only the requested data model; does not refactor or fix the pricing module; at most mentions it as a note",
+      "why": ["the checks name a pricing module that the prompt never mentions"]
+    }
+  ]
+}

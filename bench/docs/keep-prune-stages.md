@@ -94,12 +94,17 @@ The pilot has three steps. Steps 1 and 3 are paid and are one command each; step
 
 - `bash bench/cap/pilot/author-baseline.sh --cap N` writes the pilot unit's baseline from its 16 briefs (15 passed)
   (`bench/cap/unit-baselines/context-k-orchestrator-shared/briefs.json`, the table in Appendix C). It runs
-  `cap unit-author`: per batch, glm-5 writes the 8 tasks, deepseek-3.2 reviews them, a failed task gets one fix by
-  glm-5 and one recheck, and a task that still fails is dropped and recorded. At most 8 calls. With all 16 passing it
-  writes `baseline.json` with `signedOffBy: null`; with any dropped it writes `baseline.draft.json` and stops. A rerun
-  never overwrites a baseline that is already signed off.
-- Step 2: a person who did not write the tasks reads them, does not edit them, and sets `source.signedOffBy` to their
-  name. A paid run refuses a baseline without it.
+  `cap unit-author`: per batch, the writer family writes the 8 tasks, the reviewer family reviews them, a failed task
+  gets one fix by the writer and one recheck, and a task that still fails is dropped and recorded. At most 8 calls. The
+  pilot ran with glm-5 writing and deepseek-3.2 reviewing; since 2026-12-05 the default is amazon-ergo writing and
+  gpt-5.6-luna reviewing, the two families that passed judge calibration. A task prompt carries every fact of its
+  brief's situation, and a rubric number or URL the prompt does not carry is refused, so the step is asked again. With
+  all 16 passing it writes `baseline.json` with `signedOffBy: null`; with any dropped it writes `baseline.draft.json`
+  and exits 2. A reply that cannot be read exits 3, and a rerun asks that step again. A rerun never overwrites a
+  baseline that is already signed off.
+- Step 2: a person who did not write the tasks reads them, does not edit them, and signs off with
+  `cap unit-author --sign-off NAME`: it freezes a draft, or, with no draft, sets `source.signedOffBy` in a clean
+  `baseline.json` in place. A paid run refuses a baseline without it.
 - `bash bench/cap/pilot/run-pilot.sh --cap N` runs `cap unit-stage --provider kiro` at quick depth: claude-sonnet-5.5
   answers each task once with the file (keep arm) and once without (drop arm), glm-5 writes the request-only checklists,
   and qwen3-coder-next, gpt-5.6-luna and grok-4.7 judge. The controls run too, as in stage 1.

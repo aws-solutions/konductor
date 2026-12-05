@@ -11,6 +11,7 @@
 #   bash run-skill-keep-prune.sh skill NAME [--cap-credits N] [--plan]      # stage 2: one skill, controls already paid, default cap 3600
 #   bash run-skill-keep-prune.sh first [--cap-credits N] [--plan]           # both for adversarial-design-review, default cap 7200
 #   bash run-skill-keep-prune.sh stages [--plan | --foreground]            # stages 2 to 4: batch KP, see below (caps 960 + 360, no cap flag)
+#   bash run-skill-keep-prune.sh block A|B [--cap-credits N] [--plan]       # Fable's rerun of the agent baselines, see below (A at most 270)
 #
 # --plan is free: it prints the calls, the worst case counted, the typical real spend, the cap and whether it fits, and
 # makes no call. A paid run stops at once while another bench step holds the lock OWN_LOCK.
@@ -26,10 +27,11 @@
 #   bash run-skill-keep-prune.sh stages                PAID (Kiro credits): detaches (setsid nohup) and logs to /var/tmp/konductor-debt/KP/run.log
 #   bash run-skill-keep-prune.sh stages --foreground   the same in this terminal
 #
-# Step author (A): cap unit-author for each agent unit in bench/cap/unit-baselines (glm-5 writes, deepseek-3.2 reviews, one fix,
+# Step author (A): cap unit-author for each agent unit in bench/cap/unit-baselines (the default families of cap/unitauthor.js:
+# glm-5 and deepseek-3.2 on the 2026-12-04 run, Ergo and luna since 2026-12-05; one fix,
 # then a still failing task is dropped and recorded; at most 8 calls a unit), one ledger for all 8. Every call goes through
 # cap/paidcall.js: the pinned kiro-cli (sha256), the ledger read before the call. Its worst case is the reserve: the highest
-# measured glm-5 or deepseek-3.2 unit-author call (unit_author_reserve: measured.txt or this ledger, at least 15), and paidcall
+# measured unit-author call of those models (unit_author_reserve: measured.txt or this ledger, at least 15), and paidcall
 # gets the step cap less (reserve - 15), so a call starts only while spent + reserve fits 960. A refused call ends the step
 # partial. The baselines are written under $DB/baselines, never into the checkout; a person who did not write them signs off
 # (cap unit-author --sign-off, then cap unit-baselines --sign). A unit whose calls fail on a service error (a throttle, a 5xx,
@@ -42,6 +44,127 @@
 # once. The result is labelled 'cost only, draft request set': the request set is not reviewed, so it is no keep-or-prune verdict.
 # Before each step: db_quiet (no other bench run, a free heavy lock, load under 4) and the batch checks. R must stay at the
 # commit of the first start. The caps are fixed here and in batches.json (960 + 360 = 1320); there is no cap flag.
+#
+# block A|B: Fable's rerun of the agent baselines (reports/agent-baselines-fitness-fable-2026-12-05.md), PAID, owner terminal,
+# after the prompt fix (D4) and with Ergo writing and luna reviewing (the cap/unitauthor.js defaults). Nothing is fixed by hand.
+#   A  rewrites the noise tasks of k-architect, k-developer, k-product-manager and k-researcher (their rewrite-block-a.json,
+#      from the batch KP baseline to $KP_DB/baselines-v2), and resumes k-quality-assurance (its saved steps are free)
+#   B  writes k-media-analyzer fresh (its own work dir, to baselines-v2) and resumes k-browser and k-tpm
+# Each block has its own ledger ($KP_DB/blocks/ledger-<block>.jsonl). Every call is counted at 15 (more when it really cost more),
+# the ledger is read before each call, and paidcall gets the cap less (reserve - 15), the reserve being the highest real call
+# in the ledger (at least 15). Cap: A at most 270, inside the 300 left of batch KP's 1320 (owner, 2026-12-02); B has no
+# approval yet (at most 0), so only its --plan runs. A paid block waits while the 1-min load is 4 or more (wait_free), stops
+# at once while another bench step holds OWN_LOCK, and resumes on a rerun (a unit with a .done mark is skipped).
+#   bash run-skill-keep-prune.sh block A --plan                   free: each unit's dry run, the calls left, the worst case
+#   bash run-skill-keep-prune.sh block A --cap-credits 270        PAID
+# Env: KP_DB (default /var/tmp/konductor-debt/KP), OWN_LOCK, BENCH_JS, KBIN, KBIN_PIN.
+kp_block_items() {
+  case "$1" in
+    A) printf '%s\n' 'rewrite k-architect' 'rewrite k-developer' 'rewrite k-product-manager' 'rewrite k-researcher' 'resume k-quality-assurance' ;;
+    B) printf '%s\n' 'fresh k-media-analyzer' 'resume k-browser' 'resume k-tpm' ;;
+  esac
+}
+
+# kp_block_args HOW UNIT: the cap unit-author flags of one item, one a line (paths have no spaces).
+kp_block_args() {
+  case "$1" in
+    rewrite) printf '%s\n' --rewrite "$repo/bench/cap/unit-baselines/agent-$2/rewrite-block-a.json" --from "$db/baselines/agent-$2/baseline.json" \
+      --out "$db/baselines-v2/agent-$2/baseline.json" --work "$db/author/work/$2" ;;
+    resume) printf '%s\n' --out "$db/baselines/agent-$2/baseline.json" --work "$db/author/work/$2" ;;
+    fresh) printf '%s\n' --out "$db/baselines-v2/agent-$2/baseline.json" --work "$db/author/work-b/$2" ;;
+  esac
+}
+
+# kp_block_load_why: why the host is busy for a paid block (wait_free check), nothing when the 1-min load is under 4.
+kp_block_load_why() { awk '$1 >= 4 { print "the 1-min load is " $1 " (4 or more)" }' "${LOADAVG_FILE:-/proc/loadavg}"; }
+
+# kp_ledger FIELD LEDGER: "spent", the sum of the counted credits, or "reserve", the highest real call rounded up, at least
+# 15; 0 and 15 when the ledger does not exist yet.
+kp_ledger() {
+  node -e "const [f, file] = process.argv.slice(1); let s = 0, m = 15; try { for (const l of require('fs').readFileSync(file, 'utf8').split('\n')) { try { const e = JSON.parse(l); s += e.counted || 0; if (e.real > m) m = e.real; } catch {} } } catch {} console.log(f === 'spent' ? s : Math.ceil(m));" "$1" "$2"
+}
+
+kp_block_main() {
+  local here repo db blk max cap="" plan=0 bjs kbin ksha ledger how u rc spent reserve pcap calls worst total=0 tw=0 unread="" out draft line
+  local -a a
+  here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+  # shellcheck source=../lib.sh
+  . "$here/../lib.sh"
+  repo=$(cd "$here/../../.." && pwd)
+  db=${KP_DB:-/var/tmp/konductor-debt/KP}
+  bjs=${BENCH_JS:-$repo/bench/runner/bench.js}
+  kbin=${KBIN:-$KIRO_PIN_BIN}
+  ksha=${KBIN_PIN:-$KIRO_PIN_SHA}
+  blk=${1:-}
+  case "$blk" in A) max=270 ;; B) max=0 ;; *) echo "block takes A or B" >&2; return 64 ;; esac
+  shift
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --plan) plan=1 ;;
+      --cap-credits) cap=${2:?--cap-credits needs a number}; shift ;;
+      *) echo "unknown argument: $1" >&2; return 64 ;;
+    esac
+    shift
+  done
+  cap=${cap:-$max}
+  [[ "$cap" =~ ^[0-9]+$ ]] || { echo "--cap-credits takes a whole number of credits" >&2; return 64; }
+  [ "$cap" -le "$max" ] || [ "$plan" = 1 ] || { echo "block $blk: cap $cap is more than the $max approved; nothing started" >&2; return 64; }
+  ledger=$db/blocks/ledger-$blk.jsonl
+  spent=$(kp_ledger spent "$ledger")
+
+  if [ "$plan" = 1 ]; then
+    while read -r how u; do
+      mapfile -t a < <(kp_block_args "$how" "$u")
+      out=$(node "$bjs" cap unit-author --kind agent --unit "$u" "${a[@]}" --ledger "$ledger" --cap "$cap" --repo-root "$repo" --dry-run < /dev/null 2>&1) || { echo "$how $u: the dry run failed: $out"; return 1; }
+      line=$(printf '%s\n' "$out" | grep -o 'at most [0-9]* calls, worst case [0-9]* credits')
+      calls=$(printf '%s\n' "$line" | awk '{ print $3 }'); worst=$(printf '%s\n' "$line" | awk '{ print $7 }')
+      [ -e "$db/blocks/$blk/$u.done" ] && { calls=0; worst=0; }
+      echo "$how $u: $calls calls left, worst case $worst counted$([ -e "$db/blocks/$blk/$u.done" ] && echo ' (done before)')"
+      printf '%s\n' "$out" | sed 's/^/  /'
+      total=$((total + calls)); tw=$((tw + worst))
+    done < <(kp_block_items "$blk")
+    echo "PLAN block $blk: $total calls at most; worst case $tw counted credits at 15 a call; ledger $ledger spent $spent; cap $cap (at most $max approved): $([ $((spent + tw)) -le "$cap" ] && echo fits || echo 'DOES NOT FIT')"
+    [ "$max" -gt 0 ] || echo "block $blk has no approved cap yet: its paid run refuses until the owner approves one"
+    return 0
+  fi
+  [ "$cap" -gt 0 ] || { echo "block $blk has no approved cap; nothing started" >&2; return 64; }
+  kiro_pinned "$kbin" "$ksha"
+  mkdir -p "$db/blocks/$blk"
+  exec 9>"${OWN_LOCK:-/var/tmp/konductor-prompt-fix.lock}"
+  flock -n 9 || stop "another bench step holds ${OWN_LOCK:-/var/tmp/konductor-prompt-fix.lock}; nothing started"
+  say "PAID: block $blk, cap $cap counted credits (15 per call), ledger $ledger"
+  while read -r how u; do
+    [ -e "$db/blocks/$blk/$u.done" ] && { say "$u: done before, skipped"; continue; }
+    wait_free kp_block_load_why
+    reserve=$(kp_ledger reserve "$ledger")
+    spent=$(kp_ledger spent "$ledger")
+    [ $((spent + reserve)) -le "$cap" ] || { say "PARTIAL: block $blk stopped at its cap $cap: spent $spent, under the $reserve one call may cost; $u not started"; return "$CAP_PARTIAL_EXIT"; }
+    pcap=$((cap - (reserve - 15)))
+    mapfile -t a < <(kp_block_args "$how" "$u")
+    say "$how $u: start (spent $spent of $cap, reserve $reserve, paidcall cap $pcap)"
+    rc=0
+    nice -n 10 node "$bjs" cap unit-author --kind agent --unit "$u" "${a[@]}" --ledger "$ledger" --cap "$pcap" --kiro-bin "$kbin" --kiro-sha "$ksha" --repo-root "$repo" < /dev/null > "$db/blocks/$blk/$u.out" 2>&1 || rc=$?
+    cat "$db/blocks/$blk/$u.out"
+    grep -q 'would pass the cap' "$db/blocks/$blk/$u.out" && { say "PARTIAL: block $blk stopped at its cap $cap: $u was refused by its spend check; rerun with a larger approved cap"; return "$CAP_PARTIAL_EXIT"; }
+    draft=$(kp_block_args "$how" "$u" | awk 'p { print; exit } $0 == "--out" { p = 1 }'); draft=${draft%.json}.draft.json
+    case "$rc" in
+      0) say "$u: baseline written (a person signs it off)" ;;
+      2) [ -e "$draft" ] || stop "$u: unit-author exit 2 and no draft (see $db/blocks/$blk/$u.out); rerun to resume"
+         say "$u: a task was dropped and recorded in $draft (the owner decides what replaces it)" ;;
+      3) say "$u: stopped on an unreadable reply; rerun to resume (its saved calls are free)"; unread="$unread $u"; continue ;;
+      *) stop "$u: unit-author exit $rc (see $db/blocks/$blk/$u.out); rerun to resume" ;;
+    esac
+    touch "$db/blocks/$blk/$u.done"
+  done < <(kp_block_items "$blk")
+  [ -z "$unread" ] || stop "block $blk:$unread stopped on an unreadable reply; rerun this command to resume"
+  say "block $blk: done, spent $(kp_ledger spent "$ledger") of $cap; next (free, a person): read each file, then cap unit-author --kind agent --unit NAME --sign-off YOU --out FILE (D3), then cap unit-baselines --sign"
+}
+if [ "${1:-}" = block ]; then
+  shift
+  kp_block_main "$@"
+  exit $?
+fi
+
 if [ "${1:-}" = stages ]; then
   shift
   set +e
@@ -89,7 +212,7 @@ NEEDS=kiro
 
   # kp_author: step A (a subshell, so a stop ends the step and db_step reports it).
   kp_author() (
-    local u rc reserve n=0 total
+    local u rc reserve n=0 total unread=""
     mkdir -p "$AU"
     total=$(kp_units | wc -l)
     for u in $(kp_units); do
@@ -110,13 +233,18 @@ NEEDS=kiro
       if grep -q 'would pass the cap' "$AU/$u.out"; then
         echo "PARTIAL: author stopped at its cap $CAP_AUTHOR: $n of $total units done, spent $(kp_author_spent); $u was refused by its spend check"; return "$CAP_PARTIAL_EXIT"
       fi
+      # Exit 2 is a dropped task only when its draft exists; exit 3 is a reply that could not be read (D1: both were 2,
+      # so three units that wrote no draft were logged as done).
       case "$rc" in
         0) echo "$u: baseline written (a person signs it off)" ;;
-        2) echo "$u: a task was dropped and recorded in its draft (the owner decides what replaces it)" ;;
+        2) [ -e "$DB/baselines/agent-$u/baseline.draft.json" ] || stop "$u: unit-author exit 2 and no draft (see $AU/$u.out); rerun to resume"
+           echo "$u: a task was dropped and recorded in its draft (the owner decides what replaces it)" ;;
+        3) echo "$u: stopped on an unreadable reply; rerun to resume (its saved calls are free)"; unread="$unread $u"; continue ;;
         *) stop "$u: unit-author exit $rc (see $AU/$u.out); rerun to resume" ;;
       esac
       touch "$AU/$u.done"; n=$((n + 1))
     done
+    [ -z "$unread" ] || stop "author: $n of $total units done;$unread stopped on an unreadable reply; rerun to resume"
     echo "author: $n of $total units, spent $(kp_author_spent) of $CAP_AUTHOR; baselines in $DB/baselines"
   )
 
@@ -186,13 +314,13 @@ main() {
   ksha=${KBIN_PIN:-$KIRO_PIN_SHA}
   out=$work/runs
   stage=${1:-}
-  [ -n "$stage" ] || { sed -n 2,17p "$0"; return 64; }
+  [ -n "$stage" ] || { sed -n 2,19p "$0"; return 64; }
   shift
   case "$stage" in
     controls) default_cap=3600 ;;
     skill) name=${1:-}; [ -n "$name" ] || { echo "skill needs a NAME" >&2; return 64; }; shift; default_cap=3600 ;;
     first) name=adversarial-design-review; default_cap=7200 ;;
-    -h|--help) sed -n 2,17p "$0"; return 0 ;;
+    -h|--help) sed -n 2,19p "$0"; return 0 ;;
     *) echo "unknown stage: $stage (controls, skill NAME, first)" >&2; return 64 ;;
   esac
   [[ "${name:-x}" =~ ^[a-z0-9-]+$ ]] || { echo "bad skill name" >&2; return 64; }

@@ -14,7 +14,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { textFlag: val, repoRootOf } = require('../runner/lib/flag-values.js');
 const { WORST_PER_CALL, ledgerSpent, paidJson } = require('./paidcall.js');
-const { WRITER, REVIEWER } = require('./unitauthor.js');
+// The families that wrote the 72 signed skill baselines. Unit authoring moved to Ergo and luna (unitauthor.js,
+// 2026-12-05); skill authoring keeps these so a rerun of a skill draft stays the same pair.
+const WRITER = 'glm-5';
+const REVIEWER = 'deepseek-3.2';
 const { normalizeForMatch, validateTasks, validateBuckets } = require('./baselineformats.js');
 const { DRAFTS_DIR, filesOf, writeDraft } = require('./skillsource.js');
 

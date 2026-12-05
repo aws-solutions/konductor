@@ -10,7 +10,7 @@ const path = require('node:path');
 const { familiesOf, planOf, DEFAULT_FAMILIES, loadBriefs } = require('../../cap/unitauthor.js');
 const { UNIT_BASELINES_DIR } = require('../../cap/units.js');
 
-test('familiesOf: default glm-5 writes; a swap is allowed; one family twice, an unknown model or Claude is refused', () => {
+test('familiesOf: the default pair (Ergo writes, luna reviews); a swap is allowed; one family twice, an unknown model or Claude is refused', () => {
   assert.deepEqual(familiesOf({}, 'f'), DEFAULT_FAMILIES);
   assert.deepEqual(familiesOf({ families: { writer: 'deepseek-3.2', reviewer: 'glm-5' } }, 'f'), { writer: 'deepseek-3.2', reviewer: 'glm-5' });
   assert.throws(() => familiesOf({ families: { writer: 'glm-5', reviewer: 'glm-4.6' } }, 'f'), /one family \(glm\)/);

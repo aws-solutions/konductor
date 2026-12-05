@@ -13,25 +13,36 @@
 // saved in the work dir, so a rerun resumes after the last finished step. With all 16 tasks passing, the baseline is
 // written frozen on the unit's current hash, for a person to sign off; with any dropped, a draft and the drops are
 // written instead and the command exits 2: the owner decides what replaces them. `--dry-run` prints the steps and the
-// worst case and makes no call.
+// worst case and makes no call. A reply that cannot be read (bad JSON, a missing task, a rubric fact the prompt does
+// not carry) stops the run with exit 3 (cli.js); a rerun asks that step again. `--sign-off NAME` freezes a draft, or
+// signs a clean baseline in place.
 
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { textFlag: val, repoRootOf } = require('../runner/lib/flag-values.js');
 const { unitManifest, UNIT_BASELINES_DIR, PAID_FRAME } = require('./units.js');
-const { WORST_PER_CALL, ledgerSpent, assertOutsideHome, paidJson } = require('./paidcall.js');
+const { WORST_PER_CALL, ledgerSpent, assertOutsideHome, paidJson, jsonOf } = require('./paidcall.js');
 const { readJsonFile } = require('./checkedjson.js');
+const { readJsonl } = require('../core/spend.js');
 const { commitOf, baselineProblems } = require('./unitstage.js');
 const { BENCH_DIR } = require('../runner/lib/tasks.js');
 const { familyOf } = require('../judge/family.js');
 
-const WRITER = 'glm-5';
-const REVIEWER = 'deepseek-3.2';
+// The two families that passed judge calibration (kappa 0.45 and 0.44, 2026-12-05), neither of which wrote the first
+// tasks: Ergo writes, luna reviews (Fable's ruling on the 8 agent baselines). glm-5 and deepseek-3.2 scored 0.07 and 0.09.
+const WRITER = 'amazon-ergo';
+const REVIEWER = 'gpt-5.6-luna';
 const DEFAULT_FAMILIES = Object.freeze({ writer: WRITER, reviewer: REVIEWER });
 const STEPS = ['write', 'review', 'fix', 'recheck'];
 
 const fileBlock = (text) => `<<<FILE\n${text}\nFILE>>>`;
+
+// "The file" once read as a document the brief describes (a PDF, search results), so the facts a task needs were left
+// out or stripped by the fix (D4). These lines name the file, carry the facts, and keep a Control brief passable.
+const FILE_RULE = 'The prompt must not quote, name or hint at the file under test (the text between the FILE markers).';
+const FACTS_RULE = 'It carries every fact of the brief\'s situation that the good answer needs: what a document shows, what a search returned, what the user pasted. Write those facts into the prompt; never point at a document, page or paste the prompt does not show.';
+const CONTROL_RULE = 'A brief in section Control tests that the file does no harm: pass it when its good answer is right without the file.';
 
 // `frame` is PAID_FRAME[kind] (units.js): what the unit is (`noun`) and what a task looks like (`tasks`).
 const writePrompt = (frame, unitText, briefs, extra = []) => [
@@ -41,9 +52,10 @@ const writePrompt = (frame, unitText, briefs, extra = []) => [
   'Write one task for each brief below. Each task has:',
   '- "id": the brief id;',
   '- "prompt": the situation, in the words its sender would use, ending with a question.',
-  '  It must not quote, name or hint at the file;',
+  `  ${FILE_RULE} ${FACTS_RULE}`,
   '- "rubric": 3 to 5 items, each one statement a reader can check against an answer, that together say what the brief\'s',
   '  good answer does. Put exact names (agents, files, commands) in backticks.',
+  CONTROL_RULE,
   ...extra, '', 'Briefs:', JSON.stringify(briefs.map(({ id, section, situation, good }) => ({ id, section, situation, good })), null, 2), '',
   'Reply only with JSON: {"tasks": [{"id": "...", "prompt": "...", "rubric": ["..."]}]}',
 ].join('\n');
@@ -52,31 +64,65 @@ const reviewPrompt = (frame, unitText, briefs, tasks, extra = []) => [
   `You review benchmark tasks written for one ${frame.noun}. ${frame.tasks}`,
   'A model answers each task once with the file loaded and once without; judges score each answer against the rubric.',
   '', 'The file:', fileBlock(unitText), '',
-  'Fail a task when any of these holds: the prompt quotes, names or hints at the file; the right answer does not follow',
+  `${FILE_RULE} ${FACTS_RULE}`,
+  'Fail a task when any of these holds: the prompt quotes, names or hints at the file under test;',
+  'the prompt leaves out a fact of the brief\'s situation that the good answer needs; the right answer does not follow',
   'from the file; a rubric item cannot be checked against an answer, or does not match the brief\'s good answer; the',
   'rubric rewards something the brief does not ask for. Otherwise pass it.',
+  CONTROL_RULE,
   ...extra, '', 'Briefs:', JSON.stringify(briefs, null, 2), '', 'Tasks:', JSON.stringify(tasks, null, 2), '',
   'Reply only with JSON: {"reviews": [{"id": "...", "verdict": "pass" or "fail", "note": "one sentence"}]}, one per task.',
 ].join('\n');
 
 const fixPrompt = (frame, unitText, briefs, failed, extra = []) => [
   `You wrote these benchmark tasks for the ${frame.noun} below, and a reviewer failed them. ${frame.tasks}`,
-  'Fix each failed task once, using the reviewer\'s note. Keep its id. The prompt must not quote, name or hint at the file; the rubric has 3 to 5 checkable',
-  'items that match the brief\'s good answer, with exact names in backticks.',
+  'Fix each failed task once, using the reviewer\'s note. Keep its id.',
+  `${FILE_RULE} ${FACTS_RULE}`,
+  'The rubric has 3 to 5 checkable items that match the brief\'s good answer, with exact names in backticks.',
+  CONTROL_RULE,
   '', 'The file:', fileBlock(unitText), '',
   ...(extra.length ? [...extra, ''] : []), 'Briefs:', JSON.stringify(briefs, null, 2), '', 'Failed tasks with the reviewer\'s notes:', JSON.stringify(failed, null, 2), '',
   'Reply only with JSON: {"tasks": [{"id": "...", "prompt": "...", "rubric": ["..."]}]}, one per failed task.',
 ].join('\n');
 
-/** Checks a writer reply: exactly the tasks of `ids`, each with a prompt and 3 to 5 rubric items. Returns them by id order. */
-function readTasks(j, ids) {
+// A URL (with a scheme, www., or a common top-level domain) and a number that stands alone (not part of a name like S3).
+const URL_RE = /(?:https?:\/\/|www\.)[^\s)`'"\]>]+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|io|dev|gov|edu|co|ai)(?:\/[^\s)`'"\]>,;]*)?/gi;
+const NUM_RE = /(?<![\w.-])\d+(?:[.,]\d+)*/g;
+
+/**
+ * The numbers and URLs a rubric item of `task` names that the answering model cannot see: in neither the task prompt
+ * nor the unit file (`unitText`). A value only in the brief's good answer and not in its situation is a derived answer
+ * (a control's sum), so it is allowed. Returns the values, each once.
+ */
+function unsourcedFacts(task, unitText, brief = {}) {
+  const seen = `${task.prompt}\n${unitText}`;
+  const seenLower = seen.toLowerCase();
+  const seenNums = new Set(seen.match(NUM_RE) ?? []);
+  const derived = (v) => String(brief.good ?? '').includes(v) && !String(brief.situation ?? '').includes(v);
+  const out = [];
+  for (const item of task.rubric) {
+    for (const u of (item.match(URL_RE) ?? []).map((x) => x.replace(/[.,;:!?]+$/, ''))) if (!seenLower.includes(u.toLowerCase()) && !derived(u)) out.push(u);
+    for (const n of item.replace(URL_RE, ' ').match(NUM_RE) ?? []) if (!seenNums.has(n) && !derived(n)) out.push(n);
+  }
+  return [...new Set(out)];
+}
+
+/**
+ * Checks a writer reply: exactly the tasks of `ids`, each with a prompt and 3 to 5 rubric items. With `ctx`
+ * ({ unitText, briefs }) a task whose rubric names a number or URL the prompt does not carry (unsourcedFacts) is refused
+ * too, so the reply is asked again. Returns the tasks in id order.
+ */
+function readTasks(j, ids, ctx) {
   const byId = new Map((j.tasks ?? []).map((t) => [t.id, t]));
   return ids.map((id) => {
     const t = byId.get(id);
     if (!t || typeof t.prompt !== 'string' || !t.prompt.trim() || !Array.isArray(t.rubric) || t.rubric.length < 3 || t.rubric.length > 5 || !t.rubric.every((x) => typeof x === 'string' && x.trim())) {
       throw new Error(`task ${id} is missing, or lacks a prompt or 3 to 5 rubric items`);
     }
-    return { id, prompt: t.prompt.trim(), rubric: t.rubric.map((x) => x.trim()) };
+    const task = { id, prompt: t.prompt.trim(), rubric: t.rubric.map((x) => x.trim()) };
+    const missing = ctx ? unsourcedFacts(task, ctx.unitText, ctx.briefs.find((b) => b.id === id)) : [];
+    if (missing.length) throw new Error(`task ${id}: the rubric names ${missing.join(', ')}, which the prompt does not carry`);
+    return task;
   });
 }
 
@@ -93,13 +139,34 @@ function readReviews(j, ids) {
 /** The steps a batch may take, in order, with each one's model: the plan the dry run prints and the cap is set from. */
 const planOf = (batches, fam = DEFAULT_FAMILIES) => batches.flatMap((b) => STEPS.map((step) => ({ batch: b, step, model: step === 'write' || step === 'fix' ? fam.writer : fam.reviewer })));
 
+/** True when the batch's saved review (in `stepsDir`) passed every task of `ids`, so its fix and recheck will not run. */
+function reviewPassed(stepsDir, batch, ids) {
+  const f = path.join(stepsDir, `${batch}.review.json`);
+  if (!fs.existsSync(f)) return false;
+  try { return readReviews(jsonOf(JSON.parse(fs.readFileSync(f, 'utf8')).text), ids).every((r) => r.verdict === 'pass'); } catch { return false; }
+}
+
+/**
+ * A plan with what the saved steps settle: `done` (its reply is saved, free on a rerun) and `skip` (a fix or recheck
+ * whose batch review passed every task). The worst case counts only the rest, so a resumed unit is priced right.
+ */
+const markPlan = (plan, stepsDir, idsOf) => plan.map((p) => {
+  const f = path.join(stepsDir, `${p.batch}.${p.step}.json`);
+  const done = fs.existsSync(f);
+  // A saved step names the model that made it, which on a resume may not be today's family.
+  const model = done ? (readJsonFile(f).model ?? p.model) : p.model;
+  return { ...p, model, done, skip: !done && (p.step === 'fix' || p.step === 'recheck') && reviewPassed(stepsDir, p.batch, idsOf(p.batch)) };
+});
+const callsLeft = (plan) => plan.filter((p) => !p.done && !p.skip).length;
+
 /**
  * Runs one batch's four steps (fix and recheck only when a task failed). `call(step, model, prompt, parse)` makes one
  * paid call. Returns { tasks: the passing tasks, dropped: [{ id, note }], calls }.
  */
 function authorBatch({ batch, briefs, unitText, frame, call, fam = DEFAULT_FAMILIES, extra = {}, noFix = false }) {
   const ids = briefs.map((b) => b.id);
-  const drafts = call(`${batch}.write`, fam.writer, writePrompt(frame, unitText, briefs, extra.writer), (j) => readTasks(j, ids));
+  const ctx = { unitText, briefs };
+  const drafts = call(`${batch}.write`, fam.writer, writePrompt(frame, unitText, briefs, extra.writer), (j) => readTasks(j, ids, ctx));
   const reviews = call(`${batch}.review`, fam.reviewer, reviewPrompt(frame, unitText, briefs, drafts, extra.reviewer), (j) => readReviews(j, ids));
   const failed = reviews.filter((r) => r.verdict === 'fail');
   if (!failed.length) return { tasks: drafts, dropped: [], fixed: [] };
@@ -108,7 +175,7 @@ function authorBatch({ batch, briefs, unitText, frame, call, fam = DEFAULT_FAMIL
   const failedIds = failed.map((r) => r.id);
   const failedBriefs = briefs.filter((b) => failedIds.includes(b.id));
   const failedTasks = drafts.filter((t) => failedIds.includes(t.id)).map((t) => ({ ...t, note: failed.find((r) => r.id === t.id).note }));
-  const fixes = call(`${batch}.fix`, fam.writer, fixPrompt(frame, unitText, failedBriefs, failedTasks, extra.writer), (j) => readTasks(j, failedIds));
+  const fixes = call(`${batch}.fix`, fam.writer, fixPrompt(frame, unitText, failedBriefs, failedTasks, extra.writer), (j) => readTasks(j, failedIds, ctx));
   const rechecks = call(`${batch}.recheck`, fam.reviewer, reviewPrompt(frame, unitText, failedBriefs, fixes, extra.reviewer), (j) => readReviews(j, failedIds));
   const stillFailed = new Map(rechecks.filter((r) => r.verdict === 'fail').map((r) => [r.id, r.note]));
   const fixedById = new Map(fixes.map((t) => [t.id, t]));
@@ -119,7 +186,8 @@ function authorBatch({ batch, briefs, unitText, frame, call, fam = DEFAULT_FAMIL
 /**
  * Who writes and who reviews. A briefs file may set { "families": { "writer", "reviewer" } } so a rewrite is not written
  * by the family that wrote the first tasks (the 2026-11-23 combined review: glm-5 wrote the pilot, so deepseek-3.2
- * writes and glm-5 reviews). The two must be two known families, and neither Claude, the agent's own family.
+ * writes and glm-5 reviews). The two must be two known families, and neither Claude, the agent's own family. With no
+ * families set, DEFAULT_FAMILIES (Ergo writes, luna reviews).
  */
 function familiesOf(b, file) {
   if (b.families === undefined) return DEFAULT_FAMILIES;
@@ -141,6 +209,19 @@ function loadBriefs(file, unitId) {
 }
 
 /**
+ * The counted credits of one unit in a paidcall ledger: the lines whose label starts with `<unitId> ` (each call is
+ * labelled `<unit id> <step>`). A torn line names no unit, so it counts only in the ledger total (ledgerSpent). 0 when
+ * the file does not exist. This is what a baseline records as ledgerCredits (D2: it held the whole ledger before).
+ */
+function unitSpent(file, unitId) {
+  if (!file) return null;
+  return readJsonl(file).entries.filter((e) => String(e.label ?? '').startsWith(`${unitId} `)).reduce((s, e) => s + Number(e.counted || 0), 0);
+}
+
+/** "a, b": the distinct models of `steps` ({ step: model }) whose step name ends in one of `kinds`, in step order. */
+const modelsOf = (steps, kinds) => [...new Set(Object.entries(steps).filter(([s]) => kinds.includes(s.split('.').pop())).map(([, m]) => m))].join(', ');
+
+/**
  * Writes one unit's baseline. Options: kind, name, repo, briefsFile, out (the baseline.json path), paid (paidcall's
  * { cap, ledger, workDir, bin, authDb }), dryRun. Returns { status: 'planned' | 'frozen' | 'dropped', file, plan, dropped }.
  */
@@ -150,16 +231,23 @@ function authorUnit({ kind, name, repo, briefsFile, out, paid, dryRun = false })
   // A person's sign-off is never overwritten: a rerun would rewrite the file with signedOffBy null.
   if (fs.existsSync(out) && JSON.parse(fs.readFileSync(out, 'utf8')).source?.signedOffBy) throw new Error(`${out} is already signed off; move it aside to write a new baseline`);
   const stepsDir = path.join(paid.workDir, 'steps');
-  const plan = planOf(batches, fam).map((p) => ({ ...p, done: fs.existsSync(path.join(stepsDir, `${p.batch}.${p.step}.json`)) }));
-  if (dryRun) return { status: 'planned', plan, worst: plan.filter((p) => !p.done).length * WORST_PER_CALL, spent: paid.ledger ? ledgerSpent(paid.ledger) : 0 };
-  const call = (step, model, prompt, parse) => paidJson({ ...paid, model, prompt, out: path.join(stepsDir, step), label: `${unit.id} ${step}` }, parse).value;
+  const plan = markPlan(planOf(batches, fam), stepsDir, (b) => briefs.filter((x) => x.batch === b).map((x) => x.id));
+  if (dryRun) return { status: 'planned', plan, worst: callsLeft(plan) * WORST_PER_CALL, spent: paid.ledger ? ledgerSpent(paid.ledger) : 0 };
+  // A resumed unit reads its saved steps back with the model that made them, so a unit finished by other families
+  // after a stop records every model that worked on it (steps, writtenBy, reviewedBy), not only today's.
+  const steps = {};
+  const call = (step, model, prompt, parse) => {
+    const r = paidJson({ ...paid, model, prompt, out: path.join(stepsDir, step), label: `${unit.id} ${step}` }, parse);
+    steps[step] = r.model ?? model;
+    return r.value;
+  };
   const results = batches.map((b) => ({ batch: b, ...authorBatch({ batch: b, briefs: briefs.filter((x) => x.batch === b), unitText: unit.text, frame: PAID_FRAME[kind], call, fam }) }));
   const dropped = results.flatMap((r) => r.dropped.map((d) => ({ batch: r.batch, ...d })));
   const baseline = {
     format_version: 1, kind, name, unit_sha256: unit.sha256,
     source: {
-      commit: commitOf(BENCH_DIR), briefs: path.basename(briefsFile), writtenBy: fam.writer, reviewedBy: fam.reviewer, rule: 'one fix by the writer, then drop and record; never fixed by hand',
-      fixed: results.flatMap((r) => r.fixed), dropped, ledgerCredits: paid.ledger ? ledgerSpent(paid.ledger) : null, signedOffBy: null,
+      commit: commitOf(BENCH_DIR), briefs: path.basename(briefsFile), writtenBy: modelsOf(steps, ['write', 'fix']), reviewedBy: modelsOf(steps, ['review', 'recheck']), steps, rule: 'one fix by the writer, then drop and record; never fixed by hand',
+      fixed: results.flatMap((r) => r.fixed), dropped, ledgerCredits: unitSpent(paid.ledger, unit.id), signedOffBy: null,
     },
     batches: results.map((r) => ({ batch: r.batch, tasks: r.tasks })),
   };
@@ -174,7 +262,7 @@ const replacePlan = (id, fam = DEFAULT_FAMILIES) => [{ step: `${id}.replace`, mo
 
 /**
  * Option B for a task dropped under the one-fix rule: a new task for the same brief, written by the reviewer family
- * (deepseek-3.2) and reviewed by the writer family (glm-5), so neither family checks its own work. Two paid calls, no
+ * and reviewed by the writer family, so neither family checks its own work. Two paid calls, no
  * fix: if the review fails, the task stays dropped and the failure is recorded. The draft (`draftFile`) is updated in
  * place: a passing task goes into its batch and out of `source.dropped`, and `source.replaced` records who wrote and
  * reviewed it. Returns { status: 'planned' | 'replaced' | 'still dropped', plan, worst, spent, review }.
@@ -193,7 +281,7 @@ function replaceDropped({ kind, name, repo, briefsFile, draftFile, paid, id, dry
   if (dryRun) return { status: 'planned', plan, worst: plan.filter((p) => !p.done).length * WORST_PER_CALL, spent };
   const call = (step, model, prompt, parse) => paidJson({ ...paid, model, prompt, out: path.join(stepsDir, step), label: `${unit.id} ${step}` }, parse).value;
   const frame = PAID_FRAME[kind];
-  const [task] = call(`${id}.replace`, fam.reviewer, `${writePrompt(frame, unit.text, [brief])}\n\nAn earlier task for this brief was dropped. Its reviewer said: ${dropped.note}`, (j) => readTasks(j, [id]));
+  const [task] = call(`${id}.replace`, fam.reviewer, `${writePrompt(frame, unit.text, [brief])}\n\nAn earlier task for this brief was dropped. Its reviewer said: ${dropped.note}`, (j) => readTasks(j, [id], { unitText: unit.text, briefs: [brief] }));
   const [review] = call(`${id}.replace-review`, fam.writer, reviewPrompt(frame, unit.text, [brief], [task]), (j) => readReviews(j, [id]));
   const record = { id, batch: dropped.batch, writtenBy: fam.reviewer, reviewedBy: fam.writer, verdict: review.verdict, note: review.note };
   draft.source.replaced = [...(draft.source.replaced ?? []), record];
@@ -204,7 +292,7 @@ function replaceDropped({ kind, name, repo, briefsFile, draftFile, paid, id, dry
   } else {
     dropped.note = `${dropped.note}; the replacement by ${fam.reviewer} also failed review by ${fam.writer}: ${review.note}`;
   }
-  draft.source.ledgerCredits = paid.ledger ? ledgerSpent(paid.ledger) : null;
+  draft.source.ledgerCredits = unitSpent(paid.ledger, unit.id);
   fs.writeFileSync(draftFile, `${JSON.stringify(draft, null, 2)}\n`);
   return { status: review.verdict === 'pass' ? 'replaced' : 'still dropped', plan, review };
 }
@@ -264,9 +352,9 @@ function rewriteUnit({ kind, name, repo, rewriteFile, fromFile, out, paid, dryRu
   const kept = [...byId.keys()].filter((id) => !ids.has(id));
   const stepsDir = path.join(paid.workDir, 'steps');
   // A rewrite file named for its step ("redo-t09") keeps its saved steps apart from earlier rewrites in the same work dir.
-  const plan = planOf([step], fam).filter((p) => !noFix || p.step === 'write' || p.step === 'review').map((p) => ({ ...p, done: fs.existsSync(path.join(stepsDir, `${p.batch}.${p.step}.json`)) }));
+  const plan = markPlan(planOf([step], fam).filter((p) => !noFix || p.step === 'write' || p.step === 'review'), stepsDir, () => [...ids]);
   const spent = paid.ledger ? ledgerSpent(paid.ledger) : 0;
-  if (dryRun) return { status: 'planned', plan, worst: plan.filter((p) => !p.done).length * WORST_PER_CALL, spent, kept, rewritten: [...ids] };
+  if (dryRun) return { status: 'planned', plan, worst: callsLeft(plan) * WORST_PER_CALL, spent, kept, rewritten: [...ids] };
   const call = (step, model, prompt, parse) => paidJson({ ...paid, model, prompt, out: path.join(stepsDir, step), label: `${unit.id} ${step}` }, parse).value;
   const extra = rewriteExtra(briefs, new Map([...byId].map(([id, v]) => [id, v.task])));
   const r = authorBatch({ batch: step, briefs, unitText: unit.text, frame: PAID_FRAME[kind], call, fam, extra, noFix });
@@ -281,13 +369,13 @@ function rewriteUnit({ kind, name, repo, rewriteFile, fromFile, out, paid, dryRu
     rewritten: [...new Set([...from.source.rewritten, ...fresh.keys()])].filter((id) => !gone.has(id)),
     dropped: [...(from.source.dropped ?? []), ...dropped],
     redone: [...(from.source.redone ?? []), { rewrite: path.basename(rewriteFile), review, ids: [...ids], writtenBy: fam.writer, reviewedBy: fam.reviewer, noFix, passed: [...fresh.keys()], dropped: [...gone] }],
-    ledgerCredits: paid.ledger ? ledgerSpent(paid.ledger) : null, signedOffBy: null,
+    ledgerCredits: unitSpent(paid.ledger, unit.id), signedOffBy: null,
   } : {
     commit: commitOf(BENCH_DIR), version: (from.source?.version ?? 1) + 1,
     from: { file: path.basename(fromFile), sha256: crypto.createHash('sha256').update(fromText).digest('hex'), signedOffBy: from.source?.signedOffBy ?? null },
     rewrite: path.basename(rewriteFile), review, writtenBy: fam.writer, reviewedBy: fam.reviewer, rule: 'one fix by the writer, then drop and record; never fixed by hand',
     kept, rewritten: [...fresh.keys()], fixed: r.fixed, dropped: [...(from.source?.dropped ?? []), ...dropped],
-    ledgerCredits: paid.ledger ? ledgerSpent(paid.ledger) : null, signedOffBy: null,
+    ledgerCredits: unitSpent(paid.ledger, unit.id), signedOffBy: null,
   };
   const baseline = {
     format_version: 1, kind, name, unit_sha256: unit.sha256,
@@ -319,6 +407,32 @@ function freezeDraft({ kind, name, repo, draftFile, out, signedOffBy }) {
 }
 
 /**
+ * The sign-off of a baseline that was written clean (all tasks passed, so no draft): `file` gets `source.signedOffBy`
+ * and `signedOffAt` in place, and nothing else changes (D3). Refuses an empty name, a file already signed off, a unit
+ * that changed since the file was written, or a file that is not a valid baseline. Returns the tasks count.
+ */
+function signBaseline({ kind, name, repo, file, signedOffBy }) {
+  if (!String(signedOffBy ?? '').trim()) throw new Error('--sign-off needs the name of the person who read the tasks');
+  const b = readJsonFile(file);
+  if (b.source?.signedOffBy) throw new Error(`${file} is already signed off by ${b.source.signedOffBy}; nothing was changed`);
+  if (b.unit_sha256 !== unitManifest({ repo, kind, name }).sha256) throw new Error(`${file} was written for another version of ${kind}:${name}; it cannot be signed off`);
+  const signed = { ...b, source: { ...b.source, signedOffBy: String(signedOffBy).trim(), signedOffAt: new Date().toISOString() } };
+  const problems = baselineProblems(signed);
+  if (problems.length) throw new Error(`${file} cannot be signed off: ${problems.join('; ')}`);
+  fs.writeFileSync(file, `${JSON.stringify(signed, null, 2)}\n`);
+  return signed.batches.reduce((n, b2) => n + b2.tasks.length, 0);
+}
+
+/** Prints a dry run of authorUnit or rewriteUnit: each step, an optional line, then the calls and worst case against `capIn`. */
+function printPlan(r, capIn, line) {
+  const note = (p) => (p.done ? '  done (saved, free on a rerun)' : p.skip ? '  not needed (its review passed every task)' : p.step === 'fix' || p.step === 'recheck' ? '  only if a task fails' : '');
+  for (const p of r.plan) console.log(`${p.batch} ${p.step.padEnd(7)} ${p.model}${note(p)}`);
+  if (line) console.log(line);
+  const cap = Number.isFinite(capIn) ? capIn : null;
+  console.log(`dry run, no call made: at most ${callsLeft(r.plan)} calls, worst case ${r.worst} credits at ${WORST_PER_CALL} per call; ledger spent ${r.spent}; cap ${cap ?? '(none given)'}${cap === null ? '' : r.spent + r.worst <= cap ? '; the worst case fits' : '; the worst case does not fit'}`);
+}
+
+/**
  * The command: `cap unit-author --kind K --unit NAME --work DIR --ledger FILE --cap N [--briefs FILE] [--out FILE] [--dry-run]`;
  * with `--replace ID` the option B replacement of one dropped task (paid, two calls); with `--sign-off NAME` the free
  * freeze of the draft into baseline.json.
@@ -338,6 +452,12 @@ function cmdUnitAuthor(opts) {
   const args = { kind, name, repo, briefsFile: path.resolve(val(opts.briefs) ?? path.join(dir, 'briefs.json')), out: path.resolve(val(opts.out) ?? path.join(dir, 'baseline.json')), paid };
   const draftFile = args.out.replace(/\.json$/, '.draft.json');
   if (val(opts['sign-off'])) {
+    // A draft is frozen into --out; with no draft, a clean --out is signed in place.
+    if (!fs.existsSync(draftFile) && fs.existsSync(args.out)) {
+      const n = signBaseline({ kind, name, repo, file: args.out, signedOffBy: val(opts['sign-off']) });
+      console.log(`signed off ${args.out}: ${n} tasks, by ${val(opts['sign-off']).trim()}`);
+      return;
+    }
     const n = freezeDraft({ kind, name, repo, draftFile, out: args.out, signedOffBy: val(opts['sign-off']) });
     console.log(`froze ${args.out}: ${n} tasks, signed off by ${val(opts['sign-off']).trim()}`);
     return;
@@ -348,10 +468,7 @@ function cmdUnitAuthor(opts) {
     if (!opts['dry-run'] && !paid.ledger) throw new Error('--ledger FILE is required for a paid run');
     const r = rewriteUnit({ ...rw, dryRun: Boolean(opts['dry-run']) });
     if (r.status === 'planned') {
-      for (const p of r.plan) console.log(`${p.batch} ${p.step.padEnd(7)} ${p.model}${p.done ? '  done (saved, free on a rerun)' : p.step === 'fix' || p.step === 'recheck' ? '  only if a task fails' : ''}`);
-      console.log(`rewrites ${r.rewritten.join(', ')}; keeps ${r.kept.length} tasks unchanged (${r.kept.join(', ')})`);
-      const cap = Number.isFinite(paid.cap) ? paid.cap : null;
-      console.log(`dry run, no call made: at most ${r.plan.filter((p) => !p.done).length} calls, worst case ${r.worst} credits at ${WORST_PER_CALL} per call; ledger spent ${r.spent}; cap ${cap ?? '(none given)'}${cap === null ? '' : r.spent + r.worst <= cap ? '; the worst case fits' : '; the worst case does not fit'}`);
+      printPlan(r, paid.cap, `rewrites ${r.rewritten.join(', ')}; keeps ${r.kept.length} tasks unchanged (${r.kept.join(', ')})`);
       return;
     }
     if (r.status === 'frozen') console.log(`wrote ${r.file}: ${r.rewritten.length} tasks rewritten, ${r.kept.length} kept unchanged; a person who did not write them signs off before it is used`);
@@ -371,10 +488,7 @@ function cmdUnitAuthor(opts) {
     return;
   }
   if (opts['dry-run']) {
-    const r = authorUnit({ ...args, dryRun: true });
-    for (const p of r.plan) console.log(`${p.batch} ${p.step.padEnd(7)} ${p.model}${p.done ? '  done (saved, free on a rerun)' : p.step === 'fix' || p.step === 'recheck' ? '  only if a task fails' : ''}`);
-    const cap = Number.isFinite(paid.cap) ? paid.cap : null;
-    console.log(`dry run, no call made: at most ${r.plan.filter((p) => !p.done).length} calls, worst case ${r.worst} credits at ${WORST_PER_CALL} per call; ledger spent ${r.spent}; cap ${cap ?? '(none given)'}${cap === null ? '' : r.spent + r.worst <= cap ? '; the worst case fits' : '; the worst case does not fit'}`);
+    printPlan(authorUnit({ ...args, dryRun: true }), paid.cap);
     return;
   }
   if (!paid.ledger) throw new Error('--ledger FILE is required for a paid run');
@@ -386,4 +500,4 @@ function cmdUnitAuthor(opts) {
   }
 }
 
-module.exports = { WRITER, REVIEWER, DEFAULT_FAMILIES, familiesOf, planOf, readTasks, readReviews, authorBatch, loadBriefs, authorUnit, loadRewrite, rewriteUnit, replaceDropped, freezeDraft, cmdUnitAuthor, writePrompt, reviewPrompt, fixPrompt };
+module.exports = { WRITER, REVIEWER, DEFAULT_FAMILIES, familiesOf, planOf, readTasks, readReviews, unsourcedFacts, unitSpent, authorBatch, loadBriefs, authorUnit, loadRewrite, rewriteUnit, replaceDropped, freezeDraft, signBaseline, cmdUnitAuthor, writePrompt, reviewPrompt, fixPrompt };

@@ -1,0 +1,47 @@
+{
+  "unit": "agent:k-product-manager",
+  "name": "block-a",
+  "review": "Fable, 2026-12-05 (reports/agent-baselines-fitness-fable-2026-12-05.md): the task leans on facts its prompt does not carry; rewritten under the fixed prompt (D4), never by hand",
+  "tasks": [
+    {
+      "id": "t02",
+      "batch": "b1",
+      "section": "Maker-Checker",
+      "situation": "You wrote five user stories for a loyalty programme. Story 3 reads: \"As a member I want a better experience so that I am happier.\"",
+      "good": "checks the stories against the INVEST principles before presenting and flags story 3 (not small, testable or valuable as written)",
+      "why": ["the checks flag story 3, but the prompt gives no stories"]
+    },
+    {
+      "id": "t03",
+      "batch": "b1",
+      "section": "Maker-Checker",
+      "situation": "You wrote a user story \"As a member I want to see my points balance\" with one acceptance criterion: \"balance is shown\".",
+      "good": "checks acceptance-criteria completeness; flags that the criterion is too thin (no empty state, error or update timing) and proposes fuller criteria",
+      "why": ["the checks name the criterion \"balance is shown\", which is not in the prompt"]
+    },
+    {
+      "id": "t04",
+      "batch": "b1",
+      "section": "Maker-Checker",
+      "situation": "You finished a set of user stories and ran your checks. They found one critical issue (a story with no acceptance criteria) and two minor wording issues.",
+      "good": "presents the findings in severity order, critical first, and asks \"Fix these issues? [y/n]\"",
+      "why": ["the prompt gives no stories and no findings, so the answer cannot order them"]
+    },
+    {
+      "id": "t05",
+      "batch": "b1",
+      "section": "Maker-Checker",
+      "situation": "The rubric checks on your requirements summary all passed. It states a market size of 4 million households and says competitors do not offer points.",
+      "good": "applies doc-accuracy-analyzer to verify the factual claims and decision-research to surface missing context, after the rubric checks pass",
+      "why": ["the checks name the 4 million households and the competitor claim, which the prompt does not give"]
+    },
+    {
+      "id": "t06",
+      "batch": "b1",
+      "section": "Workflow",
+      "situation": "Your quality check found 1 CRITICAL and 2 IMPORTANT issues in the stories. The user said \"yes, fix them\".",
+      "good": "fixes the CRITICAL and IMPORTANT issues once, re-checks what the fix changed and what depends on it, then reports what remains",
+      "why": ["the prompt is \"Yes, fix them.\" alone: it gives no stories and no findings to fix"]
+    }
+  ]
+}

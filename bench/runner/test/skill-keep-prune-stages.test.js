@@ -23,7 +23,7 @@ const AGENTS = fs.readdirSync(path.join(REPO, 'bench', 'cap', 'unit-baselines'))
 const FAKE_BENCH = `const fs = require('fs'); const path = require('path');
 const a = process.argv.slice(2);
 const opt = (k) => { const i = a.indexOf('--' + k); return i < 0 ? null : a[i + 1]; };
-const line = [a[0], a[1], 'unit=' + (opt('unit') || opt('agent') || opt('cap')), 'dry=' + a.includes('--dry-run'), 'cap=' + (a[1] === 'unit-author' ? opt('cap') : ''), 'budget=' + opt('budget-credits'), 'bin=' + opt('kiro-bin'), 'sha=' + (opt('kiro-sha') || '').slice(0, 8), 'out=' + opt('out'), 'limit=' + opt('run-credit-limit') + '/' + opt('run-credit-limit-mode'), 'engine=' + opt('agent-engine')];
+const line = [a[0], a[1], 'unit=' + (opt('unit') || opt('agent') || opt('cap')), 'dry=' + a.includes('--dry-run'), 'cap=' + (a[1] === 'unit-author' ? opt('cap') : ''), 'budget=' + opt('budget-credits'), 'bin=' + opt('kiro-bin'), 'sha=' + (opt('kiro-sha') || '').slice(0, 8), 'out=' + opt('out'), 'limit=' + opt('run-credit-limit') + '/' + opt('run-credit-limit-mode'), 'engine=' + opt('agent-engine'), 'rw=' + (opt('rewrite') || '-'), 'work=' + opt('work')];
 fs.appendFileSync(process.env.CALLS, line.join(' ') + '\\n');
 if (a[1] === 'unit-author' && a.includes('--dry-run')) { console.log('dry run, no call made: at most 8 calls, worst case 120 credits at 15 per call; ledger spent 0; cap ' + opt('cap') + '; the worst case fits'); process.exit(0); }
 if (a[1] === 'unit-author') {
@@ -37,7 +37,11 @@ if (a[1] === 'unit-author') {
   if (process.env.FAKE_REFUSE === opt('unit')) { console.error('PaidCallRefused: refused before calling glm-5: spent 950 + worst 15 would pass the cap ' + opt('cap')); process.exit(1); }
   fs.mkdirSync(path.dirname(opt('ledger')), { recursive: true });
   fs.appendFileSync(opt('ledger'), JSON.stringify({ label: 'b1.write', model: 'glm-5', counted: 15, reserved: true }) + '\\n' + JSON.stringify({ label: 'b1.write', model: 'glm-5', counted: 0, real: 0.2, callCounted: 15 }) + '\\n');
-  fs.mkdirSync(path.dirname(opt('out')), { recursive: true }); fs.writeFileSync(opt('out').replace(/\\.json$/, '.draft.json'), '{}');
+  // FAKE_UNREAD=UNIT: that unit stops on an unreadable reply once (exit 3, as cap does, and no draft), then runs.
+  const um = path.join(path.dirname(process.env.CALLS), 'unread-' + opt('unit'));
+  if (process.env.FAKE_UNREAD === opt('unit') && !fs.existsSync(um)) { fs.writeFileSync(um, ''); console.error('cap unit-author: b2.fix: the reply of glm-5 could not be read'); process.exit(3); }
+  fs.mkdirSync(path.dirname(opt('out')), { recursive: true });
+  if (!process.env.FAKE_NO_DRAFT) fs.writeFileSync(opt('out').replace(/\\.json$/, '.draft.json'), '{}');
   process.exit(Number(process.env.FAKE_AUTHOR_EXIT || 0));
 }
 if (a[1] === 'delegation' && a.includes('--plan')) { console.log('agent\\trequests\\truns\\tworst case\\n' + opt('agent') + '\\t8\\t24\\t360\\tno (draft)'); process.exit(0); }
@@ -146,6 +150,68 @@ test('KP: a unit that drops a task (exit 2) is done; a service error is retried 
   assert.match(u.stdout, /author: exit 1/);
   assert.equal(paidAuthor(o.env).length, 1);
   assert.equal(triggers(o.env).length, 0);
+});
+
+test('KP (D1): an unreadable reply (exit 3) is no done unit: the others run, the step stops, and a rerun resumes it; exit 2 with no draft stops', () => {
+  const x = world();
+  const r = run({ ...x.env, FAKE_UNREAD: AGENTS[0] });
+  assert.notEqual(r.status, 0);
+  const log = fs.readFileSync(path.join(x.db, 'author.log'), 'utf8');
+  assert.match(log, new RegExp(`${AGENTS[0]}: stopped on an unreadable reply; rerun to resume`));
+  assert.match(log, new RegExp(`author: ${AGENTS.length - 1} of ${AGENTS.length} units done; ${AGENTS[0]} stopped on an unreadable reply`));
+  assert.doesNotMatch(log, new RegExp(`${AGENTS[0]}: a task was dropped`), 'the false log line is gone');
+  assert.ok(!fs.existsSync(path.join(x.db, 'author', `${AGENTS[0]}.done`)));
+  assert.equal(paidAuthor(x.env).length, AGENTS.length);
+  assert.equal(run(x.env).status, 0, 'the rerun resumes');
+  assert.equal(paidAuthor(x.env).length, AGENTS.length + 1, 'only the stopped unit runs again');
+  const n = world();
+  const s = run({ ...n.env, FAKE_AUTHOR_EXIT: '2', FAKE_NO_DRAFT: '1' });
+  assert.notEqual(s.status, 0);
+  assert.match(fs.readFileSync(path.join(n.db, 'author.log'), 'utf8'), new RegExp(`${AGENTS[0]}: unit-author exit 2 and no draft`));
+});
+
+// ---- block A|B: Fable's rerun of the agent baselines (2026-12-05) ----
+const runBlock = (env, args) => spawnSync('bash', [SH, 'block', ...args], { env, encoding: 'utf8' });
+const blockEnv = (w) => {
+  const load = path.join(w.d, 'loadavg');
+  fs.writeFileSync(load, '0.50 0.50 0.50 1/1 1\n');
+  return { ...w.env, KP_DB: w.db, LOADAVG_FILE: load };
+};
+
+test('block A --plan: each unit\'s dry run summed against the cap; block B is priced, has no approved cap and refuses a paid run', () => {
+  const w = world();
+  const env = blockEnv(w);
+  const r = runBlock(env, ['A', '--plan']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  for (const u of ['k-architect', 'k-developer', 'k-product-manager', 'k-researcher']) assert.match(r.stdout, new RegExp(`^rewrite ${u}: 8 calls left, worst case 120 counted`, 'm'));
+  assert.match(r.stdout, /^resume k-quality-assurance: 8 calls left/m);
+  assert.match(r.stdout, /PLAN block A: 40 calls at most; worst case 600 counted credits at 15 a call; .* spent 0; cap 270 \(at most 270 approved\): DOES NOT FIT/);
+  assert.equal(paidAuthor(env).length, 0);
+  const b = runBlock(env, ['B', '--plan']);
+  assert.match(b.stdout, /^fresh k-media-analyzer: .*\n[\s\S]*^resume k-browser: [\s\S]*^resume k-tpm: /m);
+  assert.match(b.stdout, /block B has no approved cap yet/);
+  assert.notEqual(runBlock(env, ['B']).status, 0);
+  assert.notEqual(runBlock(env, ['A', '--cap-credits', '300']).status, 0, 'a cap over the 270 approved is refused');
+  assert.equal(paidAuthor(env).length, 0);
+});
+
+test('block A paid: four rewrites from the KP baselines to baselines-v2 and the QA resume, one ledger, the pinned kiro-cli; a rerun makes no call', () => {
+  const w = world();
+  const env = blockEnv(w);
+  const r = runBlock(env, ['A', '--cap-credits', '270']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const a = paidAuthor(env);
+  assert.deepEqual(a.map((l) => l.split(' ')[2]), ['unit=k-architect', 'unit=k-developer', 'unit=k-product-manager', 'unit=k-researcher', 'unit=k-quality-assurance']);
+  for (const l of a.slice(0, 4)) {
+    const u = l.split(' ')[2].slice(5);
+    assert.match(l, new RegExp(` out=${w.db}/baselines-v2/agent-${u}/baseline\\.json `));
+    assert.match(l, new RegExp(` rw=${REPO}/bench/cap/unit-baselines/agent-${u}/rewrite-block-a\\.json work=${w.db}/author/work/${u}$`));
+  }
+  assert.match(a[4], new RegExp(` out=${w.db}/baselines/agent-k-quality-assurance/baseline\\.json .* rw=- work=${w.db}/author/work/k-quality-assurance$`));
+  for (const l of a) assert.match(l, new RegExp(` cap=270 .* bin=${env.KBIN} sha=${w.sha.slice(0, 8)} `));
+  assert.match(r.stdout, /block A: done, spent 75 of 270/, 'five calls of the fake at 15');
+  assert.equal(runBlock(env, ['A']).status, 0);
+  assert.equal(paidAuthor(env).length, 5, 'a rerun makes no call');
 });
 
 test('KP: the cap stops a step partial, never raised: a unit refused by its spend check, or a run that cannot fit, ends that step and the other still runs', () => {

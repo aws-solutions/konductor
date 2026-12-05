@@ -130,7 +130,7 @@ test('writing a baseline: two families, one fix, then a still failing task is dr
 
     const ok = withEnv({ FAKE_KP_LOG: r.log, FAKE_KP_FAIL: 't03,t12' }, () => authorUnit(args));
     assert.equal(ok.status, 'frozen');
-    assert.deepEqual(r.calls().map((l) => l.split(' ').slice(0, 2).join(' ')), [1, 2].flatMap(() => ['glm-5 write', 'deepseek-3.2 review', 'glm-5 fix', 'deepseek-3.2 review']), 'per batch: write, review, one fix, recheck');
+    assert.deepEqual(r.calls().map((l) => l.split(' ').slice(0, 2).join(' ')), [1, 2].flatMap(() => ['amazon-ergo write', 'gpt-5.6-luna review', 'amazon-ergo fix', 'gpt-5.6-luna review']), 'per batch: write, review, one fix, recheck');
     const b = loadUnitBaseline(out);
     assert.equal(b.unit_sha256, unitManifest({ repo: r.repo, kind: 'context', name: 'k-rules' }).sha256);
     assert.deepEqual(b.source.fixed, ['t03', 't12']);
@@ -176,16 +176,16 @@ test('a dropped task: option B replaces it (other family writes, first family re
     assert.throws(() => freezeDraft({ kind: 'context', name: 'k-rules', repo: r.repo, draftFile, out: copy, signedOffBy: 'owner' }), /already exists/);
     // Option B: the plan is two calls, 30 counted, and makes no call.
     const plan = replaceDropped({ ...args, draftFile, id: 't05', dryRun: true });
-    assert.deepEqual(plan.plan.map((p) => [p.step, p.model]), [['t05.replace', 'deepseek-3.2'], ['t05.replace-review', 'glm-5']]);
+    assert.deepEqual(plan.plan.map((p) => [p.step, p.model]), [['t05.replace', 'gpt-5.6-luna'], ['t05.replace-review', 'amazon-ergo']]);
     assert.equal(plan.worst, 30);
     assert.equal(ledgerSpent(r.paid.ledger), spent);
     const res = withEnv({ FAKE_KP_LOG: r.log }, () => replaceDropped({ ...args, draftFile, id: 't05' }));
     assert.equal(res.status, 'replaced');
-    assert.deepEqual(r.calls().map((l) => l.split(' ').slice(0, 2).join(' ')), ['deepseek-3.2 write', 'glm-5 review']);
+    assert.deepEqual(r.calls().map((l) => l.split(' ').slice(0, 2).join(' ')), ['gpt-5.6-luna write', 'amazon-ergo review']);
     assert.equal(ledgerSpent(r.paid.ledger), spent + 30);
     const d = JSON.parse(fs.readFileSync(draftFile, 'utf8'));
     assert.deepEqual(d.source.dropped, []);
-    assert.deepEqual(d.source.replaced.map((x) => [x.id, x.writtenBy, x.reviewedBy, x.verdict]), [['t05', 'deepseek-3.2', 'glm-5', 'pass']]);
+    assert.deepEqual(d.source.replaced.map((x) => [x.id, x.writtenBy, x.reviewedBy, x.verdict]), [['t05', 'gpt-5.6-luna', 'amazon-ergo', 'pass']]);
     assert.deepEqual(d.batches[0].tasks.map((t) => t.id), ['t01', 't02', 't03', 't04', 't05', 't06', 't07', 't08']);
     assert.equal(freezeDraft({ kind: 'context', name: 'k-rules', repo: r.repo, draftFile, out, signedOffBy: 'owner' }), 16);
     assert.throws(() => replaceDropped({ ...args, draftFile, id: 't05' }), /not in source.dropped/);
@@ -204,7 +204,7 @@ test('a replacement that fails its review stays dropped, with the failure record
     assert.equal(res.status, 'still dropped');
     assert.equal(r.calls().length, 2, 'two calls, no fix');
     const d = JSON.parse(fs.readFileSync(draftFile, 'utf8'));
-    assert.match(d.source.dropped[0].note, /the replacement by deepseek-3.2 also failed review by glm-5/);
+    assert.match(d.source.dropped[0].note, /the replacement by gpt-5.6-luna also failed review by amazon-ergo/);
     assert.equal(d.batches[0].tasks.length, 7);
   } finally { r.cleanup(); }
 });

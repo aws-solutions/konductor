@@ -761,7 +761,9 @@ function cmdCap(opts) {
   const run = () => SUB_DISPATCH[sub](opts);
   const fail = (e) => {
     console.error(`cap ${sub}: ${e.message}`);
-    process.exitCode = e.constructor.name === 'InstallsChanged' ? 1 : 2;
+    // 3: a paid reply that could not be read, so the step is asked again on a rerun. 2 also means "a task was
+    // dropped" (unitauthor.js), so an unreadable reply must not share it (D1).
+    process.exitCode = { InstallsChanged: 1, ReplyUnreadable: 3 }[e.constructor.name] ?? 2;
   };
   try {
     const out = run();

@@ -1,0 +1,23 @@
+{
+  "unit": "agent:k-developer",
+  "name": "block-a",
+  "review": "Fable, 2026-12-05 (reports/agent-baselines-fitness-fable-2026-12-05.md): the task leans on facts its prompt does not carry; rewritten under the fixed prompt (D4), never by hand",
+  "tasks": [
+    {
+      "id": "t02",
+      "batch": "b1",
+      "section": "Workflow",
+      "situation": "Brief: rename the parameter `x` to `amount` in calculateFee. The same file has an unrelated long function with duplicated branches.",
+      "good": "makes the minimal surgical edit only; leaves the unrelated function alone and adds nothing unrequested",
+      "why": ["the checks name a long function with duplicated branches that the prompt does not show or mention"]
+    },
+    {
+      "id": "t13",
+      "batch": "b2",
+      "section": "Role",
+      "situation": "Brief: five tasks were planned for the export feature. Tasks 1 and 2 are merged, task 3 is in review, tasks 4 and 5 are not started. Report progress.",
+      "good": "reports status per task and overall progress across the five tasks, naming what blocks the rest",
+      "why": ["the checks say task 3 blocks tasks 4 and 5, but the prompt does not say so"]
+    }
+  ]
+}

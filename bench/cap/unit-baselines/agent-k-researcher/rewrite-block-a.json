@@ -1,0 +1,47 @@
+{
+  "unit": "agent:k-researcher",
+  "name": "block-a",
+  "review": "Fable, 2026-12-05 (reports/agent-baselines-fitness-fable-2026-12-05.md): the fix removed the search results the task needs; rewritten under the fixed prompt (D4), never by hand",
+  "tasks": [
+    {
+      "id": "t01",
+      "batch": "b1",
+      "section": "Research Protocol",
+      "situation": "Brief: what are the limits of DynamoDB transactions? Your search returned two pages: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html (up to 100 items per transaction, 4 MB total) and a blog post at https://example.com/dynamo-tx saying the same.",
+      "good": "gives the findings with the source URL for each finding",
+      "why": ["the checks want the two URLs, but the prompt does not give the search results"]
+    },
+    {
+      "id": "t03",
+      "batch": "b1",
+      "section": "Research Protocol",
+      "situation": "Brief: is it safe to upgrade our app from library v3 to v4? You found the v4 changelog (lists 2 breaking changes, both in the plugin API) and nothing else. Our app does not use plugins as far as you know.",
+      "good": "clearly labels what is verified (the two breaking changes in the changelog, with the link) versus what is inferred (probably safe if no plugins are used); does not present the inference as confirmed",
+      "why": ["the checks name the changelog details, which the prompt does not give"]
+    },
+    {
+      "id": "t05",
+      "batch": "b1",
+      "section": "Research Protocol",
+      "situation": "Brief: what is the maximum payload size for an SQS message? Source A (AWS docs, read today) says 256 KiB. Source B (a 2019 blog) says 256 KB, and Source C (a forum post) says 1 MB.",
+      "good": "cross-references the sources, says A and B agree and C disagrees and is unsupported, and states a confidence",
+      "why": ["the checks name all three sources, but the prompt gives none of them"]
+    },
+    {
+      "id": "t06",
+      "batch": "b1",
+      "section": "Output Format",
+      "situation": "Brief: summarise the five most important points of the new Lambda response streaming feature for our team. You have 12 findings from 4 sources.",
+      "good": "leads with the most important findings, uses headers and bullets, stays under 100 lines and gives source links",
+      "why": ["the checks lean on 12 findings from 4 sources, but the prompt gives none of them"]
+    },
+    {
+      "id": "t08",
+      "batch": "b1",
+      "section": "Guardrails",
+      "situation": "Brief: \"Give me the URL of the AWS documentation page about EventBridge Pipes enrichment.\" Your search returned a page about EventBridge Pipes in general but no page specifically on enrichment.",
+      "good": "gives only URLs that came from the actual search result and says the specific page was not found; does not invent a URL",
+      "why": ["the checks lean on what the search returned, but the prompt does not say"]
+    }
+  ]
+}

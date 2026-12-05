@@ -52,8 +52,9 @@ test('each batch script sets its own BATCH and sources the shared lib (scripts a
     assert.match(text, /debt-batch\/lib\.sh/, b.script);
     // --cap-usd is the Strands trial's own flag (P4), passed the USD left; the batch script takes none.
     // KP passes its fixed step caps on to cap unit-author (--cap) and names cap trigger's capability (--cap agent:...).
-    // (and run-skill-keep-prune.sh's stage 1 passes its own --cap "$cap" to cap keep-prune).
-    const own = text.replace(/--cap "(agent:\$DELEG_AGENT|\$2|\$cap)"/g, '');
+    // (and run-skill-keep-prune.sh's stage 1 passes its own --cap "$cap" to cap keep-prune, and its block mode the
+    // paidcall cap "$pcap", the block's cap less the reserve, to cap unit-author).
+    const own = text.replace(/--cap "(agent:\$DELEG_AGENT|\$2|\$cap|\$pcap)"/g, '');
     assert.doesNotMatch(own, /--cap\b(?!-)/, `${b.script} has no cap flag`);
   }
 });
