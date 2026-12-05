@@ -142,9 +142,20 @@ test('reads the run for its checks a bounded number of times, never polling', as
 }) => {
   const canvas = await openDeclaringChecks(page);
   const reads: string[] = [];
+  // How many of the reads have been asked for and not yet answered.
+  let reading = 0;
+  const isRead = (url: string): boolean =>
+    /^\/api\/runs\/[^/]+$/.test(new URL(url).pathname);
   canvas.page.on('request', (request) => {
-    const path = new URL(request.url()).pathname;
-    if (/^\/api\/runs\/[^/]+$/.test(path)) reads.push(path);
+    if (!isRead(request.url())) return;
+    reads.push(new URL(request.url()).pathname);
+    reading += 1;
+  });
+  canvas.page.on('requestfinished', (request) => {
+    if (isRead(request.url())) reading -= 1;
+  });
+  canvas.page.on('requestfailed', (request) => {
+    if (isRead(request.url())) reading -= 1;
   });
   await answerRunWith(canvas.page, RUN_EVENTS, undefined, {
     checks: { 'readme-exists': 'verified' },
@@ -165,6 +176,26 @@ test('reads the run for its checks a bounded number of times, never polling', as
   await expect(
     expect.poll(() => reads.length, { timeout: 3000 }).toBeGreaterThan(2),
   ).rejects.toThrow();
+  //
+  // The text is on the page before the page asks for its read: the read is
+  // made by an effect that runs after the render that shows it, so on a slow
+  // machine a read can still be on its way when the count is taken, and it
+  // would then be counted as a read that nothing asked for. Two frames and a
+  // task go by first, which is when that effect has run, and then every read
+  // that was made is answered, so the count is of reads that the change asked
+  // for. The load state of the page does not help here: it is reached once,
+  // when the page loads.
+  await canvas.page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            setTimeout(resolve, 0);
+          });
+        });
+      }),
+  );
+  await expect.poll(() => reading).toBe(0);
   expect(reads.length).toBeGreaterThanOrEqual(1);
   expect(reads.length).toBeLessThanOrEqual(2);
 });

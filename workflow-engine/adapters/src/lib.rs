@@ -23,6 +23,8 @@ pub mod run_lock;
 pub mod run_store;
 pub mod shipped;
 pub mod terminal;
+#[cfg(test)]
+mod test_scratch;
 pub mod trust_store;
 
 pub use agent_catalog::{kiro_engine, FileAgentCatalog, KiroAgent, KiroEngine};

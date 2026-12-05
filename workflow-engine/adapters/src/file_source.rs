@@ -404,11 +404,10 @@ pub(crate) fn same_file(_: &Metadata, _: &Metadata) -> bool {
 mod tests {
     use super::*;
 
-    fn scratch(label: &str) -> PathBuf {
-        let dir =
-            std::env::temp_dir().join(format!("workflow-same-file-{label}-{}", std::process::id()));
-        fs::create_dir_all(&dir).expect("dir");
-        dir
+    use crate::test_scratch::Scratch;
+
+    fn scratch(label: &str) -> Scratch {
+        Scratch::new(&format!("workflow-same-file-{label}"))
     }
 
     /// A save writes the folder to disk after the rename and after the link: a folder that cannot be opened fails the
@@ -439,7 +438,6 @@ mod tests {
             assert_eq!(fs::read(&file).unwrap(), b"second");
         }
         fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
-        let _ = fs::remove_dir_all(&dir);
     }
 
     /// The file is in place when the folder is synced, so a folder that cannot be synced is logged and the save still
@@ -460,7 +458,6 @@ mod tests {
             fs::read(dir.join(".konductor/workflows/a.yml")).unwrap(),
             b"two"
         );
-        let _ = fs::remove_dir_all(&dir);
     }
 
     /// A save syncs the folder it wrote into, and a first save also syncs the folder that holds each folder it made,
@@ -481,7 +478,7 @@ mod tests {
         let mut first = synced.borrow().clone();
         first.sort();
         let mut expected = vec![
-            dir.clone(),
+            dir.to_path_buf(),
             dir.join(".konductor"),
             dir.join(".konductor/workflows"),
         ];
@@ -492,7 +489,6 @@ mod tests {
             .write_workflow_linking("a", b"two", false, &link, &record)
             .unwrap();
         assert_eq!(*synced.borrow(), vec![dir.join(".konductor/workflows")]);
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[cfg(unix)]
@@ -529,7 +525,6 @@ mod tests {
             .map(|e| e.expect("entry").file_name())
             .collect();
         assert_eq!(left.len(), 1, "{left:?}");
-        fs::remove_dir_all(dir).ok();
     }
 
     #[test]
@@ -600,7 +595,6 @@ mod tests {
             !same_file(&meta_a, &meta_b),
             "two files with equal content are not one file"
         );
-        fs::remove_dir_all(dir).ok();
     }
 
     #[test]

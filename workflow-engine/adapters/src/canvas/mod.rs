@@ -327,6 +327,7 @@ impl Drop for CanvasServer {
 mod tests {
     use super::*;
     use crate::clock::SystemClock;
+    use crate::test_scratch::Scratch;
     use std::sync::atomic::AtomicUsize;
     use workflow_core::json;
 
@@ -344,9 +345,8 @@ mod tests {
 
     const WORKFLOW: &str = "format: konductor/1\nname: hello\nversion: 0.1.0\nintent:\n  outcome: Say hello\nstages:\n  - name: write\n    agent: k-developer\n";
 
-    fn server(label: &str) -> (CanvasServer, Arc<Counting>, PathBuf) {
-        let dir = std::env::temp_dir().join(format!("canvas-mod-{label}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+    fn server(label: &str) -> (CanvasServer, Arc<Counting>, Scratch) {
+        let dir = Scratch::new(&format!("canvas-mod-{label}"));
         std::fs::create_dir_all(dir.join("project/.konductor/workflows")).unwrap();
         std::fs::create_dir_all(dir.join("page")).unwrap();
         std::fs::write(dir.join("page/index.html"), "<html></html>").unwrap();
