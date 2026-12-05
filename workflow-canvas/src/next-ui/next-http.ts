@@ -28,8 +28,11 @@ import {
 import type { RunSummaryRow } from '../execution/core/run-history';
 import type { ReadEvents } from '../run-client/follow-run-events';
 import { runEventsPath } from '../run-client/follow-run-events';
+import type { ReadRunState } from '../run-client/poll-run';
 import type { CheckStates, ReadChecks } from '../execution/core/run-checks';
+import type { RunStageState, RunState } from '../execution/core/run-state';
 import type { ReadRunHarness } from '../execution/core/runs-place';
+import { timestampMs } from '../execution/core/timestamp';
 import type { RunParams } from '../run-view/run-params';
 import type { ListRuns } from '../run-view/use-run-history';
 
@@ -150,6 +153,12 @@ export interface NextPorts {
    * each thing the view draws.
    */
   readonly readChecks: ReadChecks;
+  /**
+   * The state of each stage of a run and the end of the run, as
+   * `GET /api/runs/{id}` reports them. A server that does not serve the
+   * event stream is followed through this instead.
+   */
+  readonly readRunState: ReadRunState;
   /**
    * The harness a run used, as `GET /api/runs/{id}` reports it. A past run
    * is read for this one field, which the list of runs does not carry and
@@ -366,6 +375,56 @@ function checkStatesOf(body: unknown): CheckStates {
   return Object.fromEntries(
     Object.entries(checks).map(([id, state]) => [id, textOrFail(state)]),
   );
+}
+
+const STAGE_STATES = ['pending', 'running', 'passed', 'blocked'] as const;
+
+const RUN_STATES = ['running', 'passed', 'halted'] as const;
+
+// One stage of a run. A status this page does not know is a reply it cannot
+// draw, so it makes the reply a bad one rather than a stage of no state.
+function runStageStateOf(value: unknown): RunStageState {
+  const stage = isObject(value) ? value : undefined;
+  const status = STAGE_STATES.find((known) => known === stage?.status);
+  if (status === undefined) throw new ApiError(BAD_REPLY, 200);
+  const { reason } = stage ?? {};
+  return {
+    status,
+    ...(typeof reason === 'string' && reason !== '' ? { reason } : {}),
+  };
+}
+
+// The state of a run as a follower reads it: the run status, the stages in
+// run order and the end of the run. `order` holds the keys of `stages`, so a
+// name it has that `stages` does not is a reply this page does not
+// understand.
+function runStateOf(body: unknown): RunState {
+  const run = isObject(body) ? body.run : undefined;
+  const fields = isObject(run) ? run : undefined;
+  const status = RUN_STATES.find((known) => known === fields?.status);
+  const order = fields?.order;
+  const stages = fields?.stages;
+  if (status === undefined || !Array.isArray(order) || !isObject(stages)) {
+    throw new ApiError(BAD_REPLY, 200);
+  }
+  const names = order.map(textOrFail);
+  const exitCode = fields?.exit_code;
+  if (exitCode !== null && typeof exitCode !== 'number') {
+    throw new ApiError(BAD_REPLY, 200);
+  }
+  const finishedAt =
+    typeof fields?.finished_at === 'string'
+      ? timestampMs(fields.finished_at)
+      : undefined;
+  return {
+    status,
+    order: names,
+    stages: Object.fromEntries(
+      names.map((name) => [name, runStageStateOf(stages[name])]),
+    ),
+    exitCode,
+    ...(finishedAt === undefined ? {} : { finishedAt }),
+  };
 }
 
 // The `harness` of a run, which the contract has every run report. A harness
@@ -673,6 +732,20 @@ export function createNextPorts(
       checkStatesOf(
         await send(`/api/runs/${encodeURIComponent(runId)}`, {}, signal),
       ),
+    readRunState: async (runId, signal) => {
+      try {
+        const body = await send(
+          `/api/runs/${encodeURIComponent(runId)}`,
+          {},
+          signal,
+        );
+        return { ok: true, state: runStateOf(body) };
+      } catch (error) {
+        // An abort is the caller's own doing and rejects, as `fetch` does.
+        if (!(error instanceof ApiError)) throw error;
+        return { ok: false, status: error.status, message: error.message };
+      }
+    },
     readRunHarness: async (runId, signal) =>
       harnessOf(
         await send(`/api/runs/${encodeURIComponent(runId)}`, {}, signal),

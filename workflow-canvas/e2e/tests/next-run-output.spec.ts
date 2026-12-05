@@ -13,7 +13,7 @@ import {
 } from '../support/run-routes';
 import type { WorkflowCanvasPage } from '../support/workflow-canvas-page';
 
-// Enough lines for the dock to scroll in the 1280x800 viewport.
+// Enough lines for the output box to scroll in the 1280x800 viewport.
 const MANY_LINES: readonly RunEventBody[] = [
   running(1, 'draft'),
   ...Array.from({ length: 40 }, (_, index) =>
@@ -43,30 +43,39 @@ async function thenAnswerWith(
   );
 }
 
-const dock = (canvas: WorkflowCanvasPage) =>
-  canvas.page.getByTestId('run-console-dock');
-const dockLines = (canvas: WorkflowCanvasPage, stage: string) =>
-  canvas.page.getByRole('region', { name: `Console dock of ${stage}` });
+const box = (canvas: WorkflowCanvasPage) =>
+  canvas.page.getByTestId('run-harness-output');
 const jump = (canvas: WorkflowCanvasPage) =>
-  canvas.page.getByTestId('run-console-jump');
+  canvas.page.getByTestId('run-output-jump');
 
 async function ranWithLines(canvas: WorkflowCanvasPage): Promise<void> {
   await answerRunWith(canvas.page, MANY_LINES, [runRow('running')], {
     finished: false,
   });
   await canvas.selectTab('Run');
-  await canvas.runButton.click();
-  await expect(dock(canvas)).toContainText('Console: draft');
+  await canvas.startRun();
+  await expect(canvas.stageOutput('draft')).toBeVisible();
 }
 
-test('docks the console of the stage at work, with nothing to type into', async ({
+test('streams the output of the stage at work, with nothing to type into', async ({
   canvas,
 }) => {
   await ranWithLines(canvas);
 
-  await expect(dock(canvas)).toContainText('Live only, not saved.');
-  await expect(dockLines(canvas, 'draft')).toContainText('Step 1 of draft');
-  await expect(dock(canvas).getByRole('textbox')).toHaveCount(0);
+  await expect(box(canvas)).toContainText('Live only, not saved.');
+  await expect(canvas.stageOutput('draft')).toContainText('Step 1 of draft');
+  await expect(box(canvas).getByRole('textbox')).toHaveCount(0);
+});
+
+test('names the stage, its state and what it is doing above the output', async ({
+  canvas,
+}) => {
+  await ranWithLines(canvas);
+
+  await expect(canvas.page.getByText('Agent view')).toBeVisible();
+  await expect(canvas.stageState('draft')).toHaveText('Running');
+  await expect(canvas.stageTile('Doing now')).toContainText('Step 40 of draft');
+  await expect(canvas.stageTile('Harness')).toContainText('kiro-cli');
 });
 
 // Whether the box shows its last line, as the follow rule reads it.
@@ -94,7 +103,7 @@ test('follows the lines that arrive after it is already scrolling', async ({
   canvas,
 }) => {
   await ranWithLines(canvas);
-  const lines = dockLines(canvas, 'draft');
+  const lines = canvas.stageOutput('draft');
   await expect(lines).toContainText('Step 40 of draft');
   expect(await atEnd(lines)).toBe(true);
 
@@ -120,7 +129,7 @@ test('stops following once the person has scrolled up, then follows again', asyn
   canvas,
 }) => {
   await ranWithLines(canvas);
-  const lines = dockLines(canvas, 'draft');
+  const lines = canvas.stageOutput('draft');
 
   await scrollToFirstLine(lines);
   await expect(jump(canvas)).toBeVisible();
@@ -153,7 +162,7 @@ test('keeps the keyboard on the lines after a jump from the keyboard', async ({
   canvas,
 }) => {
   await ranWithLines(canvas);
-  const lines = dockLines(canvas, 'draft');
+  const lines = canvas.stageOutput('draft');
   await scrollToFirstLine(lines);
   const control = jump(canvas);
   await expect(control).toBeVisible();
@@ -165,6 +174,115 @@ test('keeps the keyboard on the lines after a jump from the keyboard', async ({
   // focus has to be somewhere a keyboard can read the lines from.
   await expect(control).toHaveCount(0);
   await expect(lines).toBeFocused();
+});
+
+test('keeps the keyboard on the lines when the box lands at its end on its own', async ({
+  canvas,
+}) => {
+  await ranWithLines(canvas);
+  const lines = canvas.stageOutput('draft');
+  await scrollToFirstLine(lines);
+  const control = jump(canvas);
+  await control.focus();
+
+  // The box can reach its end with no press of the control, as when the
+  // lines stop overflowing; the scroll event is what the box acts on.
+  await lines.evaluate((box) => {
+    box.scrollTop = box.scrollHeight;
+    box.dispatchEvent(new Event('scroll'));
+  });
+
+  await expect(control).toHaveCount(0);
+  await expect(lines).toBeFocused();
+});
+
+// The draft scrolled up with the keyboard on Jump to latest, as a person
+// reading back leaves it, before the run moves on to `review`.
+async function onJumpWhenRunMovesOn(
+  canvas: WorkflowCanvasPage,
+  review: readonly RunEventBody[],
+): Promise<void> {
+  await ranWithLines(canvas);
+  await scrollToFirstLine(canvas.stageOutput('draft'));
+  await jump(canvas).focus();
+  await thenAnswerWith(canvas, [
+    ...MANY_LINES,
+    passed(42, 'draft'),
+    running(43, 'review'),
+    ...review,
+  ]);
+  await expect(canvas.stageDetail('review')).toBeVisible();
+  await expect(jump(canvas)).toHaveCount(0);
+}
+
+test('hands the keyboard on Jump to latest to the lines of the next stage', async ({
+  canvas,
+}) => {
+  await onJumpWhenRunMovesOn(canvas, [
+    consoleLine(44, 'review', 1, 'Reading PLAN.md'),
+  ]);
+
+  await expect(canvas.stageOutput('review')).toBeFocused();
+});
+
+test('keeps the keyboard in the output box when the run moves on', async ({
+  canvas,
+}) => {
+  await answerRunWith(
+    canvas.page,
+    [running(1, 'draft'), consoleLine(2, 'draft', 1, 'Writing PLAN.md')],
+    [runRow('running')],
+    { finished: false },
+  );
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  await canvas.stageOutput('draft').focus();
+
+  await thenAnswerWith(canvas, [
+    running(1, 'draft'),
+    consoleLine(2, 'draft', 1, 'Writing PLAN.md'),
+    passed(3, 'draft'),
+    running(4, 'review'),
+    consoleLine(5, 'review', 1, 'Reading PLAN.md'),
+  ]);
+
+  await expect(canvas.stageOutput('review')).toBeFocused();
+});
+
+test('hands the keyboard in the output box to the title when the next stage is quiet', async ({
+  canvas,
+}) => {
+  await answerRunWith(
+    canvas.page,
+    [running(1, 'draft'), consoleLine(2, 'draft', 1, 'Writing PLAN.md')],
+    [runRow('running')],
+    { finished: false },
+  );
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  await canvas.stageOutput('draft').focus();
+
+  await thenAnswerWith(canvas, [
+    running(1, 'draft'),
+    consoleLine(2, 'draft', 1, 'Writing PLAN.md'),
+    passed(3, 'draft'),
+    running(4, 'review'),
+  ]);
+  await expect(canvas.stageDetail('review')).toBeVisible();
+
+  await expect(
+    box(canvas).getByRole('heading', { name: 'Harness output' }),
+  ).toBeFocused();
+});
+
+test('hands the keyboard on Jump to latest to the title while the next stage is quiet', async ({
+  canvas,
+}) => {
+  await onJumpWhenRunMovesOn(canvas, []);
+
+  await expect(
+    box(canvas).getByRole('heading', { name: 'Harness output' }),
+  ).toBeFocused();
 });
 
 // The box of lines takes its colours, its edge and its focus ring from the
@@ -183,40 +301,40 @@ async function expectDressedAndRinged(
   await expect(lines).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 }
 
-test('shows where the keyboard is in the dock, in either mode', async ({
+test('shows where the keyboard is in the output box, in either mode', async ({
   canvas,
 }) => {
   await ranWithLines(canvas);
-  const lines = dockLines(canvas, 'draft');
+  const lines = canvas.stageOutput('draft');
 
   await expectDressedAndRinged(canvas, lines);
 
   await canvas.switchTheme();
-  await expect(dock(canvas)).toContainText('Console: draft');
+  await expect(lines).toBeVisible();
 
   await expectDressedAndRinged(canvas, lines);
 });
 
-test('docks the console of the stage picked in the drawing', async ({
+test('streams the output of the stage picked in the drawing', async ({
   canvas,
 }) => {
   await answerRunWith(canvas.page, WHOLE_RUN);
   await canvas.selectTab('Run');
-  await canvas.runButton.click();
+  await canvas.startRun();
   await expect(canvas.runStatus).toContainText('Run passed.');
 
   await canvas.stageCard('review').click();
 
-  await expect(dock(canvas)).toContainText('Console: review');
-  await expect(dockLines(canvas, 'review')).toContainText('Reading PLAN.md');
+  await expect(canvas.stageDetail('review')).toBeVisible();
+  await expect(canvas.stageOutput('review')).toContainText('Reading PLAN.md');
 
   await canvas.stageCard('draft').click();
 
-  await expect(dock(canvas)).toContainText('Console: draft');
-  await expect(dockLines(canvas, 'draft')).toContainText('Step 1 of draft');
+  await expect(canvas.stageDetail('draft')).toBeVisible();
+  await expect(canvas.stageOutput('draft')).toContainText('Step 1 of draft');
 });
 
-test('reads one run for the dock and the Console tab alike', async ({
+test('reads the run once: the cards and the panel share those lines', async ({
   canvas,
 }) => {
   const reads: string[] = [];
@@ -226,18 +344,26 @@ test('reads one run for the dock and the Console tab alike', async ({
   });
   await answerRunWith(canvas.page, WHOLE_RUN);
   await canvas.selectTab('Run');
-  await canvas.runButton.click();
+  await canvas.startRun();
   await expect(canvas.runStatus).toContainText('Run passed.');
   const after = reads.length;
 
-  await canvas.stageTab('Console').click();
-  await expect(canvas.stageConsole('draft')).toContainText('Step 1 of draft');
-  await expect(dockLines(canvas, 'draft')).toContainText('Step 1 of draft');
+  await canvas.stageCard('draft').click();
+  await expect(canvas.stageOutput('draft')).toContainText('Step 1 of draft');
+  await expect(canvas.stageCardLines('draft')).toContainText(
+    'Step 40 of draft',
+  );
+  await canvas.stageTab('YAML').click();
+  await canvas.stageTab('Agent').click();
 
+  // One source: switching stage and tab fetches nothing of its own, and the
+  // old console dock along the foot is gone.
   expect(reads).toHaveLength(after);
+  await expect(canvas.page.getByTestId('run-console-dock')).toHaveCount(0);
+  await expect(box(canvas)).toHaveCount(1);
 });
 
-test('the console dock has no axe violations in either mode', async ({
+test('the Agent view has no axe violations in either mode', async ({
   canvas,
 }) => {
   await ranWithLines(canvas);
@@ -245,7 +371,7 @@ test('the console dock has no axe violations in either mode', async ({
   await expectNoAccessibilityViolations(canvas.page);
 
   await canvas.switchTheme();
-  await expect(dock(canvas)).toContainText('Console: draft');
+  await expect(canvas.stageOutput('draft')).toBeVisible();
 
   await expectNoAccessibilityViolations(canvas.page);
 });

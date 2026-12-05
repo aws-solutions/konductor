@@ -8,6 +8,15 @@
   min-height: 0;
 }
 
+/* The name of the stage, with the pill of its state at the end of the row. */
+.wf-stage-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
 .wf-stage-detail-title {
   margin: 0;
   font-size: 16px;
@@ -15,9 +24,29 @@
   overflow-wrap: anywhere;
 }
 
+/* The view hands this heading the keyboard when a run starts, so the ring is
+   on :focus and not :focus-visible: a browser draws no visible ring for a
+   focus the page asked for after a press of the mouse, and the person who
+   just started a run would be left with no sign of where they are. */
+.wf-stage-detail-title:focus {
+  outline: 2px solid var(--wf-color-accent);
+  outline-offset: 3px;
+}
+
 .wf-stage-detail-state,
 .wf-stage-detail-reason {
   margin: 0;
+}
+
+.wf-stage-state-pill {
+  flex: none;
+  padding: 2px 10px;
+  border: 1px solid currentcolor;
+  border-radius: 999px;
+  font: 600 10px var(--wf-font-code);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
 /* The checks the stage waits for, one mark each, wrapping onto more lines. */

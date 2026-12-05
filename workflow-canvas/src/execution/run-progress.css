@@ -36,6 +36,12 @@
   --wf-progress-working: #a78bfa;
 }
 
+/* Inside a bar that draws its own surface, such as the Run view's floor bar. */
+.wf-progress-bare {
+  padding: 0;
+  background: none;
+}
+
 .wf-progress-summary {
   margin: 0;
   font-weight: 600;

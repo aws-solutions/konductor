@@ -67,9 +67,12 @@ function stageLabel(
   const summary = problemOf(stage).problem;
   const problem = summary ? `, problem: ${summary}` : '';
   const run = stage.run ? `, ${stage.run.word.toLowerCase()}` : '';
+  // A stage the run is waiting at says so in its name, so a screen reader
+  // hears it from the card itself and not only from the notice.
+  const waiting = stage.attention ? `, ${stage.attention}` : '';
   return (
     `Stage ${stage.name}, step ${place.step} of ${place.steps}, ` +
-    `agent ${stage.agent}, harness ${harness}${run}${problem}`
+    `agent ${stage.agent}, harness ${harness}${run}${waiting}${problem}`
   );
 }
 
@@ -109,6 +112,7 @@ function stageNode(
       ...problemOf(stage),
       ...(runMode ? { runBlock: true as const } : {}),
       ...(stage.run === undefined ? {} : { run: stage.run }),
+      ...(stage.attention === undefined ? {} : { attention: stage.attention }),
       ...(readOnly ? { readOnly: true as const } : {}),
     },
   };

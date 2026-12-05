@@ -11,7 +11,14 @@ import {
   useRef,
   useState,
 } from 'react';
-import { WorkflowCanvas, type CanvasSelection } from '../canvas/WorkflowCanvas';
+import {
+  WorkflowCanvas,
+  type ArrowKey,
+  type CanvasSelection,
+} from '../canvas/WorkflowCanvas';
+
+/** A reason a move was refused, with the arrow it was asked at. */
+type ArrowNote = ArrowKey & { readonly text: string };
 import { floorSummary, type FloorCheck } from '../canvas/FloorBar';
 import {
   DesignerLayout,
@@ -63,6 +70,7 @@ import {
   nextStageName,
   outputsBlocker,
   paramsBlocker,
+  placeAfter,
   problemsOfDraft,
   promptFieldOf,
   rawTextOf,
@@ -78,7 +86,7 @@ import type { DraftStage } from '../designer/core/draft';
 import type { Editor } from '../designer/use-editor';
 import type { LoadedWorkflow } from '../workflow/load-workflow';
 import type { Scheduler } from '../execution/core/ports';
-import { buildGraph, stageNodeId } from '../graph';
+import { buildGraph, INTENT_ID, stageNodeId } from '../graph';
 import '../execution/announcements.css';
 import './design-view.css';
 import {
@@ -107,6 +115,12 @@ interface LinkRequest {
   readonly sourceId: string;
   readonly targetId: string;
   readonly values: LinkDialogValues;
+}
+
+// Who a live-region hold is for: a draft and the text its check reads.
+interface Hold {
+  readonly draft: object;
+  readonly text: string;
 }
 
 /**
@@ -376,6 +390,9 @@ export function DesignView({
   // too: it has no text of its own, and the step goes on showing the newest
   // text a save could write, which is what the pane and the check read.
   const shown = history.point.shown;
+  // The text the check reads for the draft on the page, which a hold names.
+  const textNow = useRef('');
+  textNow.current = written ?? shown;
   useEffect(() => {
     record({
       ...(written === undefined ? {} : { text: written }),
@@ -453,21 +470,68 @@ export function DesignView({
   const [paramOpens, setParamOpens] = useState(0);
   const [checkOpens, setCheckOpens] = useState(0);
   const [announcement, setAnnouncement] = useState({ text: '', count: 0 });
+  // The draft a field error or a refusal was announced against, with the
+  // text the check reads for it. The check of that text cannot replace the
+  // words. A hold answers one check and goes with the draft or the text:
+  // Undo and Redo bring back the very draft an earlier hold was for, and a
+  // raw edit changes the text under the same draft, and the check of either
+  // is its only answer.
+  const heldFor = useRef<Hold | undefined>(undefined);
+  const announceHeld = useCallback((text: string, draft: object) => {
+    heldFor.current = { draft, text: textNow.current };
+    setAnnouncement(({ count }) => ({ text, count: count + 1 }));
+  }, []);
+  useEffect(() => {
+    if (heldFor.current?.draft !== state.draft) heldFor.current = undefined;
+  }, [state.draft]);
+  // An edit that says what it did, a stage added, moved or deleted or a link
+  // drawn or removed, is answered by those words. `Flow valid` from the check
+  // of the draft it made adds nothing, so it does not replace them; a check
+  // that finds a problem is still said.
+  const editSaid = useRef<object | undefined>(undefined);
+  const saidFor = useRef<Hold | undefined>(undefined);
+  const announceEdit = useCallback(
+    (text: string) => {
+      editSaid.current = state.draft;
+      setAnnouncement(({ count }) => ({ text, count: count + 1 }));
+    },
+    [state.draft],
+  );
+  useEffect(() => {
+    const edited =
+      editSaid.current !== undefined && editSaid.current !== state.draft;
+    if (edited) editSaid.current = undefined;
+    saidFor.current = edited
+      ? { draft: state.draft, text: textNow.current }
+      : undefined;
+  }, [state.draft]);
   const findingsRef = useRef<HTMLDivElement>(null);
   const [linkMessage, setLinkMessage] = useState<string>();
   const [linkRequest, setLinkRequest] = useState<LinkRequest>();
-  const showLinkMessage = useCallback((message: string) => {
-    setLinkMessage(message);
-    setAnnouncement(({ count }) => ({ text: message, count: count + 1 }));
-  }, []);
-  const announceLinkDialogError = useCallback((message: string | undefined) => {
-    if (!message) return;
-    setAnnouncement(({ count }) => ({ text: message, count: count + 1 }));
-  }, []);
+  const showLinkMessage = useCallback(
+    (message: string) => {
+      setLinkMessage(message);
+      announceHeld(message, state.draft);
+    },
+    [announceHeld, state.draft],
+  );
+  const announceLinkDialogError = useCallback(
+    (message: string | undefined) => {
+      if (message) announceHeld(message, state.draft);
+    },
+    [announceHeld, state.draft],
+  );
+  const showLinkDone = useCallback(
+    (message: string) => {
+      setLinkMessage(message);
+      announceEdit(message);
+    },
+    [announceEdit],
+  );
   const announceLinked = useCallback(
     (source: string, output: string, target: string) =>
-      showLinkMessage(`Linked ${source}.${output} to ${target}.`),
-    [showLinkMessage],
+      showLinkDone(`Linked ${source}.${output} to ${target}.`),
+    [showLinkDone],
   );
   const paramNameErrors = useMemo(
     () =>
@@ -529,14 +593,6 @@ export function DesignView({
       ]),
     [paramNameErrors, outputFieldFailures, checkErrors, doneWhenFailingStages],
   );
-  // The draft a field error was announced against. Each edit makes a new
-  // draft, so this says which edit the live region is holding for, and the
-  // check that answers a later edit is not held by it.
-  const heldFor = useRef<object | undefined>(undefined);
-  const announceFieldFailure = useCallback((text: string, draft: object) => {
-    heldFor.current = draft;
-    setAnnouncement(({ count }) => ({ text, count: count + 1 }));
-  }, []);
   // The field the last edit changed, as a key of the set above.
   const editedField = useRef<string | undefined>(undefined);
   // An edit that leaves the field it touched wrong keeps the hold, whether or
@@ -549,7 +605,7 @@ export function DesignView({
     const edited = editedField.current;
     editedField.current = undefined;
     if (edited !== undefined && failingFields.has(edited)) {
-      heldFor.current = state.draft;
+      heldFor.current = { draft: state.draft, text: textNow.current };
     }
   }, [failingFields, state.draft]);
   const announcedNameFailure = useRef(false);
@@ -560,8 +616,8 @@ export function DesignView({
     }
     if (announcedNameFailure.current) return;
     announcedNameFailure.current = true;
-    announceFieldFailure(parameterNameFailure, state.draft);
-  }, [announceFieldFailure, parameterNameFailure, state.draft]);
+    announceHeld(parameterNameFailure, state.draft);
+  }, [announceHeld, parameterNameFailure, state.draft]);
   const activeOutputFailures = useRef<ReadonlySet<string>>(new Set());
   const changedOutputField = useRef<
     | {
@@ -587,23 +643,24 @@ export function DesignView({
           field === changed.field,
       ) ?? added[0];
     if (!failure) return;
-    announceFieldFailure(failure.message, state.draft);
-  }, [announceFieldFailure, outputFieldFailures, state.draft]);
+    announceHeld(failure.message, state.draft);
+  }, [announceHeld, outputFieldFailures, state.draft]);
   const checkWords = draft.failure ?? CHECK_WORDS[draft.status];
   // Every keystroke puts the check back to waiting and then checking, so only
   // the state that ends a check is said, and only when it is not the state
   // already announced. The pill itself is no live region, which leaves this
   // the one place a check is announced from.
   //
-  // A field error holds back the check that answers the same edit, and only
-  // that one. The one live region holds one announcement and a check settles
+  // A field error or a refusal holds back the check that answers the same
+  // draft, and only that one. A refusal makes no new draft, so the check of
+  // the edit before it may still be running and would replace the reason.
+  // The one live region holds one announcement and a check settles
   // a moment after the keystroke that raised the error: without the hold,
   // someone who typed an invalid name heard the error replaced by `Flow
   // valid`, which is both the wrong answer to what they just did and the loss
-  // of the error itself. The status is delayed and not dropped: once the
-  // field is right again it is announced if it is still news, which is the
-  // `spent` branch below, for a fix that leaves the text as the check already
-  // read it and so starts no check of its own.
+  // of the error itself. The status is delayed and not dropped: fixing the
+  // field makes a new draft, which runs this effect again, so the status is
+  // said then, also when a check settled before the error was typed.
   //
   // The hold follows the edit, not the error. Holding while any error stood
   // silenced every check for as long as it stood, whatever edit it came from,
@@ -617,19 +674,45 @@ export function DesignView({
   // flow valid are two answers of `Flow valid`, and holding the words alone
   // would leave the second edit with nothing said about it at all.
   const announcedCheck = useRef<string | undefined>(undefined);
+  // An edit reaches the check two renders after the draft changes, so until
+  // the check holds the text of this draft its status is the last edit's.
+  const checkIsOfDraft = draft.text === (written ?? shown);
   useEffect(() => {
+    if (!checkIsOfDraft) return;
+    const isHeld = (hold: Hold | undefined) =>
+      hold?.draft === state.draft && hold.text === draft.text;
+    // The text moved off a hold, so the check that comes back to it later
+    // is a new answer, not the held one. A lost session settles every
+    // status at once, so this cannot wait for a check to start.
+    if (heldFor.current?.text !== draft.text) heldFor.current = undefined;
+    if (saidFor.current?.text !== draft.text) saidFor.current = undefined;
     if (!SETTLED_CHECKS.has(draft.status)) {
       announcedCheck.current = undefined;
       return;
     }
-    // The error and this check answer the same edit, so the error stays. A
-    // later edit makes another draft, which this no longer matches, and that
-    // edit's answer is spoken however long the error has stood.
-    if (heldFor.current === state.draft) return;
+    // The held words and this check answer the same draft, so the words
+    // stay. A later edit makes another draft or another text, which this no
+    // longer matches, and that edit's answer is spoken however long an error
+    // has stood.
+    // A held check is not spoken, so it is not the last thing said: the
+    // next run of this effect, such as the edit that fixes the field, says
+    // the status even when no new check started.
+    if (isHeld(heldFor.current)) {
+      heldFor.current = undefined;
+      announcedCheck.current = undefined;
+      return;
+    }
+    if (isHeld(saidFor.current)) {
+      saidFor.current = undefined;
+      if (draft.status === 'valid') {
+        announcedCheck.current = undefined;
+        return;
+      }
+    }
     if (announcedCheck.current === checkWords) return;
     announcedCheck.current = checkWords;
     setAnnouncement(({ count }) => ({ text: checkWords, count: count + 1 }));
-  }, [checkWords, draft.status, state.draft]);
+  }, [checkIsOfDraft, checkWords, draft.status, draft.text, state.draft]);
   const announcedCheckFailure = useRef<string | undefined>(undefined);
   useEffect(() => {
     const failure = checkFieldFailure ?? doneWhenFailure;
@@ -639,8 +722,8 @@ export function DesignView({
     }
     if (announcedCheckFailure.current === failure) return;
     announcedCheckFailure.current = failure;
-    announceFieldFailure(failure, state.draft);
-  }, [announceFieldFailure, checkFieldFailure, doneWhenFailure, state.draft]);
+    announceHeld(failure, state.draft);
+  }, [announceHeld, checkFieldFailure, doneWhenFailure, state.draft]);
   const selection = useMemo<CanvasSelection>(
     () => ({
       selectedId: stageNodeId(state.selectedId),
@@ -812,19 +895,32 @@ export function DesignView({
       const name = nextStageName(state.draft);
       editor.insert(index, agent);
       setOpens((count) => count + 1);
-      setAnnouncement(({ count }) => ({
-        text: `Stage ${name} added with ${agent}.`,
-        count: count + 1,
-      }));
+      announceEdit(`Stage ${name} added with ${agent}.`);
     },
-    [editor, insertDisabledReason, state.draft],
+    [announceEdit, editor, insertDisabledReason, state.draft],
   );
 
   // What a refused move said. It is shown until the next move is tried, so
   // the reason stays on the page while the person reads it.
   const [moveMessage, setMoveMessage] = useState<string>();
+  // What an ask about an arrow said, with the arrow it was asked at, so the
+  // reason is shown beside that arrow and beside no other. Another step of
+  // the recipe makes it stale, which the effect below drops.
+  const [arrowNote, setArrowNote] = useState<ArrowNote>();
+  useEffect(() => setArrowNote(undefined), [state.draft]);
   // What a refused delete said, kept on the page the same way.
   const [deleteMessage, setDeleteMessage] = useState<string>();
+  // Says a move was refused, where it was asked: beside the arrow for an ask
+  // made at one, above the drawing otherwise. Either way it is said once, in
+  // the one live region.
+  const refuse = useCallback(
+    (reason: string, at?: ArrowKey) => {
+      if (at) setArrowNote({ ...at, text: reason });
+      else setMoveMessage(reason);
+      announceHeld(reason, state.draft);
+    },
+    [announceHeld, state.draft],
+  );
   const deleteBlocker =
     frozen ?? (canRemoveStage(state.draft) ? undefined : LAST_STAGE_REASON);
   // Deletes a stage, whether the ask came from the button in Properties or
@@ -839,43 +935,41 @@ export function DesignView({
       if (!stage) return;
       if (deleteBlocker !== undefined) {
         setDeleteMessage(deleteBlocker);
-        setAnnouncement(({ count }) => ({
-          text: deleteBlocker,
-          count: count + 1,
-        }));
+        announceHeld(deleteBlocker, state.draft);
         return;
       }
       setDeleteMessage(undefined);
       editor.remove(stage.id);
       if (askedFrom === 'panel') setOpens((count) => count + 1);
-      setAnnouncement(({ count }) => ({
-        text: `Deleted stage ${stage.name || 'with no name'}. Undo brings it back.`,
-        count: count + 1,
-      }));
+      announceEdit(
+        `Deleted stage ${stage.name || 'with no name'}. Undo brings it back.`,
+      );
     },
-    [deleteBlocker, editor, state.draft.stages],
+    [announceEdit, announceHeld, deleteBlocker, editor, state.draft],
   );
+  // Moves a stage, wherever the ask came from. A refusal is shown where the
+  // ask was made: beside the arrow for an ask about an arrow, above the
+  // drawing for the Move buttons and a dragged card.
   const moveTo = useCallback(
-    (stageId: string, to: number) => {
+    (stageId: string, to: number, at?: ArrowKey) => {
       const place = state.draft.stages.findIndex(
         (candidate) => candidate.id === stageId,
       );
       if (place < 0 || to === place) return;
       const blocker = moveBlocker(state, stageId, to);
       if (blocker !== undefined) {
-        setMoveMessage(blocker);
-        setAnnouncement(({ count }) => ({ text: blocker, count: count + 1 }));
+        refuse(blocker, at);
         return;
       }
       const stage = state.draft.stages[place]!;
       setMoveMessage(undefined);
+      setArrowNote(undefined);
       editor.move(stageId, to);
-      setAnnouncement(({ count }) => ({
-        text: `Stage ${stage.name} moved to step ${to + 1} of ${state.draft.stages.length}.`,
-        count: count + 1,
-      }));
+      announceEdit(
+        `Stage ${stage.name} moved to step ${to + 1} of ${state.draft.stages.length}.`,
+      );
     },
-    [editor, state],
+    [announceEdit, editor, refuse, state],
   );
   // Where a card dropped at `index` lands: dropping below where it came from
   // leaves one fewer card above it.
@@ -946,6 +1040,54 @@ export function DesignView({
       )?.id,
     [state.draft.stages],
   );
+  // Runs the stage of `nodeId` right after the node the arrow comes from. The
+  // intent comes before every stage, so an arrow from it says "run first".
+  // A place is counted in the list as it would stand after the move, which is
+  // one lower when the stage is moving down the list.
+  const runAfter = useCallback(
+    (afterNodeId: string, nodeId: string, at?: ArrowKey) => {
+      const stageId = stageIdFromNode(nodeId);
+      if (stageId === undefined) return;
+      const stages = state.draft.stages;
+      const from = stages.findIndex((stage) => stage.id === stageId);
+      if (from < 0) return;
+      if (afterNodeId === INTENT_ID) {
+        moveTo(stageId, 0, at);
+        return;
+      }
+      const afterId = stageIdFromNode(afterNodeId);
+      if (afterId === undefined || afterId === stageId) return;
+      const after = stages.findIndex((stage) => stage.id === afterId);
+      if (after < 0) return;
+      moveTo(stageId, placeAfter(from, after), at);
+    },
+    [moveTo, stageIdFromNode, state.draft.stages],
+  );
+  // Cuts the stage of `nodeId` out of its place: the stage before it runs
+  // straight on to the one after, and the stage goes last.
+  const runLast = useCallback(
+    (nodeId: string, at: ArrowKey) => {
+      const stageId = stageIdFromNode(nodeId);
+      if (stageId === undefined) return;
+      const stages = state.draft.stages;
+      const last = stages.length - 1;
+      const stage = stages.find((candidate) => candidate.id === stageId);
+      if (!stage) return;
+      // A recipe that takes no change at all says that first: it is the
+      // reason, whatever place the stage is in.
+      if (moveDisabledReason !== undefined) {
+        refuse(moveDisabledReason, at);
+        return;
+      }
+      if (stages.indexOf(stage) === last) {
+        refuse(`\`${stage.name}\` already runs last.`, at);
+        return;
+      }
+      moveTo(stageId, last, at);
+    },
+    [moveDisabledReason, moveTo, refuse, stageIdFromNode, state.draft.stages],
+  );
+
   const deleteLinkBlocker = useCallback(
     (
       sourceNodeId: string,
@@ -1075,7 +1217,7 @@ export function DesignView({
       if (generated) {
         editor.unlinkOutput(sourceId, targetId, output);
         select(targetId);
-        showLinkMessage(`Link ${output} removed.`);
+        showLinkDone(`Link ${output} removed.`);
         return;
       }
       select(targetId);
@@ -1084,7 +1226,7 @@ export function DesignView({
         'This reference lives in the prompt text. Edit the prompt to remove it.',
       );
     },
-    [editor, select, showLinkMessage, stageIdFromNode],
+    [editor, select, showLinkDone, showLinkMessage, stageIdFromNode],
   );
 
   return (
@@ -1199,7 +1341,10 @@ export function DesignView({
                 ...(moveDisabledReason === undefined
                   ? {}
                   : { disabledReason: moveDisabledReason }),
+                ...(arrowNote === undefined ? {} : { note: arrowNote }),
                 onMove: moveToDrop,
+                onAfter: runAfter,
+                onToEnd: runLast,
               }}
               linking={{
                 onLink: linkStages,

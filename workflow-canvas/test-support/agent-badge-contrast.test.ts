@@ -18,10 +18,13 @@ const card = readStyleSheet(
 const tray = readStyleSheet(
   new URL('../src/designer-view/components-tray.css', import.meta.url),
 ).text;
+const rows = readStyleSheet(
+  new URL('../src/execution/stages-list.css', import.meta.url),
+).text;
 
 for (const mode of ['light', 'dark'] as const satisfies readonly ThemeMode[]) {
   describe(`agent badge palette in ${mode}`, () => {
-    it('keeps every tray and card badge readable', () => {
+    it('keeps every tray, card and row badge readable', () => {
       expect(palette['--wf-agent-text']).toBe(WHITE);
       for (const [index, color] of AGENT_BADGES.entries()) {
         expect(palette[`--wf-agent-${index}`]).toBe(color);
@@ -30,6 +33,7 @@ for (const mode of ['light', 'dark'] as const satisfies readonly ThemeMode[]) {
         expect(tray).toContain(
           `--wf-component-color: var(--wf-agent-${index})`,
         );
+        expect(rows).toContain(`background: var(--wf-agent-${index})`);
       }
     });
 

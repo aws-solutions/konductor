@@ -44,6 +44,14 @@ export function zoomToFit(graphHeight: number): number {
 const ZOOM_FLOOR_MARGIN = 0.95;
 
 /**
+ * How far from the end of an arrow a drag can start and still take that end,
+ * rather than drawing a new arrow. The run-order dot's hit box reaches 4
+ * pixels past the card above the in dot and 12 below the out dot, so React
+ * Flow's own 10 pixels would leave no band beyond the out dot.
+ */
+export const RECONNECT_RADIUS = 20;
+
+/**
  * The smallest zoom. It is derived from the tallest graph the contract
  * allows, the intent and 40 stage cards with a run drawn on them, rather than
  * chosen: a card that grows then lowers the floor with it instead of clipping

@@ -1,0 +1,38 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/*
+ * A button with a panel that opens under it, for the light and the dark mode.
+ * A test (drop-panel-contrast.test.ts) checks that these colours are the
+ * theme's and reach WCAG AA in both modes. The panel draws its own surface:
+ * the page header it opens from is dark in both modes, and the floor it opens
+ * over is the dotted ground of the canvas.
+ */
+.wf-drop {
+  position: relative;
+}
+
+.wf-drop-panel {
+  --wf-drop-bg: #ffffff;
+  --wf-drop-text: #16131f;
+  --wf-drop-edge: #7a7490;
+
+  position: absolute;
+  z-index: 2000;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 340px;
+  max-width: 80vw;
+  padding: 14px;
+  border: 1px solid var(--wf-drop-edge);
+  border-radius: 12px;
+  background: var(--wf-drop-bg);
+  color: var(--wf-drop-text);
+  box-shadow: 0 16px 42px rgb(0 0 0 / 35%);
+  text-align: left;
+}
+
+:root[data-theme='dark'] .wf-drop-panel {
+  --wf-drop-bg: #1c1740;
+  --wf-drop-text: #f5f3ee;
+  --wf-drop-edge: #8f86ad;
+}

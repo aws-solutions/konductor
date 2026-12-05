@@ -18,6 +18,12 @@ export interface Session {
   harness: Harness;
   /** The major version of the API. */
   apiVersion: number;
+  /**
+   * The `operationId` of every operation this server serves. It is left out
+   * for a reply that carries no list; `api/capabilities.ts` says what the
+   * page makes of that.
+   */
+  capabilities?: readonly string[];
 }
 
 /**

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import type { FollowedStage } from './run-follow';
-import { blockedText, stageStateWord } from './stage-detail';
+import { blockedText, doingNowText, stageStateWord } from './stage-detail';
 
 const stage = (change: Partial<FollowedStage>): FollowedStage => ({
   name: 'draft',
@@ -57,4 +57,18 @@ describe('blockedText', () => {
       expect(blockedText(stage({ status }), reasonSentence)).toBeUndefined();
     },
   );
+});
+
+describe('doingNowText', () => {
+  const running = stage({ status: 'running' });
+
+  it('says a stage at work may still print, where output is reported', () => {
+    expect(doingNowText(running, false)).toBe(
+      'Started, and has printed nothing yet.',
+    );
+  });
+
+  it('says only that it is at work, where no output is reported', () => {
+    expect(doingNowText(running, false, true)).toBe('At work.');
+  });
 });
