@@ -20,6 +20,16 @@ test('lastJsonBlock takes the last block that parses', () => {
   assert.equal(key.lastJsonBlock('no block'), null);
 });
 
+test('storyLines counts "As a ..., I want" lines after a list mark, an id or a one-word label, not prose or the JSON block', () => {
+  // The s1-power control runs (2026-12-05) wrote `**Story:** As an ...`; the label used to hide every such line.
+  const yes = ['**Story:** As an account owner, I want a copy, so that I keep it.', '**Story.** As a lead, I want a link.', '- **US-1:** As an owner, I want a ZIP.',
+    '1. As a reviewer, I need the audit event.', 'User story: As an admin, I can grant the permission.', '**As an** account owner, I want export 1.', '> US2: As a user, I would like a link.'];
+  for (const l of yes) assert.equal(key.storyLines(l), 1, l);
+  const no = ['**Note:** As an aside, I want to say this.', 'We, as a team, want an export.', 'The owner wants a copy.', '```json\n{"story": "As an owner, I want a copy"}\n```'];
+  for (const l of no) assert.equal(key.storyLines(l), 0, l);
+  assert.equal(key.storyLines(yes.join('\n')), yes.length);
+});
+
 test('requirementTexts joins string fields except id, and keeps plain strings', () => {
   const texts = key.requirementTexts({ requirements: [{ id: 'R1', text: 'Send at 9', note: 'local time' }, 'Plain one', 7] });
   assert.deepEqual(texts, ['Send at 9 local time', 'Plain one']);

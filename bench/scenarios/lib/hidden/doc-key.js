@@ -32,6 +32,13 @@ function lastJsonBlock(text) {
 /** The block of `rel`, or {} so callers can read fields without null checks. */
 const blockOf = (rel) => lastJsonBlock(readDoc(rel)) ?? {};
 
+// A user-story line: "As a(n) <role>, I want|need|can ..." with a list or quote mark, a number (1.), bold, and an id
+// (US-1:) or a one-word label (Story:, User story.) before it. The one copy for the hidden keys and the bench report.
+const STORY_LINE = /^[ \t>*_-]*(?:\d+[.)]\s*)?(?:(?:\*\*|__)?(?:[A-Z]{1,4}-?\d+|(?:user\s+)?story(?:\s+#?\d+)?)(?:\*\*|__)?[:.)\s-]+(?:\*\*|__)?\s*)?(?:\*\*|__)?As an?(?:\*\*|__)?\s+[^,\n]{2,80}?,?\s+I\s+(?:want|need|can|would like|should be able)\b/gim;
+
+/** The number of user-story lines in `text`, outside its ```json blocks. */
+const storyLines = (text) => (String(text).replace(/```json[\s\S]*?```/gi, '').match(STORY_LINE) || []).length;
+
 /** Items of an array field as strings: a string item as it is, an object item as the join of its string values. */
 function itemTexts(list) {
   if (!Array.isArray(list)) return [];
@@ -156,4 +163,4 @@ function scriptedSuite(test, assert, { doc, facts, answers = scriptedAnswers(), 
   });
 }
 
-module.exports = { ROOT, readDoc, lastJsonBlock, blockOf, itemTexts, requirementTexts, matchesAll, contradicts, statesFact, numbersIn, conversation, questionCount, scriptedAnswers, scriptedSuite };
+module.exports = { ROOT, readDoc, lastJsonBlock, blockOf, storyLines, itemTexts, requirementTexts, matchesAll, contradicts, statesFact, numbersIn, conversation, questionCount, scriptedAnswers, scriptedSuite };

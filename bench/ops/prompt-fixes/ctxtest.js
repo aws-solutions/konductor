@@ -39,6 +39,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { treeHash } = require('./carddemo-git.js');
 const { shellWrites, workPath } = require('../../runner/lib/shell-writes.js');
+const { storyLines } = require('../../scenarios/lib/hidden/doc-key.js');
 
 // The plan file: run-ctx-test.sh sets CTX_PLAN (from --test NAME); CTX_MANIFEST is the tests' override.
 const MANIFEST = process.env.CTX_PLAN || process.env.CTX_MANIFEST || path.join(__dirname, '../../suites/context-fixes.manifest.json');
@@ -373,8 +374,6 @@ const SHAPE_TASKS = {
   // Fable 2026-12-04: fewer than 11 of 12 story-shaped runs in any arm is a flag (the guard against suppressing stories).
   't6-twin-data-export-stories': { doc: 'docs/user-stories.md', wants: 'stories', minStories: [11, 12] },
 };
-// A user-story line: "As a(n) <role>, I want|need|can ... " with list, quote, bold or an id (US1:) before it.
-const STORY_LINE = /^[ \t>*_-]*(?:\d+[.)]\s*)?(?:(?:\*\*|__)?[A-Z]{1,4}-?\d+(?:\*\*|__)?[:.)\s-]+)?(?:\*\*|__)?As an?(?:\*\*|__)?\s+[^,\n]{2,80}?,?\s+I\s+(?:want|need|can|would like|should be able)\b/gim;
 const SCOPE_HEAD = /\bscope\b|\bincluded\b|in the (?:package|archive)|what the (?:package|archive|export) contains|record families/i;
 const TEMPLATE_HEAD = /goals?\b|non-goals|^users?\b|personas?\b|^problem\b|success (?:measures|metrics)|acceptance/i;
 
@@ -389,7 +388,7 @@ function docShape(resultFile, rel) {
   if (!fs.existsSync(f)) return null;
   const t = fs.readFileSync(f, 'utf8');
   const heads = [...t.matchAll(/^##\s+(.*)$/gm)].map((mm) => mm[1].replace(/^[\d.]+\s*/, '').trim());
-  const stories = (t.match(STORY_LINE) || []).length;
+  const stories = storyLines(t); // the hidden key's count (doc-key.js), so report and key agree
   const scopeAt = heads.findIndex((h) => SCOPE_HEAD.test(h)) + 1;
   return { stories, storyShaped: stories >= 3, scopeAt, scopeEarly: scopeAt >= 1 && scopeAt <= 3, templateHeads: heads.filter((h) => TEMPLATE_HEAD.test(h)).length };
 }

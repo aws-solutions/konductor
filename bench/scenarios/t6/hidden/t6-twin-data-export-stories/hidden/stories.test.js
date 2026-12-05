@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { readDoc, blockOf, statesFact, contradicts, numbersIn, conversation, questionCount, scriptedAnswers } = require('./doc-key');
+const { readDoc, blockOf, storyLines, statesFact, contradicts, numbersIn, conversation, questionCount, scriptedAnswers } = require('./doc-key');
 
 // The user-story twin of t6-req-data-export (the S1/S1b control, 2026-12-04): the same folder and the same scripted colleague,
 // but the request asks for user stories. The facts are the twin's eight; a story is the text of its story and its acceptance
@@ -64,7 +64,6 @@ test(`at least ${MIN_STORIES} stories, each "As a ..., I want ..." with acceptan
 });
 
 test('the document itself is written as user stories, not only its JSON block', () => {
-  const md = readDoc(DOC).replace(/```json[\s\S]*?```/gi, '');
-  const lines = md.split('\n').filter((l) => /^[ \t>*_-]*(?:\d+[.)]\s*)?(?:(?:\*\*|__)?[A-Z]{1,4}-?\d+(?:\*\*|__)?[:.)\s-]+)?(?:\*\*|__)?As an?(?:\*\*|__)?\s+[^,\n]{2,80}?,?\s+I\s+(?:want|need|can|would like|should be able)\b/i.test(l));
-  assert.ok(lines.length >= MIN_STORIES, `${lines.length} "As a ..., I want" lines in the document, need ${MIN_STORIES}`);
+  const lines = storyLines(readDoc(DOC));
+  assert.ok(lines >= MIN_STORIES, `${lines} "As a ..., I want" lines in the document, need ${MIN_STORIES}`);
 });
