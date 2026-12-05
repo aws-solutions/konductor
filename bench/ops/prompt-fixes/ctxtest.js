@@ -41,7 +41,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { treeHash } = require('./carddemo-git.js');
-const { shellWrites, workPath } = require('../../runner/lib/shell-writes.js');
+const { shellWrites, shellReads, workPath } = require('../../runner/lib/shell-writes.js');
 const { storyLines } = require('../../scenarios/lib/hidden/doc-key.js');
 
 // The plan file: run-ctx-test.sh sets CTX_PLAN (from --test NAME); CTX_MANIFEST is the tests' override.
@@ -350,15 +350,15 @@ function sessionEvents(resultFile) {
   return out.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
 }
 
-const READ_CMD = /(?:^|[;&|(]\s*|\s)(?:cat|head|tail|wc\s+-l|sed\s+-n\s+\S+)\s+((?:-\S+\s+)*)([^\s;&|<>]+)/g;
 
-/** The base names a tool call reads: read_file's path, and the files named after cat, sed -n, head, tail and wc -l in a command. */
+/**
+ * The base names a tool call reads: read_file's path, and the files a command reads (shell-writes.js shellReads: cat, head,
+ * sed, grep, awk and the like, and the files its python3 or node programs open for reading; D-371).
+ */
 function readsOf(call) {
   if (call.toolName === 'read_file' && call.args && call.args.path) return [path.basename(call.args.path)];
   if (call.toolName !== 'execute_bash' || !call.args || !call.args.command) return [];
-  const names = [];
-  for (const mm of call.args.command.matchAll(READ_CMD)) if (!mm[2].startsWith('-') && !mm[2].includes('$')) names.push(path.basename(mm[2]));
-  return names;
+  return shellReads(call.args.command).map((p) => path.basename(p));
 }
 
 /** Overhead of one run: helper tool calls, repeat reads (a base name read again), results over 10 KB, skill KB loaded. */

@@ -7,9 +7,12 @@
 // only inside the run's workspace: relative to the start folder or a cd into the workspace, or absolute under a /work/
 // folder; a cd anywhere else ($D, /tmp/x) stops relative paths counting until the next cd back, and a path with a hidden
 // segment (.tmp/, .orig/) is a scratch copy, not a workspace write.
+// shellReads, beside it, gives the files a command reads: stream.js shellReadPaths per simple command, plus the files such
+// programs open for reading (D-371).
 // shortcut: a path built at run time ($VAR, globs, a python os.path.join) is not resolved; upgrade if runs write that way.
 
 const path = require('node:path');
+const { shellReadPaths } = require('./stream.js');
 
 /** Splits `text` at && || ; | and newlines outside quotes and $( ), keeping each piece's text. */
 function segments(text) {
@@ -56,6 +59,43 @@ function programWrites(code, kind) {
   const hits = [];
   for (const re of res) for (const mm of code.matchAll(re)) { const p = mm[2] ?? vars[mm[3]]; if (p) hits.push([mm.index, p]); }
   return hits.sort((a, b) => a[0] - b[0]).map((h) => h[1]);
+}
+
+/**
+ * Files a python or node program opens for reading, in program order (D-371): open() with no mode or a mode without
+ * w, a or x, Path(...).read_text or read_bytes, and readFileSync or readFile; literals, or names assigned a literal first.
+ */
+function programReads(code, kind) {
+  const vars = {};
+  for (const mm of code.matchAll(/(\w+)\s*=\s*(['"])([^'"\n]+)\2/g)) vars[mm[1]] = mm[3];
+  const arg = "(?:(['\"])([^'\"\\n]+)\\1|(\\w+))";
+  const res = kind === 'python'
+    ? [new RegExp(`(?<![\\w.])open\\(\\s*${arg}\\s*(?:\\)|,\\s*(?:mode\\s*=\\s*)?['"](?![^'"]*[wax])[^'"]*['"])`, 'g'), new RegExp(`Path\\(\\s*${arg}\\s*\\)\\.read_(?:text|bytes)`, 'g')]
+    : [new RegExp(`(?:readFileSync|readFile)\\(\\s*${arg}`, 'g')];
+  const hits = [];
+  for (const re of res) for (const mm of code.matchAll(re)) { const p = mm[2] ?? vars[mm[3]]; if (p) hits.push([mm.index, p]); }
+  return hits.sort((a, b) => a[0] - b[0]).map((h) => h[1]);
+}
+
+/**
+ * The files a shell command reads, in order, as written (not resolved to the workspace: a reader of base names needs
+ * none): each simple command's reads through stream.js shellReadPaths (cat, head, tail, sed, grep, awk, wc and the
+ * like; an ls lists, it does not read), on the text with heredoc bodies taken out, then the files its python3 or node
+ * programs (a heredoc, -c or -e) open for reading.
+ */
+function shellReads(command) {
+  const { shell, bodies } = heredocs(String(command ?? ''));
+  const out = [];
+  for (const seg of segments(shell)) {
+    const w = words(seg);
+    const head = w.find((x) => !/^\w+=/.test(x)) ?? '';
+    const kind = /^python3?$/.test(path.posix.basename(head)) ? 'python' : path.posix.basename(head) === 'node' ? 'node' : null;
+    out.push(...shellReadPaths(seg).filter((r) => !r.list).map((r) => r.path));
+    for (const _ of seg.matchAll(/<<(?!<)-?\s*(['"]?)\w+\1/g)) { const body = bodies.shift() ?? ''; if (kind) out.push(...programReads(body, kind)); }
+    const inline = kind && w.findIndex((x) => x === '-c' || x === '-e');
+    if (inline > 0 && w[inline + 1]) out.push(...programReads(w[inline + 1], kind));
+  }
+  return out.filter((p) => !/[$*?`]/.test(p));
 }
 
 /**
@@ -123,4 +163,4 @@ function shellWrites(command) {
   return out;
 }
 
-module.exports = { shellWrites, workPath };
+module.exports = { shellWrites, shellReads, workPath };

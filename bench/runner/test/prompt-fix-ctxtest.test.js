@@ -53,3 +53,14 @@ test('readsOf: read_file paths and the files named after cat, sed -n, head, tail
   assert.deepEqual(readsOf({ toolName: 'execute_bash', args: { command: 'for f in docs/*.md; do cat $f; done' } }), [], 'a variable is not a file name');
   assert.deepEqual(readsOf({ toolName: 'fs_write', args: { path: '/w/x.md' } }), []);
 });
+
+// D-371: most #427 t8 runs read their logs and code inside a python3 heredoc, or with grep.
+test('readsOf: files a python3 or node program opens for reading, and grep and awk file arguments', () => {
+  const sh = (command) => readsOf({ toolName: 'execute_bash', args: { command } });
+  assert.deepEqual(sh("cd /r/work && python3 - <<'E'\nlog='logs/retry.log'\nprint(open(log).read())\nsrc=open('src/client.js','r').read()\nopen('out.txt','w').write(src)\nE"), ['retry.log', 'client.js']);
+  assert.deepEqual(sh("python3 -c \"from pathlib import Path; print(Path('docs/a.md').read_text())\""), ['a.md']);
+  assert.deepEqual(sh("node -e \"console.log(require('fs').readFileSync('src/b.js','utf8'))\""), ['b.js']);
+  assert.deepEqual(sh("grep -n 'retry' src/client.js logs/x.log | head -5; grep -rn TODO src/"), ['client.js', 'x.log', 'src']);
+  assert.deepEqual(sh("grep -e foo -n a.txt; awk -F, '{print $2}' data/c.csv"), ['a.txt', 'c.csv']);
+  assert.deepEqual(sh('ls src | grep js'), [], 'grep on a pipe reads no file');
+});
