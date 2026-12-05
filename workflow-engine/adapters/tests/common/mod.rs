@@ -6,6 +6,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+pub mod leaderless;
+
 /// A folder in the system temporary directory that is removed when the value is dropped.
 pub struct TempDir {
     path: PathBuf,

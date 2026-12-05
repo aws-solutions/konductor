@@ -1324,6 +1324,7 @@ name = "workflow-adapters"
 version = "0.1.0"
 dependencies = [
  "libc",
+ "rustix",
  "workflow-core",
 ]
 

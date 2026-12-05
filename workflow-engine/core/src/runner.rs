@@ -259,7 +259,7 @@ pub fn sweep_abandoned(group: &ProcessGroup, launcher: &mut dyn ProcessLauncher)
             )),
         };
     }
-    let members = launcher.end_members(marker);
+    let members = launcher.end_members(marker, group.pgid);
     let ended_some = matches!(&members, MemberEnd::Ended { ended, .. } if !ended.is_empty());
     let group_result = match first {
         SweepResult::Failed(_) if ended_some && launcher.group_state(group) == GroupState::Gone => {

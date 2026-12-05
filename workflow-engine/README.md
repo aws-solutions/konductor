@@ -22,7 +22,8 @@ has no canvas server yet.
   `unsafe`, or depends on a crate that is not in its allow list. The world reaches it through ports: `WorkflowSource`,
   `Clock`, `Harness`, `ProcessLauncher`, `RunStore`, `RunLock`, `TrustStore`, `Terminal` and `AgentCatalog`
   (`ports.rs`). The runner records the process group of each running session in the run state, and a new run ends the
-  groups that a killed owner left behind (`runner.rs`, `sweep_session`). A harness that cannot get the group recorded
+  groups that a killed owner left behind, and the members that still carry the session's marker (`runner.rs`,
+  `sweep_abandoned`; `sweep_session` is the call for a run that is still live and never looks for members). A harness that cannot get the group recorded
   stops the session, because the callback that records it returns a `Result`. `trust.rs` holds the
   trust hash and its byte layout, the verdict on a `--trust` hash, and the summary the user reads before confirming.
 - `adapters` holds what touches the world: the file source and the lookup of a bare name in `.konductor/workflows/` of
@@ -41,7 +42,9 @@ has no canvas server yet.
   starts a program as the leader of its own process group, under the system `timeout` (or `gtimeout`) when one is on
   `PATH`, so that the limit outlives the owner, and runs it directly with a warning when there is none, keeps the tail
   of its output and of its standard error, stops it at a deadline or when the interrupt flag it was given is set, and ends a group with the system `kill` program (the
-  CLI crate owns the signal handlers, so this crate has no signal crate and no `unsafe`); the `kiro-cli` harness
+  CLI crate owns the signal handlers, so this crate has no signal handler and no `unsafe`), and, on Linux, ends the
+  members of a group that lost its leader by the marker in their environment (`members.rs`, which holds each process
+  through a pidfd, `rustix` wrapping the calls); the `kiro-cli` harness
   (`kiro_harness.rs`), which runs one headless Kiro CLI session for each stage and passes no `--trust-tools`, so the
   agent file alone says what may run without asking; the `claude` harness (`claude_harness.rs`), which runs one headless
   Claude Code session for each stage and maps the agent's `tools` to `--allowedTools` rules; and the `fake` harness,

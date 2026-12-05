@@ -5,6 +5,9 @@
 // Isolation: every test uses a scratch project and a scratch `HOME`, a scratch page folder (`KONDUCTOR_CANVAS_DIR`),
 // and no terminal. Telemetry, if a command reaches it, goes to a loopback sink. The server is stopped with a signal.
 
+#[cfg(target_os = "linux")]
+mod common;
+
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
@@ -418,6 +421,78 @@ fn alive(pid: u32) -> bool {
     let stat = String::from_utf8_lossy(&output.stdout);
     let stat = stat.trim();
     !stat.is_empty() && !stat.starts_with('Z')
+}
+
+/// The server writes what the sweep did to the session of an abandoned run, when a run starts over it, to its standard
+/// error, as `flow run` does. Here the group is led by a process that is alive with the recorded start time, so the
+/// sweep ends it and says so.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_run_over_an_abandoned_group_says_on_standard_error_that_it_ended_it() {
+    let project = Project::new("sweep-note");
+    let trusted = project.run(&["flow", "trust", "hello-plan", "--yes"]);
+    assert_eq!(code_of(&trusted), 0);
+    let first = project.run(&[
+        "flow",
+        "run",
+        "hello-plan",
+        "--goal",
+        "Write the plan",
+        "--harness",
+        "fake",
+    ]);
+    assert_eq!(
+        code_of(&first),
+        0,
+        "{}",
+        String::from_utf8_lossy(&first.stderr)
+    );
+    let runs = project.root.join(".konductor/runs");
+    let old = std::fs::read_dir(&runs)
+        .unwrap()
+        .filter_map(Result::ok)
+        .find(|entry| entry.path().join("state.json").is_file())
+        .expect("a run")
+        .file_name()
+        .to_string_lossy()
+        .into_owned();
+    let leader = common::Leader::start();
+    let path = runs.join(&old).join("state.json");
+    let mut state: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    state["status"] = "running".into();
+    state["finished_at"] = serde_json::Value::Null;
+    state["exit_code"] = serde_json::Value::Null;
+    state["stages"]["implement"] = serde_json::json!({"status": "running"});
+    state["session_group"] = serde_json::json!({"pgid": leader.pid, "started": leader.started()});
+    std::fs::write(&path, serde_json::to_string_pretty(&state).unwrap()).unwrap();
+
+    let mut view = project.view();
+    view.sign_in();
+    let goal = "{\"params\":{\"goal\":\"Write the plan\"}}";
+    let (status, _, body) = view.call("POST", "/api/run", Some(goal));
+    assert_eq!(status, 202, "{body}");
+    let until = Instant::now() + Duration::from_secs(30);
+    while alive(leader.pid) {
+        assert!(Instant::now() < until, "the sweep never ended the leader");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let _ = view.child.kill();
+    let _ = view.child.wait();
+    let mut err = String::new();
+    view.child
+        .stderr
+        .take()
+        .unwrap()
+        .read_to_string(&mut err)
+        .unwrap();
+    assert!(
+        err.contains(&format!(
+            "note: Run {old} left a session running in process group {}. It was ended.",
+            leader.pid
+        )),
+        "{err}"
+    );
 }
 
 /// A real session, not the fake harness: the stand-in `kiro-cli` writes its process id and sleeps. The signal that

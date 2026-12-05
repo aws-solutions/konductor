@@ -11,6 +11,9 @@
 
 #![cfg(unix)]
 
+#[cfg(target_os = "linux")]
+mod common;
+
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::time::{Duration, Instant};
@@ -806,6 +809,135 @@ fn a_session_left_running_by_a_killed_owner_is_ended_by_the_next_run() {
     assert!(ended.get("session_group").is_none());
 }
 
+/// The session carries the marker that the run state records. A member that left the group is in a session and a group of
+/// its own, so the group step cannot reach it: the next run lists it and leaves it running, and ends it only with
+/// `--end-leftovers`. Linux only: the marker is made only where `/proc` can be read.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_member_that_left_the_group_is_listed_and_left_running_by_the_next_run() {
+    a_session_with_a_member_that_left_the_group(&[]);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn the_next_run_ends_a_member_that_left_the_group_with_end_leftovers() {
+    a_session_with_a_member_that_left_the_group(&["--end-leftovers"]);
+}
+
+/// A run whose owner is killed while its session holds a member started with `setsid`, then a second run with `extra`
+/// among its arguments.
+#[cfg(target_os = "linux")]
+fn a_session_with_a_member_that_left_the_group(extra: &[&str]) {
+    let project = Project::new(if extra.is_empty() {
+        "marker"
+    } else {
+        "marker-flag"
+    })
+    .with_agents();
+    let marker_file = project.bin.join("marker.out");
+    let member_file = project.bin.join("member.pid");
+    let hang = project.bin.join("hang");
+    std::fs::write(&hang, "").unwrap();
+    let _cleanup = Cleanup(vec![member_file.clone()]);
+    project.fake_kiro(&format!(
+        "if [ -e '{hang}' ]; then echo \"$KONDUCTOR_SESSION_MARKER\" > '{marker}'; setsid sleep 600 & echo $! > '{member}'; \
+         wait; fi\necho '{SUCCESS}'",
+        hang = hang.display(),
+        marker = marker_file.display(),
+        member = member_file.display()
+    ));
+
+    let mut owner: Child = project
+        .command(&project.run_args(&["--harness", "kiro-cli"]))
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("spawn owner");
+    let mut old = String::new();
+    wait_for("the session group in the run state", || {
+        let ids = project.run_ids();
+        let Some(id) = ids.first() else { return false };
+        let ready = std::fs::read_to_string(
+            project
+                .root
+                .join(format!(".konductor/runs/{id}/state.json")),
+        )
+        .is_ok_and(|text| text.contains("session_group"));
+        if ready {
+            old.clone_from(id);
+        }
+        ready
+    });
+    wait_for("the session to write its marker and its member", || {
+        std::fs::read_to_string(&marker_file).is_ok_and(|text| text.ends_with('\n'))
+            && std::fs::read_to_string(&member_file).is_ok_and(|text| text.ends_with('\n'))
+    });
+    let record = project.state(&old)["session_group"].clone();
+    let recorded = record["marker"].as_str().expect("a marker in the record");
+    assert_eq!(recorded.len(), 32, "{recorded}");
+    assert!(
+        recorded
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)),
+        "{recorded}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&marker_file).unwrap().trim(),
+        recorded,
+        "the session's environment holds the marker that the run state records"
+    );
+    let pgid = u32::try_from(record["pgid"].as_u64().unwrap()).unwrap();
+    let member: u32 = std::fs::read_to_string(&member_file)
+        .unwrap()
+        .trim()
+        .parse()
+        .unwrap();
+    assert!(alive(member));
+
+    owner.kill().expect("SIGKILL the owner");
+    owner.wait().unwrap();
+    assert!(alive(member), "the member outlives its killed owner");
+
+    std::fs::remove_file(&hang).unwrap();
+    let mut args = vec!["--harness", "kiro-cli"];
+    args.extend_from_slice(extra);
+    let output = project.run(&args);
+    let err = stderr(&output);
+    assert_eq!(exit(&output), 0, "{err}");
+    if extra.is_empty() {
+        // Without the flag the member is listed with its number, name and start time, and left running.
+        assert!(
+            alive(member),
+            "the next run ended a member that left the group: {err}"
+        );
+        assert!(
+            err.contains(&format!(
+                "note: Run {old} left 1 process(es) that carry the session marker but are not in process group {pgid}, so they were not ended."
+            )),
+            "{err}"
+        );
+        assert!(
+            err.contains(&format!("  {member} sleep (started ")),
+            "{err}"
+        );
+        assert!(
+            err.contains(&format!("To end them now, run `kill {member}`")),
+            "{err}"
+        );
+    } else {
+        assert!(!alive(member), "the next run ended the member: {err}");
+        assert!(
+            err.contains(&format!(
+                "note: Run {old} left 1 process(es) that still carried the session marker (process group {pgid}): sleep {member}. They were ended."
+            )),
+            "{err}"
+        );
+    }
+    // The marker is not in what the run printed, but it is in the state while the session runs, and the state of an
+    // ended run holds no group.
+    assert!(project.state(&old).get("session_group").is_none());
+}
+
 #[test]
 fn a_session_group_that_cannot_be_ended_is_a_warning_even_under_json() {
     // A record with a group number that no process has: nothing is signalled and the run still ends.
@@ -834,6 +966,69 @@ fn a_session_group_that_cannot_be_ended_is_a_warning_even_under_json() {
         stderr(&output)
     );
     assert_eq!(project.state(&old)["status"], "halted");
+}
+
+/// An abandoned run whose recorded group is a leader that is alive with the recorded start time, and the second run
+/// over it with `extra` among its arguments. Gives the output of the second run and the id of the abandoned run.
+#[cfg(target_os = "linux")]
+fn run_over_a_group_that_the_sweep_ends(label: &str, extra: &[&str]) -> (Output, String, bool) {
+    let project = Project::new(label).with_agents();
+    project.fake_kiro(&format!("echo '{SUCCESS}'"));
+    let first = project.run(&["--harness", "kiro-cli"]);
+    assert_eq!(exit(&first), 0);
+    let old = project.run_ids().remove(0);
+    let leader = common::Leader::start();
+    let path = project
+        .root
+        .join(format!(".konductor/runs/{old}/state.json"));
+    let mut state: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    state["status"] = "running".into();
+    state["finished_at"] = serde_json::Value::Null;
+    state["exit_code"] = serde_json::Value::Null;
+    state["stages"]["implement"] = serde_json::json!({"status": "running"});
+    state["session_group"] = serde_json::json!({"pgid": leader.pid, "started": leader.started()});
+    std::fs::write(&path, serde_json::to_string_pretty(&state).unwrap()).unwrap();
+
+    let mut args = vec!["--harness", "kiro-cli"];
+    args.extend_from_slice(extra);
+    let output = project.run(&args);
+    wait_for("the leader to end", || !alive(leader.pid));
+    let ended = project.state(&old)["status"] == "halted";
+    (output, old, ended)
+}
+
+/// Linux only: the start time of a group is read from `/proc`.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_group_that_the_sweep_ends_is_noted_for_a_person() {
+    let (output, old, halted) = run_over_a_group_that_the_sweep_ends("note-human", &[]);
+    assert_eq!(exit(&output), 0, "{}", stderr(&output));
+    assert!(halted);
+    assert!(
+        stderr(&output).contains(&format!(
+            "note: Run {old} left a session running in process group"
+        )),
+        "{}",
+        stderr(&output)
+    );
+}
+
+/// Linux only: the start time of a group is read from `/proc`.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_group_that_the_sweep_ends_is_not_noted_under_json_and_the_json_is_one_object() {
+    let (output, old, halted) = run_over_a_group_that_the_sweep_ends("note-json", &["--json"]);
+    assert_eq!(exit(&output), 0, "{}", stderr(&output));
+    assert!(halted);
+    assert!(
+        !stderr(&output).contains(&format!("Run {old} left a session running")),
+        "{}",
+        stderr(&output)
+    );
+    let json: serde_json::Value =
+        serde_json::from_str(stdout(&output).trim()).expect("one JSON object");
+    assert_eq!(json["status"], "passed");
 }
 
 #[test]

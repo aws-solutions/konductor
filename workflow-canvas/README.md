@@ -449,6 +449,13 @@ command. For tests, `--harness fake` with `KONDUCTOR_FAKE_SCRIPT` replays script
 `KONDUCTOR_LAUNCH_CODE` sets the launch code, as `STUB_LAUNCH_CODE` does for the stub. The e2e tests need the code
 `e2e-launch-code-0123456789` and a trusted workflow, so run `konductor flow trust <name> --yes` first.
 
+A read of a run that says `running` while its owner is dead settles the run: the server ends the session that the run
+recorded, and on Linux the processes that still carry its marker, and then the run reads `halted`. The server holds the
+lock that every start and every other settle takes while it does that, and a process that ignores the terminate signal
+makes it wait for the grace period and then the kill: up to about 12 seconds, and about 24 when the process group is
+stubborn too. What the sweep did (the processes it ended, one that could not be ended, and how many processes of yours
+could not be read) is written to the standard error of the server, because the run only reads `halted`.
+
 To run the HTTP tests of the stub against the real server, set `WC_SERVER_BIN` to the `konductor` binary:
 
 ```bash
