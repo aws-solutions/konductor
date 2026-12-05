@@ -9,6 +9,7 @@
 //   node ctxtest.js arms                         one "name with draft" line per built arm
 //   node ctxtest.js forecast                     "expected E credits for N runs (F with the forecast factor)"
 //   node ctxtest.js remaining RUNS               credits the runs not yet done may still cost (mean times the forecast factor)
+//   node ctxtest.js last-run                     "cap runs floor": the smallest cap that lets the last run start (D-383)
 //   node ctxtest.js timeout TASK                 the task's --timeout-sec, or "-"
 //   node ctxtest.js freeze DIR NAME ARM HASH BENCH_SHA KONDUCTOR_SHA DRAFT   writes DIR/NAME/plan.json with the arm tree's sha256
 //   node ctxtest.js spec CT BASE NAME            the arm spec (NAME=dir:PATH) of a cell's arm: a frozen ctx arm, or the pass 9 arm
@@ -74,6 +75,21 @@ function cells(m = M()) {
 function forecast(m = M()) {
   const e = m.cells.reduce((a, c) => a + c.runs * c.mean, 0);
   return { runs: cells(m).length, expected: round1(e), withFactor: round1(e * m.forecastFactor) };
+}
+
+/**
+ * The smallest cap that lets the plan's last run start (D-383). A run starts only while the credits left cover the larger of the run
+ * limit and the run floor, so the cap must hold every run before the last at its price, plus that floor. A run's price is its cell's
+ * mean times the forecast factor, or the plan's earlyStopFloor when larger (an early stop is charged at least that).
+ * @param {object} m the plan
+ * @returns {{cap:number, runs:number, floor:number}} the cap (to the cent), the run count and the floor used
+ */
+function lastRunCap(m = M()) {
+  const order = cells(m);
+  const price = new Map(m.cells.map((c) => [`${c.task} ${c.arm}`, Math.max(c.mean * m.forecastFactor, m.earlyStopFloor || 0)]));
+  const before = order.slice(0, -1).reduce((a, [task, arm]) => a + price.get(`${task} ${arm}`), 0);
+  const floor = Math.max(m.runLimit, m.runFloor);
+  return { cap: Math.round((before + floor) * 100) / 100, runs: order.length, floor };
 }
 
 const doneMark = (runs, task, arm, rep) => path.join(runs, task, arm, `r${rep}.done`);
@@ -735,6 +751,7 @@ function main(argv) {
   else if (cmd === 'arms') for (const x of m.arms) console.log(`${x.name} ${x.with} ${x.draft}`);
   else if (cmd === 'forecast') { const f = forecast(m); console.log(`expected ${f.expected} credits for ${f.runs} runs (${f.withFactor} with the forecast factor ${m.forecastFactor})`); }
   else if (cmd === 'remaining' && a.length === 1) console.log(remaining(a[0], m));
+  else if (cmd === 'last-run' && a.length === 0) { const l = lastRunCap(m); console.log(`${l.cap} ${l.runs} ${l.floor}`); }
   else if (cmd === 'timeout' && a.length === 1) console.log(m.timeouts?.[a[0]] ?? '-');
   else if (cmd === 'freeze' && a.length === 7) freeze(...a);
   else if (cmd === 'spec' && a.length === 3) console.log(spec(a[0], a[1], a[2], m));
@@ -754,10 +771,10 @@ function main(argv) {
   else if (cmd === 'selection-skills' && a.length === 0) for (const s of selectionSkills(m)) console.log(s);
   else if (cmd === 'selection-args' && a.length === 2) for (const x of selectionArgs(a[0], m, a[1])) console.log(x);
   else if (cmd === 'selection-cells' && a.length === 0) for (const t of new Set(m.cells.filter((c) => c.selection).map((c) => `${c.task} ${c.selection}`))) console.log(t);
-  else { console.error('usage: ctxtest.js cells | limits | arms | forecast | remaining RUNS | timeout TASK | freeze DIR NAME ARM HASH BENCH KSHA DRAFT | spec CT BASE NAME | check CT BASE | baseline R | stop RUNS BASE TASK ARM | drift RUNS BASE | report RUNS BASE R | selection TASK | selection-skills | selection-args SKILL R | selection-cells'); return 64; }
+  else { console.error('usage: ctxtest.js cells | limits | arms | forecast | remaining RUNS | last-run | timeout TASK | freeze DIR NAME ARM HASH BENCH KSHA DRAFT | spec CT BASE NAME | check CT BASE | baseline R | stop RUNS BASE TASK ARM | drift RUNS BASE | report RUNS BASE R | selection TASK | selection-skills | selection-args SKILL R | selection-cells'); return 64; }
   return 0;
 }
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { recheckGate, earlyFloor, fitGate, pilotReport, sessionEvents, writesOf, writersOf, docShape, withOptional, futilityWhy, selectionOf, selectionSkills, selectionArgs, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report };
+module.exports = { lastRunCap, recheckGate, earlyFloor, fitGate, pilotReport, sessionEvents, writesOf, writersOf, docShape, withOptional, futilityWhy, selectionOf, selectionSkills, selectionArgs, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report };

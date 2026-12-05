@@ -7,7 +7,18 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { cells, forecast, readsOf } = require('../../ops/prompt-fixes/ctxtest.js');
+const { cells, forecast, readsOf, lastRunCap } = require('../../ops/prompt-fixes/ctxtest.js');
+
+// D-383: the #433 retest's cap was 80 x 2.3 = 184, and it stopped 4 runs short, because a run starts only while the credits left
+// cover the run floor (16.5). The cap that lets the last run start is the 79 runs before it at their price plus that floor.
+test('lastRunCap: the runs before the last at their price (mean x factor, at least earlyStopFloor) plus the larger of limit and floor', () => {
+  const r = lastRunCap(require('../../suites/skillpr-433-retest.manifest.json'));
+  assert.deepEqual(r, { cap: 198.2, runs: 80, floor: 16.5 });
+  const m = { cap: 40, runLimit: 10, runFloor: 5, forecastFactor: 1.2, cells: [{ arm: 'a', task: 't', runs: 3, mean: 5 }, { arm: 'b', task: 't', runs: 1, mean: 1 }] };
+  assert.deepEqual(lastRunCap(m), { cap: 28, runs: 4, floor: 10 });
+  assert.deepEqual(lastRunCap({ ...m, earlyStopFloor: 2.3 }), { cap: 28, runs: 4, floor: 10 });
+  assert.deepEqual(lastRunCap({ ...m, cells: [{ arm: 'b', task: 't', runs: 3, mean: 1 }], earlyStopFloor: 2.3 }), { cap: 14.6, runs: 3, floor: 10 });
+});
 
 test('the context-fixes manifest: 43 runs in Fable\'s order, about 1,410 credits at the v5q means, cap 1,600 and hard limit 80', () => {
   const m = require('../../suites/context-fixes.manifest.json');

@@ -93,7 +93,7 @@ ok
 # 2. --plan: the cells, the cap, the worst case, the arm hashes; no run, no bench call, the frozen arms are not rebuilt
 fresh; run --plan || fail "--plan exit: $(tail -3 "$T/out")"
 for s in '  t6-req-data-export ctx-a x3' '  t6-req-data-export konductor-adaptive-v5q x2' '  t2-dr-rate-limits ctx-b x2' 'runs: 7, one bench call each' 'cap: 200 credits (approved 1600; no cap flag); hard run limit 10 a run, floor 5' \
-  'worst case: 70 credits if every run hit its limit' 'arm ctx-a: variant hash h1, tree hash ' 'draft aaaa' 'the frozen pass 9 arm, variant hash bbbbbbbbbbbb' 'check: arms frozen with intact trees' 'now: all free'; do
+  'worst case: 70 credits if every run hit its limit' 'last run: a cap of at least 40 credits lets all 7 runs start (the 6 before the last at their price, plus the floor 10); cap 200: ok' 'arm ctx-a: variant hash h1, tree hash ' 'draft aaaa' 'the frozen pass 9 arm, variant hash bbbbbbbbbbbb' 'check: arms frozen with intact trees' 'now: all free'; do
   grep -qF -- "$s" "$T/out" || fail "--plan lacks '$s'"
 done
 [ ! -e "$CT/runs" ] && [ ! -s "$CALLS" ] || fail "--plan ran or wrote runs"
@@ -295,6 +295,9 @@ ok
 #     the runs spend within it, a cap above the script's ceiling is refused with no bench call, and a plan with capAtStart starts only with it
 fresh; run --cap 150 --plan || fail "cap flag plan: $(tail -2 "$T/out")"
 grep -qF 'cap: 150 credits (--cap; at most 1600)' "$T/out" || fail "plan lacks the flag's cap: $(grep '^cap:' "$T/out")"
+# D-383: a cap under the last-run figure is flagged on the plan (the #433 retest stopped 4 runs short at 168 of 184)
+run --cap 39 --plan || fail "short cap plan: $(tail -2 "$T/out")"
+grep -qF 'last run: a cap of at least 40 credits lets all 7 runs start (the 6 before the last at their price, plus the floor 10); cap 39: SHORT, the last run may not start' "$T/out" || fail "short cap not flagged: $(grep '^last run' "$T/out")"
 run --cap 1700 --foreground; rc=$?
 [ "$rc" = 64 ] && grep -q -- '--cap 1700 is above the approved 1600 credits' "$T/out" && [ ! -s "$CALLS" ] || fail "cap above the ceiling: rc $rc; $(tail -1 "$T/out")"
 run --cap x --plan; [ $? = 64 ] || fail "a cap that is no number"

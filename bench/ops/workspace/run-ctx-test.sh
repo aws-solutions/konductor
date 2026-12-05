@@ -335,6 +335,12 @@ ctx_plan() {
   if [ -n "$CAP_FLAG" ]; then echo "cap: $CAP_FLAG credits (--cap; at most $CAP_MAX)"; elif [ "$CAP_AT_START" = 1 ]; then echo "cap: a start needs --cap CREDITS, at most $CAP_MAX (the cap the owner approves)"; fi
   [ "$CAP_AT_START" = 1 ] && [ -z "$CAP_FLAG" ] || echo "cap: $(ctx_cap_of) credits (approved $CAP_MAX; $([ -n "$CAP_FLAG" ] && echo "from --cap" || echo "no cap flag")); hard run limit $(limit 2) a run, floor $(limit 3); a run starts only while the credits left cover the larger of its limit and the largest charge seen; from $(node -p "0.6 * $(ctx_cap_of)") spent, only while spent plus the runs left stay within the cap"
   echo "worst case: $(node -p "$(node "$H" cells | wc -l) * $(limit 2)") credits if every run hit its limit; the cap stops the test first (partial, exit 4)"
+  # D-383: a run starts only while the credits left cover the floor, so a cap of runs x price leaves the last runs out
+  read -r lr_cap lr_runs lr_floor < <(node "$H" last-run)
+  if [ "$CAP_AT_START" = 1 ] && [ -z "$CAP_FLAG" ]; then lr_is="a start's --cap needs at least that"
+  elif node -e "process.exit($(ctx_cap_of) >= $lr_cap ? 0 : 1)"; then lr_is="cap $(ctx_cap_of): ok"
+  else lr_is="cap $(ctx_cap_of): SHORT, the last run may not start (the owner approves the larger cap)"; fi
+  echo "last run: a cap of at least $lr_cap credits lets all $lr_runs runs start (the $((lr_runs - 1)) before the last at their price, plus the floor $lr_floor); $lr_is"
   echo "stop rule: $(node -p "const m = require('$CTX_PLAN'); 'after ' + m.stopAfter + ' runs a cell stops if more than ' + m.stopPoints + ' points under pass 9 and outside the A range (the A/A cell, or this test\\'s own pass 9 cell where no v5q run of the task exists); the test stops if an A/A cell is more than ' + m.driftPoints + ' points off the pass 9 runs'")"
   node -p "const f = require('$CTX_PLAN').futility; f ? 'futility: one look once ' + f.arm + ' and pass 9 have ' + f.after + ' runs each on ' + f.task + '; ' + f.arm + ' not above pass 9 there stops the test' : ''" | grep . || true
   node -p "const o = (require('$CTX_PLAN').arms || []).filter((a) => a.optional).map((a) => a.name); o.length ? 'optional arms: ' + o.join(', ') + ' ' + ($OPTIONAL ? 'in (--optional)' : 'out (add --optional to run them)') : ''" | grep . || true
