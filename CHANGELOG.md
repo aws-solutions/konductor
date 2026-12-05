@@ -56,6 +56,10 @@ reference.
 
 ### Changed
 
+- 20 skill descriptions now end with "Not for X (use Y)" naming the closest neighbor, among them
+  `backend-review` and `frontend-review`, `mux-dispatch` and `cmux-dispatch`, `design-doc-guidelines` and
+  `design-quality-check`, `infra-validation` and `policy-validation`, and `smithy-validation` and
+  `smithy-modeling`, so the text a model chooses from says where each skill stops.
 - `verification` now names the tasks a user types in its description and has an evidence table by change type.
 - `verification` runs the same tests before and after a refactor instead of RED and GREEN. It runs the checker
   the Verification Protocol names: an orchestrator that lacks it spawns the reviewer, and a specialist says
