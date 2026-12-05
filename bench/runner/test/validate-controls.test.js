@@ -51,6 +51,49 @@ test('--only-extra skips v3 scenario tasks and their fixtures and names them, in
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+// D-391: the reference-study tasks (bench/refs-split, bench/refs-tail) were written for their studies, under rules the
+// task validator no longer holds (a rubric of 2, no keyword stub); their own suite tests check them.
+test('--only-extra skips the tasks of a dir with a .study-tasks file, with a count and the file\'s pointer (D-391)', () => {
+  const root = tmp();
+  try {
+    const dir = extraDir(root, [EXISTS]);
+    const t = JSON.parse(fs.readFileSync(path.join(dir, 'x1.json'), 'utf8'));
+    write(path.join(dir, 'x1.json'), JSON.stringify({ ...t, rubric: RUBRIC.slice(0, 2) }));
+    assert.equal(validate(root, dir).status, 1, 'a rubric of 2 fails without the marker');
+    write(path.join(dir, '.study-tasks'), 'checked by runner/test/some-suite.test.js\n');
+    const r = validate(root, dir);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /skipped 1 study task\(s\) of extra \(x1\): checked by runner\/test\/some-suite\.test\.js/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('refs-split and refs-tail carry a .study-tasks file that names suite tests which exist (D-391)', () => {
+  for (const d of ['refs-split', 'refs-tail']) {
+    const f = path.join(BENCH_DIR, d, '.study-tasks');
+    assert.ok(fs.existsSync(f), `${d} has no .study-tasks`);
+    const named = fs.readFileSync(f, 'utf8').match(/runner\/test\/[\w.-]+\.test\.js/g) || [];
+    assert.ok(named.length, `${d}/.study-tasks names no test`);
+    for (const n of named) assert.ok(fs.existsSync(path.join(BENCH_DIR, n)), `${d}/.study-tasks names ${n}, which does not exist`);
+  }
+});
+
+// D-391: the selection fixture keeps its answer key, and its file limit grows by the files the frozen requests name.
+test('the selection fixture has its answer key and fits its limit: 15 plus the files the frozen selection requests name', () => {
+  const { SELECTION_FIXTURE } = require('../../cap/trigger.js');
+  const { namedFiles, selectionLimit } = require('../../tasks/selection-fixture.js');
+  const dir = path.join(BENCH_DIR, 'fixtures', SELECTION_FIXTURE);
+  assert.ok(fs.existsSync(path.join(dir, ANSWER_KEY)), `${SELECTION_FIXTURE} lost ${ANSWER_KEY}`);
+  const named = namedFiles(dir, BENCH_DIR);
+  assert.ok(named.includes('docs/design/payments-ledger-v2.md') && named.includes('test/api.test.js'), named.join());
+  assert.equal(selectionLimit(dir, BENCH_DIR), 15 + named.length);
+  const root = tmp();
+  try {
+    write(path.join(root, 'fx', 'docs', 'hld.md'), 'x\n');
+    write(path.join(root, 'fx', 'other.md'), 'x\n');
+    assert.deepEqual(namedFiles(path.join(root, 'fx'), BENCH_DIR), ['docs/hld.md'], 'a file no request names does not count');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 test('the validator rejects a check that passes on an empty workspace', () => {
   const root = tmp();
   try {

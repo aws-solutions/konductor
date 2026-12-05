@@ -52,6 +52,8 @@ const toolchain = require('../runner/lib/toolchain.js');
 const { suiteExtraDirs } = require('../runner/lib/tasks.js');
 const { v3Errors } = require('../runner/lib/task-v3.js');
 const { loadPack, patternKeyProblems, declaredArtifacts } = require('../judge/pack/index.js');
+const { SELECTION_FIXTURE } = require('../cap/trigger.js');
+const { selectionLimit } = require('./selection-fixture.js');
 
 const BENCH = path.resolve(__dirname, '..');
 const TASKS_DIR = path.join(BENCH, 'tasks');
@@ -379,7 +381,9 @@ function validateFixtures(used, hardOnly, autonomyOnly = new Set(), root = FIXTU
     const files = listFiles(dir);
     const visible = files.filter((f) => path.basename(f) !== ANSWER_KEY);
     if (!files.includes(ANSWER_KEY)) err(`fixture ${name}`, `missing ${ANSWER_KEY}`);
-    const limit = hardOnly.has(name) || complexOnly.has(name) ? MAX_HARD_FIXTURE_FILES : autonomyOnly.has(name) ? MAX_AUTONOMY_FIXTURE_FILES : MAX_FIXTURE_FILES;
+    // The selection fixture holds every file its frozen requests name, on top of the plain limit (D-391).
+    const limit = hardOnly.has(name) || complexOnly.has(name) ? MAX_HARD_FIXTURE_FILES : autonomyOnly.has(name) ? MAX_AUTONOMY_FIXTURE_FILES
+      : root === FIXTURES_DIR && name === SELECTION_FIXTURE ? selectionLimit(dir, BENCH) : MAX_FIXTURE_FILES;
     if (visible.length > limit) (imported ? warn : err)(`fixture ${name}`, `${visible.length} files, limit ${limit}`);
     if (hardOnly.has(name) && visible.length < MAX_FIXTURE_FILES) err(`fixture ${name}`, `${visible.length} files, hard fixtures need at least ${MAX_FIXTURE_FILES}`);
     if (autonomyOnly.has(name) && visible.length < MAX_FIXTURE_FILES) err(`fixture ${name}`, `${visible.length} files, autonomy fixtures need at least ${MAX_FIXTURE_FILES}`);
@@ -567,7 +571,7 @@ function extraDirsFromArgs(argv = process.argv.slice(2)) {
 /**
  * Every task to validate: the bench's own tasks (unless `onlyExtra`) and the tasks of each extra dir. v3 scenario tasks
  * (with a `phase`) are skipped here; `scenarios lint` and the batch dry run check them (DEBT D-80).
- * Returns { tasks, seen (id -> file), rootsOf (task -> roots), skillevalDirs, importDirs, skippedV3, v3Dirs }.
+ * Returns { tasks, seen (id -> file), rootsOf (task -> roots), skillevalDirs, importDirs, skippedV3, skippedDirs, skippedStudy }.
  */
 function loadAllTasks(onlyExtra, extraDirs) {
   const taskFiles = onlyExtra ? [] : fs.readdirSync(TASKS_DIR).filter((f) => f.endsWith('.json') && !f.startsWith('_')).sort();
@@ -586,13 +590,25 @@ function loadAllTasks(onlyExtra, extraDirs) {
     if (fs.existsSync(path.join(dir, '.skilleval-import'))) importDirs.add(dir);
   }
   const skippedV3 = [];
-  const v3Dirs = new Set();
+  const skippedDirs = new Set();
+  // A study's own tasks (a `.study-tasks` file in the dir: bench/refs-split, bench/refs-tail) were written under that
+  // study's rules and are checked by the tests the file names; they are skipped here with a count (D-391).
+  const skippedStudy = [];
   for (const src of sources) {
     R = src.roots;
+    const study = src.roots.extra ? path.join(src.dir, '.study-tasks') : null;
+    if (study && fs.existsSync(study)) {
+      const ids = src.files.map((f) => path.basename(f, '.json'));
+      // Known by id, so a suite that lists them still resolves; their fixtures are skipped with them, as a v3 batch's.
+      for (const id of ids) seen.set(id, `${path.basename(src.dir)}/${id}.json`);
+      skippedStudy.push({ dir: path.basename(src.dir), ids, why: fs.readFileSync(study, 'utf8').trim() });
+      skippedDirs.add(src.dir);
+      continue;
+    }
     for (const f of src.files) {
       const t = readJson(path.join(src.dir, f), src.roots.extra ? `${path.basename(src.dir)}/${f}` : f);
       if (!t) continue;
-      if (src.roots.extra && t.phase !== undefined) { skippedV3.push(t.id); v3Dirs.add(src.dir); continue; }
+      if (src.roots.extra && t.phase !== undefined) { skippedV3.push(t.id); skippedDirs.add(src.dir); continue; }
       validateShape(f, t, skillevalDirs.has(src.dir) || importDirs.has(src.dir), importDirs.has(src.dir) ? IMPORT_RUBRIC_MAX : 6);
       if (seen.has(t.id)) err(f, `duplicate id "${t.id}" (also ${seen.get(t.id)})`);
       seen.set(t.id, f);
@@ -601,7 +617,7 @@ function loadAllTasks(onlyExtra, extraDirs) {
     }
   }
   R = DEFAULT_ROOTS;
-  return { tasks, seen, rootsOf, skillevalDirs, importDirs, skippedV3, v3Dirs };
+  return { tasks, seen, rootsOf, skillevalDirs, importDirs, skippedV3, skippedDirs, skippedStudy };
 }
 
 /** The fixture checks: the bench's fixtures by the classes that use them (unless `onlyExtra`), then each extra dir's. */
@@ -614,7 +630,7 @@ function validateAllFixtures(ctx, onlyExtra, extraDirs, benchTasks) {
     if (!fs.existsSync(fx)) continue;
     R = extraRoots(dir);
     const own = ctx.tasks.filter((t) => ctx.rootsOf.get(t).dir === dir);
-    if (!own.length && ctx.v3Dirs.has(dir)) continue; // a scenario batch: its fixtures are the dry run's to check
+    if (!own.length && ctx.skippedDirs.has(dir)) continue; // a scenario batch or a study's tasks: their own checks cover the fixtures
     const usedHere = new Set(own.map((t) => t.fixture).filter(isStr));
     validateFixtures(usedHere, new Set([...usedHere].filter((f) => own.filter((t) => t.fixture === f).every((t) => t.class === 'hard'))), new Set(), fx, ctx.importDirs.has(dir), new Set([...usedHere].filter((f) => own.filter((t) => t.fixture === f).every((t) => t.class === 'complex'))));
   }
@@ -841,7 +857,7 @@ function checkCapabilityRegistry(tasks) {
 }
 
 function printSummary(ctx, extraDirs, benchTasks, report, suites) {
-  const { tasks, skippedV3 } = ctx;
+  const { tasks, skippedV3, skippedStudy } = ctx;
   const byClass = {};
   for (const t of tasks) byClass[t.class] = (byClass[t.class] || 0) + 1;
   console.log(`tasks: ${tasks.length} ${JSON.stringify(byClass)}${extraDirs.length ? ` (${tasks.length - benchTasks.length} from ${extraDirs.length} extra dir(s))` : ''}`);
@@ -856,6 +872,7 @@ function printSummary(ctx, extraDirs, benchTasks, report, suites) {
   }
   warnings.forEach((w) => console.log(`warning: ${w}`));
   if (skippedV3.length) console.log(`skipped ${skippedV3.length} v3 scenario task(s) (${skippedV3.slice(0, 3).join(', ')}${skippedV3.length > 3 ? ', ...' : ''}): check them with \`bench.js scenarios lint DIR\` and the batch dry run`);
+  for (const s of skippedStudy) console.log(`skipped ${s.ids.length} study task(s) of ${s.dir} (${s.ids.slice(0, 3).join(', ')}${s.ids.length > 3 ? ', ...' : ''}): ${s.why}`);
 }
 
 function main() {
