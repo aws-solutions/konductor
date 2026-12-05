@@ -1,7 +1,7 @@
 ---
 name: verification
 description: 'Use when you fix a bug, add a feature or refactor, and before saying it is done: run tests before and after and show the output. Run the checker the Verification Protocol names, or say which one has not run. Covers TDD, test-first, spec-first and maker-checker. Not for reviewing someone else''s diff (use code-review).'
-version: 1.0.2
+version: 1.0.3
 tags: [skill, behavioral, verification, tdd, evidence, quality]
 ---
 
@@ -79,7 +79,7 @@ After generating an artifact (a design doc, a plan, a policy, infrastructure cod
 
 1. Run the checker for the artifact: the one your orchestrator's Verification Protocol or the Direct Work rules name or, as a specialist, the one your brief or your own prompt names.
 2. The checker must pass before you present the artifact: no CRITICAL or IMPORTANT finding, or the pass verdict the checker defines, or item 3 left it under `UNRESOLVED:`. If your skill tool does not list that checker, do not present the artifact as verified: an orchestrator spawns the reviewer the Direct Work rules name, and a specialist names the artifact type and says in its reply that its checker has not run. If no checker applies, say so in the evidence and name what you checked instead.
-3. If the checker does not pass, fix its findings once (for code, with a fresh build and test run) and re-run it once on those findings, the fix and what depends on it. If a CRITICAL or IMPORTANT finding is still open, present the artifact as it is, not as verified, with each open finding under `UNRESOLVED:`; the user decides when a person can answer, and a specialist reports them in its reply (Review findings in the `constraints` skill; orchestrators: Review ceilings, Verification Protocol item 6).
+3. If the checker does not pass by item 2's test (for example a score below 3 or BLOCKED), fix its findings once (for code, with a fresh build and test run) and re-run it once on those findings, the fix and what depends on it. When an SOP drives the artifact's review loop and sets its own round limit, that limit and its stop handling win. If a CRITICAL or IMPORTANT finding is still open, present the artifact as it is, not as verified, with each open finding under `UNRESOLVED:`; the user decides when a person can answer, and a specialist reports them in its reply (Review findings in the `constraints` skill; orchestrators: Review ceilings, Verification Protocol item 6).
 4. Include the checker's verdict in the evidence
 
 ## When You Cannot Verify
