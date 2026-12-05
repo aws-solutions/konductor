@@ -11,6 +11,7 @@ import {
   startsOnEnter,
   trustRefusalOf,
   UNFOLLOWED_RUN_REASON,
+  UNREAD_RUN_REASON,
   type RunStart,
 } from './run-start';
 
@@ -196,6 +197,31 @@ describe('startDisabledReason', () => {
     ).toBe(UNFOLLOWED_RUN_REASON);
     expect(UNFOLLOWED_RUN_REASON).toContain('Follow it again');
     expect(UNFOLLOWED_RUN_REASON).toContain('reload');
+  });
+
+  it('says where the outcome is when the page can read no run', () => {
+    expect(
+      startDisabledReason({
+        start: going,
+        runFinished: false,
+        goalProblem: undefined,
+        noRunRead: true,
+      }),
+    ).toBe(UNREAD_RUN_REASON);
+    expect(UNREAD_RUN_REASON).toContain('Open Runs');
+    expect(UNREAD_RUN_REASON).toContain('reload the page');
+  });
+
+  it('prefers the unread reason to the plain one when the follower also gave up', () => {
+    expect(
+      startDisabledReason({
+        start: going,
+        runFinished: false,
+        goalProblem: undefined,
+        followFailed: true,
+        noRunRead: true,
+      }),
+    ).toBe(UNREAD_RUN_REASON);
   });
 
   it('keeps Run shut while the run may still be going on the server', () => {

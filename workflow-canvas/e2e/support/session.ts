@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { API_URL, STUB_LAUNCH_CODE } from '../../playwright.shared';
+import { CONTRACT_OPERATIONS } from './contract-operations';
 
 const SESSION_ENV = 'WC_E2E_SESSION';
 
@@ -14,6 +15,7 @@ export interface SessionReply {
   root: string;
   harness: string;
   api_version: number;
+  capabilities?: string[];
 }
 
 /**
@@ -36,9 +38,38 @@ export async function openSharedSession(): Promise<void> {
   process.env[SESSION_ENV] = JSON.stringify(await reply.json());
 }
 
-/** The session that the global setup opened. */
-export function sharedSession(): SessionReply {
+export { CONTRACT_OPERATIONS };
+
+/**
+ * The session as the server under test reported it, `capabilities` and all.
+ * `e2e/tests/server-capabilities.spec.ts` drives the page from this one, so
+ * that the list a server really sends is read by something other than a
+ * person at a browser.
+ */
+export function serverSession(): SessionReply {
   const stored = process.env[SESSION_ENV];
   if (!stored) throw new Error('The global setup did not open a session.');
   return JSON.parse(stored) as SessionReply;
+}
+
+/** The session that the global setup opened, serving the whole contract. */
+export function sharedSession(): SessionReply {
+  return {
+    ...serverSession(),
+    capabilities: [...CONTRACT_OPERATIONS],
+  };
+}
+
+/**
+ * The shared session with those operations taken out of its `capabilities`,
+ * so a test sees the page as it is against a server that does not serve them.
+ * It reads the same whichever server the run is against.
+ */
+export function sessionWithout(operations: readonly string[]): SessionReply {
+  return {
+    ...sharedSession(),
+    capabilities: CONTRACT_OPERATIONS.filter(
+      (one) => !operations.includes(one),
+    ),
+  };
 }

@@ -62,6 +62,16 @@ export function goalIsOfThisRun(
 }
 
 /**
+ * Whether the page took up a run the server already had, so every stage time
+ * it shows is counted from the moment it joined and not from the stage's own
+ * start. A run this page started is timed from its start, and a run it never
+ * followed has no time at all.
+ */
+export function runWasJoined(start: RunStart): boolean {
+  return start.kind === 'going' && start.joined;
+}
+
+/**
  * Whether Run can be pressed: no start is in flight, no run is being
  * followed unless it has ended, the outcome of the last start is known, and
  * the goal and the params are ones the API takes.
@@ -104,6 +114,14 @@ export function canStartRun({
 export const UNFOLLOWED_RUN_REASON =
   'A run is in progress and is no longer followed. Follow it again, or reload the page.';
 
+/**
+ * The sentence for a run started on a page that has no way to read it. No
+ * follower will report its end, so Run can only come back with a reload, and
+ * the outcome is in the Runs place.
+ */
+export const UNREAD_RUN_REASON =
+  'The run was started, and this version of Konductor does not report how it is going. Open Runs to see how it ended, or reload the page to start another.';
+
 /** Why Run cannot be pressed, as a sentence, or `undefined` when it can. */
 export function startDisabledReason({
   start,
@@ -111,6 +129,7 @@ export function startDisabledReason({
   goalProblem,
   paramsProblem,
   followFailed = false,
+  noRunRead = false,
 }: {
   readonly start: RunStart;
   readonly runFinished: boolean;
@@ -118,6 +137,11 @@ export function startDisabledReason({
   readonly paramsProblem?: string | undefined;
   /** True once the follower of the run gave up, so the run cannot be read. */
   readonly followFailed?: boolean;
+  /**
+   * True when the page has no reader for a run at all, so no follower will
+   * ever report that this one ended.
+   */
+  readonly noRunRead?: boolean;
 }): string | undefined {
   if (canStartRun({ start, runFinished, goalProblem, paramsProblem })) {
     return undefined;
@@ -125,6 +149,9 @@ export function startDisabledReason({
   if (start.kind === 'starting') return 'The run is starting.';
   // A run that has ended is not in the way: what is left is the next goal.
   if (start.kind === 'going' && !runFinished) {
+    // With no reader the status stays idle, so `followFailed` never becomes
+    // true and the plain in-progress sentence would be the only one left.
+    if (noRunRead) return UNREAD_RUN_REASON;
     return followFailed ? UNFOLLOWED_RUN_REASON : 'A run is in progress.';
   }
   if (start.kind === 'unsure') {
@@ -240,6 +267,11 @@ export interface RunLifecycle {
   readonly reason?: string;
   /** Why the run could not be started or followed, if that happened. */
   readonly error?: string;
+  /**
+   * What the run is waiting for the person to do, as one sentence, when it is
+   * waiting. It is announced with `error`, so the pattern is heard once.
+   */
+  readonly attention?: string;
 }
 
 /** A page with no run yet. */

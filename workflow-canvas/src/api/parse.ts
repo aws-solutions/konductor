@@ -380,11 +380,16 @@ export function parseRunStatus(body: unknown): RunView {
 export function parseSession(body: unknown): Session {
   const session = objectOf(body);
   const version = session.api_version;
+  const capabilities =
+    session.capabilities === undefined
+      ? undefined
+      : arrayOf(session.capabilities).map(stringOf);
   return {
     token: stringOf(session.token),
     root: stringOf(session.root),
     harness: harnessOf(session.harness),
     apiVersion: typeof version === 'number' ? version : fail(),
+    ...(capabilities === undefined ? {} : { capabilities }),
   };
 }
 

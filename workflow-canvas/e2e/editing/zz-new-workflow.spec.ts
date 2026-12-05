@@ -25,8 +25,7 @@ test('creates a workflow from a starter, edits it, saves and runs it', async ({
   await expect(canvas.page.getByTestId('node-stage-review')).toBeVisible();
 
   await canvas.page.getByRole('tab', { name: 'Run' }).click();
-  await canvas.page.getByLabel('Goal').fill('Draft and review the change');
-  await canvas.page.getByRole('button', { name: 'Run', exact: true }).click();
+  await canvas.startRun('Draft and review the change');
   const trust = canvas.page.getByTestId('trust-dialog');
   await expect(trust).toBeVisible();
   await expect(canvas.page.getByTestId('trust-command')).toHaveText(

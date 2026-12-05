@@ -46,7 +46,7 @@ test('says what to do when the server is down as a run starts', async ({
   await canvas.page.route('**/api/run', (route) => route.fulfill(badGateway));
   await canvas.selectTab('Run');
 
-  await canvas.runButton.click();
+  await canvas.startRun();
 
   await expect(canvas.runError).toContainText('The server answered 502.');
   await expect(canvas.runError).toContainText(NEXT_AFTER_STOP);
@@ -58,7 +58,7 @@ test('says what to do when the server forgot the session as a run starts', async
   await canvas.page.route('**/api/run', (route) => route.fulfill(sessionGone));
   await canvas.selectTab('Run');
 
-  await canvas.runButton.click();
+  await canvas.startRun();
 
   await expect(canvas.runError).toContainText(
     'The server no longer knows this session.',

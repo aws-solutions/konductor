@@ -2,6 +2,7 @@
 import { canRetryStatus } from '../api/api';
 import type { Scheduler } from '../execution/core/ports';
 import { applyRunEvents, type FollowedRun } from '../execution/core/run-follow';
+import { MAX_FAILURES_IN_A_ROW, retryDelay, withLimit } from './read-retry';
 import {
   parseRunEventsAnswer,
   type RunEventsAnswer,
@@ -16,14 +17,11 @@ export const REQUEST_LIMIT_MS = (LONG_POLL_WAIT_S + 10) * 1000;
 /** The least time between two calls that bring nothing new. */
 export const MIN_POLL_GAP_MS = 1000;
 
-/** The wait after the first failed call. It doubles with each failure. */
-export const RETRY_FIRST_MS = 1000;
-
-/** The longest wait between two failed calls. */
-export const RETRY_MAX_MS = 16_000;
-
-/** How many calls in a row may fail before the follower gives up. */
-export const MAX_FAILURES_IN_A_ROW = 8;
+export {
+  MAX_FAILURES_IN_A_ROW,
+  RETRY_FIRST_MS,
+  RETRY_MAX_MS,
+} from './read-retry';
 
 /**
  * How long the server keeps a finished run's console lines, from its
@@ -139,26 +137,6 @@ async function jsonOf(
   }
 }
 
-// Ends the call when `outer` aborts or the limit passes, and leaves no wait
-// or listener behind.
-async function withLimit<T>(
-  scheduler: Scheduler,
-  outer: AbortSignal,
-  call: (signal: AbortSignal) => Promise<T>,
-): Promise<T> {
-  const controller = new AbortController();
-  const stop = () => controller.abort();
-  if (outer.aborted) stop();
-  outer.addEventListener('abort', stop, { once: true });
-  void scheduler.wait(REQUEST_LIMIT_MS, controller.signal).then(stop);
-  try {
-    return await call(controller.signal);
-  } finally {
-    stop();
-    outer.removeEventListener('abort', stop);
-  }
-}
-
 function failedReply(status: number, body: unknown): Read {
   const message = errorTextOf(body) ?? `The server answered ${status}.`;
   if (status === SESSION_LOST_STATUS) return { kind: 'session_lost', message };
@@ -173,22 +151,24 @@ async function readOnce(
   wait: number,
 ): Promise<Read> {
   try {
-    return await withLimit(ports.scheduler, signal, async (limited) => {
-      const reply = await ports.readEvents(runId, after, wait, limited);
-      if (!reply.ok)
-        return failedReply(reply.status, await bodyOrNothing(reply));
-      const answer = parseRunEventsAnswer(await jsonOf(reply, limited));
-      return answer
-        ? { kind: 'answer', answer }
-        : { kind: 'refused', message: UNREADABLE };
-    });
+    return await withLimit(
+      ports.scheduler,
+      signal,
+      REQUEST_LIMIT_MS,
+      async (limited): Promise<Read> => {
+        const reply = await ports.readEvents(runId, after, wait, limited);
+        if (!reply.ok) {
+          return failedReply(reply.status, await bodyOrNothing(reply));
+        }
+        const answer = parseRunEventsAnswer(await jsonOf(reply, limited));
+        return answer
+          ? { kind: 'answer', answer }
+          : { kind: 'refused', message: UNREADABLE };
+      },
+    );
   } catch {
     return { kind: 'retry', message: UNREACHABLE };
   }
-}
-
-function retryDelay(failures: number): number {
-  return Math.min(RETRY_FIRST_MS * 2 ** (failures - 1), RETRY_MAX_MS);
 }
 
 /**

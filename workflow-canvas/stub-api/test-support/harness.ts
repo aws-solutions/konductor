@@ -67,6 +67,7 @@ const STUB_ONLY = [
   'stageMs',
   'reusableLaunchCode',
   'port',
+  'without',
 ] as const;
 
 async function openRealServer(

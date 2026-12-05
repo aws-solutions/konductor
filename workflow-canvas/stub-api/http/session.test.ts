@@ -49,6 +49,26 @@ describe('POST /api/session', () => {
     });
   });
 
+  it('leaves out the operations it was started without, and still serves them', async () => {
+    const running = await openStub({
+      without: ['listLibrary', 'createWorkflow'],
+    });
+    try {
+      const reply = await running.client.post(SESSION, { code: LAUNCH_CODE });
+      expectContract(reply, 'POST', SESSION);
+      const { capabilities } = reply.body as { capabilities: string[] };
+      expect(capabilities).not.toContain('listLibrary');
+      expect(capabilities).not.toContain('createWorkflow');
+      expect(capabilities).toContain('getWorkflow');
+
+      // The routes stay: a page that reads `capabilities` never calls them.
+      running.client.token = (reply.body as { token: string }).token;
+      expect((await running.client.get('/api/library')).status).toBe(200);
+    } finally {
+      await running.stub.close();
+    }
+  });
+
   it('works for the launch code once only', async () => {
     const { client } = stub();
     expect((await client.post(SESSION, { code: LAUNCH_CODE })).status).toBe(

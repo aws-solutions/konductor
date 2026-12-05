@@ -10,6 +10,12 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import {
+  createReasonOf,
+  libraryReasonsOf,
+  liveOutputReasonOf,
+  STAGE_OUTPUT_UNAVAILABLE,
+} from './api/capabilities';
 import { Breadcrumbs } from './chrome/Breadcrumbs';
 import './chrome/chrome.css';
 import { ModePanels, type PageView } from './chrome/ModeSwitch';
@@ -34,6 +40,7 @@ import { NextRunAnnouncements } from './next-ui/NextRunAnnouncements';
 import { oneCheck } from './next-ui/one-check';
 import { useNextData, type NextData } from './next-ui/use-next-data';
 import { PARAMS_LOADING, type ParamsState } from './run-view/run-params';
+import { RunGoalMenu } from './run-view/RunGoalMenu';
 import { RunView } from './run-view/RunView';
 import { RunsView } from './runs-view/RunsView';
 import {
@@ -88,6 +95,7 @@ const NO_RUN_PORTS: RunViewPorts = {
   start: () =>
     Promise.reject(new Error('The page has no session to start a run with.')),
   readEvents: undefined,
+  readRunState: undefined,
   listRuns: undefined,
   readChecks: undefined,
   scheduler: timerScheduler,
@@ -113,7 +121,8 @@ function dataFailures(next: NextData): readonly string[] {
 /**
  * Root component: the product bar and places, then the page header with the
  * label, the outcome of the recipe with its file name, the Design and Run
- * switch, the state, Save and Run, then the selected view. The flow check is
+ * switch, the state, Save, and Run with the goal of the run behind it, then
+ * the selected view. The flow check is
  * not up there: it is the pill on the floor bar of the drawing, which the
  * Design view words itself. Design and Run use the loaded
  * workflow, Library lists shipped workflows through the same session, and
@@ -204,6 +213,23 @@ export function App({
     () => (document ? withDocument(displayed, document) : displayed),
     [displayed, document],
   );
+  // What this server serves, as its session listed it. A control for an
+  // operation it has not got is greyed with the reason, and the handler
+  // behind it refuses too, so the usual way to the server's own 404 sentence
+  // is shut. The ports themselves still carry every call, so a new caller
+  // has to read this list as the views do.
+  const capabilities = opened?.capabilities;
+  const libraryReasons = libraryReasonsOf(capabilities);
+  const createReason = createReasonOf(capabilities);
+  const liveOutputReason = liveOutputReasonOf(capabilities);
+  // Without the event stream a run is followed by reading the run itself,
+  // which reports the state of every stage and no console line. The reads of
+  // the run go to both followers: the one of the Run view and the one a run
+  // opened in the Runs place has.
+  const readEvents =
+    liveOutputReason === undefined ? nextPorts?.readEvents : undefined;
+  const readRunState =
+    liveOutputReason === undefined ? undefined : nextPorts?.readRunState;
   const [view, setView] = useState<ViewId>('designer');
   const [canvasView, setCanvasView] = useState<CanvasView>('designer');
   const [submittedText, setSubmittedText] = useState<string>();
@@ -235,14 +261,23 @@ export function App({
         ? {
             start: (params, signal) =>
               nextPorts.startRun(workflowName, params, signal),
-            readEvents: nextPorts.readEvents,
+            readEvents,
+            readRunState,
             listRuns: (signal) => nextPorts.listRuns(signal),
             readChecks: nextPorts.readChecks,
             scheduler,
             now: () => Date.now(),
           }
         : NO_RUN_PORTS,
-    [nextPorts, opened, runs, scheduler, workflowName],
+    [
+      nextPorts,
+      opened,
+      readEvents,
+      readRunState,
+      runs,
+      scheduler,
+      workflowName,
+    ],
   );
   // The page follows the run, not the view that draws it: a person who looks
   // at Design must not take the only follower off the page.
@@ -263,10 +298,23 @@ export function App({
   });
   const nextRun = nextRunner.lifecycle;
   const runSource = nextRunner.runSource;
-  // The stages the run counts, which it has only for a run drawn from the
-  // file it used. The progress strip follows the same rule, so the count in
-  // the header and the bar below it appear and vanish together.
-  const runTally = nextRunner.progress?.stages;
+  // The goal of the run and the control that starts or stops it, in the page
+  // header beside the view switch. They read the one controller the page
+  // keeps, so the goal typed here is the goal the run is started with.
+  const runControls = (
+    <RunGoalMenu
+      goal={nextRunner.goal}
+      params={nextRunner.params}
+      ofThisRun={nextRunner.ofThisRun}
+      touched={nextRunner.goalTouched}
+      canStart={nextRunner.canStart}
+      disabledReason={nextRunner.disabledReason}
+      running={nextRunner.runGoing}
+      onGoal={nextRunner.goalTyped}
+      onParam={nextRunner.paramTyped}
+      onStart={nextRunner.startRun}
+    />
+  );
   const saveFromHeader = useCallback(() => {
     if (!editor) return;
     const text = draftTextOf(editor.state);
@@ -307,6 +355,12 @@ export function App({
                 reasonSentence={reasonSentence}
                 unsaved={unsaved}
                 {...(workflowName === undefined ? {} : { workflowName })}
+                {...(liveOutputReason === undefined
+                  ? {}
+                  : {
+                      liveOutputReason,
+                      stageOutputReason: STAGE_OUTPUT_UNAVAILABLE,
+                    })}
               />
             ),
           },
@@ -326,6 +380,8 @@ export function App({
           agents={next.agents}
           scheduler={scheduler}
           activeRunReason={nextRun.active ? ACTIVE_RUN_REASON : undefined}
+          {...(libraryReasons === undefined ? {} : { library: libraryReasons })}
+          {...(createReason === undefined ? {} : { createReason })}
           beforeRootMove={(what) =>
             !unsaved ||
             window.confirm(`Opening ${what} drops unsaved changes. Continue?`)
@@ -358,7 +414,11 @@ export function App({
           workflow={editor.state.saved.view}
           harness={loaded.harness}
           text={editor.state.saved.text}
-          readEvents={nextPorts.readEvents}
+          readEvents={readEvents}
+          readRunState={readRunState}
+          {...(liveOutputReason === undefined
+            ? {}
+            : { outputReason: STAGE_OUTPUT_UNAVAILABLE })}
           readRunHarness={nextPorts.readRunHarness}
           scheduler={scheduler}
           now={() => Date.now()}
@@ -369,6 +429,9 @@ export function App({
             ended: nextRunner.ended,
             source: runSource.source,
             ofThisRun: runSource.ofThisRun,
+            joined: nextRunner.runJoined,
+            stageSpans: nextRunner.stageSpans,
+            nowMs: nextRunner.nowMs,
             status: nextRunner.follow.status,
             canFollowAgain: nextRunner.canFollowAgain,
             followAgain: nextRunner.followAgain,
@@ -428,9 +491,7 @@ export function App({
                       active={view}
                       state={rootBlocked ? undefined : editor?.state}
                       running={nextRun.active}
-                      {...(view === 'execution' && runTally
-                        ? { tally: runTally }
-                        : {})}
+                      {...(rootBlocked ? {} : { runControls })}
                       focusRequest={rootBlocked ? 2 : copied ? 1 : 0}
                       onView={(nextView) => {
                         setLibraryAnnouncement('');

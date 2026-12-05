@@ -68,17 +68,37 @@ esac
 origin=${address%%/#*}
 code=${address##*/#}
 
-# Nine cases are left out, each for a feature that the real server does not have yet:
+# Eight cases are left out, each for a feature the real server does not have yet. One whole title per entry, checked
+# against the sources below: a half title split over two shell lines once went on skipping a test that had been
+# renamed, and nothing said so.
 # - "shows what the server says about a param it refuses" (next-run-params.spec.ts): the engine does not read declared
 #   params yet (slice 2); the real server answers "Only a goal is allowed."; removed by a later step.
-# - the seven cases of library.spec.ts that open the library list, copy from it or check its accessibility: the real
+# - the six cases of library.spec.ts that list the shipped recipes, open one, copy from one (a copy whose name clashes
+#   included) or run axe over the list, and the one case of library-preview-tray.spec.ts that opens one: the real
 #   server does not serve the workflow library yet; removed by a later step.
-# - "keeps the tray on a read-only preview" (library-preview-tray.spec.ts): it opens a library workflow.
-skipped='shows what the server says about a param it refuses|lists ready and planned workflows with focusable'
-skipped="$skipped unavailable actions|has no accessibility violations in the Library in both themes"
-skipped="$skipped|lists and opens a ready library workflow read-only|keeps a planned workflow unavailable with its reason"
-skipped="$skipped|keeps Start from unavailable while a run is active|shows a copy refusal when a run starts after the dialog"
-skipped="$skipped open|reports a workflow name clash without closing the dialog"
-skipped="$skipped|keeps the tray on a read-only preview"
+# The text and the greyed controls a person reads in place of the library and the create route are asserted here by
+# e2e/tests/capabilities.spec.ts, axe in both themes included, which answers POST /api/session with fewer operations
+# than the run's own session, so it reads the same against either server. The accessibility of a served library is not
+# covered against the real server and cannot be until it serves one.
+skips=(
+  'shows what the server says about a param it refuses'
+  'lists and opens a ready library workflow read-only'
+  'keeps a planned workflow unavailable with its reason'
+  'keeps Start from unavailable while a run is active'
+  'shows a copy refusal when a run starts after the dialog opens'
+  'reports a workflow name clash without closing the dialog'
+  'has no accessibility violations in the Library in both themes'
+  'keeps the tray on a read-only preview, greyed, with the way on'
+)
+for title in "${skips[@]}"; do
+  if ! grep -rqF "test('$title'" e2e; then
+    echo "scripts/e2e-real.sh skips a test that no spec declares: $title" >&2
+    exit 1
+  fi
+done
+skipped=$(
+  IFS='|'
+  echo "${skips[*]}"
+)
 WC_API_TARGET="$origin" WC_LAUNCH_CODE="$code" \
   npx playwright test --grep-invert "$skipped" "$@"

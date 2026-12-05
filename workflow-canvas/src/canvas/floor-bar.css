@@ -8,15 +8,22 @@
 .wf-floor-bar {
   display: flex;
   flex: none;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  gap: 6px;
   margin: 10px 12px 0;
   padding: 6px 8px 6px 12px;
   border: 1px solid var(--wf-node-border);
   border-radius: 12px;
   background: var(--wf-controls-bg);
+}
+
+/* The file and what it holds, then the controls at the end of the row. */
+.wf-floor-bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .wf-floor-title {

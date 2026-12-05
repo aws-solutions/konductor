@@ -2,7 +2,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Scheduler } from '../execution/core/ports';
 import { startFollowing, type FollowedRun } from '../execution/core/run-follow';
-import { followRunEvents, type ReadEvents } from './follow-run-events';
+import {
+  followRunEvents,
+  type FollowEnd,
+  type ReadEvents,
+} from './follow-run-events';
+import { pollRunState, type ReadRunState } from './poll-run';
 
 /**
  * Where following a run is. `session_lost` means the server answered 401:
@@ -40,6 +45,13 @@ export interface FollowRunInput {
    * and following starts again through it. `undefined` without a session.
    */
   readonly readEvents: ReadEvents | undefined;
+  /**
+   * Reads the state of the run, for a server that does not serve the event
+   * stream. It is used only when `readEvents` is undefined, and following
+   * then reports stage states with no console lines. `undefined` without a
+   * session.
+   */
+  readonly readRunState?: ReadRunState | undefined;
   /** Read when following starts, so a new object each render restarts nothing. */
   readonly scheduler: Scheduler;
   /** The time now, in milliseconds. Read like `scheduler`. */
@@ -54,9 +66,10 @@ const FOLLOWING: FollowStatus = { kind: 'following' };
 
 // What a state was read for: one object per follower, so a state of an
 // earlier follower is told apart by `===` even when a run id is left and
-// come back to, which gives the same values again.
+// come back to, which gives the same values again. `reader` is the call the
+// run is read through, whichever of the two it is.
 interface Source {
-  readonly readEvents: ReadEvents;
+  readonly reader: ReadEvents | ReadRunState;
   readonly runId: string;
   readonly orderKey: string;
 }
@@ -83,15 +96,11 @@ const orderKeyOf = (order: readonly string[]) => order.join('\n');
 
 function sameSource(a: Source, b: Source): boolean {
   return (
-    a.readEvents === b.readEvents &&
-    a.runId === b.runId &&
-    a.orderKey === b.orderKey
+    a.reader === b.reader && a.runId === b.runId && a.orderKey === b.orderKey
   );
 }
 
-function endStatus(
-  end: Awaited<ReturnType<typeof followRunEvents>>,
-): FollowStatus | undefined {
+function endStatus(end: FollowEnd): FollowStatus | undefined {
   switch (end.kind) {
     case 'finished':
       return { kind: 'finished' };
@@ -104,8 +113,12 @@ function endStatus(
 }
 
 /**
- * Follows the events of the run `runId` with `followRunEvents` and gives the
- * run as read so far. A new run id, session reader or stage order starts
+ * Follows the run `runId` and gives the run as read so far: through its
+ * events with `followRunEvents` when the server serves the event stream, and
+ * otherwise by reading the run itself with `pollRunState`, which reports the
+ * state of each stage and the end of the run but no console line.
+ *
+ * A new run id, session reader or stage order starts
  * again from the first event; the follower before it is aborted, and the
  * next one starts only once it has ended, so two never run at once.
  * Unmounting aborts it, and no update comes after. Following that gave up
@@ -115,8 +128,9 @@ function endStatus(
  * rather than what the one before it read or how it ended.
  */
 export function useFollowRun(input: FollowRunInput): FollowRunState {
-  const { readEvents, runId, order } = input;
+  const { readEvents, readRunState, runId, order } = input;
   const orderKey = orderKeyOf(order);
+  const reader = readEvents ?? readRunState;
   const [followed, setFollowed] = useState<Followed | undefined>();
   const latest = useRef(input);
   const previous = useRef<Promise<unknown>>(Promise.resolve());
@@ -135,8 +149,8 @@ export function useFollowRun(input: FollowRunInput): FollowRunState {
     // first read of this one.
     reached.current = undefined;
     setFollowed(undefined);
-    if (readEvents === undefined || runId === undefined) return;
-    const source: Source = { readEvents, runId, orderKey };
+    if (reader === undefined || runId === undefined) return;
+    const source: Source = { reader, runId, orderKey };
     const controller = new AbortController();
     const { signal } = controller;
     const update = (state: Reached) => {
@@ -148,13 +162,26 @@ export function useFollowRun(input: FollowRunInput): FollowRunState {
     const follow = async (from: FollowedRun) => {
       if (signal.aborted) return;
       const { scheduler, now } = latest.current;
-      const end = await followRunEvents({
-        ports: { readEvents, scheduler, now },
+      const request = {
         runId,
         from,
-        onRun: (run) => update({ run, status: FOLLOWING }),
+        onRun: (run: FollowedRun) => update({ run, status: FOLLOWING }),
         signal,
-      });
+      };
+      let end: FollowEnd;
+      if (readEvents !== undefined) {
+        end = await followRunEvents({
+          ports: { readEvents, scheduler, now },
+          ...request,
+        });
+      } else if (readRunState !== undefined) {
+        end = await pollRunState({
+          ports: { readRunState, scheduler, now },
+          ...request,
+        });
+      } else {
+        return;
+      }
       const status = endStatus(end);
       if (status) update({ run: end.run, status });
     };
@@ -178,7 +205,7 @@ export function useFollowRun(input: FollowRunInput): FollowRunState {
       follower.current = undefined;
       controller.abort();
     };
-  }, [readEvents, runId, orderKey]);
+  }, [readEvents, readRunState, reader, runId, orderKey]);
 
   const retry = useCallback(() => {
     const live = follower.current;
@@ -191,7 +218,7 @@ export function useFollowRun(input: FollowRunInput): FollowRunState {
     live.resume(state.run);
   }, []);
 
-  if (readEvents === undefined || runId === undefined) {
+  if (reader === undefined || runId === undefined) {
     return { status: IDLE, retry };
   }
   const reading = follower.current;
@@ -202,7 +229,7 @@ export function useFollowRun(input: FollowRunInput): FollowRunState {
     followed &&
     reading &&
     followed.source === reading.source &&
-    sameSource(reading.source, { readEvents, runId, orderKey })
+    sameSource(reading.source, { reader, runId, orderKey })
   ) {
     return { run: followed.run, status: followed.status, retry };
   }
