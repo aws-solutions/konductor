@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expectNoAccessibilityViolations } from '../support/accessibility';
 import { expect, test } from '../support/editing-fixtures';
+import { holdChecks } from '../support/check-hold';
 import type { DesignerPage } from '../support/designer-page';
 
 const DRAFT_OUTCOME = '    outcome: Add the greeting to README.md\n';
@@ -98,6 +99,70 @@ test('deletes generated links with Backspace', async ({ designer }) => {
   await designer.page.keyboard.press('Backspace');
   await expect(edge(designer)).toHaveCount(0);
   await expect(designer.page.getByTestId('designer-live')).toHaveText(
+    'Link design removed.',
+  );
+});
+
+test('keeps Link removed over the valid check of the draft it made', async ({
+  designer,
+}) => {
+  await saveYaml(designer, (text) =>
+    withReference(text, 'Read {draft.design}.'),
+  );
+  const pill = designer.page.getByTestId('yaml-check-status');
+  const live = designer.page.getByTestId('designer-live');
+  // A check settled before the edit is the last edit's answer.
+  await designer.add.click();
+  await expect(pill).toHaveAttribute('data-check', 'valid');
+  const checks = await holdChecks(designer.page);
+
+  await edge(designer).click();
+  await designer.page.keyboard.press('Delete');
+  await expect(live).toHaveText('Link design removed.');
+  await expect(pill).toHaveAttribute('data-check', 'pending');
+  checks.release();
+
+  await expect(pill).toHaveAttribute('data-check', 'valid');
+  await expect(live).toHaveText('Link design removed.');
+});
+
+test('keeps a picked link when Backspace lands on a run-order arrow', async ({
+  designer,
+}) => {
+  await saveYaml(designer, (text) =>
+    withReference(text, 'Read {draft.design}.'),
+  );
+  await edge(designer).click();
+
+  await designer.graph
+    .locator(
+      '.react-flow__edge[aria-label="Run order from intent to stage draft"]',
+    )
+    .focus();
+  await designer.page.keyboard.press('Backspace');
+
+  await expect(edge(designer)).toBeVisible();
+  await expect(designer.page.getByTestId('designer-live')).not.toHaveText(
+    'Link design removed.',
+  );
+});
+
+test('keeps a picked link when Backspace lands on a floor-bar button', async ({
+  designer,
+}) => {
+  await saveYaml(designer, (text) =>
+    withReference(text, 'Read {draft.design}.'),
+  );
+  await edge(designer).click();
+
+  await designer.page
+    .getByTestId('floor-bar')
+    .getByRole('button', { name: 'Undo' })
+    .focus();
+  await designer.page.keyboard.press('Backspace');
+
+  await expect(edge(designer)).toBeVisible();
+  await expect(designer.page.getByTestId('designer-live')).not.toHaveText(
     'Link design removed.',
   );
 });

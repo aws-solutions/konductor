@@ -54,7 +54,7 @@ for (const [name, events] of RUN_STATES) {
     await canvas.selectTab('Run');
     await canvas.expectTabLoaded('Run');
 
-    await canvas.runButton.click();
+    await canvas.startRun();
     await canvas.runStatus.waitFor();
 
     await expectNoAccessibilityViolations(canvas.page);
@@ -74,7 +74,7 @@ test('the Run view has no axe violations with a stage at work in the dark mode',
   await canvas.selectTab('Run');
   await canvas.expectTabLoaded('Run');
 
-  await canvas.runButton.click();
+  await canvas.startRun();
   await canvas.page.getByTestId('run-lines-draft').waitFor();
 
   await expectNoAccessibilityViolations(canvas.page);
@@ -91,7 +91,7 @@ test('the Run view has no axe violations with a stopped run in the dark mode', a
   await canvas.selectTab('Run');
   await canvas.expectTabLoaded('Run');
 
-  await canvas.runButton.click();
+  await canvas.startRun();
   await canvas.runStatus.waitFor();
 
   await expectNoAccessibilityViolations(canvas.page);
@@ -107,18 +107,19 @@ test('the Run view has no axe violations with the error of the API shown', async
   await canvas.selectTab('Run');
   await canvas.expectTabLoaded('Run');
 
-  await canvas.runButton.click();
+  await canvas.startRun();
   await canvas.runError.waitFor();
 
   await expectNoAccessibilityViolations(canvas.page);
 });
 
-test('the Run view has no axe violations with a goal that cannot be run', async ({
+test('the goal panel has no axe violations with a goal that cannot be run', async ({
   canvas,
 }) => {
   await canvas.selectTab('Run');
   await canvas.expectTabLoaded('Run');
 
+  await canvas.openGoal();
   await canvas.goal.fill('');
   await canvas.page.getByText('Enter a goal to run.').first().waitFor();
 
@@ -134,7 +135,7 @@ async function openTrustDialog(canvas: WorkflowCanvasPage) {
   });
   await canvas.selectTab('Run');
   await canvas.expectTabLoaded('Run');
-  await canvas.runButton.click();
+  await canvas.startRun();
   await canvas.page.getByTestId('trust-command').waitFor();
 }
 

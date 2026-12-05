@@ -5,20 +5,27 @@ import {
   type EventsReply,
   type ReadEvents,
 } from '../run-client/follow-run-events';
+import {
+  POLL_REQUEST_LIMIT_MS,
+  type ReadRunState,
+  type RunStateReply,
+} from '../run-client/poll-run';
+import type { RunState } from '../execution/core/run-state';
 import { RUN_TICK_MS } from '../run-view/use-run-clock';
 
 /**
- * A scheduler for a test that follows a run. The limit of a long-poll call
- * and the tick of the run clock are held until the test ends them, and every
- * other wait, such as a back-off, ends at once, so the test moves on by
- * answering calls. `passSecond` ends the waits of the run clock, as real time
- * does.
+ * A scheduler for a test that follows a run. The limit of a call and the tick
+ * of the run clock are held until the test ends them, and every other wait,
+ * such as a back-off or the gap between two reads of a run, ends at once, so
+ * the test moves on by answering calls. `passSecond` ends the waits of the
+ * run clock, as real time does.
  */
 export class EventWaits implements Scheduler {
   private readonly ticks = new Set<() => void>();
 
   wait(ms: number, signal: AbortSignal): Promise<void> {
-    if (ms !== REQUEST_LIMIT_MS && ms !== RUN_TICK_MS) return Promise.resolve();
+    const limit = ms === REQUEST_LIMIT_MS || ms === POLL_REQUEST_LIMIT_MS;
+    if (!limit && ms !== RUN_TICK_MS) return Promise.resolve();
     return new Promise((resolve) => {
       if (signal.aborted) {
         resolve();
@@ -92,6 +99,72 @@ export class HeldEvents {
     if (!reject) throw new Error('No call is waiting.');
     reject(new TypeError('network error'));
   }
+}
+
+/**
+ * The reads of `GET /api/runs/{id}` for one session, each held until the test
+ * answers it, for a page that follows a run without the event stream. A call
+ * rejects when its signal aborts, as `fetch` does.
+ */
+export class HeldRunStates {
+  /** The run id of each call made, in order. */
+  readonly calls: string[] = [];
+  private readonly held: ((reply: RunStateReply) => void)[] = [];
+  private readonly dropped: ((error: Error) => void)[] = [];
+
+  readonly readRunState: ReadRunState = (runId, signal) => {
+    this.calls.push(runId);
+    return new Promise<RunStateReply>((resolve, reject) => {
+      this.held.push(resolve);
+      this.dropped.push(reject);
+      signal.addEventListener('abort', () => reject(new Error('aborted')), {
+        once: true,
+      });
+    });
+  };
+
+  /** Whether a call is waiting for an answer. */
+  get waiting(): boolean {
+    return this.held.length > 0;
+  }
+
+  /** Answers the oldest call with the state of the run. */
+  answer(state: RunState): void {
+    const resolve = this.held.shift();
+    this.dropped.shift();
+    if (!resolve) throw new Error('No call is waiting.');
+    resolve({ ok: true, state });
+  }
+
+  /** Answers the oldest call with the status and sentence of a refusal. */
+  refuse(status: number, message: string): void {
+    const resolve = this.held.shift();
+    this.dropped.shift();
+    if (!resolve) throw new Error('No call is waiting.');
+    resolve({ ok: false, status, message });
+  }
+
+  /** Fails the oldest call, as a server that is gone does. */
+  drop(): void {
+    const reject = this.dropped.shift();
+    this.held.shift();
+    if (!reject) throw new Error('No call is waiting.');
+    reject(new TypeError('network error'));
+  }
+}
+
+/** The state of a run whose stages are at those states, as `GET /api/runs/{id}` gives it. */
+export function runStateOf(
+  stages: Readonly<Record<string, RunState['stages'][string]>>,
+  over: Partial<RunState> = {},
+): RunState {
+  return {
+    status: 'running',
+    order: Object.keys(stages),
+    stages,
+    exitCode: null,
+    ...over,
+  };
 }
 
 /** One `stage_state` event of a stage that is at work. */

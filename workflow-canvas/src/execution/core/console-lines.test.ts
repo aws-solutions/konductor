@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { consoleEmptyText, DOCK_LINE_LIMIT, dockLines } from './console-lines';
+import {
+  consoleEmptyText,
+  PANEL_LINE_LIMIT,
+  panelLines,
+} from './console-lines';
 import type { FollowedStage } from './run-follow';
 
 function stageOf(count: number, change: Partial<FollowedStage> = {}) {
@@ -43,14 +47,14 @@ describe('consoleEmptyText', () => {
   );
 });
 
-describe('dockLines', () => {
+describe('panelLines', () => {
   it.each([
     ['fewer lines than the limit', 3, 3, false],
-    ['exactly the limit', DOCK_LINE_LIMIT, DOCK_LINE_LIMIT, false],
-    ['more lines than the limit', DOCK_LINE_LIMIT + 5, DOCK_LINE_LIMIT, true],
+    ['exactly the limit', PANEL_LINE_LIMIT, PANEL_LINE_LIMIT, false],
+    ['more lines than the limit', PANEL_LINE_LIMIT + 5, PANEL_LINE_LIMIT, true],
     ['no line at all', 0, 0, false],
   ])('holds the last lines of a stage with %s', (_what, held, kept, cut) => {
-    const { lines, dropped } = dockLines(stageOf(held));
+    const { lines, dropped } = panelLines(stageOf(held));
 
     expect(lines).toHaveLength(kept);
     expect(dropped).toBe(cut);
@@ -58,7 +62,7 @@ describe('dockLines', () => {
   });
 
   it('keeps the newest lines, oldest first', () => {
-    const { lines } = dockLines(stageOf(5), 3);
+    const { lines } = panelLines(stageOf(5), 3);
 
     expect(lines.map((line) => line.text)).toEqual([
       'line 3',
@@ -68,10 +72,10 @@ describe('dockLines', () => {
   });
 
   it('says lines are left out when the run-wide cap already dropped one', () => {
-    expect(dockLines(stageOf(2, { dropped: true })).dropped).toBe(true);
+    expect(panelLines(stageOf(2, { dropped: true })).dropped).toBe(true);
   });
 
   it('holds nothing for a limit of none', () => {
-    expect(dockLines(stageOf(3), 0)).toEqual({ lines: [], dropped: true });
+    expect(panelLines(stageOf(3), 0)).toEqual({ lines: [], dropped: true });
   });
 });

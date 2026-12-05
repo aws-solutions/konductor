@@ -1,49 +1,142 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useMemo, useRef, useState } from 'react';
 import type { WorkflowView } from '../api/types';
-import { ConsoleDock } from './ConsoleDock';
+import { AttentionNotice } from './AttentionNotice';
+import { ChecksCount } from './ChecksCount';
 import { RunDrawing } from './RunDrawing';
-import { RunHistoryList } from './RunHistoryList';
 import { RunProgressStrip } from './RunProgressStrip';
 import { StagePanel, STAGE_PANEL_FIRST_TAB } from './StagePanel';
+import { StagesList } from './StagesList';
 import { runFileNote, shownStage } from './core/run-floor';
 import { stageReported, type FollowedRun } from './core/run-follow';
-import type { RunSummaryRow } from './core/run-history';
 import { withoutStageCount, type RunProgress } from './core/run-progress';
 import { runDrawingSpec } from './core/run-drawing';
 import { stageCheckRows, type CheckRow } from './core/run-checks';
+import type { Attention } from './core/attention';
+import type { StageSpans } from './core/stage-clock';
+import { NO_STAGE_SPANS } from './core/stage-clock';
+import { stageRows } from './core/stage-rows';
 import type { ReasonSentence } from './core/stage-detail';
 import './run-floor.css';
 
-function Stages({
+/** A run whose checks the caller does not pass, as one object for every render. */
+const NO_CHECKS: readonly CheckRow[] = [];
+
+/**
+ * The run as it is followed: the drawing of the recipe down the middle, with
+ * the state and the latest output of each stage on its card, and the Agent
+ * view of one stage down the side. The floor bar above the drawing reads the
+ * file, counts the stages that passed, opens the declared checks and offers
+ * Fit. It takes what it shows and fetches nothing.
+ *
+ * The drawing is the Design drawing without its editing; picking a card in it
+ * opens that stage's Agent view, which comes next in the Tab order. With no
+ * card picked the panel follows the stage at work, so a run is watched
+ * without choosing anything. Runs of one workflow share stage names, so the
+ * pick is dropped whenever `runId` changes. The tab chosen in the panel is
+ * held here, so it stays chosen as the run moves from stage to stage.
+ */
+export function RunFloor({
   workflow,
   harness,
   harnessOfThisRun,
-  runId,
   text,
   workflowOfThisRun,
   run,
-  ended,
-  checks,
+  runId,
+  progress,
+  ended = false,
+  checks = NO_CHECKS,
+  checksFailure,
+  runJoined = false,
+  spans = NO_STAGE_SPANS,
+  nowMs = 0,
+  outputReason,
+  attention,
+  onAttention,
+  focusRequest = 0,
   reasonSentence,
 }: {
+  /**
+   * The workflow to draw this run against: the file kept for a run this page
+   * started, or the file as it is saved now, which `workflowOfThisRun` tells
+   * apart.
+   */
   workflow: WorkflowView;
+  /** The harness that runs the stages. */
   harness: string;
+  /**
+   * Whether `harness` is the one this run used. With `false` it is the
+   * current setting, which the panel says, since the harness of that run
+   * could not be read. Every caller says which it is: a default of true
+   * would make a caller that forgot the flag claim the run's own harness.
+   */
   harnessOfThisRun: boolean;
-  runId: string | undefined;
+  /** The text of the saved file, for the YAML of the picked stage. */
   text: string;
+  /**
+   * Whether `workflow` and `text` are the file this run was started from,
+   * which holds for a run this page started itself. With `false` the floor
+   * and the panel say the keys are the file as it is saved now, and the bar
+   * drops any count of that file's stages. Every caller says which it is,
+   * for the same reason as `harnessOfThisRun`.
+   */
   workflowOfThisRun: boolean;
+  /** The run as `applyRunEvents` keeps it, or `undefined` before there is one. */
   run: FollowedRun | undefined;
-  ended: boolean;
-  checks: readonly CheckRow[];
+  /**
+   * The id of the run `run` holds the events of. The picked stage is dropped
+   * when it changes, so a pick of one run does not carry into the next.
+   */
+  runId: string | undefined;
+  /** How far the run has got, from `runProgress`. */
+  progress: RunProgress | undefined;
+  /**
+   * The run is over although no `run_finished` event said how it ended, as
+   * the follower can report. Nothing is then shown as still at work.
+   */
+  ended?: boolean;
+  /**
+   * The checks the run reports, for the count on the floor bar and for the
+   * ones a picked stage's `done_when` waits for. A view with none shows no
+   * count.
+   */
+  checks?: readonly CheckRow[];
+  /** Why the states of those checks could not be read, if that happened. */
+  checksFailure?: string | undefined;
+  /**
+   * Whether the page joined the run rather than starting it, so its stage
+   * times are counted from the join.
+   */
+  runJoined?: boolean;
+  /** What the page watched of each stage, from `useStageClock`. */
+  spans?: StageSpans;
+  /** The time the elapsed figures are read against, in milliseconds. */
+  nowMs?: number;
+  /**
+   * Why no output of a stage is reported at all, on a server that reports
+   * none. The Agent view says it in place of the output box's notes.
+   */
+  outputReason?: string | undefined;
+  /**
+   * What the run is waiting for the person to do, when it is waiting. The
+   * stage it names takes the ribbon on its card and the first row of the
+   * Stages list, and the notice in the floor bar says it.
+   */
+  attention?: Attention | undefined;
+  /** Opens what answers that, which the notice's button asks for. */
+  onAttention?: () => void;
+  /**
+   * A changed non-zero value takes the keyboard to the heading of the stage
+   * on show. The Run view asks for that when a run starts.
+   */
+  focusRequest?: number;
   reasonSentence: ReasonSentence;
 }) {
   const [picked, setPicked] = useState<string>();
-  // The chosen tab is held here, above the key of the panel below: with no
-  // stage picked the panel follows the stage at work, so a tab held inside it
-  // would drop back to Agent every time the run moved on, and someone who
-  // opened Console to watch a live run would have to choose it again at each
-  // stage.
+  // The chosen tab is held here, above the panel: with no stage picked the
+  // panel follows the stage at work, so someone who opened YAML to read a
+  // stage would otherwise have to choose it again at each stage.
   const [tab, setTab] = useState(STAGE_PANEL_FIRST_TAB);
   // Runs of one workflow share stage names, so a pick of one run must not
   // carry into the next. The pick is dropped here rather than by keying this
@@ -70,25 +163,99 @@ function Stages({
       runDrawingSpec(workflow, run, {
         runFinished,
         ofThisRun: workflowOfThisRun,
+        outputUnreported: outputReason !== undefined,
+        attention,
       }),
-    [workflow, run, runFinished, workflowOfThisRun],
+    [workflow, run, runFinished, workflowOfThisRun, outputReason, attention],
   );
+  // The rows of the Stages list. They are the stages of the recipe, with
+  // whatever the run says of each, so the list stands before a run too: a
+  // start the server refused leaves no run and still has a stage waiting.
+  const rows = useMemo(
+    () =>
+      stageRows(workflow.stages, run, {
+        runFinished,
+        ofThisRun: workflowOfThisRun,
+        spans,
+        nowMs,
+        attention,
+        outputUnreported: outputReason !== undefined,
+      }),
+    [
+      outputReason,
+      workflow.stages,
+      run,
+      runFinished,
+      workflowOfThisRun,
+      spans,
+      nowMs,
+      attention,
+    ],
+  );
+  const fileNote = runFileNote(run, workflowOfThisRun);
   return (
-    <>
-      <div className="wf-floor-stages">
+    <div className="wf-floor">
+      <div className="wf-floor-drawing">
         <RunDrawing
           spec={spec}
           harness={harness}
           picked={shown?.name}
           onPick={setPicked}
+          floorControls={
+            <ChecksCount checks={checks} failure={checksFailure} />
+          }
+          floorBelow={
+            <>
+              {/* What the run waits for goes in the flow of the bar, above
+                  the drawing: nothing of the drawing is ever under it. */}
+              <AttentionNotice
+                attention={attention}
+                onAct={onAttention ?? (() => undefined)}
+              />
+              {progress && (
+                <RunProgressStrip
+                  bare
+                  progress={
+                    workflowOfThisRun ? progress : withoutStageCount(progress)
+                  }
+                />
+              )}
+            </>
+          }
         />
+      </div>
+      <div className="wf-floor-side">
+        {fileNote !== undefined && (
+          <p className="wf-floor-note" data-testid="run-file-note">
+            {fileNote}
+          </p>
+        )}
         {run === undefined ? (
-          <p className="wf-floor-note">No run yet.</p>
+          // No run to open a panel on, so the side holds the list of the
+          // recipe's stages: before a run it says so on every row, and a
+          // start the run never got past still marks the stage it waits at.
+          <section className="wf-floor-stages" data-testid="run-stages-only">
+            <p className="wf-floor-stages-title">Stages</p>
+            {/* No run, so nothing a pick could open: the rows are there to
+                read. The waiting row is the one with somewhere to go, and it
+                goes where the notice's button goes. */}
+            <StagesList
+              rows={rows}
+              picked={undefined}
+              {...(onAttention ? { onAttention } : {})}
+              label="Stages of this recipe"
+            />
+          </section>
         ) : shown === undefined ? (
           <p className="wf-floor-note">This run has no stages.</p>
         ) : (
           <StagePanel
-            key={shown.name}
+            // Not keyed on the stage: remounting it on a pick, or as the run
+            // moved on, destroyed the control the person was on, such as the
+            // Stages row just pressed, and replayed the start's focus request
+            // onto the new heading. What each stage needs reset, its boxes
+            // reset themselves: `HarnessOutput` its follow and scroll, and
+            // the YAML tab its scroll.
             stage={shown}
             workflow={workflow}
             harness={harness}
@@ -96,134 +263,22 @@ function Stages({
             text={text}
             ofThisRun={workflowOfThisRun}
             reported={shownReported}
+            runId={runId}
             runFinished={runFinished}
+            outputReason={outputReason}
             checks={stageCheckRows(shown.name, checks)}
             reasonSentence={reasonSentence}
+            runJoined={runJoined}
+            spans={spans}
+            nowMs={nowMs}
+            rows={rows}
+            onPick={setPicked}
+            focusRequest={focusRequest}
             tab={tab}
             onTab={setTab}
           />
         )}
       </div>
-      {shown && (
-        <ConsoleDock stage={shown} runId={runId} runFinished={runFinished} />
-      )}
-    </>
-  );
-}
-
-/** A run whose checks the caller does not pass, as one object for every render. */
-const NO_CHECKS: readonly CheckRow[] = [];
-
-/**
- * The run as it is followed: how far it has got across the top, the drawing
- * of the workflow with the state of each stage on its card, the detail and
- * console of the stage that is picked, and the past runs at the side. It
- * takes what it shows and fetches nothing. The drawing is the Design drawing
- * without its editing; picking a card in it opens that stage's panel, which
- * comes next in the Tab order. Runs of one workflow share stage names, so the
- * pick is dropped whenever `runId` changes. The tab chosen in the panel is
- * held here, so it stays chosen as the run moves from stage to stage.
- */
-export function RunFloor({
-  workflow,
-  harness,
-  harnessOfThisRun,
-  text,
-  workflowOfThisRun,
-  run,
-  runId,
-  progress,
-  history,
-  ended = false,
-  checks = NO_CHECKS,
-  reasonSentence,
-}: {
-  /**
-   * The workflow to draw this run against: the file kept for a run this page
-   * started, or the file as it is saved now, which `workflowOfThisRun` tells
-   * apart.
-   */
-  workflow: WorkflowView;
-  /** The harness that runs the stages. */
-  harness: string;
-  /**
-   * Whether `harness` is the one this run used. With `false` it is the
-   * current setting, which the panel says, since the harness of that run
-   * could not be read. Every caller says which it is: a default of true
-   * would make a caller that forgot the flag claim the run's own harness.
-   */
-  harnessOfThisRun: boolean;
-  /** The text of the saved file, for the YAML of the picked stage. */
-  text: string;
-  /**
-   * Whether `workflow` and `text` are the file this run was started from,
-   * which holds for a run this page started itself. With `false` the floor
-   * and the panel say the keys are the file as it is saved now, and the
-   * strip drops any count of that file's stages. Every caller says which it
-   * is, for the same reason as `harnessOfThisRun`.
-   */
-  workflowOfThisRun: boolean;
-  /** The run as `applyRunEvents` keeps it, or `undefined` before there is one. */
-  run: FollowedRun | undefined;
-  /**
-   * The id of the run `run` holds the events of. The picked stage is dropped
-   * when it changes, so a pick of one run does not carry into the next.
-   */
-  runId: string | undefined;
-  /** How far the run has got, from `runProgress`. */
-  progress: RunProgress | undefined;
-  /**
-   * The past runs, as `GET /api/runs` lists them, for the column beside the
-   * drawing. Without it that column is left out, as the Runs place does,
-   * where the list is the place itself.
-   */
-  history?: readonly RunSummaryRow[];
-  /**
-   * The run is over although no `run_finished` event said how it ended, as
-   * the follower can report. Nothing is then shown as still at work.
-   */
-  ended?: boolean;
-  /**
-   * The checks the run reports, so the picked stage shows the ones its
-   * `done_when` waits for. A view with none shows no mark.
-   */
-  checks?: readonly CheckRow[];
-  reasonSentence: ReasonSentence;
-}) {
-  const fileNote = runFileNote(run, workflowOfThisRun);
-  return (
-    <div className="wf-floor">
-      <div className="wf-floor-main">
-        {progress && (
-          <RunProgressStrip
-            progress={
-              workflowOfThisRun ? progress : withoutStageCount(progress)
-            }
-          />
-        )}
-        {fileNote !== undefined && (
-          <p className="wf-floor-note" data-testid="run-file-note">
-            {fileNote}
-          </p>
-        )}
-        <Stages
-          workflow={workflow}
-          runId={runId}
-          harness={harness}
-          harnessOfThisRun={harnessOfThisRun}
-          text={text}
-          workflowOfThisRun={workflowOfThisRun}
-          run={run}
-          ended={ended}
-          checks={checks}
-          reasonSentence={reasonSentence}
-        />
-      </div>
-      {history !== undefined && (
-        <div className="wf-floor-side">
-          <RunHistoryList runs={history} />
-        </div>
-      )}
     </div>
   );
 }

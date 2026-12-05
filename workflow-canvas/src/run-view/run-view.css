@@ -1,0 +1,11 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/*
+ * The Run view. It names no colour: the one line it styles takes the muted
+ * text of the page, which the Cloudscape theme sets from the palette.
+ */
+.wf-run-inputs-note {
+  margin: 0;
+  color: var(--wf-color-text-muted);
+  font-size: 13px;
+}

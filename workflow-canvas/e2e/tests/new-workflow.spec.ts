@@ -132,7 +132,7 @@ test('keeps New recipe unavailable while a run is active', async ({
     finished: false,
   });
   await canvas.selectTab('Run');
-  await canvas.runButton.click();
+  await canvas.startRun();
   await expect(canvas.runStatus).toContainText('Running draft.');
 
   await canvas.page.getByRole('button', { name: 'Library' }).click();

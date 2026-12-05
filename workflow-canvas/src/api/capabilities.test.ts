@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: Apache-2.0
+import { describe, expect, it } from 'vitest';
+import {
+  CREATE_UNAVAILABLE,
+  LIBRARY_UNAVAILABLE,
+  LIVE_OUTPUT_UNAVAILABLE,
+  createReasonOf,
+  libraryReasonsOf,
+  liveOutputReasonOf,
+  serves,
+} from './capabilities';
+
+/** What the Rust server of this release lists. */
+const REAL_SERVER = [
+  'createSession',
+  'getWorkflow',
+  'saveWorkflow',
+  'checkWorkflow',
+  'startRun',
+  'getRun',
+  'listAgents',
+  'listRuns',
+];
+
+const EVERY_OPERATION = [
+  ...REAL_SERVER,
+  'getRunEvents',
+  'listLibrary',
+  'getLibraryWorkflow',
+  'copyLibraryWorkflow',
+  'createWorkflow',
+];
+
+describe('serves', () => {
+  it('reads a listed operation as served and an unlisted one as not', () => {
+    expect(serves(REAL_SERVER, 'getRun')).toBe(true);
+    expect(serves(REAL_SERVER, 'listLibrary')).toBe(false);
+  });
+
+  it('counts a session that lists nothing as serving everything', () => {
+    expect(serves(undefined, 'listLibrary')).toBe(true);
+    expect(serves(undefined, 'anOperationNoVersionHas')).toBe(true);
+  });
+
+  it('counts a session that lists nothing at all as serving nothing', () => {
+    expect(serves([], 'getRun')).toBe(false);
+  });
+});
+
+describe('libraryReasonsOf', () => {
+  it('gives no reason when the server serves every library operation', () => {
+    expect(libraryReasonsOf(EVERY_OPERATION)).toBeUndefined();
+    expect(libraryReasonsOf(undefined)).toBeUndefined();
+  });
+
+  it('names the list, the open and the copy for a server with no library', () => {
+    expect(libraryReasonsOf(REAL_SERVER)).toEqual({
+      list: LIBRARY_UNAVAILABLE,
+      open: LIBRARY_UNAVAILABLE,
+      copy: LIBRARY_UNAVAILABLE,
+    });
+  });
+
+  it('names only the parts the server leaves out', () => {
+    const listOnly = EVERY_OPERATION.filter(
+      (one) => one !== 'getLibraryWorkflow' && one !== 'copyLibraryWorkflow',
+    );
+    expect(libraryReasonsOf(listOnly)).toEqual({
+      open: LIBRARY_UNAVAILABLE,
+      copy: LIBRARY_UNAVAILABLE,
+    });
+  });
+});
+
+describe('createReasonOf', () => {
+  it('gives the reason only when createWorkflow is not served', () => {
+    expect(createReasonOf(EVERY_OPERATION)).toBeUndefined();
+    expect(createReasonOf(REAL_SERVER)).toBe(CREATE_UNAVAILABLE);
+  });
+});
+
+describe('liveOutputReasonOf', () => {
+  it('gives the reason only when getRunEvents is not served', () => {
+    expect(liveOutputReasonOf(EVERY_OPERATION)).toBeUndefined();
+    expect(liveOutputReasonOf(REAL_SERVER)).toBe(LIVE_OUTPUT_UNAVAILABLE);
+  });
+});

@@ -108,6 +108,8 @@ reference.
   which lists 10 of the 13 operations. A run's state document keeps its `goal`, so `flow run --json`
   prints it too, and a run folder is made with mode 0700 and its `state.json` with 0600; a document from before reads
   with an empty goal.
+- The workflow canvas reads the session's `capabilities` and greys the Library and New recipe with a plain reason on a server that does not serve them, instead of showing its 404.
+- The Run view follows a run by reading `GET /api/runs/{id}` on a server that does not serve the event stream, so stage states and the end of the run still show.
 - Each run folder holds `events.jsonl`, a log of its stage changes and its end, and `konductor flow view` serves it
   with the console lines of `kiro-cli` and fake sessions through `GET /api/runs/{id}/events`, a long poll that the
   page follows. Lines are kept in memory for up to 60 seconds after a run ends, for at most 4 finished runs, and are never written to disk.

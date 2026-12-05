@@ -65,7 +65,7 @@ describe('PageHeaderActions, the Run control', () => {
     expect(onView).toHaveBeenCalledWith('execution');
   });
 
-  it('is not offered while the Run view is the one shown', () => {
+  it('is not offered while the Run view is the one shown, which has its own', () => {
     drawHeader({ active: 'execution' });
 
     expect(screen.queryByRole('button', { name: /^Run/ })).toBeNull();
@@ -73,18 +73,22 @@ describe('PageHeaderActions, the Run control', () => {
   });
 });
 
-describe('PageHeaderActions, the run count', () => {
-  it('counts the stages that passed out of all the run has', () => {
-    drawHeader({ active: 'execution', tally: { passed: 2, total: 5 } });
+describe('PageHeaderActions, the controls of the Run view', () => {
+  it('shows them while the Run view is the one on show', () => {
+    drawHeader({
+      active: 'execution',
+      runControls: <button type="button">Run this</button>,
+    });
 
-    expect(screen.getByTestId('run-tally').textContent).toBe(
-      '2/5stages passed',
-    );
+    expect(screen.getByRole('button', { name: 'Run this' })).toBeTruthy();
   });
 
-  it('shows no count for a run with none of its own', () => {
-    drawHeader({ active: 'execution' });
+  it('leaves them out while Design is the view on show', () => {
+    drawHeader({
+      active: 'designer',
+      runControls: <button type="button">Run this</button>,
+    });
 
-    expect(screen.queryByTestId('run-tally')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Run this' })).toBeNull();
   });
 });
