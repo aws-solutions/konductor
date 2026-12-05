@@ -2880,12 +2880,12 @@ mod tests {
         perms.set_mode(0o000);
         fs::set_permissions(&bin_dir, perms).unwrap();
 
-        let index = Index::new(vec![IndexEntry {
-            target_dir: canonical,
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: index::IndexEntryStatus::Complete,
-        }]);
+        let index = Index::new(vec![IndexEntry::new(
+            canonical,
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            index::IndexEntryStatus::Complete,
+        )]);
         let code = dispatch_target(
             &index,
             target.to_str().unwrap(),
@@ -2936,12 +2936,12 @@ mod tests {
         fs::create_dir_all(bin_links_path.parent().unwrap()).unwrap();
         fs::write(&bin_links_path, b"not valid json").unwrap();
 
-        let index = Index::new(vec![IndexEntry {
-            target_dir: canonical,
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: index::IndexEntryStatus::Complete,
-        }]);
+        let index = Index::new(vec![IndexEntry::new(
+            canonical,
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            index::IndexEntryStatus::Complete,
+        )]);
         let code = dispatch_target(
             &index,
             target.to_str().unwrap(),
@@ -2986,12 +2986,12 @@ mod tests {
             vec![(".kiro/agents/a.json", b"{}", Provenance::Created, None)],
         );
         let canonical = index::canonicalize_target_dir(&home).unwrap();
-        index::write_index(IndexEntry {
-            target_dir: canonical.clone(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: index::IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            canonical.clone(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            index::IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         bin_link::ensure_bin_link(&canonical, "2026-01-15T09:30:00Z").unwrap();
@@ -4024,18 +4024,18 @@ mod tests {
     #[test]
     fn format_other_tracked_installs_lists_everything_when_resolved_home_matches_none() {
         let index = Index::new(vec![
-            IndexEntry {
-                target_dir: "/tracked/a".to_string(),
-                strategies: vec!["kiro-cli-v2".to_string()],
-                installed_at: "2026-01-15T09:30:00Z".to_string(),
-                status: index::IndexEntryStatus::Complete,
-            },
-            IndexEntry {
-                target_dir: "/tracked/b".to_string(),
-                strategies: vec!["kiro-cli-v2".to_string()],
-                installed_at: "2026-01-15T09:30:00Z".to_string(),
-                status: index::IndexEntryStatus::Complete,
-            },
+            IndexEntry::new(
+                "/tracked/a".to_string(),
+                vec!["kiro-cli-v2".to_string()],
+                "2026-01-15T09:30:00Z".to_string(),
+                index::IndexEntryStatus::Complete,
+            ),
+            IndexEntry::new(
+                "/tracked/b".to_string(),
+                vec!["kiro-cli-v2".to_string()],
+                "2026-01-15T09:30:00Z".to_string(),
+                index::IndexEntryStatus::Complete,
+            ),
         ]);
         let listing = format_other_tracked_installs(&index, "/not/tracked/at/all")
             .expect("2+ tracked installs must produce a listing when none of them match");
@@ -4046,12 +4046,12 @@ mod tests {
     #[test]
     fn dispatch_target_no_match_is_usage_error() {
         let home = scratch_home("target-no-match");
-        let index = Index::new(vec![IndexEntry {
-            target_dir: "/does/not/match".to_string(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: index::IndexEntryStatus::Complete,
-        }]);
+        let index = Index::new(vec![IndexEntry::new(
+            "/does/not/match".to_string(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            index::IndexEntryStatus::Complete,
+        )]);
         let code = dispatch_target(
             &index,
             home.to_str().unwrap(),
@@ -4073,12 +4073,12 @@ mod tests {
             vec![(".kiro/agents/a.json", b"{}", Provenance::Created, None)],
         );
         let canonical = index::canonicalize_target_dir(&target).unwrap();
-        let index = Index::new(vec![IndexEntry {
-            target_dir: canonical.clone(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: index::IndexEntryStatus::Complete,
-        }]);
+        let index = Index::new(vec![IndexEntry::new(
+            canonical.clone(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            index::IndexEntryStatus::Complete,
+        )]);
         let code = dispatch_target(
             &index,
             target.to_str().unwrap(),
@@ -4114,12 +4114,12 @@ mod tests {
         fs::remove_dir_all(&target).unwrap();
         assert!(index::canonicalize_target_dir(&target).is_err());
 
-        let idx = Index::new(vec![IndexEntry {
-            target_dir: canonical.clone(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: index::IndexEntryStatus::Complete,
-        }]);
+        let idx = Index::new(vec![IndexEntry::new(
+            canonical.clone(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            index::IndexEntryStatus::Complete,
+        )]);
         // Pass the ALREADY-canonical string as --target (mirrors a user
         // re-running uninstall with the same path they installed to,
         // which has since been deleted) -- the fallback's verbatim-match
@@ -4140,12 +4140,12 @@ mod tests {
     fn dispatch_target_nonexistent_and_unrelated_path_is_still_usage_error() {
         let target = scratch_home("unrelated-tracked");
         let canonical = index::canonicalize_target_dir(&target).unwrap();
-        let idx = Index::new(vec![IndexEntry {
-            target_dir: canonical,
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: index::IndexEntryStatus::Complete,
-        }]);
+        let idx = Index::new(vec![IndexEntry::new(
+            canonical,
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            index::IndexEntryStatus::Complete,
+        )]);
         let code = dispatch_target(
             &idx,
             "/definitely/does/not/exist/and/is/not/tracked",
@@ -4184,19 +4184,19 @@ mod tests {
         .unwrap();
         let bad_canonical = index::canonicalize_target_dir(&bad).unwrap();
 
-        index::write_index(IndexEntry {
-            target_dir: good_canonical.clone(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: index::IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            good_canonical.clone(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            index::IndexEntryStatus::Complete,
+        ))
         .unwrap();
-        index::write_index(IndexEntry {
-            target_dir: bad_canonical,
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: index::IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            bad_canonical,
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            index::IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         let code = dispatch_uninstall(None, true, None, false, false, ColorMode::disabled());
@@ -4251,19 +4251,19 @@ mod tests {
         let mismatched_file = mismatched.join(".claude/agents/a.md");
         assert!(mismatched_file.exists());
 
-        index::write_index(IndexEntry {
-            target_dir: matching_canonical,
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: index::IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            matching_canonical,
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            index::IndexEntryStatus::Complete,
+        ))
         .unwrap();
-        index::write_index(IndexEntry {
-            target_dir: mismatched_canonical,
-            strategies: vec!["claude".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: index::IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            mismatched_canonical,
+            vec!["claude".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            index::IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         let code = dispatch_uninstall(
@@ -4376,12 +4376,12 @@ mod tests {
         )
         .unwrap();
         let canonical = index::canonicalize_target_dir(&target).unwrap();
-        let index = Index::new(vec![IndexEntry {
-            target_dir: canonical.clone(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: index::IndexEntryStatus::Complete,
-        }]);
+        let index = Index::new(vec![IndexEntry::new(
+            canonical.clone(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            index::IndexEntryStatus::Complete,
+        )]);
         let code = dispatch_target(
             &index,
             target.to_str().unwrap(),
@@ -4417,12 +4417,12 @@ mod tests {
             vec![(".kiro/agents/a.json", b"{}", Provenance::Created, None)],
         );
         let canonical = index::canonicalize_target_dir(&target).unwrap();
-        index::write_index(IndexEntry {
-            target_dir: canonical,
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: index::IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            canonical,
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            index::IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         let code = dispatch_uninstall(None, false, None, false, false, ColorMode::disabled());
@@ -4453,19 +4453,19 @@ mod tests {
         );
         let canonical_a = index::canonicalize_target_dir(&target_a).unwrap();
         let canonical_b = index::canonicalize_target_dir(&target_b).unwrap();
-        index::write_index(IndexEntry {
-            target_dir: canonical_a.clone(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: index::IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            canonical_a.clone(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            index::IndexEntryStatus::Complete,
+        ))
         .unwrap();
-        index::write_index(IndexEntry {
-            target_dir: canonical_b.clone(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: index::IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            canonical_b.clone(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            index::IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         let code = dispatch_uninstall(None, false, None, false, false, ColorMode::disabled());
@@ -4507,18 +4507,18 @@ mod tests {
     #[test]
     fn report_ambiguous_targets_names_every_tracked_install() {
         let entries = vec![
-            IndexEntry {
-                target_dir: "/tracked/a".to_string(),
-                strategies: vec!["kiro-cli-v2".to_string()],
-                installed_at: "2026-01-15T09:30:00Z".to_string(),
-                status: index::IndexEntryStatus::Complete,
-            },
-            IndexEntry {
-                target_dir: "/tracked/b".to_string(),
-                strategies: vec!["kiro-cli-v2".to_string()],
-                installed_at: "2026-01-15T09:30:00Z".to_string(),
-                status: index::IndexEntryStatus::Complete,
-            },
+            IndexEntry::new(
+                "/tracked/a".to_string(),
+                vec!["kiro-cli-v2".to_string()],
+                "2026-01-15T09:30:00Z".to_string(),
+                index::IndexEntryStatus::Complete,
+            ),
+            IndexEntry::new(
+                "/tracked/b".to_string(),
+                vec!["kiro-cli-v2".to_string()],
+                "2026-01-15T09:30:00Z".to_string(),
+                index::IndexEntryStatus::Complete,
+            ),
         ];
 
         let message = build_ambiguous_targets_message(&entries);
@@ -4561,19 +4561,19 @@ mod tests {
         );
         let canonical_a = index::canonicalize_target_dir(&target_a).unwrap();
         let canonical_b = index::canonicalize_target_dir(&target_b).unwrap();
-        index::write_index(IndexEntry {
-            target_dir: canonical_a,
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: index::IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            canonical_a,
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            index::IndexEntryStatus::Complete,
+        ))
         .unwrap();
-        index::write_index(IndexEntry {
-            target_dir: canonical_b,
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: index::IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            canonical_b,
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            index::IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         let code = dispatch_uninstall(None, true, None, false, false, ColorMode::disabled());
@@ -4597,12 +4597,12 @@ mod tests {
             vec![(".kiro/agents/a.json", b"{}", Provenance::Created, None)],
         );
         let canonical = index::canonicalize_target_dir(&target).unwrap();
-        let index = Index::new(vec![IndexEntry {
-            target_dir: canonical,
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: index::IndexEntryStatus::Complete,
-        }]);
+        let index = Index::new(vec![IndexEntry::new(
+            canonical,
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            index::IndexEntryStatus::Complete,
+        )]);
         let code = dispatch_target(
             &index,
             target.to_str().unwrap(),
@@ -4722,12 +4722,12 @@ mod tests {
             vec![(".claude/agents/a.md", b"body", Provenance::Created)],
         );
         let canonical = index::canonicalize_target_dir(&target).unwrap();
-        index::write_index(index::IndexEntry {
-            target_dir: canonical.clone(),
-            strategies: vec!["kiro-cli-v2".to_string(), "claude".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: index::IndexEntryStatus::Complete,
-        })
+        index::write_index(index::IndexEntry::new(
+            canonical.clone(),
+            vec!["kiro-cli-v2".to_string(), "claude".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            index::IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         uninstall_one(&canonical, Some("kiro-cli-v2"), true, false).unwrap();
@@ -5159,18 +5159,18 @@ mod tests {
         );
         let stale_target = scratch_home("batch-stale");
         let index = Index::new(vec![
-            IndexEntry {
-                target_dir: index::canonicalize_target_dir(&real_target).unwrap(),
-                strategies: vec!["kiro-cli-v2".to_string()],
-                installed_at: "2026-01-15T09:30:00Z".to_string(),
-                status: index::IndexEntryStatus::Complete,
-            },
-            IndexEntry {
-                target_dir: index::canonicalize_target_dir(&stale_target).unwrap(),
-                strategies: vec!["kiro-cli-v2".to_string()],
-                installed_at: "2026-01-15T09:30:00Z".to_string(),
-                status: index::IndexEntryStatus::Complete,
-            },
+            IndexEntry::new(
+                index::canonicalize_target_dir(&real_target).unwrap(),
+                vec!["kiro-cli-v2".to_string()],
+                "2026-01-15T09:30:00Z".to_string(),
+                index::IndexEntryStatus::Complete,
+            ),
+            IndexEntry::new(
+                index::canonicalize_target_dir(&stale_target).unwrap(),
+                vec!["kiro-cli-v2".to_string()],
+                "2026-01-15T09:30:00Z".to_string(),
+                index::IndexEntryStatus::Complete,
+            ),
         ]);
         let code = dispatch_all(&index, None, false, false, ColorMode::disabled());
         assert_eq!(
@@ -5231,18 +5231,18 @@ mod tests {
         fs::set_permissions(&bin_dir, perms).unwrap();
 
         let index = Index::new(vec![
-            IndexEntry {
-                target_dir: index::canonicalize_target_dir(&clean_target).unwrap(),
-                strategies: vec!["kiro-cli-v2".to_string()],
-                installed_at: "2026-01-15T09:30:00Z".to_string(),
-                status: index::IndexEntryStatus::Complete,
-            },
-            IndexEntry {
-                target_dir: canonical_warning,
-                strategies: vec!["kiro-cli-v2".to_string()],
-                installed_at: "2026-01-15T09:30:00Z".to_string(),
-                status: index::IndexEntryStatus::Complete,
-            },
+            IndexEntry::new(
+                index::canonicalize_target_dir(&clean_target).unwrap(),
+                vec!["kiro-cli-v2".to_string()],
+                "2026-01-15T09:30:00Z".to_string(),
+                index::IndexEntryStatus::Complete,
+            ),
+            IndexEntry::new(
+                canonical_warning,
+                vec!["kiro-cli-v2".to_string()],
+                "2026-01-15T09:30:00Z".to_string(),
+                index::IndexEntryStatus::Complete,
+            ),
         ]);
         let code = dispatch_all(&index, None, false, false, ColorMode::disabled());
 
@@ -5314,18 +5314,18 @@ mod tests {
         fs::write(&failing_manifest_path, b"not json").unwrap();
 
         let index = Index::new(vec![
-            IndexEntry {
-                target_dir: canonical_warning,
-                strategies: vec!["kiro-cli-v2".to_string()],
-                installed_at: "2026-01-15T09:30:00Z".to_string(),
-                status: index::IndexEntryStatus::Complete,
-            },
-            IndexEntry {
-                target_dir: index::canonicalize_target_dir(&failing_target).unwrap(),
-                strategies: vec!["kiro-cli-v2".to_string()],
-                installed_at: "2026-01-15T09:30:00Z".to_string(),
-                status: index::IndexEntryStatus::Complete,
-            },
+            IndexEntry::new(
+                canonical_warning,
+                vec!["kiro-cli-v2".to_string()],
+                "2026-01-15T09:30:00Z".to_string(),
+                index::IndexEntryStatus::Complete,
+            ),
+            IndexEntry::new(
+                index::canonicalize_target_dir(&failing_target).unwrap(),
+                vec!["kiro-cli-v2".to_string()],
+                "2026-01-15T09:30:00Z".to_string(),
+                index::IndexEntryStatus::Complete,
+            ),
         ]);
         let code = dispatch_all(&index, None, false, false, ColorMode::disabled());
 
@@ -5346,18 +5346,18 @@ mod tests {
     #[test]
     fn dispatch_uninstall_rejects_corrupted_index_with_duplicate_target_dir() {
         let index = Index::new(vec![
-            IndexEntry {
-                target_dir: "/tmp/dup-target".to_string(),
-                strategies: vec!["kiro-cli-v2".to_string()],
-                installed_at: "2026-01-15T09:30:00Z".to_string(),
-                status: index::IndexEntryStatus::Complete,
-            },
-            IndexEntry {
-                target_dir: "/tmp/dup-target".to_string(),
-                strategies: vec!["kiro-cli-v2".to_string()],
-                installed_at: "2026-01-16T09:30:00Z".to_string(),
-                status: index::IndexEntryStatus::Complete,
-            },
+            IndexEntry::new(
+                "/tmp/dup-target".to_string(),
+                vec!["kiro-cli-v2".to_string()],
+                "2026-01-15T09:30:00Z".to_string(),
+                index::IndexEntryStatus::Complete,
+            ),
+            IndexEntry::new(
+                "/tmp/dup-target".to_string(),
+                vec!["kiro-cli-v2".to_string()],
+                "2026-01-16T09:30:00Z".to_string(),
+                index::IndexEntryStatus::Complete,
+            ),
         ]);
         let duplicates = index::duplicate_target_dirs(&index.installs);
         assert_eq!(duplicates, vec!["/tmp/dup-target".to_string()]);
@@ -5792,12 +5792,12 @@ mod tests {
         )
         .unwrap();
         let canonical = index::canonicalize_target_dir(&target).unwrap();
-        index::write_index(IndexEntry {
-            target_dir: canonical.clone(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: index::IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            canonical.clone(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            index::IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         let err = uninstall_one(&canonical, None, true, false)
@@ -5852,12 +5852,12 @@ mod tests {
     #[test]
     fn dispatch_target_no_match_error_message_is_json_consistent() {
         let home = scratch_home("target-no-match-json");
-        let index = Index::new(vec![IndexEntry {
-            target_dir: "/does/not/match".to_string(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: index::IndexEntryStatus::Complete,
-        }]);
+        let index = Index::new(vec![IndexEntry::new(
+            "/does/not/match".to_string(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            index::IndexEntryStatus::Complete,
+        )]);
 
         // Mirrors dispatch_target's own resolved_display computation
         // for a target that DOES canonicalize (home exists) but matches
@@ -5913,12 +5913,12 @@ mod tests {
         )
         .unwrap();
         let canonical = index::canonicalize_target_dir(&target).unwrap();
-        let index = Index::new(vec![IndexEntry {
-            target_dir: canonical.clone(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: index::IndexEntryStatus::Complete,
-        }]);
+        let index = Index::new(vec![IndexEntry::new(
+            canonical.clone(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            index::IndexEntryStatus::Complete,
+        )]);
 
         let err = uninstall_one(&canonical, None, true, false)
             .expect_err("unsupported schema_version must fail");
@@ -5962,12 +5962,12 @@ mod tests {
             vec![(".kiro/agents/a.json", b"{}", Provenance::Created, None)],
         );
         let canonical = index::canonicalize_target_dir(&target).unwrap();
-        index::write_index(IndexEntry {
-            target_dir: canonical.clone(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: index::IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            canonical.clone(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            index::IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         let code = dispatch_uninstall(None, false, None, true, false, ColorMode::disabled());
@@ -6515,12 +6515,12 @@ mod tests {
             vec![(".kiro/agents/a.json", b"{}", Provenance::Created, None)],
         );
         let canonical = index::canonicalize_target_dir(&target).unwrap();
-        index::write_index(IndexEntry {
-            target_dir: canonical,
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: index::IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            canonical,
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            index::IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         let code = dispatch_uninstall(None, false, None, false, true, ColorMode::disabled());
