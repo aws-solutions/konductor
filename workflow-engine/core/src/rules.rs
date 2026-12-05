@@ -6,22 +6,108 @@ use crate::limits::MAX_FILE_BYTES;
 /// Stage names that the canvas uses as graph markers.
 pub const RESERVED_STAGE_NAMES: [&str; 4] = ["start", "end", "run", "halt"];
 
-/// The name pattern as a regular expression that the whole value matches. [`is_name`] checks the same rule.
-pub const NAME_PATTERN: &str = "^[a-z0-9][a-z0-9-]{0,63}$";
+/// A set of ASCII characters, as inclusive ranges. A single character is a range of one.
+type Class = &'static [(u8, u8)];
 
-/// The text of a name pattern, for messages.
-pub const NAME_RULE: &str =
-    "must use lower-case letters, digits and hyphens, start with a letter or digit, and have at most 64 characters";
+const LOWER: (u8, u8) = (b'a', b'z');
+const DIGIT: (u8, u8) = (b'0', b'9');
+
+/// One kind of name: the characters its first and later positions take, its length, and the sentence that a message
+/// uses for it. The pattern sent to a client and the check that [`NameRule::matches`] makes both come from these
+/// fields, so they cannot disagree.
+#[derive(Debug, Clone, Copy)]
+pub struct NameRule {
+    first: Class,
+    rest: Class,
+    /// The most characters a name holds, the first one included.
+    pub max_chars: usize,
+    /// The text of the rule, for messages.
+    pub rule: &'static str,
+}
+
+impl NameRule {
+    /// The rule as a regular expression that the whole value matches, such as `^[a-z0-9][a-z0-9-]{0,63}$`.
+    pub fn pattern(&self) -> String {
+        format!(
+            "^[{}][{}]{{0,{}}}$",
+            class_text(self.first),
+            class_text(self.rest),
+            self.max_chars - 1
+        )
+    }
+
+    /// Whether the whole text is a name of this kind. Every allowed character is ASCII, so a byte is a character.
+    pub fn matches(&self, text: &str) -> bool {
+        let bytes = text.as_bytes();
+        match bytes.split_first() {
+            Some((first, rest)) => {
+                bytes.len() <= self.max_chars
+                    && in_class(self.first, *first)
+                    && rest.iter().all(|b| in_class(self.rest, *b))
+            }
+            None => false,
+        }
+    }
+}
+
+fn in_class(class: Class, byte: u8) -> bool {
+    class
+        .iter()
+        .any(|&(low, high)| (low..=high).contains(&byte))
+}
+
+fn class_text(class: Class) -> String {
+    let mut text = String::new();
+    for &(low, high) in class {
+        text.push(low as char);
+        if low != high {
+            text.push('-');
+            text.push(high as char);
+        }
+    }
+    text
+}
+
+/// A workflow name, a stage name, a check id or an agent id.
+pub const NAME: NameRule = NameRule {
+    first: &[LOWER, DIGIT],
+    rest: &[LOWER, DIGIT, (b'-', b'-')],
+    max_chars: 64,
+    rule: "must use lower-case letters, digits and hyphens, start with a letter or digit, and have at most 64 characters",
+};
+
+/// An output name. It starts with a letter so that a reference can name it and `{1.5}` stays literal text.
+pub const OUTPUT_NAME: NameRule = NameRule {
+    first: &[LOWER],
+    rest: &[LOWER, DIGIT, (b'-', b'-')],
+    max_chars: 64,
+    rule: "must use lower-case letters, digits and hyphens, start with a letter, and have at most 64 characters",
+};
+
+/// A param name. It allows `_`, so `diff_input` and `pr_url` fit.
+pub const PARAM_NAME: NameRule = NameRule {
+    first: &[LOWER],
+    rest: &[LOWER, DIGIT, (b'_', b'_')],
+    max_chars: 64,
+    rule: "must use lower-case letters, digits and underscores, start with a letter, and have at most 64 characters",
+};
+
+/// The text of the [`NAME`] rule, for messages.
+pub const NAME_RULE: &str = NAME.rule;
 
 /// `^[a-z0-9][a-z0-9-]{0,63}$`: workflow names, stage names, check ids and agent ids.
 pub fn is_name(text: &str) -> bool {
-    let mut chars = text.chars();
-    let Some(first) = chars.next() else {
-        return false;
-    };
-    (first.is_ascii_lowercase() || first.is_ascii_digit())
-        && text.len() <= 64
-        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+    NAME.matches(text)
+}
+
+/// `^[a-z][a-z0-9-]{0,63}$`: the name of a stage output.
+pub fn is_output_name(text: &str) -> bool {
+    OUTPUT_NAME.matches(text)
+}
+
+/// `^[a-z][a-z0-9_]{0,63}$`: the name of a param.
+pub fn is_param_name(text: &str) -> bool {
+    PARAM_NAME.matches(text)
 }
 
 /// A stage name that is not one of the canvas markers.
@@ -66,6 +152,11 @@ impl PathProblem {
         }
     }
 }
+
+/// The path rule of the contract's `Path`, as a regular expression that the whole value matches. It states what
+/// [`path_problem`] checks, so a client can test a value before it saves. `tests/rules.rs` holds both to the vectors in
+/// `workflow-canvas/api/corpus/path-vectors.json`, which the stub's pattern is held to as well.
+pub const PATH_PATTERN: &str = r"^(?![A-Za-z]:)(?!/)(?:(?!\.{1,2}(?:/|$))[^\\/\x00-\x1f\x7f-\x9f]+)(?:/(?!\.{1,2}(?:/|$))[^\\/\x00-\x1f\x7f-\x9f]+)*$";
 
 /// The path rules: relative, `/` as the separator, no `..` segment, not absolute.
 pub fn path_problem(path: &str) -> Option<PathProblem> {
