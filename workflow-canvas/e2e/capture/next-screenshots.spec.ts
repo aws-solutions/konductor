@@ -14,6 +14,7 @@ import {
 } from '../support/run-routes';
 import { saveFullPageScreenshot } from '../support/screenshots';
 import { overwriteWorkflow, SAMPLE_TEXT } from '../support/stub-workflow';
+import type { DesignerPage } from '../support/designer-page';
 import type { WorkflowCanvasPage } from '../support/workflow-canvas-page';
 
 // Run with `npm run screenshots`. These save the PNGs of the page views. They
@@ -554,6 +555,76 @@ test('capture the Design view after a save', async ({ designer }) => {
   await designer.expectStatus('Saved');
 
   await saveFullPageScreenshot(designer.page, 'next-design-saved');
+});
+
+// Undo, delete and the run-order arrows. Each capture that edits waits for the
+// flow check to settle, so its pill is the same on every run. Picking an arrow
+// edits nothing, so that capture reads Not checked yet.
+const settled = (designer: DesignerPage) =>
+  expect(designer.page.getByTestId('floor-bar')).toContainText('Flow valid');
+
+const stageCard = (designer: DesignerPage, name: string) =>
+  designer.graph.locator('.react-flow__node-stage', {
+    has: designer.page.getByTestId(`node-stage-${name}`),
+  });
+
+test('capture the Design view with two added stages, each joined to the one before', async ({
+  designer,
+}) => {
+  await designer.add.click();
+  await designer.add.click();
+  await expect(designer.stage('agent-2')).toBeVisible();
+  await settled(designer);
+
+  await saveFullPageScreenshot(designer.page, 'next-design-added');
+});
+
+test('capture the Design view after Undo takes an added stage back', async ({
+  designer,
+}) => {
+  await designer.add.click();
+  await expect(designer.stage('agent-1')).toBeVisible();
+  await settled(designer);
+  await designer.page
+    .getByTestId('floor-bar')
+    .getByRole('button', { name: 'Undo' })
+    .click();
+  await expect(designer.stage('agent-1')).toHaveCount(0);
+  await settled(designer);
+
+  await saveFullPageScreenshot(designer.page, 'next-design-undone');
+});
+
+test('capture the Design view after a stage is deleted from its card', async ({
+  designer,
+}) => {
+  await designer.add.click();
+  await expect(designer.stage('agent-1')).toBeVisible();
+  await stageCard(designer, 'review').click();
+  await designer.page.keyboard.press('Delete');
+  await expect(stageCard(designer, 'review')).toHaveCount(0);
+  await settled(designer);
+
+  await saveFullPageScreenshot(designer.page, 'next-design-deleted');
+});
+
+test('capture the Design view with a run-order arrow picked', async ({
+  designer,
+}) => {
+  const arrow = designer.graph.locator(
+    '.react-flow__edge[aria-label="Run order from stage draft to stage review"]',
+  );
+  const box = await arrow.boundingBox();
+  expect(box).not.toBeNull();
+  await designer.page.mouse.click(
+    box!.x + box!.width / 2,
+    box!.y + box!.height / 2,
+  );
+  await expect(
+    designer.page.getByRole('button', { name: 'Arrow actions' }),
+  ).toBeVisible();
+
+  await saveFullPageScreenshot(designer.page, 'next-design-arrow');
 });
 
 test('capture the Design view with a problem the server found', async ({
