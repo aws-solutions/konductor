@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Code with listed rules starts from one failing test per rule, solo or in each writer's brief, unless the request
-rules out new tests or new files."""
+"""Solo code runs the verification RED phase before its first code write; each writer brief asks for one failing test
+per rule first, unless the request rules out new tests or new files."""
 
 from pathlib import Path
 
@@ -11,12 +11,17 @@ def _direct_work():
     return (ROOT / "context" / "k-direct-work.md").read_text(encoding="utf-8")
 
 
-def test_solo_code_starts_from_a_failing_test_per_rule():
+def test_solo_code_runs_the_red_phase_before_the_first_code_write():
     assert (
-        "When the work is code and the request or its documents list rules or requirements, write one test per rule "
-        "first, see it fail, then write the code, unless the request rules out new tests or new files; then say so in "
-        "one line."
+        "follow `verification` up to your final reply, and use `code-review` on your own change before the gate line. "
+        "Its RED phase comes before your first code write: write the test that fails on the code as it is (for a bug, "
+        "the one that reproduces it; for listed rules, one per rule), run it, show the failure, unless the request "
+        "rules out new tests or files; then say so in one line."
     ) in _direct_work()
+
+
+def test_solo_rule_is_not_restated_outside_the_verification_sentence():
+    assert "When the work is code and the request or its documents list rules" not in _direct_work()
 
 
 def test_each_writer_brief_asks_for_the_same():
