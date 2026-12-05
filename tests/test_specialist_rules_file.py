@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """The specialist handoff rules live in context/k-specialist-rules.md, which only the k-* specialists load, so the
-orchestrators do not carry them. konductor's prompt no longer has the k-light-ui-testing exception or the TODO block."""
+orchestrators do not carry them. konductor's prompt no longer has the k-light-ui-testing exception."""
 
 import json
 from pathlib import Path
@@ -21,7 +21,9 @@ def _context_names(name):
 
 def test_every_agent_spec_is_a_specialist_or_an_orchestrator():
     names = sorted(p.name.removesuffix(".agent-spec.json") for p in (ROOT / "agents").glob("*.agent-spec.json"))
-    assert names == sorted(SPECIALISTS + ORCHESTRATORS)
+    assert names == sorted(SPECIALISTS + ORCHESTRATORS), (
+        "new agent spec: add it to SPECIALISTS or ORCHESTRATORS, and give a specialist k-specialist-rules.md"
+    )
 
 
 def test_specialists_load_the_specialist_rules_after_the_core_rules():
