@@ -43,10 +43,10 @@ def test_handoff_section_moved_out_of_the_core_rules():
     assert "If you are a `k-*` specialist, never spawn another agent" in rules
 
 
-def test_konductor_prompt_drops_the_light_ui_exception_and_the_todo_block():
+def test_konductor_prompt_drops_the_light_ui_exception_and_keeps_the_todo_block():
     prompt = _spec("konductor")["config"]["systemPrompt"]
     assert "## Direct-Execution Exception" not in prompt
-    assert "## TODO Tracking" not in prompt
+    assert "## TODO Tracking" in prompt
 
 
 def test_the_routing_row_is_the_whole_light_ui_rule_for_coordinator_konductor():

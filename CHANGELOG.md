@@ -38,6 +38,8 @@ reference.
 
 ### Fixed
 
+- `get_skill` reads `<skill>/references/<file>` with the `.md` left off (a file part with no `.`),
+  as skills often cite their reference files in prose. Before, that name was refused as not allowed.
 - The skills `humanize-writing`, `policy-validation`, `iam-policy-design`, `e2e-test-strategy` and
   `test-coverage-analysis` were larger than the 30,000 JSON-escaped characters a tool result
   carries, so a model loading one got a short preview and worked from memory. Each now has a core
@@ -59,6 +61,11 @@ reference.
   the Verification Protocol names: an orchestrator that lacks it spawns the reviewer, and a specialist says
   which checker still has to run. Its "When You Cannot Verify" rule says: with no tests, or tests that cannot
   run, say so and never write "tests pass" without output from the session.
+- `user-story-writing` keeps a requirements document in the shape the request asks for, unless the
+  request asks for stories, and applies only the Quality Gate checks that fit requirements. The document
+  opens with one sentence naming everything in scope and one naming everything out of scope, marking
+  anything the request and the documents it names do not say as an assumption. Its description now
+  names requirements documents.
 - konductor in `auto` mode now chooses per task between working alone and a team (one spawned
   `k-developer` per independent part, or the owner of each phase in order), and says which in a
   `Plan:` line. Two or more sizable independent parts, or three or more phases end to end, make a
@@ -84,7 +91,7 @@ reference.
   `system-design-patterns`.
 - The Specialist handoffs rules move from `context/k-core-rules.md` to a new
   `context/k-specialist-rules.md`, which only the eight `k-*` specialists load. konductor's prompt
-  drops the `k-light-ui-testing` direct-execution exception and the TODO Tracking block.
+  drops the `k-light-ui-testing` direct-execution exception.
 - konductor's 50-line review exemption counts the whole request (one file, at most 50 lines, no
   branch or merge, no other writer, nothing touching auth, secrets, data or infrastructure, checks
   passed); a team plan is never exempt. Every final reply after a file change carries one gate line,
