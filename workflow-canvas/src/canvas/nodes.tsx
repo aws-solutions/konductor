@@ -314,6 +314,7 @@ export function StageNode({ id, data }: NodeProps<FlowNode<StageGraphNode>>) {
   return (
     <div
       className="wf-node wf-node-stage"
+      data-attention={data.attention === undefined ? undefined : 'true'}
       data-testid={`node-stage-${data.name}`}
     >
       <NodeShape
@@ -321,6 +322,19 @@ export function StageNode({ id, data }: NodeProps<FlowNode<StageGraphNode>>) {
         height={stageCardHeight(data.runBlock === true)}
         radius={NODE_RADIUS.stage}
       />
+      {/* The ribbon sits over the card's top edge, so a stage the run waits
+          at takes no more room than one it does not: the layout placed every
+          card at one height. The step badge is in the node's accessible
+          name, and so are these words. */}
+      {data.attention !== undefined && (
+        <span
+          className="wf-attention-ribbon"
+          data-testid={`attention-ribbon-${data.name}`}
+          aria-hidden="true"
+        >
+          {data.attention}
+        </span>
+      )}
       <SequenceIn joinable={movable} />
       <DataIn quiet={data.readOnly === true} />
       <DataOut quiet={data.readOnly === true} />

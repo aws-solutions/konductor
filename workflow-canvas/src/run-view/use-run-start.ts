@@ -98,6 +98,13 @@ export interface RunStartControls {
    * has a number of its own and opens the dialog.
    */
   closeTrust(refusal: number): void;
+  /**
+   * Opens the dialog of the trust refusal on show again, after it was closed.
+   * The notice in the floor bar offers this: closing the dialog does not
+   * trust the recipe, so the run is still waiting for the person and the way
+   * back to the command has to stay open.
+   */
+  openTrust(): void;
 }
 
 /**
@@ -196,11 +203,24 @@ export function useRunStart({
     });
   }, []);
 
+  const openTrust = useCallback(() => {
+    setStarted((current) => {
+      if (!current) return current;
+      const { start } = current;
+      if (start.kind !== 'trust' || start.closed !== true) return current;
+      // The dialog of this refusal opens again, and the refusal keeps its
+      // number, so closing it a second time still closes this one.
+      const open = { ...start };
+      delete open.closed;
+      return { source: current.source, start: open };
+    });
+  }, []);
+
   const held =
     started && sameSource(started.source, source) ? started.start : undefined;
   const kept = sameSource(takenUp.source, source) ? takenUp.start : IDLE;
   const start = held ?? kept;
   // What the view shows now, for the next refusal to count from.
   shown.current = start;
-  return { start, begin, forget, closeTrust };
+  return { start, begin, forget, closeTrust, openTrust };
 }

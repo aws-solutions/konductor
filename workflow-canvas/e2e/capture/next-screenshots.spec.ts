@@ -354,6 +354,66 @@ test('capture the Run view with a verified check and a deferred one', async ({
   await saveFullPageScreenshot(canvas.page, 'next-run-checks');
 });
 
+test('capture the Stages tab of a run', async ({ canvas }) => {
+  // The elapsed times of the rows are read from the clock, so it is held at a
+  // fixed instant: without this the figures, and the PNG with them, change
+  // with the moment of the capture.
+  await canvas.page.clock.setFixedTime(new Date('2026-10-24T04:12:11Z'));
+  await answerRunWith(
+    canvas.page,
+    [
+      running(1, 'draft'),
+      consoleLine(2, 'draft', 1, 'Writing README.md'),
+      passed(3, 'draft'),
+      running(4, 'review'),
+      consoleLine(5, 'review', 1, 'Checking the greeting is clear'),
+    ],
+    [runRow('running')],
+    { finished: false },
+  );
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  await expect(canvas.runStatus).toContainText('Running review.');
+
+  await canvas.stageTab('Stages').click();
+  await expect(canvas.stageRow('draft')).toBeVisible();
+  // The pointer is on the tab it just pressed, which draws a hover state.
+  await canvas.page.mouse.move(0, 0);
+
+  await saveFullPageScreenshot(canvas.page, 'next-run-stages');
+});
+
+// The recipe is not trusted, so the run is waiting for the person: the card
+// of the stage nothing can start at, the first row of the Stages list and the
+// notice in the floor bar all say so. The dialog is closed first, so the
+// capture is of the pattern alone.
+async function waitingForTrust(canvas: WorkflowCanvasPage): Promise<void> {
+  await refuseRunsWith(canvas.page, 409, {
+    error: 'The workflow is not trusted yet.',
+    code: 'trust_required',
+    fix: 'Run `konductor flow trust hello` in a terminal, then try again.',
+  });
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  await canvas.page.getByTestId('trust-command').waitFor();
+  await canvas.page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(canvas.attentionNotice).toBeVisible();
+  await canvas.page.mouse.move(0, 0);
+}
+
+test('capture a recipe that is waiting for the person', async ({ canvas }) => {
+  await waitingForTrust(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-run-waiting');
+});
+
+test('capture that in the dark mode', async ({ canvas }) => {
+  await canvas.switchTheme();
+  await waitingForTrust(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-run-waiting-dark');
+});
+
 // With the dialog open, an arm64 host draws the dimmed page behind it one
 // level of colour off, so the committed PNG is the one that CI draws (see
 // Screenshots in the README).
@@ -429,35 +489,6 @@ const PASSED_RUN = [
   passed(4, 'review'),
   runPassed(5),
 ];
-
-test('capture the Stages tab of a run', async ({ canvas }) => {
-  // The elapsed times of the rows are read from the clock, so it is held at a
-  // fixed instant: without this the figures, and the PNG with them, change
-  // with the moment of the capture.
-  await canvas.page.clock.setFixedTime(new Date('2026-10-24T04:12:11Z'));
-  await answerRunWith(
-    canvas.page,
-    [
-      running(1, 'draft'),
-      consoleLine(2, 'draft', 1, 'Writing README.md'),
-      passed(3, 'draft'),
-      running(4, 'review'),
-      consoleLine(5, 'review', 1, 'Checking the greeting is clear'),
-    ],
-    [runRow('running')],
-    { finished: false },
-  );
-  await canvas.selectTab('Run');
-  await canvas.startRun();
-  await expect(canvas.runStatus).toContainText('Running review.');
-
-  await canvas.stageTab('Stages').click();
-  await expect(canvas.stageRow('draft')).toBeVisible();
-  // The pointer is on the tab it just pressed, which draws a hover state.
-  await canvas.page.mouse.move(0, 0);
-
-  await saveFullPageScreenshot(canvas.page, 'next-run-stages');
-});
 
 async function listPastRuns(canvas: WorkflowCanvasPage) {
   await answerRunWith(canvas.page, PASSED_RUN, [runRow('passed')]);

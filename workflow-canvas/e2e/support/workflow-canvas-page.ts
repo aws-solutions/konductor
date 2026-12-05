@@ -49,6 +49,20 @@ const MAX_TABS_TO_NEXT_NODE = 24;
 /** The most Tab presses from the tab strip to a row of the Stages list. */
 const MAX_TABS_TO_STAGE_ROW = 8;
 
+/** A rectangle on the page, as Playwright gives one. */
+type Box = { x: number; y: number; width: number; height: number } | null;
+
+/** Whether two rectangles share any pixel. A missing one shares none. */
+function overlap(a: Box, b: Box): boolean {
+  if (!a || !b) return false;
+  return (
+    a.x < b.x + b.width &&
+    b.x < a.x + a.width &&
+    a.y < b.y + b.height &&
+    b.y < a.y + a.height
+  );
+}
+
 /** Page object for the workflow canvas: title, landmark, views and the graph. */
 export class WorkflowCanvasPage {
   readonly main: Locator;
@@ -65,6 +79,8 @@ export class WorkflowCanvasPage {
   readonly goalPanel: Locator;
   readonly goal: Locator;
   readonly checksCount: Locator;
+  readonly attentionNotice: Locator;
+  readonly attentionAction: Locator;
   readonly runStatus: Locator;
   readonly runError: Locator;
   readonly runAlert: Locator;
@@ -89,6 +105,10 @@ export class WorkflowCanvasPage {
     this.goalPanel = page.getByTestId('run-goal-panel');
     this.goal = page.getByLabel('Goal');
     this.checksCount = page.getByTestId('run-checks-count');
+    // The waiting-for-you pattern: the notice in the floor bar above the
+    // drawing and the control on it that opens what answers the wait.
+    this.attentionNotice = page.getByTestId('attention-notice');
+    this.attentionAction = page.getByTestId('attention-action');
     this.runStatus = page.getByTestId('run-progress');
     this.runError = page.getByTestId('run-start-error');
     this.runAlert = page.getByTestId('run-live-alert');
@@ -165,7 +185,7 @@ export class WorkflowCanvasPage {
     return this.page.locator('.wf-stage-tile', { hasText: label }).first();
   }
 
-  /** One tab of the picked stage's Agent view: Agent, Output or YAML. */
+  /** One tab of the picked stage's Agent view: Agent, Stages, Output or YAML. */
   stageTab(name: string): Locator {
     return this.page.getByRole('tab', { name });
   }
@@ -175,23 +195,31 @@ export class WorkflowCanvasPage {
     return this.page.getByTestId(`stages-row-${name}`);
   }
 
+  /** The ribbon a stage's card carries while the run waits for the person. */
+  attentionRibbon(name: string): Locator {
+    return this.page.getByTestId(`attention-ribbon-${name}`);
+  }
+
   /**
-   * Presses Tab until a row of the Stages list has focus and gives its test
-   * id, so a test can press Enter on the row the keyboard actually reached.
+   * Asserts the attention notice lies over no node of the drawing and ends
+   * above all of them. It is in the flow of the floor bar rather than on top
+   * of the drawing, so this holds whatever the recipe's size: a reader can
+   * never be told to act on a card the message hides.
    */
-  async tabToStageRow(): Promise<string> {
-    for (let press = 0; press < MAX_TABS_TO_STAGE_ROW; press += 1) {
-      await this.page.keyboard.press('Tab');
-      const id = await this.page.evaluate(() =>
-        document.activeElement
-          ?.getAttribute('data-testid')
-          ?.startsWith('stages-row-')
-          ? document.activeElement.getAttribute('data-testid')
-          : null,
-      );
-      if (id) return id;
+  async expectNoticeClearOfDrawing(): Promise<void> {
+    const notice = await this.attentionNotice.boundingBox();
+    expect(notice).not.toBeNull();
+    const nodes = await this.graph.locator('.react-flow__node').all();
+    expect(nodes.length).toBeGreaterThan(0);
+    let topmost = Number.POSITIVE_INFINITY;
+    for (const node of nodes) {
+      const box = await node.boundingBox();
+      expect(overlap(notice, box)).toBe(false);
+      topmost = Math.min(topmost, box?.y ?? topmost);
     }
-    throw new Error('Tab did not reach a row of the Stages list.');
+    expect((notice?.y ?? 0) + (notice?.height ?? 0)).toBeLessThanOrEqual(
+      topmost,
+    );
   }
 
   /** Opens the goal panel behind Run in the page header, if it is shut. */
@@ -221,6 +249,25 @@ export class WorkflowCanvasPage {
   /** The node that a screen reader names `name`. */
   nodeNamed(name: string): Locator {
     return this.graph.getByRole('group', { name, exact: true });
+  }
+
+  /**
+   * Presses Tab until a row of the Stages list has focus and gives its test
+   * id, so a test can press Enter on the row the keyboard actually reached.
+   */
+  async tabToStageRow(): Promise<string> {
+    for (let press = 0; press < MAX_TABS_TO_STAGE_ROW; press += 1) {
+      await this.page.keyboard.press('Tab');
+      const id = await this.page.evaluate(() =>
+        document.activeElement
+          ?.getAttribute('data-testid')
+          ?.startsWith('stages-row-')
+          ? document.activeElement.getAttribute('data-testid')
+          : null,
+      );
+      if (id) return id;
+    }
+    throw new Error('Tab did not reach a row of the Stages list.');
   }
 
   /** Presses Tab until a node of the graph has focus. */

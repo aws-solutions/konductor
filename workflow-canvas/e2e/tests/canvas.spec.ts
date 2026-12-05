@@ -6,6 +6,7 @@ import { expect, test } from '../support/fixtures';
 import {
   answerRunWith,
   passed,
+  refuseRunsWith,
   runPassed,
   runRow,
 } from '../support/run-routes';
@@ -293,6 +294,31 @@ test('fits every node of a 40-stage run in the canvas, run cards and all', async
   await expect(canvas.graph.locator('.react-flow__node')).toHaveCount(41);
   await expectEveryNodeInCanvas(canvas);
   await expectFitNotClamped(canvas);
+});
+
+test('lays the waiting notice over no card of a 40-stage recipe', async ({
+  page,
+}) => {
+  await page.route('**/api/session', (route) =>
+    route.fulfill({ json: sharedSession() }),
+  );
+  await page.route('**/api/workflow', (route) =>
+    route.fulfill({ json: workflowOf(40) }),
+  );
+  await refuseRunsWith(page, 409, {
+    error: 'The workflow is not trusted yet.',
+    code: 'trust_required',
+    fix: 'Run `konductor flow trust big` in a terminal, then try again.',
+  });
+  const canvas = new WorkflowCanvasPage(page);
+  await canvas.open(STUB_LAUNCH_CODE);
+  await canvas.selectTab('Run');
+  await canvas.startRun('Run every stage');
+  await canvas.page.getByTestId('trust-command').waitFor();
+  await canvas.page.getByRole('button', { name: 'Close', exact: true }).click();
+
+  await expect(canvas.graph.locator('.react-flow__node')).toHaveCount(41);
+  await canvas.expectNoticeClearOfDrawing();
 });
 
 test('turns off every stage insertion path at 40 stages', async ({ page }) => {

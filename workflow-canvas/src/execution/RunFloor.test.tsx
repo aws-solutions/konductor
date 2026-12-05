@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { HELLO_TEXT, HELLO_VIEW } from '../test-support/fixtures';
 import { RunFloor } from './RunFloor';
 import {
@@ -10,6 +10,7 @@ import {
   type RunEvent,
 } from './core/run-follow';
 import { CARD_CONSOLE_LINES } from './core/run-drawing';
+import { attentionFor, type Attention } from './core/attention';
 import type { CheckRow } from './core/run-checks';
 import { runProgress } from './core/run-progress';
 import { watchStages } from './core/stage-clock';
@@ -54,6 +55,8 @@ function floor(
     harness = 'kiro-cli',
     harnessOfThisRun = true,
     runJoined = false,
+    attention,
+    onAttention,
     checksFailure,
   }: {
     runId?: string;
@@ -63,6 +66,8 @@ function floor(
     harness?: string;
     harnessOfThisRun?: boolean;
     runJoined?: boolean;
+    attention?: Attention;
+    onAttention?: () => void;
     checksFailure?: string;
   } = {},
 ) {
@@ -72,6 +77,8 @@ function floor(
       harness={harness}
       harnessOfThisRun={harnessOfThisRun}
       runJoined={runJoined}
+      {...(attention ? { attention } : {})}
+      {...(onAttention ? { onAttention } : {})}
       text={HELLO_TEXT}
       workflowOfThisRun={workflowOfThisRun}
       run={run}
@@ -385,6 +392,38 @@ describe('RunFloor', () => {
     ).toBeTruthy();
     expect(
       screen.getByTestId('stages-row-draft').getAttribute('data-quiet'),
+    ).toBe('true');
+  });
+
+  // With a trust refusal there is no run, so the outlined row sits in the
+  // pre-run list. It says the words the notice says, so it opens the same
+  // thing, and it is the only row there with anywhere to go.
+  it('makes no button of the waiting row when nothing answers it', () => {
+    render(
+      floor(undefined, { attention: attentionFor('draft', 'trust_required') }),
+    );
+
+    expect(
+      within(screen.getByTestId('run-stages-only')).queryAllByRole('button'),
+    ).toHaveLength(0);
+  });
+
+  it('opens what the waiting stage waits for from its pre-run row', () => {
+    const onAttention = vi.fn();
+    render(
+      floor(undefined, {
+        attention: attentionFor('draft', 'trust_required'),
+        onAttention,
+      }),
+    );
+    const side = screen.getByTestId('run-stages-only');
+
+    fireEvent.click(screen.getByTestId('stages-row-draft'));
+
+    expect(onAttention).toHaveBeenCalledTimes(1);
+    expect(within(side).getAllByRole('button')).toHaveLength(1);
+    expect(
+      screen.getByTestId('stages-row-review').getAttribute('data-quiet'),
     ).toBe('true');
   });
 

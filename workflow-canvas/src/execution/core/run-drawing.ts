@@ -6,6 +6,7 @@ import {
   type FollowedRun,
   type FollowedStage,
 } from './run-follow';
+import { isWaitingStage, type Attention } from './attention';
 import { stageStateWord } from './stage-detail';
 
 /** How many of a stage's console lines its card in the drawing shows. */
@@ -94,6 +95,12 @@ function stageSpecOf(stage: WorkflowView['stages'][number]): StageSpec {
  * `UNREPORTED_RUN_CARD`, which says the run reported nothing of them rather
  * than claiming they did not run. The spec is read-only: nothing in the Run
  * drawing can be edited.
+ *
+ * With `attention`, the stage it names carries the ribbon that says the run
+ * is waiting for the person there. That holds whether there is a run to draw
+ * or not: a start the server refused because the recipe is not trusted leaves
+ * no run behind, and the card of the stage that would have run first is where
+ * the page says so.
  */
 export function runDrawingSpec(
   view: WorkflowView,
@@ -101,7 +108,17 @@ export function runDrawingSpec(
   {
     runFinished = false,
     ofThisRun = true,
-  }: { readonly runFinished?: boolean; readonly ofThisRun?: boolean } = {},
+    attention,
+  }: {
+    readonly runFinished?: boolean;
+    readonly ofThisRun?: boolean;
+    /**
+     * The stage the run is waiting for the person at, when it is waiting.
+     * Its card takes the ribbon and the attention outline; the Stages list
+     * and the notice in the floor bar mark the same stage.
+     */
+    readonly attention?: Attention | undefined;
+  } = {},
 ): WorkflowSpec {
   const cards = new Map<string, StageRunCard>(
     run === undefined
@@ -125,6 +142,9 @@ export function runDrawingSpec(
       return {
         ...stageSpecOf(stage),
         ...(card === undefined ? {} : { run: card }),
+        ...(isWaitingStage(attention, stage.name)
+          ? { attention: attention?.pill }
+          : {}),
       };
     }),
   };

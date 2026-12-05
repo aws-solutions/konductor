@@ -602,9 +602,17 @@ test('leaves the Run view as it was when the dialog is closed', async ({
   await canvas.page.getByRole('button', { name: 'Close', exact: true }).click();
 
   await expect(canvas.page.getByTestId('trust-dialog')).toBeHidden();
-  const alert = canvas.page.getByTestId('run-start-error');
-  await expect(alert).toContainText('The run did not start.');
-  await expect(alert).toContainText(TRUST_COMMAND);
+  // A refusal the person is waited on for says so in the notice, which keeps
+  // the way back to the command, and not in a red alert saying it again.
+  await expect(canvas.attentionNotice).toContainText(
+    'This recipe is waiting for you: trust it to run',
+  );
+  await expect(canvas.runError).toHaveCount(0);
+  await canvas.attentionAction.click();
+  await expect(canvas.page.getByTestId('trust-command')).toHaveText(
+    TRUST_COMMAND,
+  );
+  await canvas.page.getByRole('button', { name: 'Close', exact: true }).click();
   await canvas.openGoal();
   await expect(canvas.goal).toHaveValue('Add a greeting to the README');
   await expect(canvas.runButton).toBeEnabled();

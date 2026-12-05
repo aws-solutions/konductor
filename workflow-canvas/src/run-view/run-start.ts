@@ -250,6 +250,11 @@ export interface RunLifecycle {
   readonly reason?: string;
   /** Why the run could not be started or followed, if that happened. */
   readonly error?: string;
+  /**
+   * What the run is waiting for the person to do, as one sentence, when it is
+   * waiting. It is announced with `error`, so the pattern is heard once.
+   */
+  readonly attention?: string;
 }
 
 /** A page with no run yet. */

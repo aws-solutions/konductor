@@ -1048,21 +1048,21 @@ draws the floor of the one that is opened.
   person reaches any stage without hunting for its card in a long drawing. A
   row picks that stage, exactly as clicking its card does. During a run each
   row is a button, so the keyboard reaches them in the order they are shown;
-  before a run the rows are plain items to read, with nothing to press.
-  Picking a row leaves the keyboard on that row: the panel beside it is not
-  rebuilt for the new stage, so focus does not fall to the document body.
-  Every row reads the stage states and the `console` lines the run already
-  streams, and the page's own watch of how long each stage worked; nothing in
-  it is fetched. Before a run the side of the floor holds that list on its
-  own, where the Agent view goes once there is a run to open one on, with
-  every row saying it has not run. The keys are read from the file the run is
-  drawn against, so a save that takes a stage out of the file leaves a run
-  this page started as it was. The tab chosen stays chosen as the run moves
-  from stage to stage: with no card picked the panel follows the stage at
-  work, so a run is watched without choosing anything. A stage with no keys to
-  show belongs to a run drawn against the file as it is saved now, which is a
-  run this page did not start, or to a run whose events name a stage the file
-  does not have.
+  before a run the rows are plain items to read, except the one waiting for
+  you, which opens what it waits for. Picking a row leaves the keyboard on
+  that row: the panel beside it is not rebuilt for the new stage, so focus
+  does not fall to the document body. Every row reads the stage states and the
+  `console` lines the run already streams, and the page's own watch of how
+  long each stage worked; nothing in it is fetched. Before a run the side of
+  the floor holds that list on its own, where the Agent view goes once there
+  is a run to open one on, with every row saying it has not run. The keys are
+  read from the file the run is drawn against, so a save that takes a stage
+  out of the file leaves a run this page started as it was. The tab chosen
+  stays chosen as the run moves from stage to stage: with no card picked the
+  panel follows the stage at work, so a run is watched without choosing
+  anything. A stage with no keys to show belongs to a run drawn against the
+  file as it is saved now, which is a run this page did not start, or to a run
+  whose events name a stage the file does not have.
 - **Doing now** is the latest line the stage's harness printed, because the
   run streams `console` events and nothing finer; for a stage that has printed
   none it says where the stage is instead. **Time** is how long this page
@@ -1148,6 +1148,38 @@ draws the floor of the one that is opened.
   count. The list closes on Escape and on a click anywhere outside it, which
   the theme button is: it is a panel of the page, not a portal at the end of
   the document, so everything in it stays inside the page's landmarks.
+- **Waiting for you.** When the run needs the person, the page says so in
+  three places at once and in one set of words: the card of the stage it is
+  waiting at glows in the attention colour and carries a **waiting for you**
+  ribbon over its top edge, that stage's row moves to the top of the Stages
+  list and is outlined, and a notice in the floor bar says what is
+  waiting with the control that answers it. That notice sits in the flow of
+  the bar above the drawing, not over it, so it covers no card and no port
+  however many stages the recipe has. The sentence is announced once, in the
+  live region the run already has; none of the three places is a live region
+  of its own, and for a refusal the person is waited on for that region
+  carries the sentence alone. Under `prefers-reduced-motion` the glow stops
+  and stays a steady
+  outline, because the outline, not the movement, carries the meaning. The
+  ribbon's words are in the card's accessible name too, so a screen reader
+  hears them from the card and not only from the notice.
+
+  The pattern is one piece, `execution/core/attention.ts`, keyed by the stage
+  and the reason: `attentionFor(stage, reason)` gives the three places their
+  words from one row per reason. This release has one reason,
+  `trust_required`: a start the server refused because the recipe is not
+  trusted, which only a person can put right, in a terminal. The stage marked
+  is the one that would have run first, since nothing can start. The notice's
+  button opens the trust dialog again; closing that dialog does not trust
+  the recipe, so the run is still waiting and the way back to the command
+  stays open. Such a start shows this notice and no red alert: the two said
+  the same thing twice, and the server's own sentence for the refusal is in
+  the dialog the notice opens. Every other refusal keeps its alert. The next
+  reason is a human-gate stage, whose run stops until a
+  person answers it: adding it is one member of `AttentionReason` and one row
+  of words, and the ribbon, the row and the notice need no change. That gate's
+  own Approve and Reject are not part of this pattern and are not built.
+
 - While Design has changes that are not saved, a note at the top of the Run
   view says that a run uses the saved recipe, so the draft is not what runs.
 - Each stage of the run is a button in the Tab order. Picking one shows its
@@ -1176,11 +1208,12 @@ draws the floor of the one that is opened.
   over it also says that a recipe is a workflow file, so the command's own word
   is explained where the two meet. The page never grants
   trust: the person runs the command in a terminal. A save that changes the
-  file ends its trust, so the next Run asks again. **Close** leaves the error
-  under the Run button and the rest of the view as it was, and a Run again
-  that meets another error shows it as any error is shown.
+  file ends its trust, so the next Run asks again. **Close** leaves the
+  waiting-for-you pattern on the page and the rest of the view as it was; the
+  notice opens the dialog again. A Run again that meets another
+  error shows it as any error is shown.
 - An error from the API, whether the run does not start or the reads fail,
-  shows in one alert under the Run button, with the sentence the server gave
+  shows in one alert at the top of the Run view, with the sentence the server gave
   and each name in backticks shown as code. A screen reader hears the same
   sentence, without the backticks, from an alert region that `App` keeps
   outside the views, so it is read when it appears even if the Design view is
@@ -1456,9 +1489,10 @@ saved with unsaved edits (`next-design-editing.png`, and
 (`next-run-idle.png`), while the first stage runs (`next-run-running.png`),
 after the run passed (`next-run-passed.png`, and
 `next-run-passed-dark.png` in the dark theme), after a stage stopped the run
-(`next-run-halted.png`), on its Stages tab (`next-run-stages.png`) and with
-the trust dialog open (`next-run-trust-required.png`). The Runs place is saved
-as its list
+(`next-run-halted.png`), on its Stages tab (`next-run-stages.png`), with the
+trust dialog open (`next-run-trust-required.png`) and waiting for the person
+after that dialog is closed (`next-run-waiting.png`, and
+`next-run-waiting-dark.png` in the dark theme). The Runs place is saved as its list
 (`next-runs-list.png`) and with a past run opened on its floor
 (`next-runs-opened.png`, and `next-runs-opened-dark.png` in the dark theme).
 Pull request descriptions embed these files,

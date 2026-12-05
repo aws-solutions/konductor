@@ -500,6 +500,7 @@ describe('RunView when a run starts', () => {
       screen.getByRole('heading', { level: 2, name: 'draft' }).tabIndex,
     ).toBe(-1);
   });
+
   it('offers Stop run in place of Run while the run goes on', async () => {
     drawn();
 
@@ -1741,12 +1742,32 @@ describe('RunView when a run is refused because the workflow is not trusted', ()
     });
 
     expect(modal()?.isVisible()).toBe(false);
-    const alert = screen.getByTestId('run-start-error');
-    expect(alert.textContent).toContain('The run did not start.');
-    expect(alert.querySelector('code')?.textContent).toBe(COMMAND);
-    expect(alert.textContent).not.toContain('`');
+    // One message for this refusal: the attention notice, with the control
+    // that answers it and the page's own noun. The server's sentence, which
+    // says "workflow", reaches the person through the dialog the notice
+    // opens, so there is no second alert saying the same thing.
+    expect(screen.queryByTestId('run-start-error')).toBeNull();
+    const notice = screen.getByTestId('attention-notice');
+    expect(notice.textContent).toContain(
+      'This recipe is waiting for you: trust it to run',
+    );
+    expect(notice.textContent).not.toContain('workflow');
     expect(goalBox().value).toBe(GOAL_DEFAULT);
     expect(isOff(runButton())).toBe(false);
+  });
+
+  it('keeps the alert for a refusal nothing is waiting on the person for', async () => {
+    const { start } = drawn({
+      startAnswers: [new Error('kiro-cli is not installed.')],
+    });
+    void start;
+
+    await press();
+
+    expect(screen.getByTestId('run-start-error').textContent).toContain(
+      'kiro-cli is not installed.',
+    );
+    expect(screen.queryByTestId('attention-notice')).toBeNull();
   });
 
   it('opens the dialog again when Run is refused again after Close', async () => {
@@ -1779,6 +1800,7 @@ describe('RunView when a run is refused because the workflow is not trusted', ()
     expect(screen.queryByTestId('run-goal-panel')).toBeNull();
     expect(document.activeElement).toBe(opener);
   });
+
   it('moves focus into the dialog, and back to Run when it closes', async () => {
     refused(untrusted());
     runButton().focus();
@@ -1801,6 +1823,130 @@ describe('RunView when a run is refused because the workflow is not trusted', ()
     await press();
 
     expect(document.querySelector(OWN_LIVE_REGION)).toBeNull();
+  });
+
+  describe('the waiting-for-you pattern it puts on the page', () => {
+    // The refusal leaves no run, so the stage that would have run first is
+    // the one nothing can start at: the pattern marks that stage.
+    const FIRST = 'draft';
+
+    it('says on the notice what is waiting and what answers it', async () => {
+      refused(untrusted());
+
+      await press();
+
+      const notice = screen.getByTestId('attention-notice');
+      expect(notice.textContent).toContain(
+        'This recipe is waiting for you: trust it to run',
+      );
+      expect(notice.getAttribute('data-reason')).toBe('trust_required');
+      expect(screen.getByTestId('attention-action').textContent).toContain(
+        'Trust this recipe',
+      );
+    });
+
+    it('ribbons the card of the first stage and no other', async () => {
+      refused(untrusted());
+
+      await press();
+
+      expect(screen.getByTestId(`attention-ribbon-${FIRST}`).textContent).toBe(
+        'waiting for you',
+      );
+      expect(screen.queryByTestId('attention-ribbon-review')).toBeNull();
+      expect(
+        screen
+          .getByTestId(`node-stage-${FIRST}`)
+          .getAttribute('data-attention'),
+      ).toBe('true');
+    });
+
+    it('puts that stage first in the Stages list and marks its row', async () => {
+      refused(untrusted());
+
+      await press();
+      const rows = [...screen.getByTestId('stages-list').children].map((row) =>
+        row.firstElementChild?.getAttribute('data-testid'),
+      );
+
+      expect(rows).toEqual(['stages-row-draft', 'stages-row-review']);
+      expect(
+        screen.getByTestId(`stages-row-${FIRST}`).getAttribute('data-waiting'),
+      ).toBe('true');
+    });
+
+    it('opens the dialog again from the notice after it was closed', async () => {
+      refused(untrusted());
+      await press();
+      await act(async () => {
+        fireEvent.click(inDialog('Close'));
+      });
+      expect(modal()?.isVisible()).toBe(false);
+
+      await act(async () => {
+        fireEvent.click(screen.getByTestId('attention-action'));
+      });
+
+      expect(modal()?.isVisible()).toBe(true);
+    });
+
+    it('keeps the pattern on the page while the dialog is closed', async () => {
+      refused(untrusted());
+      await press();
+
+      await act(async () => {
+        fireEvent.click(inDialog('Close'));
+      });
+
+      // Closing the dialog does not trust the recipe, so the run is still
+      // waiting for the person and the page still says so.
+      expect(screen.getByTestId('attention-notice')).toBeTruthy();
+      expect(screen.getByTestId(`attention-ribbon-${FIRST}`)).toBeTruthy();
+    });
+
+    it('announces one sentence, in the page words, in one region', async () => {
+      const told: RunLifecycle[] = [];
+      drawn({
+        startAnswers: [untrusted()],
+        workflowName: 'hello',
+        onRunState: (state) => told.push(state),
+      });
+
+      await press();
+
+      const latest = told.at(-1);
+      expect(latest?.attention).toBe(
+        'This recipe is waiting for you: trust it to run',
+      );
+      // Only that sentence: the server's own, which says "workflow", is not
+      // announced beside it.
+      expect(latest?.error).toBeUndefined();
+      // The notice and the ribbon carry no region of their own, so the
+      // sentence is heard once.
+      expect(document.querySelector(OWN_LIVE_REGION)).toBeNull();
+    });
+
+    it('takes the pattern off the page once a run starts', async () => {
+      refused(untrusted(), RUN_ID);
+      await press();
+      expect(screen.getByTestId('attention-notice')).toBeTruthy();
+
+      await act(async () => {
+        fireEvent.click(inDialog('Run again'));
+      });
+
+      expect(screen.queryByTestId('attention-notice')).toBeNull();
+      expect(screen.queryByTestId(`attention-ribbon-${FIRST}`)).toBeNull();
+    });
+
+    it('shows nothing of the pattern when no run is waiting', async () => {
+      drawn();
+
+      await press();
+
+      expect(screen.queryByTestId('attention-notice')).toBeNull();
+      expect(document.querySelector('[data-attention="true"]')).toBeNull();
+    });
   });
 
   it('shows the fix alone when the command is not one this page offers', async () => {

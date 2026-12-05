@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useMemo, useRef, useState } from 'react';
 import type { WorkflowView } from '../api/types';
+import { AttentionNotice } from './AttentionNotice';
 import { ChecksCount } from './ChecksCount';
 import { RunDrawing } from './RunDrawing';
 import { RunProgressStrip } from './RunProgressStrip';
@@ -11,6 +12,7 @@ import { stageReported, type FollowedRun } from './core/run-follow';
 import { withoutStageCount, type RunProgress } from './core/run-progress';
 import { runDrawingSpec } from './core/run-drawing';
 import { stageCheckRows, type CheckRow } from './core/run-checks';
+import type { Attention } from './core/attention';
 import type { StageSpans } from './core/stage-clock';
 import { NO_STAGE_SPANS } from './core/stage-clock';
 import { stageRows } from './core/stage-rows';
@@ -49,6 +51,8 @@ export function RunFloor({
   runJoined = false,
   spans = NO_STAGE_SPANS,
   nowMs = 0,
+  attention,
+  onAttention,
   focusRequest = 0,
   reasonSentence,
 }: {
@@ -109,6 +113,14 @@ export function RunFloor({
   /** The time the elapsed figures are read against, in milliseconds. */
   nowMs?: number;
   /**
+   * What the run is waiting for the person to do, when it is waiting. The
+   * stage it names takes the ribbon on its card and the first row of the
+   * Stages list, and the notice in the floor bar says it.
+   */
+  attention?: Attention | undefined;
+  /** Opens what answers that, which the notice's button asks for. */
+  onAttention?: () => void;
+  /**
    * A changed non-zero value takes the keyboard to the heading of the stage
    * on show. The Run view asks for that when a run starts.
    */
@@ -145,8 +157,9 @@ export function RunFloor({
       runDrawingSpec(workflow, run, {
         runFinished,
         ofThisRun: workflowOfThisRun,
+        attention,
       }),
-    [workflow, run, runFinished, workflowOfThisRun],
+    [workflow, run, runFinished, workflowOfThisRun, attention],
   );
   // The rows of the Stages list. They are the stages of the recipe, with
   // whatever the run says of each, so the list stands before a run too: a
@@ -158,8 +171,17 @@ export function RunFloor({
         ofThisRun: workflowOfThisRun,
         spans,
         nowMs,
+        attention,
       }),
-    [workflow.stages, run, runFinished, workflowOfThisRun, spans, nowMs],
+    [
+      workflow.stages,
+      run,
+      runFinished,
+      workflowOfThisRun,
+      spans,
+      nowMs,
+      attention,
+    ],
   );
   const fileNote = runFileNote(run, workflowOfThisRun);
   return (
@@ -174,14 +196,22 @@ export function RunFloor({
             <ChecksCount checks={checks} failure={checksFailure} />
           }
           floorBelow={
-            progress && (
-              <RunProgressStrip
-                bare
-                progress={
-                  workflowOfThisRun ? progress : withoutStageCount(progress)
-                }
+            <>
+              {/* What the run waits for goes in the flow of the bar, above
+                  the drawing: nothing of the drawing is ever under it. */}
+              <AttentionNotice
+                attention={attention}
+                onAct={onAttention ?? (() => undefined)}
               />
-            )
+              {progress && (
+                <RunProgressStrip
+                  bare
+                  progress={
+                    workflowOfThisRun ? progress : withoutStageCount(progress)
+                  }
+                />
+              )}
+            </>
           }
         />
       </div>
@@ -198,10 +228,12 @@ export function RunFloor({
           <section className="wf-floor-stages" data-testid="run-stages-only">
             <p className="wf-floor-stages-title">Stages</p>
             {/* No run, so nothing a pick could open: the rows are there to
-                read, and pressing one would do nothing. */}
+                read. The waiting row is the one with somewhere to go, and it
+                goes where the notice's button goes. */}
             <StagesList
               rows={rows}
               picked={undefined}
+              {...(onAttention ? { onAttention } : {})}
               label="Stages of this recipe"
             />
           </section>
