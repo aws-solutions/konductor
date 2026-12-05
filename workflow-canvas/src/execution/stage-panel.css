@@ -1,22 +1,33 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /*
- * The panel of the picked stage in Run mode, for the light and the dark mode.
- * A test (stage-panel-contrast.test.ts) checks that these colours are the
- * theme's and reach WCAG AA in both modes. The panel carries its own shell,
- * the surface it draws on and the edge around it, so a wrapper added inside
- * the floor cannot leave it floating on the page.
+ * The Agent view of the picked stage, down the side of the Run floor, for the
+ * light and the dark mode. A test (stage-panel-contrast.test.ts) checks that
+ * these colours are the theme's and reach WCAG AA in both modes. The panel
+ * carries its own shell, the surface it draws on and the edge around it, so a
+ * wrapper added inside the floor cannot leave it floating on the page.
  */
 .wf-stage-panel {
   --wf-stage-panel-bg: #ffffff;
+  --wf-stage-panel-tile: #faf8f4;
   --wf-stage-panel-text: #16131f;
   --wf-stage-panel-text-muted: #56516a;
   --wf-stage-panel-edge: #7a7490;
+  --wf-stage-panel-work: #6236f0;
+  --wf-stage-panel-pass: #0b7a52;
+  --wf-stage-panel-stop: #b3261e;
 
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
+  /*
+   * The panel is as tall as what it holds, and never taller than the floor it
+   * sits in: the Agent tab holds a box of output as tall as a share of the
+   * window, and the YAML tab a stage of any length.
+   */
+  max-height: 100%;
+  overflow: auto;
   padding: 12px 14px;
   border: 1px solid var(--wf-stage-panel-edge);
   border-radius: 8px;
@@ -26,9 +37,51 @@
 
 :root[data-theme='dark'] .wf-stage-panel {
   --wf-stage-panel-bg: #171331;
+  --wf-stage-panel-tile: #1c1740;
   --wf-stage-panel-text: #f5f3ee;
   --wf-stage-panel-text-muted: #9c93b8;
   --wf-stage-panel-edge: #8f86ad;
+  --wf-stage-panel-work: #a78bfa;
+  --wf-stage-panel-pass: #3ddc97;
+  --wf-stage-panel-stop: #ff8b8b;
+}
+
+/* What the panel is, above the stage it is showing. */
+.wf-stage-kicker {
+  margin: 0;
+  color: var(--wf-stage-panel-text-muted);
+  font: 600 9.5px var(--wf-font-code);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* The agent and the harness that run the stage, as one line of code type. */
+.wf-stage-agent-line {
+  margin: 0;
+  color: var(--wf-stage-panel-text-muted);
+  font: 11.5px var(--wf-font-code);
+  overflow-wrap: anywhere;
+}
+
+/*
+ * The pill of the stage's state draws in its own colour: violet while the
+ * stage is at work, green once it has passed, red when it stopped the run.
+ * A queued stage keeps the muted text, since nothing has happened to it.
+ */
+.wf-stage-panel .wf-stage-state-pill {
+  color: var(--wf-stage-panel-text-muted);
+}
+
+.wf-stage-panel .wf-stage-state-pill[data-state='running'] {
+  color: var(--wf-stage-panel-work);
+}
+
+.wf-stage-panel .wf-stage-state-pill[data-state='passed'] {
+  color: var(--wf-stage-panel-pass);
+}
+
+.wf-stage-panel .wf-stage-state-pill[data-state='blocked'] {
+  color: var(--wf-stage-panel-stop);
 }
 
 /* The keys of the stage, and its declared outputs, as name and value rows. */
@@ -66,4 +119,61 @@
   margin: 0;
   color: var(--wf-stage-panel-text-muted);
   font-size: 12px;
+}
+
+/* The Agent tab: the tiles, then the output box. */
+.wf-stage-agent {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.wf-stage-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.wf-stage-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--wf-stage-panel-edge);
+  border-radius: 8px;
+  background: var(--wf-stage-panel-tile);
+}
+
+.wf-stage-tile[data-wide='true'] {
+  grid-column: 1 / -1;
+}
+
+.wf-stage-tile-label {
+  color: var(--wf-stage-panel-text-muted);
+  font: 600 9px var(--wf-font-code);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.wf-stage-tile-value {
+  overflow: hidden;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * The head of the panel keeps its size: the name of the stage, its state and
+ * the agent that runs it have to stay readable however tall the tab below
+ * them is.
+ */
+.wf-stage-kicker,
+.wf-stage-agent-line,
+.wf-stage-detail,
+.wf-stage-tiles,
+.wf-stage-panel > .wf-stage-note {
+  flex: none;
 }

@@ -1,9 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
+import type { Page } from '@playwright/test';
 import { expect, test } from '../support/editing-fixtures';
-import { openDeclaringChecks, openDeclaringParams } from '../support/fixtures';
 import {
+  openDeclaringChecks,
+  openDeclaringParams,
+  openWithout,
+} from '../support/fixtures';
+import {
+  answerRunStates,
   answerRunWith,
   blocked,
+  runBody,
+  consoleLine,
   passed,
   refuseRunsWith,
   runFinished,
@@ -13,6 +21,7 @@ import {
 } from '../support/run-routes';
 import { saveFullPageScreenshot } from '../support/screenshots';
 import { overwriteWorkflow, SAMPLE_TEXT } from '../support/stub-workflow';
+import type { DesignerPage } from '../support/designer-page';
 import type { WorkflowCanvasPage } from '../support/workflow-canvas-page';
 
 // Run with `npm run screenshots`. These save the PNGs of the page views. They
@@ -77,6 +86,92 @@ test('capture the New recipe review step in the dark mode', async ({
   await expect(wizard.getByText('review-this-change.yml')).toBeVisible();
 
   await saveFullPageScreenshot(canvas.page, 'next-new-workflow-review-dark');
+});
+
+test('capture the Library on a server that has not got it', async ({
+  page,
+}) => {
+  const canvas = await openWithout(page, [
+    'listLibrary',
+    'getLibraryWorkflow',
+    'copyLibraryWorkflow',
+    'createWorkflow',
+  ]);
+  await canvas.selectTab('Library');
+  await expect(page.getByTestId('library-unavailable')).toBeVisible();
+
+  await saveFullPageScreenshot(page, 'next-library-unavailable');
+});
+
+test('capture the Library on a server that has not got it in the dark mode', async ({
+  page,
+}) => {
+  const canvas = await openWithout(page, [
+    'listLibrary',
+    'getLibraryWorkflow',
+    'copyLibraryWorkflow',
+    'createWorkflow',
+  ]);
+  await canvas.switchTheme();
+  await canvas.selectTab('Library');
+  await expect(page.getByTestId('library-unavailable')).toBeVisible();
+
+  await saveFullPageScreenshot(page, 'next-library-unavailable-dark');
+});
+
+test('capture the Run view on a server with no event stream', async ({
+  page,
+}) => {
+  const canvas = await openWithout(page, ['getRunEvents']);
+  await canvas.selectTab('Run');
+  await expect(page.getByTestId('no-live-progress-note')).toBeVisible();
+
+  await saveFullPageScreenshot(page, 'next-run-no-live-progress');
+});
+
+test('capture the Run view on a server with no event stream in the dark mode', async ({
+  page,
+}) => {
+  const canvas = await openWithout(page, ['getRunEvents']);
+  await canvas.switchTheme();
+  await canvas.selectTab('Run');
+  await expect(page.getByTestId('no-live-progress-note')).toBeVisible();
+
+  await saveFullPageScreenshot(page, 'next-run-no-live-progress-dark');
+});
+
+async function capturePolledRun(page: Page, name: string, dark = false) {
+  // The elapsed time is read from the clock, which is held so the label, and
+  // the PNG with it, do not change with the moment of the capture. Only the
+  // clock is held, not the timers, so the reads of the run still happen.
+  await page.clock.setFixedTime(new Date('2026-10-24T04:12:11Z'));
+  await answerRunStates(
+    page,
+    [runBody({ draft: { status: 'passed' }, review: { status: 'running' } })],
+    [runRow('running')],
+  );
+  const canvas = await openWithout(page, ['getRunEvents']);
+  if (dark) await canvas.switchTheme();
+  await canvas.selectTab('Run');
+  await canvas.startRun('Add a greeting to the README');
+  await expect(canvas.stageCard('review')).toContainText('Running');
+  await expect(canvas.runStatus).toContainText('Elapsed 0:06');
+  // Run has given its place to Stop run, which took the keyboard with it, so
+  // the pointer and the focus are moved off it for the capture.
+  await page.mouse.move(0, 0);
+  await canvas.stopRun.blur();
+
+  await saveFullPageScreenshot(page, name);
+}
+
+test('capture a run followed by reading the run', async ({ page }) => {
+  await capturePolledRun(page, 'next-run-polled');
+});
+
+test('capture a run followed by reading the run in the dark mode', async ({
+  page,
+}) => {
+  await capturePolledRun(page, 'next-run-polled-dark', true);
 });
 
 test('capture a read-only Library workflow', async ({ canvas }) => {
@@ -269,7 +364,7 @@ test('capture the Design view with a prompt being typed', async ({
 
 test('capture the Run view before a run', async ({ canvas }) => {
   await canvas.selectTab('Run');
-  await expect(canvas.runButton).toBeVisible();
+  await expect(canvas.runOpener).toBeVisible();
 
   await saveFullPageScreenshot(canvas.page, 'next-run-idle');
 });
@@ -293,7 +388,7 @@ test('capture the Run view after a run has passed', async ({ canvas }) => {
   ]);
   await canvas.selectTab('Run');
 
-  await canvas.runButton.click();
+  await canvas.startRun();
   await expect(canvas.page.getByTestId('run-progress')).toContainText(
     'Run passed.',
   );
@@ -314,7 +409,7 @@ test('capture the Run view after a run has passed, in the dark mode', async ({
   await canvas.switchTheme();
   await canvas.selectTab('Run');
 
-  await canvas.runButton.click();
+  await canvas.startRun();
   await expect(canvas.page.getByTestId('run-progress')).toContainText(
     'Run passed.',
   );
@@ -339,12 +434,78 @@ test('capture the Run view with a verified check and a deferred one', async ({
     { checks: { 'readme-exists': 'verified', 'tests-pass': 'deferred' } },
   );
 
-  await canvas.runButton.click();
+  await canvas.startRun();
   await expect(canvas.page.getByTestId('run-progress')).toContainText(
     'Run passed.',
   );
+  // The states are behind the count on the floor bar, which opens the list.
+  await canvas.checksCount.click();
+  await expect(canvas.page.getByTestId('run-checks-panel')).toBeVisible();
+  // The pointer is still on the count, which draws a hover state; a capture
+  // takes the page without it.
+  await canvas.page.mouse.move(0, 0);
 
   await saveFullPageScreenshot(canvas.page, 'next-run-checks');
+});
+
+test('capture the Stages tab of a run', async ({ canvas }) => {
+  // The elapsed times of the rows are read from the clock, so it is held at a
+  // fixed instant: without this the figures, and the PNG with them, change
+  // with the moment of the capture.
+  await canvas.page.clock.setFixedTime(new Date('2026-10-24T04:12:11Z'));
+  await answerRunWith(
+    canvas.page,
+    [
+      running(1, 'draft'),
+      consoleLine(2, 'draft', 1, 'Writing README.md'),
+      passed(3, 'draft'),
+      running(4, 'review'),
+      consoleLine(5, 'review', 1, 'Checking the greeting is clear'),
+    ],
+    [runRow('running')],
+    { finished: false },
+  );
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  await expect(canvas.runStatus).toContainText('Running review.');
+
+  await canvas.stageTab('Stages').click();
+  await expect(canvas.stageRow('draft')).toBeVisible();
+  // The pointer is on the tab it just pressed, which draws a hover state.
+  await canvas.page.mouse.move(0, 0);
+
+  await saveFullPageScreenshot(canvas.page, 'next-run-stages');
+});
+
+// The recipe is not trusted, so the run is waiting for the person: the card
+// of the stage nothing can start at, the first row of the Stages list and the
+// notice in the floor bar all say so. The dialog is closed first, so the
+// capture is of the pattern alone.
+async function waitingForTrust(canvas: WorkflowCanvasPage): Promise<void> {
+  await refuseRunsWith(canvas.page, 409, {
+    error: 'The workflow is not trusted yet.',
+    code: 'trust_required',
+    fix: 'Run `konductor flow trust hello` in a terminal, then try again.',
+  });
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  await canvas.page.getByTestId('trust-command').waitFor();
+  await canvas.page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(canvas.attentionNotice).toBeVisible();
+  await canvas.page.mouse.move(0, 0);
+}
+
+test('capture a recipe that is waiting for the person', async ({ canvas }) => {
+  await waitingForTrust(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-run-waiting');
+});
+
+test('capture that in the dark mode', async ({ canvas }) => {
+  await canvas.switchTheme();
+  await waitingForTrust(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-run-waiting-dark');
 });
 
 // With the dialog open, an arm64 host draws the dimmed page behind it one
@@ -357,9 +518,9 @@ test('capture the Run view when a run needs trust', async ({ canvas }) => {
     fix: 'Run `konductor flow trust hello` in a terminal, then try again.',
   });
   await canvas.selectTab('Run');
-  await expect(canvas.runButton).toBeVisible();
+  await expect(canvas.runOpener).toBeVisible();
 
-  await canvas.runButton.click();
+  await canvas.startRun();
   await canvas.page.getByTestId('trust-command').waitFor();
 
   await saveFullPageScreenshot(canvas.page, 'next-run-trust-required');
@@ -378,15 +539,16 @@ test('capture the Run view while the first stage runs', async ({ canvas }) => {
     finished: false,
   });
   await canvas.selectTab('Run');
-  await expect(canvas.runButton).toBeVisible();
+  await expect(canvas.runOpener).toBeVisible();
 
-  await canvas.runButton.click();
+  await canvas.startRun();
   await expect(canvas.runStatus).toContainText('Running draft.');
   await expect(canvas.runStatus).toContainText('Elapsed 0:06');
-  // The pointer and the focus are still on Run, which is now off and shows its
-  // reason in a tooltip; a capture takes the page without it.
+  // Run has given its place to Stop run, which took the keyboard with it.
+  // The pointer and the focus are moved off it, so the capture takes the page
+  // without a hover or a focus ring on that control.
   await canvas.page.mouse.move(0, 0);
-  await canvas.runButton.blur();
+  await canvas.stopRun.blur();
 
   await saveFullPageScreenshot(canvas.page, 'next-run-running');
 });
@@ -404,9 +566,9 @@ test('capture the Run view after a stage stopped the run', async ({
     [runRow('halted')],
   );
   await canvas.selectTab('Run');
-  await expect(canvas.runButton).toBeVisible();
+  await expect(canvas.runOpener).toBeVisible();
 
-  await canvas.runButton.click();
+  await canvas.startRun();
   await expect(canvas.runStatus).toContainText('Run halted at review.');
 
   await saveFullPageScreenshot(canvas.page, 'next-run-halted');
@@ -425,7 +587,7 @@ const PASSED_RUN = [
 async function listPastRuns(canvas: WorkflowCanvasPage) {
   await answerRunWith(canvas.page, PASSED_RUN, [runRow('passed')]);
   await canvas.selectTab('Run');
-  await canvas.runButton.click();
+  await canvas.startRun();
   await expect(canvas.page.getByTestId('run-progress')).toContainText(
     'Run passed.',
   );
@@ -486,6 +648,76 @@ test('capture the Design view after a save', async ({ designer }) => {
   await designer.expectStatus('Saved');
 
   await saveFullPageScreenshot(designer.page, 'next-design-saved');
+});
+
+// Undo, delete and the run-order arrows. Each capture that edits waits for the
+// flow check to settle, so its pill is the same on every run. Picking an arrow
+// edits nothing, so that capture reads Not checked yet.
+const settled = (designer: DesignerPage) =>
+  expect(designer.page.getByTestId('floor-bar')).toContainText('Flow valid');
+
+const stageCard = (designer: DesignerPage, name: string) =>
+  designer.graph.locator('.react-flow__node-stage', {
+    has: designer.page.getByTestId(`node-stage-${name}`),
+  });
+
+test('capture the Design view with two added stages, each joined to the one before', async ({
+  designer,
+}) => {
+  await designer.add.click();
+  await designer.add.click();
+  await expect(designer.stage('agent-2')).toBeVisible();
+  await settled(designer);
+
+  await saveFullPageScreenshot(designer.page, 'next-design-added');
+});
+
+test('capture the Design view after Undo takes an added stage back', async ({
+  designer,
+}) => {
+  await designer.add.click();
+  await expect(designer.stage('agent-1')).toBeVisible();
+  await settled(designer);
+  await designer.page
+    .getByTestId('floor-bar')
+    .getByRole('button', { name: 'Undo' })
+    .click();
+  await expect(designer.stage('agent-1')).toHaveCount(0);
+  await settled(designer);
+
+  await saveFullPageScreenshot(designer.page, 'next-design-undone');
+});
+
+test('capture the Design view after a stage is deleted from its card', async ({
+  designer,
+}) => {
+  await designer.add.click();
+  await expect(designer.stage('agent-1')).toBeVisible();
+  await stageCard(designer, 'review').click();
+  await designer.page.keyboard.press('Delete');
+  await expect(stageCard(designer, 'review')).toHaveCount(0);
+  await settled(designer);
+
+  await saveFullPageScreenshot(designer.page, 'next-design-deleted');
+});
+
+test('capture the Design view with a run-order arrow picked', async ({
+  designer,
+}) => {
+  const arrow = designer.graph.locator(
+    '.react-flow__edge[aria-label="Run order from stage draft to stage review"]',
+  );
+  const box = await arrow.boundingBox();
+  expect(box).not.toBeNull();
+  await designer.page.mouse.click(
+    box!.x + box!.width / 2,
+    box!.y + box!.height / 2,
+  );
+  await expect(
+    designer.page.getByRole('button', { name: 'Arrow actions' }),
+  ).toBeVisible();
+
+  await saveFullPageScreenshot(designer.page, 'next-design-arrow');
 });
 
 test('capture the Design view with a problem the server found', async ({

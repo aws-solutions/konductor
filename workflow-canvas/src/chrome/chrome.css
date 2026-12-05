@@ -187,28 +187,6 @@
   font: 500 14px var(--wf-font-code);
 }
 
-/* How far the run has got, in the page header while Run is shown. */
-.wf-run-tally {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  margin: 0 4px 0 0;
-  text-align: right;
-}
-
-.wf-run-tally b {
-  color: var(--wf-color-text);
-  font: 600 22px/1 var(--wf-font-text);
-  letter-spacing: -0.03em;
-}
-
-.wf-run-tally span {
-  color: var(--wf-color-text-muted);
-  font: 9.5px var(--wf-font-code);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
 .wf-state-pill,
 .wf-check-pill {
   display: inline-flex;

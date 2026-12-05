@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 const RUN_ID = '20261024-0412-a7b3c';
 
@@ -78,6 +78,97 @@ export function runRow(status: 'running' | 'passed' | 'halted' = 'passed') {
     status,
     goal: 'Add a greeting to the README',
     goal_truncated: false,
+  };
+}
+
+/** One `stages` entry of `GET /api/runs/{id}`. */
+export type RunStageBody = { status: string; reason?: string };
+
+/** The body of `GET /api/runs/{id}` for a run at those stage states. */
+export function runBody(
+  stages: Record<string, RunStageBody>,
+  status: 'running' | 'passed' | 'halted' = 'running',
+) {
+  const over = status === 'running';
+  return {
+    run: {
+      run_id: RUN_ID,
+      workflow: 'hello',
+      harness: 'kiro-cli',
+      status,
+      started_at: '2026-10-24T04:12:05Z',
+      finished_at: over ? null : '2026-10-24T04:12:49Z',
+      exit_code: over ? null : status === 'passed' ? 0 : 1,
+      order: Object.keys(stages),
+      stages,
+      checks: {},
+    },
+  };
+}
+
+/** A sequence of run-read bodies that the spec steps, one state at a time. */
+export interface RunStateScript {
+  /**
+   * Waits for the route to have answered with the body it is on, then moves
+   * to the one after it. The last body stands for every read after it.
+   */
+  next(): Promise<void>;
+  /** The body indexes the route has answered with, in the order it sent them. */
+  served(): readonly number[];
+}
+
+/**
+ * Answers the calls of a run that is followed by reading it, for a server
+ * that does not serve the event stream: the start is accepted, the past runs
+ * are the rows given, and the run reads answer with the body the returned
+ * script is on until the spec steps it on. The event stream answers the 404
+ * the real server does, so a page that called it anyway would be seen to.
+ */
+export async function answerRunStates(
+  page: Page,
+  bodies: readonly ReturnType<typeof runBody>[],
+  runs: readonly ReturnType<typeof runRow>[] = [runRow('running')],
+): Promise<RunStateScript> {
+  // The spec steps the sequence, after it has seen the state on screen. The
+  // poller, the checks reader and the harness reader all call this same path
+  // and cannot be told apart by URL or method, so neither a count of reads
+  // nor a clock can say which body a poll receives: a cursor would hand a
+  // poll whatever the other readers had left, and a wall-clock window would
+  // drop a state whose poll arrived late. Stepping from the screen leaves
+  // nothing for a reader or a scheduler to skip.
+  let at = 0;
+  const served: number[] = [];
+  await page.route('**/api/run', (route) =>
+    route.fulfill({ status: 202, json: { run_id: RUN_ID } }),
+  );
+  await page.route('**/api/runs', (route) => route.fulfill({ json: { runs } }));
+  await page.route('**/api/runs/*', (route) => {
+    served.push(at);
+    // The real server sends no such field. It rides along so a trace of a
+    // failed run shows which body every read was given.
+    return route.fulfill({ json: { ...bodies[at], run_state_index: at } });
+  });
+  // Registered last, so it wins over the read above for this path.
+  await page.route('**/api/runs/*/events*', (route) =>
+    route.fulfill({
+      status: 404,
+      json: { code: 'not_found', error: 'There is no such path.' },
+    }),
+  );
+  return {
+    served: () => [...served],
+    next: async () => {
+      const current = at;
+      await expect
+        .poll(() => served.includes(current), {
+          message:
+            `run state ${current} of ${bodies.length} was never read, so ` +
+            `the states after it would have been skipped. The route ` +
+            `answered with ${served.join(', ') || 'no body'}`,
+        })
+        .toBe(true);
+      at = Math.min(current + 1, bodies.length - 1);
+    },
   };
 }
 

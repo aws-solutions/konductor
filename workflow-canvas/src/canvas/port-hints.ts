@@ -18,6 +18,21 @@ export const DRAG_HINT = 'Drag onto the drawing, or press Enter';
 export const STAGE_DRAG_HINT =
   'Drag to another place in the order, or use Move up and Move down';
 
+/**
+ * What the run-order dots do on a drawing whose order can be changed. Run
+ * order is the order of the stages, so joining two cards moves a stage in
+ * that list rather than drawing anything of its own.
+ */
+export const RUN_AFTER_HINT =
+  'Drag onto another card to run that stage right after this one';
+
 /** What deleting the picked stage card takes, which the keyboard says. */
 export const STAGE_DELETE_HINT =
   'Press Delete to delete the stage; Undo brings it back.';
+
+/**
+ * What Delete does on a picked arrow, which the keyboard says. A data link is
+ * taken out; a run-order arrow holds nothing of its own, so its stage moves.
+ */
+export const ARROW_DELETE_HINT =
+  'Delete removes a picked data link, or moves the stage a picked run-order arrow points at to the end. Undo brings either back.';

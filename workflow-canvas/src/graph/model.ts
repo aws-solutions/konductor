@@ -42,6 +42,12 @@ export interface StageSpec {
   problems?: readonly string[];
   /** Where the stage is in the run being drawn, in Run mode. */
   run?: StageRunCard;
+  /**
+   * The run is waiting for the person at this stage: the words of the ribbon
+   * the card draws to say so. `attentionFor` in `execution/core/attention.ts`
+   * is where they come from.
+   */
+  attention?: string;
 }
 
 /** The part of a workflow that can be drawn. The API view satisfies it. */
@@ -120,6 +126,13 @@ export type StageGraphNode = Placed & {
     runBlock?: true;
     /** Where the stage is in the run being drawn; left out in Design. */
     run?: StageRunCard;
+    /**
+     * The run is waiting for the person at this stage, and these are the
+     * words of the ribbon that says so. The card draws the ribbon over its
+     * top edge and takes the attention outline, so the card keeps the height
+     * the layout placed it at.
+     */
+    attention?: string;
     /**
      * Nothing on the card can be edited, so it draws no link handle. The
      * drawing it belongs to says so with `WorkflowSpec.readOnly`.

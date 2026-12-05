@@ -8,6 +8,13 @@ import type { RunLifecycle } from '../run-view/run-start';
  * The two live regions of the run: where it is, and why it failed. They sit
  * outside the views, so a change is announced while the Design view is open
  * too.
+ *
+ * What the run is waiting for the person to do is announced in the same
+ * region as a failure. A refusal the person is waited on for is announced as
+ * that one sentence and not twice: the controller leaves the error out when
+ * there is an attention. The pattern that draws it on the page, the ribbon on
+ * the stage's card, the first row of the Stages list and the notice in the
+ * floor bar, adds no live region of its own.
  */
 export function NextRunAnnouncements({
   run,
@@ -48,7 +55,7 @@ export function NextRunAnnouncements({
         className="wf-visually-hidden"
         data-testid="run-live-alert"
       >
-        {run.error ?? ''}
+        {[run.error, run.attention].filter((part) => part).join(' ')}
       </div>
     </>
   );

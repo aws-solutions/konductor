@@ -48,6 +48,11 @@ function detail() {
   return screen.getByRole('region', { name: 'draft' });
 }
 
+/** The pill of the stage's state, which carries the state word and nothing else. */
+function pill(): HTMLElement | null {
+  return detail().querySelector('.wf-stage-state-pill');
+}
+
 describe('StageDetail', () => {
   it('is a region named by a heading that says the stage name', () => {
     renderDetail();
@@ -68,9 +73,8 @@ describe('StageDetail', () => {
     (change, finished, word) => {
       renderDetail(change, finished);
 
-      expect(within(detail()).getByText('State:').textContent).toBe(
-        `State: ${word}`,
-      );
+      expect(pill()?.textContent).toBe(word);
+      expect(pill()?.getAttribute('data-state')).toBe(change.status);
       expect(
         within(detail()).queryByText(/stopped the run|result line/),
       ).toBeNull();
@@ -80,9 +84,8 @@ describe('StageDetail', () => {
   it('says why a blocked stage stopped the run', () => {
     renderDetail({ status: 'blocked', reason: 'RESULT_MISSING' }, true);
 
-    expect(within(detail()).getByText('State:').textContent).toBe(
-      'State: Blocked',
-    );
+    expect(pill()?.textContent).toBe('Blocked');
+    expect(pill()?.getAttribute('data-state')).toBe('blocked');
     expect(
       within(detail()).getByText(
         'The final message of the session has no result line.',
@@ -100,12 +103,12 @@ describe('StageDetail', () => {
     ).toBeTruthy();
   });
 
-  it('leaves the console to the tabs beside it', () => {
+  it('leaves the output of the stage to the tabs below it', () => {
     renderDetail();
 
     expect(
       within(detail()).queryByRole('region', {
-        name: 'Console lines of draft',
+        name: 'Harness output of draft',
       }),
     ).toBeNull();
   });
@@ -129,7 +132,7 @@ describe('StageDetail of a stage the run did not report', () => {
   it('says so instead of the state the stage carries', () => {
     renderUnreported({ status: 'pending' });
 
-    expect(within(detail()).queryByText(/^State:/)).toBeNull();
+    expect(pill()).toBeNull();
     expect(within(detail()).getByText(STATE_NOT_REPORTED)).toBeTruthy();
   });
 

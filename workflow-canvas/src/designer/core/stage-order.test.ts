@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { movedStages, orderBlocker, placeOf } from './stage-order';
+import { movedStages, orderBlocker, placeAfter, placeOf } from './stage-order';
 
 const stage = (
   id: string,
@@ -121,5 +121,24 @@ describe('orderBlocker', () => {
     ]);
 
     expect(reason).toContain('`one` reads');
+  });
+});
+
+describe('placeAfter', () => {
+  // from, after, and the place the stage lands on. The list is read as it
+  // stands; the place is counted in the list after the move.
+  const cases: [number, number, number][] = [
+    // Already right after it: the same place, so nothing moves.
+    [1, 0, 1],
+    // Moving up the list, to just below the stage it follows.
+    [0, 1, 1],
+    [0, 2, 2],
+    // Moving down the list: one place fewer above it.
+    [2, 0, 1],
+    [3, 1, 2],
+  ];
+
+  it.each(cases)('puts %i after %i at %i', (from, after, place) => {
+    expect(placeAfter(from, after)).toBe(place);
   });
 });

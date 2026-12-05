@@ -26,7 +26,12 @@ import { agentColor } from './agent-badge';
 import { useContext, type DragEvent } from 'react';
 import { AgentGlyph, agentKindLabel } from './agent-icon';
 import { STAGE_DRAG_TYPE } from './agent-drag';
-import { DATA_IN_HINT, DATA_OUT_HINT, STAGE_DRAG_HINT } from './port-hints';
+import {
+  DATA_IN_HINT,
+  DATA_OUT_HINT,
+  RUN_AFTER_HINT,
+  STAGE_DRAG_HINT,
+} from './port-hints';
 import { ReorderContext } from './reorder-context';
 
 type FlowNode<N extends { type: string; data: Record<string, unknown> }> = Node<
@@ -34,30 +39,40 @@ type FlowNode<N extends { type: string; data: Record<string, unknown> }> = Node<
   N['type']
 >;
 
-// The always-visible dot where run order enters the top edge.
-function SequenceIn() {
+// The always-visible dot where run order enters the top edge. On a drawing
+// whose order can be changed it takes a drag from another card's out dot,
+// which says "run this stage right after that one".
+function SequenceIn({ joinable }: { joinable: boolean }) {
   return (
     <Handle
       type="target"
       position={Position.Top}
       id={SEQUENCE_IN}
-      isConnectable={false}
-      className="wf-port wf-port-in"
+      isConnectable={joinable}
+      className={runPortClass('in', joinable)}
+      {...(joinable ? { title: RUN_AFTER_HINT } : {})}
     />
   );
 }
 
 // The dot on the bottom edge where run order leaves.
-function SequenceOut() {
+function SequenceOut({ joinable }: { joinable: boolean }) {
   return (
     <Handle
       type="source"
       position={Position.Bottom}
       id={SEQUENCE_OUT}
-      isConnectable={false}
-      className="wf-port wf-port-out"
+      isConnectable={joinable}
+      className={runPortClass('out', joinable)}
+      {...(joinable ? { title: RUN_AFTER_HINT } : {})}
     />
   );
+}
+
+// A run-order dot. Where the order can be changed it is something to take
+// hold of as well as something to read, which `wf-port-join` gives it.
+function runPortClass(side: 'in' | 'out', joinable: boolean): string {
+  return `wf-port wf-port-${side}${joinable ? ' wf-port-join' : ''}`;
 }
 
 // A data port, where an output link starts or ends. A drawing that cannot be
@@ -169,6 +184,7 @@ function IntentCounts({ params, checks }: { params: number; checks: number }) {
 
 /** The start of the workflow: the outcome it is for, with a run order out. */
 export function IntentNode({ data }: NodeProps<FlowNode<IntentGraphNode>>) {
+  const movable = useContext(ReorderContext);
   return (
     <div className="wf-node wf-node-intent" data-testid="node-intent">
       <NodeShape
@@ -185,7 +201,7 @@ export function IntentNode({ data }: NodeProps<FlowNode<IntentGraphNode>>) {
       ) : (
         <IntentControls params={data.paramCount} checks={data.checkCount} />
       )}
-      <SequenceOut />
+      <SequenceOut joinable={movable} />
     </div>
   );
 }
@@ -198,29 +214,11 @@ function IntentControls({
   params: number;
   checks: number;
 }) {
+  // One row with a gap, so the chips never touch whatever their counts are,
+  // and Tab reaches them in the order they are seen.
   return (
-    <>
-      <Box
-        className="wf-intent-params-position"
-        display="inline-block"
-        data-intent-params="true"
-      >
-        <Button
-          variant="normal"
-          style={PARAM_BUTTON_STYLE}
-          ariaLabel={`params ${params}, edit declared parameters`}
-          nativeButtonAttributes={{
-            className: 'wf-intent-params-control nodrag nopan nowheel nokey',
-          }}
-        >
-          params {params}
-        </Button>
-      </Box>
-      <Box
-        className="wf-intent-checks-position"
-        display="inline-block"
-        data-intent-checks="true"
-      >
+    <div className="wf-intent-controls">
+      <Box display="inline-block" data-intent-checks="true">
         <Button
           variant="normal"
           style={PARAM_BUTTON_STYLE}
@@ -232,7 +230,19 @@ function IntentControls({
           checks {checks}
         </Button>
       </Box>
-    </>
+      <Box display="inline-block" data-intent-params="true">
+        <Button
+          variant="normal"
+          style={PARAM_BUTTON_STYLE}
+          ariaLabel={`params ${params}, edit declared parameters`}
+          nativeButtonAttributes={{
+            className: 'wf-intent-params-control nodrag nopan nowheel nokey',
+          }}
+        >
+          params {params}
+        </Button>
+      </Box>
+    </div>
   );
 }
 
@@ -298,6 +308,7 @@ export function StageNode({ id, data }: NodeProps<FlowNode<StageGraphNode>>) {
   return (
     <div
       className="wf-node wf-node-stage"
+      data-attention={data.attention === undefined ? undefined : 'true'}
       data-testid={`node-stage-${data.name}`}
     >
       <NodeShape
@@ -305,7 +316,20 @@ export function StageNode({ id, data }: NodeProps<FlowNode<StageGraphNode>>) {
         height={stageCardHeight(data.runBlock === true)}
         radius={NODE_RADIUS.stage}
       />
-      <SequenceIn />
+      {/* The ribbon sits over the card's top edge, so a stage the run waits
+          at takes no more room than one it does not: the layout placed every
+          card at one height. The step badge is in the node's accessible
+          name, and so are these words. */}
+      {data.attention !== undefined && (
+        <span
+          className="wf-attention-ribbon"
+          data-testid={`attention-ribbon-${data.name}`}
+          aria-hidden="true"
+        >
+          {data.attention}
+        </span>
+      )}
+      <SequenceIn joinable={movable} />
       <DataIn quiet={data.readOnly === true} />
       <DataOut quiet={data.readOnly === true} />
       {/* The step is in the node's accessible name, so the badge is a
@@ -363,7 +387,7 @@ export function StageNode({ id, data }: NodeProps<FlowNode<StageGraphNode>>) {
           <StopMark stage={data.name} state={data.stopState} />
         </span>
       ) : (
-        <SequenceOut />
+        <SequenceOut joinable={movable} />
       )}
     </div>
   );

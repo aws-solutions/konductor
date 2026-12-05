@@ -14,8 +14,12 @@ import {
   runProgress,
   type RunProgress,
 } from '../execution/core/run-progress';
+import { attentionFor, type Attention } from '../execution/core/attention';
 import type { FollowedRun } from '../execution/core/run-follow';
+import type { StageSpans } from '../execution/core/stage-clock';
+import { useStageClock } from '../execution/use-stage-clock';
 import type { ReadEvents } from '../run-client/follow-run-events';
+import type { ReadRunState } from '../run-client/poll-run';
 import {
   useFollowRun,
   type FollowRunState,
@@ -41,6 +45,7 @@ import {
   goalText,
   sameGoalSource,
   startDisabledReason,
+  runWasJoined,
   startNotice,
   trustRefusalOf,
   type GoalSource,
@@ -69,8 +74,16 @@ import { useRunStart } from './use-run-start';
 export interface RunViewPorts {
   /** Starts a run with its params, as `POST /api/run` does. */
   readonly start: StartRun;
-  /** Reads the events of a run; `undefined` without a session. */
+  /**
+   * Reads the events of a run; `undefined` without a session, and for a
+   * server that does not serve the event stream.
+   */
   readonly readEvents: ReadEvents | undefined;
+  /**
+   * Reads the state of a run, which follows it when `readEvents` is
+   * undefined; `undefined` without a session.
+   */
+  readonly readRunState?: ReadRunState | undefined;
   /** Lists the past runs; `undefined` without a session. */
   readonly listRuns: ListRuns | undefined;
   /** Reads the state of the run's checks; `undefined` without a session. */
@@ -118,8 +131,32 @@ export interface RunController {
   readonly progress: RunProgress | undefined;
   /** Whether the run has ended, which the stages and the console say too. */
   readonly ended: boolean;
+  /**
+   * A run of this workflow is going and the page is following it. The header
+   * swaps Run for Stop run on this, and not on `lifecycle.active`: a start
+   * whose outcome is unknown is a run at risk, but the page cannot say one is
+   * going, so Run stays there and says why it is off.
+   */
+  readonly runGoing: boolean;
   /** The id of the run being followed, so a view can key its state on it. */
   readonly runId: string | undefined;
+  /**
+   * How long the page has watched each stage of the run be at work. The
+   * contract times the run and not its stages, so these are the page's own
+   * record of what it saw; `watchStages` says what it leaves out.
+   */
+  readonly stageSpans: StageSpans;
+  /**
+   * Whether the page joined a run the server already had, so the stage times
+   * it holds start from the join. The Agent tab says so beside them.
+   */
+  readonly runJoined: boolean;
+  /**
+   * The time the elapsed figures are read against, in milliseconds. It moves
+   * while the run goes on and stops with it, so every elapsed time on the
+   * page is read against one clock.
+   */
+  readonly nowMs: number;
   /**
    * Whether the person has typed a goal or asked for a run, so the Goal box
    * holds back its error until then.
@@ -143,6 +180,16 @@ export interface RunController {
   startRun(): void;
   /** The last start refused because the workflow is not trusted. */
   readonly trust: TrustRefused | undefined;
+  /**
+   * What the run is waiting for the person to do, when it is waiting. This
+   * release has one such moment: a start the server refused because the
+   * recipe is not trusted, which only a person can put right. It stands while
+   * the refusal stands, whether its dialog is open or closed, because closing
+   * the dialog does not trust the recipe.
+   */
+  readonly attention: Attention | undefined;
+  /** Opens again what answers the attention: for a trust refusal, its dialog. */
+  openAttention(): void;
   /** Repeats the refused start with the same params. */
   runAgain(goal: string): void;
   /** Records that the trust dialog was closed. */
@@ -275,6 +322,7 @@ export function useRunController({
     begin,
     forget,
     closeTrust,
+    openTrust,
   } = useRunStart({
     port: { start: ports.start },
     ...(runMemory ? { memory: runMemory } : {}),
@@ -295,6 +343,7 @@ export function useRunController({
   );
   const follow = useFollowRun({
     readEvents: ports.readEvents,
+    readRunState: ports.readRunState,
     scheduler: ports.scheduler,
     now: ports.now,
     runId,
@@ -328,12 +377,17 @@ export function useRunController({
     now: ports.now,
     ticking: status === 'following' && !runFinished,
   });
+  const stageSpans = useStageClock({ runId, run, now: ports.now });
   const decision = {
     start: started,
     runFinished,
     goalProblem: goalProblem(goal),
     paramsProblem: paramsUnknownProblem(paramsState) ?? paramsProblem(params),
     followFailed: status === 'failed',
+    // A page with neither reader never learns that the run ended, so Run
+    // would otherwise stay off under a sentence about a run in progress.
+    noRunRead:
+      ports.readEvents === undefined && ports.readRunState === undefined,
   };
   const timing = runTiming(runId ?? '', history.runs, seen?.at ?? ports.now());
   // The follower seeds its stages from the file the page draws the run
@@ -352,6 +406,16 @@ export function useRunController({
     reread: checksRereadKey(runId, run, runFinished),
   });
   const notice = startNotice(started);
+  // The recipe is not trusted, so the run is waiting for the person. The
+  // pattern is keyed by a stage, and the stage that would have run first is
+  // the one nothing can start at: that card, that row and the notice all say
+  // the same thing.
+  const refusedForTrust = trustRefusalOf(started);
+  const firstStage = runSource.source.view.stages[0]?.name;
+  const attention =
+    refusedForTrust !== undefined && firstStage !== undefined
+      ? attentionFor(firstStage, 'trust_required')
+      : undefined;
   // A start whose outcome is unknown counts as a run at risk: the server may
   // have taken it, and this page is the only one that could pick it up again,
   // so it must still warn before it swaps the workflow away.
@@ -363,15 +427,27 @@ export function useRunController({
   // kept run id is dropped, so no swap warning could save the run. A person
   // who wants it back presses Follow again, which the view offers, or reloads;
   // warning about a lost run on the way out would only talk them out of the
-  // very thing that gets them going again.
-  const unfollowed = status === 'failed' || gone;
+  // very thing that gets them going again. A page with no read of a run at
+  // all follows nothing either, and never will, so a run started against it
+  // must not leave Run as Stop run for the life of the page.
+  const unfollowed =
+    status === 'failed' ||
+    gone ||
+    (ports.readEvents === undefined && ports.readRunState === undefined);
   const lifecycle: RunLifecycle = {
     active: atRisk && !runFinished && !unfollowed,
     status: progress ? progressText(progress) : '',
     ...(progress?.outcome === 'halted' && progress.blocked?.reason !== undefined
       ? { reason: progress.blocked.reason }
       : {}),
-    ...(notice ? { error: `${notice.header} ${notice.message}` } : {}),
+    // A refusal the person is waited on for is announced as the attention
+    // sentence alone: one message, in the page's own words. The server's
+    // sentence for it says "workflow", which is the word the command line
+    // uses, and it reaches the person through the dialog instead.
+    ...(notice && !attention
+      ? { error: `${notice.header} ${notice.message}` }
+      : {}),
+    ...(attention ? { attention: attention.sentence } : {}),
     ...(follow.status.kind === 'failed' || gone
       ? { error: followMessage(follow) }
       : {}),
@@ -391,7 +467,11 @@ export function useRunController({
     history,
     progress,
     ended: status === 'finished',
+    runGoing: runId !== undefined && !runFinished && !unfollowed,
     runId,
+    stageSpans,
+    runJoined: runWasJoined(started),
+    nowMs: clockNow,
     goalTouched: own?.goal !== undefined || started.kind !== 'idle',
     canFollowAgain: status === 'failed',
     lifecycle,
@@ -408,6 +488,8 @@ export function useRunController({
       if (refused) begin(refused.params);
     },
     closeTrust,
+    attention,
+    openAttention: openTrust,
     followAgain: follow.retry,
   };
 }

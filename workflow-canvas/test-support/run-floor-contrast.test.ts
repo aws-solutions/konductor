@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import { AA_GRAPHIC, AA_TEXT, contrastRatio } from '../src/theme/contrast.ts';
+import { CANVAS_HEIGHT } from '../src/canvas/view.ts';
 import { colorsOf, RADIUS, type ThemeMode } from '../src/theme/tokens.ts';
 import { COLOUR_LITERAL, HEX_COLOUR, readStyleSheet } from './css-variables.ts';
 
@@ -61,5 +62,14 @@ describe('run-floor.css', () => {
   it('uses the small radius of the theme module, and no smooth scrolling', () => {
     expect(sheet.text).toContain(`border-radius: ${RADIUS.small}`);
     expect(sheet.text).not.toMatch(/scroll-behavior:\s*smooth/);
+  });
+
+  // The smallest zoom of the canvas is derived from CANVAS_HEIGHT, so a
+  // drawing pane shorter than that cannot fit the tallest recipe the
+  // contract allows: its lowest stages would fall outside the pane.
+  it('never gives the drawing less height than the canvas is zoomed for', () => {
+    const smallest = /height: clamp\((\d+)px/.exec(sheet.block(LIGHT_BLOCK));
+    expect(smallest, 'the floor declares its smallest height').not.toBeNull();
+    expect(Number(smallest?.[1])).toBeGreaterThanOrEqual(CANVAS_HEIGHT);
   });
 });

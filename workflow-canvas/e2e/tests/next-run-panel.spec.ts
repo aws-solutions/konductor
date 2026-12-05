@@ -33,12 +33,12 @@ const tabPanel = (canvas: WorkflowCanvasPage, name: string) =>
 async function ranToEnd(canvas: WorkflowCanvasPage): Promise<void> {
   await answerRunWith(canvas.page, WHOLE_RUN);
   await canvas.selectTab('Run');
-  await canvas.runButton.click();
+  await canvas.startRun();
   await expect(canvas.runStatus).toContainText('Run passed.');
   await canvas.stageCard('draft').click();
 }
 
-test('counts the passed stages and the one at work above the drawing', async ({
+test('counts the passed stages and the one at work on the floor bar', async ({
   canvas,
 }) => {
   await answerRunWith(
@@ -49,7 +49,7 @@ test('counts the passed stages and the one at work above the drawing', async ({
   );
   await canvas.selectTab('Run');
 
-  await canvas.runButton.click();
+  await canvas.startRun();
 
   await expect(canvas.page.getByTestId('run-count-passed')).toHaveText(
     '1 of 2 passed',
@@ -67,7 +67,7 @@ test('counts the stage that stopped the run', async ({ canvas }) => {
   ]);
   await canvas.selectTab('Run');
 
-  await canvas.runButton.click();
+  await canvas.startRun();
 
   await expect(canvas.page.getByTestId('run-count-blocked')).toHaveText(
     '1 blocked',
@@ -80,12 +80,16 @@ test('opens the picked stage on its agent, and moves between its tabs', async ({
 }) => {
   await ranToEnd(canvas);
 
+  await expect(canvas.page.getByText('Agent view')).toBeVisible();
+  await expect(canvas.page.getByTestId('run-stage-panel')).toContainText(
+    'k-developer · kiro-cli',
+  );
   await expect(tab(canvas, 'Agent')).toHaveAttribute('aria-selected', 'true');
-  await expect(tabPanel(canvas, 'Agent')).toContainText('k-developer');
-  await expect(tabPanel(canvas, 'Agent')).toContainText('kiro-cli');
-
-  await tab(canvas, 'Console').click();
-  await expect(tabPanel(canvas, 'Console')).toContainText('Reading the goal');
+  await expect(tabPanel(canvas, 'Agent')).toContainText('Doing now');
+  await expect(tabPanel(canvas, 'Agent')).toContainText('Reading the goal');
+  await expect(canvas.page.getByRole('tab', { name: 'Console' })).toHaveCount(
+    0,
+  );
 
   await tab(canvas, 'Output').click();
   await expect(tabPanel(canvas, 'Output')).toContainText(
@@ -105,7 +109,7 @@ test('reaches the tabs of the picked stage from the keyboard', async ({
 
   await tab(canvas, 'Agent').focus();
   await canvas.page.keyboard.press('ArrowRight');
-  await expect(tab(canvas, 'Console')).toHaveAttribute('aria-selected', 'true');
+  await expect(tab(canvas, 'Stages')).toHaveAttribute('aria-selected', 'true');
   await canvas.page.keyboard.press('ArrowRight');
   await expect(tab(canvas, 'Output')).toHaveAttribute('aria-selected', 'true');
   await canvas.page.keyboard.press('ArrowRight');
@@ -122,14 +126,16 @@ test('follows the pick in the drawing with the panel of that stage', async ({
 
   await canvas.stageCard('review').click();
 
-  await expect(canvas.stageDetail('review')).toContainText('State: Passed');
+  await expect(canvas.stageState('review')).toHaveText('Passed');
   // The tab that was chosen stays chosen, on the stage now picked.
   await expect(tabPanel(canvas, 'YAML')).toContainText('- name: review');
   await tab(canvas, 'Agent').click();
-  await expect(tabPanel(canvas, 'Agent')).toContainText('k-quality-assurance');
+  await expect(canvas.page.getByTestId('run-stage-panel')).toContainText(
+    'k-quality-assurance · kiro-cli',
+  );
 });
 
-test('the run panel has no axe violations in either mode', async ({
+test('the Agent view has no axe violations in either mode', async ({
   canvas,
 }) => {
   await ranToEnd(canvas);

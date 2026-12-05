@@ -6,6 +6,7 @@ import {
   type FollowedRun,
   type FollowedStage,
 } from './run-follow';
+import { isWaitingStage, type Attention } from './attention';
 import { stageStateWord } from './stage-detail';
 
 /** How many of a stage's console lines its card in the drawing shows. */
@@ -22,8 +23,14 @@ function doneOf(stage: FollowedStage): number | undefined {
 
 // Why a stage's card shows no line. A stage can still print its first line
 // only while the run goes on and the stage has not finished; past that, and
-// for lines the server or the run-wide cap dropped, none is coming.
-function emptyNoteOf(stage: FollowedStage, runFinished: boolean): string {
+// for lines the server or the run-wide cap dropped, none is coming. A server
+// that reports no output sends none at all.
+function emptyNoteOf(
+  stage: FollowedStage,
+  runFinished: boolean,
+  outputUnreported: boolean,
+): string {
+  if (outputUnreported) return 'No output reported';
   const canStillPrint =
     !runFinished && (stage.status === 'pending' || stage.status === 'running');
   return !stage.dropped && canStillPrint ? 'No output yet' : 'No output held';
@@ -33,6 +40,7 @@ function emptyNoteOf(stage: FollowedStage, runFinished: boolean): string {
 export function stageRunCard(
   stage: FollowedStage,
   runFinished: boolean,
+  outputUnreported = false,
 ): StageRunCard {
   const done = doneOf(stage);
   const held = stage.console.slice(-CARD_CONSOLE_LINES);
@@ -45,7 +53,7 @@ export function stageRunCard(
     lines,
     ...(dropped ? { dropped: true as const } : {}),
     ...(lines.length === 0
-      ? { emptyNote: emptyNoteOf(stage, runFinished) }
+      ? { emptyNote: emptyNoteOf(stage, runFinished, outputUnreported) }
       : {}),
   };
 }
@@ -94,6 +102,12 @@ function stageSpecOf(stage: WorkflowView['stages'][number]): StageSpec {
  * `UNREPORTED_RUN_CARD`, which says the run reported nothing of them rather
  * than claiming they did not run. The spec is read-only: nothing in the Run
  * drawing can be edited.
+ *
+ * With `attention`, the stage it names carries the ribbon that says the run
+ * is waiting for the person there. That holds whether there is a run to draw
+ * or not: a start the server refused because the recipe is not trusted leaves
+ * no run behind, and the card of the stage that would have run first is where
+ * the page says so.
  */
 export function runDrawingSpec(
   view: WorkflowView,
@@ -101,7 +115,20 @@ export function runDrawingSpec(
   {
     runFinished = false,
     ofThisRun = true,
-  }: { readonly runFinished?: boolean; readonly ofThisRun?: boolean } = {},
+    outputUnreported = false,
+    attention,
+  }: {
+    readonly runFinished?: boolean;
+    readonly ofThisRun?: boolean;
+    /** Whether the server reports no stage output, so no card waits for a line. */
+    readonly outputUnreported?: boolean;
+    /**
+     * The stage the run is waiting for the person at, when it is waiting.
+     * Its card takes the ribbon and the attention outline; the Stages list
+     * and the notice in the floor bar mark the same stage.
+     */
+    readonly attention?: Attention | undefined;
+  } = {},
 ): WorkflowSpec {
   const cards = new Map<string, StageRunCard>(
     run === undefined
@@ -109,7 +136,7 @@ export function runDrawingSpec(
       : run.stages.map((stage) => [
           stage.name,
           ofThisRun || stageReported(run, stage.name)
-            ? stageRunCard(stage, runFinished)
+            ? stageRunCard(stage, runFinished, outputUnreported)
             : UNREPORTED_RUN_CARD,
         ]),
   );
@@ -125,6 +152,9 @@ export function runDrawingSpec(
       return {
         ...stageSpecOf(stage),
         ...(card === undefined ? {} : { run: card }),
+        ...(isWaitingStage(attention, stage.name)
+          ? { attention: attention?.pill }
+          : {}),
       };
     }),
   };

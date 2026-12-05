@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, type ReactNode } from 'react';
 import { floorSummary } from '../canvas/FloorBar';
 import { WorkflowCanvas } from '../canvas/WorkflowCanvas';
 import { buildGraph, stageNodeId, type WorkflowSpec } from '../graph';
@@ -12,16 +12,18 @@ import { buildGraph, stageNodeId, type WorkflowSpec } from '../graph';
  * and an output link is drawn but cannot be picked or deleted. A stage can
  * still be picked, which opens its detail beside the drawing.
  *
- * The floor bar above it reads the file and what it holds and offers Fit.
- * Undo and Redo are left out because there is no draft to step, and so is the
- * flow check: it checks the text being edited in Design, which neither Run
- * nor the Runs place holds.
+ * The floor bar above it reads the file and what it holds, carries whatever
+ * the view adds to it, and offers Fit. Undo and Redo are left out because
+ * there is no draft to step, and so is the flow check: it checks the text
+ * being edited in Design, which neither Run nor the Runs place holds.
  */
 export function RunDrawing({
   spec,
   harness,
   picked,
   onPick,
+  floorControls,
+  floorBelow,
 }: {
   /** The workflow with each stage's run state, from `runDrawingSpec`. */
   spec: WorkflowSpec;
@@ -31,6 +33,10 @@ export function RunDrawing({
   picked: string | undefined;
   /** Takes the name of the stage that was picked in the drawing. */
   onPick: (name: string) => void;
+  /** What the view puts on the floor bar beside Fit, such as its checks count. */
+  floorControls?: ReactNode;
+  /** The second row of the floor bar, such as how far the run has got. */
+  floorBelow?: ReactNode;
 }) {
   const graph = useMemo(() => buildGraph(spec, harness), [spec, harness]);
   const names = useMemo(
@@ -47,7 +53,14 @@ export function RunDrawing({
   return (
     <WorkflowCanvas
       graph={graph}
-      floor={{ file: spec.name, summary: floorSummary(graph) }}
+      // The Run floor is as tall as the window, so the drawing fills it.
+      fill
+      floor={{
+        file: spec.name,
+        summary: floorSummary(graph),
+        ...(floorControls === undefined ? {} : { controls: floorControls }),
+        ...(floorBelow === undefined ? {} : { below: floorBelow }),
+      }}
       selection={{
         selectedId: picked === undefined ? undefined : stageNodeId(picked),
         // Choosing a stage here opens what it is doing, never an editor, and
