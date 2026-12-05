@@ -18,9 +18,10 @@
 # from the wave, and runs `bench run --resume` into the same out dir with a guard of the approved cap minus the spend in
 # the wave's credit ledger. --budget-credits X is the cap the owner approved, in place of the table's ceiling.
 #
-# Wave 4 (D-249) runs two parts from its own signed release $PLANT_RID-w4 (plant-counted-r1-w4), cut only then so
-# the held-back variants stay off the host until the last wave: the normal tasks three times each, then the held-back
-# variants. The second part's ceiling is what the wave's 52 credits leave after the first part's spend.
+# Wave 4 (D-249) runs two parts from its own signed release $PLANT_RID-w4 (plant-counted-r3-w4 for PLANT_RID
+# plant-counted-r3), cut only then so the held-back variants stay off the host until the last wave: the normal tasks
+# three times each, then the held-back variants. Without --budget-credits the parts keep the table's ceilings (12 and
+# 40, 52 in all); with --budget-credits X (D-394) both share X, and the held-back part gets what the normal part leaves.
 #
 # Overrides are PLANT_* only. Bare R / CHECKOUT / VENV / OUT / KBIN from the shell are IGNORED, because a stale one
 # has broken runs; set the PLANT_* name to override a default:
@@ -87,10 +88,12 @@ PARTS=$(printf '%s\n' "$WAVES" | awk -v w="$WAVE" '$1 == w')
 [ -n "$PARTS" ] || stop "no wave $WAVE (try --list)"
 read -r _ PREFIXES _ RUNLIM ISO _ <<<"$(printf '%s\n' "$PARTS" | head -1)"
 CEIL=$(printf '%s\n' "$PARTS" | awk '{c += $3} END {print c}')
-# shortcut: --resume and --budget-credits cover the one-part waves 0 to 3; wave 4's two parts share one ceiling, so a
-# partial wave 4 is resumed by hand until a wave 4 stops partway (then extend the part loop below).
-[ "$WAVE" = 4 ] && { [ "$RESUME" = 1 ] || [ -n "$CAP_SET" ]; } && stop "wave 4 has two parts sharing one ceiling; --resume and --budget-credits cover waves 0 to 3 only"
+# shortcut: --resume covers the one-part waves 0 to 3; wave 4's two parts share one ceiling, so a partial wave 4 is
+# resumed by hand until a wave 4 stops partway (then extend the part loop below).
+[ "$WAVE" = 4 ] && [ "$RESUME" = 1 ] && stop "wave 4 has two parts sharing one ceiling; --resume covers waves 0 to 3 only"
 # --budget-credits X: the wave cap the owner approved, in place of the table's ceiling (wave 2 of plant-counted-r3: 180).
+# On wave 4 (D-394) X is shared: every part's ceiling becomes X, and the paid loop gives each part what X has left, so
+# the normal part runs first and the held-back part gets X minus the normal part's spend.
 [ -n "$CAP_SET" ] && CEIL=$CAP_SET
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -165,9 +168,11 @@ if [ "$PLAN" = 1 ] && [ "$RESUME" = 1 ]; then
   exit 0
 fi
 if [ "$PLAN" = 1 ]; then
-  all=0
+  all=0; first=""
   while read -r _ pre ceil _ _ part reps _; do
-    [ -n "$CAP_SET" ] && ceil=$CEIL
+    # under a shared --budget-credits cap a later part gets what the earlier parts leave of it
+    if [ -n "$CAP_SET" ]; then ceil=$CEIL; [ -n "$first" ] && ceil="what part $first leaves of $CEIL"; fi
+    first=${first:-$part}
     n=$(count_csv "$(tasks_of "$pre" "$(source_dir "$part")")")
     trials=$((n * 2 * reps)); all=$((all + trials))
     rword=replicates; [ "$reps" = 1 ] && rword=replicate

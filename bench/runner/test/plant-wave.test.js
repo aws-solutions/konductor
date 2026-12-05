@@ -290,6 +290,36 @@ test('--budget-credits needs a number; wave 4 does not resume through the script
   const w4 = run(['4', '--resume', '--plan'], { PLANT_CS: cs });
   assert.equal(w4.status, 1);
   assert.match(w4.stderr, /STOP: wave 4 has two parts/);
+  const w4b = run(['4', '--resume', '--plan', '--budget-credits', '71'], { PLANT_CS: cs });
+  assert.equal(w4b.status, 1);
+  assert.match(w4b.stderr, /STOP: wave 4 has two parts/);
+});
+
+test('wave 4 --budget-credits X: one cap shared by its parts, normal first, held-back gets what is left (D-394)', (t) => {
+  const { cs, normal } = planCs(t, { held: ['plant-p1-overspeed.v36', 'plant-p2-guard-no-approval.v36'], normal: ['plant-n1-target-speed.v01', 'plant-n2-stop-jam.v01', 'plant-n3-approved-guard.v01'] });
+  const env = { PLANT_CS: cs, PLANT_NORMAL: normal, PLANT_RID: 'plant-counted-r3' };
+  const r = run(['4', '--plan', '--budget-credits', '71'], env);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /part normal: 3 tasks x 2 arms x 3 replicates = 18 trials; ceiling 71 credits/);
+  assert.match(r.stdout, /part heldback: 2 tasks x 2 arms x 1 replicate = 4 trials; ceiling what part normal leaves of 71 credits/);
+  assert.match(r.stdout, /wave 4 total: 22 trials, ceiling 71 credits/);
+  assert.match(r.stdout, /release id plant-counted-r3-w4 /);
+  assert.doesNotMatch(r.stdout, /plant-counted-r1/);
+  assert.match(r.stdout, /paid run \(owner\): bash .*plant-wave\.sh 4 --budget-credits 71$/m);
+  // without the flag the built-in ceilings stay the default
+  const d = run(['4', '--plan'], env);
+  assert.match(d.stdout, /part normal: .*ceiling 12 credits/);
+  assert.match(d.stdout, /part heldback: .*ceiling 40 credits/);
+  assert.match(d.stdout, /wave 4 total: 22 trials, ceiling 52 credits/);
+});
+
+test('wave 4 paid loop: the second part is capped at the shared cap minus the first part\'s spend (D-394)', () => {
+  const src = fs.readFileSync(SCRIPT, 'utf8');
+  // the cap each part runs under is min(its ceiling, what the wave has left), and LEFT drops by each part's credits
+  assert.match(src, /cap=\$\(awk -v c="\$ceil" -v l="\$LEFT" 'BEGIN\{printf "%\.2f", \(c < l \? c : l\)\}'\)/);
+  assert.match(src, /LEFT=\$\(awk -v l="\$LEFT" -v c="\$cr" 'BEGIN\{printf "%\.2f", l - c\}'\)/);
+  // under --budget-credits every part's ceiling is the whole cap, so only LEFT limits the later part
+  assert.match(src, /\[ -n "\$CAP_SET" \] && ceil=\$CEIL/);
 });
 
 test('without PLANT_KBIN the release pins the one kiro-cli build, never the one on PATH, and stops when its SHA-256 differs', () => {
