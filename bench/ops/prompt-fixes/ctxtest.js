@@ -62,14 +62,16 @@ const armDir = (spec) => spec.slice(spec.indexOf('=dir:') + 5);
 
 /**
  * The runs in order. Cell by cell; or, with `order: "interleave"`, rep 1 of every cell in the listed order, then rep 2 and so on, so a
- * test that ends partial leaves its two sides with even counts.
+ * test that ends partial leaves its two sides with even counts. Replicates count from the plan's `repFrom` (default 1): a test that
+ * adds runs to an earlier one (pr427-more after pr427-final's r1 to r3) starts at r4, so no run repeats an earlier replicate.
  */
 function cells(m = M()) {
+  const r0 = m.repFrom ?? 1;
   if (m.order === 'interleave') {
     const most = Math.max(...m.cells.map((c) => c.runs));
-    return Array.from({ length: most }, (_, i) => m.cells.filter((c) => c.runs > i).map((c) => [c.task, c.arm, i + 1])).flat();
+    return Array.from({ length: most }, (_, i) => m.cells.filter((c) => c.runs > i).map((c) => [c.task, c.arm, r0 + i])).flat();
   }
-  return m.cells.flatMap((c) => Array.from({ length: c.runs }, (_, i) => [c.task, c.arm, i + 1]));
+  return m.cells.flatMap((c) => Array.from({ length: c.runs }, (_, i) => [c.task, c.arm, r0 + i]));
 }
 
 function forecast(m = M()) {
@@ -97,7 +99,8 @@ const doneMark = (runs, task, arm, rep) => path.join(runs, task, arm, `r${rep}.d
 function remaining(runs, m = M()) {
   return round1(m.cells.reduce((a, c) => {
     let left = 0;
-    for (let rep = 1; rep <= c.runs; rep++) if (!fs.existsSync(doneMark(runs, c.task, c.arm, rep))) left++;
+    const r0 = m.repFrom ?? 1;
+    for (let rep = r0; rep < r0 + c.runs; rep++) if (!fs.existsSync(doneMark(runs, c.task, c.arm, rep))) left++;
     return a + left * c.mean * m.forecastFactor;
   }, 0));
 }
@@ -525,6 +528,34 @@ function testFirst(resultFile) {
   return t >= 0 && t < c;
 }
 
+/**
+ * report.runByRun (pr427-more): per task and arm, this test's runs pooled with the readAgainst runs of the same arm (an earlier
+ * test's runs first, then this one's, each by replicate), with the mean hidden tests, the test-first count of the runs that wrote
+ * code, and each run's hidden tests and order (T test first, C code first, - no code).
+ * @param {string} runs this test's runs folder
+ * @param {string[]} tasks the plan's tasks
+ * @param {object} m the plan
+ * @returns {string[]} the report lines
+ */
+function runByRunLines(runs, tasks, m) {
+  const rep = (p) => Number((p.match(/\/r(\d+)\//) ?? [0, 0])[1]);
+  const byRep = (fs2) => fs2.sort((a, b) => rep(a) - rep(b));
+  const out = ['', `## Run by run, with ${(m.readAgainst ?? []).map((e) => e.label).join(', ')}`, '',
+    '| task | arm | runs | hidden tests % | test first (of runs with code) | each run: hidden tests %, order |', '|---|---|---|---|---|---|'];
+  for (const task of tasks) {
+    for (const arm of [...new Set(m.cells.filter((c) => c.task === task).map((c) => c.arm))]) {
+      const dirs = [...(m.readAgainst ?? []).filter((e) => e.arm === arm).map((e) => cellDir(readFolder(e), '', task, arm)), cellDir(runs, '', task, arm)];
+      const files = dirs.flatMap((d) => byRep(results(d)));
+      const hidden = files.map((f) => hiddenPct(JSON.parse(fs.readFileSync(f, 'utf8'))));
+      const order = files.map(testFirst);
+      const each = files.map((_, i) => `${hidden[i] === null ? 'n/a' : round1(hidden[i])} ${order[i] === null ? '-' : order[i] ? 'T' : 'C'}`);
+      const h = mean(hidden.filter((x) => x !== null));
+      out.push(`| ${task} | ${arm} | ${files.length} | ${h === null ? 'n/a' : round1(h)} | ${order.filter((x) => x === true).length} of ${order.filter((x) => x !== null).length} | ${each.join(', ')} |`);
+    }
+  }
+  return out;
+}
+
 /** The markdown report: per task, each arm's runs against the pass 9 and vanilla v5q runs. */
 function report(runs, base, r, m = M()) {
   const tasks = [...new Set(m.cells.filter((c) => !c.selection).map((c) => c.task))];
@@ -566,6 +597,7 @@ function report(runs, base, r, m = M()) {
       }
     }
   }
+  if (m.report?.runByRun) lines.push(...runByRunLines(runs, tasks, m));
   // scopeTests is optional: ctx-s1-s25 has none (its report crashed here on 2026-12-04 and stopped the chain behind it).
   for (const [task, sc] of Object.entries(m.scopeTests ?? {})) {
     lines.push('', `## ${task}: the scope tests`, '', `| arm | runs | ${sc.tests.join(' | ')} |`, `|---|---|${sc.tests.map(() => '---').join('|')}|`);

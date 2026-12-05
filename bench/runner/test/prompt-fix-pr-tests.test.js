@@ -707,3 +707,51 @@ test('skillpr-436-final: 5 #436 runs on head e62061852, read against skillpr-435
   assert.match(m.arms[0].draft, /^357d3ff34[0-9a-f]{31}$/); assert.equal(m.arms[0].branch, 'crew/mate/skillpr-arm-436-final');
   assert.notEqual(m.folder, old.folder);
 });
+
+// ---- pr427-more (owner 2026-12-05): 7 more runs an arm of pr427-final, so 10 against 10 with its 3 + 3 ----
+
+const { remaining, lastRunCap } = require('../../ops/prompt-fixes/ctxtest.js');
+
+test('pr427-more (owner 2026-12-05): pr427-final\'s arms and task, 7 runs an arm as r4 to r10, interleaved, cap 380 at start, every run starts', () => {
+  const m = load('pr427-more'); const old = load('pr427-final');
+  const c = cells(m);
+  assert.equal(c.length, 14);
+  assert.deepEqual(c.slice(0, 3), [['t8-bug-retry-storm', 'konductor-adaptive-v5q', 4], ['t8-bug-retry-storm', 'pr427', 4], ['t8-bug-retry-storm', 'konductor-adaptive-v5q', 5]]);
+  assert.deepEqual(c.at(-1), ['t8-bug-retry-storm', 'pr427', 10], 'r4 to r10: no replicate of pr427-final\'s r1 to r3');
+  assert.equal(m.cap, 380); assert.equal(m.capAtStart, true);
+  assert.match(ctxScript(), /^ {2}pr427-more\) CAP_MAX=380 ;;/m);
+  assert.deepEqual(after(m), []);
+  for (const k of ['base', 'arms', 'runLimit', 'runFloor', 'forecastFactor', 'stopAfter', 'stopPoints', 'driftPoints', 'order']) assert.deepEqual(m[k], old[k], k);
+  assert.deepEqual(m.cells.map((x) => `${x.arm} ${x.task} ${x.runs} ${x.mean}`), ['konductor-adaptive-v5q t8-bug-retry-storm 7 23.9', 'pr427 t8-bug-retry-storm 7 23.9']);
+  assert.equal(forecast(m).expected, 334.6);
+  const l = lastRunCap(m);
+  assert.equal(l.floor, 44); assert.ok(l.cap <= m.cap, `the last run starts: ${JSON.stringify(l)}`);
+  assert.deepEqual(m.readAgainst.map((e) => `${e.test} ${e.arm}`), ['pr427-final konductor-adaptive-v5q', 'pr427-final pr427']);
+  assert.equal(m.report.testFirst, true); assert.equal(m.report.runByRun, true);
+  assert.notEqual(m.folder, old.folder);
+});
+
+test('repFrom: the runs and the credits left count from the plan\'s first replicate', () => {
+  const m = { cells: [{ task: 't', arm: 'a', runs: 2, mean: 10 }, { task: 't', arm: 'b', runs: 2, mean: 10 }], order: 'interleave', repFrom: 4, forecastFactor: 1 };
+  assert.deepEqual(cells(m).map((x) => x[2]), [4, 4, 5, 5]);
+  assert.deepEqual(cells({ ...m, order: undefined }).map((x) => x[2]), [4, 5, 4, 5]);
+  const runs = tmp();
+  fs.mkdirSync(path.join(runs, 't', 'a'), { recursive: true });
+  fs.writeFileSync(path.join(runs, 't', 'a', 'r4.done'), '');
+  assert.equal(remaining(runs, m), 30, 'r4 of a is done; r1 marks would not count');
+  assert.deepEqual(cells({ ...m, repFrom: undefined }).map((x) => x[2]), [1, 1, 2, 2]);
+});
+
+test('report.runByRun: each arm\'s runs with its readAgainst runs, pooled, with hidden tests and test first run by run', () => {
+  const runs = tmp(); const first = tmp(); const T = 't8-bug-retry-storm';
+  const m = { ...load('pr427-more'), readAgainst: [{ folder: first, arm: 'konductor-adaptive-v5q', label: 'pass 9 A/A (pr427-final)' }, { folder: first, arm: 'pr427', label: 'pr427 (pr427-final)' }] };
+  const tf = ['echo 1 > test/a.test.js', 'echo 1 > src/a.js']; const cf = ['echo 1 > src/a.js', 'echo 1 > test/a.test.js'];
+  seedRuns(first, T, 'konductor-adaptive-v5q', [{ hidden: 9, calls: tf }, { hidden: 10, calls: cf }]);
+  seedRuns(first, T, 'pr427', [{ hidden: 10, calls: tf }]);
+  seedRuns(runs, T, 'konductor-adaptive-v5q', [{ hidden: 8, calls: tf }]);
+  seedRuns(runs, T, 'pr427', [{ hidden: 10, calls: tf }, { hidden: 10 }]);
+  const r = report(runs, tmp(), tmp(), m);
+  assert.match(r, /## Run by run, with pass 9 A\/A \(pr427-final\), pr427 \(pr427-final\)/);
+  assert.match(r, /\| t8-bug-retry-storm \| konductor-adaptive-v5q \| 3 \| 90 \| 2 of 3 \| 90 T, 100 C, 80 T \|/);
+  assert.match(r, /\| t8-bug-retry-storm \| pr427 \| 3 \| 100 \| 2 of 2 \| 100 T, 100 T, 100 - \|/);
+});

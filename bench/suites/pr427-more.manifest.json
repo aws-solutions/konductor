@@ -1,0 +1,36 @@
+{
+  "_comment": "More runs of PR #427 on t8 (owner 2026-12-05: 10 runs an arm in total, cap 380). pr427-final ran 3 + 3 of its 4 + 4 before its cap stopped it (r4 of each arm not run); this test runs 7 more an arm, so 10 against 10, and the 7 replace the two cut r4 runs. The same arms as pr427-final: pass 9 (konductor-adaptive-v5q, the frozen v5q arm) and pr427, draft 831d24053 on branch crew/mate/pr427-arm-final (pass 9 cec646c56 plus context/k-direct-work.md from #427 head cec3827b4, copied whole; pr427-final froze it at variantHash 28b20717a189, and a rebuild here must give the same hash). t8-bug-retry-storm only, interleaved. The replicates are r4 to r10 (repFrom 4), so no run shares a replicate (and seed) with pr427-final's r1 to r3. Mean 23.9 a run (pr427-final's 6 runs: 143.22 credits): 14 runs forecast 334.6 of 380. Hard run limit 40 and floor 44 as pr427-final (its largest run 32.2): the last run starts while the 13 before it cost at most 336 (25.8 a run on average); at the means they cost 310.7 (lastRunCap 354.7). Cap 380 given at the start (capAtStart: run-ctx-test.sh --cap 380, refused above 380). The report reads pr427-final's runs (readAgainst, its rows) and pools them with this test's per arm, run by run (report.runByRun: hidden tests and test first, 10 against 10). No tests to run after: the locks keep tests one at a time. Read by run-ctx-test.sh --test pr427-more and ops/prompt-fixes/ctxtest.js.",
+  "study": "pr427-more-2026-12-05",
+  "folder": "/var/tmp/konductor-pr427-more",
+  "after": [],
+  "capAtStart": true,
+  "cap": 380,
+  "runLimit": 40,
+  "runFloor": 44,
+  "forecastFactor": 1.0,
+  "stopAfter": 3,
+  "stopPoints": 10,
+  "driftPoints": 10,
+  "repFrom": 4,
+  "base": {
+    "arm": "konductor-adaptive-v5q",
+    "vanilla": "vanilla",
+    "variantHash": "e978eb0f999a1ed9de04ca3468ebbdb07b79f879e71b7f6b5252b6b79f4be8d0",
+    "benchSha": "040d3a11421bec977b8df348076ec448505cbb16"
+  },
+  "arms": [
+    { "name": "pr427", "with": "v5q", "draft": "831d24053a49ebdcf8af633369471754489d4732", "branch": "crew/mate/pr427-arm-final", "fixes": "PR #427 (head cec3827b4, after review), context/k-direct-work.md copied whole" }
+  ],
+  "cells": [
+    { "arm": "konductor-adaptive-v5q", "task": "t8-bug-retry-storm", "runs": 7, "mean": 23.9 },
+    { "arm": "pr427", "task": "t8-bug-retry-storm", "runs": 7, "mean": 23.9 }
+  ],
+  "readAgainst": [
+    { "test": "pr427-final", "arm": "konductor-adaptive-v5q", "label": "pass 9 A/A (pr427-final)" },
+    { "test": "pr427-final", "arm": "pr427", "label": "pr427 (pr427-final)" }
+  ],
+  "timeouts": {},
+  "scopeTests": {},
+  "report": { "testFirst": true, "runByRun": true },
+  "order": "interleave"
+}
