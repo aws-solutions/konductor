@@ -47,7 +47,7 @@ async function startFirstStage(canvas: WorkflowCanvasPage): Promise<void> {
     finished: false,
   });
   await canvas.selectTab('Run');
-  await canvas.runButton.click();
+  await canvas.startRun();
 }
 
 test('draws the workflow in Run mode, with nothing on it to edit', async ({
@@ -194,13 +194,13 @@ test('tells the keyboard that choosing a stage shows its details', async ({
   ).toContainText('show its details');
 });
 
-test('opens the detail and the console of a stage picked in the drawing', async ({
+test('opens the Agent view of a stage picked in the drawing', async ({
   canvas,
 }) => {
   await answerRunWith(canvas.page, WHOLE_RUN);
   await canvas.selectTab('Run');
 
-  await canvas.runButton.click();
+  await canvas.startRun();
   await expect(canvas.runStatus).toContainText('Run passed.');
 
   await canvas.stageCard('review').click();
@@ -210,14 +210,12 @@ test('opens the detail and the console of a stage picked in the drawing', async 
       'Stage review, step 2 of 2, agent k-quality-assurance, harness kiro-cli, passed, selected',
     ),
   ).toBeVisible();
-  await expect(canvas.stageDetail('review')).toContainText('State: Passed');
-  await canvas.stageTab('Console').click();
-  await expect(canvas.stageConsole('review')).toContainText('Reading PLAN.md');
+  await expect(canvas.stageState('review')).toHaveText('Passed');
+  await expect(canvas.stageOutput('review')).toContainText('Reading PLAN.md');
 
   await canvas.stageCard('draft').click();
-  await canvas.stageTab('Console').click();
 
-  await expect(canvas.stageConsole('draft')).toContainText('Reading the goal');
+  await expect(canvas.stageOutput('draft')).toContainText('Reading the goal');
 });
 
 test('shows the stage that stopped the run as blocked, with its reason', async ({
@@ -229,7 +227,7 @@ test('shows the stage that stopped the run as blocked, with its reason', async (
   ]);
   await canvas.selectTab('Run');
 
-  await canvas.runButton.click();
+  await canvas.startRun();
 
   await expect(canvas.stageCard('draft')).toContainText('Blocked');
   await expect(canvas.stageCard('review')).toContainText('Not run');

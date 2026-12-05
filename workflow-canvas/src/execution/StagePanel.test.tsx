@@ -7,6 +7,7 @@ import { HELLO_TEXT, HELLO_VIEW } from '../test-support/fixtures';
 import { StagePanel, STAGE_PANEL_FIRST_TAB } from './StagePanel';
 import type { CheckRow } from './core/run-checks';
 import type { FollowedStage } from './core/run-follow';
+import type { StageSpans } from './core/stage-clock';
 
 const reasonSentence = (code: string) =>
   code === 'TIMEOUT' ? 'The stage ran out of time.' : undefined;
@@ -36,6 +37,9 @@ function renderPanel({
   runFinished = false,
   checks = [],
   harnessOfThisRun = true,
+  runJoined = false,
+  spans = { draft: { startedAt: 2_000 } },
+  nowMs = 9_000,
 }: {
   stage?: FollowedStage;
   workflow?: WorkflowView;
@@ -43,6 +47,9 @@ function renderPanel({
   runFinished?: boolean;
   checks?: readonly CheckRow[];
   harnessOfThisRun?: boolean;
+  runJoined?: boolean;
+  spans?: StageSpans;
+  nowMs?: number;
 } = {}) {
   return render(
     <Panel
@@ -50,28 +57,86 @@ function renderPanel({
       workflow={workflow}
       harness="kiro-cli"
       harnessOfThisRun={harnessOfThisRun}
+      runJoined={runJoined}
       text={text}
+      runId="20261024-0412-a7b3c"
       runFinished={runFinished}
       checks={checks}
       reasonSentence={reasonSentence}
+      spans={spans}
+      nowMs={nowMs}
     />,
+  );
+}
+
+/** The label and value of each tile of the Agent tab, in the order shown. */
+function tiles(): string[] {
+  return [...panel('Agent').querySelectorAll('.wf-stage-tile')].map(
+    (tile) => tile.textContent ?? '',
   );
 }
 
 const HARNESS_IS_CURRENT =
   'The harness this run used could not be read, so the one above is the current setting.';
 
+const TIME_FROM_WATCHING =
+  'The API gives a stage no start time, so the time above is counted from when this page began watching the run, not from when the stage began.';
+
 const tab = (name: string) => screen.getByRole('tab', { name });
 const panel = (name: string) => screen.getByRole('tabpanel', { name });
 
 describe('StagePanel', () => {
-  it('opens on the agent of the stage, with its harness beside it', () => {
+  it('says it is the Agent view, with the agent and harness of the stage', () => {
+    renderPanel();
+
+    expect(screen.getByText('Agent view')).toBeTruthy();
+    expect(screen.getByText('k-developer · kiro-cli')).toBeTruthy();
+  });
+
+  it('opens on the Agent tab: what the stage is doing, its time and harness', () => {
     renderPanel();
 
     expect(tab('Agent').getAttribute('aria-selected')).toBe('true');
-    const shown = panel('Agent');
-    expect(within(shown).getByText('k-developer')).toBeTruthy();
-    expect(within(shown).getByText('kiro-cli')).toBeTruthy();
+    expect(tiles()).toEqual([
+      'Doing nowReading the goal',
+      'Time0:07',
+      'Harnesskiro-cli',
+    ]);
+  });
+
+  it('says where a stage that has printed nothing is, in place of a line', () => {
+    renderPanel({ stage: stageOf({ status: 'pending', console: [] }) });
+
+    expect(tiles()[0]).toBe('Doing nowWaiting its turn.');
+  });
+
+  it('shows no time for a stage the page never saw start', () => {
+    renderPanel({ spans: {} });
+
+    expect(tiles()[1]).toBe('TimeNot watched');
+  });
+
+  it('stops the clock of a stage at the moment it saw it finish', () => {
+    renderPanel({
+      stage: stageOf({ status: 'passed' }),
+      spans: { draft: { startedAt: 2_000, endedAt: 5_000 } },
+      nowMs: 900_000,
+    });
+
+    expect(tiles()[1]).toBe('Time0:03');
+  });
+
+  it('streams the harness output of the stage under the Agent tab', () => {
+    renderPanel();
+
+    expect(
+      within(panel('Agent')).getByRole('region', {
+        name: 'Harness output of draft',
+      }),
+    ).toBeTruthy();
+    expect(screen.getByTestId('run-harness-output').textContent).toContain(
+      'Live only, not saved.',
+    );
   });
 
   it('says nothing about the harness when it is the one the run used', () => {
@@ -88,6 +153,32 @@ describe('StagePanel', () => {
     expect(within(shown).getByText(HARNESS_IS_CURRENT)).toBeTruthy();
   });
 
+  // The two notes answer different questions, so an unread harness must not
+  // make a claim about where the time came from.
+  it('says nothing about where the time came from for a run it started', () => {
+    renderPanel({ harnessOfThisRun: false });
+
+    expect(within(panel('Agent')).queryByText(TIME_FROM_WATCHING)).toBeNull();
+  });
+
+  it('says the time is counted from the join for a run it joined', () => {
+    renderPanel({ runJoined: true });
+    const shown = panel('Agent');
+
+    expect(within(shown).getByText(TIME_FROM_WATCHING)).toBeTruthy();
+    expect(within(shown).queryByText(HARNESS_IS_CURRENT)).toBeNull();
+  });
+
+  // A stage of a joined run that ended before the join has no time, so the
+  // note would contradict the Not watched above it.
+  it('says nothing about the time beside Not watched', () => {
+    renderPanel({ runJoined: true, spans: {} });
+    const shown = panel('Agent');
+
+    expect(tiles()[1]).toBe('TimeNot watched');
+    expect(within(shown).queryByText(TIME_FROM_WATCHING)).toBeNull();
+  });
+
   it('keeps the name, the state and the blocked reason above the tabs', () => {
     renderPanel({
       stage: stageOf({ status: 'blocked', reason: 'TIMEOUT' }),
@@ -95,7 +186,9 @@ describe('StagePanel', () => {
     });
     const head = screen.getByRole('region', { name: 'draft' });
 
-    expect(within(head).getByText('State:').textContent).toBe('State: Blocked');
+    expect(head.querySelector('.wf-stage-state-pill')?.textContent).toBe(
+      'Blocked',
+    );
     expect(within(head).getByText('The stage ran out of time.')).toBeTruthy();
   });
 
@@ -116,25 +209,25 @@ describe('StagePanel', () => {
     );
   });
 
-  it('shows the console lines of the stage under Console', () => {
-    renderPanel();
-
-    fireEvent.click(tab('Console'));
-
-    expect(within(panel('Console')).getByText('Reading the goal')).toBeTruthy();
-  });
-
-  it('says no more console lines can come once the run has ended', () => {
+  it('says no more output can come once the run has ended', () => {
     renderPanel({
       stage: stageOf({ status: 'passed', console: [] }),
       runFinished: true,
     });
 
-    fireEvent.click(tab('Console'));
-
     expect(
-      within(panel('Console')).getByText('No live output is available.'),
+      within(panel('Agent')).getByText('No live output is available.'),
     ).toBeTruthy();
+  });
+
+  it('offers Agent, Output and YAML, and no console tab of its own', () => {
+    renderPanel();
+
+    expect(screen.getAllByRole('tab').map((each) => each.textContent)).toEqual([
+      'Agent',
+      'Output',
+      'YAML',
+    ]);
   });
 
   it('lists the outputs the stage declares, and says the run reports none', () => {
@@ -226,9 +319,12 @@ describe('StagePanel', () => {
         harness="kiro-cli"
         text={HELLO_TEXT}
         ofThisRun={false}
+        runId="20261024-0412-a7b3c"
         runFinished={false}
         checks={[]}
         reasonSentence={reasonSentence}
+        spans={{}}
+        nowMs={0}
       />,
     );
 

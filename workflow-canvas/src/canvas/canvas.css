@@ -92,6 +92,15 @@
   flex: none;
 }
 
+/*
+ * With `fill`, the drawing takes the height its container gives it instead.
+ * The Run view asks for this so that the cards of a run use the whole floor.
+ */
+.wf-canvas-flow-fill {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 /* The map of the whole drawing, in the bottom right corner of the floor. */
 .wf-canvas .react-flow__minimap {
   border: 1px solid var(--wf-node-border);

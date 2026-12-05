@@ -30,7 +30,7 @@ const openRun = (canvas: WorkflowCanvasPage, runId: string) =>
 async function ranThenRuns(canvas: WorkflowCanvasPage): Promise<void> {
   await answerRunWith(canvas.page, WHOLE_RUN, [runRow('passed')]);
   await canvas.selectTab('Run');
-  await canvas.runButton.click();
+  await canvas.startRun();
   await expect(canvas.runStatus).toContainText('Run passed.');
   await canvas.selectTab('Runs');
 }
@@ -94,16 +94,15 @@ test('reads no events again for the run the page already follows', async ({
   expect(reads).toHaveLength(followed);
 });
 
-test('picks a stage of a past run and reads its console', async ({
+test('picks a stage of a past run and reads its streamed output', async ({
   canvas,
 }) => {
   await ranThenRuns(canvas);
   await openRun(canvas, RUN_ID).click();
 
   await canvas.stageCard('draft').click();
-  await canvas.stageTab('Console').click();
 
-  await expect(canvas.stageConsole('draft')).toContainText('Reading the goal');
+  await expect(canvas.stageOutput('draft')).toContainText('Reading the goal');
 });
 
 test('comes back to the list of runs', async ({ canvas }) => {
@@ -301,7 +300,7 @@ test('says an opened live run is no longer followed, and follows it again', asyn
         }),
   );
   await canvas.selectTab('Run');
-  await canvas.runButton.click();
+  await canvas.startRun();
   await expect(canvas.page.getByTestId('run-follow-error')).toContainText(
     'The read was refused.',
   );

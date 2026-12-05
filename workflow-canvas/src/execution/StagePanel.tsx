@@ -4,12 +4,14 @@ import { useMemo } from 'react';
 import type { WorkflowView } from '../api/types';
 import { CodeLines } from '../code-pane/CodeLines';
 import { textLines } from '../designer-view/text-lines';
-import { ConsolePane } from './ConsolePane';
+import { HarnessOutput } from './HarnessOutput';
 import { StageDetail } from './StageDetail';
 import type { CheckRow } from './core/run-checks';
 import type { FollowedStage } from './core/run-follow';
+import { formatElapsed } from './core/run-progress';
+import { stageElapsedMs, type StageSpans } from './core/stage-clock';
 import { stagePanelView, type StagePanelView } from './core/stage-panel';
-import type { ReasonSentence } from './core/stage-detail';
+import { doingNowText, type ReasonSentence } from './core/stage-detail';
 import './stage-panel.css';
 
 /** The tab a panel opens on, for the caller that holds which one is chosen. */
@@ -36,6 +38,14 @@ const HARNESS_NOT_OF_RUN =
 const OUTPUT_NOT_REPORTED =
   'The run does not report which of these the stage left behind.';
 
+// The contract times a run and not its stages: no event says when a stage
+// started. The page times what it watched, so a stage it never saw start has
+// no time of its own, and a run it joined is timed from when it joined.
+const TIME_NOT_WATCHED = 'Not watched';
+
+const TIME_FROM_WATCHING =
+  'The API gives a stage no start time, so the time above is counted from when this page began watching the run, not from when the stage began.';
+
 function Keys({
   rows,
 }: {
@@ -53,25 +63,72 @@ function Keys({
   );
 }
 
-function AgentTab({
-  stage,
-  harnessOfThisRun,
+/** One tile of the Agent tab: what it is about, and the one value for it. */
+function Tile({
+  label,
+  value,
+  wide = false,
 }: {
-  stage: StagePanelView;
-  harnessOfThisRun: boolean;
+  label: string;
+  value: string;
+  /** The tile takes the whole row, for a value as long as a line of output. */
+  wide?: boolean;
 }) {
   return (
-    <>
-      <Keys
-        rows={[
-          { key: 'agent', value: stage.agent },
-          { key: 'harness', value: stage.harness },
-        ]}
-      />
+    <div className="wf-stage-tile" data-wide={wide ? 'true' : undefined}>
+      <span className="wf-stage-tile-label">{label}</span>
+      <span className="wf-stage-tile-value" title={value}>
+        {value}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * The Agent tab: what the stage is doing now, how long the page has watched
+ * it work and the harness that runs it, then the output that harness streams.
+ */
+function AgentTab({
+  stage,
+  keys,
+  harnessOfThisRun,
+  runJoined,
+  runId,
+  runFinished,
+  elapsedMs,
+}: {
+  stage: FollowedStage;
+  keys: StagePanelView;
+  harnessOfThisRun: boolean;
+  /** Whether the page joined the run, so its times start from the join. */
+  runJoined: boolean;
+  runId: string | undefined;
+  runFinished: boolean;
+  /** How long the page watched the stage work, or `undefined` if it did not. */
+  elapsedMs: number | undefined;
+}) {
+  return (
+    <div className="wf-stage-agent">
+      <div className="wf-stage-tiles">
+        <Tile label="Doing now" value={doingNowText(stage, runFinished)} wide />
+        <Tile
+          label="Time"
+          value={
+            elapsedMs === undefined
+              ? TIME_NOT_WATCHED
+              : formatElapsed(elapsedMs)
+          }
+        />
+        <Tile label="Harness" value={keys.harness} />
+      </div>
       {!harnessOfThisRun && (
         <p className="wf-stage-note">{HARNESS_NOT_OF_RUN}</p>
       )}
-    </>
+      {runJoined && elapsedMs !== undefined && (
+        <p className="wf-stage-note">{TIME_FROM_WATCHING}</p>
+      )}
+      <HarnessOutput stage={stage} runId={runId} runFinished={runFinished} />
+    </div>
   );
 }
 
@@ -119,34 +176,49 @@ function YamlTab({
   return (
     <div className="wf-code-pane">
       <p className="wf-code-note">Read-only.</p>
-      <CodeLines lines={lines} label={`Lines of stage ${name}`} />
+      <CodeLines
+        lines={lines}
+        label={`Lines of stage ${name}`}
+        resetOn={name}
+      />
     </div>
   );
 }
 
 /**
- * The panel of the picked stage, beside the drawing in Run mode: its name,
- * where it is, the checks it waits for and why it stopped the run, then a tab
- * each for its agent, its console, the outputs it declares and its lines of
- * the saved file. Everything in it is read-only. The tabs are Cloudscape
- * `Tabs`, as the Design view's side panel uses, so the arrow keys move
- * between them and each panel is reachable with Tab.
+ * The Agent view of the picked stage, down the side of the Run floor: its
+ * name and state, the checks it waits for and why it stopped the run, the
+ * agent and harness that run it, then a tab each for what the agent is doing,
+ * the outputs the stage declares and its lines of the saved file. Everything
+ * in it is read-only.
  *
- * Which tab is chosen belongs to the caller, not here: the panel is mounted
- * again for each stage, so a tab held here would drop back to Agent every
- * time the run moved on.
+ * **Agent** is the tab a run is watched on: tiles for what the stage is doing
+ * now, how long it has been at work and the harness, over the output that
+ * harness streams. The run streams those lines once, to the page, so the
+ * lines here and the ones on the stage card are the same lines and neither
+ * fetches anything. The tabs are Cloudscape `Tabs`, as the Design view's side
+ * panel uses, so the arrow keys move between them and each panel is reachable
+ * with Tab.
+ *
+ * Which tab is chosen belongs to the caller, not here, so the tab a person
+ * chose stays chosen as the run moves from stage to stage.
  */
 export function StagePanel({
   stage,
   workflow,
   harness,
   harnessOfThisRun = true,
+  runJoined = false,
   text,
   ofThisRun = true,
   reported = true,
+  runId,
   runFinished,
   checks,
   reasonSentence,
+  spans,
+  nowMs,
+  focusRequest = 0,
   tab,
   onTab,
 }: {
@@ -161,6 +233,11 @@ export function StagePanel({
    * says it is the current setting of the session instead.
    */
   harnessOfThisRun?: boolean;
+  /**
+   * Whether the page joined this run rather than starting it. The time it
+   * shows is then counted from the join, which the Agent tab says.
+   */
+  runJoined?: boolean;
   /** The text of the saved file, for the stage's own lines. */
   text: string;
   /**
@@ -170,26 +247,45 @@ export function StagePanel({
   ofThisRun?: boolean;
   /** Whether an event of the run named this stage, for `StageDetail`. */
   reported?: boolean;
+  /**
+   * The run the stage belongs to, so the output box can tell one run's stage
+   * from the next run's stage of the same name.
+   */
+  runId: string | undefined;
   /** Whether the run has ended. */
   runFinished: boolean;
   /** The checks this stage waits for, in the order of the file. */
   checks: readonly CheckRow[];
   reasonSentence: ReasonSentence;
+  /** What the page watched of each stage, from `useStageClock`. */
+  spans: StageSpans;
+  /** The time the elapsed figure is read against, in milliseconds. */
+  nowMs: number;
+  /** A changed non-zero value takes the keyboard to the stage's heading. */
+  focusRequest?: number;
   /** The chosen tab, which the caller holds so it outlives this panel. */
   tab: string;
   /** Told the tab a person chose. */
   onTab: (tab: string) => void;
 }) {
   const keys = stagePanelView(workflow, stage.name, harness);
+  const elapsedMs = stageElapsedMs(spans, stage.name, nowMs);
   return (
     <section className="wf-stage-panel" data-testid="run-stage-panel">
+      <p className="wf-stage-kicker">Agent view</p>
       <StageDetail
         stage={stage}
         runFinished={runFinished}
         reported={reported}
         checks={checks}
+        focusRequest={focusRequest}
         reasonSentence={reasonSentence}
       />
+      {keys !== undefined && (
+        <p className="wf-stage-agent-line">
+          {keys.agent} &middot; {keys.harness}
+        </p>
+      )}
       {!ofThisRun && <p className="wf-stage-note">{NOT_OF_THIS_RUN}</p>}
       {keys === undefined ? (
         <p className="wf-stage-note">{NOT_IN_FILE}</p>
@@ -208,15 +304,21 @@ export function StagePanel({
             {
               id: 'agent',
               label: 'Agent',
-              content: (
-                <AgentTab stage={keys} harnessOfThisRun={harnessOfThisRun} />
-              ),
-            },
-            {
-              id: 'console',
-              label: 'Console',
+              // The output box keeps its scroll and its following while
+              // another tab is open, so a run watched here and left for
+              // YAML comes back on its latest line.
               contentRenderStrategy: 'eager',
-              content: <ConsolePane stage={stage} runFinished={runFinished} />,
+              content: (
+                <AgentTab
+                  stage={stage}
+                  keys={keys}
+                  harnessOfThisRun={harnessOfThisRun}
+                  runJoined={runJoined}
+                  runId={runId}
+                  runFinished={runFinished}
+                  elapsedMs={elapsedMs}
+                />
+              ),
             },
             {
               id: 'output',

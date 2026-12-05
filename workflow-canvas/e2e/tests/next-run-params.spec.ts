@@ -52,7 +52,7 @@ test('starts the run with the goal and the params in the boxes', async ({
   await canvas.page.getByLabel('diff_input').fill('the.diff');
   await canvas.page.getByLabel('branch').fill('release');
 
-  await canvas.runButton.click();
+  await canvas.startRun();
 
   await expect
     .poll(() => paramsOf(started()))
@@ -71,7 +71,7 @@ test('leaves an empty box out, so the server applies the default', async ({
   await canvas.page.getByLabel('diff_input').fill('the.diff');
   await canvas.page.getByLabel('branch').fill('');
 
-  await canvas.runButton.click();
+  await canvas.startRun();
 
   await expect
     .poll(() => paramsOf(started()))
@@ -90,7 +90,7 @@ test('runs a required param cleared back to its default', async ({ page }) => {
   await canvas.page.getByLabel('branch').fill('');
 
   await expect(canvas.runButton).toBeEnabled();
-  await canvas.runButton.click();
+  await canvas.startRun();
 
   await expect
     .poll(() => paramsOf(started()))
@@ -107,7 +107,7 @@ test('sends a value with its spaces, as the server takes it', async ({
   const started = await catchStart(page);
   await canvas.page.getByLabel('diff_input').fill('  the.diff  ');
 
-  await canvas.runButton.click();
+  await canvas.startRun();
 
   await expect
     .poll(() => paramsOf(started()))
@@ -128,7 +128,7 @@ test('sends a value with its line breaks, which the API takes', async ({
   // only passes while the box takes several lines.
   await canvas.page.getByLabel('diff_input').fill('line 1\nline 2');
 
-  await canvas.runButton.click();
+  await canvas.startRun();
 
   await expect
     .poll(() => paramsOf(started()))
@@ -162,7 +162,7 @@ test('shows what the server says about a param it refuses', async ({
 
   // The start goes to the stub, whose saved file declares neither param, so
   // it answers with its own sentence and this page shows it.
-  await canvas.runButton.click();
+  await canvas.startRun();
 
   await expect(canvas.page.getByTestId('run-start-error')).toContainText(
     'does not declare the param',

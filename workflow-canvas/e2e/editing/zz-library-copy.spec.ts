@@ -23,10 +23,11 @@ test('copies a library workflow, edits it, and saves the copy', async ({
   await expect(canvas.page.getByRole('tab', { name: 'Design' })).toBeFocused();
 
   await canvas.page.getByRole('tab', { name: 'Run' }).click();
-  await canvas.page.getByLabel('Goal').fill('Review this change');
+  await canvas.openGoal();
+  await canvas.goal.fill('Review this change');
   // The shipped review workflow needs the change to review.
   await canvas.page.getByLabel('diff_input').fill('main...HEAD');
-  await canvas.page.getByRole('button', { name: 'Run', exact: true }).click();
+  await canvas.runButton.click();
   const trust = canvas.page.getByTestId('trust-dialog');
   await expect(trust).toBeVisible();
   await expect(canvas.page.getByTestId('trust-command')).toHaveText(

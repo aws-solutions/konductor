@@ -5,6 +5,7 @@
  * theme's; run-checks-contrast.test.ts holds every value here to the palette
  * and checks that each pair reaches WCAG AA in both modes.
  */
+.wf-checks-box,
 .wf-checks-list,
 .wf-check-state {
   --wf-check-text: #16131f;
@@ -14,6 +15,7 @@
   --wf-check-done-bg: #e7f5ee;
 }
 
+:root[data-theme='dark'] .wf-checks-box,
 :root[data-theme='dark'] .wf-checks-list,
 :root[data-theme='dark'] .wf-check-state {
   --wf-check-text: #f5f3ee;
@@ -65,4 +67,25 @@
 .wf-check-state.is-verified {
   background: var(--wf-check-done-bg);
   color: var(--wf-check-done);
+}
+
+/* The list as the count on the floor bar opens it. */
+.wf-checks-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.wf-checks-title {
+  margin: 0;
+  color: var(--wf-check-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.wf-checks-note {
+  margin: 0;
+  color: var(--wf-check-text-muted);
+  font-size: 12px;
 }

@@ -286,8 +286,7 @@ test('fits every node of a 40-stage run in the canvas, run cards and all', async
   await canvas.open(STUB_LAUNCH_CODE);
   await canvas.selectTab('Run');
   // This workflow declares no goal of its own, so Run needs one typed.
-  await canvas.goal.fill('Run every stage');
-  await canvas.runButton.click();
+  await canvas.startRun('Run every stage');
   await expect(canvas.runStatus).toContainText('Run passed.');
   await expect(canvas.stageCardLines('s40')).toBeVisible();
 

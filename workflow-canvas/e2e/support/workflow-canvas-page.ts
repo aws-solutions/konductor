@@ -57,7 +57,11 @@ export class WorkflowCanvasPage {
   readonly themeButton: Locator;
   readonly breadcrumbs: Locator;
   readonly runButton: Locator;
+  readonly runOpener: Locator;
+  readonly stopRun: Locator;
+  readonly goalPanel: Locator;
   readonly goal: Locator;
+  readonly checksCount: Locator;
   readonly runStatus: Locator;
   readonly runError: Locator;
   readonly runAlert: Locator;
@@ -73,8 +77,15 @@ export class WorkflowCanvasPage {
     });
     this.themeButton = page.getByRole('button', { name: /^Theme:/ });
     this.breadcrumbs = page.getByRole('navigation', { name: 'Breadcrumbs' });
-    this.runButton = page.getByRole('button', { name: 'Run', exact: true });
+    // Run in the page header opens the goal panel; the Run inside that
+    // panel starts the run, and Stop run stands where the opener was while a
+    // run goes on.
+    this.runOpener = page.getByTestId('run-open-goal');
+    this.runButton = page.getByTestId('run-start');
+    this.stopRun = page.getByTestId('run-stop');
+    this.goalPanel = page.getByTestId('run-goal-panel');
     this.goal = page.getByLabel('Goal');
+    this.checksCount = page.getByTestId('run-checks-count');
     this.runStatus = page.getByTestId('run-progress');
     this.runError = page.getByTestId('run-start-error');
     this.runAlert = page.getByTestId('run-live-alert');
@@ -133,17 +144,41 @@ export class WorkflowCanvasPage {
     return this.page.getByRole('region', { name, exact: true });
   }
 
-  /** The console of one stage, in the Console tab of its panel. */
-  stageConsole(name: string): Locator {
+  /** The streamed harness output of one stage, in its Agent view. */
+  stageOutput(name: string): Locator {
     return this.page.getByRole('region', {
-      name: `Console lines of ${name}`,
+      name: `Harness output of ${name}`,
       exact: true,
     });
   }
 
-  /** One tab of the picked stage's panel: Agent, Console, Output or YAML. */
+  /** The pill that says where the picked stage is, in its Agent view. */
+  stageState(name: string): Locator {
+    return this.stageDetail(name).locator('.wf-stage-state-pill');
+  }
+
+  /** One tile of the Agent tab: Doing now, Time or Harness. */
+  stageTile(label: string): Locator {
+    return this.page.locator('.wf-stage-tile', { hasText: label }).first();
+  }
+
+  /** One tab of the picked stage's Agent view: Agent, Output or YAML. */
   stageTab(name: string): Locator {
     return this.page.getByRole('tab', { name });
+  }
+
+  /** Opens the goal panel behind Run in the page header, if it is shut. */
+  async openGoal(): Promise<void> {
+    if ((await this.goalPanel.count()) > 0) return;
+    await this.runOpener.click();
+    await this.goal.waitFor();
+  }
+
+  /** Fills the goal, if one is given, and starts the run. */
+  async startRun(goal?: string): Promise<void> {
+    await this.openGoal();
+    if (goal !== undefined) await this.goal.fill(goal);
+    await this.runButton.click();
   }
 
   /** The dot on the bottom edge of a node, where its run order leaves. */
@@ -203,7 +238,7 @@ export class WorkflowCanvasPage {
   /** Asserts a view has finished showing its content. */
   async expectTabLoaded(name: TabName): Promise<void> {
     await this.expectTabShown(name);
-    if (name === 'Run') await expect(this.runButton).toBeVisible();
+    if (name === 'Run') await expect(this.runOpener).toBeVisible();
     else if (name === 'Library') {
       await expect(this.page.getByText('Recipe Library')).toBeVisible();
     } else if (name === 'Runs') {

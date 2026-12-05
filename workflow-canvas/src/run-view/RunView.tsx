@@ -1,30 +1,26 @@
 // SPDX-License-Identifier: Apache-2.0
 import Alert from '@cloudscape-design/components/alert';
-import Button from '@cloudscape-design/components/button';
-import Container from '@cloudscape-design/components/container';
-import FormField from '@cloudscape-design/components/form-field';
-import Header from '@cloudscape-design/components/header';
-import Input from '@cloudscape-design/components/input';
+import { useRef } from 'react';
 import SpaceBetween from '@cloudscape-design/components/space-between';
 import type { WorkflowView } from '../api/types';
 import type { ExecutionState } from '../execution/core';
-import { GOAL_MAX_LENGTH, goalProblem } from '../execution/core/goal';
 import { RunFloor } from '../execution/RunFloor';
 import type { ReasonSentence } from '../execution/core/stage-detail';
 import { TrustDialog } from '../execution/TrustDialog';
 import { MessageText } from '../workflow/MessageText';
-import { ChecksPanel } from './ChecksPanel';
 import { FollowAlerts } from './FollowAlerts';
-import { ParamFields } from './ParamFields';
-import type { ParamBox } from './run-params';
-import { startsOnEnter, type TrustRefused } from './run-start';
+import { CANNOT_STOP_RUN } from './RunGoalMenu';
+import './run-view.css';
+import type { TrustRefused } from './run-start';
 import type { RunController } from './use-run-controller';
 
-const NO_GOAL_OF_JOINED_RUN =
-  'This run was already going, so its goal is not known here.';
-
-const GOAL_DESCRIPTION =
-  'What the run should achieve. Every stage is given it.';
+// A run this page did not ask for: another tab started it, or it was going
+// before a reload. `POST /api/run` takes the goal and the params but no call
+// gives them back, so the page cannot show the inputs of such a run. The
+// header's Run holds those boxes, and a run that is going has Stop run in its
+// place, so this is where that is said.
+const INPUTS_NOT_KNOWN =
+  'This run was already going, so its goal is not known here. The API does not give the inputs a run was started with.';
 
 // TrustDialog reads its refusal from the same execution state shape.
 function trustStateOf(trust: TrustRefused | undefined): ExecutionState {
@@ -42,79 +38,20 @@ function trustStateOf(trust: TrustRefused | undefined): ExecutionState {
   };
 }
 
-function GoalPanel({
-  goal,
-  params,
-  ofThisRun,
-  touched,
-  canStart,
-  disabledReason,
-  onGoal,
-  onParam,
-  onStart,
-}: {
-  goal: string;
-  params: readonly ParamBox[];
-  ofThisRun: boolean;
-  /** Whether the person has typed a goal or asked for a run. */
-  touched: boolean;
-  canStart: boolean;
-  disabledReason: string | undefined;
-  onGoal: (goal: string) => void;
-  onParam: (name: string, text: string) => void;
-  onStart: () => void;
-}) {
-  // An untouched box of a workflow with no default goal is empty because
-  // nothing has been typed yet, not because the person emptied it, so it is
-  // not marked wrong. The disabled reason on Run already says a goal is
-  // needed.
-  const problem = touched ? goalProblem(goal) : undefined;
-  return (
-    <Container header={<Header variant="h2">Run</Header>}>
-      <SpaceBetween size="m">
-        <FormField
-          label="Goal"
-          description={ofThisRun ? GOAL_DESCRIPTION : NO_GOAL_OF_JOINED_RUN}
-          constraintText={`At most ${GOAL_MAX_LENGTH} characters.`}
-          errorText={ofThisRun ? problem : undefined}
-        >
-          <Input
-            value={ofThisRun ? goal : ''}
-            placeholder={ofThisRun ? undefined : 'Not known'}
-            readOnly={!ofThisRun}
-            onChange={({ detail }) => onGoal(detail.value)}
-            onKeyDown={({ detail }) => {
-              if (startsOnEnter(detail) && canStart) onStart();
-            }}
-          />
-        </FormField>
-        <ParamFields params={params} readOnly={!ofThisRun} onParam={onParam} />
-        <Button
-          variant="primary"
-          disabled={!canStart}
-          disabledReason={disabledReason}
-          onClick={onStart}
-        >
-          Run
-        </Button>
-      </SpaceBetween>
-    </Container>
-  );
-}
-
 /**
- * The Run view: a Goal box with the workflow's default goal in it, a box for
- * each param the workflow declares, a Run button, the checks of the workflow
- * with the state the run reports for each, how far the run has got, the
- * drawing of the workflow with the state of each stage on its card, the panel
- * of the stage picked in it, and the past runs.
+ * The Run view: the floor of the run, with the drawing of the recipe down the
+ * middle and the Agent view of one stage down the side. The goal of the run
+ * and the control that starts it are in the page header, which `App` builds
+ * from the same controller through `RunGoalMenu`, and the declared checks are
+ * a count on the floor bar. The past runs are not here: the Runs place is the
+ * list of them. A run this page did not start has no inputs to show, which a
+ * line above the floor says, because the boxes that would have held them are
+ * behind a Run that a going run replaces with Stop run.
  *
- * It draws what `controller` holds and asks it to start a run; the run is
- * followed by the page, which keeps that controller whether this view is on
- * show or not, so a change of tab does not stop the only follower of a run.
- * The Goal and param boxes are read-only while a run that was already going
- * is still going, because the API does not give that run's inputs. A trust
- * refusal opens a dialog with the command that trusts the workflow. It adds no
+ * It draws what `controller` holds and fetches nothing; the run is followed by
+ * the page, which keeps that controller whether this view is on show or not,
+ * so a change of tab does not stop the only follower of a run. A trust
+ * refusal opens a dialog with the command that trusts the recipe. It adds no
  * live region: the run status is announced once, elsewhere on the page.
  */
 export function RunView({
@@ -153,6 +90,21 @@ export function RunView({
   unsaved?: boolean;
 }) {
   const { follow, history, notice } = controller;
+  // A run that has just started takes the keyboard to the Agent view's
+  // heading. The Run the person pressed goes with the panel it was in, and
+  // the Stop run that stands in its place is disabled, so without this the
+  // focus fell to the document body and a keyboard user lost their place.
+  // The run itself is announced once, by the one live region of the page.
+  const startFocus = useRef({ runId: controller.runId, request: 0 });
+  if (startFocus.current.runId !== controller.runId) {
+    startFocus.current = {
+      runId: controller.runId,
+      request:
+        controller.runId === undefined
+          ? startFocus.current.request
+          : startFocus.current.request + 1,
+    };
+  }
   return (
     <SpaceBetween size="m">
       {unsaved && (
@@ -160,17 +112,6 @@ export function RunView({
           Design has changes that are not saved. A run uses the saved recipe.
         </Alert>
       )}
-      <GoalPanel
-        goal={controller.goal}
-        params={controller.params}
-        ofThisRun={controller.ofThisRun}
-        touched={controller.goalTouched}
-        canStart={controller.canStart}
-        disabledReason={controller.disabledReason}
-        onGoal={controller.goalTyped}
-        onParam={controller.paramTyped}
-        onStart={controller.startRun}
-      />
       {notice && (
         <Alert
           type="error"
@@ -179,6 +120,16 @@ export function RunView({
         >
           <MessageText text={notice.message} />
         </Alert>
+      )}
+      {controller.runGoing && (
+        <p className="wf-run-inputs-note" data-testid="run-going-note">
+          {CANNOT_STOP_RUN}
+        </p>
+      )}
+      {!controller.ofThisRun && (
+        <p className="wf-run-inputs-note" data-testid="run-inputs-note">
+          {INPUTS_NOT_KNOWN}
+        </p>
       )}
       <FollowAlerts
         status={follow.status}
@@ -191,10 +142,6 @@ export function RunView({
           {history.failure}
         </Alert>
       )}
-      <ChecksPanel
-        checks={controller.checks}
-        failure={controller.checksFailure}
-      />
       <TrustDialog
         state={trustStateOf(controller.trust)}
         workflowName={workflowName}
@@ -209,14 +156,18 @@ export function RunView({
         // current setting and not the one the run used, which is the same
         // thing the file it draws is.
         harnessOfThisRun={workflowOfThisRun}
+        runJoined={controller.runJoined}
         text={text}
         workflowOfThisRun={workflowOfThisRun}
         run={controller.run}
         runId={controller.runId}
         progress={controller.progress}
-        history={history.runs}
         ended={controller.ended}
         checks={controller.checks}
+        checksFailure={controller.checksFailure}
+        spans={controller.stageSpans}
+        nowMs={controller.nowMs}
+        focusRequest={startFocus.current.request}
         reasonSentence={reasonSentence}
       />
     </SpaceBetween>
