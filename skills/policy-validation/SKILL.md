@@ -186,10 +186,9 @@ Calculate scores using the following rubric. Count the findings of each kind, th
 
 ```bash
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"
-PROJECT="" CHECKOUT=""
+PROJECT="" CHECKOUT="" SCRIPT=""
 [ -n "$ROOT" ] && [ -f "$ROOT/.konductor/manifest" ] && PROJECT="$ROOT/.konductor/skills/policy-validation"
 [ -n "$ROOT" ] && grep -qs '"name": *"konductor"' "$ROOT/.claude-plugin/marketplace.json" && CHECKOUT="$ROOT/skills/policy-validation"
-SCRIPT=""
 for d in "${CLAUDE_SKILL_DIR}" "${SKILLS_HOME:-$HOME/.konductor/skills}/policy-validation" "$PROJECT" "$CHECKOUT"; do
   [ -n "$d" ] && [ -f "$d/scripts/score.py" ] && { SCRIPT="$d/scripts/score.py"; break; }
 done
@@ -197,9 +196,7 @@ done
 python3 "$SCRIPT" --counts '{"iam": {"<kind>": <N>}, "audit": {"<kind>": <N>}}'
 ```
 
-The category keys are `iam`, `encryption`, `audit` and `compliance`. Replace each `<kind>` with a kind name and each `<N>` with its count. Run the last line with `--kinds` in place of `--counts '...'` to list every kind with the bullet below it stands for and its points. A flat kind (a bullet with no "per" or "each") deducts once however many roles or resources it hits, so do not multiply its count yourself. For the SUGGESTION compliance bullet, count a gap under `suggestion_gap`, or under `minor_documentation_gap` when it is only minor missing documentation, never both.
-
-The script prints each category score with the deductions behind it, the overall score, the formula to write out, and the status. The overall score is the weighted sum below, rounded half up to a whole number. If the block prints `ERROR:` or `python3` is missing, score by hand from the lists below and say in the report that the scores were computed by hand. If the script prints an `error:` line, read it and correct the counts.
+The category keys are `iam`, `encryption`, `audit` and `compliance`. Replace each `<kind>` with a kind name and each `<N>` with its count. Run the last line with `--kinds` in place of `--counts '...'` to list every kind with the bullet below it stands for and its points. A flat kind (a bullet with no "per" or "each") deducts once however many roles or resources it hits, so do not multiply its count yourself. For the SUGGESTION compliance bullet, count a gap under `suggestion_gap`, or under `minor_documentation_gap` when it is only minor missing documentation, never both. The script prints each category score with the deductions behind it, the overall score, the formula to write out, and the status. The overall score is the weighted sum below, rounded half up to a whole number. If the block prints `ERROR:` or `python3` is missing, score by hand from the lists below and say in the report that the scores were computed by hand. If the script prints an `error:` line, read it and correct the counts.
 
 #### **IAM Policy Security Score (0-100)**
 
