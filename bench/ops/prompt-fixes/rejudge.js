@@ -27,6 +27,18 @@ const { familyOf } = require('../../judge/family.js');
 
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 
+/** One judge call's identity in the ledger: the judge, mode and run it answered for. */
+const callKey = (e) => [e.judge, e.mode, e.arm, e.task, e.replicate].join('|');
+
+/**
+ * The failed live calls in `lines` that got no answer. judge/run.js retries a reply that fails its checks once and logs both
+ * attempts, so a failed line with an answered line of the same call (callKey) is a retried attempt, not a call with no answer.
+ */
+function unanswered(lines) {
+  const answered = new Set(lines.filter((e) => e.ok !== false).map(callKey));
+  return new Set(lines.filter((e) => e.ok === false && !answered.has(callKey(e))));
+}
+
 /** The judge ledger lines under `dir` logged at or after `since`, unparsable lines skipped. */
 function judgeLines(dir, since) {
   const t0 = Date.parse(since);
@@ -76,16 +88,17 @@ function countedCredits(dir, since, worst) {
 
 /**
  * The live kiro-cli judge calls under `dir` since `since` that break the step's rules, one sentence each: a call of any of
- * `judges` that failed, a call of one of them over `maxCredits` (known cost), or a call of a judge in `anchors` (the stored
+ * `judges` that failed with no answer (see unanswered), a call of one of them over `maxCredits` (known cost), or a call of a judge in `anchors` (the stored
  * judges that must be cached) that was asked live, since its cache missed and it spent credits it should not. Empty when
  * every call is inside.
  */
 function creditGuard(dir, since, judges, anchors, maxCredits) {
   const names = [].concat(judges);
   const out = [];
-  for (const e of judgeLines(dir, since)) {
-    if (unitOf(e) !== 'credits' || e.cached) continue;
-    if (names.includes(e.judge) && e.ok === false) out.push(`${e.judge}: a live call failed (no answer); see the item's .judge-quality.log`);
+  const lines = judgeLines(dir, since).filter((e) => unitOf(e) === 'credits' && !e.cached);
+  const failed = unanswered(lines);
+  for (const e of lines) {
+    if (names.includes(e.judge) && failed.has(e)) out.push(`${e.judge}: a live call failed (no answer); see the item's .judge-quality.log`);
     else if (names.includes(e.judge) && finite(e.credits) && e.credits > maxCredits) out.push(`${e.judge}: a call cost ${e.credits} credits, over the ceiling ${maxCredits}`);
     else if (anchors.includes(e.judge)) out.push(`${e.judge}: a stored judge was asked live (its cache missed), so it spent credits`);
   }
@@ -134,9 +147,10 @@ function maxTokens(dir, since, judge) {
  */
 function tokenGuard(dir, since, judge, lim) {
   const out = [];
-  for (const e of judgeLines(dir, since)) {
-    if (e.unit !== 'usd' || e.cached || e.judge !== judge) continue;
-    if (e.ok === false) { out.push(`${judge}: a live call failed (no answer, so no tokens); see the item's .judge-quality.log`); continue; }
+  const lines = judgeLines(dir, since).filter((e) => e.unit === 'usd' && !e.cached && e.judge === judge);
+  const failed = unanswered(lines);
+  for (const e of lines) {
+    if (failed.has(e)) { out.push(`${judge}: a live call failed (no answer, so no tokens); see the item's .judge-quality.log`); continue; }
     const t = e.tokens;
     const byTokens = tokenUsd(t, lim);
     if (byTokens === null && !(finite(e.usd) && e.usd > 0)) { out.push(`${judge}: no tokens recorded on a live call of cost 0, so it is unpriced`); continue; }

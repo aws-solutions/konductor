@@ -76,6 +76,9 @@ test('tokenGuard: a call over USD 0.18, over 26k in or 8k out, or with usd 0 and
     // a call Bedrock refused (model identifier invalid, 2026-12-04) is a failed call, said as such, not an unpriced one
     ergoLedger(dir, [{ usd: 0, tokens: null, ok: false }]);
     assert.match(tokenGuard(dir, SINCE, 'amazon-ergo', lim)[0], /a live call failed/);
+    // a bad first reply whose one retry answered: the run has its answer, so only the token ceilings are checked
+    ergoLedger(dir, [{ usd: 0, tokens: { input: 1000, output: 100 }, ok: false }, { usd: 0, tokens: { input: 1000, output: 100 } }]);
+    assert.deepEqual(tokenGuard(dir, SINCE, 'amazon-ergo', lim), []);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -115,6 +118,13 @@ test('creditGuard: a failed call or a call over the ceiling is a violation; a st
     assert.match(creditGuard(dir, SINCE, ['amazon-ergo'], [], 15)[0], /15\.5 credits.*ceiling 15/);
     creditLedger(dir, [{ credits: null, ok: false }]);
     assert.match(creditGuard(dir, SINCE, ['amazon-ergo'], [], 15)[0], /a live call failed/);
+    // item-07 of 2026-12-05 14:52: Ergo's first reply did not pass the checks (ok false, 1.51 credits), the judge's one retry
+    // answered (ok true). The item has its answer, so the step goes on; a run with only the failed attempt still stops.
+    const call = (replicate, ok, credits) => ({ mode: 'quality-pack', arm: 'A', task: 't2', replicate, ok, credits });
+    creditLedger(dir, [call(2, false, 1.51), call(2, true, 1.47)]);
+    assert.deepEqual(creditGuard(dir, SINCE, ['amazon-ergo'], [], 15), [], 'a retry that answered clears the failed first attempt');
+    creditLedger(dir, [call(1, true, 1.47), call(2, false, 1.51)]);
+    assert.match(creditGuard(dir, SINCE, ['amazon-ergo'], [], 15)[0], /a live call failed/, 'another run\'s answer does not clear it');
     // the judges named are all checked: a third judge's failed or costly call stops the step too
     creditLedger(dir, [{ credits: 6 }, { judge: 'gpt-5.6-luna', credits: null, ok: false }, { judge: 'deepseek-3.2', credits: 16 }]);
     const bad = creditGuard(dir, SINCE, ['amazon-ergo', 'gpt-5.6-luna', 'deepseek-3.2'], [], 15).join('\n');
