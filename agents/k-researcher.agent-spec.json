@@ -24,7 +24,7 @@
       "agentSopNames": []
     },
     "context": {
-      "contextNames": ["k-core-rules.md"]
+      "contextNames": ["k-core-rules.md", "k-specialist-rules.md"]
     }
   },
   "clientConfig": {
