@@ -29,7 +29,10 @@ const STUB_TIMES =
 const CONSOLE_KEEP =
   'pins the 60 second keep time of console lines, which the Rust tests pin with a clock they move';
 
-const LIBRARY = 'the real server does not serve the workflow library yet';
+const STEERS_LIBRARY =
+  'the test gives the stub a library table of its own, which a binary cannot take';
+const READY_LIBRARY =
+  'the real server lists the review workflow as planned until the engine reads its keys (slices 2 and 3a), so it has no ready entry to open or copy';
 const SLICE_2 =
   'the engine does not read data-between-stages keys yet (slice 2)';
 const SLICE_3A = 'the engine does not read check keys yet (slice 3a)';
@@ -120,8 +123,20 @@ const SKIPS: Skip[] = [
     why: SLICE_3A,
   },
   {
-    test: /^(GET|POST) \/api\/library(?!\/\{name\}(\/copy)? > answers an unknown entry)|^the library with(?!.*is over the limit by its own count)/,
-    why: LIBRARY,
+    test: /^GET \/api\/library (at its response limits|over its entry limit|with )/,
+    why: STEERS_LIBRARY,
+  },
+  {
+    test: /^the library with a valid ready source over the text byte limit > (?!is over the limit by its own count)/,
+    why: STEERS_LIBRARY,
+  },
+  {
+    test: /^GET \/api\/library > lists ready and planned entries|^GET \/api\/library\/\{name} > opens a ready entry|^POST \/api\/library\/\{name}\/copy( while another process holds the workspace)? > (copies a ready entry|never overwrites an existing workflow|refuses with the run of that process)/,
+    why: READY_LIBRARY,
+  },
+  {
+    test: /^POST \/api\/library\/\{name}\/copy > moves nothing while the root has an active run/,
+    why: CLOCK,
   },
   {
     test: /^POST \/api\/workflows on a server with no agent installed > reports the empty catalog/,

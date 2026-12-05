@@ -1225,9 +1225,9 @@ describe('workflow canvas API contract', () => {
       );
     });
 
-    it('says that version 1.17.0 only adds the no_project code and where a new file goes', () => {
+    it('says that version 1.17.0 adds the no_project code and where a new file goes', () => {
       expect(words(spec.info.description)).toMatch(
-        /Version 1\.17\.0 only adds the error code `no_project`, and says where `createWorkflow` and a Library copy write: the project's workflow folder/,
+        /Version 1\.17\.0 adds the error code `no_project`, and says where `createWorkflow` and a Library copy write: the project's workflow folder/,
       );
     });
 
@@ -1245,9 +1245,30 @@ describe('workflow canvas API contract', () => {
       expect(namedExample(copy, 'noProject')).toEqual(example);
     });
 
+    it('says how a library id travels, when an entry is ready, in what order they come, and what a copy checks first', () => {
+      const description = words(spec.info.description);
+      expect(description).toMatch(
+        /four rules that the contract left open about the library: the `\/` of a library id is sent as `%2F`, entries come in the order of their names, an entry is ready only when the server can open and run it, and `as` is checked before the library id of a copy/,
+      );
+      const operation = (path: string, method: string) =>
+        words(
+          (spec.paths[path]?.[method] as unknown as { description: string })
+            .description,
+        );
+      expect(operation('/api/library', 'get')).toMatch(
+        /in the order of their names.*An entry is ready only when the server can open and run it.*`waits` says so/,
+      );
+      expect(operation('/api/library/{name}', 'get')).toMatch(
+        /The `\/` of the id is sent as `%2F`. An unencoded `\/` is another path and is 404/,
+      );
+      expect(operation('/api/library/{name}/copy', 'post')).toMatch(
+        /`as` is checked before the library id, so a bad `as` is 400 `bad_name` whatever entry it is sent to/,
+      );
+    });
+
     it('places no_project in the order of checks and says that its fix depends on the cause', () => {
       expect(words(spec.info.description)).toMatch(
-        /that state begins with a session that has no project folder \(409 `no_project`\), before a name that is taken/,
+        /that state begins with a session that has no project folder \(409 `no_project`\), before a name that is taken\. In `copyLibraryWorkflow`, `as` is checked before the library id/,
       );
       const error = spec.components.schemas['Error'] as unknown as {
         properties: { fix: { description: string } };

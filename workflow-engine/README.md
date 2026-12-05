@@ -48,8 +48,8 @@ has no canvas server yet.
   which replays scripted replies and is for tests only.
   The canvas server (`canvas/`) is the HTTP adapter of step 1g. It adds no port to the core. It binds `127.0.0.1` only,
   answers the operations of [the canvas contract](../workflow-canvas/api/openapi.yaml) from the checker, the file source
-  and the run state (all but the three operations of the workflow library, which the session leaves out of its
-  `capabilities`: it lists 10 of the 13), and serves the built page with a
+  and the run state (all 13 operations, the workflow library included, which it takes from the table built into the
+  binary, and the session lists them all in its `capabilities`), and serves the built page with a
   `Content-Security-Policy` header that has `frame-ancestors 'none'`. It uses the standard library only: one thread for
   each connection, at most 32 open
   at once, a request line of at most 8 KiB, a header block of at most 32 KiB with at most 64 headers, and a body of at

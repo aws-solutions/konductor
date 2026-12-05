@@ -83,13 +83,16 @@ info:
     with such a goal, so no call that worked is refused now. Version 1.16.1
     follows 1.15.1 and adds nothing: it only describes what a server does with
     run events, in the paragraph "Run events, as a server does them", and no
-    call changes. Version 1.17.0 only adds the error code `no_project`, and
-    says where `createWorkflow` and a Library copy write: the project's
-    workflow folder, whatever folder the root came from. It also adds two
-    departures of a server from the operation text of `getRunEvents` to the
-    paragraph "Run events, as a server does them": an `after` above the last
-    `seq` of a run that has ended, and a run that has ended whose log is
-    behind its state.
+    call changes. Version 1.17.0 adds the error code `no_project`, and says
+    where `createWorkflow` and a Library copy write: the project's workflow
+    folder, whatever folder the root came from. It also adds two departures of
+    a server from the operation text of `getRunEvents` to the paragraph "Run
+    events, as a server does them": an `after` above the last `seq` of a run
+    that has ended, and a run that has ended whose log is behind its state. It
+    also states four rules that the contract left open about the library: the
+    `/` of a library id is sent as `%2F`, entries come in the order of their
+    names, an entry is ready only when the server can open and run it, and
+    `as` is checked before the library id of a copy.
 
     **Conventions**
 
@@ -152,7 +155,8 @@ info:
     workflow text (413 over the limit, then 422 for errors), and last the state
     of the file or of the run (404, 409). For `createWorkflow` and a Library
     copy that state begins with a session that has no project folder (409
-    `no_project`), before a name that is taken. The body's shape includes the
+    `no_project`), before a name that is taken. In `copyLibraryWorkflow`, `as`
+    is checked before the library id. The body's shape includes the
     `params` of a run: a missing or empty `goal`, a `goal` that holds a NUL
     character, a key that is not a param name, a value that is not a string, and a value over its own limit are all
     422 `bad_params` (400 `bad_request` for a value that is not a string)
@@ -1129,9 +1133,11 @@ paths:
       operationId: listLibrary
       summary: List shipped workflows
       description: |
-        Lists the workflows shipped with this server. A ready entry can be
-        opened or copied. A planned entry names what it waits for and cannot
-        be opened or copied.
+        Lists the workflows shipped with this server, in the order of their
+        names. A ready entry can be opened or copied. A planned entry names
+        what it waits for and cannot be opened or copied. An entry is ready
+        only when the server can open and run it. A build that cannot read the
+        file lists it as planned, and `waits` says so.
       tags: [Library]
       responses:
         '200':
@@ -1170,6 +1176,8 @@ paths:
         Returns a ready shipped workflow in the shape of `GET /api/workflow`.
         Its document name includes the `library/` lookup prefix, while the
         parsed view has the workflow's own name. `read_only` is always true.
+        The `/` of the id is sent as `%2F`. An unencoded `/` is another path
+        and is 404.
       tags: [Library]
       parameters:
         - name: name
@@ -1307,7 +1315,9 @@ paths:
         launch-code exchange. The create is exclusive, so an existing name is
         409 and is never overwritten. A run active anywhere in the workspace
         is also 409; the response names that run, no file is created and the
-        root stays where it is.
+        root stays where it is. The `/` of the id is sent as `%2F`, as for
+        `GET /api/library/{name}`. `as` is checked before the library id, so a
+        bad `as` is 400 `bad_name` whatever entry it is sent to.
       tags: [Library]
       parameters:
         - name: name
