@@ -5,6 +5,7 @@ import { ChecksCount } from './ChecksCount';
 import { RunDrawing } from './RunDrawing';
 import { RunProgressStrip } from './RunProgressStrip';
 import { StagePanel, STAGE_PANEL_FIRST_TAB } from './StagePanel';
+import { StagesList } from './StagesList';
 import { runFileNote, shownStage } from './core/run-floor';
 import { stageReported, type FollowedRun } from './core/run-follow';
 import { withoutStageCount, type RunProgress } from './core/run-progress';
@@ -12,6 +13,7 @@ import { runDrawingSpec } from './core/run-drawing';
 import { stageCheckRows, type CheckRow } from './core/run-checks';
 import type { StageSpans } from './core/stage-clock';
 import { NO_STAGE_SPANS } from './core/stage-clock';
+import { stageRows } from './core/stage-rows';
 import type { ReasonSentence } from './core/stage-detail';
 import './run-floor.css';
 
@@ -146,6 +148,19 @@ export function RunFloor({
       }),
     [workflow, run, runFinished, workflowOfThisRun],
   );
+  // The rows of the Stages list. They are the stages of the recipe, with
+  // whatever the run says of each, so the list stands before a run too: a
+  // start the server refused leaves no run and still has a stage waiting.
+  const rows = useMemo(
+    () =>
+      stageRows(workflow.stages, run, {
+        runFinished,
+        ofThisRun: workflowOfThisRun,
+        spans,
+        nowMs,
+      }),
+    [workflow.stages, run, runFinished, workflowOfThisRun, spans, nowMs],
+  );
   const fileNote = runFileNote(run, workflowOfThisRun);
   return (
     <div className="wf-floor">
@@ -177,16 +192,29 @@ export function RunFloor({
           </p>
         )}
         {run === undefined ? (
-          <p className="wf-floor-note">No run yet.</p>
+          // No run to open a panel on, so the side holds the list of the
+          // recipe's stages: before a run it says so on every row, and a
+          // start the run never got past still marks the stage it waits at.
+          <section className="wf-floor-stages" data-testid="run-stages-only">
+            <p className="wf-floor-stages-title">Stages</p>
+            {/* No run, so nothing a pick could open: the rows are there to
+                read, and pressing one would do nothing. */}
+            <StagesList
+              rows={rows}
+              picked={undefined}
+              label="Stages of this recipe"
+            />
+          </section>
         ) : shown === undefined ? (
           <p className="wf-floor-note">This run has no stages.</p>
         ) : (
           <StagePanel
-            // Not keyed on the stage: remounting it as the run moved on
-            // destroyed whatever control the person was on, and replayed the
-            // start's focus request onto the new heading. What each stage
-            // needs reset, its boxes reset themselves: `HarnessOutput` its
-            // follow and scroll, and the YAML tab its scroll.
+            // Not keyed on the stage: remounting it on a pick, or as the run
+            // moved on, destroyed the control the person was on, such as the
+            // Stages row just pressed, and replayed the start's focus request
+            // onto the new heading. What each stage needs reset, its boxes
+            // reset themselves: `HarnessOutput` its follow and scroll, and
+            // the YAML tab its scroll.
             stage={shown}
             workflow={workflow}
             harness={harness}
@@ -201,6 +229,8 @@ export function RunFloor({
             runJoined={runJoined}
             spans={spans}
             nowMs={nowMs}
+            rows={rows}
+            onPick={setPicked}
             focusRequest={focusRequest}
             tab={tab}
             onTab={setTab}

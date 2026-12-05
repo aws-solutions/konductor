@@ -109,6 +109,8 @@ test('reaches the tabs of the picked stage from the keyboard', async ({
 
   await tab(canvas, 'Agent').focus();
   await canvas.page.keyboard.press('ArrowRight');
+  await expect(tab(canvas, 'Stages')).toHaveAttribute('aria-selected', 'true');
+  await canvas.page.keyboard.press('ArrowRight');
   await expect(tab(canvas, 'Output')).toHaveAttribute('aria-selected', 'true');
   await canvas.page.keyboard.press('ArrowRight');
   await expect(tab(canvas, 'YAML')).toHaveAttribute('aria-selected', 'true');

@@ -89,6 +89,32 @@
 }
 
 /*
+ * The list of the recipe's stages, where the Agent view goes once there is a
+ * run to open one on. It carries the panel's own shell, so the side of the
+ * floor looks the same before a run and during one.
+ */
+.wf-floor-stages {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  max-height: 100%;
+  overflow: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--wf-floor-edge);
+  border-radius: 8px;
+  background: var(--wf-floor-bg);
+}
+
+.wf-floor-stages-title {
+  margin: 0;
+  color: var(--wf-floor-text-muted);
+  font: 600 9.5px var(--wf-font-code);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/*
  * A narrow window puts the Agent view under the drawing instead of beside
  * it, and lets the floor grow with its content rather than holding a height
  * that neither part would fill.

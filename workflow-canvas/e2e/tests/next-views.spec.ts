@@ -277,7 +277,7 @@ test('opens the Run view with the default goal of the workflow', async ({
   await canvas.openGoal();
   await expect(canvas.goal).toHaveValue('Add a greeting to the README');
   await expect(canvas.runButton).toBeEnabled();
-  await expect(canvas.page.getByText('No run yet.')).toBeVisible();
+  await expect(canvas.page.getByTestId('run-stages-only')).toBeVisible();
 });
 
 test('follows a run to Passed, and lists it in the Runs place', async ({
@@ -342,7 +342,7 @@ test('does not take a run that has passed up again after a reload', async ({
   await canvas.title.waitFor();
   await canvas.selectTab('Run');
 
-  await expect(canvas.page.getByText('No run yet.')).toBeVisible();
+  await expect(canvas.page.getByTestId('run-stages-only')).toBeVisible();
   await canvas.openGoal();
   await expect(canvas.goal).toHaveValue('Add a greeting to the README');
   await expect(canvas.runButton).toBeEnabled();
@@ -368,7 +368,7 @@ test('follows one run after a reload, and reads it only through the events', asy
   await canvas.selectTab('Run');
 
   // The passed run is forgotten. A whole-run read was only for its checks.
-  await expect(canvas.page.getByText('No run yet.')).toBeVisible();
+  await expect(canvas.page.getByTestId('run-stages-only')).toBeVisible();
   const whileRunning = reads.filter((path) =>
     /^\/api\/runs\/[^/]+$/.test(path),
   ).length;
@@ -446,7 +446,7 @@ test('follows the run through a look at the Design view, and drops it for anothe
   await (await asked).accept();
   await canvas.title.waitFor();
   await canvas.selectTab('Run');
-  await expect(canvas.page.getByText('No run yet.')).toBeVisible();
+  await expect(canvas.page.getByTestId('run-stages-only')).toBeVisible();
 
   // Nothing reads the run of the workflow that was left: the wait for such a
   // read runs out, where a follower still on it would read within a second.
@@ -481,7 +481,7 @@ test('carries a run reloaded part-way through to its end', async ({
   await expect(canvas.page.getByTestId('run-progress')).toContainText(
     'Run passed.',
   );
-  await expect(canvas.page.getByText('No run yet.')).toBeHidden();
+  await expect(canvas.page.getByTestId('run-stages-only')).toHaveCount(0);
   await canvas.openGoal();
   await expect(canvas.goal).toHaveValue('Add a greeting to the README');
   await expect(canvas.runButton).toBeEnabled();

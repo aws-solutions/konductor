@@ -81,7 +81,7 @@ describe('the page views', () => {
       fireEvent.click(runTab());
     });
 
-    expect(screen.getByText('No run yet.')).toBeTruthy();
+    expect(screen.getByTestId('run-stages-only')).toBeTruthy();
     // The goal is behind Run in the page header, filled with the default
     // the recipe declares.
     fireEvent.click(screen.getByTestId('run-open-goal'));

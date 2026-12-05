@@ -6,11 +6,13 @@ import { CodeLines } from '../code-pane/CodeLines';
 import { textLines } from '../designer-view/text-lines';
 import { HarnessOutput } from './HarnessOutput';
 import { StageDetail } from './StageDetail';
+import { StagesList } from './StagesList';
 import type { CheckRow } from './core/run-checks';
 import type { FollowedStage } from './core/run-follow';
 import { formatElapsed } from './core/run-progress';
 import { stageElapsedMs, type StageSpans } from './core/stage-clock';
 import { stagePanelView, type StagePanelView } from './core/stage-panel';
+import type { StageRow } from './core/stage-rows';
 import { doingNowText, type ReasonSentence } from './core/stage-detail';
 import './stage-panel.css';
 
@@ -196,9 +198,11 @@ function YamlTab({
  * now, how long it has been at work and the harness, over the output that
  * harness streams. The run streams those lines once, to the page, so the
  * lines here and the ones on the stage card are the same lines and neither
- * fetches anything. The tabs are Cloudscape `Tabs`, as the Design view's side
- * panel uses, so the arrow keys move between them and each panel is reachable
- * with Tab.
+ * fetches anything. **Stages** is every stage of the recipe as a row, so a
+ * person reaches any of them without hunting for its card in a long drawing;
+ * a row picks that stage, as clicking its card does. The tabs are Cloudscape
+ * `Tabs`, as the Design view's side panel uses, so the arrow keys move
+ * between them and each panel is reachable with Tab.
  *
  * Which tab is chosen belongs to the caller, not here, so the tab a person
  * chose stays chosen as the run moves from stage to stage.
@@ -218,6 +222,8 @@ export function StagePanel({
   reasonSentence,
   spans,
   nowMs,
+  rows,
+  onPick,
   focusRequest = 0,
   tab,
   onTab,
@@ -261,6 +267,10 @@ export function StagePanel({
   spans: StageSpans;
   /** The time the elapsed figure is read against, in milliseconds. */
   nowMs: number;
+  /** Every stage of the recipe as a row, for the Stages tab. */
+  rows: readonly StageRow[];
+  /** Takes the name of the stage whose row was pressed in that tab. */
+  onPick: (name: string) => void;
   /** A changed non-zero value takes the keyboard to the stage's heading. */
   focusRequest?: number;
   /** The chosen tab, which the caller holds so it outlives this panel. */
@@ -317,6 +327,18 @@ export function StagePanel({
                   runId={runId}
                   runFinished={runFinished}
                   elapsedMs={elapsedMs}
+                />
+              ),
+            },
+            {
+              id: 'stages',
+              label: 'Stages',
+              content: (
+                <StagesList
+                  rows={rows}
+                  picked={stage.name}
+                  onPick={onPick}
+                  label={`Stages of this run, ${stage.name} open`}
                 />
               ),
             },

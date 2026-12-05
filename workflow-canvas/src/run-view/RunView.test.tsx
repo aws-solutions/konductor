@@ -385,7 +385,7 @@ describe('RunView before a run', () => {
   it('says there is no run yet and reads no events', () => {
     const { events } = drawn();
 
-    expect(screen.getByText('No run yet.')).toBeTruthy();
+    expect(screen.getByTestId('run-stages-only')).toBeTruthy();
     expect(events.calls).toEqual([]);
   });
 
