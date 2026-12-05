@@ -1,0 +1,61 @@
+{
+  "_comment": "Retest of skill PR #436 (Fable 2026-12-05, reports/pr435-436-review-fable-2026-12-05.md: 3 more doc-ready runs). The first test (skillpr-436) ran 4 of its 5 doc-ready runs before the 55 floor stopped it; score.py was called in 3 of 4. This one runs 3 more on the same frozen arm (draft a57b9365d), and its report counts the calls with the first test's 4 runs (readAgainst), against #435's doc-ready runs of both #435 tests. Mean: the measured #436 doc-ready runs, 24.1: 3 runs forecast 72, 87 with the 1.2 factor. Cap 165 (owner, 2026-12-05), given at the start (capAtStart: run-ctx-test.sh --cap 165, refused above 165); hard run limit 50, each next run counted at 55. Pass bar (Fable): score.py called in at least 6 of 7 runs, hidden not more than 10 points under #435's; one PR body edit (the step can be skipped by a model that scores by hand; the test counts the call rate). Waits for skillpr-435-retest, whose #435 runs it reads. Read by run-ctx-test.sh --test skillpr-436-retest and ops/prompt-fixes/ctxtest.js.",
+  "study": "skillpr-436-retest-2026-12-05",
+  "folder": "/var/tmp/konductor-skillpr-436-retest",
+  "after": [
+    "skillpr-435-retest"
+  ],
+  "capAtStart": true,
+  "cap": 165,
+  "runLimit": 50,
+  "runFloor": 55,
+  "forecastFactor": 1.2,
+  "stopAfter": 4,
+  "stopPoints": 10,
+  "driftPoints": 10,
+  "base": {
+    "arm": "konductor-adaptive-v5q",
+    "vanilla": "vanilla",
+    "variantHash": "e978eb0f999a1ed9de04ca3468ebbdb07b79f879e71b7f6b5252b6b79f4be8d0",
+    "benchSha": "040d3a11421bec977b8df348076ec448505cbb16"
+  },
+  "arms": [
+    {
+      "name": "skillpr-436",
+      "with": "v5q",
+      "draft": "a57b9365d2cc7e910e75c682cb5d8480555979d2",
+      "branch": "crew/mate/skillpr-arm-436",
+      "fixes": "PRs #435 and #436 (head b482f8fce), files copied whole"
+    }
+  ],
+  "cells": [
+    {
+      "arm": "skillpr-436",
+      "task": "t2-dr-doc-ready-for-review",
+      "runs": 3,
+      "mean": 24.1
+    }
+  ],
+  "readAgainst": [
+    {
+      "test": "skillpr-435",
+      "arm": "skillpr-435",
+      "label": "#435 (skillpr-435 test)"
+    },
+    {
+      "test": "skillpr-435-retest",
+      "arm": "skillpr-435",
+      "label": "#435 (skillpr-435-retest)"
+    },
+    {
+      "test": "skillpr-436",
+      "arm": "skillpr-436",
+      "label": "#436 (skillpr-436 test)"
+    }
+  ],
+  "report": {
+    "scriptCalls": "score.py"
+  },
+  "timeouts": {},
+  "scopeTests": {}
+}

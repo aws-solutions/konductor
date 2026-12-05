@@ -1,0 +1,73 @@
+{
+  "_comment": "Retest of skill PR #435 (Fable 2026-12-05, reports/pr435-436-review-fable-2026-12-05.md: RETEST the doc-ready cell to its planned size). The first test (skillpr-435) ran 2 doc-ready runs an arm before its 60% rule stopped it; this one runs the other 3 an arm, pass 9 A/A and #435 (the same frozen arm, draft 22fc87844), interleaved, and its report reads them with the first test's runs (readAgainst), so the bar sees 5 against 5. rate-limits is not rerun (3 against 5, already equal). Means: the measured doc-ready runs (pass 9 A/A 37.9, #435 18.5): 6 runs forecast 169, 203 with the 1.2 factor. Cap 220 (owner, 2026-12-05), given at the start (capAtStart: run-ctx-test.sh --cap 220, refused above 220); hard run limit 50, each next run counted at 55. Pass bar (Fable): doc-ready hidden for #435 not more than 10 points under pass 9 A/A, no run past 2 review rounds (main and helpers), no run over pass 9's largest doc-ready run, and the PR body states the rate-limits cost rise with its cause. Waits for pr427-retest. Read by run-ctx-test.sh --test skillpr-435-retest and ops/prompt-fixes/ctxtest.js.",
+  "study": "skillpr-435-retest-2026-12-05",
+  "folder": "/var/tmp/konductor-skillpr-435-retest",
+  "after": [
+    "pr427-retest"
+  ],
+  "capAtStart": true,
+  "cap": 220,
+  "runLimit": 50,
+  "runFloor": 55,
+  "forecastFactor": 1.2,
+  "stopAfter": 4,
+  "stopPoints": 10,
+  "driftPoints": 10,
+  "base": {
+    "arm": "konductor-adaptive-v5q",
+    "vanilla": "vanilla",
+    "variantHash": "e978eb0f999a1ed9de04ca3468ebbdb07b79f879e71b7f6b5252b6b79f4be8d0",
+    "benchSha": "040d3a11421bec977b8df348076ec448505cbb16"
+  },
+  "arms": [
+    {
+      "name": "skillpr-435",
+      "with": "v5q",
+      "draft": "22fc878447edb3e9b948171f262c0073ef6018e0",
+      "branch": "crew/mate/skillpr-arm-435",
+      "fixes": "PR #435 (head 48c81278e), files copied whole"
+    }
+  ],
+  "order": "interleave",
+  "cells": [
+    {
+      "arm": "konductor-adaptive-v5q",
+      "task": "t2-dr-doc-ready-for-review",
+      "runs": 3,
+      "mean": 37.9,
+      "aa": true
+    },
+    {
+      "arm": "skillpr-435",
+      "task": "t2-dr-doc-ready-for-review",
+      "runs": 3,
+      "mean": 18.5
+    }
+  ],
+  "readAgainst": [
+    {
+      "test": "skillpr-435",
+      "arm": "konductor-adaptive-v5q",
+      "label": "pass 9 A/A (skillpr-435 test)"
+    },
+    {
+      "test": "skillpr-435",
+      "arm": "skillpr-435",
+      "label": "#435 (skillpr-435 test)"
+    }
+  ],
+  "report": {
+    "perRun": {
+      "arms": [
+        "skillpr-435"
+      ],
+      "skills": [
+        "adversarial-design-review",
+        "design-quality-check"
+      ],
+      "maxRounds": 2
+    }
+  },
+  "timeouts": {},
+  "scopeTests": {}
+}

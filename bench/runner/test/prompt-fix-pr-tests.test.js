@@ -262,6 +262,11 @@ function seedRuns(root, task, arm, runs) {
     // r.spawns: the TASK line of each helper the run spawned (the sub_agent_start events of a real session)
     const spawns = (r.spawns ?? []).map((task) => JSON.stringify({ payload: { type: 'sub_agent_start', subAgentName: 'k-developer', prompt: `TARGET AGENT: k-developer\n\nTASK: ${task}\n\nEXPECTED OUTCOME: x` } }));
     fs.writeFileSync(path.join(d, 'session', 's', 'messages.jsonl'), [...calls, ...spawns].join('\n'));
+    // r.helperLoads: skills a helper loaded (a sub-execution's deferred get_skill call, the kiro-cli 3.7.0 shape)
+    if (r.helperLoads) {
+      fs.mkdirSync(path.join(d, 'session', 's', 'sub-executions'), { recursive: true });
+      fs.writeFileSync(path.join(d, 'session', 's', 'sub-executions', 'h1.jsonl'), r.helperLoads.map((name, k) => JSON.stringify({ payload: { type: 'tool_call', toolCallId: `h${k}`, toolName: 'tool_call', args: { tool_id: 'tool::konductor-skills::get_skill', arguments: { name } } } })).join('\n'));
+    }
     // r.doc: [path, text], the document the run left in its workspace
     if (r.doc) { fs.mkdirSync(path.dirname(path.join(d, 'workspace', r.doc[0])), { recursive: true }); fs.writeFileSync(path.join(d, 'workspace', r.doc[0]), r.doc[1]); }
   });
@@ -408,26 +413,66 @@ test('t12 writers spawned: team or solo per arm, and a flag on an arm that goes 
   assert.doesNotMatch(report(runs, base, tmp(), { ...m, cells: [{ arm: 'ctx-s6', task: 't6-req-data-export', runs: 1, mean: 1 }] }), /Writers spawned/);
 });
 
-test('#435 report: per run credits and review rounds, judged on the max (none over 30 credits, none past 3 rounds)', () => {
-  const runs = tmp();
-  const m = { ...load('skillpr-435'), cells: [{ arm: 'skillpr-435', task: 't2', runs: 2, mean: 1 }] };
-  seedRuns(runs, 't2', 'skillpr-435', [{ credits: 18, loads: ['adversarial-design-review'] }, { credits: 31, loads: ['adversarial-design-review', 'adversarial-design-review', 'adversarial-design-review', 'adversarial-design-review'] }]);
-  const r = report(runs, tmp(), tmp(), m);
+test('#435 report: per run credits and review rounds (main and helper loads), judged on the max: no run over pass 9\'s largest run on the task, none past maxRounds', () => {
+  const runs = tmp(); const base = tmp();
+  const m = { ...load('skillpr-435'), cells: [{ arm: 'konductor-adaptive-v5q', task: 't2', runs: 1, mean: 1, aa: true }, { arm: 'skillpr-435', task: 't2', runs: 2, mean: 1 }] };
+  seedRuns(path.join(base, 'runs', 'V5Q'), 't2', 'konductor-adaptive-v5q', [{ credits: 26 }]);
+  seedRuns(runs, 't2', 'konductor-adaptive-v5q', [{ credits: 30 }]);
+  seedRuns(runs, 't2', 'skillpr-435', [{ credits: 18, loads: ['adversarial-design-review'] }, { credits: 31, loads: ['adversarial-design-review', 'adversarial-design-review'], helperLoads: ['adversarial-design-review', 'design-evaluation', 'adversarial-design-review'] }]);
+  const r = report(runs, base, tmp(), m);
   assert.match(r, /## Per run \(judged on the max\)/);
-  assert.match(r, /\| t2 \| skillpr-435 \| 2 \| 70 \| 31 \| 4 \|/);
-  assert.match(r, /not ready: max credits 31 \(over 30\), max review rounds 4 \(past 3\)/);
-  seedRuns(runs, 't2', 'skillpr-435', [{ credits: 18, loads: ['adversarial-design-review'] }, { credits: 22, loads: ['design-quality-check', 'design-quality-check'] }]);
-  assert.match(report(runs, tmp(), tmp(), m), /ready on the max: max credits 22 \(none over 30\), max review rounds 2 \(none past 3\)/);
+  assert.match(r, /Review rounds: loads of adversarial-design-review or design-quality-check, the main session's and its helpers'/);
+  assert.match(r, /\| t2 \| skillpr-435 \| 2 \| 70 \| 31 \| 2 \| 4 \| 30 \|/, 'main 2, with helpers 4; the bar is pass 9\'s largest t2 run, 30 (this test\'s A/A over the v5q 26)');
+  assert.match(r, /not ready: a run over pass 9's largest run on its task \(t2: 31 over 30\), max review rounds 4 \(past 3\)/);
+  seedRuns(runs, 't2', 'skillpr-435', [{ credits: 18, loads: ['adversarial-design-review'] }, { credits: 22, loads: ['design-quality-check'], helperLoads: ['design-quality-check'] }]);
+  assert.match(report(runs, base, tmp(), m), /ready on the max: no run over pass 9's largest run on its task \(t2: 30\), max review rounds 2 \(none past 3\)/);
 });
 
-test('#435 report: a run between 30 and 50 credits reads not ready and keeps its hidden-test result', () => {
+test('#435 report: a task with no pass 9 run says its credit bar is not read; the cell keeps its hidden-test result', () => {
   const runs = tmp();
   const m = { ...load('skillpr-435'), cells: [{ arm: 'skillpr-435', task: 't2', runs: 2, mean: 1 }] };
   seedRuns(runs, 't2', 'skillpr-435', [{ credits: 18, hidden: 7 }, { credits: 42, hidden: 9 }]);
   const r = report(runs, tmp(), tmp(), m);
-  assert.match(r, /\| t2 \| skillpr-435 \| 2 \| 90 \| 42 \| 0 \|/, 'its row keeps the hidden-test result');
-  assert.match(r, /not ready: max credits 42 \(over 30\), max review rounds 0$/m);
+  assert.match(r, /\| t2 \| skillpr-435 \| 2 \| 90 \| 42 \| 0 \| 0 \| n\/a \|/, 'its row keeps the hidden-test result');
+  assert.match(r, /not ready: no pass 9 run of t2, so its credit bar cannot be read; max review rounds 0$/m);
   assert.match(r, /\| t2 \| skillpr-435 \| 2 \| 80 \|/, 'the cell mean counts it: (70 + 90) / 2');
+});
+
+test('skillpr-435-retest and skillpr-436-retest (Fable 2026-12-05): doc-ready only, read with the first tests\' runs, caps 220 and 165 at start, after pr427-retest', () => {
+  const a = load('skillpr-435-retest'); const b = load('skillpr-436-retest'); const a0 = load('skillpr-435'); const b0 = load('skillpr-436');
+  const D = 't2-dr-doc-ready-for-review';
+  assert.deepEqual(cells(a).map(([task, arm]) => `${arm} ${task}`), ['konductor-adaptive-v5q', 'skillpr-435', 'konductor-adaptive-v5q', 'skillpr-435', 'konductor-adaptive-v5q', 'skillpr-435'].map((x) => `${x} ${D}`));
+  assert.equal(a.cells.find((c) => c.arm === 'konductor-adaptive-v5q').aa, true);
+  assert.deepEqual(cells(b).map(([task, arm]) => `${arm} ${task}`), Array(3).fill(`skillpr-436 ${D}`));
+  assert.deepEqual([a.cap, a.capAtStart, b.cap, b.capAtStart], [220, true, 165, true]);
+  assert.deepEqual(after(a), ['/var/tmp/konductor-pr427-retest']);
+  assert.deepEqual(after(b), ['/var/tmp/konductor-skillpr-435-retest'], '#436 reads #435\'s retest runs, so it follows it');
+  assert.deepEqual(a.arms, a0.arms); assert.deepEqual(b.arms, b0.arms); assert.deepEqual(a.base, a0.base);
+  assert.deepEqual([a.runLimit, a.runFloor, b.runLimit, b.runFloor], [50, 55, 50, 55]);
+  assert.deepEqual(a.readAgainst.map((e) => `${e.test} ${e.arm}`), ['skillpr-435 konductor-adaptive-v5q', 'skillpr-435 skillpr-435']);
+  assert.deepEqual(b.readAgainst.map((e) => `${e.test} ${e.arm}`), ['skillpr-435 skillpr-435', 'skillpr-435-retest skillpr-435', 'skillpr-436 skillpr-436']);
+  assert.deepEqual(a.report.perRun, { arms: ['skillpr-435'], skills: ['adversarial-design-review', 'design-quality-check'], maxRounds: 2 });
+  assert.equal(b.report.scriptCalls, 'score.py');
+  // the measured doc-ready means (Fable: pass 9 A/A 37.9, #435 18.5, #436 24.1) with the 1.2 factor fit each cap
+  for (const p of [a, b]) assert.ok(forecast(p).withFactor <= p.cap, `${p.study}: ${JSON.stringify(forecast(p))}`);
+  assert.notEqual(a.folder, a0.folder); assert.notEqual(b.folder, b0.folder);
+});
+
+test('#435 retest report: the first test\'s runs of the same arm join the per-run bar; #436 retest: score.py calls counted with its first runs', () => {
+  const runs = tmp(); const first = tmp(); const D = 't2-dr-doc-ready-for-review';
+  const m = { ...load('skillpr-435-retest'), readAgainst: [{ folder: first, arm: 'konductor-adaptive-v5q', label: 'pass 9 A/A (first test)' }, { folder: first, arm: 'skillpr-435', label: '#435 (first test)' }] };
+  seedRuns(first, D, 'konductor-adaptive-v5q', [{ credits: 42.1 }, { credits: 33.7 }]);
+  seedRuns(first, D, 'skillpr-435', [{ credits: 13.7 }, { credits: 43, loads: ['design-quality-check', 'design-quality-check', 'design-quality-check'] }]);
+  seedRuns(runs, D, 'konductor-adaptive-v5q', [{ credits: 30 }]);
+  seedRuns(runs, D, 'skillpr-435', [{ credits: 20, loads: ['design-quality-check'] }]);
+  const r = report(runs, tmp(), tmp(), m);
+  assert.match(r, /\| t2-dr-doc-ready-for-review \| #435 \(first test\) \| 2 \| 70 \| 43 \| 3 \| 3 \| 42\.1 \|/, 'the first test\'s #435 runs are judged too, against pass 9\'s largest doc-ready run (42.1, first test)');
+  assert.match(r, /not ready: a run over pass 9's largest run on its task \(t2-dr-doc-ready-for-review: 43 over 42\.1\), max review rounds 3 \(past 2\)/);
+  const runs6 = tmp(); const first6 = tmp();
+  const m6 = { ...load('skillpr-436-retest'), readAgainst: [{ folder: first6, arm: 'skillpr-436', label: '#436 (first test)' }] };
+  seedRuns(first6, D, 'skillpr-436', [{ calls: ['python3 score.py'] }, { calls: ['python3 score.py'] }, { calls: ['python3 score.py'] }, {}]);
+  seedRuns(runs6, D, 'skillpr-436', [{ calls: ['python3 score.py'] }, { calls: ['python3 score.py'] }, { calls: ['python3 score.py'] }]);
+  assert.match(report(runs6, tmp(), tmp(), m6), /score\.py called in 6 of 7 runs \(skillpr-436, t2-dr-doc-ready-for-review; with #436 \(first test\)\)/);
 });
 
 test('#436 report and stop rule: read against #435\'s doc-ready runs; score.py calls counted per run', () => {

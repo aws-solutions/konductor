@@ -551,37 +551,74 @@ function report(runs, base, r, m = M()) {
   lines.push(...writersLines(tasks, rowsOf));
   lines.push(...shapeLines(tasks, rowsOf));
   if (selectionSkills(m).length) lines.push(...selectionLines(runs, m));
-  if (m.report?.perRun) lines.push(...perRunLines(runs, m));
+  if (m.report?.perRun) lines.push(...perRunLines(runs, base, m));
   if (m.report?.scriptCalls) {
     const s = m.report.scriptCalls;
-    for (const c of m.cells) {
-      const fs2 = results(cellDir(runs, '', c.task, c.arm));
+    for (const c of [...new Map(m.cells.map((x) => [`${x.task} ${x.arm}`, x])).values()]) {
+      // A retest counts its first test's runs of the same arm too (readAgainst), so the bar reads the whole set.
+      const same = (m.readAgainst ?? []).filter((e) => e.arm === c.arm);
+      const fs2 = [cellDir(runs, '', c.task, c.arm), ...same.map((e) => cellDir(readFolder(e), '', c.task, e.arm))].flatMap(results);
       const n = fs2.filter((f) => sessionEvents(f).some((e) => e.type === 'tool_call' && JSON.stringify(e.args ?? {}).includes(s))).length;
-      lines.push('', `${s} called in ${n} of ${fs2.length} runs (${c.arm}, ${c.task})`);
+      lines.push('', `${s} called in ${n} of ${fs2.length} runs (${c.arm}, ${c.task}${same.length ? `; with ${same.map((e) => e.label).join(', ')}` : ''})`);
     }
   }
   return `${lines.join('\n')}\n`;
 }
 
+/** The skills a run's helpers loaded (get_skill in a sub-execution, direct or through a deferred tool_call), one entry per call. */
+function helperLoads(resultFile) {
+  const seen = new Set();
+  const out = [];
+  for (const e of sessionEvents(resultFile)) {
+    if (!e.helper || e.type !== 'tool_call' || (e.toolCallId && seen.has(e.toolCallId))) continue;
+    const name = /get_skill$/.test(e.toolName ?? '') ? e.args?.name : e.toolName === 'tool_call' && /::get_skill$/.test(e.args?.tool_id ?? '') ? e.args?.arguments?.name : null;
+    if (!name) continue;
+    if (e.toolCallId) seen.add(e.toolCallId);
+    out.push(name);
+  }
+  return out;
+}
+
 /**
- * Skill PR #435's rule, judged on the max, not the mean: per run of the `perRun.arms` cells its hidden tests, credits and
- * review rounds (loads of the `perRun.skills`), then ready only when no run is over `maxCredits` or past `maxRounds`.
+ * Skill PR #435's rule, judged on the max, not the mean: per run of the `perRun.arms` cells (and the readAgainst runs of those
+ * arms, a retest's first test) its hidden tests, credits and review rounds: loads of the `perRun.skills` in the main session,
+ * and with its helpers' loads, which the bar reads (the PR caps the loop as a whole). Ready only when no run is over pass 9's
+ * largest run on its task (Fable 2026-12-05: the v5q runs, this test's pass 9 cells and readAgainst pass 9 runs) and none is
+ * past `maxRounds`. A task with no pass 9 run cannot be read.
  */
-function perRunLines(runs, m) {
+function perRunLines(runs, base, m) {
   const p = m.report.perRun;
-  const out = ['', '## Per run (judged on the max)', '', `Review rounds: loads of ${p.skills.join(' or ')}.`, '', '| task | arm | run | hidden tests % | credits | review rounds |', '|---|---|---|---|---|---|'];
-  let maxC = 0; let maxR = 0;
-  for (const c of m.cells.filter((x) => p.arms.includes(x.arm))) {
-    results(cellDir(runs, '', c.task, c.arm)).forEach((f, i) => {
+  const out = ['', '## Per run (judged on the max)', '', `Review rounds: loads of ${p.skills.join(' or ')}, the main session's and its helpers'; the bar reads the helpers' too. Credit bar: pass 9's largest run on the task.`, '',
+    '| task | arm | run | hidden tests % | credits | main rounds | rounds with helpers | credit bar |', '|---|---|---|---|---|---|---|---|'];
+  const credits = (dir) => results(dir).map((f) => JSON.parse(fs.readFileSync(f, 'utf8')).credits).filter((x) => typeof x === 'number');
+  const passMax = (task) => {
+    const dirs = [cellDir(path.join(base, 'runs'), 'V5Q', task, m.base.arm),
+      ...m.cells.filter((c) => c.task === task && c.arm === m.base.arm).map((c) => cellDir(runs, '', task, c.arm)),
+      ...(m.readAgainst ?? []).filter((e) => e.arm === m.base.arm).map((e) => cellDir(readFolder(e), '', task, e.arm))];
+    const all = dirs.flatMap(credits);
+    return all.length ? Math.max(...all) : null;
+  };
+  const rows = [...new Map(m.cells.filter((x) => p.arms.includes(x.arm)).map((c) => [`${c.task} ${c.arm}`, c])).values()].flatMap((c) => [
+    ...(m.readAgainst ?? []).filter((e) => e.arm === c.arm).map((e) => [c.task, e.label, cellDir(readFolder(e), '', c.task, e.arm)]),
+    [c.task, c.arm, cellDir(runs, '', c.task, c.arm)]]);
+  let maxR = 0; const over = []; const unread = new Set(); const bars = new Map();
+  for (const [task, label, dir] of rows) {
+    const bar = passMax(task);
+    bars.set(task, bar);
+    results(dir).forEach((f, i) => {
       const r = JSON.parse(fs.readFileSync(f, 'utf8'));
-      const rounds = (r.skillsLoaded ?? []).filter((s) => p.skills.includes(s.name)).length;
-      maxC = Math.max(maxC, r.credits ?? 0); maxR = Math.max(maxR, rounds);
-      out.push(`| ${c.task} | ${c.arm} | ${i + 1} | ${round1(hiddenPct(r) ?? 0)} | ${round1(r.credits ?? 0)} | ${rounds} |`);
+      const main = (r.skillsLoaded ?? []).filter((s) => p.skills.includes(s.name)).length;
+      const all = main + helperLoads(f).filter((n) => p.skills.includes(n)).length;
+      maxR = Math.max(maxR, all);
+      if (bar === null) unread.add(task);
+      else if ((r.credits ?? 0) > bar) over.push(`${task}: ${round1(r.credits)} over ${round1(bar)}`);
+      out.push(`| ${task} | ${label} | ${i + 1} | ${round1(hiddenPct(r) ?? 0)} | ${round1(r.credits ?? 0)} | ${main} | ${all} | ${bar === null ? 'n/a' : round1(bar)} |`);
     });
   }
-  const ok = maxC <= p.maxCredits && maxR <= p.maxRounds;
-  out.push('', ok ? `ready on the max: max credits ${round1(maxC)} (none over ${p.maxCredits}), max review rounds ${maxR} (none past ${p.maxRounds})`
-    : `not ready: max credits ${round1(maxC)}${maxC > p.maxCredits ? ` (over ${p.maxCredits})` : ''}, max review rounds ${maxR}${maxR > p.maxRounds ? ` (past ${p.maxRounds})` : ''}`);
+  const roundsPart = `max review rounds ${maxR}${maxR > p.maxRounds ? ` (past ${p.maxRounds})` : ''}`;
+  if (unread.size) out.push('', `not ready: ${[...unread].map((t) => `no pass 9 run of ${t}`).join(', ')}, so its credit bar cannot be read; ${roundsPart}`);
+  else if (over.length || maxR > p.maxRounds) out.push('', `not ready: ${over.length ? `a run over pass 9's largest run on its task (${over.join(', ')}), ` : ''}${roundsPart}`);
+  else out.push('', `ready on the max: no run over pass 9's largest run on its task (${[...bars].map(([t, b]) => `${t}: ${round1(b)}`).join(', ')}), max review rounds ${maxR} (none past ${p.maxRounds})`);
   return out;
 }
 
