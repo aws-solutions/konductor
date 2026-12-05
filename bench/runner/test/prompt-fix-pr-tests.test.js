@@ -26,18 +26,19 @@ test('pr427-tdd: 16 runs interleaved (t8 A, t8 B, t9 A, t9 B, then the next rep)
   assert.ok(forecast(m).withFactor <= m.cap);
 });
 
-test('pr427-retest (owner 2026-12-04): t8 only, 4 runs per arm interleaved, cap 190, after skillpr-436, test-first scored; arm draft not set yet', () => {
+test('pr427-retest (owner 2026-12-04): t8 only, 4 runs per arm interleaved, cap 190 at start, after the #433 retest, test-first scored; arm from #427 head 9780f7888', () => {
   const m = load('pr427-retest');
   assert.deepEqual(cells(m).slice(0, 4).map(([task, arm, rep]) => `${arm} ${task} ${rep}`), ['konductor-adaptive-v5q t8-bug-retry-storm 1', 'pr427 t8-bug-retry-storm 1', 'konductor-adaptive-v5q t8-bug-retry-storm 2', 'pr427 t8-bug-retry-storm 2']);
   assert.equal(cells(m).length, 8);
-  assert.equal(m.cap, 190);
-  assert.deepEqual(after(m), ['/var/tmp/konductor-skillpr-436']);
+  assert.equal(m.cap, 190); assert.equal(m.capAtStart, true, 'a start needs --cap (at most 190)');
+  assert.deepEqual(after(m), ['/var/tmp/konductor-skillpr-433-retest']);
   assert.equal(m.report.testFirst, true);
   // the measured t8 runs of the #427 test: largest 39.5, so a hard limit of 40 and each next run counted at 1.1 x 40
   assert.equal(m.runLimit, 40); assert.equal(m.runFloor, 44);
   assert.ok(forecast(m).expected <= m.cap, JSON.stringify(forecast(m)));
-  // the #427 head after its edit is not known yet: an empty draft stops the plan before any arm is built
-  assert.equal(m.arms[0].name, 'pr427'); assert.equal(m.arms[0].draft, '');
+  // the arm: pass 9 (cec646c56) plus the PR's one changed installed file, context/k-direct-work.md, from head 9780f7888
+  assert.equal(m.arms[0].name, 'pr427');
+  assert.match(m.arms[0].draft, /^26d15b438[0-9a-f]{31}$/); assert.equal(m.arms[0].branch, 'crew/mate/pr427-arm-retest');
   assert.notEqual(m.folder, load('pr427-tdd').folder);
 });
 
