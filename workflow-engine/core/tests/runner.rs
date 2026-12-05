@@ -10,13 +10,14 @@ use workflow_core::limits::{
 };
 use workflow_core::model::{Check, Intent, Param, Stage, Workflow};
 use workflow_core::ports::{
-    Claim, Clock, GroupState, Harness, Launch, LaunchEnd, Launched, LockRecord, Owner, PortError,
-    ProcessGroup, ProcessLauncher, RunLock, RunStore, Session, SessionEnd, SessionOutcome,
+    Claim, Clock, EndedMember, GroupState, Harness, Launch, LaunchEnd, Launched, LockRecord,
+    MemberEnd, Owner, PortError, ProcessGroup, ProcessLauncher, RunLock, RunStore, Session,
+    SessionEnd, SessionOutcome,
 };
 use workflow_core::run::{CheckState, Run, RunStatus, StageStatus};
 use workflow_core::runner::{
-    acquire, end_abandoned, execute, judge, keep_tail, prepare, start, Prepared, StartError,
-    SweepResult, SweptGroup, UsageError,
+    acquire, end_abandoned, execute, judge, keep_tail, prepare, start, sweep_abandoned,
+    sweep_session, AbandonedSweep, Prepared, StartError, SweepResult, SweptGroup, UsageError,
 };
 use workflow_core::time::{format_timestamp, is_run_id, parse_timestamp, run_id_prefix};
 use workflow_core::Reason;
@@ -1100,22 +1101,43 @@ fn group(pgid: u32) -> ProcessGroup {
         pgid,
         started: "t1".to_string(),
         deadline_ms: None,
+        marker: None,
+    }
+}
+
+/// A recorded marker, 32 lower-case hex digits.
+const MARKER: &str = "0123456789abcdef0123456789abcdef";
+
+fn group_with_marker(pgid: u32, marker: &str) -> ProcessGroup {
+    ProcessGroup {
+        marker: Some(marker.to_string()),
+        ..group(pgid)
     }
 }
 
 /// A launcher that answers for recorded groups and remembers which ones it was asked to end.
 struct ScriptedGroups {
     state: GroupState,
+    /// What `group_state` answers from the second question on, when it is set.
+    state_after: Option<GroupState>,
+    asked: usize,
     end: Result<(), String>,
     ended: Vec<u32>,
+    members: MemberEnd,
+    /// The markers it was asked to end the members of.
+    members_asked: Vec<String>,
 }
 
 impl ScriptedGroups {
     fn new(state: GroupState) -> ScriptedGroups {
         ScriptedGroups {
             state,
+            state_after: None,
+            asked: 0,
             end: Ok(()),
             ended: Vec::new(),
+            members: MemberEnd::NotCovered("not covered".to_string()),
+            members_asked: Vec::new(),
         }
     }
 }
@@ -1129,11 +1151,19 @@ impl ProcessLauncher for ScriptedGroups {
         unreachable!("the sweep starts nothing")
     }
     fn group_state(&mut self, _: &ProcessGroup) -> GroupState {
-        self.state.clone()
+        self.asked += 1;
+        match (&self.state_after, self.asked) {
+            (Some(after), 2..) => after.clone(),
+            _ => self.state.clone(),
+        }
     }
     fn end_group(&mut self, group: &ProcessGroup) -> Result<(), String> {
         self.ended.push(group.pgid);
         self.end.clone()
+    }
+    fn end_members(&mut self, marker: &str) -> MemberEnd {
+        self.members_asked.push(marker.to_string());
+        self.members.clone()
     }
 }
 
@@ -1365,9 +1395,17 @@ fn the_deadline_of_a_recorded_group_reads_back_to_the_second_and_an_older_record
 fn start_over_recorded_group(
     launcher: &mut ScriptedGroups,
 ) -> (MemoryStore, String, Vec<SweptGroup>) {
+    start_over_group(launcher, group(99))
+}
+
+/// Like [`start_over_recorded_group`], with `recorded` as the group.
+fn start_over_group(
+    launcher: &mut ScriptedGroups,
+    recorded: ProcessGroup,
+) -> (MemoryStore, String, Vec<SweptGroup>) {
     let (mut store, old) = store_with_abandoned(owner(9, "gone"), &[StageStatus::Running]);
     let mut run = store.run(&old);
-    run.session_group = Some(group(99));
+    run.session_group = Some(recorded);
     store.write_state(&old, &run.to_text()).unwrap();
     let clock = FakeClock(Cell::new(T0));
     let mut lock = MemoryLock::default();
@@ -1394,7 +1432,8 @@ fn a_recorded_group_that_matches_is_ended_before_its_run_reads_halted() {
         [SweptGroup {
             run_id: old.clone(),
             group: group(99),
-            result: SweepResult::Ended
+            result: SweepResult::Ended,
+            members: None
         }]
     );
     let ended = store.run(&old);
@@ -1436,4 +1475,178 @@ fn a_group_that_cannot_be_checked_or_ended_is_reported_and_its_run_still_ends() 
         swept[0].result,
         SweepResult::Failed("still running".to_string())
     );
+}
+
+// --- the members of a group, found by the marker the launch recorded ------------------------------------------------
+
+fn ended_members(pids: &[u32]) -> MemberEnd {
+    MemberEnd::Ended {
+        ended: pids
+            .iter()
+            .map(|pid| EndedMember {
+                pid: *pid,
+                name: "sleep".to_string(),
+            })
+            .collect(),
+        unreadable: 0,
+    }
+}
+
+#[test]
+fn a_sweep_with_a_marker_follows_the_rules_in_order() {
+    let recorded = group_with_marker(99, MARKER);
+    let leaderless = || GroupState::Unknown("its leader has ended".to_string());
+
+    // Rule 5, in every state of the group: the member step runs and its answer is kept beside the group's.
+    for (state, expected) in [
+        (GroupState::Gone, SweepResult::Gone),
+        (GroupState::Differs, SweepResult::Differs),
+        (GroupState::Matches, SweepResult::Ended),
+    ] {
+        let mut launcher = ScriptedGroups::new(state);
+        launcher.members = ended_members(&[7]);
+        let swept = sweep_abandoned(&recorded, &mut launcher);
+        assert_eq!(
+            swept,
+            AbandonedSweep {
+                group: expected,
+                members: Some(ended_members(&[7]))
+            }
+        );
+        assert_eq!(launcher.members_asked, [MARKER]);
+    }
+
+    // Rule 2: a group that matched and could not be ended is not followed by the member step.
+    let mut launcher = ScriptedGroups::new(GroupState::Matches);
+    launcher.end = Err("still running".to_string());
+    launcher.members = ended_members(&[7]);
+    let swept = sweep_abandoned(&recorded, &mut launcher);
+    assert_eq!(
+        swept,
+        AbandonedSweep {
+            group: SweepResult::Failed("still running".to_string()),
+            members: None
+        }
+    );
+    assert!(launcher.members_asked.is_empty());
+
+    // Rule 6: a leaderless group whose members were ended is asked about again, and is gone now.
+    let mut launcher = ScriptedGroups::new(leaderless());
+    launcher.state_after = Some(GroupState::Gone);
+    launcher.members = ended_members(&[7, 8]);
+    let swept = sweep_abandoned(&recorded, &mut launcher);
+    assert_eq!(swept.group, SweepResult::Gone);
+    assert_eq!(swept.members, Some(ended_members(&[7, 8])));
+
+    // Rule 6: the group still has a process that does not carry the marker, so the warning stays true.
+    let mut launcher = ScriptedGroups::new(leaderless());
+    launcher.state_after = Some(leaderless());
+    launcher.members = ended_members(&[7]);
+    let swept = sweep_abandoned(&recorded, &mut launcher);
+    assert_eq!(
+        swept.group,
+        SweepResult::Failed("its leader has ended".to_string())
+    );
+
+    // Rule 6: nothing carried the marker, so the group is not asked about again and the warning stays.
+    let mut launcher = ScriptedGroups::new(leaderless());
+    launcher.state_after = Some(GroupState::Gone);
+    launcher.members = ended_members(&[]);
+    let swept = sweep_abandoned(&recorded, &mut launcher);
+    assert_eq!(
+        swept.group,
+        SweepResult::Failed("its leader has ended".to_string())
+    );
+    assert_eq!(launcher.asked, 1);
+
+    // A member step that is not covered, or failed, leaves the group result as it was.
+    for members in [
+        MemberEnd::NotCovered("no /proc".to_string()),
+        MemberEnd::Failed("2 still running".to_string()),
+    ] {
+        let mut launcher = ScriptedGroups::new(leaderless());
+        launcher.members = members.clone();
+        let swept = sweep_abandoned(&recorded, &mut launcher);
+        assert_eq!(
+            swept.group,
+            SweepResult::Failed("its leader has ended".to_string())
+        );
+        assert_eq!(swept.members, Some(members));
+    }
+}
+
+#[test]
+fn a_record_without_a_marker_is_swept_as_before() {
+    for state in [
+        GroupState::Gone,
+        GroupState::Differs,
+        GroupState::Matches,
+        GroupState::Unknown("x".to_string()),
+    ] {
+        let mut launcher = ScriptedGroups::new(state.clone());
+        let swept = sweep_abandoned(&group(99), &mut launcher);
+        assert_eq!(swept.members, None, "{state:?}");
+        assert_eq!(swept.group, sweep_session(&group(99), &mut launcher));
+        assert!(launcher.members_asked.is_empty(), "{state:?}");
+    }
+}
+
+#[test]
+fn the_live_sweep_never_looks_for_members() {
+    let recorded = group_with_marker(99, MARKER);
+    for state in [
+        GroupState::Gone,
+        GroupState::Differs,
+        GroupState::Matches,
+        GroupState::Unknown("x".to_string()),
+    ] {
+        let mut launcher = ScriptedGroups::new(state.clone());
+        launcher.members = ended_members(&[7]);
+        sweep_session(&recorded, &mut launcher);
+        assert!(launcher.members_asked.is_empty(), "{state:?}");
+    }
+}
+
+#[test]
+fn a_bad_marker_does_not_change_the_group_step() {
+    for bad in ["", "ABCDEF0123456789abcdef0123456789", "xyz", &MARKER[1..]] {
+        let mut launcher = ScriptedGroups::new(GroupState::Matches);
+        launcher.members = ended_members(&[7]);
+        let swept = sweep_abandoned(&group_with_marker(99, bad), &mut launcher);
+        assert_eq!(launcher.ended, [99], "{bad:?}");
+        assert_eq!(swept.group, SweepResult::Ended, "{bad:?}");
+        assert_eq!(
+            swept.members,
+            Some(MemberEnd::Failed(
+                "the recorded marker is not valid".to_string()
+            )),
+            "{bad:?}"
+        );
+        assert!(launcher.members_asked.is_empty(), "{bad:?}");
+    }
+}
+
+#[test]
+fn recover_reports_members_and_drops_the_record_when_they_survive() {
+    let mut launcher = ScriptedGroups::new(GroupState::Unknown("its leader has ended".to_string()));
+    launcher.members =
+        MemberEnd::Failed("1 process still running after the kill signal".to_string());
+    let (store, old, swept) = start_over_group(&mut launcher, group_with_marker(99, MARKER));
+    assert_eq!(
+        swept[0].members,
+        Some(MemberEnd::Failed(
+            "1 process still running after the kill signal".to_string()
+        ))
+    );
+    // The record is dropped with the run, so the next run does not sweep it again.
+    let ended = store.run(&old);
+    assert_eq!(ended.status, RunStatus::Halted);
+    assert_eq!(ended.session_group, None);
+
+    let mut launcher = ScriptedGroups::new(GroupState::Unknown("its leader has ended".to_string()));
+    launcher.members = ended_members(&[7]);
+    launcher.state_after = Some(GroupState::Gone);
+    let (_, _, swept) = start_over_group(&mut launcher, group_with_marker(99, MARKER));
+    assert_eq!(swept[0].result, SweepResult::Gone);
+    assert_eq!(swept[0].members, Some(ended_members(&[7])));
 }

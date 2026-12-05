@@ -48,12 +48,25 @@ pub struct SessionOutcome {
 /// A process group that a session runs in, with the start time of its leader. The pair identifies the group: a later
 /// process that the system gave the same number has another start time. `started` is text that only the launcher that
 /// wrote it reads. `deadline_ms` is the time the session's limit runs out, in milliseconds since the Unix epoch, when
-/// the launcher knew one. The record keeps it to the whole second, and a record without it still reads.
+/// the launcher knew one. The record keeps it to the whole second, and a record without it still reads. `marker` is the
+/// token that the launcher put in the environment of the program as [`MARKER_VAR`], when it could: it is how a sweep
+/// finds the members of a group whose leader has ended. A record without it, made before markers or where they are not
+/// supported, reads as `None`. The token is a membership check, not a secret.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProcessGroup {
     pub pgid: u32,
     pub started: String,
     pub deadline_ms: Option<u64>,
+    pub marker: Option<String>,
+}
+
+/// The environment variable that carries a launch's marker.
+pub const MARKER_VAR: &str = "KONDUCTOR_SESSION_MARKER";
+
+/// Whether `text` is a marker: 32 lower-case hex digits. A recorded marker that is anything else steers nothing, so a
+/// state file that names any text cannot make a sweep match it.
+pub fn is_marker(text: &str) -> bool {
+    text.len() == 32 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 impl ProcessGroup {
@@ -63,6 +76,9 @@ impl ProcessGroup {
         object.insert("started", Json::str(&self.started));
         if let Some(ms) = self.deadline_ms {
             object.insert("deadline", Json::str(&format_timestamp(ms)));
+        }
+        if let Some(marker) = &self.marker {
+            object.insert("marker", Json::str(marker));
         }
         object
     }
@@ -76,10 +92,15 @@ impl ProcessGroup {
             .get("deadline")
             .and_then(Json::as_str)
             .and_then(parse_timestamp);
+        let marker = value
+            .get("marker")
+            .and_then(Json::as_str)
+            .map(str::to_string);
         Some(ProcessGroup {
             pgid,
             started,
             deadline_ms,
+            marker,
         })
     }
 }
@@ -159,6 +180,29 @@ pub enum GroupState {
     Unknown(String),
 }
 
+/// A process that a sweep ended because it carried a launch's marker. The name is the command name the system reports,
+/// cut to printable ASCII.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EndedMember {
+    pub pid: u32,
+    pub name: String,
+}
+
+/// What the search for the members of a group by their marker did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MemberEnd {
+    /// The search ran. `ended` lists the processes that carried the marker and were ended. `unreadable` counts the
+    /// processes of this user whose environment could not be read, which were therefore not checked and not touched.
+    Ended {
+        ended: Vec<EndedMember>,
+        unreadable: usize,
+    },
+    /// The search ran and could not end every process that carries the marker. The text says why.
+    Failed(String),
+    /// This launcher or platform cannot search. The text says why.
+    NotCovered(String),
+}
+
 /// Starts programs in their own process group, and ends groups. Each program is its own group leader, so that ending
 /// the group ends everything the program started. The core defines the port and the adapters crate does the work.
 pub trait ProcessLauncher {
@@ -192,6 +236,18 @@ pub trait ProcessLauncher {
     /// Sends a terminate signal to `group`, waits the grace period, then kills what is left. `Ok` once no process is
     /// in the group.
     fn end_group(&mut self, group: &ProcessGroup) -> Result<(), String>;
+
+    /// Ends every process of this user that carries `marker` in its environment, whatever its group: the members of a
+    /// group whose leader has ended, and a member that left the group. `marker` has passed [`is_marker`]. It sends a
+    /// terminate signal, waits the grace period, then kills what is left. A process whose environment cannot be read is
+    /// never signalled, and is counted. A caller that stops a run that is still live does not call this; only the sweep
+    /// of a run whose owner is dead does ([`crate::runner::sweep_abandoned`]).
+    fn end_members(&mut self, marker: &str) -> MemberEnd {
+        let _ = marker;
+        MemberEnd::NotCovered(
+            "this launcher cannot find the members of a session by marker".to_string(),
+        )
+    }
 }
 
 /// The run state of a workspace: one folder per run, each with one state document.
@@ -380,4 +436,68 @@ pub trait AgentCatalog {
     /// The definition of `agent` for each runner harness that has one: at most one for each, the nearest. Empty if
     /// none has. The Kiro definition comes first.
     fn definitions(&self, agent: &str) -> Vec<AgentDefinition>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MARKER: &str = "0123456789abcdef0123456789abcdef";
+
+    fn record(text: &str) -> Option<ProcessGroup> {
+        ProcessGroup::from_json(&json::parse(text).unwrap())
+    }
+
+    #[test]
+    fn a_group_record_keeps_its_marker_and_one_without_reads_as_none() {
+        let group = ProcessGroup {
+            pgid: 42,
+            started: "linux:boot:7".to_string(),
+            deadline_ms: None,
+            marker: Some(MARKER.to_string()),
+        };
+        let text = group.to_json().compact();
+        assert!(text.contains(&format!("\"marker\":\"{MARKER}\"")), "{text}");
+        assert_eq!(record(&text), Some(group.clone()));
+
+        // A record made before markers has no such key and reads with none, and so does one written with none.
+        let older =
+            r#"{"pgid": 42, "started": "linux:boot:7", "deadline": "2026-11-05T12:30:00Z"}"#;
+        let read = record(older).unwrap();
+        assert_eq!((read.pgid, read.marker), (42, None));
+        let unmarked = ProcessGroup {
+            marker: None,
+            ..group
+        };
+        assert!(!unmarked.to_json().compact().contains("marker"));
+
+        // A key that this version does not know is ignored, so a state written by a later version still reads here.
+        let newer = r#"{"pgid": 42, "started": "x", "marker": "m", "something_new": [1, 2]}"#;
+        assert_eq!(record(newer).unwrap().pgid, 42);
+        // A marker that is not text reads as none.
+        assert_eq!(
+            record(r#"{"pgid": 42, "started": "x", "marker": 5}"#)
+                .unwrap()
+                .marker,
+            None
+        );
+    }
+
+    #[test]
+    fn only_32_lower_hex_digits_are_a_marker() {
+        assert!(is_marker(MARKER));
+        assert!(is_marker(&"f".repeat(32)));
+        for bad in [
+            "",
+            &MARKER[1..],
+            &format!("{MARKER}0"),
+            &MARKER.to_uppercase(),
+            &format!("g{}", &MARKER[1..]),
+            &format!(" {}", &MARKER[1..]),
+            &format!("\0{}", &MARKER[1..]),
+            &format!("{}\n", &MARKER[1..]),
+        ] {
+            assert!(!is_marker(bad), "{bad:?}");
+        }
+    }
 }

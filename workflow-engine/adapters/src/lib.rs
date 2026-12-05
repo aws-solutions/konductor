@@ -16,6 +16,7 @@ pub mod harness_choice;
 pub mod kiro_harness;
 pub mod launcher;
 pub mod lookup;
+pub mod marker;
 pub mod process;
 pub mod repo_config;
 pub mod run_events;
