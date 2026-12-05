@@ -107,7 +107,7 @@ pub(crate) const MAX_RECORD_PATH_BYTES: usize = 1024;
 pub(crate) const MAX_INDEX_BYTES: u64 = 16 * 1024 * 1024;
 
 /// File name of the lock that guards the read, change and write of the index.
-const INDEX_LOCK_NAME: &str = ".index.lock";
+pub(crate) const INDEX_LOCK_NAME: &str = ".index.lock";
 
 /// One installed file: the strategy that wrote it, its path relative to the
 /// entry's `target_dir` (with `/`), and the SHA-256 of its bytes as 64
@@ -136,9 +136,7 @@ impl IndexEntry {
         }
     }
 
-    /// Replaces the file records with `files`, after `sanitize_files`. Nothing
-    /// outside the tests calls it yet.
-    #[allow(dead_code)]
+    /// Replaces the file records with `files`, after `sanitize_files`.
     pub fn with_files(mut self, files: Vec<FileRecord>) -> Self {
         self.files = sanitize_files(files, &self.strategies);
         self
@@ -581,6 +579,11 @@ pub(crate) fn read_index_at_home(home_dir: Option<&Path>) -> Result<Option<Index
 /// function performs no canonicalization itself, so upserting with two
 /// different spellings of the same real directory produces two
 /// entries.
+///
+/// The commands change the index through `modify_entry`, which hands them
+/// the entry as it is under the lock. This whole-entry write is how tests
+/// seed an index.
+#[cfg(test)]
 pub fn write_index(entry: IndexEntry) -> Result<PathBuf, IndexError> {
     write_index_at_home(env_home_dir().as_deref(), entry)
 }
@@ -592,12 +595,21 @@ pub fn write_index(entry: IndexEntry) -> Result<PathBuf, IndexError> {
 /// need to register an index entry can write it into their own
 /// scratch home instead of the live `$HOME` -- mirrors
 /// `read_index_at_home`'s own visibility for the identical reason.
+#[cfg(test)]
 pub(crate) fn write_index_at_home(
     home_dir: Option<&Path>,
     entry: IndexEntry,
 ) -> Result<PathBuf, IndexError> {
     let target_dir = entry.target_dir.clone();
     modify_entry_at_home(home_dir, &target_dir, |_| Some(entry))
+}
+
+/// `modify_entry_at_home` against the home directory of the environment.
+pub(crate) fn modify_entry(
+    target_dir: &str,
+    f: impl FnOnce(Option<IndexEntry>) -> Option<IndexEntry>,
+) -> Result<PathBuf, IndexError> {
+    modify_entry_at_home(env_home_dir().as_deref(), target_dir, f)
 }
 
 /// Reads the index, hands the entry for `target_dir` (or `None`) to `f`, and
