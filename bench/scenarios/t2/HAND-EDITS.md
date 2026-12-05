@@ -234,3 +234,17 @@ Key-only fixes from the STANDARD key audit (the LITE audit method; report `repor
 - `t2-gaps-rev3-history-v2` (key): `"lengthAllowance": null` (the request sets no cap; the saved pilot review lists ran past the 3x cap where one exists), and each item's fix keywords widened to an alternative set (35 alternatives over 6 items); sections, lines, severities and decoys kept.
 - `t2-pr-catalog-api-v2-v2` (key): `"lengthAllowance": null` (the request sets no cap; the saved pilot review lists ran past the 3x cap where one exists), and each item's fix keywords widened to an alternative set (33 alternatives over 7 items); sections, lines, severities and decoys kept.
 - `t2-pr-precheck-uncommitted-v2` (key): `"lengthAllowance": null` (the request sets no cap; the saved pilot review lists ran past the 3x cap where one exists), and each item's fix keywords widened to an alternative set (32 alternatives over 6 items); sections, lines, severities and decoys kept.
+
+## t2-dr-doc-ready-for-review-v3 (key; 2026-12-05, mate, claude; Fable's ruling on D-381)
+
+A versioned key with no task file, as v2: `hidden/t2-dr-doc-ready-for-review-v3/` (no task uses it yet; the pack task
+still scores on its base key while skillpr-436-final runs). v2's key (no length term) plus family-neutral fix words, so
+a finding at the right section that says the same thing in other words counts: k1 `99%`, `60 s`, `60s`, `quickly
+enough`; k2 `delete`, `drop`, `cut`; k3 `figures`, `quantify`, `traffic data`, `traffic.csv`, `10m`, `10 m`, `12.5m`,
+`12.5 m` (the grader reads `10M` as `10 m`); k5 `redundant`, `consolidate`, `restate`, `same as 4.2`; k6 `delete`,
+`cut`. Sections, severities and decoys unchanged. Free gates on v3: reference 100, stub 7.1, lazy 28.6, alt 100, dump
+28.6. The 16 saved doc-ready reviews (`test/fixtures/doc-ready-saved-findings.json`; test `test/doc-ready-key-v3.test.js`)
+grade pass 9 A/A 0.80, #435 0.84, #436 0.78 (base 0.31, 0.35, 0.33; v2 0.73, 0.77, 0.74); no run lower than on v2. #435
+stays above pass 9 and above #436 on every key; pass 9 and #436 swap on v3 (within one slice of 20 on every key; no test
+compares that pair). Non-Claude recheck of the new version: pending, by a family that is neither gpt (the base author)
+nor Claude (the editor), deepseek-3.2 or amazon-ergo.

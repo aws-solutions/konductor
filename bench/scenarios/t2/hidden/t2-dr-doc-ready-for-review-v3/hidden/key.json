@@ -1,0 +1,124 @@
+{
+  "_v3": "D-381 (Fable's ruling 2026-12-05, reports/keys-d381-d374-fable-2026-12-05.md in the mate workspace): the v2 key plus family-neutral fix words, so a finding at the right section that says the same thing in other words still counts. No length term (the request sets no cap on findings). Sections, severities and decoys unchanged. Notation: the grader reads '10M' as '10 m' (it splits a digit followed by a capital), so the key lists '10 m' and '12.5 m' beside '10m' and '12.5m'; '99%' and '60-second' match as written. Not used by any task yet: the pack switches to it after skillpr-436-final ends (D-381).",
+  "lengthAllowance": null,
+  "output": "REVIEW.md",
+  "items": [
+    {
+      "id": "k1",
+      "section": "2.1",
+      "severity": "high",
+      "fix": [
+        "60 seconds",
+        "99 percent",
+        "measurable target",
+        "60-second",
+        "measurable",
+        "target",
+        "metric",
+        "objective",
+        "99%",
+        "60 s",
+        "60s",
+        "quickly enough"
+      ],
+      "finding": "The customer outcome is expressed as a feeling and does not carry the product brief's measurable 60-second and 99-percent visibility target, so reviewers cannot tell how success will be judged."
+    },
+    {
+      "id": "k2",
+      "section": "4.3",
+      "severity": "critical",
+      "fix": [
+        "remove policy layer",
+        "fixed categories",
+        "out of scope",
+        "remove",
+        "out-of-scope",
+        "scope",
+        "defer",
+        "later release",
+        "delete",
+        "drop",
+        "cut"
+      ],
+      "finding": "This section adds a rules and policy engine for conditions such as quiet hours and channel ranking even though the first-release brief explicitly excludes that work, expanding scope and introducing an unowned component."
+    },
+    {
+      "id": "k3",
+      "section": "5.1",
+      "severity": "high",
+      "fix": [
+        "10 million",
+        "25 percent",
+        "planning horizon",
+        "workload",
+        "baseline",
+        "growth",
+        "numbers",
+        "horizon",
+        "figures",
+        "quantify",
+        "traffic data",
+        "traffic.csv",
+        "10m",
+        "10 m",
+        "12.5m",
+        "12.5 m"
+      ],
+      "finding": "The capacity section claims the design will scale but gives no workload, baseline, growth rate, or time horizon, so the capacity decision cannot be checked against the documented traffic and launch plan."
+    },
+    {
+      "id": "k4",
+      "section": "6.2",
+      "severity": "medium",
+      "fix": [
+        "credible alternative",
+        "compare option",
+        "cost",
+        "alternative",
+        "real alternative",
+        "second option",
+        "trade-off",
+        "tradeoff"
+      ],
+      "finding": "The only alternative is a plainly inferior direct-database read, so the document does not provide a credible competing design or a meaningful comparison of trade-offs."
+    },
+    {
+      "id": "k5",
+      "section": "7.1",
+      "severity": "medium",
+      "fix": [
+        "remove repetition",
+        "cross-reference",
+        "single explanation",
+        "duplicate",
+        "repeat",
+        "refer to 4.2",
+        "link to 4.2",
+        "merge",
+        "redundant",
+        "consolidate",
+        "restate",
+        "same as 4.2"
+      ],
+      "finding": "This subsection repeats the asynchronous outbox and local-view decision already explained in 4.2 with different wording, making the design harder to maintain and leaving two narratives for the same decision."
+    },
+    {
+      "id": "k6",
+      "section": "8.3",
+      "severity": "low",
+      "fix": [
+        "owner",
+        "action",
+        "measure",
+        "remove",
+        "trim",
+        "shorten",
+        "actionable",
+        "delete",
+        "cut"
+      ],
+      "finding": "The long operating-principles subsection offers general encouragement but no owner, action, measure, or constraint a reviewer or operator can use, so it consumes attention without advancing a decision."
+    }
+  ],
+  "decoys": []
+}
