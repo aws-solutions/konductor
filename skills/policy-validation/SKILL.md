@@ -1,6 +1,6 @@
 ---
 name: policy-validation
-description: Validates IAM policies and security controls against AWS best practices. Use before deployment to detect overly permissive permissions, missing conditions and compliance gaps. Produces prioritized findings with fixes. Not for non-IAM stack checks (use infra-validation).
+description: Reviews an existing IAM or resource policy (file, CDK, CloudFormation). Use before deploy to flag broad access, missing conditions, compliance gaps. Not for non-IAM stack checks (use infra-validation).
 version: 1.1.2
 tags: [skill, iam, security, policy, validation, checker, aws]
 ---

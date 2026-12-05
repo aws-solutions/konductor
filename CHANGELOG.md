@@ -56,7 +56,7 @@ reference.
 
 ### Changed
 
-- 20 skill descriptions now end with "Not for X (use Y)" naming the closest neighbor, among them
+- 21 skill descriptions now end with "Not for X (use Y)" naming the closest neighbor, among them
   `backend-review` and `frontend-review`, `mux-dispatch` and `cmux-dispatch`, `design-doc-guidelines` and
   `design-quality-check`, `infra-validation` and `policy-validation`, and `smithy-validation` and
   `smithy-modeling`, so the text a model chooses from says where each skill stops.
