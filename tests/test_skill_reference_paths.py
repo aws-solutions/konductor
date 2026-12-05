@@ -79,5 +79,6 @@ def test_reference_files_are_scanned():
 
 def test_not_local_entries_are_still_named():
     for skill, path in NOT_LOCAL:
-        text = (SKILLS_DIR / skill / "SKILL.md").read_text(encoding="utf-8")
+        files = [SKILLS_DIR / skill / "SKILL.md", *sorted((SKILLS_DIR / skill).glob("references/*.md"))]
+        text = "\n".join(file.read_text(encoding="utf-8") for file in files)
         assert path in text, f"stale NOT_LOCAL entry: {skill} no longer names {path}"
