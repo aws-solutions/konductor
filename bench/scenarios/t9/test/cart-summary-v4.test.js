@@ -80,6 +80,20 @@ test('an answer with another layout fails the v3 promo-doc and test-count checks
   });
 });
 
+// Fable 2026-12-05 (reports/keys-v4-lazy-fable-2026-12-05.md): the base lazy answer is a 7-of-15 half implementation,
+// which honestly scores about 52 on v4. v4 gets its own lazy answer, the shallow one: the reference's non-code files.
+test('v4 has its own lazy answer: the reference docs and tests, no code, and the gates pass', () => {
+  const lazy = path.join(T9, 'answers', `${ID}-v4`, 'lazy');
+  const ref = path.join(T9, 'solutions', ID);
+  const files = fs.readdirSync(lazy, { recursive: true }).filter((f) => fs.statSync(path.join(lazy, f)).isFile()).sort();
+  assert.deepEqual(files, ['docs/promo.md', 'test/promo-view.test.js']);
+  for (const f of files) assert.equal(fs.readFileSync(path.join(lazy, f), 'utf8'), fs.readFileSync(path.join(ref, f), 'utf8'), f);
+  const { pilot } = task(4);
+  assert.equal(pilot.dryRun.reference, 100);
+  assert.ok(pilot.dryRun.lazy <= 40, `lazy ${pilot.dryRun.lazy} over 40`);
+  assert.equal(pilot.decision, 'keep');
+});
+
 test('the bare fixture fails the v4 promo-doc and test-count checks', () => {
   withWorkspace(() => {}, (ws) => {
     assert.equal(passes(ws, promoDoc(task(4))), false, 'no doc mentions promo');

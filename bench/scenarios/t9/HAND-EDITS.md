@@ -130,8 +130,12 @@ docs/promo.md` becomes `grep -qil promo docs/*.md` (any doc under docs/ that men
 roundHalfAwayFromZero` (weight 2) is dropped (the hidden test "a percentage discount rounds once on the whole
 subtotal" scores the behaviour, and the promo maths may live in another module). Test:
 `bench/scenarios/t9/test/cart-summary-v4.test.js` (an answer with its promo notes in docs/cart.md and one new test fails
-those v3 checks and passes v4; the bare fixture fails v4's). Free gates: v3 reference 100, stub 15.2, lazy 39, alt
-94.3; v4 reference 100, stub 19, lazy 52.4, alt 100: the lazy gate (40 or under) fails. The lazy answer passes 7 of
-15 hidden tests (46.7% alone), its suite with one new test (12) and the unchanged fixture, and fails the promo-doc
-check; on v3 it also failed the 14-test count and the weight-2 rounding check. For Fable's ruling before the recheck. Non-Claude recheck:
-pending (`handEdited.version` 4; D-374, one amazon-ergo call through debt-paid/run.sh).
+those v3 checks and passes v4; the bare fixture fails v4's; v4's own lazy answer is the reference's docs and tests).
+Free gates: v3 reference 100, stub 15.2, lazy 39, alt 94.3; v4 reference 100, stub 19, lazy 28.6, alt 100: the gates
+pass (lazy 40 or under). v4 has its own lazy answer (`answers/t9-impl-cart-summary-v4/lazy/`, Fable 2026-12-05): the
+reference's `docs/promo.md` and `test/promo-view.test.js`, no code, the shallow answer of a code task. The base lazy
+answer is a half implementation that passes 7 of 15 hidden tests (33.3 points alone) and scored 52.4 on v4, which is
+the scorer working, not a fault in the key; it stays under the base id, and v3 and the base task keep it. The new
+lazy answer passes 2 of 15 hidden tests, the promo-doc check and the unchanged fixture, and fails its own suite. The
+answers dir is not in the content-lock hash, so the v4 lock entry stands. Non-Claude recheck: pending
+(`handEdited.version` 4; D-374, one amazon-ergo call through debt-paid/run.sh).
