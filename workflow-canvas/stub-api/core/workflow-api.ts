@@ -321,10 +321,15 @@ export class WorkflowApi {
     if (!known)
       throw new ApiError('not_found', 'There is no run with this id.');
     if (after > known.lastSeq) {
-      throw new ApiError(
-        'bad_request',
-        '`after` is past the last event of the run.',
-      );
+      // A follower that read console lines that are gone, or a client that made
+      // the number up. A run that has ended has nothing more to give.
+      if (!known.finished) {
+        throw new ApiError(
+          'bad_request',
+          '`after` is past the last event of the run.',
+        );
+      }
+      return { events: [], next: after, finished: true };
     }
     const events = known.events.filter((event) => event.seq > after);
     return {

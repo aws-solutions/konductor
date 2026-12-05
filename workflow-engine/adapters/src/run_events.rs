@@ -334,6 +334,11 @@ pub type PublishHook = Arc<dyn Fn() + Send + Sync>;
 
 /// What a reader sees of one run: the highest number given out, the highest number handed to the store, and the lines
 /// still kept, in order.
+///
+/// `high_water` is not a safe cursor while a reservation is outstanding. A line takes its number above `reserved`, so
+/// `high_water` can pass a stored event that is not in the file yet, and a reader that asks for what follows it skips
+/// that event. A reader takes its cursor from the last event it gave, and gives nothing above `reserved` until the
+/// file holds it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConsoleSnapshot {
     pub high_water: u64,
