@@ -13,7 +13,7 @@ const { tmp, write } = require('./helpers.js');
 const { BASELINES_DIR } = require('../../cap/frozen.js');
 const { validateKept, loadChecked, MANIFEST_KEY } = require('../../cap/baselineformats.js');
 const { readSkillBaseline } = require('../../cap/baselineverify.js');
-const { scenariosOf } = require('../../cap/keptbank.js');
+const { scenariosOf, bankLabel, bankOf, trimArm, sameBank } = require('../../cap/keptbank.js');
 
 const SKILL = 'kiro-requirements-generation';
 const BATCH = 'rules-c1';
@@ -65,4 +65,29 @@ test('kept-<batch>.json is a baseline file: the manifest may list it and the loa
   assert.deepEqual(read.problems.filter((p) => /kept/.test(p)), []);
   assert.equal(read.batches.find((b) => b.batch === BATCH).kept.trims[0].kept.length, 6);
   assert.equal(read.batches.find((b) => b.batch === 'rules-v2').kept, null);
+});
+
+// D-370, Fable 2026-12-05 (Option 1): cap reads the full signed bank; every record and report names its bank, and a
+// compare of two readings made on different banks is refused.
+test('bank labels: "full N" without a trim, "kept K of N" after one, summed over a skill\'s batches', () => {
+  assert.equal(bankLabel(16, 16), 'full 16');
+  assert.equal(bankLabel(11, 16), 'kept 11 of 16');
+  const file = keptFile([trim(IDS.slice(0, 6))]);
+  assert.deepEqual(bankOf([{ tasks: TASKS, kept: file }, { tasks: TASKS, kept: null }]), { used: 14, total: 16, label: 'kept 14 of 16' });
+  assert.deepEqual(bankOf([{ tasks: TASKS, kept: null }]), { used: 8, total: 8, label: 'full 8' });
+});
+
+test('sameBank: readings of one skill on one bank compare; on mixed banks the compare fails and names both', () => {
+  assert.equal(sameBank([{ name: 'cap record', bank: 'full 16' }, { name: 'his run r1', bank: 'full 16' }]), 'full 16');
+  assert.throws(() => sameBank([{ name: 'cap record', bank: 'full 16' }, { name: 'his run r1', bank: 'kept 11 of 16' }]),
+    /mixed task banks: cap record on full 16, his run r1 on kept 11 of 16; compare readings made on one bank/);
+  assert.throws(() => sameBank([{ name: 'old record', bank: null }, { name: 'cap record', bank: 'full 16' }]), /old record names no bank/);
+});
+
+test('a trim records which arm\'s run did the trimming (konductor or vanilla); the loader exposes it, a trim written before the field reads as konductor', () => {
+  const file = keptFile([trim(IDS.slice(0, 6), { arm: 'vanilla' })]);
+  assert.deepEqual(validateKept(file, { tasks: TASKS }).errors, []);
+  assert.deepEqual(trimArm(file.trims[0]), { arm: 'vanilla', recorded: true });
+  assert.deepEqual(trimArm(trim(IDS.slice(0, 6))), { arm: 'konductor', recorded: false }, 'his runner runs only under a konductor agent');
+  assert.ok(validateKept(keptFile([trim(IDS.slice(0, 6), { arm: 'other' })]), { tasks: TASKS }).errors.length > 0, 'another arm is refused');
 });

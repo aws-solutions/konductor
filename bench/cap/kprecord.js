@@ -207,7 +207,8 @@ function buildRecord({ skill, unit = null, baseline = null, identity = null, sel
     skill: { name: skill.name, sha256: skill.sha256 ?? null },
     unit: unit ? { manifestSha256: unit.manifestSha256, paths: [...unit.paths], unresolved: [...unit.unresolved], source: unit.source ?? null } : null,
     scope, rules: { ...RULES, inputs: inputHashes() },
-    baseline: { manifestSha256: baseline?.manifestSha256 ?? null, legacy: baseline?.legacy ?? null, unitSha256: baseline?.unitSha256 ?? null, source: baseline?.source ?? null },
+    // bank: the task bank the record read (keptbank.js bankLabel; D-370: cap reads the full signed bank), null when not known
+    baseline: { manifestSha256: baseline?.manifestSha256 ?? null, legacy: baseline?.legacy ?? null, unitSha256: baseline?.unitSha256 ?? null, source: baseline?.source ?? null, bank: baseline?.bank ?? null },
     identity,
     selection,
     wholeSkill: scope.id === 'whole' ? wholeSkillGate({ selection, unitSha256: unit?.manifestSha256 ?? null, staleWhy, identityWhy: identity?.why ?? null, draftWhy }) : null,
@@ -282,6 +283,7 @@ function renderRecord(record) {
     row('controls', controlsCell),
     row('judges', (b) => b.judges.map((j) => `${j.model} (${j.family})`).join(', ') || 'none'), '',
     `Loaded unit: ${record.unit ? `${record.unit.manifestSha256.slice(0, 12)} over ${record.unit.paths.join(', ')}` : 'not recorded'}. Source: ${src?.commit ?? 'unknown'}${src?.dirty ? ' (with uncommitted changes)' : ''}.`,
+    `Task bank: ${record.baseline.bank ?? 'not recorded'}.`,
     `Stale: ${record.stale.value ? `YES: ${record.stale.why}` : 'no'}.`,
     `Selection: ${sel ? `precision ${sel.triggerPrecision ?? 'n/a (never loaded)'}, recall ${sel.triggerRecall}, observed use ${sel.observedUseRate} over ${sel.runs} selection runs, use in real sessions ${sel.sessionUse ? `${sel.sessionUse.rate} over ${sel.sessionUse.runs} runs` : 'not read'}, ${sel.frozen ? 'frozen' : 'draft'} requests (${sel.source})` : 'not measured'}.`,
     record.wholeSkill ? `Whole-skill call: ${record.wholeSkill.status}: ${record.wholeSkill.why.join('; ')}.` : '',

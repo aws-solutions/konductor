@@ -346,7 +346,7 @@ const coverageOf = (reading) => ({
  *   runId, generatedAt   the run and the time to print
  *   provider             `live` (the default) or `stub`: a stub report says at the top that it is not a measurement
  *   skills               [{ label (labels.js labelSkill), summary (readSkill), details (skillDetails), trims
- *                        (trimHistory, default none) }] in order
+ *                        (trimHistory, default none), bank (`kept 11 of 16` or `full 16`, default null) }] in order
  *   readings             buildReadingsReport result (its controls and controls_status are used)
  *   spend                spendOf result, or null when the ledger could not be read
  *   warnings             lines to print at the end
@@ -382,7 +382,7 @@ function buildReport({
     pass_rules: readings.rules,
     scales: readings.scales,
     prompt_versions: readings.prompt_versions,
-    skills: skills.map(({ label, summary, details, trims = [] }) => ({
+    skills: skills.map(({ label, summary, details, trims = [], bank = null }) => ({
       ...label,
       tasks: summary && !summary.error ? summary.tasks : 0,
       exclusions: summary && !summary.error ? summary.exclusions : [],
@@ -406,6 +406,8 @@ function buildReport({
           ? { A: summary.A.not_counted, B: summary.B_all.not_counted }
           : null,
       trims,
+      // D-370: the task bank the run used (`kept 11 of 16` or `full 16`); null when not known
+      bank,
       ...details,
     })),
     controls: Object.fromEntries(
@@ -616,6 +618,7 @@ function skillLines(report, skill) {
     lines.push(
       `- Coverage ${reading}: ${coverage.tasks_counted} of ${coverage.tasks} tasks counted; judgments ${coverage.done} of ${coverage.expected} done, ${coverage.pending} pending (${coverage.stale} stale), ${coverage.waiting} waiting, ${coverage.not_loaded} not loaded, ${coverage.ineligible} not eligible, ${coverage.other_arm_unusable} other arm unusable.`,
     );
+  lines.push(`- Task bank: ${skill.bank ?? 'not recorded'}.`);
   if (skill.trims.length)
     lines.push(`- Trims: ${skill.trims.map(describeTrim).join('; ')}.`);
   for (const [reading, rows] of Object.entries(skill.not_counted))

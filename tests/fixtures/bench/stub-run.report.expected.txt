@@ -68,6 +68,7 @@ Suggested verdict: **keep** (A lower end +3.20 is above 0). Action: Keep.
 - Length ratio (with / without words, mean per task): 2.56 (n=5).
 - Coverage A: 4 of 4 tasks counted; judgments 24 of 24 done, 0 pending (0 stale), 0 waiting, 0 not loaded, 0 not eligible, 0 other arm unusable.
 - Coverage B: 5 of 5 tasks counted; judgments 30 of 30 done, 0 pending (0 stale), 0 waiting, 0 not loaded, 0 not eligible, 0 other arm unusable.
+- Task bank: full 5.
 
 Rules checklist items (B): 12 seat(s) with both judgments; the with answer got a lower label than the without answer on 0 item labels and a higher one on 48.
 

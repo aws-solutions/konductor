@@ -262,6 +262,16 @@ test('quick and deep disagreeing are kept side by side, never averaged', () => {
   assert.equal(rec.buildRecord({ skill: { name: PILOT }, quick }).agree, null);
 });
 
+test('D-370: a record names its task bank ("full 16"), the schema takes it and a malformed one, and the table prints it', () => {
+  const record = rec.buildRecord({ skill: { name: PILOT, sha256: null }, baseline: { bank: 'full 16' }, quick: rec.blockFromCheck(depthCheck(), {}) });
+  assert.equal(record.baseline.bank, 'full 16');
+  assert.deepEqual(rec.recordProblems(record), []);
+  assert.match(rec.renderRecord(record), /Task bank: full 16\./);
+  assert.ok(rec.recordProblems({ ...record, baseline: { ...record.baseline, bank: '16 tasks' } }).length > 0, 'only "full N" or "kept K of N"');
+  assert.equal(rec.buildRecord({ skill: { name: PILOT, sha256: null } }).baseline.bank, null, 'no bank known: null, and the table says so');
+  assert.match(rec.renderRecord(rec.buildRecord({ skill: { name: PILOT, sha256: null } })), /Task bank: not recorded\./);
+});
+
 test('readers refuse an unknown major, and a record made under other rules or another SKILL.md is stale', (t) => {
   const dir = tmp(t);
   const record = rec.buildRecord({ skill: { name: PILOT, sha256: 'a'.repeat(64) }, quick: rec.blockFromCheck(depthCheck(), {}) });

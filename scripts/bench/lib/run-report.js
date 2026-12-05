@@ -31,6 +31,7 @@ const fs = require('fs');
 const path = require('path');
 
 const { loadBaseline } = require('./baseline');
+const { bankLabel } = require('../../../bench/cap/keptbank');
 const { collectBatches, buildGuardReport } = require('./guard-report');
 const { selectedLadder, splitSelection } = require('./controls');
 const {
@@ -158,7 +159,7 @@ function runHoldsData(layout, skill) {
 }
 
 /**
- * What the report reads of one skill: { summary, label, details, trims, outcomeJobs }. `row` is the skill's plan row.
+ * What the report reads of one skill: { summary, label, details, trims, bank, outcomeJobs }. `row` is the skill's plan row.
  * `outcomeJobs` are the reading A judge jobs the summary was read from ([] when the skill was not read), for a command
  * that needs the stored judgments themselves (trim.js).
  */
@@ -214,6 +215,7 @@ function readOneSkill({
   const bWaiting = row.batches
     .filter((entry) => entry.read_b === false)
     .map((entry) => entry.batch);
+  const loaded = loadBaseline(layout, skill).batches;
   return {
     summary,
     label: labelSkill({
@@ -224,7 +226,9 @@ function readOneSkill({
     }),
     details: skillDetails({ summary, ...jobs }),
     // The plan has read this baseline already, but a plan row does not carry the task files' `trims`.
-    trims: trimHistory(loadBaseline(layout, skill).batches),
+    trims: trimHistory(loaded),
+    // D-370: the bank the run used (`kept 11 of 16`, or `full 16`), so it is never read beside a full-bank cap record unnamed.
+    bank: bankLabel(loaded.reduce((n, b) => n + b.bank.used, 0), loaded.reduce((n, b) => n + b.bank.total, 0)),
     outcomeJobs: jobs.outcomeJobs,
   };
 }

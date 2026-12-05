@@ -256,6 +256,25 @@ test('exclusions: loaded from the committed file, empty when absent, invalid whe
 });
 
 // Batch names are shared by every skill, so "unmatched" is decided against the tasks of all skills with a baseline.
+test('D-370: each loaded batch names its bank and which arm\'s run trimmed it; a task file\'s own trims count as dropped', () => {
+  helpers.withFixtureCopy((dir, layout) => {
+    const full = loadBaseline(layout, SKILL).batches[0];
+    assert.deepEqual(full.bank, { used: 5, total: 5 });
+    assert.equal(full.trimmed_by, null, 'never trimmed');
+    const ids = full.tasks.scenarios.map((s) => s.id);
+    fs.writeFileSync(layout.keptFile(SKILL, 'b1'), JSON.stringify({ format_version: 1, skill: SKILL, batch: 'b1', trims: [{ run_id: 'run-1', threshold: 4.8, min_per_batch: 5, date: '2026-12-02', kept: ids, arm: 'vanilla' }] }));
+    assert.deepEqual(loadBaseline(layout, SKILL).batches[0].trimmed_by, { arm: 'vanilla', recorded: true });
+    fs.rmSync(layout.keptFile(SKILL, 'b1'));
+    const file = layout.tasksFile(SKILL, 'b1');
+    const tasks = JSON.parse(fs.readFileSync(file, 'utf8'));
+    tasks.trims = [{ run_id: 'run-0', threshold: 4.8, min_per_batch: 5, date: '2026-11-17', dropped: ['brew-log-rules-6', 'brew-log-rules-7'] }];
+    fs.writeFileSync(file, JSON.stringify(tasks));
+    const legacy = loadBaseline(layout, SKILL).batches[0];
+    assert.deepEqual(legacy.bank, { used: 5, total: 7 }, 'his older task files hold the kept set and list what they dropped');
+    assert.deepEqual(legacy.trimmed_by, { arm: 'konductor', recorded: false });
+  });
+});
+
 test("unmatched exclusions: a record for another skill's task is not unmatched; one that names no task anywhere is", () => {
   helpers.withFixtureCopy((dir, layout) => {
     const addSkillBaseline = (

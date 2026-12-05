@@ -18,7 +18,17 @@ const { CONTROL_SKILLS, isControlName } = require('./layout');
 const { fileSha256 } = require('./provenance');
 const { readFile, readJsonFile } = require('./read-file');
 const { SAFE_SEGMENT } = require('./names');
-const { scenariosOf, droppedTrims } = require('../../../bench/cap/keptbank');
+const { scenariosOf, droppedTrims, trimArm } = require('../../../bench/cap/keptbank');
+
+/**
+ * The bank one batch runs: { used, total }. With a kept file the tasks file holds the full bank; an older task file
+ * of his holds the kept set and lists what each of its own `trims` dropped.
+ */
+function bankOfBatch(tasks, kept) {
+  if (kept) return { used: scenariosOf(tasks, kept).length, total: tasks.scenarios.length };
+  const dropped = (tasks.trims || []).reduce((n, trim) => n + trim.dropped.length, 0);
+  return { used: tasks.scenarios.length, total: tasks.scenarios.length + dropped };
+}
 
 /**
  * Whether `file` exists. Only "not there" (ENOENT) is false. Any other failure (a symlink loop, a folder without
@@ -37,7 +47,8 @@ function fileExists(file) {
 
 /**
  * @returns {{ hasBaseline: boolean, rules: object|null, rulesStale: boolean,
- *   batches: {batch: string, tasks: object, buckets: object|null, stale: boolean}[], problems: string[],
+ *   batches: {batch: string, tasks: object, buckets: object|null, stale: boolean, bank: {used, total},
+ *     trimmed_by: {arm, recorded}|null}[], problems: string[],
  *   warnings: string[] }}
  */
 function loadBaseline(layout, skill) {
@@ -127,6 +138,10 @@ function loadBaseline(layout, skill) {
         // The bucket of each checklist item; null when the sidecar failed its check (listed in problems).
         buckets: buckets || null,
         stale: rulesSha !== null && tasks.rules_sha256 !== rulesSha,
+        // D-370: the bank this batch runs (`used` of `total` tasks; a task file's own trims count as dropped), and which
+        // arm's run did its latest trim (keptbank.js trimArm), null when it was never trimmed.
+        bank: bankOfBatch(tasks, kept),
+        trimmed_by: kept ? trimArm(kept.trims[kept.trims.length - 1]) : (tasks.trims || []).length ? trimArm(tasks.trims[tasks.trims.length - 1]) : null,
       });
   }
   return baseline;

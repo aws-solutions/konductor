@@ -240,6 +240,13 @@
           ],
           "pattern": "^[0-9a-f]{64}$"
         },
+        "bank": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(full \\d+|kept \\d+ of \\d+)$"
+        },
         "source": {
           "type": [
             "object",

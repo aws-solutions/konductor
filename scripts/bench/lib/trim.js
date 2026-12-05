@@ -35,7 +35,7 @@
  * as stale until `report` is run again, and the message says the run was trimmed already.
  *
  * The history. Each batch the trim changes gains one entry in its kept-<batch>.json (shared store; the tasks and bucket files keep the full bank): { run_id, threshold,
- * min_per_batch, date, kept: [task ids that stay] }, so a later report can say which trims a skill's task bank
+ * min_per_batch, date, kept: [task ids that stay], arm: the arm its run ran under }, so a later report can say which trims a skill's task bank
  * went through. The full bank stays in the tasks file, so a verdict made on the full set and one made on the trimmed
  * set both rebuild from one copy (bench/cap/keptbank.js). A batch the trim leaves alone gets no entry. `--dry-run` writes nothing, so it records nothing.
  *
@@ -376,6 +376,9 @@ function planTrim({
             min_per_batch: minPerBatch,
             date,
             kept: decision.kept,
+            // D-370: which arm's run did this trim. shortcut: always konductor, because runner.js runs every arm under a
+            // konductor agent and refuses one with none; take it from the run's arms when his runner gains a vanilla arm.
+            arm: 'konductor',
           },
         ],
       };

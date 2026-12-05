@@ -112,6 +112,7 @@ test('the paid skill run goes through the real pipeline on the fake, stops at th
   assert.equal(record.quick.provider, 'kiro');
   assert.equal(record.quick.cost.credits, ledgerSpent(r.paid.ledger) - 45);
   assert.equal(record.quick.coverage.tasksTotal, 16);
+  assert.equal(record.baseline.bank, 'full 16', 'D-370: the record names the bank it read, the full signed one');
   assert.equal(record.quick.controls.passed, true, 'the controls pass on the fake');
   assert.ok(record.quick.gapB.mean > 0, 'the fake judges score the with arm above the without arm on the rubric');
   assert.deepEqual(record.quick.judges.map((j) => j.model), [...PILOT_JUDGES]);

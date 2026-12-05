@@ -479,7 +479,7 @@ function sampleReport(conventionSkill = 'conventions-skill') {
   return report.buildReport({
     runId: 'r1',
     generatedAt: GENERATED_AT,
-    skills: [entryOf('helps-skill'), entryOf('harm-skill')],
+    skills: [{ ...entryOf('helps-skill'), bank: 'full 16' }, { ...entryOf('harm-skill'), bank: 'full 16' }],
     readings: readingsWith(conventionSkill),
     spend: report.spendOf(
       {
@@ -756,6 +756,23 @@ test('a skill with trims gets one Trims line in its section, and report.json hol
     md.indexOf('## harm-skill'),
   );
   assert.ok(helpsSection.includes('- Trims:'), 'the line is in its skill');
+});
+
+test('D-370: every skill names its task bank in report.json and in its section; a skill with no bank says not recorded', () => {
+  const trimmed = entryOf('helps-skill');
+  trimmed.bank = 'kept 11 of 16';
+  const summary = report.buildReport({
+    runId: 'r1',
+    generatedAt: GENERATED_AT,
+    skills: [trimmed, entryOf('harm-skill')],
+    readings: readingsWith('conventions-skill'),
+  });
+  assert.equal(summary.skills[0].bank, 'kept 11 of 16');
+  assert.equal(summary.skills[1].bank, null);
+  const md = report.renderReportMarkdown(summary);
+  const helpsSection = md.slice(md.indexOf('## helps-skill'), md.indexOf('## harm-skill'));
+  assert.ok(helpsSection.includes('- Task bank: kept 11 of 16.'), helpsSection);
+  assert.ok(md.slice(md.indexOf('## harm-skill')).includes('- Task bank: not recorded.'));
 });
 
 test('the Trims line says task for one and prints a run id on one line, as for any free text', () => {

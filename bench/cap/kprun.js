@@ -24,6 +24,7 @@ const { ledgerSpent } = require('./paidcall.js');
 const { assertPaidRun, lostJudgmentsWhy, commitOf, PILOT_SUBJECT, PILOT_JUDGES, PILOT_WRITER } = require('./unitstage.js');
 const { SKILL_FRAME, draftWhy, isDraftDir, paidSkillStops, printSkillPlan } = require('./kppaid.js');
 const { SIGNOFFS_FILE } = require('./baselinefreeze.js');
+const { bankLabel } = require('./keptbank.js');
 
 const DEPTH_CHOICES = Object.freeze({ quick: ['quick'], deep: ['deep'], both: ['quick', 'deep'] });
 const PROVIDERS = Object.freeze(['stub', 'kiro']);
@@ -35,7 +36,9 @@ const PROVIDERS = Object.freeze(['stub', 'kiro']);
  */
 function provenanceOf(baseline, repo) {
   const unit = { manifestSha256: baseline.unit.sha256, paths: baseline.unit.paths, unresolved: baseline.unit.unresolved, source: subjectSource({ repo, name: baseline.skill.name, paths: baseline.unit.paths }) };
-  const base = { manifestSha256: baseline.manifestSha256, legacy: baseline.recorded.legacy, unitSha256: baseline.recorded.unitSha256, source: baseline.recorded.source, staleWhy: baseline.staleWhy };
+  // D-370: cap reads the full signed bank (frozen.js loadBaseline, every task of every tasks-<batch>.json), so the record says `full N`.
+  const total = baseline.batches.reduce((n, b) => n + b.tasks.length, 0);
+  const base = { manifestSha256: baseline.manifestSha256, legacy: baseline.recorded.legacy, unitSha256: baseline.recorded.unitSha256, source: baseline.recorded.source, staleWhy: baseline.staleWhy, bank: bankLabel(total, total) };
   const id = baseline.identity;
   const identity = id ? { name: baseline.name, replacedBy: id.replaced_by, how: id.how, approvedBy: id.migration.approved_by, why: baseline.identityWhy } : null;
   return { unit, baseline: base, identity };

@@ -747,16 +747,20 @@ const validateExclusions = makeValidator(
  * His own tasks file lists the ids a trim dropped and removes them; the shared store keeps the full tasks file and
  * records the kept ids here, so the full bank and the trimmed bank both rebuild from one copy (keptbank.js).
  */
-const KEPT_TRIM = createShapeCheck({
-  run_id: createStringCheck({ pattern: SAFE_SEGMENT, hint: RUN_ID_HINT }),
-  threshold: createNumberCheck({ min: LIMITS.minThreshold, max: LIMITS.maxThreshold }),
-  min_per_batch: createNumberCheck({ min: LIMITS.minScenarios, whole: true }),
-  date: checkDay,
-  kept: createArrayCheck(checkTaskId, { min: LIMITS.minScenarios }),
-});
+const KEPT_TRIM = createShapeCheck(
+  {
+    run_id: createStringCheck({ pattern: SAFE_SEGMENT, hint: RUN_ID_HINT }),
+    threshold: createNumberCheck({ min: LIMITS.minThreshold, max: LIMITS.maxThreshold }),
+    min_per_batch: createNumberCheck({ min: LIMITS.minScenarios, whole: true }),
+    date: checkDay,
+    kept: createArrayCheck(checkTaskId, { min: LIMITS.minScenarios }),
+  },
+  // which arm's run did the trimming (D-370); optional, so the trims written before it still pass (keptbank.js trimArm)
+  { arm: createOneOfCheck(['konductor', 'vanilla']) },
+);
 
 /**
- * kept-<batch>.json: { format_version, skill, batch, trims: [{ run_id, threshold, min_per_batch, date, kept }] }, the
+ * kept-<batch>.json: { format_version, skill, batch, trims: [{ run_id, threshold, min_per_batch, date, kept, [arm] }] }, the
  * latest trim last. context: { skill, batch } the folder and file name, { tasks } the parsed tasks file of the batch.
  */
 const validateKept = makeValidator(

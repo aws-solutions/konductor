@@ -69,6 +69,7 @@ Suggested verdict: **keep** (A lower end +0.73 is above 0). Action: Keep.
 - Length ratio (with / without words, mean per task): 1.50 (n=16).
 - Coverage A: 16 of 16 tasks counted; judgments 96 of 96 done, 0 pending (0 stale), 0 waiting, 0 not loaded, 0 not eligible, 0 other arm unusable.
 - Coverage B: 16 of 16 tasks counted; judgments 96 of 96 done, 0 pending (0 stale), 0 waiting, 0 not loaded, 0 not eligible, 0 other arm unusable.
+- Task bank: full 16.
 
 Rules checklist items (B): 0 seat(s) with both judgments; the with answer got a lower label than the without answer on 0 item labels and a higher one on 0.
 
@@ -90,6 +91,7 @@ Suggested verdict: **prune** (A upper end -0.78 is below 0). Action: Prune: it m
 - Length ratio (with / without words, mean per task): 1.50 (n=16).
 - Coverage A: 16 of 16 tasks counted; judgments 96 of 96 done, 0 pending (0 stale), 0 waiting, 0 not loaded, 0 not eligible, 0 other arm unusable.
 - Coverage B: 16 of 16 tasks counted; judgments 96 of 96 done, 0 pending (0 stale), 0 waiting, 0 not loaded, 0 not eligible, 0 other arm unusable.
+- Task bank: full 16.
 
 Rules checklist items (B): 0 seat(s) with both judgments; the with answer got a lower label than the without answer on 0 item labels and a higher one on 0.
 

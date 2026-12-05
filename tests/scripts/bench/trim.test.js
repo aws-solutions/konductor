@@ -651,6 +651,7 @@ test('trim: records the trim in the kept file of each batch it trims, and only i
           min_per_batch: 5,
           date: TRIM_DAY,
           kept: [ids.b1[0], ids.b1[1], ids.b1[4], ids.b1[5], ids.b1[7]],
+          arm: 'konductor',
         },
       ],
     });
@@ -690,6 +691,7 @@ test('trim: the record carries the threshold and minimum the command was given',
       const [record] = keptOf(layout, batch).trims;
       assert.equal(record.threshold, 4.9, batch);
       assert.equal(record.min_per_batch, 6, batch);
+      assert.equal(record.arm, 'konductor', 'D-370: the trim records the arm its run ran under (his runner runs a konductor agent)');
       const gone = new Set(summary.dropped.map((entry) => entry.id));
       assert.deepEqual(
         record.kept,

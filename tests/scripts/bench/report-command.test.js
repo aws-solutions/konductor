@@ -819,7 +819,9 @@ test('report: the trims in the task files of a skill reach report.json and one l
         dropped: { b1: ['brew-log-old-3'] },
       },
     ]);
+    assert.match(entry.bank, /^kept \d+ of \d+$/, 'D-370: a trimmed skill names its bank');
     const markdown = fs.readFileSync(layout.reportMd, 'utf8');
+    assert.ok(markdown.includes(`- Task bank: ${entry.bank}.\n`), markdown);
     assert.ok(
       markdown.includes(
         '- Trims: run `run-a` on 2026-11-17 dropped 2 tasks (threshold 4.8, at least 5 per batch); run `run-b` on 2026-12-02 dropped 1 task (threshold 4.9, at least 6 per batch).\n',
