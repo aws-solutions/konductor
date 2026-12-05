@@ -39,10 +39,10 @@ pandoc "input.md" --reference-doc="template.docx" -o "output.docx"
 
 ## Workflow
 
-1. If the user provides a .docx file, convert to markdown first
-2. Process the content as markdown
-3. If the user wants .docx output, convert back using pandoc
-4. If pandoc is not installed, stop before any conversion and inform the user: `brew install pandoc` (macOS) or `sudo yum install pandoc` (AL2)
+1. If pandoc is not installed, stop and inform the user: `brew install pandoc` (macOS) or `sudo yum install pandoc` (AL2)
+2. If the user provides a .docx file, convert to markdown first
+3. Process the content as markdown
+4. If the user wants .docx output, convert back using pandoc
 5. If a conversion exits non-zero, stop and report pandoc's error. Leave the original file unchanged
 
 ## Quality Gate
