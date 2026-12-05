@@ -25,7 +25,9 @@ test('strands: env facts and the env.json description, as run-harness.js wrote t
   assert.equal(d.set.HOME, '<run-home>');
 });
 
-test('kiro-cli: the env.json description is the runner child env', () => {
-  const want = buildChildEnv(process.env, { home: '<run-home>', agentEngine: 'v2', keep: [], konductor: true });
-  assert.deepEqual(HARNESSES['kiro-cli'].envOfArm({ konductor: true, config: { agentEngine: 'v2' }, envKeep: [] }), want);
+test('kiro-cli: the env.json description is the runner child env, with TMPDIR at <run>/tmp as executeRun passes it', () => {
+  const want = buildChildEnv(process.env, { home: '<run-home>', tmpdir: '<run>/tmp', agentEngine: 'v2', keep: [], konductor: true });
+  const d = HARNESSES['kiro-cli'].envOfArm({ konductor: true, config: { agentEngine: 'v2' }, envKeep: [] });
+  assert.deepEqual(d, want);
+  assert.equal(d.set.TMPDIR, '<run>/tmp');
 });

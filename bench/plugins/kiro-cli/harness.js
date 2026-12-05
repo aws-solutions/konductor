@@ -382,7 +382,8 @@ function harnessRunConfig({ envKeep, kiro }) {
 }
 
 /** The agent env env.json describes: the runner's child env for a konductor or vanilla arm. */
-const envOfArm = ({ konductor, config, envKeep }) => buildChildEnv(process.env, { home: '<run-home>', agentEngine: config.agentEngine, keep: envKeep, konductor });
+// TMPDIR as executeRun passes it (<run root>/tmp, a sibling of HOME), not the <home>/tmp fallback of buildChildEnv.
+const envOfArm = ({ konductor, config, envKeep }) => buildChildEnv(process.env, { home: '<run-home>', tmpdir: '<run>/tmp', agentEngine: config.agentEngine, keep: envKeep, konductor });
 
 // Where an install serves skills, relative to HOME (startup.js installedSkills): the skills MCP server's root, and the
 // SOPs the install wraps as `sop-<name>` skills.

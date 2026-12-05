@@ -241,7 +241,8 @@ ctx_run() {
   [ "$sel" = - ] || A+=(--extra-tasks "$CT/selection-tasks/$sel" --stop-on first-load --max-tool-calls 4)
   # A plan with earlyStopFloor: an early stop is charged at least that floor or the largest finished run (a lower bound for short runs).
   ef=$(node "$H" early-floor "$RUNS"); [ "$ef" = - ] || A+=(--censored-floor "$ef")
-  [ -f "$U/run-config.json" ] && A+=(--resume)
+  # A run folder without .done is one a stop left (a failed run stops the test), so the rerun redoes an errored cell too (D-400).
+  [ -f "$U/run-config.json" ] && A+=(--resume --resume-errors)
   mkdir -p "$(dirname "$U")"
   say "$task $arm r$rep: start (spent $here of $cap credits, hard run limit $lim)"
   nice -n 10 node "$BENCH_JS" "${A[@]}" >> "$U.log" 2>&1 || rc=$?

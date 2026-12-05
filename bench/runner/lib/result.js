@@ -230,6 +230,7 @@ function buildResult({ arm, task, replicate, config, exec, agg, session, usage =
     ...(meta.claudeCode ? { claudeCode: meta.claudeCode } : {}),
     ...(meta.unscrubbed?.length ? { unscrubbedFiles: meta.unscrubbed } : {}),
     ...(meta.tamperedFiles?.length ? { tamperedFiles: meta.tamperedFiles } : {}),
+    ...(meta.lostHomePaths?.length ? { lostHomePaths: meta.lostHomePaths } : {}),
     ...(meta.usageUnavailableReason ? { usageUnavailableReason: meta.usageUnavailableReason } : {}),
     ...(meta.plant ? { plant: meta.plant } : {}),
     ...(exec.sessions ? { sessions: exec.sessions, sessionsPlanned: exec.sessionsPlanned } : {}),

@@ -541,11 +541,31 @@ function postProcessNoThrow(args) {
   }
 }
 
+// Run-home paths whose loss stops the CLI (the home itself, the konductor install manifest), relative to the home.
+const HOME_MARKERS = ['.', '.konductor/manifest'];
+
+/** The HOME_MARKERS present in `home` before the agent starts, so afterAgentExit can tell which ones the run removed. */
+const homeMarkers = (home) => HOME_MARKERS.filter((p) => fs.existsSync(path.join(home, p)));
+
 /**
- * What happens once the agent has exited: the plant run finishes, credentials are removed from the run home, the introspect probe closes
- * and a tampered live-output file is flagged. Adds to `meta` (flags, tamperedFiles, infraError); never throws on a probe failure.
+ * Flags a run whose own HOME lost a marker during the run (an agent `rm -rf` that reached HOME). `kept` is what homeMarkers saw
+ * before the start. The CLI then stops with "agent not found", which is not a result, so infraError is set and the run is a gap.
  */
-async function afterAgentExit({ plantRun, harness, home, probe, meta, exec }) {
+function noteHomeLoss(meta, home, kept) {
+  const lost = (kept ?? []).filter((p) => !fs.existsSync(path.join(home, p)));
+  if (!lost.length) return;
+  meta.flags.push('runHomeDeleted');
+  meta.lostHomePaths = lost;
+  meta.infraError = [meta.infraError, `run HOME was removed during the run (missing: ${lost.join(', ')}); a command run in the session deleted it`].filter(Boolean).join(' | ');
+}
+
+/**
+ * What happens once the agent has exited: a removed run HOME is flagged, the plant run finishes, credentials are removed from the run
+ * home, the introspect probe closes and a tampered live-output file is flagged. Adds to `meta` (flags, lostHomePaths, tamperedFiles,
+ * infraError); never throws on a probe failure. `homeKept` is homeMarkers(home) from before the start (absent when setup failed).
+ */
+async function afterAgentExit({ plantRun, harness, home, probe, meta, exec, homeKept }) {
+  noteHomeLoss(meta, home, homeKept);
   if (plantRun) await plantRun.finish();
   harness.removeCredentials(home);
   if (probe) {
@@ -618,6 +638,7 @@ async function executeRun({ arm, task, replicate, ctx, prepared, outDir, inFligh
       const iso = makeIso(ctx, arm, runRoot, task, { frozenDirs: stdioDir ? [stdioDir] : [], writableDirs: probeDirs, plantRun });
       const tripwire = createTripwire({ markerPath: path.join(runRoot, '.marker'), ...ctx.tripwire });
       let probe = null;
+      const homeKept = homeMarkers(home);
       try {
         const tmpdir = path.join(runRoot, 'tmp');
         const agent = agentEnv(harness, { arm, config, ctx, home, tmpdir });
@@ -640,7 +661,7 @@ async function executeRun({ arm, task, replicate, ctx, prepared, outDir, inFligh
         meta.infraError = e.message;
         exec = { timedOut: false, exitCode: null, wallClockMs: null, error: e.message };
       }
-      await afterAgentExit({ plantRun, harness, home, probe, meta, exec });
+      await afterAgentExit({ plantRun, harness, home, probe, meta, exec, homeKept });
 
       if (fs.existsSync(path.join(outDir, 'stream.jsonl'))) postProcessNoThrow({ acc, task, arm, ctx, outDir, runRoot, home, cwd, iso, tripwire, conv });
       noteOutcome(meta, { agg: acc.agg, exec, outDir });

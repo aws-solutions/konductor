@@ -38,7 +38,7 @@ const fs = require('fs'); const path = require('path');
 const [cmd, ...rest] = process.argv.slice(2);
 const opt = (k) => { const i = rest.indexOf('--' + k); return i < 0 ? null : rest[i + 1]; };
 const held = (f) => !!f && require('child_process').spawnSync('flock', ['-n', f, 'true']).status !== 0;
-fs.appendFileSync(process.env.CALLS, `${cmd} qheld=${held(process.env.QLOCK) ? 'yes' : 'no'} oheld=${held(process.env.OLOCK) ? 'yes' : 'no'} suite=${opt('suite')} tasks=${opt('tasks')} arms=${opt('arms')} off=${opt('replicate-offset')} seed=${opt('seed')} timeout=${opt('timeout-sec')} limit=${opt('run-credit-limit')} mode=${opt('run-credit-limit-mode')} kiro=${opt('kiro-bin')} extra=${opt('extra-tasks')} stopon=${opt('stop-on')} mtc=${opt('max-tool-calls')} floor=${opt('censored-floor')} skill=${opt('skill')}\n`);
+fs.appendFileSync(process.env.CALLS, `${cmd} qheld=${held(process.env.QLOCK) ? 'yes' : 'no'} oheld=${held(process.env.OLOCK) ? 'yes' : 'no'} suite=${opt('suite')} tasks=${opt('tasks')} arms=${opt('arms')} off=${opt('replicate-offset')} seed=${opt('seed')} timeout=${opt('timeout-sec')} limit=${opt('run-credit-limit')} mode=${opt('run-credit-limit-mode')} kiro=${opt('kiro-bin')} extra=${opt('extra-tasks')} stopon=${opt('stop-on')} mtc=${opt('max-tool-calls')} floor=${opt('censored-floor')} skill=${opt('skill')} resume=${rest.includes('--resume') ? 'yes' : 'no'} rerr=${rest.includes('--resume-errors') ? 'yes' : 'no'}\n`);
 if (cmd === 'cap' && rest[0] === 'select') {
   // cap select --write-tasks DIR: one task file per id in FAKE_SEL_TASKS
   const dir = opt('write-tasks'); fs.mkdirSync(dir, { recursive: true });
@@ -167,6 +167,10 @@ ok
 
 # 10. a failed run stops the test; a bad argument exits 64
 fresh; FAKE_EXIT=7 run --foreground; [ $? = 1 ] && grep -q 'bench exit 7' "$T/out" && [ "$(nruns)" = 1 ] || fail "exit 7"
+sed -n 1p "$CALLS" | grep -q ' resume=no rerr=no' || fail "a first start passed a resume flag: $(sed -n 1p "$CALLS")"
+# the rerun redoes the errored run (D-400: pr427-more r5): --resume alone keeps an errored cell, so the run would be marked done
+: > "$CALLS"; run --foreground || fail "rerun after a failed run: $(tail -2 "$T/out")"
+sed -n 1p "$CALLS" | grep -q ' resume=yes rerr=yes' || fail "the rerun does not redo the errored run: $(sed -n 1p "$CALLS")"
 run --budget 5; [ $? = 64 ] || fail "usage exit"
 ok
 
@@ -214,7 +218,7 @@ cat > "$T/manifest4.json" <<EOF
 EOF
 fresh; MAN_T=$T/manifest4.json FAKE_SEL_TASKS=$SEL1,$SEL2 run --plan || fail "selection plan exit: $(tail -3 "$T/out")"
 grep -q "selection tasks: s in $CT/selection-tasks/s" "$T/out" && [ -s "$CT/selection-tasks/s/$SEL1.json" ] && [ "$(nruns)" = 0 ] || fail "selection plan: $(grep selection "$T/out")"
-grep -q '^cap qheld=no .* skill=s$' "$CALLS" || fail "cap select call: $(cat "$CALLS")"
+grep -q '^cap qheld=no .* skill=s resume=no rerr=no$' "$CALLS" || fail "cap select call: $(cat "$CALLS")"
 : > "$CALLS"; MAN_T=$T/manifest4.json FAKE_LOAD='{"ctx-a":["s"]}' FAKE_CREDITS=1.5 run --foreground || fail "selection run exit: $(tail -3 "$T/out")"
 [ "$(nruns)" = 4 ] && [ "$(grep -c "^run .* extra=$CT/selection-tasks/s stopon=first-load mtc=4 floor=2.3 " "$CALLS")" = 4 ] && ! grep -q '^cap ' "$CALLS" || fail "selection runs: $(cat "$CALLS")"
 grep -q '| s | s-sel-load-0 | load | ctx-a | yes | - | 1.5 |' "$CT/report/report.md" && grep -q '| konductor-adaptive-v5q | 0 of 1 | 1 of 1 | 1.5 |' "$CT/report/report.md" || fail "selection report: $(cat "$CT/report/report.md")"
