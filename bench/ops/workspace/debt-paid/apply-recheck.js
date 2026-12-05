@@ -7,7 +7,7 @@
 //   node apply-recheck.js families REPO JOBS JOB   the reviewer's family against each task's author and editor family (exit 1 on a clash)
 // Reads the job's recheck calls from JOBS (lines `JOB NAME recheck MODEL FROM ID...`) and RESULTS_DIR/NAME.json
 // ({tasks: {id: {items: [{check, verdict, note}]}}}). Default is a plan: it prints what --write would do and changes nothing.
-// A task whose four items all pass gets review.recheck = {family, model, date, items, version} (version = the task's current
+// A task whose four items all pass gets review.recheck = {family, model, date, items, version}, also kept in review.rechecks[family] (version = the task's current
 // version, which is what `scenarios ready` asks for). A task with any fail item is NOT recorded and NOT ruled on: its fails go
 // into the scenario's HAND-EDITS.md under "Recheck fails for Fable" and wait for a ruling. A result with a missing task, a
 // wrong item set or a Claude model is refused, task by task. Only review.recheck of the task file and HAND-EDITS.md change, so the
@@ -68,7 +68,10 @@ function apply(repo, jobsFile, job, resultsDir, { write = false, date = new Date
       }
       out.push({ ...row, status: 'pass', version: task.version });
       if (write) {
-        task.review = { ...(task.review || {}), recheck: { family, model: call.model, date, items: items.map(({ check, verdict, note }) => ({ check, verdict, note })), version: task.version } };
+        // review.recheck keeps the shape its readers use (the last recheck); review.rechecks keeps every family's, so a
+        // second family's recheck of the same task (D-378) does not drop the first.
+        const entry = { family, model: call.model, date, items: items.map(({ check, verdict, note }) => ({ check, verdict, note })), version: task.version };
+        task.review = { ...(task.review || {}), recheck: entry, rechecks: { ...(task.review?.rechecks || {}), [family]: entry } };
         fs.writeFileSync(taskFile, `${JSON.stringify(task, null, 2)}\n`);
       }
     }

@@ -10,6 +10,9 @@
 #                              are skipped); touch STATE/STOP to stop before the next call
 #   --call-worst N             (either mode) a call's worst case in counted credits, used in the pre-call check
 #                              instead of 15 (default 15)
+#   --cap N                    (either mode) the owner's cap for this run, at most the job's jobs.txt cap (a higher N is a
+#                              usage error, exit 64); a job with an "own JOB DIR" line (D-378) reads its tasks from its own
+#                              checkout <workspace>/worktrees/DIR (own-pin.sh) and its --go needs --cap
 #
 # Spend: every call counts as max(15, its real credits) against the job's cap in jobs.txt. A call starts only when
 # the ledger leaves room for its worst case (spent + worst <= cap); its counted figure is written after it. The worst
@@ -38,12 +41,20 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 WS=$KONDUCTOR_WS
 JOB=${1:-}
 MODE=${2:---plan}
-CALL_WORST=
-if [ $# -gt 2 ]; then
-  [ $# = 4 ] && [ "$3" = --call-worst ] || { echo "usage: bash $0 JOB [--plan|--go] [--call-worst N]"; exit 64; }
-  CALL_WORST=$4
-fi
+CALL_WORST= OWNER_CAP=
+[ $# -gt 2 ] && shift 2 || set --
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --call-worst) CALL_WORST=${2:-x} ;;
+    --cap) case "${2:-}" in ''|*[!0-9]*) echo "--cap needs a whole number of counted credits"; exit 64 ;; esac; OWNER_CAP=$2 ;;
+    *) echo "usage: bash $0 JOB [--plan|--go] [--call-worst N] [--cap N]"; exit 64 ;;
+  esac
+  shift 2 2>/dev/null || shift
+done
 JOBS=${JOBS:-$HERE/jobs.txt}
+# A job with an "own JOB DIR" line reads its tasks from its own checkout $WS/worktrees/DIR (own-pin.sh), and its --go needs --cap.
+OWN=$(awk -v j="$JOB" '$1 == "own" && $2 == j { print $3 }' "$JOBS")
+if [ -n "$OWN" ]; then . "$HERE/own-pin.sh"; own_pin "$JOB" "$WS/worktrees/$OWN"; fi
 PIN_REPO=${PIN_REPO:-$WS/worktrees/debt-paid}
 STATE=${ROOT:-$WS/reports/debt-paid/$JOB}
 WORK=${ROOT:-/var/tmp/konductor-debt-paid/$JOB}
@@ -146,6 +157,14 @@ main() {
   case "$MODE" in --plan|--go) ;; *) echo "usage: bash $0 JOB [--plan|--go]"; exit 64 ;; esac
   CAP=$(awk -v j="$JOB" '$1 == "cap" && $2 == j { print $3 }' "$JOBS")
   [ -n "$CAP" ] || stop "no job $JOB in $JOBS"
+  # --cap N: the owner's own cap for this run, at most the approved jobs.txt cap; a job with an "own" line needs it for --go.
+  if [ -n "$OWNER_CAP" ]; then
+    [ "$OWNER_CAP" -le "$CAP" ] || { echo "--cap $OWNER_CAP is above the $CAP the owner approved for $JOB (jobs.txt); a higher cap needs a new approval"; exit 64; }
+    [ "$OWNER_CAP" -ge "$COUNT_MIN" ] || { echo "--cap $OWNER_CAP leaves no room for one $COUNT_MIN-credit call"; exit 64; }
+    CAP=$OWNER_CAP
+  elif [ -n "$OWN" ] && [ "$MODE" = --go ]; then
+    echo "--go for $JOB needs --cap N, N a whole number of counted credits (the owner approved $CAP)"; exit 64
+  fi
   [ -n "$(calls_of)" ] || stop "job $JOB has no calls"
   if [ ! -e "$PIN_REPO/.git" ]; then
     git -C "$WS/worktrees/ops" fetch -q origin feat/bench-pilot-nk || stop "fetch failed"
@@ -186,7 +205,7 @@ EOF
 $(calls_of)
 EOF
     awk -v n="$n" -v m="$COUNT_MIN" -v c="$CAP" 'BEGIN { exit !(n * m > c) }' && stop "$n calls at $COUNT_MIN each pass the $CAP cap"
-    say "plan: $n calls, at least $((n * COUNT_MIN)) counted of the $CAP cap; no model call made. Paid: bash $0 $JOB --go"
+    say "plan: $n calls, at least $((n * COUNT_MIN)) counted of the $CAP cap; no model call made. Paid: bash $0 $JOB --go${OWN:+ --cap $CAP}"
     if awk -v w="$wsum" -v c="$CAP" 'BEGIN { exit !(w > c) }'; then say "worst case: $wsum counted, over the $CAP cap: a call that would pass it is refused before it starts"
     else say "worst case: $wsum counted, within the $CAP cap"; fi
     [ "$((n * COUNT_MIN))" = "$CAP" ] && say "note: the cap leaves no room above 15 a call; a call that costs more stops the job before its last call (raise the cap only with the owner's approval)"

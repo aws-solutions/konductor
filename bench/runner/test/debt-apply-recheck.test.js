@@ -56,6 +56,19 @@ test('a plan changes nothing; --write records an all-pass task with the current 
   assert.equal(f.task('t1-a').review.family, 'zhipu');
 });
 
+test('two rechecks of one task by two families keep both in review.rechecks, keyed by family; review.recheck is the last (D-378)', () => {
+  const f = fixture();
+  fs.writeFileSync(f.jobs, 'cap J 45\nJ R1 recheck glm-5 - t1-a\nJ R2 recheck deepseek-3.2 - t1-a\n');
+  fs.writeFileSync(path.join(f.results, 'R1.json'), JSON.stringify({ tasks: { 't1-a': { items: items() } } }));
+  fs.writeFileSync(path.join(f.results, 'R2.json'), JSON.stringify({ tasks: { 't1-a': { items: items() } } }));
+  apply(f.repo, f.jobs, 'J', f.results, { write: true, date: '2026-12-05' });
+  const rv = f.task('t1-a').review;
+  assert.deepEqual(Object.keys(rv.rechecks).sort(), ['deepseek', 'zhipu']);
+  assert.deepEqual([rv.rechecks.zhipu.model, rv.rechecks.deepseek.model, rv.rechecks.zhipu.version], ['glm-5', 'deepseek-3.2', 4]);
+  assert.equal(rv.recheck.family, 'deepseek', 'review.recheck stays the shape its readers use: the last recheck');
+  assert.deepEqual(rv.recheck, rv.rechecks.deepseek);
+});
+
 test('a fail is neither recorded nor ruled: the task file stays, HAND-EDITS.md names it for Fable', () => {
   const f = fixture();
   fs.writeFileSync(path.join(f.results, 'R1.json'), JSON.stringify({ tasks: { 't1-a': { items: items({ 'key-matches-fixture': 'fail' }) }, 't1-b': { items: items() } } }));

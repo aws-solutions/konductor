@@ -1,6 +1,7 @@
 # The paid debt jobs: the first five are rows 2 to 6 of reports/debt-paid-runs-2026-11-24.md, D-275 is the CardDemo recheck, D-284 the recheck of three time-limit-only versions; later jobs say what they are above their lines. Read by run.sh.
 #   cap JOB COUNTED            the job's hard cap in counted credits (the table's figure)
 #   measured JOB               the job's calls take their worst case from measured.txt (by model, kind and bundle size)
+#   own JOB DIR                the job reads its tasks from its own checkout <workspace>/worktrees/DIR, and --go needs --cap N
 #   JOB NAME KIND MODEL FROM ID...
 # KIND: map (one map call; the reply is the result), write (the writer changes the bundled tasks and writes
 # rewrite.json; an id written new:<id> is a new task from its batch brief, and the writer writes task-draft.json), or
@@ -76,9 +77,10 @@ D-334 Q4 recheck deepseek-3.2 - t9-review-checkout-ui
 
 # D-378: the S1/S1b control task (written by mate, claude; never reviewed) rechecked, task and hidden-test key, by two
 # non-Claude families, glm-5 then deepseek-3.2; no writer, so FROM is -. Owner cap: 45, approved 2026-12-04 (30 at the
-# 15 floor; worst cases 19 and 16 from measured.txt). Run by run-debt-d378-recheck.sh.
+# 15 floor; worst cases 19 and 16 from measured.txt). Owner: bash debt-paid/run.sh D-378 --plan, then --go --cap 45.
 cap D-378 45
 measured D-378
+own D-378 d378-recheck
 D-378 R1 recheck glm-5 - t6-twin-data-export-stories
 D-378 R2 recheck deepseek-3.2 - t6-twin-data-export-stories
 
