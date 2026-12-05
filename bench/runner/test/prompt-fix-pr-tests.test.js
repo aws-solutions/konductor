@@ -619,6 +619,10 @@ test('skillpr-433-pair: 10 requests of policy-validation paired with infra-valid
   const { data: set } = loadChecked('selection', PAIR_SET, { skill: 'policy-validation' });
   assert.deepEqual(['load', 'none'].map((k) => set.requests.filter((r) => r.expect === k).length), [5, 5]);
   assert.ok(set.requests.some((r) => r.expect === 'load' && /IAM policies in my CDK stack/.test(r.prompt)), 'the case the must-fix moved');
+  // validate-tasks.js fixture rules: an answer key, and no internal reference (its hygiene scan matches the company name in a managed policy)
+  const fx = path.join(__dirname, '../../fixtures/trigger-iac');
+  assert.ok(fs.existsSync(path.join(fx, '.bench-answer-key.md')));
+  assert.doesNotMatch(fs.readFileSync(path.join(fx, 'lib', 'app-stack.ts'), 'utf8'), new RegExp('amaz' + 'on', 'i'));
   // every cell's task is one the set writes, and every file a request names is in the fixture
   const dir = tmp();
   const made = writeTasks({ name: 'policy-validation', set, dir, fixture: 'trigger-iac' });

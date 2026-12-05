@@ -38,7 +38,7 @@ export class AppStack extends Stack {
 
     new iam.Role(this, 'ReportsRole', {
       assumedBy: new iam.AccountPrincipal(this.account),
-      managedPolicies: [iam.ManagedPolicy.fromAwsManagedPolicyName('AmazonS3FullAccess')],
+      managedPolicies: [iam.ManagedPolicy.fromAwsManagedPolicyName('PowerUserAccess')],
     });
   }
 }
