@@ -286,6 +286,19 @@ here that edits source, and nothing below the prompt can yet hold a run to the
 files it may change, so its row says what it waits for and the recipe arrives
 with that mechanism.
 
+`library/k-plan` and `library/k-verify` are ported the same way, from
+`agent-sops/k-plan.sop.md` and `agent-sops/k-verify.sop.md`, with their text in
+[`workflow-engine/library/k-plan.yml`](../workflow-engine/library/k-plan.yml)
+and
+[`workflow-engine/library/k-verify.yml`](../workflow-engine/library/k-verify.yml),
+embedded by `stub-api/core/library-plan.ts` and `stub-api/core/library-verify.ts`
+and held to the file by their own drift tests. `library/k-verify` is the first
+shipped recipe with `run` checks. Each one greps a one-line status file the
+stage wrote about its own work, so the gate holds the build, test or lint status
+the stage reported, and halts the run on a reported failure. Nothing in the
+recipe runs a build, a test or a linter itself: re-running the command a stage
+recorded would mean executing a command that stage chose.
+
 The page calls `GET /api/library`, `GET /api/library/{name}` and
 `POST /api/library/{name}/copy`. The local stub serves every SOP ported so far
 as a ready entry, plus the planned ones. A successful

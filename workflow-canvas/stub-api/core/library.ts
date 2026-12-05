@@ -5,8 +5,10 @@ import { MAX_TEXT_BYTES } from './contract.ts';
 import { ApiError } from './errors.ts';
 import { COMPREHENSIVE_SEARCH_TEXT } from './library-comprehensive-search.ts';
 import { CONTEXT_GATHERING_TEXT } from './library-context-gathering.ts';
+import { PLAN_TEXT } from './library-plan.ts';
 import { PRE_CR_CRITIQUE_TEXT } from './library-pre-cr-critique.ts';
 import { REVIEW_TEXT } from './library-review.ts';
+import { VERIFY_TEXT } from './library-verify.ts';
 import { entriesOf, parseDocuments } from './yaml-subset.ts';
 import { checkWorkflowText } from './validator.ts';
 
@@ -58,12 +60,28 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
     text: CONTEXT_GATHERING_TEXT,
   },
   {
+    name: 'library/k-plan',
+    title: 'Work breakdown plan',
+    summary:
+      'Break an objective into tasks with success criteria, dependencies, owners and a buffered effort baseline.',
+    status: 'ready',
+    text: PLAN_TEXT,
+  },
+  {
     name: 'library/k-pre-cr-critique',
     title: 'Pre-review code critique',
     summary:
       'Critique local changes across six dimensions and decide each finding, changing no file.',
     status: 'ready',
     text: PRE_CR_CRITIQUE_TEXT,
+  },
+  {
+    name: 'library/k-verify',
+    title: 'Verification with evidence',
+    summary:
+      'Build, test, lint and manually verify a change, and collect the evidence for each into one report.',
+    status: 'ready',
+    text: VERIFY_TEXT,
   },
   {
     name: 'library/k-code-cleanup',
