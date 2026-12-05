@@ -80,7 +80,7 @@ run() {
   R=$REPO CT=${CT_T:-$CT} S4=$S4 QDIR=$QDIR QUEUE_LOCK=$T/qlock REST_LOCK=$T/rest.lock RR=$RR RT=$RT DBROOT=$T/db OWN_LOCK=$T/lock HEAVY_LOCK=$T/heavy BENCH_JS=$T/bench.js KBIN=$T/kiro \
     KBIN_PIN=${KBIN_PIN_T:-$KSHA} CACHE=$T/cache CTX_MANIFEST=${MAN_T:-$T/manifest.json} REFS_REFUSED_FILE=$T/refused HOST_CHECK=0 GIT_CHECK=0 POLL_S=${POLL_T:-0} QWAIT_MAX=${QWAIT_T:-2} \
     WAIT_MAX=0 WAIT_STEP=0 CALLS=$CALLS QLOCK=$T/qlock OLOCK=$T/lock FAKE_CREDITS=${FAKE_CREDITS:-3} FAKE_HIDDEN=${FAKE_HIDDEN:-} FAKE_EXIT=${FAKE_EXIT:-0} \
-    FAKE_SEL_TASKS=${FAKE_SEL_TASKS:-} FAKE_LOAD=${FAKE_LOAD:-} bash "$SUT" "$@" > "${OUT_T:-$T/out}" 2>&1
+    FAKE_SEL_TASKS=${FAKE_SEL_TASKS:-} FAKE_LOAD=${FAKE_LOAD:-} DEBT_PAID_STATE=$T/debtpaid bash "$SUT" "$@" > "${OUT_T:-$T/out}" 2>&1
 }
 nruns() { grep -c '^run ' "$CALLS"; }
 touch "$T/rest.lock"
@@ -318,6 +318,22 @@ spent=$(node "$BENCH_REAL/ops/prompt-fixes/study.js" spent "$CT/runs" | cut -d' 
 [ "$spent" = 18 ] || fail "futile: spent $spent, want 6 runs at 3 = 18"
 fresh; MAN_T=$T/manifest11.json FAKE_HIDDEN='{"ctx-a":9}' run --foreground || fail "not futile: $(tail -2 "$T/out")"
 [ "$(nruns)" = 10 ] && ! grep -q 'futility:' "$T/out" || fail "not futile: $(nruns) runs; $(grep futility "$T/out" | tail -1)"
+ok
+
+# 20. the recheck gate (s1-power, Fable 2026-12-04: the D-378 recheck of the control task finishes first): with no D-378 results the
+#     test waits and stops after QWAIT_MAX checks with no run; with a fail item it is refused, no run; with both calls all pass it runs
+node -e 'const m = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); Object.assign(m, { arms: [m.arms[0]], needsRecheck: { job: "D-378", task: "t6-req-data-export", calls: ["R1", "R2"] }, cells: [{ arm: "ctx-a", task: "t6-req-data-export", runs: 1, mean: 5 }] }); require("fs").writeFileSync(process.argv[2], JSON.stringify(m))' "$T/manifest.json" "$T/manifest12.json"
+rc_put() { mkdir -p "$T/debtpaid/D-378/results"; node -e 'const v = process.argv[2]; const items = ["no-method-or-decoy", "fixture-lists-no-answer", "key-matches-fixture", "solvable-from-fixture"].map((c, i) => ({ check: c, verdict: i === 0 ? v : "pass", note: "n" })); require("fs").writeFileSync(process.argv[1], JSON.stringify({ tasks: { "t6-req-data-export": { items } } }))' "$T/debtpaid/D-378/results/$1.json" "$2"; }
+rm -rf "$T/debtpaid"; fresh; MAN_T=$T/manifest12.json run --plan || fail "recheck plan: $(tail -2 "$T/out")"
+grep -q 'recheck gate: wait: D-378 has no result of R1 yet' "$T/out" || fail "recheck plan line: $(grep -i recheck "$T/out")"
+fresh; MAN_T=$T/manifest12.json run --foreground; rc=$?
+[ "$rc" = 1 ] && grep -q 'still waiting after 2 checks (D-378 has no result of R1 yet' "$T/out" && [ "$(nruns)" = 0 ] || fail "recheck wait: rc $rc, $(nruns) runs; $(tail -2 "$T/out")"
+rc_put R1 pass; rc_put R2 fail
+fresh; MAN_T=$T/manifest12.json run --foreground; rc=$?
+[ "$rc" = 1 ] && grep -q 'refused: D-378 R2 failed t6-req-data-export: no-method-or-decoy' "$T/out" && [ "$(nruns)" = 0 ] || fail "recheck fail: rc $rc, $(nruns) runs; $(tail -2 "$T/out")"
+rc_put R2 pass
+fresh; MAN_T=$T/manifest12.json run --foreground || fail "recheck pass: $(tail -2 "$T/out")"
+[ "$(nruns)" = 1 ] && grep -q 'recheck gate: passed: D-378 R1, R2 all pass on t6-req-data-export' "$T/out" || fail "recheck pass: $(nruns) runs; $(grep -i recheck "$T/out")"
 ok
 
 echo "ALL PASS ($pass groups)"

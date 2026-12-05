@@ -36,13 +36,13 @@
 # outside the A/A range (the pass 9 runs' range before the A/A cell has runs); the test stops when the A/A cell is more than driftPoints off the
 # pass 9 runs (the baseline is stale: rerun vanilla first). It also stops on a wrong kiro-cli sha, an expired login or AWS profile, a changed arm
 # tree, R moving off the commit of the first start, a refused reference read (kiro_pinned) or a failed run. Reruns resume.
-# Test overrides (each needs a test OWN_LOCK): R, CT, S4, QDIR, QUEUE_LOCK, REST_LOCK, RR, RT, DBROOT, BENCH_JS, KBIN, KBIN_PIN, POLL_S, QWAIT_MAX, WAIT_MAX,
+# Test overrides (each needs a test OWN_LOCK): R, CT, S4, QDIR, QUEUE_LOCK, REST_LOCK, RR, RT, DBROOT, DEBT_PAID_STATE, BENCH_JS, KBIN, KBIN_PIN, POLL_S, QWAIT_MAX, WAIT_MAX,
 # WAIT_STEP, HEAVY_LOCK, CACHE, CTX_MANIFEST, REFS_REFUSED_FILE, HOST_CHECK=0, GIT_CHECK=0.
 set -u -o pipefail
 
 REAL_LOCK=/var/tmp/konductor-prompt-fix.lock
 if [ -z "${OWN_LOCK:-}" ] || [ "$OWN_LOCK" = "$REAL_LOCK" ]; then
-  for v in R CT S4 QDIR QUEUE_LOCK REST_LOCK RR RT DBROOT BENCH_JS KBIN KBIN_PIN POLL_S QWAIT_MAX WAIT_MAX WAIT_STEP HEAVY_LOCK CACHE CTX_MANIFEST REFS_REFUSED_FILE; do
+  for v in R CT S4 QDIR QUEUE_LOCK REST_LOCK RR RT DBROOT DEBT_PAID_STATE BENCH_JS KBIN KBIN_PIN POLL_S QWAIT_MAX WAIT_MAX WAIT_STEP HEAVY_LOCK CACHE CTX_MANIFEST REFS_REFUSED_FILE; do
     [ "$v" = REFS_REFUSED_FILE ] && [ "${!v:-}" = /var/tmp/konductor-refs-split/REFUSED ] && continue
     if [ -n "${!v:-}" ]; then echo "refusing: $v is set (a test override) but OWN_LOCK is not a test lock; unset $v and start again" >&2; exit 2; fi
   done
@@ -88,6 +88,8 @@ RR=${RR:-/var/tmp/konductor-refs-split}
 RT=${RT:-/var/tmp/konductor-refs-tail}
 # The restart chain's batches and plant jobs (run-restart-all.sh) run before this test; each holds DBROOT/NAME/wait.lock while it waits or runs.
 DBROOT=${DBROOT:-/var/tmp/konductor-debt}
+# The debt-paid jobs' results (debt-paid/run.sh STATE): a plan's needsRecheck gate reads its job there (s1-power: D-378).
+DEBT_PAID_STATE=${DEBT_PAID_STATE:-${KONDUCTOR_WS:?set KONDUCTOR_WS to the owner workspace (the launcher in <workspace>/scripts sets it)}/reports/debt-paid}
 CHAIN_BATCHES='P1 P2 P3 P4 CC OC CA'
 OWN_LOCK=${OWN_LOCK:-$REAL_LOCK}
 HEAVY_LOCK=${HEAVY_LOCK:-/var/tmp/konductor-heavy.lock}
@@ -254,9 +256,19 @@ write_report() {
 # check of another waiting job holds a lock for an instant, and a job may start between the wait and the take; on either it lets go of
 # what it took and waits again instead of stopping (the 2026-12-04 21:28 restart: four tests started at once and the first one stopped).
 ctx_take_locks() {
-  local why
+  local why rn=0 rc
   while :; do
     queue_wait
+    # The recheck gate (a plan with needsRecheck: s1-power waits for D-378): a wait polls like queue_wait, a fail refuses.
+    why=$(node "$H" recheck-gate "$DEBT_PAID_STATE"); rc=$?
+    if [ "$rc" = 3 ]; then
+      { [ "$rn" = 0 ] || [ $((rn % 12)) = 0 ]; } && say "recheck gate: $why; checking every ${POLL_S}s"
+      rn=$((rn + 1))
+      [ "$QWAIT_MAX" = 0 ] || [ "$rn" -le "$QWAIT_MAX" ] || stop "still waiting after $QWAIT_MAX checks (${why#wait: }); nothing started"
+      sleep "$POLL_S"; continue
+    fi
+    [ "$rc" = 0 ] || { say "recheck gate: $why"; exit 1; }
+    [ "$why" = "no recheck gate" ] || say "recheck gate: $why"
     why=$(node "$H" fit-gate) || { say "$why"; exit 1; }
     [ "$why" = "no fit gate" ] || say "fit gate: $why"
     exec 6> "$QUEUE_LOCK"
@@ -315,6 +327,7 @@ ctx_plan() {
   node -p "const o = (require('$CTX_PLAN').arms || []).filter((a) => a.optional).map((a) => a.name); o.length ? 'optional arms: ' + o.join(', ') + ' ' + ($OPTIONAL ? 'in (--optional)' : 'out (add --optional to run them)') : ''" | grep . || true
   echo "after: $(node "$H" after | paste -sd' ' -) (each must be done: its report written)"
   why=$(node "$H" fit-gate); [ "$why" = "no fit gate" ] || echo "fit gate: $why (checked again at the start, after the tests it waits for)"
+  why=$(node "$H" recheck-gate "$DEBT_PAID_STATE"); [ "$why" = "no recheck gate" ] || echo "recheck gate: $why (a wait is checked again every ${POLL_S}s before the first run, a fail refuses the start)"
   why=$(node "$H" rules-check "$CT" "$V5Q" 2> /dev/null) && [ -n "$why" ] && echo "$why"
   b=$(queue_busy); echo "waits for (holding no lock, every ${POLL_S}s): the owner queue, the study chain, the prompt-fix lock, studies R and T and the batches $CHAIN_BATCHES to be free (now: ${b:-all free})"
   if [ -e "$REFS_REFUSED_FILE" ]; then echo "check: $REFS_REFUSED_FILE: PRESENT (a start would stop)"; else echo "check: no refused read recorded: ok"; fi

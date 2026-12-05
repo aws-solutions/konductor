@@ -9,7 +9,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { tmp } = require('./helpers.js');
-const { cells, forecast, after, testFirst, rulesCheck, baseline, report, selectionOf, selectionSkills, fitGate, pilotReport, stopWhy, sessionEvents, docShape, withOptional, futilityWhy, earlyFloor } = require('../../ops/prompt-fixes/ctxtest.js');
+const { cells, forecast, after, testFirst, rulesCheck, baseline, report, selectionOf, selectionSkills, fitGate, pilotReport, stopWhy, sessionEvents, docShape, withOptional, futilityWhy, earlyFloor, recheckGate } = require('../../ops/prompt-fixes/ctxtest.js');
+const { CHECKS } = require('../../ops/workspace/debt-paid/apply-recheck.js');
 const { writeTasks } = require('../../cap/selection.js');
 
 const load = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../suites', `${n}.manifest.json`), 'utf8'));
@@ -271,6 +272,25 @@ function seedRuns(root, task, arm, runs) {
 const REQ_LATE = ['docs/requirements.md', '# Export\n## 1. Summary\n## 2. Goals and non-goals\n## 3. Users\n## 4. Decisions\n## 5. Scope: what the package contains\n## 6. Acceptance checks\n'];
 const REQ_EARLY = ['docs/requirements.md', '# Export\n## 1. Purpose\n## 2. Scope\n### 2.1 Included record families\n## 3. Requirements\n## 4. Assumptions\n'];
 const STORIES = ['docs/user-stories.md', `# Export stories\n${[1, 2, 3, 4].map((i) => `### US${i}\n**As an** account owner, I want export ${i}, so that I keep my data.\n- Given a request, when it is ready, then a link is sent.\n`).join('')}`];
+
+test('recheckGate: no gate, wait for each call\'s result, refused on a fail item or a call that ran and left none, passed when every call passes', () => {
+  const state = tmp();
+  const m = { needsRecheck: { job: 'D-378', task: 't6-x', calls: ['R1', 'R2'] }, cells: [] };
+  const res = path.join(state, 'D-378', 'results');
+  const put = (name, fails = []) => { fs.mkdirSync(res, { recursive: true }); fs.writeFileSync(path.join(res, `${name}.json`), JSON.stringify({ tasks: { 't6-x': { items: CHECKS.map((c) => ({ check: c, verdict: fails.includes(c) ? 'fail' : 'pass', note: 'n' })) } } })); };
+  assert.deepEqual(recheckGate(state, { cells: [] }), { state: 'none', line: 'no recheck gate' });
+  assert.deepEqual(recheckGate(state, m), { state: 'wait', line: 'wait: D-378 has no result of R1 yet (the owner starts it: debt-paid/run.sh D-378 --go --cap 45)' });
+  put('R1');
+  assert.equal(recheckGate(state, m).line, 'wait: D-378 has no result of R2 yet (the owner starts it: debt-paid/run.sh D-378 --go --cap 45)');
+  fs.writeFileSync(path.join(state, 'D-378', 'ledger'), 'R2 deepseek-3.2 15 real=0.4 rc=1 worst=16 t\n');
+  assert.deepEqual(recheckGate(state, m), { state: 'refused', line: 'refused: D-378 R2 ran and left no result: the control task is not rechecked; nothing started' });
+  put('R2', ['key-matches-fixture']);
+  assert.deepEqual(recheckGate(state, m), { state: 'refused', line: 'refused: D-378 R2 failed t6-x: key-matches-fixture; fix the task and recheck it first; nothing started' });
+  put('R2');
+  assert.deepEqual(recheckGate(state, m), { state: 'passed', line: 'passed: D-378 R1, R2 all pass on t6-x' });
+  const s = load('s1-power');
+  assert.deepEqual(s.needsRecheck, { job: 'D-378', task: 't6-twin-data-export-stories', calls: ['R1', 'R2'] }, 'Fable 2026-12-04: D-378 finishes before the first paid run');
+});
 
 test('s1-power (Fable 2026-12-04): t6 22 a cell, the control 12; S1+S1b optional (--optional); both variants priced; --cap at start, at most the 3-arm forecast', () => {
   const m = load('s1-power');

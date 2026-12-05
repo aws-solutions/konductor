@@ -27,6 +27,8 @@
 //   node ctxtest.js selection TASK               the skill of a selection cell's task (its frozen selection request), or "-"
 //   node ctxtest.js selection-skills             the skills whose selection tasks the test writes (cap select --write-tasks)
 //   node ctxtest.js selection-cells              one "task skill" line per selection task
+//   node ctxtest.js recheck-gate STATE           a plan with needsRecheck: 'passed: ...' exit 0, 'wait: ...' exit 3, 'refused: ...' exit 1
+//                                                (STATE: the debt-paid results root); 'no recheck gate' exit 0 without one
 //   node ctxtest.js early-floor RUNS             a plan with earlyStopFloor: the --censored-floor of the next run (that floor or the
 //                                                largest finished run under RUNS, the larger), else "-"
 // RUNS is the test's runs folder (RUNS/TASK/ARM/rN); BASE is the frozen v5q folder (plan.json, runs/V5Q/TASK/ARM/rN).
@@ -189,6 +191,34 @@ function earlyFloor(runs, m = M()) {
   if (typeof m.earlyStopFloor !== 'number') return null;
   const done = results(runs).map((f) => JSON.parse(fs.readFileSync(f, 'utf8'))).filter((r) => !r.creditsCensored && typeof r.credits === 'number').map((r) => r.credits);
   return Math.max(m.earlyStopFloor, ...done);
+}
+
+/**
+ * The recheck gate of a plan with `needsRecheck: { job, task, calls }` (s1-power, Fable 2026-12-04: the D-378 non-Claude recheck of the
+ * control task finishes before the first paid run). Reads the debt-paid job's results under STATE (<workspace>/reports/debt-paid):
+ * { state: none | wait | refused | passed, line }. A call with no result waits, unless its ledger line shows it ran (then refused);
+ * a result whose four items are not all pass for the task is refused (apply-recheck.js itemsProblem).
+ */
+function recheckGate(state, m = M()) {
+  const g = m.needsRecheck;
+  if (!g) return { state: 'none', line: 'no recheck gate' };
+  const { itemsProblem } = require('../workspace/debt-paid/apply-recheck.js');
+  const dir = path.join(state, g.job);
+  let ledger = '';
+  try { ledger = fs.readFileSync(path.join(dir, 'ledger'), 'utf8'); } catch { /* no call ran yet */ }
+  for (const c of g.calls) {
+    const f = path.join(dir, 'results', `${c}.json`);
+    if (!fs.existsSync(f)) {
+      if (ledger.split('\n').some((l) => l.startsWith(`${c} `))) return { state: 'refused', line: `refused: ${g.job} ${c} ran and left no result: the control task is not rechecked; nothing started` };
+      return { state: 'wait', line: `wait: ${g.job} has no result of ${c} yet (the owner starts it: debt-paid/run.sh ${g.job} --go --cap 45)` };
+    }
+    let items;
+    try { items = JSON.parse(fs.readFileSync(f, 'utf8')).tasks?.[g.task]?.items; } catch { items = null; }
+    const fails = Array.isArray(items) ? items.filter((i) => i.verdict !== 'pass').map((i) => i.check) : [];
+    const bad = fails.length ? fails.join(', ') : Array.isArray(items) ? itemsProblem(items) : 'no entry for the task';
+    if (bad) return { state: 'refused', line: `refused: ${g.job} ${c} failed ${g.task}: ${bad}; fix the task and recheck it first; nothing started` };
+  }
+  return { state: 'passed', line: `passed: ${g.job} ${g.calls.join(', ')} all pass on ${g.task}` };
 }
 
 const pilotReport = (m) => { const g = gateOf(m); return path.join(g.pilotFolder ?? planNamed(g.pilot).folder, 'report', 'report.md'); };
@@ -652,6 +682,7 @@ function main(argv) {
   else if (cmd === 'fit-gate' && a.length === 0) { const g = fitGate(m); console.log(g.line); return g.fits ? 0 : 1; }
   else if (cmd === 'selection' && a.length === 1) console.log(selectionOf(a[0], m));
   else if (cmd === 'early-floor' && a.length === 1) console.log(earlyFloor(a[0], m) ?? '-');
+  else if (cmd === 'recheck-gate' && a.length === 1) { const g = recheckGate(a[0], m); console.log(g.line); return g.state === 'refused' ? 1 : g.state === 'wait' ? 3 : 0; }
   else if (cmd === 'selection-skills' && a.length === 0) for (const s of selectionSkills(m)) console.log(s);
   else if (cmd === 'selection-cells' && a.length === 0) for (const t of new Set(m.cells.filter((c) => c.selection).map((c) => `${c.task} ${c.selection}`))) console.log(t);
   else { console.error('usage: ctxtest.js cells | limits | arms | forecast | remaining RUNS | timeout TASK | freeze DIR NAME ARM HASH BENCH KSHA DRAFT | spec CT BASE NAME | check CT BASE | baseline R | stop RUNS BASE TASK ARM | drift RUNS BASE | report RUNS BASE R | selection TASK | selection-skills | selection-cells'); return 64; }
@@ -660,4 +691,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { earlyFloor, fitGate, pilotReport, sessionEvents, writesOf, writersOf, docShape, withOptional, futilityWhy, selectionOf, selectionSkills, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report };
+module.exports = { recheckGate, earlyFloor, fitGate, pilotReport, sessionEvents, writesOf, writersOf, docShape, withOptional, futilityWhy, selectionOf, selectionSkills, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report };
