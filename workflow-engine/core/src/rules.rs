@@ -229,8 +229,9 @@ pub fn template_references(text: &str) -> Vec<std::ops::Range<usize>> {
     found
 }
 
-/// The end of a reference that starts at `open`, or the index where the match failed.
-fn reference_end(bytes: &[u8], open: usize) -> Result<usize, usize> {
+/// The end of a reference that starts at `open`, or the index where the match failed. The one matcher: the template
+/// parser and [`template_references`] both use it.
+pub(crate) fn reference_end(bytes: &[u8], open: usize) -> Result<usize, usize> {
     let at = |i: usize| bytes.get(i).copied();
     let mut i = open + 1;
     if !matches!(at(i), Some(b'a'..=b'z' | b'0'..=b'9')) {
