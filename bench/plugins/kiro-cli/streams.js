@@ -38,8 +38,9 @@ function stopEvent(ev) {
   };
 }
 
-// File-writing tools (load-check.js).
+// File-writing tools (load-check.js); a shell call that writes a workspace file counts too (shell-writes.js, D-372).
 const WRITE_TOOLS = new Set(['fs_write', 'str_replace', 'fs_append', 'write']);
+const { shellWrites } = require('../../sdk').shellWrites;
 
 /**
  * One event for load-check.js loadOrderOf: a skill file read, a v3 load_resource or SOP activation, a get_skill, a
@@ -62,7 +63,7 @@ function loadOrderEvent(ev, at, { add, fail, write, calls }) {
   const sc = skillsCallOf(u);
   if (sc?.tool === 'get_skill') { const n = mcpInputOf(u.rawInput ?? {})?.name; add(u.toolCallId, typeof n === 'string' && n.trim() ? n.trim() : '(get_skill)', 'skill', at); return; }
   if (tool === SUBAGENT_TOOL) { for (const t of subagentTargets(u.rawInput ?? {}, { nameIsAgent: isV3Call(u) })) if (t !== '(unnamed)') add(u.toolCallId, t, 'agent', at); return; }
-  if (WRITE_TOOLS.has(tool)) write(at);
+  if (WRITE_TOOLS.has(tool) || (tool === 'execute_bash' && shellWrites(mcpInputOf(u.rawInput ?? {})?.command).length)) write(at);
 }
 
 // shortcut: the skills-server readers stay in runner/lib/skills.js (kiroCalls, kiroFirstDecision) because they share

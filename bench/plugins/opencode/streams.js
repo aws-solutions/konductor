@@ -43,8 +43,9 @@ function firstDecision(events) {
   return { kind: 'none', name: null };
 }
 
-// File-writing tools (load-check.js).
+// File-writing tools (load-check.js); a bash call that writes a workspace file counts too (shell-writes.js, D-372).
 const WRITE_TOOLS = new Set(['write', 'edit', 'patch']);
+const { shellWrites } = require('../../sdk').shellWrites;
 
 /** One event for load-check.js loadOrderOf: the skill and task tools, a file write, an errored call. */
 function loadOrderEvent(ev, at, { add, fail, write }) {
@@ -52,7 +53,7 @@ function loadOrderEvent(ev, at, { add, fail, write }) {
   if (!p) return;
   if (p.tool === 'skill') add(p.callID, p.state?.input?.name ?? p.state?.input?.skill_name, 'skill', at);
   else if (p.tool === 'task') add(p.callID, p.state?.input?.subagent_type, 'agent', at);
-  else if (WRITE_TOOLS.has(p.tool)) write(at);
+  else if (WRITE_TOOLS.has(p.tool) || (p.tool === 'bash' && shellWrites(p.state?.input?.command).length)) write(at);
   if (p.state?.status === 'error') fail(p.callID);
 }
 

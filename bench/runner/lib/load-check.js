@@ -7,8 +7,8 @@
 // file adds the order, the agents and the first write.
 
 // The run's harness reads its own events (`streams.loadOrderEvent`); loaded at call time through harness/streams.js.
-// shortcut: a file written by a shell command (`cat > f`, `sed -i`) is not seen as a write, so firstWriteAt can be
-// late on a run that writes only through the shell; upgrade when such runs show up in the load-check table.
+// A shell call that writes a workspace file (`cat > f`, `sed -i`, a python3 heredoc's open(p,'w'); shell-writes.js) is a
+// write too (D-372).
 const { streamsOf } = require('./harness/streams.js');
 const { fairMustLoad } = require('./load-fairness.js');
 

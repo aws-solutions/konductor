@@ -6,8 +6,9 @@
 
 const parse = require('./parse.js');
 
-// File-writing tools; shortcut: a file written by a shell command is not seen (load-check.js).
+// File-writing tools; a Bash call that writes a workspace file counts too (shell-writes.js, D-372).
 const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
+const { shellWrites } = require('../../sdk').shellWrites;
 const SKILL_FILE = /(?:^|\/)([^/]+)\/SKILL\.md$/;
 
 /** One event for load-check.js loadOrderOf: the Skill tool, a SKILL.md read, a subagent tool, a file write, a failed result. */
@@ -18,7 +19,7 @@ function loadOrderEvent(ev, at, { add, fail, write }) {
       if (b.name === 'Skill') add(b.id, b.input?.skill ?? b.input?.name, 'skill', at);
       else if (b.name === 'Read' && SKILL_FILE.test(String(b.input?.file_path ?? ''))) add(b.id, SKILL_FILE.exec(b.input.file_path)[1], 'skill', at);
       else if (parse.SUBAGENT_TOOLS.has(b.name)) add(b.id, b.input?.subagent_type, 'agent', at);
-      else if (WRITE_TOOLS.has(b.name)) write(at);
+      else if (WRITE_TOOLS.has(b.name) || (b.name === 'Bash' && shellWrites(b.input?.command).length)) write(at);
     } else if (ev.type === 'user' && b?.type === 'tool_result' && b.is_error) fail(b.tool_use_id);
   }
 }

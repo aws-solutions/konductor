@@ -59,6 +59,7 @@ module.exports = Object.freeze({
     'normalizeAgentModels', 'prepareArm', 'readyMatches', 'removeAuthCopy', 'run', 'runKonductor', 'sha256File', 'synthArm', 'versionOf',
   ]),
   scrub: part('runner/lib/scrub.js', ['secretLiterals']),
+  shellWrites: part('runner/lib/shell-writes.js', ['shellWrites']),
   skills: part('runner/lib/skills.js', ['captureSkills', 'claudeSkillInfo', 'has', 'kiroCalls', 'kiroFirstDecision', 'kiroSkillInfo', 'opencodeSkillInfo']),
   startup: part('runner/lib/startup.js', ['installedSkills']),
   stream: part('runner/lib/stream.js', [

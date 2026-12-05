@@ -40,6 +40,23 @@ test('Kiro: the order puts loads and agents at their stream index and finds the 
   ]);
 });
 
+// D-372: the #427 t8 runs wrote code only through the shell; the first such call is the first write.
+test('a write made through the shell is the first write: a python3 heredoc or cat > on Kiro, Bash on Claude Code, bash on OpenCode', () => {
+  const py = "cd /r/work && python3 - <<'E'\np='src/a.js'\nopen(p,'w').write('x')\nE";
+  const kiro = (cmd) => [
+    call('l', 'execute_bash', { command: 'ls src && cat README.md' }, null), done('l', { items: [] }),
+    call('a', 'get_skill', { name: 'backend-review' }), done('a', body('backend-review')),
+    call('x', 'execute_bash', { command: cmd }, null), done('x', { items: [] }),
+  ];
+  assert.equal(loadOrderOf(kiro(py), 'kiro-cli').firstWriteAt, 4, 'a read-only shell call is not a write');
+  assert.equal(loadOrderOf(kiro("cat > src/b.js <<'E'\nx\nE"), 'kiro-cli').firstWriteAt, 4);
+  assert.equal(loadOrderOf(kiro('npm test'), 'kiro-cli').firstWriteAt, null);
+  const cc = [{ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'b1', name: 'Bash', input: { command: py } }] } }];
+  assert.equal(loadOrderOf(cc, 'claude-code').firstWriteAt, 0);
+  const oc = [{ type: 'tool_use', part: { tool: 'bash', callID: 'o1', state: { input: { command: 'sed -i s/a/b/ src/a.js' } } } }];
+  assert.equal(loadOrderOf(oc, 'opencode').firstWriteAt, 0);
+});
+
 test('the load check reports what loaded before the first write, needed units and false loads', () => {
   const lc = loadCheckOf({ order: loadOrderOf(kiroStream, 'kiro-cli'), extraction: extractSkills(kiroStream, 'kiro-cli'), task: task({ loadCheck: { mustLoad: ['backend-review', 'frontend-review', 'k-plan'], mustNotLoad: ['frontend-review', 'missing-one'] } }), arm: { vanilla: false } });
   assert.equal(lc.source, 'loadCheck');
