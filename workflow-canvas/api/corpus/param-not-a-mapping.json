@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "WRONG_TYPE",
+      "column": 10,
+      "end_column": 11,
+      "end_line": 7,
+      "file": "param-not-a-mapping.yml",
+      "line": 7,
+      "path": "params.topic",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

@@ -1,0 +1,9 @@
+format: konductor/1
+name: reference-findings-capped
+version: 0.1.0
+intent:
+  outcome: Say hello
+stages:
+  - name: write
+    agent: k-developer
+    prompt: Say {a.b0} {a.b1} {a.b2} {a.b3} {a.b4} {a.b5} {a.b6} {a.b7} {a.b8} {a.b9} {a.b10} {a.b11} {a.b12} {a.b13} {a.b14} {a.b15} {a.b16} {a.b17} {a.b18} {a.b19} {a.b20}

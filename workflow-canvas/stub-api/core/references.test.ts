@@ -1,13 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Checks how references are read out of a text and placed in its source. */
 import { describe, expect, it } from 'vitest';
-import { isRunReference, offsetInSource, referencesIn } from './references.ts';
+import {
+  isRunReference,
+  placeInSource,
+  referencesIn,
+  scanReferences,
+} from './references.ts';
 
 describe('referencesIn', () => {
   it('reads the scope, the name and where each one starts', () => {
     expect(referencesIn('Write {run.topic} to {plan.design}.')).toEqual([
-      { scope: 'run', name: 'topic', text: '{run.topic}', at: 6 },
-      { scope: 'plan', name: 'design', text: '{plan.design}', at: 21 },
+      { scope: 'run', name: 'topic', text: '{run.topic}', at: 6, ordinal: 0 },
+      {
+        scope: 'plan',
+        name: 'design',
+        text: '{plan.design}',
+        at: 21,
+        ordinal: 1,
+      },
     ]);
   });
 
@@ -37,17 +48,50 @@ describe('referencesIn', () => {
   });
 });
 
-describe('offsetInSource', () => {
-  const reference = referencesIn('{a.b}')[0]!;
-
-  it('finds the first one, then the next one of the same text', () => {
-    const source = '"{a.b} and {a.b}"';
-    expect(offsetInSource(source, reference, 0)).toBe(1);
-    expect(offsetInSource(source, reference, 1)).toBe(11);
+describe('the escape', () => {
+  it.each([
+    [0, true],
+    [1, false],
+    [2, true],
+    [3, false],
+    [4, true],
+    [5, false],
+  ])('after %i backslashes the reference is read: %s', (count, read) => {
+    const text = `${'\\'.repeat(count)}{run.x}`;
+    expect(referencesIn(text).length).toBe(read ? 1 : 0);
+    expect(scanReferences(text).total).toBe(1);
   });
 
-  it('has no offset for a reference the source does not spell out', () => {
-    expect(offsetInSource('"\\x7ba.b}"', reference, 0)).toBeUndefined();
-    expect(offsetInSource('"{a.b}"', reference, 1)).toBeUndefined();
+  it('counts an escaped match in the place of the ones after it', () => {
+    const { references, total } = scanReferences(
+      '\\{a.b} {c.d} \\\\{e.f} {g.h}',
+    );
+    expect(references.map((one) => [one.name, one.ordinal])).toEqual([
+      ['d', 1],
+      ['f', 2],
+      ['h', 3],
+    ]);
+    expect(total).toBe(4);
+  });
+
+  it('leaves a backslash that is not before a reference alone', () => {
+    expect(scanReferences('\\{1.5} a\\b \\').total).toBe(0);
+  });
+});
+
+describe('placeInSource', () => {
+  it('finds the match with the same place as the reference', () => {
+    const source = '"{a.b} and {a.b}"';
+    expect(placeInSource(source, 0, 2)).toBe(1);
+    expect(placeInSource(source, 1, 2)).toBe(11);
+  });
+
+  it('counts an escaped match in the source too', () => {
+    expect(placeInSource('\\{a.b} {c.d}', 1, 2)).toBe(7);
+  });
+
+  it('has no place for a reference the source does not spell out', () => {
+    expect(placeInSource('"\\x7ba.b}"', 0, 1)).toBeUndefined();
+    expect(placeInSource('"{a.b}"', 1, 2)).toBeUndefined();
   });
 });

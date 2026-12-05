@@ -6,18 +6,18 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::check_data::{template_of, Pending, Place, StageInfo};
 use crate::diagnostic::{Code, Diagnostic};
 use crate::json::Json;
 use crate::keys::{
     display_path, honored_names, is_stage_kind, status, KeyStatus, Slice, BUILD_SLICE,
-    INTENT_STRING_FORM, TEMPLATE_REFERENCE_SLICE,
+    INTENT_STRING_FORM,
 };
 use crate::limits::{MAX_OUTCOME_CHARS, MAX_PROMPT_CHARS, MAX_STAGES, MIN_STAGES};
-use crate::model::{Check, Intent, Param, Stage, Workflow};
+use crate::model::{Check, Intent, Stage, Workflow};
 use crate::report::{quote, to_diagnostics, Problem, Seg, Span};
 use crate::rules::{
-    code_points, decode_file, is_name, is_reserved_stage_name, is_semver, path_problem,
-    template_references, NAME_RULE,
+    code_points, decode_file, is_name, is_reserved_stage_name, is_semver, path_problem, NAME_RULE,
 };
 use crate::source::WorkflowSource;
 use crate::source_map::SourceMap;
@@ -87,6 +87,8 @@ pub fn check_text(name: &str, text: &str, source: &dyn WorkflowSource) -> Checke
         problems: loaded.problems,
         stage_names: Vec::new(),
         check_ids: BTreeSet::new(),
+        declared_params: BTreeSet::new(),
+        stage_infos: Vec::new(),
         prompt_bytes: BTreeMap::new(),
         prompt_reads: BTreeMap::new(),
     };
@@ -157,19 +159,19 @@ fn stage_names(root: &Map) -> Vec<Option<String>> {
         .collect()
 }
 
-/// The most template-reference findings given for one inline prompt. A prompt can hold thousands, and the first few
-/// say it. A prompt file gets one finding with the count, because its text has no positions in the report.
-const MAX_REFERENCE_FINDINGS: usize = 20;
-
-struct Checker<'a> {
+pub(crate) struct Checker<'a> {
     name: &'a str,
     // The workflow text, to find where a match inside a value lies.
-    text: &'a str,
+    pub(crate) text: &'a str,
     source: &'a dyn WorkflowSource,
     build: Slice,
-    problems: Vec<Problem>,
+    pub(crate) problems: Vec<Problem>,
     stage_names: Vec<Option<String>>,
     check_ids: BTreeSet<String>,
+    // The names of the params the file declares, for the references of the prompts.
+    pub(crate) declared_params: BTreeSet<String>,
+    // What the references of each stage need, to be checked once every stage is read.
+    pub(crate) stage_infos: Vec<StageInfo>,
     // The bytes of each prompt file as read, for the trust hash.
     prompt_bytes: BTreeMap<String, Vec<u8>>,
     // What the source gave for each prompt file, the first time it was asked. Two stages that name one file get the
@@ -177,7 +179,7 @@ struct Checker<'a> {
     prompt_reads: BTreeMap<String, Option<String>>,
 }
 
-fn child(path: &[Seg], key: &str) -> Vec<Seg> {
+pub(crate) fn child(path: &[Seg], key: &str) -> Vec<Seg> {
     let mut out = path.to_vec();
     out.push(Seg::Key(key.to_string()));
     out
@@ -190,13 +192,19 @@ fn child_index(path: &[Seg], index: usize) -> Vec<Seg> {
 }
 
 impl<'a> Checker<'a> {
-    fn report(&mut self, code: Code, path: &[Seg], span: Span, message: impl Into<String>) {
+    pub(crate) fn report(
+        &mut self,
+        code: Code,
+        path: &[Seg],
+        span: Span,
+        message: impl Into<String>,
+    ) {
         self.problems.push(Problem::new(code, path, span, message));
     }
 
     /// The first entry of each key that this build honors. A repeated key is already a `DUPLICATE_KEY`, and the check
     /// goes on as if it were not there. A key of a later slice and a key that no slice plans are reported here.
-    fn entries<'n>(
+    pub(crate) fn entries<'n>(
         &mut self,
         map: &'n Map,
         path: &[Seg],
@@ -257,7 +265,7 @@ impl<'a> Checker<'a> {
     }
 
     /// The string value of an entry, or `None` after a `WRONG_TYPE`.
-    fn string_of<'n>(&mut self, entry: &'n Entry, path: &[Seg]) -> Option<&'n str> {
+    pub(crate) fn string_of<'n>(&mut self, entry: &'n Entry, path: &[Seg]) -> Option<&'n str> {
         if let Node::Scalar(scalar) = &entry.value {
             if scalar.is_string() {
                 return Some(&scalar.text);
@@ -296,7 +304,7 @@ impl<'a> Checker<'a> {
     }
 
     /// A string that follows the path rules, or `None` after a report.
-    fn path_of<'n>(&mut self, entry: &'n Entry, path: &[Seg]) -> Option<&'n str> {
+    pub(crate) fn path_of<'n>(&mut self, entry: &'n Entry, path: &[Seg]) -> Option<&'n str> {
         let text = self.string_of(entry, path)?;
         match path_problem(text) {
             None => Some(text),
@@ -318,7 +326,7 @@ impl<'a> Checker<'a> {
         let name = self.read_workflow_name(top.get("name").copied());
         let version = self.read_version(top.get("version").copied(), root);
         let intent = self.read_intent(top.get("intent").copied(), root);
-        let goal = self.read_params(top.get("params").copied());
+        let params = self.read_all_params(top.get("params").copied());
         let stages = self.read_stages(top.get("stages").copied(), root);
         if !self.problems.is_empty() {
             return None;
@@ -328,7 +336,7 @@ impl<'a> Checker<'a> {
             name: name?,
             version: version?,
             intent: intent?,
-            params: BTreeMap::from([("goal".to_string(), goal?)]),
+            params: params?,
             stages: stages?,
         })
     }
@@ -559,52 +567,6 @@ impl<'a> Checker<'a> {
         Some(text.to_string())
     }
 
-    /// Reads `params` and returns the `goal` param, which every workflow has.
-    fn read_params(&mut self, entry: Option<&Entry>) -> Option<Param> {
-        let Some(entry) = entry else {
-            return Some(Param::default());
-        };
-        let at = child(&[], "params");
-        let Node::Map(map) = &entry.value else {
-            let message = if matches!(entry.value, Node::Seq(_)) {
-                "`params` must be a mapping of names to params. A list of names is planned, not supported yet."
-            } else {
-                "`params` must be a mapping of names to params."
-            };
-            self.report(Code::WrongType, &at, entry.value_span(), message);
-            return None;
-        };
-        let entries = self.entries(map, &at, "params.");
-        let Some(goal) = entries.get("goal") else {
-            return Some(Param::default());
-        };
-        let goal_at = child(&at, "goal");
-        let Node::Map(goal_map) = &goal.value else {
-            self.report(
-                Code::WrongType,
-                &goal_at,
-                goal.value_span(),
-                "`goal` must be a mapping.",
-            );
-            return None;
-        };
-        let fields = self.entries(goal_map, &goal_at, "params.goal.");
-        let mut param = Param::default();
-        let mut complete = true;
-        for (key, slot) in [
-            ("description", &mut param.description),
-            ("default", &mut param.default),
-        ] {
-            if let Some(field) = fields.get(key) {
-                match self.string_of(field, &child(&goal_at, key)) {
-                    Some(text) => *slot = Some(text.to_string()),
-                    None => complete = false,
-                }
-            }
-        }
-        complete.then_some(param)
-    }
-
     fn read_stages(&mut self, entry: Option<&Entry>, root: &Map) -> Option<Vec<Stage>> {
         let Some(entry) = entry else {
             self.missing(root, &[], "stages", None);
@@ -641,6 +603,7 @@ impl<'a> Checker<'a> {
                 None => complete = false,
             }
         }
+        self.check_references();
         complete.then_some(stages)
     }
 
@@ -677,10 +640,18 @@ impl<'a> Checker<'a> {
             .get("outcome")
             .map(|entry| self.read_outcome(entry, &child(at, "outcome")));
 
+        let mut references: Option<Pending> = None;
         let inline = entries.get("prompt").map(|entry| {
             let prompt_at = child(at, "prompt");
             let text = self.text_of(entry, &prompt_at, MAX_PROMPT_CHARS)?;
-            self.reject_inline_references(text, entry, &prompt_at);
+            if !self.nul_free(text, entry.value_span(), &prompt_at, "`prompt`") {
+                return None;
+            }
+            references = template_of(text).map(|template| Pending {
+                template,
+                at: prompt_at,
+                place: Place::Inline(entry.value_span()),
+            });
             Some(text.to_string())
         });
         let file = entries.get("prompt_file").map(|entry| {
@@ -692,8 +663,27 @@ impl<'a> Checker<'a> {
                     return None;
                 }
                 let text = self.read_prompt_file(path, entry, &file_at)?;
+                references = template_of(&text).map(|template| Pending {
+                    template,
+                    at: file_at.clone(),
+                    place: Place::File(entry.value_span()),
+                });
                 Some((path.to_string(), text))
             })
+        });
+
+        let outputs = entries
+            .get("outputs")
+            .map(|entry| self.read_outputs(entry, at));
+        let declared: BTreeSet<String> = match &outputs {
+            Some(Some(list)) => list.iter().map(|(name, _)| name.clone()).collect(),
+            _ => BTreeSet::new(),
+        };
+        let template = references.as_ref().map(|pending| pending.template.clone());
+        self.stage_infos.push(StageInfo {
+            name: name.clone(),
+            outputs: declared,
+            references,
         });
 
         let (prompt, prompt_file, prompt_ok) = match (inline, file) {
@@ -704,7 +694,7 @@ impl<'a> Checker<'a> {
             (None, None) => (None, None, true),
         };
 
-        if !prompt_ok || matches!(outcome, Some(None)) {
+        if !prompt_ok || matches!(outcome, Some(None)) || matches!(outputs, Some(None)) {
             return None;
         }
         Some(Stage {
@@ -713,8 +703,8 @@ impl<'a> Checker<'a> {
             outcome: outcome.flatten(),
             prompt,
             prompt_file,
-            template: None,
-            outputs: Vec::new(),
+            template,
+            outputs: outputs.flatten().unwrap_or_default(),
         })
     }
 
@@ -763,56 +753,15 @@ impl<'a> Checker<'a> {
             self.report(Code::InvalidValue, at, entry.value_span(), message);
             return None;
         }
-        let count = template_references(&text).len();
-        if count > 0 {
-            // One finding at the `prompt_file` value: the text of the file has no positions in the report, so
-            // repeating it for each match would add nothing.
-            let found = match count {
-                1 => "a template reference".to_string(),
-                n => format!("{n} template references"),
-            };
-            let message = format!(
-                "The text of the file named by `prompt_file` has {found} in braces. References are not supported \
-                 yet."
-            );
-            self.report_reference(entry.value_span(), at, message);
+        if !self.nul_free(
+            &text,
+            entry.value_span(),
+            at,
+            "The text of the file named by `prompt_file`",
+        ) {
+            return None;
         }
         Some(text)
-    }
-
-    /// Rejects template references in the inline prompt, at each match in the file. If the match is not visible in the
-    /// source (the braces are written as an escape), the position is the whole value.
-    fn reject_inline_references(&mut self, decoded: &str, entry: &Entry, at: &[Seg]) {
-        if template_references(decoded).is_empty() {
-            return;
-        }
-        let value = entry.value_span();
-        let raw = self.text.get(value.start..value.end).unwrap_or("");
-        let mut spans: Vec<Span> = template_references(raw)
-            .into_iter()
-            .map(|r| Span::new(value.start + r.start, value.start + r.end))
-            .collect();
-        if spans.is_empty() {
-            spans.push(value);
-        }
-        self.report_references(&spans, at, "`prompt`");
-    }
-
-    /// Until slice 2 defines references and their escape, text that looks like one is refused, so an accepted file
-    /// keeps its meaning. Any other brace stays literal.
-    fn report_references(&mut self, spans: &[Span], at: &[Seg], what: &str) {
-        for span in spans.iter().take(MAX_REFERENCE_FINDINGS) {
-            let message = format!(
-                "{what} has a template reference in braces. References are not supported yet."
-            );
-            self.report_reference(*span, at, message);
-        }
-    }
-
-    fn report_reference(&mut self, span: Span, at: &[Seg], message: String) {
-        let problem = Problem::new(Code::NotSupportedByThisBuild, at, span, message)
-            .with_slice(TEMPLATE_REFERENCE_SLICE);
-        self.problems.push(problem);
     }
 }
 

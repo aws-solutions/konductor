@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "INVALID_VALUE",
+      "column": 35,
+      "end_column": 45,
+      "end_line": 9,
+      "file": "escape-single-escaped-first.yml",
+      "line": 9,
+      "path": "stages.write.prompt",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}
