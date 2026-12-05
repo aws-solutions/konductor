@@ -755,3 +755,26 @@ test('report.runByRun: each arm\'s runs with its readAgainst runs, pooled, with 
   assert.match(r, /\| t8-bug-retry-storm \| konductor-adaptive-v5q \| 3 \| 90 \| 2 of 3 \| 90 T, 100 C, 80 T \|/);
   assert.match(r, /\| t8-bug-retry-storm \| pr427 \| 3 \| 100 \| 2 of 2 \| 100 T, 100 T, 100 - \|/);
 });
+
+// ---- skillpr-433-iam (Fable 2026-12-05, pr433-pair-verdict-fable-2026-12-05.md): the 4 plain IAM requests of skillpr-433-pair ----
+
+test('skillpr-433-iam: the 4 IAM requests of skillpr-433-pair, 3 runs a request and arm, 24 runs, on trigger-iac, cap 50 at start, every run starts', () => {
+  const m = load('skillpr-433-iam'); const old = load('skillpr-433-pair');
+  assert.equal(cells(m).length, 24);
+  const tasks = ['file-0', 'file-1', 'files-4', 'cdk-2'].map((k) => `trg-skill-policy-validation-pair-iam-${k}`);
+  assert.deepEqual(new Set(m.cells.map((c) => c.task)), new Set(tasks), 'the three dead requests (cdk-3, enc-5, public-8) and the stack checks are out');
+  assert.ok(m.cells.every((c) => c.selection === 'policy-validation' && c.pairWith === 'infra-validation' && c.runs === 3 && c.mean === 1.5));
+  assert.deepEqual([...new Set(m.cells.map((c) => c.arm))], ['konductor-adaptive-v5q', 'skillpr-433']);
+  assert.equal(m.cap, 50); assert.equal(m.capAtStart, true);
+  assert.match(ctxScript(), /^ {2}skillpr-433-iam\) CAP_MAX=50 ;;/m);
+  assert.deepEqual(after(m), []);
+  for (const k of ['base', 'selectionSets', 'forecastFactor', 'order']) assert.deepEqual(m[k], old[k], k);
+  assert.equal(m.earlyStopFloor, 1.8, 'Fable: worst 1.8 a run');
+  assert.equal(forecast(m).expected, 36); assert.ok(forecast(m).withFactor <= m.cap, JSON.stringify(forecast(m)));
+  const l = lastRunCap(m);
+  assert.ok(l.cap <= m.cap, `the last run starts: ${JSON.stringify(l)}`);
+  assert.equal(m.arms[0].name, 'skillpr-433'); assert.equal(m.arms[0].with, 'v5q');
+  assert.match(m.arms[0].draft, /^4e41122a6[0-9a-f]{31}$/); assert.equal(m.arms[0].branch, 'crew/mate/skillpr-arm-433-iam');
+  assert.notEqual(m.folder, old.folder);
+  assert.match(m._comment, /7 of 10/, 'the manifest says why the absolute bar is dropped');
+});
