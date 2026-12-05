@@ -37,6 +37,19 @@ test('a run stopped at --max-tool-calls exits 0, is no infra failure and is book
   } finally { fs.rmSync(s.root, { recursive: true, force: true }); }
 });
 
+test('an early stop is booked at the larger of its credit-watch reading and --censored-floor (the set\'s largest finished run; Fable 2026-12-05)', () => {
+  const s = cliSetup({ toolCalls: READS, creditSplit: [0.6, 1.64], contextUsage: [1], hangAfterContext: true });
+  try {
+    const r = runCli(s, [...ARGS, '--censored-floor', '2.3']);
+    assert.equal(r.status, 0, r.stderr);
+    const res = readJson(path.join(s.out, 'vanilla', 't1', '1', 'result.json'));
+    assert.equal(res.creditMeasured, 1.64);
+    assert.equal(res.creditsCharged, 2.3);
+    assert.deepEqual(ledgerOf(s.out).map((e) => [e.charged, e.measured]), [[2.3, 1.64]]);
+    assert.equal(require('../lib/credit-ledger.js').sumLedgers(s.out).credits, 2.3);
+  } finally { fs.rmSync(s.root, { recursive: true, force: true }); }
+});
+
 test('an early stop with no creditSplit is booked at the censored floor, as before', () => {
   const s = cliSetup({ toolCalls: READS, contextUsage: [1], hangAfterContext: true });
   try {

@@ -38,7 +38,7 @@ const fs = require('fs'); const path = require('path');
 const [cmd, ...rest] = process.argv.slice(2);
 const opt = (k) => { const i = rest.indexOf('--' + k); return i < 0 ? null : rest[i + 1]; };
 const held = (f) => !!f && require('child_process').spawnSync('flock', ['-n', f, 'true']).status !== 0;
-fs.appendFileSync(process.env.CALLS, `${cmd} qheld=${held(process.env.QLOCK) ? 'yes' : 'no'} oheld=${held(process.env.OLOCK) ? 'yes' : 'no'} suite=${opt('suite')} tasks=${opt('tasks')} arms=${opt('arms')} off=${opt('replicate-offset')} seed=${opt('seed')} timeout=${opt('timeout-sec')} limit=${opt('run-credit-limit')} mode=${opt('run-credit-limit-mode')} kiro=${opt('kiro-bin')} extra=${opt('extra-tasks')} stopon=${opt('stop-on')} mtc=${opt('max-tool-calls')} skill=${opt('skill')}\n`);
+fs.appendFileSync(process.env.CALLS, `${cmd} qheld=${held(process.env.QLOCK) ? 'yes' : 'no'} oheld=${held(process.env.OLOCK) ? 'yes' : 'no'} suite=${opt('suite')} tasks=${opt('tasks')} arms=${opt('arms')} off=${opt('replicate-offset')} seed=${opt('seed')} timeout=${opt('timeout-sec')} limit=${opt('run-credit-limit')} mode=${opt('run-credit-limit-mode')} kiro=${opt('kiro-bin')} extra=${opt('extra-tasks')} stopon=${opt('stop-on')} mtc=${opt('max-tool-calls')} floor=${opt('censored-floor')} skill=${opt('skill')}\n`);
 if (cmd === 'cap' && rest[0] === 'select') {
   // cap select --write-tasks DIR: one task file per id in FAKE_SEL_TASKS
   const dir = opt('write-tasks'); fs.mkdirSync(dir, { recursive: true });
@@ -205,7 +205,7 @@ ok
 #     a cell whose task the folder lacks stops before any run
 SEL1=trg-skill-s-s-sel-load-0; SEL2=trg-skill-s-s-sel-none-1
 cat > "$T/manifest4.json" <<EOF
-{ "study": "stub4", "cap": 200, "runLimit": 10, "runFloor": 11, "forecastFactor": 1, "stopAfter": 2, "stopPoints": 10, "driftPoints": 10,
+{ "study": "stub4", "cap": 200, "runLimit": 10, "runFloor": 11, "earlyStopFloor": 2.3, "forecastFactor": 1, "stopAfter": 2, "stopPoints": 10, "driftPoints": 10,
   "base": { "arm": "konductor-adaptive-v5q", "vanilla": "vanilla", "variantHash": "$HASH", "benchSha": "040d3a11421bec977b8df348076ec448505cbb16" },
   "arms": [ { "name": "ctx-a", "with": "v5q", "draft": "aaaa" } ],
   "cells": [ { "arm": "konductor-adaptive-v5q", "task": "$SEL1", "runs": 1, "mean": 2, "selection": "s" }, { "arm": "ctx-a", "task": "$SEL1", "runs": 1, "mean": 2, "selection": "s" },
@@ -216,7 +216,7 @@ fresh; MAN_T=$T/manifest4.json FAKE_SEL_TASKS=$SEL1,$SEL2 run --plan || fail "se
 grep -q "selection tasks: s in $CT/selection-tasks/s" "$T/out" && [ -s "$CT/selection-tasks/s/$SEL1.json" ] && [ "$(nruns)" = 0 ] || fail "selection plan: $(grep selection "$T/out")"
 grep -q '^cap qheld=no .* skill=s$' "$CALLS" || fail "cap select call: $(cat "$CALLS")"
 : > "$CALLS"; MAN_T=$T/manifest4.json FAKE_LOAD='{"ctx-a":["s"]}' FAKE_CREDITS=1.5 run --foreground || fail "selection run exit: $(tail -3 "$T/out")"
-[ "$(nruns)" = 4 ] && [ "$(grep -c "^run .* extra=$CT/selection-tasks/s stopon=first-load mtc=4 " "$CALLS")" = 4 ] && ! grep -q '^cap ' "$CALLS" || fail "selection runs: $(cat "$CALLS")"
+[ "$(nruns)" = 4 ] && [ "$(grep -c "^run .* extra=$CT/selection-tasks/s stopon=first-load mtc=4 floor=2.3 " "$CALLS")" = 4 ] && ! grep -q '^cap ' "$CALLS" || fail "selection runs: $(cat "$CALLS")"
 grep -q '| s | s-sel-load-0 | load | ctx-a | yes | - | 1.5 |' "$CT/report/report.md" && grep -q '| konductor-adaptive-v5q | 0 of 1 | 1 of 1 | 1.5 |' "$CT/report/report.md" || fail "selection report: $(cat "$CT/report/report.md")"
 fresh; MAN_T=$T/manifest4.json FAKE_SEL_TASKS=$SEL1 run --foreground; [ $? = 1 ] && grep -q "no selection task $SEL2" "$T/out" && [ "$(nruns)" = 0 ] || fail "missing selection task: $(tail -2 "$T/out")"
 ok

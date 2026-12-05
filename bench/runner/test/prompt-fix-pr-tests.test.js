@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { tmp } = require('./helpers.js');
-const { cells, forecast, after, testFirst, rulesCheck, baseline, report, selectionOf, selectionSkills, fitGate, pilotReport, stopWhy, sessionEvents, docShape, withOptional, futilityWhy } = require('../../ops/prompt-fixes/ctxtest.js');
+const { cells, forecast, after, testFirst, rulesCheck, baseline, report, selectionOf, selectionSkills, fitGate, pilotReport, stopWhy, sessionEvents, docShape, withOptional, futilityWhy, earlyFloor } = require('../../ops/prompt-fixes/ctxtest.js');
 const { writeTasks } = require('../../cap/selection.js');
 
 const load = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../suites', `${n}.manifest.json`), 'utf8'));
@@ -479,7 +479,21 @@ test('skillpr-433-retest: the same 80 runs on trigger-docs, after skillpr-436, c
   assert.equal(r.capAtStart, true); assert.equal(r.cap, 184);
   assert.equal(r.fitGate, undefined, 'priced from the full run, not the pilot');
   assert.equal(r.runLimit, 15); assert.equal(r.runFloor, 16.5);
+  assert.equal(r.earlyStopFloor, 2.3, 'an early stop counts at least the price meter\'s 2.3 a run (Fable 2026-12-05)');
   const f = forecast(r);
   assert.ok(f.expected >= 90 && f.expected <= 110, `expected ${f.expected}`);
   assert.ok(f.withFactor <= r.cap);
+});
+
+test('earlyFloor: the plan\'s earlyStopFloor, or the set\'s largest finished run when larger; none without the field; early stops are not finished runs', () => {
+  const runs = tmp();
+  const put = (n, r) => { const d = path.join(runs, `t${n}`, 'a', 'r1', 'a', `t${n}`, '1'); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'result.json'), JSON.stringify(r)); };
+  const m = { earlyStopFloor: 2.3, cells: [] };
+  assert.equal(earlyFloor(runs, m), 2.3);
+  put(1, { credits: 1.9, creditsCensored: false });
+  put(2, { credits: null, creditsCensored: true, creditsCharged: 9 });
+  assert.equal(earlyFloor(runs, m), 2.3, 'a finished 1.9 and an early stop do not raise it');
+  put(3, { credits: 3.1, creditsCensored: false });
+  assert.equal(earlyFloor(runs, m), 3.1);
+  assert.equal(earlyFloor(runs, { cells: [] }), null, 'a plan without earlyStopFloor keeps the runner default');
 });

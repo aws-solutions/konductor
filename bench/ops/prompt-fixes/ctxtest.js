@@ -27,6 +27,8 @@
 //   node ctxtest.js selection TASK               the skill of a selection cell's task (its frozen selection request), or "-"
 //   node ctxtest.js selection-skills             the skills whose selection tasks the test writes (cap select --write-tasks)
 //   node ctxtest.js selection-cells              one "task skill" line per selection task
+//   node ctxtest.js early-floor RUNS             a plan with earlyStopFloor: the --censored-floor of the next run (that floor or the
+//                                                largest finished run under RUNS, the larger), else "-"
 // RUNS is the test's runs folder (RUNS/TASK/ARM/rN); BASE is the frozen v5q folder (plan.json, runs/V5Q/TASK/ARM/rN).
 
 const fs = require('node:fs');
@@ -178,6 +180,17 @@ const readFolder = (e) => path.join(e.folder ?? planNamed(e.test).folder, ...(e.
  */
 const gateOf = (m) => (m.fitGate && m.fitGate.from ? planNamed(m.fitGate.from).fitGate : m.fitGate);
 /** The pilot's report a fit gate reads: where run-ctx-test.sh writes it, the pilot plan's folder + report/report.md. */
+/**
+ * The --censored-floor of a plan with `earlyStopFloor` (selection tests, Fable 2026-12-05): the larger of that floor (the price
+ * meter's measured price a run) and the largest finished run (metered, not censored) under RUNS, so an early stop counts at
+ * least that much; null for a plan without the field (the runner's default). A lower bound for short runs, not for long ones.
+ */
+function earlyFloor(runs, m = M()) {
+  if (typeof m.earlyStopFloor !== 'number') return null;
+  const done = results(runs).map((f) => JSON.parse(fs.readFileSync(f, 'utf8'))).filter((r) => !r.creditsCensored && typeof r.credits === 'number').map((r) => r.credits);
+  return Math.max(m.earlyStopFloor, ...done);
+}
+
 const pilotReport = (m) => { const g = gateOf(m); return path.join(g.pilotFolder ?? planNamed(g.pilot).folder, 'report', 'report.md'); };
 
 function fitGate(m = M()) {
@@ -638,6 +651,7 @@ function main(argv) {
   else if (cmd === 'rules-check' && a.length === 2) { const x = rulesCheck(a[0], a[1], m); if (x) console.log(x); }
   else if (cmd === 'fit-gate' && a.length === 0) { const g = fitGate(m); console.log(g.line); return g.fits ? 0 : 1; }
   else if (cmd === 'selection' && a.length === 1) console.log(selectionOf(a[0], m));
+  else if (cmd === 'early-floor' && a.length === 1) console.log(earlyFloor(a[0], m) ?? '-');
   else if (cmd === 'selection-skills' && a.length === 0) for (const s of selectionSkills(m)) console.log(s);
   else if (cmd === 'selection-cells' && a.length === 0) for (const t of new Set(m.cells.filter((c) => c.selection).map((c) => `${c.task} ${c.selection}`))) console.log(t);
   else { console.error('usage: ctxtest.js cells | limits | arms | forecast | remaining RUNS | timeout TASK | freeze DIR NAME ARM HASH BENCH KSHA DRAFT | spec CT BASE NAME | check CT BASE | baseline R | stop RUNS BASE TASK ARM | drift RUNS BASE | report RUNS BASE R | selection TASK | selection-skills | selection-cells'); return 64; }
@@ -646,4 +660,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { fitGate, pilotReport, sessionEvents, writesOf, writersOf, docShape, withOptional, futilityWhy, selectionOf, selectionSkills, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report };
+module.exports = { earlyFloor, fitGate, pilotReport, sessionEvents, writesOf, writersOf, docShape, withOptional, futilityWhy, selectionOf, selectionSkills, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report };

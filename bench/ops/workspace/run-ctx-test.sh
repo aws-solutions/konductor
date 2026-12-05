@@ -190,7 +190,7 @@ ctx_checks() {
 
 # ctx_run TASK ARM REP: one paid run into $RUNS/TASK/ARM/rREP after the checks and the spend check.
 ctx_run() {
-  local task=$1 arm=$2 rep=$3 U here unknown left need lim floor cap tmo spec rc=0 why sel
+  local task=$1 arm=$2 rep=$3 U here unknown left need lim floor cap tmo spec rc=0 why sel ef
   local -a A=()
   U=$RUNS/$task/$arm/r$rep
   [ -e "$U.done" ] && return 0
@@ -220,6 +220,8 @@ ctx_run() {
   tmo=$(node "$H" timeout "$task"); [ "$tmo" = - ] || A+=(--timeout-sec "$tmo")
   sel=$(node "$H" selection "$task")
   [ "$sel" = - ] || A+=(--extra-tasks "$CT/selection-tasks/$sel" --stop-on first-load --max-tool-calls 4)
+  # A plan with earlyStopFloor: an early stop is charged at least that floor or the largest finished run (a lower bound for short runs).
+  ef=$(node "$H" early-floor "$RUNS"); [ "$ef" = - ] || A+=(--censored-floor "$ef")
   [ -f "$U/run-config.json" ] && A+=(--resume)
   mkdir -p "$(dirname "$U")"
   say "$task $arm r$rep: start (spent $here of $cap credits, hard run limit $lim)"
