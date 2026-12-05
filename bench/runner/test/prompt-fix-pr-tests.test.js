@@ -774,7 +774,7 @@ test('skillpr-433-iam: the 4 IAM requests of skillpr-433-pair, 3 runs a request 
   const l = lastRunCap(m);
   assert.ok(l.cap <= m.cap, `the last run starts: ${JSON.stringify(l)}`);
   assert.equal(m.arms[0].name, 'skillpr-433'); assert.equal(m.arms[0].with, 'v5q');
-  assert.match(m.arms[0].draft, /^4e41122a6[0-9a-f]{31}$/); assert.equal(m.arms[0].branch, 'crew/mate/skillpr-arm-433-iam');
+  assert.match(m.arms[0].draft, /^26b8eef7d[0-9a-f]{31}$/, 'the draft of head 4687107e2 (after Sage pass 4)'); assert.equal(m.arms[0].branch, 'crew/mate/skillpr-arm-433-iam');
   assert.notEqual(m.folder, old.folder);
   assert.match(m._comment, /7 of 10/, 'the manifest says why the absolute bar is dropped');
 });
