@@ -920,6 +920,10 @@
       "version": 3,
       "sha256": "d0e82fd5da5102ddf55783f5feb66c0f75eb4ae97f2fa6a60c786c18e11cc101"
     },
+    "t9-impl-cart-summary-v4": {
+      "version": 4,
+      "sha256": "88de9b749de4d6e63d3ba7687bfec598c94f61c3a121a7fc25ecffed100f9560"
+    },
     "t9-impl-combobox": {
       "version": 2,
       "sha256": "780e8e019ac241904a423fbc4512a8667330c0858912ca36ffeae903daec2cc8"

@@ -14,6 +14,7 @@ deepseek-3.2 recheck small 16      t8 review of seven tasks in one call, 15.19 (
 gpt-5.6-luna recheck large 15      D-275 C4, 7.783
 gpt-5.6-luna recheck small 15      t6 review, 3.41
 qwen3-coder-next recheck small 15  t9 review cut at its abort limit, 15.0
+amazon-ergo recheck small 15       not measured: the 15 floor; the nearest measured Ergo call is the kiro-cli judge call, 0.94 to 5.11 credits over 24 calls on a 26k-token prompt (panel test 2026-12-05)
 deepseek-3.2 write small 51        t1-impl-env-expand author call, 50.99 (AUTHORING-LOG)
 qwen3-coder-next write small 18    t10-dev-audit-trail author call, 17.4 (AUTHORING-LOG)
 gpt-5.6-luna write small 15        t13-doc-agents-onboarding author call, 10.58 (AUTHORING-LOG)

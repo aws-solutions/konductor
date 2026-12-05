@@ -118,3 +118,20 @@ before (v2) reference 100, stub 13.6, lazy 32.7, alt 95.9; after (v3) reference 
 8 saved #427 t9 workspaces score 15/15 on v3 (5/15 on v2). Left for a reviewer's ruling, not changed here: the
 `docs/promo.md` file check and the 14-test count check also ask for things the prompt does not name. Non-Claude
 recheck: pending (`handEdited.version` 3).
+
+## t9-impl-cart-summary-v4 (2026-12-05, mate, claude; Fable's ruling on D-374)
+
+New versioned task and hidden dir (`t9-impl-cart-summary-v4.json`, `hidden/t9-impl-cart-summary-v4/`, made with
+make-version.js); v3 and its key are unchanged. Prompt, fixture and the 15 hidden tests are v3's (the hidden file is a
+copy). Three v3 checks asked for the reference's own choices, not the request's, and change: `file_exists
+docs/promo.md` becomes `grep -qil promo docs/*.md` (any doc under docs/ that mentions promo: a promo section in
+`docs/cart.md` counts); the own-suite check keeps "the suite passes" and wants at least 12 `test(`/`it(` calls, not 14
+(the fixture's 11 plus one new test, where 14 was the reference's exact count); `contains src/cart/view.js
+roundHalfAwayFromZero` (weight 2) is dropped (the hidden test "a percentage discount rounds once on the whole
+subtotal" scores the behaviour, and the promo maths may live in another module). Test:
+`bench/scenarios/t9/test/cart-summary-v4.test.js` (an answer with its promo notes in docs/cart.md and one new test fails
+those v3 checks and passes v4; the bare fixture fails v4's). Free gates: v3 reference 100, stub 15.2, lazy 39, alt
+94.3; v4 reference 100, stub 19, lazy 52.4, alt 100: the lazy gate (40 or under) fails. The lazy answer passes 7 of
+15 hidden tests (46.7% alone), its suite with one new test (12) and the unchanged fixture, and fails the promo-doc
+check; on v3 it also failed the 14-test count and the weight-2 rounding check. For Fable's ruling before the recheck. Non-Claude recheck:
+pending (`handEdited.version` 4; D-374, one amazon-ergo call through debt-paid/run.sh).

@@ -55,7 +55,8 @@ for (const id of ids) {
       fs.copyFileSync(path.join(LIB, name), to);
     }
   }
-  cp(path.join(bd, 'solutions', id), path.join(dst, 'solution'));
+  // A versioned task (<id>-vN) keeps its reference under its base id, the fixture's name (D-374).
+  cp(path.join(bd, 'solutions', id), path.join(dst, 'solution')) || cp(path.join(bd, 'solutions', fx), path.join(dst, 'solution'));
   fs.writeFileSync(path.join(dst, 'edits.md'), editsFor(bd, id));
 }
 console.log(`${ids.length} tasks in ${out}`);
