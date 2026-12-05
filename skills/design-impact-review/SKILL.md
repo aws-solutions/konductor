@@ -70,7 +70,7 @@ Using the dependency map, list every artifact the change may affect:
 | Threat Model   | System design (new controls), implementation (mitigations)        |
 | Implementation | API (if interface changed), data model (if schema altered), tests |
 
-If this step fails (an artifact in the map is missing or unreadable): go on; Step 3 marks it STALE with `not checked: <path tried>`.
+If this step fails (an artifact the project has cannot be read): go on; Step 3 marks it STALE with `not checked: <path tried>`.
 
 ### Step 3 — Classify each impacted artifact
 

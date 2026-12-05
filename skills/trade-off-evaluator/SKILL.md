@@ -37,7 +37,7 @@ Extract from context:
 - **Options** — at least 2, at most 5; each with a name and brief description
 - **Dimensions** — default to all five; omit a dimension only if it is genuinely not applicable (state why)
 
-If this step fails (fewer than 2 options, or no decision context): stop and return what is missing to the caller; do not invent options. Under an SOP that forbids questions, record the decision as "no alternatives given" and skip the table.
+If this step fails (fewer than 2 options, or no decision context): stop and return what is missing to the caller; do not invent options.
 
 ### Step 2: Score Each Option
 

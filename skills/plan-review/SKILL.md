@@ -127,7 +127,7 @@ Any issue in this table makes the affected criterion a Fail.
 5. Calculate overall rating using the scoring formula
 6. Write verdict using the appropriate format (SHIP IT, OKAY or BLOCKED)
 
-When an SOP drives the loop, its own round limit and stop handling win. Otherwise review one plan at most twice: the first review and one re-review after one revision, as the review ceiling in the `constraints` skill's Review findings says (orchestrators: Review ceilings). If the plan is still BLOCKED after the re-review, say so, list the open items under Blocking Issues with the fix each needs, and list them under `UNRESOLVED:` in your reply.
+When an SOP drives a review-and-revise loop over the plan, its own round limit and stop handling win. Otherwise review one plan at most twice: the first review and one re-review after one revision, as the review ceiling in the `constraints` skill's Review findings says (orchestrators: Review ceilings). A caller that starts a fresh reviewer for the re-review passes the round number; with none given, treat the run as round 1. If the plan is still BLOCKED after the re-review, say so, list the open items under Blocking Issues with the fix each needs, and list them under `UNRESOLVED:` in your reply.
 
 ## Rating System
 
