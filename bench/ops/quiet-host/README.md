@@ -70,17 +70,22 @@ Time about 2 hours; cost about USD 1 for a day.
 
 ## The counted run
 
-Inside the quiet host (`quiet-host.sh wave N` runs `plant-wave.sh N` in the container). Soft cap 365 credits for the
-whole set; wave 0 spent 40.89.
+Inside the quiet host (`quiet-host.sh wave N` runs `plant-wave.sh N` in the container; every flag passes through).
+Soft cap 365 credits for the whole set; wave 0 spent 40.89. The price is measured: wave 1 cost 0.729 credits a trial
+and wave 2 0.804, so waves 3 and 4 are priced at 0.804 (D-385). Each cap is the owner's approval at the wave's start,
+passed as `--budget-credits X`; a cap of expected / 0.9 runs every trial, because new launches stop at 90% of it.
 
-| Step | Command | Ceiling | Expected |
+| Step | Command | Cap | Credits |
 | --- | --- | --- | --- |
 | 1 | `quiet-host.sh check` | free | - |
 | 2 | `quiet-host.sh wave 1 --plan`, then `wave 1 --prepare-only` | free | - |
-| 3 | `quiet-host.sh wave 1` | 45 | about 26 |
-| 4 | `quiet-host.sh wave 2` | 140 | about 81 |
-| 5 | `quiet-host.sh wave 3` | 86 | about 50 |
-| 6 | `quiet-host.sh wave 4` (reads `held-back.sha256` in the counted set) | 52 | about 30 |
+| 3 | `quiet-host.sh wave 1` | 45 | done: 40.80 for 56 trials |
+| 4 | `quiet-host.sh wave 2` (guard 140), finished by hand with `bench.js run --resume` (today: `wave 2 --resume --budget-credits 180`) | 180 | done: 176.87 for 220 trials |
+| 5 | `quiet-host.sh wave 3 --budget-credits X` | approved at start (about 120 runs all 134) | about 108 |
+| 6 | `quiet-host.sh wave 4` (reads `held-back.sha256` in the counted set; table ceiling 52) | approved at start (about 72 runs all 80) | about 64 |
 
-Each wave prints its plant-report command and the files to paste back. Stop and ask when a wave spends more than twice
-its expected figure. Before wave 1: the owner's blind sample review (`sheets/sample-10`, D-91).
+A wave its guard stops partway is finished with `quiet-host.sh wave N --resume --budget-credits X` (`--plan` first
+shows the cells left, the spend and the guard; D-389). Wave 4 has two parts sharing one ceiling, and the script does
+not resume it or take `--budget-credits` for it yet. Each wave prints its plant-report command and the files to paste
+back. Stop and ask when a wave spends more than twice its expected figure. Before wave 1: the owner's blind sample
+review (`sheets/sample-10`, D-91).

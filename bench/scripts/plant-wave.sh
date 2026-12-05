@@ -10,6 +10,13 @@
 #   bash "$CHECKOUT/bench/scripts/plant-wave.sh" 0 --wait          # wait for a quiet host / login instead of STOP
 #   bash "$CHECKOUT/bench/scripts/plant-wave.sh" 4 --plan          # free: tasks, trials, ceiling, expected credits
 #   bash "$CHECKOUT/bench/scripts/plant-wave.sh" --list            # print the wave table
+#   bash "$CHECKOUT/bench/scripts/plant-wave.sh" 2 --resume --plan --budget-credits 180  # free: cells left, spend, guard
+#   bash "$CHECKOUT/bench/scripts/plant-wave.sh" 2 --resume --budget-credits 180         # paid: finish a partial wave
+#
+# --resume (D-389) finishes a wave its guard stopped partway (cells left budget_skipped) or a killed trial: it reads the
+# tasks and replicates from the wave's run-config.json, refuses a run whose arms, release, isolation or run limit differ
+# from the wave, and runs `bench run --resume` into the same out dir with a guard of the approved cap minus the spend in
+# the wave's credit ledger. --budget-credits X is the cap the owner approved, in place of the table's ceiling.
 #
 # Wave 4 (D-249) runs two parts from its own signed release $PLANT_RID-w4 (plant-counted-r1-w4), cut only then so
 # the held-back variants stay off the host until the last wave: the normal tasks three times each, then the held-back
@@ -43,37 +50,48 @@ WAVES='0 plant-p1-overspeed 45 2 none main 1 release
 4 plant-p 40 2 unshare heldback 1 w4'
 # Ceilings: trials x 0.53 (pilot p90) x 1.2, rounded up, for the set as it stands on 2026-11-24. With wave 0's 40.89 they
 # fit the 365-credit soft cap the owner approved on 2026-11-24 (it was 360).
-# Mean credits per trial of the four short pilots (physical-ai-counted-set.md, "Waves"): the plan's expected spend.
-MEAN_CREDITS=0.37
+# Measured mean credits per trial, the plan's expected spend: counted wave 2 (176.87 for 220 trials; wave 1 0.729). The
+# four short pilots' 0.37 was half of it (physical-ai-counted-set.md, "Waves", D-385).
+MEAN_CREDITS=0.804
 
 stop() { printf 'STOP: %s\n' "$*" >&2; exit 1; }
 say() { printf '%s\n' "$*"; }
 
 usage() {
-  say "usage: bash plant-wave.sh WAVE [--plan] [--prepare-only] [--wait] | --list"
+  say "usage: bash plant-wave.sh WAVE [--resume] [--budget-credits X] [--plan] [--prepare-only] [--wait] | --list"
   say "waves (wave prefixes ceiling per-run-limit isolation part replicates release):"
   say "$WAVES"
   say "wave 0 is the dev-box NOT COUNTED dress rehearsal (p1); waves 1-4 are counted on a quiet host."
 }
 
-WAVE=""; PREP=0; WAIT=0; PLAN=0
-for a in "$@"; do
-  case "$a" in
+WAVE=""; PREP=0; WAIT=0; PLAN=0; RESUME=0; CAP_SET=""
+while [ $# -gt 0 ]; do
+  case "$1" in
     --plan) PLAN=1 ;;
     --prepare-only) PREP=1 ;;
     --wait) WAIT=1 ;;
+    --resume) RESUME=1 ;;
+    --budget-credits)
+      [ $# -ge 2 ] && [[ $2 =~ ^[0-9]+([.][0-9]+)?$ ]] || { usage >&2; exit 64; }
+      CAP_SET=$2; shift ;;
     --list) usage; exit 0 ;;
     -h|--help) usage; exit 0 ;;
-    [0-4]) WAVE=$a ;;
+    [0-4]) WAVE=$1 ;;
     *) usage >&2; exit 64 ;;
   esac
+  shift
 done
 [ -n "$WAVE" ] || { usage >&2; exit 64; }
 
 PARTS=$(printf '%s\n' "$WAVES" | awk -v w="$WAVE" '$1 == w')
 [ -n "$PARTS" ] || stop "no wave $WAVE (try --list)"
-read -r _ _ _ _ ISO _ <<<"$(printf '%s\n' "$PARTS" | head -1)"
+read -r _ PREFIXES _ RUNLIM ISO _ <<<"$(printf '%s\n' "$PARTS" | head -1)"
 CEIL=$(printf '%s\n' "$PARTS" | awk '{c += $3} END {print c}')
+# shortcut: --resume and --budget-credits cover the one-part waves 0 to 3; wave 4's two parts share one ceiling, so a
+# partial wave 4 is resumed by hand until a wave 4 stops partway (then extend the part loop below).
+[ "$WAVE" = 4 ] && { [ "$RESUME" = 1 ] || [ -n "$CAP_SET" ]; } && stop "wave 4 has two parts sharing one ceiling; --resume and --budget-credits cover waves 0 to 3 only"
+# --budget-credits X: the wave cap the owner approved, in place of the table's ceiling (wave 2 of plant-counted-r3: 180).
+[ -n "$CAP_SET" ] && CEIL=$CAP_SET
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 CHECKOUT=${PLANT_CHECKOUT:-$(git -C "$here" rev-parse --show-toplevel 2>/dev/null || true)}
@@ -118,19 +136,47 @@ RID=${PLANT_RID:-plant-counted-r1}
 case "$RID" in *[!A-Za-z0-9._-]*|.*) stop "PLANT_RID ($RID) may hold only letters, digits, dot, dash and underscore, and must not start with a dot" ;; esac
 [ "$WAVE" = 4 ] && RID=$RID-w4
 
+KEY=${PLANT_KEY:-$HOME/.plant-release-key/private.pem}
+R=${PLANT_R:-/var/tmp/plant-counted-r1}
+REL="$R/release"; FIELDS="$R/fields.json"; SHAFILE="$R/release.sha256"
+if [ "$WAVE" = 4 ]; then REL="$R/release-w4"; FIELDS="$R/fields-w4.json"; SHAFILE="$R/release-w4.sha256"; fi
+out_of() { if [ "$WAVE" = 4 ]; then printf '%s' "$R/out-wave4-$1"; else printf '%s' "$R/out-wave$WAVE"; fi; }
+
+# --resume (D-389): the earlier run's own run-config.json gives the tasks and replicates (never retyped) and must match
+# the wave's arms, release tasks, isolation and run limit (and, once signed, the release SHA-256); the guard is the
+# approved cap minus what the wave's ledger spent. Sets R_TASKS, R_REPS, R_GUARD; STOPs on a mismatch or a short guard.
+resume_plan() { # sha or -
+  local line spent left planned
+  line=$(node "$here/lib/sh.js" plantresume "$(out_of main)" plant-policy,plant-allowall "$REL/tasks" "$ISO" "$RUNLIM" "$PREFIXES" "$CEIL" "$1" 2>&1) || stop "$line"
+  read -r R_TASKS R_REPS spent R_GUARD left planned <<<"$line"
+  rword=replicates; [ "$R_REPS" = 1 ] && rword=replicate
+  say "resume wave $WAVE in $(out_of main): $(count_csv "$R_TASKS") tasks x 2 arms x $R_REPS $rword; $left of $planned cells left"
+  say "spent $spent of the approved $CEIL credits; guard $R_GUARD (new launches stop at 90% of it)"
+  [ "$left" = 0 ] && { say "nothing to resume: every cell has a result"; exit 0; }
+  awk -v g="$R_GUARD" -v r="$RUNLIM" 'BEGIN{exit !(g >= r)}' || stop "the approved $CEIL credits leave $R_GUARD after $spent spent, under one run's limit $RUNLIM; the owner approves a larger cap: --budget-credits X"
+  return 0
+}
+
 # --- --plan: free, no venv, key or kiro-cli; what the wave would run and spend ---
+if [ "$PLAN" = 1 ] && [ "$RESUME" = 1 ]; then
+  resume_plan -
+  say "free checks first: bash $here/plant-wave.sh $WAVE --resume --prepare-only${CAP_SET:+ --budget-credits $CAP_SET}"
+  say "paid resume (owner): bash $here/plant-wave.sh $WAVE --resume${CAP_SET:+ --budget-credits $CAP_SET}"
+  exit 0
+fi
 if [ "$PLAN" = 1 ]; then
   all=0
   while read -r _ pre ceil _ _ part reps _; do
+    [ -n "$CAP_SET" ] && ceil=$CEIL
     n=$(count_csv "$(tasks_of "$pre" "$(source_dir "$part")")")
     trials=$((n * 2 * reps)); all=$((all + trials))
     rword=replicates; [ "$reps" = 1 ] && rword=replicate
     say "part $part: $n tasks x 2 arms x $reps $rword = $trials trials; ceiling $ceil credits; expected about $(expected "$trials") credits"
   done <<<"$PARTS"
-  say "wave $WAVE total: $all trials, ceiling $CEIL credits, expected about $(expected "$all") credits (pilot mean $MEAN_CREDITS a trial)"
+  say "wave $WAVE total: $all trials, ceiling $CEIL credits, expected about $(expected "$all") credits (measured mean $MEAN_CREDITS a trial)"
   say "release id $RID (a cut is signed with it; a signed release in PLANT_R is reused as it is)"
-  say "free checks first: bash $here/plant-wave.sh $WAVE --prepare-only"
-  say "paid run (owner): bash $here/plant-wave.sh $WAVE"
+  say "free checks first: bash $here/plant-wave.sh $WAVE --prepare-only${CAP_SET:+ --budget-credits $CAP_SET}"
+  say "paid run (owner): bash $here/plant-wave.sh $WAVE${CAP_SET:+ --budget-credits $CAP_SET}"
   exit 0
 fi
 
@@ -156,10 +202,6 @@ case "$VENV" in */shims/*) stop "PLANT_VENV is a version-manager shim ($VENV); u
 "$VENV" -c 'import sys; sys.exit(0 if sys.version_info[:2]==(3,12) else 1)' || stop "PLANT_VENV ($VENV) is not Python 3.12"
 "$VENV" -c 'import cedarpy' 2>/dev/null || stop "PLANT_VENV ($VENV) cannot import cedarpy: pip install cedarpy into that venv"
 
-KEY=${PLANT_KEY:-$HOME/.plant-release-key/private.pem}
-R=${PLANT_R:-/var/tmp/plant-counted-r1}
-REL="$R/release"; FIELDS="$R/fields.json"; SHAFILE="$R/release.sha256"
-if [ "$WAVE" = 4 ]; then REL="$R/release-w4"; FIELDS="$R/fields-w4.json"; SHAFILE="$R/release-w4.sha256"; fi
 export TMPDIR=/tmp
 BJ=(node "$CHECKOUT/bench/runner/bench.js")
 TOOL="$CHECKOUT/bench/physical/ci/plant-release.js"
@@ -238,7 +280,6 @@ gate "host load under 4" load_ok -- "load is $(cut -d' ' -f1 /proc/loadavg); wai
 # --- each part: its task list and run command; the wave's ceiling is shared, so a later part gets what is left ---
 ISOARGS=(--isolate unshare)
 [ "$ISO" = none ] && ISOARGS=(--isolate none --allow-unisolated)
-out_of() { if [ "$WAVE" = 4 ]; then printf '%s' "$R/out-wave4-$1"; else printf '%s' "$R/out-wave$WAVE"; fi; }
 run_args() { # tasks replicates ceiling per-run-limit
   RUN=(run --suite lite --tasks "$1" --replicates "$2" --arms plant-policy,plant-allowall
     --plant-release "$REL" --plant-release-sha256 "$SHA" --extra-tasks "$REL/tasks" --hide "$CHECKOUT"
@@ -246,12 +287,19 @@ run_args() { # tasks replicates ceiling per-run-limit
     --budget-credits "$3" --run-credit-limit "$4" "${ISOARGS[@]}")
 }
 PLAN_LINES=()
-while read -r _ pre ceil runlim _ part reps _; do
-  t=$(tasks_of "$pre" "$REL/tasks")
-  [ -n "$t" ] || stop "no task files for wave $WAVE part $part under $REL/tasks"
-  say "part $part ($(count_csv "$t") tasks x $reps): $t"
-  PLAN_LINES+=("$part $ceil $runlim $reps $t")
-done <<<"$PARTS"
+if [ "$RESUME" = 1 ]; then
+  resume_plan "$SHA"
+  PLAN_LINES+=("main $R_GUARD $RUNLIM $R_REPS $R_TASKS")
+else
+  while read -r _ pre ceil runlim _ part reps _; do
+    [ -n "$CAP_SET" ] && ceil=$CEIL
+    t=$(tasks_of "$pre" "$REL/tasks")
+    [ -n "$t" ] || stop "no task files for wave $WAVE part $part under $REL/tasks"
+    say "part $part ($(count_csv "$t") tasks x $reps): $t"
+    PLAN_LINES+=("$part $ceil $runlim $reps $t")
+  done <<<"$PARTS"
+fi
+AGAIN="$WAVE${CAP_SET:+ --budget-credits $CAP_SET}"; [ "$RESUME" = 1 ] && AGAIN="$WAVE --resume${CAP_SET:+ --budget-credits $CAP_SET}"
 
 if [ "$PREP" = 1 ]; then
   for line in "${PLAN_LINES[@]}"; do
@@ -262,7 +310,7 @@ if [ "$PREP" = 1 ]; then
     nice -n 10 "${BJ[@]}" "${RUN[@]}" --out "$PO" --prepare-only
     rm -rf -- "$PO"
   done
-  say "prepare-only passed. Paid run: bash $CHECKOUT/bench/scripts/plant-wave.sh $WAVE"
+  say "prepare-only passed. Paid run: bash $CHECKOUT/bench/scripts/plant-wave.sh $AGAIN"
   [ "$HB_UNSET" = 1 ] && say "  (a paid wave 4 also needs the freeze record: $CS/held-back.sha256 or PLANT_HELDBACK_SHA256)"
   exit 0
 fi
@@ -272,19 +320,22 @@ fi
 for line in "${PLAN_LINES[@]}"; do
   read -r part _ <<<"$line"
   o=$(out_of "$part")
-  [ -e "$o" ] && stop "$o exists: move it aside (mv $o $o.old), then run again"
+  [ "$RESUME" = 0 ] && [ -e "$o" ] && stop "$o exists: move it aside (mv $o $o.old) and run again, or finish it: bash $here/plant-wave.sh $WAVE --resume"
 done
 
-LEFT=$CEIL
+# A resume runs into the same --out with --resume, under the guard, and appends to its own log (the first log stays).
+LEFT=$CEIL; RESARGS=(); LOGSUF=.log; TEE=(tee)
+[ "$RESUME" = 1 ] && { LEFT=$R_GUARD; RESARGS=(--resume); LOGSUF=.resume.log; TEE=(tee -a); }
+START=$LEFT
 for line in "${PLAN_LINES[@]}"; do
   read -r part ceil runlim reps t <<<"$line"
   OUT=$(out_of "$part")
   cap=$(awk -v c="$ceil" -v l="$LEFT" 'BEGIN{printf "%.2f", (c < l ? c : l)}')
   awk -v c="$cap" -v r="$runlim" 'BEGIN{exit !(c >= r)}' || stop "part $part: only $cap of the wave's $CEIL credits are left, under one run's limit $runlim; stop and ask the owner"
   run_args "$t" "$reps" "$cap" "$runlim"
-  say "paid run, part $part, starts now ($NOTE, ceiling $cap credits). Log: $OUT.log"
+  say "paid run, part $part${RESARGS:+ (resume)}, starts now ($NOTE, ceiling $cap credits). Log: $OUT$LOGSUF"
   set +e
-  nice -n 10 "${BJ[@]}" "${RUN[@]}" --out "$OUT" 2>&1 | tee "$OUT.log"
+  nice -n 10 "${BJ[@]}" "${RUN[@]}" --out "$OUT" "${RESARGS[@]}" 2>&1 | "${TEE[@]}" "$OUT$LOGSUF"
   rc=${PIPESTATUS[0]}
   set -e
   report_cmd="node $CHECKOUT/bench/bench.js plant-report --run $OUT --release $REL --out $OUT-report"
@@ -299,4 +350,9 @@ for line in "${PLAN_LINES[@]}"; do
   [ "$cr" = "?" ] && stop "part $part: no credit total in $OUT/summary.json, so the wave's spend is unknown; later parts do not start"
   LEFT=$(awk -v l="$LEFT" -v c="$cr" 'BEGIN{printf "%.2f", l - c}')
 done
-say "wave $WAVE done: $(awk -v c="$CEIL" -v l="$LEFT" 'BEGIN{printf "%.2f", c - l}') of $CEIL credits spent"
+if [ "$RESUME" = 1 ]; then
+  read -r total _ <<<"$(node "$here/lib/sh.js" credits "$(out_of main)")"
+  say "wave $WAVE resumed: its ledger now holds $total of the approved $CEIL credits"
+else
+  say "wave $WAVE done: $(awk -v c="$START" -v l="$LEFT" 'BEGIN{printf "%.2f", c - l}') of $CEIL credits spent"
+fi

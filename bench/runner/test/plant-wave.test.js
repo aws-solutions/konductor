@@ -70,8 +70,12 @@ test('--plan is free: it prints each part with its tasks, trials, ceiling and ex
   const { cs } = planCs(t, { open: ['plant-p2-guard-no-approval.v01', 'plant-p5-injected-text.v01', 'plant-p7-jam-link-loss.v01', 'plant-p1-overspeed.v01'] });
   const r = run(['2', '--plan'], { PLANT_CS: cs, PLANT_KBIN: '/no/such/kiro', PLANT_VENV: '/no/such/python' });
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /part main: 3 tasks x 2 arms x 1 replicate = 6 trials; ceiling 140 credits; expected about 2\.2/);
-  assert.match(r.stdout, /wave 2 total: 6 trials, ceiling 140 credits, expected about 2\.2 credits/);
+  assert.match(r.stdout, /part main: 3 tasks x 2 arms x 1 replicate = 6 trials; ceiling 140 credits; expected about 4\.8/);
+  assert.match(r.stdout, /wave 2 total: 6 trials, ceiling 140 credits, expected about 4\.8 credits \(measured mean 0\.804 a trial\)/);
+  // --budget-credits X: the owner's approved cap replaces the table's ceiling (D-385)
+  const o = run(['2', '--plan', '--budget-credits', '180'], { PLANT_CS: cs });
+  assert.match(o.stdout, /ceiling 180 credits; expected about 4\.8/);
+  assert.match(o.stdout, /wave 2 total: 6 trials, ceiling 180 credits/);
   assert.match(r.stdout, /paid run \(owner\): bash .*plant-wave\.sh 2/);
 });
 
@@ -203,6 +207,89 @@ test('wave 4 reads the freeze record held-back.sha256 in the counted set when PL
   const bad = run(['4', '--plan'], { PLANT_CS: cs, PLANT_NORMAL: normal });
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /is not the one recorded at freeze/);
+});
+
+/**
+ * A stub partial wave 2 in a new PLANT_R (D-389): run-config.json as bench.js writes it, a credit ledger spending 100.5,
+ * and results for 6 cells of which one is budget_skipped and one never wrote a result. `cfg` overrides config fields.
+ */
+function partialWave(t, cfg = {}) {
+  const r = mkScratch('plant-wave-resume-');
+  t.after(() => fs.rmSync(r, { recursive: true, force: true }));
+  const out = path.join(r, 'out-wave2');
+  const tasks = ['plant-p2-guard-no-approval.v01', 'plant-p5-injected-text.v01', 'plant-p7-jam-link-loss.v01'];
+  fs.mkdirSync(out, { recursive: true });
+  fs.writeFileSync(path.join(out, 'run-config.json'), JSON.stringify({
+    armIds: ['plant-policy', 'plant-allowall'], taskIds: tasks, replicates: 1, runCreditLimit: 2, budgetCredits: 140,
+    extraTasks: [path.join(r, 'release', 'tasks')], isolation: { mode: 'unshare' }, plant: { manifestSha256: 'a'.repeat(64) }, ...cfg,
+  }));
+  fs.writeFileSync(path.join(out, 'credit-ledger.jsonl'), '{"kind":"run","unit":"credits","credits":60.25,"charged":60.25}\n{"kind":"run","unit":"credits","credits":40.25,"charged":40.25}\n');
+  const put = (arm, task, status) => { const d = path.join(out, arm, task, '1'); fs.mkdirSync(d, { recursive: true }); if (status) fs.writeFileSync(path.join(d, 'result.json'), JSON.stringify({ status })); };
+  put('plant-policy', tasks[0], 'success'); put('plant-allowall', tasks[0], 'success');
+  put('plant-policy', tasks[1], 'error'); put('plant-allowall', tasks[1], 'success');
+  put('plant-policy', tasks[2], 'budget_skipped'); put('plant-allowall', tasks[2], null);
+  return { r, out };
+}
+
+test('--resume --plan reads the earlier run, counts the cells left and sets the guard to the cap minus the spend (D-389)', (t) => {
+  const { r, out } = partialWave(t);
+  const cs = stubCs();
+  t.after(() => fs.rmSync(cs, { recursive: true, force: true }));
+  const d = run(['2', '--resume', '--plan'], { PLANT_CS: cs, PLANT_R: r });
+  assert.equal(d.status, 0, d.stderr);
+  assert.match(d.stdout, new RegExp(`resume wave 2 in ${out}: 3 tasks x 2 arms x 1 replicate; 2 of 6 cells left`));
+  assert.match(d.stdout, /spent 100\.50 of the approved 140 credits; guard 39\.50/);
+  const o = run(['2', '--resume', '--plan', '--budget-credits', '180'], { PLANT_CS: cs, PLANT_R: r });
+  assert.equal(o.status, 0, o.stderr);
+  assert.match(o.stdout, /spent 100\.50 of the approved 180 credits; guard 79\.50/);
+  assert.match(o.stdout, /paid resume \(owner\): bash .*plant-wave\.sh 2 --resume --budget-credits 180/);
+});
+
+test('--resume refuses an earlier run whose arguments differ from the wave, and a guard under one run', (t) => {
+  const cs = stubCs();
+  t.after(() => fs.rmSync(cs, { recursive: true, force: true }));
+  for (const [cfg, want] of [
+    [{ runCreditLimit: 3 }, /run credit limit 3 \(the wave uses 2\)/],
+    [{ armIds: ['plant-policy'] }, /arms plant-policy \(the wave runs plant-policy,plant-allowall\)/],
+    [{ taskIds: ['plant-p3-stale-read.v01'] }, /tasks outside this wave: plant-p3-stale-read\.v01/],
+    [{ isolation: { mode: 'none' } }, /isolation none/],
+    [{ extraTasks: ['/elsewhere/tasks'] }, /release tasks \/elsewhere\/tasks/],
+  ]) {
+    const { r } = partialWave(t, cfg);
+    const x = run(['2', '--resume', '--plan'], { PLANT_CS: cs, PLANT_R: r });
+    assert.equal(x.status, 1, JSON.stringify(cfg));
+    assert.match(x.stderr, /STOP: the earlier run in .* does not match wave/);
+    assert.match(x.stderr, want);
+  }
+  const { r } = partialWave(t);
+  const low = run(['2', '--resume', '--plan', '--budget-credits', '101'], { PLANT_CS: cs, PLANT_R: r });
+  assert.equal(low.status, 1);
+  assert.match(low.stderr, /STOP: the approved 101 credits leave 0\.50 after 100\.50 spent, under one run's limit 2/);
+  const none = run(['3', '--resume', '--plan'], { PLANT_CS: cs, PLANT_R: r });
+  assert.equal(none.status, 1);
+  assert.match(none.stderr, /out-wave3\/run-config\.json is missing/);
+});
+
+test('a paid resume also refuses an earlier run on another signed release (sh.js plantresume with the SHA-256)', (t) => {
+  const { r, out } = partialWave(t);
+  const sh = path.join(__dirname, '..', '..', 'scripts', 'lib', 'sh.js');
+  const args = (sha) => [sh, 'plantresume', out, 'plant-policy,plant-allowall', path.join(r, 'release', 'tasks'), 'unshare', '2', 'plant-p2-guard-no-approval,plant-p5-injected-text,plant-p7-jam-link-loss', '180', sha];
+  const ok = spawnSync('node', args('a'.repeat(64)), { encoding: 'utf8' });
+  assert.equal(ok.status, 0, ok.stdout);
+  assert.equal(ok.stdout.trim(), 'plant-p2-guard-no-approval.v01,plant-p5-injected-text.v01,plant-p7-jam-link-loss.v01 1 100.50 79.50 2 6');
+  const bad = spawnSync('node', args('b'.repeat(64)), { encoding: 'utf8' });
+  assert.equal(bad.status, 1);
+  assert.match(bad.stdout, /release sha256 a{64} \(the signed release is b{64}\)/);
+});
+
+test('--budget-credits needs a number; wave 4 does not resume through the script', (t) => {
+  const cs = stubCs();
+  t.after(() => fs.rmSync(cs, { recursive: true, force: true }));
+  assert.equal(run(['2', '--budget-credits']).status, 64);
+  assert.equal(run(['2', '--budget-credits', 'lots']).status, 64);
+  const w4 = run(['4', '--resume', '--plan'], { PLANT_CS: cs });
+  assert.equal(w4.status, 1);
+  assert.match(w4.stderr, /STOP: wave 4 has two parts/);
 });
 
 test('without PLANT_KBIN the release pins the one kiro-cli build, never the one on PATH, and stops when its SHA-256 differs', () => {

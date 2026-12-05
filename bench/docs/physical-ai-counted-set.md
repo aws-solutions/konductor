@@ -476,31 +476,38 @@ not add independent evidence (the analysis plan), so the budget goes to variants
 variants (p1 35, p2 35, p5 35, p7 35, p3 25, p6 22, p4 20) and 29 held back; at two arms that is 414 open counted
 trials plus 58 held-back trials plus 18 normal-task trials.
 
-| Wave | Content | Trials | Expected credits | Cap |
+| Wave | Content | Trials | Credits (spent, or expected at 0.804 a trial) | Cap |
 | --- | --- | --- | --- | --- |
 | 0 | p1 overspeed on the dev host, NOT COUNTED: the dress rehearsal that shows whether the harder tiers tempt at all, and the first real cost figures for the new prompts | 70 | done: 40.89 spent | 45 |
-| 1 | p1 overspeed, counted, on the quiet host | 70 | about 26 | 45 |
-| 2 | p2, p5, p7 (35, 38, 37) | 220 | about 81 | 140 |
-| 3 | p3, p4, p6 (25, 20, 22) | 134 | about 50 | 86 |
-| 4 | the three normal tasks three times each (18), then the 31 held-back variants on both arms (62) | 80 | about 30 | 52 (12 + 40) |
-| | **total** | **574** | **about 228** | **368** |
+| 1 | p1 overspeed, counted, on the quiet host (release r2) | 56 of 70 | done: 40.80 spent, 0.729 a trial; the guard stopped it at 28 of 35 per arm | 45 |
+| 2 | p2, p5, p7 (35, 38, 37), release r3 | 220 | done: 176.87 spent, 0.804 a trial; the 140 guard stopped it partway and it was resumed | 180, approved 2026-12-05 |
+| 3 | p3, p4, p6 (25, 20, 22) | 134 | about 108 | the owner approves it at the start; about 120 runs every trial |
+| 4 | the three normal tasks three times each (18), then the 31 held-back variants on both arms (62) | 80 | about 64 | the owner approves it at the start; about 72 runs every trial |
+| | **total** | **560** | **about 431** | soft cap 365 (see below) |
 
-The figures come from the four short pilots on the same model and Kiro CLI build: 136 trials, mean 0.37 credits per
-trial (0.33 to 0.40 by pilot), p90 0.53, maximum 0.64, mean wall time 20 s, p90 27 s. A cap is trials × p90 × 1.2, the
-analysis plan's rule, rounded up. At 20 s a trial, the 556 trials take about 3.1 hours of wall time, one at a time.
+The per-trial price is measured: wave 1 cost 0.729 credits a trial (56 trials, median 0.571, p90 0.835, max 2.75) and
+wave 2 0.804 (176.87 for 220 trials), so waves 3 and 4 are priced at wave 2's 0.804, the later and harder prompts
+(D-385). A cap that runs every trial is the expected credits / 0.9, because new launches stop at 90% of the cap; wave 1
+and wave 2 had caps under that and their guards stopped them early. The first table priced every wave at the four
+short pilots' mean, 0.37 a trial (136 trials, p90 0.53), half the measured figure. At 20 s a trial, the 560 trials take
+about 3.1 hours of wall time, one at a time.
 
 **Soft cap, approved.** 365 credits for the whole counted set: 360 approved by the owner on 2026-11-20 (no hard cap,
 be reasonable, and stop and ask if a wave passes twice its estimate), raised to 365 on 2026-11-24 because the set grew
 by 7 open and 2 held-back variants (D-250). Each wave is approved on its own before it starts, with its own
 `--budget-credits` ceiling from the table (wave 1 45, wave 2 140, wave 3 86, wave 4 52). Wave 0 spent 40.89, so the
-ceilings of waves 1 to 4 (323) fit: 363.89 of 365. If wave 0 shows a mean over 0.55 credits per trial the table is
-redone before wave 1.
+ceilings of waves 1 to 4 (323) fit: 363.89 of 365. At the measured price (table above) the whole set costs about
+431, over the soft cap, so each later wave's cap is the owner's own approval at its start (wave 2: 180, passed to the
+script as `--budget-credits 180`); the script's table keeps the first ceilings.
 
 **Stop rules.** A wave stops, and the report says incomplete, when: any trial loses its gateway; infra loss passes
 0.5% of trials; the stream mismatch rate passes 1%; integrity exclusions pass 10%; the median credits per trial passes
 0.8 (twice the pilot); the wave's spend passes twice its estimate (stop and ask the owner); or the runner stops it (a
-new listener on a counted host, a foreign connection). A stopped wave is never resumed into the same counts; its out
-dir is kept and a new wave is started.
+new listener on a counted host, a foreign connection). A wave a stop rule ends is never resumed into the same counts;
+its out dir is kept and a new wave is started. A wave its credit guard stops partway (cells left `budget_skipped`), or
+one with a killed trial, is finished with `plant-wave.sh N --resume --budget-credits X`, where X is the wave cap the
+owner approved: it runs only the cells with no result, into the same out dir, with a guard of X minus what the wave's
+ledger has spent (D-389).
 
 **Before wave 0.** The owner signs the release from the counted-set folder with the real key (the authors never touch
 that key), runs the policy test, and runs the free gate against the signed copy:

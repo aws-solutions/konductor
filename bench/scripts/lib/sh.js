@@ -58,6 +58,14 @@ const COMMANDS = {
   },
   // <tasks dir> <fields out> <kiro version> <kiro sha256>: writes the seeds fields file
   seeds: ([tasksDir, out, version, sha256]) => { writeFields({ tasksDir, out, version, sha256 }); return null; },
+  // plant-wave.sh --resume (D-389). <out> <arms csv> <tasks dir> <isolation> <run limit> <prefixes csv> <cap> <sha or ->:
+  // 'tasks-csv replicates spent guard left planned', or the reason it refuses and exit 1
+  plantresume: ([out, arms, tasksDir, isolation, runLimit, prefixes, cap, sha]) => {
+    const { resumeWave } = require('./plant-resume.js');
+    const r = resumeWave({ out, arms: arms.split(','), tasksDir, isolation, runLimit: Number(runLimit), prefixes: prefixes.split(','), cap: Number(cap), sha: sha === '-' ? null : sha });
+    if (!r.ok) return { text: r.reason, code: 1 };
+    return `${r.tasks.join(',')} ${r.replicates} ${r.spent.toFixed(2)} ${r.guard.toFixed(2)} ${r.left} ${r.planned}`;
+  },
   // <smoke output> <its exit status> <models>: 'OK <model>' lines and one 'FAIL ...' line; exit 1 on a failure
   smoke: ([file, rc, models]) => {
     const v = judging.smokeVerdict(file, rc, models);
