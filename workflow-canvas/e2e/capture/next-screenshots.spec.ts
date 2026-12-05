@@ -490,6 +490,35 @@ const PASSED_RUN = [
   runPassed(5),
 ];
 
+test('capture the Stages tab of a run', async ({ canvas }) => {
+  // The elapsed times of the rows are read from the clock, so it is held at a
+  // fixed instant: without this the figures, and the PNG with them, change
+  // with the moment of the capture.
+  await canvas.page.clock.setFixedTime(new Date('2026-10-24T04:12:11Z'));
+  await answerRunWith(
+    canvas.page,
+    [
+      running(1, 'draft'),
+      consoleLine(2, 'draft', 1, 'Writing README.md'),
+      passed(3, 'draft'),
+      running(4, 'review'),
+      consoleLine(5, 'review', 1, 'Checking the greeting is clear'),
+    ],
+    [runRow('running')],
+    { finished: false },
+  );
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  await expect(canvas.runStatus).toContainText('Running review.');
+
+  await canvas.stageTab('Stages').click();
+  await expect(canvas.stageRow('draft')).toBeVisible();
+  // The pointer is on the tab it just pressed, which draws a hover state.
+  await canvas.page.mouse.move(0, 0);
+
+  await saveFullPageScreenshot(canvas.page, 'next-run-stages');
+});
+
 async function listPastRuns(canvas: WorkflowCanvasPage) {
   await answerRunWith(canvas.page, PASSED_RUN, [runRow('passed')]);
   await canvas.selectTab('Run');
