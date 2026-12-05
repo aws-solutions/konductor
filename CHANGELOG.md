@@ -126,8 +126,8 @@ reference.
   documents, each marked met, unmet or not testable with the file and line.
 - konductor's solo rule says the `verification` skill's RED phase comes before the first code write
   (a failing test shown, for a bug the one that reproduces it), and under a team plan each writer's
-  brief asks for one failing test per rule of its part first. Both skip it when the request rules
-  out new tests or files.
+  brief asks for the same RED phase first, one failing test per rule of its part. Both skip it when
+  the request rules out new tests or new files.
 - After a document fix and before the re-review, whoever made the fix checks each sentence it
   changed against a source line or the user's own words (also when quoted in its fix brief), or
   marks it as an assumption, and corrects one with neither; the orchestrator confirms each and gives
