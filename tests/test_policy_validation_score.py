@@ -63,6 +63,18 @@ def test_minor_documentation_gap_is_in_skill_md():
     assert score_mod.category_score("compliance", {"minor_documentation_gap": 3})[0] == 94
 
 
+def test_default_encryption_check_counts_under_one_of_two_kinds():
+    """The rubric splits default encryption: SSE-KMS left on default keys is -40, an AWS-managed key where a
+    customer managed key is needed is -15. The check list must send it to one of the two, never both."""
+    assert "the default-encryption check counts under `unencrypted_data_store` only" not in SKILL_MD
+    assert (
+        "the default-encryption check counts under `unencrypted_data_store` (needs SSE-KMS, on default keys)"
+        " or `aws_managed_keys` (needs a customer managed key, on an AWS-managed key), never both" in SKILL_MD
+    )
+    points = {k["kind"]: k["points"] for k in score_mod.kinds() if k["category"] == "encryption"}
+    assert points["unencrypted_data_store"] == 40 and points["aws_managed_keys"] == 15
+
+
 def test_weights_match_skill_md():
     labels = {"iam": "IAM Policy", "encryption": "Encryption", "audit": "Audit Logging", "compliance": "Compliance"}
     found = {}

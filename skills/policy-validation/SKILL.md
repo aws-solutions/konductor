@@ -104,7 +104,7 @@ Validate security designs across ten categories. The checks of the four scored c
 
 ### Checks the Scores Use
 
-The four scored categories are reviewed against these checks. A check that has no kind in STEP 4's `--kinds` list (unused permissions, unencrypted backups or snapshots, missing encryption for logs, missing CloudWatch Logs, and over-permissive or not-least-privilege policies that are not managed policies) is still reported as a finding but deducts nothing; the default-encryption check counts under `unencrypted_data_store` only; a kind with no check here (`no_trust_policy`, `no_security_alarms`) is counted from the matching bullet in STEP 4. `references/validation-categories.md` has the detection logic and the "Flag as" lines behind them.
+The four scored categories are reviewed against these checks. A check that has no kind in STEP 4's `--kinds` list (unused permissions, unencrypted backups or snapshots, missing encryption for logs, missing CloudWatch Logs, and over-permissive or not-least-privilege policies that are not managed policies) is still reported as a finding but deducts nothing; the default-encryption check counts under `unencrypted_data_store` (needs SSE-KMS, on default keys) or `aws_managed_keys` (needs a customer managed key, on an AWS-managed key), never both; a kind with no check here (`no_trust_policy`, `no_security_alarms`) is counted from the matching bullet in STEP 4. `references/validation-categories.md` has the detection logic and the "Flag as" lines behind them.
 
 **Category 1: IAM POLICY DESIGN**
 
