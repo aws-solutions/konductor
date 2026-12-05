@@ -4,7 +4,6 @@
   "names": {
     "aws_ok": 2,
     "busy": 2,
-    "calc": 4,
     "call": 1,
     "cap_of": 2,
     "chain_running": 1,
@@ -33,7 +32,7 @@
     "say": 9,
     "since": 3,
     "spent": 2,
-    "spent_of": 4,
+    "spent_of": 2,
     "stop": 7,
     "summary": 2,
     "wait_quiet": 1

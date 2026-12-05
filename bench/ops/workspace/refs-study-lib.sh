@@ -4,8 +4,6 @@
 # them first: QUEUE_LOCK, REST_LOCK, QDIR, V5Q, R, GIT_CHECK, D314_FIX, D315_FIX, BASE_JS (the script that answers `check-base`),
 # V5QP, HEAVY_LOCK, HOST_CHECK, WAIT_MAX, WAIT_STEP, and a `say` function.
 
-calc() { node -p "Math.round(($1) * 10000) / 10000"; }
-
 # queue_running: the owner queue (or study R, which holds the same lock) or the study chain holds its lock now.
 queue_running() {
   { [ -e "$QUEUE_LOCK" ] && ! flock -n "$QUEUE_LOCK" true 2> /dev/null; } && return 0

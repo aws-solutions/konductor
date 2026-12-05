@@ -167,7 +167,6 @@ MODE=paid
 . "$HERE/../lib.sh"
 . "$HERE/../arm-build.sh"
 say() { if [ "${FU_CHILD:-0}" = 1 ]; then echo "[$(date -u +%H:%M)] $*"; else echo "[$(date -u +%H:%M)] $*" | tee -a "$LOG"; fi; }
-calc() { node -p "Math.round(($1) * 10000) / 10000"; }
 
 # since: the time of the first paid start of this step; copied ledgers keep the old pass's lines, and spend counts only lines after it.
 since() {

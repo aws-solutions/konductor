@@ -87,7 +87,6 @@ fi
 
 . "$HERE/../lib.sh"
 say() { if [ "${PR_CHILD:-0}" = 1 ] || [ ! -d "$(dirname "$LOG")" ]; then echo "[$(date -u +%H:%M)] $*"; else echo "[$(date -u +%H:%M)] $*" | tee -a "$LOG"; fi; }
-calc() { node -p "Math.round(($1) * 10000) / 10000"; }
 lock_free() { [ ! -e "$OWN_LOCK" ] || (exec 8> "$OWN_LOCK" && flock -n 8); }
 LOCK_MSG="another prompt-fix step holds $OWN_LOCK; nothing started. Wait for it to end, then rerun"
 

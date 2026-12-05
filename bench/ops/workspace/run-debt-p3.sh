@@ -26,7 +26,6 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 . "$HERE/debt-batch/lib.sh"
 DB_JOBS="D-81 D-102 D-115"
 DB_WORST=15
-spent_of() { engine_spent "$1"; }
 
 batch_plan() {
   local j

@@ -10,6 +10,8 @@ say() { echo "[$(date -u +%H:%M)] $*"; }
 stop() { say "STOP: $*"; exit 1; }
 # fail MSG...: "FAIL: MSG" on stdout, then exit 1 (the stub tests' failure line).
 fail() { echo "FAIL: $*"; exit 1; }
+# calc EXPR: the JavaScript arithmetic EXPR rounded to 4 decimals (the spend math of the paid scripts; D-337).
+calc() { node -p "Math.round(($1) * 10000) / 10000"; }
 
 # queue_done_line N: the owner queue's last summary line after all its N steps ended ok (run-owner-queue.sh writes it).
 queue_done_line() { echo "queue: all $1 steps done"; }

@@ -26,7 +26,6 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 DB_JOBS="D-255 D-255-map"
 DB_WORST=15
 T13_DIR=${T13_DIR:-$R/bench/scenarios/t13}
-spent_of() { engine_spent "$1"; }
 
 new_ids() { job_calls D-255 | awk '$3 == "write"' | grep -o 'new:[^ ]*' | sed 's/^new://'; }
 unassembled() { local id; for id in $(new_ids); do [ -s "$T13_DIR/$id.json" ] || printf '%s ' "$id"; done; }

@@ -53,7 +53,6 @@ PANEL=gpt-5.6-luna,deepseek-3.2,qwen3-coder-next
 MODE=paid
 
 say() { if [ "${DB_CHILD:-0}" = 1 ] || [ ! -d "$DB" ]; then echo "[$(date -u +%H:%M)] $*"; else echo "[$(date -u +%H:%M)] $*" | tee -a "$LOG"; fi; }
-calc() { node -p "Math.round(($1) * 10000) / 10000"; }
 bj() { node "$BJ" "$@"; }
 held() { [ -e "$1" ] && ! flock -n "$1" true 2> /dev/null; }
 
@@ -171,9 +170,11 @@ db_quiet_why() {
 # Spend of this batch since its first start: "credits usd" from every ledger under $DB.
 since() { [ -s "$DB/started-at" ] || date -u +%Y-%m-%dT%H:%M:%S.000Z > "$DB/started-at"; cat "$DB/started-at"; }
 # A batch whose steps spend through cap/paidcall.js names those ledgers in DB_PAIDCALL_LEDGERS (space-separated); their
-# counted credits are added (P7, KP).
+# counted credits are added (P7, KP). A batch of debt-paid engine jobs (DB_JOBS set: P3, P5) spends through the jobs'
+# ledgers (engine_spent). A batch that spends anywhere else defines its own after the source line (P4).
 spent_of() {
   local f n
+  if [ -n "${DB_JOBS:-}" ]; then engine_spent "$1"; return; fi
   if [ "$1" = usd ]; then bj spent "$DB" "$(since)" | cut -d' ' -f2; return; fi
   n=$([ -d "$DB" ] && bj spent "$DB" "$(since)" | cut -d' ' -f1 || echo 0)
   for f in ${DB_PAIDCALL_LEDGERS:-}; do n=$(calc "$n + $(paidcall_spent "$f")"); done
@@ -270,8 +271,7 @@ db_run() {
 }
 
 # The debt-paid engine (debt-paid/run.sh), for a batch made of its jobs (P3, P5): the batch sets DB_JOBS (the jobs in order) and
-# DB_WORST (the per-call floor passed as --call-worst), and defines spent_of() { engine_spent "$1"; } so its spend is the jobs'
-# ledgers. Every job needs a 'measured JOB' line in jobs.txt: the engine then takes each call's worst case from measured.txt
+# DB_WORST (the per-call floor passed as --call-worst); spent_of then reads the jobs' ledgers (engine_spent). Every job needs a 'measured JOB' line in jobs.txt: the engine then takes each call's worst case from measured.txt
 # (the highest measured cost by model, kind and bundle size) and refuses a call whose worst case does not fit the job cap.
 DB_PAID=$(cd "$DB_HERE/../debt-paid" && pwd -P)
 ENGINE=${ENGINE:-$DB_PAID/run.sh}
