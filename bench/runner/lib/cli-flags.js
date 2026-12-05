@@ -83,7 +83,7 @@ const FLAGS = {
   'cap skill-author': ['skill', 'from-source', 'review-only', 'work', 'ledger', 'cap', 'out', 'kiro-bin', 'kiro-sha', 'auth-db', 'repo-root', 'dry-run'],
   'cap unit-baselines': ['dir', 'signoffs', 'json', 'sign', 'kind', 'unit', 'by', 'yes', 'repo-root'],
   'cap delegation': ['agent', 'run', 'out', 'reps', 'stub-behaviour', 'requests', 'repo-root', 'json', 'plan', 'run-credit-limit', 'write-queries', 'write-tasks', 'from-run'],
-  'cap select': ['skill', 'run', 'out', 'reps', 'stub-behaviour', 'requests', 'from-run', 'write-tasks', 'repo-root', 'json', 'usage-runs', 'baselines'],
+  'cap select': ['skill', 'run', 'out', 'reps', 'stub-behaviour', 'requests', 'from-run', 'write-tasks', 'fixture', 'repo-root', 'json', 'usage-runs', 'baselines'],
   'scenarios lint': ['base', 'repo-root', 'json'],
   'scenarios prereg': ['date', 'base', 'repo-root', 'selection-only', 'accept-gaps'],
   'scenarios coverage': ['base', 'repo-root', 'selection-only', 'out', 'fail-on-hole'],

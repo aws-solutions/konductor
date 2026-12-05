@@ -647,6 +647,8 @@ test('cap select --write-tasks --fixture: the tasks name that fixture and carry 
   assert.equal(JSON.parse(fs.readFileSync(path.join(dir, files[0]), 'utf8')).fixture, 'trigger-iac');
   assert.ok(fs.existsSync(path.join(dir, 'fixtures', 'trigger-iac', 'lib', 'app-stack.ts')));
   assert.throws(() => cmdSelect({ skill: 'policy-validation', 'repo-root': repo, requests: PAIR_SET, fixture: 'no-such-fixture', 'write-tasks': path.join(tmp(), 't') }), /no-such-fixture/);
+  // bench.js checks flags before the command runs: --fixture must be a known flag of cap select (the plan check stopped on it)
+  assert.ok(require('../lib/cli-flags.js').FLAGS['cap select'].includes('fixture'));
 });
 
 test('selection report, pairWith: each run also reads the paired skill with the expectation flipped, and a per-skill table counts both', () => {
