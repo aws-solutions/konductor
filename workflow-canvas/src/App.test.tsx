@@ -56,7 +56,7 @@ describe('App, the workflow a run is read against', () => {
 
     // Start a run, which the page then follows.
     fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    startRunFromHeader();
     await screen.findByTestId('run-stage-panel');
 
     // Change the agent of that same stage and save, while the run goes on.
@@ -74,9 +74,9 @@ describe('App, the workflow a run is read against', () => {
     const { edits } = await startARunThenSave();
 
     expect(edits.save).toHaveBeenCalled();
-    const agent = screen.getByRole('tabpanel', { name: 'Agent' });
-    expect(agent.textContent).toContain(RUN_AGENT);
-    expect(agent.textContent).not.toContain(SAVED_AGENT);
+    const panel = screen.getByTestId('run-stage-panel');
+    expect(panel.textContent).toContain(RUN_AGENT);
+    expect(panel.textContent).not.toContain(SAVED_AGENT);
   });
 
   it('counts the run against the file it started from when a save renames a stage', async () => {
@@ -93,7 +93,7 @@ describe('App, the workflow a run is read against', () => {
     );
     await screen.findByTestId('node-stage-draft');
     fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    startRunFromHeader();
     await screen.findByTestId('run-stage-panel');
     await act(async () =>
       events.answer(eventsAnswer([passed(1, 'draft'), running(2, 'review')])),
@@ -137,7 +137,7 @@ describe('App, the workflow a run is read against', () => {
     // Ask for a run and leave the start in flight: Save is still there, and
     // the server reads the file as it is now, not as it will be.
     fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    startRunFromHeader();
     fireEvent.click(screen.getByRole('tab', { name: 'Design' }));
     fireEvent.change(screen.getByTestId('yaml-text'), {
       target: { value: HELLO_TEXT.replace(RUN_AGENT, SAVED_AGENT) },
@@ -148,9 +148,9 @@ describe('App, the workflow a run is read against', () => {
     await act(async () => answerStart('20261024-0412-a7b3c'));
 
     fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
-    const agent = await screen.findByRole('tabpanel', { name: 'Agent' });
-    expect(agent.textContent).toContain(RUN_AGENT);
-    expect(agent.textContent).not.toContain(SAVED_AGENT);
+    const panel = await screen.findByTestId('run-stage-panel');
+    expect(panel.textContent).toContain(RUN_AGENT);
+    expect(panel.textContent).not.toContain(SAVED_AGENT);
     fireEvent.click(screen.getByRole('tab', { name: 'YAML' }));
     const yaml = screen.getByRole('tabpanel', { name: 'YAML' });
     expect(yaml.textContent).toContain(RUN_AGENT);
@@ -200,7 +200,7 @@ describe('App, the workflow a run is read against', () => {
     await screen.findByTestId('node-stage-draft');
 
     fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    startRunFromHeader();
     const panel = await screen.findByTestId('run-stage-panel');
 
     const agent = await agentTabOf(panel);
@@ -235,7 +235,7 @@ describe('App, the workflow a run is read against', () => {
     await screen.findByTestId('node-stage-draft');
 
     fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    startRunFromHeader();
     const panel = await screen.findByTestId('run-stage-panel');
 
     const agent = await agentTabOf(panel);
@@ -268,12 +268,21 @@ describe('App, the workflow a run is read against', () => {
     await screen.findByTestId('node-stage-draft');
 
     fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    startRunFromHeader();
     const panel = await screen.findByTestId('run-stage-panel');
 
     expect(panel.textContent).toContain('This run was started elsewhere');
   });
 });
+
+/**
+ * Starts a run the way the page offers it: Run in the page header opens the
+ * goal panel, and the Run inside that panel starts the run.
+ */
+function startRunFromHeader() {
+  fireEvent.click(screen.getByTestId('run-open-goal'));
+  fireEvent.click(screen.getByTestId('run-start'));
+}
 
 describe('App', () => {
   it('shows "Workflow canvas" as the title until a workflow loads', () => {
@@ -518,17 +527,19 @@ describe('App', () => {
     ).toBeTruthy();
   });
 
-  it('offers the Goal box and Run on the Run view', async () => {
+  it('offers Run, with the Goal box behind it, in the page header', async () => {
     render(<App load={settled(loaded(HELLO_DOCUMENT))} nextPortsFor={ports} />);
     await screen.findByTestId('node-stage-draft');
 
     fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
 
+    // The goal and the control that starts a run are in the header, not in
+    // the view: the view is the floor of the run.
     const panel = screen.getByRole('tabpanel', { name: 'Run' });
-    expect(
-      await within(panel).findByRole('button', { name: 'Run' }),
-    ).toBeTruthy();
-    expect(within(panel).getByLabelText('Goal')).toBeTruthy();
+    expect(within(panel).queryByLabelText('Goal')).toBeNull();
+    fireEvent.click(await screen.findByTestId('run-open-goal'));
+    expect(screen.getByLabelText('Goal')).toBeTruthy();
+    expect(screen.getByTestId('run-start')).toBeTruthy();
   });
 
   it('names what is opening in the unsaved-changes question', async () => {
@@ -648,7 +659,7 @@ describe('App', () => {
       <App load={settled(loaded(HELLO_DOCUMENT))} nextPortsFor={() => next} />,
     );
     fireEvent.click(await screen.findByRole('tab', { name: 'Run' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    startRunFromHeader();
     await vi.waitFor(() => expect(next.startRun).toHaveBeenCalledTimes(1));
 
     fireEvent.click(screen.getByRole('button', { name: 'Library' }));
@@ -736,8 +747,7 @@ describe('App', () => {
     );
     fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
 
-    expect(await screen.findByText('No run yet.')).toBeTruthy();
-    expect(screen.queryByTestId('run-history-row')).toBeNull();
+    expect(await screen.findByTestId('run-stages-only')).toBeTruthy();
     expect(remembered).toBeUndefined();
     expect(validate.mock.calls.map(([request]) => request.name)).toContain(
       'review-copy',

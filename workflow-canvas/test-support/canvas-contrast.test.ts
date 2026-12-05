@@ -43,6 +43,17 @@ describe.each(MODES)('canvas.css colours in %s', (mode, v) => {
     );
   });
 
+  // A stage the run is waiting for the person at: the words of its ribbon sit
+  // on the card, and its glowing outline has to be seen against the floor.
+  it('keeps the attention ribbon and outline visible', () => {
+    expect(ratio('--wf-attention', '--wf-node-bg')).toBeGreaterThanOrEqual(
+      AA_TEXT,
+    );
+    expect(ratio('--wf-attention', '--wf-canvas-bg')).toBeGreaterThanOrEqual(
+      AA_GRAPHIC,
+    );
+  });
+
   it('keeps the intent text readable', () => {
     expect(ratio('--wf-intent-text', '--wf-intent-bg')).toBeGreaterThanOrEqual(
       AA_TEXT,
@@ -178,6 +189,7 @@ describe.each(MODES)('canvas.css colours in %s', (mode, v) => {
       '--wf-run-track': c.border,
       '--wf-run-line-bg': c.surfaceAlt,
       '--wf-run-line-text': c.textMuted,
+      '--wf-attention': c.warning,
     };
 
     expect(v).toEqual(expected);

@@ -36,6 +36,7 @@
   --wf-run-track: #e0dad0;
   --wf-run-line-bg: #faf8f4;
   --wf-run-line-text: #56516a;
+  --wf-attention: #8a5a00;
 
   display: flex;
   flex-direction: column;
@@ -80,6 +81,7 @@
   --wf-run-track: #2a2450;
   --wf-run-line-bg: #1c1740;
   --wf-run-line-text: #9c93b8;
+  --wf-attention: #f5b454;
 }
 
 .wf-canvas .react-flow__attribution a {
@@ -90,6 +92,15 @@
 .wf-canvas-flow {
   position: relative;
   flex: none;
+}
+
+/*
+ * With `fill`, the drawing takes the height its container gives it instead.
+ * The Run view asks for this so that the cards of a run use the whole floor.
+ */
+.wf-canvas-flow-fill {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 /* The map of the whole drawing, in the bottom right corner of the floor. */
@@ -122,6 +133,26 @@
   z-index: 6;
 }
 
+/*
+ * What an arrow says when an ask about it was refused. It sits under the menu
+ * of the arrow, so the answer is beside the thing that was asked about.
+ */
+.wf-order-note {
+  position: absolute;
+  top: 56px;
+  right: 12px;
+  z-index: 6;
+  max-width: 320px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--wf-edge);
+  border-radius: 8px;
+  background: var(--wf-node-bg);
+  color: var(--wf-text);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
 .wf-canvas .react-flow__edge-path {
   stroke: var(--wf-edge);
   stroke-width: 2.5px;
@@ -131,7 +162,16 @@
   stroke: var(--wf-port);
 }
 
-/* The name of an output rides its link as a small pill. */
+/*
+ * The name of an output rides its link as a small pill. It is read, not
+ * worked: the link's own path takes the clicks, and the pill lets the pointer
+ * through so it cannot swallow a drag of an arrow that passes under it.
+ */
+.wf-canvas .react-flow__edge.wf-data-edge .react-flow__edge-text,
+.wf-canvas .react-flow__edge.wf-data-edge .react-flow__edge-textbg {
+  pointer-events: none;
+}
+
 .wf-canvas .react-flow__edge.wf-data-edge .react-flow__edge-text {
   fill: var(--wf-port);
   font: 700 10px var(--wf-font-code);
@@ -539,17 +579,14 @@
   line-clamp: 2;
 }
 
-.wf-intent-checks-position,
-.wf-intent-params-position {
-  position: absolute !important;
-  right: 14px !important;
-  bottom: 10px !important;
+.wf-intent-controls {
+  position: absolute;
+  right: 14px;
+  bottom: 10px;
   z-index: 2;
-  pointer-events: all !important;
-}
-
-.wf-intent-checks-position {
-  right: 106px !important;
+  display: flex;
+  gap: 8px;
+  pointer-events: all;
 }
 
 /* The same counts where the drawing cannot be edited, as plain text. */
@@ -593,6 +630,52 @@
 }
 
 /*
+ * A stage the run is waiting for the person at. The card glows in the
+ * attention colour and carries a ribbon over its top edge, which is the same
+ * mark its row in the Stages list and the notice in the floor bar use:
+ * `execution/core/attention.ts` holds the one set of words.
+ *
+ * The glow breathes, so a card that needs a person is found without reading
+ * the whole drawing. Under reduced motion it stops and stays a steady
+ * outline, because the outline, not the movement, is what carries the
+ * meaning.
+ */
+.wf-node-stage[data-attention='true'] .wf-node-body {
+  stroke: var(--wf-attention);
+  stroke-width: 2;
+  animation: wf-attention-glow 1.8s ease-in-out infinite;
+}
+
+@keyframes wf-attention-glow {
+  50% {
+    stroke-width: 3.5;
+  }
+}
+
+.wf-attention-ribbon {
+  position: absolute;
+  z-index: 4;
+  top: -11px;
+  left: 14px;
+  padding: 1px 9px;
+  border: 1px solid var(--wf-attention);
+  border-radius: 999px;
+  background: var(--wf-node-bg);
+  color: var(--wf-attention);
+  font: 600 9.5px var(--wf-font-code);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wf-node-stage[data-attention='true'] .wf-node-body {
+    animation: none;
+    stroke-width: 3;
+  }
+}
+
+/*
  * A run order port is a green dot on the middle of the top edge (in) or the
  * bottom edge (out). `--wf-port-dot-size` matches PORT_DOT_SIZE in
  * card-shape.ts.
@@ -625,6 +708,26 @@
   background: var(--wf-port);
   box-shadow: 0 0 0 1px var(--wf-port);
   content: '';
+}
+
+/*
+ * Where the run order can be changed, a run-order dot is something to take
+ * hold of. The dot keeps its zero height, so an arrow still meets the border
+ * of the card, and a box around it takes the pointer instead. The box is
+ * placed the same for both dots, so it sits mostly inside the card for the
+ * in dot and mostly outside it for the out dot. Past the box is where the end
+ * of the arrow is taken hold of, and the two must not fight over the same
+ * pixels: `RECONNECT_RADIUS` in view.ts reaches beyond both.
+ */
+.react-flow .wf-port-join::after {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  width: 18px;
+  height: 16px;
+  content: '';
+  cursor: crosshair;
+  pointer-events: auto;
 }
 
 /*
@@ -670,6 +773,12 @@
   .wf-node-intent .wf-node-body {
     fill: Canvas;
     stroke: CanvasText;
+  }
+
+  .wf-attention-ribbon {
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
   }
 
   .wf-node {

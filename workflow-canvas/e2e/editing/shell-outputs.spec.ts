@@ -60,12 +60,14 @@ test('adds, validates, saves, reloads and removes a stage output', async ({
   const secondPath = panel.getByRole('textbox', { name: 'Output path 2' });
   await expect(secondName).toBeFocused();
   await secondName.fill('design');
+  // The live region answers the latest edit, so the error is read before the
+  // path edit, whose own answer is the check's.
+  await expect(live).toContainText('Output names must be unique in a stage.');
   await secondPath.fill('NOTES.md');
   await expect(secondName).toHaveAttribute('aria-invalid', 'true');
   expect(await describedText(secondName)).toContain(
     'Output names must be unique in a stage.',
   );
-  await expect(live).toContainText('Output names must be unique in a stage.');
   await expect(designer.page.getByTestId('save-refused')).toHaveCount(0);
 
   await secondName.fill('notes');

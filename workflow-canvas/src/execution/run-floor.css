@@ -12,10 +12,27 @@
   --wf-floor-text-muted: #56516a;
   --wf-floor-edge: #7a7490;
 
+  /*
+   * The drawing takes the middle and the Agent view the side, both as tall
+   * as the page has room for: a run is watched by its cards and its streamed
+   * output, so neither should end halfway down a window with space below it.
+   * The height is the viewport less the chrome above the floor, and never
+   * below FLOOR_MIN_HEIGHT: the smallest zoom of the canvas is derived from
+   * CANVAS_HEIGHT, so a pane shorter than that could not fit the tallest
+   * recipe the contract allows. `run-floor-contrast.test.ts` holds the two
+   * to each other.
+   */
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 320px);
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 420px);
   gap: 16px;
-  align-items: start;
+  /*
+   * The drawing column fills the floor, so the canvas inside it has a height
+   * to lay its pane out in. The Agent view beside it starts at the top and is
+   * as tall as what it holds, so no empty panel hangs under its last box.
+   */
+  align-items: stretch;
+  height: clamp(660px, calc(100vh - 230px), 1100px);
+  min-height: 0;
   color: var(--wf-floor-text);
 }
 
@@ -26,23 +43,32 @@
   --wf-floor-edge: #8f86ad;
 }
 
-.wf-floor-main {
+/* The drawing, which fills the column it is in. */
+.wf-floor-drawing {
   display: flex;
   flex-direction: column;
-  gap: 12px;
   min-width: 0;
+  min-height: 0;
 }
 
 /*
- * The drawing and, beside it, the panel of the picked stage. The panel is
- * wide enough for its four tabs to sit side by side, so none of them hides
- * behind the arrows that Cloudscape adds to a tab strip that overflows.
+ * The canvas is the one child of this column, so it takes the whole of it;
+ * its own pane then fills what the floor bar leaves, which the `fill` prop
+ * of the canvas asks for.
  */
-.wf-floor-stages {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 420px);
-  gap: 16px;
-  align-items: start;
+.wf-floor-drawing > .wf-canvas {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* The Agent view of the picked stage, with any note about the file above it. */
+.wf-floor-side {
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  gap: 8px;
+  min-width: 0;
+  max-height: 100%;
 }
 
 /*
@@ -50,7 +76,7 @@
  * drawing. The panel itself carries its own shell, in stage-panel.css, so
  * that a wrapper inside it cannot leave it without one.
  */
-.wf-floor-stages > .wf-floor-note {
+.wf-floor-side > .wf-floor-note {
   padding: 12px 14px;
   border: 1px solid var(--wf-floor-edge);
   border-radius: 8px;
@@ -62,18 +88,44 @@
   color: var(--wf-floor-text-muted);
 }
 
-.wf-floor-side {
+/*
+ * The list of the recipe's stages, where the Agent view goes once there is a
+ * run to open one on. It carries the panel's own shell, so the side of the
+ * floor looks the same before a run and during one.
+ */
+.wf-floor-stages {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   min-width: 0;
+  max-height: 100%;
+  overflow: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--wf-floor-edge);
+  border-radius: 8px;
+  background: var(--wf-floor-bg);
 }
 
-/* Without the column of past runs, the drawing takes the whole width. */
-.wf-floor:not(:has(.wf-floor-side)) {
-  grid-template-columns: minmax(0, 1fr);
+.wf-floor-stages-title {
+  margin: 0;
+  color: var(--wf-floor-text-muted);
+  font: 600 9.5px var(--wf-font-code);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 
-@media (max-width: 720px) {
-  .wf-floor,
-  .wf-floor-stages {
+/*
+ * A narrow window puts the Agent view under the drawing instead of beside
+ * it, and lets the floor grow with its content rather than holding a height
+ * that neither part would fill.
+ */
+@media (max-width: 900px) {
+  .wf-floor {
     grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+
+  .wf-floor-drawing {
+    min-height: 660px;
   }
 }

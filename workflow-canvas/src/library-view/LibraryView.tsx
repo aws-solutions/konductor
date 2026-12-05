@@ -19,6 +19,7 @@ import {
   useState,
 } from 'react';
 import { ApiError } from '../api/api';
+import type { LibraryReasons } from '../api/capabilities';
 import type { LibraryEntry, WorkflowDocument } from '../api/types';
 import { DesignView } from '../design-view/DesignView';
 import type { Scheduler } from '../execution/core';
@@ -46,22 +47,25 @@ function EntryCard({
   onStart,
   openRef,
   activeRunReason,
+  library,
 }: {
   entry: LibraryEntry;
   onOpen: () => void;
   onStart: () => void;
   openRef: (button: ButtonProps.Ref | null) => void;
   activeRunReason?: string;
+  library?: LibraryReasons;
 }) {
   const planned = entry.status === 'planned';
-  const startDisabledReason = entry.waits ?? activeRunReason;
+  const openDisabledReason = entry.waits ?? library?.open;
+  const startDisabledReason = entry.waits ?? library?.copy ?? activeRunReason;
   const actions = (
     <SpaceBetween direction="horizontal" size="xs">
       <Button
         ref={openRef}
         ariaLabel={`Open ${entry.title}`}
-        disabled={planned}
-        disabledReason={entry.waits}
+        disabled={planned || openDisabledReason !== undefined}
+        disabledReason={openDisabledReason}
         onClick={onOpen}
       >
         Open
@@ -138,7 +142,8 @@ function LibraryPreview({
 type LibraryState =
   | { ports: NextPorts; phase: 'loading' }
   | { ports: NextPorts; phase: 'loaded'; entries: LibraryEntry[] }
-  | { ports: NextPorts; phase: 'failed'; message: string };
+  | { ports: NextPorts; phase: 'failed'; message: string }
+  | { ports: NextPorts; phase: 'unavailable'; message: string };
 
 /** Lists shipped workflows, previews ready entries read-only, and copies one into the workflow folder. */
 export function LibraryView({
@@ -149,6 +154,8 @@ export function LibraryView({
   onRootUncertain,
   onAnnounce,
   activeRunReason,
+  library,
+  createReason,
   beforeRootMove = () => true,
   scheduler = timerScheduler,
 }: {
@@ -159,6 +166,10 @@ export function LibraryView({
   onRootUncertain: (message: string) => void;
   onAnnounce: (message: string) => void;
   activeRunReason?: string;
+  /** Why the parts of the Library this server has not got are unavailable. */
+  library?: LibraryReasons;
+  /** Why a recipe cannot be created from the page on this server. */
+  createReason?: string;
   /** Asked before the root moves, with the words for what is opening. */
   beforeRootMove?: (what: string) => boolean;
   scheduler?: Scheduler;
@@ -196,7 +207,14 @@ export function LibraryView({
     }
   }, [opened?.entry.name]);
 
+  const listReason = library?.list;
   useEffect(() => {
+    // A server that does not serve the list answers the call with the same
+    // 404 as a path that does not exist, so the list is not asked for at all.
+    if (listReason !== undefined) {
+      setRead({ ports, phase: 'unavailable', message: listReason });
+      return;
+    }
     const controller = new AbortController();
     setRead({ ports, phase: 'loading' });
     void ports
@@ -216,10 +234,12 @@ export function LibraryView({
         }
       });
     return () => controller.abort();
-  }, [ports]);
+  }, [ports, listReason]);
 
+  const openRefusal = library?.open;
   const open = useCallback(
     (entry: LibraryEntry) => {
+      if (openRefusal !== undefined) return;
       detailRequest.current?.abort();
       const controller = new AbortController();
       detailRequest.current = controller;
@@ -243,24 +263,25 @@ export function LibraryView({
             detailRequest.current = undefined;
         });
     },
-    [onAnnounce, ports],
+    [onAnnounce, openRefusal, ports],
   );
 
+  const copyRefusal = library?.copy ?? activeRunReason;
   const startFrom = useCallback(
     (entry: LibraryEntry) => {
-      if (activeRunReason !== undefined) return;
+      if (copyRefusal !== undefined) return;
       setCopying(entry);
       setCopyName(copyNameOf(entry));
       setCopyFailure(undefined);
     },
-    [activeRunReason],
+    [copyRefusal],
   );
   const nameError = nameErrorOf(copyName, 'Enter a recipe name.');
   function createCopy() {
     if (
       !copying ||
       nameError ||
-      activeRunReason !== undefined ||
+      copyRefusal !== undefined ||
       copyRequest.current ||
       !beforeRootMove('the copy')
     )
@@ -294,9 +315,10 @@ export function LibraryView({
     newButton.current?.focus();
   }
 
+  const createRefusal = createReason ?? activeRunReason;
   function createWorkflow(name: string, text: string) {
     if (
-      activeRunReason !== undefined ||
+      createRefusal !== undefined ||
       createRequest.current ||
       !beforeRootMove('the new recipe')
     ) {
@@ -347,8 +369,8 @@ export function LibraryView({
                   </Button>
                   <Button
                     variant="primary"
-                    disabled={activeRunReason !== undefined}
-                    disabledReason={activeRunReason}
+                    disabled={copyRefusal !== undefined}
+                    disabledReason={copyRefusal}
                     onClick={() => startFrom(opened.entry)}
                   >
                     Start from
@@ -380,8 +402,8 @@ export function LibraryView({
                 <Button
                   ref={newButton}
                   variant="primary"
-                  disabled={activeRunReason !== undefined}
-                  disabledReason={activeRunReason}
+                  disabled={createRefusal !== undefined}
+                  disabledReason={createRefusal}
                   onClick={() => {
                     setCreateFailure(undefined);
                     setCreating(true);
@@ -393,6 +415,14 @@ export function LibraryView({
             >
               Recipe Library
             </Header>
+            {list.phase === 'unavailable' && (
+              <Box
+                color="text-status-inactive"
+                data-testid="library-unavailable"
+              >
+                {list.message}
+              </Box>
+            )}
             {list.phase === 'failed' && (
               <Alert type="error">{list.message}</Alert>
             )}
@@ -410,6 +440,7 @@ export function LibraryView({
                   key={entry.name}
                   entry={entry}
                   activeRunReason={activeRunReason}
+                  {...(library === undefined ? {} : { library })}
                   onOpen={() => open(entry)}
                   onStart={() => startFrom(entry)}
                   openRef={(button) => {
@@ -425,7 +456,7 @@ export function LibraryView({
             agents={agentIds}
             saving={createSaving}
             failure={createFailure}
-            createDisabledReason={activeRunReason}
+            createDisabledReason={createRefusal}
             onDismiss={closeWizard}
             onCreate={createWorkflow}
             onCandidateEdited={() => setCreateFailure(undefined)}
@@ -446,9 +477,9 @@ export function LibraryView({
                   variant="primary"
                   loading={saving}
                   disabled={
-                    nameError !== undefined || activeRunReason !== undefined
+                    nameError !== undefined || copyRefusal !== undefined
                   }
-                  disabledReason={activeRunReason}
+                  disabledReason={copyRefusal}
                   onClick={createCopy}
                 >
                   Create copy

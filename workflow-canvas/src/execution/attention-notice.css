@@ -1,0 +1,40 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/*
+ * The attention notice on the floor bar, for the light and the dark mode. A
+ * test (attention-notice-contrast.test.ts) checks that these colours are the
+ * theme's and reach WCAG AA in both modes.
+ *
+ * It is in the flow of the bar: no `position`, no `z-index`, nothing of the
+ * drawing under it. The earlier floating version covered the lower part of
+ * the second stage card, because the pane lays its cards out in the whole
+ * height and knows nothing of an overlay.
+ */
+.wf-attention-notice {
+  --wf-attention-bg: #ffffff;
+  --wf-attention-text: #16131f;
+  --wf-attention: #8a5a00;
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--wf-attention);
+  border-radius: 12px;
+  background: var(--wf-attention-bg);
+  color: var(--wf-attention-text);
+}
+
+:root[data-theme='dark'] .wf-attention-notice {
+  --wf-attention-bg: #1c1740;
+  --wf-attention-text: #f5f3ee;
+  --wf-attention: #f5b454;
+}
+
+.wf-attention-sentence {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}

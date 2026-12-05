@@ -22,11 +22,27 @@ function share(count: number, total: number): string {
  * A run with no count of its stages, which is a run read against a file that
  * is not its own, has no bar either: a share of a total the run never had is
  * a claim about it, and an empty track beside `Run passed.` reads as one too.
+ *
+ * With `bare` it draws no surface of its own, for a caller such as the Run
+ * view's floor bar that has one already.
  */
-export function RunProgressStrip({ progress }: { progress: RunProgress }) {
+export function RunProgressStrip({
+  progress,
+  bare = false,
+}: {
+  progress: RunProgress;
+  /**
+   * The strip sits inside a bar that draws its own surface, such as the
+   * floor bar of the Run view, so it draws none of its own.
+   */
+  bare?: boolean;
+}) {
   const { stages } = progress;
   return (
-    <div className="wf-progress" data-testid="run-progress">
+    <div
+      className={`wf-progress${bare ? ' wf-progress-bare' : ''}`}
+      data-testid="run-progress"
+    >
       <p className="wf-progress-summary">{progressText(progress)}</p>
       <ul className="wf-progress-counts" role="list">
         {progressCounts(progress).map((count) => (

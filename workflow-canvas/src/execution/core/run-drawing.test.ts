@@ -147,6 +147,33 @@ describe('stageRunCard', () => {
   });
 });
 
+describe('stageRunCard on a server that reports no output', () => {
+  it.each([false, true])(
+    'says no output is reported rather than that a line may come (run finished: %s)',
+    (runFinished) => {
+      const run = runWith([
+        { seq: 1, type: 'stage_state', stage: 'draft', status: 'running' },
+      ]);
+
+      expect(
+        stageRunCard(stageOf(run, 'draft'), runFinished, true).emptyNote,
+      ).toBe('No output reported');
+    },
+  );
+
+  it('carries the flag to every card of the drawing', () => {
+    const run = runWith([
+      { seq: 1, type: 'stage_state', stage: 'draft', status: 'running' },
+    ]);
+    const spec = runDrawingSpec(VIEW, run, { outputUnreported: true });
+
+    expect(spec.stages.map((stage) => stage.run?.emptyNote)).toEqual([
+      'No output reported',
+      'No output reported',
+    ]);
+  });
+});
+
 describe('runDrawingSpec', () => {
   it('takes the keys of the file, so Run and Design draw the same cards', () => {
     const spec = runDrawingSpec(VIEW, undefined);

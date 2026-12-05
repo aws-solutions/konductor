@@ -34,6 +34,16 @@ export function movedStages<T>(
   return moved;
 }
 
+/**
+ * The place a stage lands on to run right after another one, counting places
+ * in the list as it would stand after the move. A stage moving down the list
+ * leaves one place fewer above it, so it lands one place lower than the stage
+ * it is put after.
+ */
+export function placeAfter(from: number, after: number): number {
+  return after + 1 > from ? after : after + 1;
+}
+
 /** Where the stage with this id is, or -1. */
 export function placeOf(stages: readonly OrderedStage[], id: string): number {
   return stages.findIndex((stage) => stage.id === id);

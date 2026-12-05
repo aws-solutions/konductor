@@ -30,6 +30,32 @@ describe.each(MODES)('stage-panel.css colours in %s', (mode, v) => {
     }
   });
 
+  it('keeps the tiles of the Agent tab readable on their own surface', () => {
+    for (const text of [
+      '--wf-stage-panel-text',
+      '--wf-stage-panel-text-muted',
+    ]) {
+      expect(ratio(text, '--wf-stage-panel-tile')).toBeGreaterThanOrEqual(
+        AA_TEXT,
+      );
+    }
+    expect(
+      ratio('--wf-stage-panel-edge', '--wf-stage-panel-tile'),
+    ).toBeGreaterThanOrEqual(AA_GRAPHIC);
+  });
+
+  it('keeps the words of the state pill readable in each of its colours', () => {
+    for (const state of [
+      '--wf-stage-panel-work',
+      '--wf-stage-panel-pass',
+      '--wf-stage-panel-stop',
+    ]) {
+      expect(ratio(state, '--wf-stage-panel-bg')).toBeGreaterThanOrEqual(
+        AA_TEXT,
+      );
+    }
+  });
+
   it('draws its own surface and an edge visible on the page', () => {
     expect(sheet.block(LIGHT_BLOCK)).toContain(
       'background: var(--wf-stage-panel-bg)',
@@ -47,9 +73,13 @@ describe.each(MODES)('stage-panel.css colours in %s', (mode, v) => {
 
     expect(v).toEqual({
       '--wf-stage-panel-bg': c.surface,
+      '--wf-stage-panel-tile': c.surfaceAlt,
       '--wf-stage-panel-text': c.text,
       '--wf-stage-panel-text-muted': c.textMuted,
       '--wf-stage-panel-edge': c.control,
+      '--wf-stage-panel-work': c.link,
+      '--wf-stage-panel-pass': c.success,
+      '--wf-stage-panel-stop': c.error,
     });
   });
 });

@@ -67,11 +67,17 @@ function libraryNameOf(value: string): string {
   }
 }
 
-/** The `operationId` of every operation that `routes` serves. */
-function capabilitiesOf(routes: Route[]): string[] {
-  return routes.flatMap((route) =>
-    Object.values(route.operations).map((operation) => operation.id),
-  );
+/**
+ * The `operationId` of every operation that `routes` serves, less the ones in
+ * `without`. The routes stay there either way: the list is what the session
+ * reports, and a page that reads it calls nothing that is not on it.
+ */
+function capabilitiesOf(routes: Route[], without: readonly string[]): string[] {
+  return routes
+    .flatMap((route) =>
+      Object.values(route.operations).map((operation) => operation.id),
+    )
+    .filter((id) => !without.includes(id));
 }
 
 /** The operations of the contract, on the paths it gives them. */
@@ -79,6 +85,8 @@ export function buildRoutes(
   api: WorkflowApi,
   session: SessionGate,
   waiter: Waiter,
+  /** Operations the session does not report; see `stub-api/capabilities.ts`. */
+  without: readonly string[] = [],
 ): Route[] {
   const routes: Route[] = [
     {
@@ -97,7 +105,7 @@ export function buildRoutes(
               harness: HARNESS,
               api_version: API_VERSION,
               konductor_version: KONDUCTOR_VERSION,
-              capabilities: capabilitiesOf(routes),
+              capabilities: capabilitiesOf(routes, without),
               limits: SESSION_LIMITS,
             });
           },

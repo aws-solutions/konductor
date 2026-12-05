@@ -16,8 +16,8 @@ export const FAKE_EXTRAS: WorkflowExtras = {
 
 /**
  * The calls the views make beyond the session's own, answered at once. The
- * read of the run events never settles, so a follower reads only what a test
- * answers. Pass `over` to change one call.
+ * reads of the run events and of the run itself never settle, so a follower
+ * reads only what a test answers. Pass `over` to change one call.
  */
 export function fakeNextPorts(over: Partial<NextPorts> = {}): NextPorts {
   return {
@@ -34,6 +34,7 @@ export function fakeNextPorts(over: Partial<NextPorts> = {}): NextPorts {
     listRuns: vi.fn(() => Promise.resolve([])),
     startRun: vi.fn(() => Promise.resolve('20261024-0412-a7b3c')),
     readChecks: vi.fn(() => Promise.resolve({})),
+    readRunState: vi.fn(() => new Promise<never>(() => undefined)),
     readRunHarness: vi.fn(() => Promise.resolve('kiro-cli')),
     readEvents: vi.fn(
       () => new Promise<never>(() => undefined),

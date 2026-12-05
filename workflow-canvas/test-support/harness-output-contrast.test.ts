@@ -5,10 +5,10 @@ import { colorsOf, RADIUS, type ThemeMode } from '../src/theme/tokens.ts';
 import { COLOUR_LITERAL, HEX_COLOUR, readStyleSheet } from './css-variables.ts';
 
 const sheet = readStyleSheet(
-  new URL('../src/execution/console-dock.css', import.meta.url),
+  new URL('../src/execution/harness-output.css', import.meta.url),
 );
-const LIGHT_BLOCK = '.wf-dock';
-const DARK_BLOCK = ":root[data-theme='dark'] .wf-dock";
+const LIGHT_BLOCK = '.wf-harness';
+const DARK_BLOCK = ":root[data-theme='dark'] .wf-harness";
 
 const light = sheet.declarations(LIGHT_BLOCK);
 const MODES: [ThemeMode, Record<string, string>][] = [
@@ -16,12 +16,12 @@ const MODES: [ThemeMode, Record<string, string>][] = [
   ['dark', { ...light, ...sheet.declarations(DARK_BLOCK) }],
 ];
 
-describe.each(MODES)('console-dock.css colours in %s', (mode, v) => {
+describe.each(MODES)('harness-output.css colours in %s', (mode, v) => {
   const ratio = (a: string, b: string) => contrastRatio(v[a]!, v[b]!);
 
-  it('keeps the title of the dock and the notes beside it readable', () => {
-    for (const text of ['--wf-dock-text', '--wf-dock-text-muted']) {
-      expect(ratio(text, '--wf-dock-bg')).toBeGreaterThanOrEqual(AA_TEXT);
+  it('keeps the title of the output box and the notes beside it readable', () => {
+    for (const text of ['--wf-harness-text', '--wf-harness-text-muted']) {
+      expect(ratio(text, '--wf-harness-bg')).toBeGreaterThanOrEqual(AA_TEXT);
     }
   });
 
@@ -29,15 +29,15 @@ describe.each(MODES)('console-dock.css colours in %s', (mode, v) => {
     const c = colorsOf(mode);
 
     expect(v).toEqual({
-      '--wf-dock-bg': c.surface,
-      '--wf-dock-text': c.text,
-      '--wf-dock-text-muted': c.textMuted,
-      '--wf-dock-edge': c.border,
+      '--wf-harness-bg': c.surface,
+      '--wf-harness-text': c.text,
+      '--wf-harness-text-muted': c.textMuted,
+      '--wf-harness-edge': c.border,
     });
   });
 });
 
-describe('console-dock.css', () => {
+describe('harness-output.css', () => {
   it('declares its colours as 6-digit hex in the two variable blocks only', () => {
     for (const selector of [LIGHT_BLOCK, DARK_BLOCK]) {
       for (const [name, value] of Object.entries(

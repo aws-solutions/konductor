@@ -27,6 +27,30 @@ describe('sessionStorageMemory', () => {
     expect(sessionStorageMemory({ sessionStorage }).recall()).toEqual(RECORD);
   });
 
+  it('recalls the capabilities it remembered, so a reload still has them', () => {
+    const sessionStorage = memoryStorage();
+    const withCapabilities: SessionRecord = {
+      ...RECORD,
+      capabilities: ['getWorkflow', 'startRun'],
+    };
+
+    sessionStorageMemory({ sessionStorage }).remember(withCapabilities);
+
+    expect(sessionStorageMemory({ sessionStorage }).recall()).toEqual(
+      withCapabilities,
+    );
+  });
+
+  it('recalls a record that lists no capabilities', () => {
+    const sessionStorage = memoryStorage();
+
+    sessionStorageMemory({ sessionStorage }).remember(RECORD);
+
+    expect(
+      sessionStorageMemory({ sessionStorage }).recall(),
+    ).not.toHaveProperty('capabilities');
+  });
+
   it('keeps the session under one named key', () => {
     const sessionStorage = memoryStorage();
 
@@ -56,6 +80,14 @@ describe('sessionStorageMemory', () => {
     [
       'a record whose harness is not a string',
       '{"token":"token-1","harness":7}',
+    ],
+    [
+      'a record whose capabilities are not a list',
+      '{"token":"token-1","harness":"kiro-cli","capabilities":"startRun"}',
+    ],
+    [
+      'a record with a capability that is not a string',
+      '{"token":"token-1","harness":"kiro-cli","capabilities":[7]}',
     ],
   ])('recalls nothing from %s', (_name, stored) => {
     const sessionStorage = memoryStorage();
