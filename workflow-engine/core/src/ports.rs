@@ -102,6 +102,32 @@ pub trait Harness {
     }
 }
 
+/// What a look at one file of the project found.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Probe {
+    /// Nothing is there.
+    Absent,
+    /// A regular file inside the project. `modified_ns` is its modification time in nanoseconds since the Unix epoch,
+    /// when the file system gives one. `hash` is its SHA-256 as hex, only if it was asked for and the file is small
+    /// enough.
+    File {
+        size: u64,
+        modified_ns: Option<u128>,
+        hash: Option<String>,
+    },
+    /// Something is there that does not count as a file of the project: a link at the path or above it, a folder, a
+    /// pipe, or a file that cannot be read. The text says which, for a message. The runner treats it as absent.
+    Unusable(String),
+}
+
+/// The files of the project, as the evidence of a stage needs them (spec: "Stage result, Then the evidence").
+pub trait ProjectFiles {
+    /// Looks at the file at `path`, relative to the project root and following the path rules. Nothing is read through a
+    /// link, and a pipe is never opened. The hash is computed only when the file is at most `max_hash_bytes` long, so a
+    /// caller that wants no hash passes 0.
+    fn probe(&mut self, path: &str, max_hash_bytes: u64) -> Probe;
+}
+
 /// A program to start, and how long it may run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Launch<'a> {

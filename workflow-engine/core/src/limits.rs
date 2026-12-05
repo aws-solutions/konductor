@@ -20,6 +20,10 @@ pub const MAX_PARAM_CHARS: usize = 65_536;
 /// A rendered stage prompt, as the harness is given it, has at most this many bytes (100 KiB). A longer one is a usage
 /// error.
 pub const MAX_PROMPT_BYTES: usize = 102_400;
+/// An output file is hashed only up to this many bytes (16 MiB). A larger file is judged by its size and time.
+pub const OUTPUT_HASH_FILE_BYTES: u64 = 16 * 1024 * 1024;
+/// The outputs of one stage are hashed up to this many bytes in all (64 MiB), before the session and again after it.
+pub const OUTPUT_HASH_TOTAL_BYTES: u64 = 64 * 1024 * 1024;
 /// A stage may run for this many milliseconds of wall-clock time (30 minutes).
 pub const STAGE_TIME_LIMIT_MS: u64 = 30 * 60 * 1000;
 /// The runner keeps this many bytes from the end of a session's stdout (1 MiB), because the result line is the last

@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use common::TempDir;
+use common::{NoFiles, TempDir};
 use workflow_adapters::canvas::{
     CanvasConfig, CanvasServer, RunEntry, StartRefusal, StartRequest, StartedRun, MAX_WAITS_IN_ALL,
     MAX_WAITS_PER_RUN,
@@ -223,7 +223,8 @@ impl RunEntry for TestEntry {
                 &mut *harness,
                 &*clock,
                 &mut store,
-                &mut |_| {},
+                &mut NoFiles,
+                &mut |_, _| {},
             );
             lock.release();
         });
