@@ -602,13 +602,13 @@ const { selectionArgs } = require('../../ops/prompt-fixes/ctxtest.js');
 const { loadChecked } = require('../../cap/baselineformats.js');
 const PAIR_SET = path.join(__dirname, '../../suites/selection/skillpr-433-pair.policy-validation.json');
 
-test('skillpr-433-pair: 10 requests of policy-validation paired with infra-validation, 2 runs a request and arm, 40 runs, on trigger-iac, cap 100 at start', () => {
+test('skillpr-433-pair: 10 requests of policy-validation paired with infra-validation, 2 runs a request and arm, 40 runs, on trigger-iac, cap 110 at start', () => {
   const m = load('skillpr-433-pair'); const old = load('skillpr-433-retest');
   assert.equal(cells(m).length, 40);
   assert.ok(m.cells.every((c) => c.selection === 'policy-validation' && c.pairWith === 'infra-validation' && c.runs === 2), 'each run reads both skills: a none request of one is a load request of the other');
   assert.deepEqual([...new Set(m.cells.map((c) => c.arm))], ['konductor-adaptive-v5q', 'skillpr-433']);
-  assert.equal(m.cap, 100); assert.equal(m.capAtStart, true);
-  assert.match(ctxScript(), /^ {2}skillpr-433-pair\) CAP_MAX=100 ;;/m);
+  assert.equal(m.cap, 110); assert.equal(m.capAtStart, true);
+  assert.match(ctxScript(), /^ {2}skillpr-433-pair\) CAP_MAX=110 ;;/m);
   assert.deepEqual(after(m), []);
   for (const k of ['base', 'runLimit', 'runFloor', 'earlyStopFloor', 'forecastFactor', 'order']) assert.deepEqual(m[k], old[k], k);
   assert.ok(forecast(m).withFactor <= m.cap, JSON.stringify(forecast(m)));
