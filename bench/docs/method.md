@@ -1,6 +1,121 @@
 # Method
 
-How the bench turns runs into a verdict a reader can trust, and the file format that verdict comes in.
+[← bench home](../README.md) · [scoring](scoring.md) · [bring your own tasks](how-to/bring-your-own-tasks.md) ·
+[safety and caps](safety-and-caps.md)
+
+Version 2, 2026-12-06.
+
+The first part of this page is the evaluation method, written so a team can adopt it without our code, in any
+language. The later parts say exactly how this bench applies it: the verdict file format, the noise rule, the
+contract for the agent under test and the command-line contract.
+
+## The method, without our code
+
+### 1. Code checks first
+
+**Rule.** Score everything a program can check with a program: hidden tests, file checks, exit codes. A judge model
+scores only what is left, such as whether a design names its trade-offs.
+
+**Why.** A test gives the same answer every time and costs nothing to repeat. A judge model is slower, costs money
+and has its own noise and bias. Put most of a task's score where it is cheap and steady. In this bench, code carries
+at least 70% of a task's score.
+
+**Prove the checks before any agent runs.** Score four answers you write yourself: a correct one (must pass, 95 or
+more), the untouched starting files (must fail, 20 or less), a half-done one (must fail, 40 or less) and a second
+correct answer written another way (must pass, 80 or more). A check that passes the untouched files rewards doing
+nothing. A check that fails the second correct answer rewards copying the first.
+
+### 2. Judges
+
+**Rule.** Use at least three judges from three different model families. None may come from the family of the agent
+being judged. A run's judged score is the median of its judges. With fewer than three eligible judges the run gets
+no judged score.
+
+**Why.** A model tends to like answers in its own style. Three families keep one family's taste from deciding, and
+the median keeps one odd judge from deciding.
+
+**Calibrate each judge against a person first.** A person rates a blind sample of real outputs, at least 25 and
+about 40, without knowing which setup made them. Each judge rates the same items. A judge counts only when it agrees
+with the person well enough: Cohen's kappa 0.6 or more, exact agreement 70% or more, and Spearman 0.6 or more on
+ordered scores. Under that bar its scores are a hint, never a verdict.
+
+**Why.** A judge that does not agree with a person measures something else. Kappa corrects for agreement by chance,
+which plain percent agreement does not.
+
+**A person signs off.** The method suggests; a named person decides keep, prune or ship.
+
+**Why.** The numbers cover what was tested, not what matters to the people who use the agent.
+
+### 3. Noise
+
+**Rule.** Run the same setup twice, under two names, on the same tasks: an A/A pair. The gap between the two is the
+noise. Compare every other gap with it. A gap no larger than the noise is not a result.
+
+**Why.** Agents answer differently each time. Without an A/A pair, a lucky run looks like an improvement.
+
+**Pair by task.** For each task, take the mean score of each setup over its runs, then the difference. The unit of
+evidence is the task, not the run: ten runs of one task say little about other tasks.
+
+**Set a minimum gap.** Decide before the runs the smallest gap that would matter (here 5 points out of 100). A gap
+smaller than that is called a tie even when it is real.
+
+**Why.** Many small, real gaps are not worth a change. Deciding the bar first stops it from moving to fit the data.
+
+**Stop early only by a rule fixed first.** A futility stop ends a test when, after a set number of runs, the change
+is not ahead of the baseline. Look once, at the planned point.
+
+**Why.** Looking again and again until a gap appears finds gaps that are not there.
+
+### 4. When the data cannot tell: NO DATA and unsettled
+
+**Rule.** When the data cannot carry a call, say so with a word of its own: NO DATA, NOT ENOUGH EVIDENCE or
+unsettled, with the reasons. Never turn that into a guess, a pass or a fail. Write the reasons a reader can act on:
+too few runs, too few tasks, no A/A pair, an interval that crosses zero, a stale baseline.
+
+**Why.** A wrong "better" costs more than an honest "we cannot tell". The reasons show what to run next.
+
+### 5. Spend caps and void runs
+
+**Rule.** Every paid step has a cap set before it starts. Before each new run, check the spend so far plus the
+largest run seen; start the run only if both fit under the cap. Keep a ledger of every charge, and fix a wrong entry
+with a new line, never an edit.
+
+**Why.** Agent runs vary in cost, and one long run can pass a cap set on averages.
+
+**Rule.** A run broken by the host or the harness, not by the agent, is void: a failed sign-in, a binary that did not
+start, a deleted home folder, a killed engine. Mark it, leave it out of every score, and show the count. Rerun void
+runs; they are not failures of the agent.
+
+**Why.** Counting a broken host as a bad agent blames the wrong thing, and dropping it silently hides how often the
+setup breaks.
+
+### 6. Counted and not counted
+
+**Rule.** Decide before a run whether it counts toward a verdict. A run counts only under the conditions the
+verdict assumes: the same isolation, the same pinned versions, a quiet host. Anything else may be shown, marked "not
+counted", and kept out of the call.
+
+**Why.** A run made under other conditions answers another question.
+
+### A worked example
+
+These are real numbers from an A/B test of a prompt change on one coding task, 2026-12-02. The score is the share of
+hidden tests passed.
+
+| Setup | Runs | Scores | Mean |
+| --- | --- | --- | --- |
+| baseline, first batch | 5 | not kept here | 65.7 |
+| baseline, run again (A/A) | 5 | 71.4, 71.4, 78.6, 78.6, 78.6 | 75.7 |
+| changed prompt | 8 | 78.6, 71.4, 57.1, 78.6, 64.3, 85.7, 85.7, 85.7 | 75.9 |
+
+1. Against the first batch, the change looks 10.2 points better.
+2. The A/A row is the same baseline, run again days later. It moved 10.0 points on its own.
+3. Against the A/A row, the change is 0.2 points better. That is inside the noise.
+4. There is one task, so there is no task-to-task spread and no interval.
+5. The call is NOT ENOUGH EVIDENCE: inside the noise, and too few tasks. The next step is more tasks, not more runs
+   of this one.
+
+Without the A/A row, step 1 would have shipped a change that did nothing.
 
 ## The verdict format
 
@@ -149,6 +264,65 @@ points. That is under the 5-point floor, so the arm is judged against 5.0. An ar
 then NOT ENOUGH EVIDENCE ("inside the A/A noise"); an arm 7 points above with a paired interval of [2.1, 11.9],
 at most 2.0x the cost and 5 or more paired cells, is a KEEP.
 
+### Other noise rules in the bench
+
+The rule above makes the one-word platform verdict. Four other places in the bench use a noise rule of their own,
+and they do not all agree with it.
+
+**`compare --aa ARM`.** Code: `bench/report/compare-aa.js` (`aaSection`), `bench/report/aa.js` (`aaNoise`,
+`noiseMark`), `bench/report/power.js` (`detectableGap`). The A/A pair is the same arm name in the `--base` and
+`--head` run folders, so any arm works, a plugin's `<prefix>vanilla` arm included. Per metric (success rate, check
+pass rate, rubric score), in points of 100, paired by task, the noise is the **half-width** of the 95% paired t
+interval, `t × se`, with no 5-point floor. A gap is `inside` when |gap| < half-width. It also prints the gap
+detectable at 80% power: `(t(0.975, k - 1) + t(0.80, k - 1)) × s / sqrt(k)`.
+
+**The pre-registered study verdict (FULL level).** Code: `bench/scenarios/protocol.js` (`PROTOCOL`, `MARGIN`) and
+`bench/scenarios/bootstrap.js`. A fixed margin of 5 points and a 95% two-level bootstrap interval (tasks, then runs
+within a task; 10,000 draws, seed 20261119). With L and U the interval ends: "beats by the margin" when L > 5,
+"beats" when L > 0, "loses by the margin" when U < -5, "loses" when U < 0, "ties" when L > -5 and U < 5, else
+"unsettled". It takes no A/A input. Its stop rules are on spend (a batch over twice its estimate) and on harness
+faults (over 5%).
+
+**The maintainers' A/B wrapper (`run-ctx-test.sh`).** Code: `bench/ops/prompt-fixes/ctxtest.js` (`stopWhy`,
+`driftWhy`, `futilityWhy`), with numbers from each test's plan file (`bench/suites/<name>.manifest.json`). The unit
+is the share of hidden tests passed, and the rule uses a range and fixed points, not an interval:
+
+- Stop a losing cell after `stopAfter` runs (3 or 4) when its mean is more than `stopPoints` (10) under the
+  baseline's mean and outside the min-to-max range of the A/A runs on that task.
+- Call the baseline stale when an A/A cell's mean is more than `driftPoints` (10) off the stored baseline runs.
+- Futility: one look after `after` runs a cell; the arm not above the baseline stops the test.
+
+**Fixed bounds.** The diligence drift check passes an A/A quality spread of at most 5 points, a cost spread of at
+most 15% and runs within 24 hours (`report/diligence.js`). Report noise bands without an A/A pair use 15% of the
+base (`report/build.js`, `noiseBands`). The plant report uses a fixed 10% bound, not an A/A pair.
+
+### The real example, read with each rule
+
+The worked example above uses made-up numbers that test the formula. The real A/B test in
+[the method's worked example](#a-worked-example) (2026-12-02, one task, share of hidden tests passed) reads like
+this:
+
+- **Platform verdict:** one task is fewer than 2 cells, so there is no noise figure: NOT ENOUGH EVIDENCE.
+- **The A/B wrapper:** the changed prompt's 75.9 is not 10 points under the baseline, so the cell ran on; the A/A
+  repeat moved exactly 10.0 points, which is not more than `driftPoints` 10, so the baseline was not flagged stale.
+
+### Where the rules and the docs disagree
+
+1. **Two meanings of "A/A noise".** The platform verdict uses the larger end of the interval with a 5-point floor;
+   `compare --aa` uses the half-width with no floor. In the worked example above, the verdict's noise is 5.0 (4.32
+   raised to the floor) and `compare --aa` would print the half-width, 2.72.
+2. **Interval method.** [Scoring](scoring.md#many-runs-gaps-noise-and-intervals) says the interval comes from
+   resampling tasks and runs 10,000 times. That is the FULL study rule only; the platform verdict and
+   `compare --aa` use a paired t interval.
+3. **A black-box agent gets no platform floor.** `aaGroups` needs a commit or folder hash, so a plugin's
+   `<prefix>vanilla` arm and its `name=vanilla` repeat are never paired, and the call stays NOT ENOUGH EVIDENCE.
+   `compare --aa` works for it. [DEBT.md](../DEBT.md) D-410.
+4. **How many A/A runs.** There is no single number: `--profile detailed` adds one repeat arm and defaults to 5 runs
+   per task (`runner/lib/profiles.js`, `aaArmFor`), the platform call needs at least 3 per cell and 5 cells, and the
+   FULL protocol plans 3 per arm per task and 5 per side on effect tasks.
+5. **"More than" in the wrapper.** In the real example the A/A repeat moved exactly the drift limit, 10.0 points, so
+   a baseline that moved that much was still read as fresh.
+
 ## The agent under test
 
 What the bench gives the agent in each run, and what it reads back. The harness side (the functions a plugin must
@@ -178,11 +352,38 @@ export) is [the harness contract](../runner/lib/harness/CONTRACT.md); this is th
   elsewhere is not supported.
 - An outside agent can use the plant today (guides 3 and 4) if it runs on Kiro CLI, Claude Code, opencode or Strands.
 
+
+**How an agent that is not on that list gets in: the plugin template.** The template in
+[`bench/kit/plugin-template/`](../kit/plugin-template/) is the black-box path: a command that takes the prompt as its
+last argument and prints one JSON event per line (`start`, `tool_use`, `usage`, `end`). Copy it, point
+`buildCommand` at your agent, and its arm is `<prefix>vanilla`. The walkthrough is
+[Bring your own tasks and your own agent](how-to/bring-your-own-tasks.md). It was run free on 2026-12-06 with the
+template's stand-in agent.
+
+More places the harness still assumes Konductor, found on that run and in the code:
+
+- **The plugin template misses four members a real `run` calls**: `modelConfig`, `runEnvInfo`, `harnessRunConfig`
+  and `envOfArm`. [The harness contract](../runner/lib/harness/CONTRACT.md) does not list them. The template passes
+  the plugin kit check but a real `run` stops with "is not a function" ([DEBT.md](../DEBT.md) D-410).
+- **The platform verdict pairs A/A arms only among Konductor builds** (see the noise rule above).
+- **Arm options write Konductor files.** `--arm-config` writes `~/.konductor/config.yml`; `--oracle-skills` and
+  `--forced-must-load` read Konductor `SKILL.md` files.
+- **Run checks look for Konductor paths.** The isolation gate hashes `~/.konductor/installs` before and after each
+  run; a run whose `.konductor/manifest` is gone at exit is void.
+- **Skill accounting reads the Konductor skills server** (`get_skill` calls) unless the plugin's stream readers say
+  otherwise.
+- **Judge blinding knows Konductor's cues.** `judge/markers.js` refuses a bundle that still shows a Konductor tool;
+  it knows no other agent's tells.
+- **`run` needs a `--suite`** even when every task comes from `--extra-tasks`.
+- **No built-in command arm.** Every agent needs a plugin file in Node; no arm runs a command named on the command
+  line.
+
 ## The command-line contract
 
 Every command writes its result as files; stdout is for people. No command below prints JSON on stdout, and a
-script should read the files instead. A JSON-on-stdout mode and one page of arguments and exit codes are planned in
-[BACKLOG.md](../BACKLOG.md) row B-034.
+script should read the files instead. One page of arguments and exit codes is planned in [BACKLOG.md](../BACKLOG.md) row B-034, and a
+`--json` mode that prints one object of [the verdict schema](verdict-schema.json) on stdout in row B-039 (rough size
+M); [DEBT.md](../DEBT.md) row D-408 tracks both.
 
 | Command | Prints on stdout | Writes | JSON on stdout |
 | --- | --- | --- | --- |
@@ -199,9 +400,9 @@ commands and subcommands, such as `plugins`, `skills` and `plant-host-check`, ta
 
 ## Honesty rules
 
-These are the rules the bench keeps. The reasons behind them are in [Scoring](scoring.md) and
-[What keeps it honest](konductor-bench.md#what-keeps-it-honest); this list states them as rules, with where the code
-holds each one.
+The rules of [the method](#the-method-without-our-code), as this bench keeps them, with where the code holds each
+one. More background is in [Scoring](scoring.md) and
+[What keeps it honest](konductor-bench.md#what-keeps-it-honest).
 
 1. **Refuse what the data cannot carry.** With too few runs, a stale baseline or no selection result, the answer is
    `NO DATA`, `NOT ENOUGH EVIDENCE` or `unsettled`, with the reason. The bench never turns these into a guess.

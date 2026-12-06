@@ -42,8 +42,13 @@ Guides 1, 2 and 5 take Konductor setups and the bare Kiro CLI, Claude Code or op
 uses guide 3 or 4, or [a plugin](docs/write-a-plugin.md) first; the limits are in
 [Method: the agent under test](docs/method.md#the-agent-under-test).
 
-How the bench reaches a verdict, and the rules it keeps, is in [Method](docs/method.md). To bring your own tasks,
-read [Bring your own tasks](docs/bring-your-own-tasks.md).
+Two pages are for teams outside Konductor:
+
+- [Method](docs/method.md): the evaluation method as rules with reasons, which you can adopt without our code, then
+  exactly how this bench applies it (noise floor, agent contract, command-line contract, verdict format).
+- [Bring your own tasks and your own agent](docs/how-to/bring-your-own-tasks.md): write a task pack with hidden
+  tests, prove it with the answer-key gates, and run your own agent as a black box. The harness needs Node; your
+  tasks and your agent can be in any language.
 
 ## Quick start: 10 minutes, free
 

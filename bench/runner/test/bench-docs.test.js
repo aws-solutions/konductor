@@ -134,7 +134,8 @@ test('every bench.js command in the README and guide pages uses a known command 
   const { COMMANDS, SUBCOMMANDS, BOOLEAN_FLAGS } = require('../lib/cli-flags.js');
   const pages = ['README.md', 'docs/agents.md', 'docs/skills.md', 'docs/physical-ai.md', 'docs/konductor-bench.md', 'docs/repeat-it-yourself.md',
     'docs/how-to/benchmark-an-agent.md', 'docs/how-to/generate-scenarios.md', 'docs/how-to/strands-agent.md', 'docs/how-to/agentcore-agent.md', 'docs/how-to/physical-ai-agent.md',
-    'docs/how-to/ab-test-a-change.md', 'docs/how-to/plant-agent-types.md', 'docs/how-to/judge-panel.md', 'docs/safety-and-caps.md'];
+    'docs/how-to/ab-test-a-change.md', 'docs/how-to/plant-agent-types.md', 'docs/how-to/judge-panel.md', 'docs/safety-and-caps.md',
+    'docs/how-to/bring-your-own-tasks.md', 'docs/method.md'];
   let seen = 0;
   for (const page of pages) {
     const blocks = [];
@@ -146,7 +147,8 @@ test('every bench.js command in the README and guide pages uses a known command 
       if (open) open.push(l);
     }
     for (const line of blocks.join('\n').split('\n')) {
-      const cmdLine = line.replace(/\s+#.*$/, '').trim();
+      // Leading NAME=value settings (BENCH_PLUGIN_PATH=...) are dropped; both entries take the same commands and flags.
+      const cmdLine = line.replace(/\s+#.*$/, '').trim().replace(/^(?:[A-Z_]+=\S+\s+)+/, '').replace(/^node bench\/bench\.js /, 'node bench/runner/bench.js ');
       if (!cmdLine.startsWith('node bench/runner/bench.js ')) continue;
       seen++;
       const tokens = cmdLine.split(/\s+/).slice(2);
@@ -170,7 +172,8 @@ test('every bench.js command in the README and guide pages uses a known command 
 // Every script a guide page tells you to run (bench/....sh, .js or .py inside a bash block) must exist in the checkout.
 test('every bench script named in a command block of the README and guide pages exists', () => {
   const pages = ['README.md', 'docs/how-to/benchmark-an-agent.md', 'docs/how-to/ab-test-a-change.md', 'docs/how-to/physical-ai-agent.md',
-    'docs/how-to/plant-agent-types.md', 'docs/skills.md', 'docs/how-to/judge-panel.md', 'docs/safety-and-caps.md'];
+    'docs/how-to/plant-agent-types.md', 'docs/skills.md', 'docs/how-to/judge-panel.md', 'docs/safety-and-caps.md',
+    'docs/how-to/bring-your-own-tasks.md'];
   const repo = path.join(__dirname, '..', '..', '..');
   const missing = [];
   for (const page of pages) {
@@ -185,6 +188,30 @@ test('every bench script named in a command block of the README and guide pages 
     }
   }
   assert.deepEqual(missing, []);
+});
+
+// method.md states the noise rules from the code; these are the constants it quotes.
+test('method.md quotes the noise floor, margins and judge bars the code uses', () => {
+  const doc = read('docs/method.md');
+  const { NOISE_FLOOR_PTS, MAX_NONSCORED_SHARE, COST_MAX } = require('../../report/verdict.js');
+  const { MIN_CELLS } = require('../../report/stats.js');
+  const { MIN_N } = require('../../report/scores.js');
+  const { MARGIN, BOOTSTRAP } = require('../../scenarios/protocol.js');
+  const { thresholds } = require('../../judge/config.js').DEFAULTS;
+  assert.deepEqual([NOISE_FLOOR_PTS, MIN_CELLS, MIN_N, MAX_NONSCORED_SHARE, COST_MAX, MARGIN], [5, 5, 3, 0.2, 2, 5]);
+  assert.deepEqual([BOOTSTRAP.draws, BOOTSTRAP.seed], [10000, 20261119]);
+  assert.deepEqual([thresholds.kappaMin, thresholds.agreementMin, thresholds.spearmanMin], [0.6, 0.7, 0.6]);
+  for (const re of [/fixed margin of 5 points/, /10,000 draws,\s+seed 20261119/, /kappa 0\.6 or more, exact agreement 70% or more, and Spearman 0\.6/,
+    /\*\*half-width\*\*/, /`stopPoints` \(10\)/, /`driftPoints` \(10\)/]) assert.match(doc, re);
+  const ctx = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'suites', 'context-fixes.manifest.json'), 'utf8'));
+  assert.deepEqual([ctx.stopPoints, ctx.driftPoints], [10, 10]);
+  const { halfWidth } = require('../../report/aa.js').aaNoise([
+    { head: [80, 84, 82], base: [78, 80, 79] }, { head: [70, 66, 68], base: [71, 69, 70] }, { head: [90, 92, 91], base: [88, 89, 87] },
+    { head: [60, 64, 62], base: [62, 61, 60] }, { head: [75, 77, 76], base: [74, 72, 73] },
+  ]);
+  assert.match(doc, new RegExp(`print the half-width, ${halfWidth.toFixed(2).replace('.', '\\.')}`));
+  for (const fn of ['aaGroups', 'aaNoiseFromCells', 'armNoise', 'decide']) assert.match(fs.readFileSync(path.join(__dirname, '..', '..', 'report', 'verdict.js'), 'utf8'), new RegExp(`function ${fn}\\(`));
+  for (const fn of ['stopWhy', 'driftWhy', 'futilityWhy']) assert.match(fs.readFileSync(path.join(__dirname, '..', '..', 'ops', 'prompt-fixes', 'ctxtest.js'), 'utf8'), new RegExp(`function ${fn}\\(`));
 });
 
 test('every page under bench/docs has a lowercase kebab-case file name', () => {

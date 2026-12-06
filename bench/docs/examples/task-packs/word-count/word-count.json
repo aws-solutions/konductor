@@ -1,0 +1,16 @@
+{
+  "id": "word-count",
+  "class": "simple",
+  "target": null,
+  "prompt": "wordcount.py has count_words(text), which counts how often each word appears. Make it ignore case and punctuation: \"Hello, hello!\" should give {\"hello\": 2}. Keep the function name and return a plain dict. Do not ask me questions; if something is unclear, make a reasonable assumption, list your assumptions in your final message, and finish the work.",
+  "fixture": "word-count",
+  "hidden": "word-count",
+  "timeoutSec": 300,
+  "checks": [
+    { "type": "tests", "cmd": "node --test hidden/py_bridge.test.js", "min": 5 }
+  ],
+  "rubric": [
+    { "id": "keeps-it-small", "criterion": "the change stays inside count_words and adds no new files", "weight": 1 }
+  ],
+  "tiers": ["lite"]
+}

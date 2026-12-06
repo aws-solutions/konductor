@@ -124,7 +124,8 @@
         "available": { "description": "False when no A/A pair had a usable cell; the verdict is then NOT ENOUGH EVIDENCE.", "type": "boolean" },
         "method": { "description": "How the noise was pooled.", "type": "string" },
         "spread": { "description": "Largest gap between the two A/A means, for description only.", "$ref": "#/$defs/nullableNumber" },
-        "pts": { "description": "Noise in quality points the call uses, never below noiseFloorPts.", "$ref": "#/$defs/nullableNumber" }
+        "pts": { "description": "Noise in quality points (0 to 100) the call uses: per A/A group, the larger end in absolute value of the 95% paired t interval of the per-cell mean differences (cell = task and run directory, at least 2 cells), then the largest over the groups that share a directory with the arm, and never below noiseFloorPts (report/verdict.js aaNoiseFromCells and armNoise). The call needs |quality.delta| > pts.", "$ref": "#/$defs/nullableNumber" },
+        "pairs": { "description": "Each A/A group pooled: arm, repeats, runs per side, cells (k), meanDiff, sd and its own pts.", "type": "array" }
       }
     },
     "platformArm": {

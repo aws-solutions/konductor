@@ -11,6 +11,9 @@ const path = require('node:path');
 const { mkScratch } = require('./scratch.js');
 const { loadTasks, BENCH_DIR } = require('../lib/tasks.js');
 const { runChecks } = require('../lib/checks.js');
+const { spawnSync } = require('node:child_process');
+const { dryRun, line } = require('../../scenarios/lib/dry-run.js');
+const { loadConfig } = require('../../scenarios/lib/config.js');
 
 const PACKS = path.join(BENCH_DIR, 'docs', 'examples', 'task-packs');
 const SOLVE = {
@@ -33,6 +36,16 @@ function scoreCopy(task, change) {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
+
+// The walkthrough pack of how-to/bring-your-own-tasks.md: a Python task scored by hidden tests, with answer-key gates.
+const hasPython = spawnSync('python3', ['--version']).status === 0;
+test('example pack word-count loads and passes its answer-key gates (reference, stub, lazy, alt)', { skip: !hasPython && 'no python3' }, () => {
+  const dir = path.join(PACKS, 'word-count');
+  assert.ok(loadTasks(BENCH_DIR, { extraDirs: [dir] }).get('word-count'), 'word-count not loaded');
+  const res = dryRun('word-count', loadConfig(path.join(dir, 'scenario.config.js')), { repeat: 1 });
+  assert.deepEqual(res.scores, { reference: 100, stub: 0, lazy: 20, alt: 100 });
+  assert.equal(res.pass, true, line(res));
+});
 
 for (const id of Object.keys(SOLVE)) {
   test(`example pack ${id} loads, fails untouched and passes solved`, () => {
