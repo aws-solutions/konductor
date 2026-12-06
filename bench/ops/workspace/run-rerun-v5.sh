@@ -11,12 +11,14 @@
 #                                         PAID: detaches (setsid nohup) and logs to $LOG; --foreground runs it in this terminal
 # MODE:
 #   lite      the LITE tasks the current gate lets run (run-lite-konductor-v2.sh's list; a reduced LITE is refused, D-334), 3 reps
-#   standard  the STANDARD tasks (standard/helper.js plan), 1 rep
+#   standard  the STANDARD tasks (standard/helper.js plan), 1 rep; STD_REPS=2 runs rep 2 too, after a clean check of rep 1
 #   full      lite, then standard, then the blind quality pack on every lite run, then on every standard run, then the reports, in
 #             that order. CAP covers both runs' credits, JUDGE_CAP (USD) both judge passes; a CAP under the expected total is refused.
 #
 # The arm: ARM_FROM is a konductor commit on origin/main; the arm is the bench's git-ref arm konductor-main=<full sha>. The first paid
 # start freezes it in $S/arm/plan.json with the checkout's commit; every later start and every run checks both (the checkout pin).
+# ARM_NAME=<name> (not konductor-main) runs a commit off main instead, such as open PRs stacked on main, as <name>=<full sha>; the
+# commit must sit on a branch. Run it beside a konductor-main study of the main commit it stacks on to compare the two.
 # The study folder: $S, default /var/tmp/konductor-bench-<sha12> of ARM_FROM, so each main commit gets its own; old study folders
 # are refused. Before each run: the pinned kiro-cli 3.7.0 (sha256), the checkout pin, the spend of this mode under CAP with the run's
 # hard limit (from 60% of CAP, also the runs left), no run of unknown cost, and a quiet host (no other bench run, the heavy lock
@@ -47,7 +49,7 @@ done
 RR=$S/rerun
 LOG=$S/rerun.log
 ARMD=$S/arm
-ARM_NAME=konductor-main
+ARM_NAME=${ARM_NAME:-konductor-main}
 ARM_SPEC=${ARM_SPEC:-}
 ARM=
 RP=$R/bench/ops/prompt-fixes/rerun-plan.js
@@ -78,7 +80,10 @@ STEP=
 MODE=paid
 
 # steps_of MODE: the run steps of a mode, in paid order. The step names are rerun-plan.js's (standard is its standard-a, rep 1).
-steps_of() { case "$1" in lite) echo lite ;; standard) echo standard-a ;; *) echo "lite standard-a" ;; esac; }
+# STD_REPS=2 adds rep 2 (standard-b) after a clean standard-a, the 2 runs a task of the last STANDARD study.
+STD_REPS=${STD_REPS:-1}
+case "$STD_REPS" in 1) STD_STEPS=standard-a ;; 2) STD_STEPS="standard-a standard-b" ;; *) echo "STOP: STD_REPS must be 1 or 2, not $STD_REPS"; exit 1 ;; esac
+steps_of() { case "$1" in lite) echo lite ;; standard) echo "$STD_STEPS" ;; *) echo "lite $STD_STEPS" ;; esac; }
 # gate_name STEP: lite or standard.
 gate_name() { case "$1" in lite) echo lite ;; *) echo standard ;; esac; }
 
@@ -134,9 +139,18 @@ bench_head() { git -C "$R" rev-parse HEAD 2> /dev/null; }
 arm_why() {
   [ -z "$ARM_SPEC" ] || return 0
   [ -n "$ARM_SHA" ] || { echo "no ARM_FROM: set it to the konductor main commit the arm is built from"; return 0; }
-  [ "$GIT_CHECK" = 0 ] || git -C "$R" merge-base --is-ancestor "$ARM_SHA" origin/main 2> /dev/null || { echo "ARM_FROM ${ARM_SHA:0:12} is not on origin/main (git fetch origin, or pick a main commit)"; return 0; }
+  if ! [[ "$ARM_NAME" =~ ^[a-z0-9][a-z0-9._-]{0,40}$ ]] || [ "$ARM_NAME" = vanilla ] || [ "$ARM_NAME" = main ] || [[ "$ARM_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "ARM_NAME $ARM_NAME is reserved or not a bench arm name (use [a-z0-9][a-z0-9._-], not vanilla, main or vX.Y.Z)"; return 0
+  fi
+  if [ "$ARM_NAME" = konductor-main ]; then
+    [ "$GIT_CHECK" = 0 ] || git -C "$R" merge-base --is-ancestor "$ARM_SHA" origin/main 2> /dev/null || { echo "ARM_FROM ${ARM_SHA:0:12} is not on origin/main (git fetch origin, or pick a main commit)"; return 0; }
+  else
+    # A named arm off main (say open PRs stacked on main) must sit on a branch, so git gc cannot drop it mid-study.
+    [ "$GIT_CHECK" = 0 ] || [ -n "$(git -C "$R" for-each-ref --contains "$ARM_SHA" --count=1 refs/heads refs/remotes 2> /dev/null)" ] || { echo "ARM_FROM ${ARM_SHA:0:12} (arm $ARM_NAME) is on no branch: create one for it first"; return 0; }
+  fi
   [ -s "$ARMD/plan.json" ] || return 0
   [ "$(arm_get konductorSha)" = "$ARM_SHA" ] || { echo "the study $S is frozen for konductor $(arm_get konductorSha | cut -c1-12), not ${ARM_SHA:0:12}: use that commit or a new S"; return 0; }
+  [ "$(arm_get arm)" = "$ARM_NAME=$ARM_SHA" ] || { echo "the study $S is frozen for the arm $(arm_get arm | cut -d= -f1), not $ARM_NAME: use that ARM_NAME or a new S"; return 0; }
   [ "$GIT_CHECK" = 0 ] || [ "$(bench_head)" = "$(arm_get benchSha)" ] || echo "$R is at $(bench_head | cut -c1-9), not the commit the study was frozen at ($(arm_get benchSha | cut -c1-9)); check it out again"
 }
 
@@ -345,6 +359,7 @@ run_step() {
   [ -e "$RR/$step.finished" ] && { say "$step: finished before; skipped"; return 0; }
   gate_for "$step"
   why=$(reduced_lite "$step"); [ -z "$why" ] || stop "$why"
+  [ "$step" != standard-b ] || clean_check standard-a "vanilla,${ARM%%=*}" "$RR/standard-a"
   freeze_gate "$step"
   mkdir -p "$RR/$step"
   while read -r batch task arm rep; do

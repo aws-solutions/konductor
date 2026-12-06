@@ -162,6 +162,23 @@ grep -q "study folder: /var/tmp/konductor-bench-${SHA:0:12} " "$T/out" && [ ! -e
 ARM_SPEC_T= ARM_FROM_T=no-such-ref run standard --plan; grep -q 'ARM_FROM no-such-ref is not a commit' "$T/out" || fail "bad ARM_FROM"
 ARM_SPEC_T= run standard --plan; grep -q 'no ARM_FROM' "$T/out" || fail "plan without ARM_FROM"
 ok
+# 11b. ARM_NAME: a named arm off main (the six-PR combined arm) runs as <name>=<full sha> and is frozen under that name; a reserved
+#      or malformed name refuses before any run
+fresh; ARM_SPEC_T= ARM_FROM_T=$SHA ARM_NAME=konductor-6pr CAP_T=500 run standard --foreground || fail "ARM_NAME run: $(tail -3 "$T/out")"
+grep '^run ' "$CALLS" | sed -n 2p | grep -q "arms=konductor-6pr=$SHA " && [ "$(node -p "require('$T/S/arm/plan.json').arm")" = "konductor-6pr=$SHA" ] || fail "named arm"
+fresh; ARM_SPEC_T= ARM_FROM_T=$SHA ARM_NAME=vanilla CAP_T=500 run standard --foreground
+grep -q 'ARM_NAME vanilla is reserved or not a bench arm name' "$T/out" && [ "$(cruns)" = 0 ] || fail "reserved ARM_NAME ran"
+fresh; ARM_SPEC_T= ARM_FROM_T=$SHA ARM_NAME='Bad Name' run standard --plan
+grep -q 'ARM_NAME Bad Name is reserved or not a bench arm name' "$T/out" || fail "bad ARM_NAME plan"
+ok
+# 11c. STD_REPS=2: STANDARD runs rep 1 (standard-a), a clean check, then rep 2 (standard-b), as the last STANDARD study had 2 runs a
+#      task; full judges and reports both; any other value refuses
+fresh; STD_REPS=2 CAP_T=500 run standard --foreground || fail "STD_REPS=2 exit: $(tail -3 "$T/out")"
+[ "$(cruns)" = 8 ] && grep -q 'off=1 ' "$CALLS" && grep -q 'standard-a is clean' "$T/out" && [ -e "$T/S/rerun/standard-b.finished" ] || fail "STD_REPS=2: $(cruns) runs"
+fresh; STD_REPS=2 run full --plan || fail "STD_REPS=2 full --plan"
+grep -q 'standard-b: 4 runs' "$T/out" && grep -q 'judges (after both runs): panel .*, 20 runs' "$T/out" || fail "STD_REPS=2 full plan"
+fresh; STD_REPS=3 run standard --plan; grep -q 'STD_REPS must be 1 or 2' "$T/out" || fail "STD_REPS=3 not refused"
+ok
 # 12. a test override without its own lock, and an old study folder, refuse
 ARM_SPEC=x OWN_LOCK= bash "$SUT" lite --plan > "$T/out" 2>&1; [ $? = 2 ] || fail "ARM_SPEC without OWN_LOCK was not refused"
 S=$T/S bash "$SUT" lite --plan > "$T/out" 2>&1; [ $? = 2 ] || fail "S without OWN_LOCK was not refused"

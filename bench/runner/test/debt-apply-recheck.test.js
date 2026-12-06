@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { mkScratch } = require('./scratch.js');
+const { validate, loadSchema } = require('../lib/schema.js');
 const { apply, families, callsOf, itemsProblem, CHECKS } = require('../../ops/workspace/debt-paid/apply-recheck.js');
 
 const items = (verdicts = {}) => CHECKS.map((c) => ({ check: c, verdict: verdicts[c] || 'pass', note: `note ${c}` }));
@@ -67,6 +68,10 @@ test('two rechecks of one task by two families keep both in review.rechecks, key
   assert.deepEqual([rv.rechecks.zhipu.model, rv.rechecks.deepseek.model, rv.rechecks.zhipu.version], ['glm-5', 'deepseek-3.2', 4]);
   assert.equal(rv.recheck.family, 'deepseek', 'review.recheck stays the shape its readers use: the last recheck');
   assert.deepEqual(rv.recheck, rv.rechecks.deepseek);
+  // The task schema must accept what apply-recheck writes: review.rechecks once broke the task loader for every
+  // gate that read t9-impl-cart-summary-v4 (LITE and STANDARD --plan, 2026-12-06).
+  const review = { ...rv, verdicts: [] };
+  assert.deepEqual(validate(loadSchema('task').properties.review, review, '$.review'), []);
 });
 
 test('the task schema accepts the review.rechecks map --write adds, so the pack still loads (D-381, after D-374)', () => {
