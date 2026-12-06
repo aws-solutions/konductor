@@ -7,7 +7,7 @@
 // checked by the frozen validators before anything is written, and the whole folder by the frozen verifier after.
 // Free: no model call. `cap skill-author --from-source` and the paid author (skillauthor.js) both end here.
 
-const crypto = require('node:crypto');
+const { sha256, readJson } = require('../runner/lib/util.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const f = require('./baselineformats.js');
@@ -17,7 +17,6 @@ const { subjectManifest, subjectSource } = require('./subjectunit.js');
 const DRAFTS_DIR = path.join(__dirname, 'baseline-drafts');
 const PER_KIND = 5;
 const BUCKET = Object.freeze({ useful: 'value', style: 'format', generic: 'guard' });
-const sha256 = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const json = (v) => `${JSON.stringify(v, null, 2)}\n`;
 const ruleId = (skill, n) => `${skill}-r${String(n).padStart(2, '0')}`;
 const queriesOf = (repo, skill) => JSON.parse(fs.readFileSync(path.join(repo, 'bench', 'skill-evals', 'skills', skill, 'queries.json'), 'utf8'));
@@ -97,7 +96,6 @@ function writeDraft({ source, repo, out = DRAFTS_DIR }) {
   return { dir, problems: verifyBaselines({ dir: out, skillsDir: path.join(repo, 'skills') }).problems };
 }
 
-const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 const taskNumber = (id) => Number(id.slice(id.lastIndexOf('-') + 1));
 
 /**

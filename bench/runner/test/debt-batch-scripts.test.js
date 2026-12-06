@@ -11,6 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
+const { waitFor } = require('./helpers.js');
 
 const WS = path.join(__dirname, '..', '..', 'ops', 'workspace');
 const REPO = path.resolve(__dirname, '..', '..', '..');
@@ -1020,7 +1021,7 @@ async function kpWaiting(world) {
   const script = path.join(world.repo.ops, 'bench', 'ops', 'workspace', 'run-skill-keep-prune.sh');
   const child = require('node:child_process').spawn('bash', [script, 'stages', '--foreground'], { env: { ...process.env, DBROOT: world.env.DBROOT }, detached: true, stdio: 'ignore' });
   child.unref();
-  for (let i = 0; i < 50 && !fs.existsSync(path.join(world.env.DBROOT, 'KP', 'run.log')); i++) await new Promise((ok) => setTimeout(ok, 100));
+  await waitFor(() => fs.existsSync(path.join(world.env.DBROOT, 'KP', 'run.log')), 30000, 'the KP run.log');
   return child.pid;
 }
 /** A second KP-like process of worktrees/ops (same command line, its own lock folder so it does not wait on the first). */
@@ -1028,7 +1029,7 @@ async function kpSecond(world) {
   const script = path.join(world.repo.ops, 'bench', 'ops', 'workspace', 'run-skill-keep-prune.sh');
   const child = require('node:child_process').spawn('bash', [script, 'stages', '--foreground'], { env: { ...process.env, DBROOT: path.join(world.d, 'debt2') }, detached: true, stdio: 'ignore' });
   child.unref();
-  for (let i = 0; i < 50 && !fs.existsSync(path.join(world.d, 'debt2', 'KP', 'run.log')); i++) await new Promise((ok) => setTimeout(ok, 100));
+  await waitFor(() => fs.existsSync(path.join(world.d, 'debt2', 'KP', 'run.log')), 30000, 'the second KP run.log');
   return child.pid;
 }
 const alive = (pid) => { try { return !/^\d+ \([^)]*\) Z/.test(fs.readFileSync(`/proc/${pid}/stat`, 'utf8')); } catch { return false; } };
@@ -1113,7 +1114,7 @@ async function plantWaiting(w) {
   for (const [j, f] of [['CC', 'run-cc-plant.sh'], ['OC', 'run-oc-plant.sh'], ['CA', 'run-cc-arms-resume.sh']]) {
     const c = require('node:child_process').spawn('bash', [path.join(w.repo.dirs['plant-runs'], 'bench', 'ops', 'workspace', f), '--foreground'], { env: { ...process.env, DBROOT: w.env.DBROOT }, detached: true, stdio: 'ignore' });
     c.unref(); pids[j] = c.pid;
-    for (let i = 0; i < 50 && !fs.existsSync(path.join(w.env.DBROOT, j, 'run.log')); i++) await new Promise((ok) => setTimeout(ok, 100));
+    await waitFor(() => fs.existsSync(path.join(w.env.DBROOT, j, 'run.log')), 30000, `the ${j} run.log`);
   }
   return pids;
 }

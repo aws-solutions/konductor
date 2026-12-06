@@ -113,7 +113,7 @@ function scoreSheet({ sheet, records }) {
   return out;
 }
 
-const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+const { readJson } = require('../../runner/lib/util.js');
 const writeJson = (file, v) => fs.writeFileSync(file, `${JSON.stringify(v, null, 2)}\n`);
 
 /**

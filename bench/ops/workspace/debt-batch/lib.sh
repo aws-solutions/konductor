@@ -300,7 +300,6 @@ engine_caps_line() {
 }
 # engine_job JOB: one job on its own checkout ($KONDUCTOR_WS/worktrees/<batch>-<job>); a subshell, so each job sets its own PIN_REPO.
 engine_job() (
-  . "$DB_PAID/own-pin.sh"
   own_pin "$1" "$KONDUCTOR_WS/worktrees/$(echo "$BATCH-$1" | tr 'A-Z' 'a-z')"
   bash "$ENGINE" "$1" --go --call-worst "$DB_WORST"
 )

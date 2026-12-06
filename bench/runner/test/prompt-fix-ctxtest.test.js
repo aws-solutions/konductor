@@ -7,8 +7,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
-const os = require('node:os');
 const { spawnSync } = require('node:child_process');
+const { mkScratch } = require('./scratch.js');
 const { cells, forecast, readsOf, lastRunCap, armLines, check, spec, baseline, freeze } = require('../../ops/prompt-fixes/ctxtest.js');
 
 // D-383: the #433 retest's cap was 80 x 2.3 = 184, and it stopped 4 runs short, because a run starts only while the credits left
@@ -81,9 +81,8 @@ test('armLines: a pass 9 arm keeps its three fields, a live arm adds its base, o
   assert.deepEqual(armLines(livePlan), [`a - ${'b'.repeat(40)} ${'b'.repeat(40)} - -`, `b - ${'c'.repeat(40)} ${'b'.repeat(40)} ${'c'.repeat(40)} code-review,user-story-writing`]);
 });
 
-test('a live plan: spec, check and baseline read its own arms and never the pass 9 folder', (t) => {
-  const ct = fs.mkdtempSync(path.join(os.tmpdir(), 'mate-ctx-live-'));
-  t.after(() => fs.rmSync(ct, { recursive: true, force: true }));
+test('a live plan: spec, check and baseline read its own arms and never the pass 9 folder', () => {
+  const ct = mkScratch('mate-ctx-live-');
   for (const a of liveArms) {
     const dir = path.join(ct, 'tree', a.name);
     fs.mkdirSync(dir, { recursive: true });

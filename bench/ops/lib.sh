@@ -4,8 +4,12 @@
 # before any `cd`. A script that needs another form (a log file, stderr, its own prefix) defines its own after the
 # source line, and that one wins.
 
-# say MSG...: MSG with the UTC hour and minute in front, on stdout.
-say() { echo "[$(date -u +%H:%M)] $*"; }
+# say MSG...: MSG with the UTC hour and minute in front, on stdout. With SAY_LOG set, a parent run (SAY_CHILD not 1) also
+# appends it to that file, once its folder exists.
+say() {
+  if [ -n "${SAY_LOG:-}" ] && [ "${SAY_CHILD:-0}" != 1 ] && [ -d "$(dirname "$SAY_LOG")" ]; then echo "[$(date -u +%H:%M)] $*" | tee -a "$SAY_LOG"
+  else echo "[$(date -u +%H:%M)] $*"; fi
+}
 # stop MSG...: say "STOP: MSG", then exit 1.
 stop() { say "STOP: $*"; exit 1; }
 # fail MSG...: "FAIL: MSG" on stdout, then exit 1 (the stub tests' failure line).
@@ -196,4 +200,16 @@ queue_wait() {
     sleep "$POLL_S"
   done
   qb=$(queue_chain_why); [ -z "$qb" ] || stop "$qb: finish it first (restart the chain with run-restart-all.sh); nothing started"
+}
+
+# own_pin JOB DIR: for a job wrapper whose job reads tasks from its own checkout. Sets PIN_REPO to DIR (unless the
+# caller set PIN_REPO itself, the test hook, which is never moved), and moves an existing DIR to the branch head while
+# the job has spent nothing (no ledger) and DIR is clean, so a job not yet started reads the pushed task versions.
+# debt-paid/run.sh adds DIR on the first run when it is missing.
+own_pin() {
+  local job=$1 dir=$2 move=${PIN_REPO:+0}
+  export PIN_REPO=${PIN_REPO:-$dir}
+  if [ "${move:-1}" = 1 ] && [ -e "$PIN_REPO/.git" ] && [ ! -s "${ROOT:-$KONDUCTOR_WS/reports/debt-paid/$job}/ledger" ] && [ -z "$(git -C "$PIN_REPO" status --porcelain)" ]; then
+    git -C "$PIN_REPO" fetch -q origin feat/bench-pilot-nk && git -C "$PIN_REPO" checkout -q --detach FETCH_HEAD
+  fi
 }

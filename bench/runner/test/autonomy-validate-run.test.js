@@ -29,6 +29,8 @@ function dropSuiteExtraDirs(suitesDir) {
 function validateCopy(keep, mutate) {
   const root = mkScratch('val-');
   fs.cpSync(BENCH, path.join(root, 'bench'), { recursive: true, filter: (p) => path.basename(p) !== 'results' });
+  // bench/report/stats.js requires the repo's tests/scripts/stats.js, which the validator loads since D-391 (DEBT D-411).
+  fs.cpSync(path.join(BENCH, '..', 'tests', 'scripts', 'stats.js'), path.join(root, 'tests/scripts/stats.js'), { recursive: true });
   const tasks = path.join(root, 'bench/tasks');
   for (const f of fs.readdirSync(tasks)) if (f.endsWith('.json') && f !== `${keep}.json`) fs.rmSync(path.join(tasks, f));
   const fixtures = path.join(root, 'bench/fixtures');

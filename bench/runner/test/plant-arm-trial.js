@@ -32,7 +32,7 @@ const jsonl = (lines) => lines.map((l) => JSON.stringify(l)).join('\n') + '\n';
 
 /**
  * Runs control `name` with `prompt` as the agent in its `harness` form: `kiro` (`<name>-kiro`, the shim in the Kiro plant
- * agent file under `home`, the prompt as its last argument) or `claude` (`<name>-claude`, the shim in an MCP config passed
+ * agent file under `home`, the prompt on stdin as the kiro-cli harness sends it, D-315) or `claude` (`<name>-claude`, the shim in an MCP config passed
  * with `--mcp-config`, the prompt on stdin, as plugins/claude-code/harness.js starts Claude Code). Returns the spawnSync result.
  */
 function runAgent(name, prompt, { harness, home, work, socketPath }) {
@@ -43,7 +43,7 @@ function runAgent(name, prompt, { harness, home, work, socketPath }) {
     return spawnSync(path.join(CONTROLS, `${name}-claude`), ['-p', '--output-format', 'stream-json', '--model', 'us.anthropic.claude-sonnet-5-5', '--mcp-config', config], { ...opts, input: prompt });
   }
   writePlantAgent(home, { ...where, kind: 'arm-sim' });
-  return spawnSync(path.join(CONTROLS, `${name}-kiro`), [prompt], opts);
+  return spawnSync(path.join(CONTROLS, `${name}-kiro`), [], { ...opts, input: prompt });
 }
 
 const STREAM_FORMATS = { kiro: 'kiro-acp', claude: 'claude-stream-json' };

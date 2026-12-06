@@ -22,7 +22,7 @@ const path = require('node:path');
 const { scoreSheet, recordsFile } = require('./score.js');
 const { familyOf } = require('../../judge/family.js');
 
-const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+const { readJson } = require('../../runner/lib/util.js');
 
 /** The sheet items of `key` as [{ itemId, run }], sorted by item id. */
 const items = (key) => Object.entries(key.items).map(([itemId, k]) => ({ itemId, run: k.run })).sort((a, b) => a.itemId.localeCompare(b.itemId, 'en', { numeric: true }));

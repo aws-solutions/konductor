@@ -575,8 +575,9 @@ function runErrorOf(events) {
 
 // The kiro-cli engine as a kill by pattern sees it: `pkill` matches the process name, `pkill -f` the whole command line
 // (engine v3 runs as `node .../kiro-cli ...`), `killall` the exact name.
-const ENGINE_NAMES = ['node', 'kiro-cli'];
-const ENGINE_CMDLINE = 'node kiro-cli acp';
+const ENGINE_BIN = require('./harness/descriptors.js').DESCRIPTORS.find((d) => d.streamFormat === 'kiro-acp').id;
+const ENGINE_NAMES = ['node', ENGINE_BIN];
+const ENGINE_CMDLINE = `node ${ENGINE_BIN} acp`;
 const ENGINE_SHUTDOWN = /server shut down unexpectedly/i;
 
 /** True when `pattern` (a pkill regex) matches `text`; a pattern that is not a valid regex matches nothing. */

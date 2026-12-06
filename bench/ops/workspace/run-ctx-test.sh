@@ -234,9 +234,9 @@ ctx_checks() {
   [ "$GIT_CHECK" = 0 ] || [ ! -s "$CT/bench-sha" ] || [ "$(git -C "$R" rev-parse HEAD)" = "$(cat "$CT/bench-sha")" ] || stop "$R moved off $(cut -c1-9 "$CT/bench-sha"), the commit of the first start; check it out again"
 }
 
-# spent_of: "<spent> <unknown>" of the runs: credits (kiro-cli), or USD (a Claude Code plan: ledger lines in unit usd; claude's own
+# ctx_spent_of: "<spent> <unknown>" of the runs: credits (kiro-cli), or USD (a Claude Code plan: ledger lines in unit usd; claude's own
 # --run-budget-usd caps a run, so no largest-charge rule applies there).
-spent_of() { if [ "$HARNESS" = claude ]; then echo "$(node "$STUDY" usd-spent "$RUNS") 0"; else node "$STUDY" spent "$RUNS"; fi; }
+ctx_spent_of() { if [ "$HARNESS" = claude ]; then echo "$(node "$STUDY" usd-spent "$RUNS") 0"; else node "$STUDY" spent "$RUNS"; fi; }
 largest_of() { if [ "$HARNESS" = claude ]; then echo 0; else node "$STUDY" largest "$RUNS"; fi; }
 
 # ctx_keys: the Bedrock keys of the next Claude Code run, in a mode-600 file under a private dir (tmpfs when there is one), minted again
@@ -263,7 +263,7 @@ ctx_run() {
   ctx_checks
   [ "$HOST_CHECK" = 0 ] || [ "$HARNESS" = claude ] || "$KBIN" whoami > /dev/null 2>&1 || stop "Kiro login expired: run '$KBIN login', then this script again (it resumes)"
   cap=$(ctx_cap_of); lim=$(limit 2); floor=$(limit 3)
-  read -r here unknown < <(spent_of)
+  read -r here unknown < <(ctx_spent_of)
   [ "${unknown:-0}" = 0 ] || stop "a run of unknown cost is in the ledger; check $RUNS before going on"
   left=$(calc "$cap - $here")
   if ! node -e "process.exit($here >= 0.6 * $cap && $here + $(node "$H" remaining "$RUNS") > $cap ? 1 : 0)"; then
@@ -305,7 +305,7 @@ ctx_run() {
   else
     nice -n 10 node "$BENCH_JS" "${A[@]}" >> "$U.log" 2>&1 || rc=$?
   fi
-  say "$task $arm r$rep: exit $rc, spent $(spent_of | cut -d' ' -f1)"
+  say "$task $arm r$rep: exit $rc, spent $(ctx_spent_of | cut -d' ' -f1)"
   case "$rc" in
     0) touch "$U.done" ;;
     3) stop "bench credit guard stopped $task $arm r$rep (exit 3)" ;;
@@ -371,11 +371,11 @@ run_test() {
   [ -s "$CT/bench-sha" ] || git -C "$R" rev-parse HEAD > "$CT/bench-sha"
   say "context-fix test: start (R $(git -C "$R" rev-parse --short HEAD 2> /dev/null), cap $(ctx_cap_of) $UW, hard run limit $(limit 2) a run)"
   while read -r task arm rep; do ctx_run "$task" "$arm" "$rep" || break; done < <(node "$H" cells)
-  say "context-fix test: runs done, $(spent_of | cut -d' ' -f1) $UW of $(ctx_cap_of)"
+  say "context-fix test: runs done, $(ctx_spent_of | cut -d' ' -f1) $UW of $(ctx_cap_of)"
   write_report
   say "report: $CT/report/report.md"
   [ -z "$CAP_STOP" ] && return 0
-  line="the context-fix test stopped at its cap: $(done_count "$RUNS") of $(node "$H" cells | wc -l) runs done, spent $(spent_of | cut -d' ' -f1) of $(ctx_cap_of) $UW; not run: $(node "$H" cells | cells_left "$RUNS")"
+  line="the context-fix test stopped at its cap: $(done_count "$RUNS") of $(node "$H" cells | wc -l) runs done, spent $(ctx_spent_of | cut -d' ' -f1) of $(ctx_cap_of) $UW; not run: $(node "$H" cells | cells_left "$RUNS")"
   { echo "> PARTIAL: $line"; echo; cat "$CT/report/report.md"; } > "$CT/report/report.md.part" && mv "$CT/report/report.md.part" "$CT/report/report.md"
   partial_end "$line"
 }

@@ -44,7 +44,7 @@ that is gone.
 
 ### Script-count limit
 
-`bench/ops` may hold at most **72** shell scripts (`find bench/ops -name '*.sh' | wc -l`). The limit is the count, with
+`bench/ops` may hold at most **73** shell scripts (`find bench/ops -name '*.sh' | wc -l`). The limit is the count, with
 no slack, so any new script file fails `runner/test/ops-growth-lint.test.js`. Add a mode to the parameterized script
 that already exists instead (pass the study, batch or test name), or retire a finished one-off script. The limit is in
 `runner/test/ops-growth-baseline.json`. Raise it only with a `bench/DEBT.md` row that gives the reason, and name that
@@ -63,7 +63,6 @@ is the docs owner's page and points here.
 | `arm-signed-release-test-v2.sh` | The arm policy test and the five arm controls on a signed release, in one command. |
 | `debt-paid/bundle-complex.js` | Builds the recheck work dir of a complex task (`cx-` id): `task.json` without review or authorship, the fixture without its answer key, the hidden tests and goldens. Free. |
 | `debt-paid/jobs.txt` | The paid debt jobs (D-132, D-167, D-123, D-159, D-137, D-275, D-284, D-334, D-378, D-81, D-81F, D-81FR, D-102, D-102R, D-115): each job's cap and its calls (name, kind, model, the writer a recheck reads, tasks). |
-| `debt-paid/own-pin.sh` | Sourced by the D-275 and D-284 wrappers: points the job at its own checkout and moves it to the branch head while the job has spent nothing and the checkout is clean. Free. |
 | `debt-paid/prep.js` | Helpers of `debt-paid/run.sh`: each call's prompt and bundle (the map step's template, the recheck bundle, a new task's batch author prompt, and for a fix attempt, a write whose FROM is an earlier writer's result such as `D-81/W2`, that writer's task and hidden tests plus the dry run's real good-play output and the tests failing on it in `good-play/<id>/`), its result and its real credits. Free. A write call's `rewrite.json` is found at the top of its folder or lifted there from `tasks/<id>/` (qwen3-coder-next left it there on D-81 W1, 2026-12-03, and the job stopped with NORESULT), and the brief now says where it goes. |
 | `debt-paid/apply-recheck.js` | Free. Records a recheck job's results in `review.recheck` (family, model, date, items, the task's current `version`) for each task whose four items pass; a task with a fail is not recorded and not ruled: its fails go to the scenario's `HAND-EDITS.md` for Fable. Default is a plan. `families` checks that the reviewer is neither the task's author family, its editor family nor Claude. |
 | `debt-paid/prompts/cx-recheck.md` | The D-275 recheck prompt: hidden tests and goldens of a CardDemo task against its rules, interface and COBOL; a list of mismatches in `recheck.json`. |

@@ -149,7 +149,7 @@ test('judge --aws-export-profile takes its credentials from aws configure export
   try {
     const run = s.mkRun('r');
     const aws = fakeAws(path.join(s.root, 'awsbin'), Date.now() + 60 * 60 * 1000);
-    const r = s.cli(['judge', '--run', run, '--bench-dir', s.bench, '--judge-backend', 'opencode', '--opencode-bin', s.fake.file, '--aws-export-profile', 'dev', '--aws-region', 'us-east-1', '--mode', 'rubric'], { BENCH_AWS_BIN: aws });
+    const r = s.cli(['judge', '--run', run, '--bench-dir', s.bench, '--judge-backend', 'opencode', '--opencode-bin', s.fake.file, '--judges', 'gpt-5.6-luna,deepseek-3.2,glm-5', '--aws-export-profile', 'dev', '--aws-region', 'us-east-1', '--mode', 'rubric'], { BENCH_AWS_BIN: aws });
     assert.equal(r.status, 0, r.stderr);
     assert.equal(readJ(run).rubric.filter((x) => !x.judgeError).length, 6);
     assert.match(r.stderr, /aws credentials for profile dev read, expire in \d+ min/);

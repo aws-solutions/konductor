@@ -6,7 +6,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
+const { readJsonOrNull: readJson } = require('../../runner/lib/util.js');
 
 /**
  * Counts the trials of `arms` x `tasks` (replicate 1) in `out` that completed, and their stream-to-gateway mismatches.

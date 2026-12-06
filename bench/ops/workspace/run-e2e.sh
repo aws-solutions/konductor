@@ -60,12 +60,12 @@ RUNS=$F/runs
 LOG=$F/e2e.log
 CAP=$(node "$WP" cap "$WAVE" 2> /dev/null)
 
-say() { if [ "${E2E_CHILD:-0}" = 1 ] || [ ! -d "$F" ]; then echo "[$(date -u +%H:%M)] $*"; else echo "[$(date -u +%H:%M)] $*" | tee -a "$LOG"; fi; }
+SAY_LOG=$LOG SAY_CHILD=${E2E_CHILD:-0} # lib.sh say: the log line and the quiet child
 ARM_SHA=
 [ -z "$ARM_FROM" ] || ARM_SHA=$(git -C "$R" rev-parse --verify -q "$ARM_FROM^{commit}")
 
-# arm_why: empty when ARM_FROM names a main commit and the folder is frozen for it and for this checkout (or not frozen yet).
-arm_why() {
+# e2e_arm_why: empty when ARM_FROM names a main commit and the folder is frozen for it and for this checkout (or not frozen yet).
+e2e_arm_why() {
   [ -n "$ARM_FROM" ] || { echo "no ARM_FROM: set it to the konductor main commit the two konductor arms are built from"; return; }
   [ -n "$ARM_SHA" ] || { echo "ARM_FROM $ARM_FROM is not a commit here (git fetch origin first)"; return; }
   [ "$GIT_CHECK" = 0 ] || git -C "$R" merge-base --is-ancestor "$ARM_SHA" origin/main 2> /dev/null || { echo "ARM_FROM ${ARM_SHA:0:12} is not on origin/main"; return; }
@@ -82,15 +82,15 @@ host_why() {
 
 arm_spec() { case "$(node "$WP" kind "$1")" in vanilla) echo vanilla ;; konductor) echo "$1=$ARM_SHA" ;; *) stop "unknown arm kind for $1" ;; esac; }
 
-# run_cell ARM REP: one paid run after every check.
-run_cell() {
+# e2e_run_cell ARM REP: one paid run after every check.
+e2e_run_cell() {
   local arm=$1 rep=$2 U here unknown lim big need left rc=0 why
   local -a A=()
   U=$RUNS/$arm/r$rep
   [ -e "$U.done" ] && return 0
   wait_quiet
   kiro_pinned "$KBIN" "$KBIN_PIN"
-  why=$(arm_why); [ -z "$why" ] || stop "$why; nothing more started"
+  why=$(e2e_arm_why); [ -z "$why" ] || stop "$why; nothing more started"
   why=$(host_why); [ -z "$why" ] || stop "$why; nothing more started"
   [ "$HOST_CHECK" = 0 ] || "$KBIN" whoami > /dev/null 2>&1 || stop "Kiro login expired: run '$KBIN login', then this script again (it resumes)"
   read -r here unknown < <(node "$STUDY" spent "$RUNS")
@@ -123,7 +123,7 @@ run_wave() {
   exec 9> "$OWN_LOCK"; flock -n 9 || stop "another run-e2e.sh holds $OWN_LOCK"
   kiro_pinned "$KBIN" "$KBIN_PIN"
   why=$(runner_why); [ -z "$why" ] || stop "$why"
-  why=$(arm_why); [ -z "$why" ] || stop "$why"
+  why=$(e2e_arm_why); [ -z "$why" ] || stop "$why"
   mkdir -p "$RUNS"
   if [ ! -s "$F/plan.json" ]; then
     node -e 'const [f, a, b, k, c] = process.argv.slice(1); require("fs").writeFileSync(f, JSON.stringify({ created: new Date().toISOString(), armSha: a, benchSha: b, kiroPin: k, awsCdkLib: c }, null, 2) + "\n")' \
@@ -131,20 +131,20 @@ run_wave() {
     say "wave $WAVE frozen: konductor ${ARM_SHA:0:12}, bench $(git -C "$R" rev-parse --short HEAD), $F/plan.json"
   fi
   say "wave $WAVE: start, cap $CAP credits"
-  while read -r arm rep; do run_cell "$arm" "$rep" || break; done < <(node "$WP" cells "$WAVE")
+  while read -r arm rep; do e2e_run_cell "$arm" "$rep" || break; done < <(node "$WP" cells "$WAVE")
   node "$R/bench/e2e/report.js" runs "$RUNS" > "$F/report.md" || stop "the report failed"
   say "report: $F/report.md; spent $(node "$STUDY" spent "$RUNS" | cut -d' ' -f1) of $CAP credits"
   [ -z "$CAP_STOP" ] || partial_end "wave $WAVE stopped at its cap: $(done_count "$RUNS") of $(node "$WP" cells "$WAVE" | wc -l) runs done ($CAP_STOP)"
 }
 
-plan() {
+e2e_plan() {
   local why
   echo "e2e wave $WAVE (free plan: nothing written, nothing run)"
   node "$WP" describe "$WAVE"
   if why=$(node "$WP" check "$WAVE"); then echo "check: the wave plan and its cap: ok (every run starts at the high case)"; else echo "check: the wave plan is refused: $why"; fi
   echo "arms: vanilla; konductor and konductor-b = ${ARM_SHA:-<ARM_FROM>} (the A/A pair); pinned kiro-cli $KBIN (sha256 ${KBIN_PIN:0:12})"
   echo "folder: $F (runs, plan.json, e2e.log, report.md); report: bench/e2e/report.js runs (free)"
-  why=$(arm_why); if [ -z "$why" ]; then echo "check: ARM_FROM and the checkout pin: ok"; else echo "check: $why (a paid start would stop)"; fi
+  why=$(e2e_arm_why); if [ -z "$why" ]; then echo "check: ARM_FROM and the checkout pin: ok"; else echo "check: $why (a paid start would stop)"; fi
   why=$(runner_why); if [ -z "$why" ]; then echo "check: runner fixes, clean checkout, --no-telemetry: ok"; else echo "check: $why (a paid start would stop)"; fi
   why=$(host_why); if [ -z "$why" ]; then echo "check: pinned CDK and Playwright: ok"; else echo "check: $why (a paid start would stop)"; fi
   if [ -f "$KBIN" ] && [ "$(sha256sum "$KBIN" | cut -d' ' -f1)" = "$KBIN_PIN" ]; then echo "check: kiro-cli pin: ok"; else echo "check: kiro-cli pin: NO (a paid start would stop)"; fi
@@ -154,7 +154,7 @@ plan() {
 }
 
 case "$MODE" in
-  plan) plan ;;
+  plan) e2e_plan ;;
   fg) mkdir -p "$F"; run_wave ;;
   paid)
     node "$WP" check "$WAVE" > /dev/null || { node "$WP" check "$WAVE"; exit 1; }

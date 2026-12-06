@@ -12,7 +12,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const crypto = require('node:crypto');
+const { sha256 } = require('../../runner/lib/util.js');
 
 const TASK = 'plan-only-export-limit';
 const TASK_FILE = path.join(__dirname, '..', '..', 'scenarios', 'plan-only', `${TASK}.json`);
@@ -28,7 +28,6 @@ const RULES = {
   files: ['src/handler.js', 'src/export.js', 'src/config.js', 'docs/api.md', 'test/export.test.js', 'README.md', 'package.json'],
 };
 
-const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 const rulesHash = () => sha256(JSON.stringify(RULES));
 
 /** What the reply holds: list items, project files named (distinct), a risk word; ok when it has all three. */

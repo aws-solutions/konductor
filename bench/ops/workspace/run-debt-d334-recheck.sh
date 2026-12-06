@@ -31,7 +31,7 @@ if [ "$MODE" = --go ]; then
   [ "$CAP" -le 90 ] || { echo "--cap $CAP is above the 90 the owner approved (2026-11-30); a higher cap needs a new approval"; exit 64; }
 fi
 : "${KONDUCTOR_WS:?set KONDUCTOR_WS to the owner workspace (the launcher in <workspace>/scripts sets it)}"
-. "$HERE/debt-paid/own-pin.sh"
+. "$HERE/../lib.sh"   # own_pin
 own_pin D-334 "$KONDUCTOR_WS/worktrees/d334-recheck"
 # fam_check: the reviewer's family against each task's author and editor, from the checkout (it exists after the first plan).
 fam_check() {

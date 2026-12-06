@@ -6,7 +6,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const crypto = require('node:crypto');
+const { sha256 } = require('../../runner/lib/util.js');
 const { EXPECT } = require('../../runner/lib/plan-call.js');
 const { loadObserved, lookup } = require('../../judge/observed-cost.js');
 
@@ -54,7 +54,6 @@ function panelCallUsd(judge, kchars, observed = loadObserved()) {
   return { mid, high: e.perUnit ? mid * e.perUnit.highRatio : Math.max(e.p90 ?? mid, mid) };
 }
 
-const sha256 = (text) => crypto.createHash('sha256').update(text).digest('hex');
 const readManifest = (dir) => (fs.existsSync(path.join(dir, MANIFEST)) ? JSON.parse(fs.readFileSync(path.join(dir, MANIFEST), 'utf8')) : { entries: {} });
 
 module.exports = { expectationsFor, checkReview, panelCallUsd, readManifest, sha256, PANEL, MANIFEST };

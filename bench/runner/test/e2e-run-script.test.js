@@ -7,10 +7,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
+const { mkScratch } = require('./scratch.js');
 
 const R = path.join(__dirname, '..', '..', '..');
 const SCRIPT = path.join(R, 'bench', 'ops', 'workspace', 'run-e2e.sh');
@@ -28,7 +28,7 @@ fs.writeFileSync(path.join(out, 'result.json'), JSON.stringify({ task: 'e2e-coff
 `;
 
 function setup(t) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-run-'));
+  const root = mkScratch('e2e-run-');
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.writeFileSync(path.join(root, 'bench.js'), FAKE_BENCH);
   const kbin = path.join(root, 'kiro-cli');

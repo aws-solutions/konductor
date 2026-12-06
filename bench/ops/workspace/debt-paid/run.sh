@@ -12,7 +12,7 @@
 #                              instead of 15 (default 15)
 #   --cap N                    (either mode) the owner's cap for this run, at most the job's jobs.txt cap (a higher N is a
 #                              usage error, exit 64); a job with an "own JOB DIR" line (D-378) reads its tasks from its own
-#                              checkout <workspace>/worktrees/DIR (own-pin.sh) and its --go needs --cap
+#                              checkout <workspace>/worktrees/DIR (lib.sh own_pin) and its --go needs --cap
 #
 # Spend: every call counts as max(15, its real credits) against the job's cap in jobs.txt. A call starts only when
 # the ledger leaves room for its worst case (spent + worst <= cap); its counted figure is written after it. The worst
@@ -52,9 +52,9 @@ while [ $# -gt 0 ]; do
   shift 2 2>/dev/null || shift
 done
 JOBS=${JOBS:-$HERE/jobs.txt}
-# A job with an "own JOB DIR" line reads its tasks from its own checkout $WS/worktrees/DIR (own-pin.sh), and its --go needs --cap.
+# A job with an "own JOB DIR" line reads its tasks from its own checkout $WS/worktrees/DIR (lib.sh own_pin), and its --go needs --cap.
 OWN=$(awk -v j="$JOB" '$1 == "own" && $2 == j { print $3 }' "$JOBS")
-if [ -n "$OWN" ]; then . "$HERE/own-pin.sh"; own_pin "$JOB" "$WS/worktrees/$OWN"; fi
+if [ -n "$OWN" ]; then . "$HERE/../../lib.sh"; own_pin "$JOB" "$WS/worktrees/$OWN"; fi
 PIN_REPO=${PIN_REPO:-$WS/worktrees/debt-paid}
 STATE=${ROOT:-$WS/reports/debt-paid/$JOB}
 WORK=${ROOT:-/var/tmp/konductor-debt-paid/$JOB}

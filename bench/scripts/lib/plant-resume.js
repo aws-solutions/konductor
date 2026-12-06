@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { studyCredits } = require('./ledger.js');
 
-const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
+const { readJsonOrNull: readJson } = require('../../runner/lib/util.js');
 
 /**
  * The cells of a planned run that `bench.js run --resume` runs again: no result.json, or one whose status is
