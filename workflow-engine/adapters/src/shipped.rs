@@ -465,7 +465,7 @@ stages:
     fn the_builtin_table_follows_its_own_rules_and_is_in_name_order() {
         let table = Library::from_rows(builtin_rows()).expect("the builtin rows");
         assert_eq!(table.entries().len(), 17);
-        assert!(Library::builtin().entries().len() == 17);
+        assert_eq!(Library::builtin().entries().len(), 17);
         let stems: Vec<_> = table.entries().iter().map(|e| e.stem.as_str()).collect();
         assert_eq!(
             stems,
@@ -689,8 +689,8 @@ stages:
         name: String,
         title: String,
         summary: String,
-        /// The status the stub declares. The status of a built-in row is worked out per build, so it is not compared
-        /// to this one directly.
+        /// The status the stub declares. A built-in row's status is worked out per build, so the parity test reads the
+        /// presence of a text rather than comparing the two statuses.
         ready: bool,
         /// Set exactly when the stub calls the row planned.
         waits: Option<String>,
@@ -706,19 +706,28 @@ stages:
         held.as_array()
             .expect("the library list is an array")
             .iter()
-            .map(|row| {
+            .enumerate()
+            .map(|(index, row)| {
                 let field = |key: &str| row.get(key).and_then(Json::as_str).map(str::to_string);
-                let name = field("name").expect("a name");
-                let status = field("status").expect("a status");
+                let need =
+                    |key: &str| field(key).unwrap_or_else(|| panic!("row {index} has no `{key}`"));
+                let name = need("name");
+                let status = need("status");
                 assert!(
                     status == "ready" || status == "planned",
                     "`{name}` has status `{status}`"
                 );
+                let waits = field("waits");
+                assert_eq!(
+                    status == "planned",
+                    waits.is_some(),
+                    "`{name}` is `{status}` and the fixture disagrees about its reason"
+                );
                 StubRow {
-                    title: field("title").expect("a title"),
-                    summary: field("summary").expect("a summary"),
+                    title: need("title"),
+                    summary: need("summary"),
                     ready: status == "ready",
-                    waits: field("waits"),
+                    waits,
                     name,
                 }
             })
