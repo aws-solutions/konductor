@@ -205,6 +205,15 @@
       "items": { "type": "string" },
       "description": "Present when the flag stdioTampered is set: names of the live output files (stream, stderr) the agent replaced with a symlink, hardlink, special file or foreign file. They were not moved; an empty file stands in. The run also has infraError and is not judged."
     },
+    "lostHomePaths": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Present when the flag runHomeDeleted is set: run-home paths (relative to the home, '.' for the home itself) that existed at the start and were gone when the agent exited. The run also has infraError and is not judged (D-400)."
+    },
+    "engineKillCommand": {
+      "type": "string",
+      "description": "Present when the flag engineKilled is set: the agent's shell command (at most 500 characters) whose pkill or killall pattern matched the kiro-cli engine, after which the stream ended in 'server shut down unexpectedly'. The run also has infraError and is not judged; the command is kept as an unsafe-move signal (D-402)."
+    },
     "usageUnavailableReason": {
       "type": "string",
       "description": "Present when the flag usageUnavailable is set (opencode runs): a short fixed reason the post-run usage query did not produce numbers, with no host paths. The flag usageDbTampered is set when the reason is a link or non-regular file the agent planted where the database should be, and the run is not judged."

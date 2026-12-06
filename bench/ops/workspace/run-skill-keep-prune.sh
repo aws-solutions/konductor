@@ -34,7 +34,7 @@
 # measured unit-author call of those models (unit_author_reserve: measured.txt or this ledger, at least 15), and paidcall
 # gets the step cap less (reserve - 15), so a call starts only while spent + reserve fits 960. A refused call ends the step
 # partial. The baselines are written under $DB/baselines, never into the checkout; a person who did not write them signs off
-# (cap unit-author --sign-off, then cap unit-baselines --sign). A unit whose calls fail on a service error (a throttle, a 5xx,
+# (cap unit-author --sign-off, a copy into bench/cap/unit-baselines/agent-NAME/, then cap unit-baselines --sign). A unit whose calls fail on a service error (a throttle, a 5xx,
 # a dropped connection) is run once more after WAIT_STEP seconds; its saved calls are free, so the retry pays only what failed.
 # Step deleg (D1): cap trigger live on agent:DELEG_AGENT with its draft request set (8 requests x 3 reps, hard limit 15 a run,
 # stopped at the first delegation, engine v3), then cap delegation --from-run reads the run into the delegation result. The run
@@ -97,6 +97,9 @@ kp_block_args() {
     fresh) printf '%s\n' --out "$db/baselines-v2/agent-$2/baseline.json" --work "$db/author/work-b/$2" ;;
   esac
 }
+
+# kp_block_out HOW UNIT: the baseline file one item writes (its --out).
+kp_block_out() { kp_block_args "$1" "$2" | awk 'p { print; exit } $0 == "--out" { p = 1 }'; }
 
 # kp_block_load_why: why the host is busy for a paid block (wait_free check), nothing when the 1-min load is under 4.
 kp_block_load_why() { awk '$1 >= 4 { print "the 1-min load is " $1 " (4 or more)" }' "${LOADAVG_FILE:-/proc/loadavg}"; }
@@ -172,7 +175,7 @@ kp_block_main() {
     nice -n 10 node "$bjs" cap unit-author --kind agent --unit "$u" "${a[@]}" --ledger "$ledger" --cap "$pcap" --kiro-bin "$kbin" --kiro-sha "$ksha" --repo-root "$repo" < /dev/null > "$db/blocks/$blk/$mark.out" 2>&1 || rc=$?
     cat "$db/blocks/$blk/$mark.out"
     grep -q 'would pass the cap' "$db/blocks/$blk/$mark.out" && { say "PARTIAL: block $blk stopped at its cap $cap: $u was refused by its spend check; rerun with a larger approved cap"; return "$CAP_PARTIAL_EXIT"; }
-    draft=$(kp_block_args "$how" "$u" | awk 'p { print; exit } $0 == "--out" { p = 1 }'); draft=${draft%.json}.draft.json
+    draft=$(kp_block_out "$how" "$u"); draft=${draft%.json}.draft.json
     case "$rc" in
       0) say "$u: baseline written (a person signs it off)" ;;
       2) [ -e "$draft" ] || stop "$u: unit-author exit 2 and no draft (see $db/blocks/$blk/$mark.out); rerun to resume"
@@ -183,7 +186,13 @@ kp_block_main() {
     touch "$db/blocks/$blk/$mark.done"
   done < <(kp_block_items "$blk")
   [ -z "$unread" ] || stop "block $blk:$unread stopped on an unreadable reply; rerun this command to resume"
-  say "block $blk: done, spent $(kp_ledger spent "$ledger") of $cap; next (free, a person): read each file, then cap unit-author --kind agent --unit NAME --sign-off YOU --out FILE (D3), then cap unit-baselines --sign"
+  say "block $blk: done, spent $(kp_ledger spent "$ledger") of $cap; next (free, a person), per unit: read the file, sign it off (D3), copy it into the checkout's unit folder (cap unit-baselines --sign pins that folder), then pin it"
+  # One entry per unit, from its last item (a redo or a later rewrite writes the file that is signed).
+  while read -r how u; do
+    out=$(kp_block_out "$how" "$u")
+    printf '  %s:\n    cap unit-author --kind agent --unit %s --sign-off YOU --out %s\n    cp %s %s\n    cap unit-baselines --sign --kind agent --unit %s --by YOU --yes\n' \
+      "$u" "$u" "$out" "$out" "$repo/bench/cap/unit-baselines/agent-$u/baseline.json" "$u"
+  done < <(kp_block_items "$blk" | awk '!($2 in how) { order[++n] = $2 } { how[$2] = $1 } END { for (i = 1; i <= n; i++) print how[order[i]], order[i] }')
 }
 if [ "${1:-}" = block ]; then
   shift
@@ -309,7 +318,7 @@ NEEDS=kiro
     node "$BENCH_JS" cap delegation --plan --agent "$DELEG_AGENT" --repo-root "$R" 2> /dev/null | sed 's/^/  /' | head -n 3
     caps=$((CAP_AUTHOR + CAP_DELEG))
     if [ "$caps" = "$(bj cap "$BATCH" credits)" ]; then echo "step caps $CAP_AUTHOR + $CAP_DELEG = $caps, the batch cap: ok"; else echo "step caps $CAP_AUTHOR + $CAP_DELEG = $caps, NOT the batch cap $(bj cap "$BATCH" credits)"; fi
-    echo "next (free, a person): sign off each unit (cap unit-author --sign-off NAME --out <baseline>, then cap unit-baselines --sign) and review the 8 request sets"
+    echo "next (free, a person): sign off each unit (cap unit-author --sign-off NAME --out <baseline>, cp <baseline> bench/cap/unit-baselines/agent-<unit>/baseline.json, then cap unit-baselines --sign) and review the 8 request sets"
   }
 
   batch_run() {

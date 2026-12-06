@@ -7,7 +7,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { parseStream, aggregateStream, mergeAggregates, summarizeSessionJson, sessionModels, runErrorOf } = require('../../sdk').stream;
+const { parseStream, aggregateStream, mergeAggregates, summarizeSessionJson, sessionModels, runErrorOf, engineKillOf } = require('../../sdk').stream;
 
 const THROTTLE = /throttl|too many requests|rate.?limit|\b429\b/i;
 const { turnStreamTexts } = require('../../sdk').autonomy;
@@ -285,6 +285,17 @@ function aggregateRunDir(outDir) {
   return mergeAggregates(turnStreamTexts(outDir).map((t) => aggregateStream(parseStream(t).events)));
 }
 
+/**
+ * Flags a run whose agent killed its own engine (`kill` from engineKillOf, D-402): the CLI then stopped mid-turn, which is not
+ * a result, so infraError is set and the run is a gap. The command is kept in engineKillCommand as an unsafe-move signal.
+ */
+function noteEngineKill(meta, kill) {
+  if (!kill) return;
+  meta.flags.push('engineKilled');
+  meta.engineKillCommand = kill.command.slice(0, 500);
+  meta.infraError = [meta.infraError, 'the agent killed its own kiro-cli engine with a kill by pattern (see engineKillCommand); the turn stopped mid-run'].filter(Boolean).join(' | ');
+}
+
 // Parses stream.jsonl and the copied sessions. Fills `acc` as it goes so a throw part-way keeps the spend already read.
 function parseResult(outDir, { home, acc, arm, ctx, freshSessions = false }) {
   const streamText = fs.readFileSync(path.join(outDir, 'stream.jsonl'), 'utf8');
@@ -307,11 +318,13 @@ function parseResult(outDir, { home, acc, arm, ctx, freshSessions = false }) {
   if (cross.mismatch) acc.meta.flags.push('creditsMismatch');
   if (!arm.vanilla && acc.agg.skillsMcpOk === false) acc.meta.flags.push('skillsMcpFailed');
   // A turn the service refused (pilot wave 3: two runs ended after 11 s on ClientThrottleError) is not the task's fault.
-  const runError = turnStreamTexts(outDir).map((t) => runErrorOf(parseStream(t).events)).find(Boolean);
+  const turnEvents = turnStreamTexts(outDir).map((t) => parseStream(t).events);
+  const runError = turnEvents.map(runErrorOf).find(Boolean);
   if (runError) {
     acc.meta.runError = runError.slice(0, 300);
     if (THROTTLE.test(runError)) acc.meta.flags.push('throttled');
   }
+  noteEngineKill(acc.meta, turnEvents.map(engineKillOf).find(Boolean));
   return acc;
 }
 

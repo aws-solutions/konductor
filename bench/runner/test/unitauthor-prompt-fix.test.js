@@ -124,6 +124,16 @@ test('a resumed unit records each step\'s model and its own credits; D3 signs a 
     assert.match(s.source.signedOffAt, /^\d{4}-\d\d-\d\dT/);
     assert.deepEqual(s.batches, b.batches, 'the tasks are unchanged');
     assert.throws(() => ua.signBaseline({ kind: 'context', name: 'k-rules', repo: r.repo, file: out, signedOffBy: 'someone' }), /already signed off by owner/);
+
+    // KP Block A ruling (2026-12-06): `cap unit-author --sign-off` reads no --work, so it does not ask for one.
+    const fresh = path.join(r.root, 'baseline', 'fresh.json');
+    fs.writeFileSync(fresh, JSON.stringify(b, null, 2));
+    const log = console.log; const said = [];
+    console.log = (m) => said.push(m);
+    try { ua.cmdUnitAuthor({ kind: 'context', unit: 'k-rules', 'repo-root': r.repo, out: fresh, 'sign-off': 'owner' }); } finally { console.log = log; }
+    assert.equal(JSON.parse(fs.readFileSync(fresh, 'utf8')).source.signedOffBy, 'owner');
+    assert.match(said.join('\n'), /signed off .*fresh\.json: 16 tasks, by owner/);
+    assert.throws(() => ua.cmdUnitAuthor({ kind: 'context', unit: 'k-rules', 'repo-root': r.repo, out: fresh }), /--work DIR is required/, 'an authoring run still needs --work');
   } finally { r.cleanup(); }
 });
 

@@ -230,6 +230,19 @@ test('block A paid: four rewrites from the KP baselines to baselines-v2 and the 
   assert.match(a[4], new RegExp(` out=${w.db}/baselines/agent-k-quality-assurance/baseline\\.json .* rw=- work=${w.db}/author/work/k-quality-assurance$`));
   for (const l of a) assert.match(l, new RegExp(` cap=300 .* bin=${env.KBIN} sha=${w.sha.slice(0, 8)} `));
   assert.match(r.stdout, /block A: done, spent 105 of 300/, 'seven calls of the fake at 15');
+  // KP Block A ruling (2026-12-06): the next steps name, per unit, the sign-off, the copy into the checkout's unit folder
+  // (cap unit-baselines --sign pins that folder and refuses one with no baseline.json), then the pin, in that order.
+  // A unit with two items (the k-researcher redo, the QA rewrite) is signed once, on the file its last item wrote.
+  const lastOut = new Map(a.map((l) => [l.split(' ')[2].slice(5), l.match(/ out=(\S+) /)[1]]));
+  assert.equal(lastOut.get('k-researcher'), v2);
+  assert.equal(lastOut.get('k-quality-assurance'), path.join(w.db, 'baselines-v2', 'agent-k-quality-assurance', 'baseline.json'));
+  assert.equal(r.stdout.split('--sign-off YOU').length - 1, 5, 'one sign-off line per unit');
+  for (const [u, out] of lastOut) {
+    const sign = r.stdout.indexOf(`cap unit-author --kind agent --unit ${u} --sign-off YOU --out ${out}\n`);
+    const copy = r.stdout.indexOf(`cp ${out} ${REPO}/bench/cap/unit-baselines/agent-${u}/baseline.json\n`);
+    const pin = r.stdout.indexOf(`cap unit-baselines --sign --kind agent --unit ${u} --by YOU --yes\n`);
+    assert.ok(sign >= 0 && copy > sign && pin > copy, `${u}: sign ${sign}, copy ${copy}, pin ${pin}\n${r.stdout}`);
+  }
   assert.equal(runBlock(env, ['A']).status, 0);
   assert.equal(paidAuthor(env).length, 7, 'a rerun makes no call');
 });

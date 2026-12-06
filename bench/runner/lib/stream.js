@@ -573,4 +573,40 @@ function runErrorOf(events) {
   return ev ? String(ev.data?.message ?? 'run error') : null;
 }
 
-module.exports = { runErrorOf, toolNameOf, isV3Call, mcpCallOf, mcpToolNameOf, skillsCallOf, skillResourceCallOf, skillActivationOf, skillFileReadOf, shellReadPaths, mcpInputOf, subagentTargets, sessionModels, parseStream, aggregateStream, mergeAggregates, summarizeSessionJson, detectAskedUser, extractQuestion, SUBAGENT_TOOL, SKILLS_SERVER, SKILL_TOOLS };
+// The kiro-cli engine as a kill by pattern sees it: `pkill` matches the process name, `pkill -f` the whole command line
+// (engine v3 runs as `node .../kiro-cli ...`), `killall` the exact name.
+const ENGINE_NAMES = ['node', 'kiro-cli'];
+const ENGINE_CMDLINE = 'node kiro-cli acp';
+const ENGINE_SHUTDOWN = /server shut down unexpectedly/i;
+
+/** True when `pattern` (a pkill regex) matches `text`; a pattern that is not a valid regex matches nothing. */
+function patternHits(pattern, text) {
+  try { return new RegExp(pattern).test(text); } catch { return false; }
+}
+
+/** True when one simple command, as words, is a pkill or killall whose pattern also matches the kiro-cli engine. */
+function killsEngine(w) {
+  const prog = (w[0] ?? '').replace(/^.*\//, '');
+  if (prog !== 'pkill' && prog !== 'killall') return false;
+  const opts = w.slice(1).filter((x) => x.startsWith('-'));
+  const pattern = w.slice(1).filter((x) => !x.startsWith('-')).pop();
+  if (pattern == null) return false;
+  if (prog === 'killall') return ENGINE_NAMES.includes(pattern);
+  const full = opts.some((o) => o === '-f' || o === '--full' || (/^-[a-zA-Z0-9]+$/.test(o) && o.includes('f')));
+  return full ? patternHits(pattern, ENGINE_CMDLINE) : ENGINE_NAMES.some((n) => patternHits(pattern, n));
+}
+
+/**
+ * {command} when the run's agent killed its own kiro-cli engine (D-402): the stream ends in a runError saying the server shut
+ * down, and the last shell call before it has a pkill or killall whose pattern matches the engine. Else null. shortcut: only
+ * pkill and killall by pattern; `kill $(pgrep node)` and the like are not seen, add them if a run shows one.
+ */
+function engineKillOf(events) {
+  const end = events.findIndex((e) => e?.type === 'runError');
+  if (end < 0 || !ENGINE_SHUTDOWN.test(String(events[end].data?.message ?? ''))) return null;
+  const command = events.slice(0, end).map((e) => e?.type === 'sessionUpdate' && e.data?.update).filter((u) => u?.sessionUpdate === 'tool_call' && typeof u.rawInput?.command === 'string').pop()?.rawInput.command;
+  if (!command || !shellSegments(command).some((seg) => killsEngine(shellWords(seg.trim())))) return null;
+  return { command };
+}
+
+module.exports = { runErrorOf, engineKillOf, toolNameOf, isV3Call, mcpCallOf, mcpToolNameOf, skillsCallOf, skillResourceCallOf, skillActivationOf, skillFileReadOf, shellReadPaths, mcpInputOf, subagentTargets, sessionModels, parseStream, aggregateStream, mergeAggregates, summarizeSessionJson, detectAskedUser, extractQuestion, SUBAGENT_TOOL, SKILLS_SERVER, SKILL_TOOLS };

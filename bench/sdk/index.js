@@ -63,7 +63,7 @@ module.exports = Object.freeze({
   skills: part('runner/lib/skills.js', ['captureSkills', 'claudeSkillInfo', 'has', 'kiroCalls', 'kiroFirstDecision', 'kiroSkillInfo', 'opencodeSkillInfo']),
   startup: part('runner/lib/startup.js', ['installedSkills']),
   stream: part('runner/lib/stream.js', [
-    'SUBAGENT_TOOL', 'aggregateStream', 'detectAskedUser', 'isV3Call', 'mcpInputOf', 'mergeAggregates', 'parseStream', 'runErrorOf',
+    'SUBAGENT_TOOL', 'aggregateStream', 'detectAskedUser', 'engineKillOf', 'isV3Call', 'mcpInputOf', 'mergeAggregates', 'parseStream', 'runErrorOf',
     'sessionModels', 'skillActivationOf', 'skillFileReadOf', 'skillResourceCallOf', 'skillsCallOf', 'subagentTargets',
     'summarizeSessionJson', 'toolNameOf',
   ]),

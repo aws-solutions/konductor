@@ -231,6 +231,7 @@ function buildResult({ arm, task, replicate, config, exec, agg, session, usage =
     ...(meta.unscrubbed?.length ? { unscrubbedFiles: meta.unscrubbed } : {}),
     ...(meta.tamperedFiles?.length ? { tamperedFiles: meta.tamperedFiles } : {}),
     ...(meta.lostHomePaths?.length ? { lostHomePaths: meta.lostHomePaths } : {}),
+    ...(meta.engineKillCommand ? { engineKillCommand: meta.engineKillCommand } : {}),
     ...(meta.usageUnavailableReason ? { usageUnavailableReason: meta.usageUnavailableReason } : {}),
     ...(meta.plant ? { plant: meta.plant } : {}),
     ...(exec.sessions ? { sessions: exec.sessions, sessionsPlanned: exec.sessionsPlanned } : {}),

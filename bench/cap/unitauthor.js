@@ -443,25 +443,25 @@ function cmdUnitAuthor(opts) {
   const name = val(opts.unit);
   if (!kind || !name) throw new Error('--kind agent|sop|context and --unit NAME are required');
   const dir = path.join(UNIT_BASELINES_DIR, `${kind}-${name}`);
+  const out = path.resolve(val(opts.out) ?? path.join(dir, 'baseline.json'));
+  const draftFile = out.replace(/\.json$/, '.draft.json');
+  if (val(opts['sign-off'])) {
+    // A sign-off makes no call and reads no --work: a draft is frozen into --out; with no draft, a clean --out is signed in place.
+    const by = val(opts['sign-off']);
+    if (!fs.existsSync(draftFile) && fs.existsSync(out)) {
+      console.log(`signed off ${out}: ${signBaseline({ kind, name, repo, file: out, signedOffBy: by })} tasks, by ${by.trim()}`);
+      return;
+    }
+    console.log(`froze ${out}: ${freezeDraft({ kind, name, repo, draftFile, out, signedOffBy: by })} tasks, signed off by ${by.trim()}`);
+    return;
+  }
   if (!val(opts.work)) throw new Error('--work DIR is required (outside the home folder; the steps are saved there, so a rerun resumes)');
   const paid = {
     cap: Number(val(opts.cap)), ledger: val(opts.ledger) && path.resolve(val(opts.ledger)), workDir: path.resolve(val(opts.work)),
     ...(val(opts['kiro-bin']) ? { bin: val(opts['kiro-bin']) } : {}), ...(val(opts['kiro-sha']) ? { sha: val(opts['kiro-sha']) } : {}), ...(val(opts['auth-db']) ? { authDb: path.resolve(val(opts['auth-db'])) } : {}),
   };
   assertOutsideHome(paid.workDir);
-  const args = { kind, name, repo, briefsFile: path.resolve(val(opts.briefs) ?? path.join(dir, 'briefs.json')), out: path.resolve(val(opts.out) ?? path.join(dir, 'baseline.json')), paid };
-  const draftFile = args.out.replace(/\.json$/, '.draft.json');
-  if (val(opts['sign-off'])) {
-    // A draft is frozen into --out; with no draft, a clean --out is signed in place.
-    if (!fs.existsSync(draftFile) && fs.existsSync(args.out)) {
-      const n = signBaseline({ kind, name, repo, file: args.out, signedOffBy: val(opts['sign-off']) });
-      console.log(`signed off ${args.out}: ${n} tasks, by ${val(opts['sign-off']).trim()}`);
-      return;
-    }
-    const n = freezeDraft({ kind, name, repo, draftFile, out: args.out, signedOffBy: val(opts['sign-off']) });
-    console.log(`froze ${args.out}: ${n} tasks, signed off by ${val(opts['sign-off']).trim()}`);
-    return;
-  }
+  const args = { kind, name, repo, briefsFile: path.resolve(val(opts.briefs) ?? path.join(dir, 'briefs.json')), out, paid };
   if (val(opts.rewrite)) {
     if (!val(opts.from)) throw new Error('--rewrite FILE needs --from BASELINE, the frozen baseline whose tasks it replaces');
     const rw = { ...args, rewriteFile: path.resolve(val(opts.rewrite)), fromFile: path.resolve(val(opts.from)) };
