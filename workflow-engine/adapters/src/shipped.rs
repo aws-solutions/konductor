@@ -709,8 +709,9 @@ stages:
             .enumerate()
             .map(|(index, row)| {
                 let field = |key: &str| row.get(key).and_then(Json::as_str).map(str::to_string);
-                let need =
-                    |key: &str| field(key).unwrap_or_else(|| panic!("row {index} has no `{key}`"));
+                let need = |key: &str| {
+                    field(key).unwrap_or_else(|| panic!("row {} has no `{key}`", index + 1))
+                };
                 let name = need("name");
                 let status = need("status");
                 assert!(
