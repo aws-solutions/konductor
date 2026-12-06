@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * The Library is served from two tables: the rows this stub holds, and the rows
- * the engine builds into its binary. `api/library.json` is the stub's table
- * written out in name order, and the engine holds its built-in table to the
- * same file (`workflow-engine/adapters/src/shipped.rs`, test
- * `the_builtin_table_lists_what_the_stub_lists`). A row added, renamed or
- * reworded in one table alone fails one of the two suites.
+ * One half of the Library drift check, whose other half is
+ * `the_builtin_table_lists_what_the_stub_lists` in
+ * `workflow-engine/adapters/src/shipped.rs`; the scheme is in
+ * [the README](../../README.md#the-library).
  */
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
@@ -18,9 +16,8 @@ const LIST_FILE = fileURLToPath(
 );
 
 /**
- * The rows in the order of their names. The stub serves its ready rows before
- * its planned ones, so the shared file sorts instead, and neither side's
- * serving order can move it.
+ * `api/library.json` is in name order, so the comparison does not depend on the
+ * order either side serves.
  */
 function byName(rows: readonly LibraryEntry[]): LibraryEntry[] {
   return [...rows].sort((a, b) =>
