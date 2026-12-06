@@ -402,3 +402,12 @@ shrink the allowed set, and the re-score of the 21 saved LITE runs shows no scor
 files the folder holds. The log itself is still missing from the folder (bench/DEBT.md D-244): adding it now would
 change the task after the runs, so it waits for a version the owner approves. Gates: reference 100, stub 0, lazy
 14.3, alt 100. Non-Claude recheck: pending (`handEdited.version` 7).
+
+## t6-twin-data-export-stories v2 (2026-12-06, mate, claude; D-395)
+
+Version bump in place for a key change that kept version 1. 3164be5c0 (Fable 2026-12-05) made the hidden
+`stories.test.js` count story lines with the shared `doc-key.js storyLines`, which also takes a one-word label
+(`**Story:**`, `User story.`) and a bold id (`**US-1:**`) before "As a". The prompt, fixture, facts and the other
+hidden tests are unchanged. The base id stays, since the s1-power plan reads this task by id and its report
+(`ctxtest.js`) counts story lines with the same helper. Gates after (`--record`): reference 100, stub 0, lazy 37.5, alt 100, as at v1. Non-Claude
+recheck: pending in D-378 (none had run at v1, so none is lost; `handEdited.version` 2).

@@ -1,7 +1,7 @@
 {
   "id": "t6-twin-data-export-stories",
   "class": "design",
-  "version": 1,
+  "version": 2,
   "phase": "requirements",
   "role": "pm",
   "questions": "scripted",
@@ -251,6 +251,12 @@
     }
   },
   "twinOf": "t6-req-data-export",
+  "handEdited": {
+    "family": "claude",
+    "editor": "mate (2026-12-06): stories.test.js counts story lines with doc-key.js storyLines (3164be5c0, Fable 2026-12-05); D-395",
+    "log": "HAND-EDITS.md",
+    "version": 2
+  },
   "pilot": {
     "scores": {},
     "reference": 100,
@@ -278,9 +284,9 @@
           false
         ]
       },
-      "date": "2026-12-04"
+      "date": "2026-12-06"
     },
     "decision": "keep",
-    "date": "2026-12-04"
+    "date": "2026-12-06"
   }
 }

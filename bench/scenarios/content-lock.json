@@ -737,8 +737,8 @@
       "legacyRecheckVersion": 2
     },
     "t6-twin-data-export-stories": {
-      "version": 1,
-      "sha256": "64ac9a322381d4306e2cd00e4654492dbdd7d9b36b58bc8f11f3a73f481d0580"
+      "version": 2,
+      "sha256": "0909006b87db5a6fde38eef0cf189f786a3e4b62c471aff260e5952dbf50b5ac"
     },
     "t7-dep-conflicts": {
       "version": 6,
