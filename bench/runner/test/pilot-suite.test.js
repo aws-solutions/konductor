@@ -123,6 +123,8 @@ const EXTRA_SUITE_FILES = new Set(EXTRA_SUITES.flatMap((name) => [`${name}.json`
 function validateCopy(keep, mutate) {
   const root = mkScratch('val-');
   fs.cpSync(BENCH_DIR, path.join(root, 'bench'), { recursive: true, filter: (p) => path.basename(p) !== 'results' && !EXTRA_DIRS.has(p) && !EXTRA_SUITE_FILES.has(p) });
+  // bench/report/stats.js requires the repo's tests/scripts/stats.js, which the validator loads since D-391 (DEBT D-411).
+  fs.cpSync(REPO_STATS, path.join(root, 'tests/scripts/stats.js'));
   const bench = path.join(root, 'bench');
   const used = new Set();
   for (const f of fs.readdirSync(path.join(bench, 'tasks'))) {
@@ -148,6 +150,8 @@ const editTask = (id, fn) => (bench) => {
   fs.writeFileSync(file, JSON.stringify(t));
 };
 const errorsAbout = (out, re) => out.split('\n').filter((l) => l.startsWith('error:') && re.test(l));
+const REPO_STATS = path.join(BENCH_DIR, '..', 'tests', 'scripts', 'stats.js');
+const loaded = (r) => assert.doesNotMatch(r.out, /Cannot find module/, 'the validator copy loads every module it requires');
 
 test('the validator accepts pilot on lite and autonomy tasks and still rejects a task that lost its own tier', async () => {
   const lite = 'orch-input-validation';
@@ -170,6 +174,7 @@ test('the validator accepts pilot on lite and autonomy tasks and still rejects a
       fs.writeFileSync(f, JSON.stringify(s));
     }),
   ]);
+  for (const r of [ok, pilotOnlyLite, pilotOnlyAuto, autoFull, suiteMismatch, suiteParallel]) loaded(r);
   assert.deepEqual(errorsAbout(ok.out, new RegExp(`^error: (${lite}|${auto})[.:]`)), []);
   assert.match(ok.out, /autonomy autonomy-format-bytes: reference 8\/8/);
   assert.match(pilotOnlyLite.out, /error: orch-input-validation\.json: every task must include the full tier/);
@@ -185,6 +190,7 @@ test('the validator accepts pilot on a real task and rejects a real task without
     validateCopy([real], () => {}),
     validateCopy([real], editTask(real, (t) => { t.tiers = ['pilot']; })),
   ]);
+  for (const r of [ok, lost]) loaded(r);
   assert.deepEqual(errorsAbout(ok.out, new RegExp(`^error: ${real}[.:]`)), []);
   assert.match(lost.out, /error: real-rich-3934-empty-live\.json: real tasks must have tiers \["real"\] \(and optionally "pilot"\) only/);
 });
