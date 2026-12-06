@@ -147,3 +147,14 @@ test('review-only checks a hand draft with one other family: 2 calls, a failed t
   assert.equal(tasks.scenarios.length, 7);
   assert.match(tasks.model, /reviewed by deepseek-3\.2/);
 });
+
+test('review-only keeps the source kept map: a task scoring a kept style rule is not dropped as a format fail', (t) => {
+  const r = rig(t);
+  const file = path.join(r.root, 'source.json');
+  const styled = (n) => ({ ...task(n), rubric: [...task(n).rubric, [2, 'Opens with the plan length.']] });
+  const kept = { 1: true, 2: true, 3: true, 4: true, 5: true };
+  write(file, JSON.stringify(source({ kept, batches: { a: [1, 2, 3, 4, 5, 6, 7, 8].map(styled), b: [9, 10, 11, 12, 13, 14, 15, 16].map(task) } })));
+  const res = withEnv({ FAKE_KP_LOG: r.log }, () => reviewDraft({ sourceFile: file, repo: r.repo, out: r.out, paid: r.paid }));
+  assert.deepEqual(res.dropped, []);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(r.out, SKILL, 'tasks-a.json'), 'utf8')).scenarios.length, 8);
+});

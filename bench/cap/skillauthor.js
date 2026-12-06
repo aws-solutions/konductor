@@ -118,7 +118,7 @@ function readReviews(j, ids) {
  */
 function formatNotes({ skill, repo, ruleSet, tasks }) {
   const nOf = (t) => Number(t.id.slice(t.id.lastIndexOf('-') + 1));
-  const source = { skill, request_context: ruleSet.request_context, writtenBy: 'check', rules: ruleSet.rules, batches: { check: tasks.map((t) => ({ ...t, n: nOf(t) })) } };
+  const source = { skill, request_context: ruleSet.request_context, writtenBy: 'check', rules: ruleSet.rules, kept: ruleSet.kept, batches: { check: tasks.map((t) => ({ ...t, n: nOf(t) })) } };
   const files = filesOf(source, { repo }).files;
   const notes = new Map();
   const idOf = (m) => { const i = /scenarios\[(\d+)\]/.exec(m); if (i) return tasks[Number(i[1])]?.id; const k = /scenarios\.([a-z0-9-]+)\./.exec(m); return k ? tasks.find((t) => `${skill}-check-${nOf(t)}` === k[1])?.id : null; };
@@ -193,7 +193,7 @@ function reviewDraft({ sourceFile, repo, out = DRAFTS_DIR, paid, reviewer: named
   const { skill } = source;
   const skillMd = fs.readFileSync(path.join(repo, 'skills', skill, 'SKILL.md'), 'utf8');
   const call = callerOf(paid, skill);
-  const ruleSet = { request_context: source.request_context, rules: source.rules };
+  const ruleSet = { request_context: source.request_context, rules: source.rules, kept: source.kept };
   const dropped = [];
   const batches = {};
   for (const [batch, list] of Object.entries(source.batches)) {
