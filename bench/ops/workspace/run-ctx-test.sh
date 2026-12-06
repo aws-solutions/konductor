@@ -150,10 +150,10 @@ case "$TEST" in
   skillpr-436-final) CAP_MAX=185 ;;
   # #433 retest on its 4 plain IAM requests (Fable 2026-12-05, after skillpr-433-pair); capAtStart.
   skillpr-433-iam) CAP_MAX=50 ;;
-  # S3 (skill text moved to references/) against main, a live plan: 5 tasks, A, B and B's repeat (owner approval pending; cap 1,650).
-  s3-skill-refs) CAP_MAX=1650 ;;
-  # Its Claude Code pilot (harness claude: USD): 6 runs priced by guess, cap USD 20 (owner approval pending).
-  s3-skill-refs-cc) CAP_MAX=20 ;;
+  # S3 (skill text moved to references/) against main, a live plan: 5 tasks, A, B and B's repeat (owner approval pending; cap 1,675).
+  s3-skill-refs) CAP_MAX=1675 ;;
+  # Its Claude Code pilot (harness claude: USD): 6 runs priced by guess, cap USD 22 (owner approval pending).
+  s3-skill-refs-cc) CAP_MAX=22 ;;
   *) CAP_MAX=0 ;;
 esac
 D314_FIX=0edff505f
@@ -299,7 +299,9 @@ ctx_run() {
   if [ "$HARNESS" = claude ]; then
     # The keys reach this one bench call only: they are exported inside the subshell, never in this shell's environment.
     ctx_keys
-    ( while IFS== read -r k v; do export "$k=$v"; done < "$KEYS_DIR/env"; exec nice -n 10 node "$BENCH_JS" "${A[@]}" >> "$U.log" 2>&1 ) || rc=$?
+    # TMPDIR must be outside HOME: Claude Code would load $HOME/.claude/skills as project skills (the runner refuses a scratch under HOME).
+    mkdir -p "$CT/tmp"
+    ( export TMPDIR=$CT/tmp; while IFS== read -r k v; do export "$k=$v"; done < "$KEYS_DIR/env"; exec nice -n 10 node "$BENCH_JS" "${A[@]}" >> "$U.log" 2>&1 ) || rc=$?
   else
     nice -n 10 node "$BENCH_JS" "${A[@]}" >> "$U.log" 2>&1 || rc=$?
   fi
@@ -378,6 +380,17 @@ run_test() {
   partial_end "$line"
 }
 
+# ctx_cc_prepare: a Claude Code plan's free trial: bench run --prepare-only builds each frozen cc- arm and trial-installs it for Claude Code
+# (no agent started, no keys, no run folder), so a missing references/ file or a failed install shows in --plan, not in a paid run.
+ctx_cc_prepare() {
+  local name specs=
+  [ "$HARNESS" = claude ] || return 0
+  while read -r name _; do specs=${specs:+$specs,}$(node "$H" spec "$CT" "$V5Q" "$name"); done < <(node "$H" arms)
+  mkdir -p "$CT/tmp"
+  TMPDIR=$CT/tmp nice -n 10 node "$BENCH_JS" run --prepare-only --arms "$specs" --suite pack --tasks "$(node "$H" cells | head -1 | cut -d' ' -f1)" --repo-root "$R" --hide "$R" \
+    --isolate unshare --effort high --claude-bin "$CC_BIN" --cache "$CACHE" --out "$CT/prepare-only" 2>&1 | tail -6 || stop "bench --prepare-only failed on the Claude Code arms"
+}
+
 ctx_plan() {
   local why b name
   echo "test $TEST (plan $CTX_PLAN, folder $CT; free plan: builds and freezes the arms the first time, no model call)"
@@ -386,6 +399,7 @@ ctx_plan() {
   while read -r name _; do
     echo "arm $name: $(node -e "const p = require('$CT/arms/$name/plan.json'); console.log('variant hash ' + p.variantHash + ', tree hash ' + p.treeHash + ', draft ' + p.draft.slice(0, 9) + ', built at bench ' + p.benchSha.slice(0, 9))")"
   done < <(node "$H" arms)
+  ctx_cc_prepare
   ctx_selection_tasks
   while read -r name; do echo "selection tasks: $name in $CT/selection-tasks/$name ($(find "$CT/selection-tasks/$name" -maxdepth 1 -name '*.json' | wc -l) requests of its frozen set; each run stops at its first skill load, at most 4 tool calls)"; done < <(node "$H" selection-skills)
   if [ "$(node -p "!!require('$CTX_PLAN').live")" = true ]; then echo "live plan: base arm $(node -p "require('$CTX_PLAN').base.arm") runs here; no stored v5q run is read"
@@ -404,7 +418,7 @@ ctx_plan() {
   if [ "$CAP_AT_START" = 1 ] && [ -z "$CAP_FLAG" ]; then lr_is="a start's --cap needs at least that"
   elif node -e "process.exit($(ctx_cap_of) >= $lr_cap ? 0 : 1)"; then lr_is="cap $(ctx_cap_of): ok"
   else lr_is="cap $(ctx_cap_of): SHORT, the last run may not start (the owner approves the larger cap)"; fi
-  echo "last run: a cap of at least $lr_cap credits lets all $lr_runs runs start (the $((lr_runs - 1)) before the last at their price, plus the floor $lr_floor); $lr_is"
+  echo "last run: a cap of at least $lr_cap $UW lets all $lr_runs runs start (the $((lr_runs - 1)) before the last at their price, plus the floor $lr_floor); $lr_is"
   echo "stop rule: $(node -p "const m = require('$CTX_PLAN'); 'after ' + m.stopAfter + ' runs a cell stops if more than ' + m.stopPoints + ' points under pass 9 and outside the A range (the A/A cell, or this test\\'s own pass 9 cell where no v5q run of the task exists); the test stops if an A/A cell is more than ' + m.driftPoints + ' points off the pass 9 runs'")"
   node -p "const f = require('$CTX_PLAN').futility; f ? 'futility: one look once ' + f.arm + ' and pass 9 have ' + f.after + ' runs each on ' + f.task + '; ' + f.arm + ' not above pass 9 there stops the test' : ''" | grep . || true
   node -p "const o = (require('$CTX_PLAN').arms || []).filter((a) => a.optional).map((a) => a.name); o.length ? 'optional arms: ' + o.join(', ') + ' ' + ($OPTIONAL ? 'in (--optional)' : 'out (add --optional to run them)') : ''" | grep . || true
@@ -421,8 +435,12 @@ ctx_plan() {
     if [ -f "$KBIN" ] && [ "$(sha256sum "$KBIN" | cut -d' ' -f1)" = "$KBIN_PIN" ]; then echo "check: kiro-cli pin: ok"; else echo "check: kiro-cli pin: NO (a paid start would stop)"; fi
   fi
   why=$(runner_why); if [ -z "$why" ]; then echo "check: runner fixes D-314 and D-315, clean checkout, --no-telemetry: ok"; else echo "check: $why (a paid start would stop)"; fi
-  if why=$(node "$H" check "$CT" "$V5Q"); then echo "check: arms frozen with intact trees, the pass 9 arm frozen with its hash: ok"; else echo "check: $why (a paid start would stop)"; fi
-  if [ "$GIT_CHECK" = 0 ] || why=$(node "$H" baseline "$R"); then echo "check: the tasks' files are those of the pass 9 bench commit, so the v5q runs stay the baseline: ok"; else echo "check: $why"; fi
+  if [ "$(node -p "!!require('$CTX_PLAN').live")" = true ]; then
+    if why=$(node "$H" check "$CT" "$V5Q"); then echo "check: live plan: every arm frozen with an intact tree (no pass 9 arm, no stored v5q run): ok"; else echo "check: $why (a paid start would stop)"; fi
+  else
+    if why=$(node "$H" check "$CT" "$V5Q"); then echo "check: arms frozen with intact trees, the pass 9 arm frozen with its hash: ok"; else echo "check: $why (a paid start would stop)"; fi
+    if [ "$GIT_CHECK" = 0 ] || why=$(node "$H" baseline "$R"); then echo "check: the tasks' files are those of the pass 9 bench commit, so the v5q runs stay the baseline: ok"; else echo "check: $why"; fi
+  fi
   [ "$HOST_CHECK" = 0 ] && return 0
   if [ "$HARNESS" = claude ]; then :; elif "$KBIN" whoami > /dev/null 2>&1; then echo "check: kiro-cli login: ok"; else echo "check: kiro-cli login: NO (run '$KBIN login')"; fi
   if aws_fine; then echo "check: AWS profile $PROFILE: ok"; else echo "check: AWS profile $PROFILE: NO (run mwinit)"; fi

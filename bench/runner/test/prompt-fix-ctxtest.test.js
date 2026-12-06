@@ -99,7 +99,7 @@ test('a live plan: spec, check and baseline read its own arms and never the pass
   assert.match(check(ct, none, { ...livePlan, arms: [{ ...liveArms[0] }, { ...liveArms[1], overlayRef: 'd'.repeat(40) }] }), /arm b .*(changed|built from)/);
 });
 
-test('the s3-skill-refs plan: base arm A runs live, B and its repeat share one overlay, 5 task cells, cap 1,650', () => {
+test('the s3-skill-refs plan: base arm A runs live, B and its repeat share one overlay, 5 task cells, cap 1,675', () => {
   const m = require('../../suites/s3-skill-refs.manifest.json');
   assert.equal(m.live, true);
   assert.ok(m.arms.some((a) => a.name === m.base.arm && !a.overlay));
@@ -112,16 +112,16 @@ test('the s3-skill-refs plan: base arm A runs live, B and its repeat share one o
   assert.equal(new Set(tasks(m.base.arm)).size, 5);
   assert.deepEqual(tasks(b[0].name), tasks(m.base.arm), 'B on every task A runs');
   assert.ok(m.cells.every((c) => c.runs >= 3), 'the method needs 3 runs a cell');
-  assert.ok(m.cap <= 1650);
+  assert.ok(m.cap <= 1675);
 });
 
-test('the s3-skill-refs-cc pilot: the same live arms on Claude Code, 6 runs priced in USD, cap USD 20, no run limit above 8', () => {
+test('the s3-skill-refs-cc pilot: the same live arms on Claude Code, 6 runs priced in USD, cap USD 22, no run limit above 8', () => {
   const kiro = require('../../suites/s3-skill-refs.manifest.json');
   const m = require('../../suites/s3-skill-refs-cc.manifest.json');
   assert.equal(m.harness, 'claude');
   assert.equal(m.live, true);
   assert.deepEqual(m.arms, kiro.arms.slice(0, 2), 'the arms are the Kiro plan\'s A and B');
   assert.equal(cells(m).length, 6);
-  assert.ok(m.cap <= 20 && m.runLimit <= 8);
+  assert.ok(m.cap <= 22 && m.runLimit <= 8);
   assert.ok(forecast(m).withFactor <= m.cap, 'the forecast fits the cap');
 });

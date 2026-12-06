@@ -797,7 +797,7 @@ function main(argv) {
   if (cmd === 'cells') for (const c of cells(m)) console.log(c.join(' '));
   else if (cmd === 'limits') console.log(`${m.cap} ${m.runLimit} ${m.runFloor}`);
   else if (cmd === 'arms') for (const l of armLines(m)) console.log(l);
-  else if (cmd === 'forecast') { const f = forecast(m); console.log(`expected ${f.expected} credits for ${f.runs} runs (${f.withFactor} with the forecast factor ${m.forecastFactor})`); }
+  else if (cmd === 'forecast') { const f = forecast(m); console.log(`expected ${f.expected} ${m.harness === 'claude' ? 'USD' : 'credits'} for ${f.runs} runs (${f.withFactor} with the forecast factor ${m.forecastFactor})`); }
   else if (cmd === 'remaining' && a.length === 1) console.log(remaining(a[0], m));
   else if (cmd === 'last-run' && a.length === 0) { const l = lastRunCap(m); console.log(`${l.cap} ${l.runs} ${l.floor}`); }
   else if (cmd === 'timeout' && a.length === 1) console.log(m.timeouts?.[a[0]] ?? '-');

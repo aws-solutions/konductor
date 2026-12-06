@@ -51,7 +51,9 @@ if (cmd === 'cap' && rest[0] === 'variant') {
   fs.appendFileSync(process.env.CALLS + '.variant', `base=${opt('base')} overlays=${ov.map((o) => o.split('=')[0] + ':' + fs.readFileSync(path.join(o.split('=')[1], 'SKILL.md'), 'utf8').trim() + ':' + fs.existsSync(path.join(o.split('=')[1], 'references', 'r.md'))).join(',')} asis=${rest.includes('--as-is')}\n`);
   console.log(JSON.stringify({ dir, meta: { variantHash: 'vh' + ov.length }, verify: { ok: true } }));
 }
+if (cmd === 'run' && rest.includes('--prepare-only')) { console.log('prepare-only: ' + String(opt('arms')).split(',').length + ' arm(s) built and trial-installed, 0 failed; no agent was started'); process.exit(Number(process.env.FAKE_PREP_EXIT || 0)); }
 if (cmd === 'run') {
+  if (opt('claude-bin')) fs.appendFileSync(process.env.CALLS + '.tmp', `${process.env.TMPDIR || ''}\n`); // the TMPDIR a Claude Code run gets
   const out = opt('out'); fs.mkdirSync(out, { recursive: true });
   fs.writeFileSync(path.join(out, 'run-config.json'), '{}');
   const credits = Number(process.env.FAKE_CREDITS || 3);
@@ -90,7 +92,7 @@ run() {
     WAIT_MAX=0 WAIT_STEP=0 CALLS=$CALLS QLOCK=$T/qlock OLOCK=$T/lock FAKE_CREDITS=${FAKE_CREDITS:-3} FAKE_HIDDEN=${FAKE_HIDDEN:-} FAKE_EXIT=${FAKE_EXIT:-0} \
     FAKE_SEL_TASKS=${FAKE_SEL_TASKS:-} FAKE_LOAD=${FAKE_LOAD:-} DEBT_PAID_STATE=$T/debtpaid bash "$SUT" "$@" > "${OUT_T:-$T/out}" 2>&1
 }
-nruns() { grep -c '^run ' "$CALLS"; }
+nruns() { grep '^run ' "$CALLS" | grep -vc ' off=null'; } # a --prepare-only call has no replicate offset
 touch "$T/rest.lock"
 
 # 1. the overrides need a test lock
@@ -395,7 +397,7 @@ ccrun() { HOME=$T/fakehome R_T=$LREPO MAN_T=$T/manifest-cc.json CC_BIN=$T/claude
 mkdir -p "$T/keys"
 fresh; rm -rf "$S4"; : > "$CALLS.variant"; : > "$T/aws.log"
 ccrun run --plan; rc=$?
-[ "$rc" = 0 ] && grep -q 'harness claude' "$T/out" && grep -q 'claude-code pin: ok' "$T/out" && [ ! -s "$CALLS.variant" ] \
+[ "$rc" = 0 ] && grep -q 'harness claude' "$T/out" && grep -q 'claude-code pin: ok' "$T/out" && grep -q 'prepare-only: 2 arm(s) built and trial-installed, 0 failed' "$T/out" && grep -q 'check: live plan' "$T/out" && [ ! -s "$CALLS.variant" ] \
   && node -e 'const p = require(process.argv[1]); if (!p.arm.startsWith("cc-s-a=dir:")) process.exit(1)' "$CT/arms/s-a/plan.json" \
   && grep -qx old "$CT/arms/s-a/build/tree/skills/code-review/SKILL.md" && grep -qx new "$CT/arms/s-b/build/tree/skills/code-review/SKILL.md" \
   && [ -f "$CT/arms/s-b/build/tree/skills/code-review/references/r.md" ] && [ ! -f "$CT/arms/s-a/build/tree/skills/code-review/references/r.md" ] \
@@ -405,10 +407,11 @@ ccrun run --foreground; rc=$?
 [ "$rc" = 1 ] && grep -q 'needs QH_BEDROCK_ROLE' "$T/out" && [ "$(nruns)" = 0 ] || fail "no role: rc $rc, $(nruns) runs; $(tail -2 "$T/out")"
 FAKE_KEYID=AKIALONGLIVED QH_BEDROCK_ROLE=arn:aws:iam::123456789012:role/r ccrun run --foreground; rc=$?
 [ "$rc" = 1 ] && grep -q 'could not mint the Bedrock keys' "$T/out" && [ "$(nruns)" = 0 ] || fail "long-lived key: rc $rc, $(nruns) runs; $(tail -2 "$T/out")"
-: > "$T/aws.log"
+: > "$T/aws.log"; : > "$CALLS.tmp"
 QH_BEDROCK_ROLE=arn:aws:iam::123456789012:role/r FAKE_CREDITS=0.4 ccrun run --foreground; rc=$?
-[ "$rc" = 0 ] && [ "$(nruns)" = 2 ] && [ "$(grep -c "claude=$T/claude busd=" "$CALLS")" = 2 ] && [ "$(grep -c ' keys=yes' "$CALLS")" = 2 ] && ! grep -q 'kiro=/' "$CALLS" \
+[ "$rc" = 0 ] && [ "$(nruns)" = 2 ] && [ "$(grep -c "off=0 .* claude=$T/claude busd=[0-9]" "$CALLS")" = 2 ] && [ "$(grep -c ' keys=yes' "$CALLS")" = 2 ] && ! grep -q 'kiro=/' "$CALLS" \
   && grep -q 'rbusd=0.5' "$CALLS" || fail "claude paid: rc $rc, $(nruns) runs; $(tail -3 "$T/out"); $(head -2 "$CALLS")"
+[ "$(sort -u "$CALLS.tmp")" = "$CT/tmp" ] || fail "a Claude Code run's TMPDIR must be outside HOME ($CT/tmp): $(sort -u "$CALLS.tmp")"
 [ "$(wc -l < "$T/aws.log")" = 1 ] && grep -q -- '--role-arn arn:aws:iam::123456789012:role/r .*--duration-seconds 3600 --policy .*bedrock:InvokeModel' "$T/aws.log" || fail "keys: $(cat "$T/aws.log")"
 [ -z "$(ls -A "$T/keys")" ] || fail "the key file was left in $T/keys"
 fresh; rm -rf "$S4"; ccrun run --plan || fail "claude plan, second folder: $(tail -2 "$T/out")"; : > "$CALLS"
