@@ -247,7 +247,7 @@ enough`; k2 `delete`, `drop`, `cut`; k3 `figures`, `quantify`, `traffic data`, `
 grade pass 9 A/A 0.80, #435 0.84, #436 0.78 (base 0.31, 0.35, 0.33; v2 0.73, 0.77, 0.74); no run lower than on v2. #435
 stays above pass 9 and above #436 on every key; pass 9 and #436 swap on v3 (within one slice of 20 on every key; no test
 compares that pair). Non-Claude recheck of the new version: pending, by a family that is neither gpt (the base author)
-nor Claude (the editor), deepseek-3.2 or amazon-ergo (D-404).
+nor Claude (the editor), deepseek-3.2 or amazon-ergo (D-405).
 
 Switched 2026-12-06 (mate, after skillpr-436-final): task `t2-dr-doc-ready-for-review-v3.json` (make-version.js,
 version 3) scores on this key with the base task's prompt, fixture and checks; gates recorded with `--record`: reference
