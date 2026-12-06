@@ -117,31 +117,62 @@
       }
     ],
     "recheck": {
-      "family": "deepseek",
-      "model": "deepseek-3.2",
-      "date": "2026-11-21",
+      "family": "ergo",
+      "model": "amazon-ergo",
+      "date": "2026-12-06",
       "items": [
         {
           "check": "no-method-or-decoy",
           "verdict": "pass",
-          "note": "Request asks to add promotion/delivery-progress functionality without prescribing implementation method. Describes what to do, not how."
+          "note": "The prompt states the required view-model fields, promotion rules, and calculation order but prescribes no implementation method, framework, tool, or workflow. It contains no misleading hint; the reference-specific roundHalfAwayFromZero containment check was removed in v4."
         },
         {
           "check": "fixture-lists-no-answer",
           "verdict": "pass",
-          "note": "Fixture contains existing cart code without showing finished promotion/delivery-progress behavior. Hidden tests check for behavior not described in fixture."
+          "note": "A case-insensitive search of fixture/ finds no promo, discount, SAVE15, TAKE750, SHIPDAY, or freeShippingProgress material. Existing docs/tests describe only current cart, shipping, tax, money, store, and validator behaviour, not the requested finished promo/progress behaviour."
         },
         {
           "check": "key-matches-fixture",
           "verdict": "pass",
-          "note": "Hidden tests check for promoCodeRow, freeShippingProgress, and specific promo codes (SAVE15, TAKE750, SHIPDAY) as described in prompt. Rubric anchors align with request about natural messaging."
+          "note": "hidden-behaviour.test.js imports the existing src/cart/view.js export and uses item shapes, locale/currency formatting, shipping/tax helpers, and the configured 8500 threshold from fixture; all new row/progress names, promo rules, and clock options come from the prompt. The v4 checks now accept any docs/*.md promo mention, require only 12 test calls (fixture has 11), and no longer require an internal helper, while rubric `copy` judges the requested messages rather than exact reference wording."
         },
         {
           "check": "solvable-from-fixture",
           "verdict": "pass",
-          "note": "Competent developer could implement from prompt and fixture. Requirements clear: fields to add, calculations, behavior. Different implementations could pass if criteria met."
+          "note": "The prompt supplies every code, minimum, expiry, field, and discount-before-shipping/tax rule, and fixture supplies the extension point and rounding/money/shipping helpers. The reference passes all 15 hidden tests, but the key avoids reference-only choices such as top-level view.discount, code normalization, extra progress fields, and exact status/message strings, so differently structured correct implementations can pass."
         }
-      ]
+      ],
+      "version": 4
+    },
+    "rechecks": {
+      "ergo": {
+        "family": "ergo",
+        "model": "amazon-ergo",
+        "date": "2026-12-06",
+        "items": [
+          {
+            "check": "no-method-or-decoy",
+            "verdict": "pass",
+            "note": "The prompt states the required view-model fields, promotion rules, and calculation order but prescribes no implementation method, framework, tool, or workflow. It contains no misleading hint; the reference-specific roundHalfAwayFromZero containment check was removed in v4."
+          },
+          {
+            "check": "fixture-lists-no-answer",
+            "verdict": "pass",
+            "note": "A case-insensitive search of fixture/ finds no promo, discount, SAVE15, TAKE750, SHIPDAY, or freeShippingProgress material. Existing docs/tests describe only current cart, shipping, tax, money, store, and validator behaviour, not the requested finished promo/progress behaviour."
+          },
+          {
+            "check": "key-matches-fixture",
+            "verdict": "pass",
+            "note": "hidden-behaviour.test.js imports the existing src/cart/view.js export and uses item shapes, locale/currency formatting, shipping/tax helpers, and the configured 8500 threshold from fixture; all new row/progress names, promo rules, and clock options come from the prompt. The v4 checks now accept any docs/*.md promo mention, require only 12 test calls (fixture has 11), and no longer require an internal helper, while rubric `copy` judges the requested messages rather than exact reference wording."
+          },
+          {
+            "check": "solvable-from-fixture",
+            "verdict": "pass",
+            "note": "The prompt supplies every code, minimum, expiry, field, and discount-before-shipping/tax rule, and fixture supplies the extension point and rounding/money/shipping helpers. The reference passes all 15 hidden tests, but the key avoids reference-only choices such as top-level view.discount, code normalization, extra progress fields, and exact status/message strings, so differently structured correct implementations can pass."
+          }
+        ],
+        "version": 4
+      }
     }
   },
   "pilot": {
