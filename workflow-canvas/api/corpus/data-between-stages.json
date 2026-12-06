@@ -1,0 +1,60 @@
+{
+  "diagnostics": [],
+  "errors": 0,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 2
+    },
+    "valid": true
+  },
+  "view": {
+    "format": "konductor/1",
+    "intent": {
+      "outcome": "Review a change"
+    },
+    "name": "data-between-stages",
+    "params": {
+      "topic": {
+        "default": "the README",
+        "description": "What to look at.",
+        "type": "string"
+      },
+      "pr_url": {
+        "required": true
+      },
+      "goal": {
+        "default": "Review it."
+      }
+    },
+    "stages": [
+      {
+        "agent": "k-architect",
+        "kind": "agent",
+        "name": "plan",
+        "outputs": {
+          "design": "DESIGN.md",
+          "notes": "docs/notes.md"
+        },
+        "prompt": "Plan {run.topic} for {run.goal}. Write {plan.design} and {plan.notes}.",
+        "range": {
+          "end_line": 21,
+          "line": 16
+        }
+      },
+      {
+        "agent": "k-developer",
+        "kind": "agent",
+        "name": "build",
+        "outputs": {},
+        "prompt": "Build from {plan.design}, see {run.pr_url}. Braces such as {severity, file, line} and {1.5} stay text.",
+        "range": {
+          "end_line": 25,
+          "line": 22
+        }
+      }
+    ],
+    "version": "0.1.0"
+  },
+  "warnings": 0
+}

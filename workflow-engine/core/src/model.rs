@@ -94,6 +94,12 @@ impl Workflow {
             if let Some(default) = &param.default {
                 object.insert("default", Json::str(default));
             }
+            if let Some(ParamType::String) = param.kind {
+                object.insert("type", Json::str("string"));
+            }
+            if let Some(required) = param.required {
+                object.insert("required", Json::Bool(required));
+            }
             params.insert(name, object);
         }
         root.insert("params", params);
@@ -113,6 +119,13 @@ impl Workflow {
                 }
                 if let Some(path) = &stage.prompt_file {
                     object.insert("prompt_file", Json::str(path));
+                }
+                if !stage.outputs.is_empty() {
+                    let mut outputs = Json::object();
+                    for (name, path) in &stage.outputs {
+                        outputs.insert(name, Json::str(path));
+                    }
+                    object.insert("outputs", outputs);
                 }
                 object
             })

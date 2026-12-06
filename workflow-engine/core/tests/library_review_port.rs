@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The shipped review workflow, ported from `agent-sops/k-adversarial-pull-request-review.sop.md`.
 //!
-//! The port uses keys of slices 2 and 3a (`params.<name>`, `stages[].outputs`, `stages[].done_when`), which this
-//! build does not know yet, so `check_text` reports each of them as `NOT_SUPPORTED_BY_THIS_BUILD` and gives back no
-//! workflow. These tests therefore read the file with the YAML loader and hold it to what can be held at slice 1:
+//! The port uses keys of slices 2 and 3a (`params.<name>`, `stages[].outputs`, `stages[].done_when`). This build reads
+//! those of slice 2 and not yet `done_when`, so `check_text` reports it as `NOT_SUPPORTED_BY_THIS_BUILD` and gives back
+//! no workflow. These tests therefore read the file with the YAML loader and hold it to what can be held without one:
 //! that the SOP's steps all reach a stage, that each review stage names the skill the SOP gives it, that the
 //! personas stay apart, that every stage marks what it reads as content under review, and that the stage prompts are
 //! the ones in the golden files. Building the file into the binary, raising `BUILD_SLICE` and running the port end to
@@ -755,7 +755,7 @@ fn the_stage_prompts_match_their_golden_files() {
 }
 
 #[test]
-fn this_build_refuses_the_port_only_for_the_keys_of_slices_2_and_3a() {
+fn this_build_refuses_the_port_only_for_the_keys_of_slice_3a() {
     let text = port_text();
     let checked = check_text(NAME, &text, &MemorySource::default());
 
@@ -766,8 +766,14 @@ fn this_build_refuses_the_port_only_for_the_keys_of_slices_2_and_3a() {
         .map(|d| d.code.as_str())
         .collect();
     assert_eq!(unexpected, Vec::<&str>::new(), "{:#?}", checked.diagnostics);
-    assert!(
-        !checked.diagnostics.is_empty(),
-        "this build is at slice 1, so the port's later keys are still refused; raise BUILD_SLICE and delete this test",
+    let slices: std::collections::BTreeSet<String> = checked
+        .diagnostics
+        .iter()
+        .filter_map(|d| d.slice.map(|s| s.to_string()))
+        .collect();
+    assert_eq!(
+        slices,
+        ["3a".to_string()].into(),
+        "this build is at slice 2, so only the check keys of the port are refused; raise BUILD_SLICE to 3a and replace this test"
     );
 }
