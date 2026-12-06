@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bean There: checkout</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="checkout">
+  <header><h1>Bean There</h1><a href="index.html">Back to the menu</a></header>
+  <main>
+    <h2>Your order</h2>
+    <ul id="cart" class="cart"></ul>
+    <p>Subtotal: <span id="subtotal">$0.00</span> (tax is added at the counter price)</p>
+    <form id="checkout" novalidate>
+      <label for="name">Name</label>
+      <input id="name" name="name" autocomplete="name" maxlength="42" required>
+      <label for="pickup">Pickup time</label>
+      <input id="pickup" name="pickup" type="time" min="07:00" max="17:45" required>
+      <label for="notes">Notes (optional)</label>
+      <input id="notes" name="notes" maxlength="140">
+      <button type="submit">Place order</button>
+    </form>
+    <p id="error" role="alert" hidden></p>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

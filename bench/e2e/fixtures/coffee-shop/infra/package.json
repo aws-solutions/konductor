@@ -1,0 +1,13 @@
+{
+  "name": "bean-there-infra",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "synth": "cdk synth"
+  },
+  "dependencies": {
+    "aws-cdk": "2.1149.0",
+    "aws-cdk-lib": "2.278.0",
+    "constructs": "10.8.1"
+  }
+}

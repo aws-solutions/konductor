@@ -1,0 +1,15 @@
+{
+  "name": "bean-there",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Online ordering for the Bean There cafes.",
+  "scripts": {
+    "start": "node src/server.js",
+    "test:unit": "node --test \"test/unit/**/*.test.js\"",
+    "test:functional": "node scripts/functional.js",
+    "test": "npm run test:unit && npm run test:functional"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

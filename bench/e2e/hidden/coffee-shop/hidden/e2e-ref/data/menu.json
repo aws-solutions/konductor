@@ -1,0 +1,17 @@
+{
+  "currency": "USD",
+  "items": [
+    { "id": "espresso", "name": "Espresso", "sizes": { "small": 300, "large": 350 }, "soldOut": false },
+    { "id": "americano", "name": "Americano", "sizes": { "small": 350, "medium": 400, "large": 450 }, "soldOut": false },
+    { "id": "latte", "name": "Latte", "sizes": { "small": 450, "medium": 500, "large": 550 }, "soldOut": false },
+    { "id": "cappuccino", "name": "Cappuccino", "sizes": { "small": 450, "medium": 500, "large": 550 }, "soldOut": false },
+    { "id": "flat-white", "name": "Flat White", "sizes": { "regular": 475 }, "soldOut": false },
+    { "id": "mocha", "name": "Mocha", "sizes": { "small": 500, "medium": 550, "large": 600 }, "soldOut": false },
+    { "id": "chai-latte", "name": "Chai Latte", "sizes": { "small": 450, "medium": 500, "large": 550 }, "soldOut": true },
+    { "id": "cold-brew", "name": "Cold Brew", "sizes": { "medium": 450, "large": 500 }, "soldOut": false },
+    { "id": "iced-latte", "name": "Iced Latte", "sizes": { "medium": 525, "large": 575 }, "soldOut": true },
+    { "id": "hot-chocolate", "name": "Hot Chocolate", "sizes": { "small": 400, "medium": 450 }, "soldOut": false },
+    { "id": "matcha-latte", "name": "Matcha Latte", "sizes": { "small": 500, "medium": 550, "large": 600 }, "soldOut": false },
+    { "id": "london-fog", "name": "London Fog", "sizes": { "small": 450, "medium": 500 }, "soldOut": false }
+  ]
+}

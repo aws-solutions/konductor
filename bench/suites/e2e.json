@@ -1,0 +1,16 @@
+{
+  "extraTasks": [
+    "e2e"
+  ],
+  "tasks": [
+    "e2e-coffee-shop"
+  ],
+  "arms": [
+    "vanilla",
+    "main"
+  ],
+  "replicates": 1,
+  "judges": [],
+  "todo": "TODO (paid authoring step E2E-KEY, then wave 2): judges amazon-ergo, gpt-5.6-luna, glm-5 (Fable's ruling 3; the bench refuses a two-family panel, so glm-5 is the third seat). Empty until the judge key exists; wave 1 runs code checks only.",
+  "parallel": 1
+}

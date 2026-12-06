@@ -164,7 +164,8 @@
           "requirements",
           "pilot",
           "cap",
-          "physical"
+          "physical",
+          "e2e"
         ]
       }
     },

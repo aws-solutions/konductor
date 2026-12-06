@@ -1,0 +1,9 @@
+body { font-family: system-ui, sans-serif; margin: 0; color: #222; }
+header { display: flex; justify-content: space-between; align-items: center; padding: 0.75rem 1rem; background: #f4ede4; }
+main { padding: 1rem; max-width: 40rem; margin: 0 auto; }
+.menu, .cart { list-style: none; padding: 0; }
+.menu li, .cart li { padding: 0.5rem 0; border-bottom: 1px solid #ddd; }
+button { margin: 0.25rem 0.25rem 0 0; padding: 0.5rem 0.75rem; min-height: 44px; }
+label { display: block; margin-top: 0.75rem; }
+input { width: 70%; padding: 0.5rem; box-sizing: border-box; min-height: 44px; }
+[role="alert"] { color: #a00; font-weight: bold; }

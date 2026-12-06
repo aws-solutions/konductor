@@ -1,0 +1,8 @@
+{
+  "hidden/doc-key.js": "doc-key.js",
+  "hidden/findings.js": "findings.js",
+  "hidden/plan-grade.cjs": "plan-grade.cjs",
+  "hidden/block-key.js": "block-key.js",
+  "hidden/iam-eval.js": "iam-eval.js",
+  "hidden/bench-browser.js": "bench-browser.js"
+}

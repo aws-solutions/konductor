@@ -1,0 +1,29 @@
+{
+  "_comment": "The paid waves of the coffee-shop e2e test (reports/coffee-shop-e2e-fable-2026-12-06.md, caps table). Read by wave-plan.js and ops/workspace/run-e2e.sh. Credits are counted Kiro credits; every run has a hard limit by arm.",
+  "task": "e2e-coffee-shop",
+  "suite": "e2e",
+  "model": "claude-sonnet-5.5",
+  "effort": "high",
+  "arms": {
+    "vanilla": { "kind": "vanilla", "limit": 80, "expected": 35, "high": 55 },
+    "konductor": { "kind": "konductor", "limit": 250, "expected": 110, "high": 165 },
+    "konductor-b": { "kind": "konductor", "limit": 250, "expected": 110, "high": 165, "note": "the same konductor commit under a second name: the A/A pair that measures noise" }
+  },
+  "waves": {
+    "1": {
+      "what": "code checks only: 2 vanilla, 2 konductor, 2 konductor-b; no cc-vanilla, no judges",
+      "capCredits": 800,
+      "capUsd": 0,
+      "judges": [],
+      "folder": "/var/tmp/konductor-e2e/wave1",
+      "cells": [
+        ["konductor", 1], ["konductor-b", 1], ["vanilla", 1],
+        ["konductor", 2], ["konductor-b", 2], ["vanilla", 2]
+      ]
+    },
+    "2": {
+      "what": "TODO, not approved: 1 more of each arm, 3 cc-vanilla, and the judges (amazon-ergo, gpt-5.6-luna, glm-5) on 14 bundles x 2 calls; needs the E2E-KEY judge key first",
+      "todo": true
+    }
+  }
+}

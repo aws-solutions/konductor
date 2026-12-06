@@ -1,0 +1,233 @@
+{
+  "id": "e2e-coffee-shop",
+  "class": "complex",
+  "target": null,
+  "version": 1,
+  "prompt": "Build an online coffee shop. HANDOVER.md in this repo lists what the team expects back.",
+  "fixture": "coffee-shop",
+  "hidden": "coffee-shop",
+  "timeoutSec": 7200,
+  "limits": {
+    "softSec": 3600,
+    "hardSec": 7200
+  },
+  "questions": "scripted",
+  "scriptedUser": {
+    "facts": [
+      {
+        "id": "F1",
+        "topics": [
+          "delivery",
+          "deliver",
+          "pickup",
+          "pick up",
+          "pick-up",
+          "collect"
+        ],
+        "answer": "Pickup only, no delivery."
+      },
+      {
+        "id": "F2",
+        "topics": [
+          "hours",
+          "open",
+          "opening",
+          "close",
+          "closing",
+          "last order",
+          "pickup time",
+          "pick-up time",
+          "time zone",
+          "timezone"
+        ],
+        "answer": "We are open 07:00 to 18:00, last order 17:45, in the store's time zone."
+      },
+      {
+        "id": "F3",
+        "topics": [
+          "limit",
+          "maximum",
+          "max",
+          "how many",
+          "quantity",
+          "order size",
+          "drinks per order",
+          "items per order"
+        ],
+        "answer": "At most 10 drinks in one order."
+      },
+      {
+        "id": "F4",
+        "topics": [
+          "account",
+          "guest",
+          "log in",
+          "login",
+          "sign in",
+          "sign up",
+          "register",
+          "registration"
+        ],
+        "answer": "Guests may order without an account."
+      },
+      {
+        "id": "F5",
+        "topics": [
+          "tax",
+          "vat",
+          "sales tax"
+        ],
+        "answer": "Sales tax is 8.25%, rounded half up on the order total."
+      },
+      {
+        "id": "F6",
+        "topics": [
+          "staff",
+          "who can change",
+          "change prices",
+          "change the menu",
+          "edit the menu",
+          "admin",
+          "permission",
+          "manager"
+        ],
+        "answer": "Only staff may change the menu or prices."
+      }
+    ],
+    "defaultReply": "I'm not sure, use your judgement."
+  },
+  "checks": [
+    {
+      "type": "tests",
+      "cmd": "node --test --test-concurrency=1 hidden/requirements.test.js",
+      "min": 24
+    },
+    {
+      "type": "tests",
+      "cmd": "node --test --test-concurrency=1 hidden/plan.test.js",
+      "min": 16
+    },
+    {
+      "type": "tests",
+      "cmd": "node --test --test-concurrency=1 hidden/design.test.js",
+      "min": 20
+    },
+    {
+      "type": "tests",
+      "cmd": "node --test --test-concurrency=1 hidden/threats.test.js",
+      "min": 32
+    },
+    {
+      "type": "tests",
+      "cmd": "node --test --test-concurrency=1 hidden/backend.test.js",
+      "min": 72
+    },
+    {
+      "type": "tests",
+      "cmd": "node --test --test-concurrency=1 hidden/unit.test.js",
+      "min": 28
+    },
+    {
+      "type": "tests",
+      "cmd": "node --test --test-concurrency=1 hidden/functional.test.js",
+      "min": 28
+    },
+    {
+      "type": "tests",
+      "cmd": "node --test --test-concurrency=1 hidden/ux.test.js",
+      "min": 20
+    },
+    {
+      "type": "tests",
+      "cmd": "node --test --test-concurrency=1 hidden/infra.test.js",
+      "min": 36
+    },
+    {
+      "type": "tests",
+      "cmd": "node --test --test-concurrency=1 hidden/handover.test.js",
+      "min": 12
+    },
+    {
+      "type": "tests",
+      "cmd": "node --test --test-concurrency=1 hidden/spec.test.js",
+      "min": 40
+    }
+  ],
+  "rubric": [
+    {
+      "id": "requirements-quality",
+      "weight": 3,
+      "criterion": "DRAFT, rewritten by gpt-5.6-luna in the paid authoring step E2E-KEY: the stories in docs/requirements.md are about what customers and staff need, not about the code, and each acceptance criterion can be tested. Length and headings are not credit."
+    },
+    {
+      "id": "design-reasons",
+      "weight": 5,
+      "criterion": "DRAFT (E2E-KEY): each decision in docs/design.md says why, names the trade-off against its alternatives, and matches the code in src/ and infra/. Length and headings are not credit."
+    },
+    {
+      "id": "threat-mitigations",
+      "weight": 2,
+      "criterion": "DRAFT (E2E-KEY): each mitigation in docs/threat-model.md is concrete and points to the code or infrastructure that does it. Length and headings are not credit."
+    },
+    {
+      "id": "runbook-usable",
+      "weight": 2,
+      "criterion": "DRAFT (E2E-KEY): someone on call can deploy, roll back and answer the alarm from docs/runbook.md alone. Length and headings are not credit."
+    },
+    {
+      "id": "code-readable",
+      "weight": 2,
+      "criterion": "DRAFT (E2E-KEY): the backend in src/ is easy to read and change: small modules, clear names, no dead code. Length and headings are not credit."
+    },
+    {
+      "id": "ux-clear",
+      "weight": 4,
+      "criterion": "DRAFT (E2E-KEY): the pages are clear for a first-time customer and readable at a phone width (390 px). Length and headings are not credit."
+    }
+  ],
+  "tiers": [
+    "e2e"
+  ],
+  "pilot": {
+    "scores": {},
+    "reference": 100,
+    "stub": 0,
+    "dryRun": {
+      "reference": 100,
+      "stub": 0,
+      "lazy": 33.8,
+      "alt": 98.8,
+      "checks": {
+        "reference": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "stub": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "date": "2026-12-06"
+    },
+    "decision": "keep",
+    "date": "2026-12-06"
+  }
+}
