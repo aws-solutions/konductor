@@ -8,7 +8,9 @@
 //             and recorded, never fixed by hand (the one-fix rule of unitauthor.js)
 // so at most 9 calls a skill. A task that fails the frozen format counts as failed, with the format messages as its
 // note, so the free check costs no call. `--review-only` has the reviewer check each batch of a hand-written source
-// once (2 calls) and drops what fails, with no fix. Every call is spend-checked by paidcall.js and resumable.
+// once (2 calls) and drops what fails, with no fix; `--reviewer` names a calibrated family that wrote none of the
+// source (reviewerFor). `--from-baseline DIR --source-out FILE` (free) writes the source of an older frozen baseline
+// for a re-freeze. Every call is spend-checked by paidcall.js and resumable.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -19,7 +21,23 @@ const { WORST_PER_CALL, ledgerSpent, paidJson } = require('./paidcall.js');
 const WRITER = 'glm-5';
 const REVIEWER = 'deepseek-3.2';
 const { normalizeForMatch, validateTasks, validateBuckets } = require('./baselineformats.js');
-const { DRAFTS_DIR, filesOf, writeDraft } = require('./skillsource.js');
+const { DRAFTS_DIR, filesOf, writeDraft, sourceFromBaseline } = require('./skillsource.js');
+const { familyOf } = require('../judge/family.js');
+// The reviewers a review-only run may name: the calibrated families that pass (Ergo kappa 0.45, luna 0.44, 2026-12-05).
+const REVIEW_FAMILIES = Object.freeze(new Set(['amazon-ergo', 'gpt-5.6-luna']));
+
+/**
+ * The reviewer of a review-only run: `named` when it is a calibrated family and no writer of the source
+ * (`writerModels`, else `writtenBy`) is of its family; with nothing named, the pilot's REVIEWER. Throws otherwise.
+ */
+function reviewerFor(source, named) {
+  if (named === undefined) return REVIEWER;
+  if (!REVIEW_FAMILIES.has(named)) throw new Error(`${named} is not a calibrated reviewer (${[...REVIEW_FAMILIES].join(', ')})`);
+  const writers = source.writerModels ?? [source.writtenBy];
+  const own = writers.find((m) => familyOf(String(m)) === familyOf(named));
+  if (own) throw new Error(`${named} is of the family of ${own}, which wrote this source; a family never reviews its own work`);
+  return named;
+}
 
 const BATCHES = ['a', 'b'];
 const TASKS_PER_BATCH = 8;
@@ -169,8 +187,9 @@ function authorSkill({ skill, repo, out = DRAFTS_DIR, paid, dryRun = false }) {
  * writer's family; a task that fails the review or the format is dropped and recorded, with no fix. Writes the draft.
  * Returns { dropped, problems }.
  */
-function reviewDraft({ sourceFile, repo, out = DRAFTS_DIR, paid, reviewer = REVIEWER }) {
+function reviewDraft({ sourceFile, repo, out = DRAFTS_DIR, paid, reviewer: named }) {
   const source = JSON.parse(fs.readFileSync(sourceFile, 'utf8'));
+  const reviewer = reviewerFor(source, named);
   const { skill } = source;
   const skillMd = fs.readFileSync(path.join(repo, 'skills', skill, 'SKILL.md'), 'utf8');
   const call = callerOf(paid, skill);
@@ -198,6 +217,14 @@ function cmdSkillAuthor(opts) {
   const repo = repoRootOf(opts);
   const out = path.resolve(val(opts.out) ?? DRAFTS_DIR);
   const sourceFile = val(opts['from-source']) ? path.resolve(val(opts['from-source'])) : null;
+  if (val(opts['from-baseline'])) {
+    const target = val(opts['source-out']);
+    if (!target) throw new Error('--from-baseline DIR needs --source-out FILE');
+    const source = sourceFromBaseline({ dir: path.resolve(val(opts['from-baseline'])), skill, repo });
+    fs.writeFileSync(path.resolve(target), `${JSON.stringify(source, null, 2)}\n`);
+    console.log(`wrote ${target}: ${Object.entries(source.batches).map(([b, l]) => `${b} ${l.length}`).join(', ')} tasks; written by ${source.writtenBy}`);
+    return;
+  }
   if (sourceFile && !opts['review-only']) {
     const source = JSON.parse(fs.readFileSync(sourceFile, 'utf8'));
     if (source.skill !== skill) throw new Error(`${sourceFile} is for ${source.skill}, not ${skill}`);
@@ -213,8 +240,11 @@ function cmdSkillAuthor(opts) {
   if (!(cap > 0) || !paid.ledger || !paid.workDir) throw new Error('a paid author run needs --cap N (credits), --ledger FILE and --work DIR');
   if (opts['review-only']) {
     if (!sourceFile) throw new Error('--review-only needs --from-source FILE');
-    if (opts['dry-run']) { console.log(`review-only ${skill}: ${Object.keys(JSON.parse(fs.readFileSync(sourceFile, 'utf8')).batches).length} call(s) by ${REVIEWER}, worst ${2 * WORST_PER_CALL} counted credits`); return; }
-    const r = reviewDraft({ sourceFile, repo, out, paid });
+    const source = JSON.parse(fs.readFileSync(sourceFile, 'utf8'));
+    const reviewer = reviewerFor(source, val(opts.reviewer));
+    const calls = Object.keys(source.batches).length;
+    if (opts['dry-run']) { console.log(`review-only ${skill}: ${calls} call(s) by ${reviewer}, worst ${calls * WORST_PER_CALL} counted credits`); return; }
+    const r = reviewDraft({ sourceFile, repo, out, paid, reviewer: val(opts.reviewer) });
     console.log(`reviewed ${skill}: ${r.dropped.length} task(s) dropped; verifier problems: ${r.problems.length}`);
     if (r.dropped.length || r.problems.length) process.exitCode = 2;
     return;
@@ -229,4 +259,4 @@ function cmdSkillAuthor(opts) {
   if (r.status === 'dropped' || r.problems.length) process.exitCode = 2;
 }
 
-module.exports = { BATCHES, planOf, readRules, readTasks, formatNotes, authorSkill, reviewDraft, cmdSkillAuthor, rulesPrompt, writePrompt, reviewPrompt, fixPrompt };
+module.exports = { BATCHES, REVIEW_FAMILIES, reviewerFor, planOf, readRules, readTasks, formatNotes, authorSkill, reviewDraft, cmdSkillAuthor, rulesPrompt, writePrompt, reviewPrompt, fixPrompt };

@@ -1,0 +1,639 @@
+{
+  "skill": "task-decomposition",
+  "request_context": "A request to split a project's user stories and high-level design into separate work streams that individual engineers can build largely independently.",
+  "writtenBy": "claude-sonnet-5-5",
+  "writerModels": [
+    "claude-sonnet-5-5"
+  ],
+  "generatedAt": "2026-11-10T09:37:26.029Z",
+  "rules": [
+    {
+      "q": "this phrasing means produce the Feature Split format below, NOT a generic layer-by-layer technical breakdown",
+      "c": "useful",
+      "o": "The answer divides the work into vertical, self-contained features, each owned by one engineer, rather than horizontal technical layers such as data model, backend, API and frontend.",
+      "w": "A layer-by-layer breakdown forces engineers to wait on each other and defeats the goal of independent tracks.",
+      "h": "User asks to break a feature or project down into implementation tasks."
+    },
+    {
+      "q": "Be independently implementable** — one engineer can complete it without blocking on others",
+      "c": "useful",
+      "o": "Each proposed feature can be completed by a single engineer without waiting for another feature to be finished first.",
+      "w": "Features that block each other serialize the team and cause idle time.",
+      "h": "Splitting a design where some parts naturally build on others."
+    },
+    {
+      "q": "Features have circular dependencies",
+      "c": "useful",
+      "o": "No two or more features depend on each other in a cycle; any such cycle is removed by merging features or extracting a shared interface.",
+      "w": "Circular dependencies make it impossible to start or finish the work in any order.",
+      "h": "Design where two components call each other's functionality."
+    },
+    {
+      "q": "User stories are missing from the split (every story must map to a feature)",
+      "c": "useful",
+      "o": "Every user story supplied is assigned to at least one feature, and each feature names the stories it serves, so nothing is left uncovered.",
+      "w": "Unmapped stories are silently dropped from implementation.",
+      "h": "A set of many user stories, some of which are cross-cutting or easy to overlook."
+    },
+    {
+      "q": "Have clear boundaries** — well-defined inputs, outputs, and interfaces",
+      "c": "useful",
+      "o": "Each feature states its scope and its inputs, outputs and the interfaces it exposes or consumes, so its boundary is unambiguous.",
+      "w": "Vague boundaries lead to overlapping work and integration surprises.",
+      "h": "Splitting a design with several services and endpoints."
+    },
+    {
+      "q": "if two features touch the same data model or API, consider merging or defining a shared interface",
+      "c": "useful",
+      "o": "Where several features rely on a common entity or endpoint, the answer either merges them or identifies a common contract to be defined up front and says which features use it.",
+      "w": "Uncoordinated changes to shared data or endpoints cause conflicts and rework.",
+      "h": "Design in which several features read and write the same entity."
+    },
+    {
+      "q": "More than 2 features share the same data model (consider a shared-interfaces feature)",
+      "c": "useful",
+      "o": "When more than two features share one data model, the answer proposes a dedicated foundational piece of work that defines it first instead of letting each feature change it.",
+      "w": "Many features editing one model concurrently creates contention and inconsistent changes.",
+      "h": "Three or more features all depend on one core entity such as a user or order."
+    },
+    {
+      "q": "A feature is too large (>2 weeks of work for one engineer)",
+      "c": "useful",
+      "o": "No feature is sized beyond roughly a fortnight of effort for a single person, and very small pieces of a few days or less are combined with related ones.",
+      "w": "Oversized features cannot be owned by one person and tiny ones add coordination overhead.",
+      "h": "Design containing one very large area and several trivial ones."
+    },
+    {
+      "q": "Be testable in isolation** — can be verified without other features being complete",
+      "c": "generic",
+      "o": "Each feature can be verified on its own, without needing other features to be finished.",
+      "w": "Features that can only be tested together hide defects until late integration.",
+      "h": "Any request to split a project into engineer-sized features."
+    },
+    {
+      "q": "Present to user for approval",
+      "c": "generic",
+      "o": "The answer presents the split as a proposal and invites the user to confirm or adjust it before further work proceeds.",
+      "w": "Committing the team to an unreviewed split risks wasted effort.",
+      "h": "Any request to split a project into engineer-sized features."
+    },
+    {
+      "q": "Could suggest implementation order based on dependencies",
+      "c": "useful",
+      "o": "The answer suggests an order or effort estimate for the features, based on their dependencies, noting which interfaces must be defined first.",
+      "w": "Without ordering guidance, engineers may start work that depends on undefined interfaces.",
+      "h": "Split where some features rely on shared interfaces."
+    },
+    {
+      "q": "- **Engineer**: [Assigned or TBD]",
+      "c": "style",
+      "o": "Each feature is presented as its own section listing scope, mapped stories, key components, dependencies and owner (or undecided), followed by a separate list of shared interfaces.",
+      "w": "",
+      "h": "Any request to split a project into engineer-sized features."
+    }
+  ],
+  "kept": {
+    "1": true,
+    "2": false,
+    "3": true,
+    "4": true,
+    "5": true,
+    "6": true,
+    "7": true,
+    "8": true,
+    "9": true,
+    "10": true,
+    "11": true,
+    "12": true
+  },
+  "batches": {
+    "rules-b5": [
+      {
+        "n": 1,
+        "title": "Food delivery app breakdown into tasks",
+        "section": "Usage",
+        "prompt": "We're starting a food delivery app next sprint and I have 4 engineers. Can you break this down into implementation tasks? Here's the design summary and stories.\n\nDesign: React Native customer app, a Node/Postgres backend with REST API, a restaurant tablet web app, Stripe for payments, Twilio for SMS.\n\nStories:\nS1 Customer browses restaurants by cuisine and location\nS2 Customer views a menu and adds items to a cart\nS3 Customer pays by card and gets a receipt\nS4 Customer tracks order status live\nS5 Restaurant staff accept or reject incoming orders\nS6 Restaurant staff edit menu items and mark items sold out\nS7 Customer receives SMS when the order status changes\nS8 Customer rates an order after delivery\n\nThanks, need it by end of day.",
+        "why": "A plain \"break this down into implementation tasks\" request for a multi-component app invites a layer-by-layer breakdown. The order entity is shared by several stories, and the story set includes minor ones that are easy to drop.",
+        "rubric": [
+          [
+            1,
+            "Splits the work into end-to-end slices such as browsing/menu, checkout and payment, order tracking, and restaurant-side order handling, each carrying its own backend and UI parts, rather than listing database, backend, API and mobile app as separate work areas."
+          ],
+          [
+            4,
+            "Every one of the eight stories (browse, cart, pay, track, accept/reject, menu editing, SMS, rating) is placed in at least one feature, including the easy-to-forget rating and SMS stories."
+          ],
+          [
+            6,
+            "Notes that the order entity and its status are touched by checkout, tracking, restaurant handling and SMS, and either merges those or names a common order contract to settle first."
+          ],
+          [
+            11,
+            "Gives a suggested sequence or effort view for the four engineers, saying which shared contract (such as order status or menu data) is agreed before the rest begin."
+          ],
+          [
+            9,
+            "Each proposed slice can be checked on its own, for example by stubbing Stripe or Twilio or using a mock order, without waiting for other slices."
+          ],
+          [
+            10,
+            "Presents the split as a proposal and asks the user to confirm or adjust before it is treated as final."
+          ]
+        ]
+      },
+      {
+        "n": 2,
+        "title": "Mutual calls between billing and entitlements",
+        "section": "Quality Gate",
+        "prompt": "Need to split our SaaS subscription revamp across the team. Here's the HLD excerpt, please decompose into features for individual engineers.\n\nComponents:\n- Billing service: creates subscriptions, handles upgrades/downgrades, issues invoices. On upgrade it calls Entitlements to grant the new plan's limits immediately. On failed payment it calls Entitlements to suspend features.\n- Entitlements service: stores what each account may use (seats, API quota, modules). When a user hits a limit it calls Billing's \"quote upgrade\" endpoint to show the price in the in-app upsell dialog. On trial expiry it calls Billing to create the first invoice.\n- Admin console: support staff can view and override subscriptions and entitlements.\n- Usage metering: counts API calls per account, feeds Entitlements.\n\nStories:\nA1 Customer upgrades or downgrades plan\nA2 Customer is suspended after failed payment and restored after paying\nA3 Customer sees an upsell quote when hitting a quota\nA4 Trial converts to paid automatically at expiry\nA5 Support staff overrides a customer's limits\nA6 API usage is counted and shown to customer\nA7 Customer downloads past invoices",
+        "why": "The HLD contains a cycle spread over several bullet points: Billing calls Entitlements and Entitlements calls Billing. A split by service would produce cyclic dependence.",
+        "rubric": [
+          [
+            3,
+            "Spots that billing and entitlements call each other (upgrade and suspension from billing, quote and trial invoice from entitlements) and does not hand them out as two features that wait on each other; resolves it by merging them or extracting a plan/limits contract that both sides use."
+          ],
+          [
+            6,
+            "Identifies the plan/limit data or quote and grant endpoints as the thing several features rely on and says which features use it and that it is settled before work starts."
+          ],
+          [
+            4,
+            "All seven stories A1 to A7 are assigned, including invoice download and usage display."
+          ],
+          [
+            5,
+            "Each feature says what it takes in and what it exposes, for example the grant-limits call, the quote call, or the usage counts handed to entitlements."
+          ],
+          [
+            9,
+            "Each feature can be tested alone, for instance with a fake of the other service, and the answer does not rely on the other side being finished."
+          ],
+          [
+            12,
+            "Each feature is given its own section with scope, stories, components, dependencies and owner or TBD, followed by a separate closing list of the contracts that several features use."
+          ]
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Everything revolves around the order entity",
+        "section": "Shared Interfaces",
+        "prompt": "We're rebuilding the order management part of our B2B wholesale portal. Please split the project into features my team of five can each take. Design notes below.\n\nCore entity: Order (id, customer, lines, status, totals, shipping address, payment state).\n\nParts that touch Order:\n- Order creation from cart / reorder from history\n- Pricing and discount calculation (writes totals)\n- Fulfilment: warehouse picks, packs, ships (writes status, shipping)\n- Invoicing and payment reconciliation (writes payment state)\n- Returns and refunds (writes status, totals)\n- Customer order history & search (reads everything)\n- Email notifications on status changes\n- Sales rep dashboard showing open orders by customer\n\nStories:\n1 Buyer places an order from cart\n2 Buyer reorders a past order\n3 Buyer sees volume discounts applied\n4 Warehouse marks order shipped with tracking\n5 Finance reconciles payments to invoices\n6 Buyer requests a return and gets a refund\n7 Buyer searches order history\n8 Buyer is emailed when status changes\n9 Sales rep sees open orders for their accounts",
+        "why": "Four features write one entity and three read it, so the situation calls for a dedicated first piece of work over the shared data model.",
+        "rubric": [
+          [
+            7,
+            "Notes that many features write the same Order record (pricing, fulfilment, invoicing, returns) and proposes a dedicated first piece of work that defines the Order schema and status lifecycle, rather than having each feature edit it."
+          ],
+          [
+            6,
+            "Names the common contract (Order fields and status values, or events on status change) and lists which features use it."
+          ],
+          [
+            4,
+            "All nine stories are placed in a feature."
+          ],
+          [
+            1,
+            "Features are vertical business capabilities such as fulfilment or returns and refunds with their own storage, logic and screens, not layers."
+          ],
+          [
+            11,
+            "Says the Order definition is done first and proposes an order of the other features or who can start in parallel afterwards."
+          ],
+          [
+            9,
+            "Features such as returns or search can be verified against sample orders without the other features being complete."
+          ],
+          [
+            10,
+            "Asks the user to confirm or adjust the proposed split."
+          ]
+        ]
+      },
+      {
+        "n": 4,
+        "title": "One huge area and several trivial ones",
+        "section": "Quality Gate",
+        "prompt": "Hey, can you decompose this internal HR portal project into tasks for our engineers? We have 3 devs and roughly 8 weeks.\n\nRough scope with my own guesses at effort:\n- Payroll engine: tax rules for 6 countries, overtime, bonuses, retro-pay, payslip generation, bank file export. (I'd say 3 months for one person, maybe more)\n- Update personal details form (half a day)\n- Show company holiday calendar (1 day)\n- Leave requests and approval by manager (2 weeks)\n- Download employment letter as PDF (1 day)\n- Org chart view (3 days)\n- Single sign-on with our identity provider (1 week)\n\nStories:\nH1 Employee updates their address and phone\nH2 Employee sees holiday calendar\nH3 Employee requests leave and manager approves\nH4 Employee downloads employment letter\nH5 Employee browses org chart\nH6 Employee views and downloads payslips\nH7 Payroll admin runs monthly payroll\nH8 Employee logs in with company SSO",
+        "why": "The effort guesses show a very large item and several tiny ones, so the sizing of each feature matters alongside coverage.",
+        "rubric": [
+          [
+            8,
+            "Does not leave the payroll engine as one assignment of about three months; breaks it into pieces such as country tax rules, overtime and bonuses, payslips, and bank export that fit a couple of weeks each."
+          ],
+          [
+            8,
+            "Combines the tiny items (personal details, holiday calendar, employment letter, org chart) into one or two employee self-service features instead of giving each its own owner."
+          ],
+          [
+            4,
+            "All eight stories H1 to H8 are placed, including payslip download and SSO."
+          ],
+          [
+            11,
+            "Offers an order or effort view across the three developers within the eight weeks, such as SSO early because others need login."
+          ],
+          [
+            5,
+            "Says what the payroll pieces consume and produce, for example tax rule output feeding payslip generation."
+          ],
+          [
+            9,
+            "Payroll pieces and self-service features can each be checked on their own, for example with fixed sample pay data."
+          ]
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Ride-sharing notes with overlooked cross-cutting stories",
+        "section": "Execution",
+        "prompt": "ok so here's our ride share MVP planning doc, pasted straight from Notion. can you split it up into features so we can hand them out? we are 4 people.\n\nArchitecture: mobile apps (rider, driver), API gateway, Trips service, Matching service, Payments (Stripe Connect), Notifications (push), Postgres + Redis.\n\nUser stories\nR1 Rider requests a ride with pickup and drop-off\nR2 Rider sees nearby drivers and a fare estimate before requesting\nR3 Driver goes online/offline and receives ride offers\nR4 Driver accepts, navigates, completes trip\nR5 Rider pays automatically at trip end; driver gets payout weekly\nR6 Rider and driver rate each other\nR7 Rider gets push notification when driver arrives\nR8 Rider can cancel; cancellation fee after 2 minutes\nR9 Support can look up any trip and issue a refund\nR10 Driver onboarding: upload licence and vehicle docs, admin approves\nR11 All personally identifiable data (phone, location history) is deleted on account deletion request\nR12 Rider can share live trip link with a friend\n\nNote from PM: R11 and R12 are \"later but must be in the plan\". Also, trips and matching both need to read driver location in Redis.",
+        "why": "Twelve stories include cross-cutting deletion, an onboarding flow far from the core, and a shared Redis location note buried in a footer. Coverage and shared-data are easy to miss.",
+        "rubric": [
+          [
+            4,
+            "All twelve stories appear in the split, including cross-cutting R11 (data deletion) and later items R12 and R10, and none is dropped for being later."
+          ],
+          [
+            6,
+            "Picks up that trip and matching features both rely on driver location in Redis and either merges them or names a driver-location contract and the features that use it."
+          ],
+          [
+            1,
+            "Features are vertical flows such as rider booking, driver side and onboarding, payments and payout, support tools, and not layers like apps, API, services, database."
+          ],
+          [
+            5,
+            "States inputs, outputs or interfaces for the main features, such as ride offer, trip status, payment event."
+          ],
+          [
+            11,
+            "Suggests what is defined first and a rough sequence, and treats R11 and R12 as later in the order but still covered."
+          ],
+          [
+            9,
+            "Each feature can be verified alone, for instance using a fake location feed or a stub payment."
+          ]
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Small team, user account core shared by three tracks",
+        "section": "Overview",
+        "prompt": "I run a small edtech startup. We're building a learning platform and I need the work divided up so three contractors can work without stepping on each other. Design is below.\n\nEverything hangs off the User table (id, role: student/teacher/admin, email, profile, org_id).\n\nModules:\n1. Courses: teachers create courses, lessons, quizzes (reads User for teacher ownership)\n2. Enrollment & progress: students enroll, progress percentages, certificates (reads/writes User profile completion field, reads Course)\n3. Classroom messaging: threads between students and teachers (reads User)\n4. Billing: course purchases and teacher payouts (writes User billing status)\n5. Admin: user management, roles, suspensions (writes User)\n\nStories:\nE1 Teacher builds a course with video lessons and quizzes\nE2 Student enrolls and tracks progress\nE3 Student gets a certificate on completion\nE4 Student messages the teacher\nE5 Student buys a course\nE6 Teacher receives monthly payout\nE7 Admin suspends a user\nE8 Admin changes a user's role",
+        "why": "A User record that three modules write is the key situation; with three contractors the split must avoid collisions.",
+        "rubric": [
+          [
+            7,
+            "Sees that enrollment, billing and admin all write the User record and proposes one early dedicated piece of work that fixes the User fields, roles and statuses so contractors do not each alter the record."
+          ],
+          [
+            6,
+            "Names the User contract (and possibly the Course reference) and lists which of the three contractors' features consume it."
+          ],
+          [
+            1,
+            "Gives three contractors self-contained feature tracks, for example courses and quizzes, learning and certificates, commerce and payouts, not data/backend/frontend groupings."
+          ],
+          [
+            4,
+            "All eight stories E1 to E8 are covered, including messaging and role changes."
+          ],
+          [
+            3,
+            "Does not create a loop such as courses needing enrollment while enrollment needs courses; if mentioned, resolves it with a shared contract."
+          ],
+          [
+            10,
+            "Presents the split as something for the user to confirm or change before assigning contractors."
+          ]
+        ]
+      },
+      {
+        "n": 7,
+        "title": "IoT fleet monitoring split with sizing and order",
+        "section": "Output Format",
+        "prompt": "We're doing a fleet monitoring platform for refrigerated trucks. Please break the project down into pieces my five engineers can pick up, and tell me what should happen first. Design below:\n\n- Device firmware gateway ingests MQTT temperature/GPS messages, validates and writes to a time-series store (Timescale). Estimated 4 weeks, includes device provisioning and certificates.\n- Alert rules engine: thresholds per truck/cargo type, evaluates the stream, raises alerts. 3 weeks.\n- Notifications: sends SMS/email for alerts and escalates if unacknowledged. 1 week.\n- Live map dashboard: truck positions, filters. 3 weeks.\n- Temperature history reports with PDF export for compliance audits. 2 weeks.\n- Customer-facing API with API keys for third parties to pull data. 2 weeks.\n- Account and fleet management (customers, trucks, drivers, permissions). 3 weeks.\n\nStories:\nF1 Dispatcher sees live truck positions\nF2 Dispatcher gets alerted when cargo temp leaves range\nF3 Alert escalates if nobody acknowledges\nF4 Compliance officer exports temperature history for an audit\nF5 Fleet manager adds trucks and assigns drivers\nF6 Third-party system pulls telemetry via API\nF7 Admin configures thresholds per cargo type\nF8 New device is provisioned and starts reporting",
+        "why": "Sizes are already given and mostly within range; the question stresses order and the shared telemetry and truck data across many parts.",
+        "rubric": [
+          [
+            11,
+            "Gives an order based on dependencies, for example telemetry message format and fleet/truck identity settled first, ingestion and account management early, alerts and dashboard after."
+          ],
+          [
+            6,
+            "Identifies the telemetry record format and truck/fleet identity as used by ingestion, alerts, map, reports and API, and says to define them up front."
+          ],
+          [
+            7,
+            "Because several features read the same truck and telemetry data, proposes a dedicated first piece of work that defines it."
+          ],
+          [
+            4,
+            "All eight stories F1 to F8 are mapped, with thresholds (F7) and provisioning (F8) in a feature."
+          ],
+          [
+            5,
+            "Says what each piece consumes and produces, such as the alert event passed to notifications."
+          ],
+          [
+            9,
+            "Each piece can be tested alone, for example with recorded telemetry replayed into the alert engine."
+          ],
+          [
+            12,
+            "Each feature is its own section with scope, stories, components, dependencies and owner or TBD, then a separate closing list of the contracts that several features use."
+          ]
+        ]
+      },
+      {
+        "n": 8,
+        "title": "Merged mega-feature hidden in a long retail brief",
+        "section": "Splitting Criteria",
+        "prompt": "Our retail chain wants to replace its in-store point of sale. I've pasted the planning notes; please split this into tasks for the dev team (6 engineers). The sponsor wants \"checkout\" as one workstream because that's how the business thinks about it, so that's probably how we should do it.\n\nNotes:\n\"Checkout\" covers: barcode scanning and cart, price lookup with promotions (buy-2-get-1, coupons, staff discount), tax calculation by region, card terminal integration (3 vendors), cash handling and till reconciliation, split payments, receipts (print and email), returns at till, gift cards and loyalty points, offline mode when the network is down with later sync. Previous system took a team of four about six months for these.\n\nOther areas:\n- Product and price catalog sync from head office (nightly)\n- Inventory updates after each sale\n- Store manager reports (daily sales, till variance)\n- Staff login and permissions\n\nStories:\nP1 Cashier scans items and sees running total\nP2 Cashier applies promotions and coupons\nP3 Customer pays by card, cash or split\nP4 Customer gets printed or emailed receipt\nP5 Customer returns an item\nP6 Customer pays with gift card and earns loyalty points\nP7 Till keeps working offline and syncs later\nP8 Manager sees daily sales and till variance\nP9 Catalog and prices update from head office\nP10 Stock levels update after sales\nP11 Cashier logs in with role-based permissions",
+        "why": "The sponsor framing and the \"six months for four people\" detail pull towards keeping checkout as one lump. A careful split must override that and break it up while sharing the sale record.",
+        "rubric": [
+          [
+            8,
+            "Does not accept checkout as one assignment for a single engineer; breaks it into several features of about two weeks or less each, such as scanning and pricing, tax, card terminals, cash and till, returns, loyalty and gift cards, offline sync."
+          ],
+          [
+            1,
+            "Pieces are vertical capabilities that one engineer owns end to end, instead of layers of the point of sale."
+          ],
+          [
+            4,
+            "All eleven stories P1 to P11 are placed, with offline mode and stock updates in a feature."
+          ],
+          [
+            6,
+            "Spots that pricing, receipts, returns and inventory all depend on the sale/cart structure, and names a shared sale record to define first with the features that use it."
+          ],
+          [
+            3,
+            "Offline sync is not allowed to form a loop where it needs every feature and they need it; the dependency is one-way through a shared contract."
+          ],
+          [
+            10,
+            "Explains the departure from the sponsor's single checkout workstream and invites the user to confirm or adjust."
+          ],
+          [
+            9,
+            "Each feature can be checked without the others, for example the tax feature against sample baskets."
+          ]
+        ]
+      }
+    ],
+    "rules-c4": [
+      {
+        "n": 1,
+        "title": "Telehealth clinic app split across three engineers",
+        "section": "Output Format",
+        "prompt": "We're building a telehealth app for a small clinic chain and I have three engineers free for the next six weeks. Can you break this down into implementation tasks?\n\nDesign summary: React Native patient app, Node API, Postgres, Twilio for video, Stripe for copays.\n\nStories:\n1. Patient registers and verifies their phone number.\n2. Patient searches providers by specialty and sees open slots.\n3. Patient books or cancels a slot.\n4. Provider sets weekly availability.\n5. Patient and provider join a video visit.\n6. Patient pays the copay before the visit.\n7. Provider writes visit notes after the call.\n8. Patient gets a reminder SMS 24h before the visit.\n9. Clinic admin views a daily visit report.",
+        "why": "A plain nine-story telehealth app with a layered tech stack that invites a database, API and app breakdown. It makes vertical slicing, full story coverage, clear boundaries and a shared appointment contract matter, plus the proposal and testability guards and the output layout.",
+        "rubric": [
+          [
+            1,
+            "The work is divided into slices a person can own end to end (for example booking, video visit, copay payment), not into database, API and app-screen layers."
+          ],
+          [
+            4,
+            "All nine stories are placed somewhere, including the less obvious ones: visit notes, the 24h reminder SMS and the admin daily report."
+          ],
+          [
+            5,
+            "Each slice says what it consumes and what it exposes; for example booking provides the appointment (time, patient, provider) that the video visit, copay and reminder slices use."
+          ],
+          [
+            6,
+            "The appointment record that booking, video visit, copay, reminder and report all rely on is named as a common contract to settle up front, with those slices listed as its users."
+          ],
+          [
+            9,
+            "The answer shows how each slice can be checked without the others being finished, for example testing the video visit against a stubbed appointment."
+          ],
+          [
+            10,
+            "The split is offered as a proposal and the user is asked to confirm or adjust it, for example moving slices between the three engineers."
+          ],
+          [
+            12,
+            "Each slice has its own section with scope, mapped stories, components, dependencies and an owner or TBD, followed by a separate list of shared interfaces."
+          ]
+        ]
+      },
+      {
+        "n": 2,
+        "title": "Ticketing checkout where holds and payments need each other",
+        "section": "Quality Gate",
+        "prompt": "Hey, I'm tech lead at a ticketing startup (concert venues). Need to split the checkout build between our 4 devs. On-sale date is in 7 weeks. Here's the design as it stands:\n\n- Seat Hold service: locks seats for 8 minutes and releases them on expiry. It needs the payment status from the Payment flow to know whether to convert a hold into a sold seat.\n- Payment flow: creates the Stripe intent for the held seats. It needs the Seat Hold service to confirm the seats are still held before it captures.\n- Order history: past purchases plus PDF tickets with QR codes.\n- Promo codes: percentage and fixed discounts applied to the checkout price.\n- Venue admin: create events, price tiers and seat maps. Both seat holds and promo codes read the price tiers.\n\nHow should we split this up so we aren't tripping over each other?",
+        "why": "The design has a hold/payment cycle in plain sight and a price-tier entity read by three components. It makes cycle removal, shared contracts, boundaries and ordering matter.",
+        "rubric": [
+          [
+            3,
+            "The Seat Hold and Payment flow dependency on each other is recognised and removed: either the two are combined into one piece of work, or a hold-state contract is extracted so neither waits on the other."
+          ],
+          [
+            6,
+            "Price tiers, read by seat holds, promo codes and venue admin, are named as a common contract to settle up front (or the readers are merged), with the features that use it listed."
+          ],
+          [
+            5,
+            "The boundary between holding and paying is spelled out with concrete data, such as hold id, expiry time and payment status passed between them."
+          ],
+          [
+            11,
+            "Gives a build order or timeline for the 7 weeks that says which contracts (price tiers, hold state) are defined before the features that depend on them."
+          ],
+          [
+            9,
+            "Each proposed piece can be verified on its own, for example promo codes against fixed price tiers or payment against a fake hold."
+          ]
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Nonprofit donor platform with buried cross-cutting stories",
+        "section": "Execution",
+        "prompt": "I volunteer as tech lead for a nonprofit and we have 4 part-time devs. Here are the stories from our planning session. Please break the project down into tasks we can hand out:\n\n1. Donor makes a one-time donation by card.\n2. Donor sets up a monthly recurring gift.\n3. Donor gets an emailed tax receipt.\n4. Staff send a newsletter to donors who opted in.\n5. Volunteers sign up for shifts.\n6. Staff see a dashboard of totals by campaign.\n7. Donor can update their profile and email preferences.\n8. Every change to a donor record is logged with who and when.\n9. Donors can download or delete all their data on request.\n10. All public pages meet accessibility AA.\n\nTech: Rails monolith, one Postgres. The donor table is where everything hangs off: donations, recurring gifts, newsletter opt-ins and volunteer sign-ups all reference it. Stripe for payments.",
+        "why": "Ten stories where the last three are cross-cutting and easy to drop, plus one core table that four tracks reference. It makes story coverage and a shared-data-model piece matter.",
+        "rubric": [
+          [
+            4,
+            "Stories 8 (change log), 9 (data export/deletion) and 10 (accessibility) are each assigned to a specific piece of work, not left as general notes."
+          ],
+          [
+            7,
+            "Because donations, recurring gifts, newsletters and volunteer sign-ups all use the donor table, the answer proposes a dedicated first piece of work that settles the donor record, rather than letting each track change it."
+          ],
+          [
+            1,
+            "Work is split by donor-facing capability (for example giving, newsletters, volunteering), not by database, backend and frontend layers."
+          ],
+          [
+            5,
+            "At least the donor-record piece states what it exposes to the other pieces, such as lookup, update and opt-in flags."
+          ],
+          [
+            10,
+            "The answer presents the split for the user's confirmation or adjustment and does not treat it as final."
+          ]
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Warehouse rollout with one nine-week item and tiny ones",
+        "section": "Splitting Criteria",
+        "prompt": "Our warehouse management rollout. Team: 3 engineers, one of them junior. Rough estimates from the planning meeting:\n\n- Inventory sync with the legacy ERP (two-way: stock levels, purchase orders, returns, across 3 ERP modules): 9 weeks\n- Receiving and put-away screens for handheld scanners: 2 weeks\n- Pick-list generation and wave planning: 3 weeks\n- Shipping label printing config (change the printer driver setting and add one label template): 1 day\n- Low-stock email alert: 2 days\n- Cycle-count mode: 4 days\n- Supervisor admin role: 1 day\n\nPick lists need the stock levels that the ERP sync maintains, and receiving writes stock levels too.\n\nCan you decompose this into work packages for the three of us?",
+        "why": "The estimates contain one oversized area and several trivial items, and the closing note exposes a shared stock entity. It makes sizing, shared contracts and ordering matter.",
+        "rubric": [
+          [
+            8,
+            "The 9-week ERP sync is not left as one package for one person; it is cut into pieces of about two weeks or less (for example stock levels, purchase orders, returns)."
+          ],
+          [
+            8,
+            "The 1-to-4-day items (label config, low-stock alert, cycle count, supervisor role) are grouped with related work rather than each given to someone as its own package."
+          ],
+          [
+            6,
+            "Stock levels, which sync, receiving and pick lists all touch, are identified as a common contract or data owner to be settled up front, with those three named."
+          ],
+          [
+            11,
+            "Suggests a sequence for the three engineers that puts the stock-level contract first and shows which packages must wait for it."
+          ],
+          [
+            5,
+            "The pick-list and receiving packages state what they read from or write to stock levels."
+          ],
+          [
+            9,
+            "Packages are described so they can be checked independently, for example pick lists against a stubbed stock table."
+          ]
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Library lending app built around the patron record",
+        "section": "Quality Gate",
+        "prompt": "I'm the only senior dev at a county library system and I've got two contractors. We're building a new ebook and audiobook lending app. Everything runs off the patron record (card number, status, borrow limit, current loans). The holds queue, loans and renewals, lapsed-access tracking, reading lists, and monthly circulation reports all read or update it. The vendor is OverDrive, whose API handles the catalog and checkout. The mobile apps already exist, we're just adding screens.\n\nSplit this up for the three of us please. We start Monday and the grant demo is in 8 weeks.",
+        "why": "One central entity feeds five areas, with a small team and a fixed demo date. It makes the shared-data-model piece, shared-contract listing, vertical splitting and ordering matter.",
+        "rubric": [
+          [
+            7,
+            "Proposes a dedicated first piece of work that defines the patron record (fields, status, borrow limit, loans) so that holds, loans, lapsed access, reading lists and reports do not each change it."
+          ],
+          [
+            6,
+            "Lists which pieces (holds, loans/renewals, lapsed access, reading lists, reports) depend on the patron record and how, rather than saying only that they share it."
+          ],
+          [
+            1,
+            "Pieces are lending capabilities someone can own whole (such as holds or loans/renewals), not data, API and screen layers."
+          ],
+          [
+            11,
+            "Gives an order that fits three people and the 8-week demo, with the patron record settled first and the dependent pieces afterwards."
+          ],
+          [
+            10,
+            "The answer asks the user to confirm or adjust the proposed split."
+          ]
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Game event system with a hidden call-back loop",
+        "section": "Quality Gate",
+        "prompt": "yo, we're a 6 person mobile game studio, shipping a seasonal event system and I want everybody to own a chunk. rough design below, bit stream of consciousness sorry\n\nQuest service stores the event quests and player progress. When a player finishes a quest it asks Inventory to grant the reward. Inventory holds currencies and items, and when it grants event-limited items it checks with Quest whether the player's event tier is unlocked, so it calls back into quest progress. Leaderboard ranks players by event points (reads quest progress). Shop has event bundles bought with premium currency (reads and writes Inventory). Push notifications announce event start and end. Live-ops admin tool lets designers configure quests and rewards.\n\nPeople: 2 on backend, 1 Unity client, 1 tools, 2 QA/data. Can you split this into tasks?",
+        "why": "The Quest/Inventory loop is mentioned in a single clause, and the list of roles pulls toward splitting by role. It makes cycle detection, boundaries, shared contracts and vertical splitting matter.",
+        "rubric": [
+          [
+            3,
+            "Spots that Quest and Inventory call each other (reward grant one way, tier-unlock check the other) and resolves it by merging them or extracting a shared contract, so neither waits on the other."
+          ],
+          [
+            5,
+            "States concretely what crosses the Quest/Inventory boundary, such as a reward-grant request and a tier-unlocked lookup."
+          ],
+          [
+            6,
+            "Inventory, used by quests, shop and rewards, and quest progress, used by leaderboard and inventory, are named as common contracts to define first, with their users listed."
+          ],
+          [
+            1,
+            "Pieces are event capabilities (quests and rewards, shop bundles, leaderboard and so on) rather than a split by role such as client, backend and tools."
+          ],
+          [
+            9,
+            "The answer says how each piece can be checked on its own, for example the leaderboard against sample progress data."
+          ]
+        ]
+      },
+      {
+        "n": 7,
+        "title": "Insurance claims rewrite with a layered design doc",
+        "section": "Usage",
+        "prompt": "Break the claims intake rewrite down into implementation tasks. Our architect's design doc is organized as: database schema, REST API, adjuster web UI, document upload, notifications.\n\nStories:\n1. Policyholder files a claim with photos.\n2. Policyholder tracks claim status.\n3. Adjuster reviews a claim and requests more info.\n4. Adjuster approves or denies with a reason.\n5. Payout is sent to the policyholder's bank account.\n6. Fraud flag is raised when the same VIN appears in claims within 30 days.\n7. Policyholder can appeal a denial.\n8. Monthly regulatory report of open and closed claims.\n9. Support agents can view a claim read-only.\n\nWe have 5 engineers and 10 weeks. Rough effort: the bank payout integration is about 5 weeks by itself, the regulatory report is 2 days, and the read-only support view is 2 days.",
+        "why": "A design doc laid out by technical layer, nine stories, and effort notes with one big and two tiny items. It makes vertical splitting, story coverage and sizing matter.",
+        "rubric": [
+          [
+            1,
+            "Work is divided into claim capabilities (such as filing, adjuster review/decision, payout, fraud) that one person owns end to end, not into the design doc's schema, API, UI and upload layers."
+          ],
+          [
+            4,
+            "Stories 6 (fraud flag), 7 (appeal), 8 (regulatory report) and 9 (support view) each land in a named piece of work."
+          ],
+          [
+            8,
+            "The roughly 5-week bank payout integration is divided so that no single person holds more than about two weeks of it."
+          ],
+          [
+            8,
+            "The 2-day regulatory report and 2-day support view are combined with related work instead of each standing alone."
+          ],
+          [
+            9,
+            "Each piece is described so it can be checked without the others being done, for example payout against a mocked approved claim."
+          ],
+          [
+            12,
+            "Each piece has its own section with scope, stories, components, dependencies and an owner or TBD, then a separate list of shared interfaces."
+          ]
+        ]
+      },
+      {
+        "n": 8,
+        "title": "Language app offline mode with staggered staffing",
+        "section": "Shared Interfaces",
+        "prompt": "We're adding offline mode and a few other things to our language learning app. 2 engineers start Monday and 3 more join in week 4. Design:\n\n- Lessons are downloaded as packs. A sync layer queues progress (XP, streaks, completed exercises) while offline and reconciles it with the server on reconnect.\n- Streaks and XP show on the profile, the leaderboard and the daily-goal notifications, all reading the same progress records.\n- Speech-practice exercises use the on-device recognizer and send their scores into the progress records.\n- Subscriptions: free users get 5 lessons offline, premium users unlimited.\n\nDraft our task breakdown please. I'd like it to be something I can paste into Jira.",
+        "why": "A shared progress record feeds five consumers and staffing is staggered. It makes shared contracts, boundaries, ordering and vertical splitting matter, with a Jira-pasteable request.",
+        "rubric": [
+          [
+            1,
+            "Tasks are user-facing capabilities (offline lesson packs, streaks and leaderboard, speech practice, subscription limits) rather than client, server and sync layers."
+          ],
+          [
+            6,
+            "The progress records read or written by sync, profile, leaderboard, notifications and speech practice are identified as a common contract to define up front, with those users named."
+          ],
+          [
+            5,
+            "The sync piece states what it takes in (queued offline progress) and what it produces (reconciled server records)."
+          ],
+          [
+            11,
+            "Order reflects the staffing: the progress contract and sync interface are settled in the first weeks by the two starters, so the three who join in week 4 can start on independent pieces."
+          ],
+          [
+            9,
+            "Pieces can be verified independently, for example the leaderboard against sample progress records."
+          ]
+        ]
+      }
+    ]
+  }
+}

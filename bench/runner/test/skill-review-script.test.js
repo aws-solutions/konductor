@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// bench/ops/workspace/run-skill-review.sh: stage 1 step A of the skill keep-or-prune pilot (10 paid deepseek-3.2 calls).
-// Free checks only: the dry run lists the 5 skills and the worst case and creates nothing, and a paid run needs a cap.
+// bench/ops/workspace/run-skill-review.sh: stage 1 step A, the second-family check of a set of skill baselines (pilot:
+// 10 deepseek-3.2 calls; michael9: 18 amazon-ergo calls). Free checks only: the dry run lists each set's skills and worst
+// case and creates nothing, a paid run needs a cap, and a bad set or reviewer is refused.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -38,5 +39,31 @@ test('--dry-run lists 2 calls for each of the 5 pilot skills, worst case 30 cred
   assert.equal(lines.length, 5);
   for (const l of lines) assert.match(l, /2 call\(s\) by deepseek-3\.2, worst 30 counted credits/);
   assert.match(r.stdout, /--cap-credits 150/);
+  assert.equal(fs.existsSync(work), false);
+});
+
+test('--set michael9 --dry-run lists 2 amazon-ergo calls for each of the 9 re-freeze skills, 270 in all, and writes nothing', (t) => {
+  const d = mkScratch('skill-review-');
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  const work = path.join(d, 'w');
+  const r = run(['--set', 'michael9', '--dry-run'], { KP_REVIEW_WORK: work });
+  if (/no kiro-cli file|not the pinned kiro-cli/.test(r.stdout)) return t.skip('the pinned kiro-cli is not on this host');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const lines = r.stdout.split('\n').filter((l) => l.startsWith('review-only '));
+  assert.equal(lines.length, 9);
+  for (const l of lines) assert.match(l, /2 call\(s\) by amazon-ergo, worst 30 counted credits/);
+  assert.match(r.stdout, /--set michael9 --cap-credits 270/);
+  assert.equal(fs.existsSync(work), false);
+});
+
+test('an unknown set, or a reviewer of the writers\' family, makes no call', (t) => {
+  const d = mkScratch('skill-review-');
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  const work = path.join(d, 'w');
+  assert.equal(run(['--set', 'bogus', '--dry-run'], { KP_REVIEW_WORK: work }).status, 64);
+  const r = run(['--set', 'michael9', '--reviewer', 'claude-sonnet-5.5', '--dry-run'], { KP_REVIEW_WORK: work });
+  if (/no kiro-cli file|not the pinned kiro-cli/.test(r.stdout)) return t.skip('the pinned kiro-cli is not on this host');
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /not a calibrated reviewer/);
   assert.equal(fs.existsSync(work), false);
 });

@@ -1,0 +1,691 @@
+{
+  "skill": "pre-planning-analysis",
+  "request_context": "A request that is vague or spans several phases of software delivery, where it is unclear who should handle it and the work needs to be understood, bounded and routed before any work starts.",
+  "writtenBy": "claude-sonnet-5-5",
+  "writerModels": [
+    "claude-sonnet-5-5"
+  ],
+  "generatedAt": "2026-11-10T11:42:03.581Z",
+  "rules": [
+    {
+      "q": "Classify the request into one of 6 types:",
+      "c": "useful",
+      "o": "The answer commits to a single kind of work for the request (restructuring existing code, building something new, a bounded task, joint planning, system design, or investigation), states how confident it is, and justifies the choice from the wording of the request.",
+      "w": "Without an explicit classification the rest of the plan is built on an unstated guess about what the user wants.",
+      "h": "Vague request such as 'make the checkout code better' where the kind of work is not obvious."
+    },
+    {
+      "q": "Do NOT combine with feature changes.",
+      "c": "useful",
+      "o": "For a restructuring request, the answer keeps the restructuring separate from any new functionality, and insists on identifying which behavior must be preserved and verifying it after each change, with a way to roll back.",
+      "w": "Mixing behavior changes into a restructuring makes regressions undetectable and hard to undo.",
+      "h": "User asks to clean up or restructure a module and also mentions adding a small feature."
+    },
+    {
+      "q": "Research patterns BEFORE implementation, reference specific files, define \"done\" criteria. Do NOT invent new patterns.",
+      "c": "useful",
+      "o": "For a new feature, the answer calls for studying similar existing code and the project's conventions before implementing, points to concrete existing code to follow, defines what counts as finished, and avoids introducing new patterns.",
+      "w": "Building without surveying the codebase yields inconsistent code that duplicates existing utilities.",
+      "h": "User asks to add a new feature or module to an existing codebase."
+    },
+    {
+      "q": "List deliverables and exclusions explicitly, define acceptance criteria per deliverable. Do NOT expand scope.",
+      "c": "useful",
+      "o": "For a scoped task, the answer lists the exact deliverables, names what is explicitly excluded, gives a verification criterion for each deliverable, and does not add extra work.",
+      "w": "Unbounded tasks grow beyond what was asked and cannot be verified as complete.",
+      "h": "User requests a specific, moderately sized feature or change."
+    },
+    {
+      "q": "Present choices at decision points, confirm understanding, break into checkpoints. Do NOT make major decisions without user input.",
+      "c": "useful",
+      "o": "For an open-ended 'help me plan' request, the answer offers options at decision points, restates its understanding for confirmation, splits the work into checkpoints, and leaves major decisions to the user rather than deciding them.",
+      "w": "Deciding major questions unilaterally produces a plan the user did not choose.",
+      "h": "User says 'help me figure out how to approach migrating our system'."
+    },
+    {
+      "q": "Involve `k-architect` (has architecture-advisor skill), document trade-offs. Do NOT optimize prematurely.",
+      "c": "useful",
+      "o": "For a system-design question, the answer brings in design expertise, documents the trade-offs and alternatives of the options, considers long-term impact, and avoids tuning for performance or scale before it is justified.",
+      "w": "Structural choices are costly to reverse and are made badly when trade-offs go unrecorded.",
+      "h": "User asks how to structure a new service or system."
+    },
+    {
+      "q": "Define exit criteria, set time bounds, specify output format. Do NOT research indefinitely.",
+      "c": "useful",
+      "o": "For an investigation request, the answer states the specific question to answer, what counts as good enough, a time limit, and the form the findings should take.",
+      "w": "Open-ended investigations never conclude and yield findings nobody can use.",
+      "h": "User asks to look into whether a technology or approach is viable, with unclear path."
+    },
+    {
+      "q": "Flag these common AI failure patterns:",
+      "c": "useful",
+      "o": "The answer points out risks of unrequested extras, boundaries that may grow, unvalidated assumptions, premature optimization, endless research or trying to do everything, and says how to guard against whichever apply.",
+      "w": "These failure modes are common and silently inflate or derail the work if not called out.",
+      "h": "Loosely worded request that invites adding extras or building on guesses."
+    },
+    {
+      "q": "Low confidence classification without questions to resolve ambiguity",
+      "c": "generic",
+      "o": "When the answer is unsure what kind of work is requested, it names the specific unclear points, explains why each matters, and asks the user targeted questions to resolve them.",
+      "w": "Proceeding on an uncertain reading wastes effort on the wrong work.",
+      "h": "Any ambiguous request where intent cannot be determined confidently."
+    },
+    {
+      "q": "Recommended agent chain references agents that don't exist",
+      "c": "useful",
+      "o": "The answer proposes an ordered sequence of specialists, each with a stated purpose, and only names specialists that actually exist in the available set.",
+      "w": "Routing to nonexistent specialists leaves the work with no owner.",
+      "h": "Request spanning several phases such as requirements, design and implementation."
+    },
+    {
+      "q": "Scope boundaries missing (no IN/OUT distinction)",
+      "c": "useful",
+      "o": "The answer states clearly what is included, what is excluded, and what is postponed for later.",
+      "w": "Without explicit boundaries the work drifts and expectations diverge.",
+      "h": "Any vague request that needs bounding before work starts."
+    },
+    {
+      "q": "Assumptions not documented",
+      "c": "generic",
+      "o": "The answer lists the assumptions it is making about the request so the user can correct them.",
+      "w": "Hidden assumptions lead to work built on wrong premises.",
+      "h": "Any request to analyze an ambiguous task before delegating it."
+    }
+  ],
+  "kept": {
+    "1": true,
+    "2": true,
+    "3": true,
+    "4": true,
+    "5": true,
+    "6": true,
+    "7": true,
+    "8": true,
+    "9": true,
+    "10": true,
+    "11": true,
+    "12": true
+  },
+  "batches": {
+    "rules-b6": [
+      {
+        "n": 1,
+        "title": "Make checkout code better before release",
+        "section": "Phase 0: Intent Classification",
+        "prompt": "my manager just said \"make the checkout code better before the release\" and walked off. it's one 900 line file, checkout.py, in our Flask shop. it does cart totals, tax calc, discount codes and the Stripe calls all in the same functions. there are only 3 tests, all about discount codes. the PM also mentioned she'd love a gift-wrap option at some point, and honestly it'd be easy to slip in while I'm in there.\n\nI don't really know where to start. how would you approach this, and who should do what? the assistants we have are a developer, a product manager, an architect and a researcher.",
+        "why": "The vague manager request hides a restructuring job with an untested 900-line file, and the gift-wrap temptation invites mixing a feature into it. Makes the classification, behavior preservation, scope bounds and unclear points matter.",
+        "rubric": [
+          [
+            1,
+            "Commits to one kind of work for \"make the checkout code better\" (most plausibly restructuring of existing code), states how sure it is, and justifies this from the user's wording and the description of checkout.py."
+          ],
+          [
+            2,
+            "Keeps the gift-wrap idea out of the cleanup work and does not fold it into the same change."
+          ],
+          [
+            2,
+            "Says the existing behavior of totals, tax, discount codes and Stripe calls must be pinned down (e.g. by adding tests beyond the 3 discount tests) and re-checked after each small change, with a way to back out."
+          ],
+          [
+            9,
+            "Points out that \"better\" is undefined (readability, bugs, speed, testability?) and asks the user targeted questions about it, such as what the manager actually cares about."
+          ],
+          [
+            11,
+            "States what the effort includes, what it excludes (gift-wrap) and what is postponed until after the release."
+          ],
+          [
+            12,
+            "Lists the assumptions it is making, for example that no behavior change is intended or that the release date limits the depth of the cleanup."
+          ]
+        ]
+      },
+      {
+        "n": 2,
+        "title": "Saved searches feature in an existing app",
+        "section": "Build from Scratch",
+        "prompt": "We want to add \"saved searches\" to our job board app: a logged-in user can save the current search filters under a name and rerun it later. Before anyone codes, give me the plan.\n\nContext on the codebase (FastAPI + SQLAlchemy). We already shipped \"favorites\" last quarter and it's laid out like this:\n\n```\napp/features/favorites/\n  models.py      # Favorite(user_id, job_id)\n  repo.py        # FavoriteRepo with add/remove/list_for_user\n  service.py     # FavoriteService, takes repo via constructor\n  routes.py      # APIRouter, uses Depends(get_favorite_service)\ntests/features/favorites/\n  test_service.py   # pytest, uses fixtures from tests/conftest.py\n```\n\nSomeone on the team already said we should do it with a new event-sourcing approach \"since it's cleaner\", and someone else wants to also let users share saved searches and get email alerts. I just want it done properly.",
+        "why": "Existing code gives a clear pattern to reuse, while teammates push a novel architecture and extra features. Makes pattern reuse, done criteria, extras and bounds matter.",
+        "rubric": [
+          [
+            3,
+            "Directs studying the favorites feature first (repo, service, routes, tests layout) and building saved searches to follow the same structure, naming those files or layers."
+          ],
+          [
+            3,
+            "Rejects the proposed event-sourcing approach as a new pattern not justified for this feature, or at least requires explicit justification before departing from the favorites pattern."
+          ],
+          [
+            3,
+            "Defines what finished means for saved searches (e.g. save, list, rerun and delete work for a logged-in user, with tests in the same style)."
+          ],
+          [
+            8,
+            "Flags sharing and email alerts as unrequested extras that risk growing the work, and says to confirm they are needed before including them."
+          ],
+          [
+            11,
+            "States what is included (save, name, rerun filters), what is excluded (sharing, alerts) and what is deferred."
+          ],
+          [
+            12,
+            "Lists assumptions, such as the filters being stored as a serializable set of parameters or one user owning their own saved searches."
+          ]
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Figuring out a database migration",
+        "section": "Collaborative",
+        "prompt": "help me figure out how to approach migrating our database. we're on a self-hosted Postgres 11 box that's about 400GB, serving a B2B invoicing app with roughly 3k business customers. people have thrown around moving to a managed cloud Postgres, upgrading in place, or even splitting reporting off to a separate store. I'm the only one who's been on call for it and there are 3 devs total. I haven't talked to the CEO about downtime tolerance yet. We also lean on a few extensions (pg_trgm, pgcrypto, one PostGIS thing) and somebody should find out if the managed options support them, but I have no idea how deep that digging should go. I don't want a finished answer from you, I want to think this through step by step and not get railroaded into something.",
+        "why": "An open-ended \"help me think\" request where the user explicitly wants to keep control, with a side question of unbounded digging on extensions. Makes interactive planning, options, checkpoints, bounded investigation and unchecked assumptions matter.",
+        "rubric": [
+          [
+            5,
+            "Presents the options (managed move, in-place upgrade, separate reporting store) as choices for the user to weigh, with their key trade-offs, instead of picking one for them."
+          ],
+          [
+            5,
+            "Restates its understanding of the situation (400GB, Postgres 11, 3 devs, unknown downtime tolerance) and asks the user to confirm or correct it."
+          ],
+          [
+            5,
+            "Breaks the work into checkpoints where the user decides before moving on, for example first fixing downtime tolerance, then choosing target, then rehearsal."
+          ],
+          [
+            1,
+            "Names the work as joint planning or an early-stage decision problem rather than an implementation task, and says how sure it is."
+          ],
+          [
+            7,
+            "Frames the extension check as a bounded investigation: a specific question (are pg_trgm, pgcrypto and the PostGIS piece supported), a point at which it is good enough, a time limit, and the form of the result."
+          ],
+          [
+            8,
+            "Warns against building on unvalidated guesses, such as assuming downtime tolerance, and says to check it with the business before choosing."
+          ],
+          [
+            9,
+            "Asks targeted questions with reasons, such as acceptable downtime, budget, compliance, and what matters most."
+          ]
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Structuring a notification service",
+        "section": "Architecture",
+        "prompt": "We're building a notifications service for our fitness app (push, email, in-app). Currently ~40k monthly active users, maybe 150k by next year's end. 4 engineers, all comfortable with Node and Postgres. Our tech lead wants Kafka plus separate microservices per channel with autoscaling from day one \"so we never have to redo it\". I'm worried that's heavy but I'm not sure. I'd like to make the calls myself with the tech lead, so walk me through the big decisions rather than handing me a finished design. How should we structure this? Our assistants: product manager, developer, architect, researcher. Tell me who should get involved and in what order.",
+        "why": "Design question with a heavy-handed premature-scaling proposal, a user who wants to keep the decisions, and a defined set of assistants. Makes design involvement, trade-offs, restraint on optimization, decision points and chain order matter.",
+        "rubric": [
+          [
+            6,
+            "Treats this as a system-design question and brings in design expertise (the architect) for the structure decision."
+          ],
+          [
+            6,
+            "Compares at least two structural options (e.g. simple queue-backed module in the existing app vs Kafka and per-channel services) with their trade-offs."
+          ],
+          [
+            6,
+            "Pushes back on building for large scale from day one, given 40k users growing to 150k and four engineers, while noting how to leave room to evolve later."
+          ],
+          [
+            5,
+            "Presents the major decisions (broker choice, one service vs per channel, scaling approach) as choices for the user and tech lead, and does not settle them unilaterally."
+          ],
+          [
+            10,
+            "Proposes an ordered sequence using only the four listed assistants, each with a stated purpose."
+          ],
+          [
+            1,
+            "Commits to architecture/system design as the kind of work, states confidence, and ties it to the \"how should we structure\" wording."
+          ],
+          [
+            12,
+            "Lists assumptions, for example about delivery guarantees, peak send volume or ownership of the service."
+          ]
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Can Postgres replace Elasticsearch",
+        "section": "Research",
+        "prompt": "Our product search runs on Elasticsearch and the cluster costs us about $2.3k a month, plus someone babysits it. Roughly 2M product documents, we need typo tolerance, faceted filters and sub-300ms responses. A dev suggested Postgres full-text search with trigram indexes might be enough. Can you look into whether that's viable? I have a planning meeting on Thursday and I honestly don't know where the investigation would even end. I could see us reading about this for weeks.",
+        "why": "An investigation with unclear end and stated fear of endless reading. Makes exit criteria, time limits, output format and boundedness matter.",
+        "rubric": [
+          [
+            7,
+            "States the specific question to answer (can Postgres meet typo tolerance, facets and sub-300ms at 2M documents) rather than a general survey."
+          ],
+          [
+            7,
+            "Defines when the investigation is good enough, such as a go/no-go on a small trial against these requirements."
+          ],
+          [
+            7,
+            "Sets a time limit tied to the Thursday meeting, and says what form the findings should take (for example a short recommendation with numbers)."
+          ],
+          [
+            8,
+            "Guards against open-ended reading by naming the risk and the stop rule, instead of exploring every alternative search engine."
+          ],
+          [
+            11,
+            "States what is investigated, what is excluded (e.g. performing the migration, evaluating other engines) and what is postponed."
+          ],
+          [
+            12,
+            "Lists assumptions such as the cost figure being the main driver or the query load being similar to production."
+          ]
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Invoice PDF extraction ticket",
+        "section": "Refactoring",
+        "prompt": "Pasting a ticket from our board, can you tell me how to plan it?\n\n---\nBILL-482: Extract invoice PDF generation from billing_service.py\nbilling_service.py has grown to ~1,400 lines. Move the PDF rendering functions (render_invoice, build_line_table, format_totals, add_footer) into a new module billing/pdf.py. Rename a few of the unclear helpers (e.g. fmt2 -> format_money). Update imports in the 6 call sites. Since we're touching add_footer anyway, make the footer show the currency per line item for multi-currency customers, finance has asked for that twice. Notes: finance's nightly job compares a hash of each generated PDF against the archive to detect tampering. Estimated 2 days. Priority: medium.\n---\n\nWe have developer, product manager, architect and researcher assistants.",
+        "why": "The ticket reads as a refactor, but one clause adds a feature that would also break finance's hash check. Makes separation, behavior preservation and bounds matter.",
+        "rubric": [
+          [
+            2,
+            "Notices that the multi-currency footer is a behavior change hidden inside a move-and-rename ticket, and recommends separating it from the extraction."
+          ],
+          [
+            2,
+            "Connects the nightly hash comparison to the need to preserve output exactly, and requires checking that PDFs stay identical after each step (move, rename, import updates), with a way to revert."
+          ],
+          [
+            1,
+            "Classifies the main work as restructuring existing code, with confidence, justifying it from the extract/move/rename wording."
+          ],
+          [
+            4,
+            "Lists the concrete deliverables (new pdf.py with the four functions, renamed helpers, 6 call sites updated) and a check for each, and names the footer change as excluded."
+          ],
+          [
+            11,
+            "States that the footer change is deferred to its own follow-up ticket rather than dropped or merged."
+          ],
+          [
+            12,
+            "Lists assumptions, such as the hash covering the full PDF bytes or the helper renames not being used outside the six call sites."
+          ]
+        ]
+      },
+      {
+        "n": 7,
+        "title": "Customer feedback portal from idea to launch",
+        "section": "Recommended Agent Chain",
+        "prompt": "Our startup wants a customer feedback portal where customers submit feature ideas, vote on them, and we mark them planned/shipped. Nothing like it exists yet; we'd integrate with our existing Django app and its login. One camp wants a separate Next.js app with its own database and API so it can scale on its own, another camp says just add a Django app inside the monolith. It needs to go from idea through requirements, UX, building, testing, and launch in about 6 weeks. For this I can use these AI assistants: a product manager, an architect, a developer and a researcher. That's all we have set up, no designer or QA bot. Please lay out who does what and in what order.",
+        "why": "A multi-phase request where the user lists exactly which assistants exist and mentions phases (UX, testing) that no listed assistant covers; easy to invent extra roles. A structural dispute is tucked in mid-text. Makes the chain, design trade-offs, bounds and pattern discovery matter.",
+        "rubric": [
+          [
+            10,
+            "Gives an ordered sequence using only the four listed assistants (product manager, architect, developer, researcher), each with a stated purpose."
+          ],
+          [
+            10,
+            "Does not invent a designer or QA assistant; instead assigns UX and testing work to the available ones or flags them as needing a human."
+          ],
+          [
+            6,
+            "Weighs the separate Next.js app against the in-monolith Django app with trade-offs, considers long-term impact, and does not endorse scaling independently before there is a reason."
+          ],
+          [
+            1,
+            "Classifies the work as building something new in an existing codebase, with confidence and a reason."
+          ],
+          [
+            3,
+            "Calls for studying how the existing Django app handles login, models and conventions before building, and requires the portal to follow them."
+          ],
+          [
+            11,
+            "States what is in the six-week effort (submit, vote, status marking), what is out, and what is deferred."
+          ],
+          [
+            12,
+            "Lists assumptions, such as who can vote, whether submissions are moderated, or whether customers use the existing login."
+          ]
+        ]
+      },
+      {
+        "n": 8,
+        "title": "CSV export on the admin orders page",
+        "section": "Mid-sized Task",
+        "prompt": "small one for this sprint: on the admin Orders page (Rails app), add an \"Export CSV\" button that downloads the orders matching whatever filters are currently applied. Admins only. Columns: order id, date, customer email, status, total. Cap at 50,000 rows. We've got a similar export on the Customers page already in customers_controller#export, so it'd be nice to match that. I could also see us doing scheduled emailed exports and Excel format down the road, and maybe a column picker. What's the plan?",
+        "why": "A well-defined small task with tempting future extras and an existing similar export. Makes exact deliverables, exclusions, pattern reuse and restraint matter.",
+        "rubric": [
+          [
+            4,
+            "Lists the exact deliverables (button, filtered export action, admin-only access, five columns, 50,000-row cap) and a way to verify each."
+          ],
+          [
+            4,
+            "Names explicit exclusions: scheduled emails, Excel format and column picker are not part of this sprint item."
+          ],
+          [
+            3,
+            "Says to read customers_controller#export first and reuse its approach, rather than designing a new export mechanism."
+          ],
+          [
+            8,
+            "Flags the risk of extras creeping in (scheduling, Excel, column picker) and of over-engineering such as background jobs, unless the 50,000 cap demands it."
+          ],
+          [
+            11,
+            "Puts the scheduled exports, Excel and column picker as deferred items."
+          ],
+          [
+            12,
+            "Lists assumptions, such as filters being passed as query params or what happens when the cap is exceeded."
+          ]
+        ]
+      }
+    ],
+    "rules-c5": [
+      {
+        "n": 1,
+        "title": "Tidy up the payroll calc module and slip in overtime",
+        "section": "Refactoring",
+        "prompt": "Our payroll-calc module in the Django monolith is a mess. One 900-line file, `calc.py`, with functions that call each other in circles, tax logic mixed with date handling, and a few globals nobody remembers adding. I want to split it into sensible pieces and clean it up. While we're in there, finance also asked if we could add a \"double-time on public holidays\" rule since the overtime function will be touched anyway. We have maybe 40% test coverage on this module, mostly on the happy path. Payroll runs twice a month and a wrong paycheck is a big deal. Can you tell me how you'd approach this? I'm not asking you to do it, just the plan.",
+        "why": "The request mixes a cleanup of a large payroll file with a new feature and mentions thin test coverage and high stakes. It makes separation of restructuring from feature work, behaviour preservation, rollback, scope boundaries and assumptions matter.",
+        "rubric": [
+          [
+            2,
+            "Advises doing the split of calc.py and the double-time-on-holidays rule as separate pieces of work (not in the same change), rather than folding the holiday rule into the cleanup."
+          ],
+          [
+            2,
+            "Says the current payroll results must be captured before restructuring (e.g. characterization tests or recorded outputs, given only about 40% happy-path coverage) and re-checked after each individual step."
+          ],
+          [
+            2,
+            "Gives a way to undo a bad step, such as small reversible commits or a flag or parallel run, given that wrong paychecks are costly."
+          ],
+          [
+            1,
+            "Commits to restructuring existing code as the main kind of work, with a stated confidence, and notes the holiday rule as a different kind of work."
+          ],
+          [
+            8,
+            "Warns about the holiday rule creeping into the cleanup, or about fixing odd behaviour (globals, circular calls) while moving it, and says how to guard against that."
+          ],
+          [
+            11,
+            "States what is included now (restructuring calc.py), what is excluded, and what is postponed (holiday double-time)."
+          ],
+          [
+            12,
+            "Lists assumptions made, such as that tax rules must not change or that the Django callers of calc.py should keep working, so the user can correct them."
+          ]
+        ]
+      },
+      {
+        "n": 2,
+        "title": "Add a waitlist feature to a booking app",
+        "section": "Build from Scratch",
+        "prompt": "I maintain a small Node/Express + Postgres app that lets people book slots at a community climbing gym. We want a waitlist: if a class is full, a member can join the waitlist, and when someone cancels, the next person is automatically offered the spot. The app already has bookings, cancellations, and an email reminder job that runs through a queue (we use BullMQ). I haven't written anything yet. I'm the only dev, and I tend to just start coding and then regret my choices. How should I get started on this so I don't end up with something that doesn't fit the rest of the app?",
+        "why": "A solo dev adds a feature to an app with existing queue and cancellation code, and has a habit of coding first. It makes discovery of conventions, no new patterns, done criteria, deliverables and exclusions matter.",
+        "rubric": [
+          [
+            3,
+            "Tells the user to first read how the existing booking and cancellation code and the BullMQ reminder job are written, and to follow those patterns for the waitlist offer flow."
+          ],
+          [
+            3,
+            "Says to reuse what exists (the queue, email sending, cancellation hook) rather than adding a new mechanism such as a separate scheduler or a new library."
+          ],
+          [
+            3,
+            "Defines what finished looks like for the waitlist, for example joining a full class, auto-offer on cancellation, and a stated outcome when the offer isn't taken."
+          ],
+          [
+            1,
+            "Classifies this as building new functionality inside an existing codebase, with a stated confidence and a reason drawn from the request."
+          ],
+          [
+            4,
+            "Lists specific deliverables and names things left out (e.g. payments, notification preferences, admin UI), with a way to check each deliverable."
+          ],
+          [
+            9,
+            "Raises open questions that change the design, such as how long an offer stays open, whether offers are sequential, and what happens to people who miss the offer."
+          ],
+          [
+            12,
+            "States its assumptions, such as one waitlist per class and members only, so the user can correct them."
+          ]
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Moving a team off a legacy reporting stack",
+        "section": "Collaborative",
+        "prompt": "ok so context: we have a bunch of reports that run off a 2014-era SSRS server plus some Excel macros that finance maintains. leadership wants us \"off it\" by next fiscal year. i've been thinking power bi, but our data lead is pushing for dbt + metabase, and honestly i'm not sure either of them is right. there's about 140 reports, nobody knows how many are actually used. team is me, two analysts and a part-time engineer. i don't really have a plan, i just know i have to come up with one. can you help me think through how to go about this? i'd rather we figure it out together than you hand me a finished answer, i'm going to have to defend whatever we pick.",
+        "why": "The user explicitly wants joint thinking and has a contested tool choice buried among facts. The subtle part is that a good answer should not choose the tool for them; the pull is toward a full recommendation. It makes option-giving, confirmation, staged steps, long-term trade-offs and unvalidated assumptions matter.",
+        "rubric": [
+          [
+            5,
+            "Offers the Power BI versus dbt + Metabase question as a choice for the user to make, with the trade-offs of each, and does not just pick one."
+          ],
+          [
+            5,
+            "Restates its understanding of the situation (140 reports, unknown usage, four-person team, next fiscal year deadline) and asks the user to confirm or correct it."
+          ],
+          [
+            5,
+            "Breaks the effort into stages, such as inventory of report usage, then tool decision, then pilot, then phased cutover, where the user decides before moving on."
+          ],
+          [
+            6,
+            "Treats the tool choice as a long-term design decision, covering maintenance burden for a small team, lock-in and cost, rather than a quick preference."
+          ],
+          [
+            8,
+            "Warns about acting on unvalidated guesses, such as assuming all 140 reports need migrating, or about trying to migrate everything at once, and suggests measuring usage first."
+          ],
+          [
+            9,
+            "Asks targeted questions that would settle the approach, such as what the Excel macros do, who consumes the reports, and what constraints leadership set beyond the date."
+          ]
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Event-driven or not for a ticket resale marketplace",
+        "section": "Architecture",
+        "prompt": "We're starting a ticket resale marketplace from zero. Sellers list tickets, buyers purchase, we hold funds in escrow until the event happens, then pay out. Expected launch volume is small, maybe 200 transactions a day, but the founders keep saying we'll be \"the next big thing\" and want it to handle 100x. Team is 5 engineers, mostly Python. One of them wants microservices with Kafka from day one; another says a modular monolith. I need to come back with a recommendation on how we should structure the system, and I'd like to work through it together with you before I commit to anything. What do you think, and how would you go about deciding?",
+        "why": "A greenfield system design question with a scale-inflation temptation, a split team and a wish to decide jointly. Makes trade-offs, premature optimization, long-term impact, shared decision-making and sequencing matter.",
+        "rubric": [
+          [
+            6,
+            "Compares at least the microservices-with-Kafka and modular-monolith options, with concrete trade-offs for a 5-engineer Python team."
+          ],
+          [
+            6,
+            "Advises against designing for 100x scale now, tying this to the 200 transactions a day, and says what would trigger revisiting the structure."
+          ],
+          [
+            6,
+            "Discusses long-term consequences of the choice for escrow and payout correctness, such as consistency of money movement and how hard it is to split later."
+          ],
+          [
+            5,
+            "Presents the structure choice as a decision for the user with options, and restates the constraints (volume, team size, escrow) for the user to confirm, rather than issuing a flat verdict."
+          ],
+          [
+            1,
+            "Classifies this as a system design question with a stated confidence and a reason from the wording."
+          ],
+          [
+            10,
+            "Proposes an ordered sequence of roles to involve, e.g. requirements, then design review, then implementation, each with a purpose, without inventing unavailable specialists."
+          ],
+          [
+            8,
+            "Calls out the risk of building for hypothetical scale or adding infrastructure that wasn't asked for, and says how to guard against it."
+          ],
+          [
+            12,
+            "States assumptions, such as no regulatory or payment-licence constraint, a third-party payment provider handling the escrow, and the team's Kafka experience."
+          ]
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Is on-device speech recognition viable for our app",
+        "section": "Research",
+        "prompt": "Product wants voice notes in our field-inspection Android app transcribed, and it has to work in basements and rural sites with no signal. Someone on the team said \"just use Whisper on the phone\". I have no idea whether that's realistic on the mid-range devices our inspectors carry (mostly 4GB RAM Samsung A-series, a few older ones). I'm not committing to anything yet, just want to look into whether it's viable. I could spend a few days on it before the planning meeting on the 24th. Where do I even start?",
+        "why": "Open viability question with a deadline and device constraints. Makes exit criteria, time bounds, output form and endless-research risk matter.",
+        "rubric": [
+          [
+            7,
+            "Frames a specific question to answer, such as whether an on-device model can transcribe inspection voice notes with acceptable accuracy and speed on 4GB Samsung A-series phones offline."
+          ],
+          [
+            7,
+            "Sets what counts as good enough with concrete thresholds or criteria (accuracy, transcription time, memory and battery, model size)."
+          ],
+          [
+            7,
+            "Fits the investigation into the few days before the 24th with a stated time limit or day-by-day split and a point at which to stop."
+          ],
+          [
+            7,
+            "Says what form the findings take for the planning meeting, for example a short go/no-go note with measurements and a fallback."
+          ],
+          [
+            1,
+            "Classifies this as an investigation with an unclear path, with a stated confidence."
+          ],
+          [
+            8,
+            "Warns against open-ended research or building a full feature before viability is known, and mentions a quick prototype or measurement as a limited alternative."
+          ],
+          [
+            9,
+            "Asks about unknowns that change the answer, such as supported languages, noisy-site audio, acceptable latency, and whether delayed upload transcription is allowed."
+          ]
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Pasted spec for a promo code field",
+        "section": "Mid-sized Task",
+        "prompt": "Here's the ticket from Jira, I need to know how to break this down for the sprint:\n\n\"SHOP-482: Add promo code input to checkout. Customers can type a promo code on the payment step and get the discount applied to the order total before they pay. Codes are already stored in the `promo_codes` table (code, percent_off, expires_at). Show an error if the code is invalid or expired. Nice to have eventually: stackable codes, single-use codes, referral tracking, admin screen to create codes. Design says the field goes under the order summary.\"\n\nOur checkout is React + a Go API. We already have a loyalty-points discount in the API (internal/pricing/loyalty.go) that has its own validation and error responses. Estimate was 5 points. The PM keeps adding comments in the ticket like \"could we also do free shipping codes while we're at it?\" I'd like to keep this to what fits in the sprint.",
+        "why": "A scoped ticket with a nice-to-have list, an existing similar discount path and a PM comment pulling toward more. The subtle part is the single comment about free shipping, the \"eventually\" list in the same text as the real scope, and the loyalty code mentioned in passing. Makes deliverables, exclusions, existing patterns, scope growth and deferrals matter.",
+        "rubric": [
+          [
+            4,
+            "Lists exact deliverables for SHOP-482 (promo input under the order summary, API validation against promo_codes, discount applied to the total, error for invalid or expired codes)."
+          ],
+          [
+            4,
+            "Gives a way to verify each deliverable, such as an expired code showing an error or a percent_off code reducing the total correctly."
+          ],
+          [
+            4,
+            "Keeps stackable codes, single-use codes, referral tracking, the admin screen and free-shipping codes out of this ticket."
+          ],
+          [
+            3,
+            "Says to look at how the existing loyalty discount in loyalty.go computes totals and returns errors and to follow that approach for promo codes instead of inventing a new one."
+          ],
+          [
+            11,
+            "Separates what is in this sprint, what is out, and what is deferred to later (the nice-to-haves), instead of only listing what is in."
+          ],
+          [
+            8,
+            "Identifies the PM's free-shipping request and the nice-to-have list as scope growth risks and says how to handle them, such as a separate ticket or a decision by the PM."
+          ],
+          [
+            9,
+            "Notes unclear points in the ticket that affect the work, such as whether percent_off applies before or after tax and shipping, case sensitivity, or how a promo code interacts with the loyalty discount."
+          ],
+          [
+            12,
+            "Writes down assumptions it made (e.g. one code per order, discount computed server-side) for the user to correct."
+          ]
+        ]
+      },
+      {
+        "n": 7,
+        "title": "Vague ask to modernise an internal inventory tool",
+        "section": "Phase 0: Intent Classification",
+        "prompt": "Our warehouse lead messaged me: \"the inventory tool is really showing its age, can we do something about it?\" That's all I have. It's a PHP app from around 2016 that tracks stock levels and prints pick lists; about 30 people use it daily. The core is one 2,000-line `stock.php` and I'm itching to clean it up. I don't know if she means it looks dated, it's slow, it's buggy, or she wants new features. I have about a week next week to start on something. What should I do with this?",
+        "why": "A one-line ambiguous message with some context and a temptation to refactor. Makes classification under low confidence, targeted questions, a time-boxed investigation, scope bounds, restructuring safety and assumption risk matter.",
+        "rubric": [
+          [
+            1,
+            "Commits to a best-guess kind of work for the message (or clearly says it cannot be determined) and gives a stated confidence, quoting the \"showing its age\" wording as the basis."
+          ],
+          [
+            9,
+            "Names the specific unclear points (looks, speed, bugs, new features) and asks targeted questions for the warehouse lead, such as which task is slow or painful, how often, and what success would look like."
+          ],
+          [
+            7,
+            "Turns next week into a time-limited discovery effort with a stopping point and a stated form for what the user brings back (for example a short findings note with the confirmed problem)."
+          ],
+          [
+            2,
+            "Cautions that cleaning up stock.php should not happen alongside other changes and, if done later, needs current behaviour captured and checked after each step with a way to roll back."
+          ],
+          [
+            11,
+            "Says what is in scope for the week (talking to the lead and gathering evidence), what is out, and what is postponed until the need is known."
+          ],
+          [
+            8,
+            "Warns against guessing and starting a rewrite or modernisation, and says to confirm the actual problem first."
+          ],
+          [
+            12,
+            "Lists what it is assuming (e.g. the lead has a specific pain point, no rewrite budget) for the user to correct."
+          ]
+        ]
+      },
+      {
+        "n": 8,
+        "title": "Event registration site from idea to launch",
+        "section": "Recommended Agent Chain",
+        "prompt": "I run a regional robotics league and we want a website where teams register for tournaments, pay the entry fee, upload their roster, and get a confirmation email. Right now it's a Google Form and a spreadsheet and I do everything by hand. Season starts in 4 months. I have a volunteer who's a decent web developer, and I can get a small budget. I don't know anything about how software projects are supposed to go. What are all the steps, and who or what should do each one? Please be concrete, I don't want a generic software process lecture.",
+        "why": "A non-technical user with a multi-phase project and limited staff. Makes the ordered sequence of roles, existing-roles-only, scope boundaries, deliverables and extras risk matter.",
+        "rubric": [
+          [
+            10,
+            "Gives an ordered sequence of stages from requirements through design to build and testing, each tied to who does it and its purpose, with the volunteer developer and the user's own role assigned concretely."
+          ],
+          [
+            10,
+            "Uses only roles that exist for this team (user, volunteer developer, any assistant or contractor) and does not assume a staffed team such as a dedicated QA group or DevOps."
+          ],
+          [
+            11,
+            "States what the first release includes (registration, payment, roster upload, confirmation email), what is excluded, and what is deferred until after the season starts."
+          ],
+          [
+            8,
+            "Warns about adding extras such as scoring, brackets or live results in the first release, or about starting to build before requirements are settled."
+          ],
+          [
+            1,
+            "Classifies the request as building something new with a stated confidence and a reason from the request."
+          ],
+          [
+            4,
+            "Defines concrete deliverables with a way to check each, such as a team completing a test registration and payment end to end and receiving the email."
+          ],
+          [
+            9,
+            "Asks questions that change the plan, such as whether to use an existing platform, which payment provider, and how many teams."
+          ]
+        ]
+      }
+    ]
+  }
+}

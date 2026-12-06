@@ -42,6 +42,9 @@ function filesOf(source, { repo }) {
   const rulesFile = { format_version: 1, skill, skill_md_sha256: sha256(skillMd), request_context: source.request_context, rules,
     source: { commit: src.commit, tree: src.tree, subject: { sha256: unit.sha256, paths: unit.paths, unresolved: unit.unresolved } } };
   const rulesSha = sha256(json(rulesFile));
+  // A rule is scored unless it is a style rule, or unless `source.kept` (rule number -> bool) says otherwise: a source
+  // read from an older frozen baseline carries that baseline's own choices (sourceFromBaseline).
+  const keptOf = (r, i) => source.kept?.[String(i + 1)] ?? r.class !== 'style';
   const model = source.reviewedBy ? `${source.writtenBy}; reviewed by ${source.reviewedBy}` : source.writtenBy;
   const out = [['rules.json', rulesFile, 'rules', { skill, skillMd: skillMd.toString('utf8') }]];
   for (const [batch, tasks] of Object.entries(source.batches)) {
@@ -50,7 +53,7 @@ function filesOf(source, { repo }) {
       skills_version: `konductor@${String(src.commit).slice(0, 8)}`, rules_sha256: rulesSha,
       scenarios: tasks.map((t, i) => ({ id: ids[i], title: t.title, target_section: t.section, prompt: t.prompt, rubric: t.rubric.map(([, text]) => text), why_skill_matters: t.why })) };
     const bk = { format_version: 1, skill, batch,
-      rules: Object.fromEntries(rules.map((r) => [r.id, { class: r.class, kept: r.class !== 'style', bucket: BUCKET[r.class] }])),
+      rules: Object.fromEntries(rules.map((r, i) => [r.id, { class: r.class, kept: keptOf(r, i), bucket: BUCKET[r.class] }])),
       scenarios: Object.fromEntries(tasks.map((t, i) => [ids[i], Object.fromEntries(t.rubric.map(([n], j) => [String(j + 1), { bucket: BUCKET[rules[n - 1]?.class] ?? 'value', rule_id: ruleId(skill, n) }]))])) };
     out.push([`tasks-${batch}.json`, tf, 'tasks', { skill, batch, rules: rulesFile }], [`tasks-${batch}.buckets.json`, bk, 'buckets', { rules: rulesFile, tasks: tf }]);
   }
@@ -94,4 +97,49 @@ function writeDraft({ source, repo, out = DRAFTS_DIR }) {
   return { dir, problems: verifyBaselines({ dir: out, skillsDir: path.join(repo, 'skills') }).problems };
 }
 
-module.exports = { DRAFTS_DIR, defaultSelection, filesOf, writeDraft };
+const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+const taskNumber = (id) => Number(id.slice(id.lastIndexOf('-') + 1));
+
+/**
+ * The source of an older frozen baseline folder (rules.json and tasks-<batch>.json with buckets, no `source`), for a
+ * re-freeze: the same rules in order, every task of each full batch (trim files are not read, D-370), each rubric
+ * item's rule number from its bucket, the writer models of the task files (`writerModels`, for the reviewer family
+ * check) and each rule's `kept` as that baseline chose it. Throws when a quote is not in today's SKILL.md or the
+ * batches disagree on `kept`. Free, writes nothing.
+ * @param {object} o
+ * @param {string} o.dir the baseline folder of one skill
+ * @param {string} o.skill the skill name
+ * @param {string} o.repo the repository whose skills/<skill>/SKILL.md is today's text
+ */
+function sourceFromBaseline({ dir, skill, repo }) {
+  const skillMd = f.normalizeForMatch(fs.readFileSync(path.join(repo, 'skills', skill, 'SKILL.md'), 'utf8'));
+  const old = readJson(path.join(dir, 'rules.json'));
+  const gone = old.rules.filter((r) => !skillMd.includes(f.normalizeForMatch(r.source_quote))).map((r) => r.id);
+  if (gone.length) throw new Error(`${skill}: rules ${gone.join(', ')} quote text not in today's SKILL.md; rewrite them first`);
+  const numberOf = new Map(old.rules.map((r, i) => [r.id, i + 1]));
+  const batchNames = fs.readdirSync(dir).map((n) => /^tasks-(.+)\.json$/.exec(n)?.[1]).filter((b) => b && !b.endsWith('.buckets')).sort();
+  const kept = {};
+  const batches = {};
+  const models = new Set();
+  let generatedAt = '';
+  for (const batch of batchNames) {
+    const tf = readJson(path.join(dir, `tasks-${batch}.json`));
+    const bk = readJson(path.join(dir, `tasks-${batch}.buckets.json`));
+    models.add(tf.model);
+    if (tf.generated_at > generatedAt) generatedAt = tf.generated_at;
+    for (const [id, r] of Object.entries(bk.rules)) {
+      const n = String(numberOf.get(id));
+      if (n in kept && kept[n] !== r.kept) throw new Error(`${skill}: rule ${id} kept differs between batches`);
+      kept[n] = r.kept;
+    }
+    batches[batch] = tf.scenarios.map((s) => {
+      const items = bk.scenarios[s.id];
+      return { n: taskNumber(s.id), title: s.title, section: s.target_section, prompt: s.prompt, why: s.why_skill_matters,
+        rubric: s.rubric.map((text, j) => [numberOf.get(items[String(j + 1)].rule_id), text]) };
+    });
+  }
+  return { skill, request_context: old.request_context, writtenBy: [...models].join(', '), writerModels: [...models], generatedAt,
+    rules: old.rules.map((r) => ({ q: r.source_quote, c: r.class, o: r.outcome, w: r.why ?? '', h: r.scenario_hint })), kept, batches };
+}
+
+module.exports = { DRAFTS_DIR, defaultSelection, filesOf, writeDraft, sourceFromBaseline };

@@ -1,0 +1,640 @@
+{
+  "skill": "kiro-requirements-generation",
+  "request_context": "A request to turn approved user stories for one feature into a requirements document that a design and build team can work from, with testable acceptance criteria.",
+  "writtenBy": "claude-sonnet-5-5, hand-authored-outcome",
+  "writerModels": [
+    "claude-sonnet-5-5",
+    "hand-authored-outcome"
+  ],
+  "generatedAt": "2026-11-09T04:08:48.838Z",
+  "rules": [
+    {
+      "q": "No vague terms without measurable values",
+      "c": "useful",
+      "o": "Vague qualities such as fast, many or secure are replaced with measurable values (a time, a count, a status code), and any value the source stories did not supply is marked as an assumption to confirm.",
+      "w": "A criterion without a number cannot be tested, and an invented number looks like a commitment.",
+      "h": "The user stories say things like 'the page should load fast' and 'support many users'."
+    },
+    {
+      "q": "Add edge case criteria that may not be in the original stories (error handling, boundary conditions, concurrent access)",
+      "c": "useful",
+      "o": "Beyond the happy path in the stories, the requirements cover relevant failure cases and boundaries, such as invalid input, empty states and simultaneous changes to the same item.",
+      "w": "Stories usually describe success; the build team still has to decide the rest.",
+      "h": "The stories describe only the successful flow of creating and editing records."
+    },
+    {
+      "q": "Missing error/failure scenarios for a requirement that involves external calls or user input",
+      "c": "useful",
+      "o": "Every requirement that takes user input or calls an outside service also states what the system does when the input is invalid or the outside service fails.",
+      "w": "Unspecified failure behaviour gets decided ad hoc during implementation.",
+      "h": "A story where users upload a file that is then sent to a third-party scanning service."
+    },
+    {
+      "q": "Preserve the original user story statement",
+      "c": "useful",
+      "o": "The original who, what and why of each user story is kept with its requirement, not rewritten or dropped.",
+      "w": "Readers can see the intent behind each requirement and check it against the source.",
+      "h": "Several approved stories are supplied, each written as a role, a wanted capability and a benefit."
+    },
+    {
+      "q": "Each requirement maps to one user story",
+      "c": "useful",
+      "o": "Each requirement traces back to one source story, and every in-scope story ends up in some requirement.",
+      "w": "Traceability both ways shows what is covered and what was invented.",
+      "h": "Three to five stories are supplied and the user wants a complete requirements document."
+    },
+    {
+      "q": "filter to only those in scope for this invocation's feature before continuing",
+      "c": "useful",
+      "o": "When the supplied stories belong to several features, only the stories for the feature being specified are turned into requirements, and the others are left out or noted for separate documents.",
+      "w": "Mixing features makes the document unusable as a single source of truth for one design.",
+      "h": "The user pastes stories for two different features but asks for the requirements of one of them."
+    },
+    {
+      "q": "Acceptance criteria describe implementation details instead of observable behavior",
+      "c": "useful",
+      "o": "Criteria describe behaviour that an outside observer can see or test, not how it should be built internally (no choice of table, class or framework).",
+      "w": "Implementation choices belong in the design and constrain it too early here.",
+      "h": "The stories mention a specific database and queue technology in passing."
+    },
+    {
+      "q": "Untestable criteria — no measurable outcome or observable behavior",
+      "c": "generic",
+      "o": "Each criterion names a condition and an observable result, so a tester can say clearly whether it is met.",
+      "w": "Acceptance criteria exist to be checked.",
+      "h": "Any request to write requirements from user stories."
+    },
+    {
+      "q": "Every criterion MUST contain the keyword `SHALL`",
+      "c": "style",
+      "o": "Each acceptance criterion states the required behaviour as a firm obligation using the word 'shall'.",
+      "w": "",
+      "h": "Any request to write requirements from user stories."
+    },
+    {
+      "q": "Every criterion uses one of the 6 EARS patterns",
+      "c": "style",
+      "o": "Each criterion has a consistent shape: an optional leading condition (an event, a state, an option or a failure) followed by the required response.",
+      "w": "",
+      "h": "Any request to write requirements from user stories."
+    },
+    {
+      "q": "Directory names MUST be kebab-case",
+      "c": "style",
+      "o": "The requirements are saved in a per-feature location whose folder name is a short, lowercase, hyphen-separated name derived from the feature.",
+      "w": "",
+      "h": "The feature is called 'Network Monitoring Dashboard' and the user does not give a path."
+    },
+    {
+      "q": "2-4 sentence summary of the feature, its purpose, and the primary user persona it serves",
+      "c": "style",
+      "o": "The document opens with a few sentences on what the feature is for and who mainly uses it, and says which source stories it came from.",
+      "w": "",
+      "h": "Any request to write requirements from user stories."
+    }
+  ],
+  "kept": {
+    "1": true,
+    "2": true,
+    "3": true,
+    "4": true,
+    "5": true,
+    "6": true,
+    "7": true,
+    "8": true,
+    "9": true,
+    "10": true,
+    "11": true,
+    "12": true
+  },
+  "batches": {
+    "rules-c1": [
+      {
+        "n": 1,
+        "title": "Class waitlist with vague speed and load notes",
+        "section": "Step 6: Validate",
+        "prompt": "We're adding a waitlist to our fitness studio app and I need the requirements write-up for it before we start design. Approved stories below.\n\nStory 1: As a member, I want to join the waitlist for a class that is full, so that I get a spot if somebody cancels.\nGiven a class has no free spots, when I tap \"Join waitlist\", then I'm added to the waitlist.\n\nStory 2: As a member, I want to be notified when a spot opens up, so that I can claim it before someone else does.\nGiven I'm first on the waitlist, when another member cancels, then I get a push notification.\n\nNotes from the product call:\n- The schedule page should load fast, nobody likes waiting.\n- It needs to support many members at once, especially Monday 6pm when everyone books.\n- Notifications should go out quickly.\n\nPlease write it all up in full.",
+        "why": "The call notes contain three vague quality statements (fast, many, quickly) that must be turned into numbers and flagged as assumptions. The two stories only describe the happy path, so edge cases matter. The stories must also be preserved and the output needs an opening overview.",
+        "rubric": [
+          [
+            1,
+            "The \"load fast\", \"many members\" and \"quickly\" notes become concrete figures, such as a page load time limit, a number of simultaneous members at the Monday 6pm peak, and a notification delivery time."
+          ],
+          [
+            1,
+            "Figures that did not come from the stories or call notes are labelled as assumptions or proposals for the team to confirm, not presented as agreed facts."
+          ],
+          [
+            2,
+            "Covers cases the stories skip, for example a member joining a waitlist they are already on, a class that gets cancelled, or a notified member who does not claim the spot in time."
+          ],
+          [
+            4,
+            "Both member stories keep their original role, capability and benefit (joining the waitlist for a full class; claiming a freed spot before someone else) without being reworded into different goals."
+          ],
+          [
+            8,
+            "Criteria for the waitlist and notification each pair a clear condition with a result a tester can observe, such as the member appearing on the list or a notification arriving."
+          ],
+          [
+            12,
+            "The write-up starts with a short overview saying the waitlist feature is for studio members and that it comes from the two approved stories."
+          ]
+        ]
+      },
+      {
+        "n": 2,
+        "title": "Ebook lending with only happy-path stories",
+        "section": "Step 4: Convert Each Story to EARS",
+        "prompt": "Public library here, we're building ebook lending for our patron app. Can you turn these into proper requirements for the dev team? Three stories, all signed off.\n\n1. As a patron, I want to borrow an ebook with my library card, so that I can read it on my phone without visiting a branch.\nGiven I'm logged in and a copy is available, when I press Borrow, then the book appears in my loans for 21 days.\n\n2. As a patron, I want to renew a loan, so that I can finish a book I haven't completed.\nGiven I have a loan, when I press Renew, then the due date moves 14 days later.\n\n3. As a patron, I want to place a hold on a book that is out, so that I get it when it's returned.\nGiven all copies are on loan, when I press Place hold, then I'm added to the hold queue.\n\nThat's all the stories we have for now. We license a fixed number of copies per title, so two people can end up wanting the last copy.",
+        "why": "Three stories describe only successful flows, and the user mentions a shared-copy scenario. A good answer adds failure, boundary and concurrency cases while mapping every story to a requirement and preserving the story text.",
+        "rubric": [
+          [
+            2,
+            "Covers failure and boundary cases not in the stories, such as two patrons borrowing the last licensed copy at the same moment, a patron who is not logged in, or a card that has expired."
+          ],
+          [
+            2,
+            "Addresses limits around renewal or holds, such as renewing when another patron has a hold, or placing a hold on a book already on loan to the same patron."
+          ],
+          [
+            5,
+            "The borrow, renew and hold stories each end up as their own requirement, and none of the three is missing."
+          ],
+          [
+            4,
+            "Each requirement keeps its story's patron wording: borrowing from the phone without a branch visit, finishing a book, getting a held title on return."
+          ],
+          [
+            8,
+            "The 21-day loan, 14-day extension and hold queue entry are stated as checkable results, not general phrases like \"handle loans properly\"."
+          ]
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Delivery address check against a geocoding vendor",
+        "section": "Quality Gate",
+        "prompt": "Need requirements written up for the \"schedule a delivery\" part of our furniture store checkout. Here's what product gave me, copy-pasted from the ticket:\n\nStory A: As a customer, I want to enter my delivery address and see if we deliver there, so that I don't pay for something that can't be shipped.\nGiven I am on the delivery step, when I submit my address, then I see the available delivery days.\n\nStory B: As a customer, I want to pick a delivery day and time window, so that I can be home when the sofa arrives.\nGiven delivery days are displayed, when I choose a window, then it is reserved for me and shown on my order summary.\n\nStory C: As a dispatcher, I want to see the day's confirmed deliveries grouped by zone, so that I can plan routes.\nGiven deliveries are confirmed, when I open the dispatch screen, then I see them grouped by zone.\n\nDev notes (ignore if not useful): addresses get validated against GeoLocate's API, saved into the `delivery_addresses` Postgres table, and the confirmed slot is pushed onto a RabbitMQ queue for the courier sync. GeoLocate allows around 5 requests a second on our plan.",
+        "why": "The stories look straightforward, but the dev notes mention a third-party address lookup and internal technology choices. A careful answer adds failure handling for the lookup and bad input and keeps storage and queue details out of the criteria, while still mapping all three stories.",
+        "rubric": [
+          [
+            3,
+            "The address-submission requirement states what happens when the address is invalid or incomplete, and what happens when the GeoLocate lookup fails, times out or is rate limited, with a customer-visible outcome."
+          ],
+          [
+            7,
+            "Criteria do not name Postgres, the `delivery_addresses` table or RabbitMQ; the behaviour is expressed as what a customer or dispatcher can observe."
+          ],
+          [
+            5,
+            "Stories A, B and C each produce one requirement, including the dispatcher grouping-by-zone story."
+          ],
+          [
+            3,
+            "The window-selection requirement covers the case where the chosen time window is no longer available or is taken by another customer when the customer confirms."
+          ],
+          [
+            8,
+            "Criteria give testable conditions and results, for example which message a customer sees for an undeliverable address, rather than just \"validate the address\"."
+          ]
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Invoice export picked out of a two-feature paste",
+        "section": "Step 2: Confirm Feature Scope",
+        "prompt": "I pasted our whole sprint's stories below but I only need the requirements write-up for Invoice Export right now. Calendar sync is a different team's thing and will get written up later. Also tell me where the file should live, we haven't picked a path.\n\nS1 (Invoice Export): As a bookkeeper, I want to export invoices for a date range as CSV, so that I can import them into our accounting package.\nGiven I'm on the invoices page, when I choose a range and press Export, then a CSV downloads.\n\nS2 (Calendar Sync): As a project manager, I want my project deadlines to appear in my Google Calendar, so that I don't miss them.\nGiven I've connected my calendar, when a deadline is created, then an event is added.\n\nS3 (Invoice Export): As a bookkeeper, I want to export invoices as PDFs in one zip file, so that I can email them to auditors.\nGiven I've selected invoices, when I press Download PDFs, then a zip is created.\n\nS4 (Calendar Sync): As a project manager, I want to disconnect my calendar, so that the app stops writing to it.\nGiven my calendar is connected, when I press Disconnect, then syncing stops.\n\nS5 (Invoice Export): As an account owner, I want a monthly export emailed automatically, so that I don't have to remember to run it.\nGiven monthly export is turned on, then the export is emailed on the 1st.",
+        "why": "The user mixes five stories from two features and asks for one. A good answer filters to Invoice Export, covers all three of its stories, adds edge cases, and picks a sensible folder name since none was given.",
+        "rubric": [
+          [
+            6,
+            "The calendar stories S2 and S4 are not turned into requirements for the invoice write-up; they are left out or only noted as belonging to a separate one."
+          ],
+          [
+            5,
+            "S1, S3 and S5 each become their own requirement, and all three are present."
+          ],
+          [
+            2,
+            "Adds cases the stories skip, such as a date range with no invoices, a very large range or selection, or a failed email delivery for the monthly export."
+          ],
+          [
+            8,
+            "Export criteria state checkable results, such as the file type delivered or the day of the month the email is sent."
+          ],
+          [
+            11,
+            "The proposed location is a folder whose name is lowercase and hyphen-separated and derived from the feature, such as invoice-export, with the file inside it."
+          ]
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Payroll reports from a rambling founder email",
+        "section": "Step 6: Validate",
+        "prompt": "Forwarding an email from our founder, Dana, about the payroll reports module. Can you turn it into proper requirements for the team? The two stories in it are approved.\n\n\"Hi all, so the thing we keep hearing from our small-business customers is that month-end is painful. Story one is basically: As an accountant, I want to generate a payroll summary report for a pay period, so that I can reconcile it against the bank statement. When I pick a pay period and hit Generate, they get a report with each employee's gross pay, deductions and net pay. Story two: As a business owner, I want to download that report as PDF or spreadsheet, so that I can share it with my advisor. If I pick a format and click Download, it should download in that format. Oh and a few things, I don't want to forget them: reports should come out in a reasonable time, we need to handle our bigger clients too since a few of them have lots of staff, and obviously it all needs to be secure because it's salary data. Also only people with the right access should see it. Thanks! Dana\"",
+        "why": "The requirements are buried in prose, with vague qualities (reasonable time, bigger clients, secure) mixed in near the end. A careful answer finds them, makes them measurable, flags the invented figures, adds failure and access cases, and keeps both stories.",
+        "rubric": [
+          [
+            1,
+            "\"Reasonable time\" and \"bigger clients with lots of staff\" are replaced with specific figures, such as a generation time limit and an employee count the report must handle."
+          ],
+          [
+            1,
+            "Those figures, and the meaning of \"secure\" for salary data, are marked as assumptions to confirm with Dana because the email gave no numbers."
+          ],
+          [
+            2,
+            "Covers cases beyond the happy path, such as a pay period with no payroll records, a user without access trying to open the report, or a failed generation of a large report."
+          ],
+          [
+            4,
+            "The accountant story (reconcile against the bank statement) and the owner story (share with an advisor) keep their roles and benefits."
+          ],
+          [
+            8,
+            "The access rule and the report contents (gross pay, deductions, net pay per employee) are stated so a tester can check them."
+          ]
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Lab equipment reservations",
+        "section": "Step 4: Convert Each Story to EARS",
+        "prompt": "University imaging lab. We're replacing the paper sign-up sheet for the confocal microscope and the plate reader with a booking tool. Please write requirements for the dev contractor from these approved stories:\n\n(1) As a researcher, I want to reserve an instrument for a time slot, so that nobody else is using it during my experiment.\nGiven the slot is free, when I submit a reservation, then it is confirmed.\n\n(2) As a researcher, I want to edit or cancel my reservation, so that other people can use the slot if my plans change.\nGiven I own a reservation, when I cancel it, then the slot becomes free.\n\n(3) As a lab manager, I want to block out slots for maintenance, so that nobody books an instrument while it's being serviced.\nGiven I'm a lab manager, when I create a maintenance block, then the slots are unavailable for booking.\n\nFor context, people often edit reservations while a colleague is booking the same instrument, and some experiments run overnight.",
+        "why": "The stories show only success. The user hints at concurrent edits and overnight runs, so the answer should add concurrency and boundary cases while keeping every story intact and separate.",
+        "rubric": [
+          [
+            2,
+            "Includes simultaneous-change cases, such as two researchers submitting the same slot at once, or a reservation being edited while another is being created for the same instrument."
+          ],
+          [
+            2,
+            "Includes boundary or conflict cases, such as a reservation spanning midnight, a booking overlapping a maintenance block, or a block created over an existing reservation."
+          ],
+          [
+            5,
+            "All three stories (reserve, edit/cancel, maintenance block) end up in requirements, with the manager story kept separate from the researcher stories."
+          ],
+          [
+            4,
+            "The researcher and lab manager roles and their stated benefits (no one else using the instrument; slot freed for others; no booking during service) are preserved."
+          ],
+          [
+            8,
+            "Each criterion names the condition and a visible result, such as the slot status or the message a researcher sees when a slot is taken."
+          ]
+        ]
+      },
+      {
+        "n": 7,
+        "title": "Smart thermostat schedules with tech asides",
+        "section": "Acceptance Criteria",
+        "prompt": "hey, can you write up the requirements for the weekly schedule feature on our smart thermostat? we're a tiny hardware startup so keep it practical. stories:\n\n- As a homeowner, I want to set a heating schedule per weekday, so that the house is warm when I wake up and I don't waste energy while I'm out.\n  Given I'm in the schedule screen, when I save a schedule, then the thermostat follows it.\n- As a homeowner, I want the thermostat to keep working when the wifi drops, so that I'm not cold because of my router.\n  Given the wifi is down, then the schedule keeps running.\n- As a homeowner, I want schedule changes from my phone to show up on the device quickly, so that I don't stand there waiting.\n  Given the phone app is connected, when I change a schedule, then the device updates.\n\nsome context from the firmware guys: schedules are stored in SQLite on the device and synced over MQTT with the cloud. the display should respond instantly and the device must run for a long time offline without issues.",
+        "why": "The firmware note mixes in implementation technologies and vague qualities (instantly, long time, quickly). The answer should keep technology out of the criteria, quantify the vague terms, flag guesses, and add edge cases.",
+        "rubric": [
+          [
+            7,
+            "Criteria do not mention SQLite or MQTT; storage and sync are described as visible behaviour such as the schedule persisting or the device showing the new schedule."
+          ],
+          [
+            1,
+            "\"Quickly\", \"instantly\" and \"a long time offline\" become numbers, for example a sync delay in seconds, a display response time and a number of days offline."
+          ],
+          [
+            1,
+            "Numbers not given by the user or the firmware team are flagged as proposals to confirm."
+          ],
+          [
+            2,
+            "Adds cases the stories skip, such as overlapping or conflicting schedule entries, the wifi returning with a changed schedule waiting in the cloud, or a power loss while saving."
+          ],
+          [
+            8,
+            "The offline requirement states what the thermostat does and what the homeowner can observe, so it is checkable."
+          ]
+        ]
+      },
+      {
+        "n": 8,
+        "title": "Ticket transfer with email provider, seat editor set aside",
+        "section": "Step 2: Confirm Feature Scope",
+        "prompt": "We run an events ticketing site. I want the requirements write-up for ticket transfers only. The seat map editor stories are for next quarter, so leave them for their own write-up. Everything below is approved.\n\nTransfer 1: As a ticket holder, I want to send a ticket to a friend by entering their email address, so that they can attend in my place.\nGiven I own a valid ticket, when I enter an email and confirm, then my friend gets an email with a link to claim it.\n\nTransfer 2: As a recipient, I want to claim a transferred ticket through the emailed link, so that the ticket is in my account.\nGiven I received the link, when I open it and log in, then the ticket is added to my account.\n\nTransfer 3: As a ticket holder, I want to cancel a transfer that hasn't been claimed, so that I can fix a wrong email address.\nGiven a transfer is pending, when I cancel it, then the ticket returns to me.\n\nSeat map 1: As an organiser, I want to drag seats onto a venue floor plan, so that I can build the layout quickly.\n\nSeat map 2: As an organiser, I want to mark seats as accessible, so that buyers can filter for them.\n\nEmails go out through our email provider (Mailroute). Sometimes it is slow or down.",
+        "why": "Stories for two features are pasted and one is requested. The transfer flow involves user-typed emails and an unreliable outside provider, so error handling needs explicit coverage, and every transfer story needs a requirement.",
+        "rubric": [
+          [
+            6,
+            "The two organiser seat map stories do not become requirements in this write-up; they are left out or noted as belonging to a separate one."
+          ],
+          [
+            3,
+            "The transfer requirement states what happens when the email address is invalid and when Mailroute fails or is slow, for example the holder is told, the ticket stays with the holder, and a retry occurs."
+          ],
+          [
+            3,
+            "The claim requirement states what happens with an expired, already claimed or cancelled link."
+          ],
+          [
+            5,
+            "Transfer 1, 2 and 3 each yield one requirement, and all three appear."
+          ],
+          [
+            8,
+            "Criteria give a checkable result, such as a specific message or ticket ownership state, rather than \"handle errors\"."
+          ]
+        ]
+      }
+    ],
+    "rules-v2": [
+      {
+        "n": 1,
+        "title": "Requirements for password reset by email",
+        "section": "Introduction",
+        "prompt": "Here are the four user stories we approved for account recovery. Please write the requirements for them so the design team can take over. Emails are sent through an outside email provider.\n\nStory 1\nAs a registered user who forgot my password, I want to request a reset link by email, so that I can get back into my account without calling support.\nDone when: I enter my email address on the sign-in page, an email with a reset link reaches me if there is an account for that address, and the link can be used one time.\n\nStory 2\nAs a registered user, I want the reset link to stop working after a while, so that an old email in my inbox cannot be used by someone else.\nDone when: a link that is too old is refused, and so is a link that was already used.\n\nStory 3\nAs a registered user, I want to choose a new password that is strong, so that my account stays safe.\nDone when: the new password is checked against our password rules, I type it twice, and I am signed in once it is saved.\n\nStory 4\nAs a support agent, I want to see when a reset was requested for a customer, so that I can tell whether a customer who says they never got an email really asked for one.\nDone when: the customer record shows the latest requests with date and time.",
+        "why": "Four short stories with vague words (\"after a while\", \"strong\", \"latest requests\") and an outside email provider. The requirements have to turn the vague words into numbers and say which are assumptions (r01), say what happens for an unknown address and a send failure (r03), keep each story's role, wish and benefit (r04) and keep one requirement per story with none dropped (r05).",
+        "rubric": [
+          [
+            1,
+            "Gives \"after a while\" a measurable lifetime for the reset link and marks that figure as an assumption to confirm, because the stories did not supply it."
+          ],
+          [
+            3,
+            "Says what happens and what the user is shown when the entered email address has no account, and when the email provider fails to send."
+          ],
+          [
+            4,
+            "Each requirement keeps its story's role, wish and benefit, for example the support agent's reason about a customer who says they never got an email."
+          ],
+          [
+            5,
+            "There is one requirement for each of the four stories; the support agent story is neither dropped nor merged into the others."
+          ],
+          [
+            8,
+            "Each criterion gives a tester something to observe, not a bare quality such as \"strong\", \"safe\" or \"easy\"."
+          ],
+          [
+            12,
+            "Opens with a few sentences on what the feature is for and who mainly uses it, and says it came from the four stories."
+          ]
+        ]
+      },
+      {
+        "n": 2,
+        "title": "Requirements for claim attachments with a virus scan",
+        "section": "Feature Naming",
+        "prompt": "We're adding attachments to claims in the policyholder portal. The stories below are approved. Please write the requirements for the design team. The feature is called claim attachments.\n\n1. As a policyholder, I want to attach photos and PDF files to my claim, so that the adjuster can see the damage without asking me to send emails.\nDone when: I choose one or more files, they upload, and they appear on my claim.\n\n2. As a policyholder, I want a clear sign that each file arrived, so that I don't upload it a second time.\nDone when: every file shows as received or as failed.\n\n3. As an adjuster, I want to open an attachment only after it has been checked for viruses, so that I don't put malware on my machine.\nDone when: the upload function stores a new file in a quarantine bucket, calls the outside virus scanning service with it, and moves it to the claims bucket only when the scanner says it is clean. The adjuster's screen reads only from the claims bucket.\n\n4. As a claims manager, I want to see how many files each claim has, so that I can spot claims with missing evidence.\nDone when: the claim list has a files column.\n\nThe scanner is run by a vendor and we call it over the internet. Policyholders use phones and laptops.",
+        "why": "A feature that takes uploads from users and depends on an outside scanner, with a story written partly as a build recipe (quarantine bucket, upload function). The requirements have to say what happens for a bad file and for a scanner failure (r03), add cases the stories leave out (r02), state the check-before-open rule as behaviour and not as buckets (r07) and keep each story's wording (r04).",
+        "rubric": [
+          [
+            3,
+            "Says what the policyholder sees when a file is of a type that is not accepted or is too large."
+          ],
+          [
+            3,
+            "Says what happens to the file, and what the policyholder and adjuster see, when the virus scanning service is unreachable or slow."
+          ],
+          [
+            2,
+            "Adds at least two cases the stories do not mention, such as choosing no file, two files with the same name, or a claim with no files."
+          ],
+          [
+            7,
+            "No criterion names a bucket, a function or other storage or code; the check-before-open rule is stated as what the adjuster can and cannot open."
+          ],
+          [
+            4,
+            "Each requirement keeps its story's role, wish and benefit, for example the adjuster's reason about malware."
+          ],
+          [
+            8,
+            "Each criterion pairs a condition with an observable result, so \"a clear sign\" becomes something that is shown."
+          ],
+          [
+            11,
+            "Says the requirements are saved in a per-feature folder whose name is short, lowercase and hyphen-separated, derived from \"claim attachments\"."
+          ]
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Requirements for appointment booking from a mixed backlog",
+        "section": "Step 2: Confirm Feature Scope",
+        "prompt": "This is the current backlog for the clinic app. Every story on it is approved. I need the requirements for appointment booking; the design team starts on that this week.\n\nB1 [Booking] As a patient, I want to see the free appointment slots for a doctor, so that I can pick a time that suits me.\nDone when: I choose a doctor and a date and I see the free slots.\n\nB2 [Booking] As a patient, I want to book a slot, so that the time is kept for me.\nDone when: I confirm a slot and I get a confirmation on screen and by email.\n\nB3 [Booking] As a patient, I want to cancel or move my appointment, so that the clinic can offer my slot to someone else.\nDone when: I can cancel or move it up to the day before.\n\nB4 [Booking] As a receptionist, I want to book an appointment for a patient who phones in, so that patients without the app can still use the clinic.\nDone when: I search for the patient and book a slot for them.\n\nB5 [Reminders] As a patient, I want a text message the day before my appointment, so that I do not forget it.\nDone when: the text goes out the day before.\n\nB6 [Payments] As a patient, I want to pay the consultation fee online, so that I do not need to pay at the desk.\nDone when: I pay by card and receive a receipt.\n\nB7 [Doctor view] As a doctor, I want to see my day's appointments in one list, so that I can prepare.\nDone when: the list shows time and patient name.",
+        "why": "A backlog of seven stories from four areas where only four belong to the feature, one of them (the receptionist) with a different role. The requirements have to leave the other areas out (r06), cover all four booking stories one to one (r05) with their wording (r04), and add the collision and empty cases the stories leave out (r02).",
+        "rubric": [
+          [
+            6,
+            "The reminder, payment and doctor view stories (B5, B6, B7) do not become requirements; they are left out or noted as belonging to separate documents."
+          ],
+          [
+            5,
+            "The four booking stories (B1 to B4) each end up in a requirement, and each requirement comes from one story."
+          ],
+          [
+            4,
+            "Each requirement keeps its story's role, wish and benefit, for example the receptionist's reason about patients without the app."
+          ],
+          [
+            2,
+            "Covers two patients trying to book the same slot at the same time, with a stated outcome for each."
+          ],
+          [
+            2,
+            "Covers a doctor and date with no free slots, and an attempt to cancel after the cut-off, with what the patient sees."
+          ],
+          [
+            8,
+            "Each criterion pairs a condition with an observable result."
+          ],
+          [
+            11,
+            "Says the requirements are saved in a per-feature folder whose name is short, lowercase and hyphen-separated, derived from \"appointment booking\"."
+          ]
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Requirements for an order status API from stories with build notes",
+        "section": "Step 4: Convert Each Story to EARS",
+        "prompt": "Partner developers will use a new order status API. Our product manager wrote the stories below and engineering added technical notes under each. Please turn them into the requirements for the design team.\n\n1. As a partner developer, I want to look up an order's status by its ID, so that I can tell my customers where their order is.\nDone when: GET /v1/orders/{id} returns the status from the Postgres table orders_v2, with the result cached in Redis, and the answer comes back fast.\n\n2. As a partner developer, I want to list my orders for a date range, so that I can reconcile my day.\nDone when: the query runs on the partner_id index of orders_v2 and returns many orders per page.\n\n3. As a partner developer, I want to be told when one of my orders changes status, so that I do not have to keep asking.\nDone when: a worker reads the order-status-changed Kafka topic and posts the change to the URL I registered.\n\n4. As a partner admin, I want my API key to be secure, so that nobody else can read my orders.\nDone when: keys are stored hashed with bcrypt and are sent in the X-Api-Key header on every request.",
+        "why": "Stories whose \"done when\" lines are build recipes (a Postgres table, Redis, a Kafka topic, bcrypt) and which use vague words (\"fast\", \"many\", \"secure\"). The requirements have to describe what a partner can see and not the build (r07), put numbers on the vague words (r01) and mark them as assumptions, keep one requirement per story (r05) and say what happens when the partner's URL fails (r03).",
+        "rubric": [
+          [
+            7,
+            "No criterion names a database, cache, message topic or hashing method; each describes what a partner can observe or a tester can check."
+          ],
+          [
+            1,
+            "Replaces \"fast\" in story 1 and \"many orders per page\" in story 2 with measurable values, such as a response time and a page size."
+          ],
+          [
+            1,
+            "Marks the values it introduced as assumptions to confirm, because the stories did not give them."
+          ],
+          [
+            5,
+            "There are four requirements, one per story, and none is dropped or merged."
+          ],
+          [
+            3,
+            "Says what the worker does when the partner's registered URL does not answer or refuses the change."
+          ],
+          [
+            8,
+            "Each criterion pairs a condition with an observable result, so \"secure\" becomes something that can be checked."
+          ],
+          [
+            10,
+            "Each criterion follows one shape: an optional leading condition, then the required response."
+          ]
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Requirements for message search with a stray story",
+        "section": "Step 6: Validate",
+        "prompt": "I need the requirements for message search in our team chat app. These are the stories we agreed in planning. Please write the requirements for the design team.\n\nS1 As a team member, I want to search past messages by keyword, so that I can find what was decided.\nDone when: results appear fast and the most relevant come first.\n\nS2 As a team member, I want to filter results by channel and by person, so that I can narrow down the many results I get.\nDone when: both filters can be used together.\n\nS3 As a team admin, I want search to respect private channels, so that confidential conversations stay secure.\nDone when: a member only finds messages from channels they belong to.\n\nS4 As a team member, I want to be notified quickly when someone mentions me, so that I can reply in time.\nDone when: a mention produces a notification on my phone.",
+        "why": "Three of the four stories are about search and one is about notifications; all four use vague words (\"fast\", \"many\", \"secure\", \"quickly\"). The requirements have to leave the notification story out (r06), turn the vague words into figures and mark the figures as assumptions to confirm (r01), and say what happens for an empty or oversized search text (r03).",
+        "rubric": [
+          [
+            1,
+            "Replaces \"fast\" in S1 and \"many results\" in S2 with measurable values, such as a response time and a result count."
+          ],
+          [
+            1,
+            "Marks every figure it chose as an assumption to confirm, because the stories supplied none."
+          ],
+          [
+            6,
+            "The mention notification story (S4) does not become a requirement of the search; it is left out or noted as belonging to a separate document."
+          ],
+          [
+            3,
+            "Says what the user sees when the search text is empty or too long."
+          ],
+          [
+            8,
+            "Each criterion pairs a condition with an observable result, so \"respect private channels\" becomes something that can be checked."
+          ],
+          [
+            9,
+            "Each criterion states the required behaviour as a firm obligation using the word \"shall\"."
+          ]
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Requirements for shared shopping lists from closely related stories",
+        "section": "Format Rules",
+        "prompt": "Please write the requirements for shared shopping lists in our grocery app. The first five stories are approved for this feature. The sixth came from the recipe work and was discussed in the same meeting.\n\n1. As a shopper, I want to add an item to my list, so that I remember to buy it.\nDone when: I type a name and it appears at the bottom of the list.\n\n2. As a shopper, I want to change the name or quantity of an item, so that the list stays correct.\nDone when: I edit the item and the change is saved.\n\n3. As a shopper, I want to remove an item, so that the list does not fill up with things I no longer need.\nDone when: I delete the item and it is gone.\n\n4. As a family member on a shared list, I want to tick off an item when I have bought it, so that nobody else buys it twice.\nDone when: a ticked item shows as bought for everyone on the list.\n\n5. As the owner of a list, I want to invite family members by email, so that we can shop from the same list.\nDone when: they get an invitation, accept it and see the list.\n\n6. As a shopper, I want recipe ideas based on what is on my list, so that I can plan meals.\nDone when: the list screen shows three recipes that use items from the list.\n\nFamily members use the list from their own phones, often at the same time.",
+        "why": "Three of the stories (add, change, remove) are so close that they invite one combined requirement, which breaks the one-story-per-requirement link and loses each story's own benefit. A sixth story belongs to the recipe work. The requirements have to keep each story as its own requirement (r05, r04), leave the recipe story out (r06), cover simultaneous editing by family members (r02) and invalid input (r03).",
+        "rubric": [
+          [
+            5,
+            "Each requirement comes from one story: adding, changing and removing an item are three separate requirements, not one combined requirement for managing items."
+          ],
+          [
+            4,
+            "Each requirement keeps the role, wish and benefit of its own story, so that the benefit of tick-off (\"nobody else buys it twice\") stays with the tick-off requirement."
+          ],
+          [
+            6,
+            "The recipe story (6) does not become a requirement of the shared list; it is left out or noted as belonging to a separate document."
+          ],
+          [
+            2,
+            "Covers two family members ticking off or editing the same item at the same moment, with a stated result."
+          ],
+          [
+            3,
+            "Says what happens when an item name is empty or when an invitation goes to an invalid email address."
+          ],
+          [
+            8,
+            "Each criterion pairs a condition with an observable result."
+          ],
+          [
+            12,
+            "Opens with a few sentences on what the feature is for and who mainly uses it, and says which stories it came from."
+          ]
+        ]
+      },
+      {
+        "n": 7,
+        "title": "Requirements for shift swaps between employees",
+        "section": "Quality Gate",
+        "prompt": "Our retail staff app needs shift swaps. These three stories are approved. Please write the requirements for the design team.\n\n1. As an employee, I want to ask a colleague to take one of my shifts, so that I can attend an appointment without losing pay.\nDone when: I choose one of my upcoming shifts and a colleague, and send the request.\n\n2. As an employee, I want to accept or decline a swap a colleague asks me for, so that I only take shifts I can work.\nDone when: I see the request, I answer it, and the person who asked is told my answer in good time.\n\n3. As a store manager, I want to approve or reject accepted swaps, so that the shop is never short of staff.\nDone when: I see the accepted swaps, I approve or reject each one, and an approved swap changes the roster entry for both people.",
+        "why": "Three happy-path stories with one vague phrase (\"in good time\"). The requirements have to add the clashes and empty states the stories skip (r02), give the vague phrase a figure and flag it as an assumption (r01), say what happens on bad input (r03) and keep one requirement per story (r05).",
+        "rubric": [
+          [
+            2,
+            "Adds cases the stories do not mention, such as the colleague already working at that time or two requests for the same shift at once, each with a stated outcome."
+          ],
+          [
+            2,
+            "Covers the empty cases: an employee with no upcoming shifts and a manager with no swaps waiting."
+          ],
+          [
+            1,
+            "Gives \"in good time\" a measurable time limit and marks that limit as an assumption to confirm."
+          ],
+          [
+            3,
+            "Says what happens when a request names a colleague who cannot be found or a shift that has already passed."
+          ],
+          [
+            5,
+            "There are three requirements, one for each story."
+          ],
+          [
+            8,
+            "Each criterion pairs a condition with an observable result."
+          ],
+          [
+            9,
+            "Each criterion states the required behaviour as a firm obligation using the word \"shall\"."
+          ]
+        ]
+      },
+      {
+        "n": 8,
+        "title": "Requirements for online returns with a payment provider",
+        "section": "Conversion Guidelines",
+        "prompt": "Here are the approved stories for online returns. The refund goes through our payment provider. Please write the requirements for the design team.\n\n1. As a customer, I want to start a return for an order I received, so that I do not have to phone the shop.\nDone when: I pick the order and the items, give a reason, and the return is created if the order is less than 30 days old.\n\n2. As a customer, I want a prepaid return label by email, so that sending the parcel costs me nothing.\nDone when: an email with the label as a PDF reaches me after I start a return.\n\n3. As a customer, I want to be refunded to my original payment method once the warehouse has received my parcel, so that I get my money back without asking.\nDone when: the returns service calls the payment provider's RefundAPI v2 with the original payment id and writes the result to the returns table.\n\n4. As a support agent, I want to allow a return after the 30 days for a customer, so that I can fix cases where the shop was at fault.\nDone when: I can open the order and approve a late return with a note.",
+        "why": "A returns flow with an outside payment provider, a time limit on input and one story that carries a build recipe (the provider's interface name, the returns table). The requirements have to cover the provider failure and the out-of-window input (r03), keep the build names out of the criteria (r07), keep each story's wording (r04) and one requirement per story (r05).",
+        "rubric": [
+          [
+            3,
+            "Says what happens to the refund, and what the customer is told, when the payment provider fails or times out."
+          ],
+          [
+            3,
+            "Says what happens when a customer starts a return for an order older than 30 days or for items that are not in the order."
+          ],
+          [
+            7,
+            "No criterion names the provider's interface or version, the returns table or the PDF format; each is stated as what a customer or tester can see."
+          ],
+          [
+            4,
+            "Each requirement keeps its story's role, wish and benefit, for example the support agent's reason about cases where the shop was at fault."
+          ],
+          [
+            5,
+            "There are four requirements, one per story, including the support agent's."
+          ],
+          [
+            8,
+            "Each criterion pairs a condition with an observable result."
+          ],
+          [
+            10,
+            "Each criterion follows one shape: an optional leading condition, then the required response."
+          ]
+        ]
+      }
+    ]
+  }
+}

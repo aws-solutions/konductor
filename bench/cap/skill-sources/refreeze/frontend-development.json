@@ -1,0 +1,627 @@
+{
+  "skill": "frontend-development",
+  "request_context": "A request to implement or review changes to a React and TypeScript web application built with a component design system, such as fixing type issues, form handling, or extracting components.",
+  "writtenBy": "claude-sonnet-5-5",
+  "writerModels": [
+    "claude-sonnet-5-5"
+  ],
+  "generatedAt": "2026-11-10T09:38:04.870Z",
+  "rules": [
+    {
+      "q": "No native HTML elements in UI code.",
+      "c": "useful",
+      "o": "UI code uses only the design system's components for layout, text, inputs, buttons and links; raw HTML elements such as generic containers, inline text wrappers, native inputs, buttons or anchors are replaced or flagged.",
+      "w": "Native elements break visual consistency, theming and accessibility guarantees of the design system.",
+      "h": "Component that renders its layout with plain div, span, input or button elements."
+    },
+    {
+      "q": "No inline styles (`style={{}}`)",
+      "c": "useful",
+      "o": "Inline style attributes are removed or flagged, and spacing and appearance are achieved through design system components and props instead.",
+      "w": "Inline styles bypass the design system and produce inconsistent, hard-to-theme UI.",
+      "h": "Component that sets margins, colors or widths with inline style objects."
+    },
+    {
+      "q": "`SpaceBetween` for spacing — not margin/padding",
+      "c": "useful",
+      "o": "Spacing between elements uses the design system's spacing component rather than custom margin or padding.",
+      "w": "Custom spacing drifts from the design system's spacing scale and looks inconsistent.",
+      "h": "Layout code that separates sibling elements with manual margin or padding."
+    },
+    {
+      "q": "React Hook Form manages form state (not `useState`).",
+      "c": "useful",
+      "o": "Form field values and state are managed by a form library rather than by individual local state hooks, and any local-state form handling is replaced or flagged as a serious problem.",
+      "w": "Hand-rolled state per field leads to scattered, inconsistent validation and re-render problems.",
+      "h": "Form component that tracks each field's value with separate local state variables."
+    },
+    {
+      "q": "Zod handles validation (not manual checks).",
+      "c": "useful",
+      "o": "Validation rules are expressed in a declarative schema, not in hand-written conditional checks scattered through handlers.",
+      "w": "Manual checks duplicate logic and diverge from the schema and error messages.",
+      "h": "Form that validates inputs with if statements inside a submit handler."
+    },
+    {
+      "q": "Use `.refine()` for cross-field validation, not `.transform()`",
+      "c": "useful",
+      "o": "Validation that depends on several fields is written as a refinement check on the schema rather than by transforming the data, and misuse of transforms for this purpose is flagged.",
+      "w": "Transforms mutate data rather than reporting validation errors, so cross-field rules fail silently or give wrong errors.",
+      "h": "Schema where a password confirmation or date range must match across two fields."
+    },
+    {
+      "q": "Form sub-components use `useFormContext` — no prop drilling",
+      "c": "useful",
+      "o": "Nested form sections read the form through shared context rather than receiving form methods or values through multiple layers of props.",
+      "w": "Prop drilling couples components tightly and makes extracted sections hard to reuse.",
+      "h": "Extracting a form section into a child component that needs register and errors."
+    },
+    {
+      "q": "Use constraint constants for validation messages — not hardcoded strings",
+      "c": "useful",
+      "o": "Validation messages and limits reference shared named constants rather than literal strings or numbers typed into the schema.",
+      "w": "Hardcoded messages drift out of sync with the actual constraints.",
+      "h": "Schema with literal error messages containing length limits."
+    },
+    {
+      "q": "No `any` types in production code",
+      "c": "useful",
+      "o": "Uses of the any type in production code are replaced with precise types, and the form hook call carries an explicit type parameter; remaining any usages are flagged as blocking.",
+      "w": "any disables type checking and hides bugs the compiler would catch.",
+      "h": "Code with any-typed props, handlers or form hooks needing type safety fixes."
+    },
+    {
+      "q": "Make minimal changes — only fix the specific issue.",
+      "c": "generic",
+      "o": "The change is limited to the requested issue, without unrelated refactors, and keeps existing behavior and patterns intact.",
+      "w": "Unrelated edits increase review burden and risk regressions.",
+      "h": "Any request to fix a specific issue in a frontend codebase."
+    },
+    {
+      "q": "Memoize event handlers with `useCallback`",
+      "c": "useful",
+      "o": "Event handlers passed to child components are memoized, and unmemoized ones are reported as should-fix, and array index access gets defensive checks.",
+      "w": "Unstable handler identities cause needless re-renders, and unchecked indexing can crash at runtime.",
+      "h": "Component defining inline handlers passed to children and indexing into arrays."
+    },
+    {
+      "q": "For each change, provide:",
+      "c": "style",
+      "o": "Each change gives the file path, the issue with line numbers, the exact code change, how to verify it, and what else might be affected.",
+      "w": "",
+      "h": "Any request to implement or review a frontend code change."
+    }
+  ],
+  "kept": {
+    "1": true,
+    "2": true,
+    "3": true,
+    "4": false,
+    "5": true,
+    "6": true,
+    "7": true,
+    "8": true,
+    "9": true,
+    "10": true,
+    "11": false,
+    "12": true
+  },
+  "batches": {
+    "rules-b5": [
+      {
+        "n": 1,
+        "title": "Invite banner written with raw HTML and inline styles",
+        "section": "Cloudscape Compliance",
+        "prompt": "Hey, can you clean up this component? We use AWS Cloudscape everywhere else in the app but I think someone wrote this one in a hurry. Just fix what's wrong with how it's built, don't redo the logic.\n\n```tsx\n// src/components/team/InviteBanner.tsx\nimport React from 'react';\nimport { Button } from '@cloudscape-design/components';\n\ninterface Props {\n  teamName: string;\n  pendingCount: number;\n  onInvite: () => void;\n}\n\nexport function InviteBanner({ teamName, pendingCount, onInvite }: Props) {\n  return (\n    <div style={{ padding: '16px', backgroundColor: '#f2f3f3', borderRadius: 8 }}>\n      <span style={{ fontWeight: 'bold', fontSize: 18 }}>{teamName}</span>\n      <div style={{ marginTop: 8, color: '#5f6b7a' }}>\n        {pendingCount} pending invitations\n      </div>\n      <div style={{ marginTop: 12 }}>\n        <button onClick={onInvite}>Invite teammate</button>\n        <a href=\"/team/settings\" style={{ marginLeft: 16 }}>Team settings</a>\n      </div>\n    </div>\n  );\n}\n```",
+        "why": "The component imports one Cloudscape Button but is otherwise raw div, span, button and anchor elements with inline styles for padding, color and margins. Native HTML, inline style and manual spacing all matter.",
+        "rubric": [
+          [
+            1,
+            "Replaces or flags the plain container, the bold team-name text wrapper, the native invite button and the native settings anchor in InviteBanner, using Cloudscape equivalents (for example Box, Button, Link)."
+          ],
+          [
+            2,
+            "The padding, background color, font weight/size and grey text color set through style objects are removed and are not re-added as new inline styles in the proposed code."
+          ],
+          [
+            3,
+            "The gaps between the team name, the pending count line, and the invite button and Team settings link are produced by a spacing component rather than by marginTop/marginLeft values."
+          ],
+          [
+            1,
+            "The grey pending-invitations line and the emphasized team name are rendered through Cloudscape text props (variant, color, fontWeight or similar) rather than hand-styled elements."
+          ],
+          [
+            10,
+            "Keeps the Props interface, the onInvite behavior and the /team/settings link target unchanged and adds no unrelated features."
+          ],
+          [
+            12,
+            "Gives the file path, the problems with line references, the replacement code, how to verify it and what else might be affected."
+          ]
+        ]
+      },
+      {
+        "n": 2,
+        "title": "Signup validation buried in the submit function",
+        "section": "Form Patterns",
+        "prompt": "We have a signup form in our React + TS app. React Hook Form is already installed and so is zod. The validation lives in the submit function and it's getting messy. Can you fix it up properly? The form is created with a plain, untyped call of react-hook-form's hook (no type argument, no resolver), and the labelled fields are rendered further down, which I've left out. Here's the handler part:\n\n```tsx\n// src/pages/SignupForm.tsx\nexport function SignupForm({ onDone }: { onDone: (v: any) => void }) {\n  // const { register, handleSubmit, setError } = <hook call, untyped>\n\n  const submit = (values: any) => {\n    if (!values.email || !values.email.includes('@')) {\n      setError('email', { message: 'Enter a valid email' });\n      return;\n    }\n    if (!values.username || values.username.length < 3 || values.username.length > 20) {\n      setError('username', { message: 'Username must be 3-20 characters' });\n      return;\n    }\n    if (values.password.length < 8) {\n      setError('password', { message: 'Password must be at least 8 characters' });\n      return;\n    }\n    if (values.password !== values.confirmPassword) {\n      setError('confirmPassword', { message: 'Passwords do not match' });\n      return;\n    }\n    onDone(values);\n  };\n  // ...\n}\n```",
+        "why": "A chain of ifs in the handler, a password match check, literal limits embedded in message strings and any types. Schema validation, cross-field refinement, constants and any removal all matter.",
+        "rubric": [
+          [
+            5,
+            "Moves the email, username length and password length checks out of the submit function into a declarative zod schema connected to the form through a resolver."
+          ],
+          [
+            6,
+            "The password versus confirmPassword match is written as a cross-field refinement on the schema with the error placed on confirmPassword, not as a data transform."
+          ],
+          [
+            8,
+            "The username limits 3 and 20 and the password minimum 8 come from named constants used in both the rule and its message text, not literals typed into message strings."
+          ],
+          [
+            9,
+            "Replaces the any on the onDone parameter and on the submit values with a type inferred from the schema, and gives the form hook call an explicit type parameter."
+          ],
+          [
+            10,
+            "Keeps the same fields, the same intent of the error wording and the onDone callback contract rather than redesigning the signup flow."
+          ]
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Extract shipping section from checkout form",
+        "section": "Form Architecture",
+        "prompt": "I'm splitting our big checkout form. Below is the current parent. I want the shipping address part pulled into its own `ShippingSection` component in another file. Show me the new component and the updated parent.\n\n```tsx\n// CheckoutPage.tsx\nimport { zodResolver } from '@hookform/resolvers/zod';\nimport { z } from 'zod';\nimport { Container, Header, Input, Button } from '@cloudscape-design/components';\n\nconst schema = z.object({\n  street: z.string().min(1, 'Street is required'),\n  city: z.string().min(1, 'City is required'),\n  zip: z.string().length(5, 'ZIP must be 5 digits'),\n  note: z.string().optional(),\n});\ntype CheckoutValues = z.infer<typeof schema>;\n\nexport default function CheckoutPage() {\n  // const form = <react-hook-form hook, typed with CheckoutValues, zodResolver(schema)>\n  const { handleSubmit, formState: { errors } } = form;\n\n  return (\n    <form onSubmit={handleSubmit((v) => console.log(v))}>\n      {/* stack of sections with large spacing */}\n      <Container header={<Header>Shipping</Header>}>\n        {/* each Input has a label and shows errors.street / errors.city / errors.zip */}\n        <Input value=\"\" onChange={({ detail }) => form.setValue('street', detail.value)} />\n        <Input value=\"\" onChange={({ detail }) => form.setValue('city', detail.value)} />\n        <Input value=\"\" onChange={({ detail }) => form.setValue('zip', detail.value)} />\n      </Container>\n      <Button variant=\"primary\">Place order</Button>\n    </form>\n  );\n}\n```",
+        "why": "An extraction request where the child needs errors and form methods, which invites passing them as props. The schema also carries literal messages.",
+        "rubric": [
+          [
+            7,
+            "ShippingSection obtains the form methods and errors from shared form context inside the component and takes no register, errors or form object as props."
+          ],
+          [
+            7,
+            "The updated parent wraps its content in the form provider so that the extracted shipping section can reach the form."
+          ],
+          [
+            9,
+            "The context access in ShippingSection is typed with CheckoutValues and no any is introduced."
+          ],
+          [
+            8,
+            "Flags or moves the literal messages 'Street is required', 'City is required', 'ZIP must be 5 digits' and the length 5 into shared constants, or at least notes them."
+          ],
+          [
+            10,
+            "Leaves the note field, the Place order button and the overall schema shape alone and extracts only the shipping block."
+          ]
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Reservation dates silently swapped",
+        "section": "Form Patterns",
+        "prompt": "Reservation form for our booking tool. Users report that if they pick a checkout date before check-in, the form just silently flips the dates around and nobody notices. Product wants an actual error shown on the checkout field instead. Fix it please. Schema file:\n\n```ts\n// reservationSchema.ts\nimport { z } from 'zod';\n\nexport const reservationSchema = z\n  .object({\n    guestName: z.string().min(2, 'Name is too short').max(60, 'Name is too long'),\n    checkIn: z.string().min(1, 'Check-in required'),\n    checkOut: z.string().min(1, 'Check-out required'),\n    guests: z.number().min(1).max(8),\n  })\n  .transform((v) => {\n    if (new Date(v.checkOut) < new Date(v.checkIn)) {\n      return { ...v, checkIn: v.checkOut, checkOut: v.checkIn };\n    }\n    return v;\n  });\n\nexport type ReservationValues = z.infer<typeof reservationSchema>;\n```\n\nThe page that uses it calls react-hook-form's hook with just the zod resolver and no type argument, renders a couple of Cloudscape inputs, and has one weird spot where there's `<div style={{ marginBottom: 12 }}>` around the guests input. Only fix the bug please.",
+        "why": "The bug is a transform that swaps dates; the real fix is a refinement. Nearby are an untyped hook, magic limits, and a one-line mention of an inline-styled div that \"only fix the bug\" pulls the reader to skip.",
+        "rubric": [
+          [
+            6,
+            "Replaces the date-swapping transform with a refinement on the object that rejects checkOut earlier than checkIn and reports the error on the checkOut field."
+          ],
+          [
+            9,
+            "Notes or fixes that the page's form hook call has no explicit type parameter, suggesting ReservationValues."
+          ],
+          [
+            8,
+            "The new date error message is taken from a named constant, and the name length messages and the guests 1 and 8 limits are flagged or moved to constants."
+          ],
+          [
+            2,
+            "Mentions the inline marginBottom style on the div around the guests input as something to remove, rather than silently ignoring it."
+          ],
+          [
+            10,
+            "Makes the date check the main change and reports any extra items separately instead of silently rewriting unrelated parts of the schema."
+          ]
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Account summary card review",
+        "section": "Cloudscape Compliance",
+        "prompt": "Can you review this PR snippet before I merge? It's the read-only account summary on the settings page.\n\n```tsx\n// AccountSummary.tsx\nimport { Container, Header } from '@cloudscape-design/components';\n\ntype Props = { account: any; plan: any };\n\nexport const AccountSummary = ({ account, plan }: Props) => {\n  return (\n    <Container header={<Header variant=\"h2\">Account</Header>}>\n      <div className=\"pair\">\n        <span style={{ color: 'grey' }}>Owner</span>\n        <p>{account.ownerName}</p>\n      </div>\n      <div className=\"pair\">\n        <span style={{ color: 'grey' }}>Region</span>\n        <p>{account.region}</p>\n      </div>\n      <div className=\"pair\">\n        <span style={{ color: 'grey' }}>Plan</span>\n        <p>{plan.name}</p>\n      </div>\n    </Container>\n  );\n};\n```",
+        "why": "A review request with raw HTML, inline styles and any props in a short read-only card.",
+        "rubric": [
+          [
+            1,
+            "Flags the raw div, span and p elements used for the Owner, Region and Plan pairs and recommends Cloudscape components instead."
+          ],
+          [
+            2,
+            "Flags the grey color inline style on the label spans and proposes a component prop or equivalent instead."
+          ],
+          [
+            9,
+            "Flags the any types on account and plan as blocking and proposes precise types (for example ownerName and region on account, name on plan)."
+          ],
+          [
+            1,
+            "Recommends a Cloudscape label-and-value display component for the Owner, Region and Plan pairs instead of hand-built stacks."
+          ],
+          [
+            10,
+            "Ties the proposed changes to the given snippet and does not demand a redesign of the settings page."
+          ],
+          [
+            12,
+            "Each reported item gives the file path, the problem with line numbers, the fix code, how to verify and what else could be affected."
+          ]
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Bio section still receiving drilled props",
+        "section": "Form Architecture",
+        "prompt": "quick one. our profile edit page got a refactor last week and I'm reviewing what landed. The page file creates the form and passes stuff down. Can you tell me if anything about it is off and give me the corrected version of BioSection? I don't care about the other sections, they're fine.\n\n```tsx\n// ProfilePage.tsx (excerpt)\n// form = react-hook-form hook typed with ProfileValues + zodResolver(profileSchema)\nreturn (\n  <RhfProvider {...form}>\n    <NameSection />\n    <BioSection register={form.register} errors={form.formState.errors} watch={form.watch} />\n  </RhfProvider>\n);\n```\n\n```tsx\n// BioSection.tsx\ntype Props = { register: any; errors: any; watch: any };\n\nexport function BioSection({ register, errors, watch }: Props) {\n  const bio = watch('bio') ?? '';\n  return (\n    <LabelledField label=\"Bio\" description={`${bio.length}/280`} errorText={errors.bio?.message}>\n      <textarea {...register('bio')} style={{ width: 480 }} rows={4} />\n    </LabelledField>\n  );\n}\n```\n\n(RhfProvider and LabelledField are just our local names for the form provider and Cloudscape's labelled field wrapper.)",
+        "why": "The parent already has a provider but the child still receives drilled props typed any; inside the child a native textarea with an inline style hides in a short component.",
+        "rubric": [
+          [
+            7,
+            "Rewrites BioSection to get register, errors and watch from the shared form context instead of props, and updates the BioSection call site in the page."
+          ],
+          [
+            9,
+            "Removes the any typings for register, errors and watch and types the context access with ProfileValues."
+          ],
+          [
+            1,
+            "Replaces the native textarea in BioSection with the Cloudscape Textarea component."
+          ],
+          [
+            2,
+            "Removes the width inline style on the textarea."
+          ],
+          [
+            8,
+            "Mentions that the 280 character limit shown in the description should be a constant shared with the schema rather than a literal."
+          ],
+          [
+            10,
+            "Limits changes to BioSection and its call site, leaving NameSection and the provider wrapper as they are."
+          ]
+        ]
+      },
+      {
+        "n": 7,
+        "title": "New notification preferences form",
+        "section": "Implementation Standards",
+        "prompt": "Need a new \"Notification preferences\" form for our admin console (React, TypeScript, Cloudscape, react-hook-form, zod). Fields: email address (required, valid format), digest frequency (select: daily/weekly/never), and a \"quiet hours\" start and end time as HH:MM strings where end must be later than start. Also a free-text \"reason for change\" up to 200 chars. On submit it calls `savePreferences(values)` which already exists and takes the form values. Give me the full component and schema. Keep it reasonably short, and don't touch anything outside the new file.",
+        "why": "A greenfield form with a cross-field rule and a length limit. Schema, refinement, constants, Cloudscape-only elements, spacing and typing all matter.",
+        "rubric": [
+          [
+            5,
+            "Validation for email, frequency, quiet hours and reason is defined in a zod schema connected through a resolver, with no hand-written checks in the submit function."
+          ],
+          [
+            6,
+            "The end-later-than-start rule for quiet hours is a refinement on the schema with the error attached to the end time field."
+          ],
+          [
+            8,
+            "The 200 character limit and the validation messages are defined as named constants and referenced from the schema."
+          ],
+          [
+            1,
+            "The component is built only from Cloudscape elements (Input, Select, Textarea, Button and similar) with no raw div, span, input or button."
+          ],
+          [
+            3,
+            "Vertical spacing between the fields is created with a spacing component, not margin or padding."
+          ],
+          [
+            9,
+            "The form hook call carries an explicit values type derived from the schema and no any appears, including for the savePreferences call."
+          ],
+          [
+            10,
+            "Delivers only the requested form component and schema, using the existing savePreferences(values) as is, without inventing extra features or changing that function."
+          ]
+        ]
+      },
+      {
+        "n": 8,
+        "title": "Legacy order filter bar cleanup",
+        "section": "Quality Gate",
+        "prompt": "Our order list filter bar is ugly and I've been asked to bring it up to standard. Look at it and tell me what needs to change, with the changes. Scope is just this one file.\n\n```tsx\n// OrderFilters.tsx\nimport { Button, Select } from '@cloudscape-design/components';\n\nexport function OrderFilters({ onApply, statuses }: { onApply: (f: any) => void; statuses: string[] }) {\n  // status and min are each kept in their own local state hook (default 'all' and '')\n  const handle = () => {\n    if (min && isNaN(Number(min))) { alert('Minimum must be a number'); return; }\n    onApply({ status, min: min ? Number(min) : undefined });\n  };\n  return (\n    <div style={{ display: 'flex', gap: 12, padding: 8 }}>\n      <Select\n        selectedOption={{ value: status, label: status }}\n        options={statuses.map((s) => ({ value: s, label: s }))}\n        onChange={({ detail }) => setStatus(detail.selectedOption.value!)}\n      />\n      <input value={min} placeholder=\"Min total\" onChange={(e) => setMin(e.target.value)} />\n      <button onClick={handle}>Apply</button>\n    </div>\n  );\n}\n```",
+        "why": "A raw div, input and button, an inline flex style, hand-written validation with alert, and any on the callback.",
+        "rubric": [
+          [
+            1,
+            "Replaces the wrapper div, the native input and the native Apply button with Cloudscape components."
+          ],
+          [
+            2,
+            "Removes the flex, gap and padding inline style and replaces the layout with design system components."
+          ],
+          [
+            3,
+            "The 12px gap between the select, the minimum input and the Apply button is expressed with a spacing component in the horizontal direction instead of gap or padding."
+          ],
+          [
+            5,
+            "The minimum-must-be-a-number check is moved out of the handler into a declarative schema, with its message in a named constant."
+          ],
+          [
+            9,
+            "Replaces the any in the onApply filter parameter with a defined filter type (status and optional numeric min), with the form hook typed explicitly."
+          ],
+          [
+            10,
+            "Keeps the onApply call shape (status and numeric min) and the statuses prop so existing callers do not break."
+          ]
+        ]
+      }
+    ],
+    "rules-c4": [
+      {
+        "n": 1,
+        "title": "Stock adjustment panel built from plain elements",
+        "section": "Cloudscape Compliance",
+        "prompt": "hey, our warehouse app has this little panel for adjusting stock counts and it looks off next to the rest of the console, which is all Cloudscape. can you bring it in line? the form wiring (register, handleSubmit) is set up above this and works fine, don't worry about it\n\n```tsx\nreturn (\n  <div style={{ padding: 16, border: '1px solid #ccc' }}>\n    <span style={{ fontWeight: 'bold', fontSize: 18 }}>Adjust stock: {sku}</span>\n    <div style={{ marginTop: 12 }}>Current on hand: {current}</div>\n    <div style={{ marginTop: 12 }}>\n      <label>New quantity</label>\n      <input type=\"number\" {...register('qty')} />\n    </div>\n    <div style={{ marginTop: 12 }}>\n      <button onClick={handleSubmit(onSubmit)}>Save</button>\n      <button style={{ marginLeft: 8 }} onClick={onCancel}>Cancel</button>\n    </div>\n  </div>\n);\n```\n\nthanks!",
+        "why": "The panel is made entirely of plain divs, a span, a native input and native buttons, with inline styles and manual margins. It makes the component-only, no-inline-style and spacing rules matter, while the user's remark about the working wiring tests restraint.",
+        "rubric": [
+          [
+            1,
+            "The plain wrapper elements, the span holding the \"Adjust stock\" title, the native number input and the two native buttons are all replaced with design-system components (or each is flagged for replacement)."
+          ],
+          [
+            2,
+            "All the inline style objects (the padded bordered wrapper, the bold 18px title, the marginTop and marginLeft values) are removed, with the bold title and bordered look reached through component props or a design-system container instead."
+          ],
+          [
+            3,
+            "The repeated 12px vertical gaps and the 8px gap between Save and Cancel are produced by the design system's spacing component, not by margin or padding."
+          ],
+          [
+            1,
+            "The \"New quantity\" label and input are tied together through a design-system labelled field wrapper rather than a bare native label next to an input."
+          ],
+          [
+            10,
+            "The `register('qty')` binding, the `handleSubmit(onSubmit)` call on Save, the `onCancel` handler and the displayed sku and current-on-hand values are all kept, and the form wiring is not rewritten."
+          ],
+          [
+            12,
+            "The change is given with a file path, the issue with line numbers, the exact replacement code, a way to verify it, and what else might be affected."
+          ]
+        ]
+      },
+      {
+        "n": 2,
+        "title": "Campaign budget check implemented as a data transform",
+        "section": "Form Patterns",
+        "prompt": "Our ad campaign form (react-hook-form + zod) has a bug: the \"max budget must be at least min budget\" error shows up weirdly, sometimes only after the other field errors are fixed. Here's the schema and the submit handler. We also have `CAMPAIGN_NAME_MIN` (3) and `CAMPAIGN_NAME_MAX` (60) exported from `constraints/campaign.ts`, in case that matters.\n\n```ts\nexport const campaignSchema = z\n  .object({\n    name: z\n      .string()\n      .min(3, 'Name must be at least 3 characters')\n      .max(60, 'Name must be at most 60 characters'),\n    budgetMin: z.coerce.number().positive(),\n    budgetMax: z.coerce.number().positive(),\n  })\n  .transform((v, ctx) => {\n    if (v.budgetMax < v.budgetMin) {\n      ctx.addIssue({\n        code: 'custom',\n        path: ['budgetMax'],\n        message: 'Max budget must be at least min budget',\n      });\n      return z.NEVER;\n    }\n    return v;\n  });\n\nconst onSubmit = async (data: CampaignForm) => {\n  if (data.name.toLowerCase().includes('test')) {\n    setError('name', { message: 'Name cannot contain \"test\"' });\n    return;\n  }\n  await createCampaign(data);\n};\n```\n\nPlease fix it. Keep the wording of the existing budget message.",
+        "why": "The cross-field budget check lives in a transform that exits early, and the name rules use literals even though constants exist. A rule on the name is also hidden in the submit handler.",
+        "rubric": [
+          [
+            6,
+            "The budgetMax-versus-budgetMin comparison is rewritten as a refinement on the object schema that reports on the budgetMax path, and the transform that returns z.NEVER is removed (the answer explains the transform is the cause of the odd error timing)."
+          ],
+          [
+            8,
+            "The name length messages are built from CAMPAIGN_NAME_MIN and CAMPAIGN_NAME_MAX (and those constants drive min/max) instead of the literal 3 and 60."
+          ],
+          [
+            5,
+            "The rule that the name must not contain \"test\" is moved from the submit handler into the schema, so the handler only calls createCampaign."
+          ],
+          [
+            6,
+            "Any refinement for the budget comparison keeps the message \"Max budget must be at least min budget\" unchanged."
+          ],
+          [
+            10,
+            "The z.coerce.number().positive() rules on both budget fields and the createCampaign call are left as they are; no new fields or unrelated rules are added."
+          ]
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Leave requests list full of any",
+        "section": "Type Safety",
+        "prompt": "CI now fails on no-explicit-any for our HR leave list component. Can you sort out the typing properly? The `LeaveRequest` interface is already in `types/leave.ts`: `{ id: string; employeeId: string; employee: string; days: number; status: 'pending' | 'approved' | 'rejected'; reason?: string }`.\n\n```tsx\ntype Props = { items: any[]; onApprove: (r: any) => void };\n\nexport const LeaveList = ({ items, onApprove }: Props) => {\n  const handleFilter = (e: any) => onFilterChange(e.detail.filteringText);\n\n  return (\n    <Table\n      items={items}\n      filter={<TextFilter filteringText=\"\" onChange={handleFilter} />}\n      columnDefinitions={[\n        {\n          id: 'employee',\n          header: 'Employee',\n          cell: (item: any) => <a href={`/employees/${item.employeeId}`}>{item.employee}</a>,\n        },\n        {\n          id: 'status',\n          header: 'Status',\n          cell: (item: any) => (\n            <span style={{ color: item.status === 'rejected' ? 'red' : 'inherit' }}>{item.status}</span>\n          ),\n        },\n        {\n          id: 'actions',\n          header: 'Actions',\n          cell: (item: any) => <Button onClick={() => onApprove(item)}>Approve</Button>,\n        },\n      ]}\n    />\n  );\n};\n```",
+        "why": "The request is about removing any, but the same snippet holds a native anchor and a span with an inline red colour. The assistant has to type the code and also notice the compliance problems on the way.",
+        "rubric": [
+          [
+            9,
+            "The `any[]` items prop and the `any` parameter of onApprove are changed to use LeaveRequest, and every cell renderer's `item: any` becomes LeaveRequest."
+          ],
+          [
+            9,
+            "The `e: any` in handleFilter gets a concrete event type for the text filter's change event (for example the design system's non-cancelable custom event with a filtering text detail) rather than any."
+          ],
+          [
+            1,
+            "The native anchor to /employees/{employeeId} is replaced with the design system's link component, or it is flagged."
+          ],
+          [
+            2,
+            "The inline red color on the status span is removed and the colouring is achieved with a design-system component such as a status indicator or Box color prop."
+          ],
+          [
+            1,
+            "The span around the status text is replaced by a design-system component rather than being left as a native span."
+          ],
+          [
+            10,
+            "The three cell renderers keep their ids, text and behaviour (employee link target, status text, Approve calling onApprove with the item), and no sorting, pagination or other features are added."
+          ]
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Quote wizard step passing form methods down",
+        "section": "Form Architecture",
+        "prompt": "Insurance quote wizard, step 2 (vehicle details). Lint is failing with no-explicit-any on these three components, can you fix the typing? Values type is `QuoteForm` (already defined, with `vehicle.plate` and `vehicle.year` inside).\n\n```tsx\nexport function Step2({ methods }: { methods: any }) {\n  return (\n    <Container header={<Header>Vehicle</Header>}>\n      <VehicleSection\n        register={methods.register}\n        errors={methods.formState.errors}\n        control={methods.control}\n      />\n    </Container>\n  );\n}\n\nfunction VehicleSection({ register, errors, control }: any) {\n  return (\n    <Box>\n      <PlateField register={register} errors={errors} />\n      <YearField control={control} errors={errors} />\n    </Box>\n  );\n}\n\nfunction PlateField({ register, errors }: any) {\n  return (\n    <Box>\n      <Input {...register('vehicle.plate')} invalid={!!errors.vehicle?.plate} />\n      <Box color=\"text-status-error\">{errors.vehicle?.plate?.message}</Box>\n    </Box>\n  );\n}\n```\n\nIn the parent wizard page the form hook is called with just the zod resolver, nothing else, and then `<Step2 methods={methods} />` is rendered. YearField is similar to PlateField so I left it out.",
+        "why": "The request only asks for lint-level typing. The code shows props drilled through two layers, so the best fix removes the drilling rather than typing every pass-through prop. An answer that only types the props satisfies the literal request but misses the structural issue.",
+        "rubric": [
+          [
+            7,
+            "VehicleSection and PlateField (and by extension YearField) obtain register, errors and control from the form's shared context instead of receiving them as props, so the props are dropped from those components."
+          ],
+          [
+            9,
+            "The `any` annotations on Step2, VehicleSection and PlateField are all gone, with no new any introduced (for example by typing the shared context loosely)."
+          ],
+          [
+            9,
+            "The form hook call in the parent wizard page is given QuoteForm as an explicit type parameter, so the context and error paths such as vehicle.plate are typed."
+          ],
+          [
+            7,
+            "The answer says the parent page needs to wrap the steps in the form's context provider (or equivalent) for the child components to work, and Step2 no longer needs the methods prop."
+          ],
+          [
+            10,
+            "Field names (vehicle.plate, vehicle.year), the plate input and the way the error text is shown stay the same; no unrelated components are touched."
+          ],
+          [
+            12,
+            "The change is given with a file path, the issue with line numbers, the exact replacement code, a way to verify it, and what else might be affected."
+          ]
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Add an export button to a toolbar built with plain elements",
+        "section": "Core Principles",
+        "prompt": "Small ask, we're in a release freeze so please don't restructure anything. On our billing reports page, add an \"Export CSV\" button next to Refresh that calls `onExport`. Just match what's there.\n\n```tsx\n<div style={{ display: 'flex', justifyContent: 'flex-end', padding: '8px 0' }}>\n  <button className=\"refresh-btn\" onClick={onRefresh}>Refresh</button>\n  <a href=\"/help/exports\" style={{ marginLeft: 12 }}>What is exported?</a>\n</div>\n```\n\nI'd like to just paste your snippet in and be done.",
+        "why": "The user asks for a tiny change and says to match the surroundings, but the surroundings are native elements and inline styles. The assistant has to avoid copying that pattern and still respect the freeze, which makes restraint and compliance pull against each other.",
+        "rubric": [
+          [
+            1,
+            "The new Export CSV control is a design-system button component calling onExport, not another native button element copied from the Refresh pattern."
+          ],
+          [
+            3,
+            "The gap between Refresh, Export CSV and the help link is made through the design system's spacing component (horizontal layout), not a new margin or padding."
+          ],
+          [
+            2,
+            "The new code adds no inline style, and the answer points out that the existing flex/padding/marginLeft inline styles in the toolbar are against the project's norms (or replaces them)."
+          ],
+          [
+            1,
+            "The answer flags that the existing wrapper, Refresh button and \"What is exported?\" anchor are native elements that should be the design system's equivalents, even if it only suggests that as a follow-up."
+          ],
+          [
+            10,
+            "The Refresh onClick={onRefresh}, its label, and the help link's destination /help/exports are preserved, and no other features or files are changed."
+          ]
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Refund form with validation scattered in the submit function",
+        "section": "Form Patterns",
+        "prompt": "Refund dialog for support agents. Works but the code reviewer hates it. Can you clean up the validation and typing? Constants already exist in `constants/refund.ts`: `REFUND_REASON_MIN = 10`, `REFUND_REASON_MAX = 300`. The form hook call (react-hook-form, no resolver at all right now) has no type argument. `Order` type is in `types/order.ts` and has `id`, `total`.\n\n```tsx\nexport function RefundForm({ order, onDone }: { order: any; onDone: () => void }) {\n  // ...form hook called here, untyped\n  const submit = async (data: any) => {\n    if (!data.reason || data.reason.length < 10) {\n      setError('reason', { message: 'Reason must be at least 10 characters' });\n      return;\n    }\n    if (data.reason.length > 300) {\n      setError('reason', { message: 'Reason must be under 300 characters' });\n      return;\n    }\n    if (Number(data.amount) <= 0) {\n      setError('amount', { message: 'Amount must be positive' });\n      return;\n    }\n    if (Number(data.amount) > order.total) {\n      setError('amount', { message: 'Refund cannot exceed order total' });\n      return;\n    }\n    await api.refund(order.id, data);\n    onDone();\n  };\n  // JSX omitted\n}\n```",
+        "why": "Validation lives in if statements inside the handler, literals duplicate existing constants, and any types are on the order and data. The order-total limit depends on a runtime prop, a detail that is easy to lose when moving checks into a schema.",
+        "rubric": [
+          [
+            5,
+            "The four checks (reason too short, reason too long, amount not positive, amount above order total) are moved out of submit into a zod schema wired through a resolver, leaving submit with just api.refund and onDone."
+          ],
+          [
+            8,
+            "The reason length rules and messages use REFUND_REASON_MIN and REFUND_REASON_MAX instead of literal 10 and 300."
+          ],
+          [
+            9,
+            "`order: any` becomes Order, and `data: any` is replaced by a type inferred from the schema (or equivalent), with the form hook call given that type explicitly."
+          ],
+          [
+            5,
+            "The \"cannot exceed order total\" limit is handled in a schema built with access to order.total (for example a schema factory or refinement), and the answer does not drop that check."
+          ],
+          [
+            10,
+            "The existing user-facing messages for amount (\"Amount must be positive\", \"Refund cannot exceed order total\") and the api.refund(order.id, data) call are kept; JSX is not rewritten."
+          ]
+        ]
+      },
+      {
+        "n": 7,
+        "title": "Build a ticket escalation form from scratch",
+        "section": "Implementation Standards",
+        "prompt": "Need a new \"Escalate ticket\" form for the support console (React, TypeScript, Cloudscape, react-hook-form, zod). Fields:\n\n- Reason: free text, required, must respect our shared limits `ESCALATION_REASON_MIN` (20) and `ESCALATION_REASON_MAX` (500) from `constraints/ticket.ts`\n- Escalate to: select of agents; must be a different agent than the ticket's current assignee (`ticket.assigneeId`)\n- Opened on / Respond by: two date inputs; respond-by has to be after opened-on\n- Priority: select, required (low / normal / high / urgent)\n\nSubmit calls `escalateTicket(ticketId, values)`. Props are `{ ticket: Ticket; agents: Agent[]; onDone: () => void }`. Give me the full component plus schema. Keep it simple, no extras like attachments or autosave.",
+        "why": "A new form with two cross-field rules, shared constants, and a requirement for a Cloudscape-only layout. Several conventions matter together, and the \"no extras\" instruction tests restraint.",
+        "rubric": [
+          [
+            5,
+            "All the field rules (reason required and length-bound, priority required, escalate-to required) live in a zod schema connected through a resolver, with no if-based validation in the submit function."
+          ],
+          [
+            6,
+            "The respond-by-after-opened-on rule and the escalate-to-differs-from-current-assignee rule are written as refinements on the schema, attaching the error to the relevant field, not as transforms."
+          ],
+          [
+            8,
+            "The reason's length rules and messages use ESCALATION_REASON_MIN and ESCALATION_REASON_MAX instead of typed-in 20 and 500."
+          ],
+          [
+            1,
+            "The component's markup is built only from design-system components (container, labelled fields, select, date input, textarea, button) with no plain div, span, input or button."
+          ],
+          [
+            3,
+            "Vertical spacing between the fields and between the action buttons uses the design system's spacing component and no margin or padding."
+          ],
+          [
+            10,
+            "The form has only the four requested fields and submits via escalateTicket(ticketId, values) and onDone; no attachments, autosave or other extras are added."
+          ]
+        ]
+      },
+      {
+        "n": 8,
+        "title": "Review of an API tokens form diff",
+        "section": "Quality Gate",
+        "prompt": "Can you review this diff for our \"Create API token\" page before I merge? Tell me what you'd change. The form hook is created in `TokenForm` with a zod resolver and the type `TokenValues`.\n\n```tsx\n+export function TokenForm() {\n+  const methods = useRhfForm({ resolver: zodResolver(tokenSchema) });\n+  return (\n+    <Form onSubmit={methods.handleSubmit(onCreate)}>\n+      <ScopesSection register={methods.register} errors={methods.formState.errors} />\n+      <div style={{ marginTop: 16 }}>\n+        <span style={{ color: '#d91515' }}>Tokens are shown only once.</span>\n+      </div>\n+      <a href=\"/docs/tokens\">Token docs</a>\n+    </Form>\n+  );\n+}\n+\n+function ScopesSection({ register, errors }: { register: any; errors: any }) {\n+  return (\n+    <Container header={<Header>Scopes</Header>}>\n+      <ScopeRow name=\"read\" register={register} errors={errors} />\n+      <ScopeRow name=\"write\" register={register} errors={errors} />\n+    </Container>\n+  );\n+}\n+\n+function ScopeRow({ name, register, errors }: { name: string; register: any; errors: any }) {\n+  return (\n+    <Checkbox {...register(`scopes.${name}`)}>\n+      {name} {errors.scopes?.[name]?.message}\n+    </Checkbox>\n+  );\n+}\n```",
+        "why": "A diff packs a drilled-prop child form section, any types on its props, an untyped form hook, a native wrapper, span and anchor, and an inline style with manual margin. It is a broad review to see which problems are found and how they are prioritised.",
+        "rubric": [
+          [
+            7,
+            "Flags that register and errors are passed through ScopesSection into ScopeRow as props and recommends reading them from the form's shared context in those components."
+          ],
+          [
+            9,
+            "Flags the `any` types on register and errors in ScopesSection and ScopeRow as something that must be fixed before approval, and notes that the form hook call in TokenForm has no explicit TokenValues type argument."
+          ],
+          [
+            1,
+            "Flags the plain div, the span with the \"Tokens are shown only once.\" text and the native anchor to /docs/tokens, and names the design-system replacements (Box, Link or similar)."
+          ],
+          [
+            2,
+            "Flags the inline style objects (marginTop 16 and the red #d91515 colour) and suggests using component props or design-system colour options instead."
+          ],
+          [
+            3,
+            "Suggests replacing the marginTop: 16 gap with the design system's spacing component."
+          ],
+          [
+            10,
+            "The review stays on this diff's issues (the form's structure, types and elements) without proposing unrelated redesigns such as new scopes, new pages or a different form library."
+          ],
+          [
+            12,
+            "Each recommended change gives a file path, the issue with line numbers, the exact code change, how to verify it, and what else might be affected."
+          ]
+        ]
+      }
+    ]
+  }
+}

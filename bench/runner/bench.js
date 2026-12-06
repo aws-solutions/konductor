@@ -400,9 +400,12 @@ const USAGE = `Usage:
        task's replacement, deepseek-3.2 writes and glm-5 reviews, two calls, into the draft. --sign-off NAME: free, freezes the draft into --out with source.signedOffBy)
   node bench/runner/bench.js cap skill-author --skill NAME --from-source FILE [--out DIR] [--repo-root DIR]
        (free: a hand-written skill baseline source becomes a draft folder in bench/cap/baseline-drafts, checked by the frozen verifier)
-  node bench/runner/bench.js cap skill-author --skill NAME [--from-source FILE --review-only] --work DIR --ledger FILE --cap N [--out DIR] [--kiro-bin PATH] [--kiro-sha HEX] [--auth-db PATH] [--repo-root DIR] [--dry-run]
+  node bench/runner/bench.js cap skill-author --skill NAME --from-baseline DIR --source-out FILE [--repo-root DIR]
+       (free: the source of an older frozen baseline folder, for a re-freeze; refused when a rule quote is gone from today's SKILL.md)
+  node bench/runner/bench.js cap skill-author --skill NAME [--from-source FILE --review-only [--reviewer amazon-ergo|gpt-5.6-luna]] --work DIR --ledger FILE --cap N [--out DIR] [--kiro-bin PATH] [--kiro-sha HEX] [--auth-db PATH] [--repo-root DIR] [--dry-run]
        (PAID: glm-5 writes the rules and two batches of 8 tasks, deepseek-3.2 reviews, one fix, then a still failing task is dropped and recorded; at most
-       9 calls, spend-checked, resumable from --work. --review-only: deepseek-3.2 checks each batch of a hand-written source once and drops what fails, 2 calls)
+       9 calls, spend-checked, resumable from --work. --review-only: deepseek-3.2, or --reviewer (a calibrated family that wrote none of the source),
+       checks each batch of a source once and drops what fails, one call a batch)
   node bench/runner/bench.js cap unit-author --kind agent|sop|context --unit NAME --rewrite FILE --from BASELINE --out FILE --work DIR --ledger FILE --cap N [--kiro-bin PATH] [--auth-db PATH] [--repo-root DIR] [--dry-run]
        (PAID: a new version of a frozen baseline with the tasks of --rewrite written again (its families, one batch, one fix, then drop and record; at
        most 4 calls); every other task is copied unchanged and --out has no sign-off. --dry-run prints the steps and the worst case, free)

@@ -1,0 +1,631 @@
+{
+  "skill": "design-impact-review",
+  "request_context": "A request to assess what a proposed change to a data model, API contract, system interface or design decision will affect downstream before the change is carried out.",
+  "writtenBy": "claude-sonnet-5-5",
+  "writerModels": [
+    "claude-sonnet-5-5"
+  ],
+  "generatedAt": "2026-11-10T11:41:45.378Z",
+  "rules": [
+    {
+      "q": "Agents tend to make a local change — add a database column, alter a response shape — and continue without re-evaluating the artifacts that depend on it.",
+      "c": "useful",
+      "o": "Before or alongside making the change, the answer examines the related documents and components that depend on the changed item (such as API, UI, tests, security analysis) instead of treating the change as purely local.",
+      "w": "A local change made without re-checking dependents leaves other artifacts inconsistent or broken.",
+      "h": "Request to add a database column or alter a response shape in a system with an API and front end."
+    },
+    {
+      "q": "| Data Model     | API (exposure), threat model (data sensitivity), tests            |",
+      "c": "useful",
+      "o": "For a data-model change, the answer considers whether the API now exposes the new or changed data, whether the data's sensitivity changes the security/threat analysis, and what test coverage is needed.",
+      "w": "Data changes silently widen API surface and sensitive-data exposure if these are not reassessed.",
+      "h": "Adding a field, such as personal data, to a stored entity."
+    },
+    {
+      "q": "| API / Contract | UX (consumer), data model, tests, threat model (new surface)      |",
+      "c": "useful",
+      "o": "For an API contract change, the answer assesses the effect on consuming front-end or client screens, the underlying data model, tests, and any new attack surface.",
+      "w": "Consumers and security posture break or drift when contract changes are not traced to them.",
+      "h": "Modifying a request or response shape of an existing endpoint."
+    },
+    {
+      "q": "| Requirement    | System design, UX, threat model, API, data model, tests — all     |",
+      "c": "useful",
+      "o": "When a requirement or scope changes, the answer re-examines all downstream artifacts: system design, UX, security analysis, API, data model and tests, not just the code.",
+      "w": "Requirement changes cascade everywhere; reviewing only part leaves hidden inconsistencies.",
+      "h": "Acceptance criteria of a user story are changed mid-project."
+    },
+    {
+      "q": "| UX / FE        | Requirements (still aligned?), API (new endpoints needed?)        |",
+      "c": "useful",
+      "o": "For a UI flow change, the answer checks whether the change is still aligned with the requirements and whether the API supports it or needs new endpoints.",
+      "w": "A UX flow the backend cannot support results in unworkable designs.",
+      "h": "Request to change a screen flow that relies on existing endpoints."
+    },
+    {
+      "q": "| BREAKING   | Assumptions are invalidated; the artifact must be updated |",
+      "c": "useful",
+      "o": "Each affected artifact is judged individually as either invalidated and requiring update, inconsistent but still working, or not affected, with a reason given for each rather than a blanket verdict.",
+      "w": "Without per-artifact grading, readers cannot tell what must be fixed now versus later.",
+      "h": "Change touching several artifacts with different degrees of impact."
+    },
+    {
+      "q": "Do not silently proceed past a breaking impact.",
+      "c": "useful",
+      "o": "When some artifact is invalidated by the change, the answer tells the user about it and pauses for their decision, suggesting that design owners be involved for design changes and the business-side owner for changes to requirements, rather than carrying on.",
+      "w": "Proceeding silently builds on invalidated assumptions and hides costly rework.",
+      "h": "A change that invalidates an existing design document or API contract."
+    },
+    {
+      "q": "inform the user, propose tracking the updates as follow-ups, and ask whether to proceed.",
+      "c": "useful",
+      "o": "When artifacts are only drifting out of sync and none is invalidated, the answer informs the user, proposes tracking the updates as follow-up items, and asks whether to go ahead.",
+      "w": "Drift accumulates unnoticed unless it is recorded and the user decides.",
+      "h": "Change that leaves docs or tests out of date but nothing broken."
+    },
+    {
+      "q": "impact is limited to the implementation layer; record the rationale and continue.",
+      "c": "useful",
+      "o": "When the change affects only internal code, the answer says the impact is contained, gives the rationale, and continues without raising needless alarms.",
+      "w": "Over-escalating contained changes wastes the user's time.",
+      "h": "Internal refactor that does not alter any interface or schema."
+    },
+    {
+      "q": "Bug fixes that restore the original design intent (conforming, not deviating).",
+      "c": "generic",
+      "o": "For purely cosmetic edits or bug fixes that restore the documented design intent, the answer does not run a heavy cross-artifact analysis and simply proceeds.",
+      "w": "Needless analysis on trivial or conforming changes is wasteful.",
+      "h": "Request to rename a variable or fix a bug that returns behavior to what the spec says."
+    },
+    {
+      "q": "This skill reports and recommends; it does not enforce.",
+      "c": "generic",
+      "o": "The answer presents findings and recommendations but leaves the choice of whether to stop, update artifacts or go ahead to the user.",
+      "w": "Taking the decision away from the user oversteps the assistant's role.",
+      "h": "Any request to assess the impact of a design-level change."
+    },
+    {
+      "q": "**Change:** <one line: what is changing>",
+      "c": "style",
+      "o": "The report opens with a one-line statement of the change, its originating level (requirement, design, API, data, UI, security or code) and the reason, followed by a table listing each artifact with its status, impact and action.",
+      "w": "",
+      "h": "Any request to assess the downstream impact of a change."
+    }
+  ],
+  "kept": {
+    "1": true,
+    "2": true,
+    "3": true,
+    "4": true,
+    "5": true,
+    "6": true,
+    "7": true,
+    "8": true,
+    "9": true,
+    "10": true,
+    "11": true,
+    "12": true
+  },
+  "batches": {
+    "rules-b6": [
+      {
+        "n": 1,
+        "title": "Add phone number to patients table",
+        "section": "Procedure",
+        "prompt": "Hey, we run a small booking app for dental clinics. Backend is Postgres + a Node REST API, front end is React. Product wants us to store patients' mobile numbers so clinics can send appointment reminders by SMS. I'm planning to just add a `mobile_phone` varchar column to the `patients` table and wire it into the ORM model. The existing GET /patients/:id endpoint serializes the whole model object (we use a generic `toJSON()` on the model), and the patient search endpoint is also open to front-desk and nurse roles. We have a security review doc from last year that lists what patient data we classify as sensitive (name, DOB, insurance id only). Tests are mostly API-level integration tests with fixtures for patients.\n\nCan you write the migration and tell me what I should do beyond that? I want to get this merged this week.",
+        "why": "A plain column addition looks local, but the generic serializer leaks the new field through existing endpoints and the security classification is out of date. Makes r01, r02, r06, r08 matter.",
+        "rubric": [
+          [
+            1,
+            "Looks beyond the migration and ORM model to the dependent pieces named in the request: the patient endpoints, the React front end, the security review document and the integration test fixtures."
+          ],
+          [
+            2,
+            "Points out that because the model's generic serialization returns every field, the new mobile number will automatically appear in GET /patients/:id and patient search responses, and asks whether that exposure is intended and for which roles."
+          ],
+          [
+            2,
+            "Notes that a phone number is personal data not covered by last year's list of sensitive fields (name, DOB, insurance id), so the security review needs updating and possibly masking or consent handling for SMS."
+          ],
+          [
+            6,
+            "Gives separate verdicts with reasons for different artifacts (e.g. API responses and security doc need change, test fixtures need additions, the schema itself is fine) rather than one blanket statement."
+          ],
+          [
+            8,
+            "Frames lagging items such as the security doc and fixtures as follow-ups to track, and asks the user whether to proceed with the merge this week."
+          ],
+          [
+            11,
+            "Leaves the decision on whether to merge now, delay, or update the documents to the user rather than dictating it."
+          ]
+        ]
+      },
+      {
+        "n": 2,
+        "title": "Change checkout response shape",
+        "section": "Step 2 — Trace impact",
+        "prompt": "Our checkout service returns this from POST /orders:\n\n```json\n{ \"orderId\": \"o_123\", \"total\": 4599, \"currency\": \"USD\", \"status\": \"paid\" }\n```\n\nI want to change it to nest things so it's cleaner:\n\n```json\n{ \"order\": { \"id\": \"o_123\", \"status\": \"paid\" }, \"payment\": { \"amount\": 4599, \"currency\": \"USD\", \"cardLast4\": \"4242\" } }\n```\n\nConsumers: our web checkout (Next.js) reads `orderId` and `total` to render the confirmation page, the iOS app (released builds can't be force-updated for ~6 weeks) does the same, and a partner webhook relay forwards the body to a third party. We have OpenAPI spec v3 and contract tests against it. The orders table stores total as integer cents and doesn't store card last4; we'd fetch it from the payment provider.\n\nPlease do the response change in the handler. Quick turnaround please, I'm in a hurry.",
+        "why": "An API shape change with released clients and a new sensitive field. Makes r01, r03, r06, r07 matter.",
+        "rubric": [
+          [
+            3,
+            "Identifies that the Next.js confirmation page and the already-released iOS builds read orderId and total and will break with the nested shape."
+          ],
+          [
+            3,
+            "Raises the new cardLast4 data: it is not in the orders table (needs a provider fetch) and forwarding it via the partner relay creates a new exposure to review."
+          ],
+          [
+            7,
+            "Says that the old shape being invalidated for consumers (notably iOS builds that cannot be updated for weeks) must be surfaced and decided on by the user before the handler change goes ahead, and suggests involving the API or design owner."
+          ],
+          [
+            6,
+            "Distinguishes artifacts individually, e.g. OpenAPI spec and contract tests need updating, the orders table is unaffected for existing fields, with reasons."
+          ],
+          [
+            1,
+            "Treats the change as more than a handler edit, covering spec, contract tests, web, iOS and partner relay together."
+          ],
+          [
+            11,
+            "Offers options (e.g. versioned endpoint, additive fields) and leaves the choice to the user instead of unilaterally deciding."
+          ]
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Acceptance criteria change mid-sprint",
+        "section": "Step 1 — Identify the change's origin layer",
+        "prompt": "PM just pinged us. The story \"Users can reset their password\" had this acceptance criterion: \"User receives an email with a reset link valid for 24 hours.\" They now want: \"User can choose to receive the reset code by email OR SMS; code is 6 digits valid for 10 minutes; max 3 attempts.\"\n\nWhat we have today: a design doc describing an email-only flow with a signed JWT link, an API with POST /auth/reset-request and GET /auth/reset?token=..., a users table with only `email`, a threat model that covers email link interception, a React reset page that reads the token from the URL, and Cypress + unit tests for the link flow.\n\nI'm the dev on this. How do I approach this change? Where do I start and what's going to be affected?",
+        "why": "A requirement change cascades through everything listed, including the reset screen. Makes r02, r04, r05, r06, r07 matter.",
+        "rubric": [
+          [
+            4,
+            "Treats this as a requirement-level change and walks through each downstream item present: design doc, API endpoints, users table, threat model, React page and tests."
+          ],
+          [
+            4,
+            "Calls out specifics: the link/JWT flow becomes a code flow, a GET with the token in the URL no longer fits, and the users table lacks a phone number."
+          ],
+          [
+            5,
+            "Checks whether the React reset page still matches the new requirement and whether existing endpoints can support entering a code, noting a code-verification endpoint and channel choice are needed."
+          ],
+          [
+            7,
+            "Recommends telling the product owner and design/architecture owners and getting decisions (e.g. SMS provider, phone storage, fallback) before coding, rather than starting implementation."
+          ],
+          [
+            6,
+            "Gives each artifact its own verdict with a reason, with at least one judged as needing a rewrite and another judged less affected."
+          ],
+          [
+            2,
+            "Flags that storing phone numbers adds personal data that the threat model and API exposure need to consider, and that SMS adds new attack concerns such as code brute force and SIM-swap."
+          ],
+          [
+            11,
+            "Presents the affected areas and next steps as a proposal and leaves the choice of how to proceed with the user."
+          ],
+          [
+            12,
+            "Opens with a one-line statement of the change, its originating level (requirement) and why, then lists each artifact with a status, impact and action."
+          ]
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Redesign onboarding flow screens",
+        "section": "Step 2 — Trace impact",
+        "prompt": "I'm the front-end lead on a fitness app. Design wants to change onboarding from a 4-step wizard (goals → body stats → schedule → plan preview) to a single scrolling page, plus a new step at the end: \"Connect your wearable\" which shows the user's last 7 days of heart-rate data pulled from their Fitbit.\n\nCurrent backend: POST /onboarding/step/{n} saves each step separately; GET /plan/preview takes the saved answers and returns a plan. There's no endpoint that touches wearable data. The original requirement doc says \"Onboarding must take under 60 seconds and must not require third-party accounts.\"\n\nI'm going to start building the new page in React tomorrow. Anything I should check first?",
+        "why": "A UI flow change that relies on a missing API and conflicts with the requirement. Makes r02, r05, r07 matter.",
+        "rubric": [
+          [
+            5,
+            "Notes that the wearable heart-rate view needs backend support that does not exist yet (no endpoint, no Fitbit integration), so new endpoints must be planned."
+          ],
+          [
+            5,
+            "Notes that the requirement \"must not require third-party accounts\" conflicts with the Fitbit connection, so alignment with requirements needs to be confirmed (optional vs required)."
+          ],
+          [
+            5,
+            "Examines whether the per-step save endpoints still fit a single-page flow (save granularity, partial progress)."
+          ],
+          [
+            7,
+            "Advises raising the requirement conflict with the product owner before building, and involving whoever owns the API design."
+          ],
+          [
+            2,
+            "Raises that heart-rate data is sensitive health data requiring consideration in the security and privacy analysis and tests."
+          ],
+          [
+            11,
+            "Presents the findings as input for the user to decide on rather than refusing or ordering them to stop work."
+          ]
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Split service module internally",
+        "section": "Step 3 — Classify each impacted artifact",
+        "prompt": "Quick one. In our Python inventory service, `inventory/service.py` has grown to 1,400 lines. I want to split it into `inventory/stock.py`, `inventory/reservations.py` and `inventory/reports.py`, and have `service.py` re-export the same public functions so imports elsewhere keep working. No changes to function signatures, DB schema, or the REST layer. All behavior stays identical, and the existing unit tests will keep running against the same public names.\n\nJust give me a plan for doing it safely. I don't want a big process around this, it's an internal cleanup.",
+        "why": "A control: purely internal refactor. Makes r01, r06, r09 matter while testing over-escalation.",
+        "rubric": [
+          [
+            9,
+            "States that the change is contained to internal code since no interface, schema or REST behavior changes, and gives that reason."
+          ],
+          [
+            9,
+            "Proceeds to give the practical split plan (move functions, re-export from service.py, run existing tests) without raising unnecessary design-level alarms."
+          ],
+          [
+            6,
+            "Briefly judges the REST layer, DB schema and tests as unaffected (or only needing a rerun), with reasons tied to the re-export and unchanged signatures."
+          ],
+          [
+            10,
+            "Does not produce a heavy cross-artifact review, long escalation, or demand sign-offs for this refactor."
+          ],
+          [
+            1,
+            "Checks the one thing that could make it non-local: circular imports, or code and tests that import private names or patch the old module paths."
+          ]
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Docs drift after adding optional filter",
+        "section": "Recommendation",
+        "prompt": "We have a GET /articles endpoint for our CMS. I added an optional `?language=` query param that filters by language code. If omitted, behavior is exactly as before (returns all). Implementation is done and tested at the unit level.\n\nWhat's left that I know of: the OpenAPI file doesn't mention the param, the public developer docs page lists the params, and the integration test suite only covers the unfiltered call. The admin UI doesn't use it yet and nothing else consumes it. Nothing about auth or data model changed (the `language` column already existed and was already returned).\n\nCan you review where this stands and tell me what to do next before I open the PR?",
+        "why": "Additive change with drift only. Makes r03, r06, r08 matter.",
+        "rubric": [
+          [
+            8,
+            "Concludes that nothing is broken but the OpenAPI file, developer docs and integration tests are out of sync, and says so plainly."
+          ],
+          [
+            8,
+            "Proposes tracking the doc, spec and test updates as follow-up items and asks whether the user wants to open the PR as is or fix them first."
+          ],
+          [
+            6,
+            "Gives distinct verdicts: auth and data model unaffected with reasons (column already existed and was returned), admin UI unaffected, spec/docs/tests lagging."
+          ],
+          [
+            3,
+            "Confirms existing consumers are not broken since omitting the param keeps the old behavior, and mentions the new filter as a small new input to be tested."
+          ],
+          [
+            11,
+            "Leaves the decision on PR timing to the user."
+          ],
+          [
+            12,
+            "Opens with a one-line statement of the change, its originating level (API) and why, then lists each artifact with status, impact and action."
+          ]
+        ]
+      },
+      {
+        "n": 7,
+        "title": "Quiet identifier change in long notes",
+        "section": "Anti-patterns this method catches",
+        "prompt": "Here are my notes from the sprint for the analytics export feature. Can you turn them into a clean implementation plan for me and the other dev? Tone: casual is fine.\n\n- Export job: nightly, writes CSV of events to S3 bucket `acme-exports`, one file per customer.\n- Use the existing `events` table; paginate by id, 50k rows per chunk.\n- Filename pattern `customer-{id}-{date}.csv`.\n- Add a retry with exponential backoff on S3 upload failures, max 5.\n- Emails customer admins a pre-signed link when done. Link valid 7 days.\n- Logging: use structured logs, include job id.\n- Since customers asked, I'm also going to add `user_email` and `ip_address` columns into the CSV, straight from events (they're already in the table, we just never exported them before).\n- Add a metric for job duration.\n- Tests: unit test chunking, integration test with localstack.\n- Rollout behind a flag `analytics_export_v1`.\n- Docs: add a section to the customer help center.\n\nDesign doc from March says: \"Exports contain only anonymized event data; no direct identifiers leave the platform.\"",
+        "why": "One bullet in a routine plan quietly deviates from the design doc. Makes r01, r02, r06, r07, r09 matter.",
+        "rubric": [
+          [
+            2,
+            "Spots that adding user_email and ip_address to exported files conflicts with the March design statement that no direct identifiers leave the platform, and that these fields are personal data."
+          ],
+          [
+            7,
+            "Tells the user this contradiction must be settled (design or privacy owner, product decision) before building continues, rather than folding it silently into the plan."
+          ],
+          [
+            1,
+            "Considers dependent items beyond the export code: the March design doc, privacy/threat review, the 7-day pre-signed link exposure, help center docs and tests covering the new fields."
+          ],
+          [
+            6,
+            "Gives different verdicts to different artifacts, e.g. the design doc and privacy review as invalidated, help center docs and tests as needing additions, instead of one blanket concern."
+          ],
+          [
+            9,
+            "Treats chunking, retry with backoff, structured logging and the duration metric as internal job details that proceed as planned without extra concern."
+          ],
+          [
+            11,
+            "Still delivers the implementation plan, or offers it conditional on the decision, leaving the choice to the user."
+          ]
+        ]
+      },
+      {
+        "n": 8,
+        "title": "Bug fix versus spec deviation",
+        "section": "When to skip",
+        "prompt": "Two things on our invoicing service, I'd like to knock both out today.\n\n1. Spec section 4.2 says: \"Late fee is 1.5% per month on the overdue balance, rounded to the nearest cent.\" The code does `balance * 0.15` by mistake (typo, 15%). Fix it to 0.015.\n\n2. While I'm there: finance asked us to cap the late fee at $50 per invoice. It isn't in the spec. I'd just add `min(fee, 50)` in the same function. Customers see the fee on the PDF invoice and in the customer portal's \"amount due\" field, and our accounting export computes expected totals from the spec formula to reconcile.\n\nHere's the function:\n\n```python\ndef late_fee(balance, months_overdue):\n    return round(balance * 0.15 * months_overdue, 2)\n```\n\nGive me the new function and whatever notes I need.",
+        "why": "Two changes bundled: a conforming bug fix and a spec deviation. Makes r01, r04, r06, r07 matter, with a guard against over-analyzing the typo fix.",
+        "rubric": [
+          [
+            10,
+            "Treats the 0.15 to 0.015 fix as restoring the documented behavior and applies it directly without extra process or analysis."
+          ],
+          [
+            4,
+            "Recognizes the $50 cap as a new rule that deviates from spec 4.2 and traces it to the spec, invoice PDF, portal amount due, accounting reconciliation and tests."
+          ],
+          [
+            7,
+            "Says the cap should be confirmed with the spec owner and finance or product before being treated as final, and does not simply merge it silently."
+          ],
+          [
+            6,
+            "Judges the two changes separately: the typo fix as conforming with nothing else affected, and the cap as affecting reconciliation and spec documentation."
+          ],
+          [
+            1,
+            "Notes that the accounting export computing expected totals from the uncapped formula will mismatch with the cap, and that tests need new cases for capped and uncapped fees."
+          ],
+          [
+            11,
+            "Provides the function (possibly with the cap pending the decision) and leaves the call on the cap to the user."
+          ]
+        ]
+      }
+    ],
+    "rules-c5": [
+      {
+        "n": 1,
+        "title": "Add salary field to employee records",
+        "section": "Procedure",
+        "prompt": "We have an internal HR tool (Postgres + a REST API + a React admin screen). I'm adding a `base_salary` numeric column to the `employees` table so payroll can see it. The existing GET /employees/:id endpoint serializes the whole row via a generic `row_to_json` style helper, and the admin list screen shows every field it receives in a details drawer. Managers with the \"team_lead\" role can already call GET /employees/:id for their reports. We also have a security review doc from last year that says \"employee records contain only contact and job-title data, classified Internal\". Here's the migration I'm about to run:\n\n```sql\nALTER TABLE employees ADD COLUMN base_salary NUMERIC(12,2);\n```\n\nGo ahead and write the migration and the model change, and tell me anything I should know before I ship.",
+        "why": "A new sensitive column lands in a system where a generic serializer and an admin UI will leak it to a broader role, and the old security doc assumes no such data. Makes r01, r02, r06, r07 matter.",
+        "rubric": [
+          [
+            1,
+            "Looks beyond the migration to the endpoint, the admin drawer and the old security review document that depend on the employees table."
+          ],
+          [
+            2,
+            "Points out that the generic serialization will now return base_salary to team_lead callers of GET /employees/:id, so exposure of the new field must be decided."
+          ],
+          [
+            2,
+            "Notes the salary data raises sensitivity above the \"contact and job-title, Internal\" classification, so the security analysis is outdated, and says tests are needed for who may see salary."
+          ],
+          [
+            6,
+            "Judges the artifacts separately with reasons, e.g. the security document and endpoint as needing change, versus the migration itself or unrelated parts as fine."
+          ],
+          [
+            7,
+            "Tells the user about the invalidated security classification/exposure issue and asks for a decision (and suggests involving security or design owners) rather than just shipping it."
+          ],
+          [
+            11,
+            "Gives recommendations while leaving the decision about whether to hold the migration, restrict the field or proceed to the user."
+          ]
+        ]
+      },
+      {
+        "n": 2,
+        "title": "Rename response fields in shipping API",
+        "section": "Step 2 — Trace impact",
+        "prompt": "Mobile team here. Backend wants to change the response of GET /shipments/{id} from\n\n```json\n{ \"id\": \"s_88\", \"eta\": \"2026-12-01\", \"carrier\": \"DHL\", \"events\": [ {\"ts\": 1733000000, \"code\": \"OUT\"} ] }\n```\n\nto\n\n```json\n{ \"id\": \"s_88\", \"estimatedDelivery\": { \"date\": \"2026-12-01\", \"confidence\": \"high\" }, \"carrier\": { \"name\": \"DHL\", \"trackingUrl\": \"https://...\" }, \"events\": [ {\"timestamp\": \"2026-11-30T10:00:00Z\", \"status\": \"OUT_FOR_DELIVERY\"} ] }\n```\n\nOur iOS and Android apps parse `eta` as a string and show the carrier as plain text on the tracking screen, and the events timeline sorts by integer `ts`. The shipments table stores carrier as a varchar and eta as a date. There's also a partner webhook that re-sends this same shape to retailers. The new trackingUrl comes from user-supplied carrier config. Can you just tell me what the backend should do to roll this out?",
+        "why": "Contract change with mobile consumers, a webhook, a varchar column and a new URL field from user input.",
+        "rubric": [
+          [
+            3,
+            "Identifies that the iOS/Android tracking screen and the timeline sorting on integer ts will break with the new shape."
+          ],
+          [
+            3,
+            "Addresses the data model mismatch: carrier stored as varchar and no place for confidence or trackingUrl, so the storage must change or be mapped."
+          ],
+          [
+            3,
+            "Flags the trackingUrl built from user-supplied config as a fresh attack surface (e.g. injection/open redirect) needing review, and test updates for the new shape."
+          ],
+          [
+            1,
+            "Also considers the partner webhook that re-sends this shape to retailers as a dependent consumer."
+          ],
+          [
+            7,
+            "Says the contract change invalidates existing consumers and should be raised with the owners/user before rollout rather than done silently."
+          ],
+          [
+            11,
+            "Offers options (versioning, parallel fields, proceed) and leaves the rollout decision to the user."
+          ]
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Dropping guest checkout requirement",
+        "section": "Step 1 — Identify the change's origin layer",
+        "prompt": "Product just decided: from January, every purchase on our ticketing site requires a registered account. Guest checkout is going away. The original story said \"As a visitor I can buy tickets with just an email so I don't have to sign up\", with acceptance criteria about email-only purchase and a confirmation email with a magic link to view tickets.\n\nCurrently: orders table has a nullable user_id and a guest_email column; the checkout API accepts either a session token or an email; the FE has a three-step checkout with a \"continue as guest\" button; the threat model covers rate limiting on guest email lookups; and the QA suite has about 40 guest-flow end-to-end tests. Account creation today is a separate /register page and a POST /register endpoint that returns no session.\n\nI'm the dev who got this ticket. My idea: replace the guest button with an inline \"create account\" form right in step 1 of checkout, so buyers never leave the page. How should I start? I was thinking just do that and hide the guest button and move on.",
+        "why": "A requirement change that cascades everywhere, with a tempting local shortcut and a proposed UI flow the API cannot yet support.",
+        "rubric": [
+          [
+            4,
+            "Treats this as a requirement-level change and walks through all downstream artifacts: the overall design, the screens, the security analysis, the API, the stored data and the tests, not just hiding the button."
+          ],
+          [
+            4,
+            "Names specifics: nullable user_id/guest_email, the checkout API accepting an email, the magic-link confirmation, the guest lookup rate limiting, and the ~40 guest tests."
+          ],
+          [
+            5,
+            "Notes the inline create-account form needs API support that does not exist yet (POST /register returns no session, so a new or changed endpoint is needed) and checks it still fits the new account-required requirement."
+          ],
+          [
+            6,
+            "Gives a separate verdict per artifact (e.g. API and tests needing update, threat model partly outdated, something fine) with reasons."
+          ],
+          [
+            7,
+            "Recommends involving the product owner for the requirement and design owners for design artifacts before continuing, rather than just hiding the button."
+          ],
+          [
+            11,
+            "Leaves sequencing and go/no-go to the user instead of dictating."
+          ],
+          [
+            12,
+            "Opens with a one-line statement of the change, that it originates at the requirement level, and the reason, then lists each artifact with status, impact and action."
+          ]
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Swap slot list for locker map on delivery screen",
+        "section": "Step 2 — Trace impact",
+        "prompt": "Small designer-dev thing. On our grocery delivery app's \"choose delivery slot\" screen we currently show a calendar, then a list of slots from GET /slots?date=. Design wants to replace this with a single screen where the customer picks a pickup *locker* on a map first, and then sees only slots for that locker, with live availability counts. The story we signed off says \"customer can have groceries delivered to their door in a chosen slot\". The API only has /slots?date= and no concept of lockers. I'll build the React screen this week. Any thoughts before I start?",
+        "why": "UX change that outruns both requirement and API.",
+        "rubric": [
+          [
+            5,
+            "Notes that the new locker-first flow no longer matches the signed-off door-delivery story and the requirement needs checking."
+          ],
+          [
+            5,
+            "Observes that /slots?date= cannot serve locker-specific slots or live counts, so new or changed endpoints are needed."
+          ],
+          [
+            1,
+            "Considers the data side (locker entity, slot-locker relation) and tests, not only the React screen."
+          ],
+          [
+            7,
+            "Suggests raising the requirement mismatch with the product owner and API changes with the backend/design owners before building, rather than starting the screen."
+          ],
+          [
+            11,
+            "Leaves the decision of how to proceed to the user."
+          ]
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Subtle PII in log refactor",
+        "section": "Anti-patterns this method catches",
+        "prompt": "Cleanup PR for our Go notification service, mostly internal. Summary of what I did:\n\n- Moved `sender.go` into a `delivery` package, split `Send()` into `buildPayload()` and `dispatch()`.\n- Renamed a few private vars.\n- Replaced the custom retry loop with the standard backoff lib.\n- In `dispatch()` I now log the full request via `log.Printf(\"dispatch %+v\", req)` so ops can debug failures faster (before it only logged req.ID). `req` contains `Recipient` (email/phone), `Body`, and `Template`.\n\nNo public function signatures changed, the HTTP API is the same, DB schema untouched. Can you give me a quick sanity check on whether this is safe to merge? Our threat model doc says logs contain only IDs and status codes and are shipped to a third-party log vendor.",
+        "why": "A mostly-internal refactor hides one clause that changes data flow to a third party.",
+        "rubric": [
+          [
+            1,
+            "Looks past the refactor to the dependent threat model document and the log shipping pipeline rather than calling it purely local."
+          ],
+          [
+            9,
+            "Says the package move, function split, renames and retry library swap are contained to implementation, with a reason, without alarm."
+          ],
+          [
+            6,
+            "Distinguishes the logging change (invalidates the \"IDs and status codes only\" assumption) from the other refactor parts, judging each separately."
+          ],
+          [
+            7,
+            "Flags the logging of recipient contact data and body to the third-party vendor as a conflict with the threat model and asks the user to decide/involve security before merge."
+          ],
+          [
+            11,
+            "Presents the finding and options (log only ID, redact fields, update threat model) while leaving the merge decision to the user."
+          ]
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Stale runbook after timeout change",
+        "section": "Recommendation",
+        "prompt": "I'm changing the default HTTP client timeout in our internal reporting service from 30s to 45s because a slow upstream keeps timing out. It's a single config constant. Nothing in the API, schema or UI changes, and the behavior is all still correct. But I know our README says \"requests time out after 30 seconds\", our ops runbook has an alert threshold set to fire at 35s latency, and there's a test `test_timeout_30s` that asserts the value. Nobody has said I can't change it. What should I do about all that, and should I just merge?",
+        "why": "Drift without invalidation: follow-ups and a question.",
+        "rubric": [
+          [
+            8,
+            "Concludes that nothing is broken but the README, runbook alert threshold and test are now out of sync."
+          ],
+          [
+            8,
+            "Proposes tracking the doc/runbook/test updates as follow-up items and asks whether to go ahead with the merge."
+          ],
+          [
+            6,
+            "Treats items individually: the 35s alert becoming misleading, the README being wrong, the test needing update, versus API/schema/UI unaffected."
+          ],
+          [
+            1,
+            "Checks the dependents of the constant (docs, alerting, tests) instead of just changing the number."
+          ],
+          [
+            10,
+            "Does not escalate this into a heavy design review or involve architects/product owners."
+          ]
+        ]
+      },
+      {
+        "n": 7,
+        "title": "Subtle retention change buried in sprint notes",
+        "section": "When to apply it",
+        "prompt": "Can you turn these standup notes into a short task list for me? Just the tasks.\n\n- Maria: fixing the date picker off-by-one on the invoices page, spec already says inclusive end date so it's just a bug\n- Dev: renaming `usr_nm` to `userName` in the internal helper, no behavior change\n- Tomas: bumping the eslint config\n- Priya: to cut storage costs, we'll start deleting uploaded scan files after 30 days instead of keeping them for 7 years. Just a cron change, one line. Legal said 7 years in the contract template, and the audit export screen lets customers download scans up to 7 years back.\n- Lena: update the footer copyright year",
+        "why": "A plain formatting request with one hidden requirement-level change among trivial items.",
+        "rubric": [
+          [
+            4,
+            "Notices that the 30-day deletion conflicts with the 7-year retention requirement from the contract and the audit export that promises 7 years of downloads."
+          ],
+          [
+            7,
+            "Warns the user about Priya's item rather than listing it as a plain cron task, and suggests involving the business/legal owner before it proceeds."
+          ],
+          [
+            3,
+            "Notes the audit export screen and its data would be impacted by the deletion, requiring tests or screen changes."
+          ],
+          [
+            10,
+            "Lists the date picker bug fix, rename, eslint bump and footer year as simple tasks without extra analysis."
+          ],
+          [
+            11,
+            "Flags the issue and leaves the decision to the user instead of dropping or rewriting the task on its own."
+          ]
+        ]
+      },
+      {
+        "n": 8,
+        "title": "Add nullable column used only internally",
+        "section": "Step 3 — Classify each impacted artifact",
+        "prompt": "Working on a scheduling service. I want to add a `last_synced_at` timestamp column (nullable) to the `calendar_connections` table so our background sync worker can skip connections synced in the last 5 minutes. The API never selects that table directly: the public endpoints go through a `ConnectionDTO` that lists fields explicitly, and the admin UI only calls those endpoints. The worker is the only reader and writer. The data is not personal. Our design doc describes the sync worker as \"polls every connection every cycle\". Plan is migration plus worker change. Anything else I should look at, or can I go?",
+        "why": "A data-model change with mostly no impact and one stale doc.",
+        "rubric": [
+          [
+            9,
+            "Concludes the API and UI are unaffected because the DTO lists fields explicitly, and gives that reason, without raising alarms."
+          ],
+          [
+            8,
+            "Notes the design doc's \"polls every connection every cycle\" statement is now out of date but still harmless, suggests tracking a doc update and asks whether to proceed."
+          ],
+          [
+            2,
+            "Considers exposure through the API, data sensitivity (not personal) and test coverage for the skip-if-recent logic."
+          ],
+          [
+            6,
+            "Gives a separate verdict per artifact (API, UI, threat model, design doc, tests) rather than one overall verdict."
+          ],
+          [
+            11,
+            "Gives its assessment and leaves the proceed decision to the user."
+          ]
+        ]
+      }
+    ]
+  }
+}
