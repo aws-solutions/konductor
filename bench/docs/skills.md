@@ -5,12 +5,15 @@
 
 **Quick start:** [generate scenarios](how-to/generate-scenarios.md) for a skill, path A, before step 2 below.
 
+## The problem
+
 A skill costs something every session: its name and description sit in the agent's context, and its body costs
 tokens each time it loads. It earns that cost only if two things are true. The agent must load it when it would
 help, and skip it when it would not. And once loaded, it must make the work better.
 
 bench measures the two apart, because they fail apart. A good skill with a vague description never loads. A skill
-that loads every time may change nothing.
+that loads every time may change nothing. The keep-or-prune tool puts both readings in one record per skill, and a
+person signs off the call.
 
 ```mermaid
 flowchart LR
@@ -29,17 +32,31 @@ A keep or prune call on the whole skill needs both sides. An "effect after load"
 to load, never stands as a whole-skill verdict. Nothing is deleted for you: every call is a suggestion until a
 person who did not write the skill signs it off.
 
-## Step 1: check it for free
+## Before you start
+
+- A clone of the bench branch, Node 22 or newer, and a shell at the repository root. Every command below runs from
+  there. Replace `<out-dir>` with a folder of your own, for example under `$TMPDIR`.
+- Free steps need nothing else. They read files and call no model.
+- Paid steps are marked **(paid)**. They call models through Kiro CLI (a Kiro sign-in) and, for some judges, Amazon
+  Bedrock (AWS credentials). Each paid step needs an approved credit cap before you start it. Run its `--dry-run` or
+  `--plan` first: that is free and prints the calls and the worst-case spend.
+- A skill can only be judged on a **baseline**: its rules and 16 tasks with checklists, written once, reviewed by a
+  second model family, signed off by a person and frozen in `bench/baselines/`. See
+  [the baselines README](../baselines/README.md).
+
+## Steps
+
+### Step 1: check it for free
 
 ```bash
 # lint: size, the nearest similar skill, whether any agent can load it
-node bench/runner/bench.js cap audit --base main --out /tmp/audit
+node bench/runner/bench.js cap audit --base main --out <out-dir>/audit
 
 # the same, on your working tree with your edits
-node bench/runner/bench.js cap audit --base dir:. --out /tmp/audit-mine
+node bench/runner/bench.js cap audit --base dir:. --out <out-dir>/audit-mine
 
 # from runs you already have: which skills were offered and never loaded
-node bench/runner/bench.js cap prune-report --base main --runs RUNS --out /tmp/prune
+node bench/runner/bench.js cap prune-report --base main --runs <runs-dir> --out <out-dir>/prune
 ```
 
 After a skill is split into a core file and `references/`, check that every quote its frozen baseline rules take from
@@ -47,20 +64,46 @@ the skill is still in the loaded unit (free, reads files only). A quote that mov
 moved; one that is gone fails:
 
 ```bash
-node bench/scripts/split-check.js --skills-dir DIR/skills --skill policy-validation
+node bench/scripts/split-check.js --skills-dir skills --skill policy-validation
 ```
 
 `cap audit` writes `cap-audit.md` and exits 1 on an error finding, which is a finding, not a crash.
 `cap prune-report` gives each skill a class (HARMS, RELOCATE, PRUNE, FIX, KEEP, NEEDS DATA) and a TRIM flag for a
 skill that is very large or very close to a neighbour. FIX means offered but never loaded: look at the description.
 
-## Step 2: does it load at the right time?
+### Step 2: try the keep-or-prune record on the stub (free)
 
-Write two kinds of requests: ones where the skill should load, and near misses that share its words but should not.
-bench drafts them for a person to edit:
+`cap keep-prune` writes one record per skill with two depths side by side: a quick check (one answer per task, with
+and without the skill) and a deep check (repeated answers, plus a second "with" arm to measure noise). On the
+built-in stub provider the numbers are made up, so the record shows the format and tests the pipeline, never the
+skill. The README shows [how to make a stub record](../README.md#quick-start-10-minutes-free).
 
 ```bash
-node bench/runner/bench.js cap scenarios --cap skill:code-review --mode trigger --dry-run --out /tmp/ops
+node bench/runner/bench.js cap keep-prune --skill adversarial-design-review --run stub-pilot --out <out-dir>/kp
+```
+
+Read `<out-dir>/kp/stub-pilot/records/adversarial-design-review.md`. Its whole-skill call says NO DATA because no
+selection result was given yet. Step 3 makes one.
+
+### Step 3: does it load at the right time? (the selection test)
+
+Each frozen baseline may hold `selection.json`: requests that should load the skill and near misses that should not,
+none naming it. Five skills have one today: `adversarial-design-review`, `design-quality-check`,
+`doc-accuracy-analyzer`, `threat-modeling` and `verification`. `cap select` scores trigger precision and recall from
+the agent's stream. On the stub it is free:
+
+```bash
+node bench/runner/bench.js cap select --skill adversarial-design-review --run stub-pilot --out <out-dir>/kp
+node bench/runner/bench.js cap keep-prune --skill adversarial-design-review --run stub-pilot --out <out-dir>/kp --selection <out-dir>/kp/stub-pilot/selection/adversarial-design-review.json
+```
+
+With the selection result passed in, the whole-skill line changes from NO DATA to "ready for a person to read". No
+rule combines the two readings: a person reads them side by side.
+
+For a skill with no `selection.json`, draft requests first. bench drafts them for a person to edit:
+
+```bash
+node bench/runner/bench.js cap scenarios --cap skill:code-review --mode trigger --dry-run --out <out-dir>/ops
 ```
 
 With `--dry-run` it only writes the prompt it would send, and says so (real output):
@@ -70,31 +113,106 @@ skill:code-review: wrote the prompt to /tmp/ops/scenarios/skill-code-review.trig
 dry run: no model call was made and no credits were spent; 1 call(s) would be made for 10 should-trigger and 10 near-miss tasks per skill. Prompts are in /tmp/ops/scenarios
 ```
 
-Without `--dry-run` it makes one model call (under 1 credit) and writes a draft marked unreviewed. Edit it, then
-test it:
+Without `--dry-run` it makes one model call (under 1 credit, **paid**) and writes a draft marked unreviewed. Edit it,
+then score it. `cap select --requests FILE` scores a draft set on the stub, and its result is labelled draft, so it
+never opens the whole-skill call. Other ways to test loading:
 
 | How | Command | Cost |
 | --- | --- | --- |
-| Ask a model which skill it would pick | `cap trigger --cap skill:NAME --mode proxy --queries FILE --base main` | about 0.09 credits per query |
-| Run a real agent per query | `cap trigger --cap skill:NAME --mode live --queries FILE --base main --budget-credits N` | a real run per query |
+| Ask a model which skill it would pick | `cap trigger --cap skill:NAME --mode proxy --queries FILE --base main` | about 0.09 credits per query (paid) |
+| Run a real agent per query | `cap trigger --cap skill:NAME --mode live --queries FILE --base main --budget-credits N` | a real run per query (paid) |
 | Read loads from runs you already have | `cap trigger --cap skill:NAME --mode runs --from-runs DIR` | free |
+| Score a finished live run with the frozen requests | `cap select --skill NAME --from-run DIR` | free |
 
 You get recall first (did it load when it should), then precision (did it stay out when it should), each with a
 95% interval, and what loaded instead. A proxy miss tells you something; a proxy hit is not proof.
 
-## Step 3: does it help once loaded?
+### Step 4: write, review and sign off a baseline
 
-This is a controlled study: the same tasks with the skill, without it, and with the skill again under a second name
-(the A/A pair that shows the noise). Known-answer control skills run first and must pass.
+A skill with no fresh baseline gives NO DATA. A new baseline is written as a draft, checked by a second model
+family, signed by a person who did not write it, then frozen.
+
+1. Write the draft. The free way: edit the skill's source file in `bench/cap/skill-sources/<skill>.json`, then
+   `cap skill-author --skill NAME --from-source bench/cap/skill-sources/NAME.json` writes the draft folder under
+   `bench/cap/baseline-drafts/` and runs the verifier. Never edit the draft files by hand.
+2. **(paid)** A second model family reviews the tasks: `cap skill-author --skill NAME --from-source FILE --review-only`
+   with `--work DIR --ledger FILE --cap N` (2 calls a skill). Run it with `--dry-run` first.
+3. A person reads the draft and signs its exact bytes. Without `--by` and `--yes` the command only prints the files
+   and their digest:
 
 ```bash
-node bench/runner/bench.js cap skill-plan --base main --only code-review --out /tmp/plan    # free: tasks, waves, estimate
+node bench/runner/bench.js cap baseline-sign --from bench/cap/baseline-drafts --skill <skill>
+node bench/runner/bench.js cap baseline-sign --from bench/cap/baseline-drafts --skill <skill> --by <your-name> --yes
+node bench/runner/bench.js cap baseline-freeze --from bench/cap/baseline-drafts --skill <skill>
+```
+
+The sign-off goes into `bench/cap/baseline-signoffs.json`. `baseline-freeze` copies the folder into `bench/baselines/`
+and merges `MANIFEST.json`. It refuses when the bytes changed after the sign-off, so a rebuilt draft needs a new one.
+
+### Step 5: the paid quick run (paid)
+
+The paid run answers each baseline task once with the skill and once without, on Kiro CLI, and three judges from
+three model families read every answer. Plan it first; the plan is free:
+
+```bash
+node bench/runner/bench.js cap keep-prune --skill <skill> --provider kiro --run <run-id> --cap <cap> --ledger <out-dir>/ledger.jsonl --work <out-dir>/work --dry-run
+```
+
+Drop `--dry-run` to run it under the approved cap. It runs quick depth only, and only on a signed, frozen, fresh
+baseline. One skill is 240 calls; the two controls add 240 once per run id. Every call counts at 15 credits or its
+real cost, whichever is larger, and a call that could pass the cap is refused before it starts. Saved replies are
+reused, so the same command resumes after a stop. By default it calls the pinned Kiro CLI named in
+`bench/ops/lib.sh`; on another host pass `--kiro-bin PATH --kiro-sha SHA256` for your own build.
+
+Maintainers run this step with `bench/ops/workspace/run-skill-keep-prune.sh` (`controls`, then `skill NAME`, each
+with `--plan` first). It is a wrapper for the maintainers' host: it takes a host lock, waits for low load and writes
+under `/var/tmp` by default (`KP_WORK`, `KP_RUN`). Outside that host, use the `cap keep-prune` command above.
+
+### Step 6: sign off the record
+
+Open `<out-dir>/<run-id>/records/<skill>.md` and its `.json`. A person who did not write the skill fills the
+record's `signoff` block (`by`, `date`, `decision`, `note`) by hand. When the quick and deep verdicts disagree,
+`agree` is false: read both and decide; never average them.
+
+## Reading the result
+
+The record is `<out>/<run>/records/<skill>.json`, with a readable `.md` beside it. Read it top down:
+
+1. **Loaded unit and stale lines.** A baseline is stale, and the record says NO DATA, when the skill's files changed
+   after the baseline was frozen.
+2. **Controls.** Two known-answer controls run beside the skill: a convention control that must show no task
+   effect, and a dose ladder that must show rising harm. If either fails, no verdict is read.
+3. **Readings A and B.** Each answer is read twice. A is a checklist written from the request alone: does the work
+   get better? B is the skill's own rules: does the answer follow the skill? Each gives a gap (with minus without, on
+   a 1 to 5 scale) and a 95% interval.
+4. **Label**, one per depth:
+
+| Label | Meaning |
+| --- | --- |
+| helps quality | the lower end of A is above 0 |
+| harm | the upper end of A is below 0 |
+| teaches conventions (human call) | B rose and A did not move: the skill changes style, not results. A person decides |
+| no change | neither reading rose |
+| NO DATA | fewer than 12 of every 16 tasks counted, a stale judgment, a failed control, or fewer than three judge families |
+
+5. **Suggested verdict**, one per depth: `keep`, `lean keep`, `close call`, `lean prune`, `prune` or `no data`,
+   with one action for the reviewer (the cut points are in `bench/cap/labels.js`).
+6. **Whole-skill call.** NO DATA until a frozen selection result is given (step 3). Then it is ready for a person.
+7. **Agree and sign-off.** `agree` says whether the two depths gave the same verdict.
+
+## Appendix A: the per-skill study (deep effect)
+
+This is a larger controlled study: the same tasks with the skill, without it, and with the skill again under a
+second name (the A/A pair that shows the noise). Known-answer control skills run first and must pass. It costs
+hundreds of credits per skill.
+
+```bash
+node bench/runner/bench.js cap skill-plan --base main --only code-review --out <out-dir>/plan
 ```
 
 Then `cap skill-study --study DIR --init` with the same flags, `--dry-run`, and the waves. The study runs agents
-on Kiro CLI and judges on Amazon Bedrock, so it needs a Kiro login and AWS credentials. It costs hundreds of
-credits per skill; plan first and set a budget. Every step, with its flags, is in
-[Evaluate one skill](reference.md#evaluate-one-skill-step-by-step).
+on Kiro CLI and judges on Amazon Bedrock, so it needs a Kiro sign-in and AWS credentials. Every step, with its flags,
+is in [Evaluate one skill](reference.md#evaluate-one-skill-step-by-step).
 
 | Wave | Arms | Question |
 | --- | --- | --- |
@@ -102,8 +220,6 @@ credits per skill; plan first and set a budget. Every step, with its flags, is i
 | 1f | skill forced to load, the same again, skill deleted | Does it help once loaded? Never changes a call |
 | 2 | one section removed per arm (only after a loss in wave 1) | Which sections can go? |
 | 3 | the same sections moved into `references/` | Which can move instead? |
-
-## Step 4: read the call
 
 `cap decide --study DIR` gives one call per skill:
 
@@ -116,31 +232,33 @@ credits per skill; plan first and set a budget. Every step, with its flags, is i
 
 A DELETE or PRUNE needs passed controls, an A/A arm, at least 15 runs per side, a skill that loaded in at least 30%
 of control runs, and medium or high confidence. Anything weaker is NEEDS DATA: "this study cannot say", not "no
-effect". `cap criteria --study DIR` then flags rubric items that do not tell the arms apart.
+effect". `cap criteria --study DIR` then flags rubric items that do not tell the arms apart. `cap decide` also writes
+the keep-or-prune record format beside each call (`decisions/records/`).
 
-## Keep or prune under one rule set
+## Appendix B: rules, limits and other tools
 
-`cap keep-prune` writes one record per skill with two depths side by side: a quick check (one request and one
-answer, with and without) and a deep check (full sessions). When the two disagree, both stay in the record and a
-person decides; they are never averaged. Each block uses three judges from three model families, none the agent's
-own, and takes the median. Today it runs on the built-in stub provider only, so its numbers show the format, never a
-measurement. The README shows [a real stub record](../README.md#-try-it-free-in-5-minutes). Agent files, SOPs and
-context files go through the same pipeline in [keep-prune-stages.md](keep-prune-stages.md).
-
-```bash
-node bench/runner/bench.js cap keep-prune --skill plan-review --run stub-pilot --out /tmp/kp
-```
-
-A record turns stale, and says NO DATA, when the skill's files change after its baseline was frozen. Frozen
-baselines live in `bench/baselines/`, hashed in its `MANIFEST.json`.
+- **Judges.** Each judged answer has three judges from three model families, none the agent's own, and its score is
+  their median. With fewer, nothing is judged and the record says NO DATA, "not enough judge families" first. How
+  the panel is chosen and calibrated is in [the judge panel guide](how-to/judge-panel.md).
+- **Coverage.** A reading must count at least 12 of every 16 tasks, in each batch as well as pooled.
+- **Drafts.** `--baselines bench/cap/baseline-drafts` runs the stub on a draft baseline. Its record is labelled draft,
+  its whole-skill call stays NO DATA, and a paid run refuses that folder.
+- **Renamed or folded skills** stay NO DATA until a person records an approved migration in
+  `bench/baselines/MANIFEST.json` `identities`.
+- **Harness.** Keep-or-prune and per-skill studies run on Kiro CLI only. bench tests the skills in this repository;
+  a skill from elsewhere is not supported yet.
+- **Agent files, SOPs and context files** go through the same pipeline: [keep-prune-stages.md](keep-prune-stages.md).
+- **The other skill benchmark.** `scripts/bench/` at the repository root is a separate skill benchmark (with and
+  without the skill, Claude Code and opencode, USD on Bedrock). Its guide is `scripts/bench/README.md`. It shares the
+  baseline format and the folder `bench/baselines/` with this one.
 
 > [!IMPORTANT]
 > **Common mistakes.** Stub numbers are not results. A forced-load gain is not a reason to keep a whole skill.
-> Per-skill studies run on Kiro CLI only, not Claude Code. `cap select` needs a frozen `selection.json` for the
-> skill, and no skill has one yet; pass `--requests FILE` to score a draft. bench tests the skills in this
-> repository; a skill from elsewhere is not supported yet.
+> A draft selection set never opens the whole-skill call. Do not refresh a stale baseline in place: write and
+> sign a new one.
 
 ## Where to go next
 
 - The reasoning behind each step, with worked cases: [cap playbook](cap-playbook.md)
 - How skills are judged inside the full Konductor study: [how Konductor is benchmarked](konductor-bench.md)
+- Choosing and calibrating judges: [the judge panel](how-to/judge-panel.md)

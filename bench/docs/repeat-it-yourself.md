@@ -3,7 +3,7 @@
 [← bench home](../README.md) · [skills](skills.md) · [agents](agents.md) · [physical AI](physical-ai.md) ·
 [how Konductor is benchmarked](konductor-bench.md) · [your own agent](agents.md#bring-your-own-agent)
 
-**Quick start:** [benchmark my agent](how-to/benchmark-an-agent.md), the same path in seven short steps.
+**Guide:** [compare two agent setups](how-to/benchmark-an-agent.md), the same path from zero to a report.
 
 A benchmark result you cannot repeat is a claim, not evidence. This page takes you from a fresh clone to a result
 you can read: what you need, the free checks, a small paid run, and how to read what comes out. Every command runs

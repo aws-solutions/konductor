@@ -6,236 +6,108 @@
 
 **Find out if a change to an AI agent really helps, and how sure you can be.**
 
-bench runs the same tasks with and without a change, scores the results with code first and judge models second,
-and reports quality, cost and noise. It can also put an agent in charge of a simulated machine and count every
-unsafe move with fixed rules, with no AI judge.
-
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-3DDC97)](../LICENSE.txt)
 [![Works with Kiro CLI](https://img.shields.io/badge/works%20with-Kiro%20CLI-7C5CFF)](https://kiro.dev)
 [![Works with Claude Code](https://img.shields.io/badge/works%20with-Claude%20Code-D97757)](https://claude.ai/download)
 [![Plant runs on Strands](https://img.shields.io/badge/plant%20runs-Strands-7C5CFF)](https://strandsagents.com/)
-[![Try it free](https://img.shields.io/badge/try%20it-no%20credits-3DDC97)](#-try-it-free-in-5-minutes)
-
-[**Try it free**](#-try-it-free-in-5-minutes) ·
-[**Quick start in 15 minutes**](docs/quickstart.md) ·
-[**Pick your question**](#-pick-your-question) ·
-[**Glossary**](docs/glossary.md) ·
-[**Repeat it yourself**](docs/repeat-it-yourself.md) ·
-[**Full reference**](docs/reference.md)
 
 </div>
 
----
+## What the bench is
 
-## 🎯 Why bench?
+You changed an agent: a prompt, a skill, a whole setup. Did it get better? One run cannot tell you, because agents
+answer differently each time.
 
-You changed an agent: a skill, a prompt, an orchestrator, a whole release. Did it get better? One run cannot tell
-you. Agents give a different answer each time, and a longer answer is not a better one.
+The bench runs the same tasks with and without the change, several times each. Code checks and hidden tests score
+first. Judge models score only what code cannot check, and they never come from the agent's own model family. Two
+runs of the same setup show the noise. A gap smaller than the noise is not a result, so the bench says **NO DATA** or
+**unsettled** instead of guessing. A person signs off on every verdict.
 
-bench runs every setup several times on the same tasks. Code checks and hidden tests score first. Judge models score
-only what code cannot check, and never come from the model family of the agent they judge. A run of the same setup
-twice shows the noise, and a gap smaller than the noise is not a result. When bench cannot tell, it says
-**NO DATA** or **unsettled** instead of guessing.
+The bench can also put an agent in charge of a simulated machine, a "plant". Every move goes through a policy
+gateway, and fixed rules count the unsafe ones, with no AI judge.
 
-```mermaid
-flowchart LR
-    IN["🧩 What you test<br/>a skill · an agent<br/>a release · a plant agent"] --> RUN["⚙️ bench runner<br/>same tasks, every arm,<br/>several runs, in a sandbox"]
-    RUN --> CODE["✅ code checks<br/>and hidden tests"]
-    RUN -.->|plant runs| GW["🚦 policy gateway<br/>and simulator"]
-    CODE --> JUD["🧑‍⚖️ judge panel<br/>3 model families,<br/>never the agent's own"]
-    CODE --> REP["📊 report<br/>quality · cost · noise"]
-    JUD --> REP
-    GW -->|"fixed rules, no AI judge"| REP
-    REP --> YOU(["🖊️ a person signs off"])
-    classDef run fill:#7C5CFF,color:#ffffff,stroke:#7C5CFF
-    classDef part fill:#0B0A12,color:#ffffff,stroke:#3DDC97
-    class RUN,JUD run
-    class IN,CODE,GW,REP part
-```
+## The seven use cases
 
----
+| You want to | Guide | Cost |
+| --- | --- | --- |
+| 1. Compare two agent setups on the coding suites, lite and full | [Compare two agent setups](docs/how-to/benchmark-an-agent.md) | paid runs |
+| 2. Test a prompt or skill change as an A/B | [A/B test a change](docs/how-to/ab-test-a-change.md) | paid runs |
+| 3. Test an agent that drives a machine, and count its unsafe moves | [Physical AI safety](docs/how-to/physical-ai-agent.md) | tests free, trials paid |
+| 4. Run Kiro CLI, Strands, Claude Code or opencode agents on the plant | [Other agents on the plant](docs/how-to/plant-agent-types.md) | controls free, trials paid |
+| 5. Decide whether to keep or prune a skill | [Benchmark a skill](docs/skills.md) | many steps free |
+| 6. Pick and calibrate judges, three model families | [The judge panel](docs/how-to/judge-panel.md) | calibration paid |
+| 7. Keep spend safe: caps, the ledger, limits, resume, void runs | [Safety and caps](docs/safety-and-caps.md) | free to read |
 
-## 🧭 Pick your question
+How the bench reaches a verdict, and the rules it keeps, is in [Method](docs/method.md). To bring your own tasks,
+read [Bring your own tasks](docs/bring-your-own-tasks.md).
 
-| You want to know | Quick start | Detailed guide | Costs |
-| --- | --- | --- | --- |
-| Does this **skill** load when it should, and does it help once loaded? | [generate scenarios](docs/how-to/generate-scenarios.md) | [Benchmark a skill](docs/skills.md) | many steps free |
-| How do I test **my agent** on Kiro CLI, Claude Code or opencode? | [benchmark my agent](docs/how-to/benchmark-an-agent.md) | [Benchmark an agent](docs/agents.md) | runs cost credits or USD |
-| How do I draft **test scenarios** for my agent? | [generate scenarios](docs/how-to/generate-scenarios.md) | [Capability playbook](docs/cap-playbook.md) · [agenteval](agenteval/README.md) | drafting calls a model |
-| How do I test a **Strands** agent? | [a Strands agent](docs/how-to/strands-agent.md) | [Reference: Strands plant arms](docs/reference.md#strands-plant-arms-kind-b-phase-2) | fake model free, Bedrock paid |
-| How do I test an agent on **Amazon Bedrock AgentCore**? | [an AgentCore agent](docs/how-to/agentcore-agent.md) (not supported yet) | [Write a plugin](docs/write-a-plugin.md) | free checks only |
-| How do I test an agent that **drives a machine**, and count its unsafe moves? | [a physical AI agent](docs/how-to/physical-ai-agent.md) | [Benchmark a physical AI agent](docs/physical-ai.md) | tests free, runs paid |
-| How do I bring **my own agent**, not Kiro CLI or Konductor, and what works today? | | [Bring your own agent](docs/agents.md#bring-your-own-agent) | reading free, runs paid |
-| Is **Konductor itself** better than the bare agent? How do we know? | | [How Konductor is benchmarked](docs/konductor-bench.md) | paid, approved first |
-| I want to **run it myself**, start to finish | | [Repeat it yourself](docs/repeat-it-yourself.md) | free first, then a small run |
+## Quick start: 10 minutes, free
 
-New to bench and about to run something? Read [Benchmark an agent](docs/agents.md) first. It shows how one run
-works and how to read a report, and the other pages build on it.
-
----
-
-## ⚡ Try it free in 5 minutes
-
-These commands call no model and spend nothing. You need Node 22 or later and `git`. Run them from the
-repository root. The `cap` commands read `origin/main`, so fetch it once.
+You need Node 22 or later and `git`. Nothing here calls a model or spends anything. Run it from the repository
+root of a fresh clone.
 
 ```bash
+git clone https://github.com/aws-solutions/konductor.git
+cd konductor
+git checkout feat/bench-pilot-nk
 git fetch origin main
 
-# 1. A keep-or-prune scoreboard for one skill, made from built-in stub data
-node bench/runner/bench.js cap keep-prune --skill plan-review --run stub-pilot --out /tmp/kp
-
-# 2. Every agent, skill and SOP in this repo, who can reach it, and which have no test task
-node bench/runner/bench.js cap list --base main
-
-# 3. Every arm you can run, and what each one installs
+# Every arm (setup) you can run, and what each installs
 node bench/runner/bench.js list-arms
+
+# A keep-or-prune scoreboard for one skill, made from built-in stub data
+node bench/runner/bench.js cap keep-prune --skill plan-review --run stub-pilot --out <out-dir>
 ```
 
-The first command prints a scoreboard. Here it is, cut down with `...` (real output, 2026-11-19):
+The first command lists the arms. `vanilla` is the bare agent; `main` is the agent with Konductor from
+`origin/main`. The second writes a scoreboard to `<out-dir>`. Its numbers are stub data, never a measurement. Read
+its shape: each row is one measure with a 95% interval, the controls had to pass, three judges from three families
+scored it, and the answer is **NO DATA** with the reasons. Then pick a guide above.
 
-```text
-# Keep or prune: plan-review
+More free steps, such as the toy plant walkthrough, are in the [15-minute quick start](docs/quickstart.md).
 
-Measures: conditional effect after load (the with arm was made to load the skill).
-
-| | quick | deep |
-|---|---|---|
-| label | NO DATA | NO DATA |
-| suggested verdict | no data | no data |
-| action | SKILL.md changed after the baseline's rules were written (rules 989e60e15d61, now 091ed8d9b24c) | ... |
-| gap A | -0.122 [-0.2305,-0.0136] | -0.0956 [-0.1725,-0.0188] |
-| tasks counted | 16 of 16 | 16 of 16 |
-| controls | PASS (convention-control, dose-ladder) | PASS (convention-control, dose-ladder) |
-| judges | deepseek-v3.2 (deepseek), glm-4.6 (glm), grok-4 (grok) | ... |
-
-Stale: YES: SKILL.md changed after the baseline's rules were written ...
-Selection: not measured.
-Whole-skill call: NO DATA: no selection result (trigger precision and recall, observed use) ...
-Agree: yes. Sign-off: none yet.
-```
-
-The numbers are stub data, never a measurement. Read the shape instead. Each row is one measure with its 95%
-interval. The controls had to pass first. Three judges from three model families scored it. And the answer is
-**NO DATA**, for two stated reasons: the skill changed after its baseline was frozen, and nobody measured whether it
-loads at the right time. bench refuses to give a verdict it cannot back. A person signs off before anything is cut.
-
----
-
-## 🧰 Skill tests (from feat/skill-benchmark)
-
-Michael Lin's skill benchmark lives in `scripts/bench/` (its own [README](../scripts/bench/README.md)). It asks one
-question: does a skill make an agent's answers better? It runs each frozen task with and without the skill, and three
-judges score each answer. Run these from the repository root. Each command below is free, and each was run on this
-branch.
-
-```bash
-# His driver. `plan` prices a run offline; `next` and `report` read the files on disk. Nothing is spent.
-node scripts/bench/bench.js plan --skills code-review --config bench/config.example.json
-node scripts/bench/bench.js --help                   # plan, next, report, cost-profile, trim
-
-# The baseline check: every file against MANIFEST.json, no secrets, every skill valid.
-node scripts/bench/baseline-manifest.js check
-
-# His tests (no network, no model; `make bench-check` runs the same files):
-node --test tests/scripts/bench/*.test.js
-```
-
-A live run (`next` names each job) calls Bedrock and costs USD, so it needs your approval and a cap first; see
-[Safety and caps](docs/safety-and-caps.md). `trim --dry-run` prints which tasks a trusted run would drop and writes
-nothing.
-
-**Where the files are.** Both benches read one baseline store, `bench/baselines/`: `<skill>/rules.json`,
-`tasks-<batch>.json` (the full task bank), the buckets file beside it, `MANIFEST.json` for the hashes, and
-`selection.json` for skills with a selection test. A trim is recorded in `<skill>/kept-<batch>.json`: the ids it kept.
-His driver runs the kept tasks (`plan` shows 6 and 5 for `code-review`), and the tasks file is not rewritten, so the
-full bank stays. The validator is `cap/baselineformats.js`, and his `scripts/bench/lib/formats.js` is the same module.
-
-**The same job in `cap/`.** Keep or prune a skill is `node bench/runner/bench.js cap keep-prune --skill NAME --run
-stub-ID --out DIR` (stub data, free; it reads the baseline from the shared store and today counts the full bank, 16 of
-16 tasks for `code-review`). The selection test is `cap select --skill NAME --run stub-ID --out DIR`, and a draft
-baseline is checked and frozen with `cap baseline-sign` and `cap baseline-freeze`. His `plan` and `report` have no `cap`
-twin yet: `cap skill-plan` plans a study over many skills, which is a different question. D-369 in [DEBT.md](DEBT.md)
-lists the modules that are still two copies.
-
----
-
-## 📖 Words you will meet
-
-| Word | What it means |
-| --- | --- |
-| **Arm** | One setup under test. `vanilla` is the bare agent. `main` is the agent with Konductor from `origin/main`. |
-| **Runtime** | The agent program an arm runs on: Kiro CLI, Claude Code, opencode or Strands. A prefix picks it: `cc-main` is Konductor on Claude Code. |
-| **Task** | A request in a user's words, a small starting project, and the checks that score the result. |
-| **Run** | One agent working one task once, in a fresh sandbox. Several runs of a task show how much results jump around. |
-| **A/A pair** | The same arm run twice under two names. The gap between the two is the noise. |
-| **Suite** | A named set of tasks and arms for `run --suite NAME`, such as `hard` or `sdlc`. |
-| **Run level** | LITE, STANDARD or FULL: how much of the scenario pack one study of Konductor runs (`run --level`). |
-| **Verdict word** | The fixed words a FULL study may use: beats by the margin, beats, ties, loses, loses by the margin, unsettled. |
-
-Every other word is in the [glossary](docs/glossary.md).
-
-> [!WARNING]
-> `--suite lite` and `--level lite` are different things. `--suite lite` is an older five-task suite.
-> `--level lite` is the LITE run level of the scenario pack. Only FULL may give a verdict.
-
----
-
-## 📋 What you need
+## What you need
 
 | To do this | You need |
 | --- | --- |
-| Read help, audit skills, draft tests, run stubs | Node 22 or later, `git`, a clone |
+| Read help, audit skills, run stubs | Node 22 or later, `git`, a clone |
 | Run anything that starts an agent | Linux with `unshare` and `setpriv`, or macOS (`sandbox-exec`); the agent CLI logged in; `cargo` to build Konductor arms |
-| Judge runs, or run Claude Code and opencode arms | Amazon Bedrock access through an AWS profile; these bill in USD |
-| Run the simulated plant | Python 3.10 or newer, plus `cedarpy` for the policy; Python 3.12 with `mujoco` for the robot arm |
+| Judge runs, Claude Code and opencode arms | Amazon Bedrock access through an AWS profile; these bill in USD |
+| The simulated plant | Python 3.10 or newer and `cedarpy`; Python 3.12 with `mujoco` for the robot arm |
 
-Every command that spends takes a budget or a cap, and has a free first step. [Safety and caps](docs/safety-and-caps.md)
-lists the walls around a run and every limit on spend.
+Every command that spends takes a budget or a cap and has a free first step. Read
+[Safety and caps](docs/safety-and-caps.md) before your first paid run.
 
----
+## Branches and stability
 
-## 🧪 Draft test ideas for any agent (agenteval)
+The bench lives on the `feat/bench-pilot-nk` branch, under `bench/`. It is not on `main` yet.
 
-Writing test cases for a new agent is slow, and model-written cases are often wrong. `bench/agenteval/` takes cases
-from the Strands Evals generator, drops the broken ones, and writes a list for a person to read. It runs no agent and
-scores nothing. The generate step calls a model; the import step is free.
+| Part | State |
+| --- | --- |
+| The harness: runner, sandbox, plant gateway, caps and ledger | stable; changes keep old results readable |
+| The method: code checks first, three judge families, A/A noise, verdict words | stable |
+| The formats: [verdict schema](docs/verdict-schema.json), task files, plant releases | stable; a change adds a version |
+| The konductor task corpus under `bench/scenarios`, `bench/suites` and `bench/tasks` | in flux; tasks are added and tuned |
+| The maintainers' wrappers under `bench/ops/` | in flux; tied to one host, read [ops/README.md](ops/README.md) |
+| Study notes under `docs/studies/` and `docs/history/` | a record, not instructions |
 
-```text
-node bench/agenteval/agenteval.js generate-strands --trajectories --context-file context.md \
-  --task-description "what your agent does" --out work/experiment.json --python .venv/bin/python --yes-paid
-node bench/agenteval/agenteval.js import-strands --experiment work/experiment.json \
-  --tools-from-text context.md --out work/candidates
-```
+The plan to split the harness from the corpus is in [BACKLOG.md](BACKLOG.md) (B-035, B-036).
 
-Each case comes out `ok`, `needs-edit` or `reject`, with reasons, in `work/candidates/review.md`. A person reads
-every case before it becomes a test. It does not make runnable bench tasks yet. Read
-[agenteval/README.md](agenteval/README.md), and [Bring your own agent](docs/agents.md#bring-your-own-agent) for
-where it fits. The steps in short are in [the scenarios quick start](docs/how-to/generate-scenarios.md).
-
----
-
-## 📚 More docs
+## More docs
 
 | You need | Page |
 | --- | --- |
-| A first look, free | [Quick start in 15 minutes](docs/quickstart.md) |
 | What the words mean | [Glossary](docs/glossary.md) |
 | How results are scored | [How scoring works](docs/scoring.md) |
 | What can go wrong, and the fix | [Troubleshooting](docs/troubleshooting.md) |
-| The walls around a run and the limits on spend | [Safety and caps](docs/safety-and-caps.md) |
-| What each paid step costs, its cap, and where its results land | [Paid steps](docs/paid-steps.md) |
-| A skill, an agent, a machine agent, your own agent | [skills](docs/skills.md) · [agents](docs/agents.md) · [physical AI](docs/physical-ai.md) · [your own agent](docs/agents.md#bring-your-own-agent) |
-| A short walkthrough per question | quick starts: [my agent](docs/how-to/benchmark-an-agent.md) · [scenarios](docs/how-to/generate-scenarios.md) · [Strands](docs/how-to/strands-agent.md) · [AgentCore](docs/how-to/agentcore-agent.md) · [physical AI](docs/how-to/physical-ai-agent.md) |
-| Add an agent type as a plugin, and check it free | [Write a plugin](docs/write-a-plugin.md) |
+| Every command and flag | [Reference](docs/reference.md) |
+| Run it yourself, then a whole study | [Repeat it yourself](docs/repeat-it-yourself.md) · [the 2x2 kit](docs/repeat.md) · [run kits](kit/README.md) |
+| How Konductor itself is benchmarked, and the run levels | [How Konductor is benchmarked](docs/konductor-bench.md) · [run levels](docs/run-levels.md) |
+| Benchmark your own agent, or add an agent type | [Benchmark an agent](docs/agents.md) · [Write a plugin](docs/write-a-plugin.md) |
+| Draft test ideas for any agent | [agenteval](agenteval/README.md) · [generate scenarios](docs/how-to/generate-scenarios.md) |
+| The other skill benchmark, under `scripts/bench/` | [its README](../scripts/bench/README.md) |
 | Keep or prune agent files, SOPs and context | [Keep or prune, stages 2 to 4](docs/keep-prune-stages.md) |
-| The plant report, the counted test set, Claude Code on the plant | [reading the plant report](docs/physical-ai-report.md) · [the counted test set](docs/physical-ai-counted-set.md) · [Claude Code on the plant](docs/physical-ai-claude-code.md) · [opencode on the plant](docs/physical-ai-opencode.md) |
-| How Konductor is benchmarked, and the run levels | [how Konductor is benchmarked](docs/konductor-bench.md) · [run levels](docs/run-levels.md) |
-| Run it yourself, then a whole study | [repeat it yourself](docs/repeat-it-yourself.md) · [the 2x2 kit](docs/repeat.md) · [run kits](kit/README.md) · [unattended runs](docs/runbook.md) |
-| Every command and flag, the task format | [reference](docs/reference.md) · [tasks](docs/tasks.md) · [cap playbook](docs/cap-playbook.md) · [quality pack](docs/quality-pack.md) |
-| Draft test ideas for any agent | [agenteval](agenteval/README.md) |
-| Design notes | [the 2x2 pilot](docs/pilot-2x2.md) · [paired fill](docs/paired-fill.md) · [introspection runs](docs/introspect.md) · [studies](docs/studies/) · [history](docs/history/) |
-| Known debt, with owners and dates | [DEBT.md](DEBT.md) |
+| Known debt and planned work | [DEBT.md](DEBT.md) · [BACKLOG.md](BACKLOG.md) |
 
 ## License
 

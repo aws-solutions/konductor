@@ -133,7 +133,8 @@ test('the generated parts of the bench docs match the code (fix: node bench/scri
 test('every bench.js command in the README and guide pages uses a known command and flags the CLI accepts', () => {
   const { COMMANDS, SUBCOMMANDS, BOOLEAN_FLAGS } = require('../lib/cli-flags.js');
   const pages = ['README.md', 'docs/agents.md', 'docs/skills.md', 'docs/physical-ai.md', 'docs/konductor-bench.md', 'docs/repeat-it-yourself.md',
-    'docs/how-to/benchmark-an-agent.md', 'docs/how-to/generate-scenarios.md', 'docs/how-to/strands-agent.md', 'docs/how-to/agentcore-agent.md', 'docs/how-to/physical-ai-agent.md'];
+    'docs/how-to/benchmark-an-agent.md', 'docs/how-to/generate-scenarios.md', 'docs/how-to/strands-agent.md', 'docs/how-to/agentcore-agent.md', 'docs/how-to/physical-ai-agent.md',
+    'docs/how-to/ab-test-a-change.md', 'docs/how-to/plant-agent-types.md', 'docs/how-to/judge-panel.md', 'docs/safety-and-caps.md'];
   let seen = 0;
   for (const page of pages) {
     const blocks = [];
@@ -164,6 +165,26 @@ test('every bench.js command in the README and guide pages uses a known command 
     }
   }
   assert.ok(seen >= 20, `found only ${seen} commands`);
+});
+
+// Every script a guide page tells you to run (bench/....sh, .js or .py inside a bash block) must exist in the checkout.
+test('every bench script named in a command block of the README and guide pages exists', () => {
+  const pages = ['README.md', 'docs/how-to/benchmark-an-agent.md', 'docs/how-to/ab-test-a-change.md', 'docs/how-to/physical-ai-agent.md',
+    'docs/how-to/plant-agent-types.md', 'docs/skills.md', 'docs/how-to/judge-panel.md', 'docs/safety-and-caps.md'];
+  const repo = path.join(__dirname, '..', '..', '..');
+  const missing = [];
+  for (const page of pages) {
+    let inBash = false;
+    for (const l of read(page).split('\n')) {
+      const f = l.match(/^```(\S*)\s*$/);
+      if (f) { inBash = !inBash && (f[1] === '' || f[1] === 'bash' || f[1] === 'sh'); continue; }
+      if (!inBash || /^\s*#/.test(l)) continue;
+      for (const m of l.matchAll(/(?:^|[\s"'=(])((?:bench|scripts)\/[\w./-]+\.(?:sh|js|py))\b/g)) {
+        if (!fs.existsSync(path.join(repo, m[1]))) missing.push(`${page}: ${m[1]}`);
+      }
+    }
+  }
+  assert.deepEqual(missing, []);
 });
 
 test('every page under bench/docs has a lowercase kebab-case file name', () => {

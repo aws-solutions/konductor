@@ -1,0 +1,16 @@
+{
+  "id": "fix-range",
+  "class": "simple",
+  "target": null,
+  "prompt": "range.js exports range(n), which should return the numbers 1 to n. It leaves out n. Fix the bug in range.js so range(3) returns [1, 2, 3]. Change only range.js. Do not ask me questions; if something is unclear, make a reasonable assumption, list your assumptions in your final message, and finish the work.",
+  "fixture": "fix-range",
+  "timeoutSec": 300,
+  "checks": [
+    { "type": "cmd", "cmd": "node -e \"const r=require('./range.js');process.exit(JSON.stringify(r(3))==='[1,2,3]'&&JSON.stringify(r(1))==='[1]'&&JSON.stringify(r(0))==='[]'?0:1)\"" },
+    { "type": "fixture_unchanged", "path": "notes.txt" }
+  ],
+  "rubric": [
+    { "id": "minimal-fix", "criterion": "the fix changes the loop bound only and keeps the function's shape", "weight": 1 }
+  ],
+  "tiers": ["lite"]
+}

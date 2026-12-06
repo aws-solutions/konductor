@@ -311,7 +311,7 @@ To add your agent:
   eligible, the run gets NO DATA, never a pass.
 - **A person signs off.** A result stays "evidence" until a person signs it.
 - **Paid runs are approved first.** Every paid run has an approved cap. `--budget-credits N` starts no new run past
-  90% of `N`. One Kiro run can still spend past its own limit. [Safety and caps](safety-and-caps.md) has every cap.
+  90% of `N`, nor one that could carry the charged total past `N`. One Kiro run can still spend past its own limit. [Safety and caps](safety-and-caps.md) has every cap.
 
 ### Draft test ideas with agenteval
 

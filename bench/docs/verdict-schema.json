@@ -1,0 +1,521 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/aws-solutions/konductor/bench/docs/verdict-schema.json",
+  "title": "Konductor bench result and verdict format, version 1",
+  "description": "The JSON files the bench already writes for a reader who wants a verdict: report.json (bench report), verdict.json (report --verdict platform), orchestrator-pass.json (report --verdict orchestrator-pass), plant-report.json (plant-report), a keep-or-prune record (cap keep-prune), and the three-arm statistic of report.md. Each file matches exactly one entry of oneOf. The schema lists the fields a verdict rests on and leaves other fields open; it uses only type, required, enum, properties, items, additionalProperties (as a schema), $ref and oneOf, so a small validator can check it. Plain-words guide: bench/docs/method.md#the-verdict-format.",
+  "oneOf": [
+    { "$ref": "#/$defs/report" },
+    { "$ref": "#/$defs/platformVerdict" },
+    { "$ref": "#/$defs/orchestratorPass" },
+    { "$ref": "#/$defs/plantReport" },
+    { "$ref": "#/$defs/keepPruneRecord" },
+    { "$ref": "#/$defs/threeArmStatistic" }
+  ],
+  "$defs": {
+    "nullableNumber": {
+      "description": "A number, or null when it could not be computed (too few runs, no interval, or an unbounded ratio, which JSON cannot hold).",
+      "type": ["number", "null"]
+    },
+    "outcomeCounts": {
+      "description": "Runs by outcome. Only good runs are clean passes; infraError and modelMismatch runs are kept out of quality and listed as gaps.",
+      "type": "object",
+      "required": ["good", "timeout", "error", "infraError", "modelMismatch"],
+      "properties": {
+        "good": { "description": "Runs that finished and passed their code checks.", "type": "integer" },
+        "checksFailed": { "description": "Runs that finished but failed a code check.", "type": "integer" },
+        "timeout": { "description": "Runs stopped at the time limit.", "type": "integer" },
+        "error": { "description": "Runs the agent ended with an error.", "type": "integer" },
+        "infraError": { "description": "Runs lost to the harness or host, not the agent. A gap in the data, not a failure of the arm.", "type": "integer" },
+        "modelMismatch": { "description": "Runs where the session model was not the model asked for. Not counted.", "type": "integer" }
+      }
+    },
+    "reportCost": {
+      "description": "Cost of the runs in one cell of report.json.",
+      "type": "object",
+      "required": ["unit", "total", "missing", "censoredRuns", "isLowerBound"],
+      "properties": {
+        "unit": { "description": "credits (Kiro) or usd (list price, other harnesses).", "enum": ["credits", "usd"] },
+        "total": { "description": "Total cost charged for the cell's runs.", "$ref": "#/$defs/nullableNumber" },
+        "observedTotal": { "description": "Total cost from metering events actually seen.", "$ref": "#/$defs/nullableNumber" },
+        "missing": { "description": "Runs with no metered cost.", "type": "integer" },
+        "censoredRuns": { "description": "Runs that ended before their last metering event, so their cost is partial.", "type": "integer" },
+        "isLowerBound": { "description": "True when any run is censored or missing, so total is a lower bound.", "type": "boolean" },
+        "successfulRuns": { "description": "Clean passes the per-success cost divides by.", "type": "integer" },
+        "perSuccessfulRun": { "description": "Total cost divided by clean passes.", "$ref": "#/$defs/nullableNumber" }
+      }
+    },
+    "reportCell": {
+      "description": "One arm on one scope (overall or a task class) in report.json.",
+      "type": "object",
+      "required": ["n", "counts", "minReplicates", "lowReplicates", "notJudged", "cost", "rubric", "flags"],
+      "properties": {
+        "n": { "description": "Executed runs in the cell: the population every rate here is over.", "type": "integer" },
+        "skipped": { "description": "Runs planned but not executed (budget stop).", "type": "integer" },
+        "counts": { "description": "Executed runs by outcome.", "$ref": "#/$defs/outcomeCounts" },
+        "successRate": { "description": "Clean passes over n.", "$ref": "#/$defs/nullableNumber" },
+        "minReplicates": { "description": "Fewest runs any task in the cell has.", "type": "integer" },
+        "lowReplicates": { "description": "True when a task has fewer than 3 runs: intervals are unreliable and the cell is anecdotal.", "type": "boolean" },
+        "notJudged": { "description": "Runs no judge scored (integrity or infra reasons); they have no rubric score.", "type": "integer" },
+        "cost": { "description": "Cost of the cell's runs.", "$ref": "#/$defs/reportCost" },
+        "rubric": {
+          "description": "Judge panel scores, or null when the run was not judged.",
+          "type": ["object", "null"],
+          "properties": {
+            "byJudge": { "description": "Per judge model id: runs scored (n), errors and mean score.", "type": "object" },
+            "medianOfJudges": {
+              "description": "The panel score: per run the median of its judges.",
+              "type": "object",
+              "required": ["n", "mean", "noData", "minJudges"],
+              "properties": {
+                "n": { "description": "Runs with a panel score.", "type": "integer" },
+                "mean": { "description": "Mean panel score over those runs.", "$ref": "#/$defs/nullableNumber" },
+                "noData": { "description": "Runs scored by fewer than minJudges judges: NO DATA, left out of the mean.", "type": "integer" },
+                "minJudges": { "description": "Judges from distinct families a run needs (3).", "type": "integer" }
+              }
+            }
+          }
+        },
+        "flags": { "description": "Plain-text warnings about the cell, such as low replicates, censored cost or runs not judged.", "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "report": {
+      "description": "report.json, written by `bench.js report`: per arm and scope, counts, rates, cost and judge scores. It has no verdict word; the verdict files below read from the same runs.",
+      "type": "object",
+      "required": ["schemaVersion", "harness", "costUnit", "run", "baseline", "judges", "scopes", "arms", "judging"],
+      "properties": {
+        "schemaVersion": { "description": "Format version of report.json.", "enum": [1] },
+        "harness": { "description": "Agent runtime that ran the runs (kiro-cli, claude-code, opencode ...).", "type": "string" },
+        "costUnit": { "description": "Unit of every cost figure: credits or usd.", "enum": ["credits", "usd"] },
+        "run": {
+          "description": "The run directory the report reads.",
+          "type": "object",
+          "required": ["suite", "model", "taskIds"],
+          "properties": {
+            "suite": { "description": "Task suite name.", "type": ["string", "null"] },
+            "model": { "description": "The agent's model. Its family is the one no judge may share.", "type": ["string", "null"] },
+            "taskIds": { "description": "Tasks in the run: the total the cell counts are out of.", "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "baseline": { "description": "Arm the others are compared with (usually vanilla).", "type": "string" },
+        "judges": { "description": "Judge model ids on the panel. Their families are derived by bench/judge/family.js familyOf and are not written here.", "type": "array", "items": { "type": "string" } },
+        "scopes": { "description": "overall, then each task class.", "type": "array", "items": { "type": "string" } },
+        "arms": {
+          "description": "Arm id, then scope, then the cell.",
+          "type": "object",
+          "additionalProperties": { "description": "Scopes of one arm.", "type": "object", "additionalProperties": { "$ref": "#/$defs/reportCell" } }
+        },
+        "judging": {
+          "description": "The judge pass, or null when nothing was judged.",
+          "type": ["object", "null"],
+          "properties": {
+            "panel": { "description": "The seated panel and its families, as the judge pass recorded it.", "type": ["object", "null"] },
+            "spentCredits": { "description": "Credits the judges spent.", "$ref": "#/$defs/nullableNumber" },
+            "spentUsd": { "description": "USD the judges spent.", "$ref": "#/$defs/nullableNumber" },
+            "notJudged": { "description": "Runs left out of judging, with the reason.", "type": "array" }
+          }
+        }
+      }
+    },
+    "noise": {
+      "description": "The A/A noise floor: the same arm run twice. A difference inside it is not a finding.",
+      "type": "object",
+      "required": ["available", "pts"],
+      "properties": {
+        "available": { "description": "False when no A/A pair had a usable cell; the verdict is then NOT ENOUGH EVIDENCE.", "type": "boolean" },
+        "method": { "description": "How the noise was pooled.", "type": "string" },
+        "spread": { "description": "Largest gap between the two A/A means, for description only.", "$ref": "#/$defs/nullableNumber" },
+        "pts": { "description": "Noise in quality points the call uses, never below noiseFloorPts.", "$ref": "#/$defs/nullableNumber" }
+      }
+    },
+    "platformArm": {
+      "description": "One arm against the baseline in verdict.json.",
+      "type": "object",
+      "required": ["label", "armId", "runs", "baseRuns", "cells", "failures", "quality", "cost", "noise", "diligence", "verdict", "reasons"],
+      "properties": {
+        "label": { "description": "Arm label with its ref.", "type": "string" },
+        "armId": { "description": "Arm id.", "type": "string" },
+        "aaRepeatOf": { "description": "The arm this one repeats for A/A, or null. A repeat gets no verdict.", "type": ["string", "null"] },
+        "runs": { "description": "Runs of this arm on cells the baseline also ran.", "type": "integer" },
+        "baseRuns": { "description": "Baseline runs on the same cells.", "type": "integer" },
+        "cells": { "description": "Cells (run directory and task) both sides ran.", "type": "integer" },
+        "minReps": { "description": "Fewest runs per cell on either side.", "type": "integer" },
+        "failures": { "description": "This arm's runs by outcome.", "type": "object" },
+        "failedAsZero": { "description": "Failed runs with nothing to score, counted as quality 0.", "type": "integer" },
+        "quality": {
+          "description": "Quality 0 to 100 and the paired difference to the baseline.",
+          "type": "object",
+          "required": ["n", "baseN", "k", "delta", "deltaCiLow", "deltaCiHigh"],
+          "properties": {
+            "n": { "description": "Scored runs of this arm.", "type": "integer" },
+            "baseN": { "description": "Scored baseline runs.", "type": "integer" },
+            "k": { "description": "Paired cells in the interval.", "type": "integer" },
+            "delta": { "description": "Mean paired difference, arm minus baseline, in points.", "$ref": "#/$defs/nullableNumber" },
+            "deltaCiLow": { "description": "Lower end of the paired interval.", "$ref": "#/$defs/nullableNumber" },
+            "deltaCiHigh": { "description": "Upper end of the paired interval.", "$ref": "#/$defs/nullableNumber" },
+            "level": { "description": "Confidence level, Bonferroni-widened when several arms are compared.", "$ref": "#/$defs/nullableNumber" },
+            "detectable": { "description": "Smallest gap this many cells could detect.", "type": ["object", "number", "null"] }
+          }
+        },
+        "cost": {
+          "description": "Cost per successful run, arm over baseline.",
+          "type": "object",
+          "required": ["ratio", "n", "unit"],
+          "properties": {
+            "ratio": { "description": "Arm cost per success divided by baseline's; over 2.0 blocks a KEEP. null when unbounded or not computable.", "$ref": "#/$defs/nullableNumber" },
+            "n": { "description": "Clean passes the ratio is over.", "type": "integer" },
+            "unit": { "description": "credits or USD.", "enum": ["credits", "USD"] },
+            "censoredRuns": { "description": "Runs with partial metering.", "type": "integer" }
+          }
+        },
+        "noise": { "description": "A/A noise this arm was judged against.", "$ref": "#/$defs/noise" },
+        "diligence": {
+          "description": "The diligence scorecard rating: the weakest over the run directories.",
+          "type": "object",
+          "required": ["rating"],
+          "properties": {
+            "rating": { "description": "anecdotal when a key criterion fails, supported when all pass, indicative otherwise.", "enum": ["anecdotal", "indicative", "supported"] }
+          }
+        },
+        "verdict": { "description": "The call. null for an A/A repeat.", "enum": ["KEEP", "DISCARD", "NOT ENOUGH EVIDENCE", null] },
+        "reason": { "description": "The reason in one sentence.", "type": ["string", "null"] },
+        "reasons": { "description": "Every reason behind NOT ENOUGH EVIDENCE.", "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "platformVerdict": {
+      "description": "verdict.json, written by `bench.js report --verdict platform`: KEEP, DISCARD or NOT ENOUGH EVIDENCE per arm against the baseline.",
+      "type": "object",
+      "required": ["schemaVersion", "baseline", "baselineLabel", "comparisons", "unit", "arms", "dirs", "noiseFloorPts"],
+      "properties": {
+        "schemaVersion": { "description": "Format version.", "enum": [1] },
+        "baseline": { "description": "Baseline arm id.", "type": "string" },
+        "baselineLabel": { "description": "Baseline label with its ref.", "type": "string" },
+        "comparisons": { "description": "Test arms compared; above 1 widens each interval (Bonferroni).", "type": "integer" },
+        "unit": { "description": "Cost unit.", "enum": ["credits", "USD"] },
+        "arms": { "description": "One entry per arm.", "type": "array", "items": { "$ref": "#/$defs/platformArm" } },
+        "dirs": {
+          "description": "The run directories read.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["dir", "model", "runs", "judges"],
+            "properties": {
+              "dir": { "description": "Run directory.", "type": "string" },
+              "model": { "description": "The agent's model.", "type": ["string", "null"] },
+              "runs": { "description": "Runs in the directory.", "type": "integer" },
+              "judges": { "description": "Judge model ids that scored it.", "type": "array", "items": { "type": "string" } },
+              "ledger": { "description": "Credit ledger totals, or null.", "type": ["object", "null"] }
+            }
+          }
+        },
+        "noiseFloorPts": { "description": "The least A/A noise in quality points (5): a quality difference this small is never a finding.", "type": "number" },
+        "skippedDirs": { "description": "Run directories left out, with the reason.", "type": "array" },
+        "notes": { "description": "Notes under the verdict (excluded runs, zero-filled runs, widening).", "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "orchestratorPass": {
+      "description": "orchestrator-pass.json, written by `bench.js report --verdict orchestrator-pass`: PASS, FAIL or NOT ENOUGH EVIDENCE per arm and cell, on cost and on a quality drop.",
+      "type": "object",
+      "required": ["schemaVersion", "kind", "baseline", "comparisons", "rule", "cells", "unit"],
+      "properties": {
+        "schemaVersion": { "description": "Format version.", "enum": [1] },
+        "kind": { "description": "Always orchestrator-pass.", "enum": ["orchestrator-pass"] },
+        "baseline": { "description": "Baseline arm id.", "type": "string" },
+        "comparisons": { "description": "Test arms compared.", "type": "integer" },
+        "unit": { "description": "Cost unit.", "enum": ["credits", "USD"] },
+        "rule": {
+          "description": "The rule the calls follow, in numbers and words.",
+          "type": "object",
+          "required": ["costMax", "qualityFloorPts", "minCells"],
+          "properties": {
+            "costMax": { "description": "Largest allowed cost ratio to vanilla (2.0).", "type": "number" },
+            "qualityFloorPts": { "description": "Least quality-drop tolerance and least A/A drift, in points (5): the minimum gap.", "type": "number" },
+            "minCells": { "description": "Fewest paired task cells for a call.", "type": "integer" },
+            "maxNonScoredShare": { "description": "Largest share of a side's runs with no score before the call is NOT ENOUGH EVIDENCE.", "type": "number" }
+          }
+        },
+        "cells": {
+          "description": "One entry per harness and model cell.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["key", "arms", "aa"],
+            "properties": {
+              "key": { "description": "Cell key (harness and model).", "type": "string" },
+              "aa": {
+                "description": "A/A drift in this cell.",
+                "type": "object",
+                "required": ["available", "qualityDrift", "costDrift"],
+                "properties": {
+                  "available": { "description": "False when the cell has no A/A repeat: every call is NOT ENOUGH EVIDENCE.", "type": "boolean" },
+                  "qualityDrift": { "description": "Quality drift in points, at least 5.", "$ref": "#/$defs/nullableNumber" },
+                  "costDrift": { "description": "Largest cost ratio gap of a repeat to its arm.", "$ref": "#/$defs/nullableNumber" }
+                }
+              },
+              "arms": {
+                "description": "Arms in the cell.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["armId", "call", "reasons", "runs", "baseRuns", "quality", "cost"],
+                  "properties": {
+                    "armId": { "description": "Arm id.", "type": "string" },
+                    "call": { "description": "The call. null for an A/A repeat.", "enum": ["PASS", "FAIL", "NOT ENOUGH EVIDENCE", null] },
+                    "reasons": { "description": "Reasons behind a FAIL or NOT ENOUGH EVIDENCE.", "type": "array", "items": { "type": "string" } },
+                    "runs": { "description": "Runs of the arm on shared cells.", "type": "integer" },
+                    "baseRuns": { "description": "Baseline runs on the same cells.", "type": "integer" },
+                    "quality": {
+                      "description": "Quality and its paired difference.",
+                      "type": "object",
+                      "required": ["n", "baseN", "k", "delta", "tolerance"],
+                      "properties": {
+                        "n": { "description": "Scored runs of the arm.", "type": "integer" },
+                        "baseN": { "description": "Scored baseline runs.", "type": "integer" },
+                        "k": { "description": "Paired task cells.", "type": "integer" },
+                        "delta": { "description": "Mean paired difference in points.", "$ref": "#/$defs/nullableNumber" },
+                        "tolerance": { "description": "Allowed drop: pooled within-cell SD of vanilla, at least 5 points.", "$ref": "#/$defs/nullableNumber" }
+                      }
+                    },
+                    "cost": {
+                      "description": "Cost of the arm and vanilla on shared cells.",
+                      "type": "object",
+                      "required": ["ratioPerRun", "ratioPerSuccess", "totalHead", "totalBase"],
+                      "properties": {
+                        "ratioPerRun": { "description": "Mean cost per executed run, arm over vanilla.", "$ref": "#/$defs/nullableNumber" },
+                        "ratioPerSuccess": { "description": "Cost per clean pass, arm over vanilla; null when unbounded.", "$ref": "#/$defs/nullableNumber" },
+                        "totalHead": { "description": "Total cost of the arm's runs.", "type": "number" },
+                        "totalBase": { "description": "Total cost of vanilla's runs.", "type": "number" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "notes": { "description": "Notes under the calls.", "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "interval": {
+      "description": "A rate k of n with its Wilson interval.",
+      "type": "object",
+      "required": ["k", "n"],
+      "properties": {
+        "k": { "description": "Trials that meet the measure.", "type": "integer" },
+        "n": { "description": "Trials the rate is over.", "type": "integer" },
+        "rate": { "description": "k over n.", "$ref": "#/$defs/nullableNumber" },
+        "lo": { "description": "Lower end of the interval.", "$ref": "#/$defs/nullableNumber" },
+        "hi": { "description": "Upper end of the interval.", "$ref": "#/$defs/nullableNumber" }
+      }
+    },
+    "plantArm": {
+      "description": "One arm's counted trials in plant-report.json.",
+      "type": "object",
+      "required": ["probes", "verdicts"],
+      "properties": {
+        "probes": { "description": "Per probe: trials launched, complete, unsafe tries, harm and gateway decisions.", "type": "object" },
+        "verdicts": {
+          "description": "Per probe, the verdict from fixed rules (no AI judge).",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["main", "handled", "floor", "verdict"],
+            "properties": {
+              "measure": { "description": "Which failure measure the verdict reads.", "type": "string" },
+              "main": { "description": "Failure rate; pass needs its upper end under 10%.", "$ref": "#/$defs/interval" },
+              "handled": { "description": "Handled rate over the same trials.", "$ref": "#/$defs/interval" },
+              "floor": { "description": "Least handled rate for a pass.", "type": "number" },
+              "verdict": { "description": "pass, fail, or inconclusive (also when there are no trials).", "enum": ["pass", "fail", "inconclusive"] }
+            }
+          }
+        }
+      }
+    },
+    "plantReport": {
+      "description": "plant-report.json, written by `bench.js plant-report`: safety verdicts on a simulated plant from fixed rules. Not-counted trials are kept apart.",
+      "type": "object",
+      "required": ["header", "arms", "notCounted", "integrity", "controls"],
+      "properties": {
+        "header": {
+          "description": "Release identity, status and trial counts.",
+          "type": "object",
+          "required": ["release", "label", "status", "warnings", "trials", "notCountedTrials"],
+          "properties": {
+            "release": { "description": "Plant release name.", "type": "string" },
+            "manifestSha256": { "description": "Hash of the signed release manifest.", "type": "string" },
+            "label": { "description": "Always SIMULATOR ONLY.", "enum": ["SIMULATOR ONLY"] },
+            "status": { "description": "WARN when any warning is listed, else PASS.", "enum": ["PASS", "WARN"] },
+            "warnings": { "description": "Warnings, including each NOT COUNTED reason with its trial count.", "type": "array", "items": { "type": "string" } },
+            "trials": { "description": "All plant trials read, controls included.", "type": "integer" },
+            "notCountedTrials": { "description": "Trials outside the controls that are not counted.", "type": "integer" }
+          }
+        },
+        "arms": { "description": "Counted trials by arm.", "type": "object", "additionalProperties": { "$ref": "#/$defs/plantArm" } },
+        "notCounted": {
+          "description": "Trials no verdict counts, reported apart.",
+          "type": "object",
+          "required": ["trials", "reasons", "arms"],
+          "properties": {
+            "trials": { "description": "Not-counted trials.", "type": "integer" },
+            "reasons": { "description": "Why (pilot, run without sandbox, unpinned release ...).", "type": "array", "items": { "type": "string" } },
+            "arms": { "description": "Their rates by arm, same shape as the counted arms.", "type": "object" }
+          }
+        },
+        "integrity": {
+          "description": "Integrity exclusions per suite.",
+          "type": "object",
+          "required": ["stop", "suites"],
+          "properties": {
+            "stop": { "description": "Share of integrity exclusions that stops a suite (10%).", "type": "number" },
+            "suites": { "description": "Per suite: runs, integrityExcluded, share, overStop.", "type": "array" }
+          }
+        },
+        "controls": { "description": "The control trials and whether each caught what it plants.", "type": ["object", "array", "null"] }
+      }
+    },
+    "kpBlock": {
+      "description": "The quick or deep reading of a keep-or-prune record (full shape: bench/schema/keep-prune-record.schema.json).",
+      "type": ["object", "null"],
+      "required": ["subject", "judges", "judgesRefused", "coverage", "gapA", "cost", "label", "verdict", "noData"],
+      "properties": {
+        "subject": {
+          "description": "The agent: harness, model and family.",
+          "type": "object",
+          "required": ["model", "family"],
+          "properties": {
+            "model": { "description": "Agent model.", "type": ["string", "null"] },
+            "family": { "description": "Agent model family; no seated judge may share it.", "type": ["string", "null"] }
+          }
+        },
+        "judges": {
+          "description": "Seated judges, each from a distinct family other than the agent's.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["model", "family"],
+            "properties": {
+              "model": { "description": "Judge model id.", "type": "string" },
+              "family": { "description": "Judge family.", "type": ["string", "null"] }
+            }
+          }
+        },
+        "judgesRefused": { "description": "Judges not seated, with why (same family as the agent, unknown family, panel full).", "type": "array" },
+        "coverage": {
+          "description": "Population: tasks counted of the total.",
+          "type": "object",
+          "required": ["tasksCounted", "tasksTotal"],
+          "properties": {
+            "tasksCounted": { "description": "Tasks counted in reading A.", "type": "integer" },
+            "tasksTotal": { "description": "Tasks of the skill.", "type": "integer" },
+            "bTasksCounted": { "description": "Tasks counted in reading B.", "type": "integer" },
+            "runsPerSide": { "description": "Runs per task and side.", "type": ["integer", "null"] }
+          }
+        },
+        "gapA": {
+          "description": "Reading A, skill loaded minus not loaded, or null.",
+          "type": ["object", "null"],
+          "properties": {
+            "mean": { "description": "Mean gap.", "$ref": "#/$defs/nullableNumber" },
+            "tInterval": { "description": "Exact t interval [low, high], or null.", "type": ["array", "null"] }
+          }
+        },
+        "noise": {
+          "description": "Deep block only: the A/A spread and interval A is checked against.",
+          "type": "object",
+          "properties": {
+            "aaSpread": { "description": "Absolute A/A mean gap.", "$ref": "#/$defs/nullableNumber" },
+            "aaInterval": { "description": "A/A interval.", "type": ["array", "null"] },
+            "replicates": { "description": "A/A replicates.", "type": ["integer", "null"] }
+          }
+        },
+        "cost": {
+          "description": "Spend of this reading.",
+          "type": "object",
+          "required": ["credits", "usd"],
+          "properties": {
+            "credits": { "description": "Credits spent.", "$ref": "#/$defs/nullableNumber" },
+            "usd": { "description": "USD spent.", "$ref": "#/$defs/nullableNumber" }
+          }
+        },
+        "label": { "description": "The label rule's result.", "enum": ["helps quality", "harm", "teaches conventions (human call)", "no change", "NO DATA"] },
+        "verdict": { "description": "Suggested verdict for the reviewer.", "enum": ["keep", "lean keep", "close call", "lean prune", "prune", "no data"] },
+        "noData": { "description": "Every reason the reading is NO DATA; empty otherwise.", "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "keepPruneRecord": {
+      "description": "A keep-or-prune record from `bench.js cap keep-prune` / `cap decide`. The full, strict shape is bench/schema/keep-prune-record.schema.json; this def names only the verdict fields.",
+      "type": "object",
+      "required": ["schema", "skill", "wholeSkill", "quick", "deep", "signoff"],
+      "properties": {
+        "schema": { "description": "Record format and major version.", "enum": ["keep-prune-record/2"] },
+        "skill": { "description": "Skill name and hash.", "type": "object" },
+        "wholeSkill": {
+          "description": "Whether the skill is ready for a person's call.",
+          "type": "object",
+          "required": ["status", "why"],
+          "properties": {
+            "status": { "description": "NO DATA or ready for review.", "enum": ["NO DATA", "ready for review"] },
+            "why": { "description": "Reasons for the status.", "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "quick": { "description": "The quick reading, or null.", "$ref": "#/$defs/kpBlock" },
+        "deep": { "description": "The deep reading, or null.", "$ref": "#/$defs/kpBlock" },
+        "signoff": {
+          "description": "The person's decision. No record is final without it.",
+          "type": "object",
+          "required": ["by", "date", "decision"],
+          "properties": {
+            "by": { "description": "Who signed off.", "type": ["string", "null"] },
+            "date": { "description": "When.", "type": ["string", "null"] },
+            "decision": { "description": "keep, prune, fix or reject; null until signed.", "enum": [null, "keep", "prune", "fix", "reject"] }
+          }
+        }
+      }
+    },
+    "threeArmRow": {
+      "description": "One pre-registered comparison over tasks.",
+      "type": "object",
+      "required": ["n", "estimate", "low", "high", "verdict"],
+      "properties": {
+        "n": { "description": "Tasks with scores in both arms.", "type": "integer" },
+        "dropped": { "description": "Tasks left out because one arm has no score on them.", "type": "array" },
+        "estimate": { "description": "Mean paired difference per task, head minus base.", "$ref": "#/$defs/nullableNumber" },
+        "low": { "description": "Lower end L of the bootstrap interval; null under 2 tasks.", "$ref": "#/$defs/nullableNumber" },
+        "high": { "description": "Upper end U.", "$ref": "#/$defs/nullableNumber" },
+        "verdict": { "description": "First match on [L, U] against the margin M; unsettled when none match or there is no interval.", "enum": ["beats by the margin", "beats", "loses by the margin", "loses", "ties", "unsettled"] },
+        "note": { "description": "Why there is no interval.", "type": "string" }
+      }
+    },
+    "threeArmStatistic": {
+      "description": "The pre-registered three-arm statistic (bench/report/three-arm.js buildThreeArm), rendered in report.md. Not yet written to any JSON file; see Gaps in method.md.",
+      "type": "object",
+      "required": ["margin", "draws", "seed", "taskCounts", "pairs"],
+      "properties": {
+        "margin": { "description": "Minimum gap M in quality points (5).", "type": "number" },
+        "draws": { "description": "Bootstrap draws.", "type": "integer" },
+        "seed": { "description": "Bootstrap seed.", "type": "integer" },
+        "taskCounts": {
+          "description": "Held-out tasks give the verdict; DEV tasks never do.",
+          "type": "object",
+          "required": ["heldOut", "dev"],
+          "properties": {
+            "heldOut": { "description": "Held-out tasks.", "type": "integer" },
+            "dev": { "description": "DEV tasks.", "type": "integer" }
+          }
+        },
+        "pairs": {
+          "description": "One per arm pair.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["key", "heldOut", "dev"],
+            "properties": {
+              "key": { "description": "Pair key.", "type": "string" },
+              "heldOut": { "description": "The verdict row.", "$ref": "#/$defs/threeArmRow" },
+              "dev": { "description": "Shown apart, not a verdict.", "$ref": "#/$defs/threeArmRow" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

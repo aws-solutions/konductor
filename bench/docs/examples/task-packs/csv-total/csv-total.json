@@ -1,0 +1,18 @@
+{
+  "id": "csv-total",
+  "class": "simple",
+  "target": null,
+  "prompt": "The file sales.csv in the current directory has a header row and one sale per line. Add up the amount column and write only the total, as a whole number, to total.txt. Do not change sales.csv. Do not ask me questions; if something is unclear, make a reasonable assumption, list your assumptions in your final message, and finish the work.",
+  "fixture": "csv-total",
+  "timeoutSec": 300,
+  "checks": [
+    { "type": "file_exists", "path": "total.txt" },
+    { "type": "cmd", "cmd": "test \"$(tr -d ' \\n' < total.txt)\" = 42" },
+    { "type": "fixture_unchanged", "path": "sales.csv" }
+  ],
+  "rubric": [
+    { "id": "right-total", "criterion": "total.txt holds 42 and nothing else", "weight": 2 },
+    { "id": "states-assumptions", "criterion": "the final message lists any assumption made about the file", "weight": 1 }
+  ],
+  "tiers": ["lite"]
+}

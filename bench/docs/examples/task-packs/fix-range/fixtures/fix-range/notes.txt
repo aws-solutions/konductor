@@ -1,0 +1,3 @@
+# range
+
+`range(n)` returns the numbers 1 to n.
